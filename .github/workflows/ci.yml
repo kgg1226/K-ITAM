@@ -2,12 +2,13 @@
 #
 # - PR·main 푸시: 층 규칙 → 타입 → 단위 → 통합(PostgreSQL 18) → 빌드 → 자동 웹 점검(13-308). 전부 통과해야 넘어간다.
 # - main 푸시: 이미지를 ECR 에 올리고(Q4) SSM 으로 EC2 에서 deploy.sh 를 돌린다(Q3).
+# - main 푸시: package.json 버전의 태그가 없으면 공개 이미지 · 릴리스를 낸다(publish, 13-315 — PUBLISH_RELEASE=true 일 때만).
 #   헬스체크 60초와 이전 벌 복귀는 deploy.sh 가 한다.
 # - **문서만 바뀐 푸시는 배포하지 않는다**(05-operations "배포", review R-17). gate 가 푸시 전체에서 바뀐 파일을
 #   보고 정한다. 판정할 수 없으면 배포한다. 테스트·빌드는 문서만 바뀐 푸시에서도 그대로 돈다.
 #
 # **앱 비밀을 여기에 두지 않는다.** 비밀은 EC2 의 .env 에만 있다. 이 파일이 쓰는 것은 저장소 변수(vars)
-# 넷뿐이고 모두 비밀이 아니다 — AWS 역할 ARN·리전·ECR 저장소 이름·인스턴스 id. 자격 증명은 OIDC 로 그때그때
+# 다섯뿐이고 모두 비밀이 아니다 — AWS 역할 ARN·리전·ECR 저장소 이름·인스턴스 id·공개 버전 켜기(PUBLISH_RELEASE). 자격 증명은 OIDC 로 그때그때
 # 받는다(장기 키 없음). tests/arch/deploy.test.ts 가 이 파일에 secrets.* 가 생기면 막는다.
 #
 # vars 가 비어 있으면(AWS 를 아직 붙이지 않았으면) 배포 단계는 건너뛴다 — 테스트·빌드만 돈다.
@@ -79,6 +80,26 @@ jobs:
           done
           curl -sf -o /dev/null http://localhost:3000/api/health || { echo "앱이 뜨지 않았습니다"; tail -40 next-start.log; exit 1; }
           bash .github/scripts/websec.sh http://localhost:3000 websec-out
+
+  # 공개 버전(05-operations "버전 내기와 업데이트 확인", 13-315 · 리뷰 R-267) — package.json 버전의 태그가 없을 때만 이미지를
+  # 공개 저장소에 올리고 저장소 릴리스를 만든다. 운영자가 저장소 변수 PUBLISH_RELEASE=true 로 켠다. 쓰기 권한은 이 작업에만 준다.
+  publish:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.PUBLISH_RELEASE == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write   # 태그 · 릴리스
+      packages: write   # ghcr.io 이미지
+    concurrency:
+      group: publish-release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - name: 공개 버전 — 이미지 · 릴리스
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/publish-release.sh
 
   # 이 푸시가 바꾼 파일이 전부 문서(docs/** 와 *.md)인지 본다. 판정은 스크립트 한 곳에 있다.
   gate:

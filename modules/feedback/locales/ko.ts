@@ -69,10 +69,10 @@ export const ko = {
   bundlesHelp: '같은 문제를 모으는 제보 저장소의 열린 묶음입니다. 선택하면 본문 끝에 "묶음: #번호" 가 붙어 그 묶음에 이어집니다.',
   bundleNone: '묶음 없이 등록',
   bundleOpen: '열기',
-  /** 묶음 현황(13-131 ② ⑤) — 고쳐졌으면 그 판, 이 설치본이 그보다 낮으면 "업데이트하십시오" */
+  /** 묶음 현황(13-131 ② ⑤) — 고쳐졌으면 그 버전, 이 설치본이 그보다 낮으면 "업데이트하십시오" */
   bundleStatus: (b: { number: number; stage: string | null; closed: boolean; fixedIn: string | null; updateNeeded: boolean }) =>
     b.fixedIn
-      ? `묶음 #${b.number} · 판 v${b.fixedIn} 에서 수정됨${b.updateNeeded ? ' — 업데이트하십시오' : ''}`
+      ? `묶음 #${b.number} · v${b.fixedIn} 에서 수정됨${b.updateNeeded ? ' — 업데이트하십시오' : ''}`
       : `묶음 #${b.number} · 지금 단계: ${b.stage ?? (b.closed ? '닫힘' : '단계 없음')}`,
   previewHead: '공개 저장소에 그대로 등록됩니다 — 등록 전에 여기서 수정하십시오',
   previewTitle: '이슈 제목',

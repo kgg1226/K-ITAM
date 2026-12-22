@@ -27,6 +27,11 @@ IMAGE=${1:?배포할 이미지를 적는다}
 # 배포 기록의 커밋 · PR(13-304). 꼴이 아니면 비운다 — 이 값은 명령 인자로만 넘기고 셸이 다시 읽지 않는다
 COMMIT=${IMAGE##*:}
 case "$COMMIT" in *[!0-9a-f]*|'') COMMIT='' ;; *) [ "${#COMMIT}" -ge 7 ] && [ "${#COMMIT}" -le 40 ] || COMMIT='' ;; esac
+# 공개 버전 이미지(…/k-itam:v0.2.0 — 13-315 · 리뷰 R-267)는 태그가 커밋이 아니다. 공개 작업이 붙인 이미지 라벨에서 읽는다
+if [ -z "$COMMIT" ]; then
+  COMMIT=$(docker image inspect -f '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$IMAGE" 2>/dev/null || true)
+  case "$COMMIT" in *[!0-9a-f]*|'') COMMIT='' ;; *) [ "${#COMMIT}" -ge 7 ] && [ "${#COMMIT}" -le 40 ] || COMMIT='' ;; esac
+fi
 PR=${2:-}
 case "$PR" in *[!0-9]*|0*) PR='' ;; esac
 HEALTH_WAIT=${HEALTH_WAIT:-60}      # 05-operations "헬스체크 60초"

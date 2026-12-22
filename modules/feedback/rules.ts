@@ -207,8 +207,9 @@ export function fixedVersionOf(stage: string | null): string | null {
 }
 
 /**
- * 판 견주기 — 점으로 나눈 숫자 셋을 자리마다(`0.10.0` 이 `0.9.0` 보다 높다). a 가 낮으면 음수, 같으면 0, 높으면 양수.
- * 꼴이 `X.Y.Z` 가 아니면 null(견줄 수 없음).
+ * 버전 비교 — 점으로 나눈 숫자 셋을 자리마다(`0.10.0` 이 `0.9.0` 보다 높다). a 가 낮으면 음수, 같으면 0, 높으면 양수.
+ * 꼴이 `X.Y.Z` 가 아니면 null(비교할 수 없음). 업데이트 확인(core/domain/release)에도 같은 함수가 있다 — 이 파일은 제보 저장소
+ * 작업(tools/feedback-intake)으로 옮겨지므로 core 를 import 하지 못한다. 고치면 둘을 같이 고친다.
  */
 export function compareVersions(a: string, b: string): number | null {
   const parse = (v: string) => (/^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(v) ? v.split('.').map(Number) : null)

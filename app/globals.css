@@ -2375,6 +2375,9 @@ a.pager__btn:hover { background: var(--hover); color: var(--tx); }
   display: flex; flex-wrap: wrap; gap: 10px 32px; margin: 0 0 16px; padding: 12px 16px;
   background: var(--hover); border-radius: 8px;
 }
+/* 관리자 설정 머리 — 설치 버전 줄 · 업데이트 확인 줄(13-315 · 리뷰 R-267, 기준 그림 releases-1222 1안) */
+.release-head { margin: 0 0 16px; }
+.release-head__version { margin: 0 0 10px; font-size: 12px; color: var(--tx3); }
 .settings__strip div { display: flex; flex-direction: column; gap: 2px; }
 .settings__strip dt { font-size: 12px; color: var(--tx3); }
 .settings__strip dd { margin: 0; font-size: 14px; font-weight: 600; }

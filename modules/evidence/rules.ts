@@ -209,13 +209,13 @@ export function costsFile(costs: MonthlyCostDto[], look: Lookup): CsvFile {
 
 /**
  * 그달 운영 배포 기록(03-flows 15 "배포 기록", 13-304 ②) — 없으면 null(폐기 자산과 같이 파일을 넣지 않는다). 오래된 순.
- * 결과 · 실패 단계는 변경 이력 화면과 같은 말(06-glossary "상태값"), 수행자 칸은 없다(모두 "자동 배포"). 커밋은 40자 그대로.
+ * 결과 · 실패 단계는 변경 이력 화면과 같은 말(06-glossary "상태값"), 수행자 칸은 없다(모두 "자동 배포"). 커밋은 40자 그대로. 버전은 `v0.2.0` 꼴, 이 칸 전 줄은 빈칸(13-315 · 리뷰 R-267).
  */
 export function deploysFile(rows: DeployRow[], look: Pick<Lookup, 'yes' | 'no'>): CsvFile | null {
   if (rows.length === 0) return null
-  const header = ['시각', '커밋', 'PR', '결과', '이전 판 복귀', '실패 단계']
+  const header = ['시각', '커밋', 'PR', '버전', '결과', '이전 판 복귀', '실패 단계']
   const cells: CsvCell[][] = rows.map((d) => [
-    kstStamp(d.at), d.commit, d.pr, CHANGE_ENUM_WORDS.DeployResult![d.result] ?? d.result,
+    kstStamp(d.at), d.commit, d.pr, d.version ? `v${d.version}` : null, CHANGE_ENUM_WORDS.DeployResult![d.result] ?? d.result,
     d.restored ? look.yes : look.no, d.stage ? CHANGE_ENUM_WORDS.DeployStage![d.stage] ?? d.stage : null,
   ])
   return { name: FILES.deploys, text: toCsv(header, cells), rows: cells.length }

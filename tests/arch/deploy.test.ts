@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { existsSync, mkdtempSync, readFileSync, readdirSync, utimesSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, utimesSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { spawnSync } from 'node:child_process'
@@ -234,6 +234,91 @@ describe('운영 이미지', () => {
   it('지운 뒤 빌드를 멈추는 검사 둘이 있다 — 주인 없는 것 0건(다른 출력으로 다시 셈), Next 의 musl 바이너리', () => {
     expect(recountAt, 'JSON problems 로 다시 세어 실패시키는 줄이 지운 뒤에 없다').toBeGreaterThan(extraneousAt)
     expect(swcAt, '@next/swc-linux-*-musl 이 없으면 실패시키는 줄이 지운 뒤에 없다').toBeGreaterThan(extraneousAt)
+  })
+})
+
+describe('공개 버전 — .github/scripts/publish-release.sh (05-operations "버전 내기와 업데이트 확인", 13-315 · 리뷰 R-267)', () => {
+  /**
+   * 가짜 gh · docker 로 스크립트를 실제로 돌린다. 가짜는 받은 인자를 기록 파일에 적고, `gh api …/git/ref/tags/…` 는
+   * TAG_EXISTS=1 이면 성공(태그 있음)한다. 토큰은 인자에 실리지 않고 표준 입력으로만 가야 한다.
+   */
+  const SHA = '9f3c2e1aa0b1c2d3e4f5061728394a5b6c7d8e9f'
+  const run = (o: { version?: string; notes?: string | null; tagExists?: boolean; sha?: string } = {}) => {
+    const dir = mkdtempSync(join(tmpdir(), 'publish-'))
+    const bin = mkdtempSync(join(tmpdir(), 'publish-bin-'))
+    const logf = join(dir, 'calls.log')
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'x', version: o.version ?? '0.2.0' }))
+    if (o.notes !== null) {
+      mkdirSync(join(dir, 'docs/releases'), { recursive: true })
+      writeFileSync(join(dir, `docs/releases/v${o.version ?? '0.2.0'}.md`), o.notes ?? '<!-- k-itam:security -->\n# v0.2.0 업데이트 내역\n')
+    }
+    writeFileSync(join(bin, 'gh'), `#!/bin/sh\necho "gh $*" >> ${logf}\ncase "$*" in *git/ref/tags/*) [ "$TAG_EXISTS" = 1 ] && exit 0; exit 1 ;; esac\nexit 0\n`, { mode: 0o755 })
+    writeFileSync(join(bin, 'docker'), `#!/bin/sh\necho "docker $*" >> ${logf}\ncase "$1" in login) echo "stdin $(cat)" >> ${logf} ;; esac\nexit 0\n`, { mode: 0o755 })
+    const r = spawnSync('bash', [join(ROOT, '.github/scripts/publish-release.sh')], {
+      cwd: dir, encoding: 'utf8',
+      env: { PATH: `${bin}:${process.env.PATH}`, GITHUB_REPOSITORY: 'Example-Org/K-ITAM', GITHUB_SHA: o.sha ?? SHA, GITHUB_ACTOR: 'ci-bot', GH_TOKEN: 'tok-example', TAG_EXISTS: o.tagExists ? '1' : '0' } as unknown as NodeJS.ProcessEnv,
+    })
+    const calls = existsSync(logf) ? readFileSync(logf, 'utf8').trim().split('\n') : []
+    return { status: r.status, out: r.stdout + r.stderr, calls }
+  }
+
+  it('태그가 없으면 이미지(커밋 라벨) → 올리기 → 릴리스 순서, 이미지 이름은 소문자 · 버전 태그', () => {
+    const r = run()
+    expect(r.status, r.out).toBe(0)
+    const build = r.calls.findIndex((c) => c.startsWith('docker build'))
+    const push = r.calls.findIndex((c) => c === 'docker push ghcr.io/example-org/k-itam:v0.2.0')
+    const rel = r.calls.findIndex((c) => c.startsWith('gh api -X POST repos/Example-Org/K-ITAM/releases'))
+    expect(build).toBeGreaterThan(-1)
+    expect(r.calls[build]).toContain(`--label org.opencontainers.image.revision=${SHA}`)
+    expect(r.calls[build]).toContain('-t ghcr.io/example-org/k-itam:v0.2.0')
+    expect(push).toBeGreaterThan(build)
+    expect(rel).toBeGreaterThan(push)
+    expect(r.calls[rel]).toContain('tag_name=v0.2.0')
+    expect(r.calls[rel]).toContain(`target_commitish=${SHA}`)
+    expect(r.calls[rel]).toContain('body=@docs/releases/v0.2.0.md')
+  })
+
+  it('토큰은 명령 인자에 싣지 않는다 — docker login 은 표준 입력으로', () => {
+    const r = run()
+    expect(r.calls.filter((c) => !c.startsWith('stdin')).some((c) => c.includes('tok-example'))).toBe(false)
+    expect(r.calls).toContain('stdin tok-example')
+    expect(r.calls.find((c) => c.startsWith('docker login'))).toBe('docker login ghcr.io -u ci-bot --password-stdin')
+  })
+
+  it('이미 낸 버전이면 아무것도 하지 않는다 — 버전을 올리지 않은 병합', () => {
+    const r = run({ tagExists: true })
+    expect(r.status).toBe(0)
+    expect(r.calls.filter((c) => c.startsWith('docker') || c.includes('-X POST'))).toEqual([])
+  })
+
+  it('업데이트 내역 파일이 없으면 실패해 알린다 — 이미지 · 릴리스를 만들지 않는다', () => {
+    const r = run({ notes: null })
+    expect(r.status).toBe(1)
+    expect(r.out).toContain('docs/releases/v0.2.0.md')
+    expect(r.calls.filter((c) => c.startsWith('docker') || c.includes('-X POST'))).toEqual([])
+  })
+
+  it('버전 · 커밋 꼴이 아니면 멈춘다', () => {
+    expect(run({ version: '0.2.0-beta' }).status).toBe(1)
+    expect(run({ version: '0.2' }).status).toBe(1)
+    expect(run({ sha: 'x;rm' }).status).toBe(1)
+  })
+
+  it('CI publish 작업 — main 푸시 · PUBLISH_RELEASE 일 때만, 쓰기 권한은 이 작업에만, 토큰은 github.token', () => {
+    const yml = read('.github/workflows/ci.yml')
+    const at = yml.indexOf('\n  publish:\n')
+    expect(at).toBeGreaterThan(-1)
+    const end = yml.indexOf('\n  gate:\n', at)
+    const job = yml.slice(at, end)
+    expect(job).toMatch(/needs: test\n/)
+    expect(job).toContain("if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.PUBLISH_RELEASE == 'true'")
+    expect(job).toMatch(/contents: write/)
+    expect(job).toMatch(/packages: write/)
+    expect(job).toContain('GH_TOKEN: ${{ github.token }}')
+    expect(job).toContain('run: bash .github/scripts/publish-release.sh')
+    // 다른 작업 · 파일 머리의 권한은 읽기 그대로
+    const rest = yml.slice(0, at) + yml.slice(end)
+    expect(rest).not.toMatch(/contents: write|packages: write/)
   })
 })
 
@@ -1303,11 +1388,15 @@ describe('배포 기록 · 성공 알림 — deploy.sh · ci.yml · ops/alert.sh
   })
 
   /** deploy.sh 머리의 커밋 · PR 읽기를 그대로 떼어 bash 로 돌린다 */
-  const parse = (image: string, pr: string) => {
+  const parse = (image: string, pr: string, label = '') => {
     const from = at(/^COMMIT=\$\{IMAGE##\*:\}$/)
     const to = at(/^case "\$PR" in /)
     const snippet = lines.slice(from, to + 1).join('\n')
-    const r = spawnSync('bash', ['-euc', `IMAGE="$1"; set -- "$1" "$2"\n${snippet}\nprintf '%s|%s' "$COMMIT" "$PR"`, 'x', image, pr], { encoding: 'utf8' })
+    // 가짜 docker — 이미지 라벨(공개 버전 이미지의 커밋)을 돌려준다. 라벨이 없으면 실패
+    const bin = mkdtempSync(join(tmpdir(), 'deploy-label-'))
+    writeFileSync(join(bin, 'docker'), label ? `#!/bin/sh\nprintf '%s\\n' '${label}'\n` : '#!/bin/sh\nexit 1\n', { mode: 0o755 })
+    const r = spawnSync('bash', ['-euc', `IMAGE="$1"; set -- "$1" "$2"\n${snippet}\nprintf '%s|%s' "$COMMIT" "$PR"`, 'x', image, pr],
+      { encoding: 'utf8', env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } })
     return r.stdout
   }
   it('커밋은 이미지 태그가 16진수 7 ~ 40자일 때만, PR 은 0 으로 시작하지 않는 숫자만', () => {
@@ -1318,6 +1407,15 @@ describe('배포 기록 · 성공 알림 — deploy.sh · ci.yml · ops/alert.sh
     expect(parse(`registry.example.com/ledger:${sha}0`, '')).toBe('|')
     expect(parse(`registry.example.com/ledger:${sha}`, '12;rm')).toBe(`${sha}|`)
     expect(parse(`registry.example.com/ledger:${sha}`, '012')).toBe(`${sha}|`)
+  })
+
+  it('공개 버전 이미지(태그 v0.2.0)는 이미지 라벨의 커밋을 읽는다 — 꼴이 아니면 비운다(13-315 · 리뷰 R-267)', () => {
+    const sha = '9f3c2e1aa0b1c2d3e4f5061728394a5b6c7d8e9f'
+    expect(parse('ghcr.io/example/k-itam:v0.2.0', '', sha)).toBe(`${sha}|`)
+    expect(parse('ghcr.io/example/k-itam:v0.2.0', '')).toBe('|')
+    expect(parse('ghcr.io/example/k-itam:v0.2.0', '', '$(id)')).toBe('|')
+    // 태그가 커밋이면 라벨을 보지 않는다
+    expect(parse(`registry.example.com/ledger:${sha}`, '', 'a'.repeat(40))).toBe(`${sha}|`)
   })
 
   it('CI 는 병합 커밋 제목에서 PR 번호의 숫자만 꺼낸다 — 제목은 환경변수로 받는다', () => {

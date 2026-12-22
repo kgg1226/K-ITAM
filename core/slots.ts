@@ -518,6 +518,12 @@ const coreJobs: Job[] = [
     run: async () => (await import('@/core/app/cloud')).purgeCloudRuns(),
   },
   {
+    name: 'release-check',
+    // 매일 08:30 — 공개 버전 목록만 읽는다(13-315 ④ · R-267). 보내는 값이 없다. UPDATE_CHECK=off 면 아무것도 하지 않는다
+    cron: '30 8 * * *',
+    run: async () => (await import('@/core/app/release')).checkReleases(),
+  },
+  {
     name: 'notify-flush',
     // 1분마다 보낼 것을 집는다
     cron: '* * * * *',
@@ -642,6 +648,8 @@ const corePanels: Panel[] = [
   { place: 'dashboard.today', order: 56, load: () => import('@/core/ui/today-domain') },
   // 클라우드 목록 대조(13-280 ④ · R-233) — 연동하지 않은 설치처 · 자산을 등록할 수 없는 사람에게는 아무것도 그리지 않는다
   { place: 'dashboard.today', order: 56, load: () => import('@/core/ui/today-cloud') },
+  // 보안 업데이트 미적용(13-315 ③ · R-267) — 최고 관리자 · 업데이트 확인을 켠 설치처만, 해당이 없으면 아무것도 그리지 않는다
+  { place: 'dashboard.today', order: 57, load: () => import('@/core/ui/today-release') },
 ]
 
 export function panelsOf(ctx: Ctx, place: PanelPlace): Panel[] {
