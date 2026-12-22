@@ -6682,3 +6682,18 @@ K-ITAM 은 MIT 라이선스로 설치처에 Docker 이미지를 넘기지만, �
 - first-day "항목 수" 절의 확인만 · 없앰 번호(1-2 · 2-3 · 3-5 · 4-5)를 시험이 읽을 수 있는 한 줄 목록으로 둔다(문서 수정은 같은 PR).
 - 업데이트 내역: 없음(화면 변화 없음).
 
+## R-283 · 배포 헬스 확인을 공인 인증서 기준으로 · 사내 CA 흔적 정리
+
+**상태**: 열림 · **중요도**: 상 · 근거 03-decisions 13-335(2026-12-22 기획 판단) · `docs/review/deploy-leftover-survey.md` v0.1 · **순서**: R-260 바로 뒤, R-261 보다 먼저 — 배포 전 묶음(13-335). 개발 도구: 없음.
+
+### 무엇
+
+- `deploy/deploy.sh` 의 `via_nginx_ok` 가 `curl --cacert certs/root.crt` 로 헬스를 확인한다. 13-243(공인 인증서 · DNS-01) 뒤 서버의 `certs/` 에는 `server.crt` · `server.key` 만 있어 curl 이 연결 전에 오류로 끝나고, 배포가 새 벌로 교대하지 못한다. 첫 배포는 돌아갈 이전 벌도 없다.
+- 사내 CA · `asset.internal` 을 전제한 문구가 여섯 곳 남아 있다(조사 3-3 표).
+
+### 완료 조건
+
+- `via_nginx_ok` 에서 `--cacert certs/root.crt` 를 빼고 서버 OS 기본 신뢰 저장소로 검증한다(`--resolve` · `--noproxy` 는 그대로). 로컬에서 공인 인증서를 흉내 낼 수 없으면 신뢰된 임시 CA 를 시스템 저장소 대신 `CURL_CA_BUNDLE` 로 주는 방식으로 실측 5 와 같은 교대 전환을 한 번 돌려 PR 에 결과를 적는다.
+- `tests/arch/deploy.test.ts` 에 검사 하나 — `deploy/` 아래 파일(README 제외)이 `root.crt` · `deploy/ca` 를 가리키지 않는다. 실패 문구에 파일 이름을 적는다.
+- 낡은 문구 여섯 곳 수정: nginx 설정 주석, `step-9-ec2.md` "맡는 쪽을 가르는 기준" 운영자 줄, `step-9.md` Origin 실측 절 · 9-E 완료 조건 · "EC2 에서만 볼 수 있는 것" 표, `roadmap.md` 9단계 요약. `step-9-ec2.md` · `step-9.md` 는 R-260 PR 이 수정 중이므로 그 PR 병합 뒤에 수정한다.
+- 업데이트 내역: "설치처 확인 사항" 한 줄 — 배포 스크립트가 공인 인증서로 헬스를 확인하도록 수정 → 첫 운영 배포가 인증서 확인 단계에서 멈추지 않음.
