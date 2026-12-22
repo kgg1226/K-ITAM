@@ -5,6 +5,7 @@
 #   bash ops/rotate-secret.sh app-db    [수행자]    DB 앱 역할 비밀번호(DB_APP_PASSWORD)를 바꾼다 — 요청을 받는 벌을 다시 띄운다
 #   bash ops/rotate-secret.sh backup-db [수행자]    DB 백업 역할 비밀번호(DB_BACKUP_PASSWORD)를 바꾼다 — backup 을 다시 띄운다
 #   bash ops/rotate-secret.sh auth [수행자]    로그인 서명 비밀(BETTER_AUTH_SECRET)을 바꾼다 — 모든 사용자가 다시 로그인한다
+#   bash ops/rotate-secret.sh data-key [수행자] 저장 비밀 암호화 키(DATA_ENCRYPTION_KEY)를 바꾸고 저장한 접근 키를 새 키로 다시 잠근다(R-288)
 #
 # 연 1회 또는 담당자가 바뀔 때 한다(정기 점검 "비밀 값 교체"). 1년에 한 번 하는 일이라 매번 처음 하는 일이 된다 —
 # 그래서 순서를 사람이 기억하지 않게 한 명령으로 둔다(restore.sh 와 같은 이유).
@@ -19,7 +20,7 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-WHAT=${1:?db · app-db · backup-db · auth 가운데 하나}
+WHAT=${1:?db · app-db · backup-db · auth · data-key 가운데 하나}
 BY=${2:-${SUDO_USER:-$(id -un)}}
 HEALTH_WAIT=${HEALTH_WAIT:-60}
 STATE=run/images.env
@@ -31,7 +32,8 @@ case "$WHAT" in
   app-db)    KEY=DB_APP_PASSWORD;    ROLE_KEY=DB_APP_USER ;;
   backup-db) KEY=DB_BACKUP_PASSWORD; ROLE_KEY=DB_BACKUP_USER ;;
   auth)      KEY=BETTER_AUTH_SECRET; ROLE_KEY= ;;
-  *) echo "db · app-db · backup-db · auth 가운데 하나를 적는다" >&2; exit 2 ;;
+  data-key)  KEY=DATA_ENCRYPTION_KEY; ROLE_KEY= ;;
+  *) echo "db · app-db · backup-db · auth · data-key 가운데 하나를 적는다" >&2; exit 2 ;;
 esac
 mkdir -p run/rotations
 touch "$STATE"
@@ -79,6 +81,11 @@ restart_and_check() {
     auth|app-db)
       compose up -d --no-deps --force-recreate "app-$ACTIVE" > /dev/null 2>&1 || return 1
       wait_healthy "app-$ACTIVE" ;;
+    data-key)
+      # 앞 키(DATA_ENCRYPTION_KEY_PREVIOUS)와 새 키를 함께 넘긴 벌에서 저장한 비밀을 다시 잠근다 — 앞 키로 열리지 않으면 실패
+      compose up -d --no-deps --force-recreate "app-$ACTIVE" > /dev/null 2>&1 || return 1
+      wait_healthy "app-$ACTIVE" || return 1
+      compose exec -T "app-$ACTIVE" npm run --silent secret:reseal > /dev/null ;;
     backup-db)
       # 백업이 새 비밀번호로 DB 에 닿는지 — 덤프와 같은 길(backup 컨테이너의 PGPASSWORD)로 본다.
       compose up -d --no-deps --force-recreate backup > /dev/null 2>&1 || return 1
@@ -99,7 +106,7 @@ ACTIVE=$(envval ACTIVE "$STATE")
 
 OLD=$(envval "$KEY" .env)
 case "$WHAT" in
-  auth) NEW=$(openssl rand -base64 32) ;;
+  auth|data-key) NEW=$(openssl rand -base64 32) ;;
   *)    NEW=$(openssl rand -hex 24) ;;
 esac
 echo "$KEY 교체 시작 — 요청을 받는 벌: $ACTIVE, 수행자: $BY"
@@ -115,9 +122,16 @@ if [ -n "$ROLE_KEY" ]; then
   fi
 fi
 
+# 암호화 키는 앞 키를 잠시 함께 둔다 — 다시 잠그는 동안 앞 키로 연다. 끝나면 비운다
+[ "$WHAT" = data-key ] && set_env DATA_ENCRYPTION_KEY_PREVIOUS <<< "$OLD"
 set_env "$KEY" <<< "$NEW"
 
 if restart_and_check; then
+  if [ "$WHAT" = data-key ]; then
+    set_env DATA_ENCRYPTION_KEY_PREVIOUS <<< ""
+    compose up -d --no-deps --force-recreate "app-$ACTIVE" > /dev/null 2>&1 && wait_healthy "app-$ACTIVE" \
+      || echo "앞 키를 비운 뒤 앱 확인이 늦다 — 상태를 직접 본다(값은 이미 새 키로 잠겼다)" >&2
+  fi
   record "성공"
   echo "$KEY 교체 끝 — 확인 통과($WHAT). 기록: run/rotations/rotations.log"
   [ "$WHAT" = auth ] && echo "모든 사용자가 다시 로그인한다."
@@ -129,6 +143,7 @@ fi
 echo "실패: 교체 뒤 확인을 통과하지 못했다 — 원래 값으로 되돌린다" >&2
 if [ -n "$ROLE_KEY" ]; then alter_db_password "$PGU" <<< "$OLD" || echo "DB 역할 비밀번호를 되돌리지 못했다 — 직접 확인한다" >&2; fi
 set_env "$KEY" <<< "$OLD"
+[ "$WHAT" = data-key ] && set_env DATA_ENCRYPTION_KEY_PREVIOUS <<< ""
 if restart_and_check; then
   record "실패(확인) · 원래 값으로 되돌림"
   alert "비밀값 교체 실패 — 확인을 통과하지 못해 원래 값으로 되돌렸다($KEY)"

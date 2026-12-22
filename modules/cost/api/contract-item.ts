@@ -27,6 +27,8 @@ const UpdateInput = z
     planBySoftware: z.record(zUuid, zUuid).optional(),
     // 이전 계약(R-72) — null 이면 사슬에서 뺀다. 보내지 않으면 그대로
     previousId: zUuid.nullable().optional(),
+    // 연동 계정(리뷰 R-288) — null 이면 연동을 끊는다. 보내지 않으면 그대로
+    cloudAccountId: z.string().regex(/^[0-9]{12}$/).nullable().optional(),
   })
   .refine(
     (v) => Object.keys(v).some((k) => k !== 'version'),

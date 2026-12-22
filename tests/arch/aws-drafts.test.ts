@@ -14,10 +14,10 @@ const list = (v: string | string[] | undefined) => (v === undefined ? [] : Array
 const actions = (f: string) => stmts(f).flatMap((s) => list(s.Action))
 
 const BASE = ['backup-bucket-lifecycle.json', 'deploy-role-policy.json', 'deploy-role-trust.json', 'ecr-lifecycle.json', 'instance-role-policy.json']
-const OPTIONAL = ['instance-role-cloud.json', 'instance-role-route53.json']
-const POLICIES = ['instance-role-policy.json', 'instance-role-route53.json', 'instance-role-cloud.json', 'deploy-role-policy.json']
+const OPTIONAL = ['cloud-read-policy.json', 'instance-role-cloud.json', 'instance-role-route53.json']
+const POLICIES = ['instance-role-policy.json', 'instance-role-route53.json', 'instance-role-cloud.json', 'cloud-read-policy.json', 'deploy-role-policy.json']
 /** 자원 단위 권한을 받지 않아 자원 `*` 를 쓸 수밖에 없는 동작 — README "정해 둔 것" */
-const STAR_OK = ['ecr:GetAuthorizationToken', 'route53:ListHostedZonesByName', 'route53:GetChange', 'ssm:GetCommandInvocation']
+const STAR_OK = ['ecr:GetAuthorizationToken', 'route53:ListHostedZonesByName', 'route53:GetChange', 'ssm:GetCommandInvocation', 'ce:GetCostAndUsage', 'organizations:ListAccounts']
 
 describe('AWS 초안 — deploy/aws (08-cloud, 13-333 · 리뷰 R-281)', () => {
   it('기본 다섯 · 조건부 둘 · README 가 있고 모두 JSON 으로 읽힌다', () => {
@@ -45,7 +45,7 @@ describe('AWS 초안 — deploy/aws (08-cloud, 13-333 · 리뷰 R-281)', () => {
   })
 
   it('인스턴스 역할에 지우기 · 수명 규칙 바꾸기 권한이 없다 — 침해되어도 백업 · 세션 기록을 지우지 못한다', () => {
-    for (const f of ['instance-role-policy.json', 'instance-role-route53.json', 'instance-role-cloud.json']) {
+    for (const f of ['instance-role-policy.json', 'instance-role-route53.json', 'instance-role-cloud.json', 'cloud-read-policy.json']) {
       for (const a of actions(f)) expect(a, f).not.toMatch(/^s3:(Delete|PutLifecycle|PutBucket|PutObjectAcl)|^ecr:(Put|Delete|Batch(Delete)|Upload|Initiate|Complete)/)
     }
     const s3 = stmts('instance-role-policy.json').filter((s) => list(s.Action).some((a) => a.startsWith('s3:')))
@@ -73,6 +73,10 @@ describe('AWS 초안 — deploy/aws (08-cloud, 13-333 · 리뷰 R-281)', () => {
     const eq = t[0]!.Condition!.StringEquals!
     expect(eq['token.actions.githubusercontent.com:aud']).toBe('sts.amazonaws.com')
     expect(eq['token.actions.githubusercontent.com:sub']).toBe('repo:<GITHUB_OWNER>/<GITHUB_REPO>:ref:refs/heads/main')
+  })
+
+  it('클라우드 읽기 정책 — 목록 읽기 · 청구액 읽기 · 계정 이름 읽기 셋뿐(13-342 · 리뷰 R-288)', () => {
+    expect(actions('cloud-read-policy.json').sort()).toEqual(['ce:GetCostAndUsage', 'organizations:ListAccounts', 'resource-explorer-2:ListResources'])
   })
 
   it('route53 — 그 영역의 _acme-challenge TXT 만 바꾼다', () => {

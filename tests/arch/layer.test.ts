@@ -170,6 +170,9 @@ const CORE_TABLE: Record<string, string> = {
   cloudSyncRun: '클라우드 목록 대조 실행 기록(13-280). core/app/cloud 만 쓰고 결과 화면 머리 · 외부 연동 줄이 읽는다',
   piAccessLog: '개인정보 접속기록(02-data-model, 03-flows 36 · 13-289 · 리뷰 R-243). 임직원 목록 · 상세(directory)와 즉시 내보내기(evidence)가 core/app/record/pi-access 로만 쓰고, 기록 묶음의 탭이 같은 창구로 읽는다',
   periodicCheck: '정기 점검 기록(03-flows 26 · 리뷰 R-188). 업무가 로그인 이력 · 내보내기 · 실사에 걸쳐 core/app/record/periodic-check 만 읽고 쓴다(02-data-model — log_review 옆)',
+  cloudBill: '클라우드 계정별 달 금액(03-flows 38 · 13-342 · 리뷰 R-288). core/app/cloud 만 쓰고 cost 모듈은 읽기 창구(cloudBillsOf)로만 읽는다',
+  cloudAccount: '클라우드 계정 목록 · 별칭(리뷰 R-288). core/app/cloud 만 쓰고 계약의 연동 계정 선택 칸이 읽는다',
+  cloudCredential: 'AWS 밖 설치처의 읽기 전용 접근 키 암호문(13-342 ③ · 리뷰 R-288). core/app/cloud/credential 만 읽고 쓴다',
   appSetting: '앱 설정(자산번호 양식 등). core/app 만 읽고 쓴다',
 }
 

@@ -30,11 +30,12 @@ export const accountTail = (accountId: string): string => accountId.slice(-4)
  * 읽을 기간 — 이번 달 1일에서 12달 앞(포함)부터 다음 달 1일(제외)까지. Cost Explorer 의 날짜는 UTC 달력이라 UTC 로 센다.
  * 이번 달 첫날에는 이번 달 값이 없다(시작 = 끝이면 거절) — 그래도 범위는 다음 달 1일까지라 문제없다.
  */
-export function billRange(now: Date): { start: string; end: string } {
+export function billRange(now: Date, months = BILL_MONTHS): { start: string; end: string } {
   const y = now.getUTCFullYear()
   const m = now.getUTCMonth()
-  const fmt = (d: Date) => d.toISOString().slice(0, 10)
-  return { start: fmt(new Date(Date.UTC(y, m - (BILL_MONTHS - 1), 1))), end: fmt(new Date(Date.UTC(y, m + 1, 1))) }
+  // 달 첫날만 쓰므로 연 · 월을 그대로 적는다(Date.UTC 가 달 넘침을 해 넘김으로 고친다)
+  const first = (d: Date) => `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-01`
+  return { start: first(new Date(Date.UTC(y, m - (months - 1), 1))), end: first(new Date(Date.UTC(y, m + 1, 1))) }
 }
 
 /** 금액 글자 → 소수 둘째 자리 글자. 숫자가 아니면 null */
@@ -136,5 +137,5 @@ export function planBillApply(
 /** 지난달(이번 달 바로 앞 달, UTC) — "수집 실패" 주황은 이 달 확정분을 읽지 못했을 때만(13-342 ②) */
 export function lastBillPeriod(now: Date): string {
   const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1))
-  return d.toISOString().slice(0, 7)
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`
 }

@@ -201,8 +201,7 @@ const MAX_COST_PAGES = 50
  * 멤버 계정이면 그 계정만 나온다(08-cloud). `months` 로 줄이면 연결 확인용 한 달만 읽는다
  */
 export async function getAwsCostAndUsage(f: CloudFetch, creds: Creds, now: Date, months?: number): Promise<CloudBillRow[]> {
-  const range = billRange(now)
-  if (months) range.start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - (months - 1), 1)).toISOString().slice(0, 10)
+  const range = billRange(now, months)
   const rows: CloudBillRow[] = []
   let next: string | null = null
   for (let i = 0; i < MAX_COST_PAGES; i++) {

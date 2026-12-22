@@ -34,6 +34,11 @@ env)
   for k in DB_APP_PASSWORD DB_BACKUP_PASSWORD; do
     if [ -z "$(get "$k")" ]; then put "$k" "$(gen)"; echo "$k 를 만들어 .env 에 넣었다 — .env 오프라인 사본을 새로 만든다(05-operations \"백업\")"; fi
   done
+  # 저장 비밀 암호화 키(05-operations "설치처 설정값", 리뷰 R-288) — base64 32바이트. 이미 있으면 그대로(바꾸면 저장한 접근 키를 못 연다)
+  if [ -z "$(get DATA_ENCRYPTION_KEY)" ]; then
+    put DATA_ENCRYPTION_KEY "$(head -c 32 /dev/urandom | base64 | tr -d '\n')"
+    echo "DATA_ENCRYPTION_KEY 를 만들어 .env 에 넣었다 — .env 오프라인 사본을 새로 만든다(05-operations \"백업\")"
+  fi
   ;;
 sql)
   db=${POSTGRES_DB:?}; owner=${POSTGRES_USER:?}

@@ -8,7 +8,9 @@ import {
   canDeleteContract, canManageAccount, canManageCost, canReadSoftware, canSeeCost, canSeeField,
 } from '@/core/domain/auth/policy'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
-import { writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
+import { writeChangeLog, writeCollectChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
+import { cloudBillsOf, collectCloudBills } from '@/core/app/cloud/bill'
+import { accountTail, isAwsAccountId, planBillApply } from '@/core/domain/cloud/bill'
 import { money } from '@/core/infra/money'
 import { RENEW_SOON_DAYS, dayOf, dayToDate, daysBetween, isRealDay, kstToday } from '@/core/domain/day'
 import { termOf } from '@/core/domain/contract-term'
@@ -236,6 +238,7 @@ function toContractDto(
     // 끝난 계약 · 일회성(13-151) · 갱신한 계약(뒤 계약이 있음, 13-170)의 남은 날은 뜻이 없다 — 갱신 창과 같은 기준(`awaitsRenewal`)
     renewDays: awaitsRenewal(c) ? daysBetween(today, renewOn(c)) : null,
     previousId: c.previousId,
+    cloudAccountId: c.cloudAccountId,
     renewed: c._count.renewals > 0,
   }
 }
@@ -505,6 +508,27 @@ export type ContractInput = {
    * 고르기 칸이 보낸다(null 이면 사슬에서 뺀다). 고칠 때 보내지 않으면 그대로 둔다. 같은 대상 · 자기 자신 아님 · 고리 없음을 본다(409).
    */
   previousId?: string | null
+  /**
+   * 연동 계정 — AWS 계정 ID 12자리(03-flows 38 · 03-decisions 13-344 · 리뷰 R-288). 월 단위 계약만, 한 계정은 한 계약에만(409).
+   * 고칠 때 보내지 않으면 그대로, null 이면 끊는다. 끊어도 이미 들어간 금액은 그대로 둔다
+   */
+  cloudAccountId?: string | null
+}
+
+/** 연동 계정 확인 — 꼴(12자리) · 월 단위 계약만. 겹침은 DB 유일 제약이 막고 `cloudAccountTaken` 으로 바꾼다 */
+function assertCloudAccount(cloudAccountId: string | null | undefined, cycle: ContractCycle): void {
+  if (!cloudAccountId) return
+  if (!isAwsAccountId(cloudAccountId)) throw new Invalid(ko.cloudAccountForm)
+  if (cycle !== 'MONTHLY') throw new Invalid(ko.cloudAccountMonthly)
+}
+
+/** 같은 계정을 다른 계약이 이미 쓴다 — `contract.cloud_account_id` 유일 제약 위반만 409 로 */
+function cloudAccountTaken(e: unknown): never {
+  // 드라이버 어댑터를 쓰면 제약 이름이 `meta.target` 이 아니라 안쪽 원인에 실린다 — meta 전체에서 칸 이름을 찾는다
+  if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002' && /cloud_?account_?id/i.test(JSON.stringify(e.meta ?? {}))) {
+    throw new Conflict(ko.cloudAccountTaken)
+  }
+  throw e
 }
 
 function assertContract(input: {
@@ -610,6 +634,7 @@ export async function createContract(ctx: Ctx, input: ContractInput): Promise<{ 
   if (!name) throw new Invalid('계약 이름을 입력해야 합니다.')
   const months = input.months ?? autoContractMonths(input.startDate, input.endDate)
   assertContract({ ...input, months })
+  assertCloudAccount(input.cloudAccountId, input.cycle)
   const targets = await targetRows(ctx, input)
 
   // 기준일(갱신일 → 시작일) 환율을 정한다. 원화면 둘 다 null 이다.
@@ -627,6 +652,7 @@ export async function createContract(ctx: Ctx, input: ContractInput): Promise<{ 
     const row = await tx.contract.create({
       data: {
         previousId: input.previousId ?? null,
+        cloudAccountId: input.cloudAccountId ?? null,
         name, vendor: input.vendor, cycle: input.cycle,
         amount: new Prisma.Decimal(input.amount), currency: input.currency,
         startDate: dayToDate(input.startDate), endDate: dayToDate(input.endDate),
@@ -645,7 +671,7 @@ export async function createContract(ctx: Ctx, input: ContractInput): Promise<{ 
       label: `${row.name} (${amount(row.amount.toString(), row.currency)})`, action: 'CREATE', after: row,
     })
     return { id: row.id }
-  })
+  }).catch(cloudAccountTaken)
 }
 
 export async function updateContract(
@@ -687,6 +713,10 @@ export async function updateContract(
       fxRate: input.fxRate !== undefined ? input.fxRate : fxAutoNext ? null : money(before.fxRate),
     }
     assertContract(merged)
+    const cloudAccountId = input.cloudAccountId !== undefined ? input.cloudAccountId : before.cloudAccountId
+    if (input.cloudAccountId !== undefined || input.cycle !== undefined) {
+      assertCloudAccount(cloudAccountId, (input.cycle ?? before.cycle) as ContractCycle)
+    }
 
     // 환율 기준일은 갱신일, 없으면 시작일이다.
     const baseDay = merged.renewDate ?? merged.startDate
@@ -737,6 +767,7 @@ export async function updateContract(
       where: { id: input.id, version: input.version },
       data: {
         ...(input.previousId !== undefined ? { previousId: input.previousId } : {}),
+        ...(input.cloudAccountId !== undefined ? { cloudAccountId: input.cloudAccountId } : {}),
         ...(name !== undefined ? { name } : {}),
         ...(input.vendor !== undefined ? { vendor: input.vendor } : {}),
         ...(input.cycle !== undefined ? { cycle: input.cycle } : {}),
@@ -782,7 +813,7 @@ export async function updateContract(
       label: `${after!.name} (${amount(after!.amount.toString(), after!.currency)})`,
       action: 'UPDATE', before, after,
     })
-  })
+  }).catch(cloudAccountTaken)
 }
 
 /**
@@ -1227,12 +1258,16 @@ export async function adjustAccrual(
       select: { name: true },
     })
 
+    // 자동 수집이 넣은 달을 사람이 고치면 "자동" 표시를 떼고 다음 수집이 덮지 않게 한다(03-flows 38 "직접 수정", 13-342 ②)
     const after = await tx.costAccrual.update({
       where: { id: input.id },
-      data: { amountKrw: new Prisma.Decimal(input.amountKrw), note },
+      data: {
+        amountKrw: new Prisma.Decimal(input.amountKrw), note,
+        ...(before.autoAt ? { autoAt: null, autoOff: true } : {}),
+      },
     })
     await writeChangeLog(tx, ctx, {
-      entity: 'cost_accrual', entityId: input.id, type: 'ACCRUAL_ADJUST',
+      entity: 'cost_accrual', entityId: input.id, type: before.autoAt ? 'ACCRUAL_AUTO_OVERRIDE' : 'ACCRUAL_ADJUST',
       label: `${c.name} ${before.period}`, action: 'UPDATE', before, after,
     })
   })
@@ -3402,4 +3437,68 @@ export async function runCpiCollect(now = new Date(), fetchJson?: EcosFetch): Pr
   })).count)
   log.info({ job: 'cpi-collect', saved, got: rates.length }, '소비자물가 수집')
   return { saved, skipped: null }
+}
+
+// ── 클라우드 사용료 자동 반영(03-flows 38 · 03-decisions 13-342 · 리뷰 R-288) ─────────────────
+
+export type CloudBillRunResult = {
+  collect: Awaited<ReturnType<typeof collectCloudBills>>
+  contracts: number
+  months: number
+  currencyMismatch: string[]
+}
+
+/**
+ * 하루 한 번(예약 `cloud-bill`). core 가 받은 계정별 달 금액(`cloud_bill`)을 "연동 계정" 이 걸린 월 단위 계약의 달별 금액에 넣는다.
+ * 확정된 달만, 결제가 붙지 않고 사람이 고치지 않은 달만(`planBillApply`). 계약 하나가 트랜잭션 하나 — 금액과 이력 한 줄을 함께(절대 규칙 6).
+ * 수집이 실패해도 이전에 받은 확정 금액으로 반영은 그대로 돈다(이전 금액 유지).
+ */
+export async function runCloudBill(now = new Date(), collect = collectCloudBills): Promise<CloudBillRunResult> {
+  const result = await collect(undefined, undefined, now)
+  const linked = await prisma.contract.findMany({
+    where: { cloudAccountId: { not: null }, archivedAt: null },
+    select: { id: true, name: true, cloudAccountId: true, currency: true, fxRate: true },
+  })
+  let contracts = 0
+  let months = 0
+  const currencyMismatch: string[] = []
+  for (const c of linked) {
+    const bills = await cloudBillsOf(c.cloudAccountId!)
+    if (bills.length === 0) continue
+    const n = await prisma.$transaction(async (tx) => {
+      const accruals = await tx.costAccrual.findMany({
+        where: { contractId: c.id, period: { in: bills.map((b) => b.period) } },
+        select: { id: true, period: true, amountKrw: true, paymentId: true, autoOff: true, autoAt: true },
+      })
+      const plan = planBillApply(
+        bills,
+        accruals.map((a) => ({ id: a.id, period: a.period, amountKrw: a.amountKrw.toString(), paid: a.paymentId !== null, autoOff: a.autoOff })),
+        { currency: c.currency, fxRate: money(c.fxRate) },
+      )
+      if (plan.currencyMismatch) currencyMismatch.push(c.id)
+      const autoOf = new Map(accruals.map((a) => [a.id, a.autoAt]))
+      // 금액도 같고 이미 자동 표시가 있는 달은 건드리지 않는다 — 매일 같은 이력이 쌓이지 않게
+      const todo = plan.apply.filter((x) => !(x.same && autoOf.get(x.accrualId)))
+      if (todo.length === 0) return 0
+      for (const x of todo) {
+        await tx.costAccrual.update({ where: { id: x.accrualId }, data: { amountKrw: new Prisma.Decimal(x.after), autoAt: now } })
+      }
+      const changed = todo.filter((x) => !x.same)
+      if (changed.length > 0) {
+        // 계약마다 하루 한 줄 — 바뀐 달만 전후 값을 적는다(이력이 달마다 쌓이지 않게)
+        await writeCollectChangeLog(tx, {
+          entity: 'contract', entityId: c.id, type: 'ACCRUAL_AUTO',
+          label: `${c.name} · AWS …${accountTail(c.cloudAccountId!)}`, action: 'UPDATE',
+          before: Object.fromEntries(changed.map((x) => [x.period, x.before])),
+          after: Object.fromEntries(changed.map((x) => [x.period, x.after])),
+        })
+      }
+      return todo.length
+    })
+    if (n > 0) { contracts++; months += n }
+  }
+  if (currencyMismatch.length > 0) {
+    log.warn({ job: 'cloud-bill', contracts: currencyMismatch.length }, '계약 통화와 청구 통화가 달라 반영하지 않은 계약이 있다')
+  }
+  return { collect: result, contracts, months, currencyMismatch }
 }

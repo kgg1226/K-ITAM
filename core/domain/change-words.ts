@@ -32,6 +32,9 @@ export const CHANGE_TYPE_WORDS: Readonly<Record<string, ChangeWork>> = {
   ACCOUNT_REQUEST_REJECT: '수정',
   ACCOUNT_REQUEST_CANCEL: '삭제',
   ACCRUAL_ADJUST: '수정',
+  // 클라우드 사용료 자동 반영(03-flows 38 · 13-342 · 리뷰 R-288) — 수행자는 "자동 수집"
+  ACCRUAL_AUTO: '수정',
+  ACCRUAL_AUTO_OVERRIDE: '수정',
   ASSET_EVENT_PURGE: '시스템',
   CHANGE_LOG_PURGE: '시스템',
   LOGIN_LOG_PURGE: '시스템',
@@ -129,6 +132,8 @@ export const CHANGE_TYPE_DETAILS: Readonly<Record<string, string>> = {
   ACCOUNT_REQUEST_REJECT: '거절',
   ACCOUNT_REQUEST_CANCEL: '요청 취소',
   ACCRUAL_ADJUST: '조정',
+  ACCRUAL_AUTO: '자동 수집',
+  ACCRUAL_AUTO_OVERRIDE: '자동 값 덮어씀',
   FEEDBACK_SUBMITTED: '의견 접수',
   FEEDBACK_STATUS_CHANGED: '상태',
   FEEDBACK_ISSUE_LINKED: '이슈 주소',
