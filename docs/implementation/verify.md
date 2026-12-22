@@ -619,6 +619,23 @@ SCHEDULER=on npm start
 
 **실측 결과는 `step-9.md` "만든 것과 실측" 에 있다(2026-11-09).**
 
+### 자동 웹 점검 (13-308)
+
+CI 의 "자동 웹 점검" 단계와 같은 스크립트를 로컬에서 돌린다. Docker 가 되는 환경에서, 빌드한 앱을 띄운 뒤:
+
+```
+npm run build && npm start &
+bash .github/scripts/websec.sh http://localhost:3000 /tmp/websec-out
+```
+
+| 확인 | 이렇게 보인다 |
+|---|---|
+| 끝 줄 | "웹 점검 결과 — 경고 종류: 높음 n · 중간 n · 낮음 n · 정보 n" 뒤 "통과" 또는 실패 목록. 30초 안팎 |
+| 높은 위험이 예외 목록 밖에 있을 때 | 규칙 번호 · 이름 · 주소 다섯 개까지 적고 **종료 코드 1** |
+| 서버를 띄우지 않고 돌림 | 도구가 접속하지 못해 "웹 점검 도구가 오류로 끝났습니다(종료 코드 3)" 로 **실패** — 통과로 넘어가지 않는다. 보고서가 비면 판정도 "점검한 사이트가 없습니다" 로 실패한다 |
+
+도구 이미지는 `ghcr.io` 와 Docker Hub(`zaproxy/zap-stable`)에 같은 digest 로 있다. 스크립트는 Docker Hub 이름을 쓴다. 결과 폴더(`report.html` · `report.json`)는 저장소에 넣지 않는다. 기록은 `docs/review/security-check/README.md`.
+
 ### 화면 왕복 — `npm run test:e2e`
 
 **손으로 눌러 본 것은 저장소에 남지 않는다.** 4-D 에서 34건을 돌리고도 치명 두 건이 들어갔다(07-pitfalls 39). 깨지면 쓸 수 없게 되는 길만 `e2e/` 에 고정한다.
