@@ -49,7 +49,7 @@ function SlackSwitch({ row }: { row: MyNotifyRowDto }) {
   return (
     <span className="mute-list__slack">
       <span className="mute-list__slack-label" aria-hidden="true">{t.slackSend}</span>
-      <Switch on={on} label={t.slackSendOf(row.label)} disabled={busy} onChange={change} />
+      <Switch on={on} label={t.slackSendOf(row.label)} disabled={busy || row.slackLocked} onChange={change} />
       {error && <span className="field-error" role="alert">{error}</span>}
     </span>
   )

@@ -2990,6 +2990,8 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
 .inbox__dot { flex: none; width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; border: 1.5px solid var(--tx3); }
 .inbox__dot--on { background: var(--a700); border-color: var(--a700); }
 .inbox__dot--urgent { background: var(--red); border-color: var(--red); }
+/* 이상 행위 알림 셋 — 확인할 일, 주황(13-311) */
+.inbox__dot--check { background: var(--amber); border-color: var(--amber); }
 .inbox__main { flex: 1 1 auto; min-width: 0; display: grid; gap: 3px; }
 .inbox__head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .inbox__kind { color: var(--tx); }

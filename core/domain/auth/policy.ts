@@ -367,6 +367,9 @@ export const RECEIVE_AREA: Readonly<Record<NotifyKind, ReceiveRule>> = {
   FEEDBACK_NEW: 'SUPERADMIN', // 의견함 — 받는 계정을 정할 수 있고 기본은 최고 관리자 전원(03-decisions 13-112)
   FEEDBACK_SECURITY: 'ALL_SUPERADMINS', // 보안 의견 — 끌 수 없다(13-75 · 13-112)
   FEEDBACK_STATUS: 'WRITER', // 의견을 적은 로그인 계정 한 명(13-113)
+  PRIVILEGE_RAISED: 'ALL_SUPERADMINS', // 이상 행위 알림 — 끌 수 없다(13-311)
+  UNMASKED_EXPORT: 'ALL_SUPERADMINS', // 이상 행위 알림 — 끌 수 없다(13-311)
+  LOGIN_SPRAY: 'ALL_SUPERADMINS', // 이상 행위 알림 — 끌 수 없다(13-311)
 }
 
 /** 받는 계정 정하기 화면에서 고를 수 있는 종류인가 — 최고 관리자 전원 · 지정된 사람은 고르지 않는다. */

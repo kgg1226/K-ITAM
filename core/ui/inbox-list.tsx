@@ -7,6 +7,7 @@ import type { InboxItemDto } from '@/core/app/notify/inbox'
 import type { DayGroup } from '@/core/domain/notify/inbox-view'
 import { firstLine } from '@/core/domain/notify/inbox-view'
 import { inboxHref } from '@/core/domain/notify/href'
+import { isAnomalyKind } from '@/core/domain/notify/kinds'
 import { Icon } from './nav-icon'
 import { common, inboxText as t } from '@/core/locales/ko'
 
@@ -159,7 +160,8 @@ export function InboxList({ groups, empty, locale, messenger = null }: {
 
 /** 줄 한 개의 글 — 링크 줄 · 펼치는 줄이 같은 모양을 쓴다 */
 function Line({ item, read, messenger }: { item: InboxItemDto; read: boolean; messenger: string | null }) {
-  const dot = read ? 'inbox__dot' : item.slack ? 'inbox__dot inbox__dot--urgent' : 'inbox__dot inbox__dot--on'
+  // 이상 행위 알림 셋은 주황 — 사고가 아니라 확인할 일이다(13-311). 메신저로도 가지만 빨강을 쓰지 않는다
+  const dot = read ? 'inbox__dot' : isAnomalyKind(item.kind) ? 'inbox__dot inbox__dot--check' : item.slack ? 'inbox__dot inbox__dot--urgent' : 'inbox__dot inbox__dot--on'
   return (
     <>
       {/* 점은 꾸밈 — 안 읽음은 바탕 · 굵기와 글자("읽음" 없음)로도 갈린다 */}

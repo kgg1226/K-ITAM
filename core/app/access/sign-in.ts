@@ -6,6 +6,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { prisma } from '@/core/infra/db'
 import { deviceLabel } from '@/core/domain/access/device-label'
 import { notify } from '@/core/app/notify'
+import { checkLoginSpray } from '@/core/app/notify/anomaly'
 import { notifiesNewDevice } from '@/core/domain/auth/policy'
 import { roleCtx } from '@/core/domain/auth/ctx'
 import { isOutsideAllowlist } from './guard'
@@ -53,6 +54,8 @@ export async function onSignIn(input: SignInInput): Promise<SignInVerdict> {
     await prisma.loginLog.create({
       data: { ip, userAgent, attemptedId: input.email, result: 'FAIL', failReason: input.reason },
     })
+    // 분산 대입 의심(13-311) — IP 를 바꿔 가며 한 계정을 노리는 시도는 IP 차단에 걸리지 않는다. 막지 않고 알리기만 한다
+    await checkLoginSpray(input.email)
     return { deny: false, setDeviceToken: null }
   }
 

@@ -91,8 +91,9 @@ export async function writeChangeLog(
   tx: Prisma.TransactionClient,
   ctx: Ctx,
   input: ChangeLogInput,
-): Promise<void> {
-  await tx.changeLog.create({
+): Promise<string> {
+  // 만든 줄의 id 를 돌려준다 — 그 줄로 가는 알림(가림 해제 내보내기, 13-311)이 쓴다. 쓰지 않는 쪽은 버린다
+  const row = await tx.changeLog.create({
     data: {
       entity: input.entity,
       entityId: input.entityId,
@@ -104,7 +105,9 @@ export async function writeChangeLog(
       actorId: ctx.userId,
       source: input.source ?? 'ui',
     },
+    select: { id: true },
   })
+  return row.id
 }
 
 /**

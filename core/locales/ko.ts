@@ -291,6 +291,9 @@ export const common = {
     FEEDBACK_NEW: '새 의견',
     FEEDBACK_SECURITY: '보안 의견',
     FEEDBACK_STATUS: '의견 처리',
+    PRIVILEGE_RAISED: '권한 상승',
+    UNMASKED_EXPORT: '가림 해제 내보내기',
+    LOGIN_SPRAY: '분산 대입 의심',
   } satisfies Record<NotifyKind, string>,
   /** 02-terms 확정 — 코드 이름 `eolVerdict`, 정의는 한 곳에만. */
   eolVerdict: {

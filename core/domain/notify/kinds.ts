@@ -1,7 +1,7 @@
 // 알림 종류와 메신저로 가는 글. 순수 함수만 둔다 — 외부 라이브러리를 import 하지 않는다(절대 규칙 5).
 // 정본은 docs/design/03-flows.md 17 "알림" 의 표다.
 
-/** 앱이 만드는 알림 16종(03-flows 17 — 의견 셋은 2026-12-01 리뷰 R-46). `notify()` 는 이 가운데 하나만 받는다 — 목록 밖의 종류는 타입 검사가 막는다. */
+/** 앱이 만드는 알림 19종(03-flows 17 — 의견 셋은 2026-12-01 리뷰 R-46, 이상 행위 셋은 2026-12-22 리뷰 R-263). `notify()` 는 이 가운데 하나만 받는다 — 목록 밖의 종류는 타입 검사가 막는다. */
 export const NOTIFY_KINDS = [
   'LOST_REPORTED',
   'WIPE_REQUIRED',
@@ -19,6 +19,9 @@ export const NOTIFY_KINDS = [
   'FEEDBACK_NEW',
   'FEEDBACK_SECURITY',
   'FEEDBACK_STATUS',
+  'PRIVILEGE_RAISED',
+  'UNMASKED_EXPORT',
+  'LOGIN_SPRAY',
 ] as const
 
 export type NotifyKind = (typeof NOTIFY_KINDS)[number]
@@ -46,8 +49,24 @@ export function isTaskKind(kind: string): kind is NotifyTaskKind {
   return (NOTIFY_TASK_KINDS as readonly string[]).includes(kind)
 }
 
-/** 알리기만 하는 종류(지금 10종) — 읽으면 처리 완료다. */
+/** 알리기만 하는 종류(지금 13종) — 읽으면 처리 완료다. */
 export const NOTIFY_INFO_KINDS: readonly NotifyKind[] = NOTIFY_KINDS.filter((k) => !isTaskKind(k))
+
+/**
+ * **이상 행위 알림 셋**(03-decisions 13-311 · 03-flows 17 "이상 행위 알림 셋", 리뷰 R-263). 보안 알림이라 끌 수 없다 —
+ * 최고 관리자 전원이 받고(`RECEIVE_AREA` 의 `ALL_SUPERADMINS`), 메신저 발송 목록과 관계없이 메신저가 연결되어 있으면 메신저로도 간다.
+ * 알림함 줄의 점은 주황이다(사고가 아니라 확인할 일).
+ */
+export const ANOMALY_KINDS = ['PRIVILEGE_RAISED', 'UNMASKED_EXPORT', 'LOGIN_SPRAY'] as const satisfies readonly NotifyKind[]
+
+export function isAnomalyKind(kind: string): boolean {
+  return (ANOMALY_KINDS as readonly string[]).includes(kind)
+}
+
+/** 메신저로도 보낼 종류인가 — 설정 값의 목록에 있거나, 끌 수 없는 이상 행위 알림이다. */
+export function sendsToMessenger(kind: NotifyKind, slackKinds: readonly NotifyKind[]): boolean {
+  return isAnomalyKind(kind) || slackKinds.includes(kind)
+}
 
 /**
  * 알림의 발송 경로. `SYSTEM` 은 알림함으로 끝나고, `SLACK` 은 선택한 메신저로도 알린다(02-data-model notification_log).

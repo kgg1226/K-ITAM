@@ -10,7 +10,7 @@ import { kstDayStart, kstToday, shiftDayYears } from '@/core/domain/day'
 import { RECEIVE_AREA, canReceive } from '@/core/domain/auth/policy'
 import { linkedUsersByPerson, permsOf } from '@/core/app/access/perms'
 import {
-  pickReceivers, slackKindsOf, messengerText, type NotifyChannel, type NotifyFallback, type NotifyKind, type NotifyTaskKind,
+  pickReceivers, slackKindsOf, messengerText, sendsToMessenger, type NotifyChannel, type NotifyFallback, type NotifyKind, type NotifyTaskKind,
 } from '@/core/domain/notify/kinds'
 import { writeSystemChangeLog } from '@/core/app/record/change-log'
 import { isAppPath } from '@/core/domain/notify/href'
@@ -69,8 +69,9 @@ export async function notify(input: NotifyInput): Promise<string | null> {
   if (href === null && input.href !== null) log.error({ kind: input.kind }, '알림 주소가 앱 안 경로가 아니라 버렸다')
   try {
     return await prisma.$transaction(async (tx) => {
-      // 메신저로도 보낼 종류인가 — 목록은 설정 값 한 곳에 있다(5-2). 메신저를 "사용 안 함" 으로 두면 알림함으로만 간다(13-281).
-      const toMessenger = (await readSlackKinds(tx)).includes(input.kind) && (await messengerTarget(tx)).kind !== null
+      // 메신저로도 보낼 종류인가 — 목록은 설정 값 한 곳에 있다(5-2). 이상 행위 알림 셋은 끌 수 없어 늘 보낸다(13-311).
+      // 메신저를 "사용 안 함" 으로 두면 알림함으로만 간다(13-281).
+      const toMessenger = sendsToMessenger(input.kind, await readSlackKinds(tx)) && (await messengerTarget(tx)).kind !== null
       const channel: NotifyChannel = toMessenger ? 'SLACK' : 'SYSTEM'
       // 받는 사람을 먼저 고른다 — 대신 받았는지가 알림 줄에 함께 들어간다.
       const to = await recipientsOf(tx, input)
