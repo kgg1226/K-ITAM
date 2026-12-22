@@ -351,7 +351,7 @@ Q2 의 근거다. 이 작업 환경에 Docker 데몬을 띄웠다. 시작·종�
 | 운영 Compose 는 nginx 만 호스트 포트를 연다(443 하나) | `tests/arch/deploy.test.ts` — 서비스를 다섯 다 읽었는지부터 본다(못 읽으면 빨강) |
 | nginx 의 세 줄(05-operations)이 실제 설정에 있다 · 80 을 듣지 않는다 · `X-Real-IP` 를 다른 값으로 다시 정하지 않는다 | 같은 파일 — 주석은 걷어내고 본다 |
 | 헬스체크는 공개이고 본문은 `ok`/`down` 한 마디 | 같은 파일 |
-| Actions 에 앱 비밀을 두지 않는다 | 같은 파일 — 워크플로의 `secrets.*` 는 허용 목록(지금 비어 있음)에 있어야 한다 |
+| Actions 에 앱 비밀을 두지 않는다 | 같은 파일 — 워크플로의 `secrets.*` 는 허용 목록에 있어야 한다. 지금은 사람 이름 검사 목록 `BLOCKED_NAMES` 하나뿐이다 — 앱 비밀이 아니고 `names.yml` 만 읽는다(03-decisions 13-297 · 리뷰 R-250) |
 | 알림은 보내기 전에 집는다 · 잠금 상한을 넘긴 작업은 실패가 아니다(Q7) | `tests/app/notify.db.test.ts` · `tests/app/lock.db.test.ts` |
 | 배포가 끝나면 지난 이미지를 지운다 — 남길 것은 상태 파일의 두 벌, 판정할 수 없으면 지우지 않는다(R-16, 2026-11-12) | `tests/arch/deploy.test.ts` "배포 스크립트 — 지난 이미지 정리" |
 | 문서만 바뀐 푸시는 배포하지 않는다 — 판정할 수 없으면 배포한다(R-17, 2026-11-12) | `tests/arch/deploy.test.ts` "워크플로 — 문서만 바뀐 푸시는 배포하지 않는다" · 판정의 동작은 `tests/app/release-gate.test.ts` |
