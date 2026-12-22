@@ -12,7 +12,7 @@ import { prismaAdapter } from 'better-auth/adapters/prisma'
 import { prisma } from '../core/infra/db'
 import { writeSeedChangeLog } from '../core/app/record/change-log'
 import { resetDemoAccountTx } from '../core/app/access/demo'
-import { LOGIN_MIN_LENGTH as LOGIN_MIN } from '../core/domain/access/password'
+import { PASSWORD_MIN_DEFAULT } from '../core/domain/access/password'
 import { assertDemoPlace, demoAccount, demoOn, onVercel } from '../core/infra/demo'
 import { SYSTEM_CTX } from '../core/domain/auth/ctx'
 import { listStaleMonthContracts, rebuildStaleMonths } from '../modules/cost/service'
@@ -29,17 +29,15 @@ function mustEnv(name: string): string {
 }
 
 /**
- * 로그인이 요구하는 최소 길이 — `lib/auth.ts` 와 같은 값 하나를 읽는다(07-pitfalls 49). 새로 정할 때의 15자(13-306)가 아니라 로그인 값이다 —
- * 시드 계정은 첫 로그인 때 비밀번호 변경이 강제되어 그때 15자 · 흔한 비밀번호 거절을 거친다.
+ * 시드 최고 관리자 비밀번호의 최소 길이 — 최소 길이 설정의 기본값(15자, 03-decisions 13-338)을 `core/domain/access/password.ts` 한 곳에서 읽는다
+ * (07-pitfalls 49). 설치 직후에는 설정이 기본값이고, 관리자가 아직 낮출 수 없는 때라 기본값으로 본다. 시드 계정은 첫 로그인 때
+ * 비밀번호 변경이 강제되어 그때 설정값 · 흔한 비밀번호 거절을 다시 거친다.
  */
-const LOGIN_MIN_LENGTH = LOGIN_MIN
+const SEED_MIN_LENGTH = PASSWORD_MIN_DEFAULT
 
 const ADMIN_PASSWORD = mustEnv('SEED_ADMIN_PASSWORD')
-if (ADMIN_PASSWORD.length < LOGIN_MIN_LENGTH) {
-  throw new Error(
-    `SEED_ADMIN_PASSWORD 가 ${LOGIN_MIN_LENGTH}자보다 짧습니다. ` +
-      '계정은 만들어지지만 로그인에서 막혀 아무도 들어갈 수 없습니다.',
-  )
+if (ADMIN_PASSWORD.length < SEED_MIN_LENGTH) {
+  throw new Error(`SEED_ADMIN_PASSWORD 가 ${SEED_MIN_LENGTH}자보다 짧습니다. 최소 길이 설정의 기본값(${SEED_MIN_LENGTH}자) 이상으로 적습니다.`)
 }
 
 const seedAuth = betterAuth({

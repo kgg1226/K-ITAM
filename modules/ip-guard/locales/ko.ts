@@ -124,6 +124,16 @@ export const ko = {
   ipNotePlaceholder: '예: 본사 사무실',
   ipEmpty: '허용 목록이 비어 있습니다. 지금 접속한 IP 가 미리 채워져 있으니 추가부터 하십시오.',
   ipRecover: '회선이 바뀌어 모두 잠겼으면 서버에 SSH 로 들어가 npm run ip-allowlist:disable 로 끕니다.',
+  // 비밀번호 최소 길이(03-decisions 13-338, 리뷰 R-285). 칸 꼴은 위 허용 IP 추가 칸과 같고, 범위는 화면 글이 아니라 title 에(v3.9)
+  pwTitle: '비밀번호 최소 길이',
+  pwHelp: (min: number, max: number, def: number) =>
+    `${min}~${max}자 사이로 정합니다. 기본 ${def}자. 저장한 뒤 새로 정하거나 변경하는 비밀번호부터 적용되고, 기존 비밀번호는 다음 변경 때까지 그대로 로그인됩니다. ` +
+    `${def}자보다 짧게 하면 비밀번호만으로 로그인하는 경우의 NIST SP 800-63B-4 기준보다 짧습니다.`,
+  pwValue: (n: number) => `${n}자`,
+  pwUnit: '자',
+  pwReason: '변경 사유',
+  pwSave: '저장',
+  pwSaved: '저장했습니다.',
   // 세션 정책 — 표시만(07-permissions "세션 정책", 단계 U-6a). 값은 core/domain/auth/session.ts 에서 만든다
   sessionTitle: '세션 정책',
   sessionHelp: '로그인한 뒤 8시간이 지나거나 30분 동안 아무것도 하지 않으면 다시 로그인해야 합니다. 이 값은 이 화면에서 바꿀 수 없습니다.',

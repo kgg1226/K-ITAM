@@ -70,6 +70,13 @@ export const common = {
   /** 보조저장매체 실태 점검 주기(06-glossary "상태값" `MediaReviewCycle`, 13-255) — 관리자 설정 › 회사 정보의 고르기 칸 */
   mediaCycle: { QUARTER: '분기', HALF: '반기', YEAR: '연 1회' } as Record<string, string>,
   mediaCycleLabel: '보조저장매체 실태 점검 주기',
+  /** 비밀번호 최소 길이(03-decisions 13-338 · 리뷰 R-285) — 변경 이력의 대상 이름 · 저장 오류 */
+  passwordLength: {
+    label: '비밀번호 최소 길이',
+    range: (min: number, max: number) => `${min}~${max} 사이로 입력`,
+    reasonMissing: '변경 사유를 적어야 합니다.',
+    reasonTooLong: (n: number) => `변경 사유는 ${n}자까지입니다.`,
+  },
   /** 접속 위치 기록(03-flows 30, 03-decisions 13-257 · 리뷰 R-195) — 변경 이력의 대상 이름 · 켜기 오류 */
   accessLocation: {
     label: '접속 위치 기록',
@@ -348,6 +355,8 @@ export const authText = {
   wrongCurrentPassword: '현재 비밀번호가 올바르지 않습니다.',
   /** 비밀번호 변경 — 새 비밀번호가 내장 목록에 있다(03-decisions 13-305). 저장을 누른 뒤에만 */
   commonPassword: '자주 쓰이거나 유출된 비밀번호입니다',
+  /** 비밀번호 변경 — 새 비밀번호가 관리자가 정한 최소 길이보다 짧다(03-decisions 13-338). 숫자는 그때의 설정값 */
+  shortPassword: (n: number) => `비밀번호는 ${n}자 이상이어야 합니다.`,
   /** 비밀번호 변경 화면 — `mustChangePassword` 가 참일 때만(강제로 온 사람). 스스로 들어온 사람에게는 문장이 없다(리뷰 R-80 다). */
   mustChangePassword: '최초 로그인입니다. 비밀번호를 바꿔야 다음으로 넘어갑니다.',
   /** 403. 차단된 IP 의 모든 요청과, 목록 밖 시스템 운영자 로그인에 같은 문구로 답한다(03-flows 2). */

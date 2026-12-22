@@ -496,9 +496,9 @@ it('숨긴 정보로 거르는 질의는 필터가 무시된다', ...)
 
 | 항목 | 지금 값 | 지키는 곳(파일) | 시험 |
 |---|---|---|---|
-| 최소 길이 | 15자 — 새로 정하거나 변경할 때(2026-12-22, 13-306). 로그인은 12자 — 15자 전에 정한 비밀번호는 다음 변경 때까지 그대로 들어오고, 12자 미만이면 맞춰 보지도 않고 틀린 비밀번호와 같은 답(03-flows 1 "비밀번호 길이") | `core/domain/access/password.ts` · `lib/auth.ts` | `core/domain/access/password.test.ts` |
+| 최소 길이 | 15자(기본값) — 새로 정하거나 변경할 때. 관리자 설정 "접속 보안" 탭에서 8 ~ 64자로 바꾼다(`access_security` 수정 권한, 변경 사유 · 변경 이력, 2026-12-22 13-338). 하한 8자의 근거는 NIST SP 800-63B-4 — 비밀번호가 유일한 인증 수단이면 15자, 다중 인증의 한 요소일 때 8자. K-ITAM 로그인은 비밀번호만 쓰므로 **15 미만은 NIST 단일 인증 기준보다 짧다** — 낮추는 판단은 설치처 관리자가 한다. 값을 올려도 기존 비밀번호는 다음 변경 때까지 그대로 들어온다(13-306 ①). 로그인은 하한과 같은 8자 — 8자 미만이면 맞춰 보지도 않고 틀린 비밀번호와 같은 답(03-flows 1 "비밀번호 길이") | `core/domain/access/password.ts` · `core/app/settings/password-length.ts` · `lib/auth.ts` | `core/domain/access/password.test.ts` · `tests/app/password-length.db.test.ts` |
 | 조합(대소문자 · 숫자 · 특수문자) | 요구하지 않음 — 아래 "강제하지 않는 근거" | — | — |
-| 흔한 · 유출된 비밀번호 거절 | 저장할 때 내장 목록(06-tech-choices "흔한 · 유출된 비밀번호 목록")과 대소문자 무시 · 통째로 맞대 거절 — 2026-12-22 13-305 · 03-flows 1 "비밀번호 변경" | `core/domain/access/password.ts` · `core/domain/access/common-passwords.ts` · `lib/auth.ts` | `core/domain/access/password.test.ts` · `tests/app/password-rules.db.test.ts` |
+| 흔한 · 유출된 비밀번호 거절 | 저장할 때 내장 목록(06-tech-choices "흔한 · 유출된 비밀번호 목록")과 대소문자 무시 · 통째로 맞대 거절 — 2026-12-22 13-305 · 03-flows 1 "비밀번호 변경" | `core/domain/access/password-list.ts` · `core/domain/access/common-passwords.ts` · `lib/auth.ts` | `core/domain/access/password.test.ts` · `tests/app/password-rules.db.test.ts` |
 | 주기적 변경 | 강제하지 않음 — 아래 "강제하지 않는 근거" | — | — |
 | 임시 비밀번호 | 무작위 값을 화면 · 터미널에 한 번만 보이고 저장하지 않음, 첫 로그인 때 변경 강제(`mustChangePassword`) — 03-flows 22 권한 부여 · 19 서버 명령 | `core/app/access/admin.ts` · `core/app/access/recover.ts` | `tests/app/permissions.db.test.ts` · `tests/app/disposal.db.test.ts` |
 | 해시 | scrypt, 매개변수를 해시에 적는 형식 · 로그인 성공 때 목표 값으로 다시 저장 · 동시 계산 상한 — 05-operations "환경과 비밀" 의 "비밀번호 해시" | `lib/password.ts` · `core/app/access/rehash.ts` | `tests/app/password-hash.test.ts` · `tests/app/password-rehash.db.test.ts` |
@@ -506,7 +506,7 @@ it('숨긴 정보로 거르는 질의는 필터가 무시된다', ...)
 | 세션 | 유휴 · 최대 시간 · 비밀번호 변경 때 다른 세션 종료 — 아래 "세션 정책" | `core/domain/auth/session.ts` · `lib/auth.ts` · `proxy.ts` | `core/domain/auth/session.test.ts` · `tests/app/session.db.test.ts` |
 | 최고 관리자 제한 | 허용 IP 밖이면 비밀번호가 맞아도 거부, 새 기기면 알림 — 03-flows 1 · 2 | `core/app/access/guard.ts` · `core/app/access/sign-in.ts` · `proxy.ts` | `modules/ip-guard/tests/service.db.test.ts` · `e2e/access.spec.ts` |
 
-**강제하지 않는 근거.** 조합 규칙 · 주기적 변경을 강제하지 않는다 — NIST SP 800-63B Rev.4 가 둘 다 하지 말 것을 권고하고, 길이 15자 · 흔한 · 유출된 비밀번호 거절 · 로그인 시도 제한 · 해시로 대신한다(2026-12-22 13-305 · 13-306 — P-43, `docs/review/auth-policy-survey.md`).
+**강제하지 않는 근거.** 조합 규칙 · 주기적 변경을 강제하지 않는다 — NIST SP 800-63B Rev.4 가 둘 다 하지 말 것을 권고하고, 길이(기본 15자, 관리자 설정 8 ~ 64자 — 13-338) · 흔한 · 유출된 비밀번호 거절 · 로그인 시도 제한 · 해시로 대신한다(2026-12-22 13-305 · 13-306 — P-43, `docs/review/auth-policy-survey.md`).
 
 ## 세션 정책
 
