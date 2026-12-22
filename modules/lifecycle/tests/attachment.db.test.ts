@@ -130,7 +130,7 @@ describe('계약 첨부 — 금액이 적혀 있어 비용 권한을 따른다 (
   })
 
   it('없는 계약에 붙이면 404 이고 파일도 남지 않는다', async () => {
-    await expect(createAttachment(admin, { target: { contractId: crypto.randomUUID() }, filename: 'x', bytes: bytes('x') })).rejects.toThrow(NotFound)
+    await expect(createAttachment(admin, { target: { contractId: crypto.randomUUID() }, filename: 'x.csv', bytes: bytes('x') })).rejects.toThrow(NotFound)
     expect(await prisma.storedFile.count()).toBe(0)
   })
 })
