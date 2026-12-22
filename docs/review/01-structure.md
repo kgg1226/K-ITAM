@@ -6042,7 +6042,7 @@ R-182 ~ R-186 · R-212 · R-213 이 다루지 않은 네 화면에 13-247 ① �
 
 ## R-242 · 라이브러리 취약점 자동 알림 · 버전 업데이트 PR · CI 치명 검사
 
-**상태**: 열림 · **중요도**: 중 · 근거 03-decisions 13-288(2026-12-20 운영자 Q53 "1안") · `docs/review/dependency-patch-survey.md` · **순서**: 배포 전 묶음 뒤(13-332). 개발 도구: security-audit 안내 모드(의존성 · CI).
+**상태**: 닫힘(2026-12-22, PR #768) · **중요도**: 중 · 근거 03-decisions 13-288(2026-12-20 운영자 Q53 "1안") · `docs/review/dependency-patch-survey.md` · **순서**: 배포 전 묶음 뒤(13-332). 개발 도구: security-audit 안내 모드(의존성 · CI).
 
 ### 무엇
 
@@ -6054,6 +6054,8 @@ Dependabot 버전 업데이트 설정 파일(npm · Docker · GitHub Actions, �
 - `.github/dependabot.yml`: npm · docker · github-actions 주 1회. CI: 운영 의존 치명이면 실패(개발 의존 · 높음 이하는 경고만).
 - 운영자 할 일(이 지적의 완료 조건 아님): 저장소 Settings › Code security 에서 Dependabot alerts · security updates 켜기.
 - 시험: CI 설정 정적 시험(tests/arch) — 설정 파일 존재 · 세 생태계 · 주기.
+
+> **리뷰 324 확인(2026-12-22) — 받아들임.** `.github/dependabot.yml`(npm · docker · docker-compose · github-actions, 매주 월요일 06:00 KST, 부 · 수 판 묶음), CI `npm audit --omit=dev --audit-level=critical`(실패) · `--audit-level=high`(경고), 05-operations "라이브러리 · 이미지 판 올림" · 06-tech-choices 한 줄 · isms-evidence-map 2.10.8 줄, `tests/arch/dependabot.test.ts`. 판 올림 PR 검토 대상(작성자 `dependabot[bot]`)은 개발 예약 지시문에 더함. compose 파일 읽기는 첫 월요일 PR 로 확인 [불확실]. 운영자 할 일: Settings › Code security 두 가지 켜기.
 
 ## R-243 · 개인정보 접속기록 — 열람 기록 · 가림 끈 다운로드 사유
 

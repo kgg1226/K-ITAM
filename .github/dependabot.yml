@@ -1,0 +1,58 @@
+# 라이브러리 · 컨테이너 이미지 · CI 작업의 버전 업데이트 PR(03-decisions 13-288 ①, 리뷰 R-242 · ISMS-P 2.10.8).
+#
+# - 주 1회(월요일 06:00 KST) 새 판을 보고 PR 을 연다. 개발 예약이 다른 PR 처럼 검토 · 병합한다(05-operations "라이브러리 · 이미지 판 올림").
+# - 같은 생태계의 부 · 수 판 올림은 PR 하나로 묶는다 — 매주 PR 이 여러 개 쌓이지 않게. 주 판 올림은 따로 연다(바뀌는 것이 커서 따로 본다).
+# - 취약점 경고 · 보안 업데이트 PR 은 이 파일이 아니라 저장소 설정(운영자, Settings › Code security)이 켠다 — 그 PR 은 주기를 기다리지 않는다.
+# - 생태계 · 주기를 바꾸면 tests/arch/dependabot.test.ts 와 05-operations 를 함께 고친다.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Asia/Seoul
+    open-pull-requests-limit: 5
+    groups:
+      npm-minor-patch:
+        update-types: [minor, patch]
+
+  # 앱 이미지(Dockerfile)와 백업 이미지(deploy/backup/Dockerfile)의 바탕 이미지
+  - package-ecosystem: docker
+    directories: [/, /deploy/backup]
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Asia/Seoul
+    open-pull-requests-limit: 5
+    groups:
+      docker-minor-patch:
+        update-types: [minor, patch]
+
+  # 함께 도는 이미지(nginx · postgres · lego) — deploy/compose.yml
+  - package-ecosystem: docker-compose
+    directory: /deploy
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Asia/Seoul
+    open-pull-requests-limit: 5
+    groups:
+      compose-minor-patch:
+        update-types: [minor, patch]
+
+  # CI 작업(.github/workflows)이 쓰는 액션
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Asia/Seoul
+    open-pull-requests-limit: 5
+    groups:
+      actions-minor-patch:
+        update-types: [minor, patch]
