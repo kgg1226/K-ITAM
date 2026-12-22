@@ -140,3 +140,16 @@ export async function cloudEstimateOf(accountId: string): Promise<{ period: stri
   })
   return r ? { period: r.period, amount: r.amount.toFixed(2), currency: r.currency } : null
 }
+
+/** 여러 계정의 이번 달 추정 금액(각 계정의 가장 최근 `estimated` 달) — 대시보드 월간 비용 카드의 회색 한 줄(03-flows 38) */
+export async function cloudEstimatesOf(accountIds: readonly string[]): Promise<{ accountId: string; period: string; amount: string; currency: string }[]> {
+  const p = cloudProvider()
+  if (!p || accountIds.length === 0) return []
+  const rows = await prisma.cloudBill.findMany({
+    where: { provider: p, accountId: { in: [...accountIds] }, estimated: true },
+    orderBy: [{ accountId: 'asc' }, { period: 'desc' }], select: { accountId: true, period: true, amount: true, currency: true },
+  })
+  const seen = new Set<string>()
+  return rows.filter((r) => !seen.has(r.accountId) && seen.add(r.accountId))
+    .map((r) => ({ accountId: r.accountId, period: r.period, amount: r.amount.toFixed(2), currency: r.currency }))
+}

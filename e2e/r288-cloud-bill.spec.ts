@@ -58,6 +58,7 @@ test('연동한 설치처 — 계약 자동 반영 · 연동 계정 칸 · 연�
     // 앞 실행이 남긴 연결 · 자격을 푼다(다시 돌려도 같은 상태에서 시작)
     await c.contract.updateMany({ where: { cloudAccountId: { in: [ACC, ACC2] } }, data: { cloudAccountId: null } })
     await c.cloudCredential.deleteMany({})
+    await c.cloudSyncRun.deleteMany({ where: { kind: 'BILL' } })
     await c.cloudAccount.deleteMany({ where: { accountId: { in: [ACC, ACC2] } } })
     await c.cloudAccount.createMany({ data: [
       { provider: 'AWS', accountId: ACC, alias: 'Example Prod', firstSeenAt: ago(48), lastSeenAt: ago(3) },
@@ -99,6 +100,15 @@ test('연동한 설치처 — 계약 자동 반영 · 연동 계정 칸 · 연�
   await expect(nowCell.locator('.accruals__estimate .tag--quiet')).toHaveText('추정')
   await page.locator('.accruals__estimate').scrollIntoViewIfNeeded()
   await both(page, 'contract-detail-1280')
+
+  // 대시보드 월간 비용 카드 — 큰 숫자는 그대로, 보조 줄 아래 "클라우드 사용료 $903.22 [추정]"(누르면 월간 계약)
+  await page.goto('/ko')
+  const est = page.locator('.info-month__cloud')
+  await expect(est.locator('a')).toContainText('클라우드 사용료 $903.22')
+  await expect(est.locator('a')).toHaveAttribute('href', '/ko/contracts?cycle=MONTHLY')
+  await expect(est.locator('.tag--quiet')).toHaveText('추정')
+  await page.locator('.info-card--month').scrollIntoViewIfNeeded()
+  await both(page, 'dashboard-1280')
 
   // 수정 — "연동 계정" 칸: 자기 계정은 고를 수 있고, 별칭 없는 계정은 "AWS …6666"
   await page.goto(`/ko/contracts/${contractId}/edit`)

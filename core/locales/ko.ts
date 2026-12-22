@@ -692,6 +692,7 @@ export const cloudText = {
   billAuto: '자동',
   billAutoTitle: (at: string) => `${at} 수집 · 비용 조회`,
   billEstimate: '추정',
+  estimateLine: '클라우드 사용료',
   billEstimateTitle: '이번 달 추정 금액 · 합계 · 내보내기에 넣지 않음',
   billFailed: '수집 실패',
   autoLinked: (tail: string) => `자동 반영 · AWS …${tail}`,

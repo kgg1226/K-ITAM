@@ -9,7 +9,7 @@ import { cloudBillLine, cloudBillState, billFailedFor, collectCloudBills } from 
 import { cloudCredential, cloudCredentialView, deleteCloudKey, saveCloudKey, storedCreds } from '@/core/app/cloud/credential'
 import { listChanges } from '@/core/app/record/change-log'
 import { Conflict, Invalid, NotFound } from '@/core/domain/errors'
-import { adjustAccrual, countUnlinkedCloudAccounts, createContract, getContract, getContractCloud, listAccruals, listCloudAccountOptions, runCloudBill, updateContract } from '@/modules/cost/service'
+import { adjustAccrual, countUnlinkedCloudAccounts, createContract, getCloudEstimateLine, getContract, getContractCloud, listAccruals, listCloudAccountOptions, runCloudBill, updateContract } from '@/modules/cost/service'
 import { OLD_ADMIN, asCtx, asSuper, asUser } from '@/tests/ctx'
 import { cleanDb } from '../db/clean'
 
@@ -214,6 +214,9 @@ describe('화면 값 — 계약 상세 · 연동 계정 칸 · 외부 연동 줄
     const rows = await listAccruals(admin, { contractId: id })
     expect(rows.find((r) => r.period === '2026-11')!.autoAt).toBeTruthy()
     expect(rows.find((r) => r.period === '2026-12')!.autoAt).toBeUndefined()
+    // 대시보드 월간 비용 카드 한 줄 — 청구 통화 그대로, 이번 달(KST)만
+    expect(await getCloudEstimateLine(admin, NOW)).toEqual([{ currency: 'USD', amount: '20.25' }])
+    expect(await getCloudEstimateLine(admin, new Date('2027-01-05T00:00:00+09:00'))).toEqual([])
     // 다음 날 지난달 확정분 없이 실패 — 다른 계정의 계약에서 본다(이 계정은 11월 확정분이 이미 있음)
     const other = await monthlyContract(ACC2)
     const NEXT = new Date(NOW.getTime() + 86_400_000)
