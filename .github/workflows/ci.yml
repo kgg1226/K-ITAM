@@ -1,6 +1,6 @@
 # 테스트 → 빌드 → 배포 → 헬스체크(step-9 9-B, 05-operations "배포").
 #
-# - PR·main 푸시: 층 규칙 → 타입 → 단위 → 통합(PostgreSQL 18) → 빌드. 전부 통과해야 넘어간다.
+# - PR·main 푸시: 층 규칙 → 타입 → 단위 → 통합(PostgreSQL 18) → 빌드 → 자동 웹 점검(13-308). 전부 통과해야 넘어간다.
 # - main 푸시: 이미지를 ECR 에 올리고(Q4) SSM 으로 EC2 에서 deploy.sh 를 돌린다(Q3).
 #   헬스체크 60초와 이전 벌 복귀는 deploy.sh 가 한다.
 # - **문서만 바뀐 푸시는 배포하지 않는다**(05-operations "배포", review R-17). gate 가 푸시 전체에서 바뀐 파일을
@@ -67,6 +67,18 @@ jobs:
         run: npx prisma migrate deploy && npm run test:db
       - name: 빌드
         run: npm run build
+      # 자동 웹 점검(03-decisions 13-308 ②, review R-261) — 방금 지은 앱을 이 러너 안에서만 띄우고 공개 웹 점검 도구(ZAP
+      # 기본 점검, 수동 점검)로 한 번 훑는다. 예외 목록 밖의 높은 위험이 있으면 실패해 병합을 막는다. 도구 판 · 판정은
+      # .github/scripts/websec.sh 한 곳에 있다. 결과 요약 한 줄이 이 실행 기록에 남는다 — 변경마다의 점검 이력이다.
+      - name: 자동 웹 점검
+        run: |
+          npm run start > next-start.log 2>&1 &
+          for _ in $(seq 1 60); do
+            curl -sf -o /dev/null http://localhost:3000/api/health && break
+            sleep 1
+          done
+          curl -sf -o /dev/null http://localhost:3000/api/health || { echo "앱이 뜨지 않았습니다"; tail -40 next-start.log; exit 1; }
+          bash .github/scripts/websec.sh http://localhost:3000 websec-out
 
   # 이 푸시가 바꾼 파일이 전부 문서(docs/** 와 *.md)인지 본다. 판정은 스크립트 한 곳에 있다.
   gate:
