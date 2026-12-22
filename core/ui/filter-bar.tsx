@@ -17,13 +17,15 @@ import { HiddenKeep } from './status-filter'
  *
  * 폼은 거르기 폼(`AutoFilter`) 그대로다 — "적용" · "조회" 단추 없이 고르면 곧바로, 글자 칸은 Enter(S-1).
  */
-export function FilterBar({ label, buttons, keep, search, picked = 0, children }: {
+export function FilterBar({ label, buttons, keep, search, picked = 0, end, children }: {
   /** 화면 읽기 프로그램이 읽을 폼 이름 */
   label: string
   buttons?: ReactNode
   keep?: QueryKeep
   search?: ReactNode
   picked?: number
+  /** 줄 오른쪽 끝의 회색 한 줄(예: 계약 목록 "연결할 계약 없음 · 계정 n개", 리뷰 R-288) */
+  end?: ReactNode
   children?: ReactNode
 }) {
   const hasForm = Boolean(children) || Boolean(search)
@@ -50,6 +52,7 @@ export function FilterBar({ label, buttons, keep, search, picked = 0, children }
           {search}
         </AutoFilter>
       )}
+      {end && <div className="filter-bar__end">{end}</div>}
     </div>
   )
 }

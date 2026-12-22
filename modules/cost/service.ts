@@ -9,7 +9,8 @@ import {
 } from '@/core/domain/auth/policy'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { writeChangeLog, writeCollectChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
-import { cloudBillsOf, collectCloudBills } from '@/core/app/cloud/bill'
+import { billFailedFor, cloudAccounts, cloudBillState, cloudEstimateOf, cloudBillsOf, collectCloudBills } from '@/core/app/cloud/bill'
+import { cloudProvider } from '@/core/app/cloud'
 import { accountTail, isAwsAccountId, planBillApply } from '@/core/domain/cloud/bill'
 import { money } from '@/core/infra/money'
 import { RENEW_SOON_DAYS, dayOf, dayToDate, daysBetween, isRealDay, kstToday } from '@/core/domain/day'
@@ -35,6 +36,8 @@ import type {
   SoftwareRenewalsDto, MonthShareDto, FinanceOverviewDto, HardwareFinanceDto, ReplacementCellDto, ContractYearDto, PreviousChoiceDto, RenewDraftDto, LeaveAccountCostsDto,
   RenewalsFinanceDto, IdleSeatsFinanceDto, TeamCostFinanceDto, ForecastFinanceDto, SoftwareRaiseDto, SoftwareSummaryCostDto,
   PurchaseImportApplyDto, PurchaseImportPreviewDto,
+  ContractCloudDto,
+  CloudAccountOptionsDto,
 } from './dto'
 import {
   applyTermination, contractTermKey, monthOf, splitByMonth, splitRemaining, toKrw, pickPlanRenewals,
@@ -1200,6 +1203,7 @@ export async function listAccruals(
       period: r.period, amountKrw: r.amountKrw.toString(),
       paymentId: r.paymentId, note: r.note,
       offRule: offRuleOf(r, r.contract),
+      ...(r.autoAt ? { autoAt: r.autoAt.toISOString() } : {}),
       ...(covered ? { covered: true } : {}),
       ...(part ? { countedKrw: uncoveredPart(BigInt(r.amountKrw.toFixed(0)), ts, r.period).toString() } : {}),
     }
@@ -3501,4 +3505,57 @@ export async function runCloudBill(now = new Date(), collect = collectCloudBills
     log.warn({ job: 'cloud-bill', contracts: currencyMismatch.length }, '계약 통화와 청구 통화가 달라 반영하지 않은 계약이 있다')
   }
   return { collect: result, contracts, months, currencyMismatch }
+}
+
+/** 계약 상세의 자동 반영 상태 — 연동 계정이 없거나 연동하지 않은 설치처면 null */
+export async function getContractCloud(ctx: Ctx, contractId: string, now = new Date()): Promise<ContractCloudDto | null> {
+  requireRead(ctx)
+  const p = cloudProvider()
+  if (!p) return null
+  const c = await prisma.contract.findUnique({ where: { id: contractId }, select: { cloudAccountId: true, cycle: true } })
+  if (!c?.cloudAccountId || c.cycle !== 'MONTHLY') return null
+  const [state, est] = await Promise.all([
+    cloudBillState(now),
+    cloudEstimateOf(c.cloudAccountId),
+  ])
+  return {
+    accountTail: accountTail(c.cloudAccountId),
+    lastOkAt: state?.lastOkAt ?? null,
+    failed: billFailedFor(state, c.cloudAccountId),
+    failedPeriod: billFailedFor(state, c.cloudAccountId) ? state!.lastPeriod : null,
+    estimate: est,
+  }
+}
+
+/**
+ * "연동 계정" 선택 칸의 값 — 연동하지 않은 설치처면 null(칸을 그리지 않음).
+ * 미리 선택(screens 계약 "클라우드 사용료 연동 계정"): 거래처가 AWS 인 월간 계약이 하나이고 연결 안 된 계정도 하나면 그 계약에 그 계정
+ */
+export async function listCloudAccountOptions(ctx: Ctx): Promise<CloudAccountOptionsDto | null> {
+  requireRead(ctx)
+  if (!cloudProvider()) return null
+  const [accounts, linked, awsMonthly] = await Promise.all([
+    cloudAccounts(),
+    prisma.contract.findMany({ where: { cloudAccountId: { not: null } }, select: { id: true, name: true, cloudAccountId: true } }),
+    prisma.contract.findMany({
+      where: { cycle: 'MONTHLY', archivedAt: null, vendor: { contains: 'AWS', mode: 'insensitive' } },
+      select: { id: true, cloudAccountId: true }, take: 2,
+    }),
+  ])
+  const by = new Map(linked.map((l) => [l.cloudAccountId!, l]))
+  const options = accounts.map((a) => ({ accountId: a.accountId, alias: a.alias, takenBy: by.get(a.accountId)?.name ?? null, takenId: by.get(a.accountId)?.id ?? null }))
+  const free = options.filter((o) => !o.takenId)
+  const only = awsMonthly.length === 1 && !awsMonthly[0]!.cloudAccountId && free.length === 1
+  return { options, suggest: only ? { contractId: awsMonthly[0]!.id, accountId: free[0]!.accountId } : null }
+}
+
+/** 연결할 계약이 없는 계정 수 — 비용 · 계약 필터 줄 오른쪽 · 외부 연동 줄 아래 "연결할 계약 없음 · 계정 n개"(0 이면 그리지 않음) */
+export async function countUnlinkedCloudAccounts(): Promise<number> {
+  if (!cloudProvider()) return 0
+  const [accounts, linked] = await Promise.all([
+    cloudAccounts(),
+    prisma.contract.findMany({ where: { cloudAccountId: { not: null } }, select: { cloudAccountId: true } }),
+  ])
+  const used = new Set(linked.map((l) => l.cloudAccountId))
+  return accounts.filter((a) => !used.has(a.accountId)).length
 }

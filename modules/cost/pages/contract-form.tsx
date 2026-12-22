@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import type { ContractCycle, ContractRowDto, PreviousChoiceDto, RenewDraftDto } from '../dto'
+import type { CloudAccountOptionsDto, ContractCycle, ContractRowDto, PreviousChoiceDto, RenewDraftDto } from '../dto'
 import { ko } from '../locales/ko'
 import { autoContractMonths, contractTermKey, maxContractMonths } from '../rules'
 import {
@@ -26,7 +26,7 @@ type TermKind = ContractTermKind | 'DIRECT'
 const TERM_KINDS: TermKind[] = ['MONTH', 'YEAR', 'OTHER', 'DIRECT']
 
 export function ContractForm({
-  locale, software, contract, initial, lastTerms = {}, renew, previousChoices,
+  locale, software, contract, initial, lastTerms = {}, renew, previousChoices, cloud = null,
 }: {
   locale: string
   software: SoftwareOpt[]
@@ -46,6 +46,8 @@ export function ContractForm({
   renew?: RenewDraftDto
   /** 수정 화면 "이전 계약" 고르기 칸의 선택지 — 같은 대상의 계약(R-72). 없으면 칸을 그리지 않는다 */
   previousChoices?: PreviousChoiceDto[]
+  /** "연동 계정" 칸의 값(13-344 · 리뷰 R-288) — AWS 읽기 연결이 꺼져 있으면 null 이고 칸을 그리지 않는다 */
+  cloud?: CloudAccountOptionsDto | null
 }) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
@@ -73,6 +75,8 @@ export function ContractForm({
     fxSource: contract?.fxSource ?? '',
     // 이전 계약(R-72) — 고칠 때만 고른다. 빈 값은 사슬에서 뺀다
     previousId: contract?.previousId ?? '',
+    // 연동 계정 — 저장된 값, 없으면 미리 선택(거래처 AWS 월간 계약 하나 · 연결 안 된 계정 하나일 때 그 계약에만)
+    cloudAccountId: contract?.cloudAccountId ?? (contract && cloud?.suggest?.contractId === contract.id ? cloud.suggest.accountId : ''),
   })
 
   /** 대상의 지난 계약 기간 — 없으면 연간(03-flows 12 "계약 기간과 종료일") */
@@ -243,6 +247,8 @@ export function ContractForm({
       // 갱신 사슬(R-72) — 갱신 등록은 앞 계약을, 수정은 "이전 계약" 칸을 바꿨을 때만 보낸다
       ...(renew ? { previousId: renew.previous.id } : {}),
       ...(contract && (f.previousId || null) !== contract.previousId ? { previousId: f.previousId || null } : {}),
+      // 연동 계정 — 칸이 보일 때(월간)만 값을, 월간이 아니게 바꾸면 연결을 푼다
+      ...(cloud ? { cloudAccountId: f.cycle === 'MONTHLY' ? f.cloudAccountId || null : null } : {}),
     }
 
     const res = await fetch(
@@ -293,6 +299,26 @@ export function ContractForm({
             ))}
           </select>
         </div>
+        {cloud && f.cycle === 'MONTHLY' && (
+          <div>
+            <label htmlFor="cloudAccount">{ko.cloudAccountLabel}</label>
+            <select
+              id="cloudAccount" className="num" value={f.cloudAccountId}
+              onChange={(e) => setF({ ...f, cloudAccountId: e.target.value })}
+            >
+              <option value="">{ko.cloudAccountNone}</option>
+              {cloud.options.map((o) => {
+                const other = o.takenId !== null && o.takenId !== contract?.id
+                return (
+                  <option key={o.accountId} value={o.accountId} disabled={other}
+                    title={other ? `${o.accountId} · ${ko.cloudAccountTakenTitle(o.takenBy ?? '')}` : o.accountId}>
+                    {ko.cloudAccountOption(o.alias, o.accountId.slice(-4))}
+                  </option>
+                )
+              })}
+            </select>
+          </div>
+        )}
         <div>
           <label htmlFor="amount">{ko.colAmount}</label>
           <input

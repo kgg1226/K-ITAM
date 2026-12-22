@@ -7,6 +7,7 @@
 //   변경 이력에는 접근 키 ID 끝 4자리만("····AB12 → ····CD34").
 // - 변경 · 삭제는 변경 사유 필수, `SETTING_UPDATE`(대상 `app_setting` · `cloudAccessKey`) 한 줄과 같은 트랜잭션(절대 규칙 6).
 
+import { actorNameLabeler } from '@/core/app/account/names'
 import { prisma } from '@/core/infra/db'
 import { log } from '@/core/infra/log'
 import { canSeal, open, seal, SecretBoxError } from '@/core/infra/secret-box'
@@ -100,6 +101,19 @@ export async function cloudCredential(ctx: Ctx, f?: CloudFetch): Promise<CloudCr
   if (row) return { mode: 'KEY', key: masked(row.keyIdTail)!, savedAt: row.savedAt.toISOString(), savedBy: row.savedBy, missing: row.missing }
   if (await hasInstanceRole(f)) return { mode: 'INSTANCE_ROLE' }
   return { mode: 'NO_KEY', canSeal: canSeal() }
+}
+
+/** 화면 표시용 — 저장한 사람을 이름으로 바꾼다(계정 id 를 화면에 보내지 않음, 절대 규칙 2) */
+export type CloudCredentialView =
+  | Exclude<CloudCredentialDto, { mode: 'KEY' }>
+  | (Omit<Extract<CloudCredentialDto, { mode: 'KEY' }>, 'savedBy'> & { savedByName: string })
+
+export async function cloudCredentialView(ctx: Ctx, f?: CloudFetch): Promise<CloudCredentialView> {
+  const d = await cloudCredential(ctx, f)
+  if (d.mode !== 'KEY') return d
+  const { savedBy, ...rest } = d
+  const name = await actorNameLabeler([savedBy])
+  return { ...rest, savedByName: name(savedBy) }
 }
 
 export type SaveCloudKeyResult = { key: string; missing: string[] }
