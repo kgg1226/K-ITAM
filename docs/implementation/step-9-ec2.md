@@ -94,7 +94,7 @@
 
 | # | 할 일 |
 |---|---|
-| 4-1 | 위 "서버 OS 가 갖춰야 하는 것" 을 깐다. 비밀번호 로그인을 끈다(비상 22번용). 비상 22번 접속 기록을 1년 남기게 OS 로그 보관을 설정한다(05-operations "로그 보관" — OS 설정 예). 서버 시계 매일 점검을 켠다 — 4-3 뒤에 `sudo cp /srv/ledger/ops/time-check.service /srv/ledger/ops/time-check.timer /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now time-check.timer`(R-211) |
+| 4-1 | 위 "서버 OS 가 갖춰야 하는 것" 을 깐다. 비밀번호 로그인을 끈다(비상 22번용). 비상 22번 접속 기록을 1년 남기게 OS 로그 보관을 설정한다(05-operations "로그 보관" — OS 설정 예). 서버 시계 매일 점검을 켠다 — 4-3 뒤에 `sudo cp /srv/ledger/ops/time-check.service /srv/ledger/ops/time-check.timer /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now time-check.timer`(R-211). 서버 OS 새 판 매일 확인도 같은 방법으로 켠다 — `sudo cp /srv/ledger/ops/os-check.service /srv/ledger/ops/os-check.timer /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now os-check.timer`(13-312 · R-264, 05-operations "서버 OS 업데이트") |
 | 4-2 | ~~사내 CA 와 서버 인증서를 오프라인 자리에서 만든다~~ → **2026-12-16(13-243)**: 회사 도메인 아래 이름의 DNS 기록을 서버 IP 로 걸고, 갱신용 DNS 접근 키(그 이름의 확인 기록만)를 `.env` 에 둔다. 서버가 공인 인증서를 받는다(R-178) |
 | 4-3 | `/srv/ledger` 를 만들고 `.env`(권한 600)를 채운다. `certs/` 에 `server.crt`·`server.key`·`root.crt` 를 놓는다 |
 | 4-4 | Slack 웹훅을 발급해 `.env` 에 적는다 . 바깥 감시 서비스를 쓰면 그 서비스에서 신호 주소 둘(가동 · 백업)을 만들어 `HEARTBEAT_URL` · `BACKUP_HEARTBEAT_URL` 에 적는다 — 감시 서비스에는 "가동 10분 · 백업 하루 끊기면 알림" 과 받을 메일 · 메신저를 둔다(2026-12-22, 03-decisions 13-287 · 리뷰 R-241. 05-operations "감시 신호가 끊겼을 때") |
@@ -138,6 +138,7 @@ step-9 "EC2 에서만 볼 수 있는 것" 표의 줄마다다. **운영자가 �
 | 6-17 | 운영 nginx 가 HSTS 를 붙이는가 — R-219 대체 확인의 본 확인, ISMS-P 2.7.1 증적 | 에이전트 | 첫 배포 뒤 `curl -sI https://<운영 이름>/` 의 응답 머리 | `Strict-Transport-Security: max-age=31536000` 한 줄(이름은 example.com 으로 가림) | 예 — `first-day-check.sh` |
 | 6-18 | 감시 신호가 감시 서비스에 닿는가 — 13-287 | 운영자 | 첫 배포 뒤 10분 안에 감시 서비스 화면에서 가동 신호가 들어오는지, 다음 날 04:00 뒤 백업 신호가 들어오는지 본다. 주소를 적지 않았으면 건너뛴다 | 왔다/안 왔다 | 아니오 — 감시 서비스 화면에서 사람이 본다 |
 | 6-19 | 운영 배포가 변경 이력에 남고 성공 알림이 오는가 — 13-304 · R-258 | 에이전트 | 5단계 첫 배포 뒤 변경 이력 화면 "대상 종류: 배포" 에 그 배포 한 줄(수행자 "자동 배포" · 커밋 7자 · PR 번호 · 성공)이 있는지, 메신저 운영 경보 채널에 "배포 완료 · PR #n" 한 줄이 왔는지 본다. 첫 배포는 병합 커밋이 아닐 수 있어 PR 칸이 빌 수 있다 | 있다/없다 | 아니오 — 화면과 메신저에서 본다 |
+| 6-20 | 서버 OS 새 판 확인이 돌고 적용 기록이 남는가 — ISMS-P 2.10.8 증적(13-312 · R-264) | 운영자 | `systemctl list-timers os-check.timer` 로 다음 실행 시각, `sudo systemctl start os-check.service && journalctl -u os-check.service -n 3` 로 점검 줄을 본다(새 판이 있으면 메신저 한 줄). 첫 달 정기 점검 때 `sudo sh /srv/ledger/ops/os-update.sh <판>` 을 돌리고 정기 점검 "서버 OS 업데이트" 완료 창에 "이전 판 → 새 판 · 성공" 이 미리 채워지는지 본다. 보안 건수 · "긴급" 이 붙는지(dnf updateinfo 출력)도 이때 처음 본다 | 타이머 있음/없음 · 점검 줄 · 미리 채움 있음/없음 · 보안 건수가 나왔는지 | 아니오 — 적용은 정기 점검 때 사람이 한다 |
 
 **6-4 의 명령** (서버 `/srv/ledger` 에서)
 
