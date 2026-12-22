@@ -5,11 +5,11 @@ import { randomBytes } from 'node:crypto'
 import { prisma } from '@/core/infra/db'
 import { log } from '@/core/infra/log'
 import { CloudHttpError, type CloudFetch } from '@/core/app/cloud/aws'
-import { cloudBillState, billFailedFor, collectCloudBills } from '@/core/app/cloud/bill'
-import { cloudCredential, deleteCloudKey, saveCloudKey, storedCreds } from '@/core/app/cloud/credential'
+import { cloudBillLine, cloudBillState, billFailedFor, collectCloudBills } from '@/core/app/cloud/bill'
+import { cloudCredential, cloudCredentialView, deleteCloudKey, saveCloudKey, storedCreds } from '@/core/app/cloud/credential'
 import { listChanges } from '@/core/app/record/change-log'
 import { Conflict, Invalid, NotFound } from '@/core/domain/errors'
-import { adjustAccrual, createContract, getContract, runCloudBill, updateContract } from '@/modules/cost/service'
+import { adjustAccrual, countUnlinkedCloudAccounts, createContract, getContract, getContractCloud, listAccruals, listCloudAccountOptions, runCloudBill, updateContract } from '@/modules/cost/service'
 import { OLD_ADMIN, asCtx, asSuper, asUser } from '@/tests/ctx'
 import { cleanDb } from '../db/clean'
 
@@ -201,5 +201,59 @@ describe('청구액 수집 · 계약 반영 (03-flows 38)', () => {
     await expect(updateContract(admin, { id, version: c.version, cycle: 'ANNUAL' })).rejects.toBeInstanceOf(Invalid)
     await updateContract(admin, { id, version: c.version, cloudAccountId: null })
     expect((await getContract(admin, id)).cloudAccountId).toBeNull()
+  })
+})
+
+describe('화면 값 — 계약 상세 · 연동 계정 칸 · 외부 연동 줄 (screens 13-344 · 리뷰 R-288)', () => {
+  it('계약 상세 — 자동 반영 태그 끝 4자리 · 자동 달(autoAt) · 이번 달 추정(청구 통화) · 지난달 실패 표시', async () => {
+    const { id } = await monthlyContract()
+    const { f } = aws([{ period: '2026-11', amount: '75.5' }, { period: '2026-12', amount: '20.25', estimated: true }], { imds: true })
+    await runCloudBill(NOW, () => collectCloudBills(f, async () => {}, NOW))
+    const v = await getContractCloud(admin, id, NOW)
+    expect(v).toMatchObject({ accountTail: '3333', failed: false, failedPeriod: null, estimate: { period: '2026-12', amount: '20.25', currency: 'USD' } })
+    const rows = await listAccruals(admin, { contractId: id })
+    expect(rows.find((r) => r.period === '2026-11')!.autoAt).toBeTruthy()
+    expect(rows.find((r) => r.period === '2026-12')!.autoAt).toBeUndefined()
+    // 다음 날 지난달 확정분 없이 실패 — 다른 계정의 계약에서 본다(이 계정은 11월 확정분이 이미 있음)
+    const other = await monthlyContract(ACC2)
+    const NEXT = new Date(NOW.getTime() + 86_400_000)
+    await runCloudBill(NEXT, () => collectCloudBills(aws([], { ce: 403, imds: true }).f, async () => {}, NEXT))
+    expect(await getContractCloud(admin, other.id, NEXT)).toMatchObject({ failed: true, failedPeriod: '2026-11' })
+    expect(await getContractCloud(admin, id, NEXT)).toMatchObject({ failed: false })
+    // 연동하지 않은 설치처 · 연동 계정 없는 계약은 null
+    expect(await getContractCloud(admin, (await monthlyContract(null)).id, NEXT)).toBeNull()
+    delete process.env.CLOUD_PROVIDER
+    expect(await getContractCloud(admin, id, NEXT)).toBeNull()
+  })
+
+  it('연동 계정 칸 — 다른 계약에 걸린 계정은 그 계약 이름, 거래처 AWS 월간 계약 하나 · 빈 계정 하나면 미리 선택 · 연결할 계약 없는 계정 수', async () => {
+    await prisma.cloudAccount.createMany({ data: [{ provider: 'AWS', accountId: ACC, alias: 'Example Prod', firstSeenAt: NOW, lastSeenAt: NOW }, { provider: 'AWS', accountId: ACC2, alias: null, firstSeenAt: NOW, lastSeenAt: NOW }] })
+    expect(await countUnlinkedCloudAccounts()).toBe(2)
+    const linked = await monthlyContract(ACC)
+    const a = await prisma.asset.create({ data: { assetNo: `CB-${Date.now()}-aws`, name: '클라우드 계정' } })
+    const aws1 = await createContract(admin, {
+      name: 'AWS 사용료', vendor: 'AWS', cycle: 'MONTHLY', amount: '100', currency: 'USD', fxRate: '1400', fxAuto: false,
+      startDate: '2026-01-01', endDate: '2026-12-31', renewDate: null, autoRenew: false, assetIds: [a.id],
+    })
+    expect(await countUnlinkedCloudAccounts()).toBe(1)
+    const o = (await listCloudAccountOptions(admin))!
+    expect(o.options).toEqual([
+      { accountId: ACC, alias: 'Example Prod', takenBy: '클라우드 사용료', takenId: linked.id },
+      { accountId: ACC2, alias: null, takenBy: null, takenId: null },
+    ])
+    expect(o.suggest).toEqual({ contractId: aws1.id, accountId: ACC2 })
+    delete process.env.CLOUD_PROVIDER
+    expect(await listCloudAccountOptions(admin)).toBeNull()
+    expect(await countUnlinkedCloudAccounts()).toBe(0)
+  })
+
+  it('외부 연동 줄 — 저장한 사람은 이름으로(계정 id 없음), 청구액 수집 갈래는 마지막 성공 · 실패 · 이유 코드', async () => {
+    await saveCloudKey(su, { accessKeyId: KEY_ID, secretAccessKey: SECRET, reason: '처음 연결' }, aws([]).f, noImds, NOW)
+    const v = await cloudCredentialView(su, noImds)
+    expect(v).toMatchObject({ mode: 'KEY', key: '····AB12', savedByName: '연동 시험 최고' })
+    expect(JSON.stringify(v)).not.toContain(SU)
+    expect(await cloudBillLine()).toEqual({ lastOkAt: null, failing: false, reason: null })
+    await collectCloudBills(aws([], { ce: 403, imds: true }).f, async () => {}, NOW)
+    expect(await cloudBillLine()).toMatchObject({ lastOkAt: null, failing: true, reason: 'AUTH' })
   })
 })

@@ -95,14 +95,14 @@ export function CloudKeyMenu({ saved, canSeal }: {
         <form onSubmit={save} className="log-review__form" noValidate>
           <label className="log-review__field" htmlFor={`${id}-kid`}>
             {c.keyId}
-            <input id={`${id}-kid`} className="input num" value={keyId} required autoFocus spellCheck={false}
+            <input id={`${id}-kid`} className="input tnum" value={keyId} required autoFocus spellCheck={false}
               autoComplete="off" autoCapitalize="characters" disabled={done}
               onChange={(e) => { setKeyId(e.target.value); if (error) setError('') }} />
           </label>
           <label className="log-review__field" htmlFor={`${id}-sec`}>
             {c.keySecret}
             <span className="login__pw">
-              <input id={`${id}-sec`} className="input num" type={show ? 'text' : 'password'} value={secret} required
+              <input id={`${id}-sec`} className="input tnum" type={show ? 'text' : 'password'} value={secret} required
                 autoComplete="new-password" spellCheck={false} disabled={done} aria-describedby={`${id}-warn`}
                 onChange={(e) => { setSecret(e.target.value); if (!e.target.value) setShow(false); if (error) setError('') }} />
               {secret && (

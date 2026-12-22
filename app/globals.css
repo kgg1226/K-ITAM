@@ -4390,6 +4390,9 @@ a.people-fig__chip[aria-current] { border-color: var(--a700); color: var(--a700)
 .integration-sub__part.is-warn { color: var(--amber); }
 .contract__auto { margin: 4px 0 12px; }
 .accruals__estimate { font-size: 12px; color: var(--tx3); }
+.accruals__cell > .tag { justify-self: start; }
+.log-review__field .login__pw { display: block; }
+.log-review__field .login__pw input { width: 100%; }
 
 /* 클라우드 목록 대조 결과(13-280 ④ · 리뷰 R-233) — 건수 줄은 가져오기 결과 줄과 같은 꼴, 오류만 붉은색 · 목록에 없음은 주황 */
 .cloud-check__counts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }

@@ -303,7 +303,7 @@ export function ContractForm({
           <div>
             <label htmlFor="cloudAccount">{ko.cloudAccountLabel}</label>
             <select
-              id="cloudAccount" className="num" value={f.cloudAccountId}
+              id="cloudAccount" className="tnum" value={f.cloudAccountId}
               onChange={(e) => setF({ ...f, cloudAccountId: e.target.value })}
             >
               <option value="">{ko.cloudAccountNone}</option>
