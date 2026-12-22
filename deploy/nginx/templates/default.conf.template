@@ -24,7 +24,7 @@ server {
     # location 안에 add_header 를 두면 이 줄이 상속되지 않는다 — location 에는 add_header 를 두지 않는다(tests/arch/deploy.test.ts).
     add_header Strict-Transport-Security "max-age=31536000" always;
 
-    # 사내 CA 가 발급한 서버 인증서(step-9 Q1·9-E). 루트 키는 서버에 없다.
+    # acme 컨테이너가 DNS-01 로 받아 놓는 공인 인증서(2026-12-16, 03-decisions 13-243 · R-178). 키는 서버의 certs/ 에만 있다.
     ssl_certificate     /etc/nginx/certs/server.crt;
     ssl_certificate_key /etc/nginx/certs/server.key;
     ssl_protocols       TLSv1.2 TLSv1.3;
