@@ -79,7 +79,7 @@ cd /srv/ledger && bash deploy.sh <이미지>
 
 ## 잠겼을 때 — 복구 명령
 
-22번(지정 IP)으로 들어와 요청을 받는 벌 컨테이너에서 돌린다. 요청을 받는 벌은 `run/images.env` 의 `ACTIVE`.
+세션 관리자로 들어와(AWS 콘솔의 세션 관리자 화면, 또는 `aws ssm start-session --target <인스턴스 ID>`) `cd /srv/ledger` 뒤 요청을 받는 벌 컨테이너에서 돌린다. 세션 관리자를 쓸 수 없을 때만 08-cloud "서버 접속" 의 비상 개방 순서로 22번을 잠시 연다(2026-12-22, 03-decisions 13-307). 요청을 받는 벌은 `run/images.env` 의 `ACTIVE`.
 
 ```bash
 docker compose --env-file .env --env-file run/images.env -f compose.yml exec app-<blue 또는 green> npm run ip-allowlist:disable
