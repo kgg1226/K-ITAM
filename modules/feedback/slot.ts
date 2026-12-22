@@ -6,6 +6,7 @@ import type { Slot } from '@/core/slots'
 // 이 모듈을 부르는 모듈은 없다(CLAUDE.md 모듈 층, 리뷰 R-46).
 export const slot: Slot = {
   id: 'feedback',
+  feature: 'feedback',
   layer: 1,
   navs: [
     // 프로필 메뉴(100 이상) — 관리자 설정(110) 옆(03-decisions 13-71). 최고 관리자만

@@ -4,6 +4,7 @@ import { canAddIpAllow, canManageAccessLocation, canReadIpGuard, canSeeAccessLoc
 // 층 2 — CLAUDE.md 의 표. 다른 모듈을 읽지 않는다. 표와 집행은 core 에 있다(02-data-model).
 export const slot: Slot = {
   id: 'ip-guard',
+  feature: 'access',
   layer: 2,
   // 오늘 할 일의 로그 점검은 core 의 "정기 점검 n건" 하나로 합쳤다(03-flows 26 · 13-249 ⑥, 리뷰 R-188)
   navs: [

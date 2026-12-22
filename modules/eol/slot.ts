@@ -4,6 +4,7 @@ import { canReadEol } from '@/core/domain/auth/policy'
 // 층 2 — 자산 원장(lifecycle, 층 1)을 reads 로 읽어 판단한다.
 export const slot: Slot = {
   id: 'eol',
+  feature: 'eol',
   layer: 2,
   navs: [
     // **자산 화면의 탭으로 들어간다.** 사이드바에 따로 올리면 하드웨어 관심사가

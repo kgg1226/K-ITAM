@@ -5,6 +5,7 @@ import { canImportAssets } from '@/core/domain/auth/policy'
 // 분류(0)·임직원(0)을 reads 로 읽어 칸을 맞춘다.
 export const slot: Slot = {
   id: 'integrity',
+  feature: 'csv-upload',
   layer: 2,
   navs: [
     // 자산 화면의 탭. 원장 전체를 고치는 일이다(rulebook 04-ui).

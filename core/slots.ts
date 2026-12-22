@@ -12,6 +12,7 @@ import type { NavIcon, NavMatch } from '@/core/domain/nav'
 import { SEARCH_LIMIT, normalizeSearch } from '@/core/domain/search'
 import { errFields, log } from '@/core/infra/log'
 import { Invalid } from '@/core/domain/errors'
+import { isFeatureOn, type FeatureId } from '@/core/domain/features'
 
 export type NavItem = {
   label: string
@@ -44,6 +45,11 @@ export type NavItem = {
    * 그 화면이 정한다 — 메뉴를 못 봐도 화면에 들어올 수 있으면(자기 자산 신고) 경로는 보여야 한다.
    */
   pages?: readonly { href: string; label: string }[]
+  /**
+   * 이 줄이 속한 **기능**(03-flows 37, 04-architecture `feature`). 비우면 모듈의 `slot.feature`, core 의 줄은 기본 묶음이다.
+   * 꺼진 기능의 줄은 모음 함수가 뺀다
+   */
+  feature?: FeatureId
 }
 
 /**
@@ -56,11 +62,21 @@ export type Job = {
   /** 5칸 cron. 한국 시각으로 읽는다. */
   cron: string
   run: () => Promise<unknown>
+  /**
+   * 이 줄이 속한 **기능**(03-flows 37, 04-architecture `feature`). 비우면 모듈의 `slot.feature`, core 의 줄은 기본 묶음이다.
+   * 꺼진 기능의 줄은 모음 함수가 뺀다
+   */
+  feature?: FeatureId
 }
 
 export type Slot = {
   id: string
   layer: 0 | 1 | 2 | 3
+  /**
+   * 이 모듈의 등록이 속한 **기능**(03-flows 37, 03-decisions 13-339 · 13-341 · 리뷰 R-287, 04-architecture `feature`).
+   * 메뉴 · 작업 · 조각 · 자산 동작 · 설정 검색 · 전체 검색 줄의 기본값이고, 줄마다 `feature` 로 바꿀 수 있다
+   */
+  feature: FeatureId
   /** 화면이 여러 개인 모듈은 여기에 여러 줄을 적는다. */
   navs?: NavItem[]
   /** 날마다 도는 일이 있는 모듈은 여기에 적는다. */
@@ -144,6 +160,11 @@ export type SearchSource = {
    * 검색어이고 `limit` 건까지 돌려준다. **검색어를 로그에 남기지 않는다**(절대 규칙 9 — 이름이 들어갈 수 있다).
    */
   load: (ctx: Ctx, q: string, limit: number) => Promise<SearchHit[]>
+  /**
+   * 이 줄이 속한 **기능**(03-flows 37, 04-architecture `feature`). 비우면 모듈의 `slot.feature`, core 의 줄은 기본 묶음이다.
+   * 꺼진 기능의 줄은 모음 함수가 뺀다
+   */
+  feature?: FeatureId
 }
 
 export type SearchGroup = { kind: SearchKind; label: string; hits: SearchHit[] }
@@ -209,6 +230,11 @@ export type Panel = {
    * 조각 → service → db 로 끌려 들어가 DB 없는 아키텍처 검사가 깨진다. 스케줄 작업과 같은 방식이다.
    */
   load: () => Promise<{ default: PanelRender }>
+  /**
+   * 이 줄이 속한 **기능**(03-flows 37, 04-architecture `feature`). 비우면 모듈의 `slot.feature`, core 의 줄은 기본 묶음이다.
+   * 꺼진 기능의 줄은 모음 함수가 뺀다
+   */
+  feature?: FeatureId
 }
 
 export type SettingItem = {
@@ -221,6 +247,11 @@ export type SettingItem = {
   /** 이름 말고도 찾힐 말(예: "Slack" 과 "슬랙") */
   keywords: string[]
   can?: (ctx: Ctx) => boolean
+  /**
+   * 이 줄이 속한 **기능**(03-flows 37, 04-architecture `feature`). 비우면 모듈의 `slot.feature`, core 의 줄은 기본 묶음이다.
+   * 꺼진 기능의 줄은 모음 함수가 뺀다
+   */
+  feature?: FeatureId
 }
 
 /** 관리 책임자가 맡은 객체 하나(04-architecture). */
@@ -255,6 +286,11 @@ export type AssetAction = {
   order: number
   /** `policy.ts` 의 함수와 자산 상태로 보일지를 가린다. */
   can: (ctx: Ctx, asset: AssetBrief) => boolean
+  /**
+   * 이 줄이 속한 **기능**(03-flows 37, 04-architecture `feature`). 비우면 모듈의 `slot.feature`, core 의 줄은 기본 묶음이다.
+   * 꺼진 기능의 줄은 모음 함수가 뺀다
+   */
+  feature?: FeatureId
 }
 
 /**
@@ -290,16 +326,29 @@ const corePages: { label: string; href: string }[] = [
   { label: '비밀번호 변경', href: '/password' },
 ]
 
+/** 모듈의 줄에 기능을 채운다 — 줄에 적은 것이 먼저, 없으면 모듈의 것. core 의 줄은 비워 둔다(기본 묶음) */
+function stamped<T extends { feature?: FeatureId }>(s: Pick<Slot, 'feature'>, items: readonly T[] | undefined): T[] {
+  return (items ?? []).map((x) => ({ ...x, feature: x.feature ?? s.feature }))
+}
+
+/** 이 사람의 요청에서 그 줄의 기능이 켜져 있는가. 기능이 없는 줄(core)은 기본 묶음이라 늘 켜짐 */
+const featureOn = (ctx: Ctx) => (x: { feature?: FeatureId }) => !x.feature || isFeatureOn(ctx.features, x.feature)
+
 /**
  * 사이드바에 올릴 메뉴. **열 수 없는 화면은 올리지 않는다** —
  * 누르면 404 가 나는 줄을 보여 주면 쓸 수 없는 메뉴를 찾아다니게 된다.
  */
 export function allNavs(): NavItem[] {
-  return [...coreNavs, ...slots.flatMap((s) => s.navs ?? [])]
+  return [...coreNavs, ...slots.flatMap((s) => stamped(s, s.navs))]
+}
+
+/** 켠 기능의 메뉴만(03-flows 37) — 꺼진 기능의 메뉴는 사이드바 · 탭 · 지금 위치 어디에도 없다 */
+function navsOn(ctx: Ctx): NavItem[] {
+  return allNavs().filter(featureOn(ctx))
 }
 
 export function navItems(ctx: Ctx): NavItem[] {
-  return allNavs()
+  return navsOn(ctx)
     // `group` 이 있는 것은 탭이다. 사이드바에 올리면 같은 줄이 두 번 보인다.
     .filter((n) => !n.group)
     .filter((n) => !n.can || n.can(ctx))
@@ -408,7 +457,7 @@ export function profileMenuOf(ctx: Ctx): NavLink[] {
  * 프로필 메뉴) 메뉴 이름부터 적는다.
  */
 export function navMatches(ctx: Ctx): NavMatch[] {
-  const all = allNavs()
+  const all = navsOn(ctx)
   const visible = all.filter((n) => !n.can || n.can(ctx))
   const byHref = new Map(all.filter((n) => !n.group).map((n) => [n.href, n]))
   const top = navItems(ctx)
@@ -447,7 +496,7 @@ export function navMatches(ctx: Ctx): NavMatch[] {
  * 둘 다 받는다. 화면이 자기 경로만 알고 부를 수 있어야 한다.
  */
 export function tabsOf(ctx: Ctx, href: string): NavItem[] {
-  const all = allNavs()
+  const all = navsOn(ctx)
   const self = all.find((n) => n.href === href)
   // 묶음 메뉴의 화면이면 그 번호대의 볼 수 있는 메뉴가 탭이다(rulebook 04-ui "묶음 메뉴")
   const band = self && !self.group ? navGroupOf(self.order) : null
@@ -564,7 +613,7 @@ const coreJobs: Job[] = [
  * `tests/arch/jobs.test.ts` 가 그 표와 이 목록을 맞댄다(리뷰 01 R-14).
  */
 export function allJobs(): Job[] {
-  return [...coreJobs, ...slots.flatMap((s) => s.jobs ?? [])]
+  return [...coreJobs, ...slots.flatMap((s) => stamped(s, s.jobs))]
 }
 
 export function layerOf(id: string): number | null {
@@ -580,7 +629,8 @@ export async function searchOf(ctx: Ctx, raw: string | null | undefined): Promis
   const q = normalizeSearch(raw)
   if (!q) return []
   const sources = slots
-    .flatMap((s) => s.search ?? [])
+    .flatMap((s) => stamped(s, s.search))
+    .filter(featureOn(ctx))
     .filter((x) => !x.can || x.can(ctx))
     .sort((a, b) => a.order - b.order)
   const groups = await Promise.all(sources.map(async (s): Promise<SearchGroup | null> => {
@@ -661,7 +711,8 @@ const corePanels: Panel[] = [
 ]
 
 export function panelsOf(ctx: Ctx, place: PanelPlace): Panel[] {
-  return [...slots.flatMap((s) => s.panels ?? []), ...corePanels]
+  return [...slots.flatMap((s) => stamped(s, s.panels)), ...corePanels]
+    .filter(featureOn(ctx))
     .filter((p) => p.place === place && (!p.can || p.can(ctx)))
     .sort((a, b) => a.order - b.order)
 }
@@ -698,7 +749,8 @@ const rankOf = (path: string) => {
  * 드러나지 않는다. `can` 은 화면으로 나가지 않는다.
  */
 export function settingsOf(ctx: Ctx): Omit<SettingItem, 'can'>[] {
-  return [...coreSettings, ...slots.flatMap((s) => s.settings ?? [])]
+  return [...coreSettings, ...slots.flatMap((s) => stamped(s, s.settings))]
+    .filter(featureOn(ctx))
     .filter((i) => !i.can || i.can(ctx))
     .map(({ label, path, description, href, keywords }) => ({ label, path, description, href, keywords }))
     .map((item, at) => ({ item, at }))
@@ -719,7 +771,7 @@ export async function managedByOf(ctx: Ctx, personIds: string[]): Promise<Map<st
   const out = new Map<string, ManagedItem[]>()
   const want = [...new Set(personIds)]
   if (want.length === 0) return out
-  const loaders = slots.flatMap((s) => (s.managedBy ? [s.managedBy] : []))
+  const loaders = slots.filter(featureOn(ctx)).flatMap((s) => (s.managedBy ? [s.managedBy] : []))
   for (const part of await Promise.all(loaders.map((l) => l(ctx, want)))) {
     for (const [pid, items] of part) out.set(pid, [...(out.get(pid) ?? []), ...items])
   }
@@ -735,9 +787,9 @@ export async function assetDaysOf(ctx: Ctx, assetId: string): Promise<AssetDay[]
 }
 
 /** `assetDaysOf` 의 몸통 — 등록을 받아 시험이 가짜 등록으로도 돌린다 */
-export async function assetDaysFrom(all: readonly Pick<Slot, 'id' | 'assetDays'>[], ctx: Ctx, assetId: string): Promise<AssetDay[]> {
+export async function assetDaysFrom(all: readonly (Pick<Slot, 'id' | 'assetDays'> & { feature?: FeatureId })[], ctx: Ctx, assetId: string): Promise<AssetDay[]> {
   const parts = await Promise.all(all.map(async (s) => {
-    if (!s.assetDays) return []
+    if (!s.assetDays || !featureOn(ctx)(s)) return []
     try {
       return await s.assetDays(ctx, assetId)
     } catch (err) {
@@ -751,7 +803,8 @@ export async function assetDaysFrom(all: readonly Pick<Slot, 'id' | 'assetDays'>
 /** 이 자산 상세에 보일 동작. 화면은 core 만 부르고 상대 모듈을 모른다. */
 export function assetActionsOf(ctx: Ctx, asset: AssetBrief): { label: string; href: string }[] {
   return slots
-    .flatMap((s) => s.assetActions ?? [])
+    .flatMap((s) => stamped(s, s.assetActions))
+    .filter(featureOn(ctx))
     .filter((a) => a.can(ctx, asset))
     .sort((a, b) => a.order - b.order)
     .map((a) => ({ label: a.label, href: a.href(asset.id) }))

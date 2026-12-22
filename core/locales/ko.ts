@@ -84,6 +84,15 @@ export const common = {
     reasonMissing: '변경 사유를 적어야 합니다.',
     reasonTooLong: (n: number) => `변경 사유는 ${n}자까지입니다.`,
   },
+  /** 기능 켜고 끄기(03-flows 37, 03-decisions 13-341 · 리뷰 R-287) — 변경 이력의 대상 이름 · 저장 오류. 기능 이름 · 탭 글은 탭 화면 PR 이 더한다 */
+  features: {
+    label: '기능',
+    unknown: '없는 기능입니다.',
+    basic: '기본 기능은 끌 수 없습니다.',
+    used: '다른 켜진 기능이 쓰고 있어 끌 수 없습니다.',
+    reasonMissing: '변경 사유를 적어야 합니다.',
+    reasonTooLong: (n: number) => `변경 사유는 ${n}자까지입니다.`,
+  },
   /** 접속 위치 기록(03-flows 30, 03-decisions 13-257 · 리뷰 R-195) — 변경 이력의 대상 이름 · 켜기 오류 */
   accessLocation: {
     label: '접속 위치 기록',
