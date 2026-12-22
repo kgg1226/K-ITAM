@@ -274,6 +274,11 @@ export const ko = {
   cloudAccountForm: '연동 계정은 AWS 계정 ID 12자리입니다.',
   cloudAccountMonthly: '연동 계정은 월 단위 계약에만 연결할 수 있습니다.',
   cloudAccountTaken: '이 계정은 다른 계약에 이미 연결되어 있습니다.',
+  // 계약 등록 · 수정 "연동 계정" 칸(screens 계약, 13-344 · 리뷰 R-288)
+  cloudAccountLabel: '연동 계정',
+  cloudAccountNone: '연결 안 함',
+  cloudAccountOption: (alias: string | null, tail: string) => (alias ? `${alias} · …${tail}` : `AWS …${tail}`),
+  cloudAccountTakenTitle: (name: string) => `${name}에 연결됨`,
   previousSelf: '자기 자신을 이전 계약으로 선택할 수 없습니다.',
   previousGone: '이전 계약을 찾을 수 없습니다. 지워졌을 수 있으니 화면을 새로고침하십시오.',
   previousOtherTarget: '이전 계약은 같은 대상의 계약이어야 합니다 — 대상이 하나도 겹치지 않습니다.',

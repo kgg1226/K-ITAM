@@ -156,6 +156,8 @@ export type AccrualDto = {
   /** 플랜 단가 줄인가(13-124) — 계약 id 자리에 `plan:<플랜 id>`, 그 소프트웨어 id 를 함께(이름이 소프트웨어 상세로 간다) */
   plan?: boolean
   softwareId?: string
+  /** 클라우드 사용료 자동 수집이 넣은 달이면 그 시각(13-342 · 리뷰 R-288) — 회색 "자동" 태그 · title. 사람이 고치면 사라진다 */
+  autoAt?: string
 }
 
 /** 한 달의 두 숫자. 이름을 붙여 보내 "월 비용" 이라는 모호한 말을 쓰지 않게 한다. */
@@ -740,3 +742,20 @@ export type PurchaseImportPreviewDto = {
 export type PurchaseImportApplyDto =
   | { applied: true; counts: PurchaseImportPreviewDto['counts'] }
   | { applied: false; preview: PurchaseImportPreviewDto }
+
+/**
+ * 계약 상세의 클라우드 자동 반영 상태(03-flows 38 · 13-342 · 리뷰 R-288) — 연동 계정이 걸린 월 단위 계약만.
+ * 머리 태그 "자동 반영 · AWS …9012"(title 마지막 수집, 실패면 주황), 이번 달 추정 금액(청구 통화 그대로 — 합계 · 내보내기에 넣지 않음)
+ */
+export type ContractCloudDto = {
+  accountTail: string
+  lastOkAt: string | null
+  failed: boolean
+  /** 수집 실패면 확정분을 읽지 못한 달(지난달) — 달별 표의 그 칸에 주황 "수집 실패" */
+  failedPeriod: string | null
+  estimate: { period: string; amount: string; currency: string } | null
+}
+
+/** 계약 등록 · 수정 "연동 계정" 선택 칸의 값 — 다른 계약에 걸린 계정은 그 계약 이름과 함께(비활성 · 이유는 title). 수정 화면은 `takenId` 가 자기면 고를 수 있다 */
+export type CloudAccountOptionDto = { accountId: string; alias: string | null; takenBy: string | null; takenId: string | null }
+export type CloudAccountOptionsDto = { options: CloudAccountOptionDto[]; suggest: { contractId: string; accountId: string } | null }

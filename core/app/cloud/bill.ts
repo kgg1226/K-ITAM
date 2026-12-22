@@ -115,3 +115,41 @@ export async function cloudBillState(now = new Date()): Promise<CloudBillState |
 /** 지난달 확정분을 읽지 못한 계정인가 — 마지막 수집이 실패했고 그 계정의 지난달 확정 금액이 없을 때만(13-342 ②) */
 export const billFailedFor = (s: CloudBillState | null, accountId: string): boolean =>
   !!s && s.lastFailed && !s.confirmedLast.has(accountId)
+
+/**
+ * 외부 연동 "AWS 읽기 연결" 줄의 청구액 수집 상태(screens 외부 연동, 리뷰 R-288) — 마지막 성공 시각과, 마지막 실행이 실패인가.
+ * 실패 이유는 코드만(`AUTH` 면 권한 없음 — 화면이 동작 이름을 title 로)
+ */
+export type CloudBillLineDto = { lastOkAt: string | null; failing: boolean; reason: string | null } | null
+export async function cloudBillLine(): Promise<CloudBillLineDto> {
+  const p = cloudProvider()
+  if (!p) return null
+  const [lastOk, last] = await Promise.all([
+    prisma.cloudSyncRun.findFirst({ where: { provider: p, kind: 'BILL', ok: true }, orderBy: { startedAt: 'desc' }, select: { startedAt: true } }),
+    prisma.cloudSyncRun.findFirst({ where: { provider: p, kind: 'BILL' }, orderBy: { startedAt: 'desc' }, select: { ok: true, failReason: true } }),
+  ])
+  return { lastOkAt: lastOk?.startedAt.toISOString() ?? null, failing: !!last && !last.ok, reason: last && !last.ok ? last.failReason : null }
+}
+
+/** 계정의 이번 달 추정 금액(가장 최근 `estimated` 달) — 계약 상세 달별 표의 회색 "추정"(03-flows 38). 합계 · 내보내기에 넣지 않는다 */
+export async function cloudEstimateOf(accountId: string): Promise<{ period: string; amount: string; currency: string } | null> {
+  const p = cloudProvider()
+  if (!p) return null
+  const r = await prisma.cloudBill.findFirst({
+    where: { provider: p, accountId, estimated: true }, orderBy: { period: 'desc' }, select: { period: true, amount: true, currency: true },
+  })
+  return r ? { period: r.period, amount: r.amount.toFixed(2), currency: r.currency } : null
+}
+
+/** 여러 계정의 이번 달 추정 금액(각 계정의 가장 최근 `estimated` 달) — 대시보드 월간 비용 카드의 회색 한 줄(03-flows 38) */
+export async function cloudEstimatesOf(accountIds: readonly string[]): Promise<{ accountId: string; period: string; amount: string; currency: string }[]> {
+  const p = cloudProvider()
+  if (!p || accountIds.length === 0) return []
+  const rows = await prisma.cloudBill.findMany({
+    where: { provider: p, accountId: { in: [...accountIds] }, estimated: true },
+    orderBy: [{ accountId: 'asc' }, { period: 'desc' }], select: { accountId: true, period: true, amount: true, currency: true },
+  })
+  const seen = new Set<string>()
+  return rows.filter((r) => !seen.has(r.accountId) && seen.add(r.accountId))
+    .map((r) => ({ accountId: r.accountId, period: r.period, amount: r.amount.toFixed(2), currency: r.currency }))
+}
