@@ -1,5 +1,6 @@
 # 업무 도구(SaaS) 시트 할당 자동 수집 — 조사
 
+> v0.2 · 2026-12-22 · 6절 인증 방식 · 사용자별 배정 권한(1차 문서) · 이메일 대조 규칙 · 플랜 연결.
 > v0.1 · 2026-12-22 · 기획 후보 P-94 의 첫 걸음(`planning-backlog.md`). `focus-survey.md` 4절 순위 3. 만드는 이유 ①(자산 정보 · 갱신 · 비용을 한곳에서)에서 출발했다.
 
 ## 1. 지금 하는 일
@@ -44,3 +45,27 @@
 
 - v0.2: 두 공급자의 인증 방식 · 사용자별 배정 목록 권한을 1차 문서로 확인하고, 이메일 대조 규칙(별칭 · 대소문자 · 퇴사자 이메일 재사용)을 정한다.
 - 디자인 상의(태그 · "확인 필요" 줄 · 상태 줄) → 결정 보드(답 대기 보드가 5장 미만일 때).
+
+## 6. 인증 · 권한 · 대조 규칙 (v0.2)
+
+| 공급자 | 사용자별 배정을 읽는 길 | 권한 | 출처 |
+|---|---|---|---|
+| Google Workspace | `licenseAssignments.listForProduct`(제품 `Google-Apps`, 응답의 사용자 id 는 기본 이메일). Business Starter · Standard · Plus 등 Workspace SKU 는 지원 목록에 있고, 지원하지 않는 SKU 는 Chrome 기기 관리 계열뿐이다 | 계정 관리자 또는 "라이선스 관리" 권한이 있는 위임 관리자. [불확실] 무인 실행은 서비스 계정 + 도메인 전체 위임으로 그 관리자를 대리하는 방식 — 개발 PR 에서 확인 | [개발자 안내](https://developers.google.com/workspace/admin/licensing/v1/how-tos/using) · [제품 · SKU 목록](https://developers.google.com/workspace/admin/licensing/v1/how-tos/products?hl=en) · [도메인 전체 위임](https://knowledge.workspace.google.com/admin/apps/control-api-access-with-domain-wide-delegation) |
+| Microsoft 365 | `GET /users?$select=id,mail,userPrincipalName,assignedLicenses`(기본 응답에는 없고 `$select` 로만 옴). 사용자별 `licenseDetails` 는 응용 권한을 지원하지 않아 쓰지 않는다 | 응용 권한 `User.Read.All`(최소) + 구매 · 사용 수는 `subscribedSkus` 의 `LicenseAssignment.Read.All` | [List users](https://learn.microsoft.com/en-us/graph/api/user-list) · [List licenseDetails](https://learn.microsoft.com/en-us/graph/api/user-list-licensedetails) |
+
+- 두 곳 모두 **읽기 전용 권한**만 받는다. 할당 · 해제를 공급자 쪽에 쓰지 않는다 — 원장이 공급자를 따라가는 방향 하나뿐이다.
+- 마지막 접속 시각(미사용 시트 판단에 쓸 수 있는 값)은 Microsoft 쪽이 `AuditLog.Read.All` 과 Entra ID P1 이상을 요구한다(List users 예시 11). 작은 설치처가 갖추기 어려워 이번 범위에 넣지 않는다.
+
+**이메일 대조 규칙(기획 초안)**
+
+| 공급자에 배정된 이메일이 | 원장에서 | 처리 |
+|---|---|---|
+| 재직 · 휴직 중인 임직원 한 명의 이메일과 같음(대소문자 무시) | 그 사람에게 그 플랜 할당이 없음 | 자동 할당 |
+| 위와 같음 | 이미 할당 있음 | 그대로 |
+| 퇴사자 이메일과만 같음 | 할당 있음 · 해제 없음 | 그대로 두고 "회수 대기" 유지 — 공급자 쪽에 계정이 남아 있다는 뜻이라 해제하지 않는다 |
+| 어느 임직원과도 같지 않음 | — | "확인 필요" 에 남김(별칭 · 외부 계정 · 공용 계정일 수 있음) |
+| 원장 할당은 있는데 공급자 배정 목록에 없음 | 운영자가 직접 수정하지 않은 할당 | 자동 해제 |
+
+- 이메일이 같은 재직자가 둘 이상이면 자동으로 정하지 않고 "확인 필요" 에 남긴다.
+- **플랜 연결**: 원장의 플랜과 공급자 SKU 를 한 번 연결해야 어느 플랜에 할당할지 정해진다. 연결하지 않은 SKU 의 배정은 읽기만 하고 반영하지 않는다. 플랜 수정 칸에 "공급자 SKU" 선택이 하나 늘어나므로 화면 변화다 — 결정 보드 대상.
+- 계정 관리의 기존 필터 "확인 필요"(03-flows 10, 회수 대기와 같은 "비어야 정상" 목록)에 새 이유를 더하는 형태를 디자인과 상의한다.
