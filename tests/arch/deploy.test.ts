@@ -149,13 +149,16 @@ describe('워크플로', () => {
     expect(files.length).toBeGreaterThan(0)
   })
 
-  /** 비밀이 아닌 저장소 변수만 쓴다. 늘리려면 이유를 적는다 — 지금은 없다. */
-  const SECRETS_OK: Record<string, string> = {}
+  /** 비밀이 아닌 저장소 변수만 쓴다. 늘리려면 이유를 적는다. */
+  const SECRETS_OK: Record<string, string> = {
+    // 앱 비밀이 아니다 — 공개 저장소에 적을 수 없는 사람 이름 검사 목록. names.yml 만 읽는다(03-decisions 13-297 · 리뷰 R-250)
+    BLOCKED_NAMES: 'names.yml',
+  }
 
   it('앱 비밀을 쓰지 않는다 — secrets.* 는 허용 목록에 있는 것만', () => {
     const used = files.flatMap((f) =>
       [...readFileSync(join(dir, f), 'utf8').matchAll(/secrets\.([A-Za-z_][\w]*)/g)].map((m) => `${f}: ${m[1]}`))
-    const bad = used.filter((u) => !(u.split(': ')[1]! in SECRETS_OK))
+    const bad = used.filter((u) => { const [f, n] = u.split(': '); return SECRETS_OK[n!] !== f })
     expect(bad, '비밀은 EC2 의 .env 에만 둔다(05-operations "환경과 비밀"). 배포는 OIDC 로 역할을 받는다').toEqual([])
   })
 })
