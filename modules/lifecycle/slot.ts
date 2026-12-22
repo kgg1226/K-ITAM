@@ -5,6 +5,7 @@ import { fields } from './visibility'
 // 층 1 — 층 0 (classification · directory) 만 참조한다.
 export const slot: Slot = {
   id: 'lifecycle',
+  feature: 'asset',
   layer: 1,
   // 이 모듈이 가진 정보의 공개 범위(07-permissions, 단계 U-4)
   visibility: Object.values(fields),

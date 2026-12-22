@@ -18,6 +18,9 @@ model AppSetting {
   /// 관리자 설정 › 알림 · 메신저 의 메신저 칸(03-decisions 13-281, 리뷰 R-234). 알림을 보낼 메신저 — 사용 안 함이면 알림함으로만 간다.
   /// 기존 설치는 마이그레이션이 SLACK 으로 이어 간다. 서버 설정 `MESSENGER` · `MESSENGER_WEBHOOK_URL` 이 있으면 그것이 먼저다
   messenger                    Messenger           @default(SLACK)
+  /// 켠 기능 중 끌 수 있는 것(운영 · 보안과 심사)의 목록(02-data-model, 03-flows 37, 03-decisions 13-339 · 13-341 · 리뷰 R-287). 기본 묶음은 적지 않는다(늘 켬).
+  /// 열쇠 · 묶음은 core/domain/features.ts 한 곳. 목록에 없는 기능은 꺼짐. 기본값은 운영 묶음 다섯 — 처음 설치 · 업데이트 설치처 모두 켬으로 시작한다
+  featuresOn                   String[]            @default(["monthly-export", "inventory-audit", "eol", "network-map", "feedback"]) @map("features_on")
   /// 메신저 칸에 선택한 메신저의 웹훅 주소(03-decisions 13-147 → 13-281, 리뷰 R-62 · R-234). 메신저마다 받는 꼴이 다르다(core/domain/notify/messenger).
   /// 메신저를 바꾸면 지운다(다른 메신저의 주소라 쓰이지 않는다). 열 이름 slack_webhook_url 은 그대로 둔다(운영 뒤 이름 바꾸기는 두 번에 나눔 — 05-operations). **비밀값** — 화면 · dto · 로그 · 변경 이력에 싣지 않는다(끝 네 자리만 화면에)
   messengerWebhookUrl          String?             @map("slack_webhook_url")

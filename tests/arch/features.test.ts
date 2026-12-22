@@ -1,0 +1,83 @@
+// 기능 켜고 끄기 — 등록(slot)과 기능 목록 · 스키마 기본값이 맞는지, 꺼진 기능의 줄이 모음 함수에서 빠지는지(03-flows 37 · 리뷰 R-287)
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { slots } from '@/modules'
+import { allJobs, allNavs, navItems, panelsOf, settingsOf, tabsOf } from '@/core/slots'
+import { DEFAULT_ON, FEATURES, isFeatureId, featureOfPath, type FeatureId } from '@/core/domain/features'
+import { asSuper } from '@/tests/ctx'
+
+const ROOT = join(__dirname, '..', '..')
+const withFeatures = (on: FeatureId[]) => ({ ...asSuper('arch-features'), features: new Set(on) })
+
+describe('등록의 기능 칸', () => {
+  it('모든 모듈이 있는 기능을 적었고, 줄마다 바꾼 기능도 있는 기능이다', () => {
+    const bad: string[] = []
+    for (const s of slots) {
+      if (!isFeatureId(s.feature)) bad.push(`${s.id}: ${String(s.feature)}`)
+      const items = [...(s.navs ?? []), ...(s.jobs ?? []), ...(s.panels ?? []), ...(s.settings ?? []), ...(s.search ?? []), ...(s.assetActions ?? [])]
+      for (const x of items) if (x.feature !== undefined && !isFeatureId(x.feature)) bad.push(`${s.id}: ${x.feature}`)
+    }
+    expect(bad).toEqual([])
+  })
+
+  it('끌 수 있는 기능마다 등록된 줄이 하나 이상 있다 — 꺼도 아무것도 숨지 않는 기능을 두지 않는다', () => {
+    const used = new Set([...allNavs(), ...allJobs()].map((x) => x.feature))
+    for (const s of slots) used.add(s.feature)
+    const empty = FEATURES.filter((f) => f.group !== 'BASIC' && !used.has(f.id)).map((f) => f.id)
+    expect(empty).toEqual([])
+  })
+
+  it('메뉴 주소가 끌 수 있는 기능의 주소 꼴에 들면, 그 메뉴의 기능과 같다 — 메뉴는 보이는데 열면 404 가 되지 않게', () => {
+    const bad = allNavs()
+      .map((n) => ({ href: n.href, path: featureOfPath(`/ko${n.href}`), feature: n.feature ?? null }))
+      .filter((n) => n.path !== null && n.path !== n.feature)
+    expect(bad).toEqual([])
+  })
+
+  it('스키마 기본값(featuresOn)이 처음 설치 값과 같다 — 02-data-model', () => {
+    const schema = readFileSync(join(ROOT, 'prisma/schema/core-setting.prisma'), 'utf8')
+    const m = /featuresOn\s+String\[\]\s+@default\(\[([^\]]*)\]\)/.exec(schema)
+    expect(m, 'featuresOn 줄이 없다').not.toBeNull()
+    expect(m![1]!.split(',').map((x) => x.trim().replace(/"/g, ''))).toEqual(DEFAULT_ON)
+  })
+})
+
+describe('꺼진 기능의 줄은 모음 함수에서 빠진다', () => {
+  const all = withFeatures([...DEFAULT_ON])
+  const none = withFeatures([])
+
+  it('메뉴 — 보안 지원 종료 · 실사 · 네트워크 구성도 · 의견함', () => {
+    const hrefs = (c: typeof all) => new Set(navItems(c).map((n) => n.href))
+    for (const h of ['/eol', '/audit', '/network-map', '/feedback']) {
+      const inAll = hrefs(all).has(h) || allNavs().some((n) => n.href === h && n.group)
+      expect([h, inAll]).toEqual([h, true])
+      expect([h, hrefs(none).has(h)]).toEqual([h, false])
+    }
+    // 탭으로 든 화면도 빠진다
+    for (const h of ['/eol', '/audit']) {
+      const n = allNavs().find((x) => x.href === h)!
+      if (n.group) expect(tabsOf(none, n.group).some((t) => t.href === h)).toBe(false)
+    }
+    // 기본 기능의 메뉴는 그대로
+    expect(hrefs(none).has('/exports')).toBe(true)
+  })
+
+  it('조각 — 의견 보내기 버튼 · 오늘 할 일 실사는 빠지고, 최근 변경(기본)은 남는다', () => {
+    expect(panelsOf(none, 'top.actions').length).toBeLessThan(panelsOf(all, 'top.actions').length)
+    expect(panelsOf(none, 'dashboard.today').length).toBeLessThan(panelsOf(all, 'dashboard.today').length)
+    expect(panelsOf(none, 'dashboard.soon').length).toBe(panelsOf(all, 'dashboard.soon').length)
+  })
+
+  it('설정 검색은 켠 기능의 것만 — 끌 수 있는 기능의 항목은 모두 꺼졌을 때 없다', () => {
+    const offItems = slots.flatMap((s) => (s.settings ?? []).filter((i) => DEFAULT_ON.includes(i.feature ?? s.feature)).map((i) => i.href))
+    const shown = new Set(settingsOf(none).map((i) => i.href))
+    expect(offItems.filter((h) => shown.has(h))).toEqual([])
+  })
+
+  it('예약 작업은 기능을 달고 있다 — 월간 묶음 셋은 월간 내보내기, 의견 정리는 의견함', () => {
+    const f = new Map(allJobs().map((j) => [j.name, j.feature]))
+    expect([f.get('export-monthly'), f.get('export-catch-up'), f.get('export-cleanup'), f.get('feedback-cleanup')])
+      .toEqual(['monthly-export', 'monthly-export', 'monthly-export', 'feedback'])
+  })
+})

@@ -4,6 +4,7 @@ import type { Slot } from '@/core/slots'
 // 화면이 둘이므로 navs 에 두 줄을 적는다. 하나만 적으면 나머지 화면은 진입점이 없다.
 export const slot: Slot = {
   id: 'classification',
+  feature: 'classification',
   layer: 0,
   navs: [
     { label: '분류', href: '/settings/classification', order: 90, icon: 'class' },

@@ -9,6 +9,8 @@ import { endTooOldSession } from '@/core/app/access/session'
 import { isSessionTooOld } from '@/core/domain/auth/session'
 import { CROSS_ORIGIN_CODE, isCrossOriginWrite } from '@/core/domain/auth/origin'
 import { authText } from '@/core/locales/ko'
+import { featureOfPath, isFeatureOn } from '@/core/domain/features'
+import { featuresNow } from '@/core/app/settings/features'
 
 // /api/health 는 배포가 로그인 없이 부른다(step-9). 본문은 ok/down 한 마디다.
 const PUBLIC = [/^\/api\/auth\//, /^\/[a-z]{2}\/login$/, /^\/api\/health$/]
@@ -124,6 +126,15 @@ export async function proxy(req: NextRequest) {
   const mustChange = (session.user as { mustChangePassword?: boolean }).mustChangePassword
   if (mustChange && !PASSWORD_FLOW.some((p) => p.test(pathname))) {
     return finish(NextResponse.redirect(new URL('/ko/password', req.url)))
+  }
+
+  // 5 · 꺼진 기능(03-flows 37) — 그 기능의 화면 · api 는 누구에게나 404. 주소 꼴은 core/domain/features.ts 한 곳.
+  //     기능에 속한 주소일 때만 설정을 읽는다. api 는 toResponse 의 NotFound 와 같은 본문, 화면은 없는 주소로 돌려 404 화면을 그린다
+  const feature = featureOfPath(pathname)
+  if (feature && !isFeatureOn(await featuresNow(), feature)) {
+    if (pathname.startsWith('/api/')) return finish(NextResponse.json({ message: '찾을 수 없습니다.' }, { status: 404 }))
+    const locale = pathname.split('/')[1] ?? 'ko'
+    return finish(NextResponse.rewrite(new URL(`/${locale}/__feature-off`, req.url)))
   }
 
   return finish(NextResponse.next())

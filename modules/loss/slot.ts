@@ -4,6 +4,7 @@ import { canReadLoss, canReportLost } from '@/core/domain/auth/policy'
 // 층 2 — 자산 원장(lifecycle, 층 1)을 reads 로 읽고, 사고 상태는 core/app/asset 을 거쳐 바꾼다.
 export const slot: Slot = {
   id: 'loss',
+  feature: 'incident',
   layer: 2,
   // 오늘 할 일 — 판정 대기(screens.md "대시보드", 13-286 ②). 신고 목록을 볼 수 있는 사람에게만
   panels: [
