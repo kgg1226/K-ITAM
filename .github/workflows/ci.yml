@@ -56,6 +56,12 @@ jobs:
           node-version: 26
           cache: npm
       - run: npm ci
+      # 라이브러리 취약점(03-decisions 13-288 ②, 리뷰 R-242) — 운영에 들어가는 라이브러리(--omit=dev)에 치명 취약점이 있으면
+      # 실패해 병합을 막는다. 개발 도구의 취약점 · 높음 이하는 실패시키지 않고 경고 한 줄만 남긴다(다음 판 올림 PR 이 고친다).
+      - name: 라이브러리 취약점(운영 치명)
+        run: npm audit --omit=dev --audit-level=critical
+      - name: 라이브러리 취약점(경고만)
+        run: npm audit --audit-level=high || echo "::warning::높음 이상 취약점이 있습니다 — 개발 도구이거나 높음 등급이라 병합은 막지 않습니다(npm audit 결과 참조)"
       - run: npx prisma generate
       - name: 층 규칙(가드)
         run: npm run test:arch

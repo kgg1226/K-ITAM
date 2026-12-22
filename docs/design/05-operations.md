@@ -466,6 +466,22 @@ main 푸시
 - 보안 건수 · 위험도는 `dnf updateinfo list --security`(`--sec-severity=Critical`)를 새 판으로 센다. 읽지 못하면 건수 없이 보낸다 [불확실 — 이 작업 환경에 AL2023 이 없어 명령 출력은 운영 서버에서 처음 확인한다. step-9-ec2 6-20].
 - 글에 호스트 이름 · 내부 주소 · 패키지 목록을 넣지 않는다(경보와 같은 규칙).
 
+## 라이브러리 · 이미지 판 올림 (2026-12-22, 03-decisions 13-288 · 리뷰 R-242 — ISMS-P 2.10.8)
+
+K-ITAM 자신의 npm 라이브러리 · 컨테이너 이미지 · CI 작업 판은 **GitHub Dependabot 이 주 1회 판 올림 PR 로 가져오고, 개발 예약이 다른 PR 처럼 검토 · 병합**한다. 사람이 `npm audit` 결과를 정기적으로 보는 줄은 두지 않는다(`docs/review/dependency-patch-survey.md` 3절 ③ — 사람 손을 줄임). 서버 OS 는 위 "서버 OS 업데이트" 가 맡는다.
+
+| 무엇 | 어떻게 |
+|---|---|
+| 판 올림 PR | `.github/dependabot.yml` — npm(`/`) · 컨테이너 바탕 이미지(`Dockerfile` · `deploy/backup/Dockerfile`) · 함께 도는 이미지(`deploy/compose.yml` 의 nginx · postgres · lego) · CI 액션(`.github/workflows`) 넷을 **매주 월요일 06:00 KST** 에 본다. 같은 생태계의 부 · 수 판 올림은 PR 하나로 묶고, 주 판 올림은 따로 연다. 생태계마다 열린 PR 은 다섯까지 |
+| 보안 업데이트 PR | 저장소 설정의 Dependabot alerts · security updates 가 켜져 있으면, 공지된 취약점의 고친 판이 나오는 대로 주기를 기다리지 않고 PR 이 열린다. **운영자 할 일** — 저장소 Settings › Code security 에서 두 가지를 켠다(저장소 관리자만 할 수 있다) |
+| CI 기준 | test 작업이 `npm ci` 바로 뒤 `npm audit --omit=dev --audit-level=critical` 을 돌린다 — **운영에 들어가는 라이브러리에 치명 취약점이 있으면 실패**해 병합을 막는다. 개발 도구의 취약점 · 높음 이하는 실패시키지 않고 경고 한 줄(`npm audit --audit-level=high`)만 남긴다 — 다음 판 올림 PR 이 고친다 |
+| 누가 병합 | 개발 예약이 검토한다 — CI 통과 · 충돌 없음 · 바뀐 판의 공지(변경 기록)에 깨지는 변경이 없으면 병합. 주 판 올림이나 CI 가 실패하는 판 올림은 그 PR 에 고칠 것을 적고, 고쳐야 할 코드가 크면 지적으로 옮긴다 |
+| 고정한 것 | CI 액션 목록은 `tests/arch/deploy.test.ts` 의 허용 목록과 06-tech-choices 가 함께 정한다 — 액션의 주 판 올림 PR 은 그 둘을 같은 PR 에서 고쳐야 통과한다. `Dockerfile` 의 `node:26-alpine` 처럼 부 판을 고정하지 않은 태그는 빌드할 때마다 최신이라 판 올림 PR 이 열리지 않는다 |
+
+- 증적은 저장소 보안 탭의 경고 기록과 병합된 판 올림 PR 목록이다(isms-evidence-map 2.10.8). 앱 화면은 바뀌지 않는다(13-288 ④).
+- 판 올림 PR 은 사용자에게 보이는 변화가 없으면 업데이트 내역에 넣지 않는다. 보안 업데이트 PR 이 운영 의존을 고쳤으면 다음 버전 업데이트 내역 "오류 수정" 에 한 줄로 모으고 보안 표시를 붙인다(위 "버전 내기와 업데이트 확인").
+- compose 파일 읽기는 Dependabot 의 `docker-compose` 생태계에 맡긴다 [불확실 — `deploy/compose.yml` 이름을 읽는지는 첫 주 PR 로 확인한다. 열리지 않으면 이미지 판을 Dockerfile 처럼 따로 적는 방법을 다시 본다].
+
 ## 검증 환경 (한시적)
 
 운영은 단일 EC2 그대로임. 그와 별개로 **기능 확인만을 위한 임시 환경**을 둔다. 로컬에 Docker 를 세우지 않고도 마이그레이션·시드·로그인 흐름을 돌려 보기 위한 것임.
