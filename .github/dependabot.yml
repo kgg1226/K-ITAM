@@ -3,6 +3,7 @@
 # - 주 1회(월요일 06:00 KST) 새 판을 보고 PR 을 연다. 개발 예약이 다른 PR 처럼 검토 · 병합한다(05-operations "라이브러리 · 이미지 판 올림").
 # - 같은 생태계의 부 · 수 판 올림은 PR 하나로 묶는다 — 매주 PR 이 여러 개 쌓이지 않게. 주 판 올림은 따로 연다(바뀌는 것이 커서 따로 본다).
 # - 취약점 경고 · 보안 업데이트 PR 은 이 파일이 아니라 저장소 설정(운영자, Settings › Code security)이 켠다 — 그 PR 은 주기를 기다리지 않는다.
+# - 스택 표(06-tech-choices)에 판이 적힌 것의 주 판(PostgreSQL · TypeScript)은 받지 않는다 — 스택 변경은 따로 기획한다. 부 · 수 판은 받는다.
 # - 생태계 · 주기를 바꾸면 tests/arch/dependabot.test.ts 와 05-operations 를 함께 고친다.
 version: 2
 updates:
@@ -14,6 +15,11 @@ updates:
       time: "06:00"
       timezone: Asia/Seoul
     open-pull-requests-limit: 5
+    # TypeScript 주 판(7 — 컴파일러를 새로 만든 판)은 스택 변경이라 따로 기획한다(06-tech-choices 스택 "5.x").
+    # 부 · 수 판은 계속 받는다.
+    ignore:
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
     groups:
       npm-minor-patch:
         update-types: [minor, patch]
@@ -27,6 +33,11 @@ updates:
       time: "06:00"
       timezone: Asia/Seoul
     open-pull-requests-limit: 5
+    # PostgreSQL 주 판은 데이터 폴더 형식이 바뀌어 이미지만 바꾸면 DB 가 뜨지 않는다 — 스택 변경이라 따로 기획한다(06-tech-choices 재검토 시점).
+    # 부 · 수 판은 계속 받는다.
+    ignore:
+      - dependency-name: postgres
+        update-types: [version-update:semver-major]
     groups:
       docker-minor-patch:
         update-types: [minor, patch]
@@ -40,6 +51,11 @@ updates:
       time: "06:00"
       timezone: Asia/Seoul
     open-pull-requests-limit: 5
+    # PostgreSQL 주 판은 데이터 폴더 형식이 바뀌어 이미지만 바꾸면 DB 가 뜨지 않는다 — 스택 변경이라 따로 기획한다(06-tech-choices 재검토 시점).
+    # 부 · 수 판은 계속 받는다.
+    ignore:
+      - dependency-name: postgres
+        update-types: [version-update:semver-major]
     groups:
       compose-minor-patch:
         update-types: [minor, patch]
