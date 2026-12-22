@@ -387,12 +387,16 @@ describe('워크플로 — 문서만 바뀐 푸시는 배포하지 않는다', (
     expect(script.filter((l) => /^\s*exit\s+[1-9]/.test(l)), '실패로 끝나면 gate 가 답을 내지 못한다').toEqual([])
   })
 
-  /** 새 액션(외부 의존)을 더하지 않는다. 더하려면 06-tech-choices 를 먼저 거친다. */
-  const ACTIONS_OK = ['actions/checkout@v4', 'actions/setup-node@v4', 'aws-actions/configure-aws-credentials@v4', 'aws-actions/amazon-ecr-login@v2']
+  /**
+   * 새 액션(외부 의존)을 더하지 않는다. 더하려면 06-tech-choices 를 먼저 거친다.
+   * 판(`@v4`)은 보지 않고 이름만 본다 — 판 올림은 주 1회 판 올림 PR 이 맡는다(05-operations "라이브러리 · 이미지 판 올림", 13-288).
+   */
+  const ACTIONS_OK = ['actions/checkout', 'actions/setup-node', 'aws-actions/configure-aws-credentials', 'aws-actions/amazon-ecr-login']
 
   it('쓰는 액션은 넷뿐이다', () => {
     const used = [...new Set(all.flatMap((l) => [.../\buses:\s*(\S+)/.exec(l)?.slice(1) ?? []]))].sort()
-    expect(used.filter((u) => !ACTIONS_OK.includes(u)), '새 액션 — 06-tech-choices 를 먼저 고친다').toEqual([])
+    expect(used.filter((u) => !/@\S+$/.test(u)), '판 없이 쓴 액션').toEqual([])
+    expect(used.filter((u) => !ACTIONS_OK.includes(u.split('@')[0])), '새 액션 — 06-tech-choices 를 먼저 고친다').toEqual([])
     expect(used.length).toBeGreaterThan(0)
   })
 })
