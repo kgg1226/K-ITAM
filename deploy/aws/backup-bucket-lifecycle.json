@@ -1,0 +1,32 @@
+{
+  "Rules": [
+    {
+      "ID": "ledger-dumps-30d",
+      "Status": "Enabled",
+      "Filter": { "Prefix": "ledger/" },
+      "Expiration": { "Days": 30 },
+      "NoncurrentVersionExpiration": { "NoncurrentDays": 7 },
+      "AbortIncompleteMultipartUpload": { "DaysAfterInitiation": 7 }
+    },
+    {
+      "ID": "ledger-delete-markers",
+      "Status": "Enabled",
+      "Filter": { "Prefix": "ledger/" },
+      "Expiration": { "ExpiredObjectDeleteMarker": true }
+    },
+    {
+      "ID": "session-logs-365d",
+      "Status": "Enabled",
+      "Filter": { "Prefix": "session/" },
+      "Expiration": { "Days": 365 },
+      "NoncurrentVersionExpiration": { "NoncurrentDays": 7 },
+      "AbortIncompleteMultipartUpload": { "DaysAfterInitiation": 7 }
+    },
+    {
+      "ID": "session-delete-markers",
+      "Status": "Enabled",
+      "Filter": { "Prefix": "session/" },
+      "Expiration": { "ExpiredObjectDeleteMarker": true }
+    }
+  ]
+}
