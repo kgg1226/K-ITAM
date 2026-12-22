@@ -18,8 +18,12 @@ afterAll(async () => { await cleanDb(); await prisma.$disconnect() })
 
 const row = async (ctx = sup, task: string) => (await listPeriodicChecks(ctx, now)).rows.find((r) => r.task === task)!
 
+/** 보조저장매체 표시 분류 — 없으면 "보조저장매체 실태 점검" 은 대상 없음으로 줄이 숨는다(13-326 ① · 리뷰 R-278) */
+const mediaClass = () => prisma.classification.create({ data: { level: 1, name: '저장매체', code: 'USBM', removableMedia: true } })
+
 describe('정기 점검 — 업무마다 오늘의 줄 하나, 고치지 않는다', () => {
   it('최고 관리자는 열다섯 줄(서버 OS 업데이트 R-264 · 구성도 현행화 R-191 · 보조저장매체 실태 점검 R-193 · 반출입 이력 점검 R-194 · 계정 검토 R-197 · 운영 권한 목록 확인 R-224 · 교육 이수 확인 R-238 · 도입 소프트웨어 재검토 R-239) — 기록이 없으면 앞 기간이 기한 지남으로 남는다', async () => {
+    await mediaClass()
     const { rows } = await listPeriodicChecks(sup, now)
     expect(rows.map((r) => r.task)).toEqual([
       'LOG_REVIEW', 'MONTHLY_EXPORT', 'SERVER_OS_UPDATE', 'RESTORE_REHEARSAL', 'CLOUD_REVIEW', 'ASSET_AUDIT', 'PERMISSION_REVIEW', 'SECRET_ROTATION', 'NETWORK_MAP_REVIEW',
@@ -36,6 +40,7 @@ describe('정기 점검 — 업무마다 오늘의 줄 하나, 고치지 않는�
   })
 
   it('운영 권한 목록 확인(R-224) — 연 1회 줄, 완료 기록 · 다음 기간 · 오늘 할 일 수 · 변경 이력 작업명', async () => {
+    await mediaClass()
     await createPeriodicCheck(sup, { task: 'OPS_ACCESS_REVIEW', period: '2025', result: 'OK', memo: '' }, now)
     expect(await row(sup, 'OPS_ACCESS_REVIEW')).toMatchObject({ period: '2026', overdue: false, done: null })
     expect(await countOpenPeriodicChecks(sup, now)).toEqual({ open: 15, overdue: 14 })
@@ -74,6 +79,7 @@ describe('정기 점검 — 업무마다 오늘의 줄 하나, 고치지 않는�
   })
 
   it('로그 점검 줄은 log_review 와 같은 기록 — 로그인 이력 화면에서 남겨도 완료로 보인다', async () => {
+    await mediaClass()
     await createLogReview(sup, { result: 'OK', memo: '' }, now)
     expect(await row(sup, 'LOG_REVIEW')).toMatchObject({ period: '2026-11', overdue: false, done: { day: '2026-12-17', result: 'OK' } })
     expect(await countOpenPeriodicChecks(sup, now)).toEqual({ open: 14, overdue: 14 })
@@ -93,6 +99,7 @@ describe('정기 점검 — 업무마다 오늘의 줄 하나, 고치지 않는�
   })
 
   it('보조저장매체 실태 점검 주기(R-193) — 최고 관리자가 바꾸면 SETTING_UPDATE 한 줄, 그 주기의 구획 · 기간으로 바뀐다', async () => {
+    await mediaClass()
     expect(await getMediaReviewCycle(sup)).toBe('HALF')
     expect(await updateMediaReviewCycle(sup, 'HALF')).toEqual({ changed: 0 })
     expect(await updateMediaReviewCycle(sup, 'QUARTER')).toEqual({ changed: 1 })
@@ -131,5 +138,39 @@ describe('정기 점검 — 업무마다 오늘의 줄 하나, 고치지 않는�
     const acc = asCtx('u-acc', { software: 2 })
     await expect(createPeriodicCheck(acc, { task: 'ACCOUNT_REVIEW', period: '2026-H2', result: 'OK', memo: '' }, now)).rejects.toBeInstanceOf(NotFound)
     expect(await prisma.periodicCheck.count({ where: { task: 'ACCOUNT_REVIEW' } })).toBe(1)
+  })
+})
+
+describe('대상 없음 · 대시보드 원 기준(03-flows 26 · 13-326 · 리뷰 R-278)', () => {
+  it('보조저장매체 표시 분류가 없으면 그 줄은 없고 noTarget 에 구획과 함께 — 기한 지남이어도 세지 않는다', async () => {
+    const { rows, noTarget } = await listPeriodicChecks(sup, now)
+    expect(rows.some((r) => r.task === 'REMOVABLE_MEDIA_REVIEW')).toBe(false)
+    expect(noTarget).toEqual([{ task: 'REMOVABLE_MEDIA_REVIEW', cycle: 'HALF' }])
+    expect(await countOpenPeriodicChecks(sup, now)).toEqual({ open: 14, overdue: 14 })
+  })
+
+  it('분류 하나에 표시를 켜면 그 자리에서 줄이 돌아온다 — 하위 분류는 위에서 물려받아도 대상이다', async () => {
+    const top = await prisma.classification.create({ data: { level: 1, name: '저장매체', code: 'USBM' } })
+    await prisma.classification.create({ data: { level: 2, name: 'USB', code: 'USBS', parentId: top.id } })
+    expect((await listPeriodicChecks(sup, now)).noTarget).toHaveLength(1)
+    await prisma.classification.update({ where: { id: top.id }, data: { removableMedia: true } })
+    const after = await listPeriodicChecks(sup, now)
+    expect(after.noTarget).toEqual([])
+    expect(after.rows.find((r) => r.task === 'REMOVABLE_MEDIA_REVIEW')).toMatchObject({ period: '2026-H1', overdue: true })
+  })
+
+  it('대시보드 원은 기한이 지났거나 14일 이하인 미완료만 — 15일 넘게 남은 줄은 세지 않는다', async () => {
+    await mediaClass()
+    // 한국 2027-01-05 — 앞 기간(2026 연 1회 · 4분기 · 하반기)은 모두 기한 지남, 매월(2026/12, 기한 1/10)은 5일 남음
+    const jan = new Date('2027-01-05T01:00:00Z')
+    expect(await countOpenPeriodicChecks(sup, jan)).toEqual({ open: 15, overdue: 12 })
+    // 앞 기간을 모두 마치면 — 매월 둘(월간 내보내기 확인 · 서버 OS 업데이트, 5일 남음)만 센다(로그 점검은 마침). 분기(3/31) · 반기(6/30) · 연 1회(12/31)는 15일 넘게 남음
+    for (const r of (await listPeriodicChecks(sup, jan)).rows) {
+      if (r.task === 'LOG_REVIEW') await createLogReview(sup, { result: 'OK', memo: '' }, jan)
+      else if (r.cycle !== 'MONTHLY') await createPeriodicCheck(sup, { task: r.task, period: r.period, result: 'OK', memo: '' }, jan)
+    }
+    expect(await countOpenPeriodicChecks(sup, jan)).toEqual({ open: 2, overdue: 0 })
+    // 3월 20일 — 매월 셋(2월분, 기한 3/10 지남)과 분기 셋(1분기 기한 3/31, 11일 남음: 복구 리허설 · 클라우드 · 반출입)
+    expect(await countOpenPeriodicChecks(sup, new Date('2027-03-20T01:00:00Z'))).toEqual({ open: 6, overdue: 3 })
   })
 })

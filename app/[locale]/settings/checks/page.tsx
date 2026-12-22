@@ -1,12 +1,13 @@
 // 정기 점검(screens "정기 점검", 03-flows 26, 03-decisions 13-249, 리뷰 R-188, 기준 그림 `docs/design/mockup/periodic-checks-1216/`).
 // 기록 묶음의 탭이다. 업무마다 오늘의 줄 하나 — 업무 · 대상 기간 · 상태 · 줄 끝(앱 안 업무의 링크 · "완료 기록").
+// 구획 안은 기한 지남 → 미완료, 완료한 줄은 "완료 n건" · 대상이 없는 업무는 "대상 없음 n건" 접힌 한 줄로(13-326 · 리뷰 R-278).
 // 화면 글은 13-247 — 머리 설명 · 업무 설명 문장을 두지 않는다. 볼 줄이 없으면 404(`listPeriodicChecks`).
 import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { orNotFound } from '@/core/http/page-guard'
 import { listPeriodicChecks, type PeriodicCheckRowDto } from '@/core/app/record/periodic-check'
 import { myAccount } from '@/core/app/account/names'
-import { CHECK_CYCLES, type CheckTask } from '@/core/domain/periodic-check'
+import { CHECK_CYCLES, checkRowRank, type CheckTask } from '@/core/domain/periodic-check'
 import { kstToday } from '@/core/domain/day'
 import { common } from '@/core/locales/ko'
 import { tabsOf } from '@/core/slots'
@@ -88,12 +89,44 @@ function osLine(r: PeriodicCheckRowDto) {
     : { label: t.osUpdate.autoLabel, value: t.osUpdate.missing, warn: true }
 }
 
+/** 업무 줄 하나 — 위 표와 "완료 n건" 안의 표가 같이 쓴다 */
+function Row({ r, locale, today, me }: { r: PeriodicCheckRowDto; locale: string; today: string; me: string }) {
+  const name = t.task[r.task]
+  const link = hrefOf(locale, r.task)
+  return (
+    <tr className="checks__row" data-task={r.task}>
+      <th scope="row" className="checks__task" title={t.taskTitle[r.task]}>{name}</th>
+      <td className="checks__period num">{r.periodLabel}</td>
+      <td className="checks__state"><State r={r} /></td>
+      <td className="checks__act">
+        {link && (
+          <Link href={link} className="checks__link">{t.link[r.task as keyof typeof t.link]} →</Link>
+        )}
+        {!r.done && (
+          <CheckRecord
+            label={t.open} buttonClass="btn btn--sm checks__open"
+            title={t.dialogTitle(name, r.periodLabel)} today={today} me={me}
+            url={r.task === 'LOG_REVIEW' ? '/api/ip-guard/log-review' : '/api/settings/checks'}
+            body={r.task === 'LOG_REVIEW' ? undefined : { task: r.task, period: r.period }}
+            autoLine={osLine(r)}
+          />
+        )}
+      </td>
+    </tr>
+  )
+}
+
 export default async function PeriodicChecksPage(props: { params: Promise<{ locale: string }> }) {
   const ctx = await requireCtx()
   const { locale } = await props.params
-  const [{ rows }, me] = await Promise.all([orNotFound(listPeriodicChecks(ctx)), myAccount(ctx.userId)])
+  const [{ rows, noTarget }, me] = await Promise.all([orNotFound(listPeriodicChecks(ctx)), myAccount(ctx.userId)])
   const today = kstToday()
-  const groups = CHECK_CYCLES.map((c) => ({ cycle: c, rows: rows.filter((r) => r.cycle === c) })).filter((g) => g.rows.length > 0)
+  const who = me?.name || '—'
+  // 기한 지남 → 미완료 → 완료(안정 정렬 — 같은 무리 안은 업무 순서 그대로)
+  const groups = CHECK_CYCLES.map((c) => {
+    const mine = rows.filter((r) => r.cycle === c).sort((a, b) => checkRowRank(a) - checkRowRank(b))
+    return { cycle: c, open: mine.filter((r) => !r.done), done: mine.filter((r) => r.done), none: noTarget.filter((n) => n.cycle === c) }
+  }).filter((g) => g.open.length + g.done.length + g.none.length > 0)
 
   return (
     <section className="checks">
@@ -101,6 +134,8 @@ export default async function PeriodicChecksPage(props: { params: Promise<{ loca
       <Tabs items={tabsOf(ctx, '/settings/checks')} current="/settings/checks" locale={locale} />
       <PageHead title={t.title} />
       <table className="checks__table">
+        {/* 칸 폭은 colgroup 하나로 — "완료 n건" 안의 표가 같은 폭을 써서 칸이 줄을 맞춘다 */}
+        <colgroup><col /><col className="checks__c2" /><col className="checks__c3" /><col className="checks__c4" /></colgroup>
         <thead>
           <tr>
             <th scope="col">{t.colTask}</th>
@@ -110,33 +145,36 @@ export default async function PeriodicChecksPage(props: { params: Promise<{ loca
           </tr>
         </thead>
         {groups.map((g) => (
-          <tbody key={g.cycle}>
+          <tbody key={g.cycle} data-cycle={g.cycle}>
             <tr className="checks__group"><th scope="colgroup" colSpan={4}>{t.cycle[g.cycle]}</th></tr>
-            {g.rows.map((r) => {
-              const name = t.task[r.task]
-              const link = hrefOf(locale, r.task)
-              return (
-                <tr key={r.task} className="checks__row" data-task={r.task}>
-                  <th scope="row" className="checks__task" title={t.taskTitle[r.task]}>{name}</th>
-                  <td className="checks__period num">{r.periodLabel}</td>
-                  <td className="checks__state"><State r={r} /></td>
-                  <td className="checks__act">
-                    {link && (
-                      <Link href={link} className="checks__link">{t.link[r.task as keyof typeof t.link]} →</Link>
-                    )}
-                    {!r.done && (
-                      <CheckRecord
-                        label={t.open} buttonClass="btn btn--sm checks__open"
-                        title={t.dialogTitle(name, r.periodLabel)} today={today} me={me?.name || '—'}
-                        url={r.task === 'LOG_REVIEW' ? '/api/ip-guard/log-review' : '/api/settings/checks'}
-                        body={r.task === 'LOG_REVIEW' ? undefined : { task: r.task, period: r.period }}
-                        autoLine={osLine(r)}
-                      />
-                    )}
-                  </td>
-                </tr>
-              )
-            })}
+            {g.open.map((r) => <Row key={r.task} r={r} locale={locale} today={today} me={who} />)}
+            {/* 완료한 줄은 접는다(13-326 ②) — 펼치면 같은 꼴의 줄. details 라 접힌 채로도 페이지 찾기에 걸린다 */}
+            {g.done.length > 0 && (
+              <tr className="checks__fold checks__fold--done">
+                <td colSpan={4}>
+                  <details>
+                    <summary>{t.foldDone(g.done.length)}</summary>
+                    <table className="checks__table checks__table--inner">
+                      <colgroup><col /><col className="checks__c2" /><col className="checks__c3" /><col className="checks__c4" /></colgroup>
+                      <tbody>{g.done.map((r) => <Row key={r.task} r={r} locale={locale} today={today} me={who} />)}</tbody>
+                    </table>
+                  </details>
+                </td>
+              </tr>
+            )}
+            {/* 대상이 없는 업무(13-326 ①) — 줄 없이 이름 · 사유만. 버튼 · 링크 없음 */}
+            {g.none.length > 0 && (
+              <tr className="checks__fold checks__fold--none">
+                <td colSpan={4}>
+                  <details>
+                    <summary>{t.foldNoTarget(g.none.length)}</summary>
+                    <ul className="checks__none">
+                      {g.none.map((n) => <li key={n.task} data-task={n.task}>{t.task[n.task]} · {t.noTarget[n.task]}</li>)}
+                    </ul>
+                  </details>
+                </td>
+              </tr>
+            )}
           </tbody>
         ))}
       </table>

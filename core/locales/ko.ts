@@ -80,6 +80,13 @@ export const common = {
     todayLabel: '정기 점검',
     todayOverdue: (n: number) => `기한 지남 ${n}`,
     todayOpen: '미완료',
+    /** 대시보드 원이 세는 기준(13-326 ③ · 리뷰 R-278) — 카드 title */
+    todayTitle: '기한이 지났거나 14일 안에 기한인 미완료 점검',
+    /** 구획 아래 접힌 줄(13-326 ① ② · 리뷰 R-278) */
+    foldDone: (n: number) => `완료 ${n}건`,
+    foldNoTarget: (n: number) => `대상 없음 ${n}건`,
+    /** 대상 없음 사유 — 업무마다(core `TARGETED_CHECKS`, 04-architecture `checkTargets`) */
+    noTarget: { REMOVABLE_MEDIA_REVIEW: '보조저장매체 표시 분류 없음' },
   },
   /** 보조저장매체 실태 점검 주기(06-glossary "상태값" `MediaReviewCycle`, 13-255) — 관리자 설정 › 회사 정보의 고르기 칸 */
   mediaCycle: { QUARTER: '분기', HALF: '반기', YEAR: '연 1회' } as Record<string, string>,

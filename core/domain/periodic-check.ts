@@ -196,3 +196,23 @@ export function periodLabel(period: string): string {
   if (/^\d{4}-H[12]$/.test(period)) return `${y} ${period.endsWith('H1') ? '상반기' : '하반기'}`
   return y
 }
+
+/** 대시보드 원이 세는 기한 — 기한까지 며칠 이하인 미완료 줄(03-flows 26 "대시보드", 03-decisions 13-326 ③ · 리뷰 R-278). 고정값 */
+export const CHECK_SOON_DAYS = 14
+
+/** 한국 날짜 `YYYY-MM-DD` 에 날수를 더한다 */
+function addDays(day: string, n: number): string {
+  const [y, m, d] = ymd(day)
+  const t = new Date(Date.UTC(y, m - 1, d + n))
+  return `${t.getUTCFullYear()}-${pad(t.getUTCMonth() + 1)}-${pad(t.getUTCDate())}`
+}
+
+/** 대시보드 "정기 점검 n건" 이 세는 줄인가 — 미완료이고, 기한이 지났거나 기한까지 14일 이하(13-326 ③) */
+export function isCheckDue(row: { done: unknown; overdue: boolean; deadline: string }, today: string): boolean {
+  return !row.done && (row.overdue || row.deadline <= addDays(today, CHECK_SOON_DAYS))
+}
+
+/** 구획 안 줄 순서(screens "정기 점검" 줄 순서 · 접기, 13-326) — 기한 지남 → 미완료 → 완료. 같은 무리 안은 업무 순서 그대로(안정 정렬) */
+export function checkRowRank(row: { done: unknown; overdue: boolean }): number {
+  return row.done ? 2 : row.overdue ? 0 : 1
+}

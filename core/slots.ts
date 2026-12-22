@@ -121,7 +121,19 @@ export type Slot = {
    * 트랜잭션 안에서 부른다 — 건수와 완료 기록이 한 경계다. 값은 **지연 로더**(`onCreate` 와 같은 방식). 한 업무에 한 모듈만 건다.
    */
   checkCounts?: Partial<Record<CountedCheck, () => Promise<CheckCounter>>>
+  /**
+   * **정기 점검 업무의 대상이 있는가**(04-architecture `checkTargets`, 03-flows 26 "대상 없음", 03-decisions 13-326 ① · 리뷰 R-278).
+   * 없으면 정기 점검(core)이 그 줄을 그리지 않고 "대상 없음 n건" 에 모은다. 값은 **지연 로더**. 한 업무에 한 모듈만 건다.
+   */
+  checkTargets?: Partial<Record<TargetedCheck, () => Promise<CheckTargetProbe>>>
 }
+
+/** 대상이 없으면 줄을 숨기는 정기 점검 업무 — **core 가 정한 이름만**(13-326 ①). 늘릴 때 여기 · 04-architecture · locales `checks.noTarget` 에 먼저 적는다 */
+export const TARGETED_CHECKS = ['REMOVABLE_MEDIA_REVIEW'] as const
+export type TargetedCheck = (typeof TARGETED_CHECKS)[number]
+
+/** 대상이 있는가 — 있고 없음만 돌려준다(건수 · 이름은 싣지 않는다) */
+export type CheckTargetProbe = () => Promise<boolean>
 
 /** 완료 때 건수를 남기는 정기 점검 업무 — **core 가 정한 이름만**(13-259 "이 줄만"). 늘릴 때 여기와 04-architecture 에 먼저 적는다 */
 export const COUNTED_CHECKS = ['ACCOUNT_REVIEW', 'TRAINING_REVIEW', 'SOFTWARE_REVIEW'] as const
@@ -707,6 +719,31 @@ export async function runCheckCountsOf(
   })
   if (loaders.length !== 1) throw new Error(`정기 점검 ${task} 의 건수를 세는 모듈이 ${loaders.length}개다 — 하나여야 한다`)
   return (await loaders[0]!())(tx)
+}
+
+/**
+ * 대상이 없는 정기 점검 업무(04-architecture `checkTargets`, 13-326 ①). 받은 업무 가운데 `TARGETED_CHECKS` 만 묻는다. 그 업무에 건 모듈이
+ * 하나가 아니면 막는다 — 판정이 비거나 두 벌이 되지 않게.
+ */
+export async function checksWithoutTarget(tasks: readonly string[]): Promise<Set<TargetedCheck>> {
+  return checksWithoutTargetOf(slots, tasks)
+}
+
+/** `checksWithoutTarget` 의 몸통 — 등록을 받아 시험이 가짜 등록으로도 돌린다 */
+export async function checksWithoutTargetOf(
+  all: readonly Pick<Slot, 'id' | 'checkTargets'>[], tasks: readonly string[],
+): Promise<Set<TargetedCheck>> {
+  const asked = TARGETED_CHECKS.filter((t) => tasks.includes(t))
+  const out = new Set<TargetedCheck>()
+  await Promise.all(asked.map(async (task) => {
+    const loaders = all.flatMap((s) => {
+      const load = s.checkTargets?.[task]
+      return load ? [load] : []
+    })
+    if (loaders.length !== 1) throw new Error(`정기 점검 ${task} 의 대상을 판정하는 모듈이 ${loaders.length}개다 — 하나여야 한다`)
+    if (!(await (await loaders[0]!())())) out.add(task)
+  }))
+  return out
 }
 
 /**
