@@ -95,6 +95,18 @@ describe('첨부 허용 형식(13-310)', () => {
     expect(attachmentKind('a.zip', z.subarray(0, z.length - 22))).toBeNull()
   })
 
+  it('zip 주석 안에 가짜 끝 레코드를 숨기면(끝 레코드 후보가 둘) 판정하지 못해 거절한다', () => {
+    const bad = zip(['setup.exe'])
+    const fake = zip(['ok.pdf'])
+    // 진짜 끝 레코드의 주석 길이를 늘려 가짜 zip 을 주석으로 붙인다
+    const out = new Uint8Array([...bad, ...fake])
+    const end = bad.length - 22
+    out[end + 20] = fake.length & 0xff
+    out[end + 21] = (fake.length >> 8) & 0xff
+    expect(zipEntryNames(out)).toBeNull()
+    expect(attachmentKind('a.zip', out)).toBeNull()
+  })
+
   it('파일 선택 창의 accept 는 받는 확장자 전부', () => {
     expect(ATTACHMENT_ACCEPT).toBe('.pdf,.png,.jpg,.jpeg,.gif,.webp,.heic,.docx,.xlsx,.pptx,.csv,.zip')
   })

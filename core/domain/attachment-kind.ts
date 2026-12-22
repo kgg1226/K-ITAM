@@ -52,11 +52,14 @@ export function zipEntryNames(b: Uint8Array): string[] | null {
   const EOCD = 0x06054b50
   const CEN = 0x02014b50
   const min = Math.max(0, b.length - 22 - 0xffff)
-  let end = -1
+  // 끝 레코드는 주석 길이가 정확히 파일 끝에 닿는 것이고, 그런 것이 **하나뿐**이어야 한다. 주석 안에 가짜 끝 레코드를 숨기면
+  // 풀어 주는 프로그램마다 다른 목록을 볼 수 있다 — 둘 이상이면 판정하지 못한 것으로 거절한다
+  const ends: number[] = []
   for (let i = b.length - 22; i >= min; i--) {
-    if (u32(b, i) === EOCD) { end = i; break }
+    if (u32(b, i) === EOCD && i + 22 + u16(b, i + 20) === b.length) ends.push(i)
   }
-  if (end < 0) return null
+  if (ends.length !== 1) return null
+  const end = ends[0]!
   const count = u16(b, end + 10)
   let at = u32(b, end + 16)
   const names: string[] = []
