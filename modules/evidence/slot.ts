@@ -29,6 +29,7 @@ export const slot: Slot = {
     {
       // 만든 뒤 5년이 지난 묶음을 지운다(03-flows 15 "보관과 파기").
       name: 'export-cleanup',
+      purge: true,
       feature: 'monthly-export',
       cron: '0 2 * * *',
       run: async () => (await import('./service')).runExportCleanup(),

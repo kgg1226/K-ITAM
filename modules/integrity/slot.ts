@@ -15,6 +15,7 @@ export const slot: Slot = {
     {
       // 원본 1개월 · 묶음·충돌 적용 뒤 3개월(05-operations "보관 기간 정리").
       name: 'import-cleanup',
+      purge: true,
       cron: '0 2 * * *',
       run: async () => (await import('./service')).runImportCleanup(),
     },

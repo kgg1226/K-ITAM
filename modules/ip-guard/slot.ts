@@ -33,24 +33,28 @@ export const slot: Slot = {
     {
       // login_log 1년(05-operations "보관 기간 정리 작업" · 절대 규칙 9).
       name: 'login-log-cleanup',
+      purge: true,
       cron: '0 2 * * *',
       run: async () => (await import('./service')).runLoginLogCleanup(),
     },
     {
       // access_location 1년(05-operations "보관 기간 정리 작업", 13-257 ⑥) — 로그인 이력과 같은 기준 · 같은 시각
       name: 'access-location-cleanup',
+      purge: true,
       cron: '0 2 * * *',
       run: async () => (await import('./service')).runAccessLocationCleanup(),
     },
     {
       // device_cookie 마지막 사용 1년 + 하루(03-decisions 13-275 ②, 리뷰 R-225) — 로그인 이력 정리보다 늦은 기준
       name: 'device-cookie-cleanup',
+      purge: true,
       cron: '0 2 * * *',
       run: async () => (await import('./service')).runDeviceCookieCleanup(),
     },
     {
       // 해제된 block 1년(03-decisions 13-275 ③, 리뷰 R-225) — 해제되지 않은 차단 · 영구 차단은 남긴다
       name: 'block-cleanup',
+      purge: true,
       cron: '0 2 * * *',
       run: async () => (await import('./service')).runBlockCleanup(),
     },

@@ -12,6 +12,13 @@ import type { Area, Level, Role } from '@/core/domain/auth/ctx'
 /** 보안 사고 종류의 화면 말(06-glossary `IncidentKind`) */
 const INCIDENT_KIND: Record<string, string> = { LOSS: '분실', MALWARE: '악성코드', LEAK: '유출 의심', CARRY: '무단 반출', OTHER: '기타' }
 
+/** 목적격 조사 을/를 — 마지막 글자에 받침이 있으면 "을". 한글이 아니면 "를"(영문 · 숫자 이름은 드물다) */
+function objectJosa(word: string): string {
+  const c = word.charCodeAt(word.length - 1)
+  if (c < 0xac00 || c > 0xd7a3) return '를'
+  return (c - 0xac00) % 28 === 0 ? '를' : '을'
+}
+
 export const common = {
   // ── 점검 기록 창(03-flows 25 · 26, 03-decisions 13-241 · 13-249) — 로그인 이력 점검 한 줄(ip-guard)과 정기 점검 탭(core)이 같은 창을 쓴다
   reviewPending: '미완료',
@@ -87,6 +94,36 @@ export const common = {
   /** 기능 켜고 끄기(03-flows 37, 03-decisions 13-341 · 리뷰 R-287) — 변경 이력의 대상 이름 · 저장 오류. 기능 이름 · 탭 글은 탭 화면 PR 이 더한다 */
   features: {
     label: '기능',
+    /** 묶음 이름 — 기준 그림 feature-toggle-1222 그대로 */
+    group: { BASIC: '기본 — 항상 켬', OPS: '운영', AUDIT: '보안과 심사 — 처음 설치 때 꺼짐' },
+    /** 기능 이름(13-339 ②). 열쇠는 core/domain/features.ts */
+    name: {
+      asset: '자산', 'csv-upload': 'CSV 가져오기', classification: '분류', people: '임직원', software: '소프트웨어', account: '계정',
+      cost: '비용', contract: '계약', renewal: '갱신 알림', access: '접속 보안', incident: '보안 사고',
+      'monthly-export': '월간 내보내기', 'inventory-audit': '자산 실사', eol: '보안 지원 종료', 'network-map': '네트워크 구성도', feedback: '의견함',
+    } as Record<string, string>,
+    /** 체크박스의 title — 그 기능이 무엇을 하는지 한 줄 */
+    desc: {
+      asset: '자산 목록 · 할당 · 회수 · 폐기', 'csv-upload': '자산 · 임직원 CSV 일괄 등록', classification: '분류 · 속성 정의', people: '임직원 · 조직도 · 직무',
+      software: '소프트웨어 현황 · 플랜', account: '계정 · 공용 계정', cost: '월간 비용 · 재무 개요', contract: '계약 · 갱신일',
+      renewal: '만료 · 갱신 알림', access: '허용 IP · 로그인 이력 · 비밀번호 정책', incident: '분실 · 보안 사고 신고와 판정',
+      'monthly-export': '매월 1일 증적 묶음 자동 생성 · 월간 내보내기 점검 줄', 'inventory-audit': '자산 실사 회차 · 오늘 할 일 실사 · 연 1회 실사 점검 줄',
+      eol: '보안 지원 종료 화면 · 자산 상세 종료일', 'network-map': '네트워크 구성도 파일 판 관리 · 연 1회 구성도 점검 줄', feedback: '의견 보내기 버튼 · 의견함',
+    } as Record<string, string>,
+    /** 보관 기간 정리 작업이 있는 기능 — 확인 창 안내 줄의 title(13-345 ②) */
+    purge: { 'monthly-export': '월간 묶음 5년 뒤 삭제', feedback: '닫힌 의견 3년 뒤 삭제' } as Record<string, string>,
+    basicTitle: '기본 기능은 끌 수 없음',
+    usedTitle: (by: string) => `${by}에서 쓰고 있어 끌 수 없음`,
+    offTitle: (name: string) => `${name}${objectJosa(name)} 끕니다`,
+    onTitle: (name: string) => `${name}${objectJosa(name)} 켭니다`,
+    counts: (c: { menus: number; tabs: number; checks: number; assetParts: number; cards: number }) =>
+      `메뉴 ${c.menus} · 탭 ${c.tabs} · 정기 점검 ${c.checks}줄 · 자산 상세 구획 ${c.assetParts} · 대시보드 카드 ${c.cards}`,
+    keep: '데이터는 보관 기간 동안 남음 · 다시 켜면 그대로 돌아옵니다.',
+    reason: '변경 사유',
+    reasonPlaceholder: '필수',
+    cancel: '취소',
+    off: '끄기',
+    on: '켜기',
     unknown: '없는 기능입니다.',
     basic: '기본 기능은 끌 수 없습니다.',
     used: '다른 켜진 기능이 쓰고 있어 끌 수 없습니다.',

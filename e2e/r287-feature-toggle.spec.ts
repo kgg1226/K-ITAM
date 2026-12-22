@@ -4,6 +4,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { loginEither, watchErrors } from './helpers'
 
+test.use({ deviceScaleFactor: 2 })
 test.describe.configure({ mode: 'serial' })
 
 async function save(page: Page, id: string, on: boolean): Promise<number> {
@@ -36,5 +37,67 @@ test('r287 보안 지원 종료를 끄면 화면 · api 가 404 이고 메뉴에
   const back = await page.goto('/ko/eol')
   expect(back?.status()).toBe(200)
   // 404 화면을 연 때의 콘솔 오류(문서 404)는 빼고 본다
+  expect(errs.filter((e) => !/404/.test(e))).toEqual([])
+})
+
+const DIR = 'docs/review/captures/r287'
+
+for (const [w, theme] of [[1280, 'light'], [1280, 'dark'], [390, 'light']] as const) {
+  test(`r287 기능 탭 ${w} ${theme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: theme })
+    await page.setViewportSize({ width: w, height: 900 })
+    await loginEither(page)
+    const errs = watchErrors(page)
+    await page.goto('/ko/settings/admin/features')
+    const box = page.locator('.features')
+    await expect(box.getByRole('group', { name: '기본 — 항상 켬' })).toBeVisible()
+    await expect(box.getByRole('group', { name: '보안과 심사 — 처음 설치 때 꺼짐' })).toBeVisible()
+    await expect(box.getByRole('checkbox', { name: '자산', exact: true })).toBeDisabled()
+    await expect(box.getByRole('checkbox', { name: '보안 지원 종료' })).toBeChecked()
+    await page.screenshot({ path: `${DIR}/tab-${w}-${theme}.png`, fullPage: true })
+    expect(errs).toEqual([])
+  })
+}
+
+test('r287 기능 탭에서 끄면 확인 창에 숫자가 보이고, 끈 뒤 탭 · 점검 줄에서 빠지며, 다시 켜면 돌아온다', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await loginEither(page)
+  const errs = watchErrors(page)
+  try {
+    await page.goto('/ko/settings/admin/features')
+    await page.getByRole('checkbox', { name: '자산 실사' }).click()
+    const dlg = page.getByRole('dialog', { name: '자산 실사를 끕니다' })
+    await expect(dlg).toBeVisible()
+    await expect(dlg.locator('.features__counts')).toHaveText('메뉴 0 · 탭 1 · 정기 점검 1줄 · 자산 상세 구획 0 · 대시보드 카드 1')
+    await expect(dlg.locator('.features__keep')).toHaveText('데이터는 보관 기간 동안 남음 · 다시 켜면 그대로 돌아옵니다.')
+    // 사유 없이 끄면 붉은 한 줄
+    await dlg.getByRole('button', { name: '끄기' }).click()
+    await expect(dlg.getByRole('alert')).toHaveText('변경 사유를 적어야 합니다.')
+    await dlg.getByLabel('변경 사유').fill('시험 — 실사를 쓰지 않음')
+    await dlg.screenshot({ path: `${DIR}/off-dialog-1280-light.png` })
+    await dlg.getByRole('button', { name: '끄기' }).click()
+    await expect(dlg).toBeHidden()
+    await expect(page.getByRole('checkbox', { name: '자산 실사' })).not.toBeChecked()
+
+    // 자산 화면 탭 · 정기 점검 줄에서 빠지고 주소는 404
+    await page.goto('/ko/assets')
+    await expect(page.locator('a[href="/ko/audit"]')).toHaveCount(0)
+    await page.screenshot({ path: `${DIR}/after-off-assets-1280-light.png` })
+    await page.goto('/ko/settings/checks')
+    await expect(page.locator('main')).not.toContainText('자산 실사')
+    expect((await page.goto('/ko/audit'))?.status()).toBe(404)
+
+    // 켤 때는 숫자 줄 없이 사유만
+    await page.goto('/ko/settings/admin/features')
+    await page.getByRole('checkbox', { name: '자산 실사' }).click()
+    const on = page.getByRole('dialog', { name: '자산 실사를 켭니다' })
+    await expect(on.locator('.features__counts')).toHaveCount(0)
+    await on.getByLabel('변경 사유').fill('시험 — 다시 씀')
+    await on.getByRole('button', { name: '켜기' }).click()
+    await expect(page.getByRole('checkbox', { name: '자산 실사' })).toBeChecked()
+  } finally {
+    await page.request.put('/api/settings/features', { data: { id: 'inventory-audit', on: true, reason: '시험 — 되돌림' } })
+  }
+  expect((await page.goto('/ko/audit'))?.status()).toBe(200)
   expect(errs.filter((e) => !/404/.test(e))).toEqual([])
 })

@@ -23,6 +23,7 @@ export const slot: Slot = {
     {
       // person.retainUntil 경과 — 지우지 않고 알린다(05-operations "보관 기간 정리 작업").
       name: 'person-retention-remind',
+      purge: true,
       cron: '0 2 * * *',
       run: async () => (await import('./service')).runPersonRetentionReminder(),
     },
