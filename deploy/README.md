@@ -98,10 +98,24 @@ Docker Compose 를 돌리는 서버면 어디서든 돈다. 클라우드에 닿�
 
 | 자리 | AWS | AWS 가 아닐 때 |
 |---|---|---|
-| 배포 | Actions → ECR → SSM → `deploy.sh` | 이미지를 직접 빌드(`docker build -t ledger:<커밋> .`)하거나 받아 `bash deploy.sh <이미지>` |
+| 배포 | Actions → ECR → SSM → `deploy.sh` | 공개 이미지를 받아 `bash deploy.sh <이미지>`(아래 "새 버전으로 갱신"), 또는 직접 빌드(`docker build -t ledger:<커밋> .`) |
 | 백업 위치 | `BACKUP_TARGET=s3` · `BACKUP_S3_URI` · `BACKUP_S3_REGION` | `BACKUP_TARGET=local` · `BACKUP_LOCAL_PATH`(다른 디스크 · NAS 폴더), 또는 S3 호환 저장소면 `BACKUP_TARGET=s3` + `BACKUP_S3_ENDPOINT` |
 
 `BACKUP_TARGET` 이 `s3` · `local` 밖이면 backup 컨테이너가 처음 돌 때 멈추고 경보를 보낸다 — 백업을 조용히 건너뛰지 않는다. `local` 은 30일 지난 덤프를 backup 컨테이너가 지운다(s3 는 버킷 수명 주기 규칙).
+
+### 새 버전으로 갱신 (05-operations "버전 내기와 업데이트 확인", 13-315)
+
+관리자 설정 머리에 주황 태그 "새 버전 v0.2.0" 이 보이면, 먼저 저장소 릴리스의 업데이트 내역에서 **설치처 확인 사항**(새 설정값 등)을 `.env` 에 반영하고 서버에서 아래를 돌린다. 여러 버전을 건너뛰어도 된다 — 마이그레이션은 `deploy.sh` 가 차례로 적용한다.
+
+```bash
+cd /srv/ledger
+IMAGE=ghcr.io/kgg1226/k-itam:v0.2.0
+docker pull "$IMAGE"
+docker run --rm --entrypoint tar "$IMAGE" -C /app/deploy -cf - . | tar -xf - -C /srv/ledger   # 배포 파일을 같은 버전으로
+bash deploy.sh "$IMAGE"
+```
+
+덤프 · 두 벌 번갈아 띄우기 · 헬스체크 · 자동 복귀 · 배포 기록(버전 포함)은 AWS 자동 배포와 같다. 업데이트 확인을 끄려면 `.env` 에 `UPDATE_CHECK=off`.
 
 ## 복구
 

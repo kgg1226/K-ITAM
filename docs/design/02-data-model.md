@@ -1,6 +1,6 @@
 # 02 데이터 모델
 
-테이블 **65개**(2026-12-22 13-312 의 `os_update_record` 를 리뷰 R-264 에서 만든다. 같은 날 13-304 의 `deploy_record` 를 리뷰 R-258 에서 만든다. 2026-12-20 13-283 의 `domain_check` 를 리뷰 R-237 에서 만든다. 같은 날 13-280 의 `cloud_resource` · `cloud_missing` · `cloud_sync_run` 을 리뷰 R-233 에서 만든다. 같은 날 13-278 의 `endpoint_status` · `endpoint_collect_run` 을 리뷰 R-231 에서 만든다. 2026-12-17 13-257 의 `work_location` · `access_location` 을 리뷰 R-195 에서 만든다. 같은 날 13-253 의 `network_map_version` 을 리뷰 R-191 에서 만든다. 같은 날 13-249 의 `periodic_check` 는 리뷰 R-188. 그 앞 2026-12-16 13-241 의 `log_review` 는 리뷰 R-177). Better Auth 가 만드는 `session` `account` `verification` 은 따로 세고, `user` 는 우리가 필드를 더하므로 51개 안에 포함한다. 단계 8 까지 다 만든 37개에 묶음 E 의 알림함 둘과 묶음 F 의 `login_lock`(2026-11-19), 단계 U 의 아홉(2026-11-23 · 24), 리뷰 R-46 의 `feedback` · 리뷰 R-38 의 `plan_seat_month`(2026-12-01) · 13-189 의 `cpi_rate`(2026-12-04)를 더한 숫자이며, 단계별 내역은 이 문서 끝의 표에 있다.
+테이블 **66개**(2026-12-22 13-315 의 `release_check` 를 리뷰 R-267 에서 만든다. 같은 날 13-312 의 `os_update_record` 를 리뷰 R-264 에서 만든다. 같은 날 13-304 의 `deploy_record` 를 리뷰 R-258 에서 만든다. 2026-12-20 13-283 의 `domain_check` 를 리뷰 R-237 에서 만든다. 같은 날 13-280 의 `cloud_resource` · `cloud_missing` · `cloud_sync_run` 을 리뷰 R-233 에서 만든다. 같은 날 13-278 의 `endpoint_status` · `endpoint_collect_run` 을 리뷰 R-231 에서 만든다. 2026-12-17 13-257 의 `work_location` · `access_location` 을 리뷰 R-195 에서 만든다. 같은 날 13-253 의 `network_map_version` 을 리뷰 R-191 에서 만든다. 같은 날 13-249 의 `periodic_check` 는 리뷰 R-188. 그 앞 2026-12-16 13-241 의 `log_review` 는 리뷰 R-177). Better Auth 가 만드는 `session` `account` `verification` 은 따로 세고, `user` 는 우리가 필드를 더하므로 51개 안에 포함한다. 단계 8 까지 다 만든 37개에 묶음 E 의 알림함 둘과 묶음 F 의 `login_lock`(2026-11-19), 단계 U 의 아홉(2026-11-23 · 24), 리뷰 R-46 의 `feedback` · 리뷰 R-38 의 `plan_seat_month`(2026-12-01) · 13-189 의 `cpi_rate`(2026-12-04)를 더한 숫자이며, 단계별 내역은 이 문서 끝의 표에 있다.
 
 > **표 제목 끝의 "ISMS-P 2.x.x" 는 그 표가 증적이 되는 인증기준 번호다**(2026-11-25 운영자, 03-decisions 2-1 — 2023 개정 기준). 번호가 없는 표는 업무상 필요하거나 인증과 무관하다. 표를 새로 만들면 2-1 표에 줄을 더하고 여기 제목에 번호를 적는다.
 
@@ -995,8 +995,9 @@ id, **key**(유일), contentType, size, bytes, createdAt
 | result | `OK` · `FAIL` |
 | restored | 이전 판으로 자동 복귀했나. 요청을 새 벌로 넘겼다가 nginx 를 거친 헬스체크가 실패해 이전 벌로 되돌렸을 때만 참이다. 넘기기 전에 멈춘 실패(역할 · 마이그레이션 · 새 벌 헬스체크)는 이전 벌이 그대로 받았으므로 거짓 |
 | stage? | 실패한 단계 `ROLES` · `MIGRATE` · `HEALTH` · `NGINX`(05-operations "배포 기록과 성공 알림"). 성공이면 비운다 |
+| version? | 기록을 남긴 컨테이너의 앱 버전(`package.json` version, 예 `0.2.0`). 성공이면 새로 띄운 버전, 실패면 그대로 요청을 받는 버전이다. 이 칸이 생기기 전(2026-12-22 리뷰 R-267) 줄은 비어 있다 |
 
-`core` 의 표다. `deploy.sh` 가 배포 끝에 요청을 받는 벌 컨테이너에서 서버 명령(`npm run deploy:record`)으로 한 줄 넣고, 같은 트랜잭션에서 `change_log` `DEPLOY`(대상 종류 `deploy`, `source = deploy`, 수행자 없음 → 화면 "자동 배포")를 남긴다(03-flows 6). 고치거나 지우지 않는다 — **기록 표**다(앱 역할은 INSERT · SELECT 만, 13-268 · `deploy/ops/db-roles.sh`). 변경 이력과 같이 3년 뒤 변경 이력 정리 작업이 정리 함수로 함께 지운다. 월간 내보내기의 `배포 기록.csv` 가 읽는다(03-flows 15).
+`core` 의 표다. `deploy.sh` 가 배포 끝에 요청을 받는 벌 컨테이너에서 서버 명령(`npm run deploy:record`)으로 한 줄 넣고, 같은 트랜잭션에서 `change_log` `DEPLOY`(대상 종류 `deploy`, `source = deploy`, 수행자 없음 → 화면 "자동 배포")를 남긴다(03-flows 6). 고치거나 지우지 않는다 — **기록 표**다(앱 역할은 INSERT · SELECT 만, 13-268 · `deploy/ops/db-roles.sh`). 변경 이력과 같이 3년 뒤 변경 이력 정리 작업이 정리 함수로 함께 지운다. 월간 내보내기의 `배포 기록.csv` 가 읽는다(03-flows 15). 관리자 설정 머리의 "v0.2.0 · 2026/12/20 설치" 는 지금 버전의 **가장 이른 성공 줄**의 시각이다(13-315 ③ · 리뷰 R-267) — 같은 버전을 다시 배포해도 설치일은 처음 날이다.
 
 ### os_update_record — 운영 서버 OS 업데이트 적용 기록 · ISMS-P 2.10.8 (2026-12-22, 03-decisions 13-312 · 리뷰 R-264)
 
@@ -1009,6 +1010,18 @@ id, **key**(유일), contentType, size, bytes, createdAt
 | result | `OK` · `FAIL` |
 
 `core` 의 표다. 호스트의 `ops/os-update.sh` 가 적용 명령 끝에 요청을 받는 벌 컨테이너에서 서버 명령(`npm run os:record`)으로 한 줄 넣는다. 사람 정보는 없다. 정기 점검 "서버 OS 업데이트" 줄이 읽는다(03-flows 26). 고치거나 지우지 않는다 — **기록 표**다(앱 역할은 INSERT · SELECT 만, `deploy/ops/db-roles.sh`). 한 해 열 몇 줄이라 정리하지 않는다.
+
+### release_check — 공개 버전 목록 확인 상태 (2026-12-22, 03-decisions 13-315 ④ · 리뷰 R-267)
+
+| 칸 | 비고 |
+|---|---|
+| id | 늘 `1` — 줄은 하나다(`app_setting` 과 같은 꼴) |
+| checkedAt | 마지막으로 확인한 시각(성공 · 실패 모두) |
+| okAt? | 마지막으로 성공한 시각. 아직 성공한 적이 없으면 비운다 |
+| failSince? | 실패가 이어진 첫 시각. 성공하면 비운다 — 외부 연동 줄의 "확인 실패 · n일" 이 이것으로 센다 |
+| releases | 마지막 성공 때 받은 공개 버전 목록 JSON `[{ "version": "0.2.0", "publishedAt": "…Z", "security": true }]`. 정식 버전(`주.부.수`)만, 최대 30개. 본문 · 작성자는 담지 않는다 |
+
+`core` 의 표다. 매일 작업 `release-check`(05-operations "스케줄 작업")가 공개 버전 목록을 한 번 조회해 이 줄을 바꿔 쓴다. 보내는 값은 없다(05-operations "외부 연동"). 설치 버전과의 비교(새 버전 · 7일 넘은 보안 수정)는 읽을 때 앱 버전으로 한다 — 배포하면 그 자리에서 바뀐다. 상태 줄이라 보관 기간이 없다.
 
 ---
 
