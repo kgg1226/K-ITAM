@@ -81,7 +81,7 @@ export default async function PiAccessPage(props: {
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id}>
-                  <td className="num">{showDate(r.at, { time: true })}</td>
+                  <td className="tnum">{showDate(r.at, { time: true })}</td>
                   <td>{r.actor}</td>
                   <td>{r.target}</td>
                   {/* 행위 — "내보내기" 만 무채색 태그(screens "개인정보 접속기록") */}

@@ -45,7 +45,7 @@ test('최고 관리자 — 네 구획 열다섯 줄, 분기 업무 완료 기록
   // 탭 — 기록 묶음의 넷째 탭, 구획 넷 · 열다섯 줄, 머리 설명 없음(13-247)
   await page.goto('/ko/settings/checks')
   await expect(page.getByRole('heading', { level: 1, name: '정기 점검' })).toBeVisible()
-  await expect(page.locator('.tabs').getByRole('link')).toHaveText(['변경 이력', '로그인 이력', '접속 위치', '내보내기', '정기 점검'])
+  await expect(page.locator('.tabs').getByRole('link')).toHaveText(['변경 이력', '로그인 이력', '개인정보 접속기록', '접속 위치', '내보내기', '정기 점검'])
   await expect(page.locator('.checks__group th')).toHaveText(['매월', '분기', '반기', '연 1회'])
   await expect(page.locator('.checks__task')).toHaveText([
     '로그 점검', '월간 내보내기 확인', '서버 OS 업데이트', '복구 리허설', '클라우드 보안 설정 점검', '반출입 이력 점검', '보조저장매체 실태 점검', '계정 검토',
