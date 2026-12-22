@@ -9,7 +9,7 @@ import type { Ctx } from '@/core/domain/auth/ctx'
 import { canAssignNotification, canReadNotifySettings } from '@/core/domain/auth/policy'
 import { Forbidden, Invalid } from '@/core/domain/errors'
 import { daysBetween, kstStamp, kstToday } from '@/core/domain/day'
-import { NOTIFY_KINDS, isNotifyKind, messengerTestText, type NotifyKind } from '@/core/domain/notify/kinds'
+import { NOTIFY_KINDS, isAnomalyKind, isNotifyKind, messengerTestText, type NotifyKind } from '@/core/domain/notify/kinds'
 import {
   MESSENGER_LABEL, isMessengerChoice, parseWebhookUrl, webhookTail, type MessengerChoice, type WebhookSource,
 } from '@/core/domain/notify/messenger'
@@ -177,10 +177,14 @@ export async function sendMessengerTest(ctx: Ctx, send: MessengerSend = postMess
  * 저장과 이력(`SETTING_UPDATE`, 전후 목록)이 한 트랜잭션이다(절대 규칙 6). **다음 알림부터** 그 채널로 간다 — 이미 만든 알림의
  * 채널은 바꾸지 않는다. 이미 그 상태면 아무것도 바꾸지 않고 이력도 남기지 않는다.
  */
+/** 이상 행위 알림의 메신저 발송은 끌 수도 켤 수도 없다 — 늘 보낸다(13-311). */
+const ANOMALY_LOCKED = (kind: NotifyKind) => `"${common.notifyKind[kind]}" 알림은 보안 알림이라 메신저 발송을 바꿀 수 없습니다.`
+
 export async function setSlackKind(ctx: Ctx, input: { kind: string; slack: boolean }): Promise<void> {
   if (!canAssignNotification(ctx)) throw new Forbidden()
   if (!isNotifyKind(input.kind)) throw new Invalid('모르는 알림 종류입니다.')
   const kind = input.kind
+  if (isAnomalyKind(kind)) throw new Invalid(ANOMALY_LOCKED(kind))
   await prisma.$transaction((tx) => writeSlackKinds(tx, ctx, [{ kind, slack: input.slack }]))
 }
 
@@ -236,6 +240,7 @@ export async function saveNotifySettings(ctx: Ctx, input: NotifySettingsInput): 
   const slack: { kind: NotifyKind; slack: boolean }[] = []
   for (const s of input.slack) {
     if (!isNotifyKind(s.kind)) throw new Invalid('모르는 알림 종류입니다.')
+    if (isAnomalyKind(s.kind)) throw new Invalid(ANOMALY_LOCKED(s.kind))
     slack.push({ kind: s.kind, slack: s.slack })
   }
   const receivers: CheckedReceivers[] = []

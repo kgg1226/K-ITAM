@@ -124,7 +124,7 @@ export type ManagerTarget = { id: string; label: string; href: string }
  * 알림 본문의 수행자 — 로그인 계정 이름. 이어진 임직원(`ctx.personId`)이 같은 이름이면 "이름 (조직 · 직책)"(03-flows 17 "본문의 사람
  * 이름", 리뷰 R-57). 보낸 사람(수행자)의 눈으로 센다 — 화면과 같은 판정. 이어진 임직원이 없는 계정은 이름만. 보낸 글은 고치지 않는다.
  */
-async function actorText(ctx: Ctx): Promise<string> {
+export async function actorText(ctx: Ctx): Promise<string> {
   const [names, subs] = await Promise.all([listAccountNames([ctx.userId]), sameNameSubs(ctx, [ctx.personId])])
   const name = names.get(ctx.userId)
   if (!name) return '알 수 없음'

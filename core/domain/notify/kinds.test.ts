@@ -4,9 +4,9 @@ import { canReceive } from '../auth/policy'
 import { ASSET_MANAGER, asCtx, asSuper, asUser } from '@/tests/ctx'
 
 describe('알림 종류(03-flows 17)', () => {
-  it('앱이 만드는 알림은 16종이다 — 단계 U-5 에서 할당·해제 요청 · 관리 책임자 처리 내역 · 관리 책임 이관 요청을, 리뷰 R-46 에서 의견 셋을 더했다', () => {
-    expect(NOTIFY_KINDS).toHaveLength(16)
-    expect(new Set(NOTIFY_KINDS).size).toBe(16)
+  it('앱이 만드는 알림은 19종이다 — 단계 U-5 에서 할당·해제 요청 · 관리 책임자 처리 내역 · 관리 책임 이관 요청을, 리뷰 R-46 에서 의견 셋을, 리뷰 R-263 에서 이상 행위 셋을 더했다', () => {
+    expect(NOTIFY_KINDS).toHaveLength(19)
+    expect(new Set(NOTIFY_KINDS).size).toBe(19)
   })
 
   it('목록 밖의 종류는 종류가 아니다', () => {
@@ -65,6 +65,7 @@ describe('받을 수 있는 사람 — 볼 권한이 있는 사람만(E-3, 2026-
     // 의견 알림 셋은 최고 관리자 · 최고 관리자 전원 · 적은 사람이다(03-decisions 13-112 · 13-113, 리뷰 R-46)
     expect(operatorOnly).toEqual([
       'IP_BLOCKED', 'NEW_DEVICE', 'PERSON_RETENTION', 'MANAGER_ACTION', 'MANAGER_TRANSFER', 'FEEDBACK_NEW', 'FEEDBACK_SECURITY', 'FEEDBACK_STATUS',
+      'PRIVILEGE_RAISED', 'UNMASKED_EXPORT', 'LOGIN_SPRAY',
     ])
   })
 })

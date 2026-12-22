@@ -19,6 +19,7 @@ import { storeZip } from '@/core/domain/archive/zip'
 import { listChangesForExport, listOwnChanges, writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
 import { listDeploysBetween } from '@/core/app/record/deploy-record'
 import { notify } from '@/core/app/notify'
+import { reportUnmaskedExport } from '@/core/app/notify/anomaly'
 import { actorLabeler, actorNameLabeler, listAccountLabels, listAccountNames, unknownActor } from '@/core/app/account/names'
 import { maskLogin, maskName } from '@/core/domain/mask'
 import {
@@ -565,8 +566,8 @@ export async function createInstantExport(
   const filename = instantFilename(now)
 
   // 기록 먼저 — 커밋되지 않으면 파일도 나가지 않는다. 파일 내용 · 이름 · 아이디는 적지 않는다
-  await prisma.$transaction(async (tx) => {
-    await writeChangeLog(tx, ctx, {
+  const changeLogId = await prisma.$transaction(async (tx) => {
+    return writeChangeLog(tx, ctx, {
       entity: 'instant_export', entityId: crypto.randomUUID(), type: 'EXPORT_GENERATED',
       label: `${targetsText}${period ? ` · ${periodText(period)}` : ''}${input.mask ? ` — ${ko.recordMasked}` : ''}`, action: 'CREATE',
       after: {
@@ -580,6 +581,8 @@ export async function createInstantExport(
       },
     })
   })
+  // 가림을 끈 내보내기는 그 자리에서 최고 관리자 전원에게 알린다(13-311) — 기록이 커밋된 뒤, 파일을 돌려주기 전에
+  if (!input.mask) await reportUnmaskedExport(ctx, { targets: targetsText, rows: files.reduce((n, f) => n + f.rows, 0), changeLogId })
 
   const actor = await actorLabeler([ctx.userId])
   return {

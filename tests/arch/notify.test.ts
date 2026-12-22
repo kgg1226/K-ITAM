@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { NOTIFY_KINDS, slackKindsOf } from '@/core/domain/notify/kinds'
+import { ANOMALY_KINDS, NOTIFY_KINDS, slackKindsOf } from '@/core/domain/notify/kinds'
 import { RECEIVE_AREA, canReceive, isAssignableKind, type ReceiveRule } from '@/core/domain/auth/policy'
 import { AREAS, type Area, type Level } from '@/core/domain/auth/ctx'
 import { common } from '@/core/locales/ko'
@@ -48,7 +48,7 @@ function flowsTable() {
     .filter((l) => /^\| `[A-Z_]+` \|/.test(l))
     .map((l) => {
       const c = l.split('|').map((x) => x.trim())
-      return { kind: c[1]!.replace(/`/g, ''), label: c[2]!, need: c[3]!, slack: c[5] === '보냄' }
+      return { kind: c[1]!.replace(/`/g, ''), label: c[2]!, need: c[3]!, slack: c[5] === '보냄', always: c[5] === '항상' }
     })
 }
 
@@ -110,6 +110,14 @@ describe('알림 종류 — 03-flows 17 의 표와 코드가 같다', () => {
   it('Slack 기본 종류가 표의 "보냄" 과 같다 — 목록은 설정 값의 기본값 한 곳에 있다', () => {
     expect(slackDefault().sort()).toEqual(rows.filter((r) => r.slack).map((r) => r.kind).sort())
     expect(slackDefault()).toHaveLength(5)
+  })
+
+  it('메신저 "항상" 은 끌 수 없는 이상 행위 알림 셋과 같다 — 설정 값의 목록 밖이다(13-311)', () => {
+    expect(rows.filter((r) => r.always).map((r) => r.kind)).toEqual([...ANOMALY_KINDS])
+    for (const k of ANOMALY_KINDS) {
+      expect(slackDefault(), k).not.toContain(k)
+      expect(RECEIVE_AREA[k], k).toBe('ALL_SUPERADMINS')
+    }
   })
 
   it('마이그레이션이 같은 기본값을 넣는다', () => {

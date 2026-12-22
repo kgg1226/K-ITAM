@@ -27,6 +27,7 @@ import { LINKABLE_STATUS, effectiveByUser, grantsOf, linkedUsersByPerson, permsO
 import { managedByOf, type ManagedItem } from '@/core/slots'
 import { loadGuard } from './guard'
 import { isCompanyLoginOn } from './company'
+import { permSnapshots, raisedUsers, reportPrivilegeRaised } from '@/core/app/notify/anomaly'
 
 type Tx = Prisma.TransactionClient
 
@@ -322,9 +323,11 @@ export async function saveUserPermissions(ctx: Ctx, input: SaveUserInput): Promi
   requireAdmin(ctx)
   const reason = reasonOf(input.reason)
   const groupIds = [...new Set(input.groupIds)]
-  await prisma.$transaction(async (tx) => {
+  const raised = await prisma.$transaction(async (tx) => {
     const u = await tx.user.findUnique({ where: { id: input.userId }, select: { id: true, role: true, personId: true, email: true } })
     if (!u) throw new NotFound()
+    // 권한 상승 알림(13-311) — 저장 전후의 실제 권한을 맞댄다. 어느 칸으로 올랐든 같은 판정이다
+    const before = await permSnapshots(tx, [u.id])
     const wasSuper = isSuperadmin(roleCtx(u.id, u.role))
     let changed = false
 
@@ -341,7 +344,10 @@ export async function saveUserPermissions(ctx: Ctx, input: SaveUserInput): Promi
       changed = (await saveIpRestrictTx(tx, ctx, u.id, input.ipRestricted, reason, input.confirmIpOutside === true)) || changed
     }
     if (!changed) throw new Invalid('바뀐 것이 없습니다.')
+    return raisedUsers(before, await permSnapshots(tx, [u.id]))
   })
+  // 커밋 뒤 — 알림이 실패해도 저장은 되돌아가지 않는다
+  await reportPrivilegeRaised(ctx, raised, reason)
 }
 
 async function saveGroupsTx(tx: Tx, ctx: Ctx, userId: string, groupIds: string[], reason: string): Promise<boolean> {
@@ -680,7 +686,7 @@ export async function saveGroup(ctx: Ctx, input: SaveGroupInput): Promise<{ id: 
   const { rows, overMax } = groupRows(input.levels)
   if (overMax.length) throw new Invalid(`선택할 수 없는 단계입니다 — ${overMax.map((a) => AREA_LABEL[a]).join(', ')}.`)
 
-  return prisma.$transaction(async (tx) => {
+  const saved = await prisma.$transaction(async (tx) => {
     const dup = await tx.permGroup.findFirst({ where: { name, ...(input.id ? { id: { not: input.id } } : {}) }, select: { id: true } })
     if (dup) throw new Conflict(`"${name}" 그룹이 이미 있습니다.`)
     if (memberIds.length) {
@@ -689,6 +695,12 @@ export async function saveGroup(ctx: Ctx, input: SaveGroupInput): Promise<{ id: 
       if (found.some((u) => isSuperadmin(roleCtx(u.id, u.role)))) throw new Invalid('최고 관리자는 모든 권한을 가지므로 그룹에 넣지 않습니다.')
     }
     const affected = await impactOf(tx, input.id, input.levels, memberIds)
+    // 권한 상승 알림(13-311) — 이 그룹의 지금 인원과 새 인원 모두를 저장 전후로 맞댄다
+    const watched = [...new Set([
+      ...memberIds,
+      ...(input.id ? (await tx.userPermGroup.findMany({ where: { groupId: input.id }, select: { userId: true } })).map((m) => m.userId) : []),
+    ])]
+    const snapBefore = await permSnapshots(tx, watched)
 
     let id = input.id
     let before: { name: string; description: string | null; levels: Perms; members: string[] } | null = null
@@ -734,8 +746,10 @@ export async function saveGroup(ctx: Ctx, input: SaveGroupInput): Promise<{ id: 
     } else if (!configChanged) {
       throw new Invalid('바뀐 것이 없습니다.')
     }
-    return { id: id! }
+    return { id: id!, raised: raisedUsers(snapBefore, await permSnapshots(tx, watched)) }
   })
+  await reportPrivilegeRaised(ctx, saved.raised, reason)
+  return { id: saved.id }
 }
 
 /** 그룹 삭제 — **소속 인원이 있으면 막힌다**(02-data-model). 그룹을 지우면 사람의 권한이 말없이 줄어든다. */
