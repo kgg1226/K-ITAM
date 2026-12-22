@@ -13,6 +13,7 @@ import { spawnSync } from 'node:child_process'
  * - 80번을 듣지 않는다(step-9 Q1).
  * - 워크플로가 앱 비밀을 쓰지 않는다 — 비밀은 EC2 의 .env 에만 있다.
  * - 헬스체크 경로가 공개 경로에 있다 — 배포가 로그인 없이 부른다.
+ * - deploy/ 아래 스크립트 · 설정이 지운 사내 CA 루트 인증서를 가리키지 않는다 — 헬스 확인은 서버 OS 의 기본 신뢰 저장소로 한다(13-335, review R-283).
  * - 운영 이미지에 테스트 도구와 그 아래 주인 없는 패키지가 들지 않고, Next 의 네이티브 바이너리는 남는다(review R-15).
  * - 배포가 끝나면 지난 이미지를 지운다. 남길 것은 상태 파일의 두 벌로 정하고, 판정할 수 없으면 지우지 않는다(review R-16).
  * - 문서만 바뀐 푸시는 배포하지 않는다. 판정할 수 없으면 배포한다(review R-17). 판정의 동작은 tests/app/release-gate.test.ts 가 본다.
@@ -376,6 +377,46 @@ describe('헬스체크', () => {
     const bodies = [...route.matchAll(/new Response\(\s*'([^']*)'/g)].map((m) => m[1])
     expect(bodies.sort()).toEqual(['down', 'ok'])
     expect(route).not.toMatch(/process\.env|version|commit|err\.message|String\(e\)/i)
+  })
+})
+
+describe('사내 CA 흔적 — 공인 인증서로 바뀐 뒤(2026-12-16 13-243, 13-335 · review R-283)', () => {
+  /** deploy/ 아래 파일 전부(README 제외). 서버에는 사내 CA 루트 인증서가 없으므로 스크립트 · 설정이 그것을 가리키면 배포가 운영에서야 멈춘다. */
+  function deployFiles(dir = 'deploy'): string[] {
+    const out: string[] = []
+    for (const e of readdirSync(join(ROOT, dir), { withFileTypes: true })) {
+      const p = `${dir}/${e.name}`
+      if (e.isDirectory()) out.push(...deployFiles(p))
+      else if (e.isFile() && e.name !== 'README.md') out.push(p)
+    }
+    return out
+  }
+  const LEFTOVER = /root\.crt|deploy\/ca\b/
+
+  it('deploy/ 아래 파일을 읽었다 — 배포 스크립트와 nginx 설정이 들어 있다', () => {
+    const files = deployFiles()
+    expect(files).toContain('deploy/deploy.sh')
+    expect(files).toContain('deploy/nginx/templates/default.conf.template')
+  })
+
+  it('README 를 뺀 deploy/ 파일이 root.crt · deploy/ca 를 가리키지 않는다', () => {
+    const hits = deployFiles().filter((f) => LEFTOVER.test(read(f))).sort()
+    expect(hits, `사내 CA 흔적이 남은 파일: ${hits.join(', ')} — 공인 인증서는 서버 OS 의 기본 신뢰 저장소로 검증한다(13-335)`).toEqual([])
+  })
+
+  it('예전 헬스 확인 줄을 되살리면 이 검사가 잡는다', () => {
+    expect(LEFTOVER.test('curl --cacert certs/root.crt https://example.com/api/health')).toBe(true)
+    expect(LEFTOVER.test('cp -r deploy/ca /srv/ledger/')).toBe(true)
+    expect(LEFTOVER.test('curl --resolve "$host:443:127.0.0.1" https://example.com/api/health')).toBe(false)
+  })
+
+  it('헬스 확인이 nginx 를 거쳐 이 서버 자신으로 이름을 풀고 프록시를 거치지 않는다 — --resolve · --noproxy 는 그대로', () => {
+    const sh = read('deploy/deploy.sh')
+    const body = sh.slice(sh.indexOf('via_nginx_ok() {'), sh.indexOf('prune_old_images() {'))
+    expect(body, 'via_nginx_ok 를 찾지 못했다').toContain('/api/health')
+    expect(body).toContain('--resolve "$host:443:127.0.0.1"')
+    expect(body).toContain("--noproxy '*'")
+    expect(body).not.toMatch(/--cacert|--insecure|(^|\s)-k(\s|$)/m)
   })
 })
 

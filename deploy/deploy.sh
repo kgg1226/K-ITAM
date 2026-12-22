@@ -81,10 +81,11 @@ point_nginx_to() { # nginx 가 요청을 받는 벌을 바꾼다. 파일은 통�
   fi
 }
 via_nginx_ok() { # nginx·인증서·app·DB 를 한 번에 본다. 이름은 이 서버 자신으로 풀고, 프록시 변수가 있어도 거치지 않는다
+  # 인증서는 acme 가 받은 공인 인증서라 서버 OS 의 기본 신뢰 저장소로 검증한다 — 사내 CA 루트 인증서는 2026-12-16 13-243 뒤 서버에 없다(13-335 · R-283)
   local host; host=$(envval LEDGER_HOST .env)
   local ok=0 waited=0
   while [ "$waited" -lt "$HEALTH_WAIT" ]; do
-    if curl -fsS --max-time 3 --noproxy '*' --resolve "$host:443:127.0.0.1" --cacert certs/root.crt \
+    if curl -fsS --max-time 3 --noproxy '*' --resolve "$host:443:127.0.0.1" \
          "https://$host/api/health" 2>/dev/null | grep -qx ok; then
       ok=$((ok + 1)); [ "$ok" -ge "$OK_IN_A_ROW" ] && return 0
     else
