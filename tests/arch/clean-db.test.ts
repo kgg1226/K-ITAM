@@ -49,6 +49,16 @@ describe('cleanDb', () => {
     expect(wrong, `남겨야 하는데 지우는 표: ${wrong.join(', ')}`).toEqual([])
   })
 
+  it('표마다 한 번만, 지울 때 막힌 표 이름이 오류에 드러나게 wipe 로 감싼다 (R-286)', () => {
+    const calls = [...source.matchAll(/prisma\.(\w+)\.deleteMany\(\)/g)].map((m) => m[1]!)
+    const twice = calls.filter((c, i) => calls.indexOf(c) !== i)
+    expect(twice, `두 번 지우는 표: ${twice.join(', ')}`).toEqual([])
+    const bare = calls.filter((c) => !source.includes(`await wipe('${c}', () => prisma.${c}.deleteMany())`))
+    expect(bare, `표 이름 없이 지우는 줄: ${bare.join(', ')}`).toEqual([])
+    // TRUNCATE CASCADE 는 쓰지 않는다 — 원시 SQL 자체를 두지 않는 것으로 본다
+    expect(source).not.toMatch(/\$executeRaw|\$queryRaw/)
+  })
+
   it('KEEP 에 스키마에 없는 이름이 남아 있지 않다', () => {
     const stale = Object.keys(KEEP).filter((m) => !models.includes(m))
     expect(stale, `스키마에 없는 이름: ${stale.join(', ')}`).toEqual([])

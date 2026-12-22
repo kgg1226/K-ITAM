@@ -17,6 +17,11 @@ export default defineConfig({
     include: ['modules/**/*.db.test.ts', 'tests/**/*.db.test.ts'],
     // 같은 테이블을 건드리는 파일이 동시에 돌면 서로의 행을 지운다.
     fileParallelism: false,
+    // 시간 제한(리뷰 R-286, docs/rulebook/05-test.md). 기본 5초로는 CI 러너가 느린 때 평소 0.5초인 시험이 끊기고,
+    // 끊긴 시험이 아직 쓰는 동안 다음 정리가 외래 키 오류로 이어 실패했다(2026-12-21 · 2026-12-22, 문서만 바꾼 PR).
+    // CI 통과 8회 실측의 가장 느린 시험 2.52초의 약 6배 — 3배(7.6초)에 러너 지연 여유를 더했다. 준비 · 정리는 cleanDb 가 표 66개를 지우므로 더 길게.
+    testTimeout: 15_000,
+    hookTimeout: 30_000,
   },
   resolve: {
     alias: { '@': resolve(import.meta.dirname, '.') },
