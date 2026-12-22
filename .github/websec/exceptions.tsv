@@ -1,0 +1,5 @@
+# 자동 웹 점검 예외 목록(03-decisions 13-308 ②, review R-261).
+# 높은 위험(High)으로 나왔지만 오탐이거나 다른 통제로 막힌 것만 적는다. 이유가 빈 줄은 판정 스크립트가 실패시킨다.
+# 칸은 탭으로 나눈다: 규칙 번호(pluginid) · 주소 정규식(비우면 모든 주소) · 이유 · 적은 날
+# 예외가 쌓이면 연 1회 전체 점검 때 다시 본다(docs/review/security-check/README.md).
+pluginid	url	reason	added
