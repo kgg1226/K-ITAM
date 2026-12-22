@@ -288,10 +288,10 @@ describe('관리 책임자가 맡은 자산에 하는 일(07-permissions, step-U
   it('맡은 자산의 첨부는 올리되 지우지 못한다 — 올리면 최고 관리자 알림함에 한 건', async () => {
     await makeManager()
     await prisma.notificationInbox.deleteMany()
-    const { id } = await createAttachment(mgCtx, { target: { assetId: mine.id }, filename: '보증서.pdf', bytes: new TextEncoder().encode('x') })
+    const { id } = await createAttachment(mgCtx, { target: { assetId: mine.id }, filename: '보증서.pdf', bytes: new TextEncoder().encode('%PDF-1.7') })
     expect((await inbox(SU)).map((n) => n.kind)).toEqual(['MANAGER_ACTION'])
     await expect(deleteAttachment(mgCtx, { id })).rejects.toBeInstanceOf(NotFound)
-    await expect(createAttachment(mgCtx, { target: { assetId: other.id }, filename: 'b.txt', bytes: new TextEncoder().encode('y') }))
+    await expect(createAttachment(mgCtx, { target: { assetId: other.id }, filename: 'b.csv', bytes: new TextEncoder().encode('y') }))
       .rejects.toBeInstanceOf(NotFound)
   })
 

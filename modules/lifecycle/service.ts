@@ -1,4 +1,5 @@
 import { Prisma } from '@prisma/client'
+import { ATTACHMENT_REJECTED, attachmentKind } from '@/core/domain/attachment-kind'
 import { prisma } from '@/core/infra/db'
 import { reposIn, unitOfWork } from '@/core/infra/prisma/asset-repo'
 import { SYSTEM_CTX, type Ctx } from '@/core/domain/auth/ctx'
@@ -1587,6 +1588,9 @@ export async function countWipeRequired(ctx: Ctx, now = new Date()): Promise<{ t
 // 자산·계약 첨부 모두 여기다 — attachment 는 lifecycle 의 표다. 계약 화면(cost)은 ui.ts 조각을 쓴다.
 // 계약 표는 읽지 않는다. 계약이 있는지는 외래키가 본다.
 
+/** 형식 거절 말 — 사유를 나누지 않고 파일 이름만 줄 끝에(13-310 ②) */
+export const attachRejected = (filename: string) => `${ATTACHMENT_REJECTED} · ${filename}`
+
 /** 한 파일 10MB(03-flows 16). 본문 상한은 아래 `ATTACHMENT_BODY_MAX_BYTES`(nginx · next.config 와 같은 11MB)다(05-operations). */
 export const ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024
 
@@ -1636,9 +1640,11 @@ export async function createAttachment(
   const byManager = asset !== undefined && asManager(ctx, asset)
   if (input.bytes.byteLength === 0) throw new Invalid('빈 파일입니다.')
   if (input.bytes.byteLength > ATTACHMENT_MAX_BYTES) throw new Invalid('10MB 까지 받습니다.')
+  const filename = cleanName(input.filename)
+  // 업무 문서 형식만 — 확장자와 파일 앞부분이 함께 맞아야 한다(03-flows 16, 13-310). 사유는 나누지 않는다(우회 단서)
+  if (!attachmentKind(filename, input.bytes)) throw new Invalid(attachRejected(filename))
   const id = crypto.randomUUID()
   const fileKey = `attachments/${id}`
-  const filename = cleanName(input.filename)
   await fileStore().put(fileKey, input.bytes, 'application/octet-stream')
   let out: { id: string }
   try {
