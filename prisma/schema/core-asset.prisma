@@ -246,7 +246,60 @@ model CloudSyncRun {
   errors     Int      @default(0)
   /// CONFIG · AUTH · HTTP · NETWORK · PARSE — 응답 본문 · 주소 · 자격 · 역할 ARN 은 적지 않는다(절대 규칙 9)
   failReason String?  @map("fail_reason")
+  /// RESOURCES(자원 대조, 13-280) · BILL(청구액 수집, 13-342). 외부 연동 "AWS 읽기 연결" 줄이 각각의 마지막 성공을 보인다
+  kind       String   @default("RESOURCES")
 
   @@index([startedAt])
+  @@index([kind, startedAt])
   @@map("cloud_sync_run")
+}
+
+/// 클라우드 계정별 달 금액(03-flows 38 · 13-342 · 리뷰 R-288). 매일 청구액 수집이 최근 13개월을 바꿔 쓴다. 확정된 달(`estimated` 거짓)만
+/// 계약의 달별 금액에 들어가고, 이번 달 추정은 계약 상세 · 대시보드에만 "추정" 으로 보인다(월별 내보내기 · 확정 합계에는 넣지 않는다)
+model CloudBill {
+  provider  String
+  /// 12자리 계정 ID(CHECK cloud_bill_account_id)
+  accountId String   @map("account_id")
+  /// YYYY-MM
+  period    String
+  amount    Decimal  @db.Decimal(14, 2)
+  /// ISO 4217
+  currency  String
+  estimated Boolean
+  fetchedAt DateTime @map("fetched_at")
+
+  @@id([provider, accountId, period])
+  @@index([period])
+  @@map("cloud_bill")
+}
+
+/// 청구액 수집에 나온 계정(13-344). 계약 등록 · 수정의 "연동 계정" 선택 칸과 "연결할 계약 없음 · 계정 n개" 줄이 읽는다.
+/// 별칭은 조직 계정 목록을 읽을 수 있을 때만(08-cloud) — 없으면 화면이 "AWS …끝 4자리"
+model CloudAccount {
+  provider    String
+  accountId   String   @map("account_id")
+  alias       String?
+  firstSeenAt DateTime @map("first_seen_at")
+  lastSeenAt  DateTime @map("last_seen_at")
+
+  @@id([provider, accountId])
+  @@map("cloud_account")
+}
+
+/// AWS 밖 설치처의 읽기 전용 접근 키(13-342 ③ ④). 한 공급자에 한 줄. 접근 키 ID 와 비밀 접근 키를 함께 AES-256-GCM 으로
+/// 잠근 암호문만 둔다(core/infra/secret-box.ts, 키는 설치처 설정값 `DATA_ENCRYPTION_KEY`). 화면 · dto · 로그 · 변경 이력에는
+/// 접근 키 ID 끝 4자리만 나간다
+model CloudCredential {
+  provider  String   @id
+  /// `v1.<키 지문>.<iv>.<태그>.<본문>` — 평문은 { accessKeyId, secretAccessKey } JSON
+  sealed    String
+  /// 접근 키 ID 끝 4자리 — 화면 "접근 키 ····AB12"
+  keyIdTail String   @map("key_id_tail")
+  savedAt   DateTime @map("saved_at")
+  /// 저장한 최고 관리자 계정 — 줄의 title
+  savedBy   String?  @map("saved_by")
+  /// 저장할 때 연결 확인에서 권한이 없던 동작(예 ce:GetCostAndUsage) — 줄의 주황 한 줄
+  missing   String[] @default([])
+
+  @@map("cloud_credential")
 }

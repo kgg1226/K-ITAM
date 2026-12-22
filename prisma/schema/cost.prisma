@@ -37,6 +37,9 @@ model Contract {
   /// 이 계약이 이어 받은 앞 계약 — 갱신 사슬(03-decisions 13-166, 리뷰 R-72). 같은 대상의 앞 계약만, 자기 자신 · 사슬 고리는
   /// service 가 막는다(409). 앞 계약을 지우면 **이 칸만 빈다**(SetNull) — 이 계약과 그 비용 숫자는 남는다.
   previousId   String?       @map("previous_id") @db.Uuid
+  /// 클라우드 사용료를 자동으로 반영할 AWS 계정(12자리, 03-decisions 13-344 · 리뷰 R-288). 한 계정은 한 계약에만(유일),
+  /// 월간 계약만(service). 비우면 반영하지 않는다
+  cloudAccountId String?     @unique @map("cloud_account_id")
   version      Int           @default(0)
   createdAt    DateTime      @default(now()) @map("created_at")
   updatedAt    DateTime      @updatedAt @map("updated_at")
@@ -119,6 +122,10 @@ model CostAccrual {
   amountKrw  Decimal  @map("amount_krw") @db.Decimal(14, 0)
   /// 수기 보정 이유 (할인·중도 해지). 해지로 0 이 된 달은 여기에 이유를 적는다.
   note       String?
+  /// 클라우드 사용료 자동 수집이 이 달 금액을 넣은 시각(13-342 · 리뷰 R-288). 화면의 회색 "자동" 태그 — 사람이 고치면 비운다
+  autoAt     DateTime? @map("auto_at")
+  /// 사람이 자동 금액을 고친 달 — 다음 수집이 덮지 않는다(13-342 ②)
+  autoOff    Boolean   @default(false) @map("auto_off")
   createdAt  DateTime @default(now()) @map("created_at")
   updatedAt  DateTime @updatedAt @map("updated_at")
 
