@@ -67,6 +67,8 @@ EC2 한 대 + Docker Compose(05-operations "서버 구성"). 설계와 실측은
 
 ## 배포
 
+AWS 계정 쪽 준비(IAM 역할 둘 · 백업 버킷 · ECR 수명 규칙)는 `aws/` 의 초안 JSON 에서 자리표시만 바꿔 붙여 넣는다 — 어느 파일을 어디에 넣는지는 `aws/README.md`(08-cloud, 13-333).
+
 main 에 푸시하면 Actions 가 한다(테스트 → 이미지 → SSM → `deploy.sh`). **문서(`docs/**` 와 `*.md`)만 바뀐 푸시는 배포하지 않는다** — Actions 의 `gate` 로그에 이유가 남는다. 손으로 할 때:
 
 ```bash
