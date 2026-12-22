@@ -55,6 +55,9 @@ x-app: &app
     CLOUD_AWS_ROLE_ARN: ${CLOUD_AWS_ROLE_ARN:-}
     # 접속 위치 기록의 IP 위치 DB(06-tech-choices "IP 위치 DB", 리뷰 R-195). 운영자가 ./geo 에 받아 두고 파일 이름을 적는다. 비면 판정하지 않는다.
     ACCESS_GEO_CSV: ${ACCESS_GEO_CSV:-}
+    # 분산 대입 의심 알림 기준(03-flows 17 · 13-311) — 한 아이디에 최근 1시간 서로 다른 IP 몇 곳 · 실패 몇 회. 비면 5 · 10
+    LOGIN_SPRAY_MIN_IPS: ${LOGIN_SPRAY_MIN_IPS:-}
+    LOGIN_SPRAY_MIN_FAILS: ${LOGIN_SPRAY_MIN_FAILS:-}
     # 중요 알림 5종을 선택한 메신저로도 알린다(03-flows 17, 03-decisions 13-281). 비어 있으면 관리자 설정 › 알림 · 메신저 의 값을 쓰고,
     # 그것도 없으면 보내지 못하고 알림함에만 남는다. SLACK_WEBHOOK_URL 은 메신저 선택 이전의 이름 — 그대로 Slack 으로 쓴다.
     MESSENGER: ${MESSENGER:-}
