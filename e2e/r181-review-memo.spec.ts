@@ -19,7 +19,7 @@ test('빈 메모 · 공백 메모 모두 앱 문구로 막고 저장 요청이 �
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto('/ko/settings/login-log')
   await page.evaluate(() => { document.documentElement.dataset.theme = 'light' })
-  const line = page.getByRole('region', { name: '로그인 이력 · 변경 이력 점검' })
+  const line = page.getByRole('region', { name: '로그인 이력 · 변경 이력 · 개인정보 접속기록 점검' })
   await line.getByRole('button', { name: '점검 기록 남기기' }).click()
   const dlg = page.locator('dialog.log-review__dialog')
   await expect(dlg).toBeVisible()

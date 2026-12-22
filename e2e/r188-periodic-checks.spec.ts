@@ -45,7 +45,7 @@ test('최고 관리자 — 네 구획 열다섯 줄, 분기 업무 완료 기록
   // 탭 — 기록 묶음의 넷째 탭, 구획 넷 · 열다섯 줄, 머리 설명 없음(13-247)
   await page.goto('/ko/settings/checks')
   await expect(page.getByRole('heading', { level: 1, name: '정기 점검' })).toBeVisible()
-  await expect(page.locator('.tabs').getByRole('link')).toHaveText(['변경 이력', '로그인 이력', '접속 위치', '내보내기', '정기 점검'])
+  await expect(page.locator('.tabs').getByRole('link')).toHaveText(['변경 이력', '로그인 이력', '개인정보 접속기록', '접속 위치', '내보내기', '정기 점검'])
   await expect(page.locator('.checks__group th')).toHaveText(['매월', '분기', '반기', '연 1회'])
   await expect(page.locator('.checks__task')).toHaveText([
     '로그 점검', '월간 내보내기 확인', '서버 OS 업데이트', '복구 리허설', '클라우드 보안 설정 점검', '반출입 이력 점검', '보조저장매체 실태 점검', '계정 검토',
@@ -92,7 +92,7 @@ test('최고 관리자 — 네 구획 열다섯 줄, 분기 업무 완료 기록
 
   // 로그 점검 줄 — 로그인 이력 화면의 한 줄과 같은 기록
   await view(page, '/ko/settings/login-log', 'light', 1280)
-  await page.getByRole('region', { name: '로그인 이력 · 변경 이력 점검' }).getByRole('button', { name: '점검 기록 남기기' }).click()
+  await page.getByRole('region', { name: '로그인 이력 · 변경 이력 · 개인정보 접속기록 점검' }).getByRole('button', { name: '점검 기록 남기기' }).click()
   await page.getByRole('dialog').getByRole('button', { name: '저장' }).click()
   await expect(page.getByRole('dialog')).toBeHidden()
   await page.goto('/ko/settings/checks')

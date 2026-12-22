@@ -404,7 +404,7 @@ export async function listChangesForExport(
 }
 
 /** 보관 기간 정리 함수가 받는 기록 표 — 마이그레이션 `log_purge_function` 의 허용 목록과 같다. */
-export type PurgeLogTable = 'asset_event' | 'change_log' | 'login_log' | 'deploy_record'
+export type PurgeLogTable = 'asset_event' | 'change_log' | 'login_log' | 'deploy_record' | 'pi_access_log'
 
 /**
  * 기록 표에서 `before` 보다 이른 줄을 지우고 지운 건수를 돌려준다(03-decisions 13-268, 리뷰 R-218).

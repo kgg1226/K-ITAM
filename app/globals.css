@@ -2950,6 +2950,9 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
   border: 1px solid var(--bd); border-radius: 8px;
 }
 .exports__mask strong { font-size: 14px; }
+/* 내보내기 사유(13-289) — 가림 스위치 바로 아래, 선택 칸과 기타 메모를 세로로 */
+.exports__reason { display: grid; gap: 10px; }
+.exports__reason select, .exports__reason textarea { width: 100%; max-width: 24rem; }
 .exports__go { display: flex; align-items: center; justify-content: center; width: 100%; text-decoration: none; }
 
 .exports__result.is-made { border-color: var(--a700); }
@@ -4400,3 +4403,15 @@ a.people-fig__chip[aria-current] { border-color: var(--a700); color: var(--a700)
 .person__meta .person__warn { color: var(--amber); }
 /* 배정 창 — 받는 사람에게 서약 기록이 없으면 칸 아래 주황 한 줄(막지 않는다) */
 .assign-pledge, .actions__panel .assign-pledge { margin: 0; font-size: 13px; color: var(--amber); }
+
+/* 개인정보 접속기록(screens "개인정보 접속기록", 13-289 · 리뷰 R-243) — 변경 이력 표와 같은 꼴 */
+.pi-access { max-width: 1100px; }
+.pi-access__scroll { overflow-x: auto; }
+.pi-access__table { width: 100%; min-width: 640px; border-collapse: collapse; }
+.pi-access__table th {
+  text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--bd);
+  font-size: 12px; font-weight: 600; color: var(--tx3); white-space: nowrap;
+}
+.pi-access__table td { padding: 7px 10px; border-bottom: 1px solid var(--bd); font-size: 14px; vertical-align: top; }
+.pi-access__table td:first-child, .pi-access__table td:nth-child(4) { white-space: nowrap; }
+.pi-access__table tbody tr:hover { background: var(--hover); }

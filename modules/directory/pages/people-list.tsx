@@ -14,7 +14,9 @@ import { ko } from '../locales/ko'
 import { PeopleEditor } from './people-editor'
 import { PersonNew } from './person-new'
 import { assetHolderRef, fields } from '../visibility'
-import { orgPeopleCounts, peopleFigures, securityFilterOf } from '../rules'
+import { orgPeopleCounts, peopleFigures, peopleScopeText, securityFilterOf } from '../rules'
+import { recordPiView } from '@/core/app/record/pi-access'
+import { common } from '@/core/locales/ko'
 import { PeopleInfoCards } from './people-info'
 
 const STATUSES: PersonStatus[] = ['ACTIVE', 'ON_LEAVE', 'LEFT']
@@ -46,6 +48,16 @@ export default async function PeopleListPage(props: {
     listPeople(ctx, { status, current, orgTreeId, jobRoleId, security }),
     filtered ? listPeople(ctx) : null,
   ])
+  // 개인정보 접속기록(03-flows 36, 13-289 · 리뷰 R-243) — 목록을 읽은 뒤 범위 한 줄. 실패해도 화면은 그린다
+  await recordPiView(ctx, {
+    kind: 'PEOPLE_LIST',
+    scope: peopleScopeText({
+      status: current ? ko.personStatusCurrent : status ? common.personStatus[status] : null,
+      org: orgTreeId ? orgs.find((o) => o.id === orgTreeId)?.name : null,
+      role: jobRoleId ? roles.find((r) => r.id === jobRoleId)?.name : null,
+      security: security ? ko.securityFilterValues[security] : null,
+    }),
+  })
   const showAssets = canSeeField(ctx, assetHolderRef)
   // 조직 칩 숫자는 조직도와 같은 하위 조직 포함 인원(13-235) — 이름은 필터와 같은 표기(같은 이름이면 경로)
   const orgCount = orgPeopleCounts(orgTree)

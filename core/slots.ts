@@ -5,7 +5,7 @@ import { slots } from '@/modules'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { sortFields, type FieldSpec } from '@/core/domain/auth/visibility'
 import {
-  canAssignNotification, canEditCompany, canManagePermissions, canOpenAdminSettings, canReadChangeLog, canReadCompany, canSeePeriodicChecks, isSuperadmin,
+  canAssignNotification, canEditCompany, canManagePermissions, canOpenAdminSettings, canReadChangeLog, canReadCompany, canSeeLoginLog, canSeePeriodicChecks, isSuperadmin,
   canReadNotifySettings,
 } from '@/core/domain/auth/policy'
 import type { NavIcon, NavMatch } from '@/core/domain/nav'
@@ -263,6 +263,8 @@ export type AssetAction = {
  */
 const coreNavs: NavItem[] = [
   { label: '변경 이력', href: '/settings/changes', order: 95, can: canReadChangeLog, icon: 'history' },
+  // 개인정보 접속기록(screens "개인정보 접속기록", 03-flows 36 · 13-289 · 리뷰 R-243) — 기록 묶음, 로그인 이력(96) 바로 뒤
+  { label: '개인정보 접속기록', href: '/settings/pi-access', order: 96.2, can: canSeeLoginLog, icon: 'history' },
   // 정기 점검(screens "정기 점검", 03-decisions 13-249 · 리뷰 R-188) — 기록 묶음의 넷째 탭. 볼 줄이 하나도 없으면 탭이 없다
   { label: '정기 점검', href: '/settings/checks', order: 98, can: canSeePeriodicChecks, icon: 'history' },
   // 100 이상은 사이드바가 아니라 프로필 메뉴에 든다. 화면 테마는 개인 설정이라 누구나 연다.
@@ -535,6 +537,12 @@ const coreJobs: Job[] = [
     // 모듈이 지울 수 없다. 다른 표의 정리는 각자 주인 모듈의 slot.ts 에 있다.
     cron: '0 2 * * *',
     run: async () => (await import('@/core/app/notify')).purgeNotifications(),
+  },
+  {
+    name: 'pi-access-cleanup',
+    // 매일 02:00 — 개인정보 접속기록 1년(05-operations "보관 기간 정리 작업", 13-289 ④ · 리뷰 R-243). core 의 표라 core 가 지운다
+    cron: '0 2 * * *',
+    run: async () => (await import('@/core/app/record/pi-access')).purgePiAccess(),
   },
   {
     name: 'change-log-cleanup',

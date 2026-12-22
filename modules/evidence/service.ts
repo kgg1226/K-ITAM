@@ -20,6 +20,7 @@ import { listChangesForExport, listOwnChanges, writeChangeLog, writeSystemChange
 import { listDeploysBetween } from '@/core/app/record/deploy-record'
 import { notify } from '@/core/app/notify'
 import { reportUnmaskedExport } from '@/core/app/notify/anomaly'
+import { requirePiReason, writePiExport } from '@/core/app/record/pi-access'
 import { actorLabeler, actorNameLabeler, listAccountLabels, listAccountNames, unknownActor } from '@/core/app/account/names'
 import { maskLogin, maskName } from '@/core/domain/mask'
 import {
@@ -412,6 +413,9 @@ export async function createInstantExport(
     period?: { from?: string | null; to?: string | null } | null
     changes?: { entity?: readonly string[] | null; entityId?: string | null } | null
     mask: boolean
+    /** 가림을 끌 때만 — 개인정보 접속기록의 사유(03-flows 36, 13-289 · 리뷰 R-243). 없으면 400 */
+    reason?: string | null
+    memo?: string | null
   },
   now = new Date(),
 ): Promise<{ filename: string; bytes: Uint8Array; summary: InstantSummaryDto }> {
@@ -421,6 +425,8 @@ export async function createInstantExport(
   const targets = orderTargets(input.targets)
   if (targets.length === 0) throw new Invalid(ko.pickOne)
   for (const t of targets) if (!CAN_READ_TARGET[t](ctx)) throw new Forbidden()
+  // 가림을 끈 내보내기는 사유가 있어야 만든다(13-289 ②) — 파일을 읽기 전에 막는다. 켠 내보내기는 사유를 받지 않는다
+  const why = input.mask ? null : requirePiReason({ reason: input.reason, memo: input.memo })
   const ids = targets.includes('assets') && input.assetIds ? [...new Set(input.assetIds)] : null
   if (ids !== null && ids.length === 0) throw new Invalid(ko.instantNoPicked)
   // 자산 목록 화면의 거르기(13-183) — 고른 자산이 없을 때만. 화면이 보낸 id 목록을 믿지 않고 자산 목록 화면과 같은 함수로 **다시 거른다**
@@ -567,7 +573,7 @@ export async function createInstantExport(
 
   // 기록 먼저 — 커밋되지 않으면 파일도 나가지 않는다. 파일 내용 · 이름 · 아이디는 적지 않는다
   const changeLogId = await prisma.$transaction(async (tx) => {
-    return writeChangeLog(tx, ctx, {
+    const id = await writeChangeLog(tx, ctx, {
       entity: 'instant_export', entityId: crypto.randomUUID(), type: 'EXPORT_GENERATED',
       label: `${targetsText}${period ? ` · ${periodText(period)}` : ''}${input.mask ? ` — ${ko.recordMasked}` : ''}`, action: 'CREATE',
       after: {
@@ -580,6 +586,9 @@ export async function createInstantExport(
         files: files.map(({ name: n, rows }) => ({ name: n, rows })), sha256: digest, filename,
       },
     })
+    // 개인정보 접속기록 — 같은 트랜잭션(03-flows 36 "내보내기"). 남지 않으면 파일도 나가지 않는다
+    if (why) await writePiExport(tx, ctx, { scope: targetsText, reason: why.reason, memo: why.memo, changeLogId: id }, now)
+    return id
   })
   // 가림을 끈 내보내기는 그 자리에서 최고 관리자 전원에게 알린다(13-311) — 기록이 커밋된 뒤, 파일을 돌려주기 전에
   if (!input.mask) await reportUnmaskedExport(ctx, { targets: targetsText, rows: files.reduce((n, f) => n + f.rows, 0), changeLogId })
