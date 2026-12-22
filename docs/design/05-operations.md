@@ -176,6 +176,7 @@ client_max_body_size 11m;                        # 첨부 10MB(03-flows 16) + �
 | PC 보안 상태 수집 | `endpoint-collect` | 매일 06:00 | 이전 수집분 유지. 실패는 `endpoint_collect_run` 에 까닭 코드로 남기고 운영 경보(알림 발송 Slack, 종류 · 날짜만 — 개인정보 없음). 설정 › 외부 연동 줄이 "수집 실패 · n일", 2일 넘으면 주황 · 오늘 할 일 원. 공급자(`ENDPOINT_PROVIDER`)가 없으면 아무것도 하지 않는다(2026-12-20, 03-decisions 13-278 · 리뷰 R-231) |
 | 도메인 · 인증서 만료 확인 | `domain-check` | 매일 06:30 | 마지막으로 읽은 날짜 유지. 자산마다 실패 첫날을 `domain_check` 에 사유 코드로 남기고, 사흘 이상이면 상세 "확인 실패 · n일" · 오늘 할 일 "자동 확인 실패 n건"(2026-12-20, 03-decisions 13-283 · 리뷰 R-237). 운영 경보는 보내지 않는다 — 실패는 자산 하나의 일이다 |
 | 클라우드 목록 대조 | `cloud-sync` | 매일 06:00 | 이전 목록 · "목록에 없음" 표시 유지. 실패는 `cloud_sync_run` 에 까닭 코드로 남기고 운영 경보(알림 발송 Slack, 공급자 · 까닭 · 날짜만). 설정 › 외부 연동 줄이 "대조 실패 · n일", 2일 넘으면 주황 · 최고 관리자 오늘 할 일 원. 공급자(`CLOUD_PROVIDER`)가 없으면 아무것도 하지 않는다(2026-12-20, 03-decisions 13-280 · 리뷰 R-233) |
+| 클라우드 사용료 수집 · 반영 | `cloud-bill` | 매일 05:20 | 이전 금액 유지(지난 달 값 · 계약 달별 금액 모두 그대로). 실패는 `cloud_sync_run`(kind `BILL`)에 까닭 코드로 남기고 운영 경보(공급자 · 까닭 · 날짜만). 지난달 확정분을 읽지 못한 계정만 계약 상세에 주황 "수집 실패". 수집이 실패해도 이미 받은 확정 금액으로 반영은 돈다. 공급자(`CLOUD_PROVIDER`)가 없으면 아무것도 하지 않는다(2026-12-23, 03-flows 38 · 03-decisions 13-342 · 리뷰 R-288) |
 | 업데이트 확인 | `release-check` | 매일 08:30 | 이전 목록 유지. 실패 첫 시각을 `release_check.failSince` 에 남기고 관리자 설정 머리 "확인 실패 · n일"(2일 넘으면 주황). 경보는 보내지 않는다 — 앱 동작과 무관하다. `UPDATE_CHECK=off` 면 아무것도 하지 않는다(2026-12-22, 03-decisions 13-315 ④ · 리뷰 R-267 — 아래 "버전 내기와 업데이트 확인") |
 | DB 덤프와 업로드 | backup 컨테이너 `backup.sh` | 매일 04:00 | **즉시 알림. 재시도 없음** |
 | 백업 검증 | backup 컨테이너 `verify.sh` | 매일 05:00 | 즉시 알림 |
@@ -668,6 +669,8 @@ Vercel 은 이 작업 환경의 DB 에 닿을 수 없으므로 관리형 DB 가 
 |---|---|---|---|---|---|---|
 | `LEDGER_HOST` | 필수 | 예 | — | 배포가 멈춘다. 접속 주소 · 인증서 이름 · 로그인 되돌림 주소가 모두 이 값이다 | 아니오 | 13-243 · 13-244 |
 | `BETTER_AUTH_SECRET` | 필수 | 예 | — | 앱이 뜨지 않는다 | 예 | 13-265 |
+| `DATA_ENCRYPTION_KEY` | 필수 | 예(배포가 채움) | base64 32바이트 | 첫 배포가 만든다(`ops/db-roles.sh`). 손으로 비우거나 바꾸면 저장한 클라우드 접근 키를 열지 못해 사용료 수집이 실패한다 — 바꿀 때는 `rotate-secret.sh data-key` | 예 | 13-342 ④ · 리뷰 R-288 |
+| `DATA_ENCRYPTION_KEY_PREVIOUS` | 필수 | 아니오 | — | 평소에는 비어 있다. `rotate-secret.sh data-key` 가 다시 잠그는 동안만 앞 키를 넣었다가 비운다 | 예 | 리뷰 R-288 |
 | `POSTGRES_USER` · `POSTGRES_PASSWORD` · `POSTGRES_DB` | 필수 | 예 | `ledger` · — · `ledger` | DB 가 뜨지 않는다. 비밀번호는 영숫자만 | 비밀번호만 | 13-268 |
 | `DB_APP_USER` · `DB_APP_PASSWORD` · `DB_BACKUP_USER` · `DB_BACKUP_PASSWORD` | 필수 | 예(배포가 채움) | `ledger_app` · 영숫자 48자 · `ledger_backup` · 영숫자 48자 | 첫 배포가 채운다 | 비밀번호만 | 13-268 |
 | `ACME_DNS_PROVIDER` | 인증서 | 예 | — | acme 가 이유를 말하고 멈춘다(인증서 없음 → nginx 가 뜨지 않음). `route53` · `cloudflare` | 아니오 | 13-243 · 13-244 |
@@ -742,6 +745,7 @@ bash ops/rotate-secret.sh db        [수행자]    # POSTGRES_PASSWORD(소유 �
 bash ops/rotate-secret.sh app-db    [수행자]    # DB_APP_PASSWORD(앱 역할)
 bash ops/rotate-secret.sh backup-db [수행자]    # DB_BACKUP_PASSWORD(백업 역할)
 bash ops/rotate-secret.sh auth      [수행자]    # BETTER_AUTH_SECRET
+bash ops/rotate-secret.sh data-key  [수행자]    # DATA_ENCRYPTION_KEY(저장한 클라우드 접근 키를 새 키로 다시 잠근다)
 ```
 
 | 값 | 쓰는 곳 | 바꾸면 생기는 일 | 바꾸는 법 |
@@ -750,6 +754,8 @@ bash ops/rotate-secret.sh auth      [수행자]    # BETTER_AUTH_SECRET
 | `DB_APP_PASSWORD` | 앱 역할 — app 의 DB 연결 | `.env` 만 바꾸면 접속이 끊긴다 | `rotate-secret.sh app-db` — 새 값 → 앱 역할 비밀번호 → `.env` → 요청을 받는 벌 다시 만듦 → 앱 헬스체크. 역할 변경과 재시작 사이 몇 초는 새 연결이 실패하므로 업무 시간 밖에 한다 |
 | `DB_BACKUP_PASSWORD` | 백업 역할 — backup 의 덤프 | `.env` 만 바꾸면 다음 백업이 실패한다 | `rotate-secret.sh backup-db` — 새 값 → 백업 역할 비밀번호 → `.env` → backup 다시 만듦 → backup 접속 확인 |
 | `BETTER_AUTH_SECRET` | 로그인 쿠키 서명 | **모든 사용자가 다시 로그인한다.** 이 값으로 암호화해 저장하는 데이터는 없다(2단계 인증 · OAuth 토큰 플러그인을 쓰지 않음) — 데이터는 그대로다(R-209 로컬 확인: 교체 전 쿠키의 세션이 없음으로 바뀜) | `rotate-secret.sh auth` — 새 값(base64 32바이트) → `.env` → app 다시 만듦 → 앱 헬스체크 |
+| `DATA_ENCRYPTION_KEY` | DB 에 넣는 비밀(클라우드 접근 키)의 AES-256-GCM 암호화(리뷰 R-288) | **`.env` 만 바꾸면 저장한 접근 키를 열지 못해** 다음 사용료 수집 · 목록 대조가 실패한다(키를 다시 넣으면 풀린다) | `rotate-secret.sh data-key` — 새 값(base64 32바이트) → 앞 값을 `DATA_ENCRYPTION_KEY_PREVIOUS` 에 → app 다시 만듦 → 앱 헬스체크 → 앱 안 `npm run secret:reseal`(앞 키로 열고 새 키로 잠금, 건수만 출력) → 앞 키 비움 → app 다시 만듦. 실패하면 두 값을 원래대로 되돌린다 |
+| 클라우드 접근 키(AWS 밖 설치처만, `.env` 가 아니라 DB 에 암호문) | 사용료 수집 · 목록 대조(13-342 ③) | 예전 키는 AWS 에서 비활성 · 삭제하기 전까지 살아 있다 | AWS 콘솔에서 같은 IAM 사용자에 새 키 → 관리자 설정 › 외부 연동 "AWS 읽기 연결" [변경](연결 확인 뒤 저장, 변경 사유) → 다음 날 외부 연동 줄 확인 → 예전 키 비활성 · 삭제(08-cloud "읽기 전용 IAM 사용자") |
 | `MESSENGER_WEBHOOK_URL`(옛 이름 `SLACK_WEBHOOK_URL`) | 운영 경보 · 중요 알림 5종 | 예전 주소는 메신저에서 폐기하기 전까지 살아 있다 | 메신저에서 새 웹훅(Slack 앱 설정 · Teams 워크플로 · Google Chat 스페이스 설정) → `.env` → app · backup 다시 만듦 → 예전 웹훅 폐기 |
 | `HEARTBEAT_URL` · `BACKUP_HEARTBEAT_URL` | backup 컨테이너의 감시 신호(13-287 · 리뷰 R-241, 감시 서비스를 쓰는 설치처만) | 예전 주소는 감시 서비스에서 폐기하기 전까지 살아 있다. 틀리면 신호가 닿지 않아 감시 서비스가 끊김으로 알린다 | 감시 서비스에서 새 신호 주소 → `.env` → backup 다시 만듦 → 감시 서비스에서 신호 도착 확인(가동 10분 안 · 백업 다음 날) → 예전 주소 폐기 |
 | `CF_DNS_API_TOKEN`(cloudflare 설치처) | 인증서 갱신(DNS-01) | 틀리면 다음 갱신(만료 30일 전)이 실패하고 경보 | 새 토큰(그 영역 DNS 편집만) → `.env` → acme 다시 만듦 → 예전 토큰 폐기 |

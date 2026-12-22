@@ -64,8 +64,8 @@ export async function cloudResult(): Promise<CloudResultDto | null> {
   const p = provider()
   if (!p) return null
   const [lastOk, last, rows] = await Promise.all([
-    prisma.cloudSyncRun.findFirst({ where: { provider: p, ok: true }, orderBy: { startedAt: 'desc' } }),
-    prisma.cloudSyncRun.findFirst({ where: { provider: p }, orderBy: { startedAt: 'desc' } }),
+    prisma.cloudSyncRun.findFirst({ where: { provider: p, kind: 'RESOURCES', ok: true }, orderBy: { startedAt: 'desc' } }),
+    prisma.cloudSyncRun.findFirst({ where: { provider: p, kind: 'RESOURCES' }, orderBy: { startedAt: 'desc' } }),
     unregistered(p),
   ])
   return {
@@ -119,13 +119,13 @@ export async function cloudIntegration(now = new Date()): Promise<CloudIntegrati
   const p = provider()
   if (!p) return { state: 'NONE' }
   const [lastOk, last] = await Promise.all([
-    prisma.cloudSyncRun.findFirst({ where: { provider: p, ok: true }, orderBy: { startedAt: 'desc' }, select: { startedAt: true } }),
-    prisma.cloudSyncRun.findFirst({ where: { provider: p }, orderBy: { startedAt: 'desc' }, select: { ok: true, startedAt: true } }),
+    prisma.cloudSyncRun.findFirst({ where: { provider: p, kind: 'RESOURCES', ok: true }, orderBy: { startedAt: 'desc' }, select: { startedAt: true } }),
+    prisma.cloudSyncRun.findFirst({ where: { provider: p, kind: 'RESOURCES' }, orderBy: { startedAt: 'desc' }, select: { ok: true, startedAt: true } }),
   ])
   if (!last) return { state: 'NO_RUN', provider: p }
   if (last.ok) return { state: 'OK', provider: p, lastOkAt: last.startedAt.toISOString() }
   const firstFail = await prisma.cloudSyncRun.findFirst({
-    where: { provider: p, ok: false, ...(lastOk ? { startedAt: { gt: lastOk.startedAt } } : {}) },
+    where: { provider: p, kind: 'RESOURCES', ok: false, ...(lastOk ? { startedAt: { gt: lastOk.startedAt } } : {}) },
     orderBy: { startedAt: 'asc' }, select: { startedAt: true },
   })
   const days = daysBetween(kstToday(firstFail?.startedAt ?? last.startedAt), kstToday(now))

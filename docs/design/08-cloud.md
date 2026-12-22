@@ -1,5 +1,6 @@
 # 08 클라우드 보안 (ISMS-P 2.10.2)
 
+> v1.10 · 2026-12-23 · 읽기 연결 정책 초안 `deploy/aws/cloud-read-policy.json`(자원 목록 · 청구액 · 계정 이름 읽기 셋)과 관리 계정 · 멤버 계정 차이, Cost Explorer 켜기, 접근 키 연 1회 교체를 적었다(리뷰 R-288).
 > v1.9 · 2026-12-22 · AWS 밖 설치처의 읽기 연결에 한해 읽기 전용 접근 키를 받는 예외를 적었다(03-decisions 13-342, 리뷰 R-288).
 > v1.8 · 2026-12-22 · 아래 IAM 표 · 수명 규칙을 붙여 넣을 수 있는 초안 파일을 `deploy/aws/` 에 두었다(03-decisions 13-333, 리뷰 R-281). 수명 규칙은 S3 가 만료 일수와 삭제 마커 지우기를 한 규칙에 받지 않아 접두어마다 규칙 둘(만료 · 삭제 마커)로 적었다 — 숫자는 그대로.
 > v1.7 · 2026-12-22 · 사람의 서버 접속을 세션 관리자(SSM)로 옮겼다(03-decisions 13-307, 리뷰 R-260) — 보안그룹 22 는 평소 없음 · 비상 개방 순서, 세션 기록은 백업 버킷 `session/` 에 1년, 운영자 권한은 셸 문서만(포트 포워딩 · SSH 문서 거부).
@@ -110,12 +111,19 @@ EC2 는 IaaS 다. AWS 가 맡는 것은 설비까지이고, 그 위는 모두 �
 
 예외 하나(2026-12-22, 03-decisions 13-342 — 리뷰 R-288): **AWS 밖에 설치한 곳의 읽기 연결**(자원 대조 · 청구액 수집)은 인스턴스 역할이 없으므로 읽기 전용 IAM 사용자의 접근 키를 받는다. 그 사용자의 정책은 아래 자원 대조 읽기 동작과 `ce:GetCostAndUsage` 뿐이고 쓰기 · 지우기 동작은 없다. 키는 관리자 화면에서 넣고 DB 에 암호화해 저장하며, 연 1회 비밀 값 교체 대상이다. AWS 에 설치한 곳은 지금처럼 키를 만들지 않는다.
 
+- **정책** — `deploy/aws/cloud-read-policy.json` 하나(`resource-explorer-2:ListResources` · `ce:GetCostAndUsage` · `organizations:ListAccounts`). AWS 밖이면 IAM 사용자에, AWS 같은 계정이면 인스턴스 역할에(`AWSResourceExplorerReadOnlyAccess` 대신), 다른 계정이면 그 계정의 읽기 전용 역할에 붙인다. 청구액 · 계정 이름 동작은 자원 단위 권한을 받지 않아 자원이 `*` 다 [불확실 — 붙여 넣을 때 정책 검사기로 확인].
+- **관리 계정 · 멤버 계정** — 관리 계정(조직의 지불 계정) 자격이면 조직 전체 계정의 달 금액과 별칭이 나온다. 멤버 계정 자격이면 그 계정 금액만 나오고, 관리 계정이 멤버의 Cost Explorer 접근을 막아 두었으면 `AUTH` 로 실패한다. 계정 이름(`ListAccounts`)은 관리 계정에서만 읽혀, 멤버 계정이면 계약 화면에 "AWS …끝 4자리" 로 보인다.
+- **Cost Explorer 켜기** — 관리 계정의 결제 콘솔에서 한 번 켠다. 켠 뒤 데이터가 보이기까지 최대 24시간이 걸리고 그 사이 수집은 실패한다 [불확실 — AWS 안내서 기준, 실제 계정에서 재지 않음].
+- **접근 키 교체** — 연 1회 정기 점검 "비밀 값 교체" 에 함께 한다(05-operations "비밀값 교체" 표의 "클라우드 접근 키" 줄). 같은 사용자에 새 키를 만들고 화면에서 바꾼 뒤 예전 키를 비활성 · 삭제한다. 키를 저장한 DB 암호문은 `DATA_ENCRYPTION_KEY` 로 잠기고 그 키도 같은 날 `rotate-secret.sh data-key` 로 바꿀 수 있다.
+- **백업용 `AWS_ACCESS_KEY_ID` 를 함께 쓰지 않는다** — 백업 · 인증서용 키(AWS 밖 S3 호환 저장소)와 읽기 연결 키는 주체가 다르다. 읽기 연결은 화면에서 넣은 키만 쓴다.
+
 인스턴스 역할 · 배포 역할의 정책과 신뢰 조건은 `deploy/aws/` 의 초안 JSON 에서 자리표시만 바꿔 붙여 넣는다(13-333 · R-281). 이 표와 초안이 다르면 이 표가 맞고, `tests/arch/aws-drafts.test.ts` 가 지우기 권한 · 동작 `*` · `main` 하나 · 수명 규칙 숫자를 막는다. 운영자(사람) 줄은 초안을 두지 않는다 — 콘솔 계정마다 다르다.
 
 | 주체 | 할 수 있는 것 | 자격 증명 |
 |---|---|---|
 | EC2 인스턴스 역할 | 백업 버킷에 **올리기만**(`s3:PutObject` — 지우기 없음, 검증용 `s3:ListBucket`·`s3:GetObject`). ECR 저장소 하나에서 받기(step-9 Q4). SSM 에이전트(`AmazonSSMManagedInstanceCore`). **`ACME_DNS_PROVIDER=route53` 일 때만** Route 53 의 그 호스팅 영역에서 `_acme-challenge.<이름>` TXT 바꾸기(정책 범위는 06-tech-choices "인증서 발급 도구" 표). **`CLOUD_PROVIDER=aws` 일 때만** 자원 목록 읽기 — 같은 계정이면 관리형 정책 `AWSResourceExplorerReadOnlyAccess`, 다른 계정이면 `sts:AssumeRole` 을 그 계정의 읽기 전용 역할(`CLOUD_AWS_ROLE_ARN`) 하나로만(13-280). **세션 기록** — 백업 버킷의 `session/*` 에 `s3:PutObject`(지우기 없음), 기록 전 암호화 확인용 `s3:GetEncryptionConfiguration`(출처 11, 13-307) | 인스턴스 메타데이터(IMDSv2) |
 | 대조 대상 계정의 읽기 전용 역할(다른 계정일 때만) | 관리형 정책 `AWSResourceExplorerReadOnlyAccess` — 자원 목록 · 태그 읽기만. 신뢰 정책은 운영 서버의 인스턴스 역할 하나 | 운영 서버 인스턴스 역할이 맡음(15분 세션). 역할 ARN 은 `.env`, 로그 · 화면에 남기지 않는다 |
+| 읽기 연결 IAM 사용자(AWS 밖 설치처만, 리뷰 R-288) | `deploy/aws/cloud-read-policy.json` — 자원 목록 · 청구액 · 계정 이름 읽기 셋. 쓰기 · 지우기 없음 | 장기 접근 키 하나. 관리자 설정 › 외부 연동에서 넣고 DB 에 AES-256-GCM 암호문으로만(`DATA_ENCRYPTION_KEY`). 연 1회 교체 |
 | GitHub Actions 배포 역할 | ECR 저장소 하나에 이미지 올리기(Q4). **이 인스턴스 하나**에 `AWS-RunShellScript` 로 `ssm:SendCommand`, 결과 읽기 `ssm:GetCommandInvocation`(Q3) | OIDC. 신뢰 조건을 **이 저장소의 `main`** 으로 묶음. 저장소 변수(비밀 아님) `AWS_ROLE_ARN`·`AWS_REGION`·`ECR_REPOSITORY`·`EC2_INSTANCE_ID` |
 | 운영자(사람) | 콘솔 작업 전반. **서버 접속**은 `ssm:StartSession` 을 이 인스턴스 하나와 셸 문서 `SSM-SessionManagerRunShell` 로만 허용하고(출처 12), 자기 세션 끝내기 · 다시 잇기(`ssm:TerminateSession` · `ssm:ResumeSession`, 세션 이름이 자기 IAM 사용자 이름으로 시작하는 것만). 포트 포워딩 · SSH 문서(`AWS-StartPortForwardingSession` · `AWS-StartPortForwardingSessionToRemoteHost` · `AWS-StartSSHSession`)로 여는 `ssm:StartSession` 은 **명시적 거부**(위 "서버 접속", 13-307) | MFA 필수. 루트 계정은 쓰지 않음 |
 

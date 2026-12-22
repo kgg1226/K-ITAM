@@ -18,6 +18,7 @@
     "password:reset": "node --env-file-if-exists=.env --import tsx scripts/password-reset.ts",
     "deploy:record": "node --env-file-if-exists=.env --import tsx scripts/deploy-record.ts",
     "os:record": "node --env-file-if-exists=.env --import tsx scripts/os-update-record.ts",
+    "secret:reseal": "node --env-file-if-exists=.env --import tsx scripts/secret-reseal.ts",
     "ip-block:release": "node --env-file-if-exists=.env --import tsx scripts/ip-block-release.ts",
     "contract:months-rebuild": "node --env-file-if-exists=.env --import tsx scripts/contract-months-rebuild.ts",
     "auth:generate": "npx auth@1.7.17 generate --config lib/auth.ts --output prisma/schema/auth.prisma -y",

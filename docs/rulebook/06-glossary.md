@@ -310,6 +310,8 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `ACCOUNT_REQUEST_REJECT` | 수정 | 거절 |
 | `ACCOUNT_REQUEST_CANCEL` | 삭제 | 요청 취소 |
 | `ACCRUAL_ADJUST` | 수정 | 조정 |
+| `ACCRUAL_AUTO` | 수정 | 자동 수집 |
+| `ACCRUAL_AUTO_OVERRIDE` | 수정 | 자동 값 덮어씀 |
 | `ASSET_EVENT_PURGE` | 시스템 | 보관 기간 정리 |
 | `CHANGE_LOG_PURGE` | 시스템 | 보관 기간 정리 |
 | `LOGIN_LOG_PURGE` | 시스템 | 보관 기간 정리 |

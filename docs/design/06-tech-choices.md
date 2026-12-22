@@ -181,6 +181,8 @@ Drizzle 과 차이가 크지 않았고 **마이그레이션 도구 성숙도 하
 | `endoflife.date` | `core/app/eol/index.ts` | OS 종료일 수집 | 05-operations "OS 종료일 수집" |
 | `169.254.169.254` | `core/app/cloud/aws.ts` | 클라우드 목록 대조 — EC2 인스턴스 메타데이터(IMDSv2)에서 인스턴스 역할의 임시 자격. 링크 로컬이라 서버 밖으로 나가지 않는다. `CLOUD_PROVIDER=aws` 일 때만 | 05-operations "클라우드 목록 대조" · 03-decisions 13-280 · 08-cloud |
 | `sts.amazonaws.com` | `core/app/cloud/aws.ts` | 클라우드 목록 대조 — 다른 계정의 읽기 전용 역할 맡기(`AssumeRole`, 15분). `CLOUD_AWS_ROLE_ARN` 이 있을 때만 | 05-operations "클라우드 목록 대조" · 03-decisions 13-280 |
+| `ce.us-east-1.amazonaws.com` | `core/app/cloud/aws.ts` | 클라우드 사용료 수집 — Cost Explorer `GetCostAndUsage`(읽기 전용, MONTHLY · 계정별, 최근 13개월). 끝점은 us-east-1 하나. 요청당 0.01달러 — 하루 한 번 · 쪽 넘김 몇 번 | 03-flows 38 · 03-decisions 13-342 · 리뷰 R-288 |
+| `organizations.us-east-1.amazonaws.com` | `core/app/cloud/aws.ts` | 클라우드 사용료 수집 — 계정 별칭 `ListAccounts`(읽기 전용). 관리 계정 자격일 때만 결과가 있고, 권한이 없으면 별칭 없이 "AWS …끝 4자리" 로 보인다 | 03-flows 38 · 리뷰 R-288 |
 | (리전별 Resource Explorer `resource-explorer-2.<리전>.amazonaws.com`) | `core/app/cloud/aws.ts` | 클라우드 목록 대조 — `ListResources`(읽기 전용). 리전은 설치처 설정 `CLOUD_AWS_REGION` 이라 코드에 글자가 없다. 리전 이름 꼴만 받는다. SDK 를 넣지 않고 Node 내장 `crypto` 로 서명(Signature Version 4) | 05-operations "클라우드 목록 대조" · 03-decisions 13-280 |
 | `oapi.koreaexim.go.kr` | `core/app/fx/koreaexim.ts` | 환율 수집 | 05-operations "환율 수집" |
 | `ecos.bok.or.kr` | `modules/cost/ecos.ts` | 소비자물가 수집(인증키는 주소의 한 칸 — 로그 · 오류에 주소를 남기지 않는다) | 05-operations "소비자물가 수집" · 03-decisions 13-189 |
