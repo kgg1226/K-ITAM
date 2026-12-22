@@ -218,6 +218,27 @@ export const common = {
   // 변경 이력의 기간 버튼(03-decisions 13-232) — 앞의 셋은 내보내기의 기간 버튼(13-107)과 같은 말
   changePeriods: { thisMonth: '이번 달', lastMonth: '지난달', thisYear: '올해', all: '전체 기간' },
   changePeriodsLabel: '기간 빠르게 선택',
+  // 개인정보 접속기록(03-flows 36, 13-289 · 리뷰 R-243) — 06-glossary 상태값 PiAccessKind · PiExportReason 과 같은 말
+  piAccess: {
+    title: '개인정보 접속기록',
+    kind: { PEOPLE_LIST: '열람', PERSON_DETAIL: '열람', EXPORT: '내보내기' } as Record<'PEOPLE_LIST' | 'PERSON_DETAIL' | 'EXPORT', string>,
+    reason: { AUDIT: '심사 제출', HR: '인사 요청', ASSET_AUDIT: '자산 실사', OTHER: '기타' } as Record<'AUDIT' | 'HR' | 'ASSET_AUDIT' | 'OTHER', string>,
+    detail: '임직원 상세',
+    list: '임직원 목록',
+    all: '전체',
+    unmasked: '가림 끔',
+    columns: { at: '일시', actor: '접속자', target: '대상', action: '행위', reason: '사유' },
+    actorFilter: '접속자',
+    actorAll: '전체',
+    reasonLabel: '내보내기 사유',
+    reasonPick: '선택',
+    memoLabel: '메모',
+    reasonMissing: '가림을 끈 내보내기는 사유를 선택하십시오.',
+    memoMissing: '기타를 선택하면 메모를 적으십시오.',
+    memoLong: '메모는 500자까지 적을 수 있습니다.',
+    empty: '아직 개인정보 접속기록이 없습니다.',
+    tableLabel: '개인정보 접속기록 목록',
+  },
   dateMonthInvalid: '달은 2026/11 꼴로 적으십시오.',
   // 금액 칸의 틀림 — 무엇이 틀렸는지 가른다(03-decisions 13-176 ④, 리뷰 R-90 마). 까닭은 core/domain/money-input `moneyProblem`, 문장을 고르는 것은 core/http/zod `zMoney`
   moneyNegative: '금액은 0 이상으로 적으십시오.',

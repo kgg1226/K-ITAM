@@ -92,7 +92,7 @@ test('최고 관리자 — 네 구획 열다섯 줄, 분기 업무 완료 기록
 
   // 로그 점검 줄 — 로그인 이력 화면의 한 줄과 같은 기록
   await view(page, '/ko/settings/login-log', 'light', 1280)
-  await page.getByRole('region', { name: '로그인 이력 · 변경 이력 점검' }).getByRole('button', { name: '점검 기록 남기기' }).click()
+  await page.getByRole('region', { name: '로그인 이력 · 변경 이력 · 개인정보 접속기록 점검' }).getByRole('button', { name: '점검 기록 남기기' }).click()
   await page.getByRole('dialog').getByRole('button', { name: '저장' }).click()
   await expect(page.getByRole('dialog')).toBeHidden()
   await page.goto('/ko/settings/checks')

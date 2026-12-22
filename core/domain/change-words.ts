@@ -35,6 +35,7 @@ export const CHANGE_TYPE_WORDS: Readonly<Record<string, ChangeWork>> = {
   ASSET_EVENT_PURGE: '시스템',
   CHANGE_LOG_PURGE: '시스템',
   LOGIN_LOG_PURGE: '시스템',
+  PI_ACCESS_PURGE: '시스템',
   LOG_REVIEW: '생성',
   // 운영 배포 기록(03-flows 6 · 13-304 · 리뷰 R-258) — 수행자는 "자동 배포"
   DEPLOY: '시스템',
@@ -135,6 +136,7 @@ export const CHANGE_TYPE_DETAILS: Readonly<Record<string, string>> = {
   ASSET_EVENT_PURGE: '보관 기간 정리',
   CHANGE_LOG_PURGE: '보관 기간 정리',
   LOGIN_LOG_PURGE: '보관 기간 정리',
+  PI_ACCESS_PURGE: '보관 기간 정리',
   LOG_REVIEW: '로그 점검',
   PERIODIC_CHECK: '정기 점검',
   ACCESS_LOCATION_IMPORT: '접속 위치 가져오기',
@@ -243,6 +245,7 @@ export const CHANGE_ENTITY_WORDS: Readonly<Record<string, string>> = {
   license_plan: '플랜',
   login_log: '로그인 이력',
   log_review: '로그 점검',
+  pi_access_log: '개인정보 접속기록',
   periodic_check: '정기 점검',
   access_location: '접속 위치',
   work_location: '근무지',
