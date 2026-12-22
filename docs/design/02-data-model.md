@@ -1,6 +1,6 @@
 # 02 데이터 모델
 
-테이블 **70개**(2026-12-23 13-342 의 `cloud_bill` · `cloud_account` · `cloud_credential` 을 리뷰 R-288 에서 만든다. 같은 날 13-289 의 `pi_access_log` 를 리뷰 R-243 에서 만든다. 2026-12-22 13-315 의 `release_check` 를 리뷰 R-267 에서 만든다. 같은 날 13-312 의 `os_update_record` 를 리뷰 R-264 에서 만든다. 같은 날 13-304 의 `deploy_record` 를 리뷰 R-258 에서 만든다. 2026-12-20 13-283 의 `domain_check` 를 리뷰 R-237 에서 만든다. 같은 날 13-280 의 `cloud_resource` · `cloud_missing` · `cloud_sync_run` 을 리뷰 R-233 에서 만든다. 같은 날 13-278 의 `endpoint_status` · `endpoint_collect_run` 을 리뷰 R-231 에서 만든다. 2026-12-17 13-257 의 `work_location` · `access_location` 을 리뷰 R-195 에서 만든다. 같은 날 13-253 의 `network_map_version` 을 리뷰 R-191 에서 만든다. 같은 날 13-249 의 `periodic_check` 는 리뷰 R-188. 그 앞 2026-12-16 13-241 의 `log_review` 는 리뷰 R-177). Better Auth 가 만드는 `session` `account` `verification` 은 따로 세고, `user` 는 우리가 필드를 더하므로 51개 안에 포함한다. 단계 8 까지 다 만든 37개에 묶음 E 의 알림함 둘과 묶음 F 의 `login_lock`(2026-11-19), 단계 U 의 아홉(2026-11-23 · 24), 리뷰 R-46 의 `feedback` · 리뷰 R-38 의 `plan_seat_month`(2026-12-01) · 13-189 의 `cpi_rate`(2026-12-04)를 더한 숫자이며, 단계별 내역은 이 문서 끝의 표에 있다.
+테이블 **71개**(2026-12-23 13-346 의 `periodic_check_target` 을 리뷰 R-278 에서 만든다. 같은 날 13-342 의 `cloud_bill` · `cloud_account` · `cloud_credential` 을 리뷰 R-288 에서 만든다. 같은 날 13-289 의 `pi_access_log` 를 리뷰 R-243 에서 만든다. 2026-12-22 13-315 의 `release_check` 를 리뷰 R-267 에서 만든다. 같은 날 13-312 의 `os_update_record` 를 리뷰 R-264 에서 만든다. 같은 날 13-304 의 `deploy_record` 를 리뷰 R-258 에서 만든다. 2026-12-20 13-283 의 `domain_check` 를 리뷰 R-237 에서 만든다. 같은 날 13-280 의 `cloud_resource` · `cloud_missing` · `cloud_sync_run` 을 리뷰 R-233 에서 만든다. 같은 날 13-278 의 `endpoint_status` · `endpoint_collect_run` 을 리뷰 R-231 에서 만든다. 2026-12-17 13-257 의 `work_location` · `access_location` 을 리뷰 R-195 에서 만든다. 같은 날 13-253 의 `network_map_version` 을 리뷰 R-191 에서 만든다. 같은 날 13-249 의 `periodic_check` 는 리뷰 R-188. 그 앞 2026-12-16 13-241 의 `log_review` 는 리뷰 R-177). Better Auth 가 만드는 `session` `account` `verification` 은 따로 세고, `user` 는 우리가 필드를 더하므로 51개 안에 포함한다. 단계 8 까지 다 만든 37개에 묶음 E 의 알림함 둘과 묶음 F 의 `login_lock`(2026-11-19), 단계 U 의 아홉(2026-11-23 · 24), 리뷰 R-46 의 `feedback` · 리뷰 R-38 의 `plan_seat_month`(2026-12-01) · 13-189 의 `cpi_rate`(2026-12-04)를 더한 숫자이며, 단계별 내역은 이 문서 끝의 표에 있다.
 
 > **표 제목 끝의 "ISMS-P 2.x.x" 는 그 표가 증적이 되는 인증기준 번호다**(2026-11-25 운영자, 03-decisions 2-1 — 2023 개정 기준). 번호가 없는 표는 업무상 필요하거나 인증과 무관하다. 표를 새로 만들면 2-1 표에 줄을 더하고 여기 제목에 번호를 적는다.
 
@@ -855,6 +855,15 @@ id, **key**(유일), contentType, size, bytes, createdAt
 | checkedAt | 저장 시각 |
 
 `core` 의 표다 — `log_review` 옆. 고치거나 지우지 않는다. 저장은 `change_log` `PERIODIC_CHECK` 와 같은 트랜잭션(03-flows 26).
+
+### periodic_check_target — 정기 점검 대상 판정 기록 (2026-12-23, 03-decisions 13-346 · 리뷰 R-278)
+
+| 칸 | 비고 |
+|---|---|
+| task | 기본 키. `TARGETED_CHECKS`(core/slots.ts) 가운데 하나 |
+| lastAbsentAt | 대상이 없다고 마지막으로 확인한 시각. 매일 00:05(KST) 작업 `check-targets` 가 대상이 없을 때만 덮어쓴다 |
+
+`core` 의 표다 — `periodic_check` 옆. 업무 수만큼의 줄이고 지우지 않는다. 판정 보조 기록이라 `change_log` 를 남기지 않는다. 대상 기간 P 의 줄은 지금 대상이 있고 `lastAbsentAt` 이 없거나 P 의 시작보다 앞일 때만 보통 줄로 그린다(13-326 ① "다음 기간부터").
 
 ### network_map_version — 네트워크 구성도 판 · ISMS-P 2.6.1 (2026-12-17, 03-decisions 13-253 · 리뷰 R-191)
 
