@@ -206,6 +206,7 @@ IP 유예 만료는 이 표에 없다. 아래 "어디서 도나"를 본다.
 |---|---|---|
 | `asset_event` 3년 경과 | `asset-event-cleanup` | 삭제. `change_log` 에 `ASSET_EVENT_PURGE` — 지운 건수와 기준일 |
 | `login_log` 1년 경과 | `login-log-cleanup` | 삭제. `change_log` 에 `LOGIN_LOG_PURGE` — 지운 건수와 기준일 |
+| `pi_access_log` 1년 경과 | `pi-access-cleanup` | 삭제. `change_log` 에 `PI_ACCESS_PURGE` — 지운 건수와 기준일(03-decisions 13-289 ④, 리뷰 R-243). core 의 표라 core 가 지운다 |
 | `access_location` 1년 경과 | `access-location-cleanup` | 삭제. 기능이 꺼져 있어도 돈다. `change_log` 에 `ACCESS_LOCATION_PURGE` — 지운 건수와 기준일(03-decisions 13-257 ⑥, 리뷰 R-195) |
 | `endpoint_collect_run` 1년 경과 | `endpoint-run-cleanup` | 삭제. 하루 한 줄의 실행 기록이라 지운 사실은 남기지 않는다(개인정보가 없다 — 건수 · 까닭 코드뿐, 13-278) |
 | `cloud_sync_run` 1년 경과 | `cloud-run-cleanup` | 삭제. 하루 한 줄의 실행 기록이라 지운 사실은 남기지 않는다(건수 · 까닭 코드뿐, 13-280). `cloud_resource` · `cloud_missing` 은 매일 대조가 바꿔 쓴다 |
@@ -220,11 +221,11 @@ IP 유예 만료는 이 표에 없다. 아래 "어디서 도나"를 본다.
 | 해제된 `block` 해제 뒤 1년 경과 | `block-cleanup` | 삭제. 해제되지 않은 차단 · 영구 차단은 남긴다. 해제 · 영구 전환 기록은 `change_log`(`BLOCK_RELEASE` · `BLOCK_PERMANENT`, 3년)에 따로 있다. `change_log` 에 `BLOCK_PURGE`(13-275 ③) |
 | `person.retainUntil` 경과 | `person-retention-remind` | **삭제하지 않고 담당자에게 알림.** 확인 후 수동 파기하며 `person_disposal` 에 기록. 파기는 이름 · 이메일을 가리고 행은 남긴다(03-flows 18) |
 
-**작업은 표의 주인이 가진다.** 한 작업에 모으지 않는다 — `asset_event` 는 lifecycle, `login_log` · `access_location` · `device_cookie` · `block` 은 ip-guard, `import_*` 는 integrity, 월간 내보내기는 evidence, 의견은 feedback, `person` 은 directory 가 자기 `service.ts` 에 두고 자기 `slot.ts` 에 등록한다. `notification_log` 는 core 의 표라(모듈은 `notify()` 로만 쓴다) `core/app/notify` 가 지우고 `coreJobs` 에 등록한다. `session` 은 Better Auth(core)의 표라 `core/app/access/session.ts` 가 지우고 `coreJobs` 에 등록한다(R-225). `change_log` 도 core 의 표라 `core/app/record` 가 지운다. 한 곳에 모으면 그 한 곳이 모든 모듈의 표를 직접 만지게 되어 층 규칙이 깨진다.
+**작업은 표의 주인이 가진다.** 한 작업에 모으지 않는다 — `asset_event` 는 lifecycle, `login_log` · `access_location` · `device_cookie` · `block` 은 ip-guard, `import_*` 는 integrity, 월간 내보내기는 evidence, 의견은 feedback, `person` 은 directory 가 자기 `service.ts` 에 두고 자기 `slot.ts` 에 등록한다. `notification_log` 는 core 의 표라(모듈은 `notify()` 로만 쓴다) `core/app/notify` 가 지우고 `coreJobs` 에 등록한다. `session` 은 Better Auth(core)의 표라 `core/app/access/session.ts` 가 지우고 `coreJobs` 에 등록한다(R-225). `change_log` · `pi_access_log` 도 core 의 표라 `core/app/record` 가 지운다. 한 곳에 모으면 그 한 곳이 모든 모듈의 표를 직접 만지게 되어 층 규칙이 깨진다.
 
 **"N년 경과" 의 기준은 한국 날짜다.** 오늘(한국 날짜)에서 N년 전 같은 날의 00:00(KST)보다 이른 행을 지운다. 그날 몇 번을 돌려도 기준이 같아 두 번째 실행은 지울 것이 없다. 2월 29일의 N년 전은 2월 28일로 당긴다 — 덜 지우는 쪽이다. 계산은 `core/domain/day.ts` 의 `shiftDayYears` · `kstDayStart` 한 곳에서 한다.
 
-**로그 표 다섯(`asset_event` · `login_log` · `access_location` · `notification_log` · `change_log`)은 행마다가 아니라 한 번에 지우고, 지운 사실을 `change_log` 에 한 줄 남긴다**(수행자 없음, `source = system`). 지울 것이 없으면 남기지 않는다. `login_log.attemptedId` 와 알림 본문에는 이름·이메일이 들어 있을 수 있다 — 지운 기록이 없으면 파기했다는 것을 보일 수 없다(CSV 원본과 같은 이유, 03-flows 14).
+**로그 표 여섯(`asset_event` · `login_log` · `access_location` · `notification_log` · `change_log` · `pi_access_log`)은 행마다가 아니라 한 번에 지우고, 지운 사실을 `change_log` 에 한 줄 남긴다**(수행자 없음, `source = system`). 지울 것이 없으면 남기지 않는다. `login_log.attemptedId` 와 알림 본문에는 이름·이메일이 들어 있을 수 있다 — 지운 기록이 없으면 파기했다는 것을 보일 수 없다(CSV 원본과 같은 이유, 03-flows 14).
 
 **`person.retainUntil` 알림.** `retainUntil` 이 오늘(한국 날짜)보다 이르고 `person_disposal` 에 파기 기록이 없는 사람을 센다(`retainUntil` 은 퇴사 처리할 때만 채워진다). 하루에 한 통, **인원수만** 적는다 — 알림 본문은 1년 남으므로 파기할 사람의 이름을 거기에 다시 남기지 않는다. 파기 기록이 생길 때까지 매일 알린다.
 
@@ -263,6 +264,7 @@ SELECT pg_try_advisory_xact_lock(hashtext('job:<작업 이름>'));
 | `user` name · email | 로그인 계정 | 관리자 생성 | 로그인 · 권한 | 지우지 않음(퇴사자 로그인 이력이 남아야 함) | 로그인 막음 · 세션 끊기, 사람 파기 때 가림 |
 | `session` ipAddress · userAgent | 로그인 세션 | 로그인 때 자동 | 유휴 30분 · 최대 8시간 세션 | 만료까지 | 로그아웃 · 잠금 · 회수 때, 만료 뒤 `session-cleanup` |
 | `login_log` attemptedId · ip · userAgent | 로그인 이력 | 로그인 시도마다 | 접속 기록 | 1년 | `login-log-cleanup` |
+| `pi_access_log` 대상 사람 · 범위 · 사유 | 개인정보 접속기록 | 임직원 목록 · 상세 열람, 가림 끈 내보내기 | 접속 기록(13-289) | 1년 | `pi-access-cleanup` |
 | `access_location` ip · 나라 · 도시 | 접속 위치 | 로그인 성공마다(켰을 때) | 근무지 밖 접속 확인 | 1년 | `access-location-cleanup` |
 | `device_cookie` label · lastSeenAt | 신뢰된 기기(브라우저 · OS 이름) | 로그인 성공 때 | 새 기기 알림 | 마지막 사용 1년 + 하루 | `device-cookie-cleanup` |
 | `block` ip · userId | 자동 차단 | 실패 누적 때 | 무차별 대입 방어 | 해제 뒤 1년(해제 전 · 영구는 남김) | `block-cleanup` |
@@ -705,7 +707,7 @@ Vercel 은 이 작업 환경의 DB 에 닿을 수 없으므로 관리형 DB 가 
 | 역할 | `.env` 칸 | 쓰는 곳 | 권한 |
 |---|---|---|---|
 | 소유 | `POSTGRES_USER` · `POSTGRES_PASSWORD` | 마이그레이션(`deploy.sh` 2) · 배포 전 덤프 · 복구(`restore.sh`) · 역할 관리 | postgres 이미지의 초기 관리자. 늘 떠 있는 컨테이너는 쓰지 않는다 |
-| 앱 | `DB_APP_USER` · `DB_APP_PASSWORD` | app-blue · app-green | 일반 표 조회 · 쓰기 · 지우기. **기록 표 `asset_event` · `change_log` · `login_log` · `deploy_record`(13-304) · `os_update_record`(13-312) 는 INSERT · SELECT 만** — 보관 기간 정리는 정리 함수 `ledger_purge_log` 실행 권한으로만. `_prisma_migrations` 는 없음. superuser · DB 생성 · 역할 생성 없음 |
+| 앱 | `DB_APP_USER` · `DB_APP_PASSWORD` | app-blue · app-green | 일반 표 조회 · 쓰기 · 지우기. **기록 표 `asset_event` · `change_log` · `login_log` · `deploy_record`(13-304) · `os_update_record`(13-312) · `pi_access_log`(13-289) 는 INSERT · SELECT 만** — 보관 기간 정리는 정리 함수 `ledger_purge_log` 실행 권한으로만. `_prisma_migrations` 는 없음. superuser · DB 생성 · 역할 생성 없음 |
 | 백업 | `DB_BACKUP_USER` · `DB_BACKUP_PASSWORD` | backup(매일 덤프) | 읽기만(`pg_read_all_data` — 뒤에 생기는 표도 따로 권한 없이 읽는다) |
 
 정리 함수 `ledger_purge_log(표, 기준일)` 는 소유 역할이 만든 `SECURITY DEFINER` 함수다(마이그레이션 `20261219070000_log_purge_function`). 표 이름은 허용 목록 셋만 받고, 기준일보다 이른 줄만 지우며 `change_log` 의 `_PURGE` 줄은 남긴다. 기준일이 표의 보관 기간(로그인 이력 1년 · 자산 이력 · 변경 이력 3년)보다 최근이면 거절한다 — 앱 역할이 새어도 보관 기간 안의 기록은 지울 수 없다(보관 기간을 바꾸면 앱 상수와 함수를 함께 바꾸고, DB 시험이 둘을 맞댄다). `search_path` 를 함수 안에서 고정한다. 복구는 덤프의 권한을 되살리지 않고(`--no-acl`) 되살린 뒤 역할 권한을 다시 붙여 확인한다. 개발 · 시험 DB 는 소유 역할로 돌고, 역할 구성은 DB 시험 `tests/app/db-roles.db.test.ts` 가 같은 스크립트로 만들어 확인한다(ISMS-P 2.6.4 증적 — 역할별 권한 목록과 거절 시험).

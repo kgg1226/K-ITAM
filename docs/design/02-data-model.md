@@ -1,6 +1,6 @@
 # 02 데이터 모델
 
-테이블 **66개**(2026-12-22 13-315 의 `release_check` 를 리뷰 R-267 에서 만든다. 같은 날 13-312 의 `os_update_record` 를 리뷰 R-264 에서 만든다. 같은 날 13-304 의 `deploy_record` 를 리뷰 R-258 에서 만든다. 2026-12-20 13-283 의 `domain_check` 를 리뷰 R-237 에서 만든다. 같은 날 13-280 의 `cloud_resource` · `cloud_missing` · `cloud_sync_run` 을 리뷰 R-233 에서 만든다. 같은 날 13-278 의 `endpoint_status` · `endpoint_collect_run` 을 리뷰 R-231 에서 만든다. 2026-12-17 13-257 의 `work_location` · `access_location` 을 리뷰 R-195 에서 만든다. 같은 날 13-253 의 `network_map_version` 을 리뷰 R-191 에서 만든다. 같은 날 13-249 의 `periodic_check` 는 리뷰 R-188. 그 앞 2026-12-16 13-241 의 `log_review` 는 리뷰 R-177). Better Auth 가 만드는 `session` `account` `verification` 은 따로 세고, `user` 는 우리가 필드를 더하므로 51개 안에 포함한다. 단계 8 까지 다 만든 37개에 묶음 E 의 알림함 둘과 묶음 F 의 `login_lock`(2026-11-19), 단계 U 의 아홉(2026-11-23 · 24), 리뷰 R-46 의 `feedback` · 리뷰 R-38 의 `plan_seat_month`(2026-12-01) · 13-189 의 `cpi_rate`(2026-12-04)를 더한 숫자이며, 단계별 내역은 이 문서 끝의 표에 있다.
+테이블 **67개**(2026-12-23 13-289 의 `pi_access_log` 를 리뷰 R-243 에서 만든다. 2026-12-22 13-315 의 `release_check` 를 리뷰 R-267 에서 만든다. 같은 날 13-312 의 `os_update_record` 를 리뷰 R-264 에서 만든다. 같은 날 13-304 의 `deploy_record` 를 리뷰 R-258 에서 만든다. 2026-12-20 13-283 의 `domain_check` 를 리뷰 R-237 에서 만든다. 같은 날 13-280 의 `cloud_resource` · `cloud_missing` · `cloud_sync_run` 을 리뷰 R-233 에서 만든다. 같은 날 13-278 의 `endpoint_status` · `endpoint_collect_run` 을 리뷰 R-231 에서 만든다. 2026-12-17 13-257 의 `work_location` · `access_location` 을 리뷰 R-195 에서 만든다. 같은 날 13-253 의 `network_map_version` 을 리뷰 R-191 에서 만든다. 같은 날 13-249 의 `periodic_check` 는 리뷰 R-188. 그 앞 2026-12-16 13-241 의 `log_review` 는 리뷰 R-177). Better Auth 가 만드는 `session` `account` `verification` 은 따로 세고, `user` 는 우리가 필드를 더하므로 51개 안에 포함한다. 단계 8 까지 다 만든 37개에 묶음 E 의 알림함 둘과 묶음 F 의 `login_lock`(2026-11-19), 단계 U 의 아홉(2026-11-23 · 24), 리뷰 R-46 의 `feedback` · 리뷰 R-38 의 `plan_seat_month`(2026-12-01) · 13-189 의 `cpi_rate`(2026-12-04)를 더한 숫자이며, 단계별 내역은 이 문서 끝의 표에 있다.
 
 > **표 제목 끝의 "ISMS-P 2.x.x" 는 그 표가 증적이 되는 인증기준 번호다**(2026-11-25 운영자, 03-decisions 2-1 — 2023 개정 기준). 번호가 없는 표는 업무상 필요하거나 인증과 무관하다. 표를 새로 만들면 2-1 표에 줄을 더하고 여기 제목에 번호를 적는다.
 
@@ -819,6 +819,22 @@ id, **key**(유일), contentType, size, bytes, createdAt
 | reviewedAt | 저장 시각 |
 
 `core` 의 표다 — `login_log` 와 같은 자리(로그인 이력 화면 · 권한). 고치거나 지우지 않는다. 저장은 `change_log` `LOG_REVIEW` 와 같은 트랜잭션(03-flows 25).
+
+### pi_access_log — 개인정보 접속기록 · ISMS-P 2.9.4 (2026-12-23, 03-decisions 13-289 · 리뷰 R-243)
+
+| 칸 | 비고 |
+|---|---|
+| id | uuid |
+| at | 열람 · 내보낸 시각 |
+| userId | 접속자(로그인 계정). 외래 키를 걸지 않는다 — `log_review.reviewedBy` 와 같은 이유 |
+| kind | `PEOPLE_LIST`(임직원 목록 열람) · `PERSON_DETAIL`(임직원 상세 열람) · `EXPORT`(가림 끈 즉시 내보내기) |
+| personId? | 상세 열람의 대상 사람. 외래 키를 걸지 않는다 — 사람을 지우지 않지만(파기는 가림) 기록이 원장에 묶이지 않게 |
+| scope? | 200자까지. 목록이면 필터 범위 글, 내보내기면 대상 글. 이름 · 이메일은 넣지 않는다 |
+| reason? | `PiExportReason` — `AUDIT`(심사 제출) · `HR`(인사 요청) · `ASSET_AUDIT`(자산 실사) · `OTHER`(기타). 내보내기만 |
+| memo? | 500자까지. `OTHER` 이면 비울 수 없다 |
+| changeLogId? | 내보내기의 `EXPORT_GENERATED` 줄 id(같은 트랜잭션) |
+
+`core` 의 표다. **수정 · 삭제하지 않는다 — DB 권한으로 막는다**(13-268, `login_log` 와 같다). 보관 1년, 정리 함수 `ledger_purge_log` 로만 지운다. 색인 `(at)` · `(userId, kind, at)`(10분 안 다시 열기 판정). 규칙은 03-flows 36.
 
 ### periodic_check — 정기 점검 기록 · ISMS-P 2.9.3 · 2.10.2 · 2.5.5 · 2.1.3 (2026-12-17, 03-decisions 13-249 · 리뷰 R-188)
 

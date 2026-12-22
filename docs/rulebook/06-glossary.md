@@ -312,6 +312,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `ASSET_EVENT_PURGE` | 시스템 | 보관 기간 정리 |
 | `CHANGE_LOG_PURGE` | 시스템 | 보관 기간 정리 |
 | `LOGIN_LOG_PURGE` | 시스템 | 보관 기간 정리 |
+| `PI_ACCESS_PURGE` | 시스템 | 보관 기간 정리 |
 | `LOG_REVIEW` | 생성 | 로그 점검 |
 | `DEPLOY` | 시스템 | — |
 | `PERIODIC_CHECK` | 생성 | 정기 점검 |
@@ -459,6 +460,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `license_plan` | 플랜 |
 | `login_log` | 로그인 이력 |
 | `log_review` | 로그 점검 |
+| `pi_access_log` | 개인정보 접속기록 |
 | `deploy` | 배포 |
 | `periodic_check` | 정기 점검 |
 | `access_location` | 접속 위치 |
@@ -826,6 +828,13 @@ enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **�
 | `DeployStage` | `MIGRATE` | 마이그레이션 | 마이그레이션이 실패했다. 스키마는 앞으로만 간다(05-operations "배포") |
 | `DeployStage` | `HEALTH` | 새 판 헬스체크 | 새 벌이 헬스체크를 통과하지 못해 요청을 넘기지 않았다 |
 | `DeployStage` | `NGINX` | 전환 뒤 헬스체크 | 요청을 새 벌로 넘긴 뒤 nginx 를 거친 헬스체크가 실패해 이전 벌로 되돌렸다(이전 판으로 복귀) |
+| `PiAccessKind` | `PEOPLE_LIST` | 열람 | 임직원 목록을 열었다(03-flows 36). 대상 칸은 "임직원 목록 · 범위" |
+| `PiAccessKind` | `PERSON_DETAIL` | 열람 | 임직원 상세를 열었다. 대상 칸은 "이름 · 임직원 상세" |
+| `PiAccessKind` | `EXPORT` | 내보내기 | 가림을 끄고 즉시 내보내기를 만들었다(무채색 태그) |
+| `PiExportReason` | `AUDIT` | 심사 제출 | 가림 끈 내보내기의 사유(13-289) |
+| `PiExportReason` | `HR` | 인사 요청 | 같음 |
+| `PiExportReason` | `ASSET_AUDIT` | 자산 실사 | 같음 |
+| `PiExportReason` | `OTHER` | 기타 | 같음 — 메모 필수 |
 | `LogReviewResult` | `OK` | 이상 없음 | 지난달 로그인 이력 · 변경 이력을 점검했고 이상이 없었다(03-flows 25) |
 | `LogReviewResult` | `ISSUE` | 이상 있음 | 점검에서 이상을 찾았다. 메모에 내용과 조치를 적는다(주황, 13-241) |
 | `RemoteAccessSource` | `VPN` | VPN | 원격 접속 기록을 VPN 에서 내보냈다. 출처를 두기 전(리뷰 R-235)의 기록도 이 값이다 |
