@@ -69,10 +69,23 @@ function Counts({ c }: { c: NonNullable<PeriodicCheckRowDto['counts']> }) {
   )
 }
 
+/** 서버 OS 업데이트 줄(13-312 · 리뷰 R-264)인데 그 달 적용 기록이 없다 — 미완료일 때만 주황 "적용 기록 없음" */
+const osMissing = (r: PeriodicCheckRowDto) => r.task === 'SERVER_OS_UPDATE' && !r.osUpdate && !r.done
+
 function State({ r }: { r: PeriodicCheckRowDto }) {
   if (r.done) return <>{t.done(showDate(r.done.day), r.done.checker)}{r.counts && <Counts c={r.counts} />}</>
-  if (r.overdue) return <span className="checks__overdue">{t.overdue(showDate(r.deadline))}</span>
+  if (r.overdue) return <span className="checks__overdue">{t.overdue(showDate(r.deadline))}{osMissing(r) && ` · ${t.osUpdate.missing}`}</span>
+  if (osMissing(r)) return <span className="checks__overdue">{t.osUpdate.missing}</span>
   return <>{common.reviewPending}</>
+}
+
+/** 완료 창의 자동 줄 — "적용 결과(자동) 이전 판 → 새 판 · 성공"(03-flows 26). 서버 OS 업데이트 줄만 */
+function osLine(r: PeriodicCheckRowDto) {
+  if (r.task !== 'SERVER_OS_UPDATE') return undefined
+  const os = r.osUpdate
+  return os
+    ? { label: t.osUpdate.autoLabel, value: `${os.from} → ${os.to} · ${t.osUpdate.result[os.ok ? 'OK' : 'FAIL']}` }
+    : { label: t.osUpdate.autoLabel, value: t.osUpdate.missing, warn: true }
 }
 
 export default async function PeriodicChecksPage(props: { params: Promise<{ locale: string }> }) {
@@ -117,6 +130,7 @@ export default async function PeriodicChecksPage(props: { params: Promise<{ loca
                         title={t.dialogTitle(name, r.periodLabel)} today={today} me={me?.name || '—'}
                         url={r.task === 'LOG_REVIEW' ? '/api/ip-guard/log-review' : '/api/settings/checks'}
                         body={r.task === 'LOG_REVIEW' ? undefined : { task: r.task, period: r.period }}
+                        autoLine={osLine(r)}
                       />
                     )}
                   </td>

@@ -301,4 +301,6 @@ enum PeriodicCheckTask {
   TRAINING_REVIEW
   /// 도입 소프트웨어 재검토(03-decisions 13-285 · 리뷰 R-239) — 완료 때 소프트웨어 · 검토 없음 · 조건부 수를 counts 에 남긴다
   SOFTWARE_REVIEW
+  /// 서버 OS 업데이트(03-decisions 13-312 · 리뷰 R-264) — 매월. 그 달 적용 기록(os_update_record)을 완료 창에 미리 채운다
+  SERVER_OS_UPDATE
 }

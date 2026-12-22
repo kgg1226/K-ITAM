@@ -32,6 +32,7 @@ export const common = {
     task: {
       LOG_REVIEW: '로그 점검',
       MONTHLY_EXPORT: '월간 내보내기 확인',
+      SERVER_OS_UPDATE: '서버 OS 업데이트',
       RESTORE_REHEARSAL: '복구 리허설',
       CLOUD_REVIEW: '클라우드 보안 설정 점검',
       ASSET_AUDIT: '자산 실사',
@@ -61,6 +62,12 @@ export const common = {
     /** 도입 소프트웨어 재검토 완료 상태 뒤 한 줄(13-285 ④ · 리뷰 R-239) */
     softwareCounts: { software: '소프트웨어', noReview: '검토 없음', conditional: '조건부' },
     dialogTitle: (task: string, period: string) => `${task} · ${period} 완료 기록`,
+    /** 서버 OS 업데이트 줄(13-312 · 리뷰 R-264) — 그 달 적용 기록이 없을 때(주황) · 완료 창의 자동 줄. 결과 말은 06-glossary `OsUpdateResult` */
+    osUpdate: {
+      missing: '적용 기록 없음',
+      autoLabel: '적용 결과(자동)',
+      result: { OK: '성공', FAIL: '실패' } as Record<string, string>,
+    },
     /** 앱 안 업무의 줄 끝 링크 — 가는 화면 이름(screens "정기 점검" 업무(고정)) */
     link: { LOG_REVIEW: '로그인 이력', MONTHLY_EXPORT: '내보내기', ASSET_AUDIT: '실사', PERMISSION_REVIEW: '권한 내보내기', NETWORK_MAP_REVIEW: '네트워크 구성도', REMOVABLE_MEDIA_REVIEW: '보조저장매체 목록', CARRY_REVIEW: '반출 자산 목록', ACCOUNT_REVIEW: '계정', OPS_ACCESS_REVIEW: '권한 내보내기', TRAINING_REVIEW: '임직원 목록', SOFTWARE_REVIEW: '소프트웨어 목록' },
     todayLabel: '정기 점검',

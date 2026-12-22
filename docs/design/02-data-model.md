@@ -1,6 +1,6 @@
 # 02 데이터 모델
 
-테이블 **64개**(2026-12-22 13-304 의 `deploy_record` 를 리뷰 R-258 에서 만든다. 2026-12-20 13-283 의 `domain_check` 를 리뷰 R-237 에서 만든다. 같은 날 13-280 의 `cloud_resource` · `cloud_missing` · `cloud_sync_run` 을 리뷰 R-233 에서 만든다. 같은 날 13-278 의 `endpoint_status` · `endpoint_collect_run` 을 리뷰 R-231 에서 만든다. 2026-12-17 13-257 의 `work_location` · `access_location` 을 리뷰 R-195 에서 만든다. 같은 날 13-253 의 `network_map_version` 을 리뷰 R-191 에서 만든다. 같은 날 13-249 의 `periodic_check` 는 리뷰 R-188. 그 앞 2026-12-16 13-241 의 `log_review` 는 리뷰 R-177). Better Auth 가 만드는 `session` `account` `verification` 은 따로 세고, `user` 는 우리가 필드를 더하므로 51개 안에 포함한다. 단계 8 까지 다 만든 37개에 묶음 E 의 알림함 둘과 묶음 F 의 `login_lock`(2026-11-19), 단계 U 의 아홉(2026-11-23 · 24), 리뷰 R-46 의 `feedback` · 리뷰 R-38 의 `plan_seat_month`(2026-12-01) · 13-189 의 `cpi_rate`(2026-12-04)를 더한 숫자이며, 단계별 내역은 이 문서 끝의 표에 있다.
+테이블 **65개**(2026-12-22 13-312 의 `os_update_record` 를 리뷰 R-264 에서 만든다. 같은 날 13-304 의 `deploy_record` 를 리뷰 R-258 에서 만든다. 2026-12-20 13-283 의 `domain_check` 를 리뷰 R-237 에서 만든다. 같은 날 13-280 의 `cloud_resource` · `cloud_missing` · `cloud_sync_run` 을 리뷰 R-233 에서 만든다. 같은 날 13-278 의 `endpoint_status` · `endpoint_collect_run` 을 리뷰 R-231 에서 만든다. 2026-12-17 13-257 의 `work_location` · `access_location` 을 리뷰 R-195 에서 만든다. 같은 날 13-253 의 `network_map_version` 을 리뷰 R-191 에서 만든다. 같은 날 13-249 의 `periodic_check` 는 리뷰 R-188. 그 앞 2026-12-16 13-241 의 `log_review` 는 리뷰 R-177). Better Auth 가 만드는 `session` `account` `verification` 은 따로 세고, `user` 는 우리가 필드를 더하므로 51개 안에 포함한다. 단계 8 까지 다 만든 37개에 묶음 E 의 알림함 둘과 묶음 F 의 `login_lock`(2026-11-19), 단계 U 의 아홉(2026-11-23 · 24), 리뷰 R-46 의 `feedback` · 리뷰 R-38 의 `plan_seat_month`(2026-12-01) · 13-189 의 `cpi_rate`(2026-12-04)를 더한 숫자이며, 단계별 내역은 이 문서 끝의 표에 있다.
 
 > **표 제목 끝의 "ISMS-P 2.x.x" 는 그 표가 증적이 되는 인증기준 번호다**(2026-11-25 운영자, 03-decisions 2-1 — 2023 개정 기준). 번호가 없는 표는 업무상 필요하거나 인증과 무관하다. 표를 새로 만들면 2-1 표에 줄을 더하고 여기 제목에 번호를 적는다.
 
@@ -825,7 +825,7 @@ id, **key**(유일), contentType, size, bytes, createdAt
 | 칸 | 비고 |
 |---|---|
 | id | uuid |
-| task | `MONTHLY_EXPORT` · `RESTORE_REHEARSAL` · `CLOUD_REVIEW` · `ASSET_AUDIT` · `PERMISSION_REVIEW` · `SECRET_ROTATION` · `NETWORK_MAP_REVIEW`(13-253) · `REMOVABLE_MEDIA_REVIEW`(13-255) · `ACCOUNT_REVIEW`(13-259) · `CARRY_REVIEW`(13-256) · `OPS_ACCESS_REVIEW`(13-274) · `TRAINING_REVIEW`(13-284) · `SOFTWARE_REVIEW`(13-285)(로그 점검은 `log_review`) |
+| task | `MONTHLY_EXPORT` · `RESTORE_REHEARSAL` · `CLOUD_REVIEW` · `ASSET_AUDIT` · `PERMISSION_REVIEW` · `SECRET_ROTATION` · `NETWORK_MAP_REVIEW`(13-253) · `REMOVABLE_MEDIA_REVIEW`(13-255) · `ACCOUNT_REVIEW`(13-259) · `CARRY_REVIEW`(13-256) · `OPS_ACCESS_REVIEW`(13-274) · `TRAINING_REVIEW`(13-284) · `SOFTWARE_REVIEW`(13-285) · `SERVER_OS_UPDATE`(13-312)(로그 점검은 `log_review`) |
 | period | `YYYY-MM` · `YYYY-Qn` · `YYYY-Hn`(반기, 13-255) · `YYYY`(업무 주기에 맞는 꼴). **(task, period) 유일** |
 | result | `OK` · `ISSUE` |
 | memo? | 500자까지. `ISSUE` 이면 비울 수 없다 |
@@ -998,6 +998,18 @@ id, **key**(유일), contentType, size, bytes, createdAt
 
 `core` 의 표다. `deploy.sh` 가 배포 끝에 요청을 받는 벌 컨테이너에서 서버 명령(`npm run deploy:record`)으로 한 줄 넣고, 같은 트랜잭션에서 `change_log` `DEPLOY`(대상 종류 `deploy`, `source = deploy`, 수행자 없음 → 화면 "자동 배포")를 남긴다(03-flows 6). 고치거나 지우지 않는다 — **기록 표**다(앱 역할은 INSERT · SELECT 만, 13-268 · `deploy/ops/db-roles.sh`). 변경 이력과 같이 3년 뒤 변경 이력 정리 작업이 정리 함수로 함께 지운다. 월간 내보내기의 `배포 기록.csv` 가 읽는다(03-flows 15).
 
+### os_update_record — 운영 서버 OS 업데이트 적용 기록 · ISMS-P 2.10.8 (2026-12-22, 03-decisions 13-312 · 리뷰 R-264)
+
+| 칸 | 비고 |
+|---|---|
+| id | uuid |
+| at | 기록 시각 — 적용 명령이 끝난 시각 |
+| fromVersion | 적용 전 서버 OS 판(예 `2023.9.20260901`). 영숫자 · 점 · 하이픈 · 밑줄 1 ~ 64자 |
+| toVersion | 적용 뒤 판. 실패면 적용하려던 판. 이미 최신이었으면 `fromVersion` 과 같다 |
+| result | `OK` · `FAIL` |
+
+`core` 의 표다. 호스트의 `ops/os-update.sh` 가 적용 명령 끝에 요청을 받는 벌 컨테이너에서 서버 명령(`npm run os:record`)으로 한 줄 넣는다. 사람 정보는 없다. 정기 점검 "서버 OS 업데이트" 줄이 읽는다(03-flows 26). 고치거나 지우지 않는다 — **기록 표**다(앱 역할은 INSERT · SELECT 만, `deploy/ops/db-roles.sh`). 한 해 열 몇 줄이라 정리하지 않는다.
+
 ---
 
 ## 보관 기간 정리
@@ -1009,6 +1021,7 @@ id, **key**(유일), contentType, size, bytes, createdAt
 | 자산 이력 | 3년 |
 | 변경 이력(`change_log`) | 3년 — 보관 기간 정리 줄(`*_PURGE`)은 남긴다 |
 | 운영 배포 기록(`deploy_record`) | 3년 — 변경 이력과 같다. 변경 이력 정리 작업이 함께 지운다(13-304 ②) |
+| 서버 OS 업데이트 적용 기록(`os_update_record`) | **지우지 않는다** — 한 해 열 몇 줄, 정기 점검 기록과 같은 증적(13-312) |
 | 권한 변경 (그룹·개별 권한·공개 범위 포함) | 5년 |
 | 할당·해제 요청 | 3년 |
 | 의견(닫힌 것 — 완료 · 반려, 마지막으로 바뀐 날부터) | 3년 |
@@ -1021,7 +1034,7 @@ id, **key**(유일), contentType, size, bytes, createdAt
 | 원본 CSV | 1개월 (지금은 DB `stored_file`, 나중에 S3) |
 | 가져오기 묶음·충돌 기록 | 적용 뒤 3개월 — 되돌리기 기간과 같다. 적용하지 않은 묶음은 올린 뒤 3개월 |
 | 되돌리기 | 3개월 · 최대 3개 버전 |
-| 로그 점검 · 정기 점검 기록(`log_review` · `periodic_check`) | **지우지 않는다** — 한 해 약 25줄, 심사 때 지난 해 점검 기록을 보여야 한다(13-241 · 13-249) |
+| 로그 점검 · 정기 점검 기록(`log_review` · `periodic_check`) | **지우지 않는다** — 한 해 약 40줄, 심사 때 지난 해 점검 기록을 보여야 한다(13-241 · 13-249) |
 | 네트워크 구성도 판(`network_map_version`) | **지우지 않는다** — 판 이력이 증적(13-253) |
 | 플랜의 달별 좌석 · 단가(`plan_seat_month`) | **지우지 않는다** — 관리용 월간 비용(`cost_accrual`)과 같다(2026-12-01, 03-decisions 13-121 ③) |
 

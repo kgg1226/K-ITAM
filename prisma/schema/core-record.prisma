@@ -193,3 +193,23 @@ enum DeployStage {
   HEALTH
   NGINX
 }
+
+/// 운영 서버 OS 업데이트 적용 기록(02-data-model "os_update_record", 03-decisions 13-312 · 리뷰 R-264). 호스트의 ops/os-update.sh 가
+/// 적용 명령 끝에 서버 명령(`npm run os:record`)으로 한 줄 넣고, 정기 점검 "서버 OS 업데이트" 줄이 읽는다. 기록 표 — 앱 역할은 INSERT · SELECT 만.
+model OsUpdateRecord {
+  id          String         @id @default(uuid()) @db.Uuid
+  at          DateTime       @default(now())
+  /// 적용 전 판. 영숫자 · 점 · 하이픈 · 밑줄 1 ~ 64자(core/domain/os-update.ts)
+  fromVersion String         @map("from_version") @db.VarChar(64)
+  /// 적용 뒤 판. 실패면 적용하려던 판
+  toVersion   String         @map("to_version") @db.VarChar(64)
+  result      OsUpdateResult
+
+  @@index([at])
+  @@map("os_update_record")
+}
+
+enum OsUpdateResult {
+  OK
+  FAIL
+}

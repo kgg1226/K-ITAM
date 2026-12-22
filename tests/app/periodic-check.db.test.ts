@@ -19,10 +19,10 @@ afterAll(async () => { await cleanDb(); await prisma.$disconnect() })
 const row = async (ctx = sup, task: string) => (await listPeriodicChecks(ctx, now)).rows.find((r) => r.task === task)!
 
 describe('정기 점검 — 업무마다 오늘의 줄 하나, 고치지 않는다', () => {
-  it('최고 관리자는 열네 줄(구성도 현행화 R-191 · 보조저장매체 실태 점검 R-193 · 반출입 이력 점검 R-194 · 계정 검토 R-197 · 운영 권한 목록 확인 R-224 · 교육 이수 확인 R-238 · 도입 소프트웨어 재검토 R-239) — 기록이 없으면 앞 기간이 기한 지남으로 남는다', async () => {
+  it('최고 관리자는 열다섯 줄(서버 OS 업데이트 R-264 · 구성도 현행화 R-191 · 보조저장매체 실태 점검 R-193 · 반출입 이력 점검 R-194 · 계정 검토 R-197 · 운영 권한 목록 확인 R-224 · 교육 이수 확인 R-238 · 도입 소프트웨어 재검토 R-239) — 기록이 없으면 앞 기간이 기한 지남으로 남는다', async () => {
     const { rows } = await listPeriodicChecks(sup, now)
     expect(rows.map((r) => r.task)).toEqual([
-      'LOG_REVIEW', 'MONTHLY_EXPORT', 'RESTORE_REHEARSAL', 'CLOUD_REVIEW', 'ASSET_AUDIT', 'PERMISSION_REVIEW', 'SECRET_ROTATION', 'NETWORK_MAP_REVIEW',
+      'LOG_REVIEW', 'MONTHLY_EXPORT', 'SERVER_OS_UPDATE', 'RESTORE_REHEARSAL', 'CLOUD_REVIEW', 'ASSET_AUDIT', 'PERMISSION_REVIEW', 'SECRET_ROTATION', 'NETWORK_MAP_REVIEW',
       'REMOVABLE_MEDIA_REVIEW', 'CARRY_REVIEW', 'ACCOUNT_REVIEW', 'OPS_ACCESS_REVIEW', 'TRAINING_REVIEW', 'SOFTWARE_REVIEW',
     ])
     // 설정 주기 기본 반기 — 앞 반기(상반기)가 미완료면 그 반기가 기한 지남
@@ -32,16 +32,16 @@ describe('정기 점검 — 업무마다 오늘의 줄 하나, 고치지 않는�
     expect(rows.find((r) => r.task === 'SECRET_ROTATION')).toMatchObject({ period: '2025', overdue: true })
     expect(rows.find((r) => r.task === 'ACCOUNT_REVIEW')).toMatchObject({ cycle: 'HALF', period: '2026-H1', overdue: true, done: null })
     expect(rows.find((r) => r.task === 'OPS_ACCESS_REVIEW')).toMatchObject({ cycle: 'YEARLY', period: '2025', periodLabel: '2025', overdue: true, done: null })
-    expect(await countOpenPeriodicChecks(sup, now)).toEqual({ open: 14, overdue: 14 })
+    expect(await countOpenPeriodicChecks(sup, now)).toEqual({ open: 15, overdue: 15 })
   })
 
   it('운영 권한 목록 확인(R-224) — 연 1회 줄, 완료 기록 · 다음 기간 · 오늘 할 일 수 · 변경 이력 작업명', async () => {
     await createPeriodicCheck(sup, { task: 'OPS_ACCESS_REVIEW', period: '2025', result: 'OK', memo: '' }, now)
     expect(await row(sup, 'OPS_ACCESS_REVIEW')).toMatchObject({ period: '2026', overdue: false, done: null })
-    expect(await countOpenPeriodicChecks(sup, now)).toEqual({ open: 14, overdue: 13 })
+    expect(await countOpenPeriodicChecks(sup, now)).toEqual({ open: 15, overdue: 14 })
     await createPeriodicCheck(sup, { task: 'OPS_ACCESS_REVIEW', period: '2026', result: 'ISSUE', memo: '이전 운영자 GitHub 권한 회수' }, now)
     expect(await row(sup, 'OPS_ACCESS_REVIEW')).toMatchObject({ period: '2026', done: { day: '2026-12-17', result: 'ISSUE' } })
-    expect(await countOpenPeriodicChecks(sup, now)).toEqual({ open: 13, overdue: 13 })
+    expect(await countOpenPeriodicChecks(sup, now)).toEqual({ open: 14, overdue: 14 })
     const log = await prisma.changeLog.findFirst({ where: { type: 'PERIODIC_CHECK' }, orderBy: { at: 'desc' } })
     expect(log).toMatchObject({ entity: 'periodic_check', action: 'CREATE', label: '운영 권한 목록 확인 · 2026' })
     expect(log!.after).toEqual({ task: 'OPS_ACCESS_REVIEW', period: '2026', result: 'ISSUE', memo: '이전 운영자 GitHub 권한 회수' })
@@ -76,7 +76,7 @@ describe('정기 점검 — 업무마다 오늘의 줄 하나, 고치지 않는�
   it('로그 점검 줄은 log_review 와 같은 기록 — 로그인 이력 화면에서 남겨도 완료로 보인다', async () => {
     await createLogReview(sup, { result: 'OK', memo: '' }, now)
     expect(await row(sup, 'LOG_REVIEW')).toMatchObject({ period: '2026-11', overdue: false, done: { day: '2026-12-17', result: 'OK' } })
-    expect(await countOpenPeriodicChecks(sup, now)).toEqual({ open: 13, overdue: 13 })
+    expect(await countOpenPeriodicChecks(sup, now)).toEqual({ open: 14, overdue: 14 })
   })
 
   it('권한 — 로그인 이력 조회는 로그 점검 줄만, export 조회는 월간 내보내기 확인만, 남의 줄은 저장도 거절(404)', async () => {

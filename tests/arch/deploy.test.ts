@@ -692,6 +692,169 @@ describe('서버 시계 점검 — ops/time-check.sh', () => {
 })
 
 /**
+ * 서버 OS 새 판 확인 · 적용(05-operations "서버 OS 업데이트", 03-decisions 13-312 · review R-264). 이 작업 환경에는 Amazon Linux 2023 · dnf 가
+ * 없으므로 명령 자리를 바꿔 끼운다 — 새 판 목록은 AWS 문서(managing-repos-os-updates)의 `dnf check-release-update` 출력 모양을 옮겨 적었다.
+ * 메신저는 가짜 curl(받은 글을 파일에 적고 성공/실패)로 받는다 — 돌리는 사람의 웹훅으로 나가지 않는다.
+ */
+describe('서버 OS 새 판 확인 · 적용 — ops/os-check.sh · ops/os-update.sh', () => {
+  const RELEASES = (...vs: string[]) => [
+    'WARNING:',
+    '  A newer release of "Amazon Linux" is available.',
+    '',
+    '  Available Versions:',
+    '',
+    ...vs.flatMap((v) => [
+      `  Version ${v}:`,
+      `    Run the following command to update to ${v}:`,
+      '',
+      `      dnf upgrade --releasever=${v}`,
+      '',
+      '    Release notes:',
+      '     https://docs.aws.amazon.com/linux/al2023/release-notes/relnotes.html',
+    ]),
+  ].join('\n')
+
+  /** 가짜 명령 폴더 — curl 은 받은 --data 를 sent 에 적는다(CURL_FAIL=1 이면 실패) */
+  const sandbox = () => {
+    const dir = mkdtempSync(join(tmpdir(), 'os-check-'))
+    const bin = join(dir, 'bin')
+    spawnSync('mkdir', ['-p', bin])
+    writeFileSync(join(bin, 'curl'), `#!/bin/sh\n[ "\${CURL_FAIL:-}" = 1 ] && exit 7\nwhile [ $# -gt 0 ]; do [ "$1" = --data ] && printf '%s\\n' "$2" >> ${dir}/sent; shift; done\nexit 0\n`, { mode: 0o755 })
+    return { dir, bin, sent: () => (existsSync(join(dir, 'sent')) ? readFileSync(join(dir, 'sent'), 'utf8') : '') }
+  }
+
+  const check = (box: ReturnType<typeof sandbox>, releases: string, sec: Record<string, string> = {}, extra: Record<string, string> = {}) => {
+    writeFileSync(join(box.dir, 'releases.txt'), releases)
+    // 보안 건수 — 인자 <판> <all|critical> 로 부른다
+    writeFileSync(join(box.dir, 'sec'), `#!/bin/sh\ncase "$2" in all) echo "${sec.all ?? ''}" ;; critical) echo "${sec.critical ?? ''}" ;; esac\n`, { mode: 0o755 })
+    const out = spawnSync('sh', ['deploy/ops/os-check.sh'], {
+      cwd: ROOT, encoding: 'utf8',
+      env: {
+        PATH: `${box.bin}:/usr/bin:/bin`, MESSENGER_WEBHOOK_URL: 'https://hooks.example.com/x', ALERT_LOG: join(box.dir, 'alerts.log'),
+        OS_RELEASE_CHECK: `cat ${join(box.dir, 'releases.txt')}`, OS_SECURITY_COUNT: join(box.dir, 'sec'),
+        OS_CHECK_STATE: join(box.dir, 'state', 'os-check.last'), ...extra,
+      } as unknown as NodeJS.ProcessEnv,
+    })
+    return { status: out.status, stdout: String(out.stdout), stderr: String(out.stderr) }
+  }
+
+  it('새 판이면 메신저 한 줄(가장 새 판 · 보안 건수), 같은 판은 다음 날 다시 알리지 않는다', () => {
+    const box = sandbox()
+    const r = check(box, RELEASES('2023.9.20261101', '2023.9.20261201'), { all: '2', critical: '0' })
+    expect(r.status, r.stderr).toBe(0)
+    expect(box.sent()).toContain('서버 OS 새 판 · 2023.9.20261201 · 보안 2건 · 다음 정기 점검 때 적용')
+    expect(box.sent()).not.toContain('긴급')
+    expect(readFileSync(join(box.dir, 'state', 'os-check.last'), 'utf8').trim()).toBe('2023.9.20261201')
+    // 알림이라 장애 기록(경보 기록)에 남지 않는다
+    expect(existsSync(join(box.dir, 'alerts.log'))).toBe(false)
+    const again = check(box, RELEASES('2023.9.20261101', '2023.9.20261201'), { all: '2', critical: '0' })
+    expect(again.status).toBe(0)
+    expect(again.stdout).toContain('이미 알림')
+    expect(box.sent().split('\n').filter(Boolean)).toHaveLength(1)
+  })
+
+  it('위험도 Critical 이 있으면 끝에 "긴급 n", 보안 건수를 읽지 못하면 건수 없이 보낸다', () => {
+    const urgent = sandbox()
+    check(urgent, RELEASES('2023.10.20270105'), { all: '5', critical: '1' })
+    expect(urgent.sent()).toContain('서버 OS 새 판 · 2023.10.20270105 · 보안 5건 · 다음 정기 점검 때 적용 · 긴급 1')
+    const none = sandbox()
+    check(none, RELEASES('2023.10.20270105'))
+    expect(none.sent()).toContain('서버 OS 새 판 · 2023.10.20270105 · 다음 정기 점검 때 적용"')
+  })
+
+  it('새 판이 없으면 알리지 않고, 보내지 못하면 판을 적지 않아 다음 날 다시 보낸다', () => {
+    const box = sandbox()
+    const latest = check(box, '')
+    expect(latest.status).toBe(0)
+    expect(latest.stdout.trim()).toBe('점검 — 서버 OS 최신 판')
+    expect(box.sent()).toBe('')
+    const down = check(box, RELEASES('2023.9.20261201'), {}, { CURL_FAIL: '1' })
+    expect(down.status).toBe(1)
+    expect(existsSync(join(box.dir, 'state', 'os-check.last'))).toBe(false)
+  })
+
+  it('글에 호스트 이름 · 내부 주소를 넣지 않는다(머리는 ALERT_HOST)', () => {
+    const box = sandbox()
+    check(box, RELEASES('2023.9.20261201'), { all: '1' })
+    expect(box.sent()).toContain('[K-ITAM · ledger-host]')
+    expect(box.sent()).not.toMatch(/ip-\d|\b10\.\d+\.\d+\.\d+/)
+  })
+
+  it('dnf 가 없는 곳(다른 OS · 로컬 · CI)은 "확인 불가" 한 줄', () => {
+    if (spawnSync('sh', ['-c', 'command -v dnf'], { env: { PATH: '/usr/bin:/bin' } as unknown as NodeJS.ProcessEnv }).status === 0) return
+    const out = spawnSync('sh', ['deploy/ops/os-check.sh'], { cwd: ROOT, encoding: 'utf8', env: { PATH: '/usr/bin:/bin' } as unknown as NodeJS.ProcessEnv })
+    expect(out.status).toBe(0)
+    expect(String(out.stdout).trim()).toBe('점검 — 서버 OS 새 판: 확인 불가(dnf 없음)')
+  })
+
+  it('타이머는 매일 05:50 KST(시계 점검 뒤), 서비스는 배포 폴더의 스크립트를 부른다', () => {
+    expect(read('deploy/ops/os-check.timer')).toMatch(/^OnCalendar=\*-\*-\* 05:50:00 Asia\/Seoul$/m)
+    expect(read('deploy/ops/os-check.timer')).toMatch(/^Persistent=true$/m)
+    expect(read('deploy/ops/os-check.service')).toMatch(/^ExecStart=\/bin\/sh \/srv\/ledger\/ops\/os-check\.sh$/m)
+  })
+
+  /** 적용 — 지금 판은 파일, 올림 명령은 그 파일을 바꾸고, 기록 명령은 받은 인자를 적는다 */
+  const update = (args: string[], o: { upgradeFails?: boolean; recordFails?: boolean; reboot?: boolean } = {}) => {
+    const dir = mkdtempSync(join(tmpdir(), 'os-update-'))
+    writeFileSync(join(dir, 'ver'), '2023.9.20260901\n')
+    writeFileSync(join(dir, 'up'), o.upgradeFails ? '#!/bin/sh\nexit 1\n' : `#!/bin/sh\necho "$1" > ${dir}/ver\n`, { mode: 0o755 })
+    writeFileSync(join(dir, 'rec'), o.recordFails ? '#!/bin/sh\nexit 1\n' : `#!/bin/sh\necho "$@" >> ${dir}/recorded\n`, { mode: 0o755 })
+    writeFileSync(join(dir, 'reboot'), `#!/bin/sh\nexit ${o.reboot ? 1 : 0}\n`, { mode: 0o755 })
+    const out = spawnSync('sh', ['deploy/ops/os-update.sh', ...args], {
+      cwd: ROOT, encoding: 'utf8',
+      env: {
+        PATH: '/usr/bin:/bin', OS_VERSION_CMD: `cat ${join(dir, 'ver')}`, OS_UPGRADE_CMD: join(dir, 'up'),
+        OS_RECORD_CMD: join(dir, 'rec'), OS_REBOOT_CHECK: join(dir, 'reboot'), OS_RELEASE_CHECK: 'echo "  Version 2023.9.20261201:"',
+      } as unknown as NodeJS.ProcessEnv,
+    })
+    const recorded = existsSync(join(dir, 'recorded')) ? readFileSync(join(dir, 'recorded'), 'utf8').trim() : ''
+    return { status: out.status, stdout: String(out.stdout), stderr: String(out.stderr), recorded }
+  }
+
+  it('판을 붙이면 올리고 "이전 판 → 새 판 · 성공" 을 남긴다. 재부팅은 하지 않고 알리기만', () => {
+    const r = update(['2023.9.20261201'], { reboot: true })
+    expect(r.status, r.stderr).toBe(0)
+    expect(r.recorded).toBe('--result OK --from 2023.9.20260901 --to 2023.9.20261201')
+    expect(r.stdout).toContain('적용 기록을 남겼다 — 2023.9.20260901 → 2023.9.20261201 · 성공')
+    expect(r.stdout).toContain('재부팅이 필요합니다')
+    expect(update(['2023.9.20261201']).stdout).not.toContain('재부팅')
+  })
+
+  it('이미 최신이어도 같은 판으로 "성공" 을 남긴다 — 그 달 확인 기록', () => {
+    const r = update(['2023.9.20260901'])
+    expect(r.status).toBe(0)
+    expect(r.recorded).toBe('--result OK --from 2023.9.20260901 --to 2023.9.20260901')
+  })
+
+  it('올림이 실패하면 적용하려던 판으로 "실패" 를 남기고 1, 기록을 남기지 못하면 3', () => {
+    const failed = update(['2023.9.20261201'], { upgradeFails: true })
+    expect(failed.status).toBe(1)
+    expect(failed.recorded).toBe('--result FAIL --from 2023.9.20260901 --to 2023.9.20261201')
+    const unrecorded = update(['2023.9.20261201'], { recordFails: true })
+    expect(unrecorded.status).toBe(3)
+    expect(unrecorded.stderr).toContain('적용 기록을 남기지 못했다')
+  })
+
+  it('판이 없으면 새 판 목록만 보이고 아무것도 바꾸지 않는다. 판 꼴이 아니면 2', () => {
+    const list = update([])
+    expect(list.status).toBe(0)
+    expect(list.stdout).toContain('지금 판: 2023.9.20260901')
+    expect(list.stdout).toContain('Version 2023.9.20261201')
+    expect(list.recorded).toBe('')
+    for (const bad of ['2023;id', '$(id)', '../x', ''.padEnd(65, '1')]) {
+      const r = update([bad])
+      expect(r.status, bad).toBe(2)
+      expect(r.recorded).toBe('')
+    }
+  })
+
+  it('판 꼴은 서버 명령(core/domain/os-update.ts)과 같다', () => {
+    expect(read('deploy/ops/os-update.sh')).toContain("'^[0-9A-Za-z][0-9A-Za-z._-]{0,63}$'")
+    expect(read('core/domain/os-update.ts')).toContain('/^[0-9A-Za-z][0-9A-Za-z._-]{0,63}$/')
+  })
+})
+
+/**
  * 운영 첫날 확인(step-9-ec2 6단계, review R-220). 명령 자리에 가짜 실행 파일을 둔 PATH 로 돌린다 — 이 작업 환경에는 EC2 · Compose 배포가 없다.
  * PATH 에는 가짜 명령 폴더와 스크립트가 쓰는 기본 도구(sed · awk · grep …)만 둔다. 가짜가 없는 명령은 "없음" 으로 보여 확인 불가 갈래가 돈다.
  * 가짜 .env 에는 비밀 모양 값을 넣고, 표에 그 값이 하나도 새지 않는지 본다.

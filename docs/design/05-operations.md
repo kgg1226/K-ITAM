@@ -156,7 +156,7 @@ client_max_body_size 11m;                        # 첨부 10MB(03-flows 16) + �
 | 경보 기록 | `ops/alert.sh` — 경보를 보낼 때마다(웹훅이 없거나 메신저로 보내지 못해도) | `시각(UTC) \| 호스트(ALERT_HOST, 없으면 -) \| 결과(보냄 · 보내지 못함 · 웹훅 없음) \| 경보 글` | `run/ops/alerts.log` |
 | 용량 기록 | `backup/check.sh` — 매일 05:30(KST) | `날짜(KST) \| 디스크 사용률 % \| DB 크기(바이트) \| 마지막 일일 백업 파일 크기(바이트)`, 읽지 못한 칸은 `?` | `run/ops/capacity.log` |
 
-- 호스트에서 부르는 스크립트(`deploy.sh` · `restore.sh` · `ops/rotate-secret.sh` · `ops/time-check.sh`)는 배포 폴더의 `run/ops/` 에, backup 컨테이너는 같은 폴더를 `/ops-log` 로 붙여 그곳에 쓴다(`compose.yml` 의 `ALERT_LOG` · `CAPACITY_LOG`). 두 기록 모두 지우지 않는다.
+- 호스트에서 부르는 스크립트(`deploy.sh` · `restore.sh` · `ops/rotate-secret.sh` · `ops/time-check.sh` · `ops/os-check.sh` · `ops/os-update.sh`)는 배포 폴더의 `run/ops/` 에, backup 컨테이너는 같은 폴더를 `/ops-log` 로 붙여 그곳에 쓴다(`compose.yml` 의 `ALERT_LOG` · `CAPACITY_LOG`). 두 기록 모두 지우지 않는다.
 - 두 파일에 웹훅 주소 · 비밀번호 · 접속 문자열을 넣지 않는다. 경보 글 속 IPv4 는 `[IP]` 로 가리고, 호스트 이름은 `ALERT_HOST` 만 쓴다 — EC2 기본 이름에 내부 IP 가 들어 있다. 기록에 실패해도 경보 발송은 그대로 한다.
 - **장애가 나면** 아래 표에 한 줄을 더한다. 감지 시각은 경보 기록에서 옮기고, 사람은 원인 · 조치만 적는다. 위 "장애별 복구" 의 목표(예: 디스크 가득 10분)와 실제 복구 시간을 비교하는 근거가 된다 — 잠정값(디스크 손상 4시간)도 여기서 고친다.
 - **연 1회** 경보 기록과 이 표를 대조한다 — 장애 경보마다 원인 · 조치 줄이 있는지, 용량 기록으로 디스크를 늘릴 때가 다가오는지(`docs/review/ops-calendar.md`).
@@ -428,6 +428,22 @@ main 푸시
 
 **예외가 끝나는 때 — EC2 에 실제 데이터가 들어간 뒤.** 그 뒤에는 이름 변경도 두 번에 나눈다. 위 셋을 본보기로 삼지 않는다. `tests/arch/migration.test.ts` 가 이름을 바꾸는 문장(`RENAME COLUMN` · `RENAME VALUE` · 표의 `RENAME TO`)이 든 마이그레이션을 위 셋으로 묶어 둔다 — 넷째가 생기면 실패하고, 운영 전인지 뒤인지를 사람이 답해야 지나간다.
 
+## 서버 OS 업데이트 (2026-12-22, 03-decisions 13-312 · 리뷰 R-264 — ISMS-P 2.10.8)
+
+컨테이너 이미지는 판 올림 PR 로 바뀌지만, 호스트 커널 · OpenSSH · 컨테이너 런타임은 **서버 OS 업데이트로만** 고쳐진다. Amazon Linux 2023 은 저장소 판이 고정돼 있어 아무것도 하지 않으면 띄운 날의 판에 머문다(`docs/review/server-os-patch-survey.md` 2절). 그래서 **확인은 서버가 매일 자동으로, 적용은 운영자가 매월 정기 점검 때 명령 하나로** 한다. AWS 도 최신 판을 운영 서버에 자동으로 바로 적용하는 방식은 권하지 않는다.
+
+| 무엇 | 어떻게 |
+|---|---|
+| 매일 확인 | 호스트의 `ops/os-check.timer`(매일 05:50 KST)가 `ops/os-check.sh` 를 부른다. `dnf check-release-update` 로 새 판을 보고, 있으면 메신저로 한 줄 — `서버 OS 새 판 · 2023.9.20261201 · 보안 n건 · 다음 정기 점검 때 적용`(머리에 `[K-ITAM · 호스트]`). 위험도 `Critical` 보안 업데이트가 있으면 끝에 `· 긴급 n` 이 붙는다. **같은 판은 다시 알리지 않는다** — 마지막으로 알린 판을 `run/ops/os-check.last` 에 둔다. 보낸 글은 알림(`--notice`)이라 경보 기록(장애 기록)에 남지 않는다 |
+| 긴급 | 글 끝에 "긴급" 이 붙으면 정기 점검을 기다리지 않고 그 주 안에 적용한다. 적용 기록은 그 달 정기 점검 줄이 그대로 읽는다 |
+| 매월 적용 | 정기 점검(03-flows 26 "서버 OS 업데이트" 줄) 때 세션 관리자로 들어가 `sudo sh /srv/ledger/ops/os-update.sh <판>`. 판을 비우면 새 판 목록만 보이고 끝난다. 스크립트가 `dnf upgrade --releasever=<판>` 을 돌리고, 끝나면 요청을 받는 벌 컨테이너에서 `npm run os:record` 로 `이전 판 → 새 판 · 성공/실패` 한 줄을 DB(`os_update_record`)에 남긴다. 이미 최신이면 같은 판으로 "성공" 이 남는다 — 그 달 확인을 한 기록이다 |
+| 재부팅 | 스크립트는 재부팅하지 않는다. 커널 등으로 재부팅이 필요하면(`needs-restarting -r`) 마지막 줄에 "재부팅이 필요합니다" 를 찍는다 — 업무 시간 밖에 `sudo reboot`. 컨테이너는 `unless-stopped` 라 다시 뜬다 |
+| 기록 실패 | 앱이 떠 있지 않거나 명령이 실패하면 "적용 기록을 남기지 못했다" 를 찍고 종료 코드 3. 그 달 정기 점검 줄은 주황 "적용 기록 없음" — 완료 기록 메모에 판을 적는다 |
+| 운영 OS | 설치처가 정한다(13-281). 위 명령은 Amazon Linux 2023 기준이다. `dnf` 가 없는 서버에서 `os-check.sh` 는 "확인 불가(dnf 없음)" 한 줄만 찍고, `os-update.sh` 는 멈춘다 — 그 OS 의 업데이트 명령(예: Ubuntu `apt-get upgrade`)으로 적용하고 정기 점검 완료 메모에 판을 적는다 |
+
+- 보안 건수 · 위험도는 `dnf updateinfo list --security`(`--sec-severity=Critical`)를 새 판으로 센다. 읽지 못하면 건수 없이 보낸다 [불확실 — 이 작업 환경에 AL2023 이 없어 명령 출력은 운영 서버에서 처음 확인한다. step-9-ec2 6-20].
+- 글에 호스트 이름 · 내부 주소 · 패키지 목록을 넣지 않는다(경보와 같은 규칙).
+
 ## 검증 환경 (한시적)
 
 운영은 단일 EC2 그대로임. 그와 별개로 **기능 확인만을 위한 임시 환경**을 둔다. 로컬에 Docker 를 세우지 않고도 마이그레이션·시드·로그인 흐름을 돌려 보기 위한 것임.
@@ -650,7 +666,7 @@ Vercel 은 이 작업 환경의 DB 에 닿을 수 없으므로 관리형 DB 가 
 | 역할 | `.env` 칸 | 쓰는 곳 | 권한 |
 |---|---|---|---|
 | 소유 | `POSTGRES_USER` · `POSTGRES_PASSWORD` | 마이그레이션(`deploy.sh` 2) · 배포 전 덤프 · 복구(`restore.sh`) · 역할 관리 | postgres 이미지의 초기 관리자. 늘 떠 있는 컨테이너는 쓰지 않는다 |
-| 앱 | `DB_APP_USER` · `DB_APP_PASSWORD` | app-blue · app-green | 일반 표 조회 · 쓰기 · 지우기. **기록 표 `asset_event` · `change_log` · `login_log` 는 INSERT · SELECT 만** — 보관 기간 정리는 정리 함수 `ledger_purge_log` 실행 권한으로만. `_prisma_migrations` 는 없음. superuser · DB 생성 · 역할 생성 없음 |
+| 앱 | `DB_APP_USER` · `DB_APP_PASSWORD` | app-blue · app-green | 일반 표 조회 · 쓰기 · 지우기. **기록 표 `asset_event` · `change_log` · `login_log` · `deploy_record`(13-304) · `os_update_record`(13-312) 는 INSERT · SELECT 만** — 보관 기간 정리는 정리 함수 `ledger_purge_log` 실행 권한으로만. `_prisma_migrations` 는 없음. superuser · DB 생성 · 역할 생성 없음 |
 | 백업 | `DB_BACKUP_USER` · `DB_BACKUP_PASSWORD` | backup(매일 덤프) | 읽기만(`pg_read_all_data` — 뒤에 생기는 표도 따로 권한 없이 읽는다) |
 
 정리 함수 `ledger_purge_log(표, 기준일)` 는 소유 역할이 만든 `SECURITY DEFINER` 함수다(마이그레이션 `20261219070000_log_purge_function`). 표 이름은 허용 목록 셋만 받고, 기준일보다 이른 줄만 지우며 `change_log` 의 `_PURGE` 줄은 남긴다. 기준일이 표의 보관 기간(로그인 이력 1년 · 자산 이력 · 변경 이력 3년)보다 최근이면 거절한다 — 앱 역할이 새어도 보관 기간 안의 기록은 지울 수 없다(보관 기간을 바꾸면 앱 상수와 함수를 함께 바꾸고, DB 시험이 둘을 맞댄다). `search_path` 를 함수 안에서 고정한다. 복구는 덤프의 권한을 되살리지 않고(`--no-acl`) 되살린 뒤 역할 권한을 다시 붙여 확인한다. 개발 · 시험 DB 는 소유 역할로 돌고, 역할 구성은 DB 시험 `tests/app/db-roles.db.test.ts` 가 같은 스크립트로 만들어 확인한다(ISMS-P 2.6.4 증적 — 역할별 권한 목록과 거절 시험).

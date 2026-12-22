@@ -575,6 +575,9 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `mustChangePassword` | 비밀번호 변경 필요 |
 | `name` | 이름 |
 | `needsCheck` | 확인 필요 수 |
+| `osFrom` | 적용 전 판 |
+| `osTo` | 적용 뒤 판 |
+| `osResult` | 적용 결과 |
 | `newlyRequired` | 새로 필수 |
 | `note` | 메모 |
 | `notifyChannels` | 메신저 발송 종류 |
@@ -710,6 +713,7 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `log_review` | `result` | `LogReviewResult` |
 | `periodic_check` | `result` | `LogReviewResult` |
 | `periodic_check` | `task` | `PeriodicCheckTask` |
+| `periodic_check` | `osResult` | `OsUpdateResult` |
 | `access_location` | `status` | `AccessLocationStatus` |
 | `access_location` | `reviewResult` | `AccessReviewResult` |
 | `app_setting` | `noticeMethod` | `AccessNoticeMethod` |
@@ -848,6 +852,9 @@ enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **�
 | `SoftwareReviewResult` | `CONDITIONAL` | 조건부 | 조건을 붙여 승인했다. 조건은 검토 문서에 둔다(주황) |
 | `SoftwareReviewResult` | `ON_HOLD` | 보류 | 도입을 보류했다(주황) |
 | `PeriodicCheckTask` | `TRAINING_REVIEW` | 교육 이수 확인 | 연 1회 — 보안 교육 이수 현황을 확인했다(2.2.4, 13-284 · 리뷰 R-238). 교육 이수 가져오기를 적용하면 올해 줄이 저절로 완료되고, 완료 때 재직자 이수 · 미이수 수를 남긴다 |
+| `PeriodicCheckTask` | `SERVER_OS_UPDATE` | 서버 OS 업데이트 | 매월 — 운영 서버 OS 새 판을 적용했거나 이미 최신인지 확인했다(2.10.8, 13-312 · 리뷰 R-264). 적용 기록(`os_update_record`)이 없는 달은 주황 "적용 기록 없음" |
+| `OsUpdateResult` | `OK` | 성공 | 서버 OS 적용 명령이 끝났다 — "이전 판 → 새 판 · 성공"(13-312) |
+| `OsUpdateResult` | `FAIL` | 실패 | 적용 명령이 실패했다 — 판은 적용하려던 판 |
 | `AccessLocationStatus` | `OK` | 정상 | 접속 지역이 그 사람의 근무지와 맞는다(03-flows 30, 13-257) |
 | `AccessLocationStatus` | `UNCONFIRMED` | 미확인 | 근무지와 다른 나라(도시 판정을 켰으면 다른 도시)에서 접속했고 아직 확인하지 않았다(주황) |
 | `AccessLocationStatus` | `UNKNOWN` | 알 수 없음 | 판정하지 않았다 — IP 위치를 찾지 못했거나(사설 대역 · IP 위치 DB 없음) 그 사람의 근무지가 비어 있다 |
