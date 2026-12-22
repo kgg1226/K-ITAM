@@ -177,6 +177,8 @@ model DeployRecord {
   restored Boolean       @default(false)
   /// 실패한 단계. 성공이면 없다
   stage    DeployStage?
+  /// 기록을 남긴 컨테이너의 앱 버전(package.json version). 성공이면 새 버전, 실패면 그대로 요청을 받는 버전. 이 칸 전의 줄은 없다
+  version  String?       @db.VarChar(32)
 
   @@index([at])
   @@map("deploy_record")
@@ -212,4 +214,19 @@ model OsUpdateRecord {
 enum OsUpdateResult {
   OK
   FAIL
+}
+
+/// 공개 버전 목록 확인 상태(03-decisions 13-315 ④ · 리뷰 R-267) — 줄은 하나(id 1). 매일 작업 release-check 가 바꿔 쓴다
+model ReleaseCheck {
+  id        Int       @id @default(1)
+  /// 마지막으로 확인한 시각(성공 · 실패 모두)
+  checkedAt DateTime  @map("checked_at")
+  /// 마지막 성공 시각
+  okAt      DateTime? @map("ok_at")
+  /// 실패가 이어진 첫 시각. 성공하면 비운다
+  failSince DateTime? @map("fail_since")
+  /// 마지막 성공 때 받은 공개 버전 목록 [{ version, publishedAt, security }] — 정식 버전만, 최대 30개
+  releases  Json      @default("[]")
+
+  @@map("release_check")
 }

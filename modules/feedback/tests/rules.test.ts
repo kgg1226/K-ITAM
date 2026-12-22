@@ -192,10 +192,10 @@ describe('제보 저장소 · 묶음(03-decisions 13-129 ~ 13-131 · 리뷰 R-55
     expect(compareVersions('v1.4.0', '1.4.0')).toBeNull()
   })
 
-  it('묶음 현황 글 — 고쳐졌으면 "판 vX.Y.Z 에서 수정됨", 이 설치본이 낮으면 "— 업데이트하십시오"', () => {
+  it('묶음 현황 글 — 고쳐졌으면 "vX.Y.Z 에서 수정됨", 이 설치본이 낮으면 "— 업데이트하십시오"', () => {
     const base = { number: 12, closed: true }
-    expect(ko.bundleStatus({ ...base, stage: '고침 v1.4.0', fixedIn: '1.4.0', updateNeeded: true })).toBe('묶음 #12 · 판 v1.4.0 에서 수정됨 — 업데이트하십시오')
-    expect(ko.bundleStatus({ ...base, stage: '고침 v1.4.0', fixedIn: '1.4.0', updateNeeded: false })).toBe('묶음 #12 · 판 v1.4.0 에서 수정됨')
+    expect(ko.bundleStatus({ ...base, stage: '고침 v1.4.0', fixedIn: '1.4.0', updateNeeded: true })).toBe('묶음 #12 · v1.4.0 에서 수정됨 — 업데이트하십시오')
+    expect(ko.bundleStatus({ ...base, stage: '고침 v1.4.0', fixedIn: '1.4.0', updateNeeded: false })).toBe('묶음 #12 · v1.4.0 에서 수정됨')
     expect(ko.bundleStatus({ number: 12, closed: false, stage: '개발 중', fixedIn: null, updateNeeded: false })).toBe('묶음 #12 · 지금 단계: 개발 중')
   })
 })
@@ -241,5 +241,15 @@ describe('옛 이름 · 옛 문구가 남지 않는다(03-decisions 13-154, 리�
     expect(left).toEqual([])
     // 앞선 이름은 라벨 정의의 renamedFrom 한 자리뿐이다
     expect(readFileSync(join(ROOT, 'tools/feedback-intake/src/intake.ts'), 'utf8').match(/from-ledger/g)).toHaveLength(1)
+  })
+})
+
+describe('버전 비교 — 업데이트 확인(core/domain/release)과 같은 결과(리뷰 R-267)', () => {
+  it('두 곳의 compareVersions 가 같은 값을 돌려준다', async () => {
+    const { compareVersions: core } = await import('@/core/domain/release')
+    const { compareVersions: here } = await import('../rules')
+    for (const [a, b] of [['0.10.0', '0.9.0'], ['1.0.0', '1.0.0'], ['0.1.0', '0.2.0'], ['v1.0.0', '1.0.0'], ['1.0', '1.0.0'], ['10000.0.0', '1.0.0']] as const) {
+      expect(here(a, b)).toBe(core(a, b))
+    }
   })
 })

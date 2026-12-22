@@ -897,3 +897,19 @@ export const adminText = {
   reasonVisPlaceholder: '예: 임직원 요청에 따라 시트 현황 공개',
   piiConfirm: (labels: string) => `개인정보(${labels})를 공개로 바꿉니다. 저장하면 다음 요청부터 해당 사용자에게 보입니다. 계속하시겠습니까?`,
 } as const
+
+/** 설치 버전 · 업데이트 확인(03-decisions 13-315 · 리뷰 R-267, 06-glossary 화면 표기 단어집 "버전"). 관리자 설정 머리 · 오늘 할 일 */
+export const releaseText = {
+  versionLine: (v: string, installed: string | null) => (installed ? `v${v} · ${installed} 설치` : `v${v}`),
+  commitTitle: (c: string) => `커밋 ${c}`,
+  rowLabel: '업데이트 확인',
+  latest: (v: string | null, at: string) => (v ? `최신 v${v} · 마지막 확인 ${at}` : `마지막 확인 ${at}`),
+  newer: (v: string) => `새 버전 v${v}`,
+  publishedTitle: (d: string) => `공개 ${d}`,
+  failing: (days: number) => `확인 실패 · ${days}일`,
+  lastOk: (at: string) => `마지막 성공 ${at}`,
+  noRun: '확인 기록 없음',
+  off: '연결 안 됨',
+  todayLabel: '보안 업데이트 미적용',
+  todaySub: (v: string, days: number) => `v${v} · 공개 뒤 ${days}일`,
+}
