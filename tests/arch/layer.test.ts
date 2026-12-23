@@ -183,6 +183,7 @@ const CORE_TABLE: Record<string, string> = {
   piAccessLog: '개인정보 접속기록(02-data-model, 03-flows 36 · 13-289 · 리뷰 R-243). 임직원 목록 · 상세(directory)와 즉시 내보내기(evidence)가 core/app/record/pi-access 로만 쓰고, 기록 묶음의 탭이 같은 창구로 읽는다',
   periodicCheckTarget: '정기 점검 대상 판정 기록(02-data-model, 13-346 · 리뷰 R-278). 매일 작업 check-targets 가 core/app/record/periodic-check 로만 쓰고, 정기 점검 줄이 같은 창구로 읽는다',
   periodicCheck: '정기 점검 기록(03-flows 26 · 리뷰 R-188). 업무가 로그인 이력 · 내보내기 · 실사에 걸쳐 core/app/record/periodic-check 만 읽고 쓴다(02-data-model — log_review 옆)',
+  cloudMap: '클라우드 네트워크 구성도 재료(03-flows 43 · 리뷰 R-294). core/app/cloud/map 만 쓰고 asset-map 모듈은 core/app/cloud/map 창구로만 읽는다',
   cloudExposure: '클라우드 자원의 외부 공개 판정(03-flows 42 · 리뷰 R-271). core/app/cloud/exposure 만 쓰고 lifecycle 모듈 · 정기 점검은 core/app/asset/public 창구로만 읽는다',
   publicCandidate: '클라우드 밖 서버의 외부 공개 후보(03-flows 42 · 리뷰 R-271). 도메인 확인(core/app/domain-check)이 올리고 core/app/asset/public 만 읽고 쓴다 — 확인 · 아님은 lifecycle 이 그 창구를 자기 트랜잭션에서 부른다',
   cloudBackup: '클라우드 자원의 마지막 백업(03-flows 40 · 리뷰 R-291). core/app/cloud 만 쓰고 lifecycle 모듈은 읽기 창구(cloudBackupOfAsset)로만 읽는다',

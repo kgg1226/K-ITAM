@@ -268,6 +268,19 @@ model CloudExposure {
   @@map("cloud_exposure")
 }
 
+/// 클라우드 네트워크 구성도(02-data-model, 03-flows 43 · 리뷰 R-294). 매일 `cloud-map` 이 VPC · 서브넷 · 서버 · 보안 그룹 · 로드 밸런서 · DB
+/// 설정을 읽어 공급자마다 한 줄로 바꿔 쓴다. 배치 · 화살표는 그릴 때 계산한다 — 여기는 그리는 데 쓰는 칸만
+model CloudMap {
+  provider    String   @id
+  collectedAt DateTime @map("collected_at")
+  /// `core/domain/cloud/map.ts` `CloudMapData`(v 1) — 쓰기 전 꼴 확인
+  map         Json
+  /// 그림에 넣지 못한 자원 — 자원 ID · 종류 · 까닭(UNSUPPORTED · NO_PLACE · DENIED)
+  unplaced    Json     @default("[]")
+
+  @@map("cloud_map")
+}
+
 /// 클라우드 밖 서버의 외부 공개 후보(02-data-model, 03-flows 42 · 리뷰 R-271). 도메인 확인이 찾은 공인 IP 를 관리 IP 와 맞춰 올린다
 model PublicCandidate {
   assetId   String    @map("asset_id") @db.Uuid
@@ -298,7 +311,7 @@ model CloudSyncRun {
   errors     Int      @default(0)
   /// CONFIG · AUTH · HTTP · NETWORK · PARSE — 응답 본문 · 주소 · 자격 · 역할 ARN 은 적지 않는다(절대 규칙 9)
   failReason String?  @map("fail_reason")
-  /// RESOURCES(자원 대조, 13-280) · BILL(청구액 수집, 13-342) · BACKUP(백업 시각 수집, 리뷰 R-291). 외부 연동 "AWS 읽기 연결" 줄이 각각의 마지막 성공을 보인다
+  /// RESOURCES(자원 대조, 13-280) · BILL(청구액 수집, 13-342) · BACKUP(백업 시각 수집, 리뷰 R-291) · EXPOSURE(외부 공개 판정, R-271) · MAP(구성도 수집, R-294). 외부 연동 "AWS 읽기 연결" 줄이 각각의 마지막 성공을 보인다
   kind       String   @default("RESOURCES")
 
   @@index([startedAt])

@@ -15,6 +15,10 @@ import { parseBackupPage, type CloudBackupItem } from '@/core/domain/cloud/backu
 import {
   parseDbInstancesPage, parseGroupsPage, parseInstancesPage, parseLoadBalancersPage, type DbInstance, type Ec2Instance, type LoadBalancer,
 } from '@/core/domain/cloud/exposure'
+import {
+  parseInternetGatewaysPage, parseMapDbPage, parseMapGroupsPage, parseMapInstancesPage, parseMapLoadBalancersPage, parseNatGatewaysPage,
+  parsePeeringsPage, parseRouteTablesPage, parseSubnetsPage, parseTargetGroupsPage, parseTargetHealth, parseVpcsPage, type MapRegionRead,
+} from '@/core/domain/cloud/map'
 
 /** 요청 한 번 — 시험이 응답을 흉내 낼 때 바꾼다. 본문 글자를 돌려주고, 2xx 가 아니면 `CloudHttpError` */
 export type CloudFetch = (req: { url: string; method: 'GET' | 'POST' | 'PUT'; headers: Record<string, string>; body?: string }) => Promise<string>
@@ -287,6 +291,57 @@ export async function listAwsExposureInputs(
   const lbs = await pages((next) => awsQuery(f, creds, region, 'elasticloadbalancing', { Action: 'DescribeLoadBalancers', Version: '2015-12-01', PageSize: '400', ...(next ? { Marker: next } : {}) }).then(parseLoadBalancersPage))
   const dbs = await pages((next) => awsQuery(f, creds, region, 'rds', { Action: 'DescribeDBInstances', Version: '2014-10-31', MaxRecords: '100', ...(next ? { Marker: next } : {}) }).then(parseDbInstancesPage))
   return { instances: instances.items, groups, loadBalancers: lbs.items, databases: dbs.items, bad: instances.bad + g.bad + lbs.bad + dbs.bad }
+}
+
+/** 대상 그룹 하나씩 대상 상태를 읽는다 — 한 리전에서 넘지 않는 대상 그룹 수 */
+const MAX_TARGET_GROUPS = 500
+
+/** 권한이 없으면(403) null — 그 종류만 "넣지 못한 자원" 으로(03-flows 43 "권한 없음") */
+async function orDenied<T>(read: () => Promise<T>): Promise<T | null> {
+  try {
+    return await read()
+  } catch (e) {
+    if (e instanceof CloudAuthError) return null
+    throw e
+  }
+}
+
+/**
+ * 한 리전의 구성도 재료(03-flows 43 · 리뷰 R-294) — 08-cloud 읽기 정책의 Describe 동작만 부른다(구조 시험 `cloud-map-readonly`).
+ * VPC · 서브넷 · 라우팅 표 · 게이트웨이 · 피어링 · 서버 · 보안 그룹은 하나라도 권한이 없으면 `CloudAuthError`(그림 없음).
+ * 로드 밸런서 · 대상 그룹 · DB 는 권한이 없으면 null(그 종류만 넣지 못한 자원)
+ */
+export async function listAwsMapInputs(f: CloudFetch, creds: Creds, region: string): Promise<MapRegionRead & { bad: number }> {
+  const v = { Version: '2016-11-15' }
+  const q = (action: string, next: string | null, extra: Record<string, string> = { MaxResults: '1000' }) =>
+    awsQuery(f, creds, region, 'ec2', { Action: action, ...v, ...extra, ...(next ? { NextToken: next } : {}) })
+  const vpcs = await pages(async (n) => parseVpcsPage(await q('DescribeVpcs', n), region))
+  const subnets = await pages(async (n) => parseSubnetsPage(await q('DescribeSubnets', n)))
+  const routeTables = await pages(async (n) => parseRouteTablesPage(await q('DescribeRouteTables', n, { MaxResults: '100' })))
+  const igws = await pages(async (n) => parseInternetGatewaysPage(await q('DescribeInternetGateways', n, { MaxResults: '1000' })))
+  const nats = await pages(async (n) => parseNatGatewaysPage(await q('DescribeNatGateways', n, { MaxResults: '1000' })))
+  const peerings = await pages(async (n) => parsePeeringsPage(await q('DescribeVpcPeeringConnections', n, { MaxResults: '1000' })))
+  const servers = await pages(async (n) => parseMapInstancesPage(await q('DescribeInstances', n)))
+  const groups = await pages(async (n) => parseMapGroupsPage(await q('DescribeSecurityGroups', n)))
+
+  const elb = (params: Record<string, string>) => awsQuery(f, creds, region, 'elasticloadbalancing', { Version: '2015-12-01', ...params })
+  const lbs = await orDenied(() => pages(async (n) => parseMapLoadBalancersPage(await elb({ Action: 'DescribeLoadBalancers', PageSize: '400', ...(n ? { Marker: n } : {}) }))))
+  const targetGroups = await orDenied(async () => {
+    const tgs = await pages(async (n) => parseTargetGroupsPage(await elb({ Action: 'DescribeTargetGroups', PageSize: '400', ...(n ? { Marker: n } : {}) })))
+    const out: { tg: (typeof tgs.items)[number]; instanceIds: string[] }[] = []
+    for (const tg of tgs.items.slice(0, MAX_TARGET_GROUPS)) {
+      const ids = tg.instanceTargets ? parseTargetHealth(await elb({ Action: 'DescribeTargetHealth', TargetGroupArn: tg.arn })) : []
+      out.push({ tg, instanceIds: ids })
+    }
+    return { items: out, bad: tgs.bad }
+  })
+  const dbs = await orDenied(() => pages(async (n) => parseMapDbPage(await awsQuery(f, creds, region, 'rds', { Action: 'DescribeDBInstances', Version: '2014-10-31', MaxRecords: '100', ...(n ? { Marker: n } : {}) }))))
+
+  const bad = [vpcs, subnets, routeTables, igws, nats, peerings, servers, groups, lbs, targetGroups, dbs].reduce((n, x) => n + (x?.bad ?? 0), 0)
+  return {
+    region, vpcs: vpcs.items, subnets: subnets.items, routeTables: routeTables.items, gateways: [...igws.items, ...nats.items], peerings: peerings.items,
+    servers: servers.items, groups: groups.items, lbs: lbs?.items ?? null, targetGroups: targetGroups?.items ?? null, dbs: dbs?.items ?? null, bad,
+  }
 }
 
 /** 청구액 수집이 넘지 않는 쪽 수 — 계정이 많은 조직도 13개월이면 몇 쪽이다 */

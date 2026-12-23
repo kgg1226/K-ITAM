@@ -47,6 +47,9 @@ export const FEATURES = [
   { id: 'feedback', group: 'OPS', uses: [], pages: [under('/feedback')], apis: [under('/api/feedback')] },
   // 업무 도구 시트 자동 반영(13-349 · 리뷰 R-293) — 운영 묶음, 연결 정보를 넣은 설치처만 쓰므로 처음 설치 때 끈다(⑦). 화면 주소는 따로 없고 api 둘
   { id: 'seat-sync', group: 'OPS', uses: [], pages: [], apis: [/^\/api\/account\/seat-sync(?:\/|$)/], installOff: true },
+  // 클라우드 네트워크 구성도(13-350 · 리뷰 R-294) — 운영 묶음, AWS 읽기 연결을 넣은 설치처만 쓰므로 처음 설치 때 끈다(⑧). 구성도 화면의 탭이라
+  // 주소가 따로 없다 — 탭 · 수집 작업을 등록(`slot.feature`)으로 거른다. 구성도 화면을 쓴다
+  { id: 'cloud-map', group: 'OPS', uses: ['network-map'], pages: [], apis: [], installOff: true },
   // 보안과 심사 — 처음 설치 때 끈다(13-339 ③). 화면 · api 주소가 따로 없다 — 예약 작업 · 외부 연동 줄 · 정기 점검 덧붙임을 등록(`slot.feature`)으로 거른다
   { id: 'training-sync', group: 'AUDIT', uses: [], pages: [], apis: [] },
   // 주요 직무자(13-301 · 리뷰 R-255) — 임직원 목록 보안 등급 칸 · 연 1회 재검토 줄 · 명단 내려받기

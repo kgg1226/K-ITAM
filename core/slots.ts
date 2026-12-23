@@ -619,6 +619,14 @@ const coreJobs: Job[] = [
     run: async () => (await import('@/core/app/cloud/exposure')).collectCloudExposure(),
   },
   {
+    name: 'cloud-map',
+    feature: 'cloud-map',
+    // 매일 06:50 — 외부 공개 판정 뒤, 그날 자원 목록의 리전마다 VPC · 서브넷 · 서버 · 보안 그룹 · 로드 밸런서 · DB 설정을 읽어 구성도 재료를
+    // 바꿔 쓴다(03-flows 43 · R-294). 기능 `cloud-map` 이 꺼져 있거나 공급자가 없으면 아무것도 하지 않는다
+    cron: '50 6 * * *',
+    run: async () => (await import('@/core/app/cloud/map')).collectCloudMap(),
+  },
+  {
     name: 'cloud-run-cleanup',
     purge: true,
     // 매일 02:00 — 대조 실행 기록 1년(05-operations "보관 기간 정리 작업"). core 의 표라 core 가 지운다
