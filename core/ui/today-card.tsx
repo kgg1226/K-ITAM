@@ -6,7 +6,7 @@ import Link from 'next/link'
  * **숫자 아래 보조 설명 한 줄은 늘 있다**(2026-11-25, 03-decisions ⑩ S-16) — 0 일 때도 무엇을 세는지 적는다.
  * 카드 전체가 그 목록으로 가는 링크다 — "목록 보기 →" 글은 두지 않는다(03-decisions 13-247, R-182).
  */
-export function TodayCard({ tone, label, count, sub, href, numWarn = false }: {
+export function TodayCard({ tone, label, count, sub, href, numWarn = false, title }: {
   tone: 'danger' | 'warn' | null
   label: string
   count: number
@@ -15,12 +15,14 @@ export function TodayCard({ tone, label, count, sub, href, numWarn = false }: {
   href: string
   /** 무채색 카드에서 **숫자만** 주황(정기 점검의 기한 지남 — 03-flows 26 "대시보드", 13-249 ⑥). 원 바탕은 그대로 */
   numWarn?: boolean
+  /** 세는 기준 — 정기 점검 원(13-326 ③ "기준은 title"). 화면 글이 아니라 title */
+  title?: string
 }) {
   // 인포그래픽형(03-decisions 13-226, 기준 그림 `mockup/dashboard-info-1210/`) — 원 안의 큰 숫자와 오른쪽의 이름 · 보조 줄. 0 은 회색 원.
   // 색은 지금처럼 급한 둘만(screens "대시보드" — 의미색은 분실 자산 · 초기화 필요)
   const look = count === 0 ? 'zero' : tone
   return (
-    <Link href={href} className={`today-card${look ? ` today-card--${look}` : ''}`} aria-label={`${label} ${count}`}>
+    <Link href={href} className={`today-card${look ? ` today-card--${look}` : ''}`} aria-label={`${label} ${count}`} title={title}>
       <strong className={numWarn && count > 0 ? 'today-card__num is-warn' : 'today-card__num'}>{count}</strong>
       <div className="today-card__text">
         <h2 className="today-card__label">{label}</h2>

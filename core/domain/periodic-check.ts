@@ -146,6 +146,17 @@ export function periodDeadline(cycle: CheckCycle, period: string): string {
   }
 }
 
+/** 기간의 첫날(한국 날짜) — "대상이 생기면 다음 기간부터"(03-decisions 13-346 ③)가 이 날과 견준다 */
+export function periodStartDay(cycle: CheckCycle, period: string): string {
+  const y = Number(period.slice(0, 4))
+  switch (cycle) {
+    case 'MONTHLY': return `${period.slice(0, 7)}-01`
+    case 'QUARTERLY': return `${y}-${pad((Number(period.slice(6)) - 1) * 3 + 1)}-01`
+    case 'HALF': return period.endsWith('H1') ? `${y}-01-01` : `${y}-07-01`
+    case 'YEARLY': return `${y}-01-01`
+  }
+}
+
 export type CheckTarget = { period: string; deadline: string; overdue: boolean }
 
 /**
@@ -188,6 +199,22 @@ export function checkTargetSince(
   return { period: now, deadline, overdue: !done.has(now) && deadline < today }
 }
 
+/**
+ * 대상이 생긴 업무의 줄(03-decisions 13-346 ③ — "대상이 생기면 다음 기간부터"). `lastAbsentDay` 는 대상이 없다고 마지막으로 본 한국 날짜.
+ * 줄의 기간이 그날 뒤에 시작하면 그대로. 아니면 그 기간은 묻지 않는다 — 분기 · 반기 · 연 1회는 지금 기간이 그날 뒤에 시작했으면 지금 기간으로 넘어가고
+ * (앞 기간의 기한 지남을 떠안지 않는다), 지금 기간 안이면 줄이 없다(null — "대상 없음" 안 "다음 기간부터"). 매월은 대상 달 하나뿐이라 null.
+ */
+export function checkTargetAfterAbsent(
+  cycle: CheckCycle, today: string, done: ReadonlySet<string>, target: CheckTarget, lastAbsentDay: string,
+): CheckTarget | null {
+  if (periodStartDay(cycle, target.period) > lastAbsentDay) return target
+  if (cycle === 'MONTHLY') return null
+  const now = currentPeriod(cycle, today)
+  if (now === target.period || periodStartDay(cycle, now) <= lastAbsentDay) return null
+  const deadline = periodDeadline(cycle, now)
+  return { period: now, deadline, overdue: !done.has(now) && deadline < today }
+}
+
 /** 화면의 대상 기간 — "2026/11" · "2026 4분기" · "2026 하반기" · "2026"(screens "정기 점검") */
 export function periodLabel(period: string): string {
   const y = period.slice(0, 4)
@@ -195,4 +222,24 @@ export function periodLabel(period: string): string {
   if (/^\d{4}-Q[1-4]$/.test(period)) return `${y} ${period.slice(6)}분기`
   if (/^\d{4}-H[12]$/.test(period)) return `${y} ${period.endsWith('H1') ? '상반기' : '하반기'}`
   return y
+}
+
+/** 대시보드 원이 세는 기한 — 기한까지 며칠 이하인 미완료 줄(03-flows 26 "대시보드", 03-decisions 13-326 ③ · 리뷰 R-278). 고정값 */
+export const CHECK_SOON_DAYS = 14
+
+/** 한국 날짜 `YYYY-MM-DD` 에 날수를 더한다 */
+function addDays(day: string, n: number): string {
+  const [y, m, d] = ymd(day)
+  const t = new Date(Date.UTC(y, m - 1, d + n))
+  return `${t.getUTCFullYear()}-${pad(t.getUTCMonth() + 1)}-${pad(t.getUTCDate())}`
+}
+
+/** 대시보드 "정기 점검 n건" 이 세는 줄인가 — 미완료이고, 기한이 지났거나 기한까지 14일 이하(13-326 ③) */
+export function isCheckDue(row: { done: unknown; overdue: boolean; deadline: string }, today: string): boolean {
+  return !row.done && (row.overdue || row.deadline <= addDays(today, CHECK_SOON_DAYS))
+}
+
+/** 구획 안 줄 순서(screens "정기 점검" 줄 순서 · 접기, 13-326) — 기한 지남 → 미완료 → 완료. 같은 무리 안은 업무 순서 그대로(안정 정렬) */
+export function checkRowRank(row: { done: unknown; overdue: boolean }): number {
+  return row.done ? 2 : row.overdue ? 0 : 1
 }

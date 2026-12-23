@@ -94,6 +94,7 @@ export async function cleanDb(): Promise<void> {
   await wipe('loginLog', () => prisma.loginLog.deleteMany())
   await wipe('logReview', () => prisma.logReview.deleteMany())
   await wipe('periodicCheck', () => prisma.periodicCheck.deleteMany())
+  await wipe('periodicCheckTarget', () => prisma.periodicCheckTarget.deleteMany())
   await wipe('piAccessLog', () => prisma.piAccessLog.deleteMany())
   await wipe('networkMapVersion', () => prisma.networkMapVersion.deleteMany())
   // 접근 통제 (단계 6) — login_log 가 기기를 물고 있으므로 그 뒤에 지운다
