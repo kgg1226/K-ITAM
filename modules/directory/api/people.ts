@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { zDay } from '@/core/http/zod'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { handler } from '@/core/http/respond'
 import {
@@ -14,6 +15,10 @@ const CreateInput = z.object({
   jobRoleId: z.string().uuid().nullable(),
   // 직책(리뷰 R-54) — 자유 입력. 40자 · 공백 처리는 service 가 본다(앞뒤 공백을 뺀 길이)
   title: z.string().max(200).nullable().optional(),
+  // 고용 형태 · 소속 업체 · 종료 예정일(03-flows 39 · 리뷰 R-254) — 업체 60자 · 임직원 금지는 service 가 본다
+  employment: z.enum(['EMPLOYEE', 'EXTERNAL']).optional(),
+  vendor: z.string().max(200).nullable().optional(),
+  endsOn: zDay.nullable().optional(),
 })
 
 export const GET = handler(async (req: Request) => {

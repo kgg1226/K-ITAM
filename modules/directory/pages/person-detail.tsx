@@ -13,7 +13,8 @@ import type { PersonDetailDto } from '../dto'
 import { orgOptions } from './org-rows'
 import { ko } from '../locales/ko'
 import { PersonAction, RegradeLine, type PersonActionKind } from './person-action'
-import { showRegradeLine } from '../rules'
+import { EXTERNAL_SOON_DAYS, showRegradeLine } from '../rules'
+import { daysRemainText } from '@/core/domain/day'
 import { assetListHref, jobRoleHref, orgHref, peopleHref, personHref, softwareListHref } from '@/core/ui/links'
 import { managedByOf } from '@/core/slots'
 import { showDate } from '@/core/ui/date'
@@ -107,6 +108,8 @@ export default async function PersonDetailPage(props: {
               {p.name}
               <span className={p.status === 'ACTIVE' ? 'tag tag--ok' : 'tag'}>{ko.personStatus[p.status]}</span>
               {p.disposed && <span className="tag">{ko.disposed}</span>}
+              {/* 외부 인력(03-flows 39 · 리뷰 R-254) — 이름 옆 무채색 "외부" */}
+              {p.employment === 'EXTERNAL' && <span className="tag tag--quiet">{ko.externalTag}</span>}
             </>
           }
           desc={
@@ -123,6 +126,19 @@ export default async function PersonDetailPage(props: {
                 ) : <span>{ko.personNoJob}</span>
               )}
               {p.email !== undefined && <span className="person__email">{p.email}</span>}
+              {/* 고용 형태 · 종료 예정(screens 임직원 상세, 리뷰 R-254) — 종료 예정은 외부 인력이고 날짜가 있을 때만. 뒤 글은 13-224 꼴:
+                  30일 안 무채색 "n일 남음" · 오늘 "오늘" · 지나면 주황 "n일 지남" */}
+              <span className="person__emp">
+                {ko.employmentLabel} {ko.employment[p.employment]}{p.employment === 'EXTERNAL' && p.vendor ? ` · ${p.vendor}` : ''}
+              </span>
+              {p.endsOn && p.endsDays !== null && (
+                <span className="person__ends">
+                  {ko.endsLabel} <span className="tnum">{showDate(p.endsOn)}</span>
+                  {p.endsDays <= EXTERNAL_SOON_DAYS && (
+                    <> {p.endsDays < 0 ? <span className="person__warn">{daysRemainText(p.endsDays)}</span> : <span className="person__soon">{daysRemainText(p.endsDays)}</span>}</>
+                  )}
+                </span>
+              )}
               {/* 근무지(screens "접속 위치", 13-257 ④) — 비면 "근무지 없음" 꼬리표. 칸이 없으면(꺼짐 · 권한 없음) 그리지 않는다 */}
               {p.workLocation !== undefined && (
                 p.workLocation

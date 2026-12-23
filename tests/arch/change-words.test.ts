@@ -219,7 +219,8 @@ describe('변경 이력의 작업명 · 대상 종류의 말 — 06-glossary 가
   })
 
   it('대상마다 다른 항목 이름 — 속성 정의의 type 은 타입이고 06-glossary 에 그 줄이 있다(리뷰 R-44)', () => {
-    expect(CHANGE_FIELD_WORDS_BY_ENTITY).toEqual({ attr_def: { type: '타입' } })
+    expect(CHANGE_FIELD_WORDS_BY_ENTITY).toEqual({ attr_def: { type: '타입' }, person: { vendor: '소속 업체' } })
+    expect(readFileSync(join(ROOT, GLOSSARY), 'utf8')).toContain('임직원(`person`)의 `vendor` 는 **소속 업체**다')
     expect(readFileSync(join(ROOT, GLOSSARY), 'utf8')).toContain('속성 정의(`attr_def`)의 `type` 은 **타입**이다')
   })
 

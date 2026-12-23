@@ -677,8 +677,10 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `country` | 국가 |
 | `city` | 도시 |
 | `workLocationId` | 근무지 |
+| `employment` | 고용 형태 |
+| `endsOn` | 종료 예정일 |
 
-**대상마다 다른 이름**(2026-12-01, 리뷰 R-44 — "화면 표기 단어집") — 속성 정의(`attr_def`)의 `type` 은 **타입**이다. 다른 대상의 `type`(소프트웨어 종류 · 알림 종류 …)은 위 표의 "종류" 그대로다. 코드는 `CHANGE_FIELD_WORDS_BY_ENTITY` 이고 이 줄과 가드가 맞댄다.
+**대상마다 다른 이름**(2026-12-01, 리뷰 R-44 — "화면 표기 단어집") — 속성 정의(`attr_def`)의 `type` 은 **타입**이다. 다른 대상의 `type`(소프트웨어 종류 · 알림 종류 …)은 위 표의 "종류" 그대로다. 임직원(`person`)의 `vendor` 는 **소속 업체**다(리뷰 R-254 — 소프트웨어의 공급사와 다름). 코드는 `CHANGE_FIELD_WORDS_BY_ENTITY` 이고 이 줄과 가드가 맞댄다.
 
 ### 보이지 않는 칸
 
@@ -725,6 +727,7 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `app_setting` | `noticeMethod` | `AccessNoticeMethod` |
 | `app_setting` | `mediaReviewCycle` | `MediaReviewCycle` |
 | `person` | `status` | `PersonStatus` |
+| `person` | `employment` | `PersonEmployment` |
 | `software` | `type` | `SoftwareType` |
 | `software` | `result` | `SoftwareReviewResult` |
 | `software_account` | `status` | `AccountStatus` |
@@ -779,6 +782,8 @@ enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **�
 | `PersonStatus` | `ACTIVE` | 재직 | 일하고 있다 |
 | `PersonStatus` | `ON_LEAVE` | 휴직 | 쉬는 중이고 돌아온다. 자산과 계정을 그대로 둔다 |
 | `PersonStatus` | `LEFT` | 퇴사 | 떠났다. 파기 전에는 최고 관리자가 사유를 적고 재직으로 되돌릴 수 있다(R-23). 파기한 뒤에는 되돌리지 않는다 |
+| `PersonEmployment` | `EMPLOYEE` | 임직원 | 회사에 고용된 사람이다(기본) |
+| `PersonEmployment` | `EXTERNAL` | 외부 인력 | 협력사 · 파견 · 용역으로 일하는 사람이다. 소속 업체 · 종료 예정일을 둘 수 있다(03-flows 39, 리뷰 R-254) |
 | `Role` | `SUPERADMIN` | 최고 관리자 | 시스템의 모든 것을 관리하는 로그인 계정이다(위 "사용자 종류"). Prisma enum 이 아니라 `user.role` 문자열 칸이고, 값의 정본은 코드의 `Role` 타입이다 |
 | `Role` | `USER` | 일반 사용자 | 아무 관리 권한도 없는 로그인 계정이다. 할 수 있는 일은 권한 그룹 · 개별 권한으로 정해진다 |
 | `ChangeAction` | `CREATE` | 생성 | 새로 만들었다 |

@@ -17,6 +17,8 @@ export { listWorkLocations } from './service'
 export type { WorkLocationDto } from './dto'
 // 배정 창의 "보안 서약 기록이 없는 사람입니다"(03-flows 34, 리뷰 R-238) — 기록 유무만. 권한은 service 가 본다
 export { listPledgelessIds } from './service'
+// 대시보드 곧 만료의 외부 인력 줄(03-flows 39, 리뷰 R-254) — `directory` 수정이 아니면 빈 목록. 권한은 service 가 본다
+export { listExternalDue } from './service'
 
 function requireRead(ctx: Ctx) {
   if (!canReadDirectory(ctx)) throw new NotFound()

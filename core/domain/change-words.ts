@@ -493,6 +493,9 @@ export const CHANGE_FIELD_WORDS: Readonly<Record<string, string>> = {
   country: '국가',
   city: '도시',
   workLocationId: '근무지',
+  // 외부 인력(03-flows 39 · 리뷰 R-254) — 소속 업체는 대상마다 다른 이름(아래)
+  employment: '고용 형태',
+  endsOn: '종료 예정일',
 }
 
 /** 기술 칸 — 표에도 한 줄에도 나오지 않는다(06-glossary "보이지 않는 칸"). 내보내기에는 그대로 들어간다 */
@@ -504,6 +507,8 @@ export const CHANGE_HIDDEN_FIELDS: ReadonlySet<string> = new Set(['_count', 'byM
  */
 export const CHANGE_FIELD_WORDS_BY_ENTITY: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   attr_def: { type: '타입' },
+  // 임직원의 `vendor` 는 소속 업체(리뷰 R-254) — 소프트웨어 · 계약의 공급사와 다르다
+  person: { vendor: '소속 업체' },
 }
 
 export function changeFieldWord(key: string, entity?: string): string {
@@ -538,6 +543,7 @@ export const CHANGE_ENUM_AXES: Readonly<Record<string, string>> = {
   'app_setting.mediaReviewCycle': 'MediaReviewCycle',
   'import_batch.status': 'ImportStatus',
   'person.status': 'PersonStatus',
+  'person.employment': 'PersonEmployment',
   'software.type': 'SoftwareType',
   // 보안 검토 기록(SW_REVIEW)의 결론(리뷰 R-239)
   'software.result': 'SoftwareReviewResult',
@@ -572,6 +578,7 @@ export const CHANGE_ENUM_WORDS: Readonly<Record<string, Readonly<Record<string, 
   },
   MediaReviewCycle: { QUARTER: '분기', HALF: '반기', YEAR: '연 1회' },
   PersonStatus: { ACTIVE: '재직', ON_LEAVE: '휴직', LEFT: '퇴사' },
+  PersonEmployment: { EMPLOYEE: '임직원', EXTERNAL: '외부 인력' },
   SoftwareType: { SAAS: 'SaaS', INTERNAL: '내부 시스템', PACKAGE: '패키지' },
   SoftwareReviewResult: { APPROVED: '승인', CONDITIONAL: '조건부', ON_HOLD: '보류' },
   AccountStatus: { ACTIVE: '활성', SUSPENDED: '비활성', RELEASED: '해제됨' },

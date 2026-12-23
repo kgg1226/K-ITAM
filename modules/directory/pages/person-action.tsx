@@ -107,6 +107,10 @@ export function PersonAction({ kind, person, orgs, roles, places = [], base, pen
   const [roleId, setRoleId] = useState(person.job?.id ?? '')
   const [placeId, setPlaceId] = useState(person.workLocation?.id ?? '')
   const showPlace = person.workLocation !== undefined
+  // 고용 형태(03-flows 39 · 리뷰 R-254) — 외부 인력이면 소속 업체 · 종료 예정일 칸
+  const [employment, setEmployment] = useState(person.employment)
+  const [vendor, setVendor] = useState(person.vendor ?? '')
+  const [endsOn, setEndsOn] = useState(person.endsOn ?? '')
   // 보안 서약(03-flows 34 "서약 입력", 리뷰 R-238) — `directory` 수정일 때만 칸이 있다. 넣으면 새 서약 줄 하나(앞 줄은 남는다)
   const showPledge = person.security !== undefined
   const [pledgeDay, setPledgeDay] = useState('')
@@ -156,6 +160,12 @@ export function PersonAction({ kind, person, orgs, roles, places = [], base, pen
     if ((person.title ?? '') !== personTitle.trim()) body.title = personTitle.trim() || null
     if (roleChanged) body.jobRoleId = roleId || null
     if (showPlace && (person.workLocation?.id ?? '') !== placeId) body.workLocationId = placeId || null
+    // 임직원으로 바꾸면 고용 형태만 — 업체 · 종료일은 서버가 비운다(03-flows 39 "저장 규칙")
+    if (employment !== person.employment) body.employment = employment
+    if (employment === 'EXTERNAL') {
+      if ((person.vendor ?? '') !== vendor.trim()) body.vendor = vendor.trim() || null
+      if ((person.endsOn ?? '') !== endsOn) body.endsOn = endsOn || null
+    }
     if (Object.keys(body).length === 1) { done(); return }
     const out = await run(`/api/directory/people/${person.id}`, 'PATCH', body)
     setConfirmRole(null)
@@ -273,6 +283,25 @@ export function PersonAction({ kind, person, orgs, roles, places = [], base, pen
                 {places.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
               </select>
             </div>
+          )}
+          <div>
+            <label htmlFor="person-edit-employment">{ko.employmentLabel}</label>
+            <select id="person-edit-employment" value={employment} onChange={(e) => setEmployment(e.target.value as typeof employment)}>
+              <option value="EMPLOYEE">{ko.employment.EMPLOYEE}</option>
+              <option value="EXTERNAL">{ko.employment.EXTERNAL}</option>
+            </select>
+          </div>
+          {employment === 'EXTERNAL' && (
+            <>
+              <div>
+                <label htmlFor="person-edit-vendor">{ko.vendorLabel}</label>
+                <input id="person-edit-vendor" value={vendor} maxLength={60} autoComplete="organization" onChange={(e) => setVendor(e.target.value)} />
+              </div>
+              <div>
+                <label htmlFor="person-edit-ends">{ko.endsLabel}</label>
+                <DateInput id="person-edit-ends" value={endsOn} onChange={setEndsOn} />
+              </div>
+            </>
           )}
           {showPledge && (
             <>

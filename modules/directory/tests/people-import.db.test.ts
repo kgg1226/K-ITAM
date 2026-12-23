@@ -110,11 +110,11 @@ describe('임직원 가져오기', () => {
     await expect(getPeopleImportPreview(admin, file([]))).rejects.toThrow(Invalid)
   })
 
-  it('예시 파일 — 열 다섯 개 · 예시 두 줄, BOM 과 CRLF', async () => {
+  it('예시 파일 — 열 다섯 개 + 선택 열 셋(리뷰 R-254) · 예시 두 줄, BOM 과 CRLF', async () => {
     const t = await getPeopleImportTemplate(admin)
     expect(t.filename).toMatch(/^임직원 가져오기 예시_\d{4}-\d{2}-\d{2}\.csv$/)
     const lines = t.body.replace(/^﻿/, '').trimEnd().split('\r\n')
     expect(lines).toHaveLength(3)
-    expect(lines[0]).toBe('"이름","이메일","조직","직책","직무"')
+    expect(lines[0]).toBe('"이름","이메일","조직","직책","직무","고용형태","소속업체","종료예정일"')
   })
 })

@@ -7,7 +7,7 @@ import {
   RETAIN_MONTHS, defaultRetainUntil, earliestRetainDay, isRetainTooEarly,
   keepEditOpen, regradeOutcome, retainUntilFrom, showRegradeLine, statusDenied,
   countSiblingDupes, findSiblingNamed, orgLabels, orgPeopleCounts, peopleFigures, orgSplit, sharePct,
-  PEOPLE_IMPORT_COLUMNS, PEOPLE_TEMPLATE_ROWS, countJudged, judgePeopleRows, orgLookup, peopleTemplateFilename, readPeopleHeader,
+  PEOPLE_IMPORT_COLUMNS, PEOPLE_IMPORT_OPTIONAL, VENDOR_MAX, nextEmployment, externalDaysLeft, externalEnded, PEOPLE_TEMPLATE_ROWS, countJudged, judgePeopleRows, orgLookup, peopleTemplateFilename, readPeopleHeader,
   TRAINING_IMPORT_COLUMNS, TRAINING_TEMPLATE_ROWS, countTraining, isThisYear, judgeTrainingRows, pledgeDayError, readDayCell, readTrainingHeader,
   securityFilterOf, trainingTemplateFilename, yearRange,
 } from './rules'
@@ -221,7 +221,7 @@ describe('임직원 목록 카드 값 (R-158)', () => {
   let seq = 0
   const person = (o: Partial<import('./dto').PersonDto>): import('./dto').PersonDto => ({
     id: `p${++seq}`, version: 1, name: `사람 ${seq}`, orgId: null, orgName: null, title: null, status: 'ACTIVE',
-    retainUntil: null, disposed: false, disposable: false, ...o,
+    retainUntil: null, employment: 'EMPLOYEE', vendor: null, endsOn: null, endsPast: false, disposed: false, disposable: false, ...o,
   })
 
   it('상태별 수 — 재직 · 휴직 · 퇴사(점 그림은 없앴다, 13-251)', () => {
@@ -290,6 +290,7 @@ describe('조직도 상세 비율 · 소속 (R-159)', () => {
 })
 
 // ── 임직원 가져오기 판정(03-flows 14-1 표, 리뷰 R-176) ──────────────
+const EMP = { employment: 'EMPLOYEE' as const, vendor: null, endsOn: null }
 describe('임직원 가져오기 — 판정 규칙', () => {
   const orgRows = [
     { id: 'o-hq', parentId: null, name: '본사' },
@@ -300,9 +301,9 @@ describe('임직원 가져오기 — 판정 규칙', () => {
   ]
   const look = {
     people: [
-      { id: 'p1', email: 'mina.kang@example.com', name: '강미나', orgId: 'o-hr', jobRoleId: 'r-hr', title: '매니저', status: 'ACTIVE' as const, version: 3 },
-      { id: 'p2', email: 'old.hand@example.com', name: '오래된', orgId: 'o-hr', jobRoleId: 'r-hr', title: null, status: 'LEFT' as const, version: 1 },
-      { id: 'p3', email: 'rest.time@example.com', name: '휴직자', orgId: 'o-hr', jobRoleId: 'r-hr', title: '선임', status: 'ON_LEAVE' as const, version: 0 },
+      { id: 'p1', email: 'mina.kang@example.com', name: '강미나', orgId: 'o-hr', jobRoleId: 'r-hr', title: '매니저', status: 'ACTIVE' as const, version: 3 , ...EMP },
+      { id: 'p2', email: 'old.hand@example.com', name: '오래된', orgId: 'o-hr', jobRoleId: 'r-hr', title: null, status: 'LEFT' as const, version: 1 , ...EMP },
+      { id: 'p3', email: 'rest.time@example.com', name: '휴직자', orgId: 'o-hr', jobRoleId: 'r-hr', title: '선임', status: 'ON_LEAVE' as const, version: 0 , ...EMP },
     ],
     orgs: orgLookup(orgRows),
     roles: new Map([['인사 담당', 'r-hr'], ['개발자', 'r-dev']]),
@@ -319,7 +320,7 @@ describe('임직원 가져오기 — 판정 규칙', () => {
 
   it('같은 이메일 없음 → 신규, 이메일은 소문자로', () => {
     const [r] = judge(['정하준', 'Hajun.Jung@Example.com', '인사팀', '', '인사 담당'])
-    expect(r).toEqual({ rowNo: 2, kind: 'NEW', email: 'hajun.jung@example.com', set: { name: '정하준', orgId: 'o-hr', jobRoleId: 'r-hr', title: null } })
+    expect(r).toEqual({ rowNo: 2, kind: 'NEW', email: 'hajun.jung@example.com', set: { name: '정하준', orgId: 'o-hr', jobRoleId: 'r-hr', title: null, ...EMP } })
   })
 
   it('같은 이메일(대소문자 무시) · 바뀐 칸 있음 → 변경, 바뀐 칸만', () => {
@@ -392,7 +393,7 @@ describe('임직원 가져오기 — 판정 규칙', () => {
   it('예시 파일 — 이름은 날짜를 붙이고, 예시 줄은 example.com 만', () => {
     expect(peopleTemplateFilename('2026-12-16')).toBe('임직원 가져오기 예시_2026-12-16.csv')
     expect(PEOPLE_TEMPLATE_ROWS).toHaveLength(2)
-    expect(PEOPLE_TEMPLATE_ROWS.every((r) => r.length === PEOPLE_IMPORT_COLUMNS.length && r[1]!.endsWith('@example.com'))).toBe(true)
+    expect(PEOPLE_TEMPLATE_ROWS.every((r) => r.length === PEOPLE_IMPORT_COLUMNS.length + PEOPLE_IMPORT_OPTIONAL.length && r[1]!.endsWith('@example.com'))).toBe(true)
   })
 })
 
@@ -459,5 +460,82 @@ describe('보안 서약 · 교육 이수(03-flows 34, 리뷰 R-238)', () => {
     expect(rows[6]).toMatchObject({ rowNo: 8, reasons: [ko.importBlank('이수일'), ko.importEmailShape] })
     // 같은 파일 안 같은 (사람, 이수일) 두 줄은 새 줄 하나, 이미 있는 줄은 새로 만들지 않는다
     expect(countTraining(rows)).toEqual({ done: 3, unknown: 1, error: 3, added: 1 })
+  })
+})
+
+// ── 외부 인력(03-flows 39 · 14-1, 리뷰 R-254) ──────────────
+describe('외부 인력 — 저장 규칙 · 종료 판정', () => {
+  const emp = { employment: 'EMPLOYEE' as const, vendor: null, endsOn: null }
+  const ext = { employment: 'EXTERNAL' as const, vendor: '예시파트너스', endsOn: '2027-01-31' }
+
+  it('외부 인력으로 바꾸면 업체 · 종료일을 받고, 앞뒤 공백을 뺀다', () => {
+    expect(nextEmployment(emp, { employment: 'EXTERNAL', vendor: '  예시파트너스 ', endsOn: '2027-01-31' })).toEqual(ext)
+  })
+  it('임직원으로 바꾸면 업체 · 종료일을 비운다', () => {
+    expect(nextEmployment(ext, { employment: 'EMPLOYEE' })).toEqual(emp)
+  })
+  it('임직원에게 업체 · 종료일을 보내면 막는다', () => {
+    expect(nextEmployment(emp, { vendor: '예시파트너스' })).toBe('notExternal')
+    expect(nextEmployment(ext, { employment: 'EMPLOYEE', endsOn: '2027-01-31' })).toBe('notExternal')
+  })
+  it('보내지 않은 칸은 그대로, 빈 값은 지운다', () => {
+    expect(nextEmployment(ext, { vendor: '' })).toEqual({ ...ext, vendor: null })
+    expect(nextEmployment(ext, {})).toEqual(ext)
+  })
+  it('업체 60자 · 실제 날짜만', () => {
+    expect(nextEmployment(ext, { vendor: '가'.repeat(VENDOR_MAX) })).not.toBeTypeOf('string')
+    expect(nextEmployment(ext, { vendor: '가'.repeat(VENDOR_MAX + 1) })).toBe('vendorLong')
+    expect(nextEmployment(ext, { endsOn: '2027-02-30' })).toBe('badDay')
+  })
+  it('종료 지남 — 오늘은 아직 지나지 않음, 퇴사자 · 임직원 · 날짜 없음은 아님', () => {
+    expect(externalDaysLeft(ext, '2027-01-01')).toBe(30)
+    expect(externalEnded({ ...ext, status: 'ACTIVE' }, '2027-01-31')).toBe(false)
+    expect(externalEnded({ ...ext, status: 'ACTIVE' }, '2027-02-01')).toBe(true)
+    expect(externalEnded({ ...ext, status: 'LEFT' }, '2027-02-01')).toBe(false)
+    expect(externalEnded({ ...ext, endsOn: null, status: 'ACTIVE' }, '2027-02-01')).toBe(false)
+    expect(externalEnded({ ...emp, status: 'ACTIVE' }, '2027-02-01')).toBe(false)
+  })
+})
+
+describe('외부 인력 — CSV 선택 열(03-flows 14-1)', () => {
+  const look = {
+    people: [
+      { id: 'p1', email: 'mina.kang@example.com', name: '강미나', orgId: 'o1', jobRoleId: 'r1', title: null, status: 'ACTIVE' as const, version: 3, employment: 'EMPLOYEE' as const, vendor: null, endsOn: null },
+      { id: 'p2', email: 'out.side@example.com', name: '외부자', orgId: 'o1', jobRoleId: 'r1', title: null, status: 'ACTIVE' as const, version: 1, employment: 'EXTERNAL' as const, vendor: '예시파트너스', endsOn: '2027-01-31' },
+    ],
+    orgs: orgLookup([{ id: 'o1', parentId: null, name: '인사팀' }]),
+    roles: new Map([['인사 담당', 'r1']]),
+  }
+  const head = readPeopleHeader(['이름', '이메일', '조직', '직책', '직무', '고용형태', '소속업체', '종료예정일'])
+  if (!('at' in head)) throw new Error('머리글')
+  const judge = (...rows: string[][]) => judgePeopleRows(head.at, rows, look)
+
+  it('선택 열이 없는 옛 파일도 받는다 — 고용 형태는 바꾸지 않는다', () => {
+    const old = readPeopleHeader(['이름', '이메일', '조직', '직책', '직무'])
+    if (!('at' in old)) throw new Error('머리글')
+    const [r] = judgePeopleRows(old.at, [['외부자', 'out.side@example.com', '인사팀', '', '인사 담당']], look)
+    expect(r!.kind).toBe('UNCHANGED')
+  })
+  it('신규 외부 인력', () => {
+    const [r] = judge(['새사람', 'new.one@example.com', '인사팀', '', '인사 담당', '외부', '예시파트너스', '2027-03-31'])
+    expect(r).toMatchObject({ kind: 'NEW', set: { employment: 'EXTERNAL', vendor: '예시파트너스', endsOn: '2027-03-31' } })
+  })
+  it('빈 칸은 그대로, 바뀐 종료일만 변경', () => {
+    const [r] = judge(['외부자', 'out.side@example.com', '인사팀', '', '인사 담당', '', '', '2027-04-30'])
+    expect(r).toEqual({ rowNo: 2, kind: 'UPDATE', personId: 'p2', version: 1, set: { endsOn: '2027-04-30' } })
+  })
+  it('임직원으로 바꾸면 업체 · 종료일을 비운다', () => {
+    const [r] = judge(['외부자', 'out.side@example.com', '인사팀', '', '인사 담당', '임직원', '', ''])
+    expect(r).toEqual({ rowNo: 2, kind: 'UPDATE', personId: 'p2', version: 1, set: { employment: 'EMPLOYEE', vendor: null, endsOn: null } })
+  })
+  it('오류 — 모르는 고용형태 · 날짜 아님 · 임직원 줄에 업체', () => {
+    const [a, b, c] = judge(
+      ['새사람', 'a@example.com', '인사팀', '', '인사 담당', '정규직', '', ''],
+      ['새사람', 'b@example.com', '인사팀', '', '인사 담당', '외부', '', '2027/03/31'],
+      ['강미나', 'mina.kang@example.com', '인사팀', '', '인사 담당', '', '예시파트너스', ''],
+    )
+    expect(a).toEqual({ rowNo: 2, kind: 'ERROR', reasons: [ko.importEmployment('정규직')] })
+    expect(b).toEqual({ rowNo: 3, kind: 'ERROR', reasons: [ko.importEndsDay('2027/03/31')] })
+    expect(c).toEqual({ rowNo: 4, kind: 'ERROR', reasons: [ko.importNotExternal] })
   })
 })

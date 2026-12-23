@@ -30,6 +30,9 @@ export default async function PeopleListPage(props: {
   const status = STATUSES.includes(q.status as PersonStatus) ? (q.status as PersonStatus) : undefined
   // "퇴사 제외"(재직 + 휴직) — 소속 인원 숫자에서 오는 목록(03-decisions 13-53)
   const current = q.status === 'CURRENT'
+  // 외부 인력 · 종료 지남(03-flows 39 · 리뷰 R-254) — 같은 상태 선택 칸의 값, 퇴사 제외
+  const external = q.status === 'EXTERNAL' ? 'ALL' as const : q.status === 'EXTERNAL_ENDED' ? 'ENDED' as const : undefined
+  const statusValue = current ? 'CURRENT' as const : external === 'ALL' ? 'EXTERNAL' as const : external === 'ENDED' ? 'EXTERNAL_ENDED' as const : status
   const showJob = canSeeField(ctx, fields.job)
 
   // 직무 이름만 — 직무 필터와 추가 칸의 직무 고르기는 `job_grade` 조회 없이도 쓴다(03-decisions 13-171 ①)
@@ -42,17 +45,17 @@ export default async function PeopleListPage(props: {
   // 보안 필터(03-flows 34 · 리뷰 R-238) — `directory` 수정일 때만 칸이 있고 값을 받는다
   const canManage = canManageDirectory(ctx)
   const security = canManage ? securityFilterOf(q.security) : undefined
-  const filtered = Boolean(status || current || orgTreeId || jobRoleId || security)
+  const filtered = Boolean(status || current || external || orgTreeId || jobRoleId || security)
   // 위 세 카드는 거르기와 무관하게 전체 임직원으로 센다(R-158) — 거르기가 없으면 같은 줄을 다시 읽지 않는다
   const [people, everyone] = await Promise.all([
-    listPeople(ctx, { status, current, orgTreeId, jobRoleId, security }),
+    listPeople(ctx, { status, current, external, orgTreeId, jobRoleId, security }),
     filtered ? listPeople(ctx) : null,
   ])
   // 개인정보 접속기록(03-flows 36, 13-289 · 리뷰 R-243) — 목록을 읽은 뒤 범위 한 줄. 실패해도 화면은 그린다
   await recordPiView(ctx, {
     kind: 'PEOPLE_LIST',
     scope: peopleScopeText({
-      status: current ? ko.personStatusCurrent : status ? common.personStatus[status] : null,
+      status: current ? ko.personStatusCurrent : external === 'ALL' ? ko.statusExternal : external === 'ENDED' ? ko.statusExternalEnded : status ? common.personStatus[status] : null,
       org: orgTreeId ? orgs.find((o) => o.id === orgTreeId)?.name : null,
       role: jobRoleId ? roles.find((r) => r.id === jobRoleId)?.name : null,
       security: security ? ko.securityFilterValues[security] : null,
@@ -64,7 +67,7 @@ export default async function PeopleListPage(props: {
   const figures = peopleFigures(everyone ?? people, { job: showJob, assets: showAssets },
     orgs.map((o) => ({ id: o.id, name: o.name, n: orgCount.get(o.id) ?? 0 })))
   // 임직원 추가(13-119) — 머리 주 단추와 추가 칸을 같은 판정으로 그린다. 권한 없이 `?new=1` 이면 칸을 그리지 않는다
-  const filterNow = { status: current ? ('CURRENT' as const) : status, orgId: orgTreeId, jobRoleId, security }
+  const filterNow = { status: statusValue, orgId: orgTreeId, jobRoleId, security }
   const adding = canManage && q.new === '1'
 
   return (
@@ -94,15 +97,17 @@ export default async function PeopleListPage(props: {
       {/* 필터 줄(13-118) — 상태 · 조직 · 직무를 고르면 곧바로 거른다("조회" 단추 없음, S-1). 720px 아래에서는 "거르기 n" 으로 접는다 */}
 
       {/* 칩 · 링크로 거르기가 바뀌면 고르기 칸을 새로 그린다 — defaultValue 는 처음 그릴 때만 읽힌다 */}
-      <FilterBar key={`${filterNow.status ?? ''}|${orgTreeId ?? ''}|${jobRoleId ?? ''}|${security ?? ''}`} label={ko.peopleTitle} picked={[current || status, orgTreeId, jobRoleId, security].filter(Boolean).length}>
+      <FilterBar key={`${filterNow.status ?? ''}|${orgTreeId ?? ''}|${jobRoleId ?? ''}|${security ?? ''}`} label={ko.peopleTitle} picked={[statusValue, orgTreeId, jobRoleId, security].filter(Boolean).length}>
         <div>
           <label htmlFor="status">{ko.colStatus}</label>
-          <select id="status" name="status" defaultValue={current ? 'CURRENT' : (status ?? '')}>
+          <select id="status" name="status" defaultValue={statusValue ?? ''}>
             <option value="">{ko.filterAll}</option>
             <option value="CURRENT">{ko.personStatusCurrent}</option>
             {STATUSES.map((s) => (
               <option key={s} value={s}>{ko.personStatus[s]}</option>
             ))}
+            <option value="EXTERNAL">{ko.statusExternal}</option>
+            <option value="EXTERNAL_ENDED">{ko.statusExternalEnded}</option>
           </select>
         </div>
         <div>
