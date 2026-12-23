@@ -754,7 +754,7 @@ id, name?, publicKey, userId, credentialID, counter, deviceType, backedUp, trans
 | createdAt · lastUsedAt? | 등록 · 마지막 로그인 |
 | revokedAt? · revokedBy? | 해제. 지우지 않는다 — 해제한 기기는 다시 쓸 수 없고, 같은 브라우저는 새로 등록한다 |
 
-### device_code — 기기 등록 코드 (2026-12-23, 03-decisions 13-348 · 리뷰 R-292)
+### device_code — 기기 등록 코드 (2026-12-23, 03-decisions 13-348 · 리뷰 R-292) · ISMS-P 2.5.3
 
 id, userId, **codeHash**(SHA-256, 유니크), expiresAt(발급 + 15분), usedAt?, createdBy, createdAt
 
