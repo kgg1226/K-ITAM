@@ -141,6 +141,7 @@ export const common = {
       'key-roles': '주요 직무자',
       'recovery-plan': '핵심 자산 복구 계획',
       'public-servers': '외부 공개 서버',
+      'cloud-map': '클라우드 구성도',
     } as Record<string, string>,
     /** 체크박스의 title — 그 기능이 무엇을 하는지 한 줄 */
     desc: {
@@ -154,6 +155,7 @@ export const common = {
       'key-roles': '임직원 목록 보안 등급 필터 · 연 1회 주요 직무자 재검토 줄 · 명단 다운로드',
       'recovery-plan': '가용성 3 자산의 복구 목표 · 담당 · 시험 기록 · 복구 계획 내보내기 · 연 1회 재해 복구 시험 줄',
       'public-servers': '클라우드 서버의 외부 공개 자동 판정 · 클라우드 밖 공개 후보 · 분기 공개 서버 점검 줄',
+      'cloud-map': 'AWS 읽기 연결로 VPC · 서브넷 · 서버 배치를 매일 읽어 네트워크 구성도 클라우드 탭에 그림 · 처음 설치 때 꺼짐',
     } as Record<string, string>,
     /** 보관 기간 정리 작업이 있는 기능 — 확인 창 안내 줄의 title(13-345 ②) */
     purge: { 'monthly-export': '월간 묶음 5년 뒤 삭제', feedback: '닫힌 의견 3년 뒤 삭제' } as Record<string, string>,

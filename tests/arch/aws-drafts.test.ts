@@ -19,7 +19,10 @@ const POLICIES = ['instance-role-policy.json', 'instance-role-route53.json', 'in
 /** 자원 단위 권한을 받지 않아 자원 `*` 를 쓸 수밖에 없는 동작 — README "정해 둔 것" */
 const STAR_OK = ['ecr:GetAuthorizationToken', 'route53:ListHostedZonesByName', 'route53:GetChange', 'ssm:GetCommandInvocation', 'ce:GetCostAndUsage', 'organizations:ListAccounts', 'backup:ListProtectedResources',
   // 외부 공개 판정(08-cloud · R-271) — Describe 동작은 자원 단위 권한을 받지 않는다(AWS 서비스 인가 참조)
-  'ec2:DescribeInstances', 'ec2:DescribeSecurityGroups', 'elasticloadbalancing:DescribeLoadBalancers', 'rds:DescribeDBInstances']
+  'ec2:DescribeInstances', 'ec2:DescribeSecurityGroups', 'elasticloadbalancing:DescribeLoadBalancers', 'rds:DescribeDBInstances',
+  // 클라우드 네트워크 구성도(08-cloud 출처 13 · 14, R-294) — VPC 안내서 목록 정책 예시 · 서비스 권한 안내서에서 자원 종류가 없는 읽기 동작
+  'ec2:DescribeVpcs', 'ec2:DescribeSubnets', 'ec2:DescribeRouteTables', 'ec2:DescribeInternetGateways', 'ec2:DescribeNatGateways',
+  'ec2:DescribeVpcPeeringConnections', 'elasticloadbalancing:DescribeTargetGroups', 'elasticloadbalancing:DescribeTargetHealth']
 
 describe('AWS 초안 — deploy/aws (08-cloud, 13-333 · 리뷰 R-281)', () => {
   it('기본 다섯 · 조건부 둘 · README 가 있고 모두 JSON 으로 읽힌다', () => {
@@ -79,8 +82,10 @@ describe('AWS 초안 — deploy/aws (08-cloud, 13-333 · 리뷰 R-281)', () => {
 
   it('클라우드 읽기 정책 — 목록 읽기 · 청구액 읽기 · 계정 이름 읽기 셋뿐(13-342 · 리뷰 R-288)', () => {
     expect(actions('cloud-read-policy.json').sort()).toEqual([
-      'backup:ListProtectedResources', 'ce:GetCostAndUsage', 'ec2:DescribeInstances', 'ec2:DescribeSecurityGroups',
-      'elasticloadbalancing:DescribeLoadBalancers', 'organizations:ListAccounts', 'rds:DescribeDBInstances', 'resource-explorer-2:ListResources',
+      'backup:ListProtectedResources', 'ce:GetCostAndUsage', 'ec2:DescribeInstances', 'ec2:DescribeInternetGateways', 'ec2:DescribeNatGateways',
+      'ec2:DescribeRouteTables', 'ec2:DescribeSecurityGroups', 'ec2:DescribeSubnets', 'ec2:DescribeVpcPeeringConnections', 'ec2:DescribeVpcs',
+      'elasticloadbalancing:DescribeLoadBalancers', 'elasticloadbalancing:DescribeTargetGroups', 'elasticloadbalancing:DescribeTargetHealth',
+      'organizations:ListAccounts', 'rds:DescribeDBInstances', 'resource-explorer-2:ListResources',
     ])
   })
 
