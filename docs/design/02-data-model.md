@@ -62,7 +62,7 @@ OS 세 칸과 `model` 을 `attrs` 에 넣지 않고 고정 칸으로 둔 이유�
 |---|---|---|
 | id | uuid | PK |
 | assetId | uuid | asset.id |
-| type | string | ASSIGN / RETURN / WIPE_DONE / DISPOSE / LOST_REPORT / LOAN_EXTEND(13-255) / CARRY_OUT · CARRY_IN · CARRY_EXTEND(13-256) 등 |
+| type | string | ASSIGN / RETURN / WIPE_DONE / DISPOSE / LOST_REPORT / LOAN_EXTEND(13-255) / CARRY_OUT · CARRY_IN · CARRY_EXTEND(13-256) / RECOVERY_PLAN · RECOVERY_TEST(13-302) 등 |
 | before / after | jsonb | 변경 전후 전체 |
 | actorId | string? | 수행자 |
 | occurredAt | datetime | 트랜잭션 시작 시각이다(`CURRENT_TIMESTAMP`). 한 트랜잭션의 이벤트는 같은 값을 갖는다 |
@@ -844,16 +844,43 @@ id, **key**(유일), contentType, size, bytes, createdAt
 
 `core` 의 표다. **수정 · 삭제하지 않는다 — DB 권한으로 막는다**(13-268, `login_log` 와 같다). 보관 1년, 정리 함수 `ledger_purge_log` 로만 지운다. 색인 `(at)` · `(userId, kind, at)`(10분 안 다시 열기 판정). 규칙은 03-flows 36.
 
+### recovery_plan — 핵심 자산 복구 계획 · ISMS-P 2.12.1 (2026-12-23, 03-decisions 13-302 · 리뷰 R-256)
+
+| 칸 | 비고 |
+|---|---|
+| assetId | `asset.id`, **PK** — 자산당 한 줄. 처음 저장할 때 만든다 |
+| rto | 복구 목표 시간 `H4`(4시간) · `D1`(1일) · `D3`(3일) · `W1`(1주). 저장할 때 필수 |
+| rpo? | 데이터 손실 허용 `H1` · `D1` · `W1` · `NONE`(해당 없음). 비어도 된다 |
+| alternative? | 대체 수단 한 줄 200자 |
+| ownerId? | 복구 담당 `person.id`. 비면 자산 관리 책임자(`asset.managerId`)를 보인다 — 따라가게 저장하지 않는다 |
+| attachmentId? | 절차 문서 — 같은 자산의 `attachment.id`. 첨부를 지우면 비운다(`SetNull`) |
+| version | 낙관적 잠금 |
+| updatedBy · updatedAt | 마지막 저장 |
+
+### recovery_test — 핵심 자산 복구 시험 기록 · ISMS-P 2.12.2 (2026-12-23, 03-decisions 13-302 · 리뷰 R-256)
+
+| 칸 | 비고 |
+|---|---|
+| id | uuid |
+| assetId | `asset.id` |
+| testedOn | 시험일(한국 날짜). 미래 날짜는 받지 않는다 |
+| minutes | 복구에 걸린 시간(분, 0 ~ 72시간 50분, 10분 단위) |
+| note? | 개선 사항 200자. 걸린 시간이 그때의 복구 목표 시간을 넘으면 필수 |
+| createdBy | 기록한 로그인 계정(`user.id`) |
+| createdAt | 기록 시각 |
+
+두 표 모두 lifecycle 의 표다(`asset` 옆, 자산과 같은 자리). 핵심 자산(가용성 3 · 폐기 아님)인지는 저장하지 않고 자산 점수에서 읽는다(보안 등급을 저장하지 않는 7-2 와 같은 원칙). 목표 안 · 밖도 저장하지 않고 `minutes` 와 지금의 `rto` 로 계산한다. 시험 기록은 고치거나 지우지 않는다. 자산 이력 `RECOVERY_PLAN` · `RECOVERY_TEST` 와 같은 트랜잭션(03-flows 40). 자산을 지우는 길은 없다(폐기는 자산을 남긴다) — 두 표도 남는다.
+
 ### periodic_check — 정기 점검 기록 · ISMS-P 2.9.3 · 2.10.2 · 2.5.5 · 2.1.3 (2026-12-17, 03-decisions 13-249 · 리뷰 R-188)
 
 | 칸 | 비고 |
 |---|---|
 | id | uuid |
-| task | `MONTHLY_EXPORT` · `RESTORE_REHEARSAL` · `CLOUD_REVIEW` · `ASSET_AUDIT` · `PERMISSION_REVIEW` · `SECRET_ROTATION` · `NETWORK_MAP_REVIEW`(13-253) · `REMOVABLE_MEDIA_REVIEW`(13-255) · `ACCOUNT_REVIEW`(13-259) · `CARRY_REVIEW`(13-256) · `OPS_ACCESS_REVIEW`(13-274) · `TRAINING_REVIEW`(13-284) · `SOFTWARE_REVIEW`(13-285) · `SERVER_OS_UPDATE`(13-312) · `KEY_ROLE_REVIEW`(13-301)(로그 점검은 `log_review`) |
+| task | `MONTHLY_EXPORT` · `RESTORE_REHEARSAL` · `CLOUD_REVIEW` · `ASSET_AUDIT` · `PERMISSION_REVIEW` · `SECRET_ROTATION` · `NETWORK_MAP_REVIEW`(13-253) · `REMOVABLE_MEDIA_REVIEW`(13-255) · `ACCOUNT_REVIEW`(13-259) · `CARRY_REVIEW`(13-256) · `OPS_ACCESS_REVIEW`(13-274) · `TRAINING_REVIEW`(13-284) · `SOFTWARE_REVIEW`(13-285) · `SERVER_OS_UPDATE`(13-312) · `KEY_ROLE_REVIEW`(13-301) · `DR_TEST`(13-302)(로그 점검은 `log_review`) |
 | period | `YYYY-MM` · `YYYY-Qn` · `YYYY-Hn`(반기, 13-255) · `YYYY`(업무 주기에 맞는 꼴). **(task, period) 유일** |
 | result | `OK` · `ISSUE` |
 | memo? | 500자까지. `ISSUE` 이면 비울 수 없다 |
-| counts? | `ACCOUNT_REVIEW`(13-259) — 저장 시점 `{accounts, adminOnly, needsCheck}` 숫자 셋, `TRAINING_REVIEW`(13-284) — 저장 시점 재직자의 올해 `{completed, missing}` 숫자 둘, `SOFTWARE_REVIEW`(13-285) — 저장 시점 `{software, noReview, conditional}` 숫자 셋, `KEY_ROLE_REVIEW`(13-301 · 리뷰 R-255) — 저장 시점 주요 직무자(1등급 직무의 재직 · 휴직자) 수 · 1등급 직무 수 `{people, roles}` 숫자 둘(json). 다른 업무는 비운다 |
+| counts? | `ACCOUNT_REVIEW`(13-259) — 저장 시점 `{accounts, adminOnly, needsCheck}` 숫자 셋, `TRAINING_REVIEW`(13-284) — 저장 시점 재직자의 올해 `{completed, missing}` 숫자 둘, `SOFTWARE_REVIEW`(13-285) — 저장 시점 `{software, noReview, conditional}` 숫자 셋, `KEY_ROLE_REVIEW`(13-301 · 리뷰 R-255) — 저장 시점 주요 직무자(1등급 직무의 재직 · 휴직자) 수 · 1등급 직무 수 `{people, roles}` 숫자 둘, `DR_TEST`(13-302 · 리뷰 R-256) — 저장 시점 핵심 자산 · 복구 계획 없음 · 시험 기록 없음 · 시험 1년 지남 · 목표 밖 수 `{core, none, untested, stale, over}` 숫자 다섯(json). 다른 업무는 비운다 |
 | checkedBy | 저장한 로그인 계정(`user.id`). 외래 키 없음 — `log_review.reviewedBy` 와 같은 까닭 |
 | checkedAt | 저장 시각 |
 
