@@ -61,6 +61,9 @@ export async function cleanDb(): Promise<void> {
   // 클라우드 목록 대조(리뷰 R-233) — 목록에 없음은 자산을 물고 있으므로 자산보다 먼저
   await wipe('cloudMissing', () => prisma.cloudMissing.deleteMany())
   await wipe('cloudSyncRun', () => prisma.cloudSyncRun.deleteMany())
+  await wipe('cloudBill', () => prisma.cloudBill.deleteMany())
+  await wipe('cloudAccount', () => prisma.cloudAccount.deleteMany())
+  await wipe('cloudCredential', () => prisma.cloudCredential.deleteMany())
   await wipe('cloudResource', () => prisma.cloudResource.deleteMany())
   await wipe('assetEvent', () => prisma.assetEvent.deleteMany())
   await wipe('asset', () => prisma.asset.deleteMany())
@@ -91,6 +94,7 @@ export async function cleanDb(): Promise<void> {
   await wipe('loginLog', () => prisma.loginLog.deleteMany())
   await wipe('logReview', () => prisma.logReview.deleteMany())
   await wipe('periodicCheck', () => prisma.periodicCheck.deleteMany())
+  await wipe('piAccessLog', () => prisma.piAccessLog.deleteMany())
   await wipe('networkMapVersion', () => prisma.networkMapVersion.deleteMany())
   // 접근 통제 (단계 6) — login_log 가 기기를 물고 있으므로 그 뒤에 지운다
   await wipe('deviceCookie', () => prisma.deviceCookie.deleteMany())

@@ -1,7 +1,8 @@
 import { MAX_LEVEL, type Area, type Ctx, type Level } from './ctx'
 import type { NotifyKind } from '../notify/kinds'
 import type { FieldSpec } from './visibility'
-import { CHECK_TASKS, type CheckTask } from '../periodic-check'
+import { CHECK_FEATURE, CHECK_TASKS, type CheckTask } from '../periodic-check'
+import { isFeatureOn } from '../features'
 
 // 권한 기준은 docs/design/07-permissions.md 의 "권한 항목과 단계" · "동작이 어느 항목을 따르나" 표다.
 // **역할(role) · 실제 권한(perms) · 공개 범위(visibility) · IP 제한 대상(ipRestricted) 은 이 파일에서만 읽는다**
@@ -217,7 +218,15 @@ export const canReadAccessNotice = (ctx: Ctx) => isSuperadmin(ctx) || canSeeLogi
  * 정기 점검 줄 하나를 보고 기록할 수 있는가 — 조회와 저장이 같은 판정이다. 로그 점검은 로그인 이력 조회, 월간 내보내기 확인은
  * `export` 조회, 교육 이수 확인은 `directory` 수정, 도입 소프트웨어 재검토는 `software` 수정, 나머지는 최고 관리자.
  */
-export const canCheckTask = (ctx: Ctx, task: CheckTask) =>
+export const canCheckTask = (ctx: Ctx, task: CheckTask) => checkFeatureOn(ctx, task) && canCheckTaskRole(ctx, task)
+
+/** 그 업무가 속한 기능이 켜져 있는가(03-flows 37 — 꺼진 기능의 점검 줄은 숨는다) */
+const checkFeatureOn = (ctx: Ctx, task: CheckTask) => {
+  const f = CHECK_FEATURE[task]
+  return !f || isFeatureOn(ctx.features, f)
+}
+
+const canCheckTaskRole = (ctx: Ctx, task: CheckTask) =>
   task === 'LOG_REVIEW' ? canSeeLoginLog(ctx) : task === 'MONTHLY_EXPORT' ? canReadExports(ctx)
     // 교육 이수 확인(13-284 · 리뷰 R-238) — 이수 명단을 가져오는 사람(`directory` 수정)이 완료한다(03-flows 34)
     : task === 'TRAINING_REVIEW' ? canManageDirectory(ctx)

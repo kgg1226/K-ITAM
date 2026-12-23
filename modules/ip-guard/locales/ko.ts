@@ -209,7 +209,7 @@ export const ko = {
   blockSeeLog: '로그인 이력 보기',
   blockNat: '사무실이 공인 IP 하나를 나눠 쓰면 사무실 전체가 함께 막힙니다. 이 화면에 못 들어오면 서버에서 npm run ip-block:release -- <IP> 로 풉니다.',
   // ── 로그 점검(03-flows 25, 03-decisions 13-241, 리뷰 R-177) — 로그인 이력 상단 한 줄. 창의 말은 core 의 common(정기 점검 탭과 같은 창)
-  reviewTitle: '로그인 이력 · 변경 이력 점검',
+  reviewTitle: '로그인 이력 · 변경 이력 · 개인정보 접속기록 점검',
   reviewMonth: (n: number) => `${n}월분 점검`,
   reviewOpen: '점검 기록 남기기',
   reviewDialogTitle: (n: number) => `${n}월분 점검 기록`,

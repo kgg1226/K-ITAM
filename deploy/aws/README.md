@@ -13,10 +13,11 @@
 | `instance-role-policy.json` | 2-1 | 인스턴스 역할의 인라인 정책. 관리형 정책 `AmazonSSMManagedInstanceCore` 는 따로 붙인다 | "IAM" 표 첫 줄 |
 | `instance-role-route53.json` | 2-1 | **`ACME_DNS_PROVIDER=route53` 인 설치처만** 같은 역할에 둘째 인라인 정책으로 | "IAM" 표 첫 줄 · 06-tech-choices "인증서 발급 도구" |
 | `instance-role-cloud.json` | 2-1 | **`CLOUD_PROVIDER=aws` 이고 다른 계정을 읽는 설치처만**. 같은 계정이면 이 파일 대신 관리형 정책 `AWSResourceExplorerReadOnlyAccess` 를 붙인다 | "IAM" 표 첫 줄(13-280) |
+| `cloud-read-policy.json` | 2-1 | **`CLOUD_PROVIDER=aws` 인 설치처만**(리뷰 R-288). 자원 목록 · 청구액 · 계정 이름 읽기 셋. ① AWS 밖 설치처 — 읽기 전용 IAM 사용자를 만들어 이 정책만 붙이고 접근 키를 관리자 설정 › 외부 연동 "AWS 읽기 연결" 에 넣는다 ② 같은 계정의 인스턴스 역할 — `AWSResourceExplorerReadOnlyAccess` 대신 이 정책을 붙인다 ③ 다른 계정 — 그 계정의 읽기 전용 역할(`<CLOUD_READ_ROLE>`)에 붙인다. 청구액은 **관리 계정**이면 조직 전체, 멤버 계정이면 그 계정만 나온다. Cost Explorer 는 관리 계정에서 한 번 켜야 한다(켠 뒤 최대 24시간) | "IAM" 예외 하나(13-342) |
 | `deploy-role-trust.json` | 2-2 | 배포 역할 → 신뢰 관계 편집 | "IAM" 표 둘째 줄 |
 | `deploy-role-policy.json` | 2-2 | 배포 역할의 인라인 정책 | "IAM" 표 둘째 줄 |
 
-기본 다섯 파일(수명 규칙 둘 · 인스턴스 역할 · 배포 역할 정책 · 신뢰 조건)은 모든 설치처가 쓴다. 조건이 붙은 두 파일(route53 · cloud)은 그 기능을 켠 설치처만 쓴다 — 08-cloud 가 조건 줄로 따로 적은 것을 파일로도 떼어 두었다.
+기본 다섯 파일(수명 규칙 둘 · 인스턴스 역할 · 배포 역할 정책 · 신뢰 조건)은 모든 설치처가 쓴다. 조건이 붙은 세 파일(route53 · cloud · cloud-read)은 그 기능을 켠 설치처만 쓴다 — 08-cloud 가 조건 줄로 따로 적은 것을 파일로도 떼어 두었다.
 
 ## 자리표시
 

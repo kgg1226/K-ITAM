@@ -7,6 +7,7 @@ import { fields } from './visibility'
 // 여기에는 계정 관리와 공용계정 화면만 둔다. navs 는 화면을 만들 때 켠다.
 export const slot: Slot = {
   id: 'account',
+  feature: 'account',
   layer: 1,
   // 이 모듈이 가진 정보의 공개 범위(07-permissions, 단계 U-4)
   visibility: Object.values(fields),

@@ -28,6 +28,8 @@ const CreateInput = z.object({
   planBySoftware: z.record(zUuid, zUuid).optional(),
   // 갱신 — 앞 계약(03-decisions 13-166, 리뷰 R-72). 같은 대상 · 고리 없음은 service 가 본다(409)
   previousId: zUuid.nullable().optional(),
+  // 연동 계정(03-flows 38 · 13-344 · 리뷰 R-288) — AWS 계정 ID 12자리. 월 단위만 · 한 계정은 한 계약에만은 service 가 본다
+  cloudAccountId: z.string().regex(/^[0-9]{12}$/).nullable().optional(),
 })
 
 const Query = z.object({

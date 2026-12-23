@@ -10,7 +10,7 @@ import { canCheckTask, canSeePeriodicChecks } from '@/core/domain/auth/policy'
 import { Conflict, Invalid, NotFound } from '@/core/domain/errors'
 import { kstToday } from '@/core/domain/day'
 import {
-  CHECK_TASKS, checkCycleOf, checkMemoError, checkTarget, isStoredCheckTask, periodLabel, previousPeriod, currentPeriod,
+  CHECK_FEATURE, CHECK_TASKS, checkCycleOf, checkTargetSince, checkMemoError, checkTarget, isStoredCheckTask, periodLabel, previousPeriod, currentPeriod,
   type CheckCycle, type CheckResult, type CheckTask, type MediaReviewCycle, type StoredCheckTask,
 } from '@/core/domain/periodic-check'
 import { common } from '@/core/locales/ko'
@@ -18,6 +18,7 @@ import { prisma } from '@/core/infra/db'
 import { actorNameLabeler } from '@/core/app/account/names'
 import { writeChangeLog } from '@/core/app/record/change-log'
 import { latestOsUpdateFor, type OsUpdateRow } from '@/core/app/record/os-update'
+import { featureOnSince } from '@/core/app/settings/features'
 import { runCheckCounts, type CheckCounts, type CountedCheck } from '@/core/slots'
 
 /** 정기 점검 줄 하나 — 화면으로 보내는 값(절대 규칙 2). 메모는 싣지 않는다 — 변경 이력 · 내보내기에 남는다 */
@@ -121,18 +122,22 @@ export async function listPeriodicChecks(ctx: Ctx, now: Date = new Date()): Prom
   const done = await doneOf(tasks, today, media)
   const name = await actorNameLabeler([...done.values()].flat().map((d) => d.by))
   const osRows = await osUpdatesOf(tasks, today, done)
-  const rows = tasks.map((task): PeriodicCheckRowDto => {
+  // 기능을 다시 켠 업무는 꺼져 있던 동안 끝난 기간을 묻지 않는다(03-flows 37 "켜기")
+  const since = await featureOnSince([...new Set(tasks.flatMap((t) => CHECK_FEATURE[t] ?? []))])
+  const rows = tasks.flatMap((task): PeriodicCheckRowDto[] => {
     const cycle = checkCycleOf(task, media)
     const mine = done.get(task) ?? []
-    const target = checkTarget(cycle, today, new Set(mine.map((d) => d.period)))
+    const f = CHECK_FEATURE[task]
+    const target = checkTargetSince(cycle, today, new Set(mine.map((d) => d.period)), f ? since.get(f) ?? null : null)
+    if (!target) return []
     const hit = mine.find((d) => d.period === target.period)
     const os = task === 'SERVER_OS_UPDATE' ? osRows.get(target.period) ?? null : null
-    return {
+    return [{
       task, cycle, period: target.period, periodLabel: periodLabel(target.period), deadline: target.deadline, overdue: target.overdue,
       done: hit ? { day: kstToday(hit.at), checker: name(hit.by), result: hit.result } : null,
       counts: hit ? countsOf(task, hit.counts) : null,
       osUpdate: os ? { from: os.from, to: os.to, ok: os.result === 'OK' } : null,
-    }
+    }]
   })
   return { rows }
 }
@@ -166,8 +171,10 @@ export async function createPeriodicCheck(
       const done = await tx.periodicCheck.findMany({
         where: { task, period: { in: periodsToRead(cycle, today) } }, select: { period: true },
       })
-      const target = checkTarget(cycle, today, new Set(done.map((d) => d.period)))
-      if (target.period !== input.period || done.some((d) => d.period === target.period)) throw new Conflict(common.reviewDone)
+      const f = CHECK_FEATURE[task]
+      const since = f ? (await featureOnSince([f])).get(f) ?? null : null
+      const target = checkTargetSince(cycle, today, new Set(done.map((d) => d.period)), since)
+      if (!target || target.period !== input.period || done.some((d) => d.period === target.period)) throw new Conflict(common.reviewDone)
       const counts = await runCheckCounts(task, tx)
       // 서버 OS 업데이트(13-312 · 리뷰 R-264) — 그 달 적용 기록을 완료 기록과 함께 남긴다(없으면 null). 완료는 막지 않는다
       const os = task === 'SERVER_OS_UPDATE' ? await latestOsUpdateFor(target.period, tx) : undefined

@@ -6,6 +6,8 @@ import { canWritePurchase, fields } from './visibility'
 // 소프트웨어 현황 화면은 좌석과 비용을 함께 보여주는 조합 화면이므로 이 모듈이 소유한다.
 export const slot: Slot = {
   id: 'cost',
+  // 비용 · 계약 · 소프트웨어 화면이 함께 있는 모듈 — 모두 기본 묶음이라 모듈 기본값 하나로 둔다
+  feature: 'cost',
   layer: 2,
   // 이 모듈이 가진 정보의 공개 범위(07-permissions, 단계 U-4)
   visibility: Object.values(fields),
@@ -41,6 +43,8 @@ export const slot: Slot = {
   // 소비자물가 수집(05-operations "소비자물가 수집", 03-decisions 13-189, 리뷰 R-101) — 매월 20일 11:00. 키가 없으면 아무것도 하지 않는다
   jobs: [
     { name: 'cpi-collect', cron: '0 11 20 * *', run: async () => (await import('./service')).runCpiCollect() },
+    // 클라우드 사용료 수집 · 반영(03-flows 38 · 리뷰 R-288) — 매일 05:20(새벽, 03-flows 38). 연동하지 않은 설치처는 아무것도 하지 않는다
+    { name: 'cloud-bill', cron: '20 5 * * *', run: async () => { await (await import('./service')).runCloudBill() } },
   ],
   // 자산을 만든 같은 트랜잭션에서 등록 칸의 취득일을 개별 취득일로 쓴다(04-architecture `onCreate`, 03-decisions 13-198). service 를 정적으로 들이지 않는다
   onCreate: { asset: async () => (await import('./hooks')).onAssetCreate },

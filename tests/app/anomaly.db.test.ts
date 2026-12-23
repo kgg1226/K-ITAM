@@ -108,7 +108,7 @@ describe('권한 상승(PRIVILEGE_RAISED)', () => {
 
 describe('가림 해제 내보내기(UNMASKED_EXPORT)', () => {
   it('가림을 끈 즉시 내보내기는 알린다 — 누르면 그 변경 이력 줄', async () => {
-    await createInstantExport(admin, { targets: ['accounts'], mask: false })
+    await createInstantExport(admin, { targets: ['accounts'], mask: false, reason: 'AUDIT' })
     const [n, ...rest] = await logs('UNMASKED_EXPORT')
     expect(rest).toEqual([])
     const row = await prisma.changeLog.findFirstOrThrow({ where: { type: 'EXPORT_GENERATED' }, select: { id: true } })

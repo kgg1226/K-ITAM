@@ -607,3 +607,11 @@ export function countTraining(rows: readonly JudgedTrainingRow[]): { done: numbe
   const added = new Set(done.filter((r) => !r.exists).map((r) => `${r.personId}|${r.day}`)).size
   return { done: done.length, unknown: rows.filter((r) => r.kind === 'UNKNOWN').length, error: rows.filter((r) => r.kind === 'ERROR').length, added }
 }
+
+/**
+ * 임직원 목록 열람의 범위 글(03-flows 36 "목록 열람", 리뷰 R-243) — 걸린 필터를 화면의 말로 " · " 로 잇는다. 이름 · 이메일은 없다.
+ * 아무 필터도 없으면 빈 글 — 기록 창구가 "전체" 로 적는다.
+ */
+export function peopleScopeText(f: { status?: string | null; org?: string | null; role?: string | null; security?: string | null }): string {
+  return [f.status, f.org, f.role, f.security].filter((x): x is string => Boolean(x && x.trim())).join(' · ')
+}

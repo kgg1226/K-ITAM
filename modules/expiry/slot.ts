@@ -5,6 +5,7 @@ import { SYSTEM_CTX } from '@/core/domain/auth/ctx'
 // 자기 테이블이 없다. 날마다 한 번 모아 알림을 남기는 것이 전부다.
 export const slot: Slot = {
   id: 'expiry',
+  feature: 'renewal',
   layer: 3,
   // 오늘 할 일 — 30일 안에 만료(screens.md "대시보드", 단계 U-7). 계약은 비용 권한이 있을 때만 센다
   panels: [

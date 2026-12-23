@@ -6,7 +6,7 @@ import { prisma } from '@/core/infra/db'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { canReadChangeLog } from '@/core/domain/auth/policy'
 import { Forbidden, Invalid } from '@/core/domain/errors'
-import { DEPLOY_ACTOR, SEED_ACTOR, actorLabeler, actorPersonIds } from '@/core/app/account/names'
+import { COLLECT_ACTOR, DEPLOY_ACTOR, SEED_ACTOR, actorLabeler, actorPersonIds } from '@/core/app/account/names'
 import { kstDayRange, kstDayStart, kstStamp, kstToday, shiftDayYears } from '@/core/domain/day'
 import { changeEntityWord, changeTypeDetail, changeTypeWord } from '@/core/domain/change-words'
 import { viewChange, type ChangeItem, type ChangeSummary } from '@/core/domain/change-diff'
@@ -31,6 +31,8 @@ export type ChangeLogInput = {
 export const SEED_SOURCE = 'seed'
 /** 운영 배포가 남긴 줄의 `source` — 화면 · 내보내기의 수행자는 "자동 배포"(03-flows 6 `DEPLOY`, 03-decisions 13-304 · 리뷰 R-258) */
 export const DEPLOY_SOURCE = 'deploy'
+/** 클라우드 사용료 자동 수집이 남긴 줄의 `source` — 수행자는 "자동 수집"(03-flows 38 · 03-decisions 13-342 · 리뷰 R-288) */
+export const COLLECT_SOURCE = 'collect'
 
 /** 목록용 — 전후 값을 담지 않는다. */
 export type ChangeRowDto = {
@@ -179,10 +181,34 @@ export async function writeDeployChangeLog(
   })
 }
 
+/**
+ * 자동 수집이 남기는 줄(03-flows 38 "반영", 리뷰 R-288) — 예약 작업만 부른다. 수행자가 없고 `source` 가 `collect` 다.
+ * 화면 · 내보내기의 수행자는 "자동 수집". 금액을 넣은 같은 트랜잭션이다(절대 규칙 6).
+ */
+export async function writeCollectChangeLog(
+  tx: Prisma.TransactionClient,
+  input: Omit<ChangeLogInput, 'source'>,
+): Promise<void> {
+  await tx.changeLog.create({
+    data: {
+      entity: input.entity,
+      entityId: input.entityId,
+      type: input.type,
+      label: input.label,
+      action: input.action,
+      before: toJson(input.before),
+      after: toJson(input.after),
+      actorId: null,
+      source: COLLECT_SOURCE,
+    },
+  })
+}
+
 /** 수행자 표시 — 시드 줄은 "시스템(초기 자료)", 운영 배포 줄은 "자동 배포", 그 밖은 계정 이름 · 이메일(screens "수행자 표시") */
 function actorOf(actor: (id: string | null) => string, r: { actorId: string | null; source: string }): string {
   if (r.source === SEED_SOURCE) return SEED_ACTOR
   if (r.source === DEPLOY_SOURCE) return DEPLOY_ACTOR
+  if (r.source === COLLECT_SOURCE) return COLLECT_ACTOR
   return actor(r.actorId)
 }
 
@@ -404,7 +430,7 @@ export async function listChangesForExport(
 }
 
 /** 보관 기간 정리 함수가 받는 기록 표 — 마이그레이션 `log_purge_function` 의 허용 목록과 같다. */
-export type PurgeLogTable = 'asset_event' | 'change_log' | 'login_log' | 'deploy_record'
+export type PurgeLogTable = 'asset_event' | 'change_log' | 'login_log' | 'deploy_record' | 'pi_access_log'
 
 /**
  * 기록 표에서 `before` 보다 이른 줄을 지우고 지운 건수를 돌려준다(03-decisions 13-268, 리뷰 R-218).

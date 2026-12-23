@@ -7,7 +7,8 @@ import { orNotFound, uuidOr404 } from '@/core/http/page-guard'
 import { showDate, showDatesIn } from '@/core/ui/date'
 import { PageHead } from '@/core/ui/page-head'
 import { SummaryBand, SummaryItem } from '@/core/ui/summary-band'
-import { getContract, listAccruals, listContractYears, listPayments } from '../service'
+import { getContract, getContractCloud, listAccruals, listContractYears, listPayments } from '../service'
+import { cloudText } from '@/core/locales/ko'
 import type { ContractRowDto } from '../dto'
 import { ko } from '../locales/ko'
 import { changeText, renewable, renews } from '../rules'
@@ -25,10 +26,12 @@ export default async function ContractDetailPage(props: {
   const id = uuidOr404((await props.params).id)
 
   const contract = await orNotFound(getContract(ctx, id))
-  const [payments, accruals, years] = await orNotFound(Promise.all([
+  const [payments, accruals, years, cloud] = await orNotFound(Promise.all([
     listPayments(ctx, id),
     listAccruals(ctx, { contractId: id }),
     listContractYears(ctx, id),
+    // 클라우드 사용료 자동 반영(03-flows 38 · 13-344 · 리뷰 R-288) — 연동 계정이 걸린 월간 계약만
+    getContractCloud(ctx, id),
   ]))
   const canWrite = canManageCost(ctx)
   const canDelete = canDeleteContract(ctx)
@@ -76,6 +79,15 @@ export default async function ContractDetailPage(props: {
       />
       {canWrite && <ContractConfirm />}
       </MaybeScope>
+      {/* 머리 아래 회색 태그 "자동 반영 · AWS …9012" — title 마지막 수집 시각, 지난달을 읽지 못했으면 주황(screens 계약 13-344) */}
+      {cloud && (
+        <p className="contract__auto">
+          <span className={cloud.failed ? 'tag tag--late' : 'tag tag--quiet'}
+            title={cloud.lastOkAt ? cloudText.autoLinkedTitle(showDate(cloud.lastOkAt, { time: true })) : cloudText.noSync}>
+            {cloudText.autoLinked(cloud.accountTail)}
+          </span>
+        </p>
+      )}
 
       {/*
         정보 상자 하나(13-63 원칙 ④ · 13-120, 리뷰 R-47) — 사실 · 합계 · 결제 · 월 환산 · 계약서 첨부를 한 상자의 구획으로(예전 상자 다섯).
@@ -199,6 +211,18 @@ export default async function ContractDetailPage(props: {
               >
                 <span className="accruals__period">{showDate(a.period)}</span>
                 <span className="accruals__amount num">{won(a.amountKrw)}</span>
+                {/* 자동 수집이 넣은 달 — 회색 "자동"(title 수집 시각), 사람이 고치면 사라진다(13-342 ②) */}
+                {a.autoAt && (
+                  <span className="tag tag--quiet" title={cloudText.billAutoTitle(showDate(a.autoAt, { time: true }))}>{cloudText.billAuto}</span>
+                )}
+                {cloud?.failedPeriod === a.period && <span className="tag tag--late">{cloudText.billFailed}</span>}
+                {/* 이번 달 추정 — 청구 통화 그대로, 합계 · 내보내기에 넣지 않는다(03-flows 38) */}
+                {cloud?.estimate?.period === a.period && (
+                  <span className="accruals__estimate" title={cloudText.billEstimateTitle}>
+                    <span className="num">{amount(cloud.estimate.amount, cloud.estimate.currency)}</span>{' '}
+                    <span className="tag tag--quiet">{cloudText.billEstimate}</span>
+                  </span>
+                )}
                 {a.offRule !== 'NONE' && (
                   <span className="accruals__why">{ko.offRule[a.offRule]}</span>
                 )}

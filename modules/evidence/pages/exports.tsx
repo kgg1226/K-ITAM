@@ -8,6 +8,7 @@ import { Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
 import { EXPORT_ASSETS_QUERY, EXPORT_CHANGES_QUERY, EXPORT_LOGINS_QUERY, EXPORT_PICK_QUERY } from '@/core/ui/export-pick'
 import { isRealDay } from '@/core/domain/day'
+import { isFeatureOn } from '@/core/domain/features'
 import type { QueryValue } from '@/core/domain/multi-filter'
 import { changesFilterOf, changesFilterText } from '../rules'
 import type { ChangesPresetDto, LoginsPresetDto } from '../dto'
@@ -29,8 +30,9 @@ export default async function ExportsPage(props: {
   searchParams: Promise<{ from?: string; target?: string; entity?: QueryValue; id?: QueryValue; start?: string; end?: string } & Record<string, QueryValue>>
 }) {
   const ctx = await requireCtx()
+  const monthly = isFeatureOn(ctx.features, 'monthly-export')
   const [{ rows, missing }, instant, q, { locale }] = await Promise.all([
-    orNotFound(listExports(ctx)), orNotFound(getInstantExport(ctx)), props.searchParams, props.params,
+    monthly ? orNotFound(listExports(ctx)) : { rows: [], missing: [] }, orNotFound(getInstantExport(ctx)), props.searchParams, props.params,
   ])
   const fileWord = (name: string) => name.replace(/\.(csv|txt)$/, '')
   const day = (v: string | undefined) => (v && isRealDay(v) ? v : null)
@@ -83,6 +85,8 @@ export default async function ExportsPage(props: {
         <p className="form-help">{ko.recordsHelp}</p>
       </section>
 
+      {/* 월간 묶음 — "월간 내보내기" 기능이 꺼져 있으면 구획째 없다(03-flows 37). 즉시 내보내기는 기본 기능이라 남는다 */}
+      {monthly && (
       <section className="card exports__monthly" aria-labelledby="exports-monthly">
         <div className="exports__monthly-head">
           <h2 id="exports-monthly">
@@ -130,6 +134,7 @@ export default async function ExportsPage(props: {
         )}
         <p className="form-help">{ko.monthlyRetention}</p>
       </section>
+      )}
     </section>
   )
 }

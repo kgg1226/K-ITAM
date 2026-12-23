@@ -12,6 +12,13 @@ import type { Area, Level, Role } from '@/core/domain/auth/ctx'
 /** 보안 사고 종류의 화면 말(06-glossary `IncidentKind`) */
 const INCIDENT_KIND: Record<string, string> = { LOSS: '분실', MALWARE: '악성코드', LEAK: '유출 의심', CARRY: '무단 반출', OTHER: '기타' }
 
+/** 목적격 조사 을/를 — 마지막 글자에 받침이 있으면 "을". 한글이 아니면 "를"(영문 · 숫자 이름은 드물다) */
+function objectJosa(word: string): string {
+  const c = word.charCodeAt(word.length - 1)
+  if (c < 0xac00 || c > 0xd7a3) return '를'
+  return (c - 0xac00) % 28 === 0 ? '를' : '을'
+}
+
 export const common = {
   // ── 점검 기록 창(03-flows 25 · 26, 03-decisions 13-241 · 13-249) — 로그인 이력 점검 한 줄(ip-guard)과 정기 점검 탭(core)이 같은 창을 쓴다
   reviewPending: '미완료',
@@ -81,6 +88,45 @@ export const common = {
   passwordLength: {
     label: '비밀번호 최소 길이',
     range: (min: number, max: number) => `${min}~${max} 사이로 입력`,
+    reasonMissing: '변경 사유를 적어야 합니다.',
+    reasonTooLong: (n: number) => `변경 사유는 ${n}자까지입니다.`,
+  },
+  /** 기능 켜고 끄기(03-flows 37, 03-decisions 13-341 · 리뷰 R-287) — 변경 이력의 대상 이름 · 저장 오류. 기능 이름 · 탭 글은 탭 화면 PR 이 더한다 */
+  features: {
+    label: '기능',
+    /** 묶음 이름 — 기준 그림 feature-toggle-1222 그대로 */
+    group: { BASIC: '기본 — 항상 켬', OPS: '운영', AUDIT: '보안과 심사 — 처음 설치 때 꺼짐' },
+    /** 기능 이름(13-339 ②). 열쇠는 core/domain/features.ts */
+    name: {
+      asset: '자산', 'csv-upload': 'CSV 가져오기', classification: '분류', people: '임직원', software: '소프트웨어', account: '계정',
+      cost: '비용', contract: '계약', renewal: '갱신 알림', access: '접속 보안', incident: '보안 사고',
+      'monthly-export': '월간 내보내기', 'inventory-audit': '자산 실사', eol: '보안 지원 종료', 'network-map': '네트워크 구성도', feedback: '의견함',
+    } as Record<string, string>,
+    /** 체크박스의 title — 그 기능이 무엇을 하는지 한 줄 */
+    desc: {
+      asset: '자산 목록 · 할당 · 회수 · 폐기', 'csv-upload': '자산 · 임직원 CSV 일괄 등록', classification: '분류 · 속성 정의', people: '임직원 · 조직도 · 직무',
+      software: '소프트웨어 현황 · 플랜', account: '계정 · 공용 계정', cost: '월간 비용 · 재무 개요', contract: '계약 · 갱신일',
+      renewal: '만료 · 갱신 알림', access: '허용 IP · 로그인 이력 · 비밀번호 정책', incident: '분실 · 보안 사고 신고와 판정',
+      'monthly-export': '매월 1일 증적 묶음 자동 생성 · 월간 내보내기 점검 줄', 'inventory-audit': '자산 실사 회차 · 오늘 할 일 실사 · 연 1회 실사 점검 줄',
+      eol: '보안 지원 종료 화면 · 자산 상세 종료일', 'network-map': '네트워크 구성도 파일 판 관리 · 연 1회 구성도 점검 줄', feedback: '의견 보내기 버튼 · 의견함',
+    } as Record<string, string>,
+    /** 보관 기간 정리 작업이 있는 기능 — 확인 창 안내 줄의 title(13-345 ②) */
+    purge: { 'monthly-export': '월간 묶음 5년 뒤 삭제', feedback: '닫힌 의견 3년 뒤 삭제' } as Record<string, string>,
+    basicTitle: '기본 기능은 끌 수 없음',
+    usedTitle: (by: string) => `${by}에서 쓰고 있어 끌 수 없음`,
+    offTitle: (name: string) => `${name}${objectJosa(name)} 끕니다`,
+    onTitle: (name: string) => `${name}${objectJosa(name)} 켭니다`,
+    counts: (c: { menus: number; tabs: number; checks: number; assetParts: number; cards: number }) =>
+      `메뉴 ${c.menus} · 탭 ${c.tabs} · 정기 점검 ${c.checks}줄 · 자산 상세 구획 ${c.assetParts} · 대시보드 카드 ${c.cards}`,
+    keep: '데이터는 보관 기간 동안 남음 · 다시 켜면 그대로 돌아옵니다.',
+    reason: '변경 사유',
+    reasonPlaceholder: '필수',
+    cancel: '취소',
+    off: '끄기',
+    on: '켜기',
+    unknown: '없는 기능입니다.',
+    basic: '기본 기능은 끌 수 없습니다.',
+    used: '다른 켜진 기능이 쓰고 있어 끌 수 없습니다.',
     reasonMissing: '변경 사유를 적어야 합니다.',
     reasonTooLong: (n: number) => `변경 사유는 ${n}자까지입니다.`,
   },
@@ -218,6 +264,27 @@ export const common = {
   // 변경 이력의 기간 버튼(03-decisions 13-232) — 앞의 셋은 내보내기의 기간 버튼(13-107)과 같은 말
   changePeriods: { thisMonth: '이번 달', lastMonth: '지난달', thisYear: '올해', all: '전체 기간' },
   changePeriodsLabel: '기간 빠르게 선택',
+  // 개인정보 접속기록(03-flows 36, 13-289 · 리뷰 R-243) — 06-glossary 상태값 PiAccessKind · PiExportReason 과 같은 말
+  piAccess: {
+    title: '개인정보 접속기록',
+    kind: { PEOPLE_LIST: '열람', PERSON_DETAIL: '열람', EXPORT: '내보내기' } as Record<'PEOPLE_LIST' | 'PERSON_DETAIL' | 'EXPORT', string>,
+    reason: { AUDIT: '심사 제출', HR: '인사 요청', ASSET_AUDIT: '자산 실사', OTHER: '기타' } as Record<'AUDIT' | 'HR' | 'ASSET_AUDIT' | 'OTHER', string>,
+    detail: '임직원 상세',
+    list: '임직원 목록',
+    all: '전체',
+    unmasked: '가림 끔',
+    columns: { at: '일시', actor: '접속자', target: '대상', action: '행위', reason: '사유' },
+    actorFilter: '접속자',
+    actorAll: '전체',
+    reasonLabel: '내보내기 사유',
+    reasonPick: '선택',
+    memoLabel: '메모',
+    reasonMissing: '가림을 끈 내보내기는 사유를 선택하십시오.',
+    memoMissing: '기타를 선택하면 메모를 적으십시오.',
+    memoLong: '메모는 500자까지 적을 수 있습니다.',
+    empty: '아직 개인정보 접속기록이 없습니다.',
+    tableLabel: '개인정보 접속기록 목록',
+  },
   dateMonthInvalid: '달은 2026/11 꼴로 적으십시오.',
   // 금액 칸의 틀림 — 무엇이 틀렸는지 가른다(03-decisions 13-176 ④, 리뷰 R-90 마). 까닭은 core/domain/money-input `moneyProblem`, 문장을 고르는 것은 core/http/zod `zMoney`
   moneyNegative: '금액은 0 이상으로 적으십시오.',
@@ -588,7 +655,48 @@ export const cloudText = {
   tagMissing: '목록에 없음',
   todayLabel: '클라우드 목록 확인',
   todaySub: '새로 생김 · 목록에 없음',
-  rowLabel: '클라우드',
+  rowLabel: 'AWS 읽기 연결',
+  // 외부 연동 "AWS 읽기 연결" 줄(13-342 · 리뷰 R-288) — 아래 작은 글자 두 갈래 · 자격 태그 · 접근 키 창
+  subResources: '자원 대조',
+  subBill: '청구액 수집',
+  subNone: '기록 없음',
+  subFailed: '실패',
+  subDenied: '권한 없음',
+  deniedTitle: (actions: string) => `빠진 권한: ${actions}`,
+  instanceRole: '인스턴스 역할',
+  keyTag: (key: string) => `접근 키 ${key}`,
+  keyTitle: (at: string, by: string) => `${at} 저장 · ${by}`,
+  keyMenu: '접근 키 메뉴',
+  keyAdd: '접근 키 입력',
+  keyChange: '키 변경',
+  keyDelete: '키 삭제',
+  keyNoSeal: '서버에 암호화 키(DATA_ENCRYPTION_KEY)가 없어 접근 키를 저장할 수 없습니다.',
+  keyAddTitle: 'AWS 접근 키 입력',
+  keyChangeTitle: 'AWS 접근 키 변경',
+  keyDeleteTitle: 'AWS 접근 키 삭제',
+  keyId: '접근 키 ID',
+  keySecret: '비밀 접근 키',
+  keyShow: '비밀 접근 키 보기',
+  keyShowWarn: '보기를 누르면 화면에 비밀 접근 키가 보입니다.',
+  keyReason: '변경 사유',
+  keyReasonMissing: '변경 사유를 적으십시오.',
+  keySave: '저장',
+  keyCancel: '취소',
+  keyClose: '닫기',
+  keyDeleteDo: '삭제',
+  keyDeleteLine: '자동 수집이 멈춤',
+  keyOk: '자원 대조 · 청구액 수집 확인됨',
+  keyPartial: (actions: string) => `저장함 · 빠진 권한: ${actions}`,
+  keyUnknown: '저장하지 못했습니다. 잠시 뒤 다시 시도하십시오.',
+  unlinked: (n: number) => `연결할 계약 없음 · 계정 ${n}개`,
+  billAuto: '자동',
+  billAutoTitle: (at: string) => `${at} 수집 · 비용 조회`,
+  billEstimate: '추정',
+  estimateLine: '클라우드 사용료',
+  billEstimateTitle: '이번 달 추정 금액 · 합계 · 내보내기에 넣지 않음',
+  billFailed: '수집 실패',
+  autoLinked: (tail: string) => `자동 반영 · AWS …${tail}`,
+  autoLinkedTitle: (at: string) => `마지막 수집 ${at}`,
   provider: { AWS: 'AWS' } as Record<string, string>,
   lastSynced: (at: string) => `마지막 대조 ${at}`,
   failing: (days: number) => `대조 실패 · ${days}일`,

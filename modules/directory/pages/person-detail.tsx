@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { recordPiView } from '@/core/app/record/pi-access'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { orNotFound, uuidOr404 } from '@/core/http/page-guard'
 import { canManageDirectory, canMarkPersonLeft, canReadChangeLog, canReadJobGrade } from '@/core/domain/auth/policy'
@@ -66,6 +67,8 @@ export default async function PersonDetailPage(props: {
   const id = uuidOr404((await props.params).id)
   const [{ locale }, q] = await Promise.all([props.params, props.searchParams])
   const p = await orNotFound(getPersonDetail(ctx, id))
+  // 개인정보 접속기록(03-flows 36, 13-289 · 리뷰 R-243) — 상세를 읽은 뒤(404 는 남기지 않는다) 사람 하나. 실패해도 화면은 그린다
+  await recordPiView(ctx, { kind: 'PERSON_DETAIL', personId: p.id })
   // 관리하는 자산 · 소프트웨어(step-U U-12k) — 모듈마다 맡은 것을 core 가 모아 준다. 가려진 맡음은 모듈이 이미 뺐다
   const managed = (await managedByOf(ctx, [p.id])).get(p.id) ?? []
   const managedAssets = managed.filter((m) => m.kind === 'asset').length

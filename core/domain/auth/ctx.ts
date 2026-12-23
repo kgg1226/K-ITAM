@@ -1,5 +1,7 @@
 // 요청 한 번의 권한 문맥(07-permissions "코드"). 순수 타입과 값만 둔다 — 외부 라이브러리도 모듈도 import 하지 않는다.
 
+import type { FeatureId } from '@/core/domain/features'
+
 /**
  * `user.role`. **`USER` · `SUPERADMIN` 둘만 남았다**(2026-11-23, 03-decisions U-7) — `ADMIN` 이던 계정은 마이그레이션이
  * 기본 권한 그룹 "자산 담당자" 로 옮겼다(03-flows 22).
@@ -62,6 +64,11 @@ export type Ctx = {
   visibility: Readonly<Record<string, VisibilityValue>>
   /** IP 제한 대상으로 지정되었는가(ip_restricted_user). 최고 관리자는 이 값과 관계없이 대상이다 — 03-decisions 7-8 */
   ipRestricted: boolean
+  /**
+   * 켠 기능 중 끌 수 있는 것(03-flows 37, 02-data-model `app_setting.featuresOn`). requireCtx 가 요청마다 한 번 싣는다.
+   * 비어 있으면(역할만 아는 자리 · 시험 · 예약 작업) 처음 설치 값으로 본다 — `isFeatureOn`
+   */
+  features?: ReadonlySet<FeatureId>
 }
 
 /**

@@ -1806,6 +1806,8 @@ a.soon-card__kind--link:hover { text-decoration: underline; }
    (::details-content 를 모르는 브라우저는 넓은 화면에서도 단추로 연다 — @supports 밖이라 단추가 남는다). */
 .filter-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; margin: 0 0 16px; }
 .filter-bar > .status-filter { margin: 0; }
+.filter-bar__end { margin-left: auto; align-self: center; font-size: 12px; }
+.filter-bar__end a { color: var(--tx3); }
 .filter-bar__form { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; min-width: 0; }
 .filter-bar__form label { display: block; font-size: 13px; color: var(--tx2); margin-bottom: 4px; }
 .filter-bar__form input:not([type=checkbox]):not([type=radio]), .filter-bar__form select {
@@ -2950,6 +2952,9 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
   border: 1px solid var(--bd); border-radius: 8px;
 }
 .exports__mask strong { font-size: 14px; }
+/* 내보내기 사유(13-289) — 가림 스위치 바로 아래, 선택 칸과 기타 메모를 세로로 */
+.exports__reason { display: grid; gap: 10px; }
+.exports__reason select, .exports__reason textarea { width: 100%; max-width: 24rem; }
 .exports__go { display: flex; align-items: center; justify-content: center; width: 100%; text-decoration: none; }
 
 .exports__result.is-made { border-color: var(--a700); }
@@ -4379,6 +4384,17 @@ a.people-fig__chip[aria-current] { border-color: var(--a700); color: var(--a700)
 .endpoint-line__warn { color: var(--amber); font-weight: 600; }
 /* 일반 설정 › 외부 연동 줄 — 상태 태그 + 마지막 수집 시각(13-278 ④, Slack 연결 줄과 같은 꼴) */
 .integration-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* AWS 읽기 연결(리뷰 R-288) — 줄 아래 회색 작은 글자 두 갈래, 실패 · 권한 없음만 주황 */
+.integration-stack { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.integration-sub { margin: 0; font-size: 12px; color: var(--tx3); display: flex; flex-wrap: wrap; column-gap: 16px; row-gap: 2px; }
+.integration-sub__part.is-warn { color: var(--amber); }
+.contract__auto { margin: 4px 0 12px; }
+.accruals__estimate { font-size: 12px; color: var(--tx3); }
+.accruals__cell > .tag { justify-self: start; }
+.info-month__cloud { flex-basis: 100%; margin: -4px 0 0; font-size: 12px; color: var(--tx3); }
+.info-month__cloud a { color: inherit; }
+.log-review__field .login__pw { display: block; }
+.log-review__field .login__pw input { width: 100%; }
 
 /* 클라우드 목록 대조 결과(13-280 ④ · 리뷰 R-233) — 건수 줄은 가져오기 결과 줄과 같은 꼴, 오류만 붉은색 · 목록에 없음은 주황 */
 .cloud-check__counts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
@@ -4400,3 +4416,26 @@ a.people-fig__chip[aria-current] { border-color: var(--a700); color: var(--a700)
 .person__meta .person__warn { color: var(--amber); }
 /* 배정 창 — 받는 사람에게 서약 기록이 없으면 칸 아래 주황 한 줄(막지 않는다) */
 .assign-pledge, .actions__panel .assign-pledge { margin: 0; font-size: 13px; color: var(--amber); }
+
+/* 개인정보 접속기록(screens "개인정보 접속기록", 13-289 · 리뷰 R-243) — 변경 이력 표와 같은 꼴 */
+.pi-access { max-width: 1100px; }
+.pi-access__scroll { overflow-x: auto; }
+.pi-access__table { width: 100%; min-width: 640px; border-collapse: collapse; }
+.pi-access__table th {
+  text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--bd);
+  font-size: 12px; font-weight: 600; color: var(--tx3); white-space: nowrap;
+}
+.pi-access__table td { padding: 7px 10px; border-bottom: 1px solid var(--bd); font-size: 14px; vertical-align: top; }
+.pi-access__table td:first-child, .pi-access__table td:nth-child(4) { white-space: nowrap; }
+.pi-access__table tbody tr:hover { background: var(--hover); }
+
+/* 관리자 설정 › 기능(screens "관리자 설정" 기능 줄, 03-decisions 13-341 · 리뷰 R-287) — 묶음 이름 12px --tx3, 그 아래 기능마다 체크박스 한 줄 */
+.features { display: grid; gap: 18px; }
+.features__group { margin: 0; padding: 0; border: 0; min-width: 0; }
+.features__legend { padding: 0; margin-bottom: 6px; font-size: 12px; color: var(--tx3); }
+.features__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.features__item { display: inline-flex; align-items: center; gap: 8px; min-height: 28px; font-size: 14px; cursor: pointer; }
+.features__item:has(input:disabled) { cursor: default; color: var(--tx2); }
+.features__item input { inline-size: 16px; block-size: 16px; margin: 0; accent-color: var(--a700); }
+.features__counts { margin: 0 0 4px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.features__keep { margin: 0 0 14px; font-size: 12px; color: var(--tx3); }

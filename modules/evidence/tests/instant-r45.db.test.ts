@@ -51,7 +51,7 @@ function rowsOf(text: string): { head: string[]; rows: Record<string, string>[] 
 }
 const thisMonth = () => ({ from: `${kstToday().slice(0, 8)}01`, to: kstToday() })
 const file = async (ctx: Ctx, target: string, name: string, extra: Record<string, unknown> = {}) =>
-  rowsOf(unzip((await createInstantExport(ctx, { targets: [target], mask: false, ...extra })).bytes).get(name)!)
+  rowsOf(unzip((await createInstantExport(ctx, { targets: [target], mask: false, reason: 'AUDIT', ...extra })).bytes).get(name)!)
 
 describe('소프트웨어 — 플랜마다 한 줄(13-109)', () => {
   async function world() {
