@@ -113,6 +113,10 @@ function countsOf(task: CheckTask, v: unknown): CheckCounts[CountedCheck] | null
     const [software, noReview, conditional] = [n('software'), n('noReview'), n('conditional')]
     return software === null || noReview === null || conditional === null ? null : { software, noReview, conditional }
   }
+  if (task === 'KEY_ROLE_REVIEW') {
+    const [people, roles] = [n('people'), n('roles')]
+    return people === null || roles === null ? null : { people, roles }
+  }
   return null
 }
 

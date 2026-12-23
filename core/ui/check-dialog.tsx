@@ -14,7 +14,7 @@ const RESULTS: CheckResult[] = ['OK', 'ISSUE']
  * 네이티브 `<dialog>` 를 `showModal()` 로 연다 — 바탕 막기 · 초점 가두기 · Esc · 닫은 뒤 초점 돌려주기는 브라우저가 한다
  * (Modern Web Guidance `dialog`). 빈 메모 알림은 이 화면의 문구로 한다(`noValidate` — R-181).
  */
-export function CheckRecord({ label, buttonClass, title, today, me, url, body, resultWords, autoWords, autoLine }: {
+export function CheckRecord({ label, buttonClass, title, today, me, url, body, resultWords, autoWords, autoLine, fileLink }: {
   /** 창을 여는 버튼의 글 */
   label: string
   buttonClass: string
@@ -35,6 +35,8 @@ export function CheckRecord({ label, buttonClass, title, today, me, url, body, r
    * 값은 고정폭. `warn` 이면 값이 주황 — "적용 기록 없음" 만(13-312 ②)
    */
   autoLine?: { label: string; value: string; warn?: boolean }
+  /** 자동 입력 줄 아래의 내려받기 링크 한 줄 — 주요 직무자 재검토(03-flows 26, 13-301 · 리뷰 R-255)의 "주요 직무자 명단 내려받기" */
+  fileLink?: { label: string; href: string }
 }) {
   const router = useRouter()
   const ref = useRef<HTMLDialogElement>(null)
@@ -78,6 +80,9 @@ export function CheckRecord({ label, buttonClass, title, today, me, url, body, r
             {autoLine.label}{' '}
             <span className={autoLine.warn ? 'log-review__auto-val is-warn' : 'log-review__auto-val'}>{autoLine.value}</span>
           </p>
+        )}
+        {fileLink && (
+          <p className="log-review__auto log-review__auto-line"><a href={fileLink.href} download>{fileLink.label}</a></p>
         )}
         <form onSubmit={save} className="log-review__form" noValidate>
           <fieldset className="log-review__seg-box">

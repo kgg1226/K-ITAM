@@ -40,6 +40,8 @@ const hrefOf = (locale: string, task: CheckTask): string | null =>
     : task === 'TRAINING_REVIEW' ? peopleHref(locale, { security: 'training' })
     // 도입 소프트웨어 재검토(13-285 ④ · 리뷰 R-239) — 소프트웨어 목록 "보안 검토: 검토 없음"
     : task === 'SOFTWARE_REVIEW' ? softwareListHref(locale, { review: 'none' })
+    // 주요 직무자 재검토(13-301 · 리뷰 R-255) — 임직원 목록 "퇴사 제외 · 보안 등급: 주요 직무자(1등급)"
+    : task === 'KEY_ROLE_REVIEW' ? peopleHref(locale, { status: 'CURRENT', grade: '1' })
     : LINK[task] ? `/${locale}${LINK[task]}` : null
 
 /**
@@ -48,6 +50,15 @@ const hrefOf = (locale: string, task: CheckTask): string | null =>
  * 도입 소프트웨어 재검토(13-285 ④ · 리뷰 R-239)는 검토 없음이 0 이 아니면 그 숫자만 주황(기준 그림 `saas-review-1218`)
  */
 function Counts({ c }: { c: NonNullable<PeriodicCheckRowDto['counts']> }) {
+  // 주요 직무자 재검토(13-301 · 리뷰 R-255, 기준 그림 key-roles-1222) — "주요 직무자 n명 · 직무 n개 · 명단 내려받기", 주황 없음
+  if ('people' in c) {
+    const w = t.keyRoleCounts
+    return (
+      <span className="checks__counts num">
+        {w.people(c.people)} · {w.roles(c.roles)} · <a href={KEY_ROLE_FILE} download>{w.download}</a>
+      </span>
+    )
+  }
   if ('noReview' in c) {
     const w = t.softwareCounts
     return (
@@ -69,6 +80,9 @@ function Counts({ c }: { c: NonNullable<PeriodicCheckRowDto['counts']> }) {
     </span>
   )
 }
+
+/** 주요 직무자 명단 CSV(03-flows 26 "명단", 07-permissions "내려받기 지점") — 이 줄을 보는 사람과 같은 판정 */
+const KEY_ROLE_FILE = '/api/directory/key-roles'
 
 /** 서버 OS 업데이트 줄(13-312 · 리뷰 R-264)인데 그 달 적용 기록이 없다 — 미완료일 때만 주황 "적용 기록 없음" */
 const osMissing = (r: PeriodicCheckRowDto) => r.task === 'SERVER_OS_UPDATE' && !r.osUpdate && !r.done
@@ -119,6 +133,7 @@ function Row({ r, locale, today, me }: { r: PeriodicCheckRowDto; locale: string;
             url={r.task === 'LOG_REVIEW' ? '/api/ip-guard/log-review' : '/api/settings/checks'}
             body={r.task === 'LOG_REVIEW' ? undefined : { task: r.task, period: r.period }}
             autoLine={osLine(r)}
+            fileLink={r.task === 'KEY_ROLE_REVIEW' ? { label: t.keyRoleCounts.download, href: KEY_ROLE_FILE } : undefined}
           />
         )}
       </td>

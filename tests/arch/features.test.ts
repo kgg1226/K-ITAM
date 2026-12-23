@@ -9,7 +9,7 @@ import { canCheckTask } from '@/core/domain/auth/policy'
 import { asCtx } from '@/tests/ctx'
 import { MAX_LEVEL } from '@/core/domain/auth/ctx'
 import { common } from '@/core/locales/ko'
-import { DEFAULT_ON, FEATURES, isFeatureId, featureOfPath, type FeatureId } from '@/core/domain/features'
+import { DEFAULT_ON, FEATURES, isFeatureId, isToggleable, featureOfPath, type FeatureId } from '@/core/domain/features'
 import { asSuper } from '@/tests/ctx'
 
 const ROOT = join(__dirname, '..', '..')
@@ -29,6 +29,8 @@ describe('등록의 기능 칸', () => {
   it('끌 수 있는 기능마다 등록된 줄이 하나 이상 있다 — 꺼도 아무것도 숨지 않는 기능을 두지 않는다', () => {
     const used = new Set([...allNavs(), ...allJobs()].map((x) => x.feature))
     for (const s of slots) used.add(s.feature)
+    // 정기 점검 줄도 등록된 줄이다(core/domain/periodic-check.ts `CHECK_FEATURE`) — 보안과 심사의 점검 줄만 가진 기능(리뷰 R-255)
+    for (const f of Object.values(CHECK_FEATURE)) used.add(f)
     const empty = FEATURES.filter((f) => f.group !== 'BASIC' && !used.has(f.id)).map((f) => f.id)
     expect(empty).toEqual([])
   })
@@ -104,8 +106,9 @@ describe('기능 탭 · 확인 창 숫자 · 점검 줄 (2차)', () => {
 
   it('점검 줄의 기능은 모두 끌 수 있는 기능이고, 꺼지면 그 줄을 볼 수 없다', () => {
     for (const [task, f] of Object.entries(CHECK_FEATURE)) {
-      expect(isFeatureId(f) && DEFAULT_ON.includes(f as FeatureId)).toBe(true)
-      expect(canCheckTask(withFeatures([...DEFAULT_ON]), task as never)).toBe(true)
+      // 운영 묶음은 처음부터 켜져 있고, 보안과 심사 묶음(리뷰 R-255 부터)은 켜야 보인다
+      expect(isFeatureId(f) && isToggleable(f as FeatureId)).toBe(true)
+      expect(canCheckTask(withFeatures([...DEFAULT_ON, f as FeatureId]), task as never)).toBe(true)
       expect(canCheckTask(withFeatures([]), task as never)).toBe(false)
     }
   })

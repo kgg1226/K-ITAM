@@ -880,6 +880,7 @@ enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **�
 | `SoftwareReviewResult` | `CONDITIONAL` | 조건부 | 조건을 붙여 승인했다. 조건은 검토 문서에 둔다(주황) |
 | `SoftwareReviewResult` | `ON_HOLD` | 보류 | 도입을 보류했다(주황) |
 | `PeriodicCheckTask` | `TRAINING_REVIEW` | 교육 이수 확인 | 연 1회 — 보안 교육 이수 현황을 확인했다(2.2.4, 13-284 · 리뷰 R-238). 교육 이수 가져오기를 적용하면 올해 줄이 저절로 완료되고, 완료 때 재직자 이수 · 미이수 수를 남긴다 |
+| `PeriodicCheckTask` | `KEY_ROLE_REVIEW` | 주요 직무자 재검토 | 연 1회 — 보안 등급 1등급 직무를 맡은 재직 · 휴직자(주요 직무자) 명단을 다시 확인했다(2.2.1, 13-301 · 리뷰 R-255). 완료 때 주요 직무자 수 · 1등급 직무 수를 남긴다. 기능 `key-roles` 가 꺼지면 줄이 없다 |
 | `PeriodicCheckTask` | `SERVER_OS_UPDATE` | 서버 OS 업데이트 | 매월 — 운영 서버 OS 새 판을 적용했거나 이미 최신인지 확인했다(2.10.8, 13-312 · 리뷰 R-264). 적용 기록(`os_update_record`)이 없는 달은 주황 "적용 기록 없음" |
 | `OsUpdateResult` | `OK` | 성공 | 서버 OS 적용 명령이 끝났다 — "이전 판 → 새 판 · 성공"(13-312) |
 | `OsUpdateResult` | `FAIL` | 실패 | 적용 명령이 실패했다 — 판은 적용하려던 판 |

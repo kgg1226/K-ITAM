@@ -6,7 +6,7 @@ import { PageHead } from '@/core/ui/page-head'
 import { FilterBar } from '@/core/ui/filter-bar'
 import { peopleHref } from '@/core/ui/links'
 import { canManageDirectory, canMarkPersonLeft, canSeeField } from '@/core/domain/auth/policy'
-import { listOrgTree, listPeople } from '../service'
+import { canFilterGrade, listOrgTree, listPeople } from '../service'
 import { listJobRoleNames } from '../reads'
 import type { PersonStatus } from '../dto'
 import { orgOptions } from './org-rows'
@@ -14,7 +14,7 @@ import { ko } from '../locales/ko'
 import { PeopleEditor } from './people-editor'
 import { PersonNew } from './person-new'
 import { assetHolderRef, fields } from '../visibility'
-import { orgPeopleCounts, peopleFigures, peopleScopeText, securityFilterOf } from '../rules'
+import { gradeFilterOf, orgPeopleCounts, peopleFigures, peopleScopeText, securityFilterOf } from '../rules'
 import { recordPiView } from '@/core/app/record/pi-access'
 import { common } from '@/core/locales/ko'
 import { PeopleInfoCards } from './people-info'
@@ -23,7 +23,7 @@ const STATUSES: PersonStatus[] = ['ACTIVE', 'ON_LEAVE', 'LEFT']
 
 export default async function PeopleListPage(props: {
   params: Promise<{ locale: string }>
-  searchParams: Promise<{ status?: string; orgId?: string; jobRoleId?: string; security?: string; new?: string }>
+  searchParams: Promise<{ status?: string; orgId?: string; jobRoleId?: string; grade?: string; security?: string; new?: string }>
 }) {
   const ctx = await requireCtx()
   const [{ locale }, q] = await Promise.all([props.params, props.searchParams])
@@ -42,13 +42,16 @@ export default async function PeopleListPage(props: {
   // 조직 · 직무 필터(step-U U-12k) — 목록에 있는 값만 받는다. 조직은 하위 조직까지(13-44), 직무는 직무가 보일 때만
   const orgTreeId = orgs.some((o) => o.id === q.orgId) ? q.orgId : undefined
   const jobRoleId = showJob && roles.some((r) => r.id === q.jobRoleId) ? q.jobRoleId : undefined
+  // 보안 등급 필터(03-flows 6 · 13-301 · 리뷰 R-255) — 직무가 보이고 기능 "주요 직무자" 가 켜졌을 때만 칸이 있고 값을 받는다
+  const showGrade = canFilterGrade(ctx)
+  const grade = showGrade ? gradeFilterOf(q.grade) : undefined
   // 보안 필터(03-flows 34 · 리뷰 R-238) — `directory` 수정일 때만 칸이 있고 값을 받는다
   const canManage = canManageDirectory(ctx)
   const security = canManage ? securityFilterOf(q.security) : undefined
-  const filtered = Boolean(status || current || external || orgTreeId || jobRoleId || security)
+  const filtered = Boolean(status || current || external || orgTreeId || jobRoleId || grade || security)
   // 위 세 카드는 거르기와 무관하게 전체 임직원으로 센다(R-158) — 거르기가 없으면 같은 줄을 다시 읽지 않는다
   const [people, everyone] = await Promise.all([
-    listPeople(ctx, { status, current, external, orgTreeId, jobRoleId, security }),
+    listPeople(ctx, { status, current, external, orgTreeId, jobRoleId, grade, security }),
     filtered ? listPeople(ctx) : null,
   ])
   // 개인정보 접속기록(03-flows 36, 13-289 · 리뷰 R-243) — 목록을 읽은 뒤 범위 한 줄. 실패해도 화면은 그린다
@@ -57,7 +60,7 @@ export default async function PeopleListPage(props: {
     scope: peopleScopeText({
       status: current ? ko.personStatusCurrent : external === 'ALL' ? ko.statusExternal : external === 'ENDED' ? ko.statusExternalEnded : status ? common.personStatus[status] : null,
       org: orgTreeId ? orgs.find((o) => o.id === orgTreeId)?.name : null,
-      role: jobRoleId ? roles.find((r) => r.id === jobRoleId)?.name : null,
+      role: [jobRoleId ? roles.find((r) => r.id === jobRoleId)?.name : null, grade ? ko.gradeFilterValues[grade] : null].filter(Boolean).join(' · ') || null,
       security: security ? ko.securityFilterValues[security] : null,
     }),
   })
@@ -67,7 +70,7 @@ export default async function PeopleListPage(props: {
   const figures = peopleFigures(everyone ?? people, { job: showJob, assets: showAssets },
     orgs.map((o) => ({ id: o.id, name: o.name, n: orgCount.get(o.id) ?? 0 })))
   // 임직원 추가(13-119) — 머리 주 단추와 추가 칸을 같은 판정으로 그린다. 권한 없이 `?new=1` 이면 칸을 그리지 않는다
-  const filterNow = { status: statusValue, orgId: orgTreeId, jobRoleId, security }
+  const filterNow = { status: statusValue, orgId: orgTreeId, jobRoleId, grade: grade ? String(grade) : undefined, security }
   const adding = canManage && q.new === '1'
 
   return (
@@ -97,7 +100,7 @@ export default async function PeopleListPage(props: {
       {/* 필터 줄(13-118) — 상태 · 조직 · 직무를 고르면 곧바로 거른다("조회" 단추 없음, S-1). 720px 아래에서는 "거르기 n" 으로 접는다 */}
 
       {/* 칩 · 링크로 거르기가 바뀌면 고르기 칸을 새로 그린다 — defaultValue 는 처음 그릴 때만 읽힌다 */}
-      <FilterBar key={`${filterNow.status ?? ''}|${orgTreeId ?? ''}|${jobRoleId ?? ''}|${security ?? ''}`} label={ko.peopleTitle} picked={[statusValue, orgTreeId, jobRoleId, security].filter(Boolean).length}>
+      <FilterBar key={`${filterNow.status ?? ''}|${orgTreeId ?? ''}|${jobRoleId ?? ''}|${grade ?? ''}|${security ?? ''}`} label={ko.peopleTitle} picked={[statusValue, orgTreeId, jobRoleId, grade, security].filter(Boolean).length}>
         <div>
           <label htmlFor="status">{ko.colStatus}</label>
           <select id="status" name="status" defaultValue={statusValue ?? ''}>
@@ -128,6 +131,15 @@ export default async function PeopleListPage(props: {
             </select>
           </div>
         )}
+        {showGrade && (
+          <div>
+            <label htmlFor="grade">{ko.gradeFilter}</label>
+            <select id="grade" name="grade" defaultValue={grade ? String(grade) : ''}>
+              <option value="">{ko.filterAll}</option>
+              {([1, 2, 3] as const).map((g) => <option key={g} value={g}>{ko.gradeFilterValues[g]}</option>)}
+            </select>
+          </div>
+        )}
         {canManage && (
           <div>
             <label htmlFor="security">{ko.securityFilter}</label>
@@ -153,6 +165,7 @@ export default async function PeopleListPage(props: {
           // 숨긴 열은 머리째 그리지 않는다 — 값은 service 가 이미 뺐다(07-permissions, 단계 U-4)
           showEmail={canSeeField(ctx, fields.email)}
           showJob={showJob}
+          showGrade={showGrade}
           showAssets={showAssets}
         />
         {people.length > 0 && <p className="info-card__note">{ko.listCount(people.length)}</p>}

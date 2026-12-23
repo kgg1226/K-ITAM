@@ -233,6 +233,9 @@ const canCheckTaskRole = (ctx: Ctx, task: CheckTask) =>
     // 도입 소프트웨어 재검토(13-285 · 리뷰 R-239) — 소프트웨어를 관리하는 사람(`software` 수정)이 완료한다(03-flows 35)
     : task === 'SOFTWARE_REVIEW' ? canManageAccount(ctx) : isSuperadmin(ctx)
 
+/** 주요 직무자 명단 내려받기(03-flows 26 "주요 직무자 재검토 줄", 13-301 · 리뷰 R-255) — 그 정기 점검 줄을 볼 수 있는 사람과 같다 */
+export const canReadKeyRoleList = (ctx: Ctx) => canCheckTask(ctx, 'KEY_ROLE_REVIEW')
+
 // ── 네트워크 구성도(03-flows 27, 03-decisions 13-253, 리뷰 R-191) ──
 
 /** 네트워크 구성도 조회 · 새 판 올리기 · 내려받기 — 최고 관리자만. 아니면 사이드바 줄이 없고 주소는 404 */

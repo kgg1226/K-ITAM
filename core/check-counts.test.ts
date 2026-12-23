@@ -24,5 +24,6 @@ describe('runCheckCounts — 건수를 남기는 업무만, 건 모듈은 하나
     expect(slots.filter((s) => s.checkCounts?.ACCOUNT_REVIEW).map((s) => s.id)).toEqual(['account'])
     expect(slots.filter((s) => s.checkCounts?.TRAINING_REVIEW).map((s) => s.id)).toEqual(['directory'])
     expect(slots.filter((s) => s.checkCounts?.SOFTWARE_REVIEW).map((s) => s.id)).toEqual(['account'])
+    expect(slots.filter((s) => s.checkCounts?.KEY_ROLE_REVIEW).map((s) => s.id)).toEqual(['directory'])
   })
 })

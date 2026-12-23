@@ -86,7 +86,7 @@ describe('기능 탭 · 예약 작업 · 정기 점검 (2차)', () => {
     const dto = await listFeatures(su)
     expect(dto.groups.map((g) => g.group)).toEqual(['BASIC', 'OPS', 'AUDIT'])
     // 보안과 심사 첫 기능 — 보안 교육 · 서약 자동 수집(리뷰 R-244). 처음 설치 때 꺼져 있다(13-339)
-    expect(dto.groups[2]!.rows.map((r) => r.id)).toEqual(['training-sync'])
+    expect(dto.groups[2]!.rows.map((r) => r.id)).toEqual(['training-sync', 'key-roles'])
     expect(dto.groups[2]!.rows.every((r) => !r.on && r.locked === null)).toBe(true)
     expect(dto.groups[0]!.rows.every((r) => r.on && r.locked === 'basic')).toBe(true)
     expect(dto.groups[1]!.rows.every((r) => r.on && r.locked === null)).toBe(true)

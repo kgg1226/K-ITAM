@@ -15,7 +15,7 @@ import { assetListHref, orgHref, personHref } from '@/core/ui/links'
  * 줄의 휴직 · 퇴사 처리 · 퇴사 되돌리기 · 파기 단추는 그대로다.
  */
 export function PeopleEditor({
-  locale, people, canManage, canMarkLeft, showEmail, showJob, showAssets,
+  locale, people, canManage, canMarkLeft, showEmail, showJob, showGrade = false, showAssets,
 }: {
   locale: string
   people: PersonDto[]
@@ -24,6 +24,8 @@ export function PeopleEditor({
   /** 정보 공개 범위 — 숨긴 열은 머리째 그리지 않는다(단계 U-4) */
   showEmail: boolean
   showJob: boolean
+  /** 직무 값 뒤 "· n등급"(03-flows 6 · 13-301 · 리뷰 R-255) — 기능 "주요 직무자" 가 켜졌을 때만 */
+  showGrade?: boolean
   /** 보유 자산 수 — `asset.holder` 가 숨김이면 열이 없다. 본인 줄의 수만 오는 사람에게도 열을 그리지 않는다 */
   showAssets: boolean
 }) {
@@ -97,7 +99,14 @@ export function PeopleEditor({
                   {/* 직책(리뷰 R-54) — 사람 원장이라 보조 글 대신 열. 고치기는 임직원 상세의 "정보 수정" 에서 */}
                   <td title={p.title ?? undefined}>{p.title ?? ''}</td>
                   {/* 직무는 글자(13-156) */}
-                  {showJob && <td title={p.jobRoleName ?? undefined}>{p.jobRoleName ?? ''}</td>}
+                  {/* 직무 값 뒤 무채색 "· n등급"(13-301 ① — 태그 없음, 직무가 없으면 그리지 않음) */}
+                  {showJob && (
+                    <td title={p.jobRoleName ? (showGrade && p.jobGrade ? `${p.jobRoleName} · ${ko.gradeWord(p.jobGrade)}` : p.jobRoleName) : undefined}>
+                      {p.jobRoleName ?? ''}
+                      {/* 등급은 직무 이름 아래 둘째 줄 — 직무 칸이 좁아(R-216) 같은 줄에 두면 이름이 다 가려진다. 파기 예정일 태그(R-65 마)와 같은 꼴 */}
+                      {showGrade && p.jobRoleName && p.jobGrade && <span className="people__grade">{ko.gradeWord(p.jobGrade)}</span>}
+                    </td>
+                  )}
                   {/* 퇴사의 파기됨 · 파기 예정일 꼬리표는 상태 아래 둘째 줄 — 말줄임 밖이라 날짜가 잘리지 않는다(R-65 마) */}
                   <td className="people__status" title={statusTitle(p)}>
                     {/* 상태는 한 단어 꼬리표(13-224) — 무채색, 퇴사는 옅게(시안 README 공통 6) */}

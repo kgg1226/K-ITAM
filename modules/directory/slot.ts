@@ -20,7 +20,18 @@ export const slot: Slot = {
   // 오늘 할 일 "외부 인력 종료 n명"(03-flows 39 · 리뷰 R-254) — 퇴사 처리를 할 사람에게만
   panels: [{ place: 'dashboard.today', order: 35, can: canManageDirectory, load: () => import('./pages/today-external') }],
   // 정기 점검 "교육 이수 확인" 완료 때 함께 남길 건수(04-architecture `checkCounts`, 03-flows 34 · 리뷰 R-238)
-  checkCounts: { TRAINING_REVIEW: async () => (await import('./hooks')).trainingReviewCounts },
+  // "주요 직무자 재검토" 완료 때 주요 직무자 · 1등급 직무 수(03-flows 26 · 13-301 · 리뷰 R-255)
+  checkCounts: {
+    TRAINING_REVIEW: async () => (await import('./hooks')).trainingReviewCounts,
+    KEY_ROLE_REVIEW: async () => (await import('./hooks')).keyRoleReviewCounts,
+  },
+  // 정기 점검 "주요 직무자 재검토" 의 대상 — 주요 직무자가 없으면 줄을 숨긴다(04-architecture `checkTargets`, 13-326 ① · 리뷰 R-255)
+  checkTargets: {
+    KEY_ROLE_REVIEW: async () => {
+      const { countKeyRolePeople } = await import('./service')
+      return async () => (await countKeyRolePeople()) > 0
+    },
+  },
   // 정기 점검 "로그 점검" 줄 덧붙임 — 30일 넘은 원장에 없는 이메일(04-architecture `checkNotes`, 13-290 ④ · 리뷰 R-244). 기능 "보안 교육 · 서약 자동 수집"
   checkNotes: { LOG_REVIEW: async () => (await import('./service')).countStaleUnknownEmails },
   jobs: [

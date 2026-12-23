@@ -22,5 +22,7 @@ describe('checksWithoutTarget — 대상을 판정하는 업무만, 건 모듈�
 
   it('실제 등록 — 보조저장매체 실태 점검은 classification 하나가 판정한다', () => {
     expect(slots.filter((s) => s.checkTargets?.REMOVABLE_MEDIA_REVIEW).map((s) => s.id)).toEqual(['classification'])
+    // 주요 직무자 재검토는 directory 하나(리뷰 R-255)
+    expect(slots.filter((s) => s.checkTargets?.KEY_ROLE_REVIEW).map((s) => s.id)).toEqual(['directory'])
   })
 })
