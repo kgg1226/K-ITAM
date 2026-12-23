@@ -11,6 +11,12 @@ const Create = z.object({
   period: z.string().regex(/^\d{4}(-\d{2}|-Q[1-4]|-H[12])?$/),
   result: z.enum(['OK', 'ISSUE']),
   memo: z.string().max(CHECK_MEMO_MAX + 200).default(''),
+  // 보안시스템 정책 검토(13-314 · 리뷰 R-266)만 — 자산마다의 결과. 서버가 대상 자산을 다시 읽어 맞춘다
+  items: z.array(z.object({
+    assetId: z.string().uuid(),
+    result: z.enum(['OK', 'ISSUE']),
+    memo: z.string().max(CHECK_MEMO_MAX + 200).default(''),
+  })).max(2000).optional(),
 })
 
 export const POST = handler(async (req: Request) => {

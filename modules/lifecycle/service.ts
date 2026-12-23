@@ -31,7 +31,7 @@ import {
 } from '@/core/app/access/manager'
 import {
   assertLeafClass, getClassCode, getClassPath, listAttrEmptyAssetIds, listClassLives, listRemovableClassIds, listLeafClasses, listLeafClassPaths, listLeafIdsUnder, listResolvedAttrDefs,
-  validateAttrs,
+  listSecuritySystemClassIdsIn, validateAttrs,
 } from '@/modules/classification/reads'
 import {
   actorLabelerFor, getAssignTarget, getInheritedJobName, listAssignablePeople, listOrgOptions, listOrgSubtreeIds, listPersonJobs, listPersonNames, sameNameSubs,
@@ -2260,4 +2260,25 @@ export async function countPublicServersTx(tx: Prisma.TransactionClient): Promis
 /** 외부 공개 자산 수 — 정기 점검 대상이 있는가(13-319 ④ "대상 없음") */
 export async function countPublicServers(): Promise<number> {
   return (await publicAssetIds()).length
+}
+
+// ── 보안시스템 정책 검토(03-flows 26 · 03-decisions 13-314 · 리뷰 R-266) ──────────────────────
+
+/**
+ * 정기 점검 "보안시스템 정책 검토" 의 대상 자산 줄 — 보안시스템 표시 분류(물려받은 것까지)의 폐기하지 않은 자산, 자산번호 순
+ * (04-architecture `checkItems`). **받은 tx 로만 읽는다** — 저장 때 같은 트랜잭션에서 다시 읽어 화면이 보낸 줄과 맞춘다.
+ */
+export async function listSecuritySystemItemsTx(tx: Prisma.TransactionClient): Promise<{ assetId: string; assetNo: string; name: string }[]> {
+  const classIds = await listSecuritySystemClassIdsIn(tx)
+  if (classIds.length === 0) return []
+  const rows = await tx.asset.findMany({
+    where: { classId: { in: classIds }, opStatus: { not: 'DISPOSED' } },
+    select: { id: true, assetNo: true, name: true }, orderBy: { assetNo: 'asc' },
+  })
+  return rows.map((r) => ({ assetId: r.id, assetNo: r.assetNo, name: r.name }))
+}
+
+/** 정기 점검 "보안시스템 정책 검토" 의 대상 자산 수(04-architecture `checkTargets`, 13-326 ①) — 슬롯은 있고 없음만 돌려준다 */
+export async function countSecuritySystemAssets(): Promise<number> {
+  return (await listSecuritySystemItemsTx(prisma as unknown as Prisma.TransactionClient)).length
 }

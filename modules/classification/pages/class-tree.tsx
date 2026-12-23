@@ -14,6 +14,7 @@ import { flattenClasses } from './class-rows'
 import { classHintKeys } from '../rules'
 import { classHref } from '@/core/ui/links'
 import { TreeList, type TreeNode } from '@/core/ui/tree-list'
+import { isFeatureOn } from '@/core/domain/features'
 
 /**
  * 분류 관리(screens.md, 정본 `mockup/u12/Ex08-Classes.png`) — **좌측 분류 트리 + 우측 수정 칸**(03-decisions ⑩ S-4, U-12e).
@@ -75,7 +76,7 @@ export default async function ClassTreePage(props: {
               {/* 다른 분류를 고르면 칸을 새로 그린다 — 앞 분류의 입력이 남지 않게 */}
               <ClassEdit
                 key={picked.node.id} row={picked} rows={rows} preview={preview} base={base}
-                canManage={canManage} canDelete={canDeleteClassification(ctx)}
+                canManage={canManage} canDelete={canDeleteClassification(ctx)} securityOn={isFeatureOn(ctx.features, 'security-systems')}
               />
               {/* 이 분류의 자산 — 최근 10건 + 자산 목록에서 보기(lifecycle 조각, 03-decisions 13-45) */}
               <Panels ctx={ctx} place="class.detail" locale={locale} subjectId={picked.node.id} />

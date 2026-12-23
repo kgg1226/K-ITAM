@@ -48,6 +48,8 @@ const hrefOf = (locale: string, task: CheckTask): string | null =>
     : task === 'DR_TEST' ? assetListHref(locale, { recovery: 'core' })
     // 공개 서버 점검(13-319 ④ · 리뷰 R-271) — 자산 목록 "표시: 외부 공개"
     : task === 'PUBLIC_SERVER_REVIEW' ? assetListHref(locale, { mark: 'public' })
+    // 보안시스템 정책 검토(13-314 · 리뷰 R-266) — 자산 목록(분류 필터로 거른다)
+    : task === 'SECURITY_SYSTEM_REVIEW' ? assetListHref(locale)
     : LINK[task] ? `/${locale}${LINK[task]}` : null
 
 /**
@@ -123,7 +125,20 @@ function State({ r }: { r: PeriodicCheckRowDto }) {
 }
 
 function StateText({ r }: { r: PeriodicCheckRowDto }) {
-  if (r.done) return <>{t.done(showDate(r.done.day), r.done.checker)}{r.counts && <Counts c={r.counts} />}</>
+  if (r.done) {
+    // 보안시스템 정책 검토(13-314 · 리뷰 R-266) — "자산 n · 이상 있음 n", 뒤 숫자가 0 이 아니면 주황
+    const ic = r.itemCounts
+    return (
+      <>
+        {t.done(showDate(r.done.day), r.done.checker)}{r.counts && <Counts c={r.counts} />}
+        {ic && (
+          <span className="checks__counts num">
+            {t.securityCounts.assets} {ic.assets} · {t.securityCounts.issues} <span className={ic.issues > 0 ? 'checks__counts-warn' : undefined}>{ic.issues}</span>
+          </span>
+        )}
+      </>
+    )
+  }
   if (r.overdue) return <span className="checks__overdue">{t.overdue(showDate(r.deadline))}{osMissing(r) && ` · ${t.osUpdate.missing}`}</span>
   if (osMissing(r)) return <span className="checks__overdue">{t.osUpdate.missing}</span>
   return <>{common.reviewPending}</>
@@ -181,6 +196,7 @@ function Row({ r, locale, today, me }: { r: PeriodicCheckRowDto; locale: string;
             body={r.task === 'LOG_REVIEW' ? undefined : { task: r.task, period: r.period }}
             autoLine={osLine(r)}
             autoTable={publicTable(r)}
+            itemTable={r.items ? { rows: r.items } : undefined}
             fileLink={r.task === 'KEY_ROLE_REVIEW' ? { label: t.keyRoleCounts.download, href: KEY_ROLE_FILE } : undefined}
           />
         )}

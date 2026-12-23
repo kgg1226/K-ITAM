@@ -909,6 +909,7 @@ enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **�
 | `PeriodicCheckTask` | `KEY_ROLE_REVIEW` | 주요 직무자 재검토 | 연 1회 — 보안 등급 1등급 직무를 맡은 재직 · 휴직자(주요 직무자) 명단을 다시 확인했다(2.2.1, 13-301 · 리뷰 R-255). 완료 때 주요 직무자 수 · 1등급 직무 수를 남긴다. 기능 `key-roles` 가 꺼지면 줄이 없다 |
 | `PeriodicCheckTask` | `DR_TEST` | 재해 복구 시험 | 연 1회 — 핵심 자산(가용성 3 · 폐기 아님)의 복구 계획과 자산별 복구 시험을 확인했다(2.12.2, 13-302 · 리뷰 R-256). 완료 때 핵심 자산 · 복구 계획 없음 · 시험 기록 없음 · 시험 1년 지남 · 목표 밖 수를 남긴다. 기능 `recovery-plan` 이 꺼지면 줄이 없다 |
 | `PeriodicCheckTask` | `PUBLIC_SERVER_REVIEW` | 공개 서버 점검 | 분기 — 외부 공개로 판정 · 확인된 자산 목록을 확인했다(2.10.3, 13-319 · 리뷰 R-271). 완료 때 외부 공개 자산 · 관리 포트 열림 수를 남긴다. 기능 `public-servers` 가 꺼지면 줄이 없다 |
+| `PeriodicCheckTask` | `SECURITY_SYSTEM_REVIEW` | 보안시스템 정책 검토 | 분기 — 보안시스템 표시 분류의 자산마다 정책 검토 이상 유무를 남겼다(2.10.1, 13-314 · 리뷰 R-266). 자산마다의 결과는 `items`, 한 줄이라도 이상 있음이면 전체 이상 있음. 기능 `security-systems` 가 꺼지면 줄이 없다 |
 | `PeriodicCheckTask` | `SERVER_OS_UPDATE` | 서버 OS 업데이트 | 매월 — 운영 서버 OS 새 판을 적용했거나 이미 최신인지 확인했다(2.10.8, 13-312 · 리뷰 R-264). 적용 기록(`os_update_record`)이 없는 달은 주황 "적용 기록 없음" |
 | `OsUpdateResult` | `OK` | 성공 | 서버 OS 적용 명령이 끝났다 — "이전 판 → 새 판 · 성공"(13-312) |
 | `OsUpdateResult` | `FAIL` | 실패 | 적용 명령이 실패했다 — 판은 적용하려던 판 |

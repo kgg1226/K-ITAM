@@ -57,6 +57,7 @@ export const common = {
       KEY_ROLE_REVIEW: '주요 직무자 재검토',
       DR_TEST: '재해 복구 시험',
       PUBLIC_SERVER_REVIEW: '공개 서버 점검',
+      SECURITY_SYSTEM_REVIEW: '보안시스템 정책 검토',
     },
     /** 업무 이름의 title — 확인 대상을 줄 글자로 늘어놓지 않는다(design-system v3.9, 13-274) */
     taskTitle: { OPS_ACCESS_REVIEW: '확인 대상 · AWS · GitHub · 서버 접속 · 최고 관리자' } as Partial<Record<string, string>>,
@@ -81,6 +82,13 @@ export const common = {
     drCounts: { core: '핵심 자산', none: '복구 계획 없음', untested: '시험 기록 없음', stale: '시험 1년 지남', over: '목표 밖' },
     /** 공개 서버 점검 완료 상태 뒤 한 줄 · 완료 창 표(13-319 ④ · 리뷰 R-271, 기준 그림 public-servers-1222) — 뒤 숫자는 0 이 아니면 주황 */
     publicCounts: { servers: '외부 공개', wide: '관리 포트 열림' },
+    /** 보안시스템 정책 검토 완료 상태 뒤 한 줄 · 완료 창 표(13-314 · 리뷰 R-266, 기준 그림 security-systems-1222) — 뒤 숫자는 0 이 아니면 주황 */
+    securityCounts: { assets: '자산', issues: '이상 있음' },
+    securityTable: {
+      caption: '보안시스템 자산', assetNo: '자산번호', name: '이름', result: '이상 유무', memo: '메모',
+      memoLabel: (no: string) => `${no} 메모`, locked: '이상 있음 줄이 있어 결과가 이상 있음으로 정해집니다',
+      memoRequired: (no: string) => `${no} — 이상 있음이면 메모를 적어 주십시오.`, changed: '그 사이 대상 자산이 바뀌었습니다. 창을 닫고 다시 여십시오.',
+    },
     publicTable: { caption: '공개 서버(자동)', asset: '자산', address: '공인 IP', ports: '열린 포트', at: '판정 시각', more: (n: number) => `외 ${n}대` },
     dialogTitle: (task: string, period: string) => `${task} · ${period} 완료 기록`,
     /** 서버 OS 업데이트 줄(13-312 · 리뷰 R-264) — 그 달 적용 기록이 없을 때(주황) · 완료 창의 자동 줄. 결과 말은 06-glossary `OsUpdateResult` */
@@ -90,7 +98,7 @@ export const common = {
       result: { OK: '성공', FAIL: '실패' } as Record<string, string>,
     },
     /** 앱 안 업무의 줄 끝 링크 — 가는 화면 이름(screens "정기 점검" 업무(고정)) */
-    link: { LOG_REVIEW: '로그인 이력', MONTHLY_EXPORT: '내보내기', ASSET_AUDIT: '실사', PERMISSION_REVIEW: '권한 내보내기', NETWORK_MAP_REVIEW: '네트워크 구성도', REMOVABLE_MEDIA_REVIEW: '보조저장매체 목록', CARRY_REVIEW: '반출 자산 목록', ACCOUNT_REVIEW: '계정', OPS_ACCESS_REVIEW: '권한 내보내기', TRAINING_REVIEW: '임직원 목록', SOFTWARE_REVIEW: '소프트웨어 목록', KEY_ROLE_REVIEW: '임직원 목록', DR_TEST: '자산 목록', PUBLIC_SERVER_REVIEW: '자산 목록' },
+    link: { LOG_REVIEW: '로그인 이력', MONTHLY_EXPORT: '내보내기', ASSET_AUDIT: '실사', PERMISSION_REVIEW: '권한 내보내기', NETWORK_MAP_REVIEW: '네트워크 구성도', REMOVABLE_MEDIA_REVIEW: '보조저장매체 목록', CARRY_REVIEW: '반출 자산 목록', ACCOUNT_REVIEW: '계정', OPS_ACCESS_REVIEW: '권한 내보내기', TRAINING_REVIEW: '임직원 목록', SOFTWARE_REVIEW: '소프트웨어 목록', KEY_ROLE_REVIEW: '임직원 목록', DR_TEST: '자산 목록', PUBLIC_SERVER_REVIEW: '자산 목록', SECURITY_SYSTEM_REVIEW: '자산 목록' },
     todayLabel: '정기 점검',
     todayOverdue: (n: number) => `기한 지남 ${n}`,
     todayOpen: '미완료',
@@ -100,7 +108,7 @@ export const common = {
     foldDone: (n: number) => `완료 ${n}건`,
     foldNoTarget: (n: number) => `대상 없음 ${n}건`,
     /** 대상 없음 사유 — 업무마다(core `TARGETED_CHECKS`, 04-architecture `checkTargets`) */
-    noTarget: { REMOVABLE_MEDIA_REVIEW: '보조저장매체 표시 분류 없음', KEY_ROLE_REVIEW: '주요 직무자 없음', DR_TEST: '핵심 자산 없음', PUBLIC_SERVER_REVIEW: '외부 공개 서버 없음' },
+    noTarget: { REMOVABLE_MEDIA_REVIEW: '보조저장매체 표시 분류 없음', KEY_ROLE_REVIEW: '주요 직무자 없음', DR_TEST: '핵심 자산 없음', PUBLIC_SERVER_REVIEW: '외부 공개 서버 없음', SECURITY_SYSTEM_REVIEW: '보안시스템 분류 자산 없음' },
     /** 대상이 이번 기간 안에 생긴 업무의 사유(13-346 ③) */
     noTargetNext: '다음 기간부터',
   },
@@ -142,6 +150,7 @@ export const common = {
       'recovery-plan': '핵심 자산 복구 계획',
       'public-servers': '외부 공개 서버',
       'cloud-map': '클라우드 구성도',
+      'security-systems': '보안시스템',
     } as Record<string, string>,
     /** 체크박스의 title — 그 기능이 무엇을 하는지 한 줄 */
     desc: {
@@ -155,6 +164,7 @@ export const common = {
       'key-roles': '임직원 목록 보안 등급 필터 · 연 1회 주요 직무자 재검토 줄 · 명단 다운로드',
       'recovery-plan': '가용성 3 자산의 복구 목표 · 담당 · 시험 기록 · 복구 계획 내보내기 · 연 1회 재해 복구 시험 줄',
       'public-servers': '클라우드 서버의 외부 공개 자동 판정 · 클라우드 밖 공개 후보 · 분기 공개 서버 점검 줄',
+      'security-systems': '분류 화면 보안시스템 표시 · 분기 보안시스템 정책 검토 줄',
       'cloud-map': 'AWS 읽기 연결로 VPC · 서브넷 · 서버 배치를 매일 읽어 네트워크 구성도 클라우드 탭에 그림 · 처음 설치 때 꺼짐',
     } as Record<string, string>,
     /** 보관 기간 정리 작업이 있는 기능 — 확인 창 안내 줄의 title(13-345 ②) */

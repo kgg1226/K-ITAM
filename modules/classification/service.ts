@@ -5,6 +5,7 @@ import {
   canDeleteClassification, canManageClassification, canReadClassification,
 } from '@/core/domain/auth/policy'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
+import { isFeatureOn } from '@/core/domain/features'
 import { writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
 import { cloudProviderOf } from '@/core/domain/cloud/parse'
 import {
@@ -27,13 +28,13 @@ const MAX_DEPTH = 3
 
 type Row = {
   id: string; parentId: string | null; level: number
-  name: string; code: string; order: number; version: number; usefulLifeYears: number | null; removableMedia: boolean
+  name: string; code: string; order: number; version: number; usefulLifeYears: number | null; removableMedia: boolean; securitySystem: boolean
 }
 
 function toDto(r: Row): ClassDto {
   return {
     id: r.id, version: r.version, parentId: r.parentId, level: r.level as 1 | 2 | 3,
-    name: r.name, code: r.code, order: r.order, usefulLifeYears: r.usefulLifeYears, removableMedia: r.removableMedia,
+    name: r.name, code: r.code, order: r.order, usefulLifeYears: r.usefulLifeYears, removableMedia: r.removableMedia, securitySystem: r.securitySystem,
   }
 }
 
@@ -215,9 +216,12 @@ export async function updateClass(
     id: string; version: number; name?: string; code?: string; order?: number; usefulLifeYears?: number | null
     /** 보조저장매체 표시(13-255) — 빠지면 그대로 */
     removableMedia?: boolean
+    /** 보안시스템 표시(13-314 · 리뷰 R-266) — 빠지면 그대로. 기능 `security-systems` 가 꺼져 있으면 받지 않는다 */
+    securitySystem?: boolean
   },
 ): Promise<ClassDto> {
   requireManage(ctx)
+  if (input.securitySystem !== undefined && !isFeatureOn(ctx.features, 'security-systems')) throw new NotFound()
   if (input.code !== undefined) assertCode(input.code)
   assertLifeYears(input.usefulLifeYears)
 
@@ -239,6 +243,7 @@ export async function updateClass(
           ...(input.order !== undefined ? { order: input.order } : {}),
           ...(input.usefulLifeYears !== undefined ? { usefulLifeYears: input.usefulLifeYears } : {}),
           ...(input.removableMedia !== undefined ? { removableMedia: input.removableMedia } : {}),
+          ...(input.securitySystem !== undefined ? { securitySystem: input.securitySystem } : {}),
           version: { increment: 1 },
         },
       })

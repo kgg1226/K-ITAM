@@ -316,6 +316,8 @@ model PeriodicCheck {
   memo      String?           @db.VarChar(500)
   /// 완료 때 함께 남긴 건수 — `ACCOUNT_REVIEW`(13-259) · `TRAINING_REVIEW` · `SOFTWARE_REVIEW` · `KEY_ROLE_REVIEW`(13-301 `{people, roles}`)만. 다른 업무는 비운다
   counts    Json?
+  /// 자산마다의 결과 `{assetId, assetNo, name, result, memo}[]` — `SECURITY_SYSTEM_REVIEW`(13-314 · 리뷰 R-266)만. 다른 업무는 비운다
+  items     Json?
   checkedBy String            @map("checked_by")
   checkedAt DateTime          @default(now()) @map("checked_at")
 
@@ -360,6 +362,8 @@ enum PeriodicCheckTask {
   DR_TEST
   /// 공개 서버 점검(03-decisions 13-319 · 리뷰 R-271) — 분기. 완료 때 외부 공개 · 관리 포트 열림 수를 counts 에 남긴다
   PUBLIC_SERVER_REVIEW
+  /// 보안시스템 정책 검토(03-decisions 13-314 · 리뷰 R-266) — 분기. 자산마다의 결과를 items 에 남긴다
+  SECURITY_SYSTEM_REVIEW
 }
 
 /// 등록 기기(02-data-model `device_key`, 03-decisions 13-348 · 리뷰 R-292). 멀티 디바이스에서 이 브라우저의 기기 등록 키(ECDSA P-256 공개키).

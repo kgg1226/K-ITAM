@@ -17,7 +17,12 @@ const RESULTS: CheckResult[] = ['OK', 'ISSUE']
 /** 자동 표의 칸 하나 — 조각을 `sep` 로 잇고, `warn` 조각만 주황 */
 export type AutoCell = { parts: { text: string; warn?: boolean }[]; sep?: string; mono?: boolean }
 
-export function CheckRecord({ label, buttonClass, title, today, me, url, body, resultWords, autoWords, autoLine, fileLink, autoTable }: {
+/** 자산마다 결과를 받는 표의 한 줄(03-flows 26 "보안시스템 정책 검토 줄", 13-314 · 리뷰 R-266) */
+export type ItemRow = { assetId: string; assetNo: string; name: string }
+
+type ItemState = { result: CheckResult; memo: string }
+
+export function CheckRecord({ label, buttonClass, title, today, me, url, body, resultWords, autoWords, autoLine, fileLink, autoTable, itemTable }: {
   /** 창을 여는 버튼의 글 */
   label: string
   buttonClass: string
@@ -45,6 +50,11 @@ export function CheckRecord({ label, buttonClass, title, today, me, url, body, r
    * 칸마다 `warn` 이면 그 칸만 주황. `more` 는 표 아래 "외 n대" 같은 한 줄
    */
   autoTable?: { caption: string; head: string[]; rows: { cells: AutoCell[] }[]; more?: string }
+  /**
+   * 자동 입력 줄 아래 자산마다 결과를 받는 표 — 보안시스템 정책 검토(03-flows 26, 13-314 · 리뷰 R-266). 줄마다 이상 유무 · 메모(이상 있음이면 필수),
+   * 한 줄이라도 이상 있음이면 위 결과가 이상 있음으로 잠긴다. 저장 때 `items` 로 함께 보낸다
+   */
+  itemTable?: { rows: ItemRow[] }
 }) {
   const router = useRouter()
   const ref = useRef<HTMLDialogElement>(null)
@@ -53,19 +63,36 @@ export function CheckRecord({ label, buttonClass, title, today, me, url, body, r
   const [memo, setMemo] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [items, setItems] = useState<Record<string, ItemState>>({})
+  const itemOf = (assetId: string): ItemState => items[assetId] ?? { result: 'OK', memo: '' }
+  const locked = !!itemTable && itemTable.rows.some((r) => itemOf(r.assetId).result === 'ISSUE')
+  const shown: CheckResult = locked ? 'ISSUE' : result
+  const setItem = (assetId: string, v: Partial<ItemState>) => {
+    setItems((cur) => ({ ...cur, [assetId]: { ...(cur[assetId] ?? { result: 'OK', memo: '' }), ...v } }))
+    if (error) setError('')
+  }
 
   function open() {
-    setResult('OK'); setMemo(''); setError('')
+    setResult('OK'); setMemo(''); setError(''); setItems({})
     ref.current?.showModal()
   }
 
   async function save(e: React.FormEvent) {
     e.preventDefault()
-    const bad = checkMemoError(result, memo)
+    if (itemTable) {
+      for (const r of itemTable.rows) {
+        const it = itemOf(r.assetId)
+        const why = checkMemoError(it.result, it.memo)
+        if (why) { setError(why === 'required' ? common.checks.securityTable.memoRequired(r.assetNo) : common.reviewMemoTooLong); return }
+      }
+    }
+    // 줄에서 정해진 이상 있음은 위 메모를 묻지 않는다 — 줄 메모가 근거(03-flows 26)
+    const bad = checkMemoError(locked ? 'OK' : result, memo)
     if (bad) { setError(bad === 'required' ? common.reviewMemoRequired : common.reviewMemoTooLong); return }
     setBusy(true); setError('')
+    const sent = itemTable ? { items: itemTable.rows.map((r) => ({ assetId: r.assetId, ...itemOf(r.assetId) })) } : {}
     const res = await fetch(url, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, result, memo }),
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, result: shown, memo, ...sent }),
     })
     setBusy(false)
     if (!res.ok) {
@@ -117,12 +144,55 @@ export function CheckRecord({ label, buttonClass, title, today, me, url, body, r
           </div>
         )}
         <form onSubmit={save} className="log-review__form" noValidate>
-          <fieldset className="log-review__seg-box">
+          {itemTable && (
+            <div className="log-review__auto-table log-review__items" tabIndex={0} role="region" aria-labelledby={`${id}-item-cap`}>
+              <table>
+                <caption id={`${id}-item-cap`} className="sr-only">{common.checks.securityTable.caption}</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">{common.checks.securityTable.assetNo}</th>
+                    <th scope="col">{common.checks.securityTable.name}</th>
+                    <th scope="col">{common.checks.securityTable.result}</th>
+                    <th scope="col">{common.checks.securityTable.memo}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {itemTable.rows.map((r) => {
+                    const it = itemOf(r.assetId)
+                    return (
+                      <tr key={r.assetId} data-asset={r.assetNo}>
+                        <td className="mono">{r.assetNo}</td>
+                        <td>{r.name}</td>
+                        <td>
+                          <div className="log-review__seg log-review__seg--sm" role="radiogroup" aria-label={`${r.assetNo} ${common.checks.securityTable.result}`}>
+                            {RESULTS.map((v) => (
+                              <label key={v} className={it.result === v ? 'log-review__opt is-on' : 'log-review__opt'}>
+                                <input type="radio" name={`item-${r.assetId}`} value={v} checked={it.result === v} onChange={() => setItem(r.assetId, { result: v })} />
+                                <span>{(resultWords ?? common.logReviewResult)[v]}</span>
+                              </label>
+                            ))}
+                          </div>
+                        </td>
+                        <td>
+                          <input
+                            type="text" className="log-review__item-memo" maxLength={CHECK_MEMO_MAX} value={it.memo}
+                            aria-label={common.checks.securityTable.memoLabel(r.assetNo)} required={it.result === 'ISSUE'}
+                            onChange={(e) => setItem(r.assetId, { memo: e.target.value })}
+                          />
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <fieldset className="log-review__seg-box" disabled={locked} title={locked ? common.checks.securityTable.locked : undefined}>
             <legend>{common.reviewResultLabel}</legend>
             <div className="log-review__seg">
               {RESULTS.map((v) => (
-                <label key={v} className={result === v ? 'log-review__opt is-on' : 'log-review__opt'}>
-                  <input type="radio" name="result" value={v} checked={result === v} onChange={() => setResult(v)} autoFocus={v === 'OK'} />
+                <label key={v} className={shown === v ? 'log-review__opt is-on' : 'log-review__opt'}>
+                  <input type="radio" name="result" value={v} checked={shown === v} onChange={() => setResult(v)} autoFocus={v === 'OK'} />
                   <span>{(resultWords ?? common.logReviewResult)[v]}</span>
                 </label>
               ))}
@@ -132,7 +202,7 @@ export function CheckRecord({ label, buttonClass, title, today, me, url, body, r
             {common.reviewMemoLabel}
             <textarea
               id={`${id}-memo`} name="memo" rows={3} maxLength={CHECK_MEMO_MAX} value={memo}
-              placeholder={common.reviewMemoPlaceholder} required={result === 'ISSUE'}
+              placeholder={common.reviewMemoPlaceholder} required={!locked && result === 'ISSUE'}
               aria-invalid={error === common.reviewMemoRequired || undefined}
               aria-describedby={error ? `${id}-err` : undefined}
               onChange={(e) => { setMemo(e.target.value); if (error) setError('') }}

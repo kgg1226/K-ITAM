@@ -4314,6 +4314,14 @@ a.people-fig__chip[aria-current] { border-color: var(--a700); color: var(--a700)
 .log-review__auto-table td.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .log-review__auto-table td .is-warn { color: var(--amber); font-weight: 600; }
 .log-review__auto-table > .log-review__auto { margin: 0; padding: 6px 10px; border-top: 1px solid var(--bd); }
+/* 보안시스템 정책 검토 — 자산마다 이상 유무 · 메모(03-flows 26, 13-314 · 리뷰 R-266). 표 본문 14px, 창 안에서만 스크롤 */
+.log-review__dialog:has(.log-review__items) { width: min(760px, calc(100vw - 32px)); }
+.log-review__items { margin: 0 0 14px; max-height: 320px; }
+.log-review__items table { font-size: 14px; }
+.log-review__items td { vertical-align: middle; }
+.log-review__seg--sm .log-review__opt { height: 28px; padding: 0 8px; font-size: 13px; }
+.log-review__item-memo { width: 100%; min-width: 12rem; font: inherit; font-size: 14px; padding: 4px 8px; border: 1px solid var(--bd); border-radius: 6px; background: var(--bg); color: var(--tx); }
+.log-review__seg-box:disabled .log-review__opt { cursor: not-allowed; }
 .log-review__auto-table:focus-visible { outline: 2px solid var(--a700); outline-offset: 2px; }
 .log-review__form { display: grid; gap: 14px; }
 .log-review__seg-box { margin: 0; padding: 0; border: 0; min-width: 0; }

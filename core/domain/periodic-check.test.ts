@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  itemsOutcome,
   CHECK_TASKS, checkCycleOf, checkTargetAfterAbsent, periodStartDay, checkMemoError, checkRowRank, checkTarget, checkTargetSince, currentPeriod, isCheckDue, isStoredCheckTask, periodDeadline, periodLabel, previousPeriod,
 } from './periodic-check'
 import { CHANGE_ENUM_WORDS } from './change-words'
@@ -7,11 +8,11 @@ import { common } from '@/core/locales/ko'
 
 // 03-flows 26 "대상 기간 · 기한" · "기한 지남" — 한국 날짜(부르는 쪽이 kstToday 로 넘긴다)
 describe('정기 점검 — 대상 기간 · 기한(03-flows 26)', () => {
-  it('업무 열과 주기 — 매월 셋(서버 OS 업데이트 R-264) · 분기 넷(반출입 이력 점검 R-194 · 공개 서버 점검 R-271) · 연 1회 아홉(구성도 현행화 R-191 · 운영 권한 목록 확인 R-224 · 교육 이수 확인 R-238 · 도입 소프트웨어 재검토 R-239 · 주요 직무자 재검토 R-255 · 재해 복구 시험 R-256) · 보조저장매체 실태 점검은 설정(기본 반기, R-193) · 반기 계정 검토(R-197), 로그 점검만 log_review', () => {
-    expect(CHECK_TASKS).toHaveLength(18)
+  it('업무 열과 주기 — 매월 셋(서버 OS 업데이트 R-264) · 분기 다섯(반출입 이력 점검 R-194 · 공개 서버 점검 R-271 · 보안시스템 정책 검토 R-266) · 연 1회 아홉(구성도 현행화 R-191 · 운영 권한 목록 확인 R-224 · 교육 이수 확인 R-238 · 도입 소프트웨어 재검토 R-239 · 주요 직무자 재검토 R-255 · 재해 복구 시험 R-256) · 보조저장매체 실태 점검은 설정(기본 반기, R-193) · 반기 계정 검토(R-197), 로그 점검만 log_review', () => {
+    expect(CHECK_TASKS).toHaveLength(19)
     const by = (c: string) => CHECK_TASKS.filter((t) => checkCycleOf(t) === c)
     expect(by('MONTHLY')).toEqual(['LOG_REVIEW', 'MONTHLY_EXPORT', 'SERVER_OS_UPDATE'])
-    expect(by('QUARTERLY')).toEqual(['RESTORE_REHEARSAL', 'CLOUD_REVIEW', 'CARRY_REVIEW', 'PUBLIC_SERVER_REVIEW'])
+    expect(by('QUARTERLY')).toEqual(['RESTORE_REHEARSAL', 'CLOUD_REVIEW', 'CARRY_REVIEW', 'PUBLIC_SERVER_REVIEW', 'SECURITY_SYSTEM_REVIEW'])
     expect(by('HALF')).toEqual(['REMOVABLE_MEDIA_REVIEW', 'ACCOUNT_REVIEW'])
     expect(by('YEARLY')).toEqual(['ASSET_AUDIT', 'PERMISSION_REVIEW', 'SECRET_ROTATION', 'NETWORK_MAP_REVIEW', 'OPS_ACCESS_REVIEW', 'TRAINING_REVIEW', 'SOFTWARE_REVIEW', 'KEY_ROLE_REVIEW', 'DR_TEST'])
     // 운영 권한 목록 확인(R-224) — 대상 기간은 다른 연 1회 줄과 같은 꼴, 확인 대상 넷은 줄 글자가 아니라 title
@@ -151,5 +152,15 @@ describe('다음 기간부터(03-decisions 13-346 ③ · 리뷰 R-278)', () => {
     // 매월 — 12월에 없다고 보면 12월분(1월에 점검)은 없고, 1월분(2월에 점검)부터
     expect(checkTargetAfterAbsent('MONTHLY', '2027-01-05', none, checkTarget('MONTHLY', '2027-01-05', none), '2026-12-17')).toBeNull()
     expect(checkTargetAfterAbsent('MONTHLY', '2027-02-05', none, checkTarget('MONTHLY', '2027-02-05', none), '2026-12-17')).toMatchObject({ period: '2027-01' })
+  })
+})
+
+describe('자산마다 결과 — 보안시스템 정책 검토(13-314 · 리뷰 R-266)', () => {
+  it('한 줄이라도 이상 있음이면 전체 이상 있음, 이상 있음 줄은 메모가 있어야 한다', () => {
+    expect(itemsOutcome([])).toEqual({ result: 'OK' })
+    expect(itemsOutcome([{ assetId: 'a', result: 'OK', memo: '' }, { assetId: 'b', result: 'OK', memo: '' }])).toEqual({ result: 'OK' })
+    expect(itemsOutcome([{ assetId: 'a', result: 'OK', memo: '' }, { assetId: 'b', result: 'ISSUE', memo: '규칙 2건' }])).toEqual({ result: 'ISSUE' })
+    expect(itemsOutcome([{ assetId: 'a', result: 'ISSUE', memo: '  ' }])).toEqual({ bad: 'a', why: 'required' })
+    expect(itemsOutcome([{ assetId: 'a', result: 'OK', memo: 'x'.repeat(10_000) }])).toEqual({ bad: 'a', why: 'tooLong' })
   })
 })
