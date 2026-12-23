@@ -20,6 +20,8 @@ function objectJosa(word: string): string {
 }
 
 export const common = {
+  /** 변경 이력 자동 수집 접힌 줄(13-349 ⑥) */
+  collectFold: (assigned: number, released: number) => `자동 수집 · 할당 ${assigned} · 해제 ${released}`,
   // ── 점검 기록 창(03-flows 25 · 26, 03-decisions 13-241 · 13-249) — 로그인 이력 점검 한 줄(ip-guard)과 정기 점검 탭(core)이 같은 창을 쓴다
   reviewPending: '미완료',
   reviewAuto: (day: string, who: string) => `점검일 ${day} · 점검자 ${who} (자동 입력)`,

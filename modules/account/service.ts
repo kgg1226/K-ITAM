@@ -1775,12 +1775,15 @@ export async function countAccountsByView(
   const sw = f.softwareId ? await prisma.software.findUnique({ where: { id: f.softwareId }, select: { managerId: true } }) : null
   const all = canReadAllAccounts(ctx) || (sw !== null && canManageAccountOf(ctx, sw))
   if (!all && !ctx.personId) return { check: 0, all: 0, admin: 0 }
-  const [check, total, admin] = await Promise.all([
+  // 업무 도구 확인 필요 줄(사람 없음 · 이메일 중복)은 계정이 아니라 소프트웨어 · 사람으로 좁힐 수 없다 — 좁히지 않았을 때만 더한다(13-349 ⑤)
+  const seatToo = canReadAllAccounts(ctx) && !f.softwareId && !f.softwareIds?.length && !f.personId
+  const [check, total, admin, seat] = await Promise.all([
     prisma.softwareAccount.count({ where: accountWhere(ctx, { ...f, needsCheck: true }, all) }),
     prisma.softwareAccount.count({ where: accountWhere(ctx, f, all) }),
     prisma.softwareAccount.count({ where: accountWhere(ctx, { ...f, adminOnly: true }, all) }),
+    seatToo ? countSeatChecks(ctx) : Promise.resolve(0),
   ])
-  return { check, all: total, admin }
+  return { check: check + seat, all: total, admin }
 }
 
 /**
@@ -1804,7 +1807,8 @@ export async function countAccountReviewTx(tx: Prisma.TransactionClient): Promis
  */
 export async function countReclaimPending(ctx: Ctx): Promise<number> {
   requireManage(ctx)
-  return prisma.softwareAccount.count({ where: RECLAIM_WHERE })
+  const [accounts, seat] = await Promise.all([prisma.softwareAccount.count({ where: RECLAIM_WHERE }), countSeatChecks(ctx)])
+  return accounts + seat
 }
 
 /**
@@ -3078,7 +3082,7 @@ export async function listSeatConnections(ctx: Ctx, now = new Date()): Promise<S
       label: SEAT_LABEL[provider],
       connection: c ? { hint: seatMasked(c.hint), savedAt: c.savedAt.toISOString(), savedByName: name(c.savedBy), missing: c.missing } : null,
       lastOk: lastOk ? { at: (lastOk.finishedAt ?? lastOk.startedAt).toISOString(), assigned: lastOk.assigned, released: lastOk.released } : null,
-      failDays: failSince ? Math.max(0, Math.floor((now.getTime() - failSince.getTime()) / 86_400_000)) : 0,
+      failDays: failSince ? Math.max(1, Math.floor((now.getTime() - failSince.getTime()) / 86_400_000)) : 0,
       canSeal: canSeal(),
     }
   })
@@ -3318,11 +3322,12 @@ export async function runSeatSyncCleanup(now = new Date()): Promise<number> {
 
 /** 확인 필요의 업무 도구 줄(03-flows 41 "확인 필요") — 계정 관리(`account` 수정)만. 기능이 꺼졌으면 빈 값 */
 export async function listSeatChecks(ctx: Ctx): Promise<SeatChecksDto> {
-  if (!canManageAccount(ctx) || !isFeatureOn(ctx.features, SEAT_FEATURE)) return { rows: [], unlinked: [] }
-  const [rows, skus, unlinkedSkus] = await Promise.all([
+  if (!canManageAccount(ctx) || !isFeatureOn(ctx.features, SEAT_FEATURE)) return { rows: [], unlinked: [], lastSyncOn: null }
+  const [rows, skus, unlinkedSkus, last] = await Promise.all([
     prisma.seatSyncUnmatched.findMany({ orderBy: [{ firstSeenAt: 'asc' }, { email: 'asc' }], take: RECLAIM_TAKE }),
     prisma.seatSyncSku.findMany({ select: { provider: true, skuKey: true, name: true } }),
     prisma.seatSyncSku.findMany({ where: { planId: null, assigned: { gt: 0 } }, select: { provider: true, name: true }, orderBy: { name: 'asc' } }),
+    prisma.seatSyncRun.findFirst({ where: { ok: true }, orderBy: { startedAt: 'desc' }, select: { startedAt: true } }),
   ])
   const skuName = new Map(skus.map((s) => [`${s.provider}|${s.skuKey}`, s.name]))
   return {
@@ -3331,6 +3336,7 @@ export async function listSeatChecks(ctx: Ctx): Promise<SeatChecksDto> {
       skuName: skuName.get(`${r.provider}|${r.skuKey}`) ?? r.skuKey, reason: r.reason, firstSeenOn: kstDayOf(r.firstSeenAt) ?? '',
     })),
     unlinked: unlinkedSkus.map((s) => `${SEAT_LABEL[s.provider]} · ${s.name}`),
+    lastSyncOn: last ? kstDayOf(last.startedAt) : null,
   }
 }
 

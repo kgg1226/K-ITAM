@@ -503,7 +503,7 @@ export type SeatConnectionDto = {
   label: string
   connection: { hint: string; savedAt: string; savedByName: string; missing: string[] } | null
   lastOk: { at: string; assigned: number; released: number } | null
-  /** 실패가 이어진 날수 — 0 이면 실패 아님 */
+  /** 실패가 이어진 날수(실패한 날은 1 부터) — 0 이면 실패 아님 */
   failDays: number
   /** 암호화 키가 있어 저장할 수 있는가 */
   canSeal: boolean
@@ -513,6 +513,8 @@ export type SeatConnectionDto = {
 export type SeatChecksDto = {
   rows: { provider: 'GOOGLE' | 'MICROSOFT'; providerLabel: string; email: string; skuKey: string; skuName: string; reason: 'NO_PERSON' | 'DUPLICATE'; firstSeenOn: string }[]
   unlinked: string[]
+  /** 마지막 성공 수집일(한국 날짜) — "연동에 없음" 태그 title */
+  lastSyncOn: string | null
 }
 
 /** 플랜 수정 "연동 라이선스" 선택 칸 */

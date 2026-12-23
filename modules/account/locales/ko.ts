@@ -1,7 +1,7 @@
 import { common } from '@/core/locales/ko'
 
 /** 업무 도구 연결 정보 칸 이름(03-flows 41 "연결 정보") */
-const SEAT_CONN_FIELDS: Record<string, string> = {
+export const SEAT_CONN_FIELDS: Record<string, string> = {
   serviceAccountKey: '서비스 계정 키 JSON', adminEmail: '대리 관리자 이메일', customerId: '고객 ID',
   tenantId: '테넌트 ID', clientId: '클라이언트 ID', clientSecret: '클라이언트 암호',
 }
@@ -311,4 +311,41 @@ export const ko = {
   seatProvider: { GOOGLE: 'Google Workspace', MICROSOFT: 'Microsoft 365' } as Record<'GOOGLE' | 'MICROSOFT', string>,
   seatReason: { NO_PERSON: '사람 없음', DUPLICATE: '이메일 중복' } as Record<'NO_PERSON' | 'DUPLICATE', string>,
   seatSkuOption: (name: string, n: number) => `${name} · 할당 ${n}`,
+  // 화면(R-293 ② — screens 계정 관리 · 플랜 수정 · 외부 연동)
+  seatAuto: '자동',
+  seatAutoTitle: (provider: string, at: string | null) => (at ? `${provider} 연동 · ${at}` : `${provider} 연동`),
+  seatMissing: '연동에 없음',
+  seatMissingTitle: (day: string | null) => (day ? `공급자 할당에 없음 · 마지막 수집 ${day}` : '공급자 할당에 없음'),
+  seatUnlinked: (n: number) => `연결 안 된 라이선스 ${n}개`,
+  seatLink: '연결',
+  seatLinkPerson: '사람',
+  seatLinkedOne: '연결했습니다.',
+  seatSkuLabel: '연동 라이선스',
+  seatSkuNone: '연결 안 함',
+  seatSkuTaken: (plan: string) => `${plan} 에 연결됨`,
+  seatLastSync: (at: string, assigned: number, released: number) => `마지막 수집 ${at} · 할당 ${assigned} · 해제 ${released}`,
+  seatNoRun: '수집 기록 없음',
+  seatNone: '연동 안 됨',
+  seatFailing: (days: number) => `수집 실패 · ${days}일`,
+  seatPartial: '권한 일부 없음',
+  seatHintTitle: (at: string, by: string) => `${at} · ${by}`,
+  seatMenu: '연결 정보 메뉴',
+  seatConnAdd: '연결 정보 입력',
+  seatConnChange: '연결 정보 변경',
+  seatConnDelete: '연결 정보 삭제',
+  seatConnAddTitle: (provider: string) => `${provider} 연결 정보 입력`,
+  seatConnChangeTitle: (provider: string) => `${provider} 연결 정보 변경`,
+  seatConnDeleteTitle: (provider: string) => `${provider} 연결 정보 삭제`,
+  seatConnDeleteLine: '자동 반영이 멈춤',
+  seatConnNoSeal: '서버에 암호화 키(DATA_ENCRYPTION_KEY)가 없어 연결 정보를 저장할 수 없습니다.',
+  seatConnFile: '파일 선택',
+  seatClose: '닫기',
+  seatDeleteDo: '삭제',
+  seatShow: '보기',
+  seatHide: '숨기기',
+  seatConnOk: '연결 확인됨',
+  seatConnPartial: (perms: string) => `저장함 · 빠진 권한: ${perms}`,
+  seatConnUnknown: '저장하지 못했습니다. 잠시 뒤 다시 시도하십시오.',
+  seatReasonLabel: '변경 사유',
+  seatReasonMissing: '변경 사유를 적으십시오.',
 } as const

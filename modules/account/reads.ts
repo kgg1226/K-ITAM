@@ -118,3 +118,10 @@ export { listAccountsForExport, countAccountsForExport }
 
 /** 즉시 내보내기의 "소프트웨어 n건"(evidence, 03-decisions 13-109) */
 export { countSoftwareForExport }
+
+// 플랜 수정 "연동 라이선스" 선택 칸의 값(03-flows 41 · 13-349 ④ · 리뷰 R-293) — 소프트웨어 상세(cost)가 플랜 수정 칸을 열 때 읽는다.
+// 기능이 꺼졌거나 연결 정보가 없으면 null(칸 없음)
+export { listSeatSkuChoices } from './service'
+export type { SeatSkuChoiceDto } from './dto'
+// 외부 연동 카드의 업무 도구 줄 — 최고 관리자 · 기능이 켜졌을 때만 줄이 있다(아니면 빈 목록)
+export { listSeatConnections } from './service'

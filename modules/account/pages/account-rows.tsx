@@ -7,7 +7,8 @@ import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { BulkBar } from '@/core/ui/bulk-bar'
 import { showDate } from '@/core/ui/date'
-import type { AccountDto, AccountPickDto, JobRolePickDto } from '../dto'
+import { SeatCheckRow } from './seat-check-row'
+import type { AccountDto, AccountPickDto, JobRolePickDto, SeatChecksDto } from '../dto'
 import { ko } from '../locales/ko'
 import { accountPool, livePicks, pickByJobRole } from '../rules'
 import { JobRolePick } from './job-role-pick'
@@ -64,7 +65,7 @@ function whoOf(a: AccountDto): string {
 }
 
 export function AccountRows({
-  rows, plans, canWrite, showPerson, showSoftware = true, showPlan = false, jobRoles, pool, readOnly = false,
+  rows, plans, canWrite, showPerson, showSoftware = true, showPlan = false, jobRoles, pool, readOnly = false, seatSyncOn = null, seat = null,
 }: {
   rows: AccountDto[]
   plans: PlanOpt[]
@@ -75,6 +76,10 @@ export function AccountRows({
   jobRoles?: JobRolePickDto[]
   pool?: AccountPickDto[]
   readOnly?: boolean
+  /** 업무 도구 마지막 성공 수집일 — "연동에 없음" 태그 title(13-349 보완). 연동이 없으면 null */
+  seatSyncOn?: string | null
+  /** 확인 필요의 업무 도구 줄(사람 없음 · 이메일 중복) — 조회 전용 표 끝에 같은 열로 그린다. 연결할 사람 목록과 함께 */
+  seat?: { rows: SeatChecksDto['rows']; people: { id: string; label: string }[] } | null
 }) {
   const router = useRouter()
   const locale = (useParams().locale as string) ?? 'ko'
@@ -236,6 +241,9 @@ export function AccountRows({
       <>
         {main}
         {a.isAdmin && a.status !== 'RELEASED' && <span className="tag tag--quiet">{ko.colAdmin}</span>}
+        {/* 업무 도구 확인 필요 이유(13-349 보완) — "사람 없음" · "이메일 중복" 과 같은 회색 태그 */}
+        {a.reclaim === 'SEAT_MISSING' && <span className="tag tag--quiet" title={ko.seatMissingTitle(seatSyncOn ? seatSyncOn.replaceAll('-', '/') : null)}>{ko.seatMissing}</span>}
+        <AutoTag a={a} />
       </>
     )
   }
@@ -249,6 +257,9 @@ export function AccountRows({
     ) : a.reclaim === 'RESPONSIBLE_LEFT' ? (
       // 할 일만 적고 갈 곳이 없으면 찾아다니게 된다. 조치 화면으로 보낸다(회수 대기 묶음과 같다)
       <Link className="btn" href={sharedAccountsHref(locale)}>{ko.pickOwner}</Link>
+    ) : a.reclaim === 'SEAT_MISSING' ? (
+      // 공급자 배정에 없는 직접 넣은 · 고친 할당 — 기존 해제 그대로(13-349 보완). 그대로 두면 다음 수집 뒤에도 남는다
+      <button type="button" className="btn" disabled={busy === a.id} onClick={() => release(a)}>{ko.release}</button>
     ) : null
 
   const renderReadOnly = (a: AccountDto) => {
@@ -301,6 +312,7 @@ export function AccountRows({
       {a.status !== 'ACTIVE' && (
         <span className={`tag${a.status === 'RELEASED' ? ' tag--quiet' : ' tag--warn'}`}>{ko.accountStatus[a.status]}</span>
       )}
+      <AutoTag a={a} />
     </>
   )
 
@@ -469,7 +481,12 @@ export function AccountRows({
                 {canWrite && <th className="accounts__end-col"><span className="sr-only">{ko.rowActionCol}</span></th>}
               </tr>
             </thead>
-            <tbody>{rows.map(renderReadOnly)}</tbody>
+            <tbody>
+              {rows.map(renderReadOnly)}
+              {canWrite && seat?.rows.map((r) => (
+                <SeatCheckRow key={`${r.provider}|${r.skuKey}|${r.email}`} row={r} people={seat.people} showPerson={showPerson} showSoftware={showSoftware} />
+              ))}
+            </tbody>
           </table>
         ) : (
         <table className="accounts">
@@ -496,4 +513,14 @@ export function AccountRows({
       </div>
     </>
   )
+}
+
+/**
+ * 업무 도구 자동 반영으로 들어온 할당 줄 끝 회색 태그 "자동"(screens 계정 관리, 13-349 ④). `title` 은 "공급자 연동 · 마지막 수집 시각".
+ * 직접 수정하면 서버가 `auto` 를 싣지 않아 사라진다. 해제한 줄에는 그리지 않는다
+ */
+function AutoTag({ a }: { a: AccountDto }) {
+  if (!a.auto || a.status === 'RELEASED') return null
+  const at = a.auto.syncedAt ? showDate(a.auto.syncedAt, { time: true }) : null
+  return <span className="tag tag--quiet" title={ko.seatAutoTitle(ko.seatProvider[a.auto.provider], at)}>{ko.seatAuto}</span>
 }
