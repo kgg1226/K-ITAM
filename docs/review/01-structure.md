@@ -6890,7 +6890,7 @@ K-ITAM 은 MIT 라이선스로 설치처에 Docker 이미지를 넘기지만, �
 
 ## R-291 · 핵심 자산 복구 계획의 마지막 백업 줄
 
-**상태**: 열림 · **중요도**: 하 · 근거 03-decisions 13-302 보완(2026-12-23 기획 판단 — R-256 에서 나눔) · `docs/review/recovery-survey.md` 7절 7-1 · 8절 ② · 기준 그림 `docs/design/mockup/recovery-plan-1220/` · **순서**: R-256 바로 뒤. 개발 도구: security-audit 안내 모드(클라우드 권한).
+**상태**: 닫힘(2026-12-23, PR #807) · **중요도**: 하 · 근거 03-decisions 13-302 보완(2026-12-23 기획 판단 — R-256 에서 나눔) · `docs/review/recovery-survey.md` 7절 7-1 · 8절 ② · 기준 그림 `docs/design/mockup/recovery-plan-1220/` · **순서**: R-256 바로 뒤. 개발 도구: security-audit 안내 모드(클라우드 권한).
 
 ### 무엇
 
@@ -6903,3 +6903,5 @@ K-ITAM 은 MIT 라이선스로 설치처에 Docker 이미지를 넘기지만, �
 - 08-cloud 읽기 전용 정책과 `deploy/aws/` 초안에 `backup:ListProtectedResources` 하나를 더한다. 권한이 없으면 줄을 그리지 않고 외부 연동 줄 부가 설명에 "백업 조회 권한 없음".
 - 시험: 단위(손실 허용 넘김 판정), DB 또는 e2e(연동 꺼짐 · 권한 없음이면 줄 없음, 응답 예시로 값 · 주황). 실제 계정으로 돌리지 못하면 PR 에 그렇다고 적는다.
 - 업데이트 내역: "클라우드 자산의 복구 계획에 마지막 백업 시각을 자동으로 보여 준다 → 백업이 밀린 핵심 자산을 바로 알 수 있다."
+
+> **리뷰 362 확인(2026-12-23)** — 마지막 백업 줄(자원 대조로 맞은 자산 · 연동 켜짐 · 수집 성공 이력 · 권한 있음일 때만, 값은 ListProtectedResources 의 LastBackupTime, 출처 title, 손실 허용 넘기면 값만 주황), 정책에 backup:ListProtectedResources 하나, 권한 없음이면 외부 연동 "백업 조회 · 권한 없음" 확인. 리뷰 361 의 본문 형식 지적 반영. 실제 AWS 계정 호출은 미실행 [불확실].
