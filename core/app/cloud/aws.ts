@@ -11,6 +11,7 @@
 import { createHash, createHmac } from 'node:crypto'
 import { CloudParseError, isAwsRegion, isRoleArn, parseAwsPage, type CloudItem } from '@/core/domain/cloud/parse'
 import { billRange, parseAccountsPage, parseCostPage, type CloudBillRow } from '@/core/domain/cloud/bill'
+import { parseBackupPage, type CloudBackupItem } from '@/core/domain/cloud/backup'
 
 /** 요청 한 번 — 시험이 응답을 흉내 낼 때 바꾼다. 본문 글자를 돌려주고, 2xx 가 아니면 `CloudHttpError` */
 export type CloudFetch = (req: { url: string; method: 'GET' | 'POST' | 'PUT'; headers: Record<string, string>; body?: string }) => Promise<string>
@@ -32,7 +33,8 @@ export const realCloudFetch: CloudFetch = async (req) => {
   let res: Response
   try {
     // 리디렉션을 따르지 않는다 — 서명한 요청이 다른 곳으로 가지 않게(PC 보안 상태 수집과 같은 판단)
-    res = await fetch(req.url, { method: req.method, headers: req.headers, body: req.body, redirect: 'error', signal: AbortSignal.timeout(30_000) })
+    // GET 은 본문을 싣지 않는다(빈 글자도 fetch 가 거절한다 — AWS Backup 목록)
+    res = await fetch(req.url, { method: req.method, headers: req.headers, body: req.method === 'GET' ? undefined : req.body, redirect: 'error', signal: AbortSignal.timeout(30_000) })
   } catch {
     // fetch 의 오류에는 주소가 섞일 수 있다 — 원인을 넘기지 않는다
     throw new CloudNetworkError()
@@ -136,10 +138,17 @@ const hmac = (key: Buffer | string, s: string): Buffer => createHmac('sha256', k
 let clock = (): Date => new Date()
 export function setSigningClock(f: () => Date): void { clock = f }
 
-/** Signature Version 4 — 헤더 서명(host · x-amz-date · content-type · 세션 토큰). 질의 문자열은 쓰지 않는다 */
+/** SigV4 질의 문자열 — 이름순, RFC 3986 부호화(`!'()*` 도 바꾼다) */
+const sigEncode = (s: string): string => encodeURIComponent(s).replace(/[!'()*]/g, (ch) => `%${ch.charCodeAt(0).toString(16).toUpperCase()}`)
+function canonicalQuery(q: Record<string, string> | undefined): string {
+  if (!q) return ''
+  return Object.keys(q).sort().map((k) => `${sigEncode(k)}=${sigEncode(q[k]!)}`).join('&')
+}
+
+/** Signature Version 4 — 헤더 서명(host · x-amz-date · content-type · 세션 토큰). 질의 문자열은 REST 꼴 GET(AWS Backup)에만 */
 export function signed(
   c: Creds,
-  r: { method: 'POST' | 'GET'; host: string; path: string; region: string; service: string; contentType: string; body: string; target?: string },
+  r: { method: 'POST' | 'GET'; host: string; path: string; region: string; service: string; contentType: string; body: string; target?: string; query?: Record<string, string> },
 ): { url: string; method: 'POST' | 'GET'; headers: Record<string, string>; body: string } {
   const amzDate = clock().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
   const day = amzDate.slice(0, 8)
@@ -148,14 +157,15 @@ export function signed(
   if (r.target) headers['x-amz-target'] = r.target
   if (c.sessionToken) headers['x-amz-security-token'] = c.sessionToken
   const names = Object.keys(headers).sort()
-  const canonical = [r.method, r.path, '', ...names.map((n) => `${n}:${headers[n]!.trim()}`), '', names.join(';'), sha256(r.body)].join('\n')
+  const qs = canonicalQuery(r.query)
+  const canonical = [r.method, r.path, qs, ...names.map((n) => `${n}:${headers[n]!.trim()}`), '', names.join(';'), sha256(r.body)].join('\n')
   const scope = `${day}/${r.region}/${r.service}/aws4_request`
   const toSign = ['AWS4-HMAC-SHA256', amzDate, scope, sha256(canonical)].join('\n')
   const key = hmac(hmac(hmac(hmac(`AWS4${c.secretAccessKey}`, day), r.region), r.service), 'aws4_request')
   const signature = createHmac('sha256', key).update(toSign, 'utf8').digest('hex')
   const out: Record<string, string> = { ...headers, authorization: `AWS4-HMAC-SHA256 Credential=${c.accessKeyId}/${scope}, SignedHeaders=${names.join(';')}, Signature=${signature}` }
   delete out.host // fetch 가 넣는다 — 서명에는 들어 있다
-  return { url: `https://${r.host}${r.path}`, method: r.method, headers: out, body: r.body }
+  return { url: `https://${r.host}${r.path}${qs ? `?${qs}` : ''}`, method: r.method, headers: out, body: r.body }
 }
 
 /** 한 번의 대조에서 넘지 않는 쪽 수 — 응답이 다음 쪽을 끝없이 주어도 멈춘다(1000쪽 × 100개) */
@@ -184,6 +194,39 @@ export async function listAwsResources(
     let json: unknown
     try { json = JSON.parse(text) } catch { throw new CloudParseError() }
     const page = parseAwsPage(json)
+    items.push(...page.items)
+    bad += page.bad
+    next = page.next
+    if (!next) break
+  }
+  return { items, bad }
+}
+
+/** 백업 시각 수집이 한 리전에서 넘지 않는 쪽 수(1000개씩) */
+const MAX_BACKUP_PAGES = 100
+
+/**
+ * 한 리전의 보호 자원과 마지막 백업 시각 — AWS Backup `ListProtectedResources`(동작 `backup:ListProtectedResources`, 03-flows 40 · 리뷰 R-291).
+ * REST 꼴 GET `/resources/?maxResults=1000&nextToken=…`. 백업 기록 목록만 읽고 복구 지점 · 내용은 읽지 않는다. 권한이 없으면(403) `CloudAuthError`
+ */
+export async function listAwsProtectedResources(
+  f: CloudFetch, creds: Creds, region: string, maxPages = MAX_BACKUP_PAGES,
+): Promise<{ items: CloudBackupItem[]; bad: number }> {
+  if (!isAwsRegion(region)) throw new CloudConfigError()
+  const host = `backup.${region}.amazonaws.com`
+  const items: CloudBackupItem[] = []
+  let bad = 0
+  let next: string | null = null
+  for (let i = 0; i < maxPages; i++) {
+    const query: Record<string, string> = { maxResults: '1000', ...(next ? { nextToken: next } : {}) }
+    const text = await f(signed(creds, { method: 'GET', host, path: '/resources/', region, service: 'backup', contentType: 'application/json', body: '', query }))
+      .catch((e) => {
+        if (e instanceof CloudHttpError && e.status === 403) throw new CloudAuthError()
+        throw e
+      })
+    let json: unknown
+    try { json = JSON.parse(text) } catch { throw new CloudParseError() }
+    const page = parseBackupPage(json)
     items.push(...page.items)
     bad += page.bad
     next = page.next

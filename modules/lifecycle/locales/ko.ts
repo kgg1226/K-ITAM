@@ -203,6 +203,8 @@ export const ko = {
     ownerLeft: '재지정 필요',
     doc: '절차 문서',
     lastTest: '최근 시험',
+    lastBackup: '마지막 백업',
+    backupSource: (at: string) => `AWS Backup · ${at} 받음`,
     none: '없음',
     overTitle: '목표 밖',
     records: (n: number) => `기록 ${n}건`,

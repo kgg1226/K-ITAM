@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ACTION_FROM } from '@/core/domain/asset/rules'
 import { ko } from './locales/ko'
-import { BULK_STATUS_ACTIONS, DISPOSE_REASON_MAX, actionsFor, assetFilterOf, assetListEmptyText, assetQueryOf, assetSentenceRows, ciaSourceText, dayClass, daysLeftText, daysUntil, disposeMismatch, eolPrefill, isHeld, leaveAssetsOf, topGroups, yearWindow, warrantyTimeline, labeledPoints, classBars, lifeBand, lifeAxis, lifeSpanText, lifeElapsedPct, lifeMarkText, lifeMissingWords, loanDueState, loanProblem, carryProblem, carryInProblem, carryTag, drCounts, isCoreAsset, latestTest, recoveryGoalText, recoveryMinutesOf, recoveryOver, recoveryPlanProblem, recoveryStale, recoveryTestProblem, recoveryTookText, type LifeChange, type LifeState } from './rules'
+import { BULK_STATUS_ACTIONS, DISPOSE_REASON_MAX, actionsFor, assetFilterOf, assetListEmptyText, assetQueryOf, assetSentenceRows, ciaSourceText, dayClass, daysLeftText, daysUntil, disposeMismatch, eolPrefill, isHeld, leaveAssetsOf, topGroups, yearWindow, warrantyTimeline, labeledPoints, classBars, lifeBand, lifeAxis, lifeSpanText, lifeElapsedPct, lifeMarkText, lifeMissingWords, loanDueState, loanProblem, carryProblem, carryInProblem, carryTag, drCounts, isCoreAsset, latestTest, recoveryGoalText, recoveryMinutesOf, recoveryOver, recoveryBackupOver, recoveryPlanProblem, recoveryStale, recoveryTestProblem, recoveryTookText, type LifeChange, type LifeState } from './rules'
 import { kstToday } from '@/core/domain/day'
 
 // 한국 시각으로 11월 5일 오후 6시. UTC 로 세면 아직 11월 5일 오전이다.
@@ -594,5 +594,20 @@ describe('자산 목록 "복구 계획" 선택 칸(03-flows 40 · 리뷰 R-256)'
     const f = assetFilterOf({ recovery: 'none' }, { ...choices, recovery: true })
     expect(assetQueryOf(f)).toEqual({ recovery: ['none'] })
     expect(assetSentenceRows(f, { ...choices, recovery: true }, null).flatMap((r) => r.labels)).toEqual(['복구 계획 없음'])
+  })
+})
+
+describe('마지막 백업 — 데이터 손실 허용 넘김(리뷰 R-291)', () => {
+  const now = new Date('2026-12-23T09:00:00Z')
+  it('지난 시간 > 허용이면 참 — 1시간 · 1일 · 1주', () => {
+    expect(recoveryBackupOver('H1', '2026-12-23T07:59:00Z', now)).toBe(true)
+    expect(recoveryBackupOver('H1', '2026-12-23T08:00:00Z', now)).toBe(false)
+    expect(recoveryBackupOver('D1', '2026-12-22T08:59:59Z', now)).toBe(true)
+    expect(recoveryBackupOver('D1', '2026-12-22T09:00:00Z', now)).toBe(false)
+    expect(recoveryBackupOver('W1', '2026-12-16T08:00:00Z', now)).toBe(true)
+  })
+  it('허용이 비었거나 해당 없음이면 색 없음', () => {
+    expect(recoveryBackupOver(null, '2020-01-01T00:00:00Z', now)).toBe(false)
+    expect(recoveryBackupOver('NONE', '2020-01-01T00:00:00Z', now)).toBe(false)
   })
 })

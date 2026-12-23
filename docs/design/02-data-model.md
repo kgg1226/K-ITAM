@@ -1071,9 +1071,19 @@ id, **key**(유일), contentType, size, bytes, createdAt
 | ok | 성공 여부 |
 | resources · added · missing · same · errors | 받은 자원 수 · 새로 생김 · 목록에 없음 · 그대로 · 오류 건수. 오류는 자원 ID 를 읽지 못한 자원과 같은 자원 ID 를 둘 이상의 자산이 가진 경우 |
 | failReason? | 실패 까닭 코드 `CONFIG` · `AUTH` · `HTTP` · `NETWORK` · `PARSE` — 응답 본문 · 주소 · 자격 · 역할 ARN 은 적지 않는다(절대 규칙 9) |
-| kind | `RESOURCES`(목록 대조) · `BILL`(사용료 수집, 리뷰 R-288). 검사 제약. 사용료 수집 줄은 `resources` 에 받은 줄 수, `added` 에 계정 수 |
+| kind | `RESOURCES`(목록 대조) · `BILL`(사용료 수집, 리뷰 R-288) · `BACKUP`(백업 시각 수집, 리뷰 R-291). 검사 제약. 사용료 수집 줄은 `resources` 에 받은 줄 수, `added` 에 계정 수 |
 
 `core` 의 표다. 결과 화면 머리의 "yyyy/mm/dd HH:mm 자동 대조" · 건수와 외부 연동 줄이 읽는다. 1년 뒤 지운다(하루 한 줄).
+
+### cloud_backup — 클라우드 자원의 마지막 백업 (2026-12-23, 03-flows 40 · 03-decisions 13-302 보완 · 리뷰 R-291)
+
+| 칸 | 비고 |
+|---|---|
+| provider · resourceArn | 묶음 기본키. AWS Backup `ListProtectedResources` 의 `ResourceArn` |
+| lastBackupAt | `LastBackupTime`(UTC) |
+| fetchedAt | 받은 시각 |
+
+매일 `cloud-backup` 이 `cloud_resource` 에 있는 리전마다 받아 그날 것으로 **바꿔 쓴다**(실패하면 그대로 두고 `cloud_sync_run` kind `BACKUP` 에 까닭 코드). 자산과는 `cloud_resource.arn` 으로 맞춘다 — 핵심 자산 복구 계획 구획의 "마지막 백업" 줄이 읽는다. `core` 의 표다. 매일 바꿔 쓰므로 따로 지우지 않는다.
 
 ### cloud_bill — 클라우드 계정별 달 금액 (2026-12-23, 03-flows 38 · 03-decisions 13-342 · 리뷰 R-288)
 

@@ -604,6 +604,12 @@ const coreJobs: Job[] = [
     run: async () => (await import('@/core/app/cloud')).syncCloud(),
   },
   {
+    name: 'cloud-backup',
+    // 매일 06:20 — 자원 대조 뒤, 그날 자원 목록의 리전마다 AWS Backup 의 마지막 백업 시각을 받는다(03-flows 40 · R-291). 공급자가 없으면 아무것도 하지 않는다
+    cron: '20 6 * * *',
+    run: async () => (await import('@/core/app/cloud/backup')).collectCloudBackups(),
+  },
+  {
     name: 'cloud-run-cleanup',
     purge: true,
     // 매일 02:00 — 대조 실행 기록 1년(05-operations "보관 기간 정리 작업"). core 의 표라 core 가 지운다

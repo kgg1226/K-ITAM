@@ -111,7 +111,7 @@ EC2 는 IaaS 다. AWS 가 맡는 것은 설비까지이고, 그 위는 모두 �
 
 예외 하나(2026-12-22, 03-decisions 13-342 — 리뷰 R-288): **AWS 밖에 설치한 곳의 읽기 연결**(자원 대조 · 청구액 수집)은 인스턴스 역할이 없으므로 읽기 전용 IAM 사용자의 접근 키를 받는다. 그 사용자의 정책은 아래 자원 대조 읽기 동작과 `ce:GetCostAndUsage` 뿐이고 쓰기 · 지우기 동작은 없다. 키는 관리자 화면에서 넣고 DB 에 암호화해 저장하며, 연 1회 비밀 값 교체 대상이다. AWS 에 설치한 곳은 지금처럼 키를 만들지 않는다.
 
-- **정책** — `deploy/aws/cloud-read-policy.json` 하나(`resource-explorer-2:ListResources` · `ce:GetCostAndUsage` · `organizations:ListAccounts`). AWS 밖이면 IAM 사용자에, AWS 같은 계정이면 인스턴스 역할에(`AWSResourceExplorerReadOnlyAccess` 대신), 다른 계정이면 그 계정의 읽기 전용 역할에 붙인다. 청구액 · 계정 이름 동작은 자원 단위 권한을 받지 않아 자원이 `*` 다 [불확실 — 붙여 넣을 때 정책 검사기로 확인].
+- **정책** — `deploy/aws/cloud-read-policy.json` 하나(`resource-explorer-2:ListResources` · `ce:GetCostAndUsage` · `organizations:ListAccounts` · `backup:ListProtectedResources`). 마지막 동작은 핵심 자산 복구 계획의 마지막 백업 줄(2026-12-23, 03-flows 40 · 리뷰 R-291) — 백업 기록의 목록만 읽고 복구 지점 · 백업 내용은 읽지 않는다. 권한이 없어도 다른 수집은 그대로 돈다. AWS 밖이면 IAM 사용자에, AWS 같은 계정이면 인스턴스 역할에(`AWSResourceExplorerReadOnlyAccess` 대신), 다른 계정이면 그 계정의 읽기 전용 역할에 붙인다. 청구액 · 계정 이름 · 보호 자원 목록 동작은 자원 단위 권한을 받지 않아 자원이 `*` 다 [불확실 — 붙여 넣을 때 정책 검사기로 확인].
 - **관리 계정 · 멤버 계정** — 관리 계정(조직의 지불 계정) 자격이면 조직 전체 계정의 달 금액과 별칭이 나온다. 멤버 계정 자격이면 그 계정 금액만 나오고, 관리 계정이 멤버의 Cost Explorer 접근을 막아 두었으면 `AUTH` 로 실패한다. 계정 이름(`ListAccounts`)은 관리 계정에서만 읽혀, 멤버 계정이면 계약 화면에 "AWS …끝 4자리" 로 보인다.
 - **Cost Explorer 켜기** — 관리 계정의 결제 콘솔에서 한 번 켠다. 켠 뒤 데이터가 보이기까지 최대 24시간이 걸리고 그 사이 수집은 실패한다 [불확실 — AWS 안내서 기준, 실제 계정에서 재지 않음].
 - **접근 키 교체** — 연 1회 정기 점검 "비밀 값 교체" 에 함께 한다(05-operations "비밀값 교체" 표의 "클라우드 접근 키" 줄). 같은 사용자에 새 키를 만들고 화면에서 바꾼 뒤 예전 키를 비활성 · 삭제한다. 키를 저장한 DB 암호문은 `DATA_ENCRYPTION_KEY` 로 잠기고 그 키도 같은 날 `rotate-secret.sh data-key` 로 바꿀 수 있다.

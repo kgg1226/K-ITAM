@@ -683,6 +683,7 @@ export const cloudText = {
   // 외부 연동 "AWS 읽기 연결" 줄(13-342 · 리뷰 R-288) — 아래 작은 글자 두 갈래 · 자격 태그 · 접근 키 창
   subResources: '자원 대조',
   subBill: '청구액 수집',
+  subBackup: '백업 조회',
   subNone: '기록 없음',
   subFailed: '실패',
   subDenied: '권한 없음',
