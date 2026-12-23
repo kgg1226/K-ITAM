@@ -4406,6 +4406,72 @@ a.people-fig__chip[aria-current] { border-color: var(--a700); color: var(--a700)
 .netmap__act a { font-size: 13px; color: var(--a700); text-decoration: none; }
 .netmap__act a:hover { text-decoration: underline; }
 .netmap__file { font: inherit; font-size: 14px; font-weight: 400; color: var(--tx); max-width: 100%; }
+
+/* 네트워크 구성도 클라우드 탭(screens "클라우드 탭", 기준 그림 docs/design/mockup/cloud-map-1223/README.md v1.0 · 리뷰 R-294).
+   상자 · 띠 · 화살표 자리는 core/domain/cloud/map-layout.ts 가 계산한다 — 여기는 모양만. 그림 영역만 가로 스크롤 */
+.netmap > .tabs--panels, .cmap__tabrow { margin-bottom: 12px; }
+.cmap__tabrow { display: flex; align-items: flex-end; gap: 8px; box-shadow: inset 0 -1px 0 var(--bd); }
+.cmap__tabrow .tabs--panels { box-shadow: none; flex: 1 1 auto; min-width: 0; }
+.cmap__tools { display: flex; align-items: center; gap: 6px; padding-bottom: 6px; }
+.cmap__card { padding: 16px; }
+.cmap__sum { margin: 0 0 12px; font-size: 12px; color: var(--tx3); }
+.cmap__warn { margin: 0 0 12px; font-size: 13px; color: var(--amber); background: var(--amberF); border: 1px solid var(--amberB); border-radius: 6px; padding: 6px 10px; }
+.cmap__scroll { overflow-x: auto; }
+.cmap__dia { position: relative; }
+.cmap__svg { position: absolute; left: 0; top: 0; overflow: visible; }
+.cmap__vpc { fill: none; stroke: var(--bd2); }
+.cmap__band { fill: var(--hover); stroke: var(--bd); }
+.cmap__band--pub { fill: var(--a50); stroke: var(--a200); }
+.cmap__peer { stroke: var(--tx3); stroke-width: 1.25; }
+.cmap__edge { fill: none; stroke: var(--tx3); stroke-width: 1.25; stroke-linejoin: round; }
+.cmap__edge.is-hi { stroke: var(--a700); stroke-width: 2; }
+.cmap__edge.is-lo { stroke: var(--bd); }
+.cmap__head { fill: var(--tx3); }
+.cmap__head--hi { fill: var(--a700); }
+.cmap__vpchead { position: absolute; font-size: 13px; font-weight: 600; white-space: nowrap; color: var(--tx); }
+.cmap__vpchead span { margin-left: 6px; font-size: 12px; font-weight: 400; color: var(--tx3); }
+.cmap__bandhead { position: absolute; font-size: 12px; color: var(--tx2); white-space: nowrap; }
+.cmap__bandhead b { font-weight: 600; color: var(--tx); }
+.cmap__mono { font-family: var(--mono); font-size: 12px; }
+.cmap__peerlabel { position: absolute; font-size: 12px; color: var(--tx3); }
+.cmap__inet {
+  position: absolute; display: flex; align-items: center; justify-content: center; border-radius: 999px;
+  background: var(--tx); color: var(--bg); font-size: 13px; font-weight: 600;
+}
+.cmap__box {
+  position: absolute; display: flex; flex-direction: column; justify-content: center; gap: 1px; padding: 5px 10px; text-align: left;
+  background: var(--bg); border: 1px solid var(--bd2); border-radius: 6px; color: var(--tx); font: inherit; cursor: pointer;
+}
+.cmap__box:hover { background: var(--hover); }
+.cmap__box:focus-visible { outline: 2px solid var(--a700); outline-offset: 2px; }
+.cmap__box.is-group { box-shadow: 3px 3px 0 -1px var(--bg), 3px 3px 0 0 var(--bd2), 6px 6px 0 -1px var(--bg), 6px 6px 0 0 var(--bd2); }
+.cmap__box.is-missing { border-style: dashed; border-color: var(--amber); }
+.cmap__box.is-missing .cmap__boxsub { color: var(--amber); }
+.cmap__box.is-on { border: 2px solid var(--a700); padding: 4px 9px; }
+.cmap__box.is-dim { opacity: .35; }
+.cmap__name, .cmap__boxsub { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cmap__name { font-size: 13px; font-weight: 600; }
+.cmap__boxsub { font-size: 12px; color: var(--tx3); }
+.cmap__tag { margin-right: 4px; line-height: 16px; padding: 0 6px; }
+.cmap__bundle {
+  position: absolute; padding: 0 8px; font: inherit; font-size: 12px; color: var(--tx2); background: var(--bg);
+  border: 1px solid var(--bd2); border-radius: 999px; cursor: pointer; white-space: nowrap;
+}
+.cmap__pop {
+  position: absolute; z-index: 5; padding: 10px 12px; font-size: 13px; background: var(--bg); border: 1px solid var(--bd);
+  border-radius: 8px; box-shadow: 0 2px 8px var(--shadow);
+}
+.cmap__poptitle { margin: 0 0 6px; font-weight: 600; }
+.cmap__pop ul { margin: 0; padding: 0; list-style: none; }
+.cmap__poprow { display: flex; gap: 8px; justify-content: space-between; padding: 3px 0; border-top: 1px solid var(--bd); }
+.cmap__poprow a { color: var(--a700); }
+.cmap__poprow > span:last-child { color: var(--tx3); }
+.cmap__popmiss { color: var(--amber) !important; }
+.cmap__more { margin-top: 8px; }
+.cmap__legend { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 14px; font-size: 12px; color: var(--tx3); }
+.cmap__unplaced { margin-top: 10px; font-size: 13px; }
+.cmap__unplaced summary { color: var(--a700); cursor: pointer; font-size: 12px; text-decoration: underline; }
+.cmap__unplaced table { margin-top: 8px; font-size: 13px; }
 @container (width < 560px) {
   .netmap__table thead { display: none; }
   .netmap__table tbody > tr { display: grid; grid-template-columns: auto auto 1fr auto; column-gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--bd); }

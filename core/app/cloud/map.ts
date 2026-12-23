@@ -62,6 +62,8 @@ export type CloudMapView = {
   failed: { at: Date; reason: string } | null
   /** 자원 ID → 자산 ID(원장 속성 `resource_id`) */
   ledger: Map<string, string>
+  /** 외부 공개 판정(42)이 외부 공개로 본 자원 ID — 기능 `public-servers` 가 꺼져 있으면 부르는 쪽이 비운다 */
+  exposed: Set<string>
 }
 
 /** 구성도 클라우드 탭이 읽는 값. 공급자가 없으면 null(탭 숨김). 인가는 부르는 쪽(asset-map service)이 본다 */
@@ -73,6 +75,7 @@ export async function readCloudMap(): Promise<CloudMapView | null> {
     const last = await tx.cloudSyncRun.findFirst({ where: { provider, kind: 'MAP' }, orderBy: { startedAt: 'desc' }, select: { ok: true, failReason: true, startedAt: true } })
     const ledger = new Map<string, string>()
     for (const l of await ledgerCloudIn(tx, provider)) ledger.set(l.resourceId, l.assetId)
+    const exposed = new Set((await tx.cloudExposure.findMany({ where: { provider, exposed: true }, select: { resourceId: true } })).map((r) => r.resourceId))
     return {
       provider,
       collectedAt: row?.collectedAt ?? null,
@@ -80,6 +83,7 @@ export async function readCloudMap(): Promise<CloudMapView | null> {
       unplaced: row ? asUnplaced(row.unplaced) : [],
       failed: last && !last.ok ? { at: last.startedAt, reason: last.failReason ?? 'NETWORK' } : null,
       ledger,
+      exposed,
     }
   })
 }

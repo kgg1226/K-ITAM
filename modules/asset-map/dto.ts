@@ -1,5 +1,6 @@
 // 자산 지도 모듈이 주고받는 값. 지금은 대시보드 "최근 변경" 하나다(단계 U-7b, 04-architecture).
 import type { PersonSubParts } from '@/modules/directory/reads'
+import type { CloudMapData, Unplaced } from '@/core/domain/cloud/map'
 
 /** 대시보드 "최근 변경" 한 줄 — 수행자를 보이지 않으므로 계정 id 도 사람 id 도 보내지 않는다(03-decisions 13-51 — 링크할 수행자 이름이 없다) */
 export type RecentChangeDto = {
@@ -33,3 +34,20 @@ export type NetworkMapVersionDto = {
 
 /** 네트워크 구성도 화면 — 최신이 위. 첫 줄이 현재 판이다 */
 export type NetworkMapDto = { versions: NetworkMapVersionDto[] }
+
+/**
+ * 네트워크 구성도 클라우드 탭(screens "클라우드 탭", 03-flows 43 · 리뷰 R-294). 최고 관리자만 받는다 — 사설 IP · 대역 · 보안 그룹 규칙은
+ * 파일 판의 구성도와 같은 정보다. 원장 연결은 그림에 있는 자원만, 자산 id 하나씩(자산 상세 링크).
+ */
+export type CloudMapViewDto = {
+  /** 마지막 성공 수집 시각(ISO) — 없으면 null("아직 수집하지 않았습니다") */
+  collectedAt: string | null
+  map: CloudMapData | null
+  unplaced: Unplaced[]
+  /** 마지막 실행이 실패면 그 시각(ISO) · 까닭 코드. `AUTH` 면 그림 대신 "권한 없음" */
+  failed: { at: string; reason: string } | null
+  /** 자원 ID → 자산 id */
+  ledger: [string, string][]
+  /** 외부 공개 판정이 외부 공개로 본 자원 ID(기능 "외부 공개 서버" 가 꺼져 있으면 비움) */
+  exposed: string[]
+}

@@ -45,6 +45,11 @@ export const peopleHref = (
   } = {},
 ) => at(locale, '/people', q)
 
+// ── 네트워크 구성도 ─────────────────────────────────────
+
+/** 네트워크 구성도 — 파일 판 탭(기본) · 클라우드 탭(`?tab=cloud`, 리뷰 R-294) */
+export const networkMapHref = (locale: string, tab?: 'cloud') => at(locale, '/network-map', tab ? { tab } : {})
+
 // ── 자산 ──────────────────────────────────────────────
 
 /** 자산 상세 */
