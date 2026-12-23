@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { GEO, layoutCloudMap, nameRange } from './map-layout'
+import { GEO, bundleName, layoutCloudMap, nameRange } from './map-layout'
 import { INTERNET, mapEdges, type CloudMapData, type MapServer } from './map'
 
 // 지어낸 예시 — 기준 그림 README 의 "자원이 많은 경우"(VPC 2 · 서브넷 6 · 서버 20 · 로드 밸런서 2 · DB 2)
@@ -155,5 +155,17 @@ describe('클라우드 구성도 배치(README v1.0)', () => {
     expect(nameRange(['웹 서버 01', '웹 서버 06', '웹 서버 03'])).toBeNull()
     expect(nameRange(['웹 01', 'db 02'])).toBeNull()
     expect(nameRange(['a'])).toBeNull()
+  })
+
+  it('묶음 이름(13-352 ②) — 이어지는 번호 · 이어지지 않는 번호 · 공통 앞부분 없음 · 끝 공백과 - _ 정리', () => {
+    expect(bundleName(['웹 서버 02', '웹 서버 01', '웹 서버 03'])).toBe('웹 서버 01~03')
+    expect(bundleName(['업무 서버 1', '업무 서버 3', '업무 서버 4'])).toBe('업무 서버')
+    // 숫자 중간에서 잘리면 끝 숫자도 지운다
+    expect(bundleName(['웹 서버 01', '웹 서버 06', '웹 서버 03'])).toBe('웹 서버')
+    expect(bundleName(['batch-01', 'batch-07', 'batch-12'])).toBe('batch')
+    expect(bundleName(['job_a', 'job_c', 'job_x'])).toBe('job')
+    expect(bundleName(['web', 'api', 'db'])).toBeNull()
+    expect(bundleName(['- a', '- b'])).toBeNull()
+    expect(bundleName(['a'])).toBeNull()
   })
 })

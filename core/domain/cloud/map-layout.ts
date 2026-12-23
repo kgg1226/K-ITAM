@@ -38,7 +38,7 @@ export type MapBox = Rect & {
   kind: MapNodeKind
   /** 이 상자에 든 자원 ID — 묶음 · "외 n개" 면 여럿 */
   ids: string[]
-  /** 이름 — 묶음이면 범위 이름(`nameRange`) 또는 null(화면이 "첫 이름 외 n" 으로) */
+  /** 이름 — 묶음이면 `bundleName`(범위 이름 · 공통 앞부분) 또는 null(화면이 "첫 이름 외 n" 으로) */
   name: string | null
   firstName: string
   col: 1 | 2 | 3 | 4
@@ -89,6 +89,24 @@ export function nameRange(names: readonly string[]): string | null {
   // 번호가 이어질 때만 범위 — 빠진 번호가 있으면 "1~8" 이 든 대수와 맞지 않는다(그때는 "첫 이름 외 n")
   if (nums.some((n, i) => i > 0 && Number(n) !== Number(nums[i - 1]) + 1)) return null
   return `${prefix}${nums[0]}~${nums[nums.length - 1]}`
+}
+
+/**
+ * 묶음 상자 이름(13-352 ②) — 이어지는 번호면 "웹 서버 01~06", 아니면 공통 앞부분("업무 서버"), 그것도 없으면 null("첫 이름 외 n").
+ * 공통 앞부분은 앞에서부터 같은 글자를 잘라 끝의 공백 · `-` · `_` 를 지운 것. 모든 이름이 그 자리에서 숫자를 이어 가면
+ * 숫자 중간에서 자른 것이므로("웹 서버 0" + "1" · "6") 끝 숫자도 지운다.
+ */
+export function bundleName(names: readonly string[]): string | null {
+  if (names.length < 2) return null
+  const range = nameRange(names)
+  if (range) return range
+  let n = 0
+  const first = names[0]!
+  while (n < first.length && names.every((x) => x[n] === first[n])) n++
+  let prefix = first.slice(0, n)
+  if (/\d$/.test(prefix) && names.every((x) => /\d/.test(x[n] ?? ''))) prefix = prefix.replace(/\d+$/, '')
+  prefix = prefix.replace(/[\s_-]+$/, '')
+  return prefix ? prefix : null
 }
 
 const azLetter = (az: string | null): string => (az ? az.slice(-1) : '')
@@ -238,7 +256,7 @@ export function layoutCloudMap(input: LayoutInput): MapLayout {
             : []
           const single = ids.length === 1
           boxes.push({
-            key, kind: first.kind, ids, name: single ? first.name : more ? null : nameRange(u.map((n) => n.name ?? n.id)),
+            key, kind: first.kind, ids, name: single ? first.name : more ? null : bundleName(u.map((n) => n.name ?? n.id)),
             firstName: first.name ?? first.id, col: c, subnetId: s.id, azs, group: !single && !more, more,
             assetId: single ? ledger.get(first.id) ?? null : null,
             missing: single && !ledger.has(first.id),

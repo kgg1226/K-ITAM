@@ -196,7 +196,7 @@ export function CloudMap({ view, tabs, locale }: { view: CloudMapViewDto; tabs: 
                       <button
                         key={b.key} type="button" data-key={b.key} className={cls}
                         style={{ left: b.x, top: b.y, width: b.w, height: b.h }}
-                        title={b.ids.length === 1 ? b.ids[0] : undefined}
+                        title={b.ids.length === 1 ? b.ids[0] : b.ids.map((id) => resourceInfo(view.map!, id).name).join(', ')}
                         tabIndex={b.key === rovingKey ? 0 : -1}
                         aria-expanded={pop?.kind === 'box' && pop.key === b.key}
                         onFocus={() => setFocusKey(b.key)}
@@ -267,6 +267,7 @@ function PopPanel({ pop, layout, map, ledger, locale }: {
   let anchor: { x: number; y: number; w: number }
   let title: string
   let rows: ReactNode
+  let foot: string | null = null
   if (pop.kind === 'box') {
     const b = layout.boxes.find((x) => x.key === pop.key)
     if (!b) return null
@@ -283,6 +284,11 @@ function PopPanel({ pop, layout, map, ledger, locale }: {
         </li>
       )
     })
+    // 묶음 · "외 n개" 맨 아래 한 줄 — 묶은 이유(같은 보안 그룹)를 보인다(13-352 ①). 줄마다 넣지 않는다
+    if (b.ids.length > 1) {
+      const gids = [...new Set(b.ids.flatMap((rid) => resourceInfo(map, rid).groups))]
+      if (gids.length) foot = ko.cloudGroupsLine(gids.map((g) => map.groups.find((x) => x.id === g)?.name ?? g))
+    }
   } else {
     const u: MapBundle | undefined = layout.bundles[pop.index]
     if (!u) return null
@@ -305,6 +311,7 @@ function PopPanel({ pop, layout, map, ledger, locale }: {
     <div className="cmap__pop" role="dialog" aria-label={title} style={{ left, top: Math.max(0, anchor.y - 8), width: W }}>
       <p className="cmap__poptitle">{title}</p>
       <ul>{rows}</ul>
+      {foot && <p className="cmap__popfoot">{foot}</p>}
     </div>
   )
 }
