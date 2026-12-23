@@ -13,6 +13,7 @@ import { GrantAccount, UserPermEditor } from '@/core/ui/admin-users'
 import { adminText as t } from '@/core/locales/ko'
 import { isCompanyLoginOn } from '@/core/app/access/company'
 import { kstDayOf } from '@/core/domain/day'
+import { multiDeviceOn } from '@/core/app/access/multi-device'
 
 /** 로그인 칸 — "마지막 로그인 yyyy/mm/dd" · "첫 로그인 전"(03-flows 32 "표시", 13-282 ③) */
 const loginText = (at: string | null) => (at ? t.lastLogin(kstDayOf(new Date(at))!.replaceAll('-', '/')) : t.beforeFirstLogin)
@@ -32,6 +33,7 @@ export default async function AdminUsersPage(props: {
   const dto = userId ? await orNotFound(getUserPermissions(ctx, userId)) : null
   const managed = dto?.personId ? await managedByOf(ctx, [dto.personId]) : new Map()
   const base = `/${locale}/admin/users`
+  const md = await multiDeviceOn()
 
   return (
     <section className="admin">
@@ -68,7 +70,7 @@ export default async function AdminUsersPage(props: {
             ))}
           </ul>
         </aside>
-        {dto ? <UserPermEditor key={dto.userId} dto={dto} managed={(dto.personId && managed.get(dto.personId)) || []} /> : <p className="empty">{t.pick}</p>}
+        {dto ? <UserPermEditor key={dto.userId} dto={dto} managed={(dto.personId && managed.get(dto.personId)) || []} multiDevice={md} /> : <p className="empty">{t.pick}</p>}
       </div>
     </section>
   )

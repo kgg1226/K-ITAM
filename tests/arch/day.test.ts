@@ -324,7 +324,8 @@ describe('화면 날짜에 YY.MM.DD · YYYY년 M월 꼴이 없다 — showDate �
  */
 describe('화면 머리는 PageHead 하나 — <h1> 은 page-head.tsx 에만', () => {
   const files = walk(ROOT).filter((f) => f.endsWith('.tsx'))
-  const OUTSIDE_SHELL = new Set(['core/ui/login-form.tsx', 'core/ui/password-form.tsx'])
+  // 기기 등록(13-348 ④)은 세션 없이 여는 로그인과 같은 카드다
+  const OUTSIDE_SHELL = new Set(['core/ui/login-form.tsx', 'core/ui/password-form.tsx', 'core/ui/device-register-form.tsx'])
   const H1 = /<h1[\s>]/
 
   it('가드가 빈 것을 보고 있지 않다', () => {
@@ -349,7 +350,8 @@ describe('화면 머리는 PageHead 하나 — <h1> 은 page-head.tsx 에만', (
  */
 describe('<main> 은 틀과 로그인 화면에만', () => {
   const files = walk(ROOT).filter((f) => f.endsWith('.tsx'))
-  const OWNERS = ['app/[locale]/layout.tsx', 'core/ui/login-form.tsx']
+  // 기기 등록(13-348 ④)도 세션이 없는 틀에서 로그인과 같은 카드로 그린다
+  const OWNERS = ['app/[locale]/layout.tsx', 'core/ui/login-form.tsx', 'core/ui/device-register-form.tsx']
   const MAIN = /<main[\s>]/
 
   it('가드가 빈 것을 보고 있지 않다', () => {

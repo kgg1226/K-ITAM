@@ -39,6 +39,8 @@ export type LoginTagDto =
   | 'SUCCESS' | 'WRONG_PASSWORD' | 'UNKNOWN_ID' | 'IP_NOT_ALLOWED' | 'ACCOUNT_LOCKED' | 'BLOCKED'
   /** 회사 계정 로그인 거절 사유(03-flows 32, 03-decisions 13-282 ②) — 명단 밖 · 휴직 · 퇴사, 회사 계정 설치처의 일반 사용자 비밀번호 로그인 */
   | 'COMPANY_EMAIL_UNVERIFIED' | 'COMPANY_SUPERADMIN' | 'COMPANY_NOT_LISTED' | 'COMPANY_ON_LEAVE' | 'COMPANY_LEFT' | 'COMPANY_LOGIN_REQUIRED'
+  /** 멀티 디바이스(13-348 · 리뷰 R-292) — 등록 안 된 기기 거절, 앱이 세션을 끝낸 줄 셋(`ENDED`) */
+  | 'DEVICE_NOT_REGISTERED' | 'SIGNED_IN_ELSEWHERE' | 'DEVICE_REVOKED' | 'ENDED_LOCKED'
 
 /** 결과 버튼 · 요약 카드의 값(13-41 · 13-42) — 성공 · 비밀번호 틀림(실패 전부) · 허용되지 않은 IP · 잠김 */
 export type LoginFilterDto = 'SUCCESS' | 'FAIL' | 'IP_NOT_ALLOWED' | 'ACCOUNT_LOCKED'

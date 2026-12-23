@@ -12,7 +12,7 @@ const field = (page: Page) => page.getByRole('spinbutton', { name: '비밀번호
 async function saveLength(page: Page, n: number, reason: string) {
   await page.goto('/ko/settings/ip#password')
   await field(page).fill(String(n))
-  await page.getByLabel('변경 사유').fill(reason)
+  await page.locator('#password').getByLabel('변경 사유').fill(reason)
   await page.locator('#password').getByRole('button', { name: '저장' }).click()
   await expect(page.locator('#password [role="status"]')).toHaveText('저장했습니다.')
 }
@@ -27,7 +27,7 @@ test('r285 접속 보안 탭에서 최소 길이를 저장하면 비밀번호 �
     await expect(sec.getByRole('heading', { name: '비밀번호 최소 길이' })).toHaveAttribute('title', /8~64자 사이로 정합니다\. 기본 15자/)
     // 범위 밖 — 칸 줄 아래 붉은 한 줄, 저장이 눌리지 않는다
     await field(page).fill('65')
-    await page.getByLabel('변경 사유').fill('시험 — 범위 확인')
+    await sec.getByLabel('변경 사유').fill('시험 — 범위 확인')
     await expect(sec.locator('.field-error')).toHaveText('8~64 사이로 입력')
     await expect(sec.getByRole('button', { name: '저장' })).toBeDisabled()
     await sec.scrollIntoViewIfNeeded()

@@ -9,6 +9,7 @@ import { roleCtx, type Ctx } from '@/core/domain/auth/ctx'
 import { isSuperadmin } from '@/core/domain/auth/policy'
 import { Conflict } from '@/core/domain/errors'
 import { writeChangeLog } from '@/core/app/record/change-log'
+import { endAllForLockTx } from '@/core/app/access/multi-device'
 
 type Tx = Prisma.TransactionClient
 
@@ -83,12 +84,13 @@ export async function lockLoginOfPerson(
     create: { userId: login.id, personId: person.id, reason: 'PERSON_LEFT', lockedBy: ctx.userId },
     update: {},
   })
-  const ended = await tx.session.deleteMany({ where: { userId: login.id } })
+  // 세션을 모두 끝내고 등록 기기를 모두 해제한다(13-348 ⑥) — 끝낸 세션마다 로그인 이력 `ENDED` 줄
+  const ended = await endAllForLockTx(tx, ctx, login.id)
   // 대상 글은 그 사람 이름(13-159 ④). 이메일은 적지 않는다
   await writeChangeLog(tx, ctx, {
     entity: 'user', entityId: login.id, type: 'LOGIN_LOCK',
     label: `로그인 막음 — 퇴사 처리(${await loginWordOf(tx, login.id)})`,
-    action: 'UPDATE', before: null, after: { reason: 'PERSON_LEFT', sessionsEnded: ended.count },
+    action: 'UPDATE', before: null, after: { reason: 'PERSON_LEFT', sessionsEnded: ended.sessionsEnded, devicesRevoked: ended.devicesRevoked },
   })
   return { lockedUserId: login.id }
 }

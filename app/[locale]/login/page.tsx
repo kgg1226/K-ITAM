@@ -8,12 +8,20 @@ import { COMPANY_PROVIDER_ID } from '@/core/domain/auth/company-login'
 import { IP_DENIED_CODE } from '@/core/domain/access/sign-in-error'
 import { authText } from '@/core/locales/ko'
 import { LoginForm } from '@/core/ui/login-form'
+import { kstStamp } from '@/core/domain/day'
 
-export default async function LoginPage(props: { searchParams: Promise<{ error?: string }> }) {
+export default async function LoginPage(props: { searchParams: Promise<{ error?: string; ended?: string; at?: string; step?: string }> }) {
   // 요청 때 읽는다 — 빌드 때 미리 그리면 DB 가 없는 빌드에서 깨지고, 바꾼 회사명이 보이지 않는다.
   await connection()
-  const { error } = await props.searchParams
+  const { error, ended, at, step } = await props.searchParams
   const company = isCompanyLoginOn() ? { providerId: COMPANY_PROVIDER_ID } : null
   const initialError = typeof error === 'string' && error ? (error === IP_DENIED_CODE ? authText.denied : authText.companyDenied) : ''
-  return <LoginForm companyName={await readCompanyName()} company={company} initialError={initialError} />
+  // 앱이 끝낸 세션(13-348) — proxy 가 `?ended=` 와 끝난 시각 `?at=` 을 붙여 보낸다. 시각은 band 의 title
+  const endedAt = typeof at === 'string' && !Number.isNaN(Date.parse(at)) ? kstStamp(new Date(at)) : undefined
+  const initialBand = ended === 'elsewhere' ? { text: authText.endedElsewhere, title: endedAt }
+    : ended === 'revoked' ? { text: authText.endedRevoked, title: endedAt } : null
+  return (
+    <LoginForm companyName={await readCompanyName()} company={company} initialError={initialError}
+      initialBand={initialBand} deviceStep={step === 'device'} />
+  )
 }

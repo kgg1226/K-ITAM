@@ -29,6 +29,9 @@ function must(name: string): string {
  *
  * @returns 들어갔으면(메뉴나 변경 화면) true, 비밀번호가 틀렸으면 false
  */
+/** 공용 로그인 상태 — playwright.config 의 screens 프로젝트가 읽는다 */
+export const STATE_FILE = 'e2e/.auth/state.json'
+
 async function submitLogin(page: Page, password: string): Promise<boolean> {
   if (!page.url().includes('/login')) await page.goto('/ko/login')
   // 회사 계정을 켠 서버(03-flows 32, R-236)는 아이디 · 비밀번호 칸이 "관리자 로그인" 아래 접혀 있다 — 펼친다
@@ -54,6 +57,8 @@ async function submitLogin(page: Page, password: string): Promise<boolean> {
     // **`aside nav a` 만으로는 들어왔는지 알 수 없다.** 비밀번호 변경 화면에도 메뉴가 보인다 —
     // 그것을 성공으로 읽어 로그인이 조용히 실패했다(07-pitfalls 47). 변경 화면이면 #cur 가 있다.
     await page.waitForSelector('#cur, aside nav a', { timeout: 20_000 })
+    // 한 사람 한 세션(13-348 ①) — 새로 로그인하면 공용 로그인 상태(state.json)의 세션이 끝난다. 다음 시험이 쓰게 새 세션으로 바꿔 둔다
+    await page.context().storageState({ path: STATE_FILE })
     return true
   }
   throw new Error('속도 제한이 풀리지 않는다 — 네 번 기다려도 429 다')

@@ -14,6 +14,7 @@ import { isLoginLocked } from '@/core/app/account/lock'
 import { COMPANY_LOGIN_REQUIRED } from '@/core/domain/auth/company-login'
 import { isSuperadmin } from '@/core/domain/auth/policy'
 import { isCompanyLoginOn } from './company'
+import { endOtherSessions, touchDevice } from './multi-device'
 
 /** 기기 쿠키 이름. 원문 토큰은 쿠키에만 있고 표에는 SHA-256 만 남는다(02-data-model). */
 export const DEVICE_COOKIE = 'ledger_device'
@@ -34,6 +35,13 @@ export type SignInInput = {
       ok: true; userId: string; role: string | undefined; sessionToken: string; deviceToken: string | null
       /** 들어온 길 — 비밀번호(기본) · 회사 계정(03-flows 32). 회사 계정이 켜진 설치처의 비밀번호 로그인은 최고 관리자만 */
       method?: 'password' | 'company'
+      /**
+       * 멀티 디바이스가 켜져 있어 이 로그인은 **비밀번호 단계**다(03-flows 1 "동시 로그인 · 멀티 디바이스" 순서 1, 13-348 ②).
+       * 막는 검사만 하고 성공 줄은 남기지 않는다 — 훅이 방금 만든 세션을 지우고 기기 확인으로 보낸다.
+       */
+      deferToDevice?: boolean
+      /** 패스키 + 기기 등록 키로 마친 로그인의 기기(순서 4). 같은 기기의 이전 세션만 끝낸다. 없으면 그 사람의 다른 세션을 모두 끝낸다 */
+      deviceKeyId?: string | null
     }
 )
 
@@ -44,7 +52,9 @@ export type SignInVerdict =
    */
   | { deny: true; code: 'IP_NOT_ALLOWED' | 'ACCOUNT_LOCKED' | typeof COMPANY_LOGIN_REQUIRED }
   /** 들인다. `setDeviceToken` 이 있으면 새 기기이므로 쿠키를 심는다. */
-  | { deny: false; setDeviceToken: string | null }
+  | { deny: false; setDeviceToken: string | null; step?: false }
+  /** 막지는 않지만 아직 들이지 않는다 — 기기 확인(패스키 + 기기 등록 키)으로 보낸다(멀티 디바이스) */
+  | { deny: false; step: true }
 
 export async function onSignIn(input: SignInInput): Promise<SignInVerdict> {
   const ip = input.ip ?? UNKNOWN_IP
@@ -88,13 +98,18 @@ export async function onSignIn(input: SignInInput): Promise<SignInVerdict> {
     return { deny: true, code: 'IP_NOT_ALLOWED' }
   }
 
+  if (input.deferToDevice) return { deny: false, step: true }
+
   const device = await resolveDevice(input.userId, input.deviceToken, userAgent)
   await prisma.loginLog.create({
     data: {
       ip, userAgent, userId: input.userId, sessionHash, result: 'SUCCESS',
-      deviceId: device.id, newDevice: device.token !== null,
+      deviceId: device.id, newDevice: device.token !== null, deviceKeyId: input.deviceKeyId ?? null,
     },
   })
+  // 한 사람 한 세션(13-348 ①) — 성공 줄을 남긴 **뒤**에 끝낸다(같은 기기의 이전 세션은 성공 줄의 deviceKeyId 로 찾는다)
+  await endOtherSessions({ userId: input.userId, keepToken: input.sessionToken, deviceKeyId: input.deviceKeyId ?? null, ip: input.ip })
+  if (input.deviceKeyId) await touchDevice(input.deviceKeyId)
 
   // 추가 확인은 하지 않는다 — 수단이 붙을 때 정한다(03-flows 1, 2026-11-07). 대신 알린다.
   if (device.token !== null && notifiesNewDevice(roleCtx(input.userId, input.role))) {

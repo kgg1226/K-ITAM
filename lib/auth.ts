@@ -21,6 +21,8 @@ import { genericOAuth } from 'better-auth/plugins'
 import { COMPANY_DENIED_CODE, COMPANY_PROVIDER_ID, discoveryUrlOf } from '@/core/domain/auth/company-login'
 import { activePersonOfEmail, afterCompanySignIn, checkCompanyAccount, companyLogin } from '@/core/app/access/company'
 import { hashPassword, verifyPassword } from './password'
+import { afterPasskey, beforePasskey, isPasskeyPath, passkeyPlugin, stepRequired, toDeviceStep } from './auth-device'
+import { multiDeviceOn } from '@/core/app/access/multi-device'
 
 // 회사 계정으로 로그인(03-flows 32, 03-decisions 13-282 — 리뷰 R-236). `.env` 의 OIDC 세 값이 모두 있을 때만 켠다 — 없으면 지금 로그인 그대로.
 const company = companyLogin()
@@ -62,7 +64,8 @@ export const auth = betterAuth({
   // 회사 계정 공급자 — 표준 OIDC 하나(13-281 설치처 설정값). 발견 문서에서 주소 · 서명 키를 읽고, ID 토큰 서명을 검증하지 못하면
   // 공급자를 등록하지 않는다(requireIdTokenVerification). 가입 막기(disableSignUp)는 비밀번호 쪽 설정이고, 회사 계정 첫 로그인의 계정 생성은
   // 아래 user.validateUserInfo 가 임직원 명단으로 판정한다.
-  plugins: company
+  // 패스키 — 멀티 디바이스의 기기 확인에만(03-flows 1 "동시 로그인 · 멀티 디바이스", 13-348). 열고 닫는 조건은 lib/auth-device.ts
+  plugins: [passkeyPlugin(), ...(company
     ? [genericOAuth({
         config: [{
           providerId: COMPANY_PROVIDER_ID,
@@ -76,7 +79,7 @@ export const auth = betterAuth({
           disableProviderLogout: true,
         }],
       })]
-    : [],
+    : [])],
 
   // 같은 이메일의 기존 계정(권한 부여로 미리 만든 계정 · 로컬 계정)에 회사 계정을 잇는다(13-282 ②) — 새 계정을 만들지 않는다.
   // 회사 계정 공급자만 믿는다. 이 앱의 이메일 확인 기능은 없으므로(가입 없음) 로컬 계정의 확인 여부는 보지 않는다.
@@ -156,6 +159,7 @@ export const auth = betterAuth({
     // 이 답은 새 비밀번호에 대한 것이라 현재 비밀번호를 몰라도 알 수 있는 사실만 밝힌다. 길이도 같은 자리에서 관리자 설정값(13-338)으로 본다 —
     // 화면을 거치지 않은 요청도 막는다. 하한 8자 미만은 라이브러리(minPasswordLength)도 거절한다.
     before: createAuthMiddleware(async (ctx) => {
+      if (isPasskeyPath(ctx.path)) return beforePasskey(ctx)
       if (ctx.path === '/change-password') {
         const next = (ctx.body as { newPassword?: unknown } | undefined)?.newPassword
         if (typeof next !== 'string') return
@@ -180,6 +184,7 @@ export const auth = betterAuth({
 
     after: createAuthMiddleware(async (ctx) => {
       if (ctx.path.startsWith('/callback/')) return afterCompanyCallback(ctx)
+      if (isPasskeyPath(ctx.path)) return afterPasskey(ctx)
       if (ctx.path !== '/sign-in/email') return
       const headers = ctx.headers ?? new Headers()
       const ip = clientIp(headers)
@@ -203,6 +208,7 @@ export const auth = betterAuth({
         sessionToken: fresh.session.token,
         deviceToken: ctx.getCookie(DEVICE_COOKIE),
         method: 'password',
+        deferToDevice: await multiDeviceOn(),
       })
 
       if (verdict.deny) {
@@ -222,6 +228,11 @@ export const auth = betterAuth({
         await rehashOnSignIn(fresh.user.id, pw).catch((e: unknown) => log.warn({ ...errFields(e) }, '로그인 뒤 해시 재저장 실패'))
       }
 
+      // 멀티 디바이스(13-348 ②) — 비밀번호는 맞고 막히지도 않았다. 세션을 지우고 기기 확인으로 보낸다(화면이 패스키 창을 띄운다)
+      if (verdict.step) {
+        await toDeviceStep(ctx, fresh.session.token, fresh.user.id, 'password')
+        throw stepRequired()
+      }
       if (verdict.setDeviceToken) setDeviceCookie(ctx, verdict.setDeviceToken)
     }),
   },
@@ -254,12 +265,17 @@ async function afterCompanyCallback(ctx: HookCtx) {
     sessionToken: fresh.session.token,
     deviceToken: ctx.getCookie(DEVICE_COOKIE),
     method: 'company',
+    deferToDevice: await multiDeviceOn(),
   })
   if (verdict.deny) {
     await ctx.context.internalAdapter.deleteSession(fresh.session.token)
     deleteSessionCookie(ctx)
     const code = verdict.code === DENIED_CODE ? DENIED_CODE : COMPANY_DENIED_CODE
     throw ctx.redirect(`${LOGIN_PATH}?error=${encodeURIComponent(code)}`)
+  }
+  if (verdict.step) {
+    await toDeviceStep(ctx, fresh.session.token, fresh.user.id, 'company')
+    throw ctx.redirect(`${LOGIN_PATH}?step=device`)
   }
   await afterCompanySignIn(fresh.user.id)
   if (verdict.setDeviceToken) setDeviceCookie(ctx, verdict.setDeviceToken)

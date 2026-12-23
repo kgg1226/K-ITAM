@@ -1,10 +1,12 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { signIn } from '@/lib/auth-client'
 import { authText, loginText } from '@/core/locales/ko'
 import { retryAfterOf, useRetryWait } from '@/core/ui/use-retry-wait'
 import { signInErrorKind } from '@/core/domain/access/sign-in-error'
+import { DEVICE_CHECK_REQUIRED, DEVICE_NOT_REGISTERED } from '@/core/domain/access/multi-device'
+import { deviceSignIn, localDeviceIds } from '@/core/ui/device-key'
 
 /** 빈 칸 알림이 붙는 칸(screens "로그인" 입력 편의 · 다듬기 "빈 칸") */
 type Field = 'email' | 'password'
@@ -20,15 +22,20 @@ type Field = 'email' | 'password'
 /** 회사 계정 로그인(03-flows 32, 13-282) — 켜진 설치처만. 공급자 id 는 lib/auth.ts 와 같은 값 */
 export type CompanySignIn = { providerId: string } | null
 
-export function LoginForm({ companyName, company = null, initialError = '' }: {
+export function LoginForm({ companyName, company = null, initialError = '', initialBand = null, deviceStep = false }: {
   companyName: string
   company?: CompanySignIn
   /** 회사 계정에서 돌아올 때 주소의 `?error=` 로 고른 문장(서버 화면이 고른다) */
   initialError?: string
+  /** 앱이 끝낸 세션으로 왔을 때의 무채색 band(13-348) — 문장과 종료 시각(title) */
+  initialBand?: { text: string; title?: string } | null
+  /** 회사 계정에서 돌아와 기기 확인을 이어 한다(`?step=device`, 멀티 디바이스) */
+  deviceStep?: boolean
 }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState(initialError)
+  const [band, setBand] = useState(initialBand)
   const [busy, setBusy] = useState(false)
   const [shown, setShown] = useState(false)
   const [caps, setCaps] = useState(false)
@@ -64,6 +71,8 @@ export function LoginForm({ companyName, company = null, initialError = '' }: {
     if (res.error) {
       // 속도 제한(10초 1회, 03-flows 1). 남은 초를 세어 보여 주고 그동안 버튼을 막는다.
       if (retry !== null) { wait.waitFor(retry); return }
+      // 멀티 디바이스(13-348 ②) — 비밀번호는 맞았다. 기기 확인으로 이어 간다(오류가 아니다)
+      if (res.error.code === DEVICE_CHECK_REQUIRED) { setError(''); setBand(null); await deviceCheck(); return }
       // 403 은 상태가 아니라 본문의 코드로 가른다(R-21). IP 이유만 "허용되지 않은 네트워크" —
       // 비밀번호를 아는 사람에게만 보이는 문구다. 오리진 불일치는 설정 문제, 가를 수 없으면 일반 문구.
       setError(authText[signInErrorKind(res.error.status, res.error.code)])
@@ -75,6 +84,35 @@ export function LoginForm({ companyName, company = null, initialError = '' }: {
     // 세션 쿠키가 막 생겼으므로 라우터 캐시를 믿지 않고 통째로 다시 불러온다.
     window.location.assign('/ko')
   }
+
+  /**
+   * 멀티 디바이스의 기기 확인(03-flows 1 "동시 로그인 · 멀티 디바이스" 순서 2 · 3). 이 브라우저에 그 계정의 기기 등록 키가 없으면 곧장
+   * 기기 등록 화면으로. 있으면 패스키 창을 띄우고 같은 일회용 값을 기기 등록 키로도 서명해 보낸다. 칸 · 버튼은 늘지 않는다
+   */
+  async function deviceCheck() {
+    setBusy(true)
+    const st = await fetch('/api/access/device-step', { credentials: 'same-origin' })
+    if (!st.ok) { setBusy(false); setError(authText.cannotSignIn); return }
+    const { deviceIds } = (await st.json()) as { deviceIds: string[] }
+    const mine = (await localDeviceIds()).find((id) => deviceIds.includes(id))
+    if (!mine) { window.location.assign('/ko/device-register'); return }
+    const r = await deviceSignIn(mine)
+    if (r.ok) { window.location.assign('/ko'); return }
+    setBusy(false)
+    setPassword('')
+    if (r.cancelled) { setError(authText.passkeyCancelled); return }
+    if (r.code === DEVICE_NOT_REGISTERED) { setBand({ text: authText.deviceNotRegistered }); return }
+    setError(authText[signInErrorKind(r.status, r.code)])
+  }
+
+  // 회사 계정에서 돌아와 기기 확인을 이어 한다 — 화면을 연 뒤 한 번
+  const stepRan = useRef(false)
+  useEffect(() => {
+    if (!deviceStep || stepRan.current) return
+    stepRan.current = true
+    void deviceCheck()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 처음 한 번만
+  }, [deviceStep])
 
   /** 보기 · 숨기기 — `type` 만 바꾸고 커서는 칸에 남긴다(13-191) */
   function toggleShown() {
@@ -158,6 +196,8 @@ export function LoginForm({ companyName, company = null, initialError = '' }: {
         </div>
         {/* 오류 · 대기 문구는 머리 바로 아래 한 곳(13-191) */}
         {notice && <p role="alert" className={waiting ? 'login__notice login__notice--wait' : 'login__notice'}>{notice}</p>}
+        {/* 끝난 세션 · 등록 안 된 기기 — 오류가 아니라 안내라 무채색 band(13-348, screens "로그인" 동시 로그인 · 멀티 디바이스) */}
+        {!notice && band && <p role="status" className="login__band" title={band.title}>{band.text}</p>}
         {company ? (
           <>
             {/* 회사 계정이 켜진 설치처(13-282 ①) — 주 버튼 하나. 아이디 · 비밀번호는 "관리자 로그인" 을 눌러야 펼쳐진다(비상용 최고 관리자) */}

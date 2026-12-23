@@ -108,6 +108,18 @@ export const common = {
     reasonMissing: '변경 사유를 적어야 합니다.',
     reasonTooLong: (n: number) => `변경 사유는 ${n}자까지입니다.`,
   },
+  /** 멀티 디바이스 · 등록 기기(03-flows 1 "동시 로그인 · 멀티 디바이스", 13-348 · 리뷰 R-292) — 변경 이력의 대상 이름 · 저장 오류 */
+  multiDevice: {
+    label: '멀티 디바이스',
+    labelBySystem: '멀티 디바이스 — 서버 명령으로 끔',
+    reasonMissing: '변경 사유를 적어야 합니다.',
+    reasonTooLong: (n: number) => `변경 사유는 ${n}자까지입니다.`,
+    registerFirst: '이 기기를 먼저 등록해야 켤 수 있습니다.',
+    lockedAccount: '로그인이 막힌 계정에는 기기 등록 코드를 발급할 수 없습니다.',
+    registered: (label: string) => `기기 등록 — ${label}`,
+    revoked: (label: string) => `기기 해제 — ${label}`,
+    codeIssued: (who: string) => `기기 등록 코드 발급(${who})`,
+  },
   /** 기능 켜고 끄기(03-flows 37, 03-decisions 13-341 · 리뷰 R-287) — 변경 이력의 대상 이름 · 저장 오류. 기능 이름 · 탭 글은 탭 화면 PR 이 더한다 */
   features: {
     label: '기능',
@@ -475,6 +487,24 @@ export const authText = {
   signInRequired: '로그인이 필요합니다. 세션이 끝났으면 다시 로그인하십시오.',
   /** 403 · `CROSS_ORIGIN` — 다른 출처에서 온 변경 요청(07-permissions "변경 api 는 같은 출처만", 03-decisions 13-46). api 응답 본문에 실린다. */
   crossOrigin: '다른 출처에서 온 변경 요청은 받지 않습니다. 원장 화면에서 다시 시도하십시오.',
+  /** 멀티 디바이스(screens "로그인" 동시 로그인 · 멀티 디바이스, 13-348 · 리뷰 R-292) — 비밀번호 단계를 지나 기기 확인으로 간다(화면에 보이지 않는다) */
+  deviceCheckRequired: '기기 확인이 필요합니다.',
+  /** 403 `DEVICE_NOT_REGISTERED` — 무채색 band */
+  deviceNotRegistered: '등록된 기기가 아닙니다 · 관리자에게 등록 코드 요청',
+  /** 400 `DEVICE_CODE_INVALID` — 기기 등록 화면의 붉은 한 줄 */
+  deviceCodeInvalid: '코드가 맞지 않거나 만료됨',
+  /** 패스키 창 취소 */
+  passkeyCancelled: '확인을 취소했습니다.',
+  endedElsewhere: '다른 곳에서 로그인해 이 세션이 종료되었습니다.',
+  endedRevoked: '이 기기의 등록이 해제되었습니다.',
+} as const
+
+/** 기기 등록 화면의 글(screens "기기 등록", 13-348 ④ · 리뷰 R-292). 오류 문구는 위 `authText` 그대로다 */
+export const deviceRegisterText = {
+  hint: '관리자에게 등록 코드 요청',
+  code: '기기 등록 코드',
+  submit: '등록',
+  signOut: '로그아웃',
 } as const
 
 /** 로그인 화면의 글(screens "로그인" 입력 편의 · 다듬기, 03-decisions 13-191, 리뷰 R-108). 실패 · 대기 문구는 위 `authText` 그대로다. */
@@ -729,6 +759,33 @@ export const cloudText = {
   failTodaySub: (days: number) => `${days}일째 실패`,
   noSync: '대조 기록 없음',
 }
+
+/** 등록 기기 표(screens "설정" 등록 기기 · 사용자별 권한 ⋯ "등록 기기", 13-348 ⑤ · 리뷰 R-292) */
+export const deviceListText = {
+  title: '등록 기기',
+  colName: '기기 이름',
+  colPasskey: '패스키',
+  colLast: '마지막 사용',
+  here: '이 기기',
+  synced: '동기화',
+  syncedHelp: '이 패스키는 계정(iCloud · Google 등)으로 다른 기기에도 동기화됩니다.',
+  revoke: '해제',
+  cancel: '취소',
+  empty: '등록 기기 없음',
+  confirmTitle: (label: string) => `기기 해제 — ${label}`,
+  confirmOther: '이 기기의 세션이 끝남',
+  confirmHere: '이 기기에서 로그아웃됨',
+  failed: '해제하지 못했습니다. 다시 시도하십시오.',
+  /** 사용자별 권한 ⋯ 메뉴 · 발급 창 */
+  issueMenu: '기기 등록 코드 발급',
+  listMenu: '등록 기기',
+  issueTitle: '기기 등록 코드',
+  copy: '복사',
+  copied: '복사됨',
+  issueNote: '15분 뒤 만료 · 한 번만 표시',
+  close: '닫기',
+  issueFailed: '코드를 발급하지 못했습니다.',
+} as const
 
 export const settingsText = {
   searchPlaceholder: '설정 검색 (예: 메신저, IP, 세션)',

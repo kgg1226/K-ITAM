@@ -287,6 +287,11 @@ const COMPANY_TAGS = ['COMPANY_EMAIL_UNVERIFIED', 'COMPANY_SUPERADMIN', 'COMPANY
 /** 결과 꼬리표(06-glossary "로그인 이력의 결과 꼬리표") — 실패는 입력한 아이디가 지금 있는 계정이면 비밀번호 틀림, 아니면 없는 아이디 */
 function tagOf(result: string, failReason: string | null, registered: boolean): LoginTagDto {
   if (result === 'SUCCESS') return 'SUCCESS'
+  if (result === 'ENDED') {
+    if (failReason === 'SIGNED_IN_ELSEWHERE' || failReason === 'DEVICE_REVOKED') return failReason
+    return 'ENDED_LOCKED'
+  }
+  if (result === 'FAIL' && failReason === 'DEVICE_NOT_REGISTERED') return 'DEVICE_NOT_REGISTERED'
   if (result === 'FAIL') return registered ? 'WRONG_PASSWORD' : 'UNKNOWN_ID'
   if (failReason === 'IP_NOT_ALLOWED' || failReason === 'ACCOUNT_LOCKED') return failReason
   if (failReason && (COMPANY_TAGS as readonly string[]).includes(failReason)) return failReason as LoginTagDto

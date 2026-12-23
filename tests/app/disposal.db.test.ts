@@ -102,7 +102,9 @@ describe('퇴사 처리 때 같은 이메일의 로그인 계정을 막는다(F-
       ok: true, userId: uid('hong'), role: 'ADMIN', sessionToken: 'x', deviceToken: null,
     })
     expect(v).toEqual({ deny: true, code: 'ACCOUNT_LOCKED' })
-    const row = await prisma.loginLog.findFirstOrThrow({ where: { userId: uid('hong') } })
+    // 퇴사로 막을 때 끝낸 세션 둘은 ENDED · ACCOUNT_LOCKED 줄로 남는다(13-348) — 로그인 시도 줄만 본다
+    expect(await prisma.loginLog.count({ where: { userId: uid('hong'), result: 'ENDED', failReason: 'ACCOUNT_LOCKED' } })).toBe(2)
+    const row = await prisma.loginLog.findFirstOrThrow({ where: { userId: uid('hong'), result: { not: 'ENDED' } } })
     expect([row.result, row.failReason]).toEqual(['BLOCKED', 'ACCOUNT_LOCKED'])
   })
 
@@ -118,7 +120,9 @@ describe('퇴사 처리 때 같은 이메일의 로그인 계정을 막는다(F-
     expect(err?.statusCode).toBe(403)
     expect([err?.body?.code, err?.body?.message]).toEqual(['ACCOUNT_LOCKED', '로그인할 수 없습니다.'])
     expect(await prisma.session.count({ where: { userId: uid('soon') } })).toBe(0)
-    const row = await prisma.loginLog.findFirstOrThrow({ where: { userId: uid('soon') } })
+    // 퇴사로 막을 때 끝낸 세션 둘은 ENDED · ACCOUNT_LOCKED 줄로 남는다(13-348) — 로그인 시도 줄만 본다
+    expect(await prisma.loginLog.count({ where: { userId: uid('soon'), result: 'ENDED', failReason: 'ACCOUNT_LOCKED' } })).toBe(2)
+    const row = await prisma.loginLog.findFirstOrThrow({ where: { userId: uid('soon'), result: { not: 'ENDED' } } })
     expect([row.result, row.failReason]).toEqual(['BLOCKED', 'ACCOUNT_LOCKED'])
   })
 
@@ -182,7 +186,7 @@ describe('퇴사 취소 — 파기 전에만, 시스템 운영자만(R-23)', () 
     const { auth } = await import('@/lib/auth')
     const res = await auth.api.signInEmail({ body: { email: `${tag}-back@example.com`, password: 'back-password-123456' } })
     expect(res.user.id).toBe(uid('back'))
-    const log = await prisma.loginLog.findFirstOrThrow({ where: { userId: uid('back') } })
+    const log = await prisma.loginLog.findFirstOrThrow({ where: { userId: uid('back'), result: { not: 'ENDED' } } })
     expect(log.result).toBe('SUCCESS')
     // 되돌렸으므로 보유기간 경과 알림이 세지 않는다
     expect((await runPersonRetentionReminder()).overdue).toBe(0)

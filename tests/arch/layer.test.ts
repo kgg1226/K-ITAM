@@ -182,6 +182,9 @@ const CORE_TABLE: Record<string, string> = {
   cloudAccount: '클라우드 계정 목록 · 별칭(리뷰 R-288). core/app/cloud 만 쓰고 계약의 연동 계정 선택 칸이 읽는다',
   cloudCredential: 'AWS 밖 설치처의 읽기 전용 접근 키 암호문(13-342 ③ · 리뷰 R-288). core/app/cloud/credential 만 읽고 쓴다',
   appSetting: '앱 설정(자산번호 양식 등). core/app 만 읽고 쓴다',
+  passkey: '패스키(Better Auth 패스키 플러그인, 13-348 · 리뷰 R-292). 라이브러리가 만들고, 해제 때 core/app/access/multi-device 가 지운다',
+  deviceKey: '등록 기기(13-348 · 리뷰 R-292). 로그인 훅 · 등록 검증 · 해제가 core/app/access/multi-device 로만 쓴다',
+  deviceCode: '기기 등록 코드(13-348 · 리뷰 R-292). 발급 · 사용 모두 core/app/access/multi-device 만',
 }
 
 /**

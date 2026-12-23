@@ -11,9 +11,12 @@ import { CROSS_ORIGIN_CODE, isCrossOriginWrite } from '@/core/domain/auth/origin
 import { authText } from '@/core/locales/ko'
 import { featureOfPath, isFeatureOn } from '@/core/domain/features'
 import { featuresNow } from '@/core/app/settings/features'
+import { endedOfToken } from '@/core/app/access/multi-device'
+import { endedParam } from '@/core/domain/access/multi-device'
 
 // /api/health 는 배포가 로그인 없이 부른다(step-9). 본문은 ok/down 한 마디다.
-const PUBLIC = [/^\/api\/auth\//, /^\/[a-z]{2}\/login$/, /^\/api\/health$/]
+// 기기 등록 화면 · 기기 확인 상태는 비밀번호 단계를 지난 사람(세션 없음, 쿠키 `ledger_step`)이 연다 — 그 판정은 각자 한다(13-348)
+const PUBLIC = [/^\/api\/auth\//, /^\/[a-z]{2}\/login$/, /^\/api\/health$/, /^\/[a-z]{2}\/device-register$/, /^\/api\/access\/device-step$/]
 const SIGN_IN = /^\/api\/auth\/sign-in\//
 
 // 강제 변경 중에도 지나갈 수 있어야 하는 경로.
@@ -37,12 +40,32 @@ function denied(pathname: string) {
   })
 }
 
-/** 401 — 로그인하지 않았거나 세션이 끝났다. 화면 요청은 로그인 화면으로 보내고, api 요청은 코드를 단 JSON 을 준다. */
-function signInRequired(req: NextRequest) {
+/**
+ * 401 — 로그인하지 않았거나 세션이 끝났다. 화면 요청은 로그인 화면으로 보내고, api 요청은 코드를 단 JSON 을 준다.
+ * 앱이 끝낸 세션(다른 곳 로그인 · 기기 해제, 13-348)이면 로그인 화면에 `?ended=` 와 끝난 시각 `?at=` 을 붙인다 — band 한 줄.
+ */
+async function signInRequired(req: NextRequest) {
   if (req.nextUrl.pathname.startsWith('/api/')) {
     return NextResponse.json({ code: 'SIGN_IN_REQUIRED', message: authText.signInRequired }, { status: 401 })
   }
-  return NextResponse.redirect(new URL('/ko/login', req.url))
+  const to = new URL('/ko/login', req.url)
+  const token = sessionTokenOf(req)
+  const ended = token ? await endedOfToken(token) : null
+  const param = ended ? endedParam(ended.reason) : null
+  if (ended && param) {
+    to.searchParams.set('ended', param)
+    to.searchParams.set('at', ended.at.toISOString())
+  }
+  return NextResponse.redirect(to)
+}
+
+/** 세션 쿠키의 토큰 — 값은 `토큰.서명` 을 URL 인코딩한 것. 서명은 보지 않는다(끝난 줄을 찾는 열쇠로만 쓴다) */
+function sessionTokenOf(req: NextRequest): string | null {
+  const raw = req.cookies.getAll().find((c) => /session_token$/.test(c.name))?.value
+  if (!raw) return null
+  const v = decodeURIComponent(raw)
+  const dot = v.lastIndexOf('.')
+  return dot > 0 ? v.slice(0, dot) : v
 }
 
 /**
@@ -120,7 +143,11 @@ export async function proxy(req: NextRequest) {
 
   if (PUBLIC.some((p) => p.test(pathname))) return finish(NextResponse.next())
 
-  if (!session) return finish(signInRequired(req))
+  // 화면 요청은 끝난 이유를 읽은 뒤 죽은 쿠키를 지운다. api 요청은 쿠키를 두어(원래대로) 다음 화면 요청이 이유를 읽게 한다
+  if (!session) {
+    const res = await signInRequired(req)
+    return pathname.startsWith('/api/') ? finish(res) : dropSessionCookies(req, res)
+  }
 
   // 4 · 비밀번호 강제 변경
   const mustChange = (session.user as { mustChangePassword?: boolean }).mustChangePassword

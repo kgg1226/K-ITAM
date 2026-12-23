@@ -15,6 +15,9 @@ import { ko } from '../locales/ko'
 import { IpGuardEditor } from './ip-settings-form'
 import { BlockList } from './block-list'
 import { PasswordLengthForm } from './password-length-form'
+import { MultiDeviceForm } from './multi-device-form'
+import { multiDeviceSummary } from '@/core/app/access/multi-device'
+import { canManagePermissions } from '@/core/domain/auth/policy'
 
 /**
  * 관리자 설정 › 접속 보안 탭(03-flows 2 · 3 · 07-permissions, screens.md "IP 제한 설정"). 접속 보안 조회 권한이 있으면 연다.
@@ -27,6 +30,7 @@ export default async function IpSettingsPage(props: { params: Promise<{ locale: 
   const { locale } = await props.params
   const [dto, blocks] = await orNotFound(Promise.all([getIpGuard(ctx, clientIp(await headers())), listBlocks(ctx)]))
   const pwMin = await passwordMinLength()
+  const md = await multiDeviceSummary(ctx)
   const head = await adminSettingsHead(ctx)
   const manage = canManageIpGuard(ctx)
   const company = await findCompanyLoginState()
@@ -58,6 +62,14 @@ export default async function IpSettingsPage(props: { params: Promise<{ locale: 
         {canSetPasswordLength(ctx)
           ? <PasswordLengthForm value={pwMin} />
           : <p className="ip-guard__session-value">{ko.pwValue(pwMin)}</p>}
+      </section>
+      {/* 멀티 디바이스(13-348 ② · R-292) — 같은 꼴. 수정 권한이 없으면 "켜짐" · "꺼짐" 만 */}
+      <section className="ip-guard__session" id="multi-device" aria-label={ko.mdTitle}>
+        <h2 title={ko.mdHelp}>{ko.mdTitle}</h2>
+        {canSetPasswordLength(ctx)
+          ? <MultiDeviceForm on={md.on} usersWithoutDevice={md.usersWithoutDevice} activeDevices={md.activeDevices}
+              myDeviceIds={md.myDeviceIds} canRegister={canManagePermissions(ctx)} />
+          : <p className="ip-guard__session-value">{ko.mdValue(md.on)}</p>}
       </section>
       {/* 세션 정책은 표시만 한다 — 값은 코드에 고정(lib/auth.ts · proxy.ts, 07-permissions "세션 정책", 단계 U-6a) */}
       <section className="ip-guard__session" id="session" aria-label={ko.sessionTitle}>

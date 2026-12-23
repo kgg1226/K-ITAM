@@ -105,6 +105,10 @@ export async function cleanDb(): Promise<void> {
   await wipe('networkMapVersion', () => prisma.networkMapVersion.deleteMany())
   // 접근 통제 (단계 6) — login_log 가 기기를 물고 있으므로 그 뒤에 지운다
   await wipe('deviceCookie', () => prisma.deviceCookie.deleteMany())
+  // 멀티 디바이스(리뷰 R-292) — 등록 기기 · 코드 · 패스키. 켜진 설정과 함께 남으면 다음 파일의 로그인이 기기 확인으로 간다
+  await wipe('deviceCode', () => prisma.deviceCode.deleteMany())
+  await wipe('deviceKey', () => prisma.deviceKey.deleteMany())
+  await wipe('passkey', () => prisma.passkey.deleteMany())
   await wipe('block', () => prisma.block.deleteMany())
   await wipe('permissionChange', () => prisma.permissionChange.deleteMany())
   // 개인 설정 (단계 U-6) — 끈 알림이 다음 파일의 받는 사람을 바꾸지 않게 비운다
