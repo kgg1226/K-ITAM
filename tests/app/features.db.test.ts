@@ -81,11 +81,13 @@ describe('기능 켜고 끄기 저장 (R-287)', () => {
 describe('기능 탭 · 예약 작업 · 정기 점검 (2차)', () => {
   const withOn = async () => ctxOfUser(prisma, await prisma.user.findUniqueOrThrow({ where: { id: SU } }))
 
-  it('기능 탭 목록 — 최고 관리자만, 묶음 셋(기본 잠김 · 운영 켬 · 보안과 심사는 아직 기능 없음)', async () => {
+  it('기능 탭 목록 — 최고 관리자만, 묶음 셋(기본 잠김 · 운영 켬 · 보안과 심사는 처음에 꺼짐)', async () => {
     await expect(listFeatures(asCtx(`${tag}-ad`, MAX_LEVEL))).rejects.toBeInstanceOf(NotFound)
     const dto = await listFeatures(su)
     expect(dto.groups.map((g) => g.group)).toEqual(['BASIC', 'OPS', 'AUDIT'])
-    expect(dto.groups[2]!.rows).toEqual([])
+    // 보안과 심사 첫 기능 — 보안 교육 · 서약 자동 수집(리뷰 R-244). 처음 설치 때 꺼져 있다(13-339)
+    expect(dto.groups[2]!.rows.map((r) => r.id)).toEqual(['training-sync'])
+    expect(dto.groups[2]!.rows.every((r) => !r.on && r.locked === null)).toBe(true)
     expect(dto.groups[0]!.rows.every((r) => r.on && r.locked === 'basic')).toBe(true)
     expect(dto.groups[1]!.rows.every((r) => r.on && r.locked === null)).toBe(true)
     await saveFeature(su, { id: 'eol', on: false, reason: '시험' })
