@@ -19,6 +19,7 @@ import { actorNameLabeler } from '@/core/app/account/names'
 import { writeChangeLog } from '@/core/app/record/change-log'
 import { latestOsUpdateFor, type OsUpdateRow } from '@/core/app/record/os-update'
 import { featureOnSince } from '@/core/app/settings/features'
+import { publicServerTable, type PublicServerTable } from '@/core/app/asset/public'
 import {
   NOTED_CHECKS, TARGETED_CHECKS, checkNotesOf, checksWithoutTarget, runCheckCounts,
   type CheckCounts, type CheckNotes, type CountedCheck, type NotedCheck, type TargetedCheck,
@@ -44,6 +45,8 @@ export type PeriodicCheckRowDto = {
    * 이 줄인데 null 이면 화면이 주황 "적용 기록 없음" 을 그린다. 다른 업무는 늘 null
    */
   osUpdate: { from: string; to: string; ok: boolean } | null
+  /** 공개 서버 점검 줄(13-319 ④ · 리뷰 R-271)의 미완료 줄만 — 완료 창 표(자산 · 공인 IP · 열린 포트 · 판정 시각). 다른 업무 · 완료 줄은 null */
+  publicServers: PublicServerTable | null
 }
 
 export type PeriodicChecksDto = {
@@ -121,6 +124,10 @@ function countsOf(task: CheckTask, v: unknown): CheckCounts[CountedCheck] | null
     const [core, none, untested, stale, over] = [n('core'), n('none'), n('untested'), n('stale'), n('over')]
     return core === null || none === null || untested === null || stale === null || over === null ? null : { core, none, untested, stale, over }
   }
+  if (task === 'PUBLIC_SERVER_REVIEW') {
+    const [servers, wide] = [n('servers'), n('wide')]
+    return servers === null || wide === null ? null : { servers, wide }
+  }
   return null
 }
 
@@ -182,6 +189,7 @@ export async function listPeriodicChecks(ctx: Ctx, now: Date = new Date()): Prom
   // 대상이 이번 기간 안에 생겼으면 다음 기간부터(13-346 ③) — 매일 작업이 남긴 "마지막으로 없다고 본 시각"
   const absent = await lastAbsentOf(tasks)
   const notes = await notesOf(ctx, tasks)
+  const publicTable = tasks.includes('PUBLIC_SERVER_REVIEW') ? await publicServerTable() : null
   const noTarget: PeriodicChecksDto['noTarget'] = []
   const rows = tasks.flatMap((task): PeriodicCheckRowDto[] => {
     const cycle = checkCycleOf(task, media)
@@ -208,6 +216,7 @@ export async function listPeriodicChecks(ctx: Ctx, now: Date = new Date()): Prom
       counts: hit ? countsOf(task, hit.counts) : null,
       note: notes.get(task) ?? null,
       osUpdate: os ? { from: os.from, to: os.to, ok: os.result === 'OK' } : null,
+      publicServers: task === 'PUBLIC_SERVER_REVIEW' && !hit ? publicTable : null,
     }]
   })
   return { rows, noTarget }

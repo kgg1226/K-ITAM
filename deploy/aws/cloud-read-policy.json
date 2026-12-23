@@ -24,6 +24,17 @@
       "Effect": "Allow",
       "Action": "backup:ListProtectedResources",
       "Resource": "*"
+    },
+    {
+      "Sid": "CloudExposureReadOnly",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:DescribeInstances",
+        "ec2:DescribeSecurityGroups",
+        "elasticloadbalancing:DescribeLoadBalancers",
+        "rds:DescribeDBInstances"
+      ],
+      "Resource": "*"
     }
   ]
 }

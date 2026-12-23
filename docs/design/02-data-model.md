@@ -62,7 +62,7 @@ OS 세 칸과 `model` 을 `attrs` 에 넣지 않고 고정 칸으로 둔 이유�
 |---|---|---|
 | id | uuid | PK |
 | assetId | uuid | asset.id |
-| type | string | ASSIGN / RETURN / WIPE_DONE / DISPOSE / LOST_REPORT / LOAN_EXTEND(13-255) / CARRY_OUT · CARRY_IN · CARRY_EXTEND(13-256) / RECOVERY_PLAN · RECOVERY_TEST(13-302) 등 |
+| type | string | ASSIGN / RETURN / WIPE_DONE / DISPOSE / LOST_REPORT / LOAN_EXTEND(13-255) / CARRY_OUT · CARRY_IN · CARRY_EXTEND(13-256) / RECOVERY_PLAN · RECOVERY_TEST(13-302) / PUBLIC_EXPOSURE · PUBLIC_CANDIDATE(13-319, 03-flows 42) 등 |
 | before / after | jsonb | 변경 전후 전체 |
 | actorId | string? | 수행자 |
 | occurredAt | datetime | 트랜잭션 시작 시각이다(`CURRENT_TIMESTAMP`). 한 트랜잭션의 이벤트는 같은 값을 갖는다 |
@@ -945,11 +945,11 @@ id, **key**(유일), contentType, size, bytes, createdAt
 | 칸 | 비고 |
 |---|---|
 | id | uuid |
-| task | `MONTHLY_EXPORT` · `RESTORE_REHEARSAL` · `CLOUD_REVIEW` · `ASSET_AUDIT` · `PERMISSION_REVIEW` · `SECRET_ROTATION` · `NETWORK_MAP_REVIEW`(13-253) · `REMOVABLE_MEDIA_REVIEW`(13-255) · `ACCOUNT_REVIEW`(13-259) · `CARRY_REVIEW`(13-256) · `OPS_ACCESS_REVIEW`(13-274) · `TRAINING_REVIEW`(13-284) · `SOFTWARE_REVIEW`(13-285) · `SERVER_OS_UPDATE`(13-312) · `KEY_ROLE_REVIEW`(13-301) · `DR_TEST`(13-302)(로그 점검은 `log_review`) |
+| task | `MONTHLY_EXPORT` · `RESTORE_REHEARSAL` · `CLOUD_REVIEW` · `ASSET_AUDIT` · `PERMISSION_REVIEW` · `SECRET_ROTATION` · `NETWORK_MAP_REVIEW`(13-253) · `REMOVABLE_MEDIA_REVIEW`(13-255) · `ACCOUNT_REVIEW`(13-259) · `CARRY_REVIEW`(13-256) · `OPS_ACCESS_REVIEW`(13-274) · `TRAINING_REVIEW`(13-284) · `SOFTWARE_REVIEW`(13-285) · `SERVER_OS_UPDATE`(13-312) · `KEY_ROLE_REVIEW`(13-301) · `DR_TEST`(13-302) · `PUBLIC_SERVER_REVIEW`(13-319)(로그 점검은 `log_review`) |
 | period | `YYYY-MM` · `YYYY-Qn` · `YYYY-Hn`(반기, 13-255) · `YYYY`(업무 주기에 맞는 꼴). **(task, period) 유일** |
 | result | `OK` · `ISSUE` |
 | memo? | 500자까지. `ISSUE` 이면 비울 수 없다 |
-| counts? | `ACCOUNT_REVIEW`(13-259) — 저장 시점 `{accounts, adminOnly, needsCheck}` 숫자 셋, `TRAINING_REVIEW`(13-284) — 저장 시점 재직자의 올해 `{completed, missing}` 숫자 둘, `SOFTWARE_REVIEW`(13-285) — 저장 시점 `{software, noReview, conditional}` 숫자 셋, `KEY_ROLE_REVIEW`(13-301 · 리뷰 R-255) — 저장 시점 주요 직무자(1등급 직무의 재직 · 휴직자) 수 · 1등급 직무 수 `{people, roles}` 숫자 둘, `DR_TEST`(13-302 · 리뷰 R-256) — 저장 시점 핵심 자산 · 복구 계획 없음 · 시험 기록 없음 · 시험 1년 지남 · 목표 밖 수 `{core, none, untested, stale, over}` 숫자 다섯(json). 다른 업무는 비운다 |
+| counts? | `ACCOUNT_REVIEW`(13-259) — 저장 시점 `{accounts, adminOnly, needsCheck}` 숫자 셋, `TRAINING_REVIEW`(13-284) — 저장 시점 재직자의 올해 `{completed, missing}` 숫자 둘, `SOFTWARE_REVIEW`(13-285) — 저장 시점 `{software, noReview, conditional}` 숫자 셋, `KEY_ROLE_REVIEW`(13-301 · 리뷰 R-255) — 저장 시점 주요 직무자(1등급 직무의 재직 · 휴직자) 수 · 1등급 직무 수 `{people, roles}` 숫자 둘, `DR_TEST`(13-302 · 리뷰 R-256) — 저장 시점 핵심 자산 · 복구 계획 없음 · 시험 기록 없음 · 시험 1년 지남 · 목표 밖 수 `{core, none, untested, stale, over}` 숫자 다섯, `PUBLIC_SERVER_REVIEW`(13-319 · 리뷰 R-271) — 저장 시점 외부 공개 자산 · 관리 포트 열림 수 `{servers, wide}` 숫자 둘(json). 다른 업무는 비운다 |
 | checkedBy | 저장한 로그인 계정(`user.id`). 외래 키 없음 — `log_review.reviewedBy` 와 같은 까닭 |
 | checkedAt | 저장 시각 |
 
@@ -1140,7 +1140,7 @@ id, **key**(유일), contentType, size, bytes, createdAt
 | ok | 성공 여부 |
 | resources · added · missing · same · errors | 받은 자원 수 · 새로 생김 · 목록에 없음 · 그대로 · 오류 건수. 오류는 자원 ID 를 읽지 못한 자원과 같은 자원 ID 를 둘 이상의 자산이 가진 경우 |
 | failReason? | 실패 까닭 코드 `CONFIG` · `AUTH` · `HTTP` · `NETWORK` · `PARSE` — 응답 본문 · 주소 · 자격 · 역할 ARN 은 적지 않는다(절대 규칙 9) |
-| kind | `RESOURCES`(목록 대조) · `BILL`(사용료 수집, 리뷰 R-288) · `BACKUP`(백업 시각 수집, 리뷰 R-291). 검사 제약. 사용료 수집 줄은 `resources` 에 받은 줄 수, `added` 에 계정 수 |
+| kind | `RESOURCES`(목록 대조) · `BILL`(사용료 수집, 리뷰 R-288) · `BACKUP`(백업 시각 수집, 리뷰 R-291) · `EXPOSURE`(외부 공개 판정, 리뷰 R-271 — `resources` 에 판정한 자원 수, `added` 에 외부 공개 수). 검사 제약. 사용료 수집 줄은 `resources` 에 받은 줄 수, `added` 에 계정 수 |
 
 `core` 의 표다. 결과 화면 머리의 "yyyy/mm/dd HH:mm 자동 대조" · 건수와 외부 연동 줄이 읽는다. 1년 뒤 지운다(하루 한 줄).
 
@@ -1153,6 +1153,31 @@ id, **key**(유일), contentType, size, bytes, createdAt
 | fetchedAt | 받은 시각 |
 
 매일 `cloud-backup` 이 `cloud_resource` 에 있는 리전마다 받아 그날 것으로 **바꿔 쓴다**(실패하면 그대로 두고 `cloud_sync_run` kind `BACKUP` 에 까닭 코드). 자산과는 `cloud_resource.arn` 으로 맞춘다 — 핵심 자산 복구 계획 구획의 "마지막 백업" 줄이 읽는다. `core` 의 표다. 매일 바꿔 쓰므로 따로 지우지 않는다.
+
+### cloud_exposure — 클라우드 자원의 외부 공개 판정 (2026-12-24, 03-flows 42 · 03-decisions 13-319 · 리뷰 R-271)
+
+| 칸 | 비고 |
+|---|---|
+| provider · resourceId | 묶음 기본키. 자원 ID — EC2 는 인스턴스 ID, 로드 밸런서 · RDS 는 ARN 의 마지막 칸(31 의 대조 열쇠와 같다) |
+| kind | `EC2` · `LB` · `RDS`. 검사 제약 |
+| address? | 공인 IP(EC2, 여럿이면 앞 하나) 또는 접속 끝점 이름(로드 밸런서 · RDS). 255자 |
+| openPorts | text[] — 모든 주소에 열린 포트 "443" · "8000-8100" · "*"(모든 포트). 정렬 · 중복 없음 |
+| exposed | 외부 공개 판정(03-flows 42 규칙). 거짓이면 근거 줄 "공인 IP" 만 |
+| wide | 관리 · DB 포트가 모든 주소에 열렸는가(주황) |
+| checkedAt | 판정한 시각 |
+
+매일 `cloud-exposure` 가 그날 자원 목록의 리전마다 읽어 **바꿔 쓴다**(공인 IP 도 공개 접속도 없는 자원은 줄이 없다. 실패하면 그대로 두고 `cloud_sync_run` kind `EXPOSURE` 에 까닭 코드). 자산과는 속성 `resource_id` 로 맞춘다. 같은 트랜잭션에서 판정이 생기거나 풀린 자산에 `asset_event` `PUBLIC_EXPOSURE`. `core` 의 표다. 매일 바꿔 쓰므로 따로 지우지 않는다.
+
+### public_candidate — 클라우드 밖 서버의 외부 공개 후보 (2026-12-24, 03-flows 42 · 03-decisions 13-319 ② · 리뷰 R-271)
+
+| 칸 | 비고 |
+|---|---|
+| assetId · ip | 묶음 기본키. 자산을 지우면 함께 지운다(`ON DELETE CASCADE`) |
+| state | `PENDING`(후보) · `CONFIRMED`(확인) · `DISMISSED`(아님). 검사 제약 |
+| foundAt | 처음 올린 시각 |
+| decidedAt? · decidedBy? | 확인 · 아님을 누른 시각 · 사용자(`user.id`) |
+
+도메인 확인(`domain-check`)이 이름을 풀어 얻은 공인 IP 를 자산 속성 `mgmt_ip` 와 맞춰 올린다. `DISMISSED` 줄은 남겨 같은 후보를 다시 올리지 않는다. 확인 · 아님은 같은 트랜잭션에 `asset_event` `PUBLIC_CANDIDATE`. `core` 의 표다 — 자산과 같은 자리.
 
 ### cloud_bill — 클라우드 계정별 달 금액 (2026-12-23, 03-flows 38 · 03-decisions 13-342 · 리뷰 R-288)
 

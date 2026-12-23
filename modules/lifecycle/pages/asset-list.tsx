@@ -14,12 +14,12 @@ import { canExport, canSeeField } from '@/core/domain/auth/policy'
 import { personOptionLabel } from '@/core/domain/person-sub'
 import { exportAssetsHref } from '@/core/ui/export-pick'
 import {
-  ASSET_PAGE_SIZE, ASSET_PAGE_SIZES, countAssetsByStatus, getAssetListFigures, getAttrEmptyFilter, listAssetPage, listAssetQueryChoices, type AssetButton,
+  ASSET_PAGE_SIZE, ASSET_PAGE_SIZES, countAssetsByStatus, getAssetListFigures, getAttrEmptyFilter, listAssetPage, listAssetQueryChoices, countPendingPublicCandidates, type AssetButton,
 } from '../service'
 import { AssetTable } from './asset-table'
 import { AssetInfoCards } from './asset-info-cards'
 import { ASSET_BUTTONS, ASSET_EOL_WINDOWS, ASSET_WINDOWS, RECOVERY_FILTERS, assetFilterOf, assetListEmptyText, assetQueryOf, assetSentenceRows } from '../rules'
-import { cloudText, managerText } from '@/core/locales/ko'
+import { cloudText, managerText, publicText } from '@/core/locales/ko'
 import { canSeeCloudCheck } from '@/core/app/cloud/read'
 import { ko } from '../locales/ko'
 import { fields } from '../visibility'
@@ -77,6 +77,7 @@ export default async function AssetListPage(props: {
   // 고를 수 있는 값을 먼저 읽는다. 자산 질의는 이 목록에 있는 id 만 받는다. 등록 · "관리 책임자 재지정 필요" 거르기는 `asset` 수정
   // 권한에게만(05-questions X-2). 주소 풀기는 내보내기 화면의 "자산 목록 — 거른 조건" 과 같은 함수다(13-183)
   const choices = await listAssetQueryChoices(ctx)
+  const pendingPublic = choices.mark ? await countPendingPublicCandidates(ctx) : 0
   const { classes, people, orgs, canRegister } = choices
   const parsed = assetFilterOf(q, choices)
   // 일괄 지정 칸의 서약 안내 줄(03-flows 34, 리뷰 R-238) — 고를 사람 중 서약 줄이 없는 사람
@@ -170,7 +171,7 @@ export default async function AssetListPage(props: {
         keep={{ ...statusKeep, managerId: filter.managerId, attrEmpty: filter.attrEmpty, size: sizeKeep }}
         picked={[
           classIds.length > 0, seeHolder && holderIds.length > 0, seeHolder && orgIds.length > 0,
-          Boolean(q.warranty), Boolean(q.eol), Boolean(filter.recovery), q.auditUnchecked === '1', canRegister && q.managerLeft === '1',
+          Boolean(q.warranty), Boolean(q.eol), Boolean(filter.recovery), Boolean(filter.mark), q.auditUnchecked === '1', canRegister && q.managerLeft === '1',
         ].filter(Boolean).length}
         search={(
           <div>
@@ -213,6 +214,22 @@ export default async function AssetListPage(props: {
               <option value="">{ko.recovery.filterAll}</option>
               {RECOVERY_FILTERS.map((v) => <option key={v} value={v}>{ko.recovery.filterValue[v]}</option>)}
             </select>
+          </div>
+        )}
+        {/* 외부 공개(03-flows 42 · 13-319 ① · R-271) — 기능 `public-servers` 가 켜졌고 클라우드 연동 또는 후보 · 확인 줄이 있을 때만.
+            "공개 후보 n" 은 대기 후보가 있을 때만, 누르면 `mark=candidate` */}
+        {choices.mark && (
+          <div className="assets__mark">
+            <label htmlFor="mark">{publicText.filter}</label>
+            <select id="mark" name="mark" defaultValue={filter.mark === 'public' ? 'public' : ''}>
+              <option value="">{publicText.filterAll}</option>
+              <option value="public">{publicText.filterPublic}</option>
+            </select>
+            {pendingPublic > 0 && (
+              <Link className="assets__mark-pending" href={assetListHref(locale, { mark: 'candidate' })}>
+                {publicText.pendingLabel} <span className="tnum">{pendingPublic}</span>
+              </Link>
+            )}
           </div>
         )}
         <div className="assets__check">

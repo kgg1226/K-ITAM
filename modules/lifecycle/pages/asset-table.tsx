@@ -11,7 +11,8 @@ import { BULK_STATUS_ACTIONS, dayClass, daysLeftText, type BulkStatusAction } fr
 import { ko } from '../locales/ko'
 import { sendAction, type ActionBody } from './action-send'
 import { assetHref, classHref, personHref } from '@/core/ui/links'
-import { cloudText, endpointText, managerText } from '@/core/locales/ko'
+import { cloudText, endpointText, managerText, publicText } from '@/core/locales/ko'
+import { PublicCandidateLine } from './public-candidate'
 import { PersonSub } from '@/core/ui/person-sub'
 import { personOptionLabel, withPersonSub } from '@/core/domain/person-sub'
 
@@ -243,7 +244,15 @@ export function AssetTable({ rows, locale, people, canExport = false, empty }: {
                       <Link href={assetHref(locale, r.id)}>{r.assetNo}</Link>
                     </td>
                     {/* 말줄임하는 칸은 전체 글을 title 로(리뷰 R-63 라 · R-65 마) — 글은 DOM 에 그대로라 화면 읽기 · 찾기 · 복사는 전체를 본다 */}
-                    <td title={r.name}>{r.name}</td>
+                    <td title={r.name}>
+                      {r.name}
+                      {/* 외부 공개(03-flows 42 · 13-319 ①, 기준 그림 public-servers-1222) — 이름 바로 뒤. 무채색, 관리 · DB 포트가 모든 주소에 열렸으면 주황. title 은 짧은 근거 */}
+                      {r.publicTag && (
+                        <> <span className={`tag${r.publicTag.wide ? ' tag--late' : ''}`} title={publicText.why[r.publicTag.why]}>{publicText.tag}</span></>
+                      )}
+                      {/* 외부 공개 후보(03-flows 42 · 13-319 ②) — 이름 아래 둘째 줄 "외부 공개 후보 · IP" + 확인 · 아님 */}
+                      {r.publicCandidates?.map((ip) => <PublicCandidateLine key={ip} assetId={r.id} ip={ip} canAct={r.canAct} />)}
+                    </td>
                     <td title={r.classPath}>{r.classId ? <Link href={classHref(locale, r.classId)}>{r.classPath}</Link> : r.classPath}</td>
                     {/* 숨김이면 칸이 오지 않는다 — 본인 자산만 이름이 있다. id 는 이름과 같은 판정으로 온다 */}
                     <td title={r.holderName ? withPersonSub(r.holderName, r.holderSub) : undefined}>

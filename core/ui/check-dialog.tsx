@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useRef, useState } from 'react'
+import { Fragment, useId, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { showDate } from '@/core/ui/date'
 import { CHECK_MEMO_MAX, checkMemoError, type CheckResult } from '@/core/domain/periodic-check'
@@ -14,7 +14,10 @@ const RESULTS: CheckResult[] = ['OK', 'ISSUE']
  * 네이티브 `<dialog>` 를 `showModal()` 로 연다 — 바탕 막기 · 초점 가두기 · Esc · 닫은 뒤 초점 돌려주기는 브라우저가 한다
  * (Modern Web Guidance `dialog`). 빈 메모 알림은 이 화면의 문구로 한다(`noValidate` — R-181).
  */
-export function CheckRecord({ label, buttonClass, title, today, me, url, body, resultWords, autoWords, autoLine, fileLink }: {
+/** 자동 표의 칸 하나 — 조각을 `sep` 로 잇고, `warn` 조각만 주황 */
+export type AutoCell = { parts: { text: string; warn?: boolean }[]; sep?: string; mono?: boolean }
+
+export function CheckRecord({ label, buttonClass, title, today, me, url, body, resultWords, autoWords, autoLine, fileLink, autoTable }: {
   /** 창을 여는 버튼의 글 */
   label: string
   buttonClass: string
@@ -37,6 +40,11 @@ export function CheckRecord({ label, buttonClass, title, today, me, url, body, r
   autoLine?: { label: string; value: string; warn?: boolean }
   /** 자동 입력 줄 아래의 내려받기 링크 한 줄 — 주요 직무자 재검토(03-flows 26, 13-301 · 리뷰 R-255)의 "주요 직무자 명단 내려받기" */
   fileLink?: { label: string; href: string }
+  /**
+   * 자동 입력 줄 아래의 읽기 전용 표 — 공개 서버 점검(03-flows 26, 13-319 ④ · 리뷰 R-271)의 "자산 · 공인 IP · 열린 포트 · 판정 시각".
+   * 칸마다 `warn` 이면 그 칸만 주황. `more` 는 표 아래 "외 n대" 같은 한 줄
+   */
+  autoTable?: { caption: string; head: string[]; rows: { cells: AutoCell[] }[]; more?: string }
 }) {
   const router = useRouter()
   const ref = useRef<HTMLDialogElement>(null)
@@ -83,6 +91,30 @@ export function CheckRecord({ label, buttonClass, title, today, me, url, body, r
         )}
         {fileLink && (
           <p className="log-review__auto log-review__auto-line"><a href={fileLink.href} download>{fileLink.label}</a></p>
+        )}
+        {autoTable && (
+          // 넘치면 스크롤되는 표 — 키보드로도 스크롤하도록 tabindex · 이름 있는 영역(Modern Web Guidance responsive-table)
+          <div className="log-review__auto-table" tabIndex={0} role="region" aria-labelledby={`${id}-auto-cap`}>
+            <table>
+              <caption id={`${id}-auto-cap`} className="sr-only">{autoTable.caption}</caption>
+              <thead><tr>{autoTable.head.map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
+              <tbody>
+                {autoTable.rows.map((r, i) => (
+                  <tr key={i}>
+                    {r.cells.map((c, j) => (
+                      <td key={j} className={c.mono ? 'mono' : undefined}>
+                        {/* 조각마다 주황 — 칸 전체가 아니라 그 값만(관리 · DB 포트) */}
+                        {c.parts.map((x, k) => (
+                          <Fragment key={k}>{k > 0 && (c.sep ?? '')}{x.warn ? <span className="is-warn">{x.text}</span> : x.text}</Fragment>
+                        ))}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {autoTable.more && <p className="log-review__auto">{autoTable.more}</p>}
+          </div>
         )}
         <form onSubmit={save} className="log-review__form" noValidate>
           <fieldset className="log-review__seg-box">

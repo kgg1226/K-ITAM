@@ -36,13 +36,13 @@ import {
   actorLabelerFor, getAssignTarget, getInheritedJobName, listAssignablePeople, listOrgOptions, listOrgSubtreeIds, listPersonJobs, listPersonNames, sameNameSubs,
 } from '@/modules/directory/reads'
 import type {
-  AssetDetailDto, AssetEventDto, RecoveryDto, RecoveryTestDto, AssetLifeDto, AssetPageDto, AssetRowDto, ClassAssetsDto, DisposedPageDto, AttachmentDto, DashboardDto, HardwareCountDto, IncidentStatus, LeaveAssetDto, ManagerCandidateDto, OpStatus, PersonAssetDto,
+  AssetDetailDto, AssetEventDto, PublicMarkDto, PublicTagDto, RecoveryDto, RecoveryTestDto, AssetLifeDto, AssetPageDto, AssetRowDto, ClassAssetsDto, DisposedPageDto, AttachmentDto, DashboardDto, HardwareCountDto, IncidentStatus, LeaveAssetDto, ManagerCandidateDto, OpStatus, PersonAssetDto,
 } from './dto'
 import {
   actionsFor, assetFilterOf, assetQueryOf, assetSentenceRows, classBars, daysUntil, warrantyTimeline, type WarrantyTimeline, disposeMismatch, leaveAssetsOf, loanProblem, carryProblem, carryInProblem, carryTag, topGroups, yearWindow, type AssetQuery,
   type AssetQueryChoices, type AssetQueryFilter, type LifeChange, type LifeState,
   RECOVERY_STALE_DAYS, drCounts, isCoreAsset, latestTest, recoveryGoalText, recoveryMinutesOf, recoveryOver, recoveryPlanProblem, recoveryStale, recoveryBackupOver,
-  recoveryTestProblem, recoveryTookText, type RecoveryFilter, type RecoveryPoint, type RecoveryTime,
+  recoveryTestProblem, recoveryTookText, type MarkFilter, type RecoveryFilter, type RecoveryPoint, type RecoveryTime,
 } from './rules'
 import { pageRange, sizeParam } from '@/core/domain/page-range'
 import type { FilterOp, SentenceRow } from '@/core/domain/multi-filter'
@@ -54,9 +54,12 @@ import { CLOUD_MISSING_WHERE, cloudConfigured, cloudMissingOf, cloudRegisterItem
 import { autoKeysOf, domainCheckOf, domainFailWhere, domainKeysOf } from '@/core/app/domain-check/read'
 import { saveDomainAutoIn } from '@/core/app/domain-check/auto'
 import { DOMAIN_AUTO_FIELD, DOMAIN_EVENT } from '@/core/domain/domain-check'
-import { common, domainCheckText } from '@/core/locales/ko'
+import { common, domainCheckText, publicText } from '@/core/locales/ko'
 import { isFeatureOn } from '@/core/domain/features'
 import { RESOURCE_ID_KEY } from '@/core/app/cloud'
+import {
+  decideCandidateIn, pendingCandidatesOf, publicAssetIds, publicFilterShown, publicMarksIn, publicServerCountsIn, PUBLIC_EXPOSURE_EVENT, type PublicMark,
+} from '@/core/app/asset/public'
 import { CLOUD_PROVIDER_LABEL, cloudProviderOf } from '@/core/domain/cloud/parse'
 
 function requireRead(ctx: Ctx) {
@@ -158,6 +161,8 @@ export type AssetFilter = {
   domainFail?: boolean
   /** 복구 계획(03-flows 40 · R-256) — 핵심 자산 안에서. 화면 칸이 없으면 `assetFilterOf` 가 버린다 */
   recovery?: RecoveryFilter
+  /** 표시(03-flows 42 · R-271) — 외부 공개 · 공개 후보. 화면 칸이 없으면 `assetFilterOf` 가 버린다 */
+  mark?: MarkFilter
 }
 
 /** 자산 목록의 필터 버튼 값(03-decisions 13-2) — 운영 상태 다섯과 분실 */
@@ -197,13 +202,22 @@ async function visibleFilter(ctx: Ctx, f: AssetFilter): Promise<{ f: AssetFilter
   const holder = canSeeField(ctx, fields.holder)
   const empty = f.attrEmpty !== undefined ? await attrEmptyOf(ctx, f.attrEmpty) : null
   const media = f.media ? { mediaClassIds: await listRemovableClassIds(ctx) } : {}
+  // 표시(03-flows 42) — 판정 · 후보 자산 id. "값이 빈 자산" 과 함께면 둘 다인 자산만
+  const marked = f.mark ? await markedIds(f.mark) : null
+  const ids = empty ? ('ids' in empty ? empty.ids : []) : null
+  const both = marked && ids ? ids.filter((id) => marked.includes(id)) : marked ?? ids
   return {
     f: holder
       ? { ...(await orgSubtrees(ctx, f)), ...media }
       : { ...f, ...media, holderId: undefined, orgId: undefined, holderIds: undefined, orgIds: undefined },
     serial: canSeeField(ctx, fields.serial),
-    ...(empty ? { ids: 'ids' in empty ? empty.ids : [] } : {}),
+    ...(both ? { ids: both } : {}),
   }
+}
+
+/** 표시 값 → 자산 id(03-flows 42 · R-271) — 외부 공개(클라우드 판정 + 확인) · 대기 후보 */
+async function markedIds(mark: MarkFilter): Promise<string[]> {
+  return mark === 'public' ? publicAssetIds() : [...(await pendingCandidatesOf()).keys()]
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -335,6 +349,10 @@ async function toRows(ctx: Ctx, rows: RowSource[]): Promise<AssetRowDto[]> {
   const [paths, subs] = await Promise.all([classPaths(ctx, rows.map((r) => r.classId)), sameNameSubs(ctx, shown)])
   const secured = endpointConfigured()
   const clouded = cloudConfigured()
+  // 외부 공개 태그 · 후보 줄(03-flows 42 · R-271) — 기능이 켜졌을 때만, 이 쪽의 자산만
+  const [marks, pending] = publicOn(ctx)
+    ? await Promise.all([publicMarksIn(), pendingCandidatesOf(rows.map((r) => r.id))])
+    : [new Map<string, PublicMark>(), new Map<string, string[]>()]
   return rows.map((r) => {
     const warrantyUntil = dayOf(r.warrantyUntil)
     const holder = holderOf(ctx, r)
@@ -357,6 +375,8 @@ async function toRows(ctx: Ctx, rows: RowSource[]): Promise<AssetRowDto[]> {
       securityFail: secured && r.endpoint !== null && isNoncompliant(r.endpoint),
       // 목록에 없음 태그(13-280 ④) — 폐기한 자산은 태그를 그리지 않는다(기존 폐기 흐름이 끝난 것)
       cloudMissing: clouded && r.cloudMissing !== null && r.opStatus !== 'DISPOSED',
+      publicTag: r.opStatus === 'DISPOSED' ? null : tagOf(marks.get(r.id)),
+      publicCandidates: r.opStatus === 'DISPOSED' ? [] : pending.get(r.id) ?? [],
       warrantyUntil,
       warrantyDays: daysUntil(warrantyUntil),
       // 동작 api(`runAction`)가 받는 사람과 같은 판정 — `asset` 수정 또는 그 자산의 관리 책임자(07-permissions)
@@ -412,7 +432,9 @@ export async function listAssetQueryChoices(ctx: Ctx) {
   ])
   // "복구 계획" 칸(03-flows 40) — 기능이 켜졌고 핵심 자산이 1대 이상일 때만
   const recovery = recoveryOn(ctx) && (await countCoreAssets()) > 0
-  const out = { classes, people, orgs, canRegister: canRegisterAsset(ctx), recovery }
+  // "표시" 칸(03-flows 42) — 기능이 켜졌고 클라우드 연동 또는 후보 · 확인 줄이 있을 때만
+  const mark = publicOn(ctx) && (await publicFilterShown())
+  const out = { classes, people, orgs, canRegister: canRegisterAsset(ctx), recovery, mark }
   return out satisfies AssetQueryChoices
 }
 
@@ -707,7 +729,7 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
       return {
         id: e.id, type: e.type, at: e.occurredAt.toISOString(),
         // 자동 확인(03-flows 33)은 수행자가 없다 — "시스템" 대신 "자동 확인"
-        actor: e.type === DOMAIN_EVENT ? domainCheckText.actor : actor(e.actorId), source: e.source,
+        actor: e.type === DOMAIN_EVENT || e.type === PUBLIC_EXPOSURE_EVENT ? domainCheckText.actor : actor(e.actorId), source: e.source,
         ...(pid ? { actorPersonId: pid } : {}),
         ...(pid && subs.has(pid) ? { actorSub: subs.get(pid)! } : {}),
         ...eventMark(e.after),
@@ -726,6 +748,8 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
     domainCheck: await domainCheckOf(r.id, r.classId),
     // 핵심 자산 복구 계획(03-flows 40 · R-256) — 기능이 켜졌고 핵심 자산일 때만
     recovery: recoveryOn(ctx) && isCoreAsset(r) ? await recoveryOf({ id: r.id, manager: r.manager, attrs: r.attrs }, write, kstToday()) : null,
+    // 외부 공개 근거 줄(03-flows 42 · R-271) — 기능이 켜졌을 때만. 폐기 자산은 판정에서 빠진다
+    publicMark: publicOn(ctx) && r.opStatus !== 'DISPOSED' ? markDtoOf((await publicMarksIn()).get(r.id)) : null,
   }
 }
 
@@ -2144,4 +2168,55 @@ export async function registerCloudAssets(ctx: Ctx, input: { classId: string; re
     return n
   }, { timeout: 120_000 })
   return { created }
+}
+
+// ── 외부 공개 서버(03-flows 42 · 03-decisions 13-319 · 리뷰 R-271) ──────────────────────────────
+// 판정 · 후보 표는 core 의 것(core/app/asset/public). 이 모듈은 목록 태그 · 후보 줄 · 상세 근거 줄 · 확인/아님 저장 · 정기 점검 건수를 맡는다.
+// 기능 `public-servers`(보안과 심사)가 꺼지면 태그 · 줄 · 칸이 모두 없고 api 는 404.
+
+const publicOn = (ctx: Ctx) => isFeatureOn(ctx.features, 'public-servers')
+
+function tagOf(m: PublicMark | undefined): PublicTagDto | null {
+  if (!m || !m.exposed) return null
+  return { wide: m.wide, why: m.source === 'CONFIRMED' ? 'CONFIRMED' : m.kind ?? 'EC2' }
+}
+
+function markDtoOf(m: PublicMark | undefined): PublicMarkDto | null {
+  if (!m) return null
+  return { wide: m.wide, why: m.source === 'CONFIRMED' ? 'CONFIRMED' : m.kind ?? 'EC2', exposed: m.exposed, address: m.address, ports: m.ports, at: m.at.toISOString() }
+}
+
+/** 공개 후보 대기 수 — 목록 머리 "공개 후보 n"(기능이 꺼지면 0) */
+export async function countPendingPublicCandidates(ctx: Ctx): Promise<number> {
+  requireRead(ctx)
+  if (!publicOn(ctx)) return 0
+  return [...(await pendingCandidatesOf()).values()].reduce((n, ips) => n + ips.length, 0)
+}
+
+/**
+ * 외부 공개 후보 확인 · 아님(03-flows 42 "확인 · 아님"). 권한은 자산 수정(`asset` 수정 또는 관리 책임자) — 화면 · api 두 지점.
+ * 대기 줄이 아니면(다른 사람이 먼저 답함) 충돌. 같은 트랜잭션에 `PUBLIC_CANDIDATE` 이력
+ */
+async function answerCandidate(ctx: Ctx, input: { id: string; ip: string }, confirm: boolean): Promise<void> {
+  if (!publicOn(ctx)) throw new NotFound()
+  await requireWriteOf(ctx, input.id)
+  if ((await prisma.asset.findUnique({ where: { id: input.id }, select: { opStatus: true } }))?.opStatus === 'DISPOSED') throw new NotFound(input.id)
+  const ok = await prisma.$transaction((tx) => decideCandidateIn(tx, { assetId: input.id, ip: input.ip, confirm, userId: ctx.userId }))
+  if (!ok) throw new Conflict(publicText.candidateGone)
+}
+
+/** 외부 공개 후보 "확인" — 태그가 붙는다 */
+export const confirmPublicCandidate = (ctx: Ctx, input: { id: string; ip: string }) => answerCandidate(ctx, input, true)
+
+/** 외부 공개 후보 "아님" — 줄이 사라지고 같은 IP 는 다시 올리지 않는다 */
+export const dismissPublicCandidate = (ctx: Ctx, input: { id: string; ip: string }) => answerCandidate(ctx, input, false)
+
+/** 정기 점검 "공개 서버 점검" 완료 때 남길 건수(03-flows 26 · 13-319 ④) — 외부 공개 자산 · 관리 포트 열림. 받은 tx 로만 */
+export async function countPublicServersTx(tx: Prisma.TransactionClient): Promise<{ servers: number; wide: number }> {
+  return publicServerCountsIn(tx)
+}
+
+/** 외부 공개 자산 수 — 정기 점검 대상이 있는가(13-319 ④ "대상 없음") */
+export async function countPublicServers(): Promise<number> {
+  return (await publicAssetIds()).length
 }

@@ -29,7 +29,7 @@ function SubPart({ label, at, failed, denied }: { label: string; at: string | nu
  * 셋째 줄 "원격 접속 기록 · 가져오기로 넣음 · 마지막 yyyy/mm/dd"(리뷰 R-235)는 접속 위치를 켰을 때만, 기록이 없으면 "가져온 기록 없음" 무채색.
  * 설정은 서버 `.env` 라 화면에서 바꾸는 칸이 없다. 둘째 줄 "클라우드 · AWS · 마지막 대조 시각"(13-280 ④ · 리뷰 R-233)은 같은 꼴 — 실패 "대조 실패 · n일".
  */
-export function Integrations({ endpoint, cloud, credential = null, bill = null, backupDenied = false, unlinked = 0, remote, extra = null }: {
+export function Integrations({ endpoint, cloud, credential = null, bill = null, backupDenied = false, exposureDenied = false, unlinked = 0, remote, extra = null }: {
   endpoint: EndpointIntegrationDto
   cloud: CloudIntegrationDto
   /** "AWS 읽기 연결" 자격 표시(13-342 · 리뷰 R-288) — 인스턴스 역할 · 접근 키 ····AB12(저장한 사람 이름은 화면이 바꿔 넣음) · 키 없음 */
@@ -38,6 +38,8 @@ export function Integrations({ endpoint, cloud, credential = null, bill = null, 
   bill?: CloudBillLineDto
   /** 백업 시각 수집의 마지막 실행이 권한 없음 — 그때만 셋째 갈래 "백업 조회 · 권한 없음"(리뷰 R-291) */
   backupDenied?: boolean
+  /** 외부 공개 판정의 마지막 실행이 권한 없음 — 그때만 갈래 "공개 판정 · 권한 없음"(리뷰 R-271) */
+  exposureDenied?: boolean
   /** 연결할 계약이 없는 계정 수(0 이면 줄 없음) */
   unlinked?: number
   /** 셋째 줄 "원격 접속 기록"(리뷰 R-235) — 접속 위치를 켰을 때만. 가져오기로만 넣으므로 마지막으로 넣은 날 */
@@ -104,6 +106,7 @@ export function Integrations({ endpoint, cloud, credential = null, bill = null, 
                   denied={deniedOf(credential, CLOUD_ACTIONS.bill) ?? (bill.reason === 'AUTH' ? CLOUD_ACTIONS.bill : null)} />
               )}
               {backupDenied && <SubPart label={c.subBackup} at={null} failed={false} denied={CLOUD_ACTIONS.backup} />}
+              {exposureDenied && <SubPart label={c.subExposure} at={null} failed={false} denied={CLOUD_ACTIONS.exposure} />}
             </p>
           )}
           {unlinked > 0 && <p className="integration-sub">{c.unlinked(unlinked)}</p>}

@@ -68,6 +68,7 @@ model Asset {
   domainCheck      DomainCheck?
   recoveryPlan     RecoveryPlan?
   recoveryTests    RecoveryTest[]
+  publicCandidates PublicCandidate[]
   attachments      Attachment[]
   // 계약 대상. 자산을 지울 때 계약이 걸려 있으면 DB 가 막는다.
   contractTargets  ContractTarget[]
@@ -245,6 +246,43 @@ model CloudBackup {
 
   @@id([provider, resourceArn])
   @@map("cloud_backup")
+}
+
+/// 클라우드 자원의 외부 공개 판정(02-data-model, 03-flows 42 · 리뷰 R-271). 매일 `cloud-exposure` 가 EC2 · 보안그룹 · 로드 밸런서 · RDS
+/// 설정을 읽어 바꿔 쓴다. 자산과는 속성 `resource_id` 로 맞춘다
+model CloudExposure {
+  provider   String
+  resourceId String   @map("resource_id")
+  /// EC2 · LB · RDS — 검사 제약
+  kind       String
+  /// 공인 IP 또는 접속 끝점 이름
+  address    String?  @db.VarChar(255)
+  /// 모든 주소에 열린 포트 "443" · "8000-8100" · "*"
+  openPorts  String[] @map("open_ports")
+  exposed    Boolean
+  /// 관리 · DB 포트가 모든 주소에 열렸는가
+  wide       Boolean
+  checkedAt  DateTime @map("checked_at")
+
+  @@id([provider, resourceId])
+  @@map("cloud_exposure")
+}
+
+/// 클라우드 밖 서버의 외부 공개 후보(02-data-model, 03-flows 42 · 리뷰 R-271). 도메인 확인이 찾은 공인 IP 를 관리 IP 와 맞춰 올린다
+model PublicCandidate {
+  assetId   String    @map("asset_id") @db.Uuid
+  ip        String    @db.VarChar(45)
+  /// PENDING · CONFIRMED · DISMISSED — 검사 제약
+  state     String
+  foundAt   DateTime  @default(now()) @map("found_at")
+  decidedAt DateTime? @map("decided_at")
+  decidedBy String?   @map("decided_by")
+
+  asset Asset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@id([assetId, ip])
+  @@index([state])
+  @@map("public_candidate")
 }
 
 /// 클라우드 목록 대조 실행 — 하루 한 줄(13-280). 1년 뒤 지운다

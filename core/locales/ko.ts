@@ -56,6 +56,7 @@ export const common = {
       SOFTWARE_REVIEW: '도입 소프트웨어 재검토',
       KEY_ROLE_REVIEW: '주요 직무자 재검토',
       DR_TEST: '재해 복구 시험',
+      PUBLIC_SERVER_REVIEW: '공개 서버 점검',
     },
     /** 업무 이름의 title — 확인 대상을 줄 글자로 늘어놓지 않는다(design-system v3.9, 13-274) */
     taskTitle: { OPS_ACCESS_REVIEW: '확인 대상 · AWS · GitHub · 서버 접속 · 최고 관리자' } as Partial<Record<string, string>>,
@@ -78,6 +79,9 @@ export const common = {
     keyRoleCounts: { people: (n: number) => `주요 직무자 ${n}명`, roles: (n: number) => `직무 ${n}개`, download: '주요 직무자 명단 다운로드' },
     /** 재해 복구 시험 완료 상태 뒤 한 줄(13-302 · 리뷰 R-256, 기준 그림 recovery-plan-1220) — 뒤 넷은 0 이 아니면 숫자만 주황 */
     drCounts: { core: '핵심 자산', none: '복구 계획 없음', untested: '시험 기록 없음', stale: '시험 1년 지남', over: '목표 밖' },
+    /** 공개 서버 점검 완료 상태 뒤 한 줄 · 완료 창 표(13-319 ④ · 리뷰 R-271, 기준 그림 public-servers-1222) — 뒤 숫자는 0 이 아니면 주황 */
+    publicCounts: { servers: '외부 공개', wide: '관리 포트 열림' },
+    publicTable: { caption: '공개 서버(자동)', asset: '자산', address: '공인 IP', ports: '열린 포트', at: '판정 시각', more: (n: number) => `외 ${n}대` },
     dialogTitle: (task: string, period: string) => `${task} · ${period} 완료 기록`,
     /** 서버 OS 업데이트 줄(13-312 · 리뷰 R-264) — 그 달 적용 기록이 없을 때(주황) · 완료 창의 자동 줄. 결과 말은 06-glossary `OsUpdateResult` */
     osUpdate: {
@@ -86,7 +90,7 @@ export const common = {
       result: { OK: '성공', FAIL: '실패' } as Record<string, string>,
     },
     /** 앱 안 업무의 줄 끝 링크 — 가는 화면 이름(screens "정기 점검" 업무(고정)) */
-    link: { LOG_REVIEW: '로그인 이력', MONTHLY_EXPORT: '내보내기', ASSET_AUDIT: '실사', PERMISSION_REVIEW: '권한 내보내기', NETWORK_MAP_REVIEW: '네트워크 구성도', REMOVABLE_MEDIA_REVIEW: '보조저장매체 목록', CARRY_REVIEW: '반출 자산 목록', ACCOUNT_REVIEW: '계정', OPS_ACCESS_REVIEW: '권한 내보내기', TRAINING_REVIEW: '임직원 목록', SOFTWARE_REVIEW: '소프트웨어 목록', KEY_ROLE_REVIEW: '임직원 목록', DR_TEST: '자산 목록' },
+    link: { LOG_REVIEW: '로그인 이력', MONTHLY_EXPORT: '내보내기', ASSET_AUDIT: '실사', PERMISSION_REVIEW: '권한 내보내기', NETWORK_MAP_REVIEW: '네트워크 구성도', REMOVABLE_MEDIA_REVIEW: '보조저장매체 목록', CARRY_REVIEW: '반출 자산 목록', ACCOUNT_REVIEW: '계정', OPS_ACCESS_REVIEW: '권한 내보내기', TRAINING_REVIEW: '임직원 목록', SOFTWARE_REVIEW: '소프트웨어 목록', KEY_ROLE_REVIEW: '임직원 목록', DR_TEST: '자산 목록', PUBLIC_SERVER_REVIEW: '자산 목록' },
     todayLabel: '정기 점검',
     todayOverdue: (n: number) => `기한 지남 ${n}`,
     todayOpen: '미완료',
@@ -96,7 +100,7 @@ export const common = {
     foldDone: (n: number) => `완료 ${n}건`,
     foldNoTarget: (n: number) => `대상 없음 ${n}건`,
     /** 대상 없음 사유 — 업무마다(core `TARGETED_CHECKS`, 04-architecture `checkTargets`) */
-    noTarget: { REMOVABLE_MEDIA_REVIEW: '보조저장매체 표시 분류 없음', KEY_ROLE_REVIEW: '주요 직무자 없음', DR_TEST: '핵심 자산 없음' },
+    noTarget: { REMOVABLE_MEDIA_REVIEW: '보조저장매체 표시 분류 없음', KEY_ROLE_REVIEW: '주요 직무자 없음', DR_TEST: '핵심 자산 없음', PUBLIC_SERVER_REVIEW: '외부 공개 서버 없음' },
     /** 대상이 이번 기간 안에 생긴 업무의 사유(13-346 ③) */
     noTargetNext: '다음 기간부터',
   },
@@ -136,6 +140,7 @@ export const common = {
       'seat-sync': '업무 도구 시트 자동 반영',
       'key-roles': '주요 직무자',
       'recovery-plan': '핵심 자산 복구 계획',
+      'public-servers': '외부 공개 서버',
     } as Record<string, string>,
     /** 체크박스의 title — 그 기능이 무엇을 하는지 한 줄 */
     desc: {
@@ -148,6 +153,7 @@ export const common = {
       'seat-sync': 'Google Workspace · Microsoft 365 라이선스 할당을 매일 읽어 시트 할당에 반영 · 처음 설치 때 꺼짐',
       'key-roles': '임직원 목록 보안 등급 필터 · 연 1회 주요 직무자 재검토 줄 · 명단 다운로드',
       'recovery-plan': '가용성 3 자산의 복구 목표 · 담당 · 시험 기록 · 복구 계획 내보내기 · 연 1회 재해 복구 시험 줄',
+      'public-servers': '클라우드 서버의 외부 공개 자동 판정 · 클라우드 밖 공개 후보 · 분기 공개 서버 점검 줄',
     } as Record<string, string>,
     /** 보관 기간 정리 작업이 있는 기능 — 확인 창 안내 줄의 title(13-345 ②) */
     purge: { 'monthly-export': '월간 묶음 5년 뒤 삭제', feedback: '닫힌 의견 3년 뒤 삭제' } as Record<string, string>,
@@ -689,6 +695,37 @@ export const domainCheckText = {
 }
 
 /** 클라우드 목록 대조(03-decisions 13-280 · 리뷰 R-233, 시안 cloud-assets-1217) */
+/** 외부 공개 서버(03-flows 42 · 13-319 · 리뷰 R-271, 기준 그림 public-servers-1222) — 태그 · 근거 줄 · 표시 칸 · 후보 줄. 화면 말은 06-glossary */
+export const publicText = {
+  tag: '외부 공개',
+  /** 태그 title — 짧은 근거 */
+  why: { EC2: '공인 IP · 모든 주소 허용 규칙', LB: '인터넷 연결 로드 밸런서', RDS: '공개 접속 허용 DB', CONFIRMED: '사람이 확인함' } as Record<string, string>,
+  allPorts: '모든 포트',
+  noPorts: '포트 정보 없음',
+  /** 상세 근거 줄 이름 */
+  line: '외부 공개',
+  linePublicIp: '공인 IP',
+  /** "443, 22 모든 주소 허용" */
+  openWord: '모든 주소 허용',
+  noOpen: '모든 주소 허용 규칙 없음',
+  checked: (day: string) => `${day} 확인`,
+  sourceCloud: (at: string) => `클라우드 매일 대조 · ${at}`,
+  sourceConfirmed: '도메인 확인 후보를 사람이 확인',
+  /** 목록 필터 줄 끝 선택 칸 */
+  filter: '표시',
+  filterAll: '전체',
+  filterPublic: '외부 공개',
+  pending: (n: number) => `공개 후보 ${n}`,
+  pendingLabel: '공개 후보',
+  /** 결과 문장 · 표시 칸 값(`mark=candidate`) */
+  candidateFilter: '공개 후보',
+  /** 후보 줄 */
+  candidate: (ip: string) => `외부 공개 후보 · ${ip}`,
+  confirm: '확인',
+  dismiss: '아님',
+  candidateGone: '이미 다른 사람이 답한 후보입니다.',
+}
+
 export const cloudText = {
   menu: '클라우드 목록 대조',
   title: '클라우드 목록 대조',
@@ -718,6 +755,7 @@ export const cloudText = {
   subResources: '자원 대조',
   subBill: '청구액 수집',
   subBackup: '백업 조회',
+  subExposure: '공개 판정',
   subNone: '기록 없음',
   subFailed: '실패',
   subDenied: '권한 없음',

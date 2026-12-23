@@ -17,7 +17,9 @@ const BASE = ['backup-bucket-lifecycle.json', 'deploy-role-policy.json', 'deploy
 const OPTIONAL = ['cloud-read-policy.json', 'instance-role-cloud.json', 'instance-role-route53.json']
 const POLICIES = ['instance-role-policy.json', 'instance-role-route53.json', 'instance-role-cloud.json', 'cloud-read-policy.json', 'deploy-role-policy.json']
 /** 자원 단위 권한을 받지 않아 자원 `*` 를 쓸 수밖에 없는 동작 — README "정해 둔 것" */
-const STAR_OK = ['ecr:GetAuthorizationToken', 'route53:ListHostedZonesByName', 'route53:GetChange', 'ssm:GetCommandInvocation', 'ce:GetCostAndUsage', 'organizations:ListAccounts', 'backup:ListProtectedResources']
+const STAR_OK = ['ecr:GetAuthorizationToken', 'route53:ListHostedZonesByName', 'route53:GetChange', 'ssm:GetCommandInvocation', 'ce:GetCostAndUsage', 'organizations:ListAccounts', 'backup:ListProtectedResources',
+  // 외부 공개 판정(08-cloud · R-271) — Describe 동작은 자원 단위 권한을 받지 않는다(AWS 서비스 인가 참조)
+  'ec2:DescribeInstances', 'ec2:DescribeSecurityGroups', 'elasticloadbalancing:DescribeLoadBalancers', 'rds:DescribeDBInstances']
 
 describe('AWS 초안 — deploy/aws (08-cloud, 13-333 · 리뷰 R-281)', () => {
   it('기본 다섯 · 조건부 둘 · README 가 있고 모두 JSON 으로 읽힌다', () => {
@@ -76,7 +78,10 @@ describe('AWS 초안 — deploy/aws (08-cloud, 13-333 · 리뷰 R-281)', () => {
   })
 
   it('클라우드 읽기 정책 — 목록 읽기 · 청구액 읽기 · 계정 이름 읽기 셋뿐(13-342 · 리뷰 R-288)', () => {
-    expect(actions('cloud-read-policy.json').sort()).toEqual(['backup:ListProtectedResources', 'ce:GetCostAndUsage', 'organizations:ListAccounts', 'resource-explorer-2:ListResources'])
+    expect(actions('cloud-read-policy.json').sort()).toEqual([
+      'backup:ListProtectedResources', 'ce:GetCostAndUsage', 'ec2:DescribeInstances', 'ec2:DescribeSecurityGroups',
+      'elasticloadbalancing:DescribeLoadBalancers', 'organizations:ListAccounts', 'rds:DescribeDBInstances', 'resource-explorer-2:ListResources',
+    ])
   })
 
   it('route53 — 그 영역의 _acme-challenge TXT 만 바꾼다', () => {
