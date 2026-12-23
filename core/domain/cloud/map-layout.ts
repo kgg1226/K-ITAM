@@ -86,6 +86,8 @@ export function nameRange(names: readonly string[]): string | null {
   const prefix = m[0]![1]!
   if (!prefix.trim() || m.some((x) => x![1] !== prefix)) return null
   const nums = m.map((x) => x![2]!).sort((a, b) => Number(a) - Number(b) || a.localeCompare(b))
+  // 번호가 이어질 때만 범위 — 빠진 번호가 있으면 "1~8" 이 든 대수와 맞지 않는다(그때는 "첫 이름 외 n")
+  if (nums.some((n, i) => i > 0 && Number(n) !== Number(nums[i - 1]) + 1)) return null
   return `${prefix}${nums[0]}~${nums[nums.length - 1]}`
 }
 
@@ -275,17 +277,16 @@ export function layoutCloudMap(input: LayoutInput): MapLayout {
     .sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to))
 
   // 통로 — 출발 상자 오른쪽 통로. 인터넷은 인터넷과 VPC 사이 통로
-  const corridorOf = (from: string): number => {
-    if (from === INTERNET) return GEO.internetW
-    const b = boxByKey.get(from)!
-    return b.x + b.w
-  }
-  const trunks = new Map<number, string[]>()
+  // 같은 x 의 통로라도 VPC 가 다르면 다른 통로다 — 화살표는 VPC 를 건너지 않는다(인터넷 통로만 하나)
+  const corridorX = (from: string): number => (from === INTERNET ? GEO.internetW : boxByKey.get(from)!.x + boxByKey.get(from)!.w)
+  const corridorOf = (from: string): string =>
+    from === INTERNET ? INTERNET : `${subnetById.get(boxByKey.get(from)!.subnetId)!.vpcId}|${corridorX(from)}`
+  const trunks = new Map<string, string[]>()
   for (const a of list) {
-    const cx = corridorOf(a.from)
-    const t = trunks.get(cx) ?? []
+    const ck = corridorOf(a.from)
+    const t = trunks.get(ck) ?? []
     if (!t.includes(a.from)) t.push(a.from)
-    trunks.set(cx, t)
+    trunks.set(ck, t)
   }
   // 위 상자의 줄기가 왼쪽(README)
   const topOf = (k: string) => (k === INTERNET ? internet.y : boxByKey.get(k)!.y)
@@ -294,11 +295,14 @@ export function layoutCloudMap(input: LayoutInput): MapLayout {
   const arrows: MapArrow[] = []
   const bundles: MapBundle[] = []
   const bandOfBox = (b: MapBox) => vpcBoxes.flatMap((v) => v.bands).find((x) => x.subnetId === b.subnetId)!
-  for (const [cx, t] of trunks) {
-    const here = list.filter((a) => corridorOf(a.from) === cx)
+  for (const [ck, t] of trunks) {
+    const here = list.filter((a) => corridorOf(a.from) === ck)
+    const cx = corridorX(here[0]!.from)
     if (t.length >= GEO.bundleMin) {
-      const ys = here.flatMap((a) => [topOf(a.from), boxByKey.get(a.to)!.y])
-      bundles.push({ corridorX: cx, x: cx + 2, y: Math.min(...ys), w: GEO.corridor - 4, h: 24, edges: here })
+      // "연결 n" 은 이 통로의 줄기가 지나는 높이의 가운데
+      const ys = here.flatMap((a) => [topOf(a.from), boxByKey.get(a.to)!.y + GEO.boxH])
+      const mid = (Math.min(...ys) + Math.max(...ys)) / 2
+      bundles.push({ corridorX: cx, x: cx + 2, y: mid - 12, w: GEO.corridor - 4, h: 24, edges: here })
       continue
     }
     for (const a of here) {

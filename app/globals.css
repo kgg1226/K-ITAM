@@ -4416,7 +4416,8 @@ a.people-fig__chip[aria-current] { border-color: var(--a700); color: var(--a700)
 .cmap__card { padding: 16px; }
 .cmap__sum { margin: 0 0 12px; font-size: 12px; color: var(--tx3); }
 .cmap__warn { margin: 0 0 12px; font-size: 13px; color: var(--amber); background: var(--amberF); border: 1px solid var(--amberB); border-radius: 6px; padding: 6px 10px; }
-.cmap__scroll { overflow-x: auto; }
+.cmap__scroll { overflow-x: auto; contain: inline-size; }
+.cmap { min-width: 0; }
 .cmap__dia { position: relative; }
 .cmap__svg { position: absolute; left: 0; top: 0; overflow: visible; }
 .cmap__vpc { fill: none; stroke: var(--bd2); }

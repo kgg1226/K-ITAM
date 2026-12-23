@@ -142,8 +142,17 @@ describe('클라우드 구성도 배치(README v1.0)', () => {
     expect(b.boxes.map((x) => [x.key, x.col])).toEqual(a.boxes.map((x) => [x.key, x.col]))
   })
 
+  it('통로는 VPC 마다 따로 센다 — 다른 VPC 의 같은 열 상자가 "연결 n" 을 만들지 않는다', () => {
+    // bigMap: 운영 VPC 2열 통로의 줄기는 셋(웹 01~03 · 외부 노출 · 웹 04~06), 배치 VPC 의 배치 묶음은 다른 통로
+    expect(lay.bundles).toEqual([])
+    const batchDb = lay.boxes.find((b) => b.ids.includes('db2'))!
+    expect(lay.arrows.some((a) => a.to === batchDb.key)).toBe(true)
+  })
+
   it('이름 범위', () => {
-    expect(nameRange(['웹 서버 01', '웹 서버 06', '웹 서버 03'])).toBe('웹 서버 01~06')
+    expect(nameRange(['웹 서버 01', '웹 서버 03', '웹 서버 02'])).toBe('웹 서버 01~03')
+    // 빠진 번호가 있으면 범위로 적지 않는다(대수와 맞지 않음)
+    expect(nameRange(['웹 서버 01', '웹 서버 06', '웹 서버 03'])).toBeNull()
     expect(nameRange(['웹 01', 'db 02'])).toBeNull()
     expect(nameRange(['a'])).toBeNull()
   })
