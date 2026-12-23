@@ -126,6 +126,9 @@ const SCREEN: Record<string, Record<string, string>> = {
   // 보안 교육 · 서약 자동 수집(리뷰 R-244) — 외부 연동 줄의 이름 · 제품
   TrainingSyncKind: directory.syncLabel,
   TrainingSyncProvider: directory.syncProvider,
+  // 업무 도구 시트 자동 반영(리뷰 R-293)
+  SeatProvider: account.seatProvider,
+  SeatUnmatchedReason: account.seatReason,
   CarryOutReason: lifecycle.carryReason,
   // 핵심 자산 복구 계획(리뷰 R-256) — 복구 계획 수정 창의 선택 칸
   RecoveryTime: lifecycle.recoveryTime,

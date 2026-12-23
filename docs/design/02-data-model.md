@@ -1,6 +1,6 @@
 # 02 데이터 모델
 
-테이블 **81개**(2026-12-23 13-348 의 `device_key` · `device_code` 를 리뷰 R-292 에서 만든다 — Better Auth 패스키 플러그인의 `passkey` 는 `session` · `account` 처럼 따로 센다. 이때 `prisma/schema` 의 모델 수로 다시 셌다 — 앞 판의 73 은 몇 판의 표를 빠뜨렸다. 2026-12-23 13-290 의 `training_sync_run` · `training_sync_unknown` 을 리뷰 R-244 에서 만든다. 같은 날 13-346 의 `periodic_check_target` 을 리뷰 R-278 에서 만든다. 같은 날 13-342 의 `cloud_bill` · `cloud_account` · `cloud_credential` 을 리뷰 R-288 에서 만든다. 같은 날 13-289 의 `pi_access_log` 를 리뷰 R-243 에서 만든다. 2026-12-22 13-315 의 `release_check` 를 리뷰 R-267 에서 만든다. 같은 날 13-312 의 `os_update_record` 를 리뷰 R-264 에서 만든다. 같은 날 13-304 의 `deploy_record` 를 리뷰 R-258 에서 만든다. 2026-12-20 13-283 의 `domain_check` 를 리뷰 R-237 에서 만든다. 같은 날 13-280 의 `cloud_resource` · `cloud_missing` · `cloud_sync_run` 을 리뷰 R-233 에서 만든다. 같은 날 13-278 의 `endpoint_status` · `endpoint_collect_run` 을 리뷰 R-231 에서 만든다. 2026-12-17 13-257 의 `work_location` · `access_location` 을 리뷰 R-195 에서 만든다. 같은 날 13-253 의 `network_map_version` 을 리뷰 R-191 에서 만든다. 같은 날 13-249 의 `periodic_check` 는 리뷰 R-188. 그 앞 2026-12-16 13-241 의 `log_review` 는 리뷰 R-177). Better Auth 가 만드는 `session` `account` `verification` 은 따로 세고, `user` 는 우리가 필드를 더하므로 51개 안에 포함한다. 단계 8 까지 다 만든 37개에 묶음 E 의 알림함 둘과 묶음 F 의 `login_lock`(2026-11-19), 단계 U 의 아홉(2026-11-23 · 24), 리뷰 R-46 의 `feedback` · 리뷰 R-38 의 `plan_seat_month`(2026-12-01) · 13-189 의 `cpi_rate`(2026-12-04)를 더한 숫자이며, 단계별 내역은 이 문서 끝의 표에 있다.
+테이블 **86개**(2026-12-23 13-349 의 `seat_sync_connection` · `seat_sync_run` · `seat_sync_sku` · `seat_sync_email_link` · `seat_sync_unmatched` 를 리뷰 R-293 에서 만든다. 같은 날 13-348 의 `device_key` · `device_code` 를 리뷰 R-292 에서 만든다 — Better Auth 패스키 플러그인의 `passkey` 는 `session` · `account` 처럼 따로 센다. 이때 `prisma/schema` 의 모델 수로 다시 셌다 — 앞 판의 73 은 몇 판의 표를 빠뜨렸다. 2026-12-23 13-290 의 `training_sync_run` · `training_sync_unknown` 을 리뷰 R-244 에서 만든다. 같은 날 13-346 의 `periodic_check_target` 을 리뷰 R-278 에서 만든다. 같은 날 13-342 의 `cloud_bill` · `cloud_account` · `cloud_credential` 을 리뷰 R-288 에서 만든다. 같은 날 13-289 의 `pi_access_log` 를 리뷰 R-243 에서 만든다. 2026-12-22 13-315 의 `release_check` 를 리뷰 R-267 에서 만든다. 같은 날 13-312 의 `os_update_record` 를 리뷰 R-264 에서 만든다. 같은 날 13-304 의 `deploy_record` 를 리뷰 R-258 에서 만든다. 2026-12-20 13-283 의 `domain_check` 를 리뷰 R-237 에서 만든다. 같은 날 13-280 의 `cloud_resource` · `cloud_missing` · `cloud_sync_run` 을 리뷰 R-233 에서 만든다. 같은 날 13-278 의 `endpoint_status` · `endpoint_collect_run` 을 리뷰 R-231 에서 만든다. 2026-12-17 13-257 의 `work_location` · `access_location` 을 리뷰 R-195 에서 만든다. 같은 날 13-253 의 `network_map_version` 을 리뷰 R-191 에서 만든다. 같은 날 13-249 의 `periodic_check` 는 리뷰 R-188. 그 앞 2026-12-16 13-241 의 `log_review` 는 리뷰 R-177). Better Auth 가 만드는 `session` `account` `verification` 은 따로 세고, `user` 는 우리가 필드를 더하므로 51개 안에 포함한다. 단계 8 까지 다 만든 37개에 묶음 E 의 알림함 둘과 묶음 F 의 `login_lock`(2026-11-19), 단계 U 의 아홉(2026-11-23 · 24), 리뷰 R-46 의 `feedback` · 리뷰 R-38 의 `plan_seat_month`(2026-12-01) · 13-189 의 `cpi_rate`(2026-12-04)를 더한 숫자이며, 단계별 내역은 이 문서 끝의 표에 있다.
 
 > **표 제목 끝의 "ISMS-P 2.x.x" 는 그 표가 증적이 되는 인증기준 번호다**(2026-11-25 운영자, 03-decisions 2-1 — 2023 개정 기준). 번호가 없는 표는 업무상 필요하거나 인증과 무관하다. 표를 새로 만들면 2-1 표에 줄을 더하고 여기 제목에 번호를 적는다.
 
@@ -218,7 +218,7 @@ id, notificationId, userId, readAt?, createdAt. **(notificationId, userId) 유�
 | jobDefaultRequestsFrom | timestamptz? (2026-11-25, 05-questions U8-2 (나)). 직무 기본 라이선스 자동 요청을 켠 시각. **비면 꺼짐**(기본). `jobAssignedAt` 이 이 시각 이후인 사람만 대상이다(03-flows 21). `account` 가 `software` 수정 권한으로 관리자 설정 › 라이선스에서 켜고 끄며, `change_log`(`SETTING_UPDATE`)에 전후를 같은 트랜잭션으로 남긴다 |
 | mediaReviewCycle | `QUARTER` · `HALF` · `YEAR`, 기본 `HALF`(2026-12-17, 03-decisions 13-255). 정기 점검 "보조저장매체 실태 점검" 주기. 최고 관리자 설정에서 바꾸고 `change_log` `SETTING_UPDATE` 에 남는다 |
 | accessLocationEnabledAt? · accessLocationNoticeFileKey? · accessLocationNoticeFilename? · accessLocationNoticeDate? · accessLocationNoticeMethod? · accessLocationCityCheck | **접속 위치 기록**(2026-12-17, 03-decisions 13-257 — 리뷰 R-195). `accessLocationEnabledAt` 이 비면 꺼짐(기본). 켜려면 공지문(FileStore 열쇠 `accessLocationNoticeFileKey` + 올린 파일 이름 `accessLocationNoticeFilename` — `stored_file` 과 잇지 않음) · 공지일 · 공지 방법(`NOTICE` · `MAIL` · `SIGNED` · `OTHER`)이 모두 있어야 한다. `accessLocationCityCheck` 기본 false. 최고 관리자가 바꾸고 `change_log` `SETTING_UPDATE` 에 전후를 같은 트랜잭션으로 남긴다(03-flows 30) |
-| featuresOn | text[], 기본 운영 묶음 다섯(`monthly-export` · `inventory-audit` · `eol` · `network-map` · `feedback`)(2026-12-23, 03-decisions 13-339 · 13-341 · 리뷰 R-287). **켠 기능 중 끌 수 있는 것**(운영 · 보안과 심사)의 목록 — 기본 묶음은 적지 않는다(늘 켬). 기능 이름 · 묶음은 코드 한 곳(`core/domain/features.ts`). 목록에 없는 기능은 꺼짐이다. 관리자 설정 › 기능에서 최고 관리자가 바꾸고, 변경 사유와 함께 `change_log` `SETTING_UPDATE` 에 이전 → 이후가 남는다. **업데이트 설치처의 처음 값**(13-341 ⑥)은 마이그레이션이 정한다 — 이 열이 생길 때 끌 수 있는 기능은 모두 운영 묶음이라 기본값(모두 켬)이 "기록이 있는 기능은 켬" 과 같다. 보안과 심사 기능을 더하는 PR 은 자기 마이그레이션에서 그 기능의 기록이 하나라도 있으면 이 목록에 더한다 |
+| featuresOn | text[], 기본 운영 묶음 다섯(`monthly-export` · `inventory-audit` · `eol` · `network-map` · `feedback`) — 운영 묶음이지만 처음 설치 때 끄는 `seat-sync`(13-349 ⑦ · 리뷰 R-293)는 넣지 않는다(2026-12-23, 03-decisions 13-339 · 13-341 · 리뷰 R-287). **켠 기능 중 끌 수 있는 것**(운영 · 보안과 심사)의 목록 — 기본 묶음은 적지 않는다(늘 켬). 기능 이름 · 묶음은 코드 한 곳(`core/domain/features.ts`). 목록에 없는 기능은 꺼짐이다. 관리자 설정 › 기능에서 최고 관리자가 바꾸고, 변경 사유와 함께 `change_log` `SETTING_UPDATE` 에 이전 → 이후가 남는다. **업데이트 설치처의 처음 값**(13-341 ⑥)은 마이그레이션이 정한다 — 이 열이 생길 때 끌 수 있는 기능은 모두 운영 묶음이라 기본값(모두 켬)이 "기록이 있는 기능은 켬" 과 같다. 보안과 심사 기능을 더하는 PR 은 자기 마이그레이션에서 그 기능의 기록이 하나라도 있으면 이 목록에 더한다 |
 | passwordMinLength | int, 기본 15, 8 ~ 64(DB 검사 제약 `app_setting_password_min_length_check`)(2026-12-22, 03-decisions 13-338 · 리뷰 R-285). 비밀번호를 새로 정하거나 바꿀 때의 최소 길이. 관리자 설정 › 접속 보안에서 `access_security` 수정 권한으로 바꾸고, 변경 사유와 함께 `change_log` `SETTING_UPDATE` 에 이전 → 이후가 남는다. 기존 비밀번호는 다음 변경 때부터 적용된다. 로그인 길이는 이 값이 아니라 하한 8자다(03-flows 1) |
 | multiDevice | bool, 기본 false(2026-12-23, 03-decisions 13-348 · 리뷰 R-292). 켜면 패스키 + 기기 등록 키가 모두 맞아야 로그인된다(03-flows 1 "멀티 디바이스"). 꺼져 있으면 한 사람 한 세션. 관리자 설정 › 접속 보안에서 `access_security` 수정 권한으로 바꾸고, 변경 사유와 함께 `change_log` `SETTING_UPDATE` 에 이전 → 이후가 남는다. 켤 때는 켜는 사람의 지금 기기가 등록돼 있어야 한다. 잠겼을 때는 서버 명령 `npm run multi-device:off` 로 끈다(05-operations) |
 | ciaCriteria | jsonb? (2026-11-24, 03-decisions 7-7). CIA 점수 기준 문구. `{ "c": { "meaning": …, "3": …, "2": …, "1": … }, "i": …, "a": … }`. 비어 있거나 칸이 없으면 `directory` 의 기본 문구(`screens.md` 직무 및 보안 등급의 표)를 쓴다. `directory` 가 `job_grade` 수정 권한으로 쓰고, `change_log`(`SETTING_UPDATE`)에 전후를 같은 트랜잭션으로 남긴다. 직무의 점수는 건드리지 않는다 |
@@ -456,6 +456,7 @@ id, planId, softwareId, period(YYYY-MM), seatCap?, seatsUsed, unitPrice?, unitPr
 | sharedAccountResponsibleId? | 공용계정 책임자. 칸은 `shared_account_responsible_id` |
 | sharedAccountResponsiblePendingId? | 이관을 기다리는 공용계정 책임자(2026-11-24, 03-decisions 8-3). 칸은 `shared_account_responsible_pending_id`. 자산의 `managerPendingId` 와 같다 |
 | status | ACTIVE / SUSPENDED / RELEASED |
+| autoProvider? · autoSyncedAt? · autoOff · autoMissingAt? | 업무 도구 시트 자동 반영(2026-12-23, 03-flows 41 · 03-decisions 13-349 · 리뷰 R-293). `autoProvider` 는 이 할당을 넣은 공급자(`GOOGLE` · `MICROSOFT`, 비면 직접 넣음) — 화면의 회색 "자동" 태그. `autoSyncedAt` 은 마지막으로 공급자 배정과 맞은 수집 시각(태그 title). `autoOff` 는 사람이 자동 할당을 직접 수정했는가 — 켜지면 태그가 사라지고 수집이 덮지도 해제하지도 않는다. `autoMissingAt` 은 공급자 배정에 없는데 자동 해제 대상이 아니라 확인 필요 "연동에 없음" 에 올린 시각(다시 보이면 · 해제되면 비운다) |
 
 `status` 는 **계정 자체의 상태**다. "회수 대기" 는 여기에 넣지 않는다 — `personId` 가 가리키는 사람이 `LEFT` 인데 계정이 `ACTIVE` 면 그것이 회수 대기이므로, 칸을 따로 두면 두 값이 어긋날 자리가 생긴다. 상태는 **파생**으로 본다.
 
@@ -469,6 +470,47 @@ DB 가 막는 것 넷. 전부 service 규율에 맡기면 한 곳만 빠뜨려�
 | `consumesSeat` 인데 `planId` 가 없음 | 묶을 플랜이 없어 **어느 좌석 바에도 나타나지 않는다.** 10석을 다 썼다고 보이는데 실제로는 11명이 쓴다 |
 | 공용계정에 책임자가 없음 / 개인 계정에 책임자가 있음 | 03-flows 11 의 "책임자 1명 상시 유지" |
 | 같은 사람이 같은 플랜을 두 번 | 라이선스 수량을 한 사람이 둘 차지한다. 다른 플랜 둘(풀 + 뷰어)은 허용한다 |
+
+### seat_sync_connection — 업무 도구 연결 정보 (2026-12-23, 03-flows 41 · 03-decisions 13-349 ③ · 리뷰 R-293)
+
+| 칸 | 비고 |
+|---|---|
+| provider | 기본키. `GOOGLE` · `MICROSOFT` |
+| sealed | 연결 정보(Google 서비스 계정 키 · 대리 관리자 · 고객 ID, Microsoft 테넌트 · 클라이언트 ID · 클라이언트 암호)의 AES-256-GCM 암호문(`core/infra/secret-box`). 평문은 어느 칸에도 없다 |
+| hint | 끝 4자리 — Google 키 ID · Microsoft 클라이언트 ID. 화면 · 변경 이력에 보이는 것은 이것뿐 |
+| savedAt · savedBy? | 저장 시각 · 저장한 계정 id |
+| missing | 저장 때 확인에서 권한이 없던 이름(예 `LicenseAssignment.Read.All`) |
+
+최고 관리자만 쓰고 지운다. 주인은 account.
+
+### seat_sync_run — 업무 도구 시트 수집 실행 (2026-12-23, 리뷰 R-293)
+
+| 칸 | 비고 |
+|---|---|
+| id · provider · startedAt · finishedAt? | |
+| ok | 성공 여부 |
+| users · assigned · released · kept · unmatched · missing · over | 받은 배정 수 · 자동 할당 · 자동 해제 · 그대로 · 확인 필요(사람 없음 · 이메일 중복) · 연동에 없음 · 상한 넘긴 플랜 수 |
+| failReason? | `CONFIG` · `AUTH` · `HTTP` · `NETWORK` · `PARSE` — 응답 본문 · 주소 · 자격 · 이메일은 적지 않는다(절대 규칙 9) |
+
+외부 연동 줄의 마지막 수집 · 실패 일수가 읽는다. 1년 뒤 지운다.
+
+### seat_sync_sku — 공급자 라이선스(SKU)와 플랜 연결 (2026-12-23, 리뷰 R-293)
+
+| 칸 | 비고 |
+|---|---|
+| provider · skuKey | 묶음 기본키. Google `Google-Apps/<skuId>`, Microsoft `skuId`(GUID) |
+| name | 표시 이름(Google `skuName`, Microsoft `skuPartNumber`) |
+| assigned · purchased? | 배정 수 · 구매 수(Microsoft `prepaidUnits.enabled` 만) |
+| lastSeenAt | 마지막으로 응답에 보인 시각 |
+| planId? | 연결한 플랜(유일 — 한 플랜은 한 SKU 에만). 사람이 정하고 수집은 바꾸지 않는다. 플랜을 지우면 비운다 |
+
+### seat_sync_email_link — 연결을 기억한 이메일 (2026-12-23, 13-349 ⑤ · 리뷰 R-293)
+
+email(기본키, 소문자) · personId · linkedBy? · linkedAt. 확인 필요 줄에서 사람을 연결하면 남는다 — 같은 이메일은 다시 묻지 않는다. 사람을 파기하면 다음 수집이 지운다(층 0 의 파기가 층 1 의 표를 쓰지 않는다).
+
+### seat_sync_unmatched — 확인 필요 공급자 배정 (2026-12-23, 13-349 ⑤ · 리뷰 R-293)
+
+provider · email · skuKey(묶음 기본키) · reason(`NO_PERSON` · `DUPLICATE`) · firstSeenAt. 실행마다 그 공급자 몫을 다시 쓴다(처음 보인 시각은 이어받는다). 연결 안 된 SKU 의 배정은 넣지 않는다.
 
 ### account_request — 할당·해제 요청 (2026-11-23, U-10)
 
@@ -1196,6 +1238,7 @@ AWS 밖 설치처만 쓴다(인스턴스 역할이 있으면 저장을 받지 �
 | 자산 이력 | 3년 |
 | 변경 이력(`change_log`) | 3년 — 보관 기간 정리 줄(`*_PURGE`)은 남긴다 |
 | 운영 배포 기록(`deploy_record`) | 3년 — 변경 이력과 같다. 변경 이력 정리 작업이 함께 지운다(13-304 ②) |
+| 업무 도구 시트 수집 실행(`seat_sync_run`) | 1년 — 작업 `seat-sync-run-cleanup`(리뷰 R-293). 확인 필요 줄(`seat_sync_unmatched`)은 실행마다 다시 쓴다 |
 | 클라우드 계정별 달 금액(`cloud_bill`) · 계정(`cloud_account`) | **지우지 않는다** — 계정 하나에 한 해 12줄. 계약 달별 금액의 "자동" 근거(리뷰 R-288). 사용료 수집 실행 줄(`cloud_sync_run` kind `BILL`)은 위 대조 실행과 함께 1년 |
 | 서버 OS 업데이트 적용 기록(`os_update_record`) | **지우지 않는다** — 한 해 열 몇 줄, 정기 점검 기록과 같은 증적(13-312) |
 | 권한 변경 (그룹·개별 권한·공개 범위 포함) | 5년 |
