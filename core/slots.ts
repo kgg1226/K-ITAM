@@ -591,6 +591,12 @@ const coreJobs: Job[] = [
     run: async () => (await import('@/core/app/cloud')).purgeCloudRuns(),
   },
   {
+    name: 'check-targets',
+    // 매일 00:05 — 정기 점검 대상이 없는 업무를 기록한다(13-346 ② · R-278). 대상이 이번 기간 안에 생기면 다음 기간부터 줄이 보이게
+    cron: '5 0 * * *',
+    run: async () => (await import('@/core/app/record/periodic-check')).recordCheckTargets(),
+  },
+  {
     name: 'release-check',
     // 매일 08:30 — 공개 버전 목록만 읽는다(13-315 ④ · R-267). 보내는 값이 없다. UPDATE_CHECK=off 면 아무것도 하지 않는다
     cron: '30 8 * * *',

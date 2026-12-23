@@ -87,6 +87,8 @@ export const common = {
     foldNoTarget: (n: number) => `대상 없음 ${n}건`,
     /** 대상 없음 사유 — 업무마다(core `TARGETED_CHECKS`, 04-architecture `checkTargets`) */
     noTarget: { REMOVABLE_MEDIA_REVIEW: '보조저장매체 표시 분류 없음' },
+    /** 대상이 이번 기간 안에 생긴 업무의 사유(13-346 ③) */
+    noTargetNext: '다음 기간부터',
   },
   /** 보조저장매체 실태 점검 주기(06-glossary "상태값" `MediaReviewCycle`, 13-255) — 관리자 설정 › 회사 정보의 고르기 칸 */
   mediaCycle: { QUARTER: '분기', HALF: '반기', YEAR: '연 1회' } as Record<string, string>,

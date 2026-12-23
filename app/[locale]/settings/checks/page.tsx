@@ -169,7 +169,7 @@ export default async function PeriodicChecksPage(props: { params: Promise<{ loca
                   <details>
                     <summary>{t.foldNoTarget(g.none.length)}</summary>
                     <ul className="checks__none">
-                      {g.none.map((n) => <li key={n.task} data-task={n.task}>{t.task[n.task]} · {t.noTarget[n.task]}</li>)}
+                      {g.none.map((n) => <li key={n.task} data-task={n.task}>{t.task[n.task]} · {n.reason === 'NEXT_PERIOD' ? t.noTargetNext : t.noTarget[n.task]}</li>)}
                     </ul>
                   </details>
                 </td>

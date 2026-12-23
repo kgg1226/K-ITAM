@@ -146,6 +146,17 @@ export function periodDeadline(cycle: CheckCycle, period: string): string {
   }
 }
 
+/** 기간의 첫날(한국 날짜) — "대상이 생기면 다음 기간부터"(03-decisions 13-346 ③)가 이 날과 견준다 */
+export function periodStartDay(cycle: CheckCycle, period: string): string {
+  const y = Number(period.slice(0, 4))
+  switch (cycle) {
+    case 'MONTHLY': return `${period.slice(0, 7)}-01`
+    case 'QUARTERLY': return `${y}-${pad((Number(period.slice(6)) - 1) * 3 + 1)}-01`
+    case 'HALF': return period.endsWith('H1') ? `${y}-01-01` : `${y}-07-01`
+    case 'YEARLY': return `${y}-01-01`
+  }
+}
+
 export type CheckTarget = { period: string; deadline: string; overdue: boolean }
 
 /**
@@ -184,6 +195,22 @@ export function checkTargetSince(
   if (t.period >= firstAsked) return t
   if (cycle === 'MONTHLY') return null
   const now = currentPeriod(cycle, today)
+  const deadline = periodDeadline(cycle, now)
+  return { period: now, deadline, overdue: !done.has(now) && deadline < today }
+}
+
+/**
+ * 대상이 생긴 업무의 줄(03-decisions 13-346 ③ — "대상이 생기면 다음 기간부터"). `lastAbsentDay` 는 대상이 없다고 마지막으로 본 한국 날짜.
+ * 줄의 기간이 그날 뒤에 시작하면 그대로. 아니면 그 기간은 묻지 않는다 — 분기 · 반기 · 연 1회는 지금 기간이 그날 뒤에 시작했으면 지금 기간으로 넘어가고
+ * (앞 기간의 기한 지남을 떠안지 않는다), 지금 기간 안이면 줄이 없다(null — "대상 없음" 안 "다음 기간부터"). 매월은 대상 달 하나뿐이라 null.
+ */
+export function checkTargetAfterAbsent(
+  cycle: CheckCycle, today: string, done: ReadonlySet<string>, target: CheckTarget, lastAbsentDay: string,
+): CheckTarget | null {
+  if (periodStartDay(cycle, target.period) > lastAbsentDay) return target
+  if (cycle === 'MONTHLY') return null
+  const now = currentPeriod(cycle, today)
+  if (now === target.period || periodStartDay(cycle, now) <= lastAbsentDay) return null
   const deadline = periodDeadline(cycle, now)
   return { period: now, deadline, overdue: !done.has(now) && deadline < today }
 }

@@ -8,7 +8,7 @@ import { kstToday } from '@/core/domain/day'
 /**
  * 리뷰 R-278 — 정기 점검 공통 규칙(03-flows 26 "대상 없음" · "완료 접기" · "대시보드", 03-decisions 13-326, 기준 그림 periodic-load-1222 1안).
  * ① 구획 안은 기한 지남 → 미완료, 완료한 줄은 "완료 n건" 접힌 한 줄 ② 대상이 없는 업무는 "대상 없음 n건" 접힌 한 줄(이름 · 사유)
- * ③ 대시보드 원은 기한 지남 · 14일 이하 미완료만, 기준은 title.
+ * ③ 대시보드 원은 기한 지남 · 14일 이하 미완료만, 기준은 title. ④ 대상이 이번 기간 안에 생긴 업무는 사유 "다음 기간부터"(13-346).
  * 완료 줄을 만들려고 "복구 리허설" 을 창구로 두 번(앞 분기 · 이번 분기) 기록하고 끝에 그 두 줄을 지운다 — 그 줄이 이미 완료면 그대로 쓴다.
  * 대상 없음은 보조저장매체 표시 분류가 하나도 없는 DB 에서만 본다(공용 시험 DB 는 다른 시험이 분류를 만든다). 캡처는 `SHOT_DIR` 이 있을 때만.
  */
@@ -33,6 +33,8 @@ test('정기 점검 — 완료 접기 · 대상 없음 · 줄 순서 · 대시�
   const errors = watchErrors(page)
   const c = db()
   const mine: string[] = []
+  let madeTarget = false
+  let madeClass: string | null = null
   try {
     // 완료 줄 하나 — 복구 리허설(분기). 앞 분기가 기한 지남이면 그것부터, 이어서 이번 분기
     const today = kstToday()
@@ -87,6 +89,21 @@ test('정기 점검 — 완료 접기 · 대상 없음 · 줄 순서 · 대시�
       await expect(page.locator('tr.checks__row[data-task="REMOVABLE_MEDIA_REVIEW"]')).toHaveCount(1)
     }
     await shot(page, 'checks-open-1280-light')
+    // ④ 대상이 이번 기간 안에 생긴 업무(13-346) — 매일 작업이 오늘 "없음" 을 남긴 뒤 표시 분류가 생긴 것처럼 둔다. 끝에 만든 줄을 지운다
+    if (!(await c.periodicCheckTarget.findUnique({ where: { task: 'REMOVABLE_MEDIA_REVIEW' } }))) {
+      await c.periodicCheckTarget.create({ data: { task: 'REMOVABLE_MEDIA_REVIEW', lastAbsentAt: new Date() } })
+      madeTarget = true
+      if (media === 0) madeClass = (await c.classification.create({ data: { level: 1, name: 'e2e 저장매체 R-278', code: 'E278', removableMedia: true } })).id
+      await page.reload()
+      await expect(page.locator('tr.checks__row[data-task="REMOVABLE_MEDIA_REVIEW"]')).toHaveCount(0)
+      await noneFold.locator('summary').click()
+      await expect(noneFold.locator('summary')).toHaveText('대상 없음 1건')
+      await expect(noneFold.locator('li[data-task="REMOVABLE_MEDIA_REVIEW"]')).toHaveText('보조저장매체 실태 점검 · 다음 기간부터')
+      await shot(page, 'checks-next-period-1280-light')
+      await c.periodicCheckTarget.delete({ where: { task: 'REMOVABLE_MEDIA_REVIEW' } })
+      madeTarget = false
+      if (madeClass) { await c.classification.delete({ where: { id: madeClass } }); madeClass = null }
+    }
 
     for (const [theme, width] of [['dark', 1280], ['light', 390], ['dark', 390]] as const) {
       await view(page, theme, width)
@@ -108,6 +125,8 @@ test('정기 점검 — 완료 접기 · 대상 없음 · 줄 순서 · 대시�
     expect(errors).toEqual([])
   } finally {
     if (mine.length) await c.periodicCheck.deleteMany({ where: { id: { in: mine } } })
+    if (madeTarget) await c.periodicCheckTarget.delete({ where: { task: 'REMOVABLE_MEDIA_REVIEW' } })
+    if (madeClass) await c.classification.delete({ where: { id: madeClass } })
     await c.$disconnect()
   }
 })
