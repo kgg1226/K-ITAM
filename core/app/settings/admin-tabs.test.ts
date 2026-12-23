@@ -34,7 +34,7 @@ describe('관리자 설정 — 탭과 검색이 같은 권한으로 걸러진다
       ['/settings/admin/company', true], ['/settings/admin/notify', true], ['/settings/admin/license', false],
     ])
     expect(adminSettingsTabs(asSuper('su')).map((t) => [t.href, t.readOnly])).toEqual([
-      ['/settings/admin/company', false], ['/settings/admin/notify', false], ['/settings/ip', false], ['/settings/admin/license', false],
+      ['/settings/admin/company', false], ['/settings/admin/features', false], ['/settings/admin/notify', false], ['/settings/ip', false], ['/settings/admin/license', false],
     ])
   })
 

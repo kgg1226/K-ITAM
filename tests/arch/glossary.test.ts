@@ -101,6 +101,9 @@ const SCREEN: Record<string, Record<string, string>> = {
   PersonStatus: common.personStatus,
   LoginResult: ipGuard.logResult,
   LogReviewResult: ipGuard.logReviewResult,
+  // 개인정보 접속기록(리뷰 R-243) — 탭의 행위 칸 · 내보내기 사유 선택 칸
+  PiAccessKind: common.piAccess.kind,
+  PiExportReason: common.piAccess.reason,
   // 메신저 선택 칸(리뷰 R-234) — 제품 이름은 그대로, 사용 안 함만 말
   Messenger: { ...MESSENGER_LABEL, NONE: settingsText.messengerNone },
   // 원격 접속 기록의 출처(리뷰 R-235)
@@ -241,7 +244,7 @@ function leftOut(): { words: string[]; why: string }[] {
  * 빈칸 없이 적은 말은 그 글자 그대로만 찾는다.
  */
 /** 물러난 말을 품은 **새로 정한 이름** — 그 앞말이 붙은 꼴은 잡지 않는다(06-glossary "표를 읽는 법"). "원격 접속 기록"(리뷰 R-235) */
-const NAMED: Record<string, string> = { '접속 기록': '원격' }
+const NAMED: Record<string, string> = { '접속 기록': '(?:원격|개인정보)' }
 
 function finder(word: string): RegExp {
   const parts = word.split(/\s+/).map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))

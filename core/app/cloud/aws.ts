@@ -1,13 +1,16 @@
 // AWS 자원 목록 어댑터(03-decisions 13-280 ② · 리뷰 R-233). 06-tech-choices "특정 클라우드 SDK 를 앱 코드에 넣지 않는다" 에 따라
 // SDK 없이 Node 내장 `crypto` 로 서명(Signature Version 4)한다.
 //
-// 자격은 두 길뿐이다 — **오래 쓰는 접근 키를 받지 않는다**(08-cloud "장기 액세스 키를 만들지 않는다").
+// 자격은 세 길이다(08-cloud "장기 액세스 키를 만들지 않는다" 의 예외는 3 하나 — 13-342 ③).
 //   1. 운영 서버의 EC2 인스턴스 역할(인스턴스 메타데이터 IMDSv2)
-//   2. `CLOUD_AWS_ROLE_ARN` 이 있으면 1 의 자격으로 그 역할을 맡는다(`sts:AssumeRole`, 15분) — 다른 계정의 읽기 전용 역할
+//   2. `CLOUD_AWS_ROLE_ARN` 이 있으면 1 · 3 의 자격으로 그 역할을 맡는다(`sts:AssumeRole`, 15분) — 다른 계정의 읽기 전용 역할
+//   3. AWS 밖 설치처 — 최고 관리자가 화면에서 넣은 읽기 전용 접근 키(DB 에 암호문, core/app/cloud/credential.ts). 백업용
+//      `AWS_ACCESS_KEY_ID`(.env)는 쓰지 않는다 — 권한이 다르다
 // 자격 · 역할 ARN · 응답 본문은 로그 · 화면 · 오류 메시지에 남기지 않는다(절대 규칙 9).
 
 import { createHash, createHmac } from 'node:crypto'
 import { CloudParseError, isAwsRegion, isRoleArn, parseAwsPage, type CloudItem } from '@/core/domain/cloud/parse'
+import { billRange, parseAccountsPage, parseCostPage, type CloudBillRow } from '@/core/domain/cloud/bill'
 
 /** 요청 한 번 — 시험이 응답을 흉내 낼 때 바꾼다. 본문 글자를 돌려주고, 2xx 가 아니면 `CloudHttpError` */
 export type CloudFetch = (req: { url: string; method: 'GET' | 'POST' | 'PUT'; headers: Record<string, string>; body?: string }) => Promise<string>
@@ -38,7 +41,7 @@ export const realCloudFetch: CloudFetch = async (req) => {
   return res.text()
 }
 
-type Creds = { accessKeyId: string; secretAccessKey: string; sessionToken: string | null }
+export type Creds = { accessKeyId: string; secretAccessKey: string; sessionToken: string | null }
 
 /** 인스턴스 메타데이터(IMDSv2) — 링크 로컬 주소라 서버 밖으로 나가지 않는다. 컨테이너에서 닿으려면 홉 제한 2(08-cloud) */
 const IMDS = 'http://169.254.169.254'
@@ -60,6 +63,45 @@ async function instanceCreds(f: CloudFetch): Promise<Creds> {
   try { j = JSON.parse(raw) } catch { throw new CloudParseError() }
   if (j.Code !== 'Success' || typeof j.AccessKeyId !== 'string' || typeof j.SecretAccessKey !== 'string') throw new CloudAuthError()
   return { accessKeyId: j.AccessKeyId, secretAccessKey: j.SecretAccessKey, sessionToken: typeof j.Token === 'string' ? j.Token : null }
+}
+
+/**
+ * 인스턴스 역할이 있는 서버인가 — 메타데이터 토큰을 1초 안에 받으면 그렇다. 외부 연동 줄이 "인스턴스 역할" 과 [접근 키 입력] 을
+ * 가르는 데 쓴다(screens 외부 연동 "AWS 읽기 연결"). 결과는 프로세스 동안 기억한다 — 서버가 AWS 안팎을 옮겨 다니지 않는다.
+ * 닿지 않음 · 토큰 거절은 "없음" 이다. 시험이 `fetchFn` 을 바꿔 넘기면 기억하지 않는다.
+ */
+let instanceRoleMemo: Promise<boolean> | null = null
+export function hasInstanceRole(fetchFn?: CloudFetch): Promise<boolean> {
+  if (fetchFn) return probeInstanceRole(fetchFn)
+  instanceRoleMemo ??= probeInstanceRole(async (req) => {
+    let res: Response
+    try {
+      res = await fetch(req.url, { method: req.method, headers: req.headers, redirect: 'error', signal: AbortSignal.timeout(1_000) })
+    } catch { throw new CloudNetworkError() }
+    if (!res.ok) throw new CloudHttpError(res.status)
+    return res.text()
+  })
+  return instanceRoleMemo
+}
+async function probeInstanceRole(f: CloudFetch): Promise<boolean> {
+  try {
+    const token = (await f({ url: `${IMDS}/latest/api/token`, method: 'PUT', headers: { 'x-aws-ec2-metadata-token-ttl-seconds': '60' } })).trim()
+    if (!token) return false
+    const role = (await f({ url: `${IMDS}/latest/meta-data/iam/security-credentials/`, method: 'GET', headers: { 'x-aws-ec2-metadata-token': token } })).trim()
+    return role.length > 0
+  } catch {
+    return false
+  }
+}
+
+/**
+ * 이번 호출의 자격 — 저장한 접근 키가 있으면 그것(AWS 밖 설치처), 없으면 인스턴스 역할. `CLOUD_AWS_ROLE_ARN` 이 있으면 그 자격으로 역할을 맡는다
+ */
+export async function resolveCreds(f: CloudFetch, stored: Creds | null, env: NodeJS.ProcessEnv = process.env): Promise<Creds> {
+  const roleArn = env.CLOUD_AWS_ROLE_ARN?.trim() || null
+  if (roleArn && !isRoleArn(roleArn)) throw new CloudConfigError()
+  const base = stored ?? await instanceCreds(f)
+  return roleArn ? assumeRole(f, base, roleArn) : base
 }
 
 function asConfig(e: unknown): never {
@@ -97,11 +139,13 @@ export function setSigningClock(f: () => Date): void { clock = f }
 /** Signature Version 4 — 헤더 서명(host · x-amz-date · content-type · 세션 토큰). 질의 문자열은 쓰지 않는다 */
 export function signed(
   c: Creds,
-  r: { method: 'POST' | 'GET'; host: string; path: string; region: string; service: string; contentType: string; body: string },
+  r: { method: 'POST' | 'GET'; host: string; path: string; region: string; service: string; contentType: string; body: string; target?: string },
 ): { url: string; method: 'POST' | 'GET'; headers: Record<string, string>; body: string } {
   const amzDate = clock().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
   const day = amzDate.slice(0, 8)
   const headers: Record<string, string> = { 'content-type': r.contentType, host: r.host, 'x-amz-date': amzDate }
+  // JSON 1.1 꼴 API(Cost Explorer · Organizations)는 동작 이름을 머리에 싣는다 — 서명에 넣는다
+  if (r.target) headers['x-amz-target'] = r.target
   if (c.sessionToken) headers['x-amz-security-token'] = c.sessionToken
   const names = Object.keys(headers).sort()
   const canonical = [r.method, r.path, '', ...names.map((n) => `${n}:${headers[n]!.trim()}`), '', names.join(';'), sha256(r.body)].join('\n')
@@ -121,21 +165,20 @@ const MAX_PAGES = 1000
  * 자원 목록 전체 — Resource Explorer `ListResources`(관리형 정책 `AWSResourceExplorerReadOnlyAccess`). 설정 값:
  * `CLOUD_AWS_REGION`(검색 색인 · 기본 보기가 있는 리전, 필수) · `CLOUD_AWS_VIEW_ARN`(기본 보기 대신, 선택) · `CLOUD_AWS_ROLE_ARN`(다른 계정, 선택)
  */
-export async function listAwsResources(f: CloudFetch, env: NodeJS.ProcessEnv = process.env): Promise<{ items: CloudItem[]; bad: number }> {
+export async function listAwsResources(
+  f: CloudFetch, env: NodeJS.ProcessEnv = process.env, opts: { stored?: Creds | null; creds?: Creds; maxPages?: number } = {},
+): Promise<{ items: CloudItem[]; bad: number }> {
   const region = env.CLOUD_AWS_REGION?.trim() ?? ''
   if (!isAwsRegion(region)) throw new CloudConfigError()
-  const roleArn = env.CLOUD_AWS_ROLE_ARN?.trim() || null
-  if (roleArn && !isRoleArn(roleArn)) throw new CloudConfigError()
   const viewArn = env.CLOUD_AWS_VIEW_ARN?.trim() || null
   if (viewArn && !/^arn:aws[a-z-]*:resource-explorer-2:[a-z0-9-]+:\d{12}:view\/[\w./-]{1,256}$/.test(viewArn)) throw new CloudConfigError()
 
-  const base = await instanceCreds(f)
-  const creds = roleArn ? await assumeRole(f, base, roleArn) : base
+  const creds = opts.creds ?? await resolveCreds(f, opts.stored ?? null, env)
   const host = `resource-explorer-2.${region}.amazonaws.com`
   const items: CloudItem[] = []
   let bad = 0
   let next: string | null = null
-  for (let i = 0; i < MAX_PAGES; i++) {
+  for (let i = 0; i < (opts.maxPages ?? MAX_PAGES); i++) {
     const body = JSON.stringify({ MaxResults: 100, ...(viewArn ? { ViewArn: viewArn } : {}), ...(next ? { NextToken: next } : {}) })
     const text = await f(signed(creds, { method: 'POST', host, path: '/ListResources', region, service: 'resource-explorer-2', contentType: 'application/json', body }))
     let json: unknown
@@ -147,4 +190,60 @@ export async function listAwsResources(f: CloudFetch, env: NodeJS.ProcessEnv = p
     if (!next) break
   }
   return { items, bad }
+}
+
+/** 청구액 수집이 넘지 않는 쪽 수 — 계정이 많은 조직도 13개월이면 몇 쪽이다 */
+const MAX_COST_PAGES = 50
+
+/**
+ * 계정별 달 금액 — Cost Explorer `GetCostAndUsage`(동작 `ce:GetCostAndUsage`, 끝점은 us-east-1 하나). MONTHLY · 지표 UnblendedCost ·
+ * 계정(LINKED_ACCOUNT)으로 묶음, 기록 종류 거르기 없음(세금 · 크레딧 · 환불 포함 — 03-flows 38). 관리 계정 자격이면 조직 전체,
+ * 멤버 계정이면 그 계정만 나온다(08-cloud). `months` 로 줄이면 연결 확인용 한 달만 읽는다
+ */
+export async function getAwsCostAndUsage(f: CloudFetch, creds: Creds, now: Date, months?: number): Promise<CloudBillRow[]> {
+  const range = billRange(now, months)
+  const rows: CloudBillRow[] = []
+  let next: string | null = null
+  for (let i = 0; i < MAX_COST_PAGES; i++) {
+    const body = JSON.stringify({
+      TimePeriod: { Start: range.start, End: range.end }, Granularity: 'MONTHLY', Metrics: ['UnblendedCost'],
+      GroupBy: [{ Type: 'DIMENSION', Key: 'LINKED_ACCOUNT' }], ...(next ? { NextPageToken: next } : {}),
+    })
+    const text = await f(signed(creds, {
+      method: 'POST', host: 'ce.us-east-1.amazonaws.com', path: '/', region: 'us-east-1', service: 'ce',
+      contentType: 'application/x-amz-json-1.1', body, target: 'AWSInsightsIndexService.GetCostAndUsage',
+    }))
+    let json: unknown
+    try { json = JSON.parse(text) } catch { throw new CloudParseError() }
+    const page = parseCostPage(json)
+    rows.push(...page.rows)
+    next = page.next
+    if (!next) break
+  }
+  return rows
+}
+
+/**
+ * 계정 별칭 — Organizations `ListAccounts`(동작 `organizations:ListAccounts`, 관리 계정만). 권한이 없거나 조직이 아니면 빈 목록 —
+ * 별칭은 있으면 쓰는 값이라 수집을 실패로 만들지 않는다(13-344 ①)
+ */
+export async function listAwsAccountNames(f: CloudFetch, creds: Creds): Promise<Map<string, string>> {
+  const names = new Map<string, string>()
+  let next: string | null = null
+  try {
+    for (let i = 0; i < MAX_COST_PAGES; i++) {
+      const body = JSON.stringify({ MaxResults: 20, ...(next ? { NextToken: next } : {}) })
+      const text = await f(signed(creds, {
+        method: 'POST', host: 'organizations.us-east-1.amazonaws.com', path: '/', region: 'us-east-1', service: 'organizations',
+        contentType: 'application/x-amz-json-1.1', body, target: 'AWSOrganizationsV20161128.ListAccounts',
+      }))
+      const page = parseAccountsPage(JSON.parse(text))
+      for (const [k, v] of page.names) names.set(k, v)
+      next = page.next
+      if (!next) break
+    }
+  } catch {
+    return new Map()
+  }
+  return names
 }

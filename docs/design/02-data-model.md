@@ -1,6 +1,6 @@
 # 02 데이터 모델
 
-테이블 **66개**(2026-12-22 13-315 의 `release_check` 를 리뷰 R-267 에서 만든다. 같은 날 13-312 의 `os_update_record` 를 리뷰 R-264 에서 만든다. 같은 날 13-304 의 `deploy_record` 를 리뷰 R-258 에서 만든다. 2026-12-20 13-283 의 `domain_check` 를 리뷰 R-237 에서 만든다. 같은 날 13-280 의 `cloud_resource` · `cloud_missing` · `cloud_sync_run` 을 리뷰 R-233 에서 만든다. 같은 날 13-278 의 `endpoint_status` · `endpoint_collect_run` 을 리뷰 R-231 에서 만든다. 2026-12-17 13-257 의 `work_location` · `access_location` 을 리뷰 R-195 에서 만든다. 같은 날 13-253 의 `network_map_version` 을 리뷰 R-191 에서 만든다. 같은 날 13-249 의 `periodic_check` 는 리뷰 R-188. 그 앞 2026-12-16 13-241 의 `log_review` 는 리뷰 R-177). Better Auth 가 만드는 `session` `account` `verification` 은 따로 세고, `user` 는 우리가 필드를 더하므로 51개 안에 포함한다. 단계 8 까지 다 만든 37개에 묶음 E 의 알림함 둘과 묶음 F 의 `login_lock`(2026-11-19), 단계 U 의 아홉(2026-11-23 · 24), 리뷰 R-46 의 `feedback` · 리뷰 R-38 의 `plan_seat_month`(2026-12-01) · 13-189 의 `cpi_rate`(2026-12-04)를 더한 숫자이며, 단계별 내역은 이 문서 끝의 표에 있다.
+테이블 **71개**(2026-12-23 13-346 의 `periodic_check_target` 을 리뷰 R-278 에서 만든다. 같은 날 13-342 의 `cloud_bill` · `cloud_account` · `cloud_credential` 을 리뷰 R-288 에서 만든다. 같은 날 13-289 의 `pi_access_log` 를 리뷰 R-243 에서 만든다. 2026-12-22 13-315 의 `release_check` 를 리뷰 R-267 에서 만든다. 같은 날 13-312 의 `os_update_record` 를 리뷰 R-264 에서 만든다. 같은 날 13-304 의 `deploy_record` 를 리뷰 R-258 에서 만든다. 2026-12-20 13-283 의 `domain_check` 를 리뷰 R-237 에서 만든다. 같은 날 13-280 의 `cloud_resource` · `cloud_missing` · `cloud_sync_run` 을 리뷰 R-233 에서 만든다. 같은 날 13-278 의 `endpoint_status` · `endpoint_collect_run` 을 리뷰 R-231 에서 만든다. 2026-12-17 13-257 의 `work_location` · `access_location` 을 리뷰 R-195 에서 만든다. 같은 날 13-253 의 `network_map_version` 을 리뷰 R-191 에서 만든다. 같은 날 13-249 의 `periodic_check` 는 리뷰 R-188. 그 앞 2026-12-16 13-241 의 `log_review` 는 리뷰 R-177). Better Auth 가 만드는 `session` `account` `verification` 은 따로 세고, `user` 는 우리가 필드를 더하므로 51개 안에 포함한다. 단계 8 까지 다 만든 37개에 묶음 E 의 알림함 둘과 묶음 F 의 `login_lock`(2026-11-19), 단계 U 의 아홉(2026-11-23 · 24), 리뷰 R-46 의 `feedback` · 리뷰 R-38 의 `plan_seat_month`(2026-12-01) · 13-189 의 `cpi_rate`(2026-12-04)를 더한 숫자이며, 단계별 내역은 이 문서 끝의 표에 있다.
 
 > **표 제목 끝의 "ISMS-P 2.x.x" 는 그 표가 증적이 되는 인증기준 번호다**(2026-11-25 운영자, 03-decisions 2-1 — 2023 개정 기준). 번호가 없는 표는 업무상 필요하거나 인증과 무관하다. 표를 새로 만들면 2-1 표에 줄을 더하고 여기 제목에 번호를 적는다.
 
@@ -213,6 +213,7 @@ id, notificationId, userId, readAt?, createdAt. **(notificationId, userId) 유�
 | jobDefaultRequestsFrom | timestamptz? (2026-11-25, 05-questions U8-2 (나)). 직무 기본 라이선스 자동 요청을 켠 시각. **비면 꺼짐**(기본). `jobAssignedAt` 이 이 시각 이후인 사람만 대상이다(03-flows 21). `account` 가 `software` 수정 권한으로 관리자 설정 › 라이선스에서 켜고 끄며, `change_log`(`SETTING_UPDATE`)에 전후를 같은 트랜잭션으로 남긴다 |
 | mediaReviewCycle | `QUARTER` · `HALF` · `YEAR`, 기본 `HALF`(2026-12-17, 03-decisions 13-255). 정기 점검 "보조저장매체 실태 점검" 주기. 최고 관리자 설정에서 바꾸고 `change_log` `SETTING_UPDATE` 에 남는다 |
 | accessLocationEnabledAt? · accessLocationNoticeFileKey? · accessLocationNoticeFilename? · accessLocationNoticeDate? · accessLocationNoticeMethod? · accessLocationCityCheck | **접속 위치 기록**(2026-12-17, 03-decisions 13-257 — 리뷰 R-195). `accessLocationEnabledAt` 이 비면 꺼짐(기본). 켜려면 공지문(FileStore 열쇠 `accessLocationNoticeFileKey` + 올린 파일 이름 `accessLocationNoticeFilename` — `stored_file` 과 잇지 않음) · 공지일 · 공지 방법(`NOTICE` · `MAIL` · `SIGNED` · `OTHER`)이 모두 있어야 한다. `accessLocationCityCheck` 기본 false. 최고 관리자가 바꾸고 `change_log` `SETTING_UPDATE` 에 전후를 같은 트랜잭션으로 남긴다(03-flows 30) |
+| featuresOn | text[], 기본 운영 묶음 다섯(`monthly-export` · `inventory-audit` · `eol` · `network-map` · `feedback`)(2026-12-23, 03-decisions 13-339 · 13-341 · 리뷰 R-287). **켠 기능 중 끌 수 있는 것**(운영 · 보안과 심사)의 목록 — 기본 묶음은 적지 않는다(늘 켬). 기능 이름 · 묶음은 코드 한 곳(`core/domain/features.ts`). 목록에 없는 기능은 꺼짐이다. 관리자 설정 › 기능에서 최고 관리자가 바꾸고, 변경 사유와 함께 `change_log` `SETTING_UPDATE` 에 이전 → 이후가 남는다. **업데이트 설치처의 처음 값**(13-341 ⑥)은 마이그레이션이 정한다 — 이 열이 생길 때 끌 수 있는 기능은 모두 운영 묶음이라 기본값(모두 켬)이 "기록이 있는 기능은 켬" 과 같다. 보안과 심사 기능을 더하는 PR 은 자기 마이그레이션에서 그 기능의 기록이 하나라도 있으면 이 목록에 더한다 |
 | passwordMinLength | int, 기본 15, 8 ~ 64(DB 검사 제약 `app_setting_password_min_length_check`)(2026-12-22, 03-decisions 13-338 · 리뷰 R-285). 비밀번호를 새로 정하거나 바꿀 때의 최소 길이. 관리자 설정 › 접속 보안에서 `access_security` 수정 권한으로 바꾸고, 변경 사유와 함께 `change_log` `SETTING_UPDATE` 에 이전 → 이후가 남는다. 기존 비밀번호는 다음 변경 때부터 적용된다. 로그인 길이는 이 값이 아니라 하한 8자다(03-flows 1) |
 | ciaCriteria | jsonb? (2026-11-24, 03-decisions 7-7). CIA 점수 기준 문구. `{ "c": { "meaning": …, "3": …, "2": …, "1": … }, "i": …, "a": … }`. 비어 있거나 칸이 없으면 `directory` 의 기본 문구(`screens.md` 직무 및 보안 등급의 표)를 쓴다. `directory` 가 `job_grade` 수정 권한으로 쓰고, `change_log`(`SETTING_UPDATE`)에 전후를 같은 트랜잭션으로 남긴다. 직무의 점수는 건드리지 않는다 |
 | updatedAt | |
@@ -582,9 +583,13 @@ id, period(YYYY-MM), rate, source, collectedAt
 
 한국은행 경제통계시스템(ECOS)의 **소비자물가 전년 동월 대비 상승률(%)**을 달마다 한 줄 둔다. 유니크 `period`. 주인은 cost. 재무 "내년 예상" 이 갱신 기록도 회사 평균도 없을 때 **가장 최근 줄**을 쓴다. 수집이 끊기면 마지막 줄을 그대로 쓰고 화면에 그 달을 적는다. 지우지 않는다(달마다 한 줄이라 쌓여도 작다).
 
+**연동 계정 `contract.cloudAccountId`**(2026-12-23, 03-flows 38 · 03-decisions 13-344 · 리뷰 R-288) — AWS 계정 ID 12자리, 비면 연동 없음. 월 단위(`MONTHLY`) 계약만 받고, 유일 제약으로 한 계정은 한 계약에만(검사 제약 `contract_cloud_account_id` — 12자리 숫자). 이 칸이 있는 계약의 달별 금액을 매일 `cloud_bill` 의 확정 금액으로 채운다(`cost_accrual.autoAt`).
+
 ### cost_accrual — 관리용 월간 비용
 
-id, contractId, paymentId?, period(YYYY-MM), amountKrw, note?
+id, contractId, paymentId?, period(YYYY-MM), amountKrw, note?, autoAt?, autoOff
+
+`autoAt` · `autoOff`(2026-12-23, 03-flows 38 · 리뷰 R-288) — 클라우드 사용료 자동 수집이 그 달 금액을 넣은 시각(화면의 회색 "자동" 태그)과, 사람이 그 자동 금액을 고쳤는가. 사람이 고치면 `autoAt` 을 비우고 `autoOff` 를 켠다 — 다음 수집이 그 달을 덮지 않는다. 계약 금액 · 기간을 바꿔 월간 비용을 다시 만들면 결제가 없는 줄을 새로 만들므로 두 칸도 처음으로 돌아가고, 다음 날 수집이 다시 채운다.
 
 dto 에는 `offRule` 을 하나 더 얹어 보낸다 — 이 행의 금액이 규칙이 만든 값이 아닌 이유다(`NONE` / `AFTER_TERMINATION` / `OUTSIDE_PERIOD`). 저장하지 않고 계약의 기간·해지일과 비교해 계산한다.
 
@@ -820,6 +825,22 @@ id, **key**(유일), contentType, size, bytes, createdAt
 
 `core` 의 표다 — `login_log` 와 같은 자리(로그인 이력 화면 · 권한). 고치거나 지우지 않는다. 저장은 `change_log` `LOG_REVIEW` 와 같은 트랜잭션(03-flows 25).
 
+### pi_access_log — 개인정보 접속기록 · ISMS-P 2.9.4 (2026-12-23, 03-decisions 13-289 · 리뷰 R-243)
+
+| 칸 | 비고 |
+|---|---|
+| id | uuid |
+| at | 열람 · 내보낸 시각 |
+| userId | 접속자(로그인 계정). 외래 키를 걸지 않는다 — `log_review.reviewedBy` 와 같은 이유 |
+| kind | `PEOPLE_LIST`(임직원 목록 열람) · `PERSON_DETAIL`(임직원 상세 열람) · `EXPORT`(가림 끈 즉시 내보내기) |
+| personId? | 상세 열람의 대상 사람. 외래 키를 걸지 않는다 — 사람을 지우지 않지만(파기는 가림) 기록이 원장에 묶이지 않게 |
+| scope? | 200자까지. 목록이면 필터 범위 글, 내보내기면 대상 글. 이름 · 이메일은 넣지 않는다 |
+| reason? | `PiExportReason` — `AUDIT`(심사 제출) · `HR`(인사 요청) · `ASSET_AUDIT`(자산 실사) · `OTHER`(기타). 내보내기만 |
+| memo? | 500자까지. `OTHER` 이면 비울 수 없다 |
+| changeLogId? | 내보내기의 `EXPORT_GENERATED` 줄 id(같은 트랜잭션) |
+
+`core` 의 표다. **수정 · 삭제하지 않는다 — DB 권한으로 막는다**(13-268, `login_log` 와 같다). 보관 1년, 정리 함수 `ledger_purge_log` 로만 지운다. 색인 `(at)` · `(userId, kind, at)`(10분 안 다시 열기 판정). 규칙은 03-flows 36.
+
 ### periodic_check — 정기 점검 기록 · ISMS-P 2.9.3 · 2.10.2 · 2.5.5 · 2.1.3 (2026-12-17, 03-decisions 13-249 · 리뷰 R-188)
 
 | 칸 | 비고 |
@@ -834,6 +855,15 @@ id, **key**(유일), contentType, size, bytes, createdAt
 | checkedAt | 저장 시각 |
 
 `core` 의 표다 — `log_review` 옆. 고치거나 지우지 않는다. 저장은 `change_log` `PERIODIC_CHECK` 와 같은 트랜잭션(03-flows 26).
+
+### periodic_check_target — 정기 점검 대상 판정 기록 (2026-12-23, 03-decisions 13-346 · 리뷰 R-278)
+
+| 칸 | 비고 |
+|---|---|
+| task | 기본 키. `TARGETED_CHECKS`(core/slots.ts) 가운데 하나 |
+| lastAbsentAt | 대상이 없다고 마지막으로 확인한 시각. 매일 00:05(KST) 작업 `check-targets` 가 대상이 없을 때만 덮어쓴다 |
+
+`core` 의 표다 — `periodic_check` 옆. 업무 수만큼의 줄이고 지우지 않는다. 판정 보조 기록이라 `change_log` 를 남기지 않는다. 대상 기간 P 의 줄은 지금 대상이 있고 `lastAbsentAt` 이 없거나 P 의 시작보다 앞일 때만 보통 줄로 그린다(13-326 ① "다음 기간부터").
 
 ### network_map_version — 네트워크 구성도 판 · ISMS-P 2.6.1 (2026-12-17, 03-decisions 13-253 · 리뷰 R-191)
 
@@ -981,8 +1011,43 @@ id, **key**(유일), contentType, size, bytes, createdAt
 | ok | 성공 여부 |
 | resources · added · missing · same · errors | 받은 자원 수 · 새로 생김 · 목록에 없음 · 그대로 · 오류 건수. 오류는 자원 ID 를 읽지 못한 자원과 같은 자원 ID 를 둘 이상의 자산이 가진 경우 |
 | failReason? | 실패 까닭 코드 `CONFIG` · `AUTH` · `HTTP` · `NETWORK` · `PARSE` — 응답 본문 · 주소 · 자격 · 역할 ARN 은 적지 않는다(절대 규칙 9) |
+| kind | `RESOURCES`(목록 대조) · `BILL`(사용료 수집, 리뷰 R-288). 검사 제약. 사용료 수집 줄은 `resources` 에 받은 줄 수, `added` 에 계정 수 |
 
 `core` 의 표다. 결과 화면 머리의 "yyyy/mm/dd HH:mm 자동 대조" · 건수와 외부 연동 줄이 읽는다. 1년 뒤 지운다(하루 한 줄).
+
+### cloud_bill — 클라우드 계정별 달 금액 (2026-12-23, 03-flows 38 · 03-decisions 13-342 · 리뷰 R-288)
+
+| 칸 | 비고 |
+|---|---|
+| provider · accountId · period | 묶음 기본키. 계정 ID 는 12자리 숫자(검사 제약), period 는 `YYYY-MM`(UTC 달 — Cost Explorer 달력) |
+| amount | `Decimal(14,2)` — 공급자 통화 그대로(세금 · 크레딧 · 환불 포함 합계) |
+| currency | 세 글자 통화 |
+| estimated | 그 달이 아직 추정인가(`Estimated`). 참이면 계약 달별 금액에 넣지 않는다 |
+| fetchedAt | 받은 시각 |
+
+`core` 의 표다. 매일 수집이 최근 13개월 범위를 **바꿔 쓴다**(그보다 오래된 달은 남긴다). cost 모듈은 읽기 창구(`cloudBillsOf`)로만 읽는다.
+
+### cloud_account — 클라우드 계정 (2026-12-23, 리뷰 R-288)
+
+| 칸 | 비고 |
+|---|---|
+| provider · accountId | 묶음 기본키. 12자리 숫자 |
+| alias? | 조직 계정 이름(`ListAccounts`, 관리 계정 자격일 때만). 못 읽은 날은 전에 읽은 값을 남긴다 |
+| firstSeenAt · lastSeenAt | 처음 · 마지막으로 청구에 보인 시각 |
+
+계약 등록 · 수정의 "연동 계정" 선택 칸과 "연결할 계약 없음 · 계정 n개" 한 줄이 읽는다. `core` 의 표다.
+
+### cloud_credential — 읽기 연결 접근 키 (2026-12-23, 03-decisions 13-342 ③ ④ · 리뷰 R-288)
+
+| 칸 | 비고 |
+|---|---|
+| provider | 기본키. 공급자 하나에 한 줄 |
+| sealed | 접근 키 ID · 비밀 접근 키의 AES-256-GCM 암호문(`v1.<키 지문>.<iv>.<태그>.<본문>`, `core/infra/secret-box`). 평문은 어느 칸에도 없다 |
+| keyIdTail | 접근 키 ID 끝 4자리 — 화면 · 변경 이력에 보이는 것은 이것뿐 |
+| savedAt · savedBy? | 저장 시각 · 저장한 계정 id |
+| missing | 저장 때 연결 확인에서 권한이 없던 동작 이름(예 `ce:GetCostAndUsage`) |
+
+AWS 밖 설치처만 쓴다(인스턴스 역할이 있으면 저장을 받지 않는다). 최고 관리자만 쓰고 지운다. `core` 의 표다.
 
 ### deploy_record — 운영 배포 기록 · ISMS-P 2.8.6 · 2.9.1 (2026-12-22, 03-decisions 13-304 · 리뷰 R-258)
 
@@ -1034,6 +1099,7 @@ id, **key**(유일), contentType, size, bytes, createdAt
 | 자산 이력 | 3년 |
 | 변경 이력(`change_log`) | 3년 — 보관 기간 정리 줄(`*_PURGE`)은 남긴다 |
 | 운영 배포 기록(`deploy_record`) | 3년 — 변경 이력과 같다. 변경 이력 정리 작업이 함께 지운다(13-304 ②) |
+| 클라우드 계정별 달 금액(`cloud_bill`) · 계정(`cloud_account`) | **지우지 않는다** — 계정 하나에 한 해 12줄. 계약 달별 금액의 "자동" 근거(리뷰 R-288). 사용료 수집 실행 줄(`cloud_sync_run` kind `BILL`)은 위 대조 실행과 함께 1년 |
 | 서버 OS 업데이트 적용 기록(`os_update_record`) | **지우지 않는다** — 한 해 열 몇 줄, 정기 점검 기록과 같은 증적(13-312) |
 | 권한 변경 (그룹·개별 권한·공개 범위 포함) | 5년 |
 | 할당·해제 요청 | 3년 |

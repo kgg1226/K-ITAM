@@ -1,15 +1,16 @@
 import { SeatGauge } from '@/core/ui/seat-gauge'
 import Link from 'next/link'
 import { RENEW_SOON_DAYS } from '@/core/domain/day'
-import { changeText, countText, won } from '@/core/domain/money-view'
+import { amount, changeText, countText, won } from '@/core/domain/money-view'
 import type { PanelProps } from '@/core/slots'
 import { showDate } from '@/core/ui/date'
 import { contractListHref, financeForecastHref, financeIdleSeatsHref, financeRenewalsHref } from '@/core/ui/links'
-import { getFinanceOverview, getForecastFinance, getIdleSeatsFinance, getRenewalsFinance, getSoftwareFigures, listRenewals } from '../service'
+import { getCloudEstimateLine, getFinanceOverview, getForecastFinance, getIdleSeatsFinance, getRenewalsFinance, getSoftwareFigures, listRenewals } from '../service'
 import type { FinanceOverviewDto, ForecastFinanceDto, IdleSeatsFinanceDto, RenewalsFinanceDto, SoftwareFiguresDto } from '../dto'
 import { partPercents } from '../rules'
 import { dashInfoCardsOf } from '../visibility'
 import { ko } from '../locales/ko'
+import { cloudText } from '@/core/locales/ko'
 
 const t = ko.info
 
@@ -25,17 +26,19 @@ export default async function DashInfo({ ctx, locale }: PanelProps) {
   const cards = dashInfoCardsOf(ctx)
   if (cards.length === 0) return null
   const seeFinance = cards.includes('seats')
-  const [figures, overview, idle, forecast, renew, soon] = await Promise.all([
+  const [figures, overview, idle, forecast, renew, soon, cloud] = await Promise.all([
     getSoftwareFigures(ctx),
     seeFinance ? getFinanceOverview(ctx) : Promise.resolve(null),
     seeFinance ? getIdleSeatsFinance(ctx, { months: 3 }) : Promise.resolve(null),
     seeFinance ? getForecastFinance(ctx) : Promise.resolve(null),
     seeFinance ? getRenewalsFinance(ctx, { range: 12, currency: 'all' }) : Promise.resolve(null),
     seeFinance ? listRenewals(ctx, RENEW_SOON_DAYS) : Promise.resolve(null),
+    // 이번 달 클라우드 추정액(03-flows 38) — 큰 숫자에 섞지 않고 보조 줄 아래 회색 한 줄
+    getCloudEstimateLine(ctx),
   ])
   return (
     <>
-      <MonthCard f={figures} trend={overview?.trend ?? null} href={`/${locale}/costs`} />
+      <MonthCard f={figures} trend={overview?.trend ?? null} href={`/${locale}/costs`} cloud={cloud} cloudHref={`${contractListHref(locale)}?cycle=MONTHLY`} />
       {idle && <SeatCard x={idle} href={financeIdleSeatsHref(locale)} />}
       {forecast && <ForecastCard x={forecast} href={financeForecastHref(locale)} />}
       {renew && soon && <RenewCard x={renew} soon={soon.length} past={soon.filter((r) => r.days < 0).length} href={financeRenewalsHref(locale)} listHref={`${contractListHref(locale)}?state=renew`} />}
@@ -48,7 +51,11 @@ function man(krw: string): string {
   return countText(Math.round(Number(krw) / 10_000))
 }
 
-function MonthCard({ f, trend, href }: { f: SoftwareFiguresDto; trend: FinanceOverviewDto['trend']; href: string }) {
+function MonthCard({ f, trend, href, cloud, cloudHref }: {
+  f: SoftwareFiguresDto; trend: FinanceOverviewDto['trend']; href: string
+  /** 이번 달 클라우드 추정액(통화마다) — 비면 줄 없음 */
+  cloud: { amount: string; currency: string }[]; cloudHref: string
+}) {
   const points = trend?.points ?? []
   const last = points[points.length - 1]
   // 큰 금액 — 추이가 있으면 그 이번 달 합(소프트웨어 + 하드웨어 감가상각), 없으면 소프트웨어 월간 비용(예전 카드와 같은 값)
@@ -71,6 +78,16 @@ function MonthCard({ f, trend, href }: { f: SoftwareFiguresDto; trend: FinanceOv
           {trend && <>{t.monthDiff} <b className="tnum">{trend.monthPct === null ? '—' : changeText(trend.monthPct)}</b> · </>}
           {t.yearLine} <b className="tnum">{won(f.yearKrw)}</b>
         </p>
+        {/* "클라우드 사용료 $903.22 · €120.00 [추정]" — 원래 통화, 태그는 줄 끝 하나(디자인 회신 2026-12-23, 계약 상세와 같은 태그) */}
+        {cloud.length > 0 && (
+          <p className="info-month__cloud">
+            <Link href={cloudHref}>
+              {cloudText.estimateLine}{' '}
+              <span className="tnum">{cloud.map((x) => amount(x.amount, x.currency)).join(' · ')}</span>
+            </Link>{' '}
+            <span className="tag tag--quiet" title={cloudText.billEstimateTitle}>{cloudText.billEstimate}</span>
+          </p>
+        )}
       </div>
       {sw !== null && hw !== null && pct && sum > 0 && (
         <div className="info-month__parts">

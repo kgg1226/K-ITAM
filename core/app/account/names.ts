@@ -52,6 +52,8 @@ export const SYSTEM_ACTOR = '시스템'
 export const SEED_ACTOR = '시스템(초기 자료)'
 /** 운영 배포가 남긴 줄(`change_log.source = deploy`)의 수행자 — 05-operations "배포 기록과 성공 알림"(03-decisions 13-304 · 리뷰 R-258) */
 export const DEPLOY_ACTOR = '자동 배포'
+/** 클라우드 사용료 자동 수집이 남긴 줄(`change_log.source = collect`)의 수행자(03-flows 38 · 리뷰 R-288) */
+export const COLLECT_ACTOR = '자동 수집'
 /** 계정을 찾지 못한 수행자의 말. 뒤에 ID 앞 8자를 붙인다. */
 export const UNKNOWN_ACTOR = '알 수 없음'
 

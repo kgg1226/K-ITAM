@@ -5,6 +5,7 @@ import { fields } from './visibility'
 // 층 1 — 층 0 (classification · directory) 만 참조한다.
 export const slot: Slot = {
   id: 'lifecycle',
+  feature: 'asset',
   layer: 1,
   // 이 모듈이 가진 정보의 공개 범위(07-permissions, 단계 U-4)
   visibility: Object.values(fields),
@@ -59,6 +60,7 @@ export const slot: Slot = {
     {
       // asset_event 3년(05-operations "보관 기간 정리 작업").
       name: 'asset-event-cleanup',
+      purge: true,
       cron: '0 2 * * *',
       run: async () => (await import('./service')).runAssetEventCleanup(),
     },

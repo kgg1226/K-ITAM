@@ -17,6 +17,7 @@ import {
 import {
   CloudAuthError, CloudConfigError, CloudHttpError, listAwsResources, realCloudFetch, type CloudFetch,
 } from './aws'
+import { storedCreds } from './credential'
 
 export type { CloudFetch } from './aws'
 
@@ -26,7 +27,7 @@ export const RESOURCE_ID_KEY = 'resource_id'
 /** 지금 설치처의 공급자 — 비었으면 연동 안 함 */
 export const cloudProvider = (): CloudProvider | null => cloudProviderOf(process.env.CLOUD_PROVIDER)
 
-function reasonOf(e: unknown): CloudFailReason {
+export function reasonOf(e: unknown): CloudFailReason {
   if (e instanceof CloudConfigError) return 'CONFIG'
   if (e instanceof CloudAuthError) return 'AUTH'
   if (e instanceof CloudHttpError) return e.status === 401 || e.status === 403 ? 'AUTH' : 'HTTP'
@@ -72,7 +73,7 @@ export async function syncCloud(
   let items: CloudItem[]
   let bad: number
   try {
-    ;({ items, bad } = await listAwsResources(fetchFn))
+    ;({ items, bad } = await listAwsResources(fetchFn, process.env, { stored: await storedCreds() }))
   } catch (e) {
     const reason = reasonOf(e)
     await prisma.cloudSyncRun.create({ data: { provider, startedAt: now, ok: false, failReason: reason } })

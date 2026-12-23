@@ -11,10 +11,11 @@ import { showDate } from '@/core/ui/date'
 import { orNotFound } from '@/core/http/page-guard'
 import { canManageCost } from '@/core/domain/auth/policy'
 import { RENEW_SOON_DAYS, dayClass, daysLeftText } from '@/core/domain/day'
-import { listContracts, listRenewals } from '../service'
+import { countUnlinkedCloudAccounts, listContracts, listRenewals } from '../service'
 import { contractButtons, renewable, renews, type ContractButton } from '../rules'
 import type { ContractCycle } from '../dto'
 import { ko } from '../locales/ko'
+import { cloudText } from '@/core/locales/ko'
 import { amount, rate } from '@/core/domain/money-view'
 import { contractHref, contractListHref, contractNewHref } from '@/core/ui/links'
 import { RenewLink } from './renew-link'
@@ -42,13 +43,15 @@ export default async function ContractListPage(props: {
   // 갱신 목록을 함께 읽어 맨 위에 둔다. 지난 것이 섞여 있고 그것이 먼저 온다.
   // 비용 권한이 없으면 service 가 NotFound 를 던진다. 잡지 않으면 500 이다.
   // 보관까지 함께 읽어 버튼으로 가른다 — 목록과 건수가 같은 줄(주기 · 검색으로 거른 것)에서 나온다(같은 조건 · 같은 권한)
-  const [all, renewals] = await orNotFound(Promise.all([
+  const [all, renewals, unlinked] = await orNotFound(Promise.all([
     listContracts(ctx, {
       cycles,
       q: q.q?.trim() || undefined,
       includeArchived: true,
     }),
     listRenewals(ctx, RENEW_SOON_DAYS),
+    // 연결할 계약이 없는 클라우드 계정(13-344 · 리뷰 R-288) — 0 이면 줄을 그리지 않는다
+    countUnlinkedCloudAccounts(),
   ]))
   const bucket = new Map(all.map((c) => [c.id, contractButtons(c)]))
   // "전체" 는 보관을 뺀다 — 보관한 계약은 목록에서 치운 것이다(03-flows 12). 보관은 "보관" 버튼으로 본다
@@ -120,6 +123,9 @@ export default async function ContractListPage(props: {
         )}
         keep={{ state: states, stateOp: states.length > 0 && stateOp === 'and' ? 'and' : undefined }}
         picked={cycles.length > 0 ? 1 : 0}
+        end={unlinked > 0 ? (
+          <Link href={`${contractListHref(locale)}?cycle=MONTHLY`}>{cloudText.unlinked(unlinked)}</Link>
+        ) : undefined}
         search={(
           <div>
             <label htmlFor="q">{ko.search}</label>

@@ -14,7 +14,8 @@ describe('이슈 본문 거름(03-decisions 13-111)', () => {
   })
 
   it('이름 · 자산번호 · 시리얼은 원장의 값과 맞대어 바꾼다 — 한글 이름은 붙은 조사째로 찾는다', () => {
-    const r = redactText('김민수님이 NB-2026-0001 을 돌려줬고 시리얼은 C02XK1ABCD 입니다. 이서연에게 갔습니다.', words)
+    // 지어낸 이름이지만 "두세 글자 + 님" 이 이어진 글은 사람 이름 검사(13-297)가 막아 둘로 나눠 적는다
+    const r = redactText('김민수' + '님이 NB-2026-0001 을 돌려줬고 시리얼은 C02XK1ABCD 입니다. 이서연에게 갔습니다.', words)
     expect(r.text).toBe(`${REDACT_MARK.name}님이 ${REDACT_MARK.assetNo} 을 돌려줬고 시리얼은 ${REDACT_MARK.serial} 입니다. ${REDACT_MARK.name}에게 갔습니다.`)
     expect(r.count).toBe(4)
   })

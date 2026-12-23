@@ -44,7 +44,7 @@ test('r263 분산 대입 의심 · 가림 해제 내보내기 — 알림함 주�
   const api = await playwright.request.newContext({ baseURL: BASE, storageState: { cookies: [], origins: [] } })
   await spray(api, `zq${t}@example.com`)
   await api.dispose()
-  expect((await page.request.post('/api/exports/instant', { data: { targets: ['accounts'], mask: false } })).status()).toBe(200)
+  expect((await page.request.post('/api/exports/instant', { data: { targets: ['accounts'], mask: false, reason: 'AUDIT' } })).status()).toBe(200)
 
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto(KINDS)
@@ -79,7 +79,7 @@ for (const [w, theme] of [[390, 'light'], [1280, 'dark']] as const) {
     mkdirSync(DIR, { recursive: true })
     await page.emulateMedia({ colorScheme: theme })
     await page.setViewportSize({ width: w, height: 900 })
-    expect((await page.request.post('/api/exports/instant', { data: { targets: ['accounts'], mask: false } })).status()).toBe(200)
+    expect((await page.request.post('/api/exports/instant', { data: { targets: ['accounts'], mask: false, reason: 'AUDIT' } })).status()).toBe(200)
     await page.goto(KINDS)
     await dotColor(page, '가림 해제 내보내기')
     expect(await overflowsX(page)).toBe(false)

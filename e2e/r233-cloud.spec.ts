@@ -5,7 +5,7 @@ import { overflowsX, uniqueTag, watchErrors } from './helpers'
 
 /**
  * 리뷰 R-233 — 클라우드 자원 목록 매일 자동 대조(03-decisions 13-280 ④, 시안 cloud-assets-1217 1안).
- * ① 연동하지 않은 서버(기본 — `CLOUD_PROVIDER` 없음): 자산 ⋯ 메뉴 · 결과 화면(404) · 태그 · 오늘 할 일이 없고, 외부 연동 "클라우드" 줄은 "연동 안 됨".
+ * ① 연동하지 않은 서버(기본 — `CLOUD_PROVIDER` 없음): 자산 ⋯ 메뉴 · 결과 화면(404) · 태그 · 오늘 할 일이 없고, 외부 연동 "AWS 읽기 연결" 줄(리뷰 R-288 에서 이름 바뀜)은 "연동 안 됨".
  * ② `E2E_CLOUD=1`(서버를 `CLOUD_PROVIDER=aws` 와 **빈 DB** 로 띄웠을 때만 — 결과 화면은 설치처 전체 목록이라 시험이 넣은 자원만 보여야 한다):
  *    대조 결과를 DB 에 넣고 화면 모습 · 일괄 등록을 본다. 대조 자체(AWS 응답 · 서명 · 판정)는 DB 시험 `tests/app/cloud.db.test.ts` 가 본다.
  * 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r233/).
@@ -32,7 +32,7 @@ test('연동하지 않은 설치처 — 메뉴 · 결과 화면 · 태그 · 오
   await page.goto('/ko')
   await expect(page.locator('.today-card', { hasText: '클라우드 목록' })).toHaveCount(0)
   await page.goto('/ko/settings#integrations')
-  const row = page.locator('#integrations .settings__row', { hasText: '클라우드' })
+  const row = page.locator('#integrations .settings__row', { hasText: 'AWS 읽기 연결' })
   await expect(row.locator('.tag--quiet')).toHaveText('연동 안 됨')
   expect(errs.filter((e) => !e.includes('404'))).toEqual([])
 })
@@ -130,9 +130,9 @@ test('연동한 설치처 — 결과 화면 건수 · 새로 생김 일괄 등�
 
   // 외부 연동 — 정상 → 실패 3일째(주황) · 최고 관리자 오늘 할 일
   await page.goto('/ko/settings#integrations')
-  const row = page.locator('#integrations .settings__row', { hasText: '클라우드' })
+  const row = page.locator('#integrations .settings__row', { hasText: 'AWS 읽기 연결' })
   await expect(row).toContainText('AWS')
-  await expect(row).toContainText('마지막 대조 ')
+  await expect(row).toContainText('자원 대조 · 20')
   await page.locator('#integrations').scrollIntoViewIfNeeded()
   await shot(page, 'integration-ok-1280')
   const c2 = db()
