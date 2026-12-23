@@ -3,7 +3,7 @@ import { requireCtx } from '@/core/auth/require-ctx'
 import { canManageAccount, canSeeField } from '@/core/domain/auth/policy'
 import { dayClass, daysLeftText } from '@/core/domain/day'
 import { DaysLeftBare } from '@/core/ui/days-left'
-import { REVIEW_FILTERS, canSeePlanPrice, getAssignChoices, listSoftware, managerFilterOf, reviewFilterOf, type SoftwareType } from '@/modules/account/reads'
+import { REVIEW_FILTERS, canSeePlanPrice, getAssignChoices, listSeatSkuChoices, listSoftware, managerFilterOf, reviewFilterOf, softwareSeatSkuOf, type SoftwareType } from '@/modules/account/reads'
 import { uuidOrUndefined } from '@/core/http/page-guard'
 import { AssignBlock, SOFTWARE_REVIEW_WORDS, SoftwareNew } from '@/modules/account/ui'
 import { getTargetCosts } from '../service'
@@ -167,6 +167,9 @@ export default async function SoftwareListPage(props: {
   const assignTo = canWrite ? all.find((s) => s.id === q.assign) : undefined
   const closeAssign = withQuery(listPath, { ...q, assign: undefined })
 
+  // 등록 창의 "연동 라이선스" 칸(13-351 ①) — 기능 켜짐 · 연결 정보 있음일 때만(등록은 기본 플랜 하나가 저절로 생김)
+  const seatNew = canWrite && q.new === '1' ? softwareSeatSkuOf(await listSeatSkuChoices(ctx, null), null) : null
+
   return (
     <section className="software">
       <PageHead
@@ -175,7 +178,7 @@ export default async function SoftwareListPage(props: {
       />
 
       {/* 등록은 별도 화면을 만들지 않고 머리 아래에서 연다 — screens.md 의 화면 수. 주 버튼이 `?new=1` 로 연다(S-2) */}
-      {canWrite && q.new === '1' && <SoftwareNew closeHref={withQuery(listPath, { ...q, new: undefined })} showPrice={canSeePlanPrice(ctx)} />}
+      {canWrite && q.new === '1' && <SoftwareNew closeHref={withQuery(listPath, { ...q, new: undefined })} showPrice={canSeePlanPrice(ctx)} seatSku={seatNew?.choices ?? null} />}
 
       {/*
         위 세 카드(인포그래픽형, 리뷰 R-154 · 시안 SoftwareInfo) — 예전 요약 띠와 같은 값 · 같은 줄(`all`) · 같은 숨김. 제목을 누르면 예전 띠와 같은 곳

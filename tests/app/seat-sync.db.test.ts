@@ -11,7 +11,7 @@ import type { Ctx } from '@/core/domain/auth/ctx'
 import { SeatHttpError, type SeatFetch } from '@/modules/account/seat-sync'
 import {
   assignSeatEmail, countReclaimPending, countSeatChecks, deleteSeatConnection, listAccounts, listSeatChecks, listSeatConnections,
-  listSeatSkuChoices, runSeatSync, updateAccount, updatePlanSeatSku, upsertSeatConnection,
+  createPlan, createSoftware, findSoftwareSeatAuto, listSeatSkuChoices, runSeatSync, updateAccount, updatePlanSeatSku, upsertSeatConnection,
 } from '@/modules/account/service'
 import { OLD_ADMIN, asCtx, asSuper } from '@/tests/ctx'
 import { cleanDb } from '../db/clean'
@@ -286,5 +286,51 @@ describe('확인 필요에서 사람 연결 · 플랜 연동 라이선스', () =
     expect((await listSeatSkuChoices(admin, planId))!.current).toBe(SKU_KEY)
     // 기능이 꺼져 있으면 칸을 숨긴다
     expect(await listSeatSkuChoices(asCtx('u-admin', OLD_ADMIN), planId)).toBeNull()
+  })
+})
+
+describe('기본 플랜만 있는 소프트웨어 (13-351, 리뷰 R-295)', () => {
+  it('기본 플랜에 연결 → 하루 수집이 그 소프트웨어 할당에 반영 · 플랜을 더한 뒤에도 연결은 기본 플랜에 남음', async () => {
+    const mina = await person('김미나', 'mina@example.com')
+    const { f } = google(() => ['mina@example.com'])
+    await upsertSeatConnection(su, { provider: 'GOOGLE', values: GOOGLE_VALUES, reason: '첫 연결' }, f, NOW)
+    await runSeatSync(f, alert, NOW)
+    // 등록 — 기본 플랜 id 를 돌려준다. 등록 창 칸 값은 플랜 없이(current null)
+    const made = await createSoftware(admin, { name: 'Docuworks 문서', vendor: null, type: 'SAAS', note: null })
+    expect(made.defaultPlanId).toBeTruthy()
+    expect((await listSeatSkuChoices(admin, null))!.current).toBeNull()
+    expect(await findSoftwareSeatAuto(admin, made.id)).toBeNull()
+    // 플랜 수정과 같은 저장 함수로 기본 플랜에 연결
+    await updatePlanSeatSku(admin, { planId: made.defaultPlanId, provider: 'GOOGLE', skuKey: SKU_KEY })
+    expect((await listSeatSkuChoices(admin, made.defaultPlanId))!.current).toBe(SKU_KEY)
+    // 다른 플랜이 같은 라이선스를 가져가려 하면 서버가 거절
+    await expect(updatePlanSeatSku(admin, { planId, provider: 'GOOGLE', skuKey: SKU_KEY })).rejects.toThrow('이미 다른 플랜에 연결된 라이선스입니다.')
+
+    await runSeatSync(f, alert, NOW)
+    const acc = await prisma.softwareAccount.findFirstOrThrow({ where: { personId: mina, planId: made.defaultPlanId } })
+    expect(acc).toMatchObject({ softwareId: made.id, autoProvider: 'GOOGLE', status: 'ACTIVE' })
+    expect(await findSoftwareSeatAuto(admin, made.id)).toEqual({ provider: 'GOOGLE', syncedAt: NOW.toISOString() })
+
+    // 플랜을 처음 더해도 연결은 기본 플랜에 남는다(③)
+    await createPlan(admin, { softwareId: made.id, name: 'Plus', seatTotal: null, unitPrice: null, unitPriceMonths: null, currency: null })
+    expect((await prisma.seatSyncSku.findFirstOrThrow({ where: { skuKey: SKU_KEY } })).planId).toBe(made.defaultPlanId)
+    expect(await findSoftwareSeatAuto(admin, made.id)).toMatchObject({ provider: 'GOOGLE' })
+  })
+
+  it('기능이 꺼져 있으면 "자동" 태그 값이 없다', async () => {
+    expect(await findSoftwareSeatAuto(asCtx('u-admin', OLD_ADMIN), softwareId)).toBeNull()
+  })
+})
+
+describe('빈 기본 플랜에 연동 라이선스가 연결된 채 플랜을 더함 (13-351 ③)', () => {
+  it('계정 · 지난 달 기록이 없어도 기본 플랜을 지우지 않는다 — 연결이 남는다', async () => {
+    const { f } = google(() => [])
+    await upsertSeatConnection(su, { provider: 'GOOGLE', values: GOOGLE_VALUES, reason: '첫 연결' }, f, NOW)
+    const sw = await createSoftware(admin, { name: 'Sketchline 디자인', vendor: null, type: 'SAAS', note: null })
+    await prisma.seatSyncSku.create({ data: { provider: 'GOOGLE', skuKey: 'Google-Apps/e2e-empty', name: 'Essentials', assigned: 0, lastSeenAt: NOW } })
+    await updatePlanSeatSku(admin, { planId: sw.defaultPlanId, provider: 'GOOGLE', skuKey: 'Google-Apps/e2e-empty' })
+    await createPlan(admin, { softwareId: sw.id, name: 'Plus', seatTotal: null, unitPrice: null, unitPriceMonths: null, currency: null })
+    expect(await prisma.licensePlan.findUnique({ where: { id: sw.defaultPlanId } })).not.toBeNull()
+    expect((await prisma.seatSyncSku.findFirstOrThrow({ where: { skuKey: 'Google-Apps/e2e-empty' } })).planId).toBe(sw.defaultPlanId)
   })
 })

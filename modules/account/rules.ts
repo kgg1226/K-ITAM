@@ -295,3 +295,17 @@ export function countSoftwareReviews(latest: readonly (SoftwareReviewResult | nu
     conditional: latest.filter((r) => r === 'CONDITIONAL').length,
   }
 }
+
+/**
+ * 소프트웨어 등록 · 수정 창의 "연동 라이선스" 칸을 그릴 플랜(03-decisions 13-351 ①) — 칸 값(`choices`)이 있고
+ * (기능 켜짐 · 연결 정보 있음) 플랜이 기본 플랜 하나뿐일 때만 그 플랜. 플랜이 둘 이상이면 플랜 수정 칸에서 본다(③).
+ * 등록(`plans` 가 null — 아직 플랜이 없음)은 기본 플랜 하나가 저절로 생기므로 칸 값만 본다. 그리지 않으면 null
+ */
+export function softwareSeatSkuOf<T>(
+  choices: T | null,
+  plans: readonly { id: string; isDefault: boolean }[] | null,
+): { choices: T; planId: string | null } | null {
+  if (choices === null) return null
+  if (plans === null) return { choices, planId: null }
+  return plans.length === 1 && plans[0]!.isDefault ? { choices, planId: plans[0]!.id } : null
+}

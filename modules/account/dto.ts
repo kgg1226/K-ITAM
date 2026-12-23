@@ -522,3 +522,6 @@ export type SeatSkuChoiceDto = {
   current: string | null
   options: { provider: 'GOOGLE' | 'MICROSOFT'; skuKey: string; label: string; code: string; takenBy: string | null }[]
 }
+
+/** 소프트웨어 상세 머리 "자동" 태그(03-decisions 13-351 ②) — 연결된 공급자와 마지막 수집 성공 시각(ISO, 없으면 null) */
+export type SoftwareSeatAutoDto = { provider: 'GOOGLE' | 'MICROSOFT'; syncedAt: string | null }

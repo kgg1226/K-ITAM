@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { seatOverAfter } from '@/core/domain/seat'
-import { JOB_DEFAULT_MAX_ITEMS, countSoftwareReviews, isSoftwareReviewResult, parseJobDefaultItems, reviewDayError, reviewFilterOf } from './rules'
+import { JOB_DEFAULT_MAX_ITEMS, countSoftwareReviews, isSoftwareReviewResult, parseJobDefaultItems, reviewDayError, reviewFilterOf, softwareSeatSkuOf } from './rules'
 import { ko } from './locales/ko'
 import {
   CHIP_ALL, CHIP_NO_PLAN, CHIP_SHARED, SOFTWARE_ACCOUNT_PAGE_SIZE, accountChipCounts, accountPool, assignChoicesOf, filterSoftwareAccounts,
@@ -327,5 +327,23 @@ describe('도입 보안 검토(03-flows 35 · 리뷰 R-239)', () => {
     expect(isSoftwareReviewResult('ON_HOLD')).toBe(true)
     expect(isSoftwareReviewResult('OK')).toBe(false)
     expect(countSoftwareReviews([null, 'CONDITIONAL', 'APPROVED', null, 'ON_HOLD'])).toEqual({ software: 5, noReview: 2, conditional: 1 })
+  })
+})
+
+describe('소프트웨어 등록 · 수정 창의 연동 라이선스 칸 — 기본 플랜만 있을 때만(03-decisions 13-351, 리뷰 R-295)', () => {
+  const choices = { current: null, options: [] }
+  const def = { id: 'p0', isDefault: true }
+  it('기능이 꺼졌거나 연결 정보가 없으면(칸 값 null) 그리지 않는다', () => {
+    expect(softwareSeatSkuOf(null, [def])).toBeNull()
+    expect(softwareSeatSkuOf(null, null)).toBeNull()
+  })
+  it('기본 플랜 하나뿐이면 그 플랜에, 등록이면 플랜 없이 그린다', () => {
+    expect(softwareSeatSkuOf(choices, [def])).toEqual({ choices, planId: 'p0' })
+    expect(softwareSeatSkuOf(choices, null)).toEqual({ choices, planId: null })
+  })
+  it('플랜이 둘 이상이거나 기본 플랜이 없으면 그리지 않는다 — 플랜 수정 칸에서 본다', () => {
+    expect(softwareSeatSkuOf(choices, [def, { id: 'p1', isDefault: false }])).toBeNull()
+    expect(softwareSeatSkuOf(choices, [{ id: 'p1', isDefault: false }])).toBeNull()
+    expect(softwareSeatSkuOf(choices, [])).toBeNull()
   })
 })

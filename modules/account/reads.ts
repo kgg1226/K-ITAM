@@ -39,6 +39,7 @@ export { listAccounts }
 export { listSoftwareAccountPage }
 export { CHIP_ALL, CHIP_NO_PLAN, CHIP_SHARED, SOFTWARE_ACCOUNT_PAGE_SIZE } from './rules'
 export { REVIEW_FILTERS, reviewFilterOf, type ReviewFilter } from './rules'
+export { softwareSeatSkuOf } from './rules'
 
 /** 좌석 사용자 이름 — `software.holder` 를 공개했을 때 소프트웨어 상세가 쓴다. 이 모듈이 걸러서 낸다(05-questions U4-4). */
 export { listSeatHolders }
@@ -121,7 +122,7 @@ export { countSoftwareForExport }
 
 // 플랜 수정 "연동 라이선스" 선택 칸의 값(03-flows 41 · 13-349 ④ · 리뷰 R-293) — 소프트웨어 상세(cost)가 플랜 수정 칸을 열 때 읽는다.
 // 기능이 꺼졌거나 연결 정보가 없으면 null(칸 없음)
-export { listSeatSkuChoices } from './service'
-export type { SeatSkuChoiceDto } from './dto'
+export { findSoftwareSeatAuto, listSeatSkuChoices } from './service'
+export type { SeatSkuChoiceDto, SoftwareSeatAutoDto } from './dto'
 // 외부 연동 카드의 업무 도구 줄 — 최고 관리자 · 기능이 켜졌을 때만 줄이 있다(아니면 빈 목록)
 export { listSeatConnections } from './service'

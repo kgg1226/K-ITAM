@@ -45,7 +45,7 @@ import type {
   JobDefaultChoiceDto, JobDefaultRequestsDto, JobDefaultsDto, LeaveAccountsDto, ManagerCandidateDto, MyRequestDto, PendingRequestDto, PersonLicensesDto, PlanDto, ReclaimRowDto,
   RecentSeatChangeDto, RequestBoxDto, SeatFactsDto, SeatHolderDto, SoftwareAccountPageDto, SoftwareDto, SoftwareType, PlanCostBasisDto, PlanMonthBasisDto,
   SoftwareReviewDto,
-  SeatChecksDto, SeatConnectionDto, SeatSkuChoiceDto,
+  SeatChecksDto, SeatConnectionDto, SeatSkuChoiceDto, SoftwareSeatAutoDto,
 } from './dto'
 import { fields, managerFilterOf } from './visibility'
 import { ko } from './locales/ko'
@@ -566,7 +566,7 @@ function isUnique(e: unknown): boolean {
   return e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002'
 }
 
-export async function createSoftware(ctx: Ctx, input: SoftwareInput): Promise<{ id: string }> {
+export async function createSoftware(ctx: Ctx, input: SoftwareInput): Promise<{ id: string; defaultPlanId: string }> {
   requireManage(ctx)
   const name = input.name.trim()
   if (!name) throw new Invalid('이름을 입력해야 합니다.')
@@ -596,7 +596,8 @@ export async function createSoftware(ctx: Ctx, input: SoftwareInput): Promise<{ 
         label: `${row.name} · ${plan.name}`, action: 'CREATE', after: plan,
       })
       await recordPlanMonths(tx, [plan.id])
-      return { id: row.id }
+      // 기본 플랜 id — 등록 창의 "연동 라이선스"(13-351)를 같은 저장 요청으로 이어 저장한다
+      return { id: row.id, defaultPlanId: plan.id }
     })
   } catch (e) {
     if (isUnique(e)) throw new Conflict('같은 이름의 소프트웨어가 이미 등록되어 있습니다.')
@@ -770,9 +771,13 @@ async function retireDefaultPlan(
   ])
   if (left > 0 || past > 0) return { defaultPlanId: def.id }
   await tx.planSeatMonth.deleteMany({ where: { planId: def.id, period } })
-  // 직무 기본 라이선스 · 요청이 가리키면 외래 키가 막는다 — 그때는 남긴다(지우지 못하는 것이 잃는 것보다 낫다)
-  const refs = await Promise.all([tx.jobDefaultPlan.count({ where: { planId: def.id } }), tx.accountRequest.count({ where: { planId: def.id } })])
-  if (refs[0] + refs[1] > 0) return { defaultPlanId: def.id }
+  // 직무 기본 라이선스 · 요청이 가리키면 외래 키가 막는다 — 그때는 남긴다(지우지 못하는 것이 잃는 것보다 낫다).
+  // 업무 도구 연동 라이선스가 연결돼 있어도 남긴다 — 플랜을 처음 더해도 연결은 기본 플랜에 그대로 남는다(13-351 ③)
+  const refs = await Promise.all([
+    tx.jobDefaultPlan.count({ where: { planId: def.id } }), tx.accountRequest.count({ where: { planId: def.id } }),
+    tx.seatSyncSku.count({ where: { planId: def.id } }),
+  ])
+  if (refs[0] + refs[1] + refs[2] > 0) return { defaultPlanId: def.id }
   await tx.licensePlan.delete({ where: { id: def.id } })
   await writeChangeLog(tx, ctx, {
     entity: 'license_plan', entityId: def.id, type: 'PLAN_DELETE', label: `${def.software.name} · ${def.name}`, action: 'DELETE', before: def,
@@ -3398,8 +3403,11 @@ export async function assignSeatEmail(ctx: Ctx, input: { email: unknown; personI
   })
 }
 
-/** 플랜 수정의 "연동 라이선스" 선택 칸 값(screens "업무 도구 연동 라이선스"). 기능이 꺼졌거나 연결 정보가 없으면 null — 칸을 숨긴다 */
-export async function listSeatSkuChoices(ctx: Ctx, planId: string): Promise<SeatSkuChoiceDto | null> {
+/**
+ * "연동 라이선스" 선택 칸 값(screens "업무 도구 연동 라이선스") — 플랜 수정, 기본 플랜만 있는 소프트웨어의 등록 · 수정 창(13-351).
+ * 기능이 꺼졌거나 연결 정보가 없으면 null — 칸을 숨긴다. 등록이면 `planId` 가 null(아직 플랜이 없음)
+ */
+export async function listSeatSkuChoices(ctx: Ctx, planId: string | null): Promise<SeatSkuChoiceDto | null> {
   requireRead(ctx)
   if (!isFeatureOn(ctx.features, SEAT_FEATURE)) return null
   if ((await prisma.seatSyncConnection.count()) === 0) return null
@@ -3408,12 +3416,27 @@ export async function listSeatSkuChoices(ctx: Ctx, planId: string): Promise<Seat
     orderBy: [{ provider: 'asc' }, { name: 'asc' }],
   })
   return {
-    current: skus.find((s) => s.planId === planId)?.skuKey ?? null,
+    current: planId ? skus.find((s) => s.planId === planId)?.skuKey ?? null : null,
     options: skus.map((s) => ({
       provider: s.provider, skuKey: s.skuKey, label: ko.seatSkuOption(s.name, s.assigned), code: s.skuKey,
       takenBy: s.planId && s.planId !== planId && s.plan ? `${s.plan.software.name} · ${s.plan.name}` : null,
     })),
   }
+}
+
+/**
+ * 소프트웨어 상세 머리 요약 줄 "자동" 태그(13-351 ②) — 이 소프트웨어의 플랜이 연동 라이선스에 연결돼 있으면 공급자와
+ * 그 공급자의 마지막 수집 성공 시각. 기능이 꺼졌거나 연결이 없으면 null
+ */
+export async function findSoftwareSeatAuto(ctx: Ctx, softwareId: string): Promise<SoftwareSeatAutoDto | null> {
+  requireRead(ctx)
+  if (!isFeatureOn(ctx.features, SEAT_FEATURE)) return null
+  const sku = await prisma.seatSyncSku.findFirst({
+    where: { plan: { softwareId } }, orderBy: [{ provider: 'asc' }, { skuKey: 'asc' }], select: { provider: true },
+  })
+  if (!sku) return null
+  const run = await prisma.seatSyncRun.findFirst({ where: { provider: sku.provider, ok: true }, orderBy: { startedAt: 'desc' }, select: { startedAt: true } })
+  return { provider: sku.provider, syncedAt: run ? run.startedAt.toISOString() : null }
 }
 
 /** 플랜의 연동 라이선스를 정한다 — 한 SKU 는 한 플랜에만, 한 플랜도 한 SKU 에만. null 이면 연결을 푼다 */

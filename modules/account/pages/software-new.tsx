@@ -1,6 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
+import type { SeatSkuChoiceDto } from '../dto'
 import { SoftwareForm } from './software-form'
 
 /**
@@ -8,11 +9,16 @@ import { SoftwareForm } from './software-form'
  * step-U U-12a). 저장하거나 닫으면 `closeHref`(거르기 조건을 그대로 든 목록 주소)로 돌아간다.
  * 기본 플랜의 좌석당 단가 칸은 `showPrice`(공개 범위 `software.planPrice`)일 때만(03-decisions 13-123, 리뷰 R-38).
  */
-export function SoftwareNew({ closeHref, showPrice }: { closeHref: string; showPrice: boolean }) {
+export function SoftwareNew({ closeHref, showPrice, seatSku = null }: {
+  closeHref: string
+  showPrice: boolean
+  /** "연동 라이선스" 칸 값(13-351) — 기능 켜짐 · 연결 정보 있음일 때만 */
+  seatSku?: SeatSkuChoiceDto | null
+}) {
   const router = useRouter()
   return (
     <div className="software__new">
-      <SoftwareForm showPrice={showPrice} onDone={() => router.push(closeHref)} />
+      <SoftwareForm showPrice={showPrice} seatSku={seatSku} onDone={() => router.push(closeHref)} />
     </div>
   )
 }

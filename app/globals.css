@@ -3663,6 +3663,7 @@ a.op-toggle__btn:hover { background: var(--hover); }
 .software-detail__summary .sd-kpi__big a { color: var(--tx); text-decoration: none; }
 .software-detail__summary .sd-kpi__big a:hover { text-decoration: underline; }
 .software-detail__summary .sd-kpi__big a.is-bad { color: var(--red); }
+.software-detail__summary .sd-kpi__auto { margin-left: 8px; vertical-align: middle; font-weight: 400; }
 .software-detail__summary dd.sd-kpi__sub { font-size: 12px; font-weight: 400; color: var(--tx3); overflow-wrap: anywhere; }
 .software-detail__summary dd.sd-kpi__sub.is-bad { color: var(--red); }
 .software-detail__summary dd.sd-kpi__chart { font-size: 13px; font-weight: 400; display: flex; flex-direction: column; gap: 8px; }

@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { PRICE_BASIS_DEFAULT } from '@/core/domain/plan-price'
 import type { PlanDto, SeatSkuChoiceDto } from '../dto'
+import { SeatSkuSelect, saveSeatSku, seatSkuNow } from './seat-sku-field'
 import { planBody } from '../rules'
 import { ko } from '../locales/ko'
 import { PlanPriceFields } from './plan-price-fields'
@@ -47,7 +48,7 @@ export function PlanForm({ softwareId, plan, mode, showPrice, closeHref, default
   })
   const [move, setMove] = useState(true)
   // 선택 값은 "공급자|SKU" — 한 SKU 키가 두 공급자에 겹칠 수 있어 함께 든다
-  const seatNow = seatSku?.current ? (seatSku.options.find((o) => o.skuKey === seatSku.current && o.takenBy === null)?.provider ?? '') + '|' + seatSku.current : ''
+  const seatNow = seatSkuNow(seatSku)
   const [seatPick, setSeatPick] = useState(seatNow)
 
   async function send(method: 'POST' | 'PATCH' | 'DELETE', body?: Record<string, unknown>) {
@@ -65,13 +66,9 @@ export function PlanForm({ softwareId, plan, mode, showPrice, closeHref, default
     }
     // 연동 라이선스는 따로 저장한다(한 SKU 한 플랜 검사가 그 요청에 있다) — 바뀌었을 때만
     if (method === 'PATCH' && seatSku && seatPick !== seatNow) {
-      const [provider, skuKey] = seatPick ? seatPick.split('|') : [null, null]
-      const r2 = await fetch('/api/account/seat-sync/plan-sku', {
-        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ planId: plan!.id, provider, skuKey }),
-      }).catch(() => null)
-      if (!r2?.ok) {
-        const j = await r2?.json().catch(() => null) as { message?: string } | null
-        setError(j?.message ?? ko.failed)
+      const failed = await saveSeatSku(plan!.id, seatPick)
+      if (failed) {
+        setError(failed)
         setBusy(false)
         router.refresh()
         return
@@ -126,18 +123,7 @@ export function PlanForm({ softwareId, plan, mode, showPrice, closeHref, default
         />
       )}
       {mode === 'edit' && seatSku && (
-        <div className="plan-form__field">
-          <label htmlFor="plan-seat-sku">{ko.seatSkuLabel}</label>
-          <select id="plan-seat-sku" value={seatPick} disabled={busy} onChange={(e) => setSeatPick(e.target.value)}>
-            <option value="">{ko.seatSkuNone}</option>
-            {seatSku.options.map((o) => (
-              <option key={`${o.provider}|${o.skuKey}`} value={`${o.provider}|${o.skuKey}`} disabled={o.takenBy !== null}
-                title={o.takenBy ? ko.seatSkuTaken(o.takenBy) : o.code}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-        </div>
+        <SeatSkuSelect id="plan-seat-sku" dto={seatSku} value={seatPick} onChange={setSeatPick} disabled={busy} />
       )}
       {/* 플랜을 처음 더할 때 — 기본 플랜의 계정을 이 플랜으로 옮길지(03-decisions 13-123, 리뷰 R-38). 켜 두면 옮긴다 */}
       {mode === 'add' && defaultAccounts > 0 && (
