@@ -22,6 +22,10 @@ export { listManagedAssets } from './service'
 export { getAssetQueryBrief, listAssetIdsByQuery } from './service'
 export { ASSET_QUERY_KEYS } from './rules'
 export type { AssetQueryBrief } from './service'
+
+/** 핵심 자산 복구 계획 내보내기(03-flows 40 · 리뷰 R-256) — 즉시 내보내기의 대상 줄 건수 · 행. 권한 · 기능은 service 가 다시 본다 */
+export { countRecoveryPlansNow, listRecoveryPlansNow } from './service'
+export type { RecoveryExportRow } from './service'
 export type { AssetQuery } from './rules'
 
 function requireRead(ctx: Ctx) {

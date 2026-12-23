@@ -53,6 +53,7 @@ export const common = {
       TRAINING_REVIEW: '교육 이수 확인',
       SOFTWARE_REVIEW: '도입 소프트웨어 재검토',
       KEY_ROLE_REVIEW: '주요 직무자 재검토',
+      DR_TEST: '재해 복구 시험',
     },
     /** 업무 이름의 title — 확인 대상을 줄 글자로 늘어놓지 않는다(design-system v3.9, 13-274) */
     taskTitle: { OPS_ACCESS_REVIEW: '확인 대상 · AWS · GitHub · 서버 접속 · 최고 관리자' } as Partial<Record<string, string>>,
@@ -73,6 +74,8 @@ export const common = {
     softwareCounts: { software: '소프트웨어', noReview: '검토 없음', conditional: '조건부' },
     /** 주요 직무자 재검토 완료 상태 뒤 한 줄 · 완료 창 링크(13-301 · 리뷰 R-255, 기준 그림 key-roles-1222) */
     keyRoleCounts: { people: (n: number) => `주요 직무자 ${n}명`, roles: (n: number) => `직무 ${n}개`, download: '주요 직무자 명단 다운로드' },
+    /** 재해 복구 시험 완료 상태 뒤 한 줄(13-302 · 리뷰 R-256, 기준 그림 recovery-plan-1220) — 뒤 넷은 0 이 아니면 숫자만 주황 */
+    drCounts: { core: '핵심 자산', none: '복구 계획 없음', untested: '시험 기록 없음', stale: '시험 1년 지남', over: '목표 밖' },
     dialogTitle: (task: string, period: string) => `${task} · ${period} 완료 기록`,
     /** 서버 OS 업데이트 줄(13-312 · 리뷰 R-264) — 그 달 적용 기록이 없을 때(주황) · 완료 창의 자동 줄. 결과 말은 06-glossary `OsUpdateResult` */
     osUpdate: {
@@ -81,7 +84,7 @@ export const common = {
       result: { OK: '성공', FAIL: '실패' } as Record<string, string>,
     },
     /** 앱 안 업무의 줄 끝 링크 — 가는 화면 이름(screens "정기 점검" 업무(고정)) */
-    link: { LOG_REVIEW: '로그인 이력', MONTHLY_EXPORT: '내보내기', ASSET_AUDIT: '실사', PERMISSION_REVIEW: '권한 내보내기', NETWORK_MAP_REVIEW: '네트워크 구성도', REMOVABLE_MEDIA_REVIEW: '보조저장매체 목록', CARRY_REVIEW: '반출 자산 목록', ACCOUNT_REVIEW: '계정', OPS_ACCESS_REVIEW: '권한 내보내기', TRAINING_REVIEW: '임직원 목록', SOFTWARE_REVIEW: '소프트웨어 목록', KEY_ROLE_REVIEW: '임직원 목록' },
+    link: { LOG_REVIEW: '로그인 이력', MONTHLY_EXPORT: '내보내기', ASSET_AUDIT: '실사', PERMISSION_REVIEW: '권한 내보내기', NETWORK_MAP_REVIEW: '네트워크 구성도', REMOVABLE_MEDIA_REVIEW: '보조저장매체 목록', CARRY_REVIEW: '반출 자산 목록', ACCOUNT_REVIEW: '계정', OPS_ACCESS_REVIEW: '권한 내보내기', TRAINING_REVIEW: '임직원 목록', SOFTWARE_REVIEW: '소프트웨어 목록', KEY_ROLE_REVIEW: '임직원 목록', DR_TEST: '자산 목록' },
     todayLabel: '정기 점검',
     todayOverdue: (n: number) => `기한 지남 ${n}`,
     todayOpen: '미완료',
@@ -91,7 +94,7 @@ export const common = {
     foldDone: (n: number) => `완료 ${n}건`,
     foldNoTarget: (n: number) => `대상 없음 ${n}건`,
     /** 대상 없음 사유 — 업무마다(core `TARGETED_CHECKS`, 04-architecture `checkTargets`) */
-    noTarget: { REMOVABLE_MEDIA_REVIEW: '보조저장매체 표시 분류 없음', KEY_ROLE_REVIEW: '주요 직무자 없음' },
+    noTarget: { REMOVABLE_MEDIA_REVIEW: '보조저장매체 표시 분류 없음', KEY_ROLE_REVIEW: '주요 직무자 없음', DR_TEST: '핵심 자산 없음' },
     /** 대상이 이번 기간 안에 생긴 업무의 사유(13-346 ③) */
     noTargetNext: '다음 기간부터',
   },
@@ -117,6 +120,7 @@ export const common = {
       'monthly-export': '월간 내보내기', 'inventory-audit': '자산 실사', eol: '보안 지원 종료', 'network-map': '네트워크 구성도', feedback: '의견함',
       'training-sync': '보안 교육 · 서약 자동 수집',
       'key-roles': '주요 직무자',
+      'recovery-plan': '핵심 자산 복구 계획',
     } as Record<string, string>,
     /** 체크박스의 title — 그 기능이 무엇을 하는지 한 줄 */
     desc: {
@@ -127,6 +131,7 @@ export const common = {
       eol: '보안 지원 종료 화면 · 자산 상세 종료일', 'network-map': '네트워크 구성도 파일 판 관리 · 연 1회 구성도 점검 줄', feedback: '의견 보내기 버튼 · 의견함',
       'training-sync': '교육 플랫폼 · 전자서명 서비스에서 이수 · 서약 기록을 매일 받음 · 외부 연동 두 줄',
       'key-roles': '임직원 목록 보안 등급 필터 · 연 1회 주요 직무자 재검토 줄 · 명단 다운로드',
+      'recovery-plan': '가용성 3 자산의 복구 목표 · 담당 · 시험 기록 · 복구 계획 내보내기 · 연 1회 재해 복구 시험 줄',
     } as Record<string, string>,
     /** 보관 기간 정리 작업이 있는 기능 — 확인 창 안내 줄의 title(13-345 ②) */
     purge: { 'monthly-export': '월간 묶음 5년 뒤 삭제', feedback: '닫힌 의견 3년 뒤 삭제' } as Record<string, string>,
@@ -357,6 +362,7 @@ export const common = {
     GRADE_CHANGE: '등급 변경', ATTR_CHANGE: '속성 변경', FIELD_CHANGE: '정보 수정', ASSET_NO_CHANGE: '자산번호 변경', MANAGER_CHANGE: '관리 책임자 변경',
     IMPORT_UPDATE: 'CSV 가져오기 수정', REVERT: '가져오기 취소', LOAN_EXTEND: '대여 연장',
     CARRY_OUT: '반출', CARRY_IN: '반입', CARRY_EXTEND: '반입 연장',
+    RECOVERY_PLAN: '복구 계획 변경', RECOVERY_TEST: '복구 시험 기록',
     ENDPOINT_SYNC: '보안 상태 수집',
     DOMAIN_CHECK: '자동 확인',
   } as Record<string, string>,

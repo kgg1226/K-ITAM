@@ -145,14 +145,14 @@ export type CheckNotes = {
 export type CheckNoteProbe = (ctx: Ctx) => Promise<CheckNotes[NotedCheck] | null>
 
 /** 대상이 없으면 줄을 숨기는 정기 점검 업무 — **core 가 정한 이름만**(13-326 ①). 늘릴 때 여기 · 04-architecture · locales `checks.noTarget` 에 먼저 적는다 */
-export const TARGETED_CHECKS = ['REMOVABLE_MEDIA_REVIEW', 'KEY_ROLE_REVIEW'] as const
+export const TARGETED_CHECKS = ['REMOVABLE_MEDIA_REVIEW', 'KEY_ROLE_REVIEW', 'DR_TEST'] as const
 export type TargetedCheck = (typeof TARGETED_CHECKS)[number]
 
 /** 대상이 있는가 — 있고 없음만 돌려준다(건수 · 이름은 싣지 않는다) */
 export type CheckTargetProbe = () => Promise<boolean>
 
 /** 완료 때 건수를 남기는 정기 점검 업무 — **core 가 정한 이름만**(13-259 "이 줄만"). 늘릴 때 여기와 04-architecture 에 먼저 적는다 */
-export const COUNTED_CHECKS = ['ACCOUNT_REVIEW', 'TRAINING_REVIEW', 'SOFTWARE_REVIEW', 'KEY_ROLE_REVIEW'] as const
+export const COUNTED_CHECKS = ['ACCOUNT_REVIEW', 'TRAINING_REVIEW', 'SOFTWARE_REVIEW', 'KEY_ROLE_REVIEW', 'DR_TEST'] as const
 export type CountedCheck = (typeof COUNTED_CHECKS)[number]
 
 /** 업무마다 남기는 건수의 모양(02-data-model `periodic_check.counts`) */
@@ -164,6 +164,8 @@ export type CheckCounts = {
   SOFTWARE_REVIEW: { software: number; noReview: number; conditional: number }
   /** 주요 직무자 재검토(13-301 · 리뷰 R-255) — 그 시점 주요 직무자(1등급 직무의 재직 · 휴직자) 수 · 1등급 직무 수 */
   KEY_ROLE_REVIEW: { people: number; roles: number }
+  /** 재해 복구 시험(13-302 · 리뷰 R-256) — 그 시점 핵심 자산 수 · 복구 계획 없음 · 시험 기록 없음 · 시험 1년 지남 · 최근 시험이 목표 밖 */
+  DR_TEST: { core: number; none: number; untested: number; stale: number; over: number }
 }
 
 /** 건수 세기 — **받은 `tx` 로만 읽는다**(`tests/arch/hooks.test.ts`). 권한 판정은 정기 점검이 먼저 한다(최고 관리자) */

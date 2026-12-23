@@ -15,7 +15,7 @@ import {
   STOCK_CIA,
 } from '@/core/domain/asset/rules'
 import type { AssetLoan, CarryOutReason } from '@/core/domain/asset/types'
-import { dayIndex, dayOf, dayOfJson, dayToDate, kstDayOf, kstDayRange, kstDayStart, kstStamp, kstToday, shiftDayYears } from '@/core/domain/day'
+import { dayIndex, dayOf, dayOfJson, dayToDate, kstDayOf, kstDayRange, kstDayStart, kstStamp, kstToday, shiftDayYears, shiftDays } from '@/core/domain/day'
 import { showDate } from '@/core/ui/date'
 import { EXAMPLE_ASSET_NO_PREFIX, isExampleAssetNo } from '@/core/domain/asset-no-format'
 import { runCreateHooks, type SearchHit } from '@/core/slots'
@@ -35,11 +35,13 @@ import {
   actorLabelerFor, getAssignTarget, getInheritedJobName, listAssignablePeople, listOrgOptions, listOrgSubtreeIds, listPersonJobs, listPersonNames, sameNameSubs,
 } from '@/modules/directory/reads'
 import type {
-  AssetDetailDto, AssetEventDto, AssetLifeDto, AssetPageDto, AssetRowDto, ClassAssetsDto, DisposedPageDto, AttachmentDto, DashboardDto, HardwareCountDto, IncidentStatus, LeaveAssetDto, ManagerCandidateDto, OpStatus, PersonAssetDto,
+  AssetDetailDto, AssetEventDto, RecoveryDto, RecoveryTestDto, AssetLifeDto, AssetPageDto, AssetRowDto, ClassAssetsDto, DisposedPageDto, AttachmentDto, DashboardDto, HardwareCountDto, IncidentStatus, LeaveAssetDto, ManagerCandidateDto, OpStatus, PersonAssetDto,
 } from './dto'
 import {
   actionsFor, assetFilterOf, assetQueryOf, assetSentenceRows, classBars, daysUntil, warrantyTimeline, type WarrantyTimeline, disposeMismatch, leaveAssetsOf, loanProblem, carryProblem, carryInProblem, carryTag, topGroups, yearWindow, type AssetQuery,
   type AssetQueryChoices, type AssetQueryFilter, type LifeChange, type LifeState,
+  RECOVERY_STALE_DAYS, drCounts, isCoreAsset, latestTest, recoveryGoalText, recoveryMinutesOf, recoveryOver, recoveryPlanProblem, recoveryStale,
+  recoveryTestProblem, recoveryTookText, type RecoveryFilter, type RecoveryPoint, type RecoveryTime,
 } from './rules'
 import { pageRange, sizeParam } from '@/core/domain/page-range'
 import type { FilterOp, SentenceRow } from '@/core/domain/multi-filter'
@@ -51,7 +53,8 @@ import { CLOUD_MISSING_WHERE, cloudConfigured, cloudMissingOf, cloudRegisterItem
 import { autoKeysOf, domainCheckOf, domainFailWhere, domainKeysOf } from '@/core/app/domain-check/read'
 import { saveDomainAutoIn } from '@/core/app/domain-check/auto'
 import { DOMAIN_AUTO_FIELD, DOMAIN_EVENT } from '@/core/domain/domain-check'
-import { domainCheckText } from '@/core/locales/ko'
+import { common, domainCheckText } from '@/core/locales/ko'
+import { isFeatureOn } from '@/core/domain/features'
 import { RESOURCE_ID_KEY } from '@/core/app/cloud'
 import { CLOUD_PROVIDER_LABEL, cloudProviderOf } from '@/core/domain/cloud/parse'
 
@@ -152,6 +155,8 @@ export type AssetFilter = {
   cloudMissing?: boolean
   /** 도메인 · 인증서 자동 확인 사흘 이상 실패만(03-flows 33 · R-237) — 오늘 할 일에서 온다. 필터 줄 조작은 없다 */
   domainFail?: boolean
+  /** 복구 계획(03-flows 40 · R-256) — 핵심 자산 안에서. 화면 칸이 없으면 `assetFilterOf` 가 버린다 */
+  recovery?: RecoveryFilter
 }
 
 /** 자산 목록의 필터 버튼 값(03-decisions 13-2) — 운영 상태 다섯과 분실 */
@@ -268,6 +273,8 @@ function multiWhere(f: AssetFilter): Prisma.AssetWhereInput[] {
   if (f.cloudMissing && cloudConfigured()) out.push(CLOUD_MISSING_WHERE)
   // 자동 확인 실패(03-flows 33) — 오늘 할 일 "자동 확인 실패 n건" 과 같은 조건
   if (f.domainFail) out.push(domainFailWhere())
+  // 복구 계획(03-flows 40 · R-256) — 핵심 자산 안에서
+  if (f.recovery) out.push(recoveryWhere(f.recovery, kstToday()))
   return out
 }
 
@@ -402,7 +409,9 @@ export async function listAssetQueryChoices(ctx: Ctx) {
     seeHolder ? listAssignablePeople(ctx) : Promise.resolve([]),
     seeHolder ? listOrgOptions(ctx) : Promise.resolve([]),
   ])
-  const out = { classes, people, orgs, canRegister: canRegisterAsset(ctx) }
+  // "복구 계획" 칸(03-flows 40) — 기능이 켜졌고 핵심 자산이 1대 이상일 때만
+  const recovery = recoveryOn(ctx) && (await countCoreAssets()) > 0
+  const out = { classes, people, orgs, canRegister: canRegisterAsset(ctx), recovery }
   return out satisfies AssetQueryChoices
 }
 
@@ -714,6 +723,8 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
     security: await endpointStatusOf(r.id),
     cloudMissing: await cloudMissingOf(r.id),
     domainCheck: await domainCheckOf(r.id, r.classId),
+    // 핵심 자산 복구 계획(03-flows 40 · R-256) — 기능이 켜졌고 핵심 자산일 때만
+    recovery: recoveryOn(ctx) && isCoreAsset(r) ? await recoveryOf({ id: r.id, manager: r.manager }, write, kstToday()) : null,
   }
 }
 
@@ -1089,7 +1100,7 @@ export async function updateAssetNoReplace(ctx: Ctx, input: { id: string; versio
     const before = await asset.findById(input.id)
     if (!before) throw new NotFound(input.id)
     if (before.opStatus === 'DISPOSED') throw new Conflict('폐기된 자산은 수정할 수 없습니다.')
-    if (before.version !== input.version) throw new Conflict(ko.stale)
+    if (before.version !== input.version) throw new Conflict(common.stale)
     if (before.noReplace === input.noReplace) return false
     const after = { ...before, noReplace: input.noReplace }
     await asset.save(after)
@@ -1339,6 +1350,212 @@ export async function extendAssetCarry(ctx: Ctx, input: { id: string; dueAt: str
   if (byManager) {
     await reportManagerAction(ctx, { id: target.id, label: labelOf(target), href: `/assets/${target.id}` }, ko.carryExtendReport, PATH_DETAIL)
   }
+}
+
+// ── 핵심 자산 복구 계획(03-flows 40, 03-decisions 13-302 · 리뷰 R-256) ──
+// 핵심 자산 = 가용성 3 · 폐기 아님(따로 지정하는 칸 없음). 기능 `recovery-plan`(보안과 심사)이 꺼지면 구획 · 칸 · api 가 모두 없다.
+
+/** 핵심 자산 — `isCoreAsset`(rules)과 같은 조건 */
+const CORE_WHERE: Prisma.AssetWhereInput = { ciaA: 3, opStatus: { not: 'DISPOSED' } }
+
+const recoveryOn = (ctx: Ctx) => isFeatureOn(ctx.features, 'recovery-plan')
+
+/** 자산 목록 "복구 계획" 선택 칸의 조건 — 모두 핵심 자산 안에서. 시험 1년 지남 = 시험이 있고 365일 안의 시험이 없음 */
+function recoveryWhere(r: RecoveryFilter, today: string): Prisma.AssetWhereInput {
+  const fresh = dayToDate(shiftDays(today, -RECOVERY_STALE_DAYS))
+  if (r === 'none') return { AND: [CORE_WHERE, { recoveryPlan: { is: null } }] }
+  if (r === 'untested') return { AND: [CORE_WHERE, { recoveryTests: { none: {} } }] }
+  if (r === 'stale') return { AND: [CORE_WHERE, { recoveryTests: { some: {} } }, { recoveryTests: { none: { testedOn: { gte: fresh } } } }] }
+  return CORE_WHERE
+}
+
+/** 핵심 자산 수 — 정기 점검 "재해 복구 시험" 의 대상(04-architecture `checkTargets`) · 목록 선택 칸을 그릴지 */
+export async function countCoreAssets(): Promise<number> {
+  return prisma.asset.count({ where: CORE_WHERE })
+}
+
+/** 재해 복구 시험 완료 때 남길 건수(03-flows 26 · 04-architecture `checkCounts`) — **받은 tx 로만 읽는다** */
+export async function countRecoveryTx(tx: Prisma.TransactionClient, today: string = kstToday()) {
+  const rows = await tx.asset.findMany({
+    where: CORE_WHERE,
+    select: { recoveryPlan: { select: { rto: true } }, recoveryTests: { select: { testedOn: true, minutes: true } } },
+  })
+  return drCounts(rows.map((r) => ({
+    rto: (r.recoveryPlan?.rto ?? null) as RecoveryTime | null,
+    tests: r.recoveryTests.map((t) => ({ testedOn: dayOf(t.testedOn)!, minutes: t.minutes })),
+  })), today)
+}
+
+/** 상세 구획의 재료 — 핵심 자산이고 기능이 켜졌을 때만 부른다 */
+async function recoveryOf(
+  a: { id: string; manager: { name: string; status: string } | null }, can: boolean, today: string,
+): Promise<RecoveryDto> {
+  const [plan, tests, files] = await Promise.all([
+    prisma.recoveryPlan.findUnique({
+      where: { assetId: a.id },
+      include: { owner: { select: { name: true, status: true } }, attachment: { select: { id: true, at: true } } },
+    }),
+    prisma.recoveryTest.findMany({ where: { assetId: a.id }, orderBy: [{ testedOn: 'desc' }, { createdAt: 'desc' }] }),
+    can ? prisma.attachment.findMany({ where: { assetId: a.id }, select: { id: true, filename: true }, orderBy: { at: 'desc' } }) : Promise.resolve([]),
+  ])
+  const rto = (plan?.rto ?? null) as RecoveryTime | null
+  const rpo = (plan?.rpo ?? null) as RecoveryPoint | null
+  const rows: RecoveryTestDto[] = tests.map((t) => ({
+    testedOn: dayOf(t.testedOn)!, minutes: t.minutes, took: recoveryTookText(t.minutes),
+    over: rto !== null && recoveryOver(t.minutes, rto), note: t.note,
+  }))
+  const who = plan?.owner ?? a.manager
+  return {
+    version: plan?.version ?? null,
+    rto, rpo,
+    goal: rto ? recoveryGoalText(rto, rpo) : null,
+    alternative: plan?.alternative ?? null,
+    ownerId: plan?.ownerId ?? null,
+    owner: who ? { name: who.name, left: who.status === 'LEFT' } : null,
+    doc: plan?.attachment ? { id: plan.attachment.id, at: kstDayOf(plan.attachment.at) ?? '' } : null,
+    last: rows[0] ? { ...rows[0], stale: recoveryStale(rows[0].testedOn, today) } : null,
+    tests: rows,
+    docChoices: files,
+    can,
+  }
+}
+
+/** 기능이 꺼졌으면 없는 것과 같다(03-flows 37) — api 404 */
+function requireRecovery(ctx: Ctx) {
+  if (!recoveryOn(ctx)) throw new NotFound()
+}
+
+/** 핵심 자산인가 — 트랜잭션 안에서 다시 본다(점수를 바꾸는 사이에 저장하지 않게) */
+async function requireCoreIn(tx: Prisma.TransactionClient, id: string) {
+  const a = await tx.asset.findUnique({ where: { id }, select: { ciaA: true, opStatus: true } })
+  if (!a) throw new NotFound(id)
+  if (!isCoreAsset(a)) throw new Invalid(ko.recovery.notCore)
+}
+
+export type RecoveryPlanUpdate = {
+  id: string; version: number | null
+  rto: string; rpo?: string | null; alternative?: string | null; ownerId?: string | null; attachmentId?: string | null
+}
+
+const planFields = (p: { rto: string; rpo: string | null; alternative: string | null; ownerId: string | null; attachmentId: string | null }) => ({
+  rto: p.rto, rpo: p.rpo, alternative: p.alternative, ownerId: p.ownerId, attachmentId: p.attachmentId,
+})
+
+/**
+ * 복구 계획 수정(03-flows 40) — 복구 목표 시간(필수) · 데이터 손실 허용 · 대체 수단 · 복구 담당(비우면 관리 책임자) · 절차 문서(이 자산의 첨부).
+ * `recovery_plan` 한 줄을 만들거나 고치고 같은 트랜잭션에 `asset_event` `RECOVERY_PLAN`(before · after = 계획 칸). 낡은 판이면 거절.
+ * 권한은 자산 수정(`asset` 수정 또는 그 자산의 관리 책임자) — 화면 · api 두 지점.
+ */
+export async function updateRecoveryPlan(ctx: Ctx, input: RecoveryPlanUpdate): Promise<void> {
+  requireRecovery(ctx)
+  const target = await requireWriteOf(ctx, input.id)
+  const byManager = asManager(ctx, target)
+  const bad = recoveryPlanProblem(input)
+  if (bad) throw new Invalid(bad.message)
+  const ownerId = input.ownerId || null
+  if (ownerId) {
+    const p = await getAssignTarget(ctx, ownerId).catch((e) => { if (e instanceof NotFound) return null; throw e })
+    if (!p || p.status === 'LEFT') throw new Invalid(ko.recovery.ownerBad)
+  }
+  const data = {
+    rto: input.rto as RecoveryTime, rpo: (input.rpo || null) as RecoveryPoint | null,
+    alternative: (input.alternative ?? '').trim() || null, ownerId, attachmentId: input.attachmentId || null, updatedBy: ctx.userId,
+  }
+  await prisma.$transaction(async (tx) => {
+    await requireCoreIn(tx, input.id)
+    if (data.attachmentId && !(await tx.attachment.findFirst({ where: { id: data.attachmentId, assetId: input.id }, select: { id: true } }))) {
+      throw new Invalid(ko.recovery.docBad)
+    }
+    const before = await tx.recoveryPlan.findUnique({ where: { assetId: input.id } })
+    if ((before?.version ?? null) !== input.version) throw new Conflict(common.stale)
+    if (before) {
+      const n = await tx.recoveryPlan.updateMany({ where: { assetId: input.id, version: before.version }, data: { ...data, version: { increment: 1 } } })
+      if (n.count !== 1) throw new Conflict(common.stale)
+    } else {
+      await tx.recoveryPlan.create({ data: { assetId: input.id, ...data } })
+    }
+    await reposIn(tx).event.append({
+      assetId: input.id, type: 'RECOVERY_PLAN',
+      before: before ? planFields(before) : null, after: { ...planFields(data), ...markOf(byManager, PATH_DETAIL) },
+      actorId: ctx.userId, source: 'ui', note: null,
+    })
+  })
+  if (byManager) {
+    await reportManagerAction(ctx, { id: target.id, label: labelOf(target), href: `/assets/${target.id}` }, ko.recovery.planReport, PATH_DETAIL)
+  }
+}
+
+/**
+ * 복구 시험 기록(03-flows 40) — 시험일(오늘 또는 앞) · 걸린 시간(시간 0~72 · 분 10분 단위) · 개선 사항(목표 밖이면 필수).
+ * 복구 계획이 있어야 한다. `recovery_test` 한 줄 + 같은 트랜잭션에 `RECOVERY_TEST`(after = 시험일 · 걸린 분 · 개선 사항). 고치거나 지우지 않는다.
+ */
+export async function createRecoveryTest(
+  ctx: Ctx, input: { id: string; testedOn: string; hours: number; minutes: number; note?: string | null }, now: Date = new Date(),
+): Promise<void> {
+  requireRecovery(ctx)
+  const target = await requireWriteOf(ctx, input.id)
+  const byManager = asManager(ctx, target)
+  const note = (input.note ?? '').trim() || null
+  await prisma.$transaction(async (tx) => {
+    await requireCoreIn(tx, input.id)
+    const plan = await tx.recoveryPlan.findUnique({ where: { assetId: input.id }, select: { rto: true } })
+    if (!plan) throw new Invalid(ko.recovery.noPlan)
+    const bad = recoveryTestProblem({ ...input, note }, kstToday(now), plan.rto as RecoveryTime)
+    if (bad) throw new Invalid(bad.message)
+    const minutes = recoveryMinutesOf(input.hours, input.minutes)!
+    await tx.recoveryTest.create({ data: { assetId: input.id, testedOn: dayToDate(input.testedOn), minutes, note, createdBy: ctx.userId } })
+    await reposIn(tx).event.append({
+      assetId: input.id, type: 'RECOVERY_TEST', before: null,
+      after: { testedOn: input.testedOn, minutes, note, ...markOf(byManager, PATH_DETAIL) },
+      actorId: ctx.userId, source: 'ui', note,
+    })
+  })
+  if (byManager) {
+    await reportManagerAction(ctx, { id: target.id, label: labelOf(target), href: `/assets/${target.id}` }, ko.recovery.testReport, PATH_DETAIL)
+  }
+}
+
+/** 즉시 내보내기 "핵심 자산 복구 계획" 한 줄(03-flows 40) — 화면의 말로 이미 바꾼 값. 사람 이름은 내보내기 쪽이 가림을 건다 */
+export type RecoveryExportRow = {
+  assetNo: string; name: string; classId: string | null
+  rto: string; rpo: string; alternative: string; owner: string | null; doc: string
+  testedOn: string; took: string; result: string; tests: number
+}
+
+/** 핵심 자산 수 — 내보내기 화면 대상 줄 "n건". 기능이 꺼졌거나 자산을 볼 수 없으면 null(줄 없음) */
+export async function countRecoveryPlansNow(ctx: Ctx): Promise<number | null> {
+  if (!recoveryOn(ctx) || !canReadAsset(ctx)) return null
+  return countCoreAssets()
+}
+
+/**
+ * 핵심 자산 복구 계획 내보내기의 행 — 자산 목록 대상과 같은 판정(자산 조회)으로 핵심 자산 전부, 자산번호 순. `limit` 건까지(부르는 쪽이 넘침을 판정).
+ * 절대 규칙 7 — 이 함수가 권한을 다시 본다.
+ */
+export async function listRecoveryPlansNow(ctx: Ctx, limit: number): Promise<RecoveryExportRow[]> {
+  requireRead(ctx)
+  requireRecovery(ctx)
+  const rows = await prisma.asset.findMany({
+    where: CORE_WHERE, orderBy: { assetNo: 'asc' }, take: limit,
+    select: {
+      assetNo: true, name: true, classId: true, manager: { select: { name: true } },
+      recoveryPlan: { include: { owner: { select: { name: true } }, attachment: { select: { filename: true } } } },
+      recoveryTests: { select: { testedOn: true, minutes: true } },
+    },
+  })
+  return rows.map((r) => {
+    const p = r.recoveryPlan
+    const rto = (p?.rto ?? null) as RecoveryTime | null
+    const last = latestTest(r.recoveryTests.map((t) => ({ testedOn: dayOf(t.testedOn)!, minutes: t.minutes })))
+    return {
+      assetNo: r.assetNo, name: r.name, classId: r.classId,
+      rto: rto ? ko.recoveryTime[rto]! : '', rpo: p?.rpo ? ko.recoveryPoint[p.rpo]! : '',
+      alternative: p?.alternative ?? '', owner: (p?.owner ?? r.manager)?.name ?? null, doc: p?.attachment?.filename ?? '',
+      testedOn: last?.testedOn ?? '', took: last ? recoveryTookText(last.minutes) : '',
+      result: last && rto ? (recoveryOver(last.minutes, rto) ? ko.recovery.resultOver : ko.recovery.resultIn) : '',
+      tests: r.recoveryTests.length,
+    }
+  })
 }
 
 /** 관리 책임자 처리 내역 알림에 적는 말 — 관리 책임자가 하는 동작만(07-permissions "관리 책임자가 맡은 객체에 할 수 있는 것") */

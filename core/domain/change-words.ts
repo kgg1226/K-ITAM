@@ -220,6 +220,9 @@ export const ASSET_EVENT_WORKS: Readonly<Record<string, { work: ChangeWork; deta
   CARRY_OUT: { work: '수정', detail: '반출' },
   CARRY_IN: { work: '수정', detail: '반입' },
   CARRY_EXTEND: { work: '수정', detail: '반입 연장' },
+  // 핵심 자산 복구 계획(03-flows 40, 03-decisions 13-302 · 리뷰 R-256)
+  RECOVERY_PLAN: { work: '수정', detail: '복구 계획 변경' },
+  RECOVERY_TEST: { work: '수정', detail: '복구 시험 기록' },
   // PC 보안 상태 수집(03-flows 6, 03-decisions 13-278)
   ENDPOINT_SYNC: { work: '수정', detail: '보안 상태 수집' },
   // 도메인 · 인증서 만료일 자동 확인(03-flows 33 · 리뷰 R-237) — 수행자는 "자동 확인"
@@ -579,7 +582,7 @@ export const CHANGE_ENUM_WORDS: Readonly<Record<string, Readonly<Record<string, 
     NETWORK_MAP_REVIEW: '구성도 현행화', REMOVABLE_MEDIA_REVIEW: '보조저장매체 실태 점검',
     CARRY_REVIEW: '반출입 이력 점검',
     ACCOUNT_REVIEW: '계정 검토', OPS_ACCESS_REVIEW: '운영 권한 목록 확인', TRAINING_REVIEW: '교육 이수 확인',
-    SOFTWARE_REVIEW: '도입 소프트웨어 재검토', SERVER_OS_UPDATE: '서버 OS 업데이트', KEY_ROLE_REVIEW: '주요 직무자 재검토',
+    SOFTWARE_REVIEW: '도입 소프트웨어 재검토', SERVER_OS_UPDATE: '서버 OS 업데이트', KEY_ROLE_REVIEW: '주요 직무자 재검토', DR_TEST: '재해 복구 시험',
   },
   MediaReviewCycle: { QUARTER: '분기', HALF: '반기', YEAR: '연 1회' },
   PersonStatus: { ACTIVE: '재직', ON_LEAVE: '휴직', LEFT: '퇴사' },

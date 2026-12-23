@@ -9,7 +9,7 @@ export const CHECK_TASKS = [
   'RESTORE_REHEARSAL', 'CLOUD_REVIEW',
   'ASSET_AUDIT', 'PERMISSION_REVIEW', 'SECRET_ROTATION', 'NETWORK_MAP_REVIEW',
   'REMOVABLE_MEDIA_REVIEW', 'CARRY_REVIEW', 'ACCOUNT_REVIEW', 'OPS_ACCESS_REVIEW', 'TRAINING_REVIEW',
-  'SOFTWARE_REVIEW', 'KEY_ROLE_REVIEW',
+  'SOFTWARE_REVIEW', 'KEY_ROLE_REVIEW', 'DR_TEST',
 ] as const
 export type CheckTask = (typeof CHECK_TASKS)[number]
 
@@ -23,6 +23,8 @@ export const CHECK_FEATURE: Readonly<Partial<Record<CheckTask, FeatureId>>> = {
   NETWORK_MAP_REVIEW: 'network-map',
   // 주요 직무자 재검토(13-301 · 리뷰 R-255) — 보안과 심사 묶음
   KEY_ROLE_REVIEW: 'key-roles',
+  // 재해 복구 시험(13-302 · 리뷰 R-256) — 보안과 심사 묶음
+  DR_TEST: 'recovery-plan',
 }
 
 /** `periodic_check` 에 남는 업무 — 로그 점검을 뺀 나머지 */
@@ -70,6 +72,8 @@ export const CHECK_CYCLE_OF: Readonly<Record<FixedCycleTask, CheckCycle>> = {
   SOFTWARE_REVIEW: 'YEARLY',
   // 주요 직무자 재검토(03-decisions 13-301, 리뷰 R-255) — 완료 때 주요 직무자 · 1등급 직무 수를 남긴다(03-flows 26)
   KEY_ROLE_REVIEW: 'YEARLY',
+  // 재해 복구 시험(03-decisions 13-302, 리뷰 R-256) — 완료 때 핵심 자산 · 복구 계획 없음 · 시험 기록 없음 · 시험 1년 지남 · 목표 밖 수를 남긴다(03-flows 26)
+  DR_TEST: 'YEARLY',
 }
 
 /**

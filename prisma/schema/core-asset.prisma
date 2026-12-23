@@ -66,6 +66,8 @@ model Asset {
   endpoint         EndpointStatus?
   cloudMissing     CloudMissing?
   domainCheck      DomainCheck?
+  recoveryPlan     RecoveryPlan?
+  recoveryTests    RecoveryTest[]
   attachments      Attachment[]
   // 계약 대상. 자산을 지울 때 계약이 걸려 있으면 DB 가 막는다.
   contractTargets  ContractTarget[]
@@ -302,4 +304,61 @@ model CloudCredential {
   missing   String[] @default([])
 
   @@map("cloud_credential")
+}
+
+/// 핵심 자산 복구 계획(02-data-model, 03-flows 40, 13-302 · 리뷰 R-256) — 자산당 한 줄. 핵심 자산인지는 저장하지 않는다(가용성 3 · 폐기 아님)
+model RecoveryPlan {
+  assetId      String         @id @map("asset_id") @db.Uuid
+  rto          RecoveryTime
+  rpo          RecoveryPoint?
+  /// 대체 수단 한 줄 200자
+  alternative  String?
+  /// 복구 담당. 비면 자산 관리 책임자를 보인다
+  ownerId      String?        @map("owner_id") @db.Uuid
+  /// 절차 문서 — 같은 자산의 첨부
+  attachmentId String?        @map("attachment_id") @db.Uuid
+  version      Int            @default(0)
+  updatedBy    String         @map("updated_by")
+  updatedAt    DateTime       @updatedAt @map("updated_at")
+
+  asset      Asset       @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  owner      Person?     @relation("RecoveryOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  attachment Attachment? @relation(fields: [attachmentId], references: [id], onDelete: SetNull)
+
+  @@index([ownerId])
+  @@map("recovery_plan")
+}
+
+/// 복구 시험 기록(02-data-model, 03-flows 40) — 고치거나 지우지 않는다. 목표 안 · 밖은 저장하지 않는다
+model RecoveryTest {
+  id        String   @id @default(uuid()) @db.Uuid
+  assetId   String   @map("asset_id") @db.Uuid
+  testedOn  DateTime @map("tested_on") @db.Date
+  /// 걸린 시간(분)
+  minutes   Int
+  /// 개선 사항 200자 — 목표 밖이면 필수
+  note      String?
+  createdBy String   @map("created_by")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  asset Asset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@index([assetId, testedOn])
+  @@map("recovery_test")
+}
+
+/// 복구 목표 시간 — 4시간 · 1일 · 3일 · 1주
+enum RecoveryTime {
+  H4
+  D1
+  D3
+  W1
+}
+
+/// 데이터 손실 허용 — 1시간 · 1일 · 1주 · 해당 없음
+enum RecoveryPoint {
+  H1
+  D1
+  W1
+  NONE
 }

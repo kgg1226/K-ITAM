@@ -18,7 +18,7 @@ import {
 } from '../service'
 import { AssetTable } from './asset-table'
 import { AssetInfoCards } from './asset-info-cards'
-import { ASSET_BUTTONS, ASSET_EOL_WINDOWS, ASSET_WINDOWS, assetFilterOf, assetListEmptyText, assetQueryOf, assetSentenceRows } from '../rules'
+import { ASSET_BUTTONS, ASSET_EOL_WINDOWS, ASSET_WINDOWS, RECOVERY_FILTERS, assetFilterOf, assetListEmptyText, assetQueryOf, assetSentenceRows } from '../rules'
 import { cloudText, managerText } from '@/core/locales/ko'
 import { canSeeCloudCheck } from '@/core/app/cloud/read'
 import { ko } from '../locales/ko'
@@ -49,6 +49,8 @@ type Query = {
   cloud?: string
   /** 자동 확인 실패(03-flows 33) — 오늘 할 일에서 온다(`fail`) */
   domain?: string
+  /** 복구 계획(03-flows 40 · R-256) — core · none · untested · stale. 칸이 없으면(기능 꺼짐 · 핵심 자산 0대) 무시된다 */
+  recovery?: string
   /** 관리 책임자(임직원 상세 "관리하는 자산 n개" 에서 옴, step-U U-12k) */
   managerId?: string
   /** 속성 정의 id — 그 속성 값이 빈 자산만(속성 수정 칸의 "빈 자산 n대 보기 →", 03-decisions 13-69 · 13-95, 리뷰 R-43) */
@@ -101,6 +103,7 @@ export default async function AssetListPage(props: {
     security: filter.security ? 'fail' : undefined,
     cloud: filter.cloudMissing ? 'missing' : undefined,
     domain: filter.domainFail ? 'fail' : undefined,
+    recovery: filter.recovery,
   }
   // 필터 버튼 줄의 고른 값 — 고르기 칸 · 쪽 이동이 들고 간다. 묶음은 고른 값이 있을 때만
   const statusKeep = { status: statuses, statusOp: statuses.length > 0 && statusOp === 'and' ? 'and' : undefined }
@@ -167,7 +170,7 @@ export default async function AssetListPage(props: {
         keep={{ ...statusKeep, managerId: filter.managerId, attrEmpty: filter.attrEmpty, size: sizeKeep }}
         picked={[
           classIds.length > 0, seeHolder && holderIds.length > 0, seeHolder && orgIds.length > 0,
-          Boolean(q.warranty), Boolean(q.eol), q.auditUnchecked === '1', canRegister && q.managerLeft === '1',
+          Boolean(q.warranty), Boolean(q.eol), Boolean(filter.recovery), q.auditUnchecked === '1', canRegister && q.managerLeft === '1',
         ].filter(Boolean).length}
         search={(
           <div>
@@ -202,6 +205,16 @@ export default async function AssetListPage(props: {
             {ASSET_EOL_WINDOWS.map((w) => <option key={w} value={w}>{ko.window[w]}</option>)}
           </select>
         </div>
+        {/* 복구 계획(03-flows 40 · 13-302 · R-256) — 기능 `recovery-plan` 이 켜졌고 핵심 자산이 1대 이상일 때만. 칸 안 · 행에 색 · 태그 없음 */}
+        {choices.recovery && (
+          <div>
+            <label htmlFor="recovery">{ko.recovery.filter}</label>
+            <select id="recovery" name="recovery" defaultValue={filter.recovery ?? ''}>
+              <option value="">{ko.recovery.filterAll}</option>
+              {RECOVERY_FILTERS.map((v) => <option key={v} value={v}>{ko.recovery.filterValue[v]}</option>)}
+            </select>
+          </div>
+        )}
         <div className="assets__check">
           <input id="auditUnchecked" name="auditUnchecked" type="checkbox" value="1"
             defaultChecked={q.auditUnchecked === '1'} />

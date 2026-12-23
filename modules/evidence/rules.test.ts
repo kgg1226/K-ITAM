@@ -262,8 +262,8 @@ describe('즉시 내보내기 — 목록.txt', () => {
 describe('즉시 내보내기 — 소프트웨어 · 원장 사용자 · 비용(03-decisions 13-107 ~ 13-110, 리뷰 R-45)', () => {
   const csv = (text: string) => parseCsv(text)
 
-  it('대상 여덟 — 기간이 걸리는 것은 변경 이력 · 로그인 이력 · 비용 · 고른 순서와 상관없이 정한 순서', () => {
-    expect(INSTANT_TARGETS).toEqual(['assets', 'accounts', 'changes', 'logins', 'audit', 'software', 'users', 'costs'])
+  it('대상 아홉(핵심 자산 복구 계획 R-256) — 기간이 걸리는 것은 변경 이력 · 로그인 이력 · 비용 · 고른 순서와 상관없이 정한 순서', () => {
+    expect(INSTANT_TARGETS).toEqual(['assets', 'accounts', 'changes', 'logins', 'audit', 'software', 'users', 'costs', 'recovery'])
     expect(PERIOD_TARGETS).toEqual(['changes', 'logins', 'costs'])
     expect(orderTargets(['costs', 'users', 'assets', 'software'])).toEqual(['assets', 'software', 'users', 'costs'])
   })

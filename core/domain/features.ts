@@ -47,6 +47,8 @@ export const FEATURES = [
   { id: 'training-sync', group: 'AUDIT', uses: [], pages: [], apis: [] },
   // 주요 직무자(13-301 · 리뷰 R-255) — 임직원 목록 보안 등급 칸 · 연 1회 재검토 줄 · 명단 내려받기
   { id: 'key-roles', group: 'AUDIT', uses: [], pages: [], apis: [/^\/api\/directory\/key-roles$/] },
+  // 핵심 자산 복구 계획(13-302 · 리뷰 R-256) — 자산 상세 복구 계획 구획 · 목록 선택 칸 · 즉시 내보내기 · 연 1회 재해 복구 시험 줄
+  { id: 'recovery-plan', group: 'AUDIT', uses: [], pages: [], apis: [/^\/api\/lifecycle\/assets\/[^/]+\/recovery(\/tests)?$/] },
 ] as const satisfies readonly Def[]
 
 export type FeatureId = (typeof FEATURES)[number]['id']

@@ -433,6 +433,8 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `CARRY_OUT` | 수정 | 반출 |
 | `CARRY_IN` | 수정 | 반입 |
 | `CARRY_EXTEND` | 수정 | 반입 연장 |
+| `RECOVERY_PLAN` | 수정 | 복구 계획 변경 |
+| `RECOVERY_TEST` | 수정 | 복구 시험 기록 |
 | `ENDPOINT_SYNC` | 수정 | 보안 상태 수집 |
 | `DOMAIN_CHECK` | 수정 | 자동 확인 |
 
@@ -881,6 +883,7 @@ enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **�
 | `SoftwareReviewResult` | `ON_HOLD` | 보류 | 도입을 보류했다(주황) |
 | `PeriodicCheckTask` | `TRAINING_REVIEW` | 교육 이수 확인 | 연 1회 — 보안 교육 이수 현황을 확인했다(2.2.4, 13-284 · 리뷰 R-238). 교육 이수 가져오기를 적용하면 올해 줄이 저절로 완료되고, 완료 때 재직자 이수 · 미이수 수를 남긴다 |
 | `PeriodicCheckTask` | `KEY_ROLE_REVIEW` | 주요 직무자 재검토 | 연 1회 — 보안 등급 1등급 직무를 맡은 재직 · 휴직자(주요 직무자) 명단을 다시 확인했다(2.2.1, 13-301 · 리뷰 R-255). 완료 때 주요 직무자 수 · 1등급 직무 수를 남긴다. 기능 `key-roles` 가 꺼지면 줄이 없다 |
+| `PeriodicCheckTask` | `DR_TEST` | 재해 복구 시험 | 연 1회 — 핵심 자산(가용성 3 · 폐기 아님)의 복구 계획과 자산별 복구 시험을 확인했다(2.12.2, 13-302 · 리뷰 R-256). 완료 때 핵심 자산 · 복구 계획 없음 · 시험 기록 없음 · 시험 1년 지남 · 목표 밖 수를 남긴다. 기능 `recovery-plan` 이 꺼지면 줄이 없다 |
 | `PeriodicCheckTask` | `SERVER_OS_UPDATE` | 서버 OS 업데이트 | 매월 — 운영 서버 OS 새 판을 적용했거나 이미 최신인지 확인했다(2.10.8, 13-312 · 리뷰 R-264). 적용 기록(`os_update_record`)이 없는 달은 주황 "적용 기록 없음" |
 | `OsUpdateResult` | `OK` | 성공 | 서버 OS 적용 명령이 끝났다 — "이전 판 → 새 판 · 성공"(13-312) |
 | `OsUpdateResult` | `FAIL` | 실패 | 적용 명령이 실패했다 — 판은 적용하려던 판 |
@@ -898,6 +901,14 @@ enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **�
 | `CarryOutReason` | `INSTALL` | 외부 설치 | 회사 밖 장소에 설치했다 |
 | `CarryOutReason` | `TRIP` | 출장/행사 | 출장 · 행사에 가져갔다 |
 | `CarryOutReason` | `OTHER` | 기타 | 그 밖의 사유 — 메모가 필수다 |
+| `RecoveryTime` | `H4` | 4시간 | 핵심 자산 복구 목표 시간(RTO) 4시간 안(03-flows 40, 13-302 · 리뷰 R-256) |
+| `RecoveryTime` | `D1` | 1일 | 복구 목표 시간 하루 안 |
+| `RecoveryTime` | `D3` | 3일 | 복구 목표 시간 사흘 안 |
+| `RecoveryTime` | `W1` | 1주 | 복구 목표 시간 한 주 안 |
+| `RecoveryPoint` | `H1` | 1시간 | 데이터 손실 허용(RPO) — 마지막 1시간까지 잃어도 된다 |
+| `RecoveryPoint` | `D1` | 1일 | 데이터 손실 허용 하루 |
+| `RecoveryPoint` | `W1` | 1주 | 데이터 손실 허용 한 주 |
+| `RecoveryPoint` | `NONE` | 해당 없음 | 저장하는 데이터가 없어 손실 허용을 따지지 않는다 — 복구 목표 줄에는 시간만 보인다 |
 | `AuditItemStatus` | `PENDING` | 아직 | 이 회차에서 아직 확인하지 않았다 |
 | `AuditItemStatus` | `CHECKED` | 확인함 | 눈으로 확인했다 |
 | `AuditItemStatus` | `MISSING` | 미확인 · 유예 중 | 마감 때까지 확인하지 못했다. 1개월 유예가 돈다 |

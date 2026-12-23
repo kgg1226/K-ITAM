@@ -353,4 +353,5 @@ enum PeriodicCheckTask {
   SERVER_OS_UPDATE
   /// 주요 직무자 재검토(03-decisions 13-301 · 리뷰 R-255) — 연 1회. 완료 때 주요 직무자 · 1등급 직무 수를 counts 에 남긴다
   KEY_ROLE_REVIEW
+  DR_TEST
 }

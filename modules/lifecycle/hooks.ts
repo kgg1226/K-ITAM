@@ -1,0 +1,7 @@
+// 정기 점검 저장 트랜잭션 안에서 부르는 일(04-architecture `checkCounts`).
+// **받은 tx 로만 쓴다** — 이 파일은 prisma 를 부르지 않고, 부르는 service 함수는 `…Tx` 로 끝나며 tx 로만 쓴다(tests/arch/hooks.test.ts).
+import type { CheckCounter } from '@/core/slots'
+import { countRecoveryTx } from './service'
+
+/** 정기 점검 "재해 복구 시험" 완료 때 남길 건수(03-flows 26 · 13-302 · 리뷰 R-256) — 핵심 자산 · 복구 계획 없음 · 시험 기록 없음 · 시험 1년 지남 · 목표 밖 */
+export const drTestCounts: CheckCounter = (tx) => countRecoveryTx(tx)

@@ -256,7 +256,7 @@ export const ASSET_BUTTONS: readonly AssetButton[] = ['IN_USE', 'IN_STOCK', 'WIP
 /** 자산 목록 주소의 거르기 이름 — 쪽 번호(`page`) · 쪽 크기(`size`)는 거르기가 아니라 없다. 이 밖의 이름은 버린다 */
 export const ASSET_QUERY_KEYS = [
   'classId', 'status', 'statusOp', 'opStatus', 'holderId', 'orgId', 'warranty', 'eol', 'auditUnchecked', 'managerLeft', 'managerId',
-  'attrEmpty', 'q', 'media', 'carry', 'security', 'cloud', 'domain',
+  'attrEmpty', 'q', 'media', 'carry', 'security', 'cloud', 'domain', 'recovery',
 ] as const
 export type AssetQuery = Partial<Record<(typeof ASSET_QUERY_KEYS)[number], QueryValue>>
 
@@ -274,6 +274,8 @@ export type AssetQueryChoices<
   orgs: O[]
   /** "관리 책임자 재지정 필요" 거르기 — `asset` 수정 권한에게만(05-questions X-2) */
   canRegister: boolean
+  /** "복구 계획" 선택 칸(03-flows 40) — 기능 `recovery-plan` 이 켜졌고 핵심 자산이 1대 이상일 때만. 아니면 질의를 무시한다 */
+  recovery?: boolean
 }
 
 const one = (v: QueryValue): string | undefined => listOf(v)[0]
@@ -311,6 +313,8 @@ export function assetFilterOf(q: AssetQuery, c: AssetQueryChoices): AssetQueryFi
       cloudMissing: one(q.cloud) === 'missing' || undefined,
       // 도메인 · 인증서 자동 확인 사흘 이상 실패(03-flows 33 · R-237) — 오늘 할 일 "자동 확인 실패 n건" 에서 온다(`domain=fail`)
       domainFail: one(q.domain) === 'fail' || undefined,
+      // 복구 계획(03-flows 40 · R-256) — 칸이 없으면(기능 꺼짐 · 핵심 자산 0대) 무시한다
+      recovery: c.recovery ? oneOf(q.recovery, RECOVERY_FILTERS) : undefined,
     },
   }
 }
@@ -332,6 +336,7 @@ export function assetQueryOf(f: AssetQueryFilter): Record<string, string[]> {
     security: x.security ? ['fail'] : [],
     cloud: x.cloudMissing ? ['missing'] : [],
     domain: x.domainFail ? ['fail'] : [],
+    recovery: x.recovery ? [x.recovery] : [],
   }
   return Object.fromEntries(Object.entries(out).filter(([, v]) => v.length > 0))
 }
@@ -356,6 +361,7 @@ export function assetSentenceRows(
     { subject: ko.sentenceOrg, labels: names(c.orgs, (v) => v.path, x.orgIds), op: 'or' },
     { subject: ko.sentenceWarranty, labels: windowText(x.warranty), op: 'or' },
     { subject: ko.sentenceEol, labels: windowText(x.eol), op: 'or' },
+    { labels: x.recovery ? [ko.recovery.filterValue[x.recovery]!] : [], op: 'or' },
     { labels: x.auditUnchecked ? [ko.filterAudit] : [], op: 'or' },
     { labels: x.media ? [ko.filterMedia] : [], op: 'or' },
     { labels: x.carry ? [ko.filterCarry] : [], op: 'or' },
@@ -613,4 +619,111 @@ export function lifeAxis(
 export function lifeElapsedPct(acquired: string | null, years: number | null, now: Date = new Date()): number | null {
   if (!acquired || !years || years <= 0) return null
   return Math.round((daysBetween(acquired, kstToday(now)) / (years * 365.25)) * 100)
+}
+
+// ── 핵심 자산 복구 계획(03-flows 40, 03-decisions 13-302 · 리뷰 R-256) ──
+
+/** 복구 목표 시간 · 데이터 손실 허용의 값(02-data-model `recovery_plan.rto` · `rpo`) */
+export const RECOVERY_TIMES = ['H4', 'D1', 'D3', 'W1'] as const
+export type RecoveryTime = (typeof RECOVERY_TIMES)[number]
+export const RECOVERY_POINTS = ['H1', 'D1', 'W1', 'NONE'] as const
+export type RecoveryPoint = (typeof RECOVERY_POINTS)[number]
+
+/** 복구 목표 시간을 분으로 — 걸린 시간과 견줄 때 쓴다 */
+export const RTO_MINUTES: Readonly<Record<RecoveryTime, number>> = { H4: 240, D1: 1440, D3: 4320, W1: 10080 }
+
+/** 대체 수단 · 개선 사항의 최대 길이 */
+export const RECOVERY_TEXT_MAX = 200
+/** 걸린 시간의 상한(시간) — 시험 기록 창의 시간 칸 0~72 */
+export const RECOVERY_HOURS_MAX = 72
+/** 시험일이 이 날 수보다 오래되면 "시험 1년 지남" */
+export const RECOVERY_STALE_DAYS = 365
+
+/** 자산 목록 "복구 계획" 선택 칸의 값(screens "자산 목록") — 모두 핵심 자산 안에서 */
+export const RECOVERY_FILTERS = ['core', 'none', 'untested', 'stale'] as const
+export type RecoveryFilter = (typeof RECOVERY_FILTERS)[number]
+
+/** 핵심 자산 — 가용성 3 · 폐기 아님. 따로 지정하는 칸은 없다(03-flows 40) */
+export function isCoreAsset(a: { ciaA: number; opStatus: string }): boolean {
+  return a.ciaA === 3 && a.opStatus !== 'DISPOSED'
+}
+
+/** 걸린 시간이 복구 목표 시간을 넘었는가 */
+export function recoveryOver(minutes: number, rto: RecoveryTime): boolean {
+  return minutes > RTO_MINUTES[rto]
+}
+
+/** 시험일이 오늘에서 365일 넘게 지났는가 */
+export function recoveryStale(testedOn: string, today: string): boolean {
+  return daysBetween(testedOn, today) > RECOVERY_STALE_DAYS
+}
+
+/** "4시간 · 데이터 1일" — 데이터 값이 비었거나 해당 없음이면 시간만 */
+export function recoveryGoalText(rto: RecoveryTime, rpo: RecoveryPoint | null): string {
+  return ko.recovery.goalLine(ko.recoveryTime[rto]!, rpo && rpo !== 'NONE' ? ko.recoveryPoint[rpo]! : null)
+}
+
+/** "5시간 10분" · "3시간" · "40분" */
+export function recoveryTookText(minutes: number): string {
+  return ko.recovery.took2(Math.floor(minutes / 60), minutes % 60)
+}
+
+export type RecoveryPlanInput = { rto?: string | null; rpo?: string | null; alternative?: string | null }
+
+/** 복구 계획 수정 창의 판정 — 화면 · service 가 같은 함수를 쓴다 */
+export function recoveryPlanProblem(v: RecoveryPlanInput): { field: 'rto' | 'rpo' | 'alternative'; message: string } | null {
+  if (!v.rto || !(RECOVERY_TIMES as readonly string[]).includes(v.rto)) return { field: 'rto', message: ko.recovery.rtoMissing }
+  if (v.rpo && !(RECOVERY_POINTS as readonly string[]).includes(v.rpo)) return { field: 'rpo', message: ko.recovery.rtoMissing }
+  if ((v.alternative ?? '').trim().length > RECOVERY_TEXT_MAX) return { field: 'alternative', message: ko.recovery.altTooLong(RECOVERY_TEXT_MAX) }
+  return null
+}
+
+export type RecoveryTestInput = { testedOn: string; hours: number; minutes: number; note?: string | null }
+
+/** 걸린 시간(분) — 시간 0~72 · 분 0~50(10분 단위). 맞지 않으면 null */
+export function recoveryMinutesOf(hours: number, minutes: number): number | null {
+  if (!Number.isInteger(hours) || !Number.isInteger(minutes)) return null
+  if (hours < 0 || hours > RECOVERY_HOURS_MAX || minutes < 0 || minutes > 50 || minutes % 10 !== 0) return null
+  if (hours === RECOVERY_HOURS_MAX && minutes > 0) return null
+  return hours * 60 + minutes
+}
+
+/** 복구 시험 기록 창의 판정 — 목표 밖이면 개선 사항 필수(서버도 같은 함수) */
+export function recoveryTestProblem(
+  v: RecoveryTestInput, today: string, rto: RecoveryTime,
+): { field: 'testedOn' | 'took' | 'note'; message: string } | null {
+  if (!DAY_RE.test(v.testedOn ?? '') || !isRealDay(v.testedOn)) return { field: 'testedOn', message: ko.recovery.testedOnMissing }
+  if (v.testedOn > today) return { field: 'testedOn', message: ko.recovery.testedOnFuture }
+  const m = recoveryMinutesOf(v.hours, v.minutes)
+  if (m === null) return { field: 'took', message: ko.recovery.tookBad }
+  const note = (v.note ?? '').trim()
+  if (note.length > RECOVERY_TEXT_MAX) return { field: 'note', message: ko.recovery.noteTooLong(RECOVERY_TEXT_MAX) }
+  if (recoveryOver(m, rto) && !note) return { field: 'note', message: ko.recovery.noteMissing }
+  return null
+}
+
+/** 재해 복구 시험 줄의 건수(03-flows 26) 재료 — 핵심 자산 한 대 */
+export type DrRow = { rto: RecoveryTime | null; tests: readonly { testedOn: string; minutes: number }[] }
+
+/**
+ * 재해 복구 시험 완료 때 남길 건수 — 핵심 자산 · 복구 계획 없음(목표 시간 빔) · 시험 기록 없음 · 시험 1년 지남(가장 늦은 시험이 365일 넘음) ·
+ * 목표 밖(가장 늦은 시험이 목표 시간을 넘음, 계획이 있을 때만)
+ */
+export function drCounts(rows: readonly DrRow[], today: string): { core: number; none: number; untested: number; stale: number; over: number } {
+  const out = { core: rows.length, none: 0, untested: 0, stale: 0, over: 0 }
+  for (const r of rows) {
+    if (r.rto === null) out.none++
+    const last = latestTest(r.tests)
+    if (!last) { out.untested++; continue }
+    if (recoveryStale(last.testedOn, today)) out.stale++
+    if (r.rto !== null && recoveryOver(last.minutes, r.rto)) out.over++
+  }
+  return out
+}
+
+/** 시험일이 가장 늦은 기록 — 같은 날이면 뒤에 온 것 */
+export function latestTest<T extends { testedOn: string }>(tests: readonly T[]): T | null {
+  let best: T | null = null
+  for (const t of tests) if (best === null || t.testedOn >= best.testedOn) best = t
+  return best
 }
