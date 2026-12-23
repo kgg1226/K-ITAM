@@ -127,6 +127,9 @@ const SCREEN: Record<string, Record<string, string>> = {
   TrainingSyncKind: directory.syncLabel,
   TrainingSyncProvider: directory.syncProvider,
   CarryOutReason: lifecycle.carryReason,
+  // 핵심 자산 복구 계획(리뷰 R-256) — 복구 계획 수정 창의 선택 칸
+  RecoveryTime: lifecycle.recoveryTime,
+  RecoveryPoint: lifecycle.recoveryPoint,
   Role: ROLE_LABEL,
   FeedbackKind: feedback.kind,
   FeedbackStatus: feedback.status,

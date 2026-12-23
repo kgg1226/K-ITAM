@@ -3,6 +3,7 @@
 // 아래 층은 reads 로만 읽는다(절대 규칙 3). 자기 표는 export_snapshot 하나다. 묶음은 달마다 하나,
 // 만든 모습 그대로 5년 — 고치지 않고 다시 만들지 않는다.
 
+import { isFeatureOn } from '@/core/domain/features'
 import { createHash } from 'node:crypto'
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/core/infra/db'
@@ -24,7 +25,7 @@ import { requirePiReason, writePiExport } from '@/core/app/record/pi-access'
 import { actorLabeler, actorNameLabeler, listAccountLabels, listAccountNames, unknownActor } from '@/core/app/account/names'
 import { maskLogin, maskName } from '@/core/domain/mask'
 import {
-  ASSET_QUERY_KEYS, countAssetsNow, getAssetQueryBrief, listAssetEventsBetween, listAssetIdsByQuery, listAssetsAsOf, listAssetsNow,
+  ASSET_QUERY_KEYS, countAssetsNow, countRecoveryPlansNow, listRecoveryPlansNow, getAssetQueryBrief, listAssetEventsBetween, listAssetIdsByQuery, listAssetsAsOf, listAssetsNow,
   type AssetQuery,
 } from '@/modules/lifecycle/reads'
 import { filterCondition } from '@/core/domain/multi-filter'
@@ -41,7 +42,7 @@ import type {
 import {
   assetsFile, changesFile, changesFilterOf, changesFilterText, costsFile, defaultPeriod, deploysFile, disposedFile, FILES,
   INSTANT_FILES, INSTANT_ROW_LIMIT, instantAccountsFile, instantAssetsFile, instantAuditFile, instantChangesFile,
-  instantCostsFile, instantFilename, instantLoginsFile, instantManifestText, instantSoftwareFile, instantUsersFile, isLastMonthlyAttempt,
+  instantCostsFile, instantFilename, instantRecoveryFile, instantLoginsFile, instantManifestText, instantSoftwareFile, instantUsersFile, isLastMonthlyAttempt,
   manifestText, manualPeriods,
   orderTargets, PERIOD_TARGETS, periodProblem, periodRange, periodText, previousPeriod, retentionCutoff,
   type ChangesFilter, type CsvFile, type InstantLookup, type InstantPeriod, type InstantTarget, type Lookup, type SoftwareExportRow,
@@ -297,6 +298,8 @@ const CAN_READ_TARGET: Record<InstantTarget, (ctx: Ctx) => boolean> = {
   software: canReadAllAccounts,
   costs: canSeeCost,
   users: canManagePermissions,
+  // 핵심 자산 복구 계획(13-302 · 리뷰 R-256) — 자산 목록과 같은 `asset` 조회, 기능 `recovery-plan` 이 켜졌을 때만
+  recovery: (ctx) => canReadAsset(ctx) && isFeatureOn(ctx.features, 'recovery-plan'),
 }
 
 type GeneratedAfter = {
@@ -341,6 +344,7 @@ export async function getInstantExport(ctx: Ctx, now = new Date()): Promise<Inst
     can('software') ? countSoftwareForExport(ctx) : null,
     can('users') ? countLedgerUsers(ctx) : null,
   ])
+  const recovery = await countRecoveryPlansNow(ctx)
   const targets: InstantTargetDto[] = [
     { key: 'assets', label: ko.targetLabel.assets!, available: assets !== null, note: assets === null ? ko.targetNoAccess : ko.targetCount(assets) },
     { key: 'accounts', label: ko.targetLabel.accounts!, available: accounts !== null, note: accounts === null ? ko.targetNoAccess : ko.targetCount(accounts) },
@@ -355,6 +359,10 @@ export async function getInstantExport(ctx: Ctx, now = new Date()): Promise<Inst
     { key: 'software', label: ko.targetLabel.software!, available: software !== null, note: software === null ? ko.targetNoAccess : ko.targetCount(software) },
     { key: 'users', label: ko.targetLabel.users!, available: users !== null, note: users === null ? ko.targetSuperadminOnly : ko.targetPeople(users) },
     { key: 'costs', label: ko.targetLabel.costs!, available: can('costs'), note: can('costs') ? ko.targetPeriodCosts : ko.targetNoAccess },
+    // 핵심 자산 복구 계획(13-302 · 리뷰 R-256) — 기능이 꺼졌으면 줄이 없다
+    ...(isFeatureOn(ctx.features, 'recovery-plan')
+      ? [{ key: 'recovery' as const, label: ko.targetLabel.recovery!, available: recovery !== null, note: recovery === null ? ko.targetNoAccess : ko.targetCount(recovery) }]
+      : []),
   ]
   // 수행자는 화면의 "수행자 표시" 규칙(이름 (이메일)) — 변경 이력 화면과 같은 말
   const actor = await actorLabeler(rows.map((r) => r.actorId))
@@ -464,6 +472,7 @@ export async function createInstantExport(
     targets.includes('users') ? listLedgerUsersForExport(ctx, over) : [],
     targets.includes('costs') && period ? listCostsForExport(ctx, { from: period.from, to: period.to, limit: over }) : { months: [], rows: [] },
   ])
+  const recoveryRows = targets.includes('recovery') ? await listRecoveryPlansNow(ctx, over) : []
   // 갱신일은 비용의 칸 — `cost` 조회가 있을 때만 읽고 칸을 둔다(13-109, 03-flows 15)
   // 칸이 있는지는 권한만 보고 정한다 — 소프트웨어가 없어도 머리는 같다
   const withRenew = canSeeCost(ctx)
@@ -481,11 +490,12 @@ export async function createInstantExport(
   tooMany('audit', audit?.items.length ?? 0)
   tooMany('users', users.length)
   tooMany('costs', costs.rows.length)
+  tooMany('recovery', recoveryRows.length)
 
   // 실사 결과의 자산은 지금 모습(폐기한 자산도) — 자산번호 · 이름 · 분류 · 사용자
   const auditAssets = audit ? await listAssetsNow(ctx, { ids: audit.items.map((i) => i.assetId), limit: over }) : []
   const shapes = [...assets, ...auditAssets]
-  const classIds = [...new Set(shapes.map((a) => a.classId).filter((x): x is string => Boolean(x)))]
+  const classIds = [...new Set([...shapes, ...recoveryRows].map((a) => a.classId).filter((x): x is string => Boolean(x)))]
   const personIds = [...shapes.flatMap((a) => [a.holderId, a.managerId]), ...accounts.map((a) => a.personId)].filter((x): x is string => Boolean(x))
   const [paths, defs, people, checkers, loginAccounts] = await Promise.all([
     Promise.all(classIds.map(async (id) => [id, (await getClassPath(ctx, id).catch(() => null))?.names.join(' > ') ?? ''] as const)),
@@ -547,6 +557,7 @@ export async function createInstantExport(
     }))
   }
   if (targets.includes('costs')) csvs.push(instantCostsFile(costs, { yes: ko.exportYes, no: ko.exportNo }))
+  if (targets.includes('recovery')) csvs.push(instantRecoveryFile(recoveryRows, { classPath: look.classPath, name }))
 
   const enc = new TextEncoder()
   const files = csvs.map((f) => {

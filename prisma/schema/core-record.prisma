@@ -13,6 +13,7 @@ model Attachment {
   asset    Asset?    @relation(fields: [assetId], references: [id], onDelete: Restrict)
   // 계약 첨부는 금액이 적혀 있어 비용 권한을 따른다 — docs/design/07-permissions.md.
   contract Contract? @relation(fields: [contractId], references: [id], onDelete: Restrict)
+  recoveryPlans RecoveryPlan[]
 
   @@index([assetId])
   @@index([contractId])

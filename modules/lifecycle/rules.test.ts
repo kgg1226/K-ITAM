@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ACTION_FROM } from '@/core/domain/asset/rules'
 import { ko } from './locales/ko'
-import { BULK_STATUS_ACTIONS, DISPOSE_REASON_MAX, actionsFor, assetFilterOf, assetListEmptyText, assetQueryOf, assetSentenceRows, ciaSourceText, dayClass, daysLeftText, daysUntil, disposeMismatch, eolPrefill, isHeld, leaveAssetsOf, topGroups, yearWindow, warrantyTimeline, labeledPoints, classBars, lifeBand, lifeAxis, lifeSpanText, lifeElapsedPct, lifeMarkText, lifeMissingWords, loanDueState, loanProblem, carryProblem, carryInProblem, carryTag, type LifeChange, type LifeState } from './rules'
+import { BULK_STATUS_ACTIONS, DISPOSE_REASON_MAX, actionsFor, assetFilterOf, assetListEmptyText, assetQueryOf, assetSentenceRows, ciaSourceText, dayClass, daysLeftText, daysUntil, disposeMismatch, eolPrefill, isHeld, leaveAssetsOf, topGroups, yearWindow, warrantyTimeline, labeledPoints, classBars, lifeBand, lifeAxis, lifeSpanText, lifeElapsedPct, lifeMarkText, lifeMissingWords, loanDueState, loanProblem, carryProblem, carryInProblem, carryTag, drCounts, isCoreAsset, latestTest, recoveryGoalText, recoveryMinutesOf, recoveryOver, recoveryPlanProblem, recoveryStale, recoveryTestProblem, recoveryTookText, type LifeChange, type LifeState } from './rules'
 import { kstToday } from '@/core/domain/day'
 
 // 한국 시각으로 11월 5일 오후 6시. UTC 로 세면 아직 11월 5일 오전이다.
@@ -522,5 +522,77 @@ describe('기기 반출입 칸 판정(03-flows 29, 리뷰 R-194) — 화면과 s
     expect(f.filter.carry).toBe(true)
     expect(assetQueryOf(f)).toEqual({ carry: ['1'] })
     expect(assetSentenceRows(f, c, null).flatMap((r) => r.labels)).toContain(ko.filterCarry)
+  })
+})
+
+describe('핵심 자산 복구 계획(03-flows 40 · 13-302 · 리뷰 R-256)', () => {
+  it('핵심 자산 — 가용성 3 · 폐기 아님', () => {
+    expect(isCoreAsset({ ciaA: 3, opStatus: 'IN_USE' })).toBe(true)
+    expect(isCoreAsset({ ciaA: 3, opStatus: 'DISPOSED' })).toBe(false)
+    expect(isCoreAsset({ ciaA: 2, opStatus: 'IN_USE' })).toBe(false)
+  })
+
+  it('복구 목표 한 줄 — 데이터 값이 비었거나 해당 없음이면 시간만', () => {
+    expect(recoveryGoalText('H4', 'D1')).toBe('4시간 · 데이터 1일')
+    expect(recoveryGoalText('W1', null)).toBe('1주')
+    expect(recoveryGoalText('D3', 'NONE')).toBe('3일')
+  })
+
+  it('걸린 시간 글자 · 목표 밖 · 1년 지남(365일 넘게)', () => {
+    expect(recoveryTookText(310)).toBe('5시간 10분')
+    expect(recoveryTookText(180)).toBe('3시간')
+    expect(recoveryTookText(40)).toBe('40분')
+    expect(recoveryOver(240, 'H4')).toBe(false)
+    expect(recoveryOver(250, 'H4')).toBe(true)
+    expect(recoveryStale('2025-12-23', '2026-12-23')).toBe(false)
+    expect(recoveryStale('2025-12-22', '2026-12-23')).toBe(true)
+  })
+
+  it('계획 창 — 목표 시간 필수, 대체 수단 200자', () => {
+    expect(recoveryPlanProblem({ rto: '' })?.field).toBe('rto')
+    expect(recoveryPlanProblem({ rto: 'X9' })?.field).toBe('rto')
+    expect(recoveryPlanProblem({ rto: 'D1', rpo: 'Q' })?.field).toBe('rpo')
+    expect(recoveryPlanProblem({ rto: 'D1', alternative: 'a'.repeat(201) })?.field).toBe('alternative')
+    expect(recoveryPlanProblem({ rto: 'D1', rpo: 'NONE', alternative: '대체 서버 수동 전환' })).toBeNull()
+  })
+
+  it('시험 창 — 오늘 또는 앞 · 0~72시간 10분 단위 · 목표 밖이면 개선 사항 필수', () => {
+    const today = '2026-12-23'
+    expect(recoveryTestProblem({ testedOn: '2026-12-24', hours: 1, minutes: 0 }, today, 'H4')?.field).toBe('testedOn')
+    expect(recoveryTestProblem({ testedOn: '', hours: 1, minutes: 0 }, today, 'H4')?.field).toBe('testedOn')
+    expect(recoveryTestProblem({ testedOn: today, hours: 73, minutes: 0 }, today, 'H4')?.field).toBe('took')
+    expect(recoveryTestProblem({ testedOn: today, hours: 72, minutes: 10 }, today, 'W1')?.field).toBe('took')
+    expect(recoveryTestProblem({ testedOn: today, hours: 1, minutes: 15 }, today, 'H4')?.field).toBe('took')
+    expect(recoveryTestProblem({ testedOn: today, hours: Number.NaN, minutes: 0 }, today, 'H4')?.field).toBe('took')
+    expect(recoveryTestProblem({ testedOn: today, hours: 5, minutes: 10 }, today, 'H4')?.field).toBe('note')
+    expect(recoveryTestProblem({ testedOn: today, hours: 5, minutes: 10, note: '전환 절차 보완' }, today, 'H4')).toBeNull()
+    expect(recoveryTestProblem({ testedOn: today, hours: 4, minutes: 0 }, today, 'H4')).toBeNull()
+    expect(recoveryMinutesOf(72, 0)).toBe(4320)
+  })
+
+  it('재해 복구 시험 건수 — 가장 늦은 시험으로 1년 지남 · 목표 밖을 센다', () => {
+    const today = '2026-12-23'
+    expect(drCounts([
+      { rto: null, tests: [] },
+      { rto: 'H4', tests: [] },
+      { rto: 'H4', tests: [{ testedOn: '2024-01-01', minutes: 100 }, { testedOn: '2026-06-01', minutes: 300 }] },
+      { rto: 'D1', tests: [{ testedOn: '2025-01-01', minutes: 60 }] },
+      { rto: null, tests: [{ testedOn: '2026-01-01', minutes: 9000 }] },
+    ], today)).toEqual({ core: 5, none: 2, untested: 2, stale: 1, over: 1 })
+    expect(latestTest([{ testedOn: '2026-01-02' }, { testedOn: '2026-01-01' }])?.testedOn).toBe('2026-01-02')
+  })
+})
+
+describe('자산 목록 "복구 계획" 선택 칸(03-flows 40 · 리뷰 R-256)', () => {
+  const choices = { classes: [], people: [], orgs: [], canRegister: true }
+  it('칸이 있을 때만 받는다 — 기능 꺼짐 · 핵심 자산 0대면 질의를 무시한다', () => {
+    expect(assetFilterOf({ recovery: 'stale' }, { ...choices, recovery: true }).filter.recovery).toBe('stale')
+    expect(assetFilterOf({ recovery: 'stale' }, choices).filter.recovery).toBeUndefined()
+    expect(assetFilterOf({ recovery: 'bogus' }, { ...choices, recovery: true }).filter.recovery).toBeUndefined()
+  })
+  it('주소 · 결과 문장에 같은 이름', () => {
+    const f = assetFilterOf({ recovery: 'none' }, { ...choices, recovery: true })
+    expect(assetQueryOf(f)).toEqual({ recovery: ['none'] })
+    expect(assetSentenceRows(f, { ...choices, recovery: true }, null).flatMap((r) => r.labels)).toEqual(['복구 계획 없음'])
   })
 })

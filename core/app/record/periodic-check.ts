@@ -117,6 +117,10 @@ function countsOf(task: CheckTask, v: unknown): CheckCounts[CountedCheck] | null
     const [people, roles] = [n('people'), n('roles')]
     return people === null || roles === null ? null : { people, roles }
   }
+  if (task === 'DR_TEST') {
+    const [core, none, untested, stale, over] = [n('core'), n('none'), n('untested'), n('stale'), n('over')]
+    return core === null || none === null || untested === null || stale === null || over === null ? null : { core, none, untested, stale, over }
+  }
   return null
 }
 

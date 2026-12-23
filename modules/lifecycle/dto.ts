@@ -205,6 +205,36 @@ export type AssetDetailDto = {
   cloudMissing: boolean
   /** 도메인 · 인증서 자동 확인(03-flows 33 · R-237) — 대상 분류가 아니면 null */
   domainCheck: DomainCheckDto | null
+  /** 핵심 자산 복구 계획(03-flows 40 · 리뷰 R-256) — 기능 `recovery-plan` 이 켜졌고 핵심 자산(가용성 3 · 폐기 아님)일 때만. 아니면 null(구획 없음) */
+  recovery: RecoveryDto | null
+}
+
+/** 복구 시험 기록 한 줄 — 고치거나 지우지 않는다 */
+export type RecoveryTestDto = { testedOn: string; minutes: number; took: string; over: boolean; note: string | null }
+
+/** 자산 상세 "복구 계획" 구획(screens "자산 상세" 2026-12-23) */
+export type RecoveryDto = {
+  /** 낡은 판 거절용 — 계획이 없으면 null */
+  version: number | null
+  rto: 'H4' | 'D1' | 'D3' | 'W1' | null
+  rpo: 'H1' | 'D1' | 'W1' | 'NONE' | null
+  /** "4시간 · 데이터 1일" — 목표 시간이 비면 null */
+  goal: string | null
+  alternative: string | null
+  /** 따로 정한 복구 담당 — 비면 관리 책임자를 보인다 */
+  ownerId: string | null
+  /** 보이는 복구 담당(따로 정한 사람 또는 관리 책임자). left = 퇴사 → 주황 "재지정 필요" */
+  owner: { name: string; left: boolean } | null
+  /** 절차 문서 — 이 자산의 첨부. at = 올린 날(다운로드 링크 글자) */
+  doc: { id: string; at: string } | null
+  /** 시험일이 가장 늦은 시험 · stale = 365일 넘음 */
+  last: (RecoveryTestDto & { stale: boolean }) | null
+  /** 모든 시험 — 시험일 늦은 것이 위 */
+  tests: RecoveryTestDto[]
+  /** 절차 문서로 고를 수 있는 첨부(수정할 수 있을 때만) */
+  docChoices: { id: string; filename: string }[]
+  /** 수정 · 시험 기록 — 자산 수정과 같은 판정 */
+  can: boolean
 }
 
 /** 대시보드의 자산 상태 막대 — 오늘 할 일 카드는 각 모듈의 조각이다(단계 U-7) */

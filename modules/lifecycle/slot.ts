@@ -43,6 +43,15 @@ export const slot: Slot = {
     // 자산 화면의 탭 "폐기"(03-decisions 13-10 · R-35) — 자산 · 지원 종료 · 분실 처리 · 실사 다음, CSV 가져오기 앞
     { label: '폐기', href: '/disposed', order: 10.35, group: '/assets', can: canReadAsset },
   ],
+  // 정기 점검 "재해 복구 시험" 완료 때 남길 건수 · 대상(04-architecture `checkCounts` · `checkTargets`, 03-flows 26 · 13-302 · 리뷰 R-256).
+  // 기능 `recovery-plan` 이 꺼지면 core 가 줄째 그리지 않는다(`CHECK_FEATURE`)
+  checkCounts: { DR_TEST: async () => (await import('./hooks')).drTestCounts },
+  checkTargets: {
+    DR_TEST: async () => {
+      const { countCoreAssets } = await import('./service')
+      return async () => (await countCoreAssets()) > 0
+    },
+  },
   jobs: [
     {
       // 받는 사람이 퇴사하면 자산의 관리 책임 이관 대기를 거둔다(03-flows 21, 단계 U-8b)

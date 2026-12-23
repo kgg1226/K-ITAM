@@ -185,8 +185,8 @@ describe('다음 기간부터(03-flows 26 "대상 없음" · 03-decisions 13-346
   })
 
   it('② 작업이 "없음" 을 남긴 뒤 같은 기간에 대상이 생기면 숨기고 사유 "다음 기간부터", 대시보드 원에 잡히지 않고 완료 기록도 거절', async () => {
-    // 한국 2026-12-17 00:05 작업 — 보조저장매체 · 주요 직무자(R-255, 기능이 꺼져 있어도 작업은 대상 유무를 남긴다) 둘 다 없다
-    expect(await recordCheckTargets(new Date('2026-12-16T15:05:00Z'))).toEqual({ absent: 2 })
+    // 한국 2026-12-17 00:05 작업 — 보조저장매체 · 주요 직무자(R-255) · 핵심 자산(R-256, 기능이 꺼져 있어도 작업은 대상 유무를 남긴다) 셋 다 없다
+    expect(await recordCheckTargets(new Date('2026-12-16T15:05:00Z'))).toEqual({ absent: 3 })
     await mediaClass()
     const { row, none } = await media()
     expect(row).toBeUndefined()
@@ -213,8 +213,8 @@ describe('다음 기간부터(03-flows 26 "대상 없음" · 03-decisions 13-346
     const first = new Date('2026-06-01T15:05:00Z')
     await recordCheckTargets(first)
     await mediaClass()
-    // 남은 하나는 주요 직무자 재검토(R-255) — 이 시험은 주요 직무자를 만들지 않는다
-    expect(await recordCheckTargets(new Date('2026-12-16T15:05:00Z'))).toEqual({ absent: 1 })
+    // 남은 둘은 주요 직무자 재검토(R-255) · 재해 복구 시험(R-256) — 이 시험은 주요 직무자 · 핵심 자산을 만들지 않는다
+    expect(await recordCheckTargets(new Date('2026-12-16T15:05:00Z'))).toEqual({ absent: 2 })
     expect((await prisma.periodicCheckTarget.findUnique({ where: { task: 'REMOVABLE_MEDIA_REVIEW' } }))!.lastAbsentAt).toEqual(first)
     await prisma.classification.deleteMany()
     const later = new Date('2026-12-17T15:05:00Z')

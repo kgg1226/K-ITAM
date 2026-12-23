@@ -5,7 +5,7 @@ import { kstDayOf, kstMonthStart, kstPeriod, kstStamp, kstToday, shiftPeriod } f
 import { pickMany, type QueryValue } from '@/core/domain/multi-filter'
 import { CHANGE_ENTITY_WORDS, CHANGE_ENUM_WORDS, changeEntityWord } from '@/core/domain/change-words'
 import { changeTarget, type ChangeTarget } from '@/core/domain/change-target'
-import type { AssetEventRowDto, AssetNowDto, AssetShapeDto } from '@/modules/lifecycle/reads'
+import type { AssetEventRowDto, AssetNowDto, AssetShapeDto, RecoveryExportRow } from '@/modules/lifecycle/reads'
 import type { CostExportDto, MonthlyCostDto } from '@/modules/cost/reads'
 import type { AccountExportRowDto } from '@/modules/account/reads'
 import type { AuditExportDto } from '@/modules/inventory-audit/reads'
@@ -253,7 +253,8 @@ export function manifestText(input: {
 
 /** 즉시 내보내기의 대상 — 화면 · api · 기록이 이 순서로 적는다(정본 Ex13 의 줄 순서) */
 // 소프트웨어 · 원장 사용자 · 비용은 2026-12-01(03-decisions 13-62 · 13-107 ~ 13-110, 리뷰 R-45)
-export const INSTANT_TARGETS = ['assets', 'accounts', 'changes', 'logins', 'audit', 'software', 'users', 'costs'] as const
+// 핵심 자산 복구 계획은 2026-12-23(03-decisions 13-302, 리뷰 R-256) — 기능 `recovery-plan` 이 켜졌을 때만 줄이 있다
+export const INSTANT_TARGETS = ['assets', 'accounts', 'changes', 'logins', 'audit', 'software', 'users', 'costs', 'recovery'] as const
 export type InstantTarget = (typeof INSTANT_TARGETS)[number]
 
 /** 기간이 걸리는 대상 — 나머지는 지금 모습(자산 · 계정 · 소프트웨어 · 원장 사용자)이거나 최근 회차(실사)다(03-flows 15 "기간 · 파일 형식") */
@@ -275,6 +276,7 @@ export const INSTANT_FILES = {
   software: '소프트웨어.csv',
   users: '원장 사용자.csv',
   costs: '비용.csv',
+  recovery: '핵심 자산 복구 계획.csv',
   manifest: '목록.txt',
 } as const
 
@@ -511,4 +513,19 @@ export function instantManifestText(input: {
       : '사용자는 이름 · 조직 · 직책만 적는다. 이메일은 넣지 않는다.',
   ]
   return lines.join('\r\n') + '\r\n'
+}
+
+/**
+ * 핵심 자산 복구 계획(03-flows 40, 13-302 · 리뷰 R-256) — 지금 모습. 값은 lifecycle 이 화면의 말로 바꿔 준다.
+ * 복구 담당은 사람 이름이라 가림을 따른다(`name`)
+ */
+export function instantRecoveryFile(
+  rows: RecoveryExportRow[], look: { classPath: (id: string | null) => string; name: (v: string) => string },
+): CsvFile {
+  const header = ['자산번호', '이름', '분류', '복구 목표', '데이터 손실 허용', '대체 수단', '복구 담당', '절차 문서', '최근 시험일', '걸린 시간', '결과', '시험 기록 수']
+  const out: CsvCell[][] = rows.map((r) => [
+    r.assetNo, r.name, look.classPath(r.classId), r.rto || null, r.rpo || null, r.alternative || null, r.owner ? look.name(r.owner) : null,
+    r.doc || null, r.testedOn || null, r.took || null, r.result || null, r.tests,
+  ])
+  return { name: INSTANT_FILES.recovery, text: toCsv(header, out), rows: out.length, columns: header }
 }

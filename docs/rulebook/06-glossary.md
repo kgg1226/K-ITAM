@@ -901,6 +901,14 @@ enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **�
 | `CarryOutReason` | `INSTALL` | 외부 설치 | 회사 밖 장소에 설치했다 |
 | `CarryOutReason` | `TRIP` | 출장/행사 | 출장 · 행사에 가져갔다 |
 | `CarryOutReason` | `OTHER` | 기타 | 그 밖의 사유 — 메모가 필수다 |
+| `RecoveryTime` | `H4` | 4시간 | 핵심 자산 복구 목표 시간(RTO) 4시간 안(03-flows 40, 13-302 · 리뷰 R-256) |
+| `RecoveryTime` | `D1` | 1일 | 복구 목표 시간 하루 안 |
+| `RecoveryTime` | `D3` | 3일 | 복구 목표 시간 사흘 안 |
+| `RecoveryTime` | `W1` | 1주 | 복구 목표 시간 한 주 안 |
+| `RecoveryPoint` | `H1` | 1시간 | 데이터 손실 허용(RPO) — 마지막 1시간까지 잃어도 된다 |
+| `RecoveryPoint` | `D1` | 1일 | 데이터 손실 허용 하루 |
+| `RecoveryPoint` | `W1` | 1주 | 데이터 손실 허용 한 주 |
+| `RecoveryPoint` | `NONE` | 해당 없음 | 저장하는 데이터가 없어 손실 허용을 따지지 않는다 — 복구 목표 줄에는 시간만 보인다 |
 | `AuditItemStatus` | `PENDING` | 아직 | 이 회차에서 아직 확인하지 않았다 |
 | `AuditItemStatus` | `CHECKED` | 확인함 | 눈으로 확인했다 |
 | `AuditItemStatus` | `MISSING` | 미확인 · 유예 중 | 마감 때까지 확인하지 못했다. 1개월 유예가 돈다 |

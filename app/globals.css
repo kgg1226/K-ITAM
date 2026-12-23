@@ -3706,6 +3706,27 @@ a.op-toggle__btn:hover { background: var(--hover); }
   width: 100%; min-width: 0; height: 34px; padding: 0 10px; border: 1px solid var(--bd2); border-radius: 6px;
   background: var(--bg); color: var(--tx); font: inherit; font-size: 14px; font-weight: 400;
 }
+/* 핵심 자산 복구 계획 구획 · 창(03-flows 40 · 13-302 · 리뷰 R-256, 기준 그림 recovery-plan-1220) — 줄 다섯은 기본 정보 카드와 같은 dl.
+   주의는 그 줄의 글자만 주황(날짜 · 걸린 시간), 기록 없음은 회색. 머리 태그는 "복구 계획 없음" 하나 */
+.asset-recovery { margin: 0 0 16px; }
+.asset-recovery__head .asset-recovery__more { margin-left: auto; }
+.asset-recovery__dl { grid-template-columns: 88px minmax(0, 1fr); }
+.asset-recovery__warn { color: var(--amber); font-weight: 600; }
+.asset-recovery__none { color: var(--tx3); }
+.asset-recovery__tag { margin-left: 6px; }
+.recovery-dialog select, .recovery-dialog input:not([type]), .recovery-dialog input[type='number'] {
+  width: 100%; min-width: 0; height: 34px; padding: 0 10px; border: 1px solid var(--bd2); border-radius: 6px;
+  background: var(--bg); color: var(--tx); font: inherit; font-size: 14px; font-weight: 400;
+}
+.recovery-dialog__took { margin: 0; padding: 0; border: 0; min-width: 0; }
+.recovery-dialog__took legend { padding: 0; margin-bottom: 6px; }
+.recovery-dialog__pair { display: grid; grid-template-columns: 5rem auto 5rem auto; align-items: center; gap: 6px; font-weight: 400; }
+.recovery-dialog--wide { width: min(640px, calc(100vw - 32px)); }
+.recovery-dialog__scroll { overflow-x: auto; margin: 8px 0 12px; }
+.recovery-dialog__table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.recovery-dialog__table th, .recovery-dialog__table td { padding: 6px 8px; border-bottom: 1px solid var(--bd); text-align: left; vertical-align: top; }
+.recovery-dialog__table th { color: var(--tx3); font-weight: 600; white-space: nowrap; }
+.recovery-dialog__table td:first-child, .recovery-dialog__table td:nth-child(2) { white-space: nowrap; }
 .loan-extend__now { display: flex; justify-content: space-between; gap: 12px; margin: 0; font-size: 14px; color: var(--tx2); }
 .loan-extend__now strong { color: var(--tx); font-weight: 600; }
 

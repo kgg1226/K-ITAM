@@ -34,6 +34,12 @@ const TX_IDIOMS = ['$transaction(', 'unitOfWork.run(']
 const LOG_EXEMPT_TABLES = ['costAccrual', 'eolReview', 'auditItem', 'planSeatMonth', 'cpiRate', 'trainingSyncRun', 'trainingSyncUnknown']
 
 /**
+ * 이력이 change_log 가 아니라 **asset_event** 인 자산 곁의 표(02-data-model). 쓰면 같은 함수 안에서 `event.append(` 로 남겨야 한다 —
+ * 핵심 자산 복구 계획 · 시험 기록(03-flows 40 "기록", 리뷰 R-256)
+ */
+const ASSET_EVENT_TABLES = ['recoveryPlan', 'recoveryTest']
+
+/**
  * 결정이 나지 않아 잠시 비켜 둔 함수. **결정이 나면 이 줄을 지운다.**
  * 더는 위반하지 않는데 여기 남아 있으면 아래 검사가 빨개진다 — 예외가 조용히 굳지 않게.
  */
@@ -156,13 +162,17 @@ function violations(fn: Fn, all: Fn[]): string[] {
   if (usesUow && !/\bevent\.append\s*\(/.test(fn.body)) {
     out.push(`${id}: unitOfWork.run 안에서 event.append 로 이력을 남기지 않는다`)
   }
-  const needsLog = writes.some((w) => !LOG_EXEMPT_TABLES.includes(w.table))
+  const eventTables = writes.filter((w) => ASSET_EVENT_TABLES.includes(w.table))
+  if (eventTables.length > 0 && !/\bevent\.append\s*\(/.test(fn.body)) {
+    out.push(`${id}: ${[...new Set(eventTables.map((w) => w.table))].join(', ')} 를 바꾸는데 event.append 로 자산 이력을 남기지 않는다`)
+  }
+  const needsLog = writes.some((w) => !LOG_EXEMPT_TABLES.includes(w.table) && !ASSET_EVENT_TABLES.includes(w.table))
   if (needsLog) {
     // 사람이 누르지 않은 변경은 writeSystemChangeLog 로 남긴다(03-service "변경 이력을 남긴다"). 같은 것으로 센다.
     const logs = [...fn.body.matchAll(LOG_CALL)]
     // 트랜잭션을 받는 조각이 남긴 이력도 센다 — 조각은 부른 쪽의 경계 안에서만 돈다
     if (logs.length === 0 && !helperLogs(fn, all)) {
-      const tables = [...new Set(writes.filter((w) => !LOG_EXEMPT_TABLES.includes(w.table)).map((w) => w.table))]
+      const tables = [...new Set(writes.filter((w) => !LOG_EXEMPT_TABLES.includes(w.table) && !ASSET_EVENT_TABLES.includes(w.table)).map((w) => w.table))]
       out.push(`${id}: ${tables.join(', ')} 를 바꾸는데 writeChangeLog 를 부르지 않는다`)
     }
     for (const l of logs) {

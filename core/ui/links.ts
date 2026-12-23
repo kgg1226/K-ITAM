@@ -82,6 +82,8 @@ export type AssetListQuery = {
   cloud?: string
   /** 도메인 · 인증서 자동 확인 사흘 이상 실패(03-flows 33 · R-237) — `fail` */
   domain?: string
+  /** 복구 계획(03-flows 40 · R-256) — `core` · `none` · `untested` · `stale`. 정기 점검 "재해 복구 시험" 줄 끝 링크 */
+  recovery?: string
 }
 /** 자산 목록 — 조건이 없으면 거르지 않은 목록 */
 export const assetListHref = (locale: string, q: AssetListQuery = {}) => at(locale, '/assets', q)

@@ -23,6 +23,8 @@ import { ciaSourceText, dayClass, daysUntil, loanDueState } from '../rules'
 import { kstToday } from '@/core/domain/day'
 import { LoanExtend } from './loan-parts'
 import { CarryInDialog, CarryOutDialog } from './carry-parts'
+import { RecoveryPlanDialog, RecoveryRecords, RecoveryTestDialog } from './recovery-parts'
+import { MoreMenu } from '@/core/ui/more-menu'
 import { ko } from '../locales/ko'
 import { AssetActions } from './asset-actions'
 import { AttachmentPanel } from './attachment-panel'
@@ -35,7 +37,7 @@ const HISTORY_FIRST = 5
 
 export default async function AssetDetailPage(props: {
   params: Promise<{ locale: string; id: string }>
-  searchParams: Promise<{ history?: string | string[]; extend?: string | string[]; carry?: string | string[] }>
+  searchParams: Promise<{ history?: string | string[]; extend?: string | string[]; carry?: string | string[]; recovery?: string | string[] }>
 }) {
   const ctx = await requireCtx()
   const { locale } = await props.params
@@ -79,6 +81,12 @@ export default async function AssetDetailPage(props: {
   const canCarryOut = canWrite && !carry && a.opStatus !== 'DISPOSED' && a.incidentStatus !== 'LOST'
   const canCarryIn = canWrite && carry !== null
   const carryQ = typeof q.carry === 'string' ? q.carry : ''
+  // 핵심 자산 복구 계획(03-flows 40 · R-256) — 구획 ⋯ 는 고칠 수 있는 사람에게만, 시험 기록은 계획이 있을 때만. 창은 `?recovery=plan|test`
+  const rec = a.recovery
+  const recQ = typeof q.recovery === 'string' ? q.recovery : ''
+  const recMore = rec?.can
+    ? [{ label: ko.recovery.editMenu, href: `${base}?recovery=plan` }, ...(rec.rto ? [{ label: ko.recovery.testMenu, href: `${base}?recovery=test` }] : [])]
+    : []
   const more = [
     ...(canExtend ? [{ label: ko.loan.extend, href: `${base}?extend=1` }] : []),
     ...(canCarryOut ? [{ label: ko.carry.out, href: `${base}?carry=out` }] : []),
@@ -216,6 +224,50 @@ export default async function AssetDetailPage(props: {
           )}
         </section>
       </section>
+
+      {rec && (
+        <section className="info-card asset-recovery" aria-labelledby="asset-recovery-title">
+          <div className="asset-page__card-head asset-recovery__head">
+            <h2 className="info-card__title" id="asset-recovery-title">{ko.recovery.title}</h2>
+            {!rec.rto && <span className="tag tag--caution">{ko.recovery.tagNone}</span>}
+            {recMore.length > 0 && <span className="asset-recovery__more"><MoreMenu items={recMore} label={`${ko.recovery.title} ${common.more}`} /></span>}
+          </div>
+          <dl className="asset-basic__dl asset-recovery__dl">
+            <dt title={ko.recovery.goalTitle}>{ko.recovery.goal}</dt>
+            <dd>{rec.goal ?? '—'}</dd>
+            <dt>{ko.recovery.alternative}</dt>
+            <dd>{rec.alternative ?? '—'}</dd>
+            <dt>{ko.recovery.owner}</dt>
+            <dd>
+              {rec.owner ? rec.owner.name : '—'}
+              {rec.owner?.left && <span className="tag tag--caution asset-recovery__tag">{ko.recovery.ownerLeft}</span>}
+            </dd>
+            <dt>{ko.recovery.doc}</dt>
+            <dd>{rec.doc ? <a className="tnum" href={`/api/attachments/${rec.doc.id}`} download>{showDate(rec.doc.at)}</a> : '—'}</dd>
+            <dt>{ko.recovery.lastTest}</dt>
+            <dd>
+              {rec.last
+                ? (
+                  <>
+                    <span className={`tnum${rec.last.stale ? ' asset-recovery__warn' : ''}`}>{showDate(rec.last.testedOn)}</span>
+                    {' · '}
+                    <span className={`tnum${rec.last.over ? ' asset-recovery__warn' : ''}`} title={rec.last.over ? ko.recovery.overTitle : undefined}>{rec.last.took}</span>
+                    {rec.tests.length > 1 && <> {' · '}<RecoveryRecords tests={rec.tests} /></>}
+                  </>
+                )
+                : <span className="asset-recovery__none">{ko.recovery.none}</span>}
+            </dd>
+          </dl>
+        </section>
+      )}
+      {rec?.can && recQ === 'plan' && (
+        <RecoveryPlanDialog
+          assetId={a.id} openAtStart
+          plan={{ version: rec.version, rto: rec.rto, rpo: rec.rpo, alternative: rec.alternative, ownerId: rec.ownerId, docId: rec.doc?.id ?? null }}
+          people={people.map((p) => ({ id: p.id, name: p.name, orgName: p.orgName, title: p.title }))} docs={rec.docChoices}
+        />
+      )}
+      {rec?.can && rec.rto && recQ === 'test' && <RecoveryTestDialog assetId={a.id} rto={rec.rto} today={today} openAtStart />}
 
       <div className="asset-page__layout">
         {/*
