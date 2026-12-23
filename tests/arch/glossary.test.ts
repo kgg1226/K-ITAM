@@ -123,6 +123,9 @@ const SCREEN: Record<string, Record<string, string>> = {
   AuditItemStatus: inventoryAudit.auditStatus,
   ExportOrigin: evidence.exportOrigin,
   CiaSource: lifecycle.ciaSource,
+  // 보안 교육 · 서약 자동 수집(리뷰 R-244) — 외부 연동 줄의 이름 · 제품
+  TrainingSyncKind: directory.syncLabel,
+  TrainingSyncProvider: directory.syncProvider,
   CarryOutReason: lifecycle.carryReason,
   Role: ROLE_LABEL,
   FeedbackKind: feedback.kind,

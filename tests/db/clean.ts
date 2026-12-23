@@ -74,6 +74,8 @@ export async function cleanDb(): Promise<void> {
   await wipe('releaseCheck', () => prisma.releaseCheck.deleteMany())
   await wipe('personDisposal', () => prisma.personDisposal.deleteMany())
   // 보안 서약 · 교육 이수(리뷰 R-238) — 사람을 물고 있어 사람 앞에
+  await wipe('trainingSyncUnknown', () => prisma.trainingSyncUnknown.deleteMany())
+  await wipe('trainingSyncRun', () => prisma.trainingSyncRun.deleteMany())
   await wipe('securityPledge', () => prisma.securityPledge.deleteMany())
   await wipe('trainingCompletion', () => prisma.trainingCompletion.deleteMany())
   await wipe('person', () => prisma.person.deleteMany())

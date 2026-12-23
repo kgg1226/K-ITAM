@@ -301,7 +301,7 @@ flowchart TD
 |---|---|
 | 분류 | `CLASS_CREATE` `CLASS_UPDATE` `CLASS_DELETE` `CLASS_MOVE` — 옮기기는 하위 분류의 단계 변화까지 한 줄에 적는다(20) |
 | 속성 정의 | `ATTR_CREATE` `ATTR_UPDATE` `ATTR_DELETE` |
-| 임직원 | `PERSON_CREATE` `PERSON_UPDATE` `PERSON_STATUS` `PERSON_LEFT` `PERSON_DISPOSE` `PERSON_PLEDGE`(보안 서약 기록, 34) `TRAINING_IMPORT`(교육 이수 가져오기 — 건수만, 34) — 파기는 이름 · 이메일을 적지 않는다. 퇴사 되돌리기는 `PERSON_STATUS` 이고 사유를 함께 적는다(18) |
+| 임직원 | `PERSON_CREATE` `PERSON_UPDATE` `PERSON_STATUS` `PERSON_LEFT` `PERSON_DISPOSE` `PERSON_PLEDGE`(보안 서약 기록, 34) `TRAINING_IMPORT`(교육 이수 가져오기 — 건수만, 34) `TRAINING_SYNC` · `PLEDGE_SYNC`(교육 이수 · 서약 자동 수집 — 건수만, 수행자 "자동 수집", 34) — 파기는 이름 · 이메일을 적지 않는다. 퇴사 되돌리기는 `PERSON_STATUS` 이고 사유를 함께 적는다(18) |
 | 조직 | `ORG_CREATE` `ORG_UPDATE` `ORG_DELETE` — 조직장을 고르거나 비운 것도 `ORG_UPDATE` 다. 조직장이 퇴사 · 조직 이동으로 비워지면 `after.reason` 에 "PERSON_LEFT" · "PERSON_MOVED" 를 함께 적는다(이력 종류가 아니라 사유 값 — 6 "임직원의 조직이 바뀔 때", 2026-11-29) |
 | 직무 | `ROLE_CREATE` `ROLE_UPDATE` `ROLE_DELETE` · `JOB_DEFAULT_UPDATE` — 직무 기본 라이선스를 통째로 바꿨다(전 · 후 목록, 단계 U-8) |
 | 소프트웨어 | `SW_CREATE` `SW_UPDATE` `SW_DELETE` `SW_REVIEW`(보안 검토 기록, 35) `SOFTWARE_MANAGER_CHANGE` — 이관 확인으로 관리 책임자가 바뀌었다. 지정 요청 · 거절 · 취소는 `permission_change`(`MANAGER`)에만 남는다(21, 2026-11-24 05-questions U5-6) |
@@ -1742,7 +1742,14 @@ flowchart TD
 | 누가 | 보기 · 기록 · 서약서 내려받기 · 가져오기 모두 `directory` 수정(07-permissions). 그 밖의 사람에게는 칸 · 필터 · 메뉴가 없고 주소는 404. 배정 창 한 줄은 배정하는 사람에게 보인다(서약 기록이 있는지 여부만) |
 | 서약 입력 | 임직원 상세 "정보 수정" 칸의 "보안 서약" 줄 — 서약일(비면 기록하지 않음) · 서약서 파일(선택, 10MB 까지). 저장하면 새 줄 하나. 지난 줄은 고치거나 지우지 않는다(다시 서약하면 새 줄). 미래 날짜 · 빈 파일은 거절 |
 | 이수 입력 | 임직원 목록 ⋯ "교육 이수 가져오기" — 14-1 임직원 CSV 와 같은 네 단계(올림 · 미리보기 · 적용 · 결과). 열 둘: 이메일 · 이수일(`YYYY-MM-DD` · `YYYY/MM/DD`). 예시 CSV 다운로드. 이메일로 사람을 찾는다. 건수 줄 "이수 · 미등록 · 오류"(오류가 1 이상일 때만 주황 — 임직원 가져오기와 같다) — 미등록은 사람을 못 찾은 줄(적용하지 않음), 오류는 날짜 형식 · 미래 날짜 · 빈 칸 · 퇴사자. 이미 있는 (사람, 이수일) 줄은 이수에 세되 새 줄을 만들지 않는다. 묶음 · 이력 · 되돌리기 없음, 적용 때 같은 파일로 다시 판정(지문이 다르면 새 미리보기) |
-| 자동 수집 | 13-290 · 리뷰 R-244 가 같은 표를 채운다 |
+| 자동 수집 | (13-290 · 리뷰 R-244) **기능 "보안 교육 · 서약 자동 수집"**(보안과 심사 묶음, 처음 설치 때 끔 — 37)이 켜져 있고 설치처 `.env` 에 공급자가 있을 때만. 교육 `TRAINING_PROVIDER=xapi`(LRS 주소 `XAPI_LRS_URL` · 자격 `XAPI_LRS_KEY` · `XAPI_LRS_SECRET` · 과정 식별자 `XAPI_COURSE_ID`), 서약 `PLEDGE_PROVIDER=docusign`(`DOCUSIGN_AUTH_HOST` · `DOCUSIGN_INTEGRATION_KEY` · `DOCUSIGN_USER_ID` · `DOCUSIGN_ACCOUNT_ID` · `DOCUSIGN_PRIVATE_KEY` · 봉투 제목 글자 `DOCUSIGN_PLEDGE_SUBJECT`). 비우면 그 종류는 수집하지 않고 화면도 지금 그대로 |
+| 수집 · 교육 | 작업 `training-sync` 매일 05:40. xAPI statements 조회(`verb` = `completed` · `passed` 각각, `activity` = 과정 식별자, `since` = 365일 전)를 쪽마다(`more`, LRS 주소와 같은 출처만 따름) 받는다. 행위자 `mbox`(`mailto:`) 의 이메일과 `timestamp` 의 한국 날짜만 쓴다 — 점수 · 응답 내용은 버린다. 이메일이 없는 행위자(계정 꼴)는 받은 수에만 센다 |
+| 수집 · 서약 | 같은 작업. Docusign JWT 자격으로 토큰 → `userinfo` 에서 계정의 `base_uri`(`https://…docusign.net` 만) → 봉투 목록(`status=completed` · `from_date` = 365일 전 · `include=recipients`, 쪽마다 100). 제목에 `DOCUSIGN_PLEDGE_SUBJECT` 가 들어간 봉투의 서명자마다 이메일 · 서명 시각의 한국 날짜, 새 줄이면 서명본(`documents/combined`, 10MB 까지)을 받는다. 같은 (공급자, 봉투 `:` 서명자) 줄은 한 번만 |
+| 맞춤 · 저장 | 이메일(대소문자 무시)로 사람을 찾는다. 퇴사자는 맞춘 수에만 세고 넣지 않는다. 이미 있는 (사람, 이수일) 교육 줄은 그대로 둔다. 종류마다 한 트랜잭션에 줄 넣기 · 변경 이력(`TRAINING_SYNC` · `PLEDGE_SYNC`, 수행자 "자동 수집", 건수만 — 이메일 없음) · 실행 기록(`training_sync_run`) · 원장에 없는 이메일 목록(`training_sync_unknown`)을 쓴다(절대 규칙 6). 서명본 파일은 트랜잭션 앞에 저장하고, 트랜잭션이 실패하면 지운다 |
+| 실패 | 그 종류의 실행 기록에 까닭 코드(`CONFIG` · `AUTH` · `HTTP` · `NETWORK` · `PARSE`)만 남기고 운영 경보 한 줄. 자격 · 응답 본문 · 주소를 로그 · 화면 · 오류 메시지에 남기지 않는다(절대 규칙 9). 리디렉션을 따르지 않는다 |
+| 출처 표시 | 화면에 따로 두지 않고 값의 title 에만 — 서약일 "자동 수집 · Docusign · 12/19 05:40" · "첨부 · 서약서.pdf", 교육 이수일 "자동 수집 · xAPI · 12/19 05:40" · "가져오기 · 12/01". 가장 늦은 서약 줄이 자동 수집이면 "정보 수정" 의 보안 서약 줄은 입력 칸 대신 그 값의 글자다(13-290 ③) |
+| 외부 연동 줄 | 일반 설정 › 외부 연동(최고 관리자, 기능이 켜졌을 때만)에 "보안 교육 이수" · "보안 서약" 두 줄 — 13-278 줄 꼴(제품 · 마지막 수집 · "수집 실패 · n일" 2일 넘으면 주황 · 공급자가 없으면 "연동 안 됨"). 마지막 성공 실행에 원장에 없는 이메일이 있으면 보조 글 "원장에 없는 이메일 n"(숫자만 주황) — 누르면 창 표(가린 이메일 · 처음 보인 날 · 건수, 원문은 이메일 칸 title). 오늘 할 일 원은 두지 않는다 |
+| 로그 점검 | 처음 보인 지 30일이 넘은 원장에 없는 이메일(두 종류 합)이 있으면 정기 점검 "로그 점검" 줄 상태 뒤에 "원장에 없는 이메일 n"(숫자만 주황, 13-249). 기능이 꺼져 있으면 그리지 않는다 |
 | 배정 | 자산 배정 창(자산 상세 · 자산 목록 일괄 지정 칸 둘 다)에서 고른 받는 사람에게 서약 줄이 없으면 받는 사람 칸 아래(일괄 지정은 칸 옆) 주황 한 줄 "보안 서약 기록이 없는 사람입니다". 배정은 막지 않음 |
 | 목록 | 필터 줄에 "보안" 선택 칸 하나 — 서약 없음 · 올해 교육 미이수(`?security=pledge` · `?security=training`). 퇴사자는 두 값 모두에서 빠진다 |
 | 정기 점검 | `TRAINING_REVIEW`("교육 이수 확인", 연 1회). 가져오기를 적용하면 같은 트랜잭션에서 올해(`YYYY`) 줄이 비어 있을 때만 완료 기록을 남긴다 — 결과 `OK`, 점검자 = 가져온 사람, `counts` 에 그 시점 재직자의 올해 이수 · 미이수 수. 정기 점검 탭에서 직접 완료해도 같은 건수를 남긴다(26절). 지난해 줄은 올해 명단으로 채우지 않는다 — 지난해가 비어 있으면 탭은 그 줄을 기한 지남으로 계속 보인다 |

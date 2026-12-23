@@ -92,6 +92,9 @@ const TABLE_OWNER: Record<string, string> = {
   // 보안 서약 · 교육 이수(리뷰 R-238)
   securityPledge: 'directory',
   trainingCompletion: 'directory',
+  // 보안 교육 · 서약 자동 수집 실행 기록 · 원장에 없는 이메일(리뷰 R-244)
+  trainingSyncRun: 'directory',
+  trainingSyncUnknown: 'directory',
   // 근무지(리뷰 R-195) — 사람 머리의 칸이 고르는 목록
   workLocation: 'directory',
   asset: 'lifecycle',

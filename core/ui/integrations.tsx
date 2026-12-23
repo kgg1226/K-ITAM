@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { EndpointIntegrationDto } from '@/core/app/endpoint/read'
 import type { CloudIntegrationDto } from '@/core/app/cloud/read'
 import { CLOUD_ACTIONS, type CloudCredentialView } from '@/core/app/cloud/credential'
@@ -28,7 +29,7 @@ function SubPart({ label, at, failed, denied }: { label: string; at: string | nu
  * 셋째 줄 "원격 접속 기록 · 가져오기로 넣음 · 마지막 yyyy/mm/dd"(리뷰 R-235)는 접속 위치를 켰을 때만, 기록이 없으면 "가져온 기록 없음" 무채색.
  * 설정은 서버 `.env` 라 화면에서 바꾸는 칸이 없다. 둘째 줄 "클라우드 · AWS · 마지막 대조 시각"(13-280 ④ · 리뷰 R-233)은 같은 꼴 — 실패 "대조 실패 · n일".
  */
-export function Integrations({ endpoint, cloud, credential = null, bill = null, unlinked = 0, remote }: {
+export function Integrations({ endpoint, cloud, credential = null, bill = null, unlinked = 0, remote, extra = null }: {
   endpoint: EndpointIntegrationDto
   cloud: CloudIntegrationDto
   /** "AWS 읽기 연결" 자격 표시(13-342 · 리뷰 R-288) — 인스턴스 역할 · 접근 키 ····AB12(저장한 사람 이름은 화면이 바꿔 넣음) · 키 없음 */
@@ -39,6 +40,8 @@ export function Integrations({ endpoint, cloud, credential = null, bill = null, 
   unlinked?: number
   /** 셋째 줄 "원격 접속 기록"(리뷰 R-235) — 접속 위치를 켰을 때만. 가져오기로만 넣으므로 마지막으로 넣은 날 */
   remote: { lastImportedAt: string | null } | null
+  /** 카드 끝에 끼울 모듈의 줄 — 보안 교육 이수 · 서약 자동 수집(리뷰 R-244). 모듈 조각이라 화면(설정 페이지)이 받아 넘긴다 */
+  extra?: ReactNode
 }) {
   return (
     <div className="settings__card" id="integrations">
@@ -113,6 +116,7 @@ export function Integrations({ endpoint, cloud, credential = null, bill = null, 
           </div>
         </div>
       )}
+      {extra}
     </div>
   )
 }

@@ -39,11 +39,11 @@ async function seed() {
 describe('보안 서약', () => {
   it('기록 · 머리 값 · 서약서 다운로드 — 다른 사람 주소로는 없는 것과 같다', async () => {
     const { a, b } = await seed()
-    expect((await getPersonDetail(admin, a.id)).security).toEqual({ pledge: null, trainedOn: null, trainedThisYear: false })
+    expect((await getPersonDetail(admin, a.id)).security).toEqual({ pledge: null, trainedOn: null, trainedOrigin: null, trainedThisYear: false })
     await recordPledge(admin, { personId: a.id, signedOn: lastYear })
     const { id } = await recordPledge(admin, { personId: a.id, signedOn: thisYear, file: { name: 'C:\\scan\\서약서.pdf', bytes: pdf } })
     const d = await getPersonDetail(admin, a.id)
-    expect(d.security?.pledge).toEqual({ id, day: thisYear, hasFile: true })
+    expect(d.security?.pledge).toEqual({ id, day: thisYear, hasFile: true, origin: { source: 'MANUAL', provider: null, at: expect.any(String), filename: '서약서.pdf' } })
     // 지난 줄은 남는다(새 줄만 쌓인다)
     expect(await prisma.securityPledge.count({ where: { personId: a.id } })).toBe(2)
     const f = await getPledgeFile(admin, a.id, id)

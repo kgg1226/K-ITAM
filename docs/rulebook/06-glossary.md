@@ -386,6 +386,8 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `PERSON_DISPOSE` | 폐기 | 파기 |
 | `PERSON_PLEDGE` | 생성 | 보안 서약 |
 | `TRAINING_IMPORT` | 생성 | 교육 이수 가져오기 |
+| `TRAINING_SYNC` | 생성 | 교육 이수 자동 수집 |
+| `PLEDGE_SYNC` | 생성 | 보안 서약 자동 수집 |
 | `PLAN_CREATE` | 생성 | — |
 | `PLAN_UPDATE` | 수정 | — |
 | `PLAN_DELETE` | 삭제 | — |
@@ -468,6 +470,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `periodic_check` | 정기 점검 |
 | `access_location` | 접속 위치 |
 | `training_completion` | 교육 이수 |
+| `security_pledge` | 보안 서약 |
 | `work_location` | 근무지 |
 | `network_map_version` | 네트워크 구성도 |
 | `notification_log` | 알림 이력 |
@@ -774,6 +777,13 @@ enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **�
 | `IncidentKind` | `LEAK` | 유출 의심 | 정보가 밖으로 나갔을 수 있다 |
 | `IncidentKind` | `CARRY` | 무단 반출 | 승인 없이 기기를 밖으로 가져갔다 |
 | `IncidentKind` | `OTHER` | 기타 | 그 밖의 보안 사고 — 한 조치를 사유에 적는다 |
+| `PersonRecordSource` | `MANUAL` | — | 보안 서약 줄을 "정보 수정" 에서 사람이 넣었다(13-284) |
+| `PersonRecordSource` | `IMPORT` | — | 교육 이수 줄을 CSV 가져오기로 넣었다(03-flows 34) |
+| `PersonRecordSource` | `SYNC` | — | 교육 플랫폼 · 전자서명 서비스에서 예약 작업이 받아 넣었다(13-290 · 리뷰 R-244). 화면 말로 따로 두지 않고 날짜 `title` 에만 "자동 수집 · 공급자 · 시각" |
+| `TrainingSyncKind` | `TRAINING` | 보안 교육 이수 | 자동 수집의 교육 이수 쪽이다 |
+| `TrainingSyncKind` | `PLEDGE` | 보안 서약 | 자동 수집의 보안 서약 쪽이다 |
+| `TrainingSyncProvider` | `XAPI` | xAPI | 교육 이수를 xAPI LRS 에서 받는다 |
+| `TrainingSyncProvider` | `DOCUSIGN` | Docusign | 보안 서약을 Docusign 완료 봉투에서 받는다 |
 | `CiaSource` | `INHERITED` | 직무에서 물려받음 | 등급을 사용자의 직무에서 받았다 |
 | `CiaSource` | `MANUAL` | 직접 지정 | 등급을 사람이 손으로 정했다 |
 | `LoginResult` | `SUCCESS` | 성공 | 로그인했다 |

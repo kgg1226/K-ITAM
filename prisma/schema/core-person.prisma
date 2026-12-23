@@ -117,11 +117,17 @@ model SecurityPledge {
   fileKey   String?  @map("file_key")
   filename  String?
   size      Int?
+  /// 출처 — 정보 수정 · 자동 수집(13-290 · 리뷰 R-244). 화면은 서약일의 title 에만
+  source     PersonRecordSource    @default(MANUAL)
+  /// 자동 수집 줄만 — 공급자와 공급자 쪽 식별자(봉투 id:서명자 id). 같은 서명을 두 번 넣지 않는다
+  provider   TrainingSyncProvider?
+  externalId String?               @map("external_id") @db.VarChar(80)
   createdBy String   @map("created_by")
   createdAt DateTime @default(now()) @map("created_at")
 
   person Person @relation(fields: [personId], references: [id], onDelete: Restrict)
 
+  @@unique([provider, externalId])
   @@index([personId])
   @@map("security_pledge")
 }
@@ -133,6 +139,9 @@ model TrainingCompletion {
   personId    String   @map("person_id") @db.Uuid
   /// 이수일(한국 날짜)
   completedOn DateTime @map("completed_on") @db.Date
+  /// 출처 — 가져오기 · 자동 수집(13-290 · 리뷰 R-244). 같은 (사람, 이수일) 줄이 이미 있으면 먼저 넣은 출처가 남는다
+  source      PersonRecordSource    @default(IMPORT)
+  provider    TrainingSyncProvider?
   createdBy   String   @map("created_by")
   createdAt   DateTime @default(now()) @map("created_at")
 
@@ -141,4 +150,54 @@ model TrainingCompletion {
   @@unique([personId, completedOn])
   @@index([completedOn])
   @@map("training_completion")
+}
+
+/// 서약 · 이수 줄의 출처(02-data-model `security_pledge.source` · `training_completion.source`, 13-290 · 리뷰 R-244)
+enum PersonRecordSource {
+  MANUAL
+  IMPORT
+  SYNC
+}
+
+/// 자동 수집의 종류 — 보안 교육 이수 · 보안 서약(13-290 · 리뷰 R-244)
+enum TrainingSyncKind {
+  TRAINING
+  PLEDGE
+}
+
+/// 자동 수집 공급자 — 교육 xAPI(LRS) · 서약 Docusign(13-290 ①). 공급자가 늘면 값을 더한다
+enum TrainingSyncProvider {
+  XAPI
+  DOCUSIGN
+}
+
+/// 보안 교육 이수 · 서약 자동 수집 실행(02-data-model `training_sync_run`, 03-flows 34 · 리뷰 R-244). directory 의 표.
+/// 건수 · 까닭 코드만 — 이메일 · 응답 · 자격을 적지 않는다(절대 규칙 9). 1년 뒤 지운다.
+model TrainingSyncRun {
+  id         String               @id @default(uuid()) @db.Uuid
+  kind       TrainingSyncKind
+  provider   TrainingSyncProvider
+  startedAt  DateTime             @map("started_at")
+  ok         Boolean
+  received   Int                  @default(0)
+  matched    Int                  @default(0)
+  added      Int                  @default(0)
+  unknown    Int                  @default(0)
+  failReason String?              @map("fail_reason") @db.VarChar(16)
+
+  @@index([kind, startedAt])
+  @@map("training_sync_run")
+}
+
+/// 자동 수집에서 원장에 없는 이메일(02-data-model `training_sync_unknown`, 13-290 ④ · 리뷰 R-244). directory 의 표.
+/// 수집이 성공할 때마다 그 종류의 목록을 다시 쓴다 — 다시 보인 이메일은 처음 보인 시각을 두고, 보이지 않은 이메일은 지운다.
+model TrainingSyncUnknown {
+  id          String           @id @default(uuid()) @db.Uuid
+  kind        TrainingSyncKind
+  email       String           @db.VarChar(320)
+  firstSeenAt DateTime         @map("first_seen_at")
+  count       Int
+
+  @@unique([kind, email])
+  @@map("training_sync_unknown")
 }

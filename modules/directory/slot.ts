@@ -21,7 +21,24 @@ export const slot: Slot = {
   panels: [{ place: 'dashboard.today', order: 35, can: canManageDirectory, load: () => import('./pages/today-external') }],
   // 정기 점검 "교육 이수 확인" 완료 때 함께 남길 건수(04-architecture `checkCounts`, 03-flows 34 · 리뷰 R-238)
   checkCounts: { TRAINING_REVIEW: async () => (await import('./hooks')).trainingReviewCounts },
+  // 정기 점검 "로그 점검" 줄 덧붙임 — 30일 넘은 원장에 없는 이메일(04-architecture `checkNotes`, 13-290 ④ · 리뷰 R-244). 기능 "보안 교육 · 서약 자동 수집"
+  checkNotes: { LOG_REVIEW: async () => (await import('./service')).countStaleUnknownEmails },
   jobs: [
+    {
+      // 매일 05:40 — 교육 플랫폼 · 전자서명 서비스에서 이수 · 서약 기록을 받는다(03-flows 34 · 13-290 · R-244). 공급자가 없으면 아무것도 하지 않는다
+      name: 'training-sync',
+      feature: 'training-sync',
+      cron: '40 5 * * *',
+      run: async () => (await import('./service')).runTrainingSync(),
+    },
+    {
+      // 매일 02:00 — 자동 수집 실행 기록 1년(05-operations "보관 기간 정리 작업"). 기능이 꺼져 있어도 돈다(13-345)
+      name: 'training-sync-run-cleanup',
+      feature: 'training-sync',
+      purge: true,
+      cron: '0 2 * * *',
+      run: async () => (await import('./service')).runTrainingSyncCleanup(),
+    },
     {
       // person.retainUntil 경과 — 지우지 않고 알린다(05-operations "보관 기간 정리 작업").
       name: 'person-retention-remind',

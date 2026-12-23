@@ -19,7 +19,10 @@ import { actorNameLabeler } from '@/core/app/account/names'
 import { writeChangeLog } from '@/core/app/record/change-log'
 import { latestOsUpdateFor, type OsUpdateRow } from '@/core/app/record/os-update'
 import { featureOnSince } from '@/core/app/settings/features'
-import { TARGETED_CHECKS, checksWithoutTarget, runCheckCounts, type CheckCounts, type CountedCheck, type TargetedCheck } from '@/core/slots'
+import {
+  NOTED_CHECKS, TARGETED_CHECKS, checkNotesOf, checksWithoutTarget, runCheckCounts,
+  type CheckCounts, type CheckNotes, type CountedCheck, type NotedCheck, type TargetedCheck,
+} from '@/core/slots'
 
 /** 정기 점검 줄 하나 — 화면으로 보내는 값(절대 규칙 2). 메모는 싣지 않는다 — 변경 이력 · 내보내기에 남는다 */
 export type PeriodicCheckRowDto = {
@@ -34,6 +37,8 @@ export type PeriodicCheckRowDto = {
   done: { day: string; checker: string; result: CheckResult } | null
   /** 완료 때 함께 남긴 건수 — 계정 검토(13-259) · 교육 이수 확인(13-284) · 도입 소프트웨어 재검토(13-285). 그 밖의 업무 · 미완료는 null. 모양은 `task` 로 가른다 */
   counts: CheckCounts[CountedCheck] | null
+  /** 상태 뒤에 붙이는 지금의 건수(04-architecture `checkNotes`, 13-290 ④ · 리뷰 R-244) — 로그 점검의 "원장에 없는 이메일 n". 건 모듈이 없거나 0 이면 null */
+  note: CheckNotes[NotedCheck] | null
   /**
    * 서버 OS 업데이트 줄(13-312 · 리뷰 R-264)만 — 그 대상 기간의 가장 늦은 적용 기록(03-flows 26 "서버 OS 업데이트 줄").
    * 이 줄인데 null 이면 화면이 주황 "적용 기록 없음" 을 그린다. 다른 업무는 늘 null
@@ -143,6 +148,17 @@ export async function recordCheckTargets(now: Date = new Date()): Promise<{ abse
   return { absent: none.length }
 }
 
+/** 볼 수 있는 업무 가운데 건수를 붙이는 업무(`NOTED_CHECKS`)의 지금 건수 — 모듈이 판정한다(core 는 모듈을 모른다) */
+async function notesOf(ctx: Ctx, tasks: readonly CheckTask[]): Promise<Map<CheckTask, CheckNotes[NotedCheck]>> {
+  const asked = NOTED_CHECKS.filter((t) => tasks.includes(t))
+  const out = new Map<CheckTask, CheckNotes[NotedCheck]>()
+  await Promise.all(asked.map(async (task) => {
+    const n = await checkNotesOf(ctx, task)
+    if (n) out.set(task, n)
+  }))
+  return out
+}
+
 /** 정기 점검 탭(screens "정기 점검") — 볼 수 있는 업무마다 오늘의 줄 하나 */
 export async function listPeriodicChecks(ctx: Ctx, now: Date = new Date()): Promise<PeriodicChecksDto> {
   const tasks = visibleTasks(ctx)
@@ -157,6 +173,7 @@ export async function listPeriodicChecks(ctx: Ctx, now: Date = new Date()): Prom
   const none = await checksWithoutTarget(tasks)
   // 대상이 이번 기간 안에 생겼으면 다음 기간부터(13-346 ③) — 매일 작업이 남긴 "마지막으로 없다고 본 시각"
   const absent = await lastAbsentOf(tasks)
+  const notes = await notesOf(ctx, tasks)
   const noTarget: PeriodicChecksDto['noTarget'] = []
   const rows = tasks.flatMap((task): PeriodicCheckRowDto[] => {
     const cycle = checkCycleOf(task, media)
@@ -181,6 +198,7 @@ export async function listPeriodicChecks(ctx: Ctx, now: Date = new Date()): Prom
       task, cycle, period: target.period, periodLabel: periodLabel(target.period), deadline: target.deadline, overdue: target.overdue,
       done: hit ? { day: kstToday(hit.at), checker: name(hit.by), result: hit.result } : null,
       counts: hit ? countsOf(task, hit.counts) : null,
+      note: notes.get(task) ?? null,
       osUpdate: os ? { from: os.from, to: os.to, ok: os.result === 'OK' } : null,
     }]
   })

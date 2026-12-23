@@ -18,6 +18,7 @@ import { daysRemainText } from '@/core/domain/day'
 import { assetListHref, jobRoleHref, orgHref, peopleHref, personHref, softwareListHref } from '@/core/ui/links'
 import { managedByOf } from '@/core/slots'
 import { showDate } from '@/core/ui/date'
+import { originTitle } from './origin'
 
 /** 관리 책임자 자산 목록의 상태 — 폐기를 뺀 넷(맡은 자산 수가 폐기를 빼고 세므로 목록 건수를 맞춘다) */
 const MANAGED_ASSET_STATUSES = ['IN_USE', 'IN_STOCK', 'WIPE_REQUIRED', 'REPAIR'] as const
@@ -152,13 +153,13 @@ export default async function PersonDetailPage(props: {
                     {ko.pledgeLabel}{' '}
                     {p.security.pledge
                       ? p.security.pledge.hasFile
-                        ? <a href={`/api/directory/people/${p.id}/pledges/${p.security.pledge.id}`} title={ko.pledgeFileTitle(showDate(p.security.pledge.day))}>{showDate(p.security.pledge.day)}</a>
-                        : showDate(p.security.pledge.day)
+                        ? <a href={`/api/directory/people/${p.id}/pledges/${p.security.pledge.id}`} title={originTitle(p.security.pledge.origin) ?? ko.pledgeFileTitle(showDate(p.security.pledge.day))}>{showDate(p.security.pledge.day)}</a>
+                        : <span title={originTitle(p.security.pledge.origin)}>{showDate(p.security.pledge.day)}</span>
                       : <span className="person__warn">{ko.pledgeNone}</span>}
                   </span>
                   <span className="person__sec">
                     {ko.trainingLabel}
-                    {p.security.trainedOn && <> {showDate(p.security.trainedOn)}</>}
+                    {p.security.trainedOn && <> <span title={originTitle(p.security.trainedOrigin)}>{showDate(p.security.trainedOn)}</span></>}
                     {!p.security.trainedThisYear && <> <span className="person__warn">{ko.trainingMissing}</span></>}
                   </span>
                 </>

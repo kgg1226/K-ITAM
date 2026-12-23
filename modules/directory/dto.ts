@@ -145,7 +145,12 @@ export type PersonDetailDto = {
    * 보안 서약 · 교육(03-flows 34, 13-284 · 리뷰 R-238) — `directory` 수정일 때만 칸이 있다. 서약은 서약일이 가장 늦은 줄(없으면 null),
    * 교육은 이수일이 가장 늦은 날(없으면 null)과 올해 이수 여부
    */
-  security?: { pledge: { id: string; day: string; hasFile: boolean } | null; trainedOn: string | null; trainedThisYear: boolean }
+  security?: {
+    pledge: { id: string; day: string; hasFile: boolean; origin: RecordOriginDto } | null
+    trainedOn: string | null
+    trainedOrigin: RecordOriginDto | null
+    trainedThisYear: boolean
+  }
 }
 
 /**
@@ -174,3 +179,25 @@ export type TrainingImportPreviewDto = {
 export type TrainingImportApplyDto =
   | { applied: true; counts: TrainingImportPreviewDto['counts']; checked: boolean }
   | { applied: false; preview: TrainingImportPreviewDto }
+
+/** 서약 · 이수 줄의 출처(03-flows 34 "출처 표시", 13-290 ③) — 화면은 날짜의 title 에만 쓴다 */
+export type RecordOriginDto = {
+  source: 'MANUAL' | 'IMPORT' | 'SYNC'
+  provider: 'XAPI' | 'DOCUSIGN' | null
+  /** 기록한 시각(ISO) */
+  at: string
+  /** 첨부 파일 이름(직접 기록에서 첨부했을 때만) */
+  filename: string | null
+}
+
+/** 일반 설정 › 외부 연동 "보안 교육 이수" · "보안 서약" 줄(03-flows 34 "외부 연동 줄", 13-290 ① · ④ · ⑤) */
+export type TrainingSyncLineDto =
+  | { kind: 'TRAINING' | 'PLEDGE'; state: 'NONE' }
+  | { kind: 'TRAINING' | 'PLEDGE'; state: 'NO_RUN'; provider: 'XAPI' | 'DOCUSIGN' }
+  | {
+    kind: 'TRAINING' | 'PLEDGE'; state: 'OK' | 'FAILING'; provider: 'XAPI' | 'DOCUSIGN'; lastOkAt: string | null
+    /** 실패가 이어진 날수 — FAILING 일 때만 의미가 있다. 2일 넘으면 주황 */
+    days: number; warn: boolean
+    /** 마지막 성공 실행의 원장에 없는 이메일 — 창 표. 이메일은 최고 관리자(이 줄을 보는 사람)에게만 원문(title) */
+    unknown: { email: string; masked: string; firstSeenDay: string; count: number }[]
+  }
