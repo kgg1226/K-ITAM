@@ -304,3 +304,16 @@ export type ClassAssetsDto = {
   /** "자산 목록에서 보기" 가 넘길 말단 분류 id */
   leafIds: string[]
 }
+
+/** 위치별 대수(03-flows 26 "설치 위치 목록", 리뷰 R-268) — 폐기 제외, 이름 순. `protectedZone` 이 null 이면 "확인 필요" */
+export type InstallLocationCounts = {
+  locations: { id: string; name: string; protectedZone: boolean | null; count: number }[]
+  unassigned: number
+}
+
+/** 설정 "설치 위치" 목록 */
+export type InstallLocationListDto = {
+  rows: { id: string; version: number; name: string; protectedZone: boolean | null; count: number }[]
+  unassigned: number
+  canManage: boolean
+}

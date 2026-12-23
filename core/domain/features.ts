@@ -59,6 +59,8 @@ export const FEATURES = [
   { id: 'recovery-plan', group: 'AUDIT', uses: [], pages: [], apis: [/^\/api\/lifecycle\/assets\/[^/]+\/recovery(\/tests)?$/] },
   // 보안시스템(13-314 · 리뷰 R-266) — 분류 화면 "보안시스템" 체크 · 분기 정책 검토 줄. 주소가 따로 없다
   { id: 'security-systems', group: 'AUDIT', uses: [], pages: [], apis: [] },
+  // 설치 위치 현행화(13-316 · 리뷰 R-268) — 정기 점검 연 1회 줄만. 설치 위치 목록 · 필터는 기본(13-339 · focus-survey)
+  { id: 'location-review', group: 'AUDIT', uses: [], pages: [], apis: [] },
 ] as const satisfies readonly Def[]
 
 export type FeatureId = (typeof FEATURES)[number]['id']

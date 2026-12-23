@@ -236,3 +236,25 @@ export async function listSecuritySystemClassIdsIn(db: Pick<Prisma.TransactionCl
     return false
   }).map((r) => r.id)
 }
+
+/**
+ * 속성 `key` 를 가진 분류 — 위 분류에 정의된 속성은 아래 분류가 물려받는다(03-flows 23). 설치 위치의 "위치 미지정"
+ * (03-flows 26 "설치 위치 목록", 03-decisions 13-316 · 리뷰 R-268)이 그 속성을 가진 분류의 자산만 세려고 쓴다.
+ * **받은 `db` 로만 읽는다** — 정기 점검 완료 때 같은 트랜잭션에서 다시 센다.
+ */
+export async function listClassIdsWithAttrIn(
+  key: string, db: Pick<Prisma.TransactionClient, 'classification' | 'attrDef'> = prisma,
+): Promise<string[]> {
+  const [rows, defs] = await Promise.all([
+    db.classification.findMany({ select: { id: true, parentId: true } }),
+    db.attrDef.findMany({ where: { key }, select: { classId: true } }),
+  ])
+  const owners = new Set(defs.map((d) => d.classId))
+  const byId = new Map(rows.map((r) => [r.id, r]))
+  return rows.filter((r) => {
+    for (let cur: typeof r | undefined = r, n = 0; cur && n <= MAX_DEPTH; cur = cur.parentId ? byId.get(cur.parentId) : undefined, n++) {
+      if (owners.has(cur.id)) return true
+    }
+    return false
+  }).map((r) => r.id)
+}

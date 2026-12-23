@@ -61,6 +61,8 @@ export const assetNewHref = (locale: string) => at(locale, '/assets/new')
 
 /** 자산 목록이 받는 거르기 조건(`modules/lifecycle/pages/asset-list.tsx` 의 질의 이름 그대로) */
 export type AssetListQuery = {
+  /** 설치 위치(03-flows 26 · 리뷰 R-268) — 위치 id 또는 `none`(위치 미지정) */
+  location?: string
   holderId?: string | readonly string[]
   orgId?: string | readonly string[]
   classId?: string | readonly string[]
@@ -158,6 +160,8 @@ export const orgHref = (locale: string, orgId?: string | null) => at(locale, '/s
 export const jobRoleHref = (locale: string, roleId?: string | null, anchor?: string) =>
   at(locale, '/settings/job-roles', { role: roleId }, anchor)
 /** 분류 화면 — `classId` 를 주면 그 분류가 골라진 채 */
+/** 설정 "설치 위치"(03-flows 26 · 13-316 · 리뷰 R-268) */
+export const locationsHref = (locale: string, q: { new?: '1'; edit?: string } = {}) => at(locale, '/settings/locations', q)
 export const classHref = (locale: string, classId?: string | null) => at(locale, '/settings/classification', { class: classId })
 /** 속성 정의 — 분류를 고른 채(`classId`), 줄 하나의 수정 칸을 연 채(`edit`, 리뷰 R-43), 속성 추가 칸을 연 채(`new: '1'`, 13-119 · 리뷰 R-47) */
 export const attrDefsHref = (locale: string, q: { classId?: string | null; edit?: string | null; new?: '1' } = {}) =>

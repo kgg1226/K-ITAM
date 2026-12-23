@@ -103,6 +103,7 @@ const TABLE_OWNER: Record<string, string> = {
   trainingSyncUnknown: 'directory',
   // 근무지(리뷰 R-195) — 사람 머리의 칸이 고르는 목록
   workLocation: 'directory',
+  installLocation: 'lifecycle',
   asset: 'lifecycle',
   assetEvent: 'lifecycle',
   attachment: 'lifecycle',

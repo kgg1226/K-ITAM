@@ -256,7 +256,7 @@ export const ASSET_BUTTONS: readonly AssetButton[] = ['IN_USE', 'IN_STOCK', 'WIP
 /** 자산 목록 주소의 거르기 이름 — 쪽 번호(`page`) · 쪽 크기(`size`)는 거르기가 아니라 없다. 이 밖의 이름은 버린다 */
 export const ASSET_QUERY_KEYS = [
   'classId', 'status', 'statusOp', 'opStatus', 'holderId', 'orgId', 'warranty', 'eol', 'auditUnchecked', 'managerLeft', 'managerId',
-  'attrEmpty', 'q', 'media', 'carry', 'security', 'cloud', 'domain', 'recovery', 'mark',
+  'attrEmpty', 'q', 'media', 'carry', 'security', 'cloud', 'domain', 'recovery', 'mark', 'location',
 ] as const
 export type AssetQuery = Partial<Record<(typeof ASSET_QUERY_KEYS)[number], QueryValue>>
 
@@ -278,7 +278,12 @@ export type AssetQueryChoices<
   recovery?: boolean
   /** "표시" 선택 칸(03-flows 42 · R-271) — 기능 `public-servers` 가 켜졌고 그릴 때만(연동 있음 · 후보 · 확인 줄 있음). 아니면 질의를 무시한다 */
   mark?: boolean
+  /** "설치 위치" 선택 칸(03-flows 26 "설치 위치 목록" · R-268) — 목록이 하나라도 있을 때만. 비면 질의를 무시한다 */
+  locations?: { id: string; name: string }[]
 }
+
+/** 설치 위치 필터의 "위치 미지정" 값(03-flows 26 · R-268) — 설치 위치 속성이 있는 분류의 자산 중 값이 빈 것 */
+export const LOCATION_NONE = 'none'
 
 /** 표시 값(03-flows 42) — 외부 공개 · 공개 후보 */
 export const MARK_FILTERS = ['public', 'candidate'] as const
@@ -323,6 +328,10 @@ export function assetFilterOf(q: AssetQuery, c: AssetQueryChoices): AssetQueryFi
       recovery: c.recovery ? oneOf(q.recovery, RECOVERY_FILTERS) : undefined,
       // 표시(03-flows 42 · R-271) — 칸이 없으면(기능 꺼짐 · 그릴 것 없음) 무시한다
       mark: c.mark ? oneOf(q.mark, MARK_FILTERS) : undefined,
+      // 설치 위치(03-flows 26 · R-268) — 목록의 id 또는 `none`(위치 미지정). 목록이 비면 무시한다
+      location: c.locations?.length
+        ? (one(q.location) === LOCATION_NONE ? LOCATION_NONE : pickMany(q.location, c.locations.map((x) => x.id))[0])
+        : undefined,
     },
   }
 }
@@ -346,6 +355,7 @@ export function assetQueryOf(f: AssetQueryFilter): Record<string, string[]> {
     domain: x.domainFail ? ['fail'] : [],
     recovery: x.recovery ? [x.recovery] : [],
     mark: x.mark ? [x.mark] : [],
+    location: x.location ? [x.location] : [],
   }
   return Object.fromEntries(Object.entries(out).filter(([, v]) => v.length > 0))
 }
@@ -372,6 +382,11 @@ export function assetSentenceRows(
     { subject: ko.sentenceEol, labels: windowText(x.eol), op: 'or' },
     { labels: x.recovery ? [ko.recovery.filterValue[x.recovery]!] : [], op: 'or' },
     { labels: x.mark ? [x.mark === 'public' ? publicText.filterPublic : publicText.candidateFilter] : [], op: 'or' },
+    {
+      subject: ko.location.filter,
+      labels: x.location === LOCATION_NONE ? [ko.location.unassigned] : names(c.locations ?? [], (v) => v.name, x.location ? [x.location] : []),
+      op: 'or',
+    },
     { labels: x.auditUnchecked ? [ko.filterAudit] : [], op: 'or' },
     { labels: x.media ? [ko.filterMedia] : [], op: 'or' },
     { labels: x.carry ? [ko.filterCarry] : [], op: 'or' },

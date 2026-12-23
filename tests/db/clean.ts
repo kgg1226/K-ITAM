@@ -95,6 +95,7 @@ export async function cleanDb(): Promise<void> {
   await wipe('person', () => prisma.person.deleteMany())
   // 근무지(리뷰 R-195) — 사람이 물고 있어 사람 뒤에
   await wipe('workLocation', () => prisma.workLocation.deleteMany())
+  await wipe('installLocation', () => prisma.installLocation.deleteMany())
   await wipe('org', () => prisma.org.deleteMany())
   await wipe('jobRole', () => prisma.jobRole.deleteMany())
   // 분류 (층 0)

@@ -36,7 +36,7 @@ describe('사이드바 아홉 줄 · 묶음 메뉴의 탭(리뷰 R-50)', () => {
     const ctx = asSuper('arch-test')
     const want: Record<string, string[]> = {
       '/people': ['임직원', '조직도', '직무 및 보안 등급'],
-      '/settings/classification': ['분류', '속성 정의'],
+      '/settings/classification': ['분류', '속성 정의', '설치 위치'],
       '/settings/changes': ['변경 이력', '로그인 이력', '개인정보 접속기록', '접속 위치', '내보내기', '정기 점검'],
     }
     for (const [head, names] of Object.entries(want)) {
@@ -146,7 +146,7 @@ describe('탭 줄은 core 가 만든다 — 화면은 tabsOf 의 목록만 그�
 
   it('묶음 메뉴의 화면은 모두 자기 주소로 탭 줄을 부른다', () => {
     const members = allNavs().filter((n) => !n.group && navGroupOf(n.order))
-    expect(members.length).toBe(11)
+    expect(members.length).toBe(12)
     const bad: string[] = []
     for (const n of members) {
       const file = pageFileOf(n.href)
