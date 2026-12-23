@@ -46,6 +46,7 @@ export async function 동사명사(ctx: Ctx, input: Input): Promise<Dto> {
 | `move` | 분류를 다른 상위 아래로 옮김(`CLASS_MOVE`, 03-flows 20) — 상위와 하위 전체의 단계를 바꾼다. 이름 · 코드 수정(`update`)과 나눈다. 옮기기 전 미리보기는 `get`(`getClassMoveImpact`) |
 | `dispose` | 퇴사자 파기(`PERSON_DISPOSE`) — 보유기간이 지난 사람의 이름 · 이메일을 되돌릴 수 없게 가린다(2026-11-19, 03-flows 18). 지우는 것이 아니라 `delete` 가 아니다 |
 | `handle` · `reject` · `cancel` | 할당·해제 요청 처리(할당 · 해제는 `ACCOUNT_ASSIGN` · `ACCOUNT_RELEASE`) · 거절(`ACCOUNT_REQUEST_REJECT`) · 요청한 사람의 취소(`ACCOUNT_REQUEST_CANCEL`). 관리 책임 이관의 거절 · 최고 관리자의 지정 취소도 `reject` · `cancel` 이고, 이관 확인은 `confirm` 이다(`permission_change` `MANAGER` — 2026-11-24 단계 U-5, 03-flows 21) |
+| `link` | 클라우드 목록 대조의 연결 후보를 기존 자산에 잇기 — 자산 속성 `resource_id` 를 채움(03-flows 31 "연결" · 리뷰 R-265). 후보에서 빼기는 `dismiss` |
 
 새 동사가 필요하면 이 표에 먼저 적는다.
 

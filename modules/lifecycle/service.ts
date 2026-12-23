@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client'
 import { cloudBackupOfAsset } from '@/core/app/cloud/backup'
+import { cloudLinkFits, dismissCloudLink } from '@/core/app/cloud/link'
 import { ATTACHMENT_REJECTED, attachmentKind } from '@/core/domain/attachment-kind'
 import { prisma } from '@/core/infra/db'
 import { reposIn, unitOfWork } from '@/core/infra/prisma/asset-repo'
@@ -2168,6 +2169,46 @@ export async function registerCloudAssets(ctx: Ctx, input: { classId: string; re
     return n
   }, { timeout: 120_000 })
   return { created }
+}
+
+/**
+ * 클라우드 목록 대조 결과의 연결 후보 [연결](03-flows 31 "연결" · 03-decisions 13-313 · 리뷰 R-265) — 이미 등록한 자산의 속성 `resource_id` 를
+ * 자원 ID 로 채운다. 결과 화면을 볼 수 있고(자산 등록) 그 자산을 수정할 수 있는 사람만. 같은 트랜잭션에서 후보 조건을 다시 보고(그 사이
+ * 바뀌었으면 거절) 수정 이력(`FIELD_CHANGE`) 한 건을 남긴다(절대 규칙 6). 관리 책임자 자격으로 했으면 커밋 뒤 보고한다(수정과 같다)
+ */
+export async function linkCloudAsset(ctx: Ctx, input: { resourceId: string; assetId: string }): Promise<void> {
+  requireRegister(ctx)
+  const provider = cloudProviderOf(process.env.CLOUD_PROVIDER)
+  if (!provider) throw new NotFound()
+  const target = await requireWriteOf(ctx, input.assetId)
+  const byManager = asManager(ctx, target)
+  await prisma.$transaction(async (tx) => {
+    const { asset, event } = reposIn(tx)
+    const before = await asset.findById(input.assetId)
+    if (!before) throw new NotFound(input.assetId)
+    if (!(await cloudLinkFits(tx, provider, input.resourceId, input.assetId))) {
+      throw new Conflict(ko.cloudLinkStale)
+    }
+    const after = { ...before, attrs: { ...(before.attrs ?? {}), [RESOURCE_ID_KEY]: input.resourceId } }
+    await asset.save(after)
+    await event.append({
+      assetId: input.assetId, type: 'FIELD_CHANGE', before,
+      after: { ...after, version: before.version + 1, ...markOf(byManager, PATH_DETAIL) },
+      actorId: ctx.userId, source: 'ui',
+    })
+  })
+  if (byManager) {
+    await reportManagerAction(ctx, { id: target.id, label: labelOf(target), href: `/assets/${target.id}` }, '자산 정보를 수정했습니다', PATH_DETAIL)
+  }
+}
+
+/** 연결 후보 확인 창의 "다른 자원"(03-flows 31) — 그 짝을 다시 후보로 보이지 않는다. 결과 화면을 볼 수 있는 사람(자산 등록)만, 이력 없음 */
+export async function dismissCloudAssetLink(ctx: Ctx, input: { resourceId: string; assetId: string }): Promise<void> {
+  requireRegister(ctx)
+  if (!cloudProviderOf(process.env.CLOUD_PROVIDER)) throw new NotFound()
+  requireRead(ctx)
+  if (!(await prisma.asset.count({ where: { id: input.assetId } }))) throw new NotFound(input.assetId)
+  await dismissCloudLink(input.resourceId, input.assetId)
 }
 
 // ── 외부 공개 서버(03-flows 42 · 03-decisions 13-319 · 리뷰 R-271) ──────────────────────────────
