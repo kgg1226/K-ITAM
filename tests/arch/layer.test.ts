@@ -180,6 +180,7 @@ const CORE_TABLE: Record<string, string> = {
   cloudResource: '클라우드 자원 목록(02-data-model, 13-280 · 리뷰 R-233). core/app/cloud 가 매일 대조로 바꿔 쓰고 결과 화면 · 일괄 등록이 읽는다',
   cloudMissing: '목록에 없음 표시(13-280). 자산과 같은 자리 — core/app/cloud 가 쓰고 자산 목록 태그 · 거르기 · 상세 머리 · 오늘 할 일이 읽는다',
   cloudSyncRun: '클라우드 목록 대조 실행 기록(13-280). core/app/cloud 만 쓰고 결과 화면 머리 · 외부 연동 줄이 읽는다',
+  cloudLinkDismiss: '연결 후보에서 뺀 짝(03-flows 31 · 13-313 · 리뷰 R-265). 자산과 같은 자리 — core/app/cloud/link 만 읽고 쓰고, lifecycle 의 "다른 자원" 은 그 창구를 부른다',
   piAccessLog: '개인정보 접속기록(02-data-model, 03-flows 36 · 13-289 · 리뷰 R-243). 임직원 목록 · 상세(directory)와 즉시 내보내기(evidence)가 core/app/record/pi-access 로만 쓰고, 기록 묶음의 탭이 같은 창구로 읽는다',
   periodicCheckTarget: '정기 점검 대상 판정 기록(02-data-model, 13-346 · 리뷰 R-278). 매일 작업 check-targets 가 core/app/record/periodic-check 로만 쓰고, 정기 점검 줄이 같은 창구로 읽는다',
   periodicCheck: '정기 점검 기록(03-flows 26 · 리뷰 R-188). 업무가 로그인 이력 · 내보내기 · 실사에 걸쳐 core/app/record/periodic-check 만 읽고 쓴다(02-data-model — log_review 옆)',

@@ -387,4 +387,6 @@ export const ko = {
   bulkStatusHelp: '선택한 자산마다 따로 처리합니다. 그 처리를 할 수 없는 상태의 자산은 바꾸지 않고 사유를 보입니다. 폐기는 자산 상세에서 한 대씩 합니다.',
   bulkStatusDone: (label: string, ok: number) => `${label} — ${ok}대를 처리했습니다.`,
   bulkStatusFailed: (n: number) => `${n}대는 처리하지 못했습니다 — 선택한 채로 남겨 두었습니다.`,
+  // 클라우드 연결 후보(03-flows 31 · 리뷰 R-265)
+  cloudLinkStale: '그 사이 후보가 바뀌었습니다. 화면을 새로고침한 뒤 다시 확인하십시오.',
 } as const

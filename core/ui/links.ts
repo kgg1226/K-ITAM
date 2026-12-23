@@ -95,7 +95,8 @@ export type AssetListQuery = {
 /** 자산 목록 — 조건이 없으면 거르지 않은 목록 */
 export const assetListHref = (locale: string, q: AssetListQuery = {}) => at(locale, '/assets', q)
 /** 클라우드 목록 대조 결과(13-280 ④) — 자산 ⋯ */
-export const cloudCheckHref = (locale: string) => at(locale, '/assets/cloud', {})
+/** `link: '1'` 이면 표가 연결 후보 줄만(03-flows 31 "건수 줄" · 13-313 ③ · 리뷰 R-265) */
+export const cloudCheckHref = (locale: string, q: { link?: string } = {}) => at(locale, '/assets/cloud', q)
 
 // ── 소프트웨어 · 계약 · 계정 ──────────────────────────
 

@@ -65,6 +65,7 @@ model Asset {
   events           AssetEvent[]
   endpoint         EndpointStatus?
   cloudMissing     CloudMissing?
+  cloudLinkDismiss CloudLinkDismiss[]
   domainCheck      DomainCheck?
   recoveryPlan     RecoveryPlan?
   recoveryTests    RecoveryTest[]
@@ -234,6 +235,19 @@ model CloudMissing {
   asset Asset @relation(fields: [assetId], references: [id], onDelete: Cascade)
 
   @@map("cloud_missing")
+}
+
+/// 클라우드 목록 대조의 연결 후보에서 "다른 자원" 으로 뺀 짝(02-data-model, 03-flows 31 · 03-decisions 13-313 · 리뷰 R-265).
+/// 그 자산을 그 자원의 후보로 다시 보이지 않는다. 이력은 남기지 않는다 — 화면 표시만 바꾸는 값
+model CloudLinkDismiss {
+  resourceId String   @map("resource_id")
+  assetId    String   @map("asset_id") @db.Uuid
+  at         DateTime @default(now())
+
+  asset Asset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@id([resourceId, assetId])
+  @@map("cloud_link_dismiss")
 }
 
 /// 클라우드 자원의 마지막 백업(02-data-model, 03-flows 40 · 리뷰 R-291). 매일 `cloud-backup` 이 AWS Backup `ListProtectedResources` 로 바꿔 쓴다.

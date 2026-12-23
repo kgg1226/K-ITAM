@@ -5,7 +5,8 @@ import {
   canDeleteClassification, canManageClassification, canReadClassification,
 } from '@/core/domain/auth/policy'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
-import { writeChangeLog } from '@/core/app/record/change-log'
+import { writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
+import { cloudProviderOf } from '@/core/domain/cloud/parse'
 import {
   countAssetsInClass, countLiveAssetsByClass, listAssetAttrsInClasses, listAssetValuesInClasses,
 } from '@/core/app/asset/by-class'
@@ -599,6 +600,55 @@ export async function createAttrDefsFromTemplate(
     if (isUniqueViolation(e)) throw new Conflict('이미 있는 키가 있어 추가하지 못했습니다. 화면을 새로고침한 뒤 다시 선택하십시오.')
     throw e
   }
+}
+
+// ── 클라우드 분류의 자원 ID 속성(03-flows 31 "자원 ID 속성" · 03-decisions 13-313 ① · 리뷰 R-265) ─────────────
+
+/** 클라우드 템플릿의 표식 — 분류 자신의 속성에 이 둘이 함께 있으면 클라우드 템플릿을 적용한 분류로 본다(03-flows 23 표) */
+const CLOUD_TEMPLATE_MARK = ['provider', 'cloud_account'] as const
+const CLOUD_RESOURCE_ID = 'resource_id'
+
+/**
+ * 매일 작업 `cloud-attr`(05:50, 대조 앞). 클라우드를 연동한 설치처(`CLOUD_PROVIDER`)에서, 클라우드 템플릿을 적용한 분류 중 그 분류와 상위에
+ * `resource_id` 가 없는 분류에 자원 ID 속성을 맨 뒤 순서로 더한다. 분류마다 한 트랜잭션에 속성 · 변경 이력(`ATTR_CREATE`, 수행자 시스템)
+ * (절대 규칙 6). 공급자가 없으면 아무것도 하지 않는다
+ */
+export async function runCloudResourceIdAttr(): Promise<{ added: number }> {
+  if (!cloudProviderOf(process.env.CLOUD_PROVIDER)) return { added: 0 }
+  const tpl = ATTR_TEMPLATES.find((t) => t.name === '클라우드')?.attrs.find((a) => a.key === CLOUD_RESOURCE_ID)
+  if (!tpl) return { added: 0 }
+  const marked = await prisma.attrDef.groupBy({
+    by: ['classId'], where: { key: { in: [...CLOUD_TEMPLATE_MARK] } }, _count: { key: true },
+  })
+  let added = 0
+  for (const m of marked) {
+    if (m._count.key < CLOUD_TEMPLATE_MARK.length) continue
+    try {
+      const made = await prisma.$transaction(async (tx) => {
+        const { chain, existing } = await existingKeys(tx, m.classId)
+        if (CLOUD_RESOURCE_ID in existing) return false
+        const cls = chain.at(-1)!
+        const last = await tx.attrDef.findFirst({ where: { classId: cls.id }, orderBy: { order: 'desc' } })
+        const created = await tx.attrDef.create({
+          data: {
+            classId: cls.id, key: tpl.key, label: tpl.label, type: tpl.type, required: false,
+            options: Prisma.DbNull, order: (last?.order ?? -1) + 1,
+          },
+        })
+        await writeSystemChangeLog(tx, {
+          entity: 'attr_def', entityId: created.id,
+          type: 'ATTR_CREATE', label: `${cls.name} · ${created.label} (${created.key})`,
+          action: 'CREATE', after: { ...created, template: '클라우드' },
+        })
+        return true
+      })
+      if (made) added++
+    } catch (e) {
+      // 그 사이 사람이 같은 키를 더했다 — 다음 날 다시 본다
+      if (!isUniqueViolation(e)) throw e
+    }
+  }
+  return { added }
 }
 
 // ── 옮기기(03-flows 20, 03-decisions 6-3) ────────────────────────────

@@ -4575,7 +4575,17 @@ a.people-fig__chip[aria-current] { border-color: var(--a700); color: var(--a700)
 .cloud-check__table th:nth-child(3) { width: 14%; }
 .cloud-check__table th:nth-child(4) { width: 18%; }
 .cloud-check__pick { width: 40px; }
-.cloud-check__id { font-family: var(--mono); max-width: 22rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cloud-check__id { max-width: 22rem; }
+.cloud-check__rid { display: block; font-family: var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 연결 후보(13-313 · 리뷰 R-265) — 자원 ID 아래 둘째 줄 13px 회색, 자산번호만 고정폭. 행 끝 칸은 버튼 하나 */
+.cloud-check__link { display: block; margin-top: 2px; font-size: 13px; color: var(--tx3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cloud-check__link a { color: inherit; }
+.cloud-check__link .mono { font-family: var(--mono); }
+.cloud-check__table th.cloud-check__actcol, .cloud-check__actcol { width: 72px; text-align: right; }
+.cloud-link__rows { display: grid; gap: 6px; margin: 8px 0 16px; font-size: 13px; }
+.cloud-link__rows > div { display: grid; grid-template-columns: 72px 1fr; gap: 12px; }
+.cloud-link__rows dt { color: var(--tx3); }
+.cloud-link__rows dd { margin: 0; font-family: var(--mono); overflow-wrap: anywhere; }
 /* 임직원 상세 머리의 보안 서약 · 교육(리뷰 R-238) — 빠진 것만 주황 글자, 서약서가 있으면 날짜가 다운로드 링크 */
 .person__meta .person__sec { gap: 4px; }
 .person__meta .person__warn { color: var(--amber); }

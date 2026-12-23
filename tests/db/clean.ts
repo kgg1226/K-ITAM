@@ -69,6 +69,7 @@ export async function cleanDb(): Promise<void> {
   await wipe('endpointCollectRun', () => prisma.endpointCollectRun.deleteMany())
   // 클라우드 목록 대조(리뷰 R-233) — 목록에 없음은 자산을 물고 있으므로 자산보다 먼저
   await wipe('cloudMissing', () => prisma.cloudMissing.deleteMany())
+  await wipe('cloudLinkDismiss', () => prisma.cloudLinkDismiss.deleteMany())
   await wipe('cloudSyncRun', () => prisma.cloudSyncRun.deleteMany())
   await wipe('cloudBill', () => prisma.cloudBill.deleteMany())
   await wipe('cloudBackup', () => prisma.cloudBackup.deleteMany())

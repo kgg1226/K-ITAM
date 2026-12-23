@@ -7,6 +7,7 @@ import { canRegisterAsset, isSuperadmin } from '@/core/domain/auth/policy'
 import { daysBetween, kstToday } from '@/core/domain/day'
 import { CLOUD_FAIL_WARN_DAYS, cloudAssetName, cloudProviderOf, cloudTypeWord, type CloudProvider } from '@/core/domain/cloud/parse'
 import { ledgerCloudIn } from './index'
+import { cloudLinkView, linkNameOf } from './link'
 
 const provider = (): CloudProvider | null => cloudProviderOf(process.env.CLOUD_PROVIDER)
 
@@ -28,8 +29,20 @@ export async function cloudMissingOf(assetId: string): Promise<boolean> {
   return (await prisma.cloudMissing.count({ where: { assetId, asset: { opStatus: { not: 'DISPOSED' } } } })) > 0
 }
 
+/**
+ * 연결 후보(03-flows 31 · 13-313 · 리뷰 R-265) — 하나면 그 자산과 확인 창 재료(원장 값 · 자원 값), 둘 이상이면 수만.
+ * 확인 창의 세 줄은 원장 값이 비었으면 빈 글자(화면이 "—")
+ */
+export type CloudLinkDto =
+  | {
+    kind: 'one'; assetId: string; assetNo: string; assetName: string
+    ledger: { name: string; region: string; account: string }
+    resource: { name: string; region: string; account: string }
+  }
+  | { kind: 'many'; count: number }
+
 /** 결과 표 "새로 생김" 한 줄 */
-export type CloudAddedDto = { resourceId: string; type: string; region: string; tags: string; firstSeenAt: string }
+export type CloudAddedDto = { resourceId: string; type: string; region: string; tags: string; firstSeenAt: string; link: CloudLinkDto | null }
 
 /** 결과 화면 */
 export type CloudResultDto = {
@@ -38,8 +51,10 @@ export type CloudResultDto = {
   last: { at: string; added: number; missing: number; same: number; errors: number } | null
   /** 마지막 실행이 실패면 그 까닭 코드 · 시각 */
   failed: { at: string; reason: string } | null
-  /** 지금 원장에 짝이 없는 자원(일괄 등록 뒤 줄어든다) */
+  /** 지금 원장에 짝이 없는 자원(일괄 등록 · 연결 뒤 줄어든다). 연결 후보 줄도 들어 있다 */
   added: CloudAddedDto[]
+  /** 연결 후보 수(하나짜리만) — 건수 줄 "연결 후보 n", 새로 생김은 이 수를 뺀다 */
+  linkCount: number
 }
 
 /** 태그 칸 — 값만 " · " 로, `Name` 먼저 · 나머지는 키 순(DB 가 키 순서를 바꾸므로 정한다). 없으면 빈 글자(화면이 "태그 없음") */
@@ -68,13 +83,28 @@ export async function cloudResult(): Promise<CloudResultDto | null> {
     prisma.cloudSyncRun.findFirst({ where: { provider: p, kind: 'RESOURCES' }, orderBy: { startedAt: 'desc' } }),
     unregistered(p),
   ])
+  const links = await cloudLinkView(p, rows.map((r) => ({ resourceId: r.resourceId, name: linkNameOf(r.tags), region: r.region, accountId: r.accountId })))
+  const linkOf = (r: (typeof rows)[number]): CloudLinkDto | null => {
+    const c = links.byResource.get(r.resourceId)
+    if (!c) return null
+    if (c.kind === 'many') return c
+    const a = links.assets.get(c.assetId)!
+    return {
+      kind: 'one', assetId: a.assetId, assetNo: a.assetNo, assetName: a.name,
+      ledger: { name: a.name, region: a.region, account: a.account },
+      resource: { name: linkNameOf(r.tags), region: r.region, account: r.accountId },
+    }
+  }
+  const added = rows.map((r) => ({
+    resourceId: r.resourceId, type: cloudTypeWord(r.resourceType), region: r.region, tags: tagsText(r.tags), firstSeenAt: r.firstSeenAt.toISOString(),
+    link: linkOf(r),
+  }))
   return {
     provider: p,
     last: lastOk ? { at: lastOk.startedAt.toISOString(), added: lastOk.added, missing: lastOk.missing, same: lastOk.same, errors: lastOk.errors } : null,
     failed: last && !last.ok ? { at: last.startedAt.toISOString(), reason: last.failReason ?? 'NETWORK' } : null,
-    added: rows.map((r) => ({
-      resourceId: r.resourceId, type: cloudTypeWord(r.resourceType), region: r.region, tags: tagsText(r.tags), firstSeenAt: r.firstSeenAt.toISOString(),
-    })),
+    added,
+    linkCount: added.filter((a) => a.link?.kind === 'one').length,
   }
 }
 
@@ -85,7 +115,11 @@ export async function cloudRegisterItems(ids: readonly string[]): Promise<CloudR
   const p = provider()
   if (!p || ids.length === 0) return []
   const want = new Set(ids)
-  return (await unregistered(p)).filter((r) => want.has(r.resourceId)).map((r) => {
+  const open = await unregistered(p)
+  const picked = open.filter((r) => want.has(r.resourceId))
+  // 연결 후보가 있는 자원은 등록하지 않는다 — 화면이 체크를 막지만 서버도 같은 판정(새로 생김 전체로 셈)으로 뺀다(13-313 ②, 같은 서버가 둘이 되지 않게)
+  const links = await cloudLinkView(p, open.map((r) => ({ resourceId: r.resourceId, name: linkNameOf(r.tags), region: r.region, accountId: r.accountId })))
+  return picked.filter((r) => links.byResource.get(r.resourceId)?.kind !== 'one').map((r) => {
     const tags = (r.tags ?? {}) as Record<string, unknown>
     return {
       resourceId: r.resourceId, resourceType: r.resourceType, region: r.region, accountId: r.accountId,
