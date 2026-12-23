@@ -1,5 +1,6 @@
 # 기획 방향 다시 맞추기 — 열린 일감 분류 · 기능 켜고 끄기 · 만드는 이유 기준 새 후보
 
+> v0.6 · 2026-12-23 — 4-1 외부 SaaS 자동 발견을 P-94 채택(13-349) 뒤 다시 검토: 조건부 통과 · 켜서 사용 → P-96(`saas-discovery-survey.md`).
 > v0.5 · 2026-12-22 — 운영자 결정 보드 Q86 "1안": 관리자 설정 "기능" 탭 → 13-341 · R-287.
 > v0.4 · 2026-12-22 — 4-1 새 후보 재검토(2026-12-22 20:26 KST): 통과 없음, 검토한 넷과 탈락 이유.
 > v0.3 · 2026-12-22 — 3-3 묶음 바로잡음(보안 사고 · CSV 가져오기는 기본) · 기능 탭 화면 결정 보드 게시.
@@ -140,7 +141,7 @@ P-93 ~ P-95 가 모두 결정 보드 답 대기라 만드는 이유 세 가지�
 
 | 후보 | 이유 | 결과 | 근거 |
 |---|---|---|---|
-| 회사 계정으로 연결된 외부 서비스(SaaS) 찾기 — 원장에 없는 SaaS 자동 발견 | ① | **보류(검증 6 실패)** — P-94 답 뒤 다시 본다 | 읽는 길은 있다: Google 은 감사 로그 OAuth 토큰 이벤트(`authorize` — `app_name` · `client_id` · `scope`, 읽기 전용 감사 범위)([Token audit events](https://developers.google.com/admin-sdk/reports/v1/appendix/activity/token)), Microsoft 는 위임 권한 부여 목록(`Directory.Read.All`)([oauth2PermissionGrant list](https://learn.microsoft.com/en-us/graph/api/oauth2permissiongrant-list)). 사용자별 토큰 목록(`tokens.list`)은 범위 `admin.directory.user.security` 하나뿐이고 토큰 삭제까지 허용해 읽기 전용 원칙과 맞지 않는다([Directory API scopes](https://developers.google.com/workspace/admin/directory/v1/guides/authorizing)). 막힌 곳은 운영자 일이다 — 지금 하지 않는 "발견 목록 확인" 이 새로 생기고, 첫 수집 때 흔한 부가 기능까지 수십 건이 한꺼번에 올라온다. 이메일 · 비밀번호로 가입한 서비스는 잡히지 않아 "원장에 없는 SaaS 가 없다" 고 말할 수도 없다. 업무 도구 연결(P-94)이 채택되면 같은 연결에 "켜서 사용" 으로 얹는 안을 다시 검토한다 |
+| 회사 계정으로 연결된 외부 서비스(SaaS) 찾기 — 원장에 없는 SaaS 자동 발견 | ① | **보류(검증 6 실패)** — P-94 답 뒤 다시 본다 | 읽는 길은 있다: Google 은 감사 로그 OAuth 토큰 이벤트(`authorize` — `app_name` · `client_id` · `scope`, 읽기 전용 감사 범위)([Token audit events](https://developers.google.com/admin-sdk/reports/v1/appendix/activity/token)), Microsoft 는 위임 권한 부여 목록(`Directory.Read.All`)([oauth2PermissionGrant list](https://learn.microsoft.com/en-us/graph/api/oauth2permissiongrant-list)). 사용자별 토큰 목록(`tokens.list`)은 범위 `admin.directory.user.security` 하나뿐이고 토큰 삭제까지 허용해 읽기 전용 원칙과 맞지 않는다([Directory API scopes](https://developers.google.com/workspace/admin/directory/v1/guides/authorizing)). 막힌 곳은 운영자 일이다 — 지금 하지 않는 "발견 목록 확인" 이 새로 생기고, 첫 수집 때 흔한 부가 기능까지 수십 건이 한꺼번에 올라온다. 이메일 · 비밀번호로 가입한 서비스는 잡히지 않아 "원장에 없는 SaaS 가 없다" 고 말할 수도 없다. 업무 도구 연결(P-94)이 채택되면 같은 연결에 "켜서 사용" 으로 얹는 안을 다시 검토한다. **2026-12-23 다시 검토 — P-94 채택(13-349) 뒤 연 1회 "도입 소프트웨어 재검토" 에 합치는 안으로 조건부 통과, P-96** |
 | 하드웨어 무상 수리 만료일을 제조사에서 자동 조회 | ① | 탈락(검증 3 · 4) | 제조사마다 별도 계약 · 키가 필요하거나 공개 조회 수단이 없다 [불확실 — 제조사별 확인 안 함]. 범용 제품에서 어댑터를 유지할 수 없다. 지금은 자산 상세 · 구매 정보 가져오기로 입력한다 |
 | 도메인 · 인증서 만료일 자동 수집 | ① | 이미 있음 | 03-flows 33(13-283 · R-237) — RDAP · TLS 매일 확인 |
 | 업무용 단말 정보(MDM) 수집 | ① | 이미 있음 | 13-278 · R-231 — PC 관리 프로그램 공급자는 설치처 설정 |
