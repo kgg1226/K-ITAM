@@ -456,7 +456,7 @@ id, planId, softwareId, period(YYYY-MM), seatCap?, seatsUsed, unitPrice?, unitPr
 | sharedAccountResponsibleId? | 공용계정 책임자. 칸은 `shared_account_responsible_id` |
 | sharedAccountResponsiblePendingId? | 이관을 기다리는 공용계정 책임자(2026-11-24, 03-decisions 8-3). 칸은 `shared_account_responsible_pending_id`. 자산의 `managerPendingId` 와 같다 |
 | status | ACTIVE / SUSPENDED / RELEASED |
-| autoProvider? · autoSyncedAt? · autoOff · autoMissingAt? | 업무 도구 시트 자동 반영(2026-12-23, 03-flows 41 · 03-decisions 13-349 · 리뷰 R-293). `autoProvider` 는 이 할당을 넣은 공급자(`GOOGLE` · `MICROSOFT`, 비면 직접 넣음) — 화면의 회색 "자동" 태그. `autoSyncedAt` 은 마지막으로 공급자 배정과 맞은 수집 시각(태그 title). `autoOff` 는 사람이 자동 할당을 직접 수정했는가 — 켜지면 태그가 사라지고 수집이 덮지도 해제하지도 않는다. `autoMissingAt` 은 공급자 배정에 없는데 자동 해제 대상이 아니라 확인 필요 "배정 없음" 에 올린 시각(다시 보이면 · 해제되면 비운다) |
+| autoProvider? · autoSyncedAt? · autoOff · autoMissingAt? | 업무 도구 시트 자동 반영(2026-12-23, 03-flows 41 · 03-decisions 13-349 · 리뷰 R-293). `autoProvider` 는 이 할당을 넣은 공급자(`GOOGLE` · `MICROSOFT`, 비면 직접 넣음) — 화면의 회색 "자동" 태그. `autoSyncedAt` 은 마지막으로 공급자 배정과 맞은 수집 시각(태그 title). `autoOff` 는 사람이 자동 할당을 직접 수정했는가 — 켜지면 태그가 사라지고 수집이 덮지도 해제하지도 않는다. `autoMissingAt` 은 공급자 배정에 없는데 자동 해제 대상이 아니라 확인 필요 "연동에 없음" 에 올린 시각(다시 보이면 · 해제되면 비운다) |
 
 `status` 는 **계정 자체의 상태**다. "회수 대기" 는 여기에 넣지 않는다 — `personId` 가 가리키는 사람이 `LEFT` 인데 계정이 `ACTIVE` 면 그것이 회수 대기이므로, 칸을 따로 두면 두 값이 어긋날 자리가 생긴다. 상태는 **파생**으로 본다.
 
@@ -489,7 +489,7 @@ DB 가 막는 것 넷. 전부 service 규율에 맡기면 한 곳만 빠뜨려�
 |---|---|
 | id · provider · startedAt · finishedAt? | |
 | ok | 성공 여부 |
-| users · assigned · released · kept · unmatched · missing · over | 받은 배정 수 · 자동 할당 · 자동 해제 · 그대로 · 확인 필요(사람 없음 · 이메일 중복) · 배정 없음 · 상한 넘긴 플랜 수 |
+| users · assigned · released · kept · unmatched · missing · over | 받은 배정 수 · 자동 할당 · 자동 해제 · 그대로 · 확인 필요(사람 없음 · 이메일 중복) · 연동에 없음 · 상한 넘긴 플랜 수 |
 | failReason? | `CONFIG` · `AUTH` · `HTTP` · `NETWORK` · `PARSE` — 응답 본문 · 주소 · 자격 · 이메일은 적지 않는다(절대 규칙 9) |
 
 외부 연동 줄의 마지막 수집 · 실패 일수가 읽는다. 1년 뒤 지운다.
@@ -506,7 +506,7 @@ DB 가 막는 것 넷. 전부 service 규율에 맡기면 한 곳만 빠뜨려�
 
 ### seat_sync_email_link — 연결을 기억한 이메일 (2026-12-23, 13-349 ⑤ · 리뷰 R-293)
 
-email(기본키, 소문자) · personId · linkedBy? · linkedAt. 확인 필요 줄에서 사람을 연결하면 남는다 — 같은 이메일은 다시 묻지 않는다. 사람을 파기하면 함께 지운다.
+email(기본키, 소문자) · personId · linkedBy? · linkedAt. 확인 필요 줄에서 사람을 연결하면 남는다 — 같은 이메일은 다시 묻지 않는다. 사람을 파기하면 다음 수집이 지운다(층 0 의 파기가 층 1 의 표를 쓰지 않는다).
 
 ### seat_sync_unmatched — 확인 필요 공급자 배정 (2026-12-23, 13-349 ⑤ · 리뷰 R-293)
 

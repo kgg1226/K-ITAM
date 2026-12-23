@@ -378,3 +378,25 @@ export async function listWorkLocationBriefs(
   })
   return new Map(rows.map((r) => [r.id, { name: r.name, country: r.country, city: r.city }]))
 }
+
+/**
+ * 업무 도구 시트 자동 반영의 사람 찾기(03-flows 41 "대조" · 리뷰 R-293) — 이메일(대소문자 무시) 또는 id 로 찾은 사람의 id · 이메일 · 상태와
+ * 파기되었는가. account 의 하루 수집 · 확인 필요 연결이 부른다. 이메일은 받은 그대로 돌려 대조에만 쓰고 화면으로 보내지 않는다
+ */
+export async function listPeopleForSeats(
+  ctx: Ctx,
+  q: { emails: string[]; ids: string[] },
+): Promise<{ id: string; email: string; status: PersonStatusValue; disposed: boolean }[]> {
+  requireRead(ctx)
+  if (q.emails.length === 0 && q.ids.length === 0) return []
+  const rows = await prisma.person.findMany({
+    where: {
+      OR: [
+        ...(q.emails.length ? [{ email: { in: [...new Set(q.emails)], mode: 'insensitive' as const } }] : []),
+        ...(q.ids.length ? [{ id: { in: [...new Set(q.ids)] } }] : []),
+      ],
+    },
+    select: { id: true, email: true, status: true, _count: { select: { disposals: true } } },
+  })
+  return rows.map((r) => ({ id: r.id, email: r.email, status: r.status as PersonStatusValue, disposed: r._count.disposals > 0 }))
+}

@@ -1,5 +1,11 @@
 import { common } from '@/core/locales/ko'
 
+/** 업무 도구 연결 정보 칸 이름(03-flows 41 "연결 정보") */
+const SEAT_CONN_FIELDS: Record<string, string> = {
+  serviceAccountKey: '서비스 계정 키 JSON', adminEmail: '대리 관리자 이메일', customerId: '고객 ID',
+  tenantId: '테넌트 ID', clientId: '클라이언트 ID', clientSecret: '클라이언트 암호',
+}
+
 export const ko = {
   ...common,
 
@@ -299,4 +305,10 @@ export const ko = {
   swReviewFilterValues: { none: '검토 없음', conditional: '조건부', hold: '보류' } as Record<'none' | 'conditional' | 'hold', string>,
   /** 결과 문장의 말 — "보안 검토 검토 없음" 처럼 겹치지 않게 */
   swReviewSentence: { none: '보안 검토 없음', conditional: '보안 검토 조건부', hold: '보안 검토 보류' } as Record<'none' | 'conditional' | 'hold', string>,
+  /** 업무 도구 시트 자동 반영(03-flows 41 · 리뷰 R-293) — 연결 정보 칸이 틀렸을 때. 칸 이름만 담고 값은 담지 않는다 */
+  seatConnBadField: (field: string) => `${SEAT_CONN_FIELDS[field] ?? '연결 정보'}의 꼴이 올바르지 않습니다.`,
+  /** 업무 도구 공급자 · 확인 필요 이유(06-glossary `SeatProvider` · `SeatUnmatchedReason`, 리뷰 R-293) */
+  seatProvider: { GOOGLE: 'Google Workspace', MICROSOFT: 'Microsoft 365' } as Record<'GOOGLE' | 'MICROSOFT', string>,
+  seatReason: { NO_PERSON: '사람 없음', DUPLICATE: '이메일 중복' } as Record<'NO_PERSON' | 'DUPLICATE', string>,
+  seatSkuOption: (name: string, n: number) => `${name} · 할당 ${n}`,
 } as const

@@ -38,6 +38,12 @@ export async function cleanDb(): Promise<void> {
   await wipe('softwareAccount', () => prisma.softwareAccount.deleteMany())
   // 플랜보다 먼저 — 플랜 → 달별 줄은 Restrict(지난 달 줄이 있으면 플랜을 지울 수 없다, 13-121)
   await wipe('planSeatMonth', () => prisma.planSeatMonth.deleteMany())
+  // 업무 도구 시트 자동 반영(리뷰 R-293) — SKU 연결이 플랜을, 이메일 연결이 사람을 문다
+  await wipe('seatSyncSku', () => prisma.seatSyncSku.deleteMany())
+  await wipe('seatSyncEmailLink', () => prisma.seatSyncEmailLink.deleteMany())
+  await wipe('seatSyncUnmatched', () => prisma.seatSyncUnmatched.deleteMany())
+  await wipe('seatSyncRun', () => prisma.seatSyncRun.deleteMany())
+  await wipe('seatSyncConnection', () => prisma.seatSyncConnection.deleteMany())
   await wipe('licensePlan', () => prisma.licensePlan.deleteMany())
   await wipe('softwareReview', () => prisma.softwareReview.deleteMany())
   await wipe('software', () => prisma.software.deleteMany())

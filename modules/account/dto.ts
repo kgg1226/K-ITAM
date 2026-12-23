@@ -197,7 +197,9 @@ export type AccountDto = {
    * 계정 목록의 상태 칸 "회수 필요" 와 행 끝 버튼이 쓴다(U-12d, S-6). 사람의 퇴사 여부가 드러나므로 모든 계정을 보는 사람
    * (`canReadAllAccounts` — 회수 대기 묶음과 같은 범위)에게만 싣고, 그 밖에는 늘 `null` 이다.
    */
-  reclaim: 'HOLDER_LEFT' | 'RESPONSIBLE_LEFT' | null
+  reclaim: 'HOLDER_LEFT' | 'RESPONSIBLE_LEFT' | 'SEAT_MISSING' | null
+  /** 업무 도구 자동 반영으로 들어온 할당(03-flows 41 · 리뷰 R-293) — 회색 "자동" 태그. 직접 수정했거나 사람이 넣었으면 없다 */
+  auto?: { provider: 'GOOGLE' | 'MICROSOFT'; syncedAt: string | null }
   /**
    * 공용 계정에만 — 이관을 기다리는 책임자와 서버가 판정한 것(03-decisions 8-3, 단계 U-5b). `record` 는 접근자 명단 기록
    * (`software` 수정 또는 그 계정의 관리 책임자), 나머지는 책임자 지정 · 이관 확인.
@@ -270,7 +272,8 @@ export type ReclaimRowDto = {
    * 할 일이 다르다. `HOLDER_LEFT` 는 계정을 지우고 해제하는 일,
    * `RESPONSIBLE_LEFT` 는 책임자를 새로 지정하는 일이다 — 03-flows 10.
    */
-  reason: 'HOLDER_LEFT' | 'RESPONSIBLE_LEFT'
+  /** `SEAT_MISSING` 은 업무 도구 자동 반영의 "연동에 없음"(03-flows 41) — 공급자 배정에 없는데 직접 넣었거나 수정한 할당 */
+  reason: 'HOLDER_LEFT' | 'RESPONSIBLE_LEFT' | 'SEAT_MISSING'
 }
 
 /** 공용계정 접근 가능자 기록. 시점마다 쌓인다 — 현재 명단을 덮어쓰지 않는다. */
@@ -490,4 +493,30 @@ export type PlanCostBasisDto = {
    * `listSeatFacts` 의 `show` 와 같은 꼴). 비용(곱)을 보일지는 `cost.amount` 로 cost 가 정한다. 내보내기는 공개 범위 밖이라 쓰지 않는다
    */
   show: { name: boolean; seats: boolean; price: boolean }
+}
+
+// ── 업무 도구 시트 자동 반영(03-flows 41 · 리뷰 R-293) ──
+
+/** 외부 연동 줄 하나 — 연결 정보 평문은 없다. `hint` 는 `····AB12` 꼴 */
+export type SeatConnectionDto = {
+  provider: 'GOOGLE' | 'MICROSOFT'
+  label: string
+  connection: { hint: string; savedAt: string; savedByName: string; missing: string[] } | null
+  lastOk: { at: string; assigned: number; released: number } | null
+  /** 실패가 이어진 날수 — 0 이면 실패 아님 */
+  failDays: number
+  /** 암호화 키가 있어 저장할 수 있는가 */
+  canSeal: boolean
+}
+
+/** 확인 필요의 업무 도구 줄 · "연결 안 된 라이선스 n개" */
+export type SeatChecksDto = {
+  rows: { provider: 'GOOGLE' | 'MICROSOFT'; providerLabel: string; email: string; skuKey: string; skuName: string; reason: 'NO_PERSON' | 'DUPLICATE'; firstSeenOn: string }[]
+  unlinked: string[]
+}
+
+/** 플랜 수정 "연동 라이선스" 선택 칸 */
+export type SeatSkuChoiceDto = {
+  current: string | null
+  options: { provider: 'GOOGLE' | 'MICROSOFT'; skuKey: string; label: string; code: string; takenBy: string | null }[]
 }

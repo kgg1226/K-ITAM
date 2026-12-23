@@ -95,5 +95,21 @@ export const slot: Slot = {
       cron: '10 0 * * *',
       run: async () => (await import('./service')).runPlanSeatMonth(),
     },
+    {
+      // 매일 05:50 — 업무 도구(Google Workspace · Microsoft 365) 라이선스 배정을 읽어 시트 할당에 반영(03-flows 41 · 13-349 · 리뷰 R-293).
+      // 연결 정보가 없는 공급자는 아무것도 하지 않는다
+      name: 'seat-sync',
+      feature: 'seat-sync',
+      cron: '50 5 * * *',
+      run: async () => { await (await import('./service')).runSeatSync() },
+    },
+    {
+      // 매일 02:00 — 수집 실행 기록 1년(05-operations "보관 기간 정리 작업"). 기능이 꺼져 있어도 돈다(13-345)
+      name: 'seat-sync-run-cleanup',
+      feature: 'seat-sync',
+      purge: true,
+      cron: '0 2 * * *',
+      run: async () => { await (await import('./service')).runSeatSyncCleanup() },
+    },
   ],
 }

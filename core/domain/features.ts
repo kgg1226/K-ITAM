@@ -19,6 +19,8 @@ type Def = {
   /** 이 기능에만 속한 화면 · api 주소 꼴. 화면은 `/{locale}` 뒤의 경로로 적는다. 기본 묶음은 비운다(끌 수 없음) */
   readonly pages: readonly RegExp[]
   readonly apis: readonly RegExp[]
+  /** 운영 묶음이지만 처음 설치 때 끈다 — 연결 정보를 넣은 설치처만 쓰는 기능(13-349 ⑦) */
+  readonly installOff?: true
 }
 
 const under = (p: string) => new RegExp(`^${p}(?:/|$)`)
@@ -43,6 +45,8 @@ export const FEATURES = [
   { id: 'eol', group: 'OPS', uses: [], pages: [under('/eol')], apis: [under('/api/eol')] },
   { id: 'network-map', group: 'OPS', uses: [], pages: [under('/network-map')], apis: [under('/api/network-map')] },
   { id: 'feedback', group: 'OPS', uses: [], pages: [under('/feedback')], apis: [under('/api/feedback')] },
+  // 업무 도구 시트 자동 반영(13-349 · 리뷰 R-293) — 운영 묶음, 연결 정보를 넣은 설치처만 쓰므로 처음 설치 때 끈다(⑦). 화면 주소는 따로 없고 api 둘
+  { id: 'seat-sync', group: 'OPS', uses: [], pages: [], apis: [/^\/api\/account\/seat-sync(?:\/|$)/], installOff: true },
   // 보안과 심사 — 처음 설치 때 끈다(13-339 ③). 화면 · api 주소가 따로 없다 — 예약 작업 · 외부 연동 줄 · 정기 점검 덧붙임을 등록(`slot.feature`)으로 거른다
   { id: 'training-sync', group: 'AUDIT', uses: [], pages: [], apis: [] },
   // 주요 직무자(13-301 · 리뷰 R-255) — 임직원 목록 보안 등급 칸 · 연 1회 재검토 줄 · 명단 내려받기
@@ -61,8 +65,8 @@ export const isFeatureId = (v: unknown): v is FeatureId => typeof v === 'string'
 /** 끌 수 있는가 — 기본 묶음이 아니면 */
 export const isToggleable = (id: FeatureId): boolean => BY_ID.get(id)!.group !== 'BASIC'
 
-/** 처음 설치 때 켜는 끌 수 있는 기능 — 운영 묶음 전부(02-data-model `featuresOn` 기본값과 같다) */
-export const DEFAULT_ON: readonly FeatureId[] = FEATURES.filter((f) => f.group === 'OPS').map((f) => f.id)
+/** 처음 설치 때 켜는 끌 수 있는 기능 — 운영 묶음에서 `installOff` 를 뺀 것(02-data-model `featuresOn` 기본값과 같다) */
+export const DEFAULT_ON: readonly FeatureId[] = FEATURES.filter((f) => f.group === 'OPS' && !(f as Def).installOff).map((f) => f.id)
 
 /** 저장값을 읽는다 — 모르는 열쇠 · 기본 묶음은 버린다. 값이 없으면(행이 아직 없음) 처음 설치 값 */
 export function parseFeaturesOn(raw: unknown): ReadonlySet<FeatureId> {
