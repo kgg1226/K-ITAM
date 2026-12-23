@@ -55,7 +55,7 @@ test('관리자 — ⋯ 에서 열어 미리보기(오류 2줄) 뒤 적용하면
   expect(t.status()).toBe(200)
   expect(t.headers()['content-disposition']).toContain(encodeURIComponent('임직원 가져오기 예시_'))
   const lines = (await t.text()).replace(/^﻿/, '').trimEnd().split('\r\n')
-  expect(lines[0]).toBe('"이름","이메일","조직","직책","직무"')
+  expect(lines[0]).toBe('"이름","이메일","조직","직책","직무","고용형태","소속업체","종료예정일"')
   expect(lines).toHaveLength(3)
   await shot(page, 'r176-import-start-light-1280')
 
