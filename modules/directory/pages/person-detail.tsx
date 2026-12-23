@@ -1,3 +1,5 @@
+import { deviceAdminUserOf } from '@/core/app/access/multi-device'
+import { deviceListText } from '@/core/locales/ko'
 import Link from 'next/link'
 import { recordPiView } from '@/core/app/record/pi-access'
 import { requireCtx } from '@/core/auth/require-ctx'
@@ -30,7 +32,7 @@ const KINDS: PersonActionKind[] = ['on-leave', 'active', 'leave', 'revert', 'dis
  * 재직이면 휴직 처리, 휴직이면 재직 복귀(`directory` 수정), 퇴사 처리(최고 관리자), 퇴사했으면 되돌리기 · 파기(최고 관리자, 파기 전 · 보유기간 지남).
  * 맨 아래 "변경 이력 보기" — 변경 이력을 그 사람 줄의 기록만 걸러 연다(03-decisions 13-24, 변경 이력 조회 권한이 있을 때).
  */
-function moreOf(p: PersonDetailDto, base: string, canManage: boolean, canLeft: boolean, changes: string | null): MoreItem[] {
+function moreOf(p: PersonDetailDto, base: string, canManage: boolean, canLeft: boolean, changes: string | null, devices: string | null = null): MoreItem[] {
   const out: MoreItem[] = []
   if (p.status !== 'LEFT') {
     if (canManage) out.push(p.status === 'ACTIVE'
@@ -43,6 +45,8 @@ function moreOf(p: PersonDetailDto, base: string, canManage: boolean, canLeft: b
     if (p.disposable) out.push({ label: ko.dispose, href: `${base}?do=dispose`, danger: true })
   }
   if (changes) out.push({ label: ko.personChanges, href: changes })
+  // 등록 기기(13-348 ⑤) — 사용자별 권한의 그 사람으로. 관리 권한이 없는 사람은 그 화면 왼쪽 목록에 없어서 여기서 간다
+  if (devices) out.push({ label: deviceListText.listMenu, href: devices })
   return out
 }
 
@@ -78,7 +82,8 @@ export default async function PersonDetailPage(props: {
   const base = personHref(locale, p.id)
   const canManage = canManageDirectory(ctx)
   const changes = canReadChangeLog(ctx) ? `/${locale}/settings/changes?entity=person&id=${p.id}` : null
-  const more = moreOf(p, base, canManage, canMarkPersonLeft(ctx), changes)
+  const deviceUser = await deviceAdminUserOf(ctx, p.id)
+  const more = moreOf(p, base, canManage, canMarkPersonLeft(ctx), changes, deviceUser ? `/${locale}/admin/users?user=${deviceUser}` : null)
   const kind = openKind(q, p, canManage, more)
   // 끊긴 사람 등급 갱신의 남은 수(03-decisions 13-158) — 이어 갱신할 수 있는 사람(`directory` 수정)에게만 센다
   const pending = canManage ? (await getPendingHolderRegrade(ctx, p.id)).affected : 0

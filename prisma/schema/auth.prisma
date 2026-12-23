@@ -15,6 +15,7 @@ model User {
   personId           String?
   sessions           Session[]
   accounts           Account[]
+  passkeys           Passkey[]
 
   @@unique([email])
   @@map("user")
@@ -66,4 +67,24 @@ model Verification {
 
   @@index([identifier])
   @@map("verification")
+}
+
+// 패스키 플러그인(@better-auth/passkey, 03-decisions 13-348 · 리뷰 R-292). 칸 이름은 플러그인 그대로.
+model Passkey {
+  id           String    @id
+  name         String?
+  publicKey    String
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  credentialID String
+  counter      Int
+  deviceType   String
+  backedUp     Boolean
+  transports   String?
+  createdAt    DateTime?
+  aaguid       String?
+
+  @@index([userId])
+  @@index([credentialID])
+  @@map("passkey")
 }

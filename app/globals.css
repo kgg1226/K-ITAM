@@ -2524,6 +2524,35 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
   font-size: 14px; line-height: 1.45;
 }
 .login__notice--wait { background: var(--amberF); color: var(--amber); }
+/* 끝난 세션 · 등록 안 된 기기 — 오류가 아니라 안내라 무채색(13-348, screens "로그인" 동시 로그인 · 멀티 디바이스) */
+/* 접속 보안 탭 멀티 디바이스 줄(13-348 ②) — 비밀번호 최소 길이 줄과 같은 꼴. 체크 한 줄 · 회색 링크 "이 기기 등록" */
+.ip-guard__md-check { display: inline-flex; align-items: center; gap: 8px; min-block-size: 36px; font-size: 14px; }
+.ip-guard__md-register {
+  align-self: center; padding: 4px 6px; border: 0; background: transparent; color: var(--tx2); font: inherit; font-size: 13px;
+  text-decoration: underline; text-underline-offset: 2px; cursor: pointer; border-radius: var(--r);
+}
+.ip-guard__md-register:hover { color: var(--tx); }
+/* 등록 기기 표(13-348 ⑤) — "이 기기" 청록 태그 · "동기화" 회색 태그 */
+.devices { inline-size: 100%; border-collapse: collapse; font-size: 14px; }
+.devices th { padding: 8px 10px; border-bottom: 1px solid var(--bd); color: var(--tx2); font-size: 13px; font-weight: 500; text-align: start; }
+.devices td { padding: 10px; border-bottom: 1px solid var(--bd); vertical-align: middle; }
+.devices td:last-child { text-align: end; inline-size: 1%; white-space: nowrap; }
+.devices__here { margin-inline-start: 8px; padding: 1px 7px; border-radius: 999px; background: var(--a50); color: var(--a700); font-size: 12px; }
+.devices__synced { padding: 1px 7px; border-radius: 999px; background: var(--hover); color: var(--tx2); font-size: 12px; }
+.devices__empty { margin: 0; color: var(--tx3); font-size: 14px; }
+.devcode { margin: 8px 0 4px; font-family: var(--mono); font-size: 28px; letter-spacing: 0.06em; }
+.devcode__row { display: flex; align-items: center; gap: 12px; }
+.devcode__note { margin: 4px 0 0; color: var(--tx3); font-size: 13px; }
+.login__band {
+  margin: 20px 0 0; padding: 10px 12px; border-radius: var(--r); background: var(--hover); color: var(--tx2);
+  font-size: 14px; line-height: 1.45;
+}
+/* 기기 등록 — 로그인과 같은 카드. 머리 아래 회색 한 줄 · 코드 칸(고정폭) · 버튼 아래 회색 "로그아웃" 링크(screens "기기 등록") */
+.login__hint { margin: 12px 0 0; font-size: 13px; color: var(--tx3); }
+.login input.login__code { font-family: var(--mono); letter-spacing: 0.08em; }
+.login__out { display: block; inline-size: fit-content; margin: 14px auto 0; padding: 4px 8px; border: 0; background: transparent;
+  color: var(--tx2); font: inherit; font-size: 13px; cursor: pointer; border-radius: var(--r); }
+.login__out:hover { background: var(--hover); color: var(--tx); }
 .login form { display: grid; gap: 18px; margin-top: 22px; }
 .login__field { display: grid; gap: 6px; }
 .login label { font-size: 14px; font-weight: 500; color: var(--tx); }

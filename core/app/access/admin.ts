@@ -26,6 +26,7 @@ import { AREA_LABEL, LEVEL_LABEL } from '@/core/locales/ko'
 import { LINKABLE_STATUS, effectiveByUser, grantsOf, linkedUsersByPerson, permsOf } from './perms'
 import { managedByOf, type ManagedItem } from '@/core/slots'
 import { loadGuard } from './guard'
+import { endAllForLockTx } from './multi-device'
 import { isCompanyLoginOn } from './company'
 import { permSnapshots, raisedUsers, reportPrivilegeRaised } from '@/core/app/notify/anomaly'
 
@@ -462,11 +463,11 @@ async function lockDefaultAccountsTx(tx: Tx, ctx: Ctx, skip: string[]): Promise<
   })
   for (const d of defaults) {
     await tx.loginLock.create({ data: { userId: d.id, reason: 'DEFAULT_ACCOUNT', lockedBy: ctx.userId } })
-    const ended = await tx.session.deleteMany({ where: { userId: d.id } })
+    const ended = await endAllForLockTx(tx, ctx, d.id)
     await writeChangeLog(tx, ctx, {
       entity: 'user', entityId: d.id, type: 'LOGIN_LOCK',
       label: `로그인 막음 — 기본 계정(${await loginWordOf(tx, d.id)})`,
-      action: 'UPDATE', before: null, after: { reason: 'DEFAULT_ACCOUNT', sessionsEnded: ended.count },
+      action: 'UPDATE', before: null, after: { reason: 'DEFAULT_ACCOUNT', sessionsEnded: ended.sessionsEnded, devicesRevoked: ended.devicesRevoked },
     })
   }
 }

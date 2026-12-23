@@ -38,6 +38,8 @@ model AppSetting {
   /// 비밀번호를 새로 정하거나 바꿀 때의 최소 길이(02-data-model, 03-decisions 13-338 · 리뷰 R-285). 8 ~ 64, 기본 15. 접속 보안 수정 권한으로
   /// core/app/settings/password-length 에서만 바꾸고, 바꿀 때마다 변경 사유와 함께 `SETTING_UPDATE` 한 줄. 기존 비밀번호는 다음 변경 때부터 적용
   passwordMinLength            Int                 @default(15) @map("password_min_length")
+  /// 멀티 디바이스(03-decisions 13-348 · 리뷰 R-292). 켜면 패스키 + 기기 등록 키가 모두 맞아야 로그인된다. 꺼지면 한 사람 한 세션
+  multiDevice                  Boolean             @default(false) @map("multi_device")
   updatedAt                    DateTime            @updatedAt @map("updated_at")
 
   @@map("app_setting")

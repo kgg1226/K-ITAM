@@ -21,6 +21,9 @@ import { countUnlinkedCloudAccounts } from '@/modules/cost/reads'
 import { findRemoteAccessIntegration } from '@/modules/ip-guard/reads'
 import { getTrainingSyncLines } from '@/modules/directory/reads'
 import { TrainingSyncLines } from '@/modules/directory/ui'
+import { listDevicesOf, multiDeviceOn } from '@/core/app/access/multi-device'
+import { DeviceTable } from '@/core/ui/device-list'
+import { deviceListText } from '@/core/locales/ko'
 
 export default async function SettingsPage(props: { params: Promise<{ locale: string }> }) {
   const ctx = await requireCtx()
@@ -31,6 +34,8 @@ export default async function SettingsPage(props: { params: Promise<{ locale: st
   const managed = ctx.personId ? ((await managedByOf(ctx, [ctx.personId])).get(ctx.personId) ?? []) : []
   const software = managed.filter((m) => m.kind === 'software').map((m) => m.label)
   const seeCloud = canSeeCloudIntegration(ctx)
+  // 등록 기기(13-348 ⑤) — 멀티 디바이스가 켜져 있을 때만 카드를 그린다
+  const devices = (await multiDeviceOn()) ? await listDevicesOf(ctx, ctx.userId) : null
   const [rows, guides, endpoint, cloud, remote, credential, bill, unlinked, sync, backupDenied] = await Promise.all([
     listMyNotifications(ctx, software), dismissedGuidesOf(ctx),
     // 외부 연동(13-278 ④) — 연동 설정 권한자(최고 관리자)만
@@ -80,6 +85,12 @@ export default async function SettingsPage(props: { params: Promise<{ locale: st
           </div>
         </div>
       </div>
+      {devices && (
+        <div className="settings__card" id="devices">
+          <h2 className="settings__sub">{deviceListText.title}</h2>
+          <DeviceTable rows={devices} mine />
+        </div>
+      )}
       {endpoint && cloud && <Integrations endpoint={endpoint} cloud={cloud} credential={credential} bill={bill} backupDenied={backupDenied} unlinked={unlinked} remote={remote} extra={<TrainingSyncLines lines={sync} />} />}
     </section>
   )

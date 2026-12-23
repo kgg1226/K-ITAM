@@ -1,6 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import { UserDeviceMenu } from './device-admin'
 import { useRouter } from 'next/navigation'
 import { AREAS, MAX_LEVEL, NO_PERMS, type Area, type Level, type Perms } from '@/core/domain/auth/ctx'
 import type { GrantCandidateDto, UserPermDto } from '@/core/app/access/admin'
@@ -120,7 +121,12 @@ const maxOf = (levels: Perms[]): Perms => {
 }
 
 /** 사용자별 권한 오른쪽(시안 SuperAdminUsers). 저장은 한 번에 — 바뀐 종류마다 권한 변경 기록 한 줄이 남는다. */
-export function UserPermEditor({ dto, managed }: { dto: UserPermDto; managed: ManagedItem[] }) {
+export function UserPermEditor({ dto, managed, multiDevice = false }: {
+  dto: UserPermDto
+  managed: ManagedItem[]
+  /** 멀티 디바이스가 켜져 있으면 머리에 ⋯(기기 등록 코드 발급 · 등록 기기, 13-348 ④ ⑤) */
+  multiDevice?: boolean
+}) {
   const router = useRouter()
   const [groupIds, setGroupIds] = useState(dto.groups.map((g) => g.id))
   const [own, setOwn] = useState<Perms>(dto.own)
@@ -199,6 +205,7 @@ export function UserPermEditor({ dto, managed }: { dto: UserPermDto; managed: Ma
           {dto.name} <span className="admin__sub">{dto.sub ? `${personSubText(dto.sub)} · ` : dto.org ? `${dto.org} · ` : ''}<span className="mono">{dto.email}</span></span>
           {dto.locked && <span className="tag tag--warn">{t.locked}</span>}
           {dto.mustChangePassword && <span className="tag tag--quiet">{t.mustChange}</span>}
+          {multiDevice && <UserDeviceMenu userId={dto.userId} />}
         </h2>
         <div className="admin__line">
           <span className="admin__key">{t.groupsLabel}</span>

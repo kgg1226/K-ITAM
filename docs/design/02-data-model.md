@@ -1,6 +1,6 @@
 # 02 데이터 모델
 
-테이블 **73개**(2026-12-23 13-290 의 `training_sync_run` · `training_sync_unknown` 을 리뷰 R-244 에서 만든다. 같은 날 13-346 의 `periodic_check_target` 을 리뷰 R-278 에서 만든다. 같은 날 13-342 의 `cloud_bill` · `cloud_account` · `cloud_credential` 을 리뷰 R-288 에서 만든다. 같은 날 13-289 의 `pi_access_log` 를 리뷰 R-243 에서 만든다. 2026-12-22 13-315 의 `release_check` 를 리뷰 R-267 에서 만든다. 같은 날 13-312 의 `os_update_record` 를 리뷰 R-264 에서 만든다. 같은 날 13-304 의 `deploy_record` 를 리뷰 R-258 에서 만든다. 2026-12-20 13-283 의 `domain_check` 를 리뷰 R-237 에서 만든다. 같은 날 13-280 의 `cloud_resource` · `cloud_missing` · `cloud_sync_run` 을 리뷰 R-233 에서 만든다. 같은 날 13-278 의 `endpoint_status` · `endpoint_collect_run` 을 리뷰 R-231 에서 만든다. 2026-12-17 13-257 의 `work_location` · `access_location` 을 리뷰 R-195 에서 만든다. 같은 날 13-253 의 `network_map_version` 을 리뷰 R-191 에서 만든다. 같은 날 13-249 의 `periodic_check` 는 리뷰 R-188. 그 앞 2026-12-16 13-241 의 `log_review` 는 리뷰 R-177). Better Auth 가 만드는 `session` `account` `verification` 은 따로 세고, `user` 는 우리가 필드를 더하므로 51개 안에 포함한다. 단계 8 까지 다 만든 37개에 묶음 E 의 알림함 둘과 묶음 F 의 `login_lock`(2026-11-19), 단계 U 의 아홉(2026-11-23 · 24), 리뷰 R-46 의 `feedback` · 리뷰 R-38 의 `plan_seat_month`(2026-12-01) · 13-189 의 `cpi_rate`(2026-12-04)를 더한 숫자이며, 단계별 내역은 이 문서 끝의 표에 있다.
+테이블 **81개**(2026-12-23 13-348 의 `device_key` · `device_code` 를 리뷰 R-292 에서 만든다 — Better Auth 패스키 플러그인의 `passkey` 는 `session` · `account` 처럼 따로 센다. 이때 `prisma/schema` 의 모델 수로 다시 셌다 — 앞 판의 73 은 몇 판의 표를 빠뜨렸다. 2026-12-23 13-290 의 `training_sync_run` · `training_sync_unknown` 을 리뷰 R-244 에서 만든다. 같은 날 13-346 의 `periodic_check_target` 을 리뷰 R-278 에서 만든다. 같은 날 13-342 의 `cloud_bill` · `cloud_account` · `cloud_credential` 을 리뷰 R-288 에서 만든다. 같은 날 13-289 의 `pi_access_log` 를 리뷰 R-243 에서 만든다. 2026-12-22 13-315 의 `release_check` 를 리뷰 R-267 에서 만든다. 같은 날 13-312 의 `os_update_record` 를 리뷰 R-264 에서 만든다. 같은 날 13-304 의 `deploy_record` 를 리뷰 R-258 에서 만든다. 2026-12-20 13-283 의 `domain_check` 를 리뷰 R-237 에서 만든다. 같은 날 13-280 의 `cloud_resource` · `cloud_missing` · `cloud_sync_run` 을 리뷰 R-233 에서 만든다. 같은 날 13-278 의 `endpoint_status` · `endpoint_collect_run` 을 리뷰 R-231 에서 만든다. 2026-12-17 13-257 의 `work_location` · `access_location` 을 리뷰 R-195 에서 만든다. 같은 날 13-253 의 `network_map_version` 을 리뷰 R-191 에서 만든다. 같은 날 13-249 의 `periodic_check` 는 리뷰 R-188. 그 앞 2026-12-16 13-241 의 `log_review` 는 리뷰 R-177). Better Auth 가 만드는 `session` `account` `verification` 은 따로 세고, `user` 는 우리가 필드를 더하므로 51개 안에 포함한다. 단계 8 까지 다 만든 37개에 묶음 E 의 알림함 둘과 묶음 F 의 `login_lock`(2026-11-19), 단계 U 의 아홉(2026-11-23 · 24), 리뷰 R-46 의 `feedback` · 리뷰 R-38 의 `plan_seat_month`(2026-12-01) · 13-189 의 `cpi_rate`(2026-12-04)를 더한 숫자이며, 단계별 내역은 이 문서 끝의 표에 있다.
 
 > **표 제목 끝의 "ISMS-P 2.x.x" 는 그 표가 증적이 되는 인증기준 번호다**(2026-11-25 운영자, 03-decisions 2-1 — 2023 개정 기준). 번호가 없는 표는 업무상 필요하거나 인증과 무관하다. 표를 새로 만들면 2-1 표에 줄을 더하고 여기 제목에 번호를 적는다.
 
@@ -117,11 +117,13 @@ Better Auth 가 만들고 `additionalFields` 로 아래를 더한다.
 
 ### login_log — 로그인 이력 · ISMS-P 2.9.4 · 2.9.5
 
-id, userId?, attemptedId?, ip, userAgent?, **sessionHash?**, result(SUCCESS/FAIL/BLOCKED), failReason?, **deviceId?**, **newDevice**, at
+id, userId?, attemptedId?, ip, userAgent?, **sessionHash?**, result(SUCCESS/FAIL/BLOCKED/ENDED), failReason?, **deviceId?**, **newDevice**, **deviceKeyId?**, at
 
 토큰 원문을 남기지 않는다. 해상도·언어·지문도 수집하지 않는다. 수정·삭제하지 않는다. **DB 권한으로 막는다(13-268)** — 앱 역할은 이 표에 INSERT · SELECT 만 있고, 보관 기간 정리는 소유 역할의 정리 함수 `ledger_purge_log`(허용 목록 셋 · 기준일보다 이른 줄만)로만 지운다 — 그 함수도 보관 기간 안의 줄은 지우지 않는다(05-operations "DB 접속 역할"). 보관 1년.
 
 `deviceId`·`newDevice` 는 단계 6 에서 더했다. 성공한 로그인이 어느 기기(`device_cookie`)에서 왔는지, 그 로그인으로 처음 등록된 기기인지를 적는다. 실패·거부는 기기를 등록하지 않으므로 비어 있다. `failReason` 은 Better Auth 의 오류 코드(`INVALID_EMAIL_OR_PASSWORD` 등)나 거부 사유(`IP_BLOCKED` · `IP_NOT_ALLOWED`)다.
+
+**2026-12-23(13-348 · 리뷰 R-292)** — 결과에 **`ENDED`**(앱이 세션을 끝냄)를 더하고 **`deviceKeyId?`** 를 더했다. `ENDED` 줄의 `sessionHash` 는 끝난 세션이고 `failReason` 은 끝낸 이유다 — `SIGNED_IN_ELSEWHERE`(같은 사람이 다른 곳 · 같은 등록 기기에서 새로 로그인) · `DEVICE_REVOKED`(등록 기기 해제) · `ACCOUNT_LOCKED`(사용 중지 · 퇴사). 이 표는 고치지 않으므로(INSERT 만) 끝낸 사실은 새 줄로 남는다 — 심사 때 "강제 종료 기록" 이 이 줄이다. 끝난 쪽 브라우저가 다시 오면 `proxy.ts` 가 쿠키의 세션 해시로 이 줄을 찾아 로그인 화면의 안내 줄을 고른다. `deviceKeyId` 는 멀티 디바이스로 들어온 성공 로그인의 `device_key.id` 다 — 같은 기기의 이전 세션 · 해제한 기기의 세션을 이 칸으로 찾는다.
 
 ### permission_change — 권한 변경 이력 · ISMS-P 2.5.1 · 2.5.6
 
@@ -218,6 +220,7 @@ id, notificationId, userId, readAt?, createdAt. **(notificationId, userId) 유�
 | accessLocationEnabledAt? · accessLocationNoticeFileKey? · accessLocationNoticeFilename? · accessLocationNoticeDate? · accessLocationNoticeMethod? · accessLocationCityCheck | **접속 위치 기록**(2026-12-17, 03-decisions 13-257 — 리뷰 R-195). `accessLocationEnabledAt` 이 비면 꺼짐(기본). 켜려면 공지문(FileStore 열쇠 `accessLocationNoticeFileKey` + 올린 파일 이름 `accessLocationNoticeFilename` — `stored_file` 과 잇지 않음) · 공지일 · 공지 방법(`NOTICE` · `MAIL` · `SIGNED` · `OTHER`)이 모두 있어야 한다. `accessLocationCityCheck` 기본 false. 최고 관리자가 바꾸고 `change_log` `SETTING_UPDATE` 에 전후를 같은 트랜잭션으로 남긴다(03-flows 30) |
 | featuresOn | text[], 기본 운영 묶음 다섯(`monthly-export` · `inventory-audit` · `eol` · `network-map` · `feedback`)(2026-12-23, 03-decisions 13-339 · 13-341 · 리뷰 R-287). **켠 기능 중 끌 수 있는 것**(운영 · 보안과 심사)의 목록 — 기본 묶음은 적지 않는다(늘 켬). 기능 이름 · 묶음은 코드 한 곳(`core/domain/features.ts`). 목록에 없는 기능은 꺼짐이다. 관리자 설정 › 기능에서 최고 관리자가 바꾸고, 변경 사유와 함께 `change_log` `SETTING_UPDATE` 에 이전 → 이후가 남는다. **업데이트 설치처의 처음 값**(13-341 ⑥)은 마이그레이션이 정한다 — 이 열이 생길 때 끌 수 있는 기능은 모두 운영 묶음이라 기본값(모두 켬)이 "기록이 있는 기능은 켬" 과 같다. 보안과 심사 기능을 더하는 PR 은 자기 마이그레이션에서 그 기능의 기록이 하나라도 있으면 이 목록에 더한다 |
 | passwordMinLength | int, 기본 15, 8 ~ 64(DB 검사 제약 `app_setting_password_min_length_check`)(2026-12-22, 03-decisions 13-338 · 리뷰 R-285). 비밀번호를 새로 정하거나 바꿀 때의 최소 길이. 관리자 설정 › 접속 보안에서 `access_security` 수정 권한으로 바꾸고, 변경 사유와 함께 `change_log` `SETTING_UPDATE` 에 이전 → 이후가 남는다. 기존 비밀번호는 다음 변경 때부터 적용된다. 로그인 길이는 이 값이 아니라 하한 8자다(03-flows 1) |
+| multiDevice | bool, 기본 false(2026-12-23, 03-decisions 13-348 · 리뷰 R-292). 켜면 패스키 + 기기 등록 키가 모두 맞아야 로그인된다(03-flows 1 "멀티 디바이스"). 꺼져 있으면 한 사람 한 세션. 관리자 설정 › 접속 보안에서 `access_security` 수정 권한으로 바꾸고, 변경 사유와 함께 `change_log` `SETTING_UPDATE` 에 이전 → 이후가 남는다. 켤 때는 켜는 사람의 지금 기기가 등록돼 있어야 한다. 잠겼을 때는 서버 명령 `npm run multi-device:off` 로 끈다(05-operations) |
 | ciaCriteria | jsonb? (2026-11-24, 03-decisions 7-7). CIA 점수 기준 문구. `{ "c": { "meaning": …, "3": …, "2": …, "1": … }, "i": …, "a": … }`. 비어 있거나 칸이 없으면 `directory` 의 기본 문구(`screens.md` 직무 및 보안 등급의 표)를 쓴다. `directory` 가 `job_grade` 수정 권한으로 쓰고, `change_log`(`SETTING_UPDATE`)에 전후를 같은 트랜잭션으로 남긴다. 직무의 점수는 건드리지 않는다 |
 | updatedAt | |
 
@@ -691,9 +694,33 @@ id, userId, tokenHash, label, registeredAt, lastSeenAt
 
 쿠키에는 무작위 토큰을 넣고 표에는 **SHA-256 만** 남긴다(`tokenHash` 유니크). `label` 은 User-Agent 에서 뽑은 브라우저·OS 이름이다. 지문은 수집하지 않는다.
 
+### passkey — 패스키 (Better Auth 패스키 플러그인, 2026-12-23, 03-decisions 13-348 · 리뷰 R-292) · ISMS-P 2.5.3
+
+id, name?, publicKey, userId, credentialID, counter, deviceType, backedUp, transports?, createdAt?, aaguid?
+
+`@better-auth/passkey` 가 요구하는 표다(`prisma/schema/auth.prisma`, 칸 이름은 플러그인 그대로). 서명 검증은 플러그인(SimpleWebAuthn)이 한다. `deviceType` · `backedUp` 은 iCloud · Google 동기화 여부로, 저장만 하고 거절 조건으로 쓰지 않는다(화면의 "동기화" 태그). 패스키만으로는 들어올 수 없다 — 기기 등록 키가 함께 맞아야 한다(03-flows 1).
+
+### device_key — 등록 기기 (2026-12-23, 03-decisions 13-348 · 리뷰 R-292) · ISMS-P 2.5.3 · 2.6.3
+
+| 칸 | 비고 |
+|---|---|
+| id | 문자열. **공개키의 JWK 지문**(RFC 7638, SHA-256 · base64url) — 브라우저도 같은 값을 계산하므로 따로 알려 주지 않는다 |
+| userId | 등록한 계정. 외래 키 없이 `user.id`(login_lock 과 같은 까닭). **계정에 묶는다** — 자산과 잇지 않는다 |
+| publicKey | ECDSA P-256 공개키(JWK 문자열). 비밀키는 브라우저 IndexedDB 에 **추출 불가**(`extractable: false`)로만 있다 |
+| label | User-Agent 에서 뽑은 브라우저 · OS 이름(`device_cookie.label` 과 같은 함수). 고치는 칸이 없다 |
+| passkeyId | 같은 등록에서 만든 `passkey.id`. 해제할 때 그 패스키도 지운다(다른 등록 기기가 같은 패스키를 쓰지 않을 때만) |
+| createdAt · lastUsedAt? | 등록 · 마지막 로그인 |
+| revokedAt? · revokedBy? | 해제. 지우지 않는다 — 해제한 기기는 다시 쓸 수 없고, 같은 브라우저는 새로 등록한다 |
+
+### device_code — 기기 등록 코드 (2026-12-23, 03-decisions 13-348 · 리뷰 R-292)
+
+id, userId, **codeHash**(SHA-256, 유니크), expiresAt(발급 + 15분), usedAt?, createdBy, createdAt
+
+원문은 저장하지 않는다 — 발급 창에 한 번만 보이고 로그 · 변경 이력에도 남기지 않는다(절대 규칙 9). 한 계정에만 쓰이고 한 번 쓰면 `usedAt` 이 찬다. 같은 계정에 새로 발급하면 그 계정의 쓰지 않은 코드는 모두 만료시킨다. Better Auth 의 `verification` 은 쓰지 않는다 — 그 표는 라이브러리가 만들고 지우는 값이라 발급자 · 사용 시각을 남길 자리가 없다. 비밀번호 단계를 통과한 표시는 표가 아니라 **서명한 쿠키**(`ledger_step`, 10분)다(03-flows 1).
+
 ### 접근 통제 표는 core 에 둔다
 
-`ip_allowlist` · `ip_setting` · `ip_restricted_user` · `block` · `device_cookie` 는 `prisma/schema/core-auth.prisma` 에 있다. **`proxy.ts` 와 로그인 훅이 이 표들을 읽기 때문이다** — 단계 1 에서 앞의 둘을 core 에 둔 것과 같은 이유다. `ip-guard` 모듈은 화면과 설정·해제 service 를 갖고, 표의 집행(차단·검사·기록)은 `core/app/access` 가 한다. 모듈을 지워도 집행은 남는다.
+`ip_allowlist` · `ip_setting` · `ip_restricted_user` · `block` · `device_cookie` · `device_key` · `device_code` 는 `prisma/schema/core-auth.prisma` 에 있다. **`proxy.ts` 와 로그인 훅이 이 표들을 읽기 때문이다** — 단계 1 에서 앞의 둘을 core 에 둔 것과 같은 이유다. `ip-guard` 모듈은 화면과 설정·해제 service 를 갖고, 표의 집행(차단·검사·기록)은 `core/app/access` 가 한다. 모듈을 지워도 집행은 남는다.
 
 ### import_batch — CSV 가져오기
 
@@ -1215,7 +1242,8 @@ AWS 밖 설치처만 쓴다(인스턴스 역할이 있으면 저장을 받지 �
 | 13-278 PC 보안 상태 (리뷰 R-231) | endpoint_status, endpoint_collect_run (2) | 58 |
 | 13-280 클라우드 목록 대조 (리뷰 R-233) | cloud_resource, cloud_missing, cloud_sync_run (3) | 61 |
 | 13-290 보안 교육 이수 · 서약 자동 수집 (리뷰 R-244) | training_sync_run, training_sync_unknown (2) | 63 |
+| 13-348 동시 로그인 · 멀티 디바이스 (리뷰 R-292) | device_key, device_code (2) | 65 |
 
-Better Auth 가 만드는 `user` `session` `account` `verification` 은 단계 1 에서 CLI 가 추가하며 위 숫자에 포함하지 않는다. 머리의 62개는 이 표의 누적 61개에 `user` 를 더한 것이다(2026-12-17 13-253 줄 누락을 함께 바로잡음)(2026-12-14 `cpi_rate` 누락을 바로잡음 — `docs/review/model-survey.md`). `stored_file` 은 단계 7 에서 더했다 — CSV 원본을 DB 에 두기로 했기 때문이다.
+Better Auth 가 만드는 `user` `session` `account` `verification` 은 단계 1 에서 CLI 가 추가하며 위 숫자에 포함하지 않는다. 패스키 플러그인의 `passkey` 도 같다(리뷰 R-292). 머리의 62개는 이 표의 누적 61개에 `user` 를 더한 것이다(2026-12-17 13-253 줄 누락을 함께 바로잡음)(2026-12-14 `cpi_rate` 누락을 바로잡음 — `docs/review/model-survey.md`). `stored_file` 은 단계 7 에서 더했다 — CSV 원본을 DB 에 두기로 했기 때문이다.
 
 단계 1 에 `ip_allowlist` 와 `ip_setting` 이 들어가는 이유는 `proxy.ts` 가 그것을 읽기 때문이다. 화면은 단계 6 에서 만든다.

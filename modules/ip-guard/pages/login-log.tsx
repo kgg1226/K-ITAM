@@ -27,6 +27,7 @@ const TAG_TONE: Record<LoginTagDto, 'plain' | 'warn' | 'danger'> = {
   SUCCESS: 'plain', WRONG_PASSWORD: 'warn', UNKNOWN_ID: 'warn', IP_NOT_ALLOWED: 'danger', ACCOUNT_LOCKED: 'danger', BLOCKED: 'danger',
   COMPANY_EMAIL_UNVERIFIED: 'danger', COMPANY_SUPERADMIN: 'danger',
   COMPANY_NOT_LISTED: 'danger', COMPANY_ON_LEAVE: 'danger', COMPANY_LEFT: 'danger', COMPANY_LOGIN_REQUIRED: 'danger',
+  DEVICE_NOT_REGISTERED: 'warn', SIGNED_IN_ELSEWHERE: 'plain', DEVICE_REVOKED: 'plain', ENDED_LOCKED: 'plain',
 }
 
 /**
