@@ -15,10 +15,10 @@ import { PersonSub } from '@/core/ui/person-sub'
 import { Pager } from '@/core/ui/pager'
 import {
   CHIP_ALL, CHIP_NO_PLAN, CHIP_SHARED, SOFTWARE_ACCOUNT_PAGE_SIZE,
-  getAssignChoices, getRequestBox, getSoftware, listManagerCandidates, listSeatHolders, listSeatSkuChoices, listSoftwareAccountPage, type PlanDto,
+  getAssignChoices, getRequestBox, getSoftware, listManagerCandidates, findSoftwareSeatAuto, listSeatHolders, listSeatSkuChoices, listSoftwareAccountPage, softwareSeatSkuOf, type PlanDto,
 } from '@/modules/account/reads'
 import {
-  AccountRows, AssignBlock, ManagerHead, ManagerTransferBox, PlanForm, RequestBox, SoftwareEdit, SoftwareReviewForm, SoftwareReviewMark, SOFTWARE_REVIEW_WORDS,
+  AccountRows, AssignBlock, ManagerHead, ManagerTransferBox, PlanForm, RequestBox, SoftwareEdit, SoftwareReviewForm, SoftwareReviewMark, SoftwareSeatAuto, SOFTWARE_REVIEW_WORDS,
 } from '@/modules/account/ui'
 import { getSoftwarePlanCosts, findSoftwareRaiseSummary, findSoftwareSummaryCost, getTargetCosts, listContracts, listPlanRenewals } from '../service'
 import { jobShares, monthOf, softwareMark, termProgress, topShares } from '../rules'
@@ -184,6 +184,12 @@ export default async function SoftwareDetailPage(props: {
   const closePanel = hrefOf({})
   // 플랜 수정 칸의 "연동 라이선스"(13-349 ④) — 열었을 때만 읽는다
   const seatSku = panel === 'plan-edit' && target ? await listSeatSkuChoices(ctx, target.id) : null
+  // 기본 플랜만 있으면 소프트웨어 수정 창에 같은 칸(13-351 ①), 요약 줄 할당 수 옆 "자동" 태그(②)
+  const defaultOnly = software.plans.length === 1 && software.plans[0]!.isDefault ? software.plans[0]! : null
+  const [editSeat, seatAuto] = await Promise.all([
+    opening === 'edit' && defaultOnly ? listSeatSkuChoices(ctx, defaultOnly.id).then((c) => softwareSeatSkuOf(c, software.plans)) : null,
+    findSoftwareSeatAuto(ctx, id),
+  ])
   // 플랜 단가는 `software.planPrice` 다 — 보이는지는 account 가 판정해 준다(05-questions U4-4). 숨김이면 단가 칸째 빠진다
   const showPrice = software.can.seePlanPrice
   /** 요약 표 줄 끝 ⋯ — 플랜 수정 · 삭제(13-64), `cost` 수정이 있으면 플랜까지 채운 계약 추가(13-34 의 묶음 머리에서 옮김) */
@@ -236,7 +242,7 @@ export default async function SoftwareDetailPage(props: {
 
       {opening && (
         <SoftwareEdit
-          software={software} mode={opening} closeHref={base} listHref={softwareListHref(locale)}
+          software={software} mode={opening} closeHref={base} listHref={softwareListHref(locale)} seatSku={editSeat?.choices ?? null}
           // 내년 예상 인상률 칸(screens "다른 화면에 더하는 칸", 리뷰 R-101) — 금액을 보고(`cost.amount`) 그 값을 쓸 수 있을 때(`cost` 조회)만
           raise={opening === 'edit' && raise && showContracts ? { admin: raise.admin, autoText: raiseAutoText } : undefined}
         />
@@ -261,6 +267,7 @@ export default async function SoftwareDetailPage(props: {
                 <Link className={seats.kind === 'limited' && seats.over > 0 ? 'is-bad' : undefined} href={accountListHref(locale, { softwareId: software.id, view: 'all' })}>
                   {seats.kind === 'limited' ? `${seats.used} / ${seats.total}` : `${seats.members} / ${ko.seatUnlimited}`}
                 </Link>
+                <SoftwareSeatAuto auto={seatAuto} />
               </dd>
               {seats.kind === 'limited' ? (
                 <>

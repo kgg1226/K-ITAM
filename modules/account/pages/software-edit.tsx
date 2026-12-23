@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import type { SoftwareDto } from '../dto'
+import type { SeatSkuChoiceDto, SoftwareDto } from '../dto'
 import { ko } from '../locales/ko'
 import { SoftwareForm, type SoftwareRaiseField } from './software-form'
 
@@ -13,8 +13,10 @@ import { SoftwareForm, type SoftwareRaiseField } from './software-form'
  * 고치기는 `software` 수정, 지우기는 `software` 삭제다(05-questions U3-9) — 권한이 없으면 화면이 이 칸을 열지 않는다.
  * 지우는 것은 계정과 계약이 없을 때만 된다(서버가 막는다).
  */
-export function SoftwareEdit({ software, mode, closeHref, listHref, raise }: {
+export function SoftwareEdit({ software, mode, closeHref, listHref, raise, seatSku = null }: {
   software: SoftwareDto
+  /** "연동 라이선스" 칸 값 — 기본 플랜만 있을 때만 화면이 넘긴다(13-351, `softwareSeatSkuOf`) */
+  seatSku?: SeatSkuChoiceDto | null
   /** 내년 예상 인상률 칸 — 금액을 볼 때만 cost 가 넘긴다(리뷰 R-101) */
   raise?: SoftwareRaiseField
   mode: 'edit' | 'delete'
@@ -47,7 +49,7 @@ export function SoftwareEdit({ software, mode, closeHref, listHref, raise }: {
           <h2>{ko.editSoftware}</h2>
           {/* 기본 플랜이 남아 있으면 그 상한 · 단가도 이 칸에서 고친다(03-decisions 13-123, 리뷰 R-38) */}
           <SoftwareForm
-            software={software} showPrice={software.can.seePlanPrice} defaultPlan={software.plans.find((p) => p.isDefault)} raise={raise}
+            software={software} showPrice={software.can.seePlanPrice} defaultPlan={software.plans.find((p) => p.isDefault)} raise={raise} seatSku={seatSku}
             onDone={() => router.push(closeHref, { scroll: false })}
           />
         </>

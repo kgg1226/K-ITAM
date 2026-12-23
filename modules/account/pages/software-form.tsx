@@ -4,9 +4,10 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { PRICE_BASIS_DEFAULT } from '@/core/domain/plan-price'
 import { isPriceCurrency } from '@/core/domain/price-currency'
-import type { PlanDto, SoftwareDto, SoftwareType } from '../dto'
+import type { PlanDto, SeatSkuChoiceDto, SoftwareDto, SoftwareType } from '../dto'
 import { ko } from '../locales/ko'
 import { PlanPriceFields, type PlanPriceValues } from './plan-price-fields'
+import { SeatSkuSelect, saveSeatSku, seatSkuNow } from './seat-sku-field'
 
 const TYPES: SoftwareType[] = ['SAAS', 'INTERNAL', 'PACKAGE']
 
@@ -23,7 +24,7 @@ export type SoftwareRaiseField = { admin: number | null; autoText: string }
  * 등록은 한 요청(`defaultPlan`)이고, 수정은 소프트웨어를 고친 뒤 바뀐 것이 있을 때만 그 플랜을 고친다(플랜 수정과 같은 요청).
  */
 export function SoftwareForm({
-  software, onDone, showPrice, defaultPlan, raise,
+  software, onDone, showPrice, defaultPlan, raise, seatSku = null,
 }: {
   /** 수정일 때만 들어온다. */
   software?: SoftwareDto
@@ -37,6 +38,11 @@ export function SoftwareForm({
    * `admin` 은 관리자가 적은 값, `autoText` 는 비웠을 때 쓰는 값의 안내("자동 — 근거 이름 n%", 셈은 cost)
    */
   raise?: SoftwareRaiseField
+  /**
+   * "연동 라이선스" 칸(03-decisions 13-351 ①) — 기능이 켜졌고 연결 정보가 있으며 기본 플랜만 있을 때만 화면이 넘긴다.
+   * 플랜을 더하면 넘기지 않아 칸이 사라지고, 연결은 플랜 수정 칸에서 본다(13-351 ③)
+   */
+  seatSku?: SeatSkuChoiceDto | null
 }) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
@@ -59,6 +65,9 @@ export function SoftwareForm({
     unitPriceMonths: defaultPlan?.unitPriceMonths ?? PRICE_BASIS_DEFAULT,
   }
   const [dp, setDp] = useState(plan0)
+  const seatNow = seatSkuNow(seatSku)
+  const [seatPick, setSeatPick] = useState(seatNow)
+  const seatShownHere = seatSku !== null && planShown && (software ? defaultPlan !== undefined : true)
 
   /** 기본 플랜의 칸 값 — 플랜 추가와 같은 꼴(빈 상한은 무제한, 단가를 비우면 통화 · 기준도 비움) */
   function planValues(): Record<string, unknown> {
@@ -117,8 +126,20 @@ export function SoftwareForm({
         return
       }
     }
+    // 연동 라이선스 — 기본 플랜에 플랜 수정과 같은 요청으로 저장한다(저장 경로는 하나, 13-351). 바뀌었을 때만
+    if (seatShownHere && seatPick !== seatNow) {
+      const planId = software ? defaultPlan!.id : ((await res.json().catch(() => null)) as { defaultPlanId?: string } | null)?.defaultPlanId
+      const failed = planId ? await saveSeatSku(planId, seatPick) : ko.failed
+      if (failed) {
+        setBusy(false)
+        setError(failed)
+        router.refresh()
+        return
+      }
+    }
     setBusy(false)
     if (!software) {
+      setSeatPick(seatNow)
       setF({ name: '', vendor: '', type: 'SAAS', note: '', companyWide: false, raise: '' })
       setDp(plan0)
     }
@@ -178,7 +199,7 @@ export function SoftwareForm({
         </div>
       )}
       {/* 기본 플랜 — 플랜을 따로 두지 않아도 좌석 상한 · 단가로 센다(13-123). 플랜을 더하면 이 칸은 플랜 요약 표의 "기본 플랜" 줄로 간다 */}
-      {planShown && (seatShown || showPrice) && (
+      {planShown && (seatShown || showPrice || seatShownHere) && (
         <fieldset className="plan-form software-form__plan" aria-describedby="sw-plan-help">
           <legend>{ko.defaultPlanLegend}</legend>
           <p id="sw-plan-help" className="form-help">{ko.defaultPlanHelp}</p>
@@ -198,6 +219,7 @@ export function SoftwareForm({
               onChange={(v: PlanPriceValues) => setDp({ ...dp, ...v })}
             />
           )}
+          {seatShownHere && <SeatSkuSelect id="sw-plan-seat-sku" dto={seatSku!} value={seatPick} onChange={setSeatPick} disabled={busy} />}
         </fieldset>
       )}
       {error && <p className="field-error">{error}</p>}
