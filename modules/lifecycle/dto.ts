@@ -229,6 +229,11 @@ export type RecoveryDto = {
   doc: { id: string; at: string } | null
   /** 시험일이 가장 늦은 시험 · stale = 365일 넘음 */
   last: (RecoveryTestDto & { stale: boolean }) | null
+  /**
+   * 마지막 백업(리뷰 R-291) — 클라우드 자원 대조로 자원 ID 가 맞은 자산이고 연동 · 백업 조회 권한이 있을 때만. 그 밖은 null(줄 없음).
+   * `at` 이 null 이면 백업 기록 없음(회색 "없음"). `fetchedAt` 은 출처 title
+   */
+  backup: { at: string | null; fetchedAt: string; over: boolean } | null
   /** 모든 시험 — 시험일 늦은 것이 위 */
   tests: RecoveryTestDto[]
   /** 절차 문서로 고를 수 있는 첨부(수정할 수 있을 때만) */

@@ -18,6 +18,12 @@
       "Effect": "Allow",
       "Action": "organizations:ListAccounts",
       "Resource": "*"
+    },
+    {
+      "Sid": "CloudBackupListReadOnly",
+      "Effect": "Allow",
+      "Action": "backup:ListProtectedResources",
+      "Resource": "*"
     }
   ]
 }

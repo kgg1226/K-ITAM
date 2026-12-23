@@ -16,6 +16,7 @@ import { canSeeEndpointIntegration, endpointIntegration } from '@/core/app/endpo
 import { canSeeCloudIntegration, cloudIntegration } from '@/core/app/cloud/read'
 import { cloudCredentialView } from '@/core/app/cloud/credential'
 import { cloudBillLine } from '@/core/app/cloud/bill'
+import { cloudBackupDenied } from '@/core/app/cloud/backup'
 import { countUnlinkedCloudAccounts } from '@/modules/cost/reads'
 import { findRemoteAccessIntegration } from '@/modules/ip-guard/reads'
 import { getTrainingSyncLines } from '@/modules/directory/reads'
@@ -30,7 +31,7 @@ export default async function SettingsPage(props: { params: Promise<{ locale: st
   const managed = ctx.personId ? ((await managedByOf(ctx, [ctx.personId])).get(ctx.personId) ?? []) : []
   const software = managed.filter((m) => m.kind === 'software').map((m) => m.label)
   const seeCloud = canSeeCloudIntegration(ctx)
-  const [rows, guides, endpoint, cloud, remote, credential, bill, unlinked, sync] = await Promise.all([
+  const [rows, guides, endpoint, cloud, remote, credential, bill, unlinked, sync, backupDenied] = await Promise.all([
     listMyNotifications(ctx, software), dismissedGuidesOf(ctx),
     // 외부 연동(13-278 ④) — 연동 설정 권한자(최고 관리자)만
     canSeeEndpointIntegration(ctx) ? endpointIntegration() : Promise.resolve(null),
@@ -44,6 +45,8 @@ export default async function SettingsPage(props: { params: Promise<{ locale: st
     seeCloud ? countUnlinkedCloudAccounts() : Promise.resolve(0),
     // 보안 교육 이수 · 서약 자동 수집(13-290 · 리뷰 R-244) — 같은 카드의 넷째 · 다섯째 줄, 기능이 켜졌을 때만(서버가 판단)
     getTrainingSyncLines(ctx),
+    // 백업 시각 수집(리뷰 R-291) — 권한이 없을 때만 "백업 조회 · 권한 없음" 갈래
+    seeCloud ? cloudBackupDenied() : Promise.resolve(false),
   ])
 
   return (
@@ -77,7 +80,7 @@ export default async function SettingsPage(props: { params: Promise<{ locale: st
           </div>
         </div>
       </div>
-      {endpoint && cloud && <Integrations endpoint={endpoint} cloud={cloud} credential={credential} bill={bill} unlinked={unlinked} remote={remote} extra={<TrainingSyncLines lines={sync} />} />}
+      {endpoint && cloud && <Integrations endpoint={endpoint} cloud={cloud} credential={credential} bill={bill} backupDenied={backupDenied} unlinked={unlinked} remote={remote} extra={<TrainingSyncLines lines={sync} />} />}
     </section>
   )
 }

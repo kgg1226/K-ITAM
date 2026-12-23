@@ -235,6 +235,18 @@ model CloudMissing {
   @@map("cloud_missing")
 }
 
+/// 클라우드 자원의 마지막 백업(02-data-model, 03-flows 40 · 리뷰 R-291). 매일 `cloud-backup` 이 AWS Backup `ListProtectedResources` 로 바꿔 쓴다.
+/// 자산과는 `cloud_resource.arn` 으로 맞춘다
+model CloudBackup {
+  provider     String
+  resourceArn  String   @map("resource_arn")
+  lastBackupAt DateTime @map("last_backup_at")
+  fetchedAt    DateTime @map("fetched_at")
+
+  @@id([provider, resourceArn])
+  @@map("cloud_backup")
+}
+
 /// 클라우드 목록 대조 실행 — 하루 한 줄(13-280). 1년 뒤 지운다
 model CloudSyncRun {
   id         String   @id @default(uuid()) @db.Uuid
@@ -248,7 +260,7 @@ model CloudSyncRun {
   errors     Int      @default(0)
   /// CONFIG · AUTH · HTTP · NETWORK · PARSE — 응답 본문 · 주소 · 자격 · 역할 ARN 은 적지 않는다(절대 규칙 9)
   failReason String?  @map("fail_reason")
-  /// RESOURCES(자원 대조, 13-280) · BILL(청구액 수집, 13-342). 외부 연동 "AWS 읽기 연결" 줄이 각각의 마지막 성공을 보인다
+  /// RESOURCES(자원 대조, 13-280) · BILL(청구액 수집, 13-342) · BACKUP(백업 시각 수집, 리뷰 R-291). 외부 연동 "AWS 읽기 연결" 줄이 각각의 마지막 성공을 보인다
   kind       String   @default("RESOURCES")
 
   @@index([startedAt])

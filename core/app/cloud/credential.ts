@@ -22,7 +22,7 @@ import {
 } from './aws'
 
 /** 동작 이름 — 연결 확인에서 권한이 없던 것을 화면에 주황 한 줄로(`title` 에 이름) */
-export const CLOUD_ACTIONS = { resources: 'resource-explorer-2:ListResources', bill: 'ce:GetCostAndUsage' } as const
+export const CLOUD_ACTIONS = { resources: 'resource-explorer-2:ListResources', bill: 'ce:GetCostAndUsage', backup: 'backup:ListProtectedResources' } as const
 
 /** 변경 이력 대상 칸 이름 */
 const ENTITY_ID = 'cloudAccessKey'

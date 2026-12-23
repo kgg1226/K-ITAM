@@ -1,4 +1,5 @@
 import { Prisma } from '@prisma/client'
+import { cloudBackupOfAsset } from '@/core/app/cloud/backup'
 import { ATTACHMENT_REJECTED, attachmentKind } from '@/core/domain/attachment-kind'
 import { prisma } from '@/core/infra/db'
 import { reposIn, unitOfWork } from '@/core/infra/prisma/asset-repo'
@@ -40,7 +41,7 @@ import type {
 import {
   actionsFor, assetFilterOf, assetQueryOf, assetSentenceRows, classBars, daysUntil, warrantyTimeline, type WarrantyTimeline, disposeMismatch, leaveAssetsOf, loanProblem, carryProblem, carryInProblem, carryTag, topGroups, yearWindow, type AssetQuery,
   type AssetQueryChoices, type AssetQueryFilter, type LifeChange, type LifeState,
-  RECOVERY_STALE_DAYS, drCounts, isCoreAsset, latestTest, recoveryGoalText, recoveryMinutesOf, recoveryOver, recoveryPlanProblem, recoveryStale,
+  RECOVERY_STALE_DAYS, drCounts, isCoreAsset, latestTest, recoveryGoalText, recoveryMinutesOf, recoveryOver, recoveryPlanProblem, recoveryStale, recoveryBackupOver,
   recoveryTestProblem, recoveryTookText, type RecoveryFilter, type RecoveryPoint, type RecoveryTime,
 } from './rules'
 import { pageRange, sizeParam } from '@/core/domain/page-range'
@@ -724,7 +725,7 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
     cloudMissing: await cloudMissingOf(r.id),
     domainCheck: await domainCheckOf(r.id, r.classId),
     // 핵심 자산 복구 계획(03-flows 40 · R-256) — 기능이 켜졌고 핵심 자산일 때만
-    recovery: recoveryOn(ctx) && isCoreAsset(r) ? await recoveryOf({ id: r.id, manager: r.manager }, write, kstToday()) : null,
+    recovery: recoveryOn(ctx) && isCoreAsset(r) ? await recoveryOf({ id: r.id, manager: r.manager, attrs: r.attrs }, write, kstToday()) : null,
   }
 }
 
@@ -1388,15 +1389,17 @@ export async function countRecoveryTx(tx: Prisma.TransactionClient, today: strin
 
 /** 상세 구획의 재료 — 핵심 자산이고 기능이 켜졌을 때만 부른다 */
 async function recoveryOf(
-  a: { id: string; manager: { name: string; status: string } | null }, can: boolean, today: string,
+  a: { id: string; manager: { name: string; status: string } | null; attrs: unknown }, can: boolean, today: string, now = new Date(),
 ): Promise<RecoveryDto> {
-  const [plan, tests, files] = await Promise.all([
+  const [plan, tests, files, backup] = await Promise.all([
     prisma.recoveryPlan.findUnique({
       where: { assetId: a.id },
       include: { owner: { select: { name: true, status: true } }, attachment: { select: { id: true, at: true } } },
     }),
     prisma.recoveryTest.findMany({ where: { assetId: a.id }, orderBy: [{ testedOn: 'desc' }, { createdAt: 'desc' }] }),
     can ? prisma.attachment.findMany({ where: { assetId: a.id }, select: { id: true, filename: true }, orderBy: { at: 'desc' } }) : Promise.resolve([]),
+    // 마지막 백업(리뷰 R-291) — 클라우드 연동 · 자원 ID · 백업 조회 권한이 있을 때만(core 의 읽기 창구)
+    cloudBackupOfAsset(a.attrs),
   ])
   const rto = (plan?.rto ?? null) as RecoveryTime | null
   const rpo = (plan?.rpo ?? null) as RecoveryPoint | null
@@ -1414,6 +1417,7 @@ async function recoveryOf(
     owner: who ? { name: who.name, left: who.status === 'LEFT' } : null,
     doc: plan?.attachment ? { id: plan.attachment.id, at: kstDayOf(plan.attachment.at) ?? '' } : null,
     last: rows[0] ? { ...rows[0], stale: recoveryStale(rows[0].testedOn, today) } : null,
+    backup: backup ? { ...backup, over: backup.at !== null && recoveryBackupOver(rpo, backup.at, now) } : null,
     tests: rows,
     docChoices: files,
     can,

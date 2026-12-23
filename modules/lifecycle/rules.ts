@@ -654,6 +654,18 @@ export function recoveryOver(minutes: number, rto: RecoveryTime): boolean {
 }
 
 /** 시험일이 오늘에서 365일 넘게 지났는가 */
+/** 데이터 손실 허용(RPO)을 밀리초로 — 해당 없음은 null(색 없음) */
+export const RPO_MS: Readonly<Record<RecoveryPoint, number | null>> = { H1: 3_600_000, D1: 86_400_000, W1: 604_800_000, NONE: null }
+
+/**
+ * 마지막 백업이 데이터 손실 허용을 넘었나(03-flows 40 "마지막 백업" · 리뷰 R-291) — 지금까지 지난 시간 > 허용. 허용이 비었거나 해당 없음이면 거짓
+ */
+export function recoveryBackupOver(rpo: RecoveryPoint | null, lastBackupAt: string, now: Date): boolean {
+  const ms = rpo ? RPO_MS[rpo] : null
+  if (ms === null) return false
+  return now.getTime() - new Date(lastBackupAt).getTime() > ms
+}
+
 export function recoveryStale(testedOn: string, today: string): boolean {
   return daysBetween(testedOn, today) > RECOVERY_STALE_DAYS
 }

@@ -257,6 +257,16 @@ export default async function AssetDetailPage(props: {
                 )
                 : <span className="asset-recovery__none">{ko.recovery.none}</span>}
             </dd>
+            {rec.backup && (
+              <>
+                <dt>{ko.recovery.lastBackup}</dt>
+                <dd title={ko.recovery.backupSource(showDate(rec.backup.fetchedAt, { time: true }))}>
+                  {rec.backup.at
+                    ? <span className={`tnum${rec.backup.over ? ' asset-recovery__warn' : ''}`}>{showDate(rec.backup.at, { time: true })}</span>
+                    : <span className="asset-recovery__none">{ko.recovery.none}</span>}
+                </dd>
+              </>
+            )}
           </dl>
         </section>
       )}
