@@ -26,9 +26,11 @@
     "build:intake": "node --import tsx tools/feedback-intake/build.ts"
   },
   "dependencies": {
+    "@better-auth/passkey": "1.7.31",
     "@fontsource/nanum-gothic-coding": "5.3.1",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
+    "@simplewebauthn/browser": "13.3.0",
     "better-auth": "1.7.31",
     "next": "16.5.3",
     "node-cron": "^4.6.0",

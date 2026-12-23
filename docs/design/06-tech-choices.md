@@ -40,6 +40,8 @@
 
 **회사 계정 로그인 연결 기능**(2026-12-20, 03-decisions 13-282 · 리뷰 R-236): 같은 패키지의 `genericOAuth` 플러그인(`better-auth/plugins`)을 쓴다. 설치처 하나가 공급자 하나를 `.env` 로 정하는 모양이라, 공급자를 DB 에 등록하고 이메일 도메인으로 고르는 SSO 플러그인(`@better-auth/sso`, 별도 패키지)은 필요하지 않다 — 패키지를 하나 더 들이지 않는다. 발견 문서 · ID 토큰 서명 검증(`requireIdTokenVerification`) · PKCE 를 쓰고, 계정 생성 판정은 `user.validateUserInfo` 에서 임직원 명단으로 한다. SAML 만 쓰는 설치처가 생기면 SSO 플러그인을 다시 본다.
 
+**패스키 플러그인**(2026-12-23, 03-decisions 13-348 · 리뷰 R-292): 같은 판의 공식 플러그인 `@better-auth/passkey` 를 쓴다. 세션 없는 등록(`registration.requireSession: false` + `resolveUser`)과 두 검증 갈고리(`registration.afterVerification` · `authentication.afterVerification`)로 비밀번호 단계 · 기기 등록 키 · 등록 코드를 세션을 만들기 **전에** 본다(03-flows 1 "동시 로그인 · 멀티 디바이스"). 기기 등록 키는 라이브러리 없이 브라우저 WebCrypto(ECDSA P-256, 추출 불가) · 서버 `node:crypto` 로 검증한다.
+
 **CLI 패키지 이름**: 스키마 생성기는 `@better-auth/cli` 에서 `auth` 로 옮겨갔음. `@better-auth/cli` 는 `latest` 가 1.4.21 에서 멈춰 1.7.x 와 짝이 맞지 않으므로 `npx auth@1.7.17 generate` 를 씀.
 
 ### Prisma 7
@@ -155,6 +157,8 @@ Drizzle 과 차이가 크지 않았고 **마이그레이션 도구 성숙도 하
 | `@prisma/client` | DB 접근 — prisma 와 짝 |
 | `@prisma/adapter-pg` | PostgreSQL 연결(위 "스택") |
 | `better-auth` | 로그인 · 세션(위 "스택") |
+| `@better-auth/passkey` | 멀티 디바이스의 패스키 등록 · 서명 검증(2026-12-23, 03-decisions 13-348 · 리뷰 R-292 — `better-auth` 와 같은 판 1.7.31 고정, MIT. 서버 검증은 이 패키지가 쓰는 `@simplewebauthn/server`) |
+| `@simplewebauthn/browser` | 멀티 디바이스 화면의 패스키 창(브라우저 WebAuthn 호출) — 위 플러그인이 요구하는 판(13.3.0 고정, MIT). 플러그인의 화면 도구(`passkeyClient`)는 쓰지 않는다 — 같은 일회용 값을 기기 등록 키로도 서명해 함께 보내야 해서 호출 사이에 끼어들 자리가 필요하다 |
 | `zod` | api 입력 검사(위 "스택") |
 | `node-cron` | 스케줄 작업(위 "쓰지 않는 것" 작업 큐 줄 · 05-operations "스케줄 작업") |
 | `pino` | 애플리케이션 로그(절대 규칙 9) |
