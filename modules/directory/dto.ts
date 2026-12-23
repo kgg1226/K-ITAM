@@ -1,6 +1,8 @@
 import type { PersonSubParts } from '@/core/app/person/same-name'
 
 export type PersonStatus = 'ACTIVE' | 'ON_LEAVE' | 'LEFT'
+/** 고용 형태(02-data-model person.employment, 03-flows 39 · 리뷰 R-254) */
+export type PersonEmployment = 'EMPLOYEE' | 'EXTERNAL'
 export type Grade = 1 | 2 | 3
 export type Cia = { c: Grade; i: Grade; a: Grade }
 
@@ -33,6 +35,12 @@ export type PersonDto = {
   jobGrade?: Grade | null
   status: PersonStatus
   retainUntil: string | null
+  /** 고용 형태 · 소속 업체 · 종료 예정일(03-flows 39 · 리뷰 R-254). 공개 범위를 두지 않는다 — 직책과 같이 늘 온다. 업체 · 종료일은 외부 인력만 */
+  employment: PersonEmployment
+  vendor: string | null
+  endsOn: string | null
+  /** 외부 인력이고 퇴사 전이며 종료 예정일이 지났나 — 목록의 "외부" 태그를 주황으로. 판단은 service 한 곳 */
+  endsPast: boolean
   /**
    * 보유 중인 자산 수. 퇴사 처리를 막는 근거가 된다. 자산 사용자에서 나온 값이라 `asset.holder` 를 따른다 — 숨김이면
    * 칸이 없고, 본인 줄은 늘 온다(05-questions U4-3 · U4-7).
@@ -119,6 +127,12 @@ export type PersonDetailDto = {
   title: string | null
   email?: string
   job?: { id: string; name: string; grade: Grade } | null
+  /** 고용 형태(03-flows 39 · 리뷰 R-254) — 머리 "고용 형태" 칸과 "정보 수정" 의 기본값 */
+  employment: PersonEmployment
+  vendor: string | null
+  /** 종료 예정일과 오늘부터 남은 날(음수면 지남). 외부 인력이고 날짜가 있을 때만 값이 있다 */
+  endsOn: string | null
+  endsDays: number | null
   disposed: boolean
   /** 지금 파기할 수 있나 — 임직원 목록과 같은 판단(`isDisposable`). ⋯ 의 "파기" 를 보일지 정한다 */
   disposable: boolean

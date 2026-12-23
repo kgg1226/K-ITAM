@@ -9,7 +9,7 @@ import { RENEW_SOON_DAYS, daysLeftText, kstToday } from '@/core/domain/day'
 import { showDate } from '@/core/ui/date'
 import { notify } from '@/core/app/notify'
 import { listReclaimPending } from '@/modules/account/reads'
-import { sameNameSubsAll } from '@/modules/directory/reads'
+import { listExternalDue, sameNameSubsAll } from '@/modules/directory/reads'
 import { withPersonSub } from '@/core/domain/person-sub'
 import { listRenewals } from '@/modules/cost/reads'
 import { listEolDue } from '@/modules/eol/reads'
@@ -96,17 +96,19 @@ export async function countDueSoon(ctx: Ctx): Promise<{ contracts: number | null
 const SOON_ROWS = 5
 
 /**
- * 대시보드 "곧 만료"(screens.md "대시보드", 단계 U-7b) — 30일 안에 끝나는 보증 · 계약 · 보조저장매체 반납(R-193) · 반출 기기 반입(R-194) · 도메인 · 인증서(R-237)를 가까운 순 5건. 지난 것이 맨 위다
+ * 대시보드 "곧 만료"(screens.md "대시보드", 단계 U-7b) — 30일 안에 끝나는 보증 · 계약 · 보조저장매체 반납(R-193) · 반출 기기 반입(R-194) · 도메인 · 인증서(R-237) · 외부 인력 종료(R-254)를 가까운 순 5건. 지난 것이 맨 위다
  * (03-flows 13 "갱신이 지난 계약"). **계약은 `cost` 조회 권한이 있을 때만 읽는다** — 권한이 없으면 계약 창구를 부르지도
  * 않는다(요청에 담기지 않음).
  */
 export async function listDueSoon(ctx: Ctx): Promise<DueSoonDto[]> {
-  const [warranty, contracts, loans, carries, domains] = await Promise.all([
+  const [warranty, contracts, loans, carries, domains, externals] = await Promise.all([
     listWarrantyDue(ctx, TODAY_DAYS),
     canSeeCost(ctx) ? listRenewals(ctx, TODAY_DAYS) : Promise.resolve([]),
     listLoanDue(ctx, TODAY_DAYS),
     listCarryDue(ctx, TODAY_DAYS),
     listDomainDue(ctx, TODAY_DAYS),
+    // 외부 인력 종료 예정(03-flows 39, 리뷰 R-254) — `directory` 수정이 아니면 창구가 빈 목록을 돌려준다
+    listExternalDue(ctx, TODAY_DAYS),
   ])
   const rows: DueSoonDto[] = [
     ...warranty.map((w) => ({ kind: 'WARRANTY' as const, id: w.assetId, label: `${w.assetNo} ${w.name}`, on: w.on, days: w.days })),
@@ -117,6 +119,8 @@ export async function listDueSoon(ctx: Ctx): Promise<DueSoonDto[]> {
     ...contracts.map((c) => ({ kind: 'CONTRACT' as const, id: c.contractId, label: c.name, on: c.on, days: c.days })),
     // 도메인 · 인증서 만료(03-flows 33, 13-283) — 대상 칸은 자산 이름, 한 자산의 두 날짜가 모두 가까우면 두 줄
     ...domains.map((d) => ({ kind: d.kind, id: d.assetId, label: d.name, on: d.on, days: d.days, ...(d.autoRenew ? { autoRenew: true } : {}) })),
+    // 대상 "이름 · 소속 업체" — 업체가 비면 이름만
+    ...externals.map((x) => ({ kind: 'EXTERNAL' as const, id: x.personId, label: x.vendor ? `${x.name} · ${x.vendor}` : x.name, on: x.on, days: x.days })),
   ]
   return rows.sort((a, b) => a.days - b.days || a.label.localeCompare(b.label, 'ko')).slice(0, SOON_ROWS)
 }

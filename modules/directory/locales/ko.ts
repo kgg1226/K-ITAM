@@ -136,6 +136,22 @@ export const ko = {
   personEdit: '정보 수정',
   // ── 근무지(03-flows 30 · 13-257 · 리뷰 R-195) ──
   colWorkLocation: '근무지',
+  // 외부 인력(03-flows 39 · 리뷰 R-254)
+  employmentLabel: '고용 형태',
+  employment: { EMPLOYEE: '임직원', EXTERNAL: '외부 인력' },
+  externalTag: '외부',
+  vendorLabel: '소속 업체',
+  endsLabel: '종료 예정',
+  endsTitle: (day: string) => `종료 예정 ${day}`,
+  statusExternal: '외부 인력',
+  statusExternalEnded: '외부 인력 · 종료 지남',
+  todayExternal: '외부 인력 종료',
+  todayExternalSub: '종료 예정일 지남',
+  employmentErrors: {
+    vendorLong: '소속 업체는 60자까지입니다.',
+    notExternal: '소속 업체 · 종료 예정일은 외부 인력에만 적습니다.',
+    badDay: '종료 예정일이 날짜가 아닙니다.',
+  },
   noWorkLocation: '근무지 없음',
   workLocationErrors: {
     name: '이름을 입력해야 합니다.',
@@ -256,6 +272,10 @@ export const ko = {
   importOrgAmbiguous: (v: string) => `같은 이름의 조직이 여럿입니다. "상위 › 하위" 로 적으십시오: "${v}"`,
   importRoleMissing: (v: string) => `직무를 찾을 수 없습니다: "${v}"`,
   importLeft: '퇴사한 임직원입니다. 퇴사 취소는 임직원 상세에서 합니다.',
+  // 외부 인력 선택 열(03-flows 14-1 · 39, 리뷰 R-254)
+  importEmployment: (v: string) => `고용형태는 "임직원" · "외부" 중 하나입니다: "${v}"`,
+  importEndsDay: (v: string) => `종료예정일은 YYYY-MM-DD 날짜입니다: "${v}"`,
+  importNotExternal: '소속업체 · 종료예정일은 외부 인력에만 적습니다.',
   importMissingCols: (cols: string) => `머리글에 열이 빠졌습니다: ${cols}`,
   importNeedRows: '머리글과 데이터가 한 줄 이상 있어야 합니다.',
   importTooManyRows: '2,000행까지 받습니다. 파일을 나눠 올리십시오.',

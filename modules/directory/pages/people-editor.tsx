@@ -82,7 +82,15 @@ export function PeopleEditor({
                 <tr key={p.id}>
                   {/* 말줄임하는 칸은 전체 글을 title 로(리뷰 R-63 라 · R-65 마). 메일은 칸을 넓히고 줄바꿈해 잘리지 않는다 */}
                   {/* 이름을 누르면 임직원 상세(단계 U-8) */}
-                  <td title={p.name}><Link href={personHref(locale, p.id)}>{p.name}</Link></td>
+                  <td title={p.name}>
+                    <div className="people__name">
+                    <Link href={personHref(locale, p.id)}>{p.name}</Link>
+                    {/* 외부 인력(03-flows 39 · 리뷰 R-254) — 이름 칸 끝 무채색 "외부", 종료 예정일이 지나면 주황. 날짜는 title */}
+                    {p.employment === 'EXTERNAL' && (
+                      <span className={`tag people__ext ${p.endsPast ? 'tag--late' : 'tag--quiet'}`} title={p.endsOn ? ko.endsTitle(showDate(p.endsOn)) : undefined}>{ko.externalTag}</span>
+                    )}
+                    </div>
+                  </td>
                   {showEmail && <td className="people__mail">{p.email}</td>}
                   {/* 조직 이름은 조직 화면으로(screens 임직원 목록) — 수정 권한이 있어도 고르기 칸을 그리지 않는다(13-156) */}
                   <td title={p.orgName ?? undefined}>{p.orgId && p.orgName ? <Link href={orgHref(locale, p.orgId)}>{p.orgName}</Link> : (p.orgName ?? '')}</td>

@@ -23,10 +23,15 @@ const UpdateInput = z.union([
       title: z.string().max(200).nullable().optional(),
       // 근무지(13-257 · 리뷰 R-195) — 접속 위치를 볼 수 있고 켜져 있을 때만 service 가 받는다
       workLocationId: z.string().uuid().nullable().optional(),
+      // 고용 형태 · 소속 업체 · 종료 예정일(03-flows 39 · 리뷰 R-254) — 업체 60자 · 임직원 금지는 service 가 본다
+      employment: z.enum(['EMPLOYEE', 'EXTERNAL']).optional(),
+      vendor: z.string().max(200).nullable().optional(),
+      endsOn: zDay.nullable().optional(),
     })
     // 아무 칸도 없는 요청은 version 만 올리고 빈 이력을 남긴다. 거부한다.
     .refine(
-      (v) => v.name !== undefined || v.orgId !== undefined || v.jobRoleId !== undefined || v.title !== undefined || v.workLocationId !== undefined,
+      (v) => v.name !== undefined || v.orgId !== undefined || v.jobRoleId !== undefined || v.title !== undefined || v.workLocationId !== undefined
+        || v.employment !== undefined || v.vendor !== undefined || v.endsOn !== undefined,
       '고칠 내용이 없습니다.',
     ),
 ])

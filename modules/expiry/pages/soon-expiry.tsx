@@ -4,7 +4,7 @@ import { daysRemainText, daysRemainTone } from '@/core/domain/day'
 import { showDate } from '@/core/ui/date'
 import { listDueSoon } from '../service'
 import { ko } from '../locales/ko'
-import { assetHref, contractHref, contractRenewHref } from '@/core/ui/links'
+import { assetHref, contractHref, contractRenewHref, personHref } from '@/core/ui/links'
 import { canManageCost } from '@/core/domain/auth/policy'
 
 /**
@@ -51,7 +51,7 @@ export default async function SoonExpiry({ ctx, locale }: PanelProps) {
                 {/* 이름만 말줄임하고 갱신 링크는 그 밖 — 좁으면 다음 줄로(리뷰 R-63 라). 이름의 전체 글은 title */}
                 <td>
                   <div className="soon-card__what">
-                    <Link id={`due-${r.kind}-${r.id}-name`} className="soon-card__name" href={r.kind === 'CONTRACT' ? contractHref(locale, r.id) : assetHref(locale, r.id)} title={r.label}>
+                    <Link id={`due-${r.kind}-${r.id}-name`} className="soon-card__name" href={r.kind === 'CONTRACT' ? contractHref(locale, r.id) : r.kind === 'EXTERNAL' ? personHref(locale, r.id) : assetHref(locale, r.id)} title={r.label}>
                       {r.label}
                     </Link>
                     {r.autoRenew && <span className="tag tag--quiet">{ko.soonAutoRenew}</span>}

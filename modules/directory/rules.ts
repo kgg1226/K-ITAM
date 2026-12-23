@@ -1,7 +1,7 @@
 // 순수 함수만 둔다. Prisma·zod·next 를 import 하지 않는다.
-import { dayOf, dayToDate, isRealDay, shiftDays } from '@/core/domain/day'
+import { daysBetween, dayOf, dayToDate, isRealDay, shiftDays } from '@/core/domain/day'
 import { TransitionDenied } from '@/core/domain/errors'
-import type { Cia, CiaCriteria, CriteriaRow, Grade, PersonDto, PersonStatus } from './dto'
+import type { Cia, CiaCriteria, CriteriaRow, Grade, PersonDto, PersonEmployment, PersonStatus } from './dto'
 import { ko } from './locales/ko'
 
 export const GRADES: Grade[] = [1, 2, 3]
@@ -340,6 +340,11 @@ export function orgSplit(node: { peopleCount: number; children: readonly { id: s
 export const PEOPLE_IMPORT_COLUMNS = ['이름', '이메일', '조직', '직책', '직무'] as const
 export type PeopleImportColumn = (typeof PEOPLE_IMPORT_COLUMNS)[number]
 
+/** 선택 열(03-flows 14-1, 리뷰 R-254) — 머리글에 없으면 그 칸은 바꾸지 않는다. 예시 파일에는 함께 싣는다 */
+export const PEOPLE_IMPORT_OPTIONAL = ['고용형태', '소속업체', '종료예정일'] as const
+export type PeopleImportOptional = (typeof PEOPLE_IMPORT_OPTIONAL)[number]
+export type PeopleImportAt = Record<PeopleImportColumn, number> & Partial<Record<PeopleImportOptional, number>>
+
 /** 칸 길이 상한 — 임직원 추가 칸 · api 와 같다(이름 60 · 이메일 120 · 직책 40) */
 export const PEOPLE_IMPORT_MAX = { name: 60, email: 120, title: 40 } as const
 
@@ -353,14 +358,18 @@ export function peopleTemplateFilename(today: string): string {
 
 /** 예시 두 줄 — `example.com` 과 지어낸 이름만(13-150). 조직 · 직무는 예시 이름이다 */
 export const PEOPLE_TEMPLATE_ROWS: readonly (readonly string[])[] = [
-  ['이서윤', 'seoyun.lee@example.com', '인사팀', '매니저', '인사 담당'],
-  ['박도현', 'dohyun.park@example.com', '본사 › 개발1팀', '', '개발자'],
+  ['이서윤', 'seoyun.lee@example.com', '인사팀', '매니저', '인사 담당', '임직원', '', ''],
+  ['박도현', 'dohyun.park@example.com', '본사 › 개발1팀', '', '개발자', '외부', '예시파트너스', '2027-06-30'],
 ]
 
 /** 머리글을 열 위치로. 빠진 열이 있으면 그 이름들. 모르는 열은 무시한다 */
-export function readPeopleHeader(cells: readonly string[]): { at: Record<PeopleImportColumn, number> } | { missing: PeopleImportColumn[] } {
+export function readPeopleHeader(cells: readonly string[]): { at: PeopleImportAt } | { missing: PeopleImportColumn[] } {
   const names = cells.map((c) => c.trim())
-  const at = {} as Record<PeopleImportColumn, number>
+  const at = {} as PeopleImportAt
+  for (const col of PEOPLE_IMPORT_OPTIONAL) {
+    const i = names.indexOf(col)
+    if (i >= 0) at[col] = i
+  }
   const missing: PeopleImportColumn[] = []
   for (const col of PEOPLE_IMPORT_COLUMNS) {
     const i = names.indexOf(col)
@@ -400,13 +409,17 @@ export function orgLookup(rows: readonly OrgNameRow[]): { byKey: Map<string, str
 export type ImportPerson = {
   id: string; email: string; name: string; orgId: string | null; jobRoleId: string | null; title: string | null
   status: PersonStatus; version: number
-}
+} & EmploymentFields
 
-export type PeopleImportSet = { name?: string; orgId?: string; jobRoleId?: string; title?: string }
+export type PeopleImportSet = {
+  name?: string; orgId?: string; jobRoleId?: string; title?: string
+  /** 고용 형태 · 업체 · 종료일(리뷰 R-254) — 임직원으로 바꾸면 업체 · 종료일이 null 로 온다 */
+  employment?: PersonEmployment; vendor?: string | null; endsOn?: string | null
+}
 
 export type JudgedPersonRow =
   | { rowNo: number; kind: 'ERROR'; reasons: string[] }
-  | { rowNo: number; kind: 'NEW'; email: string; set: Required<Pick<PeopleImportSet, 'name' | 'orgId' | 'jobRoleId'>> & { title: string | null } }
+  | { rowNo: number; kind: 'NEW'; email: string; set: Required<Pick<PeopleImportSet, 'name' | 'orgId' | 'jobRoleId'>> & { title: string | null } & EmploymentFields }
   | { rowNo: number; kind: 'UPDATE'; personId: string; version: number; set: PeopleImportSet }
   | { rowNo: number; kind: 'UNCHANGED'; personId: string; version: number }
 
@@ -415,7 +428,7 @@ export type JudgedPersonRow =
  * 오류 이유는 한 줄에 여럿일 수 있다. 열 이름 뒤에 조사를 붙이지 않는다(13-171 ④) — 값은 쌍점 뒤 따옴표 안.
  */
 export function judgePeopleRows(
-  at: Record<PeopleImportColumn, number>,
+  at: PeopleImportAt,
   rows: readonly (readonly string[])[],
   look: {
     people: readonly ImportPerson[]
@@ -423,7 +436,7 @@ export function judgePeopleRows(
     roles: Map<string, string>
   },
 ): JudgedPersonRow[] {
-  const cell = (r: readonly string[], c: PeopleImportColumn) => (r[at[c]] ?? '').trim()
+  const cell = (r: readonly string[], c: PeopleImportColumn | PeopleImportOptional) => (at[c] === undefined ? '' : (r[at[c]!] ?? '')).trim()
   const lines = rows
     .map((r, i) => ({ r, rowNo: i + 2 }))
     .filter(({ r }) => PEOPLE_IMPORT_COLUMNS.some((c) => cell(r, c) !== ''))
@@ -460,15 +473,30 @@ export function judgePeopleRows(
 
     const found = email ? byEmail.get(email) : undefined
     if (found?.status === 'LEFT') reasons.push(ko.importLeft)
-    if (reasons.length > 0) return { rowNo, kind: 'ERROR', reasons }
 
-    if (!found) return { rowNo, kind: 'NEW', email, set: { name, orgId: orgId!, jobRoleId: jobRoleId!, title: title || null } }
+    // 고용 형태 · 업체 · 종료일(03-flows 14-1 선택 열, 리뷰 R-254) — 빈 칸은 바꾸지 않는다. 판정은 임직원 수정과 같은 규칙
+    const empRaw = cell(r, '고용형태')
+    const emp = employmentCell(empRaw)
+    if (emp === null) reasons.push(ko.importEmployment(empRaw))
+    const vendorRaw = cell(r, '소속업체')
+    const endsRaw = cell(r, '종료예정일')
+    const base: EmploymentFields = found ?? { employment: 'EMPLOYEE', vendor: null, endsOn: null }
+    const next = nextEmployment(base, { employment: emp ?? undefined, vendor: vendorRaw || undefined, endsOn: endsRaw || undefined })
+    if (emp !== null && typeof next === 'string') {
+      reasons.push(next === 'vendorLong' ? ko.importTooLong('소속업체', VENDOR_MAX) : next === 'badDay' ? ko.importEndsDay(endsRaw) : ko.importNotExternal)
+    }
+    if (reasons.length > 0 || typeof next === 'string') return { rowNo, kind: 'ERROR', reasons }
+
+    if (!found) return { rowNo, kind: 'NEW', email, set: { name, orgId: orgId!, jobRoleId: jobRoleId!, title: title || null, ...next } }
     const set: PeopleImportSet = {}
     if (found.name !== name) set.name = name
     if (found.orgId !== orgId) set.orgId = orgId
     if (found.jobRoleId !== jobRoleId) set.jobRoleId = jobRoleId
     // 빈 직책 칸은 지우지 않는다(03-flows 14-1)
     if (title && found.title !== title) set.title = title
+    if (found.employment !== next.employment) set.employment = next.employment
+    if (found.vendor !== next.vendor) set.vendor = next.vendor
+    if (found.endsOn !== next.endsOn) set.endsOn = next.endsOn
     return Object.keys(set).length > 0
       ? { rowNo, kind: 'UPDATE', personId: found.id, version: found.version, set }
       : { rowNo, kind: 'UNCHANGED', personId: found.id, version: found.version }
@@ -614,4 +642,52 @@ export function countTraining(rows: readonly JudgedTrainingRow[]): { done: numbe
  */
 export function peopleScopeText(f: { status?: string | null; org?: string | null; role?: string | null; security?: string | null }): string {
   return [f.status, f.org, f.role, f.security].filter((x): x is string => Boolean(x && x.trim())).join(' · ')
+}
+
+// ── 외부 인력(03-flows 39, 03-decisions 13-300 · 리뷰 R-254) ──────────────
+
+/** 소속 업체 길이 상한(02-data-model person.vendor) */
+export const VENDOR_MAX = 60
+
+/** 곧 만료에 올리는 창 — 종료 예정일이 오늘부터 이 날 수 안이거나 지난 외부 인력(03-flows 39, 대시보드 곧 만료와 같은 30일) */
+export const EXTERNAL_SOON_DAYS = 30
+
+export type EmploymentFields = { employment: PersonEmployment; vendor: string | null; endsOn: string | null }
+export type EmploymentInput = { employment?: PersonEmployment; vendor?: string | null; endsOn?: string | null }
+export type EmploymentError = 'vendorLong' | 'notExternal' | 'badDay'
+
+/**
+ * 저장할 고용 형태 · 업체 · 종료일(03-flows 39 "저장 규칙"). 보내지 않은 칸(undefined)은 지금 값 그대로. 임직원이면 업체 · 종료일을
+ * 받지 않고 비운다 — 임직원에게 값을 보내면 `notExternal`. 업체는 앞뒤 공백을 빼고 비면 null, 60자까지. 종료일은 실제 날짜만.
+ */
+export function nextEmployment(before: EmploymentFields, input: EmploymentInput): EmploymentFields | EmploymentError {
+  const employment = input.employment ?? before.employment
+  const vendorIn = input.vendor === undefined ? undefined : (input.vendor?.trim() || null)
+  const endsIn = input.endsOn === undefined ? undefined : (input.endsOn?.trim() || null)
+  if (employment === 'EMPLOYEE') {
+    if (vendorIn || endsIn) return 'notExternal'
+    return { employment, vendor: null, endsOn: null }
+  }
+  const vendor = vendorIn === undefined ? before.vendor : vendorIn
+  const endsOn = endsIn === undefined ? before.endsOn : endsIn
+  if (vendor && vendor.length > VENDOR_MAX) return 'vendorLong'
+  if (endsOn && !isRealDay(endsOn)) return 'badDay'
+  return { employment, vendor, endsOn }
+}
+
+/** 오늘부터 종료 예정일까지 남은 날 — 외부 인력이고 날짜가 있을 때만(음수면 지남) */
+export function externalDaysLeft(p: { employment: PersonEmployment; endsOn: string | null }, today: string): number | null {
+  return p.employment === 'EXTERNAL' && p.endsOn ? daysBetween(today, p.endsOn) : null
+}
+
+/** 종료 예정일이 지났나 — 퇴사 전 외부 인력만. 오늘은 아직 지나지 않았다 */
+export function externalEnded(p: { employment: PersonEmployment; endsOn: string | null; status: PersonStatus }, today: string): boolean {
+  const d = externalDaysLeft(p, today)
+  return p.status !== 'LEFT' && d !== null && d < 0
+}
+
+/** CSV `고용형태` 칸 값 → 고용 형태. 비면 undefined, 모르는 값이면 null */
+export function employmentCell(v: string): PersonEmployment | null | undefined {
+  if (!v) return undefined
+  return v === '임직원' ? 'EMPLOYEE' : v === '외부' ? 'EXTERNAL' : null
 }

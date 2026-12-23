@@ -1,4 +1,4 @@
-import { canReadDirectory, canReadJobGrade } from '@/core/domain/auth/policy'
+import { canManageDirectory, canReadDirectory, canReadJobGrade } from '@/core/domain/auth/policy'
 import type { Slot } from '@/core/slots'
 import { fields } from './visibility'
 
@@ -17,6 +17,8 @@ export const slot: Slot = {
     // `job_grade` 조회가 있어야 그린다 — 화면 · api 가 같은 판정으로 404 다(03-decisions 13-171 ①)
     { label: '직무 및 보안 등급', href: '/settings/job-roles', order: 85, icon: 'job', can: canReadJobGrade },
   ],
+  // 오늘 할 일 "외부 인력 종료 n명"(03-flows 39 · 리뷰 R-254) — 퇴사 처리를 할 사람에게만
+  panels: [{ place: 'dashboard.today', order: 35, can: canManageDirectory, load: () => import('./pages/today-external') }],
   // 정기 점검 "교육 이수 확인" 완료 때 함께 남길 건수(04-architecture `checkCounts`, 03-flows 34 · 리뷰 R-238)
   checkCounts: { TRAINING_REVIEW: async () => (await import('./hooks')).trainingReviewCounts },
   jobs: [

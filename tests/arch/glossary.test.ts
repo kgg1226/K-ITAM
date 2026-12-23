@@ -7,6 +7,7 @@ import { ROLE_LABEL, common, settingsText } from '@/core/locales/ko'
 import { MESSENGER_LABEL } from '@/core/domain/notify/messenger'
 import { CHANGE_ENUM_WORDS } from '@/core/domain/change-words'
 import { ko as ipGuard } from '@/modules/ip-guard/locales/ko'
+import { ko as directory } from '@/modules/directory/locales/ko'
 import { ko as account } from '@/modules/account/locales/ko'
 import { ko as integrity } from '@/modules/integrity/locales/ko'
 import { ko as inventoryAudit } from '@/modules/inventory-audit/locales/ko'
@@ -99,6 +100,8 @@ const SCREEN: Record<string, Record<string, string>> = {
   EolVerdict: common.eolVerdict,
   ChangeAction: common.changeAction,
   PersonStatus: common.personStatus,
+  // 고용 형태(리뷰 R-254) — 임직원 상세 · 정보 수정의 선택 칸
+  PersonEmployment: directory.employment,
   LoginResult: ipGuard.logResult,
   LogReviewResult: ipGuard.logReviewResult,
   // 개인정보 접속기록(리뷰 R-243) — 탭의 행위 칸 · 내보내기 사유 선택 칸

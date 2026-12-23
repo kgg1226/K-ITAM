@@ -35,7 +35,9 @@ export const personHref = (locale: string, id: string) => at(locale, `/people/${
 export const peopleHref = (
   locale: string,
   q: {
-    orgId?: string; jobRoleId?: string; status?: 'CURRENT' | 'ACTIVE' | 'ON_LEAVE' | 'LEFT'; new?: '1'
+    orgId?: string; jobRoleId?: string; new?: '1'
+    /** 상태 선택 칸 값 — 외부 인력 둘은 03-flows 39(리뷰 R-254) */
+    status?: 'CURRENT' | 'ACTIVE' | 'ON_LEAVE' | 'LEFT' | 'EXTERNAL' | 'EXTERNAL_ENDED'
     /** 보안 필터(03-flows 34 · 리뷰 R-238) — 서약 없음 · 올해 교육 미이수 */
     security?: 'pledge' | 'training'
   } = {},

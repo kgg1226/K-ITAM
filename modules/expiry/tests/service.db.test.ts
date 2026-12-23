@@ -8,6 +8,7 @@ import { createSoftware } from '@/modules/account/service'
 import { createContract } from '@/modules/cost/service'
 import { registerAsset } from '@/modules/lifecycle/service'
 import { upsertHwSupport } from '@/modules/eol/service'
+import { createPerson } from '@/modules/directory/service'
 import { countDueSoon, getExpiryDigest, listDueSoon, runDailyExpiry } from '../service'
 import TodayExpiry from '../pages/today-expiry'
 import { panelsOf } from '@/core/slots'
@@ -262,5 +263,18 @@ describe('대시보드 곧 만료(screens.md "대시보드", 단계 U-7b)', () =
 
   it('곧 만료(expiry) · 최근 변경(asset-map) 두 조각이 dashboard.soon 에 순서대로 놓인다', () => {
     expect(panelsOf(user, 'dashboard.soon').map((p) => p.order)).toEqual([10, 20])
+  })
+})
+
+describe('대시보드 곧 만료 — 외부 인력 종료 예정(03-flows 39, 리뷰 R-254)', () => {
+  it('30일 안 · 지난 외부 인력이 "이름 · 소속 업체" 로 섞이고, directory 수정이 아니면 없다', async () => {
+    const admin = asCtx('u-admin', OLD_ADMIN)
+    await warrantyAsset('보증 D5', day(5))
+    const p = await createPerson(admin, { email: 'ext.due@example.com', name: '외부자', orgId: null, jobRoleId: null, employment: 'EXTERNAL', vendor: '예시파트너스', endsOn: day(-2) })
+    await createPerson(admin, { email: 'ext.far@example.com', name: '먼외부', orgId: null, jobRoleId: null, employment: 'EXTERNAL', endsOn: day(40) })
+    const rows = await listDueSoon(admin)
+    expect(rows.map((r) => [r.kind, r.days])).toEqual([['EXTERNAL', -2], ['WARRANTY', 5]])
+    expect(rows[0]).toMatchObject({ id: p.id, label: '외부자 · 예시파트너스', on: day(-2) })
+    expect((await listDueSoon(user)).map((r) => r.kind)).toEqual(['WARRANTY'])
   })
 })

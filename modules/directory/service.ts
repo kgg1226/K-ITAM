@@ -11,7 +11,7 @@ import {
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { LEAVE_BLOCKING_STATUSES } from '@/core/domain/asset/rules'
 import { writeChangeLog } from '@/core/app/record/change-log'
-import { dayOf, dayToDate, kstToday } from '@/core/domain/day'
+import { daysBetween, dayOf, dayToDate, kstToday, shiftDays } from '@/core/domain/day'
 import { showDate } from '@/core/ui/date'
 import { changeEnumWord } from '@/core/domain/change-words'
 import { notify, resolveNotices } from '@/core/app/notify'
@@ -33,13 +33,14 @@ import { countActiveAccountsOf } from '@/core/app/software/held'
 import { sameNameSubs } from '@/core/app/person/same-name'
 import type {
   Cia, CiaCriteria, CriteriaDto, Grade, GradeImpactDto, JobRoleDto, OrgMemberDto, OrgNodeDto, PeopleImportApplyDto, PeopleImportPreviewDto,
-  PersonDetailDto, PersonDto, PersonStatus, WorkLocationDto, TrainingImportApplyDto, TrainingImportPreviewDto,
+  PersonDetailDto, PersonDto, PersonEmployment, PersonStatus, WorkLocationDto, TrainingImportApplyDto, TrainingImportPreviewDto,
 } from './dto'
 import {
   REVERT_REASON_MAX, canChangeStatus, statusDenied, canMarkLeft, checkCriteria, criteriaOf, isCia, isDefaultCriteria, defaultRetainUntil, isRetainTooEarly,
   findSiblingNamed, orgNameKey,
   PEOPLE_IMPORT_COLUMNS, PEOPLE_TEMPLATE_ROWS, countJudged, judgePeopleRows, orgLookup, peopleTemplateFilename, readPeopleHeader,
-  type JudgedPersonRow, type PeopleImportColumn, workLocationError,
+  type JudgedPersonRow, type PeopleImportAt, workLocationError,
+  PEOPLE_IMPORT_OPTIONAL, nextEmployment, externalDaysLeft, externalEnded, type EmploymentFields, type EmploymentInput,
   PLEDGE_FILE_MAX_BYTES, TRAINING_IMPORT_COLUMNS, TRAINING_TEMPLATE_ROWS, countTraining, judgeTrainingRows, pledgeDayError, readTrainingHeader,
   trainingTemplateFilename, yearRange, isThisYear, type JudgedTrainingRow, type SecurityFilter, type TrainingImportColumn,
 } from './rules'
@@ -96,9 +97,12 @@ export async function listPeople(
     current?: boolean
     /** 보안 필터(03-flows 34 · 리뷰 R-238) — 서약 없음 · 올해 교육 미이수. 퇴사자는 빠진다. `directory` 수정이 아니면 무시한다 */
     security?: SecurityFilter
+    /** 외부 인력(03-flows 39 · 리뷰 R-254) — 퇴사 제외. `ENDED` 는 종료 예정일이 지난 사람만(오늘은 아직 지나지 않음) */
+    external?: 'ALL' | 'ENDED'
   } = {},
 ): Promise<PersonDto[]> {
   requireRead(ctx)
+  const todayDay = kstToday()
   const sec = filter.security && canManageDirectory(ctx) ? securityWhere(filter.security, kstToday()) : null
   const tree = filter.orgTreeId ? await subtreeOrgIdsOf([filter.orgTreeId]) : null
   const job = filter.jobRoleId && canSeeField(ctx, fields.job) ? filter.jobRoleId : undefined
@@ -109,6 +113,7 @@ export async function listPeople(
       ...(tree ? { orgId: { in: tree } } : {}),
       ...(job ? { jobRoleId: job } : {}),
       ...(sec ? { AND: [sec] } : {}),
+      ...(filter.external ? externalWhere(filter.external, todayDay) : {}),
     },
     include: {
       org: { select: { name: true } },
@@ -118,7 +123,7 @@ export async function listPeople(
     },
     orderBy: [{ status: 'asc' }, { name: 'asc' }],
   })
-  const today = dayToDate(kstToday())
+  const today = dayToDate(todayDay)
   // 이메일 · 직무는 정보 공개 범위를 따른다 — 숨김이면 칸째 뺀다(07-permissions, 단계 U-4). 이름 · 조직은 목록 그 자체다(U4-2).
   const seeEmail = canSeeField(ctx, fields.email)
   const seeJob = canSeeField(ctx, fields.job)
@@ -132,6 +137,8 @@ export async function listPeople(
     } : {}),
     status: p.status as PersonStatus,
     retainUntil: dayOf(p.retainUntil),
+    ...employmentOfRow(p),
+    endsPast: externalEnded({ ...employmentOfRow(p), status: p.status as PersonStatus }, todayDay),
     // 사람마다 그 사람의 자산을 센 값이다 — 본인 줄은 늘 보인다(U4-3). 판정은 `asset.holder` 의 사본으로(U4-7)
     ...(canSeeField(ctx, assetHolderRef, { holderId: p.id }) ? { assetCount: p._count.assets } : {}),
     disposed: p._count.disposals > 0,
@@ -167,6 +174,49 @@ function isDisposable(status: PersonStatus, retainUntil: Date | null, disposed: 
   return status === 'LEFT' && !disposed && retainUntil !== null && retainUntil < today
 }
 
+/** 행의 고용 형태 · 업체 · 종료일(03-flows 39 · 리뷰 R-254) — 날짜는 'YYYY-MM-DD' */
+function employmentOfRow(p: { employment: PersonEmployment; vendor: string | null; endsOn: Date | null }): EmploymentFields {
+  return { employment: p.employment, vendor: p.vendor, endsOn: dayOf(p.endsOn) }
+}
+
+/** 외부 인력 필터 — 퇴사 제외. `ENDED` 는 종료 예정일이 오늘보다 이른 사람(03-flows 39) */
+function externalWhere(kind: 'ALL' | 'ENDED', today: string): Prisma.PersonWhereInput {
+  return {
+    employment: 'EXTERNAL', status: { not: 'LEFT' },
+    ...(kind === 'ENDED' ? { endsOn: { lt: dayToDate(today) } } : {}),
+  }
+}
+
+/** 고용 형태 입력을 저장할 값으로 — 규칙은 `nextEmployment` 하나(03-flows 39 "저장 규칙") */
+function employmentData(before: EmploymentFields, input: EmploymentInput): { employment: PersonEmployment; vendor: string | null; endsOn: Date | null } {
+  const next = nextEmployment(before, input)
+  if (typeof next === 'string') throw new Invalid(ko.employmentErrors[next])
+  return { employment: next.employment, vendor: next.vendor, endsOn: next.endsOn ? dayToDate(next.endsOn) : null }
+}
+
+/**
+ * 대시보드 "곧 만료" 의 외부 인력 줄(03-flows 39 · 리뷰 R-254) — 퇴사가 아닌 외부 인력 가운데 종료 예정일이 `days` 안이거나 지난 사람.
+ * `directory` 수정 권한(퇴사 처리를 할 사람)에게만 — 아니면 빈 목록. 이름 · 업체는 공개 범위를 두지 않는다(목록과 같음)
+ */
+export async function listExternalDue(ctx: Ctx, days: number): Promise<{ personId: string; name: string; vendor: string | null; on: string; days: number }[]> {
+  if (!canManageDirectory(ctx)) return []
+  const today = kstToday()
+  const rows = await prisma.person.findMany({
+    where: { employment: 'EXTERNAL', status: { not: 'LEFT' }, endsOn: { not: null, lte: dayToDate(shiftDays(today, days)) } },
+    select: { id: true, name: true, vendor: true, endsOn: true },
+  })
+  return rows.map((r) => {
+    const on = dayOf(r.endsOn)!
+    return { personId: r.id, name: r.name, vendor: r.vendor, on, days: daysBetween(today, on) }
+  })
+}
+
+/** 오늘 할 일 "외부 인력 종료 n명"(03-flows 39) — 종료 예정일이 지난 퇴사 전 외부 인력 수. `directory` 수정이 아니면 null(그리지 않음) */
+export async function countExternalEnded(ctx: Ctx): Promise<number | null> {
+  if (!canManageDirectory(ctx)) return null
+  return prisma.person.count({ where: externalWhere('ENDED', kstToday()) })
+}
+
 /** 직책의 길이 상한(02-data-model person.title, 리뷰 R-54) */
 export const TITLE_MAX = 40
 
@@ -180,19 +230,21 @@ function titleOf(raw: string | null | undefined): string | null | undefined {
 
 export async function createPerson(
   ctx: Ctx,
-  input: { email: string; name: string; orgId: string | null; jobRoleId: string | null; title?: string | null },
+  input: { email: string; name: string; orgId: string | null; jobRoleId: string | null; title?: string | null } & EmploymentInput,
 ): Promise<PersonDto> {
   requireManage(ctx)
   const name = input.name.trim()
   if (!name) throw new Invalid('이름을 입력해야 합니다.')
   const title = titleOf(input.title) ?? null
+  // 고용 형태(03-flows 39) — 보내지 않으면 임직원
+  const employment = employmentData({ employment: 'EMPLOYEE', vendor: null, endsOn: null }, input)
 
   try {
     const created = await prisma.$transaction(async (tx) => {
       const row = await tx.person.create({
         data: {
           email: input.email.trim().toLowerCase(), name,
-          orgId: input.orgId, jobRoleId: input.jobRoleId, title,
+          orgId: input.orgId, jobRoleId: input.jobRoleId, title, ...employment,
           // 직무를 정한 시각 — 직무 기본 라이선스 요청(account, 03-flows 21)이 읽는다(02-data-model person.jobAssignedAt)
           jobAssignedAt: input.jobRoleId ? new Date() : null,
         },
@@ -239,7 +291,7 @@ export async function updatePerson(
     name?: string; orgId?: string | null; jobRoleId?: string | null; title?: string | null
     /** 근무지(13-257) — 접속 위치를 볼 수 있고 켜져 있을 때만 받는다 */
     workLocationId?: string | null
-  },
+  } & EmploymentInput,
 ): Promise<{ regraded: number; skipped: number }> {
   requireManage(ctx)
   if (input.workLocationId !== undefined) {
@@ -261,6 +313,9 @@ export async function updatePerson(
       const place = await tx.workLocation.findUnique({ where: { id: input.workLocationId }, select: { archivedAt: true } })
       if (!place || place.archivedAt) throw new Invalid(ko.workLocationErrors.gone)
     }
+    // 고용 형태 · 업체 · 종료일(03-flows 39) — 셋 가운데 하나라도 오면 규칙대로 셋을 함께 적는다
+    const touchEmployment = input.employment !== undefined || input.vendor !== undefined || input.endsOn !== undefined
+    const employment = touchEmployment ? employmentData(employmentOfRow(before), input) : null
 
     const { count } = await tx.person.updateMany({
       where: { id: input.id, version: input.version },
@@ -270,6 +325,7 @@ export async function updatePerson(
         ...(input.jobRoleId !== undefined ? { jobRoleId: input.jobRoleId } : {}),
         ...(title !== undefined ? { title } : {}),
         ...(input.workLocationId !== undefined ? { workLocationId: input.workLocationId } : {}),
+        ...(employment ?? {}),
         // 직무를 바꾼 시각 — 같은 트랜잭션에서 적는다. 직무를 비우면 함께 비운다(02-data-model person.jobAssignedAt)
         ...(roleChanged ? { jobAssignedAt: input.jobRoleId ? new Date() : null } : {}),
         version: { increment: 1 },
@@ -470,7 +526,7 @@ export async function disposePerson(ctx: Ctx, input: { id: string; version: numb
 
     const { count } = await tx.person.updateMany({
       where: { id: p.id, version: input.version },
-      data: { name: DISPOSED_NAME, email: disposedEmail(p.id), title: null, workLocationId: null, version: { increment: 1 } },
+      data: { name: DISPOSED_NAME, email: disposedEmail(p.id), title: null, workLocationId: null, vendor: null, endsOn: null, version: { increment: 1 } },
     })
     if (count === 0) throw new Conflict('다른 사람이 먼저 수정했습니다. 새로 불러온 뒤 다시 하십시오.')
     // 가리기 **전의** 이메일로 계정을 찾는다.
@@ -977,7 +1033,7 @@ function requireImportPeople(ctx: Ctx) {
   if (!canManageDirectory(ctx)) throw new NotFound()
 }
 
-function readPeopleCsv(bytes: Uint8Array): { at: Record<PeopleImportColumn, number>; rows: string[][] } {
+function readPeopleCsv(bytes: Uint8Array): { at: PeopleImportAt; rows: string[][] } {
   if (bytes.byteLength > PEOPLE_IMPORT_MAX_BYTES) throw new Invalid(ko.importTooBig)
   let text: string
   try {
@@ -1003,12 +1059,12 @@ function readPeopleCsv(bytes: Uint8Array): { at: Record<PeopleImportColumn, numb
 /** 지금 원장으로 줄마다 판정한다. 적용은 트랜잭션 안에서 같은 함수를 부른다 */
 async function judgePeopleFile(tx: Prisma.TransactionClient, file: ReturnType<typeof readPeopleCsv>): Promise<JudgedPersonRow[]> {
   const [people, orgs, roles] = await Promise.all([
-    tx.person.findMany({ select: { id: true, email: true, name: true, orgId: true, jobRoleId: true, title: true, status: true, version: true } }),
+    tx.person.findMany({ select: { id: true, email: true, name: true, orgId: true, jobRoleId: true, title: true, status: true, version: true, employment: true, vendor: true, endsOn: true } }),
     tx.org.findMany({ select: { id: true, parentId: true, name: true } }),
     tx.jobRole.findMany({ select: { id: true, name: true } }),
   ])
   return judgePeopleRows(file.at, file.rows, {
-    people, orgs: orgLookup(orgs), roles: new Map(roles.map((r) => [r.name.trim(), r.id])),
+    people: people.map((p) => ({ ...p, endsOn: dayOf(p.endsOn) })), orgs: orgLookup(orgs), roles: new Map(roles.map((r) => [r.name.trim(), r.id])),
   })
 }
 
@@ -1054,6 +1110,7 @@ export async function applyPeopleImport(ctx: Ctx, input: { bytes: Uint8Array; fi
           const row = await tx.person.create({
             data: {
               email: r.email, name: r.set.name, orgId: r.set.orgId, jobRoleId: r.set.jobRoleId, title: r.set.title,
+              employment: r.set.employment, vendor: r.set.vendor, endsOn: r.set.endsOn ? dayToDate(r.set.endsOn) : null,
               jobAssignedAt: now,
             },
           })
@@ -1066,7 +1123,11 @@ export async function applyPeopleImport(ctx: Ctx, input: { bytes: Uint8Array; fi
           const before = await tx.person.findUniqueOrThrow({ where: { id: r.personId } })
           const { count } = await tx.person.updateMany({
             where: { id: r.personId, version: r.version },
-            data: { ...r.set, ...(r.set.jobRoleId ? { jobAssignedAt: now } : {}), version: { increment: 1 } },
+            data: {
+              ...r.set,
+              ...(r.set.endsOn !== undefined ? { endsOn: r.set.endsOn ? dayToDate(r.set.endsOn) : null } : {}),
+              ...(r.set.jobRoleId ? { jobAssignedAt: now } : {}), version: { increment: 1 },
+            },
           })
           if (count === 0) throw new Conflict(ko.stale)
           const after = await tx.person.findUniqueOrThrow({ where: { id: r.personId } })
@@ -1092,12 +1153,12 @@ export async function applyPeopleImport(ctx: Ctx, input: { bytes: Uint8Array; fi
   }
 }
 
-/** 예시 CSV(07-permissions "내려받기 지점") — 열 다섯 개 · 예시 두 줄. 원장 값은 담지 않는다 */
+/** 예시 CSV(07-permissions "내려받기 지점") — 열 다섯 개 + 선택 열 셋(리뷰 R-254) · 예시 두 줄. 원장 값은 담지 않는다 */
 export async function getPeopleImportTemplate(ctx: Ctx): Promise<{ filename: string; body: string }> {
   if (!canManageDirectory(ctx)) throw new NotFound()
   return {
     filename: peopleTemplateFilename(kstToday()),
-    body: toCsv([...PEOPLE_IMPORT_COLUMNS], PEOPLE_TEMPLATE_ROWS.map((r) => [...r])),
+    body: toCsv([...PEOPLE_IMPORT_COLUMNS, ...PEOPLE_IMPORT_OPTIONAL], PEOPLE_TEMPLATE_ROWS.map((r) => [...r])),
   }
 }
 
@@ -1169,6 +1230,8 @@ export async function getPersonDetail(ctx: Ctx, personId: string): Promise<Perso
   return {
     id: p.id, version: p.version, name: p.name, status: p.status as PersonStatus,
     orgId: p.orgId, orgName: p.org?.name ?? null, title: p.title,
+    ...employmentOfRow(p),
+    endsDays: externalDaysLeft(employmentOfRow(p), kstToday()),
     ...(canSeeField(ctx, fields.email, own) ? { email: p.email } : {}),
     ...(canSeeField(ctx, fields.job, own)
       ? { job: job ? { id: job.id, name: job.name, grade: securityGrade(job.ciaC, job.ciaI, job.ciaA) as Grade } : null }

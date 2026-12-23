@@ -16,7 +16,7 @@ export const ko = {
   soonTitle: '곧 만료',
   /** 곧 만료 칸 넷(13-193 ③) — 종류 꼬리표 · 대상 · 날짜 · 남은 날("n일 남음 / n일 지남") */
   soonCols: { kind: '종류', target: '대상', on: '날짜', days: '잔여일' },
-  soonKind: { WARRANTY: '무상 수리', CONTRACT: '계약 갱신', LOAN: '반납', CARRY: '반입', DOMAIN: '도메인', CERT: '인증서' },
+  soonKind: { WARRANTY: '무상 수리', CONTRACT: '계약 갱신', LOAN: '반납', CARRY: '반입', DOMAIN: '도메인', CERT: '인증서', EXTERNAL: '외부 인력' },
   /** 도메인 줄 대상 끝 — 속성 auto_renew 가 켜짐(03-flows 33) */
   soonAutoRenew: '자동 갱신',
   soonEmpty: '30일 안에 끝나는 무상 수리 · 계약이 없습니다.',
