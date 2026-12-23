@@ -145,14 +145,14 @@ export type CheckNotes = {
 export type CheckNoteProbe = (ctx: Ctx) => Promise<CheckNotes[NotedCheck] | null>
 
 /** 대상이 없으면 줄을 숨기는 정기 점검 업무 — **core 가 정한 이름만**(13-326 ①). 늘릴 때 여기 · 04-architecture · locales `checks.noTarget` 에 먼저 적는다 */
-export const TARGETED_CHECKS = ['REMOVABLE_MEDIA_REVIEW', 'KEY_ROLE_REVIEW', 'DR_TEST'] as const
+export const TARGETED_CHECKS = ['REMOVABLE_MEDIA_REVIEW', 'KEY_ROLE_REVIEW', 'DR_TEST', 'PUBLIC_SERVER_REVIEW'] as const
 export type TargetedCheck = (typeof TARGETED_CHECKS)[number]
 
 /** 대상이 있는가 — 있고 없음만 돌려준다(건수 · 이름은 싣지 않는다) */
 export type CheckTargetProbe = () => Promise<boolean>
 
 /** 완료 때 건수를 남기는 정기 점검 업무 — **core 가 정한 이름만**(13-259 "이 줄만"). 늘릴 때 여기와 04-architecture 에 먼저 적는다 */
-export const COUNTED_CHECKS = ['ACCOUNT_REVIEW', 'TRAINING_REVIEW', 'SOFTWARE_REVIEW', 'KEY_ROLE_REVIEW', 'DR_TEST'] as const
+export const COUNTED_CHECKS = ['ACCOUNT_REVIEW', 'TRAINING_REVIEW', 'SOFTWARE_REVIEW', 'KEY_ROLE_REVIEW', 'DR_TEST', 'PUBLIC_SERVER_REVIEW'] as const
 export type CountedCheck = (typeof COUNTED_CHECKS)[number]
 
 /** 업무마다 남기는 건수의 모양(02-data-model `periodic_check.counts`) */
@@ -166,6 +166,8 @@ export type CheckCounts = {
   KEY_ROLE_REVIEW: { people: number; roles: number }
   /** 재해 복구 시험(13-302 · 리뷰 R-256) — 그 시점 핵심 자산 수 · 복구 계획 없음 · 시험 기록 없음 · 시험 1년 지남 · 최근 시험이 목표 밖 */
   DR_TEST: { core: number; none: number; untested: number; stale: number; over: number }
+  /** 공개 서버 점검(13-319 · 리뷰 R-271) — 그 시점 외부 공개 자산 수 · 관리/DB 포트가 모든 주소에 열린 수 */
+  PUBLIC_SERVER_REVIEW: { servers: number; wide: number }
 }
 
 /** 건수 세기 — **받은 `tx` 로만 읽는다**(`tests/arch/hooks.test.ts`). 권한 판정은 정기 점검이 먼저 한다(최고 관리자) */
@@ -608,6 +610,13 @@ const coreJobs: Job[] = [
     // 매일 06:20 — 자원 대조 뒤, 그날 자원 목록의 리전마다 AWS Backup 의 마지막 백업 시각을 받는다(03-flows 40 · R-291). 공급자가 없으면 아무것도 하지 않는다
     cron: '20 6 * * *',
     run: async () => (await import('@/core/app/cloud/backup')).collectCloudBackups(),
+  },
+  {
+    name: 'cloud-exposure',
+    // 매일 06:40 — 자원 대조 · 백업 수집 뒤, 그날 자원 목록의 리전마다 EC2 · 보안그룹 · 로드 밸런서 · RDS 설정으로 외부 공개를 판정한다
+    // (03-flows 42 · R-271). 기능 `public-servers` 가 꺼져 있거나 공급자가 없으면 아무것도 하지 않는다
+    cron: '40 6 * * *',
+    run: async () => (await import('@/core/app/cloud/exposure')).collectCloudExposure(),
   },
   {
     name: 'cloud-run-cleanup',

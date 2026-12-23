@@ -17,6 +17,8 @@ import { canSeeCloudIntegration, cloudIntegration } from '@/core/app/cloud/read'
 import { cloudCredentialView } from '@/core/app/cloud/credential'
 import { cloudBillLine } from '@/core/app/cloud/bill'
 import { cloudBackupDenied } from '@/core/app/cloud/backup'
+import { cloudExposureDenied } from '@/core/app/cloud/exposure'
+import { isFeatureOn } from '@/core/domain/features'
 import { countUnlinkedCloudAccounts } from '@/modules/cost/reads'
 import { findRemoteAccessIntegration } from '@/modules/ip-guard/reads'
 import { getTrainingSyncLines } from '@/modules/directory/reads'
@@ -38,7 +40,7 @@ export default async function SettingsPage(props: { params: Promise<{ locale: st
   const seeCloud = canSeeCloudIntegration(ctx)
   // 등록 기기(13-348 ⑤) — 멀티 디바이스가 켜져 있을 때만 카드를 그린다
   const devices = (await multiDeviceOn()) ? await listDevicesOf(ctx, ctx.userId) : null
-  const [rows, guides, endpoint, cloud, remote, credential, bill, unlinked, sync, seatLines, backupDenied] = await Promise.all([
+  const [rows, guides, endpoint, cloud, remote, credential, bill, unlinked, sync, seatLines, backupDenied, exposureDenied] = await Promise.all([
     listMyNotifications(ctx, software), dismissedGuidesOf(ctx),
     // 외부 연동(13-278 ④) — 연동 설정 권한자(최고 관리자)만
     canSeeEndpointIntegration(ctx) ? endpointIntegration() : Promise.resolve(null),
@@ -56,6 +58,8 @@ export default async function SettingsPage(props: { params: Promise<{ locale: st
     listSeatConnections(ctx),
     // 백업 시각 수집(리뷰 R-291) — 권한이 없을 때만 "백업 조회 · 권한 없음" 갈래
     seeCloud ? cloudBackupDenied() : Promise.resolve(false),
+    // 외부 공개 판정(리뷰 R-271) — 기능이 켜졌고 권한이 없을 때만 "공개 판정 · 권한 없음" 갈래
+    seeCloud && isFeatureOn(ctx.features, 'public-servers') ? cloudExposureDenied() : Promise.resolve(false),
   ])
 
   return (
@@ -95,7 +99,7 @@ export default async function SettingsPage(props: { params: Promise<{ locale: st
           <DeviceTable rows={devices} mine />
         </div>
       )}
-      {endpoint && cloud && <Integrations endpoint={endpoint} cloud={cloud} credential={credential} bill={bill} backupDenied={backupDenied} unlinked={unlinked} remote={remote} extra={<><TrainingSyncLines lines={sync} /><SeatSyncLines lines={seatLines} /></>} />}
+      {endpoint && cloud && <Integrations endpoint={endpoint} cloud={cloud} credential={credential} bill={bill} backupDenied={backupDenied} exposureDenied={exposureDenied} unlinked={unlinked} remote={remote} extra={<><TrainingSyncLines lines={sync} /><SeatSyncLines lines={seatLines} /></>} />}
     </section>
   )
 }

@@ -46,6 +46,10 @@ export type AssetRowDto = {
   securityFail: boolean
   /** 태그 "목록에 없음"(13-280 ④) — 클라우드 목록 대조에서 자원 ID 가 목록에 없었다. 연동 안 한 설치처는 늘 false */
   cloudMissing: boolean
+  /** 태그 "외부 공개"(03-flows 42 · R-271) — 기능 `public-servers` 가 켜졌고 판정 · 확인이 있을 때만. `wide` 면 주황, `why` 는 title 의 근거 열쇠 */
+  publicTag?: PublicTagDto | null
+  /** 대기 중인 외부 공개 후보 IP(둘째 줄 "외부 공개 후보 · IP" + 확인 · 아님). 기능이 꺼졌거나 없으면 빈 목록 */
+  publicCandidates?: string[]
   warrantyUntil: string | null
   /** 무상 수리 만료까지 남은 날. 지난 건은 음수. 없으면 null. */
   warrantyDays: number | null
@@ -207,7 +211,15 @@ export type AssetDetailDto = {
   domainCheck: DomainCheckDto | null
   /** 핵심 자산 복구 계획(03-flows 40 · 리뷰 R-256) — 기능 `recovery-plan` 이 켜졌고 핵심 자산(가용성 3 · 폐기 아님)일 때만. 아니면 null(구획 없음) */
   recovery: RecoveryDto | null
+  /** 외부 공개 근거 줄 · 머리 태그(03-flows 42 · R-271) — 기능 `public-servers` 가 켜졌고 판정 줄(공인 IP 만 포함) · 확인이 있을 때만. 아니면 null */
+  publicMark?: PublicMarkDto | null
 }
+
+/** 목록 · 상세 태그 "외부 공개" */
+export type PublicTagDto = { wide: boolean; why: 'EC2' | 'LB' | 'RDS' | 'CONFIRMED' }
+
+/** 상세 근거 줄 — `exposed` 가 거짓이면 "공인 IP" 줄. `at` 은 ISO(판정 · 확인 시각) */
+export type PublicMarkDto = PublicTagDto & { exposed: boolean; address: string | null; ports: string[]; at: string }
 
 /** 복구 시험 기록 한 줄 — 고치거나 지우지 않는다 */
 export type RecoveryTestDto = { testedOn: string; minutes: number; took: string; over: boolean; note: string | null }

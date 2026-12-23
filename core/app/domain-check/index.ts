@@ -11,6 +11,8 @@ import {
   rdapExpiration, rdapServerFor, type DomainFailReason,
 } from '@/core/domain/domain-check'
 import { domainClassKeys } from './read'
+import { featuresNow } from '@/core/app/settings/features'
+import { proposePublicCandidates } from '@/core/app/asset/public'
 
 const TIMEOUT_MS = 10_000
 const MAX_REDIRECTS = 3
@@ -79,6 +81,8 @@ export type DomainProbe = {
   /** RDAP 서버가 있는 최상위 도메인인가. 부트스트랩을 못 읽었거나 도메인 칸이 없으면 null */
   rdap: boolean | null
   fail: DomainFailReason | null
+  /** 이름을 풀어 얻은 공인 IP(인증서 확인을 한 자산만) — 외부 공개 후보(03-flows 42 · 리뷰 R-271). 원장 · 로그에는 남기지 않는다 */
+  ips?: string[]
 }
 
 /** 네트워크만 — DB 를 만지지 않는다. 부트스트랩은 실행마다 한 번 읽어 넘긴다(못 읽었으면 undefined) */
@@ -90,12 +94,14 @@ export async function probeDomain(
   const values: DomainProbe['values'] = {}
   let fail: DomainFailReason | null = null
   let rdap: boolean | null = null
+  let resolved: string[] | undefined
 
   if (keys.has(SSL_EXPIRES_KEY)) {
     try {
       let ips: string[]
       try { ips = await net.resolve(host) } catch { throw new StepError('DNS') }
       if (!allPublic(ips)) throw new StepError('PRIVATE')
+      resolved = ips
       const day = certDay(await net.certValidTo(ips[0]!, host).catch(() => { throw new StepError('TLS') }))
       if (!day) throw new StepError('PARSE')
       values[SSL_EXPIRES_KEY] = day
@@ -126,7 +132,7 @@ export async function probeDomain(
       fail ??= e instanceof StepError ? e.reason : e instanceof DomainParseError ? 'PARSE' : 'RDAP'
     }
   }
-  return { values, rdap, fail }
+  return { values, rdap, fail, ...(resolved ? { ips: resolved } : {}) }
 }
 
 /**
@@ -184,8 +190,10 @@ export async function checkDomains(net: DomainNet = realNet, now = new Date()): 
   const bootstrap = needsRdap ? await net.getJson(RDAP_BOOTSTRAP_URL).catch(() => undefined) ?? undefined : undefined
   let changed = 0
   let failed = 0
+  const seen = new Set<string>()
   for (const a of assets) {
     const probe = await probeDomain(a.name, keysOf(a.classId), net, bootstrap)
+    for (const ip of probe.ips ?? []) seen.add(ip)
     try {
       const r = await applyDomainProbe(a.id, probe, now)
       if (r?.changed) changed++
@@ -196,5 +204,9 @@ export async function checkDomains(net: DomainNet = realNet, now = new Date()): 
     }
   }
   if (failed > 0) log.info({ assets: assets.length, failed }, '도메인 자동 확인 실패가 있다')
+  // 외부 공개 후보(03-flows 42 · 리뷰 R-271) — 기능이 켜졌을 때만. 실패해도 만료일 확인 결과는 그대로다
+  if (seen.size > 0 && (await featuresNow()).has('public-servers')) {
+    await proposePublicCandidates(seen, now).catch(() => log.warn({ ips: seen.size }, '외부 공개 후보를 올리지 못했다'))
+  }
   return { assets: assets.length, changed, failed }
 }

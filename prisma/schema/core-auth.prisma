@@ -358,6 +358,8 @@ enum PeriodicCheckTask {
   /// 주요 직무자 재검토(03-decisions 13-301 · 리뷰 R-255) — 연 1회. 완료 때 주요 직무자 · 1등급 직무 수를 counts 에 남긴다
   KEY_ROLE_REVIEW
   DR_TEST
+  /// 공개 서버 점검(03-decisions 13-319 · 리뷰 R-271) — 분기. 완료 때 외부 공개 · 관리 포트 열림 수를 counts 에 남긴다
+  PUBLIC_SERVER_REVIEW
 }
 
 /// 등록 기기(02-data-model `device_key`, 03-decisions 13-348 · 리뷰 R-292). 멀티 디바이스에서 이 브라우저의 기기 등록 키(ECDSA P-256 공개키).

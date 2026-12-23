@@ -9,7 +9,7 @@ export const CHECK_TASKS = [
   'RESTORE_REHEARSAL', 'CLOUD_REVIEW',
   'ASSET_AUDIT', 'PERMISSION_REVIEW', 'SECRET_ROTATION', 'NETWORK_MAP_REVIEW',
   'REMOVABLE_MEDIA_REVIEW', 'CARRY_REVIEW', 'ACCOUNT_REVIEW', 'OPS_ACCESS_REVIEW', 'TRAINING_REVIEW',
-  'SOFTWARE_REVIEW', 'KEY_ROLE_REVIEW', 'DR_TEST',
+  'SOFTWARE_REVIEW', 'KEY_ROLE_REVIEW', 'DR_TEST', 'PUBLIC_SERVER_REVIEW',
 ] as const
 export type CheckTask = (typeof CHECK_TASKS)[number]
 
@@ -25,6 +25,8 @@ export const CHECK_FEATURE: Readonly<Partial<Record<CheckTask, FeatureId>>> = {
   KEY_ROLE_REVIEW: 'key-roles',
   // 재해 복구 시험(13-302 · 리뷰 R-256) — 보안과 심사 묶음
   DR_TEST: 'recovery-plan',
+  // 공개 서버 점검(13-319 · 리뷰 R-271) — 보안과 심사 묶음
+  PUBLIC_SERVER_REVIEW: 'public-servers',
 }
 
 /** `periodic_check` 에 남는 업무 — 로그 점검을 뺀 나머지 */
@@ -74,6 +76,8 @@ export const CHECK_CYCLE_OF: Readonly<Record<FixedCycleTask, CheckCycle>> = {
   KEY_ROLE_REVIEW: 'YEARLY',
   // 재해 복구 시험(03-decisions 13-302, 리뷰 R-256) — 완료 때 핵심 자산 · 복구 계획 없음 · 시험 기록 없음 · 시험 1년 지남 · 목표 밖 수를 남긴다(03-flows 26)
   DR_TEST: 'YEARLY',
+  // 공개 서버 점검(03-decisions 13-319 ④, 리뷰 R-271) — 완료 때 외부 공개 · 관리 포트 열림 수를 남긴다(03-flows 26 · 42)
+  PUBLIC_SERVER_REVIEW: 'QUARTERLY',
 }
 
 /**

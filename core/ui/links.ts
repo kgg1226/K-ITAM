@@ -84,6 +84,8 @@ export type AssetListQuery = {
   domain?: string
   /** 복구 계획(03-flows 40 · R-256) — `core` · `none` · `untested` · `stale`. 정기 점검 "재해 복구 시험" 줄 끝 링크 */
   recovery?: string
+  /** 표시(03-flows 42 · R-271) — `public`(외부 공개) · `candidate`(공개 후보). 정기 점검 "공개 서버 점검" 줄 끝 링크 */
+  mark?: string
 }
 /** 자산 목록 — 조건이 없으면 거르지 않은 목록 */
 export const assetListHref = (locale: string, q: AssetListQuery = {}) => at(locale, '/assets', q)

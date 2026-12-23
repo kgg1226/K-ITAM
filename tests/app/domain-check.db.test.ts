@@ -181,3 +181,24 @@ describe('켜고 끄기 — 등록 · 수정', () => {
     expect(due.map((d) => [d.assetId, d.kind, d.on])).toEqual([[id, 'CERT', '2027-04-01']])
   })
 })
+
+describe('외부 공개 후보(03-flows 42 · 리뷰 R-271) — 확인한 이름이 가리키는 IP', () => {
+  const setFeatures = (ids: string[]) =>
+    prisma.appSetting.upsert({ where: { id: 1 }, create: { id: 1, featuresOn: ids }, update: { featuresOn: ids } })
+
+  it('기능이 켜져 있으면 관리 IP 가 같은 서버를 후보로 올리고, 꺼져 있으면 올리지 않는다', async () => {
+    const c = await domainClass()
+    await registerAsset(admin, { name: 'www.shop.example', classId: c.id, attrs: {}, ...blank })
+    const server = await prisma.asset.create({ data: { assetNo: `${tag}-SV`, name: '웹 서버', attrs: { mgmt_ip: '93.184.216.34' } as never } })
+    const { net } = fakeNet({ ips: { 'www.shop.example': ['93.184.216.34'] }, cert: { 'www.shop.example': 'Jan 10 12:00:00 2027 GMT' } })
+
+    await setFeatures(['monthly-export'])
+    await checkDomains(net, NOW)
+    expect(await prisma.publicCandidate.count()).toBe(0)
+
+    await setFeatures(['monthly-export', 'public-servers'])
+    await checkDomains(net, new Date('2026-12-21T06:30:00+09:00'))
+    expect(await prisma.publicCandidate.findMany({ select: { assetId: true, ip: true, state: true } }))
+      .toEqual([{ assetId: server.id, ip: '93.184.216.34', state: 'PENDING' }])
+  })
+})

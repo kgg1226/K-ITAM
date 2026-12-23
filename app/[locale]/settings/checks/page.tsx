@@ -16,6 +16,8 @@ import { PageHead } from '@/core/ui/page-head'
 import { CheckRecord } from '@/core/ui/check-dialog'
 import { showDate } from '@/core/ui/date'
 import { accountListHref, assetListHref, peopleHref, softwareListHref } from '@/core/ui/links'
+import { isWidePort, portsText } from '@/core/domain/cloud/exposure'
+import { publicText } from '@/core/locales/ko'
 
 const t = common.checks
 
@@ -44,6 +46,8 @@ const hrefOf = (locale: string, task: CheckTask): string | null =>
     : task === 'KEY_ROLE_REVIEW' ? peopleHref(locale, { status: 'CURRENT', grade: '1' })
     // 재해 복구 시험(13-302 · 리뷰 R-256) — 자산 목록 "복구 계획: 핵심 자산"
     : task === 'DR_TEST' ? assetListHref(locale, { recovery: 'core' })
+    // 공개 서버 점검(13-319 ④ · 리뷰 R-271) — 자산 목록 "표시: 외부 공개"
+    : task === 'PUBLIC_SERVER_REVIEW' ? assetListHref(locale, { mark: 'public' })
     : LINK[task] ? `/${locale}${LINK[task]}` : null
 
 /**
@@ -54,6 +58,15 @@ const hrefOf = (locale: string, task: CheckTask): string | null =>
 function Counts({ c }: { c: NonNullable<PeriodicCheckRowDto['counts']> }) {
   // 주요 직무자 재검토(13-301 · 리뷰 R-255, 기준 그림 key-roles-1222) — "주요 직무자 n명 · 직무 n개 · 명단 내려받기", 주황 없음
   // 재해 복구 시험(13-302 · 리뷰 R-256, 기준 그림 recovery-plan-1220) — 뒤 넷은 0 이 아니면 숫자만 주황
+  // 공개 서버 점검(13-319 ④ · 리뷰 R-271, 기준 그림 public-servers-1222) — 관리 포트 열림이 0 이 아니면 숫자만 주황
+  if ('servers' in c) {
+    const w = t.publicCounts
+    return (
+      <span className="checks__counts num">
+        {w.servers} {c.servers} · {w.wide} <span className={c.wide > 0 ? 'checks__counts-warn' : undefined}>{c.wide}</span>
+      </span>
+    )
+  }
   if ('core' in c) {
     const w = t.drCounts
     const warn = (n: number) => <span className={n > 0 ? 'checks__counts-warn' : undefined}>{n}</span>
@@ -125,6 +138,28 @@ function osLine(r: PeriodicCheckRowDto) {
     : { label: t.osUpdate.autoLabel, value: t.osUpdate.missing, warn: true }
 }
 
+/** 완료 창의 자동 표 — 공개 서버 점검 줄만(03-flows 26 "공개 서버 점검 줄"). 관리 · DB 포트 칸만 주황 */
+function publicTable(r: PeriodicCheckRowDto) {
+  const p = r.publicServers
+  if (!p) return undefined
+  const w = t.publicTable
+  return {
+    caption: w.caption,
+    head: [w.asset, w.address, w.ports, w.at],
+    rows: p.rows.map((x) => ({
+      cells: [
+        { parts: [{ text: x.asset }] },
+        { parts: [{ text: x.address ?? '—' }], mono: true },
+        x.ports.length > 0
+          ? { parts: x.ports.map((port) => ({ text: portsText([port], publicText.allPorts), warn: isWidePort(port) })), sep: ', ' }
+          : { parts: [{ text: publicText.noPorts }] },
+        { parts: [{ text: showDate(x.at, { time: false }) }], mono: true },
+      ],
+    })),
+    more: p.more > 0 ? w.more(p.more) : undefined,
+  }
+}
+
 /** 업무 줄 하나 — 위 표와 "완료 n건" 안의 표가 같이 쓴다 */
 function Row({ r, locale, today, me }: { r: PeriodicCheckRowDto; locale: string; today: string; me: string }) {
   const name = t.task[r.task]
@@ -145,6 +180,7 @@ function Row({ r, locale, today, me }: { r: PeriodicCheckRowDto; locale: string;
             url={r.task === 'LOG_REVIEW' ? '/api/ip-guard/log-review' : '/api/settings/checks'}
             body={r.task === 'LOG_REVIEW' ? undefined : { task: r.task, period: r.period }}
             autoLine={osLine(r)}
+            autoTable={publicTable(r)}
             fileLink={r.task === 'KEY_ROLE_REVIEW' ? { label: t.keyRoleCounts.download, href: KEY_ROLE_FILE } : undefined}
           />
         )}

@@ -12,6 +12,9 @@ import { createHash, createHmac } from 'node:crypto'
 import { CloudParseError, isAwsRegion, isRoleArn, parseAwsPage, type CloudItem } from '@/core/domain/cloud/parse'
 import { billRange, parseAccountsPage, parseCostPage, type CloudBillRow } from '@/core/domain/cloud/bill'
 import { parseBackupPage, type CloudBackupItem } from '@/core/domain/cloud/backup'
+import {
+  parseDbInstancesPage, parseGroupsPage, parseInstancesPage, parseLoadBalancersPage, type DbInstance, type Ec2Instance, type LoadBalancer,
+} from '@/core/domain/cloud/exposure'
 
 /** 요청 한 번 — 시험이 응답을 흉내 낼 때 바꾼다. 본문 글자를 돌려주고, 2xx 가 아니면 `CloudHttpError` */
 export type CloudFetch = (req: { url: string; method: 'GET' | 'POST' | 'PUT'; headers: Record<string, string>; body?: string }) => Promise<string>
@@ -233,6 +236,57 @@ export async function listAwsProtectedResources(
     if (!next) break
   }
   return { items, bad }
+}
+
+/** 외부 공개 판정이 한 리전 · 한 동작에서 넘지 않는 쪽 수 */
+const MAX_EXPOSURE_PAGES = 100
+
+/** Query API 꼴(EC2 · ELB · RDS) 요청 하나 — POST 양식 본문. 권한이 없으면(403) `CloudAuthError` */
+async function awsQuery(
+  f: CloudFetch, creds: Creds, region: string, service: 'ec2' | 'elasticloadbalancing' | 'rds', params: Record<string, string>,
+): Promise<string> {
+  if (!isAwsRegion(region)) throw new CloudConfigError()
+  const body = Object.keys(params).sort().map((k) => `${sigEncode(k)}=${sigEncode(params[k]!)}`).join('&')
+  return f(signed(creds, { method: 'POST', host: `${service}.${region}.amazonaws.com`, path: '/', region, service, contentType: 'application/x-www-form-urlencoded; charset=utf-8', body }))
+    .catch((e) => {
+      if (e instanceof CloudHttpError && e.status === 403) throw new CloudAuthError()
+      throw e
+    })
+}
+
+/** 쪽을 넘기며 모은다 — 다음 쪽 표지를 돌려주는 읽기 하나와 그 표지를 실을 칸 이름 */
+async function pages<T>(read: (next: string | null) => Promise<{ items: T[]; bad: number; next: string | null }>): Promise<{ items: T[]; bad: number }> {
+  const items: T[] = []
+  let bad = 0
+  let next: string | null = null
+  for (let i = 0; i < MAX_EXPOSURE_PAGES; i++) {
+    const page = await read(next)
+    items.push(...page.items)
+    bad += page.bad
+    next = page.next
+    if (!next) break
+  }
+  return { items, bad }
+}
+
+/**
+ * 한 리전의 외부 공개 판정 재료(03-flows 42 · 리뷰 R-271) — 동작 넷 `ec2:DescribeInstances` · `ec2:DescribeSecurityGroups` ·
+ * `elasticloadbalancing:DescribeLoadBalancers` · `rds:DescribeDBInstances`. 설정 목록만 읽고 바꾸지 않는다
+ */
+export async function listAwsExposureInputs(
+  f: CloudFetch, creds: Creds, region: string,
+): Promise<{ instances: Ec2Instance[]; groups: Map<string, string[]>; loadBalancers: LoadBalancer[]; databases: DbInstance[]; bad: number }> {
+  const ec2 = { Version: '2016-11-15', MaxResults: '1000' }
+  const instances = await pages((next) => awsQuery(f, creds, region, 'ec2', { Action: 'DescribeInstances', ...ec2, ...(next ? { NextToken: next } : {}) }).then(parseInstancesPage))
+  const groups = new Map<string, string[]>()
+  const g = await pages(async (next) => {
+    const p = parseGroupsPage(await awsQuery(f, creds, region, 'ec2', { Action: 'DescribeSecurityGroups', ...ec2, ...(next ? { NextToken: next } : {}) }))
+    return { items: [...p.groups], bad: p.bad, next: p.next }
+  })
+  for (const [id, ports] of g.items) groups.set(id, ports)
+  const lbs = await pages((next) => awsQuery(f, creds, region, 'elasticloadbalancing', { Action: 'DescribeLoadBalancers', Version: '2015-12-01', PageSize: '400', ...(next ? { Marker: next } : {}) }).then(parseLoadBalancersPage))
+  const dbs = await pages((next) => awsQuery(f, creds, region, 'rds', { Action: 'DescribeDBInstances', Version: '2014-10-31', MaxRecords: '100', ...(next ? { Marker: next } : {}) }).then(parseDbInstancesPage))
+  return { instances: instances.items, groups, loadBalancers: lbs.items, databases: dbs.items, bad: instances.bad + g.bad + lbs.bad + dbs.bad }
 }
 
 /** 청구액 수집이 넘지 않는 쪽 수 — 계정이 많은 조직도 13개월이면 몇 쪽이다 */

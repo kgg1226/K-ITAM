@@ -1,4 +1,5 @@
-import { Fragment } from 'react'
+import { Fragment, type ReactNode } from 'react'
+import { ALL_PORTS, isWidePort } from '@/core/domain/cloud/exposure'
 import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { assetActionsOf, assetDaysOf } from '@/core/slots'
@@ -11,7 +12,7 @@ import { orNotFound, uuidOr404 } from '@/core/http/page-guard'
 import { canDisposeAsset } from '@/core/domain/auth/policy'
 import { ManagerHead, ManagerTransferBox } from '@/core/ui/manager'
 import { PersonSub } from '@/core/ui/person-sub'
-import { cloudText, domainCheckText, endpointText, managerText } from '@/core/locales/ko'
+import { cloudText, domainCheckText, endpointText, managerText, publicText } from '@/core/locales/ko'
 import { autoKeysOf } from '@/core/domain/domain-check'
 import { EndpointLine } from '@/core/ui/endpoint-line'
 import { securityGrade } from '@/core/domain/security-grade'
@@ -19,6 +20,7 @@ import { DaysLeftBare } from '@/core/ui/days-left'
 import { common } from '@/core/locales/ko'
 import { listAssignablePeople, listPledgelessIds } from '@/modules/directory/reads'
 import { getAsset, getAssetLife, listAssetManagerCandidates } from '../service'
+import type { PublicMarkDto } from '../dto'
 import { ciaSourceText, dayClass, daysUntil, loanDueState } from '../rules'
 import { kstToday } from '@/core/domain/day'
 import { LoanExtend } from './loan-parts'
@@ -121,6 +123,10 @@ export default async function AssetDetailPage(props: {
             {carry && <span className={`tag${carry.tag === 'LATE' ? ' tag--late' : ''}`}>{carry.tag === 'LATE' ? ko.carry.tagLate : ko.carry.tagOut}</span>}
             {/* 목록에 없음(13-280 ④) — 목록 행과 같은 주황 태그. 폐기는 기존 폐기 흐름 */}
             {a.cloudMissing && a.opStatus !== 'DISPOSED' && <span className="tag tag--late">{cloudText.tagMissing}</span>}
+            {/* 외부 공개(03-flows 42 · 13-319 ①) — 목록 행과 같은 태그. 공인 IP 만 있고 판정이 아니면 태그 없음(근거 줄만) */}
+            {a.publicMark?.exposed && (
+              <span className={`tag${a.publicMark.wide ? ' tag--late' : ''}`} title={publicText.why[a.publicMark.why]}>{publicText.tag}</span>
+            )}
             {/* 시안의 "번호 수정" — 제목은 자산번호 글자 그대로 두고(읽기 · 찾기) 아래 줄 끝에 둔다 */}
             {canWrite && <Link className="btn btn--sm asset-page__head-link" href={`${editHref}#assetNo`}>{ko.editAssetNo}</Link>}
           </>
@@ -315,7 +321,7 @@ export default async function AssetDetailPage(props: {
         기본 정보 카드로 옮기지 않는다(04-architecture)
       */}
       <section className="info-card info-box asset-page__more" aria-label={ko.detailInfoLabel}>
-        {a.attrs && a.attrDefs.length > 0 && (
+        {((a.attrs && a.attrDefs.length > 0) || a.publicMark) && (
           <div className="card">
             <div className="asset-page__card-head">
               <h2>{ko.detailAttrsTitle}</h2>
@@ -332,7 +338,7 @@ export default async function AssetDetailPage(props: {
               )}
             </div>
             <dl>
-              {a.attrDefs.map((d) => (
+              {(a.attrs ? a.attrDefs : []).map((d) => (
                 // dt·dd 두 칸을 묶으므로 Fragment 에 key 를 준다. <> 에는 key 를 줄 수 없다.
                 <Fragment key={d.key}>
                   <dt>{d.label}</dt>
@@ -348,6 +354,8 @@ export default async function AssetDetailPage(props: {
                   </dd>
                 </Fragment>
               ))}
+              {/* 외부 공개 근거 줄(03-flows 42 · 13-319 ③) — 자동값, 입력 칸 없음 */}
+              {a.publicMark && <PublicMarkLine mark={a.publicMark} />}
             </dl>
           </div>
         )}
@@ -450,3 +458,32 @@ function formatAttr(v: unknown): string {
   return String(v)
 }
 
+
+/**
+ * 외부 공개 근거 줄(screens 자산 상세 2026-12-24 · 03-flows 42). "외부 공개 — 203.0.113.10 · 443, 22 모든 주소 허용 · 2026/12/20 확인".
+ * 관리 · DB 포트만 주황. 판정이 아니고 공인 IP 만 있으면 "공인 IP — … · 모든 주소 허용 규칙 없음". 출처는 `title`
+ */
+function PublicMarkLine({ mark }: { mark: PublicMarkDto }) {
+  const day = publicText.checked(showDate(mark.at, { time: false }))
+  const source = mark.why === 'CONFIRMED' ? publicText.sourceConfirmed : publicText.sourceCloud(showDate(mark.at, { time: true }))
+  const ports = mark.ports.map((p, i) => (
+    <Fragment key={p}>
+      {i > 0 && ', '}
+      {isWidePort(p) ? <span className="is-warn">{p === ALL_PORTS ? publicText.allPorts : p}</span> : (p === ALL_PORTS ? publicText.allPorts : p)}
+    </Fragment>
+  ))
+  const parts: ReactNode[] = []
+  if (mark.address) parts.push(<span key="ip" className="tnum">{mark.address}</span>)
+  if (mark.why !== 'CONFIRMED') {
+    parts.push(mark.ports.length > 0 ? <span key="ports">{ports} {publicText.openWord}</span> : <span key="ports">{publicText.noOpen}</span>)
+  }
+  parts.push(<span key="day">{day}</span>)
+  return (
+    <>
+      <dt>{mark.exposed ? publicText.line : publicText.linePublicIp}</dt>
+      <dd className="asset-page__public" title={source}>
+        {parts.map((p, i) => <Fragment key={i}>{i > 0 && ' · '}{p}</Fragment>)}
+      </dd>
+    </>
+  )
+}
