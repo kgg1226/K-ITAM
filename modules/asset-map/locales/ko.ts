@@ -54,6 +54,7 @@ export const ko = {
   cloudGroupSub: (n: number) => `서버 ${n}대`,
   cloudMore: (n: number) => `외 ${n}개`,
   cloudFirstMore: (name: string, n: number) => `${name} 외 ${n}`,
+  cloudGroupsLine: (names: string[]) => `보안 그룹 · ${names.join(', ')}`,
   cloudMissing: '원장 없음',
   cloudExposed: '외부 공개',
   cloudOpen: '모든 주소 허용',

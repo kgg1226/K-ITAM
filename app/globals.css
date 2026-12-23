@@ -4467,6 +4467,7 @@ a.people-fig__chip[aria-current] { border-color: var(--a700); color: var(--a700)
 .cmap__poprow { display: flex; gap: 8px; justify-content: space-between; padding: 3px 0; border-top: 1px solid var(--bd); }
 .cmap__poprow a { color: var(--a700); }
 .cmap__poprow > span:last-child { color: var(--tx3); }
+.cmap__popfoot { margin: 6px 0 0; padding-top: 6px; border-top: 1px solid var(--bd); color: var(--tx2); font-size: 12px; overflow-wrap: anywhere; }
 .cmap__popmiss { color: var(--amber) !important; }
 .cmap__more { margin-top: 8px; }
 .cmap__legend { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 14px; font-size: 12px; color: var(--tx3); }

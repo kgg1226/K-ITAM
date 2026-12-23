@@ -69,7 +69,7 @@ function bigMap() {
       { id: 'sg-0a1b', vpcId: 'vpc-0a', name: null, rules: [{ sg: null, cidr: '0.0.0.0/0', port: '443' }] },
       { id: 'sg-0ba5', vpcId: 'vpc-0a', name: null, rules: [{ sg: null, cidr: '0.0.0.0/0', port: '22' }] },
       { id: 'sg-0eb', vpcId: 'vpc-0a', name: null, rules: [{ sg: 'sg-0a1b', cidr: null, port: '8080' }, { sg: 'sg-0ba5', cidr: null, port: '22' }] },
-      { id: 'sg-0a99', vpcId: 'vpc-0a', name: null, rules: [{ sg: 'sg-0eb', cidr: null, port: '9000' }] },
+      { id: 'sg-0a99', vpcId: 'vpc-0a', name: 'app-sg', rules: [{ sg: 'sg-0eb', cidr: null, port: '9000' }] },
       { id: 'sg-0db', vpcId: 'vpc-0a', name: null, rules: [{ sg: 'sg-0a99', cidr: null, port: '5432' }] },
       { id: 'sg-0ba7', vpcId: 'vpc-0b', name: null, rules: [] },
       { id: 'sg-0db2', vpcId: 'vpc-0b', name: null, rules: [{ sg: 'sg-0ba7', cidr: null, port: '5432' }] },
@@ -173,6 +173,26 @@ test('클라우드 탭 — 그림 · 원장 링크 · 묶음 · 선택 · 화살
   // 넓은 폭에서 좁은 폭으로 돌아와도 그림이 본문을 밀지 않는다(그림 폭은 화면 폭에서 다시 계산)
   await expect.poll(() => overflowsX(page)).toBe(false)
 
+  // 번호가 이어지지 않는 묶음(업무 2 는 원장 없음이라 따로) — 공통 앞부분 이름 · 상자 title 번호 목록 · 팝오버 맨 아래 보안 그룹 줄(R-296, 13-352)
+  const work = boxes.filter({ has: page.locator('.cmap__name', { hasText: /^업무$/ }) })
+  await expect(work).toContainText('서버 7대')
+  await expect(work).toHaveAttribute('title', '업무 1, 업무 3, 업무 4, 업무 5, 업무 6, 업무 7, 업무 8')
+  await work.click()
+  const workPop = card.getByRole('dialog', { name: '업무' })
+  await expect(workPop.locator('.cmap__poprow')).toHaveCount(7)
+  await expect(workPop.locator('.cmap__popfoot')).toHaveText('보안 그룹 · app-sg')
+  await expect(workPop.locator('.cmap__poprow').last()).not.toContainText('보안 그룹')
+  await theme(page, 'light', 1280); await shot(page, 'r296-bundle-light')
+  await theme(page, 'dark', 1280); await shot(page, 'r296-bundle-dark')
+  await theme(page, 'light', 1280)
+  await page.keyboard.press('Escape')
+  await expect(workPop).toHaveCount(0)
+  // 이어지는 번호 묶음은 팝오버에도 보안 그룹 줄
+  await web.click()
+  await expect(card.getByRole('dialog', { name: '웹 서버 01~03' }).locator('.cmap__popfoot')).toHaveText('보안 그룹 · sg-0eb')
+  await page.keyboard.press('Escape')
+  // 한 대 상자는 보안 그룹 줄 없음(아래 배스천)
+
   // 선택 — 배스천을 누르면 이어진 상자만 진하게, 목록에 자산 상세 링크
   const bastion = boxes.filter({ hasText: '배스천' })
   await bastion.click()
@@ -181,6 +201,7 @@ test('클라우드 탭 — 그림 · 원장 링크 · 묶음 · 선택 · 화살
   await expect(card.locator('.cmap__edge.is-hi').first()).toBeAttached()
   const pop = card.getByRole('dialog', { name: '배스천' })
   await expect(pop.getByRole('link', { name: '배스천' })).toHaveAttribute('href', `/ko/assets/${webId}`)
+  await expect(pop.locator('.cmap__popfoot')).toHaveCount(0)
   await shot(page, 'cloud-1280-select')
   // Esc 로 닫고 초점은 상자로
   await page.keyboard.press('Escape')
