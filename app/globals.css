@@ -4256,13 +4256,15 @@ a.people-fig__chip[aria-current] { border-color: var(--a700); color: var(--a700)
 /* ── 정기 점검 (R-188, 03-flows 26 · 13-249, 그림 periodic-checks-1216) ─────────── */
 /* 구획 셋(매월 · 분기 · 연 1회)마다 업무 줄. 기한 지남만 주황(13-222). 좁으면 줄이 두 줄로 접힌다 — 업무 이름 위, 기간 · 상태 아래 */
 .checks { max-width: 1100px; container-type: inline-size; }
-.checks__table { width: 100%; border-collapse: collapse; }
+.checks__table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+/* 칸 폭(colgroup) — 위 표와 "완료 n건" 안의 표가 같은 값을 써서 줄이 맞는다(13-326 · 리뷰 R-278) */
+.checks__c2 { width: 9rem; }
+.checks__c3 { width: 34%; }
+.checks__c4 { width: 16rem; }
 .checks__table thead th {
   text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--bd);
   font-size: 12px; font-weight: 600; color: var(--tx3);
 }
-.checks__table thead th:nth-child(2) { width: 9rem; }
-.checks__table thead th:nth-child(3) { width: 34%; }
 .checks__group th {
   text-align: left; padding: 8px 10px; background: var(--neutF); border-bottom: 1px solid var(--bd);
   font-size: 13px; font-weight: 600; color: var(--tx2);
@@ -4281,7 +4283,16 @@ a.people-fig__chip[aria-current] { border-color: var(--a700); color: var(--a700)
 .checks__act > dialog { text-align: left; white-space: normal; }
 .checks__link { font-size: 13px; color: var(--a700); text-decoration: none; }
 .checks__link:hover { text-decoration: underline; }
+/* 접힌 줄 — "완료 n건" · "대상 없음 n건"(13-326 ① ② · 리뷰 R-278, 그림 periodic-load-1222). 12px --tx3, 처음에는 접힘 */
+.checks__fold > td { padding: 0; border-bottom: 1px solid var(--bd); }
+.checks__fold summary { padding: 8px 10px; font-size: 12px; color: var(--tx3); cursor: pointer; }
+.checks__fold summary:focus-visible { outline: 2px solid var(--a700); outline-offset: -2px; }
+.checks__table--inner .checks__row:last-child > * { border-bottom: 0; }
+.checks__none { margin: 0; padding: 0 10px 8px 22px; list-style: none; display: grid; gap: 4px; font-size: 12px; color: var(--tx3); }
 @container (width < 560px) {
+  /* 좁으면 줄이 격자로 접히므로 칸 폭을 풀어 준다 — 9rem + 34% + 16rem 이 390px 를 넘는다 */
+  .checks__table { table-layout: auto; }
+  .checks__table col { width: auto; }
   .checks__table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .checks__row { display: grid; grid-template-columns: auto 1fr; grid-template-areas: 'task task' 'period state' 'act act'; border-bottom: 1px solid var(--bd); padding: 8px 10px; gap: 2px 12px; }
   .checks__row > * { padding: 0; border: 0; }

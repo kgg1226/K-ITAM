@@ -211,3 +211,12 @@ export async function listClassLives(ctx: Ctx): Promise<ClassLifeDto[]> {
 export async function listRemovableClassIds(ctx: Ctx): Promise<string[]> {
   return (await listClassLives(ctx)).filter((c) => c.removable).map((c) => c.id)
 }
+
+/**
+ * 보조저장매체 표시가 켜진 분류가 하나라도 있는가 — 정기 점검 "보조저장매체 실태 점검" 의 대상 판정(04-architecture `checkTargets`,
+ * 03-decisions 13-326 ① · 리뷰 R-278). 있고 없음만 돌려준다. 아래 분류는 위에서 물려받으므로 켠 분류가 하나라도 있으면 대상이 있다.
+ * 정기 점검이 그 줄의 권한(최고 관리자)을 먼저 본다.
+ */
+export async function hasRemovableMediaClass(): Promise<boolean> {
+  return (await prisma.classification.count({ where: { removableMedia: true } })) > 0
+}

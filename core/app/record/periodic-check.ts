@@ -10,7 +10,7 @@ import { canCheckTask, canSeePeriodicChecks } from '@/core/domain/auth/policy'
 import { Conflict, Invalid, NotFound } from '@/core/domain/errors'
 import { kstToday } from '@/core/domain/day'
 import {
-  CHECK_FEATURE, CHECK_TASKS, checkCycleOf, checkTargetSince, checkMemoError, checkTarget, isStoredCheckTask, periodLabel, previousPeriod, currentPeriod,
+  CHECK_FEATURE, CHECK_TASKS, checkCycleOf, checkTargetSince, checkMemoError, checkTarget, checkTargetAfterAbsent, isCheckDue, isStoredCheckTask, periodLabel, previousPeriod, currentPeriod,
   type CheckCycle, type CheckResult, type CheckTask, type MediaReviewCycle, type StoredCheckTask,
 } from '@/core/domain/periodic-check'
 import { common } from '@/core/locales/ko'
@@ -19,7 +19,7 @@ import { actorNameLabeler } from '@/core/app/account/names'
 import { writeChangeLog } from '@/core/app/record/change-log'
 import { latestOsUpdateFor, type OsUpdateRow } from '@/core/app/record/os-update'
 import { featureOnSince } from '@/core/app/settings/features'
-import { runCheckCounts, type CheckCounts, type CountedCheck } from '@/core/slots'
+import { TARGETED_CHECKS, checksWithoutTarget, runCheckCounts, type CheckCounts, type CountedCheck, type TargetedCheck } from '@/core/slots'
 
 /** 정기 점검 줄 하나 — 화면으로 보내는 값(절대 규칙 2). 메모는 싣지 않는다 — 변경 이력 · 내보내기에 남는다 */
 export type PeriodicCheckRowDto = {
@@ -41,7 +41,14 @@ export type PeriodicCheckRowDto = {
   osUpdate: { from: string; to: string; ok: boolean } | null
 }
 
-export type PeriodicChecksDto = { rows: PeriodicCheckRowDto[] }
+export type PeriodicChecksDto = {
+  rows: PeriodicCheckRowDto[]
+  /**
+   * 줄을 그리지 않는 업무(03-flows 26 "대상 없음", 13-326 ① · 13-346) — 구획 아래 "대상 없음 n건" 에 이름 · 사유로. 사유 글은 화면이 locales 에서.
+   * `NONE` 지금 대상이 없음, `NEXT_PERIOD` 대상이 이번 기간 안에 생겨 다음 기간부터 보임
+   */
+  noTarget: { task: TargetedCheck; cycle: CheckCycle; reason: 'NONE' | 'NEXT_PERIOD' }[]
+}
 
 /** 이 사람이 볼 수 있는 업무 — 없으면 탭이 없다 */
 function visibleTasks(ctx: Ctx): CheckTask[] {
@@ -114,6 +121,28 @@ async function osUpdatesOf(tasks: readonly CheckTask[], today: string, done: Map
   return out
 }
 
+/** 대상을 판정하는 업무의 "마지막으로 대상이 없다고 본 시각"(`periodic_check_target`, 13-346) — 기록이 없으면 빠진다 */
+async function lastAbsentOf(tasks: readonly CheckTask[]): Promise<Map<CheckTask, Date>> {
+  const asked = TARGETED_CHECKS.filter((t) => tasks.includes(t))
+  if (asked.length === 0) return new Map()
+  const got = await prisma.periodicCheckTarget.findMany({ where: { task: { in: [...asked] } }, select: { task: true, lastAbsentAt: true } })
+  return new Map(got.map((g) => [g.task as CheckTask, g.lastAbsentAt]))
+}
+
+/**
+ * 작업 `check-targets`(매일 00:05 KST, 05-operations · 03-decisions 13-346 ②). 대상을 판정하는 업무를 모두 묻고, **대상이 없는 업무만**
+ * `lastAbsentAt` 을 지금으로 덮어쓴다 — 대상이 있으면 건드리지 않는다. 판정 보조 기록이라 change_log 를 남기지 않는다(13-346 ⑤).
+ * 실패하면 이전 값이 그대로 남는다(다음 날 다시 본다).
+ */
+export async function recordCheckTargets(now: Date = new Date()): Promise<{ absent: number }> {
+  const none = [...await checksWithoutTarget(TARGETED_CHECKS)]
+  if (none.length === 0) return { absent: 0 }
+  await prisma.$transaction(none.map((task) => prisma.periodicCheckTarget.upsert({
+    where: { task }, create: { task, lastAbsentAt: now }, update: { lastAbsentAt: now },
+  })))
+  return { absent: none.length }
+}
+
 /** 정기 점검 탭(screens "정기 점검") — 볼 수 있는 업무마다 오늘의 줄 하나 */
 export async function listPeriodicChecks(ctx: Ctx, now: Date = new Date()): Promise<PeriodicChecksDto> {
   const tasks = visibleTasks(ctx)
@@ -124,12 +153,28 @@ export async function listPeriodicChecks(ctx: Ctx, now: Date = new Date()): Prom
   const osRows = await osUpdatesOf(tasks, today, done)
   // 기능을 다시 켠 업무는 꺼져 있던 동안 끝난 기간을 묻지 않는다(03-flows 37 "켜기")
   const since = await featureOnSince([...new Set(tasks.flatMap((t) => CHECK_FEATURE[t] ?? []))])
+  // 대상이 없는 업무는 줄을 그리지 않는다(13-326 ①) — 기한 지남이어도 같다. 판정은 그 업무를 가진 모듈이(`checkTargets`)
+  const none = await checksWithoutTarget(tasks)
+  // 대상이 이번 기간 안에 생겼으면 다음 기간부터(13-346 ③) — 매일 작업이 남긴 "마지막으로 없다고 본 시각"
+  const absent = await lastAbsentOf(tasks)
+  const noTarget: PeriodicChecksDto['noTarget'] = []
   const rows = tasks.flatMap((task): PeriodicCheckRowDto[] => {
     const cycle = checkCycleOf(task, media)
+    if ((none as Set<string>).has(task)) {
+      noTarget.push({ task: task as TargetedCheck, cycle, reason: 'NONE' })
+      return []
+    }
     const mine = done.get(task) ?? []
     const f = CHECK_FEATURE[task]
-    const target = checkTargetSince(cycle, today, new Set(mine.map((d) => d.period)), f ? since.get(f) ?? null : null)
-    if (!target) return []
+    const periods = new Set(mine.map((d) => d.period))
+    const sinceOn = checkTargetSince(cycle, today, periods, f ? since.get(f) ?? null : null)
+    if (!sinceOn) return []
+    const lastAbsent = absent.get(task)
+    const target = lastAbsent ? checkTargetAfterAbsent(cycle, today, periods, sinceOn, kstToday(lastAbsent)) : sinceOn
+    if (!target) {
+      noTarget.push({ task: task as TargetedCheck, cycle, reason: 'NEXT_PERIOD' })
+      return []
+    }
     const hit = mine.find((d) => d.period === target.period)
     const os = task === 'SERVER_OS_UPDATE' ? osRows.get(target.period) ?? null : null
     return [{
@@ -139,14 +184,18 @@ export async function listPeriodicChecks(ctx: Ctx, now: Date = new Date()): Prom
       osUpdate: os ? { from: os.from, to: os.to, ok: os.result === 'OK' } : null,
     }]
   })
-  return { rows }
+  return { rows, noTarget }
 }
 
-/** 대시보드 오늘 할 일 "정기 점검 n건"(03-flows 26 "대시보드") — 볼 수 있는 줄 가운데 미완료 수와 그중 기한 지남 수 */
+/**
+ * 대시보드 오늘 할 일 "정기 점검 n건"(03-flows 26 "대시보드") — 볼 수 있는 줄 가운데 **기한이 지났거나 기한까지 14일 이하인 미완료**
+ * 수와 그중 기한 지남 수(13-326 ③ · 리뷰 R-278 — 13-249 의 "미완료 수" 를 대신한다). 대상 없음으로 숨긴 업무는 줄이 없어 세지 않는다
+ */
 export async function countOpenPeriodicChecks(ctx: Ctx, now: Date = new Date()): Promise<{ open: number; overdue: number }> {
   const { rows } = await listPeriodicChecks(ctx, now)
-  const open = rows.filter((r) => !r.done)
-  return { open: open.length, overdue: open.filter((r) => r.overdue).length }
+  const today = kstToday(now)
+  const due = rows.filter((r) => isCheckDue(r, today))
+  return { open: due.length, overdue: due.filter((r) => r.overdue).length }
 }
 
 /**
@@ -173,7 +222,12 @@ export async function createPeriodicCheck(
       })
       const f = CHECK_FEATURE[task]
       const since = f ? (await featureOnSince([f])).get(f) ?? null : null
-      const target = checkTargetSince(cycle, today, new Set(done.map((d) => d.period)), since)
+      const periods = new Set(done.map((d) => d.period))
+      const sinceOn = checkTargetSince(cycle, today, periods, since)
+      // 대상이 이번 기간 안에 생긴 업무는 화면과 같은 기간만 받는다(13-346 ③)
+      const absent = (TARGETED_CHECKS as readonly string[]).includes(task)
+        ? await tx.periodicCheckTarget.findUnique({ where: { task }, select: { lastAbsentAt: true } }) : null
+      const target = sinceOn && absent ? checkTargetAfterAbsent(cycle, today, periods, sinceOn, kstToday(absent.lastAbsentAt)) : sinceOn
       if (!target || target.period !== input.period || done.some((d) => d.period === target.period)) throw new Conflict(common.reviewDone)
       const counts = await runCheckCounts(task, tx)
       // 서버 OS 업데이트(13-312 · 리뷰 R-264) — 그 달 적용 기록을 완료 기록과 함께 남긴다(없으면 null). 완료는 막지 않는다

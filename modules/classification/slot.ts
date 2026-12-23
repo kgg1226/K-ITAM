@@ -10,4 +10,6 @@ export const slot: Slot = {
     { label: '분류', href: '/settings/classification', order: 90, icon: 'class' },
     { label: '속성 정의', href: '/settings/attributes', order: 91, icon: 'attr' },
   ],
+  // 정기 점검 "보조저장매체 실태 점검" 의 대상 — 보조저장매체 표시 분류가 하나도 없으면 줄을 숨긴다(04-architecture `checkTargets`, 13-326 ① · 리뷰 R-278)
+  checkTargets: { REMOVABLE_MEDIA_REVIEW: async () => (await import('./reads')).hasRemovableMediaClass },
 }

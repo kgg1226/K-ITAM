@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  CHECK_TASKS, checkCycleOf, checkMemoError, checkTarget, checkTargetSince, currentPeriod, isStoredCheckTask, periodDeadline, periodLabel, previousPeriod,
+  CHECK_TASKS, checkCycleOf, checkTargetAfterAbsent, periodStartDay, checkMemoError, checkRowRank, checkTarget, checkTargetSince, currentPeriod, isCheckDue, isStoredCheckTask, periodDeadline, periodLabel, previousPeriod,
 } from './periodic-check'
 import { CHANGE_ENUM_WORDS } from './change-words'
 import { common } from '@/core/locales/ko'
@@ -111,5 +111,45 @@ describe('기능을 다시 켠 뒤의 줄(03-flows 37 "켜기" · 리뷰 R-287)'
   it('매월 — 지난달이 꺼진 동안 끝났으면 줄이 없다, 다음 달부터 생긴다', () => {
     expect(checkTargetSince('MONTHLY', '2026-03-05', none, '2026-03-02')).toBeNull()
     expect(checkTargetSince('MONTHLY', '2026-04-05', none, '2026-03-02')).toMatchObject({ period: '2026-03' })
+  })
+})
+
+describe('대시보드 원 · 줄 순서(03-flows 26 · 13-326 · 리뷰 R-278)', () => {
+  const row = (deadline: string, over = false, done: unknown = null) => ({ deadline, overdue: over, done })
+  it('기한까지 14일 이하인 미완료만 센다 — 15일 남으면 세지 않는다', () => {
+    expect(isCheckDue(row('2026-12-31'), '2026-12-17')).toBe(true)
+    expect(isCheckDue(row('2026-12-31'), '2026-12-16')).toBe(false)
+    expect(isCheckDue(row('2027-01-10'), '2026-12-27')).toBe(true) // 해를 넘는 날수
+  })
+  it('기한 지남은 늘 세고, 완료는 세지 않는다', () => {
+    expect(isCheckDue(row('2026-09-30', true), '2026-12-01')).toBe(true)
+    expect(isCheckDue(row('2026-12-31', false, { day: '2026-12-01' }), '2026-12-30')).toBe(false)
+  })
+  it('기한 지남 → 미완료 → 완료', () => {
+    expect([row('x', false, {}), row('x'), row('x', true)].map(checkRowRank)).toEqual([2, 1, 0])
+  })
+})
+
+describe('다음 기간부터(03-decisions 13-346 ③ · 리뷰 R-278)', () => {
+  it('기간 첫날 — 매월 · 분기 · 반기 · 연 1회', () => {
+    expect(periodStartDay('MONTHLY', '2026-11')).toBe('2026-11-01')
+    expect(periodStartDay('QUARTERLY', '2026-Q3')).toBe('2026-07-01')
+    expect(periodStartDay('HALF', '2026-H2')).toBe('2026-07-01')
+    expect(periodStartDay('YEARLY', '2026')).toBe('2026-01-01')
+  })
+
+  it('없다고 본 날 뒤에 시작한 기간은 그대로, 같은 기간 안이면 줄 없음, 앞 기간이 기한 지남이면 지금 기간으로 넘어간다', () => {
+    const none = new Set<string>()
+    // 2026-12-17 에 없다고 봄 — 같은 반기(하반기) 안이면 줄 없음
+    expect(checkTargetAfterAbsent('HALF', '2026-12-20', none, checkTarget('HALF', '2026-12-20', none), '2026-12-17')).toBeNull()
+    // 다음 반기 첫날 — 앞 반기(기한 지남)를 떠안지 않고 2027 상반기
+    expect(checkTargetAfterAbsent('HALF', '2027-01-01', none, checkTarget('HALF', '2027-01-01', none), '2026-12-17'))
+      .toEqual({ period: '2027-H1', deadline: '2027-06-30', overdue: false })
+    // 오래전에 없다고 봄 — 그대로(기한 지남 포함)
+    const t = checkTarget('HALF', '2027-01-01', none)
+    expect(checkTargetAfterAbsent('HALF', '2027-01-01', none, t, '2026-06-30')).toEqual(t)
+    // 매월 — 12월에 없다고 보면 12월분(1월에 점검)은 없고, 1월분(2월에 점검)부터
+    expect(checkTargetAfterAbsent('MONTHLY', '2027-01-05', none, checkTarget('MONTHLY', '2027-01-05', none), '2026-12-17')).toBeNull()
+    expect(checkTargetAfterAbsent('MONTHLY', '2027-02-05', none, checkTarget('MONTHLY', '2027-02-05', none), '2026-12-17')).toMatchObject({ period: '2027-01' })
   })
 })

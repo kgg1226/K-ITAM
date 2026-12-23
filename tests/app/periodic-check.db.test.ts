@@ -5,7 +5,7 @@ import { prisma } from '@/core/infra/db'
 import { cleanDb } from '@/tests/db/clean'
 import { Conflict, Invalid, NotFound } from '@/core/domain/errors'
 import { asCtx, asSuper, asUser } from '@/tests/ctx'
-import { countOpenPeriodicChecks, createPeriodicCheck, listPeriodicChecks } from '@/core/app/record/periodic-check'
+import { countOpenPeriodicChecks, createPeriodicCheck, listPeriodicChecks, recordCheckTargets } from '@/core/app/record/periodic-check'
 import { createLogReview } from '@/modules/ip-guard/service'
 import { getMediaReviewCycle, updateMediaReviewCycle } from '@/core/app/settings/media-cycle'
 
@@ -18,8 +18,12 @@ afterAll(async () => { await cleanDb(); await prisma.$disconnect() })
 
 const row = async (ctx = sup, task: string) => (await listPeriodicChecks(ctx, now)).rows.find((r) => r.task === task)!
 
+/** 보조저장매체 표시 분류 — 없으면 "보조저장매체 실태 점검" 은 대상 없음으로 줄이 숨는다(13-326 ① · 리뷰 R-278) */
+const mediaClass = () => prisma.classification.create({ data: { level: 1, name: '저장매체', code: 'USBM', removableMedia: true } })
+
 describe('정기 점검 — 업무마다 오늘의 줄 하나, 고치지 않는다', () => {
   it('최고 관리자는 열다섯 줄(서버 OS 업데이트 R-264 · 구성도 현행화 R-191 · 보조저장매체 실태 점검 R-193 · 반출입 이력 점검 R-194 · 계정 검토 R-197 · 운영 권한 목록 확인 R-224 · 교육 이수 확인 R-238 · 도입 소프트웨어 재검토 R-239) — 기록이 없으면 앞 기간이 기한 지남으로 남는다', async () => {
+    await mediaClass()
     const { rows } = await listPeriodicChecks(sup, now)
     expect(rows.map((r) => r.task)).toEqual([
       'LOG_REVIEW', 'MONTHLY_EXPORT', 'SERVER_OS_UPDATE', 'RESTORE_REHEARSAL', 'CLOUD_REVIEW', 'ASSET_AUDIT', 'PERMISSION_REVIEW', 'SECRET_ROTATION', 'NETWORK_MAP_REVIEW',
@@ -36,6 +40,7 @@ describe('정기 점검 — 업무마다 오늘의 줄 하나, 고치지 않는�
   })
 
   it('운영 권한 목록 확인(R-224) — 연 1회 줄, 완료 기록 · 다음 기간 · 오늘 할 일 수 · 변경 이력 작업명', async () => {
+    await mediaClass()
     await createPeriodicCheck(sup, { task: 'OPS_ACCESS_REVIEW', period: '2025', result: 'OK', memo: '' }, now)
     expect(await row(sup, 'OPS_ACCESS_REVIEW')).toMatchObject({ period: '2026', overdue: false, done: null })
     expect(await countOpenPeriodicChecks(sup, now)).toEqual({ open: 15, overdue: 14 })
@@ -74,6 +79,7 @@ describe('정기 점검 — 업무마다 오늘의 줄 하나, 고치지 않는�
   })
 
   it('로그 점검 줄은 log_review 와 같은 기록 — 로그인 이력 화면에서 남겨도 완료로 보인다', async () => {
+    await mediaClass()
     await createLogReview(sup, { result: 'OK', memo: '' }, now)
     expect(await row(sup, 'LOG_REVIEW')).toMatchObject({ period: '2026-11', overdue: false, done: { day: '2026-12-17', result: 'OK' } })
     expect(await countOpenPeriodicChecks(sup, now)).toEqual({ open: 14, overdue: 14 })
@@ -93,6 +99,7 @@ describe('정기 점검 — 업무마다 오늘의 줄 하나, 고치지 않는�
   })
 
   it('보조저장매체 실태 점검 주기(R-193) — 최고 관리자가 바꾸면 SETTING_UPDATE 한 줄, 그 주기의 구획 · 기간으로 바뀐다', async () => {
+    await mediaClass()
     expect(await getMediaReviewCycle(sup)).toBe('HALF')
     expect(await updateMediaReviewCycle(sup, 'HALF')).toEqual({ changed: 0 })
     expect(await updateMediaReviewCycle(sup, 'QUARTER')).toEqual({ changed: 1 })
@@ -131,5 +138,86 @@ describe('정기 점검 — 업무마다 오늘의 줄 하나, 고치지 않는�
     const acc = asCtx('u-acc', { software: 2 })
     await expect(createPeriodicCheck(acc, { task: 'ACCOUNT_REVIEW', period: '2026-H2', result: 'OK', memo: '' }, now)).rejects.toBeInstanceOf(NotFound)
     expect(await prisma.periodicCheck.count({ where: { task: 'ACCOUNT_REVIEW' } })).toBe(1)
+  })
+})
+
+describe('대상 없음 · 대시보드 원 기준(03-flows 26 · 13-326 · 리뷰 R-278)', () => {
+  it('보조저장매체 표시 분류가 없으면 그 줄은 없고 noTarget 에 구획과 함께 — 기한 지남이어도 세지 않는다', async () => {
+    const { rows, noTarget } = await listPeriodicChecks(sup, now)
+    expect(rows.some((r) => r.task === 'REMOVABLE_MEDIA_REVIEW')).toBe(false)
+    expect(noTarget).toEqual([{ task: 'REMOVABLE_MEDIA_REVIEW', cycle: 'HALF', reason: 'NONE' }])
+    expect(await countOpenPeriodicChecks(sup, now)).toEqual({ open: 14, overdue: 14 })
+  })
+
+  it('작업 기록이 없으면(처음 배포) 분류 하나에 표시를 켠 그 자리에서 줄이 돌아온다 — 하위 분류는 위에서 물려받아도 대상이다', async () => {
+    const top = await prisma.classification.create({ data: { level: 1, name: '저장매체', code: 'USBM' } })
+    await prisma.classification.create({ data: { level: 2, name: 'USB', code: 'USBS', parentId: top.id } })
+    expect((await listPeriodicChecks(sup, now)).noTarget).toHaveLength(1)
+    await prisma.classification.update({ where: { id: top.id }, data: { removableMedia: true } })
+    const after = await listPeriodicChecks(sup, now)
+    expect(after.noTarget).toEqual([])
+    expect(after.rows.find((r) => r.task === 'REMOVABLE_MEDIA_REVIEW')).toMatchObject({ period: '2026-H1', overdue: true })
+  })
+
+  it('대시보드 원은 기한이 지났거나 14일 이하인 미완료만 — 15일 넘게 남은 줄은 세지 않는다', async () => {
+    await mediaClass()
+    // 한국 2027-01-05 — 앞 기간(2026 연 1회 · 4분기 · 하반기)은 모두 기한 지남, 매월(2026/12, 기한 1/10)은 5일 남음
+    const jan = new Date('2027-01-05T01:00:00Z')
+    expect(await countOpenPeriodicChecks(sup, jan)).toEqual({ open: 15, overdue: 12 })
+    // 앞 기간을 모두 마치면 — 매월 둘(월간 내보내기 확인 · 서버 OS 업데이트, 5일 남음)만 센다(로그 점검은 마침). 분기(3/31) · 반기(6/30) · 연 1회(12/31)는 15일 넘게 남음
+    for (const r of (await listPeriodicChecks(sup, jan)).rows) {
+      if (r.task === 'LOG_REVIEW') await createLogReview(sup, { result: 'OK', memo: '' }, jan)
+      else if (r.cycle !== 'MONTHLY') await createPeriodicCheck(sup, { task: r.task, period: r.period, result: 'OK', memo: '' }, jan)
+    }
+    expect(await countOpenPeriodicChecks(sup, jan)).toEqual({ open: 2, overdue: 0 })
+    // 3월 20일 — 매월 셋(2월분, 기한 3/10 지남)과 분기 셋(1분기 기한 3/31, 11일 남음: 복구 리허설 · 클라우드 · 반출입)
+    expect(await countOpenPeriodicChecks(sup, new Date('2027-03-20T01:00:00Z'))).toEqual({ open: 6, overdue: 3 })
+  })
+})
+
+describe('다음 기간부터(03-flows 26 "대상 없음" · 03-decisions 13-346 · 리뷰 R-278)', () => {
+  const media = () => listPeriodicChecks(sup, now).then((l) => ({ row: l.rows.find((r) => r.task === 'REMOVABLE_MEDIA_REVIEW'), none: l.noTarget }))
+
+  it('① 표가 비어 있고 대상이 있으면 보인다', async () => {
+    await mediaClass()
+    expect(await prisma.periodicCheckTarget.count()).toBe(0)
+    expect((await media()).row).toMatchObject({ period: '2026-H1', overdue: true })
+  })
+
+  it('② 작업이 "없음" 을 남긴 뒤 같은 기간에 대상이 생기면 숨기고 사유 "다음 기간부터", 대시보드 원에 잡히지 않고 완료 기록도 거절', async () => {
+    // 한국 2026-12-17 00:05 작업
+    expect(await recordCheckTargets(new Date('2026-12-16T15:05:00Z'))).toEqual({ absent: 1 })
+    await mediaClass()
+    const { row, none } = await media()
+    expect(row).toBeUndefined()
+    expect(none).toEqual([{ task: 'REMOVABLE_MEDIA_REVIEW', cycle: 'HALF', reason: 'NEXT_PERIOD' }])
+    expect(await countOpenPeriodicChecks(sup, now)).toEqual({ open: 14, overdue: 14 })
+    await expect(createPeriodicCheck(sup, { task: 'REMOVABLE_MEDIA_REVIEW', period: '2026-H1', result: 'OK', memo: '' }, now)).rejects.toThrow(Conflict)
+    await expect(createPeriodicCheck(sup, { task: 'REMOVABLE_MEDIA_REVIEW', period: '2026-H2', result: 'OK', memo: '' }, now)).rejects.toThrow(Conflict)
+  })
+
+  it('③ 다음 기간 첫날(한국 0시)이 지나면 보통 줄 — 앞 반기의 기한 지남은 떠안지 않고, 그 기간 완료 기록을 받는다', async () => {
+    await recordCheckTargets(new Date('2026-12-16T15:05:00Z'))
+    await mediaClass()
+    const before = new Date('2026-12-31T14:59:00Z') // 한국 12/31 23:59
+    expect((await listPeriodicChecks(sup, before)).rows.some((r) => r.task === 'REMOVABLE_MEDIA_REVIEW')).toBe(false)
+    const jan = new Date('2026-12-31T15:00:00Z') // 한국 2027-01-01 0시
+    const l = await listPeriodicChecks(sup, jan)
+    expect(l.noTarget).toEqual([])
+    expect(l.rows.find((r) => r.task === 'REMOVABLE_MEDIA_REVIEW')).toMatchObject({ period: '2027-H1', deadline: '2027-06-30', overdue: false })
+    await createPeriodicCheck(sup, { task: 'REMOVABLE_MEDIA_REVIEW', period: '2027-H1', result: 'OK', memo: '' }, jan)
+    expect((await listPeriodicChecks(sup, jan)).rows.find((r) => r.task === 'REMOVABLE_MEDIA_REVIEW')!.done).not.toBeNull()
+  })
+
+  it('④ 대상이 있으면 작업이 lastAbsentAt 을 덮어쓰지 않는다 — 없을 때만 그 시각으로 덮는다', async () => {
+    const first = new Date('2026-06-01T15:05:00Z')
+    await recordCheckTargets(first)
+    await mediaClass()
+    expect(await recordCheckTargets(new Date('2026-12-16T15:05:00Z'))).toEqual({ absent: 0 })
+    expect((await prisma.periodicCheckTarget.findUnique({ where: { task: 'REMOVABLE_MEDIA_REVIEW' } }))!.lastAbsentAt).toEqual(first)
+    await prisma.classification.deleteMany()
+    const later = new Date('2026-12-17T15:05:00Z')
+    await recordCheckTargets(later)
+    expect((await prisma.periodicCheckTarget.findUnique({ where: { task: 'REMOVABLE_MEDIA_REVIEW' } }))!.lastAbsentAt).toEqual(later)
   })
 })
