@@ -1,5 +1,6 @@
 // 자산 밖의 모든 변경을 남긴다. 자산 자체는 asset_event 에 남는다.
 // 쓰기는 반드시 호출한 service 의 트랜잭션 안에서 일어나야 한다 — 절대 규칙 6.
+import { FOLD_TYPES, collectFoldDay } from '@/core/domain/change-fold'
 import { Prisma } from '@prisma/client'
 import { sameNameSubs, type PersonSubParts } from '@/core/app/person/same-name'
 import { prisma } from '@/core/infra/db'
@@ -297,9 +298,23 @@ export async function countChangesByEntity(
   ctx: Ctx, f: Omit<ChangeFilter, 'entity' | 'limit'> = {},
 ): Promise<{ total: number; byEntity: Record<string, number> }> {
   if (!canReadChangeLog(ctx)) throw new Forbidden()
-  const rows = await prisma.changeLog.groupBy({ by: ['entity'], where: where(f), _count: { _all: true } })
-  const byEntity = Object.fromEntries(rows.map((r) => [r.entity, r._count._all]))
-  return { total: rows.reduce((s, r) => s + r._count._all, 0), byEntity }
+  const [rows, folded] = await Promise.all([
+    prisma.changeLog.groupBy({ by: ['entity'], where: where(f), _count: { _all: true } }),
+    // 자동 수집 할당 · 해제는 화면에서 하루 한 줄로 접는다 — 건수도 접은 줄 하나로 센다(screens 변경 이력, 13-349 ⑥)
+    prisma.changeLog.findMany({
+      where: { AND: [where(f), { source: 'collect', type: { in: [...FOLD_TYPES] } }] }, select: { entity: true, at: true, source: true, type: true },
+    }),
+  ])
+  const byEntity: Record<string, number> = Object.fromEntries(rows.map((r) => [r.entity, r._count._all]))
+  const days = new Map<string, Set<string>>()
+  for (const r of folded) {
+    byEntity[r.entity] = (byEntity[r.entity] ?? 0) - 1
+    const set = days.get(r.entity) ?? new Set<string>()
+    set.add(collectFoldDay(r) ?? '')
+    days.set(r.entity, set)
+  }
+  for (const [entity, set] of days) byEntity[entity] = (byEntity[entity] ?? 0) + set.size
+  return { total: Object.values(byEntity).reduce((s, n) => s + n, 0), byEntity }
 }
 
 /** 목록. 전후 값은 담지 않는다 — 목록에서 jsonb 를 눈으로 비교하게 만들지 않는다. */

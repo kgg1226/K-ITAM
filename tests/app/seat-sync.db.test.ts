@@ -219,8 +219,8 @@ describe('하루 수집 → 할당 · 해제 · 확인 필요 (13-349 ④ ⑤ �
     expect(r.GOOGLE).toMatchObject({ released: 0, missing: 2 })
     const after = await prisma.softwareAccount.findMany({ where: { id: { in: [auto.id, manual.id] } } })
     expect(after.every((a) => a.status === 'ACTIVE' && a.autoMissingAt !== null)).toBe(true)
-    // 기존 "확인 필요" 건수에 합쳐진다(새 원 없음)
-    expect(await countReclaimPending(admin)).toBe(2)
+    // 기존 "확인 필요" 건수에 합쳐진다(새 원 없음) — "연동에 없음" 둘 + "사람 없음"(ghost) 하나
+    expect(await countReclaimPending(admin)).toBe(3)
   })
 
   it('빈 응답인 날은 아무것도 해제하지 않는다', async () => {

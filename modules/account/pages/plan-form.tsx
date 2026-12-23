@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { PRICE_BASIS_DEFAULT } from '@/core/domain/plan-price'
-import type { PlanDto } from '../dto'
+import type { PlanDto, SeatSkuChoiceDto } from '../dto'
 import { planBody } from '../rules'
 import { ko } from '../locales/ko'
 import { PlanPriceFields } from './plan-price-fields'
@@ -19,7 +19,7 @@ import { PlanPriceFields } from './plan-price-fields'
  *
  * 저장 · 삭제가 끝나면 `closeHref` 로 돌아가 영역을 닫는다.
  */
-export function PlanForm({ softwareId, plan, mode, showPrice, closeHref, defaultAccounts = 0 }: {
+export function PlanForm({ softwareId, plan, mode, showPrice, closeHref, defaultAccounts = 0, seatSku = null }: {
   softwareId: string
   /** 고칠 · 지울 플랜. 추가면 없다 */
   plan?: PlanDto
@@ -28,6 +28,11 @@ export function PlanForm({ softwareId, plan, mode, showPrice, closeHref, default
   closeHref: string
   /** 기본 플랜만 있는 소프트웨어에 플랜을 더할 때 그 기본 플랜의 계정 수 — 0 이면 묻지 않는다(13-123) */
   defaultAccounts?: number
+  /**
+   * 업무 도구 "연동 라이선스" 선택 칸(screens 플랜 수정, 13-349 ④) — 기능이 켜졌고 연결 정보가 있을 때만 서버가 준다(아니면 null, 칸 없음).
+   * 맨 위 "연결 안 함", 값 "라이선스 이름 · 할당 n"(원문 코드는 title), 다른 플랜에 연결된 라이선스는 비활성 · title 에 그 플랜
+   */
+  seatSku?: SeatSkuChoiceDto | null
 }) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
@@ -41,6 +46,9 @@ export function PlanForm({ softwareId, plan, mode, showPrice, closeHref, default
     unitPriceMonths: months0,
   })
   const [move, setMove] = useState(true)
+  // 선택 값은 "공급자|SKU" — 한 SKU 키가 두 공급자에 겹칠 수 있어 함께 든다
+  const seatNow = seatSku?.current ? (seatSku.options.find((o) => o.skuKey === seatSku.current && o.takenBy === null)?.provider ?? '') + '|' + seatSku.current : ''
+  const [seatPick, setSeatPick] = useState(seatNow)
 
   async function send(method: 'POST' | 'PATCH' | 'DELETE', body?: Record<string, unknown>) {
     setBusy(true)
@@ -54,6 +62,20 @@ export function PlanForm({ softwareId, plan, mode, showPrice, closeHref, default
       setError(j.message ?? ko.failed)
       setBusy(false)
       return
+    }
+    // 연동 라이선스는 따로 저장한다(한 SKU 한 플랜 검사가 그 요청에 있다) — 바뀌었을 때만
+    if (method === 'PATCH' && seatSku && seatPick !== seatNow) {
+      const [provider, skuKey] = seatPick ? seatPick.split('|') : [null, null]
+      const r2 = await fetch('/api/account/seat-sync/plan-sku', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ planId: plan!.id, provider, skuKey }),
+      }).catch(() => null)
+      if (!r2?.ok) {
+        const j = await r2?.json().catch(() => null) as { message?: string } | null
+        setError(j?.message ?? ko.failed)
+        setBusy(false)
+        router.refresh()
+        return
+      }
     }
     // 영역을 닫고 표를 새로 읽는다. 닫힌 뒤에야 단추를 푼다 — 두 번 눌러 두 번 보내지 않게
     router.replace(closeHref)
@@ -102,6 +124,20 @@ export function PlanForm({ softwareId, plan, mode, showPrice, closeHref, default
           idPrefix="plan" value={f}
           onChange={(v) => setF({ ...f, ...v })}
         />
+      )}
+      {mode === 'edit' && seatSku && (
+        <div className="plan-form__field">
+          <label htmlFor="plan-seat-sku">{ko.seatSkuLabel}</label>
+          <select id="plan-seat-sku" value={seatPick} disabled={busy} onChange={(e) => setSeatPick(e.target.value)}>
+            <option value="">{ko.seatSkuNone}</option>
+            {seatSku.options.map((o) => (
+              <option key={`${o.provider}|${o.skuKey}`} value={`${o.provider}|${o.skuKey}`} disabled={o.takenBy !== null}
+                title={o.takenBy ? ko.seatSkuTaken(o.takenBy) : o.code}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        </div>
       )}
       {/* 플랜을 처음 더할 때 — 기본 플랜의 계정을 이 플랜으로 옮길지(03-decisions 13-123, 리뷰 R-38). 켜 두면 옮긴다 */}
       {mode === 'add' && defaultAccounts > 0 && (

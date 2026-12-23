@@ -1,3 +1,4 @@
+import { Fragment } from 'react'
 import Link from 'next/link'
 import { PersonSub } from '@/core/ui/person-sub'
 // 변경 이력. 목록은 최소 정보만 내려보내고, 상세는 고른 한 건만 더 읽는다.
@@ -29,6 +30,7 @@ import type { ChangeSummary } from '@/core/domain/change-diff'
 import type { DeployMark } from '@/core/domain/deploy-record'
 import { ListEmpty } from '@/core/ui/list-empty'
 import { withPersonSub } from '@/core/domain/person-sub'
+import { foldCollectRows } from '@/core/domain/change-fold'
 
 // 영문 이벤트 코드는 화면에 보이지 않는다 — 작업명 · 대상 종류의 말은 06-glossary "변경 이력의 작업명" 한 곳(step-U U-12g,
 // tests/arch/change-words.test.ts). 대상 종류 버튼은 그 표의 종류 중 지금 기간으로 기록이 있는 것만 · 많은 순(리뷰 59,
@@ -151,6 +153,85 @@ export default async function ChangesPage(props: {
     key: k, label: common.changePeriods[k], ...changePeriod(k, now), pressed: pressed.includes(k),
   }))
 
+  const renderRow = (r: ChangeRowDto) => {
+    const open = detail?.id === r.id
+    const t = rowTitles(r)
+    return (
+      <Fragment key={r.id}>
+        <tr key={r.id} className={open ? 'is-open' : undefined}>
+          <td className="changes__num">{showDate(r.at, { time: true })}</td>
+          <td title={t.actor}>
+            {/* 수행자 이름 → 임직원 상세(이어진 사람이 있을 때, 03-decisions 13-51) */}
+            {r.actorPersonId ? <Link href={personHref(locale, r.actorPersonId)}>{r.actor}</Link> : r.actor}
+            {/* 같은 이름일 때만 "조직 · 직책"(13-135 · R-54) — 서버가 판정해 실었다 */}
+            {r.actorSub && <PersonSub {...r.actorSub} locale={locale} />}
+            {/* 관리 책임자 자격으로 한 일 — 꼬리표와 경로(03-flows 21 "기록", 단계 U-5) */}
+            {r.byManager && <span className="tag tag--quiet">관리 책임자</span>}
+            {r.path && <small className="changes__path">{r.path}</small>}
+          </td>
+          {/* 작업명 꼬리표 — 열 가지 · 묶음 색(06-glossary, 13-70 · 13-100). 영문 코드는 CSV 에만 */}
+          <td><WorkTag work={changeTypeWord(r.type)} className="changes__work" /></td>
+          <td title={t.target}>
+            <span className="changes__kind">{changeEntityWord(r.entity)}</span>
+            {/* 운영 배포 줄은 "K-ITAM · 커밋 7자" 를 고정폭으로(13-304 디자인 합의) */}
+            {/* 대상 → 그 상세(step-U 연결 이동 표). 상세가 없는 종류 · 지워진 대상은 글자 */}
+            {r.label ? (r.deploy
+              ? <> · <span className="changes__commit">{r.label}</span></>
+              : <> · <TargetName locale={locale} row={r} /></>) : null}
+          </td>
+          {/* 변경 내용 한 줄 — core 가 전 · 후를 견줘 만든다(03-decisions 13-25) */}
+          {/* 이벤트의 고유한 말(해지 · 퇴사 처리 …)을 맨 앞에 — 작업명이 열 가지로 모인 만큼 무엇을 했는지 여기서 가른다(13-100) */}
+          <td className="changes__summary" title={t.summary}>
+            {r.deploy ? <DeployLine d={r.deploy} /> : (
+              <>
+                {changeTypeDetail(r.type) && <strong className="changes__what">{changeTypeDetail(r.type)}</strong>}
+                {changeTypeDetail(r.type) && r.summary && ' · '}
+                {(r.summary || !changeTypeDetail(r.type)) && <SummaryText s={r.summary} />}
+              </>
+            )}
+          </td>
+          <td className="changes__actions">
+            {/* 정본 Ex10 의 줄 끝 ▸ · ▾ — 주소를 바꾸는 링크라 상태는 이름("상세" · "접기")으로 알린다 */}
+            {r.hasDetail && (
+              <a
+                className="changes__toggle"
+                href={open ? `${base}?${qs}` : `${base}?${qs}${qs.size ? '&' : ''}detail=${r.id}`}
+                aria-label={open ? '접기' : '상세'}
+              >
+                <Icon name="chevron" size={16} />
+              </a>
+            )}
+          </td>
+        </tr>
+        {open && detail && (
+          <tr key={`${r.id}-d`} className="changes__detail">
+            <td colSpan={6}>
+              <h2 className="changes__detail-title">상세 변경 내용</h2>
+              {detail.items.length === 0 ? (
+                <p className="changes__empty">바뀐 항목이 없습니다.</p>
+              ) : (
+                <table className="changes__items">
+                  <thead>
+                    <tr><th scope="col">항목</th><th scope="col">변경 전</th><th scope="col">변경 후</th></tr>
+                  </thead>
+                  <tbody>
+                    {detail.items.map((it) => (
+                      <tr key={it.key}>
+                        <th scope="row">{it.label}</th>
+                        <td>{it.before}</td>
+                        <td>{it.after}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </td>
+          </tr>
+        )}
+      </Fragment>
+    )
+  }
+
   return (
     <section className="changes">
       {/* 묶음 메뉴의 탭 줄 — 목록은 core 가 번호대로 모은다(rulebook 04-ui "묶음 메뉴", 리뷰 R-50) */}
@@ -236,84 +317,26 @@ export default async function ChangesPage(props: {
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => {
-                const open = detail?.id === r.id
-                const t = rowTitles(r)
-                return (
-                  <>
-                    <tr key={r.id} className={open ? 'is-open' : undefined}>
-                      <td className="changes__num">{showDate(r.at, { time: true })}</td>
-                      <td title={t.actor}>
-                        {/* 수행자 이름 → 임직원 상세(이어진 사람이 있을 때, 03-decisions 13-51) */}
-                        {r.actorPersonId ? <Link href={personHref(locale, r.actorPersonId)}>{r.actor}</Link> : r.actor}
-                        {/* 같은 이름일 때만 "조직 · 직책"(13-135 · R-54) — 서버가 판정해 실었다 */}
-                        {r.actorSub && <PersonSub {...r.actorSub} locale={locale} />}
-                        {/* 관리 책임자 자격으로 한 일 — 꼬리표와 경로(03-flows 21 "기록", 단계 U-5) */}
-                        {r.byManager && <span className="tag tag--quiet">관리 책임자</span>}
-                        {r.path && <small className="changes__path">{r.path}</small>}
-                      </td>
-                      {/* 작업명 꼬리표 — 열 가지 · 묶음 색(06-glossary, 13-70 · 13-100). 영문 코드는 CSV 에만 */}
-                      <td><WorkTag work={changeTypeWord(r.type)} className="changes__work" /></td>
-                      <td title={t.target}>
-                        <span className="changes__kind">{changeEntityWord(r.entity)}</span>
-                        {/* 운영 배포 줄은 "K-ITAM · 커밋 7자" 를 고정폭으로(13-304 디자인 합의) */}
-                        {/* 대상 → 그 상세(step-U 연결 이동 표). 상세가 없는 종류 · 지워진 대상은 글자 */}
-                        {r.label ? (r.deploy
-                          ? <> · <span className="changes__commit">{r.label}</span></>
-                          : <> · <TargetName locale={locale} row={r} /></>) : null}
-                      </td>
-                      {/* 변경 내용 한 줄 — core 가 전 · 후를 견줘 만든다(03-decisions 13-25) */}
-                      {/* 이벤트의 고유한 말(해지 · 퇴사 처리 …)을 맨 앞에 — 작업명이 열 가지로 모인 만큼 무엇을 했는지 여기서 가른다(13-100) */}
-                      <td className="changes__summary" title={t.summary}>
-                        {r.deploy ? <DeployLine d={r.deploy} /> : (
-                          <>
-                            {changeTypeDetail(r.type) && <strong className="changes__what">{changeTypeDetail(r.type)}</strong>}
-                            {changeTypeDetail(r.type) && r.summary && ' · '}
-                            {(r.summary || !changeTypeDetail(r.type)) && <SummaryText s={r.summary} />}
-                          </>
-                        )}
-                      </td>
-                      <td className="changes__actions">
-                        {/* 정본 Ex10 의 줄 끝 ▸ · ▾ — 주소를 바꾸는 링크라 상태는 이름("상세" · "접기")으로 알린다 */}
-                        {r.hasDetail && (
-                          <a
-                            className="changes__toggle"
-                            href={open ? `${base}?${qs}` : `${base}?${qs}${qs.size ? '&' : ''}detail=${r.id}`}
-                            aria-label={open ? '접기' : '상세'}
-                          >
-                            <Icon name="chevron" size={16} />
-                          </a>
-                        )}
-                      </td>
-                    </tr>
-                    {open && detail && (
-                      <tr key={`${r.id}-d`} className="changes__detail">
-                        <td colSpan={6}>
-                          <h2 className="changes__detail-title">상세 변경 내용</h2>
-                          {detail.items.length === 0 ? (
-                            <p className="changes__empty">바뀐 항목이 없습니다.</p>
-                          ) : (
-                            <table className="changes__items">
-                              <thead>
-                                <tr><th scope="col">항목</th><th scope="col">변경 전</th><th scope="col">변경 후</th></tr>
-                              </thead>
-                              <tbody>
-                                {detail.items.map((it) => (
-                                  <tr key={it.key}>
-                                    <th scope="row">{it.label}</th>
-                                    <td>{it.before}</td>
-                                    <td>{it.after}</td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          )}
-                        </td>
-                      </tr>
-                    )}
-                  </>
-                )
-              })}
+              {foldCollectRows(rows).map((item) => item.kind === 'row' ? renderRow(item.row) : (
+                // 자동 수집 할당 · 해제는 한국 날짜 하루에 한 줄(13-349 ⑥) — 펼치면 한 건씩 같은 줄 꼴
+                <tr key={`fold-${item.day}`} className="changes__fold">
+                  <td className="changes__num">{showDate(item.day)}</td>
+                  <td colSpan={5}>
+                    <details className="changes__fold-box">
+                      <summary>{common.collectFold(item.assigned, item.released)}</summary>
+                      <table className="changes__table changes__fold-table">
+                        <thead className="sr-only">
+                          <tr>
+                            <th>시각</th><th>수행자</th><th>작업</th><th>대상</th><th>변경 내용</th>
+                            <th className="changes__actions" aria-label="상세" />
+                          </tr>
+                        </thead>
+                        <tbody>{item.rows.map(renderRow)}</tbody>
+                      </table>
+                    </details>
+                  </td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>

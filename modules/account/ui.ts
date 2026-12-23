@@ -27,3 +27,5 @@ export { SoftwareReviewForm } from './pages/software-review-form'
 export { ReleaseButton } from './pages/release-button'
 // 소프트웨어 목록 "보안 검토" 선택 칸의 말(03-flows 35 · 리뷰 R-239) — 목록(cost)이 그린다
 export { SOFTWARE_REVIEW_WORDS } from './pages/software-review'
+// 일반 설정 › 외부 연동 카드의 업무 도구 줄 "Google Workspace" · "Microsoft 365"(13-349 ③ · 리뷰 R-293) — 설정 화면(core)이 카드 끝에 끼운다
+export { SeatSyncLines } from './pages/seat-sync-lines'

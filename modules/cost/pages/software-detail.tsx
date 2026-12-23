@@ -15,7 +15,7 @@ import { PersonSub } from '@/core/ui/person-sub'
 import { Pager } from '@/core/ui/pager'
 import {
   CHIP_ALL, CHIP_NO_PLAN, CHIP_SHARED, SOFTWARE_ACCOUNT_PAGE_SIZE,
-  getAssignChoices, getRequestBox, getSoftware, listManagerCandidates, listSeatHolders, listSoftwareAccountPage, type PlanDto,
+  getAssignChoices, getRequestBox, getSoftware, listManagerCandidates, listSeatHolders, listSeatSkuChoices, listSoftwareAccountPage, type PlanDto,
 } from '@/modules/account/reads'
 import {
   AccountRows, AssignBlock, ManagerHead, ManagerTransferBox, PlanForm, RequestBox, SoftwareEdit, SoftwareReviewForm, SoftwareReviewMark, SOFTWARE_REVIEW_WORDS,
@@ -182,6 +182,8 @@ export default async function SoftwareDetailPage(props: {
     : doWhat === 'plan-delete' && canDelete && target ? 'plan-delete'
     : null
   const closePanel = hrefOf({})
+  // 플랜 수정 칸의 "연동 라이선스"(13-349 ④) — 열었을 때만 읽는다
+  const seatSku = panel === 'plan-edit' && target ? await listSeatSkuChoices(ctx, target.id) : null
   // 플랜 단가는 `software.planPrice` 다 — 보이는지는 account 가 판정해 준다(05-questions U4-4). 숨김이면 단가 칸째 빠진다
   const showPrice = software.can.seePlanPrice
   /** 요약 표 줄 끝 ⋯ — 플랜 수정 · 삭제(13-64), `cost` 수정이 있으면 플랜까지 채운 계약 추가(13-34 의 묶음 머리에서 옮김) */
@@ -497,7 +499,7 @@ export default async function SoftwareDetailPage(props: {
                   defaultAccounts={software.plans.every((p) => p.isDefault) ? software.plans.reduce((n, p) => n + (counts.byPlan[p.id] ?? 0), 0) : 0}
                 />
               ) : (panel === 'plan-edit' || panel === 'plan-delete') && target ? (
-                <PlanForm key={`${panel}:${target.id}`} softwareId={id} plan={target} mode={panel === 'plan-edit' ? 'edit' : 'delete'} showPrice={showPrice} closeHref={closePanel} />
+                <PlanForm key={`${panel}:${target.id}`} softwareId={id} plan={target} mode={panel === 'plan-edit' ? 'edit' : 'delete'} showPrice={showPrice} closeHref={closePanel} seatSku={seatSku} />
               ) : null}
             </SidePanel>
           )}

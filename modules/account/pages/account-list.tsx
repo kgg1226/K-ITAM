@@ -10,7 +10,7 @@ import { appendKeep, filterSentence, listOf, pickMany, pickOp, type QueryValue }
 import { canManageAccount, canReadAllAccounts } from '@/core/domain/auth/policy'
 import { personOptionLabel } from '@/core/domain/person-sub'
 import { listAssignablePeople } from '@/modules/directory/reads'
-import { countAccountsByView, getAssignChoices, listAccounts, listSoftware, type AccountFilter } from '../service'
+import { countAccountsByView, getAssignChoices, listAccounts, listSeatChecks, listSoftware, type AccountFilter } from '../service'
 import type { AccountStatus } from '../dto'
 import { ko } from '../locales/ko'
 import { AccountRows } from './account-rows'
@@ -90,10 +90,15 @@ export default async function AccountListPage(props: {
     personId,
     statuses,
   }
-  const [rows, counts] = await Promise.all([
+  // 업무 도구 확인 필요 줄(13-349 ⑤) — 소프트웨어 · 사람으로 좁히지 않은 "확인 필요" 에만. 관리 전용과 AND 로 고르면 없다
+  const seatView = all && canWrite && views.includes('check') && !(views.includes('admin') && viewOp === 'and')
+    && softwareIds.length === 0 && !personId
+  const [rows, counts, seat] = await Promise.all([
     listAccounts(ctx, { ...base, needsCheck: views.includes('check'), adminOnly: views.includes('admin'), viewOp }, { withSameName: true }),
     all ? countAccountsByView(ctx, base) : Promise.resolve(null),
+    all && canWrite ? listSeatChecks(ctx) : Promise.resolve(null),
   ])
+  const seatRows = seatView && seat ? seat.rows : []
   // 다른 줄의 고른 값 — 주소에는 기본과 다를 때만 적는다
   const statusKeep = statuses.length === STATUSES.length ? ['ALL']
     : statuses.length === STATUS_DEFAULT.length && STATUS_DEFAULT.every((v) => statuses.includes(v)) ? undefined : statuses
@@ -122,7 +127,7 @@ export default async function AccountListPage(props: {
     { subject: ko.sentenceStatus, labels: statuses.map((st) => ko.accountStatus[st]), op: 'or' },
     { subject: ko.sentenceSoftware, labels: softwareIds.map((id) => software.find((x) => x.id === id)!.name), op: 'or' },
     { subject: ko.sentencePerson, labels: personId ? [people.find((p) => p.id === personId)!.name] : [], op: 'or' },
-  ], rows.length) : null
+  ], rows.length + seatRows.length) : null
 
   // 기본 플랜 하나뿐이면 소프트웨어 이름만(03-decisions 13-127)
   const plans = software.flatMap((s) =>
@@ -200,12 +205,16 @@ export default async function AccountListPage(props: {
       )}
 
       {sentence && <p className="filter-sentence" aria-label={ko.filterOp.sentenceLabel}>{sentence}</p>}
+      {/* 연결하지 않은 업무 도구 라이선스(13-349 ⑤) — 목록 위 회색 한 줄, 이름은 title. 0 이면 숨김 */}
+      {seatView && seat && seat.unlinked.length > 0 && (
+        <p className="form-help accounts__seat-unlinked" title={seat.unlinked.join('\n')}>{ko.seatUnlinked(seat.unlinked.length)}</p>
+      )}
 
       {/*
         거른 0건은 "조건에 맞는 계정이 없습니다" 와 거르기 풀기(리뷰 R-66 다) — 기본(활성 · 비활성 · 확인 필요)도 거르기다.
         모두 푼 목록(상태 전체 · 보기 전체 · 소프트웨어 · 사용자 없음)이 비었을 때만 지금 문구
       */}
-      {rows.length === 0 ? (
+      {rows.length === 0 && seatRows.length === 0 ? (
         <ListEmpty
           filtered={!(statuses.length === STATUSES.length && views.length === 0 && softwareIds.length === 0 && !personId)}
           empty={ko.accountEmpty} filteredText={ko.accountFilterEmpty}
@@ -213,7 +222,8 @@ export default async function AccountListPage(props: {
         />
       ) : (
         // 조회 전용(S-6) — 플랜 · 관리자 · 좌석 · 상태는 소프트웨어 상세의 같은 표에서 바꾼다. 행 끝 · 체크칸은 처리할 줄에만(13-47)
-        <AccountRows readOnly rows={rows} plans={plans} canWrite={canWrite} showPerson={all} />
+        <AccountRows readOnly rows={rows} plans={plans} canWrite={canWrite} showPerson={all} seatSyncOn={seat?.lastSyncOn ?? null}
+          seat={seatRows.length > 0 ? { rows: seatRows, people: people.filter((p) => p.status !== 'LEFT').map((p) => ({ id: p.id, label: personOptionLabel(p) })) } : null} />
       )}
     </section>
   )
