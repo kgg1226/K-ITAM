@@ -177,6 +177,7 @@ client_max_body_size 11m;                        # 첨부 10MB(03-flows 16) + �
 | 도메인 · 인증서 만료 확인 | `domain-check` | 매일 06:30 | 마지막으로 읽은 날짜 유지. 자산마다 실패 첫날을 `domain_check` 에 사유 코드로 남기고, 사흘 이상이면 상세 "확인 실패 · n일" · 오늘 할 일 "자동 확인 실패 n건"(2026-12-20, 03-decisions 13-283 · 리뷰 R-237). 운영 경보는 보내지 않는다 — 실패는 자산 하나의 일이다 |
 | 클라우드 목록 대조 | `cloud-sync` | 매일 06:00 | 이전 목록 · "목록에 없음" 표시 유지. 실패는 `cloud_sync_run` 에 까닭 코드로 남기고 운영 경보(알림 발송 Slack, 공급자 · 까닭 · 날짜만). 설정 › 외부 연동 줄이 "대조 실패 · n일", 2일 넘으면 주황 · 최고 관리자 오늘 할 일 원. 공급자(`CLOUD_PROVIDER`)가 없으면 아무것도 하지 않는다(2026-12-20, 03-decisions 13-280 · 리뷰 R-233) |
 | 클라우드 사용료 수집 · 반영 | `cloud-bill` | 매일 05:20 | 이전 금액 유지(지난 달 값 · 계약 달별 금액 모두 그대로). 실패는 `cloud_sync_run`(kind `BILL`)에 까닭 코드로 남기고 운영 경보(공급자 · 까닭 · 날짜만). 지난달 확정분을 읽지 못한 계정만 계약 상세에 주황 "수집 실패". 수집이 실패해도 이미 받은 확정 금액으로 반영은 돈다. 공급자(`CLOUD_PROVIDER`)가 없으면 아무것도 하지 않는다(2026-12-23, 03-flows 38 · 03-decisions 13-342 · 리뷰 R-288) |
+| 보안 교육 이수 · 서약 자동 수집 | `training-sync` | 매일 05:40 | 이전 기록 유지. 종류(교육 · 서약)마다 실패를 `training_sync_run` 에 까닭 코드로 남기고 운영 경보(종류 · 공급자 · 까닭 · 날짜만 — 이메일 없음). 설정 › 외부 연동 줄이 "수집 실패 · n일", 2일 넘으면 주황. 기능 "보안 교육 · 서약 자동 수집" 이 꺼져 있거나 공급자(`TRAINING_PROVIDER` · `PLEDGE_PROVIDER`)가 없으면 아무것도 하지 않는다(2026-12-23, 03-decisions 13-290 · 리뷰 R-244) |
 | 정기 점검 대상 확인 | `check-targets` | 매일 00:05 | 다음 날. 실패하면 `periodic_check_target.lastAbsentAt` 이전 값이 그대로 남는다 — 그 사이 생긴 대상은 바로 보일 수 있다(13-346 ④, 받아들임). 대상이 없는 업무만 그 시각으로 덮어쓰고, 있으면 건드리지 않는다. 기능 켜고 끄기와 관계없이 돈다(화면 판정만 돕는다) |
 | 업데이트 확인 | `release-check` | 매일 08:30 | 이전 목록 유지. 실패 첫 시각을 `release_check.failSince` 에 남기고 관리자 설정 머리 "확인 실패 · n일"(2일 넘으면 주황). 경보는 보내지 않는다 — 앱 동작과 무관하다. `UPDATE_CHECK=off` 면 아무것도 하지 않는다(2026-12-22, 03-decisions 13-315 ④ · 리뷰 R-267 — 아래 "버전 내기와 업데이트 확인") |
 | DB 덤프와 업로드 | backup 컨테이너 `backup.sh` | 매일 04:00 | **즉시 알림. 재시도 없음** |
@@ -212,6 +213,7 @@ IP 유예 만료는 이 표에 없다. 아래 "어디서 도나"를 본다.
 | `access_location` 1년 경과 | `access-location-cleanup` | 삭제. 기능이 꺼져 있어도 돈다. `change_log` 에 `ACCESS_LOCATION_PURGE` — 지운 건수와 기준일(03-decisions 13-257 ⑥, 리뷰 R-195) |
 | `endpoint_collect_run` 1년 경과 | `endpoint-run-cleanup` | 삭제. 하루 한 줄의 실행 기록이라 지운 사실은 남기지 않는다(개인정보가 없다 — 건수 · 까닭 코드뿐, 13-278) |
 | `cloud_sync_run` 1년 경과 | `cloud-run-cleanup` | 삭제. 하루 한 줄의 실행 기록이라 지운 사실은 남기지 않는다(건수 · 까닭 코드뿐, 13-280). `cloud_resource` · `cloud_missing` 은 매일 대조가 바꿔 쓴다 |
+| `training_sync_run` 1년 경과 | `training-sync-run-cleanup` | 삭제. 하루 한 줄의 실행 기록이라 지운 사실은 남기지 않는다(건수 · 까닭 코드뿐, 13-290). `training_sync_unknown` 은 수집이 성공할 때마다 다시 쓰므로 따로 지우지 않는다 |
 | CSV 원본 1개월 경과 | `import-cleanup` | 원본만 삭제(`import_batch.fileKey` 를 비움). 적용하지 않은 묶음은 버린 것으로 바꿈. `change_log` 에 `IMPORT_PURGE` |
 | `import_batch`·`import_conflict` 적용 뒤 3개월 경과 | `import-cleanup` | 삭제 — 되돌리기 기간(3개월)이 끝난 뒤. 적용하지 않은 묶음은 올린 뒤 3개월. `change_log` 에 `IMPORT_PURGE` |
 | 월간 내보내기 만든 뒤 5년 경과 | `export-cleanup` | 묶음 삭제. `change_log` 에 `EXPORT_PURGE` |
@@ -341,6 +343,7 @@ CCTV 카메라 · 녹화기(NVR)도 IT 자산이다. 원장에 등록하면 실�
 | 도메인 · 인증서 만료 확인(DNS 조회 · 그 이름의 443 TLS 접속 · IANA RDAP 부트스트랩 `data.iana.org/rdap/dns.json` · 등록 기관 RDAP, 2026-12-20 13-283 · 리뷰 R-237) | 도메인 이름뿐 — TLS 는 인증서만 받고 본문을 보내지 않는다. RDAP 는 `domain/{이름}` 조회 | 없음 — 보내는 값에 사람 정보가 없다. RDAP 응답의 등록자 정보는 읽지 않고 만료일만 | 마지막 값 유지 · 자산의 "확인 실패 · n일". 사설 IP 로 풀리는 이름은 접속하지 않는다(03-flows 33). 끈 자산은 접속하지 않는다 |
 | 클라우드 자원 목록(AWS — 인스턴스 메타데이터 `169.254.169.254` · STS `AssumeRole` · Resource Explorer `ListResources`, 공급자는 설치처 설정 `CLOUD_PROVIDER`, 2026-12-20 13-280 · 리뷰 R-233) | 서명한 조회 요청(Signature Version 4) · 다른 계정이면 역할 ARN · 쪽 넘김 열쇠. 받는 것은 자원 목록(ARN · 종류 · 리전 · 계정 번호 · 태그) | 없음 — 보내는 값에 사람 정보가 없다. 태그에 사람 이름을 적는 설치처라면 그 값이 `cloud_resource.tags` 에 남는다(결과 표에 보임) | 이전 목록 유지. 외부 연동 줄 "대조 실패 · n일"(2일 넘으면 주황) · 운영 경보. 오래 쓰는 접근 키를 받지 않는다 — 인스턴스 역할 · 맡은 역할의 임시 자격만, 로그 · 화면 · 오류 메시지에 남기지 않는다(절대 규칙 9, 08-cloud). 공급자가 없으면 메뉴 · 태그 · 원을 그리지 않는다 |
 
+| 보안 교육 이수 · 서약(교육 xAPI LRS statements — 주소는 설치처 설정 `XAPI_LRS_URL`, 서약 Docusign eSignature — 인증 `account.docusign.com` · 계정의 `…docusign.net`, 공급자는 설치처 설정 `TRAINING_PROVIDER` · `PLEDGE_PROVIDER`, 2026-12-23 13-290 · 리뷰 R-244) | 교육: LRS 자격(Basic) · 조회 조건(동사 · 과정 식별자 · 기간). 서약: 서명한 JWT(통합 키 · 사용자 id · 범위) · 계정 id · 조회 조건(완료 · 기간 · 쪽 번호) · 봉투 id. 받는 것은 이메일 · 이수 · 서명 시각 · 서명본 파일뿐 — 점수 · 응답 내용 · 서명 위치는 버린다 | 보내는 값에는 없다. 받는 값에 있다 — 이메일 · 서명본(13-284 첨부와 같은 항목). 원장에 없는 이메일은 `training_sync_unknown` 에 남고 수집마다 다시 쓰인다 | 이전 기록 유지. 외부 연동 줄 "수집 실패 · n일"(2일 넘으면 주황) · 운영 경보. 자격은 `.env` 로만 읽고 로그 · 화면 · 오류 메시지에 남기지 않는다(절대 규칙 9). 리디렉션을 따르지 않는다. 13-284 가져오기 · 서약서 첨부 길은 그대로 쓸 수 있다 |
 > **2026-11-23 — 관리자 설정 › 알림 · Slack(지금 이름 "알림 · 메신저", 리뷰 R-234)에 "시험 발송" 을 둔다**(03-decisions U-22). 같은 웹훅으로 `[K-ITAM] 시험 발송 — YYYY-MM-DD HH:mm`(제품 이름 13-132) 한 줄만 보낸다. 이름 · 이메일 · IP 를 넣지 않는다. 결과(성공 · 실패와 응답 코드)를 화면에 보이고 `change_log`(`SLACK_TEST`)에 남긴다. 채널은 웹훅을 만들 때 Slack 에서 정하므로 화면에서 바꾸지 않는다.
 
 SSO 만 접속 자체를 막는다. 그래서 로컬 최고 관리자 계정을 삭제하지 않고 비활성으로 남긴다.
@@ -694,6 +697,11 @@ Vercel 은 이 작업 환경의 DB 에 닿을 수 없으므로 관리형 DB 가 
 | `CLOUD_PROVIDER` | 공급자 선택 | 아니오 | — | 클라우드 목록을 대조하지 않고 메뉴 · 태그 · 원을 그리지 않는다. 지금은 `aws` 만 | 아니오 | 13-280 |
 | `CLOUD_AWS_REGION` | 공급자 선택 | `aws` 일 때 | — | 대조가 실패하고 경보 | 아니오 | 13-280 |
 | `CLOUD_AWS_VIEW_ARN` · `CLOUD_AWS_ROLE_ARN` | 공급자 선택 | 아니오 | — | 기본 보기 · 같은 계정만 본다 | 아니오 | 13-280 |
+| `TRAINING_PROVIDER` | 공급자 선택 | 아니오 | — | 보안 교육 이수를 수집하지 않고 외부 연동 줄은 "연동 안 됨". 지금은 `xapi` 만 | 아니오 | 13-290 · R-244 |
+| `XAPI_LRS_URL` · `XAPI_LRS_KEY` · `XAPI_LRS_SECRET` · `XAPI_COURSE_ID` | 공급자 선택 | `xapi` 일 때 | — | 수집이 `CONFIG` 로 실패하고 경보. 주소는 `https://` 만(LRS 의 xAPI 끝점, 끝 `/statements` 없이). 과정 식별자는 LMS 가 보내는 활동 IRI | 비밀값만 | 13-290 · R-244 |
+| `PLEDGE_PROVIDER` | 공급자 선택 | 아니오 | — | 보안 서약을 수집하지 않고 외부 연동 줄은 "연동 안 됨". 지금은 `docusign` 만 | 아니오 | 13-290 · R-244 |
+| `DOCUSIGN_AUTH_HOST` | 공급자 선택 | 아니오 | `account.docusign.com` | 운영 계정. 시험 계정이면 `account-d.docusign.com`(그 밖의 값은 `CONFIG` 실패) | 아니오 | 13-290 · R-244 |
+| `DOCUSIGN_INTEGRATION_KEY` · `DOCUSIGN_USER_ID` · `DOCUSIGN_ACCOUNT_ID` · `DOCUSIGN_PRIVATE_KEY` · `DOCUSIGN_PLEDGE_SUBJECT` | 공급자 선택 | `docusign` 일 때 | — | 수집이 `CONFIG` 로 실패하고 경보. 개인 키는 PEM(줄바꿈은 `\n`), 앱에 `signature impersonation` 동의가 있어야 한다. 제목 글자가 든 봉투만 서약으로 본다 | 개인 키만 | 13-290 · R-244 |
 | `KOREAEXIM_API_KEY` | 외부 조회 키 | 아니오 | — | 환율을 수집하지 않는다 — 계약의 환율 칸을 사람이 적는다 | 예 | 아래 "환율 수집" |
 | `ECOS_API_KEY` | 외부 조회 키 | 아니오 | — | 소비자물가를 수집하지 않는다 — 소프트웨어의 "내년 예상 인상률" 을 사람이 적는다 | 예 | 13-189 · 아래 "소비자물가 수집" |
 | `FEEDBACK_REPO` | 제품 동작 | 아니오 | `kgg1226/K-ITAM-feedback` | 제품 제보 저장소. `off` 면 의견함의 Git 작업 · 비공개 신고를 잠근다(의견 보내기 · 의견함은 그대로) | 아니오 | 13-129 · 13-137 |
@@ -764,6 +772,7 @@ bash ops/rotate-secret.sh data-key  [수행자]    # DATA_ENCRYPTION_KEY(저장�
 | `KOREAEXIM_API_KEY` | 환율 수집 | 넣은 뒤부터 대상(2026-12-17 지금은 넣지 않음) | 발급처에서 재발급 → `.env` → app 다시 만듦 |
 | `OIDC_CLIENT_SECRET` | 회사 계정 로그인(13-282, 켠 설치처만) | 예전 값은 회사 계정 관리 화면에서 폐기하기 전까지 살아 있다. 틀리면 회사 계정 로그인이 모두 실패한다(비상용 최고 관리자는 비밀번호로 들어온다) | 회사 계정 관리 화면의 앱 등록에서 새 비밀값 → `.env` → app 다시 만듦 → 회사 계정으로 한 번 로그인해 확인 → 예전 값 폐기 |
 | `INTUNE_CLIENT_SECRET` · `JAMF_CLIENT_SECRET` | PC 보안 상태 수집(13-278, 설치처가 쓰는 공급자 하나) | 예전 값은 관리 프로그램에서 폐기하기 전까지 살아 있다. 틀리면 다음 수집이 `AUTH` 로 실패하고 경보 | 관리 프로그램에서 새 비밀값(읽기 전용 권한 그대로) → `.env` → app 다시 만듦 → 다음 날 외부 연동 줄 확인 → 예전 값 폐기 |
+| `XAPI_LRS_SECRET` · `DOCUSIGN_PRIVATE_KEY` | 보안 교육 이수 · 서약 자동 수집(13-290) | 예전 값은 LRS · Docusign 에서 폐기하기 전까지 살아 있다. 틀리면 다음 수집이 `AUTH` 로 실패하고 경보 | LRS 에서 새 자격 · Docusign 앱에 새 RSA 키 쌍(동의는 그대로) → `.env` → app 다시 만듦 → 다음 날 외부 연동 줄 확인 → 예전 값 폐기 |
 | `SEED_ADMIN_PASSWORD` | 처음 설치 때 한 번 | 첫 로그인 때 변경이 강제되므로 교체 대상이 아니다 | — |
 
 - **값은 화면 · 로그 · 기록에 찍지 않는다.** 스크립트는 새 값을 표준 입력으로만 넘기고(명령줄 · `ps` 에 보이지 않음), DB 역할 변경 세션은 문장 기록을 끈다(postgres 는 오류 난 문장을 기본으로 로그에 적는다). `.env` 는 같은 권한(600)의 새 파일로 통째로 바꿔 끼운다.

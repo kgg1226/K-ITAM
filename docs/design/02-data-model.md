@@ -1,6 +1,6 @@
 # 02 데이터 모델
 
-테이블 **71개**(2026-12-23 13-346 의 `periodic_check_target` 을 리뷰 R-278 에서 만든다. 같은 날 13-342 의 `cloud_bill` · `cloud_account` · `cloud_credential` 을 리뷰 R-288 에서 만든다. 같은 날 13-289 의 `pi_access_log` 를 리뷰 R-243 에서 만든다. 2026-12-22 13-315 의 `release_check` 를 리뷰 R-267 에서 만든다. 같은 날 13-312 의 `os_update_record` 를 리뷰 R-264 에서 만든다. 같은 날 13-304 의 `deploy_record` 를 리뷰 R-258 에서 만든다. 2026-12-20 13-283 의 `domain_check` 를 리뷰 R-237 에서 만든다. 같은 날 13-280 의 `cloud_resource` · `cloud_missing` · `cloud_sync_run` 을 리뷰 R-233 에서 만든다. 같은 날 13-278 의 `endpoint_status` · `endpoint_collect_run` 을 리뷰 R-231 에서 만든다. 2026-12-17 13-257 의 `work_location` · `access_location` 을 리뷰 R-195 에서 만든다. 같은 날 13-253 의 `network_map_version` 을 리뷰 R-191 에서 만든다. 같은 날 13-249 의 `periodic_check` 는 리뷰 R-188. 그 앞 2026-12-16 13-241 의 `log_review` 는 리뷰 R-177). Better Auth 가 만드는 `session` `account` `verification` 은 따로 세고, `user` 는 우리가 필드를 더하므로 51개 안에 포함한다. 단계 8 까지 다 만든 37개에 묶음 E 의 알림함 둘과 묶음 F 의 `login_lock`(2026-11-19), 단계 U 의 아홉(2026-11-23 · 24), 리뷰 R-46 의 `feedback` · 리뷰 R-38 의 `plan_seat_month`(2026-12-01) · 13-189 의 `cpi_rate`(2026-12-04)를 더한 숫자이며, 단계별 내역은 이 문서 끝의 표에 있다.
+테이블 **73개**(2026-12-23 13-290 의 `training_sync_run` · `training_sync_unknown` 을 리뷰 R-244 에서 만든다. 같은 날 13-346 의 `periodic_check_target` 을 리뷰 R-278 에서 만든다. 같은 날 13-342 의 `cloud_bill` · `cloud_account` · `cloud_credential` 을 리뷰 R-288 에서 만든다. 같은 날 13-289 의 `pi_access_log` 를 리뷰 R-243 에서 만든다. 2026-12-22 13-315 의 `release_check` 를 리뷰 R-267 에서 만든다. 같은 날 13-312 의 `os_update_record` 를 리뷰 R-264 에서 만든다. 같은 날 13-304 의 `deploy_record` 를 리뷰 R-258 에서 만든다. 2026-12-20 13-283 의 `domain_check` 를 리뷰 R-237 에서 만든다. 같은 날 13-280 의 `cloud_resource` · `cloud_missing` · `cloud_sync_run` 을 리뷰 R-233 에서 만든다. 같은 날 13-278 의 `endpoint_status` · `endpoint_collect_run` 을 리뷰 R-231 에서 만든다. 2026-12-17 13-257 의 `work_location` · `access_location` 을 리뷰 R-195 에서 만든다. 같은 날 13-253 의 `network_map_version` 을 리뷰 R-191 에서 만든다. 같은 날 13-249 의 `periodic_check` 는 리뷰 R-188. 그 앞 2026-12-16 13-241 의 `log_review` 는 리뷰 R-177). Better Auth 가 만드는 `session` `account` `verification` 은 따로 세고, `user` 는 우리가 필드를 더하므로 51개 안에 포함한다. 단계 8 까지 다 만든 37개에 묶음 E 의 알림함 둘과 묶음 F 의 `login_lock`(2026-11-19), 단계 U 의 아홉(2026-11-23 · 24), 리뷰 R-46 의 `feedback` · 리뷰 R-38 의 `plan_seat_month`(2026-12-01) · 13-189 의 `cpi_rate`(2026-12-04)를 더한 숫자이며, 단계별 내역은 이 문서 끝의 표에 있다.
 
 > **표 제목 끝의 "ISMS-P 2.x.x" 는 그 표가 증적이 되는 인증기준 번호다**(2026-11-25 운영자, 03-decisions 2-1 — 2023 개정 기준). 번호가 없는 표는 업무상 필요하거나 인증과 무관하다. 표를 새로 만들면 2-1 표에 줄을 더하고 여기 제목에 번호를 적는다.
 
@@ -903,8 +903,10 @@ id, **key**(유일), contentType, size, bytes, createdAt
 | id | uuid |
 | personId | `person.id` |
 | signedOn | 서약일(한국 날짜). 미래 날짜는 받지 않는다 |
-| fileKey? · filename? · size? | 서약서 파일(FileStore 열쇠 `pledges/<id>`, 10MB 까지). 없으면 날짜만 |
-| createdBy | 기록한 로그인 계정(`user.id`) |
+| fileKey? · filename? · size? | 서약서 파일(FileStore 열쇠 `pledges/<id>`, 10MB 까지). 없으면 날짜만. 자동 수집은 서명본(10MB 를 넘으면 날짜만) |
+| source | 출처 `MANUAL`(정보 수정에서 기록 · 첨부) · `SYNC`(자동 수집, 13-290 · 리뷰 R-244). 기본 `MANUAL` — 화면은 서약일의 title 에만 적는다(03-flows 34) |
+| provider? · externalId? | 자동 수집 줄만 — 공급자 `DOCUSIGN` · 공급자 쪽 식별자(봉투 id `:` 서명자 id, 80자). **(provider, externalId) 유일** — 같은 서명을 두 번 넣지 않는다 |
+| createdBy | 기록한 로그인 계정(`user.id`). 자동 수집 줄은 `system` |
 | createdAt | 기록 시각 |
 
 `directory` 모듈의 표다. 서약할 때마다 한 줄을 더하고(다시 서약해도 지난 줄은 남는다) 화면은 서약일이 가장 늦은 줄을 보인다. 사람을 파기하면 줄과 파일을 함께 지운다(03-flows 9). 저장은 `change_log` `PERSON_PLEDGE` 와 같은 트랜잭션.
@@ -916,10 +918,38 @@ id, **key**(유일), contentType, size, bytes, createdAt
 | id | uuid |
 | personId | `person.id` |
 | completedOn | 이수일(한국 날짜). **(personId, completedOn) 유일** — 같은 줄을 두 번 가져와도 한 줄 |
-| createdBy | 가져온 로그인 계정(`user.id`) |
+| source | 출처 `IMPORT`(이수 명단 가져오기) · `SYNC`(자동 수집, 13-290 · 리뷰 R-244). 기본 `IMPORT`. 같은 (사람, 이수일) 줄이 이미 있으면 먼저 넣은 출처가 남는다 |
+| provider? | 자동 수집 줄만 — 공급자 `XAPI` |
+| createdBy | 가져온 로그인 계정(`user.id`). 자동 수집 줄은 `system` |
 | createdAt | 가져온 시각 |
 
 `directory` 모듈의 표다. 해마다 줄이 쌓여 연도별 이수 이력이 남는다(사람 칸 하나로 두면 지난해 기록이 덮인다). "올해 미이수" 는 이수일이 한국 날짜 올해인 줄이 없다는 뜻이다. 사람을 파기하면 함께 지운다. 가져오기는 `change_log` `TRAINING_IMPORT`(건수만) 한 줄.
+
+### training_sync_run — 보안 교육 이수 · 서약 자동 수집 실행 (2026-12-23, 03-decisions 13-290 · 리뷰 R-244)
+
+| 칸 | 비고 |
+|---|---|
+| id | uuid |
+| kind | `TRAINING`(보안 교육 이수) · `PLEDGE`(보안 서약) |
+| provider | `XAPI` · `DOCUSIGN` |
+| startedAt | 실행 시각 |
+| ok | 성공 여부 |
+| received · matched · added · unknown | 받은 기록 수 · 원장 사람과 맞춘 수 · 새로 넣은 줄 수 · 원장에 없는 이메일 수(서로 다른 이메일). **건수만** 남긴다 |
+| failReason? | 실패 까닭 코드 `CONFIG` · `AUTH` · `HTTP` · `NETWORK` · `PARSE` — 응답 본문 · 주소 · 자격은 적지 않는다(절대 규칙 9) |
+
+`directory` 모듈의 표다. 외부 연동 줄 "보안 교육 이수" · "보안 서약" 의 "마지막 수집 · 수집 실패 · n일" 이 읽는다. 1년 뒤 지운다(종류마다 하루 한 줄).
+
+### training_sync_unknown — 자동 수집에서 원장에 없는 이메일 (2026-12-23, 03-decisions 13-290 ④ · 리뷰 R-244)
+
+| 칸 | 비고 |
+|---|---|
+| id | uuid |
+| kind | `TRAINING` · `PLEDGE` |
+| email | 공급자가 준 이메일(소문자, 320자). **(kind, email) 유일** |
+| firstSeenAt | 처음 보인 실행 시각 — 30일이 넘으면 매월 로그 점검 줄 건수에 더한다(13-249) |
+| count | 마지막 실행에서 그 이메일의 기록 수 |
+
+`directory` 모듈의 표다. 수집이 성공할 때마다 **같은 트랜잭션에서 그 종류의 목록을 다시 쓴다** — 이번 실행에 다시 보인 이메일은 `firstSeenAt` 을 두고 `count` 만 바꾸고, 보이지 않은 이메일(원장에 추가됐거나 기간 밖)은 지운다. 그래서 따로 지우는 작업이 없다. 화면은 외부 연동 줄을 보는 최고 관리자에게만 가린 이메일로 보이고 원문은 title 에만 둔다(13-290 ④).
 
 ### access_location — 접속 위치 기록 (2026-12-17, 03-decisions 13-257 · 리뷰 R-195)
 
@@ -1112,6 +1142,7 @@ AWS 밖 설치처만 쓴다(인스턴스 역할이 있으면 저장을 받지 �
 | 접속 위치 기록(`access_location`) | 1년 (13-257) |
 | PC 보안 상태 수집 실행(`endpoint_collect_run`) | 1년 (13-278). `endpoint_status` 는 자산당 한 줄이라 지우지 않는다 |
 | 클라우드 목록 대조 실행(`cloud_sync_run`) | 1년 (13-280). `cloud_resource` · `cloud_missing` 은 매일 바꿔 쓰므로 따로 지우지 않는다 |
+| 보안 교육 이수 · 서약 자동 수집 실행(`training_sync_run`) | 1년 (13-290). `training_sync_unknown` 은 수집마다 다시 쓰므로 따로 지우지 않는다 |
 | 월간 내보내기 | 5년 |
 | 원본 CSV | 1개월 (지금은 DB `stored_file`, 나중에 S3) |
 | 가져오기 묶음·충돌 기록 | 적용 뒤 3개월 — 되돌리기 기간과 같다. 적용하지 않은 묶음은 올린 뒤 3개월 |
@@ -1146,6 +1177,7 @@ AWS 밖 설치처만 쓴다(인스턴스 역할이 있으면 저장을 받지 �
 | 13-257 접속 위치 기록 (리뷰 R-195) | work_location, access_location (2) | 56 |
 | 13-278 PC 보안 상태 (리뷰 R-231) | endpoint_status, endpoint_collect_run (2) | 58 |
 | 13-280 클라우드 목록 대조 (리뷰 R-233) | cloud_resource, cloud_missing, cloud_sync_run (3) | 61 |
+| 13-290 보안 교육 이수 · 서약 자동 수집 (리뷰 R-244) | training_sync_run, training_sync_unknown (2) | 63 |
 
 Better Auth 가 만드는 `user` `session` `account` `verification` 은 단계 1 에서 CLI 가 추가하며 위 숫자에 포함하지 않는다. 머리의 62개는 이 표의 누적 61개에 `user` 를 더한 것이다(2026-12-17 13-253 줄 누락을 함께 바로잡음)(2026-12-14 `cpi_rate` 누락을 바로잡음 — `docs/review/model-survey.md`). `stored_file` 은 단계 7 에서 더했다 — CSV 원본을 DB 에 두기로 했기 때문이다.
 
