@@ -1,0 +1,42 @@
+# 사람 이름 검사(03-decisions 13-297 · 리뷰 R-250) — 공개 저장소의 글 · PR 제목과 본문 · 커밋 메시지에 사람 이름이 들어가지 않게 막는다.
+#
+# - 판정은 .github/scripts/public-names.mjs 한 곳에 있다. 구조 시험(tests/arch/public-names.test.ts)도 같은 함수를 쓴다.
+# - PR 본문을 고쳐도 다시 돈다(edited). 걸리면 실패만 한다 — 자동으로 지우지 않는다(읽기 권한만).
+# - 이름 목록은 저장소 비밀값 BLOCKED_NAMES(쉼표 구분)로만 둔다. 운영자가 저장소 설정에서 직접 넣고, 값은 문서 · 기록 어디에도
+#   적지 않는다. 비어 있으면(바깥 fork PR · 판 올림 PR) 이름 목록 검사만 건너뛰고 호칭 · Requested by 줄은 그대로 본다.
+# - PR 제목 · 본문은 run 글에 직접 넣지 않고 환경값으로만 넘긴다 — 본문이 명령으로 읽히지 않게.
+
+name: names
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+concurrency:
+  group: names-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  names:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # base..head 커밋 메시지를 읽는다
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - name: 사람 이름 검사
+        env:
+          BLOCKED_NAMES: ${{ secrets.BLOCKED_NAMES }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git log --format='%H%x00%B%x01' "$BASE_SHA..$HEAD_SHA" > "$RUNNER_TEMP/commits.txt"
+          COMMITS_FILE="$RUNNER_TEMP/commits.txt" node .github/scripts/public-names.mjs

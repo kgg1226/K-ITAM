@@ -5,13 +5,15 @@ import { slots } from '@/modules'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { sortFields, type FieldSpec } from '@/core/domain/auth/visibility'
 import {
-  canAssignNotification, canEditCompany, canManagePermissions, canOpenAdminSettings, canReadChangeLog, canReadCompany, canSeePeriodicChecks, isSuperadmin,
+  canAssignNotification, canEditCompany, canManagePermissions, canOpenAdminSettings, canReadChangeLog, canReadCompany, canSeeLoginLog, canSeePeriodicChecks, isSuperadmin,
   canReadNotifySettings,
 } from '@/core/domain/auth/policy'
 import type { NavIcon, NavMatch } from '@/core/domain/nav'
 import { SEARCH_LIMIT, normalizeSearch } from '@/core/domain/search'
 import { errFields, log } from '@/core/infra/log'
 import { Invalid } from '@/core/domain/errors'
+import { isFeatureOn, type FeatureId } from '@/core/domain/features'
+import { CHECK_FEATURE, CHECK_TASKS } from '@/core/domain/periodic-check'
 
 export type NavItem = {
   label: string
@@ -44,6 +46,11 @@ export type NavItem = {
    * 그 화면이 정한다 — 메뉴를 못 봐도 화면에 들어올 수 있으면(자기 자산 신고) 경로는 보여야 한다.
    */
   pages?: readonly { href: string; label: string }[]
+  /**
+   * 이 줄이 속한 **기능**(03-flows 37, 04-architecture `feature`). 비우면 모듈의 `slot.feature`, core 의 줄은 기본 묶음이다.
+   * 꺼진 기능의 줄은 모음 함수가 뺀다
+   */
+  feature?: FeatureId
 }
 
 /**
@@ -56,11 +63,26 @@ export type Job = {
   /** 5칸 cron. 한국 시각으로 읽는다. */
   cron: string
   run: () => Promise<unknown>
+  /**
+   * **보관 기간 정리 작업**(05-operations "보관 기간 정리 작업" 표). 기능이 꺼져 있어도 돈다(03-decisions 13-345) — 꺼진 동안
+   * 보관 기간을 넘긴 데이터가 남지 않게. `tests/arch/jobs.test.ts` 가 그 표와 맞댄다
+   */
+  purge?: true
+  /**
+   * 이 줄이 속한 **기능**(03-flows 37, 04-architecture `feature`). 비우면 모듈의 `slot.feature`, core 의 줄은 기본 묶음이다.
+   * 꺼진 기능의 줄은 모음 함수가 뺀다
+   */
+  feature?: FeatureId
 }
 
 export type Slot = {
   id: string
   layer: 0 | 1 | 2 | 3
+  /**
+   * 이 모듈의 등록이 속한 **기능**(03-flows 37, 03-decisions 13-339 · 13-341 · 리뷰 R-287, 04-architecture `feature`).
+   * 메뉴 · 작업 · 조각 · 자산 동작 · 설정 검색 · 전체 검색 줄의 기본값이고, 줄마다 `feature` 로 바꿀 수 있다
+   */
+  feature: FeatureId
   /** 화면이 여러 개인 모듈은 여기에 여러 줄을 적는다. */
   navs?: NavItem[]
   /** 날마다 도는 일이 있는 모듈은 여기에 적는다. */
@@ -144,6 +166,11 @@ export type SearchSource = {
    * 검색어이고 `limit` 건까지 돌려준다. **검색어를 로그에 남기지 않는다**(절대 규칙 9 — 이름이 들어갈 수 있다).
    */
   load: (ctx: Ctx, q: string, limit: number) => Promise<SearchHit[]>
+  /**
+   * 이 줄이 속한 **기능**(03-flows 37, 04-architecture `feature`). 비우면 모듈의 `slot.feature`, core 의 줄은 기본 묶음이다.
+   * 꺼진 기능의 줄은 모음 함수가 뺀다
+   */
+  feature?: FeatureId
 }
 
 export type SearchGroup = { kind: SearchKind; label: string; hits: SearchHit[] }
@@ -209,6 +236,11 @@ export type Panel = {
    * 조각 → service → db 로 끌려 들어가 DB 없는 아키텍처 검사가 깨진다. 스케줄 작업과 같은 방식이다.
    */
   load: () => Promise<{ default: PanelRender }>
+  /**
+   * 이 줄이 속한 **기능**(03-flows 37, 04-architecture `feature`). 비우면 모듈의 `slot.feature`, core 의 줄은 기본 묶음이다.
+   * 꺼진 기능의 줄은 모음 함수가 뺀다
+   */
+  feature?: FeatureId
 }
 
 export type SettingItem = {
@@ -221,6 +253,11 @@ export type SettingItem = {
   /** 이름 말고도 찾힐 말(예: "Slack" 과 "슬랙") */
   keywords: string[]
   can?: (ctx: Ctx) => boolean
+  /**
+   * 이 줄이 속한 **기능**(03-flows 37, 04-architecture `feature`). 비우면 모듈의 `slot.feature`, core 의 줄은 기본 묶음이다.
+   * 꺼진 기능의 줄은 모음 함수가 뺀다
+   */
+  feature?: FeatureId
 }
 
 /** 관리 책임자가 맡은 객체 하나(04-architecture). */
@@ -255,6 +292,11 @@ export type AssetAction = {
   order: number
   /** `policy.ts` 의 함수와 자산 상태로 보일지를 가린다. */
   can: (ctx: Ctx, asset: AssetBrief) => boolean
+  /**
+   * 이 줄이 속한 **기능**(03-flows 37, 04-architecture `feature`). 비우면 모듈의 `slot.feature`, core 의 줄은 기본 묶음이다.
+   * 꺼진 기능의 줄은 모음 함수가 뺀다
+   */
+  feature?: FeatureId
 }
 
 /**
@@ -263,6 +305,8 @@ export type AssetAction = {
  */
 const coreNavs: NavItem[] = [
   { label: '변경 이력', href: '/settings/changes', order: 95, can: canReadChangeLog, icon: 'history' },
+  // 개인정보 접속기록(screens "개인정보 접속기록", 03-flows 36 · 13-289 · 리뷰 R-243) — 기록 묶음, 로그인 이력(96) 바로 뒤
+  { label: '개인정보 접속기록', href: '/settings/pi-access', order: 96.2, can: canSeeLoginLog, icon: 'history' },
   // 정기 점검(screens "정기 점검", 03-decisions 13-249 · 리뷰 R-188) — 기록 묶음의 넷째 탭. 볼 줄이 하나도 없으면 탭이 없다
   { label: '정기 점검', href: '/settings/checks', order: 98, can: canSeePeriodicChecks, icon: 'history' },
   // 100 이상은 사이드바가 아니라 프로필 메뉴에 든다. 화면 테마는 개인 설정이라 누구나 연다.
@@ -271,6 +315,8 @@ const coreNavs: NavItem[] = [
   // 보낼 뿐이라 탭 줄에는 그리지 않는다. 접속 보안(110.3)은 ip-guard 가 group 으로 끼운다(rulebook 04-ui).
   { label: '관리자 설정', href: '/settings/admin', order: 110, can: canOpenAdminSettings, icon: 'settings' },
   { label: '회사 정보', href: '/settings/admin/company', order: 110.1, group: '/settings/admin', can: canReadCompany, edit: canEditCompany },
+  // 기능(screens "관리자 설정", 03-decisions 13-341 ① ⑤ · 리뷰 R-287) — 회사 정보 다음, 최고 관리자만(권한 항목 없음)
+  { label: '기능', href: '/settings/admin/features', order: 110.15, group: '/settings/admin', can: isSuperadmin },
   { label: '알림 · 메신저', href: '/settings/admin/notify', order: 110.2, group: '/settings/admin', can: canReadNotifySettings, edit: canAssignNotification },
   // 최고 관리자 설정(screens.md, 03-flows 22) — 권한 관리 한 흐름이라 탭으로 묶는다. 최고 관리자만 본다.
   // 정보 공개 범위 탭은 그 화면을 만드는 U-4 가 더한다 — 열 수 없는 탭은 올리지 않는다(05-questions U1-C3).
@@ -288,16 +334,29 @@ const corePages: { label: string; href: string }[] = [
   { label: '비밀번호 변경', href: '/password' },
 ]
 
+/** 모듈의 줄에 기능을 채운다 — 줄에 적은 것이 먼저, 없으면 모듈의 것. core 의 줄은 비워 둔다(기본 묶음) */
+function stamped<T extends { feature?: FeatureId }>(s: Pick<Slot, 'feature'>, items: readonly T[] | undefined): T[] {
+  return (items ?? []).map((x) => ({ ...x, feature: x.feature ?? s.feature }))
+}
+
+/** 이 사람의 요청에서 그 줄의 기능이 켜져 있는가. 기능이 없는 줄(core)은 기본 묶음이라 늘 켜짐 */
+const featureOn = (ctx: Ctx) => (x: { feature?: FeatureId }) => !x.feature || isFeatureOn(ctx.features, x.feature)
+
 /**
  * 사이드바에 올릴 메뉴. **열 수 없는 화면은 올리지 않는다** —
  * 누르면 404 가 나는 줄을 보여 주면 쓸 수 없는 메뉴를 찾아다니게 된다.
  */
 export function allNavs(): NavItem[] {
-  return [...coreNavs, ...slots.flatMap((s) => s.navs ?? [])]
+  return [...coreNavs, ...slots.flatMap((s) => stamped(s, s.navs))]
+}
+
+/** 켠 기능의 메뉴만(03-flows 37) — 꺼진 기능의 메뉴는 사이드바 · 탭 · 지금 위치 어디에도 없다 */
+function navsOn(ctx: Ctx): NavItem[] {
+  return allNavs().filter(featureOn(ctx))
 }
 
 export function navItems(ctx: Ctx): NavItem[] {
-  return allNavs()
+  return navsOn(ctx)
     // `group` 이 있는 것은 탭이다. 사이드바에 올리면 같은 줄이 두 번 보인다.
     .filter((n) => !n.group)
     .filter((n) => !n.can || n.can(ctx))
@@ -406,7 +465,7 @@ export function profileMenuOf(ctx: Ctx): NavLink[] {
  * 프로필 메뉴) 메뉴 이름부터 적는다.
  */
 export function navMatches(ctx: Ctx): NavMatch[] {
-  const all = allNavs()
+  const all = navsOn(ctx)
   const visible = all.filter((n) => !n.can || n.can(ctx))
   const byHref = new Map(all.filter((n) => !n.group).map((n) => [n.href, n]))
   const top = navItems(ctx)
@@ -445,7 +504,7 @@ export function navMatches(ctx: Ctx): NavMatch[] {
  * 둘 다 받는다. 화면이 자기 경로만 알고 부를 수 있어야 한다.
  */
 export function tabsOf(ctx: Ctx, href: string): NavItem[] {
-  const all = allNavs()
+  const all = navsOn(ctx)
   const self = all.find((n) => n.href === href)
   // 묶음 메뉴의 화면이면 그 번호대의 볼 수 있는 메뉴가 탭이다(rulebook 04-ui "묶음 메뉴")
   const band = self && !self.group ? navGroupOf(self.order) : null
@@ -495,6 +554,7 @@ const coreJobs: Job[] = [
   },
   {
     name: 'endpoint-run-cleanup',
+    purge: true,
     // 매일 02:00 — 수집 실행 기록 1년(05-operations "보관 기간 정리 작업"). core 의 표라 core 가 지운다
     cron: '0 2 * * *',
     run: async () => (await import('@/core/app/endpoint')).purgeEndpointRuns(),
@@ -513,6 +573,7 @@ const coreJobs: Job[] = [
   },
   {
     name: 'cloud-run-cleanup',
+    purge: true,
     // 매일 02:00 — 대조 실행 기록 1년(05-operations "보관 기간 정리 작업"). core 의 표라 core 가 지운다
     cron: '0 2 * * *',
     run: async () => (await import('@/core/app/cloud')).purgeCloudRuns(),
@@ -531,13 +592,22 @@ const coreJobs: Job[] = [
   },
   {
     name: 'notification-cleanup',
+    purge: true,
     // 매일 02:00 — notification_log 1년(05-operations "보관 기간 정리 작업"). 이 표는 core 의 것이라
     // 모듈이 지울 수 없다. 다른 표의 정리는 각자 주인 모듈의 slot.ts 에 있다.
     cron: '0 2 * * *',
     run: async () => (await import('@/core/app/notify')).purgeNotifications(),
   },
   {
+    name: 'pi-access-cleanup',
+    purge: true,
+    // 매일 02:00 — 개인정보 접속기록 1년(05-operations "보관 기간 정리 작업", 13-289 ④ · 리뷰 R-243). core 의 표라 core 가 지운다
+    cron: '0 2 * * *',
+    run: async () => (await import('@/core/app/record/pi-access')).purgePiAccess(),
+  },
+  {
     name: 'change-log-cleanup',
+    purge: true,
     // 매일 02:00 — change_log 3년, 정리 기록(*_PURGE)은 남긴다(05-operations "보관 기간 정리 작업",
     // 03-decisions 5-4 (다)). 이 표도 core 의 것이다.
     cron: '0 2 * * *',
@@ -545,6 +615,7 @@ const coreJobs: Job[] = [
   },
   {
     name: 'session-cleanup',
+    purge: true,
     // 매일 02:00 — 만료가 지난 세션 줄(03-decisions 13-275 ①, 리뷰 R-225). 세션 표는 Better Auth(core)의 것이다.
     cron: '0 2 * * *',
     run: async () => (await import('@/core/app/access/session')).runSessionCleanup(),
@@ -556,7 +627,7 @@ const coreJobs: Job[] = [
  * `tests/arch/jobs.test.ts` 가 그 표와 이 목록을 맞댄다(리뷰 01 R-14).
  */
 export function allJobs(): Job[] {
-  return [...coreJobs, ...slots.flatMap((s) => s.jobs ?? [])]
+  return [...coreJobs, ...slots.flatMap((s) => stamped(s, s.jobs))]
 }
 
 export function layerOf(id: string): number | null {
@@ -572,7 +643,8 @@ export async function searchOf(ctx: Ctx, raw: string | null | undefined): Promis
   const q = normalizeSearch(raw)
   if (!q) return []
   const sources = slots
-    .flatMap((s) => s.search ?? [])
+    .flatMap((s) => stamped(s, s.search))
+    .filter(featureOn(ctx))
     .filter((x) => !x.can || x.can(ctx))
     .sort((a, b) => a.order - b.order)
   const groups = await Promise.all(sources.map(async (s): Promise<SearchGroup | null> => {
@@ -653,7 +725,8 @@ const corePanels: Panel[] = [
 ]
 
 export function panelsOf(ctx: Ctx, place: PanelPlace): Panel[] {
-  return [...slots.flatMap((s) => s.panels ?? []), ...corePanels]
+  return [...slots.flatMap((s) => stamped(s, s.panels)), ...corePanels]
+    .filter(featureOn(ctx))
     .filter((p) => p.place === place && (!p.can || p.can(ctx)))
     .sort((a, b) => a.order - b.order)
 }
@@ -690,7 +763,8 @@ const rankOf = (path: string) => {
  * 드러나지 않는다. `can` 은 화면으로 나가지 않는다.
  */
 export function settingsOf(ctx: Ctx): Omit<SettingItem, 'can'>[] {
-  return [...coreSettings, ...slots.flatMap((s) => s.settings ?? [])]
+  return [...coreSettings, ...slots.flatMap((s) => stamped(s, s.settings))]
+    .filter(featureOn(ctx))
     .filter((i) => !i.can || i.can(ctx))
     .map(({ label, path, description, href, keywords }) => ({ label, path, description, href, keywords }))
     .map((item, at) => ({ item, at }))
@@ -711,7 +785,7 @@ export async function managedByOf(ctx: Ctx, personIds: string[]): Promise<Map<st
   const out = new Map<string, ManagedItem[]>()
   const want = [...new Set(personIds)]
   if (want.length === 0) return out
-  const loaders = slots.flatMap((s) => (s.managedBy ? [s.managedBy] : []))
+  const loaders = slots.filter(featureOn(ctx)).flatMap((s) => (s.managedBy ? [s.managedBy] : []))
   for (const part of await Promise.all(loaders.map((l) => l(ctx, want)))) {
     for (const [pid, items] of part) out.set(pid, [...(out.get(pid) ?? []), ...items])
   }
@@ -727,9 +801,9 @@ export async function assetDaysOf(ctx: Ctx, assetId: string): Promise<AssetDay[]
 }
 
 /** `assetDaysOf` 의 몸통 — 등록을 받아 시험이 가짜 등록으로도 돌린다 */
-export async function assetDaysFrom(all: readonly Pick<Slot, 'id' | 'assetDays'>[], ctx: Ctx, assetId: string): Promise<AssetDay[]> {
+export async function assetDaysFrom(all: readonly (Pick<Slot, 'id' | 'assetDays'> & { feature?: FeatureId })[], ctx: Ctx, assetId: string): Promise<AssetDay[]> {
   const parts = await Promise.all(all.map(async (s) => {
-    if (!s.assetDays) return []
+    if (!s.assetDays || !featureOn(ctx)(s)) return []
     try {
       return await s.assetDays(ctx, assetId)
     } catch (err) {
@@ -743,8 +817,28 @@ export async function assetDaysFrom(all: readonly Pick<Slot, 'id' | 'assetDays'>
 /** 이 자산 상세에 보일 동작. 화면은 core 만 부르고 상대 모듈을 모른다. */
 export function assetActionsOf(ctx: Ctx, asset: AssetBrief): { label: string; href: string }[] {
   return slots
-    .flatMap((s) => s.assetActions ?? [])
+    .flatMap((s) => stamped(s, s.assetActions))
+    .filter(featureOn(ctx))
     .filter((a) => a.can(ctx, asset))
     .sort((a, b) => a.order - b.order)
     .map((a) => ({ label: a.label, href: a.href(asset.id) }))
+}
+
+/** 기능을 끌 때 사라지는 것의 수(03-decisions 13-341 ② — 확인 창의 숫자 줄) */
+export type FeatureFootprint = { menus: number; tabs: number; checks: number; assetParts: number; cards: number }
+
+/**
+ * 그 기능에 붙은 등록 수 — 메뉴(사이드바 · 프로필) · 탭 · 정기 점검 줄 · 자산 상세 구획(조각 · 라이프사이클 날) · 대시보드 카드(조각).
+ * 사람의 권한과 관계없이 등록 그대로 센다 — 설치처 전체에 걸리는 설정이라서다
+ */
+export function featureFootprint(id: FeatureId): FeatureFootprint {
+  const navs = allNavs().filter((n) => n.feature === id)
+  const panels = slots.flatMap((s) => stamped(s, s.panels)).filter((p) => p.feature === id)
+  return {
+    menus: navs.filter((n) => !n.group).length,
+    tabs: navs.filter((n) => n.group).length,
+    checks: CHECK_TASKS.filter((t) => CHECK_FEATURE[t] === id).length,
+    assetParts: panels.filter((p) => p.place === 'asset.detail').length + slots.filter((s) => s.assetDays && s.feature === id).length,
+    cards: panels.filter((p) => p.place.startsWith('dashboard.')).length,
+  }
 }

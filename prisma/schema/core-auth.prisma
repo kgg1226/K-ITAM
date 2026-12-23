@@ -258,6 +258,42 @@ enum AccessReviewResult {
 }
 
 /// 로그 점검 결과 — 이상 없음 · 이상 있음
+/// 개인정보 접속기록(02-data-model `pi_access_log`, 03-flows 36, 03-decisions 13-289 · 리뷰 R-243). core 의 기록 표 —
+/// 앱 역할은 INSERT · SELECT 만(13-268), 보관 1년(정리 함수 ledger_purge_log).
+model PiAccessLog {
+  id          String          @id @default(uuid()) @db.Uuid
+  at          DateTime        @default(now())
+  /// 접속자 — 외래 키를 걸지 않는다(log_review.reviewedBy 와 같다)
+  userId      String          @map("user_id")
+  kind        PiAccessKind
+  /// 상세 열람의 대상 사람 — 외래 키를 걸지 않는다
+  personId    String?         @map("person_id") @db.Uuid
+  /// 목록이면 필터 범위 글, 내보내기면 대상 글. 이름 · 이메일을 넣지 않는다
+  scope       String?         @db.VarChar(200)
+  reason      PiExportReason?
+  /// 500자까지. OTHER 이면 비울 수 없다(service 가 막는다)
+  memo        String?         @db.VarChar(500)
+  /// 내보내기의 EXPORT_GENERATED 줄 id(같은 트랜잭션)
+  changeLogId String?         @map("change_log_id") @db.Uuid
+
+  @@index([at])
+  @@index([userId, kind, at])
+  @@map("pi_access_log")
+}
+
+enum PiAccessKind {
+  PEOPLE_LIST
+  PERSON_DETAIL
+  EXPORT
+}
+
+enum PiExportReason {
+  AUDIT
+  HR
+  ASSET_AUDIT
+  OTHER
+}
+
 enum LogReviewResult {
   OK
   ISSUE

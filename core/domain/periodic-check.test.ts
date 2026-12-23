@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  CHECK_TASKS, checkCycleOf, checkMemoError, checkTarget, currentPeriod, isStoredCheckTask, periodDeadline, periodLabel, previousPeriod,
+  CHECK_TASKS, checkCycleOf, checkMemoError, checkTarget, checkTargetSince, currentPeriod, isStoredCheckTask, periodDeadline, periodLabel, previousPeriod,
 } from './periodic-check'
 import { CHANGE_ENUM_WORDS } from './change-words'
 import { common } from '@/core/locales/ko'
@@ -95,5 +95,21 @@ describe('정기 점검 — 대상 기간 · 기한(03-flows 26)', () => {
     expect(checkMemoError('ISSUE', '   ')).toBe('required')
     expect(checkMemoError('ISSUE', '조치함')).toBeNull()
     expect(checkMemoError('OK', 'a'.repeat(501))).toBe('tooLong')
+  })
+})
+
+describe('기능을 다시 켠 뒤의 줄(03-flows 37 "켜기" · 리뷰 R-287)', () => {
+  const none = new Set<string>()
+  it('켠 기록이 없으면 그대로', () => {
+    expect(checkTargetSince('YEARLY', '2026-03-01', none, null)).toEqual(checkTarget('YEARLY', '2026-03-01', none))
+  })
+  it('연 1회 — 지난해가 꺼진 동안 끝났으면 올해로 넘어가고 기한 지남이 아니다', () => {
+    expect(checkTargetSince('YEARLY', '2026-03-01', none, '2026-02-10')).toMatchObject({ period: '2026', overdue: false })
+    // 지난해 안에 켰으면 지난해를 묻는다
+    expect(checkTargetSince('YEARLY', '2026-03-01', none, '2025-06-01')).toMatchObject({ period: '2025', overdue: true })
+  })
+  it('매월 — 지난달이 꺼진 동안 끝났으면 줄이 없다, 다음 달부터 생긴다', () => {
+    expect(checkTargetSince('MONTHLY', '2026-03-05', none, '2026-03-02')).toBeNull()
+    expect(checkTargetSince('MONTHLY', '2026-04-05', none, '2026-03-02')).toMatchObject({ period: '2026-03' })
   })
 })

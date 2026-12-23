@@ -176,6 +176,7 @@ client_max_body_size 11m;                        # 첨부 10MB(03-flows 16) + �
 | PC 보안 상태 수집 | `endpoint-collect` | 매일 06:00 | 이전 수집분 유지. 실패는 `endpoint_collect_run` 에 까닭 코드로 남기고 운영 경보(알림 발송 Slack, 종류 · 날짜만 — 개인정보 없음). 설정 › 외부 연동 줄이 "수집 실패 · n일", 2일 넘으면 주황 · 오늘 할 일 원. 공급자(`ENDPOINT_PROVIDER`)가 없으면 아무것도 하지 않는다(2026-12-20, 03-decisions 13-278 · 리뷰 R-231) |
 | 도메인 · 인증서 만료 확인 | `domain-check` | 매일 06:30 | 마지막으로 읽은 날짜 유지. 자산마다 실패 첫날을 `domain_check` 에 사유 코드로 남기고, 사흘 이상이면 상세 "확인 실패 · n일" · 오늘 할 일 "자동 확인 실패 n건"(2026-12-20, 03-decisions 13-283 · 리뷰 R-237). 운영 경보는 보내지 않는다 — 실패는 자산 하나의 일이다 |
 | 클라우드 목록 대조 | `cloud-sync` | 매일 06:00 | 이전 목록 · "목록에 없음" 표시 유지. 실패는 `cloud_sync_run` 에 까닭 코드로 남기고 운영 경보(알림 발송 Slack, 공급자 · 까닭 · 날짜만). 설정 › 외부 연동 줄이 "대조 실패 · n일", 2일 넘으면 주황 · 최고 관리자 오늘 할 일 원. 공급자(`CLOUD_PROVIDER`)가 없으면 아무것도 하지 않는다(2026-12-20, 03-decisions 13-280 · 리뷰 R-233) |
+| 클라우드 사용료 수집 · 반영 | `cloud-bill` | 매일 05:20 | 이전 금액 유지(지난 달 값 · 계약 달별 금액 모두 그대로). 실패는 `cloud_sync_run`(kind `BILL`)에 까닭 코드로 남기고 운영 경보(공급자 · 까닭 · 날짜만). 지난달 확정분을 읽지 못한 계정만 계약 상세에 주황 "수집 실패". 수집이 실패해도 이미 받은 확정 금액으로 반영은 돈다. 공급자(`CLOUD_PROVIDER`)가 없으면 아무것도 하지 않는다(2026-12-23, 03-flows 38 · 03-decisions 13-342 · 리뷰 R-288) |
 | 업데이트 확인 | `release-check` | 매일 08:30 | 이전 목록 유지. 실패 첫 시각을 `release_check.failSince` 에 남기고 관리자 설정 머리 "확인 실패 · n일"(2일 넘으면 주황). 경보는 보내지 않는다 — 앱 동작과 무관하다. `UPDATE_CHECK=off` 면 아무것도 하지 않는다(2026-12-22, 03-decisions 13-315 ④ · 리뷰 R-267 — 아래 "버전 내기와 업데이트 확인") |
 | DB 덤프와 업로드 | backup 컨테이너 `backup.sh` | 매일 04:00 | **즉시 알림. 재시도 없음** |
 | 백업 검증 | backup 컨테이너 `verify.sh` | 매일 05:00 | 즉시 알림 |
@@ -206,6 +207,7 @@ IP 유예 만료는 이 표에 없다. 아래 "어디서 도나"를 본다.
 |---|---|---|
 | `asset_event` 3년 경과 | `asset-event-cleanup` | 삭제. `change_log` 에 `ASSET_EVENT_PURGE` — 지운 건수와 기준일 |
 | `login_log` 1년 경과 | `login-log-cleanup` | 삭제. `change_log` 에 `LOGIN_LOG_PURGE` — 지운 건수와 기준일 |
+| `pi_access_log` 1년 경과 | `pi-access-cleanup` | 삭제. `change_log` 에 `PI_ACCESS_PURGE` — 지운 건수와 기준일(03-decisions 13-289 ④, 리뷰 R-243). core 의 표라 core 가 지운다 |
 | `access_location` 1년 경과 | `access-location-cleanup` | 삭제. 기능이 꺼져 있어도 돈다. `change_log` 에 `ACCESS_LOCATION_PURGE` — 지운 건수와 기준일(03-decisions 13-257 ⑥, 리뷰 R-195) |
 | `endpoint_collect_run` 1년 경과 | `endpoint-run-cleanup` | 삭제. 하루 한 줄의 실행 기록이라 지운 사실은 남기지 않는다(개인정보가 없다 — 건수 · 까닭 코드뿐, 13-278) |
 | `cloud_sync_run` 1년 경과 | `cloud-run-cleanup` | 삭제. 하루 한 줄의 실행 기록이라 지운 사실은 남기지 않는다(건수 · 까닭 코드뿐, 13-280). `cloud_resource` · `cloud_missing` 은 매일 대조가 바꿔 쓴다 |
@@ -220,11 +222,13 @@ IP 유예 만료는 이 표에 없다. 아래 "어디서 도나"를 본다.
 | 해제된 `block` 해제 뒤 1년 경과 | `block-cleanup` | 삭제. 해제되지 않은 차단 · 영구 차단은 남긴다. 해제 · 영구 전환 기록은 `change_log`(`BLOCK_RELEASE` · `BLOCK_PERMANENT`, 3년)에 따로 있다. `change_log` 에 `BLOCK_PURGE`(13-275 ③) |
 | `person.retainUntil` 경과 | `person-retention-remind` | **삭제하지 않고 담당자에게 알림.** 확인 후 수동 파기하며 `person_disposal` 에 기록. 파기는 이름 · 이메일을 가리고 행은 남긴다(03-flows 18) |
 
-**작업은 표의 주인이 가진다.** 한 작업에 모으지 않는다 — `asset_event` 는 lifecycle, `login_log` · `access_location` · `device_cookie` · `block` 은 ip-guard, `import_*` 는 integrity, 월간 내보내기는 evidence, 의견은 feedback, `person` 은 directory 가 자기 `service.ts` 에 두고 자기 `slot.ts` 에 등록한다. `notification_log` 는 core 의 표라(모듈은 `notify()` 로만 쓴다) `core/app/notify` 가 지우고 `coreJobs` 에 등록한다. `session` 은 Better Auth(core)의 표라 `core/app/access/session.ts` 가 지우고 `coreJobs` 에 등록한다(R-225). `change_log` 도 core 의 표라 `core/app/record` 가 지운다. 한 곳에 모으면 그 한 곳이 모든 모듈의 표를 직접 만지게 되어 층 규칙이 깨진다.
+**기능이 꺼져 있어도 이 표의 작업은 돈다**(03-decisions 13-345). 기능 켜고 끄기(03-flows 37)는 꺼진 기능의 예약 작업을 건너뛰지만, 보관 기간을 넘긴 개인정보 · 기록이 남지 않도록 이 표에 이름이 있는 작업만 예외로 둔다.
+
+**작업은 표의 주인이 가진다.** 한 작업에 모으지 않는다 — `asset_event` 는 lifecycle, `login_log` · `access_location` · `device_cookie` · `block` 은 ip-guard, `import_*` 는 integrity, 월간 내보내기는 evidence, 의견은 feedback, `person` 은 directory 가 자기 `service.ts` 에 두고 자기 `slot.ts` 에 등록한다. `notification_log` 는 core 의 표라(모듈은 `notify()` 로만 쓴다) `core/app/notify` 가 지우고 `coreJobs` 에 등록한다. `session` 은 Better Auth(core)의 표라 `core/app/access/session.ts` 가 지우고 `coreJobs` 에 등록한다(R-225). `change_log` · `pi_access_log` 도 core 의 표라 `core/app/record` 가 지운다. 한 곳에 모으면 그 한 곳이 모든 모듈의 표를 직접 만지게 되어 층 규칙이 깨진다.
 
 **"N년 경과" 의 기준은 한국 날짜다.** 오늘(한국 날짜)에서 N년 전 같은 날의 00:00(KST)보다 이른 행을 지운다. 그날 몇 번을 돌려도 기준이 같아 두 번째 실행은 지울 것이 없다. 2월 29일의 N년 전은 2월 28일로 당긴다 — 덜 지우는 쪽이다. 계산은 `core/domain/day.ts` 의 `shiftDayYears` · `kstDayStart` 한 곳에서 한다.
 
-**로그 표 다섯(`asset_event` · `login_log` · `access_location` · `notification_log` · `change_log`)은 행마다가 아니라 한 번에 지우고, 지운 사실을 `change_log` 에 한 줄 남긴다**(수행자 없음, `source = system`). 지울 것이 없으면 남기지 않는다. `login_log.attemptedId` 와 알림 본문에는 이름·이메일이 들어 있을 수 있다 — 지운 기록이 없으면 파기했다는 것을 보일 수 없다(CSV 원본과 같은 이유, 03-flows 14).
+**로그 표 여섯(`asset_event` · `login_log` · `access_location` · `notification_log` · `change_log` · `pi_access_log`)은 행마다가 아니라 한 번에 지우고, 지운 사실을 `change_log` 에 한 줄 남긴다**(수행자 없음, `source = system`). 지울 것이 없으면 남기지 않는다. `login_log.attemptedId` 와 알림 본문에는 이름·이메일이 들어 있을 수 있다 — 지운 기록이 없으면 파기했다는 것을 보일 수 없다(CSV 원본과 같은 이유, 03-flows 14).
 
 **`person.retainUntil` 알림.** `retainUntil` 이 오늘(한국 날짜)보다 이르고 `person_disposal` 에 파기 기록이 없는 사람을 센다(`retainUntil` 은 퇴사 처리할 때만 채워진다). 하루에 한 통, **인원수만** 적는다 — 알림 본문은 1년 남으므로 파기할 사람의 이름을 거기에 다시 남기지 않는다. 파기 기록이 생길 때까지 매일 알린다.
 
@@ -263,6 +267,7 @@ SELECT pg_try_advisory_xact_lock(hashtext('job:<작업 이름>'));
 | `user` name · email | 로그인 계정 | 관리자 생성 | 로그인 · 권한 | 지우지 않음(퇴사자 로그인 이력이 남아야 함) | 로그인 막음 · 세션 끊기, 사람 파기 때 가림 |
 | `session` ipAddress · userAgent | 로그인 세션 | 로그인 때 자동 | 유휴 30분 · 최대 8시간 세션 | 만료까지 | 로그아웃 · 잠금 · 회수 때, 만료 뒤 `session-cleanup` |
 | `login_log` attemptedId · ip · userAgent | 로그인 이력 | 로그인 시도마다 | 접속 기록 | 1년 | `login-log-cleanup` |
+| `pi_access_log` 대상 사람 · 범위 · 사유 | 개인정보 접속기록 | 임직원 목록 · 상세 열람, 가림 끈 내보내기 | 접속 기록(13-289) | 1년 | `pi-access-cleanup` |
 | `access_location` ip · 나라 · 도시 | 접속 위치 | 로그인 성공마다(켰을 때) | 근무지 밖 접속 확인 | 1년 | `access-location-cleanup` |
 | `device_cookie` label · lastSeenAt | 신뢰된 기기(브라우저 · OS 이름) | 로그인 성공 때 | 새 기기 알림 | 마지막 사용 1년 + 하루 | `device-cookie-cleanup` |
 | `block` ip · userId | 자동 차단 | 실패 누적 때 | 무차별 대입 방어 | 해제 뒤 1년(해제 전 · 영구는 남김) | `block-cleanup` |
@@ -476,7 +481,7 @@ K-ITAM 자신의 npm 라이브러리 · 컨테이너 이미지 · CI 작업 판�
 | 보안 업데이트 PR | 저장소 설정의 Dependabot alerts · security updates 가 켜져 있으면, 공지된 취약점의 고친 판이 나오는 대로 주기를 기다리지 않고 PR 이 열린다. **운영자 할 일** — 저장소 Settings › Code security 에서 두 가지를 켠다(저장소 관리자만 할 수 있다) |
 | CI 기준 | test 작업이 `npm ci` 바로 뒤 `npm audit --omit=dev --audit-level=critical` 을 돌린다 — **운영에 들어가는 라이브러리에 치명 취약점이 있으면 실패**해 병합을 막는다. 개발 도구의 취약점 · 높음 이하는 실패시키지 않고 경고 한 줄(`npm audit --audit-level=high`)만 남긴다 — 다음 판 올림 PR 이 고친다 |
 | 누가 병합 | 개발 예약이 검토한다 — CI 통과 · 충돌 없음 · 바뀐 판의 공지(변경 기록)에 깨지는 변경이 없으면 병합. 주 판 올림이나 CI 가 실패하는 판 올림은 그 PR 에 고칠 것을 적고, 고쳐야 할 코드가 크면 지적으로 옮긴다 |
-| 고정한 것 | CI 액션 목록은 `tests/arch/deploy.test.ts` 의 허용 목록과 06-tech-choices 가 함께 정한다 — 액션의 주 판 올림 PR 은 그 둘을 같은 PR 에서 고쳐야 통과한다. `Dockerfile` 의 `node:26-alpine` 처럼 부 판을 고정하지 않은 태그는 빌드할 때마다 최신이라 판 올림 PR 이 열리지 않는다 |
+| 고정한 것 | CI 액션 목록은 `tests/arch/deploy.test.ts` 의 허용 목록과 06-tech-choices 가 함께 정한다 — 허용 목록은 **이름만** 본다(판은 보지 않음). 그래서 액션의 판 올림 PR 은 그대로 통과하고, 새 액션만 막힌다. 스택 표에 판이 적힌 **PostgreSQL · TypeScript 의 주 판**은 `.github/dependabot.yml` 의 `ignore` 로 받지 않는다 — 데이터 폴더 형식 · 컴파일러가 바뀌는 스택 변경이라 따로 기획한다(부 · 수 판은 받음). `Dockerfile` 의 `node:26-alpine` 처럼 부 판을 고정하지 않은 태그는 빌드할 때마다 최신이라 판 올림 PR 이 열리지 않는다 |
 
 - 증적은 저장소 보안 탭의 경고 기록과 병합된 판 올림 PR 목록이다(isms-evidence-map 2.10.8). 앱 화면은 바뀌지 않는다(13-288 ④).
 - 판 올림 PR 은 사용자에게 보이는 변화가 없으면 업데이트 내역에 넣지 않는다. 보안 업데이트 PR 이 운영 의존을 고쳤으면 다음 버전 업데이트 내역 "오류 수정" 에 한 줄로 모으고 보안 표시를 붙인다(위 "버전 내기와 업데이트 확인").
@@ -664,6 +669,8 @@ Vercel 은 이 작업 환경의 DB 에 닿을 수 없으므로 관리형 DB 가 
 |---|---|---|---|---|---|---|
 | `LEDGER_HOST` | 필수 | 예 | — | 배포가 멈춘다. 접속 주소 · 인증서 이름 · 로그인 되돌림 주소가 모두 이 값이다 | 아니오 | 13-243 · 13-244 |
 | `BETTER_AUTH_SECRET` | 필수 | 예 | — | 앱이 뜨지 않는다 | 예 | 13-265 |
+| `DATA_ENCRYPTION_KEY` | 필수 | 예(배포가 채움) | base64 32바이트 | 첫 배포가 만든다(`ops/db-roles.sh`). 손으로 비우거나 바꾸면 저장한 클라우드 접근 키를 열지 못해 사용료 수집이 실패한다 — 바꿀 때는 `rotate-secret.sh data-key` | 예 | 13-342 ④ · 리뷰 R-288 |
+| `DATA_ENCRYPTION_KEY_PREVIOUS` | 필수 | 아니오 | — | 평소에는 비어 있다. `rotate-secret.sh data-key` 가 다시 잠그는 동안만 앞 키를 넣었다가 비운다 | 예 | 리뷰 R-288 |
 | `POSTGRES_USER` · `POSTGRES_PASSWORD` · `POSTGRES_DB` | 필수 | 예 | `ledger` · — · `ledger` | DB 가 뜨지 않는다. 비밀번호는 영숫자만 | 비밀번호만 | 13-268 |
 | `DB_APP_USER` · `DB_APP_PASSWORD` · `DB_BACKUP_USER` · `DB_BACKUP_PASSWORD` | 필수 | 예(배포가 채움) | `ledger_app` · 영숫자 48자 · `ledger_backup` · 영숫자 48자 | 첫 배포가 채운다 | 비밀번호만 | 13-268 |
 | `ACME_DNS_PROVIDER` | 인증서 | 예 | — | acme 가 이유를 말하고 멈춘다(인증서 없음 → nginx 가 뜨지 않음). `route53` · `cloudflare` | 아니오 | 13-243 · 13-244 |
@@ -705,7 +712,7 @@ Vercel 은 이 작업 환경의 DB 에 닿을 수 없으므로 관리형 DB 가 
 | 역할 | `.env` 칸 | 쓰는 곳 | 권한 |
 |---|---|---|---|
 | 소유 | `POSTGRES_USER` · `POSTGRES_PASSWORD` | 마이그레이션(`deploy.sh` 2) · 배포 전 덤프 · 복구(`restore.sh`) · 역할 관리 | postgres 이미지의 초기 관리자. 늘 떠 있는 컨테이너는 쓰지 않는다 |
-| 앱 | `DB_APP_USER` · `DB_APP_PASSWORD` | app-blue · app-green | 일반 표 조회 · 쓰기 · 지우기. **기록 표 `asset_event` · `change_log` · `login_log` · `deploy_record`(13-304) · `os_update_record`(13-312) 는 INSERT · SELECT 만** — 보관 기간 정리는 정리 함수 `ledger_purge_log` 실행 권한으로만. `_prisma_migrations` 는 없음. superuser · DB 생성 · 역할 생성 없음 |
+| 앱 | `DB_APP_USER` · `DB_APP_PASSWORD` | app-blue · app-green | 일반 표 조회 · 쓰기 · 지우기. **기록 표 `asset_event` · `change_log` · `login_log` · `deploy_record`(13-304) · `os_update_record`(13-312) · `pi_access_log`(13-289) 는 INSERT · SELECT 만** — 보관 기간 정리는 정리 함수 `ledger_purge_log` 실행 권한으로만. `_prisma_migrations` 는 없음. superuser · DB 생성 · 역할 생성 없음 |
 | 백업 | `DB_BACKUP_USER` · `DB_BACKUP_PASSWORD` | backup(매일 덤프) | 읽기만(`pg_read_all_data` — 뒤에 생기는 표도 따로 권한 없이 읽는다) |
 
 정리 함수 `ledger_purge_log(표, 기준일)` 는 소유 역할이 만든 `SECURITY DEFINER` 함수다(마이그레이션 `20261219070000_log_purge_function`). 표 이름은 허용 목록 셋만 받고, 기준일보다 이른 줄만 지우며 `change_log` 의 `_PURGE` 줄은 남긴다. 기준일이 표의 보관 기간(로그인 이력 1년 · 자산 이력 · 변경 이력 3년)보다 최근이면 거절한다 — 앱 역할이 새어도 보관 기간 안의 기록은 지울 수 없다(보관 기간을 바꾸면 앱 상수와 함수를 함께 바꾸고, DB 시험이 둘을 맞댄다). `search_path` 를 함수 안에서 고정한다. 복구는 덤프의 권한을 되살리지 않고(`--no-acl`) 되살린 뒤 역할 권한을 다시 붙여 확인한다. 개발 · 시험 DB 는 소유 역할로 돌고, 역할 구성은 DB 시험 `tests/app/db-roles.db.test.ts` 가 같은 스크립트로 만들어 확인한다(ISMS-P 2.6.4 증적 — 역할별 권한 목록과 거절 시험).
@@ -738,6 +745,7 @@ bash ops/rotate-secret.sh db        [수행자]    # POSTGRES_PASSWORD(소유 �
 bash ops/rotate-secret.sh app-db    [수행자]    # DB_APP_PASSWORD(앱 역할)
 bash ops/rotate-secret.sh backup-db [수행자]    # DB_BACKUP_PASSWORD(백업 역할)
 bash ops/rotate-secret.sh auth      [수행자]    # BETTER_AUTH_SECRET
+bash ops/rotate-secret.sh data-key  [수행자]    # DATA_ENCRYPTION_KEY(저장한 클라우드 접근 키를 새 키로 다시 잠근다)
 ```
 
 | 값 | 쓰는 곳 | 바꾸면 생기는 일 | 바꾸는 법 |
@@ -746,6 +754,8 @@ bash ops/rotate-secret.sh auth      [수행자]    # BETTER_AUTH_SECRET
 | `DB_APP_PASSWORD` | 앱 역할 — app 의 DB 연결 | `.env` 만 바꾸면 접속이 끊긴다 | `rotate-secret.sh app-db` — 새 값 → 앱 역할 비밀번호 → `.env` → 요청을 받는 벌 다시 만듦 → 앱 헬스체크. 역할 변경과 재시작 사이 몇 초는 새 연결이 실패하므로 업무 시간 밖에 한다 |
 | `DB_BACKUP_PASSWORD` | 백업 역할 — backup 의 덤프 | `.env` 만 바꾸면 다음 백업이 실패한다 | `rotate-secret.sh backup-db` — 새 값 → 백업 역할 비밀번호 → `.env` → backup 다시 만듦 → backup 접속 확인 |
 | `BETTER_AUTH_SECRET` | 로그인 쿠키 서명 | **모든 사용자가 다시 로그인한다.** 이 값으로 암호화해 저장하는 데이터는 없다(2단계 인증 · OAuth 토큰 플러그인을 쓰지 않음) — 데이터는 그대로다(R-209 로컬 확인: 교체 전 쿠키의 세션이 없음으로 바뀜) | `rotate-secret.sh auth` — 새 값(base64 32바이트) → `.env` → app 다시 만듦 → 앱 헬스체크 |
+| `DATA_ENCRYPTION_KEY` | DB 에 넣는 비밀(클라우드 접근 키)의 AES-256-GCM 암호화(리뷰 R-288) | **`.env` 만 바꾸면 저장한 접근 키를 열지 못해** 다음 사용료 수집 · 목록 대조가 실패한다(키를 다시 넣으면 풀린다) | `rotate-secret.sh data-key` — 새 값(base64 32바이트) → 앞 값을 `DATA_ENCRYPTION_KEY_PREVIOUS` 에 → app 다시 만듦 → 앱 헬스체크 → 앱 안 `npm run secret:reseal`(앞 키로 열고 새 키로 잠금, 건수만 출력) → 앞 키 비움 → app 다시 만듦. 실패하면 두 값을 원래대로 되돌린다. 2026-12-23 로컬 Docker 실측(step-9 "만든 것과 실측" 10): 정상 16초, 실패 때 `.env` · 접근 키 모두 원래 키 그대로. 경보 "되돌렸지만 앱 확인이 실패한다" 인데 앱이 healthy 면 저장한 접근 키가 처음부터 지금 키로 열리지 않는 것이다(낡은 `.env` 사본 등) — 맞는 `.env` 사본으로 키를 되돌리거나, 외부 연동 "AWS 읽기 연결" 에서 접근 키를 다시 입력한다 |
+| 클라우드 접근 키(AWS 밖 설치처만, `.env` 가 아니라 DB 에 암호문) | 사용료 수집 · 목록 대조(13-342 ③) | 예전 키는 AWS 에서 비활성 · 삭제하기 전까지 살아 있다 | AWS 콘솔에서 같은 IAM 사용자에 새 키 → 관리자 설정 › 외부 연동 "AWS 읽기 연결" [변경](연결 확인 뒤 저장, 변경 사유) → 다음 날 외부 연동 줄 확인 → 예전 키 비활성 · 삭제(08-cloud "읽기 전용 IAM 사용자") |
 | `MESSENGER_WEBHOOK_URL`(옛 이름 `SLACK_WEBHOOK_URL`) | 운영 경보 · 중요 알림 5종 | 예전 주소는 메신저에서 폐기하기 전까지 살아 있다 | 메신저에서 새 웹훅(Slack 앱 설정 · Teams 워크플로 · Google Chat 스페이스 설정) → `.env` → app · backup 다시 만듦 → 예전 웹훅 폐기 |
 | `HEARTBEAT_URL` · `BACKUP_HEARTBEAT_URL` | backup 컨테이너의 감시 신호(13-287 · 리뷰 R-241, 감시 서비스를 쓰는 설치처만) | 예전 주소는 감시 서비스에서 폐기하기 전까지 살아 있다. 틀리면 신호가 닿지 않아 감시 서비스가 끊김으로 알린다 | 감시 서비스에서 새 신호 주소 → `.env` → backup 다시 만듦 → 감시 서비스에서 신호 도착 확인(가동 10분 안 · 백업 다음 날) → 예전 주소 폐기 |
 | `CF_DNS_API_TOKEN`(cloudflare 설치처) | 인증서 갱신(DNS-01) | 틀리면 다음 갱신(만료 30일 전)이 실패하고 경보 | 새 토큰(그 영역 DNS 편집만) → `.env` → acme 다시 만듦 → 예전 토큰 폐기 |

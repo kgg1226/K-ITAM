@@ -73,6 +73,20 @@ describe('버전 업데이트 설정 — .github/dependabot.yml(13-288 ①)', ()
   })
 })
 
+describe('스택 주 판 제외 — PostgreSQL · TypeScript', () => {
+  const found = blocks(existsSync(join(ROOT, CONFIG)) ? read(CONFIG) : '')
+  const majorIgnored = (eco: string, dep: string) =>
+    new RegExp(`-\\s*dependency-name:\\s*${dep}\\s*\\n\\s*update-types:\\s*\\[\\s*version-update:semver-major\\s*\\]`).test(found.get(eco) ?? '')
+
+  it.each([['docker', 'postgres'], ['docker-compose', 'postgres'], ['npm', 'typescript']])('%s 의 %s 주 판만 제외한다', (eco, dep) => {
+    expect(majorIgnored(eco, dep), `${eco} 블록에 ${dep} 주 판 제외가 없다`).toBe(true)
+  })
+
+  it('제외는 주 판뿐이다 — 부 · 수 판 제외가 없다', () => {
+    for (const body of found.values()) expect(body).not.toMatch(/version-update:semver-(minor|patch)/)
+  })
+})
+
 describe('CI 치명 검사 — ci.yml test 작업(13-288 ②)', () => {
   const lines = read('.github/workflows/ci.yml').split('\n')
   const runs = lines.map((l) => /^\s*(?:-\s*)?run:\s*(.+)$/.exec(l)?.[1]?.trim() ?? '').filter(Boolean)

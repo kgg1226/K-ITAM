@@ -4,6 +4,7 @@ import { canReadAudit } from '@/core/domain/auth/policy'
 // 층 2 — 자산 원장(lifecycle, 층 1)을 reads 로 읽고, 실사 표시는 core/app/asset 을 거쳐 바꾼다.
 export const slot: Slot = {
   id: 'inventory-audit',
+  feature: 'inventory-audit',
   layer: 2,
   // 오늘 할 일 — 실사 미확인(screens.md "대시보드", 단계 U-7)
   panels: [

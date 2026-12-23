@@ -38,7 +38,7 @@ test('점검 전 → 기록 → 점검 뒤, 오늘 할 일이 사라진다 (R-17
   test.setTimeout(180_000)
   const errors = watchErrors(page)
   const n = lastMonth()
-  const line = page.getByRole('region', { name: '로그인 이력 · 변경 이력 점검' })
+  const line = page.getByRole('region', { name: '로그인 이력 · 변경 이력 · 개인정보 접속기록 점검' })
 
   // 대시보드 오늘 할 일의 "로그 점검" 원은 "정기 점검 n건" 으로 합쳤다(13-249 ⑥) — r188-periodic-checks 가 본다
 

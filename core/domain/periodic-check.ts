@@ -1,6 +1,8 @@
 // 정기 점검의 업무 · 주기 · 대상 기간 · 기한(03-flows 26, 03-decisions 13-249, 리뷰 R-188). 순수 함수만 둔다 — 외부 라이브러리 없음.
 // 날짜는 모두 한국 날짜 `YYYY-MM-DD` 문자열로 받는다(오늘은 부르는 쪽이 `kstToday()` 로 만든다).
 
+import type { FeatureId } from './features'
+
 /** 업무 — 코드에 고정된 열(03-flows 26). `LOG_REVIEW` 는 `log_review`(03-flows 25), 나머지는 `periodic_check` 에 남는다 */
 export const CHECK_TASKS = [
   'LOG_REVIEW', 'MONTHLY_EXPORT', 'SERVER_OS_UPDATE',
@@ -10,6 +12,16 @@ export const CHECK_TASKS = [
   'SOFTWARE_REVIEW',
 ] as const
 export type CheckTask = (typeof CHECK_TASKS)[number]
+
+/**
+ * 끌 수 있는 기능에 속한 업무(03-flows 37, 03-decisions 13-339 ③ · 13-341 ③ · 리뷰 R-287). 기능이 꺼지면 그 줄은 보이지 않는다.
+ * 적지 않은 업무는 기본 묶음 — 늘 보인다. 보안과 심사 기능의 업무는 그 일감이 여기에 더한다
+ */
+export const CHECK_FEATURE: Readonly<Partial<Record<CheckTask, FeatureId>>> = {
+  MONTHLY_EXPORT: 'monthly-export',
+  ASSET_AUDIT: 'inventory-audit',
+  NETWORK_MAP_REVIEW: 'network-map',
+}
 
 /** `periodic_check` 에 남는 업무 — 로그 점검을 뺀 나머지 */
 export type StoredCheckTask = Exclude<CheckTask, 'LOG_REVIEW'>
@@ -153,6 +165,25 @@ export function checkTarget(cycle: CheckCycle, today: string, done: ReadonlySet<
     const prevDeadline = periodDeadline(cycle, prev)
     if (!done.has(prev) && prevDeadline < today) return { period: prev, deadline: prevDeadline, overdue: true }
   }
+  const deadline = periodDeadline(cycle, now)
+  return { period: now, deadline, overdue: !done.has(now) && deadline < today }
+}
+
+/**
+ * 기능을 다시 켠 날(`onSince`, 한국 날짜)을 아는 업무의 줄(03-flows 37 "켜기" — 꺼져 있던 동안의 줄은 만들지 않고 다음 대상 기간부터).
+ * **켠 날보다 앞에 끝난 기간은 묻지 않는다** — 분기 · 반기 · 연 1회는 지금 기간으로 넘어가고, 매월은 지난달이 꺼진 동안 끝났으면 줄이 없다(null).
+ * `onSince` 가 없으면(켠 기록 없음 — 처음부터 켜짐) `checkTarget` 그대로.
+ */
+export function checkTargetSince(
+  cycle: CheckCycle, today: string, done: ReadonlySet<string>, onSince: string | null,
+): CheckTarget | null {
+  const t = checkTarget(cycle, today, done)
+  if (!onSince) return t
+  // 켠 날이 든 기간부터 묻는다. 매월의 `currentPeriod` 는 지난달(점검 대상)이라 켠 날의 달을 따로 적는다
+  const firstAsked = cycle === 'MONTHLY' ? onSince.slice(0, 7) : currentPeriod(cycle, onSince)
+  if (t.period >= firstAsked) return t
+  if (cycle === 'MONTHLY') return null
+  const now = currentPeriod(cycle, today)
   const deadline = periodDeadline(cycle, now)
   return { period: now, deadline, overdue: !done.has(now) && deadline < today }
 }

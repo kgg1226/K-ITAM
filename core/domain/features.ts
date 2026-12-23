@@ -1,0 +1,102 @@
+// 기능 켜고 끄기(03-flows 37, 03-decisions 13-339 · 13-341 · 리뷰 R-287) — 기능 목록 · 묶음 · 주소 꼴의 **한 곳**.
+//
+// - 묶음 셋: 기본(끌 수 없음) · 운영(처음 설치 때 켬) · 보안과 심사(처음 설치 때 끔). 구성은 13-339 ② 그대로.
+// - 저장하는 것은 "켠 기능 중 끌 수 있는 것" 의 목록(02-data-model `app_setting.featuresOn`). 기본 묶음은 적지 않는다.
+// - 주소 꼴(`paths`)은 요청 입구(proxy)가 꺼진 기능의 화면 · api 를 404 로 돌리는 데 쓴다. 메뉴 · 조각 · 예약 작업은
+//   모듈 등록(`slot.feature`)으로 거른다.
+// - 기능 이름 · 설명(화면 글)은 core/locales 에 있다. 여기는 열쇠와 규칙만.
+//
+// 보안과 심사 기능은 아직 없다 — 증적 일감(R-244 등)이 각 개발 PR 에서 여기에 한 줄씩 더한다(13-339 ③).
+
+export const FEATURE_GROUPS = ['BASIC', 'OPS', 'AUDIT'] as const
+export type FeatureGroup = (typeof FEATURE_GROUPS)[number]
+
+type Def = {
+  readonly id: string
+  readonly group: FeatureGroup
+  /** 이 기능이 쓰는 다른 기능 — 그 기능이 켜져 있는 동안 이 기능이 쓰는 기능은 끌 수 없다(03-flows 37 "의존") */
+  readonly uses: readonly string[]
+  /** 이 기능에만 속한 화면 · api 주소 꼴. 화면은 `/{locale}` 뒤의 경로로 적는다. 기본 묶음은 비운다(끌 수 없음) */
+  readonly pages: readonly RegExp[]
+  readonly apis: readonly RegExp[]
+}
+
+const under = (p: string) => new RegExp(`^${p}(?:/|$)`)
+
+export const FEATURES = [
+  // 기본 — 끌 수 없다(13-339 ②)
+  { id: 'asset', group: 'BASIC', uses: [], pages: [], apis: [] },
+  { id: 'csv-upload', group: 'BASIC', uses: [], pages: [], apis: [] },
+  { id: 'classification', group: 'BASIC', uses: [], pages: [], apis: [] },
+  { id: 'people', group: 'BASIC', uses: [], pages: [], apis: [] },
+  { id: 'software', group: 'BASIC', uses: [], pages: [], apis: [] },
+  { id: 'account', group: 'BASIC', uses: [], pages: [], apis: [] },
+  { id: 'cost', group: 'BASIC', uses: [], pages: [], apis: [] },
+  { id: 'contract', group: 'BASIC', uses: [], pages: [], apis: [] },
+  { id: 'renewal', group: 'BASIC', uses: [], pages: [], apis: [] },
+  { id: 'access', group: 'BASIC', uses: [], pages: [], apis: [] },
+  { id: 'incident', group: 'BASIC', uses: [], pages: [], apis: [] },
+  // 운영 — 처음 설치 때 켠다
+  // 월간 내보내기: 화면(/exports)은 즉시 내보내기와 함께 쓰므로 막지 않는다. 월간 묶음 목록 · 수동 생성(/api/exports) · 묶음 내려받기(/api/exports/{id})만
+  { id: 'monthly-export', group: 'OPS', uses: [], pages: [], apis: [/^\/api\/exports$/, /^\/api\/exports\/[0-9a-f-]{36}$/] },
+  { id: 'inventory-audit', group: 'OPS', uses: [], pages: [under('/audit')], apis: [under('/api/audit')] },
+  { id: 'eol', group: 'OPS', uses: [], pages: [under('/eol')], apis: [under('/api/eol')] },
+  { id: 'network-map', group: 'OPS', uses: [], pages: [under('/network-map')], apis: [under('/api/network-map')] },
+  { id: 'feedback', group: 'OPS', uses: [], pages: [under('/feedback')], apis: [under('/api/feedback')] },
+] as const satisfies readonly Def[]
+
+export type FeatureId = (typeof FEATURES)[number]['id']
+export type Feature = (typeof FEATURES)[number]
+
+const BY_ID: ReadonlyMap<string, Def> = new Map(FEATURES.map((f) => [f.id, f as Def]))
+
+export const isFeatureId = (v: unknown): v is FeatureId => typeof v === 'string' && BY_ID.has(v)
+
+/** 끌 수 있는가 — 기본 묶음이 아니면 */
+export const isToggleable = (id: FeatureId): boolean => BY_ID.get(id)!.group !== 'BASIC'
+
+/** 처음 설치 때 켜는 끌 수 있는 기능 — 운영 묶음 전부(02-data-model `featuresOn` 기본값과 같다) */
+export const DEFAULT_ON: readonly FeatureId[] = FEATURES.filter((f) => f.group === 'OPS').map((f) => f.id)
+
+/** 저장값을 읽는다 — 모르는 열쇠 · 기본 묶음은 버린다. 값이 없으면(행이 아직 없음) 처음 설치 값 */
+export function parseFeaturesOn(raw: unknown): ReadonlySet<FeatureId> {
+  if (!Array.isArray(raw)) return new Set(DEFAULT_ON)
+  return new Set(raw.filter((v): v is FeatureId => isFeatureId(v) && isToggleable(v)))
+}
+
+/** 켜져 있는가. 기본 묶음은 늘 켜짐. 켠 목록을 모르면(시험 · 예약 작업 밖) 처음 설치 값으로 본다 */
+export function isFeatureOn(on: ReadonlySet<FeatureId> | undefined, id: FeatureId): boolean {
+  if (!isToggleable(id)) return true
+  return (on ?? new Set(DEFAULT_ON)).has(id)
+}
+
+/** 주소가 어느 끌 수 있는 기능에 속하는가. 화면 주소는 앞의 `/{locale}` 를 떼고 본다. 어디에도 속하지 않으면 null */
+export function featureOfPath(pathname: string): FeatureId | null {
+  const api = pathname.startsWith('/api/')
+  const rest = api ? pathname : pathname.replace(/^\/[a-z]{2}(?=\/|$)/, '')
+  for (const f of FEATURES as readonly Def[]) {
+    if ((api ? f.apis : f.pages).some((re) => re.test(rest))) return f.id as FeatureId
+  }
+  return null
+}
+
+/** 이 기능을 끄지 못하게 막는 켜진 기능들(03-flows 37 "의존") */
+export function blockersOf(on: ReadonlySet<FeatureId>, id: FeatureId): FeatureId[] {
+  return FEATURES.filter((f) => (f.uses as readonly string[]).includes(id) && isFeatureOn(on, f.id)).map((f) => f.id)
+}
+
+/** 끄기 · 켜기 뒤의 목록. 끌 수 없는 기능 · 다른 기능이 쓰는 기능을 끄려 하면 그 이유를 돌려준다 */
+export function nextFeaturesOn(
+  on: ReadonlySet<FeatureId>, id: FeatureId, want: boolean,
+): { ok: true; next: FeatureId[] } | { ok: false; why: 'basic' | 'used'; by: FeatureId[] } {
+  if (!isToggleable(id)) return { ok: false, why: 'basic', by: [] }
+  if (!want) {
+    const by = blockersOf(on, id)
+    if (by.length > 0) return { ok: false, why: 'used', by }
+  }
+  const next = new Set(on)
+  if (want) next.add(id)
+  else next.delete(id)
+  // 목록 순서를 기능 목록 순서로 — 저장값 · 변경 이력이 늘 같은 꼴이게
+  return { ok: true, next: FEATURES.map((f) => f.id).filter((x) => next.has(x)) }
+}
