@@ -1,6 +1,6 @@
 # 02 데이터 모델
 
-테이블 **86개**(2026-12-23 13-349 의 `seat_sync_connection` · `seat_sync_run` · `seat_sync_sku` · `seat_sync_email_link` · `seat_sync_unmatched` 를 리뷰 R-293 에서 만든다. 같은 날 13-348 의 `device_key` · `device_code` 를 리뷰 R-292 에서 만든다 — Better Auth 패스키 플러그인의 `passkey` 는 `session` · `account` 처럼 따로 센다. 이때 `prisma/schema` 의 모델 수로 다시 셌다 — 앞 판의 73 은 몇 판의 표를 빠뜨렸다. 2026-12-23 13-290 의 `training_sync_run` · `training_sync_unknown` 을 리뷰 R-244 에서 만든다. 같은 날 13-346 의 `periodic_check_target` 을 리뷰 R-278 에서 만든다. 같은 날 13-342 의 `cloud_bill` · `cloud_account` · `cloud_credential` 을 리뷰 R-288 에서 만든다. 같은 날 13-289 의 `pi_access_log` 를 리뷰 R-243 에서 만든다. 2026-12-22 13-315 의 `release_check` 를 리뷰 R-267 에서 만든다. 같은 날 13-312 의 `os_update_record` 를 리뷰 R-264 에서 만든다. 같은 날 13-304 의 `deploy_record` 를 리뷰 R-258 에서 만든다. 2026-12-20 13-283 의 `domain_check` 를 리뷰 R-237 에서 만든다. 같은 날 13-280 의 `cloud_resource` · `cloud_missing` · `cloud_sync_run` 을 리뷰 R-233 에서 만든다. 같은 날 13-278 의 `endpoint_status` · `endpoint_collect_run` 을 리뷰 R-231 에서 만든다. 2026-12-17 13-257 의 `work_location` · `access_location` 을 리뷰 R-195 에서 만든다. 같은 날 13-253 의 `network_map_version` 을 리뷰 R-191 에서 만든다. 같은 날 13-249 의 `periodic_check` 는 리뷰 R-188. 그 앞 2026-12-16 13-241 의 `log_review` 는 리뷰 R-177). Better Auth 가 만드는 `session` `account` `verification` 은 따로 세고, `user` 는 우리가 필드를 더하므로 51개 안에 포함한다. 단계 8 까지 다 만든 37개에 묶음 E 의 알림함 둘과 묶음 F 의 `login_lock`(2026-11-19), 단계 U 의 아홉(2026-11-23 · 24), 리뷰 R-46 의 `feedback` · 리뷰 R-38 의 `plan_seat_month`(2026-12-01) · 13-189 의 `cpi_rate`(2026-12-04)를 더한 숫자이며, 단계별 내역은 이 문서 끝의 표에 있다.
+테이블 **89개**(2026-12-24 13-350 의 `cloud_map` 을 리뷰 R-294 에서 만든다. 같은 날 13-319 의 `cloud_exposure` · `public_candidate` 를 리뷰 R-271 에서 만들었다 — 그때 이 숫자를 고치지 않아 함께 바로잡는다. 2026-12-23 13-349 의 `seat_sync_connection` · `seat_sync_run` · `seat_sync_sku` · `seat_sync_email_link` · `seat_sync_unmatched` 를 리뷰 R-293 에서 만든다. 같은 날 13-348 의 `device_key` · `device_code` 를 리뷰 R-292 에서 만든다 — Better Auth 패스키 플러그인의 `passkey` 는 `session` · `account` 처럼 따로 센다. 이때 `prisma/schema` 의 모델 수로 다시 셌다 — 앞 판의 73 은 몇 판의 표를 빠뜨렸다. 2026-12-23 13-290 의 `training_sync_run` · `training_sync_unknown` 을 리뷰 R-244 에서 만든다. 같은 날 13-346 의 `periodic_check_target` 을 리뷰 R-278 에서 만든다. 같은 날 13-342 의 `cloud_bill` · `cloud_account` · `cloud_credential` 을 리뷰 R-288 에서 만든다. 같은 날 13-289 의 `pi_access_log` 를 리뷰 R-243 에서 만든다. 2026-12-22 13-315 의 `release_check` 를 리뷰 R-267 에서 만든다. 같은 날 13-312 의 `os_update_record` 를 리뷰 R-264 에서 만든다. 같은 날 13-304 의 `deploy_record` 를 리뷰 R-258 에서 만든다. 2026-12-20 13-283 의 `domain_check` 를 리뷰 R-237 에서 만든다. 같은 날 13-280 의 `cloud_resource` · `cloud_missing` · `cloud_sync_run` 을 리뷰 R-233 에서 만든다. 같은 날 13-278 의 `endpoint_status` · `endpoint_collect_run` 을 리뷰 R-231 에서 만든다. 2026-12-17 13-257 의 `work_location` · `access_location` 을 리뷰 R-195 에서 만든다. 같은 날 13-253 의 `network_map_version` 을 리뷰 R-191 에서 만든다. 같은 날 13-249 의 `periodic_check` 는 리뷰 R-188. 그 앞 2026-12-16 13-241 의 `log_review` 는 리뷰 R-177). Better Auth 가 만드는 `session` `account` `verification` 은 따로 세고, `user` 는 우리가 필드를 더하므로 51개 안에 포함한다. 단계 8 까지 다 만든 37개에 묶음 E 의 알림함 둘과 묶음 F 의 `login_lock`(2026-11-19), 단계 U 의 아홉(2026-11-23 · 24), 리뷰 R-46 의 `feedback` · 리뷰 R-38 의 `plan_seat_month`(2026-12-01) · 13-189 의 `cpi_rate`(2026-12-04)를 더한 숫자이며, 단계별 내역은 이 문서 끝의 표에 있다.
 
 > **표 제목 끝의 "ISMS-P 2.x.x" 는 그 표가 증적이 되는 인증기준 번호다**(2026-11-25 운영자, 03-decisions 2-1 — 2023 개정 기준). 번호가 없는 표는 업무상 필요하거나 인증과 무관하다. 표를 새로 만들면 2-1 표에 줄을 더하고 여기 제목에 번호를 적는다.
 
@@ -1140,9 +1140,20 @@ id, **key**(유일), contentType, size, bytes, createdAt
 | ok | 성공 여부 |
 | resources · added · missing · same · errors | 받은 자원 수 · 새로 생김 · 목록에 없음 · 그대로 · 오류 건수. 오류는 자원 ID 를 읽지 못한 자원과 같은 자원 ID 를 둘 이상의 자산이 가진 경우 |
 | failReason? | 실패 까닭 코드 `CONFIG` · `AUTH` · `HTTP` · `NETWORK` · `PARSE` — 응답 본문 · 주소 · 자격 · 역할 ARN 은 적지 않는다(절대 규칙 9) |
-| kind | `RESOURCES`(목록 대조) · `BILL`(사용료 수집, 리뷰 R-288) · `BACKUP`(백업 시각 수집, 리뷰 R-291) · `EXPOSURE`(외부 공개 판정, 리뷰 R-271 — `resources` 에 판정한 자원 수, `added` 에 외부 공개 수). 검사 제약. 사용료 수집 줄은 `resources` 에 받은 줄 수, `added` 에 계정 수 |
+| kind | `RESOURCES`(목록 대조) · `BILL`(사용료 수집, 리뷰 R-288) · `BACKUP`(백업 시각 수집, 리뷰 R-291) · `EXPOSURE`(외부 공개 판정, 리뷰 R-271 — `resources` 에 판정한 자원 수, `added` 에 외부 공개 수) · `MAP`(구성도 수집, 리뷰 R-294 — `resources` 에 그린 자원 수, `missing` 에 넣지 못한 자원 수, `errors` 에 읽지 못한 줄). 검사 제약. 사용료 수집 줄은 `resources` 에 받은 줄 수, `added` 에 계정 수 |
 
 `core` 의 표다. 결과 화면 머리의 "yyyy/mm/dd HH:mm 자동 대조" · 건수와 외부 연동 줄이 읽는다. 1년 뒤 지운다(하루 한 줄).
+
+### cloud_map — 클라우드 네트워크 구성도 (2026-12-24, 03-flows 43 · 03-decisions 13-350 · 리뷰 R-294)
+
+| 칸 | 비고 |
+|---|---|
+| provider | 기본키. `AWS` |
+| collectedAt | 마지막으로 성공한 수집 시각 |
+| map | jsonb — 그리는 데 쓰는 칸만 정리한 자원 목록(판 번호 `v: 1`). VPC(ID · 대역 · 이름) · 서브넷(ID · VPC · 대역 · 가용 영역 · 이름 · 공개 여부) · 인터넷 게이트웨이 · NAT 게이트웨이 · 피어링(두 VPC) · 서버(인스턴스 ID · 이름 · 서브넷 · 사설 IP · 공인 IP 유무 · 보안 그룹) · 로드 밸런서(자원 ID · 이름 · 인터넷 연결 · 서브넷 · 보안 그룹 · 대상 서버) · DB(자원 ID · 이름 · 공개 접속 · 서브넷 · 보안 그룹) · 보안 그룹(ID · VPC · 이름 · 인바운드 규칙의 출발 — 보안 그룹 ID 또는 주소 대역 · 포트). 이름은 태그 `Name` 하나만, 120자. 응답 본문 · 다른 태그는 담지 않는다 |
+| unplaced | jsonb — 그림에 넣지 못한 자원(자원 ID · 종류 · 까닭 `UNSUPPORTED` · `NO_PLACE` · `DENIED`) |
+
+매일 `cloud-map` 이 그날 자원 목록의 리전마다 읽어 **바꿔 쓴다**(실패하면 그대로 두고 `cloud_sync_run` kind `MAP` 에 까닭 코드). 배치 · 화살표 · 묶음은 저장하지 않고 화면을 그릴 때 계산한다 — 같은 저장분은 언제 그려도 같은 그림이다. jsonb 는 DB 가 꼴을 검사하지 않으므로 쓰기 전 service 가 꼴을 확인한다(rulebook 02-data). 자산과는 속성 `resource_id` 로 맞춘다(그릴 때). `core` 의 표다. 매일 바꿔 쓰므로 따로 지우지 않는다.
 
 ### cloud_backup — 클라우드 자원의 마지막 백업 (2026-12-23, 03-flows 40 · 03-decisions 13-302 보완 · 리뷰 R-291)
 
@@ -1273,7 +1284,7 @@ AWS 밖 설치처만 쓴다(인스턴스 역할이 있으면 저장을 받지 �
 | 알림 기록(`notification_log`) | 1년 |
 | 접속 위치 기록(`access_location`) | 1년 (13-257) |
 | PC 보안 상태 수집 실행(`endpoint_collect_run`) | 1년 (13-278). `endpoint_status` 는 자산당 한 줄이라 지우지 않는다 |
-| 클라우드 목록 대조 실행(`cloud_sync_run`) | 1년 (13-280). `cloud_resource` · `cloud_missing` 은 매일 바꿔 쓰므로 따로 지우지 않는다 |
+| 클라우드 목록 대조 실행(`cloud_sync_run`) | 1년 (13-280). `cloud_resource` · `cloud_missing` · `cloud_map`(13-350) 은 매일 바꿔 쓰므로 따로 지우지 않는다 |
 | 보안 교육 이수 · 서약 자동 수집 실행(`training_sync_run`) | 1년 (13-290). `training_sync_unknown` 은 수집마다 다시 쓰므로 따로 지우지 않는다 |
 | 월간 내보내기 | 5년 |
 | 원본 CSV | 1개월 (지금은 DB `stored_file`, 나중에 S3) |
