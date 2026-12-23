@@ -9,7 +9,7 @@ export const CHECK_TASKS = [
   'RESTORE_REHEARSAL', 'CLOUD_REVIEW',
   'ASSET_AUDIT', 'PERMISSION_REVIEW', 'SECRET_ROTATION', 'NETWORK_MAP_REVIEW',
   'REMOVABLE_MEDIA_REVIEW', 'CARRY_REVIEW', 'ACCOUNT_REVIEW', 'OPS_ACCESS_REVIEW', 'TRAINING_REVIEW',
-  'SOFTWARE_REVIEW', 'KEY_ROLE_REVIEW', 'DR_TEST', 'PUBLIC_SERVER_REVIEW',
+  'SOFTWARE_REVIEW', 'KEY_ROLE_REVIEW', 'DR_TEST', 'PUBLIC_SERVER_REVIEW', 'SECURITY_SYSTEM_REVIEW',
 ] as const
 export type CheckTask = (typeof CHECK_TASKS)[number]
 
@@ -27,6 +27,8 @@ export const CHECK_FEATURE: Readonly<Partial<Record<CheckTask, FeatureId>>> = {
   DR_TEST: 'recovery-plan',
   // 공개 서버 점검(13-319 · 리뷰 R-271) — 보안과 심사 묶음
   PUBLIC_SERVER_REVIEW: 'public-servers',
+  // 보안시스템 정책 검토(13-314 · 리뷰 R-266) — 보안과 심사 묶음
+  SECURITY_SYSTEM_REVIEW: 'security-systems',
 }
 
 /** `periodic_check` 에 남는 업무 — 로그 점검을 뺀 나머지 */
@@ -78,6 +80,8 @@ export const CHECK_CYCLE_OF: Readonly<Record<FixedCycleTask, CheckCycle>> = {
   DR_TEST: 'YEARLY',
   // 공개 서버 점검(03-decisions 13-319 ④, 리뷰 R-271) — 완료 때 외부 공개 · 관리 포트 열림 수를 남긴다(03-flows 26 · 42)
   PUBLIC_SERVER_REVIEW: 'QUARTERLY',
+  // 보안시스템 정책 검토(03-decisions 13-314, 리뷰 R-266) — 완료 때 자산마다의 결과를 items 에 남긴다(03-flows 26)
+  SECURITY_SYSTEM_REVIEW: 'QUARTERLY',
 }
 
 /**
@@ -254,4 +258,19 @@ export function isCheckDue(row: { done: unknown; overdue: boolean; deadline: str
 /** 구획 안 줄 순서(screens "정기 점검" 줄 순서 · 접기, 13-326) — 기한 지남 → 미완료 → 완료. 같은 무리 안은 업무 순서 그대로(안정 정렬) */
 export function checkRowRank(row: { done: unknown; overdue: boolean }): number {
   return row.done ? 2 : row.overdue ? 0 : 1
+}
+
+/** 완료 창 표 한 줄의 결과(03-flows 26 "보안시스템 정책 검토 줄", 13-314 · 리뷰 R-266) */
+export type CheckItemResult = { assetId: string; result: CheckResult; memo: string }
+
+/**
+ * 줄마다의 결과를 확인하고 전체 결과를 정한다 — 한 줄이라도 이상 있음이면 `ISSUE`. 이상 있음 줄의 메모가 비었거나 500자를 넘으면
+ * 그 줄의 자산 id 와 이유를 돌려준다(앞뒤 공백을 뺀 값으로 본다)
+ */
+export function itemsOutcome(items: readonly CheckItemResult[]): { result: CheckResult } | { bad: string; why: 'required' | 'tooLong' } {
+  for (const it of items) {
+    const why = checkMemoError(it.result, it.memo)
+    if (why) return { bad: it.assetId, why }
+  }
+  return { result: items.some((it) => it.result === 'ISSUE') ? 'ISSUE' : 'OK' }
 }

@@ -57,6 +57,8 @@ export const FEATURES = [
   // 핵심 자산 복구 계획(13-302 · 리뷰 R-256) — 자산 상세 복구 계획 구획 · 목록 선택 칸 · 즉시 내보내기 · 연 1회 재해 복구 시험 줄
   { id: 'public-servers', group: 'AUDIT', uses: [], pages: [], apis: [/^\/api\/lifecycle\/assets\/[^/]+\/public-candidate$/] },
   { id: 'recovery-plan', group: 'AUDIT', uses: [], pages: [], apis: [/^\/api\/lifecycle\/assets\/[^/]+\/recovery(\/tests)?$/] },
+  // 보안시스템(13-314 · 리뷰 R-266) — 분류 화면 "보안시스템" 체크 · 분기 정책 검토 줄. 주소가 따로 없다
+  { id: 'security-systems', group: 'AUDIT', uses: [], pages: [], apis: [] },
 ] as const satisfies readonly Def[]
 
 export type FeatureId = (typeof FEATURES)[number]['id']

@@ -28,6 +28,8 @@ export type ClassDto = {
   usefulLifeYears: number | null
   /** 보조저장매체 표시 — 이 분류에 켠 값만(물려받은 값 아님, 13-255) */
   removableMedia: boolean
+  /** 보안시스템 표시(02-data-model, 13-314 · 리뷰 R-266) */
+  securitySystem: boolean
 }
 
 /** 다음 자산번호 미리보기의 재료. 화면이 입력 중인 코드로 채워 보인다(`core/domain/asset-no-format` fillAssetNo). */

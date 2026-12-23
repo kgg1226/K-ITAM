@@ -59,6 +59,15 @@ export const slot: Slot = {
       const { countPublicServers } = await import('./service')
       return async () => (await countPublicServers()) > 0
     },
+    // 보안시스템 정책 검토(03-flows 26 · 13-314 · 리뷰 R-266) — 보안시스템 표시 분류의 폐기하지 않은 자산이 한 대라도 있는가. 기능 `security-systems`
+    SECURITY_SYSTEM_REVIEW: async () => {
+      const { countSecuritySystemAssets } = await import('./service')
+      return async () => (await countSecuritySystemAssets()) > 0
+    },
+  },
+  // 완료 창에 미리 채울 대상 자산 줄(04-architecture `checkItems`, 13-314 · 리뷰 R-266)
+  checkItems: {
+    SECURITY_SYSTEM_REVIEW: async () => (await import('./hooks')).securitySystemItems,
   },
   jobs: [
     {

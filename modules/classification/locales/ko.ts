@@ -35,6 +35,9 @@ export const ko = {
   /** 보조저장매체 표시(screens "분류 관리", 13-255). 위에서 켜면 하위는 켜진 채 바꿀 수 없다 */
   removableMedia: '보조저장매체',
   removableInherited: '상위 분류를 따름',
+  // 보안시스템 표시(13-314 · 리뷰 R-266, 기준 그림 security-systems-1222) — 뜻은 title
+  securitySystem: '보안시스템',
+  securitySystemTitle: '정기 점검 정책 검토 대상',
   lifeRange: '내용연수는 1 ~ 20 사이의 정수로 적으십시오.',
   nextNo: '다음 번호 미리보기',
   nextNoNote: '등록할 때 정해집니다 — 그사이 다른 자산이 등록되면 뒤로 밀립니다.',

@@ -1,4 +1,5 @@
 // 다른 모듈에 공개하는 읽기 전용 창구. 쓰기는 공개하지 않는다.
+import type { Prisma } from '@prisma/client'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { canReadClassification } from '@/core/domain/auth/policy'
 import { prisma } from '@/core/infra/db'
@@ -138,7 +139,7 @@ export async function listLeafClasses(ctx: Ctx): Promise<ClassDto[]> {
     .filter((r) => r._count.children === 0)
     .map((r) => ({
       id: r.id, version: r.version, parentId: r.parentId, level: r.level as 1 | 2 | 3,
-      name: r.name, code: r.code, order: r.order, usefulLifeYears: r.usefulLifeYears, removableMedia: r.removableMedia,
+      name: r.name, code: r.code, order: r.order, usefulLifeYears: r.usefulLifeYears, removableMedia: r.removableMedia, securitySystem: r.securitySystem,
     }))
 }
 
@@ -219,4 +220,19 @@ export async function listRemovableClassIds(ctx: Ctx): Promise<string[]> {
  */
 export async function hasRemovableMediaClass(): Promise<boolean> {
   return (await prisma.classification.count({ where: { removableMedia: true } })) > 0
+}
+
+/**
+ * 보안시스템 표시가 켜진 분류 — 물려받은 것까지(02-data-model `classification.securitySystem`, 03-decisions 13-314 · 리뷰 R-266).
+ * 정기 점검 "보안시스템 정책 검토" 의 대상 자산 줄(lifecycle `checkItems`)이 쓴다. **받은 `db` 로만 읽는다** — 저장 때 같은 트랜잭션에서 다시 읽는다.
+ */
+export async function listSecuritySystemClassIdsIn(db: Pick<Prisma.TransactionClient, 'classification'> = prisma): Promise<string[]> {
+  const rows = await db.classification.findMany({ select: { id: true, parentId: true, securitySystem: true } })
+  const byId = new Map(rows.map((r) => [r.id, r]))
+  return rows.filter((r) => {
+    for (let cur: typeof r | undefined = r, n = 0; cur && n <= MAX_DEPTH; cur = cur.parentId ? byId.get(cur.parentId) : undefined, n++) {
+      if (cur.securitySystem) return true
+    }
+    return false
+  }).map((r) => r.id)
 }

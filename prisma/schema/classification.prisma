@@ -17,6 +17,8 @@ model Classification {
   /// 보조저장매체 표시(02-data-model, 03-decisions 13-255, 리뷰 R-193). 켜면 이 분류와 하위 분류의 자산 배정이 대여가 된다
   /// — 승인자 · 사유 · 반납 예정일을 받는다(03-flows 28). 하위는 위의 값을 물려받는다(조상 중 하나라도 켜져 있으면 켜짐).
   removableMedia  Boolean          @default(false) @map("removable_media")
+  /// 보안시스템 표시(02-data-model, 03-decisions 13-314, 리뷰 R-266). 켜면 이 분류와 하위 분류의 폐기하지 않은 자산이 분기 "보안시스템 정책 검토" 대상이다
+  securitySystem  Boolean          @default(false) @map("security_system")
   version         Int              @default(0)
   createdAt       DateTime         @default(now()) @map("created_at")
   updatedAt       DateTime         @updatedAt @map("updated_at")

@@ -10,8 +10,8 @@ import { canCheckTask, canSeePeriodicChecks } from '@/core/domain/auth/policy'
 import { Conflict, Invalid, NotFound } from '@/core/domain/errors'
 import { kstToday } from '@/core/domain/day'
 import {
-  CHECK_FEATURE, CHECK_TASKS, checkCycleOf, checkTargetSince, checkMemoError, checkTarget, checkTargetAfterAbsent, isCheckDue, isStoredCheckTask, periodLabel, previousPeriod, currentPeriod,
-  type CheckCycle, type CheckResult, type CheckTask, type MediaReviewCycle, type StoredCheckTask,
+  CHECK_FEATURE, CHECK_TASKS, itemsOutcome, checkCycleOf, checkTargetSince, checkMemoError, checkTarget, checkTargetAfterAbsent, isCheckDue, isStoredCheckTask, periodLabel, previousPeriod, currentPeriod,
+  type CheckCycle, type CheckItemResult, type CheckResult, type CheckTask, type MediaReviewCycle, type StoredCheckTask,
 } from '@/core/domain/periodic-check'
 import { common } from '@/core/locales/ko'
 import { prisma } from '@/core/infra/db'
@@ -21,8 +21,8 @@ import { latestOsUpdateFor, type OsUpdateRow } from '@/core/app/record/os-update
 import { featureOnSince } from '@/core/app/settings/features'
 import { publicServerTable, type PublicServerTable } from '@/core/app/asset/public'
 import {
-  NOTED_CHECKS, TARGETED_CHECKS, checkNotesOf, checksWithoutTarget, runCheckCounts,
-  type CheckCounts, type CheckNotes, type CountedCheck, type NotedCheck, type TargetedCheck,
+  ITEMIZED_CHECKS, NOTED_CHECKS, TARGETED_CHECKS, checkItemsOf, checkNotesOf, checksWithoutTarget, runCheckCounts,
+  type CheckCounts, type CheckItem, type CheckNotes, type CountedCheck, type NotedCheck, type TargetedCheck,
 } from '@/core/slots'
 
 /** 정기 점검 줄 하나 — 화면으로 보내는 값(절대 규칙 2). 메모는 싣지 않는다 — 변경 이력 · 내보내기에 남는다 */
@@ -47,6 +47,10 @@ export type PeriodicCheckRowDto = {
   osUpdate: { from: string; to: string; ok: boolean } | null
   /** 공개 서버 점검 줄(13-319 ④ · 리뷰 R-271)의 미완료 줄만 — 완료 창 표(자산 · 공인 IP · 열린 포트 · 판정 시각). 다른 업무 · 완료 줄은 null */
   publicServers: PublicServerTable | null
+  /** 보안시스템 정책 검토 줄(13-314 · 리뷰 R-266)의 미완료 줄만 — 완료 창 표에 미리 채울 대상 자산(자산번호 순). 다른 업무 · 완료 줄은 null */
+  items: CheckItem[] | null
+  /** 보안시스템 정책 검토 완료 줄만 — 상태 뒤 "자산 n · 이상 있음 n"(남긴 `items` 에서 셈). 다른 업무 · 미완료는 null */
+  itemCounts: { assets: number; issues: number } | null
 }
 
 export type PeriodicChecksDto = {
@@ -76,7 +80,7 @@ async function mediaCycle(tx: Pick<Prisma.TransactionClient, 'appSetting'> = pri
   return s?.mediaReviewCycle ?? 'HALF'
 }
 
-type DoneRow = { period: string; at: Date; by: string; result: CheckResult; counts?: unknown }
+type DoneRow = { period: string; at: Date; by: string; result: CheckResult; counts?: unknown; items?: unknown }
 
 async function doneOf(tasks: readonly CheckTask[], today: string, media: MediaReviewCycle): Promise<Map<CheckTask, DoneRow[]>> {
   const out = new Map<CheckTask, DoneRow[]>(tasks.map((t) => [t, []]))
@@ -85,7 +89,7 @@ async function doneOf(tasks: readonly CheckTask[], today: string, media: MediaRe
   const [checks, reviews] = await Promise.all([
     stored.length === 0 ? [] : prisma.periodicCheck.findMany({
       where: { task: { in: stored }, period: { in: wanted } },
-      select: { task: true, period: true, checkedAt: true, checkedBy: true, result: true, counts: true },
+      select: { task: true, period: true, checkedAt: true, checkedBy: true, result: true, counts: true, items: true },
     }),
     tasks.includes('LOG_REVIEW')
       ? prisma.logReview.findMany({
@@ -94,7 +98,7 @@ async function doneOf(tasks: readonly CheckTask[], today: string, media: MediaRe
       })
       : [],
   ])
-  for (const c of checks) out.get(c.task)?.push({ period: c.period, at: c.checkedAt, by: c.checkedBy, result: c.result, counts: c.counts })
+  for (const c of checks) out.get(c.task)?.push({ period: c.period, at: c.checkedAt, by: c.checkedBy, result: c.result, counts: c.counts, items: c.items })
   for (const r of reviews) out.get('LOG_REVIEW')?.push({ period: r.month, at: r.reviewedAt, by: r.reviewedBy, result: r.result })
   return out
 }
@@ -129,6 +133,23 @@ function countsOf(task: CheckTask, v: unknown): CheckCounts[CountedCheck] | null
     return servers === null || wide === null ? null : { servers, wide }
   }
   return null
+}
+
+/** 대상 자산 줄을 채우는 업무(`ITEMIZED_CHECKS`)의 지금 대상 — 대상 없음으로 숨긴 업무는 읽지 않는다 */
+async function itemsOfTasks(tasks: readonly CheckTask[], none: ReadonlySet<string>): Promise<Map<CheckTask, CheckItem[]>> {
+  const out = new Map<CheckTask, CheckItem[]>()
+  for (const t of ITEMIZED_CHECKS) {
+    if (!tasks.includes(t) || none.has(t)) continue
+    const rows = await checkItemsOf(t, prisma as unknown as Prisma.TransactionClient)
+    if (rows) out.set(t, rows)
+  }
+  return out
+}
+
+/** 남긴 `items` 에서 "자산 n · 이상 있음 n" — 모양이 다르면 null */
+function itemCountsOf(v: unknown): { assets: number; issues: number } | null {
+  if (!Array.isArray(v)) return null
+  return { assets: v.length, issues: v.filter((x) => (x as { result?: unknown })?.result === 'ISSUE').length }
 }
 
 /** 서버 OS 업데이트 줄이 보이면 그 줄의 대상 기간 적용 기록(13-312 · 리뷰 R-264) — 기간 → 가장 늦은 한 줄 */
@@ -190,6 +211,7 @@ export async function listPeriodicChecks(ctx: Ctx, now: Date = new Date()): Prom
   const absent = await lastAbsentOf(tasks)
   const notes = await notesOf(ctx, tasks)
   const publicTable = tasks.includes('PUBLIC_SERVER_REVIEW') ? await publicServerTable() : null
+  const itemRows = await itemsOfTasks(tasks, none)
   const noTarget: PeriodicChecksDto['noTarget'] = []
   const rows = tasks.flatMap((task): PeriodicCheckRowDto[] => {
     const cycle = checkCycleOf(task, media)
@@ -217,6 +239,8 @@ export async function listPeriodicChecks(ctx: Ctx, now: Date = new Date()): Prom
       note: notes.get(task) ?? null,
       osUpdate: os ? { from: os.from, to: os.to, ok: os.result === 'OK' } : null,
       publicServers: task === 'PUBLIC_SERVER_REVIEW' && !hit ? publicTable : null,
+      items: !hit ? itemRows.get(task) ?? null : null,
+      itemCounts: hit ? itemCountsOf(hit.items) : null,
     }]
   })
   return { rows, noTarget }
@@ -240,11 +264,18 @@ export async function countOpenPeriodicChecks(ctx: Ctx, now: Date = new Date()):
  * 계정 검토(13-259 ②)는 같은 트랜잭션 안에서 그 시점의 계정 건수를 세어 `counts` 에 함께 남긴다(계정 모듈의 `checkCounts` — core 는 모듈을 모른다).
  */
 export async function createPeriodicCheck(
-  ctx: Ctx, input: { task: string; period: string; result: CheckResult; memo: string }, now: Date = new Date(),
+  ctx: Ctx, input: { task: string; period: string; result: CheckResult; memo: string; items?: CheckItemResult[] }, now: Date = new Date(),
 ): Promise<void> {
   if (!isStoredCheckTask(input.task) || !canCheckTask(ctx, input.task)) throw new NotFound()
   const task: StoredCheckTask = input.task
-  const bad = checkMemoError(input.result, input.memo)
+  const itemized = (ITEMIZED_CHECKS as readonly string[]).includes(task)
+  if (!itemized && input.items) throw new Invalid(common.failed)
+  // 자산마다의 결과(13-314 · 리뷰 R-266) — 한 줄이라도 이상 있음이면 전체 결과는 이상 있음으로 정하고, 위 메모는 묻지 않는다(줄 메모가 근거)
+  const outcome = itemized ? itemsOutcome(input.items ?? []) : null
+  if (outcome && 'bad' in outcome) throw new Invalid(outcome.why === 'required' ? common.reviewMemoRequired : common.reviewMemoTooLong)
+  const forced = outcome && 'result' in outcome && outcome.result === 'ISSUE'
+  const result: CheckResult = forced ? 'ISSUE' : input.result
+  const bad = checkMemoError(forced ? 'OK' : input.result, input.memo)
   if (bad === 'required') throw new Invalid(common.reviewMemoRequired)
   if (bad === 'tooLong') throw new Invalid(common.reviewMemoTooLong)
   const today = kstToday(now)
@@ -265,19 +296,33 @@ export async function createPeriodicCheck(
       const target = sinceOn && absent ? checkTargetAfterAbsent(cycle, today, periods, sinceOn, kstToday(absent.lastAbsentAt)) : sinceOn
       if (!target || target.period !== input.period || done.some((d) => d.period === target.period)) throw new Conflict(common.reviewDone)
       const counts = await runCheckCounts(task, tx)
+      // 대상 자산 줄을 같은 트랜잭션에서 다시 읽어 화면이 보낸 줄과 맞춘다 — 더해지거나 빠졌으면 거절(03-flows 26 "보안시스템 정책 검토 줄")
+      const want = itemized ? await checkItemsOf(task, tx) : null
+      let items: (CheckItem & { result: CheckResult; memo: string | null })[] | null = null
+      if (want) {
+        const got = new Map((input.items ?? []).map((it) => [it.assetId, it]))
+        if (got.size !== want.length || (input.items ?? []).length !== want.length || want.some((w) => !got.has(w.assetId))) {
+          throw new Conflict(common.checks.securityTable.changed)
+        }
+        items = want.map((w) => {
+          const it = got.get(w.assetId)!
+          return { ...w, result: it.result, memo: it.memo.trim() || null }
+        })
+      }
       // 서버 OS 업데이트(13-312 · 리뷰 R-264) — 그 달 적용 기록을 완료 기록과 함께 남긴다(없으면 null). 완료는 막지 않는다
       const os = task === 'SERVER_OS_UPDATE' ? await latestOsUpdateFor(target.period, tx) : undefined
       const row = await tx.periodicCheck.create({
         data: {
-          task, period: target.period, result: input.result, memo, checkedBy: ctx.userId, checkedAt: now,
+          task, period: target.period, result, memo, checkedBy: ctx.userId, checkedAt: now,
           ...(counts ? { counts } : {}),
+          ...(items ? { items } : {}),
         },
       })
       await writeChangeLog(tx, ctx, {
         entity: 'periodic_check', entityId: row.id, type: 'PERIODIC_CHECK',
         label: `${common.checks.task[task]} · ${periodLabel(target.period)}`, action: 'CREATE',
         after: {
-          task, period: target.period, result: input.result, memo, ...(counts ?? {}),
+          task, period: target.period, result, memo, ...(counts ?? {}), ...(items ? { items } : {}),
           ...(os === undefined ? {} : { osFrom: os?.from ?? null, osTo: os?.to ?? null, osResult: os?.result ?? null }),
         },
       })

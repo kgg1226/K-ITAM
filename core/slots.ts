@@ -131,6 +131,11 @@ export type Slot = {
    * 값은 **지연 로더**. 한 업무에 한 모듈만 건다.
    */
   checkNotes?: Partial<Record<NotedCheck, () => Promise<CheckNoteProbe>>>
+  /**
+   * **정기 점검 완료 창에 미리 채울 대상 자산 줄**(04-architecture `checkItems`, 03-decisions 13-314 · 리뷰 R-266). 정기 점검(core)이
+   * 화면 표와 저장 때 맞춤에 쓴다. 값은 **지연 로더**. 한 업무에 한 모듈만 건다.
+   */
+  checkItems?: Partial<Record<ItemizedCheck, () => Promise<CheckItemLoader>>>
 }
 
 /** 상태 뒤에 건수를 붙이는 정기 점검 업무 — **core 가 정한 이름만**(13-290 ④). 늘릴 때 여기 · 04-architecture · locales `checks.notes` 에 먼저 적는다 */
@@ -145,11 +150,21 @@ export type CheckNotes = {
 export type CheckNoteProbe = (ctx: Ctx) => Promise<CheckNotes[NotedCheck] | null>
 
 /** 대상이 없으면 줄을 숨기는 정기 점검 업무 — **core 가 정한 이름만**(13-326 ①). 늘릴 때 여기 · 04-architecture · locales `checks.noTarget` 에 먼저 적는다 */
-export const TARGETED_CHECKS = ['REMOVABLE_MEDIA_REVIEW', 'KEY_ROLE_REVIEW', 'DR_TEST', 'PUBLIC_SERVER_REVIEW'] as const
+export const TARGETED_CHECKS = ['REMOVABLE_MEDIA_REVIEW', 'KEY_ROLE_REVIEW', 'DR_TEST', 'PUBLIC_SERVER_REVIEW', 'SECURITY_SYSTEM_REVIEW'] as const
 export type TargetedCheck = (typeof TARGETED_CHECKS)[number]
 
 /** 대상이 있는가 — 있고 없음만 돌려준다(건수 · 이름은 싣지 않는다) */
 export type CheckTargetProbe = () => Promise<boolean>
+
+/** 완료 창에 대상 자산 줄을 미리 채우고 자산마다의 결과를 남기는 정기 점검 업무(04-architecture `checkItems`, 13-314 · 리뷰 R-266) */
+export const ITEMIZED_CHECKS = ['SECURITY_SYSTEM_REVIEW'] as const
+export type ItemizedCheck = (typeof ITEMIZED_CHECKS)[number]
+
+/** 대상 자산 한 줄 — 자산번호 · 이름은 그 시점 값 */
+export type CheckItem = { assetId: string; assetNo: string; name: string }
+
+/** 대상 자산 줄 읽기 — **받은 `tx` 로만 읽는다**(저장 때 같은 트랜잭션에서 다시 읽는다). 권한 판정은 정기 점검이 먼저 한다(최고 관리자) */
+export type CheckItemLoader = (tx: Prisma.TransactionClient) => Promise<CheckItem[]>
 
 /** 완료 때 건수를 남기는 정기 점검 업무 — **core 가 정한 이름만**(13-259 "이 줄만"). 늘릴 때 여기와 04-architecture 에 먼저 적는다 */
 export const COUNTED_CHECKS = ['ACCOUNT_REVIEW', 'TRAINING_REVIEW', 'SOFTWARE_REVIEW', 'KEY_ROLE_REVIEW', 'DR_TEST', 'PUBLIC_SERVER_REVIEW'] as const
@@ -767,6 +782,27 @@ export async function runCheckCountsOf(
     return load ? [load] : []
   })
   if (loaders.length !== 1) throw new Error(`정기 점검 ${task} 의 건수를 세는 모듈이 ${loaders.length}개다 — 하나여야 한다`)
+  return (await loaders[0]!())(tx)
+}
+
+/**
+ * 정기 점검 완료 창의 대상 자산 줄(04-architecture `checkItems`, 13-314). 줄을 채우는 업무가 아니면 null. 그 업무에 건 모듈이
+ * 하나가 아니면 막는다.
+ */
+export async function checkItemsOf(task: string, tx: Prisma.TransactionClient): Promise<CheckItem[] | null> {
+  return checkItemsFrom(slots, task, tx)
+}
+
+/** `checkItemsOf` 의 몸통 — 등록을 받아 시험이 가짜 등록으로도 돌린다 */
+export async function checkItemsFrom(
+  all: readonly Pick<Slot, 'id' | 'checkItems'>[], task: string, tx: Prisma.TransactionClient,
+): Promise<CheckItem[] | null> {
+  if (!(ITEMIZED_CHECKS as readonly string[]).includes(task)) return null
+  const loaders = all.flatMap((s) => {
+    const load = s.checkItems?.[task as ItemizedCheck]
+    return load ? [load] : []
+  })
+  if (loaders.length !== 1) throw new Error(`정기 점검 ${task} 의 대상 자산을 읽는 모듈이 ${loaders.length}개다 — 하나여야 한다`)
   return (await loaders[0]!())(tx)
 }
 
