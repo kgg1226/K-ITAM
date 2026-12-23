@@ -9,7 +9,7 @@ import {
   countSiblingDupes, findSiblingNamed, orgLabels, orgPeopleCounts, peopleFigures, orgSplit, sharePct,
   PEOPLE_IMPORT_COLUMNS, PEOPLE_IMPORT_OPTIONAL, VENDOR_MAX, nextEmployment, externalDaysLeft, externalEnded, PEOPLE_TEMPLATE_ROWS, countJudged, judgePeopleRows, orgLookup, peopleTemplateFilename, readPeopleHeader,
   TRAINING_IMPORT_COLUMNS, TRAINING_TEMPLATE_ROWS, countTraining, isThisYear, judgeTrainingRows, pledgeDayError, readDayCell, readTrainingHeader,
-  securityFilterOf, trainingTemplateFilename, yearRange,
+  securityFilterOf, trainingTemplateFilename, yearRange, gradeFilterOf, keyRoleListFilename,
 } from './rules'
 import { ko } from './locales/ko'
 
@@ -537,5 +537,15 @@ describe('외부 인력 — CSV 선택 열(03-flows 14-1)', () => {
     expect(a).toEqual({ rowNo: 2, kind: 'ERROR', reasons: [ko.importEmployment('정규직')] })
     expect(b).toEqual({ rowNo: 3, kind: 'ERROR', reasons: [ko.importEndsDay('2027/03/31')] })
     expect(c).toEqual({ rowNo: 4, kind: 'ERROR', reasons: [ko.importNotExternal] })
+  })
+})
+
+describe('주요 직무자(13-301 · 리뷰 R-255)', () => {
+  it('보안 등급 필터 값은 1 · 2 · 3 만 받는다', () => {
+    expect([gradeFilterOf('1'), gradeFilterOf('2'), gradeFilterOf('3')]).toEqual([1, 2, 3])
+    expect([gradeFilterOf('0'), gradeFilterOf('4'), gradeFilterOf('1등급'), gradeFilterOf(undefined), gradeFilterOf(null)]).toEqual([undefined, undefined, undefined, undefined, undefined])
+  })
+  it('명단 파일 이름은 "이름_날짜"', () => {
+    expect(keyRoleListFilename('2026-12-23')).toBe('주요 직무자 명단_2026-12-23.csv')
   })
 })

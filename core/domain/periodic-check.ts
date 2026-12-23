@@ -9,7 +9,7 @@ export const CHECK_TASKS = [
   'RESTORE_REHEARSAL', 'CLOUD_REVIEW',
   'ASSET_AUDIT', 'PERMISSION_REVIEW', 'SECRET_ROTATION', 'NETWORK_MAP_REVIEW',
   'REMOVABLE_MEDIA_REVIEW', 'CARRY_REVIEW', 'ACCOUNT_REVIEW', 'OPS_ACCESS_REVIEW', 'TRAINING_REVIEW',
-  'SOFTWARE_REVIEW',
+  'SOFTWARE_REVIEW', 'KEY_ROLE_REVIEW',
 ] as const
 export type CheckTask = (typeof CHECK_TASKS)[number]
 
@@ -21,6 +21,8 @@ export const CHECK_FEATURE: Readonly<Partial<Record<CheckTask, FeatureId>>> = {
   MONTHLY_EXPORT: 'monthly-export',
   ASSET_AUDIT: 'inventory-audit',
   NETWORK_MAP_REVIEW: 'network-map',
+  // 주요 직무자 재검토(13-301 · 리뷰 R-255) — 보안과 심사 묶음
+  KEY_ROLE_REVIEW: 'key-roles',
 }
 
 /** `periodic_check` 에 남는 업무 — 로그 점검을 뺀 나머지 */
@@ -66,6 +68,8 @@ export const CHECK_CYCLE_OF: Readonly<Record<FixedCycleTask, CheckCycle>> = {
   TRAINING_REVIEW: 'YEARLY',
   // 도입 소프트웨어 재검토(03-decisions 13-285, 리뷰 R-239) — 완료 때 소프트웨어 · 검토 없음 · 조건부 수를 남긴다(03-flows 35)
   SOFTWARE_REVIEW: 'YEARLY',
+  // 주요 직무자 재검토(03-decisions 13-301, 리뷰 R-255) — 완료 때 주요 직무자 · 1등급 직무 수를 남긴다(03-flows 26)
+  KEY_ROLE_REVIEW: 'YEARLY',
 }
 
 /**

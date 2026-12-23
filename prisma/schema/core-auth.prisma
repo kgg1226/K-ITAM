@@ -310,7 +310,7 @@ model PeriodicCheck {
   result    LogReviewResult
   /// 500자까지. ISSUE 이면 비울 수 없다(core/app/record/periodic-check.ts 가 막는다)
   memo      String?           @db.VarChar(500)
-  /// 완료 때 함께 남긴 건수 — `ACCOUNT_REVIEW`(13-259)만 `{accounts, adminOnly, needsCheck}`. 다른 업무는 비운다
+  /// 완료 때 함께 남긴 건수 — `ACCOUNT_REVIEW`(13-259) · `TRAINING_REVIEW` · `SOFTWARE_REVIEW` · `KEY_ROLE_REVIEW`(13-301 `{people, roles}`)만. 다른 업무는 비운다
   counts    Json?
   checkedBy String            @map("checked_by")
   checkedAt DateTime          @default(now()) @map("checked_at")
@@ -351,4 +351,6 @@ enum PeriodicCheckTask {
   SOFTWARE_REVIEW
   /// 서버 OS 업데이트(03-decisions 13-312 · 리뷰 R-264) — 매월. 그 달 적용 기록(os_update_record)을 완료 창에 미리 채운다
   SERVER_OS_UPDATE
+  /// 주요 직무자 재검토(03-decisions 13-301 · 리뷰 R-255) — 연 1회. 완료 때 주요 직무자 · 1등급 직무 수를 counts 에 남긴다
+  KEY_ROLE_REVIEW
 }

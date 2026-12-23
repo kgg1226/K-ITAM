@@ -40,6 +40,8 @@ export const peopleHref = (
     status?: 'CURRENT' | 'ACTIVE' | 'ON_LEAVE' | 'LEFT' | 'EXTERNAL' | 'EXTERNAL_ENDED'
     /** 보안 필터(03-flows 34 · 리뷰 R-238) — 서약 없음 · 올해 교육 미이수 */
     security?: 'pledge' | 'training'
+    /** 보안 등급 필터(03-flows 6 · 13-301 · 리뷰 R-255) — '1' 이 주요 직무자 */
+    grade?: string
   } = {},
 ) => at(locale, '/people', q)
 

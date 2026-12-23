@@ -7,13 +7,13 @@ import { common } from '@/core/locales/ko'
 
 // 03-flows 26 "대상 기간 · 기한" · "기한 지남" — 한국 날짜(부르는 쪽이 kstToday 로 넘긴다)
 describe('정기 점검 — 대상 기간 · 기한(03-flows 26)', () => {
-  it('업무 열과 주기 — 매월 셋(서버 OS 업데이트 R-264) · 분기 셋(반출입 이력 점검 R-194) · 연 1회 일곱(구성도 현행화 R-191 · 운영 권한 목록 확인 R-224 · 교육 이수 확인 R-238 · 도입 소프트웨어 재검토 R-239) · 보조저장매체 실태 점검은 설정(기본 반기, R-193) · 반기 계정 검토(R-197), 로그 점검만 log_review', () => {
-    expect(CHECK_TASKS).toHaveLength(15)
+  it('업무 열과 주기 — 매월 셋(서버 OS 업데이트 R-264) · 분기 셋(반출입 이력 점검 R-194) · 연 1회 여덟(구성도 현행화 R-191 · 운영 권한 목록 확인 R-224 · 교육 이수 확인 R-238 · 도입 소프트웨어 재검토 R-239 · 주요 직무자 재검토 R-255) · 보조저장매체 실태 점검은 설정(기본 반기, R-193) · 반기 계정 검토(R-197), 로그 점검만 log_review', () => {
+    expect(CHECK_TASKS).toHaveLength(16)
     const by = (c: string) => CHECK_TASKS.filter((t) => checkCycleOf(t) === c)
     expect(by('MONTHLY')).toEqual(['LOG_REVIEW', 'MONTHLY_EXPORT', 'SERVER_OS_UPDATE'])
     expect(by('QUARTERLY')).toEqual(['RESTORE_REHEARSAL', 'CLOUD_REVIEW', 'CARRY_REVIEW'])
     expect(by('HALF')).toEqual(['REMOVABLE_MEDIA_REVIEW', 'ACCOUNT_REVIEW'])
-    expect(by('YEARLY')).toEqual(['ASSET_AUDIT', 'PERMISSION_REVIEW', 'SECRET_ROTATION', 'NETWORK_MAP_REVIEW', 'OPS_ACCESS_REVIEW', 'TRAINING_REVIEW', 'SOFTWARE_REVIEW'])
+    expect(by('YEARLY')).toEqual(['ASSET_AUDIT', 'PERMISSION_REVIEW', 'SECRET_ROTATION', 'NETWORK_MAP_REVIEW', 'OPS_ACCESS_REVIEW', 'TRAINING_REVIEW', 'SOFTWARE_REVIEW', 'KEY_ROLE_REVIEW'])
     // 운영 권한 목록 확인(R-224) — 대상 기간은 다른 연 1회 줄과 같은 꼴, 확인 대상 넷은 줄 글자가 아니라 title
     expect(checkTarget(checkCycleOf('OPS_ACCESS_REVIEW'), '2026-12-19', new Set())).toEqual({ period: '2025', deadline: '2025-12-31', overdue: true })
     expect(checkTarget(checkCycleOf('OPS_ACCESS_REVIEW'), '2026-12-19', new Set(['2025']))).toEqual({ period: '2026', deadline: '2026-12-31', overdue: false })

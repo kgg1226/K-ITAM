@@ -571,6 +571,16 @@ export function trainingTemplateFilename(today: string): string {
   return `교육 이수 가져오기 예시_${today}.csv`
 }
 
+/** 주요 직무자 명단 파일 이름(03-flows 26, 13-301 · 리뷰 R-255) — `주요 직무자 명단_<YYYY-MM-DD>.csv` */
+export function keyRoleListFilename(today: string): string {
+  return `주요 직무자 명단_${today}.csv`
+}
+
+/** 목록 "보안 등급" 필터 값(`?grade=`, 03-flows 6 · 리뷰 R-255) — 1 · 2 · 3 만 받는다 */
+export function gradeFilterOf(v: string | undefined | null): 1 | 2 | 3 | undefined {
+  return v === '1' ? 1 : v === '2' ? 2 : v === '3' ? 3 : undefined
+}
+
 /** 예시 두 줄 — `example.com` 과 지어낸 이름만(13-150) */
 export const TRAINING_TEMPLATE_ROWS: readonly (readonly string[])[] = [
   ['seoyun.lee@example.com', '2026-03-14'],

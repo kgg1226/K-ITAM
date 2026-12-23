@@ -296,6 +296,14 @@ export const ko = {
   pledgeEmptyFile: '빈 파일입니다.',
   pledgeTooBig: '10MB 까지 받습니다.',
   pledgeLeft: '퇴사한 임직원은 서약을 기록할 수 없습니다.',
+  /** 보안 등급 필터 · 직무 값 뒤 등급(03-flows 6 · 13-301 · 리뷰 R-255, 기준 그림 key-roles-1222) */
+  gradeFilter: '보안 등급',
+  gradeFilterValues: { 1: '주요 직무자(1등급)', 2: '2등급', 3: '3등급' } as Record<1 | 2 | 3, string>,
+  gradeWord: (g: number) => `${g}등급`,
+  /** 주요 직무자 명단 CSV 열(03-flows 26 "명단") — 이메일 없음 */
+  keyRoleColumns: ['이름', '조직', '직책', '직무', '보안 등급', '상태'] as const,
+  /** 명단을 내려받을 때 개인정보 접속기록의 범위 글 */
+  keyRoleListScope: '주요 직무자 명단 다운로드',
   securityFilter: '보안',
   securityFilterValues: { pledge: '서약 없음', training: '올해 교육 미이수' },
   trainingImport: '교육 이수 가져오기',

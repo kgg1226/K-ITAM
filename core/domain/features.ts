@@ -45,6 +45,8 @@ export const FEATURES = [
   { id: 'feedback', group: 'OPS', uses: [], pages: [under('/feedback')], apis: [under('/api/feedback')] },
   // 보안과 심사 — 처음 설치 때 끈다(13-339 ③). 화면 · api 주소가 따로 없다 — 예약 작업 · 외부 연동 줄 · 정기 점검 덧붙임을 등록(`slot.feature`)으로 거른다
   { id: 'training-sync', group: 'AUDIT', uses: [], pages: [], apis: [] },
+  // 주요 직무자(13-301 · 리뷰 R-255) — 임직원 목록 보안 등급 칸 · 연 1회 재검토 줄 · 명단 내려받기
+  { id: 'key-roles', group: 'AUDIT', uses: [], pages: [], apis: [/^\/api\/directory\/key-roles$/] },
 ] as const satisfies readonly Def[]
 
 export type FeatureId = (typeof FEATURES)[number]['id']

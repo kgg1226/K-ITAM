@@ -472,6 +472,8 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .people__ext { flex: none; }
 /* 퇴사의 파기됨 · 파기 예정일 꼬리표는 상태 아래 둘째 줄 — 말줄임 밖에 두어 날짜가 잘리지 않는다(리뷰 R-65 마) */
 .people__status .tag { display: block; inline-size: fit-content; max-inline-size: 100%; margin-top: 2px; white-space: normal; }
+/* 직무의 보안 등급(리뷰 R-255) — 직무 이름 아래 둘째 줄 12px 회색. 직무 칸이 좁아(R-216) 같은 줄에 두면 이름이 다 가려진다 */
+.people__grade { display: block; margin-top: 2px; font-size: 12px; color: var(--tx3); }
 .people__num, .org__num, .role__num { font-variant-numeric: tabular-nums; }
 
 /* 이름 · 이메일 · 조직 · 직책(리뷰 R-54) · 직무 · 상태 · 보유 자산 · 동작 — 칸을 더하면 여기도 함께 나눈다(합 100%).

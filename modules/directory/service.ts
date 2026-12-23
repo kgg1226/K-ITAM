@@ -6,7 +6,7 @@ import { personSubText } from '@/core/domain/person-sub'
 import type { Prisma } from '@prisma/client'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import {
-  isSuperadmin, canDeleteJobRole, canDeleteOrg, canManageAccessLocation, canManageDirectory, canSeeAccessLocation, canManageJobGrade, canMarkPersonLeft, canReadDirectory, canReadJobGrade, canSeeField,
+  isSuperadmin, canReadKeyRoleList, canDeleteJobRole, canDeleteOrg, canManageAccessLocation, canManageDirectory, canSeeAccessLocation, canManageJobGrade, canMarkPersonLeft, canReadDirectory, canReadJobGrade, canSeeField,
 } from '@/core/domain/auth/policy'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { LEAVE_BLOCKING_STATUSES } from '@/core/domain/asset/rules'
@@ -24,6 +24,7 @@ import { notify, resolveNotices } from '@/core/app/notify'
 import { fileStore } from '@/core/infra/file-store'
 import { errFields, log } from '@/core/infra/log'
 import { completeCheckByImportIn } from '@/core/app/record/periodic-check'
+import { recordPiView } from '@/core/app/record/pi-access'
 import {
   DISPOSED_NAME, disposedEmail, lockLoginOfPerson, maskLoginOfEmail, unlockLoginOfPerson,
 } from '@/core/app/account/lock'
@@ -49,7 +50,7 @@ import {
   type JudgedPersonRow, type PeopleImportAt, workLocationError,
   PEOPLE_IMPORT_OPTIONAL, nextEmployment, externalDaysLeft, externalEnded, type EmploymentFields, type EmploymentInput,
   PLEDGE_FILE_MAX_BYTES, TRAINING_IMPORT_COLUMNS, TRAINING_TEMPLATE_ROWS, countTraining, judgeTrainingRows, pledgeDayError, readTrainingHeader,
-  trainingTemplateFilename, yearRange, isThisYear, type JudgedTrainingRow, type SecurityFilter, type TrainingImportColumn,
+  trainingTemplateFilename, keyRoleListFilename, yearRange, isThisYear, type JudgedTrainingRow, type SecurityFilter, type TrainingImportColumn,
 } from './rules'
 import { runCreateHooks, type SearchHit } from '@/core/slots'
 import { ko } from './locales/ko'
@@ -106,6 +107,8 @@ export async function listPeople(
     security?: SecurityFilter
     /** 외부 인력(03-flows 39 · 리뷰 R-254) — 퇴사 제외. `ENDED` 는 종료 예정일이 지난 사람만(오늘은 아직 지나지 않음) */
     external?: 'ALL' | 'ENDED'
+    /** 직무의 보안 등급(03-flows 6, 13-301 · 리뷰 R-255) — 1등급이 주요 직무자. `person.job` 이 숨김이거나 기능 `key-roles` 가 꺼졌으면 무시한다 */
+    grade?: Grade
   } = {},
 ): Promise<PersonDto[]> {
   requireRead(ctx)
@@ -113,13 +116,15 @@ export async function listPeople(
   const sec = filter.security && canManageDirectory(ctx) ? securityWhere(filter.security, kstToday()) : null
   const tree = filter.orgTreeId ? await subtreeOrgIdsOf([filter.orgTreeId]) : null
   const job = filter.jobRoleId && canSeeField(ctx, fields.job) ? filter.jobRoleId : undefined
+  const gradeRoles = filter.grade && canFilterGrade(ctx) ? await jobRoleIdsOfGrade(prisma, filter.grade) : null
   const rows = await prisma.person.findMany({
     where: {
       ...(filter.status ? { status: filter.status } : filter.current ? { status: { not: 'LEFT' as const } } : {}),
       ...(filter.orgId ? { orgId: filter.orgId } : {}),
       ...(tree ? { orgId: { in: tree } } : {}),
       ...(job ? { jobRoleId: job } : {}),
-      ...(sec ? { AND: [sec] } : {}),
+      // 보안 등급과 보안 설정 조건은 같은 AND 에 모은다 — 따로 펼치면 뒤의 것이 앞의 것을 덮는다
+      ...(gradeRoles || sec ? { AND: [...(gradeRoles ? [{ jobRoleId: { in: gradeRoles } }] : []), ...(sec ? [sec] : [])] } : {}),
       ...(filter.external ? externalWhere(filter.external, todayDay) : {}),
     },
     include: {
@@ -1772,4 +1777,51 @@ export async function countStaleUnknownEmails(ctx: Ctx, now: Date = new Date()):
   const before = new Date(now.getTime() - UNKNOWN_STALE_DAYS * 86_400_000)
   const n = await prisma.trainingSyncUnknown.count({ where: { firstSeenAt: { lt: before } } })
   return n > 0 ? { unknownEmails: n } : null
+}
+
+// ── 주요 직무자(03-flows 6 · 26 "주요 직무자 재검토 줄", 03-decisions 13-301 · 리뷰 R-255 — ISMS-P 2.2.1) ─────────────
+
+/** 보안 등급 필터 · 직무 값 뒤 등급 — `person.job` 이 보이고 기능 "주요 직무자" 가 켜졌을 때만(03-flows 6) */
+export const canFilterGrade = (ctx: Ctx) => canSeeField(ctx, fields.job) && isFeatureOn(ctx.features, 'key-roles')
+
+/** 그 등급의 직무 id — 등급은 저장하지 않고 점수에서 계산한다(7-2). 직무는 수십 개라 다 읽는다 */
+async function jobRoleIdsOfGrade(db: Pick<Prisma.TransactionClient, 'jobRole'>, grade: Grade): Promise<string[]> {
+  const roles = await db.jobRole.findMany({ select: { id: true, ciaC: true, ciaI: true, ciaA: true } })
+  return roles.filter((r) => securityGrade(r.ciaC, r.ciaI, r.ciaA) === grade).map((r) => r.id)
+}
+
+/** 주요 직무자의 범위 — 1등급 직무의 재직 · 휴직자(퇴사 제외, 13-53 과 같은 범위) */
+const keyRoleWhere = (ids: string[]): Prisma.PersonWhereInput => ({ jobRoleId: { in: ids }, status: { not: 'LEFT' } })
+
+/** 정기 점검 "주요 직무자 재검토" 완료 때 남길 건수 — 주요 직무자 수 · 1등급 직무 수(사람이 없는 직무도 센다). 받은 tx 로만 */
+export async function countKeyRolesTx(tx: Prisma.TransactionClient): Promise<{ people: number; roles: number }> {
+  const ids = await jobRoleIdsOfGrade(tx, 1)
+  const people = ids.length === 0 ? 0 : await tx.person.count({ where: keyRoleWhere(ids) })
+  return { people, roles: ids.length }
+}
+
+/** 주요 직무자 수 — 정기 점검 "주요 직무자 재검토" 의 대상 판정(04-architecture `checkTargets`)이 쓴다. 있고 없음만 보므로 하나까지 센다 */
+export async function countKeyRolePeople(): Promise<number> {
+  const ids = await jobRoleIdsOfGrade(prisma, 1)
+  if (ids.length === 0) return 0
+  return prisma.person.count({ where: keyRoleWhere(ids), take: 1 })
+}
+
+/**
+ * 주요 직무자 명단 CSV(03-flows 26 "명단", 07-permissions "내려받기 지점"). 정기 점검 줄과 같은 판정(`canReadKeyRoleList`) — 아니면 404.
+ * 이메일은 싣지 않는다. 내려받을 때마다 개인정보 접속기록 한 줄(목록 열람, 범위 "주요 직무자 명단 다운로드").
+ */
+export async function getKeyRoleListFile(ctx: Ctx): Promise<{ filename: string; body: string }> {
+  if (!canReadKeyRoleList(ctx)) throw new NotFound()
+  const ids = await jobRoleIdsOfGrade(prisma, 1)
+  const rows = ids.length === 0 ? [] : await prisma.person.findMany({
+    where: keyRoleWhere(ids),
+    select: { name: true, title: true, status: true, org: { select: { name: true } }, jobRole: { select: { name: true } } },
+    orderBy: [{ name: 'asc' }],
+  })
+  const body = toCsv([...ko.keyRoleColumns], rows.map((p) => [
+    p.name, p.org?.name ?? '', p.title ?? '', p.jobRole?.name ?? '', ko.gradeWord(1), ko.personStatus[p.status as PersonStatus],
+  ]))
+  await recordPiView(ctx, { kind: 'PEOPLE_LIST', scope: ko.keyRoleListScope })
+  return { filename: keyRoleListFilename(kstToday()), body }
 }
