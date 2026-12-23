@@ -4,10 +4,12 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { DateInput } from '@/core/ui/date-input'
+import { showDate } from '@/core/ui/date'
 import { kstToday } from '@/core/domain/day'
 import type { PersonDetailDto } from '../dto'
 import { ko } from '../locales/ko'
 import { defaultRetainUntil, earliestRetainDay, keepEditOpen, regradeOutcome, REVERT_REASON_MAX } from '../rules'
+import { originTitle } from './origin'
 
 type Opt = { id: string; name: string; depth?: number }
 
@@ -113,6 +115,8 @@ export function PersonAction({ kind, person, orgs, roles, places = [], base, pen
   const [endsOn, setEndsOn] = useState(person.endsOn ?? '')
   // 보안 서약(03-flows 34 "서약 입력", 리뷰 R-238) — `directory` 수정일 때만 칸이 있다. 넣으면 새 서약 줄 하나(앞 줄은 남는다)
   const showPledge = person.security !== undefined
+  // 가장 늦은 서약 줄이 자동 수집이면 입력 칸 대신 그 날짜 글자(03-flows 34 "출처 표시" · 13-290 ③ · 리뷰 R-244)
+  const syncedPledge = person.security?.pledge?.origin.source === 'SYNC' ? person.security.pledge : null
   const [pledgeDay, setPledgeDay] = useState('')
   const [pledgeFile, setPledgeFile] = useState<File | null>(null)
   const [pledgeKey, setPledgeKey] = useState(0)
@@ -149,7 +153,7 @@ export function PersonAction({ kind, person, orgs, roles, places = [], base, pen
       if (affected > 0) { setConfirmRole(affected); return }
     }
     // 서약을 먼저 남긴다 — 남으면 칸을 비워, 아래 저장이 틀려 다시 눌러도 같은 서약이 두 번 남지 않는다
-    if (showPledge && (pledgeDay || pledgeFile)) {
+    if (showPledge && !syncedPledge && (pledgeDay || pledgeFile)) {
       // 서약서만 고르고 서약일이 비면 보내지 않고 서약일 칸으로 초점을 옮긴다(Modern Web Guidance `forms`)
       if (!pledgeDay) { setError(ko.pledgeNeedDay); document.getElementById('person-edit-pledge-day')?.focus(); return }
       if (!(await savePledge())) return
@@ -303,7 +307,13 @@ export function PersonAction({ kind, person, orgs, roles, places = [], base, pen
               </div>
             </>
           )}
-          {showPledge && (
+          {showPledge && syncedPledge && (
+            <div>
+              <span className="person-action__synced-label" id="person-edit-pledge-synced">{ko.pledgeLabel}</span>
+              <p className="person-action__synced" aria-labelledby="person-edit-pledge-synced" title={originTitle(syncedPledge.origin)}>{showDate(syncedPledge.day)}</p>
+            </div>
+          )}
+          {showPledge && !syncedPledge && (
             <>
               <div>
                 {/* 보안 서약(03-flows 34) — 서약일과 서약서 파일. 비워 두면 서약 줄을 남기지 않는다 */}

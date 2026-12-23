@@ -300,6 +300,25 @@ export const ko = {
   securityFilterValues: { pledge: '서약 없음', training: '올해 교육 미이수' },
   trainingImport: '교육 이수 가져오기',
   trainingImportTitle: '교육 이수 가져오기',
+  // 보안 교육 이수 · 서약 자동 수집(03-flows 34 "자동 수집", 13-290 · 리뷰 R-244)
+  syncTrainingTitle: '보안 교육 이수 자동 수집',
+  syncPledgeTitle: '보안 서약 자동 수집',
+  /** 외부 연동 줄 이름(13-290 ①) */
+  syncLabel: { TRAINING: '보안 교육 이수', PLEDGE: '보안 서약' } as const,
+  syncProvider: { XAPI: 'xAPI', DOCUSIGN: 'Docusign' } as Record<string, string>,
+  syncLast: (at: string) => `마지막 수집 ${at}`,
+  syncFailing: (days: number) => `수집 실패 · ${days}일`,
+  syncNone: '연동 안 됨',
+  syncNoRun: '수집 기록 없음',
+  /** 보조 글 — 숫자만 주황(13-290 ④) */
+  syncUnknown: '원장에 없는 이메일',
+  syncUnknownTitle: (label: string) => `${label} · 원장에 없는 이메일`,
+  syncUnknownCols: ['이메일', '처음 보인 날', '건수'] as const,
+  syncClose: '닫기',
+  /** 값의 title(13-290 ③) — "자동 수집 · xAPI · 12/19 05:40" · "가져오기 · 12/01" · "첨부 · 서약서.pdf" */
+  originSync: (provider: string, at: string) => `자동 수집 · ${provider} · ${at}`,
+  originImport: (at: string) => `가져오기 · ${at}`,
+  originFile: (name: string) => `첨부 · ${name}`,
   trainingTemplateNotes: [
     '이메일로 임직원을 찾아 이수일을 기록합니다. 대소문자는 가리지 않습니다.',
     '이수일은 2026-03-14 · 2026/03/14 형식으로 적습니다.',

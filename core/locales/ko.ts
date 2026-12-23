@@ -66,6 +66,8 @@ export const common = {
     accountCounts: { accounts: '계정', adminOnly: '관리 전용', needsCheck: '확인 필요' },
     /** 교육 이수 확인 완료 상태 뒤 한 줄(13-284 · 리뷰 R-238) */
     trainingCounts: { completed: '이수', missing: '미이수' },
+    // 상태 뒤 지금의 건수(04-architecture `checkNotes` · 13-290 ④ · 리뷰 R-244) — 숫자만 주황
+    notes: { unknownEmails: '원장에 없는 이메일' },
     /** 도입 소프트웨어 재검토 완료 상태 뒤 한 줄(13-285 ④ · 리뷰 R-239) */
     softwareCounts: { software: '소프트웨어', noReview: '검토 없음', conditional: '조건부' },
     dialogTitle: (task: string, period: string) => `${task} · ${period} 완료 기록`,
@@ -110,6 +112,7 @@ export const common = {
       asset: '자산', 'csv-upload': 'CSV 가져오기', classification: '분류', people: '임직원', software: '소프트웨어', account: '계정',
       cost: '비용', contract: '계약', renewal: '갱신 알림', access: '접속 보안', incident: '보안 사고',
       'monthly-export': '월간 내보내기', 'inventory-audit': '자산 실사', eol: '보안 지원 종료', 'network-map': '네트워크 구성도', feedback: '의견함',
+      'training-sync': '보안 교육 · 서약 자동 수집',
     } as Record<string, string>,
     /** 체크박스의 title — 그 기능이 무엇을 하는지 한 줄 */
     desc: {
@@ -118,6 +121,7 @@ export const common = {
       renewal: '만료 · 갱신 알림', access: '허용 IP · 로그인 이력 · 비밀번호 정책', incident: '분실 · 보안 사고 신고와 판정',
       'monthly-export': '매월 1일 증적 묶음 자동 생성 · 월간 내보내기 점검 줄', 'inventory-audit': '자산 실사 회차 · 오늘 할 일 실사 · 연 1회 실사 점검 줄',
       eol: '보안 지원 종료 화면 · 자산 상세 종료일', 'network-map': '네트워크 구성도 파일 판 관리 · 연 1회 구성도 점검 줄', feedback: '의견 보내기 버튼 · 의견함',
+      'training-sync': '교육 플랫폼 · 전자서명 서비스에서 이수 · 서약 기록을 매일 받음 · 외부 연동 두 줄',
     } as Record<string, string>,
     /** 보관 기간 정리 작업이 있는 기능 — 확인 창 안내 줄의 title(13-345 ②) */
     purge: { 'monthly-export': '월간 묶음 5년 뒤 삭제', feedback: '닫힌 의견 3년 뒤 삭제' } as Record<string, string>,

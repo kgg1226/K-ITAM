@@ -19,6 +19,9 @@ export type { WorkLocationDto } from './dto'
 export { listPledgelessIds } from './service'
 // 대시보드 곧 만료의 외부 인력 줄(03-flows 39, 리뷰 R-254) — `directory` 수정이 아니면 빈 목록. 권한은 service 가 본다
 export { listExternalDue } from './service'
+// 외부 연동 넷째 · 다섯째 줄(03-flows 34 · 리뷰 R-244) — 최고 관리자 · 기능이 켜졌을 때만 값, 아니면 null
+export { getTrainingSyncLines } from './service'
+export type { TrainingSyncLineDto } from './dto'
 
 function requireRead(ctx: Ctx) {
   if (!canReadDirectory(ctx)) throw new NotFound()

@@ -6,12 +6,18 @@ import { personSubText } from '@/core/domain/person-sub'
 import type { Prisma } from '@prisma/client'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import {
-  canDeleteJobRole, canDeleteOrg, canManageAccessLocation, canManageDirectory, canSeeAccessLocation, canManageJobGrade, canMarkPersonLeft, canReadDirectory, canReadJobGrade, canSeeField,
+  isSuperadmin, canDeleteJobRole, canDeleteOrg, canManageAccessLocation, canManageDirectory, canSeeAccessLocation, canManageJobGrade, canMarkPersonLeft, canReadDirectory, canReadJobGrade, canSeeField,
 } from '@/core/domain/auth/policy'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { LEAVE_BLOCKING_STATUSES } from '@/core/domain/asset/rules'
-import { writeChangeLog } from '@/core/app/record/change-log'
-import { daysBetween, dayOf, dayToDate, kstToday, shiftDays } from '@/core/domain/day'
+import { writeChangeLog, writeCollectChangeLog } from '@/core/app/record/change-log'
+import { daysBetween, dayOf, dayToDate, kstDayStart, kstToday, shiftDayYears, shiftDays } from '@/core/domain/day'
+import { maskLogin } from '@/core/domain/mask'
+import { isFeatureOn } from '@/core/domain/features'
+import {
+  SYNC_FAIL_WARN_DAYS, UNKNOWN_STALE_DAYS, docusignSession, fetchDocusign, fetchDocusignFile, fetchXapi, matchRecords, realSyncFetch, reasonOf,
+  syncProvider, type DocusignSession, type SyncFailReason, type SyncFetch, type SyncKind, type SyncRecord, type SyncEnv,
+} from './sync'
 import { showDate } from '@/core/ui/date'
 import { changeEnumWord } from '@/core/domain/change-words'
 import { notify, resolveNotices } from '@/core/app/notify'
@@ -34,6 +40,7 @@ import { sameNameSubs } from '@/core/app/person/same-name'
 import type {
   Cia, CiaCriteria, CriteriaDto, Grade, GradeImpactDto, JobRoleDto, OrgMemberDto, OrgNodeDto, PeopleImportApplyDto, PeopleImportPreviewDto,
   PersonDetailDto, PersonDto, PersonEmployment, PersonStatus, WorkLocationDto, TrainingImportApplyDto, TrainingImportPreviewDto,
+  TrainingSyncLineDto,
 } from './dto'
 import {
   REVERT_REASON_MAX, canChangeStatus, statusDenied, canMarkLeft, checkCriteria, criteriaOf, isCia, isDefaultCriteria, defaultRetainUntil, isRetainTooEarly,
@@ -1379,14 +1386,24 @@ function securityWhere(f: SecurityFilter, today: string): Prisma.PersonWhereInpu
 async function securityOf(personId: string): Promise<NonNullable<PersonDetailDto['security']>> {
   const [pledge, training] = await Promise.all([
     prisma.securityPledge.findFirst({
-      where: { personId }, orderBy: [{ signedOn: 'desc' }, { createdAt: 'desc' }], select: { id: true, signedOn: true, fileKey: true },
+      where: { personId }, orderBy: [{ signedOn: 'desc' }, { createdAt: 'desc' }],
+      select: { id: true, signedOn: true, fileKey: true, filename: true, source: true, provider: true, createdAt: true },
     }),
-    prisma.trainingCompletion.findFirst({ where: { personId }, orderBy: { completedOn: 'desc' }, select: { completedOn: true } }),
+    prisma.trainingCompletion.findFirst({
+      where: { personId }, orderBy: { completedOn: 'desc' }, select: { completedOn: true, source: true, provider: true, createdAt: true },
+    }),
   ])
   const trainedOn = training ? dayOf(training.completedOn) : null
   return {
-    pledge: pledge ? { id: pledge.id, day: dayOf(pledge.signedOn)!, hasFile: pledge.fileKey !== null } : null,
+    pledge: pledge
+      ? {
+        id: pledge.id, day: dayOf(pledge.signedOn)!, hasFile: pledge.fileKey !== null,
+        // 출처는 날짜의 title 에만(13-290 ③) — 자동 수집 · 첨부. 첨부가 없는 직접 기록은 title 없음
+        origin: { source: pledge.source, provider: pledge.provider, at: pledge.createdAt.toISOString(), filename: pledge.filename },
+      }
+      : null,
     trainedOn,
+    trainedOrigin: training ? { source: training.source, provider: training.provider, at: training.createdAt.toISOString(), filename: null } : null,
     trainedThisYear: isThisYear(trainedOn, kstToday()),
   }
 }
@@ -1571,4 +1588,188 @@ export async function getTrainingImportTemplate(ctx: Ctx): Promise<{ filename: s
     filename: trainingTemplateFilename(kstToday()),
     body: toCsv([...TRAINING_IMPORT_COLUMNS], TRAINING_TEMPLATE_ROWS.map((r) => [...r])),
   }
+}
+
+// ── 보안 교육 이수 · 서약 자동 수집(03-flows 34 "자동 수집", 03-decisions 13-290 · 리뷰 R-244) ─────────────────
+
+/** 종류 하나의 결과 — 공급자가 없으면 건너뜀, 실패는 까닭 코드만 */
+export type TrainingSyncOutcome =
+  | { skipped: 'no-provider' }
+  | { ok: true; received: number; matched: number; added: number; unknown: number }
+  | { ok: false; reason: SyncFailReason }
+
+async function defaultSyncAlert(text: string): Promise<void> {
+  const { postMessenger } = await import('@/core/app/notify')
+  await postMessenger(text)
+}
+
+/** 원장에 없는 이메일 목록을 다시 쓴다 — 다시 보인 이메일은 처음 보인 시각을 두고, 보이지 않은 이메일은 지운다(02-data-model) */
+async function rewriteUnknownTx(tx: Prisma.TransactionClient, kind: SyncKind, unknown: ReadonlyMap<string, number>, now: Date): Promise<void> {
+  const emails = [...unknown.keys()]
+  await tx.trainingSyncUnknown.deleteMany({ where: { kind, ...(emails.length ? { email: { notIn: emails } } : {}) } })
+  for (const [email, count] of unknown) {
+    await tx.trainingSyncUnknown.upsert({
+      where: { kind_email: { kind, email } }, create: { kind, email, firstSeenAt: now, count }, update: { count },
+    })
+  }
+}
+
+/**
+ * 매일 작업 `training-sync`(05:40). 종류(교육 · 서약)마다 따로 — 한쪽이 실패해도 다른 쪽은 돈다. 공급자가 없으면 그 종류는 아무것도 하지 않는다.
+ * 받은 기록을 이메일로 사람에 맞춰 **한 트랜잭션에서** 줄 넣기 · 변경 이력(수행자 "자동 수집", 건수만) · 실행 기록 · 원장에 없는 이메일 목록을
+ * 함께 쓴다(절대 규칙 6). 실패하면 실행 기록만 남기고 운영 경보 한 줄 — 까닭 코드뿐(절대 규칙 9).
+ */
+export async function runTrainingSync(
+  fetchFn: SyncFetch = realSyncFetch, alert: (text: string) => Promise<void> = defaultSyncAlert, now: Date = new Date(),
+  env: SyncEnv = process.env,
+): Promise<Record<SyncKind, TrainingSyncOutcome>> {
+  return {
+    TRAINING: await syncOne('TRAINING', fetchFn, alert, now, env),
+    PLEDGE: await syncOne('PLEDGE', fetchFn, alert, now, env),
+  }
+}
+
+async function syncOne(
+  kind: SyncKind, f: SyncFetch, alert: (text: string) => Promise<void>, now: Date, env: SyncEnv,
+): Promise<TrainingSyncOutcome> {
+  const provider = syncProvider(kind, env)
+  if (!provider) return { skipped: 'no-provider' }
+  const fail = async (e: unknown): Promise<TrainingSyncOutcome> => {
+    const reason = reasonOf(e)
+    // 실행 기록 행 자체가 기록이다(03-service "이력을 따로 남기지 않는 자리")
+    await prisma.$transaction((tx) => tx.trainingSyncRun.create({ data: { kind, provider, startedAt: now, ok: false, failReason: reason } }))
+    log.warn({ kind, provider, reason }, '보안 교육 · 서약 자동 수집 실패')
+    await alert(`[K-ITAM] ${kind === 'TRAINING' ? '보안 교육 이수' : '보안 서약'} 자동 수집 실패 — ${provider} · ${reason} · ${kstToday(now)}`).catch(() => {
+      log.warn({ kind, provider }, '자동 수집 실패 경보를 보내지 못했다')
+    })
+    return { ok: false, reason }
+  }
+  let got: { records: SyncRecord[]; received: number }
+  let session: DocusignSession | null = null
+  try {
+    if (kind === 'TRAINING') got = await fetchXapi(f, now, env)
+    else {
+      session = await docusignSession(f, now, env)
+      got = await fetchDocusign(f, session, now, env)
+    }
+  } catch (e) {
+    return fail(e)
+  }
+
+  const people = await prisma.person.findMany({ select: { id: true, email: true, status: true } })
+  const m = matchRecords(got.records, people)
+
+  // 서약: 이미 넣은 서명은 건너뛰고, 새 서명의 서명본을 트랜잭션 앞에 저장한다(실패하면 지운다 — 직접 기록과 같다)
+  type NewPledge = { id: string; personId: string; day: string; externalId: string; fileKey: string | null; size: number | null }
+  const pledges: NewPledge[] = []
+  if (kind === 'PLEDGE') {
+    const ids = [...new Set(m.toAdd.map((r) => r.externalId!).filter(Boolean))]
+    const have = new Set((await prisma.securityPledge.findMany({
+      where: { provider: 'DOCUSIGN', externalId: { in: ids } }, select: { externalId: true },
+    })).map((r) => r.externalId))
+    const seen = new Set<string>()
+    for (const r of m.toAdd) {
+      if (!r.externalId || have.has(r.externalId) || seen.has(r.externalId)) continue
+      seen.add(r.externalId)
+      const id = crypto.randomUUID()
+      const bytes = session && r.envelopeId ? await fetchDocusignFile(f, session, r.envelopeId) : null
+      // 10MB 를 넘거나 받지 못한 서명본은 날짜만 남긴다(02-data-model `security_pledge.fileKey`)
+      const keep = bytes && bytes.byteLength > 0 && bytes.byteLength <= PLEDGE_FILE_MAX_BYTES ? bytes : null
+      const fileKey = keep ? `pledges/${id}` : null
+      if (keep && fileKey) await fileStore().put(fileKey, keep, 'application/octet-stream')
+      pledges.push({ id, personId: r.personId, day: r.day, externalId: r.externalId, fileKey, size: keep?.byteLength ?? null })
+    }
+  }
+
+  try {
+    const added = await prisma.$transaction(async (tx) => {
+      let added = 0
+      if (kind === 'TRAINING') {
+        const rows = new Map<string, { personId: string; day: string }>()
+        for (const r of m.toAdd) rows.set(`${r.personId}|${r.day}`, { personId: r.personId, day: r.day })
+        if (rows.size > 0) {
+          // 이미 있는 (사람, 이수일) 줄은 그대로 — 먼저 넣은 출처가 남는다
+          const res = await tx.trainingCompletion.createMany({
+            data: [...rows.values()].map((r) => ({
+              personId: r.personId, completedOn: dayToDate(r.day), source: 'SYNC' as const, provider, createdBy: 'system', createdAt: now,
+            })),
+            skipDuplicates: true,
+          })
+          added = res.count
+        }
+      } else if (pledges.length > 0) {
+        const res = await tx.securityPledge.createMany({
+          data: pledges.map((p) => ({
+            id: p.id, personId: p.personId, signedOn: dayToDate(p.day), fileKey: p.fileKey,
+            filename: p.fileKey ? `${p.day}.pdf` : null, size: p.size,
+            source: 'SYNC' as const, provider, externalId: p.externalId, createdBy: 'system', createdAt: now,
+          })),
+          skipDuplicates: true,
+        })
+        added = res.count
+      }
+      const counts = { received: got.received, matched: m.matched, added, unknown: m.unknown.size }
+      if (added > 0) {
+        // 건수만 — 이메일 · 이름을 적지 않는다(03-flows 34 "맞춤 · 저장")
+        await writeCollectChangeLog(tx, {
+          entity: kind === 'TRAINING' ? 'training_completion' : 'security_pledge', entityId: crypto.randomUUID(),
+          type: kind === 'TRAINING' ? 'TRAINING_SYNC' : 'PLEDGE_SYNC',
+          label: kind === 'TRAINING' ? ko.syncTrainingTitle : ko.syncPledgeTitle, action: 'CREATE', after: counts,
+        })
+      }
+      await tx.trainingSyncRun.create({ data: { kind, provider, startedAt: now, ok: true, ...counts } })
+      await rewriteUnknownTx(tx, kind, m.unknown, now)
+      return added
+    }, { timeout: 120_000, maxWait: 10_000 })
+    return { ok: true, received: got.received, matched: m.matched, added, unknown: m.unknown.size }
+  } catch (e) {
+    for (const p of pledges) if (p.fileKey) await fileStore().delete(p.fileKey).catch(() => {})
+    throw e
+  }
+}
+
+/** 수집 실행 기록의 보관 기간(05-operations "보관 기간 정리 작업") */
+const SYNC_RUN_RETAIN_YEARS = 1
+
+/** `training-sync-run-cleanup` — 1년 지난 실행 기록을 지운다. 건수 · 까닭 코드뿐이라 지운 사실은 남기지 않는다 */
+export async function runTrainingSyncCleanup(now: Date = new Date()): Promise<{ deleted: number }> {
+  const before = kstDayStart(shiftDayYears(kstToday(now), -SYNC_RUN_RETAIN_YEARS))
+  const r = await prisma.$transaction((tx) => tx.trainingSyncRun.deleteMany({ where: { startedAt: { lt: before } } }))
+  return { deleted: r.count }
+}
+
+/** 외부 연동 줄 하나(03-flows 34 "외부 연동 줄") — 최고 관리자만. 화면이 기능 켜짐을 먼저 본다 */
+async function syncLine(kind: SyncKind, now: Date, env: SyncEnv): Promise<TrainingSyncLineDto> {
+  const provider = syncProvider(kind, env)
+  if (!provider) return { kind, state: 'NONE' }
+  const [lastOk, last] = await Promise.all([
+    prisma.trainingSyncRun.findFirst({ where: { kind, provider, ok: true }, orderBy: { startedAt: 'desc' }, select: { startedAt: true } }),
+    prisma.trainingSyncRun.findFirst({ where: { kind, provider }, orderBy: { startedAt: 'desc' }, select: { ok: true, startedAt: true } }),
+  ])
+  if (!last) return { kind, state: 'NO_RUN', provider }
+  const unknownRows = lastOk
+    ? await prisma.trainingSyncUnknown.findMany({ where: { kind }, orderBy: [{ firstSeenAt: 'asc' }, { email: 'asc' }], take: 500 })
+    : []
+  const unknown = unknownRows.map((u) => ({ email: u.email, masked: maskLogin(u.email) ?? '', firstSeenDay: kstToday(u.firstSeenAt), count: u.count }))
+  if (last.ok) return { kind, state: 'OK', provider, lastOkAt: last.startedAt.toISOString(), days: 0, warn: false, unknown }
+  const firstFail = await prisma.trainingSyncRun.findFirst({
+    where: { kind, provider, ok: false, ...(lastOk ? { startedAt: { gt: lastOk.startedAt } } : {}) },
+    orderBy: { startedAt: 'asc' }, select: { startedAt: true },
+  })
+  const days = daysBetween(kstToday(firstFail?.startedAt ?? last.startedAt), kstToday(now))
+  return { kind, state: 'FAILING', provider, lastOkAt: lastOk?.startedAt.toISOString() ?? null, days, warn: days > SYNC_FAIL_WARN_DAYS, unknown }
+}
+
+/** 일반 설정 › 외부 연동 "보안 교육 이수" · "보안 서약" 두 줄 — 최고 관리자 · 기능이 켜졌을 때만. 아니면 null(그리지 않는다) */
+export async function getTrainingSyncLines(ctx: Ctx, now: Date = new Date(), env: SyncEnv = process.env): Promise<TrainingSyncLineDto[] | null> {
+  if (!isSuperadmin(ctx) || !isFeatureOn(ctx.features, 'training-sync')) return null
+  return [await syncLine('TRAINING', now, env), await syncLine('PLEDGE', now, env)]
+}
+
+/** 정기 점검 "로그 점검" 줄 덧붙임(04-architecture `checkNotes`, 13-290 ④) — 처음 보인 지 30일 넘은 원장에 없는 이메일 수(두 종류 합). 없으면 null */
+export async function countStaleUnknownEmails(ctx: Ctx, now: Date = new Date()): Promise<{ unknownEmails: number } | null> {
+  if (!isFeatureOn(ctx.features, 'training-sync')) return null
+  const before = new Date(now.getTime() - UNKNOWN_STALE_DAYS * 86_400_000)
+  const n = await prisma.trainingSyncUnknown.count({ where: { firstSeenAt: { lt: before } } })
+  return n > 0 ? { unknownEmails: n } : null
 }

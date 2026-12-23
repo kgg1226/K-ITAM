@@ -6,7 +6,7 @@
 //   모듈 등록(`slot.feature`)으로 거른다.
 // - 기능 이름 · 설명(화면 글)은 core/locales 에 있다. 여기는 열쇠와 규칙만.
 //
-// 보안과 심사 기능은 아직 없다 — 증적 일감(R-244 등)이 각 개발 PR 에서 여기에 한 줄씩 더한다(13-339 ③).
+// 보안과 심사 기능은 증적 일감(R-244 부터)이 각 개발 PR 에서 여기에 한 줄씩 더한다(13-339 ③).
 
 export const FEATURE_GROUPS = ['BASIC', 'OPS', 'AUDIT'] as const
 export type FeatureGroup = (typeof FEATURE_GROUPS)[number]
@@ -43,6 +43,8 @@ export const FEATURES = [
   { id: 'eol', group: 'OPS', uses: [], pages: [under('/eol')], apis: [under('/api/eol')] },
   { id: 'network-map', group: 'OPS', uses: [], pages: [under('/network-map')], apis: [under('/api/network-map')] },
   { id: 'feedback', group: 'OPS', uses: [], pages: [under('/feedback')], apis: [under('/api/feedback')] },
+  // 보안과 심사 — 처음 설치 때 끈다(13-339 ③). 화면 · api 주소가 따로 없다 — 예약 작업 · 외부 연동 줄 · 정기 점검 덧붙임을 등록(`slot.feature`)으로 거른다
+  { id: 'training-sync', group: 'AUDIT', uses: [], pages: [], apis: [] },
 ] as const satisfies readonly Def[]
 
 export type FeatureId = (typeof FEATURES)[number]['id']

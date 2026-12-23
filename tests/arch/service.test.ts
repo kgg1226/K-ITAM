@@ -31,7 +31,7 @@ const TX_IDIOMS = ['$transaction(', 'unitOfWork.run(']
  *
  * `os_eol` 은 여기 없다. 수집기(core/app/eol)만 쓰고 service 는 쓰지 않으므로 이 가드의 범위 밖이다.
  */
-const LOG_EXEMPT_TABLES = ['costAccrual', 'eolReview', 'auditItem', 'planSeatMonth', 'cpiRate']
+const LOG_EXEMPT_TABLES = ['costAccrual', 'eolReview', 'auditItem', 'planSeatMonth', 'cpiRate', 'trainingSyncRun', 'trainingSyncUnknown']
 
 /**
  * 결정이 나지 않아 잠시 비켜 둔 함수. **결정이 나면 이 줄을 지운다.**
@@ -87,10 +87,10 @@ function functionsOf(file: string, module: string, tables: string[]): Fn[] {
 }
 
 /**
- * 이력으로 세는 호출 — `writeChangeLog` · `writeSystemChangeLog`, 그리고 관리 책임자 이관의 `recordManagerChange`
+ * 이력으로 세는 호출 — `writeChangeLog` · `writeSystemChangeLog` · `writeCollectChangeLog`(자동 수집, 리뷰 R-244), 그리고 관리 책임자 이관의 `recordManagerChange`
  * (permission_change MANAGER — 03-service "변경 이력을 남긴다", 2026-11-24 단계 U-5).
  */
-const LOG_CALL = /\b(?:write(?:System)?ChangeLog|recordManagerChange)\s*\(\s*(\w+)/g
+const LOG_CALL = /\b(?:write(?:System|Collect)?ChangeLog|recordManagerChange)\s*\(\s*(\w+)/g
 
 /** 함수가 부르는 트랜잭션 조각 가운데 이력을 남기는 것이 있는가. 조각이 조각을 부르면 따라간다. */
 function helperLogs(fn: Fn, all: Fn[], seen = new Set<string>()): boolean {

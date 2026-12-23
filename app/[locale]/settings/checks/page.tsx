@@ -73,7 +73,17 @@ function Counts({ c }: { c: NonNullable<PeriodicCheckRowDto['counts']> }) {
 /** 서버 OS 업데이트 줄(13-312 · 리뷰 R-264)인데 그 달 적용 기록이 없다 — 미완료일 때만 주황 "적용 기록 없음" */
 const osMissing = (r: PeriodicCheckRowDto) => r.task === 'SERVER_OS_UPDATE' && !r.osUpdate && !r.done
 
+/** 상태 뒤 지금의 건수(13-290 ④ · 리뷰 R-244) — 로그 점검 "원장에 없는 이메일 n", 숫자만 주황 */
+function Note({ r }: { r: PeriodicCheckRowDto }) {
+  if (!r.note) return null
+  return <span className="checks__counts num">{t.notes.unknownEmails} <span className="checks__counts-warn">{r.note.unknownEmails}</span></span>
+}
+
 function State({ r }: { r: PeriodicCheckRowDto }) {
+  return <><StateText r={r} /><Note r={r} /></>
+}
+
+function StateText({ r }: { r: PeriodicCheckRowDto }) {
   if (r.done) return <>{t.done(showDate(r.done.day), r.done.checker)}{r.counts && <Counts c={r.counts} />}</>
   if (r.overdue) return <span className="checks__overdue">{t.overdue(showDate(r.deadline))}{osMissing(r) && ` · ${t.osUpdate.missing}`}</span>
   if (osMissing(r)) return <span className="checks__overdue">{t.osUpdate.missing}</span>
