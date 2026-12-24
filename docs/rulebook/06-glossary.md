@@ -919,6 +919,7 @@ enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **�
 | `PeriodicCheckTask` | `SEGREGATION_REVIEW` | 직무 분리 보완 검토 | 반기 — 그 반기의 최고 관리자 전용 동작(폐기 · 권한 변경 · 퇴사 처리 · 파기 · 가져오기 취소)과 자기 요청 처리 건수를 다른 사람이 검토했다(2.2.2, 13-318 · 리뷰 R-270). 건수는 `counts`, 검토자는 `reviewerId`. 기능 `segregation-review` 가 꺼지면 줄이 없다 |
 | `PeriodicCheckTask` | `WIRELESS_REVIEW` | 비인가 무선 점검 | 반기 — 허가되지 않은 무선 AP 를 점검했다(2.6.5, 13-320 · 리뷰 R-272). 완료 때 무선 AP · 약한 설정 수와 업무 · 외부인별 수를 `counts` 에 남긴다. 기능 `wireless-check` 가 꺼지거나 무선 AP 분류가 없으면 줄이 없다 |
 | `PeriodicCheckTask` | `WORKPLACE_REVIEW` | 업무환경 보안 점검 | 분기 — 공용 사무기기와 사무실 클린데스크를 점검했다(2.4.7, 13-321 · 리뷰 R-273). 완료 때 공용 기기 대수와 공용 PC 의 보안 상태 미수집 · 미준수 수를 `counts` 에 남긴다. 기능 `workplace-check` 가 꺼지면 줄이 없다 |
+| `PeriodicCheckTask` | `INTERNET_CONTROL_REVIEW` | 인터넷 접속 통제 확인 | 분기 — 인터넷 접속을 통제해야 하는 PC(대상 기준에 걸린 사람의 PC)마다 통제 적용을 확인했다(2.6.7, 13-322 · 리뷰 R-274). 단말마다의 결과는 `items`, 대상자 · 단말 · 단말 없는 대상자 수는 `counts`. 기능 `internet-control` 이 꺼지거나 대상 기준이 모두 꺼지면 줄이 없다 |
 | `PeriodicCheckTask` | `SERVER_OS_UPDATE` | 서버 OS 업데이트 | 매월 — 운영 서버 OS 새 판을 적용했거나 이미 최신인지 확인했다(2.10.8, 13-312 · 리뷰 R-264). 적용 기록(`os_update_record`)이 없는 달은 주황 "적용 기록 없음" |
 | `OsUpdateResult` | `OK` | 성공 | 서버 OS 적용 명령이 끝났다 — "이전 판 → 새 판 · 성공"(13-312) |
 | `OsUpdateResult` | `FAIL` | 실패 | 적용 명령이 실패했다 — 판은 적용하려던 판 |
