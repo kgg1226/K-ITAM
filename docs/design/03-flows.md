@@ -321,6 +321,7 @@ flowchart TD
 | 자동 확인 | `DOMAIN_CHECK` — 도메인 · 인증서 만료일 매일 확인이 속성 `ssl_expires` · `domain_expires` 를 바꿨다(13-283 · R-237). before/after = 자산 전체, `source = system`, 수행자 "자동 확인" |
 | 수집 | `ENDPOINT_SYNC` — PC 관리 프로그램 매일 수집이 OS · 디스크 암호화를 바꿨다(13-278 · R-231). before/after = 자산 전체에 `encrypted`(디스크 암호화)를 더한 것, `source = system`, 수행자 없음 |
 | 외부 공개 | `PUBLIC_EXPOSURE` — 클라우드 매일 판정이 외부 공개를 새로 판정했거나 풀었다 · 확인한 클라우드 밖 후보가 관리 IP 변경으로 풀렸다(13-319 · R-271, 42). before/after = `{exposed, address, ports}`, `source = system`, 수행자 "자동 확인". `PUBLIC_CANDIDATE` — 사람이 외부 공개 후보를 확인 · 아님으로 답했다. after = `{ip, state}`, 수행자 = 누른 사람 |
+| 기본값 적용 | `INSPECT_CYCLE_DEFAULT` — 보호설비 점검 주기 필수 전환(13-354 ②) 때 마이그레이션이 비어 있던 점검 주기를 "분기" 로 채웠다. before/after = `{inspect_cycle}`, `source = system`, 수행자 없음(시스템). 화면 말 "점검 주기 기본값 적용" |
 
 `change_log.type` 은 자산 밖의 변경에 쓴다. 아래 값만 쓴다.
 
@@ -1567,7 +1568,7 @@ flowchart LR
 | 서버 · 네트워크 | `maker` 제조사 · text(필수) / `install_location` 설치 위치 · text / `rack` 랙 위치 · text / `mgmt_ip` 관리 IP · text / `firmware` 펌웨어 버전 · text |
 | 클라우드 | `resource_id` 자원 ID · text / `provider` 제공자 · select(AWS · GCP · Azure · 기타) / `cloud_account` 계정 ID · text / `region` 리전 · text / `resource_type` 자원 종류 · text / `environment` 환경 · select(운영 · 검증 · 개발) / `stores_pii` 개인정보 저장 · boolean / `backup` 백업 · boolean |
 | 도메인 | `registrar` 등록 기관 · text / `domain_expires` 만료일 · date / `auto_renew` 자동 갱신 · boolean / `dns_provider` DNS 관리처 · text / `ssl_expires` SSL 인증서 만료일 · date |
-| 보호설비 | `equip_kind` 종류 · select(UPS · 항온항습 · 화재감지 · 소화 · 누수감지 · 비상발전기 · 기타) / `install_location` 설치 위치 · text / `capacity` 용량 · text / `inspect_cycle` 점검 주기 · select(분기 · 반기 · 연 1회) / `last_inspected` 마지막 점검일 · date(자동값 — 26 "보호설비 점검 줄") |
+| 보호설비 | `equip_kind` 종류 · select(UPS · 항온항습 · 화재감지 · 소화 · 누수감지 · 비상발전기 · 기타) / `install_location` 설치 위치 · text / `capacity` 용량 · text / `inspect_cycle` 점검 주기 · select(분기 · 반기 · 연 1회)(필수) / `last_inspected` 마지막 점검일 · date(자동값 — 26 "보호설비 점검 줄") |
 
 - **클라우드의 `resource_id`(자원 ID)는 클라우드 목록 대조(31)의 열쇠다**(2026-12-20, 13-280 · 리뷰 R-233). 이미 템플릿을 적용한 분류에는 템플릿 쪽에서 저절로 더해지지 않는다 — 클라우드를 연동한 설치처는 작업 `cloud-attr` 이 더하고(31 "자원 ID 속성", 13-313 · 리뷰 R-265), 그 밖에는 속성 정의에서 같은 키로 더한다.
 - **보호설비의 `last_inspected`(마지막 점검일)은 자동값이다**(2026-12-24, 13-317 · 리뷰 R-269). 정기 점검 "보호설비 점검" 완료가 채우고, 자산 등록 · 수정 화면에는 입력 칸이 없다(26 "보호설비 점검 줄"). `inspect_cycle`(점검 주기)을 가진 분류의 자산이 그 줄의 대상이다.
