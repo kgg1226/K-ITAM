@@ -453,6 +453,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `DOMAIN_CHECK` | 수정 | 자동 확인 |
 | `PUBLIC_EXPOSURE` | 수정 | 외부 공개 판정 |
 | `PUBLIC_CANDIDATE` | 수정 | 외부 공개 후보 |
+| `INSPECT_CYCLE_DEFAULT` | 수정 | 점검 주기 기본값 적용 |
 
 ### 대상 종류
 

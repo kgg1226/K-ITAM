@@ -236,6 +236,8 @@ export const ASSET_EVENT_WORKS: Readonly<Record<string, { work: ChangeWork; deta
   // 외부 공개 서버(03-flows 42, 03-decisions 13-319 · 리뷰 R-271) — 판정은 수행자 "자동 확인", 후보 답은 누른 사람
   PUBLIC_EXPOSURE: { work: '수정', detail: '외부 공개 판정' },
   PUBLIC_CANDIDATE: { work: '수정', detail: '외부 공개 후보' },
+  // 보호설비 점검 주기 필수 전환 때 마이그레이션이 빈 값을 "분기" 로 채운 줄(03-decisions 13-354 · 리뷰 R-298) — 수행자 시스템
+  INSPECT_CYCLE_DEFAULT: { work: '수정', detail: '점검 주기 기본값 적용' },
 }
 
 /** 기록의 대상(`change_log.entity`) → 대상 종류의 말 */

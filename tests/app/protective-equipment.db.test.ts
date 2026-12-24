@@ -4,7 +4,9 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { prisma } from '@/core/infra/db'
 import { countOpenPeriodicChecks, createPeriodicCheck, listPeriodicChecks } from '@/core/app/record/periodic-check'
 import { DEFAULT_ON, type FeatureId } from '@/core/domain/features'
-import { Conflict, NotFound } from '@/core/domain/errors'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { Conflict, Invalid, NotFound } from '@/core/domain/errors'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { getAsset, updateAsset } from '@/modules/lifecycle/service'
 import { asSuper } from '@/tests/ctx'
@@ -152,5 +154,50 @@ describe('마지막 점검일 — 자동값 · n일 지남', () => {
     expect((await getAsset(su, a2.id)).inspectOverdueDays).toBeUndefined()
     if (today <= '2027-03-02') expect((await getAsset(su, a3.id)).inspectOverdueDays).toBeUndefined()
     expect((await getAsset({ ...su, features: OFF }, a1.id)).inspectOverdueDays).toBeUndefined()
+  })
+})
+
+/** 마이그레이션 20261224121500 의 데이터 문장(R298-DATA-START ~ END)을 그대로 돌린다 */
+async function runR298() {
+  const sql = readFileSync(join(process.cwd(), 'prisma/migrations/20261224121500_inspect_cycle_required/migration.sql'), 'utf8')
+  const data = sql.slice(sql.indexOf('-- R298-DATA-START'), sql.indexOf('-- R298-DATA-END'))
+  for (const stmt of data.split(';').map((x) => x.replace(/^\s*--.*$/gm, '').trim()).filter(Boolean)) await prisma.$executeRawUnsafe(stmt)
+}
+
+describe('점검 주기 필수 · 빈 값 채우기(03-decisions 13-354 · 리뷰 R-298)', () => {
+  it('폐기 아닌 빈 값(물려받은 분류 · 빈 글 포함)은 "분기" 로 채우고 자산마다 이력 한 줄(시스템), 폐기 · 값 있는 자산 · 다른 분류는 그대로', async () => {
+    const { top, ups, a1 } = await seed()
+    const blankChild = await prisma.asset.create({ data: { assetNo: 'FC-2025-0006', name: '빈 글 UPS', classId: ups.id, attrs: { inspect_cycle: '  ' } } })
+    const deadBlank = await prisma.asset.create({ data: { assetNo: 'FC-2019-0007', name: '버린 빈 설비', classId: top.id, opStatus: 'DISPOSED', attrs: {} } })
+    const noCycle = await prisma.asset.findFirstOrThrow({ where: { assetNo: 'FC-2025-0004' } })
+    await runR298()
+    const cycleOf = async (id: string) => ((await prisma.asset.findUniqueOrThrow({ where: { id } })).attrs as Record<string, unknown>).inspect_cycle
+    expect(await cycleOf(noCycle.id)).toBe('분기')
+    expect(await cycleOf(blankChild.id)).toBe('분기')
+    expect(await cycleOf(a1.id)).toBe('반기')
+    expect(await cycleOf(deadBlank.id)).toBeUndefined()
+    const events = await prisma.assetEvent.findMany({ where: { type: 'INSPECT_CYCLE_DEFAULT' }, orderBy: { assetId: 'asc' } })
+    expect(events.map((e) => [e.assetId, e.before, e.after, e.actorId, e.source]).sort()).toEqual([
+      [noCycle.id, { inspect_cycle: null }, { inspect_cycle: '분기' }, null, 'system'],
+      [blankChild.id, { inspect_cycle: '  ' }, { inspect_cycle: '분기' }, null, 'system'],
+    ].sort())
+    // 빈 값 0 — 점검 주기를 가진 분류의 폐기 아닌 자산
+    const left = await prisma.asset.findMany({ where: { classId: { in: [top.id, ups.id] }, opStatus: { not: 'DISPOSED' } } })
+    expect(left.filter((a) => !String((a.attrs as Record<string, unknown>).inspect_cycle ?? '').trim())).toEqual([])
+    expect((await prisma.attrDef.findFirstOrThrow({ where: { classId: top.id, key: 'inspect_cycle' } })).required).toBe(true)
+    // 두 번 돌려도 줄이 늘지 않는다
+    await runR298()
+    expect(await prisma.assetEvent.count({ where: { type: 'INSPECT_CYCLE_DEFAULT' } })).toBe(2)
+  })
+
+  it('필수가 켜진 뒤 점검 주기를 비우면 저장을 거절한다', async () => {
+    const { a1 } = await seed()
+    await runR298()
+    const d = await getAsset(su, a1.id)
+    await expect(updateAsset(su, {
+      id: a1.id, version: d.version, name: d.name, serial: null, classId: d.classId,
+      attrs: { ...d.attrs, inspect_cycle: '' },
+      model: null, osProduct: null, osRelease: null, osEdition: null, warrantyUntil: null, eolUntil: null,
+    } as Parameters<typeof updateAsset>[1])).rejects.toThrow(Invalid)
   })
 })
