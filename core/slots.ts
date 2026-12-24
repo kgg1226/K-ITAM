@@ -108,6 +108,11 @@ export type Slot = {
   visibility?: FieldSpec[]
   /** 사람들이 관리 책임자로 맡은 객체. **여러 사람 단위로** 받는다(05-questions U2-2) */
   managedBy?: ManagedByLoader
+  /**
+   * 업체 이름 제안(04-architecture `vendorNames`, 03-flows 45 · 리뷰 R-276) — 계약에 등록된 업체 이름. 그 계약을 볼 수 없는 사람에게는 빈 목록.
+   * 값은 지연 로더 — `slot.ts` 가 service 를 정적으로 들이지 않게. 한 모듈(cost)만
+   */
+  vendorNames?: () => Promise<(ctx: Ctx) => Promise<string[]>>
   /** 전체 검색에 오를 객체 찾기(04-architecture `search`, 단계 U-10). 자기 목록 화면과 같은 조회 권한 · 공개 범위로 거른다 */
   search?: SearchSource[]
   /**
@@ -160,7 +165,7 @@ export type CheckNotes = {
 export type CheckNoteProbe = (ctx: Ctx) => Promise<CheckNotes[NotedCheck] | null>
 
 /** 대상이 없으면 줄을 숨기는 정기 점검 업무 — **core 가 정한 이름만**(13-326 ①). 늘릴 때 여기 · 04-architecture · locales `checks.noTarget` 에 먼저 적는다 */
-export const TARGETED_CHECKS = ['REMOVABLE_MEDIA_REVIEW', 'KEY_ROLE_REVIEW', 'DR_TEST', 'PUBLIC_SERVER_REVIEW', 'SECURITY_SYSTEM_REVIEW', 'INSTALL_LOCATION_REVIEW', 'PROTECTIVE_EQUIPMENT_REVIEW', 'WIRELESS_REVIEW', 'INTERNET_CONTROL_REVIEW', 'VENDOR_SECURITY_REVIEW'] as const
+export const TARGETED_CHECKS = ['REMOVABLE_MEDIA_REVIEW', 'KEY_ROLE_REVIEW', 'DR_TEST', 'PUBLIC_SERVER_REVIEW', 'SECURITY_SYSTEM_REVIEW', 'INSTALL_LOCATION_REVIEW', 'PROTECTIVE_EQUIPMENT_REVIEW', 'WIRELESS_REVIEW', 'INTERNET_CONTROL_REVIEW', 'VENDOR_SECURITY_REVIEW', 'SITE_WORK_REVIEW'] as const
 export type TargetedCheck = (typeof TARGETED_CHECKS)[number]
 
 /** 대상이 있는가 — 있고 없음만 돌려준다(건수 · 이름은 싣지 않는다) */
@@ -199,7 +204,7 @@ export type DoneCheck = (typeof DONE_CHECKS)[number]
 export type CheckDoneHook = (tx: Prisma.TransactionClient, items: readonly CheckItem[], day: string) => Promise<void>
 
 /** 완료 때 건수를 남기는 정기 점검 업무 — **core 가 정한 이름만**(13-259 "이 줄만"). 늘릴 때 여기와 04-architecture 에 먼저 적는다 */
-export const COUNTED_CHECKS = ['ACCOUNT_REVIEW', 'TRAINING_REVIEW', 'SOFTWARE_REVIEW', 'KEY_ROLE_REVIEW', 'DR_TEST', 'PUBLIC_SERVER_REVIEW', 'INSTALL_LOCATION_REVIEW', 'WIRELESS_REVIEW', 'WORKPLACE_REVIEW', 'INTERNET_CONTROL_REVIEW', 'VENDOR_SECURITY_REVIEW'] as const
+export const COUNTED_CHECKS = ['ACCOUNT_REVIEW', 'TRAINING_REVIEW', 'SOFTWARE_REVIEW', 'KEY_ROLE_REVIEW', 'DR_TEST', 'PUBLIC_SERVER_REVIEW', 'INSTALL_LOCATION_REVIEW', 'WIRELESS_REVIEW', 'WORKPLACE_REVIEW', 'INTERNET_CONTROL_REVIEW', 'VENDOR_SECURITY_REVIEW', 'SITE_WORK_REVIEW'] as const
 export type CountedCheck = (typeof COUNTED_CHECKS)[number]
 
 /** 업무마다 남기는 건수의 모양(02-data-model `periodic_check.counts`) */
@@ -228,10 +233,15 @@ export type CheckCounts = {
    * 완료 창 표도 같은 값을 미리 그린다
    */
   VENDOR_SECURITY_REVIEW: { contracts: number; onetime: number; included: number; general: number; notNeeded: number; none: number; unrecorded: number; stale: number }
+  /**
+   * 보호구역 작업 기록 검토(13-324 · 리뷰 R-276) — 그 분기(작업일 기준)의 작업 기록 수 · 외부 업체 수 · 작업 종류마다의 수. 완료 창 표도 줄의 기간으로
+   * 같은 값을 미리 그린다
+   */
+  SITE_WORK_REVIEW: { works: number; vendor: number; byKind: Record<'INSPECT' | 'PART' | 'CONFIG' | 'INSTALL' | 'OTHER', { count: number; vendor: number }> }
 }
 
 /** 건수 세기 — **받은 `tx` 로만 읽는다**(`tests/arch/hooks.test.ts`). 권한 판정은 정기 점검이 먼저 한다(최고 관리자) */
-export type CheckCounter = (tx: Prisma.TransactionClient) => Promise<CheckCounts[CountedCheck]>
+export type CheckCounter = (tx: Prisma.TransactionClient, period: string) => Promise<CheckCounts[CountedCheck]>
 
 /** `onCreate` 를 걸 수 있는 표 — **core 가 정한 이름만**. 늘릴 때 여기와 04-architecture 에 먼저 적는다 */
 export const CREATE_TABLES = ['job_role', 'asset'] as const
@@ -813,13 +823,13 @@ export async function runHooksOf(
  * 정기 점검 완료 때 함께 남길 건수(04-architecture `checkCounts`, 13-259). 건수를 남기는 업무가 아니면 null. 그 업무에 건 모듈이
  * 하나가 아니면 막는다 — 건수가 비거나 두 벌이 되지 않게.
  */
-export async function runCheckCounts(task: string, tx: Prisma.TransactionClient): Promise<CheckCounts[CountedCheck] | null> {
-  return runCheckCountsOf(slots, task, tx)
+export async function runCheckCounts(task: string, tx: Prisma.TransactionClient, period: string): Promise<CheckCounts[CountedCheck] | null> {
+  return runCheckCountsOf(slots, task, tx, period)
 }
 
 /** `runCheckCounts` 의 몸통 — 등록을 받아 시험이 가짜 등록으로도 돌린다 */
 export async function runCheckCountsOf(
-  all: readonly Pick<Slot, 'id' | 'checkCounts'>[], task: string, tx: Prisma.TransactionClient,
+  all: readonly Pick<Slot, 'id' | 'checkCounts'>[], task: string, tx: Prisma.TransactionClient, period = '',
 ): Promise<CheckCounts[CountedCheck] | null> {
   if (!(COUNTED_CHECKS as readonly string[]).includes(task)) return null
   const loaders = all.flatMap((s) => {
@@ -827,7 +837,7 @@ export async function runCheckCountsOf(
     return load ? [load] : []
   })
   if (loaders.length !== 1) throw new Error(`정기 점검 ${task} 의 건수를 세는 모듈이 ${loaders.length}개다 — 하나여야 한다`)
-  return (await loaders[0]!())(tx)
+  return (await loaders[0]!())(tx, period)
 }
 
 /**
@@ -1019,6 +1029,16 @@ export async function managedByOf(ctx: Ctx, personIds: string[]): Promise<Map<st
     for (const [pid, items] of part) out.set(pid, [...(out.get(pid) ?? []), ...items])
   }
   return out
+}
+
+/**
+ * 업체 이름 제안(04-architecture `vendorNames`) — 건 모듈들의 목록을 합쳐 중복 없이 가나다순. 기능이 꺼진 모듈은 빠진다.
+ * 한 모듈이 실패하면 빈 목록으로 둔다 — 제안이 없어도 글로 적을 수 있다
+ */
+export async function vendorNamesOf(ctx: Ctx): Promise<string[]> {
+  const loaders = slots.filter(featureOn(ctx)).flatMap((s) => (s.vendorNames ? [s.vendorNames] : []))
+  const lists = await Promise.all(loaders.map(async (l) => (await l())(ctx).catch(() => [] as string[])))
+  return [...new Set(lists.flat().map((v) => v.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko'))
 }
 
 /**

@@ -13,6 +13,7 @@ import { sendAction, type ActionBody } from './action-send'
 import { assetHref, classHref, personHref } from '@/core/ui/links'
 import { cloudText, endpointText, managerText, publicText } from '@/core/locales/ko'
 import { PublicCandidateLine } from './public-candidate'
+import { SiteWorkDialog, type SiteWorkProps } from './site-work-form'
 import { PersonSub } from '@/core/ui/person-sub'
 import { personOptionLabel, withPersonSub } from '@/core/domain/person-sub'
 
@@ -47,13 +48,15 @@ function tagsTitle(r: Pick<AssetRowDto, 'incidentStatus' | 'auditUnchecked' | 'c
  *   한 대가 막혀도 나머지는 처리한 뒤 **건별 결과를 자산번호로** 보인다 — 다른 쪽에서 고른 자산은 지금 표에 없어서다.
  *   막힌 자산은 고른 채로 남겨 까닭을 보고 다시 할 수 있게 한다.
  */
-export function AssetTable({ rows, locale, people, canExport = false, empty }: {
+export function AssetTable({ rows, locale, people, canExport = false, siteWork = null, empty }: {
   rows: AssetRowDto[]
   locale: string
   /** 사용자 지정에서 고를 사람. 사용자 칸이 숨김이라 받지 못했으면 null — 그때는 단추를 그리지 않는다 */
   people: Person[] | null
   /** "선택 항목 내보내기 →" 를 그릴지 — `export` 수정(07-permissions) */
   canExport?: boolean
+  /** "작업 기록"(03-flows 45 · R-276)을 그릴지와 그 창의 값 — 기능이 꺼졌으면 null */
+  siteWork?: SiteWorkProps | null
   /** 줄이 없을 때 표 자리에 둘 것 — 거른 0건인지 · 등록할 수 있는지는 목록 화면이 안다(리뷰 R-89 가, `ListEmpty`) */
   empty: ReactNode
 }) {
@@ -61,6 +64,8 @@ export function AssetTable({ rows, locale, people, canExport = false, empty }: {
   const pickable = rows.filter((r) => r.canAct)
   const selectable = pickable.length > 0
   const [picked, setPicked] = useState<Picked>({})
+  // 고른 자산 가운데 작업 기록 대상(서버 · 네트워크) — 다른 쪽에서 고른 자산도 고를 때 본 값을 기억한다
+  const [siteOk, setSiteOk] = useState<Record<string, true>>({})
   const [open, setOpen] = useState<'assign' | 'status' | null>(null)
   const [holderId, setHolderId] = useState('')
   const [action, setAction] = useState<BulkStatusAction | ''>('')
@@ -79,21 +84,34 @@ export function AssetTable({ rows, locale, people, canExport = false, empty }: {
   const head = useRef<HTMLInputElement>(null)
   useEffect(() => { if (head.current) head.current.indeterminate = onPage > 0 && !allPicked }, [onPage, allPicked])
 
-  const toggle = (r: AssetRowDto) => setPicked((p) => {
-    const n = { ...p }
-    if (r.id in n) delete n[r.id]
-    else n[r.id] = r.assetNo
+  const markSite = (list: readonly AssetRowDto[], on: boolean) => setSiteOk((m) => {
+    const n = { ...m }
+    for (const r of list) {
+      if (on && r.siteWork) n[r.id] = true
+      else delete n[r.id]
+    }
     return n
   })
+  const toggle = (r: AssetRowDto) => {
+    markSite([r], !(r.id in picked))
+    setPicked((p) => {
+      const n = { ...p }
+      if (r.id in n) delete n[r.id]
+      else n[r.id] = r.assetNo
+      return n
+    })
+  }
   // 지금 쪽만 — 다른 쪽에서 고른 자산은 건드리지 않는다
-  const toggleAll = () => setPicked((p) => {
+  const toggleAll = () => { markSite(pickable, !allPicked); setPicked((p) => {
     const n = { ...p }
     for (const r of pickable) {
       if (allPicked) delete n[r.id]
       else n[r.id] = r.assetNo
     }
     return n
-  })
+  }) }
+  // 일괄 작업 기록은 고른 자산이 모두 대상일 때만(03-flows 45 "기록")
+  const allSite = ids.length > 0 && ids.every((id) => siteOk[id])
   const close = () => { setOpen(null); setHolderId(''); setAction('') }
   const clear = () => { setPicked({}); close() }
 
@@ -143,6 +161,10 @@ export function AssetTable({ rows, locale, people, canExport = false, empty }: {
           )}
           {open === null && (
             <button type="button" className="btn" onClick={() => setOpen('status')}>{ko.bulkStatus}</button>
+          )}
+          {open === null && siteWork && (
+            <SiteWorkDialog {...siteWork} ids={ids} button={ko.siteWork.bulk} disabled={!allSite} disabledTitle={ko.siteWork.bulkOnly}
+              onDone={() => { setPicked({}); setSiteOk({}) }} />
           )}
           {open === null && canExport && (
             <button type="button" className="btn" onClick={exportPicked}>{ko.bulkExport}</button>

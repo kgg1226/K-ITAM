@@ -8,11 +8,11 @@ import { common } from '@/core/locales/ko'
 
 // 03-flows 26 "대상 기간 · 기한" · "기한 지남" — 한국 날짜(부르는 쪽이 kstToday 로 넘긴다)
 describe('정기 점검 — 대상 기간 · 기한(03-flows 26)', () => {
-  it('업무 열과 주기 — 매월 셋(서버 OS 업데이트 R-264) · 분기 다섯(반출입 이력 점검 R-194 · 공개 서버 점검 R-271 · 보안시스템 정책 검토 R-266 · 보호설비 점검 R-269) · 연 1회 열(구성도 현행화 R-191 · 운영 권한 목록 확인 R-224 · 교육 이수 확인 R-238 · 도입 소프트웨어 재검토 R-239 · 주요 직무자 재검토 R-255 · 재해 복구 시험 R-256 · 설치 위치 현행화 R-268) · 보조저장매체 실태 점검은 설정(기본 반기, R-193) · 반기 계정 검토(R-197) · 직무 분리 보완 검토(R-270), 로그 점검만 log_review', () => {
-    expect(CHECK_TASKS).toHaveLength(26)
+  it('업무 열과 주기 — 매월 셋(서버 OS 업데이트 R-264) · 분기 다섯(반출입 이력 점검 R-194 · 공개 서버 점검 R-271 · 보안시스템 정책 검토 R-266 · 보호설비 점검 R-269 · 보호구역 작업 기록 검토 R-276) · 연 1회 열(구성도 현행화 R-191 · 운영 권한 목록 확인 R-224 · 교육 이수 확인 R-238 · 도입 소프트웨어 재검토 R-239 · 주요 직무자 재검토 R-255 · 재해 복구 시험 R-256 · 설치 위치 현행화 R-268) · 보조저장매체 실태 점검은 설정(기본 반기, R-193) · 반기 계정 검토(R-197) · 직무 분리 보완 검토(R-270), 로그 점검만 log_review', () => {
+    expect(CHECK_TASKS).toHaveLength(27)
     const by = (c: string) => CHECK_TASKS.filter((t) => checkCycleOf(t) === c)
     expect(by('MONTHLY')).toEqual(['LOG_REVIEW', 'MONTHLY_EXPORT', 'SERVER_OS_UPDATE'])
-    expect(by('QUARTERLY')).toEqual(['RESTORE_REHEARSAL', 'CLOUD_REVIEW', 'CARRY_REVIEW', 'PUBLIC_SERVER_REVIEW', 'SECURITY_SYSTEM_REVIEW', 'PROTECTIVE_EQUIPMENT_REVIEW', 'WORKPLACE_REVIEW', 'INTERNET_CONTROL_REVIEW'])
+    expect(by('QUARTERLY')).toEqual(['RESTORE_REHEARSAL', 'CLOUD_REVIEW', 'CARRY_REVIEW', 'PUBLIC_SERVER_REVIEW', 'SECURITY_SYSTEM_REVIEW', 'PROTECTIVE_EQUIPMENT_REVIEW', 'WORKPLACE_REVIEW', 'INTERNET_CONTROL_REVIEW', 'SITE_WORK_REVIEW'])
     expect(by('HALF')).toEqual(['REMOVABLE_MEDIA_REVIEW', 'ACCOUNT_REVIEW', 'SEGREGATION_REVIEW', 'WIRELESS_REVIEW'])
     expect(by('YEARLY')).toEqual(['ASSET_AUDIT', 'PERMISSION_REVIEW', 'SECRET_ROTATION', 'NETWORK_MAP_REVIEW', 'OPS_ACCESS_REVIEW', 'TRAINING_REVIEW', 'SOFTWARE_REVIEW', 'KEY_ROLE_REVIEW', 'DR_TEST', 'INSTALL_LOCATION_REVIEW', 'VENDOR_SECURITY_REVIEW'])
     // 운영 권한 목록 확인(R-224) — 대상 기간은 다른 연 1회 줄과 같은 꼴, 확인 대상 넷은 줄 글자가 아니라 title

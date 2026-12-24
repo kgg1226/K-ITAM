@@ -2,7 +2,7 @@ import { Fragment, type ReactNode } from 'react'
 import { ALL_PORTS, isWidePort } from '@/core/domain/cloud/exposure'
 import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
-import { assetActionsOf, assetDaysOf } from '@/core/slots'
+import { assetActionsOf, assetDaysOf, vendorNamesOf } from '@/core/slots'
 import { Panels } from '@/core/ui/panels'
 import { PageHead } from '@/core/ui/page-head'
 import { showDate } from '@/core/ui/date'
@@ -19,12 +19,13 @@ import { securityGrade } from '@/core/domain/security-grade'
 import { DaysLeftBare } from '@/core/ui/days-left'
 import { common } from '@/core/locales/ko'
 import { listAssignablePeople, listOrgOptions, listPledgelessIds } from '@/modules/directory/reads'
-import { getAsset, getAssetLife, listAssetManagerCandidates } from '../service'
+import { getAsset, getAssetLife, listAssetManagerCandidates, listSiteWorkVendors } from '../service'
 import type { PublicMarkDto } from '../dto'
-import { ciaSourceText, dayClass, daysUntil, loanDueState } from '../rules'
+import { ciaSourceText, dayClass, daysUntil, loanDueState, vendorSuggestions } from '../rules'
 import { kstToday } from '@/core/domain/day'
 import { LoanExtend } from './loan-parts'
 import { CarryInDialog, CarryOutDialog } from './carry-parts'
+import { SiteWorkDialog } from './site-work-form'
 import { RecoveryPlanDialog, RecoveryRecords, RecoveryTestDialog } from './recovery-parts'
 import { MoreMenu } from '@/core/ui/more-menu'
 import { ko } from '../locales/ko'
@@ -39,7 +40,7 @@ const HISTORY_FIRST = 5
 
 export default async function AssetDetailPage(props: {
   params: Promise<{ locale: string; id: string }>
-  searchParams: Promise<{ history?: string | string[]; extend?: string | string[]; carry?: string | string[]; recovery?: string | string[] }>
+  searchParams: Promise<{ history?: string | string[]; extend?: string | string[]; carry?: string | string[]; recovery?: string | string[]; do?: string | string[] }>
 }) {
   const ctx = await requireCtx()
   const { locale } = await props.params
@@ -91,10 +92,14 @@ export default async function AssetDetailPage(props: {
   const recMore = rec?.can
     ? [{ label: ko.recovery.editMenu, href: `${base}?recovery=plan` }, ...(rec.rto ? [{ label: ko.recovery.testMenu, href: `${base}?recovery=test` }] : [])]
     : []
+  // 서버 · 네트워크 작업 기록(03-flows 45 · R-276) — 대상 자산에 고칠 수 있는 사람만 ⋯ "작업 기록". 창은 `?do=site-work`
+  const siteOpen = a.siteWork && q.do === 'site-work'
+  const siteVendors = siteOpen ? vendorSuggestions(await vendorNamesOf(ctx), await listSiteWorkVendors(ctx)) : []
   const more = [
     ...(canExtend ? [{ label: ko.loan.extend, href: `${base}?extend=1` }] : []),
     ...(canCarryOut ? [{ label: ko.carry.out, href: `${base}?carry=out` }] : []),
     ...(canCarryIn ? [{ label: ko.carry.in, href: `${base}?carry=in` }, { label: ko.carry.extend, href: `${base}?carry=extend` }] : []),
+    ...(a.siteWork ? [{ label: ko.siteWork.menu, href: `${base}?do=site-work` }] : []),
     ...extra.map((x) => ({ label: x.label, href: `/${locale}${x.href}` })),
   ]
   const warrantyDays = daysUntil(a.warrantyUntil)
@@ -177,6 +182,10 @@ export default async function AssetDetailPage(props: {
         </div>
       )}
       {canCarryOut && carryQ === 'out' && <CarryOutDialog assetId={a.id} people={people.map((p) => ({ id: p.id, name: p.name, orgName: p.orgName, title: p.title }))} today={today} openAtStart />}
+      {siteOpen && (
+        <SiteWorkDialog ids={[a.id]} people={people.map((p) => ({ id: p.id, name: p.name, orgName: p.orgName, title: p.title }))}
+          me={ctx.personId} vendors={siteVendors} today={today} openAtStart />
+      )}
       {canCarryIn && carry && carryQ === 'in' && <CarryInDialog assetId={a.id} outAt={carry.outAt} today={today} openAtStart />}
 
       <ManagerTransferBox base={managerApi} view={a} body={ko.assetTransferBody} />
@@ -440,6 +449,14 @@ export default async function AssetDetailPage(props: {
                       <span className="asset-history__loan">
                         {e.endpointSync.os && <span className="num">{endpointText.historyOs(e.endpointSync.os.from, e.endpointSync.os.to)}</span>}
                         {e.endpointSync.enc && <span>{endpointText.historyEnc(endpointText.enc[String(e.endpointSync.enc.from)]!, endpointText.enc[String(e.endpointSync.enc.to)]!)}</span>}
+                      </span>
+                    )}
+                    {/* 작업 기록 — "부품 교체 · 외부 업체 · 승인 이름", 업체 · 작업자 이름 · 내용은 title(03-flows 45 "표시") */}
+                    {e.siteWork && (
+                      <span className="asset-history__loan" title={e.siteWork.title || undefined}>
+                        <span>{ko.siteWorkKind[e.siteWork.kind] ?? e.siteWork.kind}</span>
+                        <span>{ko.siteWork.historyWorker[e.siteWork.worker]}</span>
+                        {e.siteWork.approver && <span>{ko.siteWork.historyApprover(e.siteWork.approver)}</span>}
                       </span>
                     )}
                     {e.carryIn?.inAt && (

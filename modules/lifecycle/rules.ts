@@ -883,3 +883,70 @@ export function wirelessCountsOf(aps: readonly (Record<string, unknown> | null |
 export function sameLocationName(a: string, b: string): boolean {
   return a.trim().toLowerCase() === b.trim().toLowerCase()
 }
+
+// ── 서버 · 네트워크 작업 기록(03-flows 45 · 26 "보호구역 작업 기록 검토 줄", 03-decisions 13-324 · 리뷰 R-276) ──
+
+/** 작업 종류(06-glossary `SiteWorkKind`) — 창의 선택 칸 · 점검 완료 창 표가 이 순서 */
+export const SITE_WORK_KINDS = ['INSPECT', 'PART', 'CONFIG', 'INSTALL', 'OTHER'] as const
+export type SiteWorkKind = (typeof SITE_WORK_KINDS)[number]
+export const SITE_WORK_VENDOR_MAX = 100
+export const SITE_WORK_CONTENT_MAX = 200
+/** 한 번에 기록할 수 있는 자산 수 — 목록 한 쪽 최대(100)와 같다 */
+export const SITE_WORK_MAX_ASSETS = 100
+
+/** 작업 기록 창의 칸 — 화면 · api 가 같은 꼴로 넘긴다. 작업자는 임직원(`PERSON`) 또는 외부 업체(`VENDOR`) */
+export type SiteWorkInput = {
+  workedOn: string; kind: string; workerType: string
+  workerId?: string | null; vendor?: string | null; approverId: string; content?: string | null
+}
+
+/**
+ * 작업 기록 칸 판정(03-flows 45 "기록" · "작업자" · "승인자") — 화면과 service 가 같이 쓴다. `me` 는 기록하는 본인(로그인 계정의 임직원, 없으면 null).
+ * 승인자는 본인 · 작업자로 고른 임직원과 다른 사람이어야 한다
+ */
+export function siteWorkProblem(
+  v: SiteWorkInput, today: string, me: string | null,
+): { field: 'workedOn' | 'kind' | 'worker' | 'approver' | 'content'; message: string } | null {
+  if (!DAY_RE.test(v.workedOn ?? '') || !isRealDay(v.workedOn)) return { field: 'workedOn', message: ko.siteWork.workedOnMissing }
+  if (v.workedOn > today) return { field: 'workedOn', message: ko.siteWork.notFuture }
+  if (!(SITE_WORK_KINDS as readonly string[]).includes(v.kind)) return { field: 'kind', message: ko.siteWork.kindMissing }
+  if (v.workerType === 'PERSON') {
+    if (!v.workerId) return { field: 'worker', message: ko.siteWork.workerMissing }
+  } else if (v.workerType === 'VENDOR') {
+    const vendor = (v.vendor ?? '').trim()
+    if (!vendor) return { field: 'worker', message: ko.siteWork.vendorMissing }
+    if (vendor.length > SITE_WORK_VENDOR_MAX) return { field: 'worker', message: ko.siteWork.vendorTooLong(SITE_WORK_VENDOR_MAX) }
+  } else {
+    return { field: 'worker', message: ko.siteWork.workerMissing }
+  }
+  if (!v.approverId) return { field: 'approver', message: ko.siteWork.approverMissing }
+  if (v.approverId === me || (v.workerType === 'PERSON' && v.approverId === v.workerId)) {
+    return { field: 'approver', message: ko.siteWork.approverSelf }
+  }
+  if ((v.content ?? '').trim().length > SITE_WORK_CONTENT_MAX) return { field: 'content', message: ko.siteWork.contentTooLong(SITE_WORK_CONTENT_MAX) }
+  return null
+}
+
+/** 분기 검토 완료 창 · 완료 기록의 건수(02-data-model `periodic_check.counts` `SITE_WORK_REVIEW`) */
+export type SiteWorkCounts = { works: number; vendor: number; byKind: Record<SiteWorkKind, { count: number; vendor: number }> }
+
+/** 작업 기록 줄(종류 · 외부 업체인가) → 건수. 0건 종류도 칸을 둔다(26 "0건도 줄은 그대로") */
+export function siteWorkCounts(rows: readonly { kind: string; vendor: boolean }[]): SiteWorkCounts {
+  const byKind = Object.fromEntries(SITE_WORK_KINDS.map((k) => [k, { count: 0, vendor: 0 }])) as SiteWorkCounts['byKind']
+  let works = 0
+  let vendor = 0
+  for (const r of rows) {
+    const k = (SITE_WORK_KINDS as readonly string[]).includes(r.kind) ? (r.kind as SiteWorkKind) : 'OTHER'
+    byKind[k].count++
+    works++
+    if (r.vendor) { byKind[k].vendor++; vendor++ }
+  }
+  return { works, vendor, byKind }
+}
+
+/** 업체 이름 제안 — 앞뒤 공백을 지우고 같은 글자는 하나로, 가나다순(03-flows 45 "작업자") */
+export function vendorSuggestions(...lists: readonly (readonly (string | null | undefined)[])[]): string[] {
+  const set = new Set<string>()
+  for (const l of lists) for (const v of l) { const t = (v ?? '').trim(); if (t) set.add(t) }
+  return [...set].sort((a, b) => a.localeCompare(b, 'ko'))
+}

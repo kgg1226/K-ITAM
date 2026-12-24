@@ -11,7 +11,7 @@ export const CHECK_TASKS = [
   'REMOVABLE_MEDIA_REVIEW', 'CARRY_REVIEW', 'ACCOUNT_REVIEW', 'OPS_ACCESS_REVIEW', 'TRAINING_REVIEW',
   'SOFTWARE_REVIEW', 'KEY_ROLE_REVIEW', 'DR_TEST', 'PUBLIC_SERVER_REVIEW', 'SECURITY_SYSTEM_REVIEW',
   'INSTALL_LOCATION_REVIEW', 'PROTECTIVE_EQUIPMENT_REVIEW', 'SEGREGATION_REVIEW', 'WIRELESS_REVIEW', 'WORKPLACE_REVIEW', 'INTERNET_CONTROL_REVIEW',
-  'VENDOR_SECURITY_REVIEW',
+  'VENDOR_SECURITY_REVIEW', 'SITE_WORK_REVIEW',
 ] as const
 export type CheckTask = (typeof CHECK_TASKS)[number]
 
@@ -45,6 +45,8 @@ export const CHECK_FEATURE: Readonly<Partial<Record<CheckTask, FeatureId>>> = {
   INTERNET_CONTROL_REVIEW: 'internet-control',
   // 외부자 보안 이행 점검(13-323 · 리뷰 R-275) — 보안과 심사 묶음. 유효 계약이 없으면 대상 없음
   VENDOR_SECURITY_REVIEW: 'vendor-security',
+  // 보호구역 작업 기록 검토(13-324 · 리뷰 R-276) — 보안과 심사 묶음. 서버 · 네트워크 분류가 없으면 대상 없음
+  SITE_WORK_REVIEW: 'site-work',
 }
 
 /** `periodic_check` 에 남는 업무 — 로그 점검을 뺀 나머지 */
@@ -111,6 +113,8 @@ export const CHECK_CYCLE_OF: Readonly<Record<FixedCycleTask, CheckCycle>> = {
   INTERNET_CONTROL_REVIEW: 'QUARTERLY',
   // 외부자 보안 이행 점검(13-323 · 리뷰 R-275) — 유효 계약의 보안 조항 확인 결과별 수를 완료 창에 채우고 남긴다(03-flows 26 · 44)
   VENDOR_SECURITY_REVIEW: 'YEARLY',
+  // 보호구역 작업 기록 검토(13-324 ② · 리뷰 R-276) — 분기
+  SITE_WORK_REVIEW: 'QUARTERLY',
 }
 
 /**
