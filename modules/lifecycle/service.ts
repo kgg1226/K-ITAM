@@ -48,7 +48,7 @@ import {
   SITE_WORK_MAX_ASSETS, siteWorkCounts, siteWorkProblem, vendorSuggestions, type SiteWorkCounts, type SiteWorkInput, type SiteWorkKind,
   WIFI_ENCRYPTION_KEY, weakAttrKeys, weakTitleOf, wirelessCountsOf,
 } from './rules'
-import { pageRange, sizeParam } from '@/core/domain/page-range'
+import { LIST_PAGE_SIZE, LIST_PAGE_SIZES, pageRange, sizeParam } from '@/core/domain/page-range'
 import type { FilterOp, SentenceRow } from '@/core/domain/multi-filter'
 import { MANAGER_INCLUDE, fields, holderOf, managerOf, pickName } from './visibility'
 import { ko } from './locales/ko'
@@ -184,9 +184,9 @@ export type AssetButton = OpStatus | 'LOST'
 export type AssetStatusCounts = Record<'total' | OpStatus | 'LOST', number>
 
 /** 자산 목록 한 쪽의 기본 건수(03-decisions 13-13) */
-export const ASSET_PAGE_SIZE = 50
-/** 고를 수 있는 한 쪽 건수(03-decisions 13-13). 목록에 없는 값은 기본 건수로 둔다 — `size=100000` 으로 한 번에 전부 읽지 않게 */
-export const ASSET_PAGE_SIZES = [10, 25, 50, 100, 250, 500] as const
+export const ASSET_PAGE_SIZE = LIST_PAGE_SIZE
+/** 고를 수 있는 한 쪽 건수(03-decisions 13-13). 목록에 없는 값은 기본 건수로 둔다 — `size=100000` 으로 한 번에 전부 읽지 않게. 값은 목록 화면 공통 */
+export const ASSET_PAGE_SIZES = LIST_PAGE_SIZES
 
 /** 이번 달 1일부터 말일까지. 한국 달력 기준이다. */
 function monthRange(): { start: Date; end: Date } {
