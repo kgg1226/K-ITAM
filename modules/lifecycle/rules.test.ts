@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { ACTION_FROM } from '@/core/domain/asset/rules'
 import { ko } from './locales/ko'
+import { sameLocationName } from './rules'
+import { ko as lifecycleKo } from './locales/ko'
 import { BULK_STATUS_ACTIONS, DISPOSE_REASON_MAX, actionsFor, assetFilterOf, assetListEmptyText, assetQueryOf, assetSentenceRows, ciaSourceText, dayClass, daysLeftText, daysUntil, disposeMismatch, eolPrefill, isHeld, leaveAssetsOf, topGroups, yearWindow, warrantyTimeline, labeledPoints, classBars, lifeBand, lifeAxis, lifeSpanText, lifeElapsedPct, lifeMarkText, lifeMissingWords, loanDueState, loanProblem, carryProblem, carryInProblem, carryTag, drCounts, isCoreAsset, latestTest, recoveryGoalText, recoveryMinutesOf, recoveryOver, recoveryBackupOver, recoveryPlanProblem, recoveryStale, recoveryTestProblem, recoveryTookText, shiftDayMonths, quarterEndOf, isInspectDue, inspectOverdueDays, type LifeChange, type LifeState } from './rules'
 import { kstToday } from '@/core/domain/day'
 
@@ -644,5 +646,22 @@ describe('보호설비 점검 주기(03-flows 26 "보호설비 점검 줄", 13-3
     expect(inspectOverdueDays({ inspect_cycle: '반기', last_inspected: '2026-06-12' }, '2026-12-12')).toBeNull()
     expect(inspectOverdueDays({ inspect_cycle: '반기' }, '2026-12-20')).toBeNull()
     expect(inspectOverdueDays({ last_inspected: '2026-01-01' }, '2026-12-20')).toBeNull()
+  })
+})
+
+describe('설치 위치의 같은 이름(03-decisions 13-353 ① · 13-355, 리뷰 R-299)', () => {
+  it('같음 · 대소문자만 다름 · 앞뒤 공백만 다름은 같고, 가운데 글자가 다르면 다르다', () => {
+    expect(sameLocationName('IDC-A', 'IDC-A')).toBe(true)
+    expect(sameLocationName('IDC-A', 'idc-a')).toBe(true)
+    expect(sameLocationName('  IDC-A ', 'IDC-A')).toBe(true)
+    expect(sameLocationName('2층 서버실', '2층서버실')).toBe(false)
+    expect(sameLocationName('IDC-A', 'IDC-B')).toBe(false)
+  })
+
+  it('거절 문구는 저장된 이름을 따옴표 안에 그대로, 조사는 끝 글자로', () => {
+    expect(lifecycleKo.location.duplicateOf('IDC-A')).toBe("'IDC-A' 와 같은 이름입니다")
+    expect(lifecycleKo.location.duplicateOf('2층 서버실')).toBe("'2층 서버실' 과 같은 이름입니다")
+    expect(lifecycleKo.location.duplicateOf('본사 서버')).toBe("'본사 서버' 와 같은 이름입니다")
+    expect(lifecycleKo.location.mergeTitle('2층 서버실')).toBe("'2층 서버실' 과 합침")
   })
 })

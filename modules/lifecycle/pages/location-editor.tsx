@@ -4,6 +4,7 @@ import { useId, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ko } from '../locales/ko'
+import { sameLocationName as sameName } from '../rules'
 
 // 설치 위치 추가 · 수정 · 삭제 칸(03-flows 26 "설치 위치 목록", 리뷰 R-268). 서버 판정(권한 · 이름 · 자산 남음)이 정본이고 이 칸은 보낼 뿐이다
 // 다른 위치와 같은 이름으로 변경하면 저장 전에 합침 확인 창(13-353 · 리뷰 R-297) — 네이티브 dialog(showModal), 13-241 확인 창 조각과 같은 틀.
@@ -61,9 +62,6 @@ export function LocationAdd({ base }: { base: string }) {
     </form>
   )
 }
-
-/** 같은 이름 — 대소문자 · 앞뒤 공백만 다른 것도 같다(13-353 ①) */
-const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
 
 export function LocationRowActions({ row, base, editing, others = [] }: {
   row: { id: string; version: number; name: string; protectedZone: boolean | null; count: number }; base: string; editing: boolean

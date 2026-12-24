@@ -2452,7 +2452,9 @@ export async function createInstallLocation(ctx: Ctx, input: { name: string; pro
   requireLocationManage(ctx)
   const name = locationNameOf(input.name)
   return prisma.$transaction(async (tx) => {
-    if (await tx.installLocation.findUnique({ where: { name } })) throw new Conflict(ko.location.duplicate)
+    // 같은 이름 — 이름 변경과 같은 기준(대소문자 무시, 13-355 ①). 거절 문구에 겹친 위치의 저장된 이름(②)
+    const same = await tx.installLocation.findFirst({ where: { name: { equals: name, mode: 'insensitive' } }, select: { name: true } })
+    if (same) throw new Conflict(ko.location.duplicateOf(same.name))
     const row = await tx.installLocation.create({ data: { name, protectedZone: input.protectedZone } })
     await writeChangeLog(tx, ctx, {
       entity: 'install_location', entityId: row.id, type: 'SETTING_UPDATE', label: name, action: 'CREATE',
