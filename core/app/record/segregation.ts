@@ -28,23 +28,33 @@ export async function segregationCountsIn(tx: Reader, period: string): Promise<S
     tx.assetEvent.findMany({ where: { type: 'DISPOSE', occurredAt: at }, select: { actorId: true } }),
     tx.permissionChange.findMany({ where: { source: 'USER', at }, select: { changedBy: true } }),
     tx.changeLog.findMany({ where: { type: { in: Object.keys(CHANGE_KINDS) }, at }, select: { type: true, actorId: true } }),
-    tx.accountRequest.findMany({
-      where: { status: { in: ['DONE', 'REJECTED'] }, handledAt: at, handledBy: { not: null } },
-      select: { personId: true, handledBy: true },
-    }),
+    selfHandledIn(tx, at),
     superadminsIn(tx),
   ])
-  // 처리한 계정의 사람 — 사람이 없는 계정(시스템 운영자 등)은 자기 요청이 될 수 없다
-  const handlers = [...new Set(handled.map((h) => h.handledBy!))]
-  const personOf = new Map(
-    handlers.length === 0 ? [] : (await tx.user.findMany({ where: { id: { in: handlers } }, select: { id: true, personId: true } })).map((u) => [u.id, u.personId]),
-  )
   return tallySegregation(admins.length, [
     ...disposals.map((d) => ({ kind: 'DISPOSE' as const, actor: d.actorId })),
     ...permissions.map((p) => ({ kind: 'PERMISSION' as const, actor: p.changedBy })),
     ...changes.map((c) => ({ kind: CHANGE_KINDS[c.type]!, actor: c.actorId })),
-    ...handled.filter((h) => personOf.get(h.handledBy!) === h.personId).map((h) => ({ kind: 'SELF_REQUEST' as const, actor: h.handledBy })),
+    ...handled.map((h) => ({ kind: 'SELF_REQUEST' as const, actor: h.handledBy })),
   ])
+}
+
+/**
+ * 그 기간에 처리(승인 · 거절)한 요청 가운데 처리한 계정의 사람 = 요청한 사람인 것 — 건수와 변경 이력 "보기 →"(13-356)가 같은 판정을 쓴다.
+ * 사람이 없는 계정(시스템 운영자 등)은 자기 요청이 될 수 없다
+ */
+export async function selfHandledIn(
+  tx: Pick<Prisma.TransactionClient, 'accountRequest' | 'user'>, at: { gte?: Date; lte?: Date },
+): Promise<{ id: string; handledBy: string }[]> {
+  const handled = await tx.accountRequest.findMany({
+    where: { status: { in: ['DONE', 'REJECTED'] }, handledAt: at, handledBy: { not: null } },
+    select: { id: true, personId: true, handledBy: true },
+  })
+  const handlers = [...new Set(handled.map((h) => h.handledBy!))]
+  const personOf = new Map(
+    handlers.length === 0 ? [] : (await tx.user.findMany({ where: { id: { in: handlers } }, select: { id: true, personId: true } })).map((u) => [u.id, u.personId]),
+  )
+  return handled.filter((h) => personOf.get(h.handledBy!) === h.personId).map((h) => ({ id: h.id, handledBy: h.handledBy! }))
 }
 
 /** 검토자로 고를 수 있는 사람 — 재직 · 휴직 임직원(앱 계정이 없어도). 이름 · 소속, 이름 순 */

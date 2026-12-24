@@ -20,6 +20,8 @@ function objectJosa(word: string): string {
 }
 
 export const common = {
+  /** 주소 조건 결과 문장 끝 링크(13-356 ③ · 리뷰 R-270) */
+  workConditionClear: '조건 해제',
   /** 변경 이력 자동 수집 접힌 줄(13-349 ⑥) */
   collectFold: (assigned: number, released: number) => `자동 수집 · 할당 ${assigned} · 해제 ${released}`,
   // ── 점검 기록 창(03-flows 25 · 26, 03-decisions 13-241 · 13-249) — 로그인 이력 점검 한 줄(ip-guard)과 정기 점검 탭(core)이 같은 창을 쓴다
@@ -102,7 +104,7 @@ export const common = {
     /** 직무 분리 보완 검토 완료 창(13-318 · 리뷰 R-270, 기준 그림 segregation-1222 · segregation-survey 6절) */
     segregation: {
       line: (n: number, period: string) => `최고 관리자 ${n}명 · ${period}`,
-      caption: '최고 관리자 전용 동작(자동)', kindHead: '동작 종류', countHead: '건수', actorHead: '처리자',
+      caption: '최고 관리자 전용 동작(자동)', kindHead: '동작 종류', countHead: '건수', actorHead: '처리자', listHead: '목록', view: '보기',
       kind: { DISPOSE: '폐기', PERMISSION: '권한 변경', LEFT: '퇴사 처리', PURGE: '파기', IMPORT_REVERT: '가져오기 취소', SELF_REQUEST: '자기 요청 처리' } as Record<string, string>,
       reviewer: '검토자', reviewerNone: '선택', selfTitle: '기록을 남기는 본인은 검토자로 선택할 수 없습니다',
       reviewerRequired: '검토자를 선택해 주십시오.', reviewerBad: '검토자로 선택할 수 없는 사람입니다.',

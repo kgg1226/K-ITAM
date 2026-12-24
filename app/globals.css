@@ -3351,6 +3351,8 @@ a.op-toggle__btn:hover { background: var(--hover); }
 
 /* 결과 문장(13-7, R-36) — 표 위 한 줄. AND · OR 그대로 */
 .filter-sentence { margin: 0 0 10px; font-size: 13px; color: var(--tx2); word-break: keep-all; }
+/* 주소 조건 결과 문장의 "조건 해제"(13-356 ③ · 리뷰 R-270) — 회색 링크 */
+.work-condition__clear { color: var(--tx3); margin-left: 4px; }
 
 /* 즉시 반영 거르기 폼 — "적용" 버튼 없음(S-1, core/ui/auto-filter.tsx) */
 .auto-filter { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; margin: 0 0 16px; }

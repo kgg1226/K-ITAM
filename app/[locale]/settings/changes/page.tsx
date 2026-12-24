@@ -8,7 +8,7 @@ import { canExport } from '@/core/domain/auth/policy'
 import { exportChangesHref } from '@/core/ui/export-pick'
 import { orNotFound, uuidOrUndefined } from '@/core/http/page-guard'
 import { changeTargetHref, personHref } from '@/core/ui/links'
-import { countChangesByEntity, getChange, listChanges, type ChangeRowDto } from '@/core/app/record/change-log'
+import { countChanges, countChangesByEntity, getChange, listChanges, type ChangeRowDto } from '@/core/app/record/change-log'
 import { common } from '@/core/locales/ko'
 import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
@@ -31,6 +31,8 @@ import type { DeployMark } from '@/core/domain/deploy-record'
 import { ListEmpty } from '@/core/ui/list-empty'
 import { withPersonSub } from '@/core/domain/person-sub'
 import { foldCollectRows } from '@/core/domain/change-fold'
+import { changeWorkOf, rangeWords, workSentence } from '@/core/domain/segregation'
+import { WorkCondition } from '@/core/ui/work-condition'
 
 // 영문 이벤트 코드는 화면에 보이지 않는다 — 작업명 · 대상 종류의 말은 06-glossary "변경 이력의 작업명" 한 곳(step-U U-12g,
 // tests/arch/change-words.test.ts). 대상 종류 버튼은 그 표의 종류 중 지금 기간으로 기록이 있는 것만 · 많은 순(리뷰 59,
@@ -115,7 +117,7 @@ export default async function ChangesPage(props: {
    * 대상 종류는 여럿 고른다(R-36) — `entity=a&entity=b`. 한 기록은 대상 종류가 하나라 늘 OR.
    * `entity=person&id=` 는 대상 하나만(03-decisions 13-24 — 임직원 상세 "변경 이력 보기")
    */
-  searchParams: Promise<{ entity?: QueryValue; id?: QueryValue; from?: string; to?: string; detail?: string }>
+  searchParams: Promise<{ entity?: QueryValue; id?: QueryValue; from?: string; to?: string; detail?: string; work?: QueryValue }>
 }) {
   const ctx = await requireCtx()
   const { locale } = await props.params
@@ -130,16 +132,19 @@ export default async function ChangesPage(props: {
   const reversed = periodProblem({ from: q.from, to: q.to }) === 'reversed'
   const period = reversed ? {} : { from: q.from, to: q.to }
   // `change_log` 조회 권한이 없으면 404 — service 의 `Forbidden` 을 그대로 두면 500 이다(리뷰 R-65 가)
-  const [rows, counts] = await orNotFound(Promise.all([
-    reversed ? Promise.resolve([] as ChangeRowDto[]) : listChanges(ctx, { entity: entities, entityId: target?.entityId, ...period }),
+  // 작업 조건(13-356 · 리뷰 R-270) — 직무 분리 보완 검토 "보기 →" 가 주소에만 건다. 대상 하나만 거른 때는 쓰지 않는다
+  const work = target ? null : changeWorkOf(q.work)
+  const [rows, counts, workCount] = await orNotFound(Promise.all([
+    reversed ? Promise.resolve([] as ChangeRowDto[]) : listChanges(ctx, { entity: entities, entityId: target?.entityId, ...period, ...(work ? { work } : {}) }),
     countChangesByEntity(ctx, period),
+    work && !reversed ? countChanges(ctx, { entity: entities, ...period, work }) : Promise.resolve(0),
   ]))
   // 펼칠 한 건 — uuid 가 아니면 없는 것으로 본다(Prisma 까지 내려가면 500)
   const detailId = uuidOrUndefined(q.detail)
   const detail = detailId ? await getChange(ctx, detailId) : null
 
   // 목록 · 건수 · 내보내기 · 펼치기가 같은 조건을 든다(04-ui "같은 조건 · 같은 권한")
-  const keep = { entity: entities, id: target?.entityId, from: q.from, to: q.to }
+  const keep = { entity: entities, id: target?.entityId, from: q.from, to: q.to, ...(work ? { work } : {}) }
   const qs = appendKeep(new URLSearchParams(), keep)
   // 결과 문장(13-7) — 건수는 버튼과 같은 조건으로 센 수의 합(목록은 최근 100건까지만 그린다)
   const sentence = filterSentence([
@@ -290,7 +295,12 @@ export default async function ChangesPage(props: {
         <PeriodButtons path={base} label={common.changePeriodsLabel} items={periodButtons} />
       </FilterBar>
 
-      {!target && !reversed && sentence && <p className="filter-sentence" aria-label={common.filterOp.sentenceLabel}>{sentence}</p>}
+      {/* 주소 조건이 걸리면 그 조건의 결과 문장과 "조건 해제"(13-356 ③) — 조건 해제는 작업 조건만 풀고 대상 종류 · 기간은 그대로 */}
+      {work && !reversed ? (() => {
+        const range = rangeWords(q.from, q.to)
+        const clear = appendKeep(new URLSearchParams(), { entity: entities, from: q.from, to: q.to })
+        return <WorkCondition text={workSentence(common.checks.segregation.kind[work]!, range, workCount)} title={range?.title} clearHref={`${base}${clear.size ? `?${clear}` : ''}`} />
+      })() : !target && !reversed && sentence && <p className="filter-sentence" aria-label={common.filterOp.sentenceLabel}>{sentence}</p>}
 
       {/* 작업 색 범례 — 묶음 다섯, 목록과 같은 꼬리표(그림 U6, 13-70) */}
       <WorkLegend />

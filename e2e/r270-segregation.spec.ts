@@ -69,7 +69,9 @@ test('관리자 — 직무 분리 보완 검토 완료 창 · 검토자 선택 �
       { assetId: asset.id, type: 'DISPOSE', actorId: admin.id, occurredAt: at },
     ] })
     const sw = await c.software.create({ data: { name: `가상 메신저 ${tag}`, type: 'SAAS' } })
-    await c.accountRequest.create({ data: { softwareId: sw.id, personId: admin.personId!, kind: 'ASSIGN', requestedBy: admin.id, status: 'DONE', handledBy: admin.id, handledAt: at } })
+    const req = await c.accountRequest.create({ data: { softwareId: sw.id, personId: admin.personId!, kind: 'ASSIGN', requestedBy: admin.id, status: 'DONE', handledBy: admin.id, handledAt: at } })
+    // 승인 기록 — 변경 이력에 요청 id 가 남는다(modules/account markOf)
+    await c.changeLog.create({ data: { entity: 'software_account', entityId: req.id, type: 'ACCOUNT_ASSIGN', label: sw.name, action: 'CREATE', after: { requestId: req.id }, actorId: admin.id, at } })
     // 검토자 후보
     const org = await c.org.create({ data: { name: `정보보호팀 ${tag}` } })
     const reviewer = await c.person.create({ data: { name: `나검토 ${tag}`, email: `r270-${tag}@example.com`, orgId: org.id } })
@@ -88,9 +90,20 @@ test('관리자 — 직무 분리 보완 검토 완료 창 · 검토자 선택 �
     const table = dlg.locator('.log-review__auto-table')
     await expect(table.locator('caption')).toHaveText('최고 관리자 전용 동작(자동)')
     if (n === 1) {
-      await expect(table.locator('thead th')).toHaveText(['동작 종류', '건수'])
+      await expect(table.locator('thead th')).toHaveText(['동작 종류', '건수', '목록'])
       await expect(table.locator('tbody tr td:first-child')).toHaveText(['폐기', '권한 변경', '퇴사 처리', '파기', '가져오기 취소', '자기 요청 처리'])
     }
+    // "보기 →"(13-356) — 종류마다 그 기록이 남는 화면을 새 창으로
+    const [y, h] = [half.slice(0, 4), half.slice(-1)]
+    const range = h === '1' ? `from=${y}-01-01&to=${y}-06-30` : `from=${y}-07-01&to=${y}-12-31`
+    const hrefOf = (kind: string) => table.locator('tbody tr', { hasText: kind }).first().getByRole('link', { name: '보기 →' })
+    await expect(hrefOf('폐기')).toHaveAttribute('href', `/ko/disposed?${range}`)
+    await expect(hrefOf('권한 변경')).toHaveAttribute('href', `/ko/admin/log?work=PERMISSION&${range}`)
+    await expect(hrefOf('퇴사 처리')).toHaveAttribute('href', `/ko/settings/changes?entity=person&${range}&work=LEFT`)
+    await expect(hrefOf('파기')).toHaveAttribute('href', `/ko/settings/changes?entity=person&${range}&work=PURGE`)
+    await expect(hrefOf('가져오기 취소')).toHaveAttribute('href', `/ko/settings/changes?entity=import_batch&${range}&work=IMPORT_REVERT`)
+    await expect(hrefOf('자기 요청 처리')).toHaveAttribute('href', `/ko/settings/changes?${range}&work=SELF_REQUEST`)
+    await expect(hrefOf('폐기')).toHaveAttribute('target', '_blank')
     // 자기 요청 처리 1건 이상 — 숫자만 주황
     const self = table.locator('tbody tr', { hasText: '자기 요청 처리' }).locator('.is-warn').first()
     await expect(self).toBeVisible()
@@ -114,7 +127,7 @@ test('관리자 — 직무 분리 보완 검토 완료 창 · 검토자 선택 �
     await c.user.create({ data: { id: SECOND, name: `나검토 ${tag}`, email: `r270-${tag}@example.com`, role: 'SUPERADMIN', personId: reviewer.id } })
     await page.reload()
     await page.locator('tr[data-task="SEGREGATION_REVIEW"]').first().getByRole('button', { name: '완료 기록' }).click()
-    await expect(table.locator('thead th')).toHaveText(['동작 종류', '처리자', '건수'])
+    await expect(table.locator('thead th')).toHaveText(['동작 종류', '처리자', '건수', '목록'])
     await expect(pick).toHaveValue(reviewer.id)
     await expect(table.locator('tbody tr', { hasText: '파기' }).locator('td').nth(1)).toHaveText('—')
     await shot(page, 'dialog-two-light-1280')
@@ -127,6 +140,29 @@ test('관리자 — 직무 분리 보완 검토 완료 창 · 검토자 선택 �
     const saved = await c.periodicCheck.findUniqueOrThrow({ where: { task_period: { task: 'SEGREGATION_REVIEW', period: half } } })
     expect(saved.reviewerId).toBe(reviewer.id)
     await expect(page.locator('tr[data-task="SEGREGATION_REVIEW"]').first().getByRole('button', { name: '완료 기록' })).toHaveCount(0)
+
+    // 주소 조건이 걸린 변경 이력 — 결과 문장 · "조건 해제"(13-356 ③). 조건 해제는 작업 조건만 풀고 기간은 그대로
+    const halfWord = `${y}년 ${h === '1' ? '상반기' : '하반기'}`
+    await page.goto(`/ko/settings/changes?${range}&work=SELF_REQUEST`)
+    const cond = page.locator('.work-condition')
+    await expect(cond).toContainText(new RegExp(`^자기 요청 처리만 · ${halfWord} · [1-9][\\d,]*건`))
+    await expect(cond.locator('span')).toHaveAttribute('title', /^\d{4}\/\d{2}\/\d{2} ~ \d{4}\/\d{2}\/\d{2}$/)
+    await expect(page.locator('.changes__table tbody')).toContainText(`가상 메신저 ${tag}`)
+    await shot(page, 'changes-light-1280')
+    await dark(page)
+    await shot(page, 'changes-dark-1280')
+    await page.evaluate(() => { delete document.documentElement.dataset.theme })
+    await cond.getByRole('link', { name: '조건 해제' }).click()
+    await expect(page).toHaveURL(new RegExp(`/ko/settings/changes\\?${range}$`))
+    await expect(page.locator('.work-condition')).toHaveCount(0)
+    await expect(page.locator('#from')).toHaveValue(range.slice(5, 15).replaceAll('-', '/'))
+    await expect(page.locator('#to')).toHaveValue(range.slice(-10).replaceAll('-', '/'))
+    // 권한 변경 기록 — 주소의 기간 조건, 필터 칸 없음
+    await page.goto(`/ko/admin/log?work=PERMISSION&${range}`)
+    await expect(page.locator('.work-condition')).toContainText(new RegExp(`^권한 변경만 · ${halfWord} · [\\d,]+건`))
+    await shot(page, 'permission-log-light-1280')
+    await page.locator('.work-condition').getByRole('link', { name: '조건 해제' }).click()
+    await expect(page).toHaveURL(/\/ko\/admin\/log$/)
     expect(errors).toEqual([])
   } finally {
     await c.$disconnect()

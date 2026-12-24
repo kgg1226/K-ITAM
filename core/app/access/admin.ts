@@ -17,7 +17,7 @@ import {
 import { diffPerms, grantsFor, groupRows, levelCounts, levelsOf, type GrantMap } from '@/core/domain/auth/perm-change'
 import { isAllowed } from '@/core/domain/ip/cidr'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
-import { kstStamp } from '@/core/domain/day'
+import { kstDayRange, kstStamp } from '@/core/domain/day'
 import { toCsv } from '@/core/domain/csv/write'
 import { writeChangeLog } from '@/core/app/record/change-log'
 import { loginWordOf } from '@/core/app/account/lock'
@@ -806,9 +806,26 @@ export type PermChangeRowDto = {
 }
 
 /** 권한 변경 기록(screens.md "권한 변경 기록"). 최근 것부터. 펼치면 전 · 후. */
-export async function listPermissionChanges(ctx: Ctx, opts: { take?: number } = {}): Promise<PermChangeRowDto[]> {
+/**
+ * 권한 변경 기록의 주소 조건(13-356 ① · 리뷰 R-270) — 직무 분리 보완 검토 "보기 →" 만 건다. 기간(한국 날짜)과 사람이 한 변경만(`source = USER`,
+ * 완료 창 건수와 같은 기준). 화면 필터 칸은 없다(② 새 필터 칸 없음)
+ */
+export type PermChangeFilter = { from?: string; to?: string; userOnly?: boolean }
+
+function permWhere(f: PermChangeFilter): Prisma.PermissionChangeWhereInput {
+  const at = kstDayRange(f.from, f.to)
+  return { ...(at ? { at } : {}), ...(f.userOnly ? { source: 'USER' } : {}) }
+}
+
+/** 주소 조건을 건 권한 변경 기록의 건수 — 결과 문장 "권한 변경만 · 2026년 하반기 · n건"(13-356 ③) */
+export async function countPermissionChanges(ctx: Ctx, f: PermChangeFilter): Promise<number> {
   requireAdmin(ctx)
-  const rows = await prisma.permissionChange.findMany({ orderBy: { at: 'desc' }, take: Math.min(opts.take ?? 200, 1000) })
+  return prisma.permissionChange.count({ where: permWhere(f) })
+}
+
+export async function listPermissionChanges(ctx: Ctx, opts: { take?: number } & PermChangeFilter = {}): Promise<PermChangeRowDto[]> {
+  requireAdmin(ctx)
+  const rows = await prisma.permissionChange.findMany({ where: permWhere(opts), orderBy: { at: 'desc' }, take: Math.min(opts.take ?? 200, 1000) })
   const userIds = [...new Set(rows.flatMap((r) => [r.changedBy, r.targetUserId]).filter((x): x is string => !!x))]
   const groupIds = [...new Set(rows.map((r) => r.targetGroupId).filter((x): x is string => !!x))]
   const [users, groups] = await Promise.all([

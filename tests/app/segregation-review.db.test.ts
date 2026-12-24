@@ -3,6 +3,8 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { prisma } from '@/core/infra/db'
 import { createPeriodicCheck, listPeriodicChecks } from '@/core/app/record/periodic-check'
+import { countChanges, listChanges } from '@/core/app/record/change-log'
+import { countPermissionChanges, listPermissionChanges } from '@/core/app/access/admin'
 import { DEFAULT_ON, type FeatureId } from '@/core/domain/features'
 import { Invalid } from '@/core/domain/errors'
 import type { Ctx } from '@/core/domain/auth/ctx'
@@ -135,5 +137,31 @@ describe('직무 분리 보완 검토 줄(13-318 · 리뷰 R-270)', () => {
   it('기능이 꺼져 있으면 줄이 없다', async () => {
     await featuresOn([...OFF])
     expect(await rowOf({ ...me, features: OFF })).toBeUndefined()
+  })
+
+  it('"보기 →" 주소 조건(13-356) — 변경 이력 작업 조건 · 권한 변경 기록 기간, 완료 창 건수와 같다', async () => {
+    await seed()
+    // 자기 요청 처리 — 승인은 after.requestId, 거절은 요청 자체에 남는다. 남의 요청 처리 기록은 빠진다
+    const reqs = await prisma.accountRequest.findMany({ orderBy: { personId: 'asc' } })
+    const mine = reqs.find((r) => r.personId === ids.p1 && r.status === 'DONE')!
+    const other = reqs.find((r) => r.personId === ids.p3)!
+    await prisma.changeLog.createMany({ data: [
+      { entity: 'software_account', entityId: '00000000-0000-4000-8000-000000000001', type: 'ACCOUNT_ASSIGN', action: 'CREATE', after: { requestId: mine.id }, actorId: 'u-seg1', at: IN },
+      { entity: 'software_account', entityId: '00000000-0000-4000-8000-000000000002', type: 'ACCOUNT_ASSIGN', action: 'CREATE', after: { requestId: other.id }, actorId: 'u-seg1', at: IN },
+    ] })
+    const h2 = { from: '2026-07-01', to: '2026-12-31' }
+    const kinds = (await rowOf())!.segregation!.counts.kinds
+    expect(await countChanges(me, { entity: ['person'], ...h2, work: 'LEFT' })).toBe(kinds.LEFT)
+    expect((await listChanges(me, { entity: ['person'], ...h2, work: 'LEFT' })).map((r) => r.type)).toEqual(['PERSON_LEFT'])
+    expect(await countChanges(me, { entity: ['person'], ...h2, work: 'PURGE' })).toBe(kinds.PURGE)
+    expect(await countChanges(me, { entity: ['import_batch'], ...h2, work: 'IMPORT_REVERT' })).toBe(0)
+    const self = await listChanges(me, { ...h2, work: 'SELF_REQUEST' })
+    expect(self.map((r) => r.type)).toEqual(['ACCOUNT_ASSIGN'])
+    // 작업 조건이 없으면 같은 대상 종류 · 기간의 모든 기록(조건 해제)
+    expect(await countChanges(me, { entity: ['person'], ...h2 })).toBe(3)
+    // 권한 변경 기록 — 그 기간 · 사람이 바꾼 것만
+    expect(await countPermissionChanges(me, { ...h2, userOnly: true })).toBe(kinds.PERMISSION)
+    expect(await listPermissionChanges(me, { ...h2, userOnly: true })).toHaveLength(1)
+    expect(await listPermissionChanges(me)).toHaveLength(3)
   })
 })

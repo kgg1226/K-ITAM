@@ -16,7 +16,8 @@ const RESULTS: CheckResult[] = ['OK', 'ISSUE']
  */
 /** 자동 표의 칸 하나 — 조각을 `sep` 로 잇고, `warn` 조각만 주황 */
 /** `href` 가 있으면 그 조각이 링크(설치 위치 현행화 "위치 미지정 n" → 거른 자산 목록, 리뷰 R-268) */
-export type AutoCell = { parts: { text: string; warn?: boolean; href?: string }[]; sep?: string; mono?: boolean }
+/** `newTab` 이면 새 창(직무 분리 보완 검토 "보기 →", 13-356 · 리뷰 R-270) */
+export type AutoCell = { parts: { text: string; warn?: boolean; href?: string; newTab?: boolean }[]; sep?: string; mono?: boolean }
 
 /** 자산마다 결과를 받는 표의 한 줄(03-flows 26 "보안시스템 정책 검토 줄" · "보호설비 점검 줄") — `kind` · `kindTitle` 은 종류 칸과 그 title(13-317 · 리뷰 R-269) */
 export type ItemRow = { assetId: string; assetNo: string; name: string; kind?: string; kindTitle?: string }
@@ -149,7 +150,7 @@ export function CheckRecord({ label, buttonClass, title, today, me, url, body, r
                         {/* 조각마다 주황 — 칸 전체가 아니라 그 값만(관리 · DB 포트) */}
                         {c.parts.map((x, k) => (
                           <Fragment key={k}>{k > 0 && (c.sep ?? '')}{x.href
-                            ? <a href={x.href} className={x.warn ? 'is-warn' : undefined}>{x.text}</a>
+                            ? <a href={x.href} className={x.warn ? 'is-warn' : undefined} {...(x.newTab ? { target: '_blank', rel: 'noopener' } : {})}>{x.text}</a>
                             : x.warn ? <span className="is-warn">{x.text}</span> : x.text}</Fragment>
                         ))}
                       </td>
@@ -207,6 +208,17 @@ export function CheckRecord({ label, buttonClass, title, today, me, url, body, r
               </table>
             </div>
           )}
+          <fieldset className="log-review__seg-box" disabled={locked} title={locked ? common.checks.securityTable.locked : undefined}>
+            <legend>{common.reviewResultLabel}</legend>
+            <div className="log-review__seg">
+              {RESULTS.map((v) => (
+                <label key={v} className={shown === v ? 'log-review__opt is-on' : 'log-review__opt'}>
+                  <input type="radio" name="result" value={v} checked={shown === v} onChange={() => setResult(v)} autoFocus={v === 'OK'} />
+                  <span>{(resultWords ?? common.logReviewResult)[v]}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
           {reviewer && (
             <label className="log-review__field" htmlFor={`${id}-reviewer`}>
               {common.checks.segregation.reviewer}
@@ -223,17 +235,6 @@ export function CheckRecord({ label, buttonClass, title, today, me, url, body, r
               </select>
             </label>
           )}
-          <fieldset className="log-review__seg-box" disabled={locked} title={locked ? common.checks.securityTable.locked : undefined}>
-            <legend>{common.reviewResultLabel}</legend>
-            <div className="log-review__seg">
-              {RESULTS.map((v) => (
-                <label key={v} className={shown === v ? 'log-review__opt is-on' : 'log-review__opt'}>
-                  <input type="radio" name="result" value={v} checked={shown === v} onChange={() => setResult(v)} autoFocus={v === 'OK'} />
-                  <span>{(resultWords ?? common.logReviewResult)[v]}</span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
           <label className="log-review__field" htmlFor={`${id}-memo`}>
             {common.reviewMemoLabel}
             <textarea
