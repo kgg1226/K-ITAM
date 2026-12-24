@@ -75,6 +75,7 @@ model Asset {
   recoveryPlan     RecoveryPlan?
   recoveryTests    RecoveryTest[]
   siteWorks        SiteWork[]
+  violationCases   ViolationCase[]
   publicCandidates PublicCandidate[]
   attachments      Attachment[]
   // 계약 대상. 자산을 지울 때 계약이 걸려 있으면 DB 가 막는다.
@@ -493,4 +494,45 @@ enum SiteWorkKind {
   CONFIG
   INSTALL
   OTHER
+}
+
+/// 보안 위반 조치(02-data-model, 03-flows 46, 03-decisions 13-325 · 리뷰 R-277). loss 의 표 — 수집 작업 violation-sync 가 만들고 닫는다
+model ViolationCase {
+  id         String           @id @default(uuid()) @db.Uuid
+  kind       ViolationKind
+  /// 위반한 자산 — personId 와 둘 중 정확히 하나(DB 검사 제약 violation_case_subject)
+  assetId    String?          @map("asset_id") @db.Uuid
+  personId   String?          @map("person_id") @db.Uuid
+  /// 열린 줄의 열쇠 `종류:대상 id` — 닫으면 비운다
+  openKey    String?          @unique @map("open_key")
+  detectedOn DateTime         @map("detected_on") @db.Date
+  resolvedAt DateTime?        @map("resolved_at")
+  action     ViolationAction?
+  actionOn   DateTime?        @map("action_on") @db.Date
+  /// 메모 200자 — 해당 없음이면 필수(service)
+  memo       String?
+  actedBy    String?          @map("acted_by")
+  actedAt    DateTime?        @map("acted_at")
+  createdAt  DateTime         @default(now()) @map("created_at")
+
+  asset  Asset?  @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  person Person? @relation(fields: [personId], references: [id], onDelete: Cascade)
+
+  @@index([detectedOn])
+  @@index([resolvedAt])
+  @@map("violation_case")
+}
+
+enum ViolationKind {
+  ENDPOINT
+  CARRY_OVERDUE
+  LOAN_OVERDUE
+  PLEDGE_TRAINING
+}
+
+enum ViolationAction {
+  NOTICE
+  EXPLAINED
+  HR_NOTIFIED
+  NOT_APPLICABLE
 }

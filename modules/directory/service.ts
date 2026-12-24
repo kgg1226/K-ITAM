@@ -1855,3 +1855,25 @@ export async function getKeyRoleListFile(ctx: Ctx): Promise<{ filename: string; 
   await recordPiView(ctx, { kind: 'PEOPLE_LIST', scope: ko.keyRoleListScope })
   return { filename: keyRoleListFilename(kstToday()), body }
 }
+
+/**
+ * 보안 위반 수집(03-flows 46 "서약 · 교육 미이수", 03-decisions 13-325 · 리뷰 R-277)이 읽는 사람 쪽 위반 — 받은 `tx` 로만. 권한 판정 없음.
+ * 재직자(ACTIVE) 가운데 서약 기록이 없거나(`pledge`), 등록한 지 1년이 넘었는데 1년(365일) 안 이수가 없는(`training`) 사람
+ */
+export async function listPersonViolationsTx(
+  tx: Pick<Prisma.TransactionClient, 'person'>, today: string,
+): Promise<{ personId: string; pledge: boolean; training: boolean }[]> {
+  const yearAgo = dayToDate(shiftDays(today, -365))
+  const rows = await tx.person.findMany({
+    where: {
+      status: 'ACTIVE',
+      OR: [{ pledges: { none: {} } }, { createdAt: { lt: yearAgo }, trainings: { none: { completedOn: { gte: yearAgo } } } }],
+    },
+    select: { id: true, createdAt: true, _count: { select: { pledges: true, trainings: { where: { completedOn: { gte: yearAgo } } } } } },
+  })
+  return rows.map((r) => ({
+    personId: r.id,
+    pledge: r._count.pledges === 0,
+    training: r.createdAt < yearAgo && r._count.trainings === 0,
+  }))
+}

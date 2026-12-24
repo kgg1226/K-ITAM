@@ -382,6 +382,7 @@ enum PeriodicCheckTask {
   VENDOR_SECURITY_REVIEW
   /// 보호구역 작업 기록 검토(03-decisions 13-324 · 리뷰 R-276) — 분기. 완료 때 그 분기의 작업 기록 수 · 외부 업체 수 · 종류별 수를 counts 에 남긴다
   SITE_WORK_REVIEW
+  VIOLATION_REVIEW
 }
 
 /// 등록 기기(02-data-model `device_key`, 03-decisions 13-348 · 리뷰 R-292). 멀티 디바이스에서 이 브라우저의 기기 등록 키(ECDSA P-256 공개키).

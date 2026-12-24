@@ -38,6 +38,8 @@ const LINK: Partial<Record<CheckTask, string>> = {
 const hrefOf = (locale: string, task: CheckTask, period: string): string | null =>
   // 보호구역 작업 기록 검토(13-324 · 리뷰 R-276) — 변경 이력 "작업 기록" 그 분기
   task === 'SITE_WORK_REVIEW' ? siteWorkHref(locale, period)
+  // 보안 위반 조치 검토(13-325 ② · 리뷰 R-277) — 조치 필요 탭
+  : task === 'VIOLATION_REVIEW' ? violationHref(locale)
   : task === 'REMOVABLE_MEDIA_REVIEW' ? assetListHref(locale, { media: '1' })
     : task === 'CARRY_REVIEW' ? assetListHref(locale, { carry: '1' })
     // 계정 검토(13-259 ①) — 개인 계정 탭에 "관리 전용 + 확인 필요" 두 필터를 건 주소(필터 버튼으로 보이므로 안내 문구 없음)
@@ -72,6 +74,14 @@ function Counts({ c }: { c: NonNullable<PeriodicCheckRowDto['counts']> }) {
   // 업무환경 보안 점검(13-321 · 리뷰 R-273, 기준 그림 shared-devices-1222) — "공용 기기 n", 연동이 있으면 " · 미수집 n · 미준수 n"(0 이 아니면 주황)
   // 외부자 보안 이행 점검(03-flows 26 "완료 줄" · R-275) — "계약 n · 없음 n · 기록 없음 n · 1년 지남 n", 뒤 셋은 0 이 아니면 숫자만 주황
   // 보호구역 작업 기록 검토(03-flows 26 "완료 줄" · R-276) — "작업 n · 외부 업체 m", 주황 없음
+  // 보안 위반 조치 검토(03-flows 26 "완료 줄" · R-277) — "탐지 n · 미조치 m", 주황 없음(완료 줄은 무채색)
+  if ('violations' in c) {
+    const w = t.violationCounts
+    const all = Object.values(c.violations)
+    const detected = all.reduce((s, x) => s + x.detected, 0)
+    const open = all.reduce((s, x) => s + x.detected - x.acted, 0)
+    return <span className="checks__counts num">{w.detected} {detected} · {w.open} {open}</span>
+  }
   if ('byKind' in c) {
     const w = t.siteWorkCounts
     return <span className="checks__counts num">{w.works} {c.works} · {w.vendor} {c.vendor}</span>
@@ -321,6 +331,51 @@ function siteWorkLine(r: PeriodicCheckRowDto) {
 
 const SITE_WORK_KIND_ORDER = ['INSPECT', 'PART', 'CONFIG', 'INSTALL', 'OTHER'] as const
 
+/** 조치 필요 탭 — 종류를 주면 그 종류만(03-flows 46 "탭") */
+/** 조치 필요 탭 주소(13-360 ④) — 종류별 "보기 →" 는 종류 + 그 반기의 탐지일 범위를 주소 조건으로 건다 */
+function violationHref(locale: string, kind?: string, period?: string): string {
+  const half = kind && period ? halfDays(period) : null
+  return `/${locale}/violations${kind ? `?kind=${kind}${half ? `&from=${half.from}&to=${half.to}` : ''}` : ''}`
+}
+
+const VIOLATION_KIND_ORDER = ['ENDPOINT', 'CARRY_OVERDUE', 'LOAN_OVERDUE', 'PLEDGE_TRAINING'] as const
+
+/**
+ * 보안 위반 조치 검토 완료 창 표(03-flows 26 "보안 위반 조치 검토 줄" · R-277) — 종류 · 탐지 · 조치 · 미조치 · 목록, 줄 넷 · 합계.
+ * 0건도 줄은 그대로, 미조치가 1 이상이면 숫자만 주황. 목록 칸은 종류마다 "보기 →"(새 창, 그 종류의 조치 필요 탭), 합계 줄은 비운다
+ */
+function violationTable(r: PeriodicCheckRowDto, locale: string) {
+  const c = r.violationTable
+  if (!c) return undefined
+  const w = t.violationTable
+  const num = (n: number, warn = false) => ({ parts: [{ text: String(n), ...(warn && n > 0 ? { warn: true } : {}) }], mono: true })
+  const sum = (f: (x: { detected: number; acted: number }) => number) => Object.values(c.violations).reduce((s, x) => s + f(x), 0)
+  return {
+    caption: w.caption,
+    head: [w.kind, w.detected, w.acted, w.open, w.list],
+    rows: [
+      ...VIOLATION_KIND_ORDER.map((k) => {
+        const x = c.violations[k]
+        return { cells: [
+          { parts: [{ text: w.kinds[k]! }] }, num(x.detected), num(x.acted), num(x.detected - x.acted, true),
+          { parts: [{ text: w.view, href: violationHref(locale, k, r.period), newTab: true }] },
+        ] }
+      }),
+      { cells: [
+        { parts: [{ text: w.total }] }, num(sum((x) => x.detected)), num(sum((x) => x.acted)), num(sum((x) => x.detected - x.acted), true), { parts: [{ text: '' }] },
+      ] },
+    ],
+  }
+}
+
+/** 보안 위반 조치 검토 완료 창 자동 줄 "반기 탐지 n건 · 미조치 m건"(무채색) */
+function violationLine(r: PeriodicCheckRowDto) {
+  const c = r.violationTable
+  if (!c) return undefined
+  const all = Object.values(c.violations)
+  return { value: t.violationLine(all.reduce((s, x) => s + x.detected, 0), all.reduce((s, x) => s + x.detected - x.acted, 0)) }
+}
+
 /** 완료 창의 자동 표 — 공개 서버 점검 줄만(03-flows 26 "공개 서버 점검 줄"). 관리 · DB 포트 칸만 주황 */
 /** 설치 위치 현행화 완료 창 표(03-flows 26, 13-316 · 리뷰 R-268) — 위치 · 보호구역 · 대수, 마지막 줄 "위치 미지정 n"(n ≥ 1 이면 주황) */
 function locationTable(r: PeriodicCheckRowDto, locale: string) {
@@ -474,9 +529,9 @@ function Row({ r, locale, today, me }: { r: PeriodicCheckRowDto; locale: string;
             title={t.dialogTitle(name, r.periodLabel)} today={today} me={me}
             url={r.task === 'LOG_REVIEW' ? '/api/ip-guard/log-review' : '/api/settings/checks'}
             body={r.task === 'LOG_REVIEW' ? undefined : { task: r.task, period: r.period }}
-            autoLine={osLine(r) ?? internetLine(r, locale) ?? vendorLine(r) ?? siteWorkLine(r)}
+            autoLine={osLine(r) ?? internetLine(r, locale) ?? vendorLine(r) ?? siteWorkLine(r) ?? violationLine(r)}
             autoText={r.segregation?.line}
-            autoTable={publicTable(r) ?? locationTable(r, locale) ?? wirelessTable(r, locale) ?? workplaceTable(r, locale) ?? vendorTable(r, locale) ?? siteWorkTable(r, locale) ?? segTable(r, locale)}
+            autoTable={publicTable(r) ?? locationTable(r, locale) ?? wirelessTable(r, locale) ?? workplaceTable(r, locale) ?? vendorTable(r, locale) ?? siteWorkTable(r, locale) ?? violationTable(r, locale) ?? segTable(r, locale)}
             resultWords={r.task === 'WORKPLACE_REVIEW' ? t.workplaceResult : r.task === 'SITE_WORK_REVIEW' ? t.siteWorkResult : undefined}
             reviewer={r.segregation ? {
               options: r.segregation.reviewers.map((p) => ({ id: p.id, label: p.org ? `${p.name} · ${p.org}` : p.name })),

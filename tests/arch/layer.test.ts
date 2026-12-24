@@ -111,6 +111,8 @@ const TABLE_OWNER: Record<string, string> = {
   recoveryPlan: 'lifecycle',
   recoveryTest: 'lifecycle',
   siteWork: 'lifecycle',
+  // 보안 위반 조치(리뷰 R-277) — 수집 작업이 열고 닫는 판정 기록 · 조치 칸
+  violationCase: 'loss',
   networkMapVersion: 'asset-map',
   software: 'account',
   licensePlan: 'account',

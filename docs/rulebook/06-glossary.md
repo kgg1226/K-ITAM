@@ -368,6 +368,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `CONTRACT_DELETE` | 삭제 | — |
 | `CONTRACT_SECURITY` | 생성 | 보안 조항 |
 | `SITE_WORK` | 생성 | 작업 기록 |
+| `VIOLATION_ACTION` | 수정 | 위반 조치 |
 | `EXPORT_CREATE` | 생성 | — |
 | `EXPORT_GENERATED` | 시스템 | — |
 | `HW_SUPPORT_CREATE` | 생성 | — |
@@ -467,6 +468,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `app_setting` | 설정 |
 | `asset_event` | 자산 이력 |
 | `site_work` | 작업 기록 |
+| `violation_case` | 보안 위반 |
 | `attachment` | 첨부자료 |
 | `attr_def` | 속성 정의 |
 | `audit_round` | 실사 회차 |
@@ -699,6 +701,8 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `vendorName` | 외부 업체 |
 | `workedOn` | 작업일 |
 | `workerId` | 작업자 |
+| `action` | 조치 |
+| `actionOn` | 조치일 |
 | `zeroed` | 0으로 만든 것 |
 | `accessLocationOn` | 접속 위치 기록 |
 | `noticeDate` | 공지일 |
@@ -754,6 +758,7 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `contract` | `cycle` | `ContractCycle` |
 | `contract` | `result` | `ContractSecurityResult` |
 | `site_work` | `kind` | `SiteWorkKind` |
+| `violation_case` | `action` | `ViolationAction` |
 | `deploy` | `result` | `DeployResult` |
 | `deploy` | `stage` | `DeployStage` |
 | `export_snapshot` | `origin` | `ExportOrigin` |
@@ -869,6 +874,14 @@ enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **�
 | `SiteWorkKind` | `CONFIG` | 설정 변경 | 펌웨어 · 설정을 바꿨다 |
 | `SiteWorkKind` | `INSTALL` | 설치 | 장비를 새로 놓거나 랙에 올렸다 |
 | `SiteWorkKind` | `OTHER` | 기타 | 위에 없는 작업 |
+| `ViolationKind` | `ENDPOINT` | PC 보안 미준수 | PC 보안 상태가 암호화 안 됨 또는 정책 미준수다(03-flows 46, 13-325) |
+| `ViolationKind` | `CARRY_OVERDUE` | 반입 예정일 지남 | 반출 중인데 반입 예정일이 지났다 |
+| `ViolationKind` | `LOAN_OVERDUE` | 매체 반납 지남 | 대여 중인 보조저장매체의 반납 예정일이 지났다 |
+| `ViolationKind` | `PLEDGE_TRAINING` | 서약 · 교육 미이수 | 재직자인데 보안 서약 기록이 없거나 교육 이수가 1년 넘게 없다 |
+| `ViolationAction` | `NOTICE` | 안내 | 당사자에게 위반을 알리고 바로잡도록 안내했다 |
+| `ViolationAction` | `EXPLAINED` | 소명 받음 | 당사자의 소명을 받았다 |
+| `ViolationAction` | `HR_NOTIFIED` | 인사 통보 | 인사 담당에 알렸다 — 그 뒤 처리 내용은 K-ITAM 에 두지 않는다 |
+| `ViolationAction` | `NOT_APPLICABLE` | 해당 없음 | 위반으로 보지 않는다 — 사유 필수. 줄이 최근 처리로 간다 |
 | `EolVerdict` | `UPGRADE` | OS 업그레이드 필요 | 기기가 상위 OS 를 지원한다. 올리면 된다 |
 | `EolVerdict` | `REPLACE` | 기기 교체 | 기기가 상위 OS 를 지원하지 않는다 |
 | `EolVerdict` | `HOLD` | 판정 보류 | 에디션이나 상위 OS 지원을 몰라 정하지 못했다 |
@@ -945,6 +958,7 @@ enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **�
 | `PeriodicCheckTask` | `INTERNET_CONTROL_REVIEW` | 인터넷 접속 통제 확인 | 분기 — 인터넷 접속을 통제해야 하는 PC(대상 기준에 걸린 사람의 PC)마다 통제 적용을 확인했다(2.6.7, 13-322 · 리뷰 R-274). 단말마다의 결과는 `items`, 대상자 · 단말 · 단말 없는 대상자 수는 `counts`. 기능 `internet-control` 이 꺼지거나 대상 기준이 모두 꺼지면 줄이 없다 |
 | `PeriodicCheckTask` | `VENDOR_SECURITY_REVIEW` | 외부자 보안 이행 점검 | 연 1회 — 외부 계약의 보안 조항 확인 결과를 모아 외부자의 보안 이행을 점검했다(2.3.3, 13-323 · 리뷰 R-275). 유효 계약 · 결과별 · 확인 1년 지남 수는 `counts`. 기능 `vendor-security` 가 꺼지거나 유효 계약이 없으면 줄이 없다 |
 | `PeriodicCheckTask` | `SITE_WORK_REVIEW` | 보호구역 작업 기록 검토 | 분기 — 그 분기의 서버 · 네트워크 작업 기록을 출입 대장과 대조했다(2.4.5, 13-324 · 리뷰 R-276). 작업 수 · 외부 업체 수 · 종류별 수는 `counts`, 결과는 "일치 · 불일치 있음". 기능 `site-work` 가 꺼지거나 서버 · 네트워크 분류가 없으면 줄이 없다 |
+| `PeriodicCheckTask` | `VIOLATION_REVIEW` | 보안 위반 조치 검토 | 반기 — 그 반기에 조치 필요로 모인 보안 위반과 조치를 검토했다(2.2.6, 13-325 · 리뷰 R-277). 종류별 탐지 · 조치 수는 `counts`, 결과는 "이상 없음 · 이상 있음". 기능 `violation-action` 이 꺼지면 줄이 없다 |
 | `PeriodicCheckTask` | `SERVER_OS_UPDATE` | 서버 OS 업데이트 | 매월 — 운영 서버 OS 새 판을 적용했거나 이미 최신인지 확인했다(2.10.8, 13-312 · 리뷰 R-264). 적용 기록(`os_update_record`)이 없는 달은 주황 "적용 기록 없음" |
 | `OsUpdateResult` | `OK` | 성공 | 서버 OS 적용 명령이 끝났다 — "이전 판 → 새 판 · 성공"(13-312) |
 | `OsUpdateResult` | `FAIL` | 실패 | 적용 명령이 실패했다 — 판은 적용하려던 판 |

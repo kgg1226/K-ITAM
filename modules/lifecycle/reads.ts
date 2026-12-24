@@ -22,6 +22,8 @@ export { getInternetControlSummary } from './service'
  * 자산 목록 화면과 **같은 주소 풀기 · 같은 `visibleFilter` · `where`** 를 지난다(새 거르기를 만들지 않는다).
  */
 export { getAssetQueryBrief, listAssetIdsByQuery } from './service'
+// 보안 위반 수집(03-flows 46 · 리뷰 R-277)의 자산 쪽 위반 — 받은 tx 로만, 권한 판정 없음(수집 작업 · 시험이 부른다)
+export { listAssetViolationsTx } from './service'
 export { ASSET_QUERY_KEYS } from './rules'
 export type { AssetQueryBrief } from './service'
 
