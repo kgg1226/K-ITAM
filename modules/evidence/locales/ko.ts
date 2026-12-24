@@ -30,9 +30,11 @@ export const ko = {
   targetLabel: {
     assets: '자산 목록', accounts: '계정 목록', changes: '변경 이력', logins: '로그인 이력', audit: '자산 실사 결과',
     software: '소프트웨어', users: '원장 사용자', costs: '비용', recovery: '핵심 자산 복구 계획',
+    // 위험 평가 자료(13-327 · 리뷰 R-279) — 자산 목록 바로 아래
+    risk: '위험 평가 자료',
   } as Record<string, string>,
   targetShort: {
-    assets: '자산', accounts: '계정', changes: '변경 이력', logins: '로그인 이력', audit: '실사', software: '소프트웨어', users: '원장 사용자', costs: '비용', recovery: '복구 계획',
+    assets: '자산', accounts: '계정', changes: '변경 이력', logins: '로그인 이력', audit: '실사', software: '소프트웨어', users: '원장 사용자', costs: '비용', recovery: '복구 계획', risk: '위험 평가',
   } as Record<string, string>,
   targetPeriod: '기간 적용',
   /** 비용 줄 — 파일에 기간 안의 달마다 한 칸이 붙는다(R-71, 13-165 · 13-242) */
@@ -44,6 +46,17 @@ export const ko = {
   targetAudit: (name: string, n: number) => `${name} · ${countText(n)}건`,
   targetNoRound: '회차 없음',
   targetNoAccess: '볼 권한 없음',
+  /** 위험 평가 자료 줄의 부가 설명(isms-ch1-survey 6절 디자인 합의) — 칸 목록은 title */
+  targetRiskNote: '자산별 · 판단 칸 4개 비움',
+  targetRiskTitle: '자산번호 · 이름 · 분류 · 상태 · 사용 조직 · 관리 책임자 · C·I·A · 보안 등급 · 보안 지원 종료 · PC 보안 · 클라우드 대조 · 사고(1년) · 위협 · 취약성 · 위험도 · 보호대책',
+  /** 위험 평가 자료 파일의 값(03-flows 15 · 리뷰 R-279) */
+  risk: {
+    none: '—',
+    eosEnded: (day: string) => `${day} 종료`,
+    eosOngoing: (day: string) => `지원 중 · ${day} 까지`,
+    pc: { OK: '준수', FAIL: '미준수' },
+    cloud: { SAME: '그대로', MISSING: '목록에 없음' },
+  },
   pickedAssets: (n: number) => `선택한 ${countText(n)}대`,
   pickedAssetsLabel: (n: number) => `자산 목록 — 선택한 ${countText(n)}대`,
   pickedReset: '전체로 변경',

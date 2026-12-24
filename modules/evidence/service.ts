@@ -11,7 +11,7 @@ import { fileStore } from '@/core/infra/file-store'
 import { SYSTEM_CTX, type Ctx } from '@/core/domain/auth/ctx'
 import {
   canExport, canManagePermissions, canReadAllAccounts, canReadAsset, canReadAudit, canReadChangeLog, canReadExport, canReadExports,
-  canSeeCost, canSeeLoginLog,
+  canReadLoss, canSeeCost, canSeeLoginLog,
 } from '@/core/domain/auth/policy'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { kstStamp, kstToday } from '@/core/domain/day'
@@ -25,7 +25,7 @@ import { requirePiReason, writePiExport } from '@/core/app/record/pi-access'
 import { actorLabeler, actorNameLabeler, listAccountLabels, listAccountNames, unknownActor } from '@/core/app/account/names'
 import { maskLogin, maskName } from '@/core/domain/mask'
 import {
-  ASSET_QUERY_KEYS, countAssetsNow, countRecoveryPlansNow, listRecoveryPlansNow, getAssetQueryBrief, listAssetEventsBetween, listAssetIdsByQuery, listAssetsAsOf, listAssetsNow,
+  ASSET_QUERY_KEYS, countAssetsNow, countRecoveryPlansNow, listRecoveryPlansNow, getAssetQueryBrief, listAssetEventsBetween, listAssetIdsByQuery, listAssetsAsOf, listAssetsNow, listRiskFactsNow,
   type AssetQuery,
 } from '@/modules/lifecycle/reads'
 import { filterCondition } from '@/core/domain/multi-filter'
@@ -36,13 +36,14 @@ import { countLedgerUsers, listLedgerUsersForExport } from '@/core/app/access/le
 import { countAccountsForExport, countSoftwareForExport, listAccountsForExport, listSoftware } from '@/modules/account/reads'
 import { getLatestAuditBrief, getLatestAuditForExport } from '@/modules/inventory-audit/reads'
 import { listLoginLogsForExport } from '@/modules/ip-guard/reads'
+import { listEosDates } from '@/modules/eol/reads'
 import type {
   AssetsPresetDto, ExportDto, ExportListDto, ExportOrigin, InstantExportDto, InstantRecordDto, InstantSummaryDto, InstantTargetDto,
 } from './dto'
 import {
   assetsFile, changesFile, changesFilterOf, changesFilterText, costsFile, defaultPeriod, deploysFile, disposedFile, FILES,
-  INSTANT_FILES, INSTANT_ROW_LIMIT, instantAccountsFile, instantAssetsFile, instantAuditFile, instantChangesFile,
-  instantCostsFile, instantFilename, instantRecoveryFile, instantLoginsFile, instantManifestText, instantSoftwareFile, instantUsersFile, isLastMonthlyAttempt,
+  INSTANT_FILES, INSTANT_ROW_LIMIT, INSTANT_TARGET_FEATURE, instantAccountsFile, instantAssetsFile, instantAuditFile, instantChangesFile,
+  instantCostsFile, instantFilename, instantRecoveryFile, instantRiskFile, instantLoginsFile, instantManifestText, instantSoftwareFile, instantUsersFile, isLastMonthlyAttempt,
   manifestText, manualPeriods,
   orderTargets, PERIOD_TARGETS, periodProblem, periodRange, periodText, previousPeriod, retentionCutoff,
   type ChangesFilter, type CsvFile, type InstantLookup, type InstantPeriod, type InstantTarget, type Lookup, type SoftwareExportRow,
@@ -300,7 +301,12 @@ const CAN_READ_TARGET: Record<InstantTarget, (ctx: Ctx) => boolean> = {
   users: canManagePermissions,
   // 핵심 자산 복구 계획(13-302 · 리뷰 R-256) — 자산 목록과 같은 `asset` 조회, 기능 `recovery-plan` 이 켜졌을 때만
   recovery: (ctx) => canReadAsset(ctx) && isFeatureOn(ctx.features, 'recovery-plan'),
+  // 위험 평가 자료(13-327 · 리뷰 R-279) — 자산 목록과 같은 `asset` 조회, 기능 `risk-export` 가 켜졌을 때만. 사고 칸은 따로 `loss` 조회를 본다
+  risk: (ctx) => canReadAsset(ctx) && isFeatureOn(ctx.features, INSTANT_TARGET_FEATURE.risk),
 }
+
+/** 위험 평가 자료의 칸 — 보안 사고 조회가 없으면 사고 칸을 뺀다(소프트웨어 갱신일과 같은 규칙, 03-flows 15) */
+const riskWithIncidents = (ctx: Ctx) => canReadLoss(ctx)
 
 type GeneratedAfter = {
   targets?: string[]
@@ -347,6 +353,13 @@ export async function getInstantExport(ctx: Ctx, now = new Date()): Promise<Inst
   const recovery = await countRecoveryPlansNow(ctx)
   const targets: InstantTargetDto[] = [
     { key: 'assets', label: ko.targetLabel.assets!, available: assets !== null, note: assets === null ? ko.targetNoAccess : ko.targetCount(assets) },
+    // 위험 평가 자료(13-327 · 리뷰 R-279) — 자산 목록 바로 아래. 기능이 꺼졌으면 줄이 없다. 칸 목록은 title(디자인 합의)
+    ...(isFeatureOn(ctx.features, INSTANT_TARGET_FEATURE.risk)
+      ? [{
+        key: 'risk' as const, label: ko.targetLabel.risk!, available: can('risk'), note: can('risk') ? ko.targetRiskNote : ko.targetNoAccess,
+        ...(can('risk') ? { title: riskWithIncidents(ctx) ? ko.targetRiskTitle : ko.targetRiskTitle.replace(' · 사고(1년)', '') } : {}),
+      }]
+      : []),
     { key: 'accounts', label: ko.targetLabel.accounts!, available: accounts !== null, note: accounts === null ? ko.targetNoAccess : ko.targetCount(accounts) },
     { key: 'changes', label: ko.targetLabel.changes!, available: can('changes'), note: can('changes') ? ko.targetPeriod : ko.targetNoAccess },
     // 로그인 이력은 볼 권한이 없으면 줄이 없다 — 잠긴 줄로도 보이지 않는다(03-decisions 13-30)
@@ -473,6 +486,8 @@ export async function createInstantExport(
     targets.includes('costs') && period ? listCostsForExport(ctx, { from: period.from, to: period.to, limit: over }) : { months: [], rows: [] },
   ])
   const recoveryRows = targets.includes('recovery') ? await listRecoveryPlansNow(ctx, over) : []
+  // 위험 평가 자료(13-327 · 리뷰 R-279) — 자산 목록과 같은 범위(지금 폐기하지 않은 자산 전부), 거르기 · 고른 자산은 따르지 않는다
+  const riskAssets = targets.includes('risk') ? await listAssetsNow(ctx, { ids: null, limit: over }) : []
   // 갱신일은 비용의 칸 — `cost` 조회가 있을 때만 읽고 칸을 둔다(13-109, 03-flows 15)
   // 칸이 있는지는 권한만 보고 정한다 — 소프트웨어가 없어도 머리는 같다
   const withRenew = canSeeCost(ctx)
@@ -491,10 +506,17 @@ export async function createInstantExport(
   tooMany('users', users.length)
   tooMany('costs', costs.rows.length)
   tooMany('recovery', recoveryRows.length)
+  tooMany('risk', riskAssets.length)
+  const [riskFacts, riskEos] = riskAssets.length > 0
+    ? await Promise.all([
+      listRiskFactsNow(ctx, riskAssets.map((a) => a.id), now),
+      listEosDates(ctx, riskAssets.map((a) => ({ assetId: a.id, osProduct: a.osProduct, osRelease: a.osRelease, osEdition: a.osEdition }))),
+    ])
+    : [[], new Map<string, string>()]
 
   // 실사 결과의 자산은 지금 모습(폐기한 자산도) — 자산번호 · 이름 · 분류 · 사용자
   const auditAssets = audit ? await listAssetsNow(ctx, { ids: audit.items.map((i) => i.assetId), limit: over }) : []
-  const shapes = [...assets, ...auditAssets]
+  const shapes = [...assets, ...auditAssets, ...riskAssets]
   const classIds = [...new Set([...shapes, ...recoveryRows].map((a) => a.classId).filter((x): x is string => Boolean(x)))]
   const personIds = [...shapes.flatMap((a) => [a.holderId, a.managerId]), ...accounts.map((a) => a.personId)].filter((x): x is string => Boolean(x))
   const [paths, defs, people, checkers, loginAccounts] = await Promise.all([
@@ -530,6 +552,16 @@ export async function createInstantExport(
 
   const csvs: CsvFile[] = []
   if (targets.includes('assets')) csvs.push(instantAssetsFile(assets, look))
+  if (targets.includes('risk')) {
+    const factsOf = new Map(riskFacts.map((f) => [f.assetId, f]))
+    csvs.push(instantRiskFile(
+      riskAssets.map((a) => ({ asset: a, facts: factsOf.get(a.id) ?? null, eos: riskEos.get(a.id) ?? null })),
+      {
+        ...look, withIncidents: riskWithIncidents(ctx), today: kstToday(now), none: ko.risk.none, grade: common.securityGrade,
+        eos: (day, ended) => (ended ? ko.risk.eosEnded : ko.risk.eosOngoing)(showDate(day)), pc: ko.risk.pc, cloud: ko.risk.cloud,
+      },
+    ))
+  }
   if (targets.includes('accounts')) csvs.push(instantAccountsFile(accounts, look))
   if (changes) csvs.push(instantChangesFile(changes))
   if (targets.includes('logins')) csvs.push(instantLoginsFile(logins, look))

@@ -5,7 +5,9 @@ import { kstDayOf, kstMonthStart, kstPeriod, kstStamp, kstToday, shiftPeriod } f
 import { pickMany, type QueryValue } from '@/core/domain/multi-filter'
 import { CHANGE_ENTITY_WORDS, CHANGE_ENUM_WORDS, changeEntityWord } from '@/core/domain/change-words'
 import { changeTarget, type ChangeTarget } from '@/core/domain/change-target'
-import type { AssetEventRowDto, AssetNowDto, AssetShapeDto, RecoveryExportRow } from '@/modules/lifecycle/reads'
+import type { AssetEventRowDto, AssetNowDto, AssetShapeDto, RecoveryExportRow, RiskFactsDto } from '@/modules/lifecycle/reads'
+import { securityGrade } from '@/core/domain/security-grade'
+import type { FeatureId } from '@/core/domain/features'
 import type { CostExportDto, MonthlyCostDto } from '@/modules/cost/reads'
 import type { AccountExportRowDto } from '@/modules/account/reads'
 import type { AuditExportDto } from '@/modules/inventory-audit/reads'
@@ -254,8 +256,14 @@ export function manifestText(input: {
 /** 즉시 내보내기의 대상 — 화면 · api · 기록이 이 순서로 적는다(정본 Ex13 의 줄 순서) */
 // 소프트웨어 · 원장 사용자 · 비용은 2026-12-01(03-decisions 13-62 · 13-107 ~ 13-110, 리뷰 R-45)
 // 핵심 자산 복구 계획은 2026-12-23(03-decisions 13-302, 리뷰 R-256) — 기능 `recovery-plan` 이 켜졌을 때만 줄이 있다
-export const INSTANT_TARGETS = ['assets', 'accounts', 'changes', 'logins', 'audit', 'software', 'users', 'costs', 'recovery'] as const
+// 위험 평가 자료는 2026-12-25(03-decisions 13-327, 리뷰 R-279) — 자산 목록 바로 아래. 기능 `risk-export` 가 켜졌을 때만 줄이 있다
+export const INSTANT_TARGETS = ['assets', 'risk', 'accounts', 'changes', 'logins', 'audit', 'software', 'users', 'costs', 'recovery'] as const
 export type InstantTarget = (typeof INSTANT_TARGETS)[number]
+
+/**
+ * 기능이 켜졌을 때만 줄이 있는 대상(03-flows 37 "꺼진 동안") — 등록(`slot`) 밖에서 숨는 자리라 구조 시험(tests/arch/features)이 이 표도 센다
+ */
+export const INSTANT_TARGET_FEATURE = { recovery: 'recovery-plan', risk: 'risk-export' } as const satisfies Partial<Record<InstantTarget, FeatureId>>
 
 /** 기간이 걸리는 대상 — 나머지는 지금 모습(자산 · 계정 · 소프트웨어 · 원장 사용자)이거나 최근 회차(실사)다(03-flows 15 "기간 · 파일 형식") */
 export const PERIOD_TARGETS: readonly InstantTarget[] = ['changes', 'logins', 'costs']
@@ -269,6 +277,7 @@ export const INSTANT_SUMMARY_HEADER = 'x-export-summary'
 /** 즉시 내보내기 묶음 안의 파일 이름 */
 export const INSTANT_FILES = {
   assets: '자산 목록.csv',
+  risk: '위험 평가 자료.csv',
   accounts: '계정 목록.csv',
   changes: '변경 이력.csv',
   logins: '로그인 이력.csv',
@@ -528,4 +537,50 @@ export function instantRecoveryFile(
     r.doc || null, r.testedOn || null, r.took || null, r.result || null, r.tests,
   ])
   return { name: INSTANT_FILES.recovery, text: toCsv(header, out), rows: out.length, columns: header }
+}
+
+/** 위험 평가 자료 한 줄의 재료 — 자산 모양 · 자산 쪽 자동 값(lifecycle) · 보안 지원 종료일(eol, 없으면 null) */
+export type RiskExportRow = { asset: AssetNowDto; facts: RiskFactsDto | null; eos: string | null }
+
+/** 위험 평가 자료의 판단 칸 — 설치처가 받은 파일에서 채운다. 이름은 고정(isms-ch1-survey 6절 디자인 합의) */
+export const RISK_JUDGE_COLUMNS = ['위협', '취약성', '위험도', '보호대책'] as const
+
+/**
+ * 위험 평가 자료(03-flows 15 "즉시 내보내기", 03-decisions 13-327 · 리뷰 R-279) — 자산마다 자동 칸, 오른쪽 끝에 빈 판단 칸 넷.
+ * 보안 사고 칸은 보안 사고 조회가 있을 때만 둔다(`withIncidents` — 소프트웨어 갱신일과 같은 "원장을 가진 쪽 조회" 규칙). 0 도 0 이다.
+ * 사용 조직은 사람의 조직(공용 배정이면 그 조직), 관리 책임자는 이름이라 가림을 따른다(`look.person`)
+ */
+export function instantRiskFile(
+  rows: RiskExportRow[],
+  look: Lookup & {
+    withIncidents: boolean
+    today: string
+    none: string
+    grade: (g: 1 | 2 | 3) => string
+    eos: (day: string, ended: boolean) => string
+    pc: Record<'OK' | 'FAIL', string>
+    cloud: Record<'SAME' | 'MISSING', string>
+  },
+): CsvFile {
+  const header = [
+    '자산번호', '이름', '분류', '상태', '사용 조직', '관리 책임자', 'C·I·A', '보안 등급', '보안 지원 종료', 'PC 보안', '클라우드 대조',
+    ...(look.withIncidents ? ['사고(1년)'] : []), ...RISK_JUDGE_COLUMNS,
+  ]
+  const out: CsvCell[][] = rows.map(({ asset: a, facts: f, eos }) => {
+    const grade = gradeOf(a.cia)
+    return [
+      a.assetNo, a.name, look.classPath(a.classId), look.opStatus[a.opStatus] ?? a.opStatus,
+      look.person(a.holderId)?.orgPath ?? f?.sharedOrgName ?? null, look.person(a.managerId)?.name ?? null,
+      `${a.cia.c}·${a.cia.i}·${a.cia.a}`, grade ? look.grade(grade) : null,
+      eos ? look.eos(eos, eos <= look.today) : look.none,
+      f?.pc ? look.pc[f.pc] : look.none, f?.cloud ? look.cloud[f.cloud] : look.none,
+      ...(look.withIncidents ? [f?.incidents ?? 0] : []), ...RISK_JUDGE_COLUMNS.map(() => null),
+    ]
+  })
+  return { name: INSTANT_FILES.risk, text: toCsv(header, out), rows: out.length, columns: header }
+}
+
+/** 보안 등급 — 점수가 1~3 밖이면(옛 자료) 칸을 비운다 */
+function gradeOf(cia: { c: number; i: number; a: number }): 1 | 2 | 3 | null {
+  try { return securityGrade(cia.c, cia.i, cia.a) } catch { return null }
 }

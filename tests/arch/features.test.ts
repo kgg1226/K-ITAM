@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { slots } from '@/modules'
 import { adminSettingsTabs, allJobs, allNavs, featureFootprint, navItems, panelsOf, settingsOf, tabsOf } from '@/core/slots'
 import { CHECK_FEATURE } from '@/core/domain/periodic-check'
+import { INSTANT_TARGET_FEATURE } from '@/modules/evidence/rules'
 import { canCheckTask } from '@/core/domain/auth/policy'
 import { asCtx } from '@/tests/ctx'
 import { MAX_LEVEL } from '@/core/domain/auth/ctx'
@@ -31,6 +32,8 @@ describe('등록의 기능 칸', () => {
     for (const s of slots) used.add(s.feature)
     // 정기 점검 줄도 등록된 줄이다(core/domain/periodic-check.ts `CHECK_FEATURE`) — 보안과 심사의 점검 줄만 가진 기능(리뷰 R-255)
     for (const f of Object.values(CHECK_FEATURE)) used.add(f)
+    // 즉시 내보내기 대상 줄도 숨는 자리다(modules/evidence/rules.ts `INSTANT_TARGET_FEATURE`) — 내보내기 대상 하나만 가진 기능(리뷰 R-279)
+    for (const f of Object.values(INSTANT_TARGET_FEATURE)) used.add(f)
     const empty = FEATURES.filter((f) => f.group !== 'BASIC' && !used.has(f.id)).map((f) => f.id)
     expect(empty).toEqual([])
   })

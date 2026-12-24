@@ -274,3 +274,22 @@ export async function deleteHwSupport(ctx: Ctx, id: string): Promise<void> {
 }
 
 export { ko }
+
+/**
+ * 자산마다 보안 지원 종료일 — 즉시 내보내기 "위험 평가 자료"(03-flows 15 · 13-327 · 리뷰 R-279)의 칸. 판정 목록과 같은 고르기(`pickEol`,
+ * 에디션이 비면 그 릴리스의 가장 이른 날). 받은 OS 는 부르는 쪽이 자산 조회로 이미 읽은 값이다. OS 가 없거나 미수집이면 넣지 않는다
+ */
+export async function listEosDates(
+  ctx: Ctx, items: { assetId: string; osProduct: string | null; osRelease: string | null; osEdition: string | null }[],
+): Promise<Map<string, string>> {
+  requireRead(ctx)
+  const out = new Map<string, string>()
+  if (items.every((a) => !a.osProduct || !a.osRelease)) return out
+  const { map } = await loadEolMap()
+  for (const a of items) {
+    if (!a.osProduct || !a.osRelease) continue
+    const hit = pickEol(map.get(key(a.osProduct, a.osRelease)) ?? [], a.osEdition ?? '')
+    if (hit) out.set(a.assetId, hit.eolDate)
+  }
+  return out
+}

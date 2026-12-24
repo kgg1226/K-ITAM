@@ -25,7 +25,7 @@ export type ExportListDto = {
 
 // ── 즉시 내보내기 (03-flows 15 "즉시 내보내기", 단계 U-12i) ──
 
-export type InstantTargetKey = 'assets' | 'accounts' | 'changes' | 'logins' | 'audit' | 'software' | 'users' | 'costs' | 'recovery'
+export type InstantTargetKey = 'assets' | 'risk' | 'accounts' | 'changes' | 'logins' | 'audit' | 'software' | 'users' | 'costs' | 'recovery'
 
 /** 새 내보내기의 대상 줄 하나 */
 export type InstantTargetDto = {
@@ -35,6 +35,8 @@ export type InstantTargetDto = {
   note: string
   /** 이 사람이 이 대상을 만들 수 있는가(그 원장을 볼 권한 · 회차 있음). 아니면 줄을 잠근다 */
   available: boolean
+  /** 줄 끝 글의 title — 위험 평가 자료의 칸 목록(isms-ch1-survey 6절 디자인 합의 · 리뷰 R-279). 없으면 붙이지 않는다 */
+  title?: string
 }
 
 /** 최근 내보낸 기록 한 줄 — 변경 이력의 EXPORT_GENERATED. 파일이 없으므로 받기 칸이 없다 */

@@ -216,7 +216,7 @@ export function InstantExport({ targets, fromPick, period, changesPreset, logins
                           ? <button type="button" className="btn btn--sm" onClick={dropPreset}>{ko.changesPresetReset}</button>
                           : (
                             // " · " 로 이은 보조 글은 마디마다 줄을 바꾸지 않는다 — 좁으면 구분자 뒤에서만 줄이 바뀐다(R-71, 디자인 합의)
-                            <span className="exports__target-note">
+                            <span className="exports__target-note" title={t.title}>
                               {t.note.split(' · ').map((part, i) => (
                                 <span key={i} className="exports__target-part">{i > 0 ? ` · ${part}` : part}</span>
                               ))}
