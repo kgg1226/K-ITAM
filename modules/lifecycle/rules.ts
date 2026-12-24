@@ -824,3 +824,11 @@ export function inspectOverdueDays(attrs: Record<string, unknown> | null | undef
   const n = daysBetween(next, today)
   return n > 0 ? n : null
 }
+
+/**
+ * 설치 위치의 같은 이름 — 앞뒤 공백을 지우고 대소문자를 무시해 같으면 같다(03-decisions 13-353 ① · 13-355 ①, 리뷰 R-297 · R-299).
+ * 추가 · 이름 변경이 같은 기준이다. 서버 판정(DB 의 대소문자 무시 비교)이 정본이고, 화면은 합침 확인 창을 띄울지 미리 본다
+ */
+export function sameLocationName(a: string, b: string): boolean {
+  return a.trim().toLowerCase() === b.trim().toLowerCase()
+}

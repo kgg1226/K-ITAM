@@ -90,6 +90,18 @@ describe('설치 위치 목록', () => {
     expect((disposed.attrs as Record<string, unknown>)[KEY]).toBe('본사 서버실')
   })
 
+  it('추가의 같은 이름은 대소문자 · 앞뒤 공백을 무시해 거절하고, 문구에 기존 이름 그대로 · 목록 그대로 · 이력 없음(13-355 · 리뷰 R-299)', async () => {
+    await createInstallLocation(admin, { name: 'IDC-A', protectedZone: true })
+    const logs = await prisma.changeLog.count({ where: { entity: 'install_location' } })
+    await expect(createInstallLocation(admin, { name: ' idc-a ', protectedZone: false })).rejects.toThrow(new Conflict("'IDC-A' 와 같은 이름입니다"))
+    await expect(createInstallLocation(admin, { name: 'IDC-A', protectedZone: false })).rejects.toThrow(Conflict)
+    expect((await listInstallLocations(admin)).rows.map((r) => r.name)).toEqual(['IDC-A'])
+    expect(await prisma.changeLog.count({ where: { entity: 'install_location' } })).toBe(logs)
+    // 가운데 글자가 다르면 다른 이름
+    await createInstallLocation(admin, { name: 'IDC-B', protectedZone: false })
+    expect(await prisma.installLocation.count()).toBe(2)
+  })
+
   it('합침은 확인 표시가 없으면 거절하고 위치 · 자산 값은 그대로다(13-353 ④ · 리뷰 R-297)', async () => {
     const { a, b } = await seed()
     await expect(updateInstallLocation(admin, { id: b.id, version: 1, name: '본사 전산실' })).rejects.toThrow(Conflict)

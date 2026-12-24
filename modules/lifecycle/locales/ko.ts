@@ -1,6 +1,13 @@
 // 화면 문구를 한곳에 모은다. JSX 에 한국어를 직접 박지 않는다.
 import { common } from '@/core/locales/ko'
 
+/** 공동격 조사 와/과 — 마지막 글자가 받침 있는 한글이면 "과", 아니면 "와"(영문 · 숫자 끝은 "와", core objectJosa 와 같은 방식) */
+function andJosa(word: string): string {
+  const c = word.charCodeAt(word.length - 1)
+  if (c < 0xac00 || c > 0xd7a3) return '와'
+  return (c - 0xac00) % 28 === 0 ? '와' : '과'
+}
+
 export const ko = {
   ...common,
   searchDisposed: '폐기',
@@ -416,11 +423,12 @@ export const ko = {
     notInList: '설치 위치는 목록에서 선택해야 합니다.',
     nameRequired: '위치 이름을 입력해야 합니다.',
     nameTooLong: '위치 이름은 60자까지입니다.',
-    duplicate: '같은 이름의 위치가 있습니다.',
+    /** 추가의 같은 이름 거절(13-355 ②) — 겹친 기존 이름을 저장된 글 그대로 */
+    duplicateOf: (name: string) => `'${name}' ${andJosa(name)} 같은 이름입니다`,
     stale: '그 사이 다른 사람이 수정했습니다. 화면을 새로고침한 뒤 다시 시도하십시오.',
     inUse: '이 위치를 쓰는 자산이 있어 지울 수 없습니다.',
     // 같은 이름으로 변경해 두 위치를 합치기 전 확인 창(13-353 · 리뷰 R-297, screens "설치 위치" 2026-12-24 줄)
-    mergeTitle: (target: string) => `'${target}' 과 합침`,
+    mergeTitle: (target: string) => `'${target}' ${andJosa(target)} 합침`,
     mergeMove: (n: number) => `자산 ${n}대 이동`,
     mergeDelete: (from: string) => `'${from}' 위치 삭제`,
     mergeBasis: (target: string) => `보호구역 · 기타 값은 '${target}' 기준`,
