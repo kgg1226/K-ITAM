@@ -1,0 +1,233 @@
+'use client'
+
+import { useEffect, useId, useRef, useState } from 'react'
+import { common } from '@/core/locales/ko'
+import { isSendEnter } from './enter-key'
+
+/** 후보 한 줄 — 서버(`/api/directory/people?pick=`)가 보내는 모양 그대로 */
+export type PickPerson = { id: string; name: string; orgName: string | null; status: 'ACTIVE' | 'ON_LEAVE' | 'LEFT'; noPledge?: boolean }
+/** 사람이 아닌 고정 값(예: 자산 목록 사용자 필터의 "공용") — 후보 맨 위에 늘 있다 */
+export type PickExtra = { value: string; label: string }
+
+const t = common.personPick
+/** 입력이 멈추고 찾기까지 기다리는 시간 — 전체 검색과 같다 */
+const WAIT_MS = 250
+
+/**
+ * 후보를 서버에서 읽는다(03-decisions 13-362 ⑤). 검색어가 없으면 대상이 20명 이하일 때만 전원이 온다 — 넘으면 빈 목록이라 검색 입력만 보인다.
+ * `source` 는 범위가 붙은 주소(예 `/api/directory/people?pick=assignable`) — 조각은 어느 모듈의 사람인지 모른다(절대 규칙 4).
+ */
+function useCandidates(source: string, q: string, open: boolean) {
+  const [rows, setRows] = useState<PickPerson[] | null>(null)
+  useEffect(() => {
+    if (!open) return
+    const ctrl = new AbortController()
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(`${source}&q=${encodeURIComponent(q.trim())}`, { signal: ctrl.signal })
+        if (!res.ok) return
+        const body = (await res.json()) as { rows: PickPerson[] }
+        setRows(body.rows)
+      } catch {
+        // 중간에 바뀐 검색어 — 앞 요청은 버린다
+      }
+    }, q.trim() ? WAIT_MS : 0)
+    return () => { clearTimeout(timer); ctrl.abort() }
+  }, [source, q, open])
+  return rows
+}
+
+/** 후보 줄의 이름 · 조직(12px --tx3) · 휴직 · 퇴사 회색 태그(13-362 ④) */
+function Candidate({ p }: { p: PickPerson }) {
+  return (
+    <>
+      <span className="pick__name">{p.name}{p.status !== 'ACTIVE' && <span className="tag">{common.personStatus[p.status]}</span>}</span>
+      {p.orgName && <span className="pick__sub">{p.orgName}</span>}
+    </>
+  )
+}
+
+/** 펼친 칸 — 맨 위 검색 입력, 아래 후보(13-362 ①). ↑↓ · Enter · Esc, ARIA combobox(⑥) */
+function PickPanel({ source, extras = [], skip, onPick, onClose, label }: {
+  source: string
+  extras?: PickExtra[]
+  /** 후보에서 뺄 id(이미 고른 사람 · 고를 수 없는 사람) */
+  skip: ReadonlySet<string>
+  onPick: (v: { value: string; person?: PickPerson; label: string }) => void
+  onClose: () => void
+  label: string
+}) {
+  const [q, setQ] = useState('')
+  const rows = useCandidates(source, q, true)
+  const [active, setActive] = useState(-1)
+  const listId = useId()
+  const input = useRef<HTMLInputElement>(null)
+  useEffect(() => { input.current?.focus() }, [])
+  const items = [
+    ...extras.filter((e) => !skip.has(e.value) && (!q.trim() || e.label.includes(q.trim()))).map((e) => ({ value: e.value, label: e.label, person: undefined })),
+    ...(rows ?? []).filter((p) => !skip.has(p.id)).map((p) => ({ value: p.id, label: p.name, person: p })),
+  ]
+  const typed = q.trim() !== ''
+  function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.key === 'Escape') { e.preventDefault(); onClose(); return }
+    if (e.key === 'ArrowDown' && items.length) { e.preventDefault(); setActive((i) => (i + 1) % items.length) }
+    if (e.key === 'ArrowUp' && items.length) { e.preventDefault(); setActive((i) => (i <= 0 ? items.length - 1 : i - 1)) }
+    if (isSendEnter(e)) {
+      e.preventDefault()
+      const it = items[active] ?? (typed ? items[0] : undefined)
+      if (it) { onPick(it); setQ(''); setActive(-1) }
+    }
+  }
+  return (
+    <div className="pick__panel">
+      <input
+        ref={input} type="search" className="pick__search" value={q} aria-label={`${label} — ${t.search}`}
+        role="combobox" aria-expanded={items.length > 0 || typed} aria-controls={listId} aria-autocomplete="list" autoComplete="off"
+        aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
+        onChange={(e) => { setQ(e.target.value); setActive(-1) }} onKeyDown={onKeyDown}
+      />
+      <ul id={listId} role="listbox" aria-label={t.results} className="pick__list">
+        {items.map((it, i) => (
+          <li
+            key={it.value} id={`${listId}-${i}`} role="option" aria-selected={i === active}
+            className={i === active ? 'pick__opt on' : 'pick__opt'}
+            onMouseEnter={() => setActive(i)}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => { onPick(it); setQ(''); setActive(-1) }}
+          >
+            {it.person ? <Candidate p={it.person} /> : <span className="pick__name">{it.label}</span>}
+          </li>
+        ))}
+      </ul>
+      {typed && rows !== null && items.length === 0 && <p className="pick__empty" role="status">{t.empty}</p>}
+    </div>
+  )
+}
+
+/** 바깥을 누르거나 Esc 면 닫는다 */
+function useOutside(root: React.RefObject<HTMLElement | null>, open: boolean, close: () => void) {
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e: MouseEvent) => { if (root.current && !root.current.contains(e.target as Node)) close() }
+    document.addEventListener('mousedown', onDown)
+    return () => document.removeEventListener('mousedown', onDown)
+  }, [root, open, close])
+}
+
+/**
+ * **여러 사람 선택 칸**(03-decisions 13-362 · 리뷰 R-280) — 목록 화면 필터 줄의 사람 칸. 체크 목록(`CheckMenu`)과 같은 자리 · 같은 단추이고,
+ * 펼치면 맨 위에 고른 사람 칩, 그 아래 검색 입력 · 후보(최대 20명). 칩의 × 로 뺀다. 체크 목록처럼 **닫을 때 한 번 보낸다**(바뀐 것이 없으면
+ * 보내지 않는다) — 고른 값은 숨은 칸 `name=a&name=b` 로 간다. 임직원 전원을 화면에 싣지 않는다(13-329).
+ */
+export function PersonPickMenu({ name, label, source, selected, allLabel, extras = [] }: {
+  name: string
+  label: string
+  source: string
+  /** 고른 값 — 사람이면 이름 · 조직을 서버가 미리 읽어 준다(`listPeopleByIds`) */
+  selected: { value: string; label: string }[]
+  allLabel: string
+  extras?: PickExtra[]
+}) {
+  const [picked, setPicked] = useState(selected)
+  const [open, setOpen] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
+  const labelId = useId()
+  const initial = useRef(selected.map((s) => s.value).sort().join('\u0000'))
+  const pending = useRef(false)
+
+  const summary = picked.length === 0 ? allLabel
+    : picked.length <= 2 ? picked.map((p) => p.label).join(' · ')
+      : common.filterOp.menuMore(picked[0]!.label, picked.length - 1)
+
+  // 닫을 때 한 번 보낸다 — 숨은 칸이 다시 그려진 뒤에 보내야 해서 다음 그리기에서 보낸다
+  useEffect(() => {
+    if (open || !pending.current) return
+    pending.current = false
+    const now = picked.map((p) => p.value).sort().join('\u0000')
+    if (now !== initial.current) root.current?.closest('form')?.requestSubmit()
+  }, [open, picked])
+  const close = () => { if (open) { pending.current = true; setOpen(false) } }
+  useOutside(root, open, close)
+
+  return (
+    <div className="check-menu pick" role="group" aria-labelledby={labelId} data-defer-submit ref={root}>
+      <span id={labelId} className="check-menu__label">{label}</span>
+      <div className="check-menu__box">
+        <button
+          type="button" className="check-menu__btn" aria-expanded={open} aria-label={`${label}: ${summary}`} title={summary}
+          onClick={() => (open ? close() : setOpen(true))}
+        >
+          <span className="check-menu__text">{summary}</span>
+        </button>
+        {open && (
+          <div className="check-menu__panel">
+            <p className="check-menu__note">{common.filterOp.menuNote}</p>
+            {picked.length > 0 && (
+              <ul className="pick__chips">
+                {picked.map((p) => (
+                  <li key={p.value} className="pick__chip">
+                    <span>{p.label}</span>
+                    <button type="button" aria-label={t.remove(p.label)} onClick={() => setPicked((all) => all.filter((x) => x.value !== p.value))}>×</button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <PickPanel
+              source={source} extras={extras} label={label} skip={new Set(picked.map((p) => p.value))}
+              onPick={(v) => setPicked((all) => [...all, { value: v.value, label: v.label }])} onClose={close}
+            />
+          </div>
+        )}
+      </div>
+      {picked.map((p) => <input key={p.value} type="hidden" name={name} value={p.value} />)}
+    </div>
+  )
+}
+
+/**
+ * **한 사람 선택 칸**(13-362 ②) — 검토자 · 배정 대상처럼 한 사람만 고르는 칸. 칩을 쓰지 않고 고른 이름이 칸 자리에 남으며 끝의 작은 × 로 지운다.
+ * 다시 누르면 검색 목록이 열린다. 폼에는 숨은 칸 `name` 으로, 부르는 쪽 상태에는 `onChange` 로 알린다.
+ */
+export function PersonPick({ id, name, source, value, onChange, skip = [], required, label, disabled }: {
+  id?: string
+  name?: string
+  source: string
+  /** 처음 고른 사람. 바깥에서 비우려면 `key` 를 바꿔 새로 그린다 */
+  value: PickPerson | null
+  onChange?: (p: PickPerson | null) => void
+  /** 고를 수 없는 사람(예: 기록하는 본인) */
+  skip?: readonly string[]
+  required?: boolean
+  /** 보조 기술용 칸 이름(보이는 label 은 부르는 쪽이 `htmlFor={id}` 로 둔다) */
+  label: string
+  disabled?: boolean
+}) {
+  const [now, setNow] = useState<PickPerson | null>(value)
+  const [open, setOpen] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
+  const set = (p: PickPerson | null) => { setNow(p); onChange?.(p) }
+  const close = () => setOpen(false)
+  useOutside(root, open, close)
+  return (
+    <div className="pick pick--one" ref={root}>
+      <div className="pick__field">
+        <button
+          id={id} type="button" className="pick__value" aria-expanded={open} aria-label={`${label}: ${now?.name ?? ''}`} disabled={disabled}
+          onClick={() => setOpen((o) => !o)}
+        >
+          {now ? <span className="pick__name">{now.name}{now.status !== 'ACTIVE' && <span className="tag">{common.personStatus[now.status]}</span>}</span> : null}
+        </button>
+        {now && !disabled && <button type="button" className="pick__clear" aria-label={t.clear(now.name)} onClick={() => set(null)}>×</button>}
+      </div>
+      {open && (
+        <div className="pick__pop">
+          <PickPanel
+            source={source} label={label} skip={new Set(skip)}
+            onPick={(v) => { if (v.person) set(v.person); setOpen(false) }} onClose={close}
+          />
+        </div>
+      )}
+      {name && <input type="hidden" name={name} value={now?.id ?? ''} required={required} />}
+    </div>
+  )
+}

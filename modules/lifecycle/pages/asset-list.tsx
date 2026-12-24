@@ -8,11 +8,11 @@ import { ListEmpty } from '@/core/ui/list-empty'
 import { FilterBar } from '@/core/ui/filter-bar'
 import { StatusFilter } from '@/core/ui/status-filter'
 import { CheckMenu } from '@/core/ui/check-menu'
+import { PersonPickMenu } from '@/core/ui/person-pick'
 import { filterSentence, type QueryValue } from '@/core/domain/multi-filter'
 import { Pager } from '@/core/ui/pager'
 import { pageParam, sizeParam } from '@/core/domain/page-range'
 import { canExport, canSeeField } from '@/core/domain/auth/policy'
-import { personOptionLabel } from '@/core/domain/person-sub'
 import { exportAssetsHref } from '@/core/ui/export-pick'
 import {
   ASSET_PAGE_SIZE, ASSET_PAGE_SIZES, countAssetsByStatus, getAssetListFigures, getAttrEmptyFilter, listAssetPage, listAssetQueryChoices, countPendingPublicCandidates, listSiteWorkVendors, siteWorkOn, type AssetButton,
@@ -26,7 +26,7 @@ import { canSeeCloudCheck } from '@/core/app/cloud/read'
 import { ko } from '../locales/ko'
 import { fields } from '../visibility'
 import { assetHref, assetListHref, assetNewHref, cloudCheckHref } from '@/core/ui/links'
-import { listAssignablePeople, listPledgelessIds } from '@/modules/directory/reads'
+import { PICK_ASSIGNABLE } from '@/modules/directory/reads'
 
 /** 필터 버튼의 값과 순서(03-decisions 13-2) — 주소 풀기와 같은 목록(service) */
 const BUTTONS = ASSET_BUTTONS
@@ -78,12 +78,10 @@ export default async function AssetListPage(props: {
 
   // 고를 수 있는 값을 먼저 읽는다. 자산 질의는 이 목록에 있는 id 만 받는다. 등록 · "관리 책임자 재지정 필요" 거르기는 `asset` 수정
   // 권한에게만(05-questions X-2). 주소 풀기는 내보내기 화면의 "자산 목록 — 거른 조건" 과 같은 함수다(13-183)
-  const choices = await listAssetQueryChoices(ctx)
+  const choices = await listAssetQueryChoices(ctx, q)
   const pendingPublic = choices.mark ? await countPendingPublicCandidates(ctx) : 0
   const { classes, people, orgs, canRegister } = choices
   const parsed = assetFilterOf(q, choices)
-  // 일괄 지정 칸의 서약 안내 줄(03-flows 34, 리뷰 R-238) — 고를 사람 중 서약 줄이 없는 사람
-  const noPledge = new Set(seeHolder && people.length > 0 ? await listPledgelessIds(ctx, people.map((p) => p.id)) : [])
 
   // 버튼 밖의 조건 — 목록과 건수가 같은 것을 쓴다(04-ui "필터 버튼": 같은 조건 · 같은 권한).
   // 여러 개 고르기(R-36) — 분류 · 사용자 · 조직은 값이 하나뿐인 줄(OR 잠금), 필터 버튼 줄은 겹칠 수 있다(OR · AND)
@@ -102,7 +100,7 @@ export default async function AssetListPage(props: {
   // 일괄 작업 기록(03-flows 45 · R-276) — 기능이 켜지고 고를 수 있는 줄이 있을 때만 창의 값을 읽는다. 대상 판정은 줄마다(`siteWork`)
   const siteWork = siteWorkOn(ctx) && (canRegister || rows.some((r) => r.canAct))
     ? {
-        people: (await listAssignablePeople(ctx)).map((p) => ({ id: p.id, name: p.name, orgName: p.orgName, title: p.title })),
+        pickSource: PICK_ASSIGNABLE,
         me: ctx.personId,
         vendors: vendorSuggestions(await vendorNamesOf(ctx), await listSiteWorkVendors(ctx)),
         today: kstToday(),
@@ -198,8 +196,10 @@ export default async function AssetListPage(props: {
         {seeHolder && (
           <>
             {/* 사람을 고르는 칸의 줄은 "이름 (조직 · 직책)"(13-176 ⑤, 리뷰 R-91 나) */}
-            <CheckMenu name="holderId" label={ko.filterHolder} allLabel={ko.filterAll} selected={holderIds}
-              options={[{ value: SHARED_HOLDER, label: ko.sharedHolder }, ...people.map((p) => ({ value: p.id, label: personOptionLabel(p) }))]} />
+            {/* 검색형 사람 선택(13-362 · 리뷰 R-280) — 전원을 싣지 않고 고른 사람만 칩으로. 맨 위 고정 값 "공용"(R-273) */}
+            <PersonPickMenu name="holderId" label={ko.filterHolder} allLabel={ko.filterAll} source={PICK_ASSIGNABLE}
+              extras={[{ value: SHARED_HOLDER, label: ko.sharedHolder }]}
+              selected={holderIds.map((v) => ({ value: v, label: v === SHARED_HOLDER ? ko.sharedHolder : people.find((p) => p.id === v)?.name ?? v }))} />
             <CheckMenu name="orgId" label={ko.filterOrg} allLabel={ko.filterAll} selected={orgIds}
               options={orgs.map((o) => ({ value: o.id, label: o.path }))} />
           </>
@@ -305,7 +305,7 @@ export default async function AssetListPage(props: {
       <AssetTable
         key={JSON.stringify({ ...keep, ...statusKeep })}
         rows={rows} locale={locale}
-        people={seeHolder ? people.map((p) => ({ id: p.id, name: p.name, orgName: p.orgName, title: p.title, noPledge: noPledge.has(p.id) })) : null}
+        pickSource={seeHolder ? PICK_ASSIGNABLE : null}
         canExport={canExport(ctx)}
         siteWork={siteWork}
         empty={

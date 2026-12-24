@@ -43,7 +43,7 @@ import { sameNameSubs } from '@/core/app/person/same-name'
 import type {
   Cia, CiaCriteria, CriteriaDto, Grade, GradeImpactDto, JobRoleDto, OrgMemberDto, OrgNodeDto, PeopleImportApplyDto, PeopleImportPreviewDto,
   PersonDetailDto, PersonDto, PersonEmployment, PersonStatus, WorkLocationDto, TrainingImportApplyDto, TrainingImportPreviewDto,
-  TrainingSyncLineDto,
+  TrainingSyncLineDto, PersonPickDto, PersonPickListDto,
 } from './dto'
 import {
   REVERT_REASON_MAX, canChangeStatus, statusDenied, canMarkLeft, checkCriteria, criteriaOf, isCia, isDefaultCriteria, defaultRetainUntil, isRetainTooEarly,
@@ -1904,4 +1904,58 @@ export async function listPersonViolationsTx(
     pledge: r._count.pledges === 0,
     training: r.createdAt < yearAgo && r._count.trainings === 0,
   }))
+}
+
+// ── 검색형 사람 선택(03-decisions 13-362 · 리뷰 R-280) ──
+
+/** 후보 최대 수 — 대상이 이 수 이하면 입력 전에도 전원을 보인다(13-362 ⑤) */
+export const PICK_LIMIT = 20
+
+/**
+ * 사람 선택 칸의 대상 범위 — 칸마다 지금 범위를 그대로 따른다(13-362 ④).
+ * - `assignable` 자산 · 계정을 줄 수 있는 사람(퇴사 제외 — `listAssignablePeople` 과 같은 범위)
+ */
+export const PICK_SCOPES = ['assignable'] as const
+export type PickScope = (typeof PICK_SCOPES)[number]
+
+function pickWhere(scope: PickScope): Prisma.PersonWhereInput {
+  switch (scope) {
+    case 'assignable': return { status: { not: 'LEFT' } }
+  }
+}
+
+const PICK_SELECT = { id: true, name: true, status: true, org: { select: { name: true } }, _count: { select: { pledges: true } } } satisfies Prisma.PersonSelect
+
+function toPick(p: Prisma.PersonGetPayload<{ select: typeof PICK_SELECT }>): PersonPickDto {
+  return { id: p.id, name: p.name, orgName: p.org?.name ?? null, status: p.status as PersonStatus, noPledge: p._count.pledges === 0 }
+}
+
+/**
+ * 검색형 사람 선택의 후보(13-362 ⑤). 임직원 목록과 같은 조회 권한이다. 이름 또는 조직 이름의 앞부분 · 중간 글자로 찾고 최대 20명.
+ * 검색어가 없으면 대상이 20명 이하일 때만 전원(`all`), 넘으면 빈 목록 — 입력 전에는 검색 입력만 보인다.
+ * 순서는 상태(재직 → 휴직 → 퇴사) → 이름 → id.
+ */
+export async function listPeopleToPick(ctx: Ctx, scope: PickScope, q: string | null): Promise<PersonPickListDto> {
+  requireRead(ctx)
+  const base = pickWhere(scope)
+  const term = q?.trim() ?? ''
+  if (!term) {
+    const rows = await prisma.person.findMany({ where: base, select: PICK_SELECT, orderBy: PEOPLE_ORDER, take: PICK_LIMIT + 1 })
+    return rows.length <= PICK_LIMIT ? { rows: rows.map(toPick), all: true } : { rows: [], all: false }
+  }
+  const ci = { contains: term, mode: 'insensitive' as const }
+  const rows = await prisma.person.findMany({
+    where: { AND: [base, { OR: [{ name: ci }, { org: { name: ci } }] }] },
+    select: PICK_SELECT, orderBy: PEOPLE_ORDER, take: PICK_LIMIT,
+  })
+  return { rows: rows.map(toPick), all: false }
+}
+
+/** 이미 고른 사람의 이름 · 조직(칩 · 칸 자리 표시) — 화면이 처음 그릴 때 쓴다. 범위 밖이어도 이름은 보인다(예전 값) */
+export async function listPeopleByIds(ctx: Ctx, ids: readonly string[]): Promise<PersonPickDto[]> {
+  requireRead(ctx)
+  if (ids.length === 0) return []
+  const rows = await prisma.person.findMany({ where: { id: { in: [...ids] } }, select: PICK_SELECT })
+  const byId = new Map(rows.map((r) => [r.id, toPick(r)]))
+  return ids.map((id) => byId.get(id)).filter((p): p is PersonPickDto => Boolean(p))
 }

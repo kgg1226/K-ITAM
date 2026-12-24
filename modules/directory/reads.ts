@@ -28,6 +28,12 @@ export { listKeyRolePersonIdsTx } from './service'
 export { listPersonBriefsTx } from './service'
 // 보안 위반 수집(03-flows 46 · 리뷰 R-277)의 사람 쪽 위반(서약 없음 · 교육 1년 지남) — 받은 tx 로만, 권한 판정 없음
 export { listPersonViolationsTx } from './service'
+// 검색형 사람 선택(03-decisions 13-362 · 리뷰 R-280) — 고른 사람의 이름 · 조직, 칸의 대상 범위
+export { listPeopleByIds, PICK_LIMIT } from './service'
+export type { PickScope } from './service'
+/** 검색형 사람 선택 조각(`core/ui/person-pick.tsx`)의 후보 주소 — 자산 · 계정을 줄 수 있는 사람(퇴사 제외) */
+export const PICK_ASSIGNABLE = '/api/directory/people?pick=assignable'
+export type { PersonPickDto, PersonPickListDto } from './dto'
 
 function requireRead(ctx: Ctx) {
   if (!canReadDirectory(ctx)) throw new NotFound()
