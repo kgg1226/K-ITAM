@@ -366,6 +366,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `CONTRACT_TERMINATE` | 해제 | 해지 |
 | `CONTRACT_ARCHIVE` | 수정 | 보관 |
 | `CONTRACT_DELETE` | 삭제 | — |
+| `CONTRACT_SECURITY` | 생성 | 보안 조항 |
 | `EXPORT_CREATE` | 생성 | — |
 | `EXPORT_GENERATED` | 시스템 | — |
 | `HW_SUPPORT_CREATE` | 생성 | — |
@@ -541,6 +542,7 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `carryOutMemo` | 반출 메모 |
 | `carryOutReason` | 반출 사유 |
 | `changes` | 변경 이력 필터 |
+| `checkedOn` | 확인일 |
 | `children` | 하위 분류 |
 | `ciaA` | 가용성 점수 |
 | `ciaC` | 기밀성 점수 |
@@ -742,6 +744,7 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `account_request` | `source` | `AccountRequestSource` |
 | `account_request` | `status` | `AccountRequestStatus` |
 | `contract` | `cycle` | `ContractCycle` |
+| `contract` | `result` | `ContractSecurityResult` |
 | `deploy` | `result` | `DeployResult` |
 | `deploy` | `stage` | `DeployStage` |
 | `export_snapshot` | `origin` | `ExportOrigin` |
@@ -848,6 +851,10 @@ enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **�
 | `ContractCycle` | `ANNUAL` | 연 결제 | 한 해에 한 번 낸다(13-217 — 예전 "연간") |
 | `ContractCycle` | `MONTHLY` | 월 결제 | 달마다 낸다(13-217 — 예전 "월간". "월간 비용" 과 겹치지 않게) |
 | `ContractCycle` | `ONETIME` | 일회성 | 한 번만 낸다 |
+| `ContractSecurityResult` | `INCLUDED` | 포함 | 계약서 · 협약서에 보안 요구사항이 들어 있다(13-323, 무채색 · 목록 태그 없음) |
+| `ContractSecurityResult` | `GENERAL` | 일반 조항만 | 비밀유지 · 손해배상 같은 일반 조항만 있다(목록 태그 무채색) |
+| `ContractSecurityResult` | `NONE` | 없음 | 보안 조항이 없다(주황) |
+| `ContractSecurityResult` | `NOT_NEEDED` | 해당 없음 | 정보 · 시스템에 접근하지 않아 조항이 필요 없다 — 사유 필수(목록 태그 없음) |
 | `EolVerdict` | `UPGRADE` | OS 업그레이드 필요 | 기기가 상위 OS 를 지원한다. 올리면 된다 |
 | `EolVerdict` | `REPLACE` | 기기 교체 | 기기가 상위 OS 를 지원하지 않는다 |
 | `EolVerdict` | `HOLD` | 판정 보류 | 에디션이나 상위 OS 지원을 몰라 정하지 못했다 |
@@ -922,6 +929,7 @@ enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **�
 | `PeriodicCheckTask` | `WIRELESS_REVIEW` | 비인가 무선 점검 | 반기 — 허가되지 않은 무선 AP 를 점검했다(2.6.5, 13-320 · 리뷰 R-272). 완료 때 무선 AP · 약한 설정 수와 업무 · 외부인별 수를 `counts` 에 남긴다. 기능 `wireless-check` 가 꺼지거나 무선 AP 분류가 없으면 줄이 없다 |
 | `PeriodicCheckTask` | `WORKPLACE_REVIEW` | 업무환경 보안 점검 | 분기 — 공용 사무기기와 사무실 클린데스크를 점검했다(2.4.7, 13-321 · 리뷰 R-273). 완료 때 공용 기기 대수와 공용 PC 의 보안 상태 미수집 · 미준수 수를 `counts` 에 남긴다. 기능 `workplace-check` 가 꺼지면 줄이 없다 |
 | `PeriodicCheckTask` | `INTERNET_CONTROL_REVIEW` | 인터넷 접속 통제 확인 | 분기 — 인터넷 접속을 통제해야 하는 PC(대상 기준에 걸린 사람의 PC)마다 통제 적용을 확인했다(2.6.7, 13-322 · 리뷰 R-274). 단말마다의 결과는 `items`, 대상자 · 단말 · 단말 없는 대상자 수는 `counts`. 기능 `internet-control` 이 꺼지거나 대상 기준이 모두 꺼지면 줄이 없다 |
+| `PeriodicCheckTask` | `VENDOR_SECURITY_REVIEW` | 외부자 보안 이행 점검 | 연 1회 — 외부 계약의 보안 조항 확인 결과를 모아 외부자의 보안 이행을 점검했다(2.3.3, 13-323 · 리뷰 R-275). 유효 계약 · 결과별 · 확인 1년 지남 수는 `counts`. 기능 `vendor-security` 가 꺼지거나 유효 계약이 없으면 줄이 없다 |
 | `PeriodicCheckTask` | `SERVER_OS_UPDATE` | 서버 OS 업데이트 | 매월 — 운영 서버 OS 새 판을 적용했거나 이미 최신인지 확인했다(2.10.8, 13-312 · 리뷰 R-264). 적용 기록(`os_update_record`)이 없는 달은 주황 "적용 기록 없음" |
 | `OsUpdateResult` | `OK` | 성공 | 서버 OS 적용 명령이 끝났다 — "이전 판 → 새 판 · 성공"(13-312) |
 | `OsUpdateResult` | `FAIL` | 실패 | 적용 명령이 실패했다 — 판은 적용하려던 판 |
