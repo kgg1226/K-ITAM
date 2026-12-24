@@ -9,14 +9,13 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { DateInput } from '@/core/ui/date-input'
 import { showDate } from '@/core/ui/date'
-import { personOptionLabel } from '@/core/domain/person-sub'
+import { PersonPick, type PickPerson } from '@/core/ui/person-pick'
 import { ko } from '../locales/ko'
 import {
   RECOVERY_HOURS_MAX, RECOVERY_POINTS, RECOVERY_TEXT_MAX, RECOVERY_TIMES, recoveryMinutesOf, recoveryOver, recoveryPlanProblem, recoveryTestProblem,
   type RecoveryTime,
 } from '../rules'
 import type { RecoveryTestDto } from '../dto'
-import type { Person } from './loan-parts'
 
 const w = ko.recovery
 
@@ -47,8 +46,10 @@ export type RecoveryPlanValue = {
  * 복구 계획 수정 창 — 복구 목표 시간(필수) · 데이터 손실 허용(선택) · 대체 수단 200자 · 복구 담당(비우면 관리 책임자) · 절차 문서(이 자산의 첨부).
  * 복구 담당 칸의 첫 값 "관리 책임자" 는 따로 정하지 않는다는 뜻 — 관리 책임자가 바뀌면 따라간다(03-flows 40).
  */
-export function RecoveryPlanDialog({ assetId, plan, people, docs, openAtStart }: {
-  assetId: string; plan: RecoveryPlanValue; people: Person[]; docs: { id: string; filename: string }[]; openAtStart: boolean
+export function RecoveryPlanDialog({ assetId, plan, pickSource, owner, docs, openAtStart }: {
+  assetId: string; plan: RecoveryPlanValue
+  /** 담당자 칸의 검색형 사람 선택 후보 주소와, 이미 정한 담당자(이름을 칸에 보인다) — 13-362 · 리뷰 R-280 */
+  pickSource: string; owner: PickPerson | null; docs: { id: string; filename: string }[]; openAtStart: boolean
 }) {
   const { ref, router, onClose } = useDialog(openAtStart)
   const id = useId()
@@ -98,10 +99,8 @@ export function RecoveryPlanDialog({ assetId, plan, people, docs, openAtStart }:
         </div>
         <div className="log-review__field">
           <label htmlFor={`${id}-owner`}>{w.owner}</label>
-          <select id={`${id}-owner`} value={v.ownerId} onChange={(e) => set({ ownerId: e.target.value })}>
-            <option value="">{w.ownerDefault}</option>
-            {people.map((p) => <option key={p.id} value={p.id}>{personOptionLabel(p)}</option>)}
-          </select>
+          <PersonPick id={`${id}-owner`} source={pickSource} value={owner} label={w.owner} emptyLabel={w.ownerDefault}
+            onChange={(p) => set({ ownerId: p?.id ?? '' })} />
         </div>
         <div className="log-review__field">
           <label htmlFor={`${id}-doc`}>{w.doc}</label>

@@ -18,7 +18,7 @@ import { EndpointLine } from '@/core/ui/endpoint-line'
 import { securityGrade } from '@/core/domain/security-grade'
 import { DaysLeftBare } from '@/core/ui/days-left'
 import { common } from '@/core/locales/ko'
-import { PICK_ASSIGNABLE, listAssignablePeople, listOrgOptions, listPledgelessIds } from '@/modules/directory/reads'
+import { PICK_ASSIGNABLE, listOrgOptions } from '@/modules/directory/reads'
 import { getAsset, getAssetLife, listAssetManagerCandidates, listSiteWorkVendors } from '../service'
 import type { PublicMarkDto } from '../dto'
 import { ciaSourceText, dayClass, daysUntil, loanDueState, vendorSuggestions } from '../rules'
@@ -50,16 +50,14 @@ export default async function AssetDetailPage(props: {
   const a = await orNotFound(getAsset(ctx, id))
   // `asset` 수정 또는 그 자산의 관리 책임자 — 서버가 그 자산으로 판정했다(07-permissions, 단계 U-5b)
   const canWrite = a.can.write
-  const [people, orgs, candidates, life, days] = await Promise.all([
-    canWrite ? listAssignablePeople(ctx) : Promise.resolve([]),
+  // 사람 칸은 검색형 사람 선택(13-362 · 리뷰 R-280) — 임직원 전원 · 서약 없는 사람 목록을 싣지 않는다(후보 api 가 권한대로 준다)
+  const [orgs, candidates, life, days] = await Promise.all([
     // 공용 배정의 사용 조직(03-flows 6 "공용 배정" · R-273) — 보조저장매체는 공용으로 두지 않는다
     canWrite && !a.removable ? listOrgOptions(ctx) : Promise.resolve([]),
     a.can.assignManager ? listAssetManagerCandidates(ctx) : Promise.resolve(null),
     getAssetLife(ctx, id),
     assetDaysOf(ctx, id),
   ])
-  // 배정 창의 서약 안내 줄(03-flows 34, 리뷰 R-238) — 고를 사람 중 서약 줄이 없는 사람
-  const noPledge = new Set(people.length > 0 ? await listPledgelessIds(ctx, people.map((p) => p.id)) : [])
   const managerApi = `/api/lifecycle/assets/${a.id}/manager`
   const base = assetHref(locale, a.id)
   // 수정 화면의 그 칸으로 가는 링크 — 번호 · 분류는 지금처럼 수정 화면에서 고친다(03-decisions 13-38 · 6-1)
@@ -181,7 +179,7 @@ export default async function AssetDetailPage(props: {
           )}
         </div>
       )}
-      {canCarryOut && carryQ === 'out' && <CarryOutDialog assetId={a.id} people={people.map((p) => ({ id: p.id, name: p.name, orgName: p.orgName, title: p.title }))} today={today} openAtStart />}
+      {canCarryOut && carryQ === 'out' && <CarryOutDialog assetId={a.id} pickSource={PICK_ASSIGNABLE} today={today} openAtStart />}
       {siteOpen && (
         <SiteWorkDialog ids={[a.id]} pickSource={PICK_ASSIGNABLE}
           me={ctx.personId} vendors={siteVendors} today={today} openAtStart />
@@ -196,7 +194,7 @@ export default async function AssetDetailPage(props: {
           assetNo={a.assetNo}
           serial={'serial' in a ? a.serial ?? null : null}
           allowed={allowed}
-          people={people.map((p) => ({ id: p.id, name: p.name, orgName: p.orgName, title: p.title, noPledge: noPledge.has(p.id) }))}
+          pickSource={PICK_ASSIGNABLE}
           hasHolder={Boolean(a.holderId) || ('sharedOrgName' in a && Boolean(a.sharedOrgName))}
           orgs={orgs}
           removable={a.removable}
@@ -299,7 +297,8 @@ export default async function AssetDetailPage(props: {
         <RecoveryPlanDialog
           assetId={a.id} openAtStart
           plan={{ version: rec.version, rto: rec.rto, rpo: rec.rpo, alternative: rec.alternative, ownerId: rec.ownerId, docId: rec.doc?.id ?? null }}
-          people={people.map((p) => ({ id: p.id, name: p.name, orgName: p.orgName, title: p.title }))} docs={rec.docChoices}
+          pickSource={PICK_ASSIGNABLE} docs={rec.docChoices}
+          owner={rec.ownerId && rec.owner ? { id: rec.ownerId, name: rec.owner.name, orgName: null, status: rec.owner.left ? 'LEFT' : 'ACTIVE' } : null}
         />
       )}
       {rec?.can && rec.rto && recQ === 'test' && <RecoveryTestDialog assetId={a.id} rto={rec.rto} today={today} openAtStart />}

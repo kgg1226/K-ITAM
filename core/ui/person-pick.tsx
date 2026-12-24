@@ -89,7 +89,7 @@ function PickPanel({ source, extras = [], skip, onPick, onClose, label }: {
       <ul id={listId} role="listbox" aria-label={t.results} className="pick__list">
         {items.map((it, i) => (
           <li
-            key={it.value} id={`${listId}-${i}`} role="option" aria-selected={i === active}
+            key={it.value} id={`${listId}-${i}`} data-id={it.value} role="option" aria-selected={i === active}
             className={i === active ? 'pick__opt on' : 'pick__opt'}
             onMouseEnter={() => setActive(i)}
             onMouseDown={(e) => e.preventDefault()}
@@ -191,7 +191,7 @@ export function PersonPickMenu({ name, label, source, selected, allLabel, extras
  * **한 사람 선택 칸**(13-362 ②) — 검토자 · 배정 대상처럼 한 사람만 고르는 칸. 칩을 쓰지 않고 고른 이름이 칸 자리에 남으며 끝의 작은 × 로 지운다.
  * 다시 누르면 검색 목록이 열린다. 폼에는 숨은 칸 `name` 으로, 부르는 쪽 상태에는 `onChange` 로 알린다.
  */
-export function PersonPick({ id, name, source, value, onChange, skip = [], required, label, disabled }: {
+export function PersonPick({ id, name, source, value, onChange, skip = [], required, label, disabled, extras = [], emptyLabel }: {
   id?: string
   name?: string
   source: string
@@ -204,6 +204,10 @@ export function PersonPick({ id, name, source, value, onChange, skip = [], requi
   /** 보조 기술용 칸 이름(보이는 label 은 부르는 쪽이 `htmlFor={id}` 로 둔다) */
   label: string
   disabled?: boolean
+  /** 사람이 아닌 값(예: 공용) — 후보 맨 위. 고르면 `id` 가 그 값인 줄로 알린다 */
+  extras?: PickExtra[]
+  /** 아무도 고르지 않았을 때 칸에 보일 글(예: 기본값 설명). 없으면 빈 칸 */
+  emptyLabel?: string
 }) {
   const [now, setNow] = useState<PickPerson | null>(value)
   const [open, setOpen] = useState(false)
@@ -215,18 +219,19 @@ export function PersonPick({ id, name, source, value, onChange, skip = [], requi
     <div className="pick pick--one" ref={root}>
       <div className="pick__field">
         <button
-          id={id} type="button" className="pick__value" aria-expanded={open} aria-label={`${label}: ${now?.name ?? ''}`} disabled={disabled}
+          id={id} type="button" className="pick__value" aria-expanded={open} aria-label={`${label}: ${now?.name ?? emptyLabel ?? ''}`} disabled={disabled}
           onClick={() => setOpen((o) => !o)}
         >
-          {now ? <span className="pick__name">{now.name}{now.status !== 'ACTIVE' && <span className="tag">{common.personStatus[now.status]}</span>}</span> : null}
+          {now ? <span className="pick__name">{now.name}{now.status !== 'ACTIVE' && <span className="tag">{common.personStatus[now.status]}</span>}</span>
+            : emptyLabel ? <span className="pick__placeholder">{emptyLabel}</span> : null}
         </button>
         {now && !disabled && <button type="button" className="pick__clear" aria-label={t.clear(now.name)} onClick={() => set(null)}>×</button>}
       </div>
       {open && (
         <div className="pick__pop">
           <PickPanel
-            source={source} label={label} skip={new Set(skip)}
-            onPick={(v) => { if (v.person) set(v.person); setOpen(false) }} onClose={close}
+            source={source} label={label} skip={new Set(skip)} extras={extras}
+            onPick={(v) => { set(v.person ?? { id: v.value, name: v.label, orgName: null, status: 'ACTIVE' }); setOpen(false) }} onClose={close}
           />
         </div>
       )}

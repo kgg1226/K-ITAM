@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { overflowsX, uniqueTag, watchErrors } from './helpers'
+import { overflowsX, pickPerson, uniqueTag, watchErrors } from './helpers'
 
 /**
  * 리뷰 R-256 — 핵심 자산 복구 계획 · 복구 시험 기록 · 재해 복구 시험 줄(03-flows 40 · 26, 13-302).
@@ -85,8 +85,11 @@ test('관리자 — 복구 계획 구획 · 창 둘 · 목록 선택 칸 · 점�
   await plan.getByLabel('복구 목표 시간').selectOption('H4')
   await plan.getByLabel('데이터 손실 허용').selectOption('D1')
   await plan.getByLabel('대체 수단').fill('예비 서버로 수동 전환')
-  await expect(plan.getByLabel('복구 담당')).toHaveValue('')
-  await plan.getByLabel('복구 담당').selectOption(personId)
+  // 담당자 칸은 검색형(13-362 · R-280) — 비어 있으면 기본값 "관리 책임자" 를 흐린 글로 보인다
+  const owner = plan.locator('button[id$="-owner"]')
+  await expect(owner).toHaveText('관리 책임자')
+  await pickPerson(plan, owner, `한서진 ${tag}`, personId)
+  await expect(owner).toHaveText(`한서진 ${tag}`)
   await shot(page, 'r256-plan-dialog-light-1280')
   await plan.getByRole('button', { name: '저장' }).click()
   await expect(plan).toBeHidden()

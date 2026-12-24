@@ -83,9 +83,10 @@ test('관리자 — 공용 배정 · 목록 "공용 · 조직" · 팀별 비용 
   await page.goto(`/ko/assets/${target}`)
   await theme(page, 'light', 1280)
   await page.getByRole('button', { name: '할당', exact: true }).first().click()
-  const holder = page.locator('select#holder')
-  await expect(holder.locator('option').nth(1)).toHaveText('공용')
-  await holder.selectOption('shared')
+  // 받는 사람 칸은 검색형(13-362 · R-280) — 후보 맨 위 "공용"
+  await page.locator('#holder').click()
+  await expect(page.locator('.actions__panel [role="option"]').first()).toHaveText('공용')
+  await page.locator('.actions__panel [role="option"][data-id="shared"]').click()
   const org = page.locator('select#shared-org')
   await expect(org).toBeVisible()
   const assign = page.locator('.actions__panel').getByRole('button', { name: '할당', exact: true })
