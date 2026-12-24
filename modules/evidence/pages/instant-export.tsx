@@ -145,8 +145,9 @@ export function InstantExport({ targets, fromPick, period, changesPreset, logins
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         targets: chosen,
-        assetIds: chosen.includes('assets') ? pick : null,
-        assetQuery: chosen.includes('assets') && assetsFilter ? assetsFilter.query : null,
+        // 고른 자산 · 조건은 자산 목록과 위험 평가 자료(같은 자산 원장) 둘에 걸린다(13-327 · 리뷰 392)
+        assetIds: chosen.includes('assets') || chosen.includes('risk') ? pick : null,
+        assetQuery: (chosen.includes('assets') || chosen.includes('risk')) && assetsFilter ? assetsFilter.query : null,
         period: { from, to },
         changes: chosen.includes('changes') && preset?.text ? { entity: preset.entity, entityId: preset.entityId } : null,
         mask,
@@ -216,7 +217,7 @@ export function InstantExport({ targets, fromPick, period, changesPreset, logins
                           ? <button type="button" className="btn btn--sm" onClick={dropPreset}>{ko.changesPresetReset}</button>
                           : (
                             // " · " 로 이은 보조 글은 마디마다 줄을 바꾸지 않는다 — 좁으면 구분자 뒤에서만 줄이 바뀐다(R-71, 디자인 합의)
-                            <span className="exports__target-note">
+                            <span className="exports__target-note" title={t.title}>
                               {t.note.split(' · ').map((part, i) => (
                                 <span key={i} className="exports__target-part">{i > 0 ? ` · ${part}` : part}</span>
                               ))}

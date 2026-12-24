@@ -232,6 +232,7 @@ export const common = {
       'vendor-security': '외부 계약 보안 조항',
       'site-work': '서버 · 네트워크 작업 기록',
       'violation-action': '보안 위반 조치',
+      'risk-export': '위험 평가 자료',
     } as Record<string, string>,
     /** 체크박스의 title — 그 기능이 무엇을 하는지 한 줄 */
     desc: {
@@ -255,6 +256,7 @@ export const common = {
       'vendor-security': '계약 상세 · 목록 "보안 조항" · 확인 기록 · 연 1회 외부자 보안 이행 점검 줄',
       'site-work': '서버 · 네트워크 자산 "작업 기록" · 목록 일괄 기록 · 분기 보호구역 작업 기록 검토 줄',
       'violation-action': '풀리지 않은 보안 위반을 자산 화면 "조치 필요" 탭에 모아 조치 기록 · 오늘 할 일 원 · 반기 보안 위반 조치 검토 줄',
+      'risk-export': '즉시 내보내기 "위험 평가 자료" — 자산마다 자동 칸과 비워 둔 판단 칸 넷(위협 · 취약성 · 위험도 · 보호대책)',
       'cloud-map': 'AWS 읽기 연결로 VPC · 서브넷 · 서버 배치를 매일 읽어 네트워크 구성도 클라우드 탭에 그림 · 처음 설치 때 꺼짐',
     } as Record<string, string>,
     /** 보관 기간 정리 작업이 있는 기능 — 확인 창 안내 줄의 title(13-345 ②) */

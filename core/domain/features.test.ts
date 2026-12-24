@@ -5,9 +5,9 @@ import {
 } from './features'
 
 describe('묶음 (13-339 ②)', () => {
-  it('기본 11 · 운영 7 · 보안과 심사 14(증적 일감이 하나씩 더한다)', () => {
+  it('기본 11 · 운영 7 · 보안과 심사 15(증적 일감이 하나씩 더한다)', () => {
     const count = (g: string) => FEATURES.filter((f) => f.group === g).length
-    expect([count('BASIC'), count('OPS'), count('AUDIT')]).toEqual([11, 7, 14])
+    expect([count('BASIC'), count('OPS'), count('AUDIT')]).toEqual([11, 7, 15])
   })
   it('처음 설치 값은 운영 묶음 전부 — 기본 묶음은 저장하지 않는다', () => {
     expect(DEFAULT_ON).toEqual(['monthly-export', 'inventory-audit', 'eol', 'network-map', 'feedback'])

@@ -8,6 +8,9 @@ import { canReadAsset, canSeeField } from '@/core/domain/auth/policy'
 import { NotFound } from '@/core/domain/errors'
 import { fields, holderOf } from './visibility'
 import { listPersonNames } from '@/modules/directory/reads'
+import { endpointConfigured, isNoncompliant } from '@/core/app/endpoint/read'
+import { cloudConfigured } from '@/core/app/cloud/read'
+import { RESOURCE_ID_KEY } from '@/core/app/cloud'
 
 // 공개 함수가 돌려주는 타입도 여기서 내보낸다.
 export type { AssetRowDto, DashboardDto, OpStatus } from './dto'
@@ -855,4 +858,58 @@ export async function findAssetsForAccess(ctx: Ctx, keys: string[]): Promise<Map
     }
   }
   return out
+}
+
+/**
+ * 즉시 내보내기 "위험 평가 자료"(03-flows 15 · 03-decisions 13-327 · 리뷰 R-279)의 자산 쪽 자동 값 — 자산 모양(`listAssetsNow`)에 없는 넷.
+ * 사용 조직(공용 배정), PC 보안 상태(연동했고 보고가 있을 때만), 클라우드 대조(연동했고 자원 ID 가 있을 때만), 최근 1년 보안 사고 신고 수.
+ * 값은 말이 아니라 코드다 — 말은 내보내기 쪽이 붙인다. 절대 규칙 7 — 이 함수가 자산 조회를 다시 본다
+ */
+export type RiskFactsDto = {
+  assetId: string
+  /** 공용 배정(03-flows 6 "공용 배정")의 조직 이름 — 사람에게 할당된 자산은 null(조직은 사람 쪽에서) */
+  sharedOrgName: string | null
+  /** 'OK' 준수 · 'FAIL' 미준수(암호화 안 됨 또는 정책 미준수, 13-278 ④) · null 연동 안 함 또는 보고 없음 */
+  pc: 'OK' | 'FAIL' | null
+  /** 'SAME' 목록에 있음 · 'MISSING' 목록에 없음(13-280 ④) · null 연동 안 함 또는 자원 ID 없음 */
+  cloud: 'SAME' | 'MISSING' | null
+  /** 신고 · 실사 승격(`LOST_REPORT` · `AUDIT_ESCALATE`) 중 최근 1년(365일) 안의 수 — 0 도 0 */
+  incidents: number
+}
+
+export async function listRiskFactsNow(ctx: Ctx, assetIds: string[], now = new Date()): Promise<RiskFactsDto[]> {
+  requireRead(ctx)
+  if (assetIds.length === 0) return []
+  const ids = [...new Set(assetIds)]
+  const secured = endpointConfigured()
+  const clouded = cloudConfigured()
+  const since = new Date(now.getTime() - 365 * 86_400_000)
+  const [rows, reports] = await Promise.all([
+    prisma.asset.findMany({
+      where: { id: { in: ids } },
+      select: {
+        id: true, attrs: true, sharedOrg: { select: { name: true } },
+        endpoint: { select: { encrypted: true, compliant: true } }, cloudMissing: { select: { since: true } },
+      },
+    }),
+    prisma.assetEvent.groupBy({
+      by: ['assetId'], where: { assetId: { in: ids }, type: { in: [...REPORT_TYPES] }, occurredAt: { gte: since } }, _count: { _all: true },
+    }),
+  ])
+  const counted = new Map(reports.map((r) => [r.assetId, r._count._all]))
+  const byId = new Map(rows.map((r) => [r.id, r]))
+  return ids.flatMap((id) => {
+    const r = byId.get(id)
+    if (!r) return []
+    const attrs = (r.attrs && typeof r.attrs === 'object' ? r.attrs : {}) as Record<string, unknown>
+    const resourceId = str(attrs[RESOURCE_ID_KEY])
+    return [{
+      assetId: id,
+      sharedOrgName: r.sharedOrg?.name ?? null,
+      pc: secured && r.endpoint && (r.endpoint.encrypted !== null || r.endpoint.compliant !== null)
+        ? (isNoncompliant(r.endpoint) ? 'FAIL' as const : 'OK' as const) : null,
+      cloud: clouded && resourceId ? (r.cloudMissing ? 'MISSING' as const : 'SAME' as const) : null,
+      incidents: counted.get(id) ?? 0,
+    }]
+  })
 }
