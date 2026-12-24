@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '@prisma/client'
-import { kstDay, shownDay, unusedClassCode, uniqueTag, watchErrors } from './helpers'
+import { kstDay, pickPerson, shownDay, unusedClassCode, uniqueTag, watchErrors } from './helpers'
 
 /**
  * 리뷰 R-276 — 서버 · 네트워크 작업 기록 · 분기 보호구역 작업 기록 검토(03-flows 45 · 26, 03-decisions 13-324, ISMS-P 2.4.5).
@@ -67,8 +67,8 @@ test('자산 상세 작업 기록 · 이력 줄 · 목록 일괄 · 분기 검�
   } finally {
     await c.$disconnect()
   }
-  const boss = await post(page, '/api/directory/people', { email: `e2e-r276-boss-${tag}@example.com`, name: `한서윤 ${tag}`, orgId: null, jobRoleId: null })
-  const worker = await post(page, '/api/directory/people', { email: `e2e-r276-worker-${tag}@example.com`, name: `오지훈 ${tag}`, orgId: null, jobRoleId: null })
+  const boss = await post<{ id: string; name: string }>(page, '/api/directory/people', { email: `e2e-r276-boss-${tag}@example.com`, name: `한서윤 ${tag}`, orgId: null, jobRoleId: null })
+  const worker = await post<{ id: string; name: string }>(page, '/api/directory/people', { email: `e2e-r276-worker-${tag}@example.com`, name: `오지훈 ${tag}`, orgId: null, jobRoleId: null })
   const web = await post(page, '/api/lifecycle/assets', { ...blank, classId: srvId, name: `E2E 웹 서버 ${tag}` })
   await post(page, '/api/lifecycle/assets', { ...blank, classId: srvId, name: `E2E 스위치 ${tag}` })
   const laptop = await post(page, '/api/lifecycle/assets', { ...blank, classId: pcId, name: `E2E 노트북 ${tag}` })
@@ -101,13 +101,16 @@ test('자산 상세 작업 기록 · 이력 줄 · 목록 일괄 · 분기 검�
   await dlg.getByLabel('작업 종류').selectOption('PART')
   const seg = dlg.getByRole('group', { name: '작업자' })
   await expect(seg.getByRole('button', { name: '임직원' })).toHaveAttribute('aria-pressed', 'true')
-  // 임직원 작업자를 고르면 승인자 칸에서 그 사람이 잠긴다
-  await dlg.getByLabel('임직원', { exact: true }).selectOption(worker.id)
-  await expect(dlg.getByLabel('승인자').locator(`option[value="${worker.id}"]`)).toBeDisabled()
+  // 임직원 작업자를 고르면 승인자 칸 후보에서 그 사람이 빠진다(13-362 — 검색형 칸은 잠근 줄 대신 후보에서 뺀다)
+  await pickPerson(dlg, dlg.locator('button[id$="-worker"]'), worker.name)
+  await dlg.locator('button[id$="-approver"]').click()
+  await dlg.getByRole('combobox').last().fill(worker.name)
+  await expect(dlg.getByRole('status').filter({ hasText: '결과 없음' })).toBeVisible()
+  await dlg.getByRole('combobox').last().press('Escape')
   await seg.getByRole('button', { name: '외부 업체' }).click()
   await expect(seg.getByRole('button', { name: '외부 업체' })).toHaveAttribute('aria-pressed', 'true')
   await dlg.getByLabel('외부 업체 이름').fill(`가람 서버 정비 ${tag}`)
-  await dlg.getByLabel('승인자').selectOption(boss.id)
+  await pickPerson(dlg, dlg.locator('button[id$="-approver"]'), boss.name)
   await dlg.getByLabel('내용').fill('전원 장치 교체')
   await shot(page, 'dialog-light')
   await theme(page, 'dark', 1280)
@@ -143,8 +146,8 @@ test('자산 상세 작업 기록 · 이력 줄 · 목록 일괄 · 분기 검�
   await many.getByLabel('작업일').fill(shownDay(day))
   await many.getByLabel('작업일').blur()
   await many.getByLabel('작업 종류').selectOption('INSPECT')
-  await many.getByLabel('임직원', { exact: true }).selectOption(worker.id)
-  await many.getByLabel('승인자').selectOption(boss.id)
+  await pickPerson(many, many.locator('button[id$="-worker"]'), worker.name)
+  await pickPerson(many, many.locator('button[id$="-approver"]'), boss.name)
   await many.getByRole('button', { name: '기록', exact: true }).click()
   await expect(many).toBeHidden()
   await expect(bar).toHaveCount(0)

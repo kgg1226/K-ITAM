@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { ensurePeople, uniqueTag } from './helpers'
+import { ensurePeople, pickPerson, uniqueTag } from './helpers'
 
 /**
  * 자산 목록의 행 선택 · 일괄 처리 막대 · 쪽 이동(03-decisions ⑩ S-5 · 13-10 ~ 13-13, step-U U-12c, 시안 Ex02).
@@ -59,7 +59,7 @@ test('자산 목록 — 행을 골라 사용자를 한꺼번에 지정하면 건
   // ── 사용자 지정 — 사람을 고르기 전에는 "지정" 이 막혀 있다 ──
   await bar.getByRole('button', { name: '사용자 지정' }).click()
   await expect(bar.getByRole('button', { name: '지정', exact: true })).toBeDisabled()
-  await bar.getByLabel('지정할 사용자').selectOption(first.id)
+  await pickPerson(bar, bar.locator('#bulk-holder'), first.name)
   await bar.getByRole('button', { name: '지정', exact: true }).click()
 
   // ── 건별 결과 — 둘은 지정(자산번호로), 쓰는 중 · 수리 중이던 둘은 이유와 함께 못 함 · 고른 채로 남음 ──
