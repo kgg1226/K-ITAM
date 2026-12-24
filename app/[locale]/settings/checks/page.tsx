@@ -16,7 +16,7 @@ import { PageHead } from '@/core/ui/page-head'
 import { CheckRecord } from '@/core/ui/check-dialog'
 import { CHANGE_WORKS, SEG_KINDS, halfDays, type SegKind } from '@/core/domain/segregation'
 import { showDate } from '@/core/ui/date'
-import { SHARED_HOLDER, accountListHref, assetListHref, locationsHref, peopleHref, softwareListHref } from '@/core/ui/links'
+import { SHARED_HOLDER, accountListHref, assetListHref, locationsHref, peopleHref, personHref, softwareListHref } from '@/core/ui/links'
 import { isWidePort, portsText } from '@/core/domain/cloud/exposure'
 import { publicText } from '@/core/locales/ko'
 
@@ -202,12 +202,21 @@ function osLine(r: PeriodicCheckRowDto) {
     : { label: t.osUpdate.autoLabel, value: t.osUpdate.missing, warn: true }
 }
 
-/** 인터넷 접속 통제 확인 완료 창의 자동 줄(03-flows 26 · R-274) — "대상 n명 · 단말 m대", 배정된 PC 가 없는 대상자가 있으면 " · 단말 없음 k명"(k 만 주황) */
-function internetLine(r: PeriodicCheckRowDto) {
+/**
+ * 인터넷 접속 통제 확인 완료 창의 자동 줄(03-flows 26 · R-274) — "대상 n명 · 단말 m대 · 단말 없음 k명". k ≥ 1 이면 k 만 주황이고 누르면 그 인원 목록이 펼쳐진다,
+ * k = 0 이면 무채색 · 누를 수 없음(13-358 ③)
+ */
+function internetLine(r: PeriodicCheckRowDto, locale: string) {
   const c = r.internetLine
   if (!c) return undefined
   const w = t.internetLine
-  return { value: w.head(c.people, c.devices), ...(c.noDevice > 0 ? { tail: { label: w.noDevice, value: w.people(c.noDevice), warn: true } } : {}) }
+  const people = c.noDevice > 0 && c.missing.length > 0
+    ? {
+      caption: w.peopleCaption, head: w.peopleHead,
+      rows: c.missing.map((p) => ({ key: p.personId, name: p.name, href: personHref(locale, p.personId), org: p.org ?? w.noOrg, reason: p.reason })),
+    }
+    : undefined
+  return { value: w.head(c.people, c.devices), tail: { label: w.noDevice, value: w.people(c.noDevice), warn: c.noDevice > 0, ...(people ? { people } : {}) } }
 }
 
 /** 완료 창의 자동 표 — 공개 서버 점검 줄만(03-flows 26 "공개 서버 점검 줄"). 관리 · DB 포트 칸만 주황 */
@@ -363,7 +372,7 @@ function Row({ r, locale, today, me }: { r: PeriodicCheckRowDto; locale: string;
             title={t.dialogTitle(name, r.periodLabel)} today={today} me={me}
             url={r.task === 'LOG_REVIEW' ? '/api/ip-guard/log-review' : '/api/settings/checks'}
             body={r.task === 'LOG_REVIEW' ? undefined : { task: r.task, period: r.period }}
-            autoLine={osLine(r) ?? internetLine(r)}
+            autoLine={osLine(r) ?? internetLine(r, locale)}
             autoText={r.segregation?.line}
             autoTable={publicTable(r) ?? locationTable(r, locale) ?? wirelessTable(r, locale) ?? workplaceTable(r, locale) ?? segTable(r, locale)}
             resultWords={r.task === 'WORKPLACE_REVIEW' ? t.workplaceResult : undefined}

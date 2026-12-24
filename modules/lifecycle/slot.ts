@@ -103,6 +103,10 @@ export const slot: Slot = {
     // 인터넷 통제 대상 단말(13-322 · 리뷰 R-274)
     INTERNET_CONTROL_REVIEW: async () => (await import('./hooks')).internetControlItems,
   },
+  // 완료 창에 펼칠 사람 줄(04-architecture `checkPeople`, 13-358) — 배정된 PC 가 없는 인터넷 통제 대상자
+  checkPeople: {
+    INTERNET_CONTROL_REVIEW: async () => (await import('./hooks')).internetControlPeople,
+  },
   // 정기 점검 완료와 같은 트랜잭션에서 잇는 일(04-architecture `checkDone`) — 보호설비의 마지막 점검일 갱신(13-317 ②)
   checkDone: {
     PROTECTIVE_EQUIPMENT_REVIEW: async () => (await import('./hooks')).protectiveDone,

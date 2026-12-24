@@ -1815,6 +1815,21 @@ export async function listKeyRolePersonIdsTx(tx: Pick<Prisma.TransactionClient, 
   return (await tx.person.findMany({ where: keyRoleWhere(ids), select: { id: true } })).map((p) => p.id)
 }
 
+/**
+ * 사람 이름 · 조직 이름(정기 점검 완료 창 펼침 목록, 13-358 · 리뷰 R-274) — 조직 순(조직 없음은 끝) → 같은 조직 안 이름 순.
+ * 권한 판정 없음(정기 점검이 최고 관리자로 부른다). **받은 tx 로만 읽는다**
+ */
+export async function listPersonBriefsTx(
+  tx: Pick<Prisma.TransactionClient, 'person'>, ids: readonly string[],
+): Promise<{ id: string; name: string; org: string | null }[]> {
+  if (ids.length === 0) return []
+  const rows = await tx.person.findMany({ where: { id: { in: [...ids] } }, select: { id: true, name: true, org: { select: { name: true } } } })
+  const ko = (a: string, b: string) => a.localeCompare(b, 'ko')
+  return rows
+    .map((r) => ({ id: r.id, name: r.name, org: r.org?.name ?? null }))
+    .sort((a, b) => (a.org === b.org ? 0 : a.org === null ? 1 : b.org === null ? -1 : ko(a.org, b.org)) || ko(a.name, b.name))
+}
+
 /** 주요 직무자 수 — 정기 점검 "주요 직무자 재검토" 의 대상 판정(04-architecture `checkTargets`)이 쓴다. 있고 없음만 보므로 하나까지 센다 */
 export async function countKeyRolePeople(): Promise<number> {
   const ids = await jobRoleIdsOfGrade(prisma, 1)

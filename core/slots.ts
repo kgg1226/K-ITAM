@@ -141,6 +141,11 @@ export type Slot = {
    * `periodic_check` 한 줄을 만든 뒤 같은 `tx` 로 부른다. 값은 **지연 로더**. 한 업무에 한 모듈까지.
    */
   checkDone?: Partial<Record<DoneCheck, () => Promise<CheckDoneHook>>>
+  /**
+   * **정기 점검 완료 창에 펼칠 사람 줄**(04-architecture `checkPeople`, 03-decisions 13-358 · 리뷰 R-274). 화면용이라 기록에 남기지 않는다.
+   * 값은 **지연 로더**. 한 업무에 한 모듈까지.
+   */
+  checkPeople?: Partial<Record<PeopleCheck, () => Promise<CheckPeopleLoader>>>
 }
 
 /** 상태 뒤에 건수를 붙이는 정기 점검 업무 — **core 가 정한 이름만**(13-290 ④). 늘릴 때 여기 · 04-architecture · locales `checks.notes` 에 먼저 적는다 */
@@ -177,6 +182,14 @@ export type CheckItem = { assetId: string; assetNo: string; name: string; kind?:
  * 권한 판정은 정기 점검이 먼저 한다(최고 관리자)
  */
 export type CheckItemLoader = (tx: Prisma.TransactionClient, today: string) => Promise<CheckItem[]>
+
+/** 완료 창에 사람 줄을 펼치는 정기 점검 업무(04-architecture `checkPeople`, 13-358) — **core 가 정한 이름만**. 늘릴 때 여기와 04-architecture 에 먼저 적는다 */
+export const PEOPLE_CHECKS = ['INTERNET_CONTROL_REVIEW'] as const
+export type PeopleCheck = (typeof PEOPLE_CHECKS)[number]
+/** 펼침 목록 한 줄 — 이름 · 조직은 그 시점 값, `reason` 은 대상 이유 글(회색 태그). 조직 순 → 이름 순으로 돌려준다 */
+export type CheckPerson = { personId: string; name: string; org: string | null; reason: string }
+/** 사람 줄 읽기 — **받은 `tx` 로만 읽는다**. 권한 판정은 정기 점검이 먼저 한다(최고 관리자) */
+export type CheckPeopleLoader = (tx: Prisma.TransactionClient) => Promise<CheckPerson[]>
 
 /** 완료 기록과 같은 트랜잭션에서 모듈이 잇는 일이 있는 업무(04-architecture `checkDone`) — **core 가 정한 이름만**. 늘릴 때 여기와 04-architecture 에 먼저 적는다 */
 export const DONE_CHECKS = ['PROTECTIVE_EQUIPMENT_REVIEW'] as const
@@ -831,6 +844,24 @@ export async function checkItemsFrom(
   })
   if (loaders.length !== 1) throw new Error(`정기 점검 ${task} 의 대상 자산을 읽는 모듈이 ${loaders.length}개다 — 하나여야 한다`)
   return (await loaders[0]!())(tx, today)
+}
+
+/** 정기 점검 완료 창에 펼칠 사람 줄(04-architecture `checkPeople`, 13-358). 그 업무가 아니거나 건 모듈이 없으면 빈 목록, 둘 이상이면 막는다 */
+export async function checkPeopleOf(task: string, tx: Prisma.TransactionClient): Promise<CheckPerson[]> {
+  return checkPeopleFrom(slots, task, tx)
+}
+
+/** `checkPeopleOf` 의 몸통 — 등록을 받아 시험이 가짜 등록으로도 돌린다 */
+export async function checkPeopleFrom(
+  all: readonly Pick<Slot, 'id' | 'checkPeople'>[], task: string, tx: Prisma.TransactionClient,
+): Promise<CheckPerson[]> {
+  if (!(PEOPLE_CHECKS as readonly string[]).includes(task)) return []
+  const loaders = all.flatMap((s) => {
+    const load = s.checkPeople?.[task as PeopleCheck]
+    return load ? [load] : []
+  })
+  if (loaders.length > 1) throw new Error(`정기 점검 ${task} 의 사람 줄을 읽는 모듈이 ${loaders.length}개다 — 하나까지다`)
+  return loaders[0] ? (await loaders[0]())(tx) : []
 }
 
 /**

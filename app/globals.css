@@ -4335,6 +4335,14 @@ a.people-fig__chip[aria-current] { border-color: var(--a700); color: var(--a700)
 .log-review__item-memo { width: 100%; min-width: 12rem; font: inherit; font-size: 14px; padding: 4px 8px; border: 1px solid var(--bd); border-radius: 6px; background: var(--bg); color: var(--tx); }
 .log-review__seg-box:disabled .log-review__opt { cursor: not-allowed; }
 .log-review__auto-table:focus-visible { outline: 2px solid var(--a700); outline-offset: 2px; }
+/* 인터넷 접속 통제 확인 "단말 없음 k명" 펼침(13-358) — 숫자 자체가 버튼, 목록은 값 줄 바로 아래 · 10줄 넘으면 창 안 스크롤 */
+.log-review__auto-toggle { padding: 0; border: 0; background: none; font: inherit; font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--tx2); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.log-review__auto-toggle.is-warn { font-family: inherit; color: var(--amber); font-weight: 600; }
+.log-review__auto-toggle:focus-visible { outline: 2px solid var(--a700); outline-offset: 2px; border-radius: 2px; }
+.log-review__auto-caret { margin-left: 2px; font-size: 12px; }
+.log-review__people { max-height: 320px; }
+.log-review__people table { font-size: 14px; }
+.log-review__people th { font-size: 12px; }
 .log-review__form { display: grid; gap: 14px; }
 .log-review__seg-box { margin: 0; padding: 0; border: 0; min-width: 0; }
 .log-review__seg-box legend { padding: 0; margin-bottom: 6px; font-size: 13px; font-weight: 600; color: var(--tx2); }

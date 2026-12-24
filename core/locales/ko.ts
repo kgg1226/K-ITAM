@@ -112,7 +112,7 @@ export const common = {
     workplaceResult: { OK: '준수', ISSUE: '미준수 있음' },
     /** 인터넷 접속 통제 확인(13-322 · 리뷰 R-274, 기준 그림 internet-control-1222) — 완료 줄 · 완료 창 자동 입력 줄 · 표 열 */
     internetCounts: { devices: '단말', noDevice: '단말 없음' },
-    internetLine: { head: (people: number, devices: number) => `대상 ${people}명 · 단말 ${devices}대`, noDevice: '단말 없음', people: (n: number) => `${n}명` },
+    internetLine: { head: (people: number, devices: number) => `대상 ${people}명 · 단말 ${devices}대`, noDevice: '단말 없음', people: (n: number) => `${n}명`, peopleCaption: '단말 없는 대상자', peopleHead: ['이름', '조직', '대상 이유'] as [string, string, string], noOrg: '—' },
     internetTable: { caption: '인터넷 통제 대상 단말', asset: '자산', user: '사용자', reason: '대상 이유' },
     locationTable: { caption: '설치 위치별 대수(자동)', location: '설치 위치', zone: '보호구역', count: '대수', zoneTag: '보호구역', needsCheck: '확인 필요', unassigned: '위치 미지정' },
     /** 직무 분리 보완 검토 완료 창(13-318 · 리뷰 R-270, 기준 그림 segregation-1222 · segregation-survey 6절) */

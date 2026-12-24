@@ -105,19 +105,47 @@ describe('인터넷 접속 통제 확인 줄', () => {
     expect((await page(su)).rows.every((r) => !r.internetTag)).toBe(true)
   })
 
-  it('1등급 직무 — 대상자 2 · 단말 1 · 단말 없음 1, 완료 창 줄은 사용자 이름 · 대상 이유', async () => {
-    const { nb1 } = await seed()
+  it('1등급 직무 — 대상자 2 · 단말 1 · 단말 없음 1, 완료 창 줄은 사용자 이름 · 대상 이유, 펼침 목록은 단말 없는 사람', async () => {
+    const { nb1, key2 } = await seed()
     await basis(true, false)
     const row = (await rowOf())!
     expect(row.cycle).toBe('QUARTERLY')
-    expect(row.internetLine).toEqual({ people: 2, devices: 1, noDevice: 1 })
+    expect(row.internetLine).toEqual({ people: 2, devices: 1, noDevice: 1, missing: [{ personId: key2.id, name: '이서준', org: '운영팀', reason: '1등급 직무' }] })
     expect(row.items).toEqual([{ assetId: nb1.id, assetNo: 'NB-0001', name: '김하늘 노트북', kind: '1등급 직무', user: '김하늘' }])
+  })
+
+  it('펼침 목록(13-358) — 조직 순(조직 없음은 끝) → 이름 순, 대상 이유는 기준을 합친 글. 0명이면 빈 목록', async () => {
+    const { nb1, key2 } = await seed()
+    await basis(true, true)
+    const a = await prisma.org.create({ data: { name: '가팀' } })
+    const ops = (await prisma.jobRole.findFirst({ where: { name: '서버 운영' } }))!
+    const x = await prisma.person.create({ data: { email: 'x@example.com', name: '하민준', jobRoleId: ops.id, orgId: a.id } })
+    const y = await prisma.person.create({ data: { email: 'y@example.com', name: '가나다', jobRoleId: ops.id } })
+    const z = await prisma.person.create({ data: { email: 'z@example.com', name: '고은비', jobRoleId: ops.id, orgId: a.id } })
+    // 박지우는 1등급 직무 + 내보내기 권한 — 노트북을 반납하면 단말 없음에 두 이유로
+    const exp = (await prisma.person.findFirst({ where: { name: '박지우' } }))!
+    await prisma.person.update({ where: { id: exp.id }, data: { jobRoleId: ops.id } })
+    await prisma.asset.updateMany({ where: { holderId: exp.id }, data: { holderId: null } })
+    const line = (await rowOf())!.internetLine!
+    expect(line.noDevice).toBe(5)
+    expect(line.missing.map((p) => [p.name, p.org, p.reason])).toEqual([
+      ['고은비', '가팀', '1등급 직무'], ['하민준', '가팀', '1등급 직무'],
+      ['박지우', '운영팀', '1등급 직무 · 내보내기 권한'], ['이서준', '운영팀', '1등급 직무'],
+      ['가나다', null, '1등급 직무'],
+    ])
+    expect(line.missing.map((p) => p.personId)).toEqual([z.id, x.id, exp.id, key2.id, y.id])
+    // 모두 단말을 받으면 0명 — 목록을 읽지 않는다
+    const nb = (await prisma.classification.findFirst({ where: { code: 'NB' } }))!
+    let n = 10
+    for (const id of [z.id, x.id, exp.id, key2.id, y.id]) await prisma.asset.create({ data: { assetNo: `NB-00${n++}`, name: '새 노트북', classId: nb.id, holderId: id, opStatus: 'IN_USE' } })
+    expect((await rowOf())!.internetLine).toMatchObject({ noDevice: 0, missing: [] })
+    expect(nb1).toBeTruthy()
   })
 
   it('둘 다 켜면 합친다 — 모니터 · 공용 · 퇴사자 · 폐기는 대상이 아니다. 태그 · 필터 · 상세가 같은 판정', async () => {
     const { nb1, nb2, nb3 } = await seed()
     await basis(true, true)
-    expect((await rowOf())!.internetLine).toEqual({ people: 3, devices: 2, noDevice: 1 })
+    expect((await rowOf())!.internetLine).toMatchObject({ people: 3, devices: 2, noDevice: 1 })
     expect((await listAssetQueryChoices(su)).internet).toBe(true)
     const all = await page(su)
     const tagged = all.rows.filter((r) => r.internetTag).map((r) => r.assetNo)
@@ -155,10 +183,10 @@ describe('인터넷 접속 통제 확인 줄', () => {
     const { key1, nb1 } = await seed()
     await basis(true, false)
     await prisma.asset.update({ where: { id: nb1.id }, data: { holderId: null } })
-    expect((await rowOf())!.internetLine).toEqual({ people: 2, devices: 0, noDevice: 2 })
+    expect((await rowOf())!.internetLine).toMatchObject({ people: 2, devices: 0, noDevice: 2 })
     await prisma.asset.update({ where: { id: nb1.id }, data: { holderId: key1.id } })
     await prisma.person.update({ where: { id: key1.id }, data: { status: 'LEFT' } })
-    expect((await rowOf())!.internetLine).toEqual({ people: 1, devices: 0, noDevice: 1 })
+    expect((await rowOf())!.internetLine).toMatchObject({ people: 1, devices: 0, noDevice: 1 })
     expect((await page(su)).rows.every((r) => !r.internetTag)).toBe(true)
   })
 

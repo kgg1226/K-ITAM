@@ -1,7 +1,7 @@
 // 정기 점검 저장 트랜잭션 안에서 부르는 일(04-architecture `checkCounts`).
 // **받은 tx 로만 쓴다** — 이 파일은 prisma 를 부르지 않고, 부르는 service 함수는 `…Tx` 로 끝나며 tx 로만 쓴다(tests/arch/hooks.test.ts).
-import type { CheckCounter, CheckDoneHook, CheckItemLoader } from '@/core/slots'
-import { countInternetControlTx, countWirelessTx, countWorkplaceTx, countPublicServersTx, countRecoveryTx, countInstallLocationsTx, listInternetControlItemsTx, listProtectiveItemsTx, listSecuritySystemItemsTx, updateInspectedTx } from './service'
+import type { CheckCounter, CheckDoneHook, CheckItemLoader, CheckPeopleLoader } from '@/core/slots'
+import { countInternetControlTx, countWirelessTx, countWorkplaceTx, countPublicServersTx, countRecoveryTx, countInstallLocationsTx, listInternetControlItemsTx, listInternetNoDevicePeopleTx, listProtectiveItemsTx, listSecuritySystemItemsTx, updateInspectedTx } from './service'
 
 /** 정기 점검 "재해 복구 시험" 완료 때 남길 건수(03-flows 26 · 13-302 · 리뷰 R-256) — 핵심 자산 · 복구 계획 없음 · 시험 기록 없음 · 시험 1년 지남 · 목표 밖 */
 export const drTestCounts: CheckCounter = (tx) => countRecoveryTx(tx)
@@ -35,3 +35,6 @@ export const internetControlCounts: CheckCounter = (tx) => countInternetControlT
 
 /** 정기 점검 "인터넷 접속 통제 확인" 완료 창에 미리 채울 대상 단말 줄(13-322 · 리뷰 R-274) — 사용자 이름은 화면용 */
 export const internetControlItems: CheckItemLoader = (tx) => listInternetControlItemsTx(tx)
+
+/** 정기 점검 "인터넷 접속 통제 확인" 완료 창 "단말 없음 k명" 펼침 목록(13-358 · 리뷰 R-274) — 화면용 */
+export const internetControlPeople: CheckPeopleLoader = (tx) => listInternetNoDevicePeopleTx(tx)

@@ -113,7 +113,28 @@ test('관리자 — 대상 기준 저장 · 목록 태그 · 표시 필터 · �
   const dlg = page.getByRole('dialog', { name: /인터넷 접속 통제 확인 · .* 완료 기록/ })
   await expect(dlg).toBeVisible()
   await expect(dlg.locator('.log-review__auto-line')).toContainText(/대상 \d+명 · 단말 \d+대 · 단말 없음 \d+명/)
-  await expect(dlg.locator('.log-review__auto-line .is-warn')).toHaveText(/^\d+명$/)
+  // "단말 없음 k명" — 숫자 자체가 펼침 버튼, 처음엔 접힘. 펼치면 이름 · 조직 · 대상 이유, 이름은 임직원 상세 새 탭(13-358)
+  const toggle = dlg.locator('.log-review__auto-line').getByRole('button', { name: /^\d+명/ })
+  await expect(toggle).toHaveClass(/is-warn/)
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  const peopleBox = dlg.locator('.log-review__people')
+  await expect(peopleBox).toBeHidden()
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  await expect(peopleBox).toBeVisible()
+  await expect(peopleBox.locator('thead th')).toHaveText(['이름', '조직', '대상 이유'])
+  const lacking = peopleBox.locator('tbody tr', { hasText: '이서준' })
+  await expect(lacking).toHaveCount(1)
+  await expect(lacking.locator('td').nth(2).locator('.tag')).toHaveText('1등급 직무')
+  const personLink = lacking.getByRole('link', { name: '이서준' })
+  await expect(personLink).toHaveAttribute('target', '_blank')
+  await expect(personLink).toHaveAttribute('href', /\/people\/[0-9a-f-]+$/)
+  await shot(page, 'dialog-people-light-1280')
+  await theme(page, 'dark', 1280)
+  await shot(page, 'dialog-people-dark-1280')
+  await page.evaluate(() => { delete document.documentElement.dataset.theme })
+  await toggle.click()
+  await expect(peopleBox).toBeHidden()
   const items = dlg.locator('.log-review__items')
   await expect(items.locator('thead th')).toHaveText(['자산번호', '자산', '사용자', '대상 이유', '이상 유무', '메모'])
   const mine = items.locator(`tr[data-asset="IC-${tag}-01"]`)
@@ -140,6 +161,34 @@ test('관리자 — 대상 기준 저장 · 목록 태그 · 표시 필터 · �
   await theme(page, 'light', 1280)
   await expect(page.locator('.tag', { hasText: '인터넷 통제' }).first()).toHaveClass(/tag--late/)
   await shot(page, 'detail-light-1280')
+
+  // 0명이면 무채색 일반 글자 · 누를 수 없음(13-358 ③) — 이서준에게 PC 를 배정하고 이 시험의 완료 기록을 치워 완료 창을 다시 연다.
+  // 공용 시험 DB 에 다른 1등급 직무자가 남아 있으면 0명이 아니므로, 그때는 이서준이 목록에서 빠졌는지만 본다
+  const c2 = db()
+  try {
+    const seojun = (await c2.person.findFirst({ where: { email: `seojun.${tag}@example.com` } }))!
+    const nbClass = (await c2.asset.findUnique({ where: { id: ids[`IC-${tag}-01`] } }))!.classId!
+    await c2.asset.create({ data: { assetNo: `IC-${tag}-03`, name: '이서준 노트북', classId: nbClass, opStatus: 'IN_USE', holderId: seojun.id } })
+    await c2.periodicCheck.deleteMany({ where: { task: 'INTERNET_CONTROL_REVIEW' } })
+  } finally {
+    await c2.$disconnect()
+  }
+  await page.goto('/ko/settings/checks')
+  const row2 = page.locator('tr[data-task="INTERNET_CONTROL_REVIEW"]').first()
+  await row2.getByRole('button', { name: '완료 기록' }).click()
+  const dlg2 = page.getByRole('dialog', { name: /인터넷 접속 통제 확인 · .* 완료 기록/ })
+  const line2 = dlg2.locator('.log-review__auto-line')
+  await expect(line2).toContainText(/단말 없음 \d+명/)
+  if (/단말 없음 0명/.test((await line2.textContent()) ?? '')) {
+    await expect(line2.getByRole('button')).toHaveCount(0)
+    await expect(line2.locator('.is-warn')).toHaveCount(0)
+    await expect(dlg2.locator('.log-review__people')).toHaveCount(0)
+    await shot(page, 'dialog-zero-light-1280')
+  } else {
+    await line2.getByRole('button').click()
+    await expect(dlg2.locator('.log-review__people tbody tr', { hasText: '이서준' })).toHaveCount(0)
+  }
+  await dlg2.getByRole('button', { name: '취소' }).click()
 
   expect(errors.filter((e) => !e.includes('409'))).toEqual([])
 })

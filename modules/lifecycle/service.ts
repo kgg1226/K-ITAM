@@ -20,7 +20,7 @@ import type { AssetLoan, CarryOutReason } from '@/core/domain/asset/types'
 import { dayIndex, dayOf, dayOfJson, dayToDate, kstDayOf, kstDayRange, kstDayStart, kstStamp, kstToday, shiftDayYears, shiftDays } from '@/core/domain/day'
 import { showDate } from '@/core/ui/date'
 import { EXAMPLE_ASSET_NO_PREFIX, isExampleAssetNo } from '@/core/domain/asset-no-format'
-import { runCreateHooks, type CheckItem, type SearchHit } from '@/core/slots'
+import { runCreateHooks, type CheckItem, type CheckPerson, type SearchHit } from '@/core/slots'
 import { fileStore } from '@/core/infra/file-store'
 import { errFields, log } from '@/core/infra/log'
 import { purgeLogBefore, writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
@@ -34,7 +34,7 @@ import {
   listClassIdsNamedIn, listClassIdsWithAttrIn, listSecuritySystemClassIdsIn, validateAttrs,
 } from '@/modules/classification/reads'
 import {
-  actorLabelerFor, getAssignTarget, getInheritedJobName, listAssignablePeople, listOrgOptions, listOrgSubtreeIds, listPersonJobs, listPersonNames, sameNameSubs, listKeyRolePersonIdsTx,
+  actorLabelerFor, getAssignTarget, getInheritedJobName, listAssignablePeople, listOrgOptions, listOrgSubtreeIds, listPersonJobs, listPersonNames, sameNameSubs, listKeyRolePersonIdsTx, listPersonBriefsTx,
 } from '@/modules/directory/reads'
 import type {
   InstallLocationCounts, InstallLocationListDto, AssetDetailDto, AssetEventDto, PublicMarkDto, PublicTagDto, RecoveryDto, RecoveryTestDto, AssetLifeDto, AssetPageDto, AssetRowDto, ClassAssetsDto, DisposedPageDto, AttachmentDto, DashboardDto, HardwareCountDto, IncidentStatus, LeaveAssetDto, ManagerCandidateDto, OpStatus, PersonAssetDto,
@@ -2702,6 +2702,16 @@ export async function listInternetControlItemsTx(tx: Prisma.TransactionClient): 
   const devices = await internetDevicesTx(tx, [...targets.keys()])
   return devices.map((d) => ({
     assetId: d.id, assetNo: d.assetNo, name: d.name, kind: internetReasonText(targets.get(d.holderId!) ?? []), user: d.holder?.name ?? '—',
+  }))
+}
+
+/** 정기 점검 완료 창 "단말 없음 k명" 펼침 목록(04-architecture `checkPeople`, 13-358) — 배정된 PC 가 없는 대상자, 조직 순 → 이름 순. 화면용. 받은 tx 로만 */
+export async function listInternetNoDevicePeopleTx(tx: Prisma.TransactionClient): Promise<CheckPerson[]> {
+  const targets = await internetTargetsTx(tx)
+  const holders = new Set((await internetDevicesTx(tx, [...targets.keys()])).map((d) => d.holderId))
+  const missing = [...targets.keys()].filter((id) => !holders.has(id))
+  return (await listPersonBriefsTx(tx, missing)).map((p) => ({
+    personId: p.id, name: p.name, org: p.org, reason: internetReasonText(targets.get(p.id) ?? []),
   }))
 }
 
