@@ -86,4 +86,15 @@ export const ATTR_TEMPLATES: readonly AttrTemplateDto[] = [
       date('ssl_expires', 'SSL 인증서 만료일'),
     ],
   },
+  {
+    // 보호설비(03-flows 23 · 26, 03-decisions 13-317 · 리뷰 R-269). 설치 위치는 설치 위치 목록과 같은 열쇠, 마지막 점검일은 정기 점검이 채우는 자동값
+    name: '보호설비',
+    attrs: [
+      pick('equip_kind', '종류', ['UPS', '항온항습', '화재감지', '소화', '누수감지', '비상발전기', '기타']),
+      text('install_location', '설치 위치'),
+      text('capacity', '용량'),
+      pick('inspect_cycle', '점검 주기', ['분기', '반기', '연 1회']),
+      date('last_inspected', '마지막 점검일'),
+    ],
+  },
 ]

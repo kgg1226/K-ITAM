@@ -49,7 +49,7 @@ const hrefOf = (locale: string, task: CheckTask): string | null =>
     // 공개 서버 점검(13-319 ④ · 리뷰 R-271) — 자산 목록 "표시: 외부 공개"
     : task === 'PUBLIC_SERVER_REVIEW' ? assetListHref(locale, { mark: 'public' })
     // 보안시스템 정책 검토(13-314 · 리뷰 R-266) — 자산 목록(분류 필터로 거른다)
-    : task === 'SECURITY_SYSTEM_REVIEW' ? assetListHref(locale)
+    : task === 'SECURITY_SYSTEM_REVIEW' || task === 'PROTECTIVE_EQUIPMENT_REVIEW' ? assetListHref(locale)
     // 설치 위치 현행화(13-316 · 리뷰 R-268) — 설정 "설치 위치"
     : task === 'INSTALL_LOCATION_REVIEW' ? locationsHref(locale)
     : LINK[task] ? `/${locale}${LINK[task]}` : null
@@ -122,6 +122,9 @@ function Counts({ c }: { c: NonNullable<PeriodicCheckRowDto['counts']> }) {
 /** 주요 직무자 명단 CSV(03-flows 26 "명단", 07-permissions "내려받기 지점") — 이 줄을 보는 사람과 같은 판정 */
 const KEY_ROLE_FILE = '/api/directory/key-roles'
 
+/** 대상 자산 줄을 채우는 업무인데 줄이 0개 — "대상 없음"(13-317 ③ · 리뷰 R-269) */
+const nothingDue = (r: PeriodicCheckRowDto) => !r.done && r.items !== null && r.items.length === 0
+
 /** 서버 OS 업데이트 줄(13-312 · 리뷰 R-264)인데 그 달 적용 기록이 없다 — 미완료일 때만 주황 "적용 기록 없음" */
 const osMissing = (r: PeriodicCheckRowDto) => r.task === 'SERVER_OS_UPDATE' && !r.osUpdate && !r.done
 
@@ -150,6 +153,8 @@ function StateText({ r }: { r: PeriodicCheckRowDto }) {
       </>
     )
   }
+  // 보호설비 점검(13-317 ③) — 이번 분기에 주기가 돌아온 설비가 없음. 무채색, 완료 기록 없음
+  if (nothingDue(r)) return <>{t.nothingDue}</>
   if (r.overdue) return <span className="checks__overdue">{t.overdue(showDate(r.deadline))}{osMissing(r) && ` · ${t.osUpdate.missing}`}</span>
   if (osMissing(r)) return <span className="checks__overdue">{t.osUpdate.missing}</span>
   return <>{common.reviewPending}</>
@@ -220,7 +225,7 @@ function Row({ r, locale, today, me }: { r: PeriodicCheckRowDto; locale: string;
         {link && (
           <Link href={link} className="checks__link">{t.link[r.task as keyof typeof t.link]} →</Link>
         )}
-        {!r.done && (
+        {!r.done && !nothingDue(r) && (
           <CheckRecord
             label={t.open} buttonClass="btn btn--sm checks__open"
             title={t.dialogTitle(name, r.periodLabel)} today={today} me={me}
@@ -228,7 +233,7 @@ function Row({ r, locale, today, me }: { r: PeriodicCheckRowDto; locale: string;
             body={r.task === 'LOG_REVIEW' ? undefined : { task: r.task, period: r.period }}
             autoLine={osLine(r)}
             autoTable={publicTable(r) ?? locationTable(r, locale)}
-            itemTable={r.items ? { rows: r.items } : undefined}
+            itemTable={r.items ? { rows: r.items, ...(r.task === 'PROTECTIVE_EQUIPMENT_REVIEW' ? { caption: t.protectiveTable.caption } : {}) } : undefined}
             fileLink={r.task === 'KEY_ROLE_REVIEW' ? { label: t.keyRoleCounts.download, href: KEY_ROLE_FILE } : undefined}
           />
         )}

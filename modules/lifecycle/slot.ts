@@ -73,10 +73,21 @@ export const slot: Slot = {
       const { countInstallLocations } = await import('./service')
       return async () => (await countInstallLocations()) > 0
     },
+    // 보호설비 점검(03-flows 26 · 13-317 · 리뷰 R-269) — 점검 주기를 적은 보호설비가 한 대라도 있는가. 기능 `protective-equipment`
+    PROTECTIVE_EQUIPMENT_REVIEW: async () => {
+      const { countProtectiveAssets } = await import('./service')
+      return async () => (await countProtectiveAssets()) > 0
+    },
   },
   // 완료 창에 미리 채울 대상 자산 줄(04-architecture `checkItems`, 13-314 · 리뷰 R-266)
   checkItems: {
     SECURITY_SYSTEM_REVIEW: async () => (await import('./hooks')).securitySystemItems,
+    // 이번 분기에 점검 주기가 돌아온 보호설비(13-317 · 리뷰 R-269)
+    PROTECTIVE_EQUIPMENT_REVIEW: async () => (await import('./hooks')).protectiveItems,
+  },
+  // 정기 점검 완료와 같은 트랜잭션에서 잇는 일(04-architecture `checkDone`) — 보호설비의 마지막 점검일 갱신(13-317 ②)
+  checkDone: {
+    PROTECTIVE_EQUIPMENT_REVIEW: async () => (await import('./hooks')).protectiveDone,
   },
   jobs: [
     {

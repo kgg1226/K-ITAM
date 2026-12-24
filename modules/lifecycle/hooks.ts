@@ -1,7 +1,7 @@
 // 정기 점검 저장 트랜잭션 안에서 부르는 일(04-architecture `checkCounts`).
 // **받은 tx 로만 쓴다** — 이 파일은 prisma 를 부르지 않고, 부르는 service 함수는 `…Tx` 로 끝나며 tx 로만 쓴다(tests/arch/hooks.test.ts).
-import type { CheckCounter, CheckItemLoader } from '@/core/slots'
-import { countPublicServersTx, countRecoveryTx, countInstallLocationsTx, listSecuritySystemItemsTx } from './service'
+import type { CheckCounter, CheckDoneHook, CheckItemLoader } from '@/core/slots'
+import { countPublicServersTx, countRecoveryTx, countInstallLocationsTx, listProtectiveItemsTx, listSecuritySystemItemsTx, updateInspectedTx } from './service'
 
 /** 정기 점검 "재해 복구 시험" 완료 때 남길 건수(03-flows 26 · 13-302 · 리뷰 R-256) — 핵심 자산 · 복구 계획 없음 · 시험 기록 없음 · 시험 1년 지남 · 목표 밖 */
 export const drTestCounts: CheckCounter = (tx) => countRecoveryTx(tx)
@@ -17,3 +17,9 @@ export const installLocationCounts: CheckCounter = async (tx) => {
   const c = await countInstallLocationsTx(tx)
   return { locations: c.locations.map((l) => ({ name: l.name, protectedZone: l.protectedZone, count: l.count })), unassigned: c.unassigned }
 }
+
+/** 정기 점검 "보호설비 점검" 완료 창 줄 — 이번 분기에 점검 주기가 돌아온 설비(03-flows 26 · 13-317 · 리뷰 R-269) */
+export const protectiveItems: CheckItemLoader = (tx, today) => listProtectiveItemsTx(tx, today)
+
+/** 정기 점검 "보호설비 점검" 완료 뒤 — 그 설비의 마지막 점검일을 완료일로(04-architecture `checkDone`) */
+export const protectiveDone: CheckDoneHook = (tx, items, day) => updateInspectedTx(tx, items, day)

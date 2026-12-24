@@ -1567,9 +1567,10 @@ flowchart LR
 | 서버 · 네트워크 | `maker` 제조사 · text(필수) / `install_location` 설치 위치 · text / `rack` 랙 위치 · text / `mgmt_ip` 관리 IP · text / `firmware` 펌웨어 버전 · text |
 | 클라우드 | `resource_id` 자원 ID · text / `provider` 제공자 · select(AWS · GCP · Azure · 기타) / `cloud_account` 계정 ID · text / `region` 리전 · text / `resource_type` 자원 종류 · text / `environment` 환경 · select(운영 · 검증 · 개발) / `stores_pii` 개인정보 저장 · boolean / `backup` 백업 · boolean |
 | 도메인 | `registrar` 등록 기관 · text / `domain_expires` 만료일 · date / `auto_renew` 자동 갱신 · boolean / `dns_provider` DNS 관리처 · text / `ssl_expires` SSL 인증서 만료일 · date |
-| 보호설비 (2026-12-24, 13-317 · 리뷰 R-269) | `equip_kind` 종류 · select(UPS · 항온항습 · 화재감지 · 소화 · 누수감지 · 비상발전기 · 기타) / `install_location` 설치 위치 · text / `capacity` 용량 · text / `inspect_cycle` 점검 주기 · select(분기 · 반기 · 연 1회) / `last_inspected` 마지막 점검일 · date(자동값 — 26 "보호설비 점검 줄") |
+| 보호설비 | `equip_kind` 종류 · select(UPS · 항온항습 · 화재감지 · 소화 · 누수감지 · 비상발전기 · 기타) / `install_location` 설치 위치 · text / `capacity` 용량 · text / `inspect_cycle` 점검 주기 · select(분기 · 반기 · 연 1회) / `last_inspected` 마지막 점검일 · date(자동값 — 26 "보호설비 점검 줄") |
 
 - **클라우드의 `resource_id`(자원 ID)는 클라우드 목록 대조(31)의 열쇠다**(2026-12-20, 13-280 · 리뷰 R-233). 이미 템플릿을 적용한 분류에는 템플릿 쪽에서 저절로 더해지지 않는다 — 클라우드를 연동한 설치처는 작업 `cloud-attr` 이 더하고(31 "자원 ID 속성", 13-313 · 리뷰 R-265), 그 밖에는 속성 정의에서 같은 키로 더한다.
+- **보호설비의 `last_inspected`(마지막 점검일)은 자동값이다**(2026-12-24, 13-317 · 리뷰 R-269). 정기 점검 "보호설비 점검" 완료가 채우고, 자산 등록 · 수정 화면에는 입력 칸이 없다(26 "보호설비 점검 줄"). `inspect_cycle`(점검 주기)을 가진 분류의 자산이 그 줄의 대상이다.
 - **비밀 값은 템플릿에 넣지 않는다.** 라이선스 키 · 계정 비밀번호 대신 "보관 위치" 를 적는다(절대 규칙 9 의 취지).
 - 키는 `modules/classification/rules.ts` 의 키 규칙(`/^[a-z][a-z0-9_]{0,29}$/`)을 지킨다. 아키텍처 검사가 템플릿의 키 · 형식 · 예약 키를 확인한다.
 

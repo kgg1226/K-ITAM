@@ -20,7 +20,7 @@ import type { AssetLoan, CarryOutReason } from '@/core/domain/asset/types'
 import { dayIndex, dayOf, dayOfJson, dayToDate, kstDayOf, kstDayRange, kstDayStart, kstStamp, kstToday, shiftDayYears, shiftDays } from '@/core/domain/day'
 import { showDate } from '@/core/ui/date'
 import { EXAMPLE_ASSET_NO_PREFIX, isExampleAssetNo } from '@/core/domain/asset-no-format'
-import { runCreateHooks, type SearchHit } from '@/core/slots'
+import { runCreateHooks, type CheckItem, type SearchHit } from '@/core/slots'
 import { fileStore } from '@/core/infra/file-store'
 import { errFields, log } from '@/core/infra/log'
 import { purgeLogBefore, writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
@@ -44,6 +44,7 @@ import {
   type AssetQueryChoices, type AssetQueryFilter, type LifeChange, type LifeState,
   RECOVERY_STALE_DAYS, drCounts, isCoreAsset, latestTest, recoveryGoalText, recoveryMinutesOf, recoveryOver, recoveryPlanProblem, recoveryStale, recoveryBackupOver,
   recoveryTestProblem, recoveryTookText, LOCATION_NONE, type MarkFilter, type RecoveryFilter, type RecoveryPoint, type RecoveryTime,
+  EQUIP_KIND_KEY, INSPECT_CYCLE_KEY, LAST_INSPECTED_KEY, isInspectDue, inspectOverdueDays,
 } from './rules'
 import { pageRange, sizeParam } from '@/core/domain/page-range'
 import type { FilterOp, SentenceRow } from '@/core/domain/multi-filter'
@@ -718,6 +719,12 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
     // 옛 설치 위치 글(13-316 ③ 보완) — 값이 비어 위치 미지정일 때만 상세 칸 title 로
     ...(canSeeField(ctx, fields.attrs, own) && r.installLocationLegacy && locationValueOf(r.attrs) === null
       ? { installLocationLegacy: r.installLocationLegacy } : {}),
+    // 보호설비 점검 기한 지남(13-317 ②) — 기능이 켜졌고 속성이 보일 때만
+    ...(() => {
+      if (!canSeeField(ctx, fields.attrs, own) || !isFeatureOn(ctx.features, 'protective-equipment')) return {}
+      const n = inspectOverdueDays((r.attrs ?? {}) as Record<string, unknown>, kstToday())
+      return n === null ? {} : { inspectOverdueDays: n }
+    })(),
     attrDefs,
     opStatus: r.opStatus as OpStatus,
     incidentStatus: r.incidentStatus as IncidentStatus,
@@ -952,7 +959,8 @@ export async function registerAsset(ctx: Ctx, input: AssetInput): Promise<{ id: 
   // 층 방향은 맞아도 모듈 경계가 뚫린다(절대 규칙 3, 07-pitfalls 45).
   const classCode = input.classId ? await getClassCode(ctx, input.classId) : null
   const domain = await domainSaveOf(input.classId, null, input.domainAuto)
-  const attrs = domain ? keepAutoAttrs(input.attrs, {}, domain.keep) : input.attrs
+  // 보호설비 마지막 점검일은 자동값 — 등록 칸의 값을 받지 않는다(03-flows 26 · 리뷰 R-269)
+  const attrs = keepAutoAttrs(domain ? keepAutoAttrs(input.attrs, {}, domain.keep) : input.attrs, {}, [LAST_INSPECTED_KEY])
 
   // 자산번호 발급·자산 생성·이력 기록 — 등록 칸에서 관리 책임자를 골랐으면 이관 대기 · permission_change 까지 — 이 한
   // 트랜잭션이다(절대 규칙 6). 받을 수 없는 사람이면 자산도 만들어지지 않는다(03-flows 21).
@@ -1084,7 +1092,8 @@ export async function updateAsset(
         name,
       serial: input.serial,
       classId: input.classId,
-      attrs: domain ? keepAutoAttrs(input.attrs, before.attrs, domain.keep) : input.attrs,
+      // 보호설비 마지막 점검일은 자동값 — 원장 값 그대로(03-flows 26 · 리뷰 R-269)
+      attrs: keepAutoAttrs(domain ? keepAutoAttrs(input.attrs, before.attrs, domain.keep) : input.attrs, before.attrs, [LAST_INSPECTED_KEY]),
       model: input.model,
       osProduct: input.osProduct,
       osRelease: input.osRelease,
@@ -2300,6 +2309,57 @@ export async function listSecuritySystemItemsTx(tx: Prisma.TransactionClient): P
 /** 정기 점검 "보안시스템 정책 검토" 의 대상 자산 수(04-architecture `checkTargets`, 13-326 ①) — 슬롯은 있고 없음만 돌려준다 */
 export async function countSecuritySystemAssets(): Promise<number> {
   return (await listSecuritySystemItemsTx(prisma as unknown as Prisma.TransactionClient)).length
+}
+
+// ── 보호설비 점검(03-flows 26 "보호설비 점검 줄", 03-decisions 13-317 · 리뷰 R-269) ──
+// 대상 = 속성 `inspect_cycle` 을 가진 분류(물려받음 포함)의 폐기하지 않은 자산 가운데 점검 주기 값이 있는 것.
+
+/** 점검 주기를 적은 보호설비(폐기 제외) — **받은 tx 로만 읽는다**. 자산번호 순 */
+async function protectiveAssetsTx(tx: Prisma.TransactionClient) {
+  const classIds = await listClassIdsWithAttrIn(INSPECT_CYCLE_KEY, tx)
+  if (classIds.length === 0) return []
+  const rows = await tx.asset.findMany({
+    where: { classId: { in: classIds }, opStatus: { not: 'DISPOSED' } },
+    select: { id: true, assetNo: true, name: true, attrs: true }, orderBy: { assetNo: 'asc' },
+  })
+  return rows.flatMap((r) => {
+    const attrs = (r.attrs && typeof r.attrs === 'object' ? r.attrs : {}) as Record<string, unknown>
+    const cycle = attrs[INSPECT_CYCLE_KEY]
+    return typeof cycle === 'string' && cycle.trim() !== '' ? [{ ...r, attrs, cycle }] : []
+  })
+}
+
+/**
+ * 정기 점검 "보호설비 점검" 완료 창 줄 — 이번 분기에 점검 주기가 돌아온 설비만(04-architecture `checkItems`). 종류 칸 title 은 점검 주기.
+ * **받은 tx 로만 읽는다** — 저장 때 같은 트랜잭션에서 다시 읽어 화면이 보낸 줄과 맞춘다
+ */
+export async function listProtectiveItemsTx(tx: Prisma.TransactionClient, today: string): Promise<CheckItem[]> {
+  return (await protectiveAssetsTx(tx)).filter((r) => isInspectDue(r.attrs, today)).map((r) => {
+    const kind = r.attrs[EQUIP_KIND_KEY]
+    return {
+      assetId: r.id, assetNo: r.assetNo, name: r.name,
+      kind: typeof kind === 'string' && kind.trim() !== '' ? kind : '—',
+      kindTitle: common.checks.protectiveTable.cycleTitle(r.cycle),
+    }
+  })
+}
+
+/** 점검 주기를 적은 보호설비 수(04-architecture `checkTargets`, 13-326 ①) — 슬롯은 있고 없음만 돌려준다 */
+export async function countProtectiveAssets(): Promise<number> {
+  return (await protectiveAssetsTx(prisma as unknown as Prisma.TransactionClient)).length
+}
+
+/**
+ * 보호설비 점검 완료 뒤 같은 트랜잭션에서 그 설비의 마지막 점검일을 완료일로(04-architecture `checkDone`, 13-317 ②). **받은 tx 로만 쓴다**.
+ * 변경 이력은 정기 점검 한 줄(`after.items`)이 맡는다 — 자산마다 줄을 더하지 않는다(03-flows 26)
+ */
+export async function updateInspectedTx(tx: Prisma.TransactionClient, items: readonly CheckItem[], day: string): Promise<void> {
+  for (const it of items) {
+    const row = await tx.asset.findUnique({ where: { id: it.assetId }, select: { attrs: true } })
+    if (!row) continue
+    const attrs = (row.attrs && typeof row.attrs === 'object' ? row.attrs : {}) as Record<string, unknown>
+    await tx.asset.update({ where: { id: it.assetId }, data: { attrs: { ...attrs, [LAST_INSPECTED_KEY]: day } as Prisma.InputJsonValue } })
+  }
 }
 
 // ── 설치 위치 목록(03-flows 26 "설치 위치 목록", 02-data-model `install_location`, 03-decisions 13-316 · 리뷰 R-268) ──

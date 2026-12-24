@@ -390,6 +390,8 @@ export const ko = {
   // 클라우드 연결 후보(03-flows 31 · 리뷰 R-265)
   cloudLinkStale: '그 사이 후보가 바뀌었습니다. 화면을 새로고침한 뒤 다시 확인하십시오.',
   // 설치 위치 목록(03-flows 26, 13-316 · 리뷰 R-268, 기준 그림 system-location-1222 1안)
+  /** 보호설비 마지막 점검일(03-flows 26 · 13-317 · 리뷰 R-269) — 자동값 출처 title · 자산 상세 "n일 지남" 태그 */
+  inspect: { sourceTitle: '정기 점검 완료 기록', overdue: (n: number) => `${n}일 지남` },
   location: {
     title: '설치 위치',
     add: '위치 추가',
