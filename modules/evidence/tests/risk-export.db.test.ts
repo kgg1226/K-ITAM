@@ -105,6 +105,16 @@ describe('위험 평가 자료 내보내기', () => {
     expect(masked.find((r) => r[1] === '업무용 노트북')![5]).not.toBe('한서진')
   })
 
+  it('고른 자산으로 오면 위험 평가 자료도 그 자산만 — 자산 목록과 같은 범위(리뷰 392)', async () => {
+    const a = await registerAsset(admin, { name: '파일 서버', classId: null, ...blank })
+    await registerAsset(admin, { name: '모니터', classId: null, ...blank })
+    const r = await createInstantExport(admin, { targets: ['risk'], mask: true, assetIds: [a.id] })
+    const rows = parseCsv(unzip(r.bytes).get('위험 평가 자료.csv')!).slice(1)
+    expect(rows.map((x) => x[1])).toEqual(['파일 서버'])
+    // 고른 것이 없으면 폐기하지 않은 자산 전부
+    expect((await riskCsv(admin, true)).slice(1).map((x) => x[1]).sort()).toEqual(['모니터', '파일 서버'])
+  })
+
   it('보안 사고를 볼 수 없으면 사고 칸째 빠진다 · 연동하지 않은 설치처는 PC 보안 · 클라우드 대조가 "—"', async () => {
     delete process.env.ENDPOINT_PROVIDER
     delete process.env.CLOUD_PROVIDER

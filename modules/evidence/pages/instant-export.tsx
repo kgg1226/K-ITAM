@@ -145,8 +145,9 @@ export function InstantExport({ targets, fromPick, period, changesPreset, logins
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         targets: chosen,
-        assetIds: chosen.includes('assets') ? pick : null,
-        assetQuery: chosen.includes('assets') && assetsFilter ? assetsFilter.query : null,
+        // 고른 자산 · 조건은 자산 목록과 위험 평가 자료(같은 자산 원장) 둘에 걸린다(13-327 · 리뷰 392)
+        assetIds: chosen.includes('assets') || chosen.includes('risk') ? pick : null,
+        assetQuery: (chosen.includes('assets') || chosen.includes('risk')) && assetsFilter ? assetsFilter.query : null,
         period: { from, to },
         changes: chosen.includes('changes') && preset?.text ? { entity: preset.entity, entityId: preset.entityId } : null,
         mask,

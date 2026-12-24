@@ -448,11 +448,13 @@ export async function createInstantExport(
   for (const t of targets) if (!CAN_READ_TARGET[t](ctx)) throw new Forbidden()
   // 가림을 끈 내보내기는 사유가 있어야 만든다(13-289 ②) — 파일을 읽기 전에 막는다. 켠 내보내기는 사유를 받지 않는다
   const why = input.mask ? null : requirePiReason({ reason: input.reason, memo: input.memo })
-  const ids = targets.includes('assets') && input.assetIds ? [...new Set(input.assetIds)] : null
+  // 고른 자산 · 자산 목록의 조건은 자산 목록과 위험 평가 자료(같은 자산 원장, 13-327 · 리뷰 392) 둘에 걸린다
+  const byAsset = targets.includes('assets') || targets.includes('risk')
+  const ids = byAsset && input.assetIds ? [...new Set(input.assetIds)] : null
   if (ids !== null && ids.length === 0) throw new Invalid(ko.instantNoPicked)
   // 자산 목록 화면의 거르기(13-183) — 고른 자산이 없을 때만. 화면이 보낸 id 목록을 믿지 않고 자산 목록 화면과 같은 함수로 **다시 거른다**
   // (내보내는 사람이 볼 수 있는 자산만, 절대 규칙 7). 거른 것이 남지 않으면(모르는 이름 · 받지 않는 값만) 자산 목록 전체와 같다
-  const byQuery = targets.includes('assets') && ids === null && input.assetQuery
+  const byQuery = byAsset && ids === null && input.assetQuery
     ? await listAssetIdsByQuery(ctx, assetQueryIn(input.assetQuery), INSTANT_ROW_LIMIT + 1)
     : null
   // 기간 — 걸리는 대상이 있으면 꼭 있어야 하고, 끝일이 앞서면 늘 막는다(화면과 같은 판정)
@@ -486,8 +488,8 @@ export async function createInstantExport(
     targets.includes('costs') && period ? listCostsForExport(ctx, { from: period.from, to: period.to, limit: over }) : { months: [], rows: [] },
   ])
   const recoveryRows = targets.includes('recovery') ? await listRecoveryPlansNow(ctx, over) : []
-  // 위험 평가 자료(13-327 · 리뷰 R-279) — 자산 목록과 같은 범위(지금 폐기하지 않은 자산 전부), 거르기 · 고른 자산은 따르지 않는다
-  const riskAssets = targets.includes('risk') ? await listAssetsNow(ctx, { ids: null, limit: over }) : []
+  // 위험 평가 자료(13-327 · 리뷰 R-279 · 392) — 자산 목록과 같은 범위: 폐기하지 않은 자산 전부, 또는 고른 자산 · 다시 거른 조건의 자산
+  const riskAssets = targets.includes('risk') ? await listAssetsNow(ctx, { ids: ids ?? byQuery?.ids ?? null, limit: over }) : []
   // 갱신일은 비용의 칸 — `cost` 조회가 있을 때만 읽고 칸을 둔다(13-109, 03-flows 15)
   // 칸이 있는지는 권한만 보고 정한다 — 소프트웨어가 없어도 머리는 같다
   const withRenew = canSeeCost(ctx)
