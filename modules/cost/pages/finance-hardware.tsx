@@ -6,7 +6,8 @@ import { orNotFound } from '@/core/http/page-guard'
 import { won } from '@/core/domain/money-view'
 import { FilterBar } from '@/core/ui/filter-bar'
 import { PageHead } from '@/core/ui/page-head'
-import { assetHref, assetListHref, dashboardHref } from '@/core/ui/links'
+import { assetHref, assetListHref, dashboardHref, financeHardwareHref } from '@/core/ui/links'
+import { pageParam } from '@/core/domain/page-range'
 import { ExcludedList } from './excluded-list'
 import { getHardwareFinance } from '../service'
 import type { HardwareFinanceDto, ReplacementCellDto } from '../dto'
@@ -37,14 +38,17 @@ function cellText(c: ReplacementCellDto | undefined): string {
  */
 export default async function FinanceHardwarePage(props: {
   params: Promise<{ locale: string }>
-  searchParams: Promise<{ category?: string | string[] }>
+  searchParams: Promise<{ category?: string | string[]; excluded?: string; page?: string }>
 }) {
   const ctx = await requireCtx()
   if (!canSeeCost(ctx)) notFound()
   const { locale } = await props.params
   const q = await props.searchParams
   const category = typeof q.category === 'string' && q.category !== 'all' ? q.category : null
-  const d = await orNotFound(getHardwareFinance(ctx, category))
+  // "계산 제외" 펼침과 그 쪽은 주소에 남긴다(13-363 ④). 접혀 있으면 서버는 숫자만 보낸다(②)
+  const excludedOpen = q.excluded === '1'
+  const d = await orNotFound(getHardwareFinance(ctx, category, undefined, excludedOpen ? pageParam(q.page) : null))
+  const catKeep = d.category ?? undefined
 
   return (
     <section className="fin-page">
@@ -70,11 +74,14 @@ export default async function FinanceHardwarePage(props: {
           <Table d={d} locale={locale} />
         </>
       )}
-      {/* 계산 제외 — 누르면 그 자리에서 펼친다(13-199 ②). 줄은 숫자를 센 함수가 같이 만든다 — 자산 목록에 거르기를 더하지 않는다 */}
+      {/* 계산 제외 — 누르면 그 자리에서 한 쪽 50건을 펼친다(13-199 ② · 13-363). 줄은 숫자를 센 함수가 같이 만든다 — 자산 목록에 거르기를 더하지 않는다 */}
       {d.excluded > 0 && (
         <ExcludedList
           button={h.excludedButton(d.excluded)} why={h.excludedWhy}
           rows={d.excludedRows.map((r) => ({ id: r.id, name: r.name, missing: r.missing.map((m) => h.missing[m]).join(' · '), href: assetHref(locale, r.id) }))}
+          range={d.excludedRange} total={d.excluded}
+          path={financeHardwareHref(locale)} keep={{ category: catKeep, excluded: '1' }}
+          toggleHref={financeHardwareHref(locale, { category: catKeep, ...(excludedOpen ? {} : { excluded: '1' as const }) })}
         />
       )}
 
