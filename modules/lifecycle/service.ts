@@ -715,6 +715,9 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
     name: r.name,
     classId: r.classId, classPath: r.classId ? (path.get(r.classId) ?? '') : '',
     ...(canSeeField(ctx, fields.attrs, own) ? { attrs: (r.attrs ?? {}) as Record<string, unknown> } : {}),
+    // 옛 설치 위치 글(13-316 ③ 보완) — 값이 비어 위치 미지정일 때만 상세 칸 title 로
+    ...(canSeeField(ctx, fields.attrs, own) && r.installLocationLegacy && locationValueOf(r.attrs) === null
+      ? { installLocationLegacy: r.installLocationLegacy } : {}),
     attrDefs,
     opStatus: r.opStatus as OpStatus,
     incidentStatus: r.incidentStatus as IncidentStatus,

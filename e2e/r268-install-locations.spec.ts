@@ -148,6 +148,8 @@ test('관리자 — 설치 위치 목록 · 자산 칸 · 목록 필터 · 연 1
   await expect(table.locator('thead th')).toHaveText(['설치 위치', '보호구역', '대수'])
   await expect(table.locator('tbody tr', { hasText: renamed }).locator('td').nth(2)).toHaveText('2')
   await expect(table.locator('tbody tr').last().locator('td').first()).toHaveText('위치 미지정')
+  // 위치 미지정 n ≥ 1 이면 거른 자산 목록 링크(03-flows 26)
+  await expect(table.locator('tbody tr').last().getByRole('link', { name: '위치 미지정' })).toHaveAttribute('href', /\/ko\/assets\?location=none$/)
   await shot(page, 'check-dialog-light-1280')
   await theme(page, 'dark', 1280)
   await shot(page, 'check-dialog-dark-1280')

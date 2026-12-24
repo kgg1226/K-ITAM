@@ -28,6 +28,7 @@
 | serial | string? | **부분 유니크** — 값이 있는 행에서만 유일 |
 | name | string | |
 | classId | uuid? | classification |
+| installLocationLegacy | string(200)? | 설치 위치 목록을 만들 때 위치로 묶이지 않은 옛 자유 글(그 글을 쓴 자산이 한 대뿐 — 03-decisions 13-316 ③ 보완, 리뷰 R-268). 마이그레이션만 채운다. 설치 위치 값이 비어 있을 때 자산 상세 설치 위치 칸 `title` 로 보인다 |
 | attrs | jsonb | 분류별 속성. GIN 인덱스 |
 | opStatus | enum | IN_USE / WIPE_REQUIRED / IN_STOCK / REPAIR / DISPOSED |
 | incidentStatus | enum | NONE / SUSPECT_LOST / INVESTIGATING / LOST |

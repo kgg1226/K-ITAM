@@ -7,7 +7,7 @@ import { DEFAULT_ON, type FeatureId } from '@/core/domain/features'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import {
-  createInstallLocation, deleteInstallLocation, listAssetQueryChoices, listAssets, listInstallLocations, registerAsset,
+  createInstallLocation, deleteInstallLocation, getAsset, listAssetQueryChoices, listAssets, listInstallLocations, registerAsset,
   updateAsset, updateInstallLocation,
 } from '@/modules/lifecycle/service'
 import { assetFilterOf } from '@/modules/lifecycle/rules'
@@ -117,6 +117,15 @@ describe('설치 위치 목록', () => {
     await prisma.asset.updateMany({ data: { attrs: {} } })
     await prisma.installLocation.deleteMany()
     await registerAsset(admin, { name: '또 서버', classId: rack.id, attrs: { [KEY]: '아무 방' }, ...blank })
+  })
+
+  it('옛 설치 위치 글은 값이 비어 위치 미지정일 때만 상세에 보이고, 위치를 고르면 사라진다(13-316 ③ 보완)', async () => {
+    const { rack, s3 } = await seed()
+    await prisma.asset.update({ where: { id: s3.id }, data: { installLocationLegacy: '본사 2층 서버실' } })
+    expect((await getAsset(admin, s3.id)).installLocationLegacy).toBe('본사 2층 서버실')
+    const before = await prisma.asset.findUniqueOrThrow({ where: { id: s3.id } })
+    await updateAsset(admin, { id: s3.id, version: before.version, name: before.name, classId: rack.id, ...blank, attrs: { [KEY]: '본사 전산실' } })
+    expect((await getAsset(admin, s3.id)).installLocationLegacy).toBeUndefined()
   })
 
   it('자산 목록 필터 — 위치 id 는 그 이름의 자산, none 은 위치 미지정, 목록이 비면 칸도 질의도 없다', async () => {

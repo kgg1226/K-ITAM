@@ -166,7 +166,7 @@ function osLine(r: PeriodicCheckRowDto) {
 
 /** 완료 창의 자동 표 — 공개 서버 점검 줄만(03-flows 26 "공개 서버 점검 줄"). 관리 · DB 포트 칸만 주황 */
 /** 설치 위치 현행화 완료 창 표(03-flows 26, 13-316 · 리뷰 R-268) — 위치 · 보호구역 · 대수, 마지막 줄 "위치 미지정 n"(n ≥ 1 이면 주황) */
-function locationTable(r: PeriodicCheckRowDto) {
+function locationTable(r: PeriodicCheckRowDto, locale: string) {
   const l = r.locationTable
   if (!l) return undefined
   const w = t.locationTable
@@ -176,7 +176,12 @@ function locationTable(r: PeriodicCheckRowDto) {
     head: [w.location, w.zone, w.count],
     rows: [
       ...l.locations.map((x) => ({ cells: [{ parts: [{ text: x.name }] }, { parts: [{ text: zone(x.protectedZone) }] }, { parts: [{ text: String(x.count) }], mono: true }] })),
-      { cells: [{ parts: [{ text: w.unassigned, warn: l.unassigned > 0 }] }, { parts: [{ text: '' }] }, { parts: [{ text: String(l.unassigned), warn: l.unassigned > 0 }], mono: true }] },
+      // n ≥ 1 이면 위치 미지정으로 거른 자산 목록 링크(03-flows 26 · 디자인 합의 6절 3)
+      { cells: [
+        { parts: [{ text: w.unassigned, warn: l.unassigned > 0, ...(l.unassigned > 0 ? { href: assetListHref(locale, { location: 'none' }) } : {}) }] },
+        { parts: [{ text: '' }] },
+        { parts: [{ text: String(l.unassigned), warn: l.unassigned > 0 }], mono: true },
+      ] },
     ],
   }
 }
@@ -222,7 +227,7 @@ function Row({ r, locale, today, me }: { r: PeriodicCheckRowDto; locale: string;
             url={r.task === 'LOG_REVIEW' ? '/api/ip-guard/log-review' : '/api/settings/checks'}
             body={r.task === 'LOG_REVIEW' ? undefined : { task: r.task, period: r.period }}
             autoLine={osLine(r)}
-            autoTable={publicTable(r) ?? locationTable(r)}
+            autoTable={publicTable(r) ?? locationTable(r, locale)}
             itemTable={r.items ? { rows: r.items } : undefined}
             fileLink={r.task === 'KEY_ROLE_REVIEW' ? { label: t.keyRoleCounts.download, href: KEY_ROLE_FILE } : undefined}
           />

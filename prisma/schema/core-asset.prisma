@@ -7,6 +7,8 @@ model Asset {
   // 분류를 쓰는 자산이 있으면 DB 가 삭제를 막는다. 선택 관계의 기본값 SetNull 을 쓰지 않는다.
   class              Classification? @relation(fields: [classId], references: [id], onDelete: Restrict)
   attrs              Json            @default("{}")
+  /// 위치로 묶이지 않은 옛 설치 위치 글(02-data-model, 03-decisions 13-316 ③ 보완, 리뷰 R-268). 마이그레이션만 채운다
+  installLocationLegacy String?      @map("install_location_legacy") @db.VarChar(200)
   opStatus           OpStatus        @default(IN_STOCK) @map("op_status")
   incidentStatus     IncidentStatus  @default(NONE) @map("incident_status")
   /// 사고 종류(02-data-model, 03-decisions 13-286, 리뷰 R-240). 신고 때 채우고(실사 승격은 LOSS) 사고 상태가 NONE 이 되면 비운다
