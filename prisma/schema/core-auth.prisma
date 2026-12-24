@@ -364,6 +364,8 @@ enum PeriodicCheckTask {
   PUBLIC_SERVER_REVIEW
   /// 보안시스템 정책 검토(03-decisions 13-314 · 리뷰 R-266) — 분기. 자산마다의 결과를 items 에 남긴다
   SECURITY_SYSTEM_REVIEW
+  /// 설치 위치 현행화(연 1회, 03-flows 26 · 13-316 · 리뷰 R-268) — 기능 `location-review`
+  INSTALL_LOCATION_REVIEW
 }
 
 /// 등록 기기(02-data-model `device_key`, 03-decisions 13-348 · 리뷰 R-292). 멀티 디바이스에서 이 브라우저의 기기 등록 키(ECDSA P-256 공개키).

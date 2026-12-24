@@ -1,4 +1,4 @@
-import { canReadAsset } from '@/core/domain/auth/policy'
+import { canReadAsset, canReadClassification } from '@/core/domain/auth/policy'
 import type { Slot } from '@/core/slots'
 import { fields } from './visibility'
 
@@ -42,6 +42,8 @@ export const slot: Slot = {
     { label: '자산', href: '/assets', order: 10, icon: 'asset' },
     // 자산 화면의 탭 "폐기"(03-decisions 13-10 · R-35) — 자산 · 지원 종료 · 분실 처리 · 실사 다음, CSV 가져오기 앞
     { label: '폐기', href: '/disposed', order: 10.35, group: '/assets', can: canReadAsset },
+    // 설정 "설치 위치"(03-flows 26 · 13-316 · 리뷰 R-268) — 분류 · 속성 정의 다음. 목록 관리는 `classification` 수정
+    { label: '설치 위치', href: '/settings/locations', order: 92, icon: 'class', can: canReadClassification },
   ],
   // 정기 점검 "재해 복구 시험" 완료 때 남길 건수 · 대상(04-architecture `checkCounts` · `checkTargets`, 03-flows 26 · 13-302 · 리뷰 R-256).
   // 기능 `recovery-plan` 이 꺼지면 core 가 줄째 그리지 않는다(`CHECK_FEATURE`)
@@ -49,6 +51,8 @@ export const slot: Slot = {
   checkCounts: {
     DR_TEST: async () => (await import('./hooks')).drTestCounts,
     PUBLIC_SERVER_REVIEW: async () => (await import('./hooks')).publicServerCounts,
+    // 설치 위치 현행화(03-flows 26 · 13-316 · 리뷰 R-268) — 위치별 대수. 기능 `location-review`
+    INSTALL_LOCATION_REVIEW: async () => (await import('./hooks')).installLocationCounts,
   },
   checkTargets: {
     DR_TEST: async () => {
@@ -63,6 +67,11 @@ export const slot: Slot = {
     SECURITY_SYSTEM_REVIEW: async () => {
       const { countSecuritySystemAssets } = await import('./service')
       return async () => (await countSecuritySystemAssets()) > 0
+    },
+    // 설치 위치 현행화(13-316 · 리뷰 R-268) — 설치 위치 목록이 하나라도 있는가
+    INSTALL_LOCATION_REVIEW: async () => {
+      const { countInstallLocations } = await import('./service')
+      return async () => (await countInstallLocations()) > 0
     },
   },
   // 완료 창에 미리 채울 대상 자산 줄(04-architecture `checkItems`, 13-314 · 리뷰 R-266)

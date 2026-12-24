@@ -20,10 +20,15 @@ import { assetHref, assetListHref } from '@/core/ui/links'
 type ClassOpt = { id: string; name: string; code: string; lifeYears?: number | null }
 
 /** 등록과 수정이 같은 폼을 쓴다. 입력칸 구성이 분류에 달려 있어 한 곳에 둔다. */
+/** 설치 위치 속성 열쇠(03-flows 23 · 26, 리뷰 R-268) — service `INSTALL_LOCATION_KEY` 와 같다 */
+const INSTALL_LOCATION_ATTR = 'install_location'
+
 export function AssetForm({
-  locale, classes, asset, defs, managerCandidates = null, hiddenAttrKeys = [], children,
+  locale, classes, asset, defs, managerCandidates = null, hiddenAttrKeys = [], locations = [], children,
 }: {
   locale: string
+  /** 설치 위치 목록의 이름(03-flows 26 · 리뷰 R-268) — 하나라도 있으면 속성 `install_location` 칸이 자유 글 대신 선택 칸 */
+  locations?: readonly string[]
   classes: ClassOpt[]
   /** 수정일 때만 들어온다. */
   asset?: AssetDetailDto
@@ -304,6 +309,12 @@ export function AssetForm({
                       title={domainCheckText.sourceTitle(asset?.domainCheck?.checkedAt ? showDate(asset.domainCheck.checkedAt) : null)}>
                       {showDate(typeof v === 'string' ? v : null, { empty: domainCheckText.notYetValue })}
                     </p>
+                  ) : d.key === INSTALL_LOCATION_ATTR && locations.length > 0 ? (
+                    <select id={id} value={(v as string) ?? ''} required={d.required}
+                      onChange={(e) => setAttr(d.key, e.target.value)}>
+                      <option value="">—</option>
+                      {locations.map((o) => <option key={o} value={o}>{o}</option>)}
+                    </select>
                   ) : d.type === 'select' ? (
                     <select id={id} value={(v as string) ?? ''} required={d.required}
                       onChange={(e) => setAttr(d.key, e.target.value)}>

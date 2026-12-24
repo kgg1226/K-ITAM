@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation'
 import { orNotFound, uuidOr404 } from '@/core/http/page-guard'
 import { PageHead } from '@/core/ui/page-head'
 import { listLeafClasses } from '@/modules/classification/reads'
-import { getAsset, listAssetManagerCandidates } from '../service'
+import { getAsset, listAssetManagerCandidates, listInstallLocationChoices } from '../service'
 import { ko } from '../locales/ko'
 import { AssetForm } from './asset-form'
 import { endpointHiddenAttrKeys } from '@/core/app/endpoint/read'
@@ -20,6 +20,7 @@ export default async function AssetEditPage(props: {
   if (!asset.can.write) notFound()
   // 관리 책임자 고르기는 최고 관리자에게만 — 서버가 그 사람으로 판정했다(리뷰 R-53)
   const managerCandidates = asset.can.assignManager ? await listAssetManagerCandidates(ctx) : null
+  const locations = await listInstallLocationChoices(ctx)
 
   return (
     <section className="asset-page">
@@ -31,6 +32,7 @@ export default async function AssetEditPage(props: {
         defs={asset.attrDefs}
         managerCandidates={managerCandidates}
         hiddenAttrKeys={endpointHiddenAttrKeys()}
+        locations={locations.map((l) => l.name)}
       />
     </section>
   )

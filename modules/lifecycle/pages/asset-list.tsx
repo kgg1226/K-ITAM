@@ -18,7 +18,7 @@ import {
 } from '../service'
 import { AssetTable } from './asset-table'
 import { AssetInfoCards } from './asset-info-cards'
-import { ASSET_BUTTONS, ASSET_EOL_WINDOWS, ASSET_WINDOWS, RECOVERY_FILTERS, assetFilterOf, assetListEmptyText, assetQueryOf, assetSentenceRows } from '../rules'
+import { ASSET_BUTTONS, ASSET_EOL_WINDOWS, ASSET_WINDOWS, LOCATION_NONE, RECOVERY_FILTERS, assetFilterOf, assetListEmptyText, assetQueryOf, assetSentenceRows } from '../rules'
 import { cloudText, managerText, publicText } from '@/core/locales/ko'
 import { canSeeCloudCheck } from '@/core/app/cloud/read'
 import { ko } from '../locales/ko'
@@ -105,6 +105,7 @@ export default async function AssetListPage(props: {
     cloud: filter.cloudMissing ? 'missing' : undefined,
     domain: filter.domainFail ? 'fail' : undefined,
     recovery: filter.recovery,
+    location: filter.location,
   }
   // 필터 버튼 줄의 고른 값 — 고르기 칸 · 쪽 이동이 들고 간다. 묶음은 고른 값이 있을 때만
   const statusKeep = { status: statuses, statusOp: statuses.length > 0 && statusOp === 'and' ? 'and' : undefined }
@@ -172,6 +173,7 @@ export default async function AssetListPage(props: {
         picked={[
           classIds.length > 0, seeHolder && holderIds.length > 0, seeHolder && orgIds.length > 0,
           Boolean(q.warranty), Boolean(q.eol), Boolean(filter.recovery), Boolean(filter.mark), q.auditUnchecked === '1', canRegister && q.managerLeft === '1',
+          Boolean(filter.location),
         ].filter(Boolean).length}
         search={(
           <div>
@@ -241,6 +243,17 @@ export default async function AssetListPage(props: {
           <div className="assets__check">
             <input id="managerLeft" name="managerLeft" type="checkbox" value="1" defaultChecked={q.managerLeft === '1'} />
             <label htmlFor="managerLeft">{managerText.left}</label>
+          </div>
+        )}
+        {/* 설치 위치(03-flows 26 · 13-316 · R-268) — 필터 줄 끝. 목록이 하나라도 있을 때만 */}
+        {choices.locations && choices.locations.length > 0 && (
+          <div>
+            <label htmlFor="location">{ko.location.filter}</label>
+            <select id="location" name="location" defaultValue={filter.location ?? ''}>
+              <option value="">{ko.location.filterAll}</option>
+              {choices.locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+              <option value={LOCATION_NONE}>{ko.location.unassigned}</option>
+            </select>
           </div>
         )}
       </FilterBar>

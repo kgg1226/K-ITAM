@@ -15,7 +15,7 @@ import { Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
 import { CheckRecord } from '@/core/ui/check-dialog'
 import { showDate } from '@/core/ui/date'
-import { accountListHref, assetListHref, peopleHref, softwareListHref } from '@/core/ui/links'
+import { accountListHref, assetListHref, locationsHref, peopleHref, softwareListHref } from '@/core/ui/links'
 import { isWidePort, portsText } from '@/core/domain/cloud/exposure'
 import { publicText } from '@/core/locales/ko'
 
@@ -50,6 +50,8 @@ const hrefOf = (locale: string, task: CheckTask): string | null =>
     : task === 'PUBLIC_SERVER_REVIEW' ? assetListHref(locale, { mark: 'public' })
     // 보안시스템 정책 검토(13-314 · 리뷰 R-266) — 자산 목록(분류 필터로 거른다)
     : task === 'SECURITY_SYSTEM_REVIEW' ? assetListHref(locale)
+    // 설치 위치 현행화(13-316 · 리뷰 R-268) — 설정 "설치 위치"
+    : task === 'INSTALL_LOCATION_REVIEW' ? locationsHref(locale)
     : LINK[task] ? `/${locale}${LINK[task]}` : null
 
 /**
@@ -58,6 +60,15 @@ const hrefOf = (locale: string, task: CheckTask): string | null =>
  * 도입 소프트웨어 재검토(13-285 ④ · 리뷰 R-239)는 검토 없음이 0 이 아니면 그 숫자만 주황(기준 그림 `saas-review-1218`)
  */
 function Counts({ c }: { c: NonNullable<PeriodicCheckRowDto['counts']> }) {
+  // 설치 위치 현행화(13-316 · 리뷰 R-268, 기준 그림 system-location-1222) — "위치 n · 위치 미지정 n", 뒤 숫자가 0 이 아니면 주황
+  if ('unassigned' in c) {
+    const w = t.locationCounts
+    return (
+      <span className="checks__counts num">
+        {w.locations} {c.locations.length} · {w.unassigned} <span className={c.unassigned > 0 ? 'checks__counts-warn' : undefined}>{c.unassigned}</span>
+      </span>
+    )
+  }
   // 주요 직무자 재검토(13-301 · 리뷰 R-255, 기준 그림 key-roles-1222) — "주요 직무자 n명 · 직무 n개 · 명단 내려받기", 주황 없음
   // 재해 복구 시험(13-302 · 리뷰 R-256, 기준 그림 recovery-plan-1220) — 뒤 넷은 0 이 아니면 숫자만 주황
   // 공개 서버 점검(13-319 ④ · 리뷰 R-271, 기준 그림 public-servers-1222) — 관리 포트 열림이 0 이 아니면 숫자만 주황
@@ -154,6 +165,27 @@ function osLine(r: PeriodicCheckRowDto) {
 }
 
 /** 완료 창의 자동 표 — 공개 서버 점검 줄만(03-flows 26 "공개 서버 점검 줄"). 관리 · DB 포트 칸만 주황 */
+/** 설치 위치 현행화 완료 창 표(03-flows 26, 13-316 · 리뷰 R-268) — 위치 · 보호구역 · 대수, 마지막 줄 "위치 미지정 n"(n ≥ 1 이면 주황) */
+function locationTable(r: PeriodicCheckRowDto, locale: string) {
+  const l = r.locationTable
+  if (!l) return undefined
+  const w = t.locationTable
+  const zone = (z: boolean | null) => (z === null ? w.needsCheck : z ? w.zoneTag : '—')
+  return {
+    caption: w.caption,
+    head: [w.location, w.zone, w.count],
+    rows: [
+      ...l.locations.map((x) => ({ cells: [{ parts: [{ text: x.name }] }, { parts: [{ text: zone(x.protectedZone) }] }, { parts: [{ text: String(x.count) }], mono: true }] })),
+      // n ≥ 1 이면 위치 미지정으로 거른 자산 목록 링크(03-flows 26 · 디자인 합의 6절 3)
+      { cells: [
+        { parts: [{ text: w.unassigned, warn: l.unassigned > 0, ...(l.unassigned > 0 ? { href: assetListHref(locale, { location: 'none' }) } : {}) }] },
+        { parts: [{ text: '' }] },
+        { parts: [{ text: String(l.unassigned), warn: l.unassigned > 0 }], mono: true },
+      ] },
+    ],
+  }
+}
+
 function publicTable(r: PeriodicCheckRowDto) {
   const p = r.publicServers
   if (!p) return undefined
@@ -195,7 +227,7 @@ function Row({ r, locale, today, me }: { r: PeriodicCheckRowDto; locale: string;
             url={r.task === 'LOG_REVIEW' ? '/api/ip-guard/log-review' : '/api/settings/checks'}
             body={r.task === 'LOG_REVIEW' ? undefined : { task: r.task, period: r.period }}
             autoLine={osLine(r)}
-            autoTable={publicTable(r)}
+            autoTable={publicTable(r) ?? locationTable(r, locale)}
             itemTable={r.items ? { rows: r.items } : undefined}
             fileLink={r.task === 'KEY_ROLE_REVIEW' ? { label: t.keyRoleCounts.download, href: KEY_ROLE_FILE } : undefined}
           />

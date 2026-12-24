@@ -152,6 +152,8 @@ export type AssetDetailDto = {
   classPath: string
   /** 분류별 속성 값. `asset.attrs` 가 숨김이면 칸이 없다(단계 U-4). */
   attrs?: Record<string, unknown>
+  /** 위치로 묶이지 않은 옛 설치 위치 글(13-316 ③ 보완, 리뷰 R-268) — 설치 위치 값이 비었고 속성이 보일 때만. 상세 칸 title */
+  installLocationLegacy?: string
   /** 상속이 적용된 입력칸 정의. 상세와 수정 화면이 같은 목록을 쓴다. */
   attrDefs: AttrDefDto[]
   opStatus: OpStatus
@@ -303,4 +305,17 @@ export type ClassAssetsDto = {
   total: number
   /** "자산 목록에서 보기" 가 넘길 말단 분류 id */
   leafIds: string[]
+}
+
+/** 위치별 대수(03-flows 26 "설치 위치 목록", 리뷰 R-268) — 폐기 제외, 이름 순. `protectedZone` 이 null 이면 "확인 필요" */
+export type InstallLocationCounts = {
+  locations: { id: string; name: string; protectedZone: boolean | null; count: number }[]
+  unassigned: number
+}
+
+/** 설정 "설치 위치" 목록 */
+export type InstallLocationListDto = {
+  rows: { id: string; version: number; name: string; protectedZone: boolean | null; count: number }[]
+  unassigned: number
+  canManage: boolean
 }

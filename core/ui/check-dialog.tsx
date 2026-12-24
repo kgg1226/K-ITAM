@@ -15,7 +15,8 @@ const RESULTS: CheckResult[] = ['OK', 'ISSUE']
  * (Modern Web Guidance `dialog`). 빈 메모 알림은 이 화면의 문구로 한다(`noValidate` — R-181).
  */
 /** 자동 표의 칸 하나 — 조각을 `sep` 로 잇고, `warn` 조각만 주황 */
-export type AutoCell = { parts: { text: string; warn?: boolean }[]; sep?: string; mono?: boolean }
+/** `href` 가 있으면 그 조각이 링크(설치 위치 현행화 "위치 미지정 n" → 거른 자산 목록, 리뷰 R-268) */
+export type AutoCell = { parts: { text: string; warn?: boolean; href?: string }[]; sep?: string; mono?: boolean }
 
 /** 자산마다 결과를 받는 표의 한 줄(03-flows 26 "보안시스템 정책 검토 줄", 13-314 · 리뷰 R-266) */
 export type ItemRow = { assetId: string; assetNo: string; name: string }
@@ -132,7 +133,9 @@ export function CheckRecord({ label, buttonClass, title, today, me, url, body, r
                       <td key={j} className={c.mono ? 'mono' : undefined}>
                         {/* 조각마다 주황 — 칸 전체가 아니라 그 값만(관리 · DB 포트) */}
                         {c.parts.map((x, k) => (
-                          <Fragment key={k}>{k > 0 && (c.sep ?? '')}{x.warn ? <span className="is-warn">{x.text}</span> : x.text}</Fragment>
+                          <Fragment key={k}>{k > 0 && (c.sep ?? '')}{x.href
+                            ? <a href={x.href} className={x.warn ? 'is-warn' : undefined}>{x.text}</a>
+                            : x.warn ? <span className="is-warn">{x.text}</span> : x.text}</Fragment>
                         ))}
                       </td>
                     ))}

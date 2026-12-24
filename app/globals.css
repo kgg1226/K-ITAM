@@ -4634,3 +4634,20 @@ a.people-fig__chip[aria-current] { border-color: var(--a700); color: var(--a700)
 .assets__mark-pending { font-size: 13px; color: var(--tx2); padding-bottom: 6px; }
 .assets__mark-pending .tnum { color: var(--amber); font-weight: 600; }
 .asset-page__public .is-warn { color: var(--amber); font-weight: 600; }
+
+/* 설정 "설치 위치"(screens "설치 위치", 03-flows 26 · 리뷰 R-268) — 분류 탭 안 자산 표(`.class-assets__table`)와 같은 꼴 */
+.locations__scroll { overflow-x: auto; contain: paint; }
+.locations__table { width: 100%; min-width: 520px; border-collapse: collapse; font-size: 14px; }
+.locations__table th, .locations__table td { padding: 8px 10px; border-bottom: 1px solid var(--bd); text-align: left; vertical-align: middle; }
+.locations__table thead th { font-size: 12px; font-weight: 600; color: var(--tx3); }
+.locations__table th.num, .locations__table td.num { text-align: right; width: 6rem; font-variant-numeric: tabular-nums; }
+.locations__table td:first-child { overflow-wrap: anywhere; }
+.locations__actions { width: 1%; white-space: nowrap; }
+.locations__row-buttons { display: inline-flex; gap: 6px; align-items: center; }
+.locations__empty { color: var(--tx3); font-size: 14px; }
+.locations__form { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin: 0 0 16px; }
+.locations__form--row { margin: 0; justify-content: flex-end; }
+.locations__field { display: grid; gap: 4px; font-size: 13px; }
+.locations__field input { min-width: 16rem; }
+.locations__check { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; min-height: 36px; }
+.locations__buttons { display: inline-flex; gap: 6px; }

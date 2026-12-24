@@ -51,6 +51,8 @@ export type PeriodicCheckRowDto = {
   items: CheckItem[] | null
   /** 보안시스템 정책 검토 완료 줄만 — 상태 뒤 "자산 n · 이상 있음 n"(남긴 `items` 에서 셈). 다른 업무 · 미완료는 null */
   itemCounts: { assets: number; issues: number } | null
+  /** 설치 위치 현행화 줄(13-316 · 리뷰 R-268)의 미완료 줄만 — 완료 창 표(위치 · 보호구역 · 대수 · 위치 미지정). 완료 때 남길 건수와 같은 함수로 미리 센다 */
+  locationTable: CheckCounts['INSTALL_LOCATION_REVIEW'] | null
 }
 
 export type PeriodicChecksDto = {
@@ -132,6 +134,17 @@ function countsOf(task: CheckTask, v: unknown): CheckCounts[CountedCheck] | null
     const [servers, wide] = [n('servers'), n('wide')]
     return servers === null || wide === null ? null : { servers, wide }
   }
+  if (task === 'INSTALL_LOCATION_REVIEW') {
+    const unassigned = n('unassigned')
+    if (unassigned === null || !Array.isArray(o.locations)) return null
+    const locations = (o.locations as unknown[]).flatMap((x) => {
+      if (typeof x !== 'object' || x === null) return []
+      const r = x as Record<string, unknown>
+      if (typeof r.name !== 'string' || typeof r.count !== 'number') return []
+      return [{ name: r.name, count: r.count, protectedZone: typeof r.protectedZone === 'boolean' ? r.protectedZone : null }]
+    })
+    return { locations, unassigned }
+  }
   return null
 }
 
@@ -212,6 +225,9 @@ export async function listPeriodicChecks(ctx: Ctx, now: Date = new Date()): Prom
   const notes = await notesOf(ctx, tasks)
   const publicTable = tasks.includes('PUBLIC_SERVER_REVIEW') ? await publicServerTable() : null
   const itemRows = await itemsOfTasks(tasks, none)
+  const locationTable = tasks.includes('INSTALL_LOCATION_REVIEW') && !(none as Set<string>).has('INSTALL_LOCATION_REVIEW')
+    ? countsOf('INSTALL_LOCATION_REVIEW', await runCheckCounts('INSTALL_LOCATION_REVIEW', prisma as unknown as Prisma.TransactionClient)) as CheckCounts['INSTALL_LOCATION_REVIEW'] | null
+    : null
   const noTarget: PeriodicChecksDto['noTarget'] = []
   const rows = tasks.flatMap((task): PeriodicCheckRowDto[] => {
     const cycle = checkCycleOf(task, media)
@@ -241,6 +257,7 @@ export async function listPeriodicChecks(ctx: Ctx, now: Date = new Date()): Prom
       publicServers: task === 'PUBLIC_SERVER_REVIEW' && !hit ? publicTable : null,
       items: !hit ? itemRows.get(task) ?? null : null,
       itemCounts: hit ? itemCountsOf(hit.items) : null,
+      locationTable: task === 'INSTALL_LOCATION_REVIEW' && !hit ? locationTable : null,
     }]
   })
   return { rows, noTarget }

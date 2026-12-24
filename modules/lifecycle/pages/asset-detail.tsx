@@ -342,7 +342,8 @@ export default async function AssetDetailPage(props: {
                 // dt·dd 두 칸을 묶으므로 Fragment 에 key 를 준다. <> 에는 key 를 줄 수 없다.
                 <Fragment key={d.key}>
                   <dt>{d.label}</dt>
-                  <dd>
+                  {/* 옛 설치 위치 글(13-316 ③ 보완, 리뷰 R-268) — 위치로 묶이지 않아 위치 미지정인 자산만 title 로 */}
+                  <dd title={d.key === 'install_location' && a.installLocationLegacy ? a.installLocationLegacy : undefined}>
                     {formatAttr(a.attrs?.[d.key])}
                     {d.inherited && <span className="tag">상위</span>}
                     {/* 자동으로 읽는 칸에만 — 사흘 이상 실패(7일 넘으면 주황) */}

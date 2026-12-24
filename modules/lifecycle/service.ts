@@ -7,7 +7,7 @@ import { reposIn, unitOfWork } from '@/core/infra/prisma/asset-repo'
 import { SYSTEM_CTX, type Ctx } from '@/core/domain/auth/ctx'
 import {
   canAcceptManager, canAssignManager, canDeleteAttachment, canDisposeAsset, canReadAsset, canReadAttachment, canRegisterAsset,
-  canSeeField, canSeeFullAssetHistory, canWriteAsset, canWriteAttachment,
+  canSeeField, canSeeFullAssetHistory, canWriteAsset, canWriteAttachment, canManageClassification, canReadClassification,
 } from '@/core/domain/auth/policy'
 import { Conflict, DuplicateAsset, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import {
@@ -31,19 +31,19 @@ import {
 } from '@/core/app/access/manager'
 import {
   assertLeafClass, getClassCode, getClassPath, listAttrEmptyAssetIds, listClassLives, listRemovableClassIds, listLeafClasses, listLeafClassPaths, listLeafIdsUnder, listResolvedAttrDefs,
-  listSecuritySystemClassIdsIn, validateAttrs,
+  listClassIdsWithAttrIn, listSecuritySystemClassIdsIn, validateAttrs,
 } from '@/modules/classification/reads'
 import {
   actorLabelerFor, getAssignTarget, getInheritedJobName, listAssignablePeople, listOrgOptions, listOrgSubtreeIds, listPersonJobs, listPersonNames, sameNameSubs,
 } from '@/modules/directory/reads'
 import type {
-  AssetDetailDto, AssetEventDto, PublicMarkDto, PublicTagDto, RecoveryDto, RecoveryTestDto, AssetLifeDto, AssetPageDto, AssetRowDto, ClassAssetsDto, DisposedPageDto, AttachmentDto, DashboardDto, HardwareCountDto, IncidentStatus, LeaveAssetDto, ManagerCandidateDto, OpStatus, PersonAssetDto,
+  InstallLocationCounts, InstallLocationListDto, AssetDetailDto, AssetEventDto, PublicMarkDto, PublicTagDto, RecoveryDto, RecoveryTestDto, AssetLifeDto, AssetPageDto, AssetRowDto, ClassAssetsDto, DisposedPageDto, AttachmentDto, DashboardDto, HardwareCountDto, IncidentStatus, LeaveAssetDto, ManagerCandidateDto, OpStatus, PersonAssetDto,
 } from './dto'
 import {
   actionsFor, assetFilterOf, assetQueryOf, assetSentenceRows, classBars, daysUntil, warrantyTimeline, type WarrantyTimeline, disposeMismatch, leaveAssetsOf, loanProblem, carryProblem, carryInProblem, carryTag, topGroups, yearWindow, type AssetQuery,
   type AssetQueryChoices, type AssetQueryFilter, type LifeChange, type LifeState,
   RECOVERY_STALE_DAYS, drCounts, isCoreAsset, latestTest, recoveryGoalText, recoveryMinutesOf, recoveryOver, recoveryPlanProblem, recoveryStale, recoveryBackupOver,
-  recoveryTestProblem, recoveryTookText, type MarkFilter, type RecoveryFilter, type RecoveryPoint, type RecoveryTime,
+  recoveryTestProblem, recoveryTookText, LOCATION_NONE, type MarkFilter, type RecoveryFilter, type RecoveryPoint, type RecoveryTime,
 } from './rules'
 import { pageRange, sizeParam } from '@/core/domain/page-range'
 import type { FilterOp, SentenceRow } from '@/core/domain/multi-filter'
@@ -164,6 +164,10 @@ export type AssetFilter = {
   recovery?: RecoveryFilter
   /** 표시(03-flows 42 · R-271) — 외부 공개 · 공개 후보. 화면 칸이 없으면 `assetFilterOf` 가 버린다 */
   mark?: MarkFilter
+  /** 설치 위치(03-flows 26 · R-268) — 목록의 id 또는 `none`. 화면 칸이 없으면 `assetFilterOf` 가 버린다 */
+  location?: string
+  /** `location` 을 푼 위치 이름 — service 가 채운다(`visibleFilter`) */
+  locationName?: string
 }
 
 /** 자산 목록의 필터 버튼 값(03-decisions 13-2) — 운영 상태 다섯과 분실 */
@@ -206,11 +210,18 @@ async function visibleFilter(ctx: Ctx, f: AssetFilter): Promise<{ f: AssetFilter
   // 표시(03-flows 42) — 판정 · 후보 자산 id. "값이 빈 자산" 과 함께면 둘 다인 자산만
   const marked = f.mark ? await markedIds(f.mark) : null
   const ids = empty ? ('ids' in empty ? empty.ids : []) : null
-  const both = marked && ids ? ids.filter((id) => marked.includes(id)) : marked ?? ids
+  // 설치 위치(03-flows 26 · R-268) — 위치 미지정은 자산 id 로, 목록의 위치는 이름으로 거른다(값은 위치 이름)
+  const placeName = f.location && f.location !== LOCATION_NONE
+    ? (await prisma.installLocation.findUnique({ where: { id: f.location }, select: { name: true } }))?.name ?? null
+    : undefined
+  // 고른 사이에 지워진 위치는 0건
+  const unplaced = f.location === LOCATION_NONE ? await unassignedLocationAssetIds() : placeName === null ? [] : null
+  const place = placeName ? { locationName: placeName } : {}
+  const both = [marked, ids, unplaced].reduce<string[] | null>((acc, xs) => (xs === null ? acc : acc === null ? xs : acc.filter((id) => xs.includes(id))), null)
   return {
     f: holder
-      ? { ...(await orgSubtrees(ctx, f)), ...media }
-      : { ...f, ...media, holderId: undefined, orgId: undefined, holderIds: undefined, orgIds: undefined },
+      ? { ...(await orgSubtrees(ctx, f)), ...media, ...place }
+      : { ...f, ...media, ...place, holderId: undefined, orgId: undefined, holderIds: undefined, orgIds: undefined },
     serial: canSeeField(ctx, fields.serial),
     ...(both ? { ids: both } : {}),
   }
@@ -291,6 +302,8 @@ function multiWhere(f: AssetFilter): Prisma.AssetWhereInput[] {
   if (f.domainFail) out.push(domainFailWhere())
   // 복구 계획(03-flows 40 · R-256) — 핵심 자산 안에서
   if (f.recovery) out.push(recoveryWhere(f.recovery, kstToday()))
+  // 설치 위치(03-flows 26 · R-268) — 값은 위치 이름
+  if (f.locationName !== undefined) out.push({ attrs: { path: [INSTALL_LOCATION_KEY], equals: f.locationName } })
   return out
 }
 
@@ -435,7 +448,9 @@ export async function listAssetQueryChoices(ctx: Ctx) {
   const recovery = recoveryOn(ctx) && (await countCoreAssets()) > 0
   // "표시" 칸(03-flows 42) — 기능이 켜졌고 클라우드 연동 또는 후보 · 확인 줄이 있을 때만
   const mark = publicOn(ctx) && (await publicFilterShown())
-  const out = { classes, people, orgs, canRegister: canRegisterAsset(ctx), recovery, mark }
+  // "설치 위치" 칸(03-flows 26 · R-268) — 목록이 하나라도 있을 때만
+  const locations = await listInstallLocationChoices(ctx)
+  const out = { classes, people, orgs, canRegister: canRegisterAsset(ctx), recovery, mark, locations }
   return out satisfies AssetQueryChoices
 }
 
@@ -700,6 +715,9 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
     name: r.name,
     classId: r.classId, classPath: r.classId ? (path.get(r.classId) ?? '') : '',
     ...(canSeeField(ctx, fields.attrs, own) ? { attrs: (r.attrs ?? {}) as Record<string, unknown> } : {}),
+    // 옛 설치 위치 글(13-316 ③ 보완) — 값이 비어 위치 미지정일 때만 상세 칸 title 로
+    ...(canSeeField(ctx, fields.attrs, own) && r.installLocationLegacy && locationValueOf(r.attrs) === null
+      ? { installLocationLegacy: r.installLocationLegacy } : {}),
     attrDefs,
     opStatus: r.opStatus as OpStatus,
     incidentStatus: r.incidentStatus as IncidentStatus,
@@ -919,6 +937,7 @@ async function assertClassAndAttrs(
   await assertLeafClass(ctx, classId)
   const errors = await validateAttrs(ctx, classId, attrs)
   if (errors.length > 0) throw new Invalid(errors.join(' '))
+  await assertInstallLocation(attrs)
 }
 
 /** 등록. 자산번호는 양식에서 뽑아 붙인다. */
@@ -2281,4 +2300,165 @@ export async function listSecuritySystemItemsTx(tx: Prisma.TransactionClient): P
 /** 정기 점검 "보안시스템 정책 검토" 의 대상 자산 수(04-architecture `checkTargets`, 13-326 ①) — 슬롯은 있고 없음만 돌려준다 */
 export async function countSecuritySystemAssets(): Promise<number> {
   return (await listSecuritySystemItemsTx(prisma as unknown as Prisma.TransactionClient)).length
+}
+
+// ── 설치 위치 목록(03-flows 26 "설치 위치 목록", 02-data-model `install_location`, 03-decisions 13-316 · 리뷰 R-268) ──
+// 속성 `install_location` 의 값은 위치 이름 그대로다. 목록이 하나라도 있으면 목록에 없는 이름을 받지 않는다. 목록 관리는 `classification` 수정.
+
+/** 속성 열쇠 — 템플릿 "서버 · 네트워크"(03-flows 23) */
+export const INSTALL_LOCATION_KEY = 'install_location'
+
+const locationValueOf = (attrs: unknown): string | null => {
+  const v = attrs && typeof attrs === 'object' ? (attrs as Record<string, unknown>)[INSTALL_LOCATION_KEY] : undefined
+  return typeof v === 'string' && v.trim() !== '' ? v : null
+}
+
+/** 등록 · 수정 때 — 목록이 있으면 그 안의 이름만(목록이 비면 자유 글 그대로) */
+async function assertInstallLocation(attrs: Record<string, unknown>) {
+  const v = locationValueOf(attrs)
+  if (v === null) return
+  if ((await prisma.installLocation.count()) === 0) return
+  if ((await prisma.installLocation.count({ where: { name: v } })) === 0) throw new Invalid(ko.location.notInList)
+}
+
+/** 위치별 대수 · 위치 미지정 수(폐기 제외) — 설정 목록 · 정기 점검 완료 창 · 완료 때 남길 건수가 같이 쓴다. **받은 `tx` 로만 읽는다** */
+export async function countInstallLocationsTx(tx: Prisma.TransactionClient): Promise<InstallLocationCounts> {
+  const [locations, classIds] = await Promise.all([
+    tx.installLocation.findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true, protectedZone: true } }),
+    listClassIdsWithAttrIn(INSTALL_LOCATION_KEY, tx),
+  ])
+  const assets = await tx.asset.findMany({
+    where: { opStatus: { not: 'DISPOSED' }, OR: [{ classId: { in: classIds } }, { attrs: { path: [INSTALL_LOCATION_KEY], not: Prisma.AnyNull } }] },
+    select: { classId: true, attrs: true },
+  })
+  const by = new Map<string, number>()
+  let unassigned = 0
+  for (const a of assets) {
+    const v = locationValueOf(a.attrs)
+    if (v === null) { if (a.classId && classIds.includes(a.classId)) unassigned++; continue }
+    by.set(v, (by.get(v) ?? 0) + 1)
+  }
+  return {
+    locations: locations.map((l) => ({ id: l.id, name: l.name, protectedZone: l.protectedZone, count: by.get(l.name) ?? 0 })),
+    unassigned,
+  }
+}
+
+/** 위치 미지정 자산 id(03-flows 26 · R-268) — 설치 위치 속성이 있는 분류의 자산 중 값이 빈 것(폐기 포함 — 목록 필터는 모든 상태를 본다) */
+async function unassignedLocationAssetIds(): Promise<string[]> {
+  const classIds = await listClassIdsWithAttrIn(INSTALL_LOCATION_KEY)
+  if (classIds.length === 0) return []
+  const rows = await prisma.asset.findMany({ where: { classId: { in: classIds } }, select: { id: true, attrs: true } })
+  return rows.filter((a) => locationValueOf(a.attrs) === null).map((a) => a.id)
+}
+
+/** 설치 위치 목록의 줄 수 — 정기 점검 "설치 위치 현행화" 의 대상은 하나라도 있을 때(04-architecture `checkTargets`) */
+export async function countInstallLocations(): Promise<number> {
+  return prisma.installLocation.count()
+}
+
+/** 자산 등록 · 수정 칸 · 자산 목록 필터가 고를 이름(이름 순). 목록이 비면 빈 배열 — 칸 · 필터를 그리지 않는다 */
+export async function listInstallLocationChoices(ctx: Ctx): Promise<{ id: string; name: string }[]> {
+  requireRead(ctx)
+  return prisma.installLocation.findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true } })
+}
+
+/** 설정 "설치 위치" 목록 — `classification` 보기 이상 */
+export async function listInstallLocations(ctx: Ctx): Promise<InstallLocationListDto> {
+  if (!canReadClassification(ctx)) throw new NotFound()
+  const c = await countInstallLocationsTx(prisma as unknown as Prisma.TransactionClient)
+  const rows = await prisma.installLocation.findMany({ select: { id: true, version: true } })
+  const version = new Map(rows.map((r) => [r.id, r.version]))
+  return {
+    rows: c.locations.map((l) => ({ ...l, version: version.get(l.id) ?? 1 })),
+    unassigned: c.unassigned,
+    canManage: canManageClassification(ctx),
+  }
+}
+
+function locationNameOf(v: string): string {
+  const name = v.trim()
+  if (!name) throw new Invalid(ko.location.nameRequired)
+  if (name.length > 60) throw new Invalid(ko.location.nameTooLong)
+  return name
+}
+
+function requireLocationManage(ctx: Ctx) {
+  if (!canManageClassification(ctx)) throw new Forbidden()
+}
+
+/** 위치 추가 — 변경 이력 `SETTING_UPDATE`(근무지 목록과 같은 꼴) */
+export async function createInstallLocation(ctx: Ctx, input: { name: string; protectedZone: boolean }): Promise<{ id: string }> {
+  requireLocationManage(ctx)
+  const name = locationNameOf(input.name)
+  return prisma.$transaction(async (tx) => {
+    if (await tx.installLocation.findUnique({ where: { name } })) throw new Conflict(ko.location.duplicate)
+    const row = await tx.installLocation.create({ data: { name, protectedZone: input.protectedZone } })
+    await writeChangeLog(tx, ctx, {
+      entity: 'install_location', entityId: row.id, type: 'SETTING_UPDATE', label: name, action: 'CREATE',
+      after: { name, protectedZone: input.protectedZone },
+    })
+    return { id: row.id }
+  })
+}
+
+/**
+ * 이름 · 보호구역 변경. 이름을 바꾸면 같은 트랜잭션에서 그 이름을 쓰는 자산의 값도 바꾼다(자산마다 이력은 남기지 않는다 — 위치 한 줄).
+ * 다른 위치와 같은 이름으로 바꾸면 그 위치로 합친다(이 위치는 지우고, 보호구역은 남는 쪽 값).
+ */
+export async function updateInstallLocation(
+  ctx: Ctx, input: { id: string; version: number; name?: string; protectedZone?: boolean },
+): Promise<void> {
+  requireLocationManage(ctx)
+  const name = input.name === undefined ? undefined : locationNameOf(input.name)
+  await prisma.$transaction(async (tx) => {
+    const before = await tx.installLocation.findUnique({ where: { id: input.id } })
+    if (!before) throw new NotFound(input.id)
+    if (before.version !== input.version) throw new Conflict(ko.location.stale)
+    const target = name !== undefined && name !== before.name ? await tx.installLocation.findUnique({ where: { name } }) : null
+    const moved = name !== undefined && name !== before.name ? await renameLocationValuesTx(tx, before.name, name) : 0
+    if (target) {
+      await tx.installLocation.delete({ where: { id: before.id } })
+      await writeChangeLog(tx, ctx, {
+        entity: 'install_location', entityId: target.id, type: 'SETTING_UPDATE', label: target.name, action: 'UPDATE',
+        before: { merged: before.name }, after: { name: target.name, assets: moved },
+      })
+      return
+    }
+    const data = {
+      ...(name !== undefined ? { name } : {}),
+      ...(input.protectedZone !== undefined ? { protectedZone: input.protectedZone } : {}),
+    }
+    const { count } = await tx.installLocation.updateMany({ where: { id: input.id, version: input.version }, data: { ...data, version: { increment: 1 } } })
+    if (count === 0) throw new Conflict(ko.location.stale)
+    await writeChangeLog(tx, ctx, {
+      entity: 'install_location', entityId: before.id, type: 'SETTING_UPDATE', label: name ?? before.name, action: 'UPDATE',
+      before: { name: before.name, protectedZone: before.protectedZone }, after: { ...data, ...(moved > 0 ? { assets: moved } : {}) },
+    })
+  })
+}
+
+/** 그 이름을 쓰는 자산 값을 새 이름으로 — 폐기한 자산도 바꾼다(이름은 위치의 것이므로) */
+async function renameLocationValuesTx(tx: Prisma.TransactionClient, from: string, to: string): Promise<number> {
+  const rows = await tx.asset.findMany({ where: { attrs: { path: [INSTALL_LOCATION_KEY], equals: from } }, select: { id: true, attrs: true } })
+  for (const r of rows) {
+    await tx.asset.update({ where: { id: r.id }, data: { attrs: { ...(r.attrs as Record<string, unknown>), [INSTALL_LOCATION_KEY]: to } } })
+  }
+  return rows.length
+}
+
+/** 지우기 — 그 이름을 쓰는 자산이 있으면(폐기 포함) 거절 */
+export async function deleteInstallLocation(ctx: Ctx, input: { id: string }): Promise<void> {
+  requireLocationManage(ctx)
+  await prisma.$transaction(async (tx) => {
+    const row = await tx.installLocation.findUnique({ where: { id: input.id } })
+    if (!row) throw new NotFound(input.id)
+    const used = await tx.asset.count({ where: { attrs: { path: [INSTALL_LOCATION_KEY], equals: row.name } } })
+    if (used > 0) throw new Conflict(ko.location.inUse)
+    await tx.installLocation.delete({ where: { id: row.id } })
+    await writeChangeLog(tx, ctx, {
+      entity: 'install_location', entityId: row.id, type: 'SETTING_UPDATE', label: row.name, action: 'DELETE',
+      before: { name: row.name, protectedZone: row.protectedZone },
+    })
+  })
 }

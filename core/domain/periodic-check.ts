@@ -10,6 +10,7 @@ export const CHECK_TASKS = [
   'ASSET_AUDIT', 'PERMISSION_REVIEW', 'SECRET_ROTATION', 'NETWORK_MAP_REVIEW',
   'REMOVABLE_MEDIA_REVIEW', 'CARRY_REVIEW', 'ACCOUNT_REVIEW', 'OPS_ACCESS_REVIEW', 'TRAINING_REVIEW',
   'SOFTWARE_REVIEW', 'KEY_ROLE_REVIEW', 'DR_TEST', 'PUBLIC_SERVER_REVIEW', 'SECURITY_SYSTEM_REVIEW',
+  'INSTALL_LOCATION_REVIEW',
 ] as const
 export type CheckTask = (typeof CHECK_TASKS)[number]
 
@@ -29,6 +30,8 @@ export const CHECK_FEATURE: Readonly<Partial<Record<CheckTask, FeatureId>>> = {
   PUBLIC_SERVER_REVIEW: 'public-servers',
   // 보안시스템 정책 검토(13-314 · 리뷰 R-266) — 보안과 심사 묶음
   SECURITY_SYSTEM_REVIEW: 'security-systems',
+  // 설치 위치 현행화(13-316 · 리뷰 R-268) — 보안과 심사 묶음. 위치 목록은 기본 기능
+  INSTALL_LOCATION_REVIEW: 'location-review',
 }
 
 /** `periodic_check` 에 남는 업무 — 로그 점검을 뺀 나머지 */
@@ -82,6 +85,7 @@ export const CHECK_CYCLE_OF: Readonly<Record<FixedCycleTask, CheckCycle>> = {
   PUBLIC_SERVER_REVIEW: 'QUARTERLY',
   // 보안시스템 정책 검토(03-decisions 13-314, 리뷰 R-266) — 완료 때 자산마다의 결과를 items 에 남긴다(03-flows 26)
   SECURITY_SYSTEM_REVIEW: 'QUARTERLY',
+  INSTALL_LOCATION_REVIEW: 'YEARLY',
 }
 
 /**
