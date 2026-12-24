@@ -2467,7 +2467,7 @@ export async function createInstallLocation(ctx: Ctx, input: { name: string; pro
  * 다른 위치와 같은 이름으로 바꾸면 그 위치로 합친다(이 위치는 지우고, 보호구역은 남는 쪽 값).
  */
 export async function updateInstallLocation(
-  ctx: Ctx, input: { id: string; version: number; name?: string; protectedZone?: boolean },
+  ctx: Ctx, input: { id: string; version: number; name?: string; protectedZone?: boolean; merge?: boolean },
 ): Promise<void> {
   requireLocationManage(ctx)
   const name = input.name === undefined ? undefined : locationNameOf(input.name)
@@ -2475,8 +2475,13 @@ export async function updateInstallLocation(
     const before = await tx.installLocation.findUnique({ where: { id: input.id } })
     if (!before) throw new NotFound(input.id)
     if (before.version !== input.version) throw new Conflict(ko.location.stale)
-    const target = name !== undefined && name !== before.name ? await tx.installLocation.findUnique({ where: { name } }) : null
-    const moved = name !== undefined && name !== before.name ? await renameLocationValuesTx(tx, before.name, name) : 0
+    // 합칠 상대 — 대소문자 · 앞뒤 공백만 다른 이름도 같은 이름이다(13-353 ①). 자기 이름의 대소문자만 바꾸는 것은 합침이 아니다
+    const target = name !== undefined && name !== before.name
+      ? await tx.installLocation.findFirst({ where: { name: { equals: name, mode: 'insensitive' }, NOT: { id: before.id } } })
+      : null
+    // 확인 창을 거치지 않은 합침은 거절한다(13-353 ④) — 되돌릴 수 없으므로 서버가 확인 표시를 본다
+    if (target && input.merge !== true) throw new Conflict(ko.location.mergeUnconfirmed)
+    const moved = name !== undefined && name !== before.name ? await renameLocationValuesTx(tx, before.name, target?.name ?? name) : 0
     if (target) {
       await tx.installLocation.delete({ where: { id: before.id } })
       await writeChangeLog(tx, ctx, {

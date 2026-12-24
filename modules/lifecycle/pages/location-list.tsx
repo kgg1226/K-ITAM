@@ -60,7 +60,7 @@ export default async function LocationListPage(props: {
                   </td>
                   {list.canManage && (
                     <td className="locations__actions">
-                      <LocationRowActions row={r} base={base} editing={q.edit === r.id} />
+                      <LocationRowActions row={r} base={base} editing={q.edit === r.id} others={q.edit === r.id ? list.rows.filter((x) => x.id !== r.id).map((x) => x.name) : undefined} />
                     </td>
                   )}
                 </tr>

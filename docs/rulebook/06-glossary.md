@@ -528,6 +528,7 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `assetId` | 자산 |
 | `assetNoFormat` | 자산번호 양식 |
 | `assets` | 자산 |
+| `merged` | 합친 위치 |
 | `at` | 시각 |
 | `attrDefs` | 속성 정의 |
 | `autoRenew` | 자동 갱신 |

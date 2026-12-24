@@ -419,5 +419,13 @@ export const ko = {
     duplicate: '같은 이름의 위치가 있습니다.',
     stale: '그 사이 다른 사람이 수정했습니다. 화면을 새로고침한 뒤 다시 시도하십시오.',
     inUse: '이 위치를 쓰는 자산이 있어 지울 수 없습니다.',
+    // 같은 이름으로 변경해 두 위치를 합치기 전 확인 창(13-353 · 리뷰 R-297, screens "설치 위치" 2026-12-24 줄)
+    mergeTitle: (target: string) => `'${target}' 과 합침`,
+    mergeMove: (n: number) => `자산 ${n}대 이동`,
+    mergeDelete: (from: string) => `'${from}' 위치 삭제`,
+    mergeBasis: (target: string) => `보호구역 · 기타 값은 '${target}' 기준`,
+    mergeWarn: '합친 뒤 나눌 수 없음',
+    mergeDo: '합침',
+    mergeUnconfirmed: '같은 이름의 위치가 있습니다. 화면에서 합침을 확인한 뒤 다시 시도하십시오.',
   },
 } as const
