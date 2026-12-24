@@ -102,10 +102,11 @@ test('기능이 꺼지면 줄이 없고, 켜면 자산 목록 바로 아래 — 
   const lines = zipText(zip, '위험 평가 자료.csv').replace(/^\uFEFF/, '').split('\r\n').filter(Boolean)
   expect(lines[0]).toBe('"자산번호","이름","분류","상태","사용 조직","관리 책임자","C·I·A","보안 등급","보안 지원 종료","PC 보안","클라우드 대조","사고(1년)","위협","취약성","위험도","보호대책"')
   const sv = lines.find((l) => l.startsWith(`"RK-SV-${tag}"`))!
-  expect(sv).toContain('"3·3·3","1등급"')
-  expect(sv).toMatch(/,1,,,,$/)
+  // 값이 없는 칸은 빈칸(13-361 ③) — 시험 서버는 연동이 꺼져 있어 PC 보안 · 클라우드 대조가 비고 목록.txt 에 한 줄(④)
+  expect(sv).toContain('"3·3·3","1등급",,,,1,,,,')
   // 판단 칸 넷은 빈 칸 — 줄 끝이 빈 값 넷
   for (const l of lines.slice(1)) expect(l.endsWith(',,,,')).toBe(true)
   expect(zipText(zip, '목록.txt')).toContain('위험 평가 자료')
+  expect(zipText(zip, '목록.txt')).toContain('    PC 보안 상태 · 클라우드 대조: 연동 꺼짐')
   expect(errors).toEqual([])
 })

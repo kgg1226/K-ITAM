@@ -94,12 +94,13 @@ describe('위험 평가 자료 내보내기', () => {
       '위협', '취약성', '위험도', '보호대책',
     ])
     const by = new Map(rows.map((r) => [r[1], r]))
-    expect(by.get('업무용 노트북')!.slice(4, 12)).toEqual(['재무팀', '한서진', '3·3·3', '1등급', '2025/10/14 종료', '미준수', '—', '2'])
-    // 공용 배정이면 그 조직, OS 가 없으면 종료일 "—", 연동했어도 보고가 없으면 PC 보안 "—", 사고 0 도 0
+    expect(by.get('업무용 노트북')!.slice(4, 12)).toEqual(['재무팀', '한서진', '3·3·3', '1등급', '2025/10/14 종료', '미준수', '', '2'])
+    // 공용 배정이면 그 조직, OS 가 없으면 종료일 빈칸, 연동했어도 보고가 없으면 PC 보안 빈칸(13-361 ③), 사고 0 도 0
     const w = by.get('고객 웹 서버')!
-    expect([w[4], w[5], w[8], w[9], w[10], w[11]]).toEqual(['재무팀', '', '—', '—', '그대로', '0'])
+    expect([w[4], w[5], w[8], w[9], w[10], w[11]]).toEqual(['재무팀', '', '', '', '그대로', '0'])
     expect(by.get('옛 서버')![10]).toBe('목록에 없음')
     expect(rows.every((r) => r.slice(-4).every((v) => v === ''))).toBe(true)
+    expect(unzip((await createInstantExport(admin, { targets: ['risk'], mask: true })).bytes).get('목록.txt')).not.toContain('연동 꺼짐')
     // 관리 책임자는 가림을 따른다
     const masked = await riskCsv(admin, true)
     expect(masked.find((r) => r[1] === '업무용 노트북')![5]).not.toBe('한서진')
@@ -115,7 +116,7 @@ describe('위험 평가 자료 내보내기', () => {
     expect((await riskCsv(admin, true)).slice(1).map((x) => x[1]).sort()).toEqual(['모니터', '파일 서버'])
   })
 
-  it('보안 사고를 볼 수 없으면 사고 칸째 빠진다 · 연동하지 않은 설치처는 PC 보안 · 클라우드 대조가 "—"', async () => {
+  it('보안 사고를 볼 수 없으면 사고 칸째 빠진다 · 연동하지 않은 설치처는 PC 보안 · 클라우드 대조 칸이 남고 빈칸 · 목록.txt 에 연동 꺼짐', async () => {
     delete process.env.ENDPOINT_PROVIDER
     delete process.env.CLOUD_PROVIDER
     const a = await registerAsset(admin, { name: '노트북', classId: null, ...blank, attrs: { resource_id: 'i-0abc' } })
@@ -125,7 +126,10 @@ describe('위험 평가 자료 내보내기', () => {
     const [head, row] = await riskCsv(noLoss)
     expect(head).not.toContain('사고(1년)')
     expect(head!.slice(-5)).toEqual(['클라우드 대조', '위협', '취약성', '위험도', '보호대책'])
-    expect(row!.slice(9, 11)).toEqual(['—', '—'])
+    expect(row!.slice(9, 11)).toEqual(['', ''])
+    // 칸은 남고(13-361 ②) 목록.txt 에 꺼진 연동 한 줄(④)
+    const z = unzip((await createInstantExport(noLoss, { targets: ['risk'], mask: true })).bytes)
+    expect(z.get('목록.txt')).toContain('    PC 보안 상태 · 클라우드 대조: 연동 꺼짐')
     expect((await getInstantExport(noLoss)).targets.find((t) => t.key === 'risk')!.title).not.toContain('사고')
   })
 })

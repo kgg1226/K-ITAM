@@ -498,6 +498,8 @@ export function instantManifestText(input: {
   /** 이메일이 드는 파일(변경 이력의 수행자 · 로그인 이력의 계정)이 있는가 */
   withEmail: boolean
   files: { name: string; rows: number; sha256: string }[]
+  /** 위험 평가 자료를 냈고 연동이 꺼진 칸이 있을 때 그 파일 줄 아래 한 줄(13-361 ④, `riskOffText`) */
+  riskOff?: string | null
 }): string {
   const lines = [
     'K-ITAM 즉시 내보내기',
@@ -514,7 +516,10 @@ export function instantManifestText(input: {
       : []),
     '',
     '파일:',
-    ...input.files.map((f) => `  ${f.name}  ${f.rows}행  sha256 ${f.sha256}`),
+    ...input.files.flatMap((f) => [
+      `  ${f.name}  ${f.rows}행  sha256 ${f.sha256}`,
+      ...(f.name === INSTANT_FILES.risk && input.riskOff ? [`    ${input.riskOff}`] : []),
+    ]),
     '',
     '이 파일은 서버에 보관하지 않는다. 만든 사실(대상 · 기간 · 마스킹 · 행 수 · 묶음의 sha256)만 변경 이력에 남는다.',
     input.withEmail
@@ -542,20 +547,29 @@ export function instantRecoveryFile(
 /** 위험 평가 자료 한 줄의 재료 — 자산 모양 · 자산 쪽 자동 값(lifecycle) · 보안 지원 종료일(eol, 없으면 null) */
 export type RiskExportRow = { asset: AssetNowDto; facts: RiskFactsDto | null; eos: string | null }
 
+/**
+ * 위험 평가 자료의 꺼진 연동 한 줄(03-decisions 13-361 ④) — 빈칸이 "연동 꺼짐" 인지 "자료 없음" 인지 파일만 보고 가리게.
+ * 켜진 연동은 적지 않는다. 둘 다 켜졌으면 null
+ */
+export function riskOffText(pcOff: boolean, cloudOff: boolean): string | null {
+  const off = [...(pcOff ? ['PC 보안 상태'] : []), ...(cloudOff ? ['클라우드 대조'] : [])]
+  return off.length > 0 ? `${off.join(' · ')}: 연동 꺼짐` : null
+}
+
 /** 위험 평가 자료의 판단 칸 — 설치처가 받은 파일에서 채운다. 이름은 고정(isms-ch1-survey 6절 디자인 합의) */
 export const RISK_JUDGE_COLUMNS = ['위협', '취약성', '위험도', '보호대책'] as const
 
 /**
  * 위험 평가 자료(03-flows 15 "즉시 내보내기", 03-decisions 13-327 · 리뷰 R-279) — 자산마다 자동 칸, 오른쪽 끝에 빈 판단 칸 넷.
  * 보안 사고 칸은 보안 사고 조회가 있을 때만 둔다(`withIncidents` — 소프트웨어 갱신일과 같은 "원장을 가진 쪽 조회" 규칙). 0 도 0 이다.
- * 사용 조직은 사람의 조직(공용 배정이면 그 조직), 관리 책임자는 이름이라 가림을 따른다(`look.person`)
+ * 사용 조직은 사람의 조직(공용 배정이면 그 조직), 관리 책임자는 이름이라 가림을 따른다(`look.person`).
+ * 값이 없는 칸은 다른 내보내기 파일과 같이 빈칸이다 — "—" 를 쓰지 않는다(13-361 ③). 연동을 꺼도 칸은 남는다(13-361 ②)
  */
 export function instantRiskFile(
   rows: RiskExportRow[],
   look: Lookup & {
     withIncidents: boolean
     today: string
-    none: string
     grade: (g: 1 | 2 | 3) => string
     eos: (day: string, ended: boolean) => string
     pc: Record<'OK' | 'FAIL', string>
@@ -572,8 +586,8 @@ export function instantRiskFile(
       a.assetNo, a.name, look.classPath(a.classId), look.opStatus[a.opStatus] ?? a.opStatus,
       look.person(a.holderId)?.orgPath ?? f?.sharedOrgName ?? null, look.person(a.managerId)?.name ?? null,
       `${a.cia.c}·${a.cia.i}·${a.cia.a}`, grade ? look.grade(grade) : null,
-      eos ? look.eos(eos, eos <= look.today) : look.none,
-      f?.pc ? look.pc[f.pc] : look.none, f?.cloud ? look.cloud[f.cloud] : look.none,
+      eos ? look.eos(eos, eos <= look.today) : null,
+      f?.pc ? look.pc[f.pc] : null, f?.cloud ? look.cloud[f.cloud] : null,
       ...(look.withIncidents ? [f?.incidents ?? 0] : []), ...RISK_JUDGE_COLUMNS.map(() => null),
     ]
   })

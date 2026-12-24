@@ -6,7 +6,7 @@ import {
   periodRange, previousPeriod, retentionCutoff, type Lookup,
   changesFilterOf, changesFilterText, defaultPeriod, instantFilename, instantLoginsFile, instantManifestText, orderTargets,
   periodProblem, periodText, type InstantLookup,
-  INSTANT_TARGETS, PERIOD_TARGETS, RISK_JUDGE_COLUMNS, instantRiskFile, instantCostsFile, instantSoftwareFile, instantUsersFile, quickPeriod,
+  INSTANT_TARGETS, PERIOD_TARGETS, RISK_JUDGE_COLUMNS, instantRiskFile, riskOffText, instantCostsFile, instantSoftwareFile, instantUsersFile, quickPeriod,
 } from './rules'
 
 const shape = (over: Partial<AssetShapeDto> = {}): AssetShapeDto => ({
@@ -349,7 +349,7 @@ describe('즉시 내보내기 — 소프트웨어 · 원장 사용자 · 비용(
 
 describe('즉시 내보내기 — 위험 평가 자료(03-decisions 13-327, 리뷰 R-279)', () => {
   const riskLook = {
-    ...look, withIncidents: true, today: '2026-12-25', none: '—', grade: (g: 1 | 2 | 3) => `${g}등급`,
+    ...look, withIncidents: true, today: '2026-12-25', grade: (g: 1 | 2 | 3) => `${g}등급`,
     eos: (day: string, ended: boolean) => (ended ? `${day} 종료` : `지원 중 · ${day} 까지`),
     pc: { OK: '준수', FAIL: '미준수' }, cloud: { SAME: '그대로', MISSING: '목록에 없음' },
   }
@@ -366,7 +366,7 @@ describe('즉시 내보내기 — 위험 평가 자료(03-decisions 13-327, 리�
     expect(f.columns!.slice(-4)).toEqual([...RISK_JUDGE_COLUMNS])
   })
 
-  it('값 — 조직 · 관리 책임자 이름 · CIA "3·3·3" · 등급 · 종료일 · PC 보안 · 클라우드 대조 · 사고 0 도 0 · 판단 칸 넷은 빈 칸', () => {
+  it('값 — 값이 없는 칸은 빈칸(13-361 ③) · 조직 · 관리 책임자 이름 · CIA "3·3·3" · 등급 · 종료일 · PC 보안 · 클라우드 대조 · 사고 0 도 0 · 판단 칸 넷은 빈 칸', () => {
     const f = instantRiskFile([
       { asset: now({ cia: { c: 3, i: 3, a: 3 }, managerId: 'p2' }), facts: facts({ pc: 'FAIL', incidents: 2 }), eos: '2026-10-14' },
       { asset: now({ id: 'a2', assetNo: 'SV-1', holderId: null }), facts: facts({ assetId: 'a2', sharedOrgName: '재무팀', cloud: 'SAME' }), eos: '2027-06-30' },
@@ -374,9 +374,9 @@ describe('즉시 내보내기 — 위험 평가 자료(03-decisions 13-327, 리�
     ], riskLook)
     const [head, ...rows] = csv(f.text)
     expect(head).toHaveLength(16)
-    expect(rows[0]).toEqual(['NB-1', '노트북', '노트북 > 업무용', '사용 중', '본사 > 개발팀', '김철수', '3·3·3', '1등급', '2026-10-14 종료', '미준수', '—', '2', '', '', '', ''])
-    expect(rows[1]!.slice(4, 12)).toEqual(['재무팀', '', '2·2·1', '2등급', '지원 중 · 2027-06-30 까지', '—', '그대로', '0'])
-    expect(rows[2]!.slice(8, 12)).toEqual(['—', '—', '—', '0'])
+    expect(rows[0]).toEqual(['NB-1', '노트북', '노트북 > 업무용', '사용 중', '본사 > 개발팀', '김철수', '3·3·3', '1등급', '2026-10-14 종료', '미준수', '', '2', '', '', '', ''])
+    expect(rows[1]!.slice(4, 12)).toEqual(['재무팀', '', '2·2·1', '2등급', '지원 중 · 2027-06-30 까지', '', '그대로', '0'])
+    expect(rows[2]!.slice(8, 12)).toEqual(['', '', '', '0'])
     expect(rows.every((r) => r.slice(-4).every((v) => v === ''))).toBe(true)
   })
 
@@ -390,5 +390,20 @@ describe('즉시 내보내기 — 위험 평가 자료(03-decisions 13-327, 리�
   it('점수가 1~3 밖인 옛 자료는 등급 칸을 비운다(던지지 않는다)', () => {
     const f = instantRiskFile([{ asset: now({ cia: { c: 0, i: 2, a: 2 } }), facts: null, eos: null }], riskLook)
     expect(csv(f.text)[1]![7]).toBe('')
+  })
+
+  it('꺼진 연동은 목록.txt 의 그 파일 줄 아래 한 줄 — 둘 다면 한 줄로 · 켜진 연동은 적지 않음(13-361 ④)', () => {
+    expect(riskOffText(true, true)).toBe('PC 보안 상태 · 클라우드 대조: 연동 꺼짐')
+    expect(riskOffText(true, false)).toBe('PC 보안 상태: 연동 꺼짐')
+    expect(riskOffText(false, true)).toBe('클라우드 대조: 연동 꺼짐')
+    expect(riskOffText(false, false)).toBeNull()
+    const m = instantManifestText({
+      generatedAt: new Date('2026-12-25T00:00:00Z'), targets: '위험 평가 자료', period: null, changesFilter: null, masked: true,
+      dropped: [], hasLogins: false, withEmail: false, riskOff: riskOffText(true, false),
+      files: [{ name: '위험 평가 자료.csv', rows: 2, sha256: 'ab' }, { name: '자산 목록.csv', rows: 2, sha256: 'cd' }],
+    }).split('\r\n')
+    const at = m.findIndex((l) => l.startsWith('  위험 평가 자료.csv'))
+    expect(m[at + 1]).toBe('    PC 보안 상태: 연동 꺼짐')
+    expect(m[at + 2]).toMatch(/^  자산 목록\.csv/)
   })
 })

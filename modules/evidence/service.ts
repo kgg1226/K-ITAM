@@ -37,13 +37,15 @@ import { countAccountsForExport, countSoftwareForExport, listAccountsForExport, 
 import { getLatestAuditBrief, getLatestAuditForExport } from '@/modules/inventory-audit/reads'
 import { listLoginLogsForExport } from '@/modules/ip-guard/reads'
 import { listEosDates } from '@/modules/eol/reads'
+import { endpointConfigured } from '@/core/app/endpoint/read'
+import { cloudConfigured } from '@/core/app/cloud/read'
 import type {
   AssetsPresetDto, ExportDto, ExportListDto, ExportOrigin, InstantExportDto, InstantRecordDto, InstantSummaryDto, InstantTargetDto,
 } from './dto'
 import {
   assetsFile, changesFile, changesFilterOf, changesFilterText, costsFile, defaultPeriod, deploysFile, disposedFile, FILES,
   INSTANT_FILES, INSTANT_ROW_LIMIT, INSTANT_TARGET_FEATURE, instantAccountsFile, instantAssetsFile, instantAuditFile, instantChangesFile,
-  instantCostsFile, instantFilename, instantRecoveryFile, instantRiskFile, instantLoginsFile, instantManifestText, instantSoftwareFile, instantUsersFile, isLastMonthlyAttempt,
+  instantCostsFile, instantFilename, instantRecoveryFile, instantRiskFile, riskOffText, instantLoginsFile, instantManifestText, instantSoftwareFile, instantUsersFile, isLastMonthlyAttempt,
   manifestText, manualPeriods,
   orderTargets, PERIOD_TARGETS, periodProblem, periodRange, periodText, previousPeriod, retentionCutoff,
   type ChangesFilter, type CsvFile, type InstantLookup, type InstantPeriod, type InstantTarget, type Lookup, type SoftwareExportRow,
@@ -559,7 +561,7 @@ export async function createInstantExport(
     csvs.push(instantRiskFile(
       riskAssets.map((a) => ({ asset: a, facts: factsOf.get(a.id) ?? null, eos: riskEos.get(a.id) ?? null })),
       {
-        ...look, withIncidents: riskWithIncidents(ctx), today: kstToday(now), none: ko.risk.none, grade: common.securityGrade,
+        ...look, withIncidents: riskWithIncidents(ctx), today: kstToday(now), grade: common.securityGrade,
         eos: (day, ended) => (ended ? ko.risk.eosEnded : ko.risk.eosOngoing)(showDate(day)), pc: ko.risk.pc, cloud: ko.risk.cloud,
       },
     ))
@@ -607,6 +609,7 @@ export async function createInstantExport(
     generatedAt: now, targets: targetsText, period, changesFilter: filter, masked: input.mask,
     dropped: changes?.dropped ?? [], hasLogins: targets.includes('logins'),
     withEmail: targets.includes('changes') || targets.includes('logins') || targets.includes('users'), files,
+    riskOff: targets.includes('risk') ? riskOffText(!endpointConfigured(), !cloudConfigured()) : null,
   })
   // zip 의 시각 칸은 시간대가 없다 — 받는 사람이 보는 한국 시각으로 옮겨 적는다(월간 묶음과 같다)
   const zip = storeZip(

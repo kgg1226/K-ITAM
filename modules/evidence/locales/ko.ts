@@ -51,7 +51,6 @@ export const ko = {
   targetRiskTitle: '자산번호 · 이름 · 분류 · 상태 · 사용 조직 · 관리 책임자 · C·I·A · 보안 등급 · 보안 지원 종료 · PC 보안 · 클라우드 대조 · 사고(1년) · 위협 · 취약성 · 위험도 · 보호대책',
   /** 위험 평가 자료 파일의 값(03-flows 15 · 리뷰 R-279) */
   risk: {
-    none: '—',
     eosEnded: (day: string) => `${day} 종료`,
     eosOngoing: (day: string) => `지원 중 · ${day} 까지`,
     pc: { OK: '준수', FAIL: '미준수' },
