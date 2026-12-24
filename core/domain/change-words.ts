@@ -331,6 +331,7 @@ export const CHANGE_FIELD_WORDS: Readonly<Record<string, string>> = {
   assetId: '자산',
   assetNoFormat: '자산번호 양식',
   assets: '자산',
+  merged: '합친 위치',
   at: '시각',
   attrDefs: '속성 정의',
   autoRenew: '자동 갱신',

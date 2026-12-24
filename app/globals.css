@@ -4645,6 +4645,10 @@ a.people-fig__chip[aria-current] { border-color: var(--a700); color: var(--a700)
 .locations__actions { width: 1%; white-space: nowrap; }
 .locations__row-buttons { display: inline-flex; gap: 6px; align-items: center; }
 .locations__empty { color: var(--tx3); font-size: 14px; }
+/* 합침 확인 창(13-353 · R-297) — 줄 끝 칸(nowrap) 안에 있어도 창 글은 줄바꿈한다. 본문 세 줄은 글머리 없이 한 줄씩 */
+.locations__merge { white-space: normal; }
+.locations__merge-lines { list-style: none; padding: 0; margin-bottom: 8px; }
+.locations__merge-warn { margin: 0 0 16px; }
 .locations__form { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin: 0 0 16px; }
 .locations__form--row { margin: 0; justify-content: flex-end; }
 .locations__field { display: grid; gap: 4px; font-size: 13px; }

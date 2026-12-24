@@ -82,12 +82,47 @@ describe('설치 위치 목록', () => {
     }
     // 낡은 판은 거절
     await expect(updateInstallLocation(admin, { id: a.id, version: 1, protectedZone: false })).rejects.toThrow(Conflict)
-    // 물류센터 통신실 → 본사 서버실 로 바꾸면 합침(폐기 자산의 값도 바뀐다)
-    await updateInstallLocation(admin, { id: b.id, version: 1, name: '본사 서버실' })
+    // 물류센터 통신실 → 본사 서버실 로 바꾸면 합침(폐기 자산의 값도 바뀐다). 확인 표시는 13-353 ④(아래 시험)
+    await updateInstallLocation(admin, { id: b.id, version: 1, name: '본사 서버실', merge: true })
     expect(await prisma.installLocation.count()).toBe(1)
     expect((await listInstallLocations(admin)).rows.map((r) => [r.name, r.count])).toEqual([['본사 서버실', 2]])
     const disposed = await prisma.asset.findFirstOrThrow({ where: { assetNo: 'RACK-0004' } })
     expect((disposed.attrs as Record<string, unknown>)[KEY]).toBe('본사 서버실')
+  })
+
+  it('합침은 확인 표시가 없으면 거절하고 위치 · 자산 값은 그대로다(13-353 ④ · 리뷰 R-297)', async () => {
+    const { a, b } = await seed()
+    await expect(updateInstallLocation(admin, { id: b.id, version: 1, name: '본사 전산실' })).rejects.toThrow(Conflict)
+    // 대소문자 · 앞뒤 공백만 달라도 같은 이름 — 역시 확인 표시가 있어야 한다(13-353 ①)
+    await prisma.installLocation.update({ where: { id: a.id }, data: { name: 'Main DC' } })
+    await expect(updateInstallLocation(admin, { id: b.id, version: 1, name: '  main dc ' })).rejects.toThrow(Conflict)
+    expect(await prisma.installLocation.count()).toBe(2)
+    const disposed = await prisma.asset.findFirstOrThrow({ where: { assetNo: 'RACK-0004' } })
+    expect((disposed.attrs as Record<string, unknown>)[KEY]).toBe('물류센터 통신실')
+    expect(await prisma.changeLog.count({ where: { entity: 'install_location' } })).toBe(0)
+  })
+
+  it('확인 표시가 있으면 합치고, 자산 값은 남는 위치의 이름 그대로 · 이력은 남는 위치 한 줄(13-353 ③)', async () => {
+    const { a, b, s1 } = await seed()
+    await prisma.installLocation.update({ where: { id: a.id }, data: { name: 'Main DC' } })
+    await prisma.asset.updateMany({ where: { assetNo: { in: ['RACK-0001', 'RACK-0002'] } }, data: { attrs: { [KEY]: 'Main DC' } } })
+    await updateInstallLocation(admin, { id: b.id, version: 1, name: 'main dc', merge: true })
+    expect((await prisma.installLocation.findMany()).map((r) => [r.id, r.name, r.protectedZone])).toEqual([[a.id, 'Main DC', true]])
+    const disposed = await prisma.asset.findFirstOrThrow({ where: { assetNo: 'RACK-0004' } })
+    expect((disposed.attrs as Record<string, unknown>)[KEY]).toBe('Main DC')
+    expect(((await prisma.asset.findUniqueOrThrow({ where: { id: s1.id } })).attrs as Record<string, unknown>)[KEY]).toBe('Main DC')
+    const logs = await prisma.changeLog.findMany({ where: { entity: 'install_location' } })
+    expect(logs.map((x) => [x.entityId, x.type, x.label, x.before, x.after])).toEqual([
+      [a.id, 'SETTING_UPDATE', 'Main DC', { merged: '물류센터 통신실' }, { name: 'Main DC', assets: 1 }],
+    ])
+  })
+
+  it('자기 이름의 대소문자만 바꾸는 것은 합침이 아니다 — 확인 표시 없이 변경', async () => {
+    const { b } = await seed()
+    await prisma.installLocation.update({ where: { id: b.id }, data: { name: 'Branch room' } })
+    await updateInstallLocation(admin, { id: b.id, version: 1, name: 'Branch Room' })
+    expect((await prisma.installLocation.findUniqueOrThrow({ where: { id: b.id } })).name).toBe('Branch Room')
+    expect(await prisma.installLocation.count()).toBe(2)
   })
 
   it('자산이 남은 위치(폐기 포함)는 지우지 못하고, 빈 위치는 지운다', async () => {
