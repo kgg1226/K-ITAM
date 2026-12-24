@@ -154,6 +154,8 @@ export type AssetDetailDto = {
   attrs?: Record<string, unknown>
   /** 위치로 묶이지 않은 옛 설치 위치 글(13-316 ③ 보완, 리뷰 R-268) — 설치 위치 값이 비었고 속성이 보일 때만. 상세 칸 title */
   installLocationLegacy?: string
+  /** 보호설비 점검 기한을 넘긴 날수(03-flows 26 · 13-317 · 리뷰 R-269) — 기능 `protective-equipment` 가 켜졌고 속성이 보이며 다음 점검일을 넘었을 때만. 상세 마지막 점검일 옆 주황 태그 */
+  inspectOverdueDays?: number
   /** 상속이 적용된 입력칸 정의. 상세와 수정 화면이 같은 목록을 쓴다. */
   attrDefs: AttrDefDto[]
   opStatus: OpStatus

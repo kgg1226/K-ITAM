@@ -54,7 +54,7 @@ describe('기본 속성 템플릿 (03-flows 23)', () => {
     const { nb } = await laptop()
     const p = await getAttrTemplatePanel(admin, nb.id)
     expect(p.className).toBe('노트북')
-    expect(p.templates.map((t) => t.name)).toHaveLength(7)
+    expect(p.templates.map((t) => t.name)).toHaveLength(8)
     expect(p.existing).toEqual({ maker: '하드웨어', ram: null, storage: null, mdm: null })
     const free = p.templates.find((t) => t.name === TPL)!.attrs.map((a) => a.key).filter((k) => !(k in p.existing))
     expect(free).toEqual(['cpu', 'disk_enc', 'mac_address', 'purchase_vendor'])

@@ -23,6 +23,9 @@ type ClassOpt = { id: string; name: string; code: string; lifeYears?: number | n
 /** 설치 위치 속성 열쇠(03-flows 23 · 26, 리뷰 R-268) — service `INSTALL_LOCATION_KEY` 와 같다 */
 const INSTALL_LOCATION_ATTR = 'install_location'
 
+/** 보호설비 마지막 점검일 열쇠(03-flows 23 · 26, 리뷰 R-269) — 정기 점검 완료가 채우는 자동값 */
+const LAST_INSPECTED_KEY = 'last_inspected'
+
 export function AssetForm({
   locale, classes, asset, defs, managerCandidates = null, hiddenAttrKeys = [], locations = [], children,
 }: {
@@ -299,11 +302,16 @@ export function AssetForm({
                   </div>
                 )}
                 <div>
-                  <label htmlFor={auto ? undefined : id} title={manualTitle}>
+                  <label htmlFor={auto || d.key === LAST_INSPECTED_KEY ? undefined : id} title={manualTitle}>
                     {d.label}{d.required && ' *'}
                     {d.inherited && <span className="tag">상위</span>}
                   </label>
-                  {auto ? (
+                  {d.key === LAST_INSPECTED_KEY ? (
+                    // 보호설비 마지막 점검일 — 자동값(정기 점검 완료가 채운다). 입력 칸 없이 글자, 저장도 받지 않는다(service keepAutoAttrs)
+                    <p className="asset-form__auto-value" id={id} title={ko.inspect.sourceTitle}>
+                      {showDate(typeof v === 'string' ? v : null)}
+                    </p>
+                  ) : auto ? (
                     // 켜짐 — 입력 칸 대신 글자. 저장도 이 칸의 값을 받지 않는다(service keepAutoAttrs)
                     <p className="asset-form__auto-value" id={id}
                       title={domainCheckText.sourceTitle(asset?.domainCheck?.checkedAt ? showDate(asset.domainCheck.checkedAt) : null)}>

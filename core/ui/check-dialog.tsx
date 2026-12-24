@@ -18,8 +18,8 @@ const RESULTS: CheckResult[] = ['OK', 'ISSUE']
 /** `href` 가 있으면 그 조각이 링크(설치 위치 현행화 "위치 미지정 n" → 거른 자산 목록, 리뷰 R-268) */
 export type AutoCell = { parts: { text: string; warn?: boolean; href?: string }[]; sep?: string; mono?: boolean }
 
-/** 자산마다 결과를 받는 표의 한 줄(03-flows 26 "보안시스템 정책 검토 줄", 13-314 · 리뷰 R-266) */
-export type ItemRow = { assetId: string; assetNo: string; name: string }
+/** 자산마다 결과를 받는 표의 한 줄(03-flows 26 "보안시스템 정책 검토 줄" · "보호설비 점검 줄") — `kind` · `kindTitle` 은 종류 칸과 그 title(13-317 · 리뷰 R-269) */
+export type ItemRow = { assetId: string; assetNo: string; name: string; kind?: string; kindTitle?: string }
 
 type ItemState = { result: CheckResult; memo: string }
 
@@ -55,7 +55,7 @@ export function CheckRecord({ label, buttonClass, title, today, me, url, body, r
    * 자동 입력 줄 아래 자산마다 결과를 받는 표 — 보안시스템 정책 검토(03-flows 26, 13-314 · 리뷰 R-266). 줄마다 이상 유무 · 메모(이상 있음이면 필수),
    * 한 줄이라도 이상 있음이면 위 결과가 이상 있음으로 잠긴다. 저장 때 `items` 로 함께 보낸다
    */
-  itemTable?: { rows: ItemRow[] }
+  itemTable?: { rows: ItemRow[]; caption?: string }
 }) {
   const router = useRouter()
   const ref = useRef<HTMLDialogElement>(null)
@@ -67,6 +67,8 @@ export function CheckRecord({ label, buttonClass, title, today, me, url, body, r
   const [items, setItems] = useState<Record<string, ItemState>>({})
   const itemOf = (assetId: string): ItemState => items[assetId] ?? { result: 'OK', memo: '' }
   const locked = !!itemTable && itemTable.rows.some((r) => itemOf(r.assetId).result === 'ISSUE')
+  // 종류 열 — 보호설비 점검(13-317 · 리뷰 R-269)처럼 줄에 종류가 있을 때만
+  const withKind = !!itemTable && itemTable.rows.some((r) => r.kind !== undefined)
   const shown: CheckResult = locked ? 'ISSUE' : result
   const setItem = (assetId: string, v: Partial<ItemState>) => {
     setItems((cur) => ({ ...cur, [assetId]: { ...(cur[assetId] ?? { result: 'OK', memo: '' }), ...v } }))
@@ -150,11 +152,12 @@ export function CheckRecord({ label, buttonClass, title, today, me, url, body, r
           {itemTable && (
             <div className="log-review__auto-table log-review__items" tabIndex={0} role="region" aria-labelledby={`${id}-item-cap`}>
               <table>
-                <caption id={`${id}-item-cap`} className="sr-only">{common.checks.securityTable.caption}</caption>
+                <caption id={`${id}-item-cap`} className="sr-only">{itemTable.caption ?? common.checks.securityTable.caption}</caption>
                 <thead>
                   <tr>
                     <th scope="col">{common.checks.securityTable.assetNo}</th>
                     <th scope="col">{common.checks.securityTable.name}</th>
+                    {withKind && <th scope="col">{common.checks.protectiveTable.kind}</th>}
                     <th scope="col">{common.checks.securityTable.result}</th>
                     <th scope="col">{common.checks.securityTable.memo}</th>
                   </tr>
@@ -166,6 +169,7 @@ export function CheckRecord({ label, buttonClass, title, today, me, url, body, r
                       <tr key={r.assetId} data-asset={r.assetNo}>
                         <td className="mono">{r.assetNo}</td>
                         <td>{r.name}</td>
+                        {withKind && <td title={r.kindTitle}>{r.kind ?? '—'}</td>}
                         <td>
                           <div className="log-review__seg log-review__seg--sm" role="radiogroup" aria-label={`${r.assetNo} ${common.checks.securityTable.result}`}>
                             {RESULTS.map((v) => (

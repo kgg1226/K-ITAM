@@ -912,6 +912,7 @@ enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **�
 | `PeriodicCheckTask` | `PUBLIC_SERVER_REVIEW` | 공개 서버 점검 | 분기 — 외부 공개로 판정 · 확인된 자산 목록을 확인했다(2.10.3, 13-319 · 리뷰 R-271). 완료 때 외부 공개 자산 · 관리 포트 열림 수를 남긴다. 기능 `public-servers` 가 꺼지면 줄이 없다 |
 | `PeriodicCheckTask` | `SECURITY_SYSTEM_REVIEW` | 보안시스템 정책 검토 | 분기 — 보안시스템 표시 분류의 자산마다 정책 검토 이상 유무를 남겼다(2.10.1, 13-314 · 리뷰 R-266). 자산마다의 결과는 `items`, 한 줄이라도 이상 있음이면 전체 이상 있음. 기능 `security-systems` 가 꺼지면 줄이 없다 |
 | `PeriodicCheckTask` | `INSTALL_LOCATION_REVIEW` | 설치 위치 현행화 | 연 1회 — 설치 위치 목록과 위치별 대수를 맞춰 보았다(2.4.3, 13-316 · 리뷰 R-268). 완료 때 위치별 대수 · 위치 미지정 수를 `counts` 에 남긴다. 기능 `location-review` 가 꺼지거나 위치 목록이 비면 줄이 없다 |
+| `PeriodicCheckTask` | `PROTECTIVE_EQUIPMENT_REVIEW` | 보호설비 점검 | 분기 — 점검 주기가 돌아온 보호설비마다 이상 유무를 남겼다(2.4.4, 13-317 · 리뷰 R-269). 자산마다의 결과는 `items`, 완료하면 그 설비의 마지막 점검일(`last_inspected`)이 완료일로 바뀐다. 기능 `protective-equipment` 가 꺼지면 줄이 없다 |
 | `PeriodicCheckTask` | `SERVER_OS_UPDATE` | 서버 OS 업데이트 | 매월 — 운영 서버 OS 새 판을 적용했거나 이미 최신인지 확인했다(2.10.8, 13-312 · 리뷰 R-264). 적용 기록(`os_update_record`)이 없는 달은 주황 "적용 기록 없음" |
 | `OsUpdateResult` | `OK` | 성공 | 서버 OS 적용 명령이 끝났다 — "이전 판 → 새 판 · 성공"(13-312) |
 | `OsUpdateResult` | `FAIL` | 실패 | 적용 명령이 실패했다 — 판은 적용하려던 판 |

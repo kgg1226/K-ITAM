@@ -343,9 +343,14 @@ export default async function AssetDetailPage(props: {
                 <Fragment key={d.key}>
                   <dt>{d.label}</dt>
                   {/* 옛 설치 위치 글(13-316 ③ 보완, 리뷰 R-268) — 위치로 묶이지 않아 위치 미지정인 자산만 title 로 */}
-                  <dd title={d.key === 'install_location' && a.installLocationLegacy ? a.installLocationLegacy : undefined}>
-                    {formatAttr(a.attrs?.[d.key])}
+                  <dd title={d.key === 'install_location' && a.installLocationLegacy ? a.installLocationLegacy : d.key === 'last_inspected' ? ko.inspect.sourceTitle : undefined}>
+                    {/* 마지막 점검일은 자동값 — 날짜 꼴 yyyy/mm/dd(기준 그림 protective-equipment-1222) */}
+                    {d.key === 'last_inspected' ? showDate(typeof a.attrs?.[d.key] === 'string' ? a.attrs[d.key] as string : null) : formatAttr(a.attrs?.[d.key])}
                     {d.inherited && <span className="tag">상위</span>}
+                    {/* 보호설비 점검 기한 지남(03-flows 26 · 13-317 · 리뷰 R-269) — 마지막 점검일 옆 주황 */}
+                    {d.key === 'last_inspected' && a.inspectOverdueDays !== undefined && (
+                      <span className="tag tag--late">{ko.inspect.overdue(a.inspectOverdueDays)}</span>
+                    )}
                     {/* 자동으로 읽는 칸에만 — 사흘 이상 실패(7일 넘으면 주황) */}
                     {a.domainCheck?.fail && autoKeysOf(a.domainCheck).includes(d.key) && (
                       <span className={a.domainCheck.fail.warn ? 'tag tag--late' : 'tag'} title={domainCheckText.failTitle(a.domainCheck.fail.lastOkDay ? showDate(a.domainCheck.fail.lastOkDay) : null)}>

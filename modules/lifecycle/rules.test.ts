@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ACTION_FROM } from '@/core/domain/asset/rules'
 import { ko } from './locales/ko'
-import { BULK_STATUS_ACTIONS, DISPOSE_REASON_MAX, actionsFor, assetFilterOf, assetListEmptyText, assetQueryOf, assetSentenceRows, ciaSourceText, dayClass, daysLeftText, daysUntil, disposeMismatch, eolPrefill, isHeld, leaveAssetsOf, topGroups, yearWindow, warrantyTimeline, labeledPoints, classBars, lifeBand, lifeAxis, lifeSpanText, lifeElapsedPct, lifeMarkText, lifeMissingWords, loanDueState, loanProblem, carryProblem, carryInProblem, carryTag, drCounts, isCoreAsset, latestTest, recoveryGoalText, recoveryMinutesOf, recoveryOver, recoveryBackupOver, recoveryPlanProblem, recoveryStale, recoveryTestProblem, recoveryTookText, type LifeChange, type LifeState } from './rules'
+import { BULK_STATUS_ACTIONS, DISPOSE_REASON_MAX, actionsFor, assetFilterOf, assetListEmptyText, assetQueryOf, assetSentenceRows, ciaSourceText, dayClass, daysLeftText, daysUntil, disposeMismatch, eolPrefill, isHeld, leaveAssetsOf, topGroups, yearWindow, warrantyTimeline, labeledPoints, classBars, lifeBand, lifeAxis, lifeSpanText, lifeElapsedPct, lifeMarkText, lifeMissingWords, loanDueState, loanProblem, carryProblem, carryInProblem, carryTag, drCounts, isCoreAsset, latestTest, recoveryGoalText, recoveryMinutesOf, recoveryOver, recoveryBackupOver, recoveryPlanProblem, recoveryStale, recoveryTestProblem, recoveryTookText, shiftDayMonths, quarterEndOf, isInspectDue, inspectOverdueDays, type LifeChange, type LifeState } from './rules'
 import { kstToday } from '@/core/domain/day'
 
 // 한국 시각으로 11월 5일 오후 6시. UTC 로 세면 아직 11월 5일 오전이다.
@@ -609,5 +609,40 @@ describe('마지막 백업 — 데이터 손실 허용 넘김(리뷰 R-291)', ()
   it('허용이 비었거나 해당 없음이면 색 없음', () => {
     expect(recoveryBackupOver(null, '2020-01-01T00:00:00Z', now)).toBe(false)
     expect(recoveryBackupOver('NONE', '2020-01-01T00:00:00Z', now)).toBe(false)
+  })
+})
+
+describe('보호설비 점검 주기(03-flows 26 "보호설비 점검 줄", 13-317 · 리뷰 R-269)', () => {
+  it('n개월 뒤 — 그 달에 없는 날은 마지막 날, 해를 넘긴다', () => {
+    expect(shiftDayMonths('2026-01-31', 1)).toBe('2026-02-28')
+    expect(shiftDayMonths('2026-11-15', 3)).toBe('2027-02-15')
+    expect(shiftDayMonths('2026-06-12', 6)).toBe('2026-12-12')
+    expect(shiftDayMonths('2024-02-29', 12)).toBe('2025-02-28')
+  })
+
+  it('분기의 마지막 날', () => {
+    expect(quarterEndOf('2026-12-24')).toBe('2026-12-31')
+    expect(quarterEndOf('2026-01-01')).toBe('2026-03-31')
+    expect(quarterEndOf('2026-05-10')).toBe('2026-06-30')
+  })
+
+  it('주기가 돌아옴 — 주기를 모르면 아님, 마지막 점검일이 비면 돌아옴, 다음 점검일이 이번 분기 끝 이하이면 돌아옴', () => {
+    const today = '2026-12-24'
+    expect(isInspectDue({}, today)).toBe(false)
+    expect(isInspectDue({ inspect_cycle: '매주' }, today)).toBe(false)
+    expect(isInspectDue({ inspect_cycle: '반기' }, today)).toBe(true)
+    expect(isInspectDue({ inspect_cycle: '반기', last_inspected: '2026-06-12' }, today)).toBe(true)
+    // 다음 점검일 2026-12-31 — 분기 마지막 날과 같으면 돌아옴
+    expect(isInspectDue({ inspect_cycle: '분기', last_inspected: '2026-09-30' }, today)).toBe(true)
+    // 다음 점검일 2027-01-01 — 다음 분기
+    expect(isInspectDue({ inspect_cycle: '분기', last_inspected: '2026-10-01' }, today)).toBe(false)
+    expect(isInspectDue({ inspect_cycle: '연 1회', last_inspected: '2026-03-02' }, today)).toBe(false)
+  })
+
+  it('n일 지남 — 오늘이 다음 점검일을 넘은 날수, 넘지 않았거나 값이 없으면 null', () => {
+    expect(inspectOverdueDays({ inspect_cycle: '반기', last_inspected: '2026-06-12' }, '2026-12-20')).toBe(8)
+    expect(inspectOverdueDays({ inspect_cycle: '반기', last_inspected: '2026-06-12' }, '2026-12-12')).toBeNull()
+    expect(inspectOverdueDays({ inspect_cycle: '반기' }, '2026-12-20')).toBeNull()
+    expect(inspectOverdueDays({ last_inspected: '2026-01-01' }, '2026-12-20')).toBeNull()
   })
 })

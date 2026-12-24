@@ -21,7 +21,7 @@ import { latestOsUpdateFor, type OsUpdateRow } from '@/core/app/record/os-update
 import { featureOnSince } from '@/core/app/settings/features'
 import { publicServerTable, type PublicServerTable } from '@/core/app/asset/public'
 import {
-  ITEMIZED_CHECKS, NOTED_CHECKS, TARGETED_CHECKS, checkItemsOf, checkNotesOf, checksWithoutTarget, runCheckCounts,
+  ITEMIZED_CHECKS, NOTED_CHECKS, TARGETED_CHECKS, checkItemsOf, checkNotesOf, checksWithoutTarget, runCheckCounts, runCheckDone,
   type CheckCounts, type CheckItem, type CheckNotes, type CountedCheck, type NotedCheck, type TargetedCheck,
 } from '@/core/slots'
 
@@ -47,7 +47,10 @@ export type PeriodicCheckRowDto = {
   osUpdate: { from: string; to: string; ok: boolean } | null
   /** 공개 서버 점검 줄(13-319 ④ · 리뷰 R-271)의 미완료 줄만 — 완료 창 표(자산 · 공인 IP · 열린 포트 · 판정 시각). 다른 업무 · 완료 줄은 null */
   publicServers: PublicServerTable | null
-  /** 보안시스템 정책 검토 줄(13-314 · 리뷰 R-266)의 미완료 줄만 — 완료 창 표에 미리 채울 대상 자산(자산번호 순). 다른 업무 · 완료 줄은 null */
+  /**
+   * 보안시스템 정책 검토 · 보호설비 점검 줄(13-314 · 13-317)의 미완료 줄만 — 완료 창 표에 미리 채울 대상 자산(자산번호 순). 다른 업무 · 완료 줄은 null.
+   * 빈 배열이면 "대상 없음"(이번 분기에 주기가 돌아온 설비 없음) — 완료 기록 버튼이 없고 기한 지남 · 대시보드 원에 세지 않는다
+   */
   items: CheckItem[] | null
   /** 보안시스템 정책 검토 완료 줄만 — 상태 뒤 "자산 n · 이상 있음 n"(남긴 `items` 에서 셈). 다른 업무 · 미완료는 null */
   itemCounts: { assets: number; issues: number } | null
@@ -149,11 +152,11 @@ function countsOf(task: CheckTask, v: unknown): CheckCounts[CountedCheck] | null
 }
 
 /** 대상 자산 줄을 채우는 업무(`ITEMIZED_CHECKS`)의 지금 대상 — 대상 없음으로 숨긴 업무는 읽지 않는다 */
-async function itemsOfTasks(tasks: readonly CheckTask[], none: ReadonlySet<string>): Promise<Map<CheckTask, CheckItem[]>> {
+async function itemsOfTasks(tasks: readonly CheckTask[], none: ReadonlySet<string>, today: string): Promise<Map<CheckTask, CheckItem[]>> {
   const out = new Map<CheckTask, CheckItem[]>()
   for (const t of ITEMIZED_CHECKS) {
     if (!tasks.includes(t) || none.has(t)) continue
-    const rows = await checkItemsOf(t, prisma as unknown as Prisma.TransactionClient)
+    const rows = await checkItemsOf(t, prisma as unknown as Prisma.TransactionClient, today)
     if (rows) out.set(t, rows)
   }
   return out
@@ -224,7 +227,7 @@ export async function listPeriodicChecks(ctx: Ctx, now: Date = new Date()): Prom
   const absent = await lastAbsentOf(tasks)
   const notes = await notesOf(ctx, tasks)
   const publicTable = tasks.includes('PUBLIC_SERVER_REVIEW') ? await publicServerTable() : null
-  const itemRows = await itemsOfTasks(tasks, none)
+  const itemRows = await itemsOfTasks(tasks, none, today)
   const locationTable = tasks.includes('INSTALL_LOCATION_REVIEW') && !(none as Set<string>).has('INSTALL_LOCATION_REVIEW')
     ? countsOf('INSTALL_LOCATION_REVIEW', await runCheckCounts('INSTALL_LOCATION_REVIEW', prisma as unknown as Prisma.TransactionClient)) as CheckCounts['INSTALL_LOCATION_REVIEW'] | null
     : null
@@ -248,8 +251,10 @@ export async function listPeriodicChecks(ctx: Ctx, now: Date = new Date()): Prom
     }
     const hit = mine.find((d) => d.period === target.period)
     const os = task === 'SERVER_OS_UPDATE' ? osRows.get(target.period) ?? null : null
+    // 주기가 돌아온 설비가 0대(13-317 ③) — 줄은 그리되 기한 지남으로 보지 않는다
+    const nothingDue = !hit && itemRows.get(task)?.length === 0
     return [{
-      task, cycle, period: target.period, periodLabel: periodLabel(target.period), deadline: target.deadline, overdue: target.overdue,
+      task, cycle, period: target.period, periodLabel: periodLabel(target.period), deadline: target.deadline, overdue: target.overdue && !nothingDue,
       done: hit ? { day: kstToday(hit.at), checker: name(hit.by), result: hit.result } : null,
       counts: hit ? countsOf(task, hit.counts) : null,
       note: notes.get(task) ?? null,
@@ -270,7 +275,8 @@ export async function listPeriodicChecks(ctx: Ctx, now: Date = new Date()): Prom
 export async function countOpenPeriodicChecks(ctx: Ctx, now: Date = new Date()): Promise<{ open: number; overdue: number }> {
   const { rows } = await listPeriodicChecks(ctx, now)
   const today = kstToday(now)
-  const due = rows.filter((r) => isCheckDue(r, today))
+  // "대상 없음"(주기가 돌아온 설비 0대, 13-317 ③)은 세지 않는다
+  const due = rows.filter((r) => !(r.items && r.items.length === 0) && isCheckDue(r, today))
   return { open: due.length, overdue: due.filter((r) => r.overdue).length }
 }
 
@@ -314,7 +320,9 @@ export async function createPeriodicCheck(
       if (!target || target.period !== input.period || done.some((d) => d.period === target.period)) throw new Conflict(common.reviewDone)
       const counts = await runCheckCounts(task, tx)
       // 대상 자산 줄을 같은 트랜잭션에서 다시 읽어 화면이 보낸 줄과 맞춘다 — 더해지거나 빠졌으면 거절(03-flows 26 "보안시스템 정책 검토 줄")
-      const want = itemized ? await checkItemsOf(task, tx) : null
+      const want = itemized ? await checkItemsOf(task, tx, today) : null
+      // 주기가 돌아온 설비가 0대면 기록할 것이 없다(13-317 ③ — 화면에도 버튼이 없다)
+      if (want && want.length === 0) throw new Conflict(common.checks.securityTable.changed)
       let items: (CheckItem & { result: CheckResult; memo: string | null })[] | null = null
       if (want) {
         const got = new Map((input.items ?? []).map((it) => [it.assetId, it]))
@@ -323,7 +331,11 @@ export async function createPeriodicCheck(
         }
         items = want.map((w) => {
           const it = got.get(w.assetId)!
-          return { ...w, result: it.result, memo: it.memo.trim() || null }
+          // 화면용 title(kindTitle)은 남기지 않는다 — 기록은 자산번호 · 이름 · 종류 · 결과 · 메모(02-data-model `items`)
+          return {
+            assetId: w.assetId, assetNo: w.assetNo, name: w.name, ...(w.kind ? { kind: w.kind } : {}),
+            result: it.result, memo: it.memo.trim() || null,
+          }
         })
       }
       // 서버 OS 업데이트(13-312 · 리뷰 R-264) — 그 달 적용 기록을 완료 기록과 함께 남긴다(없으면 null). 완료는 막지 않는다
@@ -335,6 +347,8 @@ export async function createPeriodicCheck(
           ...(items ? { items } : {}),
         },
       })
+      // 완료 뒤 같은 트랜잭션에서 잇는 일(04-architecture `checkDone`) — 보호설비의 마지막 점검일을 완료일로(13-317 ②)
+      if (items) await runCheckDone(task, tx, items, today)
       await writeChangeLog(tx, ctx, {
         entity: 'periodic_check', entityId: row.id, type: 'PERIODIC_CHECK',
         label: `${common.checks.task[task]} · ${periodLabel(target.period)}`, action: 'CREATE',

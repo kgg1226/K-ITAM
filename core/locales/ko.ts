@@ -59,6 +59,7 @@ export const common = {
       PUBLIC_SERVER_REVIEW: '공개 서버 점검',
       SECURITY_SYSTEM_REVIEW: '보안시스템 정책 검토',
       INSTALL_LOCATION_REVIEW: '설치 위치 현행화',
+      PROTECTIVE_EQUIPMENT_REVIEW: '보호설비 점검',
     },
     /** 업무 이름의 title — 확인 대상을 줄 글자로 늘어놓지 않는다(design-system v3.9, 13-274) */
     taskTitle: { OPS_ACCESS_REVIEW: '확인 대상 · AWS · GitHub · 서버 접속 · 최고 관리자' } as Partial<Record<string, string>>,
@@ -90,6 +91,10 @@ export const common = {
       memoLabel: (no: string) => `${no} 메모`, locked: '이상 있음 줄이 있어 결과가 이상 있음으로 정해집니다',
       memoRequired: (no: string) => `${no} — 이상 있음이면 메모를 적어 주십시오.`, changed: '그 사이 대상 자산이 바뀌었습니다. 창을 닫고 다시 여십시오.',
     },
+    /** 보호설비 점검 완료 창 표(13-317 · 리뷰 R-269, 기준 그림 protective-equipment-1222) — 보안시스템 정책 검토와 같은 표에 종류 열 */
+    protectiveTable: { caption: '보호설비', kind: '종류', cycleTitle: (cycle: string) => `점검 주기 ${cycle}` },
+    /** 대상 설비는 있으나 이번 분기에 주기가 돌아온 설비가 없을 때 상태 칸(무채색, 완료 기록 없음) */
+    nothingDue: '대상 없음',
     /** 설치 위치 현행화 완료 상태 뒤 한 줄 · 완료 창 표(13-316 · 리뷰 R-268, 기준 그림 system-location-1222) — 위치 미지정은 0 이 아니면 주황 */
     locationCounts: { locations: '위치', unassigned: '위치 미지정' },
     locationTable: { caption: '설치 위치별 대수(자동)', location: '설치 위치', zone: '보호구역', count: '대수', zoneTag: '보호구역', needsCheck: '확인 필요', unassigned: '위치 미지정' },
@@ -102,7 +107,7 @@ export const common = {
       result: { OK: '성공', FAIL: '실패' } as Record<string, string>,
     },
     /** 앱 안 업무의 줄 끝 링크 — 가는 화면 이름(screens "정기 점검" 업무(고정)) */
-    link: { LOG_REVIEW: '로그인 이력', MONTHLY_EXPORT: '내보내기', ASSET_AUDIT: '실사', PERMISSION_REVIEW: '권한 내보내기', NETWORK_MAP_REVIEW: '네트워크 구성도', REMOVABLE_MEDIA_REVIEW: '보조저장매체 목록', CARRY_REVIEW: '반출 자산 목록', ACCOUNT_REVIEW: '계정', OPS_ACCESS_REVIEW: '권한 내보내기', TRAINING_REVIEW: '임직원 목록', SOFTWARE_REVIEW: '소프트웨어 목록', KEY_ROLE_REVIEW: '임직원 목록', DR_TEST: '자산 목록', PUBLIC_SERVER_REVIEW: '자산 목록', SECURITY_SYSTEM_REVIEW: '자산 목록', INSTALL_LOCATION_REVIEW: '설치 위치' },
+    link: { LOG_REVIEW: '로그인 이력', MONTHLY_EXPORT: '내보내기', ASSET_AUDIT: '실사', PERMISSION_REVIEW: '권한 내보내기', NETWORK_MAP_REVIEW: '네트워크 구성도', REMOVABLE_MEDIA_REVIEW: '보조저장매체 목록', CARRY_REVIEW: '반출 자산 목록', ACCOUNT_REVIEW: '계정', OPS_ACCESS_REVIEW: '권한 내보내기', TRAINING_REVIEW: '임직원 목록', SOFTWARE_REVIEW: '소프트웨어 목록', KEY_ROLE_REVIEW: '임직원 목록', DR_TEST: '자산 목록', PUBLIC_SERVER_REVIEW: '자산 목록', SECURITY_SYSTEM_REVIEW: '자산 목록', INSTALL_LOCATION_REVIEW: '설치 위치', PROTECTIVE_EQUIPMENT_REVIEW: '자산 목록' },
     todayLabel: '정기 점검',
     todayOverdue: (n: number) => `기한 지남 ${n}`,
     todayOpen: '미완료',
@@ -112,7 +117,7 @@ export const common = {
     foldDone: (n: number) => `완료 ${n}건`,
     foldNoTarget: (n: number) => `대상 없음 ${n}건`,
     /** 대상 없음 사유 — 업무마다(core `TARGETED_CHECKS`, 04-architecture `checkTargets`) */
-    noTarget: { REMOVABLE_MEDIA_REVIEW: '보조저장매체 표시 분류 없음', KEY_ROLE_REVIEW: '주요 직무자 없음', DR_TEST: '핵심 자산 없음', PUBLIC_SERVER_REVIEW: '외부 공개 서버 없음', SECURITY_SYSTEM_REVIEW: '보안시스템 분류 자산 없음', INSTALL_LOCATION_REVIEW: '설치 위치 목록 없음' },
+    noTarget: { REMOVABLE_MEDIA_REVIEW: '보조저장매체 표시 분류 없음', KEY_ROLE_REVIEW: '주요 직무자 없음', DR_TEST: '핵심 자산 없음', PUBLIC_SERVER_REVIEW: '외부 공개 서버 없음', SECURITY_SYSTEM_REVIEW: '보안시스템 분류 자산 없음', INSTALL_LOCATION_REVIEW: '설치 위치 목록 없음', PROTECTIVE_EQUIPMENT_REVIEW: '보호설비 없음' },
     /** 대상이 이번 기간 안에 생긴 업무의 사유(13-346 ③) */
     noTargetNext: '다음 기간부터',
   },
@@ -156,6 +161,7 @@ export const common = {
       'cloud-map': '클라우드 구성도',
       'security-systems': '보안시스템',
       'location-review': '설치 위치 현행화',
+      'protective-equipment': '보호설비',
     } as Record<string, string>,
     /** 체크박스의 title — 그 기능이 무엇을 하는지 한 줄 */
     desc: {
@@ -171,6 +177,7 @@ export const common = {
       'public-servers': '클라우드 서버의 외부 공개 자동 판정 · 클라우드 밖 공개 후보 · 분기 공개 서버 점검 줄',
       'security-systems': '분류 화면 보안시스템 표시 · 분기 보안시스템 정책 검토 줄',
       'location-review': '연 1회 설치 위치 현행화 줄(위치별 대수 자동)',
+      'protective-equipment': '분기 보호설비 점검 줄(주기가 돌아온 설비만) · 자산 상세 점검 기한 지남 표시',
       'cloud-map': 'AWS 읽기 연결로 VPC · 서브넷 · 서버 배치를 매일 읽어 네트워크 구성도 클라우드 탭에 그림 · 처음 설치 때 꺼짐',
     } as Record<string, string>,
     /** 보관 기간 정리 작업이 있는 기능 — 확인 창 안내 줄의 title(13-345 ②) */

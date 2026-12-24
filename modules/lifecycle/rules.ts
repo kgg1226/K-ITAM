@@ -764,3 +764,63 @@ export function latestTest<T extends { testedOn: string }>(tests: readonly T[]):
   for (const t of tests) if (best === null || t.testedOn >= best.testedOn) best = t
   return best
 }
+
+// ── 보호설비 점검 주기(03-flows 26 "보호설비 점검 줄", 03-decisions 13-317 · 리뷰 R-269) ──
+
+/** 속성 열쇠 — 기본 속성 템플릿 "보호설비"(03-flows 23) */
+export const EQUIP_KIND_KEY = 'equip_kind'
+export const INSPECT_CYCLE_KEY = 'inspect_cycle'
+export const LAST_INSPECTED_KEY = 'last_inspected'
+
+/** 점검 주기 값(템플릿 선택지) → 개월 */
+const CYCLE_MONTHS: Readonly<Record<string, number>> = { '분기': 3, '반기': 6, '연 1회': 12 }
+
+/** 점검 주기 값이 아는 것인가 */
+export const inspectCycleMonths = (cycle: unknown): number | null =>
+  typeof cycle === 'string' && cycle in CYCLE_MONTHS ? CYCLE_MONTHS[cycle]! : null
+
+const ymd = (y: number, m: number, d: number) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+
+/** 'YYYY-MM-DD' 에서 n개월 뒤의 같은 날 — 그 달에 없는 날이면 그 달 마지막 날(1/31 + 1개월 = 2/28) */
+export function shiftDayMonths(day: string, months: number): string {
+  const [y, m, d] = day.split('-').map(Number) as [number, number, number]
+  const idx = y * 12 + (m - 1) + months
+  const ny = Math.floor(idx / 12)
+  const nm = idx % 12
+  const last = new Date(Date.UTC(ny, nm + 1, 0)).getUTCDate()
+  return ymd(ny, nm + 1, Math.min(d, last))
+}
+
+/** 다음 점검일 — 마지막 점검일 + 주기. 마지막 점검일이 날짜가 아니거나 주기를 모르면 null */
+export function nextInspectDay(last: unknown, cycle: unknown): string | null {
+  const months = inspectCycleMonths(cycle)
+  if (months === null || typeof last !== 'string' || !DAY_RE.test(last) || !isRealDay(last)) return null
+  return shiftDayMonths(last, months)
+}
+
+/** 오늘이 속한 분기의 마지막 날 */
+export function quarterEndOf(today: string): string {
+  const y = Number(today.slice(0, 4))
+  const q = Math.ceil(Number(today.slice(5, 7)) / 3)
+  return ymd(y, q * 3, new Date(Date.UTC(y, q * 3, 0)).getUTCDate())
+}
+
+/**
+ * 이번 분기에 점검 주기가 돌아온 설비인가 — 주기를 모르면 아님, 마지막 점검일이 비었으면 돌아옴,
+ * 다음 점검일이 오늘이 속한 분기의 마지막 날 이하이면 돌아옴
+ */
+export function isInspectDue(attrs: Record<string, unknown> | null | undefined, today: string): boolean {
+  const a = attrs ?? {}
+  if (inspectCycleMonths(a[INSPECT_CYCLE_KEY]) === null) return false
+  const next = nextInspectDay(a[LAST_INSPECTED_KEY], a[INSPECT_CYCLE_KEY])
+  return next === null || next <= quarterEndOf(today)
+}
+
+/** 자산 상세 "n일 지남"(03-flows 26) — 오늘이 다음 점검일을 넘은 날수. 넘지 않았거나 마지막 점검일 · 주기가 없으면 null */
+export function inspectOverdueDays(attrs: Record<string, unknown> | null | undefined, today: string): number | null {
+  const a = attrs ?? {}
+  const next = nextInspectDay(a[LAST_INSPECTED_KEY], a[INSPECT_CYCLE_KEY])
+  if (next === null) return null
+  const n = daysBetween(next, today)
+  return n > 0 ? n : null
+}

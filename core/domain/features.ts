@@ -61,6 +61,8 @@ export const FEATURES = [
   { id: 'security-systems', group: 'AUDIT', uses: [], pages: [], apis: [] },
   // 설치 위치 현행화(13-316 · 리뷰 R-268) — 정기 점검 연 1회 줄만. 설치 위치 목록 · 필터는 기본(13-339 · focus-survey)
   { id: 'location-review', group: 'AUDIT', uses: [], pages: [], apis: [] },
+  // 보호설비(13-317 · 리뷰 R-269) — 분기 보호설비 점검 줄 · 자산 상세 "n일 지남" 태그. 기본 속성 템플릿 "보호설비" 는 늘 있다. 주소가 따로 없다
+  { id: 'protective-equipment', group: 'AUDIT', uses: [], pages: [], apis: [] },
 ] as const satisfies readonly Def[]
 
 export type FeatureId = (typeof FEATURES)[number]['id']
