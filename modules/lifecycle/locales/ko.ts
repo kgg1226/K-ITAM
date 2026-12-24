@@ -412,6 +412,8 @@ export const ko = {
     /** title — 약한 값을 " · " 로 잇는다. "암호화 WEP · 관리자 비밀번호 기본값" */
     why: { wifi_encryption: (v: string) => `암호화 ${v}`, admin_pw: (v: string) => `관리자 비밀번호 ${v}` } as Record<string, (v: string) => string>,
   },
+  /** 인터넷 접속 통제 대상 PC(03-flows 26 · 13-322 · 리뷰 R-274, 기준 그림 internet-control-1222) — 목록 · 상세 태그, "표시" 칸 값 */
+  internet: { tag: '인터넷 통제', filter: '인터넷 통제' },
   location: {
     title: '설치 위치',
     add: '위치 추가',

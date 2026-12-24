@@ -57,6 +57,8 @@ export const slot: Slot = {
     // 업무환경 보안 점검(03-flows 26 · 13-321 · 리뷰 R-273) — 공용 기기 대수 · 공용 PC 보안 상태. 기능 `workplace-check`
     WIRELESS_REVIEW: async () => (await import('./hooks')).wirelessCounts,
     WORKPLACE_REVIEW: async () => (await import('./hooks')).workplaceCounts,
+    // 인터넷 접속 통제 확인(03-flows 26 · 13-322 · 리뷰 R-274) — 대상자 · 대상 단말 · 단말 없는 대상자 수. 기능 `internet-control`
+    INTERNET_CONTROL_REVIEW: async () => (await import('./hooks')).internetControlCounts,
   },
   checkTargets: {
     DR_TEST: async () => {
@@ -87,12 +89,23 @@ export const slot: Slot = {
       const { countWirelessClasses } = await import('./service')
       return async () => (await countWirelessClasses()) > 0
     },
+    // 인터넷 접속 통제 확인(13-322 · 리뷰 R-274) — 기준이 켜졌고 대상자가 한 명이라도 있는가. 단말 0대여도 줄은 남는다
+    INTERNET_CONTROL_REVIEW: async () => {
+      const { countInternetControlTargets } = await import('./service')
+      return async () => (await countInternetControlTargets()) > 0
+    },
   },
   // 완료 창에 미리 채울 대상 자산 줄(04-architecture `checkItems`, 13-314 · 리뷰 R-266)
   checkItems: {
     SECURITY_SYSTEM_REVIEW: async () => (await import('./hooks')).securitySystemItems,
     // 이번 분기에 점검 주기가 돌아온 보호설비(13-317 · 리뷰 R-269)
     PROTECTIVE_EQUIPMENT_REVIEW: async () => (await import('./hooks')).protectiveItems,
+    // 인터넷 통제 대상 단말(13-322 · 리뷰 R-274)
+    INTERNET_CONTROL_REVIEW: async () => (await import('./hooks')).internetControlItems,
+  },
+  // 완료 창에 펼칠 사람 줄(04-architecture `checkPeople`, 13-358) — 배정된 PC 가 없는 인터넷 통제 대상자
+  checkPeople: {
+    INTERNET_CONTROL_REVIEW: async () => (await import('./hooks')).internetControlPeople,
   },
   // 정기 점검 완료와 같은 트랜잭션에서 잇는 일(04-architecture `checkDone`) — 보호설비의 마지막 점검일 갱신(13-317 ②)
   checkDone: {

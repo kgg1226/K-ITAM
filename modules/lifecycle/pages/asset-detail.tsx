@@ -131,6 +131,8 @@ export default async function AssetDetailPage(props: {
             )}
             {/* 약한 설정(03-flows 26 · 13-320 ① · R-272) — 목록 행과 같은 주황 태그 하나, title 에 약한 값 */}
             {a.weakTitle && <span className="tag tag--late" title={a.weakTitle}>{ko.wireless.tag}</span>}
+            {/* 인터넷 통제(03-flows 26 · R-274) — 목록 행과 같은 태그 */}
+            {a.internetTag && <span className={`tag${a.internetTag.issue ? ' tag--late' : ''}`} title={a.internetTag.title}>{ko.internet.tag}</span>}
             {/* 시안의 "번호 수정" — 제목은 자산번호 글자 그대로 두고(읽기 · 찾기) 아래 줄 끝에 둔다 */}
             {canWrite && <Link className="btn btn--sm asset-page__head-link" href={`${editHref}#assetNo`}>{ko.editAssetNo}</Link>}
           </>

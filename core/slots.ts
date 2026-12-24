@@ -141,6 +141,11 @@ export type Slot = {
    * `periodic_check` 한 줄을 만든 뒤 같은 `tx` 로 부른다. 값은 **지연 로더**. 한 업무에 한 모듈까지.
    */
   checkDone?: Partial<Record<DoneCheck, () => Promise<CheckDoneHook>>>
+  /**
+   * **정기 점검 완료 창에 펼칠 사람 줄**(04-architecture `checkPeople`, 03-decisions 13-358 · 리뷰 R-274). 화면용이라 기록에 남기지 않는다.
+   * 값은 **지연 로더**. 한 업무에 한 모듈까지.
+   */
+  checkPeople?: Partial<Record<PeopleCheck, () => Promise<CheckPeopleLoader>>>
 }
 
 /** 상태 뒤에 건수를 붙이는 정기 점검 업무 — **core 가 정한 이름만**(13-290 ④). 늘릴 때 여기 · 04-architecture · locales `checks.notes` 에 먼저 적는다 */
@@ -155,27 +160,36 @@ export type CheckNotes = {
 export type CheckNoteProbe = (ctx: Ctx) => Promise<CheckNotes[NotedCheck] | null>
 
 /** 대상이 없으면 줄을 숨기는 정기 점검 업무 — **core 가 정한 이름만**(13-326 ①). 늘릴 때 여기 · 04-architecture · locales `checks.noTarget` 에 먼저 적는다 */
-export const TARGETED_CHECKS = ['REMOVABLE_MEDIA_REVIEW', 'KEY_ROLE_REVIEW', 'DR_TEST', 'PUBLIC_SERVER_REVIEW', 'SECURITY_SYSTEM_REVIEW', 'INSTALL_LOCATION_REVIEW', 'PROTECTIVE_EQUIPMENT_REVIEW', 'WIRELESS_REVIEW'] as const
+export const TARGETED_CHECKS = ['REMOVABLE_MEDIA_REVIEW', 'KEY_ROLE_REVIEW', 'DR_TEST', 'PUBLIC_SERVER_REVIEW', 'SECURITY_SYSTEM_REVIEW', 'INSTALL_LOCATION_REVIEW', 'PROTECTIVE_EQUIPMENT_REVIEW', 'WIRELESS_REVIEW', 'INTERNET_CONTROL_REVIEW'] as const
 export type TargetedCheck = (typeof TARGETED_CHECKS)[number]
 
 /** 대상이 있는가 — 있고 없음만 돌려준다(건수 · 이름은 싣지 않는다) */
 export type CheckTargetProbe = () => Promise<boolean>
 
 /** 완료 창에 대상 자산 줄을 미리 채우고 자산마다의 결과를 남기는 정기 점검 업무(04-architecture `checkItems`, 13-314 · 리뷰 R-266) */
-export const ITEMIZED_CHECKS = ['SECURITY_SYSTEM_REVIEW', 'PROTECTIVE_EQUIPMENT_REVIEW'] as const
+export const ITEMIZED_CHECKS = ['SECURITY_SYSTEM_REVIEW', 'PROTECTIVE_EQUIPMENT_REVIEW', 'INTERNET_CONTROL_REVIEW'] as const
 export type ItemizedCheck = (typeof ITEMIZED_CHECKS)[number]
 
 /**
- * 대상 자산 한 줄 — 자산번호 · 이름은 그 시점 값. `kind` · `kindTitle` 은 완료 창 종류 칸과 그 title(보호설비 점검만, 13-317 · 리뷰 R-269).
+ * 대상 자산 한 줄 — 자산번호 · 이름은 그 시점 값. `kind` · `kindTitle` 은 완료 창 종류 칸과 그 title(보호설비 점검의 종류 · 인터넷 접속 통제 확인의 대상 이유, 13-317 · 13-322).
+ * `user` 는 완료 창 사용자 칸(인터넷 접속 통제 확인만, 13-322 · 리뷰 R-274) — 화면용이라 기록에 남기지 않는다.
  * 줄이 0개면 화면이 "대상 없음" 으로 두고 완료 기록을 받지 않는다(03-flows 26 "보호설비 점검 줄")
  */
-export type CheckItem = { assetId: string; assetNo: string; name: string; kind?: string; kindTitle?: string }
+export type CheckItem = { assetId: string; assetNo: string; name: string; kind?: string; kindTitle?: string; user?: string }
 
 /**
  * 대상 자산 줄 읽기 — **받은 `tx` 로만 읽는다**(저장 때 같은 트랜잭션에서 다시 읽는다). `today` 는 한국 날짜(주기가 돌아온 설비를 가르는 기준).
  * 권한 판정은 정기 점검이 먼저 한다(최고 관리자)
  */
 export type CheckItemLoader = (tx: Prisma.TransactionClient, today: string) => Promise<CheckItem[]>
+
+/** 완료 창에 사람 줄을 펼치는 정기 점검 업무(04-architecture `checkPeople`, 13-358) — **core 가 정한 이름만**. 늘릴 때 여기와 04-architecture 에 먼저 적는다 */
+export const PEOPLE_CHECKS = ['INTERNET_CONTROL_REVIEW'] as const
+export type PeopleCheck = (typeof PEOPLE_CHECKS)[number]
+/** 펼침 목록 한 줄 — 이름 · 조직은 그 시점 값, `reason` 은 대상 이유 글(회색 태그). 조직 순 → 이름 순으로 돌려준다 */
+export type CheckPerson = { personId: string; name: string; org: string | null; reason: string }
+/** 사람 줄 읽기 — **받은 `tx` 로만 읽는다**. 권한 판정은 정기 점검이 먼저 한다(최고 관리자) */
+export type CheckPeopleLoader = (tx: Prisma.TransactionClient) => Promise<CheckPerson[]>
 
 /** 완료 기록과 같은 트랜잭션에서 모듈이 잇는 일이 있는 업무(04-architecture `checkDone`) — **core 가 정한 이름만**. 늘릴 때 여기와 04-architecture 에 먼저 적는다 */
 export const DONE_CHECKS = ['PROTECTIVE_EQUIPMENT_REVIEW'] as const
@@ -185,7 +199,7 @@ export type DoneCheck = (typeof DONE_CHECKS)[number]
 export type CheckDoneHook = (tx: Prisma.TransactionClient, items: readonly CheckItem[], day: string) => Promise<void>
 
 /** 완료 때 건수를 남기는 정기 점검 업무 — **core 가 정한 이름만**(13-259 "이 줄만"). 늘릴 때 여기와 04-architecture 에 먼저 적는다 */
-export const COUNTED_CHECKS = ['ACCOUNT_REVIEW', 'TRAINING_REVIEW', 'SOFTWARE_REVIEW', 'KEY_ROLE_REVIEW', 'DR_TEST', 'PUBLIC_SERVER_REVIEW', 'INSTALL_LOCATION_REVIEW', 'WIRELESS_REVIEW', 'WORKPLACE_REVIEW'] as const
+export const COUNTED_CHECKS = ['ACCOUNT_REVIEW', 'TRAINING_REVIEW', 'SOFTWARE_REVIEW', 'KEY_ROLE_REVIEW', 'DR_TEST', 'PUBLIC_SERVER_REVIEW', 'INSTALL_LOCATION_REVIEW', 'WIRELESS_REVIEW', 'WORKPLACE_REVIEW', 'INTERNET_CONTROL_REVIEW'] as const
 export type CountedCheck = (typeof COUNTED_CHECKS)[number]
 
 /** 업무마다 남기는 건수의 모양(02-data-model `periodic_check.counts`) */
@@ -207,6 +221,8 @@ export type CheckCounts = {
   WIRELESS_REVIEW: { aps: number; weak: number; workAps: number; workWeak: number; guestAps: number; guestWeak: number }
   /** 업무환경 보안 점검(13-321 · 리뷰 R-273) — 그 시점 공용 기기(폐기 제외) 대수와 공용 PC 의 보안 상태. PC 관리 프로그램 연동이 없으면 뒤 둘은 null */
   WORKPLACE_REVIEW: { devices: number; pcs: number; printers: number; others: number; uncollected: number | null; noncompliant: number | null }
+  /** 인터넷 접속 통제 확인(13-322 · 리뷰 R-274) — 그 시점 대상자 수 · 대상 단말(PC) 수 · 배정된 PC 가 없는 대상자 수. 완료 창 자동 입력 줄도 같은 값을 미리 그린다 */
+  INTERNET_CONTROL_REVIEW: { people: number; devices: number; noDevice: number }
 }
 
 /** 건수 세기 — **받은 `tx` 로만 읽는다**(`tests/arch/hooks.test.ts`). 권한 판정은 정기 점검이 먼저 한다(최고 관리자) */
@@ -828,6 +844,24 @@ export async function checkItemsFrom(
   })
   if (loaders.length !== 1) throw new Error(`정기 점검 ${task} 의 대상 자산을 읽는 모듈이 ${loaders.length}개다 — 하나여야 한다`)
   return (await loaders[0]!())(tx, today)
+}
+
+/** 정기 점검 완료 창에 펼칠 사람 줄(04-architecture `checkPeople`, 13-358). 그 업무가 아니거나 건 모듈이 없으면 빈 목록, 둘 이상이면 막는다 */
+export async function checkPeopleOf(task: string, tx: Prisma.TransactionClient): Promise<CheckPerson[]> {
+  return checkPeopleFrom(slots, task, tx)
+}
+
+/** `checkPeopleOf` 의 몸통 — 등록을 받아 시험이 가짜 등록으로도 돌린다 */
+export async function checkPeopleFrom(
+  all: readonly Pick<Slot, 'id' | 'checkPeople'>[], task: string, tx: Prisma.TransactionClient,
+): Promise<CheckPerson[]> {
+  if (!(PEOPLE_CHECKS as readonly string[]).includes(task)) return []
+  const loaders = all.flatMap((s) => {
+    const load = s.checkPeople?.[task as PeopleCheck]
+    return load ? [load] : []
+  })
+  if (loaders.length > 1) throw new Error(`정기 점검 ${task} 의 사람 줄을 읽는 모듈이 ${loaders.length}개다 — 하나까지다`)
+  return loaders[0] ? (await loaders[0]())(tx) : []
 }
 
 /**

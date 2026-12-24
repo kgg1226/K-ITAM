@@ -20,9 +20,16 @@ const RESULTS: CheckResult[] = ['OK', 'ISSUE']
 export type AutoCell = { parts: { text: string; warn?: boolean; href?: string; newTab?: boolean }[]; sep?: string; mono?: boolean }
 
 /** 자산마다 결과를 받는 표의 한 줄(03-flows 26 "보안시스템 정책 검토 줄" · "보호설비 점검 줄") — `kind` · `kindTitle` 은 종류 칸과 그 title(13-317 · 리뷰 R-269) */
-export type ItemRow = { assetId: string; assetNo: string; name: string; kind?: string; kindTitle?: string }
+// `user` 는 인터넷 접속 통제 확인(03-flows 26 · R-274)의 사용자 칸 — 화면에만 보이고 기록에 남지 않는다
+export type ItemRow = { assetId: string; assetNo: string; name: string; kind?: string; kindTitle?: string; user?: string }
 
 type ItemState = { result: CheckResult; memo: string }
+
+/**
+ * 뒤 조각 숫자를 누르면 값 줄 바로 아래 펼칠 사람 목록 — 인터넷 접속 통제 확인의 "단말 없음 k명"(03-flows 26, 13-358).
+ * 줄이 없으면 숫자는 누를 수 없는 일반 글자. 이름은 임직원 상세 새 탭
+ */
+export type AutoPeople = { caption: string; head: [string, string, string]; rows: { key: string; name: string; href: string; org: string; reason: string }[] }
 
 export function CheckRecord({ label, buttonClass, title, today, me, url, body, resultWords, autoWords, autoLine, autoText, fileLink, autoTable, itemTable, reviewer }: {
   /** 창을 여는 버튼의 글 */
@@ -44,7 +51,7 @@ export function CheckRecord({ label, buttonClass, title, today, me, url, body, r
    * 자동 입력 줄 아래의 읽기 전용 한 줄 — 서버 OS 업데이트(03-flows 26, 13-312 · 리뷰 R-264)의 "적용 결과(자동) 이전 판 → 새 판 · 성공".
    * 값은 고정폭. `warn` 이면 값이 주황 — "적용 기록 없음" 만(13-312 ②)
    */
-  autoLine?: { label: string; value: string; warn?: boolean }
+  autoLine?: { label?: string; value: string; warn?: boolean; tail?: { label: string; value: string; warn: boolean; people?: AutoPeople } }
   /** 자동 입력 줄 아래의 읽기 전용 글 한 줄(고정폭 아님) — 직무 분리 보완 검토(13-318 · 리뷰 R-270)의 "최고 관리자 n명 · 2026년 하반기" */
   autoText?: string
   /** 자동 입력 줄 아래의 내려받기 링크 한 줄 — 주요 직무자 재검토(03-flows 26, 13-301 · 리뷰 R-255)의 "주요 직무자 명단 내려받기" */
@@ -58,7 +65,7 @@ export function CheckRecord({ label, buttonClass, title, today, me, url, body, r
    * 자동 입력 줄 아래 자산마다 결과를 받는 표 — 보안시스템 정책 검토(03-flows 26, 13-314 · 리뷰 R-266). 줄마다 이상 유무 · 메모(이상 있음이면 필수),
    * 한 줄이라도 이상 있음이면 위 결과가 이상 있음으로 잠긴다. 저장 때 `items` 로 함께 보낸다
    */
-  itemTable?: { rows: ItemRow[]; caption?: string }
+  itemTable?: { rows: ItemRow[]; caption?: string; nameHead?: string; kindHead?: string }
   /**
    * 결과 위 검토자 선택 칸 — 직무 분리 보완 검토(03-flows 26, 13-318 ② · 리뷰 R-270). 재직 · 휴직 임직원 "이름 · 소속", 필수.
    * `me` 는 기록하는 본인이라 고를 수 없다(사유는 title). `value` 는 미리 선택할 사람. 저장 때 `reviewerId` 로 보낸다
@@ -74,10 +81,13 @@ export function CheckRecord({ label, buttonClass, title, today, me, url, body, r
   const [error, setError] = useState('')
   const [items, setItems] = useState<Record<string, ItemState>>({})
   const [reviewerId, setReviewerId] = useState(reviewer?.value ?? '')
+  const [peopleOpen, setPeopleOpen] = useState(false)
+  const people = autoLine?.tail?.people && autoLine.tail.people.rows.length > 0 ? autoLine.tail.people : null
   const itemOf = (assetId: string): ItemState => items[assetId] ?? { result: 'OK', memo: '' }
   const locked = !!itemTable && itemTable.rows.some((r) => itemOf(r.assetId).result === 'ISSUE')
   // 종류 열 — 보호설비 점검(13-317 · 리뷰 R-269)처럼 줄에 종류가 있을 때만
   const withKind = !!itemTable && itemTable.rows.some((r) => r.kind !== undefined)
+  const withUser = !!itemTable && itemTable.rows.some((r) => r.user !== undefined)
   const shown: CheckResult = locked ? 'ISSUE' : result
   const setItem = (assetId: string, v: Partial<ItemState>) => {
     setItems((cur) => ({ ...cur, [assetId]: { ...(cur[assetId] ?? { result: 'OK', memo: '' }), ...v } }))
@@ -85,7 +95,7 @@ export function CheckRecord({ label, buttonClass, title, today, me, url, body, r
   }
 
   function open() {
-    setResult('OK'); setMemo(''); setError(''); setItems({}); setReviewerId(reviewer?.value ?? '')
+    setResult('OK'); setMemo(''); setError(''); setItems({}); setReviewerId(reviewer?.value ?? ''); setPeopleOpen(false)
     ref.current?.showModal()
   }
 
@@ -128,9 +138,36 @@ export function CheckRecord({ label, buttonClass, title, today, me, url, body, r
         <p className="log-review__auto">{(autoWords ?? common.reviewAuto)(showDate(today), me)}</p>
         {autoLine && (
           <p className="log-review__auto log-review__auto-line">
-            {autoLine.label}{' '}
+            {autoLine.label && <>{autoLine.label}{' '}</>}
             <span className={autoLine.warn ? 'log-review__auto-val is-warn' : 'log-review__auto-val'}>{autoLine.value}</span>
+            {/* 뒤 조각만 주황 — 인터넷 접속 통제 확인의 " · 단말 없음 k명" 에서 k 만(03-flows 26 · R-274) */}
+            {autoLine.tail && <> · {autoLine.tail.label}{' '}{people
+              // 숫자 자체가 펼침 조작(13-358 ①) — 밑줄 · ▸/▾ · aria-expanded, 처음엔 접힘
+              ? (
+                <button
+                  type="button" className={autoLine.tail.warn ? 'log-review__auto-toggle is-warn' : 'log-review__auto-toggle'}
+                  aria-expanded={peopleOpen} aria-controls={`${id}-people`} onClick={() => setPeopleOpen((v) => !v)}
+                >{autoLine.tail.value}<span aria-hidden="true" className="log-review__auto-caret">{peopleOpen ? '▾' : '▸'}</span></button>
+              )
+              : <span className={autoLine.tail.warn ? 'log-review__auto-val is-warn' : 'log-review__auto-val'}>{autoLine.tail.value}</span>}</>}
           </p>
+        )}
+        {people && (
+          <div id={`${id}-people`} hidden={!peopleOpen} className="log-review__auto-table log-review__people" tabIndex={0} role="region" aria-labelledby={`${id}-people-cap`}>
+            <table>
+              <caption id={`${id}-people-cap`} className="sr-only">{people.caption}</caption>
+              <thead><tr>{people.head.map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
+              <tbody>
+                {people.rows.map((r) => (
+                  <tr key={r.key}>
+                    <td><a href={r.href} target="_blank" rel="noopener">{r.name}</a></td>
+                    <td>{r.org}</td>
+                    <td><span className="tag">{r.reason}</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
         {autoText && <p className="log-review__auto log-review__auto-line">{autoText}</p>}
         {fileLink && (
@@ -170,8 +207,9 @@ export function CheckRecord({ label, buttonClass, title, today, me, url, body, r
                 <thead>
                   <tr>
                     <th scope="col">{common.checks.securityTable.assetNo}</th>
-                    <th scope="col">{common.checks.securityTable.name}</th>
-                    {withKind && <th scope="col">{common.checks.protectiveTable.kind}</th>}
+                    <th scope="col">{itemTable.nameHead ?? common.checks.securityTable.name}</th>
+                    {withUser && <th scope="col">{common.checks.internetTable.user}</th>}
+                    {withKind && <th scope="col">{itemTable.kindHead ?? common.checks.protectiveTable.kind}</th>}
                     <th scope="col">{common.checks.securityTable.result}</th>
                     <th scope="col">{common.checks.securityTable.memo}</th>
                   </tr>
@@ -183,6 +221,7 @@ export function CheckRecord({ label, buttonClass, title, today, me, url, body, r
                       <tr key={r.assetId} data-asset={r.assetNo}>
                         <td className="mono">{r.assetNo}</td>
                         <td>{r.name}</td>
+                        {withUser && <td>{r.user ?? '—'}</td>}
                         {withKind && <td title={r.kindTitle}>{r.kind ?? '—'}</td>}
                         <td>
                           <div className="log-review__seg log-review__seg--sm" role="radiogroup" aria-label={`${r.assetNo} ${common.checks.securityTable.result}`}>

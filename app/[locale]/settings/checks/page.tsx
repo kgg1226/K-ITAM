@@ -16,7 +16,7 @@ import { PageHead } from '@/core/ui/page-head'
 import { CheckRecord } from '@/core/ui/check-dialog'
 import { CHANGE_WORKS, SEG_KINDS, halfDays, type SegKind } from '@/core/domain/segregation'
 import { showDate } from '@/core/ui/date'
-import { SHARED_HOLDER, accountListHref, assetListHref, locationsHref, peopleHref, softwareListHref } from '@/core/ui/links'
+import { SHARED_HOLDER, accountListHref, assetListHref, locationsHref, peopleHref, personHref, softwareListHref } from '@/core/ui/links'
 import { isWidePort, portsText } from '@/core/domain/cloud/exposure'
 import { publicText } from '@/core/locales/ko'
 
@@ -49,6 +49,8 @@ const hrefOf = (locale: string, task: CheckTask): string | null =>
     : task === 'DR_TEST' ? assetListHref(locale, { recovery: 'core' })
     // 공개 서버 점검(13-319 ④ · 리뷰 R-271) — 자산 목록 "표시: 외부 공개"
     : task === 'PUBLIC_SERVER_REVIEW' ? assetListHref(locale, { mark: 'public' })
+    // 인터넷 접속 통제 확인(13-322 · 리뷰 R-274) — 자산 목록 "표시: 인터넷 통제"
+    : task === 'INTERNET_CONTROL_REVIEW' ? assetListHref(locale, { mark: 'internet' })
     // 보안시스템 정책 검토(13-314 · 리뷰 R-266) — 자산 목록(분류 필터로 거른다)
     : task === 'SECURITY_SYSTEM_REVIEW' || task === 'PROTECTIVE_EQUIPMENT_REVIEW' ? assetListHref(locale)
     // 설치 위치 현행화(13-316 · 리뷰 R-268) — 설정 "설치 위치"
@@ -110,6 +112,15 @@ function Counts({ c }: { c: NonNullable<PeriodicCheckRowDto['counts']> }) {
       </span>
     )
   }
+  if ('noDevice' in c) {
+    // 인터넷 접속 통제 확인(03-flows 26 · R-274) — "단말 n · 단말 없음 k", 뒤 숫자가 0 이 아니면 주황
+    const w = t.internetCounts
+    return (
+      <span className="checks__counts num">
+        {w.devices} {c.devices} · {w.noDevice} <span className={c.noDevice > 0 ? 'checks__counts-warn' : undefined}>{c.noDevice}</span>
+      </span>
+    )
+  }
   if ('people' in c) {
     const w = t.keyRoleCounts
     return (
@@ -162,7 +173,8 @@ function State({ r }: { r: PeriodicCheckRowDto }) {
 function StateText({ r }: { r: PeriodicCheckRowDto }) {
   if (r.done) {
     // 보안시스템 정책 검토(13-314 · 리뷰 R-266) — "자산 n · 이상 있음 n", 뒤 숫자가 0 이 아니면 주황
-    const ic = r.itemCounts
+    // 인터넷 접속 통제 확인(R-274)은 건수 줄 "단말 n · 단말 없음 k" 하나만(03-flows 26 "완료 줄")
+    const ic = r.task === 'INTERNET_CONTROL_REVIEW' ? null : r.itemCounts
     return (
       <>
         {t.done(showDate(r.done.day), r.done.checker)}{r.counts && <Counts c={r.counts} />}
@@ -188,6 +200,23 @@ function osLine(r: PeriodicCheckRowDto) {
   return os
     ? { label: t.osUpdate.autoLabel, value: `${os.from} → ${os.to} · ${t.osUpdate.result[os.ok ? 'OK' : 'FAIL']}` }
     : { label: t.osUpdate.autoLabel, value: t.osUpdate.missing, warn: true }
+}
+
+/**
+ * 인터넷 접속 통제 확인 완료 창의 자동 줄(03-flows 26 · R-274) — "대상 n명 · 단말 m대 · 단말 없음 k명". k ≥ 1 이면 k 만 주황이고 누르면 그 인원 목록이 펼쳐진다,
+ * k = 0 이면 무채색 · 누를 수 없음(13-358 ③)
+ */
+function internetLine(r: PeriodicCheckRowDto, locale: string) {
+  const c = r.internetLine
+  if (!c) return undefined
+  const w = t.internetLine
+  const people = c.noDevice > 0 && c.missing.length > 0
+    ? {
+      caption: w.peopleCaption, head: w.peopleHead,
+      rows: c.missing.map((p) => ({ key: p.personId, name: p.name, href: personHref(locale, p.personId), org: p.org ?? w.noOrg, reason: p.reason })),
+    }
+    : undefined
+  return { value: w.head(c.people, c.devices), tail: { label: w.noDevice, value: w.people(c.noDevice), warn: c.noDevice > 0, ...(people ? { people } : {}) } }
 }
 
 /** 완료 창의 자동 표 — 공개 서버 점검 줄만(03-flows 26 "공개 서버 점검 줄"). 관리 · DB 포트 칸만 주황 */
@@ -343,7 +372,7 @@ function Row({ r, locale, today, me }: { r: PeriodicCheckRowDto; locale: string;
             title={t.dialogTitle(name, r.periodLabel)} today={today} me={me}
             url={r.task === 'LOG_REVIEW' ? '/api/ip-guard/log-review' : '/api/settings/checks'}
             body={r.task === 'LOG_REVIEW' ? undefined : { task: r.task, period: r.period }}
-            autoLine={osLine(r)}
+            autoLine={osLine(r) ?? internetLine(r, locale)}
             autoText={r.segregation?.line}
             autoTable={publicTable(r) ?? locationTable(r, locale) ?? wirelessTable(r, locale) ?? workplaceTable(r, locale) ?? segTable(r, locale)}
             resultWords={r.task === 'WORKPLACE_REVIEW' ? t.workplaceResult : undefined}
@@ -351,7 +380,11 @@ function Row({ r, locale, today, me }: { r: PeriodicCheckRowDto; locale: string;
               options: r.segregation.reviewers.map((p) => ({ id: p.id, label: p.org ? `${p.name} · ${p.org}` : p.name })),
               value: r.segregation.reviewer, me: r.segregation.me,
             } : undefined}
-            itemTable={r.items ? { rows: r.items, ...(r.task === 'PROTECTIVE_EQUIPMENT_REVIEW' ? { caption: t.protectiveTable.caption } : {}) } : undefined}
+            itemTable={r.items ? {
+              rows: r.items,
+              ...(r.task === 'PROTECTIVE_EQUIPMENT_REVIEW' ? { caption: t.protectiveTable.caption } : {}),
+              ...(r.task === 'INTERNET_CONTROL_REVIEW' ? { caption: t.internetTable.caption, nameHead: t.internetTable.asset, kindHead: t.internetTable.reason } : {}),
+            } : undefined}
             fileLink={r.task === 'KEY_ROLE_REVIEW' ? { label: t.keyRoleCounts.download, href: KEY_ROLE_FILE } : undefined}
           />
         )}

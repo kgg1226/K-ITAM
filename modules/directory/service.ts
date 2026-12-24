@@ -1805,6 +1805,31 @@ export async function countKeyRolesTx(tx: Prisma.TransactionClient): Promise<{ p
   return { people, roles: ids.length }
 }
 
+/**
+ * 주요 직무자(1등급 직무의 재직 · 휴직자) id — 인터넷 접속 통제 대상자(03-flows 26 "인터넷 접속 통제 확인 줄", 13-322 ③ · 리뷰 R-274)가
+ * 13-301 과 같은 범위를 쓴다. 판정 근거가 되는 이름 · 직무는 싣지 않는다. 받은 `tx` 로만 읽는다(정기 점검 완료 트랜잭션 안에서도 부른다)
+ */
+export async function listKeyRolePersonIdsTx(tx: Pick<Prisma.TransactionClient, 'jobRole' | 'person'>): Promise<string[]> {
+  const ids = await jobRoleIdsOfGrade(tx, 1)
+  if (ids.length === 0) return []
+  return (await tx.person.findMany({ where: keyRoleWhere(ids), select: { id: true } })).map((p) => p.id)
+}
+
+/**
+ * 사람 이름 · 조직 이름(정기 점검 완료 창 펼침 목록, 13-358 · 리뷰 R-274) — 조직 순(조직 없음은 끝) → 같은 조직 안 이름 순.
+ * 권한 판정 없음(정기 점검이 최고 관리자로 부른다). **받은 tx 로만 읽는다**
+ */
+export async function listPersonBriefsTx(
+  tx: Pick<Prisma.TransactionClient, 'person'>, ids: readonly string[],
+): Promise<{ id: string; name: string; org: string | null }[]> {
+  if (ids.length === 0) return []
+  const rows = await tx.person.findMany({ where: { id: { in: [...ids] } }, select: { id: true, name: true, org: { select: { name: true } } } })
+  const ko = (a: string, b: string) => a.localeCompare(b, 'ko')
+  return rows
+    .map((r) => ({ id: r.id, name: r.name, org: r.org?.name ?? null }))
+    .sort((a, b) => (a.org === b.org ? 0 : a.org === null ? 1 : b.org === null ? -1 : ko(a.org, b.org)) || ko(a.name, b.name))
+}
+
 /** 주요 직무자 수 — 정기 점검 "주요 직무자 재검토" 의 대상 판정(04-architecture `checkTargets`)이 쓴다. 있고 없음만 보므로 하나까지 센다 */
 export async function countKeyRolePeople(): Promise<number> {
   const ids = await jobRoleIdsOfGrade(prisma, 1)

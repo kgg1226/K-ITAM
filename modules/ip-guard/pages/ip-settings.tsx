@@ -18,6 +18,10 @@ import { PasswordLengthForm } from './password-length-form'
 import { MultiDeviceForm } from './multi-device-form'
 import { multiDeviceSummary } from '@/core/app/access/multi-device'
 import { canManagePermissions } from '@/core/domain/auth/policy'
+import { common } from '@/core/locales/ko'
+import { assetListHref } from '@/core/ui/links'
+import { getInternetControlSummary } from '@/modules/lifecycle/reads'
+import { InternetControlForm } from './internet-control-form'
 
 /**
  * 관리자 설정 › 접속 보안 탭(03-flows 2 · 3 · 07-permissions, screens.md "IP 제한 설정"). 접속 보안 조회 권한이 있으면 연다.
@@ -31,6 +35,8 @@ export default async function IpSettingsPage(props: { params: Promise<{ locale: 
   const [dto, blocks] = await orNotFound(Promise.all([getIpGuard(ctx, clientIp(await headers())), listBlocks(ctx)]))
   const pwMin = await passwordMinLength()
   const md = await multiDeviceSummary(ctx)
+  // 인터넷 접속 통제(13-322 · R-274) — 기능이 꺼졌으면 null(구획 없음)
+  const ic = await getInternetControlSummary(ctx)
   const head = await adminSettingsHead(ctx)
   const manage = canManageIpGuard(ctx)
   const company = await findCompanyLoginState()
@@ -71,6 +77,17 @@ export default async function IpSettingsPage(props: { params: Promise<{ locale: 
               myDeviceIds={md.myDeviceIds} canRegister={canManagePermissions(ctx)} />
           : <p className="ip-guard__session-value">{ko.mdValue(md.on)}</p>}
       </section>
+      {/* 인터넷 접속 통제(13-322 · R-274) — 기능 `internet-control` 이 켜졌을 때만. 수정 권한이 없으면 켜진 기준 이름만(없으면 "꺼짐") */}
+      {ic && (
+        <section className="ip-guard__session" id="internet-control" aria-label={ko.icTitle}>
+          <h2 title={ko.icHelp}>{ko.icTitle}</h2>
+          {canSetPasswordLength(ctx)
+            ? <InternetControlForm basis={ic.basis} counts={{ keyRoles: ic.keyRoles, exporters: ic.exporters }} href={assetListHref(locale, { mark: 'internet' })} />
+            : <p className="ip-guard__session-value">
+                {(['keyRoles', 'exporters'] as const).filter((k) => ic.basis[k]).map((k) => common.internetControl[k]).join(' · ') || ko.icOff}
+              </p>}
+        </section>
+      )}
       {/* 세션 정책은 표시만 한다 — 값은 코드에 고정(lib/auth.ts · proxy.ts, 07-permissions "세션 정책", 단계 U-6a) */}
       <section className="ip-guard__session" id="session" aria-label={ko.sessionTitle}>
         <h2 title={ko.sessionHelp}>{ko.sessionTitle}</h2>

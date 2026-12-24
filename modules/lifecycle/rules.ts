@@ -280,6 +280,8 @@ export type AssetQueryChoices<
   mark?: boolean
   /** "표시" 칸의 값 "약한 설정"(03-flows 26 · 13-320 · R-272) — 기능 `wireless-check` 가 켜졌고 무선 AP 분류가 하나라도 있을 때만. 아니면 `mark=weak` 를 무시한다 */
   weak?: boolean
+  /** "표시" 칸의 값 "인터넷 통제"(03-flows 26 · 13-322 · R-274) — 기능 `internet-control` 이 켜졌고 대상 기준이 하나라도 켜졌으며 사용자가 보일 때만. 아니면 `mark=internet` 을 무시한다 */
+  internet?: boolean
   /** 사용자 칸의 값 "공용"(03-flows 6 "공용 배정" · R-273) — 사용자가 보이는 사람에게만. 아니면 `holderId=shared` 를 무시한다 */
   shared?: boolean
   /** "설치 위치" 선택 칸(03-flows 26 "설치 위치 목록" · R-268) — 목록이 하나라도 있을 때만. 비면 질의를 무시한다 */
@@ -290,7 +292,7 @@ export type AssetQueryChoices<
 export const LOCATION_NONE = 'none'
 
 /** 표시 값(03-flows 42 · 26) — 외부 공개 · 공개 후보 · 약한 설정(무선 AP, 13-320 · 리뷰 R-272) */
-export const MARK_FILTERS = ['public', 'candidate', 'weak'] as const
+export const MARK_FILTERS = ['public', 'candidate', 'weak', 'internet'] as const
 export type MarkFilter = (typeof MARK_FILTERS)[number]
 
 const one = (v: QueryValue): string | undefined => listOf(v)[0]
@@ -333,7 +335,7 @@ export function assetFilterOf(q: AssetQuery, c: AssetQueryChoices): AssetQueryFi
       recovery: c.recovery ? oneOf(q.recovery, RECOVERY_FILTERS) : undefined,
       // 표시(03-flows 42 · R-271) — 칸이 없으면(기능 꺼짐 · 그릴 것 없음) 무시한다
       // 약한 설정(03-flows 26 · R-272)은 그 값의 조건만 본다 — 외부 공개 값이 없는 설치처에도 있다
-      mark: oneOf(q.mark, MARK_FILTERS.filter((m) => (m === 'weak' ? c.weak : c.mark))),
+      mark: oneOf(q.mark, MARK_FILTERS.filter((m) => (m === 'weak' ? c.weak : m === 'internet' ? c.internet : c.mark))),
       // 설치 위치(03-flows 26 · R-268) — 목록의 id 또는 `none`(위치 미지정). 목록이 비면 무시한다
       location: c.locations?.length
         ? (one(q.location) === LOCATION_NONE ? LOCATION_NONE : pickMany(q.location, c.locations.map((x) => x.id))[0])
@@ -387,7 +389,7 @@ export function assetSentenceRows(
     { subject: ko.sentenceWarranty, labels: windowText(x.warranty), op: 'or' },
     { subject: ko.sentenceEol, labels: windowText(x.eol), op: 'or' },
     { labels: x.recovery ? [ko.recovery.filterValue[x.recovery]!] : [], op: 'or' },
-    { labels: x.mark ? [x.mark === 'public' ? publicText.filterPublic : x.mark === 'weak' ? ko.wireless.filterWeak : publicText.candidateFilter] : [], op: 'or' },
+    { labels: x.mark ? [x.mark === 'public' ? publicText.filterPublic : x.mark === 'weak' ? ko.wireless.filterWeak : x.mark === 'internet' ? ko.internet.filter : publicText.candidateFilter] : [], op: 'or' },
     {
       subject: ko.location.filter,
       labels: x.location === LOCATION_NONE ? [ko.location.unassigned] : names(c.locations ?? [], (v) => v.name, x.location ? [x.location] : []),
