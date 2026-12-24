@@ -5,11 +5,13 @@ import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
 import { showDate } from '@/core/ui/date'
 import { PageHead } from '@/core/ui/page-head'
-import { FilterBar } from '@/core/ui/filter-bar'
+import { WorkCondition } from '@/core/ui/work-condition'
+import { isRealDay } from '@/core/domain/day'
+import { rangeWords, workSentence } from '@/core/domain/segregation'
 import { assetHref, personHref } from '@/core/ui/links'
 import { listViolations } from '../service'
 import type { ViolationRowDto } from '../dto'
-import { VIOLATION_KINDS, violationKindOf } from '../rules'
+import { violationKindOf } from '../rules'
 import { ko } from '../locales/ko'
 import { ViolationActionDialog } from './violation-form'
 
@@ -19,12 +21,19 @@ import { ViolationActionDialog } from './violation-form'
  */
 export default async function ViolationsPage(props: {
   params: Promise<{ locale: string }>
-  searchParams: Promise<{ kind?: string | string[] }>
+  searchParams: Promise<{ kind?: string | string[]; from?: string; to?: string }>
 }) {
   const ctx = await requireCtx()
   const { locale } = await props.params
-  const kind = violationKindOf((await props.searchParams).kind)
-  const v = await orNotFound(listViolations(ctx, { kind }))
+  const q = await props.searchParams
+  // 주소 조건(13-360 ④) — 화면 필터 칸은 없다. 반기 완료 창 종류별 "보기 →" 가 종류 + 탐지일 범위를 건다
+  const kind = violationKindOf(q.kind)
+  const day = (d: unknown) => (typeof d === 'string' && isRealDay(d) ? d : null)
+  const from = kind ? day(q.from) : null
+  const to = kind ? day(q.to) : null
+  const okRange = from && to ? from <= to : true
+  const v = await orNotFound(listViolations(ctx, { kind, from: okRange ? from : null, to: okRange ? to : null }))
+  const range = kind && okRange ? rangeWords(from ?? undefined, to ?? undefined) : null
   const w = ko.violation
   const short = (d: string) => d.slice(5).replace('-', '/')
   const kindTag = (k: string) => <span className="tag incidents__kind">{ko.violationKind[k]}</span>
@@ -54,15 +63,9 @@ export default async function ViolationsPage(props: {
       <Tabs items={tabsOf(ctx, '/violations')} current="/violations" locale={locale} />
       <PageHead title={w.title} />
 
-      <FilterBar label={w.title} picked={kind ? 1 : 0}>
-        <div>
-          <label htmlFor="kind">{w.colKind}</label>
-          <select id="kind" name="kind" defaultValue={kind ?? ''}>
-            <option value="">{ko.kindAll}</option>
-            {VIOLATION_KINDS.map((k) => <option key={k} value={k}>{ko.violationKind[k]}</option>)}
-          </select>
-        </div>
-      </FilterBar>
+      {kind && (
+        <WorkCondition text={workSentence(ko.violationKind[kind]!, range, v.open.length + v.recent.length)} title={range?.title} clearHref={`/${locale}/violations`} />
+      )}
 
       <h2 className="incidents__sub" id="open" title={w.daysTitle(v.days)}>{w.open} <span className="count">{v.open.length}</span></h2>
       {v.open.length === 0 ? <p className="empty">{w.empty}</p> : (
@@ -102,7 +105,10 @@ export default async function ViolationsPage(props: {
           <div className="table-scroll">
             <table className="incidents__table violations__table">
               <thead>
-                <tr><th>{w.colKind}</th><th>{w.colTarget}</th><th>{w.colDetected}</th><th>{w.colClosed}</th><th>{w.colAction}</th></tr>
+                <tr>
+                  <th>{w.colKind}</th><th>{w.colTarget}</th><th>{w.colDetected}</th><th>{w.colClosed}</th><th>{w.colAction}</th>
+                  {v.canAct && <th><span className="sr-only">{w.record}</span></th>}
+                </tr>
               </thead>
               <tbody>
                 {v.recent.map((r) => (
@@ -110,8 +116,20 @@ export default async function ViolationsPage(props: {
                     <td>{kindTag(r.kind)}</td>
                     <td>{targetOf(r)}</td>
                     <td className="num">{showDate(r.detectedOn)}</td>
-                    <td>{w.closed[r.closed!.how]} · <span className="num">{short(r.closed!.on)}</span></td>
+                    {/* 해당 없음 사유는 처리 칸 title — 태그 · 색을 더하지 않는다(13-360 ③) */}
+                    <td title={r.closed!.how === 'NOT_APPLICABLE' ? r.memo ?? undefined : undefined}>
+                      {w.closed[r.closed!.how]} · <span className="num">{short(r.closed!.on)}</span>
+                    </td>
                     <td>{actionOf(r)}</td>
+                    {v.canAct && (
+                      <td>
+                        {/* 해당 없음 줄만 다시 기록 — 다른 조치면 탭으로 돌아온다(13-360 ②). 해소된 줄은 기록하지 않는다 */}
+                        {r.closed!.how === 'NOT_APPLICABLE' && (
+                          <ViolationActionDialog id={r.id} title={w.dialogTitle(ko.violationKind[r.kind]!, targetText(r))} detectedOn={r.detectedOn} today={v.today}
+                            current={{ action: r.action, actionOn: r.actionOn, memo: r.memo }} />
+                        )}
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>

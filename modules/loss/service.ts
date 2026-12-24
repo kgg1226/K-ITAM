@@ -275,16 +275,21 @@ async function caseTargets(ctx: Ctx, rows: readonly CaseRow[], today: string): P
 }
 
 /** "조치 필요" 탭(03-flows 46 "탭") — 기준 일수를 채운 열린 줄(해당 없음 제외)과 최근 처리(90일 안에 닫힌 줄 · 해당 없음으로 닫은 줄) */
-export async function listViolations(ctx: Ctx, filter: { kind?: ViolationKind | null } = {}, now: Date = new Date()): Promise<ViolationsDto> {
+export async function listViolations(
+  ctx: Ctx, filter: { kind?: ViolationKind | null; from?: string | null; to?: string | null } = {}, now: Date = new Date(),
+): Promise<ViolationsDto> {
   if (!violationOn(ctx)) throw new NotFound()
   requireRead(ctx)
   const today = kstToday(now)
   const days = violationDays()
+  // 주소 조건(13-360 ④) — 종류와 탐지일 범위(반기 완료 창 "보기 →"), 두 표 모두에 건다
+  const range = filter.from || filter.to
+    ? { detectedOn: { ...(filter.from ? { gte: dayToDate(filter.from) } : {}), ...(filter.to ? { lte: dayToDate(filter.to) } : {}) } } : {}
   const kind = filter.kind ? { kind: filter.kind } : {}
   const since = new Date(now.getTime() - VIOLATION_RECENT_DAYS * 86_400_000)
   const [open, closed] = await Promise.all([
-    caseRows({ ...kind, resolvedAt: null, detectedOn: { lte: dayToDate(shiftDays(today, -days)) } }),
-    caseRows({ ...kind, OR: [{ resolvedAt: { gte: since } }, { resolvedAt: null, action: 'NOT_APPLICABLE' }] }),
+    caseRows({ ...kind, resolvedAt: null, AND: [{ detectedOn: { lte: dayToDate(shiftDays(today, -days)) } }, range] }),
+    caseRows({ ...kind, ...range, OR: [{ resolvedAt: { gte: since } }, { resolvedAt: null, action: 'NOT_APPLICABLE' }] }),
   ])
   const due = open.filter((r) => r.action !== 'NOT_APPLICABLE')
   const target = await caseTargets(ctx, [...due, ...closed], today)

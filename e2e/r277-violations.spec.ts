@@ -109,7 +109,15 @@ test('조치 필요 탭 · 조치 기록 창 · 해당 없음 사유 · 오늘 �
   await page.locator('details.incidents__recent summary').click()
   const recent = page.locator('details.incidents__recent tbody tr', { hasText: carryNo })
   await expect(recent).toContainText('해당 없음 ·')
+  // 사유는 처리 칸 title(13-360 ③) · 해당 없음 줄만 [조치 기록](13-360 ②)
+  await expect(recent.locator('td').nth(3)).toHaveAttribute('title', '반입 연장 승인 확인')
   await shot(page, 'recent-dark')
+  await recent.getByRole('button', { name: '조치 기록' }).click()
+  const back = page.getByRole('dialog', { name: `반입 예정일 지남 · ${carryNo}` })
+  await back.getByRole('group', { name: '조치' }).getByRole('button', { name: '인사 통보' }).click()
+  await back.getByRole('button', { name: '저장' }).click()
+  await expect(back).toBeHidden()
+  await expect(row(carryNo)).toContainText('인사 통보 ·')
 
   // 390px — 표는 가로 스크롤 상자 안에서
   await page.goto('/ko/violations')
@@ -144,10 +152,23 @@ test('조치 필요 탭 · 조치 기록 창 · 해당 없음 사유 · 오늘 �
     const table = box.locator('table', { hasText: '종류별 위반 · 조치(자동)' })
     await expect(table.locator('tbody tr').first()).toBeVisible()
     const carryRow = table.locator('tbody tr', { hasText: /^반입 예정일 지남/ })
-    await expect(carryRow.getByRole('link', { name: '보기 →' })).toHaveAttribute('href', /\/ko\/violations\?kind=CARRY_OVERDUE/)
+    await expect(carryRow.getByRole('link', { name: '보기 →' })).toHaveAttribute('href', /\/ko\/violations\?kind=CARRY_OVERDUE&from=\d{4}-(01|07)-01&to=\d{4}-(06-30|12-31)$/)
     await shot(page, `checks-dialog-${t}`)
     await box.getByRole('button', { name: '취소' }).click()
   }
+
+  // ⑤ 주소 조건(13-360 ④) — 결과 문장 · 회색 "조건 해제", 화면 필터 칸 없음
+  const half = today.slice(5) >= '07-01' ? { from: `${y}-07-01`, to: `${y}-12-31`, label: `${y}년 하반기` } : { from: `${y}-01-01`, to: `${y}-06-30`, label: `${y}년 상반기` }
+  await page.goto(`/ko/violations?kind=LOAN_OVERDUE&from=${half.from}&to=${half.to}`)
+  await theme(page, 'light', 1280)
+  await expect(page.locator('select#kind')).toHaveCount(0)
+  const sentence = page.locator('.work-condition')
+  await expect(sentence).toContainText(new RegExp(`^매체 반납 지남만 · ${half.label} · \\d+건`))
+  await expect(page.locator('table.violations__table').first().locator('tbody tr', { hasText: loanNo })).toHaveCount(1)
+  await expect(page.locator('table.violations__table').first().locator('tbody tr', { hasText: carryNo })).toHaveCount(0)
+  await shot(page, 'condition-light')
+  await sentence.getByRole('link', { name: '조건 해제' }).click()
+  await expect(page).toHaveURL(/\/ko\/violations$/)
 
   // 정리 — 이 시험이 넣은 위반 줄을 닫는다(지우지 않음 — 다른 시험 줄과 섞이지 않게 openKey 만 비운다)
   const d = db()

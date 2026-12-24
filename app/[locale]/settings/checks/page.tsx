@@ -332,8 +332,10 @@ function siteWorkLine(r: PeriodicCheckRowDto) {
 const SITE_WORK_KIND_ORDER = ['INSPECT', 'PART', 'CONFIG', 'INSTALL', 'OTHER'] as const
 
 /** 조치 필요 탭 — 종류를 주면 그 종류만(03-flows 46 "탭") */
-function violationHref(locale: string, kind?: string): string {
-  return `/${locale}/violations${kind ? `?kind=${kind}` : ''}`
+/** 조치 필요 탭 주소(13-360 ④) — 종류별 "보기 →" 는 종류 + 그 반기의 탐지일 범위를 주소 조건으로 건다 */
+function violationHref(locale: string, kind?: string, period?: string): string {
+  const half = kind && period ? halfDays(period) : null
+  return `/${locale}/violations${kind ? `?kind=${kind}${half ? `&from=${half.from}&to=${half.to}` : ''}` : ''}`
 }
 
 const VIOLATION_KIND_ORDER = ['ENDPOINT', 'CARRY_OVERDUE', 'LOAN_OVERDUE', 'PLEDGE_TRAINING'] as const
@@ -356,7 +358,7 @@ function violationTable(r: PeriodicCheckRowDto, locale: string) {
         const x = c.violations[k]
         return { cells: [
           { parts: [{ text: w.kinds[k]! }] }, num(x.detected), num(x.acted), num(x.detected - x.acted, true),
-          { parts: [{ text: w.view, href: violationHref(locale, k), newTab: true }] },
+          { parts: [{ text: w.view, href: violationHref(locale, k, r.period), newTab: true }] },
         ] }
       }),
       { cells: [

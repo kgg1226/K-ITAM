@@ -110,8 +110,10 @@ describe('조치 필요 탭 · 조치 기록', () => {
       expect.objectContaining({ personId: s.fresh.id, reasons: ['pledge'] }),
       expect.objectContaining({ personId: s.lapsed.id, reasons: ['training'] }),
     ]))
-    // 종류 선택 칸
+    // 주소 조건(13-360 ④) — 종류 · 탐지일 범위
     expect((await listViolations(reader, { kind: 'CARRY_OVERDUE' }, NOW)).open.map((r) => r.kind)).toEqual(['CARRY_OVERDUE'])
+    expect((await listViolations(reader, { kind: 'LOAN_OVERDUE', from: '2026-12-01', to: '2026-12-01' }, NOW)).open).toEqual([])
+    expect((await listViolations(reader, { kind: 'LOAN_OVERDUE', from: '2026-07-01', to: '2026-12-31' }, NOW)).open.map((r) => r.days)).toEqual([22])
     // 설치처 설정값
     process.env.VIOLATION_ACTION_DAYS = '20'
     expect((await listViolations(reader, {}, NOW)).open.map((r) => r.kind)).toEqual(['LOAN_OVERDUE'])
@@ -138,6 +140,13 @@ describe('조치 필요 탭 · 조치 기록', () => {
     expect(await countViolations(judge, NOW)).toBe(1)
     // 해당 없음 줄은 위반이 풀리기 전까지 새 줄을 만들지 않는다
     expect(await runViolationSync(NOW)).toEqual({ opened: 0, closed: 0 })
+    // 13-360 ② — 최근 처리의 해당 없음 줄을 다른 조치로 다시 기록하면 탭으로 돌아오고, 이전 기록은 변경 이력 before 로 남는다
+    await recordViolationAction(judge, carry.id, { action: 'HR_NOTIFIED', actionOn: '2026-12-22', memo: '' }, NOW)
+    v = await listViolations(judge, {}, NOW)
+    expect(v.open.map((r) => r.id).sort()).toEqual([loan.id, carry.id].sort())
+    expect(v.recent).toEqual([])
+    const again = await prisma.changeLog.findMany({ where: { entity: 'violation_case', entityId: carry.id }, orderBy: { at: 'asc' } })
+    expect(again.map((l) => l.before)).toEqual([null, { action: 'NOT_APPLICABLE', actionOn: '2026-12-20', memo: '반입 연장 승인 확인' }])
   })
 
   it('권한 · 기능 — 보기는 loss 조회, 기록은 loss 수정, 기능이 꺼지면 없다. 닫힌 줄은 받지 않는다', async () => {
