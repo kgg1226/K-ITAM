@@ -392,6 +392,14 @@ export const common = {
     menuMore: (first: string, rest: number) => `${first} 외 ${rest}`,
     sentenceLabel: '선택한 조건',
   },
+  /** 검색형 사람 선택(core/ui/person-pick.tsx, 03-decisions 13-362 · 리뷰 R-280) */
+  personPick: {
+    search: '이름 · 조직 검색',
+    empty: '결과 없음',
+    clear: (name: string) => `${name} 선택 지우기`,
+    remove: (name: string) => `${name} 선택 해제`,
+    results: '후보',
+  },
   /** 쪽 이동(core/ui/pager.tsx, 03-decisions S-5 · step-U U-12c) — 시안 Ex02 "24건 중 1–8 · 이전 1 2 3 다음" */
   pagerLabel: '쪽 이동',
   /** 한 쪽 건수 고르기(03-decisions 13-13) — 쪽 번호 옆 고르기 칸 */

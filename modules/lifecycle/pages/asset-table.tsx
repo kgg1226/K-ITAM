@@ -15,9 +15,9 @@ import { cloudText, endpointText, managerText, publicText } from '@/core/locales
 import { PublicCandidateLine } from './public-candidate'
 import { SiteWorkDialog, type SiteWorkProps } from './site-work-form'
 import { PersonSub } from '@/core/ui/person-sub'
-import { personOptionLabel, withPersonSub } from '@/core/domain/person-sub'
+import { PersonPick } from '@/core/ui/person-pick'
+import { withPersonSub } from '@/core/domain/person-sub'
 
-type Person = { id: string; name: string; orgName?: string | null; title?: string | null; noPledge?: boolean }
 /** 고른 자산 — id → 자산번호. 다른 쪽에서 고른 자산은 지금 표에 없으므로 결과에 보일 번호를 들고 있는다 */
 type Picked = Record<string, string>
 type Outcome = { id: string; assetNo: string; elsewhere: boolean; ok: boolean; message?: string }
@@ -48,11 +48,11 @@ function tagsTitle(r: Pick<AssetRowDto, 'incidentStatus' | 'auditUnchecked' | 'c
  *   한 대가 막혀도 나머지는 처리한 뒤 **건별 결과를 자산번호로** 보인다 — 다른 쪽에서 고른 자산은 지금 표에 없어서다.
  *   막힌 자산은 고른 채로 남겨 까닭을 보고 다시 할 수 있게 한다.
  */
-export function AssetTable({ rows, locale, people, canExport = false, siteWork = null, empty }: {
+export function AssetTable({ rows, locale, pickSource, canExport = false, siteWork = null, empty }: {
   rows: AssetRowDto[]
   locale: string
-  /** 사용자 지정에서 고를 사람. 사용자 칸이 숨김이라 받지 못했으면 null — 그때는 단추를 그리지 않는다 */
-  people: Person[] | null
+  /** 사용자 지정의 검색형 사람 선택 후보 주소(13-362 · 리뷰 R-280). 사용자 칸이 숨김이면 null — 그때는 단추를 그리지 않는다 */
+  pickSource: string | null
   /** "선택 항목 내보내기 →" 를 그릴지 — `export` 수정(07-permissions) */
   canExport?: boolean
   /** "작업 기록"(03-flows 45 · R-276)을 그릴지와 그 창의 값 — 기능이 꺼졌으면 null */
@@ -68,6 +68,7 @@ export function AssetTable({ rows, locale, people, canExport = false, siteWork =
   const [siteOk, setSiteOk] = useState<Record<string, true>>({})
   const [open, setOpen] = useState<'assign' | 'status' | null>(null)
   const [holderId, setHolderId] = useState('')
+  const [holderNoPledge, setHolderNoPledge] = useState(false)
   const [action, setAction] = useState<BulkStatusAction | ''>('')
   // 사용자가 없는 수리 건도 있으므로 회수 절차 쪽을 먼저 둔다 — 사용 중으로 돌리려면 사용자가 있어야 한다
   const [repairTo, setRepairTo] = useState<'IN_USE' | 'WIPE_REQUIRED'>('WIPE_REQUIRED')
@@ -156,7 +157,7 @@ export function AssetTable({ rows, locale, people, canExport = false, siteWork =
     <>
       {ids.length > 0 && (
         <BulkBar count={ids.length} note={elsewhere > 0 ? ko.bulkElsewhere(elsewhere) : undefined} onClear={clear}>
-          {open === null && people && people.length > 0 && (
+          {open === null && pickSource && (
             <button type="button" className="btn" onClick={() => setOpen('assign')}>{ko.bulkAssign}</button>
           )}
           {open === null && (
@@ -169,14 +170,12 @@ export function AssetTable({ rows, locale, people, canExport = false, siteWork =
           {open === null && canExport && (
             <button type="button" className="btn" onClick={exportPicked}>{ko.bulkExport}</button>
           )}
-          {open === 'assign' && people && (
+          {open === 'assign' && pickSource && (
             <span className="bulk-bar__form">
               <label htmlFor="bulk-holder" className="sr-only">{ko.bulkAssignTo}</label>
-              <select id="bulk-holder" value={holderId} onChange={(e) => setHolderId(e.target.value)} disabled={busy}>
-                <option value="">{ko.bulkAssignPick}</option>
-                {people.map((p) => <option key={p.id} value={p.id}>{personOptionLabel(p)}</option>)}
-              </select>
-              {people.find((p) => p.id === holderId)?.noPledge && <span className="assign-pledge" role="status">{ko.holderNoPledge}</span>}
+              <PersonPick id="bulk-holder" source={pickSource} value={null} label={ko.bulkAssignTo} disabled={busy}
+                onChange={(p) => { setHolderId(p?.id ?? ''); setHolderNoPledge(Boolean(p?.noPledge)) }} />
+              {holderId && holderNoPledge && <span className="assign-pledge" role="status">{ko.holderNoPledge}</span>}
               <button type="button" className="btn btn--primary" disabled={!holderId || busy}
                 onClick={() => run({ action: 'ASSIGN', holderId }, null)}>
                 {ko.bulkAssignRun}

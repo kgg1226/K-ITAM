@@ -228,6 +228,14 @@ export function assetListEmptyText(p: { filtered: boolean; canRegister: boolean 
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
+/**
+ * 주소가 가리키는 사람 id — 사용자 칸(`holderId`) · 관리 책임자(`managerId`). 고를 수 있는 사람 전원을 읽지 않고 이 사람들만 읽는다
+ * (03-decisions 13-362 · 리뷰 R-280 — 사용자 칸이 검색형이 되어 화면에 전원을 싣지 않는다)
+ */
+export function queryPersonIds(q: AssetQuery): string[] {
+  return [...new Set([...listOf(q.holderId), ...listOf(q.managerId)])].filter((v) => UUID_RE.test(v))
+}
+
 /** 날짜 거르기의 값(13-2) */
 export const ASSET_WINDOWS: readonly DateWindow[] = ['month', 'past']
 /** 내용연수 만료 거르기의 값 — 위 둘에 "올해" · "내년"(한국 시간 달력 해, 03-decisions 13-199 ①). 무상 수리 만료에는 없다 */
@@ -270,6 +278,7 @@ export type AssetQueryChoices<
   O extends { id: string; path: string } = { id: string; path: string },
 > = {
   classes: C[]
+  /** 주소가 가리키는 사람 중 고를 수 있는 사람(퇴사 제외) — 전원이 아니다(`queryPersonIds`, 13-362) */
   people: P[]
   orgs: O[]
   /** "관리 책임자 재지정 필요" 거르기 — `asset` 수정 권한에게만(05-questions X-2) */

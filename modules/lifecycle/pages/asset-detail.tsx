@@ -18,7 +18,7 @@ import { EndpointLine } from '@/core/ui/endpoint-line'
 import { securityGrade } from '@/core/domain/security-grade'
 import { DaysLeftBare } from '@/core/ui/days-left'
 import { common } from '@/core/locales/ko'
-import { listAssignablePeople, listOrgOptions, listPledgelessIds } from '@/modules/directory/reads'
+import { PICK_ASSIGNABLE, listAssignablePeople, listOrgOptions, listPledgelessIds } from '@/modules/directory/reads'
 import { getAsset, getAssetLife, listAssetManagerCandidates, listSiteWorkVendors } from '../service'
 import type { PublicMarkDto } from '../dto'
 import { ciaSourceText, dayClass, daysUntil, loanDueState, vendorSuggestions } from '../rules'
@@ -183,7 +183,7 @@ export default async function AssetDetailPage(props: {
       )}
       {canCarryOut && carryQ === 'out' && <CarryOutDialog assetId={a.id} people={people.map((p) => ({ id: p.id, name: p.name, orgName: p.orgName, title: p.title }))} today={today} openAtStart />}
       {siteOpen && (
-        <SiteWorkDialog ids={[a.id]} people={people.map((p) => ({ id: p.id, name: p.name, orgName: p.orgName, title: p.title }))}
+        <SiteWorkDialog ids={[a.id]} pickSource={PICK_ASSIGNABLE}
           me={ctx.personId} vendors={siteVendors} today={today} openAtStart />
       )}
       {canCarryIn && carry && carryQ === 'in' && <CarryInDialog assetId={a.id} outAt={carry.outAt} today={today} openAtStart />}

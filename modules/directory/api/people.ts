@@ -3,7 +3,7 @@ import { zDay } from '@/core/http/zod'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { handler } from '@/core/http/respond'
 import {
-  createPerson, getHolderImpact, getPendingHolderRegrade, listPeople,
+  createPerson, getHolderImpact, getPendingHolderRegrade, listPeople, listPeopleToPick, PICK_SCOPES,
 } from '../service'
 
 const STATUS = z.enum(['ACTIVE', 'ON_LEAVE', 'LEFT'])
@@ -33,6 +33,10 @@ export const GET = handler(async (req: Request) => {
   // ?pending=<임직원 id> 는 아직 새 직무 등급을 받지 못한 보유 자산 수.
   const pending = p.get('pending')
   if (pending) return Response.json(await getPendingHolderRegrade(ctx, Id.parse(pending)))
+
+  // ?pick=<범위>&q=<검색어> 는 검색형 사람 선택의 후보 최대 20명(03-decisions 13-362 · 리뷰 R-280)
+  const pick = p.get('pick')
+  if (pick) return Response.json(await listPeopleToPick(ctx, z.enum(PICK_SCOPES).parse(pick), z.string().max(60).nullable().parse(p.get('q'))))
 
   const status = p.get('status')
   return Response.json(

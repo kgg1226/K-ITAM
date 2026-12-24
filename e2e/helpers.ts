@@ -1,5 +1,5 @@
 import { randomInt } from 'node:crypto'
-import { expect, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '@prisma/client'
 
@@ -132,12 +132,13 @@ export async function ensurePeople(page: Page, want = 3) {
   for (let i = 1; i <= want; i++) {
     // 예시 도메인 example.com 만 쓴다(03-decisions 13-150, R-217). 실제 개인정보를 쓰지 않는다.
     const email = `e2e-person-${i}@example.com`
-    const row = page.locator('.people__table tbody tr').filter({ hasText: email })
-    if ((await row.count()) > 0) continue
+    // 임직원 목록은 쪽으로 나뉘어(13-329 ② · R-280) 첫 쪽에 없을 수 있다 — 있는지는 api 로 본다
+    const has = async () => ((await (await page.request.get('/api/directory/people')).json()) as { email?: string }[]).some((p) => p.email === email)
+    if (await has()) continue
     await page.fill('#name', `점검 대상 ${i}`)
     await page.fill('#email', email)
     await page.click('.people__form button[type=submit]')
-    await expect(row).toHaveCount(1)
+    await expect.poll(has).toBe(true)
   }
 }
 
@@ -426,4 +427,15 @@ export async function settleAudit(page: Page, keep: string[] = [], { past = fals
     }))
   }
   return ids.length
+}
+
+/**
+ * 검색형 사람 선택 칸(`core/ui/person-pick.tsx`, 13-362 · 리뷰 R-280)에서 한 사람을 고른다.
+ * `field` 는 칸 단추(한 사람 칸) 또는 펼침 단추(여러 사람 칸). 이름을 쳐서 후보가 뜨면 그 이름의 첫 줄을 누른다.
+ */
+export async function pickPerson(scope: Page | Locator, field: Locator, name: string): Promise<void> {
+  await field.click()
+  const search = scope.getByRole('combobox').last()
+  await search.fill(name)
+  await scope.getByRole('option').filter({ hasText: name }).first().click()
 }

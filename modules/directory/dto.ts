@@ -201,3 +201,16 @@ export type TrainingSyncLineDto =
     /** 마지막 성공 실행의 원장에 없는 이메일 — 창 표. 이메일은 최고 관리자(이 줄을 보는 사람)에게만 원문(title) */
     unknown: { email: string; masked: string; firstSeenDay: string; count: number }[]
   }
+
+/**
+ * 검색형 사람 선택의 후보 한 줄(03-decisions 13-362 · 리뷰 R-280). 이름 · 조직 · 상태만 — 이메일은 후보에 보이지 않는다(⑤).
+ * 상태는 대상 범위에 휴직자 · 퇴사자가 들어 있는 칸의 회색 태그용이다(④).
+ */
+export type PersonPickDto = {
+  id: string; name: string; orgName: string | null; status: PersonStatus
+  /** 서약 기록 없음 — 서약 보기(`directory` 수정) · 배정(`asset` 수정) 권한이 없으면 항상 false(07-permissions, 리뷰 396) */
+  noPledge: boolean
+}
+
+/** 후보 목록 — `all` 이면 대상 전원(20명 이하라 입력 전에도 모두 보인다, ⑤) */
+export type PersonPickListDto = { rows: PersonPickDto[]; all: boolean }

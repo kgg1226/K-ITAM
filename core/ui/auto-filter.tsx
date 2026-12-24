@@ -43,6 +43,8 @@ export function AutoFilter({ className, label, children }: { className?: string;
         // 글자 칸이 여럿이면 브라우저가 Enter 로 폼을 보내지 않는다(제출 단추가 없을 때) — 직접 보낸다.
         // 한글 조합 중의 Enter 는 글자 확정이라 보내지 않는다(isSendEnter)
         const t = e.target as unknown as HTMLInputElement
+        // 검색형 사람 선택 칸(13-362)의 검색 입력은 Enter 가 후보 고르기다 — 폼을 보내지 않는다(닫을 때 한 번 보낸다)
+        if (t.closest?.('[data-defer-submit]')) return
         if (isSendEnter(e) && (t.type === 'text' || t.type === 'search')) {
           e.preventDefault()
           // `data-commit` 칸은 Enter 에도 브라우저가 `change` 를 낸다 — 위 `commit` 이 보내므로 여기서 또 보내지 않는다(두 번 이동)

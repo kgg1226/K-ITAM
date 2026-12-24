@@ -6,15 +6,14 @@
 
 import { useEffect, useId, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { personOptionLabel } from '@/core/domain/person-sub'
 import { DateInput } from '@/core/ui/date-input'
+import { PersonPick } from '@/core/ui/person-pick'
 import { ko } from '../locales/ko'
 import { SITE_WORK_CONTENT_MAX, SITE_WORK_KINDS, SITE_WORK_VENDOR_MAX, siteWorkProblem } from '../rules'
-import type { Person } from './loan-parts'
 
 export type SiteWorkProps = {
-  /** 고를 수 있는 임직원(재직 · 휴직) — 작업자 · 승인자 칸이 같이 쓴다 */
-  people: Person[]
+  /** 고를 수 있는 임직원(재직 · 휴직)의 검색형 사람 선택 후보 주소 — 작업자 · 승인자 칸이 같이 쓴다(13-362 · 리뷰 R-280) */
+  pickSource: string
   /** 기록하는 본인의 임직원 id — 승인자 칸에서 뺀다 */
   me: string | null
   /** 외부 업체 이름 제안(계약 업체 · 지난 작업 기록) */
@@ -22,7 +21,7 @@ export type SiteWorkProps = {
   today: string
 }
 
-export function SiteWorkDialog({ ids, people, me, vendors, today, openAtStart = false, button, disabled, disabledTitle, onDone }: SiteWorkProps & {
+export function SiteWorkDialog({ ids, pickSource, me, vendors, today, openAtStart = false, button, disabled, disabledTitle, onDone }: SiteWorkProps & {
   ids: string[]
   openAtStart?: boolean
   /** 일괄 작업 줄의 버튼 글. 없으면 버튼 없이 창만(자산 상세 ⋯ 주소로 연다) */
@@ -38,18 +37,20 @@ export function SiteWorkDialog({ ids, people, me, vendors, today, openAtStart = 
   const [v, setV] = useState(empty)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  // 창을 닫으면 사람 칸도 비운다 — 조각이 고른 이름을 스스로 들고 있어 열쇠를 바꿔 새로 그린다
+  const [round, setRound] = useState(0)
   useEffect(() => {
     if (openAtStart && ref.current && !ref.current.open) ref.current.showModal()
   }, [openAtStart])
   const bad = siteWorkProblem(v, today, me)
   const dayBad = v.workedOn !== '' && bad?.field === 'workedOn' ? bad.message : ''
   const set = (p: Partial<typeof v>) => { setV({ ...v, ...p }); setError('') }
-  // 승인자 칸 — 본인 · 작업자로 고른 임직원은 고를 수 없게 줄을 잠그고 이유를 title 로(03-flows 45 "승인자")
-  const blocked = (pid: string) => pid === me || (v.workerType === 'PERSON' && pid === v.workerId)
+  // 승인자 칸 — 본인 · 작업자로 고른 임직원은 후보에서 뺀다(03-flows 45 "승인자", 13-362 — 검색형 칸은 잠근 줄 대신 후보에서 뺀다)
+  const blockedIds = [me, v.workerType === 'PERSON' ? v.workerId : ''].filter((x): x is string => Boolean(x))
 
   // 주소로 연 창은 닫을 때 `?do=` 를 걷는다 — 새로 그릴 때 다시 열리지 않게
   const onClose = () => {
-    setV(empty); setError('')
+    setV(empty); setError(''); setRound((n) => n + 1)
     if (openAtStart) router.replace(window.location.pathname, { scroll: false })
   }
 
@@ -112,10 +113,8 @@ export function SiteWorkDialog({ ids, people, me, vendors, today, openAtStart = 
           {v.workerType === 'PERSON' ? (
             <div className="log-review__field">
               <label htmlFor={`${id}-worker`}>{ko.siteWork.workerPerson}</label>
-              <select id={`${id}-worker`} required value={v.workerId} onChange={(e) => set({ workerId: e.target.value })}>
-                <option value="" disabled>{ko.siteWork.pick}</option>
-                {people.map((p) => <option key={p.id} value={p.id}>{personOptionLabel(p)}</option>)}
-              </select>
+              <PersonPick key={`w${round}`} id={`${id}-worker`} source={pickSource} value={null} label={ko.siteWork.workerPerson}
+                onChange={(p) => set({ workerId: p?.id ?? '' })} />
             </div>
           ) : (
             <div className="log-review__field">
@@ -130,14 +129,8 @@ export function SiteWorkDialog({ ids, people, me, vendors, today, openAtStart = 
           )}
           <div className="log-review__field">
             <label htmlFor={`${id}-approver`}>{ko.siteWork.approver}</label>
-            <select id={`${id}-approver`} required value={v.approverId} onChange={(e) => set({ approverId: e.target.value })}>
-              <option value="" disabled>{ko.siteWork.pick}</option>
-              {people.map((p) => (
-                <option key={p.id} value={p.id} disabled={blocked(p.id)} title={blocked(p.id) ? ko.siteWork.selfTitle : undefined}>
-                  {personOptionLabel(p)}
-                </option>
-              ))}
-            </select>
+            <PersonPick key={`a${round}`} id={`${id}-approver`} source={pickSource} value={null} label={ko.siteWork.approver}
+              skip={blockedIds} onChange={(p) => set({ approverId: p?.id ?? '' })} />
           </div>
           <div className="log-review__field">
             <label htmlFor={`${id}-content`}>{ko.siteWork.content}</label>

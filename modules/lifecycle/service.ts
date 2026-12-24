@@ -34,13 +34,13 @@ import {
   listClassIdsNamedIn, listClassIdsWithAttrIn, listSecuritySystemClassIdsIn, validateAttrs,
 } from '@/modules/classification/reads'
 import {
-  actorLabelerFor, getAssignTarget, getInheritedJobName, listAssignablePeople, listOrgOptions, listOrgSubtreeIds, listPersonJobs, listPersonNames, sameNameSubs, listKeyRolePersonIdsTx, listPersonBriefsTx,
+  actorLabelerFor, getAssignTarget, getInheritedJobName, listAssignablePeople, listOrgOptions, listPeopleByIds, listOrgSubtreeIds, listPersonJobs, listPersonNames, sameNameSubs, listKeyRolePersonIdsTx, listPersonBriefsTx,
 } from '@/modules/directory/reads'
 import type {
   InstallLocationCounts, InstallLocationListDto, AssetDetailDto, AssetEventDto, PublicMarkDto, PublicTagDto, RecoveryDto, RecoveryTestDto, AssetLifeDto, AssetPageDto, AssetRowDto, ClassAssetsDto, DisposedPageDto, AttachmentDto, DashboardDto, HardwareCountDto, IncidentStatus, LeaveAssetDto, ManagerCandidateDto, OpStatus, PersonAssetDto,
 } from './dto'
 import {
-  actionsFor, assetFilterOf, assetQueryOf, assetSentenceRows, classBars, daysUntil, warrantyTimeline, type WarrantyTimeline, disposeMismatch, leaveAssetsOf, loanProblem, carryProblem, carryInProblem, carryTag, topGroups, yearWindow, type AssetQuery,
+  actionsFor, assetFilterOf, queryPersonIds, assetQueryOf, assetSentenceRows, classBars, daysUntil, warrantyTimeline, type WarrantyTimeline, disposeMismatch, leaveAssetsOf, loanProblem, carryProblem, carryInProblem, carryTag, topGroups, yearWindow, type AssetQuery,
   type AssetQueryChoices, type AssetQueryFilter, type LifeChange, type LifeState,
   RECOVERY_STALE_DAYS, drCounts, isCoreAsset, latestTest, recoveryGoalText, recoveryMinutesOf, recoveryOver, recoveryPlanProblem, recoveryStale, recoveryBackupOver,
   recoveryTestProblem, recoveryTookText, LOCATION_NONE, type MarkFilter, type RecoveryFilter, type RecoveryPoint, type RecoveryTime,
@@ -467,12 +467,14 @@ export async function listAssetPage(
 // 자산 목록 화면과 내보내기 화면의 "자산 목록 — 거른 조건" 이 **같은 함수**로 주소를 읽고, 같은 `visibleFilter` · `where` 로 거른다.
 
 /** 고를 수 있는 값을 자산 목록 화면과 같은 권한으로 읽는다 — 사용자가 이 사람에게 숨김이면 사용자 · 조직은 고를 수 없다(05-questions U4-5) */
-export async function listAssetQueryChoices(ctx: Ctx) {
+export async function listAssetQueryChoices(ctx: Ctx, q: AssetQuery = {}) {
   requireRead(ctx)
   const seeHolder = canSeeField(ctx, fields.holder)
+  const ids = queryPersonIds(q)
   const [classes, people, orgs] = await Promise.all([
     listLeafClasses(ctx),
-    seeHolder ? listAssignablePeople(ctx) : Promise.resolve([]),
+    // 주소가 가리키는 사람만 — 고를 수 있는 사람(퇴사 제외) 범위는 예전 전원 목록과 같다(13-362 · 리뷰 R-280)
+    seeHolder && ids.length > 0 ? listPeopleByIds(ctx, ids).then((ps) => ps.filter((p) => p.status !== 'LEFT')) : Promise.resolve([]),
     seeHolder ? listOrgOptions(ctx) : Promise.resolve([]),
   ])
   // "복구 계획" 칸(03-flows 40) — 기능이 켜졌고 핵심 자산이 1대 이상일 때만
@@ -494,7 +496,7 @@ export async function listAssetQueryChoices(ctx: Ctx) {
  * 거른 것이 없으면 `rows` 에 라벨이 하나도 없다. 내보내기 화면의 "자산 목록 — 거른 조건(…) n대" 와 내보낼 때 다시 거르기가 쓴다.
  */
 async function resolveAssetQuery(ctx: Ctx, q: AssetQuery, statusSubject: string) {
-  const choices = await listAssetQueryChoices(ctx)
+  const choices = await listAssetQueryChoices(ctx, q)
   const f = assetFilterOf(q, choices)
   const empty = f.filter.attrEmpty !== undefined ? await getAttrEmptyFilter(ctx, f.filter.attrEmpty) : null
   const rows = assetSentenceRows(f, choices, empty && 'label' in empty ? empty.label : null, statusSubject)
