@@ -1,7 +1,7 @@
 // 정기 점검 저장 트랜잭션 안에서 부르는 일(04-architecture `checkCounts`).
 // **받은 tx 로만 쓴다** — 이 파일은 prisma 를 부르지 않고, 부르는 service 함수는 `…Tx` 로 끝나며 tx 로만 쓴다(tests/arch/hooks.test.ts).
 import type { CheckCounter, CheckDoneHook, CheckItemLoader } from '@/core/slots'
-import { countWirelessTx, countPublicServersTx, countRecoveryTx, countInstallLocationsTx, listProtectiveItemsTx, listSecuritySystemItemsTx, updateInspectedTx } from './service'
+import { countWirelessTx, countWorkplaceTx, countPublicServersTx, countRecoveryTx, countInstallLocationsTx, listProtectiveItemsTx, listSecuritySystemItemsTx, updateInspectedTx } from './service'
 
 /** 정기 점검 "재해 복구 시험" 완료 때 남길 건수(03-flows 26 · 13-302 · 리뷰 R-256) — 핵심 자산 · 복구 계획 없음 · 시험 기록 없음 · 시험 1년 지남 · 목표 밖 */
 export const drTestCounts: CheckCounter = (tx) => countRecoveryTx(tx)
@@ -26,3 +26,6 @@ export const protectiveDone: CheckDoneHook = (tx, items, day) => updateInspected
 
 /** 정기 점검 "비인가 무선 점검" 완료 때 남길 건수(03-flows 26 · 13-320 · 리뷰 R-272) — 무선 AP · 약한 설정 수와 업무 · 외부인별 수. 완료 창 표도 이 값을 미리 그린다 */
 export const wirelessCounts: CheckCounter = (tx) => countWirelessTx(tx)
+
+/** 정기 점검 "업무환경 보안 점검" 완료 때 남길 건수(03-flows 26 · 13-321 · 리뷰 R-273) — 공용 기기 대수와 공용 PC 보안 상태. 완료 창 표도 이 값을 미리 그린다 */
+export const workplaceCounts: CheckCounter = (tx) => countWorkplaceTx(tx)

@@ -10,7 +10,7 @@ export const CHECK_TASKS = [
   'ASSET_AUDIT', 'PERMISSION_REVIEW', 'SECRET_ROTATION', 'NETWORK_MAP_REVIEW',
   'REMOVABLE_MEDIA_REVIEW', 'CARRY_REVIEW', 'ACCOUNT_REVIEW', 'OPS_ACCESS_REVIEW', 'TRAINING_REVIEW',
   'SOFTWARE_REVIEW', 'KEY_ROLE_REVIEW', 'DR_TEST', 'PUBLIC_SERVER_REVIEW', 'SECURITY_SYSTEM_REVIEW',
-  'INSTALL_LOCATION_REVIEW', 'PROTECTIVE_EQUIPMENT_REVIEW', 'SEGREGATION_REVIEW', 'WIRELESS_REVIEW',
+  'INSTALL_LOCATION_REVIEW', 'PROTECTIVE_EQUIPMENT_REVIEW', 'SEGREGATION_REVIEW', 'WIRELESS_REVIEW', 'WORKPLACE_REVIEW',
 ] as const
 export type CheckTask = (typeof CHECK_TASKS)[number]
 
@@ -38,6 +38,8 @@ export const CHECK_FEATURE: Readonly<Partial<Record<CheckTask, FeatureId>>> = {
   SEGREGATION_REVIEW: 'segregation-review',
   // 비인가 무선 점검(13-320 · 리뷰 R-272) — 보안과 심사 묶음. 기본 속성 템플릿 "무선 AP" 는 늘 있다
   WIRELESS_REVIEW: 'wireless-check',
+  // 업무환경 보안 점검(13-321 · 리뷰 R-273) — 보안과 심사 묶음. 공용 배정 · 목록 · 비용은 기능과 관계없이 늘 있다
+  WORKPLACE_REVIEW: 'workplace-check',
 }
 
 /** `periodic_check` 에 남는 업무 — 로그 점검을 뺀 나머지 */
@@ -98,6 +100,8 @@ export const CHECK_CYCLE_OF: Readonly<Record<FixedCycleTask, CheckCycle>> = {
   SEGREGATION_REVIEW: 'HALF',
   // 비인가 무선 점검(13-320 · 리뷰 R-272) — 무선 AP · 약한 설정 수를 업무 · 외부인별로 완료 창에 채우고 남긴다(03-flows 26)
   WIRELESS_REVIEW: 'HALF',
+  // 업무환경 보안 점검(13-321 · 리뷰 R-273) — 공용 기기 대수 · 공용 PC 보안 상태를 완료 창에 채우고 남긴다(03-flows 26)
+  WORKPLACE_REVIEW: 'QUARTERLY',
 }
 
 /**

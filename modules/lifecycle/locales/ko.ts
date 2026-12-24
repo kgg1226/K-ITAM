@@ -197,6 +197,12 @@ export const ko = {
   loanDueAfterToday: '오늘보다 뒤여야 합니다',
   loanDueAfter: '지금 예정일보다 뒤여야 합니다',
   loanApproverLeft: '퇴사한 임직원은 승인자로 선택할 수 없습니다.',
+  // 공용 배정(03-flows 6 "공용 배정" · 13-321 · 리뷰 R-273)
+  sharedHolder: '공용',
+  sharedOrg: '사용 조직',
+  sharedWithHolder: '사용자와 사용 조직을 함께 지정할 수 없습니다.',
+  sharedOrgMissing: '사용 조직을 선택해야 합니다.',
+  sharedRemovable: '보조저장매체는 공용으로 지정할 수 없습니다.',
   loanExtendReport: '대여를 연장했습니다',
   // ── 기기 반출입(screens "자산 상세" 2026-12-17, 03-flows 29, 03-decisions 13-256, 리뷰 R-194) ──
   /** 핵심 자산 복구 계획(03-flows 40, 13-302 · 리뷰 R-256, 기준 그림 recovery-plan-1220) — 화면 글은 13-247 — 칸 이름만 */

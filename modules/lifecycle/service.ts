@@ -11,10 +11,10 @@ import {
 } from '@/core/domain/auth/policy'
 import { Conflict, DuplicateAsset, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import {
-  acceptReturn as ruleAcceptReturn, assign as ruleAssign, completeWipe as ruleCompleteWipe,
+  acceptReturn as ruleAcceptReturn, assign as ruleAssign, assignShared as ruleAssignShared, completeWipe as ruleCompleteWipe,
   dispose as ruleDispose, extendLoan as ruleExtendLoan, loanExtendCount, repairIn as ruleRepairIn, repairOut as ruleRepairOut,
   carryExtendCount, carryIn as ruleCarryIn, carryOut as ruleCarryOut, extendCarry as ruleExtendCarry,
-  STOCK_CIA,
+  SHARED_HOLDER, STOCK_CIA,
 } from '@/core/domain/asset/rules'
 import type { AssetLoan, CarryOutReason } from '@/core/domain/asset/types'
 import { dayIndex, dayOf, dayOfJson, dayToDate, kstDayOf, kstDayRange, kstDayStart, kstStamp, kstToday, shiftDayYears, shiftDays } from '@/core/domain/day'
@@ -31,7 +31,7 @@ import {
 } from '@/core/app/access/manager'
 import {
   assertLeafClass, getClassCode, getClassPath, listAttrEmptyAssetIds, listClassLives, listRemovableClassIds, listLeafClasses, listLeafClassPaths, listLeafIdsUnder, listResolvedAttrDefs,
-  listClassIdsWithAttrIn, listSecuritySystemClassIdsIn, validateAttrs,
+  listClassIdsNamedIn, listClassIdsWithAttrIn, listSecuritySystemClassIdsIn, validateAttrs,
 } from '@/modules/classification/reads'
 import {
   actorLabelerFor, getAssignTarget, getInheritedJobName, listAssignablePeople, listOrgOptions, listOrgSubtreeIds, listPersonJobs, listPersonNames, sameNameSubs,
@@ -295,7 +295,14 @@ function multiWhere(f: AssetFilter): Prisma.AssetWhereInput[] {
   const buttons = (f.statuses ?? []).map(buttonWhere)
   if (buttons.length > 0) out.push(f.statusOp === 'and' ? { AND: buttons } : { OR: buttons })
   if (f.classIds?.length) out.push({ classId: { in: f.classIds } })
-  if (f.holderIds?.length) out.push({ holderId: { in: f.holderIds } })
+  if (f.holderIds?.length) {
+    // 값 "공용"(03-flows 6 · R-273)은 사람 id 와 OR — 사용 조직이 있는 자산
+    const people = f.holderIds.filter((id) => id !== SHARED_HOLDER)
+    out.push({ OR: [
+      ...(people.length > 0 ? [{ holderId: { in: people } }] : []),
+      ...(f.holderIds.includes(SHARED_HOLDER) ? [{ sharedOrgId: { not: null } }] : []),
+    ] })
+  }
   if (f.orgIds?.length) out.push({ holder: { orgId: { in: f.orgIds } } })
   if (f.mediaClassIds) out.push({ classId: { in: f.mediaClassIds } })
   if (f.carry) out.push({ carryInDueAt: { not: null } })
@@ -358,7 +365,7 @@ async function classPaths(ctx: Ctx, ids: (string | null)[]): Promise<Map<string,
   return out
 }
 
-const ROW_INCLUDE = { holder: { select: { name: true } }, ...MANAGER_INCLUDE, endpoint: { select: { encrypted: true, compliant: true } }, cloudMissing: { select: { since: true } } } as const
+const ROW_INCLUDE = { holder: { select: { name: true } }, sharedOrg: { select: { name: true } }, ...MANAGER_INCLUDE, endpoint: { select: { encrypted: true, compliant: true } }, cloudMissing: { select: { since: true } } } as const
 type RowSource = Prisma.AssetGetPayload<{ include: typeof ROW_INCLUDE }>
 
 /** 목록 한 줄 — 목록 api 와 자산 목록 화면(쪽 구분)이 같은 모양을 쓴다. */
@@ -384,6 +391,8 @@ async function toRows(ctx: Ctx, rows: RowSource[]): Promise<AssetRowDto[]> {
       // 이름과 id 를 한 판정으로 — 가린 줄은 둘 다 없다(rulebook 04-ui "연결 이동")
       ...holder,
       ...('holderName' in holder && r.holderId && subs.has(r.holderId) ? { holderSub: subs.get(r.holderId)! } : {}),
+      // 공용(03-flows 6 "공용 배정" · R-273) — 사용자 이름과 같은 판정
+      ...('holderName' in holder ? { sharedOrgName: r.sharedOrg?.name ?? null } : {}),
       // 관리 책임자 열(03-decisions 13-98 · 리뷰 R-53) — 상세 머리와 같은 판정
       ...managerOf(r),
       ...(r.managerId && subs.has(r.managerId) ? { managerSub: subs.get(r.managerId)! } : {}),
@@ -460,7 +469,7 @@ export async function listAssetQueryChoices(ctx: Ctx) {
   const weak = wirelessOn(ctx) && canSeeField(ctx, fields.attrs) && (await countWirelessClasses()) > 0
   // "설치 위치" 칸(03-flows 26 · R-268) — 목록이 하나라도 있을 때만
   const locations = await listInstallLocationChoices(ctx)
-  const out = { classes, people, orgs, canRegister: canRegisterAsset(ctx), recovery, mark, weak, locations }
+  const out = { classes, people, orgs, canRegister: canRegisterAsset(ctx), recovery, mark, weak, locations, shared: seeHolder }
   return out satisfies AssetQueryChoices
 }
 
@@ -661,6 +670,7 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
     where: { id },
     include: {
       holder: { select: { name: true } },
+      sharedOrg: { select: { name: true } },
       ...MANAGER_INCLUDE,
       events: { orderBy: { occurredAt: 'desc' }, take: historyTake },
     },
@@ -749,6 +759,8 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
     auditUnchecked: r.auditUnchecked,
     ...holder,
     ...('holderName' in holder && r.holderId && subs.has(r.holderId) ? { holderSub: subs.get(r.holderId)! } : {}),
+    // 공용(03-flows 6 "공용 배정" · R-273) — 사용자와 같은 판정
+    ...('holderName' in holder ? { sharedOrgName: r.sharedOrg?.name ?? null } : {}),
     cia: { c: r.ciaC as 1 | 2 | 3, i: r.ciaI as 1 | 2 | 3, a: r.ciaA as 1 | 2 | 3 },
     ciaSource: r.ciaSource as 'INHERITED' | 'MANUAL',
     ciaFrom,
@@ -1202,6 +1214,8 @@ export async function runAction(
   input: {
     id: string; action: Action
     holderId?: string
+    /** 공용 배정(03-flows 6 "공용 배정", 13-321 · 리뷰 R-273) — 사람 대신 사용 조직. holderId 와 함께 오면 거절한다 */
+    sharedOrgId?: string
     repairTo?: 'IN_USE' | 'WIPE_REQUIRED'
     /** 폐기 확인(R-35) — 사람이 다시 적은 자산번호 · 시리얼과 사유. 폐기에만 쓴다 */
     confirmAssetNo?: string
@@ -1223,6 +1237,10 @@ export async function runAction(
 
   // 배정은 사용자의 상태와 직무 등급을 읽어야 한다. 트랜잭션 밖에서 먼저 읽는다.
   let grade: { cia: { c: 1 | 2 | 3; i: 1 | 2 | 3; a: 1 | 2 | 3 }; jobRoleId: string } | null = null
+  if (input.action === 'ASSIGN' && input.holderId && input.sharedOrgId) throw new Invalid(ko.sharedWithHolder)
+  // 공용 배정 — 사용 조직이 있는 조직이어야 한다(화면 목록이 골라도 api 를 직접 부르면 통과한다). 등급은 바꾸지 않는다
+  if (input.action === 'ASSIGN' && input.sharedOrgId
+    && !(await listOrgOptions(ctx)).some((o) => o.id === input.sharedOrgId)) throw new Invalid(ko.sharedOrgMissing)
   if (input.action === 'ASSIGN' && input.holderId) {
     const target = await getAssignTarget(ctx, input.holderId)
     // 화면 목록이 퇴사자를 걸러도 api 를 직접 부르면 통과한다. 여기서 막는다.
@@ -1242,6 +1260,12 @@ export async function runAction(
     let note: string | null = null
     switch (input.action) {
       case 'ASSIGN': {
+        if (input.sharedOrgId) {
+          // 보조저장매체는 대여라 공용으로 두지 않는다(03-flows 6 "공용 배정")
+          if (before.classId && removable.has(before.classId)) throw new Invalid(ko.sharedRemovable)
+          after = ruleAssignShared(before, input.sharedOrgId)
+          break
+        }
         if (!input.holderId) throw new Invalid('사용자를 선택해야 합니다.')
         const loan = before.classId && removable.has(before.classId) ? await loanOf(ctx, input.loan ?? {}, kstToday(now)) : null
         after = ruleAssign(before, input.holderId, grade, loan)
@@ -2579,4 +2603,34 @@ export async function deleteInstallLocation(ctx: Ctx, input: { id: string }): Pr
       before: { name: row.name, protectedZone: row.protectedZone },
     })
   })
+}
+
+// ── 공용 기기 · 업무환경 보안 점검(03-flows 6 "공용 배정" · 26 "업무환경 보안 점검 줄", 03-decisions 13-321 · 리뷰 R-273) ──
+// 공용 기기 = 사용 조직(sharedOrgId)이 있는 폐기하지 않은 자산. 공용 PC = 분류(물려받음 포함)에 `mdm` · `disk_enc` 속성이 있거나
+// PC 보안 상태 수집 값이 있는 자산, 복합기 = PC 가 아니고 분류 경로 이름에 "복합기" 가 들어간 자산, 그 밖 = 나머지.
+
+const PC_ATTR_KEYS = ['mdm', 'disk_enc'] as const
+const PRINTER_WORD = '복합기'
+
+/** 정기 점검 "업무환경 보안 점검" 완료 창 표 · 완료 때 남길 건수(04-architecture `checkCounts`). 받은 tx 로만 읽는다 */
+export async function countWorkplaceTx(tx: Prisma.TransactionClient) {
+  const [pcA, pcB, printerIds, rows] = await Promise.all([
+    listClassIdsWithAttrIn(PC_ATTR_KEYS[0], tx),
+    listClassIdsWithAttrIn(PC_ATTR_KEYS[1], tx),
+    listClassIdsNamedIn(PRINTER_WORD, tx),
+    tx.asset.findMany({
+      where: { sharedOrgId: { not: null }, opStatus: { not: 'DISPOSED' } },
+      select: { id: true, classId: true, endpoint: { select: { encrypted: true, compliant: true } } },
+    }),
+  ])
+  const pcClass = new Set([...pcA, ...pcB])
+  const printerClass = new Set(printerIds)
+  const pcs = rows.filter((r) => (r.classId !== null && pcClass.has(r.classId)) || r.endpoint !== null)
+  const printers = rows.filter((r) => !pcs.includes(r) && r.classId !== null && printerClass.has(r.classId)).length
+  const secured = endpointConfigured()
+  return {
+    devices: rows.length, pcs: pcs.length, printers, others: rows.length - pcs.length - printers,
+    uncollected: secured ? pcs.filter((r) => r.endpoint === null).length : null,
+    noncompliant: secured ? pcs.filter((r) => r.endpoint !== null && isNoncompliant(r.endpoint)).length : null,
+  }
 }

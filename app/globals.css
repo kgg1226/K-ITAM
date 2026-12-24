@@ -1088,6 +1088,9 @@ a.soon-card__kind--link:hover { text-decoration: underline; }
   padding: 9px 0; border-bottom: 1px solid var(--bd); font-size: 14px;
 }
 .cost-lines__dot { width: 10px; height: 10px; border-radius: 3px; }
+/* 조직 줄 아래 들여 쓴 공용 몫(03-flows 13 · R-273) — 점 없이 이름만 들여 쓴다 */
+.cost-lines__sub .cost-lines__name { padding-inline-start: 16px; }
+.cost-lines__sub .cost-lines__name > b { font-weight: 400; color: var(--tx2); }
 .cost-lines__name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-width: 0; }
 /* 끊을 곳 없는 긴 이름(소프트웨어 120자 · 팀 · 사람 · 분류)이 카드 줄을 밀지 않게 — 이름은 다 보이도록 줄을 바꾼다(리뷰 R-106).
    `anywhere` 여야 최소 폭(min-content)이 줄어 flex 항목이 칸 안에 든다 — `break-word` 는 최소 폭을 줄이지 않는다 */
@@ -3214,6 +3217,8 @@ td .person-sub, th .person-sub { display: block; margin-left: 0; overflow: hidde
 .software__sub .person-sub { font-size: inherit; }
 /* 자산 목록의 관리 책임자 열(리뷰 R-53) — 없음은 흐리게, 이관 대기는 이름 아래 작게 */
 .assets__manager .assets__none { color: var(--tx3); }
+/* 공용 자산의 사용 조직(03-flows 6 "공용 배정" · R-273) — "공용 · 재무팀" 의 조직은 둘째 글자색 */
+.assets__shared-org { color: var(--tx2); }
 .assets__manager .assets__pending { display: block; font-size: 13px; color: var(--tx3); overflow: hidden; text-overflow: ellipsis; }
 .btn-link { background: none; border: 0; padding: 0; color: var(--a700); text-decoration: underline; cursor: pointer; font: inherit; }
 .tag--pending { background: var(--amberF); color: var(--amber); }

@@ -17,6 +17,8 @@ model Asset {
   warrantyUntil      DateTime?       @map("warranty_until") @db.Date
   eolUntil           DateTime?       @map("eol_until") @db.Date
   holderId           String?         @map("holder_id") @db.Uuid
+  /// 공용 자산의 사용 조직(02-data-model, 03-decisions 13-321 · 리뷰 R-273). holderId 와 함께 찰 수 없다(검사 제약). 회수 접수 때는 두고 초기화 완료 · 폐기 때 비운다
+  sharedOrgId        String?         @map("shared_org_id") @db.Uuid
   /// 관리 책임자(02-data-model, 03-decisions U-9). 맡은 자산을 수정 · 할당 · 회수한다(단계 U-5b). 퇴사해도 비우지 않는다.
   managerId          String?         @map("manager_id") @db.Uuid
   /// 이관을 기다리는 관리 책임자(03-decisions 8-3). 받는 사람이 확인하면 managerId 로 옮기고 비운다.
@@ -60,6 +62,7 @@ model Asset {
   updatedAt          DateTime        @updatedAt @map("updated_at")
 
   holder           Person?          @relation(fields: [holderId], references: [id])
+  sharedOrg        Org?             @relation("AssetSharedOrg", fields: [sharedOrgId], references: [id], onDelete: SetNull)
   manager          Person?          @relation("AssetManager", fields: [managerId], references: [id], onDelete: Restrict)
   loanApprover     Person?          @relation("AssetLoanApprover", fields: [loanApproverId], references: [id], onDelete: Restrict)
   carryOutApprover Person?          @relation("AssetCarryApprover", fields: [carryOutApproverId], references: [id], onDelete: Restrict)
@@ -83,6 +86,7 @@ model Asset {
 
   @@index([opStatus])
   @@index([holderId])
+  @@index([sharedOrgId])
   @@index([managerId])
   @@index([managerPendingId])
   @@index([loanDueAt])

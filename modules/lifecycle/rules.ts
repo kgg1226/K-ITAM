@@ -1,5 +1,5 @@
 // 순수 함수만 둔다. 상태 전이 자체는 core/domain/asset/rules.ts 가 정본이다.
-import { ACTION_FROM, CARRY_REASONS, LOAN_REASON_MAX, blocksLeave, loanDueOk, type OpAction } from '@/core/domain/asset/rules'
+import { ACTION_FROM, CARRY_REASONS, SHARED_HOLDER, LOAN_REASON_MAX, blocksLeave, loanDueOk, type OpAction } from '@/core/domain/asset/rules'
 import { DAY_RE, daysBetween, isRealDay, kstDayOf, kstToday } from '@/core/domain/day'
 import type { AssetDetailDto, IncidentStatus, OpStatus } from './dto'
 import { ko } from './locales/ko'
@@ -280,6 +280,8 @@ export type AssetQueryChoices<
   mark?: boolean
   /** "표시" 칸의 값 "약한 설정"(03-flows 26 · 13-320 · R-272) — 기능 `wireless-check` 가 켜졌고 무선 AP 분류가 하나라도 있을 때만. 아니면 `mark=weak` 를 무시한다 */
   weak?: boolean
+  /** 사용자 칸의 값 "공용"(03-flows 6 "공용 배정" · R-273) — 사용자가 보이는 사람에게만. 아니면 `holderId=shared` 를 무시한다 */
+  shared?: boolean
   /** "설치 위치" 선택 칸(03-flows 26 "설치 위치 목록" · R-268) — 목록이 하나라도 있을 때만. 비면 질의를 무시한다 */
   locations?: { id: string; name: string }[]
 }
@@ -305,7 +307,8 @@ export function assetFilterOf(q: AssetQuery, c: AssetQueryChoices): AssetQueryFi
     statusOp: pickOp(q.statusOp, true),
     filter: {
       classIds: pickMany(q.classId, c.classes.map((x) => x.id)),
-      holderIds: pickMany(q.holderId, c.people.map((x) => x.id)),
+      // 사용자 칸 맨 위 값 "공용"(03-flows 6 · R-273) — 사용자가 보이는 사람에게만(`shared`)
+      holderIds: pickMany(q.holderId, [...(c.shared ? [SHARED_HOLDER] : []), ...c.people.map((x) => x.id)]),
       orgIds: pickMany(q.orgId, c.orgs.map((x) => x.id)),
       warranty: oneOf(q.warranty, ASSET_WINDOWS),
       eol: oneOf(q.eol, ASSET_EOL_WINDOWS),
@@ -379,7 +382,7 @@ export function assetSentenceRows(
   return [
     { subject: statusSubject, labels: f.statuses.map(button), op: f.statusOp },
     { subject: ko.sentenceClass, labels: names(c.classes, (v) => v.name, x.classIds), op: 'or' },
-    { subject: ko.sentenceHolder, labels: names(c.people, (v) => v.name, x.holderIds), op: 'or' },
+    { subject: ko.sentenceHolder, labels: [...(x.holderIds?.includes(SHARED_HOLDER) ? [ko.sharedHolder] : []), ...names(c.people, (v) => v.name, x.holderIds)], op: 'or' },
     { subject: ko.sentenceOrg, labels: names(c.orgs, (v) => v.path, x.orgIds), op: 'or' },
     { subject: ko.sentenceWarranty, labels: windowText(x.warranty), op: 'or' },
     { subject: ko.sentenceEol, labels: windowText(x.eol), op: 'or' },

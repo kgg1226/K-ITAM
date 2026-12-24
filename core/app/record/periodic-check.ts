@@ -60,6 +60,8 @@ export type PeriodicCheckRowDto = {
   locationTable: CheckCounts['INSTALL_LOCATION_REVIEW'] | null
   /** 비인가 무선 점검 줄(13-320 · 리뷰 R-272)의 미완료 줄만 — 완료 창 표(업무 · 외부인 · 합계 × 등록 AP · 약한 설정). 완료 때 남길 건수와 같은 함수로 미리 센다 */
   wirelessTable: CheckCounts['WIRELESS_REVIEW'] | null
+  /** 업무환경 보안 점검(03-flows 26 · 13-321 · R-273) 미완료 줄만 — 완료 창 읽기 전용 표(공용 PC · 복합기 · 그 밖 · 합계). 대상 없음이 없다 */
+  workplaceTable: CheckCounts['WORKPLACE_REVIEW'] | null
   /**
    * 직무 분리 보완 검토 줄(13-318 · 리뷰 R-270)의 미완료 줄만 — 완료 창의 값 줄 · 표 · 검토자 선택 칸. 다른 업무 · 완료 줄은 null.
    * `actors` 는 처리자 열의 이름(최고 관리자가 둘 이상일 때만 그린다), `reviewer` 는 미리 선택할 사람, `me` 는 고를 수 없는 본인(person.id)
@@ -172,6 +174,13 @@ function countsOf(task: CheckTask, v: unknown): CheckCounts[CountedCheck] | null
     const [aps, weak, workAps, workWeak, guestAps, guestWeak] = v as number[]
     return { aps: aps!, weak: weak!, workAps: workAps!, workWeak: workWeak!, guestAps: guestAps!, guestWeak: guestWeak! }
   }
+  if (task === 'WORKPLACE_REVIEW') {
+    const v = [n('devices'), n('pcs'), n('printers'), n('others')]
+    if (v.some((x) => x === null)) return null
+    const [devices, pcs, printers, others] = v as number[]
+    // 미수집 · 미준수는 PC 관리 프로그램 연동이 없던 때 null 로 남는다
+    return { devices: devices!, pcs: pcs!, printers: printers!, others: others!, uncollected: n('uncollected'), noncompliant: n('noncompliant') }
+  }
   return null
 }
 
@@ -277,6 +286,9 @@ export async function listPeriodicChecks(ctx: Ctx, now: Date = new Date()): Prom
   const wirelessTable = tasks.includes('WIRELESS_REVIEW') && !(none as Set<string>).has('WIRELESS_REVIEW')
     ? countsOf('WIRELESS_REVIEW', await runCheckCounts('WIRELESS_REVIEW', prisma as unknown as Prisma.TransactionClient)) as CheckCounts['WIRELESS_REVIEW'] | null
     : null
+  const workplaceTable = tasks.includes('WORKPLACE_REVIEW')
+    ? countsOf('WORKPLACE_REVIEW', await runCheckCounts('WORKPLACE_REVIEW', prisma as unknown as Prisma.TransactionClient)) as CheckCounts['WORKPLACE_REVIEW'] | null
+    : null
   const noTarget: PeriodicChecksDto['noTarget'] = []
   const rows = tasks.flatMap((task): PeriodicCheckRowDto[] => {
     const cycle = checkCycleOf(task, media)
@@ -310,6 +322,7 @@ export async function listPeriodicChecks(ctx: Ctx, now: Date = new Date()): Prom
       itemCounts: hit ? itemCountsOf(hit.items) : null,
       locationTable: task === 'INSTALL_LOCATION_REVIEW' && !hit ? locationTable : null,
       wirelessTable: task === 'WIRELESS_REVIEW' && !hit ? wirelessTable : null,
+      workplaceTable: task === 'WORKPLACE_REVIEW' && !hit ? workplaceTable : null,
       segregation: null,
     }]
   })

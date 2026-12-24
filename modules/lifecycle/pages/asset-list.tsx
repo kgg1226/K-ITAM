@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { SHARED_HOLDER } from '@/core/domain/asset/rules'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
@@ -188,7 +189,7 @@ export default async function AssetListPage(props: {
           <>
             {/* 사람을 고르는 칸의 줄은 "이름 (조직 · 직책)"(13-176 ⑤, 리뷰 R-91 나) */}
             <CheckMenu name="holderId" label={ko.filterHolder} allLabel={ko.filterAll} selected={holderIds}
-              options={people.map((p) => ({ value: p.id, label: personOptionLabel(p) }))} />
+              options={[{ value: SHARED_HOLDER, label: ko.sharedHolder }, ...people.map((p) => ({ value: p.id, label: personOptionLabel(p) }))]} />
             <CheckMenu name="orgId" label={ko.filterOrg} allLabel={ko.filterAll} selected={orgIds}
               options={orgs.map((o) => ({ value: o.id, label: o.path }))} />
           </>

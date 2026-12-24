@@ -1956,18 +1956,19 @@ function line(label: string, amount: bigint, total: bigint, o: { note?: string |
 }
 
 /** 금액 순으로 앞 여섯에 범주색, 나머지는 회색 "그 외" 한 줄. */
-function ranked<T extends { label: string; amount: bigint; note: string | null; warn?: boolean; softwareId?: string; seat?: CostLineDto['seat'] }>(
+function ranked<T extends { label: string; amount: bigint; note: string | null; warn?: boolean; softwareId?: string; seat?: CostLineDto['seat']; after?: CostLineDto[] }>(
   rows: T[],
   total: bigint,
   rest: (n: number, amount: bigint, items: T[]) => CostLineDto,
 ): CostLineDto[] {
   const sorted = byAmountDesc(rows)
   const { top } = topAndRest(sorted, TONES)
-  const out = top.map((r, i) => ({
+  // `after` — 그 줄 바로 아래 들여 쓴 줄(팀별 하드웨어의 공용 몫, R-273). "그 외" 로 접히면 접힌 줄 금액에만 든다
+  const out = top.flatMap((r, i) => [{
     ...line(r.label, r.amount, total, { note: r.note, warn: r.warn, tone: i + 1 }),
     ...(r.softwareId ? { softwareId: r.softwareId } : {}),
     ...(r.seat ? { seat: r.seat } : {}),
-  }))
+  }, ...(r.after ?? [])])
   if (sorted.length > TONES) {
     const others = sorted.slice(TONES)
     out.push(rest(others.length, others.reduce((s, r) => s + r.amount, 0n), others))
@@ -2696,24 +2697,41 @@ export async function getHardwareCard(ctx: Ctx, today = kstToday()): Promise<Har
   // 팀 · 직무 · 사용자별 — 자산의 사용자로
   const facts = new Map(people.people.map((p) => [p.id, p]))
   const hwGroup = (key: 'team' | 'job' | 'user'): CostTabDto => {
-    const groups = new Map<string, { label: string; amount: bigint; count: number }>()
+    const groups = new Map<string, { label: string; amount: bigint; count: number; shared: { amount: bigint; count: number } }>()
     let stock = { amount: 0n, count: 0 }
+    // 공용(03-flows 13 · R-273) — 직무별은 직무가 없어 끝의 회색 줄 하나
+    let sharedJob = { amount: 0n, count: 0 }
     let left = { amount: 0n, count: 0 }
     const orgName = new Map(people.orgs.map((o) => [o.id, o.name]))
     const jobName = new Map(people.jobs.map((j) => [j.id, j.name]))
     for (const a of held.assets) {
       const v = priceOf(a.id)
       const p = a.holderId ? facts.get(a.holderId) : undefined
+      if (a.sharedOrgId) {
+        if (key === 'job') { sharedJob = { amount: sharedJob.amount + v, count: sharedJob.count + 1 }; continue }
+        // 팀별은 사용 조직에 넣고 그 몫을 따로 센다, 사용자별은 조직마다 "공용 · 조직" 한 줄
+        const k = key === 'team' ? a.sharedOrgId : `shared:${a.sharedOrgId}`
+        const org = orgName.get(a.sharedOrgId) ?? ''
+        const g = groups.get(k) ?? { label: key === 'team' ? org : d.sharedOf(org), amount: 0n, count: 0, shared: { amount: 0n, count: 0 } }
+        g.amount += v
+        g.count += 1
+        if (key === 'team') g.shared = { amount: g.shared.amount + v, count: g.shared.count + 1 }
+        groups.set(k, g)
+        continue
+      }
       if (!a.holderId) { stock = { amount: stock.amount + v, count: stock.count + 1 }; continue }
       if (p?.left) { left = { amount: left.amount + v, count: left.count + 1 }; continue }
       const k = key === 'team' ? p?.orgId ?? '' : key === 'job' ? p?.jobRoleId ?? '' : a.holderId
       const label = key === 'team' ? (k ? orgName.get(k) ?? '' : d.noOrg) : key === 'job' ? (k ? jobName.get(k) ?? '' : d.noJob) : p?.name ?? ''
-      const g = groups.get(k) ?? { label, amount: 0n, count: 0 }
+      const g = groups.get(k) ?? { label, amount: 0n, count: 0, shared: { amount: 0n, count: 0 } }
       g.amount += v
       g.count += 1
       groups.set(k, g)
     }
-    const rows = [...groups.values()].map((g) => ({ label: g.label, amount: g.amount, note: d.assetCount(g.count), count: g.count }))
+    const rows = [...groups.values()].map((g) => ({
+      label: g.label, amount: g.amount, note: d.assetCount(g.count), count: g.count,
+      ...(g.shared.count > 0 ? { after: [{ ...line(d.shared, g.shared.amount, total, { note: d.assetCount(g.shared.count) }), sub: true as const }] } : {}),
+    }))
     const lines = ranked(rows, total, (n, amt, items) => line(
       key === 'team' ? d.restTeam : key === 'job' ? d.restJob : d.restItems(n), amt, total,
       { note: d.assetCount(items.reduce((s, r) => s + r.count, 0)) },
@@ -2723,6 +2741,7 @@ export async function getHardwareCard(ctx: Ctx, today = kstToday()): Promise<Har
       center: { label: d.center[key], count: groups.size, unit: key === 'user' ? d.unit.person : d.unit.group },
       lines: [
         ...lines,
+        ...(sharedJob.count ? [line(d.shared, sharedJob.amount, total, { note: d.assetCount(sharedJob.count) })] : []),
         ...(stock.count ? [line(d.stock, stock.amount, total, { note: d.assetCount(stock.count) })] : []),
         ...(left.count ? [line(d.left, left.amount, total, { note: d.assetCount(left.count) })] : []),
       ],

@@ -18,7 +18,7 @@ import { EndpointLine } from '@/core/ui/endpoint-line'
 import { securityGrade } from '@/core/domain/security-grade'
 import { DaysLeftBare } from '@/core/ui/days-left'
 import { common } from '@/core/locales/ko'
-import { listAssignablePeople, listPledgelessIds } from '@/modules/directory/reads'
+import { listAssignablePeople, listOrgOptions, listPledgelessIds } from '@/modules/directory/reads'
 import { getAsset, getAssetLife, listAssetManagerCandidates } from '../service'
 import type { PublicMarkDto } from '../dto'
 import { ciaSourceText, dayClass, daysUntil, loanDueState } from '../rules'
@@ -49,8 +49,10 @@ export default async function AssetDetailPage(props: {
   const a = await orNotFound(getAsset(ctx, id))
   // `asset` 수정 또는 그 자산의 관리 책임자 — 서버가 그 자산으로 판정했다(07-permissions, 단계 U-5b)
   const canWrite = a.can.write
-  const [people, candidates, life, days] = await Promise.all([
+  const [people, orgs, candidates, life, days] = await Promise.all([
     canWrite ? listAssignablePeople(ctx) : Promise.resolve([]),
+    // 공용 배정의 사용 조직(03-flows 6 "공용 배정" · R-273) — 보조저장매체는 공용으로 두지 않는다
+    canWrite && !a.removable ? listOrgOptions(ctx) : Promise.resolve([]),
     a.can.assignManager ? listAssetManagerCandidates(ctx) : Promise.resolve(null),
     getAssetLife(ctx, id),
     assetDaysOf(ctx, id),
@@ -184,7 +186,8 @@ export default async function AssetDetailPage(props: {
           serial={'serial' in a ? a.serial ?? null : null}
           allowed={allowed}
           people={people.map((p) => ({ id: p.id, name: p.name, orgName: p.orgName, title: p.title, noPledge: noPledge.has(p.id) }))}
-          hasHolder={Boolean(a.holderId)}
+          hasHolder={Boolean(a.holderId) || ('sharedOrgName' in a && Boolean(a.sharedOrgName))}
+          orgs={orgs}
           removable={a.removable}
           today={today}
         />
@@ -200,8 +203,11 @@ export default async function AssetDetailPage(props: {
             <h2 className="asset-kpi__title" id="kpi-holder">{ko.colHolder}</h2>
             <p className="asset-kpi__big">
               {a.holderId && a.holderName ? <Link href={personHref(locale, a.holderId)}>{a.holderName}</Link>
+                : a.sharedOrgName ? ko.sharedHolder
                 : a.holderName ?? <span className="asset-kpi__none">—</span>}
             </p>
+            {/* 공용(03-flows 6 "공용 배정" · R-273) — 큰 글씨 "공용", 그 아래 사용 조직 */}
+            {!a.holderId && a.sharedOrgName && <p className="asset-kpi__sub">{a.sharedOrgName}</p>}
             {/* 같은 이름일 때만 "조직 · 직책"(리뷰 R-57) — 서버가 판정해 실었다 */}
             {a.holderSub && <p className="asset-kpi__sub"><PersonSub {...a.holderSub} locale={locale} /></p>}
           </section>

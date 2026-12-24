@@ -13,6 +13,8 @@ model Org {
   parent   Org?     @relation("OrgTree", fields: [parentId], references: [id])
   children Org[]    @relation("OrgTree")
   people   Person[] @relation("OrgMembers")
+  // 공용 자산의 사용 조직(13-321 · 리뷰 R-273) — 조직을 지우면 비운다
+  sharedAssets Asset[] @relation("AssetSharedOrg")
   // 사람 행은 지우지 않지만(파기도 가리기만 한다) 끊어진 참조가 남지 않게 SetNull
   head     Person?  @relation("OrgHead", fields: [headId], references: [id], onDelete: SetNull)
 
