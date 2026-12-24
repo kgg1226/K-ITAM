@@ -4638,6 +4638,8 @@ a.people-fig__chip[aria-current] { border-color: var(--a700); color: var(--a700)
 .assets__mark-pending { font-size: 13px; color: var(--tx2); padding-bottom: 6px; }
 .assets__mark-pending .tnum { color: var(--amber); font-weight: 600; }
 .asset-page__public .is-warn { color: var(--amber); font-weight: 600; }
+/* 무선 AP 약한 값(03-flows 26 · 13-320 · 리뷰 R-272) — 값 글자만 주황, 태그 없음 */
+.asset-page__weak { color: var(--amber); font-weight: 600; }
 
 /* 설정 "설치 위치"(screens "설치 위치", 03-flows 26 · 리뷰 R-268) — 분류 탭 안 자산 표(`.class-assets__table`)와 같은 꼴 */
 .locations__scroll { overflow-x: auto; contain: paint; }

@@ -155,7 +155,7 @@ export type CheckNotes = {
 export type CheckNoteProbe = (ctx: Ctx) => Promise<CheckNotes[NotedCheck] | null>
 
 /** 대상이 없으면 줄을 숨기는 정기 점검 업무 — **core 가 정한 이름만**(13-326 ①). 늘릴 때 여기 · 04-architecture · locales `checks.noTarget` 에 먼저 적는다 */
-export const TARGETED_CHECKS = ['REMOVABLE_MEDIA_REVIEW', 'KEY_ROLE_REVIEW', 'DR_TEST', 'PUBLIC_SERVER_REVIEW', 'SECURITY_SYSTEM_REVIEW', 'INSTALL_LOCATION_REVIEW', 'PROTECTIVE_EQUIPMENT_REVIEW'] as const
+export const TARGETED_CHECKS = ['REMOVABLE_MEDIA_REVIEW', 'KEY_ROLE_REVIEW', 'DR_TEST', 'PUBLIC_SERVER_REVIEW', 'SECURITY_SYSTEM_REVIEW', 'INSTALL_LOCATION_REVIEW', 'PROTECTIVE_EQUIPMENT_REVIEW', 'WIRELESS_REVIEW'] as const
 export type TargetedCheck = (typeof TARGETED_CHECKS)[number]
 
 /** 대상이 있는가 — 있고 없음만 돌려준다(건수 · 이름은 싣지 않는다) */
@@ -185,7 +185,7 @@ export type DoneCheck = (typeof DONE_CHECKS)[number]
 export type CheckDoneHook = (tx: Prisma.TransactionClient, items: readonly CheckItem[], day: string) => Promise<void>
 
 /** 완료 때 건수를 남기는 정기 점검 업무 — **core 가 정한 이름만**(13-259 "이 줄만"). 늘릴 때 여기와 04-architecture 에 먼저 적는다 */
-export const COUNTED_CHECKS = ['ACCOUNT_REVIEW', 'TRAINING_REVIEW', 'SOFTWARE_REVIEW', 'KEY_ROLE_REVIEW', 'DR_TEST', 'PUBLIC_SERVER_REVIEW', 'INSTALL_LOCATION_REVIEW'] as const
+export const COUNTED_CHECKS = ['ACCOUNT_REVIEW', 'TRAINING_REVIEW', 'SOFTWARE_REVIEW', 'KEY_ROLE_REVIEW', 'DR_TEST', 'PUBLIC_SERVER_REVIEW', 'INSTALL_LOCATION_REVIEW', 'WIRELESS_REVIEW'] as const
 export type CountedCheck = (typeof COUNTED_CHECKS)[number]
 
 /** 업무마다 남기는 건수의 모양(02-data-model `periodic_check.counts`) */
@@ -203,6 +203,8 @@ export type CheckCounts = {
   PUBLIC_SERVER_REVIEW: { servers: number; wide: number }
   /** 설치 위치 현행화(13-316 · 리뷰 R-268) — 그 시점 위치별 대수(이름 순, 폐기 제외) · 위치 미지정 수. 완료 창 표도 같은 값을 미리 그린다 */
   INSTALL_LOCATION_REVIEW: { locations: { name: string; protectedZone: boolean | null; count: number }[]; unassigned: number }
+  /** 비인가 무선 점검(13-320 · 리뷰 R-272) — 그 시점 무선 AP(폐기 제외) · 약한 설정 수와 용도 업무 · 외부인별 수. 완료 창 표도 같은 값을 미리 그린다 */
+  WIRELESS_REVIEW: { aps: number; weak: number; workAps: number; workWeak: number; guestAps: number; guestWeak: number }
 }
 
 /** 건수 세기 — **받은 `tx` 로만 읽는다**(`tests/arch/hooks.test.ts`). 권한 판정은 정기 점검이 먼저 한다(최고 관리자) */

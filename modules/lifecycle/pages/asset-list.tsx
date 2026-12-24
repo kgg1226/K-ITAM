@@ -220,12 +220,14 @@ export default async function AssetListPage(props: {
         )}
         {/* 외부 공개(03-flows 42 · 13-319 ① · R-271) — 기능 `public-servers` 가 켜졌고 클라우드 연동 또는 후보 · 확인 줄이 있을 때만.
             "공개 후보 n" 은 대기 후보가 있을 때만, 누르면 `mark=candidate` */}
-        {choices.mark && (
+        {/* 약한 설정(03-flows 26 · 13-320 · R-272) — 기능 `wireless-check` 가 켜졌고 무선 AP 분류가 있을 때 같은 칸에 값 하나. 값마다 제 조건일 때만 */}
+        {(choices.mark || choices.weak) && (
           <div className="assets__mark">
             <label htmlFor="mark">{publicText.filter}</label>
-            <select id="mark" name="mark" defaultValue={filter.mark === 'public' ? 'public' : ''}>
+            <select id="mark" name="mark" defaultValue={filter.mark === 'public' || filter.mark === 'weak' ? filter.mark : ''}>
               <option value="">{publicText.filterAll}</option>
-              <option value="public">{publicText.filterPublic}</option>
+              {choices.mark && <option value="public">{publicText.filterPublic}</option>}
+              {choices.weak && <option value="weak">{ko.wireless.filterWeak}</option>}
             </select>
             {pendingPublic > 0 && (
               <Link className="assets__mark-pending" href={assetListHref(locale, { mark: 'candidate' })}>

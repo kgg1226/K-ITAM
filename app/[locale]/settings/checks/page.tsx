@@ -61,6 +61,15 @@ const hrefOf = (locale: string, task: CheckTask): string | null =>
  * 도입 소프트웨어 재검토(13-285 ④ · 리뷰 R-239)는 검토 없음이 0 이 아니면 그 숫자만 주황(기준 그림 `saas-review-1218`)
  */
 function Counts({ c }: { c: NonNullable<PeriodicCheckRowDto['counts']> }) {
+  // 비인가 무선 점검(13-320 · 리뷰 R-272, 기준 그림 wireless-1222) — "AP n · 약한 설정 n", 뒤 숫자가 0 이 아니면 주황
+  if ('guestAps' in c) {
+    const w = t.wirelessCounts
+    return (
+      <span className="checks__counts num">
+        {w.aps} {c.aps} · {w.weak} <span className={c.weak > 0 ? 'checks__counts-warn' : undefined}>{c.weak}</span>
+      </span>
+    )
+  }
   // 설치 위치 현행화(13-316 · 리뷰 R-268, 기준 그림 system-location-1222) — "위치 n · 위치 미지정 n", 뒤 숫자가 0 이 아니면 주황
   if ('unassigned' in c) {
     const w = t.locationCounts
@@ -192,6 +201,27 @@ function locationTable(r: PeriodicCheckRowDto, locale: string) {
   }
 }
 
+/**
+ * 비인가 무선 점검 완료 창 표(03-flows 26 "무선 AP · 비인가 무선 점검 줄", 13-320 · 리뷰 R-272) — 구분 · 등록 AP · 약한 설정, 줄 업무 · 외부인 · 합계.
+ * 약한 설정이 1 이상이면 숫자만 주황이고 "표시: 약한 설정" 으로 거른 자산 목록(새 창)
+ */
+function wirelessTable(r: PeriodicCheckRowDto, locale: string) {
+  const c = r.wirelessTable
+  if (!c) return undefined
+  const w = t.wirelessTable
+  const weakHref = assetListHref(locale, { mark: 'weak' })
+  const row = (name: string, aps: number, weak: number) => ({ cells: [
+    { parts: [{ text: name }] },
+    { parts: [{ text: String(aps) }], mono: true },
+    { parts: [{ text: String(weak), ...(weak > 0 ? { warn: true, href: weakHref, newTab: true } : {}) }], mono: true },
+  ] })
+  return {
+    caption: w.caption,
+    head: [w.kind, w.aps, w.weak],
+    rows: [row(w.work, c.workAps, c.workWeak), row(w.guest, c.guestAps, c.guestWeak), row(w.total, c.aps, c.weak)],
+  }
+}
+
 function publicTable(r: PeriodicCheckRowDto) {
   const p = r.publicServers
   if (!p) return undefined
@@ -276,7 +306,7 @@ function Row({ r, locale, today, me }: { r: PeriodicCheckRowDto; locale: string;
             body={r.task === 'LOG_REVIEW' ? undefined : { task: r.task, period: r.period }}
             autoLine={osLine(r)}
             autoText={r.segregation?.line}
-            autoTable={publicTable(r) ?? locationTable(r, locale) ?? segTable(r, locale)}
+            autoTable={publicTable(r) ?? locationTable(r, locale) ?? wirelessTable(r, locale) ?? segTable(r, locale)}
             reviewer={r.segregation ? {
               options: r.segregation.reviewers.map((p) => ({ id: p.id, label: p.org ? `${p.name} · ${p.org}` : p.name })),
               value: r.segregation.reviewer, me: r.segregation.me,

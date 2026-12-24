@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ACTION_FROM } from '@/core/domain/asset/rules'
 import { ko } from './locales/ko'
-import { sameLocationName } from './rules'
+import { isWeakAttr, sameLocationName, weakAttrKeys, weakTitleOf, wirelessCountsOf } from './rules'
 import { ko as lifecycleKo } from './locales/ko'
 import { BULK_STATUS_ACTIONS, DISPOSE_REASON_MAX, actionsFor, assetFilterOf, assetListEmptyText, assetQueryOf, assetSentenceRows, ciaSourceText, dayClass, daysLeftText, daysUntil, disposeMismatch, eolPrefill, isHeld, leaveAssetsOf, topGroups, yearWindow, warrantyTimeline, labeledPoints, classBars, lifeBand, lifeAxis, lifeSpanText, lifeElapsedPct, lifeMarkText, lifeMissingWords, loanDueState, loanProblem, carryProblem, carryInProblem, carryTag, drCounts, isCoreAsset, latestTest, recoveryGoalText, recoveryMinutesOf, recoveryOver, recoveryBackupOver, recoveryPlanProblem, recoveryStale, recoveryTestProblem, recoveryTookText, shiftDayMonths, quarterEndOf, isInspectDue, inspectOverdueDays, type LifeChange, type LifeState } from './rules'
 import { kstToday } from '@/core/domain/day'
@@ -663,5 +663,38 @@ describe('설치 위치의 같은 이름(03-decisions 13-353 ① · 13-355, 리�
     expect(lifecycleKo.location.duplicateOf('2층 서버실')).toBe("'2층 서버실' 과 같은 이름입니다")
     expect(lifecycleKo.location.duplicateOf('본사 서버')).toBe("'본사 서버' 와 같은 이름입니다")
     expect(lifecycleKo.location.mergeTitle('2층 서버실')).toBe("'2층 서버실' 과 합침")
+  })
+})
+
+// 무선 AP 약한 설정(03-flows 26 · 13-320 · 리뷰 R-272)
+describe('무선 AP 약한 설정', () => {
+  it('WPA · WEP · 없음 · 관리자 비밀번호 기본값이 약하다 — 빈 값은 약하지 않다', () => {
+    for (const v of ['WPA', 'WEP', '없음']) expect(isWeakAttr('wifi_encryption', v)).toBe(true)
+    for (const v of ['WPA3', 'WPA2-Enterprise', 'WPA2-Personal', '', null]) expect(isWeakAttr('wifi_encryption', v)).toBe(false)
+    expect(isWeakAttr('admin_pw', '기본값')).toBe(true)
+    expect(isWeakAttr('admin_pw', '변경함')).toBe(false)
+    expect(isWeakAttr('ap_use', '외부인')).toBe(false)
+    expect(weakAttrKeys({})).toEqual([])
+    expect(weakAttrKeys(null)).toEqual([])
+  })
+  it('title 은 약한 값을 " · " 로 잇고, 약한 값이 없으면 null', () => {
+    expect(weakTitleOf({ wifi_encryption: 'WEP', admin_pw: '기본값' })).toBe('암호화 WEP · 관리자 비밀번호 기본값')
+    expect(weakTitleOf({ wifi_encryption: 'WPA3', admin_pw: '기본값' })).toBe('관리자 비밀번호 기본값')
+    expect(weakTitleOf({ wifi_encryption: 'WPA3', admin_pw: '변경함' })).toBeNull()
+  })
+  it('건수 — 용도가 비면 합계에만', () => {
+    expect(wirelessCountsOf([
+      { ap_use: '업무', wifi_encryption: 'WPA3' },
+      { ap_use: '업무', wifi_encryption: 'WEP' },
+      { ap_use: '외부인', admin_pw: '기본값' },
+      { wifi_encryption: '없음' },
+    ])).toEqual({ aps: 4, weak: 3, workAps: 2, workWeak: 1, guestAps: 1, guestWeak: 1 })
+    expect(wirelessCountsOf([])).toEqual({ aps: 0, weak: 0, workAps: 0, workWeak: 0, guestAps: 0, guestWeak: 0 })
+  })
+  it('"표시: 약한 설정" 은 값이 열렸을 때만 받는다', () => {
+    const c = { classes: [], people: [], orgs: [], canRegister: false }
+    expect(assetFilterOf({ mark: 'weak' }, { ...c, weak: true }).filter.mark).toBe('weak')
+    expect(assetFilterOf({ mark: 'weak' }, { ...c, weak: false }).filter.mark).toBeUndefined()
+    expect(assetFilterOf({ mark: 'public' }, { ...c, weak: true }).filter.mark).toBeUndefined()
   })
 })

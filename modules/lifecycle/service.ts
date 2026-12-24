@@ -45,6 +45,7 @@ import {
   RECOVERY_STALE_DAYS, drCounts, isCoreAsset, latestTest, recoveryGoalText, recoveryMinutesOf, recoveryOver, recoveryPlanProblem, recoveryStale, recoveryBackupOver,
   recoveryTestProblem, recoveryTookText, LOCATION_NONE, type MarkFilter, type RecoveryFilter, type RecoveryPoint, type RecoveryTime,
   EQUIP_KIND_KEY, INSPECT_CYCLE_KEY, LAST_INSPECTED_KEY, isInspectDue, inspectOverdueDays,
+  WIFI_ENCRYPTION_KEY, weakAttrKeys, weakTitleOf, wirelessCountsOf,
 } from './rules'
 import { pageRange, sizeParam } from '@/core/domain/page-range'
 import type { FilterOp, SentenceRow } from '@/core/domain/multi-filter'
@@ -209,7 +210,9 @@ async function visibleFilter(ctx: Ctx, f: AssetFilter): Promise<{ f: AssetFilter
   const empty = f.attrEmpty !== undefined ? await attrEmptyOf(ctx, f.attrEmpty) : null
   const media = f.media ? { mediaClassIds: await listRemovableClassIds(ctx) } : {}
   // 표시(03-flows 42) — 판정 · 후보 자산 id. "값이 빈 자산" 과 함께면 둘 다인 자산만
-  const marked = f.mark ? await markedIds(f.mark) : null
+  // 약한 설정은 속성 값으로 거르므로 기능이 꺼졌거나 속성이 숨김이면 받지 않는다(R-272 — 숨긴 값을 필터로 알아내는 길)
+  const mark = f.mark === 'weak' && !(wirelessOn(ctx) && canSeeField(ctx, fields.attrs)) ? undefined : f.mark
+  const marked = mark ? await markedIds(mark) : null
   const ids = empty ? ('ids' in empty ? empty.ids : []) : null
   // 설치 위치(03-flows 26 · R-268) — 위치 미지정은 자산 id 로, 목록의 위치는 이름으로 거른다(값은 위치 이름)
   const placeName = f.location && f.location !== LOCATION_NONE
@@ -230,6 +233,7 @@ async function visibleFilter(ctx: Ctx, f: AssetFilter): Promise<{ f: AssetFilter
 
 /** 표시 값 → 자산 id(03-flows 42 · R-271) — 외부 공개(클라우드 판정 + 확인) · 대기 후보 */
 async function markedIds(mark: MarkFilter): Promise<string[]> {
+  if (mark === 'weak') return weakAssetIds()
   return mark === 'public' ? publicAssetIds() : [...(await pendingCandidatesOf()).keys()]
 }
 
@@ -368,6 +372,8 @@ async function toRows(ctx: Ctx, rows: RowSource[]): Promise<AssetRowDto[]> {
   const [marks, pending] = publicOn(ctx)
     ? await Promise.all([publicMarksIn(), pendingCandidatesOf(rows.map((r) => r.id))])
     : [new Map<string, PublicMark>(), new Map<string, string[]>()]
+  // 약한 설정 태그(03-flows 26 · R-272) — 기능이 켜졌고 상세 정보가 보일 때, 무선 AP 분류의 자산만
+  const apClasses = wirelessOn(ctx) && canSeeField(ctx, fields.attrs) ? new Set(await wirelessClassIds()) : new Set<string>()
   return rows.map((r) => {
     const warrantyUntil = dayOf(r.warrantyUntil)
     const holder = holderOf(ctx, r)
@@ -392,6 +398,7 @@ async function toRows(ctx: Ctx, rows: RowSource[]): Promise<AssetRowDto[]> {
       cloudMissing: clouded && r.cloudMissing !== null && r.opStatus !== 'DISPOSED',
       publicTag: r.opStatus === 'DISPOSED' ? null : tagOf(marks.get(r.id)),
       publicCandidates: r.opStatus === 'DISPOSED' ? [] : pending.get(r.id) ?? [],
+      weakTitle: r.opStatus !== 'DISPOSED' && r.classId && apClasses.has(r.classId) ? weakTitleOf(attrsOf(r.attrs)) : null,
       warrantyUntil,
       warrantyDays: daysUntil(warrantyUntil),
       // 동작 api(`runAction`)가 받는 사람과 같은 판정 — `asset` 수정 또는 그 자산의 관리 책임자(07-permissions)
@@ -449,9 +456,11 @@ export async function listAssetQueryChoices(ctx: Ctx) {
   const recovery = recoveryOn(ctx) && (await countCoreAssets()) > 0
   // "표시" 칸(03-flows 42) — 기능이 켜졌고 클라우드 연동 또는 후보 · 확인 줄이 있을 때만
   const mark = publicOn(ctx) && (await publicFilterShown())
+  // "표시" 칸의 "약한 설정"(03-flows 26 · R-272) — 기능이 켜졌고 상세 정보(속성)가 보이며 무선 AP 분류가 하나라도 있을 때만
+  const weak = wirelessOn(ctx) && canSeeField(ctx, fields.attrs) && (await countWirelessClasses()) > 0
   // "설치 위치" 칸(03-flows 26 · R-268) — 목록이 하나라도 있을 때만
   const locations = await listInstallLocationChoices(ctx)
-  const out = { classes, people, orgs, canRegister: canRegisterAsset(ctx), recovery, mark, locations }
+  const out = { classes, people, orgs, canRegister: canRegisterAsset(ctx), recovery, mark, weak, locations }
   return out satisfies AssetQueryChoices
 }
 
@@ -719,6 +728,14 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
     // 옛 설치 위치 글(13-316 ③ 보완) — 값이 비어 위치 미지정일 때만 상세 칸 title 로
     ...(canSeeField(ctx, fields.attrs, own) && r.installLocationLegacy && locationValueOf(r.attrs) === null
       ? { installLocationLegacy: r.installLocationLegacy } : {}),
+    // 무선 AP 약한 설정(13-320 ① · R-272) — 기능이 켜졌고 속성이 보이며 무선 AP 분류의 폐기하지 않은 자산일 때만. 상세는 약한 값 자체를 주황 글자로
+    ...(await (async () => {
+      if (!canSeeField(ctx, fields.attrs, own) || !wirelessOn(ctx) || r.opStatus === 'DISPOSED' || !r.classId) return {}
+      if (!(await wirelessClassIds()).includes(r.classId)) return {}
+      const a = attrsOf(r.attrs)
+      const title = weakTitleOf(a)
+      return title ? { weakTitle: title, weakKeys: weakAttrKeys(a) } : {}
+    })()),
     // 보호설비 점검 기한 지남(13-317 ②) — 기능이 켜졌고 속성이 보일 때만
     ...(() => {
       if (!canSeeField(ctx, fields.attrs, own) || !isFeatureOn(ctx.features, 'protective-equipment')) return {}
@@ -2288,6 +2305,40 @@ export async function countPublicServersTx(tx: Prisma.TransactionClient): Promis
 /** 외부 공개 자산 수 — 정기 점검 대상이 있는가(13-319 ④ "대상 없음") */
 export async function countPublicServers(): Promise<number> {
   return (await publicAssetIds()).length
+}
+
+// ── 무선 AP 약한 설정 · 비인가 무선 점검(03-flows 26 "무선 AP · 비인가 무선 점검 줄", 03-decisions 13-320 · 리뷰 R-272) ──
+// 무선 AP = 속성 `wifi_encryption`(암호화 방식)을 가진 분류(물려받음 포함)의 폐기하지 않은 자산.
+
+const wirelessOn = (ctx: Ctx) => isFeatureOn(ctx.features, 'wireless-check')
+const attrsOf = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' ? v : {}) as Record<string, unknown>
+
+/** 무선 AP 분류 id — 물려받은 분류까지 */
+async function wirelessClassIds(): Promise<string[]> {
+  return listClassIdsWithAttrIn(WIFI_ENCRYPTION_KEY)
+}
+
+/** 무선 AP 분류 수(04-architecture `checkTargets`, 13-326 ①) — 0 이면 정기 점검 "대상 없음" · "표시" 칸에 "약한 설정" 값 없음 */
+export async function countWirelessClasses(): Promise<number> {
+  return (await wirelessClassIds()).length
+}
+
+/** 무선 AP(폐기 제외)의 속성 — **받은 tx 로만 읽는다** */
+async function wirelessAssetsTx(tx: Prisma.TransactionClient): Promise<{ id: string; attrs: Record<string, unknown> }[]> {
+  const classIds = await listClassIdsWithAttrIn(WIFI_ENCRYPTION_KEY, tx)
+  if (classIds.length === 0) return []
+  const rows = await tx.asset.findMany({ where: { classId: { in: classIds }, opStatus: { not: 'DISPOSED' } }, select: { id: true, attrs: true } })
+  return rows.map((r) => ({ id: r.id, attrs: attrsOf(r.attrs) }))
+}
+
+/** 정기 점검 "비인가 무선 점검" 완료 창 표 · 완료 때 남길 건수(04-architecture `checkCounts`) — 무선 AP · 약한 설정 수와 업무 · 외부인별 수. 받은 tx 로만 */
+export async function countWirelessTx(tx: Prisma.TransactionClient) {
+  return wirelessCountsOf((await wirelessAssetsTx(tx)).map((r) => r.attrs))
+}
+
+/** "표시: 약한 설정" 의 자산 id(03-flows 26) */
+async function weakAssetIds(): Promise<string[]> {
+  return (await wirelessAssetsTx(prisma as unknown as Prisma.TransactionClient)).filter((r) => weakAttrKeys(r.attrs).length > 0).map((r) => r.id)
 }
 
 // ── 보안시스템 정책 검토(03-flows 26 · 03-decisions 13-314 · 리뷰 R-266) ──────────────────────

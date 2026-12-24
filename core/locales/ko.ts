@@ -63,6 +63,7 @@ export const common = {
       INSTALL_LOCATION_REVIEW: '설치 위치 현행화',
       PROTECTIVE_EQUIPMENT_REVIEW: '보호설비 점검',
       SEGREGATION_REVIEW: '직무 분리 보완 검토',
+      WIRELESS_REVIEW: '비인가 무선 점검',
     },
     /** 업무 이름의 title — 확인 대상을 줄 글자로 늘어놓지 않는다(design-system v3.9, 13-274) */
     taskTitle: { OPS_ACCESS_REVIEW: '확인 대상 · AWS · GitHub · 서버 접속 · 최고 관리자' } as Partial<Record<string, string>>,
@@ -100,6 +101,9 @@ export const common = {
     nothingDue: '대상 없음',
     /** 설치 위치 현행화 완료 상태 뒤 한 줄 · 완료 창 표(13-316 · 리뷰 R-268, 기준 그림 system-location-1222) — 위치 미지정은 0 이 아니면 주황 */
     locationCounts: { locations: '위치', unassigned: '위치 미지정' },
+    /** 비인가 무선 점검(13-320 · 리뷰 R-272, 기준 그림 wireless-1222) — 완료 줄 · 완료 창 표 */
+    wirelessCounts: { aps: 'AP', weak: '약한 설정' },
+    wirelessTable: { caption: '무선 AP 현황(자동)', kind: '구분', aps: '등록 AP', weak: '약한 설정', work: '업무', guest: '외부인', total: '합계' },
     locationTable: { caption: '설치 위치별 대수(자동)', location: '설치 위치', zone: '보호구역', count: '대수', zoneTag: '보호구역', needsCheck: '확인 필요', unassigned: '위치 미지정' },
     /** 직무 분리 보완 검토 완료 창(13-318 · 리뷰 R-270, 기준 그림 segregation-1222 · segregation-survey 6절) */
     segregation: {
@@ -128,7 +132,7 @@ export const common = {
     foldDone: (n: number) => `완료 ${n}건`,
     foldNoTarget: (n: number) => `대상 없음 ${n}건`,
     /** 대상 없음 사유 — 업무마다(core `TARGETED_CHECKS`, 04-architecture `checkTargets`) */
-    noTarget: { REMOVABLE_MEDIA_REVIEW: '보조저장매체 표시 분류 없음', KEY_ROLE_REVIEW: '주요 직무자 없음', DR_TEST: '핵심 자산 없음', PUBLIC_SERVER_REVIEW: '외부 공개 서버 없음', SECURITY_SYSTEM_REVIEW: '보안시스템 분류 자산 없음', INSTALL_LOCATION_REVIEW: '설치 위치 목록 없음', PROTECTIVE_EQUIPMENT_REVIEW: '보호설비 없음' },
+    noTarget: { REMOVABLE_MEDIA_REVIEW: '보조저장매체 표시 분류 없음', KEY_ROLE_REVIEW: '주요 직무자 없음', DR_TEST: '핵심 자산 없음', PUBLIC_SERVER_REVIEW: '외부 공개 서버 없음', SECURITY_SYSTEM_REVIEW: '보안시스템 분류 자산 없음', INSTALL_LOCATION_REVIEW: '설치 위치 목록 없음', PROTECTIVE_EQUIPMENT_REVIEW: '보호설비 없음', WIRELESS_REVIEW: '무선 AP 분류 없음' },
     /** 대상이 이번 기간 안에 생긴 업무의 사유(13-346 ③) */
     noTargetNext: '다음 기간부터',
   },
@@ -174,6 +178,7 @@ export const common = {
       'location-review': '설치 위치 현행화',
       'protective-equipment': '보호설비',
       'segregation-review': '직무 분리 보완 검토',
+      'wireless-check': '무선 AP 점검',
     } as Record<string, string>,
     /** 체크박스의 title — 그 기능이 무엇을 하는지 한 줄 */
     desc: {
@@ -191,6 +196,7 @@ export const common = {
       'location-review': '연 1회 설치 위치 현행화 줄(위치별 대수 자동)',
       'protective-equipment': '분기 보호설비 점검 줄(주기가 돌아온 설비만) · 자산 상세 점검 기한 지남 표시',
       'segregation-review': '반기 직무 분리 보완 검토 줄(최고 관리자 전용 동작 건수 자동 · 검토자 기록)',
+      'wireless-check': '무선 AP 약한 설정 표시 · 반기 비인가 무선 점검 줄(용도별 AP 수 자동)',
       'cloud-map': 'AWS 읽기 연결로 VPC · 서브넷 · 서버 배치를 매일 읽어 네트워크 구성도 클라우드 탭에 그림 · 처음 설치 때 꺼짐',
     } as Record<string, string>,
     /** 보관 기간 정리 작업이 있는 기능 — 확인 창 안내 줄의 title(13-345 ②) */

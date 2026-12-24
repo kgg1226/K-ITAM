@@ -65,6 +65,8 @@ export const FEATURES = [
   { id: 'protective-equipment', group: 'AUDIT', uses: [], pages: [], apis: [] },
   // 직무 분리 보완 검토(13-318 · 리뷰 R-270) — 반기 정기 점검 줄만. 주소가 따로 없다
   { id: 'segregation-review', group: 'AUDIT', uses: [], pages: [], apis: [] },
+  // 무선 AP 약한 설정 · 비인가 무선 점검(13-320 · 리뷰 R-272) — 목록 · 상세 "약한 설정" 태그 · 표시 칸 값 · 반기 점검 줄. 기본 속성 템플릿 "무선 AP" 는 늘 있다. 주소가 따로 없다
+  { id: 'wireless-check', group: 'AUDIT', uses: [], pages: [], apis: [] },
 ] as const satisfies readonly Def[]
 
 export type FeatureId = (typeof FEATURES)[number]['id']

@@ -399,6 +399,13 @@ export const ko = {
   // 설치 위치 목록(03-flows 26, 13-316 · 리뷰 R-268, 기준 그림 system-location-1222 1안)
   /** 보호설비 마지막 점검일(03-flows 26 · 13-317 · 리뷰 R-269) — 자동값 출처 title · 자산 상세 "n일 지남" 태그 */
   inspect: { sourceTitle: '정기 점검 완료 기록', overdue: (n: number) => `${n}일 지남` },
+  /** 무선 AP 약한 설정(03-flows 26 · 13-320 · 리뷰 R-272, 기준 그림 wireless-1222) — 목록 · 상세 태그, 그 title, "표시" 칸 값 */
+  wireless: {
+    tag: '약한 설정',
+    filterWeak: '약한 설정',
+    /** title — 약한 값을 " · " 로 잇는다. "암호화 WEP · 관리자 비밀번호 기본값" */
+    why: { wifi_encryption: (v: string) => `암호화 ${v}`, admin_pw: (v: string) => `관리자 비밀번호 ${v}` } as Record<string, (v: string) => string>,
+  },
   location: {
     title: '설치 위치',
     add: '위치 추가',
