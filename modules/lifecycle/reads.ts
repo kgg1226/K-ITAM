@@ -14,6 +14,8 @@ export type { AssetRowDto, DashboardDto, OpStatus } from './dto'
 
 /** 사람들이 관리 책임자로 맡은 자산(`managedBy`, 04-architecture, 단계 U-5b). slot 이 core 에 넘긴다 */
 export { listManagedAssets } from './service'
+/** 접속 보안 탭 "인터넷 접속 통제" 구획의 기준 · 자동값(03-flows 26 · 13-322 · 리뷰 R-274) — ip-guard 가 그린다. 숫자만 돌려준다 */
+export { getInternetControlSummary } from './service'
 
 /**
  * 자산 목록 주소의 거르기(03-decisions 13-183) — 내보내기 화면의 "자산 목록 — 거른 조건(…) n대" 와 내보낼 때 다시 거르기.

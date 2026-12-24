@@ -145,6 +145,11 @@ export const ko = {
   mdOnCount: (n: number) => `등록 기기 없는 사용자 ${n}명 · 다음 로그인 때 코드 필요`,
   mdOffCount: (n: number) => `등록 기기 ${n}대는 남음 · 다시 켜면 그대로`,
   mdCancel: '취소',
+  /** 인터넷 접속 통제 구획(03-flows 26 · 13-322 · 리뷰 R-274) — 제목 · title · 기준마다 자동값 · 읽기 전용 값 */
+  icTitle: '인터넷 접속 통제',
+  icHelp: '켠 기준에 걸리는 재직 · 휴직 임직원이 사용자인 PC 에 "인터넷 통제" 태그를 붙이고, 분기마다 그 PC 의 통제 적용을 확인합니다. 둘 다 끄면 태그 · 점검 줄이 없습니다.',
+  icCount: (people: number, devices: number) => `${people}명 · 단말 ${devices}대`,
+  icOff: '꺼짐',
   // 세션 정책 — 표시만(07-permissions "세션 정책", 단계 U-6a). 값은 core/domain/auth/session.ts 에서 만든다
   sessionTitle: '세션 정책',
   sessionHelp: '로그인한 뒤 8시간이 지나거나 30분 동안 아무것도 하지 않으면 다시 로그인해야 합니다. 이 값은 이 화면에서 바꿀 수 없습니다.',

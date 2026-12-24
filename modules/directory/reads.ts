@@ -22,6 +22,8 @@ export { listExternalDue } from './service'
 // 외부 연동 넷째 · 다섯째 줄(03-flows 34 · 리뷰 R-244) — 최고 관리자 · 기능이 켜졌을 때만 값, 아니면 null
 export { getTrainingSyncLines } from './service'
 export type { TrainingSyncLineDto } from './dto'
+// 인터넷 접속 통제 대상자의 1등급 직무 기준(03-flows 26, 13-322 ③ · 리뷰 R-274) — 주요 직무자 id 만. 권한 판정 없음(정기 점검 · 자산 목록이 자기 권한으로 부른다)
+export { listKeyRolePersonIdsTx } from './service'
 
 function requireRead(ctx: Ctx) {
   if (!canReadDirectory(ctx)) throw new NotFound()

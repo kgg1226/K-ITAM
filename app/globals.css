@@ -2658,6 +2658,11 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
 .ip-guard__pwlen-reason input { width: 18rem; max-width: 100%; }
 .ip-guard__pwlen :is(.field-error, .form-help) { flex-basis: 100%; margin: 0; }
 
+/* 인터넷 접속 통제(13-322 · R-274) — 체크 칸 둘을 세로로, 칸마다 오른쪽에 자동값 "n명 · 단말 m대"(고정폭 숫자, 13px · 무채색 링크). fieldset 테두리 없음 */
+.ip-guard__ic-set { display: flex; flex-direction: column; gap: 2px; flex-basis: 100%; margin: 0; padding: 0; border: 0; min-inline-size: 0; }
+.ip-guard__ic-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.ip-guard__ic-count { font-size: 13px; color: var(--tx2); font-variant-numeric: tabular-nums; }
+.ip-guard__ic-count:hover { color: var(--tx); }
 .ip-guard__list, .login-log__blocks, .login-log__table {
   width: 100%; border-collapse: collapse; font-size: 14px;
 }

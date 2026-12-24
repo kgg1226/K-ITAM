@@ -697,4 +697,12 @@ describe('무선 AP 약한 설정', () => {
     expect(assetFilterOf({ mark: 'weak' }, { ...c, weak: false }).filter.mark).toBeUndefined()
     expect(assetFilterOf({ mark: 'public' }, { ...c, weak: true }).filter.mark).toBeUndefined()
   })
+  // 인터넷 접속 통제(03-flows 26 · 13-322 · R-274) — 기능 · 기준 · 사용자 보임이 모두일 때만 칸에 값이 있다
+  it('"표시: 인터넷 통제" 는 값이 열렸을 때만 받는다', () => {
+    const c = { classes: [], people: [], orgs: [], canRegister: false }
+    expect(assetFilterOf({ mark: 'internet' }, { ...c, internet: true }).filter.mark).toBe('internet')
+    expect(assetFilterOf({ mark: 'internet' }, { ...c, internet: false }).filter.mark).toBeUndefined()
+    expect(assetFilterOf({ mark: 'internet' }, { ...c, weak: true, mark: true }).filter.mark).toBeUndefined()
+    expect(assetFilterOf({ mark: 'weak' }, { ...c, internet: true }).filter.mark).toBeUndefined()
+  })
 })

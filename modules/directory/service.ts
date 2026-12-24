@@ -1805,6 +1805,16 @@ export async function countKeyRolesTx(tx: Prisma.TransactionClient): Promise<{ p
   return { people, roles: ids.length }
 }
 
+/**
+ * 주요 직무자(1등급 직무의 재직 · 휴직자) id — 인터넷 접속 통제 대상자(03-flows 26 "인터넷 접속 통제 확인 줄", 13-322 ③ · 리뷰 R-274)가
+ * 13-301 과 같은 범위를 쓴다. 판정 근거가 되는 이름 · 직무는 싣지 않는다. 받은 `tx` 로만 읽는다(정기 점검 완료 트랜잭션 안에서도 부른다)
+ */
+export async function listKeyRolePersonIdsTx(tx: Pick<Prisma.TransactionClient, 'jobRole' | 'person'>): Promise<string[]> {
+  const ids = await jobRoleIdsOfGrade(tx, 1)
+  if (ids.length === 0) return []
+  return (await tx.person.findMany({ where: keyRoleWhere(ids), select: { id: true } })).map((p) => p.id)
+}
+
 /** 주요 직무자 수 — 정기 점검 "주요 직무자 재검토" 의 대상 판정(04-architecture `checkTargets`)이 쓴다. 있고 없음만 보므로 하나까지 센다 */
 export async function countKeyRolePeople(): Promise<number> {
   const ids = await jobRoleIdsOfGrade(prisma, 1)

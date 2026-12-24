@@ -52,6 +52,8 @@ export type AssetRowDto = {
   publicTag?: PublicTagDto | null
   /** 태그 "약한 설정"(03-flows 26 · 13-320 · R-272)의 title — 기능 `wireless-check` 가 켜졌고 속성이 보이는 무선 AP 가 약한 설정일 때만. 아니면 null */
   weakTitle?: string | null
+  /** 태그 "인터넷 통제"(03-flows 26 · 13-322 · R-274) — 기능이 켜졌고 사용자가 보이는 대상 단말일 때만. `title` 은 대상 이유, `issue` 면 주황(가장 최근 확인에서 이상 있음) */
+  internetTag?: { title: string; issue: boolean } | null
   /** 대기 중인 외부 공개 후보 IP(둘째 줄 "외부 공개 후보 · IP" + 확인 · 아님). 기능이 꺼졌거나 없으면 빈 목록 */
   publicCandidates?: string[]
   warrantyUntil: string | null
@@ -163,6 +165,8 @@ export type AssetDetailDto = {
   /** 무선 AP 약한 설정(03-flows 26 · 13-320 · R-272) — 머리 태그 title 과 주황 글자로 그릴 속성 열쇠. 기능이 켜졌고 약한 설정일 때만 */
   weakTitle?: string
   weakKeys?: string[]
+  /** 인터넷 접속 통제 대상 단말(03-flows 26 · R-274) — 목록 행과 같은 판정 */
+  internetTag?: { title: string; issue: boolean }
   /** 상속이 적용된 입력칸 정의. 상세와 수정 화면이 같은 목록을 쓴다. */
   attrDefs: AttrDefDto[]
   opStatus: OpStatus

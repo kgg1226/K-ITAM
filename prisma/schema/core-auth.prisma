@@ -376,6 +376,8 @@ enum PeriodicCheckTask {
   WIRELESS_REVIEW
   /// 업무환경 보안 점검(03-decisions 13-321 · 리뷰 R-273) — 분기. 완료 때 공용 기기 대수와 공용 PC 의 보안 상태 미수집 · 미준수 수를 counts 에 남긴다
   WORKPLACE_REVIEW
+  /// 인터넷 접속 통제 확인(03-decisions 13-322 · 리뷰 R-274) — 분기. 대상 단말마다 items, 완료 때 대상자 · 단말 · 단말 없는 대상자 수를 counts 에 남긴다
+  INTERNET_CONTROL_REVIEW
 }
 
 /// 등록 기기(02-data-model `device_key`, 03-decisions 13-348 · 리뷰 R-292). 멀티 디바이스에서 이 브라우저의 기기 등록 키(ECDSA P-256 공개키).

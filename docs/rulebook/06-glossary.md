@@ -576,6 +576,8 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `handledBy` | 처리한 사람 |
 | `handleNote` | 처리 사유 |
 | `headId` | 조직장 |
+| `internetControlExporters` | 가림 없는 내보내기 권한자 |
+| `internetControlKeyRoles` | 1등급 직무 |
 | `ip` | IP |
 | `isAdmin` | 관리자 |
 | `isShared` | 공용 계정 |

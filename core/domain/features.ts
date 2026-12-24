@@ -69,6 +69,8 @@ export const FEATURES = [
   { id: 'wireless-check', group: 'AUDIT', uses: [], pages: [], apis: [] },
   // 업무환경 보안 점검(13-321 ② · 리뷰 R-273) — 분기 점검 줄만. 공용 배정 · 목록 · 비용은 원장을 바로잡는 일이라 기능 밖이다. 주소가 따로 없다
   { id: 'workplace-check', group: 'AUDIT', uses: [], pages: [], apis: [] },
+  // 인터넷 접속 통제(13-322 · 리뷰 R-274) — 접속 보안 탭 대상 기준 구획 · 목록 · 상세 "인터넷 통제" 태그 · 표시 칸 값 · 분기 점검 줄. 대상 기준이 모두 꺼지면 기능이 꺼진 것과 같다. 주소가 따로 없다
+  { id: 'internet-control', group: 'AUDIT', uses: [], pages: [], apis: [] },
 ] as const satisfies readonly Def[]
 
 export type FeatureId = (typeof FEATURES)[number]['id']

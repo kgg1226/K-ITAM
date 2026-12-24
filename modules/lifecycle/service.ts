@@ -7,7 +7,7 @@ import { reposIn, unitOfWork } from '@/core/infra/prisma/asset-repo'
 import { SYSTEM_CTX, type Ctx } from '@/core/domain/auth/ctx'
 import {
   canAcceptManager, canAssignManager, canDeleteAttachment, canDisposeAsset, canReadAsset, canReadAttachment, canRegisterAsset,
-  canSeeField, canSeeFullAssetHistory, canWriteAsset, canWriteAttachment, canManageClassification, canReadClassification,
+  canSeeField, canSeeFullAssetHistory, canWriteAsset, canWriteAttachment, canManageClassification, canReadClassification, canReadIpGuard,
 } from '@/core/domain/auth/policy'
 import { Conflict, DuplicateAsset, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import {
@@ -34,7 +34,7 @@ import {
   listClassIdsNamedIn, listClassIdsWithAttrIn, listSecuritySystemClassIdsIn, validateAttrs,
 } from '@/modules/classification/reads'
 import {
-  actorLabelerFor, getAssignTarget, getInheritedJobName, listAssignablePeople, listOrgOptions, listOrgSubtreeIds, listPersonJobs, listPersonNames, sameNameSubs,
+  actorLabelerFor, getAssignTarget, getInheritedJobName, listAssignablePeople, listOrgOptions, listOrgSubtreeIds, listPersonJobs, listPersonNames, sameNameSubs, listKeyRolePersonIdsTx,
 } from '@/modules/directory/reads'
 import type {
   InstallLocationCounts, InstallLocationListDto, AssetDetailDto, AssetEventDto, PublicMarkDto, PublicTagDto, RecoveryDto, RecoveryTestDto, AssetLifeDto, AssetPageDto, AssetRowDto, ClassAssetsDto, DisposedPageDto, AttachmentDto, DashboardDto, HardwareCountDto, IncidentStatus, LeaveAssetDto, ManagerCandidateDto, OpStatus, PersonAssetDto,
@@ -59,6 +59,9 @@ import { saveDomainAutoIn } from '@/core/app/domain-check/auto'
 import { DOMAIN_AUTO_FIELD, DOMAIN_EVENT } from '@/core/domain/domain-check'
 import { common, domainCheckText, publicText } from '@/core/locales/ko'
 import { isFeatureOn } from '@/core/domain/features'
+import { internetControlBasis, isInternetControlActive } from '@/core/app/settings/internet-control'
+import { listUnmaskedExporterPersonIds } from '@/core/app/access/exporters'
+import { latestIssueAssetIds } from '@/core/app/record/check-items'
 import { RESOURCE_ID_KEY } from '@/core/app/cloud'
 import {
   decideCandidateIn, pendingCandidatesOf, publicAssetIds, publicFilterShown, publicMarksIn, publicServerCountsIn, PUBLIC_EXPOSURE_EVENT, type PublicMark,
@@ -211,8 +214,10 @@ async function visibleFilter(ctx: Ctx, f: AssetFilter): Promise<{ f: AssetFilter
   const media = f.media ? { mediaClassIds: await listRemovableClassIds(ctx) } : {}
   // 표시(03-flows 42) — 판정 · 후보 자산 id. "값이 빈 자산" 과 함께면 둘 다인 자산만
   // 약한 설정은 속성 값으로 거르므로 기능이 꺼졌거나 속성이 숨김이면 받지 않는다(R-272 — 숨긴 값을 필터로 알아내는 길)
-  const mark = f.mark === 'weak' && !(wirelessOn(ctx) && canSeeField(ctx, fields.attrs)) ? undefined : f.mark
-  const marked = mark ? await markedIds(mark) : null
+  // 인터넷 통제는 사용자(대상자)로 거르므로 사용자가 숨김이면 받지 않는다(R-274)
+  const mark = (f.mark === 'weak' && !(wirelessOn(ctx) && canSeeField(ctx, fields.attrs))) || (f.mark === 'internet' && !canSeeField(ctx, fields.holder))
+    ? undefined : f.mark
+  const marked = mark ? await markedIds(ctx, mark) : null
   const ids = empty ? ('ids' in empty ? empty.ids : []) : null
   // 설치 위치(03-flows 26 · R-268) — 위치 미지정은 자산 id 로, 목록의 위치는 이름으로 거른다(값은 위치 이름)
   const placeName = f.location && f.location !== LOCATION_NONE
@@ -232,8 +237,9 @@ async function visibleFilter(ctx: Ctx, f: AssetFilter): Promise<{ f: AssetFilter
 }
 
 /** 표시 값 → 자산 id(03-flows 42 · R-271) — 외부 공개(클라우드 판정 + 확인) · 대기 후보 */
-async function markedIds(mark: MarkFilter): Promise<string[]> {
+async function markedIds(ctx: Ctx, mark: MarkFilter): Promise<string[]> {
   if (mark === 'weak') return weakAssetIds()
+  if (mark === 'internet') return internetAssetIds(ctx)
   return mark === 'public' ? publicAssetIds() : [...(await pendingCandidatesOf()).keys()]
 }
 
@@ -381,6 +387,8 @@ async function toRows(ctx: Ctx, rows: RowSource[]): Promise<AssetRowDto[]> {
     : [new Map<string, PublicMark>(), new Map<string, string[]>()]
   // 약한 설정 태그(03-flows 26 · R-272) — 기능이 켜졌고 상세 정보가 보일 때, 무선 AP 분류의 자산만
   const apClasses = wirelessOn(ctx) && canSeeField(ctx, fields.attrs) ? new Set(await wirelessClassIds()) : new Set<string>()
+  // 인터넷 통제 태그(03-flows 26 · R-274) — 기능이 켜졌고 그 행의 사용자가 보일 때만(태그가 대상자임을 드러낸다)
+  const internet = await internetMarksOf(ctx)
   return rows.map((r) => {
     const warrantyUntil = dayOf(r.warrantyUntil)
     const holder = holderOf(ctx, r)
@@ -408,6 +416,7 @@ async function toRows(ctx: Ctx, rows: RowSource[]): Promise<AssetRowDto[]> {
       publicTag: r.opStatus === 'DISPOSED' ? null : tagOf(marks.get(r.id)),
       publicCandidates: r.opStatus === 'DISPOSED' ? [] : pending.get(r.id) ?? [],
       weakTitle: r.opStatus !== 'DISPOSED' && r.classId && apClasses.has(r.classId) ? weakTitleOf(attrsOf(r.attrs)) : null,
+      internetTag: 'holderName' in holder ? internet.get(r.id) ?? null : null,
       warrantyUntil,
       warrantyDays: daysUntil(warrantyUntil),
       // 동작 api(`runAction`)가 받는 사람과 같은 판정 — `asset` 수정 또는 그 자산의 관리 책임자(07-permissions)
@@ -467,9 +476,11 @@ export async function listAssetQueryChoices(ctx: Ctx) {
   const mark = publicOn(ctx) && (await publicFilterShown())
   // "표시" 칸의 "약한 설정"(03-flows 26 · R-272) — 기능이 켜졌고 상세 정보(속성)가 보이며 무선 AP 분류가 하나라도 있을 때만
   const weak = wirelessOn(ctx) && canSeeField(ctx, fields.attrs) && (await countWirelessClasses()) > 0
+  // "표시" 칸의 "인터넷 통제"(03-flows 26 · R-274) — 기능이 켜졌고 기준이 하나라도 켜졌으며 사용자가 보일 때만
+  const internet = seeHolder && (await internetFilterShown(ctx))
   // "설치 위치" 칸(03-flows 26 · R-268) — 목록이 하나라도 있을 때만
   const locations = await listInstallLocationChoices(ctx)
-  const out = { classes, people, orgs, canRegister: canRegisterAsset(ctx), recovery, mark, weak, locations, shared: seeHolder }
+  const out = { classes, people, orgs, canRegister: canRegisterAsset(ctx), recovery, mark, weak, internet, locations, shared: seeHolder }
   return out satisfies AssetQueryChoices
 }
 
@@ -745,6 +756,12 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
       const a = attrsOf(r.attrs)
       const title = weakTitleOf(a)
       return title ? { weakTitle: title, weakKeys: weakAttrKeys(a) } : {}
+    })()),
+    // 인터넷 통제 대상 단말(03-flows 26 · R-274) — 목록 행과 같은 판정(기능 · 사용자 보임)
+    ...(await (async () => {
+      if (!canSeeField(ctx, fields.holder, own) || r.opStatus === 'DISPOSED') return {}
+      const m = (await internetMarksOf(ctx)).get(r.id)
+      return m ? { internetTag: m } : {}
     })()),
     // 보호설비 점검 기한 지남(13-317 ②) — 기능이 켜졌고 속성이 보일 때만
     ...(() => {
@@ -2633,4 +2650,95 @@ export async function countWorkplaceTx(tx: Prisma.TransactionClient) {
     uncollected: secured ? pcs.filter((r) => r.endpoint === null).length : null,
     noncompliant: secured ? pcs.filter((r) => r.endpoint !== null && isNoncompliant(r.endpoint)).length : null,
   }
+}
+
+// ── 인터넷 접속 통제(03-flows 26 "인터넷 접속 통제 확인 줄", 03-decisions 13-322 · 리뷰 R-274 — ISMS-P 2.6.7) ──
+// 대상자 = 켠 기준(1등급 직무 · 가림 없는 내보내기 권한자)에 걸리는 재직 · 휴직 임직원. 대상 단말 = 대상자가 사용자인 폐기하지 않은 PC
+// (업무환경 보안 점검의 "공용 PC" 와 같은 판정 — 분류에 `mdm` · `disk_enc` 가 있거나 PC 보안 상태 수집 값이 있는 자산). 저장하지 않고 그때 계산한다.
+
+type InternetReason = 'keyRoles' | 'exporters'
+
+const internetFeatureOn = (ctx: Ctx) => isFeatureOn(ctx.features, 'internet-control')
+
+/** 대상자 → 대상 이유(기준 순서). 기준이 모두 꺼졌으면 빈 지도. **받은 tx 로만 읽는다** */
+async function internetTargetsTx(tx: Prisma.TransactionClient): Promise<Map<string, InternetReason[]>> {
+  const basis = await internetControlBasis(tx)
+  const out = new Map<string, InternetReason[]>()
+  const add = (ids: readonly string[], why: InternetReason) => { for (const id of ids) out.set(id, [...(out.get(id) ?? []), why]) }
+  if (basis.keyRoles) add(await listKeyRolePersonIdsTx(tx), 'keyRoles')
+  if (basis.exporters) add(await listUnmaskedExporterPersonIds(tx), 'exporters')
+  return out
+}
+
+/** 그 사람들이 사용자인 폐기하지 않은 PC — 자산번호 순. **받은 tx 로만 읽는다** */
+async function internetDevicesTx(tx: Prisma.TransactionClient, personIds: readonly string[]) {
+  if (personIds.length === 0) return []
+  const [pcA, pcB] = await Promise.all([listClassIdsWithAttrIn(PC_ATTR_KEYS[0], tx), listClassIdsWithAttrIn(PC_ATTR_KEYS[1], tx)])
+  const pcClass = [...new Set([...pcA, ...pcB])]
+  return tx.asset.findMany({
+    where: {
+      holderId: { in: [...personIds] }, opStatus: { not: 'DISPOSED' },
+      OR: [...(pcClass.length ? [{ classId: { in: pcClass } }] : []), { endpoint: { isNot: null } }],
+    },
+    select: { id: true, assetNo: true, name: true, holderId: true, holder: { select: { name: true } } },
+    orderBy: { assetNo: 'asc' },
+  })
+}
+
+/** 대상 이유 글 — "1등급 직무 · 내보내기 권한"(태그 title · 완료 창 대상 이유 칸) */
+const internetReasonText = (why: readonly InternetReason[]) => why.map((w) => common.internetControl.reason[w]).join(' · ')
+
+/** 정기 점검 "인터넷 접속 통제 확인" 완료 때 남길 건수(04-architecture `checkCounts`) — 대상자 · 대상 단말 · 배정된 PC 가 없는 대상자 수. 받은 tx 로만 */
+export async function countInternetControlTx(tx: Prisma.TransactionClient): Promise<{ people: number; devices: number; noDevice: number }> {
+  const targets = await internetTargetsTx(tx)
+  const devices = await internetDevicesTx(tx, [...targets.keys()])
+  const holders = new Set(devices.map((d) => d.holderId))
+  return { people: targets.size, devices: devices.length, noDevice: [...targets.keys()].filter((id) => !holders.has(id)).length }
+}
+
+/** 정기 점검 완료 창에 미리 채울 대상 단말 줄(04-architecture `checkItems`) — 사용자 이름은 화면용(`user`, 기록에 남지 않는다). 받은 tx 로만 */
+export async function listInternetControlItemsTx(tx: Prisma.TransactionClient): Promise<CheckItem[]> {
+  const targets = await internetTargetsTx(tx)
+  const devices = await internetDevicesTx(tx, [...targets.keys()])
+  return devices.map((d) => ({
+    assetId: d.id, assetNo: d.assetNo, name: d.name, kind: internetReasonText(targets.get(d.holderId!) ?? []), user: d.holder?.name ?? '—',
+  }))
+}
+
+/** 인터넷 통제 대상자 수(04-architecture `checkTargets`, 13-326 ①) — 기준이 모두 꺼졌으면 0. 슬롯은 있고 없음만 돌려준다 */
+export async function countInternetControlTargets(): Promise<number> {
+  return (await internetTargetsTx(prisma as unknown as Prisma.TransactionClient)).size
+}
+
+/** 대상 단말 → 대상 이유 · 주황 여부(가장 최근 완료 기록에서 이상 있음). 기능이 꺼졌으면 빈 지도 */
+async function internetMarksOf(ctx: Ctx): Promise<Map<string, { title: string; issue: boolean }>> {
+  if (!internetFeatureOn(ctx)) return new Map()
+  const db = prisma as unknown as Prisma.TransactionClient
+  const targets = await internetTargetsTx(db)
+  if (targets.size === 0) return new Map()
+  const [devices, issues] = await Promise.all([internetDevicesTx(db, [...targets.keys()]), latestIssueAssetIds('INTERNET_CONTROL_REVIEW')])
+  return new Map(devices.map((d) => [d.id, { title: internetReasonText(targets.get(d.holderId!) ?? []), issue: issues.has(d.id) }]))
+}
+
+/** "표시" 칸의 "인터넷 통제" 값을 넣을지 — 기능이 켜졌고 기준이 하나라도 켜졌을 때(03-flows 26) */
+async function internetFilterShown(ctx: Ctx): Promise<boolean> {
+  return internetFeatureOn(ctx) && isInternetControlActive(await internetControlBasis())
+}
+
+/** "표시: 인터넷 통제" 의 자산 id */
+async function internetAssetIds(ctx: Ctx): Promise<string[]> {
+  return [...(await internetMarksOf(ctx)).keys()]
+}
+
+/**
+ * 접속 보안 탭 "인터넷 접속 통제" 구획의 기준마다 자동값 "n명 · 단말 m대"(03-flows 26 "설정 구획 값") — 꺼진 기준도 센다(켜면 몇 대인지 미리 안다).
+ * 접속 보안 조회 권한이 없거나 기능이 꺼졌으면 null. 숫자만 돌려준다
+ */
+export async function getInternetControlSummary(ctx: Ctx): Promise<{ basis: { keyRoles: boolean; exporters: boolean }; keyRoles: { people: number; devices: number }; exporters: { people: number; devices: number } } | null> {
+  if (!canReadIpGuard(ctx) || !internetFeatureOn(ctx)) return null
+  const db = prisma as unknown as Prisma.TransactionClient
+  const [basis, keyIds, expIds] = await Promise.all([internetControlBasis(), listKeyRolePersonIdsTx(db), listUnmaskedExporterPersonIds(db)])
+  const count = async (ids: string[]) => ({ people: ids.length, devices: (await internetDevicesTx(db, ids)).length })
+  const [keyRoles, exporters] = await Promise.all([count(keyIds), count(expIds)])
+  return { basis, keyRoles, exporters }
 }

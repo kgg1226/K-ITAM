@@ -62,6 +62,8 @@ export type PeriodicCheckRowDto = {
   wirelessTable: CheckCounts['WIRELESS_REVIEW'] | null
   /** 업무환경 보안 점검(03-flows 26 · 13-321 · R-273) 미완료 줄만 — 완료 창 읽기 전용 표(공용 PC · 복합기 · 그 밖 · 합계). 대상 없음이 없다 */
   workplaceTable: CheckCounts['WORKPLACE_REVIEW'] | null
+  /** 인터넷 접속 통제 확인(03-flows 26 · 13-322 · R-274) 미완료 줄만 — 완료 창 자동 입력 줄 "대상 n명 · 단말 m대 · 단말 없음 k명". 완료 때 남길 건수와 같은 함수로 미리 센다 */
+  internetLine: CheckCounts['INTERNET_CONTROL_REVIEW'] | null
   /**
    * 직무 분리 보완 검토 줄(13-318 · 리뷰 R-270)의 미완료 줄만 — 완료 창의 값 줄 · 표 · 검토자 선택 칸. 다른 업무 · 완료 줄은 null.
    * `actors` 는 처리자 열의 이름(최고 관리자가 둘 이상일 때만 그린다), `reviewer` 는 미리 선택할 사람, `me` 는 고를 수 없는 본인(person.id)
@@ -174,6 +176,10 @@ function countsOf(task: CheckTask, v: unknown): CheckCounts[CountedCheck] | null
     const [aps, weak, workAps, workWeak, guestAps, guestWeak] = v as number[]
     return { aps: aps!, weak: weak!, workAps: workAps!, workWeak: workWeak!, guestAps: guestAps!, guestWeak: guestWeak! }
   }
+  if (task === 'INTERNET_CONTROL_REVIEW') {
+    const [people, devices, noDevice] = [n('people'), n('devices'), n('noDevice')]
+    return people === null || devices === null || noDevice === null ? null : { people, devices, noDevice }
+  }
   if (task === 'WORKPLACE_REVIEW') {
     const v = [n('devices'), n('pcs'), n('printers'), n('others')]
     if (v.some((x) => x === null)) return null
@@ -263,6 +269,7 @@ async function segregationTableOf(ctx: Ctx, period: string): Promise<Segregation
   }
 }
 
+
 /** 정기 점검 탭(screens "정기 점검") — 볼 수 있는 업무마다 오늘의 줄 하나 */
 export async function listPeriodicChecks(ctx: Ctx, now: Date = new Date()): Promise<PeriodicChecksDto> {
   const tasks = visibleTasks(ctx)
@@ -288,6 +295,9 @@ export async function listPeriodicChecks(ctx: Ctx, now: Date = new Date()): Prom
     : null
   const workplaceTable = tasks.includes('WORKPLACE_REVIEW')
     ? countsOf('WORKPLACE_REVIEW', await runCheckCounts('WORKPLACE_REVIEW', prisma as unknown as Prisma.TransactionClient)) as CheckCounts['WORKPLACE_REVIEW'] | null
+    : null
+  const internetLine = tasks.includes('INTERNET_CONTROL_REVIEW') && !(none as Set<string>).has('INTERNET_CONTROL_REVIEW')
+    ? countsOf('INTERNET_CONTROL_REVIEW', await runCheckCounts('INTERNET_CONTROL_REVIEW', prisma as unknown as Prisma.TransactionClient)) as CheckCounts['INTERNET_CONTROL_REVIEW'] | null
     : null
   const noTarget: PeriodicChecksDto['noTarget'] = []
   const rows = tasks.flatMap((task): PeriodicCheckRowDto[] => {
@@ -323,6 +333,7 @@ export async function listPeriodicChecks(ctx: Ctx, now: Date = new Date()): Prom
       locationTable: task === 'INSTALL_LOCATION_REVIEW' && !hit ? locationTable : null,
       wirelessTable: task === 'WIRELESS_REVIEW' && !hit ? wirelessTable : null,
       workplaceTable: task === 'WORKPLACE_REVIEW' && !hit ? workplaceTable : null,
+      internetLine: task === 'INTERNET_CONTROL_REVIEW' && !hit ? internetLine : null,
       segregation: null,
     }]
   })

@@ -252,6 +252,8 @@ export function AssetTable({ rows, locale, people, canExport = false, empty }: {
                       )}
                       {/* 약한 설정(03-flows 26 · 13-320 ① · R-272, 기준 그림 wireless-1222) — 주황 태그 하나, 무엇이 약한지는 title */}
                       {r.weakTitle && <> <span className="tag tag--late" title={r.weakTitle}>{ko.wireless.tag}</span></>}
+                      {/* 인터넷 통제(03-flows 26 · 13-322 · R-274) — 무채색, 가장 최근 확인에서 이상 있음이면 주황. title 은 대상 이유 */}
+                      {r.internetTag && <> <span className={`tag${r.internetTag.issue ? ' tag--late' : ''}`} title={r.internetTag.title}>{ko.internet.tag}</span></>}
                       {/* 외부 공개 후보(03-flows 42 · 13-319 ②) — 이름 아래 둘째 줄 "외부 공개 후보 · IP" + 확인 · 아님 */}
                       {r.publicCandidates?.map((ip) => <PublicCandidateLine key={ip} assetId={r.id} ip={ip} canAct={r.canAct} />)}
                     </td>
