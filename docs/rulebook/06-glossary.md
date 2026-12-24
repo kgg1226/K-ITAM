@@ -367,6 +367,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `CONTRACT_ARCHIVE` | 수정 | 보관 |
 | `CONTRACT_DELETE` | 삭제 | — |
 | `CONTRACT_SECURITY` | 생성 | 보안 조항 |
+| `SITE_WORK` | 생성 | 작업 기록 |
 | `EXPORT_CREATE` | 생성 | — |
 | `EXPORT_GENERATED` | 시스템 | — |
 | `HW_SUPPORT_CREATE` | 생성 | — |
@@ -451,6 +452,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `CARRY_EXTEND` | 수정 | 반입 연장 |
 | `RECOVERY_PLAN` | 수정 | 복구 계획 변경 |
 | `RECOVERY_TEST` | 수정 | 복구 시험 기록 |
+| `SITE_WORK` | 수정 | 작업 기록 |
 | `ENDPOINT_SYNC` | 수정 | 보안 상태 수집 |
 | `DOMAIN_CHECK` | 수정 | 자동 확인 |
 | `PUBLIC_EXPOSURE` | 수정 | 외부 공개 판정 |
@@ -464,6 +466,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `account_request` | 할당·해제 요청 |
 | `app_setting` | 설정 |
 | `asset_event` | 자산 이력 |
+| `site_work` | 작업 기록 |
 | `attachment` | 첨부자료 |
 | `attr_def` | 속성 정의 |
 | `audit_round` | 실사 회차 |
@@ -537,12 +540,14 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `autoRenew` | 자동 갱신 |
 | `blockedAt` | 차단 시각 |
 | `carryInDueAt` | 반입 예정일 |
+| `approverId` | 승인자 |
 | `carryOutApproverId` | 반출 승인자 |
 | `carryOutAt` | 반출일 |
 | `carryOutMemo` | 반출 메모 |
 | `carryOutReason` | 반출 사유 |
 | `changes` | 변경 이력 필터 |
 | `checkedOn` | 확인일 |
+| `content` | 내용 |
 | `children` | 하위 분류 |
 | `ciaA` | 가용성 점수 |
 | `ciaC` | 기밀성 점수 |
@@ -691,6 +696,9 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `userId` | 로그인 계정 |
 | `userIds` | 로그인 계정 |
 | `vendor` | 공급사 |
+| `vendorName` | 외부 업체 |
+| `workedOn` | 작업일 |
+| `workerId` | 작업자 |
 | `zeroed` | 0으로 만든 것 |
 | `accessLocationOn` | 접속 위치 기록 |
 | `noticeDate` | 공지일 |
@@ -745,6 +753,7 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `account_request` | `status` | `AccountRequestStatus` |
 | `contract` | `cycle` | `ContractCycle` |
 | `contract` | `result` | `ContractSecurityResult` |
+| `site_work` | `kind` | `SiteWorkKind` |
 | `deploy` | `result` | `DeployResult` |
 | `deploy` | `stage` | `DeployStage` |
 | `export_snapshot` | `origin` | `ExportOrigin` |
@@ -855,6 +864,11 @@ enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **�
 | `ContractSecurityResult` | `GENERAL` | 일반 조항만 | 비밀유지 · 손해배상 같은 일반 조항만 있다(목록 태그 무채색) |
 | `ContractSecurityResult` | `NONE` | 없음 | 보안 조항이 없다(주황) |
 | `ContractSecurityResult` | `NOT_NEEDED` | 해당 없음 | 정보 · 시스템에 접근하지 않아 조항이 필요 없다 — 사유 필수(목록 태그 없음) |
+| `SiteWorkKind` | `INSPECT` | 점검 | 보호구역 안 장비를 제자리에서 점검했다(13-324) |
+| `SiteWorkKind` | `PART` | 부품 교체 | 디스크 · 전원 장치 같은 부품을 바꿨다 |
+| `SiteWorkKind` | `CONFIG` | 설정 변경 | 펌웨어 · 설정을 바꿨다 |
+| `SiteWorkKind` | `INSTALL` | 설치 | 장비를 새로 놓거나 랙에 올렸다 |
+| `SiteWorkKind` | `OTHER` | 기타 | 위에 없는 작업 |
 | `EolVerdict` | `UPGRADE` | OS 업그레이드 필요 | 기기가 상위 OS 를 지원한다. 올리면 된다 |
 | `EolVerdict` | `REPLACE` | 기기 교체 | 기기가 상위 OS 를 지원하지 않는다 |
 | `EolVerdict` | `HOLD` | 판정 보류 | 에디션이나 상위 OS 지원을 몰라 정하지 못했다 |
@@ -930,6 +944,7 @@ enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **�
 | `PeriodicCheckTask` | `WORKPLACE_REVIEW` | 업무환경 보안 점검 | 분기 — 공용 사무기기와 사무실 클린데스크를 점검했다(2.4.7, 13-321 · 리뷰 R-273). 완료 때 공용 기기 대수와 공용 PC 의 보안 상태 미수집 · 미준수 수를 `counts` 에 남긴다. 기능 `workplace-check` 가 꺼지면 줄이 없다 |
 | `PeriodicCheckTask` | `INTERNET_CONTROL_REVIEW` | 인터넷 접속 통제 확인 | 분기 — 인터넷 접속을 통제해야 하는 PC(대상 기준에 걸린 사람의 PC)마다 통제 적용을 확인했다(2.6.7, 13-322 · 리뷰 R-274). 단말마다의 결과는 `items`, 대상자 · 단말 · 단말 없는 대상자 수는 `counts`. 기능 `internet-control` 이 꺼지거나 대상 기준이 모두 꺼지면 줄이 없다 |
 | `PeriodicCheckTask` | `VENDOR_SECURITY_REVIEW` | 외부자 보안 이행 점검 | 연 1회 — 외부 계약의 보안 조항 확인 결과를 모아 외부자의 보안 이행을 점검했다(2.3.3, 13-323 · 리뷰 R-275). 유효 계약 · 결과별 · 확인 1년 지남 수는 `counts`. 기능 `vendor-security` 가 꺼지거나 유효 계약이 없으면 줄이 없다 |
+| `PeriodicCheckTask` | `SITE_WORK_REVIEW` | 보호구역 작업 기록 검토 | 분기 — 그 분기의 서버 · 네트워크 작업 기록을 출입 대장과 대조했다(2.4.5, 13-324 · 리뷰 R-276). 작업 수 · 외부 업체 수 · 종류별 수는 `counts`, 결과는 "일치 · 불일치 있음". 기능 `site-work` 가 꺼지거나 서버 · 네트워크 분류가 없으면 줄이 없다 |
 | `PeriodicCheckTask` | `SERVER_OS_UPDATE` | 서버 OS 업데이트 | 매월 — 운영 서버 OS 새 판을 적용했거나 이미 최신인지 확인했다(2.10.8, 13-312 · 리뷰 R-264). 적용 기록(`os_update_record`)이 없는 달은 주황 "적용 기록 없음" |
 | `OsUpdateResult` | `OK` | 성공 | 서버 OS 적용 명령이 끝났다 — "이전 판 → 새 판 · 성공"(13-312) |
 | `OsUpdateResult` | `FAIL` | 실패 | 적용 명령이 실패했다 — 판은 적용하려던 판 |

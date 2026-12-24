@@ -64,7 +64,7 @@ OS 세 칸과 `model` 을 `attrs` 에 넣지 않고 고정 칸으로 둔 이유�
 |---|---|---|
 | id | uuid | PK |
 | assetId | uuid | asset.id |
-| type | string | ASSIGN / RETURN / WIPE_DONE / DISPOSE / LOST_REPORT / LOAN_EXTEND(13-255) / CARRY_OUT · CARRY_IN · CARRY_EXTEND(13-256) / RECOVERY_PLAN · RECOVERY_TEST(13-302) / PUBLIC_EXPOSURE · PUBLIC_CANDIDATE(13-319, 03-flows 42) / INSPECT_CYCLE_DEFAULT(13-354, 마이그레이션만) 등 |
+| type | string | ASSIGN / RETURN / WIPE_DONE / DISPOSE / LOST_REPORT / LOAN_EXTEND(13-255) / CARRY_OUT · CARRY_IN · CARRY_EXTEND(13-256) / RECOVERY_PLAN · RECOVERY_TEST(13-302) / SITE_WORK(13-324, 03-flows 45) / PUBLIC_EXPOSURE · PUBLIC_CANDIDATE(13-319, 03-flows 42) / INSPECT_CYCLE_DEFAULT(13-354, 마이그레이션만) 등 |
 | before / after | jsonb | 변경 전후 전체 |
 | actorId | string? | 수행자 |
 | occurredAt | datetime | 트랜잭션 시작 시각이다(`CURRENT_TIMESTAMP`). 한 트랜잭션의 이벤트는 같은 값을 갖는다 |
@@ -960,16 +960,34 @@ id, **key**(유일), contentType, size, bytes, createdAt
 
 두 표 모두 lifecycle 의 표다(`asset` 옆, 자산과 같은 자리). 핵심 자산(가용성 3 · 폐기 아님)인지는 저장하지 않고 자산 점수에서 읽는다(보안 등급을 저장하지 않는 7-2 와 같은 원칙). 목표 안 · 밖도 저장하지 않고 `minutes` 와 지금의 `rto` 로 계산한다. 시험 기록은 고치거나 지우지 않는다. 자산 이력 `RECOVERY_PLAN` · `RECOVERY_TEST` 와 같은 트랜잭션(03-flows 40). 자산을 지우는 길은 없다(폐기는 자산을 남긴다) — 두 표도 남는다.
 
+### site_work — 서버 · 네트워크 작업 기록 · ISMS-P 2.4.5 (2026-12-24, 03-decisions 13-324 · 리뷰 R-276)
+
+| 칸 | 비고 |
+|---|---|
+| id | uuid |
+| assetId | `asset.id` — 서버 · 네트워크 자산만(03-flows 45 "대상", service 가 확인) |
+| workedOn | 작업일(한국 날짜). 미래 날짜는 받지 않는다 |
+| kind | `INSPECT`(점검) · `PART`(부품 교체) · `CONFIG`(설정 변경) · `INSTALL`(설치) · `OTHER`(기타) |
+| workerId? | 작업한 임직원(`person.id`) |
+| vendor? | 작업한 외부 업체 이름 100자 — 적은 글자 그대로. **`workerId` 와 `vendor` 중 정확히 하나**(DB 검사 제약) |
+| approverId | 승인한 임직원(`person.id`), 필수 — 기록하는 본인 · 작업자와 다른 사람(service 가 확인) |
+| content? | 내용 200자 |
+| batchId? | 일괄 기록 묶음 — 목록에서 여러 대를 한 번에 기록하면 같은 값. 한 대면 비운다 |
+| createdBy | 기록한 로그인 계정(`user.id`) |
+| createdAt | 기록 시각 |
+
+lifecycle 의 표다(`asset` 옆, `recovery_test` 와 같은 자리). 고치거나 지우지 않는다. 자산 이력 `SITE_WORK` · 변경 이력 `SITE_WORK` 와 같은 트랜잭션(03-flows 45). 사람 칸 둘은 `person` 을 Restrict 로 가리킨다 — 반출 승인자(`asset.carryOutApproverId`)와 같다. 분기 검토(03-flows 26)는 `workedOn` 으로 센다 — 색인 (`workedOn`).
+
 ### periodic_check — 정기 점검 기록 · ISMS-P 2.9.3 · 2.10.2 · 2.5.5 · 2.1.3 (2026-12-17, 03-decisions 13-249 · 리뷰 R-188)
 
 | 칸 | 비고 |
 |---|---|
 | id | uuid |
-| task | `MONTHLY_EXPORT` · `RESTORE_REHEARSAL` · `CLOUD_REVIEW` · `ASSET_AUDIT` · `PERMISSION_REVIEW` · `SECRET_ROTATION` · `NETWORK_MAP_REVIEW`(13-253) · `REMOVABLE_MEDIA_REVIEW`(13-255) · `ACCOUNT_REVIEW`(13-259) · `CARRY_REVIEW`(13-256) · `OPS_ACCESS_REVIEW`(13-274) · `TRAINING_REVIEW`(13-284) · `SOFTWARE_REVIEW`(13-285) · `SERVER_OS_UPDATE`(13-312) · `KEY_ROLE_REVIEW`(13-301) · `DR_TEST`(13-302) · `PUBLIC_SERVER_REVIEW`(13-319) · `SECURITY_SYSTEM_REVIEW`(13-314) · `INSTALL_LOCATION_REVIEW`(13-316) · `PROTECTIVE_EQUIPMENT_REVIEW`(13-317) · `SEGREGATION_REVIEW`(13-318) · `WIRELESS_REVIEW`(13-320) · `WORKPLACE_REVIEW`(13-321) · `INTERNET_CONTROL_REVIEW`(13-322) · `VENDOR_SECURITY_REVIEW`(13-323 · 리뷰 R-275)(로그 점검은 `log_review`) |
+| task | `MONTHLY_EXPORT` · `RESTORE_REHEARSAL` · `CLOUD_REVIEW` · `ASSET_AUDIT` · `PERMISSION_REVIEW` · `SECRET_ROTATION` · `NETWORK_MAP_REVIEW`(13-253) · `REMOVABLE_MEDIA_REVIEW`(13-255) · `ACCOUNT_REVIEW`(13-259) · `CARRY_REVIEW`(13-256) · `OPS_ACCESS_REVIEW`(13-274) · `TRAINING_REVIEW`(13-284) · `SOFTWARE_REVIEW`(13-285) · `SERVER_OS_UPDATE`(13-312) · `KEY_ROLE_REVIEW`(13-301) · `DR_TEST`(13-302) · `PUBLIC_SERVER_REVIEW`(13-319) · `SECURITY_SYSTEM_REVIEW`(13-314) · `INSTALL_LOCATION_REVIEW`(13-316) · `PROTECTIVE_EQUIPMENT_REVIEW`(13-317) · `SEGREGATION_REVIEW`(13-318) · `WIRELESS_REVIEW`(13-320) · `WORKPLACE_REVIEW`(13-321) · `INTERNET_CONTROL_REVIEW`(13-322) · `VENDOR_SECURITY_REVIEW`(13-323 · 리뷰 R-275) · `SITE_WORK_REVIEW`(13-324 · 리뷰 R-276)(로그 점검은 `log_review`) |
 | period | `YYYY-MM` · `YYYY-Qn` · `YYYY-Hn`(반기, 13-255) · `YYYY`(업무 주기에 맞는 꼴). **(task, period) 유일** |
 | result | `OK` · `ISSUE` |
 | memo? | 500자까지. `ISSUE` 이면 비울 수 없다 |
-| counts? | `ACCOUNT_REVIEW`(13-259) — 저장 시점 `{accounts, adminOnly, needsCheck}` 숫자 셋, `TRAINING_REVIEW`(13-284) — 저장 시점 재직자의 올해 `{completed, missing}` 숫자 둘, `SOFTWARE_REVIEW`(13-285) — 저장 시점 `{software, noReview, conditional}` 숫자 셋, `KEY_ROLE_REVIEW`(13-301 · 리뷰 R-255) — 저장 시점 주요 직무자(1등급 직무의 재직 · 휴직자) 수 · 1등급 직무 수 `{people, roles}` 숫자 둘, `DR_TEST`(13-302 · 리뷰 R-256) — 저장 시점 핵심 자산 · 복구 계획 없음 · 시험 기록 없음 · 시험 1년 지남 · 목표 밖 수 `{core, none, untested, stale, over}` 숫자 다섯, `PUBLIC_SERVER_REVIEW`(13-319 · 리뷰 R-271) — 저장 시점 외부 공개 자산 · 관리 포트 열림 수 `{servers, wide}` 숫자 둘, `INSTALL_LOCATION_REVIEW`(13-316 · 리뷰 R-268) — 저장 시점 위치별 대수 `{locations: [{name, protectedZone, count}], unassigned}`(이름 순, `protectedZone` 은 true · false · null), `WIRELESS_REVIEW`(13-320 · 리뷰 R-272) — 저장 시점 무선 AP · 약한 설정 수와 용도별 수 `{aps, weak, workAps, workWeak, guestAps, guestWeak}` 숫자 여섯(json), `WORKPLACE_REVIEW`(13-321 · 리뷰 R-273) — 저장 시점 공용 기기 대수와 공용 PC 의 보안 상태 `{devices, pcs, printers, others, uncollected, noncompliant}`(json — 뒤 둘은 PC 관리 프로그램 연동이 없으면 null). 다른 업무는 비운다 `SEGREGATION_REVIEW`(13-318 · 리뷰 R-270) — 저장 시점에 그 반기를 센 `{superadmins, kinds, byActor}` — 지금 최고 관리자 수, 종류마다의 건수 `kinds = {DISPOSE, PERMISSION, LEFT, PURGE, IMPORT_REVERT, SELF_REQUEST}`, 처리자(`user.id`, 없으면 null)마다의 건수 `byActor = [{kind, actor, count}]`(1건 이상만). `INTERNET_CONTROL_REVIEW`(13-322 · 리뷰 R-274) — 저장 시점 대상자 수 · 대상 단말(PC) 수 · 배정된 PC 가 없는 대상자 수 `{people, devices, noDevice}` 숫자 셋. · `VENDOR_SECURITY_REVIEW`(13-323 · 리뷰 R-275) — 저장 시점 유효 계약 수 · 일회 구매 수 · 결과별 수 · 확인 1년 지남 수 `{contracts, onetime, included, general, notNeeded, none, unrecorded, stale}` 숫자 여덟 |
+| counts? | `ACCOUNT_REVIEW`(13-259) — 저장 시점 `{accounts, adminOnly, needsCheck}` 숫자 셋, `TRAINING_REVIEW`(13-284) — 저장 시점 재직자의 올해 `{completed, missing}` 숫자 둘, `SOFTWARE_REVIEW`(13-285) — 저장 시점 `{software, noReview, conditional}` 숫자 셋, `KEY_ROLE_REVIEW`(13-301 · 리뷰 R-255) — 저장 시점 주요 직무자(1등급 직무의 재직 · 휴직자) 수 · 1등급 직무 수 `{people, roles}` 숫자 둘, `DR_TEST`(13-302 · 리뷰 R-256) — 저장 시점 핵심 자산 · 복구 계획 없음 · 시험 기록 없음 · 시험 1년 지남 · 목표 밖 수 `{core, none, untested, stale, over}` 숫자 다섯, `PUBLIC_SERVER_REVIEW`(13-319 · 리뷰 R-271) — 저장 시점 외부 공개 자산 · 관리 포트 열림 수 `{servers, wide}` 숫자 둘, `INSTALL_LOCATION_REVIEW`(13-316 · 리뷰 R-268) — 저장 시점 위치별 대수 `{locations: [{name, protectedZone, count}], unassigned}`(이름 순, `protectedZone` 은 true · false · null), `WIRELESS_REVIEW`(13-320 · 리뷰 R-272) — 저장 시점 무선 AP · 약한 설정 수와 용도별 수 `{aps, weak, workAps, workWeak, guestAps, guestWeak}` 숫자 여섯(json), `WORKPLACE_REVIEW`(13-321 · 리뷰 R-273) — 저장 시점 공용 기기 대수와 공용 PC 의 보안 상태 `{devices, pcs, printers, others, uncollected, noncompliant}`(json — 뒤 둘은 PC 관리 프로그램 연동이 없으면 null). 다른 업무는 비운다 `SEGREGATION_REVIEW`(13-318 · 리뷰 R-270) — 저장 시점에 그 반기를 센 `{superadmins, kinds, byActor}` — 지금 최고 관리자 수, 종류마다의 건수 `kinds = {DISPOSE, PERMISSION, LEFT, PURGE, IMPORT_REVERT, SELF_REQUEST}`, 처리자(`user.id`, 없으면 null)마다의 건수 `byActor = [{kind, actor, count}]`(1건 이상만). `INTERNET_CONTROL_REVIEW`(13-322 · 리뷰 R-274) — 저장 시점 대상자 수 · 대상 단말(PC) 수 · 배정된 PC 가 없는 대상자 수 `{people, devices, noDevice}` 숫자 셋. · `VENDOR_SECURITY_REVIEW`(13-323 · 리뷰 R-275) — 저장 시점 유효 계약 수 · 일회 구매 수 · 결과별 수 · 확인 1년 지남 수 `{contracts, onetime, included, general, notNeeded, none, unrecorded, stale}` 숫자 여덟 · `SITE_WORK_REVIEW`(13-324 · 리뷰 R-276) — 저장 시점에 그 분기를 센 작업 수 · 외부 업체 작업 수 · 종류마다의 수 `{works, vendor, byKind: {INSPECT, PART, CONFIG, INSTALL, OTHER: {count, vendor}}}` |
 | items? | `SECURITY_SYSTEM_REVIEW`(13-314 · 리뷰 R-266) · `PROTECTIVE_EQUIPMENT_REVIEW`(13-317 · 리뷰 R-269) · `INTERNET_CONTROL_REVIEW`(13-322 · 리뷰 R-274)만 — 인터넷 접속 통제 확인은 줄마다 그 시점 대상 이유("1등급 직무" · "내보내기 권한")를 `kind` 에 더한다 — 완료 창에 보인 사용자 이름은 남기지 않는다(개인정보는 원장에만). 저장 시점 대상 자산마다 `{assetId, assetNo, name, result, memo}` 의 배열(json). 보호설비 점검은 줄마다 그 시점 종류 `kind` 를 더한다. `result` 는 `OK` · `ISSUE`, `memo` 는 `ISSUE` 이면 비울 수 없고 500자까지. 자산번호 · 이름은 그 시점 값을 그대로 남긴다(뒤에 바뀌어도 기록은 그대로). 다른 업무는 비운다 |
 | reviewerId? | `SEGREGATION_REVIEW`(13-318 · 리뷰 R-270)만 — 검토한 사람(`person.id`). 외래 키 없음(아래 checkedBy 와 같은 까닭 — 기록은 사람이 파기돼도 그대로 남는다). 다른 업무는 비운다 |
 | checkedBy | 저장한 로그인 계정(`user.id`). 외래 키 없음 — `log_review.reviewedBy` 와 같은 까닭 |
