@@ -58,6 +58,7 @@ import {
   PURCHASE_IMPORT_COLUMNS, PURCHASE_TEMPLATE_COLUMNS, countPurchaseJudged, judgePurchaseRows, purchaseTemplateFilename, readPurchaseHeader,
   type JudgedPurchaseRow, type PurchaseImportColumn,
   SECURITY_FILE_MAX_BYTES, countVendorSecurity, inheritedSecurity, securityInputError, securityTarget, type SecurityResult, type VendorSecurityCounts,
+  excludedPageOf,
 } from './rules'
 import { ECOS_MONTHS, fetchCpiIndex, type EcosFetch } from './ecos'
 import { ko } from './locales/ko'
@@ -2739,7 +2740,9 @@ function yearsText(ys: readonly (number | null)[]): string | null {
  * `cost` 조회 권한과 `cost.dashHardware` 가 있어야 한다 — 없으면 404(주소로 직접 와도 같다). `category` 는 대분류 id(없거나 모르는 값이면 전체).
  * 줄 — 전체면 대분류마다, 대분류를 고르면 그 아래 말단 분류마다. 처분 손실은 올해(한국 날짜) 폐기 · 분실 확정한 자산.
  */
-export async function getHardwareFinance(ctx: Ctx, category: string | null, today = kstToday()): Promise<HardwareFinanceDto> {
+export async function getHardwareFinance(
+  ctx: Ctx, category: string | null, today = kstToday(), excludedPage: number | null = null,
+): Promise<HardwareFinanceDto> {
   requireRead(ctx)
   if (!canSeeField(ctx, fields.dashHardware)) throw new NotFound()
   const showAmount = canSeeField(ctx, fields.amount)
@@ -2815,11 +2818,9 @@ export async function getHardwareFinance(ctx: Ctx, category: string | null, toda
       ? { thisYearCount: ty.count, nextYearCount: ny.count, ...(showAmount ? { thisYearKrw: money(ty.krw), nextYearKrw: money(ny.krw) } : {}) }
       : null,
     loss: { count: loss.count, ...(showAmount ? { krw: money(loss.krw) } : {}) },
-    // 펼침 줄은 숫자를 센 같은 함수의 결과다 — 줄 수 = 숫자(13-199 ②)
+    // 펼침 줄은 숫자를 센 같은 함수의 결과다 — 줄 수 = 숫자(13-199 ②). 펼쳤을 때만 그 쪽 50건을 싣는다(13-363 ② · ③)
     excluded: excludedItems.length,
-    excludedRows: excludedItems
-      .map((b) => ({ id: b.id, name: book.names.get(b.id) ?? '', missing: b.missing }))
-      .sort((a, b) => a.name.localeCompare(b.name, 'ko') || a.id.localeCompare(b.id)),
+    ...excludedPageOf(excludedItems.map((b) => ({ id: b.id, name: book.names.get(b.id) ?? '', missing: b.missing })), excludedPage),
   }
 }
 

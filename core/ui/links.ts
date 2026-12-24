@@ -131,8 +131,8 @@ export const contractListHref = (locale: string, q: { state?: string; security?:
 
 /** 대시보드 — 재무 상세 머리의 위치 표시가 돌아가는 곳 */
 export const dashboardHref = (locale: string) => at(locale, '')
-/** 하드웨어 자산 감가액 · 잔존가와 교체 예상가 — 대분류(`category`)로 거른다. 비우면 전체 */
-export const financeHardwareHref = (locale: string, q: { category?: string | null } = {}) => at(locale, '/finance/hardware', q)
+/** 하드웨어 자산 감가액 · 잔존가와 교체 예상가 — 대분류(`category`)로 거른다. 비우면 전체. `excluded: '1'` 이면 "계산 제외" 목록을 펼친다(13-363 ④) */
+export const financeHardwareHref = (locale: string, q: { category?: string | null; excluded?: '1' } = {}) => at(locale, '/finance/hardware', q)
 /** 소프트웨어 라이선스 갱신 예정 금액(리뷰 R-100) — 기간 `range`(12m · 6m) · 구분 `currency`(all · krw · fx) */
 export const financeRenewalsHref = (locale: string, q: { range?: '12m' | '6m'; currency?: string } = {}) => at(locale, '/finance/renewals', q)
 /** 소프트웨어 미사용 좌석 비용(리뷰 R-100) — 기간 `months`(12 · 6 · 3) */

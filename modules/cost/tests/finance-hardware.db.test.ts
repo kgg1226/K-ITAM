@@ -69,7 +69,7 @@ async function world() {
 describe('상세 — 취득가 = 감가액 + 잔존가(분류마다), 개요 줄 = 상세 합계', () => {
   it('대분류마다 한 줄 · 분류 내용연수 · 계산 제외 · 처분 손실 · 교체 예상가', async () => {
     const { nb, mon } = await world()
-    const d = await getHardwareFinance(admin, null, DAY)
+    const d = await getHardwareFinance(admin, null, DAY, 1)
     expect(d.categories.map((c) => c.name)).toEqual(['노트북', '모니터'])
     const by = new Map(d.rows.map((r) => [r.label, r]))
     for (const r of d.rows) {

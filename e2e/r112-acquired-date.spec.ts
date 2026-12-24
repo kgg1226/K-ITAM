@@ -77,13 +77,13 @@ test('등록 칸 취득일 → 내용연수 만료 미리 채움 · 개별 취�
   // 조작 안내 "분류를 누르면 …" 은 두지 않는다 — 분류 · 금액이 링크 모양(13-247, 리뷰 R-212)
   await expect(page.getByText('분류를 누르면', { exact: false })).toHaveCount(0)
 
-  // 계산 제외 — 누르면 표 아래 그 자리에서 펼친다(브라우저 기본 펼침 — 펼친 상태를 보조 기술이 읽는다). 줄 수 = 숫자
-  const toggle = page.locator('.fin-page__excluded > summary')
-  await expect(toggle).toHaveText(/^계산 제외 1대 — /)
+  // 계산 제외 — 누르면 표 아래 그 자리에서 펼친다(13-363 — 주소에 펼침을 남기고 링크의 aria-expanded 로 알린다). 줄 수 = 숫자
+  await expect(page.locator('.fin-page__excluded > .fin-page__note')).toHaveText(/^계산 제외 1대 — /)
+  const toggle = page.locator('.fin-page__excluded-btn')
   const list = page.locator('.fin-page__excluded-list')
-  await expect(list).toBeHidden()
+  await expect(list).toHaveCount(0)
   await toggle.click()
-  await expect(page.locator('.fin-page__excluded')).toHaveAttribute('open', '')
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
   await expect(list.getByRole('listitem')).toHaveCount(1)
   await expect(list.getByRole('listitem')).toHaveText(`${noPrice}구매가 없음 · 취득일 없음`)
   expect(await overflowsX(page)).toBe(false)
@@ -91,7 +91,6 @@ test('등록 칸 취득일 → 내용연수 만료 미리 채움 · 개별 취�
 
   await page.setViewportSize({ width: 390, height: 900 })
   await page.reload()
-  await toggle.click()
   await expect(list.getByRole('listitem')).toHaveCount(1)
   expect(await overflowsX(page), '390px 문서 폭 = 화면 폭').toBe(false)
   if (process.env.SHOT_DIR) await page.locator('.fin-page__excluded').screenshot({ path: `${process.env.SHOT_DIR}/r112-excluded-390.png` })

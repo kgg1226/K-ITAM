@@ -1,6 +1,8 @@
 // 화면과 주고받을 값의 모양. 비용은 조회 자체가 ADMIN 이상이므로
 // 금액 칸을 따로 거르지 않는다 — 이 모듈의 dto 를 받는 사람은 이미 비용 권한이 있다.
 
+import type { PageRange } from '@/core/domain/page-range'
+
 export type ContractCycle = 'ANNUAL' | 'MONTHLY' | 'ONETIME'
 
 /** 계약이 덮는 대상. 자산이거나 소프트웨어, 하나만. */
@@ -601,10 +603,13 @@ export type HardwareFinanceDto = {
   loss: { count: number; krw?: string }
   excluded: number
   /**
-   * "계산 제외 n대" 를 펼친 줄 — 자산 이름 · 빠진 것(구매가 없음 · 취득일 없음 · 내용연수 없음), 이름 순(03-decisions 13-199 ②). 숫자를 센
-   * 함수(`bookTotals`)가 같이 만든다 — 줄 수 = `excluded`. 자산 조회 범위 그대로다(자산 조회 권한이 없으면 화면이 404)
+   * "계산 제외 n대" 를 펼친 한 쪽(50건) — 자산 이름 · 빠진 것(구매가 없음 · 취득일 없음 · 내용연수 없음)(03-decisions 13-199 ②). 숫자를 센
+   * 함수(`bookTotals`)가 같이 만든다 — 모든 쪽의 줄 수 합 = `excluded`. 순서는 빠진 항목이 적은 순, 같으면 이름 순(13-363 ⑤).
+   * 펼치지 않았으면 비어 있다(13-363 ② — 처음에는 숫자만 보낸다). 자산 조회 범위 그대로다(자산 조회 권한이 없으면 화면이 404)
    */
   excludedRows: { id: string; name: string; missing: ('price' | 'day' | 'life')[] }[]
+  /** 펼친 쪽의 범위(13-363 ③). 펼치지 않았으면 null */
+  excludedRange: PageRange | null
 }
 
 /**

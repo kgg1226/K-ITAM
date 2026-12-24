@@ -1,5 +1,6 @@
 // 순수 함수만 둔다. Prisma·zod·next 를 import 하지 않는다.
 // 월 환산을 나누는 규칙이 여기 있다 — DB 없이 돌려 확인할 수 있어야 한다.
+import { pageRange, type PageRange } from '@/core/domain/page-range'
 import { DAY_RE, RENEW_SOON_DAYS, daysBetween, isRealDay, shiftDays } from '@/core/domain/day'
 import { termEndDay, termOf } from '@/core/domain/contract-term'
 import type { IncidentStatus, OpStatus } from '@/core/domain/asset/types'
@@ -1892,4 +1893,21 @@ export function inheritedSecurity<T>(id: string, prevOf: ReadonlyMap<string, str
     cur = prevOf.get(cur) ?? null
   }
   return null
+}
+
+/** "계산 제외" 펼침 목록 한 쪽의 건수(03-decisions 13-363 ③) — 고르는 칸 없이 고정 */
+export const EXCLUDED_PAGE_SIZE = 50
+
+/**
+ * "계산 제외" 펼침 목록의 한 쪽(13-363). 빠진 항목이 적은 순 → 이름 순 → id 순(같은 이름이어도 쪽이 겹치지 않게). 하나만 채우면 계산에
+ * 들어가는 자산이 앞에 온다(⑤). `page` 가 null 이면 펼치지 않은 것 — 줄 없이 숫자만 보낸다(②).
+ */
+export function excludedPageOf<T extends { id: string; name: string; missing: readonly unknown[] }>(
+  rows: T[], page: number | null,
+): { excludedRows: T[]; excludedRange: PageRange | null } {
+  if (page === null) return { excludedRows: [], excludedRange: null }
+  const range = pageRange(rows.length, EXCLUDED_PAGE_SIZE, page)
+  const sorted = [...rows].sort((a, b) =>
+    a.missing.length - b.missing.length || a.name.localeCompare(b.name, 'ko') || a.id.localeCompare(b.id))
+  return { excludedRows: sorted.slice(range.skip, range.skip + EXCLUDED_PAGE_SIZE), excludedRange: range }
 }
