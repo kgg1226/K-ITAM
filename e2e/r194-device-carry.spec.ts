@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { kstDay, moveCarryDue, overflowsX, shownDay, uniqueTag, watchErrors } from './helpers'
+import { pickPerson, kstDay, moveCarryDue, overflowsX, shownDay, uniqueTag, watchErrors } from './helpers'
 
 /**
  * 리뷰 R-194 — 기기 반출입 기록 · 반입 연장 · 분기 점검(03-flows 29 · 26, 03-decisions 13-256, screens "자산 상세" · "자산 목록" · "정기 점검").
@@ -57,7 +57,7 @@ test('기기 반출입 — 반출 기록 · 태그 · 30일 안 · 반입 지연
   await expect(dlg.getByLabel('메모')).toBeVisible()
   await dlg.getByLabel('사유').selectOption('REPAIR')
   await expect(dlg.getByLabel('메모')).toHaveCount(0)
-  await dlg.getByLabel('승인자').selectOption(approver.id)
+  await pickPerson(dlg, dlg.locator('button[id$="-approver"]'), `정다은 ${tag}`, approver.id)
   await dlg.getByLabel('반입 예정일').fill(shownDay(kstDay({ days: -6 })))
   await dlg.getByLabel('반입 예정일').blur()
   await expect(dlg.getByText('반출일보다 앞설 수 없습니다')).toBeVisible()

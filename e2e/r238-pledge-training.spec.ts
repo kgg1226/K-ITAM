@@ -1,6 +1,6 @@
 import { randomBytes, randomInt } from 'node:crypto'
 import { expect, test, type Browser, type Page } from '@playwright/test'
-import { overflowsX, uniqueTag, watchErrors } from './helpers'
+import { pickPerson, overflowsX, uniqueTag, watchErrors } from './helpers'
 
 /**
  * 리뷰 R-238 — 보안 서약 · 교육 이수 기록(03-flows 34, 13-284, 기준 그림 pledge-training-1217).
@@ -137,11 +137,11 @@ test('관리자 — 서약 입력 · 교육 이수 가져오기 · 보안 필터
   const asset = await post(page, '/api/lifecycle/assets', { name: `E2E 서약 노트북 ${tag}`, classId: leaf.id, attrs: {}, ...blank })
   await page.goto(`/ko/assets/${asset.id}`)
   await page.locator('.actions__row').getByRole('button', { name: '할당' }).click()
-  await page.selectOption('#holder', seojun.id)
+  await pickPerson(page, page.locator('#holder'), '이서준', seojun.id)
   await expect(page.locator('.assign-pledge')).toHaveText('보안 서약 기록이 없는 사람입니다')
   expect(await page.locator('.assign-pledge').evaluate((e) => getComputedStyle(e).color)).toBe('rgb(157, 100, 12)')
   await shot(page, 'r238-assign-line-light-1280')
-  await page.selectOption('#holder', haneul.id)
+  await pickPerson(page, page.locator('#holder'), '김하늘', haneul.id)
   await expect(page.locator('.assign-pledge')).toHaveCount(0)
   expect(errors).toEqual([])
 })

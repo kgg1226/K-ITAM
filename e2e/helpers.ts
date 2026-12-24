@@ -433,9 +433,10 @@ export async function settleAudit(page: Page, keep: string[] = [], { past = fals
  * 검색형 사람 선택 칸(`core/ui/person-pick.tsx`, 13-362 · 리뷰 R-280)에서 한 사람을 고른다.
  * `field` 는 칸 단추(한 사람 칸) 또는 펼침 단추(여러 사람 칸). 이름을 쳐서 후보가 뜨면 그 이름의 첫 줄을 누른다.
  */
-export async function pickPerson(scope: Page | Locator, field: Locator, name: string): Promise<void> {
+export async function pickPerson(scope: Page | Locator, field: Locator, name: string, id?: string): Promise<void> {
   await field.click()
-  const search = scope.getByRole('combobox').last()
+  const search = scope.locator('input.pick__search')
   await search.fill(name)
-  await scope.getByRole('option').filter({ hasText: name }).first().click()
+  // 같은 이름이 여럿일 수 있으면 id 로 그 줄을 고른다(줄의 `data-id`)
+  await (id ? scope.locator(`[role="option"][data-id="${id}"]`) : scope.getByRole('option').filter({ hasText: name }).first()).click()
 }
