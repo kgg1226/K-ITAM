@@ -355,6 +355,7 @@ flowchart TD
 | 계약 | `CONTRACT_CREATE` `CONTRACT_UPDATE` `CONTRACT_TERMINATE` `CONTRACT_ARCHIVE` `CONTRACT_DELETE` `CONTRACT_SECURITY`(보안 조항 확인 기록, 44) |
 | 결제 | `PAYMENT_CREATE` `PAYMENT_UPDATE` `PAYMENT_DELETE` |
 | 작업 기록 | `SITE_WORK`(서버 · 네트워크 작업 기록, 45 — 자산마다 한 줄, 같은 트랜잭션에 자산 이력 `SITE_WORK`) |
+| 보안 위반 | `VIOLATION_ACTION`(보안 위반 조치 기록, 46 — 조치할 때마다 한 줄, before · after = 조치 · 조치일 · 메모) |
 | 월간 비용 | `ACCRUAL_ADJUST` · `ACCRUAL_AUTO`(클라우드 사용료 자동 반영, 수행자 "자동 수집" — 38) · `ACCRUAL_AUTO_OVERRIDE`(자동으로 넣은 달을 사람이 고침 — 다음 수집이 덮지 않는다, 38) |
 | 하드웨어 상위 OS 지원 | `HW_SUPPORT_CREATE` `HW_SUPPORT_UPDATE` `HW_SUPPORT_DELETE` |
 | 설정 | `SETTING_UPDATE` — 회사 정보(회사명 · 자산번호 양식) · 메신저 · 웹훅 주소 · 메신저 발송 종류(17) · CIA 점수 기준 문구. `entityId` 는 바꾼 칸 이름(`companyName` · `assetNoFormat` · `messenger` · `messengerWebhookUrl` · `notifyChannels` · `ciaCriteria` · `cloudAccessKey`), 전후 값을 적는다. `cloudAccessKey`(38 클라우드 접근 키)는 접근 키 ID 끝 4자리(`····AB12`) · 빠진 권한 · 변경 사유만 — 비밀 키는 적지 않는다 |
@@ -1885,7 +1886,7 @@ UPS · 항온항습기 같은 보호설비를 원장에 적고, 점검 주기가
 | 줄 | 반기 구획 "보안 위반 조치 검토"(`VIOLATION_REVIEW`). 대상 기간 · 기한은 다른 반기 업무와 같다. 줄 끝 링크 → "조치 필요" 탭. 대상 없음 판정은 없다 — 위반이 0건이어도 그 0 이 증적이다 |
 | 완료 창 | 자동 줄 "반기 탐지 n건 · 미조치 m건"(무채색). 아래 공용 조각의 읽기 전용 표 — 열 종류 · 탐지 · 조치 · 미조치 · 목록, 줄 PC 보안 미준수 · 반입 예정일 지남 · 매체 반납 지남 · 서약 · 교육 미이수 · 합계. 0건도 줄은 그대로. 미조치가 1 이상이면 그 숫자만 주황. 목록 칸은 종류마다 "보기 →"(새 창, 그 종류로 거른 "조치 필요" 탭 — 지금 열린 줄과 최근 처리), 합계 줄은 비운다. 사람 입력은 결과 세그먼트 **"이상 없음 · 이상 있음"**(이상 있음이면 메모 필수) + 메모 |
 | 세는 범위 | 탐지일(`detectedOn`)이 그 반기 안이고 **조치 필요 기준 일수(46 "기준")를 채운** `violation_case` 줄 — 해소된 날(없으면 지금)까지 열린 날 수가 기준 일수 이상. 기준 전에 풀린 위반은 조치할 틈이 없었으므로 세지 않는다. 조치 = 조치 구분이 있는 줄(해당 없음 포함), 미조치 = 탐지 − 조치 |
-| 완료 기록 | `counts` 에 `{byKind}` — 종류마다 `{detected, acted}`. 그 반기를 같은 트랜잭션에서 다시 센다 |
+| 완료 기록 | `counts` 에 `{violations}` — 종류마다 `{detected, acted}`. 그 반기를 같은 트랜잭션에서 다시 센다 |
 | 완료 줄 | "완료 · 날짜 · 점검자" 뒤에 "탐지 n · 미조치 m"(13px · 무채색) |
 | 누가 | 최고 관리자(위 "누가" 의 "나머지") |
 ## 27 네트워크 구성도 (2026-12-17, 03-decisions 13-253 — ISMS-P 2.6.1)

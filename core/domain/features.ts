@@ -75,6 +75,8 @@ export const FEATURES = [
   { id: 'vendor-security', group: 'AUDIT', uses: [], pages: [], apis: [/^\/api\/cost\/contracts\/[^/]+\/security(?:\/|$)/] },
   // 서버 · 네트워크 작업 기록(13-324 · 리뷰 R-276) — 자산 상세 ⋯ · 목록 일괄 "작업 기록" · 이력 줄 · 분기 보호구역 작업 기록 검토 줄
   { id: 'site-work', group: 'AUDIT', uses: [], pages: [], apis: [/^\/api\/lifecycle\/site-work$/] },
+  // 보안 위반 조치(13-325 · 리뷰 R-277) — 자산 화면 "조치 필요" 탭 · 조치 기록 · 오늘 할 일 원 · 수집 작업 · 반기 보안 위반 조치 검토 줄
+  { id: 'violation-action', group: 'AUDIT', uses: [], pages: [under('/violations')], apis: [under('/api/loss/violations')] },
 ] as const satisfies readonly Def[]
 
 export type FeatureId = (typeof FEATURES)[number]['id']

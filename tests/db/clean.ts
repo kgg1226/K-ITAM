@@ -23,6 +23,7 @@ export async function cleanDb(): Promise<void> {
   // 첨부가 자산과 계약을 모두 물고 있으므로 가장 먼저 지운다.
   // 핵심 자산 복구 계획(리뷰 R-256) — 절차 문서로 첨부를 물고 있으므로 첨부보다 먼저
   await wipe('siteWork', () => prisma.siteWork.deleteMany())
+  await wipe('violationCase', () => prisma.violationCase.deleteMany())
   await wipe('recoveryPlan', () => prisma.recoveryPlan.deleteMany())
   await wipe('recoveryTest', () => prisma.recoveryTest.deleteMany())
   await wipe('attachment', () => prisma.attachment.deleteMany())

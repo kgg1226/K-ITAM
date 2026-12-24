@@ -81,4 +81,40 @@ export const ko = {
   notifyTitle: (kind: string, asset: string) => `${kind} 신고 — ${asset}`,
   notifyBody: (kind: string, asset: string, note: string) =>
     `${kind} 신고가 들어왔습니다 — ${asset}. 사유: ${note}\n보안 사고 화면에서 확인 항목을 보고 판정하십시오.`,
+
+  // 조치 필요 탭(03-flows 46, 03-decisions 13-325 · 리뷰 R-277, 기준 그림 violation-action-1222 1안). 머리 설명 문장을 두지 않는다(13-247)
+  violationKind: {
+    ENDPOINT: 'PC 보안 미준수', CARRY_OVERDUE: '반입 예정일 지남', LOAN_OVERDUE: '매체 반납 지남', PLEDGE_TRAINING: '서약 · 교육 미이수',
+  } as Record<string, string>,
+  violationAction: { NOTICE: '안내', EXPLAINED: '소명 받음', HR_NOTIFIED: '인사 통보', NOT_APPLICABLE: '해당 없음' } as Record<string, string>,
+  violation: {
+    title: '조치 필요',
+    open: '조치 필요',
+    empty: '조치할 위반이 없습니다.',
+    recent: '최근 처리',
+    colKind: '종류', colTarget: '대상', colDetected: '탐지일', colDays: '경과', colAction: '조치', colClosed: '처리',
+    days: (n: number) => `${n}일`,
+    none: '없음',
+    reason: { pledge: '서약 없음', training: '교육 1년 지남' } as Record<string, string>,
+    closed: { RESOLVED: '해소', NOT_APPLICABLE: '해당 없음' } as Record<string, string>,
+    record: '조치 기록',
+    dialogTitle: (kind: string, target: string) => `${kind} · ${target}`,
+    fieldAction: '조치', fieldOn: '날짜', fieldMemo: '메모',
+    save: '저장',
+    cancel: '취소',
+    failed: '저장하지 못했습니다.',
+    closedAlready: '이미 풀린 위반입니다.',
+    problem: {
+      action: '조치를 선택해야 합니다.',
+      shape: '날짜 형식이 맞지 않습니다.',
+      early: '탐지일보다 앞선 날짜는 적을 수 없습니다.',
+      future: '미래 날짜는 적을 수 없습니다.',
+      memo: '해당 없음은 사유를 적어야 합니다.',
+      tooLong: '메모는 200자까지입니다.',
+    } as Record<string, string>,
+    /** 기준 일수 — 표 머리 숫자의 title */
+    daysTitle: (n: number) => `탐지 뒤 ${n}일 넘게 풀리지 않은 위반입니다.`,
+    todayLabel: '조치 필요',
+    todaySub: (n: number) => `${n}일 넘게 풀리지 않은 위반`,
+  },
 }

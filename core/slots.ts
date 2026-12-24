@@ -204,7 +204,7 @@ export type DoneCheck = (typeof DONE_CHECKS)[number]
 export type CheckDoneHook = (tx: Prisma.TransactionClient, items: readonly CheckItem[], day: string) => Promise<void>
 
 /** 완료 때 건수를 남기는 정기 점검 업무 — **core 가 정한 이름만**(13-259 "이 줄만"). 늘릴 때 여기와 04-architecture 에 먼저 적는다 */
-export const COUNTED_CHECKS = ['ACCOUNT_REVIEW', 'TRAINING_REVIEW', 'SOFTWARE_REVIEW', 'KEY_ROLE_REVIEW', 'DR_TEST', 'PUBLIC_SERVER_REVIEW', 'INSTALL_LOCATION_REVIEW', 'WIRELESS_REVIEW', 'WORKPLACE_REVIEW', 'INTERNET_CONTROL_REVIEW', 'VENDOR_SECURITY_REVIEW', 'SITE_WORK_REVIEW'] as const
+export const COUNTED_CHECKS = ['ACCOUNT_REVIEW', 'TRAINING_REVIEW', 'SOFTWARE_REVIEW', 'KEY_ROLE_REVIEW', 'DR_TEST', 'PUBLIC_SERVER_REVIEW', 'INSTALL_LOCATION_REVIEW', 'WIRELESS_REVIEW', 'WORKPLACE_REVIEW', 'INTERNET_CONTROL_REVIEW', 'VENDOR_SECURITY_REVIEW', 'SITE_WORK_REVIEW', 'VIOLATION_REVIEW'] as const
 export type CountedCheck = (typeof COUNTED_CHECKS)[number]
 
 /** 업무마다 남기는 건수의 모양(02-data-model `periodic_check.counts`) */
@@ -238,6 +238,11 @@ export type CheckCounts = {
    * 같은 값을 미리 그린다
    */
   SITE_WORK_REVIEW: { works: number; vendor: number; byKind: Record<'INSPECT' | 'PART' | 'CONFIG' | 'INSTALL' | 'OTHER', { count: number; vendor: number }> }
+  /**
+   * 보안 위반 조치 검토(13-325 ② · 리뷰 R-277) — 그 반기에 탐지되어 조치 필요 기준 일수를 채운 위반의 종류마다 탐지 · 조치 수. 완료 창 표도 줄의 기간으로
+   * 같은 값을 미리 그린다
+   */
+  VIOLATION_REVIEW: { violations: Record<'ENDPOINT' | 'CARRY_OVERDUE' | 'LOAN_OVERDUE' | 'PLEDGE_TRAINING', { detected: number; acted: number }> }
 }
 
 /** 건수 세기 — **받은 `tx` 로만 읽는다**(`tests/arch/hooks.test.ts`). 권한 판정은 정기 점검이 먼저 한다(최고 관리자) */

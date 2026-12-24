@@ -75,6 +75,7 @@ model Person {
   carryApprovedAssets       Asset[]               @relation("AssetCarryApprover")
   recoveryOwned             RecoveryPlan[]        @relation("RecoveryOwner")
   siteWorks                 SiteWork[]            @relation("SiteWorkWorker")
+  violationCases            ViolationCase[]
   siteApprovals             SiteWork[]            @relation("SiteWorkApprover")
   accountRequests           AccountRequest[]
 

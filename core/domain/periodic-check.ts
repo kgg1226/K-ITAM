@@ -11,7 +11,7 @@ export const CHECK_TASKS = [
   'REMOVABLE_MEDIA_REVIEW', 'CARRY_REVIEW', 'ACCOUNT_REVIEW', 'OPS_ACCESS_REVIEW', 'TRAINING_REVIEW',
   'SOFTWARE_REVIEW', 'KEY_ROLE_REVIEW', 'DR_TEST', 'PUBLIC_SERVER_REVIEW', 'SECURITY_SYSTEM_REVIEW',
   'INSTALL_LOCATION_REVIEW', 'PROTECTIVE_EQUIPMENT_REVIEW', 'SEGREGATION_REVIEW', 'WIRELESS_REVIEW', 'WORKPLACE_REVIEW', 'INTERNET_CONTROL_REVIEW',
-  'VENDOR_SECURITY_REVIEW', 'SITE_WORK_REVIEW',
+  'VENDOR_SECURITY_REVIEW', 'SITE_WORK_REVIEW', 'VIOLATION_REVIEW',
 ] as const
 export type CheckTask = (typeof CHECK_TASKS)[number]
 
@@ -47,6 +47,8 @@ export const CHECK_FEATURE: Readonly<Partial<Record<CheckTask, FeatureId>>> = {
   VENDOR_SECURITY_REVIEW: 'vendor-security',
   // 보호구역 작업 기록 검토(13-324 · 리뷰 R-276) — 보안과 심사 묶음. 서버 · 네트워크 분류가 없으면 대상 없음
   SITE_WORK_REVIEW: 'site-work',
+  // 보안 위반 조치 검토(13-325 ② · 리뷰 R-277) — 보안과 심사 묶음. 대상 없음 판정 없음(0건도 증적)
+  VIOLATION_REVIEW: 'violation-action',
 }
 
 /** `periodic_check` 에 남는 업무 — 로그 점검을 뺀 나머지 */
@@ -115,6 +117,8 @@ export const CHECK_CYCLE_OF: Readonly<Record<FixedCycleTask, CheckCycle>> = {
   VENDOR_SECURITY_REVIEW: 'YEARLY',
   // 보호구역 작업 기록 검토(13-324 ② · 리뷰 R-276) — 분기
   SITE_WORK_REVIEW: 'QUARTERLY',
+  // 보안 위반 조치 검토(13-325 ② · 리뷰 R-277) — 반기
+  VIOLATION_REVIEW: 'HALF',
 }
 
 /**

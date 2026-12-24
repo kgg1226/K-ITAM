@@ -2900,3 +2900,25 @@ export async function countSiteWorkTx(tx: Prisma.TransactionClient, period: stri
   })
   return siteWorkCounts(rows.map((r) => ({ kind: r.kind, vendor: r.vendor !== null })))
 }
+
+/**
+ * 보안 위반 수집(03-flows 46, 03-decisions 13-325 · 리뷰 R-277)이 읽는 자산 쪽 위반 — 받은 `tx` 로만. 권한 판정 없음(수집 작업 · 시험이 부른다).
+ * 반입 · 반납은 예정일이 `today` 보다 앞인 것, PC 보안은 연동했을 때만 폐기하지 않은 미준수 자산. 연동이 없으면 `endpoint` 는 null — 찾지도 닫지도 않는다
+ */
+export async function listAssetViolationsTx(
+  tx: Pick<Prisma.TransactionClient, 'asset'>, today: string,
+): Promise<{ carry: { assetId: string; due: string }[]; loan: { assetId: string; due: string }[]; endpoint: string[] | null }> {
+  const before = dayToDate(today)
+  const [carry, loan, endpoint] = await Promise.all([
+    tx.asset.findMany({ where: { carryInDueAt: { not: null, lt: before } }, select: { id: true, carryInDueAt: true } }),
+    tx.asset.findMany({ where: { opStatus: 'IN_USE', loanDueAt: { not: null, lt: before } }, select: { id: true, loanDueAt: true } }),
+    endpointConfigured()
+      ? tx.asset.findMany({ where: { ...ENDPOINT_FAIL_WHERE, opStatus: { not: 'DISPOSED' } }, select: { id: true } })
+      : Promise.resolve(null),
+  ])
+  return {
+    carry: carry.map((r) => ({ assetId: r.id, due: dayOf(r.carryInDueAt)! })),
+    loan: loan.map((r) => ({ assetId: r.id, due: dayOf(r.loanDueAt)! })),
+    endpoint: endpoint ? endpoint.map((r) => r.id) : null,
+  }
+}

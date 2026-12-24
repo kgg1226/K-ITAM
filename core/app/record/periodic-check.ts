@@ -71,6 +71,8 @@ export type PeriodicCheckRowDto = {
   vendorTable: CheckCounts['VENDOR_SECURITY_REVIEW'] | null
   /** 보호구역 작업 기록 검토(03-flows 26 · 13-324 · R-276) 미완료 줄만 — 완료 창 자동 줄 · 종류별 표. 줄의 분기로, 완료 때 남길 건수와 같은 함수로 미리 센다 */
   siteWorkTable: CheckCounts['SITE_WORK_REVIEW'] | null
+  /** 보안 위반 조치 검토(03-flows 26 · 13-325 · R-277) 미완료 줄만 — 완료 창 자동 줄 · 종류별 표. 줄의 반기로, 완료 때 남길 건수와 같은 함수로 미리 센다 */
+  violationTable: CheckCounts['VIOLATION_REVIEW'] | null
   /**
    * 직무 분리 보완 검토 줄(13-318 · 리뷰 R-270)의 미완료 줄만 — 완료 창의 값 줄 · 표 · 검토자 선택 칸. 다른 업무 · 완료 줄은 null.
    * `actors` 는 처리자 열의 이름(최고 관리자가 둘 이상일 때만 그린다), `reviewer` 는 미리 선택할 사람, `me` 는 고를 수 없는 본인(person.id)
@@ -192,6 +194,17 @@ function countsOf(task: CheckTask, v: unknown): CheckCounts[CountedCheck] | null
     if (v.some((x) => x === null)) return null
     const [contracts, onetime, included, general, notNeeded, none, unrecorded, stale] = v as number[]
     return { contracts: contracts!, onetime: onetime!, included: included!, general: general!, notNeeded: notNeeded!, none: none!, unrecorded: unrecorded!, stale: stale! }
+  }
+  if (task === 'VIOLATION_REVIEW') {
+    const by = typeof o.violations === 'object' && o.violations !== null ? o.violations as Record<string, unknown> : null
+    if (!by) return null
+    const violations = {} as CheckCounts['VIOLATION_REVIEW']['violations']
+    for (const k of ['ENDPOINT', 'CARRY_OVERDUE', 'LOAN_OVERDUE', 'PLEDGE_TRAINING'] as const) {
+      const c = by[k] as Record<string, unknown> | undefined
+      if (!c || typeof c.detected !== 'number' || typeof c.acted !== 'number') return null
+      violations[k] = { detected: c.detected, acted: c.acted }
+    }
+    return { violations }
   }
   if (task === 'SITE_WORK_REVIEW') {
     const works = n('works'); const vendor = n('vendor')
@@ -369,6 +382,7 @@ export async function listPeriodicChecks(ctx: Ctx, now: Date = new Date()): Prom
       internetLine: task === 'INTERNET_CONTROL_REVIEW' && !hit ? internetLine : null,
       vendorTable: task === 'VENDOR_SECURITY_REVIEW' && !hit ? vendorTable : null,
       siteWorkTable: null,
+      violationTable: null,
       segregation: null,
     }]
   })
@@ -378,6 +392,10 @@ export async function listPeriodicChecks(ctx: Ctx, now: Date = new Date()): Prom
   for (const r of rows) {
     if (r.task === 'SITE_WORK_REVIEW' && !r.done) {
       r.siteWorkTable = countsOf('SITE_WORK_REVIEW', await runCheckCounts('SITE_WORK_REVIEW', prisma as unknown as Prisma.TransactionClient, r.period)) as CheckCounts['SITE_WORK_REVIEW'] | null
+    }
+    // 보안 위반 조치 검토(13-325 ②) — 미완료 줄만 그 반기를 센다
+    if (r.task === 'VIOLATION_REVIEW' && !r.done) {
+      r.violationTable = countsOf('VIOLATION_REVIEW', await runCheckCounts('VIOLATION_REVIEW', prisma as unknown as Prisma.TransactionClient, r.period)) as CheckCounts['VIOLATION_REVIEW'] | null
     }
   }
   return { rows, noTarget }

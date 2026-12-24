@@ -22,3 +22,88 @@ export function kindCounts(kinds: readonly IncidentKind[]): { kind: IncidentKind
 
 /** 판정 버튼 — 분실은 "분실 확정 / 종결 — 분실 아님", 다른 종류는 "조치 완료 / 종결 — 사고 아님"(03-flows 8). */
 export const isLossKind = (k: IncidentKind) => k === 'LOSS'
+
+// ── 보안 위반 조치(03-flows 46 · 26 "보안 위반 조치 검토 줄", 03-decisions 13-325 · 리뷰 R-277) ──────────────
+
+export const VIOLATION_KINDS = ['ENDPOINT', 'CARRY_OVERDUE', 'LOAN_OVERDUE', 'PLEDGE_TRAINING'] as const
+export type ViolationKind = (typeof VIOLATION_KINDS)[number]
+export const VIOLATION_ACTIONS = ['NOTICE', 'EXPLAINED', 'HR_NOTIFIED', 'NOT_APPLICABLE'] as const
+export type ViolationAction = (typeof VIOLATION_ACTIONS)[number]
+export const VIOLATION_MEMO_MAX = 200
+/** "최근 처리" 에 남기는 날 수(03-flows 46 "탭") */
+export const VIOLATION_RECENT_DAYS = 90
+
+/** 종류 선택 칸의 값 — 목록에 없는 값은 전체(null) */
+export function violationKindOf(raw: string | string[] | undefined): ViolationKind | null {
+  const v = Array.isArray(raw) ? raw[0] : raw
+  return (VIOLATION_KINDS as readonly string[]).includes(v ?? '') ? (v as ViolationKind) : null
+}
+
+/** 설치처 설정값 `VIOLATION_ACTION_DAYS`(05-operations) — 1~90 의 정수, 아니면 기본 7 */
+export function violationDaysOf(raw: string | undefined): number {
+  const n = Number(raw)
+  return raw !== undefined && raw.trim() !== '' && Number.isInteger(n) && n >= 1 && n <= 90 ? n : 7
+}
+
+/** 지금 위반인 대상 하나 — 수집 작업이 원장에서 모은다 */
+export type DetectedViolation = { kind: ViolationKind; assetId: string | null; personId: string | null; detectedOn: string }
+
+/** 열린 줄의 열쇠(02-data-model `openKey`) */
+export const violationKey = (v: { kind: string; assetId: string | null; personId: string | null }) => `${v.kind}:${v.assetId ?? v.personId}`
+
+/**
+ * 수집 한 번의 차이 — 지금 위반인데 열린 줄이 없으면 만들고(`open`), 열린 줄인데 더는 위반이 아니면 닫는다(`close`, 줄 id).
+ * `skip` 종류는 이번에 보지 않았으므로(PC 관리 프로그램 연동 없음) 열린 줄을 닫지 않는다
+ */
+export function violationDiff(
+  detected: readonly DetectedViolation[], open: readonly { id: string; openKey: string; kind: string }[], skip: ReadonlySet<string> = new Set(),
+): { open: DetectedViolation[]; close: string[] } {
+  const have = new Set(open.map((o) => o.openKey))
+  const now = new Set(detected.map(violationKey))
+  return {
+    open: detected.filter((d) => !have.has(violationKey(d))),
+    close: open.filter((o) => !skip.has(o.kind) && !now.has(o.openKey)).map((o) => o.id),
+  }
+}
+
+/** 탐지일부터 오늘(또는 해소일)까지 열린 날 수 */
+export function openDays(detectedOn: string, until: string): number {
+  const a = Date.parse(`${detectedOn}T00:00:00Z`)
+  const b = Date.parse(`${until}T00:00:00Z`)
+  return Math.round((b - a) / 86_400_000)
+}
+
+/** 조치 기록 검사 — 맞으면 null. 해당 없음은 메모 필수, 날짜는 탐지일과 같거나 뒤 · 오늘과 같거나 앞 */
+export function violationActionProblem(
+  v: { action: string; actionOn: string; memo: string }, detectedOn: string, today: string,
+): 'action' | 'shape' | 'early' | 'future' | 'memo' | 'tooLong' | null {
+  if (!(VIOLATION_ACTIONS as readonly string[]).includes(v.action)) return 'action'
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v.actionOn) || Number.isNaN(Date.parse(`${v.actionOn}T00:00:00Z`))) return 'shape'
+  if (v.actionOn > today) return 'future'
+  if (v.actionOn < detectedOn) return 'early'
+  if (v.memo.trim().length > VIOLATION_MEMO_MAX) return 'tooLong'
+  if (v.action === 'NOT_APPLICABLE' && v.memo.trim() === '') return 'memo'
+  return null
+}
+
+export type ViolationReviewCounts = { violations: Record<ViolationKind, { detected: number; acted: number }> }
+
+/**
+ * 반기 검토 건수(03-flows 26 "세는 범위") — 탐지일이 그 반기 [from, to] 안이고, 해소일(없으면 오늘)까지 `days` 일 이상 열렸던 줄.
+ * 조치 = 조치 구분이 있는 줄(해당 없음 포함)
+ */
+export function violationReviewCounts(
+  rows: readonly { kind: string; detectedOn: string; resolvedOn: string | null; action: string | null }[],
+  from: string, to: string, today: string, days: number,
+): ViolationReviewCounts {
+  const violations = Object.fromEntries(VIOLATION_KINDS.map((k) => [k, { detected: 0, acted: 0 }])) as ViolationReviewCounts['violations']
+  for (const r of rows) {
+    if (r.detectedOn < from || r.detectedOn > to) continue
+    if (!(VIOLATION_KINDS as readonly string[]).includes(r.kind)) continue
+    if (openDays(r.detectedOn, r.resolvedOn ?? today) < days) continue
+    const c = violations[r.kind as ViolationKind]
+    c.detected++
+    if (r.action !== null) c.acted++
+  }
+  return { violations }
+}

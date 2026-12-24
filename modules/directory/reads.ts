@@ -26,6 +26,8 @@ export type { TrainingSyncLineDto } from './dto'
 export { listKeyRolePersonIdsTx } from './service'
 // 정기 점검 완료 창 펼침 목록의 이름 · 조직(13-358 · 리뷰 R-274) — 권한 판정 없음(정기 점검이 최고 관리자로 부른다)
 export { listPersonBriefsTx } from './service'
+// 보안 위반 수집(03-flows 46 · 리뷰 R-277)의 사람 쪽 위반(서약 없음 · 교육 1년 지남) — 받은 tx 로만, 권한 판정 없음
+export { listPersonViolationsTx } from './service'
 
 function requireRead(ctx: Ctx) {
   if (!canReadDirectory(ctx)) throw new NotFound()

@@ -11,13 +11,20 @@ import { Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { changeIncident } from '@/core/app/asset/incident'
 import { notify } from '@/core/app/notify'
 import { actorPersonIds, listAccountLabels } from '@/core/app/account/names'
-import { findIncidentAsset, listIncidentAssets, listIncidentEvents, listIncidentReportKinds } from '@/modules/lifecycle/reads'
+import { findIncidentAsset, listAssetBriefs, listAssetViolationsTx, listIncidentAssets, listIncidentEvents, listIncidentReportKinds } from '@/modules/lifecycle/reads'
 import type { IncidentKind } from '@/core/domain/asset/types'
-import { kstToday } from '@/core/domain/day'
-import { kindCounts } from './rules'
+import type { Prisma } from '@prisma/client'
+import { dayOf, dayToDate, kstToday, shiftDays } from '@/core/domain/day'
+import { isFeatureOn } from '@/core/domain/features'
+import { currentPeriod, periodDeadline, periodStartDay } from '@/core/domain/periodic-check'
+import { writeChangeLog } from '@/core/app/record/change-log'
+import {
+  VIOLATION_RECENT_DAYS, kindCounts, openDays, violationActionProblem, violationDaysOf, violationDiff, violationKey, violationReviewCounts,
+  type DetectedViolation, type ViolationAction, type ViolationKind, type ViolationReviewCounts,
+} from './rules'
 import { ko } from './locales/ko'
-import { sameNameSubs } from '@/modules/directory/reads'
-import type { IncidentEventRowDto, IncidentRowDto, IncidentYearDto, ReportTargetDto } from './dto'
+import { listPersonBriefsTx, listPersonViolationsTx, sameNameSubs } from '@/modules/directory/reads'
+import type { IncidentEventRowDto, IncidentRowDto, IncidentYearDto, ReportTargetDto, ViolationRowDto, ViolationTargetDto, ViolationsDto } from './dto'
 
 /** 신고 목록은 `loss` 조회(05-questions U3-9). 권한이 없으면 404 — 화면이 있다는 것도 드러내지 않는다(07-permissions). */
 function requireRead(ctx: Ctx) {
@@ -184,4 +191,170 @@ export async function dismissLoss(
     assetId: input.assetId, action: 'DISMISS', actorId: ctx.userId,
     note: reasonOf(input.reason), source: 'ui', version: input.version,
   })
+}
+
+// ── 보안 위반 조치(03-flows 46 · 26 "보안 위반 조치 검토 줄", 03-decisions 13-325 · 리뷰 R-277) ──────────────
+
+const violationOn = (ctx: Ctx) => isFeatureOn(ctx.features, 'violation-action')
+/** 조치 필요 기준 일수 — 설치처 설정값(05-operations `VIOLATION_ACTION_DAYS`) */
+const violationDays = (): number => violationDaysOf(process.env.VIOLATION_ACTION_DAYS)
+/** 화면 보조 줄의 기준 일수 — 설정값이라 권한 판정 없음 */
+export const getViolationDays = violationDays
+
+/** 지금 위반인 대상 — 자산 쪽은 lifecycle, 사람 쪽은 directory 가 받은 `tx` 로 읽는다. PC 관리 프로그램 연동이 없으면 `ENDPOINT` 를 보지 않는다(`skip`) */
+async function detectViolationsTx(tx: Prisma.TransactionClient, today: string): Promise<{ found: DetectedViolation[]; skip: Set<string> }> {
+  const [assets, people] = await Promise.all([listAssetViolationsTx(tx, today), listPersonViolationsTx(tx, today)])
+  const next = (day: string) => shiftDays(day, 1)
+  const found: DetectedViolation[] = [
+    ...assets.carry.map((a) => ({ kind: 'CARRY_OVERDUE' as const, assetId: a.assetId, personId: null, detectedOn: next(a.due) })),
+    ...assets.loan.map((a) => ({ kind: 'LOAN_OVERDUE' as const, assetId: a.assetId, personId: null, detectedOn: next(a.due) })),
+    ...(assets.endpoint ?? []).map((id) => ({ kind: 'ENDPOINT' as const, assetId: id, personId: null, detectedOn: today })),
+    ...people.map((p) => ({ kind: 'PLEDGE_TRAINING' as const, assetId: null, personId: p.personId, detectedOn: today })),
+  ]
+  return { found, skip: new Set(assets.endpoint === null ? ['ENDPOINT'] : []) }
+}
+
+/**
+ * 작업 `violation-sync`(30분마다, 05-operations · 03-flows 46 "수집") — 지금 위반인 대상마다 열린 줄이 없으면 만들고, 풀린 대상의 열린 줄은 닫는다.
+ * 한 트랜잭션. 판정 기록이라 변경 이력에 남기지 않는다(`periodic_check_target` 과 같다). 기능이 꺼져 있으면 작업이 돌지 않는다(`slot.jobs` 의 `feature`)
+ */
+export async function runViolationSync(now: Date = new Date()): Promise<{ opened: number; closed: number }> {
+  const today = kstToday(now)
+  return prisma.$transaction(async (tx) => {
+    const { found, skip } = await detectViolationsTx(tx, today)
+    const open = await tx.violationCase.findMany({ where: { resolvedAt: null }, select: { id: true, openKey: true, kind: true } })
+    const diff = violationDiff(found, open.map((o) => ({ id: o.id, openKey: o.openKey ?? '', kind: o.kind })), skip)
+    if (diff.close.length > 0) {
+      await tx.violationCase.updateMany({ where: { id: { in: diff.close } }, data: { resolvedAt: now, openKey: null } })
+    }
+    if (diff.open.length > 0) {
+      await tx.violationCase.createMany({
+        data: diff.open.map((d) => ({
+          kind: d.kind, assetId: d.assetId, personId: d.personId, openKey: violationKey(d), detectedOn: dayToDate(d.detectedOn),
+        })),
+        skipDuplicates: true,
+      })
+    }
+    return { opened: diff.open.length, closed: diff.close.length }
+  })
+}
+
+type CaseRow = Awaited<ReturnType<typeof caseRows>>[number]
+const caseRows = (where: Prisma.ViolationCaseWhereInput) => prisma.violationCase.findMany({
+  where, orderBy: [{ detectedOn: 'asc' }, { createdAt: 'asc' }],
+  select: { id: true, kind: true, assetId: true, personId: true, detectedOn: true, resolvedAt: true, action: true, actionOn: true, memo: true },
+  take: 500,
+})
+
+/** 줄의 대상 칸 — 자산은 lifecycle 의 목록용 모양(사용자 이름은 공개 범위대로), 사람은 이름 · 조직 */
+async function caseTargets(ctx: Ctx, rows: readonly CaseRow[], today: string): Promise<(r: CaseRow) => ViolationTargetDto> {
+  const assetIds = rows.flatMap((r) => (r.assetId ? [r.assetId] : []))
+  const personIds = rows.flatMap((r) => (r.personId ? [r.personId] : []))
+  const [assets, people, lapses] = await Promise.all([
+    listAssetBriefs(ctx, assetIds),
+    listPersonBriefsTx(prisma, personIds),
+    personIds.length > 0 ? listPersonViolationsTx(prisma, today) : Promise.resolve([]),
+  ])
+  const person = new Map(people.map((p) => [p.id, p]))
+  const lapse = new Map(lapses.map((l) => [l.personId, l]))
+  return (r) => {
+    if (r.assetId) {
+      const a = assets.get(r.assetId)
+      return {
+        type: 'asset', assetId: r.assetId, assetNo: a?.assetNo ?? '—', holderName: a?.holderName ?? null,
+        ...(a && 'holderId' in a ? { holderId: a.holderId ?? null } : {}),
+      }
+    }
+    const p = person.get(r.personId!)
+    const l = lapse.get(r.personId!)
+    return {
+      type: 'person', personId: r.personId!, name: p?.name ?? '—', org: p?.org ?? null,
+      reasons: [...(l?.pledge ? ['pledge' as const] : []), ...(l?.training ? ['training' as const] : [])],
+    }
+  }
+}
+
+/** "조치 필요" 탭(03-flows 46 "탭") — 기준 일수를 채운 열린 줄(해당 없음 제외)과 최근 처리(90일 안에 닫힌 줄 · 해당 없음으로 닫은 줄) */
+export async function listViolations(ctx: Ctx, filter: { kind?: ViolationKind | null } = {}, now: Date = new Date()): Promise<ViolationsDto> {
+  if (!violationOn(ctx)) throw new NotFound()
+  requireRead(ctx)
+  const today = kstToday(now)
+  const days = violationDays()
+  const kind = filter.kind ? { kind: filter.kind } : {}
+  const since = new Date(now.getTime() - VIOLATION_RECENT_DAYS * 86_400_000)
+  const [open, closed] = await Promise.all([
+    caseRows({ ...kind, resolvedAt: null, detectedOn: { lte: dayToDate(shiftDays(today, -days)) } }),
+    caseRows({ ...kind, OR: [{ resolvedAt: { gte: since } }, { resolvedAt: null, action: 'NOT_APPLICABLE' }] }),
+  ])
+  const due = open.filter((r) => r.action !== 'NOT_APPLICABLE')
+  const target = await caseTargets(ctx, [...due, ...closed], today)
+  const row = (r: CaseRow): ViolationRowDto => {
+    const detectedOn = dayOf(r.detectedOn)!
+    return {
+      id: r.id, kind: r.kind, target: target(r), detectedOn, days: openDays(detectedOn, today),
+      action: r.action, actionOn: dayOf(r.actionOn), memo: r.memo,
+      closed: r.resolvedAt ? { how: 'RESOLVED', on: kstToday(r.resolvedAt) } : r.action === 'NOT_APPLICABLE' ? { how: 'NOT_APPLICABLE', on: dayOf(r.actionOn)! } : null,
+    }
+  }
+  const recent = closed.map(row).sort((a, b) => (b.closed!.on > a.closed!.on ? 1 : b.closed!.on < a.closed!.on ? -1 : 0))
+  return { days, today, open: due.map(row), recent, canAct: canJudgeLoss(ctx) }
+}
+
+/** 오늘 할 일 "조치 필요 n건"(03-flows 46) — 탭 표의 줄 수. 기능이 꺼졌거나 보안 사고 조회가 없으면 0 */
+export async function countViolations(ctx: Ctx, now: Date = new Date()): Promise<number> {
+  if (!violationOn(ctx) || !canReadLoss(ctx)) return 0
+  const cutoff = dayToDate(shiftDays(kstToday(now), -violationDays()))
+  return prisma.violationCase.count({
+    where: { resolvedAt: null, detectedOn: { lte: cutoff }, OR: [{ action: null }, { action: { not: 'NOT_APPLICABLE' } }] },
+  })
+}
+
+/** 조치 기록(03-flows 46 "조치 기록") — `loss` 수정. 열린 줄만. 줄의 조치 칸을 바꾸고 같은 트랜잭션에 변경 이력 `VIOLATION_ACTION` */
+export async function recordViolationAction(
+  ctx: Ctx, id: string, input: { action: string; actionOn: string; memo?: string | null }, now: Date = new Date(),
+): Promise<void> {
+  if (!violationOn(ctx)) throw new NotFound()
+  requireJudge(ctx)
+  const today = kstToday(now)
+  const memo = input.memo?.trim() ?? ''
+  await prisma.$transaction(async (tx) => {
+    const c = await tx.violationCase.findUnique({
+      where: { id }, select: { id: true, kind: true, assetId: true, personId: true, detectedOn: true, resolvedAt: true, action: true, actionOn: true, memo: true },
+    })
+    if (!c) throw new NotFound()
+    if (c.resolvedAt) throw new Invalid(ko.violation.closedAlready)
+    const bad = violationActionProblem({ action: input.action, actionOn: input.actionOn, memo }, dayOf(c.detectedOn)!, today)
+    if (bad) throw new Invalid(ko.violation.problem[bad])
+    const after = { action: input.action as ViolationAction, actionOn: input.actionOn, memo: memo || null }
+    await tx.violationCase.update({
+      where: { id }, data: { action: after.action, actionOn: dayToDate(after.actionOn), memo: after.memo, actedBy: ctx.userId, actedAt: now },
+    })
+    const subject = c.assetId
+      ? (await listAssetBriefs(ctx, [c.assetId])).get(c.assetId)?.assetNo ?? '—'
+      : (await listPersonBriefsTx(tx, [c.personId!]))[0]?.name ?? '—'
+    await writeChangeLog(tx, ctx, {
+      entity: 'violation_case', entityId: id, type: 'VIOLATION_ACTION', action: 'UPDATE',
+      label: `${ko.violationKind[c.kind]} · ${subject}`,
+      before: c.action ? { action: c.action, actionOn: dayOf(c.actionOn), memo: c.memo } : null,
+      after,
+    })
+  })
+}
+
+/**
+ * 정기 점검 "보안 위반 조치 검토" 건수(04-architecture `checkCounts`, 03-flows 26 "세는 범위") — 받은 `tx` 로만. 그 반기에 탐지되어 기준 일수를 채운 줄의
+ * 종류별 탐지 · 조치 수
+ */
+export async function countViolationReviewTx(tx: Prisma.TransactionClient, period: string, now: Date = new Date()): Promise<ViolationReviewCounts> {
+  const today = kstToday(now)
+  const p = period || currentPeriod('HALF', today)
+  const from = periodStartDay('HALF', p)
+  const to = periodDeadline('HALF', p)
+  const rows = await tx.violationCase.findMany({
+    where: { detectedOn: { gte: dayToDate(from), lte: dayToDate(to) } }, select: { kind: true, detectedOn: true, resolvedAt: true, action: true },
+  })
+  return violationReviewCounts(
+    rows.map((r) => ({ kind: r.kind, detectedOn: dayOf(r.detectedOn)!, resolvedOn: r.resolvedAt ? kstToday(r.resolvedAt) : null, action: r.action })),
+    from, to, today, violationDays(),
+  )
 }

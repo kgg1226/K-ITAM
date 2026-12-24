@@ -68,6 +68,7 @@ export const common = {
       INTERNET_CONTROL_REVIEW: '인터넷 접속 통제 확인',
       VENDOR_SECURITY_REVIEW: '외부자 보안 이행 점검',
       SITE_WORK_REVIEW: '보호구역 작업 기록 검토',
+      VIOLATION_REVIEW: '보안 위반 조치 검토',
     },
     /** 업무 이름의 title — 확인 대상을 줄 글자로 늘어놓지 않는다(design-system v3.9, 13-274) */
     taskTitle: { OPS_ACCESS_REVIEW: '확인 대상 · AWS · GitHub · 서버 접속 · 최고 관리자' } as Partial<Record<string, string>>,
@@ -114,6 +115,13 @@ export const common = {
     workplaceResult: { OK: '준수', ISSUE: '미준수 있음' },
     /** 보호구역 작업 기록 검토(13-324 ② · 리뷰 R-276) — 출입 대장 대조 결과 */
     siteWorkResult: { OK: '일치', ISSUE: '불일치 있음' },
+    /** 보안 위반 조치 검토(13-325 ② · 리뷰 R-277) — 완료 줄 · 자동 줄 · 표 */
+    violationCounts: { detected: '탐지', open: '미조치' },
+    violationLine: (n: number, m: number) => `반기 탐지 ${n}건 · 미조치 ${m}건`,
+    violationTable: {
+      caption: '종류별 위반 · 조치(자동)', kind: '종류', detected: '탐지', acted: '조치', open: '미조치', list: '목록', view: '보기 →', total: '합계',
+      kinds: { ENDPOINT: 'PC 보안 미준수', CARRY_OVERDUE: '반입 예정일 지남', LOAN_OVERDUE: '매체 반납 지남', PLEDGE_TRAINING: '서약 · 교육 미이수' } as Record<string, string>,
+    },
     siteWorkCounts: { works: '작업', vendor: '외부 업체' },
     siteWorkLine: (n: number, m: number) => `분기 작업 ${n}건 · 외부 업체 ${m}건`,
     siteWorkTable: {
@@ -152,7 +160,7 @@ export const common = {
       result: { OK: '성공', FAIL: '실패' } as Record<string, string>,
     },
     /** 앱 안 업무의 줄 끝 링크 — 가는 화면 이름(screens "정기 점검" 업무(고정)) */
-    link: { LOG_REVIEW: '로그인 이력', MONTHLY_EXPORT: '내보내기', ASSET_AUDIT: '실사', PERMISSION_REVIEW: '권한 내보내기', NETWORK_MAP_REVIEW: '네트워크 구성도', REMOVABLE_MEDIA_REVIEW: '보조저장매체 목록', CARRY_REVIEW: '반출 자산 목록', ACCOUNT_REVIEW: '계정', OPS_ACCESS_REVIEW: '권한 내보내기', TRAINING_REVIEW: '임직원 목록', SOFTWARE_REVIEW: '소프트웨어 목록', KEY_ROLE_REVIEW: '임직원 목록', DR_TEST: '자산 목록', PUBLIC_SERVER_REVIEW: '자산 목록', SECURITY_SYSTEM_REVIEW: '자산 목록', INSTALL_LOCATION_REVIEW: '설치 위치', PROTECTIVE_EQUIPMENT_REVIEW: '자산 목록', INTERNET_CONTROL_REVIEW: '자산 목록', VENDOR_SECURITY_REVIEW: '계약 목록', SITE_WORK_REVIEW: '변경 이력' },
+    link: { LOG_REVIEW: '로그인 이력', MONTHLY_EXPORT: '내보내기', ASSET_AUDIT: '실사', PERMISSION_REVIEW: '권한 내보내기', NETWORK_MAP_REVIEW: '네트워크 구성도', REMOVABLE_MEDIA_REVIEW: '보조저장매체 목록', CARRY_REVIEW: '반출 자산 목록', ACCOUNT_REVIEW: '계정', OPS_ACCESS_REVIEW: '권한 내보내기', TRAINING_REVIEW: '임직원 목록', SOFTWARE_REVIEW: '소프트웨어 목록', KEY_ROLE_REVIEW: '임직원 목록', DR_TEST: '자산 목록', PUBLIC_SERVER_REVIEW: '자산 목록', SECURITY_SYSTEM_REVIEW: '자산 목록', INSTALL_LOCATION_REVIEW: '설치 위치', PROTECTIVE_EQUIPMENT_REVIEW: '자산 목록', INTERNET_CONTROL_REVIEW: '자산 목록', VENDOR_SECURITY_REVIEW: '계약 목록', SITE_WORK_REVIEW: '변경 이력', VIOLATION_REVIEW: '조치 필요' },
     todayLabel: '정기 점검',
     todayOverdue: (n: number) => `기한 지남 ${n}`,
     todayOpen: '미완료',
@@ -223,6 +231,7 @@ export const common = {
       'internet-control': '인터넷 접속 통제',
       'vendor-security': '외부 계약 보안 조항',
       'site-work': '서버 · 네트워크 작업 기록',
+      'violation-action': '보안 위반 조치',
     } as Record<string, string>,
     /** 체크박스의 title — 그 기능이 무엇을 하는지 한 줄 */
     desc: {
@@ -245,6 +254,7 @@ export const common = {
       'internet-control': '접속 보안 탭 대상 기준 · 대상 PC "인터넷 통제" 태그 · 분기 인터넷 접속 통제 확인 줄',
       'vendor-security': '계약 상세 · 목록 "보안 조항" · 확인 기록 · 연 1회 외부자 보안 이행 점검 줄',
       'site-work': '서버 · 네트워크 자산 "작업 기록" · 목록 일괄 기록 · 분기 보호구역 작업 기록 검토 줄',
+      'violation-action': '풀리지 않은 보안 위반을 자산 화면 "조치 필요" 탭에 모아 조치 기록 · 오늘 할 일 원 · 반기 보안 위반 조치 검토 줄',
       'cloud-map': 'AWS 읽기 연결로 VPC · 서브넷 · 서버 배치를 매일 읽어 네트워크 구성도 클라우드 탭에 그림 · 처음 설치 때 꺼짐',
     } as Record<string, string>,
     /** 보관 기간 정리 작업이 있는 기능 — 확인 창 안내 줄의 title(13-345 ②) */

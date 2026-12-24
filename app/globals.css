@@ -2735,6 +2735,9 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
 .incidents__judge input:focus, .incidents__report input:focus, .incidents__report select:focus { border-color: var(--a400); outline: 2px solid var(--a200); }
 .incidents__recent { margin: 18px 0 0; font-size: 13px; color: var(--tx2); }
 .incidents__recent ul { margin: 8px 0 0; padding-left: 18px; }
+/* 조치 필요 탭(03-flows 46 · 리뷰 R-277) — 조치가 없는 줄의 경과 숫자만 주황 */
+.violations__late { color: var(--amber); font-weight: 600; }
+.violations__table td:last-child { white-space: nowrap; }
 .incidents--report .card { margin: 0 0 14px; max-width: 36rem; }
 .incidents__report { display: grid; gap: 10px; max-width: 36rem; }
 .incidents__report label span { display: block; font-size: 12px; color: var(--tx2); margin-bottom: 4px; }

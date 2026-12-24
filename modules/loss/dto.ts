@@ -52,3 +52,35 @@ export type IncidentYearDto = {
   year: string
   counts: { kind: IncidentKind; n: number }[]
 }
+
+// ── 보안 위반 조치(03-flows 46, 03-decisions 13-325 · 리뷰 R-277) ──
+
+/** 줄의 대상 — 자산이면 자산번호 · 사용자(공개 범위대로), 사람이면 이름 · 조직 · 지금 사유 */
+export type ViolationTargetDto =
+  | { type: 'asset'; assetId: string; assetNo: string; holderName: string | null; holderId?: string | null }
+  | { type: 'person'; personId: string; name: string; org: string | null; reasons: ('pledge' | 'training')[] }
+
+export type ViolationRowDto = {
+  id: string
+  kind: 'ENDPOINT' | 'CARRY_OVERDUE' | 'LOAN_OVERDUE' | 'PLEDGE_TRAINING'
+  target: ViolationTargetDto
+  /** 탐지일(한국 날짜) */
+  detectedOn: string
+  /** 탐지일부터 오늘까지 날 수 */
+  days: number
+  action: 'NOTICE' | 'EXPLAINED' | 'HR_NOTIFIED' | 'NOT_APPLICABLE' | null
+  actionOn: string | null
+  memo: string | null
+  /** 최근 처리 줄만 — 해소(수집 작업이 본 날) 또는 해당 없음(조치일) */
+  closed: { how: 'RESOLVED' | 'NOT_APPLICABLE'; on: string } | null
+}
+
+export type ViolationsDto = {
+  /** 조치 필요 기준 일수(설치처 설정값) */
+  days: number
+  today: string
+  open: ViolationRowDto[]
+  recent: ViolationRowDto[]
+  /** 조치 기록 버튼 — `loss` 수정 */
+  canAct: boolean
+}

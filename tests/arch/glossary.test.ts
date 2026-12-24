@@ -9,6 +9,7 @@ import { CHANGE_ENUM_WORDS } from '@/core/domain/change-words'
 import { ko as ipGuard } from '@/modules/ip-guard/locales/ko'
 import { ko as directory } from '@/modules/directory/locales/ko'
 import { ko as account } from '@/modules/account/locales/ko'
+import { ko as loss } from '@/modules/loss/locales/ko'
 import { ko as cost } from '@/modules/cost/locales/ko'
 import { ko as integrity } from '@/modules/integrity/locales/ko'
 import { ko as inventoryAudit } from '@/modules/inventory-audit/locales/ko'
@@ -134,6 +135,9 @@ const SCREEN: Record<string, Record<string, string>> = {
   SeatUnmatchedReason: account.seatReason,
   CarryOutReason: lifecycle.carryReason,
   SiteWorkKind: lifecycle.siteWorkKind,
+  // 보안 위반 조치(리뷰 R-277) — 조치 필요 탭의 종류 태그 · 조치 기록 창 세그먼트
+  ViolationKind: loss.violationKind,
+  ViolationAction: loss.violationAction,
   // 핵심 자산 복구 계획(리뷰 R-256) — 복구 계획 수정 창의 선택 칸
   RecoveryTime: lifecycle.recoveryTime,
   RecoveryPoint: lifecycle.recoveryPoint,
