@@ -20,6 +20,8 @@ import { writeChangeLog } from '@/core/app/record/change-log'
 import { latestOsUpdateFor, type OsUpdateRow } from '@/core/app/record/os-update'
 import { featureOnSince } from '@/core/app/settings/features'
 import { publicServerTable, type PublicServerTable } from '@/core/app/asset/public'
+import { reviewerChoicesIn, segregationCountsIn, superadminsIn, type ReviewerChoice } from '@/core/app/record/segregation'
+import { defaultReviewer, halfLabel, type SegregationCounts } from '@/core/domain/segregation'
 import {
   ITEMIZED_CHECKS, NOTED_CHECKS, TARGETED_CHECKS, checkItemsOf, checkNotesOf, checksWithoutTarget, runCheckCounts, runCheckDone,
   type CheckCounts, type CheckItem, type CheckNotes, type CountedCheck, type NotedCheck, type TargetedCheck,
@@ -56,6 +58,20 @@ export type PeriodicCheckRowDto = {
   itemCounts: { assets: number; issues: number } | null
   /** 설치 위치 현행화 줄(13-316 · 리뷰 R-268)의 미완료 줄만 — 완료 창 표(위치 · 보호구역 · 대수 · 위치 미지정). 완료 때 남길 건수와 같은 함수로 미리 센다 */
   locationTable: CheckCounts['INSTALL_LOCATION_REVIEW'] | null
+  /**
+   * 직무 분리 보완 검토 줄(13-318 · 리뷰 R-270)의 미완료 줄만 — 완료 창의 값 줄 · 표 · 검토자 선택 칸. 다른 업무 · 완료 줄은 null.
+   * `actors` 는 처리자 열의 이름(최고 관리자가 둘 이상일 때만 그린다), `reviewer` 는 미리 선택할 사람, `me` 는 고를 수 없는 본인(person.id)
+   */
+  segregation: SegregationTableDto | null
+}
+
+export type SegregationTableDto = {
+  line: string
+  counts: SegregationCounts
+  actors: Record<string, string>
+  reviewers: ReviewerChoice[]
+  reviewer: string | null
+  me: string | null
 }
 
 export type PeriodicChecksDto = {
@@ -211,6 +227,25 @@ async function notesOf(ctx: Ctx, tasks: readonly CheckTask[]): Promise<Map<Check
   return out
 }
 
+/**
+ * 직무 분리 보완 검토 완료 창(13-318 · 리뷰 R-270) — 오늘 줄의 반기를 세고 검토자 선택 칸을 채운다. 저장 때는 같은 트랜잭션에서 다시 센다.
+ * 줄의 기간(그 줄이 정한 반기)으로 센다
+ */
+async function segregationTableOf(ctx: Ctx, period: string): Promise<SegregationTableDto> {
+  const db = prisma as unknown as Prisma.TransactionClient
+  const [counts, reviewers, admins] = await Promise.all([segregationCountsIn(db, period), reviewerChoicesIn(db), superadminsIn(db)])
+  const name = await actorNameLabeler(counts.byActor.map((a) => a.actor))
+  const choosable = new Set(reviewers.map((r) => r.id).filter((id) => id !== ctx.personId))
+  return {
+    line: common.checks.segregation.line(counts.superadmins, halfLabel(period)),
+    counts,
+    actors: Object.fromEntries(counts.byActor.map((a) => [a.actor ?? '', name(a.actor)])),
+    reviewers,
+    reviewer: defaultReviewer(admins.map((a) => a.personId), ctx.personId, choosable),
+    me: ctx.personId,
+  }
+}
+
 /** 정기 점검 탭(screens "정기 점검") — 볼 수 있는 업무마다 오늘의 줄 하나 */
 export async function listPeriodicChecks(ctx: Ctx, now: Date = new Date()): Promise<PeriodicChecksDto> {
   const tasks = visibleTasks(ctx)
@@ -263,8 +298,11 @@ export async function listPeriodicChecks(ctx: Ctx, now: Date = new Date()): Prom
       items: !hit ? itemRows.get(task) ?? null : null,
       itemCounts: hit ? itemCountsOf(hit.items) : null,
       locationTable: task === 'INSTALL_LOCATION_REVIEW' && !hit ? locationTable : null,
+      segregation: null,
     }]
   })
+  // 직무 분리 보완 검토(13-318) — 미완료 줄만 그 반기를 센다
+  for (const r of rows) if (r.task === 'SEGREGATION_REVIEW' && !r.done) r.segregation = await segregationTableOf(ctx, r.period)
   return { rows, noTarget }
 }
 
@@ -287,10 +325,14 @@ export async function countOpenPeriodicChecks(ctx: Ctx, now: Date = new Date()):
  * 계정 검토(13-259 ②)는 같은 트랜잭션 안에서 그 시점의 계정 건수를 세어 `counts` 에 함께 남긴다(계정 모듈의 `checkCounts` — core 는 모듈을 모른다).
  */
 export async function createPeriodicCheck(
-  ctx: Ctx, input: { task: string; period: string; result: CheckResult; memo: string; items?: CheckItemResult[] }, now: Date = new Date(),
+  ctx: Ctx, input: { task: string; period: string; result: CheckResult; memo: string; items?: CheckItemResult[]; reviewerId?: string }, now: Date = new Date(),
 ): Promise<void> {
   if (!isStoredCheckTask(input.task) || !canCheckTask(ctx, input.task)) throw new NotFound()
   const task: StoredCheckTask = input.task
+  // 검토자(13-318 ② · 리뷰 R-270) — 직무 분리 보완 검토만, 그 업무는 필수
+  const segregation = task === 'SEGREGATION_REVIEW'
+  if (!segregation && input.reviewerId !== undefined) throw new Invalid(common.failed)
+  if (segregation && !input.reviewerId) throw new Invalid(common.checks.segregation.reviewerRequired)
   const itemized = (ITEMIZED_CHECKS as readonly string[]).includes(task)
   if (!itemized && input.items) throw new Invalid(common.failed)
   // 자산마다의 결과(13-314 · 리뷰 R-266) — 한 줄이라도 이상 있음이면 전체 결과는 이상 있음으로 정하고, 위 메모는 묻지 않는다(줄 메모가 근거)
@@ -318,7 +360,14 @@ export async function createPeriodicCheck(
         ? await tx.periodicCheckTarget.findUnique({ where: { task }, select: { lastAbsentAt: true } }) : null
       const target = sinceOn && absent ? checkTargetAfterAbsent(cycle, today, periods, sinceOn, kstToday(absent.lastAbsentAt)) : sinceOn
       if (!target || target.period !== input.period || done.some((d) => d.period === target.period)) throw new Conflict(common.reviewDone)
-      const counts = await runCheckCounts(task, tx)
+      // 직무 분리 보완 검토(13-318) — 그 반기를 같은 트랜잭션에서 다시 센다. 검토자는 재직 · 휴직 임직원 가운데 본인이 아닌 사람
+      let reviewer: { id: string; name: string } | null = null
+      if (segregation) {
+        const pick = (await reviewerChoicesIn(tx)).find((r) => r.id === input.reviewerId)
+        if (!pick || pick.id === ctx.personId) throw new Invalid(common.checks.segregation.reviewerBad)
+        reviewer = { id: pick.id, name: pick.name }
+      }
+      const counts = segregation ? await segregationCountsIn(tx, target.period) : await runCheckCounts(task, tx)
       // 대상 자산 줄을 같은 트랜잭션에서 다시 읽어 화면이 보낸 줄과 맞춘다 — 더해지거나 빠졌으면 거절(03-flows 26 "보안시스템 정책 검토 줄")
       const want = itemized ? await checkItemsOf(task, tx, today) : null
       // 주기가 돌아온 설비가 0대면 기록할 것이 없다(13-317 ③ — 화면에도 버튼이 없다)
@@ -345,6 +394,7 @@ export async function createPeriodicCheck(
           task, period: target.period, result, memo, checkedBy: ctx.userId, checkedAt: now,
           ...(counts ? { counts } : {}),
           ...(items ? { items } : {}),
+          ...(reviewer ? { reviewerId: reviewer.id } : {}),
         },
       })
       // 완료 뒤 같은 트랜잭션에서 잇는 일(04-architecture `checkDone`) — 보호설비의 마지막 점검일을 완료일로(13-317 ②)
@@ -354,6 +404,7 @@ export async function createPeriodicCheck(
         label: `${common.checks.task[task]} · ${periodLabel(target.period)}`, action: 'CREATE',
         after: {
           task, period: target.period, result, memo, ...(counts ?? {}), ...(items ? { items } : {}),
+          ...(reviewer ? { reviewerId: reviewer.id, reviewer: reviewer.name } : {}),
           ...(os === undefined ? {} : { osFrom: os?.from ?? null, osTo: os?.to ?? null, osResult: os?.result ?? null }),
         },
       })

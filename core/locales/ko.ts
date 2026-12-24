@@ -60,6 +60,7 @@ export const common = {
       SECURITY_SYSTEM_REVIEW: '보안시스템 정책 검토',
       INSTALL_LOCATION_REVIEW: '설치 위치 현행화',
       PROTECTIVE_EQUIPMENT_REVIEW: '보호설비 점검',
+      SEGREGATION_REVIEW: '직무 분리 보완 검토',
     },
     /** 업무 이름의 title — 확인 대상을 줄 글자로 늘어놓지 않는다(design-system v3.9, 13-274) */
     taskTitle: { OPS_ACCESS_REVIEW: '확인 대상 · AWS · GitHub · 서버 접속 · 최고 관리자' } as Partial<Record<string, string>>,
@@ -98,6 +99,14 @@ export const common = {
     /** 설치 위치 현행화 완료 상태 뒤 한 줄 · 완료 창 표(13-316 · 리뷰 R-268, 기준 그림 system-location-1222) — 위치 미지정은 0 이 아니면 주황 */
     locationCounts: { locations: '위치', unassigned: '위치 미지정' },
     locationTable: { caption: '설치 위치별 대수(자동)', location: '설치 위치', zone: '보호구역', count: '대수', zoneTag: '보호구역', needsCheck: '확인 필요', unassigned: '위치 미지정' },
+    /** 직무 분리 보완 검토 완료 창(13-318 · 리뷰 R-270, 기준 그림 segregation-1222 · segregation-survey 6절) */
+    segregation: {
+      line: (n: number, period: string) => `최고 관리자 ${n}명 · ${period}`,
+      caption: '최고 관리자 전용 동작(자동)', kindHead: '동작 종류', countHead: '건수', actorHead: '처리자',
+      kind: { DISPOSE: '폐기', PERMISSION: '권한 변경', LEFT: '퇴사 처리', PURGE: '파기', IMPORT_REVERT: '가져오기 취소', SELF_REQUEST: '자기 요청 처리' } as Record<string, string>,
+      reviewer: '검토자', reviewerNone: '선택', selfTitle: '기록을 남기는 본인은 검토자로 선택할 수 없습니다',
+      reviewerRequired: '검토자를 선택해 주십시오.', reviewerBad: '검토자로 선택할 수 없는 사람입니다.',
+    },
     publicTable: { caption: '공개 서버(자동)', asset: '자산', address: '공인 IP', ports: '열린 포트', at: '판정 시각', more: (n: number) => `외 ${n}대` },
     dialogTitle: (task: string, period: string) => `${task} · ${period} 완료 기록`,
     /** 서버 OS 업데이트 줄(13-312 · 리뷰 R-264) — 그 달 적용 기록이 없을 때(주황) · 완료 창의 자동 줄. 결과 말은 06-glossary `OsUpdateResult` */
@@ -162,6 +171,7 @@ export const common = {
       'security-systems': '보안시스템',
       'location-review': '설치 위치 현행화',
       'protective-equipment': '보호설비',
+      'segregation-review': '직무 분리 보완 검토',
     } as Record<string, string>,
     /** 체크박스의 title — 그 기능이 무엇을 하는지 한 줄 */
     desc: {
@@ -178,6 +188,7 @@ export const common = {
       'security-systems': '분류 화면 보안시스템 표시 · 분기 보안시스템 정책 검토 줄',
       'location-review': '연 1회 설치 위치 현행화 줄(위치별 대수 자동)',
       'protective-equipment': '분기 보호설비 점검 줄(주기가 돌아온 설비만) · 자산 상세 점검 기한 지남 표시',
+      'segregation-review': '반기 직무 분리 보완 검토 줄(최고 관리자 전용 동작 건수 자동 · 검토자 기록)',
       'cloud-map': 'AWS 읽기 연결로 VPC · 서브넷 · 서버 배치를 매일 읽어 네트워크 구성도 클라우드 탭에 그림 · 처음 설치 때 꺼짐',
     } as Record<string, string>,
     /** 보관 기간 정리 작업이 있는 기능 — 확인 창 안내 줄의 title(13-345 ②) */

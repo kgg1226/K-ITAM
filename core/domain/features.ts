@@ -63,6 +63,8 @@ export const FEATURES = [
   { id: 'location-review', group: 'AUDIT', uses: [], pages: [], apis: [] },
   // 보호설비(13-317 · 리뷰 R-269) — 분기 보호설비 점검 줄 · 자산 상세 "n일 지남" 태그. 기본 속성 템플릿 "보호설비" 는 늘 있다. 주소가 따로 없다
   { id: 'protective-equipment', group: 'AUDIT', uses: [], pages: [], apis: [] },
+  // 직무 분리 보완 검토(13-318 · 리뷰 R-270) — 반기 정기 점검 줄만. 주소가 따로 없다
+  { id: 'segregation-review', group: 'AUDIT', uses: [], pages: [], apis: [] },
 ] as const satisfies readonly Def[]
 
 export type FeatureId = (typeof FEATURES)[number]['id']

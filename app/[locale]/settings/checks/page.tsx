@@ -14,6 +14,7 @@ import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
 import { CheckRecord } from '@/core/ui/check-dialog'
+import { SEG_KINDS } from '@/core/domain/segregation'
 import { showDate } from '@/core/ui/date'
 import { accountListHref, assetListHref, locationsHref, peopleHref, softwareListHref } from '@/core/ui/links'
 import { isWidePort, portsText } from '@/core/domain/cloud/exposure'
@@ -212,6 +213,30 @@ function publicTable(r: PeriodicCheckRowDto) {
   }
 }
 
+/**
+ * 직무 분리 보완 검토 완료 창(03-flows 26 "직무 분리 보완 검토 줄", 13-318 · 리뷰 R-270) — 동작 종류 · 건수, 자기 요청 처리 1건 이상이면 숫자만 주황.
+ * 최고 관리자가 둘 이상이면 처리자 열 — 처리자마다 한 줄, 0건 종류는 "—" 한 줄. "보기 →" 링크는 질문 R270-1 답 뒤(05-questions 46)
+ */
+function segTable(r: PeriodicCheckRowDto) {
+  const s = r.segregation
+  if (!s) return undefined
+  const w = t.segregation
+  const many = s.counts.superadmins >= 2
+  const warnOf = (kind: string, n: number) => kind === 'SELF_REQUEST' && n > 0
+  const rows = SEG_KINDS.flatMap((kind) => {
+    const n = s.counts.kinds[kind]
+    if (!many) return [{ cells: [{ parts: [{ text: w.kind[kind] }] }, { parts: [{ text: String(n), warn: warnOf(kind, n) }], mono: true }] }]
+    const mine = s.counts.byActor.filter((a) => a.kind === kind)
+    if (mine.length === 0) return [{ cells: [{ parts: [{ text: w.kind[kind] }] }, { parts: [{ text: '—' }] }, { parts: [{ text: '0' }], mono: true }] }]
+    return mine.map((a) => ({ cells: [
+      { parts: [{ text: w.kind[kind] }] },
+      { parts: [{ text: s.actors[a.actor ?? ''] ?? '—' }] },
+      { parts: [{ text: String(a.count), warn: warnOf(kind, a.count) }], mono: true },
+    ] }))
+  })
+  return { caption: w.caption, head: many ? [w.kindHead, w.actorHead, w.countHead] : [w.kindHead, w.countHead], rows }
+}
+
 /** 업무 줄 하나 — 위 표와 "완료 n건" 안의 표가 같이 쓴다 */
 function Row({ r, locale, today, me }: { r: PeriodicCheckRowDto; locale: string; today: string; me: string }) {
   const name = t.task[r.task]
@@ -232,7 +257,12 @@ function Row({ r, locale, today, me }: { r: PeriodicCheckRowDto; locale: string;
             url={r.task === 'LOG_REVIEW' ? '/api/ip-guard/log-review' : '/api/settings/checks'}
             body={r.task === 'LOG_REVIEW' ? undefined : { task: r.task, period: r.period }}
             autoLine={osLine(r)}
-            autoTable={publicTable(r) ?? locationTable(r, locale)}
+            autoText={r.segregation?.line}
+            autoTable={publicTable(r) ?? locationTable(r, locale) ?? segTable(r)}
+            reviewer={r.segregation ? {
+              options: r.segregation.reviewers.map((p) => ({ id: p.id, label: p.org ? `${p.name} · ${p.org}` : p.name })),
+              value: r.segregation.reviewer, me: r.segregation.me,
+            } : undefined}
             itemTable={r.items ? { rows: r.items, ...(r.task === 'PROTECTIVE_EQUIPMENT_REVIEW' ? { caption: t.protectiveTable.caption } : {}) } : undefined}
             fileLink={r.task === 'KEY_ROLE_REVIEW' ? { label: t.keyRoleCounts.download, href: KEY_ROLE_FILE } : undefined}
           />

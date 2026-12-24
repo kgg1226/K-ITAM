@@ -4337,6 +4337,8 @@ a.people-fig__chip[aria-current] { border-color: var(--a700); color: var(--a700)
   width: 100%; min-width: 0; padding: 8px 10px; border: 1px solid var(--bd2); border-radius: 6px;
   background: var(--bg); color: var(--tx); font: inherit; font-size: 14px; font-weight: 400; resize: vertical; line-height: 1.6;
 }
+/* 검토자 선택 칸(직무 분리 보완 검토, 리뷰 R-270) — 입력(.input) 그대로, 창 너비 · 보통 굵기 */
+.log-review__field select.input { width: 100%; min-width: 0; font-weight: 400; }
 .log-review__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 
 /* ── 정기 점검 (R-188, 03-flows 26 · 13-249, 그림 periodic-checks-1216) ─────────── */

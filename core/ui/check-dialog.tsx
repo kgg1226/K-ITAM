@@ -23,7 +23,7 @@ export type ItemRow = { assetId: string; assetNo: string; name: string; kind?: s
 
 type ItemState = { result: CheckResult; memo: string }
 
-export function CheckRecord({ label, buttonClass, title, today, me, url, body, resultWords, autoWords, autoLine, fileLink, autoTable, itemTable }: {
+export function CheckRecord({ label, buttonClass, title, today, me, url, body, resultWords, autoWords, autoLine, autoText, fileLink, autoTable, itemTable, reviewer }: {
   /** 창을 여는 버튼의 글 */
   label: string
   buttonClass: string
@@ -44,6 +44,8 @@ export function CheckRecord({ label, buttonClass, title, today, me, url, body, r
    * 값은 고정폭. `warn` 이면 값이 주황 — "적용 기록 없음" 만(13-312 ②)
    */
   autoLine?: { label: string; value: string; warn?: boolean }
+  /** 자동 입력 줄 아래의 읽기 전용 글 한 줄(고정폭 아님) — 직무 분리 보완 검토(13-318 · 리뷰 R-270)의 "최고 관리자 n명 · 2026년 하반기" */
+  autoText?: string
   /** 자동 입력 줄 아래의 내려받기 링크 한 줄 — 주요 직무자 재검토(03-flows 26, 13-301 · 리뷰 R-255)의 "주요 직무자 명단 내려받기" */
   fileLink?: { label: string; href: string }
   /**
@@ -56,6 +58,11 @@ export function CheckRecord({ label, buttonClass, title, today, me, url, body, r
    * 한 줄이라도 이상 있음이면 위 결과가 이상 있음으로 잠긴다. 저장 때 `items` 로 함께 보낸다
    */
   itemTable?: { rows: ItemRow[]; caption?: string }
+  /**
+   * 결과 위 검토자 선택 칸 — 직무 분리 보완 검토(03-flows 26, 13-318 ② · 리뷰 R-270). 재직 · 휴직 임직원 "이름 · 소속", 필수.
+   * `me` 는 기록하는 본인이라 고를 수 없다(사유는 title). `value` 는 미리 선택할 사람. 저장 때 `reviewerId` 로 보낸다
+   */
+  reviewer?: { options: { id: string; label: string }[]; value: string | null; me: string | null }
 }) {
   const router = useRouter()
   const ref = useRef<HTMLDialogElement>(null)
@@ -65,6 +72,7 @@ export function CheckRecord({ label, buttonClass, title, today, me, url, body, r
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [items, setItems] = useState<Record<string, ItemState>>({})
+  const [reviewerId, setReviewerId] = useState(reviewer?.value ?? '')
   const itemOf = (assetId: string): ItemState => items[assetId] ?? { result: 'OK', memo: '' }
   const locked = !!itemTable && itemTable.rows.some((r) => itemOf(r.assetId).result === 'ISSUE')
   // 종류 열 — 보호설비 점검(13-317 · 리뷰 R-269)처럼 줄에 종류가 있을 때만
@@ -76,7 +84,7 @@ export function CheckRecord({ label, buttonClass, title, today, me, url, body, r
   }
 
   function open() {
-    setResult('OK'); setMemo(''); setError(''); setItems({})
+    setResult('OK'); setMemo(''); setError(''); setItems({}); setReviewerId(reviewer?.value ?? '')
     ref.current?.showModal()
   }
 
@@ -89,11 +97,15 @@ export function CheckRecord({ label, buttonClass, title, today, me, url, body, r
         if (why) { setError(why === 'required' ? common.checks.securityTable.memoRequired(r.assetNo) : common.reviewMemoTooLong); return }
       }
     }
+    if (reviewer && !reviewerId) { setError(common.checks.segregation.reviewerRequired); return }
     // 줄에서 정해진 이상 있음은 위 메모를 묻지 않는다 — 줄 메모가 근거(03-flows 26)
     const bad = checkMemoError(locked ? 'OK' : result, memo)
     if (bad) { setError(bad === 'required' ? common.reviewMemoRequired : common.reviewMemoTooLong); return }
     setBusy(true); setError('')
-    const sent = itemTable ? { items: itemTable.rows.map((r) => ({ assetId: r.assetId, ...itemOf(r.assetId) })) } : {}
+    const sent = {
+      ...(itemTable ? { items: itemTable.rows.map((r) => ({ assetId: r.assetId, ...itemOf(r.assetId) })) } : {}),
+      ...(reviewer ? { reviewerId } : {}),
+    }
     const res = await fetch(url, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, result: shown, memo, ...sent }),
     })
@@ -119,6 +131,7 @@ export function CheckRecord({ label, buttonClass, title, today, me, url, body, r
             <span className={autoLine.warn ? 'log-review__auto-val is-warn' : 'log-review__auto-val'}>{autoLine.value}</span>
           </p>
         )}
+        {autoText && <p className="log-review__auto log-review__auto-line">{autoText}</p>}
         {fileLink && (
           <p className="log-review__auto log-review__auto-line"><a href={fileLink.href} download>{fileLink.label}</a></p>
         )}
@@ -193,6 +206,22 @@ export function CheckRecord({ label, buttonClass, title, today, me, url, body, r
                 </tbody>
               </table>
             </div>
+          )}
+          {reviewer && (
+            <label className="log-review__field" htmlFor={`${id}-reviewer`}>
+              {common.checks.segregation.reviewer}
+              <select
+                id={`${id}-reviewer`} name="reviewerId" className="input" required value={reviewerId}
+                aria-invalid={error === common.checks.segregation.reviewerRequired || undefined}
+                aria-describedby={error ? `${id}-err` : undefined}
+                onChange={(e) => { setReviewerId(e.target.value); if (error) setError('') }}
+              >
+                <option value="">{common.checks.segregation.reviewerNone}</option>
+                {reviewer.options.map((o) => (
+                  <option key={o.id} value={o.id} disabled={o.id === reviewer.me} title={o.id === reviewer.me ? common.checks.segregation.selfTitle : undefined}>{o.label}</option>
+                ))}
+              </select>
+            </label>
           )}
           <fieldset className="log-review__seg-box" disabled={locked} title={locked ? common.checks.securityTable.locked : undefined}>
             <legend>{common.reviewResultLabel}</legend>
