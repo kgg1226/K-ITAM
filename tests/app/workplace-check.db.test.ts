@@ -4,10 +4,11 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { prisma } from '@/core/infra/db'
 import { createPeriodicCheck, listPeriodicChecks } from '@/core/app/record/periodic-check'
 import { DEFAULT_ON, type FeatureId } from '@/core/domain/features'
-import { Invalid, NotFound } from '@/core/domain/errors'
+import { Conflict, Invalid, NotFound } from '@/core/domain/errors'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { getAsset, listAssetPage, listAssetQueryChoices, runAction } from '@/modules/lifecycle/service'
 import { getHardwareCard } from '@/modules/cost/service'
+import { deleteOrg } from '@/modules/directory/service'
 import { asSuper, asUser } from '@/tests/ctx'
 import { cleanDb } from '../db/clean'
 
@@ -117,6 +118,16 @@ describe('공용 배정', () => {
   it('DB 도 사람과 사용 조직을 함께 두지 않는다', async () => {
     const { finance, person } = await seed()
     await expect(prisma.asset.create({ data: { assetNo: 'NB-0099', name: '둘 다', holderId: person.id, sharedOrgId: finance.id } })).rejects.toThrow()
+  })
+
+  it('공용 자산이 있는 조직은 지우지 못하고 자산은 그대로다(리뷰 385)', async () => {
+    const { design, finance } = await seed()
+    await expect(deleteOrg(su, finance.id)).rejects.toThrow(Conflict)
+    await expect(deleteOrg(su, finance.id)).rejects.toThrow('공용 자산이 3대 있어 지울 수 없습니다.')
+    expect(await prisma.asset.count({ where: { sharedOrgId: finance.id, opStatus: 'IN_USE' } })).toBe(3)
+    expect(await prisma.org.count({ where: { id: { in: [design.id, finance.id] } } })).toBe(2)
+    // DB 도 막는다(외래 키 RESTRICT) — 서비스를 거치지 않아도 사용 조직이 이력 없이 비지 않는다
+    await expect(prisma.org.delete({ where: { id: finance.id } })).rejects.toThrow()
   })
 
   it('사용자 필터 "공용" — 공용 자산만, 사람과 함께 고르면 둘 중 하나', async () => {

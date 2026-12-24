@@ -14,4 +14,4 @@ ALTER TABLE "asset" ADD CONSTRAINT "asset_holder_or_shared" CHECK ("holder_id" I
 CREATE INDEX "asset_shared_org_id_idx" ON "asset"("shared_org_id");
 
 -- AddForeignKey
-ALTER TABLE "asset" ADD CONSTRAINT "asset_shared_org_id_fkey" FOREIGN KEY ("shared_org_id") REFERENCES "org"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "asset" ADD CONSTRAINT "asset_shared_org_id_fkey" FOREIGN KEY ("shared_org_id") REFERENCES "org"("id") ON DELETE RESTRICT ON UPDATE CASCADE;

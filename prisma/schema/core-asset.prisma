@@ -62,7 +62,7 @@ model Asset {
   updatedAt          DateTime        @updatedAt @map("updated_at")
 
   holder           Person?          @relation(fields: [holderId], references: [id])
-  sharedOrg        Org?             @relation("AssetSharedOrg", fields: [sharedOrgId], references: [id], onDelete: SetNull)
+  sharedOrg        Org?             @relation("AssetSharedOrg", fields: [sharedOrgId], references: [id], onDelete: Restrict)
   manager          Person?          @relation("AssetManager", fields: [managerId], references: [id], onDelete: Restrict)
   loanApprover     Person?          @relation("AssetLoanApprover", fields: [loanApproverId], references: [id], onDelete: Restrict)
   carryOutApprover Person?          @relation("AssetCarryApprover", fields: [carryOutApproverId], references: [id], onDelete: Restrict)
