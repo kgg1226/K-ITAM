@@ -12,6 +12,8 @@ import { kstDayRange, kstDayStart, kstStamp, kstToday, shiftDayYears } from '@/c
 import { changeEntityWord, changeTypeDetail, changeTypeWord } from '@/core/domain/change-words'
 import { viewChange, type ChangeItem, type ChangeSummary } from '@/core/domain/change-diff'
 import { deployMarkOf, type DeployMark } from '@/core/domain/deploy-record'
+import { CHANGE_WORKS, type ChangeWork } from '@/core/domain/segregation'
+import { selfHandledIn } from '@/core/app/record/segregation'
 
 export type ChangeAction = 'CREATE' | 'UPDATE' | 'DELETE'
 
@@ -244,7 +246,36 @@ export type ChangeFilter = {
   actorId?: string
   from?: string
   to?: string
+  /** 작업 조건(13-356 · 리뷰 R-270) — 직무 분리 보완 검토 "보기 →" 가 주소에만 거는 조건. 화면 필터 칸은 없다 */
+  work?: ChangeWork
   limit?: number
+}
+
+/**
+ * 작업 조건을 더한 거르기(13-356 ①). 자기 요청 처리는 그 기간에 자기 요청을 처리한 요청의 기록 — 승인은 `after.requestId`,
+ * 거절은 요청 자체(`account_request` · `ACCOUNT_REQUEST_REJECT`)에 남는다(modules/account `markOf`)
+ */
+async function whereOf(f: ChangeFilter): Promise<Prisma.ChangeLogWhereInput> {
+  const base = where(f)
+  if (!f.work) return base
+  const w = CHANGE_WORKS[f.work]
+  if (w.types) return { AND: [base, { type: { in: [...w.types] } }] }
+  const ids = (await selfHandledIn(prisma, kstDayRange(f.from, f.to) ?? {})).map((r) => r.id)
+  if (ids.length === 0) return { AND: [base, { id: { in: [] } }] }
+  return {
+    AND: [base, {
+      OR: [
+        { entity: 'account_request', type: 'ACCOUNT_REQUEST_REJECT', entityId: { in: ids } },
+        ...ids.map((id) => ({ after: { path: ['requestId'], equals: id } })),
+      ],
+    }],
+  }
+}
+
+/** 작업 조건을 건 변경 이력의 건수 — 결과 문장 "퇴사 처리만 · 2026년 하반기 · n건"(13-356 ③) */
+export async function countChanges(ctx: Ctx, f: Omit<ChangeFilter, 'limit'>): Promise<number> {
+  if (!canReadChangeLog(ctx)) throw new Forbidden()
+  return prisma.changeLog.count({ where: await whereOf(f) })
 }
 
 /**
@@ -321,7 +352,7 @@ export async function countChangesByEntity(
 export async function listChanges(ctx: Ctx, f: ChangeFilter = {}): Promise<ChangeRowDto[]> {
   if (!canReadChangeLog(ctx)) throw new Forbidden()
   const rows = await prisma.changeLog.findMany({
-    where: where(f),
+    where: await whereOf(f),
     orderBy: { at: 'desc' },
     take: Math.min(f.limit ?? 100, 500),
   })

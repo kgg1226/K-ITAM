@@ -14,6 +14,7 @@ import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
 import { CheckRecord } from '@/core/ui/check-dialog'
+import { CHANGE_WORKS, SEG_KINDS, halfDays, type SegKind } from '@/core/domain/segregation'
 import { showDate } from '@/core/ui/date'
 import { accountListHref, assetListHref, locationsHref, peopleHref, softwareListHref } from '@/core/ui/links'
 import { isWidePort, portsText } from '@/core/domain/cloud/exposure'
@@ -212,6 +213,48 @@ function publicTable(r: PeriodicCheckRowDto) {
   }
 }
 
+/**
+ * 직무 분리 보완 검토 완료 창(03-flows 26 "직무 분리 보완 검토 줄", 13-318 · 리뷰 R-270) — 동작 종류 · 건수, 자기 요청 처리 1건 이상이면 숫자만 주황.
+ * 최고 관리자가 둘 이상이면 처리자 열 — 처리자마다 한 줄, 0건 종류는 "—" 한 줄. "보기 →" 링크는 질문 R270-1 답 뒤(05-questions 46)
+ */
+function segTable(r: PeriodicCheckRowDto, locale: string) {
+  const s = r.segregation
+  if (!s) return undefined
+  const w = t.segregation
+  const many = s.counts.superadmins >= 2
+  const warnOf = (kind: string, n: number) => kind === 'SELF_REQUEST' && n > 0
+  const days = halfDays(r.period)
+  // "보기 →"(13-356 ①) — 종류마다 그 기록이 남는 화면을 새 창으로. 종류의 첫 줄에만
+  const link = (kind: SegKind) => ({ parts: [{ text: `${w.view} →`, href: segregationHref(locale, kind, days), newTab: true }] })
+  const rows = SEG_KINDS.flatMap((kind) => {
+    const n = s.counts.kinds[kind]
+    if (!many) return [{ cells: [{ parts: [{ text: w.kind[kind] }] }, { parts: [{ text: String(n), warn: warnOf(kind, n) }], mono: true }, link(kind)] }]
+    const mine = s.counts.byActor.filter((a) => a.kind === kind)
+    if (mine.length === 0) return [{ cells: [{ parts: [{ text: w.kind[kind] }] }, { parts: [{ text: '—' }] }, { parts: [{ text: '0' }], mono: true }, link(kind)] }]
+    return mine.map((a, i) => ({ cells: [
+      { parts: [{ text: w.kind[kind] }] },
+      { parts: [{ text: s.actors[a.actor ?? ''] ?? '—' }] },
+      { parts: [{ text: String(a.count), warn: warnOf(kind, a.count) }], mono: true },
+      i === 0 ? link(kind) : { parts: [{ text: '' }] },
+    ] }))
+  })
+  return { caption: w.caption, head: many ? [w.kindHead, w.actorHead, w.countHead, w.listHead] : [w.kindHead, w.countHead, w.listHead], rows }
+}
+
+/**
+ * 직무 분리 보완 검토 "보기 →" 가 갈 곳(13-356 ①) — 폐기 → 폐기 목록(기간 필터), 권한 변경 → 권한 변경 기록(주소의 기간 · 작업 조건),
+ * 나머지 → 변경 이력(대상 종류 · 기간 필터 + 주소의 작업 조건)
+ */
+function segregationHref(locale: string, kind: SegKind, days: { from: string; to: string } | null): string {
+  const range: Record<string, string> = days ? { from: days.from, to: days.to } : {}
+  const qs = (o: Record<string, string>) => new URLSearchParams(o).toString()
+  if (kind === 'DISPOSE') return `/${locale}/disposed?${qs(range)}`
+  if (kind === 'PERMISSION') return `/${locale}/admin/log?${qs({ work: 'PERMISSION', ...range })}`
+  const work = CHANGE_WORKS[kind]
+  const entity: Record<string, string> = work.entity ? { entity: work.entity } : {}
+  return `/${locale}/settings/changes?${qs({ ...entity, ...range, work: kind })}`
+}
+
 /** 업무 줄 하나 — 위 표와 "완료 n건" 안의 표가 같이 쓴다 */
 function Row({ r, locale, today, me }: { r: PeriodicCheckRowDto; locale: string; today: string; me: string }) {
   const name = t.task[r.task]
@@ -232,7 +275,12 @@ function Row({ r, locale, today, me }: { r: PeriodicCheckRowDto; locale: string;
             url={r.task === 'LOG_REVIEW' ? '/api/ip-guard/log-review' : '/api/settings/checks'}
             body={r.task === 'LOG_REVIEW' ? undefined : { task: r.task, period: r.period }}
             autoLine={osLine(r)}
-            autoTable={publicTable(r) ?? locationTable(r, locale)}
+            autoText={r.segregation?.line}
+            autoTable={publicTable(r) ?? locationTable(r, locale) ?? segTable(r, locale)}
+            reviewer={r.segregation ? {
+              options: r.segregation.reviewers.map((p) => ({ id: p.id, label: p.org ? `${p.name} · ${p.org}` : p.name })),
+              value: r.segregation.reviewer, me: r.segregation.me,
+            } : undefined}
             itemTable={r.items ? { rows: r.items, ...(r.task === 'PROTECTIVE_EQUIPMENT_REVIEW' ? { caption: t.protectiveTable.caption } : {}) } : undefined}
             fileLink={r.task === 'KEY_ROLE_REVIEW' ? { label: t.keyRoleCounts.download, href: KEY_ROLE_FILE } : undefined}
           />

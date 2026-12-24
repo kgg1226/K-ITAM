@@ -16,14 +16,15 @@ const RESULTS: CheckResult[] = ['OK', 'ISSUE']
  */
 /** 자동 표의 칸 하나 — 조각을 `sep` 로 잇고, `warn` 조각만 주황 */
 /** `href` 가 있으면 그 조각이 링크(설치 위치 현행화 "위치 미지정 n" → 거른 자산 목록, 리뷰 R-268) */
-export type AutoCell = { parts: { text: string; warn?: boolean; href?: string }[]; sep?: string; mono?: boolean }
+/** `newTab` 이면 새 창(직무 분리 보완 검토 "보기 →", 13-356 · 리뷰 R-270) */
+export type AutoCell = { parts: { text: string; warn?: boolean; href?: string; newTab?: boolean }[]; sep?: string; mono?: boolean }
 
 /** 자산마다 결과를 받는 표의 한 줄(03-flows 26 "보안시스템 정책 검토 줄" · "보호설비 점검 줄") — `kind` · `kindTitle` 은 종류 칸과 그 title(13-317 · 리뷰 R-269) */
 export type ItemRow = { assetId: string; assetNo: string; name: string; kind?: string; kindTitle?: string }
 
 type ItemState = { result: CheckResult; memo: string }
 
-export function CheckRecord({ label, buttonClass, title, today, me, url, body, resultWords, autoWords, autoLine, fileLink, autoTable, itemTable }: {
+export function CheckRecord({ label, buttonClass, title, today, me, url, body, resultWords, autoWords, autoLine, autoText, fileLink, autoTable, itemTable, reviewer }: {
   /** 창을 여는 버튼의 글 */
   label: string
   buttonClass: string
@@ -44,6 +45,8 @@ export function CheckRecord({ label, buttonClass, title, today, me, url, body, r
    * 값은 고정폭. `warn` 이면 값이 주황 — "적용 기록 없음" 만(13-312 ②)
    */
   autoLine?: { label: string; value: string; warn?: boolean }
+  /** 자동 입력 줄 아래의 읽기 전용 글 한 줄(고정폭 아님) — 직무 분리 보완 검토(13-318 · 리뷰 R-270)의 "최고 관리자 n명 · 2026년 하반기" */
+  autoText?: string
   /** 자동 입력 줄 아래의 내려받기 링크 한 줄 — 주요 직무자 재검토(03-flows 26, 13-301 · 리뷰 R-255)의 "주요 직무자 명단 내려받기" */
   fileLink?: { label: string; href: string }
   /**
@@ -56,6 +59,11 @@ export function CheckRecord({ label, buttonClass, title, today, me, url, body, r
    * 한 줄이라도 이상 있음이면 위 결과가 이상 있음으로 잠긴다. 저장 때 `items` 로 함께 보낸다
    */
   itemTable?: { rows: ItemRow[]; caption?: string }
+  /**
+   * 결과 위 검토자 선택 칸 — 직무 분리 보완 검토(03-flows 26, 13-318 ② · 리뷰 R-270). 재직 · 휴직 임직원 "이름 · 소속", 필수.
+   * `me` 는 기록하는 본인이라 고를 수 없다(사유는 title). `value` 는 미리 선택할 사람. 저장 때 `reviewerId` 로 보낸다
+   */
+  reviewer?: { options: { id: string; label: string }[]; value: string | null; me: string | null }
 }) {
   const router = useRouter()
   const ref = useRef<HTMLDialogElement>(null)
@@ -65,6 +73,7 @@ export function CheckRecord({ label, buttonClass, title, today, me, url, body, r
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [items, setItems] = useState<Record<string, ItemState>>({})
+  const [reviewerId, setReviewerId] = useState(reviewer?.value ?? '')
   const itemOf = (assetId: string): ItemState => items[assetId] ?? { result: 'OK', memo: '' }
   const locked = !!itemTable && itemTable.rows.some((r) => itemOf(r.assetId).result === 'ISSUE')
   // 종류 열 — 보호설비 점검(13-317 · 리뷰 R-269)처럼 줄에 종류가 있을 때만
@@ -76,7 +85,7 @@ export function CheckRecord({ label, buttonClass, title, today, me, url, body, r
   }
 
   function open() {
-    setResult('OK'); setMemo(''); setError(''); setItems({})
+    setResult('OK'); setMemo(''); setError(''); setItems({}); setReviewerId(reviewer?.value ?? '')
     ref.current?.showModal()
   }
 
@@ -89,11 +98,15 @@ export function CheckRecord({ label, buttonClass, title, today, me, url, body, r
         if (why) { setError(why === 'required' ? common.checks.securityTable.memoRequired(r.assetNo) : common.reviewMemoTooLong); return }
       }
     }
+    if (reviewer && !reviewerId) { setError(common.checks.segregation.reviewerRequired); return }
     // 줄에서 정해진 이상 있음은 위 메모를 묻지 않는다 — 줄 메모가 근거(03-flows 26)
     const bad = checkMemoError(locked ? 'OK' : result, memo)
     if (bad) { setError(bad === 'required' ? common.reviewMemoRequired : common.reviewMemoTooLong); return }
     setBusy(true); setError('')
-    const sent = itemTable ? { items: itemTable.rows.map((r) => ({ assetId: r.assetId, ...itemOf(r.assetId) })) } : {}
+    const sent = {
+      ...(itemTable ? { items: itemTable.rows.map((r) => ({ assetId: r.assetId, ...itemOf(r.assetId) })) } : {}),
+      ...(reviewer ? { reviewerId } : {}),
+    }
     const res = await fetch(url, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, result: shown, memo, ...sent }),
     })
@@ -119,6 +132,7 @@ export function CheckRecord({ label, buttonClass, title, today, me, url, body, r
             <span className={autoLine.warn ? 'log-review__auto-val is-warn' : 'log-review__auto-val'}>{autoLine.value}</span>
           </p>
         )}
+        {autoText && <p className="log-review__auto log-review__auto-line">{autoText}</p>}
         {fileLink && (
           <p className="log-review__auto log-review__auto-line"><a href={fileLink.href} download>{fileLink.label}</a></p>
         )}
@@ -136,7 +150,7 @@ export function CheckRecord({ label, buttonClass, title, today, me, url, body, r
                         {/* 조각마다 주황 — 칸 전체가 아니라 그 값만(관리 · DB 포트) */}
                         {c.parts.map((x, k) => (
                           <Fragment key={k}>{k > 0 && (c.sep ?? '')}{x.href
-                            ? <a href={x.href} className={x.warn ? 'is-warn' : undefined}>{x.text}</a>
+                            ? <a href={x.href} className={x.warn ? 'is-warn' : undefined} {...(x.newTab ? { target: '_blank', rel: 'noopener' } : {})}>{x.text}</a>
                             : x.warn ? <span className="is-warn">{x.text}</span> : x.text}</Fragment>
                         ))}
                       </td>
@@ -205,6 +219,22 @@ export function CheckRecord({ label, buttonClass, title, today, me, url, body, r
               ))}
             </div>
           </fieldset>
+          {reviewer && (
+            <label className="log-review__field" htmlFor={`${id}-reviewer`}>
+              {common.checks.segregation.reviewer}
+              <select
+                id={`${id}-reviewer`} name="reviewerId" className="input" required value={reviewerId}
+                aria-invalid={error === common.checks.segregation.reviewerRequired || undefined}
+                aria-describedby={error ? `${id}-err` : undefined}
+                onChange={(e) => { setReviewerId(e.target.value); if (error) setError('') }}
+              >
+                <option value="">{common.checks.segregation.reviewerNone}</option>
+                {reviewer.options.map((o) => (
+                  <option key={o.id} value={o.id} disabled={o.id === reviewer.me} title={o.id === reviewer.me ? common.checks.segregation.selfTitle : undefined}>{o.label}</option>
+                ))}
+              </select>
+            </label>
+          )}
           <label className="log-review__field" htmlFor={`${id}-memo`}>
             {common.reviewMemoLabel}
             <textarea

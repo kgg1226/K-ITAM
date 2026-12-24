@@ -3,24 +3,36 @@
 import { notFound } from 'next/navigation'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { canManagePermissions } from '@/core/domain/auth/policy'
-import { listPermissionChanges } from '@/core/app/access/admin'
+import { countPermissionChanges, listPermissionChanges } from '@/core/app/access/admin'
+import { isRealDay } from '@/core/domain/day'
+import { rangeWords, workSentence } from '@/core/domain/segregation'
+import { WorkCondition } from '@/core/ui/work-condition'
+import { common } from '@/core/locales/ko'
 import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
 import { showDate } from '@/core/ui/date'
 import { adminText as t } from '@/core/locales/ko'
 
-export default async function AdminLogPage(props: { params: Promise<{ locale: string }> }) {
+export default async function AdminLogPage(props: { params: Promise<{ locale: string }>; searchParams: Promise<{ from?: string; to?: string; work?: string }> }) {
   const ctx = await requireCtx()
   if (!canManagePermissions(ctx)) notFound()
   const { locale } = await props.params
-  const rows = await listPermissionChanges(ctx)
+  const q = await props.searchParams
+  // 주소 조건(13-356 ① · 리뷰 R-270) — 직무 분리 보완 검토 "보기 →" 만 건다. 기간과 사람이 한 변경만, 화면 필터 칸은 없다
+  const cond = q.work === 'PERMISSION' && q.from && q.to && isRealDay(q.from) && isRealDay(q.to) && q.from <= q.to
+    ? { from: q.from, to: q.to, userOnly: true } : null
+  const [rows, condCount] = await Promise.all([listPermissionChanges(ctx, cond ?? {}), cond ? countPermissionChanges(ctx, cond) : Promise.resolve(0)])
+  const range = cond ? rangeWords(cond.from, cond.to) : null
 
   return (
     <section className="admin">
       <PageHead title={t.title} />
       <Tabs items={tabsOf(ctx, '/admin/users')} current="/admin/log" locale={locale} />
 
+      {cond && (
+        <WorkCondition text={workSentence(common.checks.segregation.kind.PERMISSION!, range, condCount)} title={range?.title} clearHref={`/${locale}/admin/log`} />
+      )}
       <section className="card admin__log">
         <div className="admin__list-head">
           <h2 title={t.logHelp}>{t.logTitle} <span className="count">{rows.length}</span></h2>
