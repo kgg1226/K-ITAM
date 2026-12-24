@@ -7,7 +7,7 @@ import { LIST_PAGE_SIZE, LIST_PAGE_SIZES, pageRange, sizeParam, type PageRange }
 import type { Prisma } from '@prisma/client'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import {
-  isSuperadmin, canReadKeyRoleList, canDeleteJobRole, canDeleteOrg, canManageAccessLocation, canManageDirectory, canSeeAccessLocation, canManageJobGrade, canMarkPersonLeft, canReadDirectory, canReadJobGrade, canSeeField,
+  isSuperadmin, canReadKeyRoleList, canDeleteJobRole, canDeleteOrg, canManageAccessLocation, canManageDirectory, canSeeAccessLocation, canManageJobGrade, canMarkPersonLeft, canReadDirectory, canReadJobGrade, canRegisterAsset, canSeeField,
 } from '@/core/domain/auth/policy'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { LEAVE_BLOCKING_STATUSES } from '@/core/domain/asset/rules'
@@ -1926,8 +1926,14 @@ function pickWhere(scope: PickScope): Prisma.PersonWhereInput {
 
 const PICK_SELECT = { id: true, name: true, status: true, org: { select: { name: true } }, _count: { select: { pledges: true } } } satisfies Prisma.PersonSelect
 
-function toPick(p: Prisma.PersonGetPayload<{ select: typeof PICK_SELECT }>): PersonPickDto {
-  return { id: p.id, name: p.name, orgName: p.org?.name ?? null, status: p.status as PersonStatus, noPledge: p._count.pledges === 0 }
+/**
+ * 서약 기록 유무는 배정하는 사람에게만 알린다(07-permissions 120행 · 03-flows 34 "배정", 리뷰 396) —
+ * 서약 보기 권한(`directory` 수정)이나 배정 권한(`asset` 수정)이 없으면 모두 false 로 둔다.
+ */
+const canSeePledgeHint = (ctx: Ctx) => canManageDirectory(ctx) || canRegisterAsset(ctx)
+
+function toPick(p: Prisma.PersonGetPayload<{ select: typeof PICK_SELECT }>, pledgeHint: boolean): PersonPickDto {
+  return { id: p.id, name: p.name, orgName: p.org?.name ?? null, status: p.status as PersonStatus, noPledge: pledgeHint && p._count.pledges === 0 }
 }
 
 /**
@@ -1937,18 +1943,19 @@ function toPick(p: Prisma.PersonGetPayload<{ select: typeof PICK_SELECT }>): Per
  */
 export async function listPeopleToPick(ctx: Ctx, scope: PickScope, q: string | null): Promise<PersonPickListDto> {
   requireRead(ctx)
+  const hint = canSeePledgeHint(ctx)
   const base = pickWhere(scope)
   const term = q?.trim() ?? ''
   if (!term) {
     const rows = await prisma.person.findMany({ where: base, select: PICK_SELECT, orderBy: PEOPLE_ORDER, take: PICK_LIMIT + 1 })
-    return rows.length <= PICK_LIMIT ? { rows: rows.map(toPick), all: true } : { rows: [], all: false }
+    return rows.length <= PICK_LIMIT ? { rows: rows.map((r) => toPick(r, hint)), all: true } : { rows: [], all: false }
   }
   const ci = { contains: term, mode: 'insensitive' as const }
   const rows = await prisma.person.findMany({
     where: { AND: [base, { OR: [{ name: ci }, { org: { name: ci } }] }] },
     select: PICK_SELECT, orderBy: PEOPLE_ORDER, take: PICK_LIMIT,
   })
-  return { rows: rows.map(toPick), all: false }
+  return { rows: rows.map((r) => toPick(r, hint)), all: false }
 }
 
 /** 이미 고른 사람의 이름 · 조직(칩 · 칸 자리 표시) — 화면이 처음 그릴 때 쓴다. 범위 밖이어도 이름은 보인다(예전 값) */
@@ -1956,6 +1963,7 @@ export async function listPeopleByIds(ctx: Ctx, ids: readonly string[]): Promise
   requireRead(ctx)
   if (ids.length === 0) return []
   const rows = await prisma.person.findMany({ where: { id: { in: [...ids] } }, select: PICK_SELECT })
-  const byId = new Map(rows.map((r) => [r.id, toPick(r)]))
+  const hint = canSeePledgeHint(ctx)
+  const byId = new Map(rows.map((r) => [r.id, toPick(r, hint)]))
   return ids.map((id) => byId.get(id)).filter((p): p is PersonPickDto => Boolean(p))
 }

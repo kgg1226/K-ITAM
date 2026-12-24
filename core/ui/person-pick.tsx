@@ -82,7 +82,7 @@ function PickPanel({ source, extras = [], skip, onPick, onClose, label }: {
     <div className="pick__panel">
       <input
         ref={input} type="search" className="pick__search" value={q} aria-label={`${label} — ${t.search}`}
-        role="combobox" aria-expanded={items.length > 0 || typed} aria-controls={listId} aria-autocomplete="list" autoComplete="off"
+        role="combobox" aria-expanded={items.length > 0} aria-controls={listId} aria-autocomplete="list" autoComplete="off"
         aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
         onChange={(e) => { setQ(e.target.value); setActive(-1) }} onKeyDown={onKeyDown}
       />
@@ -99,7 +99,10 @@ function PickPanel({ source, extras = [], skip, onPick, onClose, label }: {
           </li>
         ))}
       </ul>
-      {typed && rows !== null && items.length === 0 && <p className="pick__empty" role="status">{t.empty}</p>}
+      {/* 알림 자리는 늘 두고 글만 바꾼다 — 나중에 끼운 role=status 는 화면 읽기 도구가 읽지 않을 수 있다(Modern Web Guidance accessibility 8) */}
+      <p className={typed && rows !== null && items.length === 0 ? 'pick__empty' : 'sr-only'} role="status">
+        {typed && rows !== null && items.length === 0 ? t.empty : ''}
+      </p>
     </div>
   )
 }

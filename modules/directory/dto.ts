@@ -208,7 +208,7 @@ export type TrainingSyncLineDto =
  */
 export type PersonPickDto = {
   id: string; name: string; orgName: string | null; status: PersonStatus
-  /** 보안 서약이 없음 — 배정 칸의 안내 줄용(`listPledgelessIds` 와 같은 판정) */
+  /** 서약 기록 없음 — 서약 보기(`directory` 수정) · 배정(`asset` 수정) 권한이 없으면 항상 false(07-permissions, 리뷰 396) */
   noPledge: boolean
 }
 

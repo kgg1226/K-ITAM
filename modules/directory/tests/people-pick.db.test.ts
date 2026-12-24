@@ -4,7 +4,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { prisma } from '@/core/infra/db'
 import { cleanDb as clean } from '@/tests/db/clean'
 import { PICK_LIMIT, listPeopleByIds, listPeopleToPick } from '../service'
-import { asUser } from '@/tests/ctx'
+import { ASSET_MANAGER, asCtx, asUser } from '@/tests/ctx'
 
 const user = asUser('u-user')
 
@@ -59,6 +59,19 @@ describe('listPeopleToPick — 지정할 수 있는 사람 후보', () => {
     await seed(2)
     const [row] = (await listPeopleToPick(user, 'assignable', null)).rows
     expect(Object.keys(row!).sort()).toEqual(['id', 'name', 'noPledge', 'orgName', 'status'])
+  })
+})
+
+describe('서약 기록 없음 표시 — 배정하는 사람에게만(리뷰 396)', () => {
+  it('임직원 조회만 있는 사용자는 noPledge 가 모두 false, 자산 수정 권한이 있으면 서약 없는 사람이 보인다', async () => {
+    await seed(3)
+    const viewer = asCtx('u-viewer', { directory: 1 })
+    const plain = await listPeopleToPick(viewer, 'assignable', null)
+    expect(plain.rows).toHaveLength(3)
+    expect(plain.rows.every((p) => p.noPledge === false)).toBe(true)
+    expect((await listPeopleByIds(viewer, plain.rows.map((p) => p.id))).every((p) => p.noPledge === false)).toBe(true)
+    const assigner = asCtx('u-assigner', ASSET_MANAGER)
+    expect((await listPeopleToPick(assigner, 'assignable', null)).rows.every((p) => p.noPledge === true)).toBe(true)
   })
 })
 
