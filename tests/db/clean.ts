@@ -29,6 +29,7 @@ export async function cleanDb(): Promise<void> {
   await wipe('costAccrual', () => prisma.costAccrual.deleteMany())
   await wipe('payment', () => prisma.payment.deleteMany())
   await wipe('contractTarget', () => prisma.contractTarget.deleteMany())
+  await wipe('contractSecurity', () => prisma.contractSecurity.deleteMany())
   await wipe('contract', () => prisma.contract.deleteMany())
   // 소프트웨어·계정 (층 1) — 요청이 계정 · 플랜 · 소프트웨어 · 사람을 물고 있으므로 가장 먼저 지운다(단계 U-5)
   await wipe('accountRequest', () => prisma.accountRequest.deleteMany())

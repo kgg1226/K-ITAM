@@ -9,6 +9,7 @@ import { CHANGE_ENUM_WORDS } from '@/core/domain/change-words'
 import { ko as ipGuard } from '@/modules/ip-guard/locales/ko'
 import { ko as directory } from '@/modules/directory/locales/ko'
 import { ko as account } from '@/modules/account/locales/ko'
+import { ko as cost } from '@/modules/cost/locales/ko'
 import { ko as integrity } from '@/modules/integrity/locales/ko'
 import { ko as inventoryAudit } from '@/modules/inventory-audit/locales/ko'
 import { ko as evidence } from '@/modules/evidence/locales/ko'
@@ -91,6 +92,8 @@ const SCREEN: Record<string, Record<string, string>> = {
   SoftwareType: common.softwareType,
   // 도입 보안 검토 결론(리뷰 R-239)
   SoftwareReviewResult: account.swReviewResult,
+  // 외부 계약 보안 조항 결과(리뷰 R-275)
+  ContractSecurityResult: cost.securityResult,
   // 운영 배포 기록(리뷰 R-258) — 화면은 변경 이력(펼친 행 · 내보내기)뿐이라 core 의 변경 이력 말이 라벨이다
   DeployResult: CHANGE_ENUM_WORDS.DeployResult!,
   DeployStage: CHANGE_ENUM_WORDS.DeployStage!,

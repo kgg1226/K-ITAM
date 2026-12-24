@@ -16,7 +16,7 @@ import { PageHead } from '@/core/ui/page-head'
 import { CheckRecord } from '@/core/ui/check-dialog'
 import { CHANGE_WORKS, SEG_KINDS, halfDays, type SegKind } from '@/core/domain/segregation'
 import { showDate } from '@/core/ui/date'
-import { SHARED_HOLDER, accountListHref, assetListHref, locationsHref, peopleHref, personHref, softwareListHref } from '@/core/ui/links'
+import { SHARED_HOLDER, accountListHref, assetListHref, contractListHref, locationsHref, peopleHref, personHref, softwareListHref } from '@/core/ui/links'
 import { isWidePort, portsText } from '@/core/domain/cloud/exposure'
 import { publicText } from '@/core/locales/ko'
 
@@ -49,6 +49,8 @@ const hrefOf = (locale: string, task: CheckTask): string | null =>
     : task === 'DR_TEST' ? assetListHref(locale, { recovery: 'core' })
     // 공개 서버 점검(13-319 ④ · 리뷰 R-271) — 자산 목록 "표시: 외부 공개"
     : task === 'PUBLIC_SERVER_REVIEW' ? assetListHref(locale, { mark: 'public' })
+    // 외부자 보안 이행 점검(13-323 · 리뷰 R-275) — 계약 목록 "보안 조항 확인 필요"
+    : task === 'VENDOR_SECURITY_REVIEW' ? contractListHref(locale, { state: 'security' })
     // 인터넷 접속 통제 확인(13-322 · 리뷰 R-274) — 자산 목록 "표시: 인터넷 통제"
     : task === 'INTERNET_CONTROL_REVIEW' ? assetListHref(locale, { mark: 'internet' })
     // 보안시스템 정책 검토(13-314 · 리뷰 R-266) — 자산 목록(분류 필터로 거른다)
@@ -65,6 +67,16 @@ const hrefOf = (locale: string, task: CheckTask): string | null =>
 function Counts({ c }: { c: NonNullable<PeriodicCheckRowDto['counts']> }) {
   // 비인가 무선 점검(13-320 · 리뷰 R-272, 기준 그림 wireless-1222) — "AP n · 약한 설정 n", 뒤 숫자가 0 이 아니면 주황
   // 업무환경 보안 점검(13-321 · 리뷰 R-273, 기준 그림 shared-devices-1222) — "공용 기기 n", 연동이 있으면 " · 미수집 n · 미준수 n"(0 이 아니면 주황)
+  // 외부자 보안 이행 점검(03-flows 26 "완료 줄" · R-275) — "계약 n · 없음 n · 기록 없음 n · 1년 지남 n", 뒤 셋은 0 이 아니면 숫자만 주황
+  if ('unrecorded' in c) {
+    const w = t.vendorCounts
+    const warn = (n: number) => <span className={n > 0 ? 'checks__counts-warn' : undefined}>{n}</span>
+    return (
+      <span className="checks__counts num">
+        {w.contracts} {c.contracts} · {w.none} {warn(c.none)} · {w.unrecorded} {warn(c.unrecorded)} · {w.stale} {warn(c.stale)}
+      </span>
+    )
+  }
   if ('printers' in c) {
     const w = t.workplaceCounts
     const warn = (n: number) => <span className={n > 0 ? 'checks__counts-warn' : undefined}>{n}</span>
@@ -217,6 +229,46 @@ function internetLine(r: PeriodicCheckRowDto, locale: string) {
     }
     : undefined
   return { value: w.head(c.people, c.devices), tail: { label: w.noDevice, value: w.people(c.noDevice), warn: c.noDevice > 0, ...(people ? { people } : {}) } }
+}
+
+/**
+ * 외부자 보안 이행 점검 완료 창의 자동 줄(03-flows 26 · R-275) — "유효 계약 n건 · 일회 구매 m건 제외"(제외 기준은 title),
+ * 확인일이 1년을 넘긴 계약이 있으면 " · 확인 1년 지남 k건"(k 만 주황)
+ */
+function vendorLine(r: PeriodicCheckRowDto) {
+  const c = r.vendorTable
+  if (!c) return undefined
+  const w = t.vendorLine
+  return {
+    value: w.head(c.contracts, c.onetime), title: w.headTitle,
+    ...(c.stale > 0 ? { tail: { label: w.stale, value: w.count(c.stale), warn: true } } : {}),
+  }
+}
+
+/**
+ * 외부자 보안 이행 점검 완료 창 표(03-flows 26 · R-275) — 결과 · 계약 수 · 목록, 줄 포함 · 일반 조항만 · 해당 없음 · 없음 · 기록 없음 · 합계.
+ * "없음" · "기록 없음" 은 1 이상이면 숫자만 주황. 목록 칸은 결과마다 "보기 →"(새 창, 그 결과로 거른 계약 목록), 합계 줄은 비운다
+ */
+function vendorTable(r: PeriodicCheckRowDto, locale: string) {
+  const c = r.vendorTable
+  if (!c) return undefined
+  const w = t.vendorTable
+  const lines: [string, number, boolean][] = [
+    ['INCLUDED', c.included, false], ['GENERAL', c.general, false], ['NOT_NEEDED', c.notNeeded, false],
+    ['NONE', c.none, true], ['UNRECORDED', c.unrecorded, true],
+  ]
+  return {
+    caption: w.caption,
+    head: [w.result, w.count, w.list],
+    rows: [
+      ...lines.map(([k, n, warnable]) => ({ cells: [
+        { parts: [{ text: w.rows[k]! }] },
+        { parts: [{ text: String(n), warn: warnable && n > 0 }], mono: true },
+        { parts: [{ text: w.view, href: contractListHref(locale, { security: k }), newTab: true }] },
+      ] })),
+      { cells: [{ parts: [{ text: w.total }] }, { parts: [{ text: String(c.contracts) }], mono: true }, { parts: [{ text: '' }] }] },
+    ],
+  }
 }
 
 /** 완료 창의 자동 표 — 공개 서버 점검 줄만(03-flows 26 "공개 서버 점검 줄"). 관리 · DB 포트 칸만 주황 */
@@ -372,9 +424,9 @@ function Row({ r, locale, today, me }: { r: PeriodicCheckRowDto; locale: string;
             title={t.dialogTitle(name, r.periodLabel)} today={today} me={me}
             url={r.task === 'LOG_REVIEW' ? '/api/ip-guard/log-review' : '/api/settings/checks'}
             body={r.task === 'LOG_REVIEW' ? undefined : { task: r.task, period: r.period }}
-            autoLine={osLine(r) ?? internetLine(r, locale)}
+            autoLine={osLine(r) ?? internetLine(r, locale) ?? vendorLine(r)}
             autoText={r.segregation?.line}
-            autoTable={publicTable(r) ?? locationTable(r, locale) ?? wirelessTable(r, locale) ?? workplaceTable(r, locale) ?? segTable(r, locale)}
+            autoTable={publicTable(r) ?? locationTable(r, locale) ?? wirelessTable(r, locale) ?? workplaceTable(r, locale) ?? vendorTable(r, locale) ?? segTable(r, locale)}
             resultWords={r.task === 'WORKPLACE_REVIEW' ? t.workplaceResult : undefined}
             reviewer={r.segregation ? {
               options: r.segregation.reviewers.map((p) => ({ id: p.id, label: p.org ? `${p.name} · ${p.org}` : p.name })),

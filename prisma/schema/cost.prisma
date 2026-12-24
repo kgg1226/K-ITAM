@@ -50,6 +50,7 @@ model Contract {
   payments    Payment[]
   accruals    CostAccrual[]
   attachments Attachment[]
+  securities  ContractSecurity[]
 
   @@index([previousId])
   @@index([endDate])
@@ -140,6 +141,35 @@ model CostAccrual {
   @@index([period])
   @@index([paymentId])
   @@map("cost_accrual")
+}
+
+/// 외부 계약 보안 조항 확인 기록(02-data-model "contract_security", 03-flows 44, 03-decisions 13-323 · 리뷰 R-275 — ISMS-P 2.3.2).
+/// 다시 기록하면 새 줄, 지난 줄은 남는다. 갱신 계약은 복사하지 않고 사슬의 앞 계약 줄을 읽는다(service).
+model ContractSecurity {
+  id         String                 @id @default(uuid()) @db.Uuid
+  contractId String                 @map("contract_id") @db.Uuid
+  /// 확인일(한국 날짜)
+  checkedOn  DateTime               @map("checked_on") @db.Date
+  result     ContractSecurityResult
+  /// 사유 — NOT_NEEDED 이면 필수(service · CHECK contract_security_reason), 200자까지
+  memo       String?
+  fileKey    String?                @map("file_key")
+  filename   String?
+  size       Int?
+  createdBy  String                 @map("created_by")
+  createdAt  DateTime               @default(now()) @map("created_at")
+
+  contract Contract @relation(fields: [contractId], references: [id], onDelete: Restrict)
+
+  @@index([contractId, checkedOn])
+  @@map("contract_security")
+}
+
+enum ContractSecurityResult {
+  INCLUDED
+  GENERAL
+  NONE
+  NOT_NEEDED
 }
 
 enum ContractCycle {

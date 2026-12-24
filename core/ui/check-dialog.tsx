@@ -51,7 +51,7 @@ export function CheckRecord({ label, buttonClass, title, today, me, url, body, r
    * 자동 입력 줄 아래의 읽기 전용 한 줄 — 서버 OS 업데이트(03-flows 26, 13-312 · 리뷰 R-264)의 "적용 결과(자동) 이전 판 → 새 판 · 성공".
    * 값은 고정폭. `warn` 이면 값이 주황 — "적용 기록 없음" 만(13-312 ②)
    */
-  autoLine?: { label?: string; value: string; warn?: boolean; tail?: { label: string; value: string; warn: boolean; people?: AutoPeople } }
+  autoLine?: { label?: string; value: string; warn?: boolean; title?: string; tail?: { label: string; value: string; warn: boolean; people?: AutoPeople } }
   /** 자동 입력 줄 아래의 읽기 전용 글 한 줄(고정폭 아님) — 직무 분리 보완 검토(13-318 · 리뷰 R-270)의 "최고 관리자 n명 · 2026년 하반기" */
   autoText?: string
   /** 자동 입력 줄 아래의 내려받기 링크 한 줄 — 주요 직무자 재검토(03-flows 26, 13-301 · 리뷰 R-255)의 "주요 직무자 명단 내려받기" */
@@ -139,7 +139,7 @@ export function CheckRecord({ label, buttonClass, title, today, me, url, body, r
         {autoLine && (
           <p className="log-review__auto log-review__auto-line">
             {autoLine.label && <>{autoLine.label}{' '}</>}
-            <span className={autoLine.warn ? 'log-review__auto-val is-warn' : 'log-review__auto-val'}>{autoLine.value}</span>
+            <span className={autoLine.warn ? 'log-review__auto-val is-warn' : 'log-review__auto-val'} title={autoLine.title}>{autoLine.value}</span>
             {/* 뒤 조각만 주황 — 인터넷 접속 통제 확인의 " · 단말 없음 k명" 에서 k 만(03-flows 26 · R-274) */}
             {autoLine.tail && <> · {autoLine.tail.label}{' '}{people
               // 숫자 자체가 펼침 조작(13-358 ①) — 밑줄 · ▸/▾ · aria-expanded, 처음엔 접힘

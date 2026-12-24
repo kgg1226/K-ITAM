@@ -11,9 +11,12 @@ import { showDate } from '@/core/ui/date'
 import { orNotFound } from '@/core/http/page-guard'
 import { canManageCost } from '@/core/domain/auth/policy'
 import { RENEW_SOON_DAYS, dayClass, daysLeftText } from '@/core/domain/day'
-import { countUnlinkedCloudAccounts, listContracts, listRenewals } from '../service'
-import { contractButtons, renewable, renews, type ContractButton } from '../rules'
-import type { ContractCycle } from '../dto'
+import { WorkCondition } from '@/core/ui/work-condition'
+import { countUnlinkedCloudAccounts, listContracts, listRenewals, securityFeatureOn } from '../service'
+import {
+  SECURITY_STATUSES, contractButtons, renewable, renews, securityLive, securityNeedsCheck, type ContractButton, type SecurityStatus,
+} from '../rules'
+import type { ContractCycle, ContractRowDto } from '../dto'
 import { ko } from '../locales/ko'
 import { cloudText } from '@/core/locales/ko'
 import { amount, rate } from '@/core/domain/money-view'
@@ -22,11 +25,18 @@ import { RenewLink } from './renew-link'
 
 const CYCLES: ContractCycle[] = ['ANNUAL', 'MONTHLY', 'ONETIME']
 
-/** 필터 버튼(03-decisions 13-5) — 전체(값 없음, 보관 제외) · 진행 중 · 90일 안 갱신 · 해지 · 보관 */
-const BUTTONS: ContractButton[] = ['live', 'renew', 'terminated', 'archived']
+/**
+ * 필터 버튼(03-decisions 13-5) — 전체(값 없음, 보관 제외) · 진행 중 · 90일 안 갱신 · 해지 · 보관. 기능 `vendor-security` 가 켜지면 끝에
+ * "보안 조항 확인 필요"(03-flows 44 "필터" · 리뷰 R-275 — 유효 계약 중 없음 · 기록 없음 · 일반 조항만)
+ */
+type ListButton = ContractButton | 'security'
+const BASE_BUTTONS: ListButton[] = ['live', 'renew', 'terminated', 'archived']
 
-/** 필터 버튼 · 주기는 여럿 고른다(R-36) — 버튼 줄은 겹칠 수 있어(진행 중 · 90일 안 갱신) 묶음 `stateOp`, 주기는 늘 OR */
-type Query = { cycle?: QueryValue; q?: string; state?: QueryValue; stateOp?: QueryValue }
+/** 화면에 보일 보안 조항 결과 — 칸이 없는 계약(기능 꺼짐 · 일회 구매)은 null */
+const securityStatus = (c: ContractRowDto): SecurityStatus | null => (c.security ? c.security.record?.result ?? 'UNRECORDED' : null)
+
+/** 필터 버튼 · 주기는 여럿 고른다(R-36) — 버튼 줄은 겹칠 수 있어(진행 중 · 90일 안 갱신) 묶음 `stateOp`, 주기는 늘 OR. `security` 는 점검 "보기 →" 의 주소 조건(13-356) */
+type Query = { cycle?: QueryValue; q?: string; state?: QueryValue; stateOp?: QueryValue; security?: QueryValue }
 
 export default async function ContractListPage(props: {
   params: Promise<{ locale: string }>
@@ -36,7 +46,12 @@ export default async function ContractListPage(props: {
   const tabs = tabsOf(ctx, '/contracts')
   const { locale } = await props.params
   const q = await props.searchParams
+  const securityOn = securityFeatureOn(ctx)
+  const BUTTONS: ListButton[] = securityOn ? [...BASE_BUTTONS, 'security'] : BASE_BUTTONS
   const states = pickMany(q.state, BUTTONS)
+  // 결과로 거른 주소 조건(03-flows 44 "결과로 거른 주소") — 화면 필터 칸에는 없고 결과 문장 · "조건 해제" 로만 보인다
+  const secQ = Array.isArray(q.security) ? q.security[0] : q.security
+  const secCond = securityOn && secQ && (SECURITY_STATUSES as readonly string[]).includes(secQ) ? secQ as SecurityStatus : null
   const stateOp = pickOp(q.stateOp, true)
   const cycles = pickMany(q.cycle, CYCLES)
 
@@ -53,14 +68,18 @@ export default async function ContractListPage(props: {
     // 연결할 계약이 없는 클라우드 계정(13-344 · 리뷰 R-288) — 0 이면 줄을 그리지 않는다
     countUnlinkedCloudAccounts(),
   ]))
-  const bucket = new Map(all.map((c) => [c.id, contractButtons(c)]))
+  const secNeeds = (c: ContractRowDto) => { const s = securityStatus(c); return s !== null && securityLive(c) && securityNeedsCheck(s) }
+  const bucket = new Map(all.map((c): [string, ListButton[]] => [c.id, [...contractButtons(c), ...(secNeeds(c) ? ['security' as const] : [])]]))
   // "전체" 는 보관을 뺀다 — 보관한 계약은 목록에서 치운 것이다(03-flows 12). 보관은 "보관" 버튼으로 본다
   const inAll = (id: string) => !bucket.get(id)!.includes('archived')
   // 여러 개 고르기(13-7) — 고른 것이 없으면 "전체"(보관 제외), 있으면 한 줄 안 OR(기본) · AND
-  const rows = all.filter((c) => (states.length === 0 ? inAll(c.id) : passes(states, stateOp, (b) => bucket.get(c.id)!.includes(b))))
-  const buttonLabel: Record<ContractButton, string> = {
-    live: ko.filterLive, renew: ko.filterRenewWithin, terminated: ko.terminated, archived: ko.archived,
+  const listed = all.filter((c) => (states.length === 0 ? inAll(c.id) : passes(states, stateOp, (b) => bucket.get(c.id)!.includes(b))))
+  // 주소 조건 — 유효 계약 중 그 결과(이어받은 값 포함)
+  const rows = secCond ? listed.filter((c) => securityLive(c) && securityStatus(c) === secCond) : listed
+  const buttonLabel: Record<ListButton, string> = {
+    live: ko.filterLive, renew: ko.filterRenewWithin, terminated: ko.terminated, archived: ko.archived, security: ko.contractSecurityFilter,
   }
+  const secLabel = (s: SecurityStatus) => (s === 'UNRECORDED' ? ko.securityUnrecorded : ko.securityResult[s])
 
   // 결과 문장(13-7) — 표 위 한 줄, 고른 조건을 AND · OR 그대로
   const sentence = filterSentence([
@@ -137,7 +156,21 @@ export default async function ContractListPage(props: {
           options={CYCLES.map((c) => ({ value: c, label: ko.contractCycle[c] }))} />
       </FilterBar>
 
-      {sentence && <p className="filter-sentence" aria-label={ko.filterOp.sentenceLabel}>{sentence}</p>}
+      {/* 주소 조건이 걸리면 그 조건을 결과 문장에 적고 "조건 해제"(13-356 ③) — 조건 해제는 주소 조건만 풀고 버튼 · 주기 · 검색은 그대로 */}
+      {secCond ? (() => {
+        const keep = new URLSearchParams()
+        for (const s of states) keep.append('state', s)
+        if (states.length > 0 && stateOp === 'and') keep.set('stateOp', 'and')
+        for (const c of cycles) keep.append('cycle', c)
+        if (q.q?.trim()) keep.set('q', q.q.trim())
+        const cond = filterSentence([
+          { subject: `${ko.securityLabel}:`, labels: [secLabel(secCond)], op: 'or' },
+          { labels: states.map((b) => buttonLabel[b]), op: stateOp },
+          { subject: ko.sentenceCycle, labels: cycles.map((c) => ko.contractCycle[c]), op: 'or' },
+          { subject: ko.sentenceSearch, labels: q.q?.trim() ? [`"${q.q.trim()}"`] : [], op: 'or' },
+        ], rows.length)!
+        return <WorkCondition text={cond} clearHref={`${contractListHref(locale)}${keep.size ? `?${keep}` : ''}`} />
+      })() : sentence && <p className="filter-sentence" aria-label={ko.filterOp.sentenceLabel}>{sentence}</p>}
 
       {rows.length === 0 ? (
         <p className="empty">{ko.contractEmpty}</p>
@@ -163,6 +196,11 @@ export default async function ContractListPage(props: {
                     <Link id={`row-${c.id}-name`} href={contractHref(locale, c.id)}>{c.name}</Link>
                     {c.terminatedAt && <span className="tag tag--warn">{ko.terminated}</span>}
                     {c.archivedAt && <span className="tag tag--quiet">{ko.archived}</span>}
+                    {/* 보안 조항(03-flows 44 "목록 태그") — 유효 계약 중 포함 · 해당 없음이 아닌 것. 없음은 주황, 기록 없음 · 일반 조항만은 무채색 */}
+                    {secNeeds(c) && (() => {
+                      const s = securityStatus(c)!
+                      return <span className={s === 'NONE' ? 'tag tag--late' : 'tag tag--quiet'} title={ko.securityLabel}>{secLabel(s)}</span>
+                    })()}
                   </td>
                   <td title={c.vendor ?? undefined}>{c.vendor ?? '—'}</td>
                   <td>
