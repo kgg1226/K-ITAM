@@ -25,6 +25,11 @@ export type Asset = {
   incidentKind: IncidentKind | null
   auditUnchecked: boolean
   holderId: string | null
+  /**
+   * 공용 자산의 사용 조직(02-data-model `asset.sharedOrgId`, 03-decisions 13-321 · 리뷰 R-273). `holderId` 와 함께 찰 수 없다.
+   * 회수 접수 때는 두고 초기화 완료 · 폐기 때 비운다(03-flows 6 "공용 배정").
+   */
+  sharedOrgId: string | null
   cia: Cia
   ciaSource: CiaSource
   /** 등급을 물려준 직무. 재고가 되면 비운다. */

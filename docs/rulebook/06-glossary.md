@@ -114,6 +114,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | 그 계정을 쓰는 임직원 | `personId` | 사용자 | 한국어 "보유자" |
 | 공용 계정 | `sharedAccount` | 공용 계정 | commonAccount, groupAccount |
 | 공용 계정 책임자 | `sharedAccountResponsibleId` / `shared_account_responsible_id` | 책임자 | `ownerId`(소유자로 읽힌다) |
+| 여럿이 쓰는 기기의 사용 조직 | `sharedOrgId` / `shared_org_id` | 공용 · 사용 조직 | 공유 기기, 공동 사용자(13-321 · 리뷰 R-273 — 자산 사용자 칸의 값 "공용") |
 | 그 소프트웨어의 관리자 계정인가 | `isAdmin` (`software_account` 의 칸) | 관리자 | — |
 | 계약 | `contract` | 계약 | subscription, agreement |
 | 실제 결제 | `payment` | 결제 | billing, charge, invoice |
@@ -917,6 +918,7 @@ enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **�
 | `PeriodicCheckTask` | `PROTECTIVE_EQUIPMENT_REVIEW` | 보호설비 점검 | 분기 — 점검 주기가 돌아온 보호설비마다 이상 유무를 남겼다(2.4.4, 13-317 · 리뷰 R-269). 자산마다의 결과는 `items`, 완료하면 그 설비의 마지막 점검일(`last_inspected`)이 완료일로 바뀐다. 기능 `protective-equipment` 가 꺼지면 줄이 없다 |
 | `PeriodicCheckTask` | `SEGREGATION_REVIEW` | 직무 분리 보완 검토 | 반기 — 그 반기의 최고 관리자 전용 동작(폐기 · 권한 변경 · 퇴사 처리 · 파기 · 가져오기 취소)과 자기 요청 처리 건수를 다른 사람이 검토했다(2.2.2, 13-318 · 리뷰 R-270). 건수는 `counts`, 검토자는 `reviewerId`. 기능 `segregation-review` 가 꺼지면 줄이 없다 |
 | `PeriodicCheckTask` | `WIRELESS_REVIEW` | 비인가 무선 점검 | 반기 — 허가되지 않은 무선 AP 를 점검했다(2.6.5, 13-320 · 리뷰 R-272). 완료 때 무선 AP · 약한 설정 수와 업무 · 외부인별 수를 `counts` 에 남긴다. 기능 `wireless-check` 가 꺼지거나 무선 AP 분류가 없으면 줄이 없다 |
+| `PeriodicCheckTask` | `WORKPLACE_REVIEW` | 업무환경 보안 점검 | 분기 — 공용 사무기기와 사무실 클린데스크를 점검했다(2.4.7, 13-321 · 리뷰 R-273). 완료 때 공용 기기 대수와 공용 PC 의 보안 상태 미수집 · 미준수 수를 `counts` 에 남긴다. 기능 `workplace-check` 가 꺼지면 줄이 없다 |
 | `PeriodicCheckTask` | `SERVER_OS_UPDATE` | 서버 OS 업데이트 | 매월 — 운영 서버 OS 새 판을 적용했거나 이미 최신인지 확인했다(2.10.8, 13-312 · 리뷰 R-264). 적용 기록(`os_update_record`)이 없는 달은 주황 "적용 기록 없음" |
 | `OsUpdateResult` | `OK` | 성공 | 서버 OS 적용 명령이 끝났다 — "이전 판 → 새 판 · 성공"(13-312) |
 | `OsUpdateResult` | `FAIL` | 실패 | 적용 명령이 실패했다 — 판은 적용하려던 판 |

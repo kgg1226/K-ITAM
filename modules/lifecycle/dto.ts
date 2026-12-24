@@ -25,6 +25,8 @@ export type AssetRowDto = {
    * 숨긴 것(칸 없음)을 가른다. 본인 자산은 늘 온다(05-questions U4-3).
    */
   holderName?: string | null
+  /** 공용 자산의 사용 조직 이름(03-flows 6 "공용 배정" · R-273) — 사용자 칸에 "공용 · 조직". 사용자 이름과 같은 판정이라 숨김이면 칸이 없다 */
+  sharedOrgName?: string | null
   /**
    * 관리 책임자 열(03-decisions 13-98 · 리뷰 R-53). 이름은 공개 범위 표에 없어 늘 온다 — 자산 상세 머리와 같은 판정(`managerOf`).
    * 맡은 사람이 없으면 null, 이관 대기는 `managerPending`.
@@ -171,6 +173,8 @@ export type AssetDetailDto = {
   /** `asset.holder` 가 숨김이면 id 와 이름을 **함께** 뺀다 — id 를 임직원 목록과 맞대 알아내지 못하게(U4-3). 본인 자산은 늘 온다. */
   holderId?: string | null
   holderName?: string | null
+  /** 공용 자산의 사용 조직(03-flows 6 "공용 배정" · R-273) — 사용자 카드에 큰 글씨 "공용" 과 그 아래 조직. 사용자와 같은 판정이라 숨김이면 칸이 없다 */
+  sharedOrgName?: string | null
   /** 사용자의 "조직 · 직책" — 같은 이름의 사람이 둘 이상일 때만(리뷰 R-57). 사용자 이름이 가려지면 없다(절대 규칙 2) */
   holderSub?: PersonSubParts
   cia: { c: Grade; i: Grade; a: Grade }

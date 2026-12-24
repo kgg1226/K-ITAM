@@ -185,7 +185,7 @@ export type DoneCheck = (typeof DONE_CHECKS)[number]
 export type CheckDoneHook = (tx: Prisma.TransactionClient, items: readonly CheckItem[], day: string) => Promise<void>
 
 /** 완료 때 건수를 남기는 정기 점검 업무 — **core 가 정한 이름만**(13-259 "이 줄만"). 늘릴 때 여기와 04-architecture 에 먼저 적는다 */
-export const COUNTED_CHECKS = ['ACCOUNT_REVIEW', 'TRAINING_REVIEW', 'SOFTWARE_REVIEW', 'KEY_ROLE_REVIEW', 'DR_TEST', 'PUBLIC_SERVER_REVIEW', 'INSTALL_LOCATION_REVIEW', 'WIRELESS_REVIEW'] as const
+export const COUNTED_CHECKS = ['ACCOUNT_REVIEW', 'TRAINING_REVIEW', 'SOFTWARE_REVIEW', 'KEY_ROLE_REVIEW', 'DR_TEST', 'PUBLIC_SERVER_REVIEW', 'INSTALL_LOCATION_REVIEW', 'WIRELESS_REVIEW', 'WORKPLACE_REVIEW'] as const
 export type CountedCheck = (typeof COUNTED_CHECKS)[number]
 
 /** 업무마다 남기는 건수의 모양(02-data-model `periodic_check.counts`) */
@@ -205,6 +205,8 @@ export type CheckCounts = {
   INSTALL_LOCATION_REVIEW: { locations: { name: string; protectedZone: boolean | null; count: number }[]; unassigned: number }
   /** 비인가 무선 점검(13-320 · 리뷰 R-272) — 그 시점 무선 AP(폐기 제외) · 약한 설정 수와 용도 업무 · 외부인별 수. 완료 창 표도 같은 값을 미리 그린다 */
   WIRELESS_REVIEW: { aps: number; weak: number; workAps: number; workWeak: number; guestAps: number; guestWeak: number }
+  /** 업무환경 보안 점검(13-321 · 리뷰 R-273) — 그 시점 공용 기기(폐기 제외) 대수와 공용 PC 의 보안 상태. PC 관리 프로그램 연동이 없으면 뒤 둘은 null */
+  WORKPLACE_REVIEW: { devices: number; pcs: number; printers: number; others: number; uncollected: number | null; noncompliant: number | null }
 }
 
 /** 건수 세기 — **받은 `tx` 로만 읽는다**(`tests/arch/hooks.test.ts`). 권한 판정은 정기 점검이 먼저 한다(최고 관리자) */

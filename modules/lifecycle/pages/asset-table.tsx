@@ -259,6 +259,8 @@ export function AssetTable({ rows, locale, people, canExport = false, empty }: {
                     {/* 숨김이면 칸이 오지 않는다 — 본인 자산만 이름이 있다. id 는 이름과 같은 판정으로 온다 */}
                     <td title={r.holderName ? withPersonSub(r.holderName, r.holderSub) : undefined}>
                       {r.holderId && r.holderName ? <Link href={personHref(locale, r.holderId)}>{r.holderName}</Link> : (r.holderName ?? '')}
+                      {/* 공용(03-flows 6 "공용 배정" · R-273) — "공용 · 재무팀", 조직은 둘째 글자색 */}
+                      {!r.holderId && r.sharedOrgName && <>{ko.sharedHolder} · <span className="assets__shared-org">{r.sharedOrgName}</span></>}
                       {/* 같은 이름일 때만 "조직 · 직책"(13-135 · R-54) — 서버가 판정해 실었다 */}
                       {r.holderSub && <PersonSub {...r.holderSub} locale={locale} />}
                     </td>

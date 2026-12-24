@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { TransitionDenied } from '@/core/domain/errors'
 import {
-  ACTION_FROM, LEAVE_BLOCKING_STATUSES, acceptReturn, assign, blocksLeave, canAssign, canExtendLoan, canTransition, completeWipe, dispose,
+  ACTION_FROM, LEAVE_BLOCKING_STATUSES, acceptReturn, assign, assignShared, blocksLeave, canAssign, canExtendLoan, canTransition, completeWipe, dispose,
   extendLoan, loanDueOk, loanExtendCount, repairIn, repairOut,
   canCarryOut, carryExtendCount, carryIn, carryInDateOk, carryOut, carryOutDatesOk, extendCarry,
   type OpAction,
@@ -11,7 +11,8 @@ import type { Asset, Cia, OpStatus } from './types'
 const base: Asset = {
   id: 'a1', version: 0, assetNo: 'NB-0001', serial: 'SN1', name: 'Novabook Pro 14',
   classId: null, attrs: {}, opStatus: 'IN_STOCK', incidentStatus: 'NONE', incidentKind: null, auditUnchecked: false,
-  holderId: null, cia: { c: 1, i: 1, a: 1 }, ciaSource: 'INHERITED', inheritedFrom: null,
+  holderId: null,
+  sharedOrgId: null, cia: { c: 1, i: 1, a: 1 }, ciaSource: 'INHERITED', inheritedFrom: null,
   warrantyUntil: null, eolUntil: null,
   model: null, osProduct: null, osRelease: null, osEdition: null,
   purchasePrice: null, purchasedAt: null, noReplace: false,
@@ -250,5 +251,27 @@ describe('기기 반출입(03-flows 29, 리뷰 R-194)', () => {
     expect(carryExtendCount(['CARRY_OUT', 'CARRY_EXTEND', 'CARRY_EXTEND'])).toBe(2)
     expect(carryExtendCount(['CARRY_OUT', 'CARRY_EXTEND', 'CARRY_IN', 'CARRY_OUT'])).toBe(0)
     expect(carryExtendCount(['CARRY_OUT', 'CARRY_EXTEND', 'LOAN_EXTEND'])).toBe(1)
+  })
+})
+
+describe('공용 배정(03-flows 6 "공용 배정" · 13-321 · 리뷰 R-273)', () => {
+  const ORG = '00000000-0000-4000-8000-0000000000aa'
+  it('재고를 공용으로 — 사람 없이 사용 조직만, 등급은 그대로', () => {
+    const a = assignShared(base, ORG)
+    expect(a).toMatchObject({ opStatus: 'IN_USE', holderId: null, sharedOrgId: ORG, cia: base.cia })
+  })
+  it('사람에게 배정하면 사용 조직이 비고, 회수 뒤에도 남았다가 초기화 완료 · 폐기에서 빈다', () => {
+    const shared = assignShared(base, ORG)
+    const returned = acceptReturn(shared)
+    expect(returned.sharedOrgId).toBe(ORG)
+    expect(completeWipe(returned).sharedOrgId).toBeNull()
+    expect(assign(base, 'p1', { cia: base.cia, jobRoleId: 'j1' }).sharedOrgId).toBeNull()
+  })
+  it('공용 자산은 수리 출고로 사용 중에 돌아갈 수 있다', () => {
+    const inRepair = repairIn(assignShared(base, ORG))
+    expect(repairOut(inRepair, 'IN_USE')).toMatchObject({ opStatus: 'IN_USE', sharedOrgId: ORG })
+  })
+  it('사용 중이면 공용 배정을 거절한다', () => {
+    expect(() => assignShared(assignShared(base, ORG), ORG)).toThrow(TransitionDenied)
   })
 })

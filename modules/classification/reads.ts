@@ -258,3 +258,20 @@ export async function listClassIdsWithAttrIn(
     return false
   }).map((r) => r.id)
 }
+
+/**
+ * 이름(조상 분류 포함)에 그 낱말이 들어간 분류 id — 업무환경 보안 점검의 "복합기" 줄(03-flows 26 "업무환경 보안 점검 줄", 13-321 · 리뷰 R-273).
+ * 정기 점검 저장 트랜잭션이 부르므로 받은 db 로만 읽는다
+ */
+export async function listClassIdsNamedIn(
+  word: string, db: Pick<Prisma.TransactionClient, 'classification'> = prisma,
+): Promise<string[]> {
+  const rows = await db.classification.findMany({ select: { id: true, parentId: true, name: true } })
+  const byId = new Map(rows.map((r) => [r.id, r]))
+  return rows.filter((r) => {
+    for (let cur: typeof r | undefined = r, n = 0; cur && n <= MAX_DEPTH; cur = cur.parentId ? byId.get(cur.parentId) : undefined, n++) {
+      if (cur.name.includes(word)) return true
+    }
+    return false
+  }).map((r) => r.id)
+}

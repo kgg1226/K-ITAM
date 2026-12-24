@@ -60,6 +60,8 @@ export const assetEditHref = (locale: string, id: string) => at(locale, `/assets
 export const assetNewHref = (locale: string) => at(locale, '/assets/new')
 
 /** 자산 목록이 받는 거르기 조건(`modules/lifecycle/pages/asset-list.tsx` 의 질의 이름 그대로) */
+export { SHARED_HOLDER } from '@/core/domain/asset/rules'
+
 export type AssetListQuery = {
   /** 설치 위치(03-flows 26 · 리뷰 R-268) — 위치 id 또는 `none`(위치 미지정) */
   location?: string

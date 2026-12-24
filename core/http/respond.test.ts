@@ -14,7 +14,8 @@ import { toResponse } from './respond'
 const base: Asset = {
   id: 'a1', version: 0, assetNo: 'NB-0001', serial: null, name: '시험 노트북',
   classId: null, attrs: {}, opStatus: 'IN_STOCK', incidentStatus: 'NONE', incidentKind: null, auditUnchecked: false,
-  holderId: 'p1', cia: { c: 1, i: 1, a: 1 }, ciaSource: 'INHERITED', inheritedFrom: null,
+  holderId: 'p1',
+  sharedOrgId: null, cia: { c: 1, i: 1, a: 1 }, ciaSource: 'INHERITED', inheritedFrom: null,
   warrantyUntil: null, eolUntil: null,
   model: null, osProduct: null, osRelease: null, osEdition: null,
   purchasePrice: null, purchasedAt: null, noReplace: false,

@@ -16,7 +16,7 @@ import { PageHead } from '@/core/ui/page-head'
 import { CheckRecord } from '@/core/ui/check-dialog'
 import { CHANGE_WORKS, SEG_KINDS, halfDays, type SegKind } from '@/core/domain/segregation'
 import { showDate } from '@/core/ui/date'
-import { accountListHref, assetListHref, locationsHref, peopleHref, softwareListHref } from '@/core/ui/links'
+import { SHARED_HOLDER, accountListHref, assetListHref, locationsHref, peopleHref, softwareListHref } from '@/core/ui/links'
 import { isWidePort, portsText } from '@/core/domain/cloud/exposure'
 import { publicText } from '@/core/locales/ko'
 
@@ -62,6 +62,17 @@ const hrefOf = (locale: string, task: CheckTask): string | null =>
  */
 function Counts({ c }: { c: NonNullable<PeriodicCheckRowDto['counts']> }) {
   // 비인가 무선 점검(13-320 · 리뷰 R-272, 기준 그림 wireless-1222) — "AP n · 약한 설정 n", 뒤 숫자가 0 이 아니면 주황
+  // 업무환경 보안 점검(13-321 · 리뷰 R-273, 기준 그림 shared-devices-1222) — "공용 기기 n", 연동이 있으면 " · 미수집 n · 미준수 n"(0 이 아니면 주황)
+  if ('printers' in c) {
+    const w = t.workplaceCounts
+    const warn = (n: number) => <span className={n > 0 ? 'checks__counts-warn' : undefined}>{n}</span>
+    return (
+      <span className="checks__counts num">
+        {w.devices} {c.devices}
+        {c.uncollected !== null && c.noncompliant !== null && <> · {w.uncollected} {warn(c.uncollected)} · {w.noncompliant} {warn(c.noncompliant)}</>}
+      </span>
+    )
+  }
   if ('guestAps' in c) {
     const w = t.wirelessCounts
     return (
@@ -222,6 +233,34 @@ function wirelessTable(r: PeriodicCheckRowDto, locale: string) {
   }
 }
 
+/**
+ * 업무환경 보안 점검 완료 창 표(03-flows 26 "업무환경 보안 점검 줄" · 13-321 · R-273) — 공용 PC · 복합기 · 그 밖 · 합계 × 대수(· 미수집 · 미준수).
+ * 미수집 · 미준수는 PC 관리 프로그램 연동 설치처만 열을 그리고 PC · 합계 줄에만 값. 미준수 1 이상은 "공용 · 보안 미준수" 목록(새 창),
+ * 미수집은 거를 필터 값이 없어 주황 숫자만
+ */
+function workplaceTable(r: PeriodicCheckRowDto, locale: string) {
+  const c = r.workplaceTable
+  if (!c) return undefined
+  const w = t.workplaceTable
+  const secured = c.uncollected !== null && c.noncompliant !== null
+  const failHref = assetListHref(locale, { holderId: SHARED_HOLDER, security: 'fail' })
+  const num = (n: number) => ({ parts: [{ text: String(n) }], mono: true })
+  const dash = { parts: [{ text: '—' }] }
+  const sec = (uncollected: number, noncompliant: number) => [
+    { parts: [{ text: String(uncollected), ...(uncollected > 0 ? { warn: true } : {}) }], mono: true },
+    { parts: [{ text: String(noncompliant), ...(noncompliant > 0 ? { warn: true, href: failHref, newTab: true } : {}) }], mono: true },
+  ]
+  const row = (name: string, n: number, pcRow: boolean) => ({ cells: [
+    { parts: [{ text: name }] }, num(n),
+    ...(secured ? (pcRow ? sec(c.uncollected!, c.noncompliant!) : [dash, dash]) : []),
+  ] })
+  return {
+    caption: w.caption,
+    head: [w.kind, w.count, ...(secured ? [w.uncollected, w.noncompliant] : [])],
+    rows: [row(w.pc, c.pcs, true), row(w.printer, c.printers, false), row(w.other, c.others, false), row(w.total, c.devices, true)],
+  }
+}
+
 function publicTable(r: PeriodicCheckRowDto) {
   const p = r.publicServers
   if (!p) return undefined
@@ -306,7 +345,8 @@ function Row({ r, locale, today, me }: { r: PeriodicCheckRowDto; locale: string;
             body={r.task === 'LOG_REVIEW' ? undefined : { task: r.task, period: r.period }}
             autoLine={osLine(r)}
             autoText={r.segregation?.line}
-            autoTable={publicTable(r) ?? locationTable(r, locale) ?? wirelessTable(r, locale) ?? segTable(r, locale)}
+            autoTable={publicTable(r) ?? locationTable(r, locale) ?? wirelessTable(r, locale) ?? workplaceTable(r, locale) ?? segTable(r, locale)}
+            resultWords={r.task === 'WORKPLACE_REVIEW' ? t.workplaceResult : undefined}
             reviewer={r.segregation ? {
               options: r.segregation.reviewers.map((p) => ({ id: p.id, label: p.org ? `${p.name} · ${p.org}` : p.name })),
               value: r.segregation.reviewer, me: r.segregation.me,

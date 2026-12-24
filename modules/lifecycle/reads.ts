@@ -618,6 +618,8 @@ export type CostAssetDto = {
   classId: string | null
   /** 묶을 때만 쓴다(팀 · 직무 · 사용자별). 화면에 사용자 이름을 보일지는 `show.holder` 다 */
   holderId: string | null
+  /** 공용 자산의 사용 조직(03-flows 6 · 13 "공용", R-273) — 묶을 때만 쓴다. 있으면 재고가 아니다 */
+  sharedOrgId: string | null
   eolUntil: string | null
   /** 개별 구매가(원 정수 문자열) · 취득일 */
   purchasePrice: string | null
@@ -639,13 +641,13 @@ export async function listCostAssets(ctx: Ctx): Promise<{ assets: CostAssetDto[]
   const rows = await prisma.asset.findMany({
     where: { opStatus: { not: 'DISPOSED' } },
     select: {
-      id: true, classId: true, holderId: true, eolUntil: true, purchasePrice: true, purchasedAt: true, noReplace: true,
+      id: true, classId: true, holderId: true, sharedOrgId: true, eolUntil: true, purchasePrice: true, purchasedAt: true, noReplace: true,
       opStatus: true, incidentStatus: true,
     },
   })
   return {
     assets: rows.map((r) => ({
-      id: r.id, classId: r.classId, holderId: r.holderId, eolUntil: dayOf(r.eolUntil),
+      id: r.id, classId: r.classId, holderId: r.holderId, sharedOrgId: r.sharedOrgId, eolUntil: dayOf(r.eolUntil),
       purchasePrice: r.purchasePrice === null ? null : r.purchasePrice.toString(), purchasedAt: dayOf(r.purchasedAt),
       noReplace: r.noReplace, opStatus: r.opStatus, incidentStatus: r.incidentStatus,
     })),

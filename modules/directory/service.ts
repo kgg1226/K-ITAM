@@ -33,6 +33,7 @@ import {
   countHolderAssets, countInheritedAssets, regradeHolderAssets, regradeInheritedAssets,
   type GradeSource,
 } from '@/core/app/asset/regrade'
+import { countSharedAssetsOfOrgTx } from '@/core/app/asset/shared'
 import { readCiaCriteria, saveCiaCriteria } from '@/core/app/settings/module-setting'
 import { accessLocationMode } from '@/core/app/settings/access-location'
 import { securityGrade } from '@/core/domain/security-grade'
@@ -854,6 +855,10 @@ export async function deleteOrg(ctx: Ctx, id: string): Promise<void> {
 
     const people = await tx.person.count({ where: { orgId: id } })
     if (people > 0) throw new Conflict(`소속 임직원이 ${people}명 있어 지울 수 없습니다.`)
+
+    // 공용 자산의 사용 조직(03-flows 6 "공용 배정" · 리뷰 385) — 지우면 "사용 중 · 사용자 없음" 이 되므로 막는다
+    const shared = await countSharedAssetsOfOrgTx(tx, id)
+    if (shared > 0) throw new Conflict(`공용 자산이 ${shared}대 있어 지울 수 없습니다.`)
 
     await tx.org.delete({ where: { id } })
     await writeChangeLog(tx, ctx, {

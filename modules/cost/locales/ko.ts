@@ -411,6 +411,9 @@ export const ko = {
     restJob: '그 외 직무',
     restClass: '그 외',
     stock: '재고',
+    /** 공용 자산(03-flows 13 · 13-321 · R-273) — 팀별은 조직 줄 아래 들여 쓴 한 줄, 직무별은 끝의 회색 줄, 사용자별은 "공용 · 조직" */
+    shared: '공용',
+    sharedOf: (org: string) => `공용 · ${org}`,
     usage: '사용량 기준',
     people: (n: number) => `${n}명`,
     perHead: (w: string) => `1인당 평균 ${w}`,

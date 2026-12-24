@@ -11,7 +11,8 @@ const Id = z.string().uuid()
 const ActionInput = z.discriminatedUnion('action', [
   // 보조저장매체 대여(03-flows 28, 리뷰 R-193) — 그 분류의 자산일 때만 service 가 읽고 확인한다(필수 · 날짜 · 승인자)
   z.object({
-    action: z.literal('ASSIGN'), holderId: z.string().uuid(),
+    // 사람(holderId) 또는 공용 사용 조직(sharedOrgId, 03-flows 6 "공용 배정" · R-273) 중 하나 — 둘 다 · 둘 다 없음은 service 가 거절한다
+    action: z.literal('ASSIGN'), holderId: z.string().uuid().optional(), sharedOrgId: z.string().uuid().optional(),
     loan: z.object({
       approverId: z.string().uuid().nullable().optional(),
       // 본문 크기만 막는다 — 길이 판정과 한국어 까닭은 service 의 loanProblem 이 낸다

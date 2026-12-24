@@ -266,6 +266,11 @@ export type CostLineDto = {
   tone: number | null
   /** "모두 보기" 같은 이동 — 없으면 null */
   href: string | null
+  /**
+   * 바로 앞 줄(사용 조직)에 든 공용 몫(03-flows 13 · R-273) — 들여 쓴 한 줄, 점 없음. 앞 줄 금액에 이미 들었으므로
+   * 원형 그래프 · 합계에 다시 넣지 않는다
+   */
+  sub?: true
   /** 소프트웨어 줄이면 그 소프트웨어 — 이름이 소프트웨어 상세로 가는 링크(step-U U-12k). 묶음 · 팀 · 사람 줄은 없다 */
   softwareId?: string
   /**

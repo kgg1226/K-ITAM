@@ -54,7 +54,9 @@ export const slot: Slot = {
     // 설치 위치 현행화(03-flows 26 · 13-316 · 리뷰 R-268) — 위치별 대수. 기능 `location-review`
     INSTALL_LOCATION_REVIEW: async () => (await import('./hooks')).installLocationCounts,
     // 비인가 무선 점검(03-flows 26 · 13-320 · 리뷰 R-272) — 무선 AP · 약한 설정 수(업무 · 외부인별). 기능 `wireless-check`
+    // 업무환경 보안 점검(03-flows 26 · 13-321 · 리뷰 R-273) — 공용 기기 대수 · 공용 PC 보안 상태. 기능 `workplace-check`
     WIRELESS_REVIEW: async () => (await import('./hooks')).wirelessCounts,
+    WORKPLACE_REVIEW: async () => (await import('./hooks')).workplaceCounts,
   },
   checkTargets: {
     DR_TEST: async () => {
