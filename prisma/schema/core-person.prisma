@@ -74,6 +74,8 @@ model Person {
   loanApprovedAssets        Asset[]               @relation("AssetLoanApprover")
   carryApprovedAssets       Asset[]               @relation("AssetCarryApprover")
   recoveryOwned             RecoveryPlan[]        @relation("RecoveryOwner")
+  siteWorks                 SiteWork[]            @relation("SiteWorkWorker")
+  siteApprovals             SiteWork[]            @relation("SiteWorkApprover")
   accountRequests           AccountRequest[]
 
   /// 업무 도구 시트 자동 반영의 연결 기억(account 의 표, 리뷰 R-293)

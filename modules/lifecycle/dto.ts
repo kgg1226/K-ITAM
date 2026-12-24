@@ -64,6 +64,8 @@ export type AssetRowDto = {
    * 자산 목록의 행 선택 체크칸을 이 줄에만 그린다(step-U U-12c). 건마다 동작 api 가 다시 확인한다.
    */
   canAct: boolean
+  /** 작업 기록 대상인가(03-flows 45 — 기능 `site-work` · 서버 · 네트워크 분류 · 폐기 아님) — 일괄 작업 줄 "작업 기록" 활성 판정. 아니면 칸이 없다 */
+  siteWork?: true
 }
 
 /**
@@ -120,6 +122,8 @@ export type AssetEventDto = {
   carryOut?: { reason: string | null; memo: string | null; approver: string | null; dueAt: string | null }
   /** 반입(`CARRY_IN`) — 반입일 */
   carryIn?: { inAt: string | null }
+  /** 작업 기록(`SITE_WORK`, 03-flows 45) — 이력 줄 "작업 기록 · 부품 교체 · 외부 업체 · 승인 이름". 업체 · 작업자 이름 · 내용은 줄의 title */
+  siteWork?: { kind: string; worker: 'PERSON' | 'VENDOR'; approver: string | null; title: string }
   /** 보안 상태 수집(`ENDPOINT_SYNC`, 03-flows 6) — OS 이전 → 새 · 암호화 이전 → 새. 바뀐 쪽만 */
   endpointSync?: { os: { from: string; to: string } | null; enc: { from: boolean | null; to: boolean | null } | null }
 }
@@ -230,6 +234,8 @@ export type AssetDetailDto = {
   recovery: RecoveryDto | null
   /** 외부 공개 근거 줄 · 머리 태그(03-flows 42 · R-271) — 기능 `public-servers` 가 켜졌고 판정 줄(공인 IP 만 포함) · 확인이 있을 때만. 아니면 null */
   publicMark?: PublicMarkDto | null
+  /** ⋯ "작업 기록" 을 보일까(03-flows 45) — 기능 `site-work` · 서버 · 네트워크 자산 · 고칠 수 있는 사람 */
+  siteWork: boolean
 }
 
 /** 목록 · 상세 태그 "외부 공개" */

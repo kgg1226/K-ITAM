@@ -59,6 +59,8 @@ export const slot: Slot = {
       return async () => (await countLiveSecurityContracts()) > 0
     },
   },
+  // 업체 이름 제안(04-architecture `vendorNames`, 03-flows 45 · 리뷰 R-276) — 자산 "작업 기록" 창의 외부 업체 칸(lifecycle 은 층 1 이라 계약을 읽지 못한다)
+  vendorNames: async () => (await import('./service')).listVendorNames,
   navs: [
     // 소프트웨어 현황은 전사 공개다 — 비용 열만 빠진다(07-permissions).
     { label: '소프트웨어', href: '/software', order: 20, icon: 'software' },

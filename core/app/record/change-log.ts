@@ -248,6 +248,11 @@ export type ChangeFilter = {
   to?: string
   /** 작업 조건(13-356 · 리뷰 R-270) — 직무 분리 보완 검토 "보기 →" 가 주소에만 거는 조건. 화면 필터 칸은 없다 */
   work?: ChangeWork
+  /**
+   * 작업 기록 조건(03-flows 45 "변경 이력" · 리뷰 R-276) — 보호구역 작업 기록 검토 "보기 →" 가 주소에만 거는 조건. 대상 종류가 `site_work` 하나일 때만.
+   * `kind` 는 작업 종류, `from` · `to` 는 **작업일**(`after.workedOn`, 한국 날짜) — 기록한 시각이 아니다
+   */
+  site?: { kind?: string; from?: string; to?: string }
   limit?: number
 }
 
@@ -290,7 +295,17 @@ function where(f: ChangeFilter): Prisma.ChangeLogWhereInput {
     ...(f.entityId && one ? { entityId: f.entityId } : {}),
     ...(f.actorId ? { actorId: f.actorId } : {}),
     ...(at ? { at } : {}),
+    ...(f.site && one === 'site_work' ? siteWhere(f.site) : {}),
   }
+}
+
+/** 작업 기록 조건 → `after` 의 작업 종류 · 작업일(`YYYY-MM-DD` 글자라 글자 순서가 날짜 순서다) */
+function siteWhere(s: NonNullable<ChangeFilter['site']>): Prisma.ChangeLogWhereInput {
+  const and: Prisma.ChangeLogWhereInput[] = []
+  if (s.kind) and.push({ after: { path: ['kind'], equals: s.kind } })
+  if (s.from) and.push({ after: { path: ['workedOn'], gte: s.from } })
+  if (s.to) and.push({ after: { path: ['workedOn'], lte: s.to } })
+  return and.length > 0 ? { AND: and } : {}
 }
 
 /** 모듈이 자기 이력을 읽을 때 받는 한 줄 — 전 · 후 값을 그대로 준다. 화면으로 가지 않는다. */

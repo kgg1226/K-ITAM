@@ -73,6 +73,8 @@ export const FEATURES = [
   { id: 'internet-control', group: 'AUDIT', uses: [], pages: [], apis: [] },
   // 외부 계약 보안 조항(13-323 · 리뷰 R-275) — 계약 상세 · 목록 "보안 조항" · 기록 · 문서 내려받기 · 연 1회 외부자 보안 이행 점검 줄
   { id: 'vendor-security', group: 'AUDIT', uses: [], pages: [], apis: [/^\/api\/cost\/contracts\/[^/]+\/security(?:\/|$)/] },
+  // 서버 · 네트워크 작업 기록(13-324 · 리뷰 R-276) — 자산 상세 ⋯ · 목록 일괄 "작업 기록" · 이력 줄 · 분기 보호구역 작업 기록 검토 줄
+  { id: 'site-work', group: 'AUDIT', uses: [], pages: [], apis: [/^\/api\/lifecycle\/site-work$/] },
 ] as const satisfies readonly Def[]
 
 export type FeatureId = (typeof FEATURES)[number]['id']

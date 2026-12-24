@@ -133,6 +133,7 @@ const SCREEN: Record<string, Record<string, string>> = {
   SeatProvider: account.seatProvider,
   SeatUnmatchedReason: account.seatReason,
   CarryOutReason: lifecycle.carryReason,
+  SiteWorkKind: lifecycle.siteWorkKind,
   // 핵심 자산 복구 계획(리뷰 R-256) — 복구 계획 수정 창의 선택 칸
   RecoveryTime: lifecycle.recoveryTime,
   RecoveryPoint: lifecycle.recoveryPoint,

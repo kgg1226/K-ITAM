@@ -110,6 +110,7 @@ const TABLE_OWNER: Record<string, string> = {
   // 핵심 자산 복구 계획 · 시험 기록(리뷰 R-256) — 자산 곁의 표
   recoveryPlan: 'lifecycle',
   recoveryTest: 'lifecycle',
+  siteWork: 'lifecycle',
   networkMapVersion: 'asset-map',
   software: 'account',
   licensePlan: 'account',

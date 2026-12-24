@@ -1,7 +1,7 @@
 // 정기 점검 저장 트랜잭션 안에서 부르는 일(04-architecture `checkCounts`).
 // **받은 tx 로만 쓴다** — 이 파일은 prisma 를 부르지 않고, 부르는 service 함수는 `…Tx` 로 끝나며 tx 로만 쓴다(tests/arch/hooks.test.ts).
 import type { CheckCounter, CheckDoneHook, CheckItemLoader, CheckPeopleLoader } from '@/core/slots'
-import { countInternetControlTx, countWirelessTx, countWorkplaceTx, countPublicServersTx, countRecoveryTx, countInstallLocationsTx, listInternetControlItemsTx, listInternetNoDevicePeopleTx, listProtectiveItemsTx, listSecuritySystemItemsTx, updateInspectedTx } from './service'
+import { countInternetControlTx, countWirelessTx, countWorkplaceTx, countPublicServersTx, countRecoveryTx, countInstallLocationsTx, countSiteWorkTx, listInternetControlItemsTx, listInternetNoDevicePeopleTx, listProtectiveItemsTx, listSecuritySystemItemsTx, updateInspectedTx } from './service'
 
 /** 정기 점검 "재해 복구 시험" 완료 때 남길 건수(03-flows 26 · 13-302 · 리뷰 R-256) — 핵심 자산 · 복구 계획 없음 · 시험 기록 없음 · 시험 1년 지남 · 목표 밖 */
 export const drTestCounts: CheckCounter = (tx) => countRecoveryTx(tx)
@@ -38,3 +38,6 @@ export const internetControlItems: CheckItemLoader = (tx) => listInternetControl
 
 /** 정기 점검 "인터넷 접속 통제 확인" 완료 창 "단말 없음 k명" 펼침 목록(13-358 · 리뷰 R-274) — 화면용 */
 export const internetControlPeople: CheckPeopleLoader = (tx) => listInternetNoDevicePeopleTx(tx)
+
+/** 정기 점검 "보호구역 작업 기록 검토" 완료 때 남길 건수(03-flows 26 · 13-324 · 리뷰 R-276) — 그 분기의 작업 기록 · 외부 업체 · 종류별 수. 완료 창 표도 줄의 분기로 미리 그린다 */
+export const siteWorkCounts: CheckCounter = (tx, period) => countSiteWorkTx(tx, period)

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ACTION_FROM } from '@/core/domain/asset/rules'
 import { ko } from './locales/ko'
+import { SITE_WORK_CONTENT_MAX, SITE_WORK_KINDS, SITE_WORK_VENDOR_MAX, siteWorkCounts, siteWorkProblem, vendorSuggestions } from './rules'
 import { isWeakAttr, sameLocationName, weakAttrKeys, weakTitleOf, wirelessCountsOf } from './rules'
 import { ko as lifecycleKo } from './locales/ko'
 import { BULK_STATUS_ACTIONS, DISPOSE_REASON_MAX, actionsFor, assetFilterOf, assetListEmptyText, assetQueryOf, assetSentenceRows, ciaSourceText, dayClass, daysLeftText, daysUntil, disposeMismatch, eolPrefill, isHeld, leaveAssetsOf, topGroups, yearWindow, warrantyTimeline, labeledPoints, classBars, lifeBand, lifeAxis, lifeSpanText, lifeElapsedPct, lifeMarkText, lifeMissingWords, loanDueState, loanProblem, carryProblem, carryInProblem, carryTag, drCounts, isCoreAsset, latestTest, recoveryGoalText, recoveryMinutesOf, recoveryOver, recoveryBackupOver, recoveryPlanProblem, recoveryStale, recoveryTestProblem, recoveryTookText, shiftDayMonths, quarterEndOf, isInspectDue, inspectOverdueDays, type LifeChange, type LifeState } from './rules'
@@ -704,5 +705,48 @@ describe('무선 AP 약한 설정', () => {
     expect(assetFilterOf({ mark: 'internet' }, { ...c, internet: false }).filter.mark).toBeUndefined()
     expect(assetFilterOf({ mark: 'internet' }, { ...c, weak: true, mark: true }).filter.mark).toBeUndefined()
     expect(assetFilterOf({ mark: 'weak' }, { ...c, internet: true }).filter.mark).toBeUndefined()
+  })
+})
+
+describe('서버 · 네트워크 작업 기록(03-flows 45 · 리뷰 R-276)', () => {
+  const ok = { workedOn: '2026-12-20', kind: 'PART', workerType: 'VENDOR', vendor: '  예시 서버 정비  ', approverId: 'p-boss' }
+  it('칸이 다 차면 문제없다 — 업체 이름은 앞뒤 공백을 빼고 본다', () => {
+    expect(siteWorkProblem(ok, '2026-12-24', 'p-me')).toBeNull()
+    expect(siteWorkProblem({ ...ok, workerType: 'PERSON', workerId: 'p-worker', vendor: null }, '2026-12-24', 'p-me')).toBeNull()
+  })
+  it('작업일 — 빈 값 · 없는 날 · 미래는 받지 않는다(오늘은 받는다)', () => {
+    expect(siteWorkProblem({ ...ok, workedOn: '' }, '2026-12-24', null)?.field).toBe('workedOn')
+    expect(siteWorkProblem({ ...ok, workedOn: '2026-02-30' }, '2026-12-24', null)?.field).toBe('workedOn')
+    expect(siteWorkProblem({ ...ok, workedOn: '2026-12-25' }, '2026-12-24', null)?.message).toBe('미래 날짜 불가')
+    expect(siteWorkProblem({ ...ok, workedOn: '2026-12-24' }, '2026-12-24', null)).toBeNull()
+  })
+  it('작업 종류 · 작업자 — 모르는 종류, 비운 임직원, 공백뿐인 업체 이름, 101자 업체 이름은 거절', () => {
+    expect(siteWorkProblem({ ...ok, kind: 'MOVE' }, '2026-12-24', null)?.field).toBe('kind')
+    expect(siteWorkProblem({ ...ok, workerType: 'PERSON', workerId: '' }, '2026-12-24', null)?.field).toBe('worker')
+    expect(siteWorkProblem({ ...ok, vendor: '   ' }, '2026-12-24', null)?.field).toBe('worker')
+    expect(siteWorkProblem({ ...ok, vendor: 'a'.repeat(SITE_WORK_VENDOR_MAX + 1) }, '2026-12-24', null)?.field).toBe('worker')
+    expect(siteWorkProblem({ ...ok, workerType: 'X' }, '2026-12-24', null)?.field).toBe('worker')
+  })
+  it('승인자 — 비우면 거절, 기록하는 본인 · 작업자로 고른 임직원도 거절', () => {
+    expect(siteWorkProblem({ ...ok, approverId: '' }, '2026-12-24', 'p-me')?.field).toBe('approver')
+    expect(siteWorkProblem({ ...ok, approverId: 'p-me' }, '2026-12-24', 'p-me')?.message).toBe('승인자는 기록하는 본인 · 작업자 외의 사람이어야 합니다.')
+    expect(siteWorkProblem({ ...ok, workerType: 'PERSON', workerId: 'p-boss' }, '2026-12-24', 'p-me')?.field).toBe('approver')
+    // 업체 작업이면 작업자 칸의 임직원 id 는 보지 않는다
+    expect(siteWorkProblem({ ...ok, workerId: 'p-boss' }, '2026-12-24', 'p-me')).toBeNull()
+  })
+  it('내용은 200자까지', () => {
+    expect(siteWorkProblem({ ...ok, content: 'a'.repeat(SITE_WORK_CONTENT_MAX) }, '2026-12-24', null)).toBeNull()
+    expect(siteWorkProblem({ ...ok, content: 'a'.repeat(SITE_WORK_CONTENT_MAX + 1) }, '2026-12-24', null)?.field).toBe('content')
+  })
+  it('건수 — 종류별 · 외부 업체 몫, 0건 종류도 칸이 있다', () => {
+    const c = siteWorkCounts([{ kind: 'PART', vendor: true }, { kind: 'PART', vendor: false }, { kind: 'INSPECT', vendor: true }])
+    expect(c.works).toBe(3)
+    expect(c.vendor).toBe(2)
+    expect(c.byKind.PART).toEqual({ count: 2, vendor: 1 })
+    expect(c.byKind.CONFIG).toEqual({ count: 0, vendor: 0 })
+    expect(Object.keys(c.byKind)).toEqual([...SITE_WORK_KINDS])
+  })
+  it('업체 이름 제안 — 공백 정리 · 같은 이름 하나 · 빈 값 뺌 · 가나다순', () => {
+    expect(vendorSuggestions(['나라 정비', ' 가람 시스템 ', null], ['가람 시스템', '', undefined, '나라 정비'])).toEqual(['가람 시스템', '나라 정비'])
   })
 })

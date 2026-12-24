@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { SHARED_HOLDER } from '@/core/domain/asset/rules'
 import { requireCtx } from '@/core/auth/require-ctx'
-import { tabsOf } from '@/core/slots'
+import { tabsOf, vendorNamesOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
 import { ListEmpty } from '@/core/ui/list-empty'
@@ -15,17 +15,18 @@ import { canExport, canSeeField } from '@/core/domain/auth/policy'
 import { personOptionLabel } from '@/core/domain/person-sub'
 import { exportAssetsHref } from '@/core/ui/export-pick'
 import {
-  ASSET_PAGE_SIZE, ASSET_PAGE_SIZES, countAssetsByStatus, getAssetListFigures, getAttrEmptyFilter, listAssetPage, listAssetQueryChoices, countPendingPublicCandidates, type AssetButton,
+  ASSET_PAGE_SIZE, ASSET_PAGE_SIZES, countAssetsByStatus, getAssetListFigures, getAttrEmptyFilter, listAssetPage, listAssetQueryChoices, countPendingPublicCandidates, listSiteWorkVendors, siteWorkOn, type AssetButton,
 } from '../service'
 import { AssetTable } from './asset-table'
 import { AssetInfoCards } from './asset-info-cards'
-import { ASSET_BUTTONS, ASSET_EOL_WINDOWS, ASSET_WINDOWS, LOCATION_NONE, RECOVERY_FILTERS, assetFilterOf, assetListEmptyText, assetQueryOf, assetSentenceRows } from '../rules'
+import { kstToday } from '@/core/domain/day'
+import { ASSET_BUTTONS, ASSET_EOL_WINDOWS, ASSET_WINDOWS, LOCATION_NONE, RECOVERY_FILTERS, vendorSuggestions, assetFilterOf, assetListEmptyText, assetQueryOf, assetSentenceRows } from '../rules'
 import { cloudText, managerText, publicText } from '@/core/locales/ko'
 import { canSeeCloudCheck } from '@/core/app/cloud/read'
 import { ko } from '../locales/ko'
 import { fields } from '../visibility'
 import { assetHref, assetListHref, assetNewHref, cloudCheckHref } from '@/core/ui/links'
-import { listPledgelessIds } from '@/modules/directory/reads'
+import { listAssignablePeople, listPledgelessIds } from '@/modules/directory/reads'
 
 /** 필터 버튼의 값과 순서(03-decisions 13-2) — 주소 풀기와 같은 목록(service) */
 const BUTTONS = ASSET_BUTTONS
@@ -98,6 +99,15 @@ export default async function AssetListPage(props: {
     filter.attrEmpty ? getAttrEmptyFilter(ctx, filter.attrEmpty) : Promise.resolve(null),
   ])
   const { rows, total, range, size } = list
+  // 일괄 작업 기록(03-flows 45 · R-276) — 기능이 켜지고 고를 수 있는 줄이 있을 때만 창의 값을 읽는다. 대상 판정은 줄마다(`siteWork`)
+  const siteWork = siteWorkOn(ctx) && (canRegister || rows.some((r) => r.canAct))
+    ? {
+        people: (await listAssignablePeople(ctx)).map((p) => ({ id: p.id, name: p.name, orgName: p.orgName, title: p.title })),
+        me: ctx.personId,
+        vendors: vendorSuggestions(await vendorNamesOf(ctx), await listSiteWorkVendors(ctx)),
+        today: kstToday(),
+      }
+    : null
   // 거르기 조건 — 바뀌면 고른 행이 풀린다(표의 열쇠). 쪽 · 쪽 크기는 여기 없다 — 넘겨도 고른 행이 남는다(13-13)
   const keep = {
     classId: classIds, holderId: holderIds, orgId: orgIds, warranty: q.warranty, eol: q.eol,
@@ -297,6 +307,7 @@ export default async function AssetListPage(props: {
         rows={rows} locale={locale}
         people={seeHolder ? people.map((p) => ({ id: p.id, name: p.name, orgName: p.orgName, title: p.title, noPledge: noPledge.has(p.id) })) : null}
         canExport={canExport(ctx)}
+        siteWork={siteWork}
         empty={
           <ListEmpty
             className="assets__empty" filtered={filtered} empty={emptyText} filteredText={emptyText}

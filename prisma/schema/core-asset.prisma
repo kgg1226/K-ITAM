@@ -74,6 +74,7 @@ model Asset {
   domainCheck      DomainCheck?
   recoveryPlan     RecoveryPlan?
   recoveryTests    RecoveryTest[]
+  siteWorks        SiteWork[]
   publicCandidates PublicCandidate[]
   attachments      Attachment[]
   // 계약 대상. 자산을 지울 때 계약이 걸려 있으면 DB 가 막는다.
@@ -457,4 +458,39 @@ model InstallLocation {
   createdAt     DateTime @default(now()) @map("created_at")
 
   @@map("install_location")
+}
+
+/// 서버 · 네트워크 작업 기록(02-data-model `site_work`, 03-flows 45, 03-decisions 13-324 · 리뷰 R-276). 고치거나 지우지 않는다
+model SiteWork {
+  id         String       @id @default(uuid()) @db.Uuid
+  assetId    String       @map("asset_id") @db.Uuid
+  workedOn   DateTime     @map("worked_on") @db.Date
+  kind       SiteWorkKind
+  /// 작업한 임직원 — vendor 와 둘 중 정확히 하나(DB 검사 제약 site_work_worker)
+  workerId   String?      @map("worker_id") @db.Uuid
+  /// 작업한 외부 업체 이름 100자 — 적은 글자 그대로
+  vendor     String?
+  approverId String       @map("approver_id") @db.Uuid
+  /// 내용 200자
+  content    String?
+  /// 일괄 기록 묶음 — 목록에서 여러 대를 한 번에 기록하면 같은 값
+  batchId    String?      @map("batch_id") @db.Uuid
+  createdBy  String       @map("created_by")
+  createdAt  DateTime     @default(now()) @map("created_at")
+
+  asset    Asset   @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  worker   Person? @relation("SiteWorkWorker", fields: [workerId], references: [id], onDelete: Restrict)
+  approver Person  @relation("SiteWorkApprover", fields: [approverId], references: [id], onDelete: Restrict)
+
+  @@index([assetId, workedOn])
+  @@index([workedOn])
+  @@map("site_work")
+}
+
+enum SiteWorkKind {
+  INSPECT
+  PART
+  CONFIG
+  INSTALL
+  OTHER
 }

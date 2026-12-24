@@ -45,6 +45,7 @@ import {
   RECOVERY_STALE_DAYS, drCounts, isCoreAsset, latestTest, recoveryGoalText, recoveryMinutesOf, recoveryOver, recoveryPlanProblem, recoveryStale, recoveryBackupOver,
   recoveryTestProblem, recoveryTookText, LOCATION_NONE, type MarkFilter, type RecoveryFilter, type RecoveryPoint, type RecoveryTime,
   EQUIP_KIND_KEY, INSPECT_CYCLE_KEY, LAST_INSPECTED_KEY, isInspectDue, inspectOverdueDays,
+  SITE_WORK_MAX_ASSETS, siteWorkCounts, siteWorkProblem, vendorSuggestions, type SiteWorkCounts, type SiteWorkInput, type SiteWorkKind,
   WIFI_ENCRYPTION_KEY, weakAttrKeys, weakTitleOf, wirelessCountsOf,
 } from './rules'
 import { pageRange, sizeParam } from '@/core/domain/page-range'
@@ -59,6 +60,7 @@ import { saveDomainAutoIn } from '@/core/app/domain-check/auto'
 import { DOMAIN_AUTO_FIELD, DOMAIN_EVENT } from '@/core/domain/domain-check'
 import { common, domainCheckText, publicText } from '@/core/locales/ko'
 import { isFeatureOn } from '@/core/domain/features'
+import { periodDeadline, periodStartDay } from '@/core/domain/periodic-check'
 import { internetControlBasis, isInternetControlActive } from '@/core/app/settings/internet-control'
 import { listUnmaskedExporterPersonIds } from '@/core/app/access/exporters'
 import { latestIssueAssetIds } from '@/core/app/record/check-items'
@@ -389,6 +391,8 @@ async function toRows(ctx: Ctx, rows: RowSource[]): Promise<AssetRowDto[]> {
   const apClasses = wirelessOn(ctx) && canSeeField(ctx, fields.attrs) ? new Set(await wirelessClassIds()) : new Set<string>()
   // 인터넷 통제 태그(03-flows 26 · R-274) — 기능이 켜졌고 그 행의 사용자가 보일 때만(태그가 대상자임을 드러낸다)
   const internet = await internetMarksOf(ctx)
+  // 작업 기록 대상(03-flows 45 · R-276) — 일괄 작업 줄 "작업 기록" 활성 판정. 기능이 꺼졌으면 비어 있다
+  const siteIds = await siteWorkIdsOf(ctx, rows)
   return rows.map((r) => {
     const warrantyUntil = dayOf(r.warrantyUntil)
     const holder = holderOf(ctx, r)
@@ -421,6 +425,7 @@ async function toRows(ctx: Ctx, rows: RowSource[]): Promise<AssetRowDto[]> {
       warrantyDays: daysUntil(warrantyUntil),
       // 동작 api(`runAction`)가 받는 사람과 같은 판정 — `asset` 수정 또는 그 자산의 관리 책임자(07-permissions)
       canAct: canWriteAsset(ctx, { managerId: r.managerId }),
+      ...(siteIds.has(r.id) ? { siteWork: true as const } : {}),
     }
   })
 }
@@ -738,7 +743,11 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
       }
     : null
   // 반출 이력 줄의 승인자 이름(screens "반출 · 수리 맡김 · 승인 이름 · 반입 예정 날짜") — 관리 책임자처럼 공개 범위 밖이다
-  const approverNames = await listPersonNames(ctx, r.events.filter((e) => e.type === 'CARRY_OUT').map((e) => carryOutOf(e.after).approverId).filter((v): v is string => Boolean(v)))
+  const approverNames = await listPersonNames(ctx, [
+    ...r.events.filter((e) => e.type === 'CARRY_OUT').map((e) => carryOutOf(e.after).approverId),
+    // 작업 기록 줄의 승인자 · 작업자 이름(03-flows 45 "표시")
+    ...r.events.filter((e) => e.type === 'SITE_WORK').flatMap((e) => [objOf(e.after).approverId, objOf(e.after).workerId]),
+  ].filter((v): v is string => typeof v === 'string' && v !== ''))
 
   return {
     id: r.id, version: r.version, assetNo: r.assetNo,
@@ -809,6 +818,7 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
         ...(e.type === 'CARRY_EXTEND' ? { carryExtend: dueExtendOf(e.before, e.after, e.note, 'carryInDueAt') } : {}),
         ...(e.type === 'CARRY_OUT' ? { carryOut: carryOutLine(e.after, approverNames) } : {}),
         ...(e.type === 'CARRY_IN' ? { carryIn: { inAt: dayOfJson(objOf(e.after).carryInAt) } } : {}),
+        ...(e.type === 'SITE_WORK' ? { siteWork: siteWorkLine(e.after, approverNames) } : {}),
         ...(e.type === 'ENDPOINT_SYNC' ? { endpointSync: endpointSyncOf(e.before, e.after) } : {}),
       }
     }),
@@ -822,6 +832,24 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
     recovery: recoveryOn(ctx) && isCoreAsset(r) ? await recoveryOf({ id: r.id, manager: r.manager, attrs: r.attrs }, write, kstToday()) : null,
     // 외부 공개 근거 줄(03-flows 42 · R-271) — 기능이 켜졌을 때만. 폐기 자산은 판정에서 빠진다
     publicMark: publicOn(ctx) && r.opStatus !== 'DISPOSED' ? markDtoOf((await publicMarksIn()).get(r.id)) : null,
+    // 작업 기록(03-flows 45 · R-276) — ⋯ 항목. 고칠 수 있는 사람 · 서버 · 네트워크 자산 · 기능 켜짐
+    siteWork: write && (await isSiteWorkAsset(ctx, r)),
+  }
+}
+
+/** 작업 기록 이력 한 줄(03-flows 45 "표시") — 종류 · 작업자 구분 · 승인 이름. 업체 이름 · 작업자 이름 · 내용은 title */
+function siteWorkLine(after: unknown, names: Map<string, string>): NonNullable<AssetEventDto['siteWork']> {
+  const a = objOf(after)
+  const str = (v: unknown) => (typeof v === 'string' && v !== '' ? v : null)
+  const workerId = str(a.workerId)
+  const vendor = str(a.vendorName)
+  const approverId = str(a.approverId)
+  const who = workerId ? (names.get(workerId) ?? null) : vendor
+  return {
+    kind: str(a.kind) ?? 'OTHER',
+    worker: workerId ? 'PERSON' : 'VENDOR',
+    approver: approverId ? (names.get(approverId) ?? null) : null,
+    title: [who, str(a.content)].filter(Boolean).join(' · '),
   }
 }
 
@@ -2751,4 +2779,124 @@ export async function getInternetControlSummary(ctx: Ctx): Promise<{ basis: { ke
   const count = async (ids: string[]) => ({ people: ids.length, devices: (await internetDevicesTx(db, ids)).length })
   const [keyRoles, exporters] = await Promise.all([count(keyIds), count(expIds)])
   return { basis, keyRoles, exporters }
+}
+
+// ── 서버 · 네트워크 작업 기록(03-flows 45 · 26 "보호구역 작업 기록 검토 줄", 03-decisions 13-324 · 리뷰 R-276) ──
+// 대상 = 속성 `rack`(랙 위치, 템플릿 "서버 · 네트워크")을 가진 분류(물려받음 포함)의 폐기하지 않은 자산.
+
+/** 속성 열쇠 — 템플릿 "서버 · 네트워크"(03-flows 23)에만 있는 칸 */
+export const RACK_KEY = 'rack'
+
+export const siteWorkOn = (ctx: Ctx) => isFeatureOn(ctx.features, 'site-work')
+
+/** 서버 · 네트워크 분류 id — 물려받은 분류까지. **받은 `db` 로만 읽는다** */
+async function siteWorkClassIds(db: Pick<Prisma.TransactionClient, 'classification' | 'attrDef'> = prisma): Promise<string[]> {
+  return listClassIdsWithAttrIn(RACK_KEY, db)
+}
+
+/** 서버 · 네트워크 분류 수(04-architecture `checkTargets`) — 0 이면 정기 점검 "대상 없음"(03-flows 26) */
+export async function countSiteWorkClasses(): Promise<number> {
+  return (await siteWorkClassIds()).length
+}
+
+/** 이 자산에 작업 기록을 남길 수 있는가 — 기능 · 서버 · 네트워크 분류 · 폐기 아님(03-flows 45 "대상"). 권한은 부르는 쪽이 본다 */
+async function isSiteWorkAsset(ctx: Ctx, a: { classId: string | null; opStatus: string }): Promise<boolean> {
+  if (!siteWorkOn(ctx) || !a.classId || a.opStatus === 'DISPOSED') return false
+  return (await siteWorkClassIds()).includes(a.classId)
+}
+
+/** 목록 줄 가운데 작업 기록 대상 자산 id — 일괄 작업 줄 "작업 기록" 의 활성 판정(03-flows 45 "기록") */
+async function siteWorkIdsOf(ctx: Ctx, rows: readonly { id: string; classId: string | null; opStatus: string }[]): Promise<Set<string>> {
+  if (!siteWorkOn(ctx) || rows.length === 0) return new Set()
+  const classes = new Set(await siteWorkClassIds())
+  return new Set(rows.filter((r) => r.classId && classes.has(r.classId) && r.opStatus !== 'DISPOSED').map((r) => r.id))
+}
+
+/**
+ * 작업 기록 창의 업체 이름 제안 중 lifecycle 몫 — 지난 작업 기록의 업체 이름(03-flows 45 "작업자"). 계약 업체 이름은 core 의
+ * `vendorNamesOf`(cost 가 건다)로 화면이 따로 받아 합친다
+ */
+export async function listSiteWorkVendors(ctx: Ctx): Promise<string[]> {
+  // 기록 창을 여는 사람(자산 조회 이상)에게만 — 업체 이름도 자산 이력의 일부다
+  if (!canReadAsset(ctx)) throw new Forbidden()
+  if (!siteWorkOn(ctx)) return []
+  const rows = await prisma.siteWork.findMany({ where: { vendor: { not: null } }, distinct: ['vendor'], select: { vendor: true }, take: 500 })
+  return vendorSuggestions(rows.map((r) => r.vendor))
+}
+
+/**
+ * 작업 기록(03-flows 45) — 자산 상세 ⋯ 와 목록 일괄이 같은 함수를 부른다. 자산마다 `site_work` 한 줄 + 같은 트랜잭션에 `asset_event` `SITE_WORK`
+ * 와 `change_log` `SITE_WORK`. 한 대라도 거절되면 아무것도 남기지 않는다(한 트랜잭션). 권한은 자산마다 수정(관리 책임자 포함, 절대 규칙 7).
+ * 승인자 · 작업자(임직원)는 재직 · 휴직자, 승인자는 본인 · 작업자 외(service 가 다시 본다 — 화면의 비활성은 인가가 아니다).
+ */
+export async function recordSiteWork(ctx: Ctx, input: SiteWorkInput & { ids: string[] }, now: Date = new Date()): Promise<{ count: number }> {
+  if (!siteWorkOn(ctx)) throw new NotFound()
+  const ids = [...new Set(input.ids ?? [])]
+  if (ids.length === 0) throw new Invalid(ko.siteWork.notTarget)
+  if (ids.length > SITE_WORK_MAX_ASSETS) throw new Invalid(ko.siteWork.tooMany(SITE_WORK_MAX_ASSETS))
+  const targets = await Promise.all(ids.map((id) => requireWriteOf(ctx, id)))
+  const bad = siteWorkProblem(input, kstToday(now), ctx.personId)
+  if (bad) throw new Invalid(bad.message)
+  const approver = await getAssignTarget(ctx, input.approverId)
+  if (approver.status === 'LEFT') throw new Invalid(ko.siteWork.personLeft)
+  const person = input.workerType === 'PERSON'
+  if (person) {
+    const worker = await getAssignTarget(ctx, input.workerId!)
+    if (worker.status === 'LEFT') throw new Invalid(ko.siteWork.personLeft)
+  }
+  const kind = input.kind as SiteWorkKind
+  const data = {
+    workedOn: input.workedOn, kind,
+    workerId: person ? input.workerId! : null,
+    vendorName: person ? null : (input.vendor ?? '').trim(),
+    approverId: input.approverId,
+    content: (input.content ?? '').trim() || null,
+  }
+  const batchId = ids.length > 1 ? crypto.randomUUID() : null
+  const managed = targets.filter((t) => asManager(ctx, t))
+  await prisma.$transaction(async (tx) => {
+    // 대상은 같은 트랜잭션에서 다시 본다 — 분류 · 폐기가 그 사이 바뀌었으면 거절
+    const classes = new Set(await siteWorkClassIds(tx))
+    const rows = await tx.asset.findMany({ where: { id: { in: ids } }, select: { id: true, assetNo: true, name: true, classId: true, opStatus: true } })
+    if (rows.length !== ids.length || rows.some((r) => !r.classId || !classes.has(r.classId) || r.opStatus === 'DISPOSED')) {
+      throw new Invalid(ko.siteWork.notTarget)
+    }
+    const events = reposIn(tx).event
+    for (const r of rows.sort((a, b) => a.assetNo.localeCompare(b.assetNo))) {
+      const byManager = managed.some((m) => m.id === r.id)
+      const row = await tx.siteWork.create({
+        data: {
+          assetId: r.id, workedOn: dayToDate(data.workedOn), kind, workerId: data.workerId, vendor: data.vendorName,
+          approverId: data.approverId, content: data.content, batchId, createdBy: ctx.userId,
+        },
+        select: { id: true },
+      })
+      await events.append({
+        assetId: r.id, type: 'SITE_WORK', before: null,
+        after: { ...data, ...(batchId ? { batchId } : {}), ...markOf(byManager, PATH_DETAIL) },
+        actorId: ctx.userId, source: 'ui', note: data.content,
+      })
+      await writeChangeLog(tx, ctx, {
+        entity: 'site_work', entityId: row.id, type: 'SITE_WORK', label: `${r.assetNo} ${r.name}`, action: 'CREATE',
+        after: { ...data, ...(batchId ? { batchId } : {}) },
+      })
+    }
+  })
+  for (const t of managed) {
+    await reportManagerAction(ctx, { id: t.id, label: labelOf(t), href: `/assets/${t.id}` }, ko.siteWork.menu, PATH_DETAIL)
+  }
+  return { count: ids.length }
+}
+
+/**
+ * 정기 점검 "보호구역 작업 기록 검토" 완료 창 표 · 완료 때 남길 건수(03-flows 26, 04-architecture `checkCounts`) — 작업일이 그 분기 안인 줄.
+ * **받은 `tx` 로만 읽는다**
+ */
+export async function countSiteWorkTx(tx: Prisma.TransactionClient, period: string): Promise<SiteWorkCounts> {
+  const from = periodStartDay('QUARTERLY', period)
+  const to = periodDeadline('QUARTERLY', period)
+  const rows = await tx.siteWork.findMany({
+    where: { workedOn: { gte: dayToDate(from), lte: dayToDate(to) } }, select: { kind: true, vendor: true },
+  })
+  return siteWorkCounts(rows.map((r) => ({ kind: r.kind, vendor: r.vendor !== null })))
 }

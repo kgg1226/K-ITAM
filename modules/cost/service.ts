@@ -457,6 +457,16 @@ export async function countLiveSecurityContracts(): Promise<number> {
   return prisma.contract.count({ where: { cycle: { not: 'ONETIME' }, terminatedAt: null, archivedAt: null, renewals: { none: {} } } })
 }
 
+/**
+ * 업체 이름 제안(04-architecture `vendorNames`, 03-flows 45 · 리뷰 R-276) — 계약에 등록된 업체 이름(중복 없이, 가나다순). 계약을 볼 수 없는 사람
+ * (`cost` 조회 없음)에게는 빈 목록 — 업체 이름은 계약 화면에서만 보이는 값이다
+ */
+export async function listVendorNames(ctx: Ctx): Promise<string[]> {
+  if (!canSeeCost(ctx)) return []
+  const rows = await prisma.contract.findMany({ where: { vendor: { not: '' } }, distinct: ['vendor'], select: { vendor: true }, take: 500 })
+  return [...new Set(rows.map((r) => (r.vendor ?? '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko'))
+}
+
 // ── 갱신 사슬(03-decisions 13-166, 리뷰 R-72) ─────────────────────
 
 const TARGET_REF = { select: { assetId: true, softwareId: true, planId: true } } as const

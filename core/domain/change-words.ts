@@ -79,6 +79,7 @@ export const CHANGE_TYPE_WORDS: Readonly<Record<string, ChangeWork>> = {
   CONTRACT_ARCHIVE: '수정',
   CONTRACT_DELETE: '삭제',
   CONTRACT_SECURITY: '생성',
+  SITE_WORK: '생성',
   EXPORT_CREATE: '생성',
   EXPORT_GENERATED: '시스템',
   HW_SUPPORT_CREATE: '생성',
@@ -189,6 +190,7 @@ export const CHANGE_TYPE_DETAILS: Readonly<Record<string, string>> = {
   PERSON_PLEDGE: '보안 서약',
   SW_REVIEW: '보안 검토',
   CONTRACT_SECURITY: '보안 조항',
+  SITE_WORK: '작업 기록',
   TRAINING_IMPORT: '교육 이수 가져오기',
   TRAINING_SYNC: '교육 이수 자동 수집',
   PLEDGE_SYNC: '보안 서약 자동 수집',
@@ -231,6 +233,8 @@ export const ASSET_EVENT_WORKS: Readonly<Record<string, { work: ChangeWork; deta
   // 핵심 자산 복구 계획(03-flows 40, 03-decisions 13-302 · 리뷰 R-256)
   RECOVERY_PLAN: { work: '수정', detail: '복구 계획 변경' },
   RECOVERY_TEST: { work: '수정', detail: '복구 시험 기록' },
+  // 서버 · 네트워크 작업 기록(03-flows 45, 03-decisions 13-324 · 리뷰 R-276)
+  SITE_WORK: { work: '수정', detail: '작업 기록' },
   // PC 보안 상태 수집(03-flows 6, 03-decisions 13-278)
   ENDPOINT_SYNC: { work: '수정', detail: '보안 상태 수집' },
   // 도메인 · 인증서 만료일 자동 확인(03-flows 33 · 리뷰 R-237) — 수행자는 "자동 확인"
@@ -258,6 +262,7 @@ export const CHANGE_ENTITY_WORDS: Readonly<Record<string, string>> = {
   change_log: '변경 이력',
   classification: '분류',
   contract: '계약',
+  site_work: '작업 기록',
   deploy: '배포',
   cost_accrual: '월간 비용',
   export_snapshot: '월간 내보내기',
@@ -347,6 +352,11 @@ export const CHANGE_FIELD_WORDS: Readonly<Record<string, string>> = {
   carryOutReason: '반출 사유',
   changes: '변경 이력 필터',
   checkedOn: '확인일',
+  content: '내용',
+  approverId: '승인자',
+  vendorName: '외부 업체',
+  workedOn: '작업일',
+  workerId: '작업자',
   children: '하위 분류',
   ciaA: '가용성 점수',
   ciaC: '기밀성 점수',
@@ -578,6 +588,8 @@ export const CHANGE_ENUM_AXES: Readonly<Record<string, string>> = {
   'software.result': 'SoftwareReviewResult',
   // 보안 조항 확인 기록(CONTRACT_SECURITY)의 결과(리뷰 R-275)
   'contract.result': 'ContractSecurityResult',
+  // 서버 · 네트워크 작업 기록(SITE_WORK)의 작업 종류(리뷰 R-276)
+  'site_work.kind': 'SiteWorkKind',
   'software_account.status': 'AccountStatus',
   'user.role': 'Role',
 }
@@ -605,7 +617,7 @@ export const CHANGE_ENUM_WORDS: Readonly<Record<string, Readonly<Record<string, 
     NETWORK_MAP_REVIEW: '구성도 현행화', REMOVABLE_MEDIA_REVIEW: '보조저장매체 실태 점검',
     CARRY_REVIEW: '반출입 이력 점검',
     ACCOUNT_REVIEW: '계정 검토', OPS_ACCESS_REVIEW: '운영 권한 목록 확인', TRAINING_REVIEW: '교육 이수 확인',
-    SOFTWARE_REVIEW: '도입 소프트웨어 재검토', SERVER_OS_UPDATE: '서버 OS 업데이트', KEY_ROLE_REVIEW: '주요 직무자 재검토', DR_TEST: '재해 복구 시험', PUBLIC_SERVER_REVIEW: '공개 서버 점검', SECURITY_SYSTEM_REVIEW: '보안시스템 정책 검토', INSTALL_LOCATION_REVIEW: '설치 위치 현행화', PROTECTIVE_EQUIPMENT_REVIEW: '보호설비 점검', SEGREGATION_REVIEW: '직무 분리 보완 검토', WIRELESS_REVIEW: '비인가 무선 점검', WORKPLACE_REVIEW: '업무환경 보안 점검', INTERNET_CONTROL_REVIEW: '인터넷 접속 통제 확인', VENDOR_SECURITY_REVIEW: '외부자 보안 이행 점검',
+    SOFTWARE_REVIEW: '도입 소프트웨어 재검토', SERVER_OS_UPDATE: '서버 OS 업데이트', KEY_ROLE_REVIEW: '주요 직무자 재검토', DR_TEST: '재해 복구 시험', PUBLIC_SERVER_REVIEW: '공개 서버 점검', SECURITY_SYSTEM_REVIEW: '보안시스템 정책 검토', INSTALL_LOCATION_REVIEW: '설치 위치 현행화', PROTECTIVE_EQUIPMENT_REVIEW: '보호설비 점검', SEGREGATION_REVIEW: '직무 분리 보완 검토', WIRELESS_REVIEW: '비인가 무선 점검', WORKPLACE_REVIEW: '업무환경 보안 점검', INTERNET_CONTROL_REVIEW: '인터넷 접속 통제 확인', VENDOR_SECURITY_REVIEW: '외부자 보안 이행 점검', SITE_WORK_REVIEW: '보호구역 작업 기록 검토',
   },
   MediaReviewCycle: { QUARTER: '분기', HALF: '반기', YEAR: '연 1회' },
   PersonStatus: { ACTIVE: '재직', ON_LEAVE: '휴직', LEFT: '퇴사' },
@@ -613,6 +625,7 @@ export const CHANGE_ENUM_WORDS: Readonly<Record<string, Readonly<Record<string, 
   SoftwareType: { SAAS: 'SaaS', INTERNAL: '내부 시스템', PACKAGE: '패키지' },
   SoftwareReviewResult: { APPROVED: '승인', CONDITIONAL: '조건부', ON_HOLD: '보류' },
   ContractSecurityResult: { INCLUDED: '포함', GENERAL: '일반 조항만', NONE: '없음', NOT_NEEDED: '해당 없음' },
+  SiteWorkKind: { INSPECT: '점검', PART: '부품 교체', CONFIG: '설정 변경', INSTALL: '설치', OTHER: '기타' },
   AccountStatus: { ACTIVE: '활성', SUSPENDED: '비활성', RELEASED: '해제됨' },
   Role: { SUPERADMIN: '최고 관리자', USER: '일반 사용자' },
 }

@@ -69,6 +69,8 @@ export type PeriodicCheckRowDto = {
   internetLine: (CheckCounts['INTERNET_CONTROL_REVIEW'] & { missing: CheckPerson[] }) | null
   /** 외부자 보안 이행 점검(03-flows 26 · 13-323 · R-275) 미완료 줄만 — 완료 창 자동 줄 · 결과별 표. 완료 때 남길 건수와 같은 함수로 미리 센다 */
   vendorTable: CheckCounts['VENDOR_SECURITY_REVIEW'] | null
+  /** 보호구역 작업 기록 검토(03-flows 26 · 13-324 · R-276) 미완료 줄만 — 완료 창 자동 줄 · 종류별 표. 줄의 분기로, 완료 때 남길 건수와 같은 함수로 미리 센다 */
+  siteWorkTable: CheckCounts['SITE_WORK_REVIEW'] | null
   /**
    * 직무 분리 보완 검토 줄(13-318 · 리뷰 R-270)의 미완료 줄만 — 완료 창의 값 줄 · 표 · 검토자 선택 칸. 다른 업무 · 완료 줄은 null.
    * `actors` 는 처리자 열의 이름(최고 관리자가 둘 이상일 때만 그린다), `reviewer` 는 미리 선택할 사람, `me` 는 고를 수 없는 본인(person.id)
@@ -191,6 +193,19 @@ function countsOf(task: CheckTask, v: unknown): CheckCounts[CountedCheck] | null
     const [contracts, onetime, included, general, notNeeded, none, unrecorded, stale] = v as number[]
     return { contracts: contracts!, onetime: onetime!, included: included!, general: general!, notNeeded: notNeeded!, none: none!, unrecorded: unrecorded!, stale: stale! }
   }
+  if (task === 'SITE_WORK_REVIEW') {
+    const works = n('works'); const vendor = n('vendor')
+    const by = typeof o.byKind === 'object' && o.byKind !== null ? o.byKind as Record<string, unknown> : null
+    if (works === null || vendor === null || !by) return null
+    const kinds = ['INSPECT', 'PART', 'CONFIG', 'INSTALL', 'OTHER'] as const
+    const byKind = {} as CheckCounts['SITE_WORK_REVIEW']['byKind']
+    for (const k of kinds) {
+      const c = by[k] as Record<string, unknown> | undefined
+      if (!c || typeof c.count !== 'number' || typeof c.vendor !== 'number') return null
+      byKind[k] = { count: c.count, vendor: c.vendor }
+    }
+    return { works, vendor, byKind }
+  }
   if (task === 'WORKPLACE_REVIEW') {
     const v = [n('devices'), n('pcs'), n('printers'), n('others')]
     if (v.some((x) => x === null)) return null
@@ -299,23 +314,23 @@ export async function listPeriodicChecks(ctx: Ctx, now: Date = new Date()): Prom
   const publicTable = tasks.includes('PUBLIC_SERVER_REVIEW') ? await publicServerTable() : null
   const itemRows = await itemsOfTasks(tasks, none, today)
   const locationTable = tasks.includes('INSTALL_LOCATION_REVIEW') && !(none as Set<string>).has('INSTALL_LOCATION_REVIEW')
-    ? countsOf('INSTALL_LOCATION_REVIEW', await runCheckCounts('INSTALL_LOCATION_REVIEW', prisma as unknown as Prisma.TransactionClient)) as CheckCounts['INSTALL_LOCATION_REVIEW'] | null
+    ? countsOf('INSTALL_LOCATION_REVIEW', await runCheckCounts('INSTALL_LOCATION_REVIEW', prisma as unknown as Prisma.TransactionClient, '')) as CheckCounts['INSTALL_LOCATION_REVIEW'] | null
     : null
   const wirelessTable = tasks.includes('WIRELESS_REVIEW') && !(none as Set<string>).has('WIRELESS_REVIEW')
-    ? countsOf('WIRELESS_REVIEW', await runCheckCounts('WIRELESS_REVIEW', prisma as unknown as Prisma.TransactionClient)) as CheckCounts['WIRELESS_REVIEW'] | null
+    ? countsOf('WIRELESS_REVIEW', await runCheckCounts('WIRELESS_REVIEW', prisma as unknown as Prisma.TransactionClient, '')) as CheckCounts['WIRELESS_REVIEW'] | null
     : null
   const workplaceTable = tasks.includes('WORKPLACE_REVIEW')
-    ? countsOf('WORKPLACE_REVIEW', await runCheckCounts('WORKPLACE_REVIEW', prisma as unknown as Prisma.TransactionClient)) as CheckCounts['WORKPLACE_REVIEW'] | null
+    ? countsOf('WORKPLACE_REVIEW', await runCheckCounts('WORKPLACE_REVIEW', prisma as unknown as Prisma.TransactionClient, '')) as CheckCounts['WORKPLACE_REVIEW'] | null
     : null
   const internetCounts = tasks.includes('INTERNET_CONTROL_REVIEW') && !(none as Set<string>).has('INTERNET_CONTROL_REVIEW')
-    ? countsOf('INTERNET_CONTROL_REVIEW', await runCheckCounts('INTERNET_CONTROL_REVIEW', prisma as unknown as Prisma.TransactionClient)) as CheckCounts['INTERNET_CONTROL_REVIEW'] | null
+    ? countsOf('INTERNET_CONTROL_REVIEW', await runCheckCounts('INTERNET_CONTROL_REVIEW', prisma as unknown as Prisma.TransactionClient, '')) as CheckCounts['INTERNET_CONTROL_REVIEW'] | null
     : null
   // 단말 없는 대상자 펼침 목록(13-358) — 0명이면 읽지 않는다
   const internetLine = internetCounts
     ? { ...internetCounts, missing: internetCounts.noDevice > 0 ? await checkPeopleOf('INTERNET_CONTROL_REVIEW', prisma as unknown as Prisma.TransactionClient) : [] }
     : null
   const vendorTable = tasks.includes('VENDOR_SECURITY_REVIEW') && !(none as Set<string>).has('VENDOR_SECURITY_REVIEW')
-    ? countsOf('VENDOR_SECURITY_REVIEW', await runCheckCounts('VENDOR_SECURITY_REVIEW', prisma as unknown as Prisma.TransactionClient)) as CheckCounts['VENDOR_SECURITY_REVIEW'] | null
+    ? countsOf('VENDOR_SECURITY_REVIEW', await runCheckCounts('VENDOR_SECURITY_REVIEW', prisma as unknown as Prisma.TransactionClient, '')) as CheckCounts['VENDOR_SECURITY_REVIEW'] | null
     : null
   const noTarget: PeriodicChecksDto['noTarget'] = []
   const rows = tasks.flatMap((task): PeriodicCheckRowDto[] => {
@@ -353,11 +368,18 @@ export async function listPeriodicChecks(ctx: Ctx, now: Date = new Date()): Prom
       workplaceTable: task === 'WORKPLACE_REVIEW' && !hit ? workplaceTable : null,
       internetLine: task === 'INTERNET_CONTROL_REVIEW' && !hit ? internetLine : null,
       vendorTable: task === 'VENDOR_SECURITY_REVIEW' && !hit ? vendorTable : null,
+      siteWorkTable: null,
       segregation: null,
     }]
   })
   // 직무 분리 보완 검토(13-318) — 미완료 줄만 그 반기를 센다
   for (const r of rows) if (r.task === 'SEGREGATION_REVIEW' && !r.done) r.segregation = await segregationTableOf(ctx, r.period)
+  // 보호구역 작업 기록 검토(13-324 ②) — 미완료 줄만 그 분기를 센다
+  for (const r of rows) {
+    if (r.task === 'SITE_WORK_REVIEW' && !r.done) {
+      r.siteWorkTable = countsOf('SITE_WORK_REVIEW', await runCheckCounts('SITE_WORK_REVIEW', prisma as unknown as Prisma.TransactionClient, r.period)) as CheckCounts['SITE_WORK_REVIEW'] | null
+    }
+  }
   return { rows, noTarget }
 }
 
@@ -422,7 +444,7 @@ export async function createPeriodicCheck(
         if (!pick || pick.id === ctx.personId) throw new Invalid(common.checks.segregation.reviewerBad)
         reviewer = { id: pick.id, name: pick.name }
       }
-      const counts = segregation ? await segregationCountsIn(tx, target.period) : await runCheckCounts(task, tx)
+      const counts = segregation ? await segregationCountsIn(tx, target.period) : await runCheckCounts(task, tx, target.period)
       // 대상 자산 줄을 같은 트랜잭션에서 다시 읽어 화면이 보낸 줄과 맞춘다 — 더해지거나 빠졌으면 거절(03-flows 26 "보안시스템 정책 검토 줄")
       const want = itemized ? await checkItemsOf(task, tx, today) : null
       // 주기가 돌아온 설비가 0대면 기록할 것이 없다(13-317 ③ — 화면에도 버튼이 없다)
@@ -483,7 +505,7 @@ export async function completeCheckByImportIn(
   const period = currentPeriod(checkCycleOf(task, await mediaCycle(tx)), kstToday(now))
   const done = await tx.periodicCheck.findUnique({ where: { task_period: { task, period } }, select: { id: true } })
   if (done) return false
-  const counts = await runCheckCounts(task, tx)
+  const counts = await runCheckCounts(task, tx, period)
   const row = await tx.periodicCheck.create({
     data: { task, period, result: 'OK', memo: null, checkedBy: ctx.userId, checkedAt: now, ...(counts ? { counts } : {}) },
   })

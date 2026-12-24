@@ -16,8 +16,9 @@ import { PageHead } from '@/core/ui/page-head'
 import { StatusFilter } from '@/core/ui/status-filter'
 import { appendKeep, filterSentence, pickMany, type QueryValue } from '@/core/domain/multi-filter'
 import { changeTarget } from '@/core/domain/change-target'
+import { periodDeadline, periodLabel, periodStartDay } from '@/core/domain/periodic-check'
 import {
-  CHANGE_ENTITY_WORDS, changeEntityChoices, changeEntityWord, changeTypeDetail, changeTypeWord,
+  CHANGE_ENUM_WORDS, CHANGE_ENTITY_WORDS, changeEntityChoices, changeEntityWord, changeTypeDetail, changeTypeWord,
 } from '@/core/domain/change-words'
 import { WorkLegend, WorkTag } from '@/core/ui/work-tag'
 import { FilterBar } from '@/core/ui/filter-bar'
@@ -38,6 +39,23 @@ import { WorkCondition } from '@/core/ui/work-condition'
 // tests/arch/change-words.test.ts). 대상 종류 버튼은 그 표의 종류 중 지금 기간으로 기록이 있는 것만 · 많은 순(리뷰 59,
 // `changeEntityChoices`). 고를 수 있는 값은 표의 종류 전부다 — 고른 종류는 0건이어도 버튼이 남는다.
 const ENTITY_KINDS = Object.keys(CHANGE_ENTITY_WORDS)
+
+const SITE_KINDS = Object.keys(CHANGE_ENUM_WORDS.SiteWorkKind ?? {})
+
+/** 주소의 작업 기록 조건(`siteKind` · `quarter`) — 모르는 값은 무시한다. 둘 다 없으면 null */
+function siteConditionOf(kind: string | undefined, quarter: string | undefined) {
+  const k = kind && SITE_KINDS.includes(kind) ? kind : undefined
+  const qtr = quarter && /^\d{4}-Q[1-4]$/.test(quarter) ? quarter : undefined
+  if (!k && !qtr) return null
+  return {
+    filter: { kind: k, ...(qtr ? { from: periodStartDay('QUARTERLY', qtr), to: periodDeadline('QUARTERLY', qtr) } : {}) },
+    keep: { ...(k ? { siteKind: k } : {}), ...(qtr ? { quarter: qtr } : {}) },
+    words: [
+      ...(k ? [`${common.siteWorkKindLabel}: ${CHANGE_ENUM_WORDS.SiteWorkKind![k]}`] : []),
+      ...(qtr ? [common.siteWorkQuarter(periodLabel(qtr))] : []),
+    ],
+  }
+}
 
 /** 변경 내용 한 줄 — 고친 기록은 변경 전 값을 긋는다(정본 Ex10). 만들기 · 지우기는 글자 그대로 */
 function SummaryText({ s }: { s: ChangeSummary | null }) {
@@ -117,7 +135,7 @@ export default async function ChangesPage(props: {
    * 대상 종류는 여럿 고른다(R-36) — `entity=a&entity=b`. 한 기록은 대상 종류가 하나라 늘 OR.
    * `entity=person&id=` 는 대상 하나만(03-decisions 13-24 — 임직원 상세 "변경 이력 보기")
    */
-  searchParams: Promise<{ entity?: QueryValue; id?: QueryValue; from?: string; to?: string; detail?: string; work?: QueryValue }>
+  searchParams: Promise<{ entity?: QueryValue; id?: QueryValue; from?: string; to?: string; detail?: string; work?: QueryValue; siteKind?: string; quarter?: string }>
 }) {
   const ctx = await requireCtx()
   const { locale } = await props.params
@@ -134,17 +152,20 @@ export default async function ChangesPage(props: {
   // `change_log` 조회 권한이 없으면 404 — service 의 `Forbidden` 을 그대로 두면 500 이다(리뷰 R-65 가)
   // 작업 조건(13-356 · 리뷰 R-270) — 직무 분리 보완 검토 "보기 →" 가 주소에만 건다. 대상 하나만 거른 때는 쓰지 않는다
   const work = target ? null : changeWorkOf(q.work)
+  // 작업 기록 조건(03-flows 45 "변경 이력" · R-276) — 보호구역 작업 기록 검토 "보기 →" 가 주소에만 건다. 대상 종류가 작업 기록 하나일 때만
+  const site = !target && !work && entities.length === 1 && entities[0] === 'site_work' ? siteConditionOf(q.siteKind, q.quarter) : null
   const [rows, counts, workCount] = await orNotFound(Promise.all([
-    reversed ? Promise.resolve([] as ChangeRowDto[]) : listChanges(ctx, { entity: entities, entityId: target?.entityId, ...period, ...(work ? { work } : {}) }),
+    reversed ? Promise.resolve([] as ChangeRowDto[]) : listChanges(ctx, { entity: entities, entityId: target?.entityId, ...period, ...(work ? { work } : {}), ...(site ? { site: site.filter } : {}) }),
     countChangesByEntity(ctx, period),
-    work && !reversed ? countChanges(ctx, { entity: entities, ...period, work }) : Promise.resolve(0),
+    work && !reversed ? countChanges(ctx, { entity: entities, ...period, work })
+      : site && !reversed ? countChanges(ctx, { entity: entities, ...period, site: site.filter }) : Promise.resolve(0),
   ]))
   // 펼칠 한 건 — uuid 가 아니면 없는 것으로 본다(Prisma 까지 내려가면 500)
   const detailId = uuidOrUndefined(q.detail)
   const detail = detailId ? await getChange(ctx, detailId) : null
 
   // 목록 · 건수 · 내보내기 · 펼치기가 같은 조건을 든다(04-ui "같은 조건 · 같은 권한")
-  const keep = { entity: entities, id: target?.entityId, from: q.from, to: q.to, ...(work ? { work } : {}) }
+  const keep = { entity: entities, id: target?.entityId, from: q.from, to: q.to, ...(work ? { work } : {}), ...(site ? site.keep : {}) }
   const qs = appendKeep(new URLSearchParams(), keep)
   // 결과 문장(13-7) — 건수는 버튼과 같은 조건으로 센 수의 합(목록은 최근 100건까지만 그린다)
   const sentence = filterSentence([
@@ -300,6 +321,10 @@ export default async function ChangesPage(props: {
         const range = rangeWords(q.from, q.to)
         const clear = appendKeep(new URLSearchParams(), { entity: entities, from: q.from, to: q.to })
         return <WorkCondition text={workSentence(common.checks.segregation.kind[work]!, range, workCount)} title={range?.title} clearHref={`${base}${clear.size ? `?${clear}` : ''}`} />
+      })() : site && !reversed ? (() => {
+        // 조건 해제는 작업 기록 조건만 풀고 대상 종류 · 기간은 그대로
+        const clear = appendKeep(new URLSearchParams(), { entity: entities, from: q.from, to: q.to })
+        return <WorkCondition text={[...site.words, `${workCount}건`].join(' · ')} clearHref={`${base}${clear.size ? `?${clear}` : ''}`} />
       })() : !target && !reversed && sentence && <p className="filter-sentence" aria-label={common.filterOp.sentenceLabel}>{sentence}</p>}
 
       {/* 작업 색 범례 — 묶음 다섯, 목록과 같은 꼬리표(그림 U6, 13-70) */}

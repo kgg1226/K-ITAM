@@ -8,6 +8,7 @@ import { orNotFound } from '@/core/http/page-guard'
 import { listPeriodicChecks, type PeriodicCheckRowDto } from '@/core/app/record/periodic-check'
 import { myAccount } from '@/core/app/account/names'
 import { CHECK_CYCLES, checkRowRank, type CheckTask } from '@/core/domain/periodic-check'
+import { CHANGE_ENUM_WORDS } from '@/core/domain/change-words'
 import { kstToday } from '@/core/domain/day'
 import { common } from '@/core/locales/ko'
 import { tabsOf } from '@/core/slots'
@@ -34,8 +35,10 @@ const LINK: Partial<Record<CheckTask, string>> = {
 }
 
 /** 보조저장매체 실태 점검(13-255) — 보조저장매체 표시 분류로 거른 자산 목록(관리대장) */
-const hrefOf = (locale: string, task: CheckTask): string | null =>
-  task === 'REMOVABLE_MEDIA_REVIEW' ? assetListHref(locale, { media: '1' })
+const hrefOf = (locale: string, task: CheckTask, period: string): string | null =>
+  // 보호구역 작업 기록 검토(13-324 · 리뷰 R-276) — 변경 이력 "작업 기록" 그 분기
+  task === 'SITE_WORK_REVIEW' ? siteWorkHref(locale, period)
+  : task === 'REMOVABLE_MEDIA_REVIEW' ? assetListHref(locale, { media: '1' })
     : task === 'CARRY_REVIEW' ? assetListHref(locale, { carry: '1' })
     // 계정 검토(13-259 ①) — 개인 계정 탭에 "관리 전용 + 확인 필요" 두 필터를 건 주소(필터 버튼으로 보이므로 안내 문구 없음)
     : task === 'ACCOUNT_REVIEW' ? accountListHref(locale, { view: ['check', 'admin'] })
@@ -68,6 +71,11 @@ function Counts({ c }: { c: NonNullable<PeriodicCheckRowDto['counts']> }) {
   // 비인가 무선 점검(13-320 · 리뷰 R-272, 기준 그림 wireless-1222) — "AP n · 약한 설정 n", 뒤 숫자가 0 이 아니면 주황
   // 업무환경 보안 점검(13-321 · 리뷰 R-273, 기준 그림 shared-devices-1222) — "공용 기기 n", 연동이 있으면 " · 미수집 n · 미준수 n"(0 이 아니면 주황)
   // 외부자 보안 이행 점검(03-flows 26 "완료 줄" · R-275) — "계약 n · 없음 n · 기록 없음 n · 1년 지남 n", 뒤 셋은 0 이 아니면 숫자만 주황
+  // 보호구역 작업 기록 검토(03-flows 26 "완료 줄" · R-276) — "작업 n · 외부 업체 m", 주황 없음
+  if ('byKind' in c) {
+    const w = t.siteWorkCounts
+    return <span className="checks__counts num">{w.works} {c.works} · {w.vendor} {c.vendor}</span>
+  }
   if ('unrecorded' in c) {
     const w = t.vendorCounts
     const warn = (n: number) => <span className={n > 0 ? 'checks__counts-warn' : undefined}>{n}</span>
@@ -271,6 +279,48 @@ function vendorTable(r: PeriodicCheckRowDto, locale: string) {
   }
 }
 
+/** 변경 이력 "작업 기록" — 그 분기, 작업 종류를 주면 그 종류만(03-flows 45 "변경 이력") */
+function siteWorkHref(locale: string, period: string, kind?: string): string {
+  // 기간은 작업일로 거른다(`quarter`) — 기록한 시각(시작일 · 종료일 칸)이 아니라 분기 검토가 센 것과 같은 기준
+  const q = new URLSearchParams({ entity: 'site_work', quarter: period })
+  if (kind) q.set('siteKind', kind)
+  return `/${locale}/settings/changes?${q.toString()}`
+}
+
+/**
+ * 보호구역 작업 기록 검토 완료 창 표(03-flows 26 · R-276) — 작업 종류 · 건수 · 외부 업체 · 목록, 줄 점검 · 부품 교체 · 설정 변경 · 설치 · 기타 · 합계.
+ * 0건도 줄은 그대로, 주황 없음. 목록 칸은 종류마다 "보기 →"(새 창, 그 분기 · 그 종류의 변경 이력), 합계 줄은 비운다
+ */
+function siteWorkTable(r: PeriodicCheckRowDto, locale: string) {
+  const c = r.siteWorkTable
+  if (!c) return undefined
+  const w = t.siteWorkTable
+  return {
+    caption: w.caption,
+    head: [w.kind, w.count, w.vendor, w.list],
+    rows: [
+      ...SITE_WORK_KIND_ORDER.map((k) => ({ cells: [
+        { parts: [{ text: CHANGE_ENUM_WORDS.SiteWorkKind![k]! }] },
+        { parts: [{ text: String(c.byKind[k].count) }], mono: true },
+        { parts: [{ text: String(c.byKind[k].vendor) }], mono: true },
+        { parts: [{ text: w.view, href: siteWorkHref(locale, r.period, k), newTab: true }] },
+      ] })),
+      { cells: [
+        { parts: [{ text: w.total }] }, { parts: [{ text: String(c.works) }], mono: true },
+        { parts: [{ text: String(c.vendor) }], mono: true }, { parts: [{ text: '' }] },
+      ] },
+    ],
+  }
+}
+
+/** 보호구역 작업 기록 검토 완료 창 자동 줄 "분기 작업 n건 · 외부 업체 m건"(무채색) */
+function siteWorkLine(r: PeriodicCheckRowDto) {
+  const c = r.siteWorkTable
+  return c ? { value: t.siteWorkLine(c.works, c.vendor) } : undefined
+}
+
+const SITE_WORK_KIND_ORDER = ['INSPECT', 'PART', 'CONFIG', 'INSTALL', 'OTHER'] as const
+
 /** 완료 창의 자동 표 — 공개 서버 점검 줄만(03-flows 26 "공개 서버 점검 줄"). 관리 · DB 포트 칸만 주황 */
 /** 설치 위치 현행화 완료 창 표(03-flows 26, 13-316 · 리뷰 R-268) — 위치 · 보호구역 · 대수, 마지막 줄 "위치 미지정 n"(n ≥ 1 이면 주황) */
 function locationTable(r: PeriodicCheckRowDto, locale: string) {
@@ -408,7 +458,7 @@ function segregationHref(locale: string, kind: SegKind, days: { from: string; to
 /** 업무 줄 하나 — 위 표와 "완료 n건" 안의 표가 같이 쓴다 */
 function Row({ r, locale, today, me }: { r: PeriodicCheckRowDto; locale: string; today: string; me: string }) {
   const name = t.task[r.task]
-  const link = hrefOf(locale, r.task)
+  const link = hrefOf(locale, r.task, r.period)
   return (
     <tr className="checks__row" data-task={r.task}>
       <th scope="row" className="checks__task" title={t.taskTitle[r.task]}>{name}</th>
@@ -424,10 +474,10 @@ function Row({ r, locale, today, me }: { r: PeriodicCheckRowDto; locale: string;
             title={t.dialogTitle(name, r.periodLabel)} today={today} me={me}
             url={r.task === 'LOG_REVIEW' ? '/api/ip-guard/log-review' : '/api/settings/checks'}
             body={r.task === 'LOG_REVIEW' ? undefined : { task: r.task, period: r.period }}
-            autoLine={osLine(r) ?? internetLine(r, locale) ?? vendorLine(r)}
+            autoLine={osLine(r) ?? internetLine(r, locale) ?? vendorLine(r) ?? siteWorkLine(r)}
             autoText={r.segregation?.line}
-            autoTable={publicTable(r) ?? locationTable(r, locale) ?? wirelessTable(r, locale) ?? workplaceTable(r, locale) ?? vendorTable(r, locale) ?? segTable(r, locale)}
-            resultWords={r.task === 'WORKPLACE_REVIEW' ? t.workplaceResult : undefined}
+            autoTable={publicTable(r) ?? locationTable(r, locale) ?? wirelessTable(r, locale) ?? workplaceTable(r, locale) ?? vendorTable(r, locale) ?? siteWorkTable(r, locale) ?? segTable(r, locale)}
+            resultWords={r.task === 'WORKPLACE_REVIEW' ? t.workplaceResult : r.task === 'SITE_WORK_REVIEW' ? t.siteWorkResult : undefined}
             reviewer={r.segregation ? {
               options: r.segregation.reviewers.map((p) => ({ id: p.id, label: p.org ? `${p.name} · ${p.org}` : p.name })),
               value: r.segregation.reviewer, me: r.segregation.me,

@@ -59,8 +59,15 @@ export const slot: Slot = {
     WORKPLACE_REVIEW: async () => (await import('./hooks')).workplaceCounts,
     // 인터넷 접속 통제 확인(03-flows 26 · 13-322 · 리뷰 R-274) — 대상자 · 대상 단말 · 단말 없는 대상자 수. 기능 `internet-control`
     INTERNET_CONTROL_REVIEW: async () => (await import('./hooks')).internetControlCounts,
+    // 보호구역 작업 기록 검토(03-flows 26 · 13-324 · 리뷰 R-276) — 그 분기의 작업 기록 수. 기능 `site-work`
+    SITE_WORK_REVIEW: async () => (await import('./hooks')).siteWorkCounts,
   },
   checkTargets: {
+    // 보호구역 작업 기록 검토(13-324 · 리뷰 R-276) — 서버 · 네트워크 분류가 하나라도 있는가. 분기 작업 0건이어도 줄 · 표는 그대로
+    SITE_WORK_REVIEW: async () => {
+      const { countSiteWorkClasses } = await import('./service')
+      return async () => (await countSiteWorkClasses()) > 0
+    },
     DR_TEST: async () => {
       const { countCoreAssets } = await import('./service')
       return async () => (await countCoreAssets()) > 0
