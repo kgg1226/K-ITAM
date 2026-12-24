@@ -412,6 +412,7 @@ export const common = {
     RECOVERY_PLAN: '복구 계획 변경', RECOVERY_TEST: '복구 시험 기록',
     ENDPOINT_SYNC: '보안 상태 수집',
     DOMAIN_CHECK: '자동 확인',
+    INSPECT_CYCLE_DEFAULT: '점검 주기 기본값 적용',
   } as Record<string, string>,
   /** 변경 이력의 동작. 화면의 말은 06-glossary 의 "상태값" 표와 같다(생성 · 수정 · 삭제). */
   changeAction: { CREATE: '생성', UPDATE: '수정', DELETE: '삭제' } as Record<string, string>,

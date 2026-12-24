@@ -7,7 +7,7 @@ const text = (key: string, label: string, required = false) => ({ key, label, ty
 const num = (key: string, label: string) => ({ key, label, type: 'number' as const, required: false, options: null })
 const date = (key: string, label: string) => ({ key, label, type: 'date' as const, required: false, options: null })
 const bool = (key: string, label: string) => ({ key, label, type: 'boolean' as const, required: false, options: null })
-const pick = (key: string, label: string, options: string[]) => ({ key, label, type: 'select' as const, required: false, options })
+const pick = (key: string, label: string, options: string[], required = false) => ({ key, label, type: 'select' as const, required, options })
 
 export const ATTR_TEMPLATES: readonly AttrTemplateDto[] = [
   {
@@ -93,7 +93,8 @@ export const ATTR_TEMPLATES: readonly AttrTemplateDto[] = [
       pick('equip_kind', '종류', ['UPS', '항온항습', '화재감지', '소화', '누수감지', '비상발전기', '기타']),
       text('install_location', '설치 위치'),
       text('capacity', '용량'),
-      pick('inspect_cycle', '점검 주기', ['분기', '반기', '연 1회']),
+      // 점검 주기는 필수 — 비면 분기 점검 대상에서 빠지므로(13-354 · 리뷰 R-298)
+      pick('inspect_cycle', '점검 주기', ['분기', '반기', '연 1회'], true),
       date('last_inspected', '마지막 점검일'),
     ],
   },
