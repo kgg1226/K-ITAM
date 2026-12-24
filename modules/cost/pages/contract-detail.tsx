@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { canDeleteContract, canManageCost } from '@/core/domain/auth/policy'
-import { dayClass, daysLeftText } from '@/core/domain/day'
+import { dayClass, daysLeftText, kstToday } from '@/core/domain/day'
 import { orNotFound, uuidOr404 } from '@/core/http/page-guard'
 import { showDate, showDatesIn } from '@/core/ui/date'
 import { PageHead } from '@/core/ui/page-head'
@@ -14,14 +14,17 @@ import { ko } from '../locales/ko'
 import { changeText, renewable, renews } from '../rules'
 import { ContractActions, ContractActionsScope, ContractConfirm } from './contract-actions'
 import { PaymentBlock } from './payment-block'
+import { ContractSecurityForm } from './contract-security-form'
 import { AttachmentPanel } from '@/modules/lifecycle/ui'
 import { amount, rate, won } from '@/core/domain/money-view'
 import { assetHref, contractEditHref, contractHref, contractListHref, contractRenewHref, softwareHref } from '@/core/ui/links'
 
 export default async function ContractDetailPage(props: {
   params: Promise<{ locale: string; id: string }>
+  searchParams?: Promise<{ do?: string | string[] }>
 }) {
   const ctx = await requireCtx()
+  const sp = (await props.searchParams) ?? {}
   const { locale } = await props.params
   const id = uuidOr404((await props.params).id)
 
@@ -37,6 +40,10 @@ export default async function ContractDetailPage(props: {
   const canDelete = canDeleteContract(ctx)
   // 머리의 "갱신" 단추가 보이는가 — 연도별 비용의 빈 칸 문구도 이 단추가 있을 때만 "갱신 단추로 …" 를 잇는다(13-174 ⑥)
   const canRenew = canWrite && renewable(contract)
+  // 보안 조항(03-flows 44) — 기능이 꺼졌거나 일회 구매면 null. ⋯ "보안 조항 기록" 은 `cost` 수정만
+  const security = contract.security
+  const canRecordSecurity = canWrite && security !== null
+  const securing = canRecordSecurity && sp.do === 'security'
 
   const accruedTotal = accruals.reduce((a, r) => a + BigInt(r.amountKrw), 0n)
   const paidTotal = payments.reduce((a, r) => a + BigInt(r.amountKrw), 0n)
@@ -76,6 +83,7 @@ export default async function ContractDetailPage(props: {
             <ContractActions />
           </div>
         ) : undefined}
+        more={canRecordSecurity ? [{ label: ko.securityRecord, href: `${contractHref(locale, id)}?do=security` }] : undefined}
       />
       {canWrite && <ContractConfirm />}
       </MaybeScope>
@@ -153,6 +161,7 @@ export default async function ContractDetailPage(props: {
             ) : '—'}
           </dd>
         </div>
+        {security && <SecurityFact contractId={id} security={security} />}
         <div>
           <dt>{ko.colTarget}</dt>
           <dd>
@@ -277,7 +286,37 @@ export default async function ContractDetailPage(props: {
       {/* 계약서 첨부 — attachment 는 lifecycle 의 표라 그 ui 조각을 쓴다(step-8 "첨부 자리") */}
       <AttachmentPanel target={{ contractId: id }} />
       </section>
+      {securing && <ContractSecurityForm contractId={id} today={kstToday()} closeHref={contractHref(locale, id)} />}
     </section>
+  )
+}
+
+/**
+ * 사실 구획 "보안 조항" 한 칸(03-flows 44 "표시") — "포함 · 2026/03/02 · 협약서"(협약서는 다운로드 링크). 없음만 주황, 해당 없음이면 사유를 title,
+ * 이어받은 값이면 title "앞 계약에서 이어받음". 기록이 없으면 "기록 없음"(무채색)
+ */
+function SecurityFact({ contractId, security }: { contractId: string; security: NonNullable<ContractRowDto['security']> }) {
+  const r = security.record
+  if (!r) {
+    return (
+      <div>
+        <dt>{ko.securityLabel}</dt>
+        <dd className="contract__security">{ko.securityUnrecorded}</dd>
+      </div>
+    )
+  }
+  const title = [r.inherited ? ko.securityInherited : null, r.result === 'NOT_NEEDED' ? r.memo : null].filter(Boolean).join(' · ') || undefined
+  return (
+    <div>
+      <dt>{ko.securityLabel}</dt>
+      <dd className="contract__security nowrap" title={title}>
+        <span className={r.result === 'NONE' ? 'contract__security-val is-warn' : 'contract__security-val'}>{ko.securityResult[r.result]}</span>
+        {' · '}{showDate(r.checkedOn)}
+        {r.filename && (
+          <>{' · '}<a href={`/api/cost/contracts/${contractId}/security/${r.id}`} download title={r.filename}>{ko.securityFile}</a></>
+        )}
+      </dd>
+    </div>
   )
 }
 

@@ -71,6 +71,8 @@ export const FEATURES = [
   { id: 'workplace-check', group: 'AUDIT', uses: [], pages: [], apis: [] },
   // 인터넷 접속 통제(13-322 · 리뷰 R-274) — 접속 보안 탭 대상 기준 구획 · 목록 · 상세 "인터넷 통제" 태그 · 표시 칸 값 · 분기 점검 줄. 대상 기준이 모두 꺼지면 기능이 꺼진 것과 같다. 주소가 따로 없다
   { id: 'internet-control', group: 'AUDIT', uses: [], pages: [], apis: [] },
+  // 외부 계약 보안 조항(13-323 · 리뷰 R-275) — 계약 상세 · 목록 "보안 조항" · 기록 · 문서 내려받기 · 연 1회 외부자 보안 이행 점검 줄
+  { id: 'vendor-security', group: 'AUDIT', uses: [], pages: [], apis: [/^\/api\/cost\/contracts\/[^/]+\/security(?:\/|$)/] },
 ] as const satisfies readonly Def[]
 
 export type FeatureId = (typeof FEATURES)[number]['id']

@@ -1555,3 +1555,61 @@ describe('jobShares — 직무별 계정 수(리뷰 R-155)', () => {
     expect(jobShares(pool, roles)).toEqual({ roles: [{ name: '개발자', n: 3 }, { name: '운영', n: 1 }], outside: 1 })
   })
 })
+
+import { countVendorSecurity, inheritedSecurity, securityInputError, securityLive, securityNeedsCheck, securityStale } from './rules'
+
+describe('외부 계약 보안 조항(03-flows 44 · 26, 리뷰 R-275)', () => {
+  it('유효 계약 — 월 · 연 결제, 해지 · 보관 · 갱신 없음', () => {
+    const base = { cycle: 'ANNUAL', terminatedAt: null, archivedAt: null, renewed: false }
+    expect(securityLive(base)).toBe(true)
+    expect(securityLive({ ...base, cycle: 'ONETIME' })).toBe(false)
+    expect(securityLive({ ...base, terminatedAt: '2026-06-30' })).toBe(false)
+    expect(securityLive({ ...base, archivedAt: '2026-06-30T00:00:00Z' })).toBe(false)
+    expect(securityLive({ ...base, renewed: true })).toBe(false)
+  })
+
+  it('확인 필요 — 없음 · 기록 없음 · 일반 조항만', () => {
+    expect(['INCLUDED', 'GENERAL', 'NONE', 'NOT_NEEDED', 'UNRECORDED'].filter((s) => securityNeedsCheck(s as never))).toEqual(['GENERAL', 'NONE', 'UNRECORDED'])
+  })
+
+  it('저장 값 — 날짜 꼴 · 미래 · 해당 없음 사유 · 200자', () => {
+    const today = '2026-12-24'
+    expect(securityInputError({ checkedOn: '2026-12-24', result: 'INCLUDED' }, today)).toBeNull()
+    expect(securityInputError({ checkedOn: '2026-02-30', result: 'INCLUDED' }, today)).toBe('day')
+    expect(securityInputError({ checkedOn: '2026-12-25', result: 'INCLUDED' }, today)).toBe('future')
+    expect(securityInputError({ checkedOn: '2026-12-01', result: 'MAYBE' }, today)).toBe('result')
+    expect(securityInputError({ checkedOn: '2026-12-01', result: 'NOT_NEEDED', memo: '  ' }, today)).toBe('reason')
+    expect(securityInputError({ checkedOn: '2026-12-01', result: 'NOT_NEEDED', memo: '접근 없음' }, today)).toBeNull()
+    expect(securityInputError({ checkedOn: '2026-12-01', result: 'NONE', memo: 'a'.repeat(201) }, today)).toBe('memoLong')
+  })
+
+  it('1년 지남 — 확인일 + 365일보다 뒤', () => {
+    expect(securityStale('2025-12-24', '2026-12-24')).toBe(false)
+    expect(securityStale('2025-12-23', '2026-12-24')).toBe(true)
+  })
+
+  it('이어받기 — 자기 기록이 없으면 가장 가까운 앞 계약, 고리에서도 멈춘다', () => {
+    const prev = new Map<string, string | null>([['c3', 'c2'], ['c2', 'c1'], ['c1', null], ['x', 'y'], ['y', 'x']])
+    const latest = new Map([['c1', 'r1'], ['c2', 'r2']])
+    expect(inheritedSecurity('c3', prev, latest)).toEqual({ record: 'r2', from: 'c2' })
+    expect(inheritedSecurity('c1', prev, latest)).toEqual({ record: 'r1', from: 'c1' })
+    expect(inheritedSecurity('x', prev, latest)).toBeNull()
+  })
+
+  it('점검 건수 — 일회 구매는 제외 수로만, 유효 계약을 결과별로', () => {
+    const row = (o: Partial<Parameters<typeof countVendorSecurity>[0][number]>) => ({
+      cycle: 'MONTHLY', terminatedAt: null, archivedAt: null, renewed: false, status: 'UNRECORDED' as const, checkedOn: null, ...o,
+    })
+    expect(countVendorSecurity([
+      row({ status: 'INCLUDED', checkedOn: '2026-03-02' }),
+      row({ status: 'NONE', checkedOn: '2024-01-01' }),
+      row({ status: 'GENERAL', checkedOn: '2026-01-01' }),
+      row({ status: 'NOT_NEEDED', checkedOn: '2026-01-01' }),
+      row({}),
+      row({ cycle: 'ONETIME' }),
+      row({ cycle: 'ONETIME', terminatedAt: '2026-01-01' }),
+      row({ renewed: true, status: 'NONE' }),
+      row({ terminatedAt: '2026-01-01' }),
+    ], '2026-12-24')).toEqual({ contracts: 5, onetime: 2, included: 1, general: 1, notNeeded: 1, none: 1, unrecorded: 1, stale: 1 })
+  })
+})

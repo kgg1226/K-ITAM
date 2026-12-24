@@ -66,6 +66,7 @@ export const common = {
       WIRELESS_REVIEW: '비인가 무선 점검',
       WORKPLACE_REVIEW: '업무환경 보안 점검',
       INTERNET_CONTROL_REVIEW: '인터넷 접속 통제 확인',
+      VENDOR_SECURITY_REVIEW: '외부자 보안 이행 점검',
     },
     /** 업무 이름의 title — 확인 대상을 줄 글자로 늘어놓지 않는다(design-system v3.9, 13-274) */
     taskTitle: { OPS_ACCESS_REVIEW: '확인 대상 · AWS · GitHub · 서버 접속 · 최고 관리자' } as Partial<Record<string, string>>,
@@ -113,6 +114,17 @@ export const common = {
     /** 인터넷 접속 통제 확인(13-322 · 리뷰 R-274, 기준 그림 internet-control-1222) — 완료 줄 · 완료 창 자동 입력 줄 · 표 열 */
     internetCounts: { devices: '단말', noDevice: '단말 없음' },
     internetLine: { head: (people: number, devices: number) => `대상 ${people}명 · 단말 ${devices}대`, noDevice: '단말 없음', people: (n: number) => `${n}명`, peopleCaption: '단말 없는 대상자', peopleHead: ['이름', '조직', '대상 이유'] as [string, string, string], noOrg: '—' },
+    /** 외부자 보안 이행 점검(13-323 · 리뷰 R-275, 기준 그림 vendor-contracts-1222) — 완료 줄 · 완료 창 자동 줄 · 결과별 표 */
+    vendorCounts: { contracts: '계약', none: '없음', unrecorded: '기록 없음', stale: '1년 지남' },
+    vendorLine: {
+      head: (n: number, m: number) => `유효 계약 ${n}건 · 일회 구매 ${m}건 제외`,
+      headTitle: '일회 구매 · 해지 · 보관 · 갱신한 앞 계약은 세지 않습니다',
+      stale: '확인 1년 지남', count: (n: number) => `${n}건`,
+    },
+    vendorTable: {
+      caption: '보안 조항 확인 결과(자동)', result: '결과', count: '계약 수', list: '목록', view: '보기 →', total: '합계',
+      rows: { INCLUDED: '포함', GENERAL: '일반 조항만', NOT_NEEDED: '해당 없음', NONE: '없음', UNRECORDED: '기록 없음' } as Record<string, string>,
+    },
     internetTable: { caption: '인터넷 통제 대상 단말', asset: '자산', user: '사용자', reason: '대상 이유' },
     locationTable: { caption: '설치 위치별 대수(자동)', location: '설치 위치', zone: '보호구역', count: '대수', zoneTag: '보호구역', needsCheck: '확인 필요', unassigned: '위치 미지정' },
     /** 직무 분리 보완 검토 완료 창(13-318 · 리뷰 R-270, 기준 그림 segregation-1222 · segregation-survey 6절) */
@@ -132,7 +144,7 @@ export const common = {
       result: { OK: '성공', FAIL: '실패' } as Record<string, string>,
     },
     /** 앱 안 업무의 줄 끝 링크 — 가는 화면 이름(screens "정기 점검" 업무(고정)) */
-    link: { LOG_REVIEW: '로그인 이력', MONTHLY_EXPORT: '내보내기', ASSET_AUDIT: '실사', PERMISSION_REVIEW: '권한 내보내기', NETWORK_MAP_REVIEW: '네트워크 구성도', REMOVABLE_MEDIA_REVIEW: '보조저장매체 목록', CARRY_REVIEW: '반출 자산 목록', ACCOUNT_REVIEW: '계정', OPS_ACCESS_REVIEW: '권한 내보내기', TRAINING_REVIEW: '임직원 목록', SOFTWARE_REVIEW: '소프트웨어 목록', KEY_ROLE_REVIEW: '임직원 목록', DR_TEST: '자산 목록', PUBLIC_SERVER_REVIEW: '자산 목록', SECURITY_SYSTEM_REVIEW: '자산 목록', INSTALL_LOCATION_REVIEW: '설치 위치', PROTECTIVE_EQUIPMENT_REVIEW: '자산 목록', INTERNET_CONTROL_REVIEW: '자산 목록' },
+    link: { LOG_REVIEW: '로그인 이력', MONTHLY_EXPORT: '내보내기', ASSET_AUDIT: '실사', PERMISSION_REVIEW: '권한 내보내기', NETWORK_MAP_REVIEW: '네트워크 구성도', REMOVABLE_MEDIA_REVIEW: '보조저장매체 목록', CARRY_REVIEW: '반출 자산 목록', ACCOUNT_REVIEW: '계정', OPS_ACCESS_REVIEW: '권한 내보내기', TRAINING_REVIEW: '임직원 목록', SOFTWARE_REVIEW: '소프트웨어 목록', KEY_ROLE_REVIEW: '임직원 목록', DR_TEST: '자산 목록', PUBLIC_SERVER_REVIEW: '자산 목록', SECURITY_SYSTEM_REVIEW: '자산 목록', INSTALL_LOCATION_REVIEW: '설치 위치', PROTECTIVE_EQUIPMENT_REVIEW: '자산 목록', INTERNET_CONTROL_REVIEW: '자산 목록', VENDOR_SECURITY_REVIEW: '계약 목록' },
     todayLabel: '정기 점검',
     todayOverdue: (n: number) => `기한 지남 ${n}`,
     todayOpen: '미완료',
@@ -142,7 +154,7 @@ export const common = {
     foldDone: (n: number) => `완료 ${n}건`,
     foldNoTarget: (n: number) => `대상 없음 ${n}건`,
     /** 대상 없음 사유 — 업무마다(core `TARGETED_CHECKS`, 04-architecture `checkTargets`) */
-    noTarget: { REMOVABLE_MEDIA_REVIEW: '보조저장매체 표시 분류 없음', KEY_ROLE_REVIEW: '주요 직무자 없음', DR_TEST: '핵심 자산 없음', PUBLIC_SERVER_REVIEW: '외부 공개 서버 없음', SECURITY_SYSTEM_REVIEW: '보안시스템 분류 자산 없음', INSTALL_LOCATION_REVIEW: '설치 위치 목록 없음', PROTECTIVE_EQUIPMENT_REVIEW: '보호설비 없음', WIRELESS_REVIEW: '무선 AP 분류 없음', INTERNET_CONTROL_REVIEW: '인터넷 통제 대상자 없음' },
+    noTarget: { REMOVABLE_MEDIA_REVIEW: '보조저장매체 표시 분류 없음', KEY_ROLE_REVIEW: '주요 직무자 없음', DR_TEST: '핵심 자산 없음', PUBLIC_SERVER_REVIEW: '외부 공개 서버 없음', SECURITY_SYSTEM_REVIEW: '보안시스템 분류 자산 없음', INSTALL_LOCATION_REVIEW: '설치 위치 목록 없음', PROTECTIVE_EQUIPMENT_REVIEW: '보호설비 없음', WIRELESS_REVIEW: '무선 AP 분류 없음', INTERNET_CONTROL_REVIEW: '인터넷 통제 대상자 없음', VENDOR_SECURITY_REVIEW: '보안 조항 대상 계약 없음' },
     /** 대상이 이번 기간 안에 생긴 업무의 사유(13-346 ③) */
     noTargetNext: '다음 기간부터',
   },
@@ -201,6 +213,7 @@ export const common = {
       'wireless-check': '무선 AP 점검',
       'workplace-check': '업무환경 보안 점검',
       'internet-control': '인터넷 접속 통제',
+      'vendor-security': '외부 계약 보안 조항',
     } as Record<string, string>,
     /** 체크박스의 title — 그 기능이 무엇을 하는지 한 줄 */
     desc: {
@@ -221,6 +234,7 @@ export const common = {
       'wireless-check': '무선 AP 약한 설정 표시 · 반기 비인가 무선 점검 줄(용도별 AP 수 자동)',
       'workplace-check': '분기 업무환경 보안 점검 줄(공용 기기 대수 · 공용 PC 보안 상태 자동)',
       'internet-control': '접속 보안 탭 대상 기준 · 대상 PC "인터넷 통제" 태그 · 분기 인터넷 접속 통제 확인 줄',
+      'vendor-security': '계약 상세 · 목록 "보안 조항" · 확인 기록 · 연 1회 외부자 보안 이행 점검 줄',
       'cloud-map': 'AWS 읽기 연결로 VPC · 서브넷 · 서버 배치를 매일 읽어 네트워크 구성도 클라우드 탭에 그림 · 처음 설치 때 꺼짐',
     } as Record<string, string>,
     /** 보관 기간 정리 작업이 있는 기능 — 확인 창 안내 줄의 title(13-345 ②) */

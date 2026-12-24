@@ -3,6 +3,9 @@ import { Prisma } from '@prisma/client'
 import { CsvError, parseCsv } from '@/core/domain/csv/parse'
 import { toCsv } from '@/core/domain/csv/write'
 import { prisma } from '@/core/infra/db'
+import { fileStore } from '@/core/infra/file-store'
+import { ATTACHMENT_REJECTED, attachmentKind } from '@/core/domain/attachment-kind'
+import { isFeatureOn } from '@/core/domain/features'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import {
   canDeleteContract, canManageAccount, canManageCost, canReadSoftware, canSeeCost, canSeeField,
@@ -38,6 +41,7 @@ import type {
   PurchaseImportApplyDto, PurchaseImportPreviewDto,
   ContractCloudDto,
   CloudAccountOptionsDto,
+  ContractSecurityDto,
 } from './dto'
 import {
   applyTermination, contractTermKey, monthOf, splitByMonth, splitRemaining, toKrw, pickPlanRenewals,
@@ -53,6 +57,7 @@ import {
   cpiRates,
   PURCHASE_IMPORT_COLUMNS, PURCHASE_TEMPLATE_COLUMNS, countPurchaseJudged, judgePurchaseRows, purchaseTemplateFilename, readPurchaseHeader,
   type JudgedPurchaseRow, type PurchaseImportColumn,
+  SECURITY_FILE_MAX_BYTES, countVendorSecurity, inheritedSecurity, securityInputError, securityTarget, type SecurityResult, type VendorSecurityCounts,
 } from './rules'
 import { ECOS_MONTHS, fetchCpiIndex, type EcosFetch } from './ecos'
 import { ko } from './locales/ko'
@@ -224,6 +229,7 @@ function toContractDto(
   c: ContractRow,
   names: Awaited<ReturnType<typeof targetNames>>,
   today: string,
+  security: ContractRowDto['security'] = null,
 ): ContractRowDto {
   return {
     id: c.id, version: c.version, name: c.name, vendor: c.vendor,
@@ -243,6 +249,7 @@ function toContractDto(
     previousId: c.previousId,
     cloudAccountId: c.cloudAccountId,
     renewed: c._count.renewals > 0,
+    security,
   }
 }
 
@@ -283,14 +290,171 @@ export async function listContracts(
   })
   const names = await targetNames(ctx, rows)
   const today = kstToday()
-  return rows.map((c) => toContractDto(c, names, today))
+  const sec = await securityViews(ctx, rows)
+  return rows.map((c) => toContractDto(c, names, today, sec.get(c.id) ?? null))
 }
 
 export async function getContract(ctx: Ctx, id: string): Promise<ContractRowDto> {
   requireRead(ctx)
   const c = await prisma.contract.findUnique({ where: { id }, include: CONTRACT_INCLUDE })
   if (!c) throw new NotFound(id)
-  return toContractDto(c, await targetNames(ctx, [c]), kstToday())
+  const sec = await securityViews(ctx, [c])
+  return toContractDto(c, await targetNames(ctx, [c]), kstToday(), sec.get(c.id) ?? null)
+}
+
+// ── 외부 계약 보안 조항(03-flows 44 · 26, 03-decisions 13-323 · 리뷰 R-275) ─────────────────
+
+const SECURITY_FEATURE = 'vendor-security'
+export const securityFeatureOn = (ctx: Ctx) => isFeatureOn(ctx.features, SECURITY_FEATURE)
+
+/** 가장 늦은 기록의 순서 — 확인일이 늦은 것, 같은 날이면 늦게 기록한 것 */
+const SECURITY_ORDER = [{ checkedOn: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }] satisfies Prisma.ContractSecurityOrderByWithRelationInput[]
+
+type SecurityRow = { id: string; contractId: string; checkedOn: Date; result: SecurityResult; memo: string | null; filename: string | null }
+const SECURITY_SELECT = { id: true, contractId: true, checkedOn: true, result: true, memo: true, filename: true } as const
+
+/**
+ * 계약마다 가장 늦은 기록 · 갱신 사슬 — 계약 수백 건 · 기록 수백 줄이라 한 번에 읽는다(이어받기는 사슬을 거슬러 가야 해서
+ * 보이는 계약만으로는 모자란다). 받은 db 로만 읽는다
+ */
+async function securityChain(db: Pick<Prisma.TransactionClient, 'contract' | 'contractSecurity'>) {
+  const [chain, latest] = await Promise.all([
+    db.contract.findMany({ select: { id: true, previousId: true } }),
+    db.contractSecurity.findMany({ orderBy: [{ contractId: 'asc' }, ...SECURITY_ORDER], distinct: ['contractId'], select: SECURITY_SELECT }),
+  ])
+  return {
+    prevOf: new Map(chain.map((c) => [c.id, c.previousId])),
+    latest: new Map<string, SecurityRow>(latest.map((r) => [r.contractId, r as SecurityRow])),
+  }
+}
+
+function securityDto(self: string, hit: { record: SecurityRow; from: string } | null): ContractSecurityDto | null {
+  if (!hit) return null
+  const r = hit.record
+  return { id: r.id, contractId: r.contractId, checkedOn: dayOf(r.checkedOn)!, result: r.result, memo: r.memo, filename: r.filename, inherited: hit.from !== self }
+}
+
+/** 화면에 보일 보안 조항 — 기능이 꺼졌거나 일회 구매면 싣지 않는다(44 "기능" · "대상") */
+async function securityViews(ctx: Ctx, rows: readonly { id: string; cycle: string }[]): Promise<Map<string, ContractRowDto['security']>> {
+  const out = new Map<string, ContractRowDto['security']>()
+  const targets = rows.filter((c) => securityTarget(c.cycle))
+  if (!securityFeatureOn(ctx) || targets.length === 0) return out
+  const { prevOf, latest } = await securityChain(prisma)
+  for (const c of targets) out.set(c.id, { record: securityDto(c.id, inheritedSecurity(c.id, prevOf, latest)) })
+  return out
+}
+
+export type ContractSecurityInput = {
+  contractId: string
+  /** 한국 날짜 `YYYY-MM-DD` */
+  checkedOn: string
+  result: SecurityResult
+  memo?: string | null
+  file?: { name: string; bytes: Uint8Array }
+}
+
+/** 파일 이름 — 경로를 떼고 200자로, 보이지 않는 글자는 지운다(첨부와 같다) */
+function cleanSecurityFileName(name: string): string {
+  const base = name.split(/[\\/]/).pop() ?? ''
+  const v = base.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 200)
+  return v || 'file'
+}
+
+const SECURITY_ERRORS = {
+  day: ko.securityDayShape, future: ko.securityFuture, result: ko.securityResultBad, reason: ko.securityReasonNeeded, memoLong: ko.securityMemoLong,
+} as const
+
+/**
+ * 보안 조항 기록(44 "기록") — `cost` 수정. 다시 기록하면 새 줄을 더하고 지난 줄은 남긴다. 협약서는 FileStore `contract-security/<id>` 에
+ * 먼저 두고, 트랜잭션이 실패하면 지운다(도입 보안 검토와 같은 순서). 일회 구매는 받지 않는다(400)
+ */
+export async function recordContractSecurity(ctx: Ctx, input: ContractSecurityInput, now: Date = new Date()): Promise<{ id: string }> {
+  requireRead(ctx)
+  if (!securityFeatureOn(ctx)) throw new NotFound()
+  requireManage(ctx)
+  const bad = securityInputError(input, kstToday(now))
+  if (bad) throw new Invalid(SECURITY_ERRORS[bad])
+  const file = input.file
+  if (file && file.bytes.byteLength === 0) throw new Invalid(ko.securityEmptyFile)
+  if (file && file.bytes.byteLength > SECURITY_FILE_MAX_BYTES) throw new Invalid(ko.securityTooBig)
+  const filename = file ? cleanSecurityFileName(file.name) : null
+  // 업무 문서 형식만 — 확장자와 파일 앞부분이 함께 맞아야 한다(03-flows 16, 13-310). 사유는 나누지 않는다(우회 단서)
+  if (file && filename && !attachmentKind(filename, file.bytes)) throw new Invalid(`${ATTACHMENT_REJECTED} · ${filename}`)
+  const c = await prisma.contract.findUnique({ where: { id: input.contractId }, select: { id: true, name: true, cycle: true } })
+  if (!c) throw new NotFound(input.contractId)
+  if (!securityTarget(c.cycle)) throw new Invalid(ko.securityOnetime)
+  const memo = input.memo?.trim() || null
+  const id = crypto.randomUUID()
+  const fileKey = file ? `contract-security/${id}` : null
+  if (file && fileKey) await fileStore().put(fileKey, file.bytes, 'application/octet-stream')
+  try {
+    await prisma.$transaction(async (tx) => {
+      await tx.contractSecurity.create({
+        data: {
+          id, contractId: c.id, checkedOn: dayToDate(input.checkedOn), result: input.result, memo, fileKey, filename,
+          size: file?.bytes.byteLength ?? null, createdBy: ctx.userId, createdAt: now,
+        },
+      })
+      await writeChangeLog(tx, ctx, {
+        entity: 'contract', entityId: c.id, type: 'CONTRACT_SECURITY', label: c.name, action: 'CREATE',
+        after: { checkedOn: input.checkedOn, result: input.result, memo, filename },
+      })
+    })
+  } catch (e) {
+    if (fileKey) await fileStore().delete(fileKey).catch(() => {})
+    throw e
+  }
+  return { id }
+}
+
+/**
+ * 협약서 다운로드 — 절대 규칙 7 의 "첨부 다운로드" 지점(07-permissions "내려받기 지점"). 정책 · 기능을 먼저 묻고, 기록이 주소의 계약
+ * 또는 그 계약의 갱신 사슬 앞 계약 것인지 확인한 뒤에 파일을 읽는다(이어받아 보인 협약서). 아니면 없는 것과 같다.
+ */
+export async function getContractSecurityFile(ctx: Ctx, contractId: string, recordId: string): Promise<{ filename: string; bytes: Uint8Array }> {
+  if (!canSeeCost(ctx) || !securityFeatureOn(ctx)) throw new NotFound()
+  const row = await prisma.contractSecurity.findUnique({ where: { id: recordId }, select: { contractId: true, fileKey: true, filename: true } })
+  if (!row || !row.fileKey) throw new NotFound()
+  if (row.contractId !== contractId) {
+    // 이어받은 기록만 — 주소의 계약에서 앞으로 거슬러 가 그 기록의 계약을 만나야 한다
+    const chain = await prisma.contract.findMany({ select: { id: true, previousId: true } })
+    const prevOf = new Map(chain.map((c) => [c.id, c.previousId]))
+    const seen = new Set<string>()
+    let cur = prevOf.get(contractId) ?? null
+    let found = false
+    while (cur && !seen.has(cur)) {
+      if (cur === row.contractId) { found = true; break }
+      seen.add(cur)
+      cur = prevOf.get(cur) ?? null
+    }
+    if (!found) throw new NotFound()
+  }
+  const bytes = await fileStore().get(row.fileKey)
+  if (!bytes) throw new NotFound()
+  return { filename: row.filename ?? 'file', bytes }
+}
+
+/**
+ * 정기 점검 "외부자 보안 이행 점검" 건수(04-architecture `checkCounts`, 03-flows 26) — 받은 `tx` 로만. 해지 · 보관 · 갱신 여부와
+ * 이어받은 결과 · 확인일로 나눈다
+ */
+export async function countVendorSecurityTx(tx: Prisma.TransactionClient, today: string = kstToday()): Promise<VendorSecurityCounts> {
+  const [rows, { prevOf, latest }] = await Promise.all([
+    tx.contract.findMany({ select: { id: true, cycle: true, terminatedAt: true, archivedAt: true, _count: { select: { renewals: true } } } }),
+    securityChain(tx),
+  ])
+  return countVendorSecurity(rows.map((c) => {
+    const hit = inheritedSecurity(c.id, prevOf, latest)
+    return {
+      cycle: c.cycle, terminatedAt: c.terminatedAt, archivedAt: c.archivedAt, renewed: c._count.renewals > 0,
+      status: hit ? hit.record.result : 'UNRECORDED', checkedOn: hit ? dayOf(hit.record.checkedOn)! : null,
+    }
+  }), today)
+}
+
+/** 정기 점검 대상이 있는가(04-architecture `checkTargets`) — 유효 계약이 하나라도 있으면 */
+export async function countLiveSecurityContracts(): Promise<number> {
+  return prisma.contract.count({ where: { cycle: { not: 'ONETIME' }, terminatedAt: null, archivedAt: null, renewals: { none: {} } } })
 }
 
 // ── 갱신 사슬(03-decisions 13-166, 리뷰 R-72) ─────────────────────
@@ -904,6 +1068,7 @@ export async function archiveContract(
  */
 export async function deleteContract(ctx: Ctx, id: string): Promise<void> {
   requireDelete(ctx)
+  let secFiles: string[] = []
   await prisma.$transaction(async (tx) => {
     const before = await tx.contract.findUnique({ where: { id } })
     if (!before) throw new NotFound(id)
@@ -915,12 +1080,17 @@ export async function deleteContract(ctx: Ctx, id: string): Promise<void> {
     const attachments = await tx.attachment.count({ where: { contractId: id } })
     if (attachments > 0) throw new Conflict(`첨부자료가 ${attachments}건 있어 지울 수 없습니다.`)
 
+    // 보안 조항 기록은 계약과 함께 지운다(03-flows 44 "지움") — 파일은 커밋 뒤에 지운다
+    const secs = await tx.contractSecurity.findMany({ where: { contractId: id }, select: { fileKey: true } })
+    secFiles = secs.flatMap((r) => (r.fileKey ? [r.fileKey] : []))
+    await tx.contractSecurity.deleteMany({ where: { contractId: id } })
     await tx.contract.delete({ where: { id } })
     await writeChangeLog(tx, ctx, {
       entity: 'contract', entityId: id, type: 'CONTRACT_DELETE',
       label: before.name, action: 'DELETE', before,
     })
   })
+  for (const k of secFiles) await fileStore().delete(k).catch((e) => { log.warn({ err: e }, 'contract security file delete failed') })
 }
 
 // ── 계약 개월 수로 다시 만들기 (리뷰 R-34, 한 번 돌림) ─────────────────

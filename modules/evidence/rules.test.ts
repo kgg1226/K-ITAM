@@ -116,7 +116,7 @@ describe('계약·비용', () => {
     const base = {
       id: 'k', version: 0, name: 'Sketchline', vendor: 'Sketchline Inc.', cycle: 'ANNUAL' as const, amount: '1200000.00', currency: 'KRW',
       fxAuto: false, fxRate: null, fxSource: null, startDate: '2026-01-01', endDate: '2026-12-31', months: 12, renewDate: null, autoRenew: false,
-      terminatedAt: null, archivedAt: null, targets: [{ kind: 'SOFTWARE' as const, targetId: 's', name: 'Sketchline', planId: null, planName: null, label: 'Sketchline' }], paymentCount: 0, renewDays: null, previousId: null, cloudAccountId: null, renewed: false,
+      terminatedAt: null, archivedAt: null, targets: [{ kind: 'SOFTWARE' as const, targetId: 's', name: 'Sketchline', planId: null, planName: null, label: 'Sketchline' }], paymentCount: 0, renewDays: null, previousId: null, cloudAccountId: null, renewed: false, security: null,
     }
     const f = costsFile([
       { kind: "CONTRACT" as const, contract: base, accrualKrw: '100000', accrualNote: null, paidKrw: '0' },

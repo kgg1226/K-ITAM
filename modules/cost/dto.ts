@@ -74,6 +74,23 @@ export type ContractRowDto = {
   cloudAccountId: string | null
   /** 이 계약을 이어 받은 뒤 계약이 있는가 — 있으면 갱신을 처리한 것이다(03-decisions 13-169 ②). 갱신 목록 · "갱신" 단추에서 빠진다 */
   renewed: boolean
+  /**
+   * 보안 조항(03-flows 44, 리뷰 R-275) — 기능 `vendor-security` 가 꺼졌거나 일회 구매면 null(칸 · 태그를 그리지 않는다).
+   * `record` 가 null 이면 "기록 없음"
+   */
+  security: { record: ContractSecurityDto | null } | null
+}
+
+/** 보안 조항 확인 기록 한 줄(02-data-model `contract_security`) — `inherited` 면 갱신 사슬의 앞 계약 기록을 이어받아 보인 것 */
+export type ContractSecurityDto = {
+  id: string
+  /** 기록이 달린 계약 — 이어받았으면 앞 계약. 다운로드 주소에 쓴다 */
+  contractId: string
+  checkedOn: string
+  result: 'INCLUDED' | 'GENERAL' | 'NONE' | 'NOT_NEEDED'
+  memo: string | null
+  filename: string | null
+  inherited: boolean
 }
 
 /**

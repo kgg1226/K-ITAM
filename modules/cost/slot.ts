@@ -48,6 +48,17 @@ export const slot: Slot = {
   ],
   // 자산을 만든 같은 트랜잭션에서 등록 칸의 취득일을 개별 취득일로 쓴다(04-architecture `onCreate`, 03-decisions 13-198). service 를 정적으로 들이지 않는다
   onCreate: { asset: async () => (await import('./hooks')).onAssetCreate },
+  // 외부자 보안 이행 점검(03-flows 26 · 44, 13-323 · 리뷰 R-275) — 유효 계약의 보안 조항 결과별 수. 기능 `vendor-security`(CHECK_FEATURE)
+  checkCounts: {
+    VENDOR_SECURITY_REVIEW: async () => (await import('./hooks')).vendorSecurityCounts,
+  },
+  // 유효 계약(월 · 연 결제, 해지 · 보관 · 갱신 없음)이 한 건이라도 있는가
+  checkTargets: {
+    VENDOR_SECURITY_REVIEW: async () => {
+      const { countLiveSecurityContracts } = await import('./service')
+      return async () => (await countLiveSecurityContracts()) > 0
+    },
+  },
   navs: [
     // 소프트웨어 현황은 전사 공개다 — 비용 열만 빠진다(07-permissions).
     { label: '소프트웨어', href: '/software', order: 20, icon: 'software' },

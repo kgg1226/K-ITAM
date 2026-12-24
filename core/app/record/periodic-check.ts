@@ -67,6 +67,8 @@ export type PeriodicCheckRowDto = {
    * `missing` 은 k 를 누르면 펼칠 단말 없는 대상자(13-358, 화면용 — 기록에 남기지 않는다)
    */
   internetLine: (CheckCounts['INTERNET_CONTROL_REVIEW'] & { missing: CheckPerson[] }) | null
+  /** 외부자 보안 이행 점검(03-flows 26 · 13-323 · R-275) 미완료 줄만 — 완료 창 자동 줄 · 결과별 표. 완료 때 남길 건수와 같은 함수로 미리 센다 */
+  vendorTable: CheckCounts['VENDOR_SECURITY_REVIEW'] | null
   /**
    * 직무 분리 보완 검토 줄(13-318 · 리뷰 R-270)의 미완료 줄만 — 완료 창의 값 줄 · 표 · 검토자 선택 칸. 다른 업무 · 완료 줄은 null.
    * `actors` 는 처리자 열의 이름(최고 관리자가 둘 이상일 때만 그린다), `reviewer` 는 미리 선택할 사람, `me` 는 고를 수 없는 본인(person.id)
@@ -182,6 +184,12 @@ function countsOf(task: CheckTask, v: unknown): CheckCounts[CountedCheck] | null
   if (task === 'INTERNET_CONTROL_REVIEW') {
     const [people, devices, noDevice] = [n('people'), n('devices'), n('noDevice')]
     return people === null || devices === null || noDevice === null ? null : { people, devices, noDevice }
+  }
+  if (task === 'VENDOR_SECURITY_REVIEW') {
+    const v = [n('contracts'), n('onetime'), n('included'), n('general'), n('notNeeded'), n('none'), n('unrecorded'), n('stale')]
+    if (v.some((x) => x === null)) return null
+    const [contracts, onetime, included, general, notNeeded, none, unrecorded, stale] = v as number[]
+    return { contracts: contracts!, onetime: onetime!, included: included!, general: general!, notNeeded: notNeeded!, none: none!, unrecorded: unrecorded!, stale: stale! }
   }
   if (task === 'WORKPLACE_REVIEW') {
     const v = [n('devices'), n('pcs'), n('printers'), n('others')]
@@ -306,6 +314,9 @@ export async function listPeriodicChecks(ctx: Ctx, now: Date = new Date()): Prom
   const internetLine = internetCounts
     ? { ...internetCounts, missing: internetCounts.noDevice > 0 ? await checkPeopleOf('INTERNET_CONTROL_REVIEW', prisma as unknown as Prisma.TransactionClient) : [] }
     : null
+  const vendorTable = tasks.includes('VENDOR_SECURITY_REVIEW') && !(none as Set<string>).has('VENDOR_SECURITY_REVIEW')
+    ? countsOf('VENDOR_SECURITY_REVIEW', await runCheckCounts('VENDOR_SECURITY_REVIEW', prisma as unknown as Prisma.TransactionClient)) as CheckCounts['VENDOR_SECURITY_REVIEW'] | null
+    : null
   const noTarget: PeriodicChecksDto['noTarget'] = []
   const rows = tasks.flatMap((task): PeriodicCheckRowDto[] => {
     const cycle = checkCycleOf(task, media)
@@ -341,6 +352,7 @@ export async function listPeriodicChecks(ctx: Ctx, now: Date = new Date()): Prom
       wirelessTable: task === 'WIRELESS_REVIEW' && !hit ? wirelessTable : null,
       workplaceTable: task === 'WORKPLACE_REVIEW' && !hit ? workplaceTable : null,
       internetLine: task === 'INTERNET_CONTROL_REVIEW' && !hit ? internetLine : null,
+      vendorTable: task === 'VENDOR_SECURITY_REVIEW' && !hit ? vendorTable : null,
       segregation: null,
     }]
   })

@@ -1807,3 +1807,89 @@ export function countPurchaseJudged(rows: readonly JudgedPurchaseRow[]): { updat
   const n = (k: JudgedPurchaseRow['kind']) => rows.filter((r) => r.kind === k).length
   return { updated: n('UPDATE'), unchanged: n('UNCHANGED'), contract: n('CONTRACT'), error: n('ERROR') }
 }
+
+// ── 외부 계약 보안 조항(03-flows 44 · 26 "외부자 보안 이행 점검 줄", 03-decisions 13-323 · 리뷰 R-275) ─────────────────
+
+export const SECURITY_RESULTS = ['INCLUDED', 'GENERAL', 'NONE', 'NOT_NEEDED'] as const
+export type SecurityResult = (typeof SECURITY_RESULTS)[number]
+/** 목록 · 점검 표의 결과 칸 — 기록이 없으면 `UNRECORDED` */
+export type SecurityStatus = SecurityResult | 'UNRECORDED'
+export const SECURITY_STATUSES: readonly SecurityStatus[] = ['INCLUDED', 'GENERAL', 'NOT_NEEDED', 'NONE', 'UNRECORDED']
+
+/** 사유 길이 상한(02-data-model `contract_security.memo`) · 협약서 크기 상한(10MB, 첨부와 같음) */
+export const SECURITY_MEMO_MAX = 200
+export const SECURITY_FILE_MAX_BYTES = 10 * 1024 * 1024
+
+/** 보안 조항 대상 계약 — 월 결제 · 연 결제. 일회 구매는 아니다(44 "대상") */
+export function securityTarget(cycle: string): boolean {
+  return cycle !== 'ONETIME'
+}
+
+/** 유효 계약 — 대상 계약 가운데 해지 · 보관하지 않았고 뒤 계약(갱신)이 없는 계약(44 "유효 계약"). 갱신 사슬은 맨 끝 하나로 센다 */
+export function securityLive(c: { cycle: string; terminatedAt: unknown; archivedAt: unknown; renewed: boolean }): boolean {
+  return securityTarget(c.cycle) && !c.terminatedAt && !c.archivedAt && !c.renewed
+}
+
+/** "보안 조항 확인 필요" — 없음 · 기록 없음 · 일반 조항만(44 "필터") */
+export function securityNeedsCheck(s: SecurityStatus): boolean {
+  return s === 'NONE' || s === 'UNRECORDED' || s === 'GENERAL'
+}
+
+/** 저장 값 검사 — 확인일 꼴 · 미래 · 해당 없음 사유. 오류 글 열쇠를 돌려준다 */
+export function securityInputError(input: { checkedOn: string; result: string; memo?: string | null }, today: string): 'day' | 'future' | 'result' | 'reason' | 'memoLong' | null {
+  if (!DAY_RE.test(input.checkedOn) || !isRealDay(input.checkedOn)) return 'day'
+  if (input.checkedOn > today) return 'future'
+  if (!(SECURITY_RESULTS as readonly string[]).includes(input.result)) return 'result'
+  const memo = input.memo?.trim() ?? ''
+  if (input.result === 'NOT_NEEDED' && memo === '') return 'reason'
+  if (memo.length > SECURITY_MEMO_MAX) return 'memoLong'
+  return null
+}
+
+/** 확인이 1년을 넘겼는가 — 확인일 + 365일이 오늘보다 앞(26 "확인 1년 지남") */
+export function securityStale(checkedOn: string, today: string): boolean {
+  return daysBetween(checkedOn, today) > 365
+}
+
+export type VendorSecurityCounts = {
+  contracts: number; onetime: number; included: number; general: number; notNeeded: number; none: number; unrecorded: number; stale: number
+}
+
+/**
+ * 외부자 보안 이행 점검 건수(26) — `rows` 는 모든 계약. 일회 구매는 해지 · 보관 · 갱신과 관계없이 `onetime` 으로만 센다(완료 창 "일회 구매 m건 제외").
+ * 유효 계약만 결과별로 나눈다. `checkedOn` 은 이어받은 값까지 포함한 가장 늦은 확인일
+ */
+export function countVendorSecurity(
+  rows: readonly { cycle: string; terminatedAt: unknown; archivedAt: unknown; renewed: boolean; status: SecurityStatus; checkedOn: string | null }[],
+  today: string,
+): VendorSecurityCounts {
+  const out: VendorSecurityCounts = { contracts: 0, onetime: 0, included: 0, general: 0, notNeeded: 0, none: 0, unrecorded: 0, stale: 0 }
+  for (const r of rows) {
+    if (!securityTarget(r.cycle)) { out.onetime += 1; continue }
+    if (!securityLive(r)) continue
+    out.contracts += 1
+    if (r.status === 'INCLUDED') out.included += 1
+    else if (r.status === 'GENERAL') out.general += 1
+    else if (r.status === 'NOT_NEEDED') out.notNeeded += 1
+    else if (r.status === 'NONE') out.none += 1
+    else out.unrecorded += 1
+    if (r.checkedOn && securityStale(r.checkedOn, today)) out.stale += 1
+  }
+  return out
+}
+
+/**
+ * 갱신 사슬로 이어받은 최근 기록(44 "이어받기") — 자기 기록이 없으면 `previousId` 를 거슬러 가장 가까운 앞 계약의 기록.
+ * 고리가 생겨도 멈추도록 지나간 계약을 기억한다
+ */
+export function inheritedSecurity<T>(id: string, prevOf: ReadonlyMap<string, string | null>, latest: ReadonlyMap<string, T>): { record: T; from: string } | null {
+  const seen = new Set<string>()
+  let cur: string | null = id
+  while (cur && !seen.has(cur)) {
+    seen.add(cur)
+    const hit = latest.get(cur)
+    if (hit) return { record: hit, from: cur }
+    cur = prevOf.get(cur) ?? null
+  }
+  return null
+}

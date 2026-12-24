@@ -116,6 +116,7 @@
 | 할당·해제 요청 보내기 | **자기 것만** (직무 기본 라이선스 요청은 시스템이 만든다 — 03-flows 21) | — |
 | 비용 조회 · 소프트웨어 현황의 비용 열 · 대시보드 비용 | — | `cost` 조회 |
 | 계약 등록·수정 | — | `cost` 수정 (지우기는 `cost` 삭제) |
+| 계약 보안 조항 기록 (상세 ⋯ "보안 조항 기록", 2026-12-24 13-323 · 리뷰 R-275) | — | `cost` 수정. 기능 `vendor-security` 가 꺼져 있으면 항목 · 저장 api 모두 없다(404). 보는 것 · 협약서 다운로드는 `cost` 조회 |
 | 자산의 개별 구매가 · 취득일 쓰기 (자산 상세 "구매 정보") | — | `cost` 수정, 그 자산의 구매가(`cost.purchase`)가 보일 때. 구매 계약이 연동된 자산은 막는다(03-decisions 7-3, 단계 U-7) |
 | 임직원 조회 | 전체 (이메일·직무는 정보 공개 범위가 거른다) | — |
 | 전체 검색 (`/api/search`, 상단 칸) | 전체 — 묶음(자산 · 사람 · 소프트웨어)마다 **그 목록과 같은 조회 권한 · 정보 공개 범위**로 거른다. 숨긴 칸(일련번호 · 사용자 이름 · 이메일)으로는 찾지 않고, 파기한 사람은 찾지 않는다(2026-11-25 단계 U-10) | — (`canReadAsset` · `canReadDirectory` · `canReadSoftware` 를 묶음마다) |
@@ -234,6 +235,7 @@
 | `/api/directory/people/import/template` | `getPeopleImportTemplate` | `canManageDirectory` | — (임직원 가져오기 예시 CSV. 열 다섯 개와 지어낸 예시 두 줄만, 원장 값은 없다 — 2026-12-16 리뷰 R-176, 03-flows 14-1) |
 | `/api/directory/people/[id]/pledges/[pledgeId]` | `getPledgeFile` | `canManageDirectory` | — (서약서. 정책은 사람마다 다르지 않다 — 대신 서약 행의 사람이 주소의 사람 id 와 같아야 하고, 아니면 404. 2026-12-20, 03-decisions 13-284 · 리뷰 R-238) |
 | `/api/account/software/[id]/reviews/[reviewId]` | `getSoftwareReviewFile` | `canReadSoftware` | — (보안 검토 문서. 소프트웨어 조회는 누구나라 정책이 소프트웨어마다 다르지 않다 — 대신 검토 행의 소프트웨어가 주소의 소프트웨어 id 와 같아야 하고, 아니면 404. 2026-12-20, 03-decisions 13-285 · 리뷰 R-239) |
+| `/api/cost/contracts/[id]/security/[recordId]` | `getContractSecurityFile` | `canSeeCost` | — (계약 보안 조항 협약서, 2026-12-24 리뷰 R-275. 정책은 계약마다 다르지 않다 — 대신 기록 행이 주소의 계약 또는 그 갱신 사슬 앞 계약의 것인지 확인한 뒤에 파일을 읽는다. 기능 `vendor-security` 가 꺼져 있으면 404) |
 | `/api/directory/key-roles` | `getKeyRoleListFile` | `canReadKeyRoleList` | — (주요 직무자 명단 CSV — 이름 · 조직 · 직책 · 직무 · 보안 등급 · 상태. 정기 점검 "주요 직무자 재검토" 줄을 볼 수 있는 사람(최고 관리자 · 기능 `key-roles` 켜짐)만, 정책이 사람마다 다르지 않다. 이메일은 싣지 않는다. 내려받을 때마다 개인정보 접속기록 한 줄(03-flows 26 "주요 직무자 재검토 줄") — 2026-12-23, 03-decisions 13-301 · 리뷰 R-255) |
 | `/api/directory/training-import/template` | `getTrainingImportTemplate` | `canManageDirectory` | — (교육 이수 가져오기 예시 CSV. 열 둘과 지어낸 예시 두 줄(example.com)만, 원장 값은 없다 — 리뷰 R-238) |
 | `/api/ip-guard/access-location/import/template` | `getAccessImportTemplate` | `canSeeAccessLocation` | — (원격 접속 기록 가져오기 예시 CSV. 열 넷과 지어낸 예시 두 줄(example.com · 문서용 IP)만, 기록 값은 없다 — 2026-12-20 리뷰 R-235, 03-flows 30) |

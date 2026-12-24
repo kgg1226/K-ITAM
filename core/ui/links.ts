@@ -124,7 +124,8 @@ export const contractNewHref = (locale: string, q: { software?: string; plan?: s
 /** 계약 갱신 — 앞 계약 값을 채운 등록 화면(03-decisions 13-166, 리뷰 R-72) */
 export const contractRenewHref = (locale: string, id: string) => at(locale, '/contracts/new', { renewFrom: id })
 /** 계약 목록 */
-export const contractListHref = (locale: string) => at(locale, '/contracts')
+/** 계약 목록 — 필터 버튼 `state`, 보안 조항 결과로 거른 주소 조건 `security`(03-flows 44 · 리뷰 R-275) */
+export const contractListHref = (locale: string, q: { state?: string; security?: string } = {}) => at(locale, '/contracts', q)
 
 // ── 대시보드 · 재무 상세 (screens "재무 상세", 리뷰 R-99) ─────────────
 
