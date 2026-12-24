@@ -6,7 +6,9 @@ import { PageHead } from '@/core/ui/page-head'
 import { FilterBar } from '@/core/ui/filter-bar'
 import { peopleHref } from '@/core/ui/links'
 import { canManageDirectory, canMarkPersonLeft, canSeeField } from '@/core/domain/auth/policy'
-import { canFilterGrade, listOrgTree, listPeople } from '../service'
+import { canFilterGrade, listOrgTree, listPeople, listPeoplePage } from '../service'
+import { Pager } from '@/core/ui/pager'
+import { LIST_PAGE_SIZE, LIST_PAGE_SIZES, pageParam, sizeParam } from '@/core/domain/page-range'
 import { listJobRoleNames } from '../reads'
 import type { PersonStatus } from '../dto'
 import { orgOptions } from './org-rows'
@@ -23,7 +25,7 @@ const STATUSES: PersonStatus[] = ['ACTIVE', 'ON_LEAVE', 'LEFT']
 
 export default async function PeopleListPage(props: {
   params: Promise<{ locale: string }>
-  searchParams: Promise<{ status?: string; orgId?: string; jobRoleId?: string; grade?: string; security?: string; new?: string }>
+  searchParams: Promise<{ status?: string; orgId?: string; jobRoleId?: string; grade?: string; security?: string; new?: string; page?: string; size?: string }>
 }) {
   const ctx = await requireCtx()
   const [{ locale }, q] = await Promise.all([props.params, props.searchParams])
@@ -48,12 +50,12 @@ export default async function PeopleListPage(props: {
   // 보안 필터(03-flows 34 · 리뷰 R-238) — `directory` 수정일 때만 칸이 있고 값을 받는다
   const canManage = canManageDirectory(ctx)
   const security = canManage ? securityFilterOf(q.security) : undefined
-  const filtered = Boolean(status || current || external || orgTreeId || jobRoleId || grade || security)
-  // 위 세 카드는 거르기와 무관하게 전체 임직원으로 센다(R-158) — 거르기가 없으면 같은 줄을 다시 읽지 않는다
-  const [people, everyone] = await Promise.all([
-    listPeople(ctx, { status, current, external, orgTreeId, jobRoleId, grade, security }),
-    filtered ? listPeople(ctx) : null,
+  // 표는 한 쪽만 읽는다(13-329 ② · 리뷰 R-280, 자산 목록과 같은 쪽 나눔). 위 세 카드는 거르기 · 쪽과 무관하게 전체 임직원으로 센다(R-158)
+  const [list, everyone] = await Promise.all([
+    listPeoplePage(ctx, { status, current, external, orgTreeId, jobRoleId, grade, security }, pageParam(q.page), sizeParam(q.size, LIST_PAGE_SIZES, LIST_PAGE_SIZE)),
+    listPeople(ctx),
   ])
+  const people = list.rows
   // 개인정보 접속기록(03-flows 36, 13-289 · 리뷰 R-243) — 목록을 읽은 뒤 범위 한 줄. 실패해도 화면은 그린다
   await recordPiView(ctx, {
     kind: 'PEOPLE_LIST',
@@ -67,7 +69,7 @@ export default async function PeopleListPage(props: {
   const showAssets = canSeeField(ctx, assetHolderRef)
   // 조직 칩 숫자는 조직도와 같은 하위 조직 포함 인원(13-235) — 이름은 필터와 같은 표기(같은 이름이면 경로)
   const orgCount = orgPeopleCounts(orgTree)
-  const figures = peopleFigures(everyone ?? people, { job: showJob, assets: showAssets },
+  const figures = peopleFigures(everyone, { job: showJob, assets: showAssets },
     orgs.map((o) => ({ id: o.id, name: o.name, n: orgCount.get(o.id) ?? 0 })))
   // 임직원 추가(13-119) — 머리 주 단추와 추가 칸을 같은 판정으로 그린다. 권한 없이 `?new=1` 이면 칸을 그리지 않는다
   const filterNow = { status: statusValue, orgId: orgTreeId, jobRoleId, grade: grade ? String(grade) : undefined, security }
@@ -168,7 +170,12 @@ export default async function PeopleListPage(props: {
           showGrade={showGrade}
           showAssets={showAssets}
         />
-        {people.length > 0 && <p className="info-card__note">{ko.listCount(people.length)}</p>}
+        {/* 쪽 이동 · 쪽 크기(13-329 ② — 자산 목록과 같은 꼴 "1–50 / n건"). 예전 "n명" 한 줄은 쪽 표시가 대신한다 */}
+        <Pager
+          path={peopleHref(locale)} range={list.range} total={list.total}
+          keep={{ ...filterNow, size: list.size !== LIST_PAGE_SIZE ? String(list.size) : undefined }}
+          sizes={LIST_PAGE_SIZES} size={list.size} defaultSize={LIST_PAGE_SIZE}
+        />
       </section>
     </section>
   )

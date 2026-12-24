@@ -216,7 +216,6 @@ export const ko = {
   infoPeople: (n: number) => `${n}명`,
   peopleInfoEmpty: '아직 기록이 없습니다',
   peopleListTitle: '임직원 목록',
-  listCount: (n: number) => `${n}건`,
 
   // 조직도 인포그래픽형(03-decisions 13-234 · 리뷰 R-159, 기준 그림 mockup/pages-info-1212/OrgInfo.png)
   orgBarNote: '하위 포함 · 퇴사자 제외',

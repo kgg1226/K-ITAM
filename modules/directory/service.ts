@@ -3,6 +3,7 @@ import { prisma } from '@/core/infra/db'
 import { CsvError, parseCsv } from '@/core/domain/csv/parse'
 import { toCsv } from '@/core/domain/csv/write'
 import { personSubText } from '@/core/domain/person-sub'
+import { LIST_PAGE_SIZE, LIST_PAGE_SIZES, pageRange, sizeParam, type PageRange } from '@/core/domain/page-range'
 import type { Prisma } from '@prisma/client'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import {
@@ -92,50 +93,77 @@ function requireJobGrade(ctx: Ctx) {
 
 // ── 임직원 ────────────────────────────────────────────
 
-export async function listPeople(
-  ctx: Ctx,
-  filter: {
-    status?: PersonStatus
-    /** 그 조직에 **바로** 속한 사람(조직 구성원 표 — 03-decisions 13-44) */
-    orgId?: string
-    /** 그 조직과 **하위 조직**의 사람(임직원 목록의 조직 필터 — 13-44, step-U U-12k) */
-    orgTreeId?: string
-    /** 그 직무의 사람. `person.job` 이 이 사람에게 숨김이면 무시한다(U-4 "가린 칸의 거르기는 무시") */
-    jobRoleId?: string
-    /** 퇴사 제외(재직 + 휴직) — 소속 인원 숫자와 같은 범위(03-decisions 13-53). `status` 와 함께 오면 `status` 가 이긴다 */
-    current?: boolean
-    /** 보안 필터(03-flows 34 · 리뷰 R-238) — 서약 없음 · 올해 교육 미이수. 퇴사자는 빠진다. `directory` 수정이 아니면 무시한다 */
-    security?: SecurityFilter
-    /** 외부 인력(03-flows 39 · 리뷰 R-254) — 퇴사 제외. `ENDED` 는 종료 예정일이 지난 사람만(오늘은 아직 지나지 않음) */
-    external?: 'ALL' | 'ENDED'
-    /** 직무의 보안 등급(03-flows 6, 13-301 · 리뷰 R-255) — 1등급이 주요 직무자. `person.job` 이 숨김이거나 기능 `key-roles` 가 꺼졌으면 무시한다 */
-    grade?: Grade
-  } = {},
-): Promise<PersonDto[]> {
-  requireRead(ctx)
-  const todayDay = kstToday()
+/** 임직원 목록의 거르기 조건 — 목록 · 한 쪽 · 건수가 같은 조건을 쓴다(리뷰 R-280) */
+export type PeopleFilter = {
+  status?: PersonStatus
+  /** 그 조직에 **바로** 속한 사람(조직 구성원 표 — 03-decisions 13-44) */
+  orgId?: string
+  /** 그 조직과 **하위 조직**의 사람(임직원 목록의 조직 필터 — 13-44, step-U U-12k) */
+  orgTreeId?: string
+  /** 그 직무의 사람. `person.job` 이 이 사람에게 숨김이면 무시한다(U-4 "가린 칸의 거르기는 무시") */
+  jobRoleId?: string
+  /** 퇴사 제외(재직 + 휴직) — 소속 인원 숫자와 같은 범위(03-decisions 13-53). `status` 와 함께 오면 `status` 가 이긴다 */
+  current?: boolean
+  /** 보안 필터(03-flows 34 · 리뷰 R-238) — 서약 없음 · 올해 교육 미이수. 퇴사자는 빠진다. `directory` 수정이 아니면 무시한다 */
+  security?: SecurityFilter
+  /** 외부 인력(03-flows 39 · 리뷰 R-254) — 퇴사 제외. `ENDED` 는 종료 예정일이 지난 사람만(오늘은 아직 지나지 않음) */
+  external?: 'ALL' | 'ENDED'
+  /** 직무의 보안 등급(03-flows 6, 13-301 · 리뷰 R-255) — 1등급이 주요 직무자. `person.job` 이 숨김이거나 기능 `key-roles` 가 꺼졌으면 무시한다 */
+  grade?: Grade
+  }
+
+/** 거르기 조건을 조회 조건으로 — 공개 범위 · 권한으로 무시할 값은 여기서 뺀다 */
+async function peopleWhere(ctx: Ctx, filter: PeopleFilter, todayDay: string): Promise<Prisma.PersonWhereInput> {
   const sec = filter.security && canManageDirectory(ctx) ? securityWhere(filter.security, kstToday()) : null
   const tree = filter.orgTreeId ? await subtreeOrgIdsOf([filter.orgTreeId]) : null
   const job = filter.jobRoleId && canSeeField(ctx, fields.job) ? filter.jobRoleId : undefined
   const gradeRoles = filter.grade && canFilterGrade(ctx) ? await jobRoleIdsOfGrade(prisma, filter.grade) : null
-  const rows = await prisma.person.findMany({
-    where: {
-      ...(filter.status ? { status: filter.status } : filter.current ? { status: { not: 'LEFT' as const } } : {}),
-      ...(filter.orgId ? { orgId: filter.orgId } : {}),
-      ...(tree ? { orgId: { in: tree } } : {}),
-      ...(job ? { jobRoleId: job } : {}),
-      // 보안 등급과 보안 설정 조건은 같은 AND 에 모은다 — 따로 펼치면 뒤의 것이 앞의 것을 덮는다
-      ...(gradeRoles || sec ? { AND: [...(gradeRoles ? [{ jobRoleId: { in: gradeRoles } }] : []), ...(sec ? [sec] : [])] } : {}),
-      ...(filter.external ? externalWhere(filter.external, todayDay) : {}),
-    },
-    include: {
-      org: { select: { name: true } },
-      jobRole: { select: { name: true, ciaC: true, ciaI: true, ciaA: true } },
-      // 보유 중인 자산만 센다. 폐기된 것은 보유로 보지 않는다.
-      _count: { select: { assets: { where: { opStatus: { not: 'DISPOSED' } } }, disposals: true } },
-    },
-    orderBy: [{ status: 'asc' }, { name: 'asc' }],
-  })
+  return {
+    ...(filter.status ? { status: filter.status } : filter.current ? { status: { not: 'LEFT' as const } } : {}),
+    ...(filter.orgId ? { orgId: filter.orgId } : {}),
+    ...(tree ? { orgId: { in: tree } } : {}),
+    ...(job ? { jobRoleId: job } : {}),
+    // 보안 등급과 보안 설정 조건은 같은 AND 에 모은다 — 따로 펼치면 뒤의 것이 앞의 것을 덮는다
+    ...(gradeRoles || sec ? { AND: [...(gradeRoles ? [{ jobRoleId: { in: gradeRoles } }] : []), ...(sec ? [sec] : [])] } : {}),
+    ...(filter.external ? externalWhere(filter.external, todayDay) : {}),
+  }
+}
+
+const PEOPLE_INCLUDE = {
+  org: { select: { name: true } },
+  jobRole: { select: { name: true, ciaC: true, ciaI: true, ciaA: true } },
+  // 보유 중인 자산만 센다. 폐기된 것은 보유로 보지 않는다.
+  _count: { select: { assets: { where: { opStatus: { not: 'DISPOSED' } } }, disposals: true } },
+} satisfies Prisma.PersonInclude
+
+/** 같은 상태 · 같은 이름이어도 쪽을 넘길 때 줄이 겹치지 않게 id 를 끝에 둔다 */
+const PEOPLE_ORDER: Prisma.PersonOrderByWithRelationInput[] = [{ status: 'asc' }, { name: 'asc' }, { id: 'asc' }]
+
+export async function listPeople(ctx: Ctx, filter: PeopleFilter = {}): Promise<PersonDto[]> {
+  requireRead(ctx)
+  const todayDay = kstToday()
+  const rows = await prisma.person.findMany({ where: await peopleWhere(ctx, filter, todayDay), include: PEOPLE_INCLUDE, orderBy: PEOPLE_ORDER })
+  return toPersonRows(ctx, rows, todayDay)
+}
+
+/**
+ * 임직원 목록 한 쪽(13-329 ② · 리뷰 R-280) — 자산 목록과 같은 쪽 나눔(`listAssetPage`). 같은 조건으로 전체 건수를 세고 그 쪽만 읽는다.
+ * 위 카드 · 조직 칩 숫자는 쪽과 관계없이 전체 기준이라 화면이 `listPeople` 로 따로 센다. 한 쪽 건수는 `LIST_PAGE_SIZES` 가운데 하나만 받는다.
+ */
+export async function listPeoplePage(
+  ctx: Ctx, filter: PeopleFilter = {}, page = 1, size: number = LIST_PAGE_SIZE,
+): Promise<{ rows: PersonDto[]; total: number; range: PageRange; size: number }> {
+  requireRead(ctx)
+  const todayDay = kstToday()
+  const where = await peopleWhere(ctx, filter, todayDay)
+  const take = sizeParam(size, LIST_PAGE_SIZES, LIST_PAGE_SIZE)
+  const total = await prisma.person.count({ where })
+  const range = pageRange(total, take, page)
+  const rows = await prisma.person.findMany({ where, include: PEOPLE_INCLUDE, orderBy: PEOPLE_ORDER, skip: range.skip, take })
+  return { rows: toPersonRows(ctx, rows, todayDay), total, range, size: take }
+}
+
+function toPersonRows(ctx: Ctx, rows: Prisma.PersonGetPayload<{ include: typeof PEOPLE_INCLUDE }>[], todayDay: string): PersonDto[] {
   const today = dayToDate(todayDay)
   // 이메일 · 직무는 정보 공개 범위를 따른다 — 숨김이면 칸째 뺀다(07-permissions, 단계 U-4). 이름 · 조직은 목록 그 자체다(U4-2).
   const seeEmail = canSeeField(ctx, fields.email)
