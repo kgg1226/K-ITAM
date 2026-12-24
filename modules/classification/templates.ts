@@ -98,4 +98,14 @@ export const ATTR_TEMPLATES: readonly AttrTemplateDto[] = [
       date('last_inspected', '마지막 점검일'),
     ],
   },
+  {
+    // 무선 AP(03-flows 23 · 26, 03-decisions 13-320 · 리뷰 R-272). 암호화 방식 · 관리자 비밀번호는 약한 설정 판정의 재료 — 비밀번호 값은 받지 않고 변경 여부만
+    name: '무선 AP',
+    attrs: [
+      // 용도는 필수 — 비면 완료 창의 업무 · 외부인 줄에 세지 못한다(합계에만)
+      pick('ap_use', '용도', ['업무', '외부인'], true),
+      pick('wifi_encryption', '암호화 방식', ['WPA3', 'WPA2-Enterprise', 'WPA2-Personal', 'WPA', 'WEP', '없음']),
+      pick('admin_pw', '관리자 비밀번호', ['변경함', '기본값']),
+    ],
+  },
 ]

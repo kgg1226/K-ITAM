@@ -372,6 +372,8 @@ enum PeriodicCheckTask {
   PROTECTIVE_EQUIPMENT_REVIEW
   /// 직무 분리 보완 검토(03-decisions 13-318 · 리뷰 R-270) — 반기. 완료 때 그 반기의 최고 관리자 전용 동작 수를 counts 에, 검토자를 reviewerId 에 남긴다
   SEGREGATION_REVIEW
+  /// 비인가 무선 점검(03-decisions 13-320 · 리뷰 R-272) — 반기. 완료 때 무선 AP · 약한 설정 수와 업무 · 외부인별 수를 counts 에 남긴다
+  WIRELESS_REVIEW
 }
 
 /// 등록 기기(02-data-model `device_key`, 03-decisions 13-348 · 리뷰 R-292). 멀티 디바이스에서 이 브라우저의 기기 등록 키(ECDSA P-256 공개키).

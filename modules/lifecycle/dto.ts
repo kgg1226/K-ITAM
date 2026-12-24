@@ -48,6 +48,8 @@ export type AssetRowDto = {
   cloudMissing: boolean
   /** 태그 "외부 공개"(03-flows 42 · R-271) — 기능 `public-servers` 가 켜졌고 판정 · 확인이 있을 때만. `wide` 면 주황, `why` 는 title 의 근거 열쇠 */
   publicTag?: PublicTagDto | null
+  /** 태그 "약한 설정"(03-flows 26 · 13-320 · R-272)의 title — 기능 `wireless-check` 가 켜졌고 속성이 보이는 무선 AP 가 약한 설정일 때만. 아니면 null */
+  weakTitle?: string | null
   /** 대기 중인 외부 공개 후보 IP(둘째 줄 "외부 공개 후보 · IP" + 확인 · 아님). 기능이 꺼졌거나 없으면 빈 목록 */
   publicCandidates?: string[]
   warrantyUntil: string | null
@@ -156,6 +158,9 @@ export type AssetDetailDto = {
   installLocationLegacy?: string
   /** 보호설비 점검 기한을 넘긴 날수(03-flows 26 · 13-317 · 리뷰 R-269) — 기능 `protective-equipment` 가 켜졌고 속성이 보이며 다음 점검일을 넘었을 때만. 상세 마지막 점검일 옆 주황 태그 */
   inspectOverdueDays?: number
+  /** 무선 AP 약한 설정(03-flows 26 · 13-320 · R-272) — 머리 태그 title 과 주황 글자로 그릴 속성 열쇠. 기능이 켜졌고 약한 설정일 때만 */
+  weakTitle?: string
+  weakKeys?: string[]
   /** 상속이 적용된 입력칸 정의. 상세와 수정 화면이 같은 목록을 쓴다. */
   attrDefs: AttrDefDto[]
   opStatus: OpStatus

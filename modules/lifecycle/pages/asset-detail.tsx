@@ -127,6 +127,8 @@ export default async function AssetDetailPage(props: {
             {a.publicMark?.exposed && (
               <span className={`tag${a.publicMark.wide ? ' tag--late' : ''}`} title={publicText.why[a.publicMark.why]}>{publicText.tag}</span>
             )}
+            {/* 약한 설정(03-flows 26 · 13-320 ① · R-272) — 목록 행과 같은 주황 태그 하나, title 에 약한 값 */}
+            {a.weakTitle && <span className="tag tag--late" title={a.weakTitle}>{ko.wireless.tag}</span>}
             {/* 시안의 "번호 수정" — 제목은 자산번호 글자 그대로 두고(읽기 · 찾기) 아래 줄 끝에 둔다 */}
             {canWrite && <Link className="btn btn--sm asset-page__head-link" href={`${editHref}#assetNo`}>{ko.editAssetNo}</Link>}
           </>
@@ -345,7 +347,10 @@ export default async function AssetDetailPage(props: {
                   {/* 옛 설치 위치 글(13-316 ③ 보완, 리뷰 R-268) — 위치로 묶이지 않아 위치 미지정인 자산만 title 로 */}
                   <dd title={d.key === 'install_location' && a.installLocationLegacy ? a.installLocationLegacy : d.key === 'last_inspected' ? ko.inspect.sourceTitle : undefined}>
                     {/* 마지막 점검일은 자동값 — 날짜 꼴 yyyy/mm/dd(기준 그림 protective-equipment-1222) */}
-                    {d.key === 'last_inspected' ? showDate(typeof a.attrs?.[d.key] === 'string' ? a.attrs[d.key] as string : null) : formatAttr(a.attrs?.[d.key])}
+                    {d.key === 'last_inspected' ? showDate(typeof a.attrs?.[d.key] === 'string' ? a.attrs[d.key] as string : null) : a.weakKeys?.includes(d.key)
+                        // 약한 값 자체를 주황 글자로 — 태그 없음(03-flows 26 · 13-320 ①, 디자인 합의 wireless-survey 6절)
+                        ? <span className="asset-page__weak">{formatAttr(a.attrs?.[d.key])}</span>
+                        : formatAttr(a.attrs?.[d.key])}
                     {d.inherited && <span className="tag">상위</span>}
                     {/* 보호설비 점검 기한 지남(03-flows 26 · 13-317 · 리뷰 R-269) — 마지막 점검일 옆 주황 */}
                     {d.key === 'last_inspected' && a.inspectOverdueDays !== undefined && (

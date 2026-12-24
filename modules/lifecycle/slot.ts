@@ -53,6 +53,8 @@ export const slot: Slot = {
     PUBLIC_SERVER_REVIEW: async () => (await import('./hooks')).publicServerCounts,
     // 설치 위치 현행화(03-flows 26 · 13-316 · 리뷰 R-268) — 위치별 대수. 기능 `location-review`
     INSTALL_LOCATION_REVIEW: async () => (await import('./hooks')).installLocationCounts,
+    // 비인가 무선 점검(03-flows 26 · 13-320 · 리뷰 R-272) — 무선 AP · 약한 설정 수(업무 · 외부인별). 기능 `wireless-check`
+    WIRELESS_REVIEW: async () => (await import('./hooks')).wirelessCounts,
   },
   checkTargets: {
     DR_TEST: async () => {
@@ -77,6 +79,11 @@ export const slot: Slot = {
     PROTECTIVE_EQUIPMENT_REVIEW: async () => {
       const { countProtectiveAssets } = await import('./service')
       return async () => (await countProtectiveAssets()) > 0
+    },
+    // 비인가 무선 점검(13-320 · 리뷰 R-272) — 무선 AP 분류가 하나라도 있는가(템플릿을 쓰지 않으면 줄이 없다). AP 0대여도 줄 · 표는 그대로
+    WIRELESS_REVIEW: async () => {
+      const { countWirelessClasses } = await import('./service')
+      return async () => (await countWirelessClasses()) > 0
     },
   },
   // 완료 창에 미리 채울 대상 자산 줄(04-architecture `checkItems`, 13-314 · 리뷰 R-266)

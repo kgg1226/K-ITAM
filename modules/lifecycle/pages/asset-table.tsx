@@ -250,6 +250,8 @@ export function AssetTable({ rows, locale, people, canExport = false, empty }: {
                       {r.publicTag && (
                         <> <span className={`tag${r.publicTag.wide ? ' tag--late' : ''}`} title={publicText.why[r.publicTag.why]}>{publicText.tag}</span></>
                       )}
+                      {/* 약한 설정(03-flows 26 · 13-320 ① · R-272, 기준 그림 wireless-1222) — 주황 태그 하나, 무엇이 약한지는 title */}
+                      {r.weakTitle && <> <span className="tag tag--late" title={r.weakTitle}>{ko.wireless.tag}</span></>}
                       {/* 외부 공개 후보(03-flows 42 · 13-319 ②) — 이름 아래 둘째 줄 "외부 공개 후보 · IP" + 확인 · 아님 */}
                       {r.publicCandidates?.map((ip) => <PublicCandidateLine key={ip} assetId={r.id} ip={ip} canAct={r.canAct} />)}
                     </td>

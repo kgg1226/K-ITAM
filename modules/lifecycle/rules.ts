@@ -278,6 +278,8 @@ export type AssetQueryChoices<
   recovery?: boolean
   /** "표시" 선택 칸(03-flows 42 · R-271) — 기능 `public-servers` 가 켜졌고 그릴 때만(연동 있음 · 후보 · 확인 줄 있음). 아니면 질의를 무시한다 */
   mark?: boolean
+  /** "표시" 칸의 값 "약한 설정"(03-flows 26 · 13-320 · R-272) — 기능 `wireless-check` 가 켜졌고 무선 AP 분류가 하나라도 있을 때만. 아니면 `mark=weak` 를 무시한다 */
+  weak?: boolean
   /** "설치 위치" 선택 칸(03-flows 26 "설치 위치 목록" · R-268) — 목록이 하나라도 있을 때만. 비면 질의를 무시한다 */
   locations?: { id: string; name: string }[]
 }
@@ -285,8 +287,8 @@ export type AssetQueryChoices<
 /** 설치 위치 필터의 "위치 미지정" 값(03-flows 26 · R-268) — 설치 위치 속성이 있는 분류의 자산 중 값이 빈 것 */
 export const LOCATION_NONE = 'none'
 
-/** 표시 값(03-flows 42) — 외부 공개 · 공개 후보 */
-export const MARK_FILTERS = ['public', 'candidate'] as const
+/** 표시 값(03-flows 42 · 26) — 외부 공개 · 공개 후보 · 약한 설정(무선 AP, 13-320 · 리뷰 R-272) */
+export const MARK_FILTERS = ['public', 'candidate', 'weak'] as const
 export type MarkFilter = (typeof MARK_FILTERS)[number]
 
 const one = (v: QueryValue): string | undefined => listOf(v)[0]
@@ -327,7 +329,8 @@ export function assetFilterOf(q: AssetQuery, c: AssetQueryChoices): AssetQueryFi
       // 복구 계획(03-flows 40 · R-256) — 칸이 없으면(기능 꺼짐 · 핵심 자산 0대) 무시한다
       recovery: c.recovery ? oneOf(q.recovery, RECOVERY_FILTERS) : undefined,
       // 표시(03-flows 42 · R-271) — 칸이 없으면(기능 꺼짐 · 그릴 것 없음) 무시한다
-      mark: c.mark ? oneOf(q.mark, MARK_FILTERS) : undefined,
+      // 약한 설정(03-flows 26 · R-272)은 그 값의 조건만 본다 — 외부 공개 값이 없는 설치처에도 있다
+      mark: oneOf(q.mark, MARK_FILTERS.filter((m) => (m === 'weak' ? c.weak : c.mark))),
       // 설치 위치(03-flows 26 · R-268) — 목록의 id 또는 `none`(위치 미지정). 목록이 비면 무시한다
       location: c.locations?.length
         ? (one(q.location) === LOCATION_NONE ? LOCATION_NONE : pickMany(q.location, c.locations.map((x) => x.id))[0])
@@ -381,7 +384,7 @@ export function assetSentenceRows(
     { subject: ko.sentenceWarranty, labels: windowText(x.warranty), op: 'or' },
     { subject: ko.sentenceEol, labels: windowText(x.eol), op: 'or' },
     { labels: x.recovery ? [ko.recovery.filterValue[x.recovery]!] : [], op: 'or' },
-    { labels: x.mark ? [x.mark === 'public' ? publicText.filterPublic : publicText.candidateFilter] : [], op: 'or' },
+    { labels: x.mark ? [x.mark === 'public' ? publicText.filterPublic : x.mark === 'weak' ? ko.wireless.filterWeak : publicText.candidateFilter] : [], op: 'or' },
     {
       subject: ko.location.filter,
       labels: x.location === LOCATION_NONE ? [ko.location.unassigned] : names(c.locations ?? [], (v) => v.name, x.location ? [x.location] : []),
@@ -823,6 +826,49 @@ export function inspectOverdueDays(attrs: Record<string, unknown> | null | undef
   if (next === null) return null
   const n = daysBetween(next, today)
   return n > 0 ? n : null
+}
+
+// ── 무선 AP 약한 설정(03-flows 26 "무선 AP · 비인가 무선 점검 줄", 03-decisions 13-320 · 리뷰 R-272) ──
+
+/** 속성 열쇠 — 기본 속성 템플릿 "무선 AP"(03-flows 23). `wifi_encryption` 을 가진 분류의 자산이 무선 AP 다 */
+export const AP_USE_KEY = 'ap_use'
+export const WIFI_ENCRYPTION_KEY = 'wifi_encryption'
+export const ADMIN_PW_KEY = 'admin_pw'
+
+/** 약한 값(13-320 ① "WPA 이하 · 기본 비밀번호", 고정값) — 열쇠마다 */
+const WEAK_VALUES: Readonly<Record<string, readonly string[]>> = {
+  [WIFI_ENCRYPTION_KEY]: ['WPA', 'WEP', '없음'],
+  [ADMIN_PW_KEY]: ['기본값'],
+}
+
+/** 이 속성 값이 약한 값인가 — 상세 속성 구획에서 그 값만 주황 글자로 */
+export const isWeakAttr = (key: string, value: unknown): boolean =>
+  typeof value === 'string' && (WEAK_VALUES[key] ?? []).includes(value)
+
+/** 약한 설정 — 약한 값을 가진 열쇠 목록(암호화 방식 · 관리자 비밀번호 순). 없으면 빈 배열. 값이 빈 칸은 약하다고 보지 않는다 */
+export function weakAttrKeys(attrs: Record<string, unknown> | null | undefined): string[] {
+  const a = attrs ?? {}
+  return [WIFI_ENCRYPTION_KEY, ADMIN_PW_KEY].filter((k) => isWeakAttr(k, a[k]))
+}
+
+/** 목록 · 상세 태그 "약한 설정" 의 title — "암호화 WEP · 관리자 비밀번호 기본값". 약하지 않으면 null */
+export function weakTitleOf(attrs: Record<string, unknown> | null | undefined): string | null {
+  const keys = weakAttrKeys(attrs)
+  return keys.length === 0 ? null : keys.map((k) => ko.wireless.why[k]!(String((attrs ?? {})[k]))).join(' · ')
+}
+
+/** 완료 창 · 완료 기록의 무선 AP 수(폐기 제외 AP 들의 속성) — 용도가 업무 · 외부인이 아니면 합계에만 */
+export function wirelessCountsOf(aps: readonly (Record<string, unknown> | null | undefined)[]) {
+  const c = { aps: 0, weak: 0, workAps: 0, workWeak: 0, guestAps: 0, guestWeak: 0 }
+  for (const a of aps) {
+    const weak = weakAttrKeys(a).length > 0 ? 1 : 0
+    const use = (a ?? {})[AP_USE_KEY]
+    c.aps++
+    c.weak += weak
+    if (use === '업무') { c.workAps++; c.workWeak += weak }
+    if (use === '외부인') { c.guestAps++; c.guestWeak += weak }
+  }
+  return c
 }
 
 /**

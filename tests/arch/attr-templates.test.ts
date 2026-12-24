@@ -41,9 +41,9 @@ function docTemplates(): { name: string; attrs: DocAttr[] }[] {
 describe('기본 속성 템플릿은 03-flows 23 의 표와 같고 속성 규칙을 지킨다', () => {
   const doc = docTemplates()
 
-  it('가드가 빈 것을 보고 있지 않다 — 템플릿 여덟', () => {
-    expect(doc).toHaveLength(8)
-    expect(ATTR_TEMPLATES).toHaveLength(8)
+  it('가드가 빈 것을 보고 있지 않다 — 템플릿 아홉', () => {
+    expect(doc).toHaveLength(9)
+    expect(ATTR_TEMPLATES).toHaveLength(9)
   })
 
   it('이름 · 키 · 라벨 · 형식 · 필수 · 선택지 수가 문서와 같다(순서까지)', () => {
