@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { PersonPick } from '@/core/ui/person-pick'
 import type { SeatChecksDto } from '../dto'
 import { ko } from '../locales/ko'
 
@@ -12,9 +13,10 @@ type Row = SeatChecksDto['rows'][number]
  * "사람 없음" · "이메일 중복"(회색). 줄 끝 기존 사람 선택 칸으로 [연결] — 연결하면 같은 이메일은 다시 묻지 않고, 같은 요청에서 할당한다.
  * 계정 표(조회 전용)의 열 그대로 그린다: 선택 · 사용자 · 소프트웨어 · 로그인 아이디 · 플랜 · 상태 · 행 끝
  */
-export function SeatCheckRow({ row, people, showPerson, showSoftware }: {
+export function SeatCheckRow({ row, pickSource, showPerson, showSoftware }: {
   row: Row
-  people: { id: string; label: string }[]
+  /** 연결할 사람의 검색형 사람 선택 후보 주소(13-362 · 리뷰 R-280) */
+  pickSource: string
   showPerson: boolean
   showSoftware: boolean
 }) {
@@ -47,11 +49,8 @@ export function SeatCheckRow({ row, people, showPerson, showSoftware }: {
       {/* 로그인 아이디 칸 자리에 기존 사람 선택 칸 — 행 끝 칸은 버튼 하나 폭이라 선택 칸이 들어가지 않는다 */}
       <td>
         <label className="sr-only" htmlFor={pickId}>{ko.seatLinkPerson}</label>
-        <select id={pickId} className="accounts__seat-pick" value={personId} disabled={busy} onChange={(e) => setPersonId(e.target.value)}
-          aria-describedby={error ? `${pickId}-err` : undefined}>
-          <option value="">{ko.seatLinkPerson}</option>
-          {people.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
-        </select>
+        <PersonPick id={pickId} source={pickSource} value={null} label={ko.seatLinkPerson} emptyLabel={ko.seatLinkPerson} disabled={busy}
+          onChange={(p) => setPersonId(p?.id ?? '')} />
         {error && <span id={`${pickId}-err`} className="field-error" role="alert">{error}</span>}
       </td>
       <td>{row.skuName}</td>
