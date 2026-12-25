@@ -34,3 +34,7 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+## 라이선스
+
+K-ITAM 은 MIT 라이선스입니다(`LICENSE`). 운영 이미지에 든 제3자 패키지의 고지는 이미지 안 `/app/THIRD_PARTY_LICENSES.txt`(라이선스 문구)와 `/app/THIRD_PARTY_NOTICES.spdx.json`(SPDX 목록)에 있습니다 — 만드는 법은 `docs/design/06-tech-choices.md` "제3자 라이선스".

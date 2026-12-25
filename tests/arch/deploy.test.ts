@@ -15,6 +15,7 @@ import { spawnSync } from 'node:child_process'
  * - 헬스체크 경로가 공개 경로에 있다 — 배포가 로그인 없이 부른다.
  * - deploy/ 아래 스크립트 · 설정이 지운 사내 CA 루트 인증서를 가리키지 않는다 — 헬스 확인은 서버 OS 의 기본 신뢰 저장소로 한다(13-335, review R-283).
  * - 운영 이미지에 테스트 도구와 그 아래 주인 없는 패키지가 들지 않고, Next 의 네이티브 바이너리는 남는다(review R-15).
+ * - 운영 이미지에 제3자 라이선스 고지 파일이 들고, 운영에서 쓰지 않는 elkjs 는 지운다(13-295 · 리뷰 R-249).
  * - 배포가 끝나면 지난 이미지를 지운다. 남길 것은 상태 파일의 두 벌로 정하고, 판정할 수 없으면 지우지 않는다(review R-16).
  * - 문서만 바뀐 푸시는 배포하지 않는다. 판정할 수 없으면 배포한다(review R-17). 판정의 동작은 tests/app/release-gate.test.ts 가 본다.
  *
@@ -232,6 +233,21 @@ describe('운영 이미지', () => {
   it('다섯을 지운 뒤 주인 없는(EXTRANEOUS) 것을 골라 지운다 — 이름 목록 없이(review R-15)', () => {
     expect(fiveAt, '다섯 경로를 지우는 줄을 찾지 못했다').toBeGreaterThan(-1)
     expect(extraneousAt, 'EXTRANEOUS 를 골라 지우는 줄이 다섯을 지운 뒤, 빌드 단계 안에 없다').toBeGreaterThan(fiveAt)
+  })
+
+  it('제3자 라이선스 고지 — prune 앞에서 목록을 만들고, 정리가 끝난 뒤 elkjs 를 지우고 고지 스크립트가 지운 것을 뺀다(13-295 · 리뷰 R-249)', () => {
+    // npm sbom 은 잠금 파일에 있는데 폴더가 없는 패키지가 있으면 멈춘다 — prune 뒤에는 dev 의존성이 모두 그렇다.
+    // elkjs(EPL-2.0)는 Prisma Studio 만 쓴다. @prisma/studio-core 는 Prisma CLI 가 시작할 때 불러와 남긴다.
+    const pruneLine = lines[pruneAt]!
+    expect(pruneLine.search(/npm sbom --omit=dev --sbom-format spdx\b/), 'npm sbom 이 prune 과 같은 RUN 에서 prune 앞에 있어야 한다')
+      .toBeGreaterThan(-1)
+    expect(pruneLine.search(/npm sbom/)).toBeLessThan(pruneLine.search(/npm prune/))
+    const elkAt = inBuild(/^RUN\b.*\brm -rf node_modules\/elkjs(\s|$)/)
+    const noticesAt = inBuild(/^RUN\b.*scripts\/third-party-notices\.ts\b/)
+    expect(elkAt, 'elkjs 를 지우는 줄이 정리 검사 뒤 빌드 단계에 없다').toBeGreaterThan(swcAt)
+    expect(noticesAt, '고지 스크립트가 elkjs 를 지운 같은 RUN 에서 그 뒤에 돌아야 한다').toBe(elkAt)
+    expect(lines[elkAt]!.search(/rm -rf node_modules\/elkjs/)).toBeLessThan(lines[elkAt]!.search(/third-party-notices/))
+    expect(removed.filter((t) => /node_modules\/@prisma\b/.test(t)), '@prisma 아래는 지우지 않는다').toEqual([])
   })
 
   it('지운 뒤 빌드를 멈추는 검사 둘이 있다 — 주인 없는 것 0건(다른 출력으로 다시 셈), Next 의 musl 바이너리', () => {

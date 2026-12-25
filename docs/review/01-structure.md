@@ -6167,7 +6167,7 @@ rulebook 04-ui "라벨" 은 문구가 있는 곳을 `core/locales/ko.ts` · `mod
 
 ## R-249 · 제3자 라이선스 고지 파일 · 허용 목록 구조 시험
 
-**상태**: 열림 · **중요도**: 하 · 근거 03-decisions 13-295(2026-12-21 기획 판단 — 13-281 범용 제품 배포, 새 화면 없음) · `docs/review/third-party-license-survey.md` v0.3 · **순서**: R-248 뒤. 개발 도구: 없음.
+**상태**: 닫힘(2026-12-26, PR #925) · **중요도**: 하 · 근거 03-decisions 13-295(2026-12-21 기획 판단 — 13-281 범용 제품 배포, 새 화면 없음) · `docs/review/third-party-license-survey.md` v0.3 · **순서**: R-248 뒤. 개발 도구: 없음.
 
 ### 무엇
 
@@ -6182,6 +6182,7 @@ K-ITAM 은 MIT 라이선스로 설치처에 Docker 이미지를 넘기지만, �
 - 시험: `tests/arch` 에 검사 하나 — 잠금 파일의 운영 의존성(dev 제외) 라이선스가 모두 허용 목록 안이다. 목록 밖 라이선스를 가진 가짜 항목을 넣으면 실패하는 것을 확인한다.
 - 화면 변화 없음. 저장소 README 에 고지 파일 위치 한 줄.
 
+> **리뷰 421 확인(2026-12-26) — PR #925 받아들임.** 06-tech-choices "제3자 라이선스" 절(허용 목록 11줄 = 13-295 ②) · 05-operations 한 줄 · README 한 줄. Dockerfile 이 prune 앞에서 `npm sbom` 목록을 만들고(폴더 없는 패키지에서 멈추는 이유), 정리 · elkjs 삭제 뒤 `scripts/third-party-notices.ts` 가 이미지에 든 230개만 남겨 `/app/THIRD_PARTY_NOTICES.spdx.json` · `/app/THIRD_PARTY_LICENSES.txt` 를 씀. `"license": "MIT"`. `tests/arch/licenses.test.ts` 가 표 밖 라이선스를 막고, elkjs 를 지운 이미지로 빈 DB 에 마이그레이션 96개 적용 확인. CI 통과.
 
 ## R-250 · 사람 이름 호칭 · 이름 목록 구조 시험과 PR 검사
 
