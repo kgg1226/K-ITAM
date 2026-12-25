@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { PersonSub } from '@/core/ui/person-sub'
 import { PersonPickChips, type PickPerson } from '@/core/ui/person-pick'
 import { useRouter } from 'next/navigation'
-import { ManagerHead, type ManagerCandidate } from '@/core/ui/manager'
+import { ManagerHead } from '@/core/ui/manager'
 import { managerText } from '@/core/locales/ko'
 import { showDate } from '@/core/ui/date'
 import type { AccessRecordDto, AccountDto } from '../dto'
@@ -80,7 +80,7 @@ function SharedTransferBox({ account, pickSource }: { account: AccountDto; pickS
  * 접근 가능자 명단은 시점마다 쌓이고 지난 명단을 덮어쓰지 않으므로 같은 사람이 여러 번 나온다(03-flows 11).
  */
 export function SharedCard({
-  account, pickSource, records, candidates, locale,
+  account, pickSource, records, managerSource, locale,
 }: {
   locale: string
   account: AccountDto
@@ -88,8 +88,8 @@ export function SharedCard({
   pickSource: string
   /** `null` 이면 이 사람에게 명단이 숨김이다 — "접근 가능자" 줄을 그리지 않는다(03-decisions 13-171 ②, 리뷰 R-76 다) */
   records: AccessRecordDto[] | null
-  /** 최고 관리자에게만 — 책임자로 고를 수 있는 사람(로그인 계정이 이어진 재직 · 휴직자) */
-  candidates: ManagerCandidate[] | null
+  /** 최고 관리자에게만 — 책임자 후보 주소(로그인 계정이 이어진 재직 · 휴직자, 검색형 사람 선택). 아니면 `null` */
+  managerSource: string | null
 }) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
@@ -144,7 +144,7 @@ export function SharedCard({
           managerPending: shared.pending,
           can: { assignManager: shared.can.assignManager, acceptManager: shared.can.acceptManager },
         }}
-        candidates={candidates}
+        pickSource={managerSource}
         locale={locale}
       />
       {shared.can.acceptManager && <SharedTransferBox account={account} pickSource={pickSource} />}

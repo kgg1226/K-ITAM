@@ -1,6 +1,6 @@
 import { randomBytes, randomInt } from 'node:crypto'
 import { expect, test, type Page } from '@playwright/test'
-import { ADMIN, ensureAdminPerson, watchErrors, uniqueTag } from './helpers'
+import { ADMIN, ensureAdminPerson, pickPerson, watchErrors, uniqueTag } from './helpers'
 
 /**
  * 리뷰 R-68 — 퇴사 정리 상자(03-decisions 13-161, screens 임직원 상세).
@@ -115,7 +115,8 @@ test('퇴사 정리 상자 — 세 묶음, 자산을 회수 접수해야 "퇴사
   await handover.click()
   await expect(handover).toHaveAttribute('aria-expanded', 'true')
   await expect(handovers.getByLabel('사유 (필수)')).toHaveValue('퇴사 정리')
-  await handovers.getByLabel('맡길 사람').selectOption(meId)
+  // 맡길 사람은 검색형 한 사람 칸(13-362) — 떠나는 사람은 후보에서 빠진다
+  await pickPerson(handovers, handovers.locator('.mgr-form .pick__value'), me, meId)
   await handovers.getByRole('button', { name: '지정', exact: true }).click()
   await expect(handovers.locator('.tag--pending')).toHaveText(`이관 대기 — ${me}`)
   await expect(box.getByRole('heading', { name: '퇴사 정리' })).toBeFocused()

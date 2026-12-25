@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { ADMIN, ensureAdminPerson, ensurePeople, pickChip, uniqueTag } from './helpers'
+import { ADMIN, ensureAdminPerson, ensurePeople, pickChip, pickPerson, uniqueTag } from './helpers'
 
 /**
  * 맡길 사람(점검 대상 2)은 로그인 계정이 이어져 있어야 한다 — 권한 부여로 확인 · 만든다(있으면 잇기만). 이름 끝에 붙일 표시를 돌려준다.
@@ -42,11 +42,13 @@ test('최고 관리자가 소프트웨어의 관리 책임자를 지정하면 �
 
   // ── 지정 — 사람과 사유. 받는 사람이 확인하기 전까지 이관 대기다 ──
   await head.locator('button:has-text("변경")').click()
-  const who = head.locator('.mgr-form select')
   await expect(head.locator('.mgr-form button:has-text("지정")')).toBeDisabled()
-  const value = await who.locator('option', { hasText: '점검 대상 2' }).getAttribute('value')
-  await who.selectOption(value!)
-  await head.locator('.mgr-form input').fill(`디자인 도구 담당 ${tag}`)
+  // 맡길 사람은 검색형 한 사람 칸(13-362) — 후보는 찾을 때 불러오고, 로그인 계정이 없는 점검 대상 3 은 없다
+  await head.locator('.mgr-form .pick__value').click()
+  await head.locator('input.pick__search').fill('점검 대상')
+  await expect(head.getByRole('option').filter({ hasText: '점검 대상 3' })).toHaveCount(0)
+  await head.getByRole('option').filter({ hasText: '점검 대상 2' }).first().click()
+  await head.locator('.mgr-form input:not(.pick__search)').fill(`디자인 도구 담당 ${tag}`)
   await head.locator('.mgr-form button:has-text("지정")').click()
   await expect(head.locator('.tag--pending')).toHaveText('이관 대기 — 점검 대상 2')
   await expect(head).toContainText('없음')
@@ -54,7 +56,7 @@ test('최고 관리자가 소프트웨어의 관리 책임자를 지정하면 �
   // ── 거두기 — 사유 필수 ──
   await head.locator('button.btn-link:has-text("이관 취소")').click()
   await expect(head.locator('.mgr-form button:has-text("이관 취소")')).toBeDisabled()
-  await head.locator('.mgr-form input').fill(`잘못 지정 ${tag}`)
+  await head.locator('.mgr-form input:not(.pick__search)').fill(`잘못 지정 ${tag}`)
   await head.locator('.mgr-form button:has-text("이관 취소")').click()
   await expect(head.locator('.tag--pending')).toHaveCount(0)
 
@@ -94,15 +96,14 @@ test('하드웨어 자산도 같다 — 자산 상세 머리에서 지정하면 
   const head = page.getByRole('region', { name: '관리 책임자', exact: true }).locator('.mgr-head')
   await expect(head.locator('.mgr-head__big')).toHaveText('없음')
   await head.locator('button:has-text("관리 책임자 지정")').click()
-  const who = head.locator('.mgr-form select')
-  const value = await who.locator('option', { hasText: '점검 대상 2' }).getAttribute('value')
-  await who.selectOption(value!)
-  await head.locator('.mgr-form input').fill(`장비 담당 ${tag}`)
+  // 맡길 사람은 검색형 한 사람 칸(13-362) — 로그인 계정이 이어진 사람만 후보다
+  await pickPerson(head, head.locator('.mgr-form .pick__value'), '점검 대상 2')
+  await head.locator('.mgr-form input:not(.pick__search)').fill(`장비 담당 ${tag}`)
   await head.locator('.mgr-form button:has-text("지정")').click()
   await expect(head.locator('.tag--pending')).toHaveText('이관 대기 — 점검 대상 2')
 
   await head.locator('button.btn-link:has-text("이관 취소")').click()
-  await head.locator('.mgr-form input').fill(`잘못 지정 ${tag}`)
+  await head.locator('.mgr-form input:not(.pick__search)').fill(`잘못 지정 ${tag}`)
   await head.locator('.mgr-form button:has-text("이관 취소")').click()
   await expect(head.locator('.tag--pending')).toHaveCount(0)
 
@@ -145,17 +146,16 @@ test('공용 계정도 같다 — 카드 머리에서 책임자를 지정하면 
   await expect(head).toContainText(myName)
   await expect(head.locator('.tag--pending')).toHaveCount(0)
   await head.locator('button:has-text("변경")').click()
-  const who = head.locator('.mgr-form select')
-  const value = await who.locator('option', { hasText: '점검 대상 2' }).getAttribute('value')
-  await who.selectOption(value!)
-  await head.locator('.mgr-form input').fill(`운영 계정 담당 ${tag}`)
+  // 맡길 사람은 검색형 한 사람 칸(13-362) — 로그인 계정이 이어진 사람만 후보다
+  await pickPerson(head, head.locator('.mgr-form .pick__value'), '점검 대상 2')
+  await head.locator('.mgr-form input:not(.pick__search)').fill(`운영 계정 담당 ${tag}`)
   await head.locator('.mgr-form button:has-text("지정")').click()
   await expect(head.locator('.tag--pending')).toHaveText('이관 대기 — 점검 대상 2')
   // 지금 책임자는 확인 전까지 그대로 맡는다
   await expect(head).toContainText(myName)
 
   await head.locator('button.btn-link:has-text("이관 취소")').click()
-  await head.locator('.mgr-form input').fill(`잘못 지정 ${tag}`)
+  await head.locator('.mgr-form input:not(.pick__search)').fill(`잘못 지정 ${tag}`)
   await head.locator('.mgr-form button:has-text("이관 취소")').click()
   await expect(head.locator('.tag--pending')).toHaveCount(0)
 
@@ -174,10 +174,14 @@ test('공용 계정을 만들 때 다른 사람을 고르면 만든 사람이 �
   await page.goto('/ko/accounts/shared')
   await page.click('button:has-text("공용 계정 등록")')
   await expect(page.locator('#shared-responsible-help')).toHaveText('다른 사람을 선택하면 그 사람이 이관 확인할 때까지 내가 맡습니다')
-  // 고르기 목록은 지정할 수 있는 사람만 — 로그인 계정이 없는 점검 대상 3 은 없다
-  await expect(page.locator('#shared-responsible option', { hasText: '점검 대상 3' })).toHaveCount(0)
+  // 책임자 칸은 검색형 한 사람 칸(13-362) — 지정할 수 있는 사람만, 로그인 계정이 없는 점검 대상 3 은 없다
   await page.locator('#shared-sw').selectOption({ label: sw })
-  await page.locator('#shared-responsible').selectOption({ label: '점검 대상 2' })
+  const resp = page.locator('.assign .pick--one').filter({ has: page.locator('#shared-responsible') })
+  await expect(page.locator('#shared-responsible')).toHaveAccessibleDescription('다른 사람을 선택하면 그 사람이 이관 확인할 때까지 내가 맡습니다')
+  await page.locator('#shared-responsible').click()
+  await resp.locator('input.pick__search').fill('점검 대상')
+  await expect(resp.getByRole('option').filter({ hasText: '점검 대상 3' })).toHaveCount(0)
+  await resp.getByRole('option').filter({ hasText: '점검 대상 2' }).first().click()
   await page.fill('#shared-login', `mk-${tag}`)
   await pickChip(page.locator('.assign fieldset .pick--many'), myName)
   await page.click('.assign button:has-text("저장")')

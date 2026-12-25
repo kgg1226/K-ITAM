@@ -3,9 +3,8 @@
 import { useId, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { managerText as t } from '@/core/locales/ko'
-import { personOptionLabel } from '@/core/domain/person-sub'
 import { focusRegionTitle } from '@/core/ui/focus-region'
-import type { ManagerCandidateDto } from '../dto'
+import { PersonPick } from '@/core/ui/person-pick'
 import { ko } from '../locales/ko'
 
 /**
@@ -14,10 +13,11 @@ import { ko } from '../locales/ko'
  * 받는 사람이 "이관 확인" 을 눌러야 맡는다 — 그때까지 줄은 "이관 대기 — 이름" 으로 남는다. 사유는 api 가 받는 그대로 필수이고
  * "퇴사 정리" 를 미리 적어 둔다. 되면 상자를 다시 그리고 초점을 상자 제목으로 옮긴다.
  */
-export function HandoverButton({ base, candidates, labelledBy }: {
+export function HandoverButton({ base, pick, labelledBy }: {
   /** 그 객체의 지정 api — `/api/account/software/{id}/manager` · `/api/account/accounts/{id}/responsible` */
   base: string
-  candidates: ManagerCandidateDto[]
+  /** 인수자 후보 주소(검색형 한 사람 칸)와 뺄 사람(떠나는 사람) */
+  pick: { source: string; skip: string }
   /** 줄의 이름(소프트웨어 · 공용 계정) id — 단추 이름이 "인수자 지정 {이름}" 으로 들린다 */
   labelledBy: string
 }) {
@@ -59,13 +59,10 @@ export function HandoverButton({ base, candidates, labelledBy }: {
         <form id={`${id}-form`} className="offboard__form mgr-form" onSubmit={submit}>
           {/* 칸과 이름은 for/id 로 잇는다 — 감싸기만으로는 음성 제어 도구가 칸을 못 찾는다(Modern Web Guidance `accessibility`) */}
           <label htmlFor={`${id}-pick`}>{t.pick}</label>
-          <select
-            id={`${id}-pick`} value={personId} onChange={(e) => setPersonId(e.target.value)} disabled={busy} required
-            aria-describedby={`${id}-help`}
-          >
-            <option value="">{t.pickNone}</option>
-            {candidates.map((c) => <option key={c.id} value={c.id}>{personOptionLabel(c)}</option>)}
-          </select>
+          <PersonPick
+            id={`${id}-pick`} source={pick.source} skip={[pick.skip]} value={null} label={t.pick} disabled={busy} required
+            describedBy={`${id}-help`} onChange={(p) => setPersonId(p?.id ?? '')}
+          />
           <label htmlFor={`${id}-reason`}>{t.reason}</label>
           <input id={`${id}-reason`} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} disabled={busy} required />
           <p id={`${id}-help`} className="form-help">{t.pickHelp}</p>

@@ -7,7 +7,7 @@ import { LIST_PAGE_SIZE, LIST_PAGE_SIZES, pageRange, sizeParam, type PageRange }
 import type { Prisma } from '@prisma/client'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import {
-  isSuperadmin, canReadKeyRoleList, canDeleteJobRole, canDeleteOrg, canManageAccessLocation, canManageDirectory, canSeeAccessLocation, canManageJobGrade, canMarkPersonLeft, canReadDirectory, canReadJobGrade, canRegisterAsset, canSeeField,
+  isSuperadmin, canAssignManager, canManageAccount, canReadKeyRoleList, canDeleteJobRole, canDeleteOrg, canManageAccessLocation, canManageDirectory, canSeeAccessLocation, canManageJobGrade, canMarkPersonLeft, canReadDirectory, canReadJobGrade, canRegisterAsset, canSeeField,
 } from '@/core/domain/auth/policy'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { LEAVE_BLOCKING_STATUSES } from '@/core/domain/asset/rules'
@@ -35,6 +35,7 @@ import {
   type GradeSource,
 } from '@/core/app/asset/regrade'
 import { countSharedAssetsOfOrgTx } from '@/core/app/asset/shared'
+import { listManagerCandidateIds } from '@/core/app/access/manager'
 import { readCiaCriteria, saveCiaCriteria } from '@/core/app/settings/module-setting'
 import { accessLocationMode } from '@/core/app/settings/access-location'
 import { securityGrade } from '@/core/domain/security-grade'
@@ -1914,13 +1915,19 @@ export const PICK_LIMIT = 20
 /**
  * 사람 선택 칸의 대상 범위 — 칸마다 지금 범위를 그대로 따른다(13-362 ④).
  * - `assignable` 자산 · 계정을 줄 수 있는 사람(퇴사 제외 — `listAssignablePeople` 과 같은 범위)
+ * - `manager` 관리 책임자 · 공용 계정 책임자로 고를 수 있는 사람(로그인 계정이 이어진 재직 · 휴직자 — `listManagerCandidateIds`,
+ *   05-questions U5-1 (다)). 누가 로그인 계정을 가졌는지가 드러나므로 그 칸을 쓰는 사람(관리 책임자 지정 · 공용 계정 등록)만 읽는다
  */
-export const PICK_SCOPES = ['assignable'] as const
+export const PICK_SCOPES = ['assignable', 'manager'] as const
 export type PickScope = (typeof PICK_SCOPES)[number]
 
-function pickWhere(scope: PickScope): Prisma.PersonWhereInput {
+async function pickWhere(ctx: Ctx, scope: PickScope): Promise<Prisma.PersonWhereInput> {
   switch (scope) {
     case 'assignable': return { status: { not: 'LEFT' } }
+    case 'manager': {
+      if (!canAssignManager(ctx) && !canManageAccount(ctx)) throw new NotFound()
+      return { id: { in: [...(await listManagerCandidateIds())] } }
+    }
   }
 }
 
@@ -1948,7 +1955,7 @@ export async function listPeopleToPick(
   requireRead(ctx)
   // `pledgeHint` 는 위 층이 그 자산의 배정 권한(관리 책임자)을 확인한 뒤에만 켠다(13-364 ②)
   const hint = canSeePledgeHint(ctx) || opts.pledgeHint === true
-  const base = pickWhere(scope)
+  const base = await pickWhere(ctx, scope)
   const term = q?.trim() ?? ''
   if (!term) {
     const rows = await prisma.person.findMany({ where: base, select: PICK_SELECT, orderBy: PEOPLE_ORDER, take: PICK_LIMIT + 1 })

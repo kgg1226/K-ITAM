@@ -2,6 +2,7 @@ import Link from 'next/link'
 import type { PanelProps } from '@/core/slots'
 import { managerText } from '@/core/locales/ko'
 import { sharedAccountsHref, softwareHref } from '@/core/ui/links'
+import { PICK_MANAGER } from '@/modules/directory/reads'
 import { getLeaveAccounts } from '../service'
 import { ko } from '../locales/ko'
 import { HandoverButton } from './handover-button'
@@ -34,10 +35,10 @@ export default async function LeaveAccounts({ ctx, locale, subjectId }: PanelPro
                     <span className="offboard__name">{h.kind === 'software' ? ko.leaveAsManager : ko.leaveAsResponsible}</span>
                   </span>
                   {h.pendingName && <span className="tag tag--pending">{managerText.pending(h.pendingName)}</span>}
-                  {d.candidates && (
+                  {d.handoverSkip && (
                     <HandoverButton
                       base={h.kind === 'software' ? `/api/account/software/${h.id}/manager` : `/api/account/accounts/${h.id}/responsible`}
-                      candidates={d.candidates} labelledBy={nameId}
+                      pick={{ source: PICK_MANAGER, skip: d.handoverSkip }} labelledBy={nameId}
                     />
                   )}
                 </li>

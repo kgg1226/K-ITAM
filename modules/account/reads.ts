@@ -4,12 +4,12 @@ import type { Ctx } from '@/core/domain/auth/ctx'
 
 // 공개 함수가 돌려주는 타입도 여기서 내보낸다. 상대 모듈은 dto.ts 를 직접 보지 않는다.
 export type {
-  AccountDto, AccountExportRowDto, AccountPickDto, AccountStatus, AssignChoicesDto, JobRolePickDto, LeaveAccountsDto, ManagerCandidateDto, MyRequestDto, PendingRequestDto, PlanDto,
+  AccountDto, AccountExportRowDto, AccountPickDto, AccountStatus, AssignChoicesDto, JobRolePickDto, LeaveAccountsDto, MyRequestDto, PendingRequestDto, PlanDto,
   ReclaimRowDto, RecentSeatChangeDto, RequestBoxDto, SeatFactsDto, SeatHolderDto, SoftwareAccountPageDto, SoftwareDto, SoftwareManagerDto, SoftwareType,
 } from './dto'
 
 import {
-  countAccountsForExport, countReclaimPending, countSoftwareForExport, getAssignChoices, getLeaveAccounts, getRequestBox, getSoftware, listAccounts, listAccountsForExport, listManagedShared, listManagedSoftware, listManagerCandidates,
+  countAccountsForExport, countReclaimPending, countSoftwareForExport, getAssignChoices, getLeaveAccounts, getRequestBox, getSoftware, listAccounts, listAccountsForExport, listManagedShared, listManagedSoftware,
   listPlanBriefs, listPlanCostBasis, listReclaimPending, listRecentSeatChanges, listSeatFacts, listSeatHolders, listSoftware, listSoftwareAccountPage, listSoftwareNames, listSoftwareRaises,
 } from './service'
 import { canSeeField } from '@/core/domain/auth/policy'
@@ -76,9 +76,6 @@ export { listPlanBriefs }
  * 처리하는 사람이 아니면 상자 칸이 비어서 온다.
  */
 export { getRequestBox }
-
-/** 관리 책임자로 고를 수 있는 사람 — 최고 관리자의 "관리 책임자 · 변경" 이 쓴다(05-questions U5-1 (다)). */
-export { listManagerCandidates }
 
 /** 사람들이 관리 책임자로 맡은 소프트웨어 — `slot.ts` 의 `managedBy` 가 core 에 넘긴다(04-architecture). */
 export { listManagedSoftware }

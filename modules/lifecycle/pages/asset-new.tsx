@@ -5,7 +5,8 @@ import { PageHead } from '@/core/ui/page-head'
 import { listClassLives, listLeafClasses } from '@/modules/classification/reads'
 import { Panels } from '@/core/ui/panels'
 import { ko } from '../locales/ko'
-import { listAssetManagerCandidates, listInstallLocationChoices } from '../service'
+import { PICK_MANAGER } from '@/modules/directory/reads'
+import { listInstallLocationChoices } from '../service'
 import { AssetForm } from './asset-form'
 import { endpointHiddenAttrKeys } from '@/core/app/endpoint/read'
 
@@ -16,10 +17,10 @@ export default async function AssetNewPage(props: { params: Promise<{ locale: st
   const { locale } = await props.params
   // 관리 책임자 고르기는 최고 관리자에게만(03-flows 21 "자산 등록 · 수정 칸에서 지정할 때", 리뷰 R-53)
   // 분류 내용연수(상위에서 물려받은 값) — 취득일과 함께 내용연수 만료를 미리 채운다(13-198). 취득일 칸이 없는 사람은 채움이 없다
-  const [classes, lives, managerCandidates, locations] = await Promise.all([
+  // 후보는 찾을 때 불러온다(검색형 사람 선택, 13-362 · 리뷰 R-280)
+  const [classes, lives, locations] = await Promise.all([
     listLeafClasses(ctx),
     listClassLives(ctx),
-    canAssignManager(ctx) ? listAssetManagerCandidates(ctx) : Promise.resolve(null),
     listInstallLocationChoices(ctx),
   ])
   const years = new Map(lives.map((l) => [l.id, l.years]))
@@ -31,7 +32,7 @@ export default async function AssetNewPage(props: { params: Promise<{ locale: st
         locale={locale}
         classes={classes.map((c) => ({ id: c.id, name: c.name, code: c.code, lifeYears: years.get(c.id) ?? null }))}
         defs={[]}
-        managerCandidates={managerCandidates}
+        managerSource={canAssignManager(ctx) ? PICK_MANAGER : null}
         hiddenAttrKeys={endpointHiddenAttrKeys()}
         locations={locations.map((l) => l.name)}
       >

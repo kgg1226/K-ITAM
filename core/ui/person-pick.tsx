@@ -192,7 +192,7 @@ export function PersonPickMenu({ name, label, source, selected, allLabel, extras
  * **한 사람 선택 칸**(13-362 ②) — 검토자 · 배정 대상처럼 한 사람만 고르는 칸. 칩을 쓰지 않고 고른 이름이 칸 자리에 남으며 끝의 작은 × 로 지운다.
  * 다시 누르면 검색 목록이 열린다. 폼에는 숨은 칸 `name` 으로, 부르는 쪽 상태에는 `onChange` 로 알린다.
  */
-export function PersonPick({ id, name, source, value, onChange, skip = [], required, label, disabled, extras = [], emptyLabel, submitOnChange }: {
+export function PersonPick({ id, name, source, value, onChange, skip = [], required, label, disabled, extras = [], emptyLabel, submitOnChange, describedBy }: {
   id?: string
   name?: string
   source: string
@@ -211,6 +211,8 @@ export function PersonPick({ id, name, source, value, onChange, skip = [], requi
   emptyLabel?: string
   /** 목록 필터 줄의 한 사람 칸 — 고르거나 지우면 숨은 칸이 다시 그려진 뒤 폼을 한 번 보낸다 */
   submitOnChange?: boolean
+  /** 칸 아래 도움 줄의 id(`aria-describedby`) */
+  describedBy?: string
 }) {
   const [now, setNow] = useState<PickPerson | null>(value)
   const [open, setOpen] = useState(false)
@@ -228,7 +230,7 @@ export function PersonPick({ id, name, source, value, onChange, skip = [], requi
     <div className="pick pick--one" ref={root} data-defer-submit={submitOnChange ? '' : undefined}>
       <div className="pick__field">
         <button
-          id={id} type="button" className="pick__value" aria-expanded={open} aria-label={`${label}: ${now?.name ?? emptyLabel ?? ''}`} disabled={disabled}
+          id={id} type="button" className="pick__value" aria-expanded={open} aria-label={`${label}: ${now?.name ?? emptyLabel ?? ''}`} aria-describedby={describedBy} disabled={disabled}
           onClick={() => setOpen((o) => !o)}
         >
           {now ? <span className="pick__name">{now.name}{now.status !== 'ACTIVE' && <span className="tag">{common.personStatus[now.status]}</span>}</span>

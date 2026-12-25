@@ -33,7 +33,8 @@ export { listPeopleByIds, listPeopleToPick, PICK_LIMIT } from './service'
 export type { PickScope } from './service'
 /** 검색형 사람 선택 조각(`core/ui/person-pick.tsx`)의 후보 주소 — 자산 · 계정을 줄 수 있는 사람(퇴사 제외) */
 export const PICK_ASSIGNABLE = '/api/directory/people?pick=assignable'
-/** 퇴사자까지 모든 임직원 — 퇴사자 계정도 찾는 필터 칸 */
+/** 관리 책임자 · 공용 계정 책임자 후보 주소 — 로그인 계정이 이어진 재직 · 휴직자(관리 책임자 지정 · 공용 계정 등록 권한만) */
+export const PICK_MANAGER = '/api/directory/people?pick=manager'
 export type { PersonPickDto, PersonPickListDto } from './dto'
 
 function requireRead(ctx: Ctx) {

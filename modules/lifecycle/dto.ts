@@ -134,8 +134,6 @@ export type AssetEventDto = {
  */
 export type AssetManagerDto = { id: string; name: string; orgName: string | null; left: boolean; sub?: PersonSubParts }
 
-/** 관리 책임자로 고를 수 있는 사람 — 로그인 계정이 이어진 재직 · 휴직자(05-questions U5-1 (다)) */
-export type ManagerCandidateDto = { id: string; name: string; orgName: string | null; /** 직책(리뷰 R-54) — 고르기 칸의 "이름 (조직 · 직책)" */ title: string | null }
 
 /**
  * 자산 상세 "라이프사이클" 띠의 재료(03-decisions 13-252 · 리뷰 R-190). 사람은 id 대신 이 자산 안에서만 쓰는 열쇠(`h1` …)이고,
