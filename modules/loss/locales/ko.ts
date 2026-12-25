@@ -81,6 +81,17 @@ export const ko = {
     noAsset: '자산 없음',
     checks: (n: number, m: number) => `확인 항목 ${n} / ${m}`,
     judgedAlready: '이미 판정한 훈련입니다.',
+    // 훈련 ↔ 실제 변경(03-flows 8 "훈련 ↔ 실제 변경의 처리", 13-368 ⑤) — 메뉴 이름이 창 제목이다
+    toReal: '실제 사고로 변경',
+    toDrill: '훈련으로 변경',
+    toRealNoAsset: '자산을 고른 신고만 실제 사고로 바꿀 수 있습니다',
+    toRealBusy: '이 자산에는 판정을 기다리는 다른 신고가 있습니다.',
+    toDrillNotReport: '판정 전 신고만 훈련으로 바꿀 수 있습니다.',
+    assetReverted: '자산 상태 되돌림',
+    switchReason: '사유',
+    switchReasonOptional: '사유(선택)',
+    switchSubmit: '변경',
+    switchCancel: '취소',
     /** 판정 결과(06-glossary IncidentDrillResult) — 변경 이력의 값 말과 같다 */
     result: { CONFIRMED: '확정', DISMISSED: '종결' } as Record<string, string>,
   },

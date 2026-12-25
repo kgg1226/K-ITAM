@@ -4,14 +4,15 @@
 // lifecycle.reads, 쓰기는 core/app/asset 의 changeIncident(상태 변경과 이력이 한 트랜잭션).
 
 import { prisma } from '@/core/infra/db'
-import { unitOfWork } from '@/core/infra/prisma/asset-repo'
+import { reposIn, unitOfWork } from '@/core/infra/prisma/asset-repo'
+import type { UnitOfWork } from '@/core/domain/asset/repo'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { canJudgeLoss, canReadLoss, canReportLost } from '@/core/domain/auth/policy'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { changeIncident } from '@/core/app/asset/incident'
 import { notify } from '@/core/app/notify'
 import { actorPersonIds, listAccountLabels } from '@/core/app/account/names'
-import { findIncidentAsset, listAssetBriefs, listDrillAssetChoices, listAssetViolationsTx, listIncidentAssets, listIncidentEvents, listIncidentReportKinds } from '@/modules/lifecycle/reads'
+import { findIncidentAsset, findIncidentReportTx, listAssetBriefs, listDrillAssetChoices, listAssetViolationsTx, listIncidentAssets, listIncidentEvents, listIncidentReportKinds } from '@/modules/lifecycle/reads'
 import type { IncidentKind } from '@/core/domain/asset/types'
 import type { Prisma } from '@prisma/client'
 import { dayOf, dayToDate, kstToday, shiftDays } from '@/core/domain/day'
@@ -43,6 +44,13 @@ function reasonOf(raw: string | null | undefined): string {
   if (!v) throw new Invalid('사유를 적어야 합니다.')
   if (v.length > 200) throw new Invalid('사유는 200자까지입니다.')
   return v
+}
+
+/** 고를 수 있는 사유 — 비면 null(훈련 → 실제 변경, 03-flows 8) */
+function optionalReasonOf(raw: string | null | undefined): string | null {
+  const v = raw?.trim() ?? ''
+  if (v.length > 200) throw new Invalid('사유는 200자까지입니다.')
+  return v || null
 }
 
 /** 수행자 표시. `user` 는 core 소유라 창구로 읽는다(R-12). */
@@ -247,13 +255,14 @@ export async function recordDrillJudgment(
   requireJudge(ctx)
   const note = reasonOf(input.reason)
   await prisma.$transaction(async (tx) => {
-    const d = await tx.incidentDrill.findUnique({ where: { id: input.id }, select: { id: true, kind: true, result: true, version: true, asset: { select: { assetNo: true } } } })
+    const d = await tx.incidentDrill.findUnique({ where: { id: input.id }, select: { id: true, kind: true, result: true, switchedAt: true, version: true, asset: { select: { assetNo: true } } } })
     if (!d) throw new NotFound()
-    if (d.result) throw new Conflict(ko.drill.judgedAlready)
+    // 실제 사고로 바꾼 훈련도 판정하지 않는다 — 그 판정은 실제 신고 쪽에서
+    if (d.result || d.switchedAt) throw new Conflict(ko.drill.judgedAlready)
     const total = checksOf(d.kind)
     if (!Number.isInteger(input.checksDone) || input.checksDone < 0 || input.checksDone > total) throw new Invalid(ko.failed)
     const done = await tx.incidentDrill.updateMany({
-      where: { id: d.id, version: input.version, result: null },
+      where: { id: d.id, version: input.version, result: null, switchedAt: null },
       data: { result: input.result, judgeNote: note, judgedBy: ctx.userId, judgedAt: now, checksDone: input.checksDone, checksTotal: total, version: { increment: 1 } },
     })
     if (done.count !== 1) throw new Conflict(ko.stale)
@@ -266,12 +275,82 @@ export async function recordDrillJudgment(
   })
 }
 
+/** 받은 tx 안에서 도는 작업 단위 — 자산 사고 상태 변경(core)과 훈련 줄 · 변경 이력을 한 트랜잭션에 둔다(절대 규칙 6) */
+const inTx = (tx: Prisma.TransactionClient): UnitOfWork => ({ run: (fn) => fn(reposIn(tx)) })
+
+/**
+ * 훈련 → 실제(03-flows 8 "훈련 ↔ 실제 변경의 처리", 13-368 ⑤) — 판정 전 · 자산을 고른 훈련만. 자산은 실제 신고와 같이 분실 의심이 되고(이력 `LOST_REPORT`,
+ * 사유는 훈련 신고 사유), 훈련 줄은 `switchedAt` 이 차서 목록 · 점검 표에서 빠진다. 커밋 뒤 실제 신고와 같은 알림
+ */
+export async function recordDrillToReal(ctx: Ctx, input: { id: string; version: number; reason?: string | null }): Promise<void> {
+  if (!drillOn(ctx)) throw new NotFound()
+  requireJudge(ctx)
+  const reason = optionalReasonOf(input.reason)
+  const d = await prisma.incidentDrill.findUnique({ where: { id: input.id }, select: { id: true, kind: true, assetId: true, reportNote: true, result: true, switchedAt: true } })
+  if (!d) throw new NotFound()
+  if (d.result || d.switchedAt) throw new Conflict(ko.drill.judgedAlready)
+  if (!d.assetId) throw new Invalid(ko.drill.toRealNoAsset)
+  const a = await findIncidentAsset(ctx, d.assetId)
+  if (!a || a.opStatus === 'DISPOSED') throw new NotFound()
+  if (a.incidentStatus !== 'NONE') throw new Conflict(ko.drill.toRealBusy)
+  await prisma.$transaction(async (tx) => {
+    const done = await tx.incidentDrill.updateMany({
+      where: { id: d.id, version: input.version, result: null, switchedAt: null },
+      data: { switchedAt: new Date(), version: { increment: 1 } },
+    })
+    if (done.count !== 1) throw new Conflict(ko.stale)
+    await changeIncident(inTx(tx), { assetId: a.id, action: 'REPORT', actorId: ctx.userId, note: d.reportNote, source: 'ui', kind: d.kind, version: a.version })
+    await writeChangeLog(tx, ctx, {
+      entity: 'incident_drill', entityId: d.id, type: 'INCIDENT_DRILL_TO_REAL', action: 'UPDATE',
+      label: `${ko.incidentKind[d.kind]} · ${a.assetNo}`,
+      before: { switched: false },
+      after: { switched: true, assetNo: a.assetNo, ...(reason ? { reason } : {}) },
+    })
+  })
+  const asset = `${a.assetNo} ${a.name}`
+  await notify({
+    kind: 'LOST_REPORTED', href: '/incidents',
+    title: ko.notifyTitle(ko.incidentKind[d.kind]!, asset),
+    body: ko.notifyBody(ko.incidentKind[d.kind]!, asset, d.reportNote),
+    targetId: a.id,
+  })
+}
+
+/**
+ * 실제 → 훈련(03-flows 8 "훈련 ↔ 실제 변경의 처리", 13-368 ⑤) — 사람이 올린 신고(분실 의심)만, 사유 필수. 자산 사고 상태를 신고 전으로 돌리고(이력 `LOST_TO_DRILL`,
+ * 할 일 알림 처리 완료), 원래 신고의 시각 · 계정 · 사유 · 종류로 훈련 줄을 만든다. 변경 이력 한 줄에 "자산 상태 되돌림"
+ */
+export async function recordRealToDrill(ctx: Ctx, input: { assetId: string; version: number; reason: string }): Promise<void> {
+  if (!drillOn(ctx)) throw new NotFound()
+  requireJudge(ctx)
+  const reason = reasonOf(input.reason)
+  const a = await findIncidentAsset(ctx, input.assetId)
+  if (!a) throw new NotFound()
+  if (a.incidentStatus !== 'SUSPECT_LOST') throw new Conflict(ko.drill.toDrillNotReport)
+  await prisma.$transaction(async (tx) => {
+    const report = await findIncidentReportTx(tx, a.id)
+    if (!report) throw new Conflict(ko.drill.toDrillNotReport)
+    const kind = a.incidentKind ?? report.kind
+    await changeIncident(inTx(tx), { assetId: a.id, action: 'TO_DRILL', actorId: ctx.userId, note: reason, source: 'ui', version: input.version })
+    const row = await tx.incidentDrill.create({
+      data: { kind, assetId: a.id, reportNote: report.note ?? reason, reportedBy: report.actorId ?? ctx.userId, reportedAt: report.at },
+      select: { id: true },
+    })
+    await writeChangeLog(tx, ctx, {
+      entity: 'incident_drill', entityId: row.id, type: 'INCIDENT_DRILL_FROM_REAL', action: 'CREATE',
+      label: `${ko.incidentKind[kind]} · ${a.assetNo} · ${ko.drill.assetReverted}`,
+      before: { incidentStatus: 'SUSPECT_LOST' },
+      after: { incidentStatus: 'NONE', kind, assetNo: a.assetNo, reason },
+    })
+  })
+}
+
 /** 판정 대기 표의 훈련 행 — 판정 전 훈련, 신고 순(최근이 위). 기능이 꺼졌으면 빈 목록 */
 export async function listOpenDrills(ctx: Ctx, filter: { kind?: IncidentKind | null } = {}): Promise<DrillRowDto[]> {
   requireRead(ctx)
   if (!drillOn(ctx)) return []
   const rows = await prisma.incidentDrill.findMany({
-    where: { result: null, ...(filter.kind ? { kind: filter.kind } : {}) },
+    where: { result: null, switchedAt: null, ...(filter.kind ? { kind: filter.kind } : {}) },
     select: { id: true, kind: true, assetId: true, reportNote: true, reportedAt: true, version: true },
     orderBy: { reportedAt: 'desc' }, take: 200,
   })
@@ -298,7 +377,7 @@ export async function countDrillReviewTx(tx: Prisma.TransactionClient, period: s
   const from = new Date(`${periodStartDay('YEARLY', p)}T00:00:00+09:00`)
   const to = new Date(`${Number(p.slice(0, 4)) + 1}-01-01T00:00:00+09:00`)
   const rows = await tx.incidentDrill.findMany({
-    where: { reportedAt: { gte: from, lt: to } },
+    where: { reportedAt: { gte: from, lt: to }, switchedAt: null },
     select: { kind: true, reportedAt: true, judgedAt: true, checksDone: true, checksTotal: true },
     orderBy: { reportedAt: 'asc' },
   })

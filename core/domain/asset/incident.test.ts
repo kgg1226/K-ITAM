@@ -15,10 +15,10 @@ const base: Asset = {
 
 /** 03-flows 8 의 사고 상태 전이표를 그대로 옮긴 것. 빈 칸은 거부다. */
 const EXPECTED: Record<IncidentStatus, Record<IncidentAction, IncidentStatus | null>> = {
-  NONE: { REPORT: 'SUSPECT_LOST', ESCALATE: 'INVESTIGATING', CONFIRM: null, DISMISS: null },
-  SUSPECT_LOST: { REPORT: null, ESCALATE: null, CONFIRM: 'LOST', DISMISS: 'NONE' },
-  INVESTIGATING: { REPORT: null, ESCALATE: null, CONFIRM: 'LOST', DISMISS: 'NONE' },
-  LOST: { REPORT: null, ESCALATE: null, CONFIRM: null, DISMISS: 'NONE' },
+  NONE: { REPORT: 'SUSPECT_LOST', ESCALATE: 'INVESTIGATING', CONFIRM: null, DISMISS: null, TO_DRILL: null },
+  SUSPECT_LOST: { REPORT: null, ESCALATE: null, CONFIRM: 'LOST', DISMISS: 'NONE', TO_DRILL: 'NONE' },
+  INVESTIGATING: { REPORT: null, ESCALATE: null, CONFIRM: 'LOST', DISMISS: 'NONE', TO_DRILL: null },
+  LOST: { REPORT: null, ESCALATE: null, CONFIRM: null, DISMISS: 'NONE', TO_DRILL: null },
 }
 
 describe('사고 상태 전이표 — 03-flows 8 의 모든 칸', () => {
@@ -52,6 +52,20 @@ describe('사고 상태와 다른 축', () => {
   it('신고와 승격은 실사 표시를 건드리지 않는다', () => {
     expect(applyIncident({ ...base, auditUnchecked: true }, 'ESCALATE').auditUnchecked).toBe(true)
     expect(applyIncident({ ...base, auditUnchecked: true }, 'REPORT').auditUnchecked).toBe(true)
+  })
+})
+
+describe('훈련으로 변경 — 13-368 ⑤ · R-289', () => {
+  it('분실 의심을 없음으로 돌리고 종류를 비우며, 판정이 아니라 실사 미확인 표시는 그대로 둔다', () => {
+    const a = applyIncident({ ...base, incidentStatus: 'SUSPECT_LOST', incidentKind: 'LEAK', auditUnchecked: true }, 'TO_DRILL')
+    expect(a.incidentStatus).toBe('NONE')
+    expect(a.incidentKind).toBeNull()
+    expect(a.auditUnchecked).toBe(true)
+  })
+
+  it('실사 승격(조사 중) · 분실 확정은 훈련으로 바꾸지 않는다', () => {
+    expect(() => applyIncident({ ...base, incidentStatus: 'INVESTIGATING' }, 'TO_DRILL')).toThrow()
+    expect(() => applyIncident({ ...base, incidentStatus: 'LOST' }, 'TO_DRILL')).toThrow()
   })
 })
 

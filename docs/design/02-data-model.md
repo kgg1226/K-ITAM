@@ -994,9 +994,10 @@ lifecycle 의 표다(`asset` 옆, `recovery_test` 와 같은 자리). 고치거�
 | judgedAt? | 판정 시각 — 걸린 시간 = 판정 시각 − 신고 시각 |
 | checksDone? | 판정 때 체크한 확인 항목 수 |
 | checksTotal? | 판정 때 그 종류의 확인 항목 수(뒤에 항목이 바뀌어도 그때 값이 남는다) |
+| switchedAt? | 판정 전에 "실제 사고로 변경" 한 시각(03-flows 8 "훈련 ↔ 실제 변경의 처리", 13-368 ⑤). 차면 판정 대기 표 · 연 1회 점검 표에서 빠진다. 줄은 지우지 않는다 |
 | version | 판정 · 변경 때 함께 보내 그 사이 바뀐 줄을 판정하지 않게 한다 |
 
-loss 의 표다. 자산 칸 · 자산 이력은 건드리지 않는다 — 실제 사고 집계(올해 건수 · 판정 대기 원)는 자산을 세므로 훈련이 저절로 빠진다. 신고 · 판정은 같은 트랜잭션에서 change_log `INCIDENT_DRILL_REPORT` · `INCIDENT_DRILL_JUDGE`(대상 `incident_drill`). 지우지 않는다 — 연 1회 점검(03-flows 26)이 지난 줄을 센다. 색인 (`reportedAt`).
+loss 의 표다. 자산 칸 · 자산 이력은 건드리지 않는다 — 실제 사고 집계(올해 건수 · 판정 대기 원)는 자산을 세므로 훈련이 저절로 빠진다. 신고 · 판정은 같은 트랜잭션에서 change_log `INCIDENT_DRILL_REPORT` · `INCIDENT_DRILL_JUDGE`, 훈련 ↔ 실제 변경은 `INCIDENT_DRILL_TO_REAL` · `INCIDENT_DRILL_FROM_REAL`(대상 `incident_drill`). 지우지 않는다 — 연 1회 점검(03-flows 26)이 지난 줄을 센다. 색인 (`reportedAt`).
 
 ### violation_case — 보안 위반 조치 · ISMS-P 2.2.6 (2026-12-25, 03-decisions 13-325 · 리뷰 R-277)
 
