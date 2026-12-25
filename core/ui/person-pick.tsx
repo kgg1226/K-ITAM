@@ -282,12 +282,17 @@ const CHIP_FOLD = 10
  *   Backspace 는 마지막 칩을 뺀다. 펼친 후보에서 이미 선택한 사람은 빼지 않고 체크 표시, 다시 누르면 해제. ③ 폭은 폼의 다른 입력 칸과 같다
  *   (`--field-w`), 열린 목록은 입력 칸 폭(최소 280px) · 최대 240px 스크롤.
  */
-export function PersonPickChips({ source, value, onChange, label, disabled }: {
+export function PersonPickChips({ source, value, onChange, label, disabled, tools }: {
   source: string
   value: readonly PickPerson[]
   onChange: (next: PickPerson[]) => void
   label: string
   disabled?: boolean
+  /**
+   * 칸 위 한 줄(계정 할당 구획의 일괄 버튼, 13-367 ⑤). `results` 는 후보가 펼쳐져 있고 검색어가 있으며 지금 검색어의 결과가 왔을 때만
+   * 그 후보(최대 20명), 아니면 null — "검색 결과 n명 추가" 가 검색어 없이 재직자 전원을 넣지 못하게
+   */
+  tools?: (s: { results: PickPerson[] | null }) => React.ReactNode
 }) {
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
@@ -319,6 +324,7 @@ export function PersonPickChips({ source, value, onChange, label, disabled }: {
 
   return (
     <div className="pick pick--many" role="group" aria-label={label} ref={root}>
+      {tools?.({ results: open && typed && fresh ? items : null })}
       {value.length > 0 && (
         <ul className="pick__chips">
           {shown.map((p) => (
@@ -327,8 +333,13 @@ export function PersonPickChips({ source, value, onChange, label, disabled }: {
               {!disabled && <button type="button" aria-label={t.remove(p.name)} onClick={() => onChange(value.filter((x) => x.id !== p.id))}>×</button>}
             </li>
           ))}
-          {!unfold && value.length > CHIP_FOLD && (
-            <li><button type="button" className="btn-link" onClick={() => setUnfold(true)}>{t.more(value.length - CHIP_FOLD)}</button></li>
+          {/* 누르면 칩 전체가 펼쳐지고 다시 누르면 접힌다(13-367 ⑤ — 13-358 숫자 토글과 같은 aria-expanded) */}
+          {value.length > CHIP_FOLD && (
+            <li>
+              <button type="button" className="btn-link" aria-expanded={unfold} onClick={() => setUnfold((u) => !u)}>
+                {t.more(value.length - CHIP_FOLD)} <span aria-hidden="true">{unfold ? '▾' : '▸'}</span>
+              </button>
+            </li>
           )}
         </ul>
       )}

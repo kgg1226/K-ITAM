@@ -309,13 +309,18 @@ export type JobRolePickDto = {
   activePersonIds: string[]
 }
 
+/** 직무로 선택이 칩으로 더할 그 직무의 재직자(13-367 ⑤) — 이름과 조직만 */
+export type JobRolePeopleDto = { rows: { id: string; name: string; orgName: string | null; status: 'ACTIVE' }[] }
+
 /**
  * 할당 묶음이 고를 수 있는 것. 소프트웨어 현황·상세와 계정 관리가 모두 이것 하나를 받는다.
  * 이메일은 담지 않는다 — 고르는 데 이름이면 된다(절대 규칙 2).
  */
 export type AssignChoicesDto = {
-  /** 계정을 줄 수 있는 사람 — 퇴사자를 뺀 재직자와 휴직자. 이름으로 고른다. */
-  people: { id: string; name: string; orgName: string | null; title: string | null }[]
+  /*
+   * 계정을 줄 수 있는 사람(퇴사자를 뺀 재직자와 휴직자)은 싣지 않는다 — 할당 칸이 검색형 여러 사람 칸으로 찾는다
+   * (03-decisions 13-367 ⑤, `/api/directory/people?pick=assignable`). 직무로 선택은 `/api/account/job-role-people` 로 이름을 받는다.
+   */
   /** 재직자가 한 명이라도 있는 직무. 이름 순. */
   jobRoles: JobRolePickDto[]
   /** 재직자 가운데 직무가 없어 직무로 고를 수 없는 사람 수. */

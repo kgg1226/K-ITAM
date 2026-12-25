@@ -77,12 +77,13 @@ export const ko = {
   releasedMany: (n: number) => `${n}건을 해제했습니다.`,
   assign: '계정 할당',
   pickPeople: '사람 선택',
-  searchPeople: '이름으로 찾기',
-  pickAll: '보이는 사람 전체 선택',
+  // 할당 칸 위 일괄 버튼(03-decisions 13-367 ⑤) — "전체 선택" 은 검색어가 있을 때 "검색 결과 n명 추가" 로 바뀐다
+  pickAll: '전체 선택',
+  pickResults: (n: number) => `검색 결과 ${n}명 추가`,
   unpickAll: '전체 해제',
-  noSearchHit: '이름이 맞는 사람이 없습니다.',
+  pickedPeople: (n: number) => `${n}명 선택`,
   pickPerson: '한 명 이상 선택해야 합니다.',
-  noPeople: '등록된 임직원이 없습니다.',
+  jobRolePeopleFailed: '직무의 재직자를 불러오지 못했습니다. 잠시 뒤 다시 시도하십시오.',
   assigned: (n: number) => `${n}명에게 붙였습니다.`,
   // 시트 상한 — 넘는 할당은 막는다(03-decisions 13-222 ⑩ · 13-223, 리뷰 R-123). 화면은 글 없이 "{플랜} {사용}/{상한}" 을 붉게 보이고,
   // 같은 뜻은 숫자의 aria-label 과 서버의 거절 문구로 말한다

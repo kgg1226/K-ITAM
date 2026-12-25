@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { ensureAdminPerson, planNamed, releaseAccountsOf, softwareNamed, uniqueTag } from './helpers'
+import { ensureAdminPerson, pickChip, planNamed, releaseAccountsOf, softwareNamed, uniqueTag } from './helpers'
 
 /**
  * 시트 상한 — 넘는 할당은 막는다(03-decisions 13-222 ⑩ · 13-223, 리뷰 R-123. 예전 경고 상자 R-48 을 바꿈). "좌석 한도 도달" 꼬리표는 없고,
@@ -59,8 +59,7 @@ test('소프트웨어 상세 — 딱 채우는 할당은 되고, 넘게 되면 �
   const cap = form.getByRole('alert')
   const submit = form.getByRole('button', { name: '계정 할당' })
   const pick = async (name: string) => {
-    await form.getByRole('searchbox').fill(name)
-    await form.getByLabel(name, { exact: true }).check()
+    await pickChip(form.locator('.pick--many'), name)
   }
 
   // ── 딱 채우는 것(1 / 2 에 한 명)은 넘는 것이 아니다 — 줄 없이 붙는다. 꽉 차도 "좌석 한도 도달" 꼬리표는 없다 ──
@@ -100,10 +99,9 @@ test('소프트웨어 상세 — 딱 채우는 할당은 되고, 넘게 되면 �
   expect(((await res.json()) as { message: string }).message).toBe('상한 둘 시트 2/2, 상한 초과로 할당 불가')
 
   // ── 직무로 여럿 — 빈 시트가 남았어도 고른 수가 넘으면 줄이 선다(0/1). 붙인 뒤라 고른 사람은 비어 있다 ──
-  await form.getByRole('searchbox').fill('')
   await form.getByLabel('직무로 선택').selectOption({ label: `${role} (재직 2명)` })
-  await form.getByRole('button', { name: '선택', exact: true }).click()
-  await expect(form.getByLabel(r1.name, { exact: true })).toBeChecked()
+  await form.getByRole('button', { name: '직무로 선택', exact: true }).click()
+  await expect(form.locator('.pick__chip').filter({ hasText: r1.name })).toHaveCount(1)
   await form.getByLabel('플랜', { exact: true }).selectOption({ label: '상한 하나' })
   await expect(cap.locator('.seat-cap__num')).toHaveText('0/1')
   await expect(submit).toBeDisabled()
@@ -135,8 +133,7 @@ test('소프트웨어 목록의 우측 할당 영역 · 계정 관리의 "계정
   await row.locator('.software__open').click()
   await page.waitForURL(/assign=/)
   const panel = page.locator('#assign-panel form.assign')
-  await panel.getByRole('searchbox').fill(b.name)
-  await panel.getByLabel(b.name, { exact: true }).check()
+  await pickChip(panel.locator('.pick--many'), b.name)
   await panel.getByLabel('플랜', { exact: true }).selectOption({ label: '한 석' })
   await expect(panel.getByRole('alert').locator('.seat-cap__num')).toHaveText('1/1')
   await expect(panel.getByRole('alert').getByRole('link', { name: '시트 추가' })).toHaveAttribute('href', new RegExp(`do=plan-edit&pid=${one.id}$`))
@@ -147,8 +144,7 @@ test('소프트웨어 목록의 우측 할당 영역 · 계정 관리의 "계정
   const area = page.getByRole('region', { name: '계정 할당' })
   await area.getByLabel('소프트웨어').selectOption({ label: swName })
   await area.getByLabel('플랜', { exact: true }).selectOption({ label: '한 석' })
-  await area.getByRole('searchbox').fill(b.name)
-  await area.getByLabel(b.name, { exact: true }).check()
+  await pickChip(area.locator('.pick--many'), b.name)
   await expect(area.getByRole('alert').locator('.seat-cap__num')).toHaveText('1/1')
   await expect(area.getByRole('button', { name: '계정 할당' })).toBeDisabled()
 })

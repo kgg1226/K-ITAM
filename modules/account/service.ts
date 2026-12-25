@@ -41,7 +41,7 @@ import {
 import { pageRange } from '@/core/domain/page-range'
 import { personSubText, withPersonSub } from '@/core/domain/person-sub'
 import type {
-  AccessRecordDto, AccountDto, AccountExportRowDto, AccountRequestKind, AccountRequestStatus, AccountStatus, AssignChoicesDto, AssignResultDto,
+  AccessRecordDto, AccountDto, AccountExportRowDto, JobRolePeopleDto, AccountRequestKind, AccountRequestStatus, AccountStatus, AssignChoicesDto, AssignResultDto,
   JobDefaultChoiceDto, JobDefaultRequestsDto, JobDefaultsDto, LeaveAccountsDto, MyRequestDto, PendingRequestDto, PersonLicensesDto, PlanDto, ReclaimRowDto,
   RecentSeatChangeDto, RequestBoxDto, SeatFactsDto, SeatHolderDto, SoftwareAccountPageDto, SoftwareDto, SoftwareType, PlanCostBasisDto, PlanMonthBasisDto,
   SoftwareReviewDto,
@@ -1534,6 +1534,23 @@ export async function getAssignChoices(ctx: Ctx, softwareId?: string): Promise<A
   else requireManage(ctx)
   // 시트 상한 줄의 [시트 추가] 는 플랜을 고칠 수 있는 사람(`software` 수정)에게만 — 관리 책임자 자격만으로는 아니다(13-223)
   return { ...assignChoicesOf(await listAssignablePeople(ctx)), canEditPlan: canManageAccount(ctx) }
+}
+
+/**
+ * 할당 칸의 "직무로 선택"(03-decisions 13-367 ⑤) — 그 직무의 재직자 이름 · 조직. 칩으로 일괄 더할 사람이라 20명 제한이 없다.
+ * 범위는 `getAssignChoices` 의 직무 묶음과 같다(재직자만, 휴직 · 퇴사 제외). 권한도 같다 — 소프트웨어를 주면 그 관리 책임자도 읽는다.
+ */
+export async function listJobRolePeople(ctx: Ctx, jobRoleId: string, softwareId?: string): Promise<JobRolePeopleDto> {
+  const sw = softwareId ? await prisma.software.findUnique({ where: { id: softwareId }, select: SW_BRIEF }) : null
+  if (softwareId && !sw) throw new NotFound(softwareId)
+  if (sw) requireManageOf(ctx, sw)
+  else requireManage(ctx)
+  const people = await listAssignablePeople(ctx)
+  return {
+    rows: people
+      .filter((p) => p.status === 'ACTIVE' && p.jobRoleId === jobRoleId)
+      .map((p) => ({ id: p.id, name: p.name, orgName: p.orgName ?? null, status: 'ACTIVE' as const })),
+  }
 }
 
 export type AccountPatch = {

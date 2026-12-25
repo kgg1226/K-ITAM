@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { ensureAdminPerson, ensurePeople, pickChip, pickPerson, uniqueTag } from './helpers'
+import { ensureAdminPerson, ensurePeople, pickChip, pickFirstChips, pickPerson, uniqueTag } from './helpers'
 
 /**
  * **화면만으로 끝까지 등록할 수 있는지.** 목록·상세만 만들고 등록 경로를 빠뜨리면
@@ -79,14 +79,11 @@ test('소프트웨어 → 플랜 → 계정 할당 → 공용계정 → 일괄 �
   // ── 계정 할당: 여러 명을 한 번에(계정 탭) ──
   await page.goto(detail)
   await page.getByRole('link', { name: '계정 할당' }).click()
-  const people = page.locator('.assign fieldset input[type=checkbox]')
-  // "계정 할당" 은 주소를 바꾸는 링크다 — 오른쪽 영역이 열린 뒤에 센다
+  // "계정 할당" 은 주소를 바꾸는 링크다 — 오른쪽 영역이 열린 뒤에 고른다. 사람 칸은 검색형 여러 사람 칸(13-367 ⑤)
   await expect(page).toHaveURL(/do=assign/)
-  await expect(people.first()).toBeVisible()
-  const n = Math.min(3, await people.count())
+  const n = await pickFirstChips(page.locator('.assign fieldset .pick--many'), 3)
   // 건너뛰지 않는다 — 전제는 위에서 만들었다. 비어 있으면 그것이 결함이다.
   expect(n, '할당할 임직원이 화면에 없다').toBeGreaterThan(0)
-  for (let i = 0; i < n; i++) await people.nth(i).check()
   await page.locator('.assign').getByLabel('플랜', { exact: true }).selectOption({ label: '상한 3시트' })
   await page.click('.assign button:has-text("계정 할당")')
   await expect(page.locator('.assign .field-done')).toContainText(`${n}명`)

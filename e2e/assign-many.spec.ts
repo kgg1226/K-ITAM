@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { releaseAccountsOf, uniqueTag } from './helpers'
+import { pickChip, releaseAccountsOf, uniqueTag } from './helpers'
 
 /**
  * 묶음 D(04-usage-feedback 14 · 16 · 17) — 여러 건을 한 번에. 할당·해제는 account 한 곳이고
@@ -81,12 +81,13 @@ test('목록에서 직무로 할당하고(14 · 17), 상세에서 직무로 해�
   await expect(row).toHaveClass(/is-current/)
   const form = panel.locator('form.assign')
   await form.getByLabel('직무로 선택').selectOption({ label: `${role} (재직 2명)` })
-  await form.getByRole('button', { name: '선택', exact: true }).click()
-  // 재직자 둘만 체크된다 — 휴직자는 직무로 들어오지 않는다
-  await expect(form.locator('.assign__count')).toHaveText('2건 선택됨')
-  await expect(form.getByLabel(a.name, { exact: true })).toBeChecked()
-  await expect(form.getByLabel(b.name, { exact: true })).toBeChecked()
-  await expect(form.getByLabel(away.name, { exact: true })).not.toBeChecked()
+  await form.getByRole('button', { name: '직무로 선택', exact: true }).click()
+  // 재직자 둘만 칩으로 들어온다 — 휴직자는 직무로 들어오지 않는다(13-367 ⑤)
+  await expect(form.locator('.assign__count')).toHaveText('2명 선택')
+  const chips = form.locator('.pick__chip')
+  await expect(chips.filter({ hasText: a.name })).toHaveCount(1)
+  await expect(chips.filter({ hasText: b.name })).toHaveCount(1)
+  await expect(chips.filter({ hasText: away.name })).toHaveCount(0)
   // 직무로 들어오지 않는 사람 수를 적는다
   await expect(form.locator('.role-pick__outside')).toContainText('휴직')
   // 조작 안내 문장은 두지 않는다(R-201, design-system v3.9 "화면 글") — 수만 남긴다
@@ -147,17 +148,17 @@ test('계정 관리 — 머리 "계정 할당" 칸은 소프트웨어 → 플랜
   const peopleBox = (await panel.locator('fieldset legend').boundingBox())!
   expect(planBox.y).toBeLessThan(peopleBox.y)
   await panel.getByLabel('플랜').selectOption({ label: '기본' })
-  await panel.getByLabel(a.name, { exact: true }).check()
-  await panel.getByLabel(b.name, { exact: true }).check()
+  await pickChip(panel.locator('.pick--many'), a.name, a.id)
+  await pickChip(panel.locator('.pick--many'), b.name, b.id)
   await panel.getByRole('button', { name: '계정 할당' }).click()
   await expect(panel.locator('.field-done')).toHaveText('2명에게 붙였습니다.')
   const rows = page.locator('table.accounts tbody tr')
   await expect(rows.filter({ hasText: sw1 })).toHaveCount(2)
 
   // 소프트웨어를 바꾸면 고른 사람을 비우고, 플랜은 그 소프트웨어의 처음 값(유일한 플랜 → 여럿이면 첫 플랜)으로 다시 든다(13-157)
-  await panel.getByLabel(a.name, { exact: true }).check()
+  await pickChip(panel.locator('.pick--many'), a.name, a.id)
   await panel.getByLabel('소프트웨어').selectOption({ label: sw2 })
-  await expect(panel.locator('.assign__count')).toHaveText('0건 선택됨')
+  await expect(panel.locator('.assign__count')).toHaveText('0명 선택')
   await expect(panel.getByLabel('플랜').locator('option:checked')).toHaveText('기본')
   // 취소 — new 를 뺀 주소로 닫는다
   await panel.getByRole('link', { name: '취소' }).click()

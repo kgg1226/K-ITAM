@@ -1,14 +1,14 @@
 'use client'
 
 import { useId, useState } from 'react'
-import { PersonSub } from '@/core/ui/person-sub'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { seatOverAfter } from '@/core/domain/seat'
 import { planEditHref } from '@/core/ui/links'
+import { PersonPickChips, type PickPerson } from '@/core/ui/person-pick'
 import type { AssignChoicesDto, JobRolePickDto } from '../dto'
 import { ko } from '../locales/ko'
-import { sendAssign } from './assign-send'
+import { fetchJobRolePeople, sendAssign } from './assign-send'
 import { JobRolePick } from './job-role-pick'
 import { SeatCapLines } from './seat-cap'
 
@@ -24,10 +24,10 @@ type Opt = { id: string; name: string; used?: number; seatTotal?: number | null;
  * "{플랜} {사용}/{상한}" 을 붉게 보이고(`SeatCapLines`) "계정 할당" 을 끈다. 좌석 수가 숨김이거나 그사이 다른 사람이 할당한 경우는
  * 서버가 같은 판정으로 거절하고, 그 사람의 줄이 실패로 알려진다.
  *
- * 사람 목록 위에 이름 검색 · 전체 선택 · 전체 해제가 있다(04-usage-feedback 15). **전체 선택은 검색으로
- * 좁힌 목록에만 걸린다** — 보이지 않는 사람이 함께 골라지지 않게. 화면 안의 일이라 service 는 그대로다.
- *
- * **직무로 고른다**(17). 직무를 고르면 그 직무의 재직자가 체크된 채 더해진다 — 이미 고른 사람은 그대로다.
+ * 사람 칸은 **검색형 여러 사람 칸**(03-decisions 13-365 · 13-367 ⑤) — 재직자 전원을 그리지 않고 검색 후보(최대 20명)를 칩으로 고른다.
+ * 칸 위 한 줄의 회색 텍스트 버튼 셋(04-usage-feedback 15 · 17 을 잇는다): **직무로 선택**은 고른 직무의 재직자를 칩으로 일괄 더하고
+ * (이미 고른 사람은 그대로), **검색 결과 n명 추가**는 후보가 펼쳐져 있고 검색어가 있을 때만 그 후보를 더하며(검색어 없이 전원이 들어가지
+ * 않게 — 그 밖에는 흐린 "전체 선택"), **전체 해제**는 칩을 비운다. 오른쪽 끝 "n명 선택". 저장 전 확인 창은 없다(해제로 되돌릴 수 있다).
  * 직무로 들어오지 않는 사람(직무 없는 재직자 · 휴직자)은 수를 적고 이름으로 더하게 한다.
  *
  * **이 묶음은 하나다.** 소프트웨어 현황·상세(`cost`)와 계정 관리가 `ui.ts` 로 가져다 쓴다(03-flows 10).
@@ -53,7 +53,6 @@ export function AssignBlock({
    */
   planFirst?: boolean
 }) {
-  const people = choices.people
   const uid = useId()
   const router = useRouter()
   const locale = (useParams().locale as string) ?? 'ko'
@@ -62,7 +61,7 @@ export function AssignBlock({
   const [error, setError] = useState('')
   const [done, setDone] = useState('')
 
-  const [picked, setPicked] = useState<string[]>([])
+  const [picked, setPicked] = useState<PickPerson[]>([])
   // 기본 플랜 하나뿐인 소프트웨어 — 플랜 고르기를 그리지 않고 기본 플랜으로 넣는다(03-decisions 13-127)
   const soloDefault = plans.length === 1 && plans[0]!.isDefault ? plans[0]! : null
   // 플랜 칸의 처음 값 — 유일한 플랜, 여럿이면 첫 플랜(03-decisions 13-157, 리뷰 R-65 나). "플랜 없음 + 좌석" 은 03-flows 10 이 막는
@@ -73,7 +72,6 @@ export function AssignBlock({
   // 좌석 칸은 플랜이 있을 때만 켤 수 있다 — 플랜이 없거나 "플랜 없음" 이면 끄고 잠근다(13-157). 보내는 값도 이것이다
   const seat = planId !== '' && consumesSeat
   const [loginId, setLoginId] = useState('')
-  const [query, setQuery] = useState('')
 
   // 할당하면 상한을 넘게 되는가 — 받은 좌석 수로 미리 판정한다(13-223). 좌석을 쓰지 않는 할당은 더할 좌석이 0 이다
   const plan = plans.find((p) => p.id === planId)
@@ -81,23 +79,19 @@ export function AssignBlock({
     ? seatOverAfter(plan.used, plan.seatTotal, seat ? picked.length : 0)
     : null
 
-  // 이름으로 좁힌다. 빈칸과 대소문자를 가리지 않는다.
-  const q = query.trim().toLowerCase()
-  const shown = q ? people.filter((p) => p.name.toLowerCase().includes(q)) : people
+  /** 더한다 — 이미 고른 사람은 그대로, 순서는 고른 순서 */
+  const add = (more: readonly PickPerson[]) => setPicked((prev) => {
+    const have = new Set(prev.map((p) => p.id))
+    return [...prev, ...more.filter((p) => !have.has(p.id))]
+  })
 
-  function toggle(id: string) {
-    setPicked((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
-  }
-
-  /** 보이는 사람만 더한다. 이미 고른 사람(검색 밖 포함)은 그대로 둔다. */
-  function pickShown() {
-    setPicked((prev) => [...new Set([...prev, ...shown.map((p) => p.id)])])
-  }
-
-  /** 직무의 재직자를 더한다. 이미 고른 사람은 그대로 — 직무 둘을 차례로 고르면 합쳐진다. */
-  function pickJobRole(role: JobRolePickDto) {
-    setPicked((prev) => [...new Set([...prev, ...role.activePersonIds])])
-    setDone(ko.jobRolePeoplePicked(role.name, role.activePersonIds.length))
+  /** 직무의 재직자를 칩으로 더한다. 직무 둘을 차례로 고르면 합쳐진다 — 이름은 그때 받는다(전원을 미리 싣지 않는다) */
+  async function pickJobRole(role: JobRolePickDto) {
+    setError('')
+    const rows = await fetchJobRolePeople(role.jobRoleId, softwareId)
+    if (!rows) { setError(ko.jobRolePeopleFailed); return }
+    add(rows)
+    setDone(ko.jobRolePeoplePicked(role.name, rows.length))
   }
 
   const outside =
@@ -123,7 +117,7 @@ export function AssignBlock({
 
     // 한 사람씩 보낸다. 한 건이 막혀도 나머지는 붙는다 — 어디까지 됐는지 알려준다.
     const failed: string[] = []
-    for (const personId of picked) {
+    for (const personId of picked.map((p) => p.id)) {
       const r = await sendAssign({
         softwareId,
         planId: planId || null,
@@ -134,7 +128,7 @@ export function AssignBlock({
         loginId: picked.length === 1 ? loginId.trim() || null : null,
       })
       if (!r.ok) {
-        failed.push(`${people.find((p) => p.id === personId)?.name ?? personId}: ${r.message}`)
+        failed.push(`${picked.find((p) => p.id === personId)?.name ?? personId}: ${r.message}`)
       }
     }
 
@@ -180,38 +174,29 @@ export function AssignBlock({
       {planFirst && !soloDefault && <div className="inline-form">{planField}</div>}
       <fieldset>
         <legend>{ko.pickPeople}</legend>
-        {people.length > 0 && (
-          <div className="assign__tools">
-            <input
-              type="search" aria-label={ko.searchPeople} placeholder={ko.searchPeople}
-              value={query} onChange={(e) => setQuery(e.target.value)} maxLength={60}
-            />
-            <button type="button" className="btn" disabled={shown.length === 0} onClick={pickShown}>
-              {ko.pickAll}
-            </button>
-            <button type="button" className="btn" disabled={picked.length === 0} onClick={() => setPicked([])}>
-              {ko.unpickAll}
-            </button>
-            <span className="assign__count">{ko.picked(picked.length)}</span>
-          </div>
-        )}
-        {people.length > 0 && <JobRolePick jobRoles={choices.jobRoles} onPick={pickJobRole} outside={outside} />}
-        <div className="shared-card__people">
-          {people.length === 0 ? (
-            <p className="empty">{ko.noPeople}</p>
-          ) : shown.length === 0 ? (
-            <p className="empty">{ko.noSearchHit}</p>
-          ) : (
-            shown.map((p) => (
-              <label key={p.id} className="inline-check">
-                <input type="checkbox" checked={picked.includes(p.id)} onChange={() => toggle(p.id)} />
-                {p.name}
-                {/* "조직 · 직책" — 같은 이름을 가른다(03-decisions 13-99 · 리뷰 R-54). 줄 안이라 링크 없이 글자로 */}
-                <PersonSub orgName={p.orgName} title={p.title} />
-              </label>
-            ))
-          )}
-        </div>
+        <PersonPickChips
+          source="/api/directory/people?pick=assignable" label={ko.pickPeople}
+          value={picked} onChange={(next) => { setPicked(next); setDone('') }}
+          tools={({ results }) => {
+            const fresh = results?.filter((p) => !picked.some((x) => x.id === p.id)) ?? []
+            return (
+              <>
+              <div className="assign__tools">
+                <JobRolePick compact jobRoles={choices.jobRoles} onPick={(r) => void pickJobRole(r)} outside="" />
+                <button type="button" className="btn-link assign__tool" disabled={!results || fresh.length === 0} onClick={() => add(fresh)}>
+                  {results ? ko.pickResults(fresh.length) : ko.pickAll}
+                </button>
+                <button type="button" className="btn-link assign__tool" disabled={picked.length === 0} onClick={() => setPicked([])}>
+                  {ko.unpickAll}
+                </button>
+                <span className="assign__count">{ko.pickedPeople(picked.length)}</span>
+              </div>
+              {/* 직무로 들어오지 않는 사람 수는 한 줄 아래 — 버튼 줄이 접히지 않게 */}
+              {outside && <p className="form-help role-pick__outside assign__outside">{outside}</p>}
+              </>
+            )
+          }}
+        />
       </fieldset>
 
       <div className="inline-form">
