@@ -1,6 +1,6 @@
 # 02 데이터 모델
 
-테이블 **95개**(2026-12-25 13-343 의 `incident_drill` 을 리뷰 R-289 에서 만든다 — 이때 `prisma/schema` 의 모델 수(Better Auth 의 `session` · `account` · `verification` · `passkey` 를 뺀 수)로 다시 셌다. 앞 판의 90 은 그 뒤 만든 표(`violation_case` 등)를 빠뜨렸다. 2026-12-24 13-313 의 `cloud_link_dismiss` 를 리뷰 R-265 에서 만든다. 같은 날 13-350 의 `cloud_map` 을 리뷰 R-294 에서 만든다. 같은 날 13-319 의 `cloud_exposure` · `public_candidate` 를 리뷰 R-271 에서 만들었다 — 그때 이 숫자를 고치지 않아 함께 바로잡는다. 2026-12-23 13-349 의 `seat_sync_connection` · `seat_sync_run` · `seat_sync_sku` · `seat_sync_email_link` · `seat_sync_unmatched` 를 리뷰 R-293 에서 만든다. 같은 날 13-348 의 `device_key` · `device_code` 를 리뷰 R-292 에서 만든다 — Better Auth 패스키 플러그인의 `passkey` 는 `session` · `account` 처럼 따로 센다. 이때 `prisma/schema` 의 모델 수로 다시 셌다 — 앞 판의 73 은 몇 판의 표를 빠뜨렸다. 2026-12-23 13-290 의 `training_sync_run` · `training_sync_unknown` 을 리뷰 R-244 에서 만든다. 같은 날 13-346 의 `periodic_check_target` 을 리뷰 R-278 에서 만든다. 같은 날 13-342 의 `cloud_bill` · `cloud_account` · `cloud_credential` 을 리뷰 R-288 에서 만든다. 같은 날 13-289 의 `pi_access_log` 를 리뷰 R-243 에서 만든다. 2026-12-22 13-315 의 `release_check` 를 리뷰 R-267 에서 만든다. 같은 날 13-312 의 `os_update_record` 를 리뷰 R-264 에서 만든다. 같은 날 13-304 의 `deploy_record` 를 리뷰 R-258 에서 만든다. 2026-12-20 13-283 의 `domain_check` 를 리뷰 R-237 에서 만든다. 같은 날 13-280 의 `cloud_resource` · `cloud_missing` · `cloud_sync_run` 을 리뷰 R-233 에서 만든다. 같은 날 13-278 의 `endpoint_status` · `endpoint_collect_run` 을 리뷰 R-231 에서 만든다. 2026-12-17 13-257 의 `work_location` · `access_location` 을 리뷰 R-195 에서 만든다. 같은 날 13-253 의 `network_map_version` 을 리뷰 R-191 에서 만든다. 같은 날 13-249 의 `periodic_check` 는 리뷰 R-188. 그 앞 2026-12-16 13-241 의 `log_review` 는 리뷰 R-177). Better Auth 가 만드는 `session` `account` `verification` 은 따로 세고, `user` 는 우리가 필드를 더하므로 51개 안에 포함한다. 단계 8 까지 다 만든 37개에 묶음 E 의 알림함 둘과 묶음 F 의 `login_lock`(2026-11-19), 단계 U 의 아홉(2026-11-23 · 24), 리뷰 R-46 의 `feedback` · 리뷰 R-38 의 `plan_seat_month`(2026-12-01) · 13-189 의 `cpi_rate`(2026-12-04)를 더한 숫자이며, 단계별 내역은 이 문서 끝의 표에 있다.
+테이블 **99개**(2026-12-25 13-357 의 `people_sync_seen` · `people_sync_excluded` · `people_sync_check` · `people_sync_run` 을 리뷰 R-300 에서 만든다 — `person` 에 칸 `syncCreatedAt`(자동 등록 시각)을 더한다. 2026-12-25 13-343 의 `incident_drill` 을 리뷰 R-289 에서 만든다 — 이때 `prisma/schema` 의 모델 수(Better Auth 의 `session` · `account` · `verification` · `passkey` 를 뺀 수)로 다시 셌다. 앞 판의 90 은 그 뒤 만든 표(`violation_case` 등)를 빠뜨렸다. 2026-12-24 13-313 의 `cloud_link_dismiss` 를 리뷰 R-265 에서 만든다. 같은 날 13-350 의 `cloud_map` 을 리뷰 R-294 에서 만든다. 같은 날 13-319 의 `cloud_exposure` · `public_candidate` 를 리뷰 R-271 에서 만들었다 — 그때 이 숫자를 고치지 않아 함께 바로잡는다. 2026-12-23 13-349 의 `seat_sync_connection` · `seat_sync_run` · `seat_sync_sku` · `seat_sync_email_link` · `seat_sync_unmatched` 를 리뷰 R-293 에서 만든다. 같은 날 13-348 의 `device_key` · `device_code` 를 리뷰 R-292 에서 만든다 — Better Auth 패스키 플러그인의 `passkey` 는 `session` · `account` 처럼 따로 센다. 이때 `prisma/schema` 의 모델 수로 다시 셌다 — 앞 판의 73 은 몇 판의 표를 빠뜨렸다. 2026-12-23 13-290 의 `training_sync_run` · `training_sync_unknown` 을 리뷰 R-244 에서 만든다. 같은 날 13-346 의 `periodic_check_target` 을 리뷰 R-278 에서 만든다. 같은 날 13-342 의 `cloud_bill` · `cloud_account` · `cloud_credential` 을 리뷰 R-288 에서 만든다. 같은 날 13-289 의 `pi_access_log` 를 리뷰 R-243 에서 만든다. 2026-12-22 13-315 의 `release_check` 를 리뷰 R-267 에서 만든다. 같은 날 13-312 의 `os_update_record` 를 리뷰 R-264 에서 만든다. 같은 날 13-304 의 `deploy_record` 를 리뷰 R-258 에서 만든다. 2026-12-20 13-283 의 `domain_check` 를 리뷰 R-237 에서 만든다. 같은 날 13-280 의 `cloud_resource` · `cloud_missing` · `cloud_sync_run` 을 리뷰 R-233 에서 만든다. 같은 날 13-278 의 `endpoint_status` · `endpoint_collect_run` 을 리뷰 R-231 에서 만든다. 2026-12-17 13-257 의 `work_location` · `access_location` 을 리뷰 R-195 에서 만든다. 같은 날 13-253 의 `network_map_version` 을 리뷰 R-191 에서 만든다. 같은 날 13-249 의 `periodic_check` 는 리뷰 R-188. 그 앞 2026-12-16 13-241 의 `log_review` 는 리뷰 R-177). Better Auth 가 만드는 `session` `account` `verification` 은 따로 세고, `user` 는 우리가 필드를 더하므로 51개 안에 포함한다. 단계 8 까지 다 만든 37개에 묶음 E 의 알림함 둘과 묶음 F 의 `login_lock`(2026-11-19), 단계 U 의 아홉(2026-11-23 · 24), 리뷰 R-46 의 `feedback` · 리뷰 R-38 의 `plan_seat_month`(2026-12-01) · 13-189 의 `cpi_rate`(2026-12-04)를 더한 숫자이며, 단계별 내역은 이 문서 끝의 표에 있다.
 
 > **표 제목 끝의 "ISMS-P 2.x.x" 는 그 표가 증적이 되는 인증기준 번호다**(2026-11-25 운영자, 03-decisions 2-1 — 2023 개정 기준). 번호가 없는 표는 업무상 필요하거나 인증과 무관하다. 표를 새로 만들면 2-1 표에 줄을 더하고 여기 제목에 번호를 적는다.
 
@@ -90,6 +90,7 @@ append-only. 수정·삭제하지 않는다. **DB 권한으로 막는다(13-268)
 | vendor | string? | **소속 업체**(13-300). 외부 인력일 때만 둔다 — `EMPLOYEE` 로 바꾸면 같은 저장에서 비운다. 60자까지(앞뒤 공백을 빼고 비면 null). 공개 범위를 두지 않는다(직책과 같음). 파기 때 비운다 |
 | endsOn | date? | **종료 예정일**(13-300). 외부 인력일 때만 둔다 — `EMPLOYEE` 로 바꾸면 비운다. 비워도 된다(그때는 곧 만료 · 오늘 할 일에 오르지 않는다). 퇴사 처리와 별개 — 날짜가 지나도 상태를 바꾸지 않고 알리기만 한다 |
 | jobAssignedAt | timestamptz? | `jobRoleId` 를 정하거나 바꾼 시각(2026-11-24, 03-decisions 7-9). `directory` 가 등록 · 수정과 같은 트랜잭션에서 적는다. 마이그레이션은 직무가 있는 사람에게 `createdAt` 을 넣는다. 직무 기본 라이선스 요청(03-flows 21)이 읽는다 |
+| syncCreatedAt | timestamptz? | **임직원 자동 반영으로 등록한 시각**(2026-12-25, 03-flows 14-3 · 03-decisions 13-357 · 리뷰 R-300). 사람이 넣었으면 비어 있다. 상세 머리 회색 "자동" 태그 · 목록 줄 title · 확인 필요 "조직 없음" 이 읽는다 |
 | status | enum | ACTIVE / ON_LEAVE / LEFT |
 | retainUntil | date? | 파기 예정일 |
 | version | int | 낙관적 잠금 |
@@ -486,7 +487,7 @@ DB 가 막는 것 넷. 전부 service 규율에 맡기면 한 곳만 빠뜨려�
 | savedAt · savedBy? | 저장 시각 · 저장한 계정 id |
 | missing | 저장 때 확인에서 권한이 없던 이름(예 `LicenseAssignment.Read.All`) |
 
-최고 관리자만 쓰고 지운다. 주인은 account.
+최고 관리자만 쓰고 지운다. **주인은 core**(`core/app/workspace`, 2026-12-25 03-decisions 13-357 ④ · 리뷰 R-300) — 업무 도구 시트 자동 반영(account, 층 1)과 임직원 자동 반영(directory, 층 0)이 함께 읽는다. 표 이름 · 칸은 그대로다(처음에는 account 가 주인이었다).
 
 ### seat_sync_run — 업무 도구 시트 수집 실행 (2026-12-23, 리뷰 R-293)
 
@@ -516,6 +517,26 @@ email(기본키, 소문자) · personId · linkedBy? · linkedAt. 확인 필요 
 ### seat_sync_unmatched — 확인 필요 공급자 배정 (2026-12-23, 13-349 ⑤ · 리뷰 R-293)
 
 provider · email · skuKey(묶음 기본키) · reason(`NO_PERSON` · `DUPLICATE`) · firstSeenAt. 실행마다 그 공급자 몫을 다시 쓴다(처음 보인 시각은 이어받는다). 연결 안 된 SKU 의 배정은 넣지 않는다.
+
+### people_sync_seen — 공급자 사용자를 마지막으로 본 시각 (2026-12-25, 03-flows 14-3 · 03-decisions 13-357 · 리뷰 R-300)
+
+provider(`GOOGLE` · `MICROSOFT`) · email(소문자, 기본 이메일과 별칭 모두 줄 하나씩) — 묶음 기본키. active(마지막으로 볼 때 활성) · firstSeenAt · lastSeenAt. "목록에 없음 · 전에 보인 적 있음" 판정에 쓴다. 목록을 끝까지 받은 실행만 쓴다. 사람을 파기하면 그 사람의 이메일 줄을 같은 트랜잭션에서 지운다. 주인은 directory.
+
+### people_sync_excluded — 대상 아님 이메일 (2026-12-25, 리뷰 R-300)
+
+email(기본키, 소문자) · name(지울 때의 이름 — 복원 창에 보인다) · excludedAt · excludedBy?. 수집이 다시 등록하지 않는다. [복원]은 줄을 지운다. 주인은 directory.
+
+### people_sync_check — 임직원 확인 필요 (2026-12-25, 리뷰 R-300)
+
+personId(기본키) · reason(`SUSPENDED` 공급자에서 정지 · `LEFT_ACTIVE` 퇴사자 계정 활성) · provider? (한 공급자만 보고 정한 줄) · since(처음 표시된 시각, 실행마다 이어받는다). 실행마다 목록을 끝까지 받은 공급자 몫을 다시 쓴다. "조직 없음" 은 줄을 두지 않고 계산한다(`person.syncCreatedAt` 있음 · 조직 없음 · 퇴사 아님). 주인은 directory.
+
+### people_sync_hidden — 숨긴 확인 필요 줄 (2026-12-25, 13-357 ⑦ · 리뷰 411)
+
+personId · reason(`SUSPENDED` · `LEFT_ACTIVE` · `NO_ORG`) — 묶음 기본키. hiddenAt · hiddenBy?. [대상 아님] 을 눌렀지만 지울 수 없는 사람(직접 등록했거나 기록이 있음)의 그 이유 확인 줄을 다시 띄우지 않는다 — 수집은 이 (사람 · 이유)의 `people_sync_check` 줄을 만들지 않고, "조직 없음" 계산도 뺀다. [복원]은 줄을 지운다. 사람을 지우면 함께 지워지고(`ON DELETE CASCADE`), 파기하면 같은 트랜잭션에서 지운다. 주인은 directory.
+
+### people_sync_run — 임직원 자동 반영 실행 (2026-12-25, 리뷰 R-300)
+
+id · provider · startedAt · finishedAt? · ok · users(받은 활성 사용자 수) · created(등록) · flagged(확인 필요 — 공급자에서 정지 · 퇴사자 계정 활성) · failReason?(`CONFIG` · `AUTH` · `HTTP` · `NETWORK` · `PARSE` 만 — 이메일 · 응답 본문 없음). 1년 뒤 지운다(`people-sync-run-cleanup`). 주인은 directory.
 
 ### account_request — 할당·해제 요청 (2026-11-23, U-10)
 

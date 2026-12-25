@@ -51,6 +51,22 @@ export const slot: Slot = {
       run: async () => (await import('./service')).runTrainingSyncCleanup(),
     },
     {
+      // 매일 05:45 — 회사 계정 사용자 목록으로 입사자 등록 · 확인 필요(03-flows 14-3 · 13-357 · 리뷰 R-300). 시트 자동 반영(05:50)보다 먼저.
+      // 연결 정보가 없거나 처음 켤 때의 확인을 하지 않았으면 아무것도 하지 않는다
+      name: 'people-sync',
+      feature: 'people-sync',
+      cron: '45 5 * * *',
+      run: async () => { await (await import('./service')).runPeopleSync() },
+    },
+    {
+      // 매일 02:00 — 임직원 자동 반영 실행 기록 1년(05-operations "보관 기간 정리 작업"). 기능이 꺼져 있어도 돈다(13-345)
+      name: 'people-sync-run-cleanup',
+      feature: 'people-sync',
+      purge: true,
+      cron: '0 2 * * *',
+      run: async () => { await (await import('./service')).runPeopleSyncCleanup() },
+    },
+    {
       // person.retainUntil 경과 — 지우지 않고 알린다(05-operations "보관 기간 정리 작업").
       name: 'person-retention-remind',
       purge: true,

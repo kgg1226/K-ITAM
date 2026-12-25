@@ -23,7 +23,8 @@ export const common = {
   /** 주소 조건 결과 문장 끝 링크(13-356 ③ · 리뷰 R-270) */
   workConditionClear: '조건 해제',
   /** 변경 이력 자동 수집 접힌 줄(13-349 ⑥) */
-  collectFold: (assigned: number, released: number) => `자동 수집 · 할당 ${assigned} · 해제 ${released}`,
+  collectFold: (assigned: number, released: number, joined = 0) =>
+    ['자동 수집', ...(joined > 0 ? [`입사 ${joined}명`] : []), ...(assigned + released > 0 || joined === 0 ? [`할당 ${assigned} · 해제 ${released}`] : [])].join(' · '),
   // ── 점검 기록 창(03-flows 25 · 26, 03-decisions 13-241 · 13-249) — 로그인 이력 점검 한 줄(ip-guard)과 정기 점검 탭(core)이 같은 창을 쓴다
   reviewPending: '미완료',
   reviewAuto: (day: string, who: string) => `점검일 ${day} · 점검자 ${who} (자동 입력)`,
@@ -226,6 +227,7 @@ export const common = {
       'monthly-export': '월간 내보내기', 'inventory-audit': '자산 실사', eol: '보안 지원 종료', 'network-map': '네트워크 구성도', feedback: '의견함',
       'training-sync': '보안 교육 · 서약 자동 수집',
       'seat-sync': '업무 도구 시트 자동 반영',
+      'people-sync': '임직원 자동 반영',
       'key-roles': '주요 직무자',
       'recovery-plan': '핵심 자산 복구 계획',
       'public-servers': '외부 공개 서버',
@@ -252,6 +254,7 @@ export const common = {
       eol: '보안 지원 종료 화면 · 자산 상세 종료일', 'network-map': '네트워크 구성도 파일 판 관리 · 연 1회 구성도 점검 줄', feedback: '의견 보내기 버튼 · 의견함',
       'training-sync': '교육 플랫폼 · 전자서명 서비스에서 이수 · 서약 기록을 매일 받음 · 외부 연동 두 줄',
       'seat-sync': 'Google Workspace · Microsoft 365 라이선스 할당을 매일 읽어 시트 할당에 반영 · 처음 설치 때 꺼짐',
+      'people-sync': '회사 계정 사용자 목록을 매일 읽어 입사자 등록 · 공급자에서 정지된 재직자를 확인 필요로 · 처음 설치 때 꺼짐',
       'key-roles': '임직원 목록 보안 등급 필터 · 연 1회 주요 직무자 재검토 줄 · 명단 다운로드',
       'recovery-plan': '가용성 3 자산의 복구 목표 · 담당 · 시험 기록 · 복구 계획 내보내기 · 연 1회 재해 복구 시험 줄',
       'public-servers': '클라우드 서버의 외부 공개 자동 판정 · 클라우드 밖 공개 후보 · 분기 공개 서버 점검 줄',
@@ -288,6 +291,16 @@ export const common = {
     used: '다른 켜진 기능이 쓰고 있어 끌 수 없습니다.',
     reasonMissing: '변경 사유를 적어야 합니다.',
     reasonTooLong: (n: number) => `변경 사유는 ${n}자까지입니다.`,
+    firstConfirm: '처음 켤 때는 등록 예정 목록을 확인해야 합니다.',
+    /** "임직원 자동 반영" 을 처음 켤 때의 확인 창(screens 관리자 설정 기능 예외, 03-flows 14-3 · 리뷰 R-300) */
+    syncCounts: (create: number, noOrg: number) => `등록 예정 ${create}명 · 조직 없음 ${noOrg}명`,
+    syncMore: (n: number) => `외 ${n}명`,
+    syncNoOrg: '조직 없음',
+    syncDownload: '목록 다운로드',
+    syncRegister: '등록',
+    syncLoading: '회사 계정 목록을 읽는 중',
+    syncNoConn: '업무 도구 연결 정보가 없어 켤 수 없습니다.',
+    syncFailed: '회사 계정 목록을 읽지 못해 켤 수 없습니다.',
   },
   /** 접속 위치 기록(03-flows 30, 03-decisions 13-257 · 리뷰 R-195) — 변경 이력의 대상 이름 · 켜기 오류 */
   accessLocation: {

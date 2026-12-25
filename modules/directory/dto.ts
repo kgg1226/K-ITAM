@@ -48,6 +48,10 @@ export type PersonDto = {
   assetCount?: number
   /** 파기했나 — 이름 · 이메일이 가려진 줄이다(03-flows 18). */
   disposed: boolean
+  /** "확인 필요" 이유(03-flows 14-3 · 리뷰 R-300) — 기능 "임직원 자동 반영" 이 켜졌을 때만. 없으면 칸이 없다 */
+  syncCheck?: PeopleSyncReason
+  /** 자동으로 등록한 날(한국 날짜) — 이름 title "회사 계정 연결 · 처음 등록 yyyy/mm/dd". 기능이 켜졌을 때만 */
+  syncCreatedDay?: string
   /** 지금 파기할 수 있나 — 퇴사 · 보유기간이 지남 · 아직 파기하지 않음. 판단은 service 한 곳에서 한다. */
   disposable: boolean
 }
@@ -127,6 +131,10 @@ export type PersonDetailDto = {
   title: string | null
   email?: string
   job?: { id: string; name: string; grade: Grade } | null
+  /** 자동으로 등록한 날 — 머리 "자동" 태그(03-flows 14-3 · 리뷰 R-300). 기능이 켜졌을 때만 */
+  syncCreatedDay?: string
+  /** 지금 보이는 확인 필요 이유 — ⋯ 메뉴 [대상 아님](13-357 ⑦). 기능이 켜졌고 줄이 있을 때만 */
+  syncCheck?: PeopleSyncReason
   /** 고용 형태(03-flows 39 · 리뷰 R-254) — 머리 "고용 형태" 칸과 "정보 수정" 의 기본값 */
   employment: PersonEmployment
   vendor: string | null
@@ -214,3 +222,25 @@ export type PersonPickDto = {
 
 /** 후보 목록 — `all` 이면 대상 전원(20명 이하라 입력 전에도 모두 보인다, ⑤) */
 export type PersonPickListDto = { rows: PersonPickDto[]; all: boolean }
+
+/** 처음 켤 때의 확인 창(screens 관리자 설정 기능 예외, 03-flows 14-3 · 리뷰 R-300). 이메일은 싣지 않는다 — 목록 다운로드에만 */
+export type PeopleSyncPreviewDto =
+  | { state: 'NO_CONN' | 'FAILED' }
+  | { state: 'OK'; create: number; noOrg: number; names: { name: string; orgName: string | null }[]; more: number }
+
+/** "대상 아님 n개" 창 한 줄 — 최고 관리자에게만 원문 이메일(title) */
+/** "대상 아님 n개" 창의 줄 — 지운 사람(이메일 기억) 또는 숨긴 확인 줄(13-357 ⑦). key 는 화면 줄 열쇠 */
+export type PeopleSyncExcludedDto = { key: string; email: string; masked: string; name: string; excludedDay: string } & (
+  | { kind: 'DELETED' }
+  | { kind: 'HIDDEN'; personId: string; reason: PeopleSyncReason }
+)
+
+/** 외부 연동 업무 도구 줄 아래 "임직원 수집" 한 줄(screens 외부 연동) */
+export type PeopleSyncLineDto = { excluded: PeopleSyncExcludedDto[] } & (
+  | { state: 'NO_RUN' }
+  | { state: 'OK'; lastOkAt: string; created: number }
+  | { state: 'FAILING'; days: number; warn: boolean }
+)
+
+/** 임직원 목록 "확인 필요" 이유(03-flows 14-3) — 앞 둘은 저장, "조직 없음" 은 계산 */
+export type PeopleSyncReason = 'SUSPENDED' | 'LEFT_ACTIVE' | 'NO_ORG'

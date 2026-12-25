@@ -10,13 +10,13 @@ model Org {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  parent   Org?     @relation("OrgTree", fields: [parentId], references: [id])
-  children Org[]    @relation("OrgTree")
-  people   Person[] @relation("OrgMembers")
+  parent       Org?     @relation("OrgTree", fields: [parentId], references: [id])
+  children     Org[]    @relation("OrgTree")
+  people       Person[] @relation("OrgMembers")
   // 공용 자산의 사용 조직(13-321 · 리뷰 R-273) — 조직을 지우면 비운다
-  sharedAssets Asset[] @relation("AssetSharedOrg")
+  sharedAssets Asset[]  @relation("AssetSharedOrg")
   // 사람 행은 지우지 않지만(파기도 가리기만 한다) 끊어진 참조가 남지 않게 SetNull
-  head     Person?  @relation("OrgHead", fields: [headId], references: [id], onDelete: SetNull)
+  head         Person?  @relation("OrgHead", fields: [headId], references: [id], onDelete: SetNull)
 
   @@index([headId])
   @@map("org")
@@ -41,6 +41,8 @@ model Person {
   /// 고용 형태 · 소속 업체 · 종료 예정일(02-data-model, 03-decisions 13-300 · 리뷰 R-254). 업체 · 종료일은 외부 인력일 때만 — 임직원으로 바꾸면 비운다.
   /// 업체는 파기 때 비운다. 종료일이 30일 안이거나 지나면 대시보드 곧 만료 · 오늘 할 일(03-flows 39)
   employment     PersonEmployment @default(EMPLOYEE)
+  /// 임직원 자동 반영으로 등록한 시각(02-data-model, 03-flows 14-3 · 리뷰 R-300). 사람이 넣었으면 비어 있다
+  syncCreatedAt  DateTime?        @map("sync_created_at")
   vendor         String?          @db.VarChar(60)
   endsOn         DateTime?        @map("ends_on") @db.Date
   version        Int              @default(0)
@@ -81,6 +83,9 @@ model Person {
 
   /// 업무 도구 시트 자동 반영의 연결 기억(account 의 표, 리뷰 R-293)
   seatEmailLinks SeatSyncEmailLink[]
+  /// 임직원 자동 반영의 확인 필요 줄(directory 의 표, 리뷰 R-300)
+  syncCheck      PeopleSyncCheck?
+  syncHidden     PeopleSyncHidden[]
 
   @@index([orgId])
   @@index([jobRoleId])

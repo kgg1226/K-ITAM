@@ -19,3 +19,74 @@ model JobRole {
 
   @@map("job_role")
 }
+
+// ── 임직원 자동 반영(03-flows 14-3 · 03-decisions 13-357 · 리뷰 R-300) ──
+
+/// 임직원 확인 필요 이유(06-glossary)
+enum PeopleSyncCheckReason {
+  SUSPENDED
+  LEFT_ACTIVE
+  /// 숨긴 줄(people_sync_hidden)에만 쓴다 — "조직 없음" 확인 줄은 계산한다
+  NO_ORG
+}
+
+/// 공급자 사용자를 마지막으로 본 시각(02-data-model `people_sync_seen`). 기본 이메일 · 별칭마다 한 줄
+model PeopleSyncSeen {
+  provider    SeatProvider
+  email       String
+  active      Boolean
+  firstSeenAt DateTime     @map("first_seen_at")
+  lastSeenAt  DateTime     @map("last_seen_at")
+
+  @@id([provider, email])
+  @@map("people_sync_seen")
+}
+
+/// 대상 아님 이메일(02-data-model `people_sync_excluded`) — 다시 등록하지 않는다
+model PeopleSyncExcluded {
+  email      String   @id
+  name       String
+  excludedAt DateTime @map("excluded_at")
+  excludedBy String?  @map("excluded_by")
+
+  @@map("people_sync_excluded")
+}
+
+/// 임직원 확인 필요(02-data-model `people_sync_check`). 실행마다 다시 쓴다
+model PeopleSyncCheck {
+  personId String                @id @map("person_id") @db.Uuid
+  person   Person                @relation(fields: [personId], references: [id], onDelete: Cascade)
+  reason   PeopleSyncCheckReason
+  provider SeatProvider?
+  since    DateTime
+
+  @@map("people_sync_check")
+}
+
+/// 숨긴 확인 필요 줄(02-data-model `people_sync_hidden`, 13-357 ⑦) — 같은 이유로 다시 띄우지 않는다
+model PeopleSyncHidden {
+  personId String                @map("person_id") @db.Uuid
+  person   Person                @relation(fields: [personId], references: [id], onDelete: Cascade)
+  reason   PeopleSyncCheckReason
+  hiddenAt DateTime              @map("hidden_at")
+  hiddenBy String?               @map("hidden_by")
+
+  @@id([personId, reason])
+  @@map("people_sync_hidden")
+}
+
+/// 임직원 자동 반영 실행(02-data-model `people_sync_run`). 1년 뒤 지운다
+model PeopleSyncRun {
+  id         String       @id @default(uuid()) @db.Uuid
+  provider   SeatProvider
+  startedAt  DateTime     @map("started_at")
+  finishedAt DateTime?    @map("finished_at")
+  ok         Boolean
+  users      Int          @default(0)
+  created    Int          @default(0)
+  flagged    Int          @default(0)
+  failReason String?      @map("fail_reason")
+
+  @@index([provider, startedAt])
+  @@map("people_sync_run")
+}

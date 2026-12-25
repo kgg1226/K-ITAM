@@ -148,6 +148,9 @@ export const onJobRoleCreate: CreateHook = async (tx, ctx, id, extra) => {
 | `training_sync_unknown` | 같은 작업의 마지막 성공 실행에서 원장에 없던 이메일 목록이다. 실행마다 다시 쓰는 파생값이라 `cost_accrual` 과 같다 | 2026-12-23 리뷰 R-244 |
 | `seat_sync_run` | 업무 도구 시트 자동 반영(`seat-sync`)의 실행 기록이다(02-data-model, 03-decisions 13-349 · 리뷰 R-293). 사람이 누르지 않고, 행이 곧 "언제 무엇을 몇 건 반영했다" 는 기록이다. 반영된 할당 · 해제는 한 건씩 `change_log`(수행자 "자동 수집")에 남는다 | 2026-12-23 |
 | `seat_sync_unmatched` | 같은 작업이 실행마다 다시 쓰는 확인 필요 공급자 배정 목록이다. 파생값이라 `training_sync_unknown` 과 같다. 사람이 연결하면 그 연결(`ACCOUNT_ASSIGN` 등)이 이력에 남는다 | 2026-12-23 |
+| `people_sync_run` | 임직원 자동 반영(`people-sync`)의 실행 기록이다(02-data-model, 03-decisions 13-357 · 리뷰 R-300). `seat_sync_run` 과 같다 — 등록된 사람은 한 명씩 `change_log` `PERSON_CREATE`(수행자 "자동 수집")에 남는다 | 2026-12-25 |
+| `people_sync_seen` | 같은 작업이 실행마다 다시 쓰는 "공급자에서 보인 주소" 기억이다. 파생값이라 `seat_sync_unmatched` 와 같다 | 2026-12-25 |
+| `people_sync_check` | 같은 작업이 실행마다 다시 쓰는 확인 필요 줄이다. 파생값 — 사람이 처리하면(퇴사 처리 · 대상 아님) 그 처리가 `change_log` 에 남는다 | 2026-12-25 |
 | `violation_case` | 수집 작업(`runViolationSync`)이 원장의 위반 상태를 따라 열고 닫는 판정 기록이다(03-flows 46 "수집") — 원장 변경이 아니라 `periodic_check_target` 과 같다. 사람이 하는 조치 기록(`recordViolationAction`)은 `VIOLATION_ACTION` 으로 이력에 남긴다 | 2026-12-25 |
 | `audit_item` | 행 하나가 곧 "그 회차에 누가 언제 이 자산을 확인했다" 는 기록이다(`checkedBy`·`checkedAt`). 자산 쪽 이력은 `asset_event` 의 `AUDIT_CHECK`·`AUDIT_MISS`·`AUDIT_ESCALATE` 가 남긴다. 회차를 열고 닫는 일은 `change_log` 에 남긴다 | 단계 7 — 위 원칙("그 표 자체가 이력")을 그대로 적용 |
 

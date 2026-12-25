@@ -312,20 +312,6 @@ enum SeatUnmatchedReason {
   DUPLICATE
 }
 
-/// 연결 정보(02-data-model `seat_sync_connection`). 평문은 어느 칸에도 없다 — `sealed` 는 core/infra/secret-box 암호문
-model SeatSyncConnection {
-  provider SeatProvider @id
-  sealed   String
-  /// 끝 4자리 — 화면 · 변경 이력에 보이는 것은 이것뿐
-  hint     String
-  savedAt  DateTime     @map("saved_at")
-  savedBy  String?      @map("saved_by")
-  /// 저장 때 확인에서 권한이 없던 이름
-  missing  String[]     @default([])
-
-  @@map("seat_sync_connection")
-}
-
 /// 수집 실행(02-data-model `seat_sync_run`). 1년 뒤 지운다
 model SeatSyncRun {
   id         String       @id @default(uuid()) @db.Uuid

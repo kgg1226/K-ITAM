@@ -133,6 +133,8 @@ const SCREEN: Record<string, Record<string, string>> = {
   // 업무 도구 시트 자동 반영(리뷰 R-293)
   SeatProvider: account.seatProvider,
   SeatUnmatchedReason: account.seatReason,
+  // 임직원 자동 반영(리뷰 R-300) — 임직원 목록 "확인 필요" 이유 태그
+  PeopleSyncCheckReason: directory.peopleSync.reason,
   CarryOutReason: lifecycle.carryReason,
   SiteWorkKind: lifecycle.siteWorkKind,
   // 보안 위반 조치(리뷰 R-277) — 조치 필요 탭의 종류 태그 · 조치 기록 창 세그먼트

@@ -173,7 +173,7 @@ describe('공급망 가드 — 바깥 주소 허용 목록(13-130 ④)', () => {
   const scanned = [...server, ...walk(join(ROOT, 'prisma')), ...(existsSync(join(ROOT, 'tools')) ? walk(join(ROOT, 'tools')) : [])].filter((f) => !isTest(rel(f)))
 
   it('표를 읽었다 — 호스트와 부르는 파일', () => {
-    expect([...hosts].sort()).toEqual(['169.254.169.254', 'account-d.docusign.com', 'account.docusign.com', 'adlnet.gov', 'api.github.com', 'ce.us-east-1.amazonaws.com', 'chat.googleapis.com', 'data.iana.org', 'db-ip.com', 'developers.google.com', 'docs.slack.dev', 'ecos.bok.or.kr', 'endoflife.date', 'github.com', 'graph.microsoft.com', 'hooks.slack.com', 'licensing.googleapis.com', 'login.microsoftonline.com', 'oapi.koreaexim.go.kr', 'oauth2.googleapis.com', 'organizations.us-east-1.amazonaws.com', 'sts.amazonaws.com', 'support.microsoft.com', 'www.googleapis.com'])
+    expect([...hosts].sort()).toEqual(['169.254.169.254', 'account-d.docusign.com', 'account.docusign.com', 'adlnet.gov', 'admin.googleapis.com', 'api.github.com', 'ce.us-east-1.amazonaws.com', 'chat.googleapis.com', 'data.iana.org', 'db-ip.com', 'developers.google.com', 'docs.slack.dev', 'ecos.bok.or.kr', 'endoflife.date', 'github.com', 'graph.microsoft.com', 'hooks.slack.com', 'licensing.googleapis.com', 'login.microsoftonline.com', 'oapi.koreaexim.go.kr', 'oauth2.googleapis.com', 'organizations.us-east-1.amazonaws.com', 'sts.amazonaws.com', 'support.microsoft.com', 'www.googleapis.com'])
     expect(callers.size).toBe(12)
     expect(server.length).toBeGreaterThan(200)
   })
