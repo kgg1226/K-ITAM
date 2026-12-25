@@ -2157,7 +2157,7 @@ a.soon-card__kind--link:hover { text-decoration: underline; }
   padding: 16px 20px; border: 1px solid var(--bd); border-radius: 10px;
   background: var(--bg);
 }
-.inline-form > div { flex: 0 1 11rem; min-width: 0; }
+.inline-form > div { flex: 0 1 var(--field-w, 11rem); min-width: 0; }
 .inline-form__wide { flex: 1 1 16rem; }
 .inline-form label { display: block; font-size: 13px; color: var(--tx2); margin-bottom: 4px; }
 .inline-form input:not([type='checkbox']), .inline-form select {
@@ -2169,6 +2169,8 @@ a.soon-card__kind--link:hover { text-decoration: underline; }
 .inline-form .contract__error { flex-basis: 100%; margin: 0; }
 
 .assign {
+  /* 이 폼의 입력 칸 폭 — 여러 사람 칸(13-365 ③)도 같은 값을 쓴다 */
+  --field-w: 11rem;
   display: grid; gap: 12px; margin-bottom: 16px;
   padding: 16px 20px; border: 1px solid var(--bd); border-radius: 10px; background: var(--bg);
 }
@@ -3381,9 +3383,14 @@ button.check-menu__btn { font-family: inherit; }
 .pick__name { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
 .pick__sub { font-size: 12px; color: var(--tx3); overflow-wrap: anywhere; }
 .pick__empty { margin: 0; padding: 5px 6px; font-size: 13px; color: var(--tx3); }
-/* 폼 안 여러 사람 칸 — 예전 체크 목록 자리에 늘 펼쳐 둔다(13-362 ②) */
-.pick--many { max-width: 360px; }
-.pick--many .pick__list { max-height: 240px; overflow: auto; }
+/* 폼 안 여러 사람 칸(13-365) — 폭은 폼의 다른 입력 칸과 같고(--field-w), 누르면 입력 칸 폭(최소 280px) · 최대 240px 목록 */
+/* 칩 줄은 칸 묶음 폭을 다 쓰고 넘치면 다음 줄로, 입력 칸만 --field-w */
+.pick--many .pick__box { position: relative; width: var(--field-w, 100%); max-width: 100%; }
+.pick--many .pick__search { height: 32px; margin: 0; border: 1px solid var(--bd2); border-radius: 6px; background: var(--bg); color: var(--tx); padding: 0 8px; font-size: 14px; }
+.pick--many .pick__pop { width: 100%; min-width: 280px; max-width: none; max-height: 240px; }
+.pick__row { display: flex; gap: 6px; align-items: flex-start; }
+.pick__check { flex: 0 0 1em; color: var(--a700); }
+.pick__who { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .pick--one { position: relative; }
 .pick__field { display: flex; align-items: center; min-height: 32px; border: 1px solid var(--bd2); border-radius: 6px; background: var(--bg); }
 .pick__placeholder { color: var(--tx3); }

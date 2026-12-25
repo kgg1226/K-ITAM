@@ -108,9 +108,11 @@ test('공용계정 — 이관 요청 상자의 접근 가능자 칸 · 지정한
       await expect(card).not.toContainText('아직 기록된 명단이 없습니다.')
     }
 
-    // ── 가 — 이관 요청 상자의 접근 가능자는 검색형 여러 사람 칸(13-362 · R-280) — 찾아 고르면 칩으로 남고 × 로 뺀다 ──
+    // ── 가 — 이관 요청 상자의 접근 가능자는 폼 안 여러 사람 칸(13-365) — 찾아 고르면 칩으로 남고 × 로 뺀다 ──
     const box = made.locator('.mgr-transfer .pick--many')
     await expect(box.locator('input.pick__search')).toBeVisible()
+    // 닫힌 상태 — 후보 목록이 없다
+    await expect(box.getByRole('listbox')).toHaveCount(0)
     await pickChip(box, `E2E 받는 사람 ${tag}`, receiver)
     await expect(box.locator('.pick__chip')).toHaveText([`E2E 받는 사람 ${tag}×`])
     await box.locator('.pick__chip button').click()
@@ -133,8 +135,8 @@ test('공용계정 — 이관 요청 상자의 접근 가능자 칸 · 지정한
   await expect(pick.locator(`[role="option"][data-id="${twinB.id}"] .pick__sub`)).toHaveText(`E2E 운영팀 ${tag}`)
   await pick.locator(`[role="option"][data-id="${twinA.id}"]`).click()
   await expect(pick.locator('.pick__chip')).toHaveCount(1)
-  // 고른 사람은 후보에서 빠진다
-  await pick.locator('input.pick__search').fill(name)
-  await expect(pick.locator(`[role="option"][data-id="${twinA.id}"]`)).toHaveCount(0)
-  await expect(pick.locator(`[role="option"][data-id="${twinB.id}"]`)).toHaveCount(1)
+  // 선택해도 목록은 열린 채 — 고른 사람은 빠지지 않고 체크 표시(13-365 ①②)
+  await expect(pick.locator(`[role="option"][data-id="${twinA.id}"]`)).toHaveAttribute('aria-selected', 'true')
+  await expect(pick.locator(`[role="option"][data-id="${twinA.id}"] .pick__check`)).toHaveText('✓')
+  await expect(pick.locator(`[role="option"][data-id="${twinB.id}"]`)).toHaveAttribute('aria-selected', 'false')
 })

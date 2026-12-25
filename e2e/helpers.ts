@@ -433,10 +433,13 @@ export async function settleAudit(page: Page, keep: string[] = [], { past = fals
  * 검색형 사람 선택 칸(`core/ui/person-pick.tsx`, 13-362 · 리뷰 R-280)에서 한 사람을 고른다.
  * `field` 는 칸 단추(한 사람 칸) 또는 펼침 단추(여러 사람 칸). 이름을 쳐서 후보가 뜨면 그 이름의 첫 줄을 누른다.
  */
-/** 폼 안 여러 사람 칸(늘 펼친 검색형, 13-362 ②)에서 한 사람을 찾아 칩으로 고른다 */
+/** 폼 안 여러 사람 칸(13-365)에서 한 사람을 찾아 칩으로 고르고, 목록을 닫는다(열린 목록이 아래 버튼을 덮지 않게) */
 export async function pickChip(scope: Locator, name: string, id?: string): Promise<void> {
-  await scope.locator('input.pick__search').fill(name)
+  const search = scope.locator('input.pick__search')
+  await search.fill(name)
   await (id ? scope.locator(`[role="option"][data-id="${id}"]`) : scope.getByRole('option').filter({ hasText: name }).first()).click()
+  await search.fill('')
+  await search.press('Escape')
 }
 
 export async function pickPerson(scope: Page | Locator, field: Locator, name: string, id?: string): Promise<void> {

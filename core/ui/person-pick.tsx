@@ -49,7 +49,7 @@ function Candidate({ p }: { p: PickPerson }) {
 }
 
 /** 펼친 칸 — 맨 위 검색 입력, 아래 후보(13-362 ①). ↑↓ · Enter · Esc, ARIA combobox(⑥) */
-function PickPanel({ source, extras = [], skip, onPick, onClose, label, focus = true }: {
+function PickPanel({ source, extras = [], skip, onPick, onClose, label }: {
   source: string
   extras?: PickExtra[]
   /** 후보에서 뺄 id(이미 고른 사람 · 고를 수 없는 사람) */
@@ -57,15 +57,13 @@ function PickPanel({ source, extras = [], skip, onPick, onClose, label, focus = 
   onPick: (v: { value: string; person?: PickPerson; label: string }) => void
   onClose: () => void
   label: string
-  /** 펼칠 때 검색 입력에 커서를 둔다 — 폼 안에 늘 펼쳐 두는 칸(`PersonPickChips`)은 끈다 */
-  focus?: boolean
 }) {
   const [q, setQ] = useState('')
   const { rows, fresh } = useCandidates(source, q, true)
   const [active, setActive] = useState(-1)
   const listId = useId()
   const input = useRef<HTMLInputElement>(null)
-  useEffect(() => { if (focus) input.current?.focus() }, [focus])
+  useEffect(() => { input.current?.focus() }, [])
   const items = [
     ...extras.filter((e) => !skip.has(e.value) && (!q.trim() || e.label.includes(q.trim()))).map((e) => ({ value: e.value, label: e.label, person: undefined })),
     ...(rows ?? []).filter((p) => !skip.has(p.id)).map((p) => ({ value: p.id, label: p.name, person: p })),
@@ -251,9 +249,15 @@ export function PersonPick({ id, name, source, value, onChange, skip = [], requi
   )
 }
 
+/** 칩을 이만큼까지 보이고 나머지는 "외 n명" 으로 접는다(13-365 ②) */
+const CHIP_FOLD = 10
+
 /**
- * **여러 사람 칸 — 폼 안**(13-362 ②) — 공용 계정 접근 가능자처럼 폼에서 여러 사람을 고르는 칸. 고른 사람은 칩(× 로 뺀다), 그 아래 검색 입력과
- * 후보(최대 20명, 대상이 20명 이하면 입력 전에도 전원)를 늘 펼쳐 둔다 — 예전 체크 목록 자리 그대로. 값은 부르는 쪽 상태(`onChange`)로만 알린다.
+ * **여러 사람 칸 — 폼 안**(03-decisions 13-365) — 공용 계정 접근 가능자처럼 폼에서 여러 사람을 선택하는 칸.
+ * ① 입력 칸을 누르면 후보가 펼쳐지고, 선택해도 닫지 않고 이어서 고른다. Esc · 칸 밖을 누르면 닫힌다. 값은 부르는 쪽 상태(`onChange`)로만
+ *   알리고 저장할 때 반영된다. ② 칩은 입력 칸 위에 항상 — 10명이 넘으면 앞 10명 + "외 n명"(누르면 모두). 칩 × 로 빼고, 입력이 비었을 때
+ *   Backspace 는 마지막 칩을 뺀다. 펼친 후보에서 이미 선택한 사람은 빼지 않고 체크 표시, 다시 누르면 해제. ③ 폭은 폼의 다른 입력 칸과 같다
+ *   (`--field-w`), 열린 목록은 입력 칸 폭(최소 280px) · 최대 240px 스크롤.
  */
 export function PersonPickChips({ source, value, onChange, label, disabled }: {
   source: string
@@ -262,24 +266,81 @@ export function PersonPickChips({ source, value, onChange, label, disabled }: {
   label: string
   disabled?: boolean
 }) {
+  const [open, setOpen] = useState(false)
+  const [q, setQ] = useState('')
+  const [active, setActive] = useState(-1)
+  const [unfold, setUnfold] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
+  const listId = useId()
+  const { rows, fresh } = useCandidates(source, q, open)
+  const close = () => { setOpen(false); setActive(-1) }
+  useOutside(root, open, close)
+  const chosen = new Set(value.map((p) => p.id))
+  const items = rows ?? []
+  const typed = q.trim() !== ''
+  const toggle = (p: PickPerson) => onChange(chosen.has(p.id) ? value.filter((x) => x.id !== p.id) : [...value, p])
+  const shown = unfold ? value : value.slice(0, CHIP_FOLD)
+
+  function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.key === 'Escape') { e.preventDefault(); close(); return }
+    if (e.key === 'Backspace' && q === '' && value.length > 0) { e.preventDefault(); onChange(value.slice(0, -1)); return }
+    if (!open && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); setOpen(true); return }
+    if (e.key === 'ArrowDown' && items.length) { e.preventDefault(); setActive((i) => (i + 1) % items.length) }
+    if (e.key === 'ArrowUp' && items.length) { e.preventDefault(); setActive((i) => (i <= 0 ? items.length - 1 : i - 1)) }
+    if (isSendEnter(e)) {
+      e.preventDefault()
+      const it = items[active] ?? (typed ? items[0] : undefined)
+      if (it) toggle(it)
+    }
+  }
+
   return (
-    <div className="pick pick--many" role="group" aria-label={label}>
+    <div className="pick pick--many" role="group" aria-label={label} ref={root}>
       {value.length > 0 && (
         <ul className="pick__chips">
-          {value.map((p) => (
+          {shown.map((p) => (
             <li key={p.id} className="pick__chip">
               <span>{p.name}</span>
               {!disabled && <button type="button" aria-label={t.remove(p.name)} onClick={() => onChange(value.filter((x) => x.id !== p.id))}>×</button>}
             </li>
           ))}
+          {!unfold && value.length > CHIP_FOLD && (
+            <li><button type="button" className="btn-link" onClick={() => setUnfold(true)}>{t.more(value.length - CHIP_FOLD)}</button></li>
+          )}
         </ul>
       )}
-      {!disabled && (
-        <PickPanel
-          source={source} label={label} skip={new Set(value.map((p) => p.id))} focus={false}
-          onPick={(v) => { if (v.person) onChange([...value, v.person]) }} onClose={() => {}}
+      <div className="pick__box">
+        <input
+          type="search" className="pick__search" value={q} aria-label={`${label} — ${t.search}`} disabled={disabled}
+          role="combobox" aria-expanded={open && items.length > 0} aria-controls={listId} aria-autocomplete="list" autoComplete="off"
+          aria-activedescendant={open && active >= 0 ? `${listId}-${active}` : undefined}
+          onClick={() => setOpen(true)} onFocus={() => setOpen(true)}
+          onChange={(e) => { setQ(e.target.value); setActive(-1); setOpen(true) }} onKeyDown={onKeyDown}
         />
-      )}
+        {open && (
+          <div className="pick__pop">
+            <ul id={listId} role="listbox" aria-label={t.results} aria-multiselectable="true" className="pick__list">
+              {items.map((p, i) => (
+                <li
+                  key={p.id} id={`${listId}-${i}`} data-id={p.id} role="option" aria-selected={chosen.has(p.id)}
+                  className={i === active ? 'pick__opt on' : 'pick__opt'}
+                  onMouseEnter={() => setActive(i)}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => toggle(p)}
+                >
+                  <span className="pick__row">
+                    <span className="pick__check" aria-hidden="true">{chosen.has(p.id) ? '✓' : ''}</span>
+                    <span className="pick__who"><Candidate p={p} /></span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <p className={typed && fresh && items.length === 0 ? 'pick__empty' : 'sr-only'} role="status">
+              {typed && fresh && items.length === 0 ? t.empty : ''}
+            </p>
+          </div>
+        )}
+      </div>
     </div>
   )
 }
