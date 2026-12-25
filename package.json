@@ -27,12 +27,12 @@
     "build:intake": "node --import tsx tools/feedback-intake/build.ts"
   },
   "dependencies": {
-    "@better-auth/passkey": "1.7.31",
+    "@better-auth/passkey": "1.7.32",
     "@fontsource/nanum-gothic-coding": "5.3.1",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "@simplewebauthn/browser": "13.3.0",
-    "better-auth": "1.7.31",
+    "better-auth": "1.7.32",
     "next": "16.5.3",
     "node-cron": "^4.6.0",
     "pino": "^10.4.0",
@@ -54,5 +54,9 @@
     "eslint-config-next": "16.5.3",
     "typescript": "^5",
     "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "effect": "3.22.6",
+    "mysql2": "3.27.0"
   }
 }
