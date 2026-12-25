@@ -18,8 +18,8 @@ import { EndpointLine } from '@/core/ui/endpoint-line'
 import { securityGrade } from '@/core/domain/security-grade'
 import { DaysLeftBare } from '@/core/ui/days-left'
 import { common } from '@/core/locales/ko'
-import { PICK_ASSIGNABLE, listOrgOptions } from '@/modules/directory/reads'
-import { getAsset, getAssetLife, listAssetManagerCandidates, listSiteWorkVendors } from '../service'
+import { PICK_ASSIGNABLE, PICK_MANAGER, listOrgOptions } from '@/modules/directory/reads'
+import { getAsset, getAssetLife, listSiteWorkVendors } from '../service'
 import type { PublicMarkDto } from '../dto'
 import { ciaSourceText, dayClass, daysUntil, loanDueState, vendorSuggestions } from '../rules'
 import { kstToday } from '@/core/domain/day'
@@ -51,10 +51,9 @@ export default async function AssetDetailPage(props: {
   // `asset` 수정 또는 그 자산의 관리 책임자 — 서버가 그 자산으로 판정했다(07-permissions, 단계 U-5b)
   const canWrite = a.can.write
   // 사람 칸은 검색형 사람 선택(13-362 · 리뷰 R-280) — 임직원 전원 · 서약 없는 사람 목록을 싣지 않는다(후보 api 가 권한대로 준다)
-  const [orgs, candidates, life, days] = await Promise.all([
+  const [orgs, life, days] = await Promise.all([
     // 공용 배정의 사용 조직(03-flows 6 "공용 배정" · R-273) — 보조저장매체는 공용으로 두지 않는다
     canWrite && !a.removable ? listOrgOptions(ctx) : Promise.resolve([]),
-    a.can.assignManager ? listAssetManagerCandidates(ctx) : Promise.resolve(null),
     getAssetLife(ctx, id),
     assetDaysOf(ctx, id),
   ])
@@ -225,7 +224,7 @@ export default async function AssetDetailPage(props: {
           <section className="asset-kpi" aria-labelledby="kpi-manager">
             <h2 className="asset-kpi__title" id="kpi-manager">{managerText.label}</h2>
             {/* 03-flows 21 — 변경은 최고 관리자에게만. 없으면 "없음"(주황) + "관리 책임자 지정"(지정 권한이 있을 때만, README "자산 상세") */}
-            <ManagerHead base={managerApi} view={a} candidates={candidates} locale={locale} card />
+            <ManagerHead base={managerApi} view={a} pickSource={a.can.assignManager ? PICK_MANAGER : null} locale={locale} card />
           </section>
         )}
         <section className="asset-kpi" aria-labelledby="kpi-grade">

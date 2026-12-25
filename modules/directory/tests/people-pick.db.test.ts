@@ -4,7 +4,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { prisma } from '@/core/infra/db'
 import { cleanDb as clean } from '@/tests/db/clean'
 import { PICK_LIMIT, listPeopleByIds, listPeopleToPick } from '../service'
-import { ASSET_MANAGER, asCtx, asUser } from '@/tests/ctx'
+import { ASSET_MANAGER, asCtx, asSuper, asUser } from '@/tests/ctx'
 
 const user = asUser('u-user')
 
@@ -83,5 +83,43 @@ describe('listPeopleByIds — 주소가 가리키는 사람만', () => {
     const got = await listPeopleByIds(user, [want[0]!.id, '00000000-0000-4000-8000-000000000000', want[1]!.id])
     expect(got.map((p) => p.name)).toEqual(want.map((p) => p.name))
     expect(await listPeopleByIds(user, [])).toEqual([])
+  })
+})
+
+describe("listPeopleToPick — 관리 책임자 후보(범위 'manager')", () => {
+  const tag = `pick-mgr-${Date.now().toString(36)}`
+  // cleanDb 는 user 를 지우지 않는다 — 시험마다 이 시험의 user 를 직접 지운다
+  const dropUsers = () => prisma.user.deleteMany({ where: { id: { startsWith: tag } } })
+  beforeEach(dropUsers)
+  afterAll(dropUsers)
+
+  async function world() {
+    const mk = (name: string, status: 'ACTIVE' | 'ON_LEAVE' | 'LEFT') =>
+      prisma.person.create({ data: { email: `${tag}-${name}@example.com`, name, status } })
+    const [linked, onLeave, left, noLogin] = await Promise.all([
+      mk('책임가람', 'ACTIVE'), mk('책임나래', 'ON_LEAVE'), mk('책임다온', 'LEFT'), mk('책임라희', 'ACTIVE'),
+    ])
+    // 로그인 계정은 사람 id 로 잇거나(personId) 같은 이메일로 이어진다
+    await prisma.user.create({ data: { id: `${tag}-a`, name: linked.name, email: linked.email, role: 'USER', personId: linked.id } })
+    await prisma.user.create({ data: { id: `${tag}-b`, name: onLeave.name, email: onLeave.email, role: 'USER' } })
+    await prisma.user.create({ data: { id: `${tag}-c`, name: left.name, email: left.email, role: 'USER', personId: left.id } })
+    return { linked, onLeave, left, noLogin }
+  }
+
+  it('로그인 계정이 이어진 재직 · 휴직자만 — 계정 없는 사람 · 퇴사자는 없다(관리 책임자 지정 칸과 같은 범위)', async () => {
+    const w = await world()
+    const r = await listPeopleToPick(asSuper('u-su'), 'manager', '책임')
+    expect(r.rows.map((p) => p.id).sort()).toEqual([w.linked.id, w.onLeave.id].sort())
+    // 입력 전에도 20명 이하면 같은 범위 전원
+    const all = await listPeopleToPick(asSuper('u-su'), 'manager', null)
+    expect(all.all).toBe(true)
+    expect(all.rows.map((p) => p.id)).not.toContain(w.noLogin.id)
+  })
+
+  it('누가 로그인 계정을 가졌는지 드러나므로 관리 책임자 지정(최고 관리자) · 공용 계정 등록(software 수정)만 읽는다', async () => {
+    await world()
+    await expect(listPeopleToPick(user, 'manager', '책임')).rejects.toThrow()
+    await expect(listPeopleToPick(asCtx('u-asset', { asset: 3, directory: 3 }), 'manager', '책임')).rejects.toThrow()
+    expect((await listPeopleToPick(asCtx('u-sw', { software: 2 }), 'manager', '책임')).rows).toHaveLength(2)
   })
 })

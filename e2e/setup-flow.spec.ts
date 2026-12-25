@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { ensureAdminPerson, ensurePeople, pickChip, uniqueTag } from './helpers'
+import { ensureAdminPerson, ensurePeople, pickChip, pickPerson, uniqueTag } from './helpers'
 
 /**
  * **화면만으로 끝까지 등록할 수 있는지.** 목록·상세만 만들고 등록 경로를 빠뜨리면
@@ -105,7 +105,7 @@ test('소프트웨어 → 플랜 → 계정 할당 → 공용계정 → 일괄 �
   await expect(page.locator('.assign .field-error')).toContainText('책임자')
 
   // 책임자는 지정할 수 있는 사람(로그인 계정이 이어진 재직자)에서 고른다 — 본인을 고르면 곧바로 맡는다
-  await page.locator('#shared-responsible').selectOption({ label: me })
+  await pickPerson(page.locator('.assign .pick--one'), page.locator('#shared-responsible'), me)
   await page.click('.assign button:has-text("저장")')
   await expect(page.locator('.assign .field-error')).toContainText('접근 가능자')
 

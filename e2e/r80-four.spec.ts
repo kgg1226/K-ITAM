@@ -118,7 +118,8 @@ test('자산 수정 — 관리 책임자의 "지금 …" 줄은 고르기 칸 �
   expect(s.y + s.height).toBeLessThanOrEqual(h.y)
   // 문서 순서도 이름표 → 지금 줄 → 고르기 칸 → 도움말(화면 읽기 프로그램이 읽는 순서)
   const order = await page.locator('.asset-form__manager').evaluate((el) =>
-    [...el.children].map((c) => c.id || c.tagName.toLowerCase()))
+    // 고르기 칸은 검색형 한 사람 칸(13-362) — 칸(#manager)을 감싼 조각이 그 자리다
+    [...el.children].map((c) => c.id || (c.querySelector('#manager') ? 'manager' : c.tagName.toLowerCase())))
   expect(order.slice(0, 4)).toEqual(['label', 'manager-now', 'manager', 'manager-help'])
 
   expect(errors).toEqual([])

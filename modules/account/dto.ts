@@ -79,15 +79,13 @@ export type SoftwareReviewDto = { id: string; day: string; result: 'APPROVED' | 
  */
 export type SoftwareManagerDto = { id: string; name: string; orgName: string | null; left: boolean; sub?: PersonSubParts }
 
-/** 관리 책임자로 고를 수 있는 사람 — 로그인 계정이 이어진 재직 · 휴직자(05-questions U5-1 (다)) */
-export type ManagerCandidateDto = { id: string; name: string; orgName: string | null; /** 직책(리뷰 R-54) — 고르기 칸의 "이름 (조직 · 직책)" */ title: string | null }
-
 /**
  * 퇴사 정리 상자의 "해제할 계정" · "맡은 것"(조각 `person.leave`, 03-decisions 13-161 · 리뷰 R-68) — 그리는 칸만.
  * - `accounts` — 사용자가 그 사람인 해제 전 계정(비활성 포함). `planName` 은 플랜 이름이 보일 때만(빈 글자면 기본 플랜 하나뿐 — 13-127).
  *   `canRelease` 는 그 소프트웨어의 계정을 해제할 수 있을 때(`software` 수정 또는 관리 책임자) — 아니면 단추 없이 줄만.
  * - `handovers` — 관리 책임자인 소프트웨어 · 책임자인 공용 계정. `pendingName` 은 이미 이관을 기다리는 사람.
- * - `candidates` — "인수자 지정" 에서 고를 사람. 지정할 수 있을 때(최고 관리자, 03-decisions 8-3)만 오고, 떠나는 사람은 뺀다. 없으면 단추가 없다
+ * - `handoverSkip` — "인수자 지정" 후보에서 뺄 사람(떠나는 사람)의 id. 지정할 수 있을 때(최고 관리자, 03-decisions 8-3)만 온다. 없으면 버튼이 없다.
+ *   후보는 화면이 찾을 때 불러온다(검색형 사람 선택, 13-362 · 리뷰 R-280)
  */
 export type LeaveAccountsDto = {
   /**
@@ -97,7 +95,7 @@ export type LeaveAccountsDto = {
    */
   accounts: { id: string; version: number; softwareId: string; softwareName: string; planId: string | null; seatCounted: boolean; planName?: string | null; suspended: boolean; canRelease: boolean }[]
   handovers: { kind: 'software' | 'shared'; id: string; label: string; pendingName?: string }[]
-  candidates: ManagerCandidateDto[] | null
+  handoverSkip: string | null
 }
 
 export type AccountRequestKind = 'ASSIGN' | 'RELEASE'

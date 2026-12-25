@@ -26,7 +26,7 @@ import { errFields, log } from '@/core/infra/log'
 import { purgeLogBefore, writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
 import { notify, resolveNotices } from '@/core/app/notify'
 import {
-  REASON_RECEIVER_LEFT, assertManagerCandidate, listManagerCandidateIds, managerReasonOf, recordManagerChange, reportManagerAction,
+  REASON_RECEIVER_LEFT, assertManagerCandidate, managerReasonOf, recordManagerChange, reportManagerAction,
   reportManagerAutoCancel, reportManagerReject,
 } from '@/core/app/access/manager'
 import {
@@ -34,12 +34,12 @@ import {
   listClassIdsNamedIn, listClassIdsWithAttrIn, listSecuritySystemClassIdsIn, validateAttrs,
 } from '@/modules/classification/reads'
 import {
-  actorLabelerFor, getAssignTarget, getInheritedJobName, listAssignablePeople, listOrgOptions, listPeopleByIds, listOrgSubtreeIds, listPersonJobs, listPersonNames, sameNameSubs, listKeyRolePersonIdsTx, listPersonBriefsTx,
+  actorLabelerFor, getAssignTarget, getInheritedJobName, listOrgOptions, listPeopleByIds, listOrgSubtreeIds, listPersonJobs, listPersonNames, sameNameSubs, listKeyRolePersonIdsTx, listPersonBriefsTx,
   listPeopleToPick,
 } from '@/modules/directory/reads'
 import type { PersonPickListDto } from '@/modules/directory/reads'
 import type {
-  InstallLocationCounts, InstallLocationListDto, AssetDetailDto, AssetEventDto, PublicMarkDto, PublicTagDto, RecoveryDto, RecoveryTestDto, AssetLifeDto, AssetPageDto, AssetRowDto, ClassAssetsDto, DisposedPageDto, AttachmentDto, DashboardDto, HardwareCountDto, IncidentStatus, LeaveAssetDto, ManagerCandidateDto, OpStatus, PersonAssetDto,
+  InstallLocationCounts, InstallLocationListDto, AssetDetailDto, AssetEventDto, PublicMarkDto, PublicTagDto, RecoveryDto, RecoveryTestDto, AssetLifeDto, AssetPageDto, AssetRowDto, ClassAssetsDto, DisposedPageDto, AttachmentDto, DashboardDto, HardwareCountDto, IncidentStatus, LeaveAssetDto, OpStatus, PersonAssetDto,
 } from './dto'
 import {
   actionsFor, assetFilterOf, queryPersonIds, assetQueryOf, assetSentenceRows, classBars, daysUntil, warrantyTimeline, type WarrantyTimeline, disposeMismatch, leaveAssetsOf, loanProblem, carryProblem, carryInProblem, carryTag, topGroups, yearWindow, type AssetQuery,
@@ -1721,16 +1721,6 @@ function requireAssignManager(ctx: Ctx) {
 
 type ManagerRow = AssetBrief & { managerPendingId: string | null }
 const MANAGER_ROW = { ...ASSET_BRIEF, managerPendingId: true } as const
-
-/** 관리 책임자로 고를 수 있는 사람 — 로그인 계정이 이어진 재직 · 휴직자(05-questions U5-1 (다)). 이름 순. */
-export async function listAssetManagerCandidates(ctx: Ctx): Promise<ManagerCandidateDto[]> {
-  requireAssignManager(ctx)
-  const [ids, people] = await Promise.all([listManagerCandidateIds(), listAssignablePeople(ctx)])
-  return people
-    .filter((p) => ids.has(p.id))
-    .map((p) => ({ id: p.id, name: p.name, orgName: p.orgName, title: p.title }))
-    .sort((a, b) => a.name.localeCompare(b.name, 'ko'))
-}
 
 /**
  * 관리 책임자 지정 — **이관 대기 칸에 넣는다.** 받는 사람이 "이관 확인" 을 누르기 전까지 지금 관리 책임자가 그대로 맡는다.

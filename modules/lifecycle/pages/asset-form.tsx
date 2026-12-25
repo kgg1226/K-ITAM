@@ -5,12 +5,12 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import type { DuplicateAssetDto } from '@/core/domain/errors'
 import type { AttrDefDto } from '@/modules/classification/reads'
-import type { AssetDetailDto, ManagerCandidateDto } from '../dto'
+import type { AssetDetailDto } from '../dto'
 import { ko } from '../locales/ko'
 import { domainCheckText, managerText } from '@/core/locales/ko'
 import { DOMAIN_EXPIRES_KEY, DOMAIN_KEYS, autoKeysOf } from '@/core/domain/domain-check'
 import { showDate } from '@/core/ui/date'
-import { personOptionLabel } from '@/core/domain/person-sub'
+import { PersonPick } from '@/core/ui/person-pick'
 import { DateInput } from '@/core/ui/date-input'
 import { AcquiredOnBridge } from '@/core/ui/asset-new-bridge'
 import { eolPrefill } from '../rules'
@@ -27,7 +27,7 @@ const INSTALL_LOCATION_ATTR = 'install_location'
 const LAST_INSPECTED_KEY = 'last_inspected'
 
 export function AssetForm({
-  locale, classes, asset, defs, managerCandidates = null, hiddenAttrKeys = [], locations = [], children,
+  locale, classes, asset, defs, managerSource = null, hiddenAttrKeys = [], locations = [], children,
 }: {
   locale: string
   /** 설치 위치 목록의 이름(03-flows 26 · 리뷰 R-268) — 하나라도 있으면 속성 `install_location` 칸이 자유 글 대신 선택 칸 */
@@ -42,7 +42,8 @@ export function AssetForm({
    * 관리 책임자로 고를 수 있는 사람 — **최고 관리자에게만** 온다(03-flows 21 "자산 등록 · 수정 칸에서 지정할 때", 리뷰 R-53). 없으면
    * 고르기 칸을 그리지 않는다. 서버도 최고 관리자가 아니면 그 값을 거절한다 — 칸을 숨긴 것만으로 막지 않는다.
    */
-  managerCandidates?: ManagerCandidateDto[] | null
+  /** 관리 책임자 후보 주소(검색형 사람 선택, 13-362 · 리뷰 R-280) — 지정할 수 있을 때만. 없으면 칸이 없다 */
+  managerSource?: string | null
   /**
    * 등록 칸 안의 위 층 조각(core 의 자리 `asset.new` — cost 의 "취득일", 03-decisions 13-198 · 리뷰 R-112). 이 화면은 조각을 모르고,
    * 조각이 폼에 실은 `extra.<모듈 id>` 값만 함께 보낸다. 적은 취득일은 `AcquiredOnBridge` 로 받아 내용연수 만료를 미리 채운다
@@ -73,8 +74,8 @@ export function AssetForm({
   const [noReplace, setNoReplace] = useState(asset?.noReplace ?? false)
   const [managerId, setManagerId] = useState('')
   const [managerReason, setManagerReason] = useState('')
-  // 지금 맡은 사람 · 대기 중인 사람은 고르기에서 뺀다 — 골라도 바뀌는 것이 없다
-  const managerChoices = (managerCandidates ?? []).filter((c) => c.id !== asset?.manager?.id && c.id !== asset?.managerPending?.id)
+  // 지금 맡은 사람 · 대기 중인 사람은 후보에서 뺀다 — 골라도 바뀌는 것이 없다
+  const managerSkip = [asset?.manager?.id, asset?.managerPending?.id].filter((v): v is string => Boolean(v))
   const [f, setF] = useState({
     name: asset?.name ?? '',
     serial: asset?.serial ?? '',
@@ -253,19 +254,18 @@ export function AssetForm({
             <p className="form-help" id="noReplace-help">{ko.noReplaceHelp}</p>
           </div>
         )}
-        {managerCandidates && (
+        {managerSource && (
           // 관리 책임자(03-decisions 13-98 · 리뷰 R-53) — 고른 사람이 이관을 확인해야 맡는다. 설명 글은 칸에 aria-describedby 로 잇는다.
           // 수정 칸의 지금 값은 고르기 칸 위 한 줄(screens 자산 등록 · 수정 관리 책임자 표, 리뷰 R-80 나) — 칸 아래는 도움말 한 줄
           <div className="asset-form__manager">
             <label htmlFor="manager">{managerText.label}</label>
             {asset && <p className="form-help asset-form__now" id="manager-now">{ko.formManagerNow(asset.manager?.name ?? null, asset.managerPending?.name ?? null)}</p>}
-            <select
-              id="manager" value={managerId} onChange={(e) => setManagerId(e.target.value)}
-              aria-describedby={asset ? 'manager-now manager-help' : 'manager-help'}
-            >
-              <option value="">{asset ? ko.formManagerKeep : ko.formManagerLater}</option>
-              {managerChoices.map((c) => <option key={c.id} value={c.id}>{personOptionLabel(c)}</option>)}
-            </select>
+            <PersonPick
+              id="manager" source={managerSource} value={null} skip={managerSkip} label={managerText.label}
+              emptyLabel={asset ? ko.formManagerKeep : ko.formManagerLater}
+              describedBy={asset ? 'manager-now manager-help' : 'manager-help'}
+              onChange={(p) => setManagerId(p?.id ?? '')}
+            />
             <p className="form-help" id="manager-help">{ko.formManagerHelp}</p>
             {asset && managerId && (
               <div className="asset-form__manager-reason">

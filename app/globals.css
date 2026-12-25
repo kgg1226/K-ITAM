@@ -3237,7 +3237,7 @@ td .person-sub, th .person-sub { display: block; margin-left: 0; overflow: hidde
 .btn-link { background: none; border: 0; padding: 0; color: var(--a700); text-decoration: underline; cursor: pointer; font: inherit; }
 .tag--pending { background: var(--amberF); color: var(--amber); }
 .mgr-form { flex-basis: 100%; display: grid; gap: 8px; max-width: 520px; margin-top: 8px; }
-.mgr-form label, .req-row__form label { display: grid; gap: 4px; font-size: 13px; color: var(--tx2); }
+.mgr-form label, .mgr-form__field, .req-row__form label { display: grid; gap: 4px; font-size: 13px; color: var(--tx2); }
 .mgr-transfer {
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0; padding: 12px 16px;
   border: 1px solid var(--a200); background: var(--a50); border-radius: var(--r); font-size: 14px;

@@ -15,11 +15,12 @@ import { PersonSub } from '@/core/ui/person-sub'
 import { Pager } from '@/core/ui/pager'
 import {
   CHIP_ALL, CHIP_NO_PLAN, CHIP_SHARED, SOFTWARE_ACCOUNT_PAGE_SIZE,
-  getAssignChoices, getRequestBox, getSoftware, listManagerCandidates, findSoftwareSeatAuto, listSeatHolders, listSeatSkuChoices, listSoftwareAccountPage, softwareSeatSkuOf, type PlanDto,
+  getAssignChoices, getRequestBox, getSoftware, findSoftwareSeatAuto, listSeatHolders, listSeatSkuChoices, listSoftwareAccountPage, softwareSeatSkuOf, type PlanDto,
 } from '@/modules/account/reads'
 import {
   AccountRows, AssignBlock, ManagerHead, ManagerTransferBox, PlanForm, RequestBox, SoftwareEdit, SoftwareReviewForm, SoftwareReviewMark, SoftwareSeatAuto, SOFTWARE_REVIEW_WORDS,
 } from '@/modules/account/ui'
+import { PICK_MANAGER } from '@/modules/directory/reads'
 import { getSoftwarePlanCosts, findSoftwareRaiseSummary, findSoftwareSummaryCost, getTargetCosts, listContracts, listPlanRenewals } from '../service'
 import { jobShares, monthOf, softwareMark, termProgress, topShares } from '../rules'
 import { ko } from '../locales/ko'
@@ -80,11 +81,8 @@ export default async function SoftwareDetailPage(props: {
     // 플랜 단가로 센 이번 달 비용 · 덮인 계약의 비교 · 섞인 계약 경고(03-flows 13, 13-122, 리뷰 R-38) — 금액이라 `cost.amount` 가 있을 때만
     showAmount ? getSoftwarePlanCosts(ctx, id, software.plans.map((p) => ({ id: p.id, name: p.name ?? null }))) : Promise.resolve(null),
   ]))
-  // 처리 대기 상자 · 내 요청(03-flows 21)과 관리 책임자로 고를 사람(최고 관리자만)
-  const [box, candidates] = await Promise.all([
-    getRequestBox(ctx, id),
-    software.can.assignManager ? listManagerCandidates(ctx) : Promise.resolve(null),
-  ])
+  // 처리 대기 상자 · 내 요청(03-flows 21). 관리 책임자 후보는 찾을 때 불러온다(검색형 사람 선택, 13-362 · 리뷰 R-280)
+  const box = await getRequestBox(ctx, id)
   const cost = costs.get(id)
 
   const { counts, chip } = accountPage
@@ -232,7 +230,7 @@ export default async function SoftwareDetailPage(props: {
       >
         {/* 관리 책임자 줄 끝에 보안 검토 한 조각(13-285 ①, 기준 그림 saas-review-1218) */}
         <div className="sw-head-line">
-          <ManagerHead software={software} candidates={candidates} locale={locale} />
+          <ManagerHead software={software} pickSource={software.can.assignManager ? PICK_MANAGER : null} locale={locale} />
           <SoftwareReviewMark softwareId={software.id} review={software.review ?? null} />
         </div>
       </PageHead>

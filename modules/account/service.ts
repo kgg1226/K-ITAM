@@ -25,7 +25,7 @@ import {
 } from './seat-sync'
 import { notify, resolveNotices } from '@/core/app/notify'
 import {
-  REASON_RECEIVER_LEFT, assertManagerCandidate, latestRequestReasons, listManagerCandidateIds, managerReasonOf, recordManagerChange,
+  REASON_RECEIVER_LEFT, assertManagerCandidate, latestRequestReasons, managerReasonOf, recordManagerChange,
   reportManagerAction, reportManagerAutoCancel, reportManagerReject,
 } from '@/core/app/access/manager'
 import { money } from '@/core/infra/money'
@@ -42,7 +42,7 @@ import { pageRange } from '@/core/domain/page-range'
 import { personSubText, withPersonSub } from '@/core/domain/person-sub'
 import type {
   AccessRecordDto, AccountDto, AccountExportRowDto, AccountRequestKind, AccountRequestStatus, AccountStatus, AssignChoicesDto, AssignResultDto,
-  JobDefaultChoiceDto, JobDefaultRequestsDto, JobDefaultsDto, LeaveAccountsDto, ManagerCandidateDto, MyRequestDto, PendingRequestDto, PersonLicensesDto, PlanDto, ReclaimRowDto,
+  JobDefaultChoiceDto, JobDefaultRequestsDto, JobDefaultsDto, LeaveAccountsDto, MyRequestDto, PendingRequestDto, PersonLicensesDto, PlanDto, ReclaimRowDto,
   RecentSeatChangeDto, RequestBoxDto, SeatFactsDto, SeatHolderDto, SoftwareAccountPageDto, SoftwareDto, SoftwareType, PlanCostBasisDto, PlanMonthBasisDto,
   SoftwareReviewDto,
   SeatChecksDto, SeatConnectionDto, SeatSkuChoiceDto, SoftwareSeatAutoDto,
@@ -1872,29 +1872,6 @@ function requireAssignManager(ctx: Ctx) {
   if (!canAssignManager(ctx)) throw new NotFound()
 }
 
-/** 관리 책임자로 고를 수 있는 사람 — 로그인 계정이 이어진 재직 · 휴직자(05-questions U5-1 (다)). 이름 순. */
-export async function listManagerCandidates(ctx: Ctx): Promise<ManagerCandidateDto[]> {
-  requireAssignManager(ctx)
-  return candidatesOf(ctx)
-}
-
-/**
- * 공용 계정을 만들 때 책임자로 고를 수 있는 사람 — 지정할 때와 같은 사람들이다(03-flows 21 "공용 계정을 만들 때",
- * R-30). 만들기는 담당자(`software` 수정)가 하므로 최고 관리자가 아니어도 읽는다.
- */
-export async function listSharedResponsibleCandidates(ctx: Ctx): Promise<ManagerCandidateDto[]> {
-  requireManage(ctx)
-  return candidatesOf(ctx)
-}
-
-async function candidatesOf(ctx: Ctx): Promise<ManagerCandidateDto[]> {
-  const [ids, people] = await Promise.all([listManagerCandidateIds(), listAssignablePeople(ctx)])
-  return people
-    .filter((p) => ids.has(p.id))
-    .map((p) => ({ id: p.id, name: p.name, orgName: p.orgName, title: p.title }))
-    .sort((a, b) => a.name.localeCompare(b.name, 'ko'))
-}
-
 /**
  * 관리 책임자 지정 — **이관 대기 칸에 넣는다.** 받는 사람이 "이관 확인" 을 누르기 전까지 지금 관리 책임자가 그대로 맡는다.
  * `permission_change(MANAGER · 요청)` 를 같은 트랜잭션에 남기고, 커밋 뒤 받는 사람에게 `MANAGER_TRANSFER` 를 보낸다.
@@ -2698,9 +2675,7 @@ export async function getLeaveAccounts(ctx: Ctx, personId: string): Promise<Leav
       canRelease: canManageAccountOf(ctx, a.software),
     })),
     handovers,
-    candidates: handovers.length > 0 && canAssignManager(ctx)
-      ? (await listManagerCandidates(ctx)).filter((c) => c.id !== personId)
-      : null,
+    handoverSkip: handovers.length > 0 && canAssignManager(ctx) ? personId : null,
   }
 }
 

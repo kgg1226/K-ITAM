@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { uniqueTag, watchErrors } from './helpers'
+import { ensureAdminPerson, uniqueTag, watchErrors } from './helpers'
 
 /**
  * 검색형 사람 선택 칸(03-decisions 13-362 · 리뷰 R-280 ①) — 자산 목록 사용자 필터.
@@ -152,5 +152,32 @@ test('공용 계정 등록 — 접근 가능자는 폼 안 여러 사람 칸(13-
   await page.locator('.assign').getByRole('button', { name: '취소' }).click()
   await page.reload()
   await expect(page.locator('.shared-card').filter({ hasText: `공용${tag}` })).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
+test('관리 책임자 지정 — 한 사람 칸, 후보는 로그인 계정이 이어진 사람만이고 화면에 임직원 이름을 싣지 않는다 (R-280)', async ({ page }) => {
+  const errors = watchErrors(page)
+  const tag = uniqueTag()
+  const me = await ensureAdminPerson(page)
+  // 로그인 계정이 없는 사람 — 관리 책임자 후보가 아니다
+  await post(page, '/api/directory/people', { email: `e2e-r280m-${tag}@example.com`, name: `계정없음${tag}`, orgId: null, jobRoleId: null })
+  const sw = await post(page, '/api/account/software', { name: `E2E 책임자 후보 ${tag}`, vendor: null, type: 'SAAS', note: null })
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto(`/ko/software/${sw.id}`)
+  expect(await page.content()).not.toContain(`계정없음${tag}`)
+  const head = page.locator('.mgr-head')
+  await head.locator('button:has-text("변경")').click()
+  await head.locator('.mgr-form .pick__value').click()
+  const search = head.locator('input.pick__search')
+  await search.fill(`계정없음${tag}`)
+  await expect(head.locator('p[role="status"]')).toHaveText('결과 없음')
+  await search.fill(me)
+  await expect(head.getByRole('option').filter({ hasText: me }).first()).toBeVisible()
+  await shot(page, 'manager-pick-light')
+
+  // 자산 등록 — 관리 책임자 칸도 같은 후보, 처음 화면에 이름이 없다
+  await page.goto('/ko/assets/new')
+  expect(await page.content()).not.toContain(`계정없음${tag}`)
+  await expect(page.locator('#manager')).toHaveText('나중에 지정')
   expect(errors).toEqual([])
 })

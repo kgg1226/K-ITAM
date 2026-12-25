@@ -92,7 +92,7 @@ describe('퇴사 정리 상자 — 세 묶음을 고르는 셈(리뷰 R-68)', ()
       [[w.active.id, false, true], [w.suspended.id, true, true]].sort(),
     )
     expect(d.handovers.map((h) => [h.kind, h.id])).toEqual([['software', w.sw.id], ['shared', w.shared.id]])
-    expect(d.candidates?.map((c) => c.id)).toEqual([w.heir.id])
+    expect(d.handoverSkip).toBe(w.leaver.id)
   })
 
   it('권한 — 인수자 지정은 최고 관리자만(후보 없음 → 단추 없음), 계정 사용자가 보이지 않는 사람에게는 계정 줄이 없다', async () => {
@@ -102,7 +102,7 @@ describe('퇴사 정리 상자 — 세 묶음을 고르는 셈(리뷰 R-68)', ()
     const d = (await getLeaveAccounts(asUser(`${tag}-user`), w.leaver.id))!
     expect(d.accounts).toEqual([])
     expect(d.handovers.map((h) => h.kind)).toEqual(['software'])
-    expect(d.candidates).toBeNull()
+    expect(d.handoverSkip).toBeNull()
     // 회수 권한이 없는 사람에게는 줄만(단추 없음) — 본인은 자기 자산이 보인다
     const own = (await listLeaveAssets(asUser(`${tag}-self`, w.leaver.id), w.leaver.id))!
     expect(own).toHaveLength(2)
