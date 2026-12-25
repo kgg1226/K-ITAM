@@ -372,6 +372,8 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `VIOLATION_ACTION` | 수정 | 위반 조치 |
 | `INCIDENT_DRILL_REPORT` | 생성 | 훈련 신고 |
 | `INCIDENT_DRILL_JUDGE` | 수정 | 훈련 판정 |
+| `INCIDENT_DRILL_TO_REAL` | 수정 | 실제 사고로 변경 |
+| `INCIDENT_DRILL_FROM_REAL` | 생성 | 훈련으로 변경 |
 | `EXPORT_CREATE` | 생성 | — |
 | `EXPORT_GENERATED` | 시스템 | — |
 | `HW_SUPPORT_CREATE` | 생성 | — |
@@ -440,6 +442,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `LOST_REPORT` | 수정 | 분실 신고 |
 | `LOST_CONFIRM` | 수정 | 분실 확정 |
 | `LOST_DISMISS` | 수정 | 분실 종결 |
+| `LOST_TO_DRILL` | 수정 | 훈련으로 변경 |
 | `AUDIT_CHECK` | 수정 | 실사 확인 |
 | `AUDIT_MISS` | 수정 | 실사 미확인 |
 | `AUDIT_ESCALATE` | 수정 | 실사 조사 대상 |
