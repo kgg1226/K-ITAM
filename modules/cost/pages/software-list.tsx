@@ -3,9 +3,9 @@ import { requireCtx } from '@/core/auth/require-ctx'
 import { canManageAccount, canSeeField } from '@/core/domain/auth/policy'
 import { dayClass, daysLeftText } from '@/core/domain/day'
 import { DaysLeftBare } from '@/core/ui/days-left'
-import { REVIEW_FILTERS, canSeePlanPrice, getAssignChoices, listSeatSkuChoices, listSoftware, managerFilterOf, reviewFilterOf, softwareSeatSkuOf, type SoftwareType } from '@/modules/account/reads'
+import { REVIEW_FILTERS, canSeePlanPrice, getAssignChoices, listSeatSkuChoices, listSoftware, listUnlistedApps, managerFilterOf, reviewFilterOf, softwareSeatSkuOf, type SoftwareType } from '@/modules/account/reads'
 import { uuidOrUndefined } from '@/core/http/page-guard'
-import { AssignBlock, SOFTWARE_REVIEW_WORDS, SoftwareNew } from '@/modules/account/ui'
+import { AssignBlock, SOFTWARE_REVIEW_WORDS, SoftwareNew, UNLISTED_APPS_WORDS as unlistedWords, UnlistedApps } from '@/modules/account/ui'
 import { getTargetCosts } from '../service'
 import { addMonths, monthOf, renewSoon, RENEW_SOON_DAYS, softwareMark } from '../rules'
 import { kstToday } from '@/core/domain/day'
@@ -37,7 +37,7 @@ type State = 'renew' | 'over' | 'idle'
  * `assign` 은 우측 할당 영역을 연 소프트웨어(S-7) — 여닫기를 주소가 맡아 거르기를 바꿔도 열린 채 남는다.
  */
 type Query = {
-  type?: string; q?: string; managerLeft?: string; managerId?: string; state?: QueryValue; stateOp?: QueryValue; new?: string; assign?: string
+  type?: string; q?: string; managerLeft?: string; managerId?: string; state?: QueryValue; stateOp?: QueryValue; new?: string; assign?: string; apps?: string
   /** 보안 검토(03-flows 35 · 리뷰 R-239) — none · conditional · hold */
   review?: string
   // 예전 카드 · 목록 보기의 `view` 는 받아도 버린다 — 목록 하나만 둔다(03-decisions 13-251, 리뷰 R-189)
@@ -52,6 +52,11 @@ function keepQuery(q: Query): string {
 function withQuery(path: string, q: Query): string {
   const qs = keepQuery(q)
   return qs ? `${path}?${qs}` : path
+}
+
+/** 원장에 없는 앱 구획 질의 값(`apps`) — 다른 필터 링크는 이 값을 이어받지 않는다(펼침은 그 링크로 온 한 번) */
+function withApps(href: string, apps: 'open' | 'hidden'): string {
+  return `${href}${href.includes('?') ? '&' : '?'}apps=${apps}`
 }
 
 function pick<T extends string>(value: string | undefined, allowed: readonly T[]): T | undefined {
@@ -91,7 +96,7 @@ export default async function SoftwareListPage(props: {
   // 보안 검토(13-285 ③) — 목록 값은 누구나(소프트웨어 조회와 같다). 모르는 값은 무시한다
   const review = reviewFilterOf(q.review)
 
-  const [all, choices] = await Promise.all([
+  const [all, choices, unlisted] = await Promise.all([
     listSoftware(ctx, {
       type: pick(q.type, TYPES),
       q: q.q?.trim() || undefined,
@@ -102,6 +107,8 @@ export default async function SoftwareListPage(props: {
     }),
     // 고를 사람은 한 번만 읽는다 — 행마다 읽지 않는다.
     canWrite ? getAssignChoices(ctx) : Promise.resolve(null),
+    // 원장에 없는 앱(03-flows 47 · 리뷰 R-301) — 기능이 꺼졌거나 판정 안 한 줄이 없으면 null(구획 없음)
+    listUnlistedApps(ctx),
   ])
 
   // 이번 달과 지난달 — 지난달은 "월 환산" 카드의 견줄 값 하나에만 쓴다
@@ -175,6 +182,10 @@ export default async function SoftwareListPage(props: {
       <PageHead
         title={ko.softwareTitle}
         primary={canWrite ? <Link className="btn btn--primary" href={withQuery(listPath, { ...q, new: '1' })}>{ko.addSoftware}</Link> : undefined}
+        // 원장에 없는 앱의 대상 아님 줄로 가는 길은 여기 하나(13-359 ⑦ — n ≥ 1 일 때만, 판정 안 한 줄이 0 이어도)
+        more={unlisted && unlisted.excluded.length > 0
+          ? [{ label: unlistedWords.hiddenMenu(unlisted.excluded.length), href: withApps(withQuery(listPath, q), 'hidden') }]
+          : undefined}
       />
 
       {/* 등록은 별도 화면을 만들지 않고 머리 아래에서 연다 — screens.md 의 화면 수. 주 버튼이 `?new=1` 로 연다(S-2) */}
@@ -189,6 +200,14 @@ export default async function SoftwareListPage(props: {
           costs={costs} showCost={showCost} seeSeats={seeSeats} monthly={monthly}
           diffText={lastCosts.size === 0 ? null : diff === 0n ? ko.cardMonthlySame : ko.cardMonthlyDiff(`${diff > 0n ? '+' : ''}${won(diff)}`)}
           costsHref={`/${locale}/costs`} overHref={onlyState('over')} renewHref={onlyState('renew')} overCount={countOf('over')} overCurrent={isOnly('over')} renewCurrent={isOnly('renew')}
+        />
+      )}
+
+      {/* 원장에 없는 앱 n(screens "원장에 없는 앱") — 필터 · 검색을 걸지 않는다. 재검토 줄 링크(`?apps=open`)면 펼친 채, ⋯ 메뉴(`?apps=hidden`)면 대상 아님 줄만 */}
+      {unlisted && (
+        <UnlistedApps
+          data={unlisted} open={q.apps === 'open'} hidden={q.apps === 'hidden'} closeHref={withQuery(listPath, q)}
+          showPrice={canSeePlanPrice(ctx)}
         />
       )}
 

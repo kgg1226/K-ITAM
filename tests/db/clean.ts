@@ -45,6 +45,8 @@ export async function cleanDb(): Promise<void> {
   // 업무 도구 시트 자동 반영(리뷰 R-293) — SKU 연결이 플랜을, 이메일 연결이 사람을 문다
   await wipe('seatSyncSku', () => prisma.seatSyncSku.deleteMany())
   await wipe('seatSyncEmailLink', () => prisma.seatSyncEmailLink.deleteMany())
+  await wipe('unlistedAppRun', () => prisma.unlistedAppRun.deleteMany())
+  await wipe('unlistedApp', () => prisma.unlistedApp.deleteMany())
   await wipe('seatSyncUnmatched', () => prisma.seatSyncUnmatched.deleteMany())
   await wipe('seatSyncRun', () => prisma.seatSyncRun.deleteMany())
   await wipe('seatSyncConnection', () => prisma.seatSyncConnection.deleteMany())

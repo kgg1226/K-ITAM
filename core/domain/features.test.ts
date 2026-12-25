@@ -5,9 +5,9 @@ import {
 } from './features'
 
 describe('묶음 (13-339 ②)', () => {
-  it('기본 11 · 운영 8 · 보안과 심사 16(증적 일감이 하나씩 더한다 — 사고 대응 모의훈련 R-289 포함, 운영에 임직원 자동 반영 R-300)', () => {
+  it('기본 11 · 운영 9 · 보안과 심사 16(증적 일감이 하나씩 더한다 — 사고 대응 모의훈련 R-289 포함, 운영에 임직원 자동 반영 R-300 · 원장에 없는 업무 도구 찾기 R-301)', () => {
     const count = (g: string) => FEATURES.filter((f) => f.group === g).length
-    expect([count('BASIC'), count('OPS'), count('AUDIT')]).toEqual([11, 8, 16])
+    expect([count('BASIC'), count('OPS'), count('AUDIT')]).toEqual([11, 9, 16])
   })
   it('처음 설치 값은 운영 묶음 전부 — 기본 묶음은 저장하지 않는다', () => {
     expect(DEFAULT_ON).toEqual(['monthly-export', 'inventory-audit', 'eol', 'network-map', 'feedback'])

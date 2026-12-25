@@ -9,8 +9,8 @@ import { join, relative } from 'node:path'
  * Google 의 `apps.licensing` 범위는 조회와 변경을 함께 포함하고 읽기 전용 범위가 없다. 그래서 권한이 아니라 코드가 막아야 한다 —
  * 원장이 공급자 쪽에 할당 · 해제 · 사용자 변경을 보내는 길이 생기면 여기서 실패한다.
  *
- * 보는 파일 셋 — 요청 창구(`core/app/workspace/http.ts`), 시트 자동 반영(`modules/account/seat-sync.ts`),
- * 임직원 자동 반영(`modules/directory/people-sync.ts`).
+ * 보는 파일 넷 — 요청 창구(`core/app/workspace/http.ts`), 시트 자동 반영(`modules/account/seat-sync.ts`),
+ * 임직원 자동 반영(`modules/directory/people-sync.ts`), 원장에 없는 업무 도구 찾기(`modules/account/unlisted-apps.ts`, 03-flows 47 · 리뷰 R-301).
  *
  * - Google Licensing 의 insert · patch · update · delete, Directory 의 users insert · update · patch · delete · makeAdmin · undelete,
  *   Microsoft Graph 의 `assignLicense` 를 부르지 않는다.
@@ -21,7 +21,7 @@ import { join, relative } from 'node:path'
 
 const ROOT = process.cwd()
 const HTTP = 'core/app/workspace/http.ts'
-const FILES = [HTTP, 'modules/account/seat-sync.ts', 'modules/directory/people-sync.ts']
+const FILES = [HTTP, 'modules/account/seat-sync.ts', 'modules/directory/people-sync.ts', 'modules/account/unlisted-apps.ts']
 const rel = (f: string) => relative(ROOT, f).replace(/\\/g, '/')
 
 /** 주석을 걷어낸다 — 주석의 설명 글(insert · patch …)을 호출로 세지 않게 */
@@ -48,6 +48,11 @@ describe('업무 도구 공급자 — 공급자 쪽으로 쓰지 않는다(13-34
     expect(all).toContain('graph.microsoft.com')
     expect(http).toMatch(/const apiGet\s*=/)
     expect(codes.get('modules/directory/people-sync.ts')).toMatch(/apiGet\(/)
+    // 원장에 없는 업무 도구 — 위임 권한 부여 · 서비스 주체 둘 다 apiGet 으로(13-359 ①)
+    const unlisted = codes.get('modules/account/unlisted-apps.ts')!
+    expect(unlisted).toMatch(/apiGet\(f, token, url\)/)
+    expect(unlisted).toMatch(/oauth2PermissionGrants/)
+    expect(unlisted).toMatch(/servicePrincipals/)
   })
 
   it('변경 메서드 이름이 없다 — Licensing · Directory 쓰기, Graph assignLicense', () => {
@@ -92,14 +97,14 @@ describe('업무 도구 공급자 — 공급자 쪽으로 쓰지 않는다(13-34
     for (const [f, code] of codes) if (f !== HTTP) expect([...code.matchAll(/(?<![\w$.])fetch\s*\(/g)].length, f).toBe(0)
   })
 
-  it('공급자 호스트를 적은 파일은 이 셋뿐', () => {
+  it('공급자 호스트를 적은 파일은 이 넷뿐', () => {
     const files = ['modules', 'app', 'core', 'lib', 'scripts'].flatMap((d) => {
       try { return walk(join(ROOT, d)) } catch { return [] }
     })
     expect(files.length).toBeGreaterThan(100)
     const bad = files
       .filter((f) => !FILES.includes(rel(f)))
-      .filter((f) => /licensing\.googleapis\.com|admin\.googleapis\.com|graph\.microsoft\.com\/v1\.0\/(users|subscribedSkus)/.test(strip(readFileSync(f, 'utf8'))))
+      .filter((f) => /licensing\.googleapis\.com|admin\.googleapis\.com|graph\.microsoft\.com\/v1\.0\/(users|subscribedSkus|oauth2PermissionGrants|servicePrincipals)|\/oauth2PermissionGrants|\/servicePrincipals\//.test(strip(readFileSync(f, 'utf8'))))
       .map(rel)
     expect(bad).toEqual([])
   })

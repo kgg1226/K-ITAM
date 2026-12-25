@@ -349,4 +349,27 @@ export const ko = {
   seatConnUnknown: '저장하지 못했습니다. 잠시 뒤 다시 시도하십시오.',
   seatReasonLabel: '변경 사유',
   seatReasonMissing: '변경 사유를 적으십시오.',
+  /** 원장에 없는 앱(03-flows 47 · screens "원장에 없는 앱" · 리뷰 R-301) */
+  unlistedApps: {
+    summary: (n: number) => `원장에 없는 앱 ${n}`,
+    app: '앱', users: '사용자', firstSeen: '처음 보인 날', provider: '공급자',
+    allUsers: '전체',
+    providerLabel: { MICROSOFT: 'Microsoft' } as Record<string, string>,
+    link: '소프트웨어로 등록', exclude: '대상 아님', restore: '복원',
+    excludedToggle: (n: number) => `대상 아님 ${n}`,
+    /** 화면 머리 ⋯ 메뉴 — 대상 아님 줄만 펼친다(13-359 ⑦) */
+    hiddenMenu: (n: number) => `대상 아님 ${n}개 보기`,
+    close: '닫기',
+    dialogTitle: (name: string) => `소프트웨어로 등록 — ${name}`,
+    pickLabel: '원장의 소프트웨어',
+    similar: ' — 이름이 비슷함',
+    newOne: '새로 등록',
+    connect: '연결',
+    cancel: '취소',
+    unknown: '모르는 앱입니다.',
+    pickSoftware: '연결할 소프트웨어를 선택하십시오.',
+    alreadyDecided: '이미 판정한 앱입니다.',
+    notExcluded: '대상 아님으로 둔 앱이 아닙니다.',
+    failed: '저장하지 못했습니다. 잠시 뒤 다시 시도하십시오.',
+  },
 } as const

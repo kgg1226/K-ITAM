@@ -11,6 +11,10 @@
 export { SoftwareNew } from './pages/software-new'
 export { SoftwareEdit } from './pages/software-edit'
 export { SoftwareSeatAuto } from './pages/software-seat-auto'
+// 소프트웨어 목록 위 "원장에 없는 앱" 구획(03-flows 47 · 리뷰 R-301) — 목록 화면은 cost 가 그린다
+// 화면 머리 ⋯ "대상 아님 n개 보기"(13-359 ⑦) 문구도 함께 — 목록 화면이 그린다
+export { UnlistedApps } from './pages/unlisted-apps'
+export { UNLISTED_APPS_WORDS } from './pages/unlisted-apps-words'
 // 소프트웨어 수정 칸의 내년 예상 인상률 재료(리뷰 R-101) — 셈과 금액 판정은 cost 가 하고 칸만 account 가 그린다
 export type { SoftwareRaiseField } from './pages/software-form'
 // 플랜 추가 · 수정 · 삭제 칸 — 소프트웨어 상세의 오른쪽 영역에 열린다(03-decisions 13-66, 리뷰 R-37)

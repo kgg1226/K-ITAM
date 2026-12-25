@@ -170,6 +170,10 @@ function Counts({ c }: { c: NonNullable<PeriodicCheckRowDto['counts']> }) {
       <span className="checks__counts num">
         {w.software} {c.software} · {w.noReview}{' '}
         <span className={c.noReview > 0 ? 'checks__counts-warn' : undefined}>{c.noReview}</span> · {w.conditional} {c.conditional}
+        {/* 원장에 없는 앱(03-flows 26 · 47 · R-301) — 기능이 켜졌던 해만. 판정 안 함만 주황 */}
+        {c.apps !== undefined && c.undecided !== undefined && (
+          <> · {w.apps} {c.apps} · {w.undecided} <span className={c.undecided > 0 ? 'checks__counts-warn' : undefined}>{c.undecided}</span></>
+        )}
       </span>
     )
   }
@@ -196,13 +200,21 @@ const nothingDue = (r: PeriodicCheckRowDto) => !r.done && r.items !== null && r.
 const osMissing = (r: PeriodicCheckRowDto) => r.task === 'SERVER_OS_UPDATE' && !r.osUpdate && !r.done
 
 /** 상태 뒤 지금의 건수(13-290 ④ · 리뷰 R-244) — 로그 점검 "원장에 없는 이메일 n", 숫자만 주황 */
-function Note({ r }: { r: PeriodicCheckRowDto }) {
+function Note({ r, locale }: { r: PeriodicCheckRowDto; locale: string }) {
   if (!r.note) return null
+  // 도입 소프트웨어 재검토(03-flows 47 · 13-359 ④ · R-301) — "원장에 없는 앱 n" 링크, 소프트웨어 목록 구획이 펼친 채 열린다
+  if ('unlistedApps' in r.note) {
+    return (
+      <span className="checks__counts num">
+        <Link href={softwareListHref(locale, { apps: 'open' })} className="checks__note-link">{t.notes.unlistedApps} {r.note.unlistedApps}</Link>
+      </span>
+    )
+  }
   return <span className="checks__counts num">{t.notes.unknownEmails} <span className="checks__counts-warn">{r.note.unknownEmails}</span></span>
 }
 
-function State({ r }: { r: PeriodicCheckRowDto }) {
-  return <><StateText r={r} /><Note r={r} /></>
+function State({ r, locale }: { r: PeriodicCheckRowDto; locale: string }) {
+  return <><StateText r={r} /><Note r={r} locale={locale} /></>
 }
 
 function StateText({ r }: { r: PeriodicCheckRowDto }) {
@@ -555,7 +567,7 @@ function Row({ r, locale, today, me }: { r: PeriodicCheckRowDto; locale: string;
     <tr className="checks__row" data-task={r.task}>
       <th scope="row" className="checks__task" title={t.taskTitle[r.task]}>{name}</th>
       <td className="checks__period num">{r.periodLabel}</td>
-      <td className="checks__state"><State r={r} /></td>
+      <td className="checks__state"><State r={r} locale={locale} /></td>
       <td className="checks__act">
         {link && (
           <Link href={link} className="checks__link">{t.link[r.task as keyof typeof t.link]} →</Link>

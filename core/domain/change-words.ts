@@ -137,6 +137,9 @@ export const CHANGE_TYPE_WORDS: Readonly<Record<string, ChangeWork>> = {
   SW_UPDATE: '수정',
   SW_REVIEW: '생성',
   SW_DELETE: '삭제',
+  UNLISTED_APP_LINK: '수정',
+  UNLISTED_APP_EXCLUDE: '수정',
+  UNLISTED_APP_RESTORE: '수정',
 }
 
 /** 이벤트 → 고유한 말(06-glossary "작업명" 표의 셋째 칸) — 작업명만으로 무엇을 했는지 가를 수 없을 때. "내용" 칸 맨 앞에 붙인다 */
@@ -209,6 +212,9 @@ export const CHANGE_TYPE_DETAILS: Readonly<Record<string, string>> = {
   SHARED_ACCESS_RECORD: '접근자 기록',
   SHARED_RESPONSIBLE_CHANGE: '관리 책임자 이관',
   SOFTWARE_MANAGER_CHANGE: '관리 책임자 이관',
+  UNLISTED_APP_LINK: '원장에 없는 앱 연결',
+  UNLISTED_APP_EXCLUDE: '대상 아님',
+  UNLISTED_APP_RESTORE: '복원',
 }
 
 /**
@@ -277,6 +283,7 @@ export const CHANGE_ENTITY_WORDS: Readonly<Record<string, string>> = {
   contract: '계약',
   site_work: '작업 기록',
   violation_case: '보안 위반',
+  unlisted_app: '원장에 없는 앱',
   incident_drill: '모의훈련',
   deploy: '배포',
   cost_accrual: '월간 비용',
@@ -553,6 +560,7 @@ export const CHANGE_FIELD_WORDS: Readonly<Record<string, string>> = {
   // 외부 인력(03-flows 39 · 리뷰 R-254) — 소속 업체는 대상마다 다른 이름(아래)
   employment: '고용 형태',
   endsOn: '종료 예정일',
+  unlistedApp: '원장에 없는 앱',
 }
 
 /** 기술 칸 — 표에도 한 줄에도 나오지 않는다(06-glossary "보이지 않는 칸"). 내보내기에는 그대로 들어간다 */
