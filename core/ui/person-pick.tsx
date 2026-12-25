@@ -18,7 +18,7 @@ const WAIT_MS = 250
  * `source` 는 범위가 붙은 주소(예 `/api/directory/people?pick=assignable`) — 조각은 어느 모듈의 사람인지 모른다(절대 규칙 4).
  */
 function useCandidates(source: string, q: string, open: boolean) {
-  const [rows, setRows] = useState<PickPerson[] | null>(null)
+  const [got, setGot] = useState<{ q: string; rows: PickPerson[] } | null>(null)
   useEffect(() => {
     if (!open) return
     const ctrl = new AbortController()
@@ -27,14 +27,15 @@ function useCandidates(source: string, q: string, open: boolean) {
         const res = await fetch(`${source}&q=${encodeURIComponent(q.trim())}`, { signal: ctrl.signal })
         if (!res.ok) return
         const body = (await res.json()) as { rows: PickPerson[] }
-        setRows(body.rows)
+        setGot({ q: q.trim(), rows: body.rows })
       } catch {
         // 중간에 바뀐 검색어 — 앞 요청은 버린다
       }
     }, q.trim() ? WAIT_MS : 0)
     return () => { clearTimeout(timer); ctrl.abort() }
   }, [source, q, open])
-  return rows
+  // 앞 검색어의 결과 — 새 결과가 오기 전에는 그대로 보이되, "결과 없음" 은 지금 검색어의 결과일 때만(`fresh`)
+  return { rows: got?.rows ?? null, fresh: got !== null && got.q === q.trim() }
 }
 
 /** 후보 줄의 이름 · 조직(12px --tx3) · 휴직 · 퇴사 회색 태그(13-362 ④) */
@@ -48,7 +49,7 @@ function Candidate({ p }: { p: PickPerson }) {
 }
 
 /** 펼친 칸 — 맨 위 검색 입력, 아래 후보(13-362 ①). ↑↓ · Enter · Esc, ARIA combobox(⑥) */
-function PickPanel({ source, extras = [], skip, onPick, onClose, label }: {
+function PickPanel({ source, extras = [], skip, onPick, onClose, label, focus = true }: {
   source: string
   extras?: PickExtra[]
   /** 후보에서 뺄 id(이미 고른 사람 · 고를 수 없는 사람) */
@@ -56,13 +57,15 @@ function PickPanel({ source, extras = [], skip, onPick, onClose, label }: {
   onPick: (v: { value: string; person?: PickPerson; label: string }) => void
   onClose: () => void
   label: string
+  /** 펼칠 때 검색 입력에 커서를 둔다 — 폼 안에 늘 펼쳐 두는 칸(`PersonPickChips`)은 끈다 */
+  focus?: boolean
 }) {
   const [q, setQ] = useState('')
-  const rows = useCandidates(source, q, true)
+  const { rows, fresh } = useCandidates(source, q, true)
   const [active, setActive] = useState(-1)
   const listId = useId()
   const input = useRef<HTMLInputElement>(null)
-  useEffect(() => { input.current?.focus() }, [])
+  useEffect(() => { if (focus) input.current?.focus() }, [focus])
   const items = [
     ...extras.filter((e) => !skip.has(e.value) && (!q.trim() || e.label.includes(q.trim()))).map((e) => ({ value: e.value, label: e.label, person: undefined })),
     ...(rows ?? []).filter((p) => !skip.has(p.id)).map((p) => ({ value: p.id, label: p.name, person: p })),
@@ -100,8 +103,8 @@ function PickPanel({ source, extras = [], skip, onPick, onClose, label }: {
         ))}
       </ul>
       {/* 알림 자리는 늘 두고 글만 바꾼다 — 나중에 끼운 role=status 는 화면 읽기 도구가 읽지 않을 수 있다(Modern Web Guidance accessibility 8) */}
-      <p className={typed && rows !== null && items.length === 0 ? 'pick__empty' : 'sr-only'} role="status">
-        {typed && rows !== null && items.length === 0 ? t.empty : ''}
+      <p className={typed && fresh && items.length === 0 ? 'pick__empty' : 'sr-only'} role="status">
+        {typed && fresh && items.length === 0 ? t.empty : ''}
       </p>
     </div>
   )
@@ -244,6 +247,39 @@ export function PersonPick({ id, name, source, value, onChange, skip = [], requi
         </div>
       )}
       {name && <input type="hidden" name={name} value={now?.id ?? ''} required={required} />}
+    </div>
+  )
+}
+
+/**
+ * **여러 사람 칸 — 폼 안**(13-362 ②) — 공용 계정 접근 가능자처럼 폼에서 여러 사람을 고르는 칸. 고른 사람은 칩(× 로 뺀다), 그 아래 검색 입력과
+ * 후보(최대 20명, 대상이 20명 이하면 입력 전에도 전원)를 늘 펼쳐 둔다 — 예전 체크 목록 자리 그대로. 값은 부르는 쪽 상태(`onChange`)로만 알린다.
+ */
+export function PersonPickChips({ source, value, onChange, label, disabled }: {
+  source: string
+  value: readonly PickPerson[]
+  onChange: (next: PickPerson[]) => void
+  label: string
+  disabled?: boolean
+}) {
+  return (
+    <div className="pick pick--many" role="group" aria-label={label}>
+      {value.length > 0 && (
+        <ul className="pick__chips">
+          {value.map((p) => (
+            <li key={p.id} className="pick__chip">
+              <span>{p.name}</span>
+              {!disabled && <button type="button" aria-label={t.remove(p.name)} onClick={() => onChange(value.filter((x) => x.id !== p.id))}>×</button>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {!disabled && (
+        <PickPanel
+          source={source} label={label} skip={new Set(value.map((p) => p.id))} focus={false}
+          onPick={(v) => { if (v.person) onChange([...value, v.person]) }} onClose={() => {}}
+        />
+      )}
     </div>
   )
 }

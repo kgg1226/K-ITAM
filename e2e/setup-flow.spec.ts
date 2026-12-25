@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { ensureAdminPerson, ensurePeople, uniqueTag } from './helpers'
+import { ensureAdminPerson, ensurePeople, pickChip, uniqueTag } from './helpers'
 
 /**
  * **화면만으로 끝까지 등록할 수 있는지.** 목록·상세만 만들고 등록 경로를 빠뜨리면
@@ -110,8 +110,7 @@ test('소프트웨어 → 플랜 → 계정 할당 → 공용계정 → 일괄 �
   await expect(page.locator('.assign .field-error')).toContainText('접근 가능자')
 
   await page.fill('#shared-login', `shared-${tag}`)
-  const access = page.locator('.assign fieldset input[type=checkbox]')
-  await access.nth(0).check()
+  await pickChip(page.locator('.assign fieldset .pick--many'), me)
   await page.click('.assign button:has-text("저장")')
   await expect(page.locator('.shared-card').filter({ hasText: `shared-${tag}` })).toHaveCount(1)
 

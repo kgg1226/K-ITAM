@@ -3381,6 +3381,9 @@ button.check-menu__btn { font-family: inherit; }
 .pick__name { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
 .pick__sub { font-size: 12px; color: var(--tx3); overflow-wrap: anywhere; }
 .pick__empty { margin: 0; padding: 5px 6px; font-size: 13px; color: var(--tx3); }
+/* 폼 안 여러 사람 칸 — 예전 체크 목록 자리에 늘 펼쳐 둔다(13-362 ②) */
+.pick--many { max-width: 360px; }
+.pick--many .pick__list { max-height: 240px; overflow: auto; }
 .pick--one { position: relative; }
 .pick__field { display: flex; align-items: center; min-height: 32px; border: 1px solid var(--bd2); border-radius: 6px; background: var(--bg); }
 .pick__placeholder { color: var(--tx3); }

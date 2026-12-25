@@ -117,3 +117,22 @@ test('계정 관리 사용자 필터 — 한 사람 칸, 고르면 바로 거른
   await expect(page.locator('#personId')).toHaveText(p.name)
   expect(errors).toEqual([])
 })
+
+test('공용 계정 등록 — 접근 가능자는 검색형 여러 사람 칸, 임직원 전원을 싣지 않는다 (R-280)', async ({ page }) => {
+  const errors = watchErrors(page)
+  const tag = uniqueTag()
+  const p = await post<{ id: string; name: string }>(page, '/api/directory/people', { email: `e2e-r280s-${tag}@example.com`, name: `공용${tag}`, orgId: null, jobRoleId: null })
+  await page.setViewportSize({ width: 1280, height: 1000 })
+  await page.goto('/ko/accounts/shared')
+  // 처음 그린 화면에 임직원 이름이 실리지 않는다 — 후보는 찾을 때 불러온다
+  expect(await page.content()).not.toContain(`공용${tag}`)
+  await page.getByRole('button', { name: '공용 계정 등록' }).click()
+  const field = page.locator('.assign fieldset .pick--many')
+  await field.locator('input.pick__search').fill(`공용${tag}`)
+  await field.locator(`[role="option"][data-id="${p.id}"]`).click()
+  await expect(field.locator('.pick__chip')).toHaveText([`${p.name}×`])
+  await field.locator('input.pick__search').fill('E2E')
+  await expect(field.getByRole('option').first()).toBeVisible()
+  await shot(page, 'shared-access-light')
+  expect(errors).toEqual([])
+})
