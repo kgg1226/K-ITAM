@@ -5,10 +5,10 @@ import { overflowsX, uniqueTag, watchErrors } from './helpers'
 
 /**
  * 리뷰 R-294 — 네트워크 구성도 클라우드 탭(03-flows 43, 03-decisions 13-350, 기준 그림 docs/design/mockup/cloud-map-1223 v1.0).
- * - 기능 "클라우드 구성도" 가 꺼져 있거나 클라우드 연결이 없으면 탭이 없다(파일 판 그대로)
- * - 켜면 탭 "파일 판" · "클라우드": 머리 줄 건수 · "자동" · "원장 없음 n" 태그, 상자(원장 있으면 목록에서 자산 상세 링크 · 없으면 점선),
+ * - 기능 "클라우드 구성도" 가 꺼져 있거나 클라우드 연결이 없으면 탭이 없다(파일 버전 그대로)
+ * - 켜면 탭 "파일 버전" · "클라우드": 머리 줄 건수 · "자동" · "미등록 n" 태그, 상자(원장 있으면 목록에서 자산 상세 링크 · 없으면 점선),
  *   묶음 "서버 n대", 선택 강조, 화살표 키 이동, 넣지 못한 자원 목록, 수집 실패 · 권한 없음 줄
- * - ⋯ [판으로 저장] → 파일 판 판 목록에 새 줄(바뀐 점 기본값 "클라우드 자동 · 날짜")
+ * - ⋯ [버전으로 저장] → 파일 버전 판 목록에 새 줄(변경된 점 기본값 "클라우드 자동 · 날짜")
  * 수집은 서버 작업(`cloud-map`)이 하므로 시험은 그 결과 줄(`cloud_map` · `cloud_sync_run`)을 DB 에 넣는다 — 수집 자체(AWS 응답)는
  * DB 시험 `tests/app/cloud-map.db.test.ts` 가 본다. 클라우드 연결이 있는 서버(`CLOUD_PROVIDER=aws`)에서만 탭이 보이므로 그 부분은
  * `E2E_CLOUD=1` 일 때만 돈다. 자원 ID · 이름 · 대역은 지어낸 값. 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r294/).
@@ -79,7 +79,7 @@ function bigMap() {
   }
 }
 const UNPLACED = [{ id: 'fn-report-e2e', type: 'lambda:function', reason: 'UNSUPPORTED' }]
-const MISSING = I(32) // 업무 2 — 원장 없음
+const MISSING = I(32) // 업무 2 — 미등록
 
 async function reset(c: PrismaClient) {
   await c.cloudMap.deleteMany({ where: { provider: 'AWS' } })
@@ -95,7 +95,7 @@ test.afterAll(async ({ browser }) => {
   try { await reset(c) } finally { await c.$disconnect() }
 })
 
-test('기능이 꺼져 있으면 탭이 없고 파일 판 그대로다 (R-294)', async ({ page }) => {
+test('기능이 꺼져 있으면 탭이 없고 파일 버전 그대로다 (R-294)', async ({ page }) => {
   await feature(page, 'cloud-map', false)
   await page.goto('/ko/network-map?tab=cloud')
   await expect(page.getByRole('heading', { name: '네트워크 구성도' })).toBeVisible()
@@ -141,22 +141,22 @@ test('클라우드 탭 — 그림 · 원장 링크 · 묶음 · 선택 · 화살
 
   await page.goto('/ko/network-map')
   const tabs = page.getByRole('navigation', { name: '구성도 보기' })
-  await expect(tabs.getByRole('link', { name: '파일 판' })).toHaveAttribute('aria-current', 'page')
+  await expect(tabs.getByRole('link', { name: '파일 버전' })).toHaveAttribute('aria-current', 'page')
   await tabs.getByRole('link', { name: '클라우드' }).click()
   await expect(page).toHaveURL(/tab=cloud/)
   const card = page.locator('.cmap')
   await expect(card.locator('.cmap__sum')).toContainText('VPC 2 · 서브넷 6 · 서버 20 · 로드 밸런서 2 · DB 2 ·')
   await expect(card.getByText('자동', { exact: true })).toHaveAttribute('title', /^AWS 읽기 연결 · \d{4}\/\d{2}\/\d{2} \d{2}:\d{2} 수집$/)
-  await expect(card.getByText('원장 없음 1', { exact: true })).toBeVisible()
+  await expect(card.getByText('미등록 1', { exact: true })).toBeVisible()
 
   const boxes = card.locator('.cmap__box')
   // 묶음 — 웹 서버 01~03(같은 서브넷 · 같은 보안 그룹 · 같은 화살표)
   const web = boxes.filter({ hasText: '웹 서버 01~03' })
   await expect(web).toContainText('서버 3대')
   await expect(web).toHaveClass(/is-group/)
-  // 원장 없음 — 점선
-  await expect(boxes.filter({ hasText: '원장 없음' })).toHaveCount(1)
-  await expect(boxes.filter({ hasText: '원장 없음' })).toHaveClass(/is-missing/)
+  // 미등록 — 점선
+  await expect(boxes.filter({ hasText: '미등록' })).toHaveCount(1)
+  await expect(boxes.filter({ hasText: '미등록' })).toHaveClass(/is-missing/)
   // 외부 공개 태그는 판정분(배스천 · 정산 API)만 — 외부 공개 서버는 묶음 밖에 따로 그린다
   await expect(boxes.filter({ hasText: '배스천' }).getByText('외부 공개')).toBeVisible()
   await expect(boxes.filter({ hasText: '정산 API' })).not.toHaveClass(/is-group/)
@@ -264,7 +264,7 @@ test('권한 없음 — 그림 대신 주황 한 줄 (R-294)', async ({ page }) 
   await theme(page, 'light', 1280); await shot(page, 'cloud-1280-denied')
 })
 
-test('⋯ [판으로 저장] — 지금 그림이 파일 판 새 판이 된다 (R-294)', async ({ page }) => {
+test('⋯ [버전으로 저장] — 지금 그림이 파일 버전 새 판이 된다 (R-294)', async ({ page }) => {
   test.skip(!configured, 'E2E_CLOUD=1 · 서버 CLOUD_PROVIDER=aws 일 때만')
   test.setTimeout(120_000)
   const errors = watchErrors(page)
@@ -277,9 +277,9 @@ test('⋯ [판으로 저장] — 지금 그림이 파일 판 새 판이 된다 (
   await expect(page.locator('.cmap__box').first()).toBeVisible()
   await page.locator('.cmap__tools').getByRole('button', { name: '더 보기' }).click()
   await shot(page, 'cloud-1280-menu')
-  await page.locator('.cmap__tools').getByRole('button', { name: '판으로 저장' }).click()
-  const dlg = page.getByRole('dialog', { name: '판으로 저장' })
-  const note = dlg.getByLabel('바뀐 점')
+  await page.locator('.cmap__tools').getByRole('button', { name: '버전으로 저장' }).click()
+  const dlg = page.getByRole('dialog', { name: '버전으로 저장' })
+  const note = dlg.getByLabel('변경된 점')
   await expect(note).toHaveValue(/^클라우드 자동 · \d{4}\/\d{2}\/\d{2}$/)
   const want = await note.inputValue()
   await dlg.getByRole('button', { name: '저장' }).click()

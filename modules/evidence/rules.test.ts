@@ -83,7 +83,7 @@ describe('자산 현황 — 사용자는 이름·조직만', () => {
   })
 })
 
-describe('자산 변동 이력 — 바뀐 칸', () => {
+describe('자산 변동 이력 — 변경된 칸', () => {
   const ev = (over: Partial<AssetEventRowDto>): AssetEventRowDto => ({
     at: new Date('2026-10-15T01:00:00Z'), assetId: 'a1', type: 'ASSIGN',
     before: shape({ holderId: null, opStatus: 'IN_STOCK' }), after: shape(), actorId: 'u1', source: 'ui', note: null, ...over,
@@ -142,7 +142,7 @@ describe('배포 기록(03-flows 15 "배포 기록", 13-304 ② · 리뷰 R-258)
     expect(f.name).toBe('배포 기록.csv')
     expect(f.rows).toBe(2)
     const [head, ok, fail] = csv(f.text)
-    expect(head).toEqual(['시각', '커밋', 'PR', '버전', '결과', '이전 판 복귀', '실패 단계'])
+    expect(head).toEqual(['시각', '커밋', 'PR', '버전', '결과', '이전 버전 복귀', '실패 단계'])
     expect(ok).toEqual(['2026-10-19 21:05', sha, '131', 'v0.2.0', '성공', '아니오', ''])
     expect(fail).toEqual(['2026-10-19 11:18', sha.slice(0, 7), '', '', '실패', '예', '전환 뒤 헬스체크'])
   })
@@ -259,7 +259,7 @@ describe('즉시 내보내기 — 목록.txt', () => {
   })
 })
 
-describe('즉시 내보내기 — 소프트웨어 · 원장 사용자 · 비용(03-decisions 13-107 ~ 13-110, 리뷰 R-45)', () => {
+describe('즉시 내보내기 — 소프트웨어 · K-ITAM 사용자 · 비용(03-decisions 13-107 ~ 13-110, 리뷰 R-45)', () => {
   const csv = (text: string) => parseCsv(text)
 
   it('대상 열(핵심 자산 복구 계획 R-256 · 위험 평가 자료 R-279 는 자산 목록 바로 아래) — 기간이 걸리는 것은 변경 이력 · 로그인 이력 · 비용 · 고른 순서와 상관없이 정한 순서', () => {
@@ -295,7 +295,7 @@ describe('즉시 내보내기 — 소프트웨어 · 원장 사용자 · 비용(
     expect(csv(instantSoftwareFile(rows, false, '무제한').text)[0]).not.toContain('갱신일')
   })
 
-  it('원장 사용자 — 마지막 로그인은 KST 시각, 만든 날은 KST 날짜, 그룹은 " · " 로 · 가림은 넘긴 함수가 한다', () => {
+  it('K-ITAM 사용자 — 마지막 로그인은 KST 시각, 만든 날은 KST 날짜, 그룹은 " · " 로 · 가림은 넘긴 함수가 한다', () => {
     const f = instantUsersFile([
       { email: 'park@example.com', name: '박관리', title: '선임', superadmin: false, groups: ['비용', '자산 담당'], locked: false,
         lastLoginAt: new Date('2026-11-30T16:30:00Z'), createdAt: new Date('2026-01-01T15:30:00Z') },

@@ -3,8 +3,8 @@ import { expect, test } from '@playwright/test'
 import { overflowsX, watchErrors } from './helpers'
 
 /**
- * 내보내기 — 소프트웨어 · 원장 사용자 · 비용과 "이번 달 · 지난달 · 올해"(03-decisions 13-107 ~ 13-110, 리뷰 R-45)를 **화면으로** 본다.
- * 시험 계정은 최고 관리자라 원장 사용자 줄이 열려 있다(잠긴 모습은 DB 시험이 본다). 빈 DB 를 전제하지 않는다.
+ * 내보내기 — 소프트웨어 · K-ITAM 사용자 · 비용과 "이번 달 · 지난달 · 올해"(03-decisions 13-107 ~ 13-110, 리뷰 R-45)를 **화면으로** 본다.
+ * 시험 계정은 최고 관리자라 K-ITAM 사용자 줄이 열려 있다(잠긴 모습은 DB 시험이 본다). 빈 DB 를 전제하지 않는다.
  */
 
 /** zip 의 중앙 목록에서 파일 이름을 읽는다(evidence.spec.ts 와 같은 방법) */
@@ -52,9 +52,9 @@ test('대상 셋이 있고, 기간이 걸리는 대상을 고르면 "이번 달 
   await page.goto('/ko/exports')
   const form = page.locator('.exports__new')
   await expect(form.getByRole('checkbox', { name: '소프트웨어', exact: true })).toBeEnabled()
-  await expect(form.getByRole('checkbox', { name: '원장 사용자', exact: true })).toBeEnabled()
+  await expect(form.getByRole('checkbox', { name: 'K-ITAM 사용자', exact: true })).toBeEnabled()
   await expect(form.getByRole('checkbox', { name: '비용', exact: true })).toBeEnabled()
-  await expect(form.locator('.exports__target').filter({ hasText: '원장 사용자' })).toContainText(/\d+명/)
+  await expect(form.locator('.exports__target').filter({ hasText: 'K-ITAM 사용자' })).toContainText(/\d+명/)
   await expect(form.locator('.exports__target').filter({ hasText: /^비용/ })).toContainText('기간 적용')
   // 비용 파일에 달마다 한 칸이 붙는다는 보조 글(R-71, 디자인 합의 — 13px · --tx3, 좁으면 구분자 뒤에서만 줄 바꿈)
   await expect(form.locator('.exports__target').filter({ hasText: /^비용/ }).locator('.exports__target-note')).toHaveText('기간 적용 · 달마다 한 칸')
@@ -70,7 +70,7 @@ test('대상 셋이 있고, 기간이 걸리는 대상을 고르면 "이번 달 
   await quick.getByRole('button', { name: '지난달' }).click()
   const want = lastMonth()
   await expect(form.getByRole('textbox', { name: '시작일' })).toHaveValue(want.from)
-  await expect(form.getByRole('textbox', { name: '끝일' })).toHaveValue(want.to)
+  await expect(form.getByRole('textbox', { name: '종료일' })).toHaveValue(want.to)
   await expect(quick.getByRole('button', { name: '지난달' })).toHaveAttribute('aria-pressed', 'true')
   await expect(quick.getByRole('button', { name: '이번 달' })).toHaveAttribute('aria-pressed', 'false')
   // 비용을 빼면 단추도 사라진다
@@ -79,32 +79,32 @@ test('대상 셋이 있고, 기간이 걸리는 대상을 고르면 "이번 달 
   expect(errors).toEqual([])
 })
 
-test('소프트웨어 · 원장 사용자 · 비용을 한 묶음으로 — 파일 셋과 칸 머리', async ({ page }) => {
+test('소프트웨어 · K-ITAM 사용자 · 비용을 한 묶음으로 — 파일 셋과 칸 머리', async ({ page }) => {
   await page.goto('/ko/exports')
   const form = page.locator('.exports__new')
   await form.getByRole('checkbox', { name: '자산 목록', exact: true }).uncheck()
   await form.getByRole('checkbox', { name: '계정 목록', exact: true }).uncheck()
-  for (const n of ['소프트웨어', '원장 사용자', '비용']) await form.getByRole('checkbox', { name: n, exact: true }).check()
+  for (const n of ['소프트웨어', 'K-ITAM 사용자', '비용']) await form.getByRole('checkbox', { name: n, exact: true }).check()
   await form.getByRole('group', { name: '기간 빠르게 선택' }).getByRole('button', { name: '올해' }).click()
   await form.getByRole('button', { name: '파일 생성' }).click()
   const result = page.locator('.exports__result')
   await expect(result).toContainText('생성 완료', { timeout: 30_000 })
-  for (const n of ['소프트웨어.csv', '원장 사용자.csv', '비용.csv']) await expect(result.locator('tbody tr').filter({ hasText: n })).toHaveCount(1)
+  for (const n of ['소프트웨어.csv', 'K-ITAM 사용자.csv', '비용.csv']) await expect(result.locator('tbody tr').filter({ hasText: n })).toHaveCount(1)
 
   const [download] = await Promise.all([page.waitForEvent('download'), result.getByRole('link', { name: '다운로드' }).click()])
   const zip = await readFile((await download.path())!)
-  expect(zipNames(zip)).toEqual(['소프트웨어.csv', '원장 사용자.csv', '비용.csv', '목록.txt'])
+  expect(zipNames(zip)).toEqual(['소프트웨어.csv', 'K-ITAM 사용자.csv', '비용.csv', '목록.txt'])
   const head = (name: string) => zipText(zip, name).replace(/^﻿/, '').split('\r\n')[0]
   expect(head('소프트웨어.csv')).toBe('"소프트웨어","종류","플랜","시트","이용자","갱신일","관리 책임자"')
   // 직책(03-decisions 13-134 · 리뷰 R-54) — 이름 다음
-  expect(head('원장 사용자.csv')).toBe('"로그인 계정","이름","직책","사용자 종류","권한 그룹","상태","마지막 로그인","만든 날"')
+  expect(head('K-ITAM 사용자.csv')).toBe('"로그인 계정","이름","직책","사용자 종류","권한 그룹","상태","마지막 로그인","만든 날"')
   // 플랜 단가 줄의 "좌석 n석 × 월 ₩x" · 덮인 계약의 "단가로 셈" 을 적는 비고 열(03-decisions 13-124, 리뷰 R-38),
   // 칸 이름 맞춤(13-242) · 계약 통화 · 계약 금액(계약 통화) · 기간 안의 달마다 한 칸(13-165)
   expect(head('비용.csv')).toMatch(
     /^"계약","대상","계약 기간","계약 금액\(원화\)","계약 개월 수","월간 비용","기간 합계","일회성","비고","계약 통화","계약 금액\(계약 통화\)"(,"\d{4}\/\d{2}")+$/,
   )
   // 가림이 기본 — 원장 사용자의 로그인 계정은 앞 3글자만
-  expect(zipText(zip, '원장 사용자.csv')).not.toContain('admin@asset-ledger.local')
+  expect(zipText(zip, 'K-ITAM 사용자.csv')).not.toContain('admin@asset-ledger.local')
   expect(zipText(zip, '목록.txt')).toContain('비용에 적용')
 })
 
@@ -126,7 +126,7 @@ for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 })
     await page.goto('/ko/exports')
     const form = page.locator('.exports__new')
-    for (const name of ['시작일', '끝일']) {
+    for (const name of ['시작일', '종료일']) {
       const box = form.getByRole('textbox', { name })
       await expect(box).toHaveValue(/^\d{4}\/\d{2}\/\d{2}$/)
       const fits = await box.evaluate((el: HTMLInputElement) => el.scrollWidth <= el.clientWidth)

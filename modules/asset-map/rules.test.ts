@@ -29,7 +29,7 @@ describe('최근 변경 — 섞고 묶기(단계 U-7b)', () => {
   })
 })
 
-describe('네트워크 구성도 — 판 번호 · 바뀐 점 · 파일 형식(03-flows 27, 리뷰 R-191)', () => {
+describe('네트워크 구성도 — 버전 번호 · 변경된 점 · 파일 형식(03-flows 27, 리뷰 R-191)', () => {
   const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0])
   const PDF = new TextEncoder().encode('%PDF-1.7\n')
   const DRAWIO = new TextEncoder().encode('\uFEFF  <mxfile host="example.com"><diagram/></mxfile>')

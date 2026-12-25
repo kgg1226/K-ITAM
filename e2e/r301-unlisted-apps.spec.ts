@@ -1,6 +1,6 @@
-// 리뷰 R-301 — 원장에 없는 업무 도구(03-flows 47 · 03-decisions 13-359 · screens 소프트웨어 현황 "원장에 없는 앱" · "소프트웨어로 등록").
+// 리뷰 R-301 — 원장에 없는 업무 도구(03-flows 47 · 03-decisions 13-359 · screens 소프트웨어 현황 "등록되지 않은 앱" · "소프트웨어로 등록").
 // - 꺼짐: 소프트웨어 목록 위에 구획이 없다
-// - 켜짐: 접힌 "원장에 없는 앱 n" · 정기 점검 재검토 줄 링크(`?apps=open`)로 오면 펼친 채 · 사용자 "전체" · 공급자 회색 태그
+// - 켜짐: 접힌 "등록되지 않은 앱 n" · 정기 점검 재검토 줄 링크(`?apps=open`)로 오면 펼친 채 · 사용자 "전체" · 공급자 회색 태그
 // - [소프트웨어로 등록] 창: 비슷한 이름이 맨 위(" — 이름이 비슷함") · [연결] 하면 줄이 사라짐 · "새로 등록" 이면 같은 창 안에 등록 폼(이름 미리 채움)
 // - [대상 아님]은 확인 창 없이 숨김. 판정 안 한 줄이 0 이면 구획 없음 → 화면 머리 ⋯ "대상 아님 n개 보기" → 대상 아님 줄만 펼친 구획 → [복원](13-359 ⑦)
 // Microsoft 는 부르지 않는다 — 앱 줄은 이 시험이 DB 에 직접 넣는다. 이름은 지어낸 값.
@@ -87,14 +87,14 @@ test('켜짐 — 접힌 구획 · 재검토 줄 링크로 펼침 · 등록 창 �
   await page.goto('/ko/software')
   const box = page.locator('details.unlisted')
   await expect(box).not.toHaveAttribute('open', '')
-  await expect(box.locator('summary')).toHaveText(/^원장에 없는 앱 \d+$/)
+  await expect(box.locator('summary')).toHaveText(/^등록되지 않은 앱 \d+$/)
   await both(page, 'r301-collapsed')
 
-  // 정기 점검 재검토 줄 — 판정 안 한 줄이 있으면 "원장에 없는 앱 n" 링크(완료 전 줄에만 보인다)
+  // 정기 점검 재검토 줄 — 판정 안 한 줄이 있으면 "등록되지 않은 앱 n" 링크(완료 전 줄에만 보인다)
   await page.goto('/ko/settings/checks')
   const link = page.locator('.checks__row[data-task="SOFTWARE_REVIEW"] .checks__note-link')
   if (await link.count()) {
-    await expect(link).toHaveText(/^원장에 없는 앱 \d+$/)
+    await expect(link).toHaveText(/^등록되지 않은 앱 \d+$/)
     await expect(link).toHaveAttribute('href', '/ko/software?apps=open')
     await page.locator('.checks__row[data-task="SOFTWARE_REVIEW"]').scrollIntoViewIfNeeded()
     await both(page, 'r301-checks-note')
@@ -115,7 +115,7 @@ test('켜짐 — 접힌 구획 · 재검토 줄 링크로 펼침 · 등록 창 �
   const dlg = page.getByRole('dialog')
   await expect(dlg).toBeVisible()
   await expect(dlg.getByRole('heading')).toContainText(`Sketchline ${tag}`)
-  const pick = dlg.getByLabel('원장의 소프트웨어')
+  const pick = dlg.getByLabel('등록된 소프트웨어')
   await expect(pick).toBeFocused()
   await expect(pick.locator('option').nth(1)).toHaveText(`Sketchline ${tag} Pro — 이름이 비슷함`)
   await expect(pick.locator('option').last()).toHaveText('새로 등록')

@@ -51,7 +51,7 @@ describe('자동 웹 점검 — CI · 도구 판 고정(13-308)', () => {
     expect(m, 'websec.sh 의 도구 이미지가 판 + digest 로 고정되지 않았다').not.toBeNull()
     expect(read('docs/design/06-tech-choices.md')).toContain(`\`zaproxy/zap-stable\` ${m![1]}`)
     expect(script.match(/docker run /g)?.length, '도구를 부르는 곳은 한 곳').toBe(1)
-    expect(script, '공격 점검(zap-full-scan)으로 바꾸지 않는다 — 수동 점검만').not.toMatch(/zap-full-scan|zap-api-scan/)
+    expect(script, '공격 점검(zap-full-scan)으로 변경하지 않는다 — 수동 점검만').not.toMatch(/zap-full-scan|zap-api-scan/)
   })
 
   it('예외 목록의 모든 줄에 규칙 번호와 이유가 있다', () => {

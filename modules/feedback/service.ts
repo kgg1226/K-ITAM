@@ -98,7 +98,7 @@ export async function createFeedback(
     kind: security ? 'FEEDBACK_SECURITY' : 'FEEDBACK_NEW',
     title: `${security ? '보안 의견' : '새 의견'} #${row.no} — ${ko.kind[input.kind]}`,
     body: security
-      ? `보안 의견(#${row.no})이 들어왔습니다. 공개 이슈로 올리지 않습니다 — 의견함에서 확인하십시오.`
+      ? `보안 의견(#${row.no})이 들어왔습니다. 공개 이슈로 등록하지 않습니다 — 의견함에서 확인하십시오.`
       : `의견(#${row.no} · ${ko.kind[input.kind]})이 들어왔습니다. 의견함에서 확인하십시오.`,
     href: `/feedback?id=${row.id}`,
     targetId: row.id,
@@ -207,7 +207,7 @@ export async function updateFeedbackStatus(
   const reason = input.status === 'REJECTED' ? within(ko.rejectReason, input.rejectReason ?? '', LIMITS.rejectReason, true) : null
   const b = await loadForChange(input.id)
   if (input.status === 'GIT_REGISTERED' && !canGoPublic(b.kind)) throw new Invalid('보안 의견은 Git 작업으로 등록하지 않습니다.')
-  if (b.status === input.status && b.rejectReason === reason) throw new Invalid('바뀐 것이 없습니다.')
+  if (b.status === input.status && b.rejectReason === reason) throw new Invalid('변경된 것이 없습니다.')
   const version = await prisma.$transaction(async (tx) => {
     const { count } = await tx.feedback.updateMany({
       where: { id: b.id, version: input.version },
@@ -244,7 +244,7 @@ async function redactedIssue(b: { kind: Exclude<FeedbackKind, 'SECURITY'>; title
 }
 
 function requirePublic(kind: FeedbackKind): asserts kind is Exclude<FeedbackKind, 'SECURITY'> {
-  if (!canGoPublic(kind)) throw new Invalid('보안 의견은 공개 이슈로 올리지 않습니다.')
+  if (!canGoPublic(kind)) throw new Invalid('보안 의견은 공개 이슈로 등록하지 않습니다.')
 }
 
 /**
@@ -347,10 +347,10 @@ export async function updateFeedbackIssue(
     const repo = repoOf()
     if (!repo) throw new Invalid(noRepoMessage())
     const parsed = parseIssueUrl(input.issueUrl, repo)
-    if (!parsed) throw new Invalid(`이슈 주소는 https://github.com/${repo}/issues/<번호> 꼴로 붙여 넣으십시오.`)
+    if (!parsed) throw new Invalid(`이슈 주소는 https://github.com/${repo}/issues/<번호> 형식으로 붙여 넣으십시오.`)
     url = parsed.url
   }
-  if (url === b.issueUrl) throw new Invalid('바뀐 것이 없습니다.')
+  if (url === b.issueUrl) throw new Invalid('변경된 것이 없습니다.')
   const version = await prisma.$transaction(async (tx) => {
     const { count } = await tx.feedback.updateMany({
       where: { id: b.id, version: input.version },

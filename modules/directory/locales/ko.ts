@@ -5,7 +5,7 @@ export const ko = {
   ...common,
 
   peopleTitle: '임직원',
-  peopleEmpty: '등록된 임직원이 없습니다. 머리의 "임직원 추가" 로 한 명 추가하십시오.',
+  peopleEmpty: '등록된 임직원이 없습니다. 화면 위 "임직원 추가" 로 한 명 추가하십시오.',
   /** 머리 주 단추 · 추가 칸(13-119, 리뷰 R-47) — 예전에는 목록 아래에 늘 펼쳐진 폼이었다 */
   personAdd: '임직원 추가',
   personAddClose: '임직원 추가 닫기',
@@ -31,7 +31,7 @@ export const ko = {
   leaveBlocked: '보유 자산을 모두 회수 접수해야 퇴사할 수 있습니다.',
   dispose: '파기',
   disposeConfirm: '파기 확정',
-  disposeWarn: '복원할 수 없습니다 — 이름 · 이메일과 그 로그인 계정의 이름 · 이메일이 가려집니다.',
+  disposeWarn: '복원할 수 없습니다 — 이름 · 이메일과 그 로그인 계정의 이름 · 이메일이 마스킹됩니다.',
   disposed: '파기됨',
   revertLeft: '퇴사 취소',
   revertConfirm: '취소 확정',
@@ -48,7 +48,7 @@ export const ko = {
   orgColPeople: '인원',
   // 같은 이름의 조직(screens 조직 "같은 이름", 13-178) — 바뀌는 이름 바로 뒤에 조사를 붙이지 않는다(13-171 ④): 이름을 따옴표로 묶고 "조직이" 를 뒤에 둔다
   orgNameTaken: (name: string) => `같은 상위 조직 아래 "${name}" 조직이 이미 있습니다.`,
-  orgDupeNotice: (n: number) => `같은 상위 아래 이름이 겹치는 조직 ${n}개 — 이름을 바꿔 가르십시오`,
+  orgDupeNotice: (n: number) => `같은 상위 아래 이름이 겹치는 조직 ${n}개 — 이름을 변경해 구분하십시오`,
   orgSideLabel: '조직 상세',
   orgNewTitle: '새 조직',
   orgEditTitle: '조직 수정',
@@ -77,7 +77,7 @@ export const ko = {
   roleTitle: '직무 및 보안 등급',
   // 시안의 설명문 — "기본 라이선스" 부분은 그 기능을 만든 U-8 에서 옮겼다(05-questions U1-2).
   roleHelp: '직무마다 보안 등급과 기본 라이선스를 지정합니다. 보안 등급은 C · I · A 세 점수의 합으로 정해지며, 자산을 사용자에게 할당하면 그 사용자 직무의 보안 등급이 자산에 그대로 적용됩니다.',
-  roleEmpty: '등록된 직무가 없습니다. 머리의 "직무 추가" 로 만듭니다.',
+  roleEmpty: '등록된 직무가 없습니다. 화면 위 "직무 추가" 로 만듭니다.',
   roleEmptyView: '등록된 직무가 없습니다.', // 수정 권한이 없는 사람(R-136, 13-230 과 같은 원칙)
   // 좌측 표 + 우측 수정 칸(U-12e, 03-decisions ⑩ S-4, 정본 Ex09)
   colInherited: '보안 등급 적용 자산',
@@ -88,7 +88,7 @@ export const ko = {
   rolePickHint: '표에서 직무를 선택하면 여기서 이름 · 점수와 기본 라이선스를 수정합니다.',
   rolePickHintView: '직무를 선택하면 상세가 표시됩니다.', // 수정 권한이 없는 사람(R-136)
   roleTableNote: '보안 등급 적용 자산은 이 직무에서 보안 등급을 물려받은 자산 수입니다. 인원이나 적용 자산이 있는 직무는 지울 수 없습니다. 모든 재직자가 쓰는 소프트웨어는 "전사 공통" 으로 따로 관리하므로 기본 라이선스에 넣지 않습니다.',
-  impactWarn: (n: number) => `점수를 바꾸면 이 직무에서 등급을 물려받은 자산 ${n}건의 점수가 함께 바뀝니다. 등급을 직접 정한 자산은 바뀌지 않습니다.`,
+  impactWarn: (n: number) => `점수를 변경하면 이 직무에서 등급을 물려받은 자산 ${n}건의 점수가 함께 변경됩니다. 등급을 직접 정한 자산은 변경되지 않습니다.`,
   colGrade: '보안 등급',
   /** CIA 점수는 직무 수정 칸에서만 보인다(screens.md "직무 및 보안 등급"). */
   ciaPick: 'CIA 점수 (C · I · A)',
@@ -101,13 +101,13 @@ export const ko = {
     {
       label: '뜻',
       c: '다루는 정보가 밖으로 새면 생기는 피해',
-      i: '다루는 정보가 틀리거나 몰래 바뀌면 생기는 피해',
+      i: '다루는 정보가 틀리거나 몰래 변경되면 생기는 피해',
       a: '쓰는 시스템 · 자산을 쓸 수 없을 때 생기는 피해',
     },
     {
       label: '3점 (높음)',
       c: '개인정보, 소스 코드, 계약 · 결제 원본, 관리자 계정 · 키를 열람하거나 다운로드함',
-      i: '바뀌면 돈 · 계약 효력 · 운영 중인 서비스가 달라지는 정보를 수정함 (결제 · 계약 원본, 서비스 배포 · 설정)',
+      i: '변경되면 돈 · 계약 효력 · 운영 중인 서비스가 달라지는 정보를 수정함 (결제 · 계약 원본, 서비스 배포 · 설정)',
       a: '고객이 쓰는 서비스가 멈추거나 결제 · 정산이 안 됨 (서비스 불가)',
     },
     {
@@ -119,7 +119,7 @@ export const ko = {
     {
       label: '1점 (낮음)',
       c: '이미 공개했거나 공개할 예정인 자료만 다룸',
-      i: '참고용 자료만 다루며, 잘못되어도 업무 결과가 바뀌지 않음',
+      i: '참고용 자료만 다루며, 잘못되어도 업무 결과가 변경되지 않음',
       a: '1영업일 넘게 멈춰도 고객 서비스와 사내 일정에 지장 없음',
     },
   ],
@@ -132,7 +132,7 @@ export const ko = {
   criteriaReset: '기본 문구 복원',
   criteriaHelp: (n: number) => `칸마다 ${n}자까지 적습니다.`,
   criteriaSaved: '기준 문구를 저장했습니다. 기준을 수정해도 직무의 점수는 그대로입니다 — 직무마다 점수를 다시 확인하십시오.',
-  criteriaSame: '바뀐 것이 없습니다.',
+  criteriaSame: '변경된 것이 없습니다.',
   criteriaNote: '기준 문구는 직무 및 보안 등급 수정 권한이 있으면 수정할 수 있으며, 수정한 내용은 변경 이력에 남습니다.',
   roleDefaults: '기본 라이선스',
   // 임직원 상세(screens.md, 단계 U-8)
@@ -189,12 +189,12 @@ export const ko = {
     { grade: 2, range: '5~6점' },
     { grade: 3, range: '3~4점' },
   ] as const,
-  impactOne: '건의 자산이 이 직무의 등급을 물려받고 있습니다. 저장하면 함께 바뀝니다.',
-  regraded: '건의 자산 등급을 함께 바꿨습니다.',
-  regradeConfirm: '건의 자산 등급이 함께 바뀝니다. 계속할까요?',
-  moveConfirm: '건의 보유 자산 등급이 새 직무를 따라 바뀝니다. 계속할까요?',
+  impactOne: '건의 자산이 이 직무의 등급을 물려받고 있습니다. 저장하면 함께 변경됩니다.',
+  regraded: '건의 자산 등급을 함께 변경했습니다.',
+  regradeConfirm: '건의 자산 등급이 함께 변경됩니다. 계속할까요?',
+  moveConfirm: '건의 보유 자산 등급이 새 직무를 따라 변경됩니다. 계속할까요?',
   regradeGo: '확인하고 저장',
-  pendingLeft: '건이 아직 바뀌지 않았습니다.',
+  pendingLeft: '건이 아직 변경되지 않았습니다.',
   pendingGo: '남은 건 이어 갱신',
 
   // 보유기간 경과 알림 (05-operations "보관 기간 정리 작업") — 알림 본문으로 그대로 남는다. 이름은 적지 않는다
@@ -240,13 +240,13 @@ export const ko = {
   peopleImport: 'CSV 가져오기',
   peopleImportTitle: '임직원 CSV 가져오기',
   peopleImportBack: '← 임직원 목록',
-  peopleImportHelp: '이메일로 기존 임직원과 대조해 신규는 재직으로 등록하고, 바뀐 칸만 수정합니다. 퇴사 처리 · 로그인 계정은 만들지 않습니다.',
-  peopleImportSteps: ['예시 파일 받기', '파일 업로드', '미리보기 · 충돌 확인', '적용'],
+  peopleImportHelp: '이메일로 기존 임직원과 대조해 신규는 재직으로 등록하고, 변경된 칸만 수정합니다. 퇴사 처리 · 로그인 계정은 만들지 않습니다.',
+  peopleImportSteps: ['예시 파일 다운로드', '파일 업로드', '미리보기 · 충돌 확인', '적용'],
   peopleImportStepsLabel: '진행 단계',
-  peopleTemplateTitle: '예시 CSV 파일 받기',
+  peopleTemplateTitle: '예시 CSV 파일 다운로드',
   peopleTemplateCols: (n: number) => `열 ${n}개`,
   peopleTemplateOptional: '비워도 됨',
-  peopleTemplateDownload: '예시 파일 받기',
+  peopleTemplateDownload: '예시 파일 다운로드',
   peopleTemplateNotes: [
     '이메일이 같은 임직원이 있으면 변경, 없으면 신규입니다. 대소문자는 가리지 않습니다.',
     '직책 칸을 비우면 기존 직책을 그대로 둡니다.',
@@ -261,7 +261,7 @@ export const ko = {
   peoplePreviewTitle: '미리보기',
   peoplePreviewLabels: ['신규', '변경', '그대로', '오류'] as const,
   peoplePreviewNone: '오류인 줄이 없습니다.',
-  peoplePreviewStale: '미리보기 뒤 임직원 · 조직 · 직무가 바뀌어 다시 판정했습니다. 새 미리보기를 확인한 뒤 다시 적용하십시오.',
+  peoplePreviewStale: '미리보기 뒤 임직원 · 조직 · 직무가 변경되어 다시 판정했습니다. 새 미리보기를 확인한 뒤 다시 적용하십시오.',
   peopleRow: (n: number) => `${n}행`,
   peopleApply: (errors: number, m: number) => (errors > 0 ? `오류 ${errors}줄을 빼고 ${m}명 적용` : `${m}명 적용`),
   peopleApplyNothing: '적용할 줄이 없습니다.',
@@ -282,8 +282,8 @@ export const ko = {
   importNotExternal: '소속업체 · 종료예정일은 외부 인력에만 적습니다.',
   importMissingCols: (cols: string) => `머리글에 열이 빠졌습니다: ${cols}`,
   importNeedRows: '머리글과 데이터가 한 줄 이상 있어야 합니다.',
-  importTooManyRows: '2,000행까지 받습니다. 파일을 나눠 올리십시오.',
-  importTooBig: '1MB 까지 받습니다. 파일을 나눠 올리십시오.',
+  importTooManyRows: '2,000행까지 받습니다. 파일을 나눠 업로드하십시오.',
+  importTooBig: '1MB 까지 받습니다. 파일을 나눠 업로드하십시오.',
   importNotUtf8: 'UTF-8 로 저장한 CSV 만 받습니다. 엑셀이면 "CSV UTF-8" 로 저장하십시오.',
   importNoFile: 'CSV 파일을 선택해야 합니다.',
   // ── 보안 서약 · 교육 이수(03-flows 34, 13-284 · 리뷰 R-238, 기준 그림 pledge-training-1217) — 화면 글은 13-279 · 06-glossary
@@ -295,7 +295,7 @@ export const ko = {
   pledgeDay: '서약일',
   pledgeFile: '서약서',
   pledgeDayShape: '서약일 형식이 맞지 않습니다.',
-  pledgeNeedDay: '서약서를 올리려면 서약일을 입력해야 합니다.',
+  pledgeNeedDay: '서약서를 업로드하려면 서약일을 입력해야 합니다.',
   pledgeFuture: '서약일은 오늘 이후로 적을 수 없습니다.',
   pledgeEmptyFile: '빈 파일입니다.',
   pledgeTooBig: '10MB 까지 받습니다.',
@@ -323,8 +323,8 @@ export const ko = {
   syncNone: '연동 안 됨',
   syncNoRun: '수집 기록 없음',
   /** 보조 글 — 숫자만 주황(13-290 ④) */
-  syncUnknown: '원장에 없는 이메일',
-  syncUnknownTitle: (label: string) => `${label} · 원장에 없는 이메일`,
+  syncUnknown: '등록되지 않은 이메일',
+  syncUnknownTitle: (label: string) => `${label} · 등록되지 않은 이메일`,
   syncUnknownCols: ['이메일', '처음 보인 날', '건수'] as const,
   syncClose: '닫기',
   /** 값의 title(13-290 ③) — "자동 수집 · xAPI · 12/19 05:40" · "가져오기 · 12/01" · "첨부 · 서약서.pdf" */
@@ -337,7 +337,7 @@ export const ko = {
     '임직원 목록에 없는 이메일은 미등록으로 세고 기록하지 않습니다.',
   ],
   trainingPreviewLabels: ['이수', '미등록', '오류'] as const,
-  trainingPreviewStale: '미리보기 뒤 임직원이 바뀌어 다시 판정했습니다. 새 미리보기를 확인한 뒤 다시 적용하십시오.',
+  trainingPreviewStale: '미리보기 뒤 임직원이 변경되어 다시 판정했습니다. 새 미리보기를 확인한 뒤 다시 적용하십시오.',
   trainingApply: (errors: number, m: number) => (errors > 0 ? `오류 ${errors}줄을 빼고 ${m}건 적용` : `${m}건 적용`),
   trainingApplied: (n: number) => `교육 이수 ${n}건을 기록했습니다.`,
   trainingChecked: '정기 점검 "교육 이수 확인" 올해 줄을 완료했습니다.',

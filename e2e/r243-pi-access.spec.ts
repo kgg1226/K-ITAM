@@ -93,7 +93,7 @@ test('r243 열람 · 가림 끈 내보내기 사유 — 탭에 남는다', async
     const table = page.getByRole('region', { name: '개인정보 접속기록 목록' })
     await expect(table.locator('tbody tr').filter({ hasText: `${name} · 임직원 상세` })).toHaveCount(1)
     await expect(table.locator('tbody tr').filter({ hasText: '임직원 목록 · 퇴사 제외' }).first()).toBeVisible()
-    const exp = table.locator('tbody tr').filter({ hasText: '계정 목록 · 가림 끔' }).filter({ hasText: '기타 · 외부 감사 요청' }).first()
+    const exp = table.locator('tbody tr').filter({ hasText: '계정 목록 · 마스킹 끔' }).filter({ hasText: '기타 · 외부 감사 요청' }).first()
     await expect(exp).toBeVisible()
     await expect(exp.locator('.tag')).toHaveText('내보내기')
     expect(await overflowsX(page), `/ko/settings/pi-access ${width} 가 가로로 넘친다`).toBe(false)

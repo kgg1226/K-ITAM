@@ -4,7 +4,7 @@ import { softwareNamed, watchErrors, uniqueTag } from './helpers'
 /**
  * 리뷰 R-86 — 연도별 비용(03-decisions 13-174 ⑤ · ⑥, screens 계약 "갱신 · 연도별 비용").
  *
- * - 가: 사슬이 한 계약뿐이면 "이어진 계약이 없습니다." — "갱신 단추로 …" 는 그 계약에 갱신 단추가 보일 때만 잇는다(해지한 계약은 없음).
+ * - 가: 사슬이 한 계약뿐이면 "연결된 계약이 없습니다." — "갱신 단추로 …" 는 그 계약에 갱신 단추가 보일 때만 잇는다(해지한 계약은 없음).
  * - 나: 금액에 주기 꼬리("/월" · "/년"), 전년 대비는 주기가 같은 바로 위 줄과만 — 월간 뒤의 연간은 "—".
  *
  * 이 시험이 만든 계약은 끝에 지운다(결제가 없어 지워진다 — 뒤 계약부터). 이름은 지어낸 것이다(03-decisions 13-150).
@@ -32,14 +32,14 @@ test('가 — 한 계약뿐인 연도별 비용: 갱신 단추가 있으면 두 
   const years = page.getByRole('region', { name: '연도별 비용' })
   await page.goto(`/ko/contracts/${c.id}`)
   await expect(page.locator('.contract__tools').getByRole('link', { name: '갱신' })).toBeVisible()
-  await expect(years.locator('.empty')).toHaveText('이어진 계약이 없습니다. 갱신 버튼으로 다음 계약을 만들면 연도별로 쌓입니다.')
+  await expect(years.locator('.empty')).toHaveText('연결된 계약이 없습니다. 갱신 버튼으로 다음 계약을 만들면 연도별로 누적됩니다.')
 
   // 해지하면 갱신 단추가 없다 — 누를 단추가 없는 자리의 "단추로 …" 도 없다
   const row = (await (await page.request.get(`/api/cost/contracts/${c.id}`)).json()) as { version: number }
   await post(page, `/api/cost/contracts/${c.id}/state`, { version: row.version, action: 'TERMINATE', on: '2026-06-30' })
   await page.goto(`/ko/contracts/${c.id}`)
   await expect(page.locator('.contract__tools').getByRole('link', { name: '갱신' })).toHaveCount(0)
-  await expect(years.locator('.empty')).toHaveText('이어진 계약이 없습니다.')
+  await expect(years.locator('.empty')).toHaveText('연결된 계약이 없습니다.')
 
   await drop(page, c.id)
   expect(errors).toEqual([])

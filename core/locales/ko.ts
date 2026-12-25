@@ -86,9 +86,9 @@ export const common = {
     /** 교육 이수 확인 완료 상태 뒤 한 줄(13-284 · 리뷰 R-238) */
     trainingCounts: { completed: '이수', missing: '미이수' },
     // 상태 뒤 지금의 건수(04-architecture `checkNotes` · 13-290 ④ · 리뷰 R-244) — 숫자만 주황
-    notes: { unknownEmails: '원장에 없는 이메일', unlistedApps: '원장에 없는 앱' },
+    notes: { unknownEmails: '등록되지 않은 이메일', unlistedApps: '등록되지 않은 앱' },
     /** 도입 소프트웨어 재검토 완료 상태 뒤 한 줄(13-285 ④ · 리뷰 R-239) */
-    softwareCounts: { software: '소프트웨어', noReview: '검토 없음', conditional: '조건부', apps: '원장에 없는 앱', undecided: '판정 안 함' },
+    softwareCounts: { software: '소프트웨어', noReview: '검토 없음', conditional: '조건부', apps: '등록되지 않은 앱', undecided: '판정 안 함' },
     /** 주요 직무자 재검토 완료 상태 뒤 한 줄 · 완료 창 링크(13-301 · 리뷰 R-255, 기준 그림 key-roles-1222) */
     keyRoleCounts: { people: (n: number) => `주요 직무자 ${n}명`, roles: (n: number) => `직무 ${n}개`, download: '주요 직무자 명단 다운로드' },
     /** 재해 복구 시험 완료 상태 뒤 한 줄(13-302 · 리뷰 R-256, 기준 그림 recovery-plan-1220) — 뒤 넷은 0 이 아니면 숫자만 주황 */
@@ -100,7 +100,7 @@ export const common = {
     securityTable: {
       caption: '보안시스템 자산', assetNo: '자산번호', name: '이름', result: '이상 유무', memo: '메모',
       memoLabel: (no: string) => `${no} 메모`, locked: '이상 있음 줄이 있어 결과가 이상 있음으로 정해집니다',
-      memoRequired: (no: string) => `${no} — 이상 있음이면 메모를 적어 주십시오.`, changed: '그 사이 대상 자산이 바뀌었습니다. 창을 닫고 다시 여십시오.',
+      memoRequired: (no: string) => `${no} — 이상 있음이면 메모를 적어 주십시오.`, changed: '그 사이 대상 자산이 변경되었습니다. 창을 닫고 다시 여십시오.',
     },
     /** 보호설비 점검 완료 창 표(13-317 · 리뷰 R-269, 기준 그림 protective-equipment-1222) — 보안시스템 정책 검토와 같은 표에 종류 열 */
     protectiveTable: { caption: '보호설비', kind: '종류', cycleTitle: (cycle: string) => `점검 주기 ${cycle}` },
@@ -200,7 +200,7 @@ export const common = {
     reasonTooLong: (n: number) => `변경 사유는 ${n}자까지입니다.`,
     /** 기준 이름 — 설정 체크 칸 · 태그 title(대상 이유) · 완료 창 대상 이유 칸 */
     keyRoles: '1등급 직무',
-    exporters: '가림 없는 내보내기 권한자',
+    exporters: '마스킹 없는 내보내기 권한자',
     reason: { keyRoles: '1등급 직무', exporters: '내보내기 권한' },
   },
   /** 멀티 디바이스 · 등록 기기(03-flows 1 "동시 로그인 · 멀티 디바이스", 13-348 · 리뷰 R-292) — 변경 이력의 대상 이름 · 저장 오류 */
@@ -228,7 +228,7 @@ export const common = {
       'training-sync': '보안 교육 · 서약 자동 수집',
       'seat-sync': '업무 도구 시트 자동 반영',
       'people-sync': '임직원 자동 반영',
-      'unlisted-apps': '원장에 없는 업무 도구 찾기',
+      'unlisted-apps': '등록되지 않은 업무 도구 찾기',
       'key-roles': '주요 직무자',
       'recovery-plan': '핵심 자산 복구 계획',
       'public-servers': '외부 공개 서버',
@@ -252,11 +252,11 @@ export const common = {
       software: '소프트웨어 현황 · 플랜', account: '계정 · 공용 계정', cost: '월간 비용 · 재무 개요', contract: '계약 · 갱신일',
       renewal: '만료 · 갱신 알림', access: '허용 IP · 로그인 이력 · 비밀번호 정책', incident: '분실 · 보안 사고 신고와 판정',
       'monthly-export': '매월 1일 증적 묶음 자동 생성 · 월간 내보내기 점검 줄', 'inventory-audit': '자산 실사 회차 · 오늘 할 일 실사 · 연 1회 실사 점검 줄',
-      eol: '보안 지원 종료 화면 · 자산 상세 종료일', 'network-map': '네트워크 구성도 파일 판 관리 · 연 1회 구성도 점검 줄', feedback: '의견 보내기 버튼 · 의견함',
+      eol: '보안 지원 종료 화면 · 자산 상세 종료일', 'network-map': '네트워크 구성도 파일 버전 관리 · 연 1회 구성도 점검 줄', feedback: '의견 보내기 버튼 · 의견함',
       'training-sync': '교육 플랫폼 · 전자서명 서비스에서 이수 · 서약 기록을 매일 받음 · 외부 연동 두 줄',
       'seat-sync': 'Google Workspace · Microsoft 365 라이선스 할당을 매일 읽어 시트 할당에 반영 · 처음 설치 때 꺼짐',
       'people-sync': '회사 계정 사용자 목록을 매일 읽어 입사자 등록 · 공급자에서 정지된 재직자를 확인 필요로 · 처음 설치 때 꺼짐',
-      'unlisted-apps': '회사 Microsoft 365 계정으로 승인된 외부 앱 중 원장에 없는 것을 매일 모아 소프트웨어 목록 위에 보임 · 처음 설치 때 꺼짐',
+      'unlisted-apps': '회사 Microsoft 365 계정으로 승인된 외부 앱 중 K-ITAM 에 등록되지 않은 것을 매일 모아 소프트웨어 목록 위에 보임 · 처음 설치 때 꺼짐',
       'key-roles': '임직원 목록 보안 등급 필터 · 연 1회 주요 직무자 재검토 줄 · 명단 다운로드',
       'recovery-plan': '가용성 3 자산의 복구 목표 · 담당 · 시험 기록 · 복구 계획 내보내기 · 연 1회 재해 복구 시험 줄',
       'public-servers': '클라우드 서버의 외부 공개 자동 판정 · 클라우드 밖 공개 후보 · 분기 공개 서버 점검 줄',
@@ -309,7 +309,7 @@ export const common = {
     label: '접속 위치 기록',
     noticeMissing: '공지문 파일 · 공지일 · 공지 방법이 모두 있어야 켤 수 있습니다.',
     noticeDateFuture: '공지일 — 미래 날짜 불가',
-    noticeKind: 'PDF · PNG · JPG 파일만 올릴 수 있습니다.',
+    noticeKind: 'PDF · PNG · JPG 파일만 업로드할 수 있습니다.',
     noticeTooBig: '공지문은 10MB까지입니다.',
     offReasonMissing: '끄는 사유를 적어야 합니다.',
     offReasonTooLong: '사유는 200자까지입니다.',
@@ -432,9 +432,9 @@ export const common = {
     more: (n: number) => `외 ${n}명`,
   },
   /** 쪽 이동(core/ui/pager.tsx, 03-decisions S-5 · step-U U-12c) — 시안 Ex02 "24건 중 1–8 · 이전 1 2 3 다음" */
-  pagerLabel: '쪽 이동',
+  pagerLabel: '페이지 이동',
   /** 한 쪽 건수 고르기(03-decisions 13-13) — 쪽 번호 옆 고르기 칸 */
-  pageSizeLabel: '쪽당 건수',
+  pageSizeLabel: '페이지당 건수',
   pageSizeOption: (n: number) => `${n}건씩`,
   pagePrev: '이전',
   pageNext: '다음',
@@ -446,7 +446,7 @@ export const common = {
   bulkClear: '선택 해제',
   datePlaceholder: '예: 2026/11/25',
   dateMonthPlaceholder: '예: 2026/11',
-  dateInvalid: '날짜는 2026/11/25 꼴로 적으십시오.',
+  dateInvalid: '날짜는 2026/11/25 형식으로 적으십시오.',
   // 기간 역순 — 변경 이력 · 내보내기가 같은 글(03-decisions 13-229, 06-glossary endDate = 종료일)
   periodReversed: '종료일이 시작일보다 앞섭니다.',
   // 변경 이력의 기간 버튼(03-decisions 13-232) — 앞의 셋은 내보내기의 기간 버튼(13-107)과 같은 말
@@ -460,20 +460,20 @@ export const common = {
     detail: '임직원 상세',
     list: '임직원 목록',
     all: '전체',
-    unmasked: '가림 끔',
+    unmasked: '마스킹 끔',
     columns: { at: '일시', actor: '접속자', target: '대상', action: '행위', reason: '사유' },
     actorFilter: '접속자',
     actorAll: '전체',
     reasonLabel: '내보내기 사유',
     reasonPick: '선택',
     memoLabel: '메모',
-    reasonMissing: '가림을 끈 내보내기는 사유를 선택하십시오.',
+    reasonMissing: '마스킹을 끈 내보내기는 사유를 선택하십시오.',
     memoMissing: '기타를 선택하면 메모를 적으십시오.',
     memoLong: '메모는 500자까지 적을 수 있습니다.',
     empty: '아직 개인정보 접속기록이 없습니다.',
     tableLabel: '개인정보 접속기록 목록',
   },
-  dateMonthInvalid: '달은 2026/11 꼴로 적으십시오.',
+  dateMonthInvalid: '달은 2026/11 형식으로 적으십시오.',
   // 금액 칸의 틀림 — 무엇이 틀렸는지 가른다(03-decisions 13-176 ④, 리뷰 R-90 마). 까닭은 core/domain/money-input `moneyProblem`, 문장을 고르는 것은 core/http/zod `zMoney`
   moneyNegative: '금액은 0 이상으로 적으십시오.',
   moneyTooBig: '금액은 999,999,999,999 까지 적을 수 있습니다.',
@@ -560,7 +560,7 @@ export const common = {
     FEEDBACK_SECURITY: '보안 의견',
     FEEDBACK_STATUS: '의견 처리',
     PRIVILEGE_RAISED: '권한 상승',
-    UNMASKED_EXPORT: '가림 해제 내보내기',
+    UNMASKED_EXPORT: '마스킹 해제 내보내기',
     LOGIN_SPRAY: '분산 대입 의심',
   } satisfies Record<NotifyKind, string>,
   /** 02-terms 확정 — 코드 이름 `eolVerdict`, 정의는 한 곳에만. */
@@ -586,7 +586,7 @@ const TRANSITION_DO: Record<'asset' | 'person', Record<string, string>> = {
     REPAIR_IN: '수리 입고할', REPAIR_OUT: '수리 완료로 적을', DISPOSE: '폐기할', LOAN_EXTEND: '대여 연장할',
     CARRY_OUT: '반출 기록할', CARRY_IN: '반입 기록할', CARRY_EXTEND: '반입 연장할',
   },
-  person: { ACTIVE: '재직으로 돌릴', ON_LEAVE: '휴직으로 바꿀', LEFT: '퇴사 처리할' },
+  person: { ACTIVE: '재직으로 돌릴', ON_LEAVE: '휴직으로 변경할', LEFT: '퇴사 처리할' },
 }
 
 /**
@@ -609,7 +609,7 @@ export function transitionText(d: {
   }
   // 퇴사는 상태 바꾸기로 되돌리지 않는다 — 임직원 상세의 "퇴사 되돌리기"(03-flows 18, R-23)
   if (d.subject === 'person' && d.from === 'LEFT') {
-    return '퇴사한 사람의 상태는 바꾸지 않습니다. 파기 전이면 임직원 상세의 "퇴사 취소"를 쓰십시오.'
+    return '퇴사한 사람의 상태는 변경하지 않습니다. 파기 전이면 임직원 상세의 "퇴사 취소"를 쓰십시오.'
   }
   const now = `지금 상태는 ${name(d.from)}입니다.`
   const who = d.subject === 'asset' ? '자산' : '사람'
@@ -629,7 +629,7 @@ export const authText = {
   /** 비밀번호 변경 — 새 비밀번호가 관리자가 정한 최소 길이보다 짧다(03-decisions 13-338). 숫자는 그때의 설정값 */
   shortPassword: (n: number) => `비밀번호는 ${n}자 이상이어야 합니다.`,
   /** 비밀번호 변경 화면 — `mustChangePassword` 가 참일 때만(강제로 온 사람). 스스로 들어온 사람에게는 문장이 없다(리뷰 R-80 다). */
-  mustChangePassword: '최초 로그인입니다. 비밀번호를 바꿔야 다음으로 넘어갑니다.',
+  mustChangePassword: '최초 로그인입니다. 비밀번호를 변경해야 다음으로 넘어갑니다.',
   /** 403. 차단된 IP 의 모든 요청과, 목록 밖 시스템 운영자 로그인에 같은 문구로 답한다(03-flows 2). */
   denied: '접속이 허용되지 않은 네트워크입니다.',
   /** 403 · `INVALID_ORIGIN` — 접속 주소가 `BETTER_AUTH_URL` 과 다르다. 사용자가 할 일이 없는 설정 문제다(R-21). */
@@ -644,7 +644,7 @@ export const authText = {
   /** 401 — 로그인하지 않았거나, 세션이 끝났다(유휴 30분 · 로그인 뒤 8시간, 07-permissions "세션 정책"). api 응답 본문에 실린다. */
   signInRequired: '로그인이 필요합니다. 세션이 끝났으면 다시 로그인하십시오.',
   /** 403 · `CROSS_ORIGIN` — 다른 출처에서 온 변경 요청(07-permissions "변경 api 는 같은 출처만", 03-decisions 13-46). api 응답 본문에 실린다. */
-  crossOrigin: '다른 출처에서 온 변경 요청은 받지 않습니다. 원장 화면에서 다시 시도하십시오.',
+  crossOrigin: '다른 출처에서 온 변경 요청은 받지 않습니다. K-ITAM 화면에서 다시 시도하십시오.',
   /** 멀티 디바이스(screens "로그인" 동시 로그인 · 멀티 디바이스, 13-348 · 리뷰 R-292) — 비밀번호 단계를 지나 기기 확인으로 간다(화면에 보이지 않는다) */
   deviceCheckRequired: '기기 확인이 필요합니다.',
   /** 403 `DEVICE_NOT_REGISTERED` — 무채색 band */
@@ -662,7 +662,7 @@ export const authText = {
   newPasswordAgain: '새 비밀번호 확인',
   passwordMismatch: '새 비밀번호가 서로 다릅니다.',
   finishPending: '아직 마무리되지 않았습니다. 잠시 뒤 다시 누르십시오.',
-  finishFailed: '비밀번호는 바뀌었으나 마무리 처리가 되지 않았습니다. 아래 버튼을 다시 누르십시오.',
+  finishFailed: '비밀번호는 변경되었으나 마무리 처리가 되지 않았습니다. 아래 버튼을 다시 누르십시오.',
   finishBusy: '처리 중',
   finishButton: '마무리하고 들어가기',
   changeBusy: '변경 중',
@@ -1057,12 +1057,12 @@ export const settingsText = {
   companyNameHelp: '로그인 화면 제목 아래에 표시됩니다.',
   assetNo: '자산번호 양식',
   assetNoHelp:
-    '쓸 수 있는 자리는 {분류} · {YYYY} · {seq:N} 입니다. 일련번호 자리 {seq:N}(N 은 자릿수)은 하나만 넣어야 하며, 양식을 바꿔도 일련번호는 이어집니다.',
+    '쓸 수 있는 자리는 {분류} · {YYYY} · {seq:N} 입니다. 일련번호 자리 {seq:N}(N 은 자릿수)은 하나만 넣어야 하며, 양식을 변경해도 일련번호는 이어집니다.',
   assetNoPreview: (n: string) => `다음 번호 예시(분류 코드 NB): ${n}`,
   logoLater: '회사 아이콘은 아직 지원하지 않습니다.',
   save: '저장',
   saved: '저장했습니다.',
-  noChange: '바뀐 내용이 없습니다.',
+  noChange: '변경된 내용이 없습니다.',
   // 알림 · 메신저(13-281)
   receiversTitle: '알림 수신 계정',
   receiversHelp:
@@ -1223,7 +1223,7 @@ export const adminText = {
   ipOutsideConfirm: '이 사람의 최근 로그인 IP 가 허용 목록 밖입니다. 대상으로 넣으면 다음 로그인부터 막힙니다. 계속하시겠습니까?',
   /** "항목별 권한" 제목의 `title` — 단계 포함 관계(13-264 ①). 단계 이름은 선택 칸에 보인다 */
   levelsTitle: '위 단계는 아래 단계를 모두 포함합니다. 실제 권한은 소속 그룹 권한과 개별 추가 권한 중 높은 쪽을 따릅니다.',
-  superAll: '최고 관리자는 모든 항목의 최고 단계를 갖습니다. 그룹과 개별 권한은 바꾸지 않습니다.',
+  superAll: '최고 관리자는 모든 항목의 최고 단계를 갖습니다. 그룹과 개별 권한은 변경하지 않습니다.',
   reason: '변경 사유 (필수)',
   /** 변경 사유 칸 이름 끝 조각(13-264 ① — "권한을 변경하면 … 5년간 보관합니다." 문단 대신, 07-permissions permission_change 보관 기간) */
   reasonKeep: '· 5년 보관',
@@ -1234,15 +1234,15 @@ export const adminText = {
   saved: '저장했습니다. 다음 요청부터 적용됩니다.',
   failed: '처리하지 못했습니다.',
   reissue: '임시 비밀번호 다시 발급',
-  reissueConfirm: '임시 비밀번호를 새로 만듭니다. 이 사람의 로그인 세션이 끊기고, 다음 로그인 때 비밀번호를 바꿔야 합니다. 계속하시겠습니까?',
+  reissueConfirm: '임시 비밀번호를 새로 만듭니다. 이 사람의 로그인 세션이 끊기고, 다음 로그인 때 비밀번호를 변경해야 합니다. 계속하시겠습니까?',
   tempTitle: '임시 비밀번호',
-  tempHelp: '이 화면을 닫으면 다시 볼 수 없습니다. 본인에게만 전달하고, 첫 로그인 때 바꾸게 하십시오.',
+  tempHelp: '이 화면을 닫으면 다시 볼 수 없습니다. 본인에게만 전달하고, 첫 로그인 때 변경하게 하십시오.',
   tempNone: '이미 로그인 계정이 있어 임직원과 연결만 했습니다. 아래에서 권한을 주십시오.',
-  mustChange: '임시 비밀번호 — 아직 바꾸지 않음',
+  mustChange: '임시 비밀번호 — 아직 변경하지 않음',
   grantTitle: '권한 부여',
   grantHelp: '임직원을 선택하면 그 이메일의 로그인 계정을 찾고, 없으면 임시 비밀번호로 만듭니다.',
   /** 회사 계정이 켜진 설치처(13-282 ③) — 임시 비밀번호 대신 첫 로그인 때 이어진다 */
-  grantHelpCompany: '임직원을 선택하면 그 이메일의 로그인 계정을 찾고, 없으면 만듭니다. 회사 계정으로 첫 로그인할 때 이 계정에 이어집니다.',
+  grantHelpCompany: '임직원을 선택하면 그 이메일의 로그인 계정을 찾고, 없으면 만듭니다. 회사 계정으로 첫 로그인할 때 이 계정에 연결됩니다.',
   /** 사용자별 권한 목록의 로그인 칸(13-282 ③) */
   lastLogin: (day: string) => `마지막 로그인 ${day}`,
   beforeFirstLogin: '첫 로그인 전',
@@ -1265,9 +1265,9 @@ export const adminText = {
   groupPerms: '그룹 권한',
   groupPermsHelp: '노란색 행은 저장하지 않은 변경입니다.',
   preview: '저장 전 확인',
-  previewDo: '바뀌는 사람 보기',
+  previewDo: '변경되는 사람 보기',
   previewCount: (n: number) => `저장하면 소속 인원 ${n}명의 권한이 함께 변경됩니다.`,
-  previewNone: '실제 권한이 바뀌는 사람이 없습니다.',
+  previewNone: '실제 권한이 변경되는 사람이 없습니다.',
   colName: '이름',
   colBefore: '변경 전',
   colAfter: '변경 후',
@@ -1279,7 +1279,7 @@ export const adminText = {
   removeConfirm: (name: string) => `"${name}" 그룹을 삭제합니다. 계속하시겠습니까?`,
   // 권한 변경 기록
   logTitle: '권한 변경 기록',
-  logHelp: '권한을 바꿀 때마다 누가 · 언제 · 무엇을 · 왜 바꿨는지 남습니다. 5년 보관합니다.',
+  logHelp: '권한을 변경할 때마다 누가 · 언제 · 무엇을 · 왜 변경했는지 남습니다. 5년 보관합니다.',
   logEmpty: '권한 변경 기록이 없습니다.',
   colAt: '일시',
   colBy: '변경자',
@@ -1303,7 +1303,7 @@ export const adminText = {
   hidden: '숨김',
   pii: '개인정보',
   noManager: '관리 책임자가 없는 정보입니다.',
-  visFoot: '관리 권한이 있는 사람은 권한 그룹에서 해당 항목의 조회 이상 권한을 받은 사람이며 항상 볼 수 있습니다. 개인정보로 표시된 정보를 공개로 바꾸면 저장 전에 한 번 더 확인합니다. 비용 정보는 모두 기본 숨김이며, 공개 여부는 최고 관리자가 정보마다 선택합니다.',
+  visFoot: '관리 권한이 있는 사람은 권한 그룹에서 해당 항목의 조회 이상 권한을 받은 사람이며 항상 볼 수 있습니다. 개인정보로 표시된 정보를 공개로 변경하면 저장 전에 한 번 더 확인합니다. 비용 정보는 모두 기본 숨김이며, 공개 여부는 최고 관리자가 정보마다 선택합니다.',
   visDirty: (n: number) => `저장하지 않은 변경 ${n}건 — 노란색 행입니다.`,
   reasonVisPlaceholder: '예: 임직원 요청에 따라 시트 현황 공개',
   piiConfirm: (labels: string) => `개인정보(${labels})를 공개로 바꿉니다. 저장하면 다음 요청부터 해당 사용자에게 보입니다. 계속하시겠습니까?`,
@@ -1348,16 +1348,16 @@ export const changesText = {
   byManager: '관리 책임자',
   deployOk: '성공',
   deployFail: '실패',
-  deployRestored: '이전 판으로 복귀',
+  deployRestored: '이전 버전으로 복귀',
   open: '상세',
   close: '접기',
   detailTitle: '상세 변경 내용',
-  detailNone: '바뀐 항목이 없습니다.',
+  detailNone: '변경된 항목이 없습니다.',
   colItem: '항목',
   colBefore: '변경 전',
   colAfter: '변경 후',
   count: (n: number) => `${n}건`,
-  empty: '아직 변경 이력이 없습니다. 자산 · 사람 · 설정을 바꾸면 여기에 쌓입니다.',
+  empty: '아직 변경 이력이 없습니다. 자산 · 사람 · 설정을 변경하면 여기에 기록됩니다.',
   listLabel: '변경 이력 목록',
   colAt: '시각',
   colActor: '수행자',

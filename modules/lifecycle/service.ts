@@ -1177,7 +1177,7 @@ export async function updateAsset(
       const typedChange = typedNo !== undefined && typedNo !== before.assetNo
       if (input.reissueAssetNo) {
         if (typedChange) throw new Invalid('자산번호를 직접 수정했으면 새 번호를 함께 받을 수 없습니다. 둘 중 하나만 선택하십시오.')
-        if (input.classId === before.classId) throw new Invalid('새 번호는 분류를 바꿀 때만 받을 수 있습니다.')
+        if (input.classId === before.classId) throw new Invalid('새 번호는 분류를 변경할 때만 받을 수 있습니다.')
       }
       let nextNo = before.assetNo
       if (typedChange) {

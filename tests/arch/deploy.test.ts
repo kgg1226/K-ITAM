@@ -355,7 +355,7 @@ describe('워크플로 — 문서만 바뀐 푸시는 배포하지 않는다', (
 
   it('작업 셋을 읽었다 — test · gate · release', () => {
     expect(job('test').length, 'test 작업을 읽지 못했다').toBeGreaterThan(0)
-    expect(gate.length, 'gate 작업이 없다 — 문서만 바뀐 푸시도 배포하게 된다').toBeGreaterThan(0)
+    expect(gate.length, 'gate 작업이 없다 — 문서만 변경된 푸시도 배포하게 된다').toBeGreaterThan(0)
     expect(release.length, 'release 작업을 읽지 못했다').toBeGreaterThan(0)
   })
 
@@ -371,7 +371,7 @@ describe('워크플로 — 문서만 바뀐 푸시는 배포하지 않는다', (
   it('release 는 gate 의 답을 조건으로 건다 — "문서만" 일 때만 건너뛴다', () => {
     expect(release.find((l) => /^ {4}needs:/.test(l)) ?? '', 'release 가 gate 를 기다리지 않는다').toMatch(/\bgate\b/)
     const c = cond(release)
-    expect(c, "조건에 gate 의 답이 없다 — 문서만 바뀐 푸시도 배포한다").toContain("needs.gate.outputs.deploy != 'false'")
+    expect(c, "조건에 gate 의 답이 없다 — 문서만 변경된 푸시도 배포한다").toContain("needs.gate.outputs.deploy != 'false'")
     expect(c, "'true' 일 때만 배포하게 걸면, gate 가 답을 내지 못했을 때 배포를 건너뛴다(판정할 수 없으면 배포한다)").not.toMatch(/needs\.gate\.outputs\.deploy\s*==/)
     expect(c, 'gate 가 실패해도 배포하려면 success() 에 기대지 않아야 한다').toContain('!cancelled()')
     expect(c, '테스트가 실패하면 배포하지 않는다').toContain("needs.test.result == 'success'")
@@ -834,7 +834,7 @@ describe('서버 OS 새 판 확인 · 적용 — ops/os-check.sh · ops/os-updat
     const box = sandbox()
     const r = check(box, RELEASES('2023.9.20261101', '2023.9.20261201'), { all: '2', critical: '0' })
     expect(r.status, r.stderr).toBe(0)
-    expect(box.sent()).toContain('서버 OS 새 판 · 2023.9.20261201 · 보안 2건 · 다음 정기 점검 때 적용')
+    expect(box.sent()).toContain('서버 OS 새 버전 · 2023.9.20261201 · 보안 2건 · 다음 정기 점검 때 적용')
     expect(box.sent()).not.toContain('긴급')
     expect(readFileSync(join(box.dir, 'state', 'os-check.last'), 'utf8').trim()).toBe('2023.9.20261201')
     // 알림이라 장애 기록(경보 기록)에 남지 않는다
@@ -848,17 +848,17 @@ describe('서버 OS 새 판 확인 · 적용 — ops/os-check.sh · ops/os-updat
   it('위험도 Critical 이 있으면 끝에 "긴급 n", 보안 건수를 읽지 못하면 건수 없이 보낸다', () => {
     const urgent = sandbox()
     check(urgent, RELEASES('2023.10.20270105'), { all: '5', critical: '1' })
-    expect(urgent.sent()).toContain('서버 OS 새 판 · 2023.10.20270105 · 보안 5건 · 다음 정기 점검 때 적용 · 긴급 1')
+    expect(urgent.sent()).toContain('서버 OS 새 버전 · 2023.10.20270105 · 보안 5건 · 다음 정기 점검 때 적용 · 긴급 1')
     const none = sandbox()
     check(none, RELEASES('2023.10.20270105'))
-    expect(none.sent()).toContain('서버 OS 새 판 · 2023.10.20270105 · 다음 정기 점검 때 적용"')
+    expect(none.sent()).toContain('서버 OS 새 버전 · 2023.10.20270105 · 다음 정기 점검 때 적용"')
   })
 
   it('새 판이 없으면 알리지 않고, 보내지 못하면 판을 적지 않아 다음 날 다시 보낸다', () => {
     const box = sandbox()
     const latest = check(box, '')
     expect(latest.status).toBe(0)
-    expect(latest.stdout.trim()).toBe('점검 — 서버 OS 최신 판')
+    expect(latest.stdout.trim()).toBe('점검 — 서버 OS 최신 버전')
     expect(box.sent()).toBe('')
     const down = check(box, RELEASES('2023.9.20261201'), {}, { CURL_FAIL: '1' })
     expect(down.status).toBe(1)
@@ -876,7 +876,7 @@ describe('서버 OS 새 판 확인 · 적용 — ops/os-check.sh · ops/os-updat
     if (spawnSync('sh', ['-c', 'command -v dnf'], { env: { PATH: '/usr/bin:/bin' } as unknown as NodeJS.ProcessEnv }).status === 0) return
     const out = spawnSync('sh', ['deploy/ops/os-check.sh'], { cwd: ROOT, encoding: 'utf8', env: { PATH: '/usr/bin:/bin' } as unknown as NodeJS.ProcessEnv })
     expect(out.status).toBe(0)
-    expect(String(out.stdout).trim()).toBe('점검 — 서버 OS 새 판: 확인 불가(dnf 없음)')
+    expect(String(out.stdout).trim()).toBe('점검 — 서버 OS 새 버전: 확인 불가(dnf 없음)')
   })
 
   it('타이머는 매일 05:50 KST(시계 점검 뒤), 서비스는 배포 폴더의 스크립트를 부른다', () => {
@@ -930,7 +930,7 @@ describe('서버 OS 새 판 확인 · 적용 — ops/os-check.sh · ops/os-updat
   it('판이 없으면 새 판 목록만 보이고 아무것도 바꾸지 않는다. 판 꼴이 아니면 2', () => {
     const list = update([])
     expect(list.status).toBe(0)
-    expect(list.stdout).toContain('지금 판: 2023.9.20260901')
+    expect(list.stdout).toContain('지금 버전: 2023.9.20260901')
     expect(list.stdout).toContain('Version 2023.9.20261201')
     expect(list.recorded).toBe('')
     for (const bad of ['2023;id', '$(id)', '../x', ''.padEnd(65, '1')]) {

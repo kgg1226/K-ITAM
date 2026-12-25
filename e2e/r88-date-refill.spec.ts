@@ -39,7 +39,7 @@ test('내보내기 — 2026/02/30 을 친 시작일을 "지난달" 로 채우면
   await form.getByRole('group', { name: '기간 빠르게 선택' }).getByRole('button', { name: '지난달' }).click()
   const want = days()
   await expect(from).toHaveValue(want.lastFrom)
-  await expect(form.getByRole('textbox', { name: '끝일' })).toHaveValue(want.lastTo)
+  await expect(form.getByRole('textbox', { name: '종료일' })).toHaveValue(want.lastTo)
   expect(await invalid(from)).toEqual({ valid: true, aria: null })
 
   await form.getByRole('button', { name: '파일 생성' }).click()
@@ -73,7 +73,7 @@ test('내보내기 — 읽지 못한 날짜는 빈 칸이 아니라 꼴이 틀�
   const from = form.getByRole('textbox', { name: '시작일' })
   await from.fill('2026/02/30')
   await form.getByRole('button', { name: '파일 생성' }).click()
-  await expect(form.locator('.exports__period .field-error')).toHaveText('날짜는 2026/11/25 꼴로 적으십시오.')
+  await expect(form.locator('.exports__period .field-error')).toHaveText('날짜는 2026/11/25 형식으로 적으십시오.')
   await expect(from).toBeFocused()
 })
 

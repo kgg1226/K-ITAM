@@ -10,7 +10,7 @@ import { join, relative } from 'node:path'
  * 원장이 공급자 쪽에 할당 · 해제 · 사용자 변경을 보내는 길이 생기면 여기서 실패한다.
  *
  * 보는 파일 넷 — 요청 창구(`core/app/workspace/http.ts`), 시트 자동 반영(`modules/account/seat-sync.ts`),
- * 임직원 자동 반영(`modules/directory/people-sync.ts`), 원장에 없는 업무 도구 찾기(`modules/account/unlisted-apps.ts`, 03-flows 47 · 리뷰 R-301).
+ * 임직원 자동 반영(`modules/directory/people-sync.ts`), 등록되지 않은 업무 도구 찾기(`modules/account/unlisted-apps.ts`, 03-flows 47 · 리뷰 R-301).
  *
  * - Google Licensing 의 insert · patch · update · delete, Directory 의 users insert · update · patch · delete · makeAdmin · undelete,
  *   Microsoft Graph 의 `assignLicense` 를 부르지 않는다.

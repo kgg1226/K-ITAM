@@ -53,3 +53,25 @@ describe('화면 파일에 한국어 문구가 없다(13-294 · R-248)', () => {
     expect(bad).toEqual([])
   })
 })
+
+/**
+ * 화면 글에 설계 문서 번호를 넣지 않는다(2026-12-26 운영자 지적 — "처음 보는 운영자가 설명 없이 뜻을 아는가", 06-glossary v4.9).
+ * `03-flows 11` · `13-279` · `R-34` 같은 번호는 개발 문서의 말이다. 화면 · 알림 · 오류 · 내보내기 글자(`app` · `core` · `modules` 의
+ * `.ts` · `.tsx`, 주석 밖)에 있으면 실패한다.
+ */
+const DOC_REF = /\b0\d-(?:overview|data-model|flows|architecture|operations|tech-choices|permissions|cloud|structure|data|service|ui|test|glossary|pitfalls|decisions)\b|(?<![\w-])13-\d{2,3}(?![\w-])|(?<![\w-])R-\d{1,3}(?![\w-])/
+
+describe('화면 글에 설계 문서 번호가 없다(2026-12-26)', () => {
+  it('읽는 법부터 — 문서 번호는 잡고, 날짜 · 버전 · 코드는 잡지 않는다', () => {
+    expect(DOC_REF.test("'기록은 쌓입니다(03-flows 11)'")).toBe(true)
+    expect(DOC_REF.test("'R-34 계약 개월 수로'")).toBe(true)
+    expect(DOC_REF.test("'13-279 기준'")).toBe(true)
+    expect(DOC_REF.test("'2026-12-26' · 'v0.2.0' · 'ISO-8601' · 'UTF-8'")).toBe(false)
+  })
+
+  it('화면 글에 없다', () => {
+    const bad = screenSources().flatMap((s) =>
+      s.text.split('\n').flatMap((l, i) => (/[가-힣]/.test(l) && DOC_REF.test(l) && !DEV_ONLY.test(l) ? [`${s.file}:${i + 1}`] : [])))
+    expect(bad).toEqual([])
+  })
+})

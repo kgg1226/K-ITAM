@@ -60,7 +60,7 @@ describe('분류 트리의 숫자 — 하위 분류 포함, 폐기 제외(13-45)
   })
 })
 
-describe('이 분류의 자산 — 최근 10건 · 폐기 제외 · 말단 분류(13-45)', () => {
+describe('이 분류의 자산 — 최근 10건 · 폐기 제외 · 최하위 분류(13-45)', () => {
   it('상위 분류를 고르면 하위 전체에서 최근 등록 10건, 전체 수는 트리와 같고, 말단 id 를 넘긴다', async () => {
     const out = await listClassAssets(admin, ids.hw)
     expect(out.total).toBe(12)

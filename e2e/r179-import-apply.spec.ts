@@ -62,7 +62,7 @@ test('적용할 줄 없음은 "적용" 이 꺼지고 설명이 이어지며, 재
   expect(res.status()).toBe(200)
   await preview.getByRole('button', { name: '1명 적용' }).click()
   const band = preview.locator('.band--wait')
-  await expect(band).toHaveText('미리보기 뒤 임직원 · 조직 · 직무가 바뀌어 다시 판정했습니다. 새 미리보기를 확인한 뒤 다시 적용하십시오.')
+  await expect(band).toHaveText('미리보기 뒤 임직원 · 조직 · 직무가 변경되어 다시 판정했습니다. 새 미리보기를 확인한 뒤 다시 적용하십시오.')
   await expect(preview.locator('.band--info')).toHaveCount(0)
   // 띠가 건수 줄 바로 위
   expect(await band.evaluate((el) => el.nextElementSibling?.classList.contains('people-import__counts'))).toBe(true)

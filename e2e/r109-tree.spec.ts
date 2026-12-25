@@ -101,7 +101,7 @@ test('분류 목록 — 같은 나무 모양, 3단계 긴 이름은 한 줄 말�
   const tag = uniqueTag(6)
   const a = await addClass(page, `E2E 나무 대 ${tag}`, await unusedClassCode(page, 'T'), null)
   const b = await addClass(page, `E2E 나무 중 ${tag}`, await unusedClassCode(page, 'T'), a.id)
-  const longName = `E2E 나무 소 ${tag} 아주 긴 이름의 말단 분류 — 사무용 고성능 노트북과 주변 기기 묶음`
+  const longName = `E2E 나무 소 ${tag} 아주 긴 이름의 최하위 분류 — 사무용 고성능 노트북과 주변 기기 묶음`
   await addClass(page, longName, await unusedClassCode(page, 'T'), b.id)
 
   for (const width of [1280, 390]) {

@@ -9,7 +9,7 @@ import { overflowsX, watchErrors } from './helpers'
 
 const REPO = process.env.E2E_FEEDBACK_REPO ?? 'example-owner/example-repo'
 /** GitHub 로 넘어가기 전 안내 줄(13-146, 리뷰 R-61) — 설정값 저장소 이름이 실린다 */
-const GUIDE = new RegExp(`github\\.com 의 K-ITAM 제보 저장소\\(${REPO.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}\\)가 새 창으로 열립니다\\. GitHub 계정으로 로그인해야 올릴 수 있으며, K-ITAM 은 GitHub 계정 정보를 받지 않습니다\\. 제보 저장소에 올린 의견만 K-ITAM 개발에 반영됩니다\\.`)
+const GUIDE = new RegExp(`github\\.com 의 K-ITAM 제보 저장소\\(${REPO.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}\\)가 새 창으로 열립니다\\. GitHub 계정으로 로그인해야 등록할 수 있으며, K-ITAM 은 GitHub 계정 정보를 받지 않습니다\\. 제보 저장소에 등록한 의견만 K-ITAM 개발에 반영됩니다\\.`)
 
 async function openDialog(page: Page) {
   await page.getByRole('button', { name: '의견 보내기' }).click()
@@ -148,16 +148,16 @@ test('Git 작업 — 서버가 거른 미리보기("n곳을 가렸습니다"), �
   const guide = preview.locator('.fb-preview__guide')
   await expect(guide).toHaveText(GUIDE)
   // 마지막 문장 — 올린 의견만 개발에 반영된다(13-154, 리뷰 R-64). 올리지 않아도 된다는 말은 없다
-  await expect(guide).toContainText('제보 저장소에 올린 의견만 K-ITAM 개발에 반영됩니다.')
-  await expect(guide).not.toContainText('올리지 않아도')
+  await expect(guide).toContainText('제보 저장소에 등록한 의견만 K-ITAM 개발에 반영됩니다.')
+  await expect(guide).not.toContainText('등록하지 않아도')
   expect(await preview.locator('h3 + p').getAttribute('class')).toContain('fb-preview__guide')
   await expect(preview.getByRole('button', { name: /확인하고 GitHub 열기/ })).toHaveAccessibleDescription(GUIDE)
   const title = preview.getByRole('textbox', { name: '이슈 제목' })
   // 공개 제보 이슈의 표지(13-138) — [의견] · 구분 줄 · 칸 순서(13-154) · 끝 줄 K-ITAM 판, 의견 번호 · 직무 없음
   await expect(title).toHaveValue(/^\[의견\] E2E 버그 .+ — \[이름\] 계정$/)
   const body = preview.getByRole('textbox', { name: '이슈 본문' })
-  await expect(body).toHaveValue(/^## 구분\n버그\n\n## 발생 화면\n\/costs\n\n## 현상\n연락은 \[이메일\] 로 주십시오\.\n\n## 기대 결과\n월 환산이 나와야 합니다\.\n\n— K-ITAM 판 /)
-  await expect(body).toHaveValue(/\n\n— K-ITAM 판 v\d+\.\d+\.\d+$/)
+  await expect(body).toHaveValue(/^## 구분\n버그\n\n## 발생 화면\n\/costs\n\n## 현상\n연락은 \[이메일\] 로 주십시오\.\n\n## 기대 결과\n월 환산이 나와야 합니다\.\n\n— K-ITAM 버전 /)
+  await expect(body).toHaveValue(/\n\n— K-ITAM 버전 v\d+\.\d+\.\d+$/)
   await expect(body).not.toHaveValue(/직무|의견 #/)
   await expect(preview).toContainText('2곳을 마스킹했습니다.')
   await expect(preview.locator('.tag')).toHaveText(['의견함', 'bug'])
@@ -207,8 +207,8 @@ test('보안 의견 — 공개 이슈 단추가 없고 GitHub 칸은 "비공개"
   await expect(report).toHaveAccessibleDescription(/제목 · 본문은 미리 채우지 않습니다/)
   // 갈 곳 · 로그인 안내 줄도 단추 아래 · 단추의 설명에(13-146, 리뷰 R-61)
   await expect(report).toHaveAccessibleDescription(GUIDE)
-  await expect(detail.locator('.fb-detail__git')).toContainText('제보 저장소에 올린 의견만 K-ITAM 개발에 반영됩니다.')
-  await expect(detail.locator('.fb-detail__git')).not.toContainText('올리지 않아도')
+  await expect(detail.locator('.fb-detail__git')).toContainText('제보 저장소에 등록한 의견만 K-ITAM 개발에 반영됩니다.')
+  await expect(detail.locator('.fb-detail__git')).not.toContainText('등록하지 않아도')
   await expect(detail.getByRole('button', { name: 'Git 작업으로 등록' })).toHaveCount(0)
   await expect(detail.getByRole('textbox', { name: '이슈 주소' })).toHaveCount(0)
   await expect(detail.getByRole('combobox', { name: '상태' }).locator('option')).toHaveText(['접수', '검토 중', '완료', '반려'])

@@ -50,7 +50,7 @@ test('가 — 보관은 확인 칸을 열고, 취소면 그대로 · 보관이�
   // 연다 — 문장 · 초점은 칸의 첫 단추("보관")
   await tools.getByRole('button', { name: '보관', exact: true }).click()
   await expect(confirm).toBeVisible()
-  await expect(confirm).toContainText('보관하면 갱신 목록 · 만료 알림에서 빠집니다. 비용은 그대로 셉니다.')
+  await expect(confirm).toContainText('보관하면 갱신 목록 · 만료 알림에서 빠집니다. 비용은 그대로 계산합니다.')
   await expect(confirm.getByRole('button', { name: '보관', exact: true })).toBeFocused()
 
   // 취소 — 칸이 닫히고 초점은 연 단추로, 보관되지 않았다
@@ -129,7 +129,7 @@ test('다 — 해지한 계약은 "해지 yyyy/mm/dd" · 갱신일 "—" · 메�
   await page.fill('#termOn', '2026/06/30')
   await page.locator('.contract__confirm').getByRole('button', { name: '해지 처리' }).click()
   const done = page.locator('.contract__ask .field-done')
-  await expect(done).toHaveText('6개월이 0 으로 바뀌었습니다.')
+  await expect(done).toHaveText('6개월이 0 으로 변경되었습니다.')
   await expect(done).toBeFocused()
   await expect(page.locator('.contract__tools').getByRole('button', { name: '해지 처리' })).toHaveCount(0)
 

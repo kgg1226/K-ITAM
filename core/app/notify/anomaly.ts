@@ -120,7 +120,7 @@ export async function checkLoginSpray(attemptedId: string | null, now = new Date
       title: `계정 ${maskAttemptedId(id.toLowerCase())} · IP ${seen.ips}곳 · 실패 ${seen.fails}회`,
       body: [
         `한 계정에 서로 다른 IP ${seen.ips}곳에서 최근 1시간 로그인 실패 ${seen.fails}회가 몰렸습니다(기준 IP ${t.minIps}곳 · 실패 ${t.minFails}회).`,
-        '계정은 막지 않았습니다. 로그인 이력에서 실패한 시도를 확인하고, 필요하면 그 계정의 비밀번호를 바꾸십시오.',
+        '계정은 막지 않았습니다. 로그인 이력에서 실패한 시도를 확인하고, 필요하면 그 계정의 비밀번호를 변경하십시오.',
       ].join('\n'),
       dedupeKey: `login-spray:${sha256(id.toLowerCase()).slice(0, 16)}:${kstHour(now)}`,
     })

@@ -20,7 +20,7 @@ const GONE = [
   '소프트웨어별 사용자 계정을 관리합니다', '내게 할당된 계정입니다', '이 목록은 조회 전용입니다',
 ]
 const HW_TITLE = '이 모델이 올라갈 수 있는 가장 높은 OS 입니다. 신규 OS 발표 시 직접 갱신합니다.'
-const ACCESS_NEEDED = '책임자가 바뀔 때는 맡는 사람이 이관 확인에서 접근 가능자 명단을 함께 적어야 합니다.'
+const ACCESS_NEEDED = '책임자가 변경될 때는 이관받는 사람이 이관 확인에서 접근 가능자 명단을 함께 적어야 합니다.'
 
 async function shot(page: Page, name: string) {
   if (!process.env.SHOT_DIR) return

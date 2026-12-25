@@ -24,7 +24,7 @@ if [ -n "${OS_RELEASE_CHECK:-}" ]; then
 elif command -v dnf > /dev/null 2>&1; then
   check='dnf -q check-release-update'
 else
-  echo "점검 — 서버 OS 새 판: 확인 불가(dnf 없음)"
+  echo "점검 — 서버 OS 새 버전: 확인 불가(dnf 없음)"
   exit 0
 fi
 
@@ -38,7 +38,7 @@ sec_count() {
 if ! out=$($check 2>&1); then
   # check-release-update 는 새 판이 있어도 0 이 아닌 값으로 끝나는 판이 있다 — 출력에 판이 있으면 그대로 읽는다
   case "$out" in *Version*) ;; *)
-    echo "점검 — 서버 OS 새 판: 확인 실패" >&2
+    echo "점검 — 서버 OS 새 버전: 확인 실패" >&2
     exit 1 ;;
   esac
 fi
@@ -46,19 +46,19 @@ fi
 # "  Version 2023.9.20261201:" → 2023.9.20261201. 여러 판이면 맨 끝(가장 새 판)
 latest=$(printf '%s\n' "$out" | sed -n 's/^[[:space:]]*Version[[:space:]]\{1,\}\([0-9A-Za-z][0-9A-Za-z._-]*\):[[:space:]]*$/\1/p' | tail -1)
 if [ -z "$latest" ]; then
-  echo "점검 — 서버 OS 최신 판"
+  echo "점검 — 서버 OS 최신 버전"
   exit 0
 fi
 
 last=$( [ -f "$state" ] && head -1 "$state" || true )
 if [ "$last" = "$latest" ]; then
-  echo "점검 — 서버 OS 새 판 $latest(이미 알림)"
+  echo "점검 — 서버 OS 새 버전 $latest(이미 알림)"
   exit 0
 fi
 
 all=$(sec_count "$latest" all | tr -dc '0-9')
 crit=$(sec_count "$latest" critical | tr -dc '0-9')
-msg="서버 OS 새 판 · $latest"
+msg="서버 OS 새 버전 · $latest"
 [ -n "$all" ] && msg="$msg · 보안 ${all}건"
 msg="$msg · 다음 정기 점검 때 적용"
 [ -n "$crit" ] && [ "$crit" -gt 0 ] && msg="$msg · 긴급 $crit"
@@ -69,6 +69,6 @@ if notice "$msg"; then
   echo "점검 — $msg"
 else
   # 보내지 못하면 판을 적지 않는다 — 다음 날 다시 보낸다
-  echo "점검 — 새 판 $latest 를 알리지 못했다" >&2
+  echo "점검 — 새 버전 $latest 를 알리지 못했다" >&2
   exit 1
 fi

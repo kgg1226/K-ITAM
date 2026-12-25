@@ -86,6 +86,6 @@ test('로그인 이력 — 카드 넷 · 버튼 다섯, 없는 아이디는 가�
   await expect(form.getByRole('checkbox', { name: '자산 목록' })).not.toBeChecked()
   await expect(form.getByRole('checkbox', { name: '계정 목록' })).not.toBeChecked()
   await expect(form.getByRole('textbox', { name: '시작일' })).toHaveValue(slash(from))
-  await expect(form.getByRole('textbox', { name: '끝일' })).toHaveValue(slash(today))
+  await expect(form.getByRole('textbox', { name: '종료일' })).toHaveValue(slash(today))
   expect(errors).toEqual([])
 })

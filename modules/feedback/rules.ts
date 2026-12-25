@@ -103,12 +103,12 @@ export type IssueBodyInput = {
   version: string
 }
 
-/** 본문 끝 표지(13-138) — `— K-ITAM 판 vX.Y.Z` */
-export const versionLine = (version: string) => `— K-ITAM 판 v${version}`
+/** 본문 끝 표지(13-138) — `— K-ITAM 버전 vX.Y.Z`(이미 설치된 곳이 보내는 옛 표지 "판" 도 받는다) */
+export const versionLine = (version: string) => `— K-ITAM 버전 v${version}`
 
 /**
  * 이슈 본문 — 정해진 칸 순서(13-130 ① · 13-138). `## 구분` · `## 발생 화면`(비면 뺌) · `## 현상` ·
- * `## 기대 결과`(비면 뺌) · 마지막 줄 "— K-ITAM 판 vX.Y.Z". 칸 이름은 격식 문서체(13-154).
+ * `## 기대 결과`(비면 뺌) · 마지막 줄 "— K-ITAM 버전 vX.Y.Z". 칸 이름은 격식 문서체(13-154).
  */
 export function issueBody(i: IssueBodyInput): string {
   const parts: string[] = [`## 구분\n${ISSUE_KIND_WORD[i.kind]}`]
@@ -126,7 +126,7 @@ export function issueBody(i: IssueBodyInput): string {
  */
 export function isInboxIssue(title: string, body: string): boolean {
   return title.trimStart().startsWith(ISSUE_TITLE_HEAD)
-    && /(?:^|\n)— K-ITAM 판 v\d{1,4}\.\d{1,4}\.\d{1,4}\s*(?:\n+묶음:\s*#\d{1,9}\s*)?$/.test(body)
+    && /(?:^|\n)— K-ITAM (?:버전|판) v\d{1,4}\.\d{1,4}\.\d{1,4}\s*(?:\n+묶음:\s*#\d{1,9}\s*)?$/.test(body)
 }
 
 /**

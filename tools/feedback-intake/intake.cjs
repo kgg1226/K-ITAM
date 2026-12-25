@@ -231,7 +231,7 @@ function issueTitle(title) {
     return `${exports.ISSUE_TITLE_HEAD} ${title}`;
 }
 exports.ISSUE_KIND_WORD = { BUG: '버그', DEFECT: '결함', FEATURE: '기능 요청' };
-const versionLine = (version) => `— K-ITAM 판 v${version}`;
+const versionLine = (version) => `— K-ITAM 버전 v${version}`;
 exports.versionLine = versionLine;
 function issueBody(i) {
     const parts = [`## 구분\n${exports.ISSUE_KIND_WORD[i.kind]}`];
@@ -246,7 +246,7 @@ function issueBody(i) {
 }
 function isInboxIssue(title, body) {
     return title.trimStart().startsWith(exports.ISSUE_TITLE_HEAD)
-        && /(?:^|\n)— K-ITAM 판 v\d{1,4}\.\d{1,4}\.\d{1,4}\s*(?:\n+묶음:\s*#\d{1,9}\s*)?$/.test(body);
+        && /(?:^|\n)— K-ITAM (?:버전|판) v\d{1,4}\.\d{1,4}\.\d{1,4}\s*(?:\n+묶음:\s*#\d{1,9}\s*)?$/.test(body);
 }
 function issueKindOf(body) {
     const m = /^#{2,3} (?:구분|종류)[ \t]*\r?\n(?:[ \t]*\r?\n)*([^\r\n]*)/m.exec(body);

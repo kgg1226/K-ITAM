@@ -63,7 +63,7 @@ test('재무 상세 네 화면 — 설명 · 안내 문장이 없고 정의는 �
   await page.goto(`/ko/finance/team-cost?team=${team.id}`)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('팀별 1인당 소프트웨어 월간 비용')
   await expect(page.locator('.page-head__text > p')).toHaveCount(0)
-  await expect(page.locator('#fin-team-chart')).toHaveAttribute('title', /나눈 값입니다\. 소속 변경 기록이 없어 지난달도 지금 소속으로 셉니다/)
+  await expect(page.locator('#fin-team-chart')).toHaveAttribute('title', /나눈 값입니다\. 소속 변경 기록이 없어 지난달도 지금 소속으로 계산합니다/)
   await expect(page.locator('#fin-team-bars')).toHaveAttribute('title', /팀 인원 × 1인당 비용입니다/)
   await noneOf(page, GONE.team!)
   // 팀 이름은 그대로 링크 — 안내 문장 없이 링크 모양으로 알린다

@@ -137,8 +137,8 @@ export async function saveCloudKey(
   const reason = reasonOf(input.reason)
   const accessKeyId = input.accessKeyId.trim()
   const secretAccessKey = input.secretAccessKey.trim()
-  if (!isKeyId(accessKeyId)) throw new Invalid('접근 키 ID 꼴이 올바르지 않습니다.')
-  if (!isSecret(secretAccessKey)) throw new Invalid('비밀 접근 키 꼴이 올바르지 않습니다.')
+  if (!isKeyId(accessKeyId)) throw new Invalid('접근 키 ID 형식이 올바르지 않습니다.')
+  if (!isSecret(secretAccessKey)) throw new Invalid('비밀 접근 키 형식이 올바르지 않습니다.')
 
   const r = await verifyCloudKey(f, { accessKeyId, secretAccessKey, sessionToken: null }, now)
   if (r.resources !== 'ok' && r.bill !== 'ok') throw new Invalid('연결을 확인하지 못했습니다. 접근 키와 권한을 확인하십시오.')

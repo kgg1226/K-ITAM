@@ -32,7 +32,7 @@ const UpdateInput = z.union([
     .refine(
       (v) => v.name !== undefined || v.orgId !== undefined || v.jobRoleId !== undefined || v.title !== undefined || v.workLocationId !== undefined
         || v.employment !== undefined || v.vendor !== undefined || v.endsOn !== undefined,
-      '고칠 내용이 없습니다.',
+      '수정할 내용이 없습니다.',
     ),
 ])
 

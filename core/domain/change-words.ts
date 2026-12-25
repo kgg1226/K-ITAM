@@ -169,7 +169,7 @@ export const CHANGE_TYPE_DETAILS: Readonly<Record<string, string>> = {
   DEVICE_CODE_ISSUE: '기기 등록 코드 발급',
   DEVICE_REGISTER: '기기 등록',
   DEVICE_REVOKE: '기기 해제',
-  NETWORK_MAP_UPLOAD: '네트워크 구성도 새 판',
+  NETWORK_MAP_UPLOAD: '네트워크 구성도 새 버전',
   NOTIFICATION_PURGE: '보관 기간 정리',
   IMPORT_PURGE: '보관 기간 정리',
   EXPORT_PURGE: '보관 기간 정리',
@@ -212,7 +212,7 @@ export const CHANGE_TYPE_DETAILS: Readonly<Record<string, string>> = {
   SHARED_ACCESS_RECORD: '접근자 기록',
   SHARED_RESPONSIBLE_CHANGE: '관리 책임자 이관',
   SOFTWARE_MANAGER_CHANGE: '관리 책임자 이관',
-  UNLISTED_APP_LINK: '원장에 없는 앱 연결',
+  UNLISTED_APP_LINK: '등록되지 않은 앱 연결',
   UNLISTED_APP_EXCLUDE: '대상 아님',
   UNLISTED_APP_RESTORE: '복원',
 }
@@ -283,7 +283,7 @@ export const CHANGE_ENTITY_WORDS: Readonly<Record<string, string>> = {
   contract: '계약',
   site_work: '작업 기록',
   violation_case: '보안 위반',
-  unlisted_app: '원장에 없는 앱',
+  unlisted_app: '등록되지 않은 앱',
   incident_drill: '모의훈련',
   deploy: '배포',
   cost_accrual: '월간 비용',
@@ -417,7 +417,7 @@ export const CHANGE_FIELD_WORDS: Readonly<Record<string, string>> = {
   handledBy: '처리한 사람',
   handleNote: '처리 사유',
   headId: '조직장',
-  internetControlExporters: '가림 없는 내보내기 권한자',
+  internetControlExporters: '마스킹 없는 내보내기 권한자',
   internetControlKeyRoles: '1등급 직무',
   ip: 'IP',
   isAdmin: '관리자',
@@ -451,8 +451,8 @@ export const CHANGE_FIELD_WORDS: Readonly<Record<string, string>> = {
   name: '이름',
   needsCheck: '확인 필요 수',
   // 정기 점검 "서버 OS 업데이트" 완료 때 함께 남기는 그 달 적용 기록(13-312 · 리뷰 R-264)
-  osFrom: '적용 전 판',
-  osTo: '적용 뒤 판',
+  osFrom: '적용 전 버전',
+  osTo: '적용 후 버전',
   osResult: '적용 결과',
   newlyRequired: '새로 필수',
   note: '메모',
@@ -490,7 +490,7 @@ export const CHANGE_FIELD_WORDS: Readonly<Record<string, string>> = {
   requestedAt: '요청 시각',
   requestedBy: '요청한 사람',
   required: '필수',
-  restored: '이전 판 복귀',
+  restored: '이전 버전 복귀',
   result: '결과',
   retainUntil: '파기 예정일',
   revertedAt: '취소 시각',
@@ -519,7 +519,7 @@ export const CHANGE_FIELD_WORDS: Readonly<Record<string, string>> = {
   // 정기 점검의 업무(03-flows 26, 리뷰 R-188)
   task: '업무',
   // 네트워크 구성도의 판 번호(03-flows 27, 리뷰 R-191) — `version` 은 낙관적 잠금 칸이라 숨기므로 이름을 달리한다
-  versionNo: '판 번호',
+  versionNo: '버전 번호',
   template: '양식',
   terminatedAt: '해지일',
   // 사람의 직책(02-data-model person.title, 리뷰 R-54)
@@ -530,8 +530,8 @@ export const CHANGE_FIELD_WORDS: Readonly<Record<string, string>> = {
   unitPrice: '단가',
   unitPriceMonths: '단가 기준(개월)',
   updatedCount: '편집 건수',
-  uploadedAt: '올린 시각',
-  uploadedBy: '올린 사람',
+  uploadedAt: '업로드 시각',
+  uploadedBy: '업로드한 사람',
   usefulLifeYears: '내용연수(년)',
   removableMedia: '보조저장매체',
   mediaReviewCycle: '보조저장매체 실태 점검 주기',
@@ -560,7 +560,7 @@ export const CHANGE_FIELD_WORDS: Readonly<Record<string, string>> = {
   // 외부 인력(03-flows 39 · 리뷰 R-254) — 소속 업체는 대상마다 다른 이름(아래)
   employment: '고용 형태',
   endsOn: '종료 예정일',
-  unlistedApp: '원장에 없는 앱',
+  unlistedApp: '등록되지 않은 앱',
 }
 
 /** 기술 칸 — 표에도 한 줄에도 나오지 않는다(06-glossary "보이지 않는 칸"). 내보내기에는 그대로 들어간다 */
@@ -632,7 +632,7 @@ export const CHANGE_ENUM_WORDS: Readonly<Record<string, Readonly<Record<string, 
   AccountRequestStatus: { PENDING: '대기', DONE: '처리됨', REJECTED: '거절', CANCELLED: '취소' },
   ContractCycle: { ANNUAL: '연 결제', MONTHLY: '월 결제', ONETIME: '일회성' },
   DeployResult: { OK: '성공', FAIL: '실패' },
-  DeployStage: { ROLES: 'DB 역할', MIGRATE: '마이그레이션', HEALTH: '새 판 헬스체크', NGINX: '전환 뒤 헬스체크' },
+  DeployStage: { ROLES: 'DB 역할', MIGRATE: '마이그레이션', HEALTH: '새 버전 헬스체크', NGINX: '전환 뒤 헬스체크' },
   ExportOrigin: { SCHEDULE: '자동', CATCH_UP: '보정', MANUAL: '수동' },
   FeedbackKind: { BUG: '버그', DEFECT: '결함', FEATURE: '기능 요청', SECURITY: '보안' },
   FeedbackStatus: { RECEIVED: '접수', REVIEWING: '검토 중', GIT_REGISTERED: 'Git 작업 등록', DONE: '완료', REJECTED: '반려' },

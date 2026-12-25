@@ -85,7 +85,7 @@ export async function getMessengerStatus(ctx: Ctx, now: Date = new Date()): Prom
 function lockedByEnv(): boolean {
   return Boolean(process.env.MESSENGER_WEBHOOK_URL?.trim() || process.env.SLACK_WEBHOOK_URL?.trim())
 }
-const ENV_LOCKED = '서버 설정으로 연결되어 있어 바꿀 수 없습니다. 화면에서 선택하려면 서버 설정의 MESSENGER_WEBHOOK_URL · SLACK_WEBHOOK_URL 을 지우십시오.'
+const ENV_LOCKED = '서버 설정으로 연결되어 있어 변경할 수 없습니다. 화면에서 선택하려면 서버 설정의 MESSENGER_WEBHOOK_URL · SLACK_WEBHOOK_URL 을 지우십시오.'
 
 /**
  * 메신저 칸 저장(`notify` 수정, 03-decisions 13-281, 리뷰 R-234). 바꾸면 **넣어 둔 웹훅 주소를 함께 지운다** — 다른 메신저의 주소라
@@ -95,7 +95,7 @@ const ENV_LOCKED = '서버 설정으로 연결되어 있어 바꿀 수 없습니
  */
 export async function saveMessenger(ctx: Ctx, raw: string): Promise<MessengerStatusDto> {
   if (!canAssignNotification(ctx)) throw new Forbidden()
-  if (demoOn()) throw new Invalid('시연 환경에서는 바꿀 수 없습니다.')
+  if (demoOn()) throw new Invalid('시연 환경에서는 변경할 수 없습니다.')
   if (lockedByEnv()) throw new Invalid(ENV_LOCKED)
   if (!isMessengerChoice(raw)) throw new Invalid('모르는 메신저입니다.')
   const next = raw
@@ -129,7 +129,7 @@ function choiceLabel(c: MessengerChoice): string {
  */
 export async function saveWebhookUrl(ctx: Ctx, raw: string): Promise<MessengerStatusDto> {
   if (!canAssignNotification(ctx)) throw new Forbidden()
-  if (demoOn()) throw new Invalid('시연 환경에서는 바꿀 수 없습니다.')
+  if (demoOn()) throw new Invalid('시연 환경에서는 변경할 수 없습니다.')
   if (lockedByEnv()) throw new Invalid(ENV_LOCKED)
   await prisma.$transaction(async (tx) => {
     // 설정 한 줄은 처음 고칠 때 생긴다(회사 정보 · 공개 범위와 같은 방식)
@@ -144,7 +144,7 @@ export async function saveWebhookUrl(ctx: Ctx, raw: string): Promise<MessengerSt
       entity: 'app_setting',
       entityId: 'messengerWebhookUrl',
       type: 'SETTING_UPDATE',
-      label: url ? `${MESSENGER_LABEL[row.messenger]} 웹훅 주소를 바꿨다` : `${MESSENGER_LABEL[row.messenger]} 웹훅 주소를 지웠다`,
+      label: url ? `${MESSENGER_LABEL[row.messenger]} 웹훅 주소를 변경했다` : `${MESSENGER_LABEL[row.messenger]} 웹훅 주소를 삭제했다`,
       action: 'UPDATE',
     })
   })
@@ -178,7 +178,7 @@ export async function sendMessengerTest(ctx: Ctx, send: MessengerSend = postMess
  * 채널은 바꾸지 않는다. 이미 그 상태면 아무것도 바꾸지 않고 이력도 남기지 않는다.
  */
 /** 이상 행위 알림의 메신저 발송은 끌 수도 켤 수도 없다 — 늘 보낸다(13-311). */
-const ANOMALY_LOCKED = (kind: NotifyKind) => `"${common.notifyKind[kind]}" 알림은 보안 알림이라 메신저 발송을 바꿀 수 없습니다.`
+const ANOMALY_LOCKED = (kind: NotifyKind) => `"${common.notifyKind[kind]}" 알림은 보안 알림이라 메신저 발송을 변경할 수 없습니다.`
 
 export async function setSlackKind(ctx: Ctx, input: { kind: string; slack: boolean }): Promise<void> {
   if (!canAssignNotification(ctx)) throw new Forbidden()

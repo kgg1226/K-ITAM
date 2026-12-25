@@ -92,7 +92,7 @@ const TABLE_OWNER: Record<string, string> = {
   // 보안 서약 · 교육 이수(리뷰 R-238)
   securityPledge: 'directory',
   trainingCompletion: 'directory',
-  // 보안 교육 · 서약 자동 수집 실행 기록 · 원장에 없는 이메일(리뷰 R-244)
+  // 보안 교육 · 서약 자동 수집 실행 기록 · 등록되지 않은 이메일(리뷰 R-244)
   trainingSyncRun: 'directory',
   // 업무 도구 시트 자동 반영(리뷰 R-293) — 계정 원장 쪽
   seatSyncRun: 'account',

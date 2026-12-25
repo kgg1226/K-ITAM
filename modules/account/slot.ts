@@ -74,7 +74,7 @@ export const slot: Slot = {
   settings: [
     {
       label: '직무 기본 라이선스 자동 요청', path: '관리자 설정 › 라이선스',
-      description: '입사하거나 직무가 바뀐 사람에게 기본 라이선스 할당 요청을 자동으로 만들기 — 켜기 · 끄기',
+      description: '입사하거나 직무가 변경된 사람에게 기본 라이선스 할당 요청을 자동으로 만들기 — 켜기 · 끄기',
       href: '/settings/admin/license', keywords: ['직무 기본', '기본 라이선스', '자동 요청', '입사'], can: canManageAccount,
     },
   ],

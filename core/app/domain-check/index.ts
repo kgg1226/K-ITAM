@@ -206,7 +206,7 @@ export async function checkDomains(net: DomainNet = realNet, now = new Date()): 
   if (failed > 0) log.info({ assets: assets.length, failed }, '도메인 자동 확인 실패가 있다')
   // 외부 공개 후보(03-flows 42 · 리뷰 R-271) — 기능이 켜졌을 때만. 실패해도 만료일 확인 결과는 그대로다
   if (seen.size > 0 && (await featuresNow()).has('public-servers')) {
-    await proposePublicCandidates(seen, now).catch(() => log.warn({ ips: seen.size }, '외부 공개 후보를 올리지 못했다'))
+    await proposePublicCandidates(seen, now).catch(() => log.warn({ ips: seen.size }, '외부 공개 후보를 등록하지 못했다'))
   }
   return { assets: assets.length, changed, failed }
 }

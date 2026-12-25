@@ -49,7 +49,7 @@ async function gradeViewer(browser: Browser, page: Page, tag: string) {
   return { ctx, user }
 }
 
-const MANAGE_EMPTY = '등록된 직무가 없습니다. 머리의 "직무 추가" 로 만듭니다.'
+const MANAGE_EMPTY = '등록된 직무가 없습니다. 화면 위 "직무 추가" 로 만듭니다.'
 const MANAGE_SIDE = '표에서 직무를 선택하면 여기서 이름 · 점수와 기본 라이선스를 수정합니다.'
 const VIEW_EMPTY = '등록된 직무가 없습니다.'
 const VIEW_SIDE = '직무를 선택하면 상세가 표시됩니다.'

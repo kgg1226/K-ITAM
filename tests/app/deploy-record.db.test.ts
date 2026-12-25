@@ -31,7 +31,7 @@ describe('배포 한 건 — 배포 기록과 변경 이력 한 줄(13-304 ①)'
     expect((await countChangesByEntity(admin)).byEntity.deploy).toBe(1)
   })
 
-  it('실패 · 이전 판으로 복귀 — 펼친 행은 항목별 표(결과 · 복귀 · 실패 단계의 화면 말)', async () => {
+  it('실패 · 이전 버전으로 복귀 — 펼친 행은 항목별 표(결과 · 복귀 · 실패 단계의 화면 말)', async () => {
     await recordDeploy({ commit: SHA, pr: null, result: 'FAIL', restored: true, stage: 'NGINX' })
     const [row] = await listChanges(admin, { entity: 'deploy' })
     expect(row!.deploy).toEqual({ pr: null, ok: false, restored: true })
@@ -39,7 +39,7 @@ describe('배포 한 건 — 배포 기록과 변경 이력 한 줄(13-304 ①)'
     expect(d.deploy).toEqual({ pr: null, ok: false, restored: true })
     expect(d.actor).toBe('자동 배포')
     expect(Object.fromEntries(d.items.map((i) => [i.label, i.after]))).toMatchObject({
-      커밋: SHA, 결과: '실패', '이전 판 복귀': '예', '실패 단계': '전환 뒤 헬스체크',
+      커밋: SHA, 결과: '실패', '이전 버전 복귀': '예', '실패 단계': '전환 뒤 헬스체크',
     })
   })
 

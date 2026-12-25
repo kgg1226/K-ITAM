@@ -115,7 +115,7 @@ describe('미사용 좌석 상세 — 누계 = 달별 (셀 − 사용) × 월 �
     const org = await prisma.org.create({ data: { name: '디자인팀' } })
     const m = await plan('문서 협업', 10, '10000', 5, org.id) // 이번 달 빈 5석
     const y = await plan('디자인', 6, '20000', 3) // 이번 달 빈 3석
-    // 문서 협업 — 2달 전 빈 2석, 지난달 빈 0석(끊김) → 이어진 달 1
+    // 문서 협업 — 2달 전 빈 2석, 지난달 빈 0석(끊김) → 연속 개월 1
     await month(m, addMonths(THIS, -2), 10, 8, '10000')
     await month(m, addMonths(THIS, -1), 10, 10, '10000')
     // 디자인 — 3달 전부터 지난달까지 빈 1석 → 이번 달까지 4달 이어짐
@@ -133,7 +133,7 @@ describe('미사용 좌석 상세 — 누계 = 달별 (셀 − 사용) × 월 �
       ['문서 협업 · 기본', 5, 5, 1, '10000', '70000', '디자인팀'],
     ])
     expect(d.idleSeats).toBe(8)
-    // 그래프 아래 목록(13-207) — 이번 달 미사용 비용 = 그래프 이번 달 값 = 줄 금액의 합, 금액 큰 순, 이어진 달 3개월 이상만 정리 권고
+    // 그래프 아래 목록(13-207) — 이번 달 미사용 비용 = 그래프 이번 달 값 = 줄 금액의 합, 금액 큰 순, 연속 개월 3개월 이상만 정리 권고
     expect(d.now!.krw).toBe(d.trend![d.trend!.length - 1]!.krw)
     expect(d.now!.krw).toBe(String(3 * 20_000 + 5 * 10_000))
     expect(d.now!.rows.reduce((s, r) => s + BigInt(r.krw!), 0n).toString()).toBe(d.now!.krw)

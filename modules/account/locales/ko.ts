@@ -23,11 +23,11 @@ export const ko = {
   // 플랜 단가는 R-38 까지 참고값 — 비용은 계약 금액만 센다(03-decisions 9-3 → 13-74, screens "소프트웨어 상세")
   unitPrice: '시트당 단가',
   // 단가가 비용의 기준이다(03-decisions 13-74 · 13-121, 리뷰 R-38) — 예전 "참고" 를 바꿈
-  unitPriceHelp: '단가를 넣으면 비용을 시트 × 단가로 셉니다 — 이 플랜을 덮는 계약은 비교에만 씁니다',
+  unitPriceHelp: '단가를 넣으면 비용을 시트 × 단가로 계산합니다 — 이 플랜을 덮는 계약은 비교에만 씁니다',
   planMoveDefault: (n: number) => `기본 플랜의 계정 ${n}개를 이 플랜으로 옮기기`,
   // 소프트웨어 등록 · 수정 칸의 기본 플랜(03-decisions 13-123, 리뷰 R-38)
   defaultPlanLegend: '기본 플랜 — 시트 · 단가',
-  defaultPlanHelp: '플랜을 따로 두지 않는 소프트웨어도 이 상한 · 단가로 셉니다. 플랜을 더하면 플랜 요약 표의 "기본 플랜" 줄이 됩니다.',
+  defaultPlanHelp: '플랜을 따로 두지 않는 소프트웨어도 이 상한 · 단가로 계산합니다. 플랜을 더하면 플랜 요약 표의 "기본 플랜" 줄이 됩니다.',
   defaultPlanFailed: (why: string) => `소프트웨어는 수정했지만 기본 플랜은 수정하지 못했습니다 — ${why}`,
   currency: '통화',
   // 예전에 받은, 고시 환율이 없는 통화가 저장된 플랜(03-decisions 13-176 ③ — 바꾸지 않는다, 리뷰 R-90 라)
@@ -99,15 +99,15 @@ export const ko = {
   jobRoleOption: (name: string, n: number) => `${name} (재직 ${n}명)`,
   pickJobRole: '선택',
   noJobRole: '재직자가 있는 직무가 없습니다.',
-  jobRolePeoplePicked: (name: string, n: number) => `${name} 재직자 ${n}명을 골랐습니다.`,
+  jobRolePeoplePicked: (name: string, n: number) => `${name} 재직자 ${n}명을 선택했습니다.`,
   jobRolePeopleOutside: (noRole: number, onLeave: number) =>
     `직무로 들어오지 않는 사람 — 직무 없는 재직자 ${noRole}명 · 휴직 ${onLeave}명`,
   jobRoleAccountsPicked: (name: string, n: number) =>
-    n > 0 ? `${name} 재직자의 계정 ${n}건을 골랐습니다.` : `${name} 재직자가 든 계정이 없습니다.`,
+    n > 0 ? `${name} 재직자의 계정 ${n}건을 선택했습니다.` : `${name} 재직자의 계정이 없습니다.`,
   /** 일괄 처리 막대의 덧붙임 — 지금 쪽에 없는 계정을 함께 골랐다(03-decisions 13-82). 세는 말은 막대의 "개" 하나다(13-86) */
-  pickedElsewhere: (m: number) => `다른 쪽에서 선택한 ${m}개 포함`,
+  pickedElsewhere: (m: number) => `다른 페이지에서 선택한 ${m}개 포함`,
   /** 여러 명 해제가 막힌 계정이 한 번도 화면에 보인 적이 없을 때 — 가벼운 목록에는 이름이 없다(13-82) */
-  elsewhereAccount: '다른 쪽의 계정',
+  elsewhereAccount: '다른 페이지의 계정',
 
   // 한 사람에게 소프트웨어 여러 개(04-usage-feedback 16)
   assignManySoftware: '소프트웨어 여러 개 할당',
@@ -134,13 +134,13 @@ export const ko = {
   // 공용계정
   colResponsible: '책임자',
   accessList: '접근 가능자',
-  accessNeeded: '책임자가 바뀔 때는 맡는 사람이 이관 확인에서 접근 가능자 명단을 함께 적어야 합니다.',
+  accessNeeded: '책임자가 변경될 때는 이관받는 사람이 이관 확인에서 접근 가능자 명단을 함께 적어야 합니다.',
   sharedEmpty: '등록된 공용 계정이 없습니다.',
   // 담당자가 아니고 맡거나 이관을 기다리는 공용 계정도 없는 사람(01-structure R-25)
   sharedNoneMine: '맡은 공용 계정이 없습니다.',
   // 공용계정 책임자를 바꾸는 길은 최고 관리자 지정 → 받는 사람의 이관 확인 하나다(03-decisions 8-3, 단계 U-5b)
   recordAccess: '명단 기록',
-  recordAccessHelp: '지금 이 계정을 쓰는 사람을 선택합니다. 기록은 시점마다 쌓이고 지난 명단을 덮어쓰지 않습니다(03-flows 11).',
+  recordAccessHelp: '지금 이 계정을 쓰는 사람을 선택합니다. 기록은 시점마다 기록되고 지난 명단을 덮어쓰지 않습니다.',
   // 받는 사람 상자의 문장은 지정한 사람을 따른다 — 최고 관리자의 지정 · 공용 계정을 만들며 고른 것(알림 `REASON_SHARED_CREATE` 와
   // 같은 말, 리뷰 R-76 나)
   sharedTransferBody: '최고 관리자가 회원님을 이 공용 계정의 책임자로 지정했습니다. 지금 이 계정을 쓰는 사람(접근 가능자)을 선택하고 확인하면 맡습니다.',
@@ -242,7 +242,7 @@ export const ko = {
   jobDefaultsCreate: '기본 라이선스 만들기',
   jobDefaultsEdit: '기본 구성 수정',
   jobDefaultsNoPlan: '첫 플랜',
-  jobDefaultsAuto: '이 직무로 입사하거나 직무가 바뀐 사람에게는 기본 라이선스마다 할당 요청이 자동으로 만들어져 그 소프트웨어의 관리 책임자에게 전달됩니다.',
+  jobDefaultsAuto: '이 직무로 입사하거나 직무가 변경된 사람에게는 기본 라이선스마다 할당 요청이 자동으로 만들어져 그 소프트웨어의 관리 책임자에게 전달됩니다.',
   jobDefaultsWideNote: '전 직원이 쓰는 소프트웨어는 "전사 공통" 으로 따로 관리하므로 기본 라이선스에 넣지 않습니다.',
   jobDefaultsSaved: '기본 라이선스를 저장했습니다.',
   // 전사 공통 줄 — 목록에 두되 고를 수 없다(03-decisions 13-92)
@@ -254,7 +254,7 @@ export const ko = {
   jobNewDefaultsAll: '등록된 소프트웨어 전부 — 계약 · 비용과 상관없이',
   jobNewDefaultsSum: (n: number) =>
     n > 0 ? `직무와 기본 라이선스 ${n}개를 함께 만들고 변경 이력에 남깁니다.` : '기본 라이선스 없이 직무만 만듭니다.',
-  jobDefaultsSame: '바뀐 것이 없습니다.',
+  jobDefaultsSame: '변경된 것이 없습니다.',
   personLicensesTitle: '보유 계정',
   personLicensesCount: (n: number) => `${n}개`,
   personLicensesEmpty: '가진 계정이 없습니다.',
@@ -281,7 +281,7 @@ export const ko = {
   grantSubmit: (n: number) => `${n}개 부여`,
   // 관리자 설정 › 라이선스(05-questions U8-2 (나), 01-structure R-27)
   adminLicenseTitle: '직무 기본 라이선스 자동 요청',
-  adminLicenseHelp: '켜면 그 시각 이후에 입사하거나 직무가 바뀐 사람에게, 그 직무의 기본 라이선스마다 할당 요청이 10분 안에 만들어집니다. 할당은 관리 책임자가 확인하고 합니다. 운영 첫 입력 때 사람과 기존 계정을 모두 적은 뒤에 켜십시오.',
+  adminLicenseHelp: '켜면 그 시각 이후에 입사하거나 직무가 변경된 사람에게, 그 직무의 기본 라이선스마다 할당 요청이 10분 안에 만들어집니다. 할당은 관리 책임자가 확인하고 합니다. 운영 첫 입력 때 사람과 기존 계정을 모두 적은 뒤에 켜십시오.',
   adminLicenseOn: (at: string) => `켜짐 — ${at} 부터`,
   adminLicenseOff: '꺼짐',
   adminLicenseTurnOn: '켜기',
@@ -307,7 +307,7 @@ export const ko = {
   /** 결과 문장의 말 — "보안 검토 검토 없음" 처럼 겹치지 않게 */
   swReviewSentence: { none: '보안 검토 없음', conditional: '보안 검토 조건부', hold: '보안 검토 보류' } as Record<'none' | 'conditional' | 'hold', string>,
   /** 업무 도구 시트 자동 반영(03-flows 41 · 리뷰 R-293) — 연결 정보 칸이 틀렸을 때. 칸 이름만 담고 값은 담지 않는다 */
-  seatConnBadField: (field: string) => `${SEAT_CONN_FIELDS[field] ?? '연결 정보'}의 꼴이 올바르지 않습니다.`,
+  seatConnBadField: (field: string) => `${SEAT_CONN_FIELDS[field] ?? '연결 정보'}의 형식이 올바르지 않습니다.`,
   /** 업무 도구 공급자 · 확인 필요 이유(06-glossary `SeatProvider` · `SeatUnmatchedReason`, 리뷰 R-293) */
   seatProvider: { GOOGLE: 'Google Workspace', MICROSOFT: 'Microsoft 365' } as Record<'GOOGLE' | 'MICROSOFT', string>,
   seatReason: { NO_PERSON: '사람 없음', DUPLICATE: '이메일 중복' } as Record<'NO_PERSON' | 'DUPLICATE', string>,
@@ -351,7 +351,7 @@ export const ko = {
   seatReasonMissing: '변경 사유를 적으십시오.',
   /** 원장에 없는 앱(03-flows 47 · screens "원장에 없는 앱" · 리뷰 R-301) */
   unlistedApps: {
-    summary: (n: number) => `원장에 없는 앱 ${n}`,
+    summary: (n: number) => `등록되지 않은 앱 ${n}`,
     app: '앱', users: '사용자', firstSeen: '처음 보인 날', provider: '공급자',
     allUsers: '전체',
     providerLabel: { MICROSOFT: 'Microsoft' } as Record<string, string>,
@@ -361,7 +361,7 @@ export const ko = {
     hiddenMenu: (n: number) => `대상 아님 ${n}개 보기`,
     close: '닫기',
     dialogTitle: (name: string) => `소프트웨어로 등록 — ${name}`,
-    pickLabel: '원장의 소프트웨어',
+    pickLabel: '등록된 소프트웨어',
     similar: ' — 이름이 비슷함',
     newOne: '새로 등록',
     connect: '연결',

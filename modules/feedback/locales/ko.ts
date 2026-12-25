@@ -28,7 +28,7 @@ export const ko = {
   sent: (no: number) => `보냈습니다 — 의견 #${no}. 처리되면 알림함으로 알려 드립니다.`,
 
   inboxTitle: '의견함',
-  inboxHelp: '최고 관리자만 봅니다. 상태를 바꾸면 적은 사람의 알림함에 갑니다.',
+  inboxHelp: '최고 관리자만 봅니다. 상태를 변경하면 적은 사람의 알림함에 갑니다.',
   inboxAll: '전체',
   chipClosed: '닫힘',
   inboxFilterLabel: '상태 필터',
@@ -49,26 +49,26 @@ export const ko = {
   noScreen: '특정 화면 아님',
   noExpected: '적지 않음',
   statusLabel: '상태',
-  statusHelp: '접수(노랑 · 할 일) · 검토 중 · Git 작업 등록(파랑 · 진행 중) · 완료(초록) · 반려(회색 · 닫힘) — 바꾸면 적은 사람의 알림함에 갑니다.',
+  statusHelp: '접수(노랑 · 할 일) · 검토 중 · Git 작업 등록(파랑 · 진행 중) · 완료(초록) · 반려(회색 · 닫힘) — 변경하면 적은 사람의 알림함에 갑니다.',
   rejectReason: '반려 사유',
   rejectHelp: '적은 사람의 알림함에 이 사유가 갑니다. 200자까지.',
   changeSaved: '저장했습니다.',
   gitTitle: 'Git 작업',
   gitRegister: 'Git 작업으로 등록',
   gitHelp: '누르면 아래에 올라갈 내용을 먼저 보여 줍니다. 확인하면 GitHub 새 이슈 화면을 새 창으로 엽니다.',
-  gitNoRepo: 'GitHub 저장소 설정(FEEDBACK_REPO)이 owner/name 꼴이 아니어서 등록할 수 없습니다. 서버 설정 파일을 수정하거나 비워 기본 제보 저장소를 쓰십시오.',
+  gitNoRepo: 'GitHub 저장소 설정(FEEDBACK_REPO)이 owner/name 형식이 아니어서 등록할 수 없습니다. 서버 설정 파일을 수정하거나 비워 기본 제보 저장소를 쓰십시오.',
   gitOff: '이 설치본은 제보를 보내지 않게 꺼 두었습니다(FEEDBACK_REPO=off). 보내려면 서버 설정에서 off 를 지우십시오.',
   /** 보안 의견 — 비공개 취약점 신고(13-129 · 리뷰 R-55) */
   securityReport: '비공개 취약점 신고로 등록',
-  securityHelp: '제보 저장소의 비공개 신고 화면을 새 창으로 엽니다. 제목 · 본문은 미리 채우지 않습니다 — 신고 화면에 직접 적습니다. 사람 이름 · 이메일 · 자산번호 · 시리얼은 넣지 않습니다. 보안 의견은 공개 이슈로 올리지 않습니다.',
+  securityHelp: '제보 저장소의 비공개 신고 화면을 새 창으로 엽니다. 제목 · 본문은 미리 채우지 않습니다 — 신고 화면에 직접 적습니다. 사람 이름 · 이메일 · 자산번호 · 시리얼은 넣지 않습니다. 보안 의견은 공개 이슈로 등록하지 않습니다.',
   /** GitHub 로 넘어가기 전 안내 줄(13-146 · 13-154) — 갈 곳 · 로그인 · 계정 정보 · 올린 의견만 개발에 반영됨. 저장소는 설정값 그대로 */
   githubGuide: (repo: string) =>
-    `github.com 의 K-ITAM 제보 저장소(${repo})가 새 창으로 열립니다. GitHub 계정으로 로그인해야 올릴 수 있으며, K-ITAM 은 GitHub 계정 정보를 받지 않습니다. 제보 저장소에 올린 의견만 K-ITAM 개발에 반영됩니다.`,
+    `github.com 의 K-ITAM 제보 저장소(${repo})가 새 창으로 열립니다. GitHub 계정으로 로그인해야 등록할 수 있으며, K-ITAM 은 GitHub 계정 정보를 받지 않습니다. 제보 저장소에 등록한 의견만 K-ITAM 개발에 반영됩니다.`,
   /** 미리보기 격리 안내(13-130 ①) — 막지 않는다 */
   isolationNote: '명령 · SQL · 코드처럼 보이는 글은 격리됩니다 — 증상을 말로 적어 주십시오',
   /** 비슷한 묶음(13-131 ③) */
   bundlesTitle: '비슷한 묶음',
-  bundlesHelp: '같은 문제를 모으는 제보 저장소의 열린 묶음입니다. 선택하면 본문 끝에 "묶음: #번호" 가 붙어 그 묶음에 이어집니다.',
+  bundlesHelp: '같은 문제를 모으는 제보 저장소의 열린 묶음입니다. 선택하면 본문 끝에 "묶음: #번호" 가 붙어 그 묶음에 연결됩니다.',
   bundleNone: '묶음 없이 등록',
   bundleOpen: '열기',
   /** 묶음 현황(13-131 ② ⑤) — 고쳐졌으면 그 버전, 이 설치본이 그보다 낮으면 "업데이트하십시오" */
@@ -82,13 +82,13 @@ export const ko = {
   /** 붙을 라벨 — 주소에는 싣지 않고 제보 저장소의 작업이 붙인다(13-140) */
   previewLabels: '붙을 라벨(제보 저장소가 붙입니다)',
   hidden: (n: number) => (n > 0 ? `${n}곳을 마스킹했습니다.` : '마스킹한 곳이 없습니다.'),
-  previewHelp: '등록한 뒤에는 GitHub 에서만 수정할 수 있고, 수정 전 내용도 GitHub 수정 기록에 누구나 볼 수 있게 남습니다. 사람 이름 · 이메일 · 자산번호 · 시리얼은 넣지 않습니다. 확인할 때 서버가 한 번 더 찾아 가립니다.',
+  previewHelp: '등록한 뒤에는 GitHub 에서만 수정할 수 있고, 수정 전 내용도 GitHub 수정 기록에 누구나 볼 수 있게 남습니다. 사람 이름 · 이메일 · 자산번호 · 시리얼은 넣지 않습니다. 확인할 때 서버가 한 번 더 찾아 마스킹합니다.',
   confirmOpen: '확인하고 GitHub 열기',
   newWindow: '(새 창)',
   popupBlocked: 'GitHub 새 이슈 화면을 새 창으로 열었습니다. 열리지 않았으면 이 링크를 누르십시오 —',
   openIssue: 'GitHub 새 이슈 화면 열기',
   issueLabel: '이슈 주소',
-  issueHelp: 'GitHub 에 올린 이슈의 주소를 붙여 넣습니다 — https://github.com/<저장소>/issues/<번호>',
+  issueHelp: 'GitHub 에 등록한 이슈의 주소를 붙여 넣습니다 — https://github.com/<저장소>/issues/<번호>',
   issueSave: '이슈 주소 저장',
 
   kind: { BUG: '버그', DEFECT: '결함', FEATURE: '기능 요청', SECURITY: '보안' } satisfies Record<FeedbackKind, string>,

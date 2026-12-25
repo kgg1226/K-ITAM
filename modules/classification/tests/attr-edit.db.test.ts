@@ -95,7 +95,7 @@ describe('고치기 — 막는 것과 이력', () => {
     const t = await tree()
     const gone = await asset('DEV-2026-0001', t.dev.id, { usage: '개발' }, true)
     await expect(update(t.usage.id, { type: 'text' })).rejects.toThrow(
-      new Invalid('값이 있는 자산이 1대(폐기 1대 포함) 있어 타입을 바꿀 수 없습니다.'),
+      new Invalid('값이 있는 자산이 1대(폐기 1대 포함) 있어 타입을 변경할 수 없습니다.'),
     )
 
     await prisma.asset.update({ where: { id: gone.id }, data: { attrs: {} } })

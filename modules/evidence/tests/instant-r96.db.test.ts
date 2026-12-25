@@ -84,7 +84,7 @@ describe('자산 목록의 거르기로 내보내기(03-decisions 13-183)', () =
     expect(r.summary.selected).toBeNull()
     const log = await lastRecord()
     expect((log!.after as { assetQuery: unknown }).assetQuery).toEqual({ status: ['IN_STOCK'] })
-    expect(log!.label).toContain('자산 목록 — 거른 조건 55대')
+    expect(log!.label).toContain('자산 목록 — 필터 조건 55대')
   })
 
   it('내보내기 화면의 줄 — 같은 함수로 다시 거른 말과 건수. 필터 버튼 줄 앞에 "운영 상태"', async () => {

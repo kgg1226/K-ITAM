@@ -64,7 +64,7 @@ test('시트 토글은 집계를 바꾸고 관리자 토글은 바꾸지 않는�
   }
   const wasAdmin = (await row().locator('.accounts__who .tag', { hasText: '관리자' }).count()) > 0
   await toggleAdmin()
-  expect(await seatOf(), '관리자 토글은 시트를 바꾸지 않는다').toBe(afterOff)
+  expect(await seatOf(), '관리자 토글은 시트를 변경하지 않는다').toBe(afterOff)
 
   // 원래대로 되돌린다.
   await page.goto(detail)

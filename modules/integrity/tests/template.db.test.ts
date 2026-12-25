@@ -32,7 +32,7 @@ async function tree() {
   return { hw, nb, dev, mon }
 }
 
-describe('예시 파일 받기', () => {
+describe('예시 파일 다운로드', () => {
   it('분류 둘을 고르면 두 분류의 속성 열이 겹치지 않고 한 번씩 들어간다 — 물려받은 속성 포함', async () => {
     const { dev, mon } = await tree()
     const file = await getImportTemplate(admin, [dev.id, mon.id])

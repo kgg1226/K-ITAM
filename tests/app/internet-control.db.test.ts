@@ -85,7 +85,7 @@ const rowOf = async (c: Ctx = su) => (await listPeriodicChecks(c, NOW)).rows.fin
 const noTargetOf = async (c: Ctx = su) => (await listPeriodicChecks(c, NOW)).noTarget.find((r) => r.task === 'INTERNET_CONTROL_REVIEW')
 const page = (c: Ctx, mark?: 'internet') => listAssetPage(c, { ...(mark ? { mark } : {}) })
 
-describe('가림 없는 내보내기 권한자', () => {
+describe('마스킹 없는 내보내기 권한자', () => {
   it('export 수정 그룹 · 최고 관리자 계정에 이어진 재직자만 — 조회 단계 · 로그인 막힘은 빠진다', async () => {
     const { exporter } = await seed()
     expect(await listUnmaskedExporterPersonIds(prisma)).toEqual([exporter.id])

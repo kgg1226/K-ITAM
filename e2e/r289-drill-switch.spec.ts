@@ -7,7 +7,7 @@ import { uniqueTag, watchErrors } from './helpers'
  * 리뷰 R-289 두 번째 PR — 판정 대기 행 ⋯ 의 훈련 ↔ 실제 변경(03-flows 8 "훈련 ↔ 실제 변경의 처리", 03-decisions 13-368 ⑤).
  * - 자산 없는 훈련 행: ⋯ "실제 사고로 변경" 흐림 + title
  * - 자산 있는 훈련 행: ⋯ "실제 사고로 변경" → 사유(선택) 창 → 실제 행(분실 의심) · 변경 이력 "실제 사고로 변경"
- * - 그 실제 행: ⋯ "훈련으로 변경" → 사유 필수 창 → 다시 훈련 행 · 자산 상태 되돌림 · 변경 이력 "훈련으로 변경"
+ * - 그 실제 행: ⋯ "훈련으로 변경" → 사유 필수 창 → 다시 훈련 행 · 자산 상태 복원 · 변경 이력 "훈련으로 변경"
  * 거절 조건 · 알림 · 올해 건수는 DB 시험 `tests/app/incident-drill.db.test.ts` 가 본다. 기능은 저장 api 로 켜고 끝에서 끈다.
  * 이 시험이 만든 훈련 기록은 끝에서 지운다(시험 DB 전용). 이름은 지어낸 값. 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r289/).
  */
@@ -71,7 +71,7 @@ test('판정 대기 행 ⋯ — 훈련 → 실제 · 실제 → 훈련 (R-289)',
   await bare.getByRole('button', { name: '더 보기' }).click()
   const bareItem = bare.getByRole('button', { name: '실제 사고로 변경' })
   await expect(bareItem).toBeDisabled()
-  await expect(bareItem).toHaveAttribute('title', '자산을 고른 신고만 실제 사고로 바꿀 수 있습니다')
+  await expect(bareItem).toHaveAttribute('title', '자산을 선택한 신고만 실제 사고로 변경할 수 있습니다')
   await page.keyboard.press('Escape')
 
   // ② 자산 있는 훈련 행 → 실제 사고(사유 선택)
@@ -131,7 +131,7 @@ test('판정 대기 행 ⋯ — 훈련 → 실제 · 실제 → 훈련 (R-289)',
   // ④ 변경 이력 두 줄
   await page.goto('/ko/settings/changes')
   await expect(page.locator('main')).toContainText('실제 사고로 변경')
-  await expect(page.locator('main')).toContainText(`유출 의심 · ${assetNo} · 자산 상태 되돌림`)
+  await expect(page.locator('main')).toContainText(`유출 의심 · ${assetNo} · 자산 상태 복원`)
 
   const e = db()
   try {

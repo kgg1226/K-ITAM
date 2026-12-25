@@ -56,7 +56,7 @@ const all = (m: CloudMapData) => new Map([...m.servers, ...m.lbs, ...m.dbs].map(
 describe('클라우드 구성도 배치(README v1.0)', () => {
   const map = bigMap()
   const ledger = all(map)
-  ledger.delete(I(32)) // 업무 2 — 원장 없음
+  ledger.delete(I(32)) // 업무 2 — 미등록
   const lay = layoutCloudMap({ map, ledger, exposed: new Set([I(32), I(50)]), width: 1280 - 232 - 48 })
 
   it('머리 줄 건수와 상자 속 자원 수는 묶기 전과 같다(13-350 ④ 가)', () => {
@@ -80,7 +80,7 @@ describe('클라우드 구성도 배치(README v1.0)', () => {
     const web = g.find((b) => b.ids.includes(I(11)))!
     expect(web.ids).toEqual([I(11), I(12), I(13)])
     expect(web.name).toBe('웹 서버 01~03')
-    expect(lay.boxes.find((b) => b.ids.includes(I(32)))!.ids).toEqual([I(32)]) // 원장 없음
+    expect(lay.boxes.find((b) => b.ids.includes(I(32)))!.ids).toEqual([I(32)]) // 미등록
     expect(lay.boxes.find((b) => b.ids.includes(I(32)))!.missing).toBe(true)
     expect(lay.boxes.find((b) => b.ids.includes(I(50)))!.ids).toEqual([I(50)]) // 외부 공개
   })

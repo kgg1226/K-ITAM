@@ -63,7 +63,7 @@ function readCsv(text: string): { header: Header; rows: RowValues[] } {
     throw e
   }
   if (table.length < 2) throw new Invalid('머리글과 데이터가 한 줄 이상 있어야 합니다.')
-  if (table.length - 1 > MAX_ROWS) throw new Invalid('2,000행까지 받습니다. 파일을 나눠 올리십시오.')
+  if (table.length - 1 > MAX_ROWS) throw new Invalid('2,000행까지 받습니다. 파일을 나눠 업로드하십시오.')
   const header = readHeader(table[0]!)
   if ('error' in header) throw new Invalid(header.error)
   return { header, rows: table.slice(1).map((cells) => readRow(header, cells)) }
@@ -71,7 +71,7 @@ function readCsv(text: string): { header: Header; rows: RowValues[] } {
 
 async function loadCsv(fileKey: string | null) {
   const bytes = fileKey ? await fileStore().get(fileKey) : null
-  if (!bytes) throw new Conflict('원본이 보관 기간(1개월)이 지나 지워졌습니다. 다시 올리십시오.')
+  if (!bytes) throw new Conflict('원본이 보관 기간(1개월)이 지나 지워졌습니다. 다시 업로드하십시오.')
   return readCsv(decode(bytes))
 }
 
@@ -153,7 +153,7 @@ async function planRows(ctx: Ctx, all: RowValues[]): Promise<{ planned: Planned[
     if (v.classCode) {
       if (!classes.has(v.classCode)) classes.set(v.classCode, await findLeafClassByCode(ctx, v.classCode))
       const c = classes.get(v.classCode)
-      if (!c) errors.push(`분류 코드 "${v.classCode}" 가 없거나 말단 분류가 아닙니다.`)
+      if (!c) errors.push(`분류 코드 "${v.classCode}" 가 없거나 최하위 분류가 아닙니다.`)
       else { classId = c.id; codeOfClass.set(c.id, c.code) }
     }
     let holderId: string | undefined
@@ -270,7 +270,7 @@ function toBatchDto(ctx: Ctx, b: {
 /** 원본을 저장하고 묶음을 READY 로 만든다. 아직 자산은 바뀌지 않는다. */
 export async function createImport(ctx: Ctx, input: { filename: string; bytes: Uint8Array }): Promise<{ id: string }> {
   requireImport(ctx)
-  if (input.bytes.byteLength > MAX_BYTES) throw new Invalid('1MB 까지 받습니다. 파일을 나눠 올리십시오.')
+  if (input.bytes.byteLength > MAX_BYTES) throw new Invalid('1MB 까지 받습니다. 파일을 나눠 업로드하십시오.')
   const { rows } = readCsv(decode(input.bytes))
   const filename = input.filename.slice(0, 200) || 'import.csv'
   const id = crypto.randomUUID()
@@ -376,7 +376,7 @@ export async function applyImport(ctx: Ctx, input: { batchId: string; version: n
         conflictCount: counts.conflict, errorCount: counts.error,
       },
     })
-    if (done.count === 0) throw new Conflict('그 사이 이 가져오기가 바뀌었습니다. 화면을 새로고침하십시오.')
+    if (done.count === 0) throw new Conflict('그 사이 이 가져오기가 변경되었습니다. 화면을 새로고침하십시오.')
     const after = await tx.importBatch.findUniqueOrThrow({ where: { id: b.id } })
     await writeChangeLog(tx, ctx, {
       entity: 'import_batch', entityId: b.id, type: 'IMPORT_APPLY',
@@ -396,7 +396,7 @@ export async function discardImport(ctx: Ctx, input: { batchId: string; version:
       where: { id: before.id, status: 'READY', version: input.version },
       data: { status: 'DISCARDED', version: { increment: 1 } },
     })
-    if (r.count === 0) throw new Conflict('그 사이 이 가져오기가 바뀌었습니다. 화면을 새로고침하십시오.')
+    if (r.count === 0) throw new Conflict('그 사이 이 가져오기가 변경되었습니다. 화면을 새로고침하십시오.')
     await writeChangeLog(tx, ctx, {
       entity: 'import_batch', entityId: before.id, type: 'IMPORT_DISCARD',
       label: before.filename, action: 'UPDATE', before, after: { ...before, status: 'DISCARDED' },
@@ -444,7 +444,7 @@ export async function revertImport(ctx: Ctx, input: { batchId: string; version: 
       where: { id: before.id, status: 'APPLIED', version: input.version },
       data: { status: 'REVERTED', revertedBy: ctx.userId, revertedAt: now, version: { increment: 1 } },
     })
-    if (r.count === 0) throw new Conflict('그 사이 이 가져오기가 바뀌었습니다. 화면을 새로고침하십시오.')
+    if (r.count === 0) throw new Conflict('그 사이 이 가져오기가 변경되었습니다. 화면을 새로고침하십시오.')
     const plan = await revertImported(tx, { batchId: before.id, actorId: ctx.userId, now })
     const after = await tx.importBatch.findUniqueOrThrow({ where: { id: before.id } })
     await writeChangeLog(tx, ctx, {
@@ -532,7 +532,7 @@ async function templateOf(ctx: Ctx, classIds: string[], strict: boolean): Promis
   if (strict && ids.length === 0) throw new Invalid('가져올 분류를 하나 이상 선택하십시오.')
   if (ids.length > MAX_TEMPLATE_CLASSES) throw new Invalid(`분류는 ${MAX_TEMPLATE_CLASSES}개까지 선택할 수 있습니다.`)
   const unknown = ids.filter((id) => !byId.has(id))
-  if (strict && unknown.length > 0) throw new Invalid('말단 분류만 선택할 수 있습니다. 목록에서 다시 선택하십시오.')
+  if (strict && unknown.length > 0) throw new Invalid('최하위 분류만 선택할 수 있습니다. 목록에서 다시 선택하십시오.')
   const picked = ids.filter((id) => byId.has(id)).map((id) => byId.get(id)!)
 
   const base = { choices: paths.map(choiceOf), selected: picked.map(choiceOf), common: Object.keys(COLUMNS) }

@@ -344,7 +344,7 @@ export async function saveUserPermissions(ctx: Ctx, input: SaveUserInput): Promi
       changed = (await saveGrantsTx(tx, ctx, u.id, groupIds, input.levels, reason)) || changed
       changed = (await saveIpRestrictTx(tx, ctx, u.id, input.ipRestricted, reason, input.confirmIpOutside === true)) || changed
     }
-    if (!changed) throw new Invalid('바뀐 것이 없습니다.')
+    if (!changed) throw new Invalid('변경된 것이 없습니다.')
     return raisedUsers(before, await permSnapshots(tx, [u.id]))
   })
   // 커밋 뒤 — 알림이 실패해도 저장은 되돌아가지 않는다
@@ -381,7 +381,7 @@ async function saveGrantsTx(
   if (overMax.length) throw new Invalid(`선택할 수 없는 단계입니다 — ${overMax.map((a) => AREA_LABEL[a]).join(', ')}.`)
   if (lowered.length) {
     throw new Invalid(
-      `그룹에서 받은 권한은 개인별로 낮출 수 없습니다 — ${lowered.map((a) => AREA_LABEL[a]).join(', ')}. 낮추려면 그룹을 바꾸십시오.`,
+      `그룹에서 받은 권한은 개인별로 낮출 수 없습니다 — ${lowered.map((a) => AREA_LABEL[a]).join(', ')}. 낮추려면 그룹을 변경하십시오.`,
     )
   }
   const before = await tx.userPermGrant.findMany({ where: { userId }, select: { area: true, level: true } })
@@ -545,7 +545,7 @@ export async function grantAccount(
       // 행세하게 된다(이메일을 바꾼 뒤 다른 임직원이 그 주소를 받은 경우). 이어진 사람이 지워졌으면 잇는다(리뷰 408 · 13-367 ①)
       if (existing.personId && existing.personId !== p.id
         && await tx.person.findUnique({ where: { id: existing.personId }, select: { id: true } })) {
-        throw new Conflict('이 이메일의 로그인 계정은 다른 임직원에 이어져 있습니다.')
+        throw new Conflict('이 이메일의 로그인 계정은 다른 임직원에 연결되어 있습니다.')
       }
       if (existing.personId !== p.id) await tx.user.update({ where: { id: existing.id }, data: { personId: p.id } })
       return { userId: existing.id, tempPassword: null, companyLogin }
@@ -576,7 +576,7 @@ export async function grantAccount(
  */
 export async function reissuePassword(ctx: Ctx, input: { userId: string }): Promise<{ tempPassword: string }> {
   requireAdmin(ctx)
-  if (input.userId === ctx.userId) throw new Invalid('자기 계정은 "비밀번호 변경" 에서 바꾸십시오.')
+  if (input.userId === ctx.userId) throw new Invalid('자기 계정은 "비밀번호 변경" 에서 변경하십시오.')
   const password = tempPassword()
   const companyLogin = isCompanyLoginOn()
   const hash = await hashPassword(password)
@@ -775,7 +775,7 @@ export async function saveGroup(ctx: Ctx, input: SaveGroupInput): Promise<{ id: 
         data: { kind: 'GROUP_MEMBER', targetGroupId: id, reason, changedBy: ctx.userId, before: { members: had }, after: { members: want } },
       })
     } else if (!configChanged) {
-      throw new Invalid('바뀐 것이 없습니다.')
+      throw new Invalid('변경된 것이 없습니다.')
     }
     return { id: id!, raised: raisedUsers(snapBefore, await permSnapshots(tx, watched)) }
   })

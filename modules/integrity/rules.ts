@@ -62,11 +62,11 @@ export function columnOf(field: string): string {
 export const IGNORED_COLUMNS: Record<string, string> = {
   '사고 상태': '분실은 사용자 재확인과 관리자 판정을 거친다',
   '실사 미확인': '실사 회차의 결과다',
-  'CIA 점수': '할당과 직무의 CIA 점수 변경으로만 바뀐다',
-  기밀성: '할당과 직무의 CIA 점수 변경으로만 바뀐다',
-  무결성: '할당과 직무의 CIA 점수 변경으로만 바뀐다',
-  가용성: '할당과 직무의 CIA 점수 변경으로만 바뀐다',
-  '관리 책임자': '지정 요청과 받는 사람의 이관 확인을 거친다 — 자산 상세의 "관리 책임자 · 변경" 에서 바꾼다',
+  'CIA 점수': '할당과 직무의 CIA 점수 변경으로만 변경된다',
+  기밀성: '할당과 직무의 CIA 점수 변경으로만 변경된다',
+  무결성: '할당과 직무의 CIA 점수 변경으로만 변경된다',
+  가용성: '할당과 직무의 CIA 점수 변경으로만 변경된다',
+  '관리 책임자': '지정 요청과 받는 사람의 이관 확인을 거친다 — 자산 상세의 "관리 책임자 · 변경" 에서 변경한다',
   구매가: '비용 · 계약의 쓰기다 — 자산 상세의 "구매 정보" 에서 비용 권한으로 수정한다',
   취득일: '비용 · 계약의 쓰기다 — 자산 상세의 "구매 정보" 에서 비용 권한으로 수정한다',
   // 취득일의 예전 머리(2026-11-25 ⑩) — 같은 칸으로 알아보고 알린다
@@ -323,7 +323,7 @@ export function planTransition(
   const sameHolder = !want.holderId || want.holderId === cur.holderId
   // 이미 폐기한 자산 — 상태 칸이 비었거나 "폐기" 그대로면 바뀜 없음, 다른 상태면 오류(리뷰 51 둘째 판)
   if (cur.opStatus === 'DISPOSED') {
-    return to === undefined || to === 'DISPOSED' ? { kind: 'NONE' } : { kind: 'ERROR', message: '폐기된 자산은 상태를 바꿀 수 없습니다.' }
+    return to === undefined || to === 'DISPOSED' ? { kind: 'NONE' } : { kind: 'ERROR', message: '폐기된 자산은 상태를 변경할 수 없습니다.' }
   }
   // 폐기하지 않은 자산 · 새 자산을 폐기로 보내는 행은 오류다 — 폐기는 자산 상세에서 한 대씩(13-10 · R35-1 (가))
   if (to === 'DISPOSED') return { kind: 'ERROR', message: DISPOSE_NOT_IMPORTED }
@@ -343,7 +343,7 @@ export function planTransition(
     case 'IN_STOCK>IN_USE':
       return want.holderId
         ? { kind: 'ACTION', action: 'ASSIGN', holderId: want.holderId }
-        : { kind: 'ERROR', message: '사용 중으로 바꾸려면 사용자(이메일)를 함께 적으십시오.' }
+        : { kind: 'ERROR', message: '사용 중으로 변경하려면 사용자(이메일)를 함께 적으십시오.' }
     case 'IN_USE>WIPE_REQUIRED':
       return { kind: 'ACTION', action: 'RETURN' }
     case 'WIPE_REQUIRED>IN_STOCK':
@@ -356,7 +356,7 @@ export function planTransition(
       return { kind: 'ACTION', action: 'REPAIR_OUT', repairTo: 'WIPE_REQUIRED' }
     default:
       if (to === 'REPAIR') return { kind: 'ACTION', action: 'REPAIR_IN' }
-      return { kind: 'ERROR', message: `${label(cur.opStatus)} 에서 ${label(to)} 로는 바꿀 수 없습니다.` }
+      return { kind: 'ERROR', message: `${label(cur.opStatus)} 에서 ${label(to)} 로는 변경할 수 없습니다.` }
   }
 }
 

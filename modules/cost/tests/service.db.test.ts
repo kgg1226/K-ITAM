@@ -758,7 +758,7 @@ describe('플랜만 덮는 계약 — contract_target.planId (03-flows 13 "플�
   it('대상을 고치면 플랜도 바뀐다 — 플랜을 비우면 소프트웨어 전체', async () => {
     const { sw, full } = await swWithPlans()
     const { id } = await createContract(admin, {
-      ...base, name: '바뀌는 계약', renewDate: null, softwareIds: [sw.id], planBySoftware: { [sw.id]: full.id },
+      ...base, name: '변경되는 계약', renewDate: null, softwareIds: [sw.id], planBySoftware: { [sw.id]: full.id },
     })
     const c = await getContract(admin, id)
     await updateContract(admin, { id, version: c.version, softwareIds: [sw.id], planBySoftware: {} })
