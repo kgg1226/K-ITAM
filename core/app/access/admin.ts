@@ -541,6 +541,12 @@ export async function grantAccount(
     const email = p.email.trim().toLowerCase()
     const existing = await tx.user.findFirst({ where: { email: { equals: email, mode: 'insensitive' } }, select: { id: true, personId: true } })
     if (existing) {
+      // 그 계정이 이미 **다른 임직원**에 이어져 있으면 옮기지 않는다 — 옮기면 그 계정의 비밀번호 · 권한 그룹을 쓰는 사람이 이 임직원으로
+      // 행세하게 된다(이메일을 바꾼 뒤 다른 임직원이 그 주소를 받은 경우). 이어진 사람이 지워졌으면 잇는다(리뷰 408 · 13-367 ①)
+      if (existing.personId && existing.personId !== p.id
+        && await tx.person.findUnique({ where: { id: existing.personId }, select: { id: true } })) {
+        throw new Conflict('이 이메일의 로그인 계정은 다른 임직원에 이어져 있습니다.')
+      }
       if (existing.personId !== p.id) await tx.user.update({ where: { id: existing.id }, data: { personId: p.id } })
       return { userId: existing.id, tempPassword: null, companyLogin }
     }
