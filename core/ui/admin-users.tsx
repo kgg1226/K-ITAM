@@ -4,11 +4,12 @@ import { useMemo, useState } from 'react'
 import { UserDeviceMenu } from './device-admin'
 import { useRouter } from 'next/navigation'
 import { AREAS, MAX_LEVEL, NO_PERMS, type Area, type Level, type Perms } from '@/core/domain/auth/ctx'
-import type { GrantCandidateDto, UserPermDto } from '@/core/app/access/admin'
+import type { UserPermDto } from '@/core/app/access/admin'
 import type { ManagedItem } from '@/core/slots'
 import { AREA_HELP, AREA_LABEL, AREA_SECTIONS, adminText as t } from '@/core/locales/ko'
 import { LevelSeg } from './level-seg'
 import { personSubText } from '@/core/domain/person-sub'
+import { PersonPick, type PickPerson } from './person-pick'
 
 async function send(url: string, method: string, body: unknown): Promise<{ ok: true; json: unknown } | { ok: false; message: string }> {
   const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
@@ -39,16 +40,19 @@ function TempPassword({ value, onClose }: { value: string | null; onClose: () =>
   )
 }
 
-/** 권한 부여 — 임직원을 고르면 로그인 계정을 찾거나 만든다(03-flows 22). */
-export function GrantAccount({ locale, candidates, companyLogin = false }: {
+/**
+ * 권한 부여 — 임직원을 고르면 로그인 계정을 찾거나 만든다(03-flows 22). 임직원 칸은 검색형 한 사람 칸(13-362) — 이 칸만 후보 둘째 줄에
+ * "조직 · 이메일" 이 보이고 이메일로도 찾으며, 이미 계정이 있는 사람은 "계정 있음" 태그로 선택할 수 없다(13-367 ①).
+ */
+export function GrantAccount({ locale, companyLogin = false }: {
   locale: string
-  candidates: GrantCandidateDto[]
   /** 회사 계정이 켜진 설치처 — 비밀번호 없이 계정만 만들고 바로 권한 편집으로 간다(13-282 ③) */
   companyLogin?: boolean
 }) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
-  const [personId, setPersonId] = useState('')
+  const [person, setPerson] = useState<PickPerson | null>(null)
+  const personId = person?.id ?? ''
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [made, setMade] = useState<{ userId: string; tempPassword: string | null } | null>(null)
@@ -64,7 +68,7 @@ export function GrantAccount({ locale, candidates, companyLogin = false }: {
     // 회사 계정 — 전달할 비밀번호가 없다. 권한 그룹을 미리 배정하도록 그 사람의 편집으로 바로 간다
     if (made.companyLogin) {
       setOpen(false)
-      setPersonId('')
+      setPerson(null)
       router.push(`/${locale}/admin/users?user=${encodeURIComponent(made.userId)}`)
       return
     }
@@ -75,7 +79,7 @@ export function GrantAccount({ locale, candidates, companyLogin = false }: {
     const id = made?.userId
     setMade(null)
     setOpen(false)
-    setPersonId('')
+    setPerson(null)
     if (id) router.push(`/${locale}/admin/users?user=${encodeURIComponent(id)}`)
   }
 
@@ -90,17 +94,13 @@ export function GrantAccount({ locale, candidates, companyLogin = false }: {
             <form onSubmit={grant}>
               <h2>{t.grantTitle}</h2>
               <p className="form-help">{companyLogin ? t.grantHelpCompany : t.grantHelp}</p>
-              <label className="admin__field">
-                <span>{t.grantPick}</span>
-                <select value={personId} onChange={(e) => setPersonId(e.target.value)} required>
-                  <option value="">{t.grantPickNone}</option>
-                  {candidates.map((c) => (
-                    <option key={c.personId} value={c.personId}>
-                      {c.name} · {c.email}{c.org ? ` · ${c.org}` : ''}{c.hasAccount ? ` (${t.grantHasAccount})` : ''}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <div className="admin__field">
+                <label htmlFor="grant-person">{t.grantPick}</label>
+                <PersonPick
+                  id="grant-person" source="/api/admin/accounts?pick=grant" label={t.grantPick}
+                  value={person} onChange={setPerson} blockedTag={t.grantHasAccount} searchLabel={t.grantSearch}
+                />
+              </div>
               {error && <p className="field-error" role="alert">{error}</p>}
               <div className="admin__actions">
                 <button type="button" className="btn" onClick={() => setOpen(false)}>{t.cancel}</button>

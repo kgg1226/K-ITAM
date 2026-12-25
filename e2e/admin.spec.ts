@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { ensurePeople, uniqueTag } from './helpers'
+import { ensurePeople, pickPerson, uniqueTag } from './helpers'
 import { tabsOf } from '@/core/slots'
 import { asSuper } from '@/tests/ctx'
 
@@ -48,17 +48,31 @@ test('권한 그룹을 만들고, 권한 부여로 계정을 만들어 그 그�
   await expect(page.locator('.admin__person.on')).toContainText(group)
   await expect(page.locator('.admin__person.on')).toContainText('조회 전용')
 
-  // ── 권한 부여: 계정이 없는 임직원이면 임시 비밀번호가 한 번 보인다(이미 있으면 잇기만 한다) ──
+  // ── 권한 부여: 계정이 없는 임직원이면 임시 비밀번호가 한 번 보인다. 칸은 검색형 — 이 칸만 이메일로도 찾는다(13-367 ①) ──
+  const pr = await page.request.post('/api/directory/people', { data: { email: `e2e-grant-${tag}@example.com`, name: '점검 대상 1', orgId: null, jobRoleId: null } })
+  expect(pr.status()).toBe(201)
+  const fresh = (await pr.json()) as { id: string }
   await page.goto('/ko/admin/users')
   await page.click('button:has-text("권한 부여")')
-  const pick = page.locator('.admin__grant select')
-  const value = await pick.locator('option', { hasText: 'e2e-person-1@example.com' }).getAttribute('value')
-  await pick.selectOption(value!)
+  await pickPerson(page.locator('.admin__grant'), page.locator('#grant-person'), `e2e-grant-${tag}@`, fresh.id)
   await page.click('.admin__grant button:has-text("계정 확인 · 만들기")')
   await expect(page.locator('.admin__temp')).toBeVisible()
   await page.click('.admin__temp button:has-text("닫기")')
   await page.waitForURL(/\/ko\/admin\/users\?user=/)
   await expect(page.locator('.admin__name')).toContainText('점검 대상 1')
+  const userUrl = page.url()
+
+  // 이미 계정이 있는 사람은 후보에 "계정 있음" 태그로 남고 선택할 수 없다(13-367 ①)
+  await page.click('button:has-text("권한 부여")')
+  await page.locator('#grant-person').click()
+  await page.locator('.admin__grant input.pick__search').fill(`e2e-grant-${tag}@`)
+  const taken = page.locator(`.admin__grant [role="option"][data-id="${fresh.id}"]`)
+  await expect(taken).toHaveAttribute('aria-disabled', 'true')
+  await expect(taken.locator('.tag')).toHaveText('계정 있음')
+  await expect(taken.locator('.pick__sub')).toHaveText(`e2e-grant-${tag}@example.com`)
+  await taken.dispatchEvent('click')
+  await expect(page.locator('#grant-person')).toHaveAccessibleName(/^임직원:\s*$/)
+  await page.goto(userUrl)
 
   // ── 그 사람을 그룹에 넣고 사유와 함께 저장 ──
   await page.locator('.admin__who select.admin__add').selectOption({ label: group })
@@ -80,7 +94,7 @@ test('권한 그룹을 만들고, 권한 부여로 계정을 만들어 그 그�
   expect(res.status()).toBe(200)
   expect(res.headers()['content-disposition']).toContain('attachment')
   const csv = await res.text()
-  expect(csv).toContain('e2e-person-1@example.com')
+  expect(csv).toContain(`e2e-grant-${tag}@example.com`)
   expect(csv).toContain(`그룹: ${group}`)
 })
 

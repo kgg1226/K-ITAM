@@ -162,6 +162,24 @@ describe('권한 부여 — 로그인 계정 만들기와 임시 비밀번호(03
     expect((await prisma.user.findUniqueOrThrow({ where: { id: A } })).personId).toBe(p.id)
   })
 
+  it('같은 이메일의 계정이 다른 임직원에 이어져 있으면 옮기지 않는다(리뷰 408) — 이어진 사람이 지워졌으면 잇는다', async () => {
+    const owner = await person(`${tag}-owner@example.com`)
+    await user(id('moved'), 'USER', owner.id)
+    // 계정 이메일과 같은 주소를 받은 다른 임직원
+    await prisma.user.update({ where: { id: id('moved') }, data: { email: `${tag}-reused@example.com` } })
+    const other = await person(`${tag}-reused@example.com`)
+    await expect(grantAccount(su, { personId: other.id })).rejects.toThrow(Conflict)
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: id('moved') } })).personId).toBe(owner.id)
+    await prisma.person.delete({ where: { id: owner.id } })
+    expect((await grantAccount(su, { personId: other.id })).userId).toBe(id('moved'))
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: id('moved') } })).personId).toBe(other.id)
+  })
+
+  it('최고 관리자가 아니면 권한 부여를 못 한다(화면 · api 가 있다는 것도 드러내지 않음 — 404)', async () => {
+    const p = await person(`${tag}-deny@example.com`)
+    await expect(grantAccount(asCtx(id('dir'), { directory: 3, asset: 3 }), { personId: p.id })).rejects.toThrow(NotFound)
+  })
+
   it('임시 비밀번호 다시 발급 — 세션을 끊고 다음 로그인 때 바꾸게 한다', async () => {
     await prisma.session.create({ data: { id: id('s1'), token: id('t1'), userId: A, expiresAt: new Date(Date.now() + 3_600_000) } })
     const { tempPassword } = await reissuePassword(su, { userId: A })

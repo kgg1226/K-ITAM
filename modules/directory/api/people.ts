@@ -36,7 +36,12 @@ export const GET = handler(async (req: Request) => {
 
   // ?pick=<범위>&q=<검색어> 는 검색형 사람 선택의 후보 최대 20명(03-decisions 13-362 · 리뷰 R-280)
   const pick = p.get('pick')
-  if (pick) return Response.json(await listPeopleToPick(ctx, z.enum(PICK_SCOPES).parse(pick), z.string().max(60).nullable().parse(p.get('q'))))
+  // 조직장 칸(`orgHead`)은 &org=<조직 id> 로 그 조직을 정한다(13-367 ③)
+  if (pick) {
+    const org = p.get('org')
+    return Response.json(await listPeopleToPick(ctx, z.enum(PICK_SCOPES).parse(pick), z.string().max(60).nullable().parse(p.get('q')),
+      { orgId: org ? Id.parse(org) : undefined }))
+  }
 
   const status = p.get('status')
   return Response.json(
