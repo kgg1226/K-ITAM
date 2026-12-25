@@ -733,7 +733,7 @@ id, product, release, **edition**, label, eolDate, policyLink?, fetchedAt
 
 id, model, maxOs, updatedBy, updatedAt
 
-담당자가 신규 OS 발표 시 수동 갱신. 자동화할 공개 API 가 없다. **등록·수정 화면을 함께 만든다** — 수동 갱신 테이블에 등록 경로를 빼면 데이터가 들어갈 길이 없다(07-pitfalls 38).
+담당자가 신규 OS 발표 시 수동 갱신. Windows 는 PC 관리 프로그램의 기기 값(`endpoint_status.upgradeEligibility`, 2026-12-26 03-decisions 13-366 ⑦ · 리뷰 R-302)이 앞서고, 기기 값이 없는 기기 · macOS 는 담당자가 적는다. **등록·수정 화면을 함께 만든다** — 수동 갱신 테이블에 등록 경로를 빼면 데이터가 들어갈 길이 없다(07-pitfalls 38).
 
 ### eol_review — 교체 판정 확인 · ISMS-P 2.10.8 · 2.11.2
 
@@ -1201,8 +1201,11 @@ lifecycle 의 표. 속성 `install_location` 의 값(위치 이름)을 고르는
 | compliant? | 관리 프로그램의 준수 판정. Jamf Pro 처럼 판정이 없으면 비움 |
 | lastSeenAt? | 기기가 관리 프로그램에 마지막으로 보고한 시각. 90일 지나면 화면이 "확인 90일 지남" |
 | collectedAt | K-ITAM 이 이 값을 받은 시각 |
+| upgradeEligibility? | 상위 판 업그레이드 가능 여부(2026-12-26, 13-366 ① · 리뷰 R-302). Intune 의 `upgradeEligibility` 그대로 `capable` · `notCapable` · `unknown` · `upgraded`. 받지 못했거나 그 기기 값이 없으면(Jamf Pro · 엔드포인트 분석 미수집) 비움 |
+| upgradeFailed | 업그레이드 불가 항목 — Intune 의 `…CheckFailed` 가운데 참인 것의 이름(`ramCheckFailed` 등) 목록. 없으면 빈 목록 |
+| upgradeAt? | 업그레이드 가능 여부를 받은 시각 — 화면 출처 title "PC 관리 프로그램 · yyyy/mm/dd" 의 날짜 |
 
-일련번호(`asset.serial`)로 짝을 맞춘다. 매일 수집이 덮어쓴다 — 지난 값은 남기지 않고, OS · 암호화가 바뀌면 자산 이력(`asset_event` `ENDPOINT_SYNC`, `source = system`)에 이전 → 새를 남긴다. `core` 의 표다 — 자산과 같은 자리.
+일련번호(`asset.serial`)로 짝을 맞춘다. 업그레이드 세 칸은 같은 수집이 `metricDevices`(엔드포인트 분석 — 13-366 ①)에서 받아 덮어쓴다. 그 요청만 실패한 날은 세 칸을 그대로 둔다(판정 그대로). 매일 수집이 덮어쓴다 — 지난 값은 남기지 않고, OS · 암호화가 바뀌면 자산 이력(`asset_event` `ENDPOINT_SYNC`, `source = system`)에 이전 → 새를 남긴다. `core` 의 표다 — 자산과 같은 자리.
 
 ### domain_check — 도메인 · 인증서 자동 확인 상태 (2026-12-20, 03-decisions 13-283 · 리뷰 R-237)
 

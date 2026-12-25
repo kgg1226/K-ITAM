@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { decide, parseMaxOs, pickEol } from './rules'
+import { decide, parseMaxOs, pickEol, reasonLine, upgradeReasons } from './rules'
 import { ko } from './locales/ko'
 
 const T = '2026-11-06'
@@ -88,5 +88,44 @@ describe('판정하지 못한 자산의 줄(03-decisions 13-152 ①, 리뷰 R-63
 
   it('수집한 뒤에는 "수집 범위 밖"', () => {
     expect(ko.notCollectedCount(2, '2026-12-01')).toBe('OS 릴리스가 수집 범위 밖인 자산 2건이 있습니다. 판정하지 못했습니다.')
+  })
+})
+
+// 기기 값 판정(03-decisions 13-366 ② ③ · 리뷰 R-302)
+describe('decide — 기기 값이 모델 값보다 앞선다', () => {
+  const ended = { eolDate: '2025-10-14' }
+  it('capable 은 업그레이드 — 모델 값이 교체여도', () => {
+    expect(decide({ ...ended, maxOsEolDate: '2026-01-01', modelKnown: true, device: 'capable' }, T)).toBe('UPGRADE')
+  })
+  it('notCapable 은 교체 — 모델 값이 업그레이드여도, 모델이 없어도', () => {
+    expect(decide({ ...ended, maxOsEolDate: '2029-10-09', modelKnown: true, device: 'notCapable' }, T)).toBe('REPLACE')
+    expect(decide({ ...ended, maxOsEolDate: null, modelKnown: false, device: 'notCapable' }, T)).toBe('REPLACE')
+  })
+  it('unknown · upgraded · 없음(macOS 포함)은 모델 값으로, 모델 값도 없으면 보류', () => {
+    for (const device of ['unknown', 'upgraded', null, undefined]) {
+      expect(decide({ ...ended, maxOsEolDate: '2029-10-09', modelKnown: true, device }, T)).toBe('UPGRADE')
+      expect(decide({ ...ended, maxOsEolDate: null, modelKnown: false, device }, T)).toBe('HOLD')
+    }
+  })
+  it('아직 지원 중이면 기기 값이 있어도 조치 없음', () => {
+    expect(decide({ eolDate: '2029-10-09', maxOsEolDate: null, modelKnown: false, device: 'notCapable' }, T)).toBe('NONE')
+  })
+})
+
+describe('불가 이유', () => {
+  it('프로세서 네 항목은 하나로, 정한 순서로, 모르는 칸은 버린다', () => {
+    expect(upgradeReasons(['processorSpeedCheckFailed', 'tpmCheckFailed', 'processor64BitCheckFailed', 'processorCoreCountCheckFailed', 'processorFamilyCheckFailed', 'ramCheckFailed', 'unknownCheck']))
+      .toEqual(['RAM', 'PROCESSOR', 'TPM'])
+    expect(upgradeReasons(['osCheckFailed', 'secureBootCheckFailed', 'storageCheckFailed'])).toEqual(['STORAGE', 'SECURE_BOOT', 'OS'])
+    expect(upgradeReasons([])).toEqual([])
+  })
+  it('화면 말은 06-glossary 여섯 명사구', () => {
+    expect(Object.values(ko.upgradeReason)).toEqual(['메모리 부족', '저장 공간 부족', '프로세서 미지원', '보안 칩 미지원', '보안 부팅 미지원', '현재 OS 미지원'])
+  })
+  it('둘까지는 " · " 로 잇고, 셋 이상이면 앞 둘 뒤 "외 n" · 전체는 title', () => {
+    const L = (ks: ReturnType<typeof upgradeReasons>) => reasonLine(ks.map((k) => ko.upgradeReason[k]), ko.reasonMore)
+    expect(L(['TPM', 'PROCESSOR'])).toEqual({ line: '보안 칩 미지원 · 프로세서 미지원', full: '보안 칩 미지원 · 프로세서 미지원' })
+    expect(L(['RAM', 'PROCESSOR', 'TPM', 'OS'])).toEqual({ line: '메모리 부족 · 프로세서 미지원 외 2', full: '메모리 부족 · 프로세서 미지원 · 보안 칩 미지원 · 현재 OS 미지원' })
+    expect(L([])).toBeNull()
   })
 })

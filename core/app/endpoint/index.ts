@@ -11,8 +11,8 @@ import { reposIn } from '@/core/infra/prisma/asset-repo'
 import { log } from '@/core/infra/log'
 import { kstToday, shiftDayYears, kstDayStart } from '@/core/domain/day'
 import {
-  EndpointParseError, isNoncompliant, osFieldsOf, parseIntunePage, parseJamfPage, providerOf,
-  type EndpointDevice, type EndpointFailReason, type EndpointProvider,
+  EndpointParseError, isNoncompliant, osFieldsOf, parseIntunePage, parseJamfPage, parseUpgradePage, providerOf, upgradeMetricId,
+  type EndpointDevice, type EndpointFailReason, type EndpointProvider, type EndpointUpgrade,
 } from '@/core/domain/endpoint/parse'
 
 /** 자산 이력 종류 — 수집이 OS · 암호화를 바꿨다(03-flows 6) */
@@ -59,8 +59,14 @@ const env = (k: string): string => {
 /** 한 번의 수집에서 넘지 않는 쪽 수 — 응답이 다음 쪽을 끝없이 주어도 멈춘다(1000쪽 × 100대) */
 const MAX_PAGES = 1000
 
-/** Microsoft Intune — 앱 자격(client credentials)으로 Graph 토큰을 받아 managedDevices 를 쪽마다 읽는다 */
-async function fetchIntune(f: EndpointFetch): Promise<EndpointDevice[]> {
+/** 받은 기기 목록과, 업그레이드 가능 여부(Intune 만 — 받지 못한 날 · Jamf Pro 는 null) */
+type Fetched = { devices: EndpointDevice[]; upgrades: EndpointUpgrade[] | null }
+
+/**
+ * Microsoft Intune — 앱 자격(client credentials)으로 Graph 토큰을 받아 managedDevices 를 쪽마다 읽고, 같은 토큰으로
+ * 엔드포인트 분석의 업그레이드 가능 여부(13-366 ① · 리뷰 R-302)를 읽는다. 둘 다 GET 이고 권한은 `DeviceManagementManagedDevices.Read.All` 그대로
+ */
+async function fetchIntune(f: EndpointFetch): Promise<Fetched> {
   const tenant = env('INTUNE_TENANT_ID')
   const form = new URLSearchParams({
     client_id: env('INTUNE_CLIENT_ID'), client_secret: env('INTUNE_CLIENT_SECRET'),
@@ -82,11 +88,38 @@ async function fetchIntune(f: EndpointFetch): Promise<EndpointDevice[]> {
     out.push(...page.devices)
     url = page.next
   }
-  return out
+  return { devices: out, upgrades: await fetchUpgrades(f, token) }
+}
+
+const UPGRADE_BASE = 'https://graph.microsoft.com/v1.0/deviceManagement/userExperienceAnalyticsWorkFromAnywhereMetrics'
+
+/**
+ * 업그레이드 가능 여부 — 지표 목록에서 id 를 얻고(`allDevices` [불확실 — 문서는 자리 표시만 보인다]) 그 지표의 기기를 쪽마다 읽는다.
+ * **이 요청만 실패하면 null** — 보안 상태 수집은 그대로 성공으로 남기고 업그레이드 칸은 건드리지 않는다(13-366 ② "수집이 실패한 날은 판정 그대로").
+ * 엔드포인트 분석을 켜지 않은 설치처는 목록이 비어 기기마다 값이 없다(모델 값으로 판정)
+ */
+async function fetchUpgrades(f: EndpointFetch, token: string): Promise<EndpointUpgrade[] | null> {
+  const headers = { authorization: `Bearer ${token}` }
+  try {
+    const id = upgradeMetricId(await f({ url: UPGRADE_BASE, method: 'GET', headers }))
+    if (!id) return []
+    let url: string | null = `${UPGRADE_BASE}/${encodeURIComponent(id)}/metricDevices?$top=100`
+    const out: EndpointUpgrade[] = []
+    for (let i = 0; url && i < MAX_PAGES; i++) {
+      if (!url.startsWith('https://graph.microsoft.com/')) throw new EndpointParseError()
+      const page = parseUpgradePage(await f({ url, method: 'GET', headers }))
+      out.push(...page.devices)
+      url = page.next
+    }
+    return out
+  } catch (e) {
+    log.warn({ reason: reasonOf(e) }, 'PC 업그레이드 가능 여부 수집 실패 — 지난 값 유지')
+    return null
+  }
 }
 
 /** Jamf Pro — API 클라이언트 자격으로 토큰을 받아 computers-inventory 를 쪽마다 읽는다 */
-async function fetchJamf(f: EndpointFetch): Promise<EndpointDevice[]> {
+async function fetchJamf(f: EndpointFetch): Promise<Fetched> {
   const base = env('JAMF_URL').replace(/\/+$/, '')
   if (!base.startsWith('https://')) throw new EndpointConfigError()
   const form = new URLSearchParams({ client_id: env('JAMF_CLIENT_ID'), client_secret: env('JAMF_CLIENT_SECRET'), grant_type: 'client_credentials' })
@@ -100,11 +133,11 @@ async function fetchJamf(f: EndpointFetch): Promise<EndpointDevice[]> {
   const size = 100
   for (let page = 0; page < MAX_PAGES; page++) {
     const q = `section=GENERAL&section=HARDWARE&section=OPERATING_SYSTEM&section=DISK_ENCRYPTION&page=${page}&page-size=${size}`
-    const r = parseJamfPage(await f({ url: `${base}/api/v1/computers-inventory?${q}`, method: 'GET', headers: { authorization: `Bearer ${token}` } }))
+    const r = parseJamfPage(await f({ url: `${base}/api/v4/computers-inventory?${q}`, method: 'GET', headers: { authorization: `Bearer ${token}` } }))
     out.push(...r.devices)
     if ((page + 1) * size >= r.total) break
   }
-  return out
+  return { devices: out, upgrades: null }
 }
 
 /** 토큰 요청의 400 · 401 은 자격 문제다 */
@@ -140,8 +173,9 @@ export async function collectEndpoints(
   if (!provider) return { skipped: 'no-provider' }
 
   let devices: EndpointDevice[]
+  let upgrades: EndpointUpgrade[] | null
   try {
-    devices = provider === 'INTUNE' ? await fetchIntune(fetchFn) : await fetchJamf(fetchFn)
+    ;({ devices, upgrades } = provider === 'INTUNE' ? await fetchIntune(fetchFn) : await fetchJamf(fetchFn))
   } catch (e) {
     const reason = reasonOf(e)
     await prisma.endpointCollectRun.create({ data: { provider, startedAt: now, ok: false, failReason: reason } })
@@ -158,6 +192,13 @@ export async function collectEndpoints(
   for (const d of devices) {
     const prev = bySerial.get(d.serial)
     if (!prev || (d.lastSeenAt ?? '') > (prev.lastSeenAt ?? '')) bySerial.set(d.serial, d)
+  }
+  // 업그레이드 값도 일련번호로 — 같은 일련번호가 여럿이면 값이 있는 쪽(capable · notCapable)을 앞세운다
+  const upBySerial = new Map<string, EndpointUpgrade>()
+  for (const u of upgrades ?? []) {
+    const prev = upBySerial.get(u.serial)
+    const known = (x: EndpointUpgrade) => x.eligibility === 'capable' || x.eligibility === 'notCapable'
+    if (!prev || (!known(prev) && known(u))) upBySerial.set(u.serial, u)
   }
 
   const result = await prisma.$transaction(async (tx) => {
@@ -180,6 +221,11 @@ export async function collectEndpoints(
       const data = {
         provider, osName: d.osName, osVersion: d.osVersion, encrypted: d.encrypted, compliant: d.compliant,
         lastSeenAt: d.lastSeenAt ? new Date(d.lastSeenAt) : null, collectedAt: now,
+        // 업그레이드 세 칸 — 받은 날만 덮는다. 받지 못한 날(null)은 지난 값 그대로(13-366 ②). 목록에 없는 기기는 값 없음
+        ...(upgrades === null ? {} : (() => {
+          const u = upBySerial.get(key)
+          return { upgradeEligibility: u?.eligibility ?? null, upgradeFailed: u?.failed ?? [], upgradeAt: u ? now : null }
+        })()),
       }
       await tx.endpointStatus.upsert({ where: { assetId: c.id }, create: { assetId: c.id, ...data }, update: data })
 

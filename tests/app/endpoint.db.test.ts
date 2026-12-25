@@ -70,7 +70,7 @@ describe('collectEndpoints — Intune', () => {
     ], { pages: 2 })
     expect(await collectEndpoints(f, vi.fn(), NOW)).toEqual({ ok: true, devices: 3, matched: 2, changed: 2, noncompliant: 1, unmatched: 1 })
     // 두 쪽을 읽었고, 다음 쪽에도 토큰을 실었다. 자격은 토큰 요청 본문에만
-    expect(asked.filter((x) => x.url.startsWith('https://graph.microsoft.com/')).length).toBe(2)
+    expect(asked.filter((x) => x.url.startsWith('https://graph.microsoft.com/v1.0/deviceManagement/managedDevices')).length).toBe(2)
     expect(asked[0]!.body).toContain('grant_type=client_credentials')
 
     const after = await prisma.asset.findUniqueOrThrow({ where: { id: a.id } })
@@ -154,10 +154,11 @@ describe('collectEndpoints — Jamf Pro', () => {
     const pages: string[] = []
     const f: EndpointFetch = async (req) => {
       if (req.url === 'https://jamf.example.com/api/oauth/token') return { access_token: 'jamf-tok' }
+      expect(new URL(req.url).pathname).toBe('/api/v4/computers-inventory')
       pages.push(new URL(req.url).searchParams.get('page')!)
       const page = Number(new URL(req.url).searchParams.get('page'))
       const all = Array.from({ length: 101 }, (_, i) => ({
-        hardware: { serialNumber: i === 0 ? 'EXM-2001' : `EXM-X${i}` }, general: { lastContactTime: '2026-12-19T01:00:00Z' },
+        hardware: { serialNumber: i === 0 ? 'EXM-2001' : `EXM-X${i}` }, general: { lastContact: '2026-12-19T01:00:00Z' },
         operatingSystem: { name: 'macOS', version: '15.2' },
         diskEncryption: { bootPartitionEncryptionDetails: { partitionFileVault2State: i === 0 ? 'NOT_ENCRYPTED' : 'ENCRYPTED' } },
       }))
@@ -167,6 +168,7 @@ describe('collectEndpoints — Jamf Pro', () => {
     expect(pages).toEqual(['0', '1'])
     expect((await prisma.asset.findUniqueOrThrow({ where: { id: m.id } })).osRelease).toBe('15')
     expect(await endpointStatusOf(m.id, NOW)).toMatchObject({ encrypted: false, compliant: null })
+    expect((await prisma.endpointStatus.findUniqueOrThrow({ where: { assetId: m.id } })).lastSeenAt?.toISOString()).toBe('2026-12-19T01:00:00.000Z')
   })
 
   it('JAMF_URL 이 https 가 아니면 CONFIG — 자격을 평문으로 보내지 않는다', async () => {
