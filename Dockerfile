@@ -21,7 +21,8 @@ RUN --mount=type=secret,id=extra_ca,required=false \
            BETTER_AUTH_SECRET=build-only-placeholder-000000000000 \
            BETTER_AUTH_URL=https://build.invalid \
            NEXT_TELEMETRY_DISABLED=1; \
-    npx prisma generate && npm run build && npm prune --omit=dev
+    npx prisma generate && npm run build \
+ && npm sbom --omit=dev --sbom-format spdx > /tmp/sbom.spdx.json && npm prune --omit=dev
 # prune 은 운영 의존성의 선택적 peer 를 지우지 못한다 — vitest(better-auth 의 peer)와
 # @playwright/test(next 의 peer)가 남는다. 운영 이미지에 든 패키지는 모두 취약점 관리 대상이므로
 # (ISMS-P 2.10.8·2.11.2) 쓰지 않는 테스트 도구를 지운다(review R-15). tests/arch/deploy.test.ts 가 본다.
@@ -54,6 +55,18 @@ RUN npm ls --omit=dev --all --json 2>/dev/null | node -e ' \
         if (left.length) { console.error("주인 없는 패키지가 남았다:\n" + left.join("\n")); process.exit(1) } })' \
  && { set -- node_modules/@next/swc-linux-*-musl; [ -d "$1" ] \
       || { echo "Next 의 musl 네이티브 바이너리(@next/swc-linux-*-musl)가 없다" >&2; exit 1; }; }
+# 제3자 라이선스 고지(03-decisions 13-295 · 리뷰 R-249, 06-tech-choices "제3자 라이선스"). 결과는
+# /app/THIRD_PARTY_NOTICES.spdx.json · /app/THIRD_PARTY_LICENSES.txt.
+# 목록(npm sbom)은 위 prune 앞에서 만든다 — npm sbom 은 잠금 파일에 있는데 폴더가 없는 패키지가 하나라도 있으면 멈추고,
+# prune 뒤에는 dev 의존성이 모두 그렇다. 그래서 목록을 먼저 만들고, 정리가 다 끝난 여기서 고지 스크립트가
+# **폴더가 없는 패키지를 목록에서 뺀다** — 위에서 지운 테스트 도구 · 주인 없는 것 · gnu 바이너리와 아래 elkjs 가 빠진다.
+# elkjs(EPL-2.0)는 Prisma Studio(화면 DB 편집기)만 쓴다. 운영에서는 Studio 를 띄우지 않으므로 지운다 — 쓰지 않는 패키지도
+# 취약점 관리 대상이고(R-15 와 같은 이유, ISMS-P 2.10.8·2.11.2) EPL 고지 대상이 하나 준다. @prisma/studio-core 는 남긴다 —
+# Prisma CLI 가 시작할 때 불러와 지우면 마이그레이션 명령이 뜨지 않는다(third-party-license-survey 6절).
+# tests/arch/deploy.test.ts 가 이 순서를 본다.
+RUN rm -rf node_modules/elkjs \
+ && node --import tsx scripts/third-party-notices.ts /tmp/sbom.spdx.json /app \
+ && rm /tmp/sbom.spdx.json
 
 FROM node:26-alpine
 WORKDIR /app

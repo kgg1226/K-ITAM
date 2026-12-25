@@ -233,6 +233,37 @@ Drizzle 과 차이가 크지 않았고 **마이그레이션 도구 성숙도 하
 | `.claude/skills/security-audit/validate-findings.test.cjs` | 개발 도구 security-audit(아래)의 자체 시험 |
 | `.claude/skills/security-audit/validate-coverage-ledger.test.cjs` | 개발 도구 security-audit(아래)의 자체 시험 |
 
+## 제3자 라이선스 (2026-12-26, 03-decisions 13-295 · 리뷰 R-249)
+
+K-ITAM 은 MIT 라이선스로 설치처에 운영 이미지를 넘긴다(13-281). 이미지에 든 제3자 패키지의 고지는 빌드가 자동으로 만들고, 허용 목록 밖 라이선스가 운영 의존성에 들어오면 구조 시험이 멈춘다. 라이선스 해석은 법률 검토가 아니다 [불확실].
+
+**고지 파일.** Dockerfile 빌드 단계가 `npm prune` 앞에서 `npm sbom --omit=dev --sbom-format spdx`(npm 내장, 새 라이브러리 없음)로 목록을 만들고(npm sbom 은 폴더가 없는 패키지가 있으면 멈춘다), 운영 의존성 정리(R-15 줄들 · elkjs) 뒤에 `scripts/third-party-notices.ts` 가 폴더가 없는 패키지를 빼고 두 파일을 쓴다.
+
+| 파일(이미지 안) | 내용 |
+|---|---|
+| `/app/THIRD_PARTY_NOTICES.spdx.json` | SPDX 2.3 목록 — 패키지 · 판 · 라이선스 · 원본 주소 · 체크섬. 이미지에서 지운 패키지는 뺀다 |
+| `/app/THIRD_PARTY_LICENSES.txt` | 패키지마다 라이선스 문구(폴더의 LICENSE · COPYING · NOTICE). 폴더에 라이선스 파일이 없으면 라이선스 이름 · 원본 주소만 적는다 |
+
+로컬에서 같은 파일을 보려면 `npm sbom --omit=dev --sbom-format spdx > sbom.json && node --import tsx scripts/third-party-notices.ts sbom.json <폴더>`.
+
+**허용 목록.** `package-lock.json` 의 운영 의존성(dev 제외, Dockerfile 이 지우는 패키지 제외) 라이선스는 아래 표 안이어야 한다. `tests/arch/licenses.test.ts` 가 이 표를 읽어 잠금 파일과 맞댄다. `A AND B` 는 둘 다, `A OR B` 는 하나가 표 안이면 된다. 표 밖 라이선스(GPL · AGPL · EPL · SSPL 등)가 꼭 필요하면 13-295 줄을 먼저 수정하고 이 표에 더한다.
+
+| 라이선스 | 비고 |
+|---|---|
+| MIT | |
+| ISC | |
+| BSD-2-Clause | |
+| BSD-3-Clause | |
+| 0BSD | |
+| Apache-2.0 | NOTICE 파일은 고지 묶음에 함께 든다 |
+| Unlicense | |
+| MPL-2.0 | 파일 단위 공개 — 수정하지 않고 쓴다 |
+| OFL-1.1 | 글꼴(pretendard · nanum-gothic-coding) |
+| CC-BY-4.0 | 출처 표시(caniuse-lite) |
+| LGPL-3.0-or-later | 동적 연결만 — sharp 의 libvips |
+
+**운영 이미지에서 지우는 것.** `elkjs`(EPL-2.0)는 Prisma Studio 만 쓰고 운영에서는 Studio 를 띄우지 않아 빌드 단계에서 지운다. `@prisma/studio-core` 는 Prisma CLI 가 시작할 때 불러와 남긴다.
+
 ## 개발 도구 — 앱에 들어가지 않는 것 (2026-11-28)
 
 개발 에이전트가 읽는 안내서다. `package.json` 에 들지 않고, 앱을 쓰는 사람에게는 바뀌는 것이 없다. 비용 ₩0.
