@@ -95,10 +95,9 @@ describe('직무 분리 보완 검토 줄(13-318 · 리뷰 R-270)', () => {
     expect(s.actors['u-seg1']).toBe('가상 관리자')
   })
 
-  it('검토자 선택 칸 — 재직 · 휴직만 "이름 · 소속" 순, 본인은 me 로 가린다. 다른 최고 관리자 중 선택할 사람이 없으면 미리 선택 없음', async () => {
+  it('검토자 칸 — 후보 목록은 싣지 않고(검색형 칸이 찾는다), 본인은 me 로 뺀다. 다른 최고 관리자 중 선택할 사람이 없으면 미리 선택 없음', async () => {
     const s = (await rowOf())!.segregation!
-    expect(s.reviewers.map((p) => p.name)).toEqual(['가상 관리자', '나검토', '다요청'])
-    expect(s.reviewers[0]!.org).toBe('정보보호팀')
+    expect(s).not.toHaveProperty('reviewers')
     expect(s.me).toBe(ids.p1)
     expect(s.reviewer).toBeNull()
   })
@@ -107,7 +106,7 @@ describe('직무 분리 보완 검토 줄(13-318 · 리뷰 R-270)', () => {
     await prisma.user.create({ data: { id: 'u-seg2', name: '나검토', email: 'seg-review@example.com', role: 'SUPERADMIN', personId: ids.p2 } })
     const s = (await rowOf())!.segregation!
     expect(s.counts.superadmins).toBeGreaterThanOrEqual(2)
-    expect(s.reviewer).toBe(ids.p2)
+    expect(s.reviewer).toEqual({ id: ids.p2, name: '나검토', org: null, status: 'ON_LEAVE' })
   })
 
   it('완료 — 건수 · 검토자를 남기고 변경 이력에 검토자 이름', async () => {

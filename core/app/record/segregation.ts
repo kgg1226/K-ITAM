@@ -57,14 +57,18 @@ export async function selfHandledIn(
   return handled.filter((h) => personOf.get(h.handledBy!) === h.personId).map((h) => ({ id: h.id, handledBy: h.handledBy! }))
 }
 
-/** 검토자로 고를 수 있는 사람 — 재직 · 휴직 임직원(앱 계정이 없어도). 이름 · 소속, 이름 순 */
-export type ReviewerChoice = { id: string; name: string; org: string | null }
+/**
+ * 검토자로 고를 수 있는 사람 — 재직 · 휴직 임직원(앱 계정이 없어도). 칸은 검색형 한 사람 칸(13-362, 후보는 `assignable` 범위와 같다)이라
+ * 여기서는 주어진 id 가운데 고를 수 있는 사람만 이름 · 소속 · 상태로 돌려준다(미리 선택할 사람 · 저장 때 확인)
+ */
+export type ReviewerChoice = { id: string; name: string; org: string | null; status: 'ACTIVE' | 'ON_LEAVE' }
 
-export async function reviewerChoicesIn(tx: Pick<Prisma.TransactionClient, 'person'>): Promise<ReviewerChoice[]> {
+export async function reviewerChoicesIn(tx: Pick<Prisma.TransactionClient, 'person'>, ids: readonly string[]): Promise<ReviewerChoice[]> {
+  if (ids.length === 0) return []
   const rows = await tx.person.findMany({
-    where: { status: { in: ['ACTIVE', 'ON_LEAVE'] } },
-    select: { id: true, name: true, org: { select: { name: true } } },
+    where: { id: { in: [...ids] }, status: { in: ['ACTIVE', 'ON_LEAVE'] } },
+    select: { id: true, name: true, status: true, org: { select: { name: true } } },
     orderBy: [{ name: 'asc' }, { id: 'asc' }],
   })
-  return rows.map((r) => ({ id: r.id, name: r.name, org: r.org?.name ?? null }))
+  return rows.map((r) => ({ id: r.id, name: r.name, org: r.org?.name ?? null, status: r.status as ReviewerChoice['status'] }))
 }

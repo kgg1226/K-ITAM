@@ -20,6 +20,7 @@ import { showDate } from '@/core/ui/date'
 import { SHARED_HOLDER, accountListHref, assetListHref, contractListHref, locationsHref, peopleHref, personHref, softwareListHref } from '@/core/ui/links'
 import { isWidePort, portsText } from '@/core/domain/cloud/exposure'
 import { publicText } from '@/core/locales/ko'
+import { PICK_ASSIGNABLE } from '@/modules/directory/reads'
 
 const t = common.checks
 
@@ -534,8 +535,9 @@ function Row({ r, locale, today, me }: { r: PeriodicCheckRowDto; locale: string;
             autoTable={publicTable(r) ?? locationTable(r, locale) ?? wirelessTable(r, locale) ?? workplaceTable(r, locale) ?? vendorTable(r, locale) ?? siteWorkTable(r, locale) ?? violationTable(r, locale) ?? segTable(r, locale)}
             resultWords={r.task === 'WORKPLACE_REVIEW' ? t.workplaceResult : r.task === 'SITE_WORK_REVIEW' ? t.siteWorkResult : undefined}
             reviewer={r.segregation ? {
-              options: r.segregation.reviewers.map((p) => ({ id: p.id, label: p.org ? `${p.name} · ${p.org}` : p.name })),
-              value: r.segregation.reviewer, me: r.segregation.me,
+              source: PICK_ASSIGNABLE,
+              value: r.segregation.reviewer && { id: r.segregation.reviewer.id, name: r.segregation.reviewer.name, orgName: r.segregation.reviewer.org, status: r.segregation.reviewer.status },
+              me: r.segregation.me,
             } : undefined}
             itemTable={r.items ? {
               rows: r.items,

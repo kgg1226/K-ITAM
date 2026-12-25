@@ -75,7 +75,7 @@ export type PeriodicCheckRowDto = {
   violationTable: CheckCounts['VIOLATION_REVIEW'] | null
   /**
    * 직무 분리 보완 검토 줄(13-318 · 리뷰 R-270)의 미완료 줄만 — 완료 창의 값 줄 · 표 · 검토자 선택 칸. 다른 업무 · 완료 줄은 null.
-   * `actors` 는 처리자 열의 이름(최고 관리자가 둘 이상일 때만 그린다), `reviewer` 는 미리 선택할 사람, `me` 는 고를 수 없는 본인(person.id)
+   * `actors` 는 처리자 열의 이름(최고 관리자가 둘 이상일 때만 그린다), `reviewer` 는 미리 선택할 사람(이름 · 소속 · 상태 — 후보는 화면이 검색형 칸으로 찾는다, 13-362), `me` 는 고를 수 없는 본인(person.id)
    */
   segregation: SegregationTableDto | null
 }
@@ -84,8 +84,7 @@ export type SegregationTableDto = {
   line: string
   counts: SegregationCounts
   actors: Record<string, string>
-  reviewers: ReviewerChoice[]
-  reviewer: string | null
+  reviewer: ReviewerChoice | null
   me: string | null
 }
 
@@ -295,15 +294,16 @@ async function notesOf(ctx: Ctx, tasks: readonly CheckTask[]): Promise<Map<Check
  */
 async function segregationTableOf(ctx: Ctx, period: string): Promise<SegregationTableDto> {
   const db = prisma as unknown as Prisma.TransactionClient
-  const [counts, reviewers, admins] = await Promise.all([segregationCountsIn(db, period), reviewerChoicesIn(db), superadminsIn(db)])
+  const [counts, admins] = await Promise.all([segregationCountsIn(db, period), superadminsIn(db)])
   const name = await actorNameLabeler(counts.byActor.map((a) => a.actor))
-  const choosable = new Set(reviewers.map((r) => r.id).filter((id) => id !== ctx.personId))
+  const adminPersons = admins.map((a) => a.personId)
+  const choosable = await reviewerChoicesIn(db, adminPersons.filter((p): p is string => p !== null && p !== ctx.personId))
+  const pick = defaultReviewer(adminPersons, ctx.personId, new Set(choosable.map((r) => r.id)))
   return {
     line: common.checks.segregation.line(counts.superadmins, halfLabel(period)),
     counts,
     actors: Object.fromEntries(counts.byActor.map((a) => [a.actor ?? '', name(a.actor)])),
-    reviewers,
-    reviewer: defaultReviewer(admins.map((a) => a.personId), ctx.personId, choosable),
+    reviewer: choosable.find((r) => r.id === pick) ?? null,
     me: ctx.personId,
   }
 }
@@ -458,7 +458,7 @@ export async function createPeriodicCheck(
       // 직무 분리 보완 검토(13-318) — 그 반기를 같은 트랜잭션에서 다시 센다. 검토자는 재직 · 휴직 임직원 가운데 본인이 아닌 사람
       let reviewer: { id: string; name: string } | null = null
       if (segregation) {
-        const pick = (await reviewerChoicesIn(tx)).find((r) => r.id === input.reviewerId)
+        const [pick] = input.reviewerId ? await reviewerChoicesIn(tx, [input.reviewerId]) : []
         if (!pick || pick.id === ctx.personId) throw new Invalid(common.checks.segregation.reviewerBad)
         reviewer = { id: pick.id, name: pick.name }
       }
