@@ -133,7 +133,7 @@ async function fetchJamf(f: EndpointFetch): Promise<Fetched> {
   const size = 100
   for (let page = 0; page < MAX_PAGES; page++) {
     const q = `section=GENERAL&section=HARDWARE&section=OPERATING_SYSTEM&section=DISK_ENCRYPTION&page=${page}&page-size=${size}`
-    const r = parseJamfPage(await f({ url: `${base}/api/v1/computers-inventory?${q}`, method: 'GET', headers: { authorization: `Bearer ${token}` } }))
+    const r = parseJamfPage(await f({ url: `${base}/api/v4/computers-inventory?${q}`, method: 'GET', headers: { authorization: `Bearer ${token}` } }))
     out.push(...r.devices)
     if ((page + 1) * size >= r.total) break
   }

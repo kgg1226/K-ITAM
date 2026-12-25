@@ -36,12 +36,12 @@ describe('Intune managedDevices', () => {
   })
 })
 
-describe('Jamf Pro computers-inventory', () => {
+describe('Jamf Pro v4 computers-inventory', () => {
   it('FileVault 상태로 암호화를 정하고 준수 판정은 비운다', () => {
     const r = parseJamfPage({
       totalCount: 3,
       results: [
-        { general: { lastContactTime: '2026-12-18T01:00:00Z' }, hardware: { serialNumber: 'EXM-2001' }, operatingSystem: { name: 'macOS', version: '15.2' }, diskEncryption: { bootPartitionEncryptionDetails: { partitionFileVault2State: 'ENCRYPTED' } } },
+        { general: { lastContact: '2026-12-18T01:00:00Z' }, hardware: { serialNumber: 'EXM-2001' }, operatingSystem: { name: 'macOS', version: '15.2' }, diskEncryption: { bootPartitionEncryptionDetails: { partitionFileVault2State: 'ENCRYPTED' } } },
         { hardware: { serialNumber: 'EXM-2002' }, operatingSystem: { name: 'macOS', version: '14.7.1' }, diskEncryption: { bootPartitionEncryptionDetails: { partitionFileVault2State: 'NOT_ENCRYPTED' } } },
         { hardware: { serialNumber: 'EXM-2003' }, operatingSystem: { name: 'macOS', version: '10.15.7' }, diskEncryption: { bootPartitionEncryptionDetails: { partitionFileVault2State: 'UNKNOWN' } } },
       ],
@@ -52,6 +52,10 @@ describe('Jamf Pro computers-inventory', () => {
       ['EXM-2002', false, null, null],
       ['EXM-2003', null, null, null],
     ])
+  })
+  it('마지막 보고 시각은 v4 칸 lastContact 에서만 읽는다 — v1 칸 lastContactTime 만 있으면 빈 값', () => {
+    const r = parseJamfPage({ totalCount: 1, results: [{ general: { lastContactTime: '2026-12-18T01:00:00Z' }, hardware: { serialNumber: 'EXM-2004' } }] })
+    expect(r.devices[0].lastSeenAt).toBeNull()
   })
 })
 

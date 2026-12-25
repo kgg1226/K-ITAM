@@ -154,10 +154,11 @@ describe('collectEndpoints — Jamf Pro', () => {
     const pages: string[] = []
     const f: EndpointFetch = async (req) => {
       if (req.url === 'https://jamf.example.com/api/oauth/token') return { access_token: 'jamf-tok' }
+      expect(new URL(req.url).pathname).toBe('/api/v4/computers-inventory')
       pages.push(new URL(req.url).searchParams.get('page')!)
       const page = Number(new URL(req.url).searchParams.get('page'))
       const all = Array.from({ length: 101 }, (_, i) => ({
-        hardware: { serialNumber: i === 0 ? 'EXM-2001' : `EXM-X${i}` }, general: { lastContactTime: '2026-12-19T01:00:00Z' },
+        hardware: { serialNumber: i === 0 ? 'EXM-2001' : `EXM-X${i}` }, general: { lastContact: '2026-12-19T01:00:00Z' },
         operatingSystem: { name: 'macOS', version: '15.2' },
         diskEncryption: { bootPartitionEncryptionDetails: { partitionFileVault2State: i === 0 ? 'NOT_ENCRYPTED' : 'ENCRYPTED' } },
       }))
@@ -167,6 +168,7 @@ describe('collectEndpoints — Jamf Pro', () => {
     expect(pages).toEqual(['0', '1'])
     expect((await prisma.asset.findUniqueOrThrow({ where: { id: m.id } })).osRelease).toBe('15')
     expect(await endpointStatusOf(m.id, NOW)).toMatchObject({ encrypted: false, compliant: null })
+    expect((await prisma.endpointStatus.findUniqueOrThrow({ where: { assetId: m.id } })).lastSeenAt?.toISOString()).toBe('2026-12-19T01:00:00.000Z')
   })
 
   it('JAMF_URL 이 https 가 아니면 CONFIG — 자격을 평문으로 보내지 않는다', async () => {

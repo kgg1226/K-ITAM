@@ -69,7 +69,7 @@ export function parseIntunePage(body: unknown): { devices: EndpointDevice[]; nex
 }
 
 /**
- * Jamf Pro API `v1/computers-inventory`(섹션 GENERAL · HARDWARE · OPERATING_SYSTEM · DISK_ENCRYPTION) 한 쪽.
+ * Jamf Pro API `v4/computers-inventory`(Jamf Pro 11.30 이상, 03-decisions 13-373 — v1 은 2025-06-30 사용 중단, 섹션 GENERAL · HARDWARE · OPERATING_SYSTEM · DISK_ENCRYPTION) 한 쪽.
  * 암호화 — 시동 디스크 FileVault 상태 ENCRYPTED 만 됨, UNKNOWN · 빈 값은 모름, 나머지(암호화 중 · 해제 중 · 안 됨)는 아님.
  * Jamf Pro 에는 준수 판정이 없다 — compliant 는 늘 null(화면은 암호화 · 마지막 확인만 본다).
  */
@@ -87,7 +87,7 @@ export function parseJamfPage(body: unknown): { devices: EndpointDevice[]; total
       osVersion: str(raw.operatingSystem?.version),
       encrypted: !fv || fv === 'UNKNOWN' ? null : fv === 'ENCRYPTED',
       compliant: null,
-      lastSeenAt: iso(raw.general?.lastContactTime),
+      lastSeenAt: iso(raw.general?.lastContact),
     })
   }
   return { devices, total: typeof b.totalCount === 'number' ? b.totalCount : devices.length }
