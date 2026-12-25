@@ -29,7 +29,7 @@ export default async function PeopleImportPage(props: { params: Promise<{ locale
       <PeopleImportFlow
         locale={locale}
         columns={[...PEOPLE_IMPORT_COLUMNS]}
-        optional={['직책']}
+        optional={[...ko.peopleImportOptional]}
         filename={peopleTemplateFilename(kstToday())}
       />
     </section>

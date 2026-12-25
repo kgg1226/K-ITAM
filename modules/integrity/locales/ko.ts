@@ -63,6 +63,12 @@ export const ko = {
   importIgnored: '가져오지 않는 칸',
   importUnknown: (cols: string) => `모르는 열은 무시합니다: ${cols}`,
   importColRow: '행',
+  /** 가져오기 목록 · 미리보기 글(리뷰 R-248 — 화면 파일에서 옮김) */
+  importRowCount: (n: number) => `${n}행`,
+  importBlankCell: '(빈 칸)',
+  importOld: '기존',
+  importNew: '새 값',
+  importStepsLabel: '진행 단계',
   importColKind: '판정',
   importColDetail: '내용',
   importMatch: {

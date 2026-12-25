@@ -53,6 +53,8 @@ export const ko = {
     status: { OK: '정상', UNCONFIRMED: '미확인', UNKNOWN: '알 수 없음', REVIEWED: '확인함' } as Record<'OK' | 'UNCONFIRMED' | 'UNKNOWN' | 'REVIEWED', string>,
     unconfirmed: '미확인',
     reviewOpen: '확인',
+    /** 확인 창의 자동 입력 줄(리뷰 R-248 — 화면 파일에서 옮김) */
+    reviewAuto: (day: string, who: string) => `확인일 ${day} · 확인자 ${who} (자동 입력)`,
     reviewTitle: '접속 위치 확인',
     reviewResult: { OK: '업무 승인됨', ISSUE: '이상 있음' } as Record<'OK' | 'ISSUE', string>,
     reviewed: { APPROVED: '업무 승인됨', ISSUE: '이상 있음' } as Record<'APPROVED' | 'ISSUE', string>,

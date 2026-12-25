@@ -9,7 +9,7 @@ import { exportChangesHref } from '@/core/ui/export-pick'
 import { orNotFound, uuidOrUndefined } from '@/core/http/page-guard'
 import { changeTargetHref, personHref } from '@/core/ui/links'
 import { countChanges, countChangesByEntity, getChange, listChanges, type ChangeRowDto } from '@/core/app/record/change-log'
-import { common } from '@/core/locales/ko'
+import { changesText as w, common } from '@/core/locales/ko'
 import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
@@ -66,7 +66,7 @@ function SummaryText({ s }: { s: ChangeSummary | null }) {
       {s.label}{' '}
       {s.before === '—' ? s.before : <s>{s.before}</s>}
       {' → '}{s.after}
-      {s.more > 0 ? ` 외 ${s.more}` : ''}
+      {s.more > 0 ? w.more(s.more) : ''}
     </>
   )
 }
@@ -75,7 +75,7 @@ function SummaryText({ s }: { s: ChangeSummary | null }) {
 function summaryPlain(s: ChangeSummary | null): string {
   if (!s) return '—'
   if (s.kind === 'text') return s.text
-  return `${s.label} ${s.before} → ${s.after}${s.more > 0 ? ` 외 ${s.more}` : ''}`
+  return `${s.label} ${s.before} → ${s.after}${s.more > 0 ? w.more(s.more) : ''}`
 }
 
 /**
@@ -92,7 +92,7 @@ function rowTitles(r: ChangeRowDto): { actor: string; target: string; summary: s
     }
   }
   return {
-    actor: [withPersonSub(r.actor, r.actorSub), r.byManager ? '관리 책임자' : '', r.path ?? ''].filter(Boolean).join(' · '),
+    actor: [withPersonSub(r.actor, r.actorSub), r.byManager ? w.byManager : '', r.path ?? ''].filter(Boolean).join(' · '),
     target: [changeEntityWord(r.entity), r.label ? withPersonSub(r.label, r.targetSub) : ''].filter(Boolean).join(' · '),
     summary: [what, r.summary || !what ? summaryPlain(r.summary) : ''].filter(Boolean).join(' · '),
   }
@@ -100,7 +100,7 @@ function rowTitles(r: ChangeRowDto): { actor: string; target: string; summary: s
 
 /** 운영 배포 줄의 변경 내용 글자 — "PR #n · 성공", PR 이 없으면 결과만, 복귀면 끝에 "이전 판으로 복귀"(screens "변경 이력" 운영 배포 줄) */
 function deployPlain(d: DeployMark): string {
-  return [d.pr ? `PR #${d.pr}` : '', d.ok ? '성공' : '실패', d.restored ? '이전 판으로 복귀' : ''].filter(Boolean).join(' · ')
+  return [d.pr ? `PR #${d.pr}` : '', d.ok ? w.deployOk : w.deployFail, d.restored ? w.deployRestored : ''].filter(Boolean).join(' · ')
 }
 
 /**
@@ -111,8 +111,8 @@ function DeployLine({ d }: { d: DeployMark }) {
   return (
     <>
       {d.pr ? `PR #${d.pr} · ` : ''}
-      {d.ok ? '성공' : <span className="changes__deploy-fail">실패</span>}
-      {d.restored && <span className="tag tag--caution">이전 판으로 복귀</span>}
+      {d.ok ? w.deployOk : <span className="changes__deploy-fail">{w.deployFail}</span>}
+      {d.restored && <span className="tag tag--caution">{w.deployRestored}</span>}
     </>
   )
 }
@@ -169,7 +169,7 @@ export default async function ChangesPage(props: {
   const qs = appendKeep(new URLSearchParams(), keep)
   // 결과 문장(13-7) — 건수는 버튼과 같은 조건으로 센 수의 합(목록은 최근 100건까지만 그린다)
   const sentence = filterSentence([
-    { subject: '대상 종류가', labels: entities.map(changeEntityWord), op: 'or' },
+    { subject: w.entitySubject, labels: entities.map(changeEntityWord), op: 'or' },
   ], entities.reduce((n, e) => n + (counts.byEntity[e] ?? 0), 0))
   const base = `/${locale}/settings/changes`
   // 기간 버튼 넷(03-decisions 13-232, R-139) — 내보내기와 같은 계산(`quickPeriod`). 지금 두 날짜 칸과 같은 버튼이 선택 상태다
@@ -192,7 +192,7 @@ export default async function ChangesPage(props: {
             {/* 같은 이름일 때만 "조직 · 직책"(13-135 · R-54) — 서버가 판정해 실었다 */}
             {r.actorSub && <PersonSub {...r.actorSub} locale={locale} />}
             {/* 관리 책임자 자격으로 한 일 — 꼬리표와 경로(03-flows 21 "기록", 단계 U-5) */}
-            {r.byManager && <span className="tag tag--quiet">관리 책임자</span>}
+            {r.byManager && <span className="tag tag--quiet">{w.byManager}</span>}
             {r.path && <small className="changes__path">{r.path}</small>}
           </td>
           {/* 작업명 꼬리표 — 열 가지 · 묶음 색(06-glossary, 13-70 · 13-100). 영문 코드는 CSV 에만 */}
@@ -222,7 +222,7 @@ export default async function ChangesPage(props: {
               <a
                 className="changes__toggle"
                 href={open ? `${base}?${qs}` : `${base}?${qs}${qs.size ? '&' : ''}detail=${r.id}`}
-                aria-label={open ? '접기' : '상세'}
+                aria-label={open ? w.close : w.open}
               >
                 <Icon name="chevron" size={16} />
               </a>
@@ -232,13 +232,13 @@ export default async function ChangesPage(props: {
         {open && detail && (
           <tr key={`${r.id}-d`} className="changes__detail">
             <td colSpan={6}>
-              <h2 className="changes__detail-title">상세 변경 내용</h2>
+              <h2 className="changes__detail-title">{w.detailTitle}</h2>
               {detail.items.length === 0 ? (
-                <p className="changes__empty">바뀐 항목이 없습니다.</p>
+                <p className="changes__empty">{w.detailNone}</p>
               ) : (
                 <table className="changes__items">
                   <thead>
-                    <tr><th scope="col">항목</th><th scope="col">변경 전</th><th scope="col">변경 후</th></tr>
+                    <tr><th scope="col">{w.colItem}</th><th scope="col">{w.colBefore}</th><th scope="col">{w.colAfter}</th></tr>
                   </thead>
                   <tbody>
                     {detail.items.map((it) => (
@@ -263,21 +263,21 @@ export default async function ChangesPage(props: {
       {/* 묶음 메뉴의 탭 줄 — 목록은 core 가 번호대로 모은다(rulebook 04-ui "묶음 메뉴", 리뷰 R-50) */}
       <Tabs items={tabsOf(ctx, '/settings/changes')} current="/settings/changes" locale={locale} />
       <PageHead
-        title="변경 이력"
+        title={w.title}
         // 이 화면은 자산 밖의 변경만 보인다 — 자산 이력은 자산 상세에 남는다(03-decisions 13-238 ②, R-173)
-        desc="설정의 변경 내역(수행자, 시각, 변경 내용)을 기록합니다. 기록은 수정하거나 삭제할 수 없습니다. 자산의 변경은 자산 상세의 변경 이력에서 봅니다."
+        desc={w.desc}
         // 정본 Ex10 의 "이 조건으로 내보내기" — 같은 거르기를 들고 내보내기 화면으로 간다(03-decisions 13-32). 바로 받는 길은 없다 —
         // 내려받기 · 가림 · 생성 기록은 그 화면 한 곳이다. 만들 권한(`export` 수정)이 없으면 그리지 않는다
         primary={canExport(ctx)
-          ? <a className="btn" href={exportChangesHref(locale, { entity: entities, id: target?.entityId, from: q.from, to: q.to })}>이 조건으로 내보내기</a>
+          ? <a className="btn" href={exportChangesHref(locale, { entity: entities, id: target?.entityId, from: q.from, to: q.to })}>{w.exportHere}</a>
           : undefined}
       />
 
       {/* 대상 하나만 거른 때는 종류 버튼 대신 안내와 "모두 보기"(13-24) — 종류가 이미 정해졌다 */}
       {target && (
         <p className="changes__target">
-          {`${target.label}의 기록만 보고 있습니다.`}{' '}
-          <a href={`${base}${q.from || q.to ? `?${appendKeep(new URLSearchParams(), { from: q.from, to: q.to })}` : ''}`}>모두 보기</a>
+          {w.targetOnly(target.label)}{' '}
+          <a href={`${base}${q.from || q.to ? `?${appendKeep(new URLSearchParams(), { from: q.from, to: q.to })}` : ''}`}>{w.showAll}</a>
         </p>
       )}
       {/*
@@ -285,12 +285,12 @@ export default async function ChangesPage(props: {
         기간은 즉시 반영 폼 — 720px 아래에서는 "거르기 n" 으로 접는다
       */}
       <FilterBar
-        label="기간"
+        label={common.periodFilterLabel}
         buttons={!target && (
           <StatusFilter
-            path={base} param="entity" selected={entities} label="대상 종류" keep={{ from: q.from, to: q.to }}
+            path={base} param="entity" selected={entities} label={w.entityFilter} keep={{ from: q.from, to: q.to }}
             items={[
-              { value: null, label: '전체', count: counts.total },
+              { value: null, label: common.filterAll, count: counts.total },
               ...changeEntityChoices(counts.byEntity, entities),
             ]}
           />
@@ -303,11 +303,11 @@ export default async function ChangesPage(props: {
           `defaultValue` 만으로는 칸이 처음 값을 들고 있어 빠진 날짜가 칸에 남는다(리뷰 R-88 — 부모가 채움을 `key` 로 알린다)
         */}
         <div>
-          <label htmlFor="from">시작일</label>
+          <label htmlFor="from">{common.dateFrom}</label>
           <DateInput key={`from-${q.from ?? ''}`} id="from" name="from" defaultValue={q.from ?? ''} aria-describedby={reversed ? 'period-err' : undefined} />
         </div>
         <div>
-          <label htmlFor="to">종료일</label>
+          <label htmlFor="to">{common.dateTo}</label>
           <DateInput key={`to-${q.to ?? ''}`} id="to" name="to" defaultValue={q.to ?? ''} aria-describedby={reversed ? 'period-err' : undefined} />
         </div>
         {/* 기간 역순 안내 — 날짜 칸 바로 아래 한 줄(13-229). 조회 버튼은 잠그지 않는다 */}
@@ -324,7 +324,7 @@ export default async function ChangesPage(props: {
       })() : site && !reversed ? (() => {
         // 조건 해제는 작업 기록 조건만 풀고 대상 종류 · 기간은 그대로
         const clear = appendKeep(new URLSearchParams(), { entity: entities, from: q.from, to: q.to })
-        return <WorkCondition text={[...site.words, `${workCount}건`].join(' · ')} clearHref={`${base}${clear.size ? `?${clear}` : ''}`} />
+        return <WorkCondition text={[...site.words, w.count(workCount)].join(' · ')} clearHref={`${base}${clear.size ? `?${clear}` : ''}`} />
       })() : !target && !reversed && sentence && <p className="filter-sentence" aria-label={common.filterOp.sentenceLabel}>{sentence}</p>}
 
       {/* 작업 색 범례 — 묶음 다섯, 목록과 같은 꼬리표(그림 U6, 13-70) */}
@@ -339,16 +339,16 @@ export default async function ChangesPage(props: {
         <ListEmpty
           className="changes__empty" resetHref={base}
           filtered={!(counts.total === 0 && !q.from && !q.to)}
-          empty="아직 변경 이력이 없습니다. 자산 · 사람 · 설정을 바꾸면 여기에 쌓입니다."
+          empty={w.empty}
         />
       ) : (
         // 좁은 화면에서는 이 칸 안에서만 가로로 민다 — 키보드로도 밀 수 있게 초점을 받고 이름을 단다(Modern Web Guidance responsive-table)
-        <div className="changes__scroll" role="region" aria-label="변경 이력 목록" tabIndex={0}>
+        <div className="changes__scroll" role="region" aria-label={w.listLabel} tabIndex={0}>
           <table className="changes__table">
             <thead>
               <tr>
-                <th>시각</th><th>수행자</th><th>작업</th><th>대상</th><th>변경 내용</th>
-                <th className="changes__actions" aria-label="상세" />
+                <th>{w.colAt}</th><th>{w.colActor}</th><th>{w.colWork}</th><th>{w.colTarget}</th><th>{w.colSummary}</th>
+                <th className="changes__actions" aria-label={w.open} />
               </tr>
             </thead>
             <tbody>
@@ -362,8 +362,8 @@ export default async function ChangesPage(props: {
                       <table className="changes__table changes__fold-table">
                         <thead className="sr-only">
                           <tr>
-                            <th>시각</th><th>수행자</th><th>작업</th><th>대상</th><th>변경 내용</th>
-                            <th className="changes__actions" aria-label="상세" />
+                            <th>{w.colAt}</th><th>{w.colActor}</th><th>{w.colWork}</th><th>{w.colTarget}</th><th>{w.colSummary}</th>
+                            <th className="changes__actions" aria-label={w.open} />
                           </tr>
                         </thead>
                         <tbody>{item.rows.map(renderRow)}</tbody>

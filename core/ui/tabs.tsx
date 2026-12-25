@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import type { NavItem } from '@/core/slots'
 import { ScrollToNow } from './scroll-to-now'
+import { frameText } from '@/core/locales/ko'
 
 /**
  * 묶음 안의 화면을 나란히 보여준다. **core 에 두는 이유**는 여러 모듈 화면이
@@ -23,7 +24,7 @@ export function Tabs({
 }) {
   if (items.length < (always ? 1 : 2)) return null
   return (
-    <nav className="tabs" aria-label="화면 묶음">
+    <nav className="tabs" aria-label={frameText.tabsNav}>
       {items.map((i) => (
         <Link
           key={i.href}

@@ -47,13 +47,13 @@ export default async function PiAccessPage(props: {
       <PageHead title={t.title} />
 
       {/* 필터 — 기간 버튼(13-232)과 접속자 선택 칸만(03-flows 36 "목록") */}
-      <FilterBar label="기간" picked={[q.from, q.to, actor].filter(Boolean).length}>
+      <FilterBar label={common.periodFilterLabel} picked={[q.from, q.to, actor].filter(Boolean).length}>
         <div>
-          <label htmlFor="from">시작일</label>
+          <label htmlFor="from">{common.dateFrom}</label>
           <DateInput key={`from-${q.from ?? ''}`} id="from" name="from" defaultValue={q.from ?? ''} aria-describedby={reversed ? 'period-err' : undefined} />
         </div>
         <div>
-          <label htmlFor="to">종료일</label>
+          <label htmlFor="to">{common.dateTo}</label>
           <DateInput key={`to-${q.to ?? ''}`} id="to" name="to" defaultValue={q.to ?? ''} aria-describedby={reversed ? 'period-err' : undefined} />
         </div>
         <div>
