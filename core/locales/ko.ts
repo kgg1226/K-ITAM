@@ -148,7 +148,7 @@ export const common = {
       line: (n: number, period: string) => `최고 관리자 ${n}명 · ${period}`,
       caption: '최고 관리자 전용 동작(자동)', kindHead: '동작 종류', countHead: '건수', actorHead: '처리자', listHead: '목록', view: '보기',
       kind: { DISPOSE: '폐기', PERMISSION: '권한 변경', LEFT: '퇴사 처리', PURGE: '파기', IMPORT_REVERT: '가져오기 취소', SELF_REQUEST: '자기 요청 처리' } as Record<string, string>,
-      reviewer: '검토자', reviewerNone: '선택', selfTitle: '기록을 남기는 본인은 검토자로 선택할 수 없습니다',
+      reviewer: '검토자', reviewerNone: '선택',
       reviewerRequired: '검토자를 선택해 주십시오.', reviewerBad: '검토자로 선택할 수 없는 사람입니다.',
     },
     publicTable: { caption: '공개 서버(자동)', asset: '자산', address: '공인 IP', ports: '열린 포트', at: '판정 시각', more: (n: number) => `외 ${n}대` },

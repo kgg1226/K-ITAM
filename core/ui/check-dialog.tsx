@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { showDate } from '@/core/ui/date'
 import { CHECK_MEMO_MAX, checkMemoError, type CheckResult } from '@/core/domain/periodic-check'
 import { common } from '@/core/locales/ko'
+import { PersonPick, type PickPerson } from './person-pick'
 
 const RESULTS: CheckResult[] = ['OK', 'ISSUE']
 
@@ -70,7 +71,7 @@ export function CheckRecord({ label, buttonClass, title, today, me, url, body, r
    * 결과 위 검토자 선택 칸 — 직무 분리 보완 검토(03-flows 26, 13-318 ② · 리뷰 R-270). 재직 · 휴직 임직원 "이름 · 소속", 필수.
    * `me` 는 기록하는 본인이라 고를 수 없다(사유는 title). `value` 는 미리 선택할 사람. 저장 때 `reviewerId` 로 보낸다
    */
-  reviewer?: { options: { id: string; label: string }[]; value: string | null; me: string | null }
+  reviewer?: { source: string; value: PickPerson | null; me: string | null }
 }) {
   const router = useRouter()
   const ref = useRef<HTMLDialogElement>(null)
@@ -80,8 +81,10 @@ export function CheckRecord({ label, buttonClass, title, today, me, url, body, r
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [items, setItems] = useState<Record<string, ItemState>>({})
-  const [reviewerId, setReviewerId] = useState(reviewer?.value ?? '')
+  const [reviewerId, setReviewerId] = useState(reviewer?.value?.id ?? '')
   const [peopleOpen, setPeopleOpen] = useState(false)
+  /** 창을 열 때마다 검토자 칸을 미리 선택한 사람으로 다시 그린다 */
+  const [openKey, setOpenKey] = useState(0)
   const people = autoLine?.tail?.people && autoLine.tail.people.rows.length > 0 ? autoLine.tail.people : null
   const itemOf = (assetId: string): ItemState => items[assetId] ?? { result: 'OK', memo: '' }
   const locked = !!itemTable && itemTable.rows.some((r) => itemOf(r.assetId).result === 'ISSUE')
@@ -95,7 +98,7 @@ export function CheckRecord({ label, buttonClass, title, today, me, url, body, r
   }
 
   function open() {
-    setResult('OK'); setMemo(''); setError(''); setItems({}); setReviewerId(reviewer?.value ?? ''); setPeopleOpen(false)
+    setResult('OK'); setMemo(''); setError(''); setItems({}); setReviewerId(reviewer?.value?.id ?? ''); setPeopleOpen(false); setOpenKey((k) => k + 1)
     ref.current?.showModal()
   }
 
@@ -259,20 +262,15 @@ export function CheckRecord({ label, buttonClass, title, today, me, url, body, r
             </div>
           </fieldset>
           {reviewer && (
-            <label className="log-review__field" htmlFor={`${id}-reviewer`}>
-              {common.checks.segregation.reviewer}
-              <select
-                id={`${id}-reviewer`} name="reviewerId" className="input" required value={reviewerId}
-                aria-invalid={error === common.checks.segregation.reviewerRequired || undefined}
-                aria-describedby={error ? `${id}-err` : undefined}
-                onChange={(e) => { setReviewerId(e.target.value); if (error) setError('') }}
-              >
-                <option value="">{common.checks.segregation.reviewerNone}</option>
-                {reviewer.options.map((o) => (
-                  <option key={o.id} value={o.id} disabled={o.id === reviewer.me} title={o.id === reviewer.me ? common.checks.segregation.selfTitle : undefined}>{o.label}</option>
-                ))}
-              </select>
-            </label>
+            <div className="log-review__field">
+              <label htmlFor={`${id}-reviewer`}>{common.checks.segregation.reviewer}</label>
+              <PersonPick
+                key={`${openKey}-reviewer`} id={`${id}-reviewer`} source={reviewer.source} value={reviewer.value}
+                skip={reviewer.me ? [reviewer.me] : []} required label={common.checks.segregation.reviewer} emptyLabel={common.checks.segregation.reviewerNone}
+                describedBy={error ? `${id}-err` : undefined}
+                onChange={(p) => { setReviewerId(p?.id ?? ''); if (error) setError('') }}
+              />
+            </div>
           )}
           <label className="log-review__field" htmlFor={`${id}-memo`}>
             {common.reviewMemoLabel}
