@@ -207,7 +207,7 @@ describe('[대상 아님] · [복원]', () => {
 
   it('지우고 기억한다 — 다음 수집이 다시 등록하지 않고, 복원하면 다시 등록한다', async () => {
     const serin = await prisma.person.findUniqueOrThrow({ where: { email: 'serin.oh@example.com' } })
-    await deleteSyncPerson(su(), { id: serin.id }, DAY1)
+    expect(await deleteSyncPerson(su(), { id: serin.id }, DAY1)).toBe('DELETED')
     expect(await prisma.person.findUnique({ where: { id: serin.id } })).toBeNull()
     const del = await prisma.changeLog.findFirstOrThrow({ where: { type: 'PERSON_DELETE' } })
     expect(del).toMatchObject({ entity: 'person', entityId: serin.id, action: 'DELETE', actorId: SU })
@@ -215,29 +215,79 @@ describe('[대상 아님] · [복원]', () => {
     await runPeopleSync(g.f, alert, DAY2)
     expect(await prisma.person.findUnique({ where: { email: 'serin.oh@example.com' } })).toBeNull()
     const line = await getPeopleSyncLine(su(), DAY2)
-    expect(line?.excluded.map((x) => [x.name, x.masked.includes('@') ? 'masked' : x.masked])).toEqual([['오세린', 'masked']])
+    expect(line?.excluded.map((x) => [x.kind, x.name, x.masked.includes('@') ? 'masked' : x.masked])).toEqual([['DELETED', '오세린', 'masked']])
     await deleteSyncExcluded(su(), { email: 'serin.oh@example.com' })
     await runPeopleSync(g.f, alert, new Date('2026-12-27T05:45:00+09:00'))
     expect(await prisma.person.findUnique({ where: { email: 'serin.oh@example.com' } })).not.toBeNull()
   })
 
-  it('보유 기록(서약 · 자산 등)이 있으면 400, 기능이 꺼져 있으면 404', async () => {
+  it('자동 등록이어도 기록(서약)이 있으면 지우지 않고 그 확인 줄만 숨긴다 — 다음 수집도 다시 띄우지 않고, 복원하면 다시 보인다', async () => {
+    const serin = await prisma.person.findUniqueOrThrow({ where: { email: 'serin.oh@example.com' } })
+    expect((await getPersonDetail(su(), serin.id)).syncCheck).toBe('NO_ORG')
+    await prisma.securityPledge.create({ data: { personId: serin.id, signedOn: new Date('2026-12-01'), source: 'MANUAL', createdBy: SU } })
+    expect(await deleteSyncPerson(su(), { id: serin.id }, DAY1)).toBe('HIDDEN')
+    expect(await prisma.person.findUnique({ where: { id: serin.id } })).not.toBeNull()
+    expect(await prisma.peopleSyncExcluded.count()).toBe(0)
+    expect(await listPeople(su(), { check: true })).toEqual([])
+    expect((await getPersonDetail(su(), serin.id)).syncCheck).toBeUndefined()
+    const log1 = await prisma.changeLog.findFirstOrThrow({ where: { type: 'SETTING_UPDATE', label: '임직원 자동 반영 대상 아님' } })
+    expect(log1.after).toEqual({ excluded: '오세린 · 조직 없음' })
+    await runPeopleSync(g.f, alert, DAY2)
+    expect(await listPeople(su(), { check: true })).toEqual([])
+    const line = await getPeopleSyncLine(su(), DAY2)
+    expect(line?.excluded).toMatchObject([{ kind: 'HIDDEN', personId: serin.id, reason: 'NO_ORG', name: '오세린' }])
+    await deleteSyncExcluded(su(), { personId: serin.id, reason: 'NO_ORG' })
+    expect((await listPeople(su(), { check: true })).map((p) => [p.name, p.syncCheck])).toEqual([['오세린', 'NO_ORG']])
+    expect(await prisma.person.findUnique({ where: { id: serin.id } })).not.toBeNull()
+  })
+
+  it('계정이 있으면(다른 모듈의 표) 지우기만 되돌리고 숨긴다 — 같은 트랜잭션, 사람 · 계정 그대로', async () => {
+    const serin = await prisma.person.findUniqueOrThrow({ where: { email: 'serin.oh@example.com' } })
+    const sw = await prisma.software.create({ data: { name: '시험 협업 도구', type: 'SAAS' } })
+    await prisma.softwareAccount.create({ data: { softwareId: sw.id, personId: serin.id, consumesSeat: false } })
+    expect(await deleteSyncPerson(su(), { id: serin.id }, DAY1)).toBe('HIDDEN')
+    expect(await prisma.person.findUnique({ where: { id: serin.id } })).not.toBeNull()
+    expect(await prisma.softwareAccount.count({ where: { personId: serin.id } })).toBe(1)
+    expect(await prisma.peopleSyncExcluded.count()).toBe(0)
+    expect(await prisma.peopleSyncHidden.count({ where: { personId: serin.id, reason: 'NO_ORG' } })).toBe(1)
+    expect(await prisma.changeLog.count({ where: { type: 'PERSON_DELETE' } })).toBe(0)
+  })
+
+  it('직접 등록한 퇴사자의 "퇴사자 계정 활성" 줄 — 사람 기록이 남고 같은 이유로 다시 띄우지 않는다. 복원하면 다음 수집에 다시', async () => {
+    const left = await prisma.person.create({ data: { name: '문서준', email: 'seojun.moon@example.com', status: 'LEFT', title: '책임' } })
+    usersNow = [...usersNow, { primaryEmail: 'seojun.moon@example.com', name: '문서준' }]
+    await runPeopleSync(g.f, alert, DAY2)
+    expect((await listPeople(su(), { check: true })).find((p) => p.id === left.id)?.syncCheck).toBe('LEFT_ACTIVE')
+    expect(await deleteSyncPerson(su(), { id: left.id }, DAY2)).toBe('HIDDEN')
+    expect(await prisma.person.findUniqueOrThrow({ where: { id: left.id } })).toMatchObject({ name: '문서준', status: 'LEFT', title: '책임' })
+    const day3 = new Date('2026-12-27T05:45:00+09:00')
+    await runPeopleSync(g.f, alert, day3)
+    expect((await listPeople(su(), { check: true })).find((p) => p.id === left.id)).toBeUndefined()
+    expect(await prisma.peopleSyncCheck.count({ where: { personId: left.id } })).toBe(0)
+    await deleteSyncExcluded(su(), { personId: left.id, reason: 'LEFT_ACTIVE' })
+    await runPeopleSync(g.f, alert, new Date('2026-12-28T05:45:00+09:00'))
+    expect((await listPeople(su(), { check: true })).find((p) => p.id === left.id)?.syncCheck).toBe('LEFT_ACTIVE')
+  })
+
+  it('확인 필요 줄이 없으면 400, 기능이 꺼져 있으면 404', async () => {
     const jiwoo = await prisma.person.findUniqueOrThrow({ where: { email: 'jiwoo.han@example.com' } })
-    await prisma.securityPledge.create({ data: { personId: jiwoo.id, signedOn: new Date('2026-12-01'), source: 'MANUAL', createdBy: SU } })
-    await expect(deleteSyncPerson(su(), { id: jiwoo.id })).rejects.toThrow('보유 자산 · 계정이 있어 대상 아님으로 둘 수 없습니다.')
+    await expect(deleteSyncPerson(su(), { id: jiwoo.id })).rejects.toThrow('확인 필요 줄이 없습니다.')
+    await expect(deleteSyncPerson(su(), { id: jiwoo.id })).rejects.toBeInstanceOf(Invalid)
     await expect(deleteSyncPerson({ ...su(), features: SEAT_ON }, { id: jiwoo.id })).rejects.toBeInstanceOf(NotFound)
     expect(await prisma.person.findUnique({ where: { id: jiwoo.id } })).not.toBeNull()
   })
 
-  it('파기하면 그 사람의 보인 시각 · 확인 필요 줄을 같은 트랜잭션에서 지운다', async () => {
+  it('파기하면 그 사람의 보인 시각 · 확인 필요 줄 · 숨긴 줄을 같은 트랜잭션에서 지운다', async () => {
     const jiwoo = await prisma.person.findUniqueOrThrow({ where: { email: 'jiwoo.han@example.com' } })
     usersNow = [{ primaryEmail: 'jiwoo.han@example.com', name: '한지우' }]
     await prisma.person.update({ where: { id: jiwoo.id }, data: { status: 'LEFT', retainUntil: new Date('2026-12-01') } })
     await runPeopleSync(g.f, alert, DAY2)
     expect(await prisma.peopleSyncCheck.count({ where: { personId: jiwoo.id } })).toBe(1)
+    await prisma.peopleSyncHidden.create({ data: { personId: jiwoo.id, reason: 'SUSPENDED', hiddenAt: DAY2 } })
     const v = (await prisma.person.findUniqueOrThrow({ where: { id: jiwoo.id } })).version
     await disposePerson(su(), { id: jiwoo.id, version: v }, DAY2)
     expect(await prisma.peopleSyncSeen.count({ where: { email: 'jiwoo.han@example.com' } })).toBe(0)
     expect(await prisma.peopleSyncCheck.count({ where: { personId: jiwoo.id } })).toBe(0)
+    expect(await prisma.peopleSyncHidden.count({ where: { personId: jiwoo.id } })).toBe(0)
   })
 })

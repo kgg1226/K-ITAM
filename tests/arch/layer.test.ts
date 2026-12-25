@@ -104,6 +104,7 @@ const TABLE_OWNER: Record<string, string> = {
   peopleSyncSeen: 'directory',
   peopleSyncExcluded: 'directory',
   peopleSyncCheck: 'directory',
+  peopleSyncHidden: 'directory',
   peopleSyncRun: 'directory',
   // 근무지(리뷰 R-195) — 사람 머리의 칸이 고르는 목록
   workLocation: 'directory',

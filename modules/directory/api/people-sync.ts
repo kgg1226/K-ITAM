@@ -6,16 +6,19 @@ import { handler } from '@/core/http/respond'
 import { deleteSyncExcluded, deleteSyncPerson } from '../service'
 
 const Exclude = z.object({ id: z.string().uuid() })
-const Restore = z.object({ email: z.string().max(320) })
+const Restore = z.union([
+  z.object({ email: z.string().max(320) }),
+  z.object({ personId: z.string().uuid(), reason: z.enum(['SUSPENDED', 'LEFT_ACTIVE', 'NO_ORG']) }),
+])
 
-/** [대상 아님] — `directory` 수정. 확인 창 없이 지우고 다시 등록하지 않는다 */
+/** [대상 아님] — `directory` 수정. 확인 창 없이 — 자동 등록 · 기록 없는 사람은 지우고, 그 밖은 확인 줄만 숨긴다(13-357 ⑦) */
 export const excludePOST = handler(async (req: Request) => {
   const ctx = await requireCtx()
-  await deleteSyncPerson(ctx, Exclude.parse(await req.json()))
-  return new Response(null, { status: 204 })
+  const done = await deleteSyncPerson(ctx, Exclude.parse(await req.json()))
+  return Response.json({ done })
 })
 
-/** [복원] — `directory` 수정. 기억만 지운다 */
+/** [복원] — `directory` 수정. 이메일 기억 또는 숨김을 지운다 */
 export const restorePOST = handler(async (req: Request) => {
   const ctx = await requireCtx()
   await deleteSyncExcluded(ctx, Restore.parse(await req.json()))

@@ -133,6 +133,8 @@ export type PersonDetailDto = {
   job?: { id: string; name: string; grade: Grade } | null
   /** 자동으로 등록한 날 — 머리 "자동" 태그(03-flows 14-3 · 리뷰 R-300). 기능이 켜졌을 때만 */
   syncCreatedDay?: string
+  /** 지금 보이는 확인 필요 이유 — ⋯ 메뉴 [대상 아님](13-357 ⑦). 기능이 켜졌고 줄이 있을 때만 */
+  syncCheck?: PeopleSyncReason
   /** 고용 형태(03-flows 39 · 리뷰 R-254) — 머리 "고용 형태" 칸과 "정보 수정" 의 기본값 */
   employment: PersonEmployment
   vendor: string | null
@@ -227,7 +229,11 @@ export type PeopleSyncPreviewDto =
   | { state: 'OK'; create: number; noOrg: number; names: { name: string; orgName: string | null }[]; more: number }
 
 /** "대상 아님 n개" 창 한 줄 — 최고 관리자에게만 원문 이메일(title) */
-export type PeopleSyncExcludedDto = { email: string; masked: string; name: string; excludedDay: string }
+/** "대상 아님 n개" 창의 줄 — 지운 사람(이메일 기억) 또는 숨긴 확인 줄(13-357 ⑦). key 는 화면 줄 열쇠 */
+export type PeopleSyncExcludedDto = { key: string; email: string; masked: string; name: string; excludedDay: string } & (
+  | { kind: 'DELETED' }
+  | { kind: 'HIDDEN'; personId: string; reason: PeopleSyncReason }
+)
 
 /** 외부 연동 업무 도구 줄 아래 "임직원 수집" 한 줄(screens 외부 연동) */
 export type PeopleSyncLineDto = { excluded: PeopleSyncExcludedDto[] } & (

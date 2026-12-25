@@ -8,6 +8,7 @@ import { ko } from '../locales/ko'
 import { REVERT_REASON_MAX } from '../rules'
 import { showDate } from '@/core/ui/date'
 import { assetListHref, orgHref, personHref } from '@/core/ui/links'
+import { MoreMenu } from '@/core/ui/more-menu'
 
 /**
  * 임직원 목록 표 — **목록은 보는 곳이다**(03-decisions 13-156). 조직 칸은 조직 화면 링크, 직무 칸은 글자다.
@@ -78,7 +79,7 @@ export function PeopleEditor({
               <tr>
                 <th>{ko.colName}</th>{showEmail && <th>{ko.colEmail}</th>}<th>{ko.colOrg}</th><th>{ko.colPersonTitle}</th>
                 {showJob && <th>{ko.colRole}</th>}<th>{ko.colStatus}</th>{showAssets && <th>{ko.colAssets}</th>}
-                {canManage && <th className="people__actions" aria-label={ko.actions} />}
+                {canManage && <th className={checkView ? 'people__actions people__actions--check' : 'people__actions'} aria-label={ko.actions} />}
               </tr>
             </thead>
             <tbody>
@@ -91,7 +92,7 @@ export function PeopleEditor({
                     <Link href={personHref(locale, p.id)}>{p.name}</Link>
                     {/* 확인 필요 이유(03-flows 14-3) — 그 값으로 거른 목록에서만, 회색 태그 하나 */}
                     {checkView && p.syncCheck && (
-                      <span className="tag tag--quiet">{p.syncCheck === 'NO_ORG' ? ko.peopleSync.noOrg : ko.peopleSync.reason[p.syncCheck]}</span>
+                      <span className="tag tag--quiet">{ko.peopleSync.reason[p.syncCheck]}</span>
                     )}
                     {/* 외부 인력(03-flows 39 · 리뷰 R-254) — 이름 칸 끝 무채색 "외부", 종료 예정일이 지나면 주황. 날짜는 title */}
                     {p.employment === 'EXTERNAL' && (
@@ -132,7 +133,27 @@ export function PeopleEditor({
                       ) : (p.assetCount ?? '')}
                     </td>
                   )}
-                  {canManage && (
+                  {canManage && checkView && p.syncCheck && !p.disposed ? (
+                    /*
+                      "확인 필요" 보기의 줄 끝(13-357 ⑧) — 이유에 맞는 처리 버튼 하나("공급자에서 정지" 면 [퇴사 처리]) + [대상 아님].
+                      [휴직] · [재직 복귀] 는 이 보기에서만 줄 ⋯ 메뉴로. 버튼 칸은 표 오른쪽 고정 · 줄바꿈 없음
+                    */
+                    <td className="people__actions people__actions--check">
+                      {p.syncCheck === 'SUSPENDED' && p.status !== 'LEFT' && canMarkLeft && (
+                        <Link className="btn btn--danger" href={`${personHref(locale, p.id)}?do=leave`}>{ko.markLeft}</Link>
+                      )}
+                      {/* [대상 아님](13-357 ⑦) — 확인 창 없이. 자동 등록 · 기록 없는 사람은 지우고, 그 밖은 확인 줄만 숨긴다. 결과는 아래 한 줄 */}
+                      <button type="button" className="btn" disabled={busy}
+                        onClick={async () => {
+                          if (await send('/api/directory/people-sync/exclude', 'POST', { id: p.id })) setNotice(ko.peopleSync.excluded)
+                        }}>{ko.peopleSync.exclude}</button>
+                      {p.status !== 'LEFT' && (
+                        <MoreMenu label={`${p.name} ${ko.personMore}`} items={[p.status === 'ACTIVE'
+                          ? { label: ko.markOnLeave, onSelect: () => { void patch(p, { status: 'ON_LEAVE' }) }, disabled: busy }
+                          : { label: ko.markActive, onSelect: () => { void patch(p, { status: 'ACTIVE' }) }, disabled: busy }]} />
+                      )}
+                    </td>
+                  ) : canManage && (
                     <td className="people__actions">
                       {p.status === 'LEFT' ? (
                         canMarkLeft && !p.disposed && reverting === p.id ? (
@@ -199,13 +220,6 @@ export function PeopleEditor({
                             <Link className="btn btn--danger" href={`${personHref(locale, p.id)}?do=leave`}>{ko.markLeft}</Link>
                           )}
                         </>
-                      )}
-                      {/* [대상 아님](03-flows 14-3) — 확인 창 없이 지우고 같은 이메일을 다시 등록하지 않는다. 결과는 아래 한 줄 */}
-                      {checkView && p.syncCheck && !p.disposed && (
-                        <button type="button" className="btn" disabled={busy}
-                          onClick={async () => {
-                            if (await send('/api/directory/people-sync/exclude', 'POST', { id: p.id })) setNotice(ko.peopleSync.excluded)
-                          }}>{ko.peopleSync.exclude}</button>
                       )}
                     </td>
                   )}

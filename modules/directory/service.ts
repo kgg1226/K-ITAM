@@ -142,15 +142,24 @@ async function peopleWhere(ctx: Ctx, filter: PeopleFilter, todayDay: string): Pr
 /** "확인 필요" 줄의 조건 — 저장한 이유가 있거나 "조직 없음"(계산) */
 const syncCheckWhere: Prisma.PersonWhereInput[] = [
   { syncCheck: { isNot: null } },
-  { syncCreatedAt: { not: null }, status: { in: ['ACTIVE', 'ON_LEAVE'] }, orgId: null },
+  { syncCreatedAt: { not: null }, status: { in: ['ACTIVE', 'ON_LEAVE'] }, orgId: null, syncHidden: { none: { reason: 'NO_ORG' } } },
 ]
 
+type SyncReasonInput = {
+  status: string; orgId: string | null; syncCreatedAt: Date | null
+  syncCheck: { reason: string } | null; syncHidden: { reason: string }[]
+}
+/** 지금 보이는 확인 필요 이유 하나 — 저장한 줄이 먼저, 없으면 "조직 없음"(계산, 숨기지 않았을 때) */
+function syncReasonOf(p: SyncReasonInput): PeopleSyncReason | null {
+  if (p.syncCheck) return p.syncCheck.reason as PeopleSyncReason
+  if (p.syncCreatedAt && p.status !== 'LEFT' && p.orgId === null && !p.syncHidden.some((h) => h.reason === 'NO_ORG')) return 'NO_ORG'
+  return null
+}
+
 /** 목록 줄의 확인 필요 이유 · 자동 등록 시각 — 기능이 켜졌을 때만 */
-function syncOfRow(ctx: Ctx, p: { status: string; orgId: string | null; syncCreatedAt: Date | null; syncCheck: { reason: string } | null; _count: { disposals: number } }) {
+function syncOfRow(ctx: Ctx, p: SyncReasonInput & { _count: { disposals: number } }) {
   if (!isFeatureOn(ctx.features, PEOPLE_SYNC) || p._count.disposals > 0) return {}
-  const reason: PeopleSyncReason | null = p.syncCheck
-    ? (p.syncCheck.reason as PeopleSyncReason)
-    : p.syncCreatedAt && p.status !== 'LEFT' && p.orgId === null ? 'NO_ORG' : null
+  const reason = syncReasonOf(p)
   return {
     ...(reason ? { syncCheck: reason } : {}),
     ...(p.syncCreatedAt ? { syncCreatedDay: kstToday(p.syncCreatedAt) } : {}),
@@ -163,6 +172,7 @@ const PEOPLE_INCLUDE = {
   // 보유 중인 자산만 센다. 폐기된 것은 보유로 보지 않는다.
   _count: { select: { assets: { where: { opStatus: { not: 'DISPOSED' } } }, disposals: true } },
   syncCheck: { select: { reason: true } },
+  syncHidden: { select: { reason: true } },
 } satisfies Prisma.PersonInclude
 
 /** 같은 상태 · 같은 이름이어도 쪽을 넘길 때 줄이 겹치지 않게 id 를 끝에 둔다 */
@@ -605,6 +615,7 @@ export async function disposePerson(ctx: Ctx, input: { id: string; version: numb
     // 임직원 자동 반영의 보인 시각 · 확인 필요 줄(03-flows 14-3 "보관" · 18) — 같은 directory 의 표라 같은 트랜잭션에서
     await tx.peopleSyncSeen.deleteMany({ where: { email: p.email } })
     await tx.peopleSyncCheck.deleteMany({ where: { personId: p.id } })
+    await tx.peopleSyncHidden.deleteMany({ where: { personId: p.id } })
     await tx.personDisposal.create({
       data: { personId: p.id, retainedUntil: p.retainUntil!, disposedAt: now, disposedBy: ctx.userId, method: 'MASK' },
     })
@@ -1297,6 +1308,8 @@ export async function getPersonDetail(ctx: Ctx, personId: string): Promise<Perso
       jobRole: { select: { id: true, name: true, ciaC: true, ciaI: true, ciaA: true } },
       workLocation: { select: { id: true, name: true } },
       _count: { select: { disposals: true } },
+      syncCheck: { select: { reason: true } },
+      syncHidden: { select: { reason: true } },
     },
   })
   if (!p) throw new NotFound(personId)
@@ -1320,6 +1333,8 @@ export async function getPersonDetail(ctx: Ctx, personId: string): Promise<Perso
     ...(canManageDirectory(ctx) ? { security: await securityOf(p.id) } : {}),
     // "자동" 태그(03-flows 14-3 · 리뷰 R-300) — 기능이 꺼지면 없다
     ...(p.syncCreatedAt && !disposed && isFeatureOn(ctx.features, PEOPLE_SYNC) ? { syncCreatedDay: kstToday(p.syncCreatedAt) } : {}),
+    // 상세 ⋯ [대상 아님] — 확인 필요 줄이 있는 사람만(13-357 ⑦)
+    ...(() => { const r = !disposed && isFeatureOn(ctx.features, PEOPLE_SYNC) ? syncReasonOf(p) : null; return r ? { syncCheck: r } : {} })(),
   }
 }
 
@@ -2022,9 +2037,6 @@ export async function listPeopleByIds(ctx: Ctx, ids: readonly string[]): Promise
 
 const SYNC_PROVIDERS: readonly SeatProvider[] = ['GOOGLE', 'MICROSOFT']
 
-/** [대상 아님] 이 막히는 보유 기록 — 03-flows 14-3 */
-const EXCLUDE_BLOCKED = '보유 자산 · 계정이 있어 대상 아님으로 둘 수 없습니다.'
-
 export type PeopleSyncRunResult = { ok: boolean; failReason?: SeatFailReason; users?: number; created?: number; flagged?: number }
 
 type FetchedLists = { lists: Map<SeatProvider, ProviderUser[]>; failed: Map<SeatProvider, SeatFailReason> }
@@ -2093,9 +2105,11 @@ async function applyPeopleSyncTx(
   // 확인 필요 줄 — 받은 공급자 몫만 다시 쓴다
   await tx.peopleSyncCheck.deleteMany({ where: { provider: { in: received } } })
   const kept = new Set((await tx.peopleSyncCheck.findMany({ select: { personId: true } })).map((k) => k.personId))
+  // [대상 아님] 으로 숨긴 (사람 · 이유)는 다시 띄우지 않는다(13-357 ⑦)
+  const hidden = new Set((await tx.peopleSyncHidden.findMany({ select: { personId: true, reason: true } })).map((h) => `${h.personId}|${h.reason}`))
   const flagged = new Map<SeatProvider, number>()
   for (const ch of judged.checks) {
-    if (kept.has(ch.personId)) continue
+    if (kept.has(ch.personId) || hidden.has(`${ch.personId}|${ch.reason}`)) continue
     await tx.peopleSyncCheck.create({ data: { personId: ch.personId, reason: ch.reason, provider: ch.provider, since: now } })
     flagged.set(ch.provider, (flagged.get(ch.provider) ?? 0) + 1)
   }
@@ -2206,60 +2220,113 @@ function requirePeopleSync(ctx: Ctx) {
 }
 
 /**
- * [대상 아님] — 확인 창 없이 그 사람을 원장에서 지우고 이메일을 기억한다(다음 수집이 다시 등록하지 않는다). `directory` 수정.
- * 자산 · 계정 · 서약 · 이수 기록이 있으면 400. 변경 이력 `PERSON_DELETE` 한 줄(사유 "대상 아님"). 이름 · 이메일은 기억 표에만 남긴다.
+ * [대상 아님] — 확인 창 없이 바로 처리한다(13-357 ⑦). `directory` 수정.
+ * 자동 수집이 등록했고 기록이 하나도 없는 사람 → 원장에서 지우고 이메일을 기억(`PERSON_DELETE`, 사유 "대상 아님").
+ * 그 밖의 사람 → 지금 보이는 이유의 확인 줄만 숨긴다(`people_sync_hidden`, `SETTING_UPDATE`). 확인 필요 줄이 없으면 400.
+ * 계정(account 층의 표)은 세지 않는다 — 지워 보고 DB 가 막으면(P2003) 저장점으로 그 지우기만 되돌려 숨김으로 간다(한 트랜잭션).
  */
-export async function deleteSyncPerson(ctx: Ctx, input: { id: string }, now: Date = new Date()): Promise<void> {
+export async function deleteSyncPerson(ctx: Ctx, input: { id: string }, now: Date = new Date()): Promise<'DELETED' | 'HIDDEN'> {
   requirePeopleSync(ctx)
   requireManage(ctx)
-  try {
-    await prisma.$transaction(async (tx) => {
-      const p = await tx.person.findUnique({
-        where: { id: input.id },
-        select: {
-          id: true, email: true, name: true,
-          _count: { select: { assets: true, pledges: true, trainings: true, disposals: true } },
-        },
-      })
-      if (!p) throw new NotFound(input.id)
-      const c = p._count
-      if (c.disposals > 0) throw new Conflict('이미 파기한 사람입니다.')
-      // 계정(account 층의 표)은 세지 않는다 — DB 가 지우기를 막는다(아래 P2003)
-      if (c.assets + c.pledges + c.trainings > 0) throw new Invalid(EXCLUDE_BLOCKED)
+  return prisma.$transaction(async (tx) => {
+    const p = await tx.person.findUnique({
+      where: { id: input.id },
+      select: {
+        id: true, email: true, name: true, status: true, orgId: true, syncCreatedAt: true,
+        syncCheck: { select: { reason: true } }, syncHidden: { select: { reason: true } },
+        _count: { select: { assets: true, pledges: true, trainings: true, disposals: true } },
+      },
+    })
+    if (!p) throw new NotFound(input.id)
+    const c = p._count
+    if (c.disposals > 0) throw new Conflict('이미 파기한 사람입니다.')
+    const reason = syncReasonOf(p)
+    if (!reason) throw new Invalid(ko.peopleSync.noCheck)
+    if (p.syncCreatedAt && c.assets + c.pledges + c.trainings === 0 && (await tryDeletePersonTx(tx, p.id))) {
       await tx.peopleSyncExcluded.upsert({
         where: { email: p.email }, create: { email: p.email, name: p.name, excludedAt: now, excludedBy: ctx.userId }, update: { excludedAt: now, excludedBy: ctx.userId },
       })
-      await tx.peopleSyncCheck.deleteMany({ where: { personId: p.id } })
-      await tx.person.delete({ where: { id: p.id } })
       await writeChangeLog(tx, ctx, {
         entity: 'person', entityId: p.id, type: 'PERSON_DELETE', label: `${p.name} <${p.email}>`, action: 'DELETE',
         before: { name: p.name, email: p.email }, after: { reason: ko.peopleSync.excludeReason },
       })
+      return 'DELETED'
+    }
+    await tx.peopleSyncHidden.upsert({
+      where: { personId_reason: { personId: p.id, reason } },
+      create: { personId: p.id, reason, hiddenAt: now, hiddenBy: ctx.userId }, update: { hiddenAt: now, hiddenBy: ctx.userId },
     })
+    await tx.peopleSyncCheck.deleteMany({ where: { personId: p.id, reason } })
+    await writeChangeLog(tx, ctx, {
+      entity: 'app_setting', entityId: 'peopleSync.excluded', type: 'SETTING_UPDATE', label: ko.peopleSync.hideLabel, action: 'UPDATE',
+      before: { excluded: null }, after: { excluded: `${p.name} · ${ko.peopleSync.reasonOf(reason)}` },
+    })
+    return 'HIDDEN'
+  })
+}
+
+/** 지워 본다 — 다른 표가 가리켜 DB 가 막으면(P2003) 저장점까지 되돌리고 false. 트랜잭션은 이어 쓸 수 있다 */
+async function tryDeletePersonTx(tx: Prisma.TransactionClient, personId: string): Promise<boolean> {
+  await tx.$executeRaw`SAVEPOINT people_sync_exclude`
+  try {
+    await tx.peopleSyncCheck.deleteMany({ where: { personId } })
+    await tx.person.delete({ where: { id: personId } })
+    await tx.$executeRaw`RELEASE SAVEPOINT people_sync_exclude`
+    return true
   } catch (e) {
-    // 다른 기록이 이 사람을 가리키면 DB 가 막는다 — 같은 안내
-    if (typeof e === 'object' && e !== null && (e as { code?: string }).code === 'P2003') throw new Invalid(EXCLUDE_BLOCKED)
+    if (typeof e === 'object' && e !== null && (e as { code?: string }).code === 'P2003') {
+      await tx.$executeRaw`ROLLBACK TO SAVEPOINT people_sync_exclude`
+      return false
+    }
     throw e
   }
 }
 
-/** "대상 아님 n개" 창의 줄 — 이메일은 가려 적고 원문은 화면 `title` 에(이 줄을 보는 사람은 최고 관리자뿐) */
+/** "대상 아님 n개" 창의 줄 — 지운 사람(이메일 기억)과 숨긴 확인 줄. 이메일은 가려 적고 원문은 화면 `title` 에(최고 관리자뿐) */
 async function listSyncExcludedRows(): Promise<PeopleSyncExcludedDto[]> {
-  const rows = await prisma.peopleSyncExcluded.findMany({ orderBy: [{ excludedAt: 'desc' }, { email: 'asc' }], take: 500 })
-  return rows.map((r) => ({ email: r.email, masked: maskLogin(r.email) ?? '', name: r.name, excludedDay: kstToday(r.excludedAt) }))
+  const [deleted, hidden] = await Promise.all([
+    prisma.peopleSyncExcluded.findMany({ orderBy: [{ excludedAt: 'desc' }, { email: 'asc' }], take: 500 }),
+    prisma.peopleSyncHidden.findMany({
+      where: { person: { disposals: { none: {} } } },
+      orderBy: [{ hiddenAt: 'desc' }, { personId: 'asc' }], take: 500,
+      select: { personId: true, reason: true, hiddenAt: true, person: { select: { name: true, email: true } } },
+    }),
+  ])
+  const rows: (PeopleSyncExcludedDto & { at: Date })[] = [
+    ...deleted.map((r) => ({ kind: 'DELETED' as const, key: r.email, email: r.email, masked: maskLogin(r.email) ?? '', name: r.name, excludedDay: kstToday(r.excludedAt), at: r.excludedAt })),
+    ...hidden.map((h) => ({
+      kind: 'HIDDEN' as const, key: `${h.personId}|${h.reason}`, personId: h.personId, reason: h.reason as PeopleSyncReason,
+      email: h.person.email, masked: maskLogin(h.person.email) ?? '', name: h.person.name, excludedDay: kstToday(h.hiddenAt), at: h.hiddenAt,
+    })),
+  ]
+  return rows.sort((a, b) => b.at.getTime() - a.at.getTime()).slice(0, 500).map(({ at: _at, ...r }) => r)
 }
 
-/** [복원] — 기억만 지운다. 사람은 다음 수집이 다시 등록한다. `directory` 수정 */
-export async function deleteSyncExcluded(ctx: Ctx, input: { email: string }): Promise<void> {
+/** [복원] — 지운 사람은 이메일 기억을 지워 다음 수집이 다시 등록하고, 숨긴 줄은 숨김을 지워 다시 띄운다. `directory` 수정 */
+export async function deleteSyncExcluded(
+  ctx: Ctx, input: { email: string } | { personId: string; reason: PeopleSyncReason },
+): Promise<void> {
   requirePeopleSync(ctx)
   requireManage(ctx)
   await prisma.$transaction(async (tx) => {
-    const row = await tx.peopleSyncExcluded.findUnique({ where: { email: input.email.trim().toLowerCase() } })
+    if ('email' in input) {
+      const row = await tx.peopleSyncExcluded.findUnique({ where: { email: input.email.trim().toLowerCase() } })
+      if (!row) throw new NotFound()
+      await tx.peopleSyncExcluded.delete({ where: { email: row.email } })
+      await writeChangeLog(tx, ctx, {
+        entity: 'app_setting', entityId: 'peopleSync.excluded', type: 'SETTING_UPDATE', label: ko.peopleSync.restoreLabel, action: 'UPDATE',
+        before: { excluded: maskLogin(row.email) }, after: { excluded: null },
+      })
+      return
+    }
+    const row = await tx.peopleSyncHidden.findUnique({
+      where: { personId_reason: { personId: input.personId, reason: input.reason } }, select: { reason: true, person: { select: { name: true } } },
+    })
     if (!row) throw new NotFound()
-    await tx.peopleSyncExcluded.delete({ where: { email: row.email } })
+    await tx.peopleSyncHidden.delete({ where: { personId_reason: { personId: input.personId, reason: input.reason } } })
     await writeChangeLog(tx, ctx, {
       entity: 'app_setting', entityId: 'peopleSync.excluded', type: 'SETTING_UPDATE', label: ko.peopleSync.restoreLabel, action: 'UPDATE',
-      before: { excluded: maskLogin(row.email) }, after: { excluded: null },
+      before: { excluded: `${row.person.name} · ${ko.peopleSync.reasonOf(row.reason as PeopleSyncReason)}` }, after: { excluded: null },
     })
   })
 }

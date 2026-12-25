@@ -850,6 +850,7 @@ enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **�
 | `SeatProvider` | `MICROSOFT` | Microsoft 365 | 업무 도구 시트 배정을 Microsoft Graph 에서 받는다 |
 | `PeopleSyncCheckReason` | `SUSPENDED` | 공급자에서 정지 | 재직자가 공급자에서 정지 · 보관 · 목록에서 사라졌다(03-flows 14-3 · 리뷰 R-300) |
 | `PeopleSyncCheckReason` | `LEFT_ACTIVE` | 퇴사자 계정 활성 | 퇴사자(파기 전)가 공급자에서 아직 활성이다 |
+| `PeopleSyncCheckReason` | `NO_ORG` | 조직 없음 | 자동으로 등록한 재직 · 휴직자에게 조직이 없다 — 계산하는 이유라 숨긴 줄(`people_sync_hidden`)에만 저장한다(13-357 ⑦) |
 | `SeatUnmatchedReason` | `NO_PERSON` | 사람 없음 | 공급자에 배정된 이메일이 어느 임직원과도 같지 않다 — 별칭 · 외부 계정 · 공용 메일함일 수 있다 |
 | `SeatUnmatchedReason` | `DUPLICATE` | 이메일 중복 | 그 이메일을 쓰는 재직 · 휴직자가 둘 이상이라 자동으로 정하지 않았다 |
 | `CiaSource` | `INHERITED` | 직무에서 물려받음 | 등급을 사용자의 직무에서 받았다 |

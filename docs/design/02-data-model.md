@@ -530,6 +530,10 @@ email(기본키, 소문자) · name(지울 때의 이름 — 복원 창에 보�
 
 personId(기본키) · reason(`SUSPENDED` 공급자에서 정지 · `LEFT_ACTIVE` 퇴사자 계정 활성) · provider? (한 공급자만 보고 정한 줄) · since(처음 표시된 시각, 실행마다 이어받는다). 실행마다 목록을 끝까지 받은 공급자 몫을 다시 쓴다. "조직 없음" 은 줄을 두지 않고 계산한다(`person.syncCreatedAt` 있음 · 조직 없음 · 퇴사 아님). 주인은 directory.
 
+### people_sync_hidden — 숨긴 확인 필요 줄 (2026-12-25, 13-357 ⑦ · 리뷰 411)
+
+personId · reason(`SUSPENDED` · `LEFT_ACTIVE` · `NO_ORG`) — 묶음 기본키. hiddenAt · hiddenBy?. [대상 아님] 을 눌렀지만 지울 수 없는 사람(직접 등록했거나 기록이 있음)의 그 이유 확인 줄을 다시 띄우지 않는다 — 수집은 이 (사람 · 이유)의 `people_sync_check` 줄을 만들지 않고, "조직 없음" 계산도 뺀다. [복원]은 줄을 지운다. 사람을 지우면 함께 지워지고(`ON DELETE CASCADE`), 파기하면 같은 트랜잭션에서 지운다. 주인은 directory.
+
 ### people_sync_run — 임직원 자동 반영 실행 (2026-12-25, 리뷰 R-300)
 
 id · provider · startedAt · finishedAt? · ok · users(받은 활성 사용자 수) · created(등록) · flagged(확인 필요 — 공급자에서 정지 · 퇴사자 계정 활성) · failReason?(`CONFIG` · `AUTH` · `HTTP` · `NETWORK` · `PARSE` 만 — 이메일 · 응답 본문 없음). 1년 뒤 지운다(`people-sync-run-cleanup`). 주인은 directory.

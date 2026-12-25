@@ -143,34 +143,66 @@ test('켜짐 — 확인 필요 값 · 이유 태그 · [대상 아님] · 자동
   await expect(row('문서준').getByText('퇴사자 계정 활성')).toBeVisible()
   await expect(row('강하린')).toHaveCount(0)
   await expect(row('오세린').locator('td').first()).toHaveAttribute('title', /회사 계정 연결 · 처음 등록 \d{4}\/\d{2}\/\d{2}/)
+  // 줄 끝 버튼은 최대 둘(13-357 ⑧) — 처리 버튼 하나 + [대상 아님], [휴직] 은 줄 ⋯ 메뉴. 버튼 칸은 오른쪽 고정
+  await expect(row('한지우').getByRole('button', { name: '대상 아님' })).toBeVisible()
+  await expect(row('한지우').getByRole('button', { name: '휴직' })).toHaveCount(0)
+  await expect(row('문서준').getByRole('link', { name: '퇴사 처리' })).toHaveCount(0)
+  await expect(row('문서준').getByRole('button', { name: '대상 아님' })).toBeVisible()
+  await expect(row('오세린').locator('td.people__actions--check')).toHaveCSS('position', 'sticky')
+  await row('오세린').getByRole('button', { name: '오세린 임직원 더 보기' }).click()
+  await expect(row('오세린').getByRole('button', { name: '휴직' })).toBeVisible()
+  await row('오세린').getByRole('button', { name: '오세린 임직원 더 보기' }).click()
   await row('한지우').scrollIntoViewIfNeeded()
   await page.evaluate(() => window.scrollBy(0, -200))
   await both(page, 'people-check')
+  // 390px — 버튼 둘과 ⋯ 가 모두 보인다(표는 가로로 넘기고 버튼 칸은 고정)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await row('한지우').scrollIntoViewIfNeeded()
+  for (const b of [row('한지우').getByRole('link', { name: '퇴사 처리' }), row('한지우').getByRole('button', { name: '대상 아님' }), row('한지우').getByRole('button', { name: '한지우 임직원 더 보기' })]) {
+    await expect(b).toBeInViewport()
+  }
+  await both(page, 'people-check-390')
+  await page.setViewportSize({ width: 1280, height: 720 })
 
-  // [대상 아님] — 확인 창 없이 지우고 결과 한 줄
+  // [대상 아님] — 자동 등록 · 기록 없는 사람은 확인 창 없이 지우고 결과 한 줄(13-357 ⑦)
   await row('오세린').getByRole('button', { name: '대상 아님' }).click()
   await expect(page.getByText('대상 아님으로 두었습니다.')).toBeVisible()
   await expect(row('오세린')).toHaveCount(0)
+  // 직접 등록한 퇴사자 — 사람은 남고 그 확인 줄만 숨긴다
+  await row('문서준').getByRole('button', { name: '대상 아님' }).click()
+  await expect(row('문서준')).toHaveCount(0)
+  await page.goto(`/ko/people/${ids.seojun}`)
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('문서준')
 
-  // 상세 "자동" 태그 — title 에 처음 등록한 날
+  // 상세 "자동" 태그 — title 에 처음 등록한 날. ⋯ 메뉴의 [대상 아님] 도 같은 동작(확인 필요 줄이 있는 사람만)
+  await page.goto(`/ko/people/${ids.harin}`)
+  await page.locator('.page-head').getByRole('button', { name: '더 보기' }).click()
+  await expect(page.locator('.page-head').getByRole('button', { name: '대상 아님' })).toHaveCount(0)
   await page.goto(`/ko/people/${ids.jiwoo}`)
   const auto = page.locator('.page-head').getByText('자동', { exact: true })
   await expect(auto).toBeVisible()
   await expect(auto).toHaveAttribute('title', /^회사 계정 연결 · 처음 등록 \d{4}\/\d{2}\/\d{2}$/)
   await both(page, 'detail-auto')
+  await page.locator('.page-head').getByRole('button', { name: '더 보기' }).click()
+  await page.locator('.page-head').getByRole('button', { name: '대상 아님' }).click()
+  await expect(page).toHaveURL(/\/ko\/people\?status=CHECK$/)
+  await expect(row('한지우')).toHaveCount(0)
 
-  // 외부 연동 — 업무 도구 줄 아래 한 줄 · "대상 아님 1개" 창 [복원]
+  // 외부 연동 — 업무 도구 줄 아래 한 줄 · "대상 아님 3개"(지운 둘 · 숨긴 하나) 창 [복원]
   await page.goto('/ko/settings')
   const line = page.locator('#people-sync')
   await expect(line).toContainText(/임직원 수집 · 마지막 \d{4}\/\d{2}\/\d{2} \d{2}:\d{2} · 등록 3/)
-  await line.getByRole('button', { name: '대상 아님 1개' }).click()
+  await line.getByRole('button', { name: '대상 아님 3개' }).click()
   const dlg = page.getByRole('dialog', { name: '대상 아님' })
   await expect(dlg.getByRole('cell', { name: '오세린' })).toBeVisible()
+  await expect(dlg.getByRole('cell', { name: '문서준' })).toBeVisible()
   await expect(dlg.getByRole('cell', { name: email('serin') })).toHaveCount(0)
   await line.scrollIntoViewIfNeeded()
   await both(page, 'excluded-dialog')
-  await dlg.getByRole('button', { name: '복원' }).click()
-  await expect(line.getByRole('button', { name: /대상 아님/ })).toHaveCount(0)
+  await dlg.locator('tr').filter({ hasText: '문서준' }).getByRole('button', { name: '복원' }).click()
+  await expect(line.getByRole('button', { name: '대상 아님 2개' })).toBeVisible()
+  await expect(dlg.getByRole('cell', { name: '문서준' })).toHaveCount(0)
+  await page.keyboard.press('Escape')
 
   // 변경 이력 — 자동 수집 등록은 하루 한 줄
   await page.goto('/ko/settings/changes')

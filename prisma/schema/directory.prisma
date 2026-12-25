@@ -26,6 +26,8 @@ model JobRole {
 enum PeopleSyncCheckReason {
   SUSPENDED
   LEFT_ACTIVE
+  /// 숨긴 줄(people_sync_hidden)에만 쓴다 — "조직 없음" 확인 줄은 계산한다
+  NO_ORG
 }
 
 /// 공급자 사용자를 마지막으로 본 시각(02-data-model `people_sync_seen`). 기본 이메일 · 별칭마다 한 줄
@@ -59,6 +61,18 @@ model PeopleSyncCheck {
   since    DateTime
 
   @@map("people_sync_check")
+}
+
+/// 숨긴 확인 필요 줄(02-data-model `people_sync_hidden`, 13-357 ⑦) — 같은 이유로 다시 띄우지 않는다
+model PeopleSyncHidden {
+  personId String                @map("person_id") @db.Uuid
+  person   Person                @relation(fields: [personId], references: [id], onDelete: Cascade)
+  reason   PeopleSyncCheckReason
+  hiddenAt DateTime              @map("hidden_at")
+  hiddenBy String?               @map("hidden_by")
+
+  @@id([personId, reason])
+  @@map("people_sync_hidden")
 }
 
 /// 임직원 자동 반영 실행(02-data-model `people_sync_run`). 1년 뒤 지운다

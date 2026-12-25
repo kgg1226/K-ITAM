@@ -53,6 +53,8 @@ export const ko = {
   orgNewTitle: '새 조직',
   orgEditTitle: '조직 수정',
   orgMore: '조직 더 보기',
+  /** "확인 필요" 보기 줄의 ⋯(13-357 ⑧) */
+  personMore: '임직원 더 보기',
   orgName: '조직 이름',
   orgParentNone: '없음 (최상위)',
   orgMembers: '구성원',
@@ -344,8 +346,10 @@ export const ko = {
     provider: { GOOGLE: 'Google Workspace', MICROSOFT: 'Microsoft 365' } as Record<'GOOGLE' | 'MICROSOFT', string>,
     statusCheck: '확인 필요',
     /** 저장하는 이유(`PeopleSyncCheckReason`) — "조직 없음" 은 계산이라 따로 */
-    reason: { SUSPENDED: '공급자에서 정지', LEFT_ACTIVE: '퇴사자 계정 활성' } as Record<'SUSPENDED' | 'LEFT_ACTIVE', string>,
-    noOrg: '조직 없음',
+    reason: { SUSPENDED: '공급자에서 정지', LEFT_ACTIVE: '퇴사자 계정 활성', NO_ORG: '조직 없음' } as Record<'SUSPENDED' | 'LEFT_ACTIVE' | 'NO_ORG', string>,
+    reasonOf: (r: 'SUSPENDED' | 'LEFT_ACTIVE' | 'NO_ORG') => ({ SUSPENDED: '공급자에서 정지', LEFT_ACTIVE: '퇴사자 계정 활성', NO_ORG: '조직 없음' })[r],
+    noCheck: '확인 필요 줄이 없습니다.',
+    hideLabel: '임직원 자동 반영 대상 아님',
     leave: '퇴사 처리',
     exclude: '대상 아님',
     excluded: '대상 아님으로 두었습니다.',

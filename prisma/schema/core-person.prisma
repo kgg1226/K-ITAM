@@ -85,6 +85,7 @@ model Person {
   seatEmailLinks SeatSyncEmailLink[]
   /// 임직원 자동 반영의 확인 필요 줄(directory 의 표, 리뷰 R-300)
   syncCheck      PeopleSyncCheck?
+  syncHidden     PeopleSyncHidden[]
 
   @@index([orgId])
   @@index([jobRoleId])

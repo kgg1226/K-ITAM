@@ -51,6 +51,7 @@ export async function cleanDb(): Promise<void> {
   await wipe('peopleSyncSeen', () => prisma.peopleSyncSeen.deleteMany())
   await wipe('peopleSyncExcluded', () => prisma.peopleSyncExcluded.deleteMany())
   await wipe('peopleSyncCheck', () => prisma.peopleSyncCheck.deleteMany())
+  await wipe('peopleSyncHidden', () => prisma.peopleSyncHidden.deleteMany())
   await wipe('peopleSyncRun', () => prisma.peopleSyncRun.deleteMany())
   await wipe('licensePlan', () => prisma.licensePlan.deleteMany())
   await wipe('softwareReview', () => prisma.softwareReview.deleteMany())
