@@ -24,7 +24,7 @@ export type SoftwareRaiseField = { admin: number | null; autoText: string }
  * 등록은 한 요청(`defaultPlan`)이고, 수정은 소프트웨어를 고친 뒤 바뀐 것이 있을 때만 그 플랜을 고친다(플랜 수정과 같은 요청).
  */
 export function SoftwareForm({
-  software, onDone, showPrice, defaultPlan, raise, seatSku = null,
+  software, onDone, showPrice, defaultPlan, raise, seatSku = null, prefill, unlistedApp,
 }: {
   /** 수정일 때만 들어온다. */
   software?: SoftwareDto
@@ -43,12 +43,16 @@ export function SoftwareForm({
    * 플랜을 더하면 넘기지 않아 칸이 사라지고, 연결은 플랜 수정 칸에서 본다(13-351 ③)
    */
   seatSku?: SeatSkuChoiceDto | null
+  /** 등록일 때 미리 채울 이름 — 원장에 없는 앱의 "새로 등록"(03-flows 47 · 리뷰 R-301) */
+  prefill?: { name: string }
+  /** 등록과 같은 요청으로 이을 원장에 없는 앱(같은 트랜잭션) */
+  unlistedApp?: { provider: 'MICROSOFT'; appKey: string }
 }) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [f, setF] = useState({
-    name: software?.name ?? '',
+    name: software?.name ?? prefill?.name ?? '',
     vendor: software?.vendor ?? '',
     type: (software?.type ?? 'SAAS') as SoftwareType,
     note: software?.note ?? '',
@@ -96,6 +100,7 @@ export function SoftwareForm({
       // 칸을 보인 때만 보낸다 — 보내지 않으면 서버가 그대로 둔다. 비우면 null(자동)
       ...(raise ? { expectedRaisePct: f.raise.trim() === '' ? null : f.raise.trim() } : {}),
       ...(software ? { version: software.version } : { defaultPlan: { seatTotal: null, unitPrice: null, currency: null, ...planValues() } }),
+      ...(!software && unlistedApp ? { unlistedApp } : {}),
     }
     const res = await fetch(
       software ? `/api/account/software/${software.id}` : '/api/account/software',

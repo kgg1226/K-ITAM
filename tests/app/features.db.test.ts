@@ -90,7 +90,7 @@ describe('기능 탭 · 예약 작업 · 정기 점검 (2차)', () => {
     expect(dto.groups[2]!.rows.every((r) => !r.on && r.locked === null)).toBe(true)
     expect(dto.groups[0]!.rows.every((r) => r.on && r.locked === 'basic')).toBe(true)
     // 운영 묶음은 켜진 채 설치된다 — 업무 도구 시트 · 임직원 자동 반영 · 클라우드 구성도는 연결 정보가 있어야 해서 처음에 꺼짐(13-349 ② · 13-350)
-    expect(dto.groups[1]!.rows.every((r) => r.on === !['seat-sync', 'people-sync', 'cloud-map'].includes(r.id) && r.locked === null)).toBe(true)
+    expect(dto.groups[1]!.rows.every((r) => r.on === !['seat-sync', 'people-sync', 'unlisted-apps', 'cloud-map'].includes(r.id) && r.locked === null)).toBe(true)
     await saveFeature(su, { id: 'eol', on: false, reason: '시험' })
     const after = await listFeatures(su)
     expect(after.groups[1]!.rows.find((r) => r.id === 'eol')!.on).toBe(false)
