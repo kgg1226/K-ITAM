@@ -273,6 +273,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | 등록 기기 | 그 계정으로 로그인할 수 있게 등록한 브라우저 | 일반 설정 · 사용자별 권한 ⋯ · 변경 이력의 대상 | 신뢰 기기(쿠키의 "신뢰된 기기" 와 다르다) |
 | 기기 등록 코드 | 새 기기를 등록할 때 넣는 일회용 코드(15분) | 사용자별 권한 ⋯ · 기기 등록 화면 | 인증 번호 · OTP |
 | 연동 라이선스 | 업무 도구(Google Workspace · Microsoft 365)의 라이선스 종류(SKU) 중 이 플랜에 연결한 것(2026-12-23, 13-349 · 리뷰 R-293). 공급자 쪽 원문 코드는 `title` 에만 | 플랜 수정 · 확인 필요 "연결 안 된 라이선스 n개" | (원문 코드를 화면 글로 쓰지 않는다) |
+| 훈련 | 실제 사고가 아닌 사고 대응 모의훈련으로 올린 신고(2026-12-25, 13-343 · 리뷰 R-289) — 신고 창 첫 칸 체크 · 판정 대기 표의 무채색 태그 · 보안 사고 화면 보조 버튼 "훈련 신고" | 보안 사고 · 신고 화면 · 정기 점검 "사고 대응 모의훈련" | 모의 · 연습 · 테스트 |
 | 자동 | 사람이 넣지 않고 연동이 넣은 값 — 회색 태그, `title` 에 연동 · 마지막 수집 시각(13-342 · 13-349) | 계정 할당 줄 · 계약 달별 금액 | ("자동" 한 단어로 쓴다) |
 | 연동에 없음 | 원장에 할당이 있는데 공급자 할당 목록에 없고, 직접 넣었거나 수정한 할당이라 자동으로 해제하지 않았다(13-349 ④) | 계정 관리 확인 필요 이유 태그 | ("배정" 은 쓰지 않는다 — 위 "쓰지 않는 말") |
 | 연결 정보 | 업무 도구 조회에 쓰는 서비스 계정 키 · 클라이언트 암호 등 — 암호화해 저장하고 다시 보이지 않는다(13-349 ③) | 외부 연동 줄 ⋯ | (자격 증명이라고 쓰지 않는다) |
@@ -369,6 +370,8 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `CONTRACT_SECURITY` | 생성 | 보안 조항 |
 | `SITE_WORK` | 생성 | 작업 기록 |
 | `VIOLATION_ACTION` | 수정 | 위반 조치 |
+| `INCIDENT_DRILL_REPORT` | 생성 | 훈련 신고 |
+| `INCIDENT_DRILL_JUDGE` | 수정 | 훈련 판정 |
 | `EXPORT_CREATE` | 생성 | — |
 | `EXPORT_GENERATED` | 시스템 | — |
 | `HW_SUPPORT_CREATE` | 생성 | — |
@@ -469,6 +472,7 @@ service·api·화면은 이 둘을 직접 부르지 않고 `can*` 정책 함수�
 | `asset_event` | 자산 이력 |
 | `site_work` | 작업 기록 |
 | `violation_case` | 보안 위반 |
+| `incident_drill` | 모의훈련 |
 | `attachment` | 첨부자료 |
 | `attr_def` | 속성 정의 |
 | `audit_round` | 실사 회차 |
@@ -759,6 +763,8 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `contract` | `result` | `ContractSecurityResult` |
 | `site_work` | `kind` | `SiteWorkKind` |
 | `violation_case` | `action` | `ViolationAction` |
+| `incident_drill` | `kind` | `IncidentKind` |
+| `incident_drill` | `result` | `IncidentDrillResult` |
 | `deploy` | `result` | `DeployResult` |
 | `deploy` | `stage` | `DeployStage` |
 | `export_snapshot` | `origin` | `ExportOrigin` |
@@ -821,6 +827,8 @@ enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **�
 | `IncidentKind` | `LEAK` | 유출 의심 | 정보가 밖으로 나갔을 수 있다 |
 | `IncidentKind` | `CARRY` | 무단 반출 | 승인 없이 기기를 밖으로 가져갔다 |
 | `IncidentKind` | `OTHER` | 기타 | 그 밖의 보안 사고 — 한 조치를 사유에 적는다 |
+| `IncidentDrillResult` | `CONFIRMED` | 확정 | 훈련 신고를 판정했다 — 분실이면 "분실 확정", 다른 종류는 "조치 완료" 버튼으로(03-flows 8 "모의훈련", 13-343 · 리뷰 R-289) |
+| `IncidentDrillResult` | `DISMISSED` | 종결 | 훈련 신고를 사고 아님 · 오탐으로 종결했다 |
 | `PersonRecordSource` | `MANUAL` | — | 보안 서약 줄을 "정보 수정" 에서 사람이 넣었다(13-284) |
 | `PersonRecordSource` | `IMPORT` | — | 교육 이수 줄을 CSV 가져오기로 넣었다(03-flows 34) |
 | `PersonRecordSource` | `SYNC` | — | 교육 플랫폼 · 전자서명 서비스에서 예약 작업이 받아 넣었다(13-290 · 리뷰 R-244). 화면 말로 따로 두지 않고 날짜 `title` 에만 "자동 수집 · 공급자 · 시각" |
@@ -958,6 +966,7 @@ enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **�
 | `PeriodicCheckTask` | `INTERNET_CONTROL_REVIEW` | 인터넷 접속 통제 확인 | 분기 — 인터넷 접속을 통제해야 하는 PC(대상 기준에 걸린 사람의 PC)마다 통제 적용을 확인했다(2.6.7, 13-322 · 리뷰 R-274). 단말마다의 결과는 `items`, 대상자 · 단말 · 단말 없는 대상자 수는 `counts`. 기능 `internet-control` 이 꺼지거나 대상 기준이 모두 꺼지면 줄이 없다 |
 | `PeriodicCheckTask` | `VENDOR_SECURITY_REVIEW` | 외부자 보안 이행 점검 | 연 1회 — 외부 계약의 보안 조항 확인 결과를 모아 외부자의 보안 이행을 점검했다(2.3.3, 13-323 · 리뷰 R-275). 유효 계약 · 결과별 · 확인 1년 지남 수는 `counts`. 기능 `vendor-security` 가 꺼지거나 유효 계약이 없으면 줄이 없다 |
 | `PeriodicCheckTask` | `SITE_WORK_REVIEW` | 보호구역 작업 기록 검토 | 분기 — 그 분기의 서버 · 네트워크 작업 기록을 출입 대장과 대조했다(2.4.5, 13-324 · 리뷰 R-276). 작업 수 · 외부 업체 수 · 종류별 수는 `counts`, 결과는 "일치 · 불일치 있음". 기능 `site-work` 가 꺼지거나 서버 · 네트워크 분류가 없으면 줄이 없다 |
+| `PeriodicCheckTask` | `INCIDENT_DRILL_REVIEW` | 사고 대응 모의훈련 | 연 1회 — 그 해 훈련 신고(03-flows 8)를 모아 결과와 개선 사항을 남겼다(2.11.4, 13-343 · 리뷰 R-289). 훈련 수 · 판정 수 · 걸린 시간 합은 `counts`, 0건이면 이상 있음으로 잠긴다. 기능 `incident-drill` 이 꺼지면 줄이 없다 |
 | `PeriodicCheckTask` | `VIOLATION_REVIEW` | 보안 위반 조치 검토 | 반기 — 그 반기에 조치 필요로 모인 보안 위반과 조치를 검토했다(2.2.6, 13-325 · 리뷰 R-277). 종류별 탐지 · 조치 수는 `counts`, 결과는 "이상 없음 · 이상 있음". 기능 `violation-action` 이 꺼지면 줄이 없다 |
 | `PeriodicCheckTask` | `SERVER_OS_UPDATE` | 서버 OS 업데이트 | 매월 — 운영 서버 OS 새 판을 적용했거나 이미 최신인지 확인했다(2.10.8, 13-312 · 리뷰 R-264). 적용 기록(`os_update_record`)이 없는 달은 주황 "적용 기록 없음" |
 | `OsUpdateResult` | `OK` | 성공 | 서버 OS 적용 명령이 끝났다 — "이전 판 → 새 판 · 성공"(13-312) |
