@@ -640,12 +640,12 @@ export const isSessionTooOld = (createdAt: Date, now: Date) => now.getTime() - c
 
 | 요구사항 | 정한 곳 | 지키는 곳 | 시험 파일 |
 |---|---|---|---|
-| 절대 규칙 1 — 화면과 api 는 Prisma 를 직접 부르지 않고 service 를 거친다 | `CLAUDE.md` · `docs/design/04-architecture.md` | `modules/index.ts` · 각 모듈 `service.ts` | `tests/arch/layer.test.ts` · `tests/arch/authz.test.ts` |
+| 절대 규칙 1 — 화면과 api 는 Prisma 를 직접 부르지 않고 service 를 거친다 | `CLAUDE.md` · `docs/design/04-architecture.md` | `modules/index.ts` · `modules/lifecycle/service.ts`(모듈마다 같은 꼴) | `tests/arch/layer.test.ts` · `tests/arch/authz.test.ts` |
 | 절대 규칙 2 — 서버가 화면으로 보내는 값은 dto 에 적은 필드만 | `CLAUDE.md` · 이 문서 "dto 가 거르는 것" · "정보 공개 범위" | `modules/lifecycle/dto.ts` · `modules/lifecycle/visibility.ts` · `core/domain/auth/visibility.ts` | `tests/arch/visibility.test.ts` · `tests/app/visibility.db.test.ts` · `core/domain/auth/visibility.test.ts` |
 | 절대 규칙 3 — 모듈은 낮은 층만, 상대 모듈은 reads.ts · ui.ts 로만 | `CLAUDE.md` · `docs/rulebook/01-structure.md` | `modules/index.ts` | `tests/arch/layer.test.ts` · `tests/arch/dead-files.test.ts` |
 | 절대 규칙 4 — core 는 modules/index.ts 외에 모듈을 import 하지 않는다 | `CLAUDE.md` · `docs/rulebook/01-structure.md` | `modules/index.ts` | `tests/arch/layer.test.ts` |
 | 절대 규칙 5 — core/domain 은 외부 라이브러리를 import 하지 않는다 | `CLAUDE.md` · `docs/design/04-architecture.md` | `core/domain/auth/session.ts` · `core/domain/auth/origin.ts` | `tests/arch/layer.test.ts` |
-| 절대 규칙 6 — service 함수 하나가 트랜잭션 하나, 상태 변경과 이력을 같은 경계에 | `CLAUDE.md` · `docs/rulebook/03-service.md` | 각 모듈 `service.ts` | `tests/arch/service.test.ts` |
+| 절대 규칙 6 — service 함수 하나가 트랜잭션 하나, 상태 변경과 이력을 같은 경계에 | `CLAUDE.md` · `docs/rulebook/03-service.md` | `modules/lifecycle/service.ts`(모듈마다 같은 꼴) · `core/infra/db.ts` | `tests/arch/service.test.ts` |
 | 절대 규칙 7 — 조회 · 수정 · 첨부 다운로드 · 내보내기 네 지점의 객체 단위 인가 | `CLAUDE.md` · 이 문서 "객체 단위 인가 — 네 지점" · "내려받기 지점" | `core/domain/auth/policy.ts` | `tests/arch/authz.test.ts` · `tests/arch/policy.test.ts` · `tests/arch/route.test.ts` · `core/domain/auth/policy.test.ts` |
 | 절대 규칙 8 — 출처 IP 는 nginx 가 덮어쓴 X-Real-IP 만 | `CLAUDE.md` · `docs/design/05-operations.md` "nginx 설정에서 중요한 줄" | `core/http/client-ip.ts` · `deploy/nginx/templates/default.conf.template` | `tests/arch/ip.test.ts` · `tests/arch/deploy.test.ts` |
 | 절대 규칙 9 — 애플리케이션 로그에 세션 토큰 원문 · 비밀번호 · 이름 · 이메일을 남기지 않는다(`login_log.attemptedId` 는 1년 뒤 삭제) | `CLAUDE.md` · `docs/rulebook/03-service.md` "로그" | `core/infra/log.ts` | `core/infra/log.test.ts` · `tests/arch/jobs.test.ts` |

@@ -134,3 +134,59 @@ describe('이름을 바꾸는 마이그레이션은 운영 전의 것뿐이다 �
     expect(bad).toEqual([])
   })
 })
+
+/**
+ * 절대 규칙 10 — 스키마를 바꾸면 마이그레이션을 만든다(07-permissions "보안 요구사항 추적표", R-247).
+ *
+ * DB 없이 보는 그물이다: 스키마의 모든 표 이름이 어느 마이그레이션에서 `CREATE TABLE` 또는 `RENAME TO` 로
+ * 생기고, 모든 칸 이름(관계 칸 제외)이 마이그레이션 SQL 어딘가에 나온다. 스키마에 칸만 더하고 마이그레이션을
+ * 빼먹으면 여기서 잡힌다. 칸 형식 · 기본값 차이는 CI 의 `prisma migrate deploy` 뒤 DB 시험이 맡는다.
+ */
+const SCHEMA_DIR = join(process.cwd(), 'prisma/schema')
+
+export function schemaNames(src: string): { tables: string[]; columns: { table: string; column: string }[] } {
+  const models = new Set([...src.matchAll(/^model\s+(\w+)/gm)].map((m) => m[1]!))
+  const tables: string[] = []
+  const columns: { table: string; column: string }[] = []
+  for (const m of src.matchAll(/^model\s+(\w+)\s*\{([\s\S]*?)^\}/gm)) {
+    const body = m[2]!
+    const table = body.match(/@@map\("([^"]+)"\)/)?.[1] ?? m[1]!
+    tables.push(table)
+    for (const line of body.split('\n')) {
+      const f = line.trim().match(/^(\w+)\s+(\w+)(\[\])?\??(.*)$/)
+      if (!f || models.has(f[2]!) || /@relation|@ignore/.test(f[4]!)) continue
+      columns.push({ table, column: f[4]!.match(/@map\("([^"]+)"\)/)?.[1] ?? f[1]! })
+    }
+  }
+  return { tables, columns }
+}
+
+export function missingInMigrations(schema: string, sql: string): string[] {
+  const { tables, columns } = schemaNames(schema)
+  const made = new Set([...sql.matchAll(/(?:CREATE TABLE|RENAME TO)\s+"(\w+)"/gi)].map((m) => m[1]!))
+  return [
+    ...tables.filter((t) => !made.has(t)).map((t) => `표 ${t}`),
+    ...columns.filter((c) => !sql.includes(`"${c.column}"`)).map((c) => `칸 ${c.table}.${c.column}`),
+  ]
+}
+
+describe('절대 규칙 10 — 스키마의 표 · 칸은 모두 마이그레이션에 있다', () => {
+  const schema = readdirSync(SCHEMA_DIR).filter((f) => f.endsWith('.prisma')).map((f) => readFileSync(join(SCHEMA_DIR, f), 'utf8')).join('\n')
+  const sql = migrations().map((m) => m.sql).join('\n')
+
+  it('가드가 빈 것을 보고 있지 않다', () => {
+    const { tables, columns } = schemaNames(schema)
+    expect(tables.length).toBeGreaterThan(50)
+    expect(columns.length).toBeGreaterThan(500)
+  })
+
+  it('마이그레이션이 없는 표 · 칸이 없다', () => {
+    expect(missingInMigrations(schema, sql)).toEqual([])
+  })
+
+  it('검사가 일한다 — 마이그레이션 없이 더한 표 · 칸을 잡는다', () => {
+    const fake = 'model Foo {\n  id String @id\n  newCol Int @map("new_col")\n  bar Bar @relation(fields: [id], references: [id])\n  @@map("foo")\n}\nmodel Bar {\n  id String @id\n}\n'
+    expect(missingInMigrations(fake, 'CREATE TABLE "foo" ("id" TEXT);\nALTER TABLE "x" RENAME TO "Bar";')).toEqual(['칸 foo.new_col'])
+    expect(missingInMigrations(fake, '')).toEqual(['표 foo', '표 Bar', '칸 foo.id', '칸 foo.new_col', '칸 Bar.id'])
+  })
+})
