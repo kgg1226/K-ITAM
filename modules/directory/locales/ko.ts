@@ -126,6 +126,9 @@ export const ko = {
   aboutSum: '세 점수의 합',
   // 기준 편집(03-decisions 7-7, 단계 U-8)
   criteriaEdit: '기준 편집',
+  /** 기준 표 첫 칸 머리 · 임직원 가져오기의 선택 열(리뷰 R-248 — 화면 파일에서 옮김) */
+  criteriaHead: '기준',
+  peopleImportOptional: ['직책'],
   criteriaReset: '기본 문구 복원',
   criteriaHelp: (n: number) => `칸마다 ${n}자까지 적습니다.`,
   criteriaSaved: '기준 문구를 저장했습니다. 기준을 수정해도 직무의 점수는 그대로입니다 — 직무마다 점수를 다시 확인하십시오.',

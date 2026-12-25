@@ -25,7 +25,7 @@ function GithubCell({ r }: { r: FeedbackRowDto }) {
     return <a href={r.issueUrl} target="_blank" rel="noopener noreferrer">#{r.issueNumber}</a>
   }
   if (r.status === 'GIT_REGISTERED') return <span className="tag tag--warn">{ko.noIssue}</span>
-  return <span aria-label="없음">—</span>
+  return <span aria-label={ko.issueNone}>—</span>
 }
 
 /**

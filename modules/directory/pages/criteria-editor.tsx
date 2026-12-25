@@ -50,7 +50,7 @@ export function CriteriaEditor({ criteria, canEdit }: { criteria: CiaCriteria; c
         <table className="role__about-table">
           <thead>
             <tr>
-              <th aria-label="기준" />
+              <th aria-label={ko.criteriaHead} />
               {DIMS.map((d) => <th key={d}>{ko.aboutHead[d]}</th>)}
             </tr>
           </thead>

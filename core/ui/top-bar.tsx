@@ -67,7 +67,7 @@ export function TopBar({
 
   return (
     <header className="top">
-      <nav className="top__crumb" aria-label="지금 위치">
+      <nav className="top__crumb" aria-label={t.crumbNav}>
         {trail.map((c, i) => (
           <span key={`${i}-${c}`} className={i === trail.length - 1 ? 'top__here' : undefined}>
             {i > 0 && <span className="top__sep" aria-hidden="true">›</span>}

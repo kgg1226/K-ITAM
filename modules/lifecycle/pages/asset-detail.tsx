@@ -366,7 +366,7 @@ export default async function AssetDetailPage(props: {
                         // 약한 값 자체를 주황 글자로 — 태그 없음(03-flows 26 · 13-320 ①, 디자인 합의 wireless-survey 6절)
                         ? <span className="asset-page__weak">{formatAttr(a.attrs?.[d.key])}</span>
                         : formatAttr(a.attrs?.[d.key])}
-                    {d.inherited && <span className="tag">상위</span>}
+                    {d.inherited && <span className="tag">{ko.inheritedTag}</span>}
                     {/* 보호설비 점검 기한 지남(03-flows 26 · 13-317 · 리뷰 R-269) — 마지막 점검일 옆 주황 */}
                     {d.key === 'last_inspected' && a.inspectOverdueDays !== undefined && (
                       <span className="tag tag--late">{ko.inspect.overdue(a.inspectOverdueDays)}</span>
@@ -488,7 +488,7 @@ export default async function AssetDetailPage(props: {
 /** 만료일 한 칸. 날짜 아래에 남은 날("만료 31일 전", 13-104)을 작게 붙인다. */
 function formatAttr(v: unknown): string {
   if (v === undefined || v === null || v === '') return '—'
-  if (typeof v === 'boolean') return v ? '예' : '아니오'
+  if (typeof v === 'boolean') return v ? ko.attrYes : ko.attrNo
   return String(v)
 }
 

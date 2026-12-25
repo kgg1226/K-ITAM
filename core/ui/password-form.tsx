@@ -29,13 +29,13 @@ export function PasswordForm({ forced, minLength }: {
     setBusy(true); setError('')
     const done = await fetch('/api/me/password-changed', { method: 'POST' }).catch(() => null)
     setBusy(false)
-    if (!done?.ok) { setError('아직 마무리되지 않았습니다. 잠시 뒤 다시 누르십시오.'); return }
+    if (!done?.ok) { setError(authText.finishPending); return }
     window.location.assign('/ko')
   }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
-    if (next !== again) { setError('새 비밀번호가 서로 다릅니다.'); return }
+    if (next !== again) { setError(authText.passwordMismatch); return }
     // 시연 모드에서도 설정값 그대로다 — 길이 예외는 로그인 하나뿐(03-decisions 13-76). 서버도 같은 값으로 다시 본다
     if (isShortPassword(next, minLength)) { setError(authText.shortPassword(minLength)); return }
     setBusy(true)
@@ -67,7 +67,7 @@ export function PasswordForm({ forced, minLength }: {
     setBusy(false)
     if (!done?.ok) {
       setChanged(true)
-      setError('비밀번호는 바뀌었으나 마무리 처리가 되지 않았습니다. 아래 버튼을 다시 누르십시오.')
+      setError(authText.finishFailed)
       return
     }
     // 클라이언트 라우터 캐시에는 조금 전 /ko 요청이 변경 화면으로 돌려보내진 결과가 남아 있다.
@@ -78,29 +78,29 @@ export function PasswordForm({ forced, minLength }: {
 
   return (
     <div className="pw">
-      <h1>비밀번호 변경</h1>
+      <h1>{authText.passwordTitle}</h1>
       {forced && <p>{authText.mustChangePassword}</p>}
       <form onSubmit={submit}>
-        <label htmlFor="cur">현재 비밀번호</label>
+        <label htmlFor="cur">{authText.currentPassword}</label>
         <input id="cur" type="password" value={current} autoComplete="current-password"
           onChange={(e) => setCurrent(e.target.value)} required />
 
-        <label htmlFor="new">새 비밀번호 ({minLength}자 이상)</label>
+        <label htmlFor="new">{authText.newPassword(minLength)}</label>
         <input id="new" type="password" value={next} autoComplete="new-password"
           onChange={(e) => setNext(e.target.value)} required />
 
-        <label htmlFor="again">새 비밀번호 확인</label>
+        <label htmlFor="again">{authText.newPasswordAgain}</label>
         <input id="again" type="password" value={again} autoComplete="new-password"
           onChange={(e) => setAgain(e.target.value)} required />
 
         {wait.left > 0 ? <p role="alert">{authText.tooMany(wait.left)}</p> : error && <p role="alert">{error}</p>}
         {changed ? (
           <button type="button" className="btn btn--primary" onClick={finish} disabled={busy}>
-            {busy ? '처리 중' : '마무리하고 들어가기'}
+            {busy ? authText.finishBusy : authText.finishButton}
           </button>
         ) : (
           <button type="submit" className="btn btn--primary" disabled={busy || wait.left > 0}>
-            {busy ? '변경 중' : wait.left > 0 ? authText.waitButton(wait.left) : '변경'}
+            {busy ? authText.changeBusy : wait.left > 0 ? authText.waitButton(wait.left) : authText.changeButton}
           </button>
         )}
       </form>

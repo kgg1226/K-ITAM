@@ -304,7 +304,7 @@ export function AssetForm({
                 <div>
                   <label htmlFor={auto || d.key === LAST_INSPECTED_KEY ? undefined : id} title={manualTitle}>
                     {d.label}{d.required && ' *'}
-                    {d.inherited && <span className="tag">상위</span>}
+                    {d.inherited && <span className="tag">{ko.inheritedTag}</span>}
                   </label>
                   {d.key === LAST_INSPECTED_KEY ? (
                     // 보호설비 마지막 점검일 — 자동값(정기 점검 완료가 채운다). 입력 칸 없이 글자, 저장도 받지 않는다(service keepAutoAttrs)

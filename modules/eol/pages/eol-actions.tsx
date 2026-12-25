@@ -117,7 +117,7 @@ export function HwEditor({
             {ko.hwSave}
           </button>
           <button type="button" className="btn" onClick={() => { setOpen(false); setError('') }}>
-            취소
+            {ko.cancel}
           </button>
         </form>
       )}

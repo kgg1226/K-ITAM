@@ -6149,7 +6149,7 @@ Dependabot 버전 업데이트 설정 파일(npm · Docker · GitHub Actions, �
 
 ## R-248 · 화면 파일의 한국어 문구를 locales 로 · 구조 시험
 
-**상태**: 열림 · **중요도**: 하 · 근거 03-decisions 13-294(2026-12-21 기획 판단 — 새 화면 없음) · `docs/review/i18n-survey.md` v0.2 · **순서**: R-247 뒤. 개발 도구: 없음.
+**상태**: 닫힘(2026-12-26, PR #922) · **중요도**: 하 · 근거 03-decisions 13-294(2026-12-21 기획 판단 — 새 화면 없음) · `docs/review/i18n-survey.md` v0.2 · **순서**: R-247 뒤. 개발 도구: 없음.
 
 ### 무엇
 
@@ -6162,6 +6162,8 @@ rulebook 04-ui "라벨" 은 문구가 있는 곳을 `core/locales/ko.ts` · `mod
 - 시험: `tests/arch` 에 검사 하나 — `app` · `core` · `modules` 의 `.tsx`(시험 · locales 제외)에서 주석 밖 한글을 찾으면 실패한다. 예외는 위 두 꼴만. 옮긴 한 곳을 화면 파일에 다시 쓰면 실패하는 것을 확인한다.
 - 화면 변화 없음 확인: 변경 이력 · 비밀번호 변경 · 테마 선택 화면을 옮기기 전후로 캡처해 글자가 같음을 PR 에 적는다(390 · 1280 각 한 장).
 - `.ts` 의 서버 문구(오류 문장 · CSV 머리글 · 알림 글)는 이 지적의 범위 밖이다 — 영어 화면 결정이 나면 따로 연다.
+
+> **리뷰 419 확인(2026-12-26) — PR #922 받아들임.** 04-ui "라벨" 끝 한 줄, 화면 파일 20개 · 65줄을 `core/locales`(changesText · frameText · authText · topBarText.crumbNav · common 기간 셋)와 모듈 locales 로 옮김, 보이는 글자 그대로(전후 캡처 12장 · 화면 글 비교 같음). `tests/arch/screen-words.test.ts` 가 주석 밖 한글을 잡고(예외 `log.*` · `throw new Error`), 옮긴 "모두 보기" 를 되돌리면 1건으로 잡음. CI 통과.
 
 ## R-249 · 제3자 라이선스 고지 파일 · 허용 목록 구조 시험
 

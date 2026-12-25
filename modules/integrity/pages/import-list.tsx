@@ -56,7 +56,7 @@ export default async function ImportListPage(props: {
                   <td className="num">{showDate(b.uploadedAt)}</td>
                   <td><span className="tag">{ko.importStatus[b.status]}</span></td>
                   <td className="form-help">
-                    {b.created === null ? `${b.rowCount}행` : ko.importCounts({
+                    {b.created === null ? ko.importRowCount(b.rowCount) : ko.importCounts({
                       created: b.created ?? 0, updated: b.updated ?? 0, unchanged: b.unchanged ?? 0, conflict: b.conflict ?? 0, error: b.error ?? 0,
                     })}
                   </td>

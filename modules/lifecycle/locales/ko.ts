@@ -13,6 +13,10 @@ export const ko = {
   searchDisposed: '폐기',
 
   listTitle: '자산',
+  /** 상위 분류에서 물려받은 속성 태그 · 참거짓 속성 값(리뷰 R-248 — 화면 파일에서 옮김) */
+  inheritedTag: '상위',
+  attrYes: '예',
+  attrNo: '아니오',
   // 목록이 빈 때의 말 셋(03-decisions 13-174 ⑥ · 리뷰 R-89 가) — 고르는 것은 `assetListEmptyText`(rules)
   listEmpty: '등록된 자산이 없습니다. [자산 등록] 으로 시작하십시오.',
   listEmptyReadOnly: '등록된 자산이 없습니다.',

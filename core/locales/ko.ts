@@ -342,6 +342,10 @@ export const common = {
   /** 거르기가 걸려 0건일 때(리뷰 R-66 다) — 기록이 하나도 없을 때의 말은 화면마다 둔다 */
   filterEmpty: '조건에 맞는 기록이 없습니다.',
   filterReset: '필터 해제',
+  /** 기간 필터 묶음 이름 · 날짜 칸 둘(변경 이력 · 개인정보 열람 기록) */
+  periodFilterLabel: '기간',
+  dateFrom: '시작일',
+  dateTo: '종료일',
   colName: '이름',
   colStatus: '상태',
   /** 소프트웨어 종류. 분류의 속성 타입은 classification 의 `colAttrType` 이다. */
@@ -651,6 +655,18 @@ export const authText = {
   passkeyCancelled: '확인을 취소했습니다.',
   endedElsewhere: '다른 곳에서 로그인해 이 세션이 종료되었습니다.',
   endedRevoked: '이 기기의 등록이 해제되었습니다.',
+  // ── 비밀번호 변경 화면(screens "비밀번호 변경", 리뷰 R-248 — 화면 파일에서 옮김)
+  passwordTitle: '비밀번호 변경',
+  currentPassword: '현재 비밀번호',
+  newPassword: (n: number) => `새 비밀번호 (${n}자 이상)`,
+  newPasswordAgain: '새 비밀번호 확인',
+  passwordMismatch: '새 비밀번호가 서로 다릅니다.',
+  finishPending: '아직 마무리되지 않았습니다. 잠시 뒤 다시 누르십시오.',
+  finishFailed: '비밀번호는 바뀌었으나 마무리 처리가 되지 않았습니다. 아래 버튼을 다시 누르십시오.',
+  finishBusy: '처리 중',
+  finishButton: '마무리하고 들어가기',
+  changeBusy: '변경 중',
+  changeButton: '변경',
 } as const
 
 /** 기기 등록 화면의 글(screens "기기 등록", 13-348 ④ · 리뷰 R-292). 오류 문구는 위 `authText` 그대로다 */
@@ -711,6 +727,8 @@ export const LEVEL_LABEL: Record<Level, string> = { 0: '없음', 1: '조회', 2:
  * 우상단 — 알림 종 버튼과 프로필 메뉴(screens.md "공통 뼈대", rulebook 04-ui). 모듈이 아닌 코어 조각이라 여기 둔다.
  */
 export const topBarText = {
+  /** 머리 줄 위치 표시의 이름(리뷰 R-248) */
+  crumbNav: '지금 위치',
   bell: (n: number) => (n > 0 ? `알림, 안 읽음 ${n}건` : '알림'),
   bellTitle: '알림',
   unread: (n: number) => `안 읽음 ${n}`,
@@ -1305,4 +1323,45 @@ export const releaseText = {
   off: '연결 안 됨',
   todayLabel: '보안 업데이트 미적용',
   todaySub: (v: string, days: number) => `v${v} · 공개 뒤 ${days}일`,
+}
+
+/** 앱 틀 · 공용 조각의 글(리뷰 R-248 — 화면 파일에서 옮김). 바깥 틀 · 탭 · 테마 선택 · 작업 색 범례 */
+export const frameText = {
+  mainNav: '주 메뉴',
+  noModules: '아직 등록된 모듈이 없습니다.',
+  tabsNav: '화면 묶음',
+  workLegend: '작업 색 범례',
+  themeGroup: '화면 테마',
+  themes: { light: '라이트', dark: '다크', system: '기기 설정 따름' },
+}
+
+/** 변경 이력 화면의 글(screens "변경 이력", 리뷰 R-248 — 화면 파일에서 옮김). 작업명 · 대상 종류의 말은 06-glossary "변경 이력의 작업명" */
+export const changesText = {
+  title: '변경 이력',
+  desc: '설정의 변경 내역(수행자, 시각, 변경 내용)을 기록합니다. 기록은 수정하거나 삭제할 수 없습니다. 자산의 변경은 자산 상세의 변경 이력에서 봅니다.',
+  exportHere: '이 조건으로 내보내기',
+  targetOnly: (label: string) => `${label}의 기록만 보고 있습니다.`,
+  showAll: '모두 보기',
+  entitySubject: '대상 종류가',
+  entityFilter: '대상 종류',
+  more: (n: number) => ` 외 ${n}`,
+  byManager: '관리 책임자',
+  deployOk: '성공',
+  deployFail: '실패',
+  deployRestored: '이전 판으로 복귀',
+  open: '상세',
+  close: '접기',
+  detailTitle: '상세 변경 내용',
+  detailNone: '바뀐 항목이 없습니다.',
+  colItem: '항목',
+  colBefore: '변경 전',
+  colAfter: '변경 후',
+  count: (n: number) => `${n}건`,
+  empty: '아직 변경 이력이 없습니다. 자산 · 사람 · 설정을 바꾸면 여기에 쌓입니다.',
+  listLabel: '변경 이력 목록',
+  colAt: '시각',
+  colActor: '수행자',
+  colWork: '작업',
+  colTarget: '대상',
+  colSummary: '변경 내용',
 }

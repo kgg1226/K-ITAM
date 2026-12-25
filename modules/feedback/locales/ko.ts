@@ -6,6 +6,8 @@ export const ko = {
   ...common,
 
   send: '의견 보내기',
+  /** 이슈 칸이 비었을 때 "—" 의 읽는 이름(리뷰 R-248 — 화면 파일에서 옮김) */
+  issueNone: '없음',
   dialogTitle: '의견 보내기',
   kindLabel: '구분',
   /** 칸 아래의 뜻 한 줄씩(13-75) */
