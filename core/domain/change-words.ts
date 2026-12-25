@@ -397,6 +397,7 @@ export const CHANGE_FIELD_WORDS: Readonly<Record<string, string>> = {
   deploys: '배포 기록 수',
   email: '이메일',
   enabled: '켜짐',
+  excluded: '대상 아님',
   endDate: '종료일',
   errorCount: '오류 건수',
   expectedRaisePct: '내년 예상 인상률',
