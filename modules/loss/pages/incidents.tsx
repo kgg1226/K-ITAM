@@ -9,12 +9,13 @@ import { PageHead } from '@/core/ui/page-head'
 import { PersonSub } from '@/core/ui/person-sub'
 import { FilterBar } from '@/core/ui/filter-bar'
 import { listIncidents, listOpenDrills } from '../service'
-import { canStartDrill } from '../rules'
+import { canDrillOnAsset, canStartDrill } from '../rules'
 import type { DrillRowDto, IncidentRowDto } from '../dto'
 import { INCIDENT_KINDS, kindFilterOf } from '../rules'
 import { ko } from '../locales/ko'
 import { JudgeForm } from './judge-form'
 import { DrillJudge } from './drill-judge'
+import { DrillSwitch } from './drill-switch'
 import { assetHref, personHref } from '@/core/ui/links'
 
 /**
@@ -41,6 +42,8 @@ export default async function IncidentsPage(props: {
   if (drills.length > 0) rows.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0))
   // 목록은 loss 조회, 판정 · 되찾음 단추는 loss 수정(05-questions U3-9)
   const judge = canJudgeLoss(ctx)
+  // 훈련 ↔ 실제 변경 ⋯(03-flows 8, 13-368 ⑤) — 판정 권한 · 기능이 켜졌을 때만
+  const switchable = judge && canDrillOnAsset(ctx)
 
   const cause = (r: IncidentRowDto) =>
     r.incidentStatus === 'INVESTIGATING' && !r.reportNote ? ko.lossAuditCause : (r.reportNote ?? '—')
@@ -92,7 +95,10 @@ export default async function IncidentsPage(props: {
                   </td>
                   <td><span className="chip chip--suspect_lost">{ko.incidentAwaiting}</span></td>
                   <td>{d.reportNote}<span className="form-help"> {showDate(d.reportedAt)}</span></td>
-                  <td><DrillJudge id={d.id} version={d.version} kind={d.kind} judge={judge} /></td>
+                  <td>
+                    {switchable && <DrillSwitch to="real" drillId={d.id} version={d.version} hasAsset={Boolean(d.asset)} />}
+                    <DrillJudge id={d.id} version={d.version} kind={d.kind} judge={judge} />
+                  </td>
                 </tr>
               ) : r && (
                 <tr key={r.assetId}>
@@ -108,6 +114,8 @@ export default async function IncidentsPage(props: {
                   <td><span className={`chip chip--${r.incidentStatus.toLowerCase()}`}>{statusWord(r)}</span></td>
                   <td>{cause(r)}{r.reportedAt && <span className="form-help"> {showDate(r.reportedAt)}</span>}</td>
                   <td>
+                    {/* 사람이 올린 신고(분실 의심)만 훈련으로 바꿀 수 있다 — 실사 승격(조사 중)은 신고가 아니다 */}
+                    {switchable && r.incidentStatus === 'SUSPECT_LOST' && <DrillSwitch to="drill" assetId={r.assetId} version={r.version} />}
                     {/* 그 종류의 확인 항목 — 기본 접힘, 상태를 저장하지 않는다(03-flows 8 "확인 항목") */}
                     <details className="incidents__checks">
                       <summary>{ko.checksTitle(ko.checklist[r.kind]!.length)}</summary>

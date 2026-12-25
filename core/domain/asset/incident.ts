@@ -4,19 +4,22 @@ import { Conflict } from '@/core/domain/errors'
 import type { Asset, IncidentKind, IncidentStatus } from './types'
 
 /** 동작 → 이벤트 이름. 03-flows 6 의 asset_event.type 목록에서 고른다. */
-export type IncidentAction = 'REPORT' | 'ESCALATE' | 'CONFIRM' | 'DISMISS'
+/** `TO_DRILL` — 판정 전 실제 신고를 모의훈련으로 바꾼다(03-flows 8 "훈련 ↔ 실제 변경의 처리", 13-368 ⑤) */
+export type IncidentAction = 'REPORT' | 'ESCALATE' | 'CONFIRM' | 'DISMISS' | 'TO_DRILL'
 
 export const INCIDENT_EVENT: Record<IncidentAction, string> = {
   REPORT: 'LOST_REPORT',
   ESCALATE: 'AUDIT_ESCALATE',
   CONFIRM: 'LOST_CONFIRM',
   DISMISS: 'LOST_DISMISS',
+  TO_DRILL: 'LOST_TO_DRILL',
 }
 
 /** 현재 → 동작 → 다음. 표에 없는 칸은 거부한다. */
 const TABLE: Record<IncidentStatus, Partial<Record<IncidentAction, IncidentStatus>>> = {
   NONE: { REPORT: 'SUSPECT_LOST', ESCALATE: 'INVESTIGATING' },
-  SUSPECT_LOST: { CONFIRM: 'LOST', DISMISS: 'NONE' },
+  // 훈련으로 변경은 사람이 올린 신고(분실 의심)만 — 실사 승격(조사 중)은 신고가 아니다
+  SUSPECT_LOST: { CONFIRM: 'LOST', DISMISS: 'NONE', TO_DRILL: 'NONE' },
   INVESTIGATING: { CONFIRM: 'LOST', DISMISS: 'NONE' },
   // 되찾음. 길이 없으면 새 자산으로 다시 등록해 이력이 끊긴다.
   LOST: { DISMISS: 'NONE' },

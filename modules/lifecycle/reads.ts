@@ -1,5 +1,6 @@
 // 다른 모듈에 공개하는 읽기 전용 창구. 쓰기는 공개하지 않는다.
 import { prisma } from '@/core/infra/db'
+import type { Prisma } from '@prisma/client'
 import { dayOf, dayOfJson, daysBetween, kstDayOf, kstStamp, kstToday } from '@/core/domain/day'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import type { IncidentKind, IncidentStatus, OpStatus } from '@/core/domain/asset/types'
@@ -338,11 +339,38 @@ export async function listIncidentEvents(ctx: Ctx, limit = 50): Promise<Incident
  */
 export async function listIncidentReportKinds(ctx: Ctx, from: Date, to: Date): Promise<IncidentKind[]> {
   requireRead(ctx)
-  const rows = await prisma.assetEvent.findMany({
-    where: { type: { in: [...REPORT_TYPES] }, occurredAt: { gte: from, lt: to } },
-    select: { type: true, before: true, after: true },
+  const [rows, toDrills] = await Promise.all([
+    prisma.assetEvent.findMany({
+      where: { type: { in: [...REPORT_TYPES] }, occurredAt: { gte: from, lt: to } },
+      select: { id: true, assetId: true, occurredAt: true, type: true, before: true, after: true },
+      orderBy: { occurredAt: 'asc' },
+    }),
+    // 훈련으로 바꾼 신고는 원래 신고가 남아 있어도 세지 않는다(03-flows 8 "훈련 ↔ 실제 변경의 처리" · 13-368 ⑤)
+    prisma.assetEvent.findMany({
+      where: { type: 'LOST_TO_DRILL', occurredAt: { gte: from } },
+      select: { assetId: true, occurredAt: true },
+    }),
+  ])
+  const dropped = new Set<string>()
+  for (const t of toDrills) {
+    // 그 변경 바로 앞의 그 자산 신고
+    let hit: (typeof rows)[number] | undefined
+    for (const r of rows) if (r.type === 'LOST_REPORT' && r.assetId === t.assetId && r.occurredAt <= t.occurredAt) hit = r
+    if (hit) dropped.add(hit.id)
+  }
+  return rows.filter((r) => !dropped.has(r.id)).map(eventKind)
+}
+
+/**
+ * 그 자산의 가장 최근 신고(`LOST_REPORT`) — "훈련으로 변경" 이 훈련 줄을 원래 신고의 시각 · 계정 · 사유 · 종류로 만든다(03-flows 8, 리뷰 R-289).
+ * 받은 tx 로만, 권한 판정 없음(loss 가 판정한 뒤 부른다)
+ */
+export async function findIncidentReportTx(tx: Prisma.TransactionClient, assetId: string): Promise<{ at: Date; actorId: string | null; note: string | null; kind: IncidentKind } | null> {
+  const r = await tx.assetEvent.findFirst({
+    where: { assetId, type: 'LOST_REPORT' }, orderBy: { occurredAt: 'desc' },
+    select: { occurredAt: true, actorId: true, note: true, type: true, before: true, after: true },
   })
-  return rows.map(eventKind)
+  return r ? { at: r.occurredAt, actorId: r.actorId, note: r.note, kind: eventKind(r) } : null
 }
 
 // ── 실사 (단계 7) — inventory-audit 가 쓴다 ──

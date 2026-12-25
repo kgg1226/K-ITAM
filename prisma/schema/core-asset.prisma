@@ -542,6 +542,8 @@ model IncidentDrill {
   /// 판정 때 체크한 확인 항목 수 · 그때 항목 수
   checksDone  Int?                 @map("checks_done")
   checksTotal Int?                 @map("checks_total")
+  /// 판정 전에 "실제 사고로 변경" 한 시각 — 차면 판정 대기 표 · 연 1회 점검 표에서 빠진다(03-flows 8, 13-368 ⑤)
+  switchedAt  DateTime?            @map("switched_at")
   version     Int                  @default(0)
 
   asset Asset? @relation(fields: [assetId], references: [id], onDelete: SetNull)

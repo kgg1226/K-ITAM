@@ -13,7 +13,8 @@ import { freshFilterClick, type FreshFilter } from './filter-link'
 export type MoreItem = { label: string; danger?: boolean } & (
   /** `fresh` — 필터 버튼 줄의 접힌 버튼. 누를 때의 주소에서 다음 주소를 만든다(리뷰 R-63 아) */
   | { href: string; fresh?: FreshFilter }
-  | { onSelect: () => void; disabled?: boolean }
+  /** `title` — 흐린 줄이 왜 흐린지(예 보안 사고 "실제 사고로 변경" 은 자산이 없으면 흐림, 03-flows 8) */
+  | { onSelect: () => void; disabled?: boolean; title?: string }
 )
 
 /**
@@ -71,7 +72,7 @@ export function MoreMenu({ items, buttonClass = 'btn more__btn', label = common.
               {m.label}
             </Link>
           ) : (
-            <button key={m.label} type="button" className={cls} disabled={m.disabled}
+            <button key={m.label} type="button" className={cls} disabled={m.disabled} title={m.title}
               onClick={() => { setOpen(false); m.onSelect() }}>
               {m.label}
             </button>
