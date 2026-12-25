@@ -28,6 +28,7 @@ export const ko = {
   holdHelp: '이 모델의 상위 OS 지원이 등록되지 않아 판정을 미뤘습니다. 등록하면 업그레이드와 교체가 갈립니다.',
   needsRecheck: '재확인 필요',
   needsRecheckHelp: 'OS 가 바뀌어 이전 확인이 무효가 되었습니다.',
+  /** 판정이 바뀐 줄의 "재확인 필요" title(13-366 ⑤ 보충, screens /eol) */
   needsRecheckVerdictHelp: '판정이 바뀌어 이전 확인이 무효가 되었습니다.',
   /** 판정 글의 title — 출처(13-366 ③, screens /eol) */
   sourceDevice: (day: string) => `PC 관리 프로그램 · ${day}`,
