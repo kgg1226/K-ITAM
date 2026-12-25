@@ -117,3 +117,40 @@ test('계정 관리 사용자 필터 — 한 사람 칸, 고르면 바로 거른
   await expect(page.locator('#personId')).toHaveText(p.name)
   expect(errors).toEqual([])
 })
+
+test('공용 계정 등록 — 접근 가능자는 폼 안 여러 사람 칸(13-365), 임직원 전원을 싣지 않는다 (R-280)', async ({ page }) => {
+  const errors = watchErrors(page)
+  const tag = uniqueTag()
+  const a = await post<{ id: string; name: string }>(page, '/api/directory/people', { email: `e2e-r280s-${tag}@example.com`, name: `공용${tag}`, orgId: null, jobRoleId: null })
+  const b = await post<{ id: string; name: string }>(page, '/api/directory/people', { email: `e2e-r280t-${tag}@example.com`, name: `공용둘${tag}`, orgId: null, jobRoleId: null })
+  await page.setViewportSize({ width: 1280, height: 1000 })
+  await page.goto('/ko/accounts/shared')
+  // 처음 그린 화면에 임직원 이름이 실리지 않는다 — 후보는 찾을 때 불러온다
+  expect(await page.content()).not.toContain(`공용${tag}`)
+  await page.getByRole('button', { name: '공용 계정 등록' }).click()
+  const field = page.locator('.assign fieldset .pick--many')
+  const search = field.locator('input.pick__search')
+  // 닫힌 상태 — 목록 없음, 칸 폭은 위 입력 칸과 같다(13-365 ③)
+  await expect(field.getByRole('listbox')).toHaveCount(0)
+  expect((await search.boundingBox())!.width).toBeCloseTo((await page.locator('#shared-login').boundingBox())!.width, 0)
+  await search.fill(`공용`)
+  await field.locator(`[role="option"][data-id="${a.id}"]`).click()
+  // 선택 뒤에도 목록은 열린 채 — 이어서 고른다
+  await field.locator(`[role="option"][data-id="${b.id}"]`).click()
+  await expect(field.getByRole('listbox')).toBeVisible()
+  expect((await field.locator('.pick__pop').boundingBox())!.width).toBeGreaterThanOrEqual(280)
+  await shot(page, 'shared-access-light')
+  // Esc 로 닫히고 칩은 입력 칸 위에 남는다
+  await search.press('Escape')
+  await expect(field.getByRole('listbox')).toHaveCount(0)
+  await expect(field.locator('.pick__chip')).toHaveText([`${a.name}×`, `${b.name}×`])
+  // 입력이 비었을 때 Backspace 는 마지막 칩을 뺀다
+  await search.fill('')
+  await search.press('Backspace')
+  await expect(field.locator('.pick__chip')).toHaveText([`${a.name}×`])
+  // 저장 전에는 바뀌지 않는다 — 취소하면 아무 계정도 생기지 않는다
+  await page.locator('.assign').getByRole('button', { name: '취소' }).click()
+  await page.reload()
+  await expect(page.locator('.shared-card').filter({ hasText: `공용${tag}` })).toHaveCount(0)
+  expect(errors).toEqual([])
+})

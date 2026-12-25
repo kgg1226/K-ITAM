@@ -399,6 +399,8 @@ export const common = {
     clear: (name: string) => `${name} 선택 지우기`,
     remove: (name: string) => `${name} 선택 해제`,
     results: '후보',
+    /** 폼 안 여러 사람 칸 — 칩 10명을 넘으면(13-365 ②) */
+    more: (n: number) => `외 ${n}명`,
   },
   /** 쪽 이동(core/ui/pager.tsx, 03-decisions S-5 · step-U U-12c) — 시안 Ex02 "24건 중 1–8 · 이전 1 2 3 다음" */
   pagerLabel: '쪽 이동',

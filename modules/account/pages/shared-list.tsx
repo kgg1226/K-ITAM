@@ -4,7 +4,7 @@ import { Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
 import { canAssignManager, canManageAccount } from '@/core/domain/auth/policy'
 import { orNotFound } from '@/core/http/page-guard'
-import { listAssignablePeople } from '@/modules/directory/reads'
+import { PICK_ASSIGNABLE } from '@/modules/directory/reads'
 import { listAccessRecords, listAccounts, listManagerCandidates, listSharedResponsibleCandidates, listSoftware } from '../service'
 import { ko } from '../locales/ko'
 import { SharedCard } from './shared-card'
@@ -22,16 +22,13 @@ export default async function SharedListPage(props: {
   const tabs = tabsOf(ctx, '/accounts/shared')
   const { locale } = await props.params
   const manage = canManageAccount(ctx)
-  const [rows, people, software, candidates, responsibles] = await orNotFound(Promise.all([
+  const [rows, software, candidates, responsibles] = await orNotFound(Promise.all([
     // 책임자 · 이관 대기 — 같은 이름일 때만 "조직 · 직책"(리뷰 R-57)
     listAccounts(ctx, { isShared: true }, { withResponsibleSub: true }),
-    listAssignablePeople(ctx),
     manage ? listSoftware(ctx) : Promise.resolve([]),
     canAssignManager(ctx) ? listManagerCandidates(ctx) : Promise.resolve(null),
     manage ? listSharedResponsibleCandidates(ctx) : Promise.resolve([]),
   ]))
-  // 고르기 줄의 "조직 · 직책"(03-decisions 13-99 · 리뷰 R-54)
-  const peopleOpts = people.map((p) => ({ id: p.id, name: p.name, orgName: p.orgName, title: p.title }))
 
   const records = await Promise.all(
     // 이관을 기다리기만 하는 사람은 아직 책임자가 아니다 — 그 계정의 기록은 읽지 않는다(맡은 뒤에 본다). 그 사람에게 명단은
@@ -54,7 +51,7 @@ export default async function SharedListPage(props: {
           ) : (
             <SharedNew
               software={software.map((s) => ({ id: s.id, name: s.name }))}
-              people={peopleOpts}
+              pickSource={PICK_ASSIGNABLE}
               responsibles={responsibles.map((p) => ({ id: p.id, name: p.name }))}
             />
           )}
@@ -71,7 +68,7 @@ export default async function SharedListPage(props: {
               <SharedCard
                 locale={locale}
                 account={a}
-                people={peopleOpts}
+                pickSource={PICK_ASSIGNABLE}
                 records={byAccount.get(a.id) ?? null}
                 candidates={candidates}
               />

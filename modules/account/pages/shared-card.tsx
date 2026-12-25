@@ -1,7 +1,8 @@
 'use client'
 
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import { PersonSub } from '@/core/ui/person-sub'
+import { PersonPickChips, type PickPerson } from '@/core/ui/person-pick'
 import { useRouter } from 'next/navigation'
 import { ManagerHead, type ManagerCandidate } from '@/core/ui/manager'
 import { managerText } from '@/core/locales/ko'
@@ -9,7 +10,6 @@ import { showDate } from '@/core/ui/date'
 import type { AccessRecordDto, AccountDto } from '../dto'
 import { ko } from '../locales/ko'
 
-export type PersonOpt = { id: string; name: string; orgName?: string | null; title?: string | null }
 
 async function send(url: string, body: unknown): Promise<string | null> {
   const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
@@ -19,42 +19,27 @@ async function send(url: string, body: unknown): Promise<string | null> {
 }
 
 /**
- * 접근 가능자 고르기 — 기록 · 이관 확인 · 공용계정 등록이 같은 모양을 쓴다(리뷰 R-76 라). 사람을 고르는 칸이라 "조직 · 직책" 을
- * 늘 붙인다(03-decisions 13-99) — 이름표 안에 두어 화면 낭독기도 같은 이름 둘을 이름표로 가른다. 이름표는 감싸기에 더해 `for` 로도
- * 잇는다(음성 입력 도구가 `for`/`id` 를 읽는다).
+ * 접근 가능자 고르기 — 기록 · 이관 확인 · 공용계정 등록이 같은 모양을 쓴다(리뷰 R-76 라). 검색형 여러 사람 칸(03-decisions 13-362 · 리뷰 R-280) —
+ * 임직원 전원을 화면에 싣지 않고, 이름 · 조직으로 찾아 칩으로 남긴다.
  */
-export function PeoplePick({ people, picked, onToggle, disabled }: {
-  people: PersonOpt[]; picked: string[]; onToggle: (id: string) => void; disabled: boolean
+export function PeoplePick({ source, picked, onChange, disabled }: {
+  source: string; picked: PickPerson[]; onChange: (next: PickPerson[]) => void; disabled: boolean
 }) {
-  const base = useId()
-  return (
-    <div className="shared-card__people">
-      {people.map((p) => (
-        <label key={p.id} className="inline-check" htmlFor={`${base}-${p.id}`}>
-          <input
-            id={`${base}-${p.id}`} type="checkbox" checked={picked.includes(p.id)} onChange={() => onToggle(p.id)} disabled={disabled}
-          />
-          {p.name}
-          <PersonSub orgName={p.orgName} title={p.title} />
-        </label>
-      ))}
-    </div>
-  )
+  return <PersonPickChips source={source} value={picked} onChange={onChange} label={ko.accessList} disabled={disabled} />
 }
 
-function useToggle() {
-  const [picked, setPicked] = useState<string[]>([])
-  const toggle = (id: string) => setPicked((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
-  return { picked, toggle, clear: () => setPicked([]) }
+function usePicked() {
+  const [picked, setPicked] = useState<PickPerson[]>([])
+  return { picked, set: setPicked, ids: picked.map((p) => p.id), clear: () => setPicked([]) }
 }
 
 /**
  * "관리 책임 이관 요청" 상자 — 대기 칸이 자기 사람일 때만(03-decisions 8-3). 공용 계정은 **접근 가능자 명단을 함께 적어야**
  * 확인한다(03-flows 11, 05-questions U5-9 (ㄱ)).
  */
-function SharedTransferBox({ account, people }: { account: AccountDto; people: PersonOpt[] }) {
+function SharedTransferBox({ account, pickSource }: { account: AccountDto; pickSource: string }) {
   const router = useRouter()
-  const { picked, toggle } = useToggle()
+  const { picked, set, ids } = usePicked()
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -64,7 +49,7 @@ function SharedTransferBox({ account, people }: { account: AccountDto; people: P
     if (path === 'accept' && picked.length === 0) { setError(ko.accessRequired); return }
     setBusy(true)
     setError('')
-    const err = await send(`${base}/${path}`, path === 'accept' ? { access: picked } : { note: note.trim() || null })
+    const err = await send(`${base}/${path}`, path === 'accept' ? { access: ids } : { note: note.trim() || null })
     setBusy(false)
     if (err) { setError(err); return }
     router.refresh()
@@ -77,7 +62,7 @@ function SharedTransferBox({ account, people }: { account: AccountDto; people: P
       <p>{account.shared?.pending?.byCreator ? ko.sharedTransferBodyByCreator : ko.sharedTransferBody}</p>
       <fieldset className="shared-card__pick">
         <legend>{ko.accessList}</legend>
-        <PeoplePick people={people} picked={picked} onToggle={toggle} disabled={busy} />
+        <PeoplePick source={pickSource} picked={picked} onChange={set} disabled={busy} />
       </fieldset>
       <input
         value={note} onChange={(e) => setNote(e.target.value)} placeholder={managerText.transferRejectNote}
@@ -95,11 +80,12 @@ function SharedTransferBox({ account, people }: { account: AccountDto; people: P
  * 접근 가능자 명단은 시점마다 쌓이고 지난 명단을 덮어쓰지 않으므로 같은 사람이 여러 번 나온다(03-flows 11).
  */
 export function SharedCard({
-  account, people, records, candidates, locale,
+  account, pickSource, records, candidates, locale,
 }: {
   locale: string
   account: AccountDto
-  people: PersonOpt[]
+  /** 접근 가능자 후보 주소(검색형, 13-362) */
+  pickSource: string
   /** `null` 이면 이 사람에게 명단이 숨김이다 — "접근 가능자" 줄을 그리지 않는다(03-decisions 13-171 ②, 리뷰 R-76 다) */
   records: AccessRecordDto[] | null
   /** 최고 관리자에게만 — 책임자로 고를 수 있는 사람(로그인 계정이 이어진 재직 · 휴직자) */
@@ -109,7 +95,7 @@ export function SharedCard({
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const { picked, toggle, clear } = useToggle()
+  const { picked, set, ids, clear } = usePicked()
   const shared = account.shared ?? { pending: null, can: { record: false, assignManager: false, acceptManager: false } }
 
   /**
@@ -127,7 +113,7 @@ export function SharedCard({
     if (picked.length === 0) { setError(ko.accessRequired); return }
     setBusy(true)
     setError('')
-    const err = await send(`/api/account/accounts/${account.id}/shared`, { personIds: picked })
+    const err = await send(`/api/account/accounts/${account.id}/shared`, { personIds: ids })
     setBusy(false)
     if (err) { setError(err); return }
     setOpen(false)
@@ -161,7 +147,7 @@ export function SharedCard({
         candidates={candidates}
         locale={locale}
       />
-      {shared.can.acceptManager && <SharedTransferBox account={account} people={people} />}
+      {shared.can.acceptManager && <SharedTransferBox account={account} pickSource={pickSource} />}
 
       {/* 명단이 숨김이면(`null`) 줄을 그리지 않는다 — "아직 기록된 명단이 없습니다." 는 볼 수 있고 기록이 없을 때만(13-171 ②) */}
       {records && (
@@ -219,7 +205,7 @@ export function SharedCard({
           <fieldset>
             <legend>{ko.accessList}</legend>
             <p className="form-help">{ko.recordAccessHelp}</p>
-            <PeoplePick people={people} picked={picked} onToggle={toggle} disabled={busy} />
+            <PeoplePick source={pickSource} picked={picked} onChange={set} disabled={busy} />
           </fieldset>
           {error && <p className="field-error">{error}</p>}
           <button type="button" className="btn btn--primary" disabled={busy} onClick={record}>

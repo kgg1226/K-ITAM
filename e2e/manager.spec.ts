@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { ADMIN, ensureAdminPerson, ensurePeople, uniqueTag } from './helpers'
+import { ADMIN, ensureAdminPerson, ensurePeople, pickChip, uniqueTag } from './helpers'
 
 /**
  * 맡길 사람(점검 대상 2)은 로그인 계정이 이어져 있어야 한다 — 권한 부여로 확인 · 만든다(있으면 잇기만). 이름 끝에 붙일 표시를 돌려준다.
@@ -179,7 +179,7 @@ test('공용 계정을 만들 때 다른 사람을 고르면 만든 사람이 �
   await page.locator('#shared-sw').selectOption({ label: sw })
   await page.locator('#shared-responsible').selectOption({ label: '점검 대상 2' })
   await page.fill('#shared-login', `mk-${tag}`)
-  await page.locator('.assign fieldset label', { hasText: myName }).locator('input').check()
+  await pickChip(page.locator('.assign fieldset .pick--many'), myName)
   await page.click('.assign button:has-text("저장")')
 
   const head = page.locator('.shared-card').filter({ hasText: `mk-${tag}` }).locator('.mgr-head')

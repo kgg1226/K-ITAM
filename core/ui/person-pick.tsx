@@ -18,7 +18,7 @@ const WAIT_MS = 250
  * `source` 는 범위가 붙은 주소(예 `/api/directory/people?pick=assignable`) — 조각은 어느 모듈의 사람인지 모른다(절대 규칙 4).
  */
 function useCandidates(source: string, q: string, open: boolean) {
-  const [rows, setRows] = useState<PickPerson[] | null>(null)
+  const [got, setGot] = useState<{ q: string; rows: PickPerson[] } | null>(null)
   useEffect(() => {
     if (!open) return
     const ctrl = new AbortController()
@@ -27,14 +27,15 @@ function useCandidates(source: string, q: string, open: boolean) {
         const res = await fetch(`${source}&q=${encodeURIComponent(q.trim())}`, { signal: ctrl.signal })
         if (!res.ok) return
         const body = (await res.json()) as { rows: PickPerson[] }
-        setRows(body.rows)
+        setGot({ q: q.trim(), rows: body.rows })
       } catch {
         // 중간에 바뀐 검색어 — 앞 요청은 버린다
       }
     }, q.trim() ? WAIT_MS : 0)
     return () => { clearTimeout(timer); ctrl.abort() }
   }, [source, q, open])
-  return rows
+  // 앞 검색어의 결과 — 새 결과가 오기 전에는 그대로 보이되, "결과 없음" 은 지금 검색어의 결과일 때만(`fresh`)
+  return { rows: got?.rows ?? null, fresh: got !== null && got.q === q.trim() }
 }
 
 /** 후보 줄의 이름 · 조직(12px --tx3) · 휴직 · 퇴사 회색 태그(13-362 ④) */
@@ -58,7 +59,7 @@ function PickPanel({ source, extras = [], skip, onPick, onClose, label }: {
   label: string
 }) {
   const [q, setQ] = useState('')
-  const rows = useCandidates(source, q, true)
+  const { rows, fresh } = useCandidates(source, q, true)
   const [active, setActive] = useState(-1)
   const listId = useId()
   const input = useRef<HTMLInputElement>(null)
@@ -100,8 +101,8 @@ function PickPanel({ source, extras = [], skip, onPick, onClose, label }: {
         ))}
       </ul>
       {/* 알림 자리는 늘 두고 글만 바꾼다 — 나중에 끼운 role=status 는 화면 읽기 도구가 읽지 않을 수 있다(Modern Web Guidance accessibility 8) */}
-      <p className={typed && rows !== null && items.length === 0 ? 'pick__empty' : 'sr-only'} role="status">
-        {typed && rows !== null && items.length === 0 ? t.empty : ''}
+      <p className={typed && fresh && items.length === 0 ? 'pick__empty' : 'sr-only'} role="status">
+        {typed && fresh && items.length === 0 ? t.empty : ''}
       </p>
     </div>
   )
@@ -244,6 +245,102 @@ export function PersonPick({ id, name, source, value, onChange, skip = [], requi
         </div>
       )}
       {name && <input type="hidden" name={name} value={now?.id ?? ''} required={required} />}
+    </div>
+  )
+}
+
+/** 칩을 이만큼까지 보이고 나머지는 "외 n명" 으로 접는다(13-365 ②) */
+const CHIP_FOLD = 10
+
+/**
+ * **여러 사람 칸 — 폼 안**(03-decisions 13-365) — 공용 계정 접근 가능자처럼 폼에서 여러 사람을 선택하는 칸.
+ * ① 입력 칸을 누르면 후보가 펼쳐지고, 선택해도 닫지 않고 이어서 고른다. Esc · 칸 밖을 누르면 닫힌다. 값은 부르는 쪽 상태(`onChange`)로만
+ *   알리고 저장할 때 반영된다. ② 칩은 입력 칸 위에 항상 — 10명이 넘으면 앞 10명 + "외 n명"(누르면 모두). 칩 × 로 빼고, 입력이 비었을 때
+ *   Backspace 는 마지막 칩을 뺀다. 펼친 후보에서 이미 선택한 사람은 빼지 않고 체크 표시, 다시 누르면 해제. ③ 폭은 폼의 다른 입력 칸과 같다
+ *   (`--field-w`), 열린 목록은 입력 칸 폭(최소 280px) · 최대 240px 스크롤.
+ */
+export function PersonPickChips({ source, value, onChange, label, disabled }: {
+  source: string
+  value: readonly PickPerson[]
+  onChange: (next: PickPerson[]) => void
+  label: string
+  disabled?: boolean
+}) {
+  const [open, setOpen] = useState(false)
+  const [q, setQ] = useState('')
+  const [active, setActive] = useState(-1)
+  const [unfold, setUnfold] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
+  const listId = useId()
+  const { rows, fresh } = useCandidates(source, q, open)
+  const close = () => { setOpen(false); setActive(-1) }
+  useOutside(root, open, close)
+  const chosen = new Set(value.map((p) => p.id))
+  const items = rows ?? []
+  const typed = q.trim() !== ''
+  const toggle = (p: PickPerson) => onChange(chosen.has(p.id) ? value.filter((x) => x.id !== p.id) : [...value, p])
+  const shown = unfold ? value : value.slice(0, CHIP_FOLD)
+
+  function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.key === 'Escape') { e.preventDefault(); close(); return }
+    if (e.key === 'Backspace' && q === '' && value.length > 0) { e.preventDefault(); onChange(value.slice(0, -1)); return }
+    if (!open && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); setOpen(true); return }
+    if (e.key === 'ArrowDown' && items.length) { e.preventDefault(); setActive((i) => (i + 1) % items.length) }
+    if (e.key === 'ArrowUp' && items.length) { e.preventDefault(); setActive((i) => (i <= 0 ? items.length - 1 : i - 1)) }
+    if (isSendEnter(e)) {
+      e.preventDefault()
+      const it = items[active] ?? (typed ? items[0] : undefined)
+      if (it) toggle(it)
+    }
+  }
+
+  return (
+    <div className="pick pick--many" role="group" aria-label={label} ref={root}>
+      {value.length > 0 && (
+        <ul className="pick__chips">
+          {shown.map((p) => (
+            <li key={p.id} className="pick__chip">
+              <span>{p.name}</span>
+              {!disabled && <button type="button" aria-label={t.remove(p.name)} onClick={() => onChange(value.filter((x) => x.id !== p.id))}>×</button>}
+            </li>
+          ))}
+          {!unfold && value.length > CHIP_FOLD && (
+            <li><button type="button" className="btn-link" onClick={() => setUnfold(true)}>{t.more(value.length - CHIP_FOLD)}</button></li>
+          )}
+        </ul>
+      )}
+      <div className="pick__box">
+        <input
+          type="search" className="pick__search" value={q} aria-label={`${label} — ${t.search}`} disabled={disabled}
+          role="combobox" aria-expanded={open && items.length > 0} aria-controls={listId} aria-autocomplete="list" autoComplete="off"
+          aria-activedescendant={open && active >= 0 ? `${listId}-${active}` : undefined}
+          onClick={() => setOpen(true)} onFocus={() => setOpen(true)}
+          onChange={(e) => { setQ(e.target.value); setActive(-1); setOpen(true) }} onKeyDown={onKeyDown}
+        />
+        {open && (
+          <div className="pick__pop">
+            <ul id={listId} role="listbox" aria-label={t.results} aria-multiselectable="true" className="pick__list">
+              {items.map((p, i) => (
+                <li
+                  key={p.id} id={`${listId}-${i}`} data-id={p.id} role="option" aria-selected={chosen.has(p.id)}
+                  className={i === active ? 'pick__opt on' : 'pick__opt'}
+                  onMouseEnter={() => setActive(i)}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => toggle(p)}
+                >
+                  <span className="pick__row">
+                    <span className="pick__check" aria-hidden="true">{chosen.has(p.id) ? '✓' : ''}</span>
+                    <span className="pick__who"><Candidate p={p} /></span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <p className={typed && fresh && items.length === 0 ? 'pick__empty' : 'sr-only'} role="status">
+              {typed && fresh && items.length === 0 ? t.empty : ''}
+            </p>
+          </div>
+        )}
+      </div>
     </div>
   )
 }

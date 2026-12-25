@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { expect, test, type Browser, type Page } from '@playwright/test'
-import { ADMIN, ensureAdminPerson, watchErrors } from './helpers'
+import { ADMIN, ensureAdminPerson, pickChip, watchErrors } from './helpers'
 
 /**
  * 리뷰 R-76(QA 순회 2026-12-03 셋째 #4 ~ #7, 03-decisions 13-171 ②) — 공용계정 화면의 어긋남. 마(#8)는 시드 최고 관리자가
@@ -51,7 +51,7 @@ async function plainUser(browser: Browser, page: Page, tag: string) {
   return { ctx, user, personId: person.id }
 }
 
-test('공용계정 — 이관 요청 상자의 체크 칸 · 지정한 사람의 문장 · 숨긴 명단 · 등록 폼의 같은 이름 (R-76 가 ~ 라)', async ({ page, browser }) => {
+test('공용계정 — 이관 요청 상자의 접근 가능자 칸 · 지정한 사람의 문장 · 숨긴 명단 · 등록 폼의 같은 이름 (R-76 가 ~ 라)', async ({ page, browser }) => {
   const tag = randomBytes(3).toString('hex')
   // 공용 계정은 만든 사람이 임시 책임자다 — 시험 계정을 임직원과 이어 둔다(R-30)
   await ensureAdminPerson(page)
@@ -108,14 +108,15 @@ test('공용계정 — 이관 요청 상자의 체크 칸 · 지정한 사람의
       await expect(card).not.toContainText('아직 기록된 명단이 없습니다.')
     }
 
-    // ── 가 — 1280px 이관 요청 상자의 체크 칸은 보통 크기, 이름은 한 줄 ──
-    const row = made.locator('.mgr-transfer .inline-check').filter({ hasText: `E2E 받는 사람 ${tag}` })
-    const box = await row.getByRole('checkbox').boundingBox()
-    expect(box, 'checkbox box').not.toBeNull()
-    expect(box!.width).toBeLessThanOrEqual(20)
-    // 이름표는 한 줄 높이(최소 32px) — 이름이 둘째 줄로 내려가면 넘는다
-    const label = await row.boundingBox()
-    expect(label!.height).toBeLessThanOrEqual(34)
+    // ── 가 — 이관 요청 상자의 접근 가능자는 폼 안 여러 사람 칸(13-365) — 찾아 고르면 칩으로 남고 × 로 뺀다 ──
+    const box = made.locator('.mgr-transfer .pick--many')
+    await expect(box.locator('input.pick__search')).toBeVisible()
+    // 닫힌 상태 — 후보 목록이 없다
+    await expect(box.getByRole('listbox')).toHaveCount(0)
+    await pickChip(box, `E2E 받는 사람 ${tag}`, receiver)
+    await expect(box.locator('.pick__chip')).toHaveText([`E2E 받는 사람 ${tag}×`])
+    await box.locator('.pick__chip button').click()
+    await expect(box.locator('.pick__chip')).toHaveCount(0)
     // 거절 사유 칸은 글 입력칸 모양 그대로
     const note = made.locator('.mgr-transfer > input')
     await expect(note).toHaveCSS('height', '32px')
@@ -124,18 +125,18 @@ test('공용계정 — 이관 요청 상자의 체크 칸 · 지정한 사람의
     await ctx.close()
   }
 
-  // ── 라 — 등록 폼의 접근 가능자 목록: 같은 이름 둘이 "조직 · 직책" 으로 갈린다(이름표 — 화면 낭독기도 같다) ──
+  // ── 라 — 등록 폼의 접근 가능자 칸: 같은 이름 둘이 후보 줄의 조직으로 갈리고, 고른 사람만 칩으로 남는다(13-362 ⑤) ──
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto('/ko/accounts/shared')
   await page.getByRole('button', { name: '공용 계정 등록' }).click()
-  const pick = page.locator('.assign fieldset')
-  const twins = pick.locator('.inline-check').filter({ hasText: name })
-  await expect(twins).toHaveCount(2)
-  await expect(twins.filter({ hasText: `E2E 개발팀 ${tag} · 선임` }).locator('.person-sub')).toHaveText(`E2E 개발팀 ${tag} · 선임`)
-  await expect(twins.filter({ hasText: `E2E 운영팀 ${tag}` }).locator('.person-sub')).toHaveText(`E2E 운영팀 ${tag}`)
-  await expect(pick.getByRole('checkbox', { name: `${name} E2E 개발팀 ${tag} · 선임` })).toHaveCount(1)
-  await expect(pick.getByRole('checkbox', { name: `${name} E2E 운영팀 ${tag}`, exact: true })).toHaveCount(1)
-  // 등록 폼의 체크 칸도 같은 보통 크기
-  const formBox = await twins.first().getByRole('checkbox').boundingBox()
-  expect(formBox!.width).toBeLessThanOrEqual(20)
+  const pick = page.locator('.assign fieldset .pick--many')
+  await pick.locator('input.pick__search').fill(name)
+  await expect(pick.locator(`[role="option"][data-id="${twinA.id}"] .pick__sub`)).toHaveText(`E2E 개발팀 ${tag}`)
+  await expect(pick.locator(`[role="option"][data-id="${twinB.id}"] .pick__sub`)).toHaveText(`E2E 운영팀 ${tag}`)
+  await pick.locator(`[role="option"][data-id="${twinA.id}"]`).click()
+  await expect(pick.locator('.pick__chip')).toHaveCount(1)
+  // 선택해도 목록은 열린 채 — 고른 사람은 빠지지 않고 체크 표시(13-365 ①②)
+  await expect(pick.locator(`[role="option"][data-id="${twinA.id}"]`)).toHaveAttribute('aria-selected', 'true')
+  await expect(pick.locator(`[role="option"][data-id="${twinA.id}"] .pick__check`)).toHaveText('✓')
+  await expect(pick.locator(`[role="option"][data-id="${twinB.id}"]`)).toHaveAttribute('aria-selected', 'false')
 })
