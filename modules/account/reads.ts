@@ -124,6 +124,6 @@ export type { SeatSkuChoiceDto, SoftwareSeatAutoDto } from './dto'
 // 외부 연동 카드의 업무 도구 줄 — 최고 관리자 · 기능이 켜졌을 때만 줄이 있다(아니면 빈 목록)
 export { listSeatConnections } from './service'
 
-/** 소프트웨어 목록 위 "원장에 없는 앱" 구획(03-flows 47 · 리뷰 R-301) — 기능이 꺼졌거나 판정 안 한 줄이 없으면 null */
+/** 소프트웨어 목록 위 "원장에 없는 앱" 구획(03-flows 47 · 리뷰 R-301) — 기능이 꺼졌거나 판정 안 한 줄 · 대상 아님 줄이 모두 없으면 null */
 export { listUnlistedApps } from './service'
 export type { UnlistedAppsDto } from './dto'

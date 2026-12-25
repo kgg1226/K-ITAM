@@ -4777,10 +4777,9 @@ a.people-fig__chip[aria-current] { border-color: var(--a700); color: var(--a700)
 .unlisted__act { text-align: right; white-space: nowrap; }
 .unlisted__act .btn + .btn { margin-left: 6px; }
 .unlisted__table--excluded { color: var(--tx2); }
-.unlisted__excluded-toggle { margin-top: 8px; padding: 0; border: 0; background: none; font: inherit; font-size: 13px; color: var(--tx3); cursor: pointer; min-height: 24px; }
-.unlisted__excluded-toggle:hover { text-decoration: underline; }
-.unlisted__excluded-toggle:focus-visible { outline: 2px solid var(--a400); outline-offset: 2px; border-radius: 4px; }
 .unlisted__dialog { width: min(560px, calc(100vw - 32px)); }
 .unlisted__pick { display: grid; gap: 6px; margin-top: 10px; }
 .unlisted__pick label { font-size: 13px; color: var(--tx2); }
 .unlisted__new { margin-top: 12px; }
+.unlisted__close { display: inline-block; margin-top: 8px; font-size: 13px; color: var(--tx3); min-height: 24px; }
+.unlisted__close:hover { text-decoration: underline; }

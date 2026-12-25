@@ -3537,7 +3537,7 @@ const unlistedRow = (r: { provider: string; appKey: string; name: string; userCo
   firstSeenDay: kstDayOf(r.firstSeenAt) ?? '', firstSeenAt: r.firstSeenAt.toISOString(), similar,
 })
 
-/** 소프트웨어 목록 위 구획(screens "원장에 없는 앱") — 기능이 꺼졌거나 판정 안 한 줄이 없으면 null(구획을 그리지 않는다) */
+/** 소프트웨어 목록 위 구획(screens "원장에 없는 앱") — 기능이 꺼졌거나 판정 안 한 줄 · 대상 아님 줄이 모두 없으면 null */
 export async function listUnlistedApps(ctx: Ctx): Promise<UnlistedAppsDto | null> {
   if (!canReadSoftware(ctx) || !isFeatureOn(ctx.features, UNLISTED_FEATURE)) return null
   const select = { provider: true, appKey: true, name: true, userCount: true, allUsers: true, firstSeenAt: true } as const
@@ -3546,7 +3546,8 @@ export async function listUnlistedApps(ctx: Ctx): Promise<UnlistedAppsDto | null
     prisma.unlistedApp.findMany({ where: UNLISTED_OPEN, select, orderBy: order, take: 500 }),
     prisma.unlistedApp.findMany({ where: UNLISTED_EXCLUDED, select, orderBy: order, take: 500 }),
   ])
-  if (rows.length === 0) return null
+  // 판정 안 한 줄도 대상 아님 줄도 없으면 null — 판정 안 한 줄만 0 이면 화면 머리 ⋯ "대상 아님 n개 보기" 로만 연다(13-359 ⑦)
+  if (rows.length === 0 && excluded.length === 0) return null
   const canEdit = canManageAccount(ctx)
   const software = canEdit ? await prisma.software.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } }) : []
   return {

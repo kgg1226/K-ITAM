@@ -2,10 +2,12 @@
 // 소프트웨어 목록 위 "원장에 없는 앱 n" 접힌 구획(screens "원장에 없는 앱" · 03-flows 47 · 13-359 ④ · 리뷰 R-301, 기준 그림 saas-discovery-1224 1안).
 // - 접힘은 네이티브 `details`(찾기로도 열린다). 정기 점검 재검토 줄 링크(`?apps=open`)로 오면 펼친 채.
 // - 줄 = 앱 · 사용자(관리자 전체 동의면 "전체") · 처음 보인 날(시각은 title) · 공급자 회색 태그 · 줄 끝 [소프트웨어로 등록] · [대상 아님].
-// - [대상 아님]은 확인 창 없이 바로 숨긴다. 맨 아래 회색 "대상 아님 n" 을 누르면 숨긴 줄과 [복원].
+// - [대상 아님]은 확인 창 없이 바로 숨긴다. 복원은 화면 머리 ⋯ "대상 아님 n개 보기"(`?apps=hidden`) 하나로 — 이 구획이 대상 아님 줄만
+//   펼친 채 열리고 줄 끝 [복원] · 머리 [닫기](13-359 ⑦). 구획 아래 "대상 아님 n" 링크는 두지 않는다.
 // - [소프트웨어로 등록]은 13-241 모달 조각(네이티브 dialog · showModal) — 기존 소프트웨어 선택 칸 먼저, 비슷한 이름을 맨 위에(자동으로 잇지 않는다),
 //   마지막 값 "새로 등록" 이면 같은 창 안에 등록 폼(이름 미리 채움) — 저장하면 등록과 잇기가 한 요청.
 import { useEffect, useId, useRef, useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import type { UnlistedAppRowDto, UnlistedAppsDto } from '../dto'
 import { ko } from '../locales/ko'
@@ -15,10 +17,14 @@ import { SoftwareForm } from './software-form'
 const t = ko.unlistedApps
 const NEW = '__new'
 
-export function UnlistedApps({ data, open, showPrice }: { data: UnlistedAppsDto; open: boolean; showPrice: boolean }) {
+/**
+ * `hidden` 이면 대상 아님 줄만 펼친 채(⋯ 메뉴로 온 경우, `closeHref` 는 질의 값을 지운 주소). 아니면 판정 안 한 줄 — 0 이면 그리지 않는다
+ */
+export function UnlistedApps({ data, open, hidden, closeHref, showPrice }: {
+  data: UnlistedAppsDto; open: boolean; hidden: boolean; closeHref: string; showPrice: boolean
+}) {
   const id = useId()
   const router = useRouter()
-  const [showExcluded, setShowExcluded] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [target, setTarget] = useState<UnlistedAppRowDto | null>(null)
@@ -57,6 +63,35 @@ export function UnlistedApps({ data, open, showPrice }: { data: UnlistedAppsDto;
     </>
   )
 
+  if (hidden && data.excluded.length > 0) {
+    return (
+      <details className="unlisted unlisted--hidden" open>
+        <summary className="unlisted__summary">{t.excludedToggle(data.excluded.length)}</summary>
+        <div className="table-scroll" role="region" aria-labelledby={`${id}-cap`} tabIndex={0}>
+          <table className="unlisted__table unlisted__table--excluded">
+            <caption id={`${id}-cap`} className="sr-only">{t.excludedToggle(data.excluded.length)}</caption>
+            {cols}
+            <tbody>
+              {data.excluded.map((r) => (
+                <tr key={r.appKey} data-app={r.appKey}>
+                  {cells(r)}
+                  {data.canEdit && (
+                    <td className="unlisted__act">
+                      <button type="button" className="btn btn--sm" disabled={busy} onClick={() => post('restore', r)}>{t.restore}</button>
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <Link href={closeHref} className="unlisted__close">{t.close}</Link>
+        {error && <p role="alert" className="field-error">{error}</p>}
+      </details>
+    )
+  }
+  if (data.rows.length === 0) return null
+
   return (
     <>
       <details className="unlisted" open={open}>
@@ -80,33 +115,6 @@ export function UnlistedApps({ data, open, showPrice }: { data: UnlistedAppsDto;
             </tbody>
           </table>
         </div>
-        {data.excluded.length > 0 && (
-          <button
-            type="button" className="unlisted__excluded-toggle" aria-expanded={showExcluded} aria-controls={`${id}-ex`}
-            onClick={() => setShowExcluded((v) => !v)}
-          >
-            {t.excludedToggle(data.excluded.length)}
-          </button>
-        )}
-        {showExcluded && data.excluded.length > 0 && (
-          <div id={`${id}-ex`} className="table-scroll" role="region" aria-label={t.excludedToggle(data.excluded.length)} tabIndex={0}>
-            <table className="unlisted__table unlisted__table--excluded">
-              {cols}
-              <tbody>
-                {data.excluded.map((r) => (
-                  <tr key={r.appKey} data-app={r.appKey}>
-                    {cells(r)}
-                    {data.canEdit && (
-                      <td className="unlisted__act">
-                        <button type="button" className="btn btn--sm" disabled={busy} onClick={() => post('restore', r)}>{t.restore}</button>
-                      </td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
         {error && <p role="alert" className="field-error">{error}</p>}
       </details>
       {target && data.canEdit && (

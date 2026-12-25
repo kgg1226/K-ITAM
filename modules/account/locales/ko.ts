@@ -357,6 +357,9 @@ export const ko = {
     providerLabel: { MICROSOFT: 'Microsoft' } as Record<string, string>,
     link: '소프트웨어로 등록', exclude: '대상 아님', restore: '복원',
     excludedToggle: (n: number) => `대상 아님 ${n}`,
+    /** 화면 머리 ⋯ 메뉴 — 대상 아님 줄만 펼친다(13-359 ⑦) */
+    hiddenMenu: (n: number) => `대상 아님 ${n}개 보기`,
+    close: '닫기',
     dialogTitle: (name: string) => `소프트웨어로 등록 — ${name}`,
     pickLabel: '원장의 소프트웨어',
     similar: ' — 이름이 비슷함',

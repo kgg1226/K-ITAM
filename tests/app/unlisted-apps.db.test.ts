@@ -193,6 +193,13 @@ describe('구획 · 판정(13-359 ④⑤)', () => {
     ])
   })
 
+  it('판정 안 한 줄을 모두 대상 아님으로 두어도 대상 아님 줄은 돌려준다 — 화면 머리 ⋯ 메뉴로 [복원] 에 닿게(13-359 ⑦)', async () => {
+    for (const appKey of [SP_SKETCH, SP_TALK]) await updateUnlistedApp(admin, { provider: 'MICROSOFT', appKey, excluded: true })
+    const d = await listUnlistedApps(admin)
+    expect([d?.rows, d?.excluded.map((r) => r.appKey).sort()]).toEqual([[], [SP_SKETCH, SP_TALK]])
+    expect(await countUnlistedAppsNote(admin)).toBeNull()
+  })
+
   it('기존 소프트웨어에 잇기 · 새로 등록하며 잇기 — 목록에서 사라지고 소프트웨어 변경 이력', async () => {
     const pro = await prisma.software.findFirstOrThrow({ where: { name: 'Sketchline Pro' } })
     await linkUnlistedApp(admin, { provider: 'MICROSOFT', appKey: SP_SKETCH, softwareId: pro.id }, DAY1)

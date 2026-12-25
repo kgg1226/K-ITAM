@@ -5,7 +5,7 @@ import { dayClass, daysLeftText } from '@/core/domain/day'
 import { DaysLeftBare } from '@/core/ui/days-left'
 import { REVIEW_FILTERS, canSeePlanPrice, getAssignChoices, listSeatSkuChoices, listSoftware, listUnlistedApps, managerFilterOf, reviewFilterOf, softwareSeatSkuOf, type SoftwareType } from '@/modules/account/reads'
 import { uuidOrUndefined } from '@/core/http/page-guard'
-import { AssignBlock, SOFTWARE_REVIEW_WORDS, SoftwareNew, UnlistedApps } from '@/modules/account/ui'
+import { AssignBlock, SOFTWARE_REVIEW_WORDS, SoftwareNew, UNLISTED_APPS_WORDS as unlistedWords, UnlistedApps } from '@/modules/account/ui'
 import { getTargetCosts } from '../service'
 import { addMonths, monthOf, renewSoon, RENEW_SOON_DAYS, softwareMark } from '../rules'
 import { kstToday } from '@/core/domain/day'
@@ -52,6 +52,11 @@ function keepQuery(q: Query): string {
 function withQuery(path: string, q: Query): string {
   const qs = keepQuery(q)
   return qs ? `${path}?${qs}` : path
+}
+
+/** 원장에 없는 앱 구획 질의 값(`apps`) — 다른 필터 링크는 이 값을 이어받지 않는다(펼침은 그 링크로 온 한 번) */
+function withApps(href: string, apps: 'open' | 'hidden'): string {
+  return `${href}${href.includes('?') ? '&' : '?'}apps=${apps}`
 }
 
 function pick<T extends string>(value: string | undefined, allowed: readonly T[]): T | undefined {
@@ -177,6 +182,10 @@ export default async function SoftwareListPage(props: {
       <PageHead
         title={ko.softwareTitle}
         primary={canWrite ? <Link className="btn btn--primary" href={withQuery(listPath, { ...q, new: '1' })}>{ko.addSoftware}</Link> : undefined}
+        // 원장에 없는 앱의 대상 아님 줄로 가는 길은 여기 하나(13-359 ⑦ — n ≥ 1 일 때만, 판정 안 한 줄이 0 이어도)
+        more={unlisted && unlisted.excluded.length > 0
+          ? [{ label: unlistedWords.hiddenMenu(unlisted.excluded.length), href: withApps(withQuery(listPath, q), 'hidden') }]
+          : undefined}
       />
 
       {/* 등록은 별도 화면을 만들지 않고 머리 아래에서 연다 — screens.md 의 화면 수. 주 버튼이 `?new=1` 로 연다(S-2) */}
@@ -194,8 +203,13 @@ export default async function SoftwareListPage(props: {
         />
       )}
 
-      {/* 원장에 없는 앱 n(screens "원장에 없는 앱") — 필터 · 검색을 걸지 않는다. 재검토 줄 링크(`?apps=open`)면 펼친 채 */}
-      {unlisted && <UnlistedApps data={unlisted} open={q.apps === 'open'} showPrice={canSeePlanPrice(ctx)} />}
+      {/* 원장에 없는 앱 n(screens "원장에 없는 앱") — 필터 · 검색을 걸지 않는다. 재검토 줄 링크(`?apps=open`)면 펼친 채, ⋯ 메뉴(`?apps=hidden`)면 대상 아님 줄만 */}
+      {unlisted && (
+        <UnlistedApps
+          data={unlisted} open={q.apps === 'open'} hidden={q.apps === 'hidden'} closeHref={withQuery(listPath, q)}
+          showPrice={canSeePlanPrice(ctx)}
+        />
+      )}
 
       {/*
         필터 줄(13-118) — 필터 버튼 · 종류 · 책임자 퇴사 체크 · 검색을 한 줄에. 고르면 곧바로 거른다("적용" 버튼 없음, S-1).
