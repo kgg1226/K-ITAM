@@ -2243,9 +2243,8 @@ export async function deleteSyncPerson(ctx: Ctx, input: { id: string }, now: Dat
   }
 }
 
-/** "대상 아님 n개" 창 — 최고 관리자(외부 연동 줄과 같다). 이메일은 가려 적고 원문은 화면 `title` 에 */
-export async function listSyncExcluded(ctx: Ctx): Promise<PeopleSyncExcludedDto[] | null> {
-  if (!isSuperadmin(ctx) || !isFeatureOn(ctx.features, PEOPLE_SYNC)) return null
+/** "대상 아님 n개" 창의 줄 — 이메일은 가려 적고 원문은 화면 `title` 에(이 줄을 보는 사람은 최고 관리자뿐) */
+async function listSyncExcludedRows(): Promise<PeopleSyncExcludedDto[]> {
   const rows = await prisma.peopleSyncExcluded.findMany({ orderBy: [{ excludedAt: 'desc' }, { email: 'asc' }], take: 500 })
   return rows.map((r) => ({ email: r.email, masked: maskLogin(r.email) ?? '', name: r.name, excludedDay: kstToday(r.excludedAt) }))
 }
@@ -2271,7 +2270,7 @@ export async function getPeopleSyncLine(ctx: Ctx, now: Date = new Date()): Promi
   const [lastOk, last, excluded] = await Promise.all([
     prisma.peopleSyncRun.findFirst({ where: { ok: true }, orderBy: { startedAt: 'desc' }, select: { startedAt: true } }),
     prisma.peopleSyncRun.findFirst({ orderBy: { startedAt: 'desc' }, select: { ok: true, startedAt: true } }),
-    prisma.peopleSyncExcluded.count(),
+    listSyncExcludedRows(),
   ])
   if (!last) return { state: 'NO_RUN', excluded }
   // 마지막 성공한 날의 등록 수 — 공급자 둘이면 합친다

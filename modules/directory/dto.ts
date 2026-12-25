@@ -230,10 +230,11 @@ export type PeopleSyncPreviewDto =
 export type PeopleSyncExcludedDto = { email: string; masked: string; name: string; excludedDay: string }
 
 /** 외부 연동 업무 도구 줄 아래 "임직원 수집" 한 줄(screens 외부 연동) */
-export type PeopleSyncLineDto =
-  | { state: 'NO_RUN'; excluded: number }
-  | { state: 'OK'; lastOkAt: string; created: number; excluded: number }
-  | { state: 'FAILING'; days: number; warn: boolean; excluded: number }
+export type PeopleSyncLineDto = { excluded: PeopleSyncExcludedDto[] } & (
+  | { state: 'NO_RUN' }
+  | { state: 'OK'; lastOkAt: string; created: number }
+  | { state: 'FAILING'; days: number; warn: boolean }
+)
 
 /** 임직원 목록 "확인 필요" 이유(03-flows 14-3) — 앞 둘은 저장, "조직 없음" 은 계산 */
 export type PeopleSyncReason = 'SUSPENDED' | 'LEFT_ACTIVE' | 'NO_ORG'

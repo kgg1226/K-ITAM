@@ -21,8 +21,8 @@ import { cloudExposureDenied } from '@/core/app/cloud/exposure'
 import { isFeatureOn } from '@/core/domain/features'
 import { countUnlinkedCloudAccounts } from '@/modules/cost/reads'
 import { findRemoteAccessIntegration } from '@/modules/ip-guard/reads'
-import { getTrainingSyncLines } from '@/modules/directory/reads'
-import { TrainingSyncLines } from '@/modules/directory/ui'
+import { getPeopleSyncLine, getTrainingSyncLines } from '@/modules/directory/reads'
+import { PeopleSyncLine, TrainingSyncLines } from '@/modules/directory/ui'
 import { listSeatConnections } from '@/modules/account/reads'
 import { SeatSyncLines } from '@/modules/account/ui'
 import { listDevicesOf, multiDeviceOn } from '@/core/app/access/multi-device'
@@ -40,7 +40,7 @@ export default async function SettingsPage(props: { params: Promise<{ locale: st
   const seeCloud = canSeeCloudIntegration(ctx)
   // 등록 기기(13-348 ⑤) — 멀티 디바이스가 켜져 있을 때만 카드를 그린다
   const devices = (await multiDeviceOn()) ? await listDevicesOf(ctx, ctx.userId) : null
-  const [rows, guides, endpoint, cloud, remote, credential, bill, unlinked, sync, seatLines, backupDenied, exposureDenied] = await Promise.all([
+  const [rows, guides, endpoint, cloud, remote, credential, bill, unlinked, sync, seatLines, backupDenied, exposureDenied, peopleLine] = await Promise.all([
     listMyNotifications(ctx, software), dismissedGuidesOf(ctx),
     // 외부 연동(13-278 ④) — 연동 설정 권한자(최고 관리자)만
     canSeeEndpointIntegration(ctx) ? endpointIntegration() : Promise.resolve(null),
@@ -60,6 +60,8 @@ export default async function SettingsPage(props: { params: Promise<{ locale: st
     seeCloud ? cloudBackupDenied() : Promise.resolve(false),
     // 외부 공개 판정(리뷰 R-271) — 기능이 켜졌고 권한이 없을 때만 "공개 판정 · 권한 없음" 갈래
     seeCloud && isFeatureOn(ctx.features, 'public-servers') ? cloudExposureDenied() : Promise.resolve(false),
+    // 임직원 자동 반영(13-357 · 리뷰 R-300) — 업무 도구 줄 아래 한 줄, 최고 관리자 · 기능이 켜졌을 때만(서버가 판단)
+    getPeopleSyncLine(ctx),
   ])
 
   return (
@@ -99,7 +101,7 @@ export default async function SettingsPage(props: { params: Promise<{ locale: st
           <DeviceTable rows={devices} mine />
         </div>
       )}
-      {endpoint && cloud && <Integrations endpoint={endpoint} cloud={cloud} credential={credential} bill={bill} backupDenied={backupDenied} exposureDenied={exposureDenied} unlinked={unlinked} remote={remote} extra={<><TrainingSyncLines lines={sync} /><SeatSyncLines lines={seatLines} /></>} />}
+      {endpoint && cloud && <Integrations endpoint={endpoint} cloud={cloud} credential={credential} bill={bill} backupDenied={backupDenied} exposureDenied={exposureDenied} unlinked={unlinked} remote={remote} extra={<><TrainingSyncLines lines={sync} /><SeatSyncLines lines={seatLines} /><PeopleSyncLine line={peopleLine} /></>} />}
     </section>
   )
 }

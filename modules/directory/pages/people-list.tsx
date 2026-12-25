@@ -6,6 +6,7 @@ import { PageHead } from '@/core/ui/page-head'
 import { FilterBar } from '@/core/ui/filter-bar'
 import { peopleHref } from '@/core/ui/links'
 import { canManageDirectory, canMarkPersonLeft, canSeeField } from '@/core/domain/auth/policy'
+import { isFeatureOn } from '@/core/domain/features'
 import { canFilterGrade, listOrgTree, listPeople, listPeoplePage } from '../service'
 import { Pager } from '@/core/ui/pager'
 import { LIST_PAGE_SIZE, LIST_PAGE_SIZES, pageParam, sizeParam } from '@/core/domain/page-range'
@@ -34,7 +35,10 @@ export default async function PeopleListPage(props: {
   const current = q.status === 'CURRENT'
   // 외부 인력 · 종료 지남(03-flows 39 · 리뷰 R-254) — 같은 상태 선택 칸의 값, 퇴사 제외
   const external = q.status === 'EXTERNAL' ? 'ALL' as const : q.status === 'EXTERNAL_ENDED' ? 'ENDED' as const : undefined
-  const statusValue = current ? 'CURRENT' as const : external === 'ALL' ? 'EXTERNAL' as const : external === 'ENDED' ? 'EXTERNAL_ENDED' as const : status
+  // 확인 필요(03-flows 14-3 · 리뷰 R-300) — 같은 상태 선택 칸의 값. 기능 "임직원 자동 반영" 이 켜졌을 때만 값이 있다
+  const syncOn = isFeatureOn(ctx.features, 'people-sync')
+  const check = syncOn && q.status === 'CHECK'
+  const statusValue = current ? 'CURRENT' as const : external === 'ALL' ? 'EXTERNAL' as const : external === 'ENDED' ? 'EXTERNAL_ENDED' as const : check ? 'CHECK' as const : status
   const showJob = canSeeField(ctx, fields.job)
 
   // 직무 이름만 — 직무 필터와 추가 칸의 직무 고르기는 `job_grade` 조회 없이도 쓴다(03-decisions 13-171 ①)
@@ -52,7 +56,7 @@ export default async function PeopleListPage(props: {
   const security = canManage ? securityFilterOf(q.security) : undefined
   // 표는 한 쪽만 읽는다(13-329 ② · 리뷰 R-280, 자산 목록과 같은 쪽 나눔). 위 세 카드는 거르기 · 쪽과 무관하게 전체 임직원으로 센다(R-158)
   const [list, everyone] = await Promise.all([
-    listPeoplePage(ctx, { status, current, external, orgTreeId, jobRoleId, grade, security }, pageParam(q.page), sizeParam(q.size, LIST_PAGE_SIZES, LIST_PAGE_SIZE)),
+    listPeoplePage(ctx, { status, current, external, orgTreeId, jobRoleId, grade, security, check }, pageParam(q.page), sizeParam(q.size, LIST_PAGE_SIZES, LIST_PAGE_SIZE)),
     listPeople(ctx),
   ])
   const people = list.rows
@@ -60,7 +64,7 @@ export default async function PeopleListPage(props: {
   await recordPiView(ctx, {
     kind: 'PEOPLE_LIST',
     scope: peopleScopeText({
-      status: current ? ko.personStatusCurrent : external === 'ALL' ? ko.statusExternal : external === 'ENDED' ? ko.statusExternalEnded : status ? common.personStatus[status] : null,
+      status: current ? ko.personStatusCurrent : external === 'ALL' ? ko.statusExternal : external === 'ENDED' ? ko.statusExternalEnded : check ? ko.peopleSync.statusCheck : status ? common.personStatus[status] : null,
       org: orgTreeId ? orgs.find((o) => o.id === orgTreeId)?.name : null,
       role: [jobRoleId ? roles.find((r) => r.id === jobRoleId)?.name : null, grade ? ko.gradeFilterValues[grade] : null].filter(Boolean).join(' · ') || null,
       security: security ? ko.securityFilterValues[security] : null,
@@ -113,6 +117,7 @@ export default async function PeopleListPage(props: {
             ))}
             <option value="EXTERNAL">{ko.statusExternal}</option>
             <option value="EXTERNAL_ENDED">{ko.statusExternalEnded}</option>
+            {syncOn && <option value="CHECK">{ko.peopleSync.statusCheck}</option>}
           </select>
         </div>
         <div>
@@ -169,6 +174,7 @@ export default async function PeopleListPage(props: {
           showJob={showJob}
           showGrade={showGrade}
           showAssets={showAssets}
+          checkView={check}
         />
         {/* 쪽 이동 · 쪽 크기(13-329 ② — 자산 목록과 같은 꼴 "1–50 / n건"). 예전 "n명" 한 줄은 쪽 표시가 대신한다 */}
         <Pager

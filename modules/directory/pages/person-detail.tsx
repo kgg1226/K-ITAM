@@ -116,6 +116,8 @@ export default async function PersonDetailPage(props: {
               {p.disposed && <span className="tag">{ko.disposed}</span>}
               {/* 외부 인력(03-flows 39 · 리뷰 R-254) — 이름 옆 무채색 "외부" */}
               {p.employment === 'EXTERNAL' && <span className="tag tag--quiet">{ko.externalTag}</span>}
+              {/* 자동으로 등록한 사람(03-flows 14-3 · 리뷰 R-300) — 회색 "자동", 처음 등록한 날은 title. 기능이 꺼지면 값이 없다 */}
+              {p.syncCreatedDay && <span className="tag tag--quiet" title={ko.peopleSync.autoTitle(showDate(p.syncCreatedDay))}>{ko.peopleSync.autoTag}</span>}
             </>
           }
           desc={

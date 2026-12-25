@@ -15,7 +15,7 @@ import { assetListHref, orgHref, personHref } from '@/core/ui/links'
  * 줄의 휴직 · 퇴사 처리 · 퇴사 되돌리기 · 파기 단추는 그대로다.
  */
 export function PeopleEditor({
-  locale, people, canManage, canMarkLeft, showEmail, showJob, showGrade = false, showAssets,
+  locale, people, canManage, canMarkLeft, showEmail, showJob, showGrade = false, showAssets, checkView = false,
 }: {
   locale: string
   people: PersonDto[]
@@ -28,6 +28,8 @@ export function PeopleEditor({
   showGrade?: boolean
   /** 보유 자산 수 — `asset.holder` 가 숨김이면 열이 없다. 본인 줄의 수만 오는 사람에게도 열을 그리지 않는다 */
   showAssets: boolean
+  /** 상태 "확인 필요" 로 거른 목록(03-flows 14-3 · 리뷰 R-300) — 이름 칸 끝 이유 태그 · 줄 끝 [대상 아님] */
+  checkView?: boolean
 }) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
@@ -84,9 +86,13 @@ export function PeopleEditor({
                 <tr key={p.id}>
                   {/* 말줄임하는 칸은 전체 글을 title 로(리뷰 R-63 라 · R-65 마). 메일은 칸을 넓히고 줄바꿈해 잘리지 않는다 */}
                   {/* 이름을 누르면 임직원 상세(단계 U-8) */}
-                  <td title={p.name}>
+                  <td title={p.syncCreatedDay ? `${p.name} · ${ko.peopleSync.autoTitle(showDate(p.syncCreatedDay))}` : p.name}>
                     <div className="people__name">
                     <Link href={personHref(locale, p.id)}>{p.name}</Link>
+                    {/* 확인 필요 이유(03-flows 14-3) — 그 값으로 거른 목록에서만, 회색 태그 하나 */}
+                    {checkView && p.syncCheck && (
+                      <span className="tag tag--quiet">{p.syncCheck === 'NO_ORG' ? ko.peopleSync.noOrg : ko.peopleSync.reason[p.syncCheck]}</span>
+                    )}
                     {/* 외부 인력(03-flows 39 · 리뷰 R-254) — 이름 칸 끝 무채색 "외부", 종료 예정일이 지나면 주황. 날짜는 title */}
                     {p.employment === 'EXTERNAL' && (
                       <span className={`tag people__ext ${p.endsPast ? 'tag--late' : 'tag--quiet'}`} title={p.endsOn ? ko.endsTitle(showDate(p.endsOn)) : undefined}>{ko.externalTag}</span>
@@ -193,6 +199,13 @@ export function PeopleEditor({
                             <Link className="btn btn--danger" href={`${personHref(locale, p.id)}?do=leave`}>{ko.markLeft}</Link>
                           )}
                         </>
+                      )}
+                      {/* [대상 아님](03-flows 14-3) — 확인 창 없이 지우고 같은 이메일을 다시 등록하지 않는다. 결과는 아래 한 줄 */}
+                      {checkView && p.syncCheck && !p.disposed && (
+                        <button type="button" className="btn" disabled={busy}
+                          onClick={async () => {
+                            if (await send('/api/directory/people-sync/exclude', 'POST', { id: p.id })) setNotice(ko.peopleSync.excluded)
+                          }}>{ko.peopleSync.exclude}</button>
                       )}
                     </td>
                   )}
