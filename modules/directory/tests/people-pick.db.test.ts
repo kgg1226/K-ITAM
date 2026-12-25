@@ -36,6 +36,14 @@ describe('listPeopleToPick — 지정할 수 있는 사람 후보', () => {
     expect(r.rows.some((p) => p.status === 'ON_LEAVE')).toBe(true)
   })
 
+  it("범위 'all'(계정 목록 필터)은 퇴사자도 후보에 넣는다", async () => {
+    await seed(5, 2)
+    const r = await listPeopleToPick(user, 'all', null)
+    expect(r.all).toBe(true)
+    expect(r.rows).toHaveLength(7)
+    expect(r.rows.filter((p) => p.status === 'LEFT')).toHaveLength(2)
+  })
+
   it('20명을 넘으면 입력 전에는 아무도 싣지 않는다', async () => {
     await seed(PICK_LIMIT + 1)
     const r = await listPeopleToPick(user, 'assignable', '  ')

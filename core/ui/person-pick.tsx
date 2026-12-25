@@ -191,7 +191,7 @@ export function PersonPickMenu({ name, label, source, selected, allLabel, extras
  * **한 사람 선택 칸**(13-362 ②) — 검토자 · 배정 대상처럼 한 사람만 고르는 칸. 칩을 쓰지 않고 고른 이름이 칸 자리에 남으며 끝의 작은 × 로 지운다.
  * 다시 누르면 검색 목록이 열린다. 폼에는 숨은 칸 `name` 으로, 부르는 쪽 상태에는 `onChange` 로 알린다.
  */
-export function PersonPick({ id, name, source, value, onChange, skip = [], required, label, disabled, extras = [], emptyLabel }: {
+export function PersonPick({ id, name, source, value, onChange, skip = [], required, label, disabled, extras = [], emptyLabel, submitOnChange }: {
   id?: string
   name?: string
   source: string
@@ -208,15 +208,23 @@ export function PersonPick({ id, name, source, value, onChange, skip = [], requi
   extras?: PickExtra[]
   /** 아무도 고르지 않았을 때 칸에 보일 글(예: 기본값 설명). 없으면 빈 칸 */
   emptyLabel?: string
+  /** 목록 필터 줄의 한 사람 칸 — 고르거나 지우면 숨은 칸이 다시 그려진 뒤 폼을 한 번 보낸다 */
+  submitOnChange?: boolean
 }) {
   const [now, setNow] = useState<PickPerson | null>(value)
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
-  const set = (p: PickPerson | null) => { setNow(p); onChange?.(p) }
+  const pending = useRef(false)
+  const set = (p: PickPerson | null) => { setNow(p); onChange?.(p); if (submitOnChange) pending.current = true }
+  useEffect(() => {
+    if (!pending.current) return
+    pending.current = false
+    root.current?.closest('form')?.requestSubmit()
+  }, [now])
   const close = () => setOpen(false)
   useOutside(root, open, close)
   return (
-    <div className="pick pick--one" ref={root}>
+    <div className="pick pick--one" ref={root} data-defer-submit={submitOnChange ? '' : undefined}>
       <div className="pick__field">
         <button
           id={id} type="button" className="pick__value" aria-expanded={open} aria-label={`${label}: ${now?.name ?? emptyLabel ?? ''}`} disabled={disabled}

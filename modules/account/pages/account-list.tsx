@@ -8,8 +8,8 @@ import { FilterBar } from '@/core/ui/filter-bar'
 import { CheckMenu } from '@/core/ui/check-menu'
 import { appendKeep, filterSentence, listOf, pickMany, pickOp, type QueryValue } from '@/core/domain/multi-filter'
 import { canManageAccount, canReadAllAccounts } from '@/core/domain/auth/policy'
-import { personOptionLabel } from '@/core/domain/person-sub'
-import { listAssignablePeople } from '@/modules/directory/reads'
+import { PersonPick } from '@/core/ui/person-pick'
+import { PICK_ALL, PICK_ASSIGNABLE, listPeopleByIds } from '@/modules/directory/reads'
 import { countAccountsByView, getAssignChoices, listAccounts, listSeatChecks, listSoftware, type AccountFilter } from '../service'
 import type { AccountStatus } from '../dto'
 import { ko } from '../locales/ko'
@@ -41,10 +41,6 @@ type Query = {
   new?: string
 }
 
-function pick<T extends string>(value: string | undefined, allowed: readonly T[]): T | undefined {
-  return value && (allowed as readonly string[]).includes(value) ? (value as T) : undefined
-}
-
 /**
  * 계정 관리. **양방향 조회** — 소프트웨어로도 사람으로도 좁힌다(screens.md).
  * USER 는 자기 계정만 보이므로 필터를 숨긴다.
@@ -67,16 +63,17 @@ export default async function AccountListPage(props: {
 
   // 할당 칸은 열었을 때만 고를 사람을 읽는다 — 평소에는 닫혀 있다(13-47)
   const assigning = canWrite && q.new === '1'
-  const [software, people, choices] = await Promise.all([
+  // 사용자 필터는 검색형 사람 선택(13-362 · 리뷰 R-280) — 임직원 전원을 싣지 않고 주소가 가리키는 사람만 읽는다
+  const [software, picked, choices] = await Promise.all([
     listSoftware(ctx),
-    all ? listAssignablePeople(ctx) : Promise.resolve([]),
+    all && typeof q.personId === 'string' && q.personId ? listPeopleByIds(ctx, [q.personId]) : Promise.resolve([]),
     assigning ? getAssignChoices(ctx) : Promise.resolve(null),
   ])
 
   const softwareIds = pickMany(q.softwareId, software.map((s) => s.id))
   // 하나만 골랐으면 그 소프트웨어로 좁힌 것이다
   const softwareId = softwareIds.length === 1 ? softwareIds[0] : undefined
-  const personId = all ? pick(q.personId, people.map((p) => p.id)) : undefined
+  const personId = all ? picked[0]?.id : undefined
   // 계정 상태(R-36) — 여럿 고른다. 없으면 기본(활성 · 비활성), `ALL` 이면 셋 다
   const statusRaw = listOf(q.status)
   const statuses = statusRaw.includes('ALL') ? STATUSES : statusRaw.length === 0 ? STATUS_DEFAULT : pickMany(statusRaw, STATUSES)
@@ -126,7 +123,7 @@ export default async function AccountListPage(props: {
     { labels: views.map((v) => viewLabel[v]), op: viewOp },
     { subject: ko.sentenceStatus, labels: statuses.map((st) => ko.accountStatus[st]), op: 'or' },
     { subject: ko.sentenceSoftware, labels: softwareIds.map((id) => software.find((x) => x.id === id)!.name), op: 'or' },
-    { subject: ko.sentencePerson, labels: personId ? [people.find((p) => p.id === personId)!.name] : [], op: 'or' },
+    { subject: ko.sentencePerson, labels: personId && picked[0] ? [picked[0].name] : [], op: 'or' },
   ], rows.length + seatRows.length) : null
 
   // 기본 플랜 하나뿐이면 소프트웨어 이름만(03-decisions 13-127)
@@ -186,15 +183,8 @@ export default async function AccountListPage(props: {
             options={software.map((x) => ({ value: x.id, label: x.name }))} />
           <div>
             <label htmlFor="personId">{ko.colPerson}</label>
-            <select id="personId" name="personId" defaultValue={q.personId ?? ''}>
-              <option value="">{ko.filterAll}</option>
-              {people.map((p) => (
-                // 사람을 고르는 칸의 줄은 "이름 (조직 · 직책)" — 같은 이름을 가른다(13-176 ⑤, 리뷰 R-91 나)
-                <option key={p.id} value={p.id}>
-                  {personOptionLabel(p)}
-                </option>
-              ))}
-            </select>
+            <PersonPick id="personId" name="personId" source={PICK_ALL} label={ko.colPerson} emptyLabel={ko.filterAll} submitOnChange
+              value={picked[0] ?? null} />
           </div>
           {/* 계정 상태 — 기본 활성 · 비활성(해제됨 제외). 다 풀면 전체(해제됨 포함) */}
           <CheckMenu name="status" label={ko.colStatus} allLabel={ko.accountStatusAll} selected={statuses} emptyToken="ALL"
@@ -223,7 +213,7 @@ export default async function AccountListPage(props: {
       ) : (
         // 조회 전용(S-6) — 플랜 · 관리자 · 좌석 · 상태는 소프트웨어 상세의 같은 표에서 바꾼다. 행 끝 · 체크칸은 처리할 줄에만(13-47)
         <AccountRows readOnly rows={rows} plans={plans} canWrite={canWrite} showPerson={all} seatSyncOn={seat?.lastSyncOn ?? null}
-          seat={seatRows.length > 0 ? { rows: seatRows, people: people.filter((p) => p.status !== 'LEFT').map((p) => ({ id: p.id, label: personOptionLabel(p) })) } : null} />
+          seat={seatRows.length > 0 ? { rows: seatRows, pickSource: PICK_ASSIGNABLE } : null} />
       )}
     </section>
   )

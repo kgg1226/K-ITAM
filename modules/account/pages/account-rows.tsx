@@ -79,7 +79,7 @@ export function AccountRows({
   /** 업무 도구 마지막 성공 수집일 — "연동에 없음" 태그 title(13-349 보완). 연동이 없으면 null */
   seatSyncOn?: string | null
   /** 확인 필요의 업무 도구 줄(사람 없음 · 이메일 중복) — 조회 전용 표 끝에 같은 열로 그린다. 연결할 사람 목록과 함께 */
-  seat?: { rows: SeatChecksDto['rows']; people: { id: string; label: string }[] } | null
+  seat?: { rows: SeatChecksDto['rows']; pickSource: string } | null
 }) {
   const router = useRouter()
   const locale = (useParams().locale as string) ?? 'ko'
@@ -484,7 +484,7 @@ export function AccountRows({
             <tbody>
               {rows.map(renderReadOnly)}
               {canWrite && seat?.rows.map((r) => (
-                <SeatCheckRow key={`${r.provider}|${r.skuKey}|${r.email}`} row={r} people={seat.people} showPerson={showPerson} showSoftware={showSoftware} />
+                <SeatCheckRow key={`${r.provider}|${r.skuKey}|${r.email}`} row={r} pickSource={seat.pickSource} showPerson={showPerson} showSoftware={showSoftware} />
               ))}
             </tbody>
           </table>

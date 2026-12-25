@@ -8,7 +8,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '@prisma/client'
-import { planNamed, releaseAccountsOf, softwareNamed, uniqueTag, watchErrors } from './helpers'
+import { pickPerson, planNamed, releaseAccountsOf, softwareNamed, uniqueTag, watchErrors } from './helpers'
 
 test.describe.configure({ mode: 'serial' })
 test.use({ deviceScaleFactor: 2 })
@@ -171,7 +171,7 @@ test('계정 관리 확인 필요 — "자동" 태그 · "연동에 없음" · "
   await row.scrollIntoViewIfNeeded()
   await both(page, 'accounts-check-1280')
 
-  await row.getByLabel('사람').selectOption(ids.jun)
+  await pickPerson(row, row.locator('button.pick__value'), '박준서', ids.jun)
   await row.getByRole('button', { name: '연결' }).click()
   await expect(page.locator('tr.accounts__seat-row', { hasText: `junseo.park-${tag}@example.com` })).toHaveCount(0)
   const c = db()
