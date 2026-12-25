@@ -53,6 +53,24 @@ export type IncidentYearDto = {
   counts: { kind: IncidentKind; n: number }[]
 }
 
+// ── 사고 대응 모의훈련(03-flows 8 "훈련 신고의 자리와 규칙", 03-decisions 13-343 · 리뷰 R-289) ──
+
+/** 판정 대기 표의 훈련 행. 자산은 고른 신고만, 이 사람이 볼 수 있는 칸만(자산번호 · 이름) */
+export type DrillRowDto = {
+  id: string
+  kind: IncidentKind
+  version: number
+  reportNote: string
+  /** 신고 시각(ISO) */
+  reportedAt: string
+  asset: { id: string; assetNo: string; name: string } | null
+  /** 확인 항목 수(m) */
+  checksTotal: number
+}
+
+/** 훈련 신고의 자산 후보 — 검색형 칸(core/ui/person-pick)이 받는 모양. `code` 는 자산번호, `orgName` 은 대분류 · 사용자 */
+export type DrillAssetChoiceDto = { id: string; name: string; code: string; orgName: string | null; status: 'ACTIVE' }
+
 // ── 보안 위반 조치(03-flows 46, 03-decisions 13-325 · 리뷰 R-277) ──
 
 /** 줄의 대상 — 자산이면 자산번호 · 사용자(공개 범위대로), 사람이면 이름 · 조직 · 지금 사유 */

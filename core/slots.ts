@@ -204,7 +204,7 @@ export type DoneCheck = (typeof DONE_CHECKS)[number]
 export type CheckDoneHook = (tx: Prisma.TransactionClient, items: readonly CheckItem[], day: string) => Promise<void>
 
 /** 완료 때 건수를 남기는 정기 점검 업무 — **core 가 정한 이름만**(13-259 "이 줄만"). 늘릴 때 여기와 04-architecture 에 먼저 적는다 */
-export const COUNTED_CHECKS = ['ACCOUNT_REVIEW', 'TRAINING_REVIEW', 'SOFTWARE_REVIEW', 'KEY_ROLE_REVIEW', 'DR_TEST', 'PUBLIC_SERVER_REVIEW', 'INSTALL_LOCATION_REVIEW', 'WIRELESS_REVIEW', 'WORKPLACE_REVIEW', 'INTERNET_CONTROL_REVIEW', 'VENDOR_SECURITY_REVIEW', 'SITE_WORK_REVIEW', 'VIOLATION_REVIEW'] as const
+export const COUNTED_CHECKS = ['ACCOUNT_REVIEW', 'TRAINING_REVIEW', 'SOFTWARE_REVIEW', 'KEY_ROLE_REVIEW', 'DR_TEST', 'PUBLIC_SERVER_REVIEW', 'INSTALL_LOCATION_REVIEW', 'WIRELESS_REVIEW', 'WORKPLACE_REVIEW', 'INTERNET_CONTROL_REVIEW', 'VENDOR_SECURITY_REVIEW', 'SITE_WORK_REVIEW', 'VIOLATION_REVIEW', 'INCIDENT_DRILL_REVIEW'] as const
 export type CountedCheck = (typeof COUNTED_CHECKS)[number]
 
 /** 업무마다 남기는 건수의 모양(02-data-model `periodic_check.counts`) */
@@ -243,6 +243,14 @@ export type CheckCounts = {
    * 같은 값을 미리 그린다
    */
   VIOLATION_REVIEW: { violations: Record<'ENDPOINT' | 'CARRY_OVERDUE' | 'LOAN_OVERDUE' | 'PLEDGE_TRAINING', { detected: number; acted: number }> }
+  /**
+   * 사고 대응 모의훈련(13-343 ④ · 리뷰 R-289) — 그 해(한국 날짜) 신고된 훈련 수 · 판정한 수 · 판정한 훈련의 걸린 시간 합(분)과 줄마다의 값(신고 순).
+   * 시각은 ISO 문자열, 판정 전이면 판정 칸 · 확인 항목은 null. 완료 창 표도 줄의 해로 같은 값을 미리 그린다
+   */
+  INCIDENT_DRILL_REVIEW: {
+    drills: number; judged: number; minutes: number
+    rows: { kind: 'LOSS' | 'MALWARE' | 'LEAK' | 'CARRY' | 'OTHER'; reportedAt: string; judgedAt: string | null; checksDone: number | null; checksTotal: number | null }[]
+  }
 }
 
 /** 건수 세기 — **받은 `tx` 로만 읽는다**(`tests/arch/hooks.test.ts`). 권한 판정은 정기 점검이 먼저 한다(최고 관리자) */

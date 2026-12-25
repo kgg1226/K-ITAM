@@ -1,5 +1,8 @@
 // 보안 사고의 순수 판단(03-flows 8, 03-decisions 13-286 · 리뷰 R-240). DB 를 모른다.
 import { INCIDENT_KINDS, isIncidentKind } from '@/core/domain/asset/incident'
+import type { Ctx } from '@/core/domain/auth/ctx'
+import { canReadLoss } from '@/core/domain/auth/policy'
+import { isFeatureOn } from '@/core/domain/features'
 import type { IncidentKind } from '@/core/domain/asset/types'
 
 export { INCIDENT_KINDS, isIncidentKind }
@@ -107,3 +110,16 @@ export function violationReviewCounts(
   }
   return { violations }
 }
+
+// ── 사고 대응 모의훈련(03-flows 8 "훈련 신고의 자리와 규칙" · 리뷰 R-289) ──
+
+/** 자산에서 연 신고 화면의 "훈련" 체크 — 기능이 켜졌을 때(신고 조건은 실제와 같다) */
+export function canDrillOnAsset(ctx: Ctx): boolean {
+  return isFeatureOn(ctx.features, 'incident-drill')
+}
+
+/** 화면 쪽 훈련 기능 여부 · 훈련 신고 버튼 — 기능이 켜졌고 신고 목록을 볼 수 있을 때 */
+export function canStartDrill(ctx: Ctx): boolean {
+  return isFeatureOn(ctx.features, 'incident-drill') && canReadLoss(ctx)
+}
+

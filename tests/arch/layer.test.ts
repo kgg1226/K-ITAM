@@ -113,6 +113,8 @@ const TABLE_OWNER: Record<string, string> = {
   siteWork: 'lifecycle',
   // 보안 위반 조치(리뷰 R-277) — 수집 작업이 열고 닫는 판정 기록 · 조치 칸
   violationCase: 'loss',
+  // 사고 대응 모의훈련(리뷰 R-289) — 훈련 신고 · 판정 기록. 자산 칸은 건드리지 않는다
+  incidentDrill: 'loss',
   networkMapVersion: 'asset-map',
   software: 'account',
   licensePlan: 'account',

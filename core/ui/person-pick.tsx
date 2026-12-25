@@ -5,7 +5,11 @@ import { common } from '@/core/locales/ko'
 import { isSendEnter } from './enter-key'
 
 /** 후보 한 줄 — 서버(`/api/directory/people?pick=`)가 보내는 모양 그대로 */
-export type PickPerson = { id: string; name: string; orgName: string | null; status: 'ACTIVE' | 'ON_LEAVE' | 'LEFT'; noPledge?: boolean }
+export type PickPerson = {
+  id: string; name: string; orgName: string | null; status: 'ACTIVE' | 'ON_LEAVE' | 'LEFT'; noPledge?: boolean
+  /** 사람이 아닌 후보(예: 훈련 신고의 자산, 리뷰 R-289)의 식별자 — 이름 앞에 고정폭으로. `orgName` 자리가 둘째 줄(대분류 · 사용자) */
+  code?: string
+}
 /** 사람이 아닌 고정 값(예: 자산 목록 사용자 필터의 "공용") — 후보 맨 위에 늘 있다 */
 export type PickExtra = { value: string; label: string }
 
@@ -42,7 +46,7 @@ function useCandidates(source: string, q: string, open: boolean) {
 function Candidate({ p }: { p: PickPerson }) {
   return (
     <>
-      <span className="pick__name">{p.name}{p.status !== 'ACTIVE' && <span className="tag">{common.personStatus[p.status]}</span>}</span>
+      <span className="pick__name">{p.code && <span className="mono">{p.code}</span>}{p.name}{p.status !== 'ACTIVE' && <span className="tag">{common.personStatus[p.status]}</span>}</span>
       {p.orgName && <span className="pick__sub">{p.orgName}</span>}
     </>
   )
@@ -233,7 +237,7 @@ export function PersonPick({ id, name, source, value, onChange, skip = [], requi
           id={id} type="button" className="pick__value" aria-expanded={open} aria-label={`${label}: ${now?.name ?? emptyLabel ?? ''}`} aria-describedby={describedBy} disabled={disabled}
           onClick={() => setOpen((o) => !o)}
         >
-          {now ? <span className="pick__name">{now.name}{now.status !== 'ACTIVE' && <span className="tag">{common.personStatus[now.status]}</span>}</span>
+          {now ? <span className="pick__name">{now.code && <span className="mono">{now.code}</span>}{now.name}{now.status !== 'ACTIVE' && <span className="tag">{common.personStatus[now.status]}</span>}</span>
             : emptyLabel ? <span className="pick__placeholder">{emptyLabel}</span> : null}
         </button>
         {now && !disabled && <button type="button" className="pick__clear" aria-label={t.clear(now.name)} onClick={() => set(null)}>×</button>}

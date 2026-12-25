@@ -69,6 +69,22 @@ export const ko = {
     ],
   } as Record<string, string[]>,
 
+  // 사고 대응 모의훈련(03-flows 8 "훈련 신고의 자리와 규칙" · 리뷰 R-289, 기준 그림 incident-drill-1222)
+  drill: {
+    tag: '훈련',
+    start: '훈련 신고',
+    check: '훈련',
+    checkTitle: '실제 사고가 아닌 모의훈련입니다',
+    fixedTitle: '자산 없이 시작한 신고는 훈련만 가능',
+    asset: '자산',
+    assetSearch: '자산 검색',
+    noAsset: '자산 없음',
+    checks: (n: number, m: number) => `확인 항목 ${n} / ${m}`,
+    judgedAlready: '이미 판정한 훈련입니다.',
+    /** 판정 결과(06-glossary IncidentDrillResult) — 변경 이력의 값 말과 같다 */
+    result: { CONFIRMED: '확정', DISMISSED: '종결' } as Record<string, string>,
+  },
+
   reportTitle: '보안 사고 신고',
   reportKind: '종류',
   reportReason: '언제, 어디서, 무슨 일이 있었는지',

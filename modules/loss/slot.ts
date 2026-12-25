@@ -38,6 +38,8 @@ export const slot: Slot = {
   // 정기 점검 "보안 위반 조치 검토" 완료 때 남길 건수(04-architecture `checkCounts`, 03-flows 26 · 13-325 ② · 리뷰 R-277). 기능 `violation-action`
   checkCounts: {
     VIOLATION_REVIEW: async () => (await import('./hooks')).violationCounts,
+    // 사고 대응 모의훈련(03-flows 26 · 13-343 ④ · 리뷰 R-289). 기능 `incident-drill`
+    INCIDENT_DRILL_REVIEW: async () => (await import('./hooks')).drillCounts,
   },
   assetActions: [
     {

@@ -682,6 +682,34 @@ export async function listAssetHits(ctx: Ctx, q: string, limit: number): Promise
   })
 }
 
+/**
+ * 훈련 신고의 자산 후보(03-flows 8 "훈련 신고의 자리와 규칙" · 리뷰 R-289) — 이 사람이 볼 수 있는 **폐기 전** 자산을 자산번호 · 이름 · 모델 ·
+ * (보이면) 사용자 이름으로 찾는다. 검색어가 없으면 대상이 `limit` 이하일 때만 전부 준다(13-362 ⑤ 와 같은 규칙). 둘째 줄은 대분류 · 사용자
+ */
+export async function listDrillAssetChoices(ctx: Ctx, q: string, limit: number): Promise<{ id: string; assetNo: string; name: string; sub: string | null }[]> {
+  requireRead(ctx)
+  const v = q.trim()
+  const ci = { contains: v, mode: 'insensitive' as const }
+  const where: Prisma.AssetWhereInput = {
+    opStatus: { not: 'DISPOSED' },
+    ...(v ? {
+      OR: [
+        { assetNo: ci }, { name: ci }, { model: ci },
+        ...(canSeeField(ctx, fields.holder) ? [{ holder: { name: ci } }] : []),
+      ],
+    } : {}),
+  }
+  const rows = await prisma.asset.findMany({ where, include: { holder: { select: { name: true } } }, orderBy: { assetNo: 'asc' }, take: limit + 1 })
+  if (!v && rows.length > limit) return []
+  const picked = rows.slice(0, limit)
+  const paths = await classPaths(ctx, picked.map((r) => r.classId))
+  return picked.map((r) => {
+    const top = r.classId ? (paths.get(r.classId) ?? '').split(' > ')[0] : ''
+    const sub = [top, holderOf(ctx, r).holderName ?? ''].filter(Boolean).join(' · ')
+    return { id: r.id, assetNo: r.assetNo, name: r.name, sub: sub || null }
+  })
+}
+
 export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
   requireRead(ctx)
   // 07-permissions.md 의 dto 표: USER 는 최근 5건, ADMIN 이상은 전체.

@@ -7,7 +7,7 @@ import { requireCtx } from '@/core/auth/require-ctx'
 import { orNotFound } from '@/core/http/page-guard'
 import { listPeriodicChecks, type PeriodicCheckRowDto } from '@/core/app/record/periodic-check'
 import { myAccount } from '@/core/app/account/names'
-import { CHECK_CYCLES, checkRowRank, type CheckTask } from '@/core/domain/periodic-check'
+import { CHECK_CYCLES, checkRowRank, elapsedMinutes, elapsedText, type CheckTask } from '@/core/domain/periodic-check'
 import { CHANGE_ENUM_WORDS } from '@/core/domain/change-words'
 import { kstToday } from '@/core/domain/day'
 import { common } from '@/core/locales/ko'
@@ -41,6 +41,8 @@ const hrefOf = (locale: string, task: CheckTask, period: string): string | null 
   task === 'SITE_WORK_REVIEW' ? siteWorkHref(locale, period)
   // 보안 위반 조치 검토(13-325 ② · 리뷰 R-277) — 조치 필요 탭
   : task === 'VIOLATION_REVIEW' ? violationHref(locale)
+  // 사고 대응 모의훈련(13-343 ④ · 리뷰 R-289) — 보안 사고 탭
+  : task === 'INCIDENT_DRILL_REVIEW' ? `/${locale}/incidents`
   : task === 'REMOVABLE_MEDIA_REVIEW' ? assetListHref(locale, { media: '1' })
     : task === 'CARRY_REVIEW' ? assetListHref(locale, { carry: '1' })
     // 계정 검토(13-259 ①) — 개인 계정 탭에 "관리 전용 + 확인 필요" 두 필터를 건 주소(필터 버튼으로 보이므로 안내 문구 없음)
@@ -76,6 +78,8 @@ function Counts({ c }: { c: NonNullable<PeriodicCheckRowDto['counts']> }) {
   // 외부자 보안 이행 점검(03-flows 26 "완료 줄" · R-275) — "계약 n · 없음 n · 기록 없음 n · 1년 지남 n", 뒤 셋은 0 이 아니면 숫자만 주황
   // 보호구역 작업 기록 검토(03-flows 26 "완료 줄" · R-276) — "작업 n · 외부 업체 m", 주황 없음
   // 보안 위반 조치 검토(03-flows 26 "완료 줄" · R-277) — "탐지 n · 미조치 m", 주황 없음(완료 줄은 무채색)
+  // 사고 대응 모의훈련(03-flows 26 "사고 대응 모의훈련 줄" · R-289) — "훈련 n건", 주황 없음
+  if ('drills' in c) return <span className="checks__counts num">{t.drillCounts(c.drills)}</span>
   if ('violations' in c) {
     const w = t.violationCounts
     const all = Object.values(c.violations)
@@ -377,6 +381,38 @@ function violationLine(r: PeriodicCheckRowDto) {
   return { value: t.violationLine(all.reduce((s, x) => s + x.detected, 0), all.reduce((s, x) => s + x.detected - x.acted, 0)) }
 }
 
+/**
+ * 사고 대응 모의훈련 완료 창 표(03-flows 26 "사고 대응 모의훈련 줄" · R-289) — 종류 · 신고 시각 · 판정 시각 · 걸린 시간 · 확인 항목 n / m, 신고 순.
+ * 판정 전이면 판정 칸 셋 "—". 확인 항목이 덜 끝난 줄은 n / m 만 주황. 0건이면 표 대신 주황 한 줄(`drillLine`)
+ */
+function drillTable(r: PeriodicCheckRowDto) {
+  const c = r.drillTable
+  if (!c || c.drills === 0) return undefined
+  const w = t.drillTable
+  // 날짜 · 시각은 본문 글꼴(고정폭은 식별자 전용, design-system)
+  const at = (v: string) => ({ parts: [{ text: showDate(v, { time: true }) }] })
+  const none = { parts: [{ text: '—' }] }
+  return {
+    caption: w.caption,
+    head: [w.kind, w.reported, w.judged, w.took, w.checks],
+    rows: c.rows.map((x) => ({ cells: [
+      { parts: [{ text: common.incidentKind[x.kind] ?? x.kind }] },
+      at(x.reportedAt),
+      x.judgedAt ? at(x.judgedAt) : none,
+      x.judgedAt ? { parts: [{ text: elapsedText(elapsedMinutes(new Date(x.reportedAt), new Date(x.judgedAt))) }] } : none,
+      x.checksDone !== null && x.checksTotal !== null
+        ? { parts: [{ text: `${x.checksDone} / ${x.checksTotal}`, ...(x.checksDone < x.checksTotal ? { warn: true } : {}) }], mono: true }
+        : none,
+    ] })),
+  }
+}
+
+/** 사고 대응 모의훈련 0건 — 표 대신 주황 한 줄 "올해 훈련 기록 없음"(03-flows 26) */
+function drillLine(r: PeriodicCheckRowDto) {
+  const c = r.drillTable
+  return c && c.drills === 0 ? { value: t.drillTable.none, warn: true } : undefined
+}
+
 /** 완료 창의 자동 표 — 공개 서버 점검 줄만(03-flows 26 "공개 서버 점검 줄"). 관리 · DB 포트 칸만 주황 */
 /** 설치 위치 현행화 완료 창 표(03-flows 26, 13-316 · 리뷰 R-268) — 위치 · 보호구역 · 대수, 마지막 줄 "위치 미지정 n"(n ≥ 1 이면 주황) */
 function locationTable(r: PeriodicCheckRowDto, locale: string) {
@@ -530,9 +566,11 @@ function Row({ r, locale, today, me }: { r: PeriodicCheckRowDto; locale: string;
             title={t.dialogTitle(name, r.periodLabel)} today={today} me={me}
             url={r.task === 'LOG_REVIEW' ? '/api/ip-guard/log-review' : '/api/settings/checks'}
             body={r.task === 'LOG_REVIEW' ? undefined : { task: r.task, period: r.period }}
-            autoLine={osLine(r) ?? internetLine(r, locale) ?? vendorLine(r) ?? siteWorkLine(r) ?? violationLine(r)}
+            autoLine={osLine(r) ?? internetLine(r, locale) ?? vendorLine(r) ?? siteWorkLine(r) ?? violationLine(r) ?? drillLine(r)}
             autoText={r.segregation?.line}
-            autoTable={publicTable(r) ?? locationTable(r, locale) ?? wirelessTable(r, locale) ?? workplaceTable(r, locale) ?? vendorTable(r, locale) ?? siteWorkTable(r, locale) ?? violationTable(r, locale) ?? segTable(r, locale)}
+            autoTable={publicTable(r) ?? locationTable(r, locale) ?? wirelessTable(r, locale) ?? workplaceTable(r, locale) ?? vendorTable(r, locale) ?? siteWorkTable(r, locale) ?? violationTable(r, locale) ?? drillTable(r) ?? segTable(r, locale)}
+            lockIssue={drillLine(r) ? t.drillTable.locked : undefined}
+            memoLabel={r.task === 'INCIDENT_DRILL_REVIEW' ? t.drillMemoLabel : undefined}
             resultWords={r.task === 'WORKPLACE_REVIEW' ? t.workplaceResult : r.task === 'SITE_WORK_REVIEW' ? t.siteWorkResult : undefined}
             reviewer={r.segregation ? {
               source: PICK_ASSIGNABLE,

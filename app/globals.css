@@ -2725,6 +2725,12 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
 .incidents__checks summary { cursor: pointer; }
 .incidents__checks ol { margin: 4px 0 0; padding-left: 18px; }
 .incidents__checks li + li { margin-top: 2px; }
+/* 훈련 행(13-343 · 리뷰 R-289) — 확인 항목이 체크박스, 0 이면 접힌 글이 회색(주황 없음) */
+.incidents__checks--none summary { color: var(--tx3); }
+.incidents__drill-checks { list-style: none; margin: 4px 0 0; padding: 0; }
+.incidents__drill-checks li + li { margin-top: 2px; }
+.incidents__drill-checks label { display: inline-flex; align-items: flex-start; gap: 6px; cursor: pointer; }
+.incidents__drill-checks input { margin: 2px 0 0; }
 .incidents__sub { font-size: 14px; margin: 22px 0 8px; }
 .incidents__table { width: 100%; min-width: 46rem; border-collapse: collapse; font-size: 14px; }
 .incidents__table th {
@@ -2749,6 +2755,11 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
 .incidents__report label span { display: block; font-size: 12px; color: var(--tx2); margin-bottom: 4px; }
 .incidents__report input, .incidents__report select { width: 100%; }
 .incidents__report-actions { display: flex; gap: 8px; justify-content: flex-end; }
+/* 훈련 체크 · 자산 검색형 칸(13-343 · 리뷰 R-289) — 첫 칸 체크는 글과 한 줄, 자산 칸 이름은 다른 칸 이름과 같은 꼴 */
+.incidents__report .incidents__drill { display: inline-flex; align-items: center; gap: 6px; justify-self: start; }
+.incidents__report .incidents__drill span { display: inline; margin: 0; font-size: 14px; color: var(--tx); }
+.incidents__report .incidents__drill input { width: 16px; min-width: 0; height: 16px; padding: 0; margin: 0; flex: none; }
+.incidents__report-asset > label { display: block; font-size: 12px; color: var(--tx2); margin-bottom: 4px; }
 
 /* ── 실사 (단계 7) ────────────────────────────────────────── */
 .audit { max-width: 1100px; }

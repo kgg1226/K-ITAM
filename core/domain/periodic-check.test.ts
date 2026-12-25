@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  itemsOutcome,
+  elapsedMinutes, elapsedText, itemsOutcome,
   CHECK_TASKS, checkCycleOf, checkTargetAfterAbsent, periodStartDay, checkMemoError, checkRowRank, checkTarget, checkTargetSince, currentPeriod, isCheckDue, isStoredCheckTask, periodDeadline, periodLabel, previousPeriod,
 } from './periodic-check'
 import { CHANGE_ENUM_WORDS } from './change-words'
@@ -8,13 +8,13 @@ import { common } from '@/core/locales/ko'
 
 // 03-flows 26 "대상 기간 · 기한" · "기한 지남" — 한국 날짜(부르는 쪽이 kstToday 로 넘긴다)
 describe('정기 점검 — 대상 기간 · 기한(03-flows 26)', () => {
-  it('업무 열과 주기 — 매월 셋(서버 OS 업데이트 R-264) · 분기 다섯(반출입 이력 점검 R-194 · 공개 서버 점검 R-271 · 보안시스템 정책 검토 R-266 · 보호설비 점검 R-269 · 보호구역 작업 기록 검토 R-276) · 연 1회 열(구성도 현행화 R-191 · 운영 권한 목록 확인 R-224 · 교육 이수 확인 R-238 · 도입 소프트웨어 재검토 R-239 · 주요 직무자 재검토 R-255 · 재해 복구 시험 R-256 · 설치 위치 현행화 R-268) · 보조저장매체 실태 점검은 설정(기본 반기, R-193) · 반기 계정 검토(R-197) · 직무 분리 보완 검토(R-270) · 보안 위반 조치 검토(R-277), 로그 점검만 log_review', () => {
-    expect(CHECK_TASKS).toHaveLength(28)
+  it('업무 열과 주기 — 매월 셋(서버 OS 업데이트 R-264) · 분기 다섯(반출입 이력 점검 R-194 · 공개 서버 점검 R-271 · 보안시스템 정책 검토 R-266 · 보호설비 점검 R-269 · 보호구역 작업 기록 검토 R-276) · 연 1회 열(구성도 현행화 R-191 · 운영 권한 목록 확인 R-224 · 교육 이수 확인 R-238 · 도입 소프트웨어 재검토 R-239 · 주요 직무자 재검토 R-255 · 재해 복구 시험 R-256 · 설치 위치 현행화 R-268) · 보조저장매체 실태 점검은 설정(기본 반기, R-193) · 반기 계정 검토(R-197) · 직무 분리 보완 검토(R-270) · 보안 위반 조치 검토(R-277) · 연 1회 사고 대응 모의훈련(R-289), 로그 점검만 log_review', () => {
+    expect(CHECK_TASKS).toHaveLength(29)
     const by = (c: string) => CHECK_TASKS.filter((t) => checkCycleOf(t) === c)
     expect(by('MONTHLY')).toEqual(['LOG_REVIEW', 'MONTHLY_EXPORT', 'SERVER_OS_UPDATE'])
     expect(by('QUARTERLY')).toEqual(['RESTORE_REHEARSAL', 'CLOUD_REVIEW', 'CARRY_REVIEW', 'PUBLIC_SERVER_REVIEW', 'SECURITY_SYSTEM_REVIEW', 'PROTECTIVE_EQUIPMENT_REVIEW', 'WORKPLACE_REVIEW', 'INTERNET_CONTROL_REVIEW', 'SITE_WORK_REVIEW'])
     expect(by('HALF')).toEqual(['REMOVABLE_MEDIA_REVIEW', 'ACCOUNT_REVIEW', 'SEGREGATION_REVIEW', 'WIRELESS_REVIEW', 'VIOLATION_REVIEW'])
-    expect(by('YEARLY')).toEqual(['ASSET_AUDIT', 'PERMISSION_REVIEW', 'SECRET_ROTATION', 'NETWORK_MAP_REVIEW', 'OPS_ACCESS_REVIEW', 'TRAINING_REVIEW', 'SOFTWARE_REVIEW', 'KEY_ROLE_REVIEW', 'DR_TEST', 'INSTALL_LOCATION_REVIEW', 'VENDOR_SECURITY_REVIEW'])
+    expect(by('YEARLY')).toEqual(['ASSET_AUDIT', 'PERMISSION_REVIEW', 'SECRET_ROTATION', 'NETWORK_MAP_REVIEW', 'OPS_ACCESS_REVIEW', 'TRAINING_REVIEW', 'SOFTWARE_REVIEW', 'KEY_ROLE_REVIEW', 'DR_TEST', 'INSTALL_LOCATION_REVIEW', 'VENDOR_SECURITY_REVIEW', 'INCIDENT_DRILL_REVIEW'])
     // 운영 권한 목록 확인(R-224) — 대상 기간은 다른 연 1회 줄과 같은 꼴, 확인 대상 넷은 줄 글자가 아니라 title
     expect(checkTarget(checkCycleOf('OPS_ACCESS_REVIEW'), '2026-12-19', new Set())).toEqual({ period: '2025', deadline: '2025-12-31', overdue: true })
     expect(checkTarget(checkCycleOf('OPS_ACCESS_REVIEW'), '2026-12-19', new Set(['2025']))).toEqual({ period: '2026', deadline: '2026-12-31', overdue: false })
@@ -162,5 +162,21 @@ describe('자산마다 결과 — 보안시스템 정책 검토(13-314 · 리뷰
     expect(itemsOutcome([{ assetId: 'a', result: 'OK', memo: '' }, { assetId: 'b', result: 'ISSUE', memo: '규칙 2건' }])).toEqual({ result: 'ISSUE' })
     expect(itemsOutcome([{ assetId: 'a', result: 'ISSUE', memo: '  ' }])).toEqual({ bad: 'a', why: 'required' })
     expect(itemsOutcome([{ assetId: 'a', result: 'OK', memo: 'x'.repeat(10_000) }])).toEqual({ bad: 'a', why: 'tooLong' })
+  })
+})
+
+describe('사고 대응 모의훈련 걸린 시간(03-flows 26 · 리뷰 R-289)', () => {
+  it('신고부터 판정까지 분 — 내림, 거꾸로면 0', () => {
+    const at = (s: string) => new Date(`2026-12-25T${s}+09:00`)
+    expect(elapsedMinutes(at('09:00:00'), at('12:20:59'))).toBe(200)
+    expect(elapsedMinutes(at('09:00:00'), at('09:00:59'))).toBe(0)
+    expect(elapsedMinutes(at('10:00:00'), at('09:00:00'))).toBe(0)
+  })
+  it('"3시간 20분" 꼴 — 1분 미만 · 분만 · 시간만', () => {
+    expect(elapsedText(200)).toBe('3시간 20분')
+    expect(elapsedText(0)).toBe('1분 미만')
+    expect(elapsedText(45)).toBe('45분')
+    expect(elapsedText(120)).toBe('2시간')
+    expect(elapsedText(1500)).toBe('25시간')
   })
 })

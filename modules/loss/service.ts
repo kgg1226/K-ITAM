@@ -7,24 +7,24 @@ import { prisma } from '@/core/infra/db'
 import { unitOfWork } from '@/core/infra/prisma/asset-repo'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { canJudgeLoss, canReadLoss, canReportLost } from '@/core/domain/auth/policy'
-import { Forbidden, Invalid, NotFound } from '@/core/domain/errors'
+import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { changeIncident } from '@/core/app/asset/incident'
 import { notify } from '@/core/app/notify'
 import { actorPersonIds, listAccountLabels } from '@/core/app/account/names'
-import { findIncidentAsset, listAssetBriefs, listAssetViolationsTx, listIncidentAssets, listIncidentEvents, listIncidentReportKinds } from '@/modules/lifecycle/reads'
+import { findIncidentAsset, listAssetBriefs, listDrillAssetChoices, listAssetViolationsTx, listIncidentAssets, listIncidentEvents, listIncidentReportKinds } from '@/modules/lifecycle/reads'
 import type { IncidentKind } from '@/core/domain/asset/types'
 import type { Prisma } from '@prisma/client'
 import { dayOf, dayToDate, kstToday, shiftDays } from '@/core/domain/day'
 import { isFeatureOn } from '@/core/domain/features'
-import { currentPeriod, periodDeadline, periodStartDay } from '@/core/domain/periodic-check'
+import { currentPeriod, elapsedMinutes, periodDeadline, periodStartDay } from '@/core/domain/periodic-check'
 import { writeChangeLog } from '@/core/app/record/change-log'
 import {
-  VIOLATION_RECENT_DAYS, kindCounts, openDays, violationActionProblem, violationDaysOf, violationDiff, violationKey, violationReviewCounts,
+  canStartDrill, VIOLATION_RECENT_DAYS, kindCounts, openDays, violationActionProblem, violationDaysOf, violationDiff, violationKey, violationReviewCounts,
   type DetectedViolation, type ViolationAction, type ViolationKind, type ViolationReviewCounts,
 } from './rules'
 import { ko } from './locales/ko'
 import { listPersonBriefsTx, listPersonViolationsTx, sameNameSubs } from '@/modules/directory/reads'
-import type { IncidentEventRowDto, IncidentRowDto, IncidentYearDto, ReportTargetDto, ViolationRowDto, ViolationTargetDto, ViolationsDto } from './dto'
+import type { DrillAssetChoiceDto, DrillRowDto, IncidentEventRowDto, IncidentRowDto, IncidentYearDto, ReportTargetDto, ViolationRowDto, ViolationTargetDto, ViolationsDto } from './dto'
 
 /** 신고 목록은 `loss` 조회(05-questions U3-9). 권한이 없으면 404 — 화면이 있다는 것도 드러내지 않는다(07-permissions). */
 function requireRead(ctx: Ctx) {
@@ -191,6 +191,126 @@ export async function dismissLoss(
     assetId: input.assetId, action: 'DISMISS', actorId: ctx.userId,
     note: reasonOf(input.reason), source: 'ui', version: input.version,
   })
+}
+
+// ── 사고 대응 모의훈련(03-flows 8 "훈련 신고의 자리와 규칙" · 26 "사고 대응 모의훈련 줄", 03-decisions 13-343 · 리뷰 R-289) ──────────────
+// 훈련은 자산 칸(사고 상태 · 종류 · 운영 상태)과 자산 이력을 건드리지 않는다 — 기록은 `incident_drill` 과 변경 이력뿐이다.
+// 올해 건수 줄 · 판정 대기 원 · 알림 · 최근 처리에서 빠진다(그 셋은 자산 칸 · 자산 이력을 읽어서 저절로 빠진다)
+
+const drillOn = (ctx: Ctx) => isFeatureOn(ctx.features, 'incident-drill')
+const DRILL_KINDS: readonly IncidentKind[] = ['LOSS', 'MALWARE', 'LEAK', 'CARRY', 'OTHER']
+/** 확인 항목 수 — 화면 목록(locales `checklist`)과 같은 수. 판정 때 함께 남긴다 */
+const checksOf = (kind: IncidentKind) => ko.checklist[kind]?.length ?? 0
+
+/** 훈련 신고의 자산 후보(13-362 부품) — 볼 수 있는 폐기 전 자산. 기능이 꺼졌거나 신고 목록을 못 보면 404 */
+export async function listDrillAssets(ctx: Ctx, q: string): Promise<DrillAssetChoiceDto[]> {
+  if (!canStartDrill(ctx)) throw new NotFound()
+  const rows = await listDrillAssetChoices(ctx, q, 20)
+  return rows.map((r) => ({ id: r.id, name: r.name, code: r.assetNo, orgName: r.sub, status: 'ACTIVE' as const }))
+}
+
+/**
+ * 훈련 신고 — 자산을 고르면 그 자산이 이 사람에게 보이고 폐기 전이어야 하고, 신고 목록을 못 보는 사람은 실제 신고처럼 자기 자산만(03-flows 8 ①).
+ * 자산 없이는 신고 목록을 보는 사람만(②). 자산 상태는 그대로, 알리지 않는다
+ */
+export async function reportDrill(ctx: Ctx, input: { assetId?: string | null; reason: string; kind?: IncidentKind }): Promise<void> {
+  if (!drillOn(ctx)) throw new NotFound()
+  const note = reasonOf(input.reason)
+  const kind = input.kind ?? 'LOSS'
+  let asset: { id: string; assetNo: string } | null = null
+  if (input.assetId) {
+    const a = await findIncidentAsset(ctx, input.assetId)
+    if (!a || a.opStatus === 'DISPOSED') throw new NotFound()
+    if (!canReadLoss(ctx) && !canReportLost(ctx, { holderId: a.holderId ?? null })) throw new NotFound()
+    asset = { id: a.id, assetNo: a.assetNo }
+  } else if (!canReadLoss(ctx)) {
+    throw new NotFound()
+  }
+  await prisma.$transaction(async (tx) => {
+    const row = await tx.incidentDrill.create({
+      data: { kind, assetId: asset?.id ?? null, reportNote: note, reportedBy: ctx.userId },
+      select: { id: true, reportedAt: true },
+    })
+    await writeChangeLog(tx, ctx, {
+      entity: 'incident_drill', entityId: row.id, type: 'INCIDENT_DRILL_REPORT', action: 'CREATE',
+      label: `${ko.incidentKind[kind]} · ${asset?.assetNo ?? ko.drill.noAsset}`,
+      after: { kind, assetId: asset?.id ?? null, assetNo: asset?.assetNo ?? null, reportNote: note },
+    })
+  })
+}
+
+/** 판정 — 확정 · 종결 모두 사유를 받는다. 체크한 확인 항목 수와 항목 수를 함께 남긴다(덜 끝내도 판정할 수 있다). 자산 상태는 그대로 */
+export async function recordDrillJudgment(
+  ctx: Ctx, input: { id: string; result: 'CONFIRMED' | 'DISMISSED'; reason: string; version: number; checksDone: number }, now: Date = new Date(),
+): Promise<void> {
+  if (!drillOn(ctx)) throw new NotFound()
+  requireJudge(ctx)
+  const note = reasonOf(input.reason)
+  await prisma.$transaction(async (tx) => {
+    const d = await tx.incidentDrill.findUnique({ where: { id: input.id }, select: { id: true, kind: true, result: true, version: true, asset: { select: { assetNo: true } } } })
+    if (!d) throw new NotFound()
+    if (d.result) throw new Conflict(ko.drill.judgedAlready)
+    const total = checksOf(d.kind)
+    if (!Number.isInteger(input.checksDone) || input.checksDone < 0 || input.checksDone > total) throw new Invalid(ko.failed)
+    const done = await tx.incidentDrill.updateMany({
+      where: { id: d.id, version: input.version, result: null },
+      data: { result: input.result, judgeNote: note, judgedBy: ctx.userId, judgedAt: now, checksDone: input.checksDone, checksTotal: total, version: { increment: 1 } },
+    })
+    if (done.count !== 1) throw new Conflict(ko.stale)
+    await writeChangeLog(tx, ctx, {
+      entity: 'incident_drill', entityId: d.id, type: 'INCIDENT_DRILL_JUDGE', action: 'UPDATE',
+      label: `${ko.incidentKind[d.kind]} · ${d.asset?.assetNo ?? ko.drill.noAsset}`,
+      before: { result: null },
+      after: { result: input.result, judgeNote: note, checksDone: input.checksDone, checksTotal: total },
+    })
+  })
+}
+
+/** 판정 대기 표의 훈련 행 — 판정 전 훈련, 신고 순(최근이 위). 기능이 꺼졌으면 빈 목록 */
+export async function listOpenDrills(ctx: Ctx, filter: { kind?: IncidentKind | null } = {}): Promise<DrillRowDto[]> {
+  requireRead(ctx)
+  if (!drillOn(ctx)) return []
+  const rows = await prisma.incidentDrill.findMany({
+    where: { result: null, ...(filter.kind ? { kind: filter.kind } : {}) },
+    select: { id: true, kind: true, assetId: true, reportNote: true, reportedAt: true, version: true },
+    orderBy: { reportedAt: 'desc' }, take: 200,
+  })
+  const briefs = await listAssetBriefs(ctx, rows.map((r) => r.assetId).filter((x): x is string => Boolean(x)))
+  return rows.map((r) => {
+    const a = r.assetId ? briefs.get(r.assetId) : undefined
+    return {
+      id: r.id, kind: r.kind, version: r.version, reportNote: r.reportNote, reportedAt: r.reportedAt.toISOString(),
+      asset: a ? { id: a.id, assetNo: a.assetNo, name: a.name } : null,
+      checksTotal: checksOf(r.kind),
+    }
+  })
+}
+
+/**
+ * 정기 점검 "사고 대응 모의훈련" 건수(04-architecture `checkCounts`, 03-flows 26) — 받은 `tx` 로만. 그 해(한국 날짜)에 신고된 훈련의 수 · 판정한 수 ·
+ * 판정한 훈련의 걸린 시간 합(분)과 표의 줄(신고 순)
+ */
+export async function countDrillReviewTx(tx: Prisma.TransactionClient, period: string, now: Date = new Date()): Promise<{
+  drills: number; judged: number; minutes: number
+  rows: { kind: IncidentKind; reportedAt: string; judgedAt: string | null; checksDone: number | null; checksTotal: number | null }[]
+}> {
+  const p = period || currentPeriod('YEARLY', kstToday(now))
+  const from = new Date(`${periodStartDay('YEARLY', p)}T00:00:00+09:00`)
+  const to = new Date(`${Number(p.slice(0, 4)) + 1}-01-01T00:00:00+09:00`)
+  const rows = await tx.incidentDrill.findMany({
+    where: { reportedAt: { gte: from, lt: to } },
+    select: { kind: true, reportedAt: true, judgedAt: true, checksDone: true, checksTotal: true },
+    orderBy: { reportedAt: 'asc' },
+  })
+  const judged = rows.filter((r) => r.judgedAt)
+  return {
+    drills: rows.length, judged: judged.length,
+    minutes: judged.reduce((s, r) => s + elapsedMinutes(r.reportedAt, r.judgedAt!), 0),
+    rows: rows.filter((r) => DRILL_KINDS.includes(r.kind)).map((r) => ({
+      kind: r.kind, reportedAt: r.reportedAt.toISOString(), judgedAt: r.judgedAt?.toISOString() ?? null,
+      checksDone: r.checksDone, checksTotal: r.checksTotal,
+    })),
+  }
 }
 
 // ── 보안 위반 조치(03-flows 46 · 26 "보안 위반 조치 검토 줄", 03-decisions 13-325 · 리뷰 R-277) ──────────────
