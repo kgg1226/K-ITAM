@@ -6,6 +6,7 @@ import { MAX_LEVEL, NO_PERMS, type Area, type Level, type Perms } from '@/core/d
 import type { GroupDto, GroupImpactDto } from '@/core/app/access/admin'
 import { AREA_HELP, AREA_LABEL, AREA_SECTIONS, LEVEL_LABEL, adminText as t } from '@/core/locales/ko'
 import { LevelSeg } from './level-seg'
+import { PersonPickChips } from './person-pick'
 
 async function send(url: string, method: string, body: unknown): Promise<{ ok: true; json: unknown } | { ok: false; message: string }> {
   const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
@@ -21,12 +22,11 @@ async function send(url: string, method: string, body: unknown): Promise<{ ok: t
  * 보인다(03-flows 22). 소속 인원이 있는 그룹은 지울 수 없다.
  */
 export function GroupEditor({
-  locale, group, accounts,
+  locale, group,
 }: {
   locale: string
   /** 비어 있으면 새 그룹 */
   group: GroupDto | null
-  accounts: { userId: string; name: string }[]
 }) {
   const router = useRouter()
   const start: Perms = group?.levels ?? NO_PERMS
@@ -37,12 +37,9 @@ export function GroupEditor({
   const [base, setBase] = useState<Perms>(start)
   const [members, setMembers] = useState(group?.members ?? [])
   const [reason, setReason] = useState('')
-  const [adding, setAdding] = useState('')
   const [impact, setImpact] = useState<GroupImpactDto[] | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-
-  const addable = accounts.filter((a) => !members.some((m) => m.userId === a.userId))
 
   function pick(a: Area, lv: Level) {
     setImpact(null)
@@ -109,29 +106,12 @@ export function GroupEditor({
         </div>
         <div className="admin__line">
           <span className="admin__key">{t.members}</span>
-          <div className="admin__chips">
-            {members.map((m) => (
-              <span key={m.userId} className="admin__chip">
-                {m.name}
-                <button type="button" aria-label={t.removeMember(m.name)} onClick={() => { setImpact(null); setMembers((ms) => ms.filter((x) => x.userId !== m.userId)) }}>✕</button>
-              </span>
-            ))}
-            {addable.length > 0 && (
-              <select
-                className="admin__add"
-                aria-label={t.addMember}
-                value={adding}
-                onChange={(e) => {
-                  const a = accounts.find((x) => x.userId === e.target.value)
-                  if (a) { setImpact(null); setMembers((ms) => [...ms, a]) }
-                  setAdding('')
-                }}
-              >
-                <option value="">{t.addMember}</option>
-                {addable.map((a) => <option key={a.userId} value={a.userId}>{a.name}</option>)}
-              </select>
-            )}
-          </div>
+          {/* 구성원 추가는 폼 안 여러 사람 칸(13-365) — 후보는 로그인 계정(13-367 ②). 저장 전 확인에서 바뀌는 것을 본다 */}
+          <PersonPickChips
+            source="/api/admin/groups?pick=member" label={t.members}
+            value={members.map((m) => ({ id: m.userId, name: m.name, orgName: null, status: 'ACTIVE' as const }))}
+            onChange={(next) => { setImpact(null); setMembers(next.map((p) => ({ userId: p.id, name: p.name }))) }}
+          />
         </div>
       </section>
 

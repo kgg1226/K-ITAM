@@ -1918,15 +1918,20 @@ export const PICK_LIMIT = 20
  * - `manager` 관리 책임자 · 공용 계정 책임자로 고를 수 있는 사람(로그인 계정이 이어진 재직 · 휴직자 — `listManagerCandidateIds`,
  *   05-questions U5-1 (다)). 누가 로그인 계정을 가졌는지가 드러나므로 그 칸을 쓰는 사람(관리 책임자 지정 · 공용 계정 등록)만 읽는다
  */
-export const PICK_SCOPES = ['assignable', 'manager'] as const
+export const PICK_SCOPES = ['assignable', 'manager', 'orgHead'] as const
 export type PickScope = (typeof PICK_SCOPES)[number]
 
-async function pickWhere(ctx: Ctx, scope: PickScope): Promise<Prisma.PersonWhereInput> {
+async function pickWhere(ctx: Ctx, scope: PickScope, orgId: string | undefined): Promise<Prisma.PersonWhereInput> {
   switch (scope) {
     case 'assignable': return { status: { not: 'LEFT' } }
     case 'manager': {
       if (!canAssignManager(ctx) && !canManageAccount(ctx)) throw new NotFound()
       return { id: { in: [...(await listManagerCandidateIds())] } }
+    }
+    // 조직장 후보 — 그 조직에 바로 속한 재직자(03-flows 6, 13-367 ③). 휴직한 지금 조직장도 남긴다(그대로 저장할 수 있게)
+    case 'orgHead': {
+      if (!orgId) throw new Invalid('조직을 정해야 합니다.')
+      return { orgId, OR: [{ status: 'ACTIVE' }, { headOf: { some: { id: orgId } } }] }
     }
   }
 }
@@ -1950,12 +1955,12 @@ function toPick(p: Prisma.PersonGetPayload<{ select: typeof PICK_SELECT }>, pled
  * 서약 기록 유무는 `canSeePledgeHint` 이거나, 부르는 쪽이 그 자산을 배정할 수 있다고 확인해 `pledgeHint` 를 켰을 때만 싣는다.
  */
 export async function listPeopleToPick(
-  ctx: Ctx, scope: PickScope, q: string | null, opts: { pledgeHint?: boolean } = {},
+  ctx: Ctx, scope: PickScope, q: string | null, opts: { pledgeHint?: boolean; orgId?: string } = {},
 ): Promise<PersonPickListDto> {
   requireRead(ctx)
   // `pledgeHint` 는 위 층이 그 자산의 배정 권한(관리 책임자)을 확인한 뒤에만 켠다(13-364 ②)
   const hint = canSeePledgeHint(ctx) || opts.pledgeHint === true
-  const base = await pickWhere(ctx, scope)
+  const base = await pickWhere(ctx, scope, opts.orgId)
   const term = q?.trim() ?? ''
   if (!term) {
     const rows = await prisma.person.findMany({ where: base, select: PICK_SELECT, orderBy: PEOPLE_ORDER, take: PICK_LIMIT + 1 })

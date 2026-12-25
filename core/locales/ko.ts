@@ -1214,7 +1214,8 @@ export const adminText = {
   lastLogin: (day: string) => `마지막 로그인 ${day}`,
   beforeFirstLogin: '첫 로그인 전',
   grantPick: '임직원',
-  grantPickNone: '선택하십시오',
+  /** 권한 부여 칸만 이메일로도 찾는다(13-367 ①) — 검색 입력의 보조 기술용 이름 */
+  grantSearch: '이름 · 조직 · 이메일 검색',
   grantHasAccount: '계정 있음',
   grantDo: '계정 확인 · 만들기',
   close: '닫기',
@@ -1228,8 +1229,6 @@ export const adminText = {
   groupName: '그룹 이름',
   groupDesc: '설명',
   members: '소속 인원',
-  addMember: '인원 추가',
-  removeMember: (name: string) => `${name} 빼기`,
   groupPerms: '그룹 권한',
   groupPermsHelp: '노란색 행은 저장하지 않은 변경입니다.',
   preview: '저장 전 확인',

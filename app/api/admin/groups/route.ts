@@ -4,7 +4,7 @@ import { requireCtx } from '@/core/auth/require-ctx'
 import { handler } from '@/core/http/respond'
 import { zUuid } from '@/core/http/zod'
 import { AREAS } from '@/core/domain/auth/ctx'
-import { REASON_MAX, deleteGroup, saveGroup } from '@/core/app/access/admin'
+import { REASON_MAX, deleteGroup, listGroupMemberPick, saveGroup } from '@/core/app/access/admin'
 
 const Level = z.number().int().min(0).max(3)
 const Levels = z.object(Object.fromEntries(AREAS.map((a) => [a, Level.optional()]))).strict()
@@ -20,6 +20,14 @@ const Save = z.object({
 })
 
 const Remove = z.object({ id: zUuid, reason: z.string().max(REASON_MAX) })
+
+// ?pick=member&q=<검색어> 는 구성원 추가 칸의 로그인 계정 후보 최대 20개(13-367 ②)
+export const GET = handler(async (req: Request) => {
+  const ctx = await requireCtx()
+  const p = new URL(req.url).searchParams
+  z.literal('member').parse(p.get('pick'))
+  return Response.json(await listGroupMemberPick(ctx, z.string().max(60).nullable().parse(p.get('q'))), { headers: { 'cache-control': 'no-store' } })
+})
 
 export const POST = handler(async (req: Request) => {
   const ctx = await requireCtx()

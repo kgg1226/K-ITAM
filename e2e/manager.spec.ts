@@ -6,15 +6,11 @@ import { ADMIN, ensureAdminPerson, ensurePeople, pickChip, pickPerson, uniqueTag
  */
 async function withCandidate(page: Page): Promise<string> {
   await ensurePeople(page, 3)
-  await page.goto('/ko/admin/users')
-  await page.click('button:has-text("권한 부여")')
-  const pick = page.locator('.admin__grant select')
-  const personId = await pick.locator('option', { hasText: 'e2e-person-2@example.com' }).getAttribute('value')
-  await pick.selectOption(personId!)
-  await page.click('.admin__grant button:has-text("계정 확인 · 만들기")')
-  // 결과 창은 늘 뜬다 — 새로 만들었으면 임시 비밀번호, 이미 있었으면 잇기만 했다는 안내. 값은 읽지 않고 닫는다
-  await page.click('.admin__temp button:has-text("닫기")')
-  await page.waitForURL(/\/ko\/admin\/users\?user=/)
+  // 화면의 권한 부여 칸은 이미 계정이 있는 사람을 고를 수 없다(13-367 ①) — 여러 번 돌려도 되게 잇기는 api 로 한다
+  const people = (await (await page.request.get('/api/directory/people')).json()) as { id: string; email?: string }[]
+  const two = people.find((p) => p.email === 'e2e-person-2@example.com')!
+  const res = await page.request.post('/api/admin/accounts', { data: { personId: two.id } })
+  expect(res.ok(), await res.text()).toBe(true)
   return uniqueTag(6)
 }
 

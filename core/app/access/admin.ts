@@ -474,24 +474,48 @@ async function lockDefaultAccountsTx(tx: Tx, ctx: Ctx, skip: string[]): Promise<
 
 // ── 권한 부여 — 로그인 계정 만들기 · 임시 비밀번호 다시 발급 ──────────────
 
-export type GrantCandidateDto = { personId: string; name: string; email: string; org: string | null; hasAccount: boolean }
+/**
+ * 검색형 사람 선택 칸의 후보 한 줄(03-decisions 13-362 · 13-367) — 화면 조각 `PersonPick` 이 받는 모양과 같다.
+ * `blocked` 는 후보에 보이되 선택할 수 없는 줄(로그인 계정 발급 칸의 "계정 있음", 13-367 ①).
+ */
+export type AccountPickDto = {
+  id: string; name: string; orgName: string | null; status: 'ACTIVE' | 'ON_LEAVE' | 'LEFT'; blocked?: boolean
+}
+export type AccountPickListDto = { rows: AccountPickDto[]; all: boolean }
 
-/** "권한 부여" 에서 고를 임직원 — 재직 · 휴직(05-questions U3-5). 이미 계정이 있는지 함께 보인다. */
-export async function listGrantCandidates(ctx: Ctx): Promise<GrantCandidateDto[]> {
+/** 후보 최대 수 — 대상이 이 수 이하면 입력 전에도 전원(13-362 ⑤) */
+const PICK_LIMIT = 20
+const PICK_ORDER: Prisma.PersonOrderByWithRelationInput[] = [{ status: 'asc' }, { name: 'asc' }, { id: 'asc' }]
+
+/**
+ * "권한 부여" 의 임직원 후보(03-flows 22, 13-367 ①) — 재직 · 휴직(05-questions U3-5). 이 칸만 예외로 둘째 줄에 "조직 · 이메일" 을 싣고
+ * 이름 · 조직 이름 · 이메일의 일부로 찾는다(발급은 그 이메일로 계정을 찾거나 만들므로 같은 이름을 이메일로 가린다).
+ * 이미 로그인 계정이 있는 사람은 `blocked` — 후보에 남되 선택할 수 없다. 최대 20명, 검색어가 없으면 20명 이하일 때만 전원.
+ */
+export async function listGrantPick(ctx: Ctx, q: string | null): Promise<AccountPickListDto> {
   requireAdmin(ctx)
+  const base: Prisma.PersonWhereInput = { status: { in: [...LINKABLE_STATUS] } }
+  const term = q?.trim() ?? ''
+  const ci = { contains: term, mode: 'insensitive' as const }
+  const where = term ? { AND: [base, { OR: [{ name: ci }, { org: { name: ci } }, { email: ci }] }] } : base
   const people = await prisma.person.findMany({
-    where: { status: { in: [...LINKABLE_STATUS] } },
-    select: { id: true, name: true, email: true, org: { select: { name: true } } },
-    orderBy: { name: 'asc' },
+    where, select: { id: true, name: true, email: true, status: true, org: { select: { name: true } } },
+    orderBy: PICK_ORDER, take: PICK_LIMIT + 1,
   })
+  if (!term && people.length > PICK_LIMIT) return { rows: [], all: false }
+  const shown = people.slice(0, PICK_LIMIT)
   const users = await prisma.user.findMany({
-    where: { OR: [{ personId: { in: people.map((p) => p.id) } }, { email: { in: people.map((p) => p.email.toLowerCase()), mode: 'insensitive' } }] },
+    where: { OR: [{ personId: { in: shown.map((p) => p.id) } }, { email: { in: shown.map((p) => p.email.toLowerCase()), mode: 'insensitive' } }] },
     select: { personId: true, email: true },
   })
-  return people.map((p) => ({
-    personId: p.id, name: p.name, email: p.email, org: p.org?.name ?? null,
-    hasAccount: users.some((u) => u.personId === p.id || u.email.toLowerCase() === p.email.toLowerCase()),
-  }))
+  return {
+    rows: shown.map((p) => ({
+      id: p.id, name: p.name, orgName: [p.org?.name, p.email].filter(Boolean).join(' · '),
+      status: p.status as AccountPickDto['status'],
+      blocked: users.some((u) => u.personId === p.id || u.email.toLowerCase() === p.email.toLowerCase()),
+    })),
+    all: !term,
+  }
 }
 
 /**
@@ -887,13 +911,38 @@ export async function exportEffectivePermissions(ctx: Ctx): Promise<string> {
   }))
 }
 
-/** 그룹에 넣을 수 있는 계정 — 최고 관리자와 로그인이 막힌 계정은 뺀다. 이름 순. */
-export async function listAccountChoices(ctx: Ctx): Promise<{ userId: string; name: string }[]> {
+/**
+ * 권한 그룹 구성원 후보(13-367 ②) — 임직원이 아니라 **로그인 계정**이다(권한 그룹은 계정에 붙는다). 최고 관리자와 로그인이 막힌 계정은 뺀다.
+ * 둘째 줄은 이어진 임직원의 조직. 계정 이름 또는 그 조직 이름의 일부로 찾고(이메일로는 찾지 않는다, 13-362) 최대 20개,
+ * 검색어가 없으면 20개 이하일 때만 전원. 이름 순.
+ */
+export async function listGroupMemberPick(ctx: Ctx, q: string | null): Promise<AccountPickListDto> {
   requireAdmin(ctx)
   const locked = (await prisma.loginLock.findMany({ select: { userId: true } })).map((l) => l.userId)
+  const base: Prisma.UserWhereInput = { role: { not: 'SUPERADMIN' }, id: { notIn: locked } }
+  const term = q?.trim() ?? ''
+  let where = base
+  if (term) {
+    const ci = { contains: term, mode: 'insensitive' as const }
+    const inOrg = await prisma.person.findMany({ where: { org: { name: ci } }, select: { id: true } })
+    where = { AND: [base, { OR: [{ name: ci }, { personId: { in: inOrg.map((p) => p.id) } }] }] }
+  }
   const users = await prisma.user.findMany({
-    where: { role: { not: 'SUPERADMIN' }, id: { notIn: locked } },
-    select: { id: true, name: true, email: true },
+    where, select: { id: true, name: true, email: true, personId: true },
+    orderBy: [{ name: 'asc' }, { id: 'asc' }], take: PICK_LIMIT + 1,
   })
-  return users.map((u) => ({ userId: u.id, name: u.name || u.email })).sort((a, b) => a.name.localeCompare(b.name, 'ko'))
+  if (!term && users.length > PICK_LIMIT) return { rows: [], all: false }
+  const shown = users.slice(0, PICK_LIMIT)
+  const linked = shown.flatMap((u) => (u.personId ? [u.personId] : []))
+  const people = linked.length
+    ? await prisma.person.findMany({ where: { id: { in: linked } }, select: { id: true, status: true, org: { select: { name: true } } } })
+    : []
+  const byId = new Map(people.map((p) => [p.id, p]))
+  return {
+    rows: shown.map((u) => {
+      const p = u.personId ? byId.get(u.personId) : undefined
+      return { id: u.id, name: u.name || u.email, orgName: p?.org?.name ?? null, status: (p?.status ?? 'ACTIVE') as AccountPickDto['status'] }
+    }),
+    all: !term,
+  }
 }

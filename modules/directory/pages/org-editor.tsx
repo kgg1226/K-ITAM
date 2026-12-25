@@ -4,6 +4,7 @@ import { useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { MoreMenu, type MoreItem } from '@/core/ui/more-menu'
+import { PersonPick, type PickPerson } from '@/core/ui/person-pick'
 import { ko } from '../locales/ko'
 import { orgNameKey, sharePct } from '../rules'
 import { orgSubtreeIds, type OrgRow } from './org-rows'
@@ -73,14 +74,15 @@ function ParentSelect({ id, rows, value, onChange, exclude }: {
  * 구성원 수는 조직도의 숫자와 같다 — 하위 조직 포함, 퇴사자 제외(03-decisions 13-44). 아래 구성원 표는 바로 속한 사람만이라 줄 수와 다를 수 있다.
  * `assetCount` — 그 조직과 하위 조직 사람의 보유 자산(폐기 제외, **퇴사한 사용자의 자산도** — 누르면 간 자산 목록 `?orgId=` 와
  * 같은 집합, 03-decisions 13-53). `asset.holder` 가 숨김이면 `null` 이고 칸째 없다.
- * `headOptions` — 조직장 후보(이 조직에 바로 속한 재직자 — 03-flows 6). 고르는 것을 막는 것은 service 다.
+ * `head` — 지금 조직장. 조직장 칸은 검색형 한 사람 칸(13-362 · 13-367 ③)이고 후보는 이 조직에 바로 속한 재직자(03-flows 6,
+ * 범위 `orgHead`). 고르는 것을 막는 것은 service 다.
  */
 export function OrgDetail({
-  row, rows, base, canManage, canDelete, headHref, headOptions, assetCount, assetsHref, membersHref,
+  row, rows, base, canManage, canDelete, headHref, head, assetCount, assetsHref, membersHref,
   allPeople, allAssets, direct, cost, split,
 }: {
   row: OrgRow; rows: OrgRow[]; base: string; canManage: boolean; canDelete: boolean
-  headHref: string | null; headOptions: { id: string; name: string }[]; assetCount: number | null; assetsHref: string
+  headHref: string | null; head: PickPerson | null; assetCount: number | null; assetsHref: string
   /** 구성원 n명 → 그 조직(하위 포함)의 퇴사 제외 임직원 목록(03-decisions 13-53) */
   membersHref: string
   /** 회사 전체 인원(최상위 조직들의 하위 포함 인원 합, 퇴사자 제외) — "회사의 n%" 의 분모(리뷰 R-159) */
@@ -170,10 +172,10 @@ export function OrgDetail({
           </div>
           <div>
             <label htmlFor="org-edit-head">{ko.orgHead}</label>
-            <select id="org-edit-head" value={headId} onChange={(e) => setHeadId(e.target.value)} aria-describedby="org-edit-head-help">
-              <option value="">{ko.orgHeadNone}</option>
-              {headOptions.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </select>
+            <PersonPick
+              id="org-edit-head" source={`/api/directory/people?pick=orgHead&org=${n.id}`} label={ko.orgHead}
+              value={head} onChange={(p) => setHeadId(p?.id ?? '')} emptyLabel={ko.orgHeadNone} describedBy="org-edit-head-help"
+            />
             <p id="org-edit-head-help" className="org-head__help">{ko.orgHeadHelp}</p>
           </div>
         </div>

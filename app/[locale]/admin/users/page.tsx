@@ -5,7 +5,7 @@ import { requireCtx } from '@/core/auth/require-ctx'
 import { orNotFound } from '@/core/http/page-guard'
 import { canManagePermissions } from '@/core/domain/auth/policy'
 import { personSubText } from '@/core/domain/person-sub'
-import { getUserPermissions, listGrantCandidates, listPermissionHolders } from '@/core/app/access/admin'
+import { getUserPermissions, listPermissionHolders } from '@/core/app/access/admin'
 import { managedByOf, tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
@@ -27,7 +27,7 @@ export default async function AdminUsersPage(props: {
   if (!canManagePermissions(ctx)) notFound()
   const { locale } = await props.params
   const q = await props.searchParams
-  const [holders, candidates] = await Promise.all([listPermissionHolders(ctx), listGrantCandidates(ctx)])
+  const holders = await listPermissionHolders(ctx)
   const userId = typeof q.user === 'string' && q.user ? q.user : holders[0]?.userId
   // 관리 책임자 칸은 사람으로 찾는다 — 계정에 이어진 임직원의 것(단계 U-5)
   const dto = userId ? await orNotFound(getUserPermissions(ctx, userId)) : null
@@ -44,7 +44,7 @@ export default async function AdminUsersPage(props: {
         <aside className="card admin__list">
           <div className="admin__list-head">
             <h2 title={t.holdersTitle}>{t.holders}</h2>
-            <GrantAccount locale={locale} candidates={candidates} companyLogin={isCompanyLoginOn()} />
+            <GrantAccount locale={locale} companyLogin={isCompanyLoginOn()} />
           </div>
           <ul>
             {holders.map((h) => (

@@ -9,6 +9,8 @@ export type PickPerson = {
   id: string; name: string; orgName: string | null; status: 'ACTIVE' | 'ON_LEAVE' | 'LEFT'; noPledge?: boolean
   /** 사람이 아닌 후보(예: 훈련 신고의 자산, 리뷰 R-289)의 식별자 — 이름 앞에 고정폭으로. `orgName` 자리가 둘째 줄(대분류 · 사용자) */
   code?: string
+  /** 후보에 보이되 선택할 수 없는 줄(로그인 계정 발급 칸의 "계정 있음", 13-367 ①) — 이름 뒤 회색 태그는 칸의 `blockedTag` */
+  blocked?: boolean
 }
 /** 사람이 아닌 고정 값(예: 자산 목록 사용자 필터의 "공용") — 후보 맨 위에 늘 있다 */
 export type PickExtra = { value: string; label: string }
@@ -43,18 +45,25 @@ function useCandidates(source: string, q: string, open: boolean) {
 }
 
 /** 후보 줄의 이름 · 조직(12px --tx3) · 휴직 · 퇴사 회색 태그(13-362 ④) */
-function Candidate({ p }: { p: PickPerson }) {
+function Candidate({ p, blockedTag }: { p: PickPerson; blockedTag?: string }) {
   return (
     <>
-      <span className="pick__name">{p.code && <span className="mono">{p.code}</span>}{p.name}{p.status !== 'ACTIVE' && <span className="tag">{common.personStatus[p.status]}</span>}</span>
+      <span className="pick__name">
+        {p.code && <span className="mono">{p.code}</span>}{p.name}{p.status !== 'ACTIVE' && <span className="tag">{common.personStatus[p.status]}</span>}
+        {p.blocked && blockedTag && <span className="tag">{blockedTag}</span>}
+      </span>
       {p.orgName && <span className="pick__sub">{p.orgName}</span>}
     </>
   )
 }
 
 /** 펼친 칸 — 맨 위 검색 입력, 아래 후보(13-362 ①). ↑↓ · Enter · Esc, ARIA combobox(⑥) */
-function PickPanel({ source, extras = [], skip, onPick, onClose, label }: {
+function PickPanel({ source, extras = [], skip, onPick, onClose, label, blockedTag, searchLabel = t.search }: {
   source: string
+  /** 검색 입력의 보조 기술용 이름 — 이메일로도 찾는 칸은 그렇게 알린다(13-367 ①) */
+  searchLabel?: string
+  /** `blocked` 줄의 회색 태그 글 */
+  blockedTag?: string
   extras?: PickExtra[]
   /** 후보에서 뺄 id(이미 고른 사람 · 고를 수 없는 사람) */
   skip: ReadonlySet<string>
@@ -72,6 +81,10 @@ function PickPanel({ source, extras = [], skip, onPick, onClose, label }: {
     ...extras.filter((e) => !skip.has(e.value) && (!q.trim() || e.label.includes(q.trim()))).map((e) => ({ value: e.value, label: e.label, person: undefined })),
     ...(rows ?? []).filter((p) => !skip.has(p.id)).map((p) => ({ value: p.id, label: p.name, person: p })),
   ]
+  const choose = (it: (typeof items)[number] | undefined) => {
+    if (!it || it.person?.blocked) return
+    onPick(it); setQ(''); setActive(-1)
+  }
   const typed = q.trim() !== ''
   function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
     if (e.key === 'Escape') { e.preventDefault(); onClose(); return }
@@ -79,14 +92,13 @@ function PickPanel({ source, extras = [], skip, onPick, onClose, label }: {
     if (e.key === 'ArrowUp' && items.length) { e.preventDefault(); setActive((i) => (i <= 0 ? items.length - 1 : i - 1)) }
     if (isSendEnter(e)) {
       e.preventDefault()
-      const it = items[active] ?? (typed ? items[0] : undefined)
-      if (it) { onPick(it); setQ(''); setActive(-1) }
+      choose(items[active] ?? (typed ? items.find((x) => !x.person?.blocked) : undefined))
     }
   }
   return (
     <div className="pick__panel">
       <input
-        ref={input} type="search" className="pick__search" value={q} aria-label={`${label} — ${t.search}`}
+        ref={input} type="search" className="pick__search" value={q} aria-label={`${label} — ${searchLabel}`}
         role="combobox" aria-expanded={items.length > 0} aria-controls={listId} aria-autocomplete="list" autoComplete="off"
         aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
         onChange={(e) => { setQ(e.target.value); setActive(-1) }} onKeyDown={onKeyDown}
@@ -95,12 +107,13 @@ function PickPanel({ source, extras = [], skip, onPick, onClose, label }: {
         {items.map((it, i) => (
           <li
             key={it.value} id={`${listId}-${i}`} data-id={it.value} role="option" aria-selected={i === active}
-            className={i === active ? 'pick__opt on' : 'pick__opt'}
+            aria-disabled={it.person?.blocked ? true : undefined}
+            className={`pick__opt${i === active ? ' on' : ''}${it.person?.blocked ? ' pick__opt--off' : ''}`}
             onMouseEnter={() => setActive(i)}
             onMouseDown={(e) => e.preventDefault()}
-            onClick={() => { onPick(it); setQ(''); setActive(-1) }}
+            onClick={() => choose(it)}
           >
-            {it.person ? <Candidate p={it.person} /> : <span className="pick__name">{it.label}</span>}
+            {it.person ? <Candidate p={it.person} blockedTag={blockedTag} /> : <span className="pick__name">{it.label}</span>}
           </li>
         ))}
       </ul>
@@ -196,7 +209,7 @@ export function PersonPickMenu({ name, label, source, selected, allLabel, extras
  * **한 사람 선택 칸**(13-362 ②) — 검토자 · 배정 대상처럼 한 사람만 고르는 칸. 칩을 쓰지 않고 고른 이름이 칸 자리에 남으며 끝의 작은 × 로 지운다.
  * 다시 누르면 검색 목록이 열린다. 폼에는 숨은 칸 `name` 으로, 부르는 쪽 상태에는 `onChange` 로 알린다.
  */
-export function PersonPick({ id, name, source, value, onChange, skip = [], required, label, disabled, extras = [], emptyLabel, submitOnChange, describedBy }: {
+export function PersonPick({ id, name, source, value, onChange, skip = [], required, label, disabled, extras = [], emptyLabel, submitOnChange, describedBy, blockedTag, searchLabel }: {
   id?: string
   name?: string
   source: string
@@ -217,6 +230,10 @@ export function PersonPick({ id, name, source, value, onChange, skip = [], requi
   submitOnChange?: boolean
   /** 칸 아래 도움 줄의 id(`aria-describedby`) */
   describedBy?: string
+  /** 선택할 수 없는 후보(`blocked`) 이름 뒤 회색 태그 글(예 "계정 있음", 13-367 ①) */
+  blockedTag?: string
+  /** 검색 입력의 보조 기술용 이름(기본 "이름 · 조직 검색") */
+  searchLabel?: string
 }) {
   const [now, setNow] = useState<PickPerson | null>(value)
   const [open, setOpen] = useState(false)
@@ -245,7 +262,7 @@ export function PersonPick({ id, name, source, value, onChange, skip = [], requi
       {open && (
         <div className="pick__pop">
           <PickPanel
-            source={source} label={label} skip={new Set(skip)} extras={extras}
+            source={source} label={label} skip={new Set(skip)} extras={extras} blockedTag={blockedTag} searchLabel={searchLabel}
             onPick={(v) => { set(v.person ?? { id: v.value, name: v.label, orgName: null, status: 'ACTIVE' }); setOpen(false) }} onClose={close}
           />
         </div>

@@ -3128,7 +3128,7 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
 .admin__grid { display: grid; grid-template-columns: minmax(240px, 300px) minmax(0, 1fr); gap: 16px; align-items: start; margin-top: 16px; }
 @media (max-width: 900px) { .admin__grid { grid-template-columns: minmax(0, 1fr); } }
 .admin__list ul { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 2px; }
-.admin__list-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.admin__list-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
 .admin__list-head h2 { margin: 0; }
 .admin__person {
   display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px;
@@ -3172,7 +3172,7 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
 .admin__help { display: block; font-weight: 400; font-size: 13px; color: var(--tx3); }
 .admin__dirty { background: var(--amberF); }
 .admin__field { display: grid; gap: 6px; font-size: 14px; margin-top: 12px; }
-.admin__field span { font-weight: 600; }
+.admin__field > span, .admin__field > label { font-weight: 600; }
 /* 칸 이름 끝 값 조각 — "변경 사유 · 5년 보관"(03-decisions 13-264 · 리뷰 R-206) */
 .admin__field .admin__field-tail { font-size: 12px; font-weight: 400; color: var(--tx3); }
 .admin__pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
@@ -3182,6 +3182,10 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
 .admin__actions--start { justify-content: flex-start; }
 .admin__actions--split { justify-content: space-between; align-items: center; }
 .admin__grant { margin: 10px 0; }
+/* 펼친 권한 부여 카드는 목록 머리 아래 한 줄을 다 쓴다 — 제목 옆에 끼어 제목이 세로로 접히지 않게 */
+.admin__list-head .admin__grant { flex: 1 0 100%; margin: 2px 0 0; }
+/* 권한 부여 칸은 좁은 왼쪽 목록 안 — 펼친 후보도 칸 폭 안에 둔다(목록 밖으로 나가 목록이 옆으로 밀리지 않게, 13-367 ①) */
+.admin__grant .pick__pop { min-width: 100%; max-width: 100%; }
 .admin__temp { margin-top: 12px; }
 .admin__temp-value { font-size: 14px; letter-spacing: 0.02em; }
 .admin__diff summary { cursor: pointer; font-size: 13px; color: var(--tx3); margin-top: 4px; }
@@ -3197,10 +3201,10 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
 /* 왼쪽 목록 칸은 넘치지 않는다 — 긴 선택지(이름 · 이메일 · 조직)가 칸을 밀어 오른쪽 편집 칸 밑으로 들어가면 단추를 누를 수 없다 */
 .admin__list { min-width: 0; overflow: hidden; }
 .admin__grant select { width: 100%; min-width: 0; max-width: 100%; }
-.admin__field input, .admin__field select, .admin__add {
+.admin__field > input, .admin__field > select, .admin__add {
   height: 32px; border: 1px solid var(--bd2); border-radius: 6px; background: var(--bg); color: var(--tx); padding: 0 8px; font-size: 14px;
 }
-.admin__field input, .admin__field select { width: 100%; }
+.admin__field > input, .admin__field > select { width: 100%; }
 .admin__add { width: auto; max-width: 100%; min-width: 0; border-radius: 999px; } /* flex 줄 안에서 칸 폭을 넘지 않게 — 긴 이름은 고르기 칸 안에서 잘리고 펼친 목록은 그대로(R-174) */
 .admin a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 
@@ -3394,6 +3398,7 @@ button.check-menu__btn { font-family: inherit; }
 .pick__list { list-style: none; margin: 0; padding: 0; }
 .pick__opt { display: flex; flex-direction: column; gap: 1px; padding: 5px 6px; border-radius: 4px; cursor: pointer; font-size: 14px; color: var(--tx); }
 .pick__opt.on, .pick__opt:hover { background: var(--hover); }
+.pick__opt--off { cursor: default; color: var(--tx2); }
 .pick__name { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
 .pick__sub { font-size: 12px; color: var(--tx3); overflow-wrap: anywhere; }
 .pick__empty { margin: 0; padding: 5px 6px; font-size: 13px; color: var(--tx3); }
@@ -3402,6 +3407,8 @@ button.check-menu__btn { font-family: inherit; }
 .pick--many .pick__box { position: relative; width: var(--field-w, 100%); max-width: 100%; }
 .pick--many .pick__search { height: 32px; margin: 0; border: 1px solid var(--bd2); border-radius: 6px; background: var(--bg); color: var(--tx); padding: 0 8px; font-size: 14px; }
 .pick--many .pick__pop { width: 100%; min-width: 280px; max-width: none; max-height: 240px; }
+/* 좁은 화면 — 칸이 280px 보다 좁으면 목록도 칸 폭에 맞춘다(화면 밖으로 나가지 않게, R-174) */
+@media (max-width: 480px) { .pick--many .pick__pop { min-width: 0; } }
 .pick__row { display: flex; gap: 6px; align-items: flex-start; }
 .pick__check { flex: 0 0 1em; color: var(--a700); }
 .pick__who { display: flex; flex-direction: column; gap: 1px; min-width: 0; }

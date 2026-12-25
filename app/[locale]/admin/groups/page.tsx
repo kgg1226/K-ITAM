@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { orNotFound, uuidOr404 } from '@/core/http/page-guard'
 import { canManagePermissions } from '@/core/domain/auth/policy'
-import { getGroup, listAccountChoices, listGroups } from '@/core/app/access/admin'
+import { getGroup, listGroups } from '@/core/app/access/admin'
 import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
@@ -19,7 +19,7 @@ export default async function AdminGroupsPage(props: {
   if (!canManagePermissions(ctx)) notFound()
   const { locale } = await props.params
   const q = await props.searchParams
-  const [groups, accounts] = await Promise.all([listGroups(ctx), listAccountChoices(ctx)])
+  const groups = await listGroups(ctx)
   const isNew = q.group === 'new'
   const pickedId = isNew ? null : q.group ? uuidOr404(q.group) : groups[0]?.id ?? null
   const group = pickedId ? await orNotFound(getGroup(ctx, pickedId)) : null
@@ -54,7 +54,7 @@ export default async function AdminGroupsPage(props: {
           </ul>
         </aside>
         {group || isNew || groups.length === 0 ? (
-          <GroupEditor key={group?.id ?? 'new'} locale={locale} group={group} accounts={accounts} />
+          <GroupEditor key={group?.id ?? 'new'} locale={locale} group={group} />
         ) : null}
       </div>
     </section>
