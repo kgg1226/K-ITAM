@@ -1,6 +1,6 @@
 // PC 관리 프로그램 응답 읽기(03-decisions 13-278 · 리뷰 R-231). 모의 응답의 일련번호 · 이름은 지어낸 값이다.
 import { describe, expect, it } from 'vitest'
-import { isNoncompliant, osFieldsOf, parseIntunePage, parseJamfPage, providerOf, serialKey } from './parse'
+import { isNoncompliant, osFieldsOf, parseIntunePage, parseJamfPage, parseUpgradePage, providerOf, serialKey, upgradeMetricId } from './parse'
 
 describe('공급자 · 일련번호', () => {
   it('ENDPOINT_PROVIDER 는 intune · jamf 만 — 비었거나 모르는 값은 연동 안 함', () => {
@@ -68,5 +68,33 @@ describe('OS 칸 · 미준수', () => {
       isNoncompliant({ encrypted: false, compliant: null }), isNoncompliant({ encrypted: true, compliant: false }),
       isNoncompliant({ encrypted: null, compliant: null }), isNoncompliant({ encrypted: true, compliant: true }),
     ]).toEqual([true, true, false, false])
+  })
+})
+
+// 업그레이드 가능 여부(13-366 ① · 리뷰 R-302) — 모양은 Graph v1.0 metricDevices 문서의 응답 예시
+describe('Intune metricDevices', () => {
+  it('upgradeEligibility 와 참인 …CheckFailed 칸만 받는다', () => {
+    const r = parseUpgradePage({
+      value: [
+        { serialNumber: 'sn-ex-0112', upgradeEligibility: 'notCapable', ramCheckFailed: false, tpmCheckFailed: true, processorFamilyCheckFailed: true, workFromAnywhereScore: 7 },
+        { serialNumber: 'SN-EX-0140', upgradeEligibility: 'capable' },
+        { serialNumber: 'SN-EX-0150', upgradeEligibility: 'somethingNew' },
+        { serialNumber: '0', upgradeEligibility: 'capable' },
+      ],
+      '@odata.nextLink': 'https://graph.microsoft.com/v1.0/next',
+    })
+    expect(r.devices).toEqual([
+      { serial: 'SN-EX-0112', eligibility: 'notCapable', failed: ['tpmCheckFailed', 'processorFamilyCheckFailed'] },
+      { serial: 'SN-EX-0140', eligibility: 'capable', failed: [] },
+      { serial: 'SN-EX-0150', eligibility: null, failed: [] },
+    ])
+    expect(r.next).toBe('https://graph.microsoft.com/v1.0/next')
+  })
+  it('지표 id 는 allDevices 를 앞세우고 없으면 첫 id, 모양이 다르면 오류', () => {
+    expect(upgradeMetricId({ value: [{ id: 'x' }, { id: 'allDevices' }] })).toBe('allDevices')
+    expect(upgradeMetricId({ value: [{ id: 'x' }] })).toBe('x')
+    expect(upgradeMetricId({ value: [] })).toBeNull()
+    expect(() => upgradeMetricId({})).toThrow()
+    expect(() => parseUpgradePage(null)).toThrow()
   })
 })

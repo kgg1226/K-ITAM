@@ -2312,6 +2312,7 @@ a.pager__btn:hover { background: var(--hover); color: var(--tx); }
 .eol__verdict.v-upgrade { background: var(--amberF); color: var(--amber); }
 .eol__verdict.v-hold    { background: var(--blueF); color: var(--blue); }
 .eol__hint { display: block; margin-top: 4px; font-size: 12px; color: var(--tx3); }
+.eol__reason { display: block; margin-top: 2px; font-size: 13px; color: var(--tx3); }
 
 /* 추측·미수집·재확인은 값이 아니라 **값의 한계**를 말한다. 숨기지 않는다. */
 .eol__tag {

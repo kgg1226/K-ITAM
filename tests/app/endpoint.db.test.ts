@@ -70,7 +70,7 @@ describe('collectEndpoints — Intune', () => {
     ], { pages: 2 })
     expect(await collectEndpoints(f, vi.fn(), NOW)).toEqual({ ok: true, devices: 3, matched: 2, changed: 2, noncompliant: 1, unmatched: 1 })
     // 두 쪽을 읽었고, 다음 쪽에도 토큰을 실었다. 자격은 토큰 요청 본문에만
-    expect(asked.filter((x) => x.url.startsWith('https://graph.microsoft.com/')).length).toBe(2)
+    expect(asked.filter((x) => x.url.startsWith('https://graph.microsoft.com/v1.0/deviceManagement/managedDevices')).length).toBe(2)
     expect(asked[0]!.body).toContain('grant_type=client_credentials')
 
     const after = await prisma.asset.findUniqueOrThrow({ where: { id: a.id } })

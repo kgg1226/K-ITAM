@@ -10,6 +10,7 @@ import Link from 'next/link'
 import { ko } from '../locales/ko'
 import { assetHref, personHref } from '@/core/ui/links'
 import { ConfirmButton, HwEditor } from './eol-actions'
+import { reasonLine } from '../rules'
 
 /**
  * 보안 지원 종료 목록. 조회는 전사 공개, 확인과 하드웨어 등록은 관리자만(07-permissions).
@@ -99,9 +100,18 @@ export default async function EolListPage(props: { params: Promise<{ locale: str
                     )}
                   </td>
                   <td>
-                    <span className={`eol__verdict v-${r.verdict.toLowerCase()}`}>
+                    {/* 출처는 판정 글의 title 로만 — 태그를 붙이지 않는다(13-366 ③). 연동이 Intune 이 아니면 title 없음 */}
+                    <span
+                      className={`eol__verdict v-${r.verdict.toLowerCase()}`}
+                      title={r.source === 'DEVICE' && r.sourceDay ? ko.sourceDevice(showDate(r.sourceDay)) : r.source === 'MODEL' ? ko.sourceModel : undefined}
+                    >
                       {ko.eolVerdict[r.verdict]}
                     </span>
+                    {(() => {
+                      // 기기 값 "기기 교체" 의 불가 이유 — 둘째 줄에 항상, 둘을 넘으면 "외 n", 전체는 title
+                      const why = reasonLine(r.reasons.map((k) => ko.upgradeReason[k]), ko.reasonMore)
+                      return why && <span className="eol__reason" title={why.full}>{why.line}</span>
+                    })()}
                     {r.verdict === 'HOLD' && (
                       <span className="eol__hint">{ko.holdHelp}</span>
                     )}
@@ -116,7 +126,7 @@ export default async function EolListPage(props: { params: Promise<{ locale: str
                     ) : (
                       <>
                         {r.needsRecheck && (
-                          <span className="eol__tag" title={ko.needsRecheckHelp}>
+                          <span className="eol__tag" title={r.recheckVerdict ? ko.needsRecheckVerdictHelp : ko.needsRecheckHelp}>
                             {ko.needsRecheck}
                           </span>
                         )}

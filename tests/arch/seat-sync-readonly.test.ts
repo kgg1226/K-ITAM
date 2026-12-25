@@ -109,3 +109,41 @@ describe('업무 도구 공급자 — 공급자 쪽으로 쓰지 않는다(13-34
     expect(bad).toEqual([])
   })
 })
+
+/**
+ * PC 관리 프로그램 수집(13-278 · 리뷰 R-231)과 업그레이드 가능 여부 수집(13-366 ① · 리뷰 R-302)도 **조회만** 부른다.
+ * 요청 창구는 `core/app/endpoint/index.ts` 한 파일이다 — 메서드는 GET · POST 뿐이고, POST 는 두 토큰 끝점(Microsoft · Jamf Pro)에만,
+ * Graph 주소에는 GET 만 쓴다. 앱 밖으로 나가는 `fetch` 는 `realFetch` 한 곳.
+ */
+describe('PC 관리 프로그램 — 공급자 쪽으로 쓰지 않는다(13-278 · 13-366)', () => {
+  const FILE = 'core/app/endpoint/index.ts'
+  const code = strip(readFileSync(join(ROOT, FILE), 'utf8'))
+
+  it('가드가 빈 것을 보고 있지 않다 — 업그레이드 가능 여부도 이 파일에서 읽는다', () => {
+    expect(code).toContain('deviceManagement/managedDevices')
+    expect(code).toContain('userExperienceAnalyticsWorkFromAnywhereMetrics')
+    expect(code).toMatch(/metricDevices/)
+  })
+
+  it('PUT · PATCH · DELETE 가 없고, 메서드 형은 GET | POST 뿐', () => {
+    expect(code).not.toMatch(/['"](PUT|PATCH|DELETE)['"]/)
+    expect(code).toMatch(/method:\s*'GET'\s*\|\s*'POST'/)
+  })
+
+  it('POST 는 토큰 끝점 둘에만', () => {
+    const lines = code.split('\n').filter((l) => /method:\s*'POST'/.test(l))
+    expect(lines.length).toBe(2)
+    expect(lines.every((l) => /url:\s*`(https:\/\/login\.microsoftonline\.com\/[^`]*\/oauth2\/v2\.0\/token|\$\{base\}\/api\/oauth\/token)`/.test(l)), lines.join('\n')).toBe(true)
+  })
+
+  it('Graph 를 부르는 줄은 GET 이다', () => {
+    // 부르는 곳마다 `f({` 뒤 첫 method 를 본다 — 토큰 끝점(oauth) 밖은 모두 GET
+    const calls = code.split(/\bf\(\{/).slice(1).map((c) => c.slice(0, c.search(/method:/) + 16))
+    expect(calls.length).toBeGreaterThan(3)
+    for (const c of calls) if (!/oauth/.test(c)) expect(c, c).toMatch(/method:\s*'GET'/)
+  })
+
+  it('앱 밖으로 나가는 fetch 는 realFetch 한 곳', () => {
+    expect([...code.matchAll(/(?<![\w$.])fetch\s*\(/g)].length).toBe(1)
+  })
+})

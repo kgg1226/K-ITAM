@@ -5,7 +5,10 @@ import { prisma } from '@/core/infra/db'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { isSuperadmin } from '@/core/domain/auth/policy'
 import { daysBetween, kstToday } from '@/core/domain/day'
-import { ENDPOINT_FAIL_WARN_DAYS, ENDPOINT_STALE_DAYS, isNoncompliant, providerOf, type EndpointProvider } from '@/core/domain/endpoint/parse'
+import {
+  ENDPOINT_FAIL_WARN_DAYS, ENDPOINT_STALE_DAYS, UPGRADE_CHECKS, UPGRADE_ELIGIBILITIES, isNoncompliant, providerOf,
+  type EndpointProvider, type UpgradeCheck, type UpgradeEligibility,
+} from '@/core/domain/endpoint/parse'
 
 const provider = (): EndpointProvider | null => providerOf(process.env.ENDPOINT_PROVIDER)
 
@@ -85,4 +88,37 @@ export async function endpointIntegration(now = new Date()): Promise<EndpointInt
   })
   const days = daysBetween(kstToday(firstFail?.startedAt ?? last.startedAt), kstToday(now))
   return { state: 'FAILING', provider: p, lastOkAt: lastOk?.startedAt.toISOString() ?? null, days, warn: days > ENDPOINT_FAIL_WARN_DAYS }
+}
+
+/** 자산 하나의 업그레이드 가능 여부 — 보안 지원 종료 판정이 본다(03-flows 7 "판정 순서", 13-366 · 리뷰 R-302) */
+export type EndpointUpgradeDto = {
+  eligibility: UpgradeEligibility | null
+  failed: UpgradeCheck[]
+  /** 받은 날(한국 날짜) — 출처 title "PC 관리 프로그램 · yyyy/mm/dd" */
+  day: string | null
+}
+
+/**
+ * Intune 연동일 때만 판정에 기기 값을 쓴다 — 연동하지 않거나 Jamf Pro 면 false(판정 · 화면이 예전과 같다, 13-366 ①).
+ * 공급자를 바꿔도 남은 Intune 값으로 판정하지 않게 공급자를 본다
+ */
+export const endpointUpgradeOn = (): boolean => provider() === 'INTUNE'
+
+/** 자산 id → 업그레이드 가능 여부. 연동이 Intune 이 아니면 빈 표 */
+export async function endpointUpgradeMap(assetIds: string[]): Promise<Map<string, EndpointUpgradeDto>> {
+  const out = new Map<string, EndpointUpgradeDto>()
+  if (!endpointUpgradeOn() || assetIds.length === 0) return out
+  const rows = await prisma.endpointStatus.findMany({
+    where: { assetId: { in: assetIds }, provider: 'INTUNE', upgradeAt: { not: null } },
+    select: { assetId: true, upgradeEligibility: true, upgradeFailed: true, upgradeAt: true },
+  })
+  for (const r of rows) {
+    const e = (UPGRADE_ELIGIBILITIES as readonly string[]).includes(r.upgradeEligibility ?? '') ? (r.upgradeEligibility as UpgradeEligibility) : null
+    out.set(r.assetId, {
+      eligibility: e,
+      failed: r.upgradeFailed.filter((k): k is UpgradeCheck => (UPGRADE_CHECKS as readonly string[]).includes(k)),
+      day: r.upgradeAt ? kstToday(r.upgradeAt) : null,
+    })
+  }
+  return out
 }
