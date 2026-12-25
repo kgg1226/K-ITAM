@@ -32,7 +32,6 @@ describe('직무로 고르기 — 직무를 그룹으로 쓴다(03-flows 10 "여
     const c = assignChoicesOf([person('a', 'ACTIVE', 'r1', '개발'), person('b', 'ON_LEAVE', 'r1', '개발')])
     expect(c.jobRoles[0].activePersonIds).toEqual(['a'])
     expect(c.onLeave).toBe(1)
-    expect(c.people.map((p) => p.id)).toEqual(['a', 'b'])
   })
 
   it('직무가 없는 재직자는 직무로 들어오지 않고 수로 센다', () => {
@@ -43,7 +42,6 @@ describe('직무로 고르기 — 직무를 그룹으로 쓴다(03-flows 10 "여
 
   it('퇴사자는 어디에도 없다 — 계정을 줄 수 없다', () => {
     const c = assignChoicesOf([person('a', 'LEFT', 'r1', '개발'), person('b', 'LEFT', null)])
-    expect(c.people).toEqual([])
     expect(c.jobRoles).toEqual([])
     expect(c.activeWithoutJobRole).toBe(0)
     expect(c.onLeave).toBe(0)
@@ -63,11 +61,9 @@ describe('직무로 고르기 — 직무를 그룹으로 쓴다(03-flows 10 "여
     expect(c.jobRoles.map((r) => r.name)).toEqual(['개발', '디자인', '회계'])
   })
 
-  it('이메일은 담지 않는다 — 고르는 데 이름과 보조 글 "조직 · 직책" 이면 된다(절대 규칙 2, 03-decisions 13-99 · 리뷰 R-54)', () => {
-    const c = assignChoicesOf([{ ...person('a', 'ACTIVE', null), email: 'x@example.invalid', orgName: '개발팀', title: '선임' } as P])
-    expect(Object.keys(c.people[0]).sort()).toEqual(['id', 'name', 'orgName', 'title'])
-    expect(c.people[0]).not.toHaveProperty('email')
-    expect([c.people[0]!.orgName, c.people[0]!.title]).toEqual(['개발팀', '선임'])
+  it('사람 목록은 싣지 않는다 — 할당 칸이 검색으로 찾는다(13-367 ⑤, 13-329)', () => {
+    const c = assignChoicesOf([person('a', 'ACTIVE', null), person('b', 'ON_LEAVE', 'r1', '개발')])
+    expect(Object.keys(c).sort()).toEqual(['activeWithoutJobRole', 'jobRoles', 'onLeave'])
   })
 })
 

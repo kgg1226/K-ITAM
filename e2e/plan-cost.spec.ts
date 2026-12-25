@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
-import { uniqueTag } from './helpers'
+import { pickChip, uniqueTag } from './helpers'
 
 /**
  * 플랜 단가 기준 비용 화면(03-flows 13 "플랜 단가로 세는 비용", 03-decisions 13-74 · 13-121 ~ 13-126, 리뷰 R-38).
@@ -71,8 +71,7 @@ test('단가 플랜 — 요약 표의 월 환산 · 덮인 계약의 비교 줄 
   // ── 시트 상한 — 꽉 찬 단가 플랜에 한 명 더: 붉은 "2/2" 줄만, 비용 문장은 없다(13-222 ③ · 13-223) ──
   await page.goto(`/ko/software/${sw.id}?do=assign`)
   const form = page.locator('#sw-side form.assign')
-  await form.getByRole('searchbox').fill(p3!.name)
-  await form.getByLabel(p3!.name, { exact: true }).check()
+  await pickChip(form.locator('.pick--many'), p3!.name)
   await form.getByLabel('플랜', { exact: true }).selectOption({ label: '단가 둘' })
   const box = form.getByRole('alert')
   await expect(box.locator('.seat-cap__num')).toHaveText('2/2')
@@ -180,8 +179,7 @@ test('기본 플랜만 있는 소프트웨어 — 할당 묶음 · 임직원 부
   await page.goto(`/ko/software/${sw.id}?do=assign`)
   const form = page.locator('#sw-side form.assign')
   await expect(form.getByLabel('플랜', { exact: true })).toHaveCount(0)
-  await form.getByRole('searchbox').fill(p1!.name)
-  await form.getByLabel(p1!.name, { exact: true }).check()
+  await pickChip(form.locator('.pick--many'), p1!.name)
   await form.getByRole('button', { name: '계정 할당' }).click()
   await expect(form.locator('.field-done')).toHaveText('1명에게 붙였습니다.')
   await expect(page.locator('main')).not.toContainText(PLAN_WORD)

@@ -248,9 +248,7 @@ export async function ensureSeatFixture(page: Page): Promise<string> {
   if (count === '사용 0시트') {
     await page.goto(detail)
     await page.getByRole('link', { name: '계정 할당' }).click()
-    const people = page.locator('.assign fieldset input[type=checkbox]')
-    await expect(people.first()).toBeVisible()
-    await people.first().check()
+    await pickFirstChips(page.locator('.assign fieldset .pick--many'), 1)
     await page.locator('.assign').getByLabel('플랜', { exact: true }).selectOption({ label: SEAT_PLAN })
     await page.click('.assign button:has-text("계정 할당")')
     await expect(page.locator('.assign .field-done')).toBeVisible()
@@ -437,9 +435,22 @@ export async function settleAudit(page: Page, keep: string[] = [], { past = fals
 export async function pickChip(scope: Locator, name: string, id?: string): Promise<void> {
   const search = scope.locator('input.pick__search')
   await search.fill(name)
-  await (id ? scope.locator(`[role="option"][data-id="${id}"]`) : scope.getByRole('option').filter({ hasText: name }).first()).click()
+  // 후보 목록 안에서만 — 칸 위 한 줄의 직무 선택 칸(13-367 ⑤)도 option 을 가진다
+  await (id ? scope.locator(`[role="option"][data-id="${id}"]`) : scope.getByRole('listbox').getByRole('option').filter({ hasText: name }).first()).click()
   await search.fill('')
   await search.press('Escape')
+}
+
+/** 여러 사람 칸에서 검색어 `q` 의 후보(최대 20명) 앞 n명을 칩으로 고르고 닫는다. 고른 수를 돌려준다 */
+export async function pickFirstChips(scope: Locator, n: number, q = '점검 대상'): Promise<number> {
+  const search = scope.locator('input.pick__search')
+  await search.fill(q)
+  const options = scope.getByRole('listbox').getByRole('option')
+  await expect(options.first()).toBeVisible()
+  const k = Math.min(n, await options.count())
+  for (let i = 0; i < k; i++) await options.nth(i).click()
+  await search.press('Escape')
+  return k
 }
 
 export async function pickPerson(scope: Page | Locator, field: Locator, name: string, id?: string): Promise<void> {

@@ -2050,6 +2050,15 @@ a.soon-card__kind--link:hover { text-decoration: underline; }
 .assign__tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; }
 .assign__tools input[type="search"] { min-width: 12rem; }
 .assign__count { font-size: 13px; color: var(--tx3); }
+/* 할당 칸 위 일괄 버튼 셋(13-367 ⑤) — 회색 텍스트 버튼, 오른쪽 끝 "n명 선택" */
+/* `.btn-link`(파랑 밑줄)보다 뒤에 읽히지 않아도 이기게 두 클래스로 */
+.btn-link.assign__tool { color: var(--tx2); font-size: 13px; text-decoration: none; }
+.btn-link.assign__tool:hover:not(:disabled) { color: var(--tx); text-decoration: underline; }
+.btn-link.assign__tool:disabled { color: var(--tx3); cursor: default; opacity: 0.6; }
+.assign__outside { margin: -4px 0 8px; }
+.assign__tools .assign__count { margin-left: auto; }
+.role-pick--compact { margin: 0; flex-wrap: nowrap; min-width: 0; }
+.role-pick--compact .role-pick__select { flex: 0 1 9rem; width: 9rem; }
 /* 직무로 고르기(04-usage-feedback 17) — 할당 묶음과 계정 표가 함께 쓴다. */
 .role-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; font-size: 14px; }
 .role-pick label { font-size: 13px; font-weight: 600; color: var(--tx2); }

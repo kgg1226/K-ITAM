@@ -15,7 +15,7 @@ import { ko } from './locales/ko'
  * - 직무로 들어오지 않는 사람은 수로 알린다 — 직무가 없는 재직자, 휴직자.
  */
 export function assignChoicesOf(
-  people: (Pick<PersonDto, 'id' | 'name' | 'status' | 'jobRoleId' | 'jobRoleName'> & Partial<Pick<PersonDto, 'orgName' | 'title'>>)[],
+  people: Pick<PersonDto, 'id' | 'name' | 'status' | 'jobRoleId' | 'jobRoleName'>[],
 ): Omit<AssignChoicesDto, 'canEditPlan'> {
   const open = people.filter((p) => p.status !== 'LEFT')
   const roles = new Map<string, JobRolePickDto>()
@@ -39,8 +39,6 @@ export function assignChoicesOf(
   }
 
   return {
-    // 고르기 줄의 보조 글 "조직 · 직책"(03-decisions 13-99 · 리뷰 R-54)
-    people: open.map((p) => ({ id: p.id, name: p.name, orgName: p.orgName ?? null, title: p.title ?? null })),
     jobRoles: [...roles.values()].sort((a, b) => a.name.localeCompare(b.name, 'ko')),
     activeWithoutJobRole,
     onLeave,
