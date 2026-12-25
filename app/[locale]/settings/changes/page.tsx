@@ -358,7 +358,7 @@ export default async function ChangesPage(props: {
                   <td className="changes__num">{showDate(item.day)}</td>
                   <td colSpan={5}>
                     <details className="changes__fold-box">
-                      <summary>{common.collectFold(item.assigned, item.released)}</summary>
+                      <summary>{common.collectFold(item.assigned, item.released, item.joined)}</summary>
                       <table className="changes__table changes__fold-table">
                         <thead className="sr-only">
                           <tr>

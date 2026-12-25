@@ -8,73 +8,25 @@
 //   실패는 이유 코드(`CONFIG` · `AUTH` · `HTTP` · `NETWORK` · `PARSE`)로만 넘긴다. 리디렉션을 따르지 않는다.
 // - 저장은 `service.ts` 의 `runSeatSync` 가 한다. 대조 규칙(`reconcileSeats`)은 DB 없이 값만 받는 순수 함수다.
 
-import { createSign } from 'node:crypto'
+import {
+  apiGet, GOOGLE_LICENSING, GOOGLE_PRODUCT, googleToken, GRAPH, msNextUrl, msToken, SeatHttpError, SeatParseError,
+  type GoogleConn, type MicrosoftConn, type SeatConn, type SeatFetch, type SeatProvider,
+} from '@/core/app/workspace/http'
+import { seatEmailOf } from '@/core/app/workspace/http'
 
-export type SeatProvider = 'GOOGLE' | 'MICROSOFT'
-export type SeatFailReason = 'CONFIG' | 'AUTH' | 'HTTP' | 'NETWORK' | 'PARSE'
+// 공용 바탕(core/app/workspace/http)의 이름을 그대로 다시 연다 — 이 모듈의 서비스 · 시험이 한 곳에서 읽는다
+export {
+  GOOGLE_PRODUCT, GOOGLE_SCOPE, GOOGLE_TOKEN_URL, googleAssertion, msNextUrl, msTokenUrl, realSeatFetch, seatEmailOf, seatReasonOf,
+  SeatConfigError, SeatHttpError, SeatNetworkError, SeatParseError,
+  type GoogleConn, type MicrosoftConn, type SeatConn, type SeatFailReason, type SeatFetch, type SeatProvider,
+} from '@/core/app/workspace/http'
 
 /** 수집 실패가 이 날수를 넘으면 외부 연동 줄을 주황으로(13-342 · 13-278 과 같다) */
 export const SEAT_FAIL_WARN_DAYS = 2
 /** 한 번의 수집에서 넘지 않는 쪽 수 — 응답이 다음 쪽을 끝없이 주어도 멈춘다 */
 const MAX_PAGES = 500
-
-export const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token'
-const GOOGLE_LICENSING = 'https://licensing.googleapis.com/apps/licensing/v1/product'
-export const GOOGLE_SCOPE = 'https://www.googleapis.com/auth/apps.licensing'
-/** Workspace 사용자 라이선스 제품(개발자 안내 "Products and SKUs") */
-export const GOOGLE_PRODUCT = 'Google-Apps'
-const GRAPH = 'https://graph.microsoft.com/v1.0'
-export const msTokenUrl = (tenant: string): string => `https://login.microsoftonline.com/${encodeURIComponent(tenant)}/oauth2/v2.0/token`
 /** Microsoft 권한 이름 — 저장 전 확인에서 권한이 없던 것을 외부 연동 줄 title 에 */
 export const MS_PERMISSIONS = { users: 'User.Read.All', skus: 'LicenseAssignment.Read.All' } as const
-
-/** 연결 정보 — 암호화해 저장하는 평문의 꼴 */
-export type GoogleConn = { provider: 'GOOGLE'; clientEmail: string; privateKey: string; privateKeyId: string; adminEmail: string; customerId: string }
-export type MicrosoftConn = { provider: 'MICROSOFT'; tenantId: string; clientId: string; clientSecret: string }
-export type SeatConn = GoogleConn | MicrosoftConn
-
-/**
- * 요청 한 번 — 시험이 응답을 흉내 낼 때 바꾼다. 메서드는 GET · POST 둘뿐이다(POST 는 토큰 끝점만 — 구조 시험).
- */
-export type SeatFetch = (req: { url: string; method: 'GET' | 'POST'; headers: Record<string, string>; body?: string }) => Promise<unknown>
-
-export class SeatHttpError extends Error {
-  constructor(readonly status: number) { super(`시트 수집 응답 ${status}`) }
-}
-export class SeatNetworkError extends Error { constructor() { super('시트 수집 대상에 닿지 못했다') } }
-export class SeatConfigError extends Error { constructor() { super('시트 수집 연결 정보가 비어 있거나 맞지 않는다') } }
-export class SeatParseError extends Error { constructor() { super('시트 수집 응답을 읽지 못했다') } }
-
-export const realSeatFetch: SeatFetch = async (req) => {
-  let res: Response
-  try {
-    // 리디렉션을 따르지 않는다 — 자격을 든 요청이 다른 곳으로 가지 않게
-    res = await fetch(req.url, { method: req.method, headers: req.headers, body: req.body, redirect: 'error', signal: AbortSignal.timeout(30_000) })
-  } catch {
-    // fetch 의 오류에는 주소가 섞일 수 있다 — 원인을 넘기지 않는다
-    throw new SeatNetworkError()
-  }
-  if (!res.ok) throw new SeatHttpError(res.status)
-  try {
-    return await res.json()
-  } catch {
-    throw new SeatParseError()
-  }
-}
-
-export function seatReasonOf(e: unknown): SeatFailReason {
-  if (e instanceof SeatConfigError) return 'CONFIG'
-  if (e instanceof SeatHttpError) return e.status === 401 || e.status === 403 ? 'AUTH' : 'HTTP'
-  if (e instanceof SeatParseError) return 'PARSE'
-  return 'NETWORK'
-}
-
-/** 이메일 꼴만 받는다 — 소문자로. 아니면 null */
-export function seatEmailOf(v: unknown): string | null {
-  if (typeof v !== 'string') return null
-  const s = v.trim().toLowerCase()
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s) && s.length <= 320 ? s : null
-}
 
 // ── 연결 정보 읽기 ────────────────────────────────────
 
@@ -113,47 +65,6 @@ export function parseSeatConn(provider: SeatProvider, raw: Record<string, unknow
 
 /** 화면 · 변경 이력에 보이는 끝 4자리 — Google 키 ID · Microsoft 클라이언트 ID */
 export const seatHintOf = (c: SeatConn): string => (c.provider === 'GOOGLE' ? c.privateKeyId : c.clientId).slice(-4)
-
-// ── 토큰 ─────────────────────────────────────────────
-
-const b64url = (v: string | Buffer): string => Buffer.from(v).toString('base64url')
-
-/** 서비스 계정 JWT(RS256, 도메인 전체 위임 `sub` = 대리 관리자, 1시간) — Google "Using OAuth 2.0 for Server to Server Applications" */
-export function googleAssertion(c: GoogleConn, now: Date): string {
-  const iat = Math.floor(now.getTime() / 1000)
-  const head = b64url(JSON.stringify({ alg: 'RS256', typ: 'JWT', kid: c.privateKeyId }))
-  const claims = b64url(JSON.stringify({ iss: c.clientEmail, sub: c.adminEmail, scope: GOOGLE_SCOPE, aud: GOOGLE_TOKEN_URL, iat, exp: iat + 3600 }))
-  let sig: string
-  try {
-    sig = createSign('RSA-SHA256').update(`${head}.${claims}`).sign(c.privateKey).toString('base64url')
-  } catch {
-    // 키가 깨졌다 — 키 내용은 넘기지 않는다
-    throw new SeatConfigError()
-  }
-  return [head, claims, sig].join('.')
-}
-
-function tokenOf(body: unknown): string {
-  const t = (body as { access_token?: unknown } | null)?.access_token
-  if (typeof t !== 'string' || t === '') throw new SeatParseError()
-  return t
-}
-
-async function googleToken(f: SeatFetch, c: GoogleConn, now: Date): Promise<string> {
-  const body = new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: googleAssertion(c, now) }).toString()
-  return tokenOf(await f({ url: GOOGLE_TOKEN_URL, method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body }))
-}
-
-async function msToken(f: SeatFetch, c: MicrosoftConn): Promise<string> {
-  const body = new URLSearchParams({
-    grant_type: 'client_credentials', client_id: c.clientId, client_secret: c.clientSecret, scope: 'https://graph.microsoft.com/.default',
-  }).toString()
-  return tokenOf(await f({ url: msTokenUrl(c.tenantId), method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body }))
-}
-
-/** 조회 한 번 — 이 파일에서 공급자 API 를 부르는 길은 이것 하나다(GET 만) */
-const apiGet = (f: SeatFetch, token: string, url: string): Promise<unknown> =>
-  f({ url, method: 'GET', headers: { authorization: `Bearer ${token}`, accept: 'application/json' } })
 
 // ── 받은 값 ───────────────────────────────────────────
 
@@ -232,13 +143,6 @@ export function parseMsUsers(body: unknown): { rows: SeatAssignment[]; next: str
   }
   const next = b['@odata.nextLink']
   return { rows, next: typeof next === 'string' && next !== '' ? next : null }
-}
-
-/** 다음 쪽 주소 — Graph 와 같은 출처만 따른다(토큰을 다른 곳으로 보내지 않는다) */
-export function msNextUrl(next: string): string {
-  const u = new URL(next)
-  if (u.origin !== new URL(GRAPH).origin) throw new SeatParseError()
-  return u.toString()
 }
 
 export async function fetchMicrosoft(f: SeatFetch, c: MicrosoftConn, opts: { top?: number; maxPages?: number; part?: 'skus' | 'users' } = {}): Promise<SeatSnapshot> {

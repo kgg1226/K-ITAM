@@ -17,11 +17,14 @@ import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { common } from '@/core/locales/ko'
 import { listOwnChanges, writeChangeLog, writeCollectChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
 import { actorNameLabeler } from '@/core/app/account/names'
-import { canSeal, open as openSecret, seal as sealSecret, SecretBoxError } from '@/core/infra/secret-box'
+import { canSeal, open as openSecret, seal as sealSecret } from '@/core/infra/secret-box'
 import { isFeatureOn } from '@/core/domain/features'
 import {
+  hasWorkspaceConn, listSealedWorkspaceConns, listWorkspaceConnMeta, openWorkspaceConn, removeWorkspaceConn, resealWorkspaceConn, saveWorkspaceConn,
+} from '@/core/app/workspace/connection'
+import {
   fetchSeats, overPlans, parseSeatConn, realSeatFetch, reconcileSeats, seatEmailOf, seatHintOf, seatReasonOf, verifySeatConn,
-  type SeatConn, type SeatFailReason, type SeatFetch, type SeatProvider, type SeatSnapshot,
+  type SeatFailReason, type SeatFetch, type SeatProvider, type SeatSnapshot,
 } from './seat-sync'
 import { notify, resolveNotices } from '@/core/app/notify'
 import {
@@ -3042,24 +3045,13 @@ function requireSeatAdmin(ctx: Ctx) {
 
 export const isSeatProvider = (v: unknown): v is SeatProvider => v === 'GOOGLE' || v === 'MICROSOFT'
 
-/** 저장한 연결 정보 → 평문. 열지 못하면(키 교체 · 다른 키) 로그 한 줄 뒤 null — 수집이 CONFIG 로 실패한다 */
-async function seatConnOf(provider: SeatProvider): Promise<SeatConn | null> {
-  const row = await prisma.seatSyncConnection.findUnique({ where: { provider }, select: { sealed: true } })
-  if (!row) return null
-  try {
-    const conn = JSON.parse(openSecret(row.sealed)) as SeatConn
-    return conn.provider === provider ? conn : null
-  } catch (e) {
-    log.warn({ provider, reason: e instanceof SecretBoxError ? e.reason : 'PARSE' }, '저장한 업무 도구 연결 정보를 열지 못했다')
-    return null
-  }
-}
+const seatConnOf = openWorkspaceConn
 
 /** 외부 연동 줄 하나(screens 외부 연동 "업무 도구 줄") — 최고 관리자 · 기능 켜짐일 때만 목록이 있다 */
 export async function listSeatConnections(ctx: Ctx, now = new Date()): Promise<SeatConnectionDto[]> {
   if (!isSuperadmin(ctx) || !isFeatureOn(ctx.features, SEAT_FEATURE)) return []
   const [conns, runs] = await Promise.all([
-    prisma.seatSyncConnection.findMany({ select: { provider: true, hint: true, savedAt: true, savedBy: true, missing: true } }),
+    listWorkspaceConnMeta(),
     Promise.all(SEAT_PROVIDERS.map(async (p) => {
       const [last, lastOk] = await Promise.all([
         prisma.seatSyncRun.findFirst({ where: { provider: p }, orderBy: { startedAt: 'desc' } }),
@@ -3103,12 +3095,7 @@ export async function upsertSeatConnection(
   const hint = seatHintOf(parsed.conn)
 
   await prisma.$transaction(async (tx) => {
-    const before = await tx.seatSyncConnection.findUnique({ where: { provider }, select: { hint: true } })
-    await tx.seatSyncConnection.upsert({
-      where: { provider },
-      create: { provider, sealed, hint, savedAt: now, savedBy: ctx.userId, missing: r.missing },
-      update: { sealed, hint, savedAt: now, savedBy: ctx.userId, missing: r.missing },
-    })
+    const before = await saveWorkspaceConn(tx, { provider, sealed, hint, savedAt: now, savedBy: ctx.userId, missing: r.missing })
     await writeChangeLog(tx, ctx, {
       entity: 'app_setting', entityId: `seatSync.${provider}`, type: 'SETTING_UPDATE', label: `${SEAT_LABEL[provider]} 연결 정보`,
       action: before ? 'UPDATE' : 'CREATE',
@@ -3126,9 +3113,8 @@ export async function deleteSeatConnection(ctx: Ctx, input: { provider: unknown;
   const provider = input.provider
   const reason = seatReasonText(input.reason)
   await prisma.$transaction(async (tx) => {
-    const before = await tx.seatSyncConnection.findUnique({ where: { provider }, select: { hint: true } })
+    const before = await removeWorkspaceConn(tx, provider)
     if (!before) throw new NotFound()
-    await tx.seatSyncConnection.delete({ where: { provider } })
     await tx.seatSyncUnmatched.deleteMany({ where: { provider } })
     await writeChangeLog(tx, ctx, {
       entity: 'app_setting', entityId: `seatSync.${provider}`, type: 'SETTING_UPDATE', label: `${SEAT_LABEL[provider]} 연결 정보`, action: 'DELETE',
@@ -3139,11 +3125,11 @@ export async function deleteSeatConnection(ctx: Ctx, input: { provider: unknown;
 
 /** 암호화 키를 바꾼 뒤 다시 잠근다(`npm run secret:reseal`). 값은 찍지 않고 건수만 */
 export async function updateSeatConnectionSeals(): Promise<{ resealed: number }> {
-  const rows = await prisma.seatSyncConnection.findMany({ select: { provider: true, sealed: true } })
+  const rows = await listSealedWorkspaceConns()
   let resealed = 0
   for (const r of rows) {
     await prisma.$transaction(async (tx) => {
-      await tx.seatSyncConnection.update({ where: { provider: r.provider }, data: { sealed: sealSecret(openSecret(r.sealed)) } })
+      await resealWorkspaceConn(tx, r.provider, sealSecret(openSecret(r.sealed)))
       await writeSystemChangeLog(tx, {
         entity: 'app_setting', entityId: `seatSync.${r.provider}`, type: 'SETTING_UPDATE', label: `${SEAT_LABEL[r.provider]} 연결 정보`,
         action: 'UPDATE', before: null, after: { resealed: true },
@@ -3179,8 +3165,7 @@ export type SeatRunResult = { ok: boolean; failReason?: SeatFailReason } & Parti
 async function seatSyncOne(
   provider: SeatProvider, f: SeatFetch, alert: (text: string) => Promise<void>, now: Date,
 ): Promise<SeatRunResult | null> {
-  const exists = await prisma.seatSyncConnection.count({ where: { provider } })
-  if (exists === 0) return null
+  if (!(await hasWorkspaceConn(provider))) return null
   const fail = async (reason: SeatFailReason): Promise<SeatRunResult> => {
     await prisma.$transaction(async (tx) => {
       await tx.seatSyncRun.create({ data: { provider, startedAt: now, finishedAt: new Date(), ok: false, failReason: reason } })
@@ -3402,7 +3387,7 @@ export async function assignSeatEmail(ctx: Ctx, input: { email: unknown; personI
 export async function listSeatSkuChoices(ctx: Ctx, planId: string | null): Promise<SeatSkuChoiceDto | null> {
   requireRead(ctx)
   if (!isFeatureOn(ctx.features, SEAT_FEATURE)) return null
-  if ((await prisma.seatSyncConnection.count()) === 0) return null
+  if (!(await hasWorkspaceConn())) return null
   const skus = await prisma.seatSyncSku.findMany({
     select: { provider: true, skuKey: true, name: true, assigned: true, planId: true, plan: { select: { name: true, software: { select: { name: true } } } } },
     orderBy: [{ provider: 'asc' }, { name: 'asc' }],

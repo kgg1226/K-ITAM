@@ -95,12 +95,16 @@ const TABLE_OWNER: Record<string, string> = {
   // 보안 교육 · 서약 자동 수집 실행 기록 · 원장에 없는 이메일(리뷰 R-244)
   trainingSyncRun: 'directory',
   // 업무 도구 시트 자동 반영(리뷰 R-293) — 계정 원장 쪽
-  seatSyncConnection: 'account',
   seatSyncRun: 'account',
   seatSyncSku: 'account',
   seatSyncEmailLink: 'account',
   seatSyncUnmatched: 'account',
   trainingSyncUnknown: 'directory',
+  // 임직원 자동 반영(리뷰 R-300) — 보인 시각 · 대상 아님 · 확인 필요 · 실행 기록
+  peopleSyncSeen: 'directory',
+  peopleSyncExcluded: 'directory',
+  peopleSyncCheck: 'directory',
+  peopleSyncRun: 'directory',
   // 근무지(리뷰 R-195) — 사람 머리의 칸이 고르는 목록
   workLocation: 'directory',
   installLocation: 'lifecycle',
@@ -178,6 +182,7 @@ const CORE_TABLE: Record<string, string> = {
   notificationMute: '끈 알림. 본인이 core/app/settings 의 받을 알림 창구로 끄고, notify() 가 받는 사람을 고를 때 읽는다(03-flows 17)',
   userPref: '개인 설정(닫아 둔 화면 안내). 본인이 core/app/settings 의 창구로만 고친다',
   changeLog: '변경 이력. core/app/record/change-log 의 writeChangeLog() 로만 쓴다',
+  seatSyncConnection: '업무 도구 연결 정보(02-data-model, 13-349 · 13-357 ④ · 리뷰 R-300). 업무 도구 시트 자동 반영(account)과 임직원 자동 반영(directory)이 함께 읽어 core/app/workspace/connection 창구로만 쓴다',
   releaseCheck: '공개 버전 목록 확인 상태(02-data-model, 13-315 · 리뷰 R-267). 매일 작업 release-check 가 core/app/release 로만 쓰고, 관리자 설정 머리 · 오늘 할 일이 같은 창구로 읽는다',
   osUpdateRecord: '서버 OS 업데이트 적용 기록(02-data-model, 13-312 · 리뷰 R-264). 서버 명령 os:record 가 core/app/record/os-update 로만 쓰고, 정기 점검 줄이 같은 창구로 읽는다',
   deployRecord: '운영 배포 기록(02-data-model, 13-304 · 리뷰 R-258). 서버 명령 deploy:record 가 core/app/record/deploy-record 로만 쓰고, 월간 내보내기가 같은 창구로 읽는다',

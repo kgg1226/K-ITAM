@@ -31,7 +31,7 @@ const TX_IDIOMS = ['$transaction(', 'unitOfWork.run(']
  *
  * `os_eol` 은 여기 없다. 수집기(core/app/eol)만 쓰고 service 는 쓰지 않으므로 이 가드의 범위 밖이다.
  */
-const LOG_EXEMPT_TABLES = ['costAccrual', 'eolReview', 'auditItem', 'planSeatMonth', 'cpiRate', 'trainingSyncRun', 'trainingSyncUnknown', 'seatSyncRun', 'seatSyncUnmatched', 'violationCase']
+const LOG_EXEMPT_TABLES = ['costAccrual', 'eolReview', 'auditItem', 'planSeatMonth', 'cpiRate', 'trainingSyncRun', 'trainingSyncUnknown', 'seatSyncRun', 'seatSyncUnmatched', 'peopleSyncRun', 'peopleSyncSeen', 'peopleSyncCheck', 'violationCase']
 
 /**
  * 이력이 change_log 가 아니라 **asset_event** 인 자산 곁의 표(02-data-model). 쓰면 같은 함수 안에서 `event.append(` 로 남겨야 한다 —

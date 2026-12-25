@@ -3,6 +3,7 @@
 // 바꿀 때마다 변경 사유와 함께 `SETTING_UPDATE` 한 줄(이전 → 이후)을 같은 트랜잭션에 남긴다. 데이터는 지우지 않는다.
 
 import { prisma } from '@/core/infra/db'
+import type { Prisma } from '@prisma/client'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { isSuperadmin } from '@/core/domain/auth/policy'
 import { Invalid, NotFound } from '@/core/domain/errors'
@@ -35,13 +36,15 @@ export type FeatureRowDto = {
   usedBy: FeatureId[]
   /** 끌 때 확인 창의 숫자 */
   footprint: FeatureFootprint
+  /** 켤 때 등록 예정 목록 확인 창을 먼저 연다 — "임직원 자동 반영" 을 처음 켤 때만(03-flows 14-3 · 리뷰 R-300) */
+  firstConfirm?: true
 }
 export type FeaturesDto = { groups: { group: FeatureGroup; rows: FeatureRowDto[] }[] }
 
 /** 기능 탭 — 최고 관리자만. 아니면 404. 묶음 셋은 기능이 없어도 이름을 그린다(screens 관리자 설정 "기능", 리뷰 343) */
 export async function listFeatures(ctx: Ctx): Promise<FeaturesDto> {
   if (!isSuperadmin(ctx)) throw new NotFound()
-  const on = await featuresNow()
+  const [on, confirmed] = await Promise.all([featuresNow(), peopleSyncConfirmedAt()])
   const groups = FEATURE_GROUPS.map((group) => ({
     group,
     rows: FEATURES.filter((f) => f.group === group).map((f): FeatureRowDto => {
@@ -52,6 +55,7 @@ export async function listFeatures(ctx: Ctx): Promise<FeaturesDto> {
         locked: !isToggleable(f.id) ? 'basic' : usedBy.length > 0 ? 'used' : null,
         usedBy,
         footprint: featureFootprint(f.id),
+        ...(f.id === PEOPLE_SYNC && !on.has(f.id) && !confirmed ? { firstConfirm: true as const } : {}),
       }
     }),
   }))
@@ -79,12 +83,31 @@ export async function featureOnSince(ids: readonly FeatureId[]): Promise<Map<Fea
   return out
 }
 
+/** "임직원 자동 반영" — 처음 켤 때만 등록 예정 목록을 확인한다(03-flows 14-3 · 13-357 ③ · 리뷰 R-300) */
+const PEOPLE_SYNC: FeatureId = 'people-sync'
+
+/** 등록 예정 목록을 확인한 시각 — 없으면 아직 처음 켜지 않았다. 권한 판정 없이 읽는 창구(예약 작업 · 기능 탭) */
+export async function peopleSyncConfirmedAt(): Promise<Date | null> {
+  const row = await prisma.appSetting.findUnique({ where: { id: 1 }, select: { peopleSyncConfirmedAt: true } })
+  return row?.peopleSyncConfirmedAt ?? null
+}
+
 /**
  * 기능 하나를 켜거나 끈다. 최고 관리자가 아니면 404, 모르는 기능 · 기본 기능 끄기 · 다른 켜진 기능이 쓰는 기능 끄기 · 사유 없음은 400.
- * 이미 그 상태면 아무것도 남기지 않는다.
+ * 이미 그 상태면 아무것도 남기지 않는다. "임직원 자동 반영" 을 처음 켜는 것은 등록 예정 확인 창(directory)만 한다 — 여기서는 400.
  */
 export async function saveFeature(
   ctx: Ctx, input: { id: unknown; on: unknown; reason: string },
+): Promise<{ changed: number }> {
+  return prisma.$transaction((tx) => saveFeatureTx(tx, ctx, input))
+}
+
+/**
+ * `saveFeature` 의 트랜잭션 안 몸통. `confirmPeopleSync` 는 "임직원 자동 반영" 의 확인 창(directory `confirmPeopleSync`)만 넘긴다 —
+ * 확인 시각을 같은 트랜잭션에 적는다(같은 트랜잭션에서 처음 등록까지 한다, 절대 규칙 6).
+ */
+export async function saveFeatureTx(
+  tx: Prisma.TransactionClient, ctx: Ctx, input: { id: unknown; on: unknown; reason: string }, opts: { confirmPeopleSync?: Date } = {},
 ): Promise<{ changed: number }> {
   if (!isSuperadmin(ctx)) throw new NotFound()
   if (!isFeatureId(input.id) || typeof input.on !== 'boolean') throw new Invalid(W.unknown)
@@ -94,17 +117,19 @@ export async function saveFeature(
   const reason = input.reason.trim()
   if (!reason) throw new Invalid(W.reasonMissing)
   if (reason.length > REASON_MAX) throw new Invalid(W.reasonTooLong(REASON_MAX))
-  return prisma.$transaction(async (tx) => {
-    const row = await tx.appSetting.upsert({ where: { id: 1 }, create: {}, update: {}, select: { featuresOn: true } })
-    const before = parseFeaturesOn(row.featuresOn)
-    if (before.has(id) === want) return { changed: 0 }
-    const r = nextFeaturesOn(before, id, want)
-    if (!r.ok) throw new Invalid(r.why === 'basic' ? W.basic : W.used)
-    await tx.appSetting.update({ where: { id: 1 }, data: { featuresOn: r.next } })
-    await writeChangeLog(tx, ctx, {
-      entity: 'app_setting', entityId: ENTITY_ID, type: 'SETTING_UPDATE', label: W.label, action: 'UPDATE',
-      before: { featuresOn: [...before] }, after: { featuresOn: r.next, reason },
-    })
-    return { changed: 1 }
+  const row = await tx.appSetting.upsert({ where: { id: 1 }, create: {}, update: {}, select: { featuresOn: true, peopleSyncConfirmedAt: true } })
+  const before = parseFeaturesOn(row.featuresOn)
+  if (before.has(id) === want) return { changed: 0 }
+  if (id === PEOPLE_SYNC && want && !row.peopleSyncConfirmedAt && !opts.confirmPeopleSync) throw new Invalid(W.firstConfirm)
+  const r = nextFeaturesOn(before, id, want)
+  if (!r.ok) throw new Invalid(r.why === 'basic' ? W.basic : W.used)
+  await tx.appSetting.update({
+    where: { id: 1 },
+    data: { featuresOn: r.next, ...(opts.confirmPeopleSync && id === PEOPLE_SYNC ? { peopleSyncConfirmedAt: opts.confirmPeopleSync } : {}) },
   })
+  await writeChangeLog(tx, ctx, {
+    entity: 'app_setting', entityId: ENTITY_ID, type: 'SETTING_UPDATE', label: W.label, action: 'UPDATE',
+    before: { featuresOn: [...before] }, after: { featuresOn: r.next, reason },
+  })
+  return { changed: 1 }
 }
