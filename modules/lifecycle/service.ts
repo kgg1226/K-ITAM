@@ -35,7 +35,9 @@ import {
 } from '@/modules/classification/reads'
 import {
   actorLabelerFor, getAssignTarget, getInheritedJobName, listAssignablePeople, listOrgOptions, listPeopleByIds, listOrgSubtreeIds, listPersonJobs, listPersonNames, sameNameSubs, listKeyRolePersonIdsTx, listPersonBriefsTx,
+  listPeopleToPick,
 } from '@/modules/directory/reads'
+import type { PersonPickListDto } from '@/modules/directory/reads'
 import type {
   InstallLocationCounts, InstallLocationListDto, AssetDetailDto, AssetEventDto, PublicMarkDto, PublicTagDto, RecoveryDto, RecoveryTestDto, AssetLifeDto, AssetPageDto, AssetRowDto, ClassAssetsDto, DisposedPageDto, AttachmentDto, DashboardDto, HardwareCountDto, IncidentStatus, LeaveAssetDto, ManagerCandidateDto, OpStatus, PersonAssetDto,
 } from './dto'
@@ -1734,6 +1736,15 @@ export async function listAssetManagerCandidates(ctx: Ctx): Promise<ManagerCandi
  * 관리 책임자 지정 — **이관 대기 칸에 넣는다.** 받는 사람이 "이관 확인" 을 누르기 전까지 지금 관리 책임자가 그대로 맡는다.
  * `permission_change(MANAGER · 요청)` 를 같은 트랜잭션에 남기고, 커밋 뒤 받는 사람에게 `MANAGER_TRANSFER` 를 보낸다.
  */
+/**
+ * 그 자산의 배정 창 받는 사람 후보(13-364). 범위 · 검색은 임직원 후보와 같고(13-362), 서약 기록 유무는 그 자산을 배정할 수
+ * 있는 사람(`asset` 수정 또는 그 자산의 관리 책임자, 07-permissions 99행)에게만 싣는다. 배정할 수 없는 자산이면 404(절대 규칙 7).
+ */
+export async function listAssignPeopleToPick(ctx: Ctx, assetId: string, q: string | null): Promise<PersonPickListDto> {
+  await requireWriteOf(ctx, assetId)
+  return listPeopleToPick(ctx, 'assignable', q, { pledgeHint: true })
+}
+
 export async function assignAssetManager(ctx: Ctx, input: { assetId: string; personId: string; reason: string }): Promise<void> {
   requireAssignManager(ctx)
   const reason = managerReasonOf(input.reason)

@@ -1940,10 +1940,14 @@ function toPick(p: Prisma.PersonGetPayload<{ select: typeof PICK_SELECT }>, pled
  * 검색형 사람 선택의 후보(13-362 ⑤). 임직원 목록과 같은 조회 권한이다. 이름 또는 조직 이름의 앞부분 · 중간 글자로 찾고 최대 20명.
  * 검색어가 없으면 대상이 20명 이하일 때만 전원(`all`), 넘으면 빈 목록 — 입력 전에는 검색 입력만 보인다.
  * 순서는 상태(재직 → 휴직 → 퇴사) → 이름 → id.
+ * 서약 기록 유무는 `canSeePledgeHint` 이거나, 부르는 쪽이 그 자산을 배정할 수 있다고 확인해 `pledgeHint` 를 켰을 때만 싣는다.
  */
-export async function listPeopleToPick(ctx: Ctx, scope: PickScope, q: string | null): Promise<PersonPickListDto> {
+export async function listPeopleToPick(
+  ctx: Ctx, scope: PickScope, q: string | null, opts: { pledgeHint?: boolean } = {},
+): Promise<PersonPickListDto> {
   requireRead(ctx)
-  const hint = canSeePledgeHint(ctx)
+  // `pledgeHint` 는 위 층이 그 자산의 배정 권한(관리 책임자)을 확인한 뒤에만 켠다(13-364 ②)
+  const hint = canSeePledgeHint(ctx) || opts.pledgeHint === true
   const base = pickWhere(scope)
   const term = q?.trim() ?? ''
   if (!term) {
