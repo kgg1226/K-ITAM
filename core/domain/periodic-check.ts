@@ -11,7 +11,7 @@ export const CHECK_TASKS = [
   'REMOVABLE_MEDIA_REVIEW', 'CARRY_REVIEW', 'ACCOUNT_REVIEW', 'OPS_ACCESS_REVIEW', 'TRAINING_REVIEW',
   'SOFTWARE_REVIEW', 'KEY_ROLE_REVIEW', 'DR_TEST', 'PUBLIC_SERVER_REVIEW', 'SECURITY_SYSTEM_REVIEW',
   'INSTALL_LOCATION_REVIEW', 'PROTECTIVE_EQUIPMENT_REVIEW', 'SEGREGATION_REVIEW', 'WIRELESS_REVIEW', 'WORKPLACE_REVIEW', 'INTERNET_CONTROL_REVIEW',
-  'VENDOR_SECURITY_REVIEW', 'SITE_WORK_REVIEW', 'VIOLATION_REVIEW',
+  'VENDOR_SECURITY_REVIEW', 'SITE_WORK_REVIEW', 'VIOLATION_REVIEW', 'INCIDENT_DRILL_REVIEW',
 ] as const
 export type CheckTask = (typeof CHECK_TASKS)[number]
 
@@ -49,6 +49,8 @@ export const CHECK_FEATURE: Readonly<Partial<Record<CheckTask, FeatureId>>> = {
   SITE_WORK_REVIEW: 'site-work',
   // 보안 위반 조치 검토(13-325 ② · 리뷰 R-277) — 보안과 심사 묶음. 대상 없음 판정 없음(0건도 증적)
   VIOLATION_REVIEW: 'violation-action',
+  // 사고 대응 모의훈련(13-343 ④ · 리뷰 R-289) — 보안과 심사 묶음. 대상 없음 판정 없음(0건도 증적)
+  INCIDENT_DRILL_REVIEW: 'incident-drill',
 }
 
 /** `periodic_check` 에 남는 업무 — 로그 점검을 뺀 나머지 */
@@ -119,6 +121,8 @@ export const CHECK_CYCLE_OF: Readonly<Record<FixedCycleTask, CheckCycle>> = {
   SITE_WORK_REVIEW: 'QUARTERLY',
   // 보안 위반 조치 검토(13-325 ② · 리뷰 R-277) — 반기
   VIOLATION_REVIEW: 'HALF',
+  // 사고 대응 모의훈련(13-343 ④ · 리뷰 R-289) — 연 1회
+  INCIDENT_DRILL_REVIEW: 'YEARLY',
 }
 
 /**
@@ -310,4 +314,17 @@ export function itemsOutcome(items: readonly CheckItemResult[]): { result: Check
     if (why) return { bad: it.assetId, why }
   }
   return { result: items.some((it) => it.result === 'ISSUE') ? 'ISSUE' : 'OK' }
+}
+
+/** 사고 대응 모의훈련의 걸린 시간(03-flows 26 "사고 대응 모의훈련 줄" · 리뷰 R-289) — 신고부터 판정까지 분, 내림 */
+export function elapsedMinutes(from: Date, to: Date): number {
+  return Math.max(0, Math.floor((to.getTime() - from.getTime()) / 60000))
+}
+
+/** 걸린 시간 글 — "3시간 20분" · "45분" · "2시간", 1분 미만은 "1분 미만"(03-flows 26) */
+export function elapsedText(minutes: number): string {
+  if (minutes < 1) return '1분 미만'
+  const h = Math.floor(minutes / 60); const m = minutes % 60
+  if (h === 0) return `${m}분`
+  return m === 0 ? `${h}시간` : `${h}시간 ${m}분`
 }

@@ -8,11 +8,13 @@ import { showDate } from '@/core/ui/date'
 import { PageHead } from '@/core/ui/page-head'
 import { PersonSub } from '@/core/ui/person-sub'
 import { FilterBar } from '@/core/ui/filter-bar'
-import { listIncidents } from '../service'
-import type { IncidentRowDto } from '../dto'
+import { listIncidents, listOpenDrills } from '../service'
+import { canStartDrill } from '../rules'
+import type { DrillRowDto, IncidentRowDto } from '../dto'
 import { INCIDENT_KINDS, kindFilterOf } from '../rules'
 import { ko } from '../locales/ko'
 import { JudgeForm } from './judge-form'
+import { DrillJudge } from './drill-judge'
 import { assetHref, personHref } from '@/core/ui/links'
 
 /**
@@ -27,6 +29,16 @@ export default async function IncidentsPage(props: {
   const { locale } = await props.params
   const kind = kindFilterOf((await props.searchParams).kind)
   const { awaiting, lost, recent, year } = await orNotFound(listIncidents(ctx, { kind }))
+  // 훈련 행(13-343 · 리뷰 R-289) — 실제 사고와 섞여 같은 꼴, 기능이 꺼지면 빈 목록. 올해 건수 줄 · 최근 처리에는 없다
+  const drills = await listOpenDrills(ctx, { kind })
+  const drillStart = canStartDrill(ctx)
+  type Row = { at: string; real?: IncidentRowDto; drill?: DrillRowDto }
+  // 신고 시각이 최근인 것이 위 — 실사 승격처럼 시각이 없는 실제 사고는 원래 순서대로 맨 뒤
+  const rows: Row[] = [
+    ...drills.map((d) => ({ at: d.reportedAt, drill: d })),
+    ...awaiting.map((r) => ({ at: r.reportedAt ?? '', real: r })),
+  ]
+  if (drills.length > 0) rows.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0))
   // 목록은 loss 조회, 판정 · 되찾음 단추는 loss 수정(05-questions U3-9)
   const judge = canJudgeLoss(ctx)
 
@@ -39,7 +51,11 @@ export default async function IncidentsPage(props: {
   return (
     <section className="incidents">
       <Tabs items={tabsOf(ctx, '/incidents')} current="/incidents" locale={locale} />
-      <PageHead title={ko.lossTitle} />
+      {/* 보조 버튼 "훈련 신고"(03-flows 8 ②) — 기능이 켜졌고 신고 목록을 볼 때만 */}
+      <PageHead
+        title={ko.lossTitle}
+        primary={drillStart ? <Link className="btn" href={`/${locale}/incidents/report?drill=1`}>{ko.drill.start}</Link> : undefined}
+      />
       {/* 값 줄 — 올해 종류별 신고 건수, 0 인 종류는 뺀다(screens "보안 사고"). 설명은 title 로 */}
       <p className="incidents__year" title={ko.yearTitle}>
         {[ko.yearLine(year.year), ...(year.counts.length === 0 ? [ko.yearNone] : year.counts.map((c) => `${ko.incidentKind[c.kind]} ${c.n}`))].join(' · ')}
@@ -55,15 +71,30 @@ export default async function IncidentsPage(props: {
         </div>
       </FilterBar>
 
-      <h2 className="incidents__sub" id="awaiting">{ko.lossAwaiting} <span className="count">{awaiting.length}</span></h2>
-      {awaiting.length === 0 ? <p className="empty">{ko.lossAwaitingEmpty}</p> : (
+      <h2 className="incidents__sub" id="awaiting">{ko.lossAwaiting} <span className="count">{rows.length}</span></h2>
+      {rows.length === 0 ? <p className="empty">{ko.lossAwaitingEmpty}</p> : (
         <div className="table-scroll">
           <table className="incidents__table">
             <thead>
               <tr><th>{ko.lossColKind}</th><th>{ko.lossColAsset}</th><th>{ko.colStatus}</th><th>{ko.lossColCause}</th><th>{ko.lossColActions}</th></tr>
             </thead>
             <tbody>
-              {awaiting.map((r) => (
+              {rows.map(({ real: r, drill: d }) => d ? (
+                <tr key={`drill-${d.id}`} data-drill={d.id}>
+                  <td>{kindTag(d.kind)} <span className="tag">{ko.drill.tag}</span></td>
+                  <td>
+                    {d.asset ? (
+                      <>
+                        <Link href={assetHref(locale, d.asset.id)} className="mono">{d.asset.assetNo}</Link>
+                        <span className="incidents__name">{d.asset.name}</span>
+                      </>
+                    ) : '—'}
+                  </td>
+                  <td><span className="chip chip--suspect_lost">{ko.incidentAwaiting}</span></td>
+                  <td>{d.reportNote}<span className="form-help"> {showDate(d.reportedAt)}</span></td>
+                  <td><DrillJudge id={d.id} version={d.version} kind={d.kind} judge={judge} /></td>
+                </tr>
+              ) : r && (
                 <tr key={r.assetId}>
                   <td>{kindTag(r.kind)}</td>
                   <td>

@@ -73,6 +73,8 @@ export type PeriodicCheckRowDto = {
   siteWorkTable: CheckCounts['SITE_WORK_REVIEW'] | null
   /** 보안 위반 조치 검토(03-flows 26 · 13-325 · R-277) 미완료 줄만 — 완료 창 자동 줄 · 종류별 표. 줄의 반기로, 완료 때 남길 건수와 같은 함수로 미리 센다 */
   violationTable: CheckCounts['VIOLATION_REVIEW'] | null
+  /** 사고 대응 모의훈련(03-flows 26 · 13-343 ④ · R-289) 미완료 줄만 — 완료 창 표 · 0건 줄. 줄의 해로, 완료 때 남길 건수와 같은 함수로 미리 센다 */
+  drillTable: CheckCounts['INCIDENT_DRILL_REVIEW'] | null
   /**
    * 직무 분리 보완 검토 줄(13-318 · 리뷰 R-270)의 미완료 줄만 — 완료 창의 값 줄 · 표 · 검토자 선택 칸. 다른 업무 · 완료 줄은 null.
    * `actors` 는 처리자 열의 이름(최고 관리자가 둘 이상일 때만 그린다), `reviewer` 는 미리 선택할 사람(이름 · 소속 · 상태 — 후보는 화면이 검색형 칸으로 찾는다, 13-362), `me` 는 고를 수 없는 본인(person.id)
@@ -204,6 +206,23 @@ function countsOf(task: CheckTask, v: unknown): CheckCounts[CountedCheck] | null
       violations[k] = { detected: c.detected, acted: c.acted }
     }
     return { violations }
+  }
+  if (task === 'INCIDENT_DRILL_REVIEW') {
+    const [drills, judged, minutes] = [n('drills'), n('judged'), n('minutes')]
+    if (drills === null || judged === null || minutes === null || !Array.isArray(o.rows)) return null
+    const kinds = ['LOSS', 'MALWARE', 'LEAK', 'CARRY', 'OTHER'] as const
+    const rows: CheckCounts['INCIDENT_DRILL_REVIEW']['rows'] = []
+    const num = (v: unknown) => (typeof v === 'number' ? v : null)
+    for (const r of o.rows as unknown[]) {
+      const x = (typeof r === 'object' && r !== null ? r : {}) as Record<string, unknown>
+      const kind = kinds.find((k) => k === x.kind)
+      if (!kind || typeof x.reportedAt !== 'string') return null
+      rows.push({
+        kind, reportedAt: x.reportedAt, judgedAt: typeof x.judgedAt === 'string' ? x.judgedAt : null,
+        checksDone: num(x.checksDone), checksTotal: num(x.checksTotal),
+      })
+    }
+    return { drills, judged, minutes, rows }
   }
   if (task === 'SITE_WORK_REVIEW') {
     const works = n('works'); const vendor = n('vendor')
@@ -383,6 +402,7 @@ export async function listPeriodicChecks(ctx: Ctx, now: Date = new Date()): Prom
       vendorTable: task === 'VENDOR_SECURITY_REVIEW' && !hit ? vendorTable : null,
       siteWorkTable: null,
       violationTable: null,
+      drillTable: null,
       segregation: null,
     }]
   })
@@ -396,6 +416,10 @@ export async function listPeriodicChecks(ctx: Ctx, now: Date = new Date()): Prom
     // 보안 위반 조치 검토(13-325 ②) — 미완료 줄만 그 반기를 센다
     if (r.task === 'VIOLATION_REVIEW' && !r.done) {
       r.violationTable = countsOf('VIOLATION_REVIEW', await runCheckCounts('VIOLATION_REVIEW', prisma as unknown as Prisma.TransactionClient, r.period)) as CheckCounts['VIOLATION_REVIEW'] | null
+    }
+    // 사고 대응 모의훈련(13-343 ④) — 미완료 줄만 그 해를 센다
+    if (r.task === 'INCIDENT_DRILL_REVIEW' && !r.done) {
+      r.drillTable = countsOf('INCIDENT_DRILL_REVIEW', await runCheckCounts('INCIDENT_DRILL_REVIEW', prisma as unknown as Prisma.TransactionClient, r.period)) as CheckCounts['INCIDENT_DRILL_REVIEW'] | null
     }
   }
   return { rows, noTarget }
@@ -434,7 +458,7 @@ export async function createPeriodicCheck(
   const outcome = itemized ? itemsOutcome(input.items ?? []) : null
   if (outcome && 'bad' in outcome) throw new Invalid(outcome.why === 'required' ? common.reviewMemoRequired : common.reviewMemoTooLong)
   const forced = outcome && 'result' in outcome && outcome.result === 'ISSUE'
-  const result: CheckResult = forced ? 'ISSUE' : input.result
+  let result: CheckResult = forced ? 'ISSUE' : input.result
   const bad = checkMemoError(forced ? 'OK' : input.result, input.memo)
   if (bad === 'required') throw new Invalid(common.reviewMemoRequired)
   if (bad === 'tooLong') throw new Invalid(common.reviewMemoTooLong)
@@ -463,6 +487,11 @@ export async function createPeriodicCheck(
         reviewer = { id: pick.id, name: pick.name }
       }
       const counts = segregation ? await segregationCountsIn(tx, target.period) : await runCheckCounts(task, tx, target.period)
+      // 사고 대응 모의훈련(03-flows 26 · 13-343 ④) — 그 해 훈련이 0건이면 결과는 이상 있음으로 정하고 메모(개선 사항)는 필수. 화면도 잠그지만 서버가 정한다
+      if (task === 'INCIDENT_DRILL_REVIEW' && (counts as { drills?: number } | null)?.drills === 0) {
+        if (memo === null) throw new Invalid(common.reviewMemoRequired)
+        result = 'ISSUE'
+      }
       // 대상 자산 줄을 같은 트랜잭션에서 다시 읽어 화면이 보낸 줄과 맞춘다 — 더해지거나 빠졌으면 거절(03-flows 26 "보안시스템 정책 검토 줄")
       const want = itemized ? await checkItemsOf(task, tx, today) : null
       // 주기가 돌아온 설비가 0대면 기록할 것이 없다(13-317 ③ — 화면에도 버튼이 없다)

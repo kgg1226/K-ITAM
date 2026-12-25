@@ -76,6 +76,7 @@ model Asset {
   recoveryTests    RecoveryTest[]
   siteWorks        SiteWork[]
   violationCases   ViolationCase[]
+  incidentDrills   IncidentDrill[]
   publicCandidates PublicCandidate[]
   attachments      Attachment[]
   // 계약 대상. 자산을 지울 때 계약이 걸려 있으면 DB 가 막는다.
@@ -521,6 +522,38 @@ model ViolationCase {
   @@index([detectedOn])
   @@index([resolvedAt])
   @@map("violation_case")
+}
+
+/// 사고 대응 모의훈련(02-data-model, 03-decisions 13-343 · 리뷰 R-289). loss 의 표 — 자산 칸 · 자산 이력은 건드리지 않는다
+model IncidentDrill {
+  id          String               @id @default(uuid()) @db.Uuid
+  kind        IncidentKind
+  /// 골라 둔 자산 — 비워도 된다. 자산을 지우면 비운다
+  assetId     String?              @map("asset_id") @db.Uuid
+  /// 신고 사유 200자
+  reportNote  String               @map("report_note")
+  reportedBy  String               @map("reported_by")
+  reportedAt  DateTime             @default(now()) @map("reported_at")
+  /// 비면 판정 대기
+  result      IncidentDrillResult?
+  judgeNote   String?              @map("judge_note")
+  judgedBy    String?              @map("judged_by")
+  judgedAt    DateTime?            @map("judged_at")
+  /// 판정 때 체크한 확인 항목 수 · 그때 항목 수
+  checksDone  Int?                 @map("checks_done")
+  checksTotal Int?                 @map("checks_total")
+  version     Int                  @default(0)
+
+  asset Asset? @relation(fields: [assetId], references: [id], onDelete: SetNull)
+
+  @@index([reportedAt])
+  @@map("incident_drill")
+}
+
+/// 훈련 판정(06-glossary "상태값")
+enum IncidentDrillResult {
+  CONFIRMED
+  DISMISSED
 }
 
 enum ViolationKind {

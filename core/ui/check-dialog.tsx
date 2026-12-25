@@ -32,7 +32,7 @@ type ItemState = { result: CheckResult; memo: string }
  */
 export type AutoPeople = { caption: string; head: [string, string, string]; rows: { key: string; name: string; href: string; org: string; reason: string }[] }
 
-export function CheckRecord({ label, buttonClass, title, today, me, url, body, resultWords, autoWords, autoLine, autoText, fileLink, autoTable, itemTable, reviewer }: {
+export function CheckRecord({ label, buttonClass, title, today, me, url, body, resultWords, autoWords, autoLine, autoText, fileLink, autoTable, itemTable, reviewer, lockIssue, memoLabel }: {
   /** 창을 여는 버튼의 글 */
   label: string
   buttonClass: string
@@ -72,6 +72,13 @@ export function CheckRecord({ label, buttonClass, title, today, me, url, body, r
    * `me` 는 기록하는 본인이라 고를 수 없다(사유는 title). `value` 는 미리 선택할 사람. 저장 때 `reviewerId` 로 보낸다
    */
   reviewer?: { source: string; value: PickPerson | null; me: string | null }
+  /**
+   * 결과를 이상 있음으로 잠그고 메모를 필수로 — 사고 대응 모의훈련(03-flows 26 · 13-343 ④ · 리뷰 R-289)의 "올해 훈련 기록 없음". 값은 잠긴 결과 칸의 title.
+   * 서버도 같은 판정을 한다
+   */
+  lockIssue?: string
+  /** 메모 칸 이름 — 비우면 "메모". 사고 대응 모의훈련은 "개선 사항" */
+  memoLabel?: string
 }) {
   const router = useRouter()
   const ref = useRef<HTMLDialogElement>(null)
@@ -91,7 +98,8 @@ export function CheckRecord({ label, buttonClass, title, today, me, url, body, r
   // 종류 열 — 보호설비 점검(13-317 · 리뷰 R-269)처럼 줄에 종류가 있을 때만
   const withKind = !!itemTable && itemTable.rows.some((r) => r.kind !== undefined)
   const withUser = !!itemTable && itemTable.rows.some((r) => r.user !== undefined)
-  const shown: CheckResult = locked ? 'ISSUE' : result
+  const forced = !!lockIssue
+  const shown: CheckResult = locked || forced ? 'ISSUE' : result
   const setItem = (assetId: string, v: Partial<ItemState>) => {
     setItems((cur) => ({ ...cur, [assetId]: { ...(cur[assetId] ?? { result: 'OK', memo: '' }), ...v } }))
     if (error) setError('')
@@ -113,7 +121,7 @@ export function CheckRecord({ label, buttonClass, title, today, me, url, body, r
     }
     if (reviewer && !reviewerId) { setError(common.checks.segregation.reviewerRequired); return }
     // 줄에서 정해진 이상 있음은 위 메모를 묻지 않는다 — 줄 메모가 근거(03-flows 26)
-    const bad = checkMemoError(locked ? 'OK' : result, memo)
+    const bad = checkMemoError(forced ? 'ISSUE' : locked ? 'OK' : result, memo)
     if (bad) { setError(bad === 'required' ? common.reviewMemoRequired : common.reviewMemoTooLong); return }
     setBusy(true); setError('')
     const sent = {
@@ -250,7 +258,7 @@ export function CheckRecord({ label, buttonClass, title, today, me, url, body, r
               </table>
             </div>
           )}
-          <fieldset className="log-review__seg-box" disabled={locked} title={locked ? common.checks.securityTable.locked : undefined}>
+          <fieldset className="log-review__seg-box" disabled={locked || forced} title={forced ? lockIssue : locked ? common.checks.securityTable.locked : undefined}>
             <legend>{common.reviewResultLabel}</legend>
             <div className="log-review__seg">
               {RESULTS.map((v) => (
@@ -273,10 +281,10 @@ export function CheckRecord({ label, buttonClass, title, today, me, url, body, r
             </div>
           )}
           <label className="log-review__field" htmlFor={`${id}-memo`}>
-            {common.reviewMemoLabel}
+            {memoLabel ?? common.reviewMemoLabel}
             <textarea
               id={`${id}-memo`} name="memo" rows={3} maxLength={CHECK_MEMO_MAX} value={memo}
-              placeholder={common.reviewMemoPlaceholder} required={!locked && result === 'ISSUE'}
+              placeholder={common.reviewMemoPlaceholder} required={forced || (!locked && result === 'ISSUE')}
               aria-invalid={error === common.reviewMemoRequired || undefined}
               aria-describedby={error ? `${id}-err` : undefined}
               onChange={(e) => { setMemo(e.target.value); if (error) setError('') }}

@@ -77,6 +77,9 @@ export const FEATURES = [
   { id: 'site-work', group: 'AUDIT', uses: [], pages: [], apis: [/^\/api\/lifecycle\/site-work$/] },
   // 보안 위반 조치(13-325 · 리뷰 R-277) — 자산 화면 "조치 필요" 탭 · 조치 기록 · 오늘 할 일 원 · 수집 작업 · 반기 보안 위반 조치 검토 줄
   { id: 'violation-action', group: 'AUDIT', uses: [], pages: [under('/violations')], apis: [under('/api/loss/violations')] },
+  // 사고 대응 모의훈련(13-343 · 리뷰 R-289) — 신고 화면 "훈련" 체크 · 보안 사고 "훈련 신고" · 판정 대기 표의 훈련 행 · 연 1회 사고 대응 모의훈련 줄.
+  // 신고 화면 주소는 실제 신고와 같아 화면 꼴은 두지 않는다(코드가 체크 · 버튼을 거른다)
+  { id: 'incident-drill', group: 'AUDIT', uses: [], pages: [], apis: [under('/api/loss/drills')] },
   // 위험 평가 자료(13-327 · 리뷰 R-279) — 즉시 내보내기 대상 줄 하나. 주소가 따로 없다(내보내기 api 가 대상마다 거른다)
   { id: 'risk-export', group: 'AUDIT', uses: [], pages: [], apis: [] },
 ] as const satisfies readonly Def[]

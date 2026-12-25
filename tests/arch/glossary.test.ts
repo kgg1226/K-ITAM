@@ -138,6 +138,8 @@ const SCREEN: Record<string, Record<string, string>> = {
   // 보안 위반 조치(리뷰 R-277) — 조치 필요 탭의 종류 태그 · 조치 기록 창 세그먼트
   ViolationKind: loss.violationKind,
   ViolationAction: loss.violationAction,
+  // 사고 대응 모의훈련 판정(리뷰 R-289) — 훈련 기록의 확정 · 종결
+  IncidentDrillResult: loss.drill.result,
   // 핵심 자산 복구 계획(리뷰 R-256) — 복구 계획 수정 창의 선택 칸
   RecoveryTime: lifecycle.recoveryTime,
   RecoveryPoint: lifecycle.recoveryPoint,
