@@ -11,7 +11,8 @@ import { getAssetOs, listOsAssets } from '@/modules/lifecycle/reads'
 import { sameNameSubs } from '@/modules/directory/reads'
 import type { AssetEosDto, EolRowDto, EolSummaryDto, HwSupportDto } from './dto'
 import { ko } from './locales/ko'
-import { type Verdict, decide, needsAction, parseMaxOs, pickEol } from './rules'
+import { endpointUpgradeMap, endpointUpgradeOn } from '@/core/app/endpoint/read'
+import { type Verdict, type VerdictSource, decide, deviceDecides, needsAction, parseMaxOs, pickEol, upgradeReasons } from './rules'
 
 function requireRead(ctx: Ctx) {
   if (!canReadEol(ctx)) throw new NotFound()
@@ -65,12 +66,15 @@ export async function listEolAssets(
     loadEolMap(),
     prisma.hwSupport.findMany({ select: { model: true, maxOs: true } }),
     prisma.eolReview.findMany({
-      select: { assetId: true, osProduct: true, osRelease: true, osEdition: true, confirmedAt: true },
+      select: { assetId: true, verdict: true, osProduct: true, osRelease: true, osEdition: true, confirmedAt: true },
       orderBy: { confirmedAt: 'desc' },
     }),
   ])
 
   const hwMap = new Map(hw.map((h) => [h.model, h.maxOs]))
+  // 기기 값(13-366 · 리뷰 R-302) — Intune 연동일 때만. 아니면 빈 표라 판정 · 화면이 예전과 같다
+  const upgradeOn = endpointUpgradeOn()
+  const upgrades = await endpointUpgradeMap(upgradeOn ? assets.map((a) => a.assetId) : [])
   // 자산당 가장 최근 확인 하나. 정렬이 내림차순이므로 처음 본 것이 최신이다.
   const latest = new Map<string, (typeof reviews)[number]>()
   for (const r of reviews) if (!latest.has(r.assetId)) latest.set(r.assetId, r)
@@ -91,10 +95,13 @@ export async function listEolAssets(
     // 상위 OS 는 에디션을 적지 않으므로 그 릴리스에서 가장 이른 것을 본다.
     const maxEol = maxRows.length > 0 ? pickEol(maxRows, '')!.eolDate : null
 
+    const up = upgrades.get(a.assetId)
     const verdict = decide(
-      { eolDate: hit?.eolDate ?? null, maxOsEolDate: maxEol, modelKnown: maxOs !== null },
+      { eolDate: hit?.eolDate ?? null, maxOsEolDate: maxEol, modelKnown: maxOs !== null, device: up?.eligibility ?? null },
       today,
     )
+    const byDevice = deviceDecides(up?.eligibility)
+    const source: VerdictSource = !upgradeOn || verdict === 'HOLD' || verdict === 'NONE' ? null : byDevice ? 'DEVICE' : 'MODEL'
     if (hit === null) notCollected += 1
     if (!needsAction(verdict)) continue
     count[verdict as Exclude<Verdict, 'NONE'>] += 1
@@ -105,6 +112,8 @@ export async function listEolAssets(
       review.osProduct === a.osProduct &&
       review.osRelease === a.osRelease &&
       review.osEdition === a.osEdition
+    // 판정이 확인 때와 달라졌다(기기 값으로 교체 ↔ 업그레이드 — 13-366 ⑤). Intune 연동일 때만 — 아니면 예전 규칙(OS 만) 그대로
+    const verdictChanged = upgradeOn && review !== undefined && review.verdict !== verdict
 
     out.push({
       assetId: a.assetId,
@@ -126,8 +135,12 @@ export async function listEolAssets(
       model: a.model,
       maxOs,
       policyLink: hit?.policyLink ?? null,
-      confirmedAt: sameOs ? kstStamp(review!.confirmedAt) : null,
-      needsRecheck: review !== undefined && !sameOs,
+      confirmedAt: sameOs && !verdictChanged ? kstStamp(review!.confirmedAt) : null,
+      needsRecheck: review !== undefined && (!sameOs || verdictChanged),
+      ...(sameOs && verdictChanged ? { recheckVerdict: true } : {}),
+      source,
+      sourceDay: source === 'DEVICE' ? up!.day : null,
+      reasons: source === 'DEVICE' && verdict === 'REPLACE' ? upgradeReasons(up!.failed) : [],
     })
   }
 

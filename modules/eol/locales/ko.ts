@@ -28,6 +28,21 @@ export const ko = {
   holdHelp: '이 모델의 상위 OS 지원이 등록되지 않아 판정을 미뤘습니다. 등록하면 업그레이드와 교체가 갈립니다.',
   needsRecheck: '재확인 필요',
   needsRecheckHelp: 'OS 가 바뀌어 이전 확인이 무효가 되었습니다.',
+  /** 판정이 바뀐 줄의 "재확인 필요" title(13-366 ⑤ 보충, screens /eol) */
+  needsRecheckVerdictHelp: '판정이 바뀌어 이전 확인이 무효가 되었습니다.',
+  /** 판정 글의 title — 출처(13-366 ③, screens /eol) */
+  sourceDevice: (day: string) => `PC 관리 프로그램 · ${day}`,
+  sourceModel: '모델 값',
+  /** 업그레이드 불가 이유(06-glossary 화면 표기 단어집) — 무엇이 어떻다는 명사구 */
+  upgradeReason: {
+    RAM: '메모리 부족',
+    STORAGE: '저장 공간 부족',
+    PROCESSOR: '프로세서 미지원',
+    TPM: '보안 칩 미지원',
+    SECURE_BOOT: '보안 부팅 미지원',
+    OS: '현재 OS 미지원',
+  },
+  reasonMore: (n: number) => `외 ${n}`,
 
   /** 표 위 요약 칸 넷(13-193 ②, screens "표기 다듬기") — 판정 건수 셋과 마지막 수집. 이름 위 · 값 아래 */
   statsLabel: '보안 지원 종료 요약',

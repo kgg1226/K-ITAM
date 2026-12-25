@@ -93,6 +93,49 @@ export function parseJamfPage(body: unknown): { devices: EndpointDevice[]; total
   return { devices, total: typeof b.totalCount === 'number' ? b.totalCount : devices.length }
 }
 
+/** 업그레이드 가능 여부(03-decisions 13-366 ① · 리뷰 R-302) — Intune 엔드포인트 분석 `upgradeEligibility` 그대로 */
+export const UPGRADE_ELIGIBILITIES = ['capable', 'notCapable', 'unknown', 'upgraded'] as const
+export type UpgradeEligibility = (typeof UPGRADE_ELIGIBILITIES)[number]
+
+/** 불가 항목 — 응답의 `…CheckFailed` 칸 이름 그대로. 이 아홉만 받는다(다른 칸 이름은 적지 않는다) */
+export const UPGRADE_CHECKS = [
+  'ramCheckFailed', 'storageCheckFailed', 'processorCoreCountCheckFailed', 'processorSpeedCheckFailed',
+  'tpmCheckFailed', 'secureBootCheckFailed', 'processorFamilyCheckFailed', 'processor64BitCheckFailed', 'osCheckFailed',
+] as const
+export type UpgradeCheck = (typeof UPGRADE_CHECKS)[number]
+
+/** 기기 한 대의 업그레이드 가능 여부. 모르는 값이면 eligibility 가 null */
+export type EndpointUpgrade = { serial: string; eligibility: UpgradeEligibility | null; failed: UpgradeCheck[] }
+
+/**
+ * Graph `userExperienceAnalyticsWorkFromAnywhereMetrics/{id}/metricDevices` 한 쪽(v1.0, 칸 이름은
+ * userExperienceAnalyticsWorkFromAnywhereDevice 리소스 문서 기준). 다음 쪽은 `@odata.nextLink`.
+ */
+export function parseUpgradePage(body: unknown): { devices: EndpointUpgrade[]; next: string | null } {
+  const b = body as { value?: unknown; '@odata.nextLink'?: unknown } | null
+  if (!b || !Array.isArray(b.value)) throw new EndpointParseError()
+  const devices: EndpointUpgrade[] = []
+  for (const raw of b.value as Record<string, unknown>[]) {
+    const serial = serialKey(raw?.serialNumber)
+    if (!serial) continue
+    const e = str(raw.upgradeEligibility)
+    devices.push({
+      serial,
+      eligibility: e && (UPGRADE_ELIGIBILITIES as readonly string[]).includes(e) ? (e as UpgradeEligibility) : null,
+      failed: UPGRADE_CHECKS.filter((k) => raw[k] === true),
+    })
+  }
+  return { devices, next: str(b['@odata.nextLink']) }
+}
+
+/** 지표 목록(`userExperienceAnalyticsWorkFromAnywhereMetrics`)에서 기기 목록을 읽을 지표 id — `allDevices` 가 있으면 그것, 없으면 첫 id */
+export function upgradeMetricId(body: unknown): string | null {
+  const b = body as { value?: unknown } | null
+  if (!b || !Array.isArray(b.value)) throw new EndpointParseError()
+  const ids = (b.value as Record<string, unknown>[]).map((r) => str(r?.id)).filter((v): v is string => v !== null)
+  return ids.find((v) => v === 'allDevices') ?? ids[0] ?? null
+}
+
 export class EndpointParseError extends Error {
   constructor() { super('PC 관리 프로그램 응답 모양이 다르다') }
 }
