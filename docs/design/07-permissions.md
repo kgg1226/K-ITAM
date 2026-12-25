@@ -493,9 +493,10 @@ export function toAssetDto(ctx: Ctx, a: Asset): AssetDto {
 
 ## 테스트로 못 박을 것
 
+보안 요구사항(절대 규칙 · 객체 단위 인가 · dto · 로그인 · 세션 · 같은 출처)과 그 시험 파일은 끝의 "보안 요구사항 추적표" 가 정본이다(2026-12-26 13-293). 아래는 그 표의 줄 밖에서 권한 동작으로 못 박을 예시다.
+
 ```ts
 it('일반 사용자는 남의 자산을 신고할 수 없다', ...)
-it('일반 사용자 dto 에 금액이 들어가지 않는다', ...)
 it('관리자도 폐기는 못 한다', ...)
 it('일반 사용자는 로그인 이력을 볼 수 없다', ...)
 it('그룹 둘의 권한은 항목마다 높은 쪽을 따른다', ...)
@@ -632,3 +633,29 @@ export const isSessionTooOld = (createdAt: Date, now: Date) => now.getTime() - c
 **다중 그룹의 충돌 규칙.** 한 그룹은 허용, 다른 그룹은 금지일 때 **금지가 이긴다.** 그러면 UX 가 "어느 그룹이 막고 있는지" 를 짚어줘야 한다 — 이유를 못 보면 운영자가 추적할 수 없고, 결국 모두에게 전체 권한을 주는 쪽으로 흐른다.
 
 **구조 그림은 실제로 설계할 때 그린다.** 지금 그리면 아직 정해지지 않은 것까지 그림이 확정해버린다.
+
+## 보안 요구사항 추적표 (2026-12-26, 03-decisions 13-293 · review R-247)
+
+보안 요구사항마다 **어디서 정했고 · 어디서 지키고 · 어느 시험이 지키는지** 를 한 장으로 보는 자리다(ISMS-P 2.8.2 보안 요구사항 검토 및 시험 [불확실 — 번호 · 이름은 2차 자료 기준] 증적). 값은 여기에 다시 적지 않고 "정한 곳" 을 가리키기만 한다. 줄마다 시험 파일이 하나 이상이며, 시험(`tests/arch/security-trace.test.ts`)이 백틱으로 적은 경로가 모두 저장소에 있는지와 절대 규칙 1 ~ 10 이 모두 줄로 있는지를 본다 — 파일을 옮기거나 지우면 이 표도 고쳐야 한다.
+
+| 요구사항 | 정한 곳 | 지키는 곳 | 시험 파일 |
+|---|---|---|---|
+| 절대 규칙 1 — 화면과 api 는 Prisma 를 직접 부르지 않고 service 를 거친다 | `CLAUDE.md` · `docs/design/04-architecture.md` | `modules/index.ts` · 각 모듈 `service.ts` | `tests/arch/layer.test.ts` · `tests/arch/authz.test.ts` |
+| 절대 규칙 2 — 서버가 화면으로 보내는 값은 dto 에 적은 필드만 | `CLAUDE.md` · 이 문서 "dto 가 거르는 것" · "정보 공개 범위" | `modules/lifecycle/dto.ts` · `modules/lifecycle/visibility.ts` · `core/domain/auth/visibility.ts` | `tests/arch/visibility.test.ts` · `tests/app/visibility.db.test.ts` · `core/domain/auth/visibility.test.ts` |
+| 절대 규칙 3 — 모듈은 낮은 층만, 상대 모듈은 reads.ts · ui.ts 로만 | `CLAUDE.md` · `docs/rulebook/01-structure.md` | `modules/index.ts` | `tests/arch/layer.test.ts` · `tests/arch/dead-files.test.ts` |
+| 절대 규칙 4 — core 는 modules/index.ts 외에 모듈을 import 하지 않는다 | `CLAUDE.md` · `docs/rulebook/01-structure.md` | `modules/index.ts` | `tests/arch/layer.test.ts` |
+| 절대 규칙 5 — core/domain 은 외부 라이브러리를 import 하지 않는다 | `CLAUDE.md` · `docs/design/04-architecture.md` | `core/domain/auth/session.ts` · `core/domain/auth/origin.ts` | `tests/arch/layer.test.ts` |
+| 절대 규칙 6 — service 함수 하나가 트랜잭션 하나, 상태 변경과 이력을 같은 경계에 | `CLAUDE.md` · `docs/rulebook/03-service.md` | 각 모듈 `service.ts` | `tests/arch/service.test.ts` |
+| 절대 규칙 7 — 조회 · 수정 · 첨부 다운로드 · 내보내기 네 지점의 객체 단위 인가 | `CLAUDE.md` · 이 문서 "객체 단위 인가 — 네 지점" · "내려받기 지점" | `core/domain/auth/policy.ts` | `tests/arch/authz.test.ts` · `tests/arch/policy.test.ts` · `tests/arch/route.test.ts` · `core/domain/auth/policy.test.ts` |
+| 절대 규칙 8 — 출처 IP 는 nginx 가 덮어쓴 X-Real-IP 만 | `CLAUDE.md` · `docs/design/05-operations.md` "nginx 설정에서 중요한 줄" | `core/http/client-ip.ts` · `deploy/nginx/templates/default.conf.template` | `tests/arch/ip.test.ts` · `tests/arch/deploy.test.ts` |
+| 절대 규칙 9 — 애플리케이션 로그에 세션 토큰 원문 · 비밀번호 · 이름 · 이메일을 남기지 않는다(`login_log.attemptedId` 는 1년 뒤 삭제) | `CLAUDE.md` · `docs/rulebook/03-service.md` "로그" | `core/infra/log.ts` | `core/infra/log.test.ts` · `tests/arch/jobs.test.ts` |
+| 절대 규칙 10 — 스키마를 바꾸면 마이그레이션을 만들고 DB 에 직접 SQL 을 치지 않는다 | `CLAUDE.md` · `docs/rulebook/02-data.md` | `prisma/schema` · `prisma/migrations` | `tests/arch/migration.test.ts` · `tests/arch/supply-chain.test.ts` |
+| 객체 단위 인가 — 내려받기 지점(첨부 · 내보내기) | 이 문서 "내려받기 지점" | `core/domain/auth/policy.ts` | `tests/arch/authz.test.ts` |
+| 정보 공개 범위 — 숨긴 정보는 dto · 필터에서 빠진다 | 이 문서 "정보 공개 범위" · "dto 가 거르는 것" | `core/domain/auth/visibility.ts` · `modules/lifecycle/visibility.ts` | `tests/arch/visibility.test.ts` · `tests/app/visibility.db.test.ts` |
+| 로그인 · 비밀번호 규칙 | 이 문서 "로그인 · 비밀번호 규칙" | `lib/auth.ts` · `core/domain/access/password.ts` | `tests/arch/auth-policy.test.ts` · `core/domain/access/password.test.ts` |
+| 세션 정책 — 유휴 30분 · 최대 8시간 · 동시 세션 | 이 문서 "세션 정책" | `core/domain/auth/session.ts` · `lib/auth.ts` · `proxy.ts` | `core/domain/auth/session.test.ts` · `tests/app/session.db.test.ts` · `tests/app/multi-device.db.test.ts` |
+| 변경 api 는 같은 출처만 | 이 문서 "변경 api 는 같은 출처만" | `core/domain/auth/origin.ts` · `proxy.ts` | `core/domain/auth/origin.test.ts` |
+
+- **결과 기록.** 시험 결과는 지금처럼 PR 리뷰 본문의 검증 표(CI · 충돌)가 남긴다. GitHub Actions 실행 기록이 얼마 동안 보관되는지는 이 저장소 설정에서 확인하지 않았다 [불확실 — 저장소 설정 화면에서 확인 필요].
+- **운영과 같은 환경의 취약점 점검**은 이 표가 아니라 03-decisions 13-308(운영 전 · 매년 전체 점검 · 변경마다 자동 웹 점검)이 맡는다.
+- 새 보안 요구사항을 정하면 이 표에 줄을 더하고 시험 파일을 함께 적는다. 시험이 없는 줄은 두지 않는다(13-293 ②).
