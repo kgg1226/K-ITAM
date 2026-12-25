@@ -9,7 +9,7 @@ import { CheckMenu } from '@/core/ui/check-menu'
 import { appendKeep, filterSentence, listOf, pickMany, pickOp, type QueryValue } from '@/core/domain/multi-filter'
 import { canManageAccount, canReadAllAccounts } from '@/core/domain/auth/policy'
 import { PersonPick } from '@/core/ui/person-pick'
-import { PICK_ALL, PICK_ASSIGNABLE, listPeopleByIds } from '@/modules/directory/reads'
+import { PICK_ASSIGNABLE, listPeopleByIds } from '@/modules/directory/reads'
 import { countAccountsByView, getAssignChoices, listAccounts, listSeatChecks, listSoftware, type AccountFilter } from '../service'
 import type { AccountStatus } from '../dto'
 import { ko } from '../locales/ko'
@@ -73,7 +73,9 @@ export default async function AccountListPage(props: {
   const softwareIds = pickMany(q.softwareId, software.map((s) => s.id))
   // 하나만 골랐으면 그 소프트웨어로 좁힌 것이다
   const softwareId = softwareIds.length === 1 ? softwareIds[0] : undefined
-  const personId = all ? picked[0]?.id : undefined
+  // 예전 선택 칸과 같은 범위 — 퇴사자 id 가 주소로 와도 거르지 않는다
+  const chosen = picked.find((p) => p.status !== 'LEFT')
+  const personId = all ? chosen?.id : undefined
   // 계정 상태(R-36) — 여럿 고른다. 없으면 기본(활성 · 비활성), `ALL` 이면 셋 다
   const statusRaw = listOf(q.status)
   const statuses = statusRaw.includes('ALL') ? STATUSES : statusRaw.length === 0 ? STATUS_DEFAULT : pickMany(statusRaw, STATUSES)
@@ -123,7 +125,7 @@ export default async function AccountListPage(props: {
     { labels: views.map((v) => viewLabel[v]), op: viewOp },
     { subject: ko.sentenceStatus, labels: statuses.map((st) => ko.accountStatus[st]), op: 'or' },
     { subject: ko.sentenceSoftware, labels: softwareIds.map((id) => software.find((x) => x.id === id)!.name), op: 'or' },
-    { subject: ko.sentencePerson, labels: personId && picked[0] ? [picked[0].name] : [], op: 'or' },
+    { subject: ko.sentencePerson, labels: personId && chosen ? [chosen.name] : [], op: 'or' },
   ], rows.length + seatRows.length) : null
 
   // 기본 플랜 하나뿐이면 소프트웨어 이름만(03-decisions 13-127)
@@ -183,8 +185,8 @@ export default async function AccountListPage(props: {
             options={software.map((x) => ({ value: x.id, label: x.name }))} />
           <div>
             <label htmlFor="personId">{ko.colPerson}</label>
-            <PersonPick id="personId" name="personId" source={PICK_ALL} label={ko.colPerson} emptyLabel={ko.filterAll} submitOnChange
-              value={picked[0] ?? null} />
+            <PersonPick id="personId" name="personId" source={PICK_ASSIGNABLE} label={ko.colPerson} emptyLabel={ko.filterAll} submitOnChange
+              value={chosen ?? null} />
           </div>
           {/* 계정 상태 — 기본 활성 · 비활성(해제됨 제외). 다 풀면 전체(해제됨 포함) */}
           <CheckMenu name="status" label={ko.colStatus} allLabel={ko.accountStatusAll} selected={statuses} emptyToken="ALL"

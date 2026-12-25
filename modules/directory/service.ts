@@ -1914,15 +1914,13 @@ export const PICK_LIMIT = 20
 /**
  * 사람 선택 칸의 대상 범위 — 칸마다 지금 범위를 그대로 따른다(13-362 ④).
  * - `assignable` 자산 · 계정을 줄 수 있는 사람(퇴사 제외 — `listAssignablePeople` 과 같은 범위)
- * - `all` 퇴사자까지 모든 임직원(`listPeople` 과 같은 범위) — 계정 관리 사용자 필터처럼 퇴사자의 계정도 찾는 칸
  */
-export const PICK_SCOPES = ['assignable', 'all'] as const
+export const PICK_SCOPES = ['assignable'] as const
 export type PickScope = (typeof PICK_SCOPES)[number]
 
 function pickWhere(scope: PickScope): Prisma.PersonWhereInput {
   switch (scope) {
     case 'assignable': return { status: { not: 'LEFT' } }
-    case 'all': return {}
   }
 }
 

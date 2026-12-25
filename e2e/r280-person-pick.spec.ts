@@ -99,7 +99,7 @@ test('자산 상세 할당 — 받는 사람 칸은 검색형이고, 임직원 �
   expect(errors).toEqual([])
 })
 
-test('계정 관리 사용자 필터 — 한 사람 칸, 퇴사자도 찾고 고르면 바로 거른다 (R-280)', async ({ page }) => {
+test('계정 관리 사용자 필터 — 한 사람 칸, 고르면 바로 거른다 (R-280)', async ({ page }) => {
   const errors = watchErrors(page)
   const tag = uniqueTag()
   const p = await post<{ id: string; name: string }>(page, '/api/directory/people', { email: `e2e-r280f-${tag}@example.com`, name: `계정${tag}`, orgId: null, jobRoleId: null })
