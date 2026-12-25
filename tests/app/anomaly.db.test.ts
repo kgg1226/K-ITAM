@@ -1,5 +1,5 @@
 // 이상 행위 알림 셋(03-decisions 13-311 · 03-flows 17 "이상 행위 알림 셋", 리뷰 R-263) — DB 를 쓰는 시험이다. npm run test:db 로 돌린다.
-// 권한 상승 · 가림 해제 내보내기 · 분산 대입 의심을 그 자리에서 최고 관리자 전원에게, 메신저 발송 목록과 관계없이 메신저로도 알린다.
+// 권한 상승 · 마스킹 해제 내보내기 · 분산 대입 의심을 그 자리에서 최고 관리자 전원에게, 메신저 발송 목록과 관계없이 메신저로도 알린다.
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { prisma } from '@/core/infra/db'
 import { cleanDb } from '@/tests/db/clean'
@@ -106,7 +106,7 @@ describe('권한 상승(PRIVILEGE_RAISED)', () => {
   })
 })
 
-describe('가림 해제 내보내기(UNMASKED_EXPORT)', () => {
+describe('마스킹 해제 내보내기(UNMASKED_EXPORT)', () => {
   it('가림을 끈 즉시 내보내기는 알린다 — 누르면 그 변경 이력 줄', async () => {
     await createInstantExport(admin, { targets: ['accounts'], mask: false, reason: 'AUDIT' })
     const [n, ...rest] = await logs('UNMASKED_EXPORT')

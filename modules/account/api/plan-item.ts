@@ -20,7 +20,7 @@ const UpdateInput = z
     (v) =>
       v.name !== undefined || v.seatTotal !== undefined || v.unitPrice !== undefined ||
       v.unitPriceMonths !== undefined || v.currency !== undefined || v.order !== undefined,
-    '고칠 내용이 없습니다.',
+    '수정할 내용이 없습니다.',
   )
 
 type Params = { params: Promise<{ id: string }> }

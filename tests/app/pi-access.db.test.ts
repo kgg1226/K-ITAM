@@ -105,7 +105,7 @@ describe('탭 — 목록과 권한(07-permissions)', () => {
     await expect(listPiAccess(asUser(`${tag}-u`))).rejects.toThrow(Forbidden)
   })
 
-  it('대상 칸 — 이름은 원장에서, 목록은 범위, 내보내기는 대상 글 · 가림 끔. 사유는 "기타 · 메모"', async () => {
+  it('대상 칸 — 이름은 원장에서, 목록은 범위, 내보내기는 대상 글 · 마스킹 끔. 사유는 "기타 · 메모"', async () => {
     const p = await createPerson(admin, { email: `${tag}-r@example.com`, name: '한가상', orgId: null, jobRoleId: null })
     const t0 = new Date()
     await recordPiView(admin, { kind: 'PERSON_DETAIL', personId: p.id }, new Date(t0.getTime() - 3000))
@@ -113,7 +113,7 @@ describe('탭 — 목록과 권한(07-permissions)', () => {
     await createInstantExport(admin, { targets: ['accounts'], mask: false, reason: 'OTHER', memo: '점검' }, new Date(t0.getTime() - 1000))
     const list = await listPiAccess(admin)
     expect(list.rows.map((r) => [r.actor, r.target, r.action, r.reason])).toEqual([
-      ['가상 관리', '계정 목록 · 가림 끔', 'EXPORT', '기타 · 점검'],
+      ['가상 관리', '계정 목록 · 마스킹 끔', 'EXPORT', '기타 · 점검'],
       ['가상 담당', '임직원 목록 · 재직', 'VIEW', null],
       ['가상 관리', '한가상 · 임직원 상세', 'VIEW', null],
     ])

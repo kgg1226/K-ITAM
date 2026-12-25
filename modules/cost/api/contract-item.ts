@@ -32,7 +32,7 @@ const UpdateInput = z
   })
   .refine(
     (v) => Object.keys(v).some((k) => k !== 'version'),
-    '고칠 내용이 없습니다.',
+    '수정할 내용이 없습니다.',
   )
 
 type Params = { params: Promise<{ id: string }> }

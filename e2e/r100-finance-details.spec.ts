@@ -101,7 +101,7 @@ test('재무 상세 셋 — 개요 · 비교 탭에서 들어가고, 거르기�
   // 상단 요약은 누계 금액만 — 시트 수 없음(13-208). R-157 부터는 위 "미사용 비용 누계" 카드가 그 요약이다
   await expect(page.getByRole('region', { name: '미사용 비용 누계', exact: true }).locator('.info-card__big')).toHaveText(/^₩[\d,]+$/)
   await expect(page.locator('main')).not.toContainText(/지금 \d+석/)
-  // 그래프 아래 목록은 뺐다 — 위 카드 · 아래 표와 같은 값(13-247, R-185). 이어진 달 1개월이면 표 줄에 정리 권고 태그 없음
+  // 그래프 아래 목록은 뺐다 — 위 카드 · 아래 표와 같은 값(13-247, R-185). 연속 개월 1개월이면 표 줄에 정리 권고 태그 없음
   await expect(page.locator('.fin-page__now-head')).toHaveCount(0)
   await expect(idleRow.getByText('정리 권고')).toHaveCount(0)
   // 월간 비용 쌓인 막대(13-211) — 12달. 칸마다 이름 · 금액은 없고 범례는 머리 한 번(13-247 ③, R-182)
@@ -135,7 +135,7 @@ test('재무 상세 셋 — 개요 · 비교 탭에서 들어가고, 거르기�
   // 기본 기간 3개월 — 달 칸 셋 + 전월 대비
   await expect(page.locator('.fin-page__table thead th')).toHaveCount(2 + 3 + 1)
   // "지금 소속으로 셉니다" 는 화면 글이 아니라 추이 제목의 title(13-247, 리뷰 R-212)
-  await expect(page.locator('#fin-team-chart')).toHaveAttribute('title', /지금 소속으로 셉니다/)
+  await expect(page.locator('#fin-team-chart')).toHaveAttribute('title', /지금 소속으로 계산합니다/)
   await page.getByRole('combobox', { name: '기간' }).selectOption('6')
   await expect(page).toHaveURL(/months=6/)
   await expect(page.locator('.fin-page__table thead th')).toHaveCount(2 + 6 + 1)

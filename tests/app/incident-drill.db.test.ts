@@ -152,7 +152,7 @@ describe('훈련 ↔ 실제 변경(03-flows 8 "훈련 ↔ 실제 변경의 처�
     expect(await prisma.assetEvent.count({ where: { assetId: s.other.id } })).toBe(1)
   })
 
-  it('실제 → 훈련 — 사유 필수. 자산 상태 되돌림 · 이력 · 알림 처리 완료, 원래 신고의 시각 · 계정 · 사유 · 종류로 훈련 줄, 올해 건수에서 빠진다', async () => {
+  it('실제 → 훈련 — 사유 필수. 자산 상태 복원 · 이력 · 알림 처리 완료, 원래 신고의 시각 · 계정 · 사유 · 종류로 훈련 줄, 올해 건수에서 빠진다', async () => {
     const s = await seed()
     await reportLoss(s.user, { assetId: s.mine.id, kind: 'MALWARE', reason: '모의 메일을 실제로 신고함' })
     const reported = await prisma.assetEvent.findFirstOrThrow({ where: { assetId: s.mine.id, type: 'LOST_REPORT' } })
@@ -175,7 +175,7 @@ describe('훈련 ↔ 실제 변경(03-flows 8 "훈련 ↔ 실제 변경의 처�
     expect(list.recent.map((e) => e.type)).toEqual(['LOST_REPORT'])
     expect((await listOpenDrills(judge)).map((r) => r.reportNote)).toEqual(['모의 메일을 실제로 신고함'])
     const log = await prisma.changeLog.findFirstOrThrow({ where: { type: 'INCIDENT_DRILL_FROM_REAL' } })
-    expect([log.entityId, log.action, log.label]).toEqual([d.id, 'CREATE', '악성코드 · DR-0001 · 자산 상태 되돌림'])
+    expect([log.entityId, log.action, log.label]).toEqual([d.id, 'CREATE', '악성코드 · DR-0001 · 자산 상태 복원'])
     expect(log.before).toEqual({ incidentStatus: 'SUSPECT_LOST' })
     // 같은 자산을 다시 실제로 신고하면 그 신고는 센다
     await reportLoss(s.user, { assetId: s.mine.id, kind: 'LOSS', reason: '이번엔 진짜 분실' })

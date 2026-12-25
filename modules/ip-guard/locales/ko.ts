@@ -81,7 +81,7 @@ export const ko = {
     importMissing: (cols: string) => `필요한 열이 없습니다 — ${cols}`,
     importCounts: ['국내', '해외', '미등록', '오류'] as readonly string[],
     importNoGeo: 'IP 위치 DB 가 없어 지역을 판정하지 않습니다.',
-    importStale: '그 사이 근무지나 기록이 바뀌어 다시 판정했습니다. 건수를 확인한 뒤 적용하십시오.',
+    importStale: '그 사이 근무지나 기록이 변경되어 다시 판정했습니다. 건수를 확인한 뒤 적용하십시오.',
     importRow: (n: number) => `${n}행`,
     importApply: (n: number) => `${n}건 적용`,
     importApplyOff: '적용',
@@ -125,7 +125,7 @@ export const ko = {
   ipColAt: '추가한 시각',
   ipNotePlaceholder: '예: 본사 사무실',
   ipEmpty: '허용 목록이 비어 있습니다. 지금 접속한 IP 가 미리 채워져 있으니 추가부터 하십시오.',
-  ipRecover: '회선이 바뀌어 모두 잠겼으면 서버에 SSH 로 들어가 npm run ip-allowlist:disable 로 끕니다.',
+  ipRecover: '회선이 변경되어 모두 잠겼으면 서버에 SSH 로 들어가 npm run ip-allowlist:disable 로 끕니다.',
   // 비밀번호 최소 길이(03-decisions 13-338, 리뷰 R-285). 칸 꼴은 위 허용 IP 추가 칸과 같고, 범위는 화면 글이 아니라 title 에(v3.9)
   pwTitle: '비밀번호 최소 길이',
   pwHelp: (min: number, max: number, def: number) =>
@@ -154,7 +154,7 @@ export const ko = {
   icOff: '꺼짐',
   // 세션 정책 — 표시만(07-permissions "세션 정책", 단계 U-6a). 값은 core/domain/auth/session.ts 에서 만든다
   sessionTitle: '세션 정책',
-  sessionHelp: '로그인한 뒤 8시간이 지나거나 30분 동안 아무것도 하지 않으면 다시 로그인해야 합니다. 이 값은 이 화면에서 바꿀 수 없습니다.',
+  sessionHelp: '로그인한 뒤 8시간이 지나거나 30분 동안 아무것도 하지 않으면 다시 로그인해야 합니다. 이 값은 이 화면에서 변경할 수 없습니다.',
 
   // 회사 계정 로그인 상태 한 줄(03-flows 32, 03-decisions 13-282 ④) — `.env` 값이라 표시만
   companyLabel: '회사 계정 로그인',
@@ -191,7 +191,7 @@ export const ko = {
     ACCOUNT_LOCKED: '잠긴 계정',
   } as Record<string, string>,
   logNewDevice: '새 기기',
-  logEmpty: '아직 로그인 기록이 없습니다. 누군가 로그인하면 여기에 쌓입니다.',
+  logEmpty: '아직 로그인 기록이 없습니다. 누군가 로그인하면 여기에 기록됩니다.',
   logFilterLabel: '결과 필터',
   // IP 필터(03-decisions 13-163 · 리뷰 R-69) — 결과 버튼 줄 오른쪽의 꼬리표 "IP <주소> · 필터 해제"
   logIpTag: (ip: string) => `IP ${ip}`,
@@ -209,10 +209,10 @@ export const ko = {
     IP_NOT_ALLOWED: '허용되지 않은 IP · 최근 7일', ACCOUNT_LOCKED: '잠긴 계정 · 최근 7일',
   },
   logCardsLabel: '최근 7일 로그인 시도',
-  logNote: '등록된 사용자는 이름과 이메일로 표시합니다. 등록되지 않은 아이디는 일부를 가려서 표시하며, 1년이 지나면 삭제됩니다.',
+  logNote: '등록된 사용자는 이름과 이메일로 표시합니다. 등록되지 않은 아이디는 일부를 마스킹해 표시하며, 1년이 지나면 삭제됩니다.',
   logExportLink: '내보내기',
   logLimitNote: (shown: number) => `최근 ${shown}건을 보입니다.`,
-  logExportPeriod: '로그인 이력을 내보내려면 기간의 시작일과 끝일이 모두 있어야 합니다.',
+  logExportPeriod: '로그인 이력을 내보내려면 기간의 시작일과 종료일이 모두 있어야 합니다.',
 
   // ── 자동 차단 ──────────────────────────────────────
   blockTitle: '자동 차단',

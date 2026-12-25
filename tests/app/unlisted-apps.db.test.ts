@@ -214,7 +214,7 @@ describe('구획 · 판정(13-359 ④⑤)', () => {
 })
 
 describe('연 1회 소프트웨어 재검토 줄(13-359 ⑥)', () => {
-  it('덧붙임 "원장에 없는 앱 n" 과 완료 때 남기는 두 칸 — 기능이 꺼지면 둘 다 없음', async () => {
+  it('덧붙임 "등록되지 않은 앱 n" 과 완료 때 남기는 두 칸 — 기능이 꺼지면 둘 다 없음', async () => {
     await runUnlistedApps(g.f, DAY1)
     expect(await countUnlistedAppsNote(admin)).toEqual({ unlistedApps: 2 })
     await updateUnlistedApp(admin, { provider: 'MICROSOFT', appKey: SP_TALK, excluded: true })

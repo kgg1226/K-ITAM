@@ -5,7 +5,7 @@ import {
 } from './features'
 
 describe('묶음 (13-339 ②)', () => {
-  it('기본 11 · 운영 9 · 보안과 심사 16(증적 일감이 하나씩 더한다 — 사고 대응 모의훈련 R-289 포함, 운영에 임직원 자동 반영 R-300 · 원장에 없는 업무 도구 찾기 R-301)', () => {
+  it('기본 11 · 운영 9 · 보안과 심사 16(증적 일감이 하나씩 더한다 — 사고 대응 모의훈련 R-289 포함, 운영에 임직원 자동 반영 R-300 · 등록되지 않은 업무 도구 찾기 R-301)', () => {
     const count = (g: string) => FEATURES.filter((f) => f.group === g).length
     expect([count('BASIC'), count('OPS'), count('AUDIT')]).toEqual([11, 9, 16])
   })

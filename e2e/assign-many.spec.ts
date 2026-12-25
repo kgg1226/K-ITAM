@@ -110,7 +110,7 @@ test('목록에서 직무로 할당하고(14 · 17), 상세에서 직무로 해�
   // 목록에서 해제하지 않는다 — 상세에서 한다
   await page.locator('.role-pick').getByLabel('직무로 선택').selectOption({ label: `${role} (재직 2명)` })
   await page.locator('.role-pick').getByRole('button', { name: '선택', exact: true }).click()
-  await expect(page.locator('.field-done')).toHaveText(`${role} 재직자의 계정 2건을 골랐습니다.`)
+  await expect(page.locator('.field-done')).toHaveText(`${role} 재직자의 계정 2건을 선택했습니다.`)
   // 일괄 처리 막대 하나(03-decisions ⑩ S-5) — 고른 수와 플랜별 수(13-36)
   const bar = page.getByRole('region', { name: '선택한 항목 일괄 처리' })
   await expect(bar).toContainText('2개 선택')

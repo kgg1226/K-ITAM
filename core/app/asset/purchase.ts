@@ -32,7 +32,7 @@ export async function changePurchaseIn(
   const before = await repo.findById(input.assetId)
   if (!before) throw new NotFound(input.assetId)
   if (before.purchasePrice === input.purchasePrice && before.purchasedAt === input.purchasedAt) {
-    throw new Invalid('바뀐 것이 없습니다.')
+    throw new Invalid('변경된 것이 없습니다.')
   }
   const after: Asset = { ...before, version: input.version, purchasePrice: input.purchasePrice, purchasedAt: input.purchasedAt }
   await repo.save(after)

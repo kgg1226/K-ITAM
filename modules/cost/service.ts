@@ -1148,7 +1148,7 @@ export async function rebuildStaleMonths(ctx: Ctx, id: string): Promise<boolean>
     await writeSystemChangeLog(tx, {
       entity: 'contract', entityId: id, type: 'CONTRACT_UPDATE', label: c.name, action: 'UPDATE',
       before: { accrualMonths: new Set(rows.map((r) => r.period)).size },
-      after: { accrualMonths: c.months, reason: 'R-34 계약 개월 수로 월간 비용을 다시 만듦' },
+      after: { accrualMonths: c.months, reason: '계약 개월 수로 월간 비용을 다시 만듦' },
     })
     return true
   })
@@ -3613,7 +3613,7 @@ export async function updateSoftwareRaise(
     return { sw, byManager }
   })
   if (done.byManager) {
-    await reportManagerAction(ctx, { id: done.sw.id, label: done.sw.name, href: `/software/${done.sw.id}` }, '내년 예상 인상률을 바꿨습니다', PATH_RAISE)
+    await reportManagerAction(ctx, { id: done.sw.id, label: done.sw.name, href: `/software/${done.sw.id}` }, '내년 예상 인상률을 변경했습니다', PATH_RAISE)
   }
 }
 

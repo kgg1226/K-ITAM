@@ -122,7 +122,7 @@ describe('임직원 상태를 바꿀 수 없을 때의 문장(리뷰 50) — 화
   })
 
   it('그 상태로 바꿀 수 있는 상태와 지금 상태를 말한다 — 퇴사는 "퇴사 취소" 를 가리킨다', async () => {
-    expect(await text('ON_LEAVE', 'ON_LEAVE')).toBe('재직인 사람만 휴직으로 바꿀 수 있습니다. 지금 상태는 휴직입니다.')
+    expect(await text('ON_LEAVE', 'ON_LEAVE')).toBe('재직인 사람만 휴직으로 변경할 수 있습니다. 지금 상태는 휴직입니다.')
     expect(await text('ACTIVE', 'ACTIVE')).toBe('휴직인 사람만 재직으로 돌릴 수 있습니다. 지금 상태는 재직입니다.')
     expect(await text('LEFT', 'ACTIVE')).toContain('퇴사 취소')
   })
@@ -200,7 +200,7 @@ describe('같은 이름의 조직(03-decisions 13-178, 리뷰 R-93)', () => {
 
   it('오류 문구는 이름 바로 뒤에 조사를 붙이지 않는다(13-171 ④)', () => {
     expect(ko.orgNameTaken('개발본부')).toBe('같은 상위 조직 아래 "개발본부" 조직이 이미 있습니다.')
-    expect(ko.orgDupeNotice(2)).toBe('같은 상위 아래 이름이 겹치는 조직 2개 — 이름을 바꿔 가르십시오')
+    expect(ko.orgDupeNotice(2)).toBe('같은 상위 아래 이름이 겹치는 조직 2개 — 이름을 변경해 구분하십시오')
   })
 })
 
@@ -323,7 +323,7 @@ describe('임직원 가져오기 — 판정 규칙', () => {
     expect(r).toEqual({ rowNo: 2, kind: 'NEW', email: 'hajun.jung@example.com', set: { name: '정하준', orgId: 'o-hr', jobRoleId: 'r-hr', title: null, ...EMP } })
   })
 
-  it('같은 이메일(대소문자 무시) · 바뀐 칸 있음 → 변경, 바뀐 칸만', () => {
+  it('같은 이메일(대소문자 무시) · 변경된 칸 있음 → 변경, 바뀐 칸만', () => {
     const [r] = judge(['강미나', 'MINA.KANG@example.com', '본사 › 개발팀', '매니저', '개발자'])
     expect(r).toEqual({ rowNo: 2, kind: 'UPDATE', personId: 'p1', version: 3, set: { orgId: 'o-dev1', jobRoleId: 'r-dev' } })
   })

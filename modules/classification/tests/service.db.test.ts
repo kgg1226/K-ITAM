@@ -194,7 +194,7 @@ describe('변경 이력', () => {
     expect(rows[0].hasDetail).toBe(true)
   })
 
-  it('내보내기(가림 끔)에는 전후 값이 들어가고, 가림을 켜면 대상 · 변경 전 · 변경 후 칸이 없다(03-decisions 13-31)', async () => {
+  it('내보내기(마스킹 끔)에는 전후 값이 들어가고, 가림을 켜면 대상 · 변경 전 · 변경 후 칸이 없다(03-decisions 13-31)', async () => {
     const a = await createClass(admin, { parentId: null, name: '노트북', code: 'NB' })
     await updateClass(admin, { id: a.id, version: 0, name: '랩톱' })
     const csv = await exportText(admin)

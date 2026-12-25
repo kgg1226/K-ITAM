@@ -15,7 +15,7 @@ const UpdateInput = z
     amountKrw: zWon.optional(),
     note: z.string().trim().max(500).nullable().optional(),
   })
-  .refine((v) => Object.keys(v).length > 0, '고칠 내용이 없습니다.')
+  .refine((v) => Object.keys(v).length > 0, '수정할 내용이 없습니다.')
 
 type Params = { params: Promise<{ id: string }> }
 

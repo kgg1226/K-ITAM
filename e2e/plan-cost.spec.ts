@@ -5,7 +5,7 @@ import { pickChip, uniqueTag } from './helpers'
 /**
  * 플랜 단가 기준 비용 화면(03-flows 13 "플랜 단가로 세는 비용", 03-decisions 13-74 · 13-121 ~ 13-126, 리뷰 R-38).
  * - 플랜 요약 표의 "월 환산" 칸 — 단가 플랜은 "좌석 n석 × 월 ₩x" 와 그 곱, 단가 없는 플랜은 "계약으로 셈"
- * - 단가 플랜을 덮는 계약 — 계약 탭에 "계약 ₩a · 단가로 센 값 ₩b · 차이 ₩c", 단가 없는 플랜이 섞이면 경고(13-122)
+ * - 단가 플랜을 덮는 계약 — 계약 탭에 "계약 ₩a · 단가로 계산한 값 ₩b · 차이 ₩c", 단가 없는 플랜이 섞이면 경고(13-122)
  * - 시트 상한을 넘는 할당은 막는다 — 비용 문장 없이 붉은 숫자 줄만(13-222 ③ · 13-223. 예전 13-88 의 비용 문장은 없앰)
  * - 소프트웨어 등록 · 수정 칸의 기본 플랜(좌석 상한 · 좌석당 단가 · 단가 기준), 플랜을 처음 더할 때 기본 플랜 계정 옮기기(13-123)
  * 빈 DB 를 전제하지 않는다 — 자기가 만든 것만 본다. 사람 이름 · 메일은 지어낸 값이다.
@@ -88,7 +88,7 @@ test('단가 플랜 — 요약 표의 월 환산 · 덮인 계약의 비교 줄 
   await expect(page.getByRole('note').filter({ hasText: '단가 없는 플랜(단가 없음)의 비용이 빠집니다 — 플랜마다 계약을 나누거나 단가를 넣으십시오.' })).toBeVisible()
   await page.goto(`/ko/software/${sw.id}?tab=contracts`)
   const line = page.locator('.costs__rank li').filter({ has: page.locator(`a[href$="/contracts/${contract.id}"]`) })
-  await expect(line.locator('.software-detail__compare')).toHaveText('계약 ₩100,000 · 단가로 센 값 ₩20,000 · 차이 ₩80,000')
+  await expect(line.locator('.software-detail__compare')).toHaveText('계약 ₩100,000 · 단가로 계산한 값 ₩20,000 · 차이 ₩80,000')
   await expect(page.getByRole('note').filter({ hasText: '단가 없는 플랜(단가 없음)의 비용이 빠집니다' })).toBeVisible()
 })
 

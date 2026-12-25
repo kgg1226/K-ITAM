@@ -38,7 +38,7 @@ test('기간 — 1년이 기본(13-217 — 예전 "연간"), 기타 3년이면 �
   await expect(end).toHaveValue('2026/02/28')
   await expect(months).toHaveValue('1')
 
-  // 종료일을 고치면 직접 — "자동" 이 빠지고 계약 개월 수는 날짜로 센 값
+  // 종료일을 고치면 직접 — "자동" 이 빠지고 계약 개월 수는 날짜로 계산한 값
   await term.getByRole('radio', { name: '1년' }).check()
   await expect(end).toHaveValue('2027/01/30')
   await end.fill('2027/02/15')

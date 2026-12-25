@@ -146,7 +146,7 @@ export async function updateIpGuard(
         ? { enabled: true, confirmedAt: null, pendingUntil: new Date(Date.now() + GRACE_MS), version: { increment: 1 } }
         : { enabled: false, confirmedAt: null, pendingUntil: null, version: { increment: 1 } },
     })
-    if (r.count === 0) throw new Conflict('그 사이 다른 곳에서 설정이 바뀌었습니다. 화면을 새로고침한 뒤 다시 하십시오.')
+    if (r.count === 0) throw new Conflict('그 사이 다른 곳에서 설정이 변경되었습니다. 화면을 새로고침한 뒤 다시 하십시오.')
     const after = await tx.ipSetting.findUniqueOrThrow({ where: { id: 1 } })
     await writeChangeLog(tx, ctx, {
       entity: 'ip_setting', entityId: '1',
@@ -177,7 +177,7 @@ export async function confirmIpGuard(
       where: { id: 1, version: input.version, enabled: true, confirmedAt: null, pendingUntil: { gt: now } },
       data: { confirmedAt: now, pendingUntil: null, version: { increment: 1 } },
     })
-    if (r.count === 0) throw new Conflict('그 사이 설정이 바뀌었거나 유예가 끝났습니다. 화면을 새로고침하십시오.')
+    if (r.count === 0) throw new Conflict('그 사이 설정이 변경되었거나 유예가 끝났습니다. 화면을 새로고침하십시오.')
     const after = await tx.ipSetting.findUniqueOrThrow({ where: { id: 1 } })
     await writeChangeLog(tx, ctx, {
       entity: 'ip_setting', entityId: '1',
@@ -456,7 +456,7 @@ export async function releaseBlock(ctx: Ctx, id: string, input: { version: numbe
       where: { id, version: input.version, releasedAt: null },
       data: { releasedAt: new Date(), releasedBy: ctx.userId, version: { increment: 1 } },
     })
-    if (r.count === 0) throw new Conflict('그 사이 차단이 바뀌었습니다. 화면을 새로고침하십시오.')
+    if (r.count === 0) throw new Conflict('그 사이 차단이 변경되었습니다. 화면을 새로고침하십시오.')
     const after = await tx.block.findUniqueOrThrow({ where: { id } })
     await writeChangeLog(tx, ctx, {
       entity: 'block', entityId: id,
@@ -473,13 +473,13 @@ export async function escalateBlock(ctx: Ctx, id: string, input: { version: numb
   await prisma.$transaction(async (tx) => {
     const before = await tx.block.findUnique({ where: { id } })
     if (!before) throw new NotFound()
-    if (before.releasedAt) throw new Conflict('해제된 차단은 영구로 올릴 수 없습니다.')
+    if (before.releasedAt) throw new Conflict('해제된 차단은 영구 차단으로 변경할 수 없습니다.')
     if (before.permanent) throw new Conflict('이미 영구 차단입니다.')
     const r = await tx.block.updateMany({
       where: { id, version: input.version, releasedAt: null },
       data: { permanent: true, version: { increment: 1 } },
     })
-    if (r.count === 0) throw new Conflict('그 사이 차단이 바뀌었습니다. 화면을 새로고침하십시오.')
+    if (r.count === 0) throw new Conflict('그 사이 차단이 변경되었습니다. 화면을 새로고침하십시오.')
     const after = await tx.block.findUniqueOrThrow({ where: { id } })
     await writeChangeLog(tx, ctx, {
       entity: 'block', entityId: id,

@@ -1577,7 +1577,7 @@ export type AccountPatch = {
 
 export async function updateAccount(ctx: Ctx, input: AccountPatch): Promise<AssignResultDto> {
   const keys = ['planId', 'isAdmin', 'consumesSeat', 'loginId', 'status'] as const
-  if (keys.every((k) => input[k] === undefined)) throw new Invalid('고칠 내용이 없습니다.')
+  if (keys.every((k) => input[k] === undefined)) throw new Invalid('수정할 내용이 없습니다.')
   const sw = await softwareOfAccount(input.id)
   requireManageOf(ctx, sw)
   if (sw.isShared) requireManage(ctx)
@@ -3476,7 +3476,7 @@ export async function runUnlistedApps(f: SeatFetch = realSeatFetch, now: Date = 
     await prisma.$transaction(async (tx) => {
       await tx.unlistedAppRun.create({ data: { provider, at: now, ok: false, failReason: reason } })
     })
-    log.warn({ provider, reason }, '원장에 없는 업무 도구 찾기 실패')
+    log.warn({ provider, reason }, '등록되지 않은 업무 도구 찾기 실패')
     return { ok: false, failReason: reason }
   }
   const conn = await seatConnOf(provider)
@@ -3490,7 +3490,7 @@ export async function runUnlistedApps(f: SeatFetch = realSeatFetch, now: Date = 
   try {
     return await prisma.$transaction((tx) => applyUnlistedAppsTx(tx, found, now))
   } catch (e) {
-    log.error({ provider, ...errFields(e) }, '원장에 없는 업무 도구 반영 중 오류')
+    log.error({ provider, ...errFields(e) }, '등록되지 않은 업무 도구 반영 중 오류')
     return fail('PARSE')
   }
 }

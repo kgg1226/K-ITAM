@@ -4,7 +4,7 @@ import { overflowsX, watchErrors } from './helpers'
 
 /**
  * 단계 U-9 — CSV 예시 파일(03-flows 14 "예시 파일", 05-questions U9-1 · U9-2 (가))를 **화면으로** 본다.
- * 말단 분류 둘을 고르면 속성 열이 한 번씩 들어가고, 받은 파일을 그대로 올리면 "예시 행 1건 건너뜀" 만 나온다.
+ * 최하위 분류 둘을 고르면 속성 열이 한 번씩 들어가고, 받은 파일을 그대로 올리면 "예시 행 1건 건너뜀" 만 나온다.
  * 빈 DB 를 전제하지 않는다 — 자기가 만든 분류만 본다.
  */
 
@@ -32,7 +32,7 @@ test('예시 파일 — 분류 둘의 속성 열이 한 번씩, 받은 파일을
   expect((await addAttr(page, { classId: one.id, key: 'e2e_warranty', label: '보증 만료일', type: 'date' })).status()).toBe(400)
 
   await page.goto('/ko/import')
-  await expect(page.locator('.import__steps li[aria-current="step"]')).toHaveText('1예시 파일 받기')
+  await expect(page.locator('.import__steps li[aria-current="step"]')).toHaveText('1예시 파일 다운로드')
   await expect(page.locator('.import__template')).toContainText('분류를 선택하십시오')
   // 상위 분류(대)는 고를 수 없다 — 말단만 경로로 보인다
   await expect(page.locator('.import__chip', { hasText: `E2E 예시 대 ${t} › E2E 예시 하나 ${t}` })).toHaveCount(1)

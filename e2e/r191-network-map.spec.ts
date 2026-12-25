@@ -47,11 +47,11 @@ async function diagram(browser: Browser, extra: string): Promise<Buffer> {
 const DRAWIO = '<?xml version="1.0" encoding="UTF-8"?>\n<mxfile host="example.com"><diagram name="망 구성"/></mxfile>\n'
 
 async function upload(page: Page, file: { name: string; mimeType: string; buffer: Buffer }, note: string, capture?: string) {
-  await page.getByRole('button', { name: '새 판 업로드' }).click()
-  const dlg = page.getByRole('dialog', { name: '새 판 업로드' })
+  await page.getByRole('button', { name: '새 버전 업로드' }).click()
+  const dlg = page.getByRole('dialog', { name: '새 버전 업로드' })
   await expect(dlg).toBeVisible()
   await dlg.getByLabel('파일 (PNG · PDF · .drawio)').setInputFiles(file)
-  await dlg.getByLabel('바뀐 점').fill(note)
+  await dlg.getByLabel('변경된 점').fill(note)
   if (capture) await shot(page, capture, false)
   await dlg.getByRole('button', { name: '업로드' }).click()
   await expect(dlg).toBeHidden()
@@ -59,7 +59,7 @@ async function upload(page: Page, file: { name: string; mimeType: string; buffer
 
 const listRows = (page: Page) => page.locator('.netmap__table tbody tr')
 
-test('최고 관리자 — 빈 상태, 새 판 셋, 현재 판 · 판 목록 순서, 사이드바 아홉 줄, 정기 점검 링크 (R-191)', async ({ page, browser }) => {
+test('최고 관리자 — 빈 상태, 새 판 셋, 현재 판 · 버전 목록 순서, 사이드바 아홉 줄, 정기 점검 링크 (R-191)', async ({ page, browser }) => {
   test.skip(process.env.E2E_EMPTY_DB !== '1', '빈 시험 DB 에서만 — E2E_EMPTY_DB=1')
   test.setTimeout(180_000)
   const errors = watchErrors(page)
@@ -77,17 +77,17 @@ test('최고 관리자 — 빈 상태, 새 판 셋, 현재 판 · 판 목록 순
   // 빈 상태 — 한 줄과 [새 판 올리기], 설명 문장 없음(13-247)
   await expect(page.getByRole('heading', { level: 1, name: '네트워크 구성도' })).toBeVisible()
   await expect(page.locator('.page-head__text p')).toHaveCount(0)
-  await expect(page.locator('.netmap .empty')).toHaveText('올린 구성도가 없습니다.')
+  await expect(page.locator('.netmap .empty')).toHaveText('업로드한 구성도가 없습니다.')
   await shot(page, 'r191-empty-light-1280')
 
-  // 바뀐 점 없이 · 형식이 다른 파일은 받지 않는다
-  await page.getByRole('button', { name: '새 판 업로드' }).click()
-  const dlg = page.getByRole('dialog', { name: '새 판 업로드' })
+  // 변경된 점 없이 · 형식이 다른 파일은 받지 않는다
+  await page.getByRole('button', { name: '새 버전 업로드' }).click()
+  const dlg = page.getByRole('dialog', { name: '새 버전 업로드' })
   await dlg.getByLabel('파일 (PNG · PDF · .drawio)').setInputFiles({ name: '망.png', mimeType: 'image/png', buffer: await diagram(browser, '') })
   await dlg.getByRole('button', { name: '업로드' }).click()
-  await expect(dlg.getByRole('alert')).toHaveText('바뀐 점을 적어야 합니다.')
+  await expect(dlg.getByRole('alert')).toHaveText('변경된 점을 적어야 합니다.')
   await dlg.getByLabel('파일 (PNG · PDF · .drawio)').setInputFiles({ name: '망.png', mimeType: 'image/png', buffer: Buffer.from('<html></html>') })
-  await dlg.getByLabel('바뀐 점').fill('형식 다름')
+  await dlg.getByLabel('변경된 점').fill('형식 다름')
   await dlg.getByRole('button', { name: '업로드' }).click()
   await expect(dlg.getByRole('alert')).toHaveText('PNG · PDF · .drawio 파일만 받습니다.')
   await dlg.getByRole('button', { name: '취소' }).click()
@@ -105,7 +105,7 @@ test('최고 관리자 — 빈 상태, 새 판 셋, 현재 판 · 판 목록 순
   // 현재 판 — 가장 큰 번호의 PNG 를 미리보기로, 판 목록은 최신이 위(고치기 · 지우기 없음)
   await expect(page.locator('.netmap__meta p')).toHaveText(/^판 3 · \d{4}\/\d{2}\/\d{2} · /)
   const img = page.locator('.netmap__view img')
-  await expect(img).toHaveAttribute('alt', '네트워크 구성도 판 3')
+  await expect(img).toHaveAttribute('alt', '네트워크 구성도 버전 3')
   await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth)).toBeGreaterThan(0)
   await expect(listRows(page).locator('.netmap__ver')).toHaveText(['판 3', '판 2', '판 1'])
   await expect(listRows(page).locator('.netmap__note')).toHaveText(['DB 서버 추가', '사무실망 대역 분리', '처음 올림'])

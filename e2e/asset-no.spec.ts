@@ -30,12 +30,12 @@ test('분류를 바꿀 때 새 번호를 받고, 번호를 직접 고치고, 다
   await page.goto(`/ko/assets/${otherId}`)
   const otherNo = (await page.locator('.page-head h1').innerText()).trim()
 
-  // ── 분류를 바꾸면 "새 자산번호 받기" 가 나타나고 기본은 꺼져 있다 ──
+  // ── 분류를 바꾸면 "새 자산번호 발급" 가 나타나고 기본은 꺼져 있다 ──
   await page.goto(`/ko/assets/${id}/edit`)
   const no = page.locator('#assetNo')
   const before = (await no.inputValue()).trim()
   expect(before).toMatch(/^GEN-/)
-  const reissue = page.getByLabel('새 자산번호 받기')
+  const reissue = page.getByLabel('새 자산번호 발급')
   await expect(reissue).toHaveCount(0)
   await page.selectOption('#class', classId)
   await expect(reissue).toBeVisible()

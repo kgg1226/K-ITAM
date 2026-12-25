@@ -163,7 +163,7 @@ test('내보내기 — 한 번 받으면 증적 세 건과 계약·비용, 목�
   }
 
   const first = page.locator('.exports__monthly .exports__table tbody tr').first()
-  const href = (await first.locator('a:has-text("받기")').getAttribute('href'))!
+  const href = (await first.locator('a:has-text("다운로드")').getAttribute('href'))!
   const res = await page.request.get(href)
   expect(res.status()).toBe(200)
   expect(res.headers()['content-type']).toBe('application/zip')
@@ -207,7 +207,7 @@ test('즉시 내보내기 — 자산 목록에서 고른 자산을 들고 와 �
   // ── 자산 목록에서 둘을 고르고 "선택 항목 내보내기 →"(13-12) ──
   await page.goto(`/ko/assets?q=${encodeURIComponent(`E2E 즉시 ${t}`)}`)
   await expect(page.locator('.assets__table tbody tr')).toHaveCount(2)
-  await page.getByRole('checkbox', { name: '이 쪽의 자산 모두 선택' }).check()
+  await page.getByRole('checkbox', { name: '이 페이지의 자산 모두 선택' }).check()
   await page.getByRole('region', { name: '선택한 항목 일괄 처리' }).getByRole('button', { name: '선택 항목 내보내기 →' }).click()
   await expect(page).toHaveURL(/\/ko\/exports\?from=assets$/)
 
@@ -269,7 +269,7 @@ test('변경 이력의 "이 조건으로 내보내기" — 거른 조건을 들�
   await expect(form.getByRole('checkbox', { name: '계정 목록' })).not.toBeChecked()
   // 기간 기본값 — 이번 달 1일 ~ 오늘, yyyy/mm/dd
   const from = form.getByRole('textbox', { name: '시작일' })
-  const to = form.getByRole('textbox', { name: '끝일' })
+  const to = form.getByRole('textbox', { name: '종료일' })
   await expect(from).toHaveValue(`${today.slice(0, 8)}01`)
   await expect(to).toHaveValue(today)
 

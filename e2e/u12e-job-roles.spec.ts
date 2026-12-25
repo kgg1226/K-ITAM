@@ -64,14 +64,14 @@ test('직무 화면 — "직무 추가" 로 만들고, 표에서 고르면 오�
   const edit = side.getByRole('form', { name: `${name} 직무 수정` })
   await expect(edit).toBeVisible()
   await expect(side.getByRole('region', { name: `${name} 기본 라이선스` })).toBeVisible()
-  await expect(edit.getByRole('note')).toContainText('자산 1건의 점수가 함께 바뀝니다')
+  await expect(edit.getByRole('note')).toContainText('자산 1건의 점수가 함께 변경됩니다')
 
   // 점수를 바꾸고 저장 → 한 번 더 누르게 한다
   await edit.getByRole('group', { name: 'I 무결성' }).getByRole('button', { name: '2' }).click()
   await edit.getByRole('button', { name: '저장' }).click()
-  await expect(edit.getByRole('alert')).toHaveText('1건의 자산 등급이 함께 바뀝니다. 계속할까요?')
+  await expect(edit.getByRole('alert')).toHaveText('1건의 자산 등급이 함께 변경됩니다. 계속할까요?')
   await edit.getByRole('button', { name: '확인하고 저장' }).click()
-  await expect(side.getByRole('status')).toHaveText('1건의 자산 등급을 함께 바꿨습니다.')
+  await expect(side.getByRole('status')).toHaveText('1건의 자산 등급을 함께 변경했습니다.')
 
   // 같은 이름을 다시 누르면 고르기가 풀린다
   await row.getByRole('link', { name }).click()

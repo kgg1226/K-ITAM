@@ -1,8 +1,8 @@
 // 리뷰 R-244 — 보안 교육 · 서약 자동 수집(03-flows 34 · 03-decisions 13-290).
-// - 일반 설정 › 외부 연동 넷째 · 다섯째 줄 "보안 교육 이수" · "보안 서약" — 마지막 수집 · 수집 실패 n일(2일 넘으면 주황) · "원장에 없는 이메일 n" 창
-// - 정기 점검 "로그 점검" 줄 상태 뒤 "원장에 없는 이메일 n"(처음 보인 지 30일 넘은 것만)
+// - 일반 설정 › 외부 연동 넷째 · 다섯째 줄 "보안 교육 이수" · "보안 서약" — 마지막 수집 · 수집 실패 n일(2일 넘으면 주황) · "등록되지 않은 이메일 n" 창
+// - 정기 점검 "로그 점검" 줄 상태 뒤 "등록되지 않은 이메일 n"(처음 보인 지 30일 넘은 것만)
 // - 임직원 상세 서약일 title "자동 수집 · Docusign · …", 정보 수정의 보안 서약 줄은 입력 칸 대신 날짜 글자
-// 바깥 서비스는 부르지 않는다 — 실행 기록 · 원장에 없는 이메일 · 자동 수집 서약 줄은 이 시험이 DB 에 직접 넣고 끝에 지운다(자기 줄만).
+// 바깥 서비스는 부르지 않는다 — 실행 기록 · 등록되지 않은 이메일 · 자동 수집 서약 줄은 이 시험이 DB 에 직접 넣고 끝에 지운다(자기 줄만).
 // 서버를 `TRAINING_PROVIDER=xapi PLEDGE_PROVIDER=docusign` 로 띄우고 `E2E_SYNC_PROVIDERS=1` 일 때만 돈다(자격 값은 필요 없다 — 줄 표시만 본다).
 // 기능 "보안 교육 · 서약 자동 수집" 은 저장 api 로 켜고 끝에서 다시 끈다. 이메일은 example.com, 이름은 지어낸 값.
 import { expect, test, type Page } from '@playwright/test'
@@ -40,7 +40,7 @@ test.beforeAll(async ({ browser }) => {
   const p = db()
   try {
     const now = Date.now()
-    // 교육: 오늘 05:40 성공 · 원장에 없는 이메일 둘(하나는 40일 전 처음 보임)
+    // 교육: 오늘 05:40 성공 · 등록되지 않은 이메일 둘(하나는 40일 전 처음 보임)
     // 서약: 4일 전 성공 뒤 3일 전부터 실패
     const runs = [
       { kind: 'TRAINING' as const, provider: 'XAPI' as const, startedAt: new Date(now - 60_000), ok: true, received: 12, matched: 10, added: 3, unknown: 2 },
@@ -79,7 +79,7 @@ test.afterAll(async ({ browser }) => {
 })
 
 for (const [w, theme] of [[1280, 'light'], [1280, 'dark'], [390, 'light']] as const) {
-  test(`r244 외부 연동 두 줄 · 원장에 없는 이메일 창 ${w} ${theme}`, async ({ page }) => {
+  test(`r244 외부 연동 두 줄 · 등록되지 않은 이메일 창 ${w} ${theme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: theme })
     await page.setViewportSize({ width: w, height: 900 })
     const errs = watchErrors(page)
@@ -92,7 +92,7 @@ for (const [w, theme] of [[1280, 'light'], [1280, 'dark'], [390, 'light']] as co
     await expect(pledge).toContainText('Docusign')
     const fail = pledge.locator('.tag', { hasText: '수집 실패 · 3일' })
     await expect(fail).toHaveClass(/tag--late/)
-    const open = training.getByRole('button', { name: /원장에 없는 이메일/ })
+    const open = training.getByRole('button', { name: /등록되지 않은 이메일/ })
     // 이 시험이 넣은 둘 — 다른 시험이 남긴 줄이 있으면 더 많을 수 있다
     expect(Number(await open.locator('.sync-unknown__count').textContent())).toBeGreaterThanOrEqual(2)
     expect(await open.locator('.sync-unknown__count').evaluate((e) => getComputedStyle(e).color)).not.toBe(await open.evaluate((e) => getComputedStyle(e).color))
@@ -105,7 +105,7 @@ for (const [w, theme] of [[1280, 'light'], [1280, 'dark'], [390, 'light']] as co
     await page.screenshot({ path: `${DIR}/integrations-${w}-${theme}.png`, fullPage: true })
 
     await open.click()
-    const dlg = page.getByRole('dialog', { name: '보안 교육 이수 · 원장에 없는 이메일' })
+    const dlg = page.getByRole('dialog', { name: '보안 교육 이수 · 등록되지 않은 이메일' })
     await expect(dlg).toBeVisible()
     const cell = dlg.locator(`td[title="old-${tag}@example.com"]`)
     await expect(cell).toBeVisible()
@@ -118,12 +118,12 @@ for (const [w, theme] of [[1280, 'light'], [1280, 'dark'], [390, 'light']] as co
   })
 }
 
-test('r244 정기 점검 로그 점검 줄 — 30일 넘은 원장에 없는 이메일 수', async ({ page }) => {
+test('r244 정기 점검 로그 점검 줄 — 30일 넘은 등록되지 않은 이메일 수', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
   const errs = watchErrors(page)
   await page.goto('/ko/settings/checks')
   const row = page.locator('tr[data-task="LOG_REVIEW"]')
-  await expect(row).toContainText('원장에 없는 이메일')
+  await expect(row).toContainText('등록되지 않은 이메일')
   const n = row.locator('.checks__counts-warn')
   expect(Number(await n.textContent())).toBeGreaterThanOrEqual(1)
   await row.scrollIntoViewIfNeeded()

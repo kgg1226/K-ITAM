@@ -81,7 +81,7 @@ test('분류를 옮기면 미리보기를 보고 확인한 뒤 하위와 함께 
   await expect(panel.locator('dd').nth(3)).toHaveText('1') // 영향을 받는 자산
   await expect(panel).toContainText(`E2E 램 ${t}`)
   await expect(panel).toContainText('1건의 자산에 값이 있습니다')
-  await expect(panel).toContainText('분류 코드와 자산번호는 바뀌지 않습니다')
+  await expect(panel).toContainText('분류 코드와 자산번호는 변경되지 않습니다')
   await confirm.click()
 
   await expect(page.locator('.classification__notice')).toHaveText('옮겼습니다.')

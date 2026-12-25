@@ -30,7 +30,7 @@ export class CloudNetworkError extends Error {
   constructor() { super('클라우드에 닿지 못했다') }
 }
 export class CloudConfigError extends Error {
-  constructor() { super('클라우드 연동 설정 값이 비었거나 꼴이 틀렸다') }
+  constructor() { super('클라우드 연동 설정 값이 비었거나 형식이 틀렸다') }
 }
 export class CloudAuthError extends Error {
   constructor() { super('클라우드 자격을 받지 못했다') }

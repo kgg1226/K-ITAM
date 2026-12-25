@@ -84,7 +84,7 @@ describe('운영 상태·사용자 — 전이표로 한 단계만 (03-flows 14)'
   })
 
   it('폐기된 자산은 상태를 바꾸지 않는다', () => {
-    expect(planTransition(at('DISPOSED'), { opStatus: 'IN_STOCK' })).toEqual({ kind: 'ERROR', message: '폐기된 자산은 상태를 바꿀 수 없습니다.' })
+    expect(planTransition(at('DISPOSED'), { opStatus: 'IN_STOCK' })).toEqual({ kind: 'ERROR', message: '폐기된 자산은 상태를 변경할 수 없습니다.' })
     expect(planTransition(at('DISPOSED'), {})).toEqual({ kind: 'NONE' })
     // 이미 폐기한 자산에 "폐기" 를 다시 적으면 바뀜 없음 — 폐기 안내 오류가 아니다(리뷰 51 둘째 판)
     expect(planTransition(at('DISPOSED'), { opStatus: 'DISPOSED' })).toEqual({ kind: 'NONE' })

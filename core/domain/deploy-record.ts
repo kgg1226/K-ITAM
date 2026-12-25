@@ -47,7 +47,7 @@ export function parseDeployArgs(argv: readonly string[]): DeployInput | { error:
   const restored = v.restored === true
   if (result === 'OK' && (restored || stageText)) return { error: '성공한 배포에는 --restored · --stage 를 쓰지 않습니다' }
   if (result === 'FAIL' && !stageText) return { error: '실패한 배포에는 --stage 가 있어야 합니다' }
-  if (restored && stageText !== 'NGINX') return { error: '이전 판 복귀는 전환 뒤 헬스체크(NGINX) 실패에서만 있습니다' }
+  if (restored && stageText !== 'NGINX') return { error: '이전 버전 복귀는 전환 뒤 헬스체크(NGINX) 실패에서만 있습니다' }
   return {
     commit, pr: prText ? Number(prText) : null, result: result as DeployResult, restored,
     stage: stageText ? (stageText as DeployStage) : null,

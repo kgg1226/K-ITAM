@@ -142,7 +142,7 @@ test('분류 · 속성 정의 · 조직도 — 긴 이름의 자산 표, 빈 분
     // ── 라 — 빈 분류의 말 ──
     const empty = await post(page, '/api/classification/classes', { parentId: null, name: `E2E 빈 분류 ${tag}`, code: await freeCode(page) })
     await page.goto(`/ko/settings/attributes?classId=${empty.id}`)
-    await expect(page.locator('.attr-def__empty')).toContainText("기본 속성 템플릿에서 가져오거나 머리의 '속성 추가' 로 첫 속성을 추가하십시오.")
+    await expect(page.locator('.attr-def__empty')).toContainText("기본 속성 템플릿에서 가져오거나 화면 위 '속성 추가' 로 첫 속성을 추가하십시오.")
     await expect(page.locator('.attr-def__empty')).not.toContainText('아래에서')
 
     await user.goto(`/ko/settings/attributes?classId=${empty.id}`)

@@ -45,8 +45,8 @@ test('줄 끝 "수정" 으로 칸을 열고 잠금 · 막는 문구를 보며 �
   // 정의된 곳 · 적용 범위(폐기 제외) · 키 잠금 · 타입 잠금(값이 있는 자산 2대)
   await expect(form.locator('.attr-edit__where')).toContainText(`정의된 곳 E2E 속성 대 ${t} · E2E 속성 대 ${t} 및 하위 분류(E2E 속성 소 ${t})에 적용 · 3대`)
   await expect(form.getByLabel('키', { exact: true })).toHaveJSProperty('readOnly', true)
-  await expect(form.getByLabel('키', { exact: true })).toHaveAccessibleDescription('가져오기 · 내보내기의 열 이름이라 바꾸지 않습니다')
-  await expect(form.getByLabel('타입', { exact: true })).toHaveAccessibleDescription('값이 있는 자산 2대 — 값이 없을 때만 바뀝니다')
+  await expect(form.getByLabel('키', { exact: true })).toHaveAccessibleDescription('가져오기 · 내보내기의 열 이름이라 변경하지 않습니다')
+  await expect(form.getByLabel('타입', { exact: true })).toHaveAccessibleDescription('값이 있는 자산 2대 — 값이 없을 때만 변경됩니다')
 
   // ── 필수 — 값이 빈 자산이 있어 막힌다. 눌러도 켜지지 않고 까닭을 읽는다 ──
   const required = form.getByRole('checkbox', { name: '필수' })

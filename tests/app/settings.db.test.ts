@@ -284,7 +284,7 @@ describe('관리자 설정 › 알림 · 메신저 — 웹훅 주소 칸(13-147,
     // 이력 — "바꿨다" 한 줄, 전 · 후 값 없음
     const log = await prisma.changeLog.findMany({ where: { type: 'SETTING_UPDATE', entityId: 'messengerWebhookUrl' } })
     expect(log).toHaveLength(1)
-    expect(log[0]).toMatchObject({ label: 'Slack 웹훅 주소를 바꿨다', before: null, after: null, actorId: editor.userId })
+    expect(log[0]).toMatchObject({ label: 'Slack 웹훅 주소를 변경했다', before: null, after: null, actorId: editor.userId })
     expect(JSON.stringify(log)).not.toContain('hooks.slack.com')
     // 같은 값이면 아무것도 바꾸지 않는다
     await saveWebhookUrl(editor, HOOK)
@@ -293,7 +293,7 @@ describe('관리자 설정 › 알림 · 메신저 — 웹훅 주소 칸(13-147,
     expect(await saveWebhookUrl(editor, '   ')).toMatchObject({ state: 'NOT_SET', source: 'NONE', tail: null })
     expect((await prisma.appSetting.findUniqueOrThrow({ where: { id: 1 }, select: { messengerWebhookUrl: true } })).messengerWebhookUrl).toBeNull()
     const labels = (await prisma.changeLog.findMany({ where: { entityId: 'messengerWebhookUrl' }, orderBy: { at: 'asc' } })).map((l) => l.label)
-    expect(labels).toEqual(['Slack 웹훅 주소를 바꿨다', 'Slack 웹훅 주소를 지웠다'])
+    expect(labels).toEqual(['Slack 웹훅 주소를 변경했다', 'Slack 웹훅 주소를 삭제했다'])
   })
 
   it('받지 않는 주소 · 다른 메신저의 주소 · 권한 없음은 막고, 거절 글에 넣은 값이 없다', async () => {
@@ -316,8 +316,8 @@ describe('관리자 설정 › 알림 · 메신저 — 웹훅 주소 칸(13-147,
     await saveWebhookUrl(editor, HOOK)
     process.env.SLACK_WEBHOOK_URL = 'https://hooks.slack.com/services/ENV0EXAMPLE/B0/envEXAMPLE'
     expect(await getMessengerStatus(a)).toMatchObject({ messenger: 'SLACK', state: 'NO_HISTORY', source: 'ENV', tail: null })
-    await expect(saveWebhookUrl(editor, '')).rejects.toThrow('서버 설정으로 연결되어 있어 바꿀 수 없습니다')
-    await expect(saveMessenger(editor, 'TEAMS')).rejects.toThrow('서버 설정으로 연결되어 있어 바꿀 수 없습니다')
+    await expect(saveWebhookUrl(editor, '')).rejects.toThrow('서버 설정으로 연결되어 있어 변경할 수 없습니다')
+    await expect(saveMessenger(editor, 'TEAMS')).rejects.toThrow('서버 설정으로 연결되어 있어 변경할 수 없습니다')
     const fetched: { url: string; body: unknown }[] = []
     const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       fetched.push({ url: String(input), body: JSON.parse(String(init?.body)) })
@@ -347,9 +347,9 @@ describe('관리자 설정 › 알림 · 메신저 — 웹훅 주소 칸(13-147,
   it('시연 환경에서는 바꿀 수 없다 — 시연 계정이 남의 채널로 돌려 놓지 않게', async () => {
     process.env.DEMO_MODE = '1'
     process.env.VERCEL = '1'
-    await expect(saveWebhookUrl(editor, HOOK)).rejects.toThrow('시연 환경에서는 바꿀 수 없습니다.')
-    await expect(saveWebhookUrl(su, '')).rejects.toThrow('시연 환경에서는 바꿀 수 없습니다.')
-    await expect(saveMessenger(su, 'TEAMS')).rejects.toThrow('시연 환경에서는 바꿀 수 없습니다.')
+    await expect(saveWebhookUrl(editor, HOOK)).rejects.toThrow('시연 환경에서는 변경할 수 없습니다.')
+    await expect(saveWebhookUrl(su, '')).rejects.toThrow('시연 환경에서는 변경할 수 없습니다.')
+    await expect(saveMessenger(su, 'TEAMS')).rejects.toThrow('시연 환경에서는 변경할 수 없습니다.')
     expect(await prisma.changeLog.count({ where: { entityId: { in: ['messengerWebhookUrl', 'messenger'] } } })).toBe(0)
   })
 

@@ -59,7 +59,7 @@ test.describe('회사 계정 로그인 켜짐 (R-236)', () => {
     // 권한 부여 — 회사 계정이 켜져 있으면 임시 비밀번호 없이 만들고 바로 그 사람의 편집으로 간다
     await page.goto('/ko/admin/users')
     await page.getByRole('button', { name: '권한 부여' }).click()
-    await expect(page.locator('.admin__grant .form-help')).toHaveText('임직원을 선택하면 그 이메일의 로그인 계정을 찾고, 없으면 만듭니다. 회사 계정으로 첫 로그인할 때 이 계정에 이어집니다.')
+    await expect(page.locator('.admin__grant .form-help')).toHaveText('임직원을 선택하면 그 이메일의 로그인 계정을 찾고, 없으면 만듭니다. 회사 계정으로 첫 로그인할 때 이 계정에 연결됩니다.')
     const people = (await (await page.request.get('/api/directory/people')).json()) as { id: string; email?: string }[]
     const w = people.find((p) => p.email === waiting.email)!
     await pickPerson(page.locator('.admin__grant'), page.locator('#grant-person'), waiting.email, w.id)

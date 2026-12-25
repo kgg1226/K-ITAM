@@ -75,7 +75,7 @@ test('수정 칸 — 지금 값 한 줄, 사람을 고르면 사유 칸이 나�
 
   await page.goto(`/ko/assets/${id}/edit`)
   const pick = page.locator('#manager')
-  await expect(pick).toHaveText('바꾸지 않음')
+  await expect(pick).toHaveText('변경하지 않음')
   await expect(page.locator('#manager-now')).toHaveText('지금 없음')
   await expect(page.getByLabel('사유 (필수)')).toHaveCount(0)
   await pickPerson(page, pick, me)

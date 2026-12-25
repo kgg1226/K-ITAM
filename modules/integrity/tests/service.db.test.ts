@@ -380,7 +380,7 @@ describe('운영 상태·사용자 — 전이표로 한 단계만', () => {
     expect(row.kind).toBe('ERROR')
     expect(row.errors).not.toContain(DISPOSE_NOT_IMPORTED)
     // 바뀌는 칸이 없으니 "고칠 수 없습니다" 가 아니라 상태 오류가 보인다(13-49)
-    expect(row.errors).toEqual(['폐기된 자산은 상태를 바꿀 수 없습니다.'])
+    expect(row.errors).toEqual(['폐기된 자산은 상태를 변경할 수 없습니다.'])
     await apply(id, su)
     expect((await assetOf(a.id)).opStatus).toBe('DISPOSED')
   })

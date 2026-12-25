@@ -8,7 +8,7 @@ export const ko = {
   exportTitle: '내보내기',
   exportEmpty: '아직 만든 묶음이 없습니다. 지난달 묶음은 다음 1일 09:00 에 만들어집니다.',
   exportColPeriod: '기간',
-  exportDownload: '받기',
+  exportDownload: '다운로드',
   exportOrigin: { SCHEDULE: '자동', CATCH_UP: '보정', MANUAL: '수동' } as Record<string, string>,
   exportFileRows: (name: string, rows: number) => `${name} ${rows}행`,
   exportFailed: '처리하지 못했습니다. 잠시 뒤 다시 시도하십시오.',
@@ -29,12 +29,12 @@ export const ko = {
   // 소프트웨어 · 원장 사용자 · 비용은 2026-12-01(03-decisions 13-107 ~ 13-110, 리뷰 R-45)
   targetLabel: {
     assets: '자산 목록', accounts: '계정 목록', changes: '변경 이력', logins: '로그인 이력', audit: '자산 실사 결과',
-    software: '소프트웨어', users: '원장 사용자', costs: '비용', recovery: '핵심 자산 복구 계획',
+    software: '소프트웨어', users: 'K-ITAM 사용자', costs: '비용', recovery: '핵심 자산 복구 계획',
     // 위험 평가 자료(13-327 · 리뷰 R-279) — 자산 목록 바로 아래
     risk: '위험 평가 자료',
   } as Record<string, string>,
   targetShort: {
-    assets: '자산', accounts: '계정', changes: '변경 이력', logins: '로그인 이력', audit: '실사', software: '소프트웨어', users: '원장 사용자', costs: '비용', recovery: '복구 계획', risk: '위험 평가',
+    assets: '자산', accounts: '계정', changes: '변경 이력', logins: '로그인 이력', audit: '실사', software: '소프트웨어', users: 'K-ITAM 사용자', costs: '비용', recovery: '복구 계획', risk: '위험 평가',
   } as Record<string, string>,
   targetPeriod: '기간 적용',
   /** 비용 줄 — 파일에 기간 안의 달마다 한 칸이 붙는다(R-71, 13-165 · 13-242) */
@@ -62,10 +62,10 @@ export const ko = {
   changesFilteredLabel: (text: string) => `변경 이력 — 필터 조건(${text})`,
   changesPresetReset: '조건 해제',
   // 자산 목록 화면의 거르기로 왔을 때(03-decisions 13-183, screens 내보내기 "자산 목록의 조건으로 왔을 때")
-  assetsFilteredLabel: (text: string, n: number) => `자산 목록 — 거른 조건(${text}) ${countText(n)}대`,
+  assetsFilteredLabel: (text: string, n: number) => `자산 목록 — 필터 조건(${text}) ${countText(n)}대`,
   /** 생성 기록 · 목록.txt 의 대상 — 거른 조건의 말에는 사람 이름이 들 수 있어 적지 않는다(조건 값은 기록의 "후" 에) */
-  assetsFilteredRecord: (n: number) => `자산 목록 — 거른 조건 ${countText(n)}대`,
-  filteredAssets: (n: number) => `거른 조건 ${countText(n)}대`,
+  assetsFilteredRecord: (n: number) => `자산 목록 — 필터 조건 ${countText(n)}대`,
+  filteredAssets: (n: number) => `필터 조건 ${countText(n)}대`,
   assetsPresetReset: '조건 해제',
   /** 거른 조건의 필터 버튼 줄 앞말 — 자산 목록 필터 줄의 이름과 같다 */
   assetsStatusSubject: '운영 상태',
@@ -73,7 +73,7 @@ export const ko = {
   assetsFilterBlocked: '값이 빈 자산 — 걸 수 없음',
   periodLabel: '기간',
   periodFrom: '시작일',
-  periodTo: '끝일',
+  periodTo: '종료일',
   periodHelp: '변경 이력 · 로그인 이력 · 비용에만 적용됩니다.',
   // "이번 달 · 지난달 · 올해" 단추(03-decisions 13-107)
   quickPeriod: { thisMonth: '이번 달', lastMonth: '지난달', thisYear: '올해' } as Record<string, string>,
@@ -83,12 +83,12 @@ export const ko = {
   userGeneral: '일반 사용자',
   userActive: '사용 중',
   userLocked: '퇴사 · 로그인 막음',
-  periodMissing: '기간의 시작일과 끝일을 모두 적으십시오.',
+  periodMissing: '기간의 시작일과 종료일을 모두 적으십시오.',
   formatLabel: '파일 형식',
   formatValue: 'CSV 묶음 (.zip)',
   maskTitle: '개인정보 가리기',
-  maskHelp: '이름은 가운데 글자를, 이메일은 앞 3글자를 제외한 부분을 가립니다.',
-  maskHelpMore: '변경 이력은 대상 · 변경 전 · 변경 후 칸을 뺍니다. 로그인 이력의 등록되지 않은 아이디는 끄더라도 가립니다.',
+  maskHelp: '이름은 가운데 글자를, 이메일은 앞 3글자를 제외한 부분을 마스킹합니다.',
+  maskHelpMore: '변경 이력은 대상 · 변경 전 · 변경 후 칸을 뺍니다. 로그인 이력의 등록되지 않은 아이디는 끄더라도 마스킹합니다.',
   generate: '파일 생성',
   generating: '만드는 중…',
   pickOne: '내보낼 대상을 하나 이상 선택하십시오.',

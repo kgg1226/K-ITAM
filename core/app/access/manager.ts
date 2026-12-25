@@ -176,7 +176,7 @@ export async function reportManagerAutoCancel(target: ManagerTarget): Promise<vo
     kind: 'MANAGER_ACTION',
     href: target.href,
     title: `이관 대기 자동 취소 — ${target.label} · 받는 사람 퇴사`,
-    body: `${target.label} 의 관리 책임 이관을 기다리던 받는 사람이 퇴사해 대기를 거두었습니다. 지금 관리 책임자는 그대로입니다. ` +
+    body: `${target.label} 의 관리 책임 이관을 기다리던 받는 사람이 퇴사해 대기를 취소했습니다. 지금 관리 책임자는 그대로입니다. ` +
       `다시 지정하려면 객체 화면의 "관리 책임자 · 변경" 을 쓰십시오.\n시각: ${showDate(kstStamp(new Date()))}`,
     targetId: target.id,
   })

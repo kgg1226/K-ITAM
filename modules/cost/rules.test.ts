@@ -1345,7 +1345,7 @@ describe('갱신 예정의 달마다 누계 — 리뷰 R-100', () => {
   })
 })
 
-describe('미사용 시트 — 이어진 달 · 기록 시작 — 리뷰 R-100', () => {
+describe('미사용 시트 — 연속 개월 · 기록 시작 — 리뷰 R-100', () => {
   const idle = (map: Record<string, number>) => (p: string) => (p in map ? map[p]! : null)
 
   it('이번 달까지 끊기지 않은 달 수 — 끊긴 달(0)에서 다시 1', () => {
@@ -1369,7 +1369,7 @@ describe('미사용 시트 — 이어진 달 · 기록 시작 — 리뷰 R-100',
 })
 
 describe('미사용 시트 그래프 아래 목록 — 03-decisions 13-207', () => {
-  it('이어진 달 2 는 정리 권고가 아니고 3 부터 정리 권고', () => {
+  it('연속 개월 2 는 정리 권고가 아니고 3 부터 정리 권고', () => {
     expect(r100Cleanup(0)).toBe(false)
     expect(r100Cleanup(2)).toBe(false)
     expect(r100Cleanup(3)).toBe(true)

@@ -88,7 +88,7 @@ describe('보내기 — 로그인한 누구나(03-flows 24)', () => {
   it('보안 의견은 FEEDBACK_SECURITY — 최고 관리자 전원', async () => {
     const { no } = await send(asUser(`${tag}-w`), { kind: 'SECURITY', title: '다른 조직 이메일이 보입니다' })
     expect((await inboxOf(`${tag}-su`)).map((r) => [r.notification.kind, r.notification.title, r.notification.body])).toEqual([[
-      'FEEDBACK_SECURITY', `보안 의견 #${no} — 보안`, `보안 의견(#${no})이 들어왔습니다. 공개 이슈로 올리지 않습니다 — 의견함에서 확인하십시오.`,
+      'FEEDBACK_SECURITY', `보안 의견 #${no} — 보안`, `보안 의견(#${no})이 들어왔습니다. 공개 이슈로 등록하지 않습니다 — 의견함에서 확인하십시오.`,
     ]])
   })
 
@@ -191,7 +191,7 @@ describe('Git 작업 — 서버가 거른다(13-111)', () => {
       '## 발생 화면\n/dashboard',
       '## 현상\n[자산번호](시리얼 [시리얼])이 안 켜집니다. 연락은 [이메일] 으로.',
       '## 기대 결과\n[이름] 님께 전달해 주십시오.',
-      `— K-ITAM 판 v${APP_VERSION}`,
+      `— K-ITAM 버전 v${APP_VERSION}`,
     ].join('\n\n'))
     expect(JSON.stringify(p)).not.toContain(`인사 담당 ${tag}`)
     expect(JSON.stringify(p)).not.toContain(`#${f.no}`)

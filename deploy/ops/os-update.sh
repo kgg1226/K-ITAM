@@ -23,17 +23,17 @@ valid() { printf '%s' "$1" | grep -Eq '^[0-9A-Za-z][0-9A-Za-z._-]{0,63}$'; }
 if [ -n "${OS_VERSION_CMD:-}" ]; then now() { $OS_VERSION_CMD; }
 elif command -v rpm > /dev/null 2>&1 && command -v dnf > /dev/null 2>&1; then now() { rpm -q system-release --qf '%{VERSION}'; }
 else
-  echo "dnf 가 없는 서버다 — 그 OS 의 업데이트 명령으로 적용하고 정기 점검 완료 메모에 판을 적는다(05-operations \"서버 OS 업데이트\")" >&2
+  echo "dnf 가 없는 서버다 — 그 OS 의 업데이트 명령으로 적용하고 정기 점검 완료 메모에 버전을 적는다(05-operations \"서버 OS 업데이트\")" >&2
   exit 2
 fi
 
 if [ -z "$target" ]; then
-  echo "지금 판: $(now)"
+  echo "지금 버전: $(now)"
   ${OS_RELEASE_CHECK:-dnf -q check-release-update} || true
-  echo "적용하려면 판을 붙여 다시 돌린다 — sudo sh /srv/ledger/ops/os-update.sh <판>"
+  echo "적용하려면 버전을 붙여 다시 돌린다 — sudo sh /srv/ledger/ops/os-update.sh <버전>"
   exit 0
 fi
-valid "$target" || { echo "판 꼴이 아니다: 영숫자 · 점 · 하이픈 · 밑줄 64자까지" >&2; exit 2; }
+valid "$target" || { echo "버전 형식이 아니다: 영숫자 · 점 · 하이픈 · 밑줄 64자까지" >&2; exit 2; }
 
 before=$(now)
 valid "$before" || { echo "지금 판을 읽지 못했다" >&2; exit 2; }

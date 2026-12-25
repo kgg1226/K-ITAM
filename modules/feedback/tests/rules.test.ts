@@ -58,17 +58,17 @@ describe('의견의 순수 규칙(03-flows 24, 03-decisions 13-71)', () => {
     expect(guideRepo(repoStateOf('off').state, repoStateOf('off').repo)).toBeNull()
     expect(guideRepo(repoStateOf('not a repo').state, repoStateOf('not a repo').repo)).toBeNull()
     expect(ko.githubGuide('example-owner/example-repo')).toBe(
-      'github.com 의 K-ITAM 제보 저장소(example-owner/example-repo)가 새 창으로 열립니다. GitHub 계정으로 로그인해야 올릴 수 있으며, K-ITAM 은 GitHub 계정 정보를 받지 않습니다. 제보 저장소에 올린 의견만 K-ITAM 개발에 반영됩니다.',
+      'github.com 의 K-ITAM 제보 저장소(example-owner/example-repo)가 새 창으로 열립니다. GitHub 계정으로 로그인해야 등록할 수 있으며, K-ITAM 은 GitHub 계정 정보를 받지 않습니다. 제보 저장소에 등록한 의견만 K-ITAM 개발에 반영됩니다.',
     )
   })
 
   it('제목 · 본문 — 공개 제보 이슈의 표지(13-138): [의견] · 구분 줄 · 정해진 칸 순서(13-154) · 빈 칸은 뺀다 · 끝 줄 K-ITAM 판, 의견 번호 · 직무는 없다', () => {
     expect(issueTitle('월 환산이 ₩0')).toBe('[의견] 월 환산이 ₩0')
     expect(issueBody({ kind: 'BUG', screenPath: '/dashboard', happened: '₩0 입니다.', expected: '이번 달 비용이 나와야 합니다.', version: '0.1.0' })).toBe(
-      '## 구분\n버그\n\n## 발생 화면\n/dashboard\n\n## 현상\n₩0 입니다.\n\n## 기대 결과\n이번 달 비용이 나와야 합니다.\n\n— K-ITAM 판 v0.1.0',
+      '## 구분\n버그\n\n## 발생 화면\n/dashboard\n\n## 현상\n₩0 입니다.\n\n## 기대 결과\n이번 달 비용이 나와야 합니다.\n\n— K-ITAM 버전 v0.1.0',
     )
     expect(issueBody({ kind: 'FEATURE', screenPath: null, happened: 'x', expected: '  ', version: '1.2.3' })).toBe(
-      '## 구분\n기능 요청\n\n## 현상\nx\n\n— K-ITAM 판 v1.2.3',
+      '## 구분\n기능 요청\n\n## 현상\nx\n\n— K-ITAM 버전 v1.2.3',
     )
   })
 
@@ -78,12 +78,12 @@ describe('의견의 순수 규칙(03-flows 24, 03-decisions 13-71)', () => {
     expect(isInboxIssue('[의견] 제목', `${body}\n\n묶음: #12`)).toBe(true)
     expect(isInboxIssue('제목', body)).toBe(false)
     expect(isInboxIssue('[의견] 제목', `${body}\n덧붙인 줄`)).toBe(false)
-    expect(isInboxIssue('[의견] 제목', '— K-ITAM 판 v0.1')).toBe(false)
+    expect(isInboxIssue('[의견] 제목', '— K-ITAM 버전 v0.1')).toBe(false)
     expect(issueKindOf(body)).toBe('DEFECT')
     // 이슈 양식은 ### 머리와 빈 줄
     expect(issueKindOf('### 구분\n\n기능 요청\n\n### 발생 화면\n\n_No response_')).toBe('FEATURE')
     // 앞선 판이 보내는 칸 이름(## 종류) · 앞선 양식(### 종류)도 같게 본다 — 이미 깔린 설치본(13-154)
-    expect(issueKindOf('## 종류\n버그\n\n## 현상\nx\n\n— K-ITAM 판 v0.1.0')).toBe('BUG')
+    expect(issueKindOf('## 종류\n버그\n\n## 현상\nx\n\n— K-ITAM 버전 v0.1.0')).toBe('BUG')
     expect(issueKindOf('### 종류\n\n결함\n\n### 현상\n\nx')).toBe('DEFECT')
     for (const head of ['## 구분', '### 구분', '## 종류', '### 종류']) {
       for (const bad of ['보안', 'bug', '버그 — 급함', '관리자 권한', 'help wanted']) expect(issueKindOf(`${head}\n${bad}`), `${head} ${bad}`).toBeNull()

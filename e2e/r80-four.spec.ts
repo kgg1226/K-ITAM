@@ -21,7 +21,7 @@ import { overflowsX, settleAudit, watchErrors } from './helpers'
  */
 const BASE = 'http://localhost:3000'
 const blank = { serial: null, attrs: {}, model: null, osProduct: null, osRelease: null, osEdition: null, warrantyUntil: null, eolUntil: null }
-const FORCED = '최초 로그인입니다. 비밀번호를 바꿔야 다음으로 넘어갑니다.'
+const FORCED = '최초 로그인입니다. 비밀번호를 변경해야 다음으로 넘어갑니다.'
 
 async function post<T = { id: string }>(page: Page, url: string, data: unknown): Promise<T> {
   const res = await page.request.post(url, { data })

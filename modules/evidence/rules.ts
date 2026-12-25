@@ -167,7 +167,7 @@ export function changeSummary(e: AssetEventRowDto, look: Lookup): string {
 }
 
 export function changesFile(events: AssetEventRowDto[], look: Lookup): CsvFile {
-  const header = ['시각', '자산번호', '자산 이름', '무엇', '바뀐 칸', '사유', '출처', '수행자']
+  const header = ['시각', '자산번호', '자산 이름', '무엇', '변경된 칸', '사유', '출처', '수행자']
   const rows: CsvCell[][] = events.map((e) => {
     const s = e.after ?? e.before
     return [
@@ -215,7 +215,7 @@ export function costsFile(costs: MonthlyCostDto[], look: Lookup): CsvFile {
  */
 export function deploysFile(rows: DeployRow[], look: Pick<Lookup, 'yes' | 'no'>): CsvFile | null {
   if (rows.length === 0) return null
-  const header = ['시각', '커밋', 'PR', '버전', '결과', '이전 판 복귀', '실패 단계']
+  const header = ['시각', '커밋', 'PR', '버전', '결과', '이전 버전 복귀', '실패 단계']
   const cells: CsvCell[][] = rows.map((d) => [
     kstStamp(d.at), d.commit, d.pr, d.version ? `v${d.version}` : null, CHANGE_ENUM_WORDS.DeployResult![d.result] ?? d.result,
     d.restored ? look.yes : look.no, d.stage ? CHANGE_ENUM_WORDS.DeployStage![d.stage] ?? d.stage : null,
@@ -283,7 +283,7 @@ export const INSTANT_FILES = {
   logins: '로그인 이력.csv',
   audit: '자산 실사 결과.csv',
   software: '소프트웨어.csv',
-  users: '원장 사용자.csv',
+  users: 'K-ITAM 사용자.csv',
   costs: '비용.csv',
   recovery: '핵심 자산 복구 계획.csv',
   manifest: '목록.txt',

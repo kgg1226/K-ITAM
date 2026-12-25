@@ -6,7 +6,7 @@ import { overflowsX, uniqueTag, watchErrors } from './helpers'
  * 이상 행위 알림 셋(03-decisions 13-311 · 03-flows 17 "이상 행위 알림 셋" · 리뷰 R-263) — 알림함 · 받을 알림.
  *
  * - 한 아이디에 서로 다른 IP 여러 곳의 로그인 실패가 몰리면 "분산 대입 의심" 한 건(계정은 앞 두 글자만).
- * - 가림을 끈 즉시 내보내기는 "가림 해제 내보내기" 한 건.
+ * - 가림을 끈 즉시 내보내기는 "마스킹 해제 내보내기" 한 건.
  * - 알림함 줄의 점은 주황(빨강이 아님), 누르면 각자 로그인 이력 · 변경 이력으로 간다.
  * - 받을 알림에서는 끌 수 없음 · 메신저 발송 스위치가 켠 채로 잠겨 있다.
  * 출처 IP 는 벤치마크 예약 대역 198.18.x.1 ~ 10(다른 시험과 겹치지 않음). 아이디는 지어낸 example.com 주소다.
@@ -37,7 +37,7 @@ async function dotColor(page: Page, kind: string) {
 
 test.describe.configure({ mode: 'serial' })
 
-test('r263 분산 대입 의심 · 가림 해제 내보내기 — 알림함 주황 점', async ({ page, playwright }) => {
+test('r263 분산 대입 의심 · 마스킹 해제 내보내기 — 알림함 주황 점', async ({ page, playwright }) => {
   mkdirSync(DIR, { recursive: true })
   const errors = watchErrors(page)
   const t = uniqueTag(6).toLowerCase()
@@ -63,8 +63,8 @@ test('r263 분산 대입 의심 · 가림 해제 내보내기 — 알림함 주�
     return c
   })
   expect(await dotColor(page, '분산 대입 의심')).toBe(amber)
-  expect(await dotColor(page, '가림 해제 내보내기')).toBe(amber)
-  const exportRow = page.locator('.inbox__item--unread', { has: page.locator('.inbox__kind', { hasText: '가림 해제 내보내기' }) }).first()
+  expect(await dotColor(page, '마스킹 해제 내보내기')).toBe(amber)
+  const exportRow = page.locator('.inbox__item--unread', { has: page.locator('.inbox__kind', { hasText: '마스킹 해제 내보내기' }) }).first()
   await expect(exportRow.locator('a')).toHaveAttribute('href', /\/ko\/settings\/changes\?detail=[0-9a-f-]{36}$/)
   await page.locator('.inbox__day').first().screenshot({ path: `${DIR}/inbox-1280-light.png` })
 
@@ -81,7 +81,7 @@ for (const [w, theme] of [[390, 'light'], [1280, 'dark']] as const) {
     await page.setViewportSize({ width: w, height: 900 })
     expect((await page.request.post('/api/exports/instant', { data: { targets: ['accounts'], mask: false, reason: 'AUDIT' } })).status()).toBe(200)
     await page.goto(KINDS)
-    await dotColor(page, '가림 해제 내보내기')
+    await dotColor(page, '마스킹 해제 내보내기')
     expect(await overflowsX(page)).toBe(false)
     await page.locator('.inbox__day').first().screenshot({ path: `${DIR}/inbox-${w}-${theme}.png` })
   })
@@ -91,7 +91,7 @@ test('r263 받을 알림 — 이상 행위 셋은 끌 수 없음 · 메신저 �
   mkdirSync(DIR, { recursive: true })
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto('/ko/settings')
-  for (const label of ['권한 상승', '가림 해제 내보내기', '분산 대입 의심']) {
+  for (const label of ['권한 상승', '마스킹 해제 내보내기', '분산 대입 의심']) {
     const row = page.locator('.mute-list__row', { has: page.locator('b', { hasText: new RegExp(`^${label}$`) }) })
     await expect(row).toHaveCount(1)
     await expect(row.locator('input[type=checkbox]')).toBeChecked()

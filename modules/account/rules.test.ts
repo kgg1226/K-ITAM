@@ -159,7 +159,7 @@ describe('쪽을 넘는 선택 · 직무로 고르기 — 가벼운 목록(03-de
 
   it('고른 것 가운데 지금 목록에 있는 것만 — 다른 쪽의 것은 따로 세고, 목록에서 빠진 계정은 떨어진다', () => {
     const pool = accountPool(rows)
-    // 지금 쪽에 a1 · a2 가 보인다. a3 · a4 는 다른 쪽, a9 는 그사이 해제돼 목록에 없다
+    // 지금 쪽에 a1 · a2 가 보인다. a3 · a4 는 다른 페이지, a9 는 그사이 해제돼 목록에 없다
     expect(livePicks(['a3', 'a1', 'a9', 'a4'], pool, ['a1', 'a2'])).toEqual({ ids: ['a3', 'a1', 'a4'], elsewhere: 2 })
     expect(livePicks(['a1'], pool, ['a1', 'a2'])).toEqual({ ids: ['a1'], elsewhere: 0 })
     expect(livePicks([], pool, ['a1'])).toEqual({ ids: [], elsewhere: 0 })

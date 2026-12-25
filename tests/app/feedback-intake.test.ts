@@ -84,7 +84,7 @@ describe('① 검사 — 걸리면 격리 · 잠금(13-130 ②)', () => {
 
 describe('라벨(13-140 · 13-154) — 주소의 labels= 대신 작업이 붙인다', () => {
   const inboxBody = (kind: '버그' | '결함' | '기능 요청', extra = '', head = '## 구분') =>
-    `${head}\n${kind}\n\n## 현상\n저장 단추를 눌러도 반응이 없습니다${extra}\n\n— K-ITAM 판 v0.1.0`
+    `${head}\n${kind}\n\n## 현상\n저장 단추를 눌러도 반응이 없습니다${extra}\n\n— K-ITAM 버전 v0.1.0`
 
   it('설치본 제보(제목 [의견] · 본문 끝 판 표지)는 의견함 · 구분 줄로 종류 라벨 — 한 번에', async () => {
     const r = issue(30, { body: inboxBody('버그') })
@@ -122,7 +122,7 @@ describe('라벨(13-140 · 13-154) — 주소의 labels= 대신 작업이 붙인
   })
 
   it('구분 줄 "보안" 은 공개 이슈로 오지 않는 종류라 라벨이 되지 않는다 — 설치본 표지가 맞아도 의견함 만(리뷰 92)', async () => {
-    const r = issue(30, { body: '## 구분\n보안\n\n## 현상\n다른 조직의 목록이 보입니다\n\n— K-ITAM 판 v0.1.0' })
+    const r = issue(30, { body: '## 구분\n보안\n\n## 현상\n다른 조직의 목록이 보입니다\n\n— K-ITAM 버전 v0.1.0' })
     const f = fake([r], [])
     await handle('issues', ev('opened', r), f.api)
     expect(f.calls[0]).toEqual(['addLabels', 30, ['의견함']])

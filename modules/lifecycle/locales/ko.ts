@@ -77,10 +77,10 @@ export const ko = {
   fieldName: '이름',
   fieldSerial: '시리얼',
   fieldAssetNo: '자산번호',
-  reissueAssetNo: '새 자산번호 받기',
-  reissueHelp: '분류를 바꿨습니다. 켜면 새 분류의 코드로 번호를 새로 받습니다. 실물에 라벨을 붙였다면 번호를 바꾸면 라벨과 불일치합니다.',
+  reissueAssetNo: '새 자산번호 발급',
+  reissueHelp: '분류를 변경했습니다. 켜면 새 분류의 코드로 번호를 새로 받습니다. 실물에 라벨을 붙였다면 번호를 변경하면 라벨과 불일치합니다.',
   reissueBlocked: '자산번호를 직접 수정했으면 새 번호를 함께 받을 수 없습니다.',
-  assetNoHelp: '실물에 라벨을 붙였다면 번호를 바꾸면 라벨과 불일치합니다. 바뀌기 전 번호는 이력에 남습니다.',
+  assetNoHelp: '실물에 라벨을 붙였다면 번호를 변경하면 라벨과 불일치합니다. 변경 전 번호는 이력에 남습니다.',
   // 자산번호 · 시리얼이 겹쳤을 때 안내 줄 아래 두 가지(screens "자산 등록·수정", 리뷰 R-65 다)
   dupGoExisting: '기존 자산으로 이동',
   dupKeepEditing: '그대로 편집',
@@ -112,7 +112,7 @@ export const ko = {
   noReplaceSaved: '저장했습니다.',
   // 등록 · 수정 칸의 관리 책임자 고르기(03-flows 21 "자산 등록 · 수정 칸에서 지정할 때", 03-decisions 13-98 · 리뷰 R-53)
   formManagerLater: '나중에 지정',
-  formManagerKeep: '바꾸지 않음',
+  formManagerKeep: '변경하지 않음',
   formManagerHelp: '선택한 사람이 자산 상세에서 이관을 확인해야 맡습니다.',
   formManagerNow: (manager: string | null, pending: string | null) =>
     `지금 ${manager ?? '없음'}${pending ? ` · 이관 대기 — ${pending}` : ''}`,
@@ -343,7 +343,7 @@ export const ko = {
   disposedFrom: '폐기일 시작',
   disposedTo: '폐기일 끝',
   // 기간이 거꾸로면 거르지 않고 칸 아래에 보인다(03-decisions 13-152 ②, 리뷰 R-63 마)
-  disposedReversed: '시작일이 끝일보다 늦습니다.',
+  disposedReversed: '시작일이 종료일보다 늦습니다.',
   disposedTableLabel: '폐기한 자산',
   colDisposedAt: '폐기 일시',
   colReason: '사유',
@@ -414,7 +414,7 @@ export const ko = {
   classAssetsHolder: '사용자',
   classAssetsStatus: '상태',
   // 일괄 처리(03-decisions ⑩ S-5, step-U U-12c) — 건마다 동작 api 를 부르고 건별 결과를 보인다
-  pickAllAssets: '이 쪽의 자산 모두 선택',
+  pickAllAssets: '이 페이지의 자산 모두 선택',
   pickAsset: (no: string) => `${no} 선택`,
   bulkAssign: '사용자 지정',
   bulkAssignTo: '지정할 사용자',
@@ -426,9 +426,9 @@ export const ko = {
   bulkFailed: (n: number) => `${n}대는 지정하지 못했습니다 — 선택한 채로 남겨 두었습니다.`,
   bulkFailedOne: (no: string, why: string) => `${no} — ${why}`,
   /** 고른 행이 쪽을 넘어 남을 때(03-decisions 13-13) — 막대의 "n개 선택" 뒤 */
-  bulkElsewhere: (m: number) => `다른 쪽에서 선택한 ${m}대 포함`,
+  bulkElsewhere: (m: number) => `다른 페이지에서 선택한 ${m}대 포함`,
   /** 결과 목록의 한 줄 — 지금 쪽에 없는 자산은 표에서 보이지 않으므로 표시한다 */
-  bulkOtherPage: '다른 쪽',
+  bulkOtherPage: '다른 페이지',
   // 일괄 상태 변경(03-decisions 13-10) — 폐기는 없다
   bulkStatus: '상태 변경',
   bulkExport: '선택 항목 내보내기 →',
@@ -437,11 +437,11 @@ export const ko = {
   bulkStatusTo: '할 처리',
   bulkStatusPick: '처리를 선택하십시오',
   bulkStatusRun: '변경',
-  bulkStatusHelp: '선택한 자산마다 따로 처리합니다. 그 처리를 할 수 없는 상태의 자산은 바꾸지 않고 사유를 보입니다. 폐기는 자산 상세에서 한 대씩 합니다.',
+  bulkStatusHelp: '선택한 자산마다 따로 처리합니다. 그 처리를 할 수 없는 상태의 자산은 변경하지 않고 사유를 보입니다. 폐기는 자산 상세에서 한 대씩 합니다.',
   bulkStatusDone: (label: string, ok: number) => `${label} — ${ok}대를 처리했습니다.`,
   bulkStatusFailed: (n: number) => `${n}대는 처리하지 못했습니다 — 선택한 채로 남겨 두었습니다.`,
   // 클라우드 연결 후보(03-flows 31 · 리뷰 R-265)
-  cloudLinkStale: '그 사이 후보가 바뀌었습니다. 화면을 새로고침한 뒤 다시 확인하십시오.',
+  cloudLinkStale: '그 사이 후보가 변경되었습니다. 화면을 새로고침한 뒤 다시 확인하십시오.',
   // 설치 위치 목록(03-flows 26, 13-316 · 리뷰 R-268, 기준 그림 system-location-1222 1안)
   /** 보호설비 마지막 점검일(03-flows 26 · 13-317 · 리뷰 R-269) — 자동값 출처 title · 자산 상세 "n일 지남" 태그 */
   inspect: { sourceTitle: '정기 점검 완료 기록', overdue: (n: number) => `${n}일 지남` },

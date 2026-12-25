@@ -225,7 +225,7 @@ id, notificationId, userId, readAt?, createdAt. **(notificationId, userId) 유�
 | passwordMinLength | int, 기본 15, 8 ~ 64(DB 검사 제약 `app_setting_password_min_length_check`)(2026-12-22, 03-decisions 13-338 · 리뷰 R-285). 비밀번호를 새로 정하거나 바꿀 때의 최소 길이. 관리자 설정 › 접속 보안에서 `access_security` 수정 권한으로 바꾸고, 변경 사유와 함께 `change_log` `SETTING_UPDATE` 에 이전 → 이후가 남는다. 기존 비밀번호는 다음 변경 때부터 적용된다. 로그인 길이는 이 값이 아니라 하한 8자다(03-flows 1) |
 | multiDevice | bool, 기본 false(2026-12-23, 03-decisions 13-348 · 리뷰 R-292). 켜면 패스키 + 기기 등록 키가 모두 맞아야 로그인된다(03-flows 1 "멀티 디바이스"). 꺼져 있으면 한 사람 한 세션. 관리자 설정 › 접속 보안에서 `access_security` 수정 권한으로 바꾸고, 변경 사유와 함께 `change_log` `SETTING_UPDATE` 에 이전 → 이후가 남는다. 켤 때는 켜는 사람의 지금 기기가 등록돼 있어야 한다. 잠겼을 때는 서버 명령 `npm run multi-device:off` 로 끈다(05-operations) |
 | internetControlKeyRoles | bool, 기본 false(2026-12-24, 03-decisions 13-322 · 리뷰 R-274). 인터넷 접속 통제 대상 기준 "1등급 직무" — 켜면 1등급 직무의 재직 · 휴직자(13-301 과 같은 범위)가 대상자다(03-flows 26 "인터넷 접속 통제 확인 줄"). 관리자 설정 › 접속 보안에서 `access_security` 수정 권한으로 바꾸고, 변경 사유와 함께 `change_log` `SETTING_UPDATE` 에 이전 → 이후가 남는다 |
-| internetControlExporters | bool, 기본 false(2026-12-24, 13-322 · 리뷰 R-274). 대상 기준 "가림 없는 내보내기 권한자" — 켜면 즉시 내보내기를 가림 없이 만들 수 있는 계정(`export` 수정 또는 최고 관리자, 로그인이 막힌 계정 제외)에 이어진 재직 · 휴직 임직원이 대상자다. 바꾸는 권한 · 기록은 위 줄과 같다. 두 칸이 모두 false 면 대상자가 없다 |
+| internetControlExporters | bool, 기본 false(2026-12-24, 13-322 · 리뷰 R-274). 대상 기준 "마스킹 없는 내보내기 권한자" — 켜면 즉시 내보내기를 가림 없이 만들 수 있는 계정(`export` 수정 또는 최고 관리자, 로그인이 막힌 계정 제외)에 이어진 재직 · 휴직 임직원이 대상자다. 바꾸는 권한 · 기록은 위 줄과 같다. 두 칸이 모두 false 면 대상자가 없다 |
 | ciaCriteria | jsonb? (2026-11-24, 03-decisions 7-7). CIA 점수 기준 문구. `{ "c": { "meaning": …, "3": …, "2": …, "1": … }, "i": …, "a": … }`. 비어 있거나 칸이 없으면 `directory` 의 기본 문구(`screens.md` 직무 및 보안 등급의 표)를 쓴다. `directory` 가 `job_grade` 수정 권한으로 쓰고, `change_log`(`SETTING_UPDATE`)에 전후를 같은 트랜잭션으로 남긴다. 직무의 점수는 건드리지 않는다 |
 | updatedAt | |
 
@@ -327,7 +327,7 @@ userId, kind, createdAt. 기본 키 (userId, kind). 일반 설정의 "받을 알
 
 대/중/소 3단계다.
 
-**`asset.classId` 는 말단 분류(소분류가 있으면 소분류)만 가리킨다.** 속성은 **상위에서 상속된다** — 중분류에 정의한 속성은 그 아래 모든 소분류의 자산에 나타난다. 같은 `key` 가 상위와 하위에 있으면 하위가 이긴다.
+**`asset.classId` 는 최하위 분류(소분류가 있으면 소분류)만 가리킨다.** 속성은 **상위에서 상속된다** — 중분류에 정의한 속성은 그 아래 모든 소분류의 자산에 나타난다. 같은 `key` 가 상위와 하위에 있으면 하위가 이긴다.
 
 **상위는 바꿀 수 있다 — 옮기기**(2026-11-19, 03-decisions 6-3, 03-flows 20). 분류를 다른 상위 아래로 옮기면 `parentId` 가 바뀌고, 그 분류와 **하위 분류 전체의 `level`** 이 같은 만큼 바뀐다. 옮긴 뒤 3단계를 넘거나, 새 상위가 자산이 붙은 말단이면 막는다. `code` 는 바뀌지 않으므로 자산번호도 바뀌지 않는다. `level` 은 상위 관계에서 계산되는 값이지만 칸으로 둔다 — 목록 정렬과 3단계 검사가 매번 체인을 따라가지 않게 하려는 것이고, 옮기기가 하위까지 한 트랜잭션에서 함께 고친다.
 
@@ -462,7 +462,7 @@ id, planId, softwareId, period(YYYY-MM), seatCap?, seatsUsed, unitPrice?, unitPr
 | sharedAccountResponsibleId? | 공용계정 책임자. 칸은 `shared_account_responsible_id` |
 | sharedAccountResponsiblePendingId? | 이관을 기다리는 공용계정 책임자(2026-11-24, 03-decisions 8-3). 칸은 `shared_account_responsible_pending_id`. 자산의 `managerPendingId` 와 같다 |
 | status | ACTIVE / SUSPENDED / RELEASED |
-| autoProvider? · autoSyncedAt? · autoOff · autoMissingAt? | 업무 도구 시트 자동 반영(2026-12-23, 03-flows 41 · 03-decisions 13-349 · 리뷰 R-293). `autoProvider` 는 이 할당을 넣은 공급자(`GOOGLE` · `MICROSOFT`, 비면 직접 넣음) — 화면의 회색 "자동" 태그. `autoSyncedAt` 은 마지막으로 공급자 배정과 맞은 수집 시각(태그 title). `autoOff` 는 사람이 자동 할당을 직접 수정했는가 — 켜지면 태그가 사라지고 수집이 덮지도 해제하지도 않는다. `autoMissingAt` 은 공급자 배정에 없는데 자동 해제 대상이 아니라 확인 필요 "연동에 없음" 에 올린 시각(다시 보이면 · 해제되면 비운다) |
+| autoProvider? · autoSyncedAt? · autoOff · autoMissingAt? | 업무 도구 시트 자동 반영(2026-12-23, 03-flows 41 · 03-decisions 13-349 · 리뷰 R-293). `autoProvider` 는 이 할당을 넣은 공급자(`GOOGLE` · `MICROSOFT`, 비면 직접 넣음) — 화면의 회색 "자동" 태그. `autoSyncedAt` 은 마지막으로 공급자 배정과 맞은 수집 시각(태그 title). `autoOff` 는 사람이 자동 할당을 직접 수정했는가 — 켜지면 태그가 사라지고 수집이 덮지도 해제하지도 않는다. `autoMissingAt` 은 공급자 배정에 없는데 자동 해제 대상이 아니라 확인 필요 "연동에 없음" 에 업로드 시각(다시 보이면 · 해제되면 비운다) |
 
 `status` 는 **계정 자체의 상태**다. "회수 대기" 는 여기에 넣지 않는다 — `personId` 가 가리키는 사람이 `LEFT` 인데 계정이 `ACTIVE` 면 그것이 회수 대기이므로, 칸을 따로 두면 두 값이 어긋날 자리가 생긴다. 상태는 **파생**으로 본다.
 
@@ -592,7 +592,7 @@ id, name, vendor, cycle(ANNUAL/MONTHLY/ONETIME), amount, currency, startDate, en
 | 자동으로 채우는 값 | 시작일부터 **종료일 다음 날**까지 꽉 찬 달 수(내림), 적어도 1. 2026/12/01 ~ 2027/11/30 · 12/01 · 12/15 · 12/20 은 모두 12 |
 | 고칠 수 있는 범위 | 1 이상, 날짜가 걸친 달 수(시작 달부터 종료일이 속한 달까지) 이하. 넘으면 저장을 막는다. CHECK `contract_months_positive`(1 이상) |
 | 월간 계약 | 월 금액을 그대로 넣는 달의 수다 |
-| 화면 | 계약 화면의 종료일 옆에 "계약 개월 수" 칸. 날짜를 바꾸면 다시 채우고, 사람이 고친 값은 날짜를 다시 바꿀 때까지 그대로 둔다. 자동값과 다르면 "날짜로 센 값 13 과 다름" 을 함께 보인다 |
+| 화면 | 계약 화면의 종료일 옆에 "계약 개월 수" 칸. 날짜를 바꾸면 다시 채우고, 사람이 고친 값은 날짜를 다시 바꿀 때까지 그대로 둔다. 자동값과 다르면 "날짜로 계산한 값 13 과 다름" 을 함께 보인다 |
 | 이미 있는 계약 | 마이그레이션이 위 자동값으로 채운다. 예전 규칙(시작 달 ~ 종료 달)과 달라진 계약은 월간 비용을 다시 만든다 — 03-flows 12 "다시 만드는 때" 와 같은 규칙(결제가 붙은 달은 남긴다) |
 
 **중도 해지는 삭제가 아니라 `terminatedAt` 이다.** 해지일을 적으면 결제 기록과 해지 전 월간 비용은 그대로 남고, **다음 달부터 월간 비용이 0 이 된다.** 해지일이 달 중간이면 그 달까지는 그대로 두고 다음 달부터 0 으로 한다 — 일할 계산은 하지 않는다.
@@ -1074,7 +1074,7 @@ loss 의 표다. 작업 `violation-sync`(05-operations)가 만들고 닫으며, 
 
 `core` 의 표다 — `periodic_check` 옆. 업무 수만큼의 줄이고 지우지 않는다. 판정 보조 기록이라 `change_log` 를 남기지 않는다. 대상 기간 P 의 줄은 지금 대상이 있고 `lastAbsentAt` 이 없거나 P 의 시작보다 앞일 때만 보통 줄로 그린다(13-326 ① "다음 기간부터").
 
-### network_map_version — 네트워크 구성도 판 · ISMS-P 2.6.1 (2026-12-17, 03-decisions 13-253 · 리뷰 R-191)
+### network_map_version — 네트워크 구성도 버전 · ISMS-P 2.6.1 (2026-12-17, 03-decisions 13-253 · 리뷰 R-191)
 
 | 칸 | 비고 |
 |---|---|
@@ -1083,7 +1083,7 @@ loss 의 표다. 작업 `violation-sync`(05-operations)가 만들고 닫으며, 
 | fileKey | `FileStore` 의 열쇠(PNG · PDF · draw.io 원본) — 지금은 `stored_file`, 나중에 S3. 첨부(`attachment.fileKey`)와 같은 꼴(2026-12-17 리뷰 R-191 — `FileStore` 창구가 열쇠만 알아 `stored_file.id` 대신 열쇠를 적는다) |
 | filename | 올린 파일 이름(경로를 뗀 것, 200자). 확장자로 형식을 가르고 화면 · 내려받기 이름에 쓴다 |
 | size | 바이트 수 |
-| note | 바뀐 점 한 줄. 200자까지, 비울 수 없다 |
+| note | 변경된 점 한 줄. 200자까지, 비울 수 없다 |
 | uploadedBy | 올린 로그인 계정(`user.id`). 외래 키 없음 — `log_review.reviewedBy` 와 같은 까닭 |
 | uploadedAt | 저장 시각 |
 
@@ -1154,12 +1154,12 @@ lifecycle 의 표. 속성 `install_location` 의 값(위치 이름)을 고르는
 | provider | `XAPI` · `DOCUSIGN` |
 | startedAt | 실행 시각 |
 | ok | 성공 여부 |
-| received · matched · added · unknown | 받은 기록 수 · 원장 사람과 맞춘 수 · 새로 넣은 줄 수 · 원장에 없는 이메일 수(서로 다른 이메일). **건수만** 남긴다 |
+| received · matched · added · unknown | 받은 기록 수 · 원장 사람과 맞춘 수 · 새로 넣은 줄 수 · 등록되지 않은 이메일 수(서로 다른 이메일). **건수만** 남긴다 |
 | failReason? | 실패 까닭 코드 `CONFIG` · `AUTH` · `HTTP` · `NETWORK` · `PARSE` — 응답 본문 · 주소 · 자격은 적지 않는다(절대 규칙 9) |
 
 `directory` 모듈의 표다. 외부 연동 줄 "보안 교육 이수" · "보안 서약" 의 "마지막 수집 · 수집 실패 · n일" 이 읽는다. 1년 뒤 지운다(종류마다 하루 한 줄).
 
-### training_sync_unknown — 자동 수집에서 원장에 없는 이메일 (2026-12-23, 03-decisions 13-290 ④ · 리뷰 R-244)
+### training_sync_unknown — 자동 수집에서 등록되지 않은 이메일 (2026-12-23, 03-decisions 13-290 ④ · 리뷰 R-244)
 
 | 칸 | 비고 |
 |---|---|
@@ -1287,7 +1287,7 @@ lifecycle 의 표. 속성 `install_location` 의 값(위치 이름)을 고르는
 |---|---|
 | provider | 기본키. `AWS` |
 | collectedAt | 마지막으로 성공한 수집 시각 |
-| map | jsonb — 그리는 데 쓰는 칸만 정리한 자원 목록(판 번호 `v: 1`). VPC(ID · 대역 · 이름) · 서브넷(ID · VPC · 대역 · 가용 영역 · 이름 · 공개 여부) · 인터넷 게이트웨이 · NAT 게이트웨이 · 피어링(두 VPC) · 서버(인스턴스 ID · 이름 · 서브넷 · 사설 IP · 공인 IP 유무 · 보안 그룹) · 로드 밸런서(자원 ID · 이름 · 인터넷 연결 · 서브넷 · 보안 그룹 · 대상 서버) · DB(자원 ID · 이름 · 공개 접속 · 서브넷 · 보안 그룹) · 보안 그룹(ID · VPC · 이름 · 인바운드 규칙의 출발 — 보안 그룹 ID 또는 주소 대역 · 포트). 이름은 태그 `Name` 하나만, 120자. 응답 본문 · 다른 태그는 담지 않는다 |
+| map | jsonb — 그리는 데 쓰는 칸만 정리한 자원 목록(버전 번호 `v: 1`). VPC(ID · 대역 · 이름) · 서브넷(ID · VPC · 대역 · 가용 영역 · 이름 · 공개 여부) · 인터넷 게이트웨이 · NAT 게이트웨이 · 피어링(두 VPC) · 서버(인스턴스 ID · 이름 · 서브넷 · 사설 IP · 공인 IP 유무 · 보안 그룹) · 로드 밸런서(자원 ID · 이름 · 인터넷 연결 · 서브넷 · 보안 그룹 · 대상 서버) · DB(자원 ID · 이름 · 공개 접속 · 서브넷 · 보안 그룹) · 보안 그룹(ID · VPC · 이름 · 인바운드 규칙의 출발 — 보안 그룹 ID 또는 주소 대역 · 포트). 이름은 태그 `Name` 하나만, 120자. 응답 본문 · 다른 태그는 담지 않는다 |
 | unplaced | jsonb — 그림에 넣지 못한 자원(자원 ID · 종류 · 까닭 `UNSUPPORTED` · `NO_PLACE` · `DENIED`) |
 
 매일 `cloud-map` 이 그날 자원 목록의 리전마다 읽어 **바꿔 쓴다**(실패하면 그대로 두고 `cloud_sync_run` kind `MAP` 에 까닭 코드). 배치 · 화살표 · 묶음은 저장하지 않고 화면을 그릴 때 계산한다 — 같은 저장분은 언제 그려도 같은 그림이다. jsonb 는 DB 가 꼴을 검사하지 않으므로 쓰기 전 service 가 꼴을 확인한다(rulebook 02-data). 자산과는 속성 `resource_id` 로 맞춘다(그릴 때). `core` 의 표다. 매일 바꿔 쓰므로 따로 지우지 않는다.
@@ -1322,7 +1322,7 @@ lifecycle 의 표. 속성 `install_location` 의 값(위치 이름)을 고르는
 |---|---|
 | assetId · ip | 묶음 기본키. 자산을 지우면 함께 지운다(`ON DELETE CASCADE`) |
 | state | `PENDING`(후보) · `CONFIRMED`(확인) · `DISMISSED`(아님). 검사 제약 |
-| foundAt | 처음 올린 시각 |
+| foundAt | 처음 업로드 시각 |
 | decidedAt? · decidedBy? | 확인 · 아님을 누른 시각 · 사용자(`user.id`) |
 
 도메인 확인(`domain-check`)이 이름을 풀어 얻은 공인 IP 를 자산 속성 `mgmt_ip` 와 맞춰 올린다. `DISMISSED` 줄은 남겨 같은 후보를 다시 올리지 않는다. 확인 · 아님은 같은 트랜잭션에 `asset_event` `PUBLIC_CANDIDATE`. `core` 의 표다 — 자산과 같은 자리.
@@ -1383,7 +1383,7 @@ AWS 밖 설치처만 쓴다(인스턴스 역할이 있으면 저장을 받지 �
 | id | uuid |
 | at | 기록 시각 — 적용 명령이 끝난 시각 |
 | fromVersion | 적용 전 서버 OS 판(예 `2023.9.20260901`). 영숫자 · 점 · 하이픈 · 밑줄 1 ~ 64자 |
-| toVersion | 적용 뒤 판. 실패면 적용하려던 판. 이미 최신이었으면 `fromVersion` 과 같다 |
+| toVersion | 적용 후 버전. 실패면 적용하려던 판. 이미 최신이었으면 `fromVersion` 과 같다 |
 | result | `OK` · `FAIL` |
 
 `core` 의 표다. 호스트의 `ops/os-update.sh` 가 적용 명령 끝에 요청을 받는 벌 컨테이너에서 서버 명령(`npm run os:record`)으로 한 줄 넣는다. 사람 정보는 없다. 정기 점검 "서버 OS 업데이트" 줄이 읽는다(03-flows 26). 고치거나 지우지 않는다 — **기록 표**다(앱 역할은 INSERT · SELECT 만, `deploy/ops/db-roles.sh`). 한 해 열 몇 줄이라 정리하지 않는다.
@@ -1429,7 +1429,7 @@ AWS 밖 설치처만 쓴다(인스턴스 역할이 있으면 저장을 받지 �
 | 가져오기 묶음·충돌 기록 | 적용 뒤 3개월 — 되돌리기 기간과 같다. 적용하지 않은 묶음은 올린 뒤 3개월 |
 | 되돌리기 | 3개월 · 최대 3개 버전 |
 | 로그 점검 · 정기 점검 기록(`log_review` · `periodic_check`) | **지우지 않는다** — 한 해 약 40줄, 심사 때 지난 해 점검 기록을 보여야 한다(13-241 · 13-249) |
-| 네트워크 구성도 판(`network_map_version`) | **지우지 않는다** — 판 이력이 증적(13-253) |
+| 네트워크 구성도 버전(`network_map_version`) | **지우지 않는다** — 판 이력이 증적(13-253) |
 | 플랜의 달별 좌석 · 단가(`plan_seat_month`) | **지우지 않는다** — 관리용 월간 비용(`cost_accrual`)과 같다(2026-12-01, 03-decisions 13-121 ③) |
 
 ## 언제 무엇을 스키마에 넣나
