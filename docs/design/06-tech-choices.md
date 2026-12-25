@@ -157,7 +157,7 @@ Drizzle 과 차이가 크지 않았고 **마이그레이션 도구 성숙도 하
 | `@prisma/client` | DB 접근 — prisma 와 짝 |
 | `@prisma/adapter-pg` | PostgreSQL 연결(위 "스택") |
 | `better-auth` | 로그인 · 세션(위 "스택") |
-| `@better-auth/passkey` | 멀티 디바이스의 패스키 등록 · 서명 검증(2026-12-23, 03-decisions 13-348 · 리뷰 R-292 — `better-auth` 와 같은 판 1.7.31 고정, MIT. 서버 검증은 이 패키지가 쓰는 `@simplewebauthn/server`) |
+| `@better-auth/passkey` | 멀티 디바이스의 패스키 등록 · 서명 검증(2026-12-23, 03-decisions 13-348 · 리뷰 R-292 — `better-auth` 와 같은 판 1.7.32 고정, MIT. 서버 검증은 이 패키지가 쓰는 `@simplewebauthn/server`) |
 | `@simplewebauthn/browser` | 멀티 디바이스 화면의 패스키 창(브라우저 WebAuthn 호출) — 위 플러그인이 요구하는 판(13.3.0 고정, MIT). 플러그인의 화면 도구(`passkeyClient`)는 쓰지 않는다 — 같은 일회용 값을 기기 등록 키로도 서명해 함께 보내야 해서 호출 사이에 끼어들 자리가 필요하다 |
 | `zod` | api 입력 검사(위 "스택") |
 | `node-cron` | 스케줄 작업(위 "쓰지 않는 것" 작업 큐 줄 · 05-operations "스케줄 작업") |
