@@ -3,7 +3,7 @@
 import type { CheckCounter, CreateHook } from '@/core/slots'
 import { Invalid } from '@/core/domain/errors'
 import { parseJobDefaultItems } from './rules'
-import { countAccountReviewTx, countSoftwareReviewTx, createJobDefaultsTx } from './service'
+import { countAccountReviewTx, countSoftwareReviewTx, countUnlistedAppsTx, createJobDefaultsTx } from './service'
 
 /**
  * 직무를 만들면 직무 추가 칸에서 고른 기본 라이선스를 같은 트랜잭션에서 쓴다(screens "직무 추가 칸의 기본 라이선스").
@@ -21,5 +21,11 @@ export const onJobRoleCreate: CreateHook = async (tx, ctx, id, extra) => {
  */
 export const accountReviewCounts: CheckCounter = (tx) => countAccountReviewTx(tx)
 
-/** 정기 점검 "도입 소프트웨어 재검토" 완료 때 남길 건수(04-architecture `checkCounts`, 03-flows 35 · 리뷰 R-239) — 받은 tx 로만 */
-export const softwareReviewCounts: CheckCounter = (tx) => countSoftwareReviewTx(tx)
+/**
+ * 정기 점검 "도입 소프트웨어 재검토" 완료 때 남길 건수(04-architecture `checkCounts`, 03-flows 35 · 리뷰 R-239) — 받은 tx 로만.
+ * 기능 "원장에 없는 업무 도구 찾기" 가 켜져 있으면 원장에 없는 앱 · 판정 안 함 수를 더한다(03-flows 47 · R-301)
+ */
+export const softwareReviewCounts: CheckCounter = async (tx) => {
+  const [review, apps] = await Promise.all([countSoftwareReviewTx(tx), countUnlistedAppsTx(tx)])
+  return apps ? { ...review, ...apps } : review
+}

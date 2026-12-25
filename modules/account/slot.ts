@@ -68,6 +68,9 @@ export const slot: Slot = {
     ACCOUNT_REVIEW: async () => (await import('./hooks')).accountReviewCounts,
     SOFTWARE_REVIEW: async () => (await import('./hooks')).softwareReviewCounts,
   },
+  // 정기 점검 "도입 소프트웨어 재검토" 줄 덧붙임 — 판정 안 한 원장에 없는 앱 수(04-architecture `checkNotes`, 03-flows 47 · 리뷰 R-301).
+  // 기능 "원장에 없는 업무 도구 찾기" 가 꺼져 있으면 service 가 null
+  checkNotes: { SOFTWARE_REVIEW: async () => (await import('./service')).countUnlistedAppsNote },
   settings: [
     {
       label: '직무 기본 라이선스 자동 요청', path: '관리자 설정 › 라이선스',
@@ -110,6 +113,22 @@ export const slot: Slot = {
       purge: true,
       cron: '0 2 * * *',
       run: async () => { await (await import('./service')).runSeatSyncCleanup() },
+    },
+    {
+      // 매일 05:55 — 회사 Microsoft 365 계정으로 승인된 외부 앱 중 원장에 없는 것(03-flows 47 · 13-359 · 리뷰 R-301). 시트 자동 반영(05:50) 뒤.
+      // Microsoft 연결 정보가 없으면 아무것도 하지 않는다. 끝까지 받지 못한 날은 판정을 건너뛴다
+      name: 'unlisted-apps',
+      feature: 'unlisted-apps',
+      cron: '55 5 * * *',
+      run: async () => { await (await import('./service')).runUnlistedApps() },
+    },
+    {
+      // 매일 02:00 — 실행 기록 1년(05-operations "보관 기간 정리 작업"). 기능이 꺼져 있어도 돈다(13-345)
+      name: 'unlisted-apps-run-cleanup',
+      feature: 'unlisted-apps',
+      purge: true,
+      cron: '0 2 * * *',
+      run: async () => { await (await import('./service')).runUnlistedAppsCleanup() },
     },
   ],
 }

@@ -4465,6 +4465,7 @@ a.people-fig__chip[aria-current] { border-color: var(--a700); color: var(--a700)
 /* 창은 줄 끝 칸 안에 있다 — 칸의 오른쪽 정렬 · 줄바꿈 없음을 물려받지 않는다 */
 .checks__act > dialog { text-align: left; white-space: normal; }
 .checks__link { font-size: 13px; color: var(--a700); text-decoration: none; }
+.checks__note-link { color: var(--a700); }
 .checks__link:hover { text-decoration: underline; }
 /* 접힌 줄 — "완료 n건" · "대상 없음 n건"(13-326 ① ② · 리뷰 R-278, 그림 periodic-load-1222). 12px --tx3, 처음에는 접힘 */
 .checks__fold > td { padding: 0; border-bottom: 1px solid var(--bd); }

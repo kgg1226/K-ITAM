@@ -19,6 +19,7 @@ import { listOwnChanges, writeChangeLog, writeCollectChangeLog, writeSystemChang
 import { actorNameLabeler } from '@/core/app/account/names'
 import { canSeal, open as openSecret, seal as sealSecret } from '@/core/infra/secret-box'
 import { isFeatureOn } from '@/core/domain/features'
+import { featuresNow } from '@/core/app/settings/features'
 import {
   hasWorkspaceConn, listSealedWorkspaceConns, listWorkspaceConnMeta, openWorkspaceConn, removeWorkspaceConn, resealWorkspaceConn, saveWorkspaceConn,
 } from '@/core/app/workspace/connection'
@@ -26,6 +27,7 @@ import {
   fetchSeats, overPlans, parseSeatConn, realSeatFetch, reconcileSeats, seatEmailOf, seatHintOf, seatReasonOf, verifySeatConn,
   type SeatFailReason, type SeatFetch, type SeatProvider, type SeatSnapshot,
 } from './seat-sync'
+import { autoLinkOf, fetchUnlistedApps, similarSoftware, softwareIndex, type FoundApp } from './unlisted-apps'
 import { notify, resolveNotices } from '@/core/app/notify'
 import {
   REASON_RECEIVER_LEFT, assertManagerCandidate, latestRequestReasons, managerReasonOf, recordManagerChange,
@@ -48,7 +50,7 @@ import type {
   JobDefaultChoiceDto, JobDefaultRequestsDto, JobDefaultsDto, LeaveAccountsDto, MyRequestDto, PendingRequestDto, PersonLicensesDto, PlanDto, ReclaimRowDto,
   RecentSeatChangeDto, RequestBoxDto, SeatFactsDto, SeatHolderDto, SoftwareAccountPageDto, SoftwareDto, SoftwareType, PlanCostBasisDto, PlanMonthBasisDto,
   SoftwareReviewDto,
-  SeatChecksDto, SeatConnectionDto, SeatSkuChoiceDto, SoftwareSeatAutoDto,
+  SeatChecksDto, SeatConnectionDto, SeatSkuChoiceDto, SoftwareSeatAutoDto, UnlistedAppRowDto, UnlistedAppsDto,
 } from './dto'
 import { fields, managerFilterOf } from './visibility'
 import { ko } from './locales/ko'
@@ -560,6 +562,8 @@ export type SoftwareInput = {
    * 단가를 실으면 플랜 단가 쓰기 권한(`software.planPrice`)이 있어야 한다 — 플랜 추가와 같다
    */
   defaultPlan?: { seatTotal: number | null; unitPrice: string | null; unitPriceMonths?: number | null; currency: string | null }
+  /** 원장에 없는 앱의 "새로 등록"(03-flows 47 · 리뷰 R-301) — 만들 때만. 같은 트랜잭션에서 그 앱을 잇는다 */
+  unlistedApp?: { provider: 'MICROSOFT'; appKey: string }
 }
 
 /** 기본 플랜의 이름 — 따로 정하지 않는다(03-decisions 13-123). 플랜 요약 표 · 계정 표에 이 글자로 보인다 */
@@ -599,6 +603,11 @@ export async function createSoftware(ctx: Ctx, input: SoftwareInput): Promise<{ 
         label: `${row.name} · ${plan.name}`, action: 'CREATE', after: plan,
       })
       await recordPlanMonths(tx, [plan.id])
+      // 원장에 없는 앱의 "새로 등록"(03-flows 47 · R-301) — 같은 트랜잭션에서 잇는다
+      if (input.unlistedApp) {
+        const { key, row: app } = await openUnlistedTx(tx, ctx, input.unlistedApp)
+        await linkUnlistedTx(tx, ctx, key, app, { id: row.id, name: row.name }, new Date())
+      }
       // 기본 플랜 id — 등록 창의 "연동 라이선스"(13-351)를 같은 저장 요청으로 이어 저장한다
       return { id: row.id, defaultPlanId: plan.id }
     })
@@ -3440,5 +3449,189 @@ export async function updatePlanSeatSku(ctx: Ctx, input: { planId: string; provi
       entity: 'license_plan', entityId: input.planId, type: 'PLAN_UPDATE', label: `${plan.software.name} · ${plan.name}`, action: 'UPDATE',
       before: { seatSku: before?.name ?? null }, after: { seatSku: afterName },
     })
+  })
+}
+
+// ── 원장에 없는 업무 도구(03-flows 47 · 03-decisions 13-359 · 리뷰 R-301) ──────────────
+
+const UNLISTED_FEATURE = 'unlisted-apps' as const
+/** 원장에 없는 앱 구획 · 판정의 화면 글 */
+const UW = ko.unlistedApps
+
+/** 목록에 보일 줄 — 이어진 소프트웨어 없음 · 대상 아님 아님 · 사용자 있음 */
+const UNLISTED_OPEN = { softwareId: null, excludedAt: null, OR: [{ userCount: { gt: 0 } }, { allUsers: true }] } satisfies Prisma.UnlistedAppWhereInput
+/** 대상 아님 줄 — 사용자 0 은 뺀다(목록에서 내림) */
+const UNLISTED_EXCLUDED = { softwareId: null, excludedAt: { not: null }, OR: [{ userCount: { gt: 0 } }, { allUsers: true }] } satisfies Prisma.UnlistedAppWhereInput
+
+export type UnlistedRunResult = { ok: boolean; failReason?: SeatFailReason; apps?: number; linked?: number }
+
+/**
+ * 하루 수집(작업 `unlisted-apps`, 매일 05:55). Microsoft 연결 정보가 없으면 null. 끝까지 받지 못하면 그날은 아무것도 바꾸지 않고
+ * 실행 기록에 이유 코드만 남긴다(13-359 ③). 끝까지 받았으면 한 트랜잭션에 줄 갱신 · 자동 연결 · 실행 기록(절대 규칙 6)
+ */
+export async function runUnlistedApps(f: SeatFetch = realSeatFetch, now: Date = new Date()): Promise<UnlistedRunResult | null> {
+  const provider = 'MICROSOFT' as const
+  if (!(await hasWorkspaceConn(provider))) return null
+  const fail = async (reason: SeatFailReason): Promise<UnlistedRunResult> => {
+    await prisma.$transaction(async (tx) => {
+      await tx.unlistedAppRun.create({ data: { provider, at: now, ok: false, failReason: reason } })
+    })
+    log.warn({ provider, reason }, '원장에 없는 업무 도구 찾기 실패')
+    return { ok: false, failReason: reason }
+  }
+  const conn = await seatConnOf(provider)
+  if (!conn || conn.provider !== 'MICROSOFT') return fail('CONFIG')
+  let found: FoundApp[]
+  try {
+    found = await fetchUnlistedApps(f, conn)
+  } catch (e) {
+    return fail(seatReasonOf(e))
+  }
+  try {
+    return await prisma.$transaction((tx) => applyUnlistedAppsTx(tx, found, now))
+  } catch (e) {
+    log.error({ provider, ...errFields(e) }, '원장에 없는 업무 도구 반영 중 오류')
+    return fail('PARSE')
+  }
+}
+
+/** 끝까지 받은 날의 반영 — 받은 앱은 만들거나 새로 하고, 받지 못한 기존 줄은 사용자 0(판정은 그대로). 판정 안 한 줄만 이름으로 자동 연결 */
+async function applyUnlistedAppsTx(tx: Prisma.TransactionClient, found: readonly FoundApp[], now: Date): Promise<UnlistedRunResult> {
+  const provider = 'MICROSOFT' as const
+  const [have, software] = await Promise.all([
+    tx.unlistedApp.findMany({ where: { provider }, select: { appKey: true, softwareId: true, excludedAt: true } }),
+    tx.software.findMany({ select: { id: true, name: true } }),
+  ])
+  const byKey = new Map(have.map((r) => [r.appKey, r]))
+  const index = softwareIndex(software)
+  let linked = 0
+  for (const a of found) {
+    const old = byKey.get(a.appKey)
+    const auto = !old?.softwareId && !old?.excludedAt ? autoLinkOf(a.name, index) : null
+    if (auto) linked++
+    const data = {
+      name: a.name, userCount: a.userCount, allUsers: a.allUsers, lastSeenAt: now,
+      ...(auto ? { softwareId: auto, linkedAt: now, linkedBy: null } : {}),
+    }
+    await tx.unlistedApp.upsert({
+      where: { provider_appKey: { provider, appKey: a.appKey } },
+      create: { provider, appKey: a.appKey, firstSeenAt: now, ...data },
+      update: data,
+    })
+  }
+  const seen = new Set(found.map((a) => a.appKey))
+  const gone = have.filter((r) => !seen.has(r.appKey)).map((r) => r.appKey)
+  if (gone.length > 0) await tx.unlistedApp.updateMany({ where: { provider, appKey: { in: gone } }, data: { userCount: 0, allUsers: false } })
+  await tx.unlistedAppRun.create({ data: { provider, at: now, ok: true, apps: found.length, linked } })
+  return { ok: true, apps: found.length, linked }
+}
+
+/** 실행 기록 1년(작업 `unlisted-apps-run-cleanup`, 기능이 꺼져 있어도 돈다 — 13-345) */
+export async function runUnlistedAppsCleanup(now = new Date()): Promise<number> {
+  const before = new Date(now.getTime() - 365 * 86_400_000)
+  return prisma.$transaction(async (tx) => (await tx.unlistedAppRun.deleteMany({ where: { at: { lt: before } } })).count)
+}
+
+const unlistedRow = (r: { provider: string; appKey: string; name: string; userCount: number; allUsers: boolean; firstSeenAt: Date }, similar: { id: string; name: string }[]): UnlistedAppRowDto => ({
+  provider: 'MICROSOFT', appKey: r.appKey, name: r.name, users: r.allUsers ? null : r.userCount,
+  firstSeenDay: kstDayOf(r.firstSeenAt) ?? '', firstSeenAt: r.firstSeenAt.toISOString(), similar,
+})
+
+/** 소프트웨어 목록 위 구획(screens "원장에 없는 앱") — 기능이 꺼졌거나 판정 안 한 줄이 없으면 null(구획을 그리지 않는다) */
+export async function listUnlistedApps(ctx: Ctx): Promise<UnlistedAppsDto | null> {
+  if (!canReadSoftware(ctx) || !isFeatureOn(ctx.features, UNLISTED_FEATURE)) return null
+  const select = { provider: true, appKey: true, name: true, userCount: true, allUsers: true, firstSeenAt: true } as const
+  const order = [{ firstSeenAt: 'desc' }, { name: 'asc' }] satisfies Prisma.UnlistedAppOrderByWithRelationInput[]
+  const [rows, excluded] = await Promise.all([
+    prisma.unlistedApp.findMany({ where: UNLISTED_OPEN, select, orderBy: order, take: 500 }),
+    prisma.unlistedApp.findMany({ where: UNLISTED_EXCLUDED, select, orderBy: order, take: 500 }),
+  ])
+  if (rows.length === 0) return null
+  const canEdit = canManageAccount(ctx)
+  const software = canEdit ? await prisma.software.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } }) : []
+  return {
+    rows: rows.map((r) => unlistedRow(r, canEdit ? similarSoftware(r.name, software) : [])),
+    excluded: excluded.map((r) => unlistedRow(r, canEdit ? similarSoftware(r.name, software) : [])),
+    canEdit, software,
+  }
+}
+
+/** 정기 점검 재검토 줄 덧붙임 — 판정 안 한 줄 수(03-flows 47 · 04-architecture `checkNotes`). 0 이면 null */
+export async function countUnlistedAppsNote(ctx: Ctx): Promise<{ unlistedApps: number } | null> {
+  if (!isFeatureOn(ctx.features, UNLISTED_FEATURE)) return null
+  const n = await prisma.unlistedApp.count({ where: UNLISTED_OPEN })
+  return n > 0 ? { unlistedApps: n } : null
+}
+
+/** 완료 때 `counts` 에 더할 두 칸 — 기능이 꺼져 있으면 null(남기지 않는다) */
+export async function countUnlistedAppsTx(tx: Prisma.TransactionClient): Promise<{ apps: number; undecided: number } | null> {
+  // 켠 기능은 core 가 읽는다(app_setting 은 core 소유) — 완료 트랜잭션 밖에서 읽어도 같은 요청 안이다
+  if (!isFeatureOn(await featuresNow(), UNLISTED_FEATURE)) return null
+  const [undecided, excluded] = await Promise.all([tx.unlistedApp.count({ where: UNLISTED_OPEN }), tx.unlistedApp.count({ where: UNLISTED_EXCLUDED })])
+  return { apps: undecided + excluded, undecided }
+}
+
+type UnlistedKey = { provider: unknown; appKey: unknown }
+
+function unlistedKeyOf(input: UnlistedKey): { provider: 'MICROSOFT'; appKey: string } {
+  if (input.provider !== 'MICROSOFT' || typeof input.appKey !== 'string' || input.appKey === '' || input.appKey.length > 64) throw new Invalid(UW.unknown)
+  return { provider: 'MICROSOFT', appKey: input.appKey }
+}
+
+/** 판정 앞 — 수정 권한 · 기능 켜짐 · 줄 있음. 기능이 꺼졌으면 404 */
+async function openUnlistedTx(tx: Prisma.TransactionClient, ctx: Ctx, input: UnlistedKey) {
+  if (!isFeatureOn(ctx.features, UNLISTED_FEATURE)) throw new NotFound()
+  requireManage(ctx)
+  const key = unlistedKeyOf(input)
+  const row = await tx.unlistedApp.findUnique({ where: { provider_appKey: key } })
+  if (!row) throw new NotFound()
+  return { key, row }
+}
+
+/**
+ * 원장의 소프트웨어에 잇는다([소프트웨어로 등록] — 기존 소프트웨어 선택). 판정 안 한 줄만 — 이미 이어졌거나 대상 아님이면 409.
+ * 그 소프트웨어 변경 이력 `UNLISTED_APP_LINK` 한 줄과 같은 트랜잭션
+ */
+export async function linkUnlistedApp(ctx: Ctx, input: UnlistedKey & { softwareId: unknown }, now = new Date()): Promise<{ done: number }> {
+  return prisma.$transaction(async (tx) => {
+    if (typeof input.softwareId !== 'string') throw new Invalid(UW.pickSoftware)
+    const sw = await tx.software.findUnique({ where: { id: input.softwareId }, select: { id: true, name: true } }).catch(() => null)
+    const { key, row } = await openUnlistedTx(tx, ctx, input)
+    if (!sw) throw new Invalid(UW.pickSoftware)
+    await linkUnlistedTx(tx, ctx, key, row, sw, now)
+    return { done: 1 }
+  })
+}
+
+async function linkUnlistedTx(
+  tx: Prisma.TransactionClient, ctx: Ctx, key: { provider: 'MICROSOFT'; appKey: string },
+  row: { name: string; softwareId: string | null; excludedAt: Date | null }, sw: { id: string; name: string }, now: Date,
+): Promise<void> {
+  if (row.softwareId || row.excludedAt) throw new Conflict(UW.alreadyDecided)
+  await tx.unlistedApp.update({ where: { provider_appKey: key }, data: { softwareId: sw.id, linkedAt: now, linkedBy: ctx.userId } })
+  await writeChangeLog(tx, ctx, {
+    entity: 'software', entityId: sw.id, type: 'UNLISTED_APP_LINK', label: sw.name, action: 'UPDATE',
+    before: { unlistedApp: null }, after: { unlistedApp: row.name },
+  })
+}
+
+/**
+ * [대상 아님](`excluded: true` — 확인 없이 숨긴다, 판정 안 한 줄만) · [복원](`false` — 대상 아님 줄만). 아니면 409.
+ * 변경 이력 `UNLISTED_APP_EXCLUDE` · `UNLISTED_APP_RESTORE` 한 줄과 같은 트랜잭션
+ */
+export async function updateUnlistedApp(ctx: Ctx, input: UnlistedKey & { excluded: unknown }, now = new Date()): Promise<{ done: number }> {
+  return prisma.$transaction(async (tx) => {
+    const { key, row } = await openUnlistedTx(tx, ctx, input)
+    if (typeof input.excluded !== 'boolean') throw new Invalid(UW.unknown)
+    const exclude = input.excluded
+    if (exclude ? row.softwareId || row.excludedAt : !row.excludedAt) throw new Conflict(exclude ? UW.alreadyDecided : UW.notExcluded)
+    await tx.unlistedApp.update({
+      where: { provider_appKey: key }, data: exclude ? { excludedAt: now, excludedBy: ctx.userId } : { excludedAt: null, excludedBy: null },
+    })
+    await writeChangeLog(tx, ctx, {
+      entity: 'unlisted_app', entityId: `${key.provider}:${key.appKey}`, type: exclude ? 'UNLISTED_APP_EXCLUDE' : 'UNLISTED_APP_RESTORE',
+      label: row.name, action: 'UPDATE', before: { excluded: !exclude }, after: { excluded: exclude },
+    })
+    return { done: 1 }
   })
 }

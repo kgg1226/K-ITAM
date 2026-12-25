@@ -86,9 +86,9 @@ export const common = {
     /** 교육 이수 확인 완료 상태 뒤 한 줄(13-284 · 리뷰 R-238) */
     trainingCounts: { completed: '이수', missing: '미이수' },
     // 상태 뒤 지금의 건수(04-architecture `checkNotes` · 13-290 ④ · 리뷰 R-244) — 숫자만 주황
-    notes: { unknownEmails: '원장에 없는 이메일' },
+    notes: { unknownEmails: '원장에 없는 이메일', unlistedApps: '원장에 없는 앱' },
     /** 도입 소프트웨어 재검토 완료 상태 뒤 한 줄(13-285 ④ · 리뷰 R-239) */
-    softwareCounts: { software: '소프트웨어', noReview: '검토 없음', conditional: '조건부' },
+    softwareCounts: { software: '소프트웨어', noReview: '검토 없음', conditional: '조건부', apps: '원장에 없는 앱', undecided: '판정 안 함' },
     /** 주요 직무자 재검토 완료 상태 뒤 한 줄 · 완료 창 링크(13-301 · 리뷰 R-255, 기준 그림 key-roles-1222) */
     keyRoleCounts: { people: (n: number) => `주요 직무자 ${n}명`, roles: (n: number) => `직무 ${n}개`, download: '주요 직무자 명단 다운로드' },
     /** 재해 복구 시험 완료 상태 뒤 한 줄(13-302 · 리뷰 R-256, 기준 그림 recovery-plan-1220) — 뒤 넷은 0 이 아니면 숫자만 주황 */
@@ -228,6 +228,7 @@ export const common = {
       'training-sync': '보안 교육 · 서약 자동 수집',
       'seat-sync': '업무 도구 시트 자동 반영',
       'people-sync': '임직원 자동 반영',
+      'unlisted-apps': '원장에 없는 업무 도구 찾기',
       'key-roles': '주요 직무자',
       'recovery-plan': '핵심 자산 복구 계획',
       'public-servers': '외부 공개 서버',
@@ -255,6 +256,7 @@ export const common = {
       'training-sync': '교육 플랫폼 · 전자서명 서비스에서 이수 · 서약 기록을 매일 받음 · 외부 연동 두 줄',
       'seat-sync': 'Google Workspace · Microsoft 365 라이선스 할당을 매일 읽어 시트 할당에 반영 · 처음 설치 때 꺼짐',
       'people-sync': '회사 계정 사용자 목록을 매일 읽어 입사자 등록 · 공급자에서 정지된 재직자를 확인 필요로 · 처음 설치 때 꺼짐',
+      'unlisted-apps': '회사 Microsoft 365 계정으로 승인된 외부 앱 중 원장에 없는 것을 매일 모아 소프트웨어 목록 위에 보임 · 처음 설치 때 꺼짐',
       'key-roles': '임직원 목록 보안 등급 필터 · 연 1회 주요 직무자 재검토 줄 · 명단 다운로드',
       'recovery-plan': '가용성 3 자산의 복구 목표 · 담당 · 시험 기록 · 복구 계획 내보내기 · 연 1회 재해 복구 시험 줄',
       'public-servers': '클라우드 서버의 외부 공개 자동 판정 · 클라우드 밖 공개 후보 · 분기 공개 서버 점검 줄',

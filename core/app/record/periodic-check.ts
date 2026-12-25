@@ -154,8 +154,10 @@ function countsOf(task: CheckTask, v: unknown): CheckCounts[CountedCheck] | null
     return completed === null || missing === null ? null : { completed, missing }
   }
   if (task === 'SOFTWARE_REVIEW') {
-    const [software, noReview, conditional] = [n('software'), n('noReview'), n('conditional')]
-    return software === null || noReview === null || conditional === null ? null : { software, noReview, conditional }
+    const [software, noReview, conditional, apps, undecided] = [n('software'), n('noReview'), n('conditional'), n('apps'), n('undecided')]
+    if (software === null || noReview === null || conditional === null) return null
+    // 원장에 없는 앱(03-flows 47) — 기능이 켜졌던 해만 남는다. 둘 다 있을 때만 싣는다
+    return { software, noReview, conditional, ...(apps !== null && undecided !== null ? { apps, undecided } : {}) }
   }
   if (task === 'KEY_ROLE_REVIEW') {
     const [people, roles] = [n('people'), n('roles')]

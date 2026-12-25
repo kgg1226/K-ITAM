@@ -50,6 +50,9 @@ export const FEATURES = [
   // 임직원 자동 반영(13-357 · 리뷰 R-300) — 운영 묶음, 시트 자동 반영의 연결 정보를 쓰므로 그 위에 선다. 처음 설치 때 끈다(⑤).
   // 화면 주소는 따로 없다 — 임직원 목록 "확인 필요" 값 · 태그 · 외부 연동 줄 덧붙임은 service 가 기능을 보고 거른다. api 는 대상 아님 · 복원 · 미리보기
   { id: 'people-sync', group: 'OPS', uses: ['seat-sync'], pages: [], apis: [/^\/api\/directory\/people-sync(?:\/|$)/], installOff: true },
+  // 원장에 없는 업무 도구 찾기(13-359 · 리뷰 R-301) — 운영 묶음, 시트 자동 반영의 Microsoft 연결 정보를 쓰므로 그 위에 선다. 처음 설치 때 끈다.
+  // 화면 주소는 따로 없다 — 소프트웨어 목록 구획 · 정기 점검 줄 링크는 등록(`slot.feature`) · service 가 거른다. api 는 판정 셋
+  { id: 'unlisted-apps', group: 'OPS', uses: ['seat-sync'], pages: [], apis: [/^\/api\/account\/unlisted-apps(?:\/|$)/], installOff: true },
   // 클라우드 네트워크 구성도(13-350 · 리뷰 R-294) — 운영 묶음, AWS 읽기 연결을 넣은 설치처만 쓰므로 처음 설치 때 끈다(⑧). 구성도 화면의 탭이라
   // 주소가 따로 없다 — 탭 · 수집 작업을 등록(`slot.feature`)으로 거른다. 구성도 화면을 쓴다
   { id: 'cloud-map', group: 'OPS', uses: ['network-map'], pages: [], apis: [], installOff: true },

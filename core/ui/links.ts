@@ -109,8 +109,8 @@ export const softwareHref = (locale: string, id: string, q: { plan?: string | nu
 /** 소프트웨어 상세의 플랜 수정 칸(오른쪽 영역) — 시트 상한 줄의 [시트 추가] 가 여기로 간다(03-decisions 13-223) */
 export const planEditHref = (locale: string, softwareId: string, planId: string) =>
   at(locale, `/software/${seg(softwareId)}`, { do: 'plan-edit', pid: planId })
-/** 소프트웨어 현황 — 관리 책임자(사람 id) · 보안 검토(03-flows 35 · 리뷰 R-239 — 검토 없음 · 조건부 · 보류)로 거를 수 있다 */
-export const softwareListHref = (locale: string, q: { managerId?: string; review?: 'none' | 'conditional' | 'hold' } = {}) =>
+/** 소프트웨어 현황 — 관리 책임자(사람 id) · 보안 검토(03-flows 35 · 리뷰 R-239 — 검토 없음 · 조건부 · 보류)로 거를 수 있다. `apps=open` 은 원장에 없는 앱 구획을 펼친다(03-flows 47) */
+export const softwareListHref = (locale: string, q: { managerId?: string; review?: 'none' | 'conditional' | 'hold'; apps?: 'open' } = {}) =>
   at(locale, '/software', q)
 
 /** 계약 상세 */

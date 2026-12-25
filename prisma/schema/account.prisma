@@ -29,6 +29,7 @@ model Software {
   requests       AccountRequest[]
   jobDefaults    JobDefaultPlan[]
   reviews        SoftwareReview[]
+  unlistedApps   UnlistedApp[]
   manager        Person?           @relation("SoftwareManager", fields: [managerId], references: [id], onDelete: Restrict)
   managerPending Person?           @relation("SoftwareManagerPending", fields: [managerPendingId], references: [id], onDelete: Restrict)
 
@@ -375,4 +376,51 @@ model SeatSyncUnmatched {
 
   @@id([provider, email, skuKey])
   @@map("seat_sync_unmatched")
+}
+
+// ── 원장에 없는 업무 도구(03-flows 47 · 03-decisions 13-359 · 리뷰 R-301) ──
+
+/// 회사 계정으로 승인됐지만 소프트웨어와 이어지지 않은 외부 앱(02-data-model `unlisted_app`). 판정 기억이라 지우지 않는다.
+/// 판정 = 이어짐(softwareId) · 대상 아님(excludedAt) · 판정 안 함(둘 다 없음). Google 은 13-359 ⑥ 뒤
+model UnlistedApp {
+  provider    SeatProvider
+  /// Microsoft 서비스 주체 id(`oauth2PermissionGrant.clientId`) — 이름은 바뀔 수 있어 열쇠로 쓰지 않는다
+  appKey      String       @map("app_key")
+  name        String
+  /// 서로 다른 사용자 수 — 목록에서 내리면 0
+  userCount   Int          @default(0) @map("user_count")
+  /// 관리자 전체 동의(`AllPrincipals`) — 화면 "전체"
+  allUsers    Boolean      @default(false) @map("all_users")
+  firstSeenAt DateTime     @map("first_seen_at")
+  lastSeenAt  DateTime     @map("last_seen_at")
+  /// 이어진 소프트웨어 — 지우면 비워져 줄이 다시 보인다
+  softwareId  String?      @map("software_id") @db.Uuid
+  linkedAt    DateTime?    @map("linked_at")
+  /// 이은 사람 — 자동으로 이었으면(정규화 이름 완전 일치) 없음
+  linkedBy    String?      @map("linked_by")
+  excludedAt  DateTime?    @map("excluded_at")
+  excludedBy  String?      @map("excluded_by")
+
+  software Software? @relation(fields: [softwareId], references: [id], onDelete: SetNull)
+
+  @@id([provider, appKey])
+  @@index([softwareId])
+  @@map("unlisted_app")
+}
+
+/// 원장에 없는 업무 도구 수집 실행(02-data-model `unlisted_app_run`). 끝까지 받지 못한 날도 한 줄. 1년 뒤 지운다
+model UnlistedAppRun {
+  id         String       @id @default(uuid()) @db.Uuid
+  provider   SeatProvider
+  at         DateTime
+  ok         Boolean      @default(false)
+  /// 받은 앱 수(가려낸 뒤)
+  apps       Int          @default(0)
+  /// 그날 자동으로 이은 수
+  linked     Int          @default(0)
+  /// CONFIG · AUTH · HTTP · NETWORK · PARSE — 응답 본문 · 주소 · 자격 · 앱 이름은 적지 않는다
+  failReason String?      @map("fail_reason")
+
+  @@index([provider, at])
+  @@map("unlisted_app_run")
 }

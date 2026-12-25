@@ -154,12 +154,14 @@ export type Slot = {
 }
 
 /** 상태 뒤에 건수를 붙이는 정기 점검 업무 — **core 가 정한 이름만**(13-290 ④). 늘릴 때 여기 · 04-architecture · locales `checks.notes` 에 먼저 적는다 */
-export const NOTED_CHECKS = ['LOG_REVIEW'] as const
+export const NOTED_CHECKS = ['LOG_REVIEW', 'SOFTWARE_REVIEW'] as const
 export type NotedCheck = (typeof NOTED_CHECKS)[number]
 /** 업무마다 붙이는 건수의 모양 */
 export type CheckNotes = {
   /** 로그 점검 — 자동 수집에서 처음 보인 지 30일 넘은 원장에 없는 이메일 수(13-290 ④) */
   LOG_REVIEW: { unknownEmails: number }
+  /** 도입 소프트웨어 재검토 — 판정 안 한 원장에 없는 앱 수(03-flows 47 · 13-359 ④). 화면은 소프트웨어 목록 구획으로 가는 링크 */
+  SOFTWARE_REVIEW: { unlistedApps: number }
 }
 /** 보일 것이 없으면 null. 모듈 안 기능(`slot.feature` 와 다를 때)이 꺼졌는지는 받은 `ctx.features` 로 모듈이 본다 */
 export type CheckNoteProbe = (ctx: Ctx) => Promise<CheckNotes[NotedCheck] | null>
@@ -213,7 +215,8 @@ export type CheckCounts = {
   /** 교육 이수 확인(13-284 · 리뷰 R-238) — 그 시점 재직자의 올해 이수 · 미이수 수 */
   TRAINING_REVIEW: { completed: number; missing: number }
   /** 도입 소프트웨어 재검토(13-285 · 리뷰 R-239) — 그 시점 소프트웨어 수 · 검토 기록 없음 · 가장 늦은 결론이 조건부 */
-  SOFTWARE_REVIEW: { software: number; noReview: number; conditional: number }
+  /** `apps` · `undecided` 는 원장에 없는 앱(03-flows 47) — 기능이 켜졌을 때만 남긴다 */
+  SOFTWARE_REVIEW: { software: number; noReview: number; conditional: number; apps?: number; undecided?: number }
   /** 주요 직무자 재검토(13-301 · 리뷰 R-255) — 그 시점 주요 직무자(1등급 직무의 재직 · 휴직자) 수 · 1등급 직무 수 */
   KEY_ROLE_REVIEW: { people: number; roles: number }
   /** 재해 복구 시험(13-302 · 리뷰 R-256) — 그 시점 핵심 자산 수 · 복구 계획 없음 · 시험 기록 없음 · 시험 1년 지남 · 최근 시험이 목표 밖 */

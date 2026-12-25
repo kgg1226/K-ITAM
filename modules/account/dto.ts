@@ -528,3 +528,27 @@ export type SeatSkuChoiceDto = {
 
 /** 소프트웨어 상세 머리 "자동" 태그(03-decisions 13-351 ②) — 연결된 공급자와 마지막 수집 성공 시각(ISO, 없으면 null) */
 export type SoftwareSeatAutoDto = { provider: 'GOOGLE' | 'MICROSOFT'; syncedAt: string | null }
+
+/** 원장에 없는 앱 한 줄(03-flows 47 · 리뷰 R-301) — 판정자 · 연결 정보 · 사용자 id 는 싣지 않는다 */
+export type UnlistedAppRowDto = {
+  provider: 'MICROSOFT'
+  appKey: string
+  name: string
+  /** 관리자 전체 동의면 null — 화면 "전체" */
+  users: number | null
+  /** 한국 날짜 `YYYY-MM-DD` · 시각(ISO, 화면 title) */
+  firstSeenDay: string
+  firstSeenAt: string
+  /** 등록 창 맨 위에 올릴 비슷한 이름의 소프트웨어(수정 권한일 때만, 최대 5) */
+  similar: { id: string; name: string }[]
+}
+
+/** 소프트웨어 목록 위 "원장에 없는 앱" 구획 — 기능이 꺼졌거나 줄이 없으면 null */
+export type UnlistedAppsDto = {
+  rows: UnlistedAppRowDto[]
+  excluded: UnlistedAppRowDto[]
+  /** [소프트웨어로 등록] · [대상 아님] · [복원] — `software` 수정 */
+  canEdit: boolean
+  /** 등록 창의 기존 소프트웨어 선택 칸(이름순) — 수정 권한일 때만 */
+  software: { id: string; name: string }[]
+}
