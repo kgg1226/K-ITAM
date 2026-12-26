@@ -9,13 +9,19 @@ import { ko } from '../locales/ko'
 const DIMS = ['c', 'i', 'a'] as const
 const rowLabel = (r: CriteriaRow) => ko.aboutRows[CRITERIA_ROWS.indexOf(r)]!.label
 
+/** 접어 둔 기준 — 1 · 2 · 3점 줄(세 기준 × 세 점수 = 9칸). "뜻" 줄은 위 더하기 식 칸의 title 로 보인다(리뷰 R-304) */
+const SCORE_ROWS = CRITERIA_ROWS.filter((r) => r !== 'meaning')
+
 /**
  * "보안 등급이란" 기준 문구 표와 "기준 편집"(screens.md "직무 및 보안 등급", 03-decisions 7-7). `job_grade` 수정 권한이 있으면 칸마다
  * 고칠 수 있다(칸당 120자, "기본 문구로 되돌리기"). **기준을 고쳐도 직무의 점수는 바뀌지 않는다** — 저장 뒤 다시 확인하라고 알린다.
+ * **기준은 처음에 접혀 있다**(13-374 ② · 리뷰 R-304) — "기준 9칸 ▸" 를 누르면 펼친다(13-358 숫자 토글과 같은 aria-expanded).
+ * 기준 편집을 누르면 펼치고 "뜻" 줄까지 네 줄을 고친다.
  */
 export function CriteriaEditor({ criteria, canEdit }: { criteria: CiaCriteria; canEdit: boolean }) {
   const router = useRouter()
   const [editing, setEditing] = useState(false)
+  const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState<CiaCriteria>(criteria)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -39,14 +45,22 @@ export function CriteriaEditor({ criteria, canEdit }: { criteria: CiaCriteria; c
   }
 
   const shown = editing ? draft : criteria
+  const rows = editing ? CRITERIA_ROWS : SCORE_ROWS
+  const expanded = open || editing
   return (
     <>
-      {canEdit && !editing && (
-        <button type="button" className="btn role__about-edit" onClick={() => { setDraft(criteria); setEditing(true); setNotice('') }}>
-          {ko.criteriaEdit}
+      <div className="role__crit-bar">
+        <button type="button" className="role__crit-toggle" aria-expanded={expanded} aria-controls="role-criteria"
+          disabled={editing} onClick={() => setOpen((v) => !v)}>
+          {ko.criteriaToggle(SCORE_ROWS.length * DIMS.length)}<span aria-hidden="true" className="role__crit-caret">{expanded ? '▾' : '▸'}</span>
         </button>
-      )}
-      <div className="role__about-scroll">
+        {canEdit && !editing && (
+          <button type="button" className="btn btn--sm" onClick={() => { setDraft(criteria); setEditing(true); setNotice('') }}>
+            {ko.criteriaEdit}
+          </button>
+        )}
+      </div>
+      <div id="role-criteria" className="role__about-scroll" hidden={!expanded}>
         <table className="role__about-table">
           <thead>
             <tr>
@@ -55,7 +69,7 @@ export function CriteriaEditor({ criteria, canEdit }: { criteria: CiaCriteria; c
             </tr>
           </thead>
           <tbody>
-            {CRITERIA_ROWS.map((r) => (
+            {rows.map((r) => (
               <tr key={r}>
                 <th scope="row">{rowLabel(r)}</th>
                 {DIMS.map((d) => (

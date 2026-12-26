@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { securityGrade } from './security-grade'
+import { gradeOfSum, securityGrade } from './security-grade'
 
 describe('보안 등급 — 세 점수의 합(03-decisions 7-2)', () => {
   it('7~9점은 1등급', () => {
@@ -26,5 +26,8 @@ describe('보안 등급 — 세 점수의 합(03-decisions 7-2)', () => {
     expect(() => securityGrade(0, 1, 1)).toThrow(RangeError)
     expect(() => securityGrade(1, 4, 1)).toThrow(RangeError)
     expect(() => securityGrade(1, 1, 1.5)).toThrow(RangeError)
+  })
+  it('합으로 등급 — 직무 화면 점수 띠 3~9 (리뷰 R-304)', () => {
+    expect([3, 4, 5, 6, 7, 8, 9].map(gradeOfSum)).toEqual([3, 3, 2, 2, 1, 1, 1])
   })
 })

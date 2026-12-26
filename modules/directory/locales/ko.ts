@@ -75,8 +75,6 @@ export const ko = {
   colPeople: '인원',
 
   roleTitle: '직무 및 보안 등급',
-  // 시안의 설명문 — "기본 라이선스" 부분은 그 기능을 만든 U-8 에서 옮겼다(05-questions U1-2).
-  roleHelp: '직무마다 보안 등급과 기본 라이선스를 지정합니다. 보안 등급은 C · I · A 세 점수의 합으로 정해지며, 자산을 사용자에게 할당하면 그 사용자 직무의 보안 등급이 자산에 그대로 적용됩니다.',
   roleEmpty: '등록된 직무가 없습니다. 화면 위 "직무 추가" 로 만듭니다.',
   roleEmptyView: '등록된 직무가 없습니다.', // 수정 권한이 없는 사람(R-136, 13-230 과 같은 원칙)
   // 좌측 표 + 우측 수정 칸(U-12e, 03-decisions ⑩ S-4, 정본 Ex09)
@@ -87,7 +85,10 @@ export const ko = {
   roleSideLabel: '직무 수정 영역',
   rolePickHint: '표에서 직무를 선택하면 여기서 이름 · 점수와 기본 라이선스를 수정합니다.',
   rolePickHintView: '직무를 선택하면 상세가 표시됩니다.', // 수정 권한이 없는 사람(R-136)
-  roleTableNote: '보안 등급 적용 자산은 이 직무에서 보안 등급을 물려받은 자산 수입니다. 인원이나 적용 자산이 있는 직무는 지울 수 없습니다. 모든 재직자가 쓰는 소프트웨어는 "전사 공통" 으로 따로 관리하므로 기본 라이선스에 넣지 않습니다.',
+  // 표 아래 주석을 걷고 title 로 옮김(13-374 ② · 리뷰 R-304)
+  inheritedTitle: '이 직무에서 보안 등급을 물려받은 자산 수입니다.',
+  removeBlocked: '인원이나 적용 자산이 있는 직무는 삭제할 수 없습니다.',
+  defaultsTitle: '모든 재직자가 쓰는 소프트웨어는 "전사 공통" 으로 따로 관리하므로 기본 라이선스에 넣지 않습니다.',
   impactWarn: (n: number) => `점수를 변경하면 이 직무에서 등급을 물려받은 자산 ${n}건의 점수가 함께 변경됩니다. 등급을 직접 정한 자산은 변경되지 않습니다.`,
   colGrade: '보안 등급',
   /** CIA 점수는 직무 수정 칸에서만 보인다(screens.md "직무 및 보안 등급"). */
@@ -95,7 +96,6 @@ export const ko = {
   gradeResult: '결과',
   // "보안 등급이란" — 기준 문구의 기본값(screens.md, 03-decisions 7-7). 고치는 기능은 U-8 이 만든다.
   aboutTitle: '보안 등급이란',
-  aboutHelp: '그 직무가 다루는 정보가 얼마나 중요한지를 나타냅니다. 아래 세 기준을 각각 1~3점으로 매기고, 세 점수의 합으로 등급을 정합니다.',
   aboutHead: { c: 'C 기밀성', i: 'I 무결성', a: 'A 가용성' },
   aboutRows: [
     {
@@ -123,7 +123,18 @@ export const ko = {
       a: '1영업일 넘게 멈춰도 고객 서비스와 사내 일정에 지장 없음',
     },
   ],
-  aboutSum: '세 점수의 합',
+  // 더하기 식 · 점수 띠 · 할당 한 줄 · 기준 접음(13-374 ② · 리뷰 R-304, 기준 그림 mockup/infographic-1226/roles.png)
+  aboutDim: { c: '기밀성', i: '무결성', a: '가용성' },
+  aboutRange: (name: string) => `${name} 1~3`,
+  aboutSumRange: '3~9',
+  aboutSumLabel: '합',
+  /** 점수 띠 전체를 그림 하나로 읽힌다 */
+  aboutScaleLabel: '세 점수의 합 3~4점 3등급, 5~6점 2등급, 7~9점 1등급',
+  aboutFlowRole: '직무',
+  aboutFlowAssign: '사람에게 할당',
+  aboutFlowAsset: '자산',
+  aboutFlowLabel: '직무의 보안 등급은 사람에게 할당한 자산에 그대로 적용됩니다',
+  criteriaToggle: (n: number) => `기준 ${n}칸`,
   // 기준 편집(03-decisions 7-7, 단계 U-8)
   criteriaEdit: '기준 편집',
   /** 기준 표 첫 칸 머리 · 임직원 가져오기의 선택 열(리뷰 R-248 — 화면 파일에서 옮김) */
@@ -133,7 +144,6 @@ export const ko = {
   criteriaHelp: (n: number) => `칸마다 ${n}자까지 적습니다.`,
   criteriaSaved: '기준 문구를 저장했습니다. 기준을 수정해도 직무의 점수는 그대로입니다 — 직무마다 점수를 다시 확인하십시오.',
   criteriaSame: '변경된 것이 없습니다.',
-  criteriaNote: '기준 문구는 직무 및 보안 등급 수정 권한이 있으면 수정할 수 있으며, 수정한 내용은 변경 이력에 남습니다.',
   roleDefaults: '기본 라이선스',
   // 임직원 상세(screens.md, 단계 U-8)
   personBack: '임직원 목록',
@@ -184,11 +194,6 @@ export const ko = {
   managedLabel: '관리하는',
   managedAssets: (n: number) => `자산 ${n}개`,
   managedSoftware: (n: number) => `소프트웨어 ${n}개`,
-  aboutBands: [
-    { grade: 1, range: '7~9점' },
-    { grade: 2, range: '5~6점' },
-    { grade: 3, range: '3~4점' },
-  ] as const,
   impactOne: '건의 자산이 이 직무의 등급을 물려받고 있습니다. 저장하면 함께 변경됩니다.',
   regraded: '건의 자산 등급을 함께 변경했습니다.',
   regradeConfirm: '건의 자산 등급이 함께 변경됩니다. 계속할까요?',
