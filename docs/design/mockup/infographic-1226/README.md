@@ -93,7 +93,7 @@ HTML 은 생성 스크립트 결과다(밝은 테마만, 예시 데이터). PNG 
 | `compare/roles.png` | 사이드바 조직 › 직무 및 보안 등급 탭 · `/settings/job-roles` | 반영됨 · PR #928 | 변경 전 버전 캡처 | 지금 버전 캡처 |
 | `compare/terminate.png` | 비용·계약 › 계약 › 계약 상세 › [해지 처리] · `/contracts/{id}` | 반영됨 · PR #929 | 변경 전 버전 캡처 | 지금 버전 캡처 |
 | `compare/renew.png` | 비용·계약 › 계약 › 계약 상세 › [갱신] · `/contracts/new?renewFrom={id}` | 반영됨 · PR #929 | 변경 전 버전 캡처 | 지금 버전 캡처 |
-| `compare/feedback.png` | 사이드바 의견함 › 목록에서 의견 선택 · `/feedback?id={id}` | 반영됨 · PR #930 | 변경 전 버전 캡처 | 지금 버전 캡처 |
+| `compare/feedback.png` | 오른쪽 위 프로필 메뉴 › 의견함(최고 관리자만) › 목록에서 의견 선택 · `/feedback?id={id}` | 반영됨 · PR #930 | 변경 전 버전 캡처 | 지금 버전 캡처 |
 | `compare/import.png` | 사이드바 자산 › CSV 가져오기 탭 · `/import` | 변경안 · 반영 전 | 지금 버전 캡처 | 지금 화면 DOM 에 ① 변경안을 그려 찍음(앱 토큰 · `.tag` 그대로) |
 
 - 원본 = 변경 전 버전(`2b9b351b`, R-304 머지 직전), 변경 후 = main(`152ef8ef`). 두 버전 사이 마이그레이션이 없어 한 DB 를 같이 썼다. 알림 숫자가 다른 것은 찍는 사이 쌓인 알림이다.
