@@ -8,7 +8,6 @@ import { ko } from '../locales/ko'
 export default async function todayExpiry({ ctx, locale }: PanelProps): Promise<TodayItem[]> {
   const n = await countDueSoon(ctx)
   return [{
-    keepZero: true,
     label: ko.expiryTodayLabel,
     count: (n.contracts ?? 0) + n.warranty,
     sub: n.contracts === null ? ko.expiryTodayWarranty(n.warranty) : ko.expiryTodayParts(n.contracts, n.warranty),

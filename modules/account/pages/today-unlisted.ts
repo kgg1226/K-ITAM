@@ -9,5 +9,5 @@ import { ko } from '../locales/ko'
 export default async function todayUnlisted({ ctx, locale }: PanelProps): Promise<TodayItem[]> {
   const n = await countUnlistedToday(ctx)
   if (!n) return []
-  return [{ label: ko.todayItems.unlisted, count: n.count, sub: reasonsSub(n.providers, common.today.more) ?? '', href: softwareListHref(locale, { apps: 'open' }) }]
+  return [{ label: ko.todayItems.unlisted, count: n.count, sub: reasonsSub(n.providers, common.today.more, [ko.seatProvider.MICROSOFT]) ?? '', href: softwareListHref(locale, { apps: 'open' }) }]
 }

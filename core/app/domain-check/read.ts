@@ -73,8 +73,13 @@ export const domainFailWhere = (now = new Date()): Prisma.AssetWhereInput => ({
   opStatus: { not: 'DISPOSED' },
 })
 
-/** 오늘 할 일 "자동 확인 실패 n건" — 건수와 7일 넘은 것이 있는가(숫자만 주황) */
-export async function countDomainFailed(now = new Date()): Promise<{ count: number; warn: boolean }> {
+/**
+ * 오늘 할 일 "자동 확인 실패 n건" — 건수와 7일 넘은 것이 있는가(숫자만 주황). 자동 확인을 한 번도 하지 않은 설치처(확인 기록이 있는
+ * 자산이 없음)는 null — 쓰지 않는 기능이라 0건 칸도 그리지 않는다(13-377 ② · 리뷰 430)
+ */
+export async function countDomainFailed(now = new Date()): Promise<{ count: number; warn: boolean } | null> {
+  const inUse = await prisma.domainCheck.count({ where: { auto: true, asset: { opStatus: { not: 'DISPOSED' } } } })
+  if (inUse === 0) return null
   const where = domainFailWhere(now)
   const [count, warn] = await Promise.all([
     prisma.asset.count({ where }),

@@ -8,6 +8,6 @@ import { ko } from '../locales/ko'
 export default async function todayRecheck({ ctx, locale }: PanelProps): Promise<TodayItem[]> {
   const n = await countRecheckToday(ctx)
   if (!n) return []
-  const sub = reasonsSub(n.reasons.map((r) => ko.recheckReason[r]), common.today.more) ?? ''
+  const sub = reasonsSub(n.reasons.map((r) => ko.recheckReason[r]), common.today.more, Object.values(ko.recheckReason)) ?? ''
   return [{ label: ko.needsRecheck, count: n.count, sub, href: `/${locale}/eol` }]
 }

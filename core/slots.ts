@@ -5,7 +5,7 @@ import { slots } from '@/modules'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { sortFields, type FieldSpec } from '@/core/domain/auth/visibility'
 import {
-  canAssignNotification, canEditCompany, canManagePermissions, canOpenAdminSettings, canReadChangeLog, canReadCompany, canSeeLoginLog, canSeePeriodicChecks, isSuperadmin,
+  canAssignNotification, canEditCompany, canManagePermissions, canOpenAdminSettings, canReadChangeLog, canReadCompany, canSeeLoginLog, canSeePeriodicChecks, canReadAsset, isSuperadmin,
   canReadNotifySettings,
 } from '@/core/domain/auth/policy'
 import type { NavIcon, NavMatch } from '@/core/domain/nav'
@@ -373,7 +373,7 @@ export type Panel = {
 /** 오늘 할 일 등록이 돌려주는 값 — `core/domain/today.ts` */
 export type TodayLoad = (props: PanelProps) => Promise<readonly TodayItem[]>
 
-/** 오늘 할 일 등록 하나(13-376 ⑦). 로더는 배열을 돌려준다 — 0건이면 빈 배열이거나 `keepZero` 없는 0건 항목 */
+/** 오늘 할 일 등록 하나(13-376 ⑦). 로더는 배열을 돌려준다 — 0건이어도 항목을 돌려주고(13-377), 빈 배열은 권한 없음 · 기능 꺼짐일 때만 */
 export type TodayEntry = {
   zone: TodayZone
   order: number
@@ -995,7 +995,7 @@ const coreToday: TodayEntry[] = [
   { zone: 'action', order: 50, can: canSeePeriodicChecks, load: () => import('@/core/ui/today-checks') },
   { zone: 'check', order: 55, load: () => import('@/core/ui/today-endpoint') },
   { zone: 'error', order: 55, load: () => import('@/core/ui/today-endpoint-error') },
-  { zone: 'check', order: 56, load: () => import('@/core/ui/today-domain') },
+  { zone: 'check', order: 56, can: canReadAsset, load: () => import('@/core/ui/today-domain') },
   { zone: 'check', order: 56.1, load: () => import('@/core/ui/today-cloud') },
   { zone: 'error', order: 56.1, load: () => import('@/core/ui/today-cloud-error') },
   { zone: 'action', order: 57, load: () => import('@/core/ui/today-release') },

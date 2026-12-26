@@ -9,6 +9,6 @@ import { ko } from '../locales/ko'
 export default async function todaySeat({ ctx, locale }: PanelProps): Promise<TodayItem[]> {
   const n = await countSeatChecksToday(ctx)
   if (!n) return []
-  const sub = reasonsSub(n.reasons.map((r) => ko.seatReason[r]), common.today.more) ?? ''
+  const sub = reasonsSub(n.reasons.map((r) => ko.seatReason[r]), common.today.more, Object.values(ko.seatReason)) ?? ''
   return [{ label: ko.todayItems.seat, count: n.count, sub, href: accountListHref(locale, { view: ['check'] }) }]
 }
