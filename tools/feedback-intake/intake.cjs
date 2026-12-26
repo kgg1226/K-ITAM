@@ -170,6 +170,8 @@ const exports = {};
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.FIXED_STAGE = exports.BUNDLE_STAGES = exports.isBundleNumber = exports.BUNDLE_LINE = exports.REPO_STATES = exports.DEFAULT_FEEDBACK_REPO = exports.FEEDBACK_REPO_OFF = exports.kindLabelOf = exports.versionLine = exports.ISSUE_KIND_WORD = exports.ISSUE_TITLE_HEAD = exports.ID_SEGMENT = exports.ID_ROUTE_STATIC = exports.ID_ROUTE_PARENTS = exports.INBOX_LABEL = exports.canGoPublic = exports.FEEDBACK_CHIPS = exports.CLOSED_STATUSES = exports.ISSUE_URL_MAX = exports.LIMITS = exports.FEEDBACK_STATUSES = exports.FEEDBACK_KINDS = void 0;
+exports.feedbackSteps = feedbackSteps;
+exports.nextFeedbackStatus = nextFeedbackStatus;
 exports.issueLabels = issueLabels;
 exports.cleanScreenPath = cleanScreenPath;
 exports.guideRepo = guideRepo;
@@ -196,6 +198,14 @@ exports.CLOSED_STATUSES = ['DONE', 'REJECTED'];
 exports.FEEDBACK_CHIPS = ['RECEIVED', 'REVIEWING', 'GIT_REGISTERED', 'CLOSED'];
 const canGoPublic = (kind) => kind !== 'SECURITY';
 exports.canGoPublic = canGoPublic;
+function feedbackSteps(pub) {
+    return pub ? ['RECEIVED', 'REVIEWING', 'GIT_REGISTERED', 'DONE'] : ['RECEIVED', 'REVIEWING', 'DONE'];
+}
+function nextFeedbackStatus(status, pub) {
+    const steps = feedbackSteps(pub);
+    const i = steps.indexOf(status);
+    return i < 0 || i === steps.length - 1 ? null : steps[i + 1];
+}
 exports.INBOX_LABEL = '의견함';
 const KIND_LABEL = { BUG: 'bug', DEFECT: 'defect', FEATURE: 'feature' };
 function issueLabels(kind) {
