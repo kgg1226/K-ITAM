@@ -43,6 +43,8 @@ test('직무 및 보안 등급 — 더하기 식 · 점수 띠 · 할당 한 줄
   // ③ 기준은 접혀 있다 — 누르면 아홉 칸(1 · 2 · 3점 줄), 다시 누르면 접힘
   const toggle = about.getByRole('button', { name: '기준 9칸' })
   await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  // 접혀 있어도 "페이지에서 찾기"로는 찾힌다
+  await expect(about.locator('#role-criteria')).toHaveAttribute('hidden', 'until-found')
   await expect(about.getByText('고객이 쓰는 서비스가 멈추거나 결제 · 정산이 안 됨 (서비스 불가)')).toBeHidden()
   await shot(page, 'roles-1280-light')
   await toggle.click()

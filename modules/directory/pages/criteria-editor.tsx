@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import type { CiaCriteria, CriteriaRow } from '../dto'
 import { CRITERIA_MAX, CRITERIA_ROWS, DEFAULT_CRITERIA } from '../rules'
@@ -47,6 +47,17 @@ export function CriteriaEditor({ criteria, canEdit }: { criteria: CiaCriteria; c
   const shown = editing ? draft : criteria
   const rows = editing ? CRITERIA_ROWS : SCORE_ROWS
   const expanded = open || editing
+  // 접힌 기준도 "페이지에서 찾기"로 찾히게 hidden="until-found"(React 19.3 은 hidden 을 참 · 거짓으로만 써서 그려진 뒤 바꿈),
+  // 찾혀 펼쳐지면 버튼 상태를 맞춘다(Modern Web Guidance search-hidden-content)
+  const tableRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = tableRef.current
+    if (!el || expanded) return
+    el.setAttribute('hidden', 'until-found')
+    const onMatch = () => setOpen(true)
+    el.addEventListener('beforematch', onMatch)
+    return () => el.removeEventListener('beforematch', onMatch)
+  }, [expanded])
   return (
     <>
       <div className="role__crit-bar">
@@ -60,7 +71,7 @@ export function CriteriaEditor({ criteria, canEdit }: { criteria: CiaCriteria; c
           </button>
         )}
       </div>
-      <div id="role-criteria" className="role__about-scroll" hidden={!expanded}>
+      <div id="role-criteria" ref={tableRef} className="role__about-scroll" hidden={!expanded}>
         <table className="role__about-table">
           <thead>
             <tr>

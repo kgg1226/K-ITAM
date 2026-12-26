@@ -549,8 +549,8 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .role__crit-toggle:disabled { cursor: default; text-decoration: none; }
 .role__crit-toggle:focus-visible { outline: 2px solid var(--a700); outline-offset: 2px; border-radius: 2px; }
 .role__crit-caret { margin-left: 2px; font-size: 12px; }
-.role__about-scroll[hidden] { display: none; }
 .role__about-scroll { overflow-x: auto; contain: paint; margin: 10px 0 0; }
+.role__about-scroll[hidden] { margin: 0; }
 .role__about-table { width: 100%; min-width: 640px; border-collapse: collapse; table-layout: fixed; font-size: 13px; }
 .role__about-table th, .role__about-table td { text-align: left; vertical-align: top; padding: 4px 10px 4px 0; }
 .role__about-table thead th { font-weight: 600; color: var(--tx); }
