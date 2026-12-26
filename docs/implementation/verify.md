@@ -639,6 +639,25 @@ bash .github/scripts/websec.sh http://localhost:3000 /tmp/websec-out
 
 도구 이미지는 `ghcr.io` 와 Docker Hub(`zaproxy/zap-stable`)에 같은 digest 로 있다. 스크립트는 Docker Hub 이름을 쓴다. 결과 폴더(`report.html` · `report.json`)는 저장소에 넣지 않는다. 기록은 `docs/review/security-check/README.md`.
 
+### 웹 접근성 (13-298)
+
+단계를 닫기 전과 화면을 바꾼 PR 에서 한 번 돌린다. 화면 60개를 세 모양(1440 라이트 · 390 라이트 · 1440 다크)으로 열어 axe 규칙(WCAG 2.0 · 2.1 A · AA, 2.2 AA)의 위반 노드를 센다. **위반 수가 데이터에 따라 달라지므로 측정 조건을 지킨다** — 빈 DB 에 시드와 예시 데이터를 넣고 운영 빌드로 띄운다.
+
+```
+npx prisma migrate deploy && npm run db:seed && node --import tsx scripts/seed-demo-cost.ts
+npm run build && npm start &
+E2E_A11Y=1 npx playwright test e2e/a11y.spec.ts --project=screens
+```
+
+| 확인 | 이렇게 보인다 |
+|---|---|
+| 끝 줄 | "웹 접근성 — 화면 60개 × 3 모양, 위반 노드 n(기준선 n)". 3분 안팎 |
+| 기준선보다 늘어남 | "화면 · 모양 · 규칙: 기준 → 지금" 목록과 함께 **실패**. 새 화면은 기준선 0 에서 시작한다 |
+| 기준선보다 줄어듦 | 통과하고 줄어든 곳을 적는다. `A11Y_WRITE=1` 을 붙여 다시 돌리면 `e2e/a11y-baseline.json` 의 수치를 낮춘다(늘어난 곳이 있으면 쓰지 않는다) |
+| 직무 그림 예외 | 라벨에 직무명 · 인원이 없으면 예외가 성립하지 않아 **실패** |
+
+`E2E_A11Y` 없이 돌리는 `npm run test:e2e` 에서는 이 시험을 건너뛴다(데이터가 다른 DB 에서 수치가 맞지 않음). 이번 측정 전체는 `test-results/a11y-now.json` 에 남는다(저장소에 넣지 않음). 예외는 `allowed` 에 규칙 · 선택자 · 결정 번호를 함께 적은 것만 둔다. 색 대비(`color-contrast`)는 예외로 두지 않는다.
+
 ### 화면 왕복 — `npm run test:e2e`
 
 **손으로 눌러 본 것은 저장소에 남지 않는다.** 4-D 에서 34건을 돌리고도 치명 두 건이 들어갔다(07-pitfalls 39). 깨지면 쓸 수 없게 되는 길만 `e2e/` 에 고정한다.
