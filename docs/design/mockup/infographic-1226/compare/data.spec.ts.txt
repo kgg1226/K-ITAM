@@ -1,0 +1,64 @@
+import { test, expect, type Page } from '@playwright/test'
+import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { loginEither, softwareNamed } from '/home/claude/k-itam/e2e/helpers'
+
+// 같은 DB · 같은 자료로 변경 전 · 변경 후 화면을 찍는다. SIDE=before|after
+const SIDE = process.env.SIDE ?? 'after'
+const OUT = `/home/claude/ba/shots/${SIDE}`
+const IDS = '/home/claude/ba/ids.json'
+mkdirSync(OUT, { recursive: true })
+
+const shot = (page: Page, name: string, full = true) => page.screenshot({ path: `${OUT}/${name}.png`, fullPage: full })
+async function post(page: Page, url: string, data: unknown) {
+  const res = await page.request.post(url, { data })
+  expect(res.status(), `${url} ${await res.text()}`).toBeLessThan(300)
+  return res.json()
+}
+
+async function makeData(page: Page) {
+  const sw = await softwareNamed(page, '예시 디자인 툴')
+  const base = { vendor: '예시 벤더', cycle: 'ANNUAL', amount: '1200000', currency: 'KRW', startDate: '2027-01-01', endDate: '2027-12-31', renewDate: '2027-12-01', autoRenew: false, softwareIds: [sw.id] }
+  const c = await post(page, '/api/cost/contracts', { ...base, name: '예시 디자인 툴 팀 연간' })
+  for (const period of ['2027-01', '2027-02'])
+    await post(page, '/api/cost/payments', { contractId: c.id, paidAt: `${period}-05`, amountForeign: null, currency: null, fxRate: null, fxSource: null, amountKrw: '100000', note: null, period })
+  const fb = await post(page, '/api/feedback', { kind: 'BUG', title: '자산 목록 표가 화면 밖으로 잘림', happened: '목록 화면의 표가 화면 밖으로 잘립니다.', expected: '표가 한 화면에 보여야 합니다.', screenPath: '/ko/assets' })
+  // CSV 가져오기 묶음 — 변경 1 · 충돌 1 · 신규 1 · 오류 1
+  const mk = async (name: string, serial: string) => {
+    const { id } = await post(page, '/api/lifecycle/assets', { name, classId: null, serial, attrs: {}, model: null, osProduct: null, osRelease: null, osEdition: null, warrantyUntil: null, eolUntil: null })
+    return (await (await page.request.get(`/api/lifecycle/assets/${id}`)).json()).assetNo as string
+  }
+  const a = await mk('예시 노트북 갑', 'BA-A-001')
+  const b = await mk('예시 노트북 을', 'BA-B-001')
+  const lines = ['자산번호,시리얼,이름', `${a},,예시 노트북 갑 (이름 변경)`, `${b},BA-X-999,예시 노트북 을`, ',BA-N-001,예시 노트북 병', ',BA-E-001,']
+  await page.goto('/ko/import')
+  await page.setInputFiles('main input[type=file]', { name: 'assets-example.csv', mimeType: 'text/csv', buffer: Buffer.from(`\uFEFF${lines.join('\n')}`) })
+  await page.locator('main form.import__form button[type=submit]').click()
+  await page.waitForURL(/\/ko\/import\/[0-9a-f-]{36}$/)
+  const batch = page.url().split('/').pop()
+  const ids = { contract: c.id, feedback: fb.id, batch }
+  writeFileSync(IDS, JSON.stringify(ids))
+  return ids
+}
+
+test('shoot', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await loginEither(page)
+  const ids = existsSync(IDS) ? JSON.parse(readFileSync(IDS, 'utf8')) : await makeData(page)
+  const light = () => page.evaluate(() => { document.documentElement.dataset.theme = 'light' })
+  const settle = () => page.waitForLoadState('networkidle').catch(() => {})
+
+  await page.goto('/ko/settings/job-roles'); await light(); await settle(); await shot(page, 'roles')
+
+  await page.goto(`/ko/contracts/${ids.contract}`); await light(); await settle()
+  await page.getByRole('button', { name: '해지 처리' }).first().click()
+  await page.fill('#termOn', '2027/06/15').catch(() => {})
+  await page.waitForTimeout(500)
+  await shot(page, 'terminate')
+
+  await page.goto(`/ko/contracts/new?renewFrom=${ids.contract}`); await light(); await settle(); await shot(page, 'renew')
+
+  await page.goto(`/ko/feedback?id=${ids.feedback}`); await light(); await settle(); await shot(page, 'feedback')
+
+  await page.goto('/ko/import'); await light(); await settle(); await shot(page, 'import-start')
+  await page.goto(`/ko/import/${ids.batch}`); await light(); await settle(); await shot(page, 'import-preview')
+})
