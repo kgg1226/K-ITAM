@@ -49,7 +49,18 @@ export const ko = {
   noScreen: '특정 화면 아님',
   noExpected: '적지 않음',
   statusLabel: '상태',
-  statusHelp: '접수(노랑 · 할 일) · 검토 중 · Git 작업 등록(파랑 · 진행 중) · 완료(초록) · 반려(회색 · 닫힘) — 변경하면 적은 사람의 알림함에 갑니다.',
+  /** 단계 줄(13-374 ④ · 리뷰 R-306) — 색 설명 문단 대신 그림. 알림은 버튼 옆 한 줄 + title */
+  stepsLabel: '처리 단계',
+  nextStep: '다음 단계로',
+  nextStepTitle: (to: string) => `${to} 단계로 저장합니다.`,
+  lastStepTitle: '마지막 단계입니다. 다른 상태로 변경하려면 ⋯ 상태 직접 지정을 누르십시오.',
+  reject: '반려',
+  rejectSave: '반려 저장',
+  rejectedTitle: '이미 반려한 의견입니다. 다른 상태로 변경하려면 ⋯ 상태 직접 지정을 누르십시오.',
+  notifyLine: '적은 사람에게 알림 감',
+  stepNotifyTitle: '상태를 변경하면 적은 사람의 알림함에 갑니다.',
+  stepsMenu: '상태 메뉴',
+  manualStatus: '상태 직접 지정',
   rejectReason: '반려 사유',
   rejectHelp: '적은 사람의 알림함에 이 사유가 갑니다. 200자까지.',
   changeSaved: '저장했습니다.',
@@ -82,6 +93,13 @@ export const ko = {
   /** 붙을 라벨 — 주소에는 싣지 않고 제보 저장소의 작업이 붙인다(13-140) */
   previewLabels: '붙을 라벨(제보 저장소가 붙입니다)',
   hidden: (n: number) => (n > 0 ? `${n}곳을 마스킹했습니다.` : '마스킹한 곳이 없습니다.'),
+  /** 공개 등록 경고(13-374 ④) — 되돌릴 수 없는 공개라 주황 태그로 남긴다. 긴 설명은 태그 title(previewHelp) */
+  publicTag: '등록하면 누구나 봄 · GitHub 에서만 수정',
+  /** 마스킹하는 네 가지 — 취소선 칩 */
+  maskItems: ['이름', '이메일', '자산번호', '시리얼'],
+  maskLabel: '넣지 않는 정보',
+  serverMasks: '→ 서버가 한 번 더 마스킹',
+  notIncluded: '넣지 않음',
   previewHelp: '등록한 뒤에는 GitHub 에서만 수정할 수 있고, 수정 전 내용도 GitHub 수정 기록에 누구나 볼 수 있게 남습니다. 사람 이름 · 이메일 · 자산번호 · 시리얼은 넣지 않습니다. 확인할 때 서버가 한 번 더 찾아 마스킹합니다.',
   confirmOpen: '확인하고 GitHub 열기',
   newWindow: '(새 창)',

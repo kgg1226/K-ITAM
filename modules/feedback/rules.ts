@@ -26,6 +26,21 @@ export type FeedbackChip = (typeof FEEDBACK_CHIPS)[number]
 /** 보안은 공개 이슈로 올리지 않는다(13-75) */
 export const canGoPublic = (kind: FeedbackKind) => kind !== 'SECURITY'
 
+/**
+ * 의견 상세의 단계 줄(13-374 ④ · 리뷰 R-306) — 접수 → 검토 중 → Git 작업 등록 → 완료. 보안은 공개 이슈가 없어 Git 작업 등록을 건너뛴다.
+ * 반려는 단계가 아니라 줄 밖 버튼이다. 다섯 상태 값 · 저장은 그대로다(서버 동작 변경 없음).
+ */
+export function feedbackSteps(pub: boolean): FeedbackStatus[] {
+  return pub ? ['RECEIVED', 'REVIEWING', 'GIT_REGISTERED', 'DONE'] : ['RECEIVED', 'REVIEWING', 'DONE']
+}
+
+/** [다음 단계로] 가 저장할 상태 — 완료 · 반려면 없다(앞 단계 · 건너뛰기는 "상태 직접 지정") */
+export function nextFeedbackStatus(status: FeedbackStatus, pub: boolean): FeedbackStatus | null {
+  const steps = feedbackSteps(pub)
+  const i = steps.indexOf(status)
+  return i < 0 || i === steps.length - 1 ? null : steps[i + 1]
+}
+
 /** 설치본의 의견함에서 온 제보에 붙는 라벨(13-71 · 13-154) */
 export const INBOX_LABEL = '의견함'
 

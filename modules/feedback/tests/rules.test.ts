@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import {
-  DEFAULT_FEEDBACK_REPO, ID_ROUTE_PARENTS, ID_ROUTE_STATIC, ISSUE_URL_MAX, compareVersions, guideRepo, fixedVersionOf, bundleSearchWords, cleanScreenPath, isBundleNumber, isInboxIssue, issueBody, issueKindOf, issueLabels,
+  DEFAULT_FEEDBACK_REPO, ID_ROUTE_PARENTS, feedbackSteps, nextFeedbackStatus, ID_ROUTE_STATIC, ISSUE_URL_MAX, compareVersions, guideRepo, fixedVersionOf, bundleSearchWords, cleanScreenPath, isBundleNumber, isInboxIssue, issueBody, issueKindOf, issueLabels,
   issueNewUrl, issueNumberOf, issueTitle, isRepo, kindLabelOf, parseIssueUrl, repoStateOf, securityReportUrl, stageOf, withBundleLine,
 } from '../rules'
 import { ko } from '../locales/ko'
@@ -251,5 +251,21 @@ describe('버전 비교 — 업데이트 확인(core/domain/release)과 같은 �
     for (const [a, b] of [['0.10.0', '0.9.0'], ['1.0.0', '1.0.0'], ['0.1.0', '0.2.0'], ['v1.0.0', '1.0.0'], ['1.0', '1.0.0'], ['10000.0.0', '1.0.0']] as const) {
       expect(here(a, b)).toBe(core(a, b))
     }
+  })
+})
+
+describe('의견 상세 단계 줄(13-374 ④ · 리뷰 R-306)', () => {
+  it('공개 의견은 네 단계, 보안은 Git 작업 등록 없이 세 단계', () => {
+    expect(feedbackSteps(true)).toEqual(['RECEIVED', 'REVIEWING', 'GIT_REGISTERED', 'DONE'])
+    expect(feedbackSteps(false)).toEqual(['RECEIVED', 'REVIEWING', 'DONE'])
+  })
+  it('다음 단계 — 한 칸씩, 완료 · 반려면 없음', () => {
+    expect(nextFeedbackStatus('RECEIVED', true)).toBe('REVIEWING')
+    expect(nextFeedbackStatus('REVIEWING', true)).toBe('GIT_REGISTERED')
+    expect(nextFeedbackStatus('GIT_REGISTERED', true)).toBe('DONE')
+    expect(nextFeedbackStatus('REVIEWING', false)).toBe('DONE')
+    expect(nextFeedbackStatus('DONE', true)).toBeNull()
+    expect(nextFeedbackStatus('REJECTED', true)).toBeNull()
+    expect(nextFeedbackStatus('REJECTED', false)).toBeNull()
   })
 })
