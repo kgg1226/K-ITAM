@@ -22,7 +22,8 @@ export function TodayCard({ tone, label, count, sub, href, numWarn = false, titl
   // 색은 지금처럼 급한 둘만(screens "대시보드" — 의미색은 분실 자산 · 초기화 필요)
   const look = count === 0 ? 'zero' : tone
   return (
-    <Link href={href} className={`today-card${look ? ` today-card--${look}` : ''}`} aria-label={`${label} ${count}`} title={title}>
+    // 이름은 따로 주지 않는다 — 읽히는 이름이 보이는 글(숫자 · 이름 · 보조 줄) 그대로다(WCAG 2.5.3, 13-298 ⑥ · 리뷰 R-252)
+    <Link href={href} className={`today-card${look ? ` today-card--${look}` : ''}`} title={title}>
       <strong className={numWarn && count > 0 ? 'today-card__num is-warn' : 'today-card__num'}>{count}</strong>
       <div className="today-card__text">
         <h2 className="today-card__label">{label}</h2>

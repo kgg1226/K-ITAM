@@ -17,7 +17,7 @@ const db = () => new PrismaClient({ adapter: new PrismaPg({ connectionString: pr
 const shot = async (page: Page, name: string) => {
   if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/${name}.png`, fullPage: true })
 }
-const todayCard = (page: Page) => page.getByRole('link', { name: /^정기 점검 \d+$/ })
+const todayCard = (page: Page) => page.getByRole('link', { name: /^\d+ 정기 점검/ })
 
 async function view(page: Page, theme: 'light' | 'dark', width: number) {
   await page.setViewportSize({ width, height: 900 })

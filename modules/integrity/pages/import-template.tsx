@@ -31,10 +31,10 @@ export function ImportTemplate({ t, locale }: { t: ImportTemplateDto; locale: st
                 href={toggle(c.id)}
                 scroll={false}
                 className={picked.includes(c.id) ? 'import__chip on' : 'import__chip'}
-                aria-pressed={picked.includes(c.id)}
                 title={c.code}
               >
                 {c.path}
+                {picked.includes(c.id) && <span className="sr-only"> ({ko.templateChipOn})</span>}
               </Link>
             ))}
           </div>

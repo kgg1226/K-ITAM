@@ -84,7 +84,7 @@ test('외부 인력 — 목록 태그 · 필터 · 상세 · 정보 수정 · �
     await expect(soonRow.locator('.soon-card__kind')).toHaveText('외부 인력')
     await expect(soonRow.locator('.soon-card__days')).toHaveText('3일 지남')
     await expect(soonRow.getByRole('link')).toHaveAttribute('href', `/ko/people/${ended.id}`)
-    const card = page.getByRole('link', { name: /^외부 인력 종료 \d+$/ })
+    const card = page.getByRole('link', { name: /^\d+ 외부 인력 종료 / })
     await expect(card).toHaveAttribute('href', '/ko/people?status=EXTERNAL_ENDED')
     await expect(card.locator('.today-card__num')).toHaveClass(/is-warn/)
     await shot(page, 'dashboard-external-1280-light')
