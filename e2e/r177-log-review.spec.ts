@@ -85,7 +85,7 @@ test('점검 전 → 기록 → 점검 뒤, 오늘 할 일이 사라진다 (R-17
   // 대시보드 — "로그 점검" 원은 없다(정기 점검 n건으로 합침)
   await page.goto('/ko')
   await expect(page.locator('.today-card')).not.toHaveCount(0)
-  await expect(page.getByRole('link', { name: /^로그 점검 \d+$/ })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: /^\d+ 로그 점검 / })).toHaveCount(0)
   expect(errors).toEqual([])
 })
 
@@ -125,7 +125,7 @@ test('권한 — 로그인 이력 권한이 없으면 api 404, 오늘 할 일에
     expect((await user.request.get('/api/ip-guard/log-review')).status()).toBe(404)
     expect((await user.request.post('/api/ip-guard/log-review', { data: { result: 'OK', memo: '' } })).status()).toBe(404)
     await user.goto('/ko')
-    await expect(user.getByRole('link', { name: /^로그 점검 \d+$/ })).toHaveCount(0)
+    await expect(user.getByRole('link', { name: /^\d+ 로그 점검 / })).toHaveCount(0)
   } finally {
     await close()
   }

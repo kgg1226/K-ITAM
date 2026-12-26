@@ -60,7 +60,7 @@ for (const width of [1280, 390]) {
 
     // 오늘 할 일 — 카드 전체가 링크, 보조 설명 한 줄은 남는다
     for (const label of TODAY) {
-      const card = page.getByRole('link', { name: new RegExp(`^${label} \\d+$`) })
+      const card = page.getByRole('link', { name: new RegExp(`^\\d+ ${label} `) })
       await expect(card).toBeVisible()
       await expect(card.locator('.today-card__sub')).toHaveText(/^\S/)
       expect(await card.getAttribute('href')).toMatch(/^\/ko\//)

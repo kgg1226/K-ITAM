@@ -729,7 +729,8 @@ export const LEVEL_LABEL: Record<Level, string> = { 0: '없음', 1: '조회', 2:
 export const topBarText = {
   /** 머리 줄 위치 표시의 이름(리뷰 R-248) */
   crumbNav: '지금 위치',
-  bell: (n: number) => (n > 0 ? `알림, 안 읽음 ${n}건` : '알림'),
+  /** 읽히는 이름은 보이는 숫자(badge — "3" · "99+")로 시작한다(WCAG 2.5.3, 03-decisions 13-298 ⑥ · 리뷰 R-252) */
+  bell: (n: number, badge: string | null) => (n > 0 && badge ? `${badge} · 알림, 안 읽음 ${n}건` : '알림'),
   bellTitle: '알림',
   unread: (n: number) => `안 읽음 ${n}`,
   unreadMark: '안 읽음',

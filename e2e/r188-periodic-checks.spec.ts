@@ -24,7 +24,7 @@ async function view(page: Page, url: string, theme: 'light' | 'dark', width: num
   }
 }
 
-const todayCard = (page: Page) => page.getByRole('link', { name: /^정기 점검 \d+$/ })
+const todayCard = (page: Page) => page.getByRole('link', { name: /^\d+ 정기 점검/ })
 const row = (page: Page, task: string) => page.locator(`tr.checks__row[data-task="${task}"]`)
 
 test('최고 관리자 — 네 구획 열다섯 줄, 분기 업무 완료 기록, 오늘 할 일이 준다 (R-188)', async ({ page }) => {
@@ -35,11 +35,11 @@ test('최고 관리자 — 네 구획 열다섯 줄, 분기 업무 완료 기록
   // 대시보드 — "정기 점검 n건", 무채색 카드(기한 지남이 있으면 숫자만 주황)
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto('/ko')
-  await expect(todayCard(page)).toHaveAccessibleName('정기 점검 15')
+  await expect(todayCard(page)).toHaveAccessibleName(/^15 정기 점검 /)
   await expect(todayCard(page)).not.toHaveClass(/today-card--/)
   await expect(todayCard(page).locator('.today-card__num')).toHaveClass(/is-warn/)
   await expect(todayCard(page)).toContainText(/기한 지남 \d+/)
-  await expect(page.getByRole('link', { name: /^로그 점검 \d+$/ })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: /^\d+ 로그 점검 / })).toHaveCount(0)
   const before = await page.locator('.today-card__sub', { hasText: /기한 지남/ }).textContent()
 
   // 탭 — 기록 묶음의 넷째 탭, 구획 넷 · 열다섯 줄, 머리 설명 없음(13-247)
@@ -108,7 +108,7 @@ test('최고 관리자 — 네 구획 열다섯 줄, 분기 업무 완료 기록
 
   // 대시보드 — 두 줄(클라우드 · 로그 점검)이 끝나 n 이 13(열다섯에서 둘, 서버 OS 업데이트 R-264 · 반출입 이력 점검 R-194 · 운영 권한 목록 확인 R-224 · 교육 이수 확인 R-238 · 도입 소프트웨어 재검토 R-239 포함)
   await view(page, '/ko', 'light', 1280)
-  await expect(todayCard(page)).toHaveAccessibleName('정기 점검 13')
+  await expect(todayCard(page)).toHaveAccessibleName(/^13 정기 점검 /)
   expect(await page.locator('.today-card__sub', { hasText: /기한 지남/ }).textContent()).not.toBe(before)
   await shot(page, 'r188-dashboard-light-1280')
 
@@ -171,7 +171,7 @@ test('권한 — 로그인 이력 조회만 있으면 로그 점검 줄만, 남�
     const done = /^완료 · /.test((await u.locator('.checks__state').textContent())!.trim())
     await u.goto('/ko')
     if (done) await expect(todayCard(u)).toHaveCount(0)
-    else await expect(todayCard(u)).toHaveAccessibleName('정기 점검 1')
+    else await expect(todayCard(u)).toHaveAccessibleName(/^1 정기 점검 /)
   } finally {
     await logOnly.cleanup()
   }
