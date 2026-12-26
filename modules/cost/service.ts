@@ -41,7 +41,7 @@ import type {
   PurchaseImportApplyDto, PurchaseImportPreviewDto,
   ContractCloudDto,
   CloudAccountOptionsDto,
-  ContractSecurityDto,
+  ContractSecurityDto, FxPreviewDto,
 } from './dto'
 import {
   applyTermination, contractTermKey, monthOf, splitByMonth, splitRemaining, toKrw, pickPlanRenewals,
@@ -164,6 +164,23 @@ async function resolveFx(
   if (blocked !== null || found === null) throw new Invalid(blocked ?? '')
   // 고시일은 실제로 쓴 고시의 날이다(기준일이 아니다)
   return { fxRate: found.rate, fxSource: `${found.source} ${found.on}` }
+}
+
+/**
+ * 계약 등록 · 수정 화면의 환율 태그 "기준일 · 값"(리뷰 R-305, screens 계약 13-374 ③) — 저장할 때 `resolveFx` 가 쓸 고시를 미리 보인다.
+ * 같은 찾기(`findFxRate`) · 같은 막힘 문장(`fxBlockReason`)을 쓴다. 계약을 쓸 수 있는 사람만(그 화면과 같다).
+ */
+export async function getFxPreview(ctx: Ctx, currency: string, baseDay: string): Promise<FxPreviewDto> {
+  requireManage(ctx)
+  if (!CURRENCY.test(currency) || currency === 'KRW') throw new Invalid('외화 통화를 세 자리 대문자로 적으십시오.')
+  const today = kstToday()
+  const found = await findFxRate(ctx, currency, baseDay, today)
+  return {
+    baseDay,
+    on: found?.on ?? null,
+    rate: found?.rate ?? null,
+    blocked: fxBlockReason(currency, baseDay, today, found),
+  }
 }
 
 // ── 계약 조회 ─────────────────────────────────────────

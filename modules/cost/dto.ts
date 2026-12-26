@@ -99,6 +99,9 @@ export type ContractSecurityDto = {
  * 갱신 등록 화면 `/contracts/new?renewFrom=<id>` 에 채울 값(screens 계약 "갱신 · 연도별 비용", 리뷰 R-72) — 대상 · 이름 · 거래처 · 주기 ·
  * 금액 · 통화 · 자동 갱신, 기간은 앞 계약 종료일 다음 날부터 같은 길이. **앞 계약의 다른 칸(환율 · 결제 · 해지 · 메모 등)은 싣지 않는다.**
  */
+/** 환율 태그 미리 보기(리뷰 R-305) — 기준일 · 찾은 고시일 · 값, 자동 적용으로 저장할 수 없으면 그 이유 */
+export type FxPreviewDto = { baseDay: string; on: string | null; rate: string | null; blocked: string | null }
+
 export type RenewDraftDto = {
   previous: { id: string; name: string; startDate: string; endDate: string; amount: string; currency: string }
   name: string

@@ -550,7 +550,7 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .role__crit-toggle:focus-visible { outline: 2px solid var(--a700); outline-offset: 2px; border-radius: 2px; }
 .role__crit-caret { margin-left: 2px; font-size: 12px; }
 .role__about-scroll { overflow-x: auto; contain: paint; margin: 10px 0 0; }
-.role__about-scroll[hidden] { margin: 0; }
+.role__about-scroll[hidden] { margin: 0; overflow: visible; }
 .role__about-table { width: 100%; min-width: 640px; border-collapse: collapse; table-layout: fixed; font-size: 13px; }
 .role__about-table th, .role__about-table td { text-align: left; vertical-align: top; padding: 4px 10px 4px 0; }
 .role__about-table thead th { font-weight: 600; color: var(--tx); }
@@ -1482,6 +1482,19 @@ a.soon-card__kind--link:hover { text-decoration: underline; }
 .contract__crumb { font-size: 13px; margin: 0 0 4px; }
 /* 갱신 등록 화면 머리 아래 "앞 계약: <이름 · 기간>"(리뷰 R-72) */
 .contract__prev { margin: -8px 0 16px; font-size: 14px; color: var(--tx2); }
+/* 갱신 두 막대(리뷰 R-305) — 앞 계약 · 이 계약 기간을 날 수 비율로, 이 계약 막대에 갱신일 주황 핀 */
+.renew-bars { margin: 0 0 16px; padding: 12px 16px; border: 1px solid var(--bd); border-radius: 8px; display: grid; gap: 8px; }
+.renew-bars__head { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: var(--tx2); }
+.renew-bars__track { display: flex; gap: 8px; }
+.renew-bars__part { flex-basis: 0; min-width: 0; display: grid; gap: 4px; }
+.renew-bars__name { font-size: 13px; color: var(--tx2); text-align: center; }
+.renew-bars__name--cur { color: var(--tx); font-weight: 600; }
+.renew-bars__bar { position: relative; height: 8px; border-radius: 4px; }
+.renew-bars__bar--prev { background: var(--bd); }
+.renew-bars__bar--cur { background: var(--a200); }
+.renew-bars__pin { position: absolute; top: -4px; width: 3px; height: 16px; margin-left: -1px; border-radius: 1px; background: var(--amber); }
+.renew-bars__day, .renew-bars__days { font-size: 12px; color: var(--tx2); }
+.renew-bars__days { display: flex; justify-content: space-between; gap: 8px; }
 .contract__crumb a { color: var(--tx3); }
 .contract__tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
 
@@ -1545,6 +1558,18 @@ a.soon-card__kind--link:hover { text-decoration: underline; }
   background: var(--bg); color: var(--tx); padding: 0 8px; font-size: 14px;
 }
 .contract__confirm p { font-size: 13px; color: var(--tx3); margin: 0; }
+/* 해지 창 열두 달 막대 · 보관 창 한 줄(리뷰 R-305, screens 계약 13-374 ③) — 결제 달 ✓ 진한 칸 · 해지 달까지 옅은 칸 · 다음 달부터 0 */
+.term-bar { width: 100%; max-width: 720px; }
+.term-bar__cells { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; }
+.term-bar__cell { padding: 4px 0; text-align: center; font-size: 12px; font-variant-numeric: tabular-nums; border-radius: 3px; border: 1px solid transparent; }
+.term-bar__cell--paid { background: var(--a700); color: var(--on-a); }
+.term-bar__cell--keep { background: var(--a200); color: var(--a900); }
+.term-bar__cell--zero { border-color: var(--bd); color: var(--tx2); }
+.term-bar__axis { position: relative; display: flex; justify-content: space-between; margin-top: 4px; font-size: 12px; color: var(--tx2); }
+.term-bar__cut { position: absolute; top: 0; transform: translateX(-50%); color: var(--tx); white-space: nowrap; }
+.contract__confirm .contract__archive-line { color: var(--tx2); }
+.contract__off { color: var(--red); }
+.contract__keep { color: var(--a700); }
 
 /* 월 환산 열두 칸. 규칙에서 벗어난 달은 채우지 않고 점선으로 둘러 둔다. */
 .accruals {
@@ -1638,6 +1663,7 @@ a.soon-card__kind--link:hover { text-decoration: underline; }
 }
 .contract-form__check input { width: auto; height: auto; }
 
+.contract-form__fx-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .contract-form__fx, .contract-form__targets {
   border: 1px solid var(--bd); border-radius: 10px; background: var(--bg);
   padding: 16px 20px; display: grid; gap: 12px; margin: 0;

@@ -12,7 +12,7 @@ import {
   adjustAccrual, archiveContract, countRenewals, createContract, createPayment, deleteContract,
   deletePayment, getContract, getCostSummary, getTargetCosts, listAccruals, listContracts,
   listPayments, listPlanRenewals, listRenewals, terminateContract, updateContract, updatePayment,
-  listStaleMonthContracts, rebuildStaleMonths,
+  listStaleMonthContracts, rebuildStaleMonths, getFxPreview,
 } from '../service'
 import { OLD_ADMIN, asCtx, asUser } from '@/tests/ctx'
 
@@ -944,5 +944,23 @@ describe('주기 여러 개 고르기 (03-decisions 13-9, R-36)', () => {
       (await listContracts(admin, { cycles })).map((c) => c.name).sort()
     expect(await names(['ANNUAL', 'ONETIME'])).toEqual(['연간', '일회성'])
     expect(await names([])).toHaveLength(3)
+  })
+})
+
+describe('환율 태그 미리 보기(리뷰 R-305)', () => {
+  it('저장 때와 같은 고시를 찾는다 — 기준일 · 고시일 · 값, 7일 넘으면 막힘 문장, 쓰기 권한 없으면 막힘', async () => {
+    const today = kstToday()
+    await fxRow(addDays(today, -2), 'USD', '1392.40')
+    const fresh = await getFxPreview(admin, 'USD', today)
+    expect(fresh).toEqual({ baseDay: today, on: addDays(today, -2), rate: '1392.4', blocked: null })
+    // 기준일이 고시보다 10일 뒤 — 같은 고시가 찾히지만 7일을 넘어 막힘 문장
+    await fxRow(addDays(today, -40), 'EUR', '1500')
+    const old = await getFxPreview(admin, 'EUR', addDays(today, -30))
+    expect(old.rate).toBe('1500')
+    expect(old.blocked).toMatch(/10일 지났습니다/)
+    // 고시가 없는 통화
+    expect((await getFxPreview(admin, 'JPY', today)).blocked).toMatch(/고시 환율이 없습니다/)
+    await expect(getFxPreview(admin, 'KRW', today)).rejects.toBeInstanceOf(Invalid)
+    await expect(getFxPreview(user, 'USD', today)).rejects.toThrow()
   })
 })

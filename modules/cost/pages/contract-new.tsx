@@ -41,7 +41,7 @@ export default async function ContractNewPage(props: {
 
   return (
     <section className="contract">
-      <PageHead title={ko.contractNewTitle} desc={renew ? ko.renewHelp2 : ko.newHelp} />
+      <PageHead title={ko.contractNewTitle} desc={renew ? undefined : ko.newHelp} />
       {/* 머리 아래 "앞 계약: <이름 · 기간>" 한 줄(screens 계약 "갱신 · 연도별 비용") */}
       {renew && (
         <p className="contract__prev">
