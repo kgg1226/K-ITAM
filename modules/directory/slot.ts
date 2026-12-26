@@ -17,8 +17,13 @@ export const slot: Slot = {
     // `job_grade` 조회가 있어야 그린다 — 화면 · api 가 같은 판정으로 404 다(03-decisions 13-171 ①)
     { label: '직무 및 보안 등급', href: '/settings/job-roles', order: 85, icon: 'job', can: canReadJobGrade },
   ],
-  // 오늘 할 일 "외부 인력 종료 n명"(03-flows 39 · 리뷰 R-254) — 퇴사 처리를 할 사람에게만
-  panels: [{ place: 'dashboard.today', order: 35, can: canManageDirectory, load: () => import('./pages/today-external') }],
+  // 오늘 할 일(13-376 · 리뷰 R-308) — "외부 인력 종료 n명"(조치 필요, 03-flows 39 · R-254) · "임직원 변경 확인"(확인 필요, 13-376 ④) —
+  // 퇴사 처리를 할 사람에게만. 외부 연동 오류 줄의 교육 · 서약 · 임직원(13-376 ⑤)은 최고 관리자만(service 가 본다)
+  today: [
+    { zone: 'action', order: 35, can: canManageDirectory, load: () => import('./pages/today-external') },
+    { zone: 'check', order: 63, can: canManageDirectory, feature: 'people-sync', load: () => import('./pages/today-people-check') },
+    { zone: 'error', order: 62, load: () => import('./pages/today-sync-error') },
+  ],
   // 정기 점검 "교육 이수 확인" 완료 때 함께 남길 건수(04-architecture `checkCounts`, 03-flows 34 · 리뷰 R-238)
   // "주요 직무자 재검토" 완료 때 주요 직무자 · 1등급 직무 수(03-flows 26 · 13-301 · 리뷰 R-255)
   checkCounts: {

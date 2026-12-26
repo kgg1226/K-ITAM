@@ -24,7 +24,7 @@ import {
   hasWorkspaceConn, listSealedWorkspaceConns, listWorkspaceConnMeta, openWorkspaceConn, removeWorkspaceConn, resealWorkspaceConn, saveWorkspaceConn,
 } from '@/core/app/workspace/connection'
 import {
-  fetchSeats, overPlans, parseSeatConn, realSeatFetch, reconcileSeats, seatEmailOf, seatHintOf, seatReasonOf, verifySeatConn,
+  fetchSeats, overPlans, SEAT_FAIL_WARN_DAYS, parseSeatConn, realSeatFetch, reconcileSeats, seatEmailOf, seatHintOf, seatReasonOf, verifySeatConn,
   type SeatFailReason, type SeatFetch, type SeatProvider, type SeatSnapshot,
 } from './seat-sync'
 import { autoLinkOf, fetchUnlistedApps, similarSoftware, softwareIndex, type FoundApp } from './unlisted-apps'
@@ -3331,6 +3331,39 @@ export async function listSeatChecks(ctx: Ctx): Promise<SeatChecksDto> {
   }
 }
 
+/**
+ * 대시보드 오늘 할 일 "회수 대기 계정"(13-376 ④ · 리뷰 R-308) — 계정 목록 "확인 필요" 의 계정 줄(업무 도구 줄은 "시트 확인 필요" 로 따로 센다).
+ * 사유는 있는 것만 정한 순서로. 계정 목록과 같은 권한
+ */
+export async function countReclaimToday(ctx: Ctx): Promise<{ count: number; reasons: ('LEFT_USER' | 'LEFT_OWNER' | 'MISSING')[] }> {
+  requireManage(ctx)
+  const left = { status: 'LEFT' as const }
+  const base = { status: { not: 'RELEASED' as const } }
+  const [count, user, owner, missing] = await Promise.all([
+    prisma.softwareAccount.count({ where: RECLAIM_WHERE }),
+    prisma.softwareAccount.count({ where: { ...base, person: left } }),
+    prisma.softwareAccount.count({ where: { ...base, sharedAccountResponsible: left } }),
+    prisma.softwareAccount.count({ where: { ...base, autoMissingAt: { not: null } } }),
+  ])
+  const reasons = ([['LEFT_USER', user], ['LEFT_OWNER', owner], ['MISSING', missing]] as const).filter(([, n]) => n > 0).map(([r]) => r)
+  return { count, reasons }
+}
+
+/** 대시보드 오늘 할 일 "시트 확인 필요"(13-376 ④) — 업무 도구 확인 필요 줄 수와 사유(사람 없음 · 이메일 중복). 기능이 꺼졌거나 권한이 없으면 null */
+export async function countSeatChecksToday(ctx: Ctx): Promise<{ count: number; reasons: ('NO_PERSON' | 'DUPLICATE')[] } | null> {
+  if (!canManageAccount(ctx) || !isFeatureOn(ctx.features, SEAT_FEATURE)) return null
+  const rows = await prisma.seatSyncUnmatched.groupBy({ by: ['reason'], _count: { _all: true } })
+  const got = new Map(rows.map((r) => [r.reason, r._count._all]))
+  const reasons = (['NO_PERSON', 'DUPLICATE'] as const).filter((r) => (got.get(r) ?? 0) > 0)
+  return { count: [...got.values()].reduce((a, b) => a + b, 0), reasons }
+}
+
+/** 외부 연동 오류 줄의 "업무 도구"(13-376 ⑤) — 수집 실패가 2일을 넘은 공급자. 최고 관리자 · 기능 켜짐일 때만(외부 연동 줄과 같은 판정) */
+export async function listFailingSeatSyncs(ctx: Ctx, now = new Date()): Promise<SeatProvider[]> {
+  const lines = await listSeatConnections(ctx, now)
+  return lines.filter((l) => l.failDays > SEAT_FAIL_WARN_DAYS).map((l) => l.provider)
+}
+
 /** 확인 필요 건수에 더할 업무 도구 줄 수(대시보드 · 필터 버튼 — 새 원 없이 합친다, 13-349 ⑤) */
 export async function countSeatChecks(ctx: Ctx): Promise<number> {
   if (!canManageAccount(ctx) || !isFeatureOn(ctx.features, SEAT_FEATURE)) return 0
@@ -3555,6 +3588,13 @@ export async function listUnlistedApps(ctx: Ctx): Promise<UnlistedAppsDto | null
     excluded: excluded.map((r) => unlistedRow(r, canEdit ? similarSoftware(r.name, software) : [])),
     canEdit, software,
   }
+}
+
+/** 대시보드 오늘 할 일 "등록되지 않은 앱"(13-376 ④) — 판정 안 한 줄 수와 공급자 이름. 소프트웨어 목록 구획과 같은 판정, 기능이 꺼졌으면 null */
+export async function countUnlistedToday(ctx: Ctx): Promise<{ count: number; providers: string[] } | null> {
+  if (!canReadSoftware(ctx) || !isFeatureOn(ctx.features, UNLISTED_FEATURE)) return null
+  const rows = await prisma.unlistedApp.groupBy({ by: ['provider'], where: UNLISTED_OPEN, _count: { _all: true }, orderBy: { provider: 'asc' } })
+  return { count: rows.reduce((a, r) => a + r._count._all, 0), providers: rows.map((r) => ko.seatProvider[r.provider]) }
 }
 
 /** 정기 점검 재검토 줄 덧붙임 — 판정 안 한 줄 수(03-flows 47 · 04-architecture `checkNotes`). 0 이면 null */

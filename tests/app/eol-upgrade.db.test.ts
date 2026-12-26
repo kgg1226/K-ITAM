@@ -8,7 +8,7 @@ import type { Ctx } from '@/core/domain/auth/ctx'
 import { kstToday } from '@/core/domain/day'
 import { collectEndpoints, EndpointHttpError, type EndpointFetch } from '@/core/app/endpoint'
 import { registerAsset } from '@/modules/lifecycle/service'
-import { confirmEol, listEolAssets, upsertHwSupport } from '@/modules/eol/service'
+import { confirmEol, countRecheckToday, listEolAssets, upsertHwSupport } from '@/modules/eol/service'
 import { OLD_ADMIN, asCtx } from '@/tests/ctx'
 import { cleanDb } from '../db/clean'
 
@@ -106,6 +106,8 @@ describe('기기 값 판정 — 하루 수집', () => {
     await collectEndpoints(intune(['EXW-3101'], [{ serialNumber: 'EXW-3101', upgradeEligibility: 'capable' }]).f, vi.fn(async () => {}), NOW)
     const r = (await byNo())[a.assetNo]!
     expect(r).toMatchObject({ verdict: 'UPGRADE', needsRecheck: true, recheckVerdict: true, confirmedAt: null })
+    // 대시보드 오늘 할 일 "재확인 필요"(13-376 ④ · 리뷰 R-308) — 같은 판정으로 세고 사유는 "판정 변경"
+    expect(await countRecheckToday(admin)).toEqual({ count: 1, reasons: ['VERDICT'] })
   })
 
   it('업그레이드 요청만 실패한 날은 판정 그대로 — 보안 상태 수집은 성공으로 남는다', async () => {

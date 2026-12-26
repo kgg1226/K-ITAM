@@ -13,7 +13,7 @@ import { SeatHttpError, type SeatFetch } from '@/core/app/workspace/http'
 import { upsertSeatConnection } from '@/modules/account/service'
 import {
   confirmPeopleSync, deleteSyncExcluded, deleteSyncPerson, disposePerson, getPeopleSyncLine, getPeopleSyncPreview, getPersonDetail,
-  listPeople, runPeopleSync,
+  countPeopleChecksToday, listPeople, runPeopleSync,
 } from '@/modules/directory/service'
 import { OLD_ADMIN, asCtx, asSuper } from '@/tests/ctx'
 import { cleanDb } from '../db/clean'
@@ -164,6 +164,9 @@ describe('매일 작업 — 확인 필요(13-357 ②)', () => {
     const checks = await listPeople(su(), { check: true })
     const by = Object.fromEntries(checks.map((p) => [p.name, p.syncCheck]))
     expect(by).toEqual({ '한지우(직접 고침)': 'SUSPENDED', '오세린': 'SUSPENDED', '문서준': 'LEFT_ACTIVE' })
+    // 대시보드 오늘 할 일 "임직원 변경 확인"(13-376 ④ · 리뷰 R-308) — 목록 "확인 필요" 와 같은 수, 사유는 정한 차례
+    expect(await countPeopleChecksToday(su())).toEqual({ count: 3, reasons: ['SUSPENDED', 'LEFT_ACTIVE'] })
+    expect(await countPeopleChecksToday({ ...su(), features: SEAT_ON })).toBeNull()
     expect(checks.find((p) => p.id === leave.id)).toBeUndefined()
     expect(left.status).toBe('LEFT')
     // 기능이 꺼져 있으면 값을 무시하고 이유도 싣지 않는다
@@ -175,6 +178,7 @@ describe('매일 작업 — 확인 필요(13-357 ②)', () => {
   it('조직 없음은 계산 — 조직을 넣으면 빠진다. 상세에 "자동"(처음 등록한 날)', async () => {
     const serin = await prisma.person.findUniqueOrThrow({ where: { email: 'serin.oh@example.com' } })
     expect((await listPeople(su(), { check: true })).map((p) => [p.name, p.syncCheck])).toEqual([['오세린', 'NO_ORG']])
+    expect(await countPeopleChecksToday(su())).toEqual({ count: 1, reasons: ['NO_ORG'] })
     expect((await getPersonDetail(su(), serin.id)).syncCreatedDay).toBe('2026-12-25')
     expect((await getPersonDetail({ ...su(), features: SEAT_ON }, serin.id)).syncCreatedDay).toBeUndefined()
     const org = await prisma.org.findFirstOrThrow()

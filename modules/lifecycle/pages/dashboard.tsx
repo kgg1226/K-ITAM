@@ -5,6 +5,7 @@ import { tabsOf } from '@/core/slots'
 import { IpNotice } from '@/core/ui/ip-notice'
 import { PageHead } from '@/core/ui/page-head'
 import { Panels } from '@/core/ui/panels'
+import { TodayBoard } from '@/core/ui/today-board'
 import { ko } from '../locales/ko'
 
 /**
@@ -26,9 +27,8 @@ export default async function DashboardPage(props: { params: Promise<{ locale: s
 
       {suggestIp && ipHref && <IpNotice href={`/${locale}${ipHref}`} guideKey={IP_GUIDE} />}
 
-      <div className="dash__today">
-        <Panels ctx={ctx} place="dashboard.today" locale={locale} />
-      </div>
+      {/* 오늘 할 일 — 조치 필요 · 확인 필요 구역 둘과 외부 연동 오류 한 줄(13-376 · R-308). 항목은 각 모듈의 등록 */}
+      <TodayBoard ctx={ctx} locale={locale} />
 
       {/* 인포그래픽 카드(13-226) — 예전 카드 줄 넷(13-102)을 대신한다. 볼 수 없는 카드는 조각이 그리지 않고, 남은 카드가 빈 칸 없이 줄을 채운다 */}
       <div className="dash__figures">

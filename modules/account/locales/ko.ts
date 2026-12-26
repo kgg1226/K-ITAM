@@ -350,6 +350,15 @@ export const ko = {
   seatReasonLabel: '변경 사유',
   seatReasonMissing: '변경 사유를 적으십시오.',
   /** 원장에 없는 앱(03-flows 47 · screens "원장에 없는 앱" · 리뷰 R-301) */
+  /** 대시보드 오늘 할 일 항목(13-376 ④ · 리뷰 R-308) — 회색, 사유는 둘까지 쓰고 더 있으면 "외 n" */
+  todayItems: {
+    reclaim: '회수 대기 계정',
+    reclaimReason: { LEFT_USER: '퇴사자 사용', LEFT_OWNER: '책임자 퇴사', MISSING: '연동에 없음' } as Record<'LEFT_USER' | 'LEFT_OWNER' | 'MISSING', string>,
+    unlisted: '등록되지 않은 앱',
+    seat: '시트 확인 필요',
+    /** 외부 연동 오류 줄의 짧은 이름(13-376 ⑤) */
+    seatError: '업무 도구',
+  },
   unlistedApps: {
     summary: (n: number) => `등록되지 않은 앱 ${n}`,
     app: '앱', users: '사용자', firstSeen: '처음 보인 날', provider: '공급자',

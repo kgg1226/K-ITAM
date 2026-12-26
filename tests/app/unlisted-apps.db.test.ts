@@ -10,7 +10,7 @@ import { Conflict, Forbidden, NotFound } from '@/core/domain/errors'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { SeatHttpError, type SeatFetch } from '@/modules/account/seat-sync'
 import {
-  countUnlistedAppsNote, createSoftware, linkUnlistedApp, listUnlistedApps, runUnlistedApps, runUnlistedAppsCleanup, updateUnlistedApp,
+  countUnlistedAppsNote, countUnlistedToday, createSoftware, linkUnlistedApp, listUnlistedApps, runUnlistedApps, runUnlistedAppsCleanup, updateUnlistedApp,
   upsertSeatConnection,
 } from '@/modules/account/service'
 import { softwareReviewCounts } from '@/modules/account/hooks'
@@ -147,6 +147,8 @@ describe('하루 수집(13-359 ②③)', () => {
     const sketch = await prisma.unlistedApp.findFirstOrThrow({ where: { appKey: SP_SKETCH } })
     expect([sketch.userCount, sketch.firstSeenAt.toISOString()]).toEqual([0, DAY1.toISOString()])
     expect((await listUnlistedApps(admin))?.rows.map((r) => r.appKey)).toEqual([SP_TALK])
+    // 대시보드 오늘 할 일 "등록되지 않은 앱"(13-376 ④ · 리뷰 R-308) — 판정 안 한 줄만, 부가 설명은 공급자
+    expect(await countUnlistedToday(admin)).toEqual({ count: 1, providers: ['Microsoft 365'] })
   })
 
   it('실행 기록은 1년 뒤 지운다', async () => {

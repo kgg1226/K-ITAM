@@ -50,6 +50,19 @@ async function loadEolMap() {
 }
 
 /**
+ * 대시보드 오늘 할 일 "재확인 필요"(13-376 ④ · 리뷰 R-308) — 판정 목록의 재확인 필요 줄 수와 사유(OS 변경 · 판정 변경). 확인을 할 수 있는
+ * 사람에게만(`canManageEol`) — 아니면 null. 목록과 같은 판정을 쓰려고 목록을 읽어 센다(수백 행)
+ */
+export async function countRecheckToday(ctx: Ctx): Promise<{ count: number; reasons: ('OS' | 'VERDICT')[] } | null> {
+  if (!canManageEol(ctx)) return null
+  const { rows } = await listEolAssets(ctx)
+  const re = rows.filter((r) => r.needsRecheck)
+  const verdict = re.filter((r) => r.recheckVerdict === true).length
+  const reasons = ([['OS', re.length - verdict], ['VERDICT', verdict]] as const).filter(([, n]) => n > 0).map(([r]) => r)
+  return { count: re.length, reasons }
+}
+
+/**
  * 판정 목록. 조치가 필요한 것만 올린다 — 보류도 올린다(등록을 유도해야 한다).
  *
  * 자산·수집분·하드웨어·확인기록을 한 번씩 읽어 메모리에서 맞춘다. 수집분은 제품

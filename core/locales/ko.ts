@@ -324,6 +324,17 @@ export const common = {
   dayEvent: { renew: '갱신', expire: '만료', grace: '유예 마감' },
   /** 화면 조각 하나를 불러오지 못했을 때 그 자리에 둔다(05-questions U2-1). 나머지 화면은 그대로다. */
   panelFailed: '불러오지 못했습니다.',
+  /**
+   * 대시보드 "오늘 할 일" 구역(03-decisions 13-376 · 리뷰 R-308) — core 가 아는 말은 구역 이름 셋과 줄 모양뿐이다. 항목 이름은 각 모듈 locale.
+   * 사유 · 이름이 둘을 넘으면 "외 n"(13-376 ④)
+   */
+  today: {
+    zone: { action: '조치 필요', check: '확인 필요' },
+    errors: (n: number, names: string) => `외부 연동 오류 ${n}건 · ${names}`,
+    more: (n: number) => `외 ${n}`,
+    /** 일곱째 자리 — 누르면 그 구역이 펼쳐진다(13-358 숫자 펼침과 같은 aria-expanded) */
+    fold: (n: number) => `+${n}`,
+  },
   /** 보안 등급의 화면 말(03-decisions 7-2). 점수와 합계는 보이지 않는다. */
   securityGrade: (g: 1 | 2 | 3) => `${g}등급`,
   // ── 동작 ──────────────────────────────────────────
@@ -817,8 +828,8 @@ export const endpointText = {
   tagFail: '보안 미준수',
   todayLabel: '보안 미준수',
   todaySub: 'PC 관리 프로그램 기준',
-  failTodayLabel: 'PC 보안 상태 수집 실패',
-  failTodaySub: (days: number) => `${days}일째 실패`,
+  /** 오늘 할 일 맨 아래 외부 연동 오류 줄의 짧은 이름(13-376 ⑤) */
+  failTodayName: 'PC 보안',
   integrationTitle: '외부 연동',
   integrationScope: '최고 관리자',
   rowLabel: 'PC 관리 프로그램',
@@ -978,8 +989,8 @@ export const cloudText = {
   provider: { AWS: 'AWS' } as Record<string, string>,
   lastSynced: (at: string) => `마지막 대조 ${at}`,
   failing: (days: number) => `대조 실패 · ${days}일`,
-  failTodayLabel: '클라우드 목록 대조 실패',
-  failTodaySub: (days: number) => `${days}일째 실패`,
+  /** 오늘 할 일 맨 아래 외부 연동 오류 줄의 짧은 이름(13-376 ⑤) */
+  failTodayName: '클라우드',
   noSync: '대조 기록 없음',
 }
 

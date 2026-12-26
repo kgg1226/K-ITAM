@@ -6,11 +6,11 @@ export const slot: Slot = {
   id: 'loss',
   feature: 'incident',
   layer: 2,
-  // 오늘 할 일 — 판정 대기(screens.md "대시보드", 13-286 ②). 신고 목록을 볼 수 있는 사람에게만
-  panels: [
-    { place: 'dashboard.today', order: 10, can: canReadLoss, load: () => import('./pages/today-loss') },
-    // 조치 필요 n건(03-flows 46 "오늘 할 일", 13-325 ② · 리뷰 R-277) — 무채색, 0 이면 그리지 않는다. 기능 `violation-action`
-    { place: 'dashboard.today', order: 10.5, can: canReadLoss, feature: 'violation-action', load: () => import('./pages/today-violations') },
+  // 오늘 할 일(조치 필요 구역, 13-376 ②) — 판정 대기(13-286 ②, 0건도 보인다). 신고 목록을 볼 수 있는 사람에게만
+  today: [
+    { zone: 'action', order: 10, can: canReadLoss, load: () => import('./pages/today-loss') },
+    // 분실 조치 n건(03-flows 46 "오늘 할 일", 13-325 ② · 13-376 ③) — 무채색, 0 이면 보이지 않는다. 기능 `violation-action`
+    { zone: 'action', order: 10.5, can: canReadLoss, feature: 'violation-action', load: () => import('./pages/today-violations') },
   ],
   navs: [
     // 자산 화면의 탭. 같은 asset 표의 사고 상태 축이다(rulebook 04-ui).

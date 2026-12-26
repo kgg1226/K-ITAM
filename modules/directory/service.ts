@@ -139,6 +139,32 @@ async function peopleWhere(ctx: Ctx, filter: PeopleFilter, todayDay: string): Pr
   }
 }
 
+/**
+ * 대시보드 오늘 할 일 "임직원 변경 확인"(13-376 ④ · 리뷰 R-308) — 임직원 목록 "확인 필요" 와 같은 조건 · 같은 사유 차례(저장한 이유 → 조직 없음).
+ * 퇴사 처리를 할 사람 · 기능 켜짐일 때만 — 아니면 null
+ */
+export async function countPeopleChecksToday(ctx: Ctx): Promise<{ count: number; reasons: PeopleSyncReason[] } | null> {
+  if (!canManageDirectory(ctx) || !isFeatureOn(ctx.features, PEOPLE_SYNC)) return null
+  const live = { disposals: { none: {} } }
+  const [count, stored, noOrg] = await Promise.all([
+    prisma.person.count({ where: { OR: syncCheckWhere, ...live } }),
+    prisma.peopleSyncCheck.groupBy({ by: ['reason'], where: { person: live }, _count: { _all: true } }),
+    prisma.person.count({ where: { ...syncCheckWhere[1]!, syncCheck: { is: null }, ...live } }),
+  ])
+  const got = new Map<PeopleSyncReason, number>([...stored.map((r) => [r.reason as PeopleSyncReason, r._count._all] as const), ['NO_ORG', noOrg]])
+  const reasons = (['SUSPENDED', 'LEFT_ACTIVE', 'NO_ORG'] as const).filter((r) => (got.get(r) ?? 0) > 0)
+  return { count, reasons }
+}
+
+/** 외부 연동 오류 줄의 "교육" · "서약" · "임직원"(13-376 ⑤) — 수집 실패가 2일을 넘은 연동. 최고 관리자 · 기능 켜짐(외부 연동 줄과 같은 판정) */
+export async function listFailingSyncs(ctx: Ctx, now: Date = new Date()): Promise<('TRAINING' | 'PLEDGE' | 'PEOPLE')[]> {
+  const [lines, people] = await Promise.all([getTrainingSyncLines(ctx, now), getPeopleSyncLine(ctx, now)])
+  const out: ('TRAINING' | 'PLEDGE' | 'PEOPLE')[] = []
+  for (const l of lines ?? []) if (l.state === 'FAILING' && l.warn) out.push(l.kind)
+  if (people?.state === 'FAILING' && people.warn) out.push('PEOPLE')
+  return out
+}
+
 /** "확인 필요" 줄의 조건 — 저장한 이유가 있거나 "조직 없음"(계산) */
 const syncCheckWhere: Prisma.PersonWhereInput[] = [
   { syncCheck: { isNot: null } },

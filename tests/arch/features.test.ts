@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { slots } from '@/modules'
-import { adminSettingsTabs, allJobs, allNavs, featureFootprint, navItems, panelsOf, settingsOf, tabsOf } from '@/core/slots'
+import { adminSettingsTabs, allJobs, allNavs, featureFootprint, navItems, panelsOf, todayOf, settingsOf, tabsOf } from '@/core/slots'
 import { CHECK_FEATURE } from '@/core/domain/periodic-check'
 import { INSTANT_TARGET_FEATURE } from '@/modules/evidence/rules'
 import { canCheckTask } from '@/core/domain/auth/policy'
@@ -75,7 +75,7 @@ describe('꺼진 기능의 줄은 모음 함수에서 빠진다', () => {
 
   it('조각 — 의견 보내기 버튼 · 오늘 할 일 실사는 빠지고, 최근 변경(기본)은 남는다', () => {
     expect(panelsOf(none, 'top.actions').length).toBeLessThan(panelsOf(all, 'top.actions').length)
-    expect(panelsOf(none, 'dashboard.today').length).toBeLessThan(panelsOf(all, 'dashboard.today').length)
+    expect(todayOf(none).length).toBeLessThan(todayOf(all).length)
     expect(panelsOf(none, 'dashboard.soon').length).toBe(panelsOf(all, 'dashboard.soon').length)
   })
 

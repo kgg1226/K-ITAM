@@ -136,7 +136,9 @@ test('연동한 설치처 — 준수 · 미준수 · 90일 지남, 목록 태그
   await page.locator('#integrations').scrollIntoViewIfNeeded()
   await shot(page, 'integration-fail-1280')
   await page.goto('/ko')
-  await expect(page.locator('.today-card', { hasText: 'PC 보안 상태 수집 실패' })).toBeVisible()
+  // 수집 실패는 항목이 아니라 카드 맨 아래 외부 연동 오류 한 줄(13-376 ⑤ · R-308)
+  await expect(page.locator('.today__errors')).toHaveText(/^외부 연동 오류 1건 · PC 보안 →$/)
+  await expect(page.locator('.today__errors')).toHaveAttribute('href', '/ko/settings#integrations')
   await shot(page, 'dashboard-1280')
 
   // 390 어두운

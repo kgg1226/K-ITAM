@@ -7,7 +7,7 @@ import { kstDay, uniqueTag, watchErrors } from './helpers'
  * 리뷰 R-277 — 보안 위반 조치(03-flows 46 · 26, 03-decisions 13-325).
  * - 자산 묶음 탭 "조치 필요": 기준 일수를 넘긴 열린 위반 표 — 조치가 없으면 경과 칸 주황, [조치 기록] 창(조치 세그먼트 · 날짜 · 메모)
  * - "해당 없음" 은 메모가 없으면 창 안 오류 한 줄, 메모가 있으면 줄이 "최근 처리" 로
- * - 대시보드 오늘 할 일 "조치 필요 n건"
+ * - 대시보드 오늘 할 일 "분실 조치 n건"(13-376 ③)
  * - 정기 점검 반기 줄 완료 창: 자동 줄 "반기 탐지 n건 · 미조치 m건" · 종류별 표 · "보기 →"
  * 수집 · 권한 · 건수는 DB 시험 `tests/app/violation-action.db.test.ts` 가 본다. 위반 줄은 이 시험이 자산 · 사람과 함께 직접 넣는다(수집 작업은 30분마다라 기다리지 않는다).
  * 기능 "위반 조치" 는 저장 api 로 켜고 끝에서 끈다. 이름은 지어낸 값, 메일은 example.com. 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r277/).
@@ -127,11 +127,11 @@ test('조치 필요 탭 · 조치 기록 창 · 해당 없음 사유 · 오늘 �
   await expect(scroll).toBeVisible()
   await shot(page, 'tab-390')
 
-  // ③ 오늘 할 일 — 조치 필요 n건(이 시험의 두 줄 이상)
+  // ③ 오늘 할 일 — 분실 조치 n건(이 시험의 두 줄 이상)
   await page.goto('/ko')
   await theme(page, 'light', 1280)
   const card = page.locator('a.today-card[href="/ko/violations"]')
-  await expect(card.locator('.today-card__label')).toHaveText('조치 필요')
+  await expect(card.locator('.today-card__label')).toHaveText('분실 조치')
   const n = Number(await card.locator('.today-card__num').innerText())
   expect(n).toBeGreaterThanOrEqual(2)
   await shot(page, 'dashboard-light')
