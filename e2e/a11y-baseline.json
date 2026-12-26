@@ -102,11 +102,6 @@
       "390": {
         "scrollable-region-focusable": 1
       }
-    },
-    "/settings/job-roles": {
-      "390": {
-        "scrollable-region-focusable": 1
-      }
     }
   },
   "allowed": [
