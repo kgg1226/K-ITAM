@@ -1,0 +1,663 @@
+{
+  "note": "웹 접근성 기준선(03-decisions 13-298 · 리뷰 R-251). counts = 화면 × 모양(1440 · 390 · 1440d) × axe 규칙의 위반 노드 수. 줄어들기만 한다. allowed 는 규칙 · 선택자 · 결정 번호를 함께 적은 것만. 측정 조건: 빈 DB 에 시드 + scripts/seed-demo-cost.ts, 운영 빌드(verify.md \"웹 접근성\").",
+  "measured": "2026-12-26",
+  "counts": {
+    "/": {
+      "390": {
+        "color-contrast": 2,
+        "label-content-name-mismatch": 6,
+        "link-in-text-block": 1
+      },
+      "1440": {
+        "color-contrast": 2,
+        "label-content-name-mismatch": 6,
+        "link-in-text-block": 1
+      },
+      "1440d": {
+        "color-contrast": 1,
+        "label-content-name-mismatch": 6,
+        "link-in-text-block": 1
+      }
+    },
+    "/accounts": {
+      "390": {
+        "label-content-name-mismatch": 1
+      },
+      "1440": {
+        "label-content-name-mismatch": 1
+      },
+      "1440d": {
+        "label-content-name-mismatch": 1
+      }
+    },
+    "/accounts/shared": {
+      "390": {
+        "label-content-name-mismatch": 1
+      },
+      "1440": {
+        "label-content-name-mismatch": 1
+      },
+      "1440d": {
+        "label-content-name-mismatch": 1
+      }
+    },
+    "/admin/access-location": {
+      "390": {
+        "label-content-name-mismatch": 1
+      },
+      "1440": {
+        "label-content-name-mismatch": 1
+      },
+      "1440d": {
+        "label-content-name-mismatch": 1
+      }
+    },
+    "/admin/groups": {
+      "390": {
+        "color-contrast": 1,
+        "label-content-name-mismatch": 1
+      },
+      "1440": {
+        "color-contrast": 1,
+        "label-content-name-mismatch": 1
+      },
+      "1440d": {
+        "color-contrast": 1,
+        "label-content-name-mismatch": 1
+      }
+    },
+    "/admin/log": {
+      "390": {
+        "label-content-name-mismatch": 1
+      },
+      "1440": {
+        "label-content-name-mismatch": 1
+      },
+      "1440d": {
+        "label-content-name-mismatch": 1
+      }
+    },
+    "/admin/users": {
+      "390": {
+        "color-contrast": 1,
+        "label-content-name-mismatch": 1
+      },
+      "1440": {
+        "color-contrast": 1,
+        "label-content-name-mismatch": 1
+      },
+      "1440d": {
+        "color-contrast": 1,
+        "label-content-name-mismatch": 1
+      }
+    },
+    "/admin/visibility": {
+      "390": {
+        "color-contrast": 5,
+        "label-content-name-mismatch": 1
+      },
+      "1440": {
+        "color-contrast": 5,
+        "label-content-name-mismatch": 1
+      },
+      "1440d": {
+        "label-content-name-mismatch": 1
+      }
+    },
+    "/assets": {
+      "390": {
+        "label-content-name-mismatch": 1,
+        "target-size": 10
+      },
+      "1440": {
+        "label-content-name-mismatch": 1,
+        "target-size": 9
+      },
+      "1440d": {
+        "label-content-name-mismatch": 1,
+        "target-size": 9
+      }
+    },
+    "/assets/[id]": {
+      "390": {
+        "label-content-name-mismatch": 1
+      },
+      "1440": {
+        "label-content-name-mismatch": 1
+      },
+      "1440d": {
+        "label-content-name-mismatch": 1
+      }
+    },
+    "/assets/[id]/edit": {
+      "390": {
+        "label-content-name-mismatch": 1
+      },
+      "1440": {
+        "label-content-name-mismatch": 1
+      },
+      "1440d": {
+        "label-content-name-mismatch": 1
+      }
+    },
+    "/assets/new": {
+      "390": {
+        "label-content-name-mismatch": 1
+      },
+      "1440": {
+        "label-content-name-mismatch": 1
+      },
+      "1440d": {
+        "label-content-name-mismatch": 1
+      }
+    },
+    "/audit": {
+      "390": {
+        "label-content-name-mismatch": 1
+      },
+      "1440": {
+        "label-content-name-mismatch": 1
+      },
+      "1440d": {
+        "label-content-name-mismatch": 1
+      }
+    },
+    "/contracts": {
+      "390": {
+        "label-content-name-mismatch": 1
+      },
+      "1440": {
+        "label-content-name-mismatch": 1
+      },
+      "1440d": {
+        "label-content-name-mismatch": 1
+      }
+    },
+    "/contracts/[id]": {
+      "390": {
+        "label-content-name-mismatch": 1
+      },
+      "1440": {
+        "label-content-name-mismatch": 1
+      },
+      "1440d": {
+        "label-content-name-mismatch": 1
+      }
+    },
+    "/contracts/[id]/edit": {
+      "390": {
+        "label-content-name-mismatch": 1
+      },
+      "1440": {
+        "label-content-name-mismatch": 1
+      },
+      "1440d": {
+        "label-content-name-mismatch": 1
+      }
+    },
+    "/contracts/new": {
+      "390": {
+        "label-content-name-mismatch": 1
+      },
+      "1440": {
+        "label-content-name-mismatch": 1
+      },
+      "1440d": {
+        "label-content-name-mismatch": 1
+      }
+    },
+    "/costs": {
+      "390": {
+        "label-content-name-mismatch": 1,
+        "scrollable-region-focusable": 1
+      },
+      "1440": {
+        "label-content-name-mismatch": 1
+      },
+      "1440d": {
+        "label-content-name-mismatch": 1
+      }
+    },
+    "/costs/purchase-import": {
+      "390": {
+        "label-content-name-mismatch": 1
+      },
+      "1440": {
+        "label-content-name-mismatch": 1
+      },
+      "1440d": {
+        "label-content-name-mismatch": 1
+      }
+    },
+    "/device-register": {
+      "390": {
+        "label-content-name-mismatch": 1
+      },
+      "1440": {
+        "label-content-name-mismatch": 1
+      },
+      "1440d": {
+        "label-content-name-mismatch": 1
+      }
+    },
+    "/disposed": {
+      "390": {
+        "label-content-name-mismatch": 1
+      },
+      "1440": {
+        "label-content-name-mismatch": 1
+      },
+      "1440d": {
+        "label-content-name-mismatch": 1
+      }
+    },
+    "/eol": {
+      "390": {
+        "label-content-name-mismatch": 1
+      },
+      "1440": {
+        "label-content-name-mismatch": 1
+      },
+      "1440d": {
+        "label-content-name-mismatch": 1
+      }
+    },
+    "/exports": {
+      "390": {
+        "label-content-name-mismatch": 1
+      },
+      "1440": {
+        "label-content-name-mismatch": 1
+      },
+      "1440d": {
+        "label-content-name-mismatch": 1
+      }
+    },
+    "/feedback": {
+      "390": {
+        "label-content-name-mismatch": 1
+      },
+      "1440": {
+        "label-content-name-mismatch": 1
+      },
+      "1440d": {
+        "label-content-name-mismatch": 1
+      }
+    },
+    "/finance/forecast": {
+      "390": {
+        "label-content-name-mismatch": 1
+      },
+      "1440": {
+        "label-content-name-mismatch": 1
+      },
+      "1440d": {
+        "label-content-name-mismatch": 1
+      }
+    },
+    "/finance/hardware": {
+      "390": {
+        "color-contrast": 1,
+        "label-content-name-mismatch": 1
+      },
+      "1440": {
+        "color-contrast": 1,
+        "label-content-name-mismatch": 1
+      },
+      "1440d": {
+        "label-content-name-mismatch": 1
+      }
+    },
+    "/finance/idle-seats": {
+      "390": {
+        "label-content-name-mismatch": 1
+      },
+      "1440": {
+        "label-content-name-mismatch": 1
+      },
+      "1440d": {
+        "label-content-name-mismatch": 1
+      }
+    },
+    "/finance/renewals": {
+      "390": {
+        "label-content-name-mismatch": 1
+      },
+      "1440": {
+        "label-content-name-mismatch": 1
+      },
+      "1440d": {
+        "label-content-name-mismatch": 1
+      }
+    },
+    "/finance/team-cost": {
+      "390": {
+        "label-content-name-mismatch": 1
+      },
+      "1440": {
+        "label-content-name-mismatch": 1
+      },
+      "1440d": {
+        "label-content-name-mismatch": 1
+      }
+    },
+    "/import": {
+      "390": {
+        "aria-allowed-attr": 4,
+        "label-content-name-mismatch": 1
+      },
+      "1440": {
+        "aria-allowed-attr": 4,
+        "label-content-name-mismatch": 1
+      },
+      "1440d": {
+        "aria-allowed-attr": 4,
+        "label-content-name-mismatch": 1
+      }
+    },
+    "/incidents": {
+      "390": {
+        "label-content-name-mismatch": 1
+      },
+      "1440": {
+        "label-content-name-mismatch": 1
+      },
+      "1440d": {
+        "label-content-name-mismatch": 1
+      }
+    },
+    "/network-map": {
+      "390": {
+        "label-content-name-mismatch": 1
+      },
+      "1440": {
+        "label-content-name-mismatch": 1
+      },
+      "1440d": {
+        "label-content-name-mismatch": 1
+      }
+    },
+    "/notifications": {
+      "390": {
+        "color-contrast": 1,
+        "label-content-name-mismatch": 1
+      },
+      "1440": {
+        "color-contrast": 1,
+        "label-content-name-mismatch": 1
+      },
+      "1440d": {
+        "color-contrast": 1,
+        "label-content-name-mismatch": 1
+      }
+    },
+    "/password": {
+      "390": {
+        "label-content-name-mismatch": 1
+      },
+      "1440": {
+        "label-content-name-mismatch": 1
+      },
+      "1440d": {
+        "label-content-name-mismatch": 1
+      }
+    },
+    "/people": {
+      "390": {
+        "label-content-name-mismatch": 1
+      },
+      "1440": {
+        "label-content-name-mismatch": 1
+      },
+      "1440d": {
+        "label-content-name-mismatch": 1
+      }
+    },
+    "/people/[id]": {
+      "390": {
+        "label-content-name-mismatch": 1
+      },
+      "1440": {
+        "label-content-name-mismatch": 1
+      },
+      "1440d": {
+        "label-content-name-mismatch": 1
+      }
+    },
+    "/people/import": {
+      "390": {
+        "label-content-name-mismatch": 1
+      },
+      "1440": {
+        "label-content-name-mismatch": 1
+      },
+      "1440d": {
+        "label-content-name-mismatch": 1
+      }
+    },
+    "/people/training-import": {
+      "390": {
+        "label-content-name-mismatch": 1
+      },
+      "1440": {
+        "label-content-name-mismatch": 1
+      },
+      "1440d": {
+        "label-content-name-mismatch": 1
+      }
+    },
+    "/settings": {
+      "390": {
+        "label-content-name-mismatch": 1
+      },
+      "1440": {
+        "label-content-name-mismatch": 1
+      },
+      "1440d": {
+        "label-content-name-mismatch": 1
+      }
+    },
+    "/settings/access-location": {
+      "390": {
+        "label-content-name-mismatch": 1
+      },
+      "1440": {
+        "label-content-name-mismatch": 1
+      },
+      "1440d": {
+        "label-content-name-mismatch": 1
+      }
+    },
+    "/settings/admin": {
+      "390": {
+        "label-content-name-mismatch": 1
+      },
+      "1440": {
+        "label-content-name-mismatch": 1
+      },
+      "1440d": {
+        "label-content-name-mismatch": 1
+      }
+    },
+    "/settings/admin/company": {
+      "390": {
+        "label-content-name-mismatch": 1
+      },
+      "1440": {
+        "label-content-name-mismatch": 1
+      },
+      "1440d": {
+        "label-content-name-mismatch": 1
+      }
+    },
+    "/settings/admin/features": {
+      "390": {
+        "label-content-name-mismatch": 1
+      },
+      "1440": {
+        "label-content-name-mismatch": 1
+      },
+      "1440d": {
+        "label-content-name-mismatch": 1
+      }
+    },
+    "/settings/admin/license": {
+      "390": {
+        "label-content-name-mismatch": 1
+      },
+      "1440": {
+        "label-content-name-mismatch": 1
+      },
+      "1440d": {
+        "label-content-name-mismatch": 1
+      }
+    },
+    "/settings/admin/notify": {
+      "390": {
+        "label-content-name-mismatch": 1,
+        "link-in-text-block": 1
+      },
+      "1440": {
+        "label-content-name-mismatch": 1,
+        "link-in-text-block": 1
+      },
+      "1440d": {
+        "label-content-name-mismatch": 1,
+        "link-in-text-block": 1
+      }
+    },
+    "/settings/attributes": {
+      "390": {
+        "color-contrast": 1,
+        "label-content-name-mismatch": 1
+      },
+      "1440": {
+        "color-contrast": 1,
+        "label-content-name-mismatch": 1
+      },
+      "1440d": {
+        "color-contrast": 1,
+        "label-content-name-mismatch": 1
+      }
+    },
+    "/settings/changes": {
+      "390": {
+        "label-content-name-mismatch": 1
+      },
+      "1440": {
+        "label-content-name-mismatch": 1
+      },
+      "1440d": {
+        "label-content-name-mismatch": 1
+      }
+    },
+    "/settings/checks": {
+      "390": {
+        "label-content-name-mismatch": 1
+      },
+      "1440": {
+        "label-content-name-mismatch": 1
+      },
+      "1440d": {
+        "label-content-name-mismatch": 1
+      }
+    },
+    "/settings/classification": {
+      "390": {
+        "label-content-name-mismatch": 1
+      },
+      "1440": {
+        "label-content-name-mismatch": 1
+      },
+      "1440d": {
+        "label-content-name-mismatch": 1
+      }
+    },
+    "/settings/ip": {
+      "390": {
+        "label-content-name-mismatch": 1
+      },
+      "1440": {
+        "label-content-name-mismatch": 1
+      },
+      "1440d": {
+        "label-content-name-mismatch": 1
+      }
+    },
+    "/settings/job-roles": {
+      "390": {
+        "label-content-name-mismatch": 1,
+        "scrollable-region-focusable": 1
+      },
+      "1440": {
+        "label-content-name-mismatch": 1
+      },
+      "1440d": {
+        "label-content-name-mismatch": 1
+      }
+    },
+    "/settings/locations": {
+      "390": {
+        "label-content-name-mismatch": 1
+      },
+      "1440": {
+        "label-content-name-mismatch": 1
+      },
+      "1440d": {
+        "label-content-name-mismatch": 1
+      }
+    },
+    "/settings/login-log": {
+      "390": {
+        "label-content-name-mismatch": 1
+      },
+      "1440": {
+        "label-content-name-mismatch": 1
+      },
+      "1440d": {
+        "label-content-name-mismatch": 1
+      }
+    },
+    "/settings/org": {
+      "390": {
+        "label-content-name-mismatch": 1
+      },
+      "1440": {
+        "label-content-name-mismatch": 1
+      },
+      "1440d": {
+        "label-content-name-mismatch": 1
+      }
+    },
+    "/settings/pi-access": {
+      "390": {
+        "label-content-name-mismatch": 1
+      },
+      "1440": {
+        "label-content-name-mismatch": 1
+      },
+      "1440d": {
+        "label-content-name-mismatch": 1
+      }
+    },
+    "/software": {
+      "390": {
+        "label-content-name-mismatch": 1
+      },
+      "1440": {
+        "label-content-name-mismatch": 1
+      },
+      "1440d": {
+        "label-content-name-mismatch": 1
+      }
+    }
+  },
+  "allowed": [
+    {
+      "rule": "listitem",
+      "selector": "ul.people-fig__jobs[role=\"img\"]",
+      "decision": "13-298",
+      "why": "임직원 직무 그림은 ul 에 role=img 를 주어 그림 하나로 읽힌다(라벨에 직무명 · 인원). e2e 가 getByRole('img') 로 지키는 의도된 꼴"
+    }
+  ]
+}
