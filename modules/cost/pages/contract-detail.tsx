@@ -58,7 +58,8 @@ export default async function ContractDetailPage(props: {
         해지 · 보관 · 삭제의 확인 칸은 머리 아래 본문 폭으로 연다(13-174 ③, 리뷰 R-85 나) — 머리의 단추와 칸이 한 상태를 나눈다.
         쓸 수 없는 사람에게는 단추도 칸도 없다
       */}
-      <MaybeScope on={canWrite} locale={locale} contract={contract} canDelete={canDelete}>
+      <MaybeScope on={canWrite} locale={locale} contract={contract} canDelete={canDelete}
+        paidPeriods={accruals.filter((a) => a.paymentId !== null).map((a) => a.period.slice(0, 7))}>
       <PageHead
         title={
           <>
@@ -322,14 +323,16 @@ function SecurityFact({ contractId, security }: { contractId: string; security: 
 
 /** 쓸 수 있는 사람에게만 단추 · 확인 칸의 상태를 둔다 — 아니면 감싸지 않는다 */
 function MaybeScope({
-  on, locale, contract, canDelete, children,
+  on, locale, contract, canDelete, paidPeriods, children,
 }: {
   on: boolean
   locale: string
   contract: ContractRowDto
   canDelete: boolean
+  /** 결제가 붙은 달(YYYY-MM) — 해지 창 열두 달 막대의 ✓(리뷰 R-305) */
+  paidPeriods: string[]
   children: ReactNode
 }) {
   if (!on) return <>{children}</>
-  return <ContractActionsScope locale={locale} contract={contract} canDelete={canDelete}>{children}</ContractActionsScope>
+  return <ContractActionsScope locale={locale} contract={contract} canDelete={canDelete} paidPeriods={paidPeriods}>{children}</ContractActionsScope>
 }

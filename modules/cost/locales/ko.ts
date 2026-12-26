@@ -19,7 +19,14 @@ export const ko = {
   archived: '보관',
   terminate: '해지 처리',
   terminateOn: '해지일',
+  // 해지 창 열두 달 막대의 읽히는 문장 · title(리뷰 R-305 — 안내 문단은 막대로 바뀜)
   terminateHelp: '해지한 달까지는 비용이 남고 다음 달부터 0 이 됩니다. 이미 결제가 붙은 달은 남습니다.',
+  /** 막대 아래 이름 — 첫 달 · 해지 달 · 끝 달 */
+  termBarMonth: (m: number) => `${m}월`,
+  termBarCut: (m: number) => `해지 ${m}월`,
+  termBarPaid: '결제 있음',
+  termBarKeep: '유지',
+  termBarZero: '0',
   terminatedPlain: (zeroed: number) =>
     zeroed === 0 ? '이미 지난 기간이라 변경된 달이 없습니다.' : `${zeroed}개월이 0 으로 변경되었습니다.`,
   terminatedWithKept: (zeroed: number, kept: number) =>
@@ -28,6 +35,10 @@ export const ko = {
   archive: '보관',
   // 보관 확인 칸의 문장(03-decisions 13-174 ③) — 보관 해제는 확인 없이
   archiveHelp: '보관하면 갱신 목록 · 만료 알림에서 빠집니다. 비용은 그대로 계산합니다.',
+  /** 보관 창 한 줄 "✕ 갱신 목록 · ✕ 만료 알림 · ✓ 비용"(리뷰 R-305) — 읽히는 문장은 archiveHelp */
+  archiveOffRenew: '갱신 목록',
+  archiveOffExpiry: '만료 알림',
+  archiveKeepCost: '비용',
   unarchive: '보관 해제',
   includeArchived: '보관 포함',
   autoRenewOn: '자동',
@@ -248,7 +259,8 @@ export const ko = {
   termOtherPick: '기타 기간',
   /** 기간의 이름 — 3 분기 · 6 반기 · 24 이상은 n년 */
   termName: (months: number) => (months === 1 ? '1개월' : months === 3 ? '분기' : months === 6 ? '반기' : months === 12 ? '1년' : `${months / 12}년`),
-  termHelp: '시작일과 기간을 선택하면 종료일과 계약 개월 수를 채웁니다. 종료일을 수정하면 "직접" 으로 변경됩니다. 기타 — 분기 · 반기 · 2년 … 10년.',
+  /** 기간 선택 칸 title — 값 목록(리뷰 R-305, 안내 문장은 뺌 — 종료일을 고치면 "직접" 이 선택되는 것으로 알림) */
+  termTitle: '1개월 · 1년 · 기타(분기 · 반기 · 2년 ~ 10년) · 직접. 시작일과 기간으로 종료일 · 계약 개월 수를 채웁니다.',
   termAuto: '자동',
   termFilled: (end: string, months: number) => `종료일 ${end} · 계약 개월 수 ${months} — 기간으로 채웠습니다.`,
   termFromLast: (name: string) => `지난 계약의 기간(${name})을 선택해 두었습니다.`,
@@ -264,7 +276,18 @@ export const ko = {
   // 갱신 · 연도별 비용(03-decisions 13-166, screens 계약 "갱신 · 연도별 비용", 리뷰 R-72)
   /** 갱신 등록 화면 머리 아래 한 줄 — "앞 계약: <이름 · 기간>" */
   renewPrevLabel: '앞 계약:',
-  renewHelp2: '앞 계약의 대상 · 이름 · 거래처 · 주기 · 금액 · 통화 · 자동 갱신을 채웠고, 기간은 앞 계약 종료일 다음 날부터 같은 길이, 갱신일은 종료일까지의 간격이 앞 계약과 같습니다. 저장하면 앞 계약에 연결됩니다 — 앞 계약은 변경되지 않습니다.',
+  // 갱신 두 막대(리뷰 R-305, screens 계약 13-374 ③) — 머리 설명 문단 대신
+  renewBarsHead: '앞 계약 → 이 계약',
+  /** 앞 계약에서 채운 칸 — 대상 · 이름 · 거래처 · 주기 · 금액 · 통화 · 자동 갱신 */
+  renewFilledFields: ['대상', '이름', '거래처', '주기', '금액', '통화', '자동 갱신'],
+  renewFilled: (n: number) => `앞 계약에서 채운 칸 ${n}`,
+  renewFilledTitle: (fields: string) =>
+    `${fields}. 기간은 앞 계약 종료일 다음 날부터 같은 길이, 갱신일은 종료일까지의 간격이 앞 계약과 같습니다. 저장하면 앞 계약에 연결되고, 앞 계약은 변경되지 않습니다.`,
+  renewBarPrev: (n: number) => `앞 계약 ${n}개월`,
+  renewBarThis: (n: number) => `${n}개월`,
+  renewPinTitle: (day: string) => `갱신일 ${day}`,
+  renewBarsLabel: (prev: string, prevMonths: number, cur: string, months: number, renewOn: string | null) =>
+    `앞 계약 ${prev} ${prevMonths}개월, 이 계약 ${cur} ${months}개월` + (renewOn ? `, 갱신일 ${renewOn}` : ''),
   /** 금액 칸 아래 — 지난 계약의 금액 */
   renewLastAmount: (amount: string) => `지난 계약 ${amount}`,
   fieldPrevious: '이전 계약',
@@ -295,7 +318,10 @@ export const ko = {
   yearThis: '이 계약',
   fxLegend: '환율',
   fxAutoLabel: '고시 환율 자동 적용',
-  fxAutoHelp: '저장할 때 기준일(갱신일, 없으면 시작일)의 한국수출입은행 매매기준율을 가져옵니다. 7일 넘은 고시만 있으면 저장이 막히니 체크를 끄고 직접 적으십시오.',
+  /** 체크 칸 title(리뷰 R-305 — 안내 문단은 뺌, 7일 넘은 고시는 그때만 붉은 오류 한 줄) */
+  fxAutoTitle: '저장할 때 기준일(갱신일, 없으면 시작일)의 한국수출입은행 매매기준율을 가져옵니다.',
+  fxTag: (day: string, value: string) => `기준일 ${day} · ${value}`,
+  fxTagTitle: (on: string) => `고시일 ${on} · 한국수출입은행 매매기준율`,
   fxSourceLabel: '환율 근거',
   targetHelp: '이 계약이 걸린 소프트웨어와 자산입니다. 하나 이상 선택해야 합니다.',
   noSoftware: '등록된 소프트웨어가 없습니다.',

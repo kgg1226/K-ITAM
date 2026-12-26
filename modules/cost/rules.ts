@@ -161,6 +161,31 @@ export function applyTermination(
   return amounts.map((v, i) => (months[i] > cut ? 0n : v))
 }
 
+/** 해지 창 열두 달 막대의 칸 — 결제가 붙은 달 · 해지 달까지 유지 · 다음 달부터 0(리뷰 R-305, screens 계약 13-374 ③) */
+export type TerminationCell = { period: string; state: 'paid' | 'keep' | 'zero' }
+
+/** 해지 창 막대가 그리는 달 수 */
+export const TERMINATION_BAR_MONTHS = 12
+
+/**
+ * 해지일을 고르면 각 달이 어떻게 되는지 — 다시 만들기(`rebuildAccruals`)와 같은 규칙이다: 해지 달 다음 달부터 0(`applyTermination`),
+ * 결제가 붙은 달은 남는다. 계산을 새로 만들지 않고 `applyTermination` 에 1 · 0 을 넣어 0 이 된 달을 읽는다.
+ * 계약이 12개월보다 길면 해지 달이 여섯째 칸에 오게 열두 달을 자른다(계약 처음 · 끝에서는 그 끝에 붙임). 해지일이 비거나 날짜가 아니면 모두 유지.
+ */
+export function terminationBar(months: string[], paidPeriods: readonly string[], terminatedDay: string | null): TerminationCell[] {
+  const day = terminatedDay && DAY_RE.test(terminatedDay) ? terminatedDay : null
+  const kept = applyTermination(months, months.map(() => 1n), day)
+  const paid = new Set(paidPeriods)
+  const cells = months.map((period, i): TerminationCell => ({
+    period, state: paid.has(period) ? 'paid' : kept[i] === 0n ? 'zero' : 'keep',
+  }))
+  if (cells.length <= TERMINATION_BAR_MONTHS) return cells
+  const cut = day ? months.findIndex((m) => m > monthOf(day)) : -1
+  const at = cut === -1 ? (day && monthOf(day) < months[0]! ? 0 : months.length) : cut
+  const first = Math.min(Math.max(at - 6, 0), cells.length - TERMINATION_BAR_MONTHS)
+  return cells.slice(first, first + TERMINATION_BAR_MONTHS)
+}
+
 /** 외화 금액을 원화로. 환율이 없으면 원화 계약이므로 그대로 둔다. */
 export function toKrw(amount: string, fxRate: string | null): string {
   if (!fxRate) return roundToWon(amount)

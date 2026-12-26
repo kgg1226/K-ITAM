@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 // 아래 "대시보드 비용" 묶음은 03-flows 13 · 05-questions U7-1 ~ U7-5 · 단계 U-7 완료 조건을 본다.
 import {
-  accrualMonths, accrualsOffMonths, addMonths, allocateSoftware, applyTermination, autoContractMonths, baseMonthly, chainOf, changeFromPrevious, changeText, makesLoop, renewable, renewDateOf, renewTerm, sharesTarget, FX_MAX_AGE_DAYS, fxAged, fxBlockReason, fxLookupDay, type ContractFacts, changePct, monthTrend, idleSeatCover, idleSeatKrw, idleSeats, type IdleCoverTarget, coveredAt, coversMonth, foreignAt, lastDayOf, leaveAccountCosts, leasedAssets, maxContractMonths, minorToText, monthlyAt, monthOf, monthsBetween, monthShareRows, nextSoftwareStart, nextTwelve, OUTSIDE_NOTE, partlyCoveredAt, partPercents, percentOf, perHead, pickPlanRenewals, type PlanFacts, purchaseOf, type SeatFacts, sharesAt, softwareMark, softwareOver, softwarePart, type SoftwareShare, sortTeams, teamTableRows, byPayPart, payPartOf, planPayPart, teamPayParts, splitAcrossTargets, splitByMonth, splitPeople, splitRemaining, subtreeOf, summarizeHardware, textToMinor, toKrw, topAndRest, uncoveredPart, validContractMonths, windowLabel, yearChange,
+  accrualMonths, accrualsOffMonths, terminationBar, addMonths, allocateSoftware, applyTermination, autoContractMonths, baseMonthly, chainOf, changeFromPrevious, changeText, makesLoop, renewable, renewDateOf, renewTerm, sharesTarget, FX_MAX_AGE_DAYS, fxAged, fxBlockReason, fxLookupDay, type ContractFacts, changePct, monthTrend, idleSeatCover, idleSeatKrw, idleSeats, type IdleCoverTarget, coveredAt, coversMonth, foreignAt, lastDayOf, leaveAccountCosts, leasedAssets, maxContractMonths, minorToText, monthlyAt, monthOf, monthsBetween, monthShareRows, nextSoftwareStart, nextTwelve, OUTSIDE_NOTE, partlyCoveredAt, partPercents, percentOf, perHead, pickPlanRenewals, type PlanFacts, purchaseOf, type SeatFacts, sharesAt, softwareMark, softwareOver, softwarePart, type SoftwareShare, sortTeams, teamTableRows, byPayPart, payPartOf, planPayPart, teamPayParts, splitAcrossTargets, splitByMonth, splitPeople, splitRemaining, subtreeOf, summarizeHardware, textToMinor, toKrw, topAndRest, uncoveredPart, validContractMonths, windowLabel, yearChange,
 } from './rules'
 import {
   bookMissing as hwMissing, bookTotals as hwTotals, depreciationAt as hwMonth, disposalLossIn as hwLoss, hardwareBook as hwBook,
@@ -95,6 +95,43 @@ describe('중도 해지', () => {
 
   it('해지일이 없으면 그대로', () => {
     expect(applyTermination(months, amounts, null)).toEqual(amounts)
+  })
+})
+
+describe('해지 창 열두 달 막대(리뷰 R-305)', () => {
+  const months = accrualMonths('2027-01-01', 12)
+  const states = (cells: { state: string }[]) => cells.map((c) => c.state).join(' ')
+
+  it('결제 달 ✓ · 해지 달까지 유지 · 다음 달부터 0', () => {
+    const cells = terminationBar(months, ['2027-01', '2027-02'], '2027-06-15')
+    expect(cells).toHaveLength(12)
+    expect(states(cells)).toBe('paid paid keep keep keep keep zero zero zero zero zero zero')
+    expect(cells[5]!.period).toBe('2027-06')
+    expect(cells[6]!.period).toBe('2027-07')
+  })
+
+  it('해지 뒤 달에 결제가 붙어 있으면 0 이 되지 않고 남는다', () => {
+    expect(states(terminationBar(months, ['2027-09'], '2027-06-30'))).toBe('keep keep keep keep keep keep zero zero paid zero zero zero')
+  })
+
+  it('해지일이 비거나 날짜가 아니면 모두 유지', () => {
+    expect(states(terminationBar(months, [], null))).toBe(Array(12).fill('keep').join(' '))
+    expect(states(terminationBar(months, [], '2027-06'))).toBe(Array(12).fill('keep').join(' '))
+  })
+
+  it('12개월보다 긴 계약은 해지 달이 여섯째 칸에 오게 자르고, 처음 · 끝에서는 끝에 붙인다', () => {
+    const long = accrualMonths('2026-01-01', 36)
+    const mid = terminationBar(long, [], '2027-06-10')
+    expect(mid.map((c) => c.period)[0]).toBe('2027-01')
+    expect(mid[5]!.period).toBe('2027-06')
+    expect(mid[6]!.state).toBe('zero')
+    expect(terminationBar(long, [], '2026-02-01')[0]!.period).toBe('2026-01')
+    expect(terminationBar(long, [], '2028-11-01').at(-1)!.period).toBe('2028-12')
+    expect(terminationBar(long, [], '2030-01-01').at(-1)!.period).toBe('2028-12')
+  })
+
+  it('짧은 계약은 그 달 수만큼', () => {
+    expect(terminationBar(accrualMonths('2027-01-01', 3), [], '2027-01-31').map((c) => c.state)).toEqual(['keep', 'zero', 'zero'])
   })
 })
 

@@ -86,13 +86,19 @@ for (const width of [1280, 390]) {
 
     const h1 = page.locator('.page-head h1')
     const edit = page.locator('.contract__tools').getByRole('link', { name: '수정' })
-    const before = { h1: (await h1.boundingBox())!, edit: (await edit.boundingBox())! }
+    // 화면 기준이 아니라 문서 기준 자리 — 칸의 첫 단추가 초점을 받으며 390px 에서 화면이 내려갈 수 있다(해지 막대로 칸이 높아짐, 리뷰 R-305)
+    const at = async () => {
+      const y = await page.evaluate(() => window.scrollY)
+      const [a, b] = [(await h1.boundingBox())!, (await edit.boundingBox())!]
+      return { h1: a, edit: { ...b, y: b.y + y } }
+    }
+    const before = await at()
 
     await page.locator('.contract__tools').getByRole('button', { name: '해지 처리' }).click()
     const confirm = page.locator('.contract__confirm')
     await expect(confirm).toBeVisible()
 
-    const after = { h1: (await h1.boundingBox())!, edit: (await edit.boundingBox())! }
+    const after = await at()
     expect(after.h1.width).toBe(before.h1.width)
     expect(after.edit.x).toBe(before.edit.x)
     expect(after.edit.y).toBe(before.edit.y)
