@@ -141,7 +141,8 @@ export const ko = {
     } as Record<string, string>,
     /** 기준 일수 — 표 머리 숫자의 title */
     daysTitle: (n: number) => `탐지 뒤 ${n}일 넘게 풀리지 않은 위반입니다.`,
-    todayLabel: '조치 필요',
+    /** 구역 이름 "조치 필요" 와 겹쳐 이름을 변경(13-376 ③) — 누르면 지금처럼 조치 필요 탭 */
+    todayLabel: '분실 조치',
     todaySub: (n: number) => `${n}일 넘게 풀리지 않은 위반`,
   },
 }

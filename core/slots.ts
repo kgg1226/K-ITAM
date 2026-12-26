@@ -14,6 +14,7 @@ import { errFields, log } from '@/core/infra/log'
 import { Invalid } from '@/core/domain/errors'
 import { isFeatureOn, type FeatureId } from '@/core/domain/features'
 import { CHECK_FEATURE, CHECK_TASKS } from '@/core/domain/periodic-check'
+import type { TodayItem, TodayZone } from '@/core/domain/today'
 
 export type NavItem = {
   label: string
@@ -102,6 +103,11 @@ export type Slot = {
    * import 하지 않고 core 의 `panelsOf` 로 받는다 — 탭 · 자산 동작과 같은 방식이다.
    */
   panels?: Panel[]
+  /**
+   * 대시보드 "오늘 할 일" 항목(03-decisions 13-376 · 리뷰 R-308). 구역 · 순서 · 권한 · 기능 · 지연 로더로 등록하고, core 가 구역 둘
+   * (조치 필요 · 확인 필요)과 카드 맨 아래 외부 연동 오류 한 줄로 모아 그린다 — 모듈은 값만 돌려준다
+   */
+  today?: TodayEntry[]
   /** 설정 검색에 오를 항목. 권한이 없으면 `can` 이 걸러 목록에도 결과에도 없다 */
   settings?: SettingItem[]
   /** 이 모듈이 가진 정보의 공개 범위 선언(`modules/<이름>/visibility.ts`). 열쇠는 모듈끼리 겹치지 않는다 */
@@ -301,7 +307,8 @@ export type SearchGroup = { kind: SearchKind; label: string; hits: SearchHit[] }
  */
 export const PANEL_PLACES = [
   // dashboard.cards — 오늘 할 일 아래 카드 줄 넷(03-decisions 13-102). 한 조각이 카드 여럿을 그려도 된다 — 상자가 칸을 만들지 않는다
-  'dashboard.today', 'dashboard.cards', 'dashboard.soon', 'dashboard.main', 'person.detail', 'job.detail', 'org.summary', 'class.detail', 'asset.detail',
+  // 오늘 할 일은 조각이 아니라 `Slot.today` 등록이다(13-376 · R-308) — 구역 · 순서를 core 가 정한다
+  'dashboard.cards', 'dashboard.soon', 'dashboard.main', 'person.detail', 'job.detail', 'org.summary', 'class.detail', 'asset.detail',
   // top.actions — 머리 오른쪽 위, 알림 종 버튼과 프로필 사이(리뷰 R-46 — 의견 보내기). 레이아웃이 그려 머리(클라이언트)에 넘긴다
   'top.actions',
   // 직무 추가 칸 안(03-decisions 13-93) — 폼 안에 그려지고, 고른 값을 `extra.<모듈 id>` 이름의 숨은 칸으로 폼에 싣는다
@@ -360,6 +367,21 @@ export type Panel = {
    * 이 줄이 속한 **기능**(03-flows 37, 04-architecture `feature`). 비우면 모듈의 `slot.feature`, core 의 줄은 기본 묶음이다.
    * 꺼진 기능의 줄은 모음 함수가 뺀다
    */
+  feature?: FeatureId
+}
+
+/** 오늘 할 일 등록이 돌려주는 값 — `core/domain/today.ts` */
+export type TodayLoad = (props: PanelProps) => Promise<readonly TodayItem[]>
+
+/** 오늘 할 일 등록 하나(13-376 ⑦). 로더는 배열을 돌려준다 — 0건이면 빈 배열이거나 `keepZero` 없는 0건 항목 */
+export type TodayEntry = {
+  zone: TodayZone
+  order: number
+  /** `policy.ts` 의 `can*`. 비우면 대시보드를 보는 누구에게나 — 권한 · 공개 범위는 로더가 부르는 service 가 다시 본다 */
+  can?: (ctx: Ctx) => boolean
+  /** **지연 로더** — 조각과 같은 이유(slot.ts 가 service 를 정적으로 import 하지 않는다) */
+  load: () => Promise<{ default: TodayLoad }>
+  /** 이 항목이 속한 **기능** — 비우면 모듈의 `slot.feature`. 꺼진 기능의 항목은 모음 함수가 뺀다 */
   feature?: FeatureId
 }
 
@@ -965,22 +987,30 @@ export async function checkNotesFrom(
 }
 
 /**
- * 모듈에 속하지 않는 화면 조각. 정기 점검(03-flows 26)은 업무가 여러 모듈(로그인 이력 · 내보내기 · 실사)에 걸쳐 core 가 모은다 —
- * 대시보드 오늘 할 일 "정기 점검 n건"(13-249 ⑥, 예전 ip-guard 의 "로그 점검" 원을 대신한다).
+ * 모듈에 속하지 않는 오늘 할 일 항목(13-376). 정기 점검은 업무가 여러 모듈에 걸쳐 core 가 모은다(13-249 ⑥). PC 보안 · 클라우드 · 도메인 ·
+ * 보안 업데이트는 core 연동이다 — 연동하지 않은 설치처 · 볼 수 없는 사람에게는 로더가 빈 배열을 돌려준다.
+ * 수집 실패는 항목이 아니라 외부 연동 오류 한 줄(13-376 ⑤)
  */
-const corePanels: Panel[] = [
-  { place: 'dashboard.today', order: 50, can: canSeePeriodicChecks, load: () => import('@/core/ui/today-checks') },
-  // PC 보안 상태(13-278 ④ · R-231) — 연동하지 않은 설치처는 조각이 아무것도 그리지 않는다
-  { place: 'dashboard.today', order: 55, load: () => import('@/core/ui/today-endpoint') },
-  { place: 'dashboard.today', order: 56, load: () => import('@/core/ui/today-domain') },
-  // 클라우드 목록 대조(13-280 ④ · R-233) — 연동하지 않은 설치처 · 자산을 등록할 수 없는 사람에게는 아무것도 그리지 않는다
-  { place: 'dashboard.today', order: 56, load: () => import('@/core/ui/today-cloud') },
-  // 보안 업데이트 미적용(13-315 ③ · R-267) — 최고 관리자 · 업데이트 확인을 켠 설치처만, 해당이 없으면 아무것도 그리지 않는다
-  { place: 'dashboard.today', order: 57, load: () => import('@/core/ui/today-release') },
+const coreToday: TodayEntry[] = [
+  { zone: 'action', order: 50, can: canSeePeriodicChecks, load: () => import('@/core/ui/today-checks') },
+  { zone: 'check', order: 55, load: () => import('@/core/ui/today-endpoint') },
+  { zone: 'error', order: 55, load: () => import('@/core/ui/today-endpoint-error') },
+  { zone: 'check', order: 56, load: () => import('@/core/ui/today-domain') },
+  { zone: 'check', order: 56.1, load: () => import('@/core/ui/today-cloud') },
+  { zone: 'error', order: 56.1, load: () => import('@/core/ui/today-cloud-error') },
+  { zone: 'action', order: 57, load: () => import('@/core/ui/today-release') },
 ]
 
+/** 오늘 할 일 등록 — 켠 기능 · 권한으로 거르고 순서대로. 그리기는 `core/ui/today-board.tsx` */
+export function todayOf(ctx: Ctx): TodayEntry[] {
+  return [...slots.flatMap((s) => stamped(s, s.today)), ...coreToday]
+    .filter(featureOn(ctx))
+    .filter((t) => !t.can || t.can(ctx))
+    .sort((a, b) => a.order - b.order)
+}
+
 export function panelsOf(ctx: Ctx, place: PanelPlace): Panel[] {
-  return [...slots.flatMap((s) => stamped(s, s.panels)), ...corePanels]
+  return slots.flatMap((s) => stamped(s, s.panels))
     .filter(featureOn(ctx))
     .filter((p) => p.place === place && (!p.can || p.can(ctx)))
     .sort((a, b) => a.order - b.order)
@@ -1104,6 +1134,6 @@ export function featureFootprint(id: FeatureId): FeatureFootprint {
     tabs: navs.filter((n) => n.group).length,
     checks: CHECK_TASKS.filter((t) => CHECK_FEATURE[t] === id).length,
     assetParts: panels.filter((p) => p.place === 'asset.detail').length + slots.filter((s) => s.assetDays && s.feature === id).length,
-    cards: panels.filter((p) => p.place.startsWith('dashboard.')).length,
+    cards: panels.filter((p) => p.place.startsWith('dashboard.')).length + slots.flatMap((s) => stamped(s, s.today)).filter((t) => t.feature === id).length,
   }
 }

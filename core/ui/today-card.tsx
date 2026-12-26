@@ -26,7 +26,7 @@ export function TodayCard({ tone, label, count, sub, href, numWarn = false, titl
     <Link href={href} className={`today-card${look ? ` today-card--${look}` : ''}`} title={title}>
       <strong className={numWarn && count > 0 ? 'today-card__num is-warn' : 'today-card__num'}>{count}</strong>
       <div className="today-card__text">
-        <h2 className="today-card__label">{label}</h2>
+        <h3 className="today-card__label">{label}</h3>
         <p className="today-card__sub">{sub}</p>
       </div>
     </Link>

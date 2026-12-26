@@ -8,8 +8,9 @@ export const slot: Slot = {
   feature: 'renewal',
   layer: 3,
   // 오늘 할 일 — 30일 안에 만료(screens.md "대시보드", 단계 U-7). 계약은 비용 권한이 있을 때만 센다
+  // 오늘 할 일 "30일 안에 만료"(조치 필요 구역, 13-376 ②) — 0건도 보인다
+  today: [{ zone: 'action', order: 30, load: () => import('./pages/today-expiry') }],
   panels: [
-    { place: 'dashboard.today', order: 30, load: () => import('./pages/today-expiry') },
     // 곧 만료 — 30일 안의 보증 · 계약 5건(단계 U-7b)
     { place: 'dashboard.soon', order: 10, load: () => import('./pages/soon-expiry') },
   ],

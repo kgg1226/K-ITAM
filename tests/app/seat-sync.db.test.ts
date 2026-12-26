@@ -10,7 +10,7 @@ import { Invalid, NotFound } from '@/core/domain/errors'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { SeatHttpError, type SeatFetch } from '@/modules/account/seat-sync'
 import {
-  assignSeatEmail, countReclaimPending, countSeatChecks, deleteSeatConnection, listAccounts, listSeatChecks, listSeatConnections,
+  assignSeatEmail, countReclaimPending, countReclaimToday, countSeatChecks, countSeatChecksToday, deleteSeatConnection, listAccounts, listSeatChecks, listSeatConnections,
   createPlan, createSoftware, findSoftwareSeatAuto, listSeatSkuChoices, runSeatSync, updateAccount, updatePlanSeatSku, upsertSeatConnection,
 } from '@/modules/account/service'
 import { OLD_ADMIN, asCtx, asSuper } from '@/tests/ctx'
@@ -188,6 +188,9 @@ describe('하루 수집 → 할당 · 해제 · 확인 필요 (13-349 ④ ⑤ �
     const checks = await listSeatChecks(admin)
     expect(checks.rows).toMatchObject([{ email: 'ghost@example.com', reason: 'NO_PERSON', skuName: 'Google Workspace Business Standard' }])
     expect(await countSeatChecks(admin)).toBe(1)
+    // 대시보드 오늘 할 일 "시트 확인 필요"(13-376 ④ · 리뷰 R-308) — 같은 줄 수, 사유는 있는 것만
+    expect((await countSeatChecksToday(admin))?.count).toBe(1)
+    expect(await countSeatChecksToday({ ...admin, features: new Set(DEFAULT_ON) })).toBeNull()
 
     // 다음 날 — 박준이 빠졌다 → 자동 해제. 김미나는 그대로
     today = ['mina@example.com', 'left@example.com', 'ghost@example.com']
@@ -221,6 +224,8 @@ describe('하루 수집 → 할당 · 해제 · 확인 필요 (13-349 ④ ⑤ �
     expect(after.every((a) => a.status === 'ACTIVE' && a.autoMissingAt !== null)).toBe(true)
     // 기존 "확인 필요" 건수에 합쳐진다(새 원 없음) — "연동에 없음" 둘 + "사람 없음"(ghost) 하나
     expect(await countReclaimPending(admin)).toBe(3)
+    // 대시보드 오늘 할 일 "회수 대기 계정"(13-376 ④) 은 계정 줄만 센다 — 업무 도구 줄은 "시트 확인 필요" 로 따로
+    expect(await countReclaimToday(admin)).toEqual({ count: 2, reasons: ['MISSING'] })
   })
 
   it('빈 응답인 날은 아무것도 해제하지 않는다', async () => {

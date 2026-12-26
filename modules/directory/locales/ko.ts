@@ -162,6 +162,10 @@ export const ko = {
   statusExternalEnded: '외부 인력 · 종료 지남',
   todayExternal: '외부 인력 종료',
   todayExternalSub: '종료 예정일 지남',
+  /** 대시보드 오늘 할 일 "임직원 변경 확인"(13-376 ④) — 사유는 임직원 자동 반영 확인 필요 이유(peopleSync.reason) */
+  todayPeopleCheck: '임직원 변경 확인',
+  /** 외부 연동 오류 줄의 짧은 이름(13-376 ⑤) */
+  todaySyncError: { TRAINING: '교육', PLEDGE: '서약', PEOPLE: '임직원' } as Record<'TRAINING' | 'PLEDGE' | 'PEOPLE', string>,
   employmentErrors: {
     vendorLong: '소속 업체는 60자까지입니다.',
     notExternal: '소속 업체 · 종료 예정일은 외부 인력에만 적습니다.',

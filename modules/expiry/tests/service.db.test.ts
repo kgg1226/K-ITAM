@@ -247,8 +247,8 @@ describe('대시보드 곧 만료(screens.md "대시보드", 단계 U-7b)', () =
     await seed()
     expect(await countDueSoon(asCtx('u-admin', OLD_ADMIN))).toEqual({ contracts: 2, warranty: 5 })
     const card = await TodayExpiry({ ctx: asCtx('u-admin', OLD_ADMIN), locale: 'ko' })
-    expect(card.props.count).toBe(7)
-    expect(card.props.sub).toBe('계약 2 · 무상 수리 5')
+    expect(card[0]!.count).toBe(7)
+    expect(card[0]!.sub).toBe('계약 2 · 무상 수리 5')
   })
 
   it('비용 조회 권한이 없으면 보조 줄에 "계약" 이 없다 — 0 도 아니다, 계약을 읽지도 않는다(리뷰 R-63 가)', async () => {
@@ -256,9 +256,9 @@ describe('대시보드 곧 만료(screens.md "대시보드", 단계 U-7b)', () =
     // "계약 0" 은 "계약이 없다" 로 읽히고, 권한 없는 사람에게 계약의 있고 없음을 알리는 값이 된다
     expect(await countDueSoon(user)).toEqual({ contracts: null, warranty: 5 })
     const card = await TodayExpiry({ ctx: user, locale: 'ko' })
-    expect(card.props.count).toBe(5)
-    expect(card.props.sub).toBe('무상 수리 5')
-    expect(String(card.props.sub)).not.toContain('계약')
+    expect(card[0]!.count).toBe(5)
+    expect(card[0]!.sub).toBe('무상 수리 5')
+    expect(card[0]!.sub).not.toContain('계약')
   })
 
   it('곧 만료(expiry) · 최근 변경(asset-map) 두 조각이 dashboard.soon 에 순서대로 놓인다', () => {

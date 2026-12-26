@@ -27,6 +27,8 @@ export const ko = {
   notCollectedHelp: '이 릴리스가 아직 수집되지 않았습니다. 다음 수집에서 들어오거나, 벤더가 종료일을 발표하지 않은 것입니다.',
   holdHelp: '이 모델의 상위 OS 지원이 등록되지 않아 판정을 미뤘습니다. 등록하면 업그레이드와 교체가 갈립니다.',
   needsRecheck: '재확인 필요',
+  /** 대시보드 오늘 할 일 "재확인 필요" 의 사유(13-376 ④) */
+  recheckReason: { OS: 'OS 변경', VERDICT: '판정 변경' } as Record<'OS' | 'VERDICT', string>,
   needsRecheckHelp: 'OS 가 변경되어 이전 확인이 무효가 되었습니다.',
   /** 판정이 바뀐 줄의 "재확인 필요" title(13-366 ⑤ 보충, screens /eol) */
   needsRecheckVerdictHelp: '판정이 변경되어 이전 확인이 무효가 되었습니다.',

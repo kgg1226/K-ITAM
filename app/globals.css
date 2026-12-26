@@ -859,8 +859,24 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .dash__bar span { display: block; height: 8px; border-radius: 4px; background: var(--a200); min-width: 2px; }
 
 /* 대시보드 — 오늘 할 일 · 비용 카드 · 자산 상태(screens.md "대시보드", 시안 Main.png, 단계 U-7) */
-.dash__today { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 0 0 20px; }
-.dash__today > .panel { margin: 0; }
+/* 오늘 할 일 — 카드 하나 안에 구역 둘(조치 필요 · 확인 필요)과 맨 아래 외부 연동 오류 한 줄(03-decisions 13-376 · 리뷰 R-308,
+   기준 그림 mockup/today-tasks-1226/zones.png). 구역 이름은 왼쪽 12px --tx3, 항목은 한 줄에 넷(1280px), 6개까지 보이고 넘으면 "+n" */
+.today { margin: 0 0 20px; padding: 16px 20px; border: 1px solid var(--bd); border-radius: 12px; background: var(--bg); display: grid; gap: 12px; }
+.today__zone { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 12px; align-items: start; }
+.today__name { margin: 0; padding-top: 4px; font-size: 12px; font-weight: 400; color: var(--tx3); }
+.today__cells { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.today-card--fail { margin: 0; font-size: 12px; color: var(--tx3); }
+button.today__more { font: inherit; color: var(--tx); cursor: pointer; justify-content: center; gap: 6px; }
+button.today__more:hover { background: var(--hover); }
+.today__more-num { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+/* 외부 연동 오류 — 항목 사이에 섞지 않고 구분선 아래 주황 글자 한 줄(13-376 ⑤) */
+.today__errors { justify-self: start; padding-top: 12px; border-top: 1px solid var(--bd); width: 100%; font-size: 12px; color: var(--amber); text-decoration: none; }
+.today__errors:hover { text-decoration: underline; }
+@media (max-width: 640px) {
+  .today { padding: 14px; }
+  .today__zone { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .today__name { padding-top: 0; }
+}
 /* 오늘 할 일 — 인포그래픽형(13-226): 원 안의 큰 숫자 + 이름 · 보조 줄. 의미색은 원에만, 0 은 회색 원 */
 .today-card {
   height: 100%; padding: 16px 20px; border: 1px solid var(--bd); border-radius: 10px; background: var(--bg);

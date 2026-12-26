@@ -43,6 +43,14 @@ export const slot: Slot = {
     },
   ],
   // 직무 화면의 기본 라이선스 · 임직원 상세의 계정 · 라이선스(04-architecture, 단계 U-8)
+  // 대시보드 오늘 할 일(13-376 ④ · 리뷰 R-308) — 다른 화면에만 있던 확인 표시를 모은다. 원래 화면의 표시는 그대로 둔다
+  today: [
+    { zone: 'action', order: 58, can: canManageAccount, load: () => import('./pages/today-reclaim') },
+    { zone: 'check', order: 60, can: canReadSoftware, feature: 'unlisted-apps', load: () => import('./pages/today-unlisted') },
+    { zone: 'check', order: 61, can: canManageAccount, feature: 'seat-sync', load: () => import('./pages/today-seat') },
+    // 외부 연동 오류 줄의 "업무 도구"(13-376 ⑤) — 최고 관리자만(service 가 본다)
+    { zone: 'error', order: 61, feature: 'seat-sync', load: () => import('./pages/today-seat-error') },
+  ],
   panels: [
     // 직무 화면 안이라 화면과 같이 `job_grade` 조회가 있어야 그린다(03-decisions 13-171 ①)
     { place: 'job.detail', order: 10, can: canReadJobGrade, load: () => import('./pages/job-defaults') },
