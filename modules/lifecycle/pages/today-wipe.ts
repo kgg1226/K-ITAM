@@ -8,7 +8,7 @@ import { ko } from '../locales/ko'
 export default async function todayWipe({ ctx, locale }: PanelProps): Promise<TodayItem[]> {
   const n = await countWipeRequired(ctx)
   return [{
-    tone: n.total > 0 ? 'warn' : null, keepZero: true,
+    tone: n.total > 0 ? 'warn' : null,
     label: ko.dashWipe, count: n.total, sub: ko.dashWipeOverdue(n.overdue), href: assetListHref(locale, { status: 'WIPE_REQUIRED' }),
   }]
 }

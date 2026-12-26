@@ -167,10 +167,10 @@ test('권한 — 로그인 이력 조회만 있으면 로그 점검 줄만, 남�
     await expect(u.locator('.checks__group th')).toHaveText(['매월'])
     expect((await u.request.post('/api/settings/checks', { data: { task: 'SECRET_ROTATION', period: '2026', result: 'OK', memo: '' } })).status()).toBe(404)
     expect((await u.request.post('/api/settings/checks', { data: { task: 'MONTHLY_EXPORT', period: '2026-11', result: 'OK', memo: '' } })).status()).toBe(404)
-    // 오늘 할 일 — 로그 점검 줄이 미완료면 "정기 점검 1", 끝났으면 카드가 없다
+    // 오늘 할 일 — 로그 점검 줄이 미완료면 "정기 점검 1", 끝났으면 회색 "0"(13-377 · 리뷰 R-309)
     const done = /^완료 · /.test((await u.locator('.checks__state').textContent())!.trim())
     await u.goto('/ko')
-    if (done) await expect(todayCard(u)).toHaveCount(0)
+    if (done) await expect(todayCard(u)).toHaveAccessibleName(/^0 정기 점검 /)
     else await expect(todayCard(u)).toHaveAccessibleName(/^1 정기 점검 /)
   } finally {
     await logOnly.cleanup()

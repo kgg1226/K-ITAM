@@ -24,11 +24,6 @@ export type TodayItem = {
   numWarn?: boolean
   /** 세는 기준(화면 글이 아니라 title) */
   title?: string
-  /**
-   * 0건이어도 보인다 — 판정 대기 · 초기화 필요 · 30일 안에 만료 · 실사 미확인 넷의 지금 동작(S-16). 0건 판정은 `todayZones` 한 곳에서 한다 —
-   * 결정 보드 2번 답이 오면 여기만 바꾼다(R-308 완료 조건)
-   */
-  keepZero?: boolean
 }
 
 /** 등록 하나를 불러온 결과 — 실패하면 그 자리에 "불러오지 못했습니다." 한 칸(하나가 실패해도 나머지는 보인다) */
@@ -44,15 +39,17 @@ export type TodayView = {
   errors: string[]
 }
 
-/** 보일 항목인가 — 0건은 `keepZero` 만(지금 동작) */
-export const shownItem = (i: TodayItem): boolean => i.count > 0 || i.keepZero === true
+/**
+ * 0건 항목도 그대로 보인다(03-decisions 13-377 · 리뷰 R-309) — 보이지 않는 것은 로더가 항목을 돌려주지 않은 것(권한 없음 · 기능 꺼짐)뿐이다.
+ * 그래서 이 파일에는 건수로 항목을 빼는 분기가 없다.
+ */
 
 /** 기한 지남(주황 숫자)인가 — 0건은 아니다 */
 const late = (i: TodayItem): boolean => i.numWarn === true && i.count > 0
 
 /**
  * 불러온 등록을 구역으로 나눈다. 구역 안 순서는 기한 지남 먼저, 그다음 등록 순서(`order`, 같으면 등록한 차례).
- * 보일 칸이 없는 구역은 빼고(13-376 ①), 외부 연동 오류는 이름만 모은다.
+ * 등록된 항목이 없는 구역(권한 없음 · 기능 꺼짐)은 빼고, 외부 연동 오류는 이름만 모은다.
  */
 export function todayZones(loaded: readonly TodayLoaded[]): TodayView {
   const sorted = loaded.map((l, i) => ({ l, i })).sort((a, b) => a.l.order - b.l.order || a.i - b.i).map((x) => x.l)
@@ -62,7 +59,7 @@ export function todayZones(loaded: readonly TodayLoaded[]): TodayView {
     for (const l of sorted) {
       if (l.zone !== zone) continue
       if (!l.ok) cells.push({ kind: 'fail' })
-      else for (const item of l.items) if (shownItem(item)) cells.push({ kind: 'item', item })
+      else for (const item of l.items) cells.push({ kind: 'item', item })
     }
     // 안정 정렬 — 기한 지남이 앞, 나머지는 등록 순서 그대로(불러오지 못한 칸은 기한 지남이 아니다)
     const first = cells.filter((c) => c.kind === 'item' && late(c.item))
@@ -80,10 +77,12 @@ export function zoneFold<T>(cells: readonly T[]): { head: T[]; more: number } {
 }
 
 /**
- * 부가 설명의 사유 — " · " 로 잇고 둘을 넘으면 앞 둘 뒤 "외 n"(13-376 ④). 비면 null(부르는 쪽이 기본 설명을 쓴다).
- * 외부 연동 오류 줄의 이름도 같은 규칙이다
+ * 부가 설명의 사유 — " · " 로 잇고 둘을 넘으면 앞 둘 뒤 "외 n"(13-376 ④). 외부 연동 오류 줄의 이름도 같은 규칙이다.
+ * 0건이라 걸린 사유가 없으면 `none`(그 항목이 세는 사유 전체)을 같은 규칙으로 보인다 — 0건일 때도 무엇을 세는지 한 줄(13-377 ③ · S-16).
+ * `none` 도 비면 null(부르는 쪽이 기본 설명을 쓴다)
  */
-export function reasonsSub(labels: readonly string[], more: (n: number) => string): string | null {
-  if (labels.length === 0) return null
-  return labels.length > 2 ? `${labels.slice(0, 2).join(' · ')} ${more(labels.length - 2)}` : labels.join(' · ')
+export function reasonsSub(labels: readonly string[], more: (n: number) => string, none: readonly string[] = []): string | null {
+  const shown = labels.length > 0 ? labels : none
+  if (shown.length === 0) return null
+  return shown.length > 2 ? `${shown.slice(0, 2).join(' · ')} ${more(shown.length - 2)}` : shown.join(' · ')
 }

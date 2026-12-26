@@ -9,6 +9,6 @@ import { ko } from '../locales/ko'
 export default async function todayPeopleCheck({ ctx, locale }: PanelProps): Promise<TodayItem[]> {
   const n = await countPeopleChecksToday(ctx)
   if (!n) return []
-  const sub = reasonsSub(n.reasons.map((r) => ko.peopleSync.reason[r]), common.today.more) ?? ''
+  const sub = reasonsSub(n.reasons.map((r) => ko.peopleSync.reason[r]), common.today.more, Object.values(ko.peopleSync.reason)) ?? ''
   return [{ label: ko.todayPeopleCheck, count: n.count, sub, href: peopleHref(locale, { status: 'CHECK' }) }]
 }

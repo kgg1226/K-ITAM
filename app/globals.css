@@ -892,7 +892,7 @@ a.today-card:hover { background: var(--hover); }
   font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1;
 }
 .today-card__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.today-card__label { margin: 0; font-size: 14px; font-weight: 600; color: var(--tx); }
+.today-card__label { margin: 0; font-size: 14px; font-weight: 600; color: var(--tx); word-break: keep-all; }
 .today-card__sub { margin: 0; font-size: 12px; color: var(--tx3); }
 .today-card--danger .today-card__num { background: var(--redF); color: var(--red); }
 .today-card--warn .today-card__num { background: var(--amberF); color: var(--amber); }

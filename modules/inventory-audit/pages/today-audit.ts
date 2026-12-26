@@ -8,7 +8,6 @@ import { ko } from '../locales/ko'
 export default async function todayAudit({ ctx, locale }: PanelProps): Promise<TodayItem[]> {
   const n = await countUnconfirmed(ctx)
   return [{
-    keepZero: true,
     label: ko.auditTodayLabel,
     count: n.missing,
     sub: n.nearestGraceDays === null ? ko.auditTodayNoGrace : ko.auditTodayGrace(n.nearestGraceDays),

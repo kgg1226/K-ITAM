@@ -7,7 +7,7 @@ import { ko } from '../locales/ko'
 export default async function todayLoss({ ctx, locale }: PanelProps): Promise<TodayItem[]> {
   const n = await countOpenIncidents(ctx)
   return [{
-    tone: n.open > 0 ? 'danger' : null, keepZero: true,
+    tone: n.open > 0 ? 'danger' : null,
     label: ko.lossTodayLabel, count: n.open, sub: ko.lossTodayNotStarted(n.notStarted), href: `/${locale}/incidents#awaiting`,
   }]
 }

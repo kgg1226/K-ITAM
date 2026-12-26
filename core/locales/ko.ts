@@ -1335,6 +1335,8 @@ export const releaseText = {
   off: '연결 안 됨',
   todayLabel: '보안 업데이트 미적용',
   todaySub: (v: string, days: number) => `v${v} · 공개 뒤 ${days}일`,
+  /** 0건일 때 — 설치 버전(13-377 ③) */
+  todayNone: (v: string) => `현재 v${v}`,
 }
 
 /** 앱 틀 · 공용 조각의 글(리뷰 R-248 — 화면 파일에서 옮김). 바깥 틀 · 탭 · 테마 선택 · 작업 색 범례 */

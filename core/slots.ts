@@ -373,7 +373,7 @@ export type Panel = {
 /** 오늘 할 일 등록이 돌려주는 값 — `core/domain/today.ts` */
 export type TodayLoad = (props: PanelProps) => Promise<readonly TodayItem[]>
 
-/** 오늘 할 일 등록 하나(13-376 ⑦). 로더는 배열을 돌려준다 — 0건이면 빈 배열이거나 `keepZero` 없는 0건 항목 */
+/** 오늘 할 일 등록 하나(13-376 ⑦). 로더는 배열을 돌려준다 — 0건이어도 항목을 돌려주고(13-377), 빈 배열은 권한 없음 · 기능 꺼짐일 때만 */
 export type TodayEntry = {
   zone: TodayZone
   order: number
