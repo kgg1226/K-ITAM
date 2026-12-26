@@ -7242,7 +7242,7 @@ K-ITAM 은 MIT 라이선스로 설치처에 Docker 이미지를 넘기지만, �
 
 ## R-305 · 계약 등록 · 갱신 · 해지 화면 인포그래픽
 
-**상태**: 열림 · **중요도**: 하 · 근거 03-decisions 13-374 ③ · 기준 그림 `docs/design/mockup/infographic-1226/contract.png`(README v1.1 ③) · **순서**: R-304 뒤. 개발 도구: Modern Web Guidance.
+**상태**: 닫힘(2026-12-26, PR #929) · **중요도**: 하 · 근거 03-decisions 13-374 ③ · 기준 그림 `docs/design/mockup/infographic-1226/contract.png`(README v1.1 ③) · **순서**: R-304 뒤. 개발 도구: Modern Web Guidance.
 
 ### 무엇
 
@@ -7254,6 +7254,8 @@ K-ITAM 은 MIT 라이선스로 설치처에 Docker 이미지를 넘기지만, �
 - 막대 달 수 · 금액은 지금 계산(03-flows 12 · 13)을 그대로 쓴다 — 계산을 새로 만들지 않는다.
 - 시험: 단위(열두 달 막대 값 — 해지 달 · 다음 달 0), e2e(갱신 막대 둘 · 해지 막대 · 삭제 경고 문장 남음). 캡처: 밝은 · 어두운, 390px.
 - 업데이트 내역 — 개선: "계약 갱신 · 해지 안내를 기간 막대와 열두 달 막대로 변경했다 → 해지하면 어느 달까지 비용이 잡히는지 바로 확인할 수 있다."
+
+> **리뷰 425 확인(2026-12-26) — PR #929 받아들임.** 해지 창 열두 달 막대(applyTermination 재사용) · 보관 창 한 줄 · 갱신 두 막대(핀 · 채운 칸 태그) · 기간 title · 환율 기준일 태그(읽기 api GET /api/cost/fx, requireManage) 확인, 기준 그림 contract.png 와 캡처 일치, 기준선 64 유지.
 
 ## R-306 · 의견함 상세 상태 단계 줄
 
