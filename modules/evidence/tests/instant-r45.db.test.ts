@@ -137,7 +137,9 @@ describe('K-ITAM 사용자 — 최고 관리자만(13-110)', () => {
     // 최고 관리자가 먼저 — 다른 시험 · 시드가 남긴 계정은 빼고 이 시험의 셋을 본다
     const supersFirst = all.findIndex((r) => r['사용자 종류'] !== '최고 관리자')
     expect(all.slice(supersFirst).every((r) => r['사용자 종류'] === '일반 사용자')).toBe(true)
-    const rows = all.filter((r) => r['로그인 계정'].endsWith('@example.com'))
+    // 이 시험이 만든 계정만(id 가 tag 로 시작) — e2e 가 같은 로컬 DB 에 남긴 @example.com 계정은 빼고 본다(리뷰 R-307)
+    const mine = new Set((await prisma.user.findMany({ where: { id: { startsWith: tag } }, select: { email: true } })).map((u) => u.email))
+    const rows = all.filter((r) => mine.has(r['로그인 계정']))
     expect(rows.map((r) => [r['로그인 계정'], r['직책'], r['사용자 종류'], r['권한 그룹'], r['상태'], r['마지막 로그인']])).toEqual([
       ['root@example.com', '', '최고 관리자', '', '사용 중', ''],
       ['park@example.com', '선임', '일반 사용자', '자산 담당', '사용 중', '2026-11-20 10:00'],
