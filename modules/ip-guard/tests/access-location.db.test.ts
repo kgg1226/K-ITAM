@@ -76,8 +76,11 @@ describe('켜기 — 공지 첨부가 있어야 켠다(13-257 ②)', () => {
   it('끌 때는 사유가 있어야 하고, 끄면 가져오기 · 확인이 멈춘다', async () => {
     await turnOn()
     await expect(disableAccessLocation(sup, '  ')).rejects.toBeInstanceOf(Invalid)
+    expect(await countUnconfirmedAccess(viewer)).toBe(0)
     await disableAccessLocation(sup, '인사팀 정책 종료')
     await expect(getAccessImportPreview(viewer, csv('일시,계정,출발지 IP\n2026-12-01 09:00,a@example.com,198.51.100.1\n'), now)).rejects.toBeInstanceOf(Invalid)
+    // 꺼지면 오늘 할 일 칸이 없다 — 0건(켜짐)과 나눈다(13-377 ② · 리뷰 430)
+    expect(await countUnconfirmedAccess(viewer)).toBeNull()
   })
 })
 

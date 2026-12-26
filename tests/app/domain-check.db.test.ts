@@ -70,6 +70,10 @@ afterAll(async () => {
 })
 
 describe('checkDomains — 매일 확인', () => {
+  it('자동 확인 기록이 있는 자산이 없으면 오늘 할 일 칸이 없다(null) — 0건과 나눈다(13-377 ② · 리뷰 430)', async () => {
+    expect(await countDomainFailed()).toBeNull()
+  })
+
   it('대상 분류가 없으면 아무것도 부르지 않는다', async () => {
     await registerAsset(admin, { name: 'shop.example', classId: null, attrs: {}, ...blank })
     const { net } = fakeNet()
@@ -115,12 +119,12 @@ describe('checkDomains — 매일 확인', () => {
     expect([row.failReason, row.failSince?.toISOString()]).toEqual(['PRIVATE', new Date('2026-12-18T06:30:00+09:00').toISOString()])
     // 둘째 날까지는 태그 없음
     expect((await domainCheckOf(id, c.id, new Date('2026-12-19T12:00:00+09:00')))!.fail).toBeNull()
-    expect((await countDomainFailed(new Date('2026-12-19T12:00:00+09:00'))).count).toBe(0)
+    expect((await countDomainFailed(new Date('2026-12-19T12:00:00+09:00')))!.count).toBe(0)
     // 사흘째
     const third = new Date('2026-12-20T12:00:00+09:00')
     expect((await domainCheckOf(id, c.id, third))!.fail).toMatchObject({ days: 3, warn: false })
     expect(await countDomainFailed(third)).toEqual({ count: 1, warn: false })
-    expect((await countDomainFailed(new Date('2026-12-26T12:00:00+09:00'))).warn).toBe(true)
+    expect((await countDomainFailed(new Date('2026-12-26T12:00:00+09:00')))!.warn).toBe(true)
     // 인증서는 읽지 못해 비어 있고(등록 때 보낸 값은 켜짐이라 받지 않음), 도메인 만료일은 읽혔다
     const a = await prisma.asset.findUniqueOrThrow({ where: { id } })
     expect(a.attrs).not.toHaveProperty('ssl_expires')

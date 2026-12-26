@@ -864,10 +864,10 @@ export async function findRemoteAccessIntegration(): Promise<{ lastImportedAt: s
   return { lastImportedAt: last ? kstToday(last.createdAt) : null }
 }
 
-/** 미확인 수 — 대시보드 오늘 할 일 "해외 접속 n건". 꺼져 있으면 0(03-flows 30 "끄기" — 오늘 할 일이 멈춘다) */
-export async function countUnconfirmedAccess(ctx: Ctx): Promise<number> {
+/** 미확인 수 — 대시보드 오늘 할 일 "해외 접속 n건". 꺼져 있으면 null(03-flows 30 "끄기" — 칸을 그리지 않는다, 13-377 ② · 리뷰 430) */
+export async function countUnconfirmedAccess(ctx: Ctx): Promise<number | null> {
   requireAccess(ctx)
-  if (!(await accessLocationMode()).on) return 0
+  if (!(await accessLocationMode()).on) return null
   return prisma.accessLocation.count({ where: { status: 'UNCONFIRMED' } })
 }
 
