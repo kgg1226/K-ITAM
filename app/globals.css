@@ -862,7 +862,7 @@ main { padding: 28px 32px 48px; min-width: 0; }
 /* 오늘 할 일 — 카드 하나 안에 구역 둘(조치 필요 · 확인 필요)과 맨 아래 외부 연동 오류 한 줄(03-decisions 13-376 · 리뷰 R-308,
    기준 그림 mockup/today-tasks-1226/zones.png). 구역 이름은 왼쪽 12px --tx3, 항목은 한 줄에 넷(1280px), 6개까지 보이고 넘으면 "+n" */
 .today { margin: 0 0 20px; padding: 16px 20px; border: 1px solid var(--bd); border-radius: 12px; background: var(--bg); display: grid; gap: 12px; }
-.today__zone { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 12px; align-items: start; }
+.today__zone { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 12px; align-items: start; }
 .today__name { margin: 0; padding-top: 4px; font-size: 12px; font-weight: 400; color: var(--tx3); }
 .today__cells { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
 .today-card--fail { margin: 0; font-size: 12px; color: var(--tx3); }
