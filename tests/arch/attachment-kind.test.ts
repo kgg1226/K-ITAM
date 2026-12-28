@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { ATTACHMENT_EXTENSIONS } from '@/core/domain/attachment-kind'
+import { readDoc } from './doc-text'
 
 /**
  * 첨부 허용 형식(03-decisions 13-310 · 리뷰 R-262) — 05-operations "첨부 허용 형식" 표가 정본이고 코드는
@@ -9,7 +10,7 @@ import { ATTACHMENT_EXTENSIONS } from '@/core/domain/attachment-kind'
  * **판정하지 못한 입력은 위반이다**(07-pitfalls 56) — 절이나 표 줄을 못 찾으면 빨갛다.
  */
 
-const doc = readFileSync('docs/design/05-operations.md', 'utf8')
+const doc = readDoc('docs/design/05-operations.md')
 
 describe('첨부 허용 형식 — 05-operations 표와 코드가 같다(13-310)', () => {
   it('표의 확장자 칸 = ATTACHMENT_EXTENSIONS', () => {

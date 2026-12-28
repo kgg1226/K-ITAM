@@ -10,6 +10,7 @@ import { common } from '@/core/locales/ko'
 import { ko as classificationKo } from '@/modules/classification/locales/ko'
 import { ko as lifecycleKo } from '@/modules/lifecycle/locales/ko'
 import { ATTR_TYPES } from '@/modules/classification/rules'
+import { readDoc } from './doc-text'
 
 /**
  * 변경 이력의 작업명 · 대상 종류의 말(rulebook 06-glossary "변경 이력의 작업명", step-U U-12g).
@@ -25,7 +26,7 @@ const FLOWS = 'docs/design/03-flows.md'
 
 /** 제목 아래 첫 표의 줄(머리 · 구분선 뺌). 머리가 다르면 던진다 */
 function tableUnder(doc: string, heading: string, header: string[]): string[][] {
-  const lines = readFileSync(join(ROOT, doc), 'utf8').split('\n')
+  const lines = readDoc(doc).split('\n')
   const at = lines.findIndex((l) => l.trim() === heading)
   if (at < 0) throw new Error(`${doc} 에서 "${heading}" 을 찾지 못했다`)
   const rows: string[][] = []
@@ -220,8 +221,8 @@ describe('변경 이력의 작업명 · 대상 종류의 말 — 06-glossary 가
 
   it('대상마다 다른 항목 이름 — 속성 정의의 type 은 타입이고 06-glossary 에 그 줄이 있다(리뷰 R-44)', () => {
     expect(CHANGE_FIELD_WORDS_BY_ENTITY).toEqual({ attr_def: { type: '타입' }, person: { vendor: '소속 업체' } })
-    expect(readFileSync(join(ROOT, GLOSSARY), 'utf8')).toContain('임직원(`person`)의 `vendor` 는 **소속 업체**다')
-    expect(readFileSync(join(ROOT, GLOSSARY), 'utf8')).toContain('속성 정의(`attr_def`)의 `type` 은 **타입**이다')
+    expect(readDoc(GLOSSARY)).toContain('임직원(`person`)의 `vendor` 는 **소속 업체**다')
+    expect(readDoc(GLOSSARY)).toContain('속성 정의(`attr_def`)의 `type` 은 **타입**이다')
   })
 
   it('문자열 칸의 값 — 06-glossary 표 = 변경 이력(core) = 속성 정의 화면 · 자산 이력 출처(모듈 locale)(리뷰 R-44)', () => {

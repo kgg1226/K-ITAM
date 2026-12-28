@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
+import { readDoc } from './doc-text'
 
 /**
  * 설치처 설정값(03-decisions 13-292 · 리뷰 R-246, 05-operations "설치처 설정값").
@@ -100,7 +101,7 @@ const yml = read('deploy/compose.yml')
 const compose = appEnvironment(yml)
 const exampleText = read('deploy/env.example')
 const example = exampleNames(exampleText)
-const table = tableNames(read('docs/design/05-operations.md'))
+const table = tableNames(readDoc('docs/design/05-operations.md'))
 
 describe('설치처 설정값 — 앱 코드 · env.example · compose · 05-operations 표 (13-292 · 리뷰 R-246)', () => {
   it('가드가 빈 것을 보고 있지 않다', () => {
