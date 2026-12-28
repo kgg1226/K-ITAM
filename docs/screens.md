@@ -26,7 +26,7 @@
 | `docs/screens/eol.md` | 보안 지원 종료 `/[locale]/eol` |
 | `docs/screens/loss.md` | 보안 사고 `/[locale]/incidents` · 조치 필요 `/[locale]/violations` · 보안 사고 신고 `/[locale]/incidents/report?asset=<id>` |
 | `docs/screens/inventory-audit.md` | 실사 `/[locale]/audit` |
-| `docs/screens/integrity.md` | CSV 가져오기 `/[locale]/import` · 되돌리기 |
+| `docs/screens/integrity.md` | 가져오기 공통 · CSV 가져오기 `/[locale]/import` · 되돌리기 |
 | `docs/screens/ip-guard.md` | 로그인 이력 `/[locale]/settings/login-log` · IP 제한 설정 `/[locale]/settings/ip` · 접속 위치 |
 | `docs/screens/asset-map.md` | 네트워크 구성도 |
 | `docs/screens/evidence.md` | 내보내기 `/[locale]/exports` |
