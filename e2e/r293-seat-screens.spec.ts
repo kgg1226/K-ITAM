@@ -207,7 +207,7 @@ test('외부 연동 — Google Workspace 줄 · Microsoft 365 연동 안 됨 · 
   }
   // Microsoft 입력 창 — 칸 셋과 변경 사유, 암호는 가린 입력
   await add.click()
-  const dlg = page.getByRole('dialog', { name: 'Microsoft 365 연결 정보 입력' })
+  const dlg = page.getByRole('dialog', { name: 'Microsoft 연결 정보 입력' })
   await expect(dlg.getByLabel('테넌트 ID')).toBeVisible()
   await expect(dlg.getByLabel('클라이언트 ID')).toBeVisible()
   await expect(dlg.getByLabel('클라이언트 암호', { exact: true })).toHaveAttribute('type', 'password')

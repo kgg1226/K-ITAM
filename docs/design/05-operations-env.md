@@ -1,6 +1,6 @@
 # 05 운영 — 환경 변수와 비밀
 
-> v1.1 · 2026-12-29 · 문체 정리(03-decisions 13-384) · `05-operations.md` 에서 분리했다(03-decisions 13-382). 다른 절의 위치는 그 문서의 "문서 구성" 표에 있다.
+> v1.2 · 2026-12-29 · `INTUNE_*` 를 비우면 화면의 Microsoft 연결 값을 쓴다(13-383 ③ · 리뷰 R-316) · v1.1 문체 정리(03-decisions 13-384) · `05-operations.md` 에서 분리했다(03-decisions 13-382). 다른 절의 위치는 그 문서의 "문서 구성" 표에 있다.
 
 ## 환경과 비밀
 
@@ -41,7 +41,7 @@
 | `OIDC_ISSUER` · `OIDC_CLIENT_ID` · `OIDC_CLIENT_SECRET` | 공급자 선택 | 아니오 | — | 하나라도 비면 회사 계정 로그인이 꺼진다(로컬 계정 그대로) | 비밀값만 | 13-282 |
 | `OIDC_PROVIDER_NAME` | 공급자 선택 | 아니오 | 공급자 주소의 호스트 | 접속 보안 상태 줄에 호스트를 보인다 | 아니오 | 13-282 |
 | `ENDPOINT_PROVIDER` | 공급자 선택 | 아니오 | — | PC 보안 상태를 수집하지 않고 그 줄을 그리지 않는다. `intune` · `jamf` | 아니오 | 13-278 |
-| `INTUNE_TENANT_ID` · `INTUNE_CLIENT_ID` · `INTUNE_CLIENT_SECRET` | 공급자 선택 | `intune` 일 때 | — | 수집이 `AUTH` 로 실패하고 경보 | 비밀값만 | 13-278 |
+| `INTUNE_TENANT_ID` · `INTUNE_CLIENT_ID` · `INTUNE_CLIENT_SECRET` | 공급자 선택 | 아니오(`intune` 일 때 셋 다 비우면 관리자 설정 › 외부 연동 "Microsoft" 줄의 값 — 05-operations "Microsoft 연결 하나") | — | 하나라도 있으면 `.env` 가 먼저다. 셋 중 빈 것이 있으면 수집이 `CONFIG` 로, 틀리면 `AUTH` 로 실패하고 경보 | 비밀값만 | 13-278 · 13-383 ③ |
 | `JAMF_URL` · `JAMF_CLIENT_ID` · `JAMF_CLIENT_SECRET` | 공급자 선택 | `jamf` 일 때 | — | 수집이 실패하고 경보. 주소는 `https://` 만 | 비밀값만 | 13-278 |
 | `CLOUD_PROVIDER` | 공급자 선택 | 아니오 | — | 클라우드 목록을 대조하지 않고 메뉴 · 태그 · 원을 그리지 않는다. 지금은 `aws` 만 | 아니오 | 13-280 |
 | `CLOUD_AWS_REGION` | 공급자 선택 | `aws` 일 때 | — | 대조가 실패하고 경보 | 아니오 | 13-280 |
@@ -121,7 +121,7 @@ bash ops/rotate-secret.sh data-key  [수행자]    # DATA_ENCRYPTION_KEY(저장�
 | `AWS_ACCESS_KEY_ID` · `AWS_SECRET_ACCESS_KEY` | AWS 밖 S3 호환 저장소 · 키를 쓰는 route53 설치처만 | AWS 에서는 비어 있다(08-cloud "장기 액세스 키를 만들지 않는다") | 저장소 콘솔에서 새 키 → `.env` → backup · acme 다시 만듦 → 예전 키 폐기 |
 | `KOREAEXIM_API_KEY` | 환율 수집 | 넣은 뒤부터 대상(2026-12-17 지금은 넣지 않음) | 발급처에서 재발급 → `.env` → app 다시 만듦 |
 | `OIDC_CLIENT_SECRET` | 회사 계정 로그인(13-282, 켠 설치처만) | 예전 값은 회사 계정 관리 화면에서 폐기하기 전까지 유효하다. 틀리면 회사 계정 로그인이 모두 실패한다(비상용 최고 관리자는 비밀번호로 로그인한다) | 회사 계정 관리 화면의 앱 등록에서 새 비밀값 → `.env` → app 다시 만듦 → 회사 계정으로 한 번 로그인해 확인 → 예전 값 폐기 |
-| `INTUNE_CLIENT_SECRET` · `JAMF_CLIENT_SECRET` | PC 보안 상태 수집(13-278, 설치처가 쓰는 공급자 하나) | 예전 값은 관리 프로그램에서 폐기하기 전까지 유효하다. 틀리면 다음 수집이 `AUTH` 로 실패하고 경보 | 관리 프로그램에서 새 비밀값(읽기 전용 권한 그대로) → `.env` → app 다시 만듦 → 다음 날 외부 연동 줄 확인 → 예전 값 폐기 |
+| `INTUNE_CLIENT_SECRET` · `JAMF_CLIENT_SECRET` | PC 보안 상태 수집(13-278, 설치처가 쓰는 공급자 하나) | 예전 값은 관리 프로그램에서 폐기하기 전까지 유효하다. 틀리면 다음 수집이 `AUTH` 로 실패하고 경보 | 관리 프로그램에서 새 비밀값(읽기 전용 권한 그대로) → `.env` → app 다시 만듦 → 다음 날 외부 연동 줄 확인 → 예전 값 폐기. Intune 을 화면의 Microsoft 연결로 쓰는 설치처는 `.env` 가 아니라 외부 연동 "Microsoft" 줄 [연결 정보 변경](13-383 ③) |
 | `XAPI_LRS_SECRET` · `DOCUSIGN_PRIVATE_KEY` | 보안 교육 이수 · 서약 자동 수집(13-290) | 예전 값은 LRS · Docusign 에서 폐기하기 전까지 유효하다. 틀리면 다음 수집이 `AUTH` 로 실패하고 경보 | LRS 에서 새 자격 · Docusign 앱에 새 RSA 키 쌍(동의는 그대로) → `.env` → app 다시 만듦 → 다음 날 외부 연동 줄 확인 → 예전 값 폐기 |
 | `SEED_ADMIN_PASSWORD` | 처음 설치 때 한 번 | 첫 로그인 때 변경이 강제되므로 교체 대상이 아니다 | — |
 

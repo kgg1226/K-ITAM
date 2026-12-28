@@ -52,7 +52,7 @@ export async function removeWorkspaceConn(tx: Tx, provider: SeatProvider): Promi
   return before
 }
 
-/** 암호화 키 교체 뒤 다시 잠글 줄 — `npm run secret:reseal` 만 쓴다 */
+/** 암호화 키 교체 뒤 다시 잠글 줄 — `npm run secret:reseal` 만 쓴다. 다시 잠그기(`resealWorkspaceConn`)는 Intune 다른 앱 등록 저장 · 삭제도 쓴다(리뷰 R-316) */
 export function listSealedWorkspaceConns(): Promise<{ provider: SeatProvider; sealed: string }[]> {
   return prisma.seatSyncConnection.findMany({ select: { provider: true, sealed: true } })
 }

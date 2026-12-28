@@ -5,4 +5,4 @@
 
 export { TrainingSyncLines } from './pages/sync-lines'
 // 임직원 자동 반영(03-flows 14-3 · 리뷰 R-300) — 업무 도구 줄 아래 "임직원 수집" 한 줄 · "대상 아님 n개" 창
-export { PeopleSyncLine } from './pages/people-sync-line'
+export { PeopleSyncLine, PeopleSyncBranch, peopleStatusOf } from './pages/people-sync-line'

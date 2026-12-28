@@ -1,3 +1,4 @@
+import type { IntegrationStatus } from '@/core/domain/integration'
 // 화면과 주고받을 값의 모양. 서버는 여기 적힌 필드만 보낸다 — 절대 규칙 2.
 // 정보 공개 범위(07-permissions, 단계 U-4)로 숨긴 칸은 undefined 로 뺀다 — 없는 것 · 0 과 숨긴 것을 가른다.
 // 열쇠는 이 모듈의 visibility.ts 에 있다.
@@ -510,6 +511,8 @@ export type SeatConnectionDto = {
   failDays: number
   /** 암호화 키가 있어 저장할 수 있는가 */
   canSeal: boolean
+  /** "Microsoft" 줄의 갈래 "등록되지 않은 앱"(리뷰 R-316) — Microsoft 이고 기능이 켜졌을 때만 */
+  unlisted: IntegrationStatus | null
 }
 
 /** 확인 필요의 업무 도구 줄 · "연결 안 된 라이선스 n개" */

@@ -34,3 +34,5 @@ export { ReleaseButton } from './pages/release-button'
 export { SOFTWARE_REVIEW_WORDS } from './pages/software-review'
 // 일반 설정 › 외부 연동 카드의 업무 도구 줄 "Google Workspace" · "Microsoft 365"(13-349 ③ · 리뷰 R-293) — 설정 화면(core)이 카드 끝에 끼운다
 export { SeatSyncLines } from './pages/seat-sync-lines'
+// 같은 카드의 "Microsoft" 줄 하나(13-383 ③ · 리뷰 R-316) — Intune · Microsoft 365 가 같은 연결 정보, 아래 갈래 넷
+export { MicrosoftLine } from './pages/microsoft-line'

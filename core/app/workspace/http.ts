@@ -29,7 +29,13 @@ export const msTokenUrl = (tenant: string): string => `https://login.microsofton
 
 /** 연결 정보 — 암호화해 저장하는 평문의 꼴 */
 export type GoogleConn = { provider: 'GOOGLE'; clientEmail: string; privateKey: string; privateKeyId: string; adminEmail: string; customerId: string }
-export type MicrosoftConn = { provider: 'MICROSOFT'; tenantId: string; clientId: string; clientSecret: string }
+/** Microsoft 앱 자격 세 값 — Intune 다른 앱 등록(13-383 ③ · 리뷰 R-316)도 같은 꼴 */
+export type MsAppCreds = { tenantId: string; clientId: string; clientSecret: string }
+/**
+ * Microsoft 연결 하나(13-383 ③) — 시트 · 임직원 · 등록되지 않은 앱 · Intune(PC 관리)이 함께 쓴다. `intune` 은 Intune 을 다른 앱 등록으로
+ * 쓰는 설치처만(⋯ [Intune 다른 앱 등록]) — 없으면 Intune 도 이 세 값을 쓴다. 같은 암호문 안에 둔다(02-data-model `seat_sync_connection`)
+ */
+export type MicrosoftConn = { provider: 'MICROSOFT'; intune?: MsAppCreds } & MsAppCreds
 export type SeatConn = GoogleConn | MicrosoftConn
 
 /**

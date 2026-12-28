@@ -1,6 +1,6 @@
 # 05 운영 — 외부 연동
 
-> v1.1 · 2026-12-29 · 문체 정리(03-decisions 13-384) · `05-operations.md` 에서 분리했다(03-decisions 13-382). 다른 절의 위치는 그 문서의 "문서 구성" 표에 있다.
+> v1.2 · 2026-12-29 · Microsoft 연결 하나(03-decisions 13-383 ③ · 리뷰 R-316) · v1.1 문체 정리(03-decisions 13-384) · `05-operations.md` 에서 분리했다(03-decisions 13-382). 다른 절의 위치는 그 문서의 "문서 구성" 표에 있다.
 
 ## 외부 연동
 
@@ -42,10 +42,26 @@ SSO 만 접속 자체를 차단한다. 그래서 로컬 최고 관리자 계정�
 | 공급자 | 공급자 측 작업 | 입력값 |
 |---|---|---|
 | Google Workspace | ① Google Cloud 프로젝트에서 Enterprise License Manager API 사용 설정 ② 서비스 계정을 만들고 JSON 키를 받음 ③ 관리 콘솔 › 보안 › API 제어 › 도메인 전체 위임에 그 서비스 계정의 클라이언트 ID 와 범위 `https://www.googleapis.com/auth/apps.licensing` 하나만 추가 ④ 대리할 관리자 — "라이선스 관리" 권한이 있는 위임 관리자 계정(최고 관리자 계정을 쓰지 않는다) | 서비스 계정 키 JSON · 대리 관리자 이메일 · 고객 ID(관리 콘솔 › 계정 › 계정 설정의 `C…`) |
-| Microsoft 365 | Entra ID › 앱 등록 → API 권한 › Microsoft Graph **응용 프로그램** 권한 `User.Read.All` · `LicenseAssignment.Read.All` 두 개만 추가하고 관리자 동의 → 인증서 및 암호 › 새 클라이언트 암호 | 테넌트 ID · 응용 프로그램(클라이언트) ID · 클라이언트 암호 |
+| Microsoft 365 | Entra ID › 앱 등록 하나 → API 권한 › Microsoft Graph **응용 프로그램** 권한(아래 "Microsoft 연결 하나" 표에서 쓰는 기능의 것만) 추가하고 관리자 동의 → 인증서 및 암호 › 새 클라이언트 암호 | 테넌트 ID · 응용 프로그램(클라이언트) ID · 클라이언트 암호 |
 
 - **Google 은 읽기 전용 범위가 없다.** `apps.licensing` 범위는 라이선스 조회와 변경을 함께 포함한다. K-ITAM 은 조회만 호출하고(구조 테스트 `tests/arch/seat-sync-readonly.test.ts`), 대리 관리자는 라이선스 관리 권한만 있는 위임 관리자로 둔다. 그 권한을 조회만으로 더 좁힐 수 있는지는 **[불확실]** — Google 관리자 권한 정의 페이지를 이 환경에서 읽지 못했다(robots 차단). 확인할 수 있는 근거는 개발자 안내의 "delegated administrators with the License Management privilege" 문장까지다.
 - **원장 → 공급자로는 쓰지 않는다.** 원장에서 해제해도 공급자 배정이 남아 있으면 다음 수집이 다시 할당한다. 퇴사자 정리는 공급자에서 먼저 해제한다 — 다음 날 원장도 해제된다(자동으로 등록된 할당).
 - **처음 켠 날** — 플랜 수정의 "연동 라이선스" 칸에서 공급자 라이선스와 원장 플랜을 연결해야 반영된다. 연결하지 않은 라이선스는 계정 관리 "확인 필요" 에 "연결 안 된 라이선스 n개" 로 보인다. 첫 수집 뒤 확인 필요에 "사람 없음"(별칭 · 공용 메일함) · "연동에 없음"(원장에만 있는 할당)이 몰릴 수 있다 — 한 번 정리하면 다음부터는 입 · 퇴사 차이만 남는다.
 - **등록되지 않은 업무 도구 찾기**(2026-12-26, 03-flows 47 · 03-decisions 13-359 · 리뷰 R-301) — Microsoft 365 만. 같은 앱 등록에 Microsoft Graph **응용 프로그램** 권한 `Directory.Read.All`(위임 권한 부여 목록 `oauth2PermissionGrants`) · `Application.Read.All`(앱 이름 · 소유 조직)을 추가하고 관리자 동의를 한 번 더 한다(둘 다 읽기 전용). 그다음 관리자 설정 › 기능에서 "등록되지 않은 업무 도구 찾기" 를 켠다 — "업무 도구 시트 자동 반영" 이 켜져 있어야 켤 수 있다. 다음 날 05:55 부터 소프트웨어 목록 위 "등록되지 않은 앱 n" 구획에 보인다. Microsoft 자체 앱과 설치처 자기 테넌트의 앱은 자동으로 제외된다. 회사 계정 없이 별도 아이디로 가입한 서비스는 찾지 못한다. 권한 동의를 하지 않으면 실행 기록에 `AUTH` 가 남고 목록은 변경되지 않는다.
 - 키 교체: 공급자 쪽에서 새 키 · 암호를 만든 뒤 [연결 정보 변경](변경 사유 필수) → 이전 키를 공급자 쪽에서 삭제한다. `DATA_ENCRYPTION_KEY` 를 변경하면 `rotate-secret.sh data-key` 가 이 표의 암호문도 다시 잠근다.
+
+### Microsoft 연결 하나 (2026-12-29, 03-decisions 13-383 ③ · 리뷰 R-316)
+
+Intune(PC 보안 상태 수집)과 Microsoft 365(시트 · 임직원 · 등록되지 않은 앱)는 같은 Microsoft Graph 를 같은 방식(client credentials, 범위 `https://graph.microsoft.com/.default`)으로 호출한다. `/.default` 토큰에는 그 앱 등록에 관리자 동의로 준 응용 권한이 모두 담기므로 앱 등록 하나에 아래 권한을 함께 주면 값 세 개(테넌트 ID · 클라이언트 ID · 클라이언트 암호)를 관리자 설정 › 외부 연동의 "Microsoft" 줄 ⋯ [연결 정보 입력]에서 한 번만 넣는다. 근거: Microsoft identity platform "Scopes and permissions — the /.default scope" · "Acquire tokens for a daemon app". 실제 테넌트로는 테스트하지 않았다 [불확실 — 테넌트 실측 없음].
+
+| 쓰는 기능 | 켜는 곳 | Microsoft Graph 응용 권한(모두 읽기 전용) |
+|---|---|---|
+| PC 관리(Intune) | `.env` `ENDPOINT_PROVIDER=intune` | `DeviceManagementManagedDevices.Read.All` |
+| 시트 | 관리자 설정 › 기능 "업무 도구 시트 자동 반영" | `User.Read.All` · `LicenseAssignment.Read.All` |
+| 임직원 | 기능 "임직원 자동 반영" | `User.Read.All`(시트와 같음) |
+| 등록되지 않은 앱 | 기능 "등록되지 않은 업무 도구 찾기" | `Directory.Read.All` · `Application.Read.All` |
+
+- **Intune 자격을 읽는 순서**(`ENDPOINT_PROVIDER=intune` 일 때) — ① `.env` 의 `INTUNE_TENANT_ID` · `INTUNE_CLIENT_ID` · `INTUNE_CLIENT_SECRET` 중 하나라도 있으면 `.env` 값(셋 중 빈 것이 있으면 수집이 `CONFIG` 로 실패한다 — 메신저 주소와 같은 규칙, 이미 `.env` 로 쓰던 설치처는 그대로 수집된다) ② 없으면 Microsoft 줄 ⋯ [Intune 다른 앱 등록]에 넣은 값 ③ 없으면 Microsoft 줄의 연결 정보 ④ 모두 없으면 `CONFIG`.
+- **Intune 을 다른 앱 등록으로 쓰는 설치처** — Microsoft 줄 ⋯ [Intune 다른 앱 등록]에서 Intune 앱 등록의 값 세 개만 따로 넣는다(기본은 같은 등록). 같은 암호문 안에 함께 저장하고(02-data-model `seat_sync_connection`), [저장]은 `deviceManagement/managedDevices` 를 한 번 읽어 본 뒤에만 저장한다. Microsoft 연결 정보를 삭제하면 이 값도 함께 삭제된다.
+- **저장 전 확인** — [연결 정보 입력 · 변경]은 시트 확인(`/users` · `/subscribedSkus`)과 함께, Intune 이 이 값을 쓰는 설치처(① · ② 가 없음)면 `deviceManagement/managedDevices` 를 한 번 읽어 보고, 권한이 없으면 저장한 뒤 "권한 일부 없음" 에 `DeviceManagementManagedDevices.Read.All` 을 보인다.
+- **키 교체** — 같은 앱 등록이면 Microsoft 줄 [연결 정보 변경] 한 번으로 네 기능이 함께 바뀐다. `.env` 의 `INTUNE_*` 를 비우면 다음 수집부터 화면 값을 쓴다(app 다시 만듦).

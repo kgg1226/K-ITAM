@@ -27,6 +27,8 @@ import {
   fetchSeats, overPlans, parseSeatConn, realSeatFetch, reconcileSeats, seatEmailOf, seatHintOf, seatReasonOf, verifySeatConn,
   type SeatFailReason, type SeatFetch, type SeatProvider, type SeatSnapshot,
 } from './seat-sync'
+import { endpointProvider, intuneEnvSet, probeIntune, INTUNE_PERMISSION } from '@/core/app/endpoint'
+import type { MicrosoftConn } from '@/core/app/workspace/http'
 import { autoLinkOf, fetchUnlistedApps, similarSoftware, softwareIndex, type FoundApp } from './unlisted-apps'
 import { notify, resolveNotices } from '@/core/app/notify'
 import {
@@ -3071,7 +3073,10 @@ export async function listSeatConnections(ctx: Ctx, now = new Date()): Promise<S
     })),
   ])
   const byRun = new Map(runs)
-  const name = await actorNameLabeler(conns.map((c) => c.savedBy))
+  const [name, unlisted] = await Promise.all([
+    actorNameLabeler(conns.map((c) => c.savedBy)),
+    isFeatureOn(ctx.features, UNLISTED_FEATURE) ? unlistedRunStatus(now) : Promise.resolve(null),
+  ])
   return SEAT_PROVIDERS.map((provider) => {
     const c = conns.find((x) => x.provider === provider)
     const { last, lastOk } = byRun.get(provider)!
@@ -3083,8 +3088,28 @@ export async function listSeatConnections(ctx: Ctx, now = new Date()): Promise<S
       lastOk: lastOk ? { at: (lastOk.finishedAt ?? lastOk.startedAt).toISOString(), assigned: lastOk.assigned, released: lastOk.released } : null,
       failDays: failSince ? Math.max(1, Math.floor((now.getTime() - failSince.getTime()) / 86_400_000)) : 0,
       canSeal: canSeal(),
+      unlisted: provider === 'MICROSOFT' ? unlisted : null,
     }
   })
+}
+
+/**
+ * "Microsoft" 줄의 갈래 "등록되지 않은 앱"(screens 외부 연동 · 13-383 ③ · 리뷰 R-316) — 작업 `unlisted-apps` 의 실행 기록에서.
+ * 실패 날수는 시트 줄과 같이 첫 실패부터(실패한 날은 1 부터)
+ */
+async function unlistedRunStatus(now: Date): Promise<IntegrationStatus> {
+  const key = 'unlisted'
+  const [last, lastOk] = await Promise.all([
+    prisma.unlistedAppRun.findFirst({ where: { provider: 'MICROSOFT' }, orderBy: { at: 'desc' }, select: { ok: true, at: true } }),
+    prisma.unlistedAppRun.findFirst({ where: { provider: 'MICROSOFT', ok: true }, orderBy: { at: 'desc' }, select: { at: true } }),
+  ])
+  if (!last) return { key, state: 'NO_HISTORY', lastOkAt: null, failDays: 0 }
+  if (last.ok) return { key, state: 'CONNECTED', lastOkAt: last.at.toISOString(), failDays: 0 }
+  const firstFail = await prisma.unlistedAppRun.findFirst({
+    where: { provider: 'MICROSOFT', ok: false, ...(lastOk ? { at: { gt: lastOk.at } } : {}) }, orderBy: { at: 'asc' }, select: { at: true },
+  })
+  const since = firstFail?.at ?? last.at
+  return { key, state: 'FAILING', lastOkAt: lastOk?.at.toISOString() ?? null, failDays: Math.max(1, Math.floor((now.getTime() - since.getTime()) / 86_400_000)) }
 }
 
 /** 넣기 · 바꾸기 — [저장]이 먼저 한 번 불러 본다(03-flows 41 "저장 전 확인"). 모두 실패면 저장하지 않는다 */
@@ -3101,8 +3126,16 @@ export async function upsertSeatConnection(
   if (!parsed.ok) throw new Invalid(ko.seatConnBadField(parsed.field))
   const r = await verifySeatConn(f, parsed.conn, now)
   if (!r.ok) throw new Invalid('연결을 확인하지 못했습니다. 연결 정보와 권한을 확인하십시오.')
-  const sealed = sealSecret(JSON.stringify(parsed.conn))
-  const hint = seatHintOf(parsed.conn)
+  let conn = parsed.conn
+  if (conn.provider === 'MICROSOFT') {
+    // Intune 다른 앱 등록은 그대로 둔다(13-383 ③ — 같은 암호문). 없고 Intune 이 이 값을 쓰면(.env 비었음) managedDevices 도 읽어 본다
+    const prev = await seatConnOf('MICROSOFT')
+    const intune = prev?.provider === 'MICROSOFT' ? prev.intune : undefined
+    if (intune) conn = { ...conn, intune }
+    else if (endpointProvider() === 'INTUNE' && !intuneEnvSet() && (await probeIntune(f, conn)) === 'denied') r.missing.push(INTUNE_PERMISSION)
+  }
+  const sealed = sealSecret(JSON.stringify(conn))
+  const hint = seatHintOf(conn)
 
   await prisma.$transaction(async (tx) => {
     const before = await saveWorkspaceConn(tx, { provider, sealed, hint, savedAt: now, savedBy: ctx.userId, missing: r.missing })
@@ -3129,6 +3162,68 @@ export async function deleteSeatConnection(ctx: Ctx, input: { provider: unknown;
     await writeChangeLog(tx, ctx, {
       entity: 'app_setting', entityId: `seatSync.${provider}`, type: 'SETTING_UPDATE', label: `${SEAT_LABEL[provider]} 연결 정보`, action: 'DELETE',
       before: { key: seatMasked(before.hint) }, after: { key: null, reason },
+    })
+  })
+}
+
+/** Intune 다른 앱 등록을 넣을 수 있는가 — Intune 을 쓰고 `.env` 가 비었을 때만(13-383 ③). 아니면 없는 것과 같다 */
+function requireIntuneSeparate(ctx: Ctx) {
+  requireSeatAdmin(ctx)
+  if (endpointProvider() !== 'INTUNE' || intuneEnvSet()) throw new NotFound()
+}
+
+const INTUNE_LABEL = 'Intune 다른 앱 등록'
+const INTUNE_ENTITY = 'seatSync.MICROSOFT.intune'
+
+/**
+ * ⋯ [Intune 다른 앱 등록](screens 외부 연동 "Microsoft" 줄 · 13-383 ③ · 리뷰 R-316) — Intune 을 다른 앱 등록으로 쓰는 설치처가
+ * 그 값 세 개만 넣는다. Microsoft 연결 정보가 먼저 있어야 한다. [저장]은 managedDevices 를 한 번 읽어 본 뒤에만(실패면 저장 안 함)
+ */
+export async function upsertIntuneConnection(
+  ctx: Ctx, input: { values: Record<string, unknown>; reason: unknown }, f: SeatFetch = realSeatFetch,
+): Promise<{ hint: string }> {
+  requireIntuneSeparate(ctx)
+  if (!canSeal()) throw new Invalid('암호화 키(DATA_ENCRYPTION_KEY)가 없어 연결 정보를 저장할 수 없습니다.')
+  const reason = seatReasonText(input.reason)
+  const parsed = parseSeatConn('MICROSOFT', input.values ?? {})
+  if (!parsed.ok || parsed.conn.provider !== 'MICROSOFT') throw new Invalid(ko.seatConnBadField(parsed.ok ? 'tenantId' : parsed.field))
+  const base = await seatConnOf('MICROSOFT')
+  if (base?.provider !== 'MICROSOFT') throw new NotFound()
+  const { tenantId, clientId, clientSecret } = parsed.conn
+  const probe = await probeIntune(f, { tenantId, clientId, clientSecret })
+  if (probe !== 'ok') {
+    throw new Invalid(probe === 'denied'
+      ? `연결을 확인하지 못했습니다. 그 앱 등록에 ${INTUNE_PERMISSION} 권한과 관리자 동의를 확인하십시오.`
+      : '연결을 확인하지 못했습니다. 연결 정보와 권한을 확인하십시오.')
+  }
+  const before = base.intune ?? null
+  const conn: MicrosoftConn = { ...base, intune: { tenantId, clientId, clientSecret } }
+  const hint = clientId.slice(-4)
+  await prisma.$transaction(async (tx) => {
+    // Microsoft 연결 정보의 끝 4자리 · 저장 시각은 그대로 — 암호문만 바꾼다(바뀐 것은 Intune 값뿐)
+    await resealWorkspaceConn(tx, 'MICROSOFT', sealSecret(JSON.stringify(conn)))
+    await writeChangeLog(tx, ctx, {
+      entity: 'app_setting', entityId: INTUNE_ENTITY, type: 'SETTING_UPDATE', label: INTUNE_LABEL,
+      action: before ? 'UPDATE' : 'CREATE',
+      before: before ? { key: seatMasked(before.clientId.slice(-4)) } : null,
+      after: { key: seatMasked(hint), reason },
+    })
+  })
+  return { hint: seatMasked(hint) }
+}
+
+/** ⋯ [Intune 다른 앱 등록 삭제] — 다음 수집부터 Intune 도 Microsoft 연결 정보를 쓴다 */
+export async function deleteIntuneConnection(ctx: Ctx, input: { reason: unknown }): Promise<void> {
+  requireIntuneSeparate(ctx)
+  const reason = seatReasonText(input.reason)
+  const base = await seatConnOf('MICROSOFT')
+  if (base?.provider !== 'MICROSOFT' || !base.intune) throw new NotFound()
+  const { intune, ...rest } = base
+  await prisma.$transaction(async (tx) => {
+    await resealWorkspaceConn(tx, 'MICROSOFT', sealSecret(JSON.stringify(rest)))
+    await writeChangeLog(tx, ctx, {
+      entity: 'app_setting', entityId: INTUNE_ENTITY, type: 'SETTING_UPDATE', label: INTUNE_LABEL, action: 'DELETE',
+      before: { key: seatMasked(intune.clientId.slice(-4)) }, after: { key: null, reason },
     })
   })
 }

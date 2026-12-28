@@ -347,6 +347,18 @@ export const ko = {
   seatConnOk: '연결 확인됨',
   seatConnPartial: (perms: string) => `저장함 · 빠진 권한: ${perms}`,
   seatConnUnknown: '저장하지 못했습니다. 잠시 뒤 다시 시도하십시오.',
+  /** "Microsoft" 줄 하나(13-383 ③ · 리뷰 R-316, 결정 보드 Q98 1안) */
+  msLabel: 'Microsoft',
+  msProducts: 'Intune · Microsoft 365',
+  msBranch: { pc: 'PC 관리', seat: '시트', unlisted: '등록되지 않은 앱' },
+  msLast: (at: string) => `마지막 수집 ${at}`,
+  msSeatLast: (at: string, assigned: number, released: number) => `마지막 수집 ${at} · 할당 ${assigned} · 해제 ${released}`,
+  msSeparateTag: (hint: string) => `다른 앱 등록 ${hint}`,
+  intuneAdd: 'Intune 다른 앱 등록',
+  intuneChange: 'Intune 다른 앱 등록 변경',
+  intuneDelete: 'Intune 다른 앱 등록 삭제',
+  intuneAddTitle: 'Intune 다른 앱 등록 입력',
+  intuneDeleteLine: '다음 수집부터 Microsoft 연결 정보를 사용',
   seatReasonLabel: '변경 사유',
   seatReasonMissing: '변경 사유를 적으십시오.',
   /** 원장에 없는 앱(03-flows 47 · screens "원장에 없는 앱" · 리뷰 R-301) */

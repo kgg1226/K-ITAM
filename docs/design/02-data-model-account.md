@@ -1,6 +1,6 @@
 # 02 데이터 모델 — 소프트웨어와 계정
 
-> v1.1 · 2026-12-29 · 문체 정리(03-decisions 13-384) · `02-data-model.md` 에서 분리했다(03-decisions 13-382). 다른 절의 위치는 그 문서의 "문서 구성" 표에 있다.
+> v1.2 · 2026-12-29 · `seat_sync_connection` 암호문에 Intune 다른 앱 등록 값(리뷰 R-316) · v1.1 문체 정리(03-decisions 13-384) · `02-data-model.md` 에서 분리했다(03-decisions 13-382). 다른 절의 위치는 그 문서의 "문서 구성" 표에 있다.
 
 ### software — 소프트웨어
 
@@ -92,7 +92,7 @@ DB 가 차단하는 것 넷. 전부 service 규율에 의존하면 한 곳만 �
 | 컬럼 | 비고 |
 |---|---|
 | provider | 기본키. `GOOGLE` · `MICROSOFT` |
-| sealed | 연결 정보(Google 서비스 계정 키 · 대리 관리자 · 고객 ID, Microsoft 테넌트 · 클라이언트 ID · 클라이언트 암호)의 AES-256-GCM 암호문(`core/infra/secret-box`). 평문은 어느 컬럼에도 없다 |
+| sealed | 연결 정보(Google 서비스 계정 키 · 대리 관리자 · 고객 ID, Microsoft 테넌트 · 클라이언트 ID · 클라이언트 암호, Intune 을 다른 앱 등록으로 쓰면 그 세 값도 — 2026-12-29 13-383 ③ · 리뷰 R-316)의 AES-256-GCM 암호문(`core/infra/secret-box`). 평문은 어느 컬럼에도 없다 |
 | hint | 끝 4자리 — Google 키 ID · Microsoft 클라이언트 ID. 화면 · 변경 이력에 보이는 것은 이것뿐 |
 | savedAt · savedBy? | 저장 시각 · 저장한 계정 id |
 | missing | 저장 때 확인에서 권한이 없던 이름(예 `LicenseAssignment.Read.All`) |
