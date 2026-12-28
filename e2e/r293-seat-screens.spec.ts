@@ -2,7 +2,7 @@
 // - 꺼짐: 플랜 수정 "연동 라이선스" 칸 · 외부 연동 업무 도구 줄 · "자동" 태그가 없다
 // - 켜짐: 연동 라이선스 선택(다른 플랜에 연결된 것은 비활성) · 할당 줄 "자동" 태그 title · 확인 필요 "연동에 없음" · "사람 없음" 줄에서 연결 뒤
 //   같은 이메일을 다시 묻지 않음 · "연결 안 된 라이선스 n개" · 외부 연동 "Google Workspace" 줄 · 변경 이력 "자동 수집 · 할당 n · 해제 m" 접힌 줄
-// 바깥 서비스는 부르지 않는다 — 연결 정보 · 수집 실행 · SKU · 확인 필요 줄 · 자동 할당 · 자동 수집 이력은 이 시험이 DB 에 직접 넣는다.
+// 바깥 서비스는 부르지 않는다 — 연결 정보 · 수집 실행 · SKU · 확인 필요 줄 · 자동 할당 · 자동 수집 이력은 이 테스트가 DB 에 직접 넣는다.
 // 연결 정보의 `sealed` 는 화면이 열지 않는 자리라 지어낸 글자를 넣는다. 끝에 자기 줄만 지운다(변경 이력은 지울 수 없는 표라 남는다).
 // 이메일은 example.com, 이름은 지어낸 값.
 import { expect, test, type Page } from '@playwright/test'
@@ -28,7 +28,7 @@ async function both(page: Page, name: string) {
   await page.evaluate(() => { document.documentElement.dataset.theme = 'light' })
 }
 async function feature(page: Page, on: boolean) {
-  const r = await page.request.put('/api/settings/features', { data: { id: 'seat-sync', on, reason: '시험 — 업무 도구 시트 자동 반영' } })
+  const r = await page.request.put('/api/settings/features', { data: { id: 'seat-sync', on, reason: '테스트 — 업무 도구 시트 자동 반영' } })
   expect(r.status()).toBe(200)
 }
 async function person(page: Page, name: string, email: string): Promise<string> {

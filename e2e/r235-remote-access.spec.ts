@@ -5,7 +5,7 @@ import { overflowsX, uniqueTag, watchErrors } from './helpers'
 /**
  * 리뷰 R-235 — 접속 위치의 원본을 "원격 접속 기록"(VPN · 보안 접속 서비스)으로 일반화(03-decisions 13-281, 03-flows 30 "원본" · "가져오기").
  * ⋯ 메뉴 "원격 접속 기록 가져오기" · 예시 CSV 다운로드 · 첫 단계 출처 칸(다음부터 지난 값) · 기록 탭 "출처" 열(글자만) ·
- * 일반 설정 › 외부 연동 "원격 접속 기록" 줄. 접속 위치 기록이 켜져 있어야 하므로 r195 뒤 같은 **빈 시험 DB** 에서만 돈다(`E2E_EMPTY_DB=1`).
+ * 일반 설정 › 외부 연동 "원격 접속 기록" 줄. 접속 위치 기록이 켜져 있어야 하므로 r195 뒤 같은 **빈 테스트 DB** 에서만 돈다(`E2E_EMPTY_DB=1`).
  * 이름은 지어낸 것, 메일은 example.com, IP 는 문서용 대역. 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r235/).
  */
 const shot = async (page: Page, name: string, fullPage = true) => {
@@ -18,7 +18,7 @@ function kstAgo(days: number, minute: number): string {
 }
 
 test('원격 접속 기록 — 출처 칸 · 예시 CSV · 출처 열 · 외부 연동 줄 (R-235)', async ({ page }) => {
-  test.skip(process.env.E2E_EMPTY_DB !== '1', '빈 시험 DB 에서만 — E2E_EMPTY_DB=1(r195 가 접속 위치 기록을 켠 뒤)')
+  test.skip(process.env.E2E_EMPTY_DB !== '1', '빈 테스트 DB 에서만 — E2E_EMPTY_DB=1(r195 가 접속 위치 기록을 켠 뒤)')
   const errors = watchErrors(page)
   const probe = await page.request.get('/ko/settings/access-location/import')
   test.skip(probe.status() === 404, '접속 위치 기록이 꺼져 있다 — r195 를 먼저 돌린다')

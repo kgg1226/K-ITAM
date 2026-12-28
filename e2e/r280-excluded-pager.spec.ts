@@ -7,7 +7,7 @@ import { overflowsX, uniqueTag, watchErrors } from './helpers'
  * 리뷰 R-280 ③ — 재무 개요 하드웨어 "계산 제외 n대" 펼침 목록 쪽 나눔(03-decisions 13-363).
  * - 처음에는 숫자만(목록 줄 없음). 누르면 주소에 `excluded=1` · 한 쪽 50건 · 아래 쪽 표시 "n건 중 1–50"
  * - 다음 쪽은 `page=2`, 뒤로 가기로 돌아오면 같은 쪽이 펼쳐진 채
- * 순서(빠진 항목이 적은 순)와 쪽 셈은 단위 시험 `modules/cost/tests/excluded-page.test.ts` 가 본다.
+ * 순서(빠진 항목이 적은 순)와 쪽 셈은 단위 테스트 `modules/cost/tests/excluded-page.test.ts` 가 본다.
  * 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r280/).
  */
 test.describe.configure({ mode: 'serial' })
@@ -19,12 +19,12 @@ const classIds: string[] = []
 
 test.beforeAll(async () => {
   prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }) })
-  const top = await prisma.classification.create({ data: { level: 1, name: `쪽시험${tag}`, code: `T${tag}` } })
+  const top = await prisma.classification.create({ data: { level: 1, name: `쪽테스트${tag}`, code: `T${tag}` } })
   const leaf = await prisma.classification.create({ data: { level: 2, parentId: top.id, name: '노트북', code: `T${tag}N`, usefulLifeYears: 4 } })
   classIds.push(leaf.id, top.id)
   // 구매 정보가 없는 자산 60대 — 모두 계산 제외
   await prisma.asset.createMany({
-    data: Array.from({ length: 60 }, (_, i) => ({ assetNo: `R280-${tag}-${String(i).padStart(2, '0')}`, name: `제외 시험 ${String(i).padStart(2, '0')}`, classId: leaf.id })),
+    data: Array.from({ length: 60 }, (_, i) => ({ assetNo: `R280-${tag}-${String(i).padStart(2, '0')}`, name: `제외 테스트 ${String(i).padStart(2, '0')}`, classId: leaf.id })),
   })
 })
 

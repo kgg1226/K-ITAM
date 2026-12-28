@@ -214,7 +214,7 @@ describe('다음 기간부터(03-flows 26 "대상 없음" · 03-decisions 13-346
     const first = new Date('2026-06-01T15:05:00Z')
     await recordCheckTargets(first)
     await mediaClass()
-    // 남은 아홉은 주요 직무자 재검토(R-255) · 재해 복구 시험(R-256) · 공개 서버 점검(R-271) · 보안시스템 정책 검토(R-266) · 설치 위치 현행화(R-268) · 보호설비 점검(R-269) · 비인가 무선 점검(R-272) · 인터넷 접속 통제 확인(R-274) · 외부자 보안 이행 점검(R-275) — 이 시험은 그 대상을 만들지 않는다
+    // 남은 아홉은 주요 직무자 재검토(R-255) · 재해 복구 테스트(R-256) · 공개 서버 점검(R-271) · 보안시스템 정책 검토(R-266) · 설치 위치 현행화(R-268) · 보호설비 점검(R-269) · 비인가 무선 점검(R-272) · 인터넷 접속 통제 확인(R-274) · 외부자 보안 이행 점검(R-275) — 이 테스트는 그 대상을 만들지 않는다
     expect(await recordCheckTargets(new Date('2026-12-16T15:05:00Z'))).toEqual({ absent: 10 })
     expect((await prisma.periodicCheckTarget.findUnique({ where: { task: 'REMOVABLE_MEDIA_REVIEW' } }))!.lastAbsentAt).toEqual(first)
     await prisma.classification.deleteMany()

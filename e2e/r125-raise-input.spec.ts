@@ -5,15 +5,15 @@ import { overflowsX, softwareNamed, uniqueTag, watchErrors } from './helpers'
 /**
  * 리뷰 R-125 — 소프트웨어 상세 요약 줄 "내년 예상 인상률" 칸과 관리 책임자의 "입력" 버튼(03-decisions 13-225, 기준 그림 `mockup/raise-place-1210/` 2안).
  *
- * - 비용 수정 권한자(시험 계정) — 칸은 보이고 "입력" 버튼은 없다. 입력은 지금처럼 "소프트웨어 수정" 칸에서.
+ * - 비용 수정 권한자(테스트 계정) — 칸은 보이고 "입력" 버튼은 없다. 입력은 지금처럼 "소프트웨어 수정" 칸에서.
  * - 그 소프트웨어의 관리 책임자(권한 그룹 없음) — 금액을 관리 책임자에게 공개하면 칸과 "입력" 버튼이 보인다. 누르면 한 칸 · 저장 · 취소,
  *   저장하면 값이 "n%" 로 바뀌고 초점이 "입력" 버튼으로 돌아온다. Esc 는 취소. 범위 밖 값은 칸 아래 오류.
  * - 금액 공개를 닫으면 칸째 없다.
  * - 리뷰 R-128(13-227) — 요약 줄의 "월간 비용" · "가장 이른 갱신" 도 인상률과 같은 판정이다. 관리 책임자에게 세 칸이 함께 보이고, 공개를 닫으면 세 칸이 함께 빠진다.
- * 자동 값이 있을 때 버튼이 없는 경우 · 남의 소프트웨어는 DB 시험(finance-forecast.db.test)이 본다 — 자동 값은 다른 시험의 계약에 따라 달라진다.
+ * 자동 값이 있을 때 버튼이 없는 경우 · 남의 소프트웨어는 DB 테스트(finance-forecast.db.test)이 본다 — 자동 값은 다른 테스트의 계약에 따라 달라진다.
  *
- * 사용자는 이 시험이 만든다 — 임시 비밀번호는 api 응답에서 받아 메모리에만 두고 찍지 않는다(r72-renew 와 같은 길). 출처 IP 는 문서용 예약 대역
- * 198.51.100.200 ~ 249(다른 시험과 겹치지 않음). 소프트웨어는 이름으로 다시 쓰고, 끝에 인상률을 비우고 공개 범위를 되돌린다. 이름은 지어낸 값이다.
+ * 사용자는 이 테스트가 만든다 — 임시 비밀번호는 api 응답에서 받아 메모리에만 두고 찍지 않는다(r72-renew 와 같은 길). 출처 IP 는 문서용 예약 대역
+ * 198.51.100.200 ~ 249(다른 테스트와 겹치지 않음). 소프트웨어는 이름으로 다시 쓰고, 끝에 인상률을 비우고 공개 범위를 되돌린다. 이름은 지어낸 값이다.
  */
 const BASE = 'http://localhost:3000'
 const SW = 'E2E 인상률 입력 고정'
@@ -35,7 +35,7 @@ async function plainUser(browser: Browser, page: Page, tag: string) {
   const granted = await post<{ tempPassword: string | null }>(page, '/api/admin/accounts', { personId: person.id })
   expect(granted.tempPassword).toBeTruthy()
   const ip = `198.51.100.${200 + randomInt(50)}`
-  // 비밀번호 변경도 IP 마다 센다(10초 3회) — 헤더 없는 문맥은 다른 시험과 한 버킷을 나눠 429 를 받는다(R-81)
+  // 비밀번호 변경도 IP 마다 센다(10초 3회) — 헤더 없는 문맥은 다른 테스트와 한 버킷을 나눠 429 를 받는다(R-81)
   const ctx = await browser.newContext({ baseURL: BASE, storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { 'x-real-ip': ip, origin: BASE } })
   const user = await ctx.newPage()
   const signIn = await ctx.request.post('/api/auth/sign-in/email', {

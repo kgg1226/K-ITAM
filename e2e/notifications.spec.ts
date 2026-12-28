@@ -3,7 +3,7 @@ import { uniqueTag } from './helpers'
 
 /**
  * 묶음 E(03-flows 17 · 03-decisions 5-2 · E-1~E-7) — 알림함을 **화면으로** 본다.
- * 분실 신고 한 건을 만들고, 받는 계정을 아무도 정하지 않았으므로 시스템 운영자(시험 계정)가 받는다.
+ * 분실 신고 한 건을 만들고, 받는 계정을 아무도 정하지 않았으므로 시스템 운영자(테스트 계정)가 받는다.
  * 빈 DB 를 전제하지 않는다 — 자기가 만든 것만 본다. 바꾼 받는 계정은 끝에서 되돌린다.
  */
 
@@ -23,7 +23,7 @@ async function reportLost(page: Page, name: string, reason: string) {
 test('분실 신고가 알림함에 들어오고, 펼치면 읽음이 되며, 받는 계정은 시스템 운영자가 정한다', async ({ page }) => {
   const tag = uniqueTag(7)
   const name = `E2E 알림 자산 ${tag}`
-  const reason = `E2E 시험 신고 ${tag}`
+  const reason = `E2E 테스트 신고 ${tag}`
   const assetId = await reportLost(page, name, reason)
 
   // ── 우상단 종 버튼 — 최근 알림 5건까지, 안 읽은 줄은 굵게, 누르면 알림함(읽음 처리 안 함) ──

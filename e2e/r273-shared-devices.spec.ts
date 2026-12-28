@@ -10,7 +10,7 @@ import { uniqueTag, watchErrors } from './helpers'
  * - 자산 상세: 사용자 카드 큰 글씨 "공용", 아래 사용 조직
  * - 비용 · 계약 하드웨어 카드 팀별: 사용 조직 줄 아래 들여 쓴 "공용"
  * - 정기 점검 분기 줄: 완료 창에 구분 × 대수(· 미수집 · 미준수) 표
- * 집계 규칙(폐기 · 연동 없음 · 기능 꺼짐 · 숨김)은 DB 시험 `tests/app/workplace-check.db.test.ts` 가 본다.
+ * 집계 규칙(폐기 · 연동 없음 · 기능 꺼짐 · 숨김)은 DB 테스트 `tests/app/workplace-check.db.test.ts` 가 본다.
  * 기능 "업무환경 보안 점검" 은 저장 api 로 켜고 끝에서 다시 끈다. 이름은 지어낸 값. 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r273/).
  * 미수집 · 미준수 열은 서버를 `ENDPOINT_PROVIDER` 와 함께 띄웠을 때만 있다 — 없으면 두 열 없이 본다.
  */
@@ -24,7 +24,7 @@ async function shot(page: Page, name: string) {
 }
 
 async function feature(page: Page, on: boolean) {
-  const r = await page.request.put('/api/settings/features', { data: { id: 'workplace-check', on, reason: '시험 — 업무환경 보안 점검' } })
+  const r = await page.request.put('/api/settings/features', { data: { id: 'workplace-check', on, reason: '테스트 — 업무환경 보안 점검' } })
   expect(r.status()).toBe(200)
 }
 
@@ -49,7 +49,7 @@ test('관리자 — 공용 배정 · 목록 "공용 · 조직" · 팀별 비용 
   const letters = () => Array.from({ length: 3 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join('')
   const secured = Boolean(process.env.ENDPOINT_PROVIDER)
   const c = db()
-  // 캡처는 이 시험이 만든 공용 기기만 보여야 한다 — 지난 회차의 공용 기기 · 점검 기록을 먼저 치운다(이 시험이 만든 것만)
+  // 캡처는 이 테스트가 만든 공용 기기만 보여야 한다 — 지난 회차의 공용 기기 · 점검 기록을 먼저 치운다(이 테스트가 만든 것만)
   await c.asset.updateMany({ where: { assetNo: { startsWith: 'SD-' } }, data: { opStatus: 'DISPOSED', sharedOrgId: null } })
   await c.periodicCheck.deleteMany({ where: { task: 'WORKPLACE_REVIEW' } })
   const ids: Record<string, string> = {}

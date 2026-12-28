@@ -17,7 +17,7 @@ import { proposePublicCandidates } from '@/core/app/asset/public'
 const TIMEOUT_MS = 10_000
 const MAX_REDIRECTS = 3
 
-/** 네트워크 세 가지 — 시험이 흉내 낸다. 실패는 throw */
+/** 네트워크 세 가지 — 테스트가 흉내 낸다. 실패는 throw */
 export type DomainNet = {
   /** 이름 → 모든 주소(IPv4 · IPv6) */
   resolve(host: string): Promise<string[]>

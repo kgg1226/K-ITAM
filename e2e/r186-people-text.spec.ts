@@ -8,7 +8,7 @@ import { overflowsX, uniqueTag, watchErrors } from './helpers'
  * - 조직도: 머리 설명이 없고, 나무 위 한 줄 "하위 포함 · 퇴사자 제외" 하나(나무 아래 같은 뜻 줄 없음),
  *   소프트웨어 월간 비용 카드 정의는 카드 제목 `title` 로만, 구성원 표 제목은 "구성원 · 바로 속한 n명"(표 아래 설명 없음).
  * - 바로 속한 사람이 없을 때 빈 상태 첫 줄은 그대로.
- * 이름은 지어낸 값, 메일은 example.com. 값이 적을 때는 **빈 시험 DB 에서만** — `E2E_EMPTY_DB=1`.
+ * 이름은 지어낸 값, 메일은 example.com. 값이 적을 때는 **빈 테스트 DB 에서만** — `E2E_EMPTY_DB=1`.
  * 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r186/).
  */
 
@@ -93,7 +93,7 @@ for (const width of [1280, 390]) {
 }
 
 test('값이 적을 때 — 빈 DB 에서도 뺀 글이 없고 빈 상태 첫 줄은 남는다 (R-186, 빈 DB)', async ({ page }) => {
-  test.skip(!process.env.E2E_EMPTY_DB, '빈 시험 DB(E2E_EMPTY_DB=1)에서만')
+  test.skip(!process.env.E2E_EMPTY_DB, '빈 테스트 DB(E2E_EMPTY_DB=1)에서만')
   const errors = watchErrors(page)
   const tag = uniqueTag(5)
   const top = await post(page, '/api/directory/orgs', { parentId: null, name: `예시 본부 ${tag}` })

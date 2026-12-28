@@ -1,6 +1,6 @@
 // DB 접속 역할 셋(03-decisions 13-268, 리뷰 R-218) — 앱 역할은 기록 표를 고치거나 지우지 못하고, 정리 함수로만 지운다.
 // 백업 역할은 읽기만 한다. 역할 · 권한 SQL 은 배포가 쓰는 `deploy/ops/db-roles.sh sql` 을 그대로 받아 소유 역할로 돌린다 —
-// 운영과 같은 구성을 시험 DB 에도 만든다(몇 번 돌려도 같다). 비밀번호는 이 시험이 매번 새로 만든다(시험 DB 전용, 어디에도 남기지 않는다).
+// 운영과 같은 구성을 테스트 DB 에도 만든다(몇 번 돌려도 같다). 비밀번호는 이 테스트가 매번 새로 만든다(테스트 DB 전용, 어디에도 남기지 않는다).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
@@ -48,7 +48,7 @@ async function codeOf(p: Promise<unknown>): Promise<string> {
 
 let app: PrismaClient
 let bak: PrismaClient
-const OLD = new Date('1941-03-01T00:00:00Z') // 다른 시험의 줄은 모두 이보다 늦다 — 정리 함수가 이 시험의 줄만 지운다
+const OLD = new Date('1941-03-01T00:00:00Z') // 다른 테스트의 줄은 모두 이보다 늦다 — 정리 함수가 이 테스트의 줄만 지운다
 const CUT = '1950-01-01T00:00:00Z'
 // 정리 함수가 지키는 표별 보관 기간(년) — 함수를 마지막으로 바꾼 마이그레이션(20261223001500_pi_access_log, 리뷰 R-243)에서 읽는다
 const KEEP_YEARS = (() => {

@@ -57,11 +57,11 @@ export function issueLabels(kind: FeedbackKind): string[] {
 }
 
 /**
- * 상세 화면의 ID 자리를 가진 첫 칸(13-145) — 앱 경로 `app/[locale]/<첫 칸>/[id]` 의 첫 칸. 시험이 앱 폴더와 견준다
- * (상세 화면이 새로 생기면 시험이 잡는다).
+ * 상세 화면의 ID 자리를 가진 첫 칸(13-145) — 앱 경로 `app/[locale]/<첫 칸>/[id]` 의 첫 칸. 테스트가 앱 폴더와 견준다
+ * (상세 화면이 새로 생기면 테스트가 잡는다).
  */
 export const ID_ROUTE_PARENTS = ['assets', 'contracts', 'import', 'people', 'software'] as const
-/** 같은 자리의 고정 화면 — ID 가 아니다(`/assets/new`). 시험이 위 첫 칸 아래 `[id]` 밖의 폴더와 견준다 */
+/** 같은 자리의 고정 화면 — ID 가 아니다(`/assets/new`). 테스트가 위 첫 칸 아래 `[id]` 밖의 폴더와 견준다 */
 export const ID_ROUTE_STATIC = ['new', 'import', 'cloud', 'training-import'] as const
 /** ID 자리에 대신 적는 글자(13-145) */
 export const ID_SEGMENT = ':id'

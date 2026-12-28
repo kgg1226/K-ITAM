@@ -4,7 +4,7 @@ import { overflowsX, watchErrors } from './helpers'
 /**
  * 묶음 메뉴(03-decisions 13-73, 리뷰 R-50) — 사이드바 아홉 줄(13-253 네트워크 구성도), 조직 · 분류 · 기록은 사이드바 한 줄 + 탭 줄.
  * **탭은 기존 화면 주소로 가는 링크다** — 탭을 오가도 주소가 지금(R-50 전)과 같은지 화면으로 본다.
- * 시험 계정은 최고 관리자라 탭이 다 보인다(권한마다 줄어드는 모습은 `tests/arch/menu-groups.test.ts` 가 본다).
+ * 테스트 계정은 최고 관리자라 탭이 다 보인다(권한마다 줄어드는 모습은 `tests/arch/menu-groups.test.ts` 가 본다).
  */
 
 const GROUPS = [
@@ -38,7 +38,7 @@ test('조직 · 분류 · 기록 — 사이드바 줄을 누르면 첫 탭, 탭�
 })
 
 test('상세 화면 — 탭 줄 없이 사이드바는 묶음 줄, 상단 경로는 그 목록의 탭', async ({ page }) => {
-  // 빈 DB 를 전제하지 않는다 — 시험이 쓸 임직원 한 명을 만든다(이름 · 이메일은 시험용)
+  // 빈 DB 를 전제하지 않는다 — 테스트가 쓸 임직원 한 명을 만든다(이름 · 이메일은 테스트용)
   const t = Date.now().toString(36)
   const made = await page.request.post('/api/directory/people', {
     data: { email: `e2e-r50-${t}@example.com`, name: `E2E 묶음 ${t}`, orgId: null, jobRoleId: null },

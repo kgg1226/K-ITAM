@@ -1,5 +1,5 @@
 // 나라 고르기 목록 — ISO 3166-1 alpha-2 두 글자 가운데 브라우저 · 서버의 Intl 이 이름을 아는 것(근무지 목록, 03-flows 30 · 리뷰 R-195).
-// 목록을 손으로 적지 않는다 — 이름은 Intl.DisplayNames('ko') 가 준다. 나라가 아닌 묶음 코드(EU · UN · 시험 코드)는 뺀다.
+// 목록을 손으로 적지 않는다 — 이름은 Intl.DisplayNames('ko') 가 준다. 나라가 아닌 묶음 코드(EU · UN · 테스트 코드)는 뺀다.
 
 const NOT_COUNTRY = new Set(['EU', 'EZ', 'UN', 'QO', 'XA', 'XB', 'ZZ'])
 

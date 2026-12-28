@@ -4,7 +4,7 @@ import { kstDay, overflowsX, setPlanSeats, softwareNamed, uniqueTag } from './he
 /**
  * 애매한 표기 다듬기(01-structure R-110 · 03-decisions 13-193, screens "표기 다듬기", 기준 그림 `mockup/display-1206/Q16-Ambiguous.png`).
  * ① 플랜 요약 표의 시트 — "사용 n시트" 와 막대, 넘을 때만 "n시트 초과", 남을 때만 "미사용 n시트", 상한 숫자는 적지 않는다.
- * ② 보안 지원 종료 요약 칸 넷. ③ 곧 만료 · ④ 계약 갱신 카드는 dashboard · dashboard-cards 시험이 본다. ⑤ 계정 표 시트 꼬리표 · 사용자 칸 두 줄.
+ * ② 보안 지원 종료 요약 칸 넷. ③ 곧 만료 · ④ 계약 갱신 카드는 dashboard · dashboard-cards 테스트가 본다. ⑤ 계정 표 시트 꼬리표 · 사용자 칸 두 줄.
  * 빈 DB 를 전제하지 않는다 — 자기가 만든 것만 본다. 이름 · 메일은 지어낸 값(example.com)이다.
  */
 
@@ -170,7 +170,7 @@ test('대시보드 — 곧 만료 칸 넷(종류 꼬리표 · "n일 남음" · 7
     await shot(page, 'r110-dashboard-light-1280')
   } finally {
     const d = await page.request.post(`/api/lifecycle/assets/${id}/action`, {
-      data: { action: 'DISPOSE', confirmAssetNo: assetNo, confirmSerial: null, reason: 'e2e 정리 — 표기 다듬기 시험' },
+      data: { action: 'DISPOSE', confirmAssetNo: assetNo, confirmSerial: null, reason: 'e2e 정리 — 표기 다듬기 테스트' },
     })
     expect.soft(d.status(), `${assetNo} 정리 — 폐기`).toBe(204)
   }

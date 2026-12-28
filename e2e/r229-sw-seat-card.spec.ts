@@ -5,7 +5,7 @@ import { overflowsX, uniqueTag, watchErrors } from './helpers'
  * 리뷰 R-229 — 소프트웨어 현황 "시트 사용" 카드 막대를 시트 게이지로(03-decisions 13-251 ①, design-system "좌석 사용률 막대",
  * QA 2026-12-20 #2). 따로 만든 막대(`sw-seatbar`)는 사용 0 시트에도 채움 2px 이 보였고 사용률 구간 색이 없었다.
  * - 카드 그림은 대시보드 카드와 같은 `SeatGauge`(8px) — 채움 폭 = 사용 / 보유, 색 구간은 u0 ~ u4.
- * - 사용 0 시트면 채움 폭 0(빈 시험 DB 에서만 — 공용 DB 는 다른 시험의 시트가 쌓인다).
+ * - 사용 0 시트면 채움 폭 0(빈 테스트 DB 에서만 — 공용 DB 는 다른 테스트의 시트가 쌓인다).
  * 이름은 지어낸 값, 메일은 example.com. 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r229/).
  */
 
@@ -73,7 +73,7 @@ for (const width of [1280, 390]) {
 }
 
 test('사용 0 시트면 채움 폭 0, 80% 면 u2 (R-229, 빈 DB)', async ({ page }) => {
-  test.skip(!process.env.E2E_EMPTY_DB, '빈 시험 DB(E2E_EMPTY_DB=1)에서만')
+  test.skip(!process.env.E2E_EMPTY_DB, '빈 테스트 DB(E2E_EMPTY_DB=1)에서만')
   const errors = watchErrors(page)
   const tag = uniqueTag(5)
   const sw = await post(page, '/api/account/software', { name: `예시 문서 도구 R229 ${tag}`, vendor: null, type: 'SAAS', note: null })

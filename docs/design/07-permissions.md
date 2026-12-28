@@ -50,7 +50,7 @@
 | 변경 이력 `change_log` | 변경 이력 조회, 즉시 내보내기의 변경 이력 대상 | — | — | 조회 | 조회 |
 | 로그인 이력 `login_log` | 로그인 이력, 개인정보 접속기록(`pi_access_log`, 13-289), 즉시 내보내기의 로그인 이력 대상 | — | — | 조회 | 없음 |
 | 회사 정보 `company` | 관리자 설정의 회사 정보 | 회사명 · 아이콘 · 자산번호 양식 | — | 수정 | 조회 |
-| 알림 · 메신저 `notify` | 알림 수신 계정 리스트 | 수신 계정 지정, 메신저 선택 · 웹훅 주소, 메신저 발송 종류, 시험 발송 | — | 수정 | 조회 |
+| 알림 · 메신저 `notify` | 알림 수신 계정 리스트 | 수신 계정 지정, 메신저 선택 · 웹훅 주소, 메신저 발송 종류, 테스트 발송 | — | 수정 | 조회 |
 | 접속 보안 `access_security` | 허용 IP · 차단 목록 | 허용 IP **추가**, 차단 해제 · 영구 전환 | — | 수정 | 없음 |
 
 자산 담당자의 기본값은 "그 자리에 `ADMIN` 이 하던 일" 과 같다(05-questions U3-1 — 직무는 지금처럼 편집 · 지우기, 알림 수신 계정 지정은 지금처럼 못 함). 다른 곳은 비용(조회)과 회사 정보(조회, 새 화면) 둘뿐이다. 비용 · 계약을 조회로 둔 것은 기존에 비용 조회와 관리가 같은 역할이었던 것을 **둘로 가른 첫 자리**이므로, 마이그레이션 뒤 최고 관리자가 그룹에서 삭제로 올리면 지금과 똑같아진다.
@@ -104,7 +104,7 @@
 | 훈련 신고 · 판정(사고 대응 모의훈련, 2026-12-25 13-343 · 리뷰 R-289) | — | 자산 상세에서 연 신고 화면의 "훈련" 체크는 실제 신고와 같은 사람(자기 자산 · 최고 관리자는 아무 자산). 보안 사고 화면의 "훈련 신고"(자산 비워도 됨)는 `loss` 조회, 판정과 판정 대기 행 ⋯ 의 훈련 ↔ 실제 변경은 `loss` 수정 — 실제 사고와 같다. 자산 후보는 그 사람이 볼 수 있는 폐기 전 자산. 기능 `incident-drill` 이 꺼져 있으면 체크 · 버튼 · 훈련 행 · api 모두 없다(404) |
 | 보안 위반 조치 기록("조치 필요" 탭, 2026-12-25 13-325 · 리뷰 R-277) | — | `loss` 수정. 탭 보기는 `loss` 조회(보안 사고 목록과 같음) — 임직원별 위반 · 조치가 쌓이므로 넓히지 않는다. 기능 `violation-action` 이 꺼져 있으면 탭 · api 모두 없다(404) |
 | 핵심 자산 복구 계획 보기(자산 상세 구획 — 2026-12-23, 03-decisions 13-302 · 리뷰 R-256) | 전체 — 자산 상세와 같다 | — |
-| 핵심 자산 복구 계획 수정 · 복구 시험 기록 (구획 ⋯) | — | `asset` 수정 또는 그 자산의 관리 책임자(반출 기록과 같은 사람). 기능 `recovery-plan` 이 꺼져 있으면 404 |
+| 핵심 자산 복구 계획 수정 · 복구 테스트 기록 (구획 ⋯) | — | `asset` 수정 또는 그 자산의 관리 책임자(반출 기록과 같은 사람). 기능 `recovery-plan` 이 꺼져 있으면 404 |
 | 외부 공개 후보 확인 · 아님 (자산 목록 행, 2026-12-24 13-319 ② · 리뷰 R-271) | — | `asset` 수정 또는 그 자산의 관리 책임자(복구 계획 수정과 같은 사람). 기능 `public-servers` 가 꺼져 있으면 404. 태그 · 근거 줄 · 표시 칸은 그 자산을 볼 수 있는 사람 모두(목록 · 상세와 같다) |
 | 자산 첨부 조회·다운로드 | 전체 | — |
 | 계약 첨부 조회·다운로드 | — | `cost` 조회 |
@@ -146,7 +146,7 @@
 | 의견 보내기(머리의 단추 — 03-flows 24) | **모두** — 로그인한 누구나. 적은 뒤에는 자기 의견도 열어 보지 못하고 상태가 바뀌면 알림함으로 받는다(13-113) | — |
 | 의견함(보기 · 상태 · Git 작업 · 이슈 주소) | — | 최고 관리자. 다른 사람에게 의견함 주소 · api 는 404 |
 | 알림 · 메신저 탭 조회(받는 계정 · 메신저 발송 · 연결 상태) | — | `notify` 조회 |
-| 알림 수신 계정 지정 · 메신저 선택 · 웹훅 주소 · 메신저 발송 종류 · 시험 발송 | — | `notify` 수정 |
+| 알림 수신 계정 지정 · 메신저 선택 · 웹훅 주소 · 메신저 발송 종류 · 테스트 발송 | — | `notify` 수정 |
 | 일반 설정(화면 테마 · 받을 알림 끄기 · 화면 안내 다시 보기) | **모두** — 자기 설정만. 받을 알림은 수신 계정으로 받는 종류만 끈다 | — |
 | 회사 정보 탭 조회 | — | `company` 조회 |
 | 회사명·자산번호 양식 (아이콘은 단계 U 밖 — 05-questions U6-3) | — | `company` 수정 |
@@ -197,7 +197,7 @@
 
 **숨긴 칸은 쓰기도 막는다**(2026-11-30, 03-decisions 13-85 · 리뷰 R-37) — 쓰기가 읽기를 우회하지 않게. 그 칸이 숨김인 사람이 그 칸의 값을 실은 요청을 보내면 service 가 거절한다(권한 없음과 같은 답). 그 칸을 싣지 않은 요청은 그대로 받는다 — 고칠 권한이 있는 다른 칸은 고칠 수 있다. 처음 적용한 곳은 플랜 단가(`software.planPrice`)다. 단가가 숨김인 사람이 플랜 만들기 · 수정 요청에 단가 · 단가 기준 · 통화를 실으면 거절하고, 이름 · 좌석 상한만 고치는 요청은 받으며 단가는 그대로다. 단가를 지우는 것(빈 값을 싣는 것)도 쓰기다.
 
-**정보를 가진 모듈 밖에서 같은 정보를 보일 때**(2026-11-24, 05-questions U4-4). 정보를 가진 모듈의 reads 가 ctx 로 걸러서 낸다 — 받은 모듈은 다시 거르지 않는다. 위 층의 정보를 아래 층이 보이면 아래 층이 자기 키로 선언한다(예: `software.planPrice`). 다만 아래 층이 위 층 정보의 **보유 수처럼 파생된 값**을 보일 때는 같은 열쇠의 **참조용 사본**으로 판정하고(`slot.ts` 로 넘기지 않는다), 시험이 그 사본과 정보를 가진 모듈의 선언이 같은지 대조한다 — 예: 임직원 목록의 보유 자산 수는 `directory` 의 `asset.holder` 사본으로, 조직 구성원 표의 계정 수는 `directory` 의 `software.holder` 사본으로 판정한다(2026-11-24, 05-questions U4-7 · 2026-11-29, 03-decisions 13-18). core 화면(변경 이력 · 알림 받는 계정)은 그 화면 권한자에게 보인다. **내보내기는 공개 범위 밖이다** — `export` 권한이 곧 전체 열람이다.
+**정보를 가진 모듈 밖에서 같은 정보를 보일 때**(2026-11-24, 05-questions U4-4). 정보를 가진 모듈의 reads 가 ctx 로 걸러서 낸다 — 받은 모듈은 다시 거르지 않는다. 위 층의 정보를 아래 층이 보이면 아래 층이 자기 키로 선언한다(예: `software.planPrice`). 다만 아래 층이 위 층 정보의 **보유 수처럼 파생된 값**을 보일 때는 같은 열쇠의 **참조용 사본**으로 판정하고(`slot.ts` 로 넘기지 않는다), 테스트가 그 사본과 정보를 가진 모듈의 선언이 같은지 대조한다 — 예: 임직원 목록의 보유 자산 수는 `directory` 의 `asset.holder` 사본으로, 조직 구성원 표의 계정 수는 `directory` 의 `software.holder` 사본으로 판정한다(2026-11-24, 05-questions U4-7 · 2026-11-29, 03-decisions 13-18). core 화면(변경 이력 · 알림 받는 계정)은 그 화면 권한자에게 보인다. **내보내기는 공개 범위 밖이다** — `export` 권한이 곧 전체 열람이다.
 
 **바뀌는 앞선 규칙.** 2026-11-19 까지는 "조회는 전사 공개" 여서 일반 사용자도 자산의 사용자 이름과 임직원 이메일을 봤다. 위 기본값은 그 둘을 숨긴다(운영자가 시안에서 확인). 일반 사용자에게 보이는 수행자 표시(자산 상세의 최근 이력)는 이메일이 숨김이면 **이름만** 적는다.
 
@@ -320,7 +320,7 @@ export const canAcceptManager = (ctx: Ctx, o: { managerPendingId: string | null 
 export const canReleaseBlock = (ctx: Ctx) => canEdit(ctx, 'access_security')
 export const canReadCompany = (ctx: Ctx) => canRead(ctx, 'company') // 관리자 설정 › 회사 정보 탭(조회 꼬리표)
 export const canEditCompany = (ctx: Ctx) => canEdit(ctx, 'company') // 회사명 · 자산번호 양식 저장
-export const canReadNotifySettings = (ctx: Ctx) => canRead(ctx, 'notify') // 알림 · 메신저 탭. 수신 계정 지정 · 메신저 선택 · 메신저 발송 · 시험 발송은 canAssignNotification(notify 수정)
+export const canReadNotifySettings = (ctx: Ctx) => canRead(ctx, 'notify') // 알림 · 메신저 탭. 수신 계정 지정 · 메신저 선택 · 메신저 발송 · 테스트 발송은 canAssignNotification(notify 수정)
 /** 프로필 메뉴의 "관리자 설정" — 탭이 하나라도 열릴 때만(열 수 없는 메뉴는 올리지 않는다) */
 export const canOpenAdminSettings = (ctx: Ctx) =>
   canReadCompany(ctx) || canReadNotifySettings(ctx) || canReadIpGuard(ctx) || canManageAccount(ctx) // 라이선스 탭(U-8, 리뷰 34)
@@ -356,7 +356,7 @@ export const canSeeField = (ctx: Ctx, f: FieldSpec, o?: { managerId: string | nu
 }
 ```
 
-- **이름 예외**(2026-11-24, 05-questions X-2). 아래는 "이름과 호출 지점은 그대로" 의 예외로 새로 두거나 나눈다 — `canRegisterAsset`(객체 없는 등록 · 목록 단추), `canDeleteAttachment`(올리기와 지우기를 가름), `canManageJobGrade`(`canManageDirectory` 에서 직무를 뗌), `canReadIpGuard` · `canAddIpAllow`(8-1), `canSetSuperadmin`(8-2), `canAssignManager` · `canAcceptManager`(8-3), `canReceive`(역할 대신 항목으로 받는 사람을 고름), `canDeleteSoftware` · `canDeleteOrg` · `canDeleteJobRole` · `canDeleteClassification` · `canReadLoss` · `canReadAudit` · `canReadExports`(U3-9 — 조회 · 삭제 단계), `canRequestAccount`(U5-8 — 요청 보내기 · 자기 요청 취소), `canReadCompany` · `canEditCompany` · `canReadNotifySettings` · `canOpenAdminSettings`(2026-11-24, U-6 — 관리자 설정의 탭과 "조회" 꼬리표. 시험 발송 · Slack 발송 켜기는 `canAssignNotification` 그대로). 다른 이름을 지어내지 않는다.
+- **이름 예외**(2026-11-24, 05-questions X-2). 아래는 "이름과 호출 지점은 그대로" 의 예외로 새로 두거나 나눈다 — `canRegisterAsset`(객체 없는 등록 · 목록 단추), `canDeleteAttachment`(올리기와 지우기를 가름), `canManageJobGrade`(`canManageDirectory` 에서 직무를 뗌), `canReadIpGuard` · `canAddIpAllow`(8-1), `canSetSuperadmin`(8-2), `canAssignManager` · `canAcceptManager`(8-3), `canReceive`(역할 대신 항목으로 받는 사람을 고름), `canDeleteSoftware` · `canDeleteOrg` · `canDeleteJobRole` · `canDeleteClassification` · `canReadLoss` · `canReadAudit` · `canReadExports`(U3-9 — 조회 · 삭제 단계), `canRequestAccount`(U5-8 — 요청 보내기 · 자기 요청 취소), `canReadCompany` · `canEditCompany` · `canReadNotifySettings` · `canOpenAdminSettings`(2026-11-24, U-6 — 관리자 설정의 탭과 "조회" 꼬리표. 테스트 발송 · Slack 발송 켜기는 `canAssignNotification` 그대로). 다른 이름을 지어내지 않는다.
 - **`can*` 은 동기 그대로다.** 실제 권한과 공개 범위는 `requireCtx()` 가 세션을 읽을 때 함께 읽어 `Ctx` 에 싣는다(core 표 넷 + `app_setting` 한 줄). 판정은 메모리에서 끝난다.
 - **관리 책임자 목록을 `Ctx` 에 싣지 않는다.** 소프트웨어의 `managerId` 는 `account` 의 표라 core 가 읽으면 core 가 모듈을 알게 된다. 대신 판정 함수가 **객체를 받아** 그 객체의 `managerId` 를 본다 — `canReportLost` 가 `asset.holderId` 를 보던 것과 같다(절대 규칙 7).
 - 지금 객체를 받지 않는 함수(`canWriteAsset` 등)는 인자를 늘린다. 호출 지점은 이미 전부 남아 있으므로(아래 줄) 그 자리에 객체를 넘기면 된다.
@@ -493,7 +493,7 @@ export function toAssetDto(ctx: Ctx, a: Asset): AssetDto {
 
 ## 테스트로 못 박을 것
 
-보안 요구사항(절대 규칙 · 객체 단위 인가 · dto · 로그인 · 세션 · 같은 출처)과 그 시험 파일은 끝의 "보안 요구사항 추적표" 가 정본이다(2026-12-26 13-293). 아래는 그 표의 줄 밖에서 권한 동작으로 못 박을 예시다.
+보안 요구사항(절대 규칙 · 객체 단위 인가 · dto · 로그인 · 세션 · 같은 출처)과 그 테스트 파일은 끝의 "보안 요구사항 추적표" 가 정본이다(2026-12-26 13-293). 아래는 그 표의 줄 밖에서 권한 동작으로 못 박을 예시다.
 
 ```ts
 it('일반 사용자는 남의 자산을 신고할 수 없다', ...)
@@ -507,9 +507,9 @@ it('숨긴 정보로 거르는 질의는 필터가 무시된다', ...)
 
 ## 로그인 · 비밀번호 규칙 (2026-12-19, 03-decisions 13-272 · review R-222)
 
-로그인 · 비밀번호 규칙을 한눈에 보는 자리다. **값은 오른쪽 "정한 곳" 에만 적는다** — 여기서는 가리키기만 해서 두 곳의 값이 어긋나지 않게 한다. 숫자를 적는 줄은 최소 길이 하나이며, 시험(`tests/arch/auth-policy.test.ts`)이 코드의 값과 맞댄다. "지키는 곳" 열의 파일이 옮겨지거나 사라지면 같은 시험이 실패한다.
+로그인 · 비밀번호 규칙을 한눈에 보는 자리다. **값은 오른쪽 "정한 곳" 에만 적는다** — 여기서는 가리키기만 해서 두 곳의 값이 어긋나지 않게 한다. 숫자를 적는 줄은 최소 길이 하나이며, 테스트(`tests/arch/auth-policy.test.ts`)이 코드의 값과 맞댄다. "지키는 곳" 열의 파일이 옮겨지거나 사라지면 같은 테스트가 실패한다.
 
-| 항목 | 지금 값 | 지키는 곳(파일) | 시험 |
+| 항목 | 지금 값 | 지키는 곳(파일) | 테스트 |
 |---|---|---|---|
 | 최소 길이 | 15자(기본값) — 새로 정하거나 변경할 때. 관리자 설정 "접속 보안" 탭에서 8 ~ 64자로 바꾼다(`access_security` 수정 권한, 변경 사유 · 변경 이력, 2026-12-22 13-338). 하한 8자의 근거는 NIST SP 800-63B-4 — 비밀번호가 유일한 인증 수단이면 15자, 다중 인증의 한 요소일 때 8자. K-ITAM 로그인은 비밀번호만 쓰므로 **15 미만은 NIST 단일 인증 기준보다 짧다** — 낮추는 판단은 설치처 관리자가 한다. 값을 올려도 기존 비밀번호는 다음 변경 때까지 그대로 들어온다(13-306 ①). 로그인은 하한과 같은 8자 — 8자 미만이면 맞춰 보지도 않고 틀린 비밀번호와 같은 답(03-flows 1 "비밀번호 길이") | `core/domain/access/password.ts` · `core/app/settings/password-length.ts` · `lib/auth.ts` | `core/domain/access/password.test.ts` · `tests/app/password-length.db.test.ts` |
 | 조합(대소문자 · 숫자 · 특수문자) | 요구하지 않음 — 아래 "강제하지 않는 근거" | — | — |
@@ -575,7 +575,7 @@ export const isSessionTooOld = (createdAt: Date, now: Date) => now.getTime() - c
 
 - **브라우저 밖에서 원장의 변경 api 를 부르는 곳은 없다**(2026-11-29 확인) — 배포 스크립트 · 예약 작업 · 복구 명령은 api 를 거치지 않고 DB 를 직접 쓴다(`scripts/*.ts`). 앞으로 그런 호출을 만들면 `Origin` 을 싣거나 이 표를 먼저 고친다.
 - **`Sec-Fetch-Site: same-site` 는 통과시키지 않는다** — 막으려는 것이 바로 같은 사이트의 다른 출처다.
-- **시험** — e2e 의 api 호출은 브라우저가 아니라 `Origin` · `Sec-Fetch-Site` 를 싣지 않는다. Playwright 설정이 원장 주소를 `Origin` 으로 싣는다. 시험 안에서 따로 만드는 묶음도 이 값을 물려받지만, `extraHTTPHeaders` 를 스스로 주면 설정 값이 통째로 덮이므로 `Origin` 을 함께 싣는다(rulebook 05-test).
+- **테스트** — e2e 의 api 호출은 브라우저가 아니라 `Origin` · `Sec-Fetch-Site` 를 싣지 않는다. Playwright 설정이 원장 주소를 `Origin` 으로 싣는다. 테스트 안에서 따로 만드는 묶음도 이 값을 물려받지만, `extraHTTPHeaders` 를 스스로 주면 설정 값이 통째로 덮이므로 `Origin` 을 함께 싣는다(rulebook 05-test).
 
 ## ISMS-P 관점
 
@@ -636,9 +636,9 @@ export const isSessionTooOld = (createdAt: Date, now: Date) => now.getTime() - c
 
 ## 보안 요구사항 추적표 (2026-12-26, 03-decisions 13-293 · review R-247)
 
-보안 요구사항마다 **어디서 정했고 · 어디서 지키고 · 어느 시험이 지키는지** 를 한 장으로 보는 자리다(ISMS-P 2.8.2 보안 요구사항 검토 및 시험 [불확실 — 번호 · 이름은 2차 자료 기준] 증적). 값은 여기에 다시 적지 않고 "정한 곳" 을 가리키기만 한다. 줄마다 시험 파일이 하나 이상이며, 시험(`tests/arch/security-trace.test.ts`)이 백틱으로 적은 경로가 모두 저장소에 있는지와 절대 규칙 1 ~ 10 이 모두 줄로 있는지를 본다 — 파일을 옮기거나 지우면 이 표도 고쳐야 한다.
+보안 요구사항마다 **어디서 정했고 · 어디서 지키고 · 어느 테스트가 지키는지** 를 한 장으로 보는 자리다(ISMS-P 2.8.2 보안 요구사항 검토 및 테스트 [불확실 — 번호 · 이름은 2차 자료 기준] 증적). 값은 여기에 다시 적지 않고 "정한 곳" 을 가리키기만 한다. 줄마다 테스트 파일이 하나 이상이며, 테스트(`tests/arch/security-trace.test.ts`)이 백틱으로 적은 경로가 모두 저장소에 있는지와 절대 규칙 1 ~ 10 이 모두 줄로 있는지를 본다 — 파일을 옮기거나 지우면 이 표도 고쳐야 한다.
 
-| 요구사항 | 정한 곳 | 지키는 곳 | 시험 파일 |
+| 요구사항 | 정한 곳 | 지키는 곳 | 테스트 파일 |
 |---|---|---|---|
 | 절대 규칙 1 — 화면과 api 는 Prisma 를 직접 부르지 않고 service 를 거친다 | `CLAUDE.md` · `docs/design/04-architecture.md` | `modules/index.ts` · `modules/lifecycle/service.ts`(모듈마다 같은 꼴) | `tests/arch/layer.test.ts` · `tests/arch/authz.test.ts` |
 | 절대 규칙 2 — 서버가 화면으로 보내는 값은 dto 에 적은 필드만 | `CLAUDE.md` · 이 문서 "dto 가 거르는 것" · "정보 공개 범위" | `modules/lifecycle/dto.ts` · `modules/lifecycle/visibility.ts` · `core/domain/auth/visibility.ts` | `tests/arch/visibility.test.ts` · `tests/app/visibility.db.test.ts` · `core/domain/auth/visibility.test.ts` |
@@ -656,6 +656,6 @@ export const isSessionTooOld = (createdAt: Date, now: Date) => now.getTime() - c
 | 세션 정책 — 유휴 30분 · 최대 8시간 · 동시 세션 | 이 문서 "세션 정책" | `core/domain/auth/session.ts` · `lib/auth.ts` · `proxy.ts` | `core/domain/auth/session.test.ts` · `tests/app/session.db.test.ts` · `tests/app/multi-device.db.test.ts` |
 | 변경 api 는 같은 출처만 | 이 문서 "변경 api 는 같은 출처만" | `core/domain/auth/origin.ts` · `proxy.ts` | `core/domain/auth/origin.test.ts` |
 
-- **결과 기록.** 시험 결과는 지금처럼 PR 리뷰 본문의 검증 표(CI · 충돌)가 남긴다. GitHub Actions 실행 기록이 얼마 동안 보관되는지는 이 저장소 설정에서 확인하지 않았다 [불확실 — 저장소 설정 화면에서 확인 필요].
+- **결과 기록.** 테스트 결과는 지금처럼 PR 리뷰 본문의 검증 표(CI · 충돌)가 남긴다. GitHub Actions 실행 기록이 얼마 동안 보관되는지는 이 저장소 설정에서 확인하지 않았다 [불확실 — 저장소 설정 화면에서 확인 필요].
 - **운영과 같은 환경의 취약점 점검**은 이 표가 아니라 03-decisions 13-308(운영 전 · 매년 전체 점검 · 변경마다 자동 웹 점검)이 맡는다.
-- 새 보안 요구사항을 정하면 이 표에 줄을 더하고 시험 파일을 함께 적는다. 시험이 없는 줄은 두지 않는다(13-293 ②).
+- 새 보안 요구사항을 정하면 이 표에 줄을 더하고 테스트 파일을 함께 적는다. 테스트가 없는 줄은 두지 않는다(13-293 ②).

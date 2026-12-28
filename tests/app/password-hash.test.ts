@@ -1,6 +1,6 @@
 // 비밀번호 해시 방식(03-decisions 13-269 · 13-271, 리뷰 R-219 · R-221 · 05-operations "환경과 비밀").
 // 로그인(Better Auth)과 시드 · 계정 복구가 모두 lib/password.ts 의 scrypt 를 쓴다. 그 함수를 바꾸거나
-// 라이브러리 판을 올려 다른 알고리즘 · 다른 매개변수로 바뀌면 이 시험이 실패한다 — 저장된 해시가 정말 scrypt 인지를
+// 라이브러리 판을 올려 다른 알고리즘 · 다른 매개변수로 바뀌면 이 테스트가 실패한다 — 저장된 해시가 정말 scrypt 인지를
 // 해시에 적힌 매개변수 · 같은 솔트로 다시 계산해 맞댄다(형식만 보면 다른 알고리즘이 같은 모양으로 들어와도 통과하므로).
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'

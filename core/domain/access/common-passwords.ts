@@ -10,7 +10,7 @@ import list from './common-passwords.json'
 // 겹침을 지우고, 이메일 꼴(`@` 가 든 줄)은 개인정보일 수 있어 뺐고, 원본 도구의 16진 표기 줄(`$hex[…]`)도 비밀번호가 아니라 뺐다. 길이는 JavaScript 문자열 길이(`length`)로 쟀다.
 // 사용 조건 · 고지는 docs/design/06-tech-choices.md "흔한 · 유출된 비밀번호 목록" 에 적는다. 라이선스 해석은 법률 검토가 아니다.
 //
-// 판을 바꾸면 위 해시 · 줄 수 · 아래 건수와 시험(core/domain/access/password.test.ts)의 건수를 함께 고친다.
+// 판을 바꾸면 위 해시 · 줄 수 · 아래 건수와 테스트(core/domain/access/password.test.ts)의 건수를 함께 고친다.
 
 /** 목록의 건수 — 심사 때 "내장 목록의 판과 건수" 로 내보인다 */
 export const COMMON_PASSWORD_COUNT = 46441

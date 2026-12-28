@@ -204,7 +204,7 @@ describe('옛 이름 · 옛 문구가 남지 않는다(03-decisions 13-154, 리�
   const ROOT = process.cwd()
   /** 지난 기록 — 결정 · 질문 · 지적의 글은 그때의 말을 그대로 둔다 */
   const HISTORY = ['docs/review/01-structure.md', 'docs/review/03-decisions.md', 'docs/review/05-questions.md']
-  /** 앞선 라벨을 새 이름으로 바꾸는 자리(라벨 정의 · 만든 파일)와 그 길을 보는 시험만 앞선 이름을 부른다 */
+  /** 앞선 라벨을 새 이름으로 바꾸는 자리(라벨 정의 · 만든 파일)와 그 길을 보는 테스트만 앞선 이름을 부른다 */
   const RENAME = ['tools/feedback-intake/src/intake.ts', 'tools/feedback-intake/intake.cjs', 'tests/app/feedback-intake.test.ts']
   const SELF = 'modules/feedback/tests/rules.test.ts'
   const OLD_WORDS = ['어떻게 되어야 하는지', '어느 화면 이야기인지', '## 무엇이 일어났는지', '## 화면\n', '계정이 없으면 올리지 않아도', 'isLedgerIssue']
@@ -224,7 +224,7 @@ describe('옛 이름 · 옛 문구가 남지 않는다(03-decisions 13-154, 리�
     return cells.length > 1 && cells.slice(0, -1).every((c) => !c.includes(word))
   }
 
-  it('코드 · 시험 · 문서 — 칸 이름 · 안내 문장 · 함수 이름 · 라벨', () => {
+  it('코드 · 테스트 · 문서 — 칸 이름 · 안내 문장 · 함수 이름 · 라벨', () => {
     const left: string[] = []
     for (const f of ['app', 'core', 'modules', 'tools', 'tests', 'e2e', 'docs', 'prisma'].flatMap(files)) {
       if (HISTORY.includes(f) || f === SELF) continue

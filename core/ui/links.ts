@@ -91,7 +91,7 @@ export type AssetListQuery = {
   cloud?: string
   /** 도메인 · 인증서 자동 확인 사흘 이상 실패(03-flows 33 · R-237) — `fail` */
   domain?: string
-  /** 복구 계획(03-flows 40 · R-256) — `core` · `none` · `untested` · `stale`. 정기 점검 "재해 복구 시험" 줄 끝 링크 */
+  /** 복구 계획(03-flows 40 · R-256) — `core` · `none` · `untested` · `stale`. 정기 점검 "재해 복구 테스트" 줄 끝 링크 */
   recovery?: string
   /** 표시(03-flows 42 · R-271) — `public`(외부 공개) · `candidate`(공개 후보). 정기 점검 "공개 서버 점검" 줄 끝 링크 */
   mark?: string

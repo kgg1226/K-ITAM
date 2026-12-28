@@ -7,7 +7,7 @@ import { overflowsX, uniqueTag, unusedClassCode, watchErrors } from './helpers'
  * 공지 첨부 없이 켜지지 않음 → 공지 세 칸으로 켬 → 근무지 "재택 · 서울" → 임직원에 근무지 → 원격 접속 기록 CSV(출처 VPN, 서울 한 줄 · 일본 한 줄)
  * 가져오기 → 임직원 · 자산 상세 구획에 미확인 → 오늘 할 일 "해외 접속" → 확인 → 오늘 할 일에서 빠짐.
  * 서버는 `ACCESS_GEO_CSV=e2e/fixtures/geo-doc.csv`(문서용 대역 198.51.100.0/24 = KR · 203.0.113.0/24 = JP 두 줄)로 띄운다 — 실제 IP 위치 DB 를
- * 싣지 않는다. 켜기는 설치마다 한 번이라 **빈 시험 DB 에서만 돈다**(`E2E_EMPTY_DB=1`). 이름은 지어낸 것, 메일은 example.com.
+ * 싣지 않는다. 켜기는 설치마다 한 번이라 **빈 테스트 DB 에서만 돈다**(`E2E_EMPTY_DB=1`). 이름은 지어낸 것, 메일은 example.com.
  * 캡처는 `SHOT_DIR` 이 있을 때만.
  */
 const shot = async (page: Page, name: string, fullPage = true) => {
@@ -25,7 +25,7 @@ function kstAgo(days: number, minute: number): string {
 const PDF = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[]/Count 0>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n')
 
 test('접속 위치 기록 — 공지 첨부로 켜고, 가져온 해외 접속을 확인한다 (R-195)', async ({ page }) => {
-  test.skip(process.env.E2E_EMPTY_DB !== '1', '빈 시험 DB 에서만 — E2E_EMPTY_DB=1')
+  test.skip(process.env.E2E_EMPTY_DB !== '1', '빈 테스트 DB 에서만 — E2E_EMPTY_DB=1')
   test.setTimeout(180_000)
   const errors = watchErrors(page)
   const tag = uniqueTag()
@@ -36,7 +36,7 @@ test('접속 위치 기록 — 공지 첨부로 켜고, 가져온 해외 접속�
   const state = page.locator('.access-setting__state')
   const fresh = !(await state.textContent())?.startsWith('켜짐')
   if (!fresh) {
-    expect((await page.request.delete('/api/ip-guard/access-location/setting', { data: { reason: '시험 다시 돌림' } })).status()).toBeLessThan(300)
+    expect((await page.request.delete('/api/ip-guard/access-location/setting', { data: { reason: '테스트 다시 돌림' } })).status()).toBeLessThan(300)
     await page.reload()
   }
   await expect(state).toHaveText('꺼짐')

@@ -7,7 +7,7 @@ import { overflowsX, uniqueTag, watchErrors } from './helpers'
  * 리뷰 R-291 — 핵심 자산 복구 계획의 "마지막 백업" 줄(03-flows 40 · 기준 그림 recovery-plan-1220).
  * ① 연동하지 않은 서버(기본): 자원 ID 가 있는 핵심 자산이어도 줄이 없다.
  * ② `E2E_CLOUD=1`(서버를 `CLOUD_PROVIDER=aws` 로 띄웠을 때만): 수집 결과를 DB 에 넣고 값 · 주황 · 출처 title, 권한 없음이면 줄이 없고
- *    외부 연동 "AWS 읽기 연결" 줄에 "백업 조회 · 권한 없음". AWS 응답 · 서명 · 넘김 판정은 DB 시험 recovery-backup.db 가 본다
+ *    외부 연동 "AWS 읽기 연결" 줄에 "백업 조회 · 권한 없음". AWS 응답 · 서명 · 넘김 판정은 DB 테스트 recovery-backup.db 가 본다
  *    (이 컨테이너는 AWS 로 나갈 수 없다). 캡처는 `SHOT_DIR` 이 있을 때만. 계정 번호 · ARN 은 지어낸 값, 이름은 지어낸 이름.
  */
 test.describe.configure({ mode: 'serial' })
@@ -19,7 +19,7 @@ const shot = async (page: Page, name: string) => {
   if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/${name}.png`, fullPage: true })
 }
 async function feature(page: Page, on: boolean) {
-  const r = await page.request.put('/api/settings/features', { data: { id: 'recovery-plan', on, reason: '시험 — 마지막 백업 줄' } })
+  const r = await page.request.put('/api/settings/features', { data: { id: 'recovery-plan', on, reason: '테스트 — 마지막 백업 줄' } })
   expect(r.status()).toBe(200)
 }
 
@@ -52,7 +52,7 @@ test('연동하지 않은 설치처 — 자원 ID 가 있어도 마지막 백업
   await feature(page, true)
   const id = await coreAsset(page, uniqueTag(5), `i-e2e${uniqueTag(6).toLowerCase()}`)
   await page.goto(`/ko/assets/${id}`)
-  await expect(page.locator('section.asset-recovery dt')).toHaveText(['복구 목표', '대체 수단', '복구 담당', '절차 문서', '최근 시험'])
+  await expect(page.locator('section.asset-recovery dt')).toHaveText(['복구 목표', '대체 수단', '복구 담당', '절차 문서', '최근 테스트'])
 })
 
 test('연동한 설치처 — 마지막 백업 값 · 주황 · 출처, 권한 없음이면 줄 없음 · 외부 연동 갈래(리뷰 R-291)', async ({ page }) => {
@@ -86,7 +86,7 @@ test('연동한 설치처 — 마지막 백업 값 · 주황 · 출처, 권한 �
     await page.setViewportSize({ width: 1280, height: 900 })
     await page.goto(`/ko/assets/${freshId}`)
     const sec = page.locator('section.asset-recovery')
-    await expect(sec.locator('dt')).toHaveText(['복구 목표', '대체 수단', '복구 담당', '절차 문서', '최근 시험', '마지막 백업'])
+    await expect(sec.locator('dt')).toHaveText(['복구 목표', '대체 수단', '복구 담당', '절차 문서', '최근 테스트', '마지막 백업'])
     const dd = sec.locator('dd').nth(5)
     await expect(dd).toHaveAttribute('title', /^AWS Backup · \d{4}\/\d{2}\/\d{2} \d{2}:\d{2} 받음$/)
     await expect(dd.locator('.asset-recovery__warn')).toHaveCount(0)
@@ -119,7 +119,7 @@ test('연동한 설치처 — 마지막 백업 값 · 주황 · 출처, 권한 �
     await page.locator('#integrations').scrollIntoViewIfNeeded()
     await shot(page, 'r291-integrations-denied-light-1280')
   } finally {
-    // 다음 실행 · 다른 시험이 같은 상태에서 시작하게 — 이 시험이 넣은 수집 줄만 지운다
+    // 다음 실행 · 다른 테스트가 같은 상태에서 시작하게 — 이 테스트가 넣은 수집 줄만 지운다
     await c.cloudSyncRun.deleteMany({ where: { kind: 'BACKUP' } })
     await c.cloudBackup.deleteMany({ where: { resourceArn: { in: [arn(fresh), arn(old)] } } })
     await c.cloudResource.deleteMany({ where: { resourceId: { in: [fresh, old] } } })

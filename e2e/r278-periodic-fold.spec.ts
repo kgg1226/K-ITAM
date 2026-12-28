@@ -10,7 +10,7 @@ import { kstToday } from '@/core/domain/day'
  * ① 구획 안은 기한 지남 → 미완료, 완료한 줄은 "완료 n건" 접힌 한 줄 ② 대상이 없는 업무는 "대상 없음 n건" 접힌 한 줄(이름 · 사유)
  * ③ 대시보드 원은 기한 지남 · 14일 이하 미완료만, 기준은 title. ④ 대상이 이번 기간 안에 생긴 업무는 사유 "다음 기간부터"(13-346).
  * 완료 줄을 만들려고 "복구 리허설" 을 창구로 두 번(앞 분기 · 이번 분기) 기록하고 끝에 그 두 줄을 지운다 — 그 줄이 이미 완료면 그대로 쓴다.
- * 대상 없음은 보조저장매체 표시 분류가 하나도 없는 DB 에서만 본다(공용 시험 DB 는 다른 시험이 분류를 만든다). 캡처는 `SHOT_DIR` 이 있을 때만.
+ * 대상 없음은 보조저장매체 표시 분류가 하나도 없는 DB 에서만 본다(공용 테스트 DB 는 다른 테스트가 분류를 만든다). 캡처는 `SHOT_DIR` 이 있을 때만.
  */
 
 const db = () => new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }) })
@@ -114,7 +114,7 @@ test('정기 점검 — 완료 접기 · 대상 없음 · 줄 순서 · 대시�
       await shot(page, `checks-open-${width}-${theme}`)
     }
 
-    // ③ 대시보드 원 — 세는 기준은 title. 숫자는 기한 지남 · 14일 이하 미완료(값은 DB 시험이 본다)
+    // ③ 대시보드 원 — 세는 기준은 title. 숫자는 기한 지남 · 14일 이하 미완료(값은 DB 테스트가 본다)
     await page.setViewportSize({ width: 1280, height: 900 })
     await page.goto('/ko')
     const card = todayCard(page)

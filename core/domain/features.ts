@@ -60,7 +60,7 @@ export const FEATURES = [
   { id: 'training-sync', group: 'AUDIT', uses: [], pages: [], apis: [] },
   // 주요 직무자(13-301 · 리뷰 R-255) — 임직원 목록 보안 등급 칸 · 연 1회 재검토 줄 · 명단 내려받기
   { id: 'key-roles', group: 'AUDIT', uses: [], pages: [], apis: [/^\/api\/directory\/key-roles$/] },
-  // 핵심 자산 복구 계획(13-302 · 리뷰 R-256) — 자산 상세 복구 계획 구획 · 목록 선택 칸 · 즉시 내보내기 · 연 1회 재해 복구 시험 줄
+  // 핵심 자산 복구 계획(13-302 · 리뷰 R-256) — 자산 상세 복구 계획 구획 · 목록 선택 칸 · 즉시 내보내기 · 연 1회 재해 복구 테스트 줄
   { id: 'public-servers', group: 'AUDIT', uses: [], pages: [], apis: [/^\/api\/lifecycle\/assets\/[^/]+\/public-candidate$/] },
   { id: 'recovery-plan', group: 'AUDIT', uses: [], pages: [], apis: [/^\/api\/lifecycle\/assets\/[^/]+\/recovery(\/tests)?$/] },
   // 보안시스템(13-314 · 리뷰 R-266) — 분류 화면 "보안시스템" 체크 · 분기 정책 검토 줄. 주소가 따로 없다
@@ -109,7 +109,7 @@ export function parseFeaturesOn(raw: unknown): ReadonlySet<FeatureId> {
   return new Set(raw.filter((v): v is FeatureId => isFeatureId(v) && isToggleable(v)))
 }
 
-/** 켜져 있는가. 기본 묶음은 늘 켜짐. 켠 목록을 모르면(시험 · 예약 작업 밖) 처음 설치 값으로 본다 */
+/** 켜져 있는가. 기본 묶음은 늘 켜짐. 켠 목록을 모르면(테스트 · 예약 작업 밖) 처음 설치 값으로 본다 */
 export function isFeatureOn(on: ReadonlySet<FeatureId> | undefined, id: FeatureId): boolean {
   if (!isToggleable(id)) return true
   return (on ?? new Set(DEFAULT_ON)).has(id)

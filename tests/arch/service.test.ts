@@ -35,7 +35,7 @@ const LOG_EXEMPT_TABLES = ['costAccrual', 'eolReview', 'auditItem', 'planSeatMon
 
 /**
  * 이력이 change_log 가 아니라 **asset_event** 인 자산 곁의 표(02-data-model). 쓰면 같은 함수 안에서 `event.append(` 로 남겨야 한다 —
- * 핵심 자산 복구 계획 · 시험 기록(03-flows 40 "기록", 리뷰 R-256)
+ * 핵심 자산 복구 계획 · 테스트 기록(03-flows 40 "기록", 리뷰 R-256)
  */
 const ASSET_EVENT_TABLES = ['recoveryPlan', 'recoveryTest']
 

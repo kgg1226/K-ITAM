@@ -261,7 +261,7 @@ export const INSTANT_TARGETS = ['assets', 'risk', 'accounts', 'changes', 'logins
 export type InstantTarget = (typeof INSTANT_TARGETS)[number]
 
 /**
- * 기능이 켜졌을 때만 줄이 있는 대상(03-flows 37 "꺼진 동안") — 등록(`slot`) 밖에서 숨는 자리라 구조 시험(tests/arch/features)이 이 표도 센다
+ * 기능이 켜졌을 때만 줄이 있는 대상(03-flows 37 "꺼진 동안") — 등록(`slot`) 밖에서 숨는 자리라 구조 테스트(tests/arch/features)이 이 표도 센다
  */
 export const INSTANT_TARGET_FEATURE = { recovery: 'recovery-plan', risk: 'risk-export' } as const satisfies Partial<Record<InstantTarget, FeatureId>>
 
@@ -536,7 +536,7 @@ export function instantManifestText(input: {
 export function instantRecoveryFile(
   rows: RecoveryExportRow[], look: { classPath: (id: string | null) => string; name: (v: string) => string },
 ): CsvFile {
-  const header = ['자산번호', '이름', '분류', '복구 목표', '데이터 손실 허용', '대체 수단', '복구 담당', '절차 문서', '최근 시험일', '걸린 시간', '결과', '시험 기록 수']
+  const header = ['자산번호', '이름', '분류', '복구 목표', '데이터 손실 허용', '대체 수단', '복구 담당', '절차 문서', '최근 테스트일', '걸린 시간', '결과', '테스트 기록 수']
   const out: CsvCell[][] = rows.map((r) => [
     r.assetNo, r.name, look.classPath(r.classId), r.rto || null, r.rpo || null, r.alternative || null, r.owner ? look.name(r.owner) : null,
     r.doc || null, r.testedOn || null, r.took || null, r.result || null, r.tests,

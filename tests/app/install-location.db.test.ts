@@ -82,7 +82,7 @@ describe('설치 위치 목록', () => {
     }
     // 낡은 판은 거절
     await expect(updateInstallLocation(admin, { id: a.id, version: 1, protectedZone: false })).rejects.toThrow(Conflict)
-    // 물류센터 통신실 → 본사 서버실 로 바꾸면 합침(폐기 자산의 값도 바뀐다). 확인 표시는 13-353 ④(아래 시험)
+    // 물류센터 통신실 → 본사 서버실 로 바꾸면 합침(폐기 자산의 값도 바뀐다). 확인 표시는 13-353 ④(아래 테스트)
     await updateInstallLocation(admin, { id: b.id, version: 1, name: '본사 서버실', merge: true })
     expect(await prisma.installLocation.count()).toBe(1)
     expect((await listInstallLocations(admin)).rows.map((r) => [r.name, r.count])).toEqual([['본사 서버실', 2]])

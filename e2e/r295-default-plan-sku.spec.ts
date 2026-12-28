@@ -3,7 +3,7 @@
 // - 켜짐: 등록 창 기본 플랜 칸 아래 "연동 라이선스"(다른 플랜에 연결된 것은 비활성) → 저장하면 기본 플랜에 연결 →
 //   상세 요약 줄 할당 수 옆 회색 "자동" 태그(title "Google Workspace 연동 · 시각") → 수정 창에 연결 값이 차 있음 →
 //   플랜을 더하면 수정 창의 칸은 사라지고, 기본 플랜의 플랜 수정 칸에서 연결이 보인다
-// 바깥 서비스는 부르지 않는다 — 연결 정보 · 수집 실행 · SKU 는 이 시험이 DB 에 직접 넣고, 끝에 자기 줄만 지운다.
+// 바깥 서비스는 부르지 않는다 — 연결 정보 · 수집 실행 · SKU 는 이 테스트가 DB 에 직접 넣고, 끝에 자기 줄만 지운다.
 import { expect, test, type Page } from '@playwright/test'
 import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '@prisma/client'
@@ -26,7 +26,7 @@ async function both(page: Page, name: string) {
   await page.evaluate(() => { document.documentElement.dataset.theme = 'light' })
 }
 async function feature(page: Page, on: boolean) {
-  const r = await page.request.put('/api/settings/features', { data: { id: 'seat-sync', on, reason: '시험 — 기본 플랜 연동 라이선스' } })
+  const r = await page.request.put('/api/settings/features', { data: { id: 'seat-sync', on, reason: '테스트 — 기본 플랜 연동 라이선스' } })
   expect(r.status()).toBe(200)
 }
 

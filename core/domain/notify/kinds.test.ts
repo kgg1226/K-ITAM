@@ -82,10 +82,10 @@ describe('대신 받음(03-flows 17, 05-questions U6-1)', () => {
   })
 })
 
-describe('메신저 시험 글(03-flows 17, 단계 U-6 완료 조건)', () => {
+describe('메신저 테스트 글(03-flows 17, 단계 U-6 완료 조건)', () => {
   it('이름 · 이메일 · IP 가 없다 — 고정 문구와 알림함 주소만', () => {
     const text = messengerTestText('https://ledger.example/ko/notifications')
-    expect(text).toBe('[K-ITAM] 메신저 연결 시험 — 알림함에서 확인하십시오: https://ledger.example/ko/notifications')
+    expect(text).toBe('[K-ITAM] 메신저 연결 테스트 — 알림함에서 확인하십시오: https://ledger.example/ko/notifications')
     expect(text).not.toMatch(/@/)
     expect(text.replace('https://ledger.example/ko/notifications', '')).not.toMatch(/\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}/)
     // 받는 자리가 주소 하나뿐이다 — 누른 사람의 정보를 넘길 길이 없다

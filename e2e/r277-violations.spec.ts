@@ -9,7 +9,7 @@ import { kstDay, uniqueTag, watchErrors } from './helpers'
  * - "해당 없음" 은 메모가 없으면 창 안 오류 한 줄, 메모가 있으면 줄이 "최근 처리" 로
  * - 대시보드 오늘 할 일 "분실 조치 n건"(13-376 ③)
  * - 정기 점검 반기 줄 완료 창: 자동 줄 "반기 탐지 n건 · 미조치 m건" · 종류별 표 · "보기 →"
- * 수집 · 권한 · 건수는 DB 시험 `tests/app/violation-action.db.test.ts` 가 본다. 위반 줄은 이 시험이 자산 · 사람과 함께 직접 넣는다(수집 작업은 30분마다라 기다리지 않는다).
+ * 수집 · 권한 · 건수는 DB 테스트 `tests/app/violation-action.db.test.ts` 가 본다. 위반 줄은 이 테스트가 자산 · 사람과 함께 직접 넣는다(수집 작업은 30분마다라 기다리지 않는다).
  * 기능 "위반 조치" 는 저장 api 로 켜고 끝에서 끈다. 이름은 지어낸 값, 메일은 example.com. 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r277/).
  */
 test.describe.configure({ mode: 'serial' })
@@ -24,7 +24,7 @@ async function shot(page: Page, name: string) {
 }
 
 async function feature(page: Page, on: boolean) {
-  const r = await page.request.put('/api/settings/features', { data: { id: 'violation-action', on, reason: '시험 — 위반 조치' } })
+  const r = await page.request.put('/api/settings/features', { data: { id: 'violation-action', on, reason: '테스트 — 위반 조치' } })
   expect(r.status()).toBe(200)
 }
 
@@ -127,7 +127,7 @@ test('조치 필요 탭 · 조치 기록 창 · 해당 없음 사유 · 오늘 �
   await expect(scroll).toBeVisible()
   await shot(page, 'tab-390')
 
-  // ③ 오늘 할 일 — 분실 조치 n건(이 시험의 두 줄 이상)
+  // ③ 오늘 할 일 — 분실 조치 n건(이 테스트의 두 줄 이상)
   await page.goto('/ko')
   await theme(page, 'light', 1280)
   const card = page.locator('a.today-card[href="/ko/violations"]')
@@ -144,7 +144,7 @@ test('조치 필요 탭 · 조치 기록 창 · 해당 없음 사유 · 오늘 �
     await expect(check).toBeVisible()
     await check.getByRole('button', { name: '완료 기록' }).click()
     const box = page.getByRole('dialog', { name: /보안 위반 조치 검토/ })
-    // 이 시험이 넣은 끝난 반기 줄 — 매체 반납 1(조치) · 반입 1(미조치). 캡처 DB 가 아니면 다른 줄이 더해질 수 있어 하한만 본다
+    // 이 테스트가 넣은 끝난 반기 줄 — 매체 반납 1(조치) · 반입 1(미조치). 캡처 DB 가 아니면 다른 줄이 더해질 수 있어 하한만 본다
     await expect(box.locator('.log-review__auto-val').first()).toHaveText(/^반기 탐지 \d+건 · 미조치 \d+건$/)
     const nums = (await box.locator('.log-review__auto-val').first().innerText()).match(/\d+/g)!.map(Number)
     expect(nums[0]).toBeGreaterThanOrEqual(2)
@@ -170,7 +170,7 @@ test('조치 필요 탭 · 조치 기록 창 · 해당 없음 사유 · 오늘 �
   await sentence.getByRole('link', { name: '조건 해제' }).click()
   await expect(page).toHaveURL(/\/ko\/violations$/)
 
-  // 정리 — 이 시험이 넣은 위반 줄을 닫는다(지우지 않음 — 다른 시험 줄과 섞이지 않게 openKey 만 비운다)
+  // 정리 — 이 테스트가 넣은 위반 줄을 닫는다(지우지 않음 — 다른 테스트 줄과 섞이지 않게 openKey 만 비운다)
   const d = db()
   try {
     await d.violationCase.updateMany({ where: { id: { in: ids }, resolvedAt: null }, data: { resolvedAt: new Date(), openKey: null } })

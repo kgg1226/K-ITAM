@@ -113,7 +113,7 @@ Drizzle 과 차이가 크지 않았고 **마이그레이션 도구 성숙도 하
 | 원본 | 영국 국가사이버보안센터(NCSC)가 2019년 공개한 유출 비밀번호 상위 10만 개(Have I Been Pwned 의 Pwned Passwords 에서 뽑음). SecLists 저장소가 옮겨 둔 `Passwords/Common-Credentials/100k-most-used-passwords-NCSC.txt` 를 받았다(99,839줄, SHA-256 은 목록 파일 머리 주석) |
 | 라이선스 | SecLists 저장소는 MIT. 원본 목록 자체의 사용 조건은 공개 자료에서 따로 확인하지 못했다 [불확실] — NCSC · Have I Been Pwned 가 무료 공개 · 내려받기로 배포한 자료다. 라이선스 해석은 법률 검토가 아니다(13-295 와 같다) |
 | 담은 것 | 소문자로 바꿔 **8자 이상만**(최소 길이 설정 하한 8자 — 더 짧은 것은 하한이 먼저 거절한다, 13-338 ⑤. 15자 이상만 담았던 R-259 판은 324건), 겹침 제거, 이메일 꼴 줄과 원본 도구의 16진 표기 줄(`$hex[…]`)은 뺌 → **46,441건**. 심사 때 "내장 목록의 판과 건수" 는 이 줄과 목록 파일 머리 주석이다 |
-| 위치 | `core/domain/access/common-passwords.json`(값, 약 670 KB) · `common-passwords.ts`(출처 · 건수 주석, 읽기) · `password-list.ts`(판정 — 서버만 읽는다. 비밀번호 변경 화면이 읽는 `password.ts` 는 목록을 import 하지 않아 브라우저로 가지 않는다). 값은 JSON 이다 — 원본 글자가 소스의 날짜 · 숫자 꼴 구조 시험에 걸리지 않게 소스 밖에 둔다 |
+| 위치 | `core/domain/access/common-passwords.json`(값, 약 670 KB) · `common-passwords.ts`(출처 · 건수 주석, 읽기) · `password-list.ts`(판정 — 서버만 읽는다. 비밀번호 변경 화면이 읽는 `password.ts` 는 목록을 import 하지 않아 브라우저로 가지 않는다). 값은 JSON 이다 — 원본 글자가 소스의 날짜 · 숫자 꼴 구조 테스트에 걸리지 않게 소스 밖에 둔다 |
 | 맞대는 법 | 새 비밀번호를 소문자로 바꿔 목록에 **통째로** 있는지만 본다. 앞뒤에 글자를 붙인 변형은 잡지 않는다(최소 길이가 그 몫을 한다) |
 | 고지 | 배포물 고지 파일(13-295)은 npm 패키지만 담는다 — 이 목록의 출처는 이 절과 목록 파일 머리 주석에 적는다 |
 
@@ -167,8 +167,8 @@ Drizzle 과 차이가 크지 않았고 **마이그레이션 도구 성숙도 하
 | `pretendard` | 글꼴(위 "스택", 1.3.9 고정) |
 | `@fontsource/nanum-gothic-coding` | 고정폭 글꼴(위 "스택", 5.3.0 고정) |
 | `typescript` | 타입 검사(위 "스택") |
-| `vitest` | 단위 · 구조 · DB 시험(위 "스택") |
-| `@playwright/test` | e2e 시험(위 "스택") |
+| `vitest` | 단위 · 구조 · DB 테스트(위 "스택") |
+| `@playwright/test` | e2e 테스트(위 "스택") |
 | `eslint` | 정적 검사 |
 | `eslint-config-next` | Next.js 정적 검사 규칙 |
 | `@types/node` | Node 타입 |
@@ -178,7 +178,7 @@ Drizzle 과 차이가 크지 않았고 **마이그레이션 도구 성숙도 하
 
 ### 바깥 주소 허용 목록
 
-서버가 바깥으로 부르는 곳과, 코드에 적힌 바깥 주소는 이 표만이다. **서버 코드(`'use client'` 가 없는 파일)에서 `fetch(` 의 첫 인자가 `/` 로 시작하는 앱 안 주소가 아니면 그 파일이 이 표의 "파일" 칸에 있어야 한다.** 코드의 `http(s)://호스트` 글자도 이 표의 호스트만 쓴다(시험 파일은 빼고).
+서버가 바깥으로 부르는 곳과, 코드에 적힌 바깥 주소는 이 표만이다. **서버 코드(`'use client'` 가 없는 파일)에서 `fetch(` 의 첫 인자가 `/` 로 시작하는 앱 안 주소가 아니면 그 파일이 이 표의 "파일" 칸에 있어야 한다.** 코드의 `http(s)://호스트` 글자도 이 표의 호스트만 쓴다(테스트 파일은 빼고).
 
 | 호스트 | 파일 | 무엇 | 근거 |
 |---|---|---|---|
@@ -197,18 +197,18 @@ Drizzle 과 차이가 크지 않았고 **마이그레이션 도구 성숙도 하
 | `www.googleapis.com` | `core/app/workspace/http.ts` | 부르지 않는다 — Google 범위 이름 `https://www.googleapis.com/auth/apps.licensing` · `…/auth/admin.directory.user.readonly` 이 이 호스트 꼴이라 코드에 글자가 있다(토큰 요청의 `scope` 값) | 03-flows 41 · 14-3 · 리뷰 R-293 · R-300 |
 | `admin.googleapis.com` | `core/app/workspace/http.ts` | 임직원 자동 반영 — Directory API `users.list`(GET 만, 쪽 넘김 `pageToken`, 범위 `admin.directory.user.readonly`) | 03-flows 14-3 · 03-decisions 13-357 · 리뷰 R-300 |
 | (설치처 Jamf Pro 주소 `JAMF_URL`) | `core/app/endpoint/index.ts` | PC 보안 상태 수집 — Jamf Pro API 토큰 · computers-inventory 조회. 호스트는 설치처 설정이라 코드에 글자가 없다. `https://` 만 받는다 | 05-operations "PC 보안 상태 수집" · 03-decisions 13-278 |
-| `account.docusign.com` · `account-d.docusign.com` | `modules/directory/sync.ts` | 보안 서약 자동 수집 — Docusign JWT 토큰(`/oauth/token`) · 계정의 주소(`/oauth/userinfo`). 둘 중 설치처 설정 `DOCUSIGN_AUTH_HOST` 하나(기본 운영 `account.docusign.com`, 시험 계정 `account-d`). SDK 를 넣지 않고 Node 내장 `crypto` 로 RS256 서명. `PLEDGE_PROVIDER=docusign` 이고 기능이 켜졌을 때만 | 03-flows 34 · 03-decisions 13-290 · 리뷰 R-244 |
+| `account.docusign.com` · `account-d.docusign.com` | `modules/directory/sync.ts` | 보안 서약 자동 수집 — Docusign JWT 토큰(`/oauth/token`) · 계정의 주소(`/oauth/userinfo`). 둘 중 설치처 설정 `DOCUSIGN_AUTH_HOST` 하나(기본 운영 `account.docusign.com`, 테스트 계정 `account-d`). SDK 를 넣지 않고 Node 내장 `crypto` 로 RS256 서명. `PLEDGE_PROVIDER=docusign` 이고 기능이 켜졌을 때만 | 03-flows 34 · 03-decisions 13-290 · 리뷰 R-244 |
 | (Docusign 계정의 `base_uri` — `https://<이름>.docusign.net`) | `modules/directory/sync.ts` | 보안 서약 자동 수집 — 완료 봉투 목록 · 서명본(`documents/combined`). 호스트는 `userinfo` 가 주는 값이라 코드에 글자가 없다. `https://` 이고 `.docusign.net` 으로 끝날 때만 토큰을 보낸다 | 03-flows 34 · 리뷰 R-244 |
 | `adlnet.gov` | — | 같은 자리, xAPI 동사 식별자(`http://adlnet.gov/expapi/verbs/completed` · `passed`)를 조회 조건 글자로 쓴다. 주소 꼴의 이름이라 서버가 부르지 않는다 | 리뷰 R-244 |
 | (설치처 LRS 주소 `XAPI_LRS_URL`) | `modules/directory/sync.ts` | 보안 교육 이수 자동 수집 — xAPI statements 조회(1.0.3). 호스트는 설치처 설정이라 코드에 글자가 없다. `https://` 만 받고, 다음 쪽(`more`)은 같은 출처만 따른다 | 03-flows 34 · 리뷰 R-244 |
 | `data.iana.org` | `core/app/domain-check/index.ts` | 도메인 · 인증서 만료 확인 — IANA RDAP 부트스트랩(`/rdap/dns.json`, 주소 글자는 `core/domain/domain-check.ts`). 실행마다 한 번, 10초 | 05-operations "도메인 · 인증서 만료 확인" · 03-flows 33 |
 | (부트스트랩이 가리키는 등록 기관 RDAP 서버 · 자산 이름의 443) | `core/app/domain-check/index.ts` | 도메인 · 인증서 만료 확인 — RDAP `domain/{이름}`(https 만, 리디렉션 세 번까지) · 인증서 만료일(TLS 접속만, 본문 없음). 호스트는 자산 이름 · 부트스트랩 값이라 코드에 글자가 없다. 이름이 공인 IP 로만 풀릴 때만 접속 | 05-operations "외부 연동" · 03-flows 33 |
-| (설치처 회사 계정 공급자 `OIDC_ISSUER`) | `core/app/access/company.ts` | 회사 계정 로그인 — 이 파일은 접속 보안 상태 줄의 발견 문서 확인(3초)만 부르고, 로그인은 Better Auth `genericOAuth` 플러그인이 부른다(설정은 lib/auth.ts). 발견 문서 · 서명 키(JWKS) · 토큰 교환 · 사용자 정보. 호스트는 설치처 설정이라 코드에 글자가 없다. `https://` 만 받는다(같은 서버 안 127.0.0.1 · localhost 만 http — 시험용) | 03-flows 32 · 03-decisions 13-282 |
+| (설치처 회사 계정 공급자 `OIDC_ISSUER`) | `core/app/access/company.ts` | 회사 계정 로그인 — 이 파일은 접속 보안 상태 줄의 발견 문서 확인(3초)만 부르고, 로그인은 Better Auth `genericOAuth` 플러그인이 부른다(설정은 lib/auth.ts). 발견 문서 · 서명 키(JWKS) · 토큰 교환 · 사용자 정보. 호스트는 설치처 설정이라 코드에 글자가 없다. `https://` 만 받는다(같은 서버 안 127.0.0.1 · localhost 만 http — 테스트용) | 03-flows 32 · 03-decisions 13-282 |
 | (설치처 감시 서비스의 신호 주소 `HEARTBEAT_URL` · `BACKUP_HEARTBEAT_URL`) | `deploy/ops/heartbeat.sh` | 가동 신호 · 백업 신호(빈 요청, 5초). 앱이 아니라 backup 컨테이너가 부른다. 호스트는 설치처 설정이라 코드에 글자가 없다. `https://` 만 받는다 | 05-operations "감시 신호가 끊겼을 때" · 03-decisions 13-287 |
 | `api.github.com` | `modules/feedback/github.ts` | 의견함의 비슷한 묶음 · 묶음 현황(토큰 없음, 3초) | 03-decisions 13-131 |
 | `api.github.com` | `core/app/release/index.ts` | 업데이트 확인 — 공개 릴리스 목록(`repos/{UPDATE_CHECK}/releases`, 토큰 없음, 5초, 하루 한 번). 저장소 이름 말고 보내는 값이 없다. `UPDATE_CHECK=off` 면 부르지 않는다 | 05-operations "버전 내기와 업데이트 확인" · 03-decisions 13-315 |
 | `github.com` | — | 새 이슈 · 비공개 신고 화면 링크. 서버가 부르지 않는다 — 브라우저가 새 창으로 연다 | 13-71 · 13-129 |
-| `hooks.slack.com` | `core/app/notify/index.ts` | 중요 알림 · 시험 발송(메신저 Slack). 주소는 비밀이라 코드에는 받는 꼴의 앞부분(`https://hooks.slack.com/services/`)만 있다 — 서버 설정 `MESSENGER_WEBHOOK_URL`(옛 이름 `SLACK_WEBHOOK_URL`)이 먼저, 없으면 관리자 설정의 "웹훅 주소"(13-147 · 13-281). 선택한 메신저의 꼴로 시작하지 않는 주소는 저장하지 않아 서버가 다른 곳으로 보내지 않는다 | 05-operations "외부 연동" · 13-147 · 리뷰 R-234 |
+| `hooks.slack.com` | `core/app/notify/index.ts` | 중요 알림 · 테스트 발송(메신저 Slack). 주소는 비밀이라 코드에는 받는 꼴의 앞부분(`https://hooks.slack.com/services/`)만 있다 — 서버 설정 `MESSENGER_WEBHOOK_URL`(옛 이름 `SLACK_WEBHOOK_URL`)이 먼저, 없으면 관리자 설정의 "웹훅 주소"(13-147 · 13-281). 선택한 메신저의 꼴로 시작하지 않는 주소는 저장하지 않아 서버가 다른 곳으로 보내지 않는다 | 05-operations "외부 연동" · 13-147 · 리뷰 R-234 |
 | `chat.googleapis.com` | `core/app/notify/index.ts` | 메신저 Google Chat 의 수신 웹훅(`https://chat.googleapis.com/v1/spaces/…/messages?key=…&token=…`). 받는 꼴 · 주소 규칙은 위 줄과 같다 | 05-operations "외부 연동" · 리뷰 R-234 |
 | (Teams 워크플로 웹훅 `<이름>.logic.azure.com` · `<이름>.environment.api.powerplatform.com`) | `core/app/notify/index.ts` | 메신저 Microsoft Teams. 주소는 Teams 워크플로가 만들어 앞부분이 설치처마다 달라 코드에는 끝 도메인 꼴만 있다. Office 365 커넥터는 2026년 5월에 없어져 워크플로 주소만 받는다. 규칙은 위 줄과 같다 | 05-operations "외부 연동" · 리뷰 R-234 |
 | `docs.slack.dev` | — | 메신저 Slack 을 선택하면 "웹훅 주소" 칸 옆에 보이는 만드는 법 링크(Incoming Webhook 문서). 서버가 부르지 않는다 — 브라우저가 새 창으로 연다 | 13-147 · 리뷰 R-234 |
@@ -218,24 +218,24 @@ Drizzle 과 차이가 크지 않았고 **마이그레이션 도구 성숙도 하
 
 ### 금지 구문
 
-`child_process` · `eval(` · `new Function(` · `$queryRawUnsafe` · `$executeRawUnsafe` 는 저장소의 코드 파일(`.ts` · `.tsx` · `.js` · `.mjs` · `.cjs`, `node_modules` · `.next` 밖) 어디에도 쓰지 않는다. 예외는 아래 파일뿐이다 — 모두 시험 · 개발 도구이고 앱에 들지 않는다.
+`child_process` · `eval(` · `new Function(` · `$queryRawUnsafe` · `$executeRawUnsafe` 는 저장소의 코드 파일(`.ts` · `.tsx` · `.js` · `.mjs` · `.cjs`, `node_modules` · `.next` 밖) 어디에도 쓰지 않는다. 예외는 아래 파일뿐이다 — 모두 테스트 · 개발 도구이고 앱에 들지 않는다.
 
 | 파일 | 왜 |
 |---|---|
 | `tests/arch/deploy.test.ts` | 배포 스크립트가 `.env` 를 읽는 줄을 셸로 실제로 돌려 본다 |
 | `tests/app/release-gate.test.ts` | 릴리스 관문 스크립트를 임시 git 저장소에서 돌린다 |
 | `tests/app/demo.db.test.ts` | 시드를 따로 띄워 `DEMO_MODE` 가드가 멈추는지 본다 |
-| `tests/schema/constraints.db.test.ts` | Prisma 를 거치지 않는 SQL 로 DB 제약(CHECK)을 시험한다 |
+| `tests/schema/constraints.db.test.ts` | Prisma 를 거치지 않는 SQL 로 DB 제약(CHECK)을 테스트한다 |
 | `modules/cost/tests/plan-cost.db.test.ts` | 마이그레이션의 데이터 SQL 을 그대로 다시 돌린다 |
 | `tests/app/protective-equipment.db.test.ts` | 마이그레이션의 데이터 SQL(점검 주기 빈 값 채우기, 13-354 · 리뷰 R-298)을 그대로 다시 돌린다 |
-| `tests/app/db-roles.db.test.ts` | 배포의 DB 역할 스크립트(`deploy/ops/db-roles.sh`)를 셸로 돌려 그 SQL 을 그대로 실행하고, 앱 · 백업 역할의 권한을 시험한다(13-268) |
-| `tests/arch/supply-chain.test.ts` | 이 가드 자신 — 찾을 글자를 적어 두고, 가짜 파일로 잡히는지 시험한다 |
-| `.claude/skills/security-audit/validate-findings.test.cjs` | 개발 도구 security-audit(아래)의 자체 시험 |
-| `.claude/skills/security-audit/validate-coverage-ledger.test.cjs` | 개발 도구 security-audit(아래)의 자체 시험 |
+| `tests/app/db-roles.db.test.ts` | 배포의 DB 역할 스크립트(`deploy/ops/db-roles.sh`)를 셸로 돌려 그 SQL 을 그대로 실행하고, 앱 · 백업 역할의 권한을 테스트한다(13-268) |
+| `tests/arch/supply-chain.test.ts` | 이 가드 자신 — 찾을 글자를 적어 두고, 가짜 파일로 잡히는지 테스트한다 |
+| `.claude/skills/security-audit/validate-findings.test.cjs` | 개발 도구 security-audit(아래)의 자체 테스트 |
+| `.claude/skills/security-audit/validate-coverage-ledger.test.cjs` | 개발 도구 security-audit(아래)의 자체 테스트 |
 
 ## 제3자 라이선스 (2026-12-26, 03-decisions 13-295 · 리뷰 R-249)
 
-K-ITAM 은 MIT 라이선스로 설치처에 운영 이미지를 넘긴다(13-281). 이미지에 든 제3자 패키지의 고지는 빌드가 자동으로 만들고, 허용 목록 밖 라이선스가 운영 의존성에 들어오면 구조 시험이 멈춘다. 라이선스 해석은 법률 검토가 아니다 [불확실].
+K-ITAM 은 MIT 라이선스로 설치처에 운영 이미지를 넘긴다(13-281). 이미지에 든 제3자 패키지의 고지는 빌드가 자동으로 만들고, 허용 목록 밖 라이선스가 운영 의존성에 들어오면 구조 테스트가 멈춘다. 라이선스 해석은 법률 검토가 아니다 [불확실].
 
 **고지 파일.** Dockerfile 빌드 단계가 `npm prune` 앞에서 `npm sbom --omit=dev --sbom-format spdx`(npm 내장, 새 라이브러리 없음)로 목록을 만들고(npm sbom 은 폴더가 없는 패키지가 있으면 멈춘다), 운영 의존성 정리(R-15 줄들 · elkjs) 뒤에 `scripts/third-party-notices.ts` 가 폴더가 없는 패키지를 빼고 두 파일을 쓴다.
 
@@ -272,7 +272,7 @@ K-ITAM 은 MIT 라이선스로 설치처에 운영 이미지를 넘긴다(13-281
 |---|---|---|---|
 | Modern Web Guidance (Google Chrome, Apache-2.0) | 화면 코드(HTML · CSS · 브라우저 쪽 JS)를 쓸 때, 설계 문서 · 시안 · 룰북을 읽은 **다음** | 판 고정 · 사용 통계 늘 끔(`DISABLE_TELEMETRY=1`) · 설계와 달라지면 코드보다 질문이 먼저 | 03-decisions 13-14 |
 | security-audit (Cloudflare, MIT) | 로그인 · 권한 · IP 제한 · 첨부 · 내보내기 · 세션을 건드리는 변경의 리뷰. 전체 감사는 운영 배포 전 1회 · 이후 매년 1회(13-308 — 그 밖에는 운영자가 시킬 때만) | 커밋 고정 · 결과물은 저장소 밖 · 확정된 것만 리뷰 지적으로 · 보고서 요지와 조치 기록은 `docs/review/security-check/` · 운영 · 검증 서버에 돌리지 않음 | 03-decisions 13-15 · 13-308 |
-| ZAP 기본 점검 (ZAP 프로젝트, Apache-2.0) — 도커 이미지 `zaproxy/zap-stable` 2.16.1 | CI 의 "자동 웹 점검" 단계 — 변경마다 러너 안의 시험 서버를 수동 점검으로 훑는다. 예외 목록 밖의 높은 위험이면 실패 | 판 + digest 고정(`.github/scripts/websec.sh` 한 곳) · 수동 점검만(공격 요청 없음) · 운영 · 검증 서버에 돌리지 않음 · 예외는 이유 필수(`.github/websec/exceptions.tsv`) · 새 액션 없이 `docker run` 으로 부름 | 03-decisions 13-308 |
+| ZAP 기본 점검 (ZAP 프로젝트, Apache-2.0) — 도커 이미지 `zaproxy/zap-stable` 2.16.1 | CI 의 "자동 웹 점검" 단계 — 변경마다 러너 안의 테스트 서버를 수동 점검으로 훑는다. 예외 목록 밖의 높은 위험이면 실패 | 판 + digest 고정(`.github/scripts/websec.sh` 한 곳) · 수동 점검만(공격 요청 없음) · 운영 · 검증 서버에 돌리지 않음 · 예외는 이유 필수(`.github/websec/exceptions.tsv`) · 새 액션 없이 `docker run` 으로 부름 | 03-decisions 13-308 |
 
 **지원 브라우저**(2026-11-29, 03-decisions 13-40) — 크롬 · 네이버 웨일 · 엣지 등 크로미움 계열 최신 두 판에서 모든 기능이 그대로 동작해야 한다. 사파리 · 파이어폭스는 깨지지 않을 만큼만. 이 밖의 브라우저를 위한 대체 코드 · 라이브러리는 넣지 않는다. Modern Web Guidance 가 묻는 "어느 브라우저까지" 의 답이 이것이다.
 

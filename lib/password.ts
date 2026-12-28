@@ -49,7 +49,7 @@ async function limited<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
-/** 시험용 — 지금 도는 계산 수. */
+/** 테스트용 — 지금 도는 계산 수. */
 export const hashingNow = () => running
 
 function derive(password: string, salt: Buffer, params: Params): Promise<Buffer> {

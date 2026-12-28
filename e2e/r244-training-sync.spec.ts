@@ -2,7 +2,7 @@
 // - 일반 설정 › 외부 연동 넷째 · 다섯째 줄 "보안 교육 이수" · "보안 서약" — 마지막 수집 · 수집 실패 n일(2일 넘으면 주황) · "등록되지 않은 이메일 n" 창
 // - 정기 점검 "로그 점검" 줄 상태 뒤 "등록되지 않은 이메일 n"(처음 보인 지 30일 넘은 것만)
 // - 임직원 상세 서약일 title "자동 수집 · Docusign · …", 정보 수정의 보안 서약 줄은 입력 칸 대신 날짜 글자
-// 바깥 서비스는 부르지 않는다 — 실행 기록 · 등록되지 않은 이메일 · 자동 수집 서약 줄은 이 시험이 DB 에 직접 넣고 끝에 지운다(자기 줄만).
+// 바깥 서비스는 부르지 않는다 — 실행 기록 · 등록되지 않은 이메일 · 자동 수집 서약 줄은 이 테스트가 DB 에 직접 넣고 끝에 지운다(자기 줄만).
 // 서버를 `TRAINING_PROVIDER=xapi PLEDGE_PROVIDER=docusign` 로 띄우고 `E2E_SYNC_PROVIDERS=1` 일 때만 돈다(자격 값은 필요 없다 — 줄 표시만 본다).
 // 기능 "보안 교육 · 서약 자동 수집" 은 저장 api 로 켜고 끝에서 다시 끈다. 이메일은 example.com, 이름은 지어낸 값.
 import { expect, test, type Page } from '@playwright/test'
@@ -20,7 +20,7 @@ const DAY = 86_400_000
 const db = () => new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }) })
 
 async function feature(page: Page, on: boolean) {
-  const r = await page.request.put('/api/settings/features', { data: { id: 'training-sync', on, reason: '시험 — 보안 교육 · 서약 자동 수집' } })
+  const r = await page.request.put('/api/settings/features', { data: { id: 'training-sync', on, reason: '테스트 — 보안 교육 · 서약 자동 수집' } })
   expect(r.status()).toBe(200)
 }
 
@@ -93,7 +93,7 @@ for (const [w, theme] of [[1280, 'light'], [1280, 'dark'], [390, 'light']] as co
     const fail = pledge.locator('.tag', { hasText: '수집 실패 · 3일' })
     await expect(fail).toHaveClass(/tag--late/)
     const open = training.getByRole('button', { name: /등록되지 않은 이메일/ })
-    // 이 시험이 넣은 둘 — 다른 시험이 남긴 줄이 있으면 더 많을 수 있다
+    // 이 테스트가 넣은 둘 — 다른 테스트가 남긴 줄이 있으면 더 많을 수 있다
     expect(Number(await open.locator('.sync-unknown__count').textContent())).toBeGreaterThanOrEqual(2)
     expect(await open.locator('.sync-unknown__count').evaluate((e) => getComputedStyle(e).color)).not.toBe(await open.evaluate((e) => getComputedStyle(e).color))
     // 테마는 쿠키로 정한다 — 어두운 캡처는 화면을 다 그린 뒤 문서의 테마 값을 바꿔 찍는다(r288 과 같다)

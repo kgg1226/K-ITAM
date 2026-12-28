@@ -10,7 +10,7 @@
 #   오차(System time)가 TIME_WARN_SECONDS(기본 1) 초를 넘음 → 경보
 #   chronyc 가 없는 곳(로컬 · CI) → 경보 없이 "확인 불가" 한 줄
 #
-# CHRONYC — `chronyc -n tracking` 대신 부를 명령(시험용 — 흉내 낸 출력을 넣는다). 경보 글에는 수치와 문서 이름만 넣는다 —
+# CHRONYC — `chronyc -n tracking` 대신 부를 명령(테스트용 — 흉내 낸 출력을 넣는다). 경보 글에는 수치와 문서 이름만 넣는다 —
 # 호스트 이름 · 내부 주소 · 기준 서버 주소를 넣지 않는다(경보 머리는 ALERT_HOST).
 set -eu
 

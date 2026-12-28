@@ -1,6 +1,6 @@
-// 즉시 내보내기(03-flows 15 "즉시 내보내기", 단계 U-12i) — DB 를 쓰는 시험이다. npm run test:db 로 돌린다.
+// 즉시 내보내기(03-flows 15 "즉시 내보내기", 단계 U-12i) — DB 를 쓰는 테스트다. npm run test:db 로 돌린다.
 // step-U 완료 조건 4: 가림 규칙(이름 · 이메일 · 빈 값) · 생성 기록 · 서버에 파일이 남지 않음 · 권한 없는 사람의 생성 거부.
-// 시험은 층 검사의 예외라 모듈의 service 와 표를 직접 써서 밑자료를 만든다.
+// 테스트는 층 검사의 예외라 모듈의 service 와 표를 직접 써서 밑자료를 만든다.
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { createHash } from 'node:crypto'
 import { prisma } from '@/core/infra/db'
@@ -22,7 +22,7 @@ const admin: Ctx = asCtx(`${tag}-ad`, OLD_ADMIN)
 const su: Ctx = asSuper(`${tag}-su`)
 /** 로그인 이력도 보는 사람 — 자산 담당자 기본값에는 `login_log` 가 없다(07-permissions) */
 const auditor: Ctx = asCtx(`${tag}-ad`, { ...OLD_ADMIN, login_log: 1 })
-/** 오늘(한국 날짜) 하루 — 시험 중에 남긴 기록이 든다 */
+/** 오늘(한국 날짜) 하루 — 테스트 중에 남긴 기록이 든다 */
 const today = () => ({ from: kstToday(), to: kstToday() })
 
 beforeEach(async () => {
@@ -38,7 +38,7 @@ afterAll(async () => {
   await prisma.$disconnect()
 })
 
-/** zip 을 끝머리에서 거꾸로 읽는다 — 쓰는 코드와 다른 길로 꺼내 본다(월간 묶음 시험과 같은 방법). */
+/** zip 을 끝머리에서 거꾸로 읽는다 — 쓰는 코드와 다른 길로 꺼내 본다(월간 묶음 테스트와 같은 방법). */
 function unzip(z: Uint8Array): Map<string, string> {
   const v = new DataView(z.buffer, z.byteOffset, z.byteLength)
   const end = z.length - 22

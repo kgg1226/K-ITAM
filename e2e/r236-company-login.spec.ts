@@ -7,7 +7,7 @@ import { startMockOidc, type MockOidc } from './fixtures/mock-oidc'
  *
  * - 설정 없음(기본 서버): 로그인 화면이 지금 그대로 — 회사 계정 버튼 · "관리자 로그인" 이 없다.
  * - 설정 있음(`E2E_COMPANY_LOGIN=1`): 서버를 `OIDC_ISSUER=http://127.0.0.1:4636` · `OIDC_CLIENT_ID=k-itam-e2e` ·
- *   `OIDC_CLIENT_SECRET=<아무 값>` · `OIDC_PROVIDER_NAME=예시 회사 계정` 으로 띄우고 돌린다. 가짜 공급자는 이 시험이 같은 포트로 띄운다.
+ *   `OIDC_CLIENT_SECRET=<아무 값>` · `OIDC_PROVIDER_NAME=예시 회사 계정` 으로 띄우고 돌린다. 가짜 공급자는 이 테스트가 같은 포트로 띄운다.
  *   주 버튼 · 관리자 로그인 펼침 · 명단 밖 거절 한 문장 · 재직 첫 로그인 · 사용자별 권한 로그인 칸 · 접속 보안 상태 줄.
  *
  * 이름은 지어낸 것, 메일은 example.com. 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r236/).
@@ -25,7 +25,7 @@ async function guest(browser: Browser, width = 1280, scheme: 'light' | 'dark' = 
 }
 
 test('설정 없음 — 로그인 화면은 지금 그대로 (R-236)', async ({ browser }) => {
-  test.skip(ON, '회사 계정을 켠 서버에서는 아래 시험이 본다')
+  test.skip(ON, '회사 계정을 켠 서버에서는 아래 테스트가 본다')
   const { ctx, page } = await guest(browser)
   await page.goto('/ko/login')
   await expect(page.locator('#email')).toBeVisible()

@@ -10,7 +10,7 @@
 #
 # 종료 코드: 0 적용 · 기록 모두 됨 / 1 적용 실패(기록은 "실패" 로 남김) / 2 인자 · 환경 문제 / 3 적용은 했으나 기록을 남기지 못함
 #
-# 시험용으로 명령을 바꿔 끼운다 — OS_VERSION_CMD(지금 판 한 줄, 기본 `rpm -q system-release --qf %{VERSION}`) ·
+# 테스트용으로 명령을 바꿔 끼운다 — OS_VERSION_CMD(지금 판 한 줄, 기본 `rpm -q system-release --qf %{VERSION}`) ·
 # OS_UPGRADE_CMD(인자 <판>, 기본 `dnf -y upgrade --releasever=<판>`) · OS_RELEASE_CHECK(새 판 목록) ·
 # OS_RECORD_CMD(인자 --result … --from … --to …, 기본 요청을 받는 벌 컨테이너의 `npm run os:record`) · OS_REBOOT_CHECK(재부팅 필요면 0 이 아닌 값).
 set -eu

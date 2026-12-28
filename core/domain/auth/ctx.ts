@@ -66,7 +66,7 @@ export type Ctx = {
   ipRestricted: boolean
   /**
    * 켠 기능 중 끌 수 있는 것(03-flows 37, 02-data-model `app_setting.featuresOn`). requireCtx 가 요청마다 한 번 싣는다.
-   * 비어 있으면(역할만 아는 자리 · 시험 · 예약 작업) 처음 설치 값으로 본다 — `isFeatureOn`
+   * 비어 있으면(역할만 아는 자리 · 테스트 · 예약 작업) 처음 설치 값으로 본다 — `isFeatureOn`
    */
   features?: ReadonlySet<FeatureId>
 }

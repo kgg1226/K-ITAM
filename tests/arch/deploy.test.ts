@@ -543,7 +543,7 @@ describe('백업 위치 창구 — BACKUP_TARGET(s3 · local)', () => {
   const run = (env: Record<string, string>, after = 'echo ok') => {
     const out = spawnSync('sh', ['-c', `. ./${ENV} && ${after}`], {
       cwd: ROOT, encoding: 'utf8',
-      // 바깥 환경을 물려받지 않는다 — 돌리는 사람의 AWS_* · BACKUP_* 가 시험에 섞이지 않게
+      // 바깥 환경을 물려받지 않는다 — 돌리는 사람의 AWS_* · BACKUP_* 가 테스트에 섞이지 않게
       env: { PATH: process.env.PATH ?? '/usr/bin:/bin', POSTGRES_USER: 'u', POSTGRES_DB: 'd', PGPASSWORD: 'p', ...env } as unknown as NodeJS.ProcessEnv,
     })
     return { status: out.status, stdout: String(out.stdout), stderr: String(out.stderr) }
@@ -727,7 +727,7 @@ describe('공인 인증서 — 이름 하나 · DNS 업체는 설정값(13-243 �
 })
 
 /**
- * 서버 시계 점검(05-operations "시각과 날짜", review R-211). 호스트에서 `chronyc -n tracking` 을 읽는다 — 시험은 흉내 낸 출력을 넣는다.
+ * 서버 시계 점검(05-operations "시각과 날짜", review R-211). 호스트에서 `chronyc -n tracking` 을 읽는다 — 테스트는 흉내 낸 출력을 넣는다.
  * 이 작업 환경에는 chrony 가 없으므로 출력 모양은 chrony 의 `tracking` 보고 형식을 옮겨 적은 것이다.
  */
 describe('서버 시계 점검 — ops/time-check.sh', () => {
@@ -786,7 +786,7 @@ describe('서버 시계 점검 — ops/time-check.sh', () => {
     const down = spawnSync('sh', [SCRIPT], { cwd: ROOT, encoding: 'utf8', env: { PATH: '/usr/bin:/bin', CHRONYC: 'false' } as unknown as NodeJS.ProcessEnv })
     expect(down.status).toBe(1)
     expect(String(down.stderr)).toContain('chronyd 에 닿지 못했다')
-    // 이 시험이 도는 곳에 chronyc 가 깔려 있으면 이 줄은 뜻이 없다 — 그때는 건너뛴다
+    // 이 테스트가 도는 곳에 chronyc 가 깔려 있으면 이 줄은 뜻이 없다 — 그때는 건너뛴다
     if (spawnSync('sh', ['-c', 'command -v chronyc'], { env: { PATH: '/usr/bin:/bin' } as unknown as NodeJS.ProcessEnv }).status === 0) return
     const none = run(null)
     expect(none.status).toBe(0)
@@ -1199,7 +1199,7 @@ describe('경보 기록 · 용량 기록 — ops/alert.sh · backup/check.sh', (
   })
 
   it('ALERT_LOG 가 없고 배포 폴더에 run/ 이 없으면(저장소) 파일을 만들지 않는다', () => {
-    const out = spawnSync('sh', [join(ROOT, 'deploy/ops/alert.sh'), '시험'], {
+    const out = spawnSync('sh', [join(ROOT, 'deploy/ops/alert.sh'), '테스트'], {
       cwd: ROOT, encoding: 'utf8', env: { PATH: '/usr/bin:/bin' } as unknown as NodeJS.ProcessEnv,
     })
     expect(out.status).toBe(1)
@@ -1351,7 +1351,7 @@ describe('감시 신호 — ops/heartbeat.sh · backup/backup.sh', () => {
     const run = (env: Record<string, string>) => {
       const dir = mkdtempSync(join(tmpdir(), 'r241-bk-'))
       const marks = join(dir, 'beats')
-      // backup.sh 를 그대로 쓰되 /backup/ 자리를 시험 폴더로 바꾼다. env.sh · heartbeat.sh 는 가짜
+      // backup.sh 를 그대로 쓰되 /backup/ 자리를 테스트 폴더로 바꾼다. env.sh · heartbeat.sh 는 가짜
       writeFileSync(join(dir, 'backup.sh'), read('deploy/backup/backup.sh').replaceAll('/backup/', `${dir}/`))
       writeFileSync(join(dir, 'env.sh'), [
         'alert() { :; }', 'BACKUP_TARGET=local',
@@ -1473,7 +1473,7 @@ describe('배포 기록 · 성공 알림 — deploy.sh · ci.yml · ops/alert.sh
     expect(readFileSync(sent, 'utf8')).toContain('{"text":"[K-ITAM · ledger-host] 배포 완료 · PR #131 · 9f3c2e1 · 2026/12/19 21:05"}')
     expect(existsSync(log)).toBe(false)
     // 경보는 그대로 남는다
-    expect(run('배포 실패 — 시험').status).toBe(0)
-    expect(readFileSync(log, 'utf8')).toContain('| 보냄 | 배포 실패 — 시험')
+    expect(run('배포 실패 — 테스트').status).toBe(0)
+    expect(readFileSync(log, 'utf8')).toContain('| 보냄 | 배포 실패 — 테스트')
   })
 })

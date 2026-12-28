@@ -4,12 +4,12 @@ import { overflowsX, uniqueTag, watchErrors } from './helpers'
 
 /**
  * 리뷰 R-159 — 조직도 인포그래픽형(03-decisions 13-234, 기준 그림 `mockup/pages-info-1212/OrgInfo.png`).
- * 공용 시험 DB 에서 돈다 — 회사 전체 값은 다른 시험의 조직도 함께 세므로 비율의 분모는 단언하지 않고 이 시험의 조직 값만 본다.
+ * 공용 테스트 DB 에서 돈다 — 회사 전체 값은 다른 테스트의 조직도 함께 세므로 비율의 분모는 단언하지 않고 이 테스트의 조직 값만 본다.
  * 캡처는 빈 DB 전용 `r159-org-empty.spec.ts`(E2E_EMPTY_DB=1)가 찍는다(리뷰 207 캡처 원칙).
  * - 최고 관리자 — 조직도 줄마다 인원 막대, 상세의 조직장 줄 · 숫자 카드 셋(구성원 · 보유 자산 · 소프트웨어 월간 비용) · 소속 막대.
  * - 임직원 조회(1)만 — 보유 자산 · 비용 카드가 빠지고 구성원 카드 하나(`asset.holder` · `cost.dashSoftware` 일반 기본값 숨김).
  * - 임직원 · 자산 · 비용 조회(1) — 세 카드.
- * 출처 IP 는 문서용 예약 대역 203.0.113.1 ~ 6(다른 시험과 겹치지 않음). 이름은 지어낸 값, 메일은 example.com.
+ * 출처 IP 는 문서용 예약 대역 203.0.113.1 ~ 6(다른 테스트와 겹치지 않음). 이름은 지어낸 값, 메일은 example.com.
  */
 const BASE = 'http://localhost:3000'
 
@@ -20,7 +20,7 @@ async function post<T = { id: string }>(page: Page, url: string, data: unknown):
   return (text ? JSON.parse(text) : null) as T
 }
 
-/** 이 시험의 조직 — 본부(직속 1 · 조직장) 아래 팀 둘(가 팀 2명 · 나 팀 1명 + 퇴사 1명), 자산은 가 팀 한 사람에게 하나 */
+/** 이 테스트의 조직 — 본부(직속 1 · 조직장) 아래 팀 둘(가 팀 2명 · 나 팀 1명 + 퇴사 1명), 자산은 가 팀 한 사람에게 하나 */
 async function fixture(page: Page, tag: string) {
   const top = await post(page, '/api/directory/orgs', { parentId: null, name: `예시 본부 ${tag}` })
   const a = await post(page, '/api/directory/orgs', { parentId: top.id, name: `예시 가팀 ${tag}` })
@@ -48,7 +48,7 @@ async function login(browser: Browser, page: Page, tag: string, levels: Record<s
   const granted = await post<{ userId: string; tempPassword: string | null }>(page, '/api/admin/accounts', { personId: person.id })
   expect(granted.tempPassword).toBeTruthy()
   const group = levels ? await post(page, '/api/admin/groups', { id: null, name: `E2E 조직도 열람 ${tag}`, description: null, levels, memberIds: [granted.userId], reason: 'e2e R-159' }) : null
-  // 로그인마다 다른 주소 묶음 — 한 시험 안 세 번의 로그인이 같은 속도 제한 버킷에 들지 않는다
+  // 로그인마다 다른 주소 묶음 — 한 테스트 안 세 번의 로그인이 같은 속도 제한 버킷에 들지 않는다
   const ip = `203.0.113.${(slot === 0 ? 1 : 4) + randomInt(3)}`
   const ctx = await browser.newContext({ baseURL: BASE, storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { 'x-real-ip': ip, origin: BASE } })
   const user = await ctx.newPage()

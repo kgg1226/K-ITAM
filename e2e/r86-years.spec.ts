@@ -7,7 +7,7 @@ import { softwareNamed, watchErrors, uniqueTag } from './helpers'
  * - 가: 사슬이 한 계약뿐이면 "연결된 계약이 없습니다." — "갱신 단추로 …" 는 그 계약에 갱신 단추가 보일 때만 잇는다(해지한 계약은 없음).
  * - 나: 금액에 주기 꼬리("/월" · "/년"), 전년 대비는 주기가 같은 바로 위 줄과만 — 월간 뒤의 연간은 "—".
  *
- * 이 시험이 만든 계약은 끝에 지운다(결제가 없어 지워진다 — 뒤 계약부터). 이름은 지어낸 것이다(03-decisions 13-150).
+ * 이 테스트가 만든 계약은 끝에 지운다(결제가 없어 지워진다 — 뒤 계약부터). 이름은 지어낸 것이다(03-decisions 13-150).
  */
 async function post<T = { id: string }>(page: Page, url: string, data: unknown): Promise<T> {
   const res = await page.request.post(url, { data })

@@ -1,4 +1,4 @@
-// 개인정보 접속기록(03-flows 36, 03-decisions 13-289 · 리뷰 R-243) — DB 를 쓰는 시험이다. npm run test:db 로 돌린다.
+// 개인정보 접속기록(03-flows 36, 03-decisions 13-289 · 리뷰 R-243) — DB 를 쓰는 테스트다. npm run test:db 로 돌린다.
 // 완료 조건: 열람 기록(목록 범위 · 상세 사람 하나 · 10분 안 다시 열기), 사유 없는 가림 끈 내보내기 거절, 같은 트랜잭션, 권한, 보관 기간 정리.
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { prisma } from '@/core/infra/db'

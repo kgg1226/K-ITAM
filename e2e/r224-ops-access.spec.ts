@@ -5,7 +5,7 @@ import { overflowsX, watchErrors } from './helpers'
  * 리뷰 R-224 — 정기 점검 "운영 권한 목록 확인"(연 1회, 최고 관리자, 03-decisions 13-274 · ISMS-P 2.2.5).
  * 연 1회 구획의 마지막 줄(구성도 현행화 다음) → 업무 이름 title 에 확인 대상 넷(AWS · GitHub · 서버 접속 · 최고 관리자) —
  * 줄 글자에는 늘어놓지 않는다(design-system v3.9) → 줄 끝 링크 "권한 내보내기 →" 는 권한 검토 줄과 같은 곳(최고 관리자 설정 "실제 권한 내보내기").
- * 업무 · 기간 기록은 한 번뿐이라 완료 기록은 **빈 시험 DB 에서만**(`E2E_EMPTY_DB=1`), 줄 · title · 링크는 공용 DB 에서도 돈다.
+ * 업무 · 기간 기록은 한 번뿐이라 완료 기록은 **빈 테스트 DB 에서만**(`E2E_EMPTY_DB=1`), 줄 · title · 링크는 공용 DB 에서도 돈다.
  * 캡처는 `SHOT_DIR` 이 있을 때만.
  */
 const empty = process.env.E2E_EMPTY_DB === '1'

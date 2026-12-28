@@ -76,7 +76,7 @@ test('첨부 — 자산에 올리고, 늘 파일로 받고, 지운다', async ({
   expect(errors).toEqual([])
 })
 
-/** 상한 시험의 자산 이름 — 실행마다 만들지 않고 이 이름으로 찾아 다시 쓴다 */
+/** 상한 테스트의 자산 이름 — 실행마다 만들지 않고 이 이름으로 찾아 다시 쓴다 */
 const LIMIT_ASSET = 'E2E 첨부 상한 대상'
 
 test('첨부 — 상한과 같은 10MB 파일도 운영 빌드의 proxy 를 지나 올라간다 (리뷰 R-87)', async ({ page }) => {
@@ -109,7 +109,7 @@ test('첨부 — 상한과 같은 10MB 파일도 운영 빌드의 proxy 를 지�
     expect((await file.body()).length).toBe(size)
   } finally {
     // 10MB 가 실행마다 쌓이지 않게 지운다(07-pitfalls 39)
-    expect.soft((await page.request.delete(`/api/attachments/${body.id}`)).status(), '상한 시험 첨부 지우기').toBe(204)
+    expect.soft((await page.request.delete(`/api/attachments/${body.id}`)).status(), '상한 테스트 첨부 지우기').toBe(204)
   }
 })
 

@@ -10,7 +10,7 @@
 import { createSign } from 'node:crypto'
 import { kstDayOf } from '@/core/domain/day'
 
-/** 설치처 설정값 — 시험이 가짜 값을 넘길 수 있게 `process.env` 보다 넓게 */
+/** 설치처 설정값 — 테스트가 가짜 값을 넘길 수 있게 `process.env` 보다 넓게 */
 export type SyncEnv = Readonly<Record<string, string | undefined>>
 
 export type SyncKind = 'TRAINING' | 'PLEDGE'
@@ -29,7 +29,7 @@ export const UNKNOWN_STALE_DAYS = 30
 /** 수집 실패가 이 날수를 넘으면 외부 연동 줄을 주황으로(13-290 ⑤ — 13-278 과 같다) */
 export const SYNC_FAIL_WARN_DAYS = 2
 
-/** 요청 한 번 — 시험이 응답을 흉내 낼 때 바꾼다(PC 보안 상태 수집 `EndpointFetch` 와 같은 자리). `bytes` 면 본문을 바이트로 */
+/** 요청 한 번 — 테스트가 응답을 흉내 낼 때 바꾼다(PC 보안 상태 수집 `EndpointFetch` 와 같은 자리). `bytes` 면 본문을 바이트로 */
 export type SyncFetch = (req: {
   url: string; method: 'GET' | 'POST'; headers: Record<string, string>; body?: string; bytes?: boolean
 }) => Promise<unknown>
@@ -160,7 +160,7 @@ export async function fetchXapi(f: SyncFetch, now: Date, env: SyncEnv = process.
 
 // ── Docusign ─────────────────────────────────────────
 
-/** 인증 호스트 — 운영 · 시험 계정 둘만(06-tech-choices "바깥 주소 허용 목록") */
+/** 인증 호스트 — 운영 · 테스트 계정 둘만(06-tech-choices "바깥 주소 허용 목록") */
 const DOCUSIGN_HOSTS = ['account.docusign.com', 'account-d.docusign.com'] as const
 
 export function docusignAuthHost(env: SyncEnv = process.env): string {

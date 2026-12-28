@@ -85,9 +85,9 @@ describe('실제 권한 — 더하기만 한다(07-permissions)', () => {
 
   it('항목의 최고 단계를 넘는 값은 저장되지 않는다 — 로그인 이력에는 삭제가 없다', async () => {
     await expect(saveUserPermissions(su, {
-      userId: A, groupIds: [], levels: { login_log: 3 }, ipRestricted: false, superadmin: false, reason: '시험',
+      userId: A, groupIds: [], levels: { login_log: 3 }, ipRestricted: false, superadmin: false, reason: '테스트',
     })).rejects.toThrow(Invalid)
-    await expect(saveGroup(su, { id: null, name: '넘침', levels: { change_log: 2 }, memberIds: [], reason: '시험' }))
+    await expect(saveGroup(su, { id: null, name: '넘침', levels: { change_log: 2 }, memberIds: [], reason: '테스트' }))
       .rejects.toThrow(Invalid)
     expect(await prisma.userPermGrant.count()).toBe(0)
     expect(await prisma.permGroup.count()).toBe(0)
@@ -307,7 +307,7 @@ describe('권한 그룹(screens.md "권한 그룹", 03-flows 22)', () => {
   })
 
   it('최고 관리자는 그룹에 넣지 않는다', async () => {
-    await expect(saveGroup(su, { id: null, name: 'x', levels: { asset: 1 }, memberIds: [SU], reason: '시험' })).rejects.toThrow(Invalid)
+    await expect(saveGroup(su, { id: null, name: 'x', levels: { asset: 1 }, memberIds: [SU], reason: '테스트' })).rejects.toThrow(Invalid)
   })
 })
 

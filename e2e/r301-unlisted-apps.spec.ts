@@ -3,7 +3,7 @@
 // - 켜짐: 접힌 "등록되지 않은 앱 n" · 정기 점검 재검토 줄 링크(`?apps=open`)로 오면 펼친 채 · 사용자 "전체" · 공급자 회색 태그
 // - [소프트웨어로 등록] 창: 비슷한 이름이 맨 위(" — 이름이 비슷함") · [연결] 하면 줄이 사라짐 · "새로 등록" 이면 같은 창 안에 등록 폼(이름 미리 채움)
 // - [대상 아님]은 확인 창 없이 숨김. 판정 안 한 줄이 0 이면 구획 없음 → 화면 머리 ⋯ "대상 아님 n개 보기" → 대상 아님 줄만 펼친 구획 → [복원](13-359 ⑦)
-// Microsoft 는 부르지 않는다 — 앱 줄은 이 시험이 DB 에 직접 넣는다. 이름은 지어낸 값.
+// Microsoft 는 부르지 않는다 — 앱 줄은 이 테스트가 DB 에 직접 넣는다. 이름은 지어낸 값.
 import { expect, test, type Page } from '@playwright/test'
 import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '@prisma/client'
@@ -25,7 +25,7 @@ async function both(page: Page, name: string) {
   await page.evaluate(() => { document.documentElement.dataset.theme = 'light' })
 }
 async function feature(page: Page, id: string, on: boolean) {
-  const r = await page.request.put('/api/settings/features', { data: { id, on, reason: '시험 — 원장에 없는 업무 도구' } })
+  const r = await page.request.put('/api/settings/features', { data: { id, on, reason: '테스트 — 원장에 없는 업무 도구' } })
   return r.status()
 }
 

@@ -9,7 +9,7 @@ import { uniqueTag, watchErrors } from './helpers'
  * - 자산 목록: 이름 뒤 주황 "약한 설정" 태그(title 에 약한 값), "표시" 칸 값 "약한 설정"
  * - 자산 상세: 머리 태그 + 약한 값 자체를 주황 글자로
  * - 정기 점검 반기 줄: 완료 창에 업무 · 외부인 · 합계 × 등록 AP · 약한 설정 표(약한 설정 1 이상은 주황 링크, 새 탭)
- * 집계 규칙(빈 값 · 폐기 · 용도 빈 AP · 기능 꺼짐)은 DB 시험 `tests/app/wireless-check.db.test.ts` 가 본다.
+ * 집계 규칙(빈 값 · 폐기 · 용도 빈 AP · 기능 꺼짐)은 DB 테스트 `tests/app/wireless-check.db.test.ts` 가 본다.
  * 기능 "무선 AP 점검" 은 저장 api 로 켜고 끝에서 다시 끈다. 이름은 지어낸 값, 제조사 이름은 쓰지 않는다. 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r272/).
  */
 test.describe.configure({ mode: 'serial' })
@@ -22,7 +22,7 @@ async function shot(page: Page, name: string) {
 }
 
 async function feature(page: Page, on: boolean) {
-  const r = await page.request.put('/api/settings/features', { data: { id: 'wireless-check', on, reason: '시험 — 무선 AP 점검' } })
+  const r = await page.request.put('/api/settings/features', { data: { id: 'wireless-check', on, reason: '테스트 — 무선 AP 점검' } })
   expect(r.status()).toBe(200)
 }
 
@@ -46,7 +46,7 @@ test('관리자 — 무선 AP 템플릿 · 약한 설정 태그 · 표시 값 ·
   const tag = uniqueTag(5)
   const letters = () => Array.from({ length: 3 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join('')
   const c = db()
-  // 캡처는 이 시험이 만든 AP 만 보여야 한다 — 지난 회차의 AP · 점검 기록을 먼저 치운다(이 시험이 만든 이름 · 업무만)
+  // 캡처는 이 테스트가 만든 AP 만 보여야 한다 — 지난 회차의 AP · 점검 기록을 먼저 치운다(이 테스트가 만든 이름 · 업무만)
   const names = ['본관 2층 AP', '회의실 AP', '로비 손님 AP', '창고 AP']
   await c.asset.updateMany({ where: { assetNo: { startsWith: 'AP-' }, name: { in: names } }, data: { opStatus: 'DISPOSED' } })
   await c.periodicCheck.deleteMany({ where: { task: 'WIRELESS_REVIEW' } })

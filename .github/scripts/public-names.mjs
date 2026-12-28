@@ -6,7 +6,7 @@
 // ③ PR 본문의 "Requested by" 줄은 위반. 자동으로 지우지 않는다(작업 흐름은 읽기 권한만).
 //
 // **알림에는 이름을 찍지 않는다** — 파일 · 줄, "PR 본문 n번째 줄" 처럼 자리와 종류만 보인다. CI 기록도 공개다.
-// 구조 시험(tests/arch/public-names.test.ts)이 같은 함수로 저장소 글을 본다. CI(.github/workflows/names.yml)는 이 파일을 직접 돌린다.
+// 구조 테스트(tests/arch/public-names.test.ts)이 같은 함수로 저장소 글을 본다. CI(.github/workflows/names.yml)는 이 파일을 직접 돌린다.
 // 커밋 메시지는 작업 흐름이 git 으로 뽑아 파일(COMMITS_FILE)로 넘긴다 — 여기서 바깥 명령을 부르지 않는다.
 
 import { readFileSync, readdirSync } from 'node:fs'
@@ -18,7 +18,7 @@ export const ALLOWED = ['회원님', '고객님', '사용자님', '관리자님'
 
 /** 저장소 글로 보는 파일 — 13-297 완료 조건의 여섯 종류. 캡처 그림은 확장자로 빠진다. */
 export const TEXT_FILE = /\.(md|ts|tsx|json|ya?ml|html)$/
-/** 저장소에 넣지 않는 폴더(.gitignore) — 설치한 라이브러리 · 빌드 · 시험 결과. 내려받은 글은 저장소 글이 아니다. */
+/** 저장소에 넣지 않는 폴더(.gitignore) — 설치한 라이브러리 · 빌드 · 테스트 결과. 내려받은 글은 저장소 글이 아니다. */
 const SKIP_DIR = new Set(['.git', 'node_modules', '.next', 'out', 'build', 'coverage', 'test-results', 'playwright-report', '.vercel', '.next-profiles'])
 const SKIP_FILE = new Set(['package-lock.json', 'next-env.d.ts'])
 

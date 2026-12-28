@@ -18,7 +18,7 @@ import {
 /** 자산 이력 종류 — 수집이 OS · 암호화를 바꿨다(03-flows 6) */
 export const ENDPOINT_EVENT = 'ENDPOINT_SYNC'
 
-/** 요청 한 번 — 시험이 응답을 흉내 낼 때 바꾼다(환율 `FxFetch` 와 같은 자리). 실패는 `EndpointHttpError` 로 */
+/** 요청 한 번 — 테스트가 응답을 흉내 낼 때 바꾼다(환율 `FxFetch` 와 같은 자리). 실패는 `EndpointHttpError` 로 */
 export type EndpointFetch = (req: { url: string; method: 'GET' | 'POST'; headers: Record<string, string>; body?: string }) => Promise<unknown>
 
 export class EndpointHttpError extends Error {

@@ -1,7 +1,7 @@
 'use client'
 
 // 핵심 자산 복구 계획 창(screens "자산 상세" 2026-12-23, 03-flows 40, 03-decisions 13-302, 리뷰 R-256).
-// 구획 ⋯ 의 "복구 계획 수정" · "복구 시험 기록" 은 주소 `?recovery=plan` · `?recovery=test` 로 와 창이 열린 채 그려진다(반출 창과 같은 꼴).
+// 구획 ⋯ 의 "복구 계획 수정" · "복구 테스트 기록" 은 주소 `?recovery=plan` · `?recovery=test` 로 와 창이 열린 채 그려진다(반출 창과 같은 꼴).
 // 화면 글은 13-247 — 설명 문장 없이 칸 이름만. 판정은 service 와 같은 `recoveryPlanProblem` · `recoveryTestProblem`(rules).
 // 네이티브 `<dialog>` 를 `showModal()` 로 연다(Modern Web Guidance `dialog` — 바탕 막기 · 초점 · Esc 는 브라우저가 한다).
 
@@ -122,7 +122,7 @@ export function RecoveryPlanDialog({ assetId, plan, pickSource, owner, docs, ope
 const MINUTE_STEPS = [0, 10, 20, 30, 40, 50] as const
 
 /**
- * 복구 시험 기록 창 — 시험일(기본 오늘, 오늘 또는 앞) · 걸린 시간(시간 0~72 · 분 10분 단위) · 개선 사항 200자.
+ * 복구 테스트 기록 창 — 테스트일(기본 오늘, 오늘 또는 앞) · 걸린 시간(시간 0~72 · 분 10분 단위) · 개선 사항 200자.
  * 걸린 시간이 복구 목표 시간을 넘으면 개선 사항이 필수다(서버도 같은 판정). 저장한 기록은 고치거나 지우지 않는다.
  */
 export function RecoveryTestDialog({ assetId, rto, today, openAtStart }: {
@@ -190,7 +190,7 @@ export function RecoveryTestDialog({ assetId, rto, today, openAtStart }: {
   )
 }
 
-/** "기록 n건" — 누르면 시험 기록 표(시험일 · 걸린 시간 · 결과 · 개선 사항)를 창으로 연다. 보는 사람 누구나 */
+/** "기록 n건" — 누르면 테스트 기록 표(테스트일 · 걸린 시간 · 결과 · 개선 사항)를 창으로 연다. 보는 사람 누구나 */
 export function RecoveryRecords({ tests }: { tests: RecoveryTestDto[] }) {
   const ref = useRef<HTMLDialogElement>(null)
   const id = useId()

@@ -2,14 +2,14 @@ import { expect, test, type Page } from '@playwright/test'
 import { kstDay, overflowsX, watchErrors } from './helpers'
 
 /**
- * 리뷰 R-158 — 임직원 목록의 값이 적을 때 · 예시 데이터 · 많을 때. **빈 시험 DB(마이그레이션 · 시드만)에서만 돈다** — `E2E_EMPTY_DB=1` 일 때.
- * 이 화면은 전체 임직원을 세므로 공용 시험 DB 에서는 다른 시험의 사람이 늘 보인다(리뷰 207 캡처 원칙).
+ * 리뷰 R-158 — 임직원 목록의 값이 적을 때 · 예시 데이터 · 많을 때. **빈 테스트 DB(마이그레이션 · 시드만)에서만 돈다** — `E2E_EMPTY_DB=1` 일 때.
+ * 이 화면은 전체 임직원을 세므로 공용 테스트 DB 에서는 다른 테스트의 사람이 늘 보인다(리뷰 207 캡처 원칙).
  * ① 임직원이 없으면 — 세 카드 모두 그림 대신 "아직 기록이 없습니다", 목록 카드는 빈 안내 한 줄.
  * ② 시안과 같은 아홉 명(재직 7 · 휴직 1 · 퇴사 1, 직무 넷, 조직 여섯, 자산 7대) — 사람 점 9 · 직무 막대 · 조직 칩 · 보유 자산 줄.
  * ③ 많을 때 — 재직 21명이 넘으면 점 대신 비율 막대, 직무 일곱 이상은 "그 외 n개", 조직 열 곳이 넘으면 "그 외 n곳".
  * 밝은 · 어두운 × 1280 · 390px 캡처는 `SHOT_DIR` 이 있을 때만. 이름은 지어낸 값, 메일은 example.com.
  */
-test.skip(process.env.E2E_EMPTY_DB !== '1', '빈 시험 DB 에서만 — E2E_EMPTY_DB=1')
+test.skip(process.env.E2E_EMPTY_DB !== '1', '빈 테스트 DB 에서만 — E2E_EMPTY_DB=1')
 
 async function post<T = { id: string }>(page: Page, url: string, data: unknown): Promise<T> {
   const res = await page.request.post(url, { data })

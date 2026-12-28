@@ -8,7 +8,7 @@ import { ADMIN, ensureAdminPerson, uniqueTag, watchErrors } from './helpers'
  * - 완료 창: 값 줄 "최고 관리자 n명 · YYYY년 상/하반기", 동작 종류 · 건수 표(자기 요청 처리 1건 이상이면 숫자만 주황)
  * - 검토자 선택 칸: 재직 · 휴직 임직원 "이름 · 소속", 기록하는 본인은 선택 불가(title), 비우면 저장 안 됨
  * - 최고 관리자가 둘 이상이면 처리자 열 · 다른 최고 관리자 미리 선택
- * 건수 규칙(종류 · 반기 범위 · 자기 요청 판정 · 검토자 막기)은 DB 시험 `tests/app/segregation-review.db.test.ts` 가 본다.
+ * 건수 규칙(종류 · 반기 범위 · 자기 요청 판정 · 검토자 막기)은 DB 테스트 `tests/app/segregation-review.db.test.ts` 가 본다.
  * 기능 "직무 분리 보완 검토" 는 저장 api 로 켜고 끝에서 다시 끈다. 이름은 지어낸 값. 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r270/).
  */
 test.describe.configure({ mode: 'serial' })
@@ -22,7 +22,7 @@ async function shot(page: Page, name: string) {
 }
 
 async function feature(page: Page, on: boolean) {
-  const r = await page.request.put('/api/settings/features', { data: { id: 'segregation-review', on, reason: '시험 — 직무 분리 보완 검토' } })
+  const r = await page.request.put('/api/settings/features', { data: { id: 'segregation-review', on, reason: '테스트 — 직무 분리 보완 검토' } })
   expect(r.status()).toBe(200)
 }
 

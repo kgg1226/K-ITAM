@@ -53,7 +53,7 @@ const hrefOf = (locale: string, task: CheckTask, period: string): string | null 
     : task === 'SOFTWARE_REVIEW' ? softwareListHref(locale, { review: 'none' })
     // 주요 직무자 재검토(13-301 · 리뷰 R-255) — 임직원 목록 "퇴사 제외 · 보안 등급: 주요 직무자(1등급)"
     : task === 'KEY_ROLE_REVIEW' ? peopleHref(locale, { status: 'CURRENT', grade: '1' })
-    // 재해 복구 시험(13-302 · 리뷰 R-256) — 자산 목록 "복구 계획: 핵심 자산"
+    // 재해 복구 테스트(13-302 · 리뷰 R-256) — 자산 목록 "복구 계획: 핵심 자산"
     : task === 'DR_TEST' ? assetListHref(locale, { recovery: 'core' })
     // 공개 서버 점검(13-319 ④ · 리뷰 R-271) — 자산 목록 "표시: 외부 공개"
     : task === 'PUBLIC_SERVER_REVIEW' ? assetListHref(locale, { mark: 'public' })
@@ -128,7 +128,7 @@ function Counts({ c }: { c: NonNullable<PeriodicCheckRowDto['counts']> }) {
     )
   }
   // 주요 직무자 재검토(13-301 · 리뷰 R-255, 기준 그림 key-roles-1222) — "주요 직무자 n명 · 직무 n개 · 명단 내려받기", 주황 없음
-  // 재해 복구 시험(13-302 · 리뷰 R-256, 기준 그림 recovery-plan-1220) — 뒤 넷은 0 이 아니면 숫자만 주황
+  // 재해 복구 테스트(13-302 · 리뷰 R-256, 기준 그림 recovery-plan-1220) — 뒤 넷은 0 이 아니면 숫자만 주황
   // 공개 서버 점검(13-319 ④ · 리뷰 R-271, 기준 그림 public-servers-1222) — 관리 포트 열림이 0 이 아니면 숫자만 주황
   if ('servers' in c) {
     const w = t.publicCounts

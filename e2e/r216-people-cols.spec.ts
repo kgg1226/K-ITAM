@@ -5,7 +5,7 @@ import { backdateRetain, uniqueTag, watchErrors } from './helpers'
  * 리뷰 R-216 — 임직원 목록은 1280px 에서 이름 13자 · 흔한 길이(30자)의 메일이 잘리지 않는다. 열 순서 · 열 수는 그대로이고 폭 배분만 바꿨다.
  * 동작 칸은 퇴사자의 "퇴사 되돌리기 · 파기" 두 버튼이 한 줄에 칸 안으로 든다. 390px 은 가로 스크롤(`.people__scroll`) 그대로.
  * 상태 칸은 파기 예정일 꼬리표가 두 줄 안에 든다(줄이지 않은 칸). 이름 · 메일은 지어낸 값(example.com). 캡처는 `SHOT_DIR` 이 있을 때만 —
- * 이 시험이 만든 사람만 보이게 빈 캡처 DB 에서 찍는다.
+ * 이 테스트가 만든 사람만 보이게 빈 캡처 DB 에서 찍는다.
  */
 
 async function person(page: Page, name: string, email: string) {

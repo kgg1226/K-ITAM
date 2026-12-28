@@ -11,9 +11,9 @@ import { ADMIN, ensureAdminPerson, pickChip, watchErrors } from './helpers'
  * - 다 — 이관 대기 중인 받는 사람에게 접근자 명단은 숨김이다: "접근 가능자" 줄도 "아직 기록된 명단이 없습니다." 도 없다.
  * - 라 — 공용계정 등록 폼의 접근 가능자 체크 목록이 같은 이름 둘을 "조직 · 직책" 으로 가른다 — 화면 낭독기가 읽는 이름표로도.
  *
- * 받는 사람 계정은 이 시험이 만든다 — 관리자가 임직원 한 명에게 권한 부여로 계정을 만들고(임시 비밀번호는 api 응답에서 받아
- * 메모리에만 둔다 · 찍지 않는다), 새 비밀번호도 시험 안에서 만들어 쓰고 버린다. 출처 IP 는 문서용 예약 대역(RFC 5737)
- * 203.0.113.10 ~ 49 — 다른 시험의 대역과 겹치지 않는다. 메일 · 조직 · 사람 이름은 지어낸 것이다(03-decisions 13-150).
+ * 받는 사람 계정은 이 테스트가 만든다 — 관리자가 임직원 한 명에게 권한 부여로 계정을 만들고(임시 비밀번호는 api 응답에서 받아
+ * 메모리에만 둔다 · 찍지 않는다), 새 비밀번호도 테스트 안에서 만들어 쓰고 버린다. 출처 IP 는 문서용 예약 대역(RFC 5737)
+ * 203.0.113.10 ~ 49 — 다른 테스트의 대역과 겹치지 않는다. 메일 · 조직 · 사람 이름은 지어낸 것이다(03-decisions 13-150).
  */
 const BASE = 'http://localhost:3000'
 
@@ -31,7 +31,7 @@ async function plainUser(browser: Browser, page: Page, tag: string) {
   expect(granted.tempPassword).toBeTruthy()
 
   const ip = `203.0.113.${10 + (Number.parseInt(tag, 16) % 40)}`
-  // 비밀번호 변경도 IP 마다 센다(10초 3회) — 헤더 없는 문맥은 다른 시험과 한 버킷을 나눠 429 를 받는다(R-81)
+  // 비밀번호 변경도 IP 마다 센다(10초 3회) — 헤더 없는 문맥은 다른 테스트와 한 버킷을 나눠 429 를 받는다(R-81)
   const ctx = await browser.newContext({ baseURL: BASE, storageState: { cookies: [], origins: [] }, viewport: { width: 1280, height: 900 }, extraHTTPHeaders: { 'x-real-ip': ip, origin: BASE } })
   const user = await ctx.newPage()
   const signIn = await ctx.request.post('/api/auth/sign-in/email', {
@@ -53,7 +53,7 @@ async function plainUser(browser: Browser, page: Page, tag: string) {
 
 test('공용계정 — 이관 요청 상자의 접근 가능자 칸 · 지정한 사람의 문장 · 숨긴 명단 · 등록 폼의 같은 이름 (R-76 가 ~ 라)', async ({ page, browser }) => {
   const tag = randomBytes(3).toString('hex')
-  // 공용 계정은 만든 사람이 임시 책임자다 — 시험 계정을 임직원과 이어 둔다(R-30)
+  // 공용 계정은 만든 사람이 임시 책임자다 — 테스트 계정을 임직원과 이어 둔다(R-30)
   await ensureAdminPerson(page)
   const people = (await (await page.request.get('/api/directory/people')).json()) as { id: string; email?: string }[]
   const me = people.find((p) => p.email?.toLowerCase() === ADMIN.email.toLowerCase())!
@@ -77,7 +77,7 @@ test('공용계정 — 이관 요청 상자의 접근 가능자 칸 · 지정한
       softwareId: madeSwId, planId: null, personId: null, isAdmin: true, consumesSeat: false, isShared: true,
       sharedAccountResponsibleId: receiver, loginId: `r76-made-${tag}`, access: [twinA.id],
     })
-    // 둘째는 시험 계정이 맡은 채로 만든 뒤 최고 관리자로서 받는 사람을 지정한다
+    // 둘째는 테스트 계정이 맡은 채로 만든 뒤 최고 관리자로서 받는 사람을 지정한다
     const assigned = await post(page, '/api/account/accounts', {
       softwareId: asgSwId, planId: null, personId: null, isAdmin: true, consumesSeat: false, isShared: true,
       sharedAccountResponsibleId: me.id, loginId: `r76-asg-${tag}`, access: [twinB.id],

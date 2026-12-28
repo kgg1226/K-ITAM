@@ -18,7 +18,7 @@ type Env = Record<string, string | undefined>
 
 /**
  * `.env` 의 세 값(`OIDC_ISSUER` · `OIDC_CLIENT_ID` · `OIDC_CLIENT_SECRET`)이 모두 있을 때만 켠다. 하나라도 비면 꺼짐 —
- * 지금 로그인 화면 그대로다. 공급자 주소는 https 만 받는다 — 같은 서버 안(127.0.0.1 · localhost)만 http 를 받는다(시험용 가짜 공급자).
+ * 지금 로그인 화면 그대로다. 공급자 주소는 https 만 받는다 — 같은 서버 안(127.0.0.1 · localhost)만 http 를 받는다(테스트용 가짜 공급자).
  * 주소가 이 규칙에 맞지 않으면 꺼짐으로 본다.
  */
 export function companyLoginConfig(env: Env): CompanyLoginConfig | null {

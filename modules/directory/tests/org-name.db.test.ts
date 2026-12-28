@@ -78,7 +78,7 @@ describe('이름 바꾸기 · 상위 옮기기', () => {
   })
 
   it('이미 겹쳐 있던 조직은 그대로 두고, 이름 · 상위를 바꾸지 않는 저장(순서 · 조직장)은 막지 않는다', async () => {
-    // 규칙 이전에 생긴 겹침 — 마이그레이션 · 유일 인덱스를 두지 않으므로 표에 바로 넣어 만든다(시험 준비)
+    // 규칙 이전에 생긴 겹침 — 마이그레이션 · 유일 인덱스를 두지 않으므로 표에 바로 넣어 만든다(테스트 준비)
     const a = await prisma.org.create({ data: { parentId: null, name: '인사팀', sortOrder: 0 } })
     const b = await prisma.org.create({ data: { parentId: null, name: '인사팀', sortOrder: 1 } })
     await updateOrg(admin, { id: a.id, version: 0, sortOrder: 5 })

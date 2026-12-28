@@ -5,7 +5,7 @@ import { overflowsX, uniqueTag, watchErrors } from './helpers'
 /**
  * 리뷰 R-168 — 비용 · 계약 월별 탭 "달별" 막대가 가로로 밀리는 폭(390px)에서 처음 보일 때 이번 달 칸이 보이는 위치에서 시작한다
  * (R-141 과 같은 방법). 이번 달이 기간 밖이면 첫 달에서 시작하고, 1280px 은 밀지 않는 지금 모습 그대로다.
- * 기간 밖 확인은 아무 시험도 쓰지 않는 해(1900 ~ 1939 중 하나 — r165 의 1940 ~ 1969, r156 의 1970 ~ 1999 와 겹치지 않게)에
+ * 기간 밖 확인은 아무 테스트도 쓰지 않는 해(1900 ~ 1939 중 하나 — r165 의 1940 ~ 1969, r156 의 1970 ~ 1999 와 겹치지 않게)에
  * 월 결제 계약 하나를 만들어 본다. 이번 달 확인용 계약은 이번 달 앞뒤 여섯 달에 걸친다. 이름은 지어낸 값이다. 캡처는 `SHOT_DIR` 이 있을 때만.
  */
 async function post<T>(page: Page, url: string, data: unknown): Promise<T> {
@@ -31,7 +31,7 @@ async function contract(page: Page, tag: string, name: string, start: string, en
     name: `예시 ${name} 계약 ${tag}`, cycle: 'MONTHLY', amount: '240000', startDate: start, endDate: end,
   })
   if (!terminate) return
-  // 지난 해 계약은 공용 시험 DB 의 "갱신이 다가온 계약" 에 남지 않게 끝나는 날로 해지해 둔다(월간 비용은 그대로)
+  // 지난 해 계약은 공용 테스트 DB 의 "갱신이 다가온 계약" 에 남지 않게 끝나는 날로 해지해 둔다(월간 비용은 그대로)
   const now = (await (await page.request.get(`/api/cost/contracts/${c.id}`)).json()) as { version: number }
   await post(page, `/api/cost/contracts/${c.id}/state`, { version: now.version, action: 'TERMINATE', on: end })
 }

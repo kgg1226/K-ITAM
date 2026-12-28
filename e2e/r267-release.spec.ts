@@ -7,7 +7,7 @@ import { overflowsX, watchErrors } from './helpers'
 /**
  * 리뷰 R-267 — 관리자 설정 머리의 버전 줄 · "업데이트 확인" 줄, 대시보드 오늘 할 일 "보안 업데이트 미적용"
  * (screens "관리자 설정" · 대시보드, 03-decisions 13-315, 기준 그림 releases-1222 1안).
- * 확인 기록(release_check)은 매일 작업이 쓰는 줄 하나라 시험이 직접 넣고, 끝에 원래대로 돌린다. 버전 · 날짜는 지어낸 값.
+ * 확인 기록(release_check)은 매일 작업이 쓰는 줄 하나라 테스트가 직접 넣고, 끝에 원래대로 돌린다. 버전 · 날짜는 지어낸 값.
  * 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r267/).
  */
 
@@ -65,7 +65,7 @@ test('버전 줄 · 업데이트 확인 줄 · 보안 업데이트 미적용 원
     expect(await overflowsX(page)).toBe(false)
     await shot(page, 'admin-390-light')
 
-    // 대시보드 오늘 할 일 — 최고 관리자(시험 계정)에게 원 하나, 숫자 = 공개 뒤 날수
+    // 대시보드 오늘 할 일 — 최고 관리자(테스트 계정)에게 원 하나, 숫자 = 공개 뒤 날수
     await view(page, '/ko', 'light', 1280)
     const card = page.locator('a.today-card', { has: page.locator('.today-card__label', { hasText: '보안 업데이트 미적용' }) })
     await expect(card).toHaveCount(1)

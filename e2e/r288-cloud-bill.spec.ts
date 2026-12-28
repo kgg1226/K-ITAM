@@ -8,7 +8,7 @@ import { overflowsX, uniqueTag, watchErrors } from './helpers'
  * ① 연동하지 않은 서버(기본): 계약 등록에 "연동 계정" 칸이 없다.
  * ② `E2E_CLOUD=1`(서버를 `CLOUD_PROVIDER=aws` · `DATA_ENCRYPTION_KEY` 와 함께 띄웠을 때만): 수집 결과를 DB 에 넣고
  *    계약 상세 "자동 반영" · "자동" · "추정" 태그, 연동 계정 칸, 목록 "연결할 계약 없음", 외부 연동 "AWS 읽기 연결" 줄과 접근 키 창을 본다.
- *    AWS 응답 · 반영 판정 · 암호화는 DB 시험 `tests/app/cloud-bill.db.test.ts` 가 본다. 이 컨테이너는 AWS 로 나갈 수 없어
+ *    AWS 응답 · 반영 판정 · 암호화는 DB 테스트 `tests/app/cloud-bill.db.test.ts` 가 본다. 이 컨테이너는 AWS 로 나갈 수 없어
  *    키 저장은 "연결을 확인하지 못함" 길만 화면으로 보고, 저장된 상태는 DB 에 넣어 본다.
  * 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r288/). 계정 번호 · 별칭 · 키는 지어낸 값이다.
  */

@@ -10,7 +10,7 @@
 #   새 판 있음 · 이미 알린 판 → 알리지 않는다(마지막으로 알린 판은 OS_CHECK_STATE, 기본 배포 폴더의 run/ops/os-check.last)
 #   dnf 가 없는 곳(다른 OS · 로컬 · CI) → 알림 없이 "확인 불가" 한 줄
 #
-# 시험용으로 명령을 바꿔 끼운다 — OS_RELEASE_CHECK(새 판 목록, 기본 `dnf -q check-release-update`) ·
+# 테스트용으로 명령을 바꿔 끼운다 — OS_RELEASE_CHECK(새 판 목록, 기본 `dnf -q check-release-update`) ·
 # OS_SECURITY_COUNT(인자 <판> <all|critical>, 보안 업데이트 수 한 줄. 기본은 dnf updateinfo 를 센다).
 # 글에 호스트 이름 · 내부 주소 · 패키지 목록을 넣지 않는다(머리는 ALERT_HOST).
 set -eu

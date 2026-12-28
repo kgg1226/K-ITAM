@@ -3,7 +3,7 @@ import { kstDay, overflowsX, uniqueTag, watchErrors } from './helpers'
 
 /**
  * 리뷰 R-131 — 대시보드 "곧 만료" 카드가 390px 에서 남은 날("n일 남음")을 한 줄로 두고, 네 칸 중 대상 칸을 가장 넓게 남긴다.
- * 문구 · 칸 구성은 그대로다(13-193 ③). 공용 시험 DB 가 비어 있어도 줄이 생기도록 20일 뒤 끝나는 계약 하나를 먼저 만든다(이름은 지어낸 값).
+ * 문구 · 칸 구성은 그대로다(13-193 ③). 공용 테스트 DB 가 비어 있어도 줄이 생기도록 20일 뒤 끝나는 계약 하나를 먼저 만든다(이름은 지어낸 값).
  * 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r131/).
  */
 async function post<T>(page: Page, url: string, data: unknown): Promise<T> {

@@ -95,11 +95,11 @@ export function messengerText(kindLabel: string, count: number, inboxUrl: string
 }
 
 /**
- * 메신저 연결 시험 글(03-flows 17 "메신저 연결 상태와 시험 발송", 05-questions U6-3). **고정 문구와 알림함 주소만** 담는다 —
+ * 메신저 연결 테스트 글(03-flows 17 "메신저 연결 상태와 테스트 발송", 05-questions U6-3). **고정 문구와 알림함 주소만** 담는다 —
  * 누른 사람의 이름 · 이메일 · IP 를 받는 자리가 없다. 머리는 알림 글(`messengerText`)과 같다.
  */
 export function messengerTestText(inboxUrl: string): string {
-  return `[K-ITAM] 메신저 연결 시험 — 알림함에서 확인하십시오: ${inboxUrl}`
+  return `[K-ITAM] 메신저 연결 테스트 — 알림함에서 확인하십시오: ${inboxUrl}`
 }
 
 /**

@@ -46,7 +46,7 @@ export const slot: Slot = {
     // 설정 "설치 위치"(03-flows 26 · 13-316 · 리뷰 R-268) — 분류 · 속성 정의 다음. 목록 관리는 `classification` 수정
     { label: '설치 위치', href: '/settings/locations', order: 92, icon: 'class', can: canReadClassification },
   ],
-  // 정기 점검 "재해 복구 시험" 완료 때 남길 건수 · 대상(04-architecture `checkCounts` · `checkTargets`, 03-flows 26 · 13-302 · 리뷰 R-256).
+  // 정기 점검 "재해 복구 테스트" 완료 때 남길 건수 · 대상(04-architecture `checkCounts` · `checkTargets`, 03-flows 26 · 13-302 · 리뷰 R-256).
   // 기능 `recovery-plan` 이 꺼지면 core 가 줄째 그리지 않는다(`CHECK_FEATURE`)
   // 공개 서버 점검(03-flows 26 · 42, 13-319 ④ · 리뷰 R-271)도 같다 — 판정은 core 의 창구(core/app/asset/public), 기능 `public-servers`
   checkCounts: {

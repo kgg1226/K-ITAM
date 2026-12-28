@@ -74,18 +74,18 @@ describe('자동 웹 점검 — 판정(websec-gate judge)', () => {
   })
 
   it('예외(규칙 번호 + 주소 정규식)로 덮인 주소만 통과시킨다', () => {
-    const ex = `${HEAD}40012\t/a$\t오탐 — 시험용 이유\t2026-12-22\n`
+    const ex = `${HEAD}40012\t/a$\t오탐 — 테스트용 이유\t2026-12-22\n`
     expect(gate.judge(site([alert('40012', '3', ['http://localhost:3000/a'])]), ex).ok).toBe(true)
     expect(gate.judge(site([alert('40012', '3', ['http://localhost:3000/a', 'http://localhost:3000/b'])]), ex).ok).toBe(false)
   })
 
   it('주소 칸이 빈 예외는 그 규칙의 모든 주소를 덮는다', () => {
-    const ex = `${HEAD}40012\t\t오탐 — 시험용 이유\t2026-12-22\n`
+    const ex = `${HEAD}40012\t\t오탐 — 테스트용 이유\t2026-12-22\n`
     expect(gate.judge(site([alert('40012', '3', ['http://localhost:3000/a', 'http://localhost:3000/b'])]), ex).ok).toBe(true)
   })
 
   it('주소가 하나도 없는 높은 위험은 예외로 덮을 수 없다', () => {
-    const ex = `${HEAD}40012\t\t오탐 — 시험용 이유\t2026-12-22\n`
+    const ex = `${HEAD}40012\t\t오탐 — 테스트용 이유\t2026-12-22\n`
     expect(gate.judge(site([alert('40012', '3', [])]), ex).ok).toBe(false)
   })
 

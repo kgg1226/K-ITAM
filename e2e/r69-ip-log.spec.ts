@@ -8,9 +8,9 @@ import { watchErrors, uniqueTag } from './helpers'
  * 한 IP 에서 1초에 세 번 로그인 → 자동 차단 → 접속 보안의 차단 줄 "로그인 이력 보기" → 로그인 이력 `?ip=` 에 그 IP 줄만 ·
  * 꼬리표 "IP <주소> · 필터 해제" → `ip` 만 빠진 주소로 돌아온다. 로그인 이력 조회 권한이 없는 접속 보안 조회자에게는 링크가 없다.
  *
- * 출처 IP 는 문서용 예약 대역(RFC 5737)만 쓴다 — 차단은 203.0.113.200~249(다른 시험과 겹치지 않는다), 둘째 계정의 로그인은
+ * 출처 IP 는 문서용 예약 대역(RFC 5737)만 쓴다 — 차단은 203.0.113.200~249(다른 테스트와 겹치지 않는다), 둘째 계정의 로그인은
  * 198.51.100.200~239. 돌릴 때마다 다른 주소 — 같은 주소로 10초 안에 다시 시도하면 속도 제한(429)에 걸린다.
- * 둘째 계정의 임시 비밀번호는 api 응답에서 받아 이 시험 안에서만 쓰고 남기지 않는다(list-boxes.spec 과 같은 길).
+ * 둘째 계정의 임시 비밀번호는 api 응답에서 받아 이 테스트 안에서만 쓰고 남기지 않는다(list-boxes.spec 과 같은 길).
  * 빈 DB 를 전제하지 않는다 — 자기가 만든 것만 본다. 메일은 example.com, 이름은 지어낸 것이다(03-decisions 13-150).
  */
 
@@ -52,7 +52,7 @@ test('차단 줄의 "로그인 이력 보기" → 그 IP 줄만 · 꼬리표의 
     userId: granted.userId, groupIds: [], levels: { access_security: 1 }, ipRestricted: false, superadmin: false, reason: 'e2e R-69 접속 보안 조회만',
   }, 'PUT')
   const themIp = `198.51.100.${200 + randomInt(40)}`
-  // 비밀번호 변경도 IP 마다 센다(10초 3회) — 헤더 없는 문맥은 다른 시험과 한 버킷을 나눠 429 를 받는다(R-81)
+  // 비밀번호 변경도 IP 마다 센다(10초 3회) — 헤더 없는 문맥은 다른 테스트와 한 버킷을 나눠 429 를 받는다(R-81)
   const other = await browser.newContext({ baseURL: BASE, storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { 'x-real-ip': themIp, origin: BASE } })
   const them = await other.newPage()
   const signIn = await other.request.post('/api/auth/sign-in/email', {

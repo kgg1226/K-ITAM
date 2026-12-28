@@ -6,7 +6,7 @@ import { uniqueTag, watchErrors } from './helpers'
 /**
  * 리뷰 R-299 — 설치 위치 추가의 같은 이름 판정(03-flows 26 "설치 위치 목록" 목록 줄, 03-decisions 13-355).
  * - 대소문자만 다른 이름을 추가하면 저장되지 않고 붉은 한 줄 "'기존 이름' 와 같은 이름입니다"(저장된 글 그대로)
- * 서버 판정(앞뒤 공백 · 이력 없음)은 DB 시험 `tests/app/install-location.db.test.ts` 가 본다.
+ * 서버 판정(앞뒤 공백 · 이력 없음)은 DB 테스트 `tests/app/install-location.db.test.ts` 가 본다.
  * 이름은 지어낸 값. 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r299/).
  */
 test.use({ deviceScaleFactor: 2 })

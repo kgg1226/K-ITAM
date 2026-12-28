@@ -8,7 +8,7 @@ import { pickPerson, overflowsX, uniqueTag, watchErrors } from './helpers'
  * - 임직원 목록 ⋯ "교육 이수 가져오기" — 건수 줄 "이수 · 미등록 · 오류", 적용하면 머리의 "올해 미이수" 가 사라진다.
  * - 목록 "보안" 필터 · 자산 할당 칸의 서약 안내 줄.
  * - 권한 그룹 없는 사용자 — 화면 · api 404, 머리 칸 · 필터 · 메뉴 없음.
- * 이 시험이 만든 조직 · 사람만 쓴다(캡처 목록은 이 시험의 조직으로 거른다). 출처 IP 는 문서용 예약 대역 203.0.113.30 ~ 32. 이름은 지어낸 값, 메일은 example.com.
+ * 이 테스트가 만든 조직 · 사람만 쓴다(캡처 목록은 이 테스트의 조직으로 거른다). 출처 IP 는 문서용 예약 대역 203.0.113.30 ~ 32. 이름은 지어낸 값, 메일은 example.com.
  */
 const BASE = 'http://localhost:3000'
 const letters = () => Array.from({ length: 3 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join('')
@@ -121,7 +121,7 @@ test('관리자 — 서약 입력 · 교육 이수 가져오기 · 보안 필터
   await shot(page, 'r238-person-missing-light-390')
   await page.setViewportSize({ width: 1280, height: 900 })
 
-  // 보안 필터 — 이 시험의 조직으로 거른다
+  // 보안 필터 — 이 테스트의 조직으로 거른다
   await page.goto(`/ko/people?orgId=${org.id}&security=pledge`)
   await expect(page.locator('#security')).toHaveValue('pledge')
   await expect(page.locator('.people__list').getByText('이서준', { exact: true })).toBeVisible()

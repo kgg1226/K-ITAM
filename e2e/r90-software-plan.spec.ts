@@ -2,8 +2,8 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { ensurePeople, watchErrors } from './helpers'
 
 /**
- * 소프트웨어 · 플랜 칸(리뷰 R-90 · 03-decisions 13-176 ② · ③ · ④ · ⑦). 플랜 순서(가)는 DB 시험
- * (`modules/account/tests/plan-order.db.test.ts`)이, 통화 목록 밖 400 · 금액 네 문장의 api 는 단위 시험
+ * 소프트웨어 · 플랜 칸(리뷰 R-90 · 03-decisions 13-176 ② · ③ · ④ · ⑦). 플랜 순서(가)는 DB 테스트
+ * (`modules/account/tests/plan-order.db.test.ts`)이, 통화 목록 밖 400 · 금액 네 문장의 api 는 단위 테스트
  * (`modules/account/api/price-input.test.ts`)이 본다. 여기서는 화면 셋을 본다.
  * - 나 — "직무로 고르기" 고르기 칸이 세 자리(소프트웨어 상세 계정 탭 · 목록의 할당 영역 · 계정 관리의 계정 할당 칸)에서 같은 모양.
  * - 다 — 삭제 칸 설명과, 막힐 때 걸린 것을 다 적은 한 문장.

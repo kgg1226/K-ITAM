@@ -60,12 +60,12 @@ const setLength = (length: number) => prisma.appSetting.upsert({
 
 beforeEach(async () => {
   await clean()
-  for (const [id, name] of [[editor.userId, '길이 시험 수정'], [viewer.userId, '길이 시험 조회']] as const) {
+  for (const [id, name] of [[editor.userId, '길이 테스트 수정'], [viewer.userId, '길이 테스트 조회']] as const) {
     await prisma.user.upsert({ where: { id }, create: { id, name, email: `${id}@example.com`, role: 'USER' }, update: {} })
   }
   await prisma.user.upsert({
     where: { id: USER },
-    create: { id: USER, name: '길이 시험 사용자', email: EMAIL, role: 'USER' },
+    create: { id: USER, name: '길이 테스트 사용자', email: EMAIL, role: 'USER' },
     update: { role: 'USER', mustChangePassword: false },
   })
   const hash = await hashPassword(OLD12)
@@ -125,7 +125,7 @@ describe('비밀번호 최소 길이 설정 — 권한 · 범위 · 사유 · �
   })
 
   it('최고 관리자도 저장할 수 있다', async () => {
-    await prisma.user.upsert({ where: { id: `${tag}-su` }, create: { id: `${tag}-su`, name: '길이 시험 최고', email: `${tag}-su@example.com`, role: 'SUPERADMIN' }, update: {} })
+    await prisma.user.upsert({ where: { id: `${tag}-su` }, create: { id: `${tag}-su`, name: '길이 테스트 최고', email: `${tag}-su@example.com`, role: 'SUPERADMIN' }, update: {} })
     expect(await updatePasswordMinLength(asSuper(`${tag}-su`), { length: 20, reason: '정책 변경' })).toEqual({ changed: 1 })
   })
 })

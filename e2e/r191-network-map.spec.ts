@@ -5,9 +5,9 @@ import { overflowsX, uniqueTag, watchErrors } from './helpers'
 /**
  * 리뷰 R-191 — 네트워크 구성도(screens "네트워크 구성도", 03-flows 27, 03-decisions 13-253, 기준 그림 network-map-1217).
  * ① 최고 관리자 — 빈 상태 → 새 판 셋(PNG · draw.io · PNG) → 현재 판은 가장 큰 번호, 판 목록은 최신이 위 → 사이드바 아홉 줄 →
- *    정기 점검 "구성도 현행화" 줄 끝 링크. 판 번호가 1 부터인지 보려고 **빈 시험 DB 에서만 돈다**(`E2E_EMPTY_DB=1`).
- * ② 최고 관리자가 아닌 사용자 — 사이드바 줄 없음, 주소 404, 올리기 · 내려받기 api 404(공용 시험 DB 에서도 돈다).
- * 출처 IP 는 문서용 예약 대역 203.0.113.80 ~ 88(다른 시험과 겹치지 않음). 그림 · 이름은 지어낸 것, 메일은 example.com.
+ *    정기 점검 "구성도 현행화" 줄 끝 링크. 판 번호가 1 부터인지 보려고 **빈 테스트 DB 에서만 돈다**(`E2E_EMPTY_DB=1`).
+ * ② 최고 관리자가 아닌 사용자 — 사이드바 줄 없음, 주소 404, 올리기 · 내려받기 api 404(공용 테스트 DB 에서도 돈다).
+ * 출처 IP 는 문서용 예약 대역 203.0.113.80 ~ 88(다른 테스트와 겹치지 않음). 그림 · 이름은 지어낸 것, 메일은 example.com.
  * 캡처는 `SHOT_DIR` 이 있을 때만.
  */
 const BASE = 'http://localhost:3000'
@@ -60,7 +60,7 @@ async function upload(page: Page, file: { name: string; mimeType: string; buffer
 const listRows = (page: Page) => page.locator('.netmap__table tbody tr')
 
 test('최고 관리자 — 빈 상태, 새 판 셋, 현재 판 · 버전 목록 순서, 사이드바 아홉 줄, 정기 점검 링크 (R-191)', async ({ page, browser }) => {
-  test.skip(process.env.E2E_EMPTY_DB !== '1', '빈 시험 DB 에서만 — E2E_EMPTY_DB=1')
+  test.skip(process.env.E2E_EMPTY_DB !== '1', '빈 테스트 DB 에서만 — E2E_EMPTY_DB=1')
   test.setTimeout(180_000)
   const errors = watchErrors(page)
 
@@ -195,8 +195,8 @@ async function login(browser: Browser, page: Page, tag: string) {
 
 test('권한 — 최고 관리자가 아니면 사이드바 줄이 없고, 주소 · 올리기 · 내려받기 모두 404 (R-191)', async ({ page, browser }) => {
   test.setTimeout(150_000)
-  // 내려받을 판 하나 — 최고 관리자(시험 계정)가 api 로 올린다
-  const form = { file: { name: '망 구성.drawio', mimeType: 'application/xml', buffer: Buffer.from(DRAWIO) }, note: 'e2e R-191 권한 시험' }
+  // 내려받을 판 하나 — 최고 관리자(테스트 계정)가 api 로 올린다
+  const form = { file: { name: '망 구성.drawio', mimeType: 'application/xml', buffer: Buffer.from(DRAWIO) }, note: 'e2e R-191 권한 테스트' }
   const made = await page.request.post('/api/network-map', { multipart: form })
   expect(made.status()).toBe(201)
   const { id } = (await made.json()) as { id: string }

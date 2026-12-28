@@ -242,7 +242,7 @@ export type PublicTagDto = { wide: boolean; why: 'EC2' | 'LB' | 'RDS' | 'CONFIRM
 /** 상세 근거 줄 — `exposed` 가 거짓이면 "공인 IP" 줄. `at` 은 ISO(판정 · 확인 시각) */
 export type PublicMarkDto = PublicTagDto & { exposed: boolean; address: string | null; ports: string[]; at: string }
 
-/** 복구 시험 기록 한 줄 — 고치거나 지우지 않는다 */
+/** 복구 테스트 기록 한 줄 — 고치거나 지우지 않는다 */
 export type RecoveryTestDto = { testedOn: string; minutes: number; took: string; over: boolean; note: string | null }
 
 /** 자산 상세 "복구 계획" 구획(screens "자산 상세" 2026-12-23) */
@@ -260,18 +260,18 @@ export type RecoveryDto = {
   owner: { name: string; left: boolean } | null
   /** 절차 문서 — 이 자산의 첨부. at = 올린 날(다운로드 링크 글자) */
   doc: { id: string; at: string } | null
-  /** 시험일이 가장 늦은 시험 · stale = 365일 넘음 */
+  /** 테스트일이 가장 늦은 테스트 · stale = 365일 넘음 */
   last: (RecoveryTestDto & { stale: boolean }) | null
   /**
    * 마지막 백업(리뷰 R-291) — 클라우드 자원 대조로 자원 ID 가 맞은 자산이고 연동 · 백업 조회 권한이 있을 때만. 그 밖은 null(줄 없음).
    * `at` 이 null 이면 백업 기록 없음(회색 "없음"). `fetchedAt` 은 출처 title
    */
   backup: { at: string | null; fetchedAt: string; over: boolean } | null
-  /** 모든 시험 — 시험일 늦은 것이 위 */
+  /** 모든 테스트 — 테스트일 늦은 것이 위 */
   tests: RecoveryTestDto[]
   /** 절차 문서로 고를 수 있는 첨부(수정할 수 있을 때만) */
   docChoices: { id: string; filename: string }[]
-  /** 수정 · 시험 기록 — 자산 수정과 같은 판정 */
+  /** 수정 · 테스트 기록 — 자산 수정과 같은 판정 */
   can: boolean
 }
 

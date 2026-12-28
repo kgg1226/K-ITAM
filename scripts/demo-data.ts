@@ -153,7 +153,7 @@ async function seedAssets(p: People) {
     { serial: 'EX-MON-0003', name: '32인치 모니터', classId: mon, model: 'Viewline 32U', attrs: { maker: 'Viewline', screen_inch: 32, resolution: '4K' }, purchasedAt: day(-260), price: '890000', warrantyUntil: day(470), then: ['ASSIGN'], holder: p.cha },
     { serial: 'EX-MON-0004', name: '27인치 모니터', classId: mon, model: 'Viewline 27Q', attrs: { maker: 'Viewline', screen_inch: 27, resolution: 'QHD' }, purchasedAt: day(-60), price: '420000', warrantyUntil: day(670) },
     // 모바일
-    { serial: 'EX-MOB-0001', name: '시험용 휴대폰', classId: mob, model: 'Nexa Phone 9', attrs: { maker: 'Nexacore', storage: '256 GB', mdm: true }, purchasedAt: day(-180), price: '1150000', warrantyUntil: day(185), then: ['ASSIGN'], holder: p.jung },
+    { serial: 'EX-MOB-0001', name: '테스트용 휴대폰', classId: mob, model: 'Nexa Phone 9', attrs: { maker: 'Nexacore', storage: '256 GB', mdm: true }, purchasedAt: day(-180), price: '1150000', warrantyUntil: day(185), then: ['ASSIGN'], holder: p.jung },
     { serial: 'EX-MOB-0002', name: '영업용 태블릿', classId: mob, model: 'Nexa Tab 11', attrs: { maker: 'Nexacore', storage: '128 GB', mdm: true }, purchasedAt: day(-380), price: '780000', warrantyUntil: day(12), then: ['ASSIGN'], holder: p.baek },
     // 서버 · 네트워크
     { serial: 'EX-SVR-0001', name: '사내 파일 서버', classId: svr, model: 'Stackbay NAS 4', attrs: { maker: 'Stackbay', install_location: '본사 전산실', rack: 'R1-U10', firmware: '7.2.1' }, purchasedAt: day(-1100), price: '2600000', warrantyUntil: day(-35), eolUntil: day(160) },

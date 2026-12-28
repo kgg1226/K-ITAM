@@ -140,7 +140,7 @@ describe('이름을 바꾸는 마이그레이션은 운영 전의 것뿐이다 �
  *
  * DB 없이 보는 그물이다: 스키마의 모든 표 이름이 어느 마이그레이션에서 `CREATE TABLE` 또는 `RENAME TO` 로
  * 생기고, 모든 칸 이름(관계 칸 제외)이 마이그레이션 SQL 어딘가에 나온다. 스키마에 칸만 더하고 마이그레이션을
- * 빼먹으면 여기서 잡힌다. 칸 형식 · 기본값 차이는 CI 의 `prisma migrate deploy` 뒤 DB 시험이 맡는다.
+ * 빼먹으면 여기서 잡힌다. 칸 형식 · 기본값 차이는 CI 의 `prisma migrate deploy` 뒤 DB 테스트가 맡는다.
  */
 const SCHEMA_DIR = join(process.cwd(), 'prisma/schema')
 

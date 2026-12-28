@@ -9,7 +9,7 @@ import { uniqueTag, watchErrors } from './helpers'
  * - 자산 수정 칸: 설치 위치가 목록 선택 칸
  * - 자산 목록 필터 줄 끝: "설치 위치" 선택 칸(위치 · 위치 미지정)
  * - 정기 점검 연 1회 줄: 완료 창에 위치별 대수 표(자동)
- * 저장 규칙(이름 변경 전파 · 합침 · 목록 밖 값 거절)은 DB 시험 `tests/app/install-location.db.test.ts` 가 본다.
+ * 저장 규칙(이름 변경 전파 · 합침 · 목록 밖 값 거절)은 DB 테스트 `tests/app/install-location.db.test.ts` 가 본다.
  * 기능 "설치 위치 현행화" 는 저장 api 로 켜고 끝에서 다시 끈다. 이름은 지어낸 값. 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r268/).
  */
 test.describe.configure({ mode: 'serial' })
@@ -23,7 +23,7 @@ async function shot(page: Page, name: string) {
 }
 
 async function feature(page: Page, on: boolean) {
-  const r = await page.request.put('/api/settings/features', { data: { id: 'location-review', on, reason: '시험 — 설치 위치' } })
+  const r = await page.request.put('/api/settings/features', { data: { id: 'location-review', on, reason: '테스트 — 설치 위치' } })
   expect(r.status()).toBe(200)
 }
 
@@ -49,7 +49,7 @@ test('관리자 — 설치 위치 목록 · 자산 칸 · 목록 필터 · 연 1
   const main = `본사 전산실 ${tag}`
   const branch = `물류센터 통신실 ${tag}`
   const c = db()
-  // 캡처는 이 시험이 만든 줄만 보여야 한다 — 지난 회차의 점검 기록을 먼저 지운다(이 업무만)
+  // 캡처는 이 테스트가 만든 줄만 보여야 한다 — 지난 회차의 점검 기록을 먼저 지운다(이 업무만)
   await c.periodicCheck.deleteMany({ where: { task: 'INSTALL_LOCATION_REVIEW' } })
   let srvId = ''
   try {
@@ -75,7 +75,7 @@ test('관리자 — 설치 위치 목록 · 자산 칸 · 목록 필터 · 연 1
   await page.getByRole('form', { name: '위치 추가' }).getByRole('button', { name: '저장' }).click()
   await expect(page.locator(`tr[data-location="${branch}"]`)).toBeVisible()
 
-  // 자산 — 이 시험이 만든 분류에. 둘은 본사, 하나는 빈 값(위치 미지정)
+  // 자산 — 이 테스트가 만든 분류에. 둘은 본사, 하나는 빈 값(위치 미지정)
   const c2 = db()
   const ids: string[] = []
   try {

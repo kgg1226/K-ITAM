@@ -5,7 +5,7 @@ import { screenSources, stripComments } from './source-text'
 
 /**
  * 화면 파일에 한국어 문구를 직접 쓰지 않는다(rulebook 04-ui "라벨", 03-decisions 13-294 · 리뷰 R-248).
- * `app` · `core` · `modules` 의 `.tsx`(시험 · `locales` 밖)에서 주석이 아닌 곳의 한글을 찾는다. aria-label · title · placeholder 도 문구다.
+ * `app` · `core` · `modules` 의 `.tsx`(테스트 · `locales` 밖)에서 주석이 아닌 곳의 한글을 찾는다. aria-label · title · placeholder 도 문구다.
  * 예외는 둘 — 개발자에게만 보이는 로그(`log.*`)와 내부 오류 문장(`throw new Error`)이 있는 줄.
  *
  * 주석은 TypeScript 파서로 지운다(`source-text.ts`). **판정하지 못한 입력은 위반이다**(07-pitfalls 56) — 보는 파일이 없으면 빨갛다.

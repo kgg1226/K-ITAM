@@ -79,7 +79,7 @@ afterAll(async () => {
 
 /** 최고 관리자가 지정하고 받는 사람이 확인한 상태로 만든다 */
 async function makeManager() {
-  await assignAssetManager(su, { assetId: mine.id, personId: mgr.id, reason: '시험 — 지정' })
+  await assignAssetManager(su, { assetId: mine.id, personId: mgr.id, reason: '테스트 — 지정' })
   await confirmAssetManager(mgCtx, { assetId: mine.id })
   mine = await prisma.asset.findUniqueOrThrow({ where: { id: mine.id }, select: { id: true, version: true } })
 }
@@ -169,7 +169,7 @@ describe('등록 · 수정 칸에서 지정(03-flows 21 "자산 등록 · 수정
       .rejects.toBeInstanceOf(NotFound)
     const row = await prisma.asset.findUniqueOrThrow({ where: { id: mine.id } })
     expect([row.name, row.managerPendingId]).toEqual(['노트북', null])
-    expect(await steps()).toEqual([['요청', '시험 — 지정'], ['확인', '이관 확인']])
+    expect(await steps()).toEqual([['요청', '테스트 — 지정'], ['확인', '이관 확인']])
   })
 
   it('받을 수 없는 사람(로그인 계정 없음)을 고르면 — 자산도 만들어지지 않고 permission_change 도 남지 않는다(한 트랜잭션)', async () => {

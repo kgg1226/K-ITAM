@@ -96,7 +96,7 @@
 
 ## 8. 설계 점검 의견 (2026-12-26, 코드 읽기 기준)
 
-- ① 층 규칙에 맞다. 조건: 값 읽기를 패널처럼 지연 로더(`load: () => import(...)`)로 등록한다. slot.ts 가 service 를 정적으로 부르면 DB 없는 구조 시험이 깨진다. core 는 `modules/index.ts` 로 모아 그리기만 한다.
+- ① 층 규칙에 맞다. 조건: 값 읽기를 패널처럼 지연 로더(`load: () => import(...)`)로 등록한다. slot.ts 가 service 를 정적으로 부르면 DB 없는 구조 테스트가 깨진다. core 는 `modules/index.ts` 로 모아 그리기만 한다.
 - ② 등록 값: 구역 · 순서 · `can` · `feature` · 로더. 로더는 배열을 돌려준다(PC 보안 · 클라우드는 항목이 둘). 항목 값은 tone · numWarn · label · count · sub · href · title. 권한 · 공개 범위 판정은 각 모듈 service 에 두고, 하나가 실패해도 나머지는 보이는 지금 동작을 유지한다.
 - ③ core 에는 구역 이름 셋만 둔다. 항목 이름 목록이나 항목별 분기를 두지 않아야 core 가 늘지 않는다.
 - ④ 다섯 곳은 각 모듈 slot 에 등록한다. 건수 함수가 이미 있는 것: account 회수 대기(`countReclaimPending`) · 시트 확인(`countSeatChecks`) · 등록되지 않은 앱(`countUnlistedAppsNote`). 없는 것: directory 임직원 자동 반영 확인(`peopleSyncCheck` 표) · eol 재확인 필요 — 각 모듈 service 에 건수 읽기를 하나씩 더한다(개발 규모 작음). 시트 · 앱 · 임직원 항목은 각 `feature` 를 적어 기능이 꺼지면 사라지게 한다.

@@ -20,7 +20,7 @@ import {
   parsePeeringsPage, parseRouteTablesPage, parseSubnetsPage, parseTargetGroupsPage, parseTargetHealth, parseVpcsPage, type MapRegionRead,
 } from '@/core/domain/cloud/map'
 
-/** 요청 한 번 — 시험이 응답을 흉내 낼 때 바꾼다. 본문 글자를 돌려주고, 2xx 가 아니면 `CloudHttpError` */
+/** 요청 한 번 — 테스트가 응답을 흉내 낼 때 바꾼다. 본문 글자를 돌려주고, 2xx 가 아니면 `CloudHttpError` */
 export type CloudFetch = (req: { url: string; method: 'GET' | 'POST' | 'PUT'; headers: Record<string, string>; body?: string }) => Promise<string>
 
 export class CloudHttpError extends Error {
@@ -77,7 +77,7 @@ async function instanceCreds(f: CloudFetch): Promise<Creds> {
 /**
  * 인스턴스 역할이 있는 서버인가 — 메타데이터 토큰을 1초 안에 받으면 그렇다. 외부 연동 줄이 "인스턴스 역할" 과 [접근 키 입력] 을
  * 가르는 데 쓴다(screens 외부 연동 "AWS 읽기 연결"). 결과는 프로세스 동안 기억한다 — 서버가 AWS 안팎을 옮겨 다니지 않는다.
- * 닿지 않음 · 토큰 거절은 "없음" 이다. 시험이 `fetchFn` 을 바꿔 넘기면 기억하지 않는다.
+ * 닿지 않음 · 토큰 거절은 "없음" 이다. 테스트가 `fetchFn` 을 바꿔 넘기면 기억하지 않는다.
  */
 let instanceRoleMemo: Promise<boolean> | null = null
 export function hasInstanceRole(fetchFn?: CloudFetch): Promise<boolean> {
@@ -141,7 +141,7 @@ async function assumeRole(f: CloudFetch, base: Creds, roleArn: string): Promise<
 const sha256 = (s: string): string => createHash('sha256').update(s, 'utf8').digest('hex')
 const hmac = (key: Buffer | string, s: string): Buffer => createHmac('sha256', key).update(s, 'utf8').digest()
 
-/** 서명 시각 — 시험이 바꾼다 */
+/** 서명 시각 — 테스트가 바꾼다 */
 let clock = (): Date => new Date()
 export function setSigningClock(f: () => Date): void { clock = f }
 
@@ -307,7 +307,7 @@ async function orDenied<T>(read: () => Promise<T>): Promise<T | null> {
 }
 
 /**
- * 한 리전의 구성도 재료(03-flows 43 · 리뷰 R-294) — 08-cloud 읽기 정책의 Describe 동작만 부른다(구조 시험 `cloud-map-readonly`).
+ * 한 리전의 구성도 재료(03-flows 43 · 리뷰 R-294) — 08-cloud 읽기 정책의 Describe 동작만 부른다(구조 테스트 `cloud-map-readonly`).
  * VPC · 서브넷 · 라우팅 표 · 게이트웨이 · 피어링 · 서버 · 보안 그룹은 하나라도 권한이 없으면 `CloudAuthError`(그림 없음).
  * 로드 밸런서 · 대상 그룹 · DB 는 권한이 없으면 null(그 종류만 넣지 못한 자원)
  */

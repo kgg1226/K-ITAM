@@ -41,7 +41,7 @@ export type Issue = {
   isPull: boolean
 }
 
-/** GitHub 에 하는 일 — 시험은 가짜로 바꾼다 */
+/** GitHub 에 하는 일 — 테스트는 가짜로 바꾼다 */
 export interface Api {
   getIssue(n: number): Promise<Issue | null>
   addLabels(n: number, labels: string[]): Promise<void>

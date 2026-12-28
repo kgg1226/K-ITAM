@@ -3,7 +3,7 @@ import { kstDay, overflowsX, shownDay, uniqueTag, watchErrors } from './helpers'
 
 /**
  * 리뷰 R-164 — 소프트웨어 상세 플랜 요약의 계약 칸("갱신 날짜 · 남은 날 · 출처")이 어느 줄도 구분점 "·" 으로 시작하거나 끝나지 않는다.
- * 이 시험이 만든 소프트웨어 하나 · 플랜 둘 — 풀은 플랜 계약(18일 뒤 끝), 뷰어는 소프트웨어 계약(200일 뒤 끝)을 따른다.
+ * 이 테스트가 만든 소프트웨어 하나 · 플랜 둘 — 풀은 플랜 계약(18일 뒤 끝), 뷰어는 소프트웨어 계약(200일 뒤 끝)을 따른다.
  * 1280 · 390px, 밝은 · 어두운에서 계약 칸의 줄마다 첫 글자 · 끝 글자를 본다. 이름은 지어낸 값이다. 캡처는 `SHOT_DIR` 이 있을 때만.
  */
 async function addContract(page: Page, url: RegExp | null, name: string, endDays: number) {

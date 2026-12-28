@@ -27,7 +27,7 @@ export function keyOf(raw: string | undefined | null): Buffer | null {
 const fingerprint = (key: Buffer): string => createHash('sha256').update(key).digest('hex').slice(0, 8)
 const b64 = (b: Buffer): string => b.toString('base64url')
 
-/** 지금 키 · 앞 키. 시험이 `env` 를 바꿔 넘긴다 */
+/** 지금 키 · 앞 키. 테스트가 `env` 를 바꿔 넘긴다 */
 function keys(env: NodeJS.ProcessEnv): { now: Buffer | null; previous: Buffer | null } {
   return { now: keyOf(env.DATA_ENCRYPTION_KEY), previous: keyOf(env.DATA_ENCRYPTION_KEY_PREVIOUS) }
 }

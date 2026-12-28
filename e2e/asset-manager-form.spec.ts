@@ -4,11 +4,11 @@ import { ensureAdminPerson, overflowsX, pickPerson, watchErrors, uniqueTag } fro
 /**
  * 자산의 관리 책임자를 보이는 곳과 등록 칸에서의 지정(03-decisions 13-98, 리뷰 R-53 — 03-flows 21 "자산 등록 · 수정 칸에서 지정할 때").
  *
- * - 시험 계정은 최고 관리자라 등록 칸에 "관리 책임자" 고르기가 있다. 자기 임직원(계정과 이어진)을 고르면 **이관 대기**로 들어가고,
+ * - 테스트 계정은 최고 관리자라 등록 칸에 "관리 책임자" 고르기가 있다. 자기 임직원(계정과 이어진)을 고르면 **이관 대기**로 들어가고,
  *   자산 상세의 "관리 책임 이관 요청" 상자에서 받는 사람(같은 계정)이 확인해야 맡는다 — 등록 칸에서 골라도 확인을 건너뛰지 않는다.
  * - 자산 목록의 "관리 책임자" 열 — 맡은 사람 이름(임직원 상세 링크), 없으면 "없음", 대기면 그 아래 "이관 대기 — {이름}".
  * - 상세 머리 줄 "사용자 {이름} · 관리 책임자 {이름}".
- * - 최고 관리자가 아닌 사람이 값을 실어 보내는 경우는 다른 계정이 필요해 DB 시험이 본다(`manager.db.test.ts`).
+ * - 최고 관리자가 아닌 사람이 값을 실어 보내는 경우는 다른 계정이 필요해 DB 테스트가 본다(`manager.db.test.ts`).
  */
 const blank = { serial: null, model: null, osProduct: null, osRelease: null, osEdition: null, warrantyUntil: null, eolUntil: null }
 

@@ -76,7 +76,7 @@ test('틀린 비밀번호 뒤 — 머리 아래 오류 상자 하나, 비밀번�
       page.waitForResponse((r) => r.url().includes('/api/auth/sign-in/email'), { timeout: 20_000 }),
       button.click(),
     ])
-    // 앞 시험의 시도로 속도 제한에 걸렸으면 남은 초를 기다렸다가 다시
+    // 앞 테스트의 시도로 속도 제한에 걸렸으면 남은 초를 기다렸다가 다시
     if (res.status() === 429) continue
     expect(res.status()).toBe(401)
     break
@@ -101,7 +101,7 @@ test('Caps Lock 이 켜져 있으면 비밀번호 칸 아래 알림, 꺼지거�
   await expect(caps).toHaveAttribute('aria-live', 'polite')
   await expect(caps).toHaveText('')
   await page.locator('#password').focus()
-  // 브라우저의 Caps Lock 은 시험에서 켤 수 없다 — getModifierState('CapsLock') 이 참인 키 이벤트를 흉내 낸다
+  // 브라우저의 Caps Lock 은 테스트에서 켤 수 없다 — getModifierState('CapsLock') 이 참인 키 이벤트를 흉내 낸다
   const key = (on: boolean) => page.locator('#password').evaluate((el, capsOn) => {
     el.dispatchEvent(new KeyboardEvent('keydown', { key: 'A', bubbles: true, modifierCapsLock: capsOn } as KeyboardEventInit))
   }, on)

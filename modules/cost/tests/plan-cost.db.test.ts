@@ -67,7 +67,7 @@ async function capLifted(planId: string, fn: () => Promise<unknown>) {
 const monthly = async (softwareId: string, period = THIS) => (await getTargetCosts(admin, [softwareId], period, TODAY)).get(softwareId)?.monthlyKrw ?? '0'
 const row = (planId: string, period = THIS) => prisma.planSeatMonth.findUnique({ where: { planId_period: { planId, period } } })
 
-describe('셈 — 월 단가 × 셀 시트(완료 조건 DB 시험 ① ~ ⑥)', () => {
+describe('셈 — 월 단가 × 셀 시트(완료 조건 DB 테스트 ① ~ ⑥)', () => {
   it('① 상한 10 · 8명이면 10시트, 11명(초과)이면 11시트', async () => {
     const s = await sw('상한 열')
     const p = await plan(s, 'Pro', 10, '30000')
@@ -205,10 +205,10 @@ describe('외화 단가 — 그 달 1일 기준 환율, 같은 달은 늘 같은
     const s = await sw('달러')
     const p = await plan(s, 'Team', null, '10', 1, 'USD')
     await prisma.planSeatMonth.create({ data: { planId: p, softwareId: s, period: PAST, seatCap: null, seatsUsed: 2, unitPrice: '10', unitPriceMonths: 1, currency: 'USD' } })
-    await prisma.fxRate.create({ data: { date: new Date(`${PAST}-01T00:00:00.000Z`), currency: 'USD', rate: '1300' as never, source: '시험' } })
+    await prisma.fxRate.create({ data: { date: new Date(`${PAST}-01T00:00:00.000Z`), currency: 'USD', rate: '1300' as never, source: '테스트' } })
     expect(await monthly(s, PAST)).toBe('26000')
     expect(await monthly(s, PAST)).toBe('26000')
-    await prisma.fxRate.create({ data: { date: new Date(`${PAST}-15T00:00:00.000Z`), currency: 'USD', rate: '1500' as never, source: '시험' } })
+    await prisma.fxRate.create({ data: { date: new Date(`${PAST}-15T00:00:00.000Z`), currency: 'USD', rate: '1500' as never, source: '테스트' } })
     expect(await monthly(s, PAST)).toBe('26000')
   })
 
@@ -216,7 +216,7 @@ describe('외화 단가 — 그 달 1일 기준 환율, 같은 달은 늘 같은
     const s = await sw('유로')
     const p = await plan(s, 'Team', null, '10', 1, 'EUR')
     await prisma.planSeatMonth.create({ data: { planId: p, softwareId: s, period: PAST, seatCap: null, seatsUsed: 1, unitPrice: '10', unitPriceMonths: 1, currency: 'EUR' } })
-    await prisma.fxRate.create({ data: { date: new Date('2026-09-01T00:00:00.000Z'), currency: 'EUR', rate: '1500' as never, source: '시험' } })
+    await prisma.fxRate.create({ data: { date: new Date('2026-09-01T00:00:00.000Z'), currency: 'EUR', rate: '1500' as never, source: '테스트' } })
     expect(await monthly(s, PAST)).toBe('0')
   })
 })

@@ -9,7 +9,7 @@ import { overflowsX, softwareNamed, uniqueTag, watchErrors } from './helpers'
  * - 갱신 등록: 머리 설명 문단 대신 앞 계약 · 이 계약 두 막대, 갱신일 주황 핀 title, "앞 계약에서 채운 칸 7" 태그 title.
  * - 기간 안내 문장 없음(기간 칸 title), 종료일을 고치면 "직접". 외화 자동 적용은 체크 칸 title, 고시가 없으면 붉은 오류 한 줄.
  *
- * 캡처는 `SHOT_DIR` 이 있을 때만. 이 시험이 만든 계약은 끝에 지운다(결제를 먼저 지운다). 이름은 지어낸 것이다(03-decisions 13-150).
+ * 캡처는 `SHOT_DIR` 이 있을 때만. 이 테스트가 만든 계약은 끝에 지운다(결제를 먼저 지운다). 이름은 지어낸 것이다(03-decisions 13-150).
  */
 async function post<T = { id: string }>(page: Page, url: string, data: unknown): Promise<T> {
   const res = await page.request.post(url, { data })

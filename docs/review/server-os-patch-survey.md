@@ -20,7 +20,7 @@
 
 | 운영 OS | 기본 상태 | 업데이트 방법 |
 |---|---|---|
-| Amazon Linux 2023 | **자동으로 보안 업데이트를 받지 않는다** — "By default, your AL2023 instance doesn't automatically receive additional critical and important security updates at launch." 저장소 판이 AMI 판에 고정(versioned repositories, 기본 켜짐) | `dnf check-release-update` 로 새 판 확인 → `dnf upgrade --releasever=<판>` 으로 그 판까지 올림. AWS 는 `--releasever=latest` 를 "best practice 아님(운영에서 처음 시험하게 됨)" 으로 적음 |
+| Amazon Linux 2023 | **자동으로 보안 업데이트를 받지 않는다** — "By default, your AL2023 instance doesn't automatically receive additional critical and important security updates at launch." 저장소 판이 AMI 판에 고정(versioned repositories, 기본 켜짐) | `dnf check-release-update` 로 새 판 확인 → `dnf upgrade --releasever=<판>` 으로 그 판까지 올림. AWS 는 `--releasever=latest` 를 "best practice 아님(운영에서 처음 테스트하게 됨)" 으로 적음 |
 | Ubuntu LTS | `unattended-upgrades` 가 보안 저장소를 매일 자동 적용하는 구성이 흔함 [불확실 — 이번 조사에서 원문 확인 안 함] | 자동 적용 + 재부팅 필요 표시 파일 확인 |
 
 AL2023 이면 **아무것도 하지 않으면 띄운 날의 판에 머문다.** 운영 AMI 가 정해지기 전이라도 "누가 · 언제 · 어떻게 올리고 무엇을 남기나" 는 정해 둘 수 있다.

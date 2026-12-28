@@ -10,8 +10,8 @@ import { overflowsX, softwareNamed, watchErrors, uniqueTag } from './helpers'
  * - 390px — 고르기 칸은 "거르기 n" 단추(`<details>`) 안으로 접히고, 고른 조건이 있으면 펼친 채 열린다. 검색 칸은 접히지 않는다. 가로로 밀리지 않는다.
  * - **권한 없이 `?new=1` 을 열면 추가 칸을 그리지 않는다**(13-119) — 임직원 추가 · 속성 추가. 주 단추도 없다.
  *
- * 권한 없는 계정은 이 시험이 만든다 — 관리자가 임직원 한 명에게 권한 부여로 계정을 만들고(임시 비밀번호는 api 응답에서 받아
- * 메모리에만 둔다 · 찍지 않는다), 새 비밀번호도 시험 안에서 만들어 쓰고 버린다. 출처 IP 는 문서용 예약 대역(RFC 5737)
+ * 권한 없는 계정은 이 테스트가 만든다 — 관리자가 임직원 한 명에게 권한 부여로 계정을 만들고(임시 비밀번호는 api 응답에서 받아
+ * 메모리에만 둔다 · 찍지 않는다), 새 비밀번호도 테스트 안에서 만들어 쓰고 버린다. 출처 IP 는 문서용 예약 대역(RFC 5737)
  * 192.0.2.100 ~ 199 — access.spec 의 192.0.2.30 ~ 60 과 겹치지 않는다.
  */
 const BASE = 'http://localhost:3000'
@@ -131,7 +131,7 @@ test('권한 없이 ?new=1 — 임직원 추가 · 속성 추가 칸과 주 단�
   expect(granted.tempPassword).toBeTruthy()
 
   const ip = `192.0.2.${100 + randomInt(100)}`
-  // 비밀번호 변경도 IP 마다 센다(10초 3회) — 헤더 없는 문맥은 다른 시험과 한 버킷을 나눠 429 를 받는다(R-81)
+  // 비밀번호 변경도 IP 마다 센다(10초 3회) — 헤더 없는 문맥은 다른 테스트와 한 버킷을 나눠 429 를 받는다(R-81)
   const other = await browser.newContext({ baseURL: BASE, storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { 'x-real-ip': ip, origin: BASE } })
   const user = await other.newPage()
   const signIn = await other.request.post('/api/auth/sign-in/email', {
@@ -139,7 +139,7 @@ test('권한 없이 ?new=1 — 임직원 추가 · 속성 추가 칸과 주 단�
     data: { email: `e2e-r47-${tag}@example.com`, password: granted.tempPassword },
   })
   expect(signIn.status()).toBe(200)
-  // 처음 들어오면 비밀번호를 바꾼다 — 새 비밀번호도 이 시험 안에서만 쓴다
+  // 처음 들어오면 비밀번호를 바꾼다 — 새 비밀번호도 이 테스트 안에서만 쓴다
   const next = `${randomBytes(12).toString('base64url')}Aa1!`
   await user.goto('/ko/people')
   await user.waitForURL(/\/password$/)

@@ -86,7 +86,7 @@ beforeEach(async () => {
     vi.spyOn(log, level).mockImplementation(((...a: unknown[]) => { said.push(JSON.stringify(a)) }) as never)
   }
   process.env.DATA_ENCRYPTION_KEY = randomBytes(32).toString('base64')
-  await prisma.user.upsert({ where: { id: SU }, create: { id: SU, name: '앱 찾기 시험 최고', email: `${SU}@example.com`, role: 'SUPERADMIN' }, update: {} })
+  await prisma.user.upsert({ where: { id: SU }, create: { id: SU, name: '앱 찾기 테스트 최고', email: `${SU}@example.com`, role: 'SUPERADMIN' }, update: {} })
   await setFeatures(ON)
   await prisma.software.create({ data: { name: 'Docuworks-Cloud', type: 'SAAS' } })
   await prisma.software.create({ data: { name: 'Sketchline Pro', type: 'SAAS' } })

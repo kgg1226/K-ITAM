@@ -28,7 +28,7 @@ vi.mock('@/modules', () => {
         id: 'm2',
         layer: 2,
         panels: [{ place: 'dashboard.main', order: 10, can: (c: Ctx) => c.role === 'SUPERADMIN', load: async () => ({ default: () => 'm2-main' }) }],
-        settings: [{ label: 'Slack 연결', path: '관리자 설정 › 알림 · Slack', description: '시험 발송', href: '/settings/admin', keywords: ['슬랙'] }],
+        settings: [{ label: 'Slack 연결', path: '관리자 설정 › 알림 · Slack', description: '테스트 발송', href: '/settings/admin', keywords: ['슬랙'] }],
         visibility: [field('asset.serial', '하드웨어 자산', 3), field('software.seats', '소프트웨어', 1)],
         managedBy: async (_c: Ctx, ids: string[]) =>
           new Map(ids.map((i) => [i, [{ kind: 'asset', id: `a-${i}`, label: 'LT-0001', href: '/assets/a' }]])),

@@ -1727,7 +1727,7 @@ export async function getTargetCosts(
   ctx: Ctx,
   targetIds: string[],
   period = monthOf(kstToday()),
-  /** 오늘(한국 날짜) — 그 달이 지난 달인지(달별 줄) 이번 달인지(지금 값) 가른다. 시험이 날을 고정한다 */
+  /** 오늘(한국 날짜) — 그 달이 지난 달인지(달별 줄) 이번 달인지(지금 값) 가른다. 테스트가 날을 고정한다 */
   today = kstToday(),
 ): Promise<Map<string, TargetCostDto>> {
   requireAmount(ctx)
@@ -3616,7 +3616,7 @@ export async function updateSoftwareRaise(
 ): Promise<void> {
   const done = await prisma.$transaction(async (tx) => {
     const sw = await findSoftwareRaiseRow(tx, input.softwareId)
-    // `canSeeSoftwareAmount` 와 같은 판정 — 구조 시험(authz)이 policy 의 정책을 직접 부르는지 보므로 풀어 적는다
+    // `canSeeSoftwareAmount` 와 같은 판정 — 구조 테스트(authz)이 policy 의 정책을 직접 부르는지 보므로 풀어 적는다
     if (!sw || !canSeeField(ctx, fields.amount, { managerId: sw.managerId })) throw new NotFound()
     const access = raiseWriteOf(ctx, sw.managerId)
     if (!access) throw new Forbidden()
@@ -3639,7 +3639,7 @@ export async function updateSoftwareRaise(
 /**
  * 소비자물가 수집 작업 `cpi-collect`(매월 20일 11:00). 지난 24개월 지수를 받아(`ecos.ts`) 달마다 전년 동월 대비 상승률을 `cpi_rate` 에 넣는다 —
  * **이미 있는 달은 둔다**(한 번 쓴 숫자를 바꾸지 않는다). 그래서 빠진 달을 다음 달 작업이 채운다. 인증키(`ECOS_API_KEY`)가 없으면 아무것도 하지
- * 않는다. 받지 못하면 던진다 — 작업 기록이 남고 마지막 줄이 그대로 쓰인다. `fetchJson` 은 시험이 응답을 흉내 낼 때 바꾼다(실제 호출 없음).
+ * 않는다. 받지 못하면 던진다 — 작업 기록이 남고 마지막 줄이 그대로 쓰인다. `fetchJson` 은 테스트가 응답을 흉내 낼 때 바꾼다(실제 호출 없음).
  * `cpi_rate` 는 그 표 자체가 수집 기록이라 `change_log` 를 남기지 않는다(03-service "이력을 따로 남기지 않는 자리").
  */
 export async function runCpiCollect(now = new Date(), fetchJson?: EcosFetch): Promise<{ saved: number; skipped: 'no-key' | 'no-data' | null }> {

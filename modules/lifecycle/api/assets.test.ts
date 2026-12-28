@@ -3,7 +3,7 @@ import { toResponse } from '@/core/http/respond'
 import { DuplicateAsset } from '@/core/domain/errors'
 import { AssetInput } from './assets'
 
-// 거름 스키마만 본다 — 라우트 파일이 들이는 로그인 · DB 는 부르지 않으므로 빈 것으로 바꾼다(DB 없이 도는 단위 시험)
+// 거름 스키마만 본다 — 라우트 파일이 들이는 로그인 · DB 는 부르지 않으므로 빈 것으로 바꾼다(DB 없이 도는 단위 테스트)
 vi.mock('@/core/auth/require-ctx', () => ({ requireCtx: vi.fn() }))
 vi.mock('@/core/infra/db', () => ({ prisma: {} }))
 

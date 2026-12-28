@@ -26,7 +26,7 @@ describe('세션 — 만료가 지난 줄 정리(13-275 ①)', () => {
     await session('r225-valid', new Date('2026-12-17T03:20:00Z'))
 
     const r = await runSessionCleanup(now)
-    // 공용 시험 DB 에 다른 시험이 남긴 만료 세션도 함께 지워질 수 있다 — 이 시험의 줄로 판정한다
+    // 공용 테스트 DB 에 다른 테스트가 남긴 만료 세션도 함께 지워질 수 있다 — 이 테스트의 줄로 판정한다
     expect(r.deleted).toBeGreaterThanOrEqual(1)
     const mine = (await prisma.session.findMany({ where: { userId: U }, select: { id: true } })).map((s) => s.id)
     expect(mine).toEqual(['r225-valid'])

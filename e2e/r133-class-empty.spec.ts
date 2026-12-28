@@ -8,8 +8,8 @@ import { uniqueTag, watchErrors } from './helpers'
  * 수정 권한이 있는 사람은 기존 안내를 그대로 본다.
  *
  * 새로 만든 일반 사용자에게는 보이는 분류가 없어 빈 목록 모양이 그대로 나온다. 분류가 있을 때의 보기 안내
- * ("분류를 선택하면 상세가 표시됩니다.")는 단위 시험(rules.test.ts classHintKeys)이 맡는다.
- * 일반 사용자 로그인 출처 주소는 198.51.100.250 ~ 254(다른 시험과 겹치지 않음). 이름 · 주소는 지어낸 값이다.
+ * ("분류를 선택하면 상세가 표시됩니다.")는 단위 테스트(rules.test.ts classHintKeys)이 맡는다.
+ * 일반 사용자 로그인 출처 주소는 198.51.100.250 ~ 254(다른 테스트와 겹치지 않음). 이름 · 주소는 지어낸 값이다.
  */
 const BASE = 'http://localhost:3000'
 const PAGE = '/ko/settings/classification'

@@ -76,7 +76,7 @@ beforeEach(async () => {
     vi.spyOn(log, level).mockImplementation(((...a: unknown[]) => { said.push(JSON.stringify(a)) }) as never)
   }
   process.env.DATA_ENCRYPTION_KEY = randomBytes(32).toString('base64')
-  await prisma.user.upsert({ where: { id: SU }, create: { id: SU, name: '시트 연동 시험 최고', email: `${SU}@example.com`, role: 'SUPERADMIN' }, update: {} })
+  await prisma.user.upsert({ where: { id: SU }, create: { id: SU, name: '시트 연동 테스트 최고', email: `${SU}@example.com`, role: 'SUPERADMIN' }, update: {} })
   const sw = await prisma.software.create({ data: { name: 'Pixelwave 오피스', type: 'SAAS' } })
   softwareId = sw.id
   planId = (await prisma.licensePlan.create({ data: { softwareId, name: 'Business Standard', seatTotal: 2 } })).id

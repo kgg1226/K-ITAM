@@ -6,8 +6,8 @@ import { overflowsX, watchErrors } from './helpers'
 /**
  * 리뷰 R-264 — 정기 점검 "서버 OS 업데이트" 줄(03-flows 26 "서버 OS 업데이트 줄", 03-decisions 13-312, 기준 그림 server-os-patch-1222 1안).
  * ① 그 달 적용 기록이 없으면 상태 칸이 주황 "적용 기록 없음" ② 적용 기록이 있으면 완료 창에 "적용 결과(자동) 이전 판 → 새 판 · 성공"
- * 서버 명령 `npm run os:record` 는 DB 시험이 본다. 완료는 저장하지 않는다(창을 닫는다) — 공용 시험 DB 의 그 달 줄을 남겨 두려고.
- * 시험이 넣은 적용 기록은 끝에 지운다. 판 번호는 지어낸 값. 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r264/).
+ * 서버 명령 `npm run os:record` 는 DB 테스트가 본다. 완료는 저장하지 않는다(창을 닫는다) — 공용 테스트 DB 의 그 달 줄을 남겨 두려고.
+ * 테스트가 넣은 적용 기록은 끝에 지운다. 판 번호는 지어낸 값. 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r264/).
  */
 
 const db = () => new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }) })
@@ -52,9 +52,9 @@ test('서버 OS 업데이트 줄 — 적용 기록 없음(주황) · 완료 창 
     await expect(r.locator('.checks__period')).toHaveText(lm.period.replace('-', '/'))
     // 줄 끝 링크 없음 — 적용은 서버에서 한다
     await expect(r.getByRole('link')).toHaveCount(0)
-    test.skip(await r.getByRole('button', { name: '완료 기록' }).count() === 0, '공용 시험 DB 에서 그 달 줄이 이미 완료됐다')
+    test.skip(await r.getByRole('button', { name: '완료 기록' }).count() === 0, '공용 테스트 DB 에서 그 달 줄이 이미 완료됐다')
 
-    // ① 그 달 적용 기록이 없으면 주황 "적용 기록 없음"(다른 시험 · 사람이 넣은 기록이 있으면 이 단언은 건너뛴다)
+    // ① 그 달 적용 기록이 없으면 주황 "적용 기록 없음"(다른 테스트 · 사람이 넣은 기록이 있으면 이 단언은 건너뛴다)
     const others = await c.osUpdateRecord.count({ where: { at: { gte: lm.gte, lt: lm.lt } } })
     if (others === 0) {
       await expect(r.locator('.checks__state .checks__overdue')).toHaveText(/(^|· )적용 기록 없음$/)

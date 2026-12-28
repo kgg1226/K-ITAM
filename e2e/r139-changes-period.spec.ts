@@ -7,7 +7,7 @@ import { watchErrors } from './helpers'
  * 날짜 칸을 직접 고치면 풀린다. 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r139/).
  */
 
-/** 한국 날짜 기준 버튼 값 — 화면과 같은 규칙(core/domain/day `quickPeriod`)을 시험 안에서 따로 센다 */
+/** 한국 날짜 기준 버튼 값 — 화면과 같은 규칙(core/domain/day `quickPeriod`)을 테스트 안에서 따로 센다 */
 function expected(now = new Date()) {
   const today = new Date(now.getTime() + 9 * 3600_000).toISOString().slice(0, 10)
   const y = Number(today.slice(0, 4))

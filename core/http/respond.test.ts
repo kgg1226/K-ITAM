@@ -12,7 +12,7 @@ import { toResponse } from './respond'
  */
 
 const base: Asset = {
-  id: 'a1', version: 0, assetNo: 'NB-0001', serial: null, name: '시험 노트북',
+  id: 'a1', version: 0, assetNo: 'NB-0001', serial: null, name: '테스트 노트북',
   classId: null, attrs: {}, opStatus: 'IN_STOCK', incidentStatus: 'NONE', incidentKind: null, auditUnchecked: false,
   holderId: 'p1',
   sharedOrgId: null, cia: { c: 1, i: 1, a: 1 }, ciaSource: 'INHERITED', inheritedFrom: null,
@@ -57,7 +57,7 @@ describe('상태 전이 오류의 문장 — 화면의 말, 영문 상태 코드
         }
       }
     }
-    // 5 상태 × 4 사고 × 6 동작 = 120 중 막히는 것이 실제로 있어야 시험이 뜻이 있다
+    // 5 상태 × 4 사고 × 6 동작 = 120 중 막히는 것이 실제로 있어야 테스트가 뜻이 있다
     expect(seen).toBeGreaterThan(60)
   })
 

@@ -4,7 +4,7 @@
 // 층 0 이 층 1 을 읽을 수 없어 이 파일을 core 에 둔다.
 //
 // - 방향은 공급자 → 원장 하나뿐이다. **조회만** 부른다 — 공급자 API 는 `apiGet`(GET 고정) 하나로만, POST 는 두 토큰 끝점
-//   (`GOOGLE_TOKEN_URL` · `msTokenUrl`)에만 쓴다(구조 시험 `tests/arch/seat-sync-readonly.test.ts`).
+//   (`GOOGLE_TOKEN_URL` · `msTokenUrl`)에만 쓴다(구조 테스트 `tests/arch/seat-sync-readonly.test.ts`).
 // - 앱 밖으로 나가는 `fetch` 는 `realSeatFetch` 하나다. 리디렉션을 따르지 않는다.
 // - 연결 정보 · 응답 본문 · 주소 · 이메일을 오류 메시지 · 로그에 담지 않는다(절대 규칙 9) — 실패는 이유 코드로만.
 
@@ -33,7 +33,7 @@ export type MicrosoftConn = { provider: 'MICROSOFT'; tenantId: string; clientId:
 export type SeatConn = GoogleConn | MicrosoftConn
 
 /**
- * 요청 한 번 — 시험이 응답을 흉내 낼 때 바꾼다. 메서드는 GET · POST 둘뿐이다(POST 는 토큰 끝점만 — 구조 시험).
+ * 요청 한 번 — 테스트가 응답을 흉내 낼 때 바꾼다. 메서드는 GET · POST 둘뿐이다(POST 는 토큰 끝점만 — 구조 테스트).
  */
 export type SeatFetch = (req: { url: string; method: 'GET' | 'POST'; headers: Record<string, string>; body?: string }) => Promise<unknown>
 

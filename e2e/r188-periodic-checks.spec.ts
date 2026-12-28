@@ -5,9 +5,9 @@ import { overflowsX, uniqueTag, watchErrors } from './helpers'
 /**
  * 리뷰 R-188 — 정기 점검 탭(screens "정기 점검", 03-flows 26 · 03-decisions 13-249, 기준 그림 periodic-checks-1216).
  * ① 최고 관리자 — 대시보드 "정기 점검 n건"(무채색, 기한 지남이면 숫자만 주황) → 탭 네 구획 · 열세 줄(구성도 현행화 R-191 · 보조저장매체 실태 점검 R-193 · 반출입 이력 점검 R-194 · 계정 검토 R-197 · 운영 권한 목록 확인 R-224 · 교육 이수 확인 R-238) → 분기 업무 완료 기록(창 · 메모 안내) →
- *    다음 분기로 넘어감 → 다시 기록하면 "완료 · 날짜 · 점검자", 오늘 할 일 n 이 준다. 업무 · 기간 기록은 한 번뿐이라 **빈 시험 DB 에서만 돈다**(`E2E_EMPTY_DB=1`).
- * ② 로그인 이력 조회만 있는 사용자 — 로그 점검 줄만 보이고, 남의 업무 기록은 api 404. 권한이 없으면 탭이 404(공용 시험 DB 에서도 돈다).
- * 출처 IP 는 문서용 예약 대역 203.0.113.60 ~ 68(다른 시험과 겹치지 않음). 이름은 지어낸 값, 메일은 example.com. 캡처는 `SHOT_DIR` 이 있을 때만.
+ *    다음 분기로 넘어감 → 다시 기록하면 "완료 · 날짜 · 점검자", 오늘 할 일 n 이 준다. 업무 · 기간 기록은 한 번뿐이라 **빈 테스트 DB 에서만 돈다**(`E2E_EMPTY_DB=1`).
+ * ② 로그인 이력 조회만 있는 사용자 — 로그 점검 줄만 보이고, 남의 업무 기록은 api 404. 권한이 없으면 탭이 404(공용 테스트 DB 에서도 돈다).
+ * 출처 IP 는 문서용 예약 대역 203.0.113.60 ~ 68(다른 테스트와 겹치지 않음). 이름은 지어낸 값, 메일은 example.com. 캡처는 `SHOT_DIR` 이 있을 때만.
  */
 const BASE = 'http://localhost:3000'
 
@@ -28,7 +28,7 @@ const todayCard = (page: Page) => page.getByRole('link', { name: /^\d+ 정기 �
 const row = (page: Page, task: string) => page.locator(`tr.checks__row[data-task="${task}"]`)
 
 test('최고 관리자 — 네 구획 열다섯 줄, 분기 업무 완료 기록, 오늘 할 일이 준다 (R-188)', async ({ page }) => {
-  test.skip(process.env.E2E_EMPTY_DB !== '1', '빈 시험 DB 에서만 — E2E_EMPTY_DB=1')
+  test.skip(process.env.E2E_EMPTY_DB !== '1', '빈 테스트 DB 에서만 — E2E_EMPTY_DB=1')
   test.setTimeout(180_000)
   const errors = watchErrors(page)
 

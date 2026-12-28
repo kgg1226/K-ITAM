@@ -10,8 +10,8 @@ import { pickPerson, uniqueTag, watchErrors } from './helpers'
  * - 판정 대기 표의 훈련 행: 무채색 "훈련" 태그 · 확인 항목 체크박스 "확인 항목 n / m"(0 이면 회색) · 판정
  * - 보안 사고 머리 "훈련 신고" → 훈련 고정 · 자산 검색형 칸
  * - 완료 창 표: 종류 · 신고 시각 · 판정 시각 · 걸린 시간 · 확인 항목(덜 끝난 줄만 주황)
- * 권한 · 건수 · 서버의 0건 잠금은 DB 시험 `tests/app/incident-drill.db.test.ts` 가 본다. 기능은 저장 api 로 켜고 끝에서 끈다.
- * 이 시험이 만든 훈련 기록은 끝에서 지운다(시험 DB 전용). 이름은 지어낸 값. 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r289/).
+ * 권한 · 건수 · 서버의 0건 잠금은 DB 테스트 `tests/app/incident-drill.db.test.ts` 가 본다. 기능은 저장 api 로 켜고 끝에서 끈다.
+ * 이 테스트가 만든 훈련 기록은 끝에서 지운다(테스트 DB 전용). 이름은 지어낸 값. 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r289/).
  */
 test.describe.configure({ mode: 'serial' })
 test.use({ deviceScaleFactor: 2 })
@@ -23,7 +23,7 @@ async function shot(page: Page, name: string) {
 }
 
 async function feature(page: Page, on: boolean) {
-  const r = await page.request.put('/api/settings/features', { data: { id: 'incident-drill', on, reason: '시험 — 사고 대응 모의훈련' } })
+  const r = await page.request.put('/api/settings/features', { data: { id: 'incident-drill', on, reason: '테스트 — 사고 대응 모의훈련' } })
   expect(r.status()).toBe(200)
 }
 
@@ -49,7 +49,7 @@ test('훈련 체크 · 훈련 행 판정 · 훈련 신고 · 연 1회 완료 창
   let assetId = ''
   const assetNo = `DR-${tag}`
   try {
-    // 앞 실행이 남긴 훈련 기록이 있으면 0건 장면이 안 나온다 — 이 표는 시험 DB 에서 이 시험만 쓴다
+    // 앞 실행이 남긴 훈련 기록이 있으면 0건 장면이 안 나온다 — 이 표는 테스트 DB 에서 이 테스트만 쓴다
     await c.incidentDrill.deleteMany({})
     assetId = (await c.asset.create({ data: { assetNo, name: `E2E 훈련용 노트북 ${tag}`, opStatus: 'IN_USE' } })).id
   } finally {
@@ -146,7 +146,7 @@ test('훈련 체크 · 훈련 행 판정 · 훈련 신고 · 연 1회 완료 창
   await expect(page).toHaveURL(/\/ko\/incidents$/)
   await expect(page.locator('table.incidents__table tr[data-drill]', { hasText: `E2E 악성코드 대응 훈련 ${tag}` })).toContainText(assetNo)
 
-  // ⑤ 완료 창 표 — 이 시험의 두 훈련을 줄의 해로 옮겨 본다(판정한 것 · 판정 전)
+  // ⑤ 완료 창 표 — 이 테스트의 두 훈련을 줄의 해로 옮겨 본다(판정한 것 · 판정 전)
   const box0 = await openDrillCheck()
   const year = (await page.locator('tr.checks__row[data-task="INCIDENT_DRILL_REVIEW"] .checks__period').innerText()).match(/\d{4}/)![0]
   await box0.getByRole('button', { name: '취소' }).click()

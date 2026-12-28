@@ -7,7 +7,7 @@ import { kstDay, overflowsX, uniqueTag, unusedClassCode, watchErrors } from './h
  * - 자산 목록: 머리 설명이 없고, 운영 상태 카드 머리는 "n대", 무상 수리 카드 머리는 "만료일 없음 n대"(없으면 머리 글 없음).
  * - 자산 상세: 끝나는 날 정의 셋 · "교체 안 함" 뜻은 화면 글이 아니라 `title`, 구매 정보 안내 두 문장이 없고 값이 없으면 "—",
  *   첨부 안내는 "10MB 까지".
- * 이 시험이 만든 분류 · 자산만 본다(이름은 지어낸 값). 값이 적을 때는 **빈 시험 DB 에서만** — `E2E_EMPTY_DB=1`.
+ * 이 테스트가 만든 분류 · 자산만 본다(이름은 지어낸 값). 값이 적을 때는 **빈 테스트 DB 에서만** — `E2E_EMPTY_DB=1`.
  * 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r183/).
  */
 
@@ -105,7 +105,7 @@ for (const width of [1280, 390]) {
 }
 
 test('값이 적을 때 — 만료일 없는 자산이 없으면 무상 수리 카드 머리 글이 없다 (R-183, 빈 DB)', async ({ page }) => {
-  test.skip(!process.env.E2E_EMPTY_DB, '빈 시험 DB(E2E_EMPTY_DB=1)에서만')
+  test.skip(!process.env.E2E_EMPTY_DB, '빈 테스트 DB(E2E_EMPTY_DB=1)에서만')
   const errors = watchErrors(page)
   await page.setViewportSize({ width: 1280, height: 900 })
   // 빈 DB — 자산이 없으면 세 카드 모두 빈 상태 첫 줄, 머리 글 없음

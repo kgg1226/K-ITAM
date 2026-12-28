@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import nextConfig from '@/next.config'
 
-// api 의 본문 다루기만 본다 — 로그인 · DB · 파일 저장은 부르지 않으므로 빈 것으로 바꾼다(DB 없이 도는 단위 시험)
+// api 의 본문 다루기만 본다 — 로그인 · DB · 파일 저장은 부르지 않으므로 빈 것으로 바꾼다(DB 없이 도는 단위 테스트)
 vi.mock('@/core/auth/require-ctx', () => ({ requireCtx: vi.fn(async () => ({})) }))
 vi.mock('@/core/infra/db', () => ({ prisma: {} }))
 vi.mock('../service', async (importOriginal) => ({

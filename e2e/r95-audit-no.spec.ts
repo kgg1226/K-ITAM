@@ -8,7 +8,7 @@ import { overflowsX, settleAudit, watchErrors } from './helpers'
  * 번호를 치고 Enter 하면 그 줄이 확인으로 바뀌고, 칸 아래 한 줄에 결과가 적히며, 칸은 비고 초점이 남는다. 같은 번호를 다시 치면
  * "이미 확인함", 없는 번호는 "대상이 아닙니다". 390px 에서 칸 · 결과가 가로로 넘치지 않는다.
  *
- * 열린 회차가 있으면 닫고 이 시험의 회차를 연다(r80-four 와 같은 길 — 열린 회차는 하나뿐이다). 닫기 전에 `settleAudit` 로 항목을
+ * 열린 회차가 있으면 닫고 이 테스트의 회차를 연다(r80-four 와 같은 길 — 열린 회차는 하나뿐이다). 닫기 전에 `settleAudit` 로 항목을
  * 모두 확인해 미확인을 남기지 않는다(리뷰 R-107 나). 자산 이름은 지어낸 것이다(03-decisions 13-150).
  */
 const blank = { serial: null, attrs: {}, model: null, osProduct: null, osRelease: null, osEdition: null, warrantyUntil: null, eolUntil: null }
@@ -89,7 +89,7 @@ test('실사 — 자산번호를 치고 Enter 하면 그 줄이 확인으로 바
   await expect(field).toBeFocused()
   if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/r95-not-target-390.png` })
 
-  // ── 이 시험의 회차를 닫는다 — 미확인을 남기지 않는다(리뷰 R-107 나) ──
+  // ── 이 테스트의 회차를 닫는다 — 미확인을 남기지 않는다(리뷰 R-107 나) ──
   await settleAudit(page)
   await closeOpenRound(page)
   expect(errors).toEqual([])

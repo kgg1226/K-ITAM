@@ -1,4 +1,4 @@
-// 복구 시험 기록(03-flows 40, 03-decisions 13-302, 리뷰 R-256) — POST /api/lifecycle/assets/{id}/recovery/tests
+// 복구 테스트 기록(03-flows 40, 03-decisions 13-302, 리뷰 R-256) — POST /api/lifecycle/assets/{id}/recovery/tests
 // 권한은 복구 계획 수정과 같다. 목표 밖이면 개선 사항 필수 — service 가 화면과 같은 recoveryTestProblem 으로 다시 본다
 import { z } from 'zod'
 import { requireCtx } from '@/core/auth/require-ctx'

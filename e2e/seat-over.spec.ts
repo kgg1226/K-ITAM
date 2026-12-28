@@ -6,7 +6,7 @@ import { ensureAdminPerson, pickChip, planNamed, releaseAccountsOf, softwareName
  * 할당하면 상한을 **넘게 될 때만** 할당 칸에 "{플랜} {사용}/{상한}" 한 줄 — 숫자만 붉게, `aria-label` 로 같은 뜻 — 이 서고 할당 단추가 꺼진다.
  * [시트 추가] 는 `software` 수정 권한자에게만(플랜 수정 칸으로). 화면을 거치지 않은 요청은 서버가 409 로 거절한다.
  * 뜨는 곳: 할당 묶음(소프트웨어 상세 · 소프트웨어 목록의 우측 영역 · 계정 관리) · 임직원 상세의 라이선스 부여 · 요청 상자.
- * 관리 책임자(플랜을 고칠 수 없는 사람)에게 [시트 추가] 가 없는 것은 다른 계정이 있어야 해서 DB 시험이 본다.
+ * 관리 책임자(플랜을 고칠 수 없는 사람)에게 [시트 추가] 가 없는 것은 다른 계정이 있어야 해서 DB 테스트가 본다.
  * 빈 DB 를 전제하지 않는다 — 자기가 만든 것만 본다. 실제 개인정보를 쓰지 않는다.
  */
 
@@ -192,7 +192,7 @@ test('임직원 상세의 라이선스 부여 — 넘는 소프트웨어마다 �
 
 test('요청 상자의 "할당" — 받아들여 시트를 넘기게 되면 "처리" 가 꺼진다(13-223)', async ({ page }) => {
   const tag = tagOf()
-  // 요청은 자기 것만 만든다 — 시험 계정을 임직원과 이어 자기 요청을 만든다(다른 계정 없이)
+  // 요청은 자기 것만 만든다 — 테스트 계정을 임직원과 이어 자기 요청을 만든다(다른 계정 없이)
   await ensureAdminPerson(page)
   const sw = await software(page, `E2E 초과 요청 ${tag}`)
   const one = await plan(page, sw.id, '한 석', 1)
@@ -204,7 +204,7 @@ test('요청 상자의 "할당" — 받아들여 시트를 넘기게 되면 "처
   const row = page.locator('.req-box .req-row').first()
   await row.getByRole('button', { name: '할당' }).click()
   const formRow = row.locator('.req-row__form')
-  await formRow.getByLabel('처리 사유 (자기 요청 — 필수)').fill('시험')
+  await formRow.getByLabel('처리 사유 (자기 요청 — 필수)').fill('테스트')
 
   const cap = row.getByRole('alert')
   await expect(cap.locator('.seat-cap__num')).toHaveText('1/1')

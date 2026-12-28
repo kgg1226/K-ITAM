@@ -71,7 +71,7 @@ async function world() {
     autoRenew: true, softwareIds: [talkbase.id],
   })
   await createContract(admin, {
-    ...base, name: 'Skyvault', cycle: 'MONTHLY', amount: '693', currency: 'USD', fxAuto: false, fxRate: '1385', fxSource: '시험',
+    ...base, name: 'Skyvault', cycle: 'MONTHLY', amount: '693', currency: 'USD', fxAuto: false, fxRate: '1385', fxSource: '테스트',
     startDate: '2026-11-01', endDate: '2027-10-31', autoRenew: false, softwareIds: [skyvault.id],
   })
   // 소프트웨어와 자산을 함께 덮는 이번 달만의 월간 계약 — 둘로 똑같이 나뉜다(U7-3 (가))
@@ -88,7 +88,7 @@ async function world() {
   return { prod, dev, biz, people: { p1, p2, p3, p4, p5, p6, p7 }, a }
 }
 
-// 두 카드는 2026-12-04 대시보드에서 비용·계약 화면의 "비교" 탭으로 옮겼다(03-decisions 13-186, 리뷰 R-98) — 셈 · 이 시험은 그대로다
+// 두 카드는 2026-12-04 대시보드에서 비용·계약 화면의 "비교" 탭으로 옮겼다(03-decisions 13-186, 리뷰 R-98) — 셈 · 이 테스트는 그대로다
 describe('비교 탭 · 소프트웨어 비용 카드 — 사람 몫 + 미사용 + 공통 계약 = 월 환산(네 보기의 합 = 카드 합계)', () => {
   it('합계 · 지난달 대비 · 연 비용(자동 갱신을 기본 월액으로 이어 붙임) · 미사용 시트 · 외화', async () => {
     await world()
@@ -334,7 +334,7 @@ describe('R-41 — 이번 달에 걸친 계약(이번 달에 행이 있는 계�
   // 05-questions §25 의 실측 — 이번 달(11월)에 월 환산 행이 있는 계약(13-78)은 아래 요인을 바꿔도 ₩0 이 되지 않는다.
   const cases: { what: string; input: Record<string, unknown>; after?: 'archive' | 'terminate'; month: string; year: string }[] = [
     { what: '원화 · 연간', input: { amount: '1200000' }, month: '100000', year: '1200000' },
-    { what: '달러 · 수기 환율', input: { amount: '1000', currency: 'USD', fxAuto: false, fxRate: '1400', fxSource: '시험' }, month: '116666', year: '1400000' },
+    { what: '달러 · 수기 환율', input: { amount: '1000', currency: 'USD', fxAuto: false, fxRate: '1400', fxSource: '테스트' }, month: '116666', year: '1400000' },
     { what: '월간', input: { cycle: 'MONTHLY', amount: '100000' }, month: '100000', year: '1200000' },
     { what: '자동 갱신', input: { amount: '1200000', autoRenew: true }, month: '100000', year: '1200000' },
     { what: '보관 — 비용 숫자는 그대로', input: { amount: '1200000' }, after: 'archive', month: '100000', year: '1200000' },
