@@ -79,7 +79,7 @@ export function PeopleEditor({
               <tr>
                 <th>{ko.colName}</th>{showEmail && <th>{ko.colEmail}</th>}<th>{ko.colOrg}</th><th>{ko.colPersonTitle}</th>
                 {showJob && <th>{ko.colRole}</th>}<th>{ko.colStatus}</th>{showAssets && <th>{ko.colAssets}</th>}
-                {canManage && <th className={checkView ? 'people__actions people__actions--check' : 'people__actions'} aria-label={ko.actions} />}
+                {canManage && <th className={checkView ? 'people__actions people__actions--check' : 'people__actions'}><span className="sr-only">{ko.actions}</span></th>}
               </tr>
             </thead>
             <tbody>

@@ -223,7 +223,7 @@ export default async function CostDashboardPage(props: {
           <p className="empty">{ko.noCost}</p>
         ) : (
           // 표가 아니다 — 가로로 넘기는 칸이라는 뜻만 있다.
-          <div className="scroll-x">
+          <div className="scroll-x" role="region" aria-label={ko.byMonth} tabIndex={0}>
             <ul className="bars" role="list">
               {filled.map((m) => (
                 <li key={m.period} className={m.period === today ? 'is-now' : undefined}>

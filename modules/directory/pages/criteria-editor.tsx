@@ -71,11 +71,11 @@ export function CriteriaEditor({ criteria, canEdit }: { criteria: CiaCriteria; c
           </button>
         )}
       </div>
-      <div id="role-criteria" ref={tableRef} className="role__about-scroll" hidden={!expanded}>
+      <div id="role-criteria" ref={tableRef} className="role__about-scroll" hidden={!expanded} role="region" aria-label={Object.values(ko.aboutHead).join(' · ')} tabIndex={0}>
         <table className="role__about-table">
           <thead>
             <tr>
-              <th aria-label={ko.criteriaHead} />
+              <th><span className="sr-only">{ko.criteriaHead}</span></th>
               {DIMS.map((d) => <th key={d}>{ko.aboutHead[d]}</th>)}
             </tr>
           </thead>

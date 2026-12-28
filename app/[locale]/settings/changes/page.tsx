@@ -348,7 +348,7 @@ export default async function ChangesPage(props: {
             <thead>
               <tr>
                 <th>{w.colAt}</th><th>{w.colActor}</th><th>{w.colWork}</th><th>{w.colTarget}</th><th>{w.colSummary}</th>
-                <th className="changes__actions" aria-label={w.open} />
+                <th className="changes__actions"><span className="sr-only">{w.open}</span></th>
               </tr>
             </thead>
             <tbody>
@@ -363,7 +363,7 @@ export default async function ChangesPage(props: {
                         <thead className="sr-only">
                           <tr>
                             <th>{w.colAt}</th><th>{w.colActor}</th><th>{w.colWork}</th><th>{w.colTarget}</th><th>{w.colSummary}</th>
-                            <th className="changes__actions" aria-label={w.open} />
+                            <th className="changes__actions"><span className="sr-only">{w.open}</span></th>
                           </tr>
                         </thead>
                         <tbody>{item.rows.map(renderRow)}</tbody>

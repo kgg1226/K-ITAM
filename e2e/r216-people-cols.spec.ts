@@ -64,7 +64,7 @@ test('임직원 목록 1280 — 이름 13자 · 메일 30자가 잘리지 않고
   const cur = await rowOf(page, mail)
   expect(cur).toMatchObject({ nameCut: false, mailCut: false, mailLines: 1, btnRows: 1, btnInside: true })
   // 열 순서 · 열 수는 그대로
-  await expect(page.locator('.people__table thead th')).toHaveText(['이름', '메일', '조직', '직책', '직무', '상태', '보유 자산', ''])
+  await expect(page.locator('.people__table thead th')).toHaveText(['이름', '메일', '조직', '직책', '직무', '상태', '보유 자산', '동작'])
   expect(await page.locator('.people__scroll').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
   if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/r216-people-light-1280.png` })
 

@@ -95,7 +95,7 @@ export default async function AttrListPage(props: {
               <th>{ko.colRequired}</th>
               <th>{ko.colOrder}</th>
               <th>{ko.colSource}</th>
-              {canManage && <th className="attr-def__actions" aria-label={ko.actions} />}
+              {canManage && <th className="attr-def__actions"><span className="sr-only">{ko.actions}</span></th>}
             </tr>
           </thead>
           <tbody>
