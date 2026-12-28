@@ -157,8 +157,8 @@ Drizzle 과 차이가 크지 않았고 **마이그레이션 도구 성숙도 하
 | `@prisma/client` | DB 접근 — prisma 와 짝 |
 | `@prisma/adapter-pg` | PostgreSQL 연결(위 "스택") |
 | `better-auth` | 로그인 · 세션(위 "스택") |
-| `@better-auth/passkey` | 멀티 디바이스의 패스키 등록 · 서명 검증(2026-12-23, 03-decisions 13-348 · 리뷰 R-292 — `better-auth` 와 같은 버전 1.7.32 고정, MIT. 서버 검증은 이 패키지가 쓰는 `@simplewebauthn/server`) |
-| `@simplewebauthn/browser` | 멀티 디바이스 화면의 패스키 창(브라우저 WebAuthn 호출) — 위 플러그인이 요구하는 버전(13.3.0 고정, MIT). 플러그인의 화면 도구(`passkeyClient`)는 쓰지 않는다 — 같은 일회용 값을 기기 등록 키로도 서명해 함께 보내야 해서 호출 사이에 끼어들 자리가 필요하다 |
+| `@better-auth/passkey` | 멀티 디바이스의 패스키 등록 · 서명 검증(2026-12-23, 03-decisions 13-348 · 리뷰 R-292 — `better-auth` 와 같은 버전 1.7.32 고정, MIT. 서버 검증은 이 패키지가 쓰는 `@simplewebauthn/server` 13.3.3). **공개 권고 GHSA-2g3p-m8c9-hhwh 완화(2026-12-29, 13-386 · 리뷰 R-320)**: 등록 검증 요청의 증명 객체를 라이브러리 검증 전에 해석해 형식이 `none` 이거나 인증서(`x5c`)가 없는 `packed` 일 때만 통과시키고, 그 밖의 형식 · 인증서가 있는 응답 · 해석할 수 없는 값은 등록 실패로 거절한다(`core/domain/access/attestation.ts`, CBOR 해석은 라이브러리 없이). **14 전환 조건**: `@better-auth/passkey` 가 `@simplewebauthn/server` 14 를 요구하는 안정 버전(1.8)이 나오면 `@simplewebauthn/browser` 와 함께 올린다. `overrides` 로 server 14 만 강제하지 않는다(1.7.32 가 불러오는 `supportedCOSEAlgorithmIdentifiers` 가 14.0.2 이후에 없어 모듈을 불러오지 못한다). 14 전환 때 등록 알고리즘 기본 목록이 늘어나므로 `registration.supportedAlgorithmIDs` 로 지금 목록을 유지할지 함께 확인한다 |
+| `@simplewebauthn/browser` | 멀티 디바이스 화면의 패스키 창(브라우저 WebAuthn 호출) — 위 플러그인이 요구하는 버전(13.3.0 고정, MIT. 14 는 위 플러그인 1.8 안정 버전과 함께 올린다 — 13-386 ⑤). 플러그인의 화면 도구(`passkeyClient`)는 쓰지 않는다 — 같은 일회용 값을 기기 등록 키로도 서명해 함께 보내야 해서 호출 사이에 끼어들 자리가 필요하다 |
 | `zod` | api 입력 검사(위 "스택") |
 | `node-cron` | 스케줄 작업(위 "쓰지 않는 것" 작업 큐 줄 · 05-operations "스케줄 작업") |
 | `pino` | 애플리케이션 로그(절대 규칙 9) |
