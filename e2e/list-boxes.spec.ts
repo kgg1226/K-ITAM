@@ -5,7 +5,7 @@ import { overflowsX, softwareNamed, watchErrors, uniqueTag } from './helpers'
 /**
  * 한 화면 안의 상자(03-decisions 13-63 · 13-117 ~ 13-119, 리뷰 R-47 — rulebook 04-ui "한 화면 안의 상자").
  *
- * - 넓은 화면 — 요약은 테두리 없는 한 줄 띠, 필터 버튼 · 고르기 칸 · 검색이 한 줄(접는 단추 없음). 소프트웨어 목록의 할당 칸은 고른 뒤에만.
+ * - 넓은 화면 — 요약은 테두리 없는 한 줄 띠, 필터 버튼 줄과 선택 칸 · 검색 줄(접는 버튼 없음). 소프트웨어 목록의 할당 칸은 고른 뒤에만.
  *   계정 목록에는 요약 띠가 없다(필터 버튼이 같은 숫자를 보인다).
  * - 390px — 고르기 칸은 "거르기 n" 단추(`<details>`) 안으로 접히고, 고른 조건이 있으면 펼친 채 열린다. 검색 칸은 접히지 않는다. 가로로 밀리지 않는다.
  * - **권한 없이 `?new=1` 을 열면 추가 칸을 그리지 않는다**(13-119) — 임직원 추가 · 속성 추가. 주 단추도 없다.
@@ -47,17 +47,20 @@ test('넓은 화면 — 요약 띠 · 필터 줄, 접는 단추 없음, 할당 �
   const band = page.getByRole('region', { name: '소프트웨어 요약' })
   await expect(band).toBeVisible()
   expect(await band.evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe('0px')
-  // 필터 줄 — 필터 버튼 · 종류 · 검색이 한 줄, 넓은 화면에는 접는 단추가 없다
+  // 필터 줄 — 필터 버튼 · 종류 · 검색, 넓은 화면에는 접는 버튼이 없다
   const bar = page.locator('.filter-bar')
   await expect(bar.getByRole('navigation', { name: '소프트웨어' })).toBeVisible()
   await expect(bar.locator('#type')).toBeVisible()
   await expect(bar.locator('#q')).toBeVisible()
   await expect(bar.locator('.filter-fold__toggle')).toBeHidden()
   expect(await bar.evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe('0px')
-  // 같은 줄 — 필터 버튼 줄과 종류 칸의 윗변이 한 줄 높이 안에 있다
+  // 선택 칸 · 검색은 한 줄, 필터 버튼은 그 바로 윗줄 — 보안 검토 칸(13-285 ③ · 리뷰 R-239)이 더해져 1280px 에서는 두 줄이고 그보다 늘지 않는다
+  const bottom = async (sel: string) => { const b = (await bar.locator(sel).boundingBox())!; return b.y + b.height }
+  const typeBottom = await bottom('#type')
+  for (const sel of ['#review', '#q']) expect(Math.abs((await bottom(sel)) - typeBottom), sel).toBeLessThanOrEqual(1)
   const navBox = (await bar.getByRole('navigation', { name: '소프트웨어' }).boundingBox())!
-  const typeBox = (await bar.locator('#type').boundingBox())!
-  expect(Math.abs(navBox.y + navBox.height - (typeBox.y + typeBox.height))).toBeLessThan(40)
+  const formBox = (await bar.locator('.filter-bar__form').boundingBox())!
+  expect(formBox.y - (navBox.y + navBox.height)).toBeLessThanOrEqual(8)
 
   // 할당 칸은 소프트웨어를 고른 뒤에만(13-63 원칙 ③) — 고르기 전에는 표가 줄 전체를 쓴다
   await expect(page.locator('#assign-panel')).toHaveCount(0)

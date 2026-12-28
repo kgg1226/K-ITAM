@@ -73,7 +73,10 @@ async function login(browser: Browser, page: Page, tag: string, levels: Record<s
 const card = (page: Page, name: string) => page.getByRole('region', { name, exact: true })
 const rows = (page: Page) => page.locator('.people__table tbody tr')
 
-/** 재직 상태 카드 — 합계 · 큰 숫자 · 그림의 글자 값이 표의 줄과 같다(거르기 없는 목록에서 부른다) */
+/** 목록은 한 쪽 50명이다(R-280) — 표의 줄을 모두 세는 곳은 한 쪽을 가장 크게 연다 */
+const ALL = '/ko/people?size=500'
+
+/** 재직 상태 카드 — 합계 · 큰 숫자 · 그림의 글자 값이 표의 줄과 같다(거르기 없는 목록을 `ALL` 로 열고 부른다) */
 async function statusMatchesTable(page: Page) {
   const total = await rows(page).count()
   const status = card(page, '재직 상태')
@@ -94,7 +97,7 @@ test('임직원 목록 — 세 카드와 목록 카드, 거르기와 무관한 �
   const f = await fixture(page, tag)
 
   await page.setViewportSize({ width: 1280, height: 1000 })
-  await page.goto('/ko/people')
+  await page.goto(ALL)
   const { total, active, left } = await statusMatchesTable(page)
 
   const job = card(page, '직무')
@@ -114,7 +117,7 @@ test('임직원 목록 — 세 카드와 목록 카드, 거르기와 무관한 �
   // 목록 카드 — 제목 · 건수, 상태 꼬리표, 보유 자산 작은 칸
   const list = card(page, '임직원 목록')
   await expect(list.locator('.people__table')).toBeVisible()
-  await expect(list.locator('.info-card__note')).toHaveText(`${total}건`)
+  await expect(list.locator('.pager__sum')).toHaveText(`${total}건 중 1–${total}`)
   const rowA = rows(page).filter({ hasText: f.a })
   await expect(rowA.locator('.people__state')).toHaveText('재직')
   // 보유 자산은 숫자만(13-251 — 작은 칸을 없앰)
@@ -126,7 +129,7 @@ test('임직원 목록 — 세 카드와 목록 카드, 거르기와 무관한 �
   await page.goto(`/ko/people?orgId=${f.org}&status=ACTIVE`)
   await expect(rows(page)).toHaveCount(2)
   await expect(card(page, '재직 상태').locator('.info-card__note')).toHaveText(`${total}명`)
-  await expect(card(page, '임직원 목록').locator('.info-card__note')).toHaveText('2건')
+  await expect(card(page, '임직원 목록').locator('.pager__sum')).toHaveText('2건 중 1–2')
 
   // 칩을 누르면 그 조직(하위 포함)의 퇴사 제외 인원으로 거른다 — 칩 숫자 = 거른 목록 인원(13-235). 지금 거른 조직 칩은 aria-current
   await page.goto('/ko/people')
@@ -139,7 +142,7 @@ test('임직원 목록 — 세 카드와 목록 카드, 거르기와 무관한 �
   await page.waitForURL(/orgId=/)
   await expect(card(page, '조직별 재직자').locator('a.people-fig__chip[aria-current="true"]')).toHaveCount(1)
   await expect(page.locator('#status')).toHaveValue('CURRENT')
-  await expect(card(page, '임직원 목록').locator('.info-card__note')).toHaveText(`${n}건`)
+  await expect(card(page, '임직원 목록').locator('.pager__sum')).toHaveText(new RegExp(`^${n}건 중 `))
 
   await page.setViewportSize({ width: 390, height: 900 })
   await page.goto('/ko/people')
@@ -156,7 +159,7 @@ test('권한 — 임직원 조회만이면 직무 카드 · 보유 자산 줄 �
   const only = await login(browser, page, `${tag}d`, { directory: 1 }, 0)
   try {
     await only.user.setViewportSize({ width: 1280, height: 1000 })
-    await only.user.goto('/ko/people')
+    await only.user.goto(ALL)
     await statusMatchesTable(only.user)
     await expect(card(only.user, '직무')).toHaveCount(0)
     await expect(card(only.user, '조직별 재직자')).toBeVisible()
@@ -180,7 +183,7 @@ test('권한 — 임직원 조회만이면 직무 카드 · 보유 자산 줄 �
   // 임직원 목록은 누구나 본다(canReadDirectory) — 그룹이 없으면 메일 · 직무 · 보유 자산이 모두 숨김(일반 기본값)
   const plain = await login(browser, page, `${tag}p`, null, 2)
   try {
-    await plain.user.goto('/ko/people')
+    await plain.user.goto(ALL)
     await statusMatchesTable(plain.user)
     await expect(card(plain.user, '직무')).toHaveCount(0)
     await expect(card(plain.user, '조직별 재직자').locator('.info-card__foot')).toHaveCount(0)

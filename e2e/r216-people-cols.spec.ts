@@ -8,6 +8,9 @@ import { backdateRetain, uniqueTag, watchErrors } from './helpers'
  * 이 테스트가 만든 사람만 보이게 빈 캡처 DB 에서 찍는다.
  */
 
+/** 목록은 한 쪽 50명이다(R-280) — 쌓인 DB 에서도 이 테스트의 사람이 첫 쪽에 있게 가장 크게 연다 */
+const ALL = '/ko/people?size=500'
+
 async function person(page: Page, name: string, email: string) {
   const res = await page.request.post('/api/directory/people', { data: { name, email, orgId: null, jobRoleId: null } })
   expect(res.status()).toBe(201)
@@ -57,7 +60,7 @@ test('임직원 목록 1280 — 이름 13자 · 메일 30자가 잘리지 않고
   await backdateRetain(left.id)
 
   await page.setViewportSize({ width: 1280, height: 900 })
-  await page.goto('/ko/people')
+  await page.goto(ALL)
   const cur = await rowOf(page, mail)
   expect(cur).toMatchObject({ nameCut: false, mailCut: false, mailLines: 1, btnRows: 1, btnInside: true })
   // 열 순서 · 열 수는 그대로
@@ -65,7 +68,7 @@ test('임직원 목록 1280 — 이름 13자 · 메일 30자가 잘리지 않고
   expect(await page.locator('.people__scroll').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
   if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/r216-people-light-1280.png` })
 
-  await page.goto('/ko/people?status=LEFT')
+  await page.goto(`${ALL}&status=LEFT`)
   const gone = await rowOf(page, leftMail)
   expect(gone).toMatchObject({ nameCut: false, mailCut: false, mailLines: 1, btnCount: 2, btnRows: 1, btnInside: true })
   // 상태 칸은 줄이지 않았다 — 파기 예정일 꼬리표는 예전처럼 두 줄 안
@@ -75,7 +78,7 @@ test('임직원 목록 1280 — 이름 13자 · 메일 30자가 잘리지 않고
 
   // 390 — 표는 그대로 넓고 스크롤 래퍼가 가로로 민다(문서 전체는 넘치지 않는다)
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto('/ko/people')
+  await page.goto(ALL)
   const scroll = await page.locator('.people__scroll').evaluate((el) => ({ over: el.scrollWidth > el.clientWidth, x: getComputedStyle(el).overflowX }))
   expect(scroll.over).toBe(true)
   expect(['auto', 'scroll']).toContain(scroll.x)

@@ -1,5 +1,5 @@
-import { expect, test, type Page } from '@playwright/test'
-import { overflowsX, uniqueTag } from './helpers'
+import { expect, test, type Locator, type Page } from '@playwright/test'
+import { openToday, overflowsX, uniqueTag } from './helpers'
 
 /**
  * 대시보드 비용과 구매 정보(단계 U-7), 곧 만료 · 최근 변경(단계 U-7b) — screens.md "대시보드" · "자산 상세". 테스트 계정은
@@ -30,6 +30,8 @@ test('대시보드 — 오늘 할 일 넷 · 인포그래픽 카드 · 재무 �
   // 머리에 "자산 등록" 단추가 없다 — 자산 등록은 자산 화면에서(03-decisions 13-58, 리뷰 R-41). 테스트 계정은 등록할 수 있는 최고 관리자다
   await expect(page.getByRole('heading', { level: 1, name: '대시보드' })).toBeVisible()
   await expect(page.locator('.dash').getByRole('link', { name: '자산 등록' })).toHaveCount(0)
+  // 0건 항목은 접혀 있다(13-378) — 펼치고 본다
+  await openToday(page)
   for (const label of ['판정 대기', '초기화 필요', '30일 안에 만료', '실사 미확인']) {
     // 카드 전체가 목록으로 가는 링크 — "목록 보기 →" 글은 없다(03-decisions 13-247, R-182). 숫자 아래 보조 설명 한 줄은 0 일 때도 비지 않는다(⑩ S-16)
     const card = page.getByRole('link', { name: new RegExp(`^\\d+ ${label} `) })
@@ -103,8 +105,8 @@ test('대시보드 — 곧 만료 · 최근 변경이 오늘 할 일과 재무 �
   await expect(soon).toBeVisible()
   await expect(recent).toBeVisible()
   // 자리 — 오늘 할 일 다음, 재무 개요 앞(step-U U-7b · 리뷰 R-98)
-  const top = async (l: ReturnType<Page['getByRole']>) => (await l.boundingBox())!.y
-  expect(await top(page.getByRole('link', { name: /^\d+ 판정 대기 / }))).toBeLessThan(await top(soon))
+  const top = async (l: Locator) => (await l.boundingBox())!.y
+  expect(await top(page.locator('.today'))).toBeLessThan(await top(soon))
   expect(await top(soon)).toBeLessThan(await top(page.getByRole('region', { name: '재무 개요' })))
 
   const first = recent.getByRole('listitem').first()

@@ -51,11 +51,13 @@ test('관리자 — 대상 기준 저장 · 목록 태그 · 표시 필터 · �
   await c.asset.updateMany({ where: { assetNo: { startsWith: 'IC-' } }, data: { opStatus: 'DISPOSED', holderId: null } })
   await c.periodicCheck.deleteMany({ where: { task: 'INTERNET_CONTROL_REVIEW' } })
   const ids: Record<string, string> = {}
+  let lackId = ''
   try {
     const ops = await c.jobRole.create({ data: { name: `서버 운영 ${tag}`, ciaC: 3, ciaI: 3, ciaA: 3 } })
     const desk = await c.jobRole.create({ data: { name: `안내 ${tag}`, ciaC: 1, ciaI: 1, ciaA: 1 } })
     const a = await c.person.create({ data: { email: `haneul.${tag}@example.com`, name: '김하늘', jobRoleId: ops.id } })
-    await c.person.create({ data: { email: `seojun.${tag}@example.com`, name: '이서준', jobRoleId: ops.id } })
+    // 다른 테스트도 '이서준' 을 만든다 — 줄은 이름이 아니라 이 사람의 상세 주소로 찾는다
+    lackId = (await c.person.create({ data: { email: `seojun.${tag}@example.com`, name: '이서준', jobRoleId: ops.id } })).id
     const b = await c.person.create({ data: { email: `jiwoo.${tag}@example.com`, name: '박지우', jobRoleId: desk.id } })
     const nb = await c.classification.create({ data: { name: `노트북 ${tag}`, code: `N${letters()}`, level: 1 } })
     await c.attrDef.create({ data: { classId: nb.id, key: 'disk_enc', label: '디스크 암호화', type: 'boolean', order: 1 } })
@@ -123,7 +125,7 @@ test('관리자 — 대상 기준 저장 · 목록 태그 · 표시 필터 · �
   await expect(toggle).toHaveAttribute('aria-expanded', 'true')
   await expect(peopleBox).toBeVisible()
   await expect(peopleBox.locator('thead th')).toHaveText(['이름', '조직', '대상 이유'])
-  const lacking = peopleBox.locator('tbody tr', { hasText: '이서준' })
+  const lacking = peopleBox.locator('tbody tr', { has: page.locator(`a[href$="/people/${lackId}"]`) })
   await expect(lacking).toHaveCount(1)
   await expect(lacking.locator('td').nth(2).locator('.tag')).toHaveText('1등급 직무')
   const personLink = lacking.getByRole('link', { name: '이서준' })
@@ -186,7 +188,7 @@ test('관리자 — 대상 기준 저장 · 목록 태그 · 표시 필터 · �
     await shot(page, 'dialog-zero-light-1280')
   } else {
     await line2.getByRole('button').click()
-    await expect(dlg2.locator('.log-review__people tbody tr', { hasText: '이서준' })).toHaveCount(0)
+    await expect(dlg2.locator(`.log-review__people tbody a[href$="/people/${lackId}"]`)).toHaveCount(0)
   }
   await dlg2.getByRole('button', { name: '취소' }).click()
 

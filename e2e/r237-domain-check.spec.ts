@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '@prisma/client'
-import { overflowsX, uniqueTag, watchErrors } from './helpers'
+import { clearDueSoon, overflowsX, uniqueTag, watchErrors } from './helpers'
 
 /**
  * 리뷰 R-237 — 도메인 · 인증서 만료일 자동 확인(03-flows 33 · 03-decisions 13-283).
@@ -26,6 +26,9 @@ test('도메인 자산 — 상세 머리 줄 · 실패 태그 · 양식 체크 �
   const tag = uniqueTag(5).toLowerCase()
   const c = db()
   try {
+    // 곧 만료 다섯 줄에 이 테스트의 도메인이 들게 — 지난 회차의 도메인은 폐기하고, 다른 테스트가 남긴 줄은 치운다
+    await c.asset.updateMany({ where: { name: { startsWith: 'shop-', endsWith: '.example' } }, data: { opStatus: 'DISPOSED', holderId: null } })
+    await clearDueSoon(page)
     const cls = await c.classification.create({ data: { level: 1, name: `도메인 ${tag}`, code: `DM${tag.slice(0, 2).toUpperCase()}` } })
     const defs = [['registrar', '등록 기관', 'text'], ['domain_expires', '만료일', 'date'], ['auto_renew', '자동 갱신', 'boolean'],
       ['dns_provider', 'DNS 관리처', 'text'], ['ssl_expires', 'SSL 인증서 만료일', 'date']] as const

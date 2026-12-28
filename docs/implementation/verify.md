@@ -667,6 +667,10 @@ npm run build && npm start &     # 서버를 먼저 띄운다
 npm run test:e2e
 ```
 
+**CI 가 PR · main 푸시마다 전체를 돌린다**(2026-12-28, 03-decisions 13-379 · 리뷰 R-311, `.github/workflows/ci.yml` 의 `e2e` 작업). 셋으로 나눠 각각 빈 DB 에 시드만 넣고 돌린다(`--shard=1/3` ~ `3/3`). 로컬에서는 변경한 화면의 파일만 돌려도 된다. 실패를 건너뛰게 하거나 자동으로 다시 돌리지 않는다 — 가끔 실패하는 테스트는 원인을 찾아 고친다.
+
+**앞선 테스트가 남긴 자료에 기대지 않는다.** 나눈 자리가 바뀌면 앞에 도는 테스트도 바뀐다. 첫 쪽에 있다고 여긴 사람 · 다섯 줄 안에 든다고 여긴 계약 · 하나뿐이라고 여긴 이름이 실제로 실패를 냈다(R-311). 목록은 검색하거나 한 쪽을 크게 열고, 이름에는 `uniqueTag` 를 붙이고, 필요한 자료는 그 테스트가 만든다. 분류가 하나도 없어야 하는 화면처럼 빈 DB 가 필요한 테스트는 `playwright.config.ts` 의 `empty` 프로젝트에 넣는다 — 다른 테스트보다 먼저 돈다.
+
 **의견함의 Git 작업을 보려면 서버를 `FEEDBACK_REPO=example-owner/example-repo` 로 띄운다**(2026-12-01, 리뷰 R-46 — `.env` 에 적거나 `npm start` 앞에 붙인다). 테스트는 `E2E_FEEDBACK_REPO`(기본 같은 값)와 견준다. 비어 있으면 Git 작업 단추가 잠겨 `feedback.spec.ts` 의 Git 작업 테스트가 실패한다.
 
 **계정 값은 `.env` 에서만 읽는다.** `SEED_ADMIN_PASSWORD` · `E2E_PASSWORD` · `E2E_NEW_PASSWORD` 세 개가 있어야 돌아간다. 코드에 기본값을 두었더니 시드가 만든 값과 어긋난 채 **로그인만 조용히 실패했다**(07-pitfalls 47). `playwright.config.ts` 가 `.env` 를 읽어 둔다.

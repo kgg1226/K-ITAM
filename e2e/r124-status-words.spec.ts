@@ -83,7 +83,7 @@ test('소프트웨어 목록 갱신일 열 — 보이는 글은 "31일 지남 ·
   expect(errors).toEqual([])
 })
 
-test('자산 상세 라이프사이클 ◆ — "1개월 전 · 오늘 · 1개월 지남", 지난 날은 붉은색(13-224 · 13-252, 리뷰 R-190)', async ({ page }) => {
+test('자산 상세 라이프사이클 ◆ — "31일 전 · 오늘 · 31일 지남", 지난 날은 붉은색(13-224 · 13-252 · 13-263 ①, 리뷰 R-190 · R-205)', async ({ page }) => {
   const errors = watchErrors(page)
   const tag = uniqueTag(6)
   const blank = { classId: null, attrs: {}, serial: null, model: null, osProduct: null, osRelease: null, osEdition: null }
@@ -92,8 +92,8 @@ test('자산 상세 라이프사이클 ◆ — "1개월 전 · 오늘 · 1개월
     expect(res.status(), await res.text()).toBe(201)
     return ((await res.json()) as { id: string }).id
   }
-  // ◆ 이름이 무엇이 끝나는지 말하므로 아래 글은 남은 · 지난 기간만(lifecycle-1217 README)
-  const cases = [[31, '1개월 전', false], [0, '오늘', false], [-31, '1개월 지남', true]] as const
+  // ◆ 이름이 무엇이 끝나는지 말하므로 아래 글은 남은 · 지난 기간만(lifecycle-1217 README), 일 단위로만(13-263 ①)
+  const cases = [[31, '31일 전', false], [0, '오늘', false], [-31, '31일 지남', true]] as const
   // 멈춘 앞선 실행이 남긴 자산부터 폐기한다
   const left = (await (await page.request.get(`/api/lifecycle/assets?q=${encodeURIComponent('E2E 잔여일')}`)).json()) as { id: string; opStatus: string }[]
   for (const a of left) if (a.opStatus !== 'DISPOSED') await dispose(page, a.id)
@@ -108,7 +108,7 @@ test('자산 상세 라이프사이클 ◆ — "1개월 전 · 오늘 · 1개월
     await expect(warranty).toHaveClass(past ? /\bis-past\b/ : /^(?!.*\bis-past\b)/)
     // 1년 넘게 지난 내용연수 — 기간 그대로, 붉은색
     const eol = marks.filter({ hasText: '내용연수 만료' })
-    await expect(eol.locator('small')).toHaveText('1년 1개월 지남')
+    await expect(eol.locator('small')).toHaveText('400일 지남')
     await expect(eol.locator('b')).toHaveCSS('color', 'rgb(181, 57, 43)')
     if (days === 31) {
       await shot(page, 'r124-asset-detail-light-1280')

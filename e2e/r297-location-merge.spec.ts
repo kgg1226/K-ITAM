@@ -50,7 +50,8 @@ test('관리자 — 같은 이름으로 변경하면 합침 확인 창, [취소]
     await c.$disconnect()
   }
   const row = (n: string) => page.locator(`tr[data-location="${n}"]`)
-  const dialog = page.getByRole('dialog', { name: `'${keep}' 과 합침` })
+  // 조사는 이름 끝 글자를 따른다(리뷰 R-299) — 이름 끝이 실행마다 다른 태그라 둘 다 받는다
+  const dialog = page.getByRole('dialog', { name: new RegExp(`^'${keep}' (과|와) 합침$`) })
 
   // 겹치지 않는 이름 — 창 없이 저장
   await page.setViewportSize({ width: 1280, height: 900 })

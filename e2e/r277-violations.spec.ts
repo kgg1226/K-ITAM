@@ -49,6 +49,7 @@ test('조치 필요 탭 · 조치 기록 창 · 해당 없음 사유 · 오늘 �
   const today = kstDay()
   const y = Number(today.slice(0, 4))
   // 끝난 반기 — 정기 점검 줄의 대상 기간
+  const halfStart = today.slice(5) >= '07-01' ? `${y}-07-01` : `${y}-01-01`
   const prevHalf = today.slice(5) >= '07-01' ? { from: `${y}-02-01`, mid: `${y}-05-01` } : { from: `${y - 1}-08-01`, mid: `${y - 1}-11-01` }
   const c = db()
   const ids: string[] = []
@@ -56,6 +57,7 @@ test('조치 필요 탭 · 조치 기록 창 · 해당 없음 사유 · 오늘 �
   try {
     const carry = await c.asset.create({ data: { assetNo: `VA-C-${tag}`, name: `E2E 수리 맡긴 서버 ${tag}`, carryInDueAt: day(shift(today, -21)) } })
     const loan = await c.asset.create({ data: { assetNo: `VA-L-${tag}`, name: `E2E USB 메모리 ${tag}`, carryInDueAt: null } })
+    const media = await c.asset.create({ data: { assetNo: `VA-H-${tag}`, name: `E2E 외장 디스크 ${tag}` } })
     const person = await c.person.create({ data: { email: `va-${tag.toLowerCase()}@example.com`, name: `서약 없는 신입 ${tag}`, status: 'ACTIVE' } })
     carryNo = carry.assetNo; loanNo = loan.assetNo; personName = person.name
     const rows = [
@@ -65,6 +67,10 @@ test('조치 필요 탭 · 조치 기록 창 · 해당 없음 사유 · 오늘 �
       // 끝난 반기 — 완료 창 표에만 보인다
       { kind: 'LOAN_OVERDUE' as const, assetId: loan.id, detectedOn: day(prevHalf.from), resolvedAt: day(shift(prevHalf.from, 20)), action: 'EXPLAINED' as const, actionOn: day(shift(prevHalf.from, 5)) },
       { kind: 'CARRY_OVERDUE' as const, assetId: carry.id, detectedOn: day(prevHalf.mid), resolvedAt: day(shift(prevHalf.mid, 30)) },
+      // 이번 반기 첫날 — 위 줄의 20 · 12 · 9일 전은 반기가 막 바뀌면(1월 · 7월 초) 모두 지난 반기라 완료 창 건수에 들지 않는다.
+      // 기준 일수(7일) 이상 열렸던 줄만 건수에 들므로 해소일은 탐지일 20일 뒤로 둔다
+      { kind: 'LOAN_OVERDUE' as const, assetId: media.id, detectedOn: day(halfStart), resolvedAt: day(shift(halfStart, 20)), action: 'EXPLAINED' as const, actionOn: day(halfStart) },
+      { kind: 'CARRY_OVERDUE' as const, assetId: media.id, detectedOn: day(halfStart), resolvedAt: day(shift(halfStart, 20)) },
     ]
     for (const r of rows) ids.push((await c.violationCase.create({ data: r })).id)
   } finally {
@@ -107,7 +113,8 @@ test('조치 필요 탭 · 조치 기록 창 · 해당 없음 사유 · 오늘 �
   await expect(dlg).toBeHidden()
   await expect(row(carryNo)).toHaveCount(0)
   await page.locator('details.incidents__recent summary').click()
-  const recent = page.locator('details.incidents__recent tbody tr', { hasText: carryNo })
+  // 최근 90일 목록이라 1월에는 끝난 반기(11월) 줄도 함께 보인다 — 탐지일로 방금 닫은 줄만 본다
+  const recent = page.locator('details.incidents__recent tbody tr', { hasText: carryNo }).filter({ hasText: shift(today, -20).replaceAll('-', '/') })
   await expect(recent).toContainText('해당 없음 ·')
   // 사유는 처리 칸 title(13-360 ③) · 해당 없음 줄만 [조치 기록](13-360 ②)
   await expect(recent.locator('td').nth(3)).toHaveAttribute('title', '반입 연장 승인 확인')
@@ -144,7 +151,7 @@ test('조치 필요 탭 · 조치 기록 창 · 해당 없음 사유 · 오늘 �
     await expect(check).toBeVisible()
     await check.getByRole('button', { name: '완료 기록' }).click()
     const box = page.getByRole('dialog', { name: /보안 위반 조치 검토/ })
-    // 이 테스트가 넣은 끝난 반기 줄 — 매체 반납 1(조치) · 반입 1(미조치). 캡처 DB 가 아니면 다른 줄이 더해질 수 있어 하한만 본다
+    // 이 테스트가 넣은 이번 반기 줄 — 매체 반납 1(조치) · 반입 1(미조치). 캡처 DB 가 아니면 다른 줄이 더해질 수 있어 하한만 본다
     await expect(box.locator('.log-review__auto-val').first()).toHaveText(/^반기 탐지 \d+건 · 미조치 \d+건$/)
     const nums = (await box.locator('.log-review__auto-val').first().innerText()).match(/\d+/g)!.map(Number)
     expect(nums[0]).toBeGreaterThanOrEqual(2)
@@ -158,7 +165,10 @@ test('조치 필요 탭 · 조치 기록 창 · 해당 없음 사유 · 오늘 �
   }
 
   // ⑤ 주소 조건(13-360 ④) — 결과 문장 · 회색 "조건 해제", 화면 필터 칸 없음
-  const half = today.slice(5) >= '07-01' ? { from: `${y}-07-01`, to: `${y}-12-31`, label: `${y}년 하반기` } : { from: `${y}-01-01`, to: `${y}-06-30`, label: `${y}년 상반기` }
+  // 반기는 매체 줄의 탐지일(12일 전)이 속한 반기로 준다 — 반기가 막 바뀌었으면 지난 반기다
+  const loanDay = shift(today, -12)
+  const ly = loanDay.slice(0, 4)
+  const half = loanDay.slice(5) >= '07-01' ? { from: `${ly}-07-01`, to: `${ly}-12-31`, label: `${ly}년 하반기` } : { from: `${ly}-01-01`, to: `${ly}-06-30`, label: `${ly}년 상반기` }
   await page.goto(`/ko/violations?kind=LOAN_OVERDUE&from=${half.from}&to=${half.to}`)
   await theme(page, 'light', 1280)
   await expect(page.locator('select#kind')).toHaveCount(0)

@@ -44,7 +44,8 @@ test.beforeAll(async () => {
   const c = db()
   try {
     const now = new Date()
-    ids.org = (await c.org.findFirstOrThrow({ orderBy: { name: 'asc' } })).id
+    // 조직도 스스로 만든다 — 시드만 넣은 DB 에는 조직이 없다(리뷰 R-311)
+    ids.org = (await c.org.create({ data: { name: `예시 연동팀 ${tag}` } })).id
     const mk = async (name: string, e: string, data: Record<string, unknown>) => {
       const p = await c.person.create({ data: { name, email: e, ...data } })
       made.people.push(p.id)
@@ -79,6 +80,7 @@ test.afterAll(async ({ browser }) => {
     await c.peopleSyncCheck.deleteMany({ where: { personId: { in: made.people } } })
     await c.peopleSyncRun.deleteMany({ where: { id: { in: made.runs } } })
     await c.person.deleteMany({ where: { id: { in: made.people } } })
+    await c.org.deleteMany({ where: { id: ids.org } })
     await c.appSetting.update({ where: { id: 1 }, data: { peopleSyncConfirmedAt: null } })
   } finally {
     await c.$disconnect()

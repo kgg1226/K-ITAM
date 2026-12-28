@@ -2,8 +2,9 @@ import { expect, test } from '@playwright/test'
 import { overflowsX, softwareNamed, uniqueTag } from './helpers'
 
 /**
- * 대시보드 카드 줄 · 이번 달에 셀 비용 표 · 남은 날(03-decisions 13-102 ~ 13-105, 리뷰 R-49)을 **화면으로** 본다.
- * 빈 DB 를 전제하지 않는다 — 자기가 만든 계약 줄과, 화면의 두 수(카드 · 합 문장)가 같은지만 본다.
+ * 대시보드 월간 비용 · 갱신 일정 카드 · 이번 달에 셀 비용 표 · 남은 날(03-decisions 13-102 ~ 13-105, 리뷰 R-49)을 **화면으로** 본다.
+ * 예전 카드 줄 넷(`.figure-card`)은 인포그래픽 카드로 바뀌었다(13-226) — 카드 다섯의 이름 · 그림은 `r126-dashboard-info.spec.ts` 가 본다.
+ * 빈 DB 를 전제하지 않는다 — 자기가 만든 계약 줄과, 화면의 수가 서로 맞는지만 본다.
  */
 
 const won = (s: string) => Number(s.replace(/[^\d]/g, ''))
@@ -19,7 +20,7 @@ function thisYear(): { start: string; end: string } {
   return { start: `${y}-${pad(m + 1)}-01`, end: `${endM.getUTCFullYear()}-${pad(endM.getUTCMonth() + 1)}-${pad(last)}` }
 }
 
-test('카드 줄 넷 — 월 환산 카드 = "이번 달에 셀 비용" 합 문장, 내 계약 줄의 이달 분, 계약 갱신 카드의 "90일 안 n건 · 지난 갱신 n건"', async ({ page }) => {
+test('이번 달에 셀 비용 표의 내 계약 줄 · 월간 비용 카드의 소프트웨어 금액, 갱신 일정 카드의 "90일 안 n건 · 지난 갱신 n건"', async ({ page }) => {
   const tag = uniqueTag(6)
   // 소프트웨어는 이름으로 다시 쓴다(리뷰 R-104). 표는 이달 분 큰 순 열 줄이고 같은 금액이면 계약 이름 순이라, 돌릴 때마다 같은 금액의
   // 계약을 더하면 앞선 실행의 계약에 밀려 이 실행의 줄이 열 줄 밖으로 간다. 그 소프트웨어에 걸린 앞선 실행의 계약은 지우고(결제 · 첨부가
@@ -39,11 +40,7 @@ test('카드 줄 넷 — 월 환산 카드 = "이번 달에 셀 비용" 합 문�
   expect(made.status()).toBe(201)
 
   await page.goto('/ko')
-  const cards = page.locator('.dash__figures')
-  await expect(cards.locator('.figure-card__label')).toHaveText(['하드웨어 자산', '소프트웨어 월간 비용', '소프트웨어 연 비용', '계약 갱신'])
-  await expect(page.getByRole('region', { name: '하드웨어 자산' }).locator('.figure-card__num')).toHaveText(/^\d+대$/)
-
-  // 이번 달에 셀 비용 표 — 머리 다섯, 내 계약 줄, 합 문장의 수 = 월 환산 카드의 수(13-105)
+  // 이번 달에 셀 비용 표 — 머리 다섯, 내 계약 줄(13-105)
   // 두 비용 카드를 비교 탭으로 옮긴 뒤에도 이 표는 대시보드에 남는다(03-flows 13 "대시보드의 비용", 리뷰 R-98)
   const table = page.getByRole('region', { name: '이번 달에 셀 비용' }).locator('.month-share')
   await expect(table.getByRole('heading', { name: '이번 달에 셀 비용' })).toBeVisible()
@@ -52,25 +49,19 @@ test('카드 줄 넷 — 월 환산 카드 = "이번 달에 셀 비용" 합 문�
   await expect(mine).toHaveCount(1)
   await expect(mine.locator('td')).toHaveText([/~/, '₩120,000,000', '12', '₩10,000,000'])
   expect(await table.locator('tbody tr').count()).toBeLessThanOrEqual(10)
-  const month = await page.getByRole('region', { name: '소프트웨어 월간 비용' }).locator('.figure-card__num').innerText()
+  // 월간 비용 카드의 구성 — 첫 칸이 소프트웨어 금액
+  const month = await page.getByRole('region', { name: '월간 비용', exact: true }).locator('.info-month__legend b').first().innerText()
   // 표 아래 식 한 줄은 없다(03-decisions 13-247, R-182) — 합은 위 카드의 월간 비용이 말한다
   await expect(table.locator('.month-share__sum')).toHaveCount(0)
   await expect(page.getByText(/이번 달에 걸친 계약의/)).toHaveCount(0)
   expect(won(month)).toBeGreaterThanOrEqual(10_000_000)
 
-  // 계약 갱신(13-193 ④) — 값은 90일 안 + 지난 갱신의 합, 아래 한 줄 "90일 안 n건 · 지난 갱신 n건". 지난 갱신이 0 이면 그 말을 뺀다
-  const renew = page.getByRole('region', { name: '계약 갱신' })
-  await expect(renew.locator('.figure-card__num')).toHaveText(/^\d+건$/)
-  const lines = renew.locator('.figure-card__line')
-  await expect(lines).toHaveCount(1)
-  const line = await lines.innerText()
-  expect(line).toMatch(/^90일 안 \d+건( · 지난 갱신 [1-9]\d*건)?$/)
-  const total = Number((await renew.locator('.figure-card__num').innerText()).replace('건', ''))
-  const parts = [...line.matchAll(/(\d+)건/g)].map((m) => Number(m[1]))
-  expect(parts.reduce((a, b) => a + b, 0)).toBe(total)
+  // 갱신 일정 카드 머리(13-193 ④ · 13-226) — "n건 · 금액 · 90일 안 n건 · 지난 갱신 n건". 지난 갱신이 0 이면 그 말을 뺀다
+  const note = page.getByRole('region', { name: '앞으로 12개월 갱신 일정' }).locator('.info-card__head .info-card__note')
+  await expect(note).toHaveText(/^\d+건 · ₩[\d,]+ · 90일 안 \d+건( · 지난 갱신 [1-9]\d*건)?$/)
+  await expect(note.getByRole('link', { name: /^90일 안 \d+건$/ })).toHaveAttribute('href', '/ko/contracts?state=renew')
   // 지난 갱신은 위험색 — 있을 때만
-  if (parts.length === 2) await expect(lines.locator('.figure-card__danger')).toHaveText(/^지난 갱신 \d+건$/)
-  await expect(renew.locator('.figure-card__num').getByRole('link')).toHaveAttribute('href', '/ko/contracts?state=renew')
+  if ((await note.innerText()).includes('지난 갱신')) await expect(note.locator('.info-renew__past')).toHaveText(/^지난 갱신 \d+건$/)
 
   // 화면 어디에도 "D-31" · "D+3" 이 없다
   expect(await page.locator('main').innerText()).not.toMatch(/\bD[-+]\d/)
@@ -107,6 +98,6 @@ test('계약 목록 — "90일 안 갱신" 버튼(75일은 들고 120일은 빠�
 test('390px — 카드 줄과 이번 달에 셀 비용 표가 옆으로 밀리지 않는다', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/ko')
-  await expect(page.locator('.dash__figures .figure-card').first()).toBeVisible()
+  await expect(page.locator('.dash__figures .info-card').first()).toBeVisible()
   expect(await overflowsX(page)).toBe(false)
 })

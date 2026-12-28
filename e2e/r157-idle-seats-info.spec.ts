@@ -55,13 +55,14 @@ async function history(sw: string, planId: string, months: number, cap: number, 
   }
 }
 
-async function login(browser: Browser, page: Page, tag: string, levels: Record<string, number> | null) {
+async function login(browser: Browser, page: Page, tag: string, levels: Record<string, number> | null, slot: 0 | 1) {
   const email = `e2e-r157-user-${tag}@example.com`
   const person = await post(page, '/api/directory/people', { email, name: `E2E 미사용 열람 ${tag}`, orgId: null, jobRoleId: null })
   const granted = await post<{ userId: string; tempPassword: string | null }>(page, '/api/admin/accounts', { personId: person.id })
   expect(granted.tempPassword).toBeTruthy()
   const group = levels ? await post(page, '/api/admin/groups', { id: null, name: `E2E 미사용 열람 ${tag}`, description: null, levels, memberIds: [granted.userId], reason: 'e2e R-157' }) : null
-  const ip = `198.51.100.${50 + randomInt(40)}`
+  // 로그인마다 다른 주소 묶음 — 한 테스트 안 두 번의 로그인이 같은 속도 제한 버킷에 들지 않는다
+  const ip = `198.51.100.${50 + slot * 20 + randomInt(20)}`
   const ctx = await browser.newContext({ baseURL: BASE, storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { 'x-real-ip': ip, origin: BASE } })
   const user = await ctx.newPage()
   const signIn = await ctx.request.post('/api/auth/sign-in/email', {
@@ -156,7 +157,7 @@ test('권한 — 비용 조회 그룹은 같은 카드, 권한 그룹 없는 사
   const a = await plan(page, tag, '회의 도구', 4, 1, '12000')
   await history(a.sw, a.plan, 3, 4, 1, '12000')
   const b = await plan(page, tag, '메신저', 6, 4, '8000')
-  const viewer = await login(browser, page, `${tag}v`, { cost: 1 })
+  const viewer = await login(browser, page, `${tag}v`, { cost: 1 }, 0)
   try {
     await viewer.user.setViewportSize({ width: 1280, height: 1000 })
     await viewer.user.goto('/ko/finance/idle-seats')
@@ -164,7 +165,7 @@ test('권한 — 비용 조회 그룹은 같은 카드, 권한 그룹 없는 사
   } finally {
     await viewer.cleanup()
   }
-  const plain = await login(browser, page, `${tag}p`, null)
+  const plain = await login(browser, page, `${tag}p`, null, 1)
   try {
     expect((await plain.user.goto('/ko/finance/idle-seats'))?.status()).toBe(404)
   } finally {

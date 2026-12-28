@@ -1,6 +1,6 @@
 import { randomBytes, randomInt } from 'node:crypto'
 import { expect, test, type Browser, type Page } from '@playwright/test'
-import { overflowsX, uniqueTag, watchErrors } from './helpers'
+import { openToday, overflowsX, uniqueTag, watchErrors } from './helpers'
 
 /**
  * 리뷰 R-177 — 로그 점검 기록(03-flows 25 · 03-decisions 13-241, 기준 그림 log-review-1215).
@@ -84,6 +84,7 @@ test('점검 전 → 기록 → 점검 뒤, 오늘 할 일이 사라진다 (R-17
 
   // 대시보드 — "로그 점검" 원은 없다(정기 점검 n건으로 합침)
   await page.goto('/ko')
+  await openToday(page)
   await expect(page.locator('.today-card')).not.toHaveCount(0)
   await expect(page.getByRole('link', { name: /^\d+ 로그 점검 / })).toHaveCount(0)
   expect(errors).toEqual([])
@@ -125,6 +126,8 @@ test('권한 — 로그인 이력 권한이 없으면 api 404, 오늘 할 일에
     expect((await user.request.get('/api/ip-guard/log-review')).status()).toBe(404)
     expect((await user.request.post('/api/ip-guard/log-review', { data: { result: 'OK', memo: '' } })).status()).toBe(404)
     await user.goto('/ko')
+    await expect(user.locator('main h1')).toBeVisible()
+    if (await user.locator('.today').count()) await openToday(user)
     await expect(user.getByRole('link', { name: /^\d+ 로그 점검 / })).toHaveCount(0)
   } finally {
     await close()

@@ -860,7 +860,7 @@ main { padding: 28px 32px 48px; min-width: 0; }
 
 /* 대시보드 — 오늘 할 일 · 비용 카드 · 자산 상태(screens.md "대시보드", 시안 Main.png, 단계 U-7) */
 /* 오늘 할 일 — 카드 하나 안에 구역 둘(조치 필요 · 확인 필요)과 맨 아래 외부 연동 오류 한 줄(03-decisions 13-376 · 리뷰 R-308,
-   기준 그림 mockup/today-tasks-1226/zones.png). 구역 이름은 왼쪽 12px --tx3, 항목은 한 줄에 넷(1280px), 6개까지 보이고 넘으면 "+n" */
+   기준 그림 mockup/today-tasks-1226/zones.png). 구역 이름은 왼쪽 12px --tx3, 항목은 한 줄에 넷(1280px), 건수가 있는 항목만 6개까지 보이고 0건 · 넘은 항목은 끝 버튼으로 펼친다(13-378) */
 .today { margin: 0 0 20px; padding: 16px 20px; border: 1px solid var(--bd); border-radius: 12px; background: var(--bg); display: grid; gap: 12px; }
 .today__zone { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 12px; align-items: start; }
 .today__name { margin: 0; padding-top: 4px; font-size: 12px; font-weight: 400; color: var(--tx3); }
@@ -997,6 +997,8 @@ a.today-card:hover { background: var(--hover); }
 .info-forecast__basis dd + dd { color: var(--tx3); }
 .info-renew__list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px 16px; font-size: 13px; }
 .info-renew__list b { font-weight: 600; }
+/* 띄어쓰기 없는 긴 계약 이름이 칸을 넘어 대시보드 전체를 옆으로 밀지 않게(리뷰 R-311) */
+.info-renew__list li { min-width: 0; overflow-wrap: anywhere; }
 .info-line { position: relative; padding-top: 8px; }
 .info-line__rule { display: block; height: 2px; background: var(--a200); }
 .info-line__dot { position: absolute; top: 3px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--a700); }
@@ -3218,6 +3220,8 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
 .admin__key { color: var(--tx3); padding-top: 4px; }
 .admin__chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .admin__chips .tag + .tag { margin-left: 0; }
+/* 맡은 자산 · 소프트웨어의 이름이 길면 태그 안에서 줄바꿈한다 — 390px 에서 화면이 옆으로 밀리지 않게(리뷰 R-311) */
+.admin__chips .tag { white-space: normal; overflow-wrap: anywhere; }
 .admin__chip {
   display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 10px; border: 1px solid var(--bd2);
   border-radius: 999px; font-size: 13px;

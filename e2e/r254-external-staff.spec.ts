@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '@prisma/client'
-import { overflowsX, watchErrors } from './helpers'
+import { clearDueSoon, overflowsX, watchErrors } from './helpers'
 import { kstToday, shiftDays } from '@/core/domain/day'
 import { showDate } from '@/core/ui/date'
 
@@ -38,6 +38,7 @@ test('외부 인력 — 목록 태그 · 필터 · 상세 · 정보 수정 · �
     made.push(p.id)
     return p
   }
+  await clearDueSoon(page)
   try {
     const soon = await add('soon', '서하은', { employment: 'EXTERNAL', vendor: '예시파트너스', endsOn: shiftDays(today, 10) })
     const ended = await add('ended', '윤도겸', { employment: 'EXTERNAL', vendor: '샘플테크', endsOn: shiftDays(today, -3) })

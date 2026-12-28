@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
-import { overflowsX, watchErrors } from './helpers'
+import { openToday, overflowsX, watchErrors } from './helpers'
 
 /**
- * 리뷰 R-309 — 오늘 할 일에서 건수가 0인 항목도 표시(03-decisions 13-377, 결정 보드 2번 "0건도 보이게").
+ * 리뷰 R-309 — 오늘 할 일에서 건수가 0인 항목도 표시(03-decisions 13-377). 0건 항목은 접혀 있고 펼쳐야 보인다(13-378 · 리뷰 R-310).
  * 0건 항목은 회색 "0"(`today-card--zero`, 의미색 · 주황 숫자 없음)이고 보조 줄이 비지 않는다(S-16).
  * 예시 데이터에서 0건인 "외부 인력 종료" · "재확인 필요" 가 이제 보인다(R-308 까지는 0건이면 숨김). 꺼진 기능("해외 접속")은 보이지 않는다.
  * 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r309/).
@@ -22,8 +22,9 @@ for (const [width, theme] of [[1280, 'light'], [1280, 'dark'], [390, 'light'], [
     const card = page.locator('.today')
     await expect(card).toBeVisible()
 
-    // 6개 넘는 구역은 펼친 뒤 본다(13-376 ⑥)
-    for (const b of await card.locator('button.today__more').all()) await b.click()
+    // 접힌 처음 모습에는 0건 항목이 없다 — 펼친 뒤 본다(13-378 ②)
+    await expect(card.locator('.today-card--zero')).toHaveCount(0)
+    await openToday(page)
     const zero = card.locator('.today-card--zero')
     expect(await zero.count()).toBeGreaterThan(0)
     for (const z of await zero.all()) {

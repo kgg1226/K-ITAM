@@ -17,6 +17,9 @@ async function post<T>(page: Page, url: string, data: unknown): Promise<T | null
 /** 각 막대의 마지막 칸이 차트 영역(가로로 미는 칸) 안에 보이는지 · 넘치는지 */
 async function nowCols(page: Page) {
   await expect(page.locator('.fin-stack').first()).toBeVisible()
+  // 합계 글자 폭을 일곱 자리로 맞춘다 — 앞선 테스트가 남긴 비용에 따라 합계가 길어지면 칸 수가 아니라 금액 글자 때문에 넘친다. 여덟 자리(천만 원)
+  // 이상에서 1280px 이 넘치는 것은 열린 지적 R-312 가 다룬다
+  await page.locator('.fin-stack__total').evaluateAll((els) => { for (const el of els) if (el.textContent?.trim()) el.textContent = '₩1,234,567' })
   return page.locator('.fin-stack').evaluateAll((els) => els.map((el) => {
     const box = el.getBoundingClientRect()
     const now = el.querySelector('.fin-stack__col--now')!.getBoundingClientRect()
