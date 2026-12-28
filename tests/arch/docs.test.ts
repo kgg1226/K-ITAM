@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
+import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { docParts } from './doc-text'
 
@@ -19,14 +19,6 @@ import { docParts } from './doc-text'
 
 const ROOT = process.cwd()
 const LIMIT = 25_000
-
-/** 아직 나누지 않은 긴 문서(13-382 의 2단계). 나누어 기준 안에 들어오면 이 목록에서 뺀다. 새로 더하지 않는다. */
-const LONG = [
-  'docs/design/02-data-model.md',
-  'docs/design/03-flows.md',
-  'docs/design/07-permissions.md',
-  'docs/screens.md',
-]
 
 /** main 에 들어온 적이 없는 번호 — R-121 은 지적으로 열지 않았고, 13-219 는 13-226 으로 대체되었다 */
 const UNUSED_FINDINGS = [121]
@@ -151,22 +143,24 @@ describe('문서 구성 — 폴더 단계와 길이(13-382)', () => {
 
   it(`작업 전에 읽는 문서는 ${LIMIT.toLocaleString('en-US')}자를 넘지 않는다`, () => {
     const over = ['CLAUDE.md', 'README.md', ...docs.filter(readBeforeWork)]
-      .filter((p) => !LONG.includes(p))
       .map((p) => ({ p, n: lengthOf(read(p)) }))
       .filter(({ n }) => n > LIMIT)
       .map(({ p, n }) => `${p} ${n}자`)
     expect(over, '끝난 내용은 docs/records/ 로 옮긴다(00-protocol "기록으로 옮기는 법")').toEqual([])
   })
 
-  it('긴 문서 목록에는 아직 기준을 넘는 문서만 있다', () => {
-    expect(LONG.filter((p) => !existsSync(join(ROOT, p)) || lengthOf(read(p)) <= LIMIT), '나눈 문서는 LONG 에서 뺀다').toEqual([])
-  })
-
   it('분리한 문서는 원래 문서의 "문서 구성" 표에 빠짐없이 있다', () => {
     const listed = docs.filter(readBeforeWork).flatMap((p) => docParts(p).map((part) => ({ from: p, part })))
     expect(listed.length, '"문서 구성" 표를 못 읽었다 — 이 검사의 식이 틀렸다').toBeGreaterThan(15)
     expect(listed.filter(({ part }) => !docs.includes(part)).map(({ from, part }) => `${from} → ${part}`), '표에 있는데 파일이 없다').toEqual([])
-    const split = docs.filter((p) => readBeforeWork(p) && /^> v[\d.]+ .*에서 분리(?:했|한)/m.test(read(p)))
+    // 분리한 문서는 이름으로 찾는다 — 같은 폴더의 `<원래 이름>-<주제>.md` 와 flows · screens 폴더. 버전 줄의 "에서 분리했다" 도 함께 본다
+    const stems = [...new Set(listed.map(({ from }) => from.replace(/\.md$/, '-')))]
+    const split = docs.filter(
+      (p) =>
+        readBeforeWork(p) &&
+        (/^docs\/(?:flows|screens)\//.test(p) || stems.some((s) => p.startsWith(s)) || /^> v[\d.]+ .*에서 분리(?:했|한)/m.test(read(p))),
+    )
+    expect(split.length, '분리한 문서를 못 찾았다 — 이 검사의 식이 틀렸다').toBeGreaterThan(50)
     const missing = split.filter((p) => !listed.some(({ part }) => part === p))
     expect(missing, '원래 문서의 "문서 구성" 표에 한 행을 더한다').toEqual([])
   })

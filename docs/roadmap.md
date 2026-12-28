@@ -2,17 +2,17 @@
 
 ## 단계와 페이즈
 
-`02-data-model.md` 와 `screens.md` 의 "페이즈" 는 이 문서의 "단계" 와 아래처럼 대응한다.
+`01-overview.md` 의 MVP 범위와 `screens.md` "화면 수" 의 "페이즈" 는 이 문서의 "단계" 와 아래처럼 대응한다.
 
 | 페이즈 | 단계 |
 |---|---|
 | 기반 | 1 |
 | 0 | 2 (classification) · 3 (directory) |
 | 1 | 3 (lifecycle) · 4 (account·cost·expiry) · 5 (eol) |
-
-단계 4 를 짜면서 층 표를 수정했다. `cost`·`eol` 은 아래 원장을 읽어 판단하므로 층 2, `expiry` 는 여러 곳의 만료를 모으므로 층 3 이다. 전부 층 1 에 두면 같은 층끼리 호출하게 되어 만들 수 없다 — `docs/design/04-architecture.md` 의 모듈 층을 보라.
 | 2 | 6 (ip-guard) · 7 (loss·inventory-audit·integrity) |
 | 3 | 8 (evidence) |
+
+단계 4 를 짜면서 층 표를 수정했다. `cost`·`eol` 은 아래 원장을 읽어 판단하므로 층 2, `expiry` 는 여러 곳의 만료를 모으므로 층 3 이다. 전부 층 1 에 두면 같은 층끼리 호출하게 되어 만들 수 없다 — `docs/design/04-architecture.md` 의 모듈 층을 보라.
 
 ---
 
