@@ -1,5 +1,6 @@
 # 통합 묶음 3 — 정기 점검을 점검마다 정의 하나 · 공통 화면으로 — 조사
 
+> v0.2 · 2026-12-28 · 9절 디자인 의견(같은 날 회신) · 7절 정의 묶음 칸 목록 · 8절 자동 완료 규칙 초안(화면이 바뀌지 않는 부분만).
 > v0.1 · 2026-12-28 · 기획 후보 P-105 의 첫 걸음(`planning-backlog.md`). 03-decisions 13-372 ② 통합 묶음 순서의 3번. 묶음 2(P-104 외부 연동)가 결정 보드 Q98 답을 기다리는 동안 조사만 먼저 하라는 운영자 답(2026-12-28 결정 카드 "조사만 먼저 시작")을 따른다. 코드 · 화면 · 설계 문서는 바꾸지 않는다. 근거 자료: 코드 `core/domain/periodic-check.ts` · `core/slots.ts` · `core/app/record/periodic-check.ts` · `app/[locale]/settings/checks/page.tsx` · `core/ui/check-dialog.tsx`, 문서 `docs/screens.md` 정기 점검 절 · `docs/design/03-flows.md` 26 · `docs/review/periodic-load-survey.md`(P-74).
 
 ## 1. 범위
@@ -80,11 +81,54 @@
 
 ## 6. 다음 걸음
 
-- v0.2 — ① 의 정의 묶음 초안(칸 목록)과 지금 코드에서 옮길 자리 대조, ② 의 기간 판정(실사 회차가 해를 넘기면 어느 해 점검인가 · 구성도 판을 같은 해 두 번 올리면) 규칙 초안.
-- 디자인 상의 — ② 완료 상태에 자동 완료 출처를 보이는 꼴.
+- ~~v0.2 — 정의 묶음 칸 목록 · 자동 완료 규칙 초안~~(7 · 8절).
+- v0.3 — 중첩 모양 다섯 종의 저장값 대조(7절 [확인 필요]).
+- 디자인 상의 — ② 완료 상태에 자동 완료 출처를 보이는 꼴. 결정 보드 필요 — 질문: 실사 · 구성도에서 일을 끝내면 정기 점검도 자동으로 완료할지, 미확인 자산이 있을 때와 기록 권한을 어떻게 할지.
 - 묶음 2 답이 온 뒤 결정 보드.
+
+## 7. 안 ① 정의 묶음 칸 목록 (v0.2 초안 — 화면 변화 없음)
+
+점검 종류 하나를 아래 칸을 가진 값 하나로 적는다. 지금 흩어진 자리를 옆 열에 적었다.
+
+| 칸 | 뜻 | 지금 있는 자리 |
+|---|---|---|
+| `cycle` | 주기(매월 · 분기 · 반기 · 연 1회, 보조저장매체는 설정값) | `CHECK_CYCLE_OF` · `checkCycleOf` |
+| `feature` | 속한 기능(없으면 항상) | `CHECK_FEATURE` |
+| `role` | 기록할 수 있는 사람 | `core/domain/auth/policy.ts` `canCheckTaskRole` 삼항 |
+| `link` | 줄 끝 링크 | 화면 `LINK` · 삼항 |
+| `target` | 대상이 없을 때 숨김 여부와 사유 | `TARGETED_CHECKS` · locales `noTarget` |
+| `counts` | 남길 건수의 칸 이름과 숫자 칸 목록 | `CheckCounts` 타입 · `countsOf` · 화면 `Counts` |
+| `table` | 완료 창 읽기 전용 표의 줄 · 열 · 주황 기준 · 줄 끝 목록 링크 | 화면 표 함수 아홉 |
+| `slots` | 모듈이 채우는 갈래(건수 · 대상 · 줄 뒤 건수 · 자산 줄 · 사람 줄 · 완료 때 할 일) | `core/slots.ts` 이름 목록 여섯 |
+
+- 정의는 `core/domain` 에 둔다. 외부 라이브러리를 쓰지 않으므로 절대 규칙 5 와 맞다. 모듈이 채우는 갈래는 지금처럼 `core/slots.ts` 의 지연 로더로 두고, 정의는 "이 점검이 어느 갈래를 쓰는가" 만 적는다(절대 규칙 4 — core 가 모듈을 직접 부르지 않음).
+- `countsOf` 는 `counts` 칸 목록을 읽어 숫자 칸만 검사하는 함수 하나가 된다. 중첩 모양(종류별 건수 · 행 목록)이 있는 다섯 종(설치 위치 · 보안 위반 · 모의훈련 · 보호구역 작업 · 외부자 보안)은 `table` 칸이 줄 목록을 들고 있어 같은 함수로 읽을 수 있다 [확인 필요 — v0.3 에서 다섯 종 저장값을 하나씩 대조].
+- 화면이 같은지는 지금 정기 점검 화면 e2e(r256 등 종류별 spec)와 변경 전후 비교 그림으로 확인한다. 저장된 `periodic_check.counts` 값의 모양은 바꾸지 않는다(지난 기록을 다시 읽어야 하므로).
+
+## 8. 안 ② 자동 완료 규칙 초안 (v0.2 — 화면에 보이는 부분은 결정 보드)
+
+교육 이수 자동 완료(`completeCheckByImportIn`, 03-flows 34)의 규칙을 그대로 따른다: 부르는 쪽 트랜잭션 안에서, 그날이 속한 기간(`currentPeriod`)으로, 이미 기록이 있으면 덮지 않고, 변경 이력 `after.via` 로 출처를 남긴다.
+
+| 경우 | 규칙 초안 |
+|---|---|
+| 실사 회차가 해를 넘김 | 회차를 **종료한 날**의 해 점검으로 남긴다. 시작한 해가 아니다 — 지금 운영자가 손으로 기록할 때도 종료한 뒤의 날짜로 남긴다 |
+| 같은 해에 실사 회차를 두 번 종료 | 첫 종료만 남는다(덮지 않음). 두 번째 회차는 실사 화면 기록으로 충분하다 |
+| 실사에 미확인 자산이 있음 | **자동 완료하지 않는다** [판단 필요]. 미확인이 있으면 결과가 "이상 있음" 이어야 하고, 지금 규칙상 "이상 있음" 은 메모가 필수인데 자동으로 쓸 메모가 없다. 미확인 0대일 때만 "이상 없음" 으로 남기는 것이 가장 단순하다 |
+| 같은 해에 구성도 새 버전을 두 번 저장 | 첫 저장만 남는다. 메모 칸은 비우고, 구성도 저장 때 적은 변경 내용은 구성도 버전 기록에 그대로 있다 |
+| 종료 · 저장한 사람이 점검을 기록할 권한이 없음 | 지금 자산 실사 · 구성도 현행화 점검은 최고 관리자만 기록한다. 실사 종료(`canRunAudit`)와 구성도 저장(`canManageNetworkMap`)은 그보다 넓다. 교육 이수 때는 기록 권한을 가져오는 사람 쪽으로 맞췄다(03-flows 34). 같게 맞출지는 권한 변경이라 07-permissions 와 함께 결정 보드에 올린다 [판단 필요] |
+| 변경 이력 출처 | `after.via` 를 `"audit"` · `"network-map"` 으로. 함수 이름은 `completeCheckByImportIn` 대신 출처를 인자로 받는 이름 하나로 바꾼다(04-architecture 한 줄) |
+
+화면에 보이는 것(완료 상태 뒤 출처 표시 여부와 꼴)은 정하지 않았다. 디자인 상의 뒤 결정 보드에서 위 [판단 필요] 둘과 함께 묻는다.
+
+## 9. 디자인 의견 (v0.2 · 2026-12-28 회신)
+
+- 자동으로 완료된 점검 줄은 완료 상태 뒤에 회색 **"자동"** 태그를 붙이고, `title` 에 출처와 날짜를 적는다(예: "실사 회차 종료로 기록 · 2026/12/28"). 세 경로(실사 회차 종료 · 구성도 새 버전 저장 · 교육 이수 가져오기)에 모두 같은 꼴을 쓴다. 새 색은 쓰지 않는다.
+- 미확인 자산이 있으면 실사 줄은 자동 완료하지 않고 기록 전 그대로 둔다(8절 초안과 같음).
+- 회차 종료 확인 창에 "미확인 n대 · 정기 점검은 직접 기록" 한 줄을 넣을지는 미확인 처리와 함께 운영자께 여쭌다.
+- 정기 점검 기록은 저장하면 고치거나 지울 수 없으므로(screens 정기 점검 "완료 기록 창"), "자동" 태그는 자동으로 남은 기록에 계속 붙어 있다(디자인 정정 회신, 같은 날).
+- 결정 보드는 외부 연동 결정 보드(Q98)에 답이 온 뒤 위 내용으로 만든다. 질문은 셋이다: ① 자동 완료를 둘지 ② 미확인 자산이 있을 때 ③ 기록 권한.
 
 ## 출처
 
-- 코드(main c6ca1826): `core/domain/periodic-check.ts` · `core/slots.ts` 131 ~ 266행 · `core/app/record/periodic-check.ts` `countsOf` · `completeCheckByImportIn` · `app/[locale]/settings/checks/page.tsx` · `modules/inventory-audit/service.ts` `closeAuditRound` · `modules/asset-map/service.ts` `createNetworkMapVersion` · `modules/directory/service.ts` 1693행.
+- 코드(main c6ca1826): `core/domain/periodic-check.ts` · `core/slots.ts` 131 ~ 266행 · `core/app/record/periodic-check.ts` `countsOf` · `completeCheckByImportIn` · `app/[locale]/settings/checks/page.tsx` · `modules/inventory-audit/service.ts` `closeAuditRound` · `modules/asset-map/service.ts` `createNetworkMapVersion` · `modules/directory/service.ts` 1693행 · `core/domain/auth/policy.ts` `canCheckTaskRole`.
 - 문서: `docs/screens.md` 정기 점검 절 · `docs/design/03-flows.md` 26 · `docs/review/periodic-load-survey.md` v0.2.
