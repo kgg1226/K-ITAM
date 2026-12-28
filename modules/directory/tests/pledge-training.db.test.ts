@@ -108,7 +108,8 @@ describe('교육 이수 가져오기', () => {
     expect([check.period, check.result, check.counts]).toEqual([y, 'OK', { completed: 1, missing: 1 }])
     const logs = await prisma.changeLog.findMany({ where: { type: { in: ['TRAINING_IMPORT', 'PERIODIC_CHECK'] } }, orderBy: { at: 'asc' } })
     expect(logs.map((l) => l.type)).toEqual(['TRAINING_IMPORT', 'PERIODIC_CHECK'])
-    expect((logs[1]!.after as { via: string }).via).toBe('import')
+    // 출처는 periodic_check.via 와 같은 값(13-385 · 리뷰 R-317 — 앞의 "import" 를 대체)
+    expect([(logs[1]!.after as { via: string }).via, check.via]).toEqual(['TRAINING_IMPORT', 'TRAINING_IMPORT'])
     // 정기 점검 탭 — 지난해 줄은 올해 명단으로 채우지 않는다(기한 지남 그대로). 지난해를 직접 마치면 올해 완료 줄이 보인다
     const tab = async () => (await listPeriodicChecks(su)).rows.find((x) => x.task === 'TRAINING_REVIEW')!
     expect(await tab()).toMatchObject({ period: String(Number(y) - 1), overdue: true, done: null })

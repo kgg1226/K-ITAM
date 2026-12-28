@@ -322,9 +322,18 @@ model PeriodicCheck {
   reviewerId String?           @map("reviewer_id") @db.Uuid
   checkedBy  String            @map("checked_by")
   checkedAt  DateTime          @default(now()) @map("checked_at")
+  /// 자동 완료의 출처(03-decisions 13-385 · 리뷰 R-317) — 실사 회차 마감 · 구성도 새 버전 저장 · 교육 이수 가져오기. 직접 기록은 비운다
+  via        PeriodicCheckVia?
 
   @@unique([task, period])
   @@map("periodic_check")
+}
+
+/// 정기 점검 자동 완료의 출처(02-data-model `periodic_check.via`, 13-385)
+enum PeriodicCheckVia {
+  AUDIT
+  NETWORK_MAP
+  TRAINING_IMPORT
 }
 
 /// 정기 점검 대상 판정 기록(02-data-model, 03-decisions 13-346 · 리뷰 R-278) — 업무 하나에 한 줄.

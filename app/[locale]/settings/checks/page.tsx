@@ -224,7 +224,9 @@ function StateText({ r }: { r: PeriodicCheckRowDto }) {
     const ic = r.task === 'INTERNET_CONTROL_REVIEW' ? null : r.itemCounts
     return (
       <>
-        {t.done(showDate(r.done.day), r.done.checker)}{r.counts && <Counts c={r.counts} />}
+        {t.done(showDate(r.done.day), r.done.checker)}
+        {r.done.via && <> <span className="tag tag--quiet" title={t.auto.title[r.done.via](showDate(r.done.day))}>{t.auto.tag}</span></>}
+        {r.counts && <Counts c={r.counts} />}
         {ic && (
           <span className="checks__counts num">
             {t.securityCounts.assets} {ic.assets} · {t.securityCounts.issues} <span className={ic.issues > 0 ? 'checks__counts-warn' : undefined}>{ic.issues}</span>

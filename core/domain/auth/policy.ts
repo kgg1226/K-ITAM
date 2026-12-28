@@ -1,7 +1,7 @@
 import { MAX_LEVEL, type Area, type Ctx, type Level } from './ctx'
 import type { NotifyKind } from '../notify/kinds'
 import type { FieldSpec } from './visibility'
-import { CHECK_FEATURE, CHECK_TASKS, type CheckTask } from '../periodic-check'
+import { CHECK_FEATURE, CHECK_TASKS, CHECK_VIA_TASK, type CheckTask, type CheckVia } from '../periodic-check'
 import { isFeatureOn } from '../features'
 
 // 권한 기준은 docs/design/07-permissions.md 의 "권한 항목과 단계" · "동작이 어느 항목을 따르나" 표다.
@@ -232,6 +232,16 @@ const canCheckTaskRole = (ctx: Ctx, task: CheckTask) =>
     : task === 'TRAINING_REVIEW' ? canManageDirectory(ctx)
     // 도입 소프트웨어 재검토(13-285 · 리뷰 R-239) — 소프트웨어를 관리하는 사람(`software` 수정)이 완료한다(03-flows 35)
     : task === 'SOFTWARE_REVIEW' ? canManageAccount(ctx) : isSuperadmin(ctx)
+
+/**
+ * 자동 완료 기록을 남길 수 있는가(03-flows 26 "자동 완료", 13-385 ④). 회차 마감은 회차를 마감할 수 있는 사람(`asset` 수정)이면
+ * 남긴다 — "누가" 의 예외이며 직접 [완료 기록] 권한(`canCheckTask`, 최고 관리자)은 그대로다. 나머지 둘은 그 업무를 기록할 수 있는 사람만.
+ * 업무가 속한 기능이 꺼져 있으면 남기지 않는다
+ */
+export const canAutoCompleteCheck = (ctx: Ctx, via: CheckVia) => {
+  const task = CHECK_VIA_TASK[via]
+  return via === 'AUDIT' ? checkFeatureOn(ctx, task) && canRunAudit(ctx) : canCheckTask(ctx, task)
+}
 
 /** 주요 직무자 명단 내려받기(03-flows 26 "주요 직무자 재검토 줄", 13-301 · 리뷰 R-255) — 그 정기 점검 줄을 볼 수 있는 사람과 같다 */
 export const canReadKeyRoleList = (ctx: Ctx) => canCheckTask(ctx, 'KEY_ROLE_REVIEW')

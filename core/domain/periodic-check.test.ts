@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  elapsedMinutes, elapsedText, itemsOutcome,
+  elapsedMinutes, elapsedText, itemsOutcome, CHECK_VIA_TASK, auditCompletesCheck, isCheckVia,
   CHECK_TASKS, checkCycleOf, checkTargetAfterAbsent, periodStartDay, checkMemoError, checkRowRank, checkTarget, checkTargetSince, currentPeriod, isCheckDue, isStoredCheckTask, periodDeadline, periodLabel, previousPeriod,
 } from './periodic-check'
 import { CHANGE_ENUM_WORDS } from './change-words'
@@ -178,5 +178,22 @@ describe('사고 대응 모의훈련 걸린 시간(03-flows 26 · 리뷰 R-289)'
     expect(elapsedText(45)).toBe('45분')
     expect(elapsedText(120)).toBe('2시간')
     expect(elapsedText(1500)).toBe('25시간')
+  })
+})
+
+// 03-flows 26 "자동 완료"(13-385 · 리뷰 R-317)
+describe('정기 점검 — 자동 완료의 출처와 회차 마감 조건', () => {
+  it('출처 셋이 각자의 업무 하나에 대응하고, 그 밖의 값은 출처가 아니다', () => {
+    expect(CHECK_VIA_TASK).toEqual({ AUDIT: 'ASSET_AUDIT', NETWORK_MAP: 'NETWORK_MAP_REVIEW', TRAINING_IMPORT: 'TRAINING_REVIEW' })
+    expect(Object.values(CHECK_VIA_TASK).every(isStoredCheckTask)).toBe(true)
+    expect(['AUDIT', 'NETWORK_MAP', 'TRAINING_IMPORT'].every(isCheckVia)).toBe(true)
+    expect([null, 'import', 'audit', 'toString', 1].some(isCheckVia)).toBe(false)
+  })
+  it('회차 마감은 대상 1대 이상 · 미확인 0대일 때만', () => {
+    expect([auditCompletesCheck(3, 0), auditCompletesCheck(3, 1), auditCompletesCheck(0, 0)]).toEqual([true, false, false])
+  })
+  it('화면 title 은 출처마다 하나씩 있다', () => {
+    expect(Object.keys(common.checks.auto.title).sort()).toEqual(Object.keys(CHECK_VIA_TASK).sort())
+    expect(common.checks.auto.title.AUDIT('2026/12/29')).toBe('실사 회차 마감으로 기록 · 2026/12/29')
   })
 })

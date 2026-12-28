@@ -11,6 +11,8 @@ import type { AuditItemStatus, Prisma } from '@prisma/client'
 import { reposIn } from '@/core/infra/prisma/asset-repo'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { canReadAudit, canRunAudit } from '@/core/domain/auth/policy'
+import { auditCompletesCheck } from '@/core/domain/periodic-check'
+import { completeCheckAutoIn } from '@/core/app/record/periodic-check'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { kstStamp, kstToday, daysBetween, kstDayOf } from '@/core/domain/day'
 import { writeChangeLog } from '@/core/app/record/change-log'
@@ -204,7 +206,10 @@ export async function checkAuditByAssetNo(ctx: Ctx, input: { assetNo: string }):
   })
 }
 
-/** 마감. 확인하지 못한 항목이 미확인이 되고 자산에 실사 미확인 표시, 1개월 유예가 시작된다. */
+/**
+ * 마감. 확인하지 못한 항목이 미확인이 되고 자산에 실사 미확인 표시, 1개월 유예가 시작된다. 대상 1대 이상 · 미확인 0대이면 같은 트랜잭션에서
+ * 정기 점검 "자산 실사" 의 올해 기록을 남긴다(03-flows 9 · 26 "자동 완료", 13-385 · 리뷰 R-317).
+ */
 export async function closeAuditRound(ctx: Ctx, input: { roundId: string; version: number }): Promise<{ missing: number }> {
   requireAudit(ctx)
   return prisma.$transaction(async (tx) => {
@@ -232,6 +237,8 @@ export async function closeAuditRound(ctx: Ctx, input: { roundId: string; versio
       type: 'AUDIT_ROUND_CLOSE', label: `${before.name} — 미확인 ${pending.length}대`,
       action: 'UPDATE', before, after,
     })
+    const targets = await tx.auditItem.count({ where: { roundId: before.id } })
+    if (auditCompletesCheck(targets, pending.length)) await completeCheckAutoIn(tx, ctx, 'AUDIT', now)
     return { missing: pending.length }
   })
 }

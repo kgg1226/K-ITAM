@@ -127,6 +127,9 @@ enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **�
 | `PiExportReason` | `OTHER` | 기타 | 같음 — 메모 필수 |
 | `LogReviewResult` | `OK` | 이상 없음 | 지난달 로그인 이력 · 변경 이력을 점검했고 이상이 없었다(03-flows 25) |
 | `LogReviewResult` | `ISSUE` | 이상 있음 | 점검에서 이상을 찾았다. 메모에 내용과 조치를 적는다(주황, 13-241) |
+| `PeriodicCheckVia` | `AUDIT` | 자동 | 미확인 0대로 실사 회차를 마감해 정기 점검 "자산 실사" 를 기록했다. 회색 태그, `title` "실사 회차 마감으로 기록 · 날짜"(03-flows 26 "자동 완료", 13-385) |
+| `PeriodicCheckVia` | `NETWORK_MAP` | 자동 | 네트워크 구성도 새 버전을 저장해 "구성도 현행화" 를 기록했다. `title` "구성도 새 버전 저장으로 기록 · 날짜" |
+| `PeriodicCheckVia` | `TRAINING_IMPORT` | 자동 | 교육 이수 가져오기를 적용해 "교육 이수 확인" 을 기록했다. `title` "교육 이수 가져오기로 기록 · 날짜". 직접 기록은 값이 없다(태그 없음) |
 | `RemoteAccessSource` | `VPN` | VPN | 원격 접속 기록을 VPN 에서 내보냈다. 출처를 두기 전(리뷰 R-235)의 기록도 이 값이다 |
 | `RemoteAccessSource` | `SECURE_ACCESS` | 보안 접속 서비스 | 원격 접속 기록을 보안 접속 서비스(ZTNA · SSE 처럼 VPN 대신 쓰는 제품)에서 내보냈다 |
 | `Messenger` | `NONE` | 사용 안 함 | 알림을 메신저로 보내지 않는다. 알림함에만 남는다(03-flows 17, 13-281) |

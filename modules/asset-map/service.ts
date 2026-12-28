@@ -3,6 +3,7 @@
 // 위 층이 모은다. 사용자 이름은 그 이력을 가진 모듈이 공개 범위로 거른 값을 그대로 쓴다. 자기 표가 없다.
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { canManageNetworkMap } from '@/core/domain/auth/policy'
+import { completeCheckAutoIn } from '@/core/app/record/periodic-check'
 import { Invalid, NotFound } from '@/core/domain/errors'
 import { kstToday, relativeTime } from '@/core/domain/day'
 import { prisma } from '@/core/infra/db'
@@ -115,6 +116,8 @@ export async function createNetworkMapVersion(
             entity: 'network_map_version', entityId: row.id, type: 'NETWORK_MAP_UPLOAD',
             label: ko.mapVersionLabel(version), action: 'CREATE', after: { versionNo: version, filename, note },
           })
+          // 정기 점검 "구성도 현행화" 의 올해 기록(03-flows 26 "자동 완료", 13-385 · 리뷰 R-317) — 같은 트랜잭션. 이미 있으면 그대로
+          await completeCheckAutoIn(tx, ctx, 'NETWORK_MAP', new Date())
           return { id, version }
         })
       } catch (e) {
