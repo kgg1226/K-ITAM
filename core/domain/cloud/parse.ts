@@ -1,6 +1,8 @@
 // 클라우드 자원 목록 응답을 읽고 원장과 대조하는 순수 부분(03-decisions 13-280 · 리뷰 R-233). **DB · 네트워크를 import 하지 않는다**.
 // 공급자마다 응답을 같은 모양 `CloudItem` 으로 맞춘다 — 대조는 이 모양만 본다.
 
+import { INTEGRATION_FAIL_WARN_DAYS } from '../integration'
+
 /** 설치처가 고르는 공급자(`.env` `CLOUD_PROVIDER`). 첫 어댑터는 AWS — GCP · Azure 는 같은 꼴로 뒤에 더한다(13-280 ③) */
 export const CLOUD_PROVIDERS = ['AWS'] as const
 export type CloudProvider = (typeof CLOUD_PROVIDERS)[number]
@@ -10,7 +12,7 @@ export const CLOUD_FAIL_REASONS = ['CONFIG', 'AUTH', 'HTTP', 'NETWORK', 'PARSE']
 export type CloudFailReason = (typeof CLOUD_FAIL_REASONS)[number]
 
 /** 외부 연동 줄 — 실패가 이 날수를 넘으면 주황(13-280 ④, 13-278 과 같은 값) */
-export const CLOUD_FAIL_WARN_DAYS = 2
+export const CLOUD_FAIL_WARN_DAYS = INTEGRATION_FAIL_WARN_DAYS
 
 /** 자원 하나 — 자원 ID · 전체 식별자 · 종류 · 리전 · 계정 · 태그 */
 export type CloudItem = {

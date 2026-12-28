@@ -1,6 +1,8 @@
 // PC 관리 프로그램 응답을 읽는 순수 부분(03-decisions 13-278 · 리뷰 R-231). **DB · 네트워크를 import 하지 않는다**.
 // 공급자마다 응답을 같은 모양 `EndpointDevice` 로 맞춘다 — 대조 · 판정은 이 모양만 본다.
 
+import { INTEGRATION_FAIL_WARN_DAYS } from '../integration'
+
 /** 설치처가 고르는 공급자(`.env` `ENDPOINT_PROVIDER`). 소문자로 받아 대문자로 적는다 */
 export const ENDPOINT_PROVIDERS = ['INTUNE', 'JAMF'] as const
 export type EndpointProvider = (typeof ENDPOINT_PROVIDERS)[number]
@@ -178,4 +180,4 @@ export function isNoncompliant(s: { encrypted: boolean | null; compliant: boolea
 /** 마지막 확인이 이 일수를 넘으면 화면이 "확인 90일 지남"(13-278 ④) */
 export const ENDPOINT_STALE_DAYS = 90
 /** 수집 실패가 이 일수를 넘으면 외부 연동 줄이 주황 · 오늘 할 일 원(13-278 ④ — Q44 자동 확인 실패와 같은 규칙) */
-export const ENDPOINT_FAIL_WARN_DAYS = 2
+export const ENDPOINT_FAIL_WARN_DAYS = INTEGRATION_FAIL_WARN_DAYS

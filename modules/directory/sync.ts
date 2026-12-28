@@ -7,6 +7,7 @@
 // 실패는 까닭 코드(`CONFIG` · `AUTH` · `HTTP` · `NETWORK` · `PARSE`)로만 넘긴다. 리디렉션을 따르지 않는다(13-278 과 같다).
 // 저장은 `service.ts` 의 `runTrainingSync` 가 한 트랜잭션으로 한다.
 
+import { INTEGRATION_FAIL_WARN_DAYS } from '@/core/domain/integration'
 import { createSign } from 'node:crypto'
 import { kstDayOf } from '@/core/domain/day'
 
@@ -27,7 +28,7 @@ const MAX_PAGES = 200
 /** 원장에 없는 이메일이 이 날수를 넘게 남으면 매월 로그 점검 줄에 더한다(13-290 ④) */
 export const UNKNOWN_STALE_DAYS = 30
 /** 수집 실패가 이 날수를 넘으면 외부 연동 줄을 주황으로(13-290 ⑤ — 13-278 과 같다) */
-export const SYNC_FAIL_WARN_DAYS = 2
+export const SYNC_FAIL_WARN_DAYS = INTEGRATION_FAIL_WARN_DAYS
 
 /** 요청 한 번 — 테스트가 응답을 흉내 낼 때 바꾼다(PC 보안 상태 수집 `EndpointFetch` 와 같은 자리). `bytes` 면 본문을 바이트로 */
 export type SyncFetch = (req: {

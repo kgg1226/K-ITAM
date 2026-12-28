@@ -5,9 +5,10 @@ import { prisma } from '@/core/infra/db'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { canRegisterAsset, isSuperadmin } from '@/core/domain/auth/policy'
 import { daysBetween, kstToday } from '@/core/domain/day'
-import { CLOUD_FAIL_WARN_DAYS, cloudAssetName, cloudProviderOf, cloudTypeWord, type CloudProvider } from '@/core/domain/cloud/parse'
+import { cloudAssetName, cloudProviderOf, cloudTypeWord, type CloudProvider } from '@/core/domain/cloud/parse'
 import { ledgerCloudIn } from './index'
 import { cloudLinkView, linkNameOf } from './link'
+import { integrationWarn } from '@/core/domain/integration'
 
 const provider = (): CloudProvider | null => cloudProviderOf(process.env.CLOUD_PROVIDER)
 
@@ -163,5 +164,5 @@ export async function cloudIntegration(now = new Date()): Promise<CloudIntegrati
     orderBy: { startedAt: 'asc' }, select: { startedAt: true },
   })
   const days = daysBetween(kstToday(firstFail?.startedAt ?? last.startedAt), kstToday(now))
-  return { state: 'FAILING', provider: p, lastOkAt: lastOk?.startedAt.toISOString() ?? null, days, warn: days > CLOUD_FAIL_WARN_DAYS }
+  return { state: 'FAILING', provider: p, lastOkAt: lastOk?.startedAt.toISOString() ?? null, days, warn: integrationWarn(days) }
 }

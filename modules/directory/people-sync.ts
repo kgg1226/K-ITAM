@@ -7,6 +7,7 @@
 // - 판정(`judgePeople`)은 DB 없이 값만 받는 순수 함수다. 저장은 `service.ts` 의 `runPeopleSync` 가 한 트랜잭션으로 한다.
 // - 이메일 · 이름을 로그 · 오류 메시지에 담지 않는다(절대 규칙 9).
 
+import { INTEGRATION_FAIL_WARN_DAYS } from '@/core/domain/integration'
 import {
   apiGet, GOOGLE_DIRECTORY_SCOPE, GOOGLE_DIRECTORY_USERS, GOOGLE_LICENSING, GOOGLE_PRODUCT, GOOGLE_SCOPE, googleToken, GRAPH,
   msNextUrl, msToken, SeatParseError, seatEmailOf,
@@ -22,7 +23,7 @@ export const SYNC_TITLE_MAX = 40
 /** 이름 최대 길이 — 공급자 이름이 이보다 길면 자른다 */
 const NAME_MAX = 100
 /** 수집 실패가 이 날수를 넘으면 외부 연동 줄을 주황으로(41 과 같다) */
-export const PEOPLE_FAIL_WARN_DAYS = 2
+export const PEOPLE_FAIL_WARN_DAYS = INTEGRATION_FAIL_WARN_DAYS
 
 /** 공급자에서 읽은 사용자 한 명 */
 export type ProviderUser = {

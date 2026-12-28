@@ -1,6 +1,8 @@
 // 버전 비교 · 공개 버전 목록 판정(03-decisions 13-315 · 리뷰 R-267, 05-operations "버전 내기와 업데이트 확인").
 // 외부 라이브러리 없이 — 받은 JSON 을 믿지 않고 꼴만 보고 거른다.
 
+import { INTEGRATION_FAIL_WARN_DAYS } from './integration'
+
 /** 정식 버전 `주.부.수`(앞 `v` 없음). 의견함 묶음 `고침 vX.Y.Z` 와 같은 꼴 */
 const VERSION = /^\d{1,4}\.\d{1,4}\.\d{1,4}$/
 
@@ -22,7 +24,7 @@ export const RELEASES_MAX = 30
 /** 보안 수정 버전을 이 날수 넘게 적용하지 않으면 오늘 할 일 원(13-315 ③) */
 export const SECURITY_GRACE_DAYS = 7
 /** 확인 실패가 이 날수를 넘으면 주황(외부 연동 줄과 같다) */
-export const RELEASE_FAIL_WARN_DAYS = 2
+export const RELEASE_FAIL_WARN_DAYS = INTEGRATION_FAIL_WARN_DAYS
 
 export type ReleaseItem = { version: string; publishedAt: string; security: boolean }
 
