@@ -7,7 +7,7 @@ import { COMMON_PASSWORD_COUNT } from '@/core/domain/access/common-passwords'
  * 로그인 · 비밀번호 규칙 절 — R-222(03-decisions 13-272). **정본은 docs/design/07-permissions.md "로그인 · 비밀번호 규칙" 표다.**
  *
  * 그 절은 규칙을 한눈에 보는 자리라 값을 원래 정한 곳에서 가리키기만 한다. 문서가 코드와 어긋나지 않게 두 가지를 본다.
- * 1. "지키는 곳" · "테스트" 열에 적힌 파일이 모두 저장소에 있다 — 파일을 옮기거나 지우면 표도 고쳐야 한다
+ * 1. "구현 위치" · "테스트" 열에 적힌 파일이 모두 저장소에 있다 — 파일을 옮기거나 지우면 표도 고쳐야 한다
  * 2. 최소 길이 줄의 첫 숫자 = `core/domain/access/password.ts` 의 기본값 `PASSWORD_MIN_DEFAULT`, 설정 범위 "a ~ b자" = 하한 · 상한(13-338, R-285)
  * 3. 06-tech-choices "흔한 · 유출된 비밀번호 목록" 의 건수 = 목록 파일의 건수(R-259, 13-305 — 심사 때 내보이는 숫자)
  */
@@ -52,7 +52,7 @@ describe('07-permissions "로그인 · 비밀번호 규칙" 표가 코드와 맞
     ])
   })
 
-  it('"지키는 곳" · "테스트" 열의 파일이 모두 저장소에 있다', () => {
+  it('"구현 위치" · "테스트" 열의 파일이 모두 저장소에 있다', () => {
     const all = rows().flatMap((r) => [...r.keepers, ...r.tests])
     expect(all.length).toBeGreaterThan(10)
     const missing = all.filter((f) => !existsSync(f))

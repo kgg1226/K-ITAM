@@ -10,6 +10,7 @@ import { join, relative } from 'node:path'
  * - 지적 R-n 은 `review/01-structure.md` 와 `records/R-<범위>.md` 를 합쳐 1번부터 빠짐없이 한 번씩 있고, 기록에는 닫힌 지적만 있다.
  *   결정 13-n 은 `review/03-decisions.md` 와 `records/13-<범위>.md` 를 합쳐 빠짐없이 있다. 옮기다 잃거나 두 번 적으면 여기서 걸린다.
  * - 가장 큰 번호는 `review` 에 남는다 — 다음 번호를 여기서 이어 붙인다.
+ * - 작업 전에 읽는 문서는 기술 용어로 쓴다(13-384, 00-protocol "문서의 문체"). 바꿔 쓸 용어가 하나로 정해지는 말만 본다.
  *
  * **판정하지 못한 입력은 위반이다**(07-pitfalls 56) — 문서를 적게 찾으면 실패한다.
  */
@@ -55,6 +56,54 @@ function tooDeep(path: string): boolean {
 
 /** 작업 전에 읽는 문서인가 */
 const readBeforeWork = (path: string) => !/^docs\/(?:records|survey|releases|design\/mockup)\//.test(path)
+
+/**
+ * 문서에 쓰지 않는 말 → 쓸 용어(13-384). "막다" · "돌리다" 처럼 문장에 따라 용어가 달라지는 말은 넣지 않는다 —
+ * 가드가 틀린 용어를 권하게 된다. 그런 말은 리뷰가 00-protocol "문서의 문체" 표로 본다.
+ */
+const PLAIN_WORDS: [RegExp, string][] = [
+  [/꼬리표/, '태그'],
+  [/단추/, '버튼'],
+  [/까닭/, '이유'],
+  [/갈고리/, '훅'],
+  [/꺾은선/, '선 그래프'],
+  [/창구/, '인터페이스'],
+  [/바깥/, '외부'],
+  [/말없이/, '오류 없이'],
+  [/원복/, '롤백 · 복원'],
+  [/내려받/, '다운로드'],
+  [/고른다|골라/, '선택'],
+  [/지운다/, '삭제'],
+  [/거른다/, '필터링'],
+  [/(?<![가-힣])부른다/, '호출'],
+  [/어긋난|어긋나/, '불일치'],
+]
+
+/** 용어집은 쓰지 않는 말을 적는 문서이고, 목록 넷은 기존 문장을 그대로 두기로 했다(13-384 ④) */
+const WORDS_EXEMPT = [
+  'docs/rulebook/06-glossary.md',
+  'docs/review/01-structure.md',
+  'docs/review/03-decisions.md',
+  'docs/review/05-questions.md',
+  'docs/review/planning-backlog.md',
+]
+
+/** 문서에 쓰지 않는 말이 있는 줄. 제목 · 코드 · 인용("…") · 대괄호([저장] 같은 화면 글)는 원문을 두므로 보지 않는다 */
+function plainWords(text: string): string[] {
+  let fenced = false
+  return text.split('\n').flatMap((line, i) => {
+    if (line.trimStart().startsWith('```')) {
+      fenced = !fenced
+      return []
+    }
+    if (fenced || line.startsWith('#')) return []
+    const prose = line.replace(/``[^`]*``|`[^`]*`/g, '').replace(/"[^"]*"/g, '').replace(/\[[^\]]*\]/g, '')
+    return PLAIN_WORDS.flatMap(([re, term]) => {
+      const m = re.exec(prose)
+      return m ? [`${i + 1}행 ${m[0]} → ${term}`] : []
+    })
+  })
+}
 
 /** 코드 블록 밖의 지적 제목 — [번호, 본문] */
 function findings(text: string): { id: string; body: string }[] {
@@ -116,6 +165,22 @@ describe('문서 구성 — 폴더 단계와 길이(13-382)', () => {
   })
 })
 
+describe('문서의 문체 — 작업 전에 읽는 문서는 기술 용어로 쓴다(13-384)', () => {
+  const targets = ['CLAUDE.md', 'README.md', ...docs.filter(readBeforeWork)].filter((p) => !WORDS_EXEMPT.includes(p))
+
+  it('판정 — 본문의 말은 잡고 제목 · 코드 · 인용 · 화면 글은 지나간다', () => {
+    expect(plainWords('값을 지운다.\n열을 고른다')).toEqual(['1행 지운다 → 삭제', '2행 고른다 → 선택'])
+    expect(plainWords('# 지운다\n"지운다" · `지운다` · [지운다]\n```\n지운다\n```')).toEqual([])
+    expect(targets.length).toBeGreaterThan(25)
+    expect(WORDS_EXEMPT.filter((p) => !docs.includes(p)), '없는 문서').toEqual([])
+  })
+
+  it('바꿔 쓸 용어가 정해진 말이 남아 있지 않다', () => {
+    const found = targets.flatMap((p) => plainWords(read(p)).map((w) => `${p} ${w}`))
+    expect(found, '00-protocol "문서의 문체" 표의 용어로 바꾼다').toEqual([])
+  })
+})
+
 describe('문서 구성 — 번호가 빠지거나 겹치지 않는다(13-382)', () => {
   const OPEN = 'docs/review/01-structure.md'
   const RECENT = 'docs/review/03-decisions.md'
@@ -145,7 +210,7 @@ describe('문서 구성 — 번호가 빠지거나 겹치지 않는다(13-382)',
     const all = [RECENT, ...numbered('13')].flatMap((p) => decisions(read(p)))
     expect(all.filter((n, i) => all.indexOf(n) !== i), '두 번 적힌 결정').toEqual([])
     const max = Math.max(...all)
-    expect(max).toBeGreaterThanOrEqual(382)
+    expect(max).toBeGreaterThanOrEqual(384)
     const missing = Array.from({ length: max }, (_, i) => i + 1).filter((n) => !all.includes(n))
     expect(missing, '빠진 결정').toEqual(UNUSED_DECISIONS)
     expect(decisions(read(RECENT)), '가장 큰 번호는 03-decisions 에 남긴다').toContain(max)
