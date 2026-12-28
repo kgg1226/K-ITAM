@@ -224,7 +224,7 @@ sudo -u pgrun /opt/pg18/bin/pg_ctl -D /var/lib/pgledger stop
 | 확인 | 이렇게 보인다 |
 |---|---|
 | `docker build` (운영 이미지) | 빌드 단계 끝의 검사 둘을 지난다 — 의존 관계가 없는 패키지 0건, `@next/swc-linux-*-musl` 있음. 하나라도 불일치하면 **빌드가 멈춘다**(review R-15) |
-| 지은 이미지를 네트워크를 차단하고 실행(`docker run --network none … npx next start`) | `Downloading swc` 없이 표시된다. 운영은 아웃바운드가 열려 있어 바이너리가 누락되어도 경고 없이 다운로드해 기동한다 — 네트워크를 차단해야 드러난다(07-pitfalls 65) |
+| 지은 이미지를 네트워크를 차단하고 실행(`docker run --network none … npx next start`) | `Downloading swc` 없이 기동한다. 운영은 아웃바운드가 열려 있어 바이너리가 누락되어도 경고 없이 다운로드해 기동한다 — 네트워크를 차단해야 드러난다(07-pitfalls 65) |
 | `bash deploy.sh ledger-app:local` (첫 배포) | 마이그레이션 → blue healthy → nginx 전환 → nginx 를 거친 확인 3번 → "배포 끝 — 요청을 받는 벌: blue" |
 | 첫 배포 뒤 DB 역할(13-268) | `.env` 의 `DB_APP_*` · `DB_BACKUP_*` 가 채워지고, 앱 컨테이너는 앱 역할로 접속한다. 두 역할 모두 superuser 가 아니고, 앱 역할은 기록 표(`asset_event` 등)를 수정할 수 없다 |
 | 위조 `X-Real-IP` 를 변경해 가며 틀린 비밀번호 두 번(1초 넘게 실행) | 두 번째가 **429** — Better Auth 가 같은 IP 로 집계했다. 로그인 이력의 IP 는 nginx 가 본 주소 |
