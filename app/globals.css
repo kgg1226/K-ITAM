@@ -1323,9 +1323,11 @@ a.soon-card__kind--link:hover { text-decoration: underline; }
 .fin-line__tone--2 .fin__area { fill: color-mix(in srgb, var(--c2) 10%, transparent); }
 /* 달별 쌓인 막대(13-211, 리뷰 R-117) — 막대는 그림, 칸마다 이름 · 금액은 막대 아래 글. 좁은 폭에서는 .fin__chart 안에서 가로로 민다 */
 .fin-stack__legend { justify-content: flex-end; margin: 12px 0 4px; }
-.fin-stack__cols { display: grid; gap: 0 6px; list-style: none; margin: 0; padding: 0; }
+.fin-stack__cols { display: grid; gap: 0 6px; list-style: none; margin: 0; padding: 0 4px; }
 .fin-stack__col { display: flex; flex-direction: column; align-items: stretch; gap: 3px; min-width: 0; text-align: center; }
-.fin-stack__total { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--tx2); white-space: nowrap; }
+/* 합계 글자는 칸 폭을 넓히지 않고 칸 가운데에서 양옆 칸 사이 간격까지 쓴다(13-381 ② · ③, 리뷰 R-313). 블록은 넘치는 줄을 오른쪽으로만 밀어
+   이번 달(맨 끝) 칸이 차트를 넘겼다 — flex 가운데 정렬은 넘쳐도 양쪽으로 똑같이 나눈다. 칸 묶음 좌우 4px 는 맨 앞 · 맨 끝 글자가 넘칠 자리 */
+.fin-stack__total { display: flex; justify-content: center; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--tx2); white-space: nowrap; }
 .fin-stack__col--now { scroll-initial-target: nearest; } /* 좁아 가로로 밀 때 이번 달 칸에서 시작(R-141) — 지원하지 않으면 StackScrollNow */
 .fin-stack__col--now .fin-stack__total { font-weight: 700; color: var(--tx); }
 .fin-stack__area { display: flex; align-items: flex-end; justify-content: center; block-size: 140px; border-bottom: 1px solid var(--bd); }
