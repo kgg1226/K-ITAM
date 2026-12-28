@@ -1,6 +1,6 @@
 # 화면은 단계 4-D 에서 만든다
 
-`docs/implementation/step-4.md` 의 순서대로 표와 service 를 먼저 만들었다.
+`docs/records/step-4.md` 의 순서대로 표와 service 를 먼저 만들었다.
 이 모듈이 소유할 화면은 둘이다.
 
 | 화면 | 경로 |

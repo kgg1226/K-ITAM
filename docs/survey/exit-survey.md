@@ -5,7 +5,7 @@
 > v0.3 · 2026-12-22 · 7절 — 디자인 합의. 반출은 기획 판단 13-299 · 지적 R-253 으로 열고, 파기 범위는 결정 보드로 묻기로 나눔.
 > v0.2 · 2026-12-21 · 6절 — 스키마 모델 69개를 다섯 묶음으로 나눠 즉시 내보내기가 덮는 원장을 확정(사람이 넣은 원장 38개 중 8개), 경보 · 메신저 문구 대조로 3절 3 의 [불확실] 을 닫음.
 > v0.1 · 2026-12-21 · 기획 후보 P-86 의 첫 걸음(`planning-backlog.md`). 코드 · 화면은 변경하지 않는다.
-> 출처: main `dd6f47f8` 의 `docs/design/03-flows.md` 15 "즉시 내보내기" · 16 "첨부" · 18 "퇴사자 파기", `docs/design/05-operations.md` "볼륨" · "보관 기간" 표, `docs/design/08-cloud.md` "S3 — 백업 버킷의 수명 규칙", `docs/review/pii-inventory-survey.md` 2절.
+> 출처: main `dd6f47f8` 의 `docs/design/03-flows.md` 15 "즉시 내보내기" · 16 "첨부" · 18 "퇴사자 파기", `docs/design/05-operations.md` "볼륨" · "보관 기간" 표, `docs/design/08-cloud.md` "S3 — 백업 버킷의 수명 규칙", `docs/survey/pii-inventory-survey.md` 2절.
 
 ## 1. 왜 보나
 

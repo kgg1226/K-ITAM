@@ -10,7 +10,7 @@ import { join, relative } from 'node:path'
  * - `admin@asset-ledger.local` — 시드의 기본 계정 이메일. 설치본마다 이 이메일로 기본 계정을 찾는다(바꾸면 계정이 하나 더 생긴다).
  * - `asset-ledger-verify.vercel.app` — 예전 시연 주소. 새 주소로 넘기려고 붙여 둔다(`vercel.json`, 05-operations).
  *
- * 보지 않는 곳 — 리뷰 기록(`docs/review/` — 지난 결정이 옛 이름을 인용한다), 닫힌 단계 안내서(`docs/implementation/step-*.md`),
+ * 보지 않는 곳 — 리뷰 기록 · 지난 기록 · 조사 문서(`docs/review/` · `docs/records/` · `docs/survey/` — 지난 결정이 옛 이름을 인용한다), 단계 안내서(`docs/implementation/step-*.md`),
  * 화면 시안(`docs/design/mockup/`), 용어집(물러난 말을 적는 곳), 이 가드 자신.
  * **판정하지 못한 입력은 위반이다**(07-pitfalls 56) — 보는 파일이 적으면 빨갛다.
  */
@@ -21,7 +21,7 @@ const KEPT = ['admin@asset-ledger.local', 'asset-ledger-verify.vercel.app']
 const SKIP_DIRS = new Set(['node_modules', '.next', '.git', 'test-results', 'playwright-report', 'coverage'])
 const EXT = /\.(?:ts|tsx|js|mjs|cjs|json|md|sh|ya?ml|sql|prisma|conf|example)$|^(?:Dockerfile|\.gitignore|\.dockerignore)$/
 const SKIP = [
-  /^docs\/review\//,
+  /^docs\/(?:review|records|survey)\//,
   /^docs\/implementation\/step-[^/]+\.md$/,
   /^docs\/design\/mockup\//,
   /^docs\/rulebook\/06-glossary\.md$/,
