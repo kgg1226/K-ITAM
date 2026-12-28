@@ -116,8 +116,6 @@ jobs:
           node-version: 26
           cache: npm
       - run: npm ci
-      - run: npx prisma generate
-      - run: npx playwright install --with-deps chromium
       - name: .env — 계정 값은 이 작업에서만 쓰는 난수
         run: |
           seed="$(openssl rand -hex 12)Aa1!"
@@ -130,6 +128,9 @@ jobs:
             echo "E2E_NEW_PASSWORD=$(openssl rand -hex 12)Bb2!"
             echo "FEEDBACK_REPO=example-owner/example-repo"
           } > .env
+      # prisma generate 도 DATABASE_URL 을 읽는다 — .env 를 만든 뒤에 둔다
+      - run: npx prisma generate
+      - run: npx playwright install --with-deps chromium
       - name: 빈 DB · 시드
         run: npx prisma migrate deploy && npm run db:seed
       - run: npm run build
