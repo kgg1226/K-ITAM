@@ -11,10 +11,10 @@ ISMS-P 인증에 대응하는 IT 자산 관리 시스템(ITAM)이다. 제품 이
 | 단계 9(배포)를 진행함 | `docs/implementation/step-9.md` → `step-9-ec2.md` · `step-9-first-day.md` |
 | 모듈을 새로 만들거나 파일을 옮김 | `docs/rulebook/01-structure.md` |
 | 스키마·마이그레이션을 건드림 | `docs/design/02-data-model.md` + `docs/rulebook/02-data.md` |
-| 기능이 어떻게 동작해야 하는지 모름 | `docs/design/03-flows.md` |
+| 기능이 어떻게 동작해야 하는지 모름 | `docs/design/03-flows.md` 의 표 → `docs/flows/<모듈>.md` |
 | 누가 무엇을 할 수 있는지 | `docs/design/07-permissions.md` |
 | service·api 를 씀 | `docs/design/04-architecture.md` + `docs/rulebook/03-service.md` |
-| 화면을 만듦 (색 · 테마 · 폰트 포함) | `docs/screens.md` + `docs/design-system.md` + `docs/rulebook/04-ui.md`(메뉴는 `04-ui-menu.md`) → 그다음 Modern Web Guidance 로 찾아 본다(06-tech-choices 개발 도구) |
+| 화면을 만듦 (색 · 테마 · 폰트 포함) | `docs/screens.md` + `docs/screens/<모듈>.md` + `docs/design-system.md` + `docs/rulebook/04-ui.md`(메뉴는 `04-ui-menu.md`) → 그다음 Modern Web Guidance 로 찾아 본다(06-tech-choices 개발 도구) |
 | 로그인 · 권한 · IP · 첨부 · 내보내기 · 세션을 건드림 | security-audit 안내 모드(06-tech-choices 개발 도구) |
 | 테스트를 씀 | `docs/rulebook/05-test.md` |
 | 실행해서 확인함 | `docs/implementation/verify.md` (모듈 화면은 `verify-screens.md` · 브라우저 자동 테스트는 `verify-e2e.md`) |
@@ -28,7 +28,7 @@ ISMS-P 인증에 대응하는 IT 자산 관리 시스템(ITAM)이다. 제품 이
 
 설계 문서가 안내서보다 우선한다. 두 문서가 다르면 코드를 변경하지 않고 질문 PR 을 제출한다(00-protocol "개발이 물을 때").
 
-**긴 문서는 여러 파일로 분리되어 있다.** 원래 문서의 "문서 구성" 표에서 필요한 파일만 선택해 읽는다. `05-operations "배포"` · `07-pitfalls 46` 같은 참조도 이 표에서 파일을 찾는다.
+**긴 문서는 여러 파일로 분리되어 있다.** 원래 문서의 "문서 구성" 표에서 필요한 파일만 선택해 읽는다. 업무 흐름은 `docs/flows/`, 화면은 `docs/screens/` 에 모듈 이름으로 있고 core 의 기능은 `core-` 로 시작한다. `03-flows 21` · `05-operations "배포"` · `07-pitfalls 46` 같은 참조도 이 표에서 파일을 찾는다.
 
 해당 문서를 확인하지 않고 작성한 코드는 대부분 규칙을 위반한다. 분량이 짧으므로 작업 전에 먼저 읽는다.
 

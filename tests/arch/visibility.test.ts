@@ -2,13 +2,12 @@
 // (`modules/<이름>/visibility.ts`)이 그 표와 같은지 본다 — 열쇠 · 묶음 · 항목 · 기본값 · 가진 모듈.
 // 표만 고치거나 선언만 고치면 여기서 빨개진다. 비용 정보가 기본 공개로 바뀌는 일도 여기서 잡힌다(03-decisions 7-6).
 import { describe, expect, it } from 'vitest'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import type { FieldSpec } from '@/core/domain/auth/visibility'
 import { slots } from '@/modules'
 import { fields as lifecycleFields } from '@/modules/lifecycle/visibility'
 import { fields as accountFields } from '@/modules/account/visibility'
 import { accountHolderRef, assetHolderRef } from '@/modules/directory/visibility'
+import { readDoc } from './doc-text'
 
 type Row = { key: string; group: string; general: boolean; manager: boolean; area: string; module: string }
 
@@ -47,7 +46,7 @@ const declared = (): Row[] =>
 const byKey = (rows: Row[]) => [...rows].sort((a, b) => a.key.localeCompare(b.key))
 
 describe('정보 공개 범위 — 모듈 선언이 07-permissions 기본값 표와 같다', () => {
-  const md = readFileSync(join(process.cwd(), 'docs/design/07-permissions.md'), 'utf8')
+  const md = readDoc('docs/design/07-permissions.md')
 
   it('표 17줄과 선언 17줄이 열쇠 · 묶음 · 기본값 · 항목 · 가진 모듈까지 같다', () => {
     const table = tableRows(md)

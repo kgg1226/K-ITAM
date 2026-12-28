@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import {
   AUTH_DEFAULT_LIMIT, BURST_LIMIT, BURST_WINDOW_MS, CHANGE_PASSWORD_LIMIT, COMPANY_SIGN_IN_LIMIT, SIGN_IN_LIMIT, type Limit,
 } from '@/core/domain/access/limits'
+import { readDoc } from './doc-text'
 
 /**
  * 로그인 속도 값 — R-9. **정본은 docs/design/03-flows.md 1절 "로그인 속도" 의 표다.**
@@ -26,7 +27,7 @@ type Row = { key: string; windowSec: number; max: number }
 
 /** 03-flows 1절 "로그인 속도" 표. 첫 칸이 자리, 둘째 칸이 창(N초), 셋째 칸이 횟수. */
 function declared(): Map<string, Row> {
-  const md = read('docs/design/03-flows.md')
+  const md = readDoc('docs/design/03-flows.md')
   const section = /### 로그인 속도[^\n]*\n([\s\S]*?)\n(?:#{2,3} |\*\*|출처 IP)/.exec(md)
   if (!section) throw new Error('03-flows.md 에서 "로그인 속도" 절을 찾지 못했다')
   const out = new Map<string, Row>()

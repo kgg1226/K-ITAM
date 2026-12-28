@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { ATTR_TEMPLATES } from '@/modules/classification/templates'
 import { ATTR_TYPES, isValidKey, reservedAttrError } from '@/modules/classification/rules'
+import { readDoc } from './doc-text'
 
 /**
  * 기본 속성 템플릿(03-flows 23, 단계 U-11)은 **코드의 상수**다. 표가 없으니 DB 제약도 없다 — 키 규칙 · 형식 · 예약 키 ·
@@ -13,7 +12,7 @@ type DocAttr = { key: string; label: string; type: string; required: boolean; op
 
 /** 03-flows "## 23" 의 "템플릿 | 속성" 표. 한 칸은 `` `key` 라벨 · type(선택지)(필수) `` 를 ` / ` 로 잇는다. */
 function docTemplates(): { name: string; attrs: DocAttr[] }[] {
-  const md = readFileSync(join(process.cwd(), 'docs/design/03-flows.md'), 'utf8')
+  const md = readDoc('docs/design/03-flows.md')
   const section = /\n## 23 [^\n]*\n([\s\S]*?)(?:\n## |$)/.exec(md)
   if (!section) throw new Error('03-flows.md 에서 "## 23" 절을 찾지 못했다')
   const lines = section[1]!.split('\n')

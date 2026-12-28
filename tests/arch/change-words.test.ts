@@ -63,7 +63,7 @@ function worksTable(heading: string, header: string[]): { works: Record<string, 
 
 /** 03-flows 6 "`change_log.type` 은 …" 표의 값 칸에 적힌 이벤트들 — 이벤트 이름은 밑줄이 든 대문자다(같은 칸의 `permission_change`(`MANAGER`) 같은 꼬리는 뺀다) */
 function flowsTypes(): string[] {
-  const text = readFileSync(join(ROOT, FLOWS), 'utf8')
+  const text = readDoc(FLOWS)
   const at = text.indexOf('`change_log.type` 은 자산 밖의 변경에 쓴다')
   if (at < 0) throw new Error('03-flows 의 change_log.type 목록을 찾지 못했다')
   const lines = text.slice(at).split('\n')
@@ -239,7 +239,7 @@ describe('변경 이력의 작업명 · 대상 종류의 말 — 06-glossary 가
     expect(classificationKo.attrTplType).toEqual(of('attr_def.type'))
     // 자산 이력의 출처 — 02-data-model 의 값(ui / csv / api / system)
     expect(lifecycleKo.eventSource).toEqual(of('asset_event.source'))
-    expect(readFileSync(join(ROOT, 'docs/design/02-data-model.md'), 'utf8')).toContain('| source | string | ui / csv / api / system |')
+    expect(readDoc('docs/design/02-data-model.md')).toContain('| source | string | ui / csv / api / system |')
     // 열거값의 축과 겹치지 않는다
     expect(Object.keys(CHANGE_TEXT_VALUE_WORDS).filter((id) => Object.hasOwn(CHANGE_ENUM_AXES, id))).toEqual([])
   })
