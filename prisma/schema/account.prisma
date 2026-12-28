@@ -1,5 +1,5 @@
 /// 소프트웨어 · 라이선스 플랜 · 계정 · 공용계정 접근자.
-/// docs/design/02-data-model.md 의 페이즈 1, docs/implementation/step-4.md 의 4-A.
+/// docs/design/02-data-model.md 의 페이즈 1, docs/records/step-4.md 의 4-A.
 /// 계약을 가리키는 칸을 두지 않는다 — 소프트웨어 ↔ 계약은 contract_target 하나로만 잇는다.
 model Software {
   id               String       @id @default(uuid()) @db.Uuid

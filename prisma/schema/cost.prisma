@@ -1,5 +1,5 @@
 /// 계약 · 계약 대상 · 실제 결제 · 관리용 월 환산.
-/// docs/design/02-data-model.md 의 페이즈 1, docs/implementation/step-4.md 의 4-A.
+/// docs/design/02-data-model.md 의 페이즈 1, docs/records/step-4.md 의 4-A.
 model Contract {
   id           String        @id @default(uuid()) @db.Uuid
   name         String

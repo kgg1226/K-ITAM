@@ -6,7 +6,7 @@ import type { Area, Level, Role } from '@/core/domain/auth/ctx'
 // 공유할 자리가 없던 동안 같은 열쇠 32개를 모듈이 각자 적었고 그중 13개는 한국어가
 // 달랐다(리뷰 01 R-5). `tests/arch/shared.test.ts` 가 막는다.
 //
-// 값은 docs/review/02-terms.md 의 확정분을 따른다. 미결(M-1~M-5)은 지금 값을 둔다.
+// 값은 docs/records/02-terms.md 의 확정분을 따른다. 미결(M-1~M-5)은 지금 값을 둔다.
 // 이 파일은 순수 값만 둔다. 모듈도 외부 라이브러리도 import 하지 않는다.
 
 /** 보안 사고 종류의 화면 말(06-glossary `IncidentKind`) */

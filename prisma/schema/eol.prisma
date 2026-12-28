@@ -1,5 +1,5 @@
 /// OS 지원 종료일 · 하드웨어 상위 OS 지원 · 교체 판정 확인.
-/// docs/design/02-data-model.md 의 페이즈 1, docs/implementation/step-5.md 의 5-A.
+/// docs/design/02-data-model.md 의 페이즈 1, docs/records/step-5.md 의 5-A.
 
 /// endoflife.date **v1** API 에서 월 1회 수집한다.
 /// 구 API(`/api/{product}.json`)는 `eol` 이 날짜와 boolean 으로 섞여 와 쓰지 않는다 —

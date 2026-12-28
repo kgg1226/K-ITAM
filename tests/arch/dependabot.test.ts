@@ -125,7 +125,7 @@ describe('문서 — 05-operations · 증적 대응표', () => {
   })
 
   it('증적 대응표 2.10.8 에 K-ITAM 라이브러리 · 이미지 줄이 있다', () => {
-    const map = read('docs/review/isms-evidence-map.md')
+    const map = read('docs/implementation/isms-evidence-map.md')
     expect(map).toMatch(/^\| 2\.10\.8 패치관리 — K-ITAM 라이브러리 · 이미지 \|.*dependabot\.yml/m)
   })
 })

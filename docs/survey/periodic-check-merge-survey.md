@@ -2,7 +2,7 @@
 
 > v0.3 · 2026-12-28 · 10절 건수 저장값 모양 대조(7절 [확인 필요] 닫음).
 > v0.2 · 2026-12-28 · 9절 디자인 의견(같은 날 회신) · 7절 정의 묶음 칸 목록 · 8절 자동 완료 규칙 초안(화면이 바뀌지 않는 부분만).
-> v0.1 · 2026-12-28 · 기획 후보 P-105 의 첫 걸음(`planning-backlog.md`). 03-decisions 13-372 ② 통합 묶음 순서의 3번. 묶음 2(P-104 외부 연동)가 결정 보드 Q98 답을 기다리는 동안 조사만 먼저 하라는 운영자 답(2026-12-28 결정 카드 "조사만 먼저 시작")을 따른다. 코드 · 화면 · 설계 문서는 바꾸지 않는다. 근거 자료: 코드 `core/domain/periodic-check.ts` · `core/slots.ts` · `core/app/record/periodic-check.ts` · `app/[locale]/settings/checks/page.tsx` · `core/ui/check-dialog.tsx`, 문서 `docs/screens.md` 정기 점검 절 · `docs/design/03-flows.md` 26 · `docs/review/periodic-load-survey.md`(P-74).
+> v0.1 · 2026-12-28 · 기획 후보 P-105 의 첫 걸음(`planning-backlog.md`). 03-decisions 13-372 ② 통합 묶음 순서의 3번. 묶음 2(P-104 외부 연동)가 결정 보드 Q98 답을 기다리는 동안 조사만 먼저 하라는 운영자 답(2026-12-28 결정 카드 "조사만 먼저 시작")을 따른다. 코드 · 화면 · 설계 문서는 바꾸지 않는다. 근거 자료: 코드 `core/domain/periodic-check.ts` · `core/slots.ts` · `core/app/record/periodic-check.ts` · `app/[locale]/settings/checks/page.tsx` · `core/ui/check-dialog.tsx`, 문서 `docs/screens.md` 정기 점검 절 · `docs/design/03-flows.md` 26 · `docs/survey/periodic-load-survey.md`(P-74).
 
 ## 1. 범위
 
@@ -147,4 +147,4 @@
 ## 출처
 
 - 코드(main c6ca1826): `core/domain/periodic-check.ts` · `core/slots.ts` 131 ~ 266행 · `core/app/record/periodic-check.ts` `countsOf` · `completeCheckByImportIn` · `app/[locale]/settings/checks/page.tsx` · `modules/inventory-audit/service.ts` `closeAuditRound` · `modules/asset-map/service.ts` `createNetworkMapVersion` · `modules/directory/service.ts` 1693행 · `core/domain/auth/policy.ts` `canCheckTaskRole`.
-- 문서: `docs/screens.md` 정기 점검 절 · `docs/design/03-flows.md` 26 · `docs/review/periodic-load-survey.md` v0.2.
+- 문서: `docs/screens.md` 정기 점검 절 · `docs/design/03-flows.md` 26 · `docs/survey/periodic-load-survey.md` v0.2.

@@ -3,11 +3,6 @@
 > **이 문서는 AWS 에 올릴 때의 예다(2026-11-26, 03-decisions ⑫).** 시스템은 Docker Compose 를 돌리는 어느 서버에서든 돈다(05-operations "서버 구성"). 다른 환경에 올릴 때는 `deploy/README.md` 의 "AWS 가 아닐 때" 를 따른다. 아래 리전 · OS 는 설치하는 사람이 고르는 값이고 설계가 정하지 않는다.
 
 > v1.5 · 2026-12-24 · 운영자 할 일 한 장에 클라우드 구성도 읽기 확인 줄을 더했다(R-294 — 번호 줄이 아니라 first-day 표는 그대로).
-> v1.4 · 2026-12-22 · 1-3 ~ 2-2 근거 칸에 `deploy/aws/` 초안 파일 이름을 적었다(R-281).
-> v1.3 · 2026-12-22 · 사람의 서버 접속을 세션 관리자로 옮겼다(13-307, R-260) — 1-1 · 1-4 · 2-1 · 3-1 · 3-4 · 4단계 · 6-1 · 6-11 을 수정. 번호 줄은 더하지 않았다.
-> v1.2 · 2026-12-22 · "운영자 할 일 한 장" 절을 더했다(13-333). IAM 정책 · 수명 규칙은 `deploy/aws/` 초안(R-281)을 붙여 넣는다.
-> v1.1 · 2026-11-12 · 리뷰 12 의 결정을 넣었다 — 스냅샷 정책을 만들지 않는다, 증적은 AWS 계약의 첨부에, 아웃바운드는 기본값 그대로, 오프라인 사본, 세우는 데 걸린 시간을 잰다.
-> v1.0 · 2026-11-11 · step-9 "EC2 에서만 볼 수 있는 것" 을 실제로 하는 순서. **사람이 AWS 계정에서 직접 할 일과 에이전트가 할 일을 가른다.**
 > 아직 아무것도 실행하지 않았다. 실제 계정 작업은 지시가 있을 때까지 하지 않는다.
 
 > 번호 줄을 더하거나 지우는 PR 은 `step-9-first-day.md`(첫날 필수 · 첫 주 안 · 나중 구분)의 표와 개수도 함께 수정한다(2026-12-21 기획 판단).
@@ -16,7 +11,7 @@
 
 ## 운영자 할 일 한 장 (2026-12-22, 03-decisions 13-333)
 
-운영자만 할 수 있는 일을 배포 날 전 · 배포 날 · 배포 뒤로 모았다. 자세한 근거는 `docs/review/operator-todo-survey.md`, 순서와 확인 방법은 아래 "순서" 표가 정본이다.
+운영자만 할 수 있는 일을 배포 날 전 · 배포 날 · 배포 뒤로 모았다. 자세한 근거는 `docs/survey/operator-todo-survey.md`, 순서와 확인 방법은 아래 "순서" 표가 정본이다.
 
 | 언제 | 할 일 | 어디 |
 |---|---|---|
@@ -55,7 +50,7 @@
 - **AWS CLI** — Actions 가 보내는 배포 명령이 서버에서 `aws ecr get-login-password` 를 부른다(`.github/workflows/ci.yml`)
 - SSM 에이전트
 - `bash` · `flock` · `curl` · `openssl` · `tar` · `sha256sum` — `deploy.sh` 와 `restore.sh` 가 쓴다
-- **chrony** — 서버 시계를 Amazon Time Sync Service(`169.254.169.123`)에 맞춘다(05-operations "시각과 날짜", R-211). Amazon Linux 2023 · 최신 Amazon Linux 2 는 기본 구성이라 확인만 한다. 그 밖의 OS(Ubuntu 등)는 chrony 설정 파일에 `server 169.254.169.123 prefer iburst minpoll 4 maxpoll 4` 한 줄을 넣고 `systemctl restart chronyd`(`docs/review/time-sync-survey.md` 2절)
+- **chrony** — 서버 시계를 Amazon Time Sync Service(`169.254.169.123`)에 맞춘다(05-operations "시각과 날짜", R-211). Amazon Linux 2023 · 최신 Amazon Linux 2 는 기본 구성이라 확인만 한다. 그 밖의 OS(Ubuntu 등)는 chrony 설정 파일에 `server 169.254.169.123 prefer iburst minpoll 4 maxpoll 4` 한 줄을 넣고 `systemctl restart chronyd`(`docs/survey/time-sync-survey.md` 2절)
 
 ## 순서
 

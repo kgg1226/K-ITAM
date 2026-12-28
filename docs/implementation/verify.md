@@ -637,7 +637,7 @@ bash .github/scripts/websec.sh http://localhost:3000 /tmp/websec-out
 | 높은 위험이 예외 목록 밖에 있을 때 | 규칙 번호 · 이름 · 주소 다섯 개까지 적고 **종료 코드 1** |
 | 서버를 띄우지 않고 돌림 | 도구가 접속하지 못해 "웹 점검 도구가 오류로 끝났습니다(종료 코드 3)" 로 **실패** — 통과로 넘어가지 않는다. 보고서가 비면 판정도 "점검한 사이트가 없습니다" 로 실패한다 |
 
-도구 이미지는 `ghcr.io` 와 Docker Hub(`zaproxy/zap-stable`)에 같은 digest 로 있다. 스크립트는 Docker Hub 이름을 쓴다. 결과 폴더(`report.html` · `report.json`)는 저장소에 넣지 않는다. 기록은 `docs/review/security-check/README.md`.
+도구 이미지는 `ghcr.io` 와 Docker Hub(`zaproxy/zap-stable`)에 같은 digest 로 있다. 스크립트는 Docker Hub 이름을 쓴다. 결과 폴더(`report.html` · `report.json`)는 저장소에 넣지 않는다. 기록은 `docs/implementation/security-check.md`.
 
 ### 웹 접근성 (13-298)
 
