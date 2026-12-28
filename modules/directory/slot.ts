@@ -1,6 +1,7 @@
 import { canManageDirectory, canReadDirectory, canReadJobGrade } from '@/core/domain/auth/policy'
 import type { Slot } from '@/core/slots'
 import { fields } from './visibility'
+import { ko } from './locales/ko'
 
 // 층 0 — 다른 모듈을 참조하지 않는다. CLAUDE.md 의 층 표를 따른다.
 export const slot: Slot = {
@@ -18,11 +19,16 @@ export const slot: Slot = {
     { label: '직무 및 보안 등급', href: '/settings/job-roles', order: 85, icon: 'job', can: canReadJobGrade },
   ],
   // 오늘 할 일(13-376 · 리뷰 R-308) — "외부 인력 종료 n명"(조치 필요, 03-flows 39 · R-254) · "임직원 변경 확인"(확인 필요, 13-376 ④) —
-  // 퇴사 처리를 할 사람에게만. 외부 연동 오류 줄의 교육 · 서약 · 임직원(13-376 ⑤)은 최고 관리자만(service 가 본다)
+  // 퇴사 처리를 할 사람에게만
   today: [
     { zone: 'action', order: 35, can: canManageDirectory, load: () => import('./pages/today-external') },
     { zone: 'check', order: 63, can: canManageDirectory, feature: 'people-sync', load: () => import('./pages/today-people-check') },
-    { zone: 'error', order: 62, load: () => import('./pages/today-sync-error') },
+  ],
+  // 외부 연동 상태 한 틀(13-383 ⑤ · 리뷰 R-314) — 교육 · 서약 · 임직원 자동 수집. 최고 관리자만(service 가 본다)
+  integrations: [
+    { key: 'training', order: 60, name: ko.todaySyncError.TRAINING, feature: 'training-sync', load: async () => async (ctx) => (await import('./service')).getTrainingIntegration(ctx, 'TRAINING') },
+    { key: 'pledge', order: 61, name: ko.todaySyncError.PLEDGE, feature: 'training-sync', load: async () => async (ctx) => (await import('./service')).getTrainingIntegration(ctx, 'PLEDGE') },
+    { key: 'people', order: 62, name: ko.todaySyncError.PEOPLE, feature: 'people-sync', load: async () => (await import('./service')).getPeopleIntegration },
   ],
   // 정기 점검 "교육 이수 확인" 완료 때 함께 남길 건수(04-architecture `checkCounts`, 03-flows 34 · 리뷰 R-238)
   // "주요 직무자 재검토" 완료 때 주요 직무자 · 1등급 직무 수(03-flows 26 · 13-301 · 리뷰 R-255)

@@ -18,6 +18,7 @@ import { common } from '@/core/locales/ko'
 import { demoOn } from '@/core/infra/demo'
 import { inboxUrl, messengerTarget, postMessenger, readSlackKinds, type MessengerSend } from './index'
 import { checkReceivers, writeReceivers, type CheckedReceivers } from './inbox'
+import { INTEGRATION_FAIL_WARN_DAYS, integrationWarn } from '@/core/domain/integration'
 
 /**
  * 메신저 연결 상태(03-flows 17 의 표). **알림 발송 기록만으로** 정한다 — 새 칸을 두지 않는다. 테스트 발송은 기록하지 않으므로
@@ -31,7 +32,7 @@ import { checkReceivers, writeReceivers, type CheckedReceivers } from './inbox'
 export type MessengerState = 'OFF' | 'NOT_SET' | 'NO_HISTORY' | 'CONNECTED' | 'FAILING'
 
 /** "발송 실패 · n일" 이 주황이 되는 날 수(13-278 외부 연동 줄과 같은 2일) */
-export const MESSENGER_FAIL_WARN_DAYS = 2
+export const MESSENGER_FAIL_WARN_DAYS = INTEGRATION_FAIL_WARN_DAYS
 
 /** 메신저 연결 상자. **웹훅 주소는 싣지 않는다** — 비밀이다(03-decisions E-7 · 13-147, 절대 규칙 2). 어디서 온 설정인지와 끝 네 자리만 */
 export type MessengerStatusDto = {
@@ -76,7 +77,7 @@ export async function getMessengerStatus(ctx: Ctx, now: Date = new Date()): Prom
   const state: MessengerState = !target.kind ? 'OFF' : !target.url ? 'NOT_SET' : firstFail ? 'FAILING' : lastAt ? 'CONNECTED' : 'NO_HISTORY'
   const failDays = state === 'FAILING' && firstFail ? daysBetween(kstToday(firstFail.createdAt), kstToday(now)) : 0
   return {
-    messenger, state, lastSentAt: lastAt ? kstStamp(lastAt) : null, failDays, warn: failDays > MESSENGER_FAIL_WARN_DAYS,
+    messenger, state, lastSentAt: lastAt ? kstStamp(lastAt) : null, failDays, warn: integrationWarn(failDays),
     source: target.source, tail: target.source === 'SETTING' ? webhookTail(target.url) : null,
   }
 }

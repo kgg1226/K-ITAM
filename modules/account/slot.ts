@@ -1,6 +1,7 @@
 import type { ManagedItem, Slot } from '@/core/slots'
 import { canManageAccount, canManageJobGrade, canReadJobGrade, canReadSoftware, canSeeField } from '@/core/domain/auth/policy'
 import { fields } from './visibility'
+import { ko } from './locales/ko'
 
 // 층 1 — 원장을 들고 있다. classification·directory(층 0)만 참조한다.
 // 소프트웨어 현황 화면은 좌석과 비용을 함께 보여주는 조합 화면이므로 cost(층 2)가 소유한다.
@@ -48,8 +49,10 @@ export const slot: Slot = {
     { zone: 'action', order: 58, can: canManageAccount, load: () => import('./pages/today-reclaim') },
     { zone: 'check', order: 60, can: canReadSoftware, feature: 'unlisted-apps', load: () => import('./pages/today-unlisted') },
     { zone: 'check', order: 61, can: canManageAccount, feature: 'seat-sync', load: () => import('./pages/today-seat') },
-    // 외부 연동 오류 줄의 "업무 도구"(13-376 ⑤) — 최고 관리자만(service 가 본다)
-    { zone: 'error', order: 61, feature: 'seat-sync', load: () => import('./pages/today-seat-error') },
+  ],
+  // 외부 연동 상태 한 틀(13-383 ⑤ · 리뷰 R-314) — 업무 도구 시트 수집. 최고 관리자만(service 가 본다)
+  integrations: [
+    { key: 'seat', order: 50, name: ko.todayItems.seatError, feature: 'seat-sync', load: async () => (await import('./service')).getSeatIntegration },
   ],
   panels: [
     // 직무 화면 안이라 화면과 같이 `job_grade` 조회가 있어야 그린다(03-decisions 13-171 ①)

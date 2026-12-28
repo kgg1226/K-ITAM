@@ -15,6 +15,8 @@ import { Invalid } from '@/core/domain/errors'
 import { isFeatureOn, type FeatureId } from '@/core/domain/features'
 import { CHECK_FEATURE, CHECK_TASKS } from '@/core/domain/periodic-check'
 import type { TodayItem, TodayZone } from '@/core/domain/today'
+import type { IntegrationStatus } from '@/core/domain/integration'
+import { cloudText, endpointText, releaseText, settingsText } from '@/core/locales/ko'
 
 export type NavItem = {
   label: string
@@ -108,6 +110,11 @@ export type Slot = {
    * (조치 필요 · 확인 필요)과 카드 맨 아래 외부 연동 오류 한 줄로 모아 그린다 — 모듈은 값만 돌려준다
    */
   today?: TodayEntry[]
+  /**
+   * 외부 연동 상태 읽기(03-decisions 13-383 ⑤ · 리뷰 R-314, 04-architecture `integrations`). 연결마다 읽기 함수 하나를 등록하고,
+   * 설정 화면과 대시보드 외부 연동 오류 표시가 같은 값(`IntegrationStatus`)을 읽는다. 모음 함수는 `integrationsOf`
+   */
+  integrations?: IntegrationEntry[]
   /** 설정 검색에 오를 항목. 권한이 없으면 `can` 이 걸러 목록에도 결과에도 없다 */
   settings?: SettingItem[]
   /** 이 모듈이 가진 정보의 공개 범위 선언(`modules/<이름>/visibility.ts`). 열쇠는 모듈끼리 겹치지 않는다 */
@@ -384,6 +391,23 @@ export type TodayEntry = {
   /** 이 항목이 속한 **기능** — 비우면 모듈의 `slot.feature`. 꺼진 기능의 항목은 모음 함수가 뺀다 */
   feature?: FeatureId
 }
+
+/** 외부 연동 상태 읽기 하나 — 연결 하나의 상태. 이 사람이 볼 수 없거나(최고 관리자만) 기능이 꺼졌으면 null */
+export type IntegrationProbe = (ctx: Ctx) => Promise<IntegrationStatus | null>
+
+/** 외부 연동 등록 하나(13-383 ⑤). `name` 은 대시보드 외부 연동 오류 표시의 짧은 이름(예: "PC 보안") */
+export type IntegrationEntry = {
+  key: string
+  order: number
+  name: string
+  /** **지연 로더** — `slot.ts` 가 service 를 정적으로 import 하지 않게 */
+  load: () => Promise<IntegrationProbe>
+  /** 이 연결이 속한 **기능** — 비우면 모듈의 `slot.feature`. 꺼진 기능의 연결은 모음 함수가 뺀다 */
+  feature?: FeatureId
+}
+
+/** 모음 함수가 돌려주는 줄 — 등록 순서 */
+export type IntegrationLine = { key: string; name: string; status: IntegrationStatus }
 
 export type SettingItem = {
   label: string
@@ -994,12 +1018,53 @@ export async function checkNotesFrom(
 const coreToday: TodayEntry[] = [
   { zone: 'action', order: 50, can: canSeePeriodicChecks, load: () => import('@/core/ui/today-checks') },
   { zone: 'check', order: 55, load: () => import('@/core/ui/today-endpoint') },
-  { zone: 'error', order: 55, load: () => import('@/core/ui/today-endpoint-error') },
   { zone: 'check', order: 56, can: canReadAsset, load: () => import('@/core/ui/today-domain') },
   { zone: 'check', order: 56.1, load: () => import('@/core/ui/today-cloud') },
-  { zone: 'error', order: 56.1, load: () => import('@/core/ui/today-cloud-error') },
   { zone: 'action', order: 57, load: () => import('@/core/ui/today-release') },
+  // 외부 연동 오류 표시 — 모듈 연결까지 한 틀(`integrationsOf`)에서 모은다(13-383 ④ ⑤ · 리뷰 R-314)
+  { zone: 'error', order: 90, load: () => import('@/core/ui/today-integration-error') },
 ]
+
+/**
+ * 모듈에 속하지 않는 외부 연동(13-383 ⑤) — PC 관리 프로그램 · 클라우드 · 메신저 · 업데이트 확인. 모두 최고 관리자만(읽기 함수가 본다)
+ */
+const coreIntegrations: IntegrationEntry[] = [
+  { key: 'endpoint', order: 10, name: endpointText.failTodayName, load: async () => (await import('@/core/app/integration')).endpointProbe },
+  { key: 'cloud', order: 20, name: cloudText.failTodayName, load: async () => (await import('@/core/app/integration')).cloudProbe },
+  { key: 'messenger', order: 80, name: settingsText.messengerFailTodayName, load: async () => (await import('@/core/app/integration')).messengerProbe },
+  { key: 'release', order: 90, name: releaseText.failTodayName, load: async () => (await import('@/core/app/integration')).releaseProbe },
+]
+
+/** `integrationsOf` 가 쓰는 등록 — 켠 기능으로 거르고 순서대로(이름 · 권한은 아직 모른다) */
+export function integrationEntriesOf(ctx: Ctx): IntegrationEntry[] {
+  return [...slots.flatMap((s) => stamped(s, s.integrations)), ...coreIntegrations]
+    .filter(featureOn(ctx))
+    .sort((a, b) => a.order - b.order)
+}
+
+/**
+ * 외부 연동 상태 모으기(13-383 ⑤ · 리뷰 R-314) — 켠 기능의 등록을 순서대로 읽는다. 볼 수 없는 연결(null)은 뺀다.
+ * 하나를 읽지 못하면 그 연결만 빼고 로그를 남긴다 — 나머지 연결의 실패는 그대로 보인다
+ */
+export async function integrationsOf(ctx: Ctx): Promise<IntegrationLine[]> {
+  return integrationLinesFrom(integrationEntriesOf(ctx), ctx)
+}
+
+/** `integrationsOf` 의 몸통 — 등록을 받아 테스트가 가짜 등록으로도 돌린다 */
+export async function integrationLinesFrom(
+  entries: readonly Pick<IntegrationEntry, 'key' | 'name' | 'load'>[], ctx: Ctx,
+): Promise<IntegrationLine[]> {
+  const got = await Promise.all(entries.map(async (e): Promise<IntegrationLine | null> => {
+    try {
+      const status = await (await e.load())(ctx)
+      return status ? { key: e.key, name: e.name, status } : null
+    } catch (err) {
+      log.warn({ integration: e.key, ...errFields(err) }, '외부 연동 상태를 읽지 못했다')
+      return null
+    }
+  }))
+  return got.filter((x): x is IntegrationLine => x !== null)
+}
 
 /** 오늘 할 일 등록 — 켠 기능 · 권한으로 거르고 순서대로. 그리기는 `core/ui/today-board.tsx` */
 export function todayOf(ctx: Ctx): TodayEntry[] {

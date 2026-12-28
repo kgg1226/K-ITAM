@@ -6,9 +6,10 @@ import type { Ctx } from '@/core/domain/auth/ctx'
 import { isSuperadmin } from '@/core/domain/auth/policy'
 import { daysBetween, kstToday } from '@/core/domain/day'
 import {
-  ENDPOINT_FAIL_WARN_DAYS, ENDPOINT_STALE_DAYS, UPGRADE_CHECKS, UPGRADE_ELIGIBILITIES, isNoncompliant, providerOf,
+  ENDPOINT_STALE_DAYS, UPGRADE_CHECKS, UPGRADE_ELIGIBILITIES, isNoncompliant, providerOf,
   type EndpointProvider, type UpgradeCheck, type UpgradeEligibility,
 } from '@/core/domain/endpoint/parse'
+import { integrationWarn } from '@/core/domain/integration'
 
 const provider = (): EndpointProvider | null => providerOf(process.env.ENDPOINT_PROVIDER)
 
@@ -87,7 +88,7 @@ export async function endpointIntegration(now = new Date()): Promise<EndpointInt
     orderBy: { startedAt: 'asc' }, select: { startedAt: true },
   })
   const days = daysBetween(kstToday(firstFail?.startedAt ?? last.startedAt), kstToday(now))
-  return { state: 'FAILING', provider: p, lastOkAt: lastOk?.startedAt.toISOString() ?? null, days, warn: days > ENDPOINT_FAIL_WARN_DAYS }
+  return { state: 'FAILING', provider: p, lastOkAt: lastOk?.startedAt.toISOString() ?? null, days, warn: integrationWarn(days) }
 }
 
 /** 자산 하나의 업그레이드 가능 여부 — 보안 지원 종료 판정이 본다(03-flows 7 "판정 순서", 13-366 · 리뷰 R-302) */

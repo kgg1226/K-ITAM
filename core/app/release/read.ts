@@ -3,10 +3,11 @@ import { prisma } from '@/core/infra/db'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { isSuperadmin } from '@/core/domain/auth/policy'
 import { daysBetween, kstToday } from '@/core/domain/day'
-import { RELEASE_FAIL_WARN_DAYS, judgeReleases, storedReleases } from '@/core/domain/release'
+import { judgeReleases, storedReleases } from '@/core/domain/release'
 import { APP_VERSION } from '@/core/infra/app-version'
 import { installOf } from '@/core/app/record/deploy-record'
 import { releaseRepo } from './index'
+import { integrationWarn } from '@/core/domain/integration'
 
 /** 관리자 설정 머리의 버전 줄과 "업데이트 확인" 줄 */
 export type ReleaseHeadDto = {
@@ -31,7 +32,7 @@ export async function releaseHead(now = new Date()): Promise<ReleaseHeadDto> {
   const newer = v.newer ? { version: v.newer.version, publishedAt: v.newer.publishedAt } : null
   if (row.failSince) {
     const days = daysBetween(kstToday(row.failSince), kstToday(now))
-    return { ...base, check: { state: 'FAILING', days, warn: days > RELEASE_FAIL_WARN_DAYS, lastOkAt: row.okAt?.toISOString() ?? null, newer } }
+    return { ...base, check: { state: 'FAILING', days, warn: integrationWarn(days), lastOkAt: row.okAt?.toISOString() ?? null, newer } }
   }
   return { ...base, check: { state: 'OK', latest: v.latest?.version ?? null, checkedAt: row.checkedAt.toISOString(), newer } }
 }
