@@ -5,7 +5,7 @@ import { overflowsX, planNamed, uniqueTag, watchErrors } from './helpers'
  * 리뷰 R-197 — 정기 점검 "계정 검토"(반기, 최고 관리자, ISMS-P 2.2.5 · 2.5.6).
  * 반기 구획의 "계정 검토" 줄 → 줄 끝 링크 "계정 →" 가 계정 화면을 "확인 필요 + 관리 전용" 두 필터가 켜진 채 연다 →
  * 완료 기록 → 완료 줄 아래 그때의 건수 한 줄 "계정 n · 관리 전용 n · 확인 필요 n"(13px 무채색, 확인 필요가 0 이 아니면 그 숫자만 주황).
- * 업무 · 기간 기록은 한 번뿐이라 완료 기록은 **빈 시험 DB 에서만**(`E2E_EMPTY_DB=1`), 링크 · 필터는 공용 DB 에서도 돈다.
+ * 업무 · 기간 기록은 한 번뿐이라 완료 기록은 **빈 테스트 DB 에서만**(`E2E_EMPTY_DB=1`), 링크 · 필터는 공용 DB 에서도 돈다.
  * 이름은 지어낸 값, 메일은 example.com. 캡처는 `SHOT_DIR` 이 있을 때만.
  */
 const empty = process.env.E2E_EMPTY_DB === '1'
@@ -68,7 +68,7 @@ test('계정 검토 — 반기 줄 · 계정 화면 두 필터 링크 · 완료 
     await page.reload()
   }
 
-  // ② 링크 — 계정 화면이 "확인 필요" · "관리 전용" 두 칩이 켜진 채 열리고, 이 시험의 두 계정이 보인다
+  // ② 링크 — 계정 화면이 "확인 필요" · "관리 전용" 두 칩이 켜진 채 열리고, 이 테스트의 두 계정이 보인다
   await link.click()
   await page.waitForURL(/\/ko\/accounts\?view=check&view=admin$/)
   const nav = page.getByRole('navigation', { name: '계정' })

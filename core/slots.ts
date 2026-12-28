@@ -225,7 +225,7 @@ export type CheckCounts = {
   SOFTWARE_REVIEW: { software: number; noReview: number; conditional: number; apps?: number; undecided?: number }
   /** 주요 직무자 재검토(13-301 · 리뷰 R-255) — 그 시점 주요 직무자(1등급 직무의 재직 · 휴직자) 수 · 1등급 직무 수 */
   KEY_ROLE_REVIEW: { people: number; roles: number }
-  /** 재해 복구 시험(13-302 · 리뷰 R-256) — 그 시점 핵심 자산 수 · 복구 계획 없음 · 시험 기록 없음 · 시험 1년 지남 · 최근 시험이 목표 밖 */
+  /** 재해 복구 테스트(13-302 · 리뷰 R-256) — 그 시점 핵심 자산 수 · 복구 계획 없음 · 테스트 기록 없음 · 테스트 1년 지남 · 최근 테스트가 목표 밖 */
   DR_TEST: { core: number; none: number; untested: number; stale: number; over: number }
   /** 공개 서버 점검(13-319 · 리뷰 R-271) — 그 시점 외부 공개 자산 수 · 관리/DB 포트가 모든 주소에 열린 수 */
   PUBLIC_SERVER_REVIEW: { servers: number; wide: number }
@@ -842,7 +842,7 @@ export async function runCreateHooks(
   return runHooksOf(slots, table, tx, ctx, id, extra)
 }
 
-/** `runCreateHooks` 의 몸통 — 등록을 받아 시험이 가짜 등록으로도 돌린다 */
+/** `runCreateHooks` 의 몸통 — 등록을 받아 테스트가 가짜 등록으로도 돌린다 */
 export async function runHooksOf(
   all: readonly Pick<Slot, 'id' | 'onCreate'>[], table: CreateTable, tx: Prisma.TransactionClient, ctx: Ctx, id: string, extra: unknown,
 ): Promise<void> {
@@ -865,7 +865,7 @@ export async function runCheckCounts(task: string, tx: Prisma.TransactionClient,
   return runCheckCountsOf(slots, task, tx, period)
 }
 
-/** `runCheckCounts` 의 몸통 — 등록을 받아 시험이 가짜 등록으로도 돌린다 */
+/** `runCheckCounts` 의 몸통 — 등록을 받아 테스트가 가짜 등록으로도 돌린다 */
 export async function runCheckCountsOf(
   all: readonly Pick<Slot, 'id' | 'checkCounts'>[], task: string, tx: Prisma.TransactionClient, period = '',
 ): Promise<CheckCounts[CountedCheck] | null> {
@@ -886,7 +886,7 @@ export async function checkItemsOf(task: string, tx: Prisma.TransactionClient, t
   return checkItemsFrom(slots, task, tx, today)
 }
 
-/** `checkItemsOf` 의 몸통 — 등록을 받아 시험이 가짜 등록으로도 돌린다 */
+/** `checkItemsOf` 의 몸통 — 등록을 받아 테스트가 가짜 등록으로도 돌린다 */
 export async function checkItemsFrom(
   all: readonly Pick<Slot, 'id' | 'checkItems'>[], task: string, tx: Prisma.TransactionClient, today: string,
 ): Promise<CheckItem[] | null> {
@@ -904,7 +904,7 @@ export async function checkPeopleOf(task: string, tx: Prisma.TransactionClient):
   return checkPeopleFrom(slots, task, tx)
 }
 
-/** `checkPeopleOf` 의 몸통 — 등록을 받아 시험이 가짜 등록으로도 돌린다 */
+/** `checkPeopleOf` 의 몸통 — 등록을 받아 테스트가 가짜 등록으로도 돌린다 */
 export async function checkPeopleFrom(
   all: readonly Pick<Slot, 'id' | 'checkPeople'>[], task: string, tx: Prisma.TransactionClient,
 ): Promise<CheckPerson[]> {
@@ -925,7 +925,7 @@ export async function runCheckDone(task: string, tx: Prisma.TransactionClient, i
   return runCheckDoneOf(slots, task, tx, items, day)
 }
 
-/** `runCheckDone` 의 몸통 — 등록을 받아 시험이 가짜 등록으로도 돌린다 */
+/** `runCheckDone` 의 몸통 — 등록을 받아 테스트가 가짜 등록으로도 돌린다 */
 export async function runCheckDoneOf(
   all: readonly Pick<Slot, 'id' | 'checkDone'>[], task: string, tx: Prisma.TransactionClient, items: readonly CheckItem[], day: string,
 ): Promise<void> {
@@ -947,7 +947,7 @@ export async function checksWithoutTarget(tasks: readonly string[]): Promise<Set
   return checksWithoutTargetOf(slots, tasks)
 }
 
-/** `checksWithoutTarget` 의 몸통 — 등록을 받아 시험이 가짜 등록으로도 돌린다 */
+/** `checksWithoutTarget` 의 몸통 — 등록을 받아 테스트가 가짜 등록으로도 돌린다 */
 export async function checksWithoutTargetOf(
   all: readonly Pick<Slot, 'id' | 'checkTargets'>[], tasks: readonly string[],
 ): Promise<Set<TargetedCheck>> {
@@ -972,7 +972,7 @@ export async function checkNotesOf(ctx: Ctx, task: string): Promise<CheckNotes[N
   return checkNotesFrom(slots, ctx, task)
 }
 
-/** `checkNotesOf` 의 몸통 — 등록을 받아 시험이 가짜 등록으로도 돌린다 */
+/** `checkNotesOf` 의 몸통 — 등록을 받아 테스트가 가짜 등록으로도 돌린다 */
 export async function checkNotesFrom(
   all: readonly Pick<Slot, 'id' | 'checkNotes' | 'feature'>[], ctx: Ctx, task: string,
 ): Promise<CheckNotes[NotedCheck] | null> {
@@ -1029,7 +1029,7 @@ const coreSettings: SettingItem[] = [
   { label: '자산번호 양식', path: '관리자 설정 › 회사 정보', description: '새 자산에 붙는 번호의 모양과 일련번호', href: '/settings/admin/company#asset-no', keywords: ['자산번호', '번호', 'asset number', 'seq'], can: canReadCompany },
   { label: '알림 수신 계정', path: '관리자 설정 › 알림 · 메신저', description: '알림 종류마다 받는 계정을 정합니다', href: '/settings/admin/notify#receivers', keywords: ['받는 계정', '수신', 'notification'], can: canReadNotifySettings },
   { label: '메신저 발송', path: '관리자 설정 › 알림 · 메신저', description: '알림 종류별 메신저 발송 켜기 · 끄기', href: '/settings/admin/notify#receivers', keywords: ['channel', '채널', 'slack', 'teams', 'google chat'], can: canReadNotifySettings },
-  { label: '메신저 연결', path: '관리자 설정 › 알림 · 메신저', description: '메신저 선택 · 웹훅 주소 · 연결 상태와 시험 발송', href: '/settings/admin/notify#messenger', keywords: ['webhook', '시험 발송', '연결 상태', 'slack', 'microsoft teams', 'teams', 'google chat'], can: canReadNotifySettings },
+  { label: '메신저 연결', path: '관리자 설정 › 알림 · 메신저', description: '메신저 선택 · 웹훅 주소 · 연결 상태와 테스트 발송', href: '/settings/admin/notify#messenger', keywords: ['webhook', '테스트 발송', '연결 상태', 'slack', 'microsoft teams', 'teams', 'google chat'], can: canReadNotifySettings },
   { label: '사용자별 권한', path: '최고 관리자 설정', description: '사람마다 권한 그룹 · 개별 권한 · IP 제한 적용을 정합니다', href: '/admin/users', keywords: ['권한', '권한 부여', '계정 만들기', 'ip 제한 적용', '최고 관리자 지정'], can: canManagePermissions },
   { label: '권한 그룹', path: '최고 관리자 설정', description: '권한 그룹을 만들고 항목별 단계를 정합니다', href: '/admin/groups', keywords: ['그룹', 'group'], can: canManagePermissions },
   { label: '정보 공개 범위', path: '최고 관리자 설정', description: '정보마다 일반 사용자 · 관리 책임자에게 보일지 정합니다', href: '/admin/visibility', keywords: ['공개', '숨김', '개인정보', 'visibility'], can: canManagePermissions },
@@ -1095,7 +1095,7 @@ export async function assetDaysOf(ctx: Ctx, assetId: string): Promise<AssetDay[]
   return assetDaysFrom(slots, ctx, assetId)
 }
 
-/** `assetDaysOf` 의 몸통 — 등록을 받아 시험이 가짜 등록으로도 돌린다 */
+/** `assetDaysOf` 의 몸통 — 등록을 받아 테스트가 가짜 등록으로도 돌린다 */
 export async function assetDaysFrom(all: readonly (Pick<Slot, 'id' | 'assetDays'> & { feature?: FeatureId })[], ctx: Ctx, assetId: string): Promise<AssetDay[]> {
   const parts = await Promise.all(all.map(async (s) => {
     if (!s.assetDays || !featureOn(ctx)(s)) return []

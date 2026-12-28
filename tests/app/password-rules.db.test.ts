@@ -54,7 +54,7 @@ beforeEach(async () => {
   await clean()
   await prisma.user.upsert({
     where: { id: USER },
-    create: { id: USER, name: '비밀번호 규칙 시험', email: EMAIL, role: 'USER' },
+    create: { id: USER, name: '비밀번호 규칙 테스트', email: EMAIL, role: 'USER' },
     update: { role: 'USER', mustChangePassword: false },
   })
   const hash = await hashPassword(OLD12)

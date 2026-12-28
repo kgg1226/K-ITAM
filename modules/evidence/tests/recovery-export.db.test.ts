@@ -55,7 +55,7 @@ describe('핵심 자산 복구 계획 내보내기', () => {
     const text = (mask: boolean) => async () =>
       unzip((await createInstantExport(admin, { targets: ['recovery'], mask, ...(mask ? {} : { reason: 'AUDIT' }) })).bytes).get('핵심 자산 복구 계획.csv')!
     const [head, ...rows] = parseCsv(await text(false)())
-    expect(head).toEqual(['자산번호', '이름', '분류', '복구 목표', '데이터 손실 허용', '대체 수단', '복구 담당', '절차 문서', '최근 시험일', '걸린 시간', '결과', '시험 기록 수'])
+    expect(head).toEqual(['자산번호', '이름', '분류', '복구 목표', '데이터 손실 허용', '대체 수단', '복구 담당', '절차 문서', '최근 테스트일', '걸린 시간', '결과', '테스트 기록 수'])
     expect(rows).toHaveLength(1)
     expect(rows[0]!.slice(1)).toEqual(['결제 서버', '', '1일', '1시간', '예비 서버', '한서진', '', shiftDays(kstToday(), -3), '2시간 30분', '목표 안', '1'])
     const masked = parseCsv(await text(true)())

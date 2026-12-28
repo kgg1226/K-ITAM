@@ -13,7 +13,7 @@ const letters = () => Array.from({ length: 3 }, () => String.fromCharCode(65 + M
 
 /**
  * 쓰이지 않은 세 글자. 분류 코드는 유일해서, 쌓인 DB 에서 무작위 코드가 겹치면 서버가 "이미 쓰고 있습니다" 로 막는다 —
- * 지금 있는 코드를 읽어 `tails` 를 붙인 코드(4자까지)까지 모두 비어 있는 것을 고른다. `avoid` 는 같은 시험에서 이미 고른 글자.
+ * 지금 있는 코드를 읽어 `tails` 를 붙인 코드(4자까지)까지 모두 비어 있는 것을 고른다. `avoid` 는 같은 테스트에서 이미 고른 글자.
  */
 async function freshLetters(page: Page, tails: string[] = [''], avoid: string[] = []): Promise<string> {
   type Node = { code: string; name: string; children: Node[] }

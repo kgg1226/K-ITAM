@@ -8,7 +8,7 @@ import { overflowsX, uniqueTag, watchErrors } from './helpers'
  * 리뷰 R-280 ② — 임직원 목록 쪽 나눔(03-decisions 13-329, 기준 그림 scale-screens-1222).
  * - 표 아래 자산 목록과 같은 쪽 표시 "n건 중 1–50" · 쪽 크기 선택 · 이전/다음. 한 쪽은 기본 50명
  * - 위 카드 숫자는 쪽과 관계없이 전체 기준 — 2쪽으로 넘겨도 같다
- * 건수 · 순서 · 쪽 크기 값 거르기는 DB 시험 `modules/directory/tests/people-page.db.test.ts` 가 본다.
+ * 건수 · 순서 · 쪽 크기 값 거르기는 DB 테스트 `modules/directory/tests/people-page.db.test.ts` 가 본다.
  * `SHOT_DIR` 이 있으면 캡처와 HTML 크기 · DOM 요소 수를 남긴다(docs/review/captures/r280/).
  */
 test.describe.configure({ mode: 'serial' })
@@ -21,7 +21,7 @@ test.beforeAll(async () => {
   prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }) })
   // 쪽이 둘 이상 되도록 60명을 더한다 — 이름은 지어낸 이름, 메일은 example.com
   await prisma.person.createMany({
-    data: Array.from({ length: 60 }, (_, i) => ({ email: `r280-${tag}-${i}@example.com`, name: `쪽시험${tag}${String(i).padStart(2, '0')}` })),
+    data: Array.from({ length: 60 }, (_, i) => ({ email: `r280-${tag}-${i}@example.com`, name: `쪽테스트${tag}${String(i).padStart(2, '0')}` })),
   })
 })
 

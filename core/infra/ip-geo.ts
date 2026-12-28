@@ -49,7 +49,7 @@ export function geoRow(line: string): { v: 4 | 6; lo: bigint; hi: bigint; geo: G
 }
 
 /**
- * 여러 IP 의 위치. 돌려주는 열쇠는 받은 IP 문자열 그대로이고, 못 찾으면 열쇠가 없다. `lines` 를 주면 파일 대신 그 줄을 읽는다(시험용).
+ * 여러 IP 의 위치. 돌려주는 열쇠는 받은 IP 문자열 그대로이고, 못 찾으면 열쇠가 없다. `lines` 를 주면 파일 대신 그 줄을 읽는다(테스트용).
  */
 export async function lookupGeo(ips: readonly string[], lines?: AsyncIterable<string> | Iterable<string>): Promise<Map<string, Geo>> {
   const out = new Map<string, Geo>()

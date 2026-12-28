@@ -11,7 +11,7 @@ const API = 'https://api.github.com'
 /** 기다리는 시간 — 하루 한 번 도는 작업이라 의견함(3초)보다 넉넉히 */
 export const RELEASE_TIMEOUT_MS = 5000
 
-/** 시험이 가짜 응답을 넣는 자리 */
+/** 테스트가 가짜 응답을 넣는 자리 */
 export type ReleaseFetch = (url: string, init: RequestInit) => Promise<Response>
 
 /** 지금 설치처가 읽을 저장소 — 끄면 null */

@@ -36,7 +36,7 @@ beforeEach(async () => {
   await clean()
   await prisma.user.upsert({
     where: { id: USER },
-    create: { id: USER, name: '해시 시험', email: EMAIL, role: 'USER' },
+    create: { id: USER, name: '해시 테스트', email: EMAIL, role: 'USER' },
     update: { role: 'USER', mustChangePassword: false },
   })
   await prisma.account.upsert({

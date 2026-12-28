@@ -5,8 +5,8 @@ import { overflowsX, uniqueTag, watchErrors } from './helpers'
 
 /**
  * 리뷰 R-237 — 도메인 · 인증서 만료일 자동 확인(03-flows 33 · 03-decisions 13-283).
- * 확인 자체(DNS · TLS · RDAP · 사설 주소 거절 · 실패 일수)는 DB 시험 `tests/app/domain-check.db.test.ts` 가 가짜 응답으로 본다 — 여기서는 화면만.
- * 시험이 "도메인" 분류와 자산을 만들고, 매일 확인이 남겼을 상태(`domain_check`)를 DB 에 넣는다.
+ * 확인 자체(DNS · TLS · RDAP · 사설 주소 거절 · 실패 일수)는 DB 테스트 `tests/app/domain-check.db.test.ts` 가 가짜 응답으로 본다 — 여기서는 화면만.
+ * 테스트가 "도메인" 분류와 자산을 만들고, 매일 확인이 남겼을 상태(`domain_check`)를 DB 에 넣는다.
  * 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r237/).
  */
 

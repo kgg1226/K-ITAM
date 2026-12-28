@@ -6,7 +6,7 @@ import { uniqueTag, watchErrors } from './helpers'
 /**
  * 리뷰 R-298 — 보호설비 점검 주기 필수(03-flows 23 템플릿 표 · 26 "보호설비 점검 줄", 03-decisions 13-354).
  * - 기본 템플릿 "보호설비" 로 만든 분류의 등록 칸: 점검 주기에 필수 표시(*), 비우면 저장되지 않는다(브라우저 필수 검사)
- * 빈 값 채우기 마이그레이션 · 서버의 필수 거절은 DB 시험 `tests/app/protective-equipment.db.test.ts` 가 본다.
+ * 빈 값 채우기 마이그레이션 · 서버의 필수 거절은 DB 테스트 `tests/app/protective-equipment.db.test.ts` 가 본다.
  * 이름은 지어낸 값. 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r298/).
  */
 test.use({ deviceScaleFactor: 2 })
@@ -21,7 +21,7 @@ test('관리자 — 보호설비 등록에서 점검 주기는 필수, 비우면
   const errors = watchErrors(page)
   const tag = uniqueTag(5)
   const letters = () => Array.from({ length: 3 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join('')
-  // 기본 템플릿 "보호설비" 의 칸(03-flows 23 표 — 템플릿과 표는 구조 시험 attr-templates 가 맞댄다)
+  // 기본 템플릿 "보호설비" 의 칸(03-flows 23 표 — 템플릿과 표는 구조 테스트 attr-templates 가 맞댄다)
   const tpl = { attrs: [
     { key: 'equip_kind', label: '종류', type: 'select', required: false, options: ['UPS', '항온항습', '화재감지', '소화', '누수감지', '비상발전기', '기타'] },
     { key: 'install_location', label: '설치 위치', type: 'text', required: false, options: null },

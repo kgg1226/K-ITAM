@@ -421,7 +421,7 @@ model RecoveryPlan {
   @@map("recovery_plan")
 }
 
-/// 복구 시험 기록(02-data-model, 03-flows 40) — 고치거나 지우지 않는다. 목표 안 · 밖은 저장하지 않는다
+/// 복구 테스트 기록(02-data-model, 03-flows 40) — 고치거나 지우지 않는다. 목표 안 · 밖은 저장하지 않는다
 model RecoveryTest {
   id        String   @id @default(uuid()) @db.Uuid
   assetId   String   @map("asset_id") @db.Uuid

@@ -138,7 +138,7 @@ test('폐기 자산은 띠 끝 태그 하나 — ◆ · 오늘 선 · 남은 기
   await shot(page, 'r190-life-no-acquired')
 
   const { assetNo } = (await (await page.request.get(`/api/lifecycle/assets/${a.id}`)).json()) as { assetNo: string }
-  await act(page, a.id, { action: 'DISPOSE', confirmAssetNo: assetNo, confirmSerial: null, reason: 'e2e 라이프사이클 폐기 시험' })
+  await act(page, a.id, { action: 'DISPOSE', confirmAssetNo: assetNo, confirmSerial: null, reason: 'e2e 라이프사이클 폐기 테스트' })
   await page.goto(`/ko/assets/${a.id}`)
   await expect(life.locator('.asset-life__end .chip')).toHaveText('폐기')
   await expect(life.locator('.asset-life__diamond')).toHaveCount(0)

@@ -9,8 +9,8 @@ import { overflowsX, uniqueTag, watchErrors } from './helpers'
  * - 비용 · 계약: 머리 설명이 없고, 숫자 카드 정의 셋은 카드 제목의 `title` 로만. "관리용 월간 비용의 n%" 는 남는다.
  * - 미사용 시트 비용: 머리 설명 · "색 칸은 ~" · 추이 아래 이번 달 목록 · 표 아래 기록 방식 주석이 없고, "정리 권고" 태그는 표의 그 플랜 줄
  *   이름 바로 뒤에 있다. 추이는 막대 위 합계와 머리 범례 한 번, "기록 시작 후 n개월분" 태그는 그대로.
- * 지난달 기록은 r157 과 같이 서버와 같은 `.env` 의 DATABASE_URL 로 이 시험이 만든 플랜에만 넣는다. 이름은 지어낸 값, 메일은 example.com.
- * 값이 적을 때는 **빈 시험 DB 에서만** — `E2E_EMPTY_DB=1`. 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r185/).
+ * 지난달 기록은 r157 과 같이 서버와 같은 `.env` 의 DATABASE_URL 로 이 테스트가 만든 플랜에만 넣는다. 이름은 지어낸 값, 메일은 example.com.
+ * 값이 적을 때는 **빈 테스트 DB 에서만** — `E2E_EMPTY_DB=1`. 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r185/).
  */
 
 const COST_GONE = ['결제한 금액의 합이고', '회계 전표와 맞추는', '그 달에 실제로 나간 돈', '계약 금액을 기간으로 나눈 관리용 숫자', '환산액 중 한 번만 나가는 비용']
@@ -46,7 +46,7 @@ async function plan(page: Page, tag: string, name: string, cap: number, used: nu
   return { sw: sw.id, plan: p.id, label: `예시 ${name} ${tag} · 기본` }
 }
 
-/** 지난 n달 기록 — 시험이 만든 플랜에만(r157 과 같은 길) */
+/** 지난 n달 기록 — 테스트가 만든 플랜에만(r157 과 같은 길) */
 async function history(sw: string, planId: string, months: number, cap: number, used: number, unit: string) {
   const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }) })
   try {
@@ -105,7 +105,7 @@ for (const width of [1280, 390]) {
 }
 
 test('값이 적을 때 — 빈 DB 에서도 뺀 글이 없다 (R-185, 빈 DB)', async ({ page }) => {
-  test.skip(!process.env.E2E_EMPTY_DB, '빈 시험 DB(E2E_EMPTY_DB=1)에서만')
+  test.skip(!process.env.E2E_EMPTY_DB, '빈 테스트 DB(E2E_EMPTY_DB=1)에서만')
   const errors = watchErrors(page)
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto('/ko/costs')

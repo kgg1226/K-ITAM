@@ -8,7 +8,7 @@ import { uniqueTag, watchErrors } from './helpers'
  * - 분류 화면: 기능이 켜지면 "보안시스템" 체크(보조저장매체 옆), 하위 분류는 물려받아 켜진 채 잠김
  * - 정기 점검 분기 줄: 완료 창에 대상 자산 표(자산번호 · 이름 · 이상 유무 · 메모), 한 줄이라도 이상 있음이면 위 결과가 잠김
  * - 완료 줄: "자산 n · 이상 있음 n"
- * 저장 규칙(대상 다시 읽기 · 맞지 않으면 거절)은 DB 시험 `tests/app/security-system-check.db.test.ts` 가 본다.
+ * 저장 규칙(대상 다시 읽기 · 맞지 않으면 거절)은 DB 테스트 `tests/app/security-system-check.db.test.ts` 가 본다.
  * 기능 "보안시스템" 은 저장 api 로 켜고 끝에서 다시 끈다. 이름은 지어낸 값. 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r266/).
  */
 test.describe.configure({ mode: 'serial' })
@@ -21,7 +21,7 @@ async function shot(page: Page, name: string) {
 }
 
 async function feature(page: Page, on: boolean) {
-  const r = await page.request.put('/api/settings/features', { data: { id: 'security-systems', on, reason: '시험 — 보안시스템' } })
+  const r = await page.request.put('/api/settings/features', { data: { id: 'security-systems', on, reason: '테스트 — 보안시스템' } })
   expect(r.status()).toBe(200)
 }
 
@@ -46,7 +46,7 @@ test('관리자 — 분류 보안시스템 표시, 정기 점검 자산 표 · �
   // 분류 코드는 영문 대문자 2~4자(서버가 검사한다)
   const letters = () => Array.from({ length: 3 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join('')
   const c = db()
-  // 캡처는 이 시험이 만든 줄만 보여야 한다 — 지난 회차가 켠 표시와 남긴 점검 기록을 먼저 되돌린다(이 시험이 만든 이름 · 업무만)
+  // 캡처는 이 테스트가 만든 줄만 보여야 한다 — 지난 회차가 켠 표시와 남긴 점검 기록을 먼저 되돌린다(이 테스트가 만든 이름 · 업무만)
   await c.classification.updateMany({ where: { name: { startsWith: '보안 장비 ' } }, data: { securitySystem: false } })
   await c.periodicCheck.deleteMany({ where: { task: 'SECURITY_SYSTEM_REVIEW' } })
   let topId = ''
@@ -120,7 +120,7 @@ test('관리자 — 분류 보안시스템 표시, 정기 점검 자산 표 · �
   await dlg.getByRole('button', { name: '저장' }).click()
   await expect(dlg).toBeHidden()
 
-  // 저장한 기록 — 자산마다 결과 · 메모(완료 줄 "자산 n · 이상 있음 n" 은 DB 시험이 본다)
+  // 저장한 기록 — 자산마다 결과 · 메모(완료 줄 "자산 n · 이상 있음 n" 은 DB 테스트가 본다)
   const c2 = db()
   try {
     const saved = await c2.periodicCheck.findFirstOrThrow({ where: { task: 'SECURITY_SYSTEM_REVIEW' } })

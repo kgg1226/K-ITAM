@@ -23,7 +23,7 @@ const featuresOn = (ids: readonly string[]) =>
 const basis = (keyRoles: boolean, exporters: boolean) =>
   prisma.appSetting.update({ where: { id: 1 }, data: { internetControlKeyRoles: keyRoles, internetControlExporters: exporters } })
 
-// user 는 cleanDb 가 지우지 않는다 — 이 시험이 만든 계정만 지운다
+// user 는 cleanDb 가 지우지 않는다 — 이 테스트가 만든 계정만 지운다
 const USERS = ['u-exp', 'u-lock', 'u-view', 'u-adm']
 const wipeUsers = () => Promise.all([prisma.loginLock.deleteMany({ where: { userId: { in: USERS } } }), prisma.user.deleteMany({ where: { id: { in: USERS } } })])
 

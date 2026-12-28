@@ -38,7 +38,7 @@ async function light(page: Page, url: string) {
   await page.evaluate(() => { document.documentElement.dataset.theme = 'light' })
 }
 
-/** 공용 계정 하나 — 책임자는 시험 계정과 이어진 임직원(R-30) */
+/** 공용 계정 하나 — 책임자는 테스트 계정과 이어진 임직원(R-30) */
 async function sharedAccount(page: Page, tag: string) {
   await ensureAdminPerson(page)
   const people = (await (await page.request.get('/api/directory/people')).json()) as { id: string; email?: string }[]
@@ -104,7 +104,7 @@ test('네 화면 — 머리 설명 · 안내 문장이 없고 정의는 제목 t
 })
 
 test('보안 지원 종료 — OS 가 적힌 자산이 없을 때 빈 상태는 첫 줄만 (R-228, 빈 DB)', async ({ page }) => {
-  test.skip(!process.env.E2E_EMPTY_DB, '빈 시험 DB(E2E_EMPTY_DB=1)에서만')
+  test.skip(!process.env.E2E_EMPTY_DB, '빈 테스트 DB(E2E_EMPTY_DB=1)에서만')
   const errors = watchErrors(page)
   await page.setViewportSize({ width: 1280, height: 900 })
   await light(page, '/ko/eol')

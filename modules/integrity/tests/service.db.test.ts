@@ -60,7 +60,7 @@ async function pc(name: string, serial: string | null = null) {
 const assetOf = (id: string) => prisma.asset.findUniqueOrThrow({ where: { id } })
 /** 자산 상세의 폐기 — 다시 적기 · 사유를 거친다(R-35). 가져오기로는 폐기하지 않는다(리뷰 51) */
 const disposeAsset = (a: { id: string; assetNo: string; serial: string | null }) =>
-  runAction(su, { id: a.id, action: 'DISPOSE', confirmAssetNo: a.assetNo, confirmSerial: a.serial, reason: '시험 — 노후' })
+  runAction(su, { id: a.id, action: 'DISPOSE', confirmAssetNo: a.assetNo, confirmSerial: a.serial, reason: '테스트 — 노후' })
 const eventsOf = async (id: string) =>
   (await prisma.assetEvent.findMany({ where: { assetId: id }, orderBy: { occurredAt: 'asc' } }))
 

@@ -8,7 +8,7 @@ import { overflowsX, uniqueTag, watchErrors } from './helpers'
  * - ⋯ "보안 검토 기록" 칸 — 검토일 · 결론 · 문서. 다시 검토하면 새 기록.
  * - 목록 "보안 검토" 선택 칸 · 정기 점검 "도입 소프트웨어 재검토" 줄 링크.
  * - 권한 그룹 없는 사용자 — 조각과 다운로드는 보이고, 기록 메뉴 · 기록 api 는 없다(404).
- * 이 시험이 만든 소프트웨어만 쓴다(목록은 이 시험의 꼬리 글자로 찾는다). 출처 IP 는 문서용 예약 대역 203.0.113.33 ~ 35. 메일은 example.com.
+ * 이 테스트가 만든 소프트웨어만 쓴다(목록은 이 테스트의 꼬리 글자로 찾는다). 출처 IP 는 문서용 예약 대역 203.0.113.33 ~ 35. 메일은 example.com.
  */
 const BASE = 'http://localhost:3000'
 const AMBER = 'rgb(157, 100, 12)'
@@ -108,7 +108,7 @@ test('관리자 — 보안 검토 기록 · 머리 조각 · 목록 선택 칸 �
     }
   }
 
-  // 목록 "보안 검토" 선택 칸 — 이 시험의 셋 가운데
+  // 목록 "보안 검토" 선택 칸 — 이 테스트의 셋 가운데
   await view(page, `/ko/software?q=${tag}`, 'light', 1280)
   await page.selectOption('#review', 'none')
   await page.waitForURL(/review=none/)
@@ -129,7 +129,7 @@ test('관리자 — 보안 검토 기록 · 머리 조각 · 목록 선택 칸 �
   const row = page.locator('.checks__row[data-task="SOFTWARE_REVIEW"]')
   await expect(row.locator('.checks__task')).toHaveText('도입 소프트웨어 재검토')
   await expect(row.getByRole('link', { name: '소프트웨어 목록 →' })).toHaveAttribute('href', '/ko/software?review=none')
-  // 완료하면 건수 줄 — 검토 없음이 0 이 아니면 그 숫자만 주황. 공용 DB 의 다른 시험 건수를 바꾸지 않게 빈 DB 에서만
+  // 완료하면 건수 줄 — 검토 없음이 0 이 아니면 그 숫자만 주황. 공용 DB 의 다른 테스트 건수를 바꾸지 않게 빈 DB 에서만
   if (process.env.E2E_EMPTY_DB === '1') {
     // 지난해가 기한 지남이면 그 해부터 — 올해 줄이 완료로 보일 때까지
     for (let i = 0; i < 2 && (await row.locator('.checks__counts').count()) === 0; i++) {

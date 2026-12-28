@@ -251,7 +251,7 @@ export const ASSET_EVENT_WORKS: Readonly<Record<string, { work: ChangeWork; deta
   CARRY_EXTEND: { work: '수정', detail: '반입 연장' },
   // 핵심 자산 복구 계획(03-flows 40, 03-decisions 13-302 · 리뷰 R-256)
   RECOVERY_PLAN: { work: '수정', detail: '복구 계획 변경' },
-  RECOVERY_TEST: { work: '수정', detail: '복구 시험 기록' },
+  RECOVERY_TEST: { work: '수정', detail: '복구 테스트 기록' },
   // 서버 · 네트워크 작업 기록(03-flows 45, 03-decisions 13-324 · 리뷰 R-276)
   SITE_WORK: { work: '수정', detail: '작업 기록' },
   // PC 보안 상태 수집(03-flows 6, 03-decisions 13-278)
@@ -648,7 +648,7 @@ export const CHANGE_ENUM_WORDS: Readonly<Record<string, Readonly<Record<string, 
     NETWORK_MAP_REVIEW: '구성도 현행화', REMOVABLE_MEDIA_REVIEW: '보조저장매체 실태 점검',
     CARRY_REVIEW: '반출입 이력 점검',
     ACCOUNT_REVIEW: '계정 검토', OPS_ACCESS_REVIEW: '운영 권한 목록 확인', TRAINING_REVIEW: '교육 이수 확인',
-    SOFTWARE_REVIEW: '도입 소프트웨어 재검토', SERVER_OS_UPDATE: '서버 OS 업데이트', KEY_ROLE_REVIEW: '주요 직무자 재검토', DR_TEST: '재해 복구 시험', PUBLIC_SERVER_REVIEW: '공개 서버 점검', SECURITY_SYSTEM_REVIEW: '보안시스템 정책 검토', INSTALL_LOCATION_REVIEW: '설치 위치 현행화', PROTECTIVE_EQUIPMENT_REVIEW: '보호설비 점검', SEGREGATION_REVIEW: '직무 분리 보완 검토', WIRELESS_REVIEW: '비인가 무선 점검', WORKPLACE_REVIEW: '업무환경 보안 점검', INTERNET_CONTROL_REVIEW: '인터넷 접속 통제 확인', VENDOR_SECURITY_REVIEW: '외부자 보안 이행 점검', SITE_WORK_REVIEW: '보호구역 작업 기록 검토', VIOLATION_REVIEW: '보안 위반 조치 검토', INCIDENT_DRILL_REVIEW: '사고 대응 모의훈련',
+    SOFTWARE_REVIEW: '도입 소프트웨어 재검토', SERVER_OS_UPDATE: '서버 OS 업데이트', KEY_ROLE_REVIEW: '주요 직무자 재검토', DR_TEST: '재해 복구 테스트', PUBLIC_SERVER_REVIEW: '공개 서버 점검', SECURITY_SYSTEM_REVIEW: '보안시스템 정책 검토', INSTALL_LOCATION_REVIEW: '설치 위치 현행화', PROTECTIVE_EQUIPMENT_REVIEW: '보호설비 점검', SEGREGATION_REVIEW: '직무 분리 보완 검토', WIRELESS_REVIEW: '비인가 무선 점검', WORKPLACE_REVIEW: '업무환경 보안 점검', INTERNET_CONTROL_REVIEW: '인터넷 접속 통제 확인', VENDOR_SECURITY_REVIEW: '외부자 보안 이행 점검', SITE_WORK_REVIEW: '보호구역 작업 기록 검토', VIOLATION_REVIEW: '보안 위반 조치 검토', INCIDENT_DRILL_REVIEW: '사고 대응 모의훈련',
   },
   MediaReviewCycle: { QUARTER: '분기', HALF: '반기', YEAR: '연 1회' },
   PersonStatus: { ACTIVE: '재직', ON_LEAVE: '휴직', LEFT: '퇴사' },

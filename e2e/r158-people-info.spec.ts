@@ -4,13 +4,13 @@ import { overflowsX, uniqueTag, watchErrors } from './helpers'
 
 /**
  * 리뷰 R-158 — 임직원 목록 인포그래픽형(03-decisions 13-234, 기준 그림 `mockup/pages-info-1212/PeopleInfo.png`).
- * 공용 시험 DB 에서 돈다 — 다른 시험의 임직원도 함께 보이므로 숫자는 표의 줄과 맞는지로 본다. 캡처는 빈 DB 전용
+ * 공용 테스트 DB 에서 돈다 — 다른 테스트의 임직원도 함께 보이므로 숫자는 표의 줄과 맞는지로 본다. 캡처는 빈 DB 전용
  * `r158-people-empty.spec.ts`(E2E_EMPTY_DB=1)가 찍는다(리뷰 207 캡처 원칙).
  * - 최고 관리자 — 세 카드(재직 상태 · 직무 · 조직별 재직자)와 목록 카드. 거르기를 해도 카드 값은 전체 그대로, 조직 칩은 그 조직의 재직자로 거른다.
  * - 임직원 조회(1)만 — 직무 카드 · 보유 자산 줄이 빠진다(`person.job` · `asset.holder` 일반 기본값 숨김, 07-permissions).
  * - 임직원 · 직무 · 자산 조회(1) — 직무 카드 · 보유 자산 줄이 보인다. 권한 그룹 없는 사용자 — 임직원 목록은 누구나 보므로(canReadDirectory)
  *   재직 상태 · 조직 카드는 보이고, 직무 카드 · 보유 자산 줄 · 메일 열은 없다.
- * 출처 IP 는 문서용 예약 대역 198.51.100.90 ~ 99(다른 시험과 겹치지 않음). 이름은 지어낸 값, 메일은 example.com.
+ * 출처 IP 는 문서용 예약 대역 198.51.100.90 ~ 99(다른 테스트와 겹치지 않음). 이름은 지어낸 값, 메일은 example.com.
  */
 const BASE = 'http://localhost:3000'
 
@@ -21,7 +21,7 @@ async function post<T = { id: string }>(page: Page, url: string, data: unknown):
   return (text ? JSON.parse(text) : null) as T
 }
 
-/** 이 시험의 조직 하나 — 재직 둘(하나는 자산 하나 · 직무 있음, 하나는 직무 없음) · 휴직 하나 */
+/** 이 테스트의 조직 하나 — 재직 둘(하나는 자산 하나 · 직무 있음, 하나는 직무 없음) · 휴직 하나 */
 async function fixture(page: Page, tag: string) {
   const org = await post(page, '/api/directory/orgs', { parentId: null, name: `예시 R158팀 ${tag}` })
   await post(page, '/api/directory/job-roles', { name: `예시 직무 ${tag}`, cia: { c: 1, i: 1, a: 1 } })
@@ -44,7 +44,7 @@ async function login(browser: Browser, page: Page, tag: string, levels: Record<s
   const granted = await post<{ userId: string; tempPassword: string | null }>(page, '/api/admin/accounts', { personId: person.id })
   expect(granted.tempPassword).toBeTruthy()
   const group = levels ? await post(page, '/api/admin/groups', { id: null, name: `E2E 임직원 열람 ${tag}`, description: null, levels, memberIds: [granted.userId], reason: 'e2e R-158' }) : null
-  // 로그인마다 다른 주소 묶음 — 한 시험 안 세 번의 로그인이 같은 속도 제한 버킷에 들지 않는다
+  // 로그인마다 다른 주소 묶음 — 한 테스트 안 세 번의 로그인이 같은 속도 제한 버킷에 들지 않는다
   const ip = `198.51.100.${90 + slot * 3 + randomInt(3)}`
   const ctx = await browser.newContext({ baseURL: BASE, storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { 'x-real-ip': ip, origin: BASE } })
   const user = await ctx.newPage()
@@ -100,7 +100,7 @@ test('임직원 목록 — 세 카드와 목록 카드, 거르기와 무관한 �
   const job = card(page, '직무')
   await expect(job.locator('.info-card__note')).toHaveText(`재직자 ${active}명 기준`)
   await expect(job.getByRole('img')).toHaveAttribute('aria-label', /^재직자 직무 — .+ \d+명/)
-  // 직무 없는 재직자가 있으니(이 시험의 나래) 회색 "직무 없음" 이 맨 끝에
+  // 직무 없는 재직자가 있으니(이 테스트의 나래) 회색 "직무 없음" 이 맨 끝에
   await expect(job.locator('.people-fig__job').last()).toHaveText('직무 없음')
   expect(await job.locator('.people-fig__jobs > li').count()).toBeLessThanOrEqual(8)
 
@@ -122,7 +122,7 @@ test('임직원 목록 — 세 카드와 목록 카드, 거르기와 무관한 �
   await expect(rowA.locator('.people__held')).toHaveText('1')
   expect(await overflowsX(page)).toBe(false)
 
-  // 거르기 — 이 시험의 조직 재직자만 남고, 카드 값은 그대로(전체 기준)
+  // 거르기 — 이 테스트의 조직 재직자만 남고, 카드 값은 그대로(전체 기준)
   await page.goto(`/ko/people?orgId=${f.org}&status=ACTIVE`)
   await expect(rows(page)).toHaveCount(2)
   await expect(card(page, '재직 상태').locator('.info-card__note')).toHaveText(`${total}명`)

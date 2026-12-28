@@ -8,7 +8,7 @@ import { prisma } from '@/core/infra/db'
 /**
  * 표 하나를 지운다. 실패하면 **어느 표에서 막혔는지** 오류 첫 줄에 적는다(리뷰 R-286) — 외래 키 오류(P2003)만으로는
  * 막힌 표를 찾으려고 로그를 거꾸로 읽어야 했다. 대개 그 표를 무는 자식 표가 이 순서에서 빠졌거나 뒤에 있거나,
- * 시간 제한으로 끊긴 앞 시험이 아직 행을 쓰고 있는 경우다.
+ * 시간 제한으로 끊긴 앞 테스트가 아직 행을 쓰고 있는 경우다.
  */
 async function wipe(table: string, run: () => Promise<unknown>): Promise<void> {
   try {

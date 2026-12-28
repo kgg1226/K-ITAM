@@ -1,6 +1,6 @@
-// 즉시 내보내기 — 자산 목록 화면의 거르기로 내보내기(03-decisions 13-183, 리뷰 R-96). DB 를 쓰는 시험이다.
+// 즉시 내보내기 — 자산 목록 화면의 거르기로 내보내기(03-decisions 13-183, 리뷰 R-96). DB 를 쓰는 테스트다.
 // 화면이 보낸 id 목록을 믿지 않고 서버가 자산 목록 화면과 같은 함수로 다시 거르는지, 여러 쪽이어도 전부 드는지를 본다.
-// 시험은 층 검사의 예외라 모듈의 service 와 표를 직접 써서 밑자료를 만든다.
+// 테스트는 층 검사의 예외라 모듈의 service 와 표를 직접 써서 밑자료를 만든다.
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { prisma } from '@/core/infra/db'
 import { cleanDb } from '@/tests/db/clean'

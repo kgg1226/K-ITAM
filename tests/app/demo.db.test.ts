@@ -1,6 +1,6 @@
 // 검증 환경의 시연 계정(03-decisions 13-76, 05-operations "검증 환경 — 예외 시연 계정", 리뷰 R-51). DB 를 쓰는 테스트다.
 // 실제 Better Auth 로그인(`auth.api.signInEmail`)과 실제 시드(`prisma/seed.ts`, 자식 프로세스)를 돌린다.
-// **값은 모두 가짜다** — 시연 계정의 이메일 · 비밀번호를 코드 · 시험에 적지 않는다(R-51 완료 조건).
+// **값은 모두 가짜다** — 시연 계정의 이메일 · 비밀번호를 코드 · 테스트에 적지 않는다(R-51 완료 조건).
 import { execFileSync } from 'node:child_process'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { prisma } from '@/core/infra/db'
@@ -70,7 +70,7 @@ async function cleanup() {
 
 beforeAll(async () => {
   await cleanup()
-  // 다른 계정 — 짧은 비밀번호의 해시를 직접 심는다(만드는 길은 모두 12자로 막혀 있어 시험에서만 만들 수 있다)
+  // 다른 계정 — 짧은 비밀번호의 해시를 직접 심는다(만드는 길은 모두 12자로 막혀 있어 테스트에서만 만들 수 있다)
   await prisma.user.create({ data: { id: OTHER_ID, name: '다른 계정', email: OTHER_EMAIL, role: 'USER' } })
   await prisma.account.create({ data: { id: `${OTHER_ID}-c`, accountId: OTHER_ID, providerId: 'credential', userId: OTHER_ID, password: await hashPassword(SHORT) } })
 })
@@ -90,7 +90,7 @@ describe('④ 시연 모드는 Vercel 에서만 — 밖에서 켜면 시드 · �
     vi.stubEnv('NEXT_RUNTIME', 'nodejs')
     vi.stubEnv('DEMO_MODE', '1')
     vi.stubEnv('VERCEL', '')
-    // 시험 프로세스가 끝나지 않게 exit 을 가로챈다 — 불렸는지와 코드만 본다
+    // 테스트 프로세스가 끝나지 않게 exit 을 가로챈다 — 불렸는지와 코드만 본다
     const exit = vi.spyOn(process, 'exit').mockImplementation(((code?: number) => { throw new Error(`exit ${code}`) }) as never)
     const err = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {

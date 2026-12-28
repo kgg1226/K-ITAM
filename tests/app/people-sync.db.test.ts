@@ -76,7 +76,7 @@ beforeEach(async () => {
     vi.spyOn(log, level).mockImplementation(((...a: unknown[]) => { said.push(JSON.stringify(a)) }) as never)
   }
   process.env.DATA_ENCRYPTION_KEY = randomBytes(32).toString('base64')
-  await prisma.user.upsert({ where: { id: SU }, create: { id: SU, name: '임직원 연동 시험 최고', email: `${SU}@example.com`, role: 'SUPERADMIN' }, update: {} })
+  await prisma.user.upsert({ where: { id: SU }, create: { id: SU, name: '임직원 연동 테스트 최고', email: `${SU}@example.com`, role: 'SUPERADMIN' }, update: {} })
   await prisma.appSetting.upsert({ where: { id: 1 }, create: { id: 1, featuresOn: [...SEAT_ON] }, update: { featuresOn: [...SEAT_ON], peopleSyncConfirmedAt: null } })
   await prisma.org.create({ data: { name: '영업팀' } })
   usersNow = [
@@ -247,7 +247,7 @@ describe('[대상 아님] · [복원]', () => {
 
   it('계정이 있으면(다른 모듈의 표) 지우기만 되돌리고 숨긴다 — 같은 트랜잭션, 사람 · 계정 그대로', async () => {
     const serin = await prisma.person.findUniqueOrThrow({ where: { email: 'serin.oh@example.com' } })
-    const sw = await prisma.software.create({ data: { name: '시험 협업 도구', type: 'SAAS' } })
+    const sw = await prisma.software.create({ data: { name: '테스트 협업 도구', type: 'SAAS' } })
     await prisma.softwareAccount.create({ data: { softwareId: sw.id, personId: serin.id, consumesSeat: false } })
     expect(await deleteSyncPerson(su(), { id: serin.id }, DAY1)).toBe('HIDDEN')
     expect(await prisma.person.findUnique({ where: { id: serin.id } })).not.toBeNull()

@@ -205,7 +205,7 @@ export const MAX_TRIES = BACKOFF_MIN.length + 1
 /** 집은 행을 다른 실행이 다시 집지 못하는 시간. 발송 하나가 이보다 오래 걸리지 않는다. */
 const CLAIM_MS = 5 * 60_000
 
-/** 메신저로 글 한 통을 보낸다. 시험은 이 자리에 받은 글을 모으는 함수를 끼운다. */
+/** 메신저로 글 한 통을 보낸다. 테스트는 이 자리에 받은 글을 모으는 함수를 끼운다. */
 export type MessengerSend = (text: string) => Promise<void>
 
 /**
@@ -304,7 +304,7 @@ const MESSENGER_TIMEOUT_MS = 10_000
 /**
  * 지금 쓸 메신저와 웹훅 주소 — **선택은 이 한 곳**(03-decisions 13-147 · 13-281, 리뷰 R-62 · R-234). 서버 설정
  * `MESSENGER_WEBHOOK_URL`(없으면 예전 이름 `SLACK_WEBHOOK_URL`)이 있으면 그것과 `MESSENGER`, 없으면 관리자 설정의 메신저 칸과 웹훅 주소
- * (`app_setting.messenger` · `messengerWebhookUrl`). 알림 만들기 · 발송(`postMessenger`) · 시험 발송 · 연결 상태가 모두 이것을 부른다.
+ * (`app_setting.messenger` · `messengerWebhookUrl`). 알림 만들기 · 발송(`postMessenger`) · 테스트 발송 · 연결 상태가 모두 이것을 부른다.
  * **주소는 비밀이다** — 부르는 쪽은 보내는 데만 쓰고 화면 · 로그 · 오류 글 · 이력에 싣지 않는다(끝 네 자리만 화면에).
  * 운영 경보(`deploy/ops/alert.sh`)는 앱이 멈춰도 가야 하므로 서버 설정만 쓴다 — 여기를 거치지 않는다.
  */

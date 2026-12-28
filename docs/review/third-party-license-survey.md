@@ -38,16 +38,16 @@
 
 | 안 | 내용 | 화면 | 사람 작업 |
 |---|---|---|---|
-| A | 빌드 때 `npm sbom` 으로 제3자 고지 파일(패키지 · 판 · 라이선스 · 원본 주소)과 라이선스 문구 묶음을 만들어 이미지 · 배포 묶음에 넣고, 허용 목록 밖 라이선스가 들어오면 CI 를 멈추는 구조 시험을 더함. `package.json` 에 `license` 칸 | 없음 | 없음(자동) |
+| A | 빌드 때 `npm sbom` 으로 제3자 고지 파일(패키지 · 판 · 라이선스 · 원본 주소)과 라이선스 문구 묶음을 만들어 이미지 · 배포 묶음에 넣고, 허용 목록 밖 라이선스가 들어오면 CI 를 멈추는 구조 테스트를 더함. `package.json` 에 `license` 칸 | 없음 | 없음(자동) |
 | B | A + 화면 하단 · 일반 설정에 "오픈소스 라이선스" 링크 | 링크 하나 | 없음 |
 | C | 지금대로 — 저장소 `LICENSE` 와 패키지 폴더 문구에 기댐 | 없음 | 배포마다 사람이 확인 |
 
-**기획 의견: A.** 새 라이브러리 없이(`npm sbom` 내장) 빌드 단계와 구조 시험만 바뀌어 화면 변화가 없다(기획 판단 범위). 허용 목록 검사가 있으면 앞으로 GPL · AGPL 하위 의존성이 들어오는 순간 CI 가 알려, 1인 운영에서 배포마다 직접 확인할 일이 없다(사람 손 줄이기 원칙). 같은 SBOM 은 P-32(자체 패치 관리)의 취약점 대조 입력으로도 쓸 수 있다. B 는 화면이 바뀌므로 설치처 요구가 생기면 결정 보드로 묻는다.
+**기획 의견: A.** 새 라이브러리 없이(`npm sbom` 내장) 빌드 단계와 구조 테스트만 바뀌어 화면 변화가 없다(기획 판단 범위). 허용 목록 검사가 있으면 앞으로 GPL · AGPL 하위 의존성이 들어오는 순간 CI 가 알려, 1인 운영에서 배포마다 직접 확인할 일이 없다(사람 손 줄이기 원칙). 같은 SBOM 은 P-32(자체 패치 관리)의 취약점 대조 입력으로도 쓸 수 있다. B 는 화면이 바뀌므로 설치처 요구가 생기면 결정 보드로 묻는다.
 
 ## 5. 다음 걸음
 
 1. ~~Prisma Studio 패키지를 지워도 CLI 가 도는지 확인~~ — v0.2 6절: `elkjs` 만 지울 수 있음.
-2. 허용 목록 초안(MIT · ISC · BSD · 0BSD · Apache-2.0 · Unlicense · MPL-2.0 · OFL-1.1 · CC-BY-4.0 · LGPL-3.0-or-later(동적 연결만) · EPL-2.0)을 정해 03-decisions 기획 판단 줄과 01-structure 지적(고지 파일 생성 · 허용 목록 구조 시험 · `license` 칸 · 운영 이미지에서 `elkjs` 지우기)을 연다. 허용 목록에서 EPL-2.0 은 `elkjs` 를 지우면 뺄 수 있다.
+2. 허용 목록 초안(MIT · ISC · BSD · 0BSD · Apache-2.0 · Unlicense · MPL-2.0 · OFL-1.1 · CC-BY-4.0 · LGPL-3.0-or-later(동적 연결만) · EPL-2.0)을 정해 03-decisions 기획 판단 줄과 01-structure 지적(고지 파일 생성 · 허용 목록 구조 테스트 · `license` 칸 · 운영 이미지에서 `elkjs` 지우기)을 연다. 허용 목록에서 EPL-2.0 은 `elkjs` 를 지우면 뺄 수 있다.
 
 ## 6. Studio 패키지를 지워도 되는가(v0.2, 로컬 실행)
 
@@ -62,14 +62,14 @@
 남은 확인:
 
 - 실제 DB 에 `prisma migrate deploy` 를 끝까지 돌린 것은 아니다 [불확실 — 이 실행 환경에 Postgres 가 없음, Node 22 로 실행(운영은 26)]. 지적을 열면 완료 조건에 "elkjs 를 지운 이미지로 빈 DB 에 migrate deploy" 를 넣는다.
-- `elkjs` 를 지우면 `npm ls` 에 "missing" 문제가 생긴다. Dockerfile 의 빌드 멈춤 검사는 "extraneous" 만 보므로 걸리지 않지만, 시험 도구 지우기(R-15)처럼 지운 이유와 이름을 Dockerfile 주석 · `tests/arch/deploy.test.ts` 에 남겨야 한다.
+- `elkjs` 를 지우면 `npm ls` 에 "missing" 문제가 생긴다. Dockerfile 의 빌드 멈춤 검사는 "extraneous" 만 보므로 걸리지 않지만, 테스트 도구 지우기(R-15)처럼 지운 이유와 이름을 Dockerfile 주석 · `tests/arch/deploy.test.ts` 에 남겨야 한다.
 - 크기: `elkjs` 7.7MB.
 
 판단(기획): 고지 파일 안(A)과 별개로 **운영 이미지에서 `elkjs` 를 지운다** — 운영에서 쓰지 않는 패키지라 취약점 관리 대상만 늘리고(ISMS-P 2.10.8 · 2.11.2, R-15 와 같은 이유), EPL 고지 대상도 하나 준다. `@prisma/studio-core`(Apache-2.0)는 남긴다. 화면 변화가 없어 다음 걸음의 지적 개설에 함께 넣는다.
 
 ## 7. 결과 (v0.3 · 2026-12-21, 기획 판단)
 
-- 03-decisions 13-295 — 빌드 때 `npm sbom` 고지 파일, 허용 목록(MIT · ISC · BSD-2/3 · 0BSD · Apache-2.0 · Unlicense · MPL-2.0 · OFL-1.1 · CC-BY-4.0 · LGPL-3.0-or-later 동적 연결만) 구조 시험, `license` 칸, 운영 이미지에서 `elkjs` 제거.
+- 03-decisions 13-295 — 빌드 때 `npm sbom` 고지 파일, 허용 목록(MIT · ISC · BSD-2/3 · 0BSD · Apache-2.0 · Unlicense · MPL-2.0 · OFL-1.1 · CC-BY-4.0 · LGPL-3.0-or-later 동적 연결만) 구조 테스트, `license` 칸, 운영 이미지에서 `elkjs` 제거.
 - 01-structure **R-249** 개설(하, R-248 뒤). 완료 조건에 elkjs 를 지운 이미지로 빈 DB 에 `migrate deploy` 를 끝까지 돌리는 확인을 넣음.
 - 화면 링크(안 B)는 설치처 요구가 생기면 결정 보드로 묻는다.
 

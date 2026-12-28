@@ -3,8 +3,8 @@ import { overflowsX, watchErrors } from './helpers'
 
 /**
  * 의견 보내기 · 의견함(03-flows 24, 03-decisions 13-71 · 13-75 · 13-111 ~ 13-115, 리뷰 R-46)을 **화면으로** 본다.
- * 시험 계정은 최고 관리자라 의견함이 열린다(다른 사람의 404 · 권한은 DB 시험이 본다). 서버는 `FEEDBACK_REPO` 를 예시 저장소로 띄운다
- * (verify.md "화면 왕복"). GitHub 로 실제로 나가지 않게 github.com 요청은 이 시험 안에서 가짜로 답한다.
+ * 테스트 계정은 최고 관리자라 의견함이 열린다(다른 사람의 404 · 권한은 DB 테스트가 본다). 서버는 `FEEDBACK_REPO` 를 예시 저장소로 띄운다
+ * (verify.md "화면 왕복"). GitHub 로 실제로 나가지 않게 github.com 요청은 이 테스트 안에서 가짜로 답한다.
  */
 
 const REPO = process.env.E2E_FEEDBACK_REPO ?? 'example-owner/example-repo'
@@ -102,7 +102,7 @@ test('의견함 — 보낸 의견이 접수로 들고, 반려는 사유가 있�
   await expect(page.locator('.fb-table thead th').first()).toHaveText('구분')
   const row = page.locator('.fb-table tbody tr').filter({ hasText: `E2E 결함 ${tag}` })
   await expect(row.locator('td').nth(0)).toHaveText('결함')
-  // 목록의 적은 사람 칸은 직무만 — 이름(시험 계정의 이름 admin)은 상세에만(13-114)
+  // 목록의 적은 사람 칸은 직무만 — 이름(테스트 계정의 이름 admin)은 상세에만(13-114)
   await expect(row.locator('td').nth(2)).not.toContainText('admin')
   await expect(row.locator('.tag')).toHaveText('접수')
   await row.getByRole('link', { name: `E2E 결함 ${tag}` }).click()

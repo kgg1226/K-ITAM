@@ -70,7 +70,7 @@ function isPublicV4(n: number[]): boolean {
   if (a === 192 && b === 168) return false // 사설
   if (a === 192 && b === 0 && (c === 0 || c === 2)) return false // IETF 예약 · 문서용 TEST-NET-1
   if (a === 192 && b === 88 && c === 99) return false // 6to4 중계(폐지)
-  if (a === 198 && (b === 18 || b === 19)) return false // 성능 시험용
+  if (a === 198 && (b === 18 || b === 19)) return false // 성능 테스트용
   if (a === 198 && b === 51 && c === 100) return false // 문서용 TEST-NET-2
   if (a === 203 && b === 0 && c === 113) return false // 문서용 TEST-NET-3
   if (a >= 224) return false // 멀티캐스트 · 예약 · 브로드캐스트

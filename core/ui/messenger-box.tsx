@@ -14,9 +14,9 @@ const WEBHOOK_DOC: Record<MessengerKind, string> = {
 }
 
 /**
- * 관리자 설정 › 알림 · 메신저 의 "메신저 연결"(screens.md, 03-flows 17 "메신저 연결 상태와 시험 발송", 03-decisions 13-281, 리뷰 R-234).
+ * 관리자 설정 › 알림 · 메신저 의 "메신저 연결"(screens.md, 03-flows 17 "메신저 연결 상태와 테스트 발송", 03-decisions 13-281, 리뷰 R-234).
  * **메신저** 칸(Slack · Microsoft Teams · Google Chat · 사용 안 함) · **웹훅 주소** 칸(13-147, 리뷰 R-62) · 연결 상태 줄(13-278 외부 연동 줄 꼴) ·
- * 시험 발송. 칸 · 시험 발송은 `notify` 수정 권한이 있을 때만. 주소는 화면으로 오지 않는다 — 서버가 준 끝 네 자리만 보이고, 넣은 값은
+ * 테스트 발송. 칸 · 테스트 발송은 `notify` 수정 권한이 있을 때만. 주소는 화면으로 오지 않는다 — 서버가 준 끝 네 자리만 보이고, 넣은 값은
  * 저장한 뒤 칸에서 지운다. 서버 설정이 있으면 두 칸을 잠근다.
  */
 export function MessengerBox({ status: initial, editable }: { status: MessengerStatusDto; editable: boolean }) {

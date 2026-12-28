@@ -95,7 +95,7 @@ describe('Docusign', () => {
   const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
   const pem = privateKey.export({ type: 'pkcs1', format: 'pem' }).toString()
 
-  it('인증 호스트는 운영 · 시험 둘만', () => {
+  it('인증 호스트는 운영 · 테스트 둘만', () => {
     expect(docusignAuthHost({})).toBe('account.docusign.com')
     expect(docusignAuthHost({ DOCUSIGN_AUTH_HOST: 'account-d.docusign.com' })).toBe('account-d.docusign.com')
     expect(() => docusignAuthHost({ DOCUSIGN_AUTH_HOST: 'evil.example.com' })).toThrow(SyncConfigError)

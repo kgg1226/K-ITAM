@@ -6,7 +6,7 @@ import { overflowsX, uniqueTag, watchErrors } from './helpers'
  * - 신고 화면 "종류" 선택(기본 분실) → 자산 머리 태그 "사고 · 악성코드".
  * - 보안 사고 탭: 값 줄(올해 종류별, 0 인 종류는 뺌) · "종류" 선택 칸 · 판정 대기 표의 종류 태그 · "판정 대기" 칩 · 확인 항목 n(접힘).
  * - 분실 외 종류의 판정 "조치 완료" · "종결 — 사고 아님" — 조치 완료는 사고 없음으로 돌아간다.
- * 이 시험이 만든 자산만 본다(이름의 꼬리 글자로 찾는다). 이름은 지어낸 값이다.
+ * 이 테스트가 만든 자산만 본다(이름의 꼬리 글자로 찾는다). 이름은 지어낸 값이다.
  */
 const blank = { serial: null, attrs: {}, model: null, osProduct: null, osRelease: null, osEdition: null, warrantyUntil: null, eolUntil: null }
 
@@ -112,7 +112,7 @@ test('보안 사고 — 종류를 골라 신고하고, 탭에서 종류별로 �
   // 되돌린다 — 남은 둘은 종결
   await page.goto('/ko/incidents')
   for (const s of ['나', '다']) {
-    await rowOf(s).locator('.incidents__judge input').fill('시험 정리')
+    await rowOf(s).locator('.incidents__judge input').fill('테스트 정리')
     await rowOf(s).locator('button:has-text("종결")').click()
     await expect(rowOf(s)).toHaveCount(0, { timeout: 15_000 })
   }

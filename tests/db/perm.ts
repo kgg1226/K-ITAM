@@ -1,4 +1,4 @@
-// DB 시험이 권한 그룹을 만드는 자리. cleanDb 가 그룹 표를 비우므로 필요한 시험이 스스로 만든다(tests/db/clean.ts).
+// DB 테스트가 권한 그룹을 만드는 자리. cleanDb 가 그룹 표를 비우므로 필요한 테스트가 스스로 만든다(tests/db/clean.ts).
 import { prisma } from '@/core/infra/db'
 import { AREAS, type Perms } from '@/core/domain/auth/ctx'
 

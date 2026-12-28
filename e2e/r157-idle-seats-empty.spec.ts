@@ -4,14 +4,14 @@ import { PrismaClient } from '@prisma/client'
 import { overflowsX, uniqueTag, watchErrors } from './helpers'
 
 /**
- * 리뷰 R-157 · 리뷰 209 — 미사용 시트 비용 화면의 값이 적을 때. **빈 시험 DB(마이그레이션 · 시드만)에서만 돈다** — `E2E_EMPTY_DB=1` 일 때.
- * 이 화면은 기간이 "최근 n개월" 뿐이라 공용 시험 DB 에서는 다른 시험의 플랜이 늘 있어 이 상태를 만들 수 없다.
+ * 리뷰 R-157 · 리뷰 209 — 미사용 시트 비용 화면의 값이 적을 때. **빈 테스트 DB(마이그레이션 · 시드만)에서만 돈다** — `E2E_EMPTY_DB=1` 일 때.
+ * 이 화면은 기간이 "최근 n개월" 뿐이라 공용 테스트 DB 에서는 다른 테스트의 플랜이 늘 있어 이 상태를 만들 수 없다.
  * ① 단가 플랜이 하나도 없으면 — 위 카드 · 플랜 구획 · 그래프 없이 안내 줄 하나.
  * ② 지난달까지 미사용이 있었고 지금은 다 쓰는 플랜 하나 — 누계 카드는 그 금액(플랜 하나라 막대 없음), 이번 달 카드 ₩0 과 지난달 금액,
  *    플랜 구획은 "미사용 시트가 없습니다." 한 줄(README 화면별 판단), 이번 달 목록 줄 없음.
  * 밝은 · 어두운 × 1280 · 390px 캡처는 `SHOT_DIR` 이 있을 때만. 이름은 지어낸 값, 메일은 example.com.
  */
-test.skip(process.env.E2E_EMPTY_DB !== '1', '빈 시험 DB 에서만 — E2E_EMPTY_DB=1')
+test.skip(process.env.E2E_EMPTY_DB !== '1', '빈 테스트 DB 에서만 — E2E_EMPTY_DB=1')
 
 async function post<T = { id: string }>(page: Page, url: string, data: unknown): Promise<T> {
   const res = await page.request.post(url, { data })

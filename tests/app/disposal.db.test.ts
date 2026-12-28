@@ -145,7 +145,7 @@ describe('퇴사 처리 때 같은 이메일의 로그인 계정을 막는다(F-
   it('막히지 않은 마지막 시스템 운영자 계정은 막지 않는다', async () => {
     const p = await person('다른 운영자', `${tag}-op2@example.com`)
     await login(uid('op2'), `${tag}-op2@example.com`, 'SUPERADMIN')
-    // 다른 시험이 남긴 시스템 운영자까지 모두 막아, op2 와 OP 만 남게 한다. 그다음 OP 도 막는다.
+    // 다른 테스트가 남긴 시스템 운영자까지 모두 막아, op2 와 OP 만 남게 한다. 그다음 OP 도 막는다.
     const others = await prisma.user.findMany({ where: { role: 'SUPERADMIN', id: { not: uid('op2') } }, select: { id: true } })
     await prisma.loginLock.createMany({ data: others.map((u) => ({ userId: u.id, reason: 'TEST' })) })
     await expect(leave(p.id)).rejects.toThrow(Conflict)

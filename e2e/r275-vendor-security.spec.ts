@@ -9,7 +9,7 @@ import { uniqueTag, watchErrors } from './helpers'
  * - 갱신 계약은 앞 계약 기록을 이어받아 보인다(title "앞 계약에서 이어받음"). 일회 구매에는 ⋯ 항목 · 칸이 없다
  * - 계약 목록: "보안 조항 확인 필요" 버튼 · 이름 뒤 태그 · 주소 조건 `security=` 의 결과 문장과 "조건 해제"
  * - 정기 점검 연 1회 줄: 완료 창 자동 줄 "유효 계약 n건 · 일회 구매 m건 제외" · 결과별 표 · "보기 →"
- * 권한 · 형식 · 다운로드 사슬 · 건수는 DB 시험 `tests/app/vendor-security.db.test.ts` 가 본다.
+ * 권한 · 형식 · 다운로드 사슬 · 건수는 DB 테스트 `tests/app/vendor-security.db.test.ts` 가 본다.
  * 기능 "외부 계약 보안 조항" 은 저장 api 로 켜고 끝에서 끈다. 이름은 지어낸 값. 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r275/).
  */
 test.describe.configure({ mode: 'serial' })
@@ -23,7 +23,7 @@ async function shot(page: Page, name: string) {
 }
 
 async function feature(page: Page, on: boolean) {
-  const r = await page.request.put('/api/settings/features', { data: { id: 'vendor-security', on, reason: '시험 — 외부 계약 보안 조항' } })
+  const r = await page.request.put('/api/settings/features', { data: { id: 'vendor-security', on, reason: '테스트 — 외부 계약 보안 조항' } })
   expect(r.status()).toBe(200)
 }
 
@@ -61,7 +61,7 @@ test('계약 상세 기록 · 이어받기 · 목록 태그 · 필터 · 주소 
   const errors = watchErrors(page)
   const tag = uniqueTag(5)
   const c = db()
-  // 캡처는 이 시험이 만든 계약만 보여야 한다 — 지난 회차의 계약(결제 없음) · 기록을 지우고 이 업무 기록을 치운다(이 시험이 만든 것만)
+  // 캡처는 이 테스트가 만든 계약만 보여야 한다 — 지난 회차의 계약(결제 없음) · 기록을 지우고 이 업무 기록을 치운다(이 테스트가 만든 것만)
   const old = { vendor: { startsWith: 'VS 예시' } }
   await c.contractSecurity.deleteMany({ where: { contract: old } })
   await c.contract.updateMany({ where: old, data: { previousId: null } })

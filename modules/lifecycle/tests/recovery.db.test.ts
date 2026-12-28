@@ -1,4 +1,4 @@
-// 핵심 자산 복구 계획 · 복구 시험 기록 · 재해 복구 시험 건수(03-flows 40 · 26, 03-decisions 13-302, 리뷰 R-256).
+// 핵심 자산 복구 계획 · 복구 테스트 기록 · 재해 복구 테스트 건수(03-flows 40 · 26, 03-decisions 13-302, 리뷰 R-256).
 // DB 를 쓰는 테스트다. npm run test:db 로 돌린다.
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { prisma } from '@/core/infra/db'
@@ -95,7 +95,7 @@ describe('복구 계획 수정 — recovery_plan 과 RECOVERY_PLAN 이 한 트�
   })
 })
 
-describe('복구 시험 기록 — 계획이 있어야 하고, 목표 밖이면 개선 사항 필수', () => {
+describe('복구 테스트 기록 — 계획이 있어야 하고, 목표 밖이면 개선 사항 필수', () => {
   it('계획 없음 · 미래 · 목표 밖 개선 사항 없음은 거절, 기록은 recovery_test + RECOVERY_TEST', async () => {
     const a = await core('결제 서버')
     const t = (p: Partial<{ testedOn: string; hours: number; minutes: number; note: string | null }>) =>
@@ -118,12 +118,12 @@ describe('복구 시험 기록 — 계획이 있어야 하고, 목표 밖이면 
   })
 })
 
-describe('목록 선택 칸 · 재해 복구 시험 건수 · 내보내기 행', () => {
+describe('목록 선택 칸 · 재해 복구 테스트 건수 · 내보내기 행', () => {
   async function world() {
     const none = await core('A-계획 없음')
-    const untested = await core('B-시험 없음')
+    const untested = await core('B-테스트 없음')
     const stale = await core('C-1년 지남')
-    const fresh = await core('D-최근 시험')
+    const fresh = await core('D-최근 테스트')
     await registerAsset(admin, { name: 'E-가용성 1', classId: null, ...blank })
     for (const x of [untested, stale, fresh]) await updateRecoveryPlan(admin, plan(x.id))
     await createRecoveryTest(admin, { id: stale.id, testedOn: shiftDays(today, -366), hours: 2, minutes: 0 })
@@ -138,9 +138,9 @@ describe('목록 선택 칸 · 재해 복구 시험 건수 · 내보내기 행',
     expect((await listAssetQueryChoices(off(admin))).recovery).toBe(false)
     const names = async (recovery: 'core' | 'none' | 'untested' | 'stale') =>
       (await listAssetPage(admin, { recovery })).rows.map((r) => r.name)
-    expect(await names('core')).toEqual(['A-계획 없음', 'B-시험 없음', 'C-1년 지남', 'D-최근 시험'])
+    expect(await names('core')).toEqual(['A-계획 없음', 'B-테스트 없음', 'C-1년 지남', 'D-최근 테스트'])
     expect(await names('none')).toEqual(['A-계획 없음'])
-    expect(await names('untested')).toEqual(['A-계획 없음', 'B-시험 없음'])
+    expect(await names('untested')).toEqual(['A-계획 없음', 'B-테스트 없음'])
     expect(await names('stale')).toEqual(['C-1년 지남'])
   })
 
@@ -154,7 +154,7 @@ describe('목록 선택 칸 · 재해 복구 시험 건수 · 내보내기 행',
     await world()
     const rows = await listRecoveryPlansNow(admin, 100)
     expect(rows).toHaveLength(4)
-    const d = rows.find((r) => r.name === 'D-최근 시험')!
+    const d = rows.find((r) => r.name === 'D-최근 테스트')!
     expect(d).toMatchObject({ rto: '4시간', rpo: '1일', alternative: '예비 서버로 수동 전환', testedOn: shiftDays(today, -30), took: '6시간', result: '목표 밖', tests: 1 })
     expect(rows.find((r) => r.name === 'A-계획 없음')).toMatchObject({ rto: '', testedOn: '', result: '', tests: 0 })
     await expect(listRecoveryPlansNow(off(admin), 100)).rejects.toThrow(NotFound)

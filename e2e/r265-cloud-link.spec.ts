@@ -5,7 +5,7 @@ import { overflowsX, uniqueTag, watchErrors } from './helpers'
 
 /**
  * 리뷰 R-265 — 기존 클라우드 자산 연결 후보(03-flows 31 "연결 후보" · "연결", 03-decisions 13-313).
- * `E2E_CLOUD=1`(서버를 `CLOUD_PROVIDER=aws` 와 **빈 DB** 로 띄웠을 때만) 일 때 돈다. 판정 규칙 · 이력 · 권한은 DB 시험 `tests/app/cloud-link.db.test.ts` 가 본다.
+ * `E2E_CLOUD=1`(서버를 `CLOUD_PROVIDER=aws` 와 **빈 DB** 로 띄웠을 때만) 일 때 돈다. 판정 규칙 · 이력 · 권한은 DB 테스트 `tests/app/cloud-link.db.test.ts` 가 본다.
  * 자원 ID · 이름 · 계정 번호는 지어낸 값. 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r265/).
  */
 
@@ -104,7 +104,7 @@ test('결과 화면 — 연결 후보 줄 · 체크 잠금 · 확인 창으로 �
   await page.setViewportSize({ width: 390, height: 900 })
   expect(await overflowsX(page)).toBe(false)
 
-  // 다시 후보로 되돌린 뒤 연결 — 지운 거절 기록은 시험 DB 에서만
+  // 다시 후보로 되돌린 뒤 연결 — 지운 거절 기록은 테스트 DB 에서만
   const c2 = db()
   try { await c2.cloudLinkDismiss.deleteMany({ where: { assetId: webId } }) } finally { await c2.$disconnect() }
   await page.setViewportSize({ width: 1280, height: 900 })

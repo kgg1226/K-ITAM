@@ -1,11 +1,11 @@
-// 시험용 가짜 회사 계정 공급자(OIDC) — 리뷰 R-236. 같은 서버 안(127.0.0.1)에서만 뜬다. 사람 · 이메일은 example.com 지어낸 값만 쓴다.
+// 테스트용 가짜 회사 계정 공급자(OIDC) — 리뷰 R-236. 같은 서버 안(127.0.0.1)에서만 뜬다. 사람 · 이메일은 example.com 지어낸 값만 쓴다.
 // 발견 문서 · 서명 키(JWKS) · 로그인(authorize — 바로 되돌림 주소로 보낸다) · 토큰 · 사용자 정보 다섯 주소를 둔다.
-// 서명은 Node 내장 crypto 의 RS256 — 라이브러리를 들이지 않는다. DB 시험(tests/app/company-login.db.test.ts)과 e2e(r236)가 같이 쓴다.
+// 서명은 Node 내장 crypto 의 RS256 — 라이브러리를 들이지 않는다. DB 테스트(tests/app/company-login.db.test.ts)과 e2e(r236)가 같이 쓴다.
 
 import { createServer, type Server } from 'node:http'
 import { createHash, generateKeyPairSync, randomBytes, sign, type KeyObject } from 'node:crypto'
 
-/** `emailVerified` 를 빼면 참, `null` 이면 `email_verified` 클레임 자체를 싣지 않는다(리뷰 296 시험) */
+/** `emailVerified` 를 빼면 참, `null` 이면 `email_verified` 클레임 자체를 싣지 않는다(리뷰 296 테스트) */
 export type MockProfile = { sub: string; email: string; name: string; emailVerified?: boolean | null }
 
 const verifiedClaim = (p: MockProfile) =>
@@ -31,7 +31,7 @@ export async function startMockOidc(port = 0, clientId = 'k-itam-test'): Promise
   const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
   const kid = randomBytes(6).toString('hex')
   const jwk = { ...(publicKey.export({ format: 'jwk' }) as Record<string, string>), kid, alg: 'RS256', use: 'sig' }
-  let next: MockProfile = { sub: 'mock-1', email: 'user@example.com', name: '시험 사용자' }
+  let next: MockProfile = { sub: 'mock-1', email: 'user@example.com', name: '테스트 사용자' }
   /** 발급한 코드 → 사람 · nonce · PKCE */
   const codes = new Map<string, { p: MockProfile; nonce: string | null; challenge: string | null; redirect: string }>()
   const tokens = new Map<string, MockProfile>()

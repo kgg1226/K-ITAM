@@ -88,7 +88,7 @@ describe('listPeopleByIds — 주소가 가리키는 사람만', () => {
 
 describe("listPeopleToPick — 관리 책임자 후보(범위 'manager')", () => {
   const tag = `pick-mgr-${Date.now().toString(36)}`
-  // cleanDb 는 user 를 지우지 않는다 — 시험마다 이 시험의 user 를 직접 지운다
+  // cleanDb 는 user 를 지우지 않는다 — 테스트마다 이 테스트의 user 를 직접 지운다
   const dropUsers = () => prisma.user.deleteMany({ where: { id: { startsWith: tag } } })
   beforeEach(dropUsers)
   afterAll(dropUsers)

@@ -57,7 +57,7 @@ async function submitLogin(page: Page, password: string): Promise<boolean> {
     // **`aside nav a` 만으로는 들어왔는지 알 수 없다.** 비밀번호 변경 화면에도 메뉴가 보인다 —
     // 그것을 성공으로 읽어 로그인이 조용히 실패했다(07-pitfalls 47). 변경 화면이면 #cur 가 있다.
     await page.waitForSelector('#cur, aside nav a', { timeout: 20_000 })
-    // 한 사람 한 세션(13-348 ①) — 새로 로그인하면 공용 로그인 상태(state.json)의 세션이 끝난다. 다음 시험이 쓰게 새 세션으로 바꿔 둔다
+    // 한 사람 한 세션(13-348 ①) — 새로 로그인하면 공용 로그인 상태(state.json)의 세션이 끝난다. 다음 테스트가 쓰게 새 세션으로 바꿔 둔다
     await page.context().storageState({ path: STATE_FILE })
     return true
   }
@@ -143,16 +143,16 @@ export async function ensurePeople(page: Page, want = 3) {
 }
 
 /**
- * 시험 계정을 임직원과 잇는다 — 공용 계정은 만든 사람이 임시 책임자라 **임직원과 이어진 계정만 만든다**
+ * 테스트 계정을 임직원과 잇는다 — 공용 계정은 만든 사람이 임시 책임자라 **임직원과 이어진 계정만 만든다**
  * (03-flows 21 "공용 계정을 만들 때", 01-structure R-30). 시드는 임직원 없는 계정만 만들므로, 같은 이메일의 임직원
- * "시험 관리자" 를 두고 권한 부여로 잇는다(이미 있으면 잇기만 — 임시 비밀번호는 나오지 않는다). 그 임직원 이름을 돌려준다.
+ * "테스트 관리자" 를 두고 권한 부여로 잇는다(이미 있으면 잇기만 — 임시 비밀번호는 나오지 않는다). 그 임직원 이름을 돌려준다.
  */
 export async function ensureAdminPerson(page: Page): Promise<string> {
   const people = (await (await page.request.get('/api/directory/people')).json()) as { id: string; name: string; email?: string }[]
   let me = people.find((p) => p.email?.toLowerCase() === ADMIN.email.toLowerCase())
   if (!me) {
     const made = await page.request.post('/api/directory/people', {
-      data: { name: '시험 관리자', email: ADMIN.email, orgId: null, jobRoleId: null },
+      data: { name: '테스트 관리자', email: ADMIN.email, orgId: null, jobRoleId: null },
     })
     expect(made.ok()).toBe(true)
     me = (await made.json()) as { id: string; name: string }
@@ -165,7 +165,7 @@ export async function ensureAdminPerson(page: Page): Promise<string> {
 /**
  * **이름으로 찾아 다시 쓰는 소프트웨어**(리뷰 R-104) — 같은 이름이 있으면 그것을, 없으면 새로 만든다. 소프트웨어 이름은 겹칠 수
  * 없고 계정 · 계약 대상이 붙으면 지울 수 없어, 돌릴 때마다 새로 만들면 앞선 실행이 남긴 것이 쌓인다. 쌓이면 이름 차례 500개 목록
- * (`listSoftware` · `JOB_DEFAULT_MAX_ITEMS`)에서 뒤 차례 이름이 밀린다. 그런 목록에서 찾는 시험은 이름을 숫자로 시작해 맨 앞에 둔다.
+ * (`listSoftware` · `JOB_DEFAULT_MAX_ITEMS`)에서 뒤 차례 이름이 밀린다. 그런 목록에서 찾는 테스트는 이름을 숫자로 시작해 맨 앞에 둔다.
  */
 export async function softwareNamed(page: Page, name: string): Promise<{ id: string }> {
   const res = await page.request.get(`/api/account/software?q=${encodeURIComponent(name)}`)
@@ -259,7 +259,7 @@ export async function ensureSeatFixture(page: Page): Promise<string> {
 }
 
 /**
- * 시험이 만든 퇴사자 한 사람의 파기 예정일을 **지난 날로 당긴다** — 보유기간이 지난 퇴사자(파기 대상)를 만드는 길이 이것뿐이다.
+ * 테스트가 만든 퇴사자 한 사람의 파기 예정일을 **지난 날로 당긴다** — 보유기간이 지난 퇴사자(파기 대상)를 만드는 길이 이것뿐이다.
  * 화면 · api 는 내일보다 이른 파기 예정일을 받지 않으므로(03-decisions 13-172 ②, 리뷰 R-79) 보유기간이 지난 사람은 날이 흘러야만
  * 생긴다. e2e 한 회차 안에서는 DB 의 그 칸 하나만 바꾼다 — 서버와 같은 `.env` 의 `DATABASE_URL` 을 쓴다.
  * 퇴사(`LEFT`) 상태인 그 사람 한 줄이 아니면 멈춘다(다른 줄 · 재직자를 건드리지 않는다).
@@ -278,7 +278,7 @@ export async function backdateRetain(personId: string, day = '2020-01-01') {
 }
 
 /**
- * 시험이 만든 자산 하나의 이력 시각을 **지난 날로 당긴다** — 라이프사이클 띠(03-decisions 13-252 · 리뷰 R-190)의 구간은 이력 시각으로 만들어지는데,
+ * 테스트가 만든 자산 하나의 이력 시각을 **지난 날로 당긴다** — 라이프사이클 띠(03-decisions 13-252 · 리뷰 R-190)의 구간은 이력 시각으로 만들어지는데,
  * 앱은 이력을 지금 시각으로만 적는다. 이력은 화면과 같은 api 로 남기고(상태 변경 · 이력이 한 트랜잭션), 그 자산의 이력 시각만 바꾼다.
  * 이력을 시각 순으로(같은 시각이면 묶어) `days`(KST 'YYYY-MM-DD', 정오)를 하나씩 준다. 묶음 수와 날 수가 다르면 이력 목록을 보이고 멈춘다.
  */
@@ -300,7 +300,7 @@ export async function backdateAssetEvents(assetId: string, days: string[]) {
 }
 
 /**
- * 시험이 만든 대여 자산 하나의 반납 예정일을 **원하는 날로 옮긴다** — 보조저장매체 대여(리뷰 R-193)의 "30일 안" · "지남" 모습은 날이 흘러야만
+ * 테스트가 만든 대여 자산 하나의 반납 예정일을 **원하는 날로 옮긴다** — 보조저장매체 대여(리뷰 R-193)의 "30일 안" · "지남" 모습은 날이 흘러야만
  * 생긴다(화면 · api 는 오늘보다 뒤만 받는다, 03-flows 28). 대여는 화면과 같은 api 로 만들고 그 자산의 그 칸 하나만 바꾼다.
  * 사용 중이고 대여 중인 그 자산 한 줄이 아니면 멈춘다.
  */
@@ -318,7 +318,7 @@ export async function moveLoanDue(assetId: string, day: string) {
 }
 
 /**
- * 시험이 만든 반출 자산 하나의 반입 예정일을 **원하는 날로 옮긴다** — 기기 반출입(리뷰 R-194)의 "30일 안" · "반입 지연" 모습은 날이 흘러야만
+ * 테스트가 만든 반출 자산 하나의 반입 예정일을 **원하는 날로 옮긴다** — 기기 반출입(리뷰 R-194)의 "30일 안" · "반입 지연" 모습은 날이 흘러야만
  * 생긴다(화면 · api 는 반출일 뒤만 받는다, 03-flows 29). 반출은 화면과 같은 api 로 만들고 그 자산의 그 칸 하나만 바꾼다(`moveLoanDue` 와 같은 꼴).
  */
 export async function moveCarryDue(assetId: string, day: string) {
@@ -335,7 +335,7 @@ export async function moveCarryDue(assetId: string, day: string) {
 }
 
 /**
- * 오늘(한국 날짜)에서 `months` 개월 · `days` 일 뒤를 ISO(`2026-12-03`)로 — 서버 · 화면 코드와 **따로** 셈한 시험의 기댓값.
+ * 오늘(한국 날짜)에서 `months` 개월 · `days` 일 뒤를 ISO(`2026-12-03`)로 — 서버 · 화면 코드와 **따로** 셈한 테스트의 기댓값.
  * 달을 더한 날이 그 달에 없으면 그 달의 마지막 날이다(1월 31일 + 1개월 = 2월 28일).
  */
 export function kstDay({ months = 0, days = 0 }: { months?: number; days?: number } = {}): string {
@@ -385,17 +385,17 @@ export async function unusedClassCode(page: Page, head: string): Promise<string>
 }
 
 /**
- * **실사 회차를 닫기 전에, 이 시험이 보지 않는 항목을 확인해 둔다**(리뷰 R-107 나, 03-decisions 13-190 ②).
+ * **실사 회차를 닫기 전에, 이 테스트가 보지 않는 항목을 확인해 둔다**(리뷰 R-107 나, 03-decisions 13-190 ②).
  *
  * 회차는 폐기되지 않은 모든 자산으로 열리고, 마감하면 확인하지 못한 항목이 모두 미확인(유예)으로 남아 "지난 회차" 표에 실린다.
  * `operations` · `r80-four` 가 실행마다 회차를 열고 거의 전부를 미확인으로 닫아, 쌓인 e2e DB 에서 줄이 자산 수 × 회차 수로 커졌고
  * `/ko/audit` 이 12초 · 6MB 가 되어 "회차 열기" 칸이 제때 그려지지 못했다. 실사 화면(앱 코드)은 바꾸지 않는다(13-190 ②) —
- * 시험이 남기는 미확인 줄을 줄인다.
+ * 테스트가 남기는 미확인 줄을 줄인다.
  *
  * - 기본 — 열린 회차의 미확인(`PENDING`) 항목을 `keep`(자산번호)에 든 것만 남기고 확인한다. 마감하면 `keep` 만 미확인이 된다.
  * - `past: true` — 닫힌 회차의 유예 중(`MISSING`) 항목(앞선 실행이 남긴 것)을 확인한다. 유예 중 확인은 화면에 있는 길이다(03-flows 9).
  *   조사 대상으로 넘어간(`ESCALATED`) 항목은 확인할 수 없어 그대로 둔다. 이 정리는 `auth.setup.ts` 가 실행마다 한 번 한다 —
- *   예전 시험이 쌓은 수천 줄을 처음 한 번 걷어 내고, 그 뒤로는 남는 줄이 거의 없다.
+ *   예전 테스트가 쌓은 수천 줄을 처음 한 번 걷어 내고, 그 뒤로는 남는 줄이 거의 없다.
  *
  * 무엇을 확인할지는 DB 에서 읽기만 하고(서버와 같은 `.env` 의 `DATABASE_URL`), 확인은 화면과 같은 api(`/api/audit/check`)로 한다 —
  * 상태 변경 · 자산 이력이 앱의 한 트랜잭션으로 남는다. 화면을 열기 **전에** 부른다(쌓인 표를 그리는 데 드는 시간을 기다리지 않게).

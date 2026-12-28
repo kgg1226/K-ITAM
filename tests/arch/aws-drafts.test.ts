@@ -1,4 +1,4 @@
-// AWS 정책 · 수명 규칙 초안(deploy/aws/) 구조 시험 — 03-decisions 13-333 · 리뷰 R-281, 정본 docs/design/08-cloud.md.
+// AWS 정책 · 수명 규칙 초안(deploy/aws/) 구조 테스트 — 03-decisions 13-333 · 리뷰 R-281, 정본 docs/design/08-cloud.md.
 // 운영자가 자리표시만 바꿔 붙여 넣는 파일이라, 08-cloud 의 원칙(지우기 없음 · 동작 * 없음 · main 하나 · 숫자)을 여기서 지킨다.
 import { describe, expect, it } from 'vitest'
 import { readFileSync, readdirSync } from 'node:fs'
@@ -98,7 +98,7 @@ describe('AWS 초안 — deploy/aws (08-cloud, 13-333 · 리뷰 R-281)', () => {
 
   it('수명 규칙 숫자가 08-cloud 표와 같다 — 덤프 30 · 세션 기록 365 · 이전 버전 7 · 멀티파트 7 · ECR 3', () => {
     const cloud = readFileSync(join(ROOT, 'docs/design/08-cloud.md'), 'utf8')
-    // 문서 쪽 숫자를 먼저 확인한다 — 문서가 바뀌면 이 시험과 초안을 같이 고친다
+    // 문서 쪽 숫자를 먼저 확인한다 — 문서가 바뀌면 이 테스트와 초안을 같이 고친다
     expect(cloud).toMatch(/일일 덤프\(`daily\/`\) \| 올린 뒤 \*\*30일\*\*/)
     expect(cloud).toMatch(/이전 버전이 된 뒤 \*\*7일\*\*/)
     expect(cloud).toMatch(/세션 기록\(`session\/`\) \| 올린 뒤 \*\*365일\*\*/)

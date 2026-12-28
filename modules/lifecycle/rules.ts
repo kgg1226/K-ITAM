@@ -676,9 +676,9 @@ export const RTO_MINUTES: Readonly<Record<RecoveryTime, number>> = { H4: 240, D1
 
 /** 대체 수단 · 개선 사항의 최대 길이 */
 export const RECOVERY_TEXT_MAX = 200
-/** 걸린 시간의 상한(시간) — 시험 기록 창의 시간 칸 0~72 */
+/** 걸린 시간의 상한(시간) — 테스트 기록 창의 시간 칸 0~72 */
 export const RECOVERY_HOURS_MAX = 72
-/** 시험일이 이 날 수보다 오래되면 "시험 1년 지남" */
+/** 테스트일이 이 날 수보다 오래되면 "테스트 1년 지남" */
 export const RECOVERY_STALE_DAYS = 365
 
 /** 자산 목록 "복구 계획" 선택 칸의 값(screens "자산 목록") — 모두 핵심 자산 안에서 */
@@ -695,7 +695,7 @@ export function recoveryOver(minutes: number, rto: RecoveryTime): boolean {
   return minutes > RTO_MINUTES[rto]
 }
 
-/** 시험일이 오늘에서 365일 넘게 지났는가 */
+/** 테스트일이 오늘에서 365일 넘게 지났는가 */
 /** 데이터 손실 허용(RPO)을 밀리초로 — 해당 없음은 null(색 없음) */
 export const RPO_MS: Readonly<Record<RecoveryPoint, number | null>> = { H1: 3_600_000, D1: 86_400_000, W1: 604_800_000, NONE: null }
 
@@ -742,7 +742,7 @@ export function recoveryMinutesOf(hours: number, minutes: number): number | null
   return hours * 60 + minutes
 }
 
-/** 복구 시험 기록 창의 판정 — 목표 밖이면 개선 사항 필수(서버도 같은 함수) */
+/** 복구 테스트 기록 창의 판정 — 목표 밖이면 개선 사항 필수(서버도 같은 함수) */
 export function recoveryTestProblem(
   v: RecoveryTestInput, today: string, rto: RecoveryTime,
 ): { field: 'testedOn' | 'took' | 'note'; message: string } | null {
@@ -756,12 +756,12 @@ export function recoveryTestProblem(
   return null
 }
 
-/** 재해 복구 시험 줄의 건수(03-flows 26) 재료 — 핵심 자산 한 대 */
+/** 재해 복구 테스트 줄의 건수(03-flows 26) 재료 — 핵심 자산 한 대 */
 export type DrRow = { rto: RecoveryTime | null; tests: readonly { testedOn: string; minutes: number }[] }
 
 /**
- * 재해 복구 시험 완료 때 남길 건수 — 핵심 자산 · 복구 계획 없음(목표 시간 빔) · 시험 기록 없음 · 시험 1년 지남(가장 늦은 시험이 365일 넘음) ·
- * 목표 밖(가장 늦은 시험이 목표 시간을 넘음, 계획이 있을 때만)
+ * 재해 복구 테스트 완료 때 남길 건수 — 핵심 자산 · 복구 계획 없음(목표 시간 빔) · 테스트 기록 없음 · 테스트 1년 지남(가장 늦은 테스트가 365일 넘음) ·
+ * 목표 밖(가장 늦은 테스트가 목표 시간을 넘음, 계획이 있을 때만)
  */
 export function drCounts(rows: readonly DrRow[], today: string): { core: number; none: number; untested: number; stale: number; over: number } {
   const out = { core: rows.length, none: 0, untested: 0, stale: 0, over: 0 }
@@ -775,7 +775,7 @@ export function drCounts(rows: readonly DrRow[], today: string): { core: number;
   return out
 }
 
-/** 시험일이 가장 늦은 기록 — 같은 날이면 뒤에 온 것 */
+/** 테스트일이 가장 늦은 기록 — 같은 날이면 뒤에 온 것 */
 export function latestTest<T extends { testedOn: string }>(tests: readonly T[]): T | null {
   let best: T | null = null
   for (const t of tests) if (best === null || t.testedOn >= best.testedOn) best = t

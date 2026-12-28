@@ -8,14 +8,14 @@ import { overflowsX, uniqueTag, watchErrors } from './helpers'
  * 리뷰 R-279 — 즉시 내보내기 "위험 평가 자료"(03-flows 15, 03-decisions 13-327, 기준 그림 risk-export-1222).
  * - 기능 "위험 평가 자료"(보안과 심사)가 켜졌을 때만 자산 목록 바로 아래 줄 · 보조 글 "자산별 · 판단 칸 4개 비움" · 칸 목록 title
  * - 골라서 만들면 묶음에 `위험 평가 자료.csv` — 머리 열여섯(판단 칸 넷이 끝), 판단 칸은 빈 칸
- * 값 · 권한(사고 칸 빼기) · 기록은 DB 시험 `modules/evidence/tests/risk-export.db.test.ts` 가 본다. 기능은 저장 api 로 켜고 끝에서 끈다.
+ * 값 · 권한(사고 칸 빼기) · 기록은 DB 테스트 `modules/evidence/tests/risk-export.db.test.ts` 가 본다. 기능은 저장 api 로 켜고 끝에서 끈다.
  * 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r279/).
  */
 test.describe.configure({ mode: 'serial' })
 test.use({ deviceScaleFactor: 2 })
 
 async function feature(page: Page, on: boolean) {
-  const r = await page.request.put('/api/settings/features', { data: { id: 'risk-export', on, reason: '시험 — 위험 평가 자료' } })
+  const r = await page.request.put('/api/settings/features', { data: { id: 'risk-export', on, reason: '테스트 — 위험 평가 자료' } })
   expect(r.status()).toBe(200)
 }
 
@@ -102,7 +102,7 @@ test('기능이 꺼지면 줄이 없고, 켜면 자산 목록 바로 아래 — 
   const lines = zipText(zip, '위험 평가 자료.csv').replace(/^\uFEFF/, '').split('\r\n').filter(Boolean)
   expect(lines[0]).toBe('"자산번호","이름","분류","상태","사용 조직","관리 책임자","C·I·A","보안 등급","보안 지원 종료","PC 보안","클라우드 대조","사고(1년)","위협","취약성","위험도","보호대책"')
   const sv = lines.find((l) => l.startsWith(`"RK-SV-${tag}"`))!
-  // 값이 없는 칸은 빈칸(13-361 ③) — 시험 서버는 연동이 꺼져 있어 PC 보안 · 클라우드 대조가 비고 목록.txt 에 한 줄(④)
+  // 값이 없는 칸은 빈칸(13-361 ③) — 테스트 서버는 연동이 꺼져 있어 PC 보안 · 클라우드 대조가 비고 목록.txt 에 한 줄(④)
   expect(sv).toContain('"3·3·3","1등급",,,,1,,,,')
   // 판단 칸 넷은 빈 칸 — 줄 끝이 빈 값 넷
   for (const l of lines.slice(1)) expect(l.endsWith(',,,,')).toBe(true)

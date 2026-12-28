@@ -19,7 +19,7 @@ test('폐기 확인 — 자산번호 · 시리얼을 다시 적고 사유를 적
 
   // ── 화면을 건너 api 를 불러도 서버가 다시 대조한다 ──
   const bad = await page.request.post(`/api/lifecycle/assets/${id}/action`, {
-    data: { action: 'DISPOSE', confirmAssetNo: assetNo, confirmSerial: 'WRONG', reason: '시험' },
+    data: { action: 'DISPOSE', confirmAssetNo: assetNo, confirmSerial: 'WRONG', reason: '테스트' },
   })
   expect(bad.status()).toBe(400)
   expect(((await bad.json()) as { message: string }).message).toBe('시리얼이 맞지 않습니다.')
@@ -70,7 +70,7 @@ async function disposedAsset(page: import('@playwright/test').Page, tag: string)
   const { id } = (await made.json()) as { id: string }
   const { assetNo } = (await (await page.request.get(`/api/lifecycle/assets/${id}`)).json()) as { assetNo: string }
   const done = await page.request.post(`/api/lifecycle/assets/${id}/action`, {
-    data: { action: 'DISPOSE', confirmAssetNo: assetNo, confirmSerial: serial, reason: '시험 — 폐기 화면 틀' },
+    data: { action: 'DISPOSE', confirmAssetNo: assetNo, confirmSerial: serial, reason: '테스트 — 폐기 화면 틀' },
   })
   expect(done.ok()).toBe(true)
   return assetNo

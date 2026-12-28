@@ -8,7 +8,7 @@ import { kstDay, overflowsX, setPlanSeats, uniqueTag, watchErrors } from './help
  * - 상세: 플랜 요약 표 이름은 "플랜 요약" 만. 플랜 카드 계약 칸은 갱신일이 위 "가장 이른 갱신" 과 같으면 "계약 있음" 꼬리표만,
  *   다를 때만 날짜 한 줄 — 출처("소프트웨어 계약을 따름" · "이 플랜의 계약")는 적지 않는다. "직무로 선택할 수 없는 계정 n건" 은
  *   직무별 막대 머리 한 곳만. 표 아래 시트 집계 주석이 없다.
- * 이 시험이 만든 소프트웨어만 본다(이름은 지어낸 값, 메일은 example.com). 값이 적을 때는 **빈 시험 DB 에서만** — `E2E_EMPTY_DB=1`.
+ * 이 테스트가 만든 소프트웨어만 본다(이름은 지어낸 값, 메일은 example.com). 값이 적을 때는 **빈 테스트 DB 에서만** — `E2E_EMPTY_DB=1`.
  * 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r184/).
  */
 
@@ -122,7 +122,7 @@ for (const width of [1280, 390]) {
 }
 
 test('값이 적을 때 — 소프트웨어가 없어도 뺀 글이 없고, 플랜 · 계약 없는 상세도 같다 (R-184, 빈 DB)', async ({ page }) => {
-  test.skip(!process.env.E2E_EMPTY_DB, '빈 시험 DB(E2E_EMPTY_DB=1)에서만')
+  test.skip(!process.env.E2E_EMPTY_DB, '빈 테스트 DB(E2E_EMPTY_DB=1)에서만')
   const errors = watchErrors(page)
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto('/ko/software')

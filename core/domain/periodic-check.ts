@@ -25,7 +25,7 @@ export const CHECK_FEATURE: Readonly<Partial<Record<CheckTask, FeatureId>>> = {
   NETWORK_MAP_REVIEW: 'network-map',
   // 주요 직무자 재검토(13-301 · 리뷰 R-255) — 보안과 심사 묶음
   KEY_ROLE_REVIEW: 'key-roles',
-  // 재해 복구 시험(13-302 · 리뷰 R-256) — 보안과 심사 묶음
+  // 재해 복구 테스트(13-302 · 리뷰 R-256) — 보안과 심사 묶음
   DR_TEST: 'recovery-plan',
   // 공개 서버 점검(13-319 · 리뷰 R-271) — 보안과 심사 묶음
   PUBLIC_SERVER_REVIEW: 'public-servers',
@@ -98,7 +98,7 @@ export const CHECK_CYCLE_OF: Readonly<Record<FixedCycleTask, CheckCycle>> = {
   SOFTWARE_REVIEW: 'YEARLY',
   // 주요 직무자 재검토(03-decisions 13-301, 리뷰 R-255) — 완료 때 주요 직무자 · 1등급 직무 수를 남긴다(03-flows 26)
   KEY_ROLE_REVIEW: 'YEARLY',
-  // 재해 복구 시험(03-decisions 13-302, 리뷰 R-256) — 완료 때 핵심 자산 · 복구 계획 없음 · 시험 기록 없음 · 시험 1년 지남 · 목표 밖 수를 남긴다(03-flows 26)
+  // 재해 복구 테스트(03-decisions 13-302, 리뷰 R-256) — 완료 때 핵심 자산 · 복구 계획 없음 · 테스트 기록 없음 · 테스트 1년 지남 · 목표 밖 수를 남긴다(03-flows 26)
   DR_TEST: 'YEARLY',
   // 공개 서버 점검(03-decisions 13-319 ④, 리뷰 R-271) — 완료 때 외부 공개 · 관리 포트 열림 수를 남긴다(03-flows 26 · 42)
   PUBLIC_SERVER_REVIEW: 'QUARTERLY',

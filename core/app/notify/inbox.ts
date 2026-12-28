@@ -354,7 +354,7 @@ export async function writeReceivers(tx: Prisma.TransactionClient, ctx: Ctx, inp
  *
  * 받을 수 있는 역할이 아닌 계정은 막는다(E-3). 저장과 이력(`NOTIFICATION_RECEIVER_CHANGE`)이 한 트랜잭션이다
  * (절대 규칙 6). 빈 목록이면 그 종류는 시스템 운영자 전원이 받는다(E-4). 화면은 여러 종류를 한 번에 저장한다
- * (`saveNotifySettings`, S-13) — 이 함수는 한 종류만 바꾸는 자리(시험 · 시드)에 남는다.
+ * (`saveNotifySettings`, S-13) — 이 함수는 한 종류만 바꾸는 자리(테스트 · 시드)에 남는다.
  */
 export async function setReceivers(ctx: Ctx, input: { kind: string; userIds: string[] }): Promise<void> {
   requireAssign(ctx)

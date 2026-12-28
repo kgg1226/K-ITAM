@@ -20,7 +20,7 @@ const log = () => prisma.changeLog.findMany({ where: { entityId: 'featuresOn' },
 
 beforeEach(async () => {
   await clean()
-  await prisma.user.upsert({ where: { id: SU }, create: { id: SU, name: '기능 시험 최고', email: `${SU}@example.com`, role: 'SUPERADMIN' }, update: {} })
+  await prisma.user.upsert({ where: { id: SU }, create: { id: SU, name: '기능 테스트 최고', email: `${SU}@example.com`, role: 'SUPERADMIN' }, update: {} })
 })
 afterAll(async () => {
   await clean()
@@ -43,9 +43,9 @@ describe('기능 켜고 끄기 저장 (R-287)', () => {
   })
 
   it('모르는 기능 · 기본 기능 끄기 · 사유 없음은 400', async () => {
-    await expect(saveFeature(su, { id: 'nope', on: false, reason: '시험' })).rejects.toBeInstanceOf(Invalid)
-    await expect(saveFeature(su, { id: 'eol', on: 'no', reason: '시험' })).rejects.toBeInstanceOf(Invalid)
-    await expect(saveFeature(su, { id: 'asset', on: false, reason: '시험' })).rejects.toBeInstanceOf(Invalid)
+    await expect(saveFeature(su, { id: 'nope', on: false, reason: '테스트' })).rejects.toBeInstanceOf(Invalid)
+    await expect(saveFeature(su, { id: 'eol', on: 'no', reason: '테스트' })).rejects.toBeInstanceOf(Invalid)
+    await expect(saveFeature(su, { id: 'asset', on: false, reason: '테스트' })).rejects.toBeInstanceOf(Invalid)
     await expect(saveFeature(su, { id: 'eol', on: false, reason: '  ' })).rejects.toBeInstanceOf(Invalid)
     await expect(saveFeature(su, { id: 'eol', on: false, reason: 'x'.repeat(201) })).rejects.toBeInstanceOf(Invalid)
     expect(await log()).toEqual([])
@@ -91,13 +91,13 @@ describe('기능 탭 · 예약 작업 · 정기 점검 (2차)', () => {
     expect(dto.groups[0]!.rows.every((r) => r.on && r.locked === 'basic')).toBe(true)
     // 운영 묶음은 켜진 채 설치된다 — 업무 도구 시트 · 임직원 자동 반영 · 클라우드 구성도는 연결 정보가 있어야 해서 처음에 꺼짐(13-349 ② · 13-350)
     expect(dto.groups[1]!.rows.every((r) => r.on === !['seat-sync', 'people-sync', 'unlisted-apps', 'cloud-map'].includes(r.id) && r.locked === null)).toBe(true)
-    await saveFeature(su, { id: 'eol', on: false, reason: '시험' })
+    await saveFeature(su, { id: 'eol', on: false, reason: '테스트' })
     const after = await listFeatures(su)
     expect(after.groups[1]!.rows.find((r) => r.id === 'eol')!.on).toBe(false)
   })
 
   it('꺼진 기능의 작업은 건너뛰고, 보관 기간 정리 작업은 돈다(13-345)', async () => {
-    await saveFeature(su, { id: 'feedback', on: false, reason: '시험' })
+    await saveFeature(su, { id: 'feedback', on: false, reason: '테스트' })
     const plain = vi.fn(async () => 'ran')
     const purge = vi.fn(async () => 'ran')
     await runJob({ name: `${tag}-plain`, cron: '0 2 * * *', feature: 'feedback', run: plain })
@@ -107,7 +107,7 @@ describe('기능 탭 · 예약 작업 · 정기 점검 (2차)', () => {
   })
 
   it('월간 내보내기를 끈 채 실제 정리 작업(export-cleanup)을 돌리면 5년 지난 묶음이 지워지고 EXPORT_PURGE 가 남는다(13-345)', async () => {
-    await saveFeature(su, { id: 'monthly-export', on: false, reason: '시험' })
+    await saveFeature(su, { id: 'monthly-export', on: false, reason: '테스트' })
     expect((await featuresNow()).has('monthly-export')).toBe(false)
     const sixYearsAgo = new Date(Date.now() - 6 * 366 * 24 * 60 * 60 * 1000)
     const old = await prisma.exportSnapshot.create({
@@ -128,9 +128,9 @@ describe('기능 탭 · 예약 작업 · 정기 점검 (2차)', () => {
   it('자산 실사를 끄면 정기 점검의 실사 줄이 없고, 다시 켜면 꺼져 있던 동안 끝난 해는 묻지 않는다', async () => {
     const has = async () => (await listPeriodicChecks(await withOn())).rows.some((r) => r.task === 'ASSET_AUDIT')
     expect(await has()).toBe(true)
-    await saveFeature(su, { id: 'inventory-audit', on: false, reason: '시험' })
+    await saveFeature(su, { id: 'inventory-audit', on: false, reason: '테스트' })
     expect(await has()).toBe(false)
-    await saveFeature(su, { id: 'inventory-audit', on: true, reason: '시험' })
+    await saveFeature(su, { id: 'inventory-audit', on: true, reason: '테스트' })
     const since = (await featureOnSince(['inventory-audit'])).get('inventory-audit')
     expect(since).toMatch(/^\d{4}-\d{2}-\d{2}$/)
     const row = (await listPeriodicChecks(await withOn())).rows.find((r) => r.task === 'ASSET_AUDIT')!

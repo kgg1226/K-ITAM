@@ -24,7 +24,7 @@ const featuresOn = (ids: readonly string[]) =>
 let me: Ctx
 let ids: { p1: string; p2: string; p3: string; left: string }
 
-// cleanDb 는 계정을 지우지 않는다 — 이 시험이 만든 계정만 지운다(다른 시험의 최고 관리자도 세므로 비운 뒤 센다)
+// cleanDb 는 계정을 지우지 않는다 — 이 테스트가 만든 계정만 지운다(다른 테스트의 최고 관리자도 세므로 비운 뒤 센다)
 const dropUsers = () => prisma.user.deleteMany({ where: { id: { in: ['u-seg1', 'u-seg2'] } } })
 
 beforeEach(async () => {
@@ -58,9 +58,9 @@ async function seed(actor = 'u-seg1') {
     { assetId: a.id, type: 'UPDATE', actorId: actor, occurredAt: IN },
   ] })
   await prisma.permissionChange.createMany({ data: [
-    { kind: 'ROLE', after: {}, reason: '시험', changedBy: actor, at: IN },
-    { kind: 'ROLE', after: {}, reason: '시험', changedBy: null, source: 'SYSTEM', at: IN },
-    { kind: 'ROLE', after: {}, reason: '시험', changedBy: actor, at: BEFORE },
+    { kind: 'ROLE', after: {}, reason: '테스트', changedBy: actor, at: IN },
+    { kind: 'ROLE', after: {}, reason: '테스트', changedBy: null, source: 'SYSTEM', at: IN },
+    { kind: 'ROLE', after: {}, reason: '테스트', changedBy: actor, at: BEFORE },
   ] })
   await prisma.changeLog.createMany({ data: [
     { entity: 'person', entityId: ids.left, type: 'PERSON_LEFT', action: 'UPDATE', actorId: actor, at: IN },
@@ -86,7 +86,7 @@ describe('직무 분리 보완 검토 줄(13-318 · 리뷰 R-270)', () => {
     expect(r?.period).toBe('2026-H2')
     expect(r?.cycle).toBe('HALF')
     const s = r!.segregation!
-    // 최고 관리자 수는 지금 계정 기준 — 공용 시험 DB 에는 다른 시험의 최고 관리자도 있다
+    // 최고 관리자 수는 지금 계정 기준 — 공용 테스트 DB 에는 다른 테스트의 최고 관리자도 있다
     const n = await prisma.user.count({ where: { role: 'SUPERADMIN' } })
     expect(s.counts.superadmins).toBe(n)
     expect(s.line).toBe(`최고 관리자 ${n}명 · 2026년 하반기`)

@@ -8,8 +8,8 @@ import { uniqueTag, watchErrors } from './helpers'
  * - 자산 없는 훈련 행: ⋯ "실제 사고로 변경" 흐림 + title
  * - 자산 있는 훈련 행: ⋯ "실제 사고로 변경" → 사유(선택) 창 → 실제 행(분실 의심) · 변경 이력 "실제 사고로 변경"
  * - 그 실제 행: ⋯ "훈련으로 변경" → 사유 필수 창 → 다시 훈련 행 · 자산 상태 복원 · 변경 이력 "훈련으로 변경"
- * 거절 조건 · 알림 · 올해 건수는 DB 시험 `tests/app/incident-drill.db.test.ts` 가 본다. 기능은 저장 api 로 켜고 끝에서 끈다.
- * 이 시험이 만든 훈련 기록은 끝에서 지운다(시험 DB 전용). 이름은 지어낸 값. 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r289/).
+ * 거절 조건 · 알림 · 올해 건수는 DB 테스트 `tests/app/incident-drill.db.test.ts` 가 본다. 기능은 저장 api 로 켜고 끝에서 끈다.
+ * 이 테스트가 만든 훈련 기록은 끝에서 지운다(테스트 DB 전용). 이름은 지어낸 값. 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r289/).
  */
 test.describe.configure({ mode: 'serial' })
 test.use({ deviceScaleFactor: 2 })
@@ -25,7 +25,7 @@ async function shot(page: Page, name: string) {
 }
 
 async function feature(page: Page, on: boolean) {
-  const r = await page.request.put('/api/settings/features', { data: { id: 'incident-drill', on, reason: '시험 — 사고 대응 모의훈련' } })
+  const r = await page.request.put('/api/settings/features', { data: { id: 'incident-drill', on, reason: '테스트 — 사고 대응 모의훈련' } })
   expect(r.status()).toBe(200)
 }
 

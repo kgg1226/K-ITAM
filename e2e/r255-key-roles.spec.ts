@@ -6,7 +6,7 @@ import { overflowsX, uniqueTag, watchErrors } from './helpers'
  * - 임직원 목록 "보안 등급" 선택 칸(1등급 = 주요 직무자) · 직무 값 뒤 "· n등급"(회색)
  * - 정기 점검 연 1회 "주요 직무자 재검토" 줄 — 링크는 임직원 목록(퇴사 제외 + 1등급), 완료 창에 명단 다운로드 링크
  * - 명단 CSV(/api/directory/key-roles) — 이메일 없음
- * 기능 "주요 직무자" 는 저장 api 로 켜고 끝에서 다시 끈다. 이 시험이 만든 직무 · 사람만 본다(목록은 직무 필터를 함께 건다).
+ * 기능 "주요 직무자" 는 저장 api 로 켜고 끝에서 다시 끈다. 이 테스트가 만든 직무 · 사람만 본다(목록은 직무 필터를 함께 건다).
  * 메일은 example.com, 이름은 지어낸 값.
  */
 test.describe.configure({ mode: 'serial' })
@@ -17,7 +17,7 @@ const shot = async (page: Page, name: string) => {
 }
 
 async function feature(page: Page, on: boolean) {
-  const r = await page.request.put('/api/settings/features', { data: { id: 'key-roles', on, reason: '시험 — 주요 직무자' } })
+  const r = await page.request.put('/api/settings/features', { data: { id: 'key-roles', on, reason: '테스트 — 주요 직무자' } })
   expect(r.status()).toBe(200)
 }
 
@@ -91,7 +91,7 @@ test('관리자 — 보안 등급 필터 · 정기 점검 줄 · 명단 다운�
   await shot(page, 'r255-check-dialog-light-1280')
   await page.keyboard.press('Escape')
 
-  // 명단 — 이 시험의 세 사람이 있고 이메일은 없다
+  // 명단 — 이 테스트의 세 사람이 있고 이메일은 없다
   const res = await page.request.get('/api/directory/key-roles')
   expect(res.status()).toBe(200)
   expect(res.headers()['content-type']).toContain('text/csv')

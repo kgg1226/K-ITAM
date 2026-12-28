@@ -1,7 +1,7 @@
 // 업무 도구 시트 할당 자동 반영의 바깥 조회와 대조 규칙(03-flows 41, 03-decisions 13-349 · 리뷰 R-293).
 //
 // - 방향은 공급자 → 원장 하나뿐이다. 이 파일은 **조회만** 부른다 — Google Licensing 의 insert · patch · update · delete,
-//   Microsoft Graph 의 `assignLicense` 와 POST · PATCH · DELETE 를 부르지 않는다(구조 시험 `tests/arch/seat-sync-readonly.test.ts`).
+//   Microsoft Graph 의 `assignLicense` 와 POST · PATCH · DELETE 를 부르지 않는다(구조 테스트 `tests/arch/seat-sync-readonly.test.ts`).
 //   POST 는 두 토큰 끝점(`GOOGLE_TOKEN_URL` · `msTokenUrl`)에만 쓴다.
 // - SDK 를 넣지 않고 REST 를 직접 부른다(06-tech-choices "바깥 주소 허용 목록"). Google 서비스 계정 JWT 는 Node 내장 `crypto` 로 RS256 서명.
 // - 연결 정보(서비스 계정 키 · 클라이언트 암호)는 로그 · 화면 · 오류 메시지 · 기록에 남기지 않는다(절대 규칙 9) —
@@ -14,7 +14,7 @@ import {
 } from '@/core/app/workspace/http'
 import { seatEmailOf } from '@/core/app/workspace/http'
 
-// 공용 바탕(core/app/workspace/http)의 이름을 그대로 다시 연다 — 이 모듈의 서비스 · 시험이 한 곳에서 읽는다
+// 공용 바탕(core/app/workspace/http)의 이름을 그대로 다시 연다 — 이 모듈의 서비스 · 테스트가 한 곳에서 읽는다
 export {
   GOOGLE_PRODUCT, GOOGLE_SCOPE, GOOGLE_TOKEN_URL, googleAssertion, msNextUrl, msTokenUrl, realSeatFetch, seatEmailOf, seatReasonOf,
   SeatConfigError, SeatHttpError, SeatNetworkError, SeatParseError,

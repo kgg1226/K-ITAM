@@ -8,8 +8,8 @@ import { overflowsX, uniqueTag, watchErrors } from './helpers'
  * - 클라우드 밖 서버: 매일 도메인 확인이 올린 "외부 공개 후보" 를 목록 둘째 줄에서 확인 · 아님 → 태그 · 상세 근거 줄 · 이력
  * - 클라우드 서버: 매일 판정(`cloud_exposure`)을 자원 ID 로 맞춰 태그 · 관리 포트 주황
  * - 목록 "표시" 칸 · "공개 후보 n" 링크, 정기 점검 분기 "공개 서버 점검" 줄 · 완료 창 표
- * 후보 · 판정은 서버 작업(도메인 확인 · 클라우드 대조)이 만들므로 시험은 그 결과 줄을 DB 에 넣는다 — 판정 자체(AWS 응답 · 규칙)는
- * DB 시험 `tests/app/public-servers.db.test.ts` 가 본다. 기능 "외부 공개 서버" 는 저장 api 로 켜고 끝에서 다시 끈다.
+ * 후보 · 판정은 서버 작업(도메인 확인 · 클라우드 대조)이 만들므로 테스트는 그 결과 줄을 DB 에 넣는다 — 판정 자체(AWS 응답 · 규칙)는
+ * DB 테스트 `tests/app/public-servers.db.test.ts` 가 본다. 기능 "외부 공개 서버" 는 저장 api 로 켜고 끝에서 다시 끈다.
  * IP 는 문서용 대역(198.51.100.x · 203.0.113.x), 이름은 지어낸 값. 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r271/).
  */
 test.describe.configure({ mode: 'serial' })
@@ -22,7 +22,7 @@ async function shot(page: Page, name: string) {
 }
 
 async function feature(page: Page, on: boolean) {
-  const r = await page.request.put('/api/settings/features', { data: { id: 'public-servers', on, reason: '시험 — 외부 공개 서버' } })
+  const r = await page.request.put('/api/settings/features', { data: { id: 'public-servers', on, reason: '테스트 — 외부 공개 서버' } })
   expect(r.status()).toBe(200)
 }
 
@@ -47,7 +47,7 @@ test('관리자 — 후보 확인 · 아님, 태그 · 근거 줄, 표시 칸, �
   const ip = `198.51.100.${10 + Math.floor(Math.random() * 200)}`
   const ip2 = `198.51.100.${Math.floor(Math.random() * 9) + 1}`
   const c = db()
-  // 캡처는 이 시험이 만든 줄만 보여야 한다 — 지난 회차가 남긴 이 시험의 후보 · 판정 줄을 먼저 지운다(이 시험이 만든 이름만)
+  // 캡처는 이 테스트가 만든 줄만 보여야 한다 — 지난 회차가 남긴 이 테스트의 후보 · 판정 줄을 먼저 지운다(이 테스트가 만든 이름만)
   await c.publicCandidate.deleteMany({ where: { asset: { OR: [{ name: { startsWith: '메일 중계 서버 ' } }, { name: { startsWith: '사내 위키 ' } }] } } })
   await c.cloudExposure.deleteMany({ where: { resourceId: { startsWith: 'i-0e2e' } } })
   let mailId = ''
@@ -138,7 +138,7 @@ test('관리자 — 후보 확인 · 아님, 태그 · 근거 줄, 표시 칸, �
   await theme(page, 'dark', 1280)
   await shot(page, 'detail-confirmed-dark-1280')
 
-  // 클라우드 판정 — 관리 포트가 모든 주소에 열린 서버는 주황 태그 · 포트 주황(판정 줄은 매일 대조가 쓴다 — 시험은 결과만 넣는다)
+  // 클라우드 판정 — 관리 포트가 모든 주소에 열린 서버는 주황 태그 · 포트 주황(판정 줄은 매일 대조가 쓴다 — 테스트는 결과만 넣는다)
   const c2 = db()
   try {
     await c2.asset.update({ where: { id: webId }, data: { attrs: { resource_id: `i-0e2e${tag.toLowerCase().replace(/[^0-9a-f]/g, 'a')}` } } })

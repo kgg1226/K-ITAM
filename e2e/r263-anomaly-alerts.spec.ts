@@ -9,7 +9,7 @@ import { overflowsX, uniqueTag, watchErrors } from './helpers'
  * - 가림을 끈 즉시 내보내기는 "마스킹 해제 내보내기" 한 건.
  * - 알림함 줄의 점은 주황(빨강이 아님), 누르면 각자 로그인 이력 · 변경 이력으로 간다.
  * - 받을 알림에서는 끌 수 없음 · 메신저 발송 스위치가 켠 채로 잠겨 있다.
- * 출처 IP 는 벤치마크 예약 대역 198.18.x.1 ~ 10(다른 시험과 겹치지 않음). 아이디는 지어낸 example.com 주소다.
+ * 출처 IP 는 벤치마크 예약 대역 198.18.x.1 ~ 10(다른 테스트와 겹치지 않음). 아이디는 지어낸 example.com 주소다.
  */
 
 const DIR = 'docs/review/captures/r263'

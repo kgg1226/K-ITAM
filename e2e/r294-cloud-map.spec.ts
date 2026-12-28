@@ -9,8 +9,8 @@ import { overflowsX, uniqueTag, watchErrors } from './helpers'
  * - 켜면 탭 "파일 버전" · "클라우드": 머리 줄 건수 · "자동" · "미등록 n" 태그, 상자(원장 있으면 목록에서 자산 상세 링크 · 없으면 점선),
  *   묶음 "서버 n대", 선택 강조, 화살표 키 이동, 넣지 못한 자원 목록, 수집 실패 · 권한 없음 줄
  * - ⋯ [버전으로 저장] → 파일 버전 판 목록에 새 줄(변경된 점 기본값 "클라우드 자동 · 날짜")
- * 수집은 서버 작업(`cloud-map`)이 하므로 시험은 그 결과 줄(`cloud_map` · `cloud_sync_run`)을 DB 에 넣는다 — 수집 자체(AWS 응답)는
- * DB 시험 `tests/app/cloud-map.db.test.ts` 가 본다. 클라우드 연결이 있는 서버(`CLOUD_PROVIDER=aws`)에서만 탭이 보이므로 그 부분은
+ * 수집은 서버 작업(`cloud-map`)이 하므로 테스트는 그 결과 줄(`cloud_map` · `cloud_sync_run`)을 DB 에 넣는다 — 수집 자체(AWS 응답)는
+ * DB 테스트 `tests/app/cloud-map.db.test.ts` 가 본다. 클라우드 연결이 있는 서버(`CLOUD_PROVIDER=aws`)에서만 탭이 보이므로 그 부분은
  * `E2E_CLOUD=1` 일 때만 돈다. 자원 ID · 이름 · 대역은 지어낸 값. 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r294/).
  */
 test.describe.configure({ mode: 'serial' })
@@ -23,7 +23,7 @@ async function shot(page: Page, name: string) {
   if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/${name}.png`, fullPage: true })
 }
 async function feature(page: Page, id: string, on: boolean) {
-  const r = await page.request.put('/api/settings/features', { data: { id, on, reason: '시험 — 클라우드 구성도' } })
+  const r = await page.request.put('/api/settings/features', { data: { id, on, reason: '테스트 — 클라우드 구성도' } })
   expect(r.status()).toBe(200)
 }
 async function theme(page: Page, t: 'light' | 'dark', width: number) {

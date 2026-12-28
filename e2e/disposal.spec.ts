@@ -8,7 +8,7 @@ import { backdateRetain, uniqueTag } from './helpers'
  */
 test('보유기간이 지난 퇴사자를 파기하면 이름 · 이메일이 가려지고 되돌릴 수 없다', async ({ page }) => {
   const tag = uniqueTag(7)
-  const name = `파기 시험 ${tag}`
+  const name = `파기 테스트 ${tag}`
   const res = await page.request.post('/api/directory/people', {
     data: { email: `e2e-dispose-${tag}@example.com`, name, orgId: null, jobRoleId: null },
   })
@@ -54,11 +54,11 @@ test('보유기간이 지난 퇴사자를 파기하면 이름 · 이메일이 �
 
 /**
  * R-23(03-decisions "확정 (2026-11-19, 셋째)") — 파기 전의 퇴사자는 사유를 적고 재직으로 되돌린다.
- * 파기한 사람에게 "퇴사 취소" 가 없는 것은 위 시험이 본다.
+ * 파기한 사람에게 "퇴사 취소" 가 없는 것은 위 테스트가 본다.
  */
 test('파기 전의 퇴사자는 사유를 적어야 재직으로 되돌릴 수 있고, 변경 이력에 남는다', async ({ page }) => {
   const tag = uniqueTag(7)
-  const name = `취소 시험 ${tag}`
+  const name = `취소 테스트 ${tag}`
   const res = await page.request.post('/api/directory/people', {
     data: { email: `e2e-revert-${tag}@example.com`, name, orgId: null, jobRoleId: null },
   })
@@ -77,7 +77,7 @@ test('파기 전의 퇴사자는 사유를 적어야 재직으로 되돌릴 수 
   // 사유를 적기 전에는 누를 수 없다
   const confirm = row.getByRole('button', { name: '취소 확정' })
   await expect(confirm).toBeDisabled()
-  await row.getByRole('textbox', { name: `${name} 취소 사유` }).fill(`E2E 시험 — 퇴사를 잘못 눌렀다 ${tag}`)
+  await row.getByRole('textbox', { name: `${name} 취소 사유` }).fill(`E2E 테스트 — 퇴사를 잘못 눌렀다 ${tag}`)
   await confirm.click()
 
   // 퇴사 목록에서 빠지고, 재직 목록에 파기 예정일 없이 나온다

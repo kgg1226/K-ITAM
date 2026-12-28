@@ -9,7 +9,7 @@ import { kstDay, pickPerson, shownDay, unusedClassCode, uniqueTag, watchErrors }
  * - 승인자 칸은 작업자로 고른 임직원을 잠근다. 서버 · 네트워크가 아닌 자산에는 ⋯ 항목이 없다
  * - 자산 목록 일괄 작업 줄 "작업 기록" — 고른 자산이 모두 대상일 때만 활성, 창 머리 "작업 기록 · 대상 n대"
  * - 정기 점검 분기 줄 완료 창: 자동 줄 "분기 작업 n건 · 외부 업체 m건" · 작업 종류별 표 · "보기 →" → 변경 이력 결과 문장과 "조건 해제"
- * 권한 · 일괄 트랜잭션 · 건수는 DB 시험 `tests/app/site-work.db.test.ts` 가 본다.
+ * 권한 · 일괄 트랜잭션 · 건수는 DB 테스트 `tests/app/site-work.db.test.ts` 가 본다.
  * 기능 "작업 기록" 은 저장 api 로 켜고 끝에서 끈다. 이름은 지어낸 값, 메일은 example.com. 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r276/).
  */
 test.describe.configure({ mode: 'serial' })
@@ -22,7 +22,7 @@ async function shot(page: Page, name: string) {
 }
 
 async function feature(page: Page, on: boolean) {
-  const r = await page.request.put('/api/settings/features', { data: { id: 'site-work', on, reason: '시험 — 작업 기록' } })
+  const r = await page.request.put('/api/settings/features', { data: { id: 'site-work', on, reason: '테스트 — 작업 기록' } })
   expect(r.status()).toBe(200)
 }
 
@@ -53,7 +53,7 @@ test('자산 상세 작업 기록 · 이력 줄 · 목록 일괄 · 분기 검�
   test.setTimeout(240_000)
   const errors = watchErrors(page)
   const tag = uniqueTag(5)
-  // 서버 · 네트워크 분류(랙 위치 속성) 하나 · 속성 없는 분류 하나 — 이 시험이 만든 분류만 쓴다
+  // 서버 · 네트워크 분류(랙 위치 속성) 하나 · 속성 없는 분류 하나 — 이 테스트가 만든 분류만 쓴다
   const srvCode = await unusedClassCode(page, 'W')
   const pcCode = await unusedClassCode(page, 'P')
   const c = db()
@@ -160,7 +160,7 @@ test('자산 상세 작업 기록 · 이력 줄 · 목록 일괄 · 분기 검�
     await expect(check).toBeVisible()
     await check.getByRole('button', { name: '완료 기록' }).click()
     const box = page.getByRole('dialog', { name: /보호구역 작업 기록 검토/ })
-    // 이 시험이 남긴 작업 — 부품 교체(외부 업체) 1 · 점검(임직원) 2. 캡처 DB 가 아니면 다른 실행의 작업이 더해질 수 있어 하한만 본다
+    // 이 테스트가 남긴 작업 — 부품 교체(외부 업체) 1 · 점검(임직원) 2. 캡처 DB 가 아니면 다른 실행의 작업이 더해질 수 있어 하한만 본다
     await expect(box.locator('.log-review__auto-val').first()).toHaveText(/^분기 작업 \d+건 · 외부 업체 \d+건$/)
     const nums = (await box.locator('.log-review__auto-val').first().innerText()).match(/\d+/g)!.map(Number)
     expect(nums[0]).toBeGreaterThanOrEqual(3)

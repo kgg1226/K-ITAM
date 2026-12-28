@@ -4,11 +4,11 @@ import { PrismaClient } from '@prisma/client'
 import { overflowsX, watchErrors } from './helpers'
 
 /**
- * 리뷰 R-234 — 알림 외부 발송의 메신저 선택(03-decisions 13-281, 03-flows 17 "메신저 연결 상태와 시험 발송").
+ * 리뷰 R-234 — 알림 외부 발송의 메신저 선택(03-decisions 13-281, 03-flows 17 "메신저 연결 상태와 테스트 발송").
  * 관리자 설정 › 알림 · 메신저: 메신저 선택 칸(Slack · Microsoft Teams · Google Chat · 사용 안 함) · 메신저마다 받는 웹훅 주소 꼴 ·
- * 만드는 법 링크 · 연결 상태 한 줄("발송 실패 · n일", 2일을 넘으면 주황) · 사용 안 함이면 주소 칸 · 시험 발송이 없다.
- * 시험 서버는 서버 설정 `MESSENGER_WEBHOOK_URL` · `SLACK_WEBHOOK_URL` 이 없어야 한다(칸이 열려 있어야). 예시 주소는 지어낸 값이고
- * 시험 발송은 누르지 않는다. 끝에서 메신저를 Slack · 주소 없음으로 되돌린다. 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r234/).
+ * 만드는 법 링크 · 연결 상태 한 줄("발송 실패 · n일", 2일을 넘으면 주황) · 사용 안 함이면 주소 칸 · 테스트 발송이 없다.
+ * 테스트 서버는 서버 설정 `MESSENGER_WEBHOOK_URL` · `SLACK_WEBHOOK_URL` 이 없어야 한다(칸이 열려 있어야). 예시 주소는 지어낸 값이고
+ * 테스트 발송은 누르지 않는다. 끝에서 메신저를 Slack · 주소 없음으로 되돌린다. 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r234/).
  */
 
 async function shot(page: Page, name: string) {
@@ -66,7 +66,7 @@ test('메신저 선택 — Teams · Google Chat 주소 꼴 · 만드는 법 링�
     await expect(box.locator('.messenger-box__line')).toContainText('Microsoft Teams')
     expect(await page.content()).not.toContain('e2eEXAMPLE')
 
-    // ── 발송 실패 · n일 — 마지막 성공 뒤의 실패한 메신저 알림 한 줄(시험이 넣고 끝에 지운다) ──
+    // ── 발송 실패 · n일 — 마지막 성공 뒤의 실패한 메신저 알림 한 줄(테스트가 넣고 끝에 지운다) ──
     const sent = await prisma.notificationLog.count({ where: { channel: 'SLACK', result: 'SENT' } })
     const row = await prisma.notificationLog.create({
       data: { kind: 'LOSS_REPORT', channel: 'SLACK', title: 'e2e r234', body: 'e2e r234', result: 'FAILED', retryCount: 4, createdAt: new Date(Date.now() - 3 * 86_400_000) },
@@ -102,11 +102,11 @@ test('메신저 선택 — Teams · Google Chat 주소 꼴 · 만드는 법 링�
     await page.evaluate(() => { document.documentElement.dataset.theme = 'light' })
     await shot(page, 'google-chat-390')
 
-    // ── 사용 안 함 — 주소 칸 · 시험 발송이 없고 "연결 안 됨" ──
+    // ── 사용 안 함 — 주소 칸 · 테스트 발송이 없고 "연결 안 됨" ──
     await page.setViewportSize({ width: 1280, height: 900 })
     await pick(page, 'NONE')
     await expect(box.getByLabel('웹훅 주소')).toHaveCount(0)
-    await expect(box.getByRole('button', { name: '시험 발송' })).toHaveCount(0)
+    await expect(box.getByRole('button', { name: '테스트 발송' })).toHaveCount(0)
     await expect(box.locator('.messenger-box__line .tag')).toHaveText('연결 안 됨')
     await shot(page, 'none-1280')
 
@@ -114,7 +114,7 @@ test('메신저 선택 — Teams · Google Chat 주소 꼴 · 만드는 법 링�
     await page.goto('/ko/settings/changes')
     await expect(page.locator('main')).not.toContainText('e2eEXAMPLE')
   } finally {
-    // 되돌린다 — Slack · 주소 없음(다음 시험의 출발점)
+    // 되돌린다 — Slack · 주소 없음(다음 테스트의 출발점)
     await page.setViewportSize({ width: 1280, height: 900 })
     await page.goto('/ko/settings/admin/notify')
     await pick(page, 'SLACK')

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { normalizeSearch, searchSettings } from './settings-search'
 
 const items = [
-  { label: 'Slack 연결', path: '관리자 설정 › 알림 · Slack', description: '연결 상태와 시험 발송', keywords: ['webhook'] },
+  { label: 'Slack 연결', path: '관리자 설정 › 알림 · Slack', description: '연결 상태와 테스트 발송', keywords: ['webhook'] },
   { label: 'Slack 발송', path: '관리자 설정 › 알림 · Slack', description: '알림 종류별 Slack 발송 켜기 · 끄기', keywords: [] },
   { label: '받을 알림', path: '일반 설정', description: '본인이 받는 알림을 켜고 끕니다', keywords: ['slack'] },
   { label: '허용 IP', path: '관리자 설정 › 접속 보안', description: '접속을 허용할 IP 목록', keywords: ['ip 제한'] },

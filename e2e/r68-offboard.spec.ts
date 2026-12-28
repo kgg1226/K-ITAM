@@ -10,7 +10,7 @@ import { ADMIN, ensureAdminPerson, pickPerson, watchErrors, uniqueTag } from './
  * 소프트웨어 목록 "관리 책임자 재지정 필요"(05-questions U5-7 (나) · 03-decisions 13-167)에 있다.
  *
  * 관리 책임자는 지정만으로는 맡지 않는다 — 받는 사람이 이관 확인해야 한다(03-flows 21). 그래서 그 사람에게 권한 부여로 로그인 계정을
- * 만들고(임시 비밀번호는 api 응답에서 받아 이 시험 안에서만 쓰고 남기지 않는다 — list-boxes.spec 과 같은 길) 그 계정으로 확인한다.
+ * 만들고(임시 비밀번호는 api 응답에서 받아 이 테스트 안에서만 쓰고 남기지 않는다 — list-boxes.spec 과 같은 길) 그 계정으로 확인한다.
  *
  * 빈 DB 를 전제하지 않는다 — 자기가 만든 것만 본다. 메일은 example.com, 이름은 지어낸 것이다(03-decisions 13-150).
  */
@@ -52,7 +52,7 @@ test('퇴사 정리 상자 — 세 묶음, 자산을 회수 접수해야 "퇴사
   expect(granted.tempPassword).toBeTruthy()
   await post(page, `/api/account/software/${managed.id}/manager`, { personId: person.id, reason: 'e2e 관리 책임자' })
   const ip = `192.0.2.${200 + randomInt(50)}`
-  // 비밀번호 변경도 IP 마다 센다(10초 3회) — 헤더 없는 문맥은 다른 시험과 한 버킷을 나눠 429 를 받는다(R-81)
+  // 비밀번호 변경도 IP 마다 센다(10초 3회) — 헤더 없는 문맥은 다른 테스트와 한 버킷을 나눠 429 를 받는다(R-81)
   const other = await browser.newContext({ baseURL: BASE, storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { 'x-real-ip': ip, origin: BASE } })
   const them = await other.newPage()
   const signIn = await other.request.post('/api/auth/sign-in/email', {

@@ -11,7 +11,7 @@
 | 판 번호 | `package.json` version `0.1.0`. 2026-12-05 뒤로 한 번도 오르지 않았다(main 커밋 1,300여 개) | `core/infra/app-version.ts` |
 | 판 번호를 쓰는 곳 | 공개 제보 이슈 본문 끝 "— K-ITAM 판 vX.Y.Z"(13-138), 의견함 묶음 현황의 "판 vX.Y.Z 에서 고쳐짐 — 업데이트하십시오"(13-131 ⑤ — 묶음이 `고침 vX.Y.Z` 로 닫히면 설치본 판과 비교) | `modules/feedback/service.ts` · `rules.ts` `compareVersions` |
 | 태그 · 릴리스 | 저장소에 git 태그 · GitHub 릴리스가 하나도 없다. 13-131 ⑤ 가 말하는 "릴리스 노트" 도 없다 | `gh api repos/.../releases` 0건 |
-| 배포 | main 푸시 → CI 시험 → ECR 이미지(커밋 이름) → SSM → `deploy.sh`. 문서만 바뀐 푸시는 건너뛴다(R-17 릴리스 관문) | `.github/workflows/ci.yml` · `.github/scripts/release-gate.sh` |
+| 배포 | main 푸시 → CI 테스트 → ECR 이미지(커밋 이름) → SSM → `deploy.sh`. 문서만 바뀐 푸시는 건너뛴다(R-17 릴리스 관문) | `.github/workflows/ci.yml` · `.github/scripts/release-gate.sh` |
 | 다른 설치처 | "이미지를 직접 빌드(`docker build -t ledger:<커밋> .`)하거나 받아 `bash deploy.sh <이미지>`" 한 줄뿐. 받을 이미지 저장소가 공개돼 있지 않다 | `deploy/README.md` "AWS 가 아닐 때" 표 |
 | 마이그레이션 | `deploy.sh` 가 배포 때 `prisma migrate deploy` 로 밀린 것을 차례로 적용한다. 여러 판을 건너뛰어도 순서대로 적용된다 | `deploy/deploy.sh` |
 
@@ -43,7 +43,7 @@
 - 판 번호 규칙(기획 판단 범위): `주.부.수` 셋. 마이그레이션이 있거나 설정값이 새로 필요하면 부 번호, 화면 · 동작이 같은 수정만이면 수 번호. 주 번호는 운영 배포 첫날 `1.0.0`. 첫 운영 배포 전까지는 `0.x`.
 - 주기는 1인 운영이라 "정해진 날" 보다 "지적 묶음이 닫히면" 이 현실적이다(예: 2주 또는 지적 10건). 숫자는 보드에서 여쭙는다.
 - 공개 이미지 저장소는 GitHub 컨테이너 저장소(ghcr)를 쓸 수 있다. GitHub 요금 문서는 "공개 패키지 사용은 무료" 이고 "컨테이너 저장소의 이미지 저장 · 대역폭은 현재 무료이며, 바뀌면 최소 한 달 전에 알린다" 고 적었다(GitHub Docs "GitHub Packages billing", 2026-11-10 사본 확인). 무료 정책이 "현재" 라 바뀔 수 있다는 점은 보드에 적는다.
-- 이미지를 공개하면 누구나 받을 수 있다. 이미지 안에 비밀값이 없는지는 Dockerfile 이 이미 지킨다(빌드 인자는 그 RUN 한 줄에만, R-17 계열 구조 시험) — 공개 전에 한 번 더 확인한다.
+- 이미지를 공개하면 누구나 받을 수 있다. 이미지 안에 비밀값이 없는지는 Dockerfile 이 이미 지킨다(빌드 인자는 그 RUN 한 줄에만, R-17 계열 구조 테스트) — 공개 전에 한 번 더 확인한다.
 
 ## 4. 판단 · 다음 걸음
 

@@ -74,10 +74,10 @@ async function enroll(userId: string, role: 'USER' | 'SUPERADMIN' = 'USER') {
 
 beforeEach(async () => {
   await clean()
-  for (const [id, name, role] of [[A, '기기 시험 가', 'USER'], [B, '기기 시험 나', 'USER'], [SUPER, '기기 시험 관리', 'SUPERADMIN'], [editor.userId, '기기 시험 수정', 'USER']] as const) {
+  for (const [id, name, role] of [[A, '기기 테스트 가', 'USER'], [B, '기기 테스트 나', 'USER'], [SUPER, '기기 테스트 관리', 'SUPERADMIN'], [editor.userId, '기기 테스트 수정', 'USER']] as const) {
     await prisma.user.upsert({ where: { id }, create: { id, name, email: id === A ? EMAIL_A : `${id}@example.com`, role }, update: { role, mustChangePassword: false } })
   }
-  // cleanDb 는 세션을 남긴다(시드 계정) — 이 시험의 계정 세션만 지운다
+  // cleanDb 는 세션을 남긴다(시드 계정) — 이 테스트의 계정 세션만 지운다
   await prisma.session.deleteMany({ where: { userId: { in: [A, B, SUPER, editor.userId] } } })
   const hash = await hashPassword(PW)
   await prisma.account.upsert({
@@ -245,16 +245,16 @@ describe('등록 기기 보기 · 해제(13-348 ⑤)', () => {
 
 describe('켜고 끄기(13-348 ②)', () => {
   it('접속 보안 수정 권한만 — 켤 때는 켜는 사람의 해제되지 않은 기기가 이 브라우저에 있어야', async () => {
-    await expect(updateMultiDevice(asUser(B), { on: true, reason: '시험' })).rejects.toBeInstanceOf(NotFound)
-    await expect(updateMultiDevice(editor, { on: true, reason: '시험' })).rejects.toBeInstanceOf(Conflict)
+    await expect(updateMultiDevice(asUser(B), { on: true, reason: '테스트' })).rejects.toBeInstanceOf(NotFound)
+    await expect(updateMultiDevice(editor, { on: true, reason: '테스트' })).rejects.toBeInstanceOf(Conflict)
     const mine = await enroll(editor.userId)
     const other = await enroll(B)
-    await expect(updateMultiDevice(editor, { on: true, reason: '시험', deviceKeyId: other.id })).rejects.toBeInstanceOf(Conflict)
-    expect(await updateMultiDevice(editor, { on: true, reason: '시험', deviceKeyId: mine.id })).toEqual({ changed: 1 })
-    expect(await updateMultiDevice(editor, { on: true, reason: '시험', deviceKeyId: mine.id })).toEqual({ changed: 0 })
+    await expect(updateMultiDevice(editor, { on: true, reason: '테스트', deviceKeyId: other.id })).rejects.toBeInstanceOf(Conflict)
+    expect(await updateMultiDevice(editor, { on: true, reason: '테스트', deviceKeyId: mine.id })).toEqual({ changed: 1 })
+    expect(await updateMultiDevice(editor, { on: true, reason: '테스트', deviceKeyId: mine.id })).toEqual({ changed: 0 })
     const log = await prisma.changeLog.findFirstOrThrow({ where: { type: 'SETTING_UPDATE', entityId: 'multiDevice' } })
-    expect(log.after).toMatchObject({ multiDevice: true, reason: '시험' })
+    expect(log.after).toMatchObject({ multiDevice: true, reason: '테스트' })
     // 끌 때는 기기 없이도 된다
-    expect(await updateMultiDevice(editor, { on: false, reason: '시험 끝' })).toEqual({ changed: 1 })
+    expect(await updateMultiDevice(editor, { on: false, reason: '테스트 끝' })).toEqual({ changed: 1 })
   })
 })

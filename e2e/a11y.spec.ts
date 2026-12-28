@@ -14,7 +14,7 @@ import { join } from 'node:path'
  *   (rulebook 04-ui). 색 대비는 예외로 두지 않는다(④).
  *
  * 노드 수는 화면에 그려지는 줄 수를 따라가므로 **자료가 같아야 비교가 된다.** 그래서 이 점검은 `E2E_A11Y=1` 일 때만 돌고,
- * verify.md "웹 접근성" 대로 빈 DB 에 시드 + `scripts/seed-demo-cost.ts` 만 넣은 운영 빌드에서 돌린다. 다른 시험이 자료를 더한 DB 에서는
+ * verify.md "웹 접근성" 대로 빈 DB 에 시드 + `scripts/seed-demo-cost.ts` 만 넣은 운영 빌드에서 돌린다. 다른 테스트가 자료를 더한 DB 에서는
  * 늘어난 줄이 위반 증가로 보인다. 기준선 다시 뽑기: `E2E_A11Y=1 A11Y_WRITE=1` — 줄어든 것만 반영하고, 늘어난 것은 쓰지 않고 실패한다.
  */
 

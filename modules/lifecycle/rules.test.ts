@@ -559,7 +559,7 @@ describe('핵심 자산 복구 계획(03-flows 40 · 13-302 · 리뷰 R-256)', (
     expect(recoveryPlanProblem({ rto: 'D1', rpo: 'NONE', alternative: '대체 서버 수동 전환' })).toBeNull()
   })
 
-  it('시험 창 — 오늘 또는 앞 · 0~72시간 10분 단위 · 목표 밖이면 개선 사항 필수', () => {
+  it('테스트 창 — 오늘 또는 앞 · 0~72시간 10분 단위 · 목표 밖이면 개선 사항 필수', () => {
     const today = '2026-12-23'
     expect(recoveryTestProblem({ testedOn: '2026-12-24', hours: 1, minutes: 0 }, today, 'H4')?.field).toBe('testedOn')
     expect(recoveryTestProblem({ testedOn: '', hours: 1, minutes: 0 }, today, 'H4')?.field).toBe('testedOn')
@@ -573,7 +573,7 @@ describe('핵심 자산 복구 계획(03-flows 40 · 13-302 · 리뷰 R-256)', (
     expect(recoveryMinutesOf(72, 0)).toBe(4320)
   })
 
-  it('재해 복구 시험 건수 — 가장 늦은 시험으로 1년 지남 · 목표 밖을 센다', () => {
+  it('재해 복구 테스트 건수 — 가장 늦은 테스트로 1년 지남 · 목표 밖을 센다', () => {
     const today = '2026-12-23'
     expect(drCounts([
       { rto: null, tests: [] },

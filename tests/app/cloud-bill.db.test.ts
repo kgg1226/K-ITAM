@@ -65,7 +65,7 @@ beforeEach(async () => {
   process.env.CLOUD_PROVIDER = 'aws'
   process.env.CLOUD_AWS_REGION = 'ap-northeast-2'
   process.env.DATA_ENCRYPTION_KEY = randomBytes(32).toString('base64')
-  await prisma.user.upsert({ where: { id: SU }, create: { id: SU, name: '연동 시험 최고', email: `${SU}@example.com`, role: 'SUPERADMIN' }, update: {} })
+  await prisma.user.upsert({ where: { id: SU }, create: { id: SU, name: '연동 테스트 최고', email: `${SU}@example.com`, role: 'SUPERADMIN' }, update: {} })
 })
 afterAll(async () => {
   await cleanDb()
@@ -253,7 +253,7 @@ describe('화면 값 — 계약 상세 · 연동 계정 칸 · 외부 연동 줄
   it('외부 연동 줄 — 저장한 사람은 이름으로(계정 id 없음), 청구액 수집 갈래는 마지막 성공 · 실패 · 이유 코드', async () => {
     await saveCloudKey(su, { accessKeyId: KEY_ID, secretAccessKey: SECRET, reason: '처음 연결' }, aws([]).f, noImds, NOW)
     const v = await cloudCredentialView(su, noImds)
-    expect(v).toMatchObject({ mode: 'KEY', key: '····AB12', savedByName: '연동 시험 최고' })
+    expect(v).toMatchObject({ mode: 'KEY', key: '····AB12', savedByName: '연동 테스트 최고' })
     expect(JSON.stringify(v)).not.toContain(SU)
     expect(await cloudBillLine()).toEqual({ lastOkAt: null, failing: false, reason: null })
     await collectCloudBills(aws([], { ce: 403, imds: true }).f, async () => {}, NOW)

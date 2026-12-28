@@ -4,7 +4,7 @@ import { ADMIN, ensureAdminPerson, uniqueTag } from './helpers'
 /**
  * 리뷰 R-169 — 공용계정 카드 "접근 가능자" 이름과 명단 시점 날짜가 붙지 않는다. 지난 명단 줄의 날짜와 사람 이름도 띄운다.
  * 1280 · 390px 에서 이름 상자와 날짜 상자 사이 4px 이상.
- * 공용 계정 하나를 이 시험이 만들고(시험 계정이 책임자), 접근 가능자 명단을 두 번 기록해 지난 명단 줄도 생기게 한다.
+ * 공용 계정 하나를 이 테스트가 만들고(테스트 계정이 책임자), 접근 가능자 명단을 두 번 기록해 지난 명단 줄도 생기게 한다.
  * 사람 · 소프트웨어 이름은 지어낸 값이고 메일은 example.com 이다. 캡처는 `SHOT_DIR` 이 있을 때만.
  */
 async function person(page: Page, tag: string, n: number, name: string) {
@@ -31,7 +31,7 @@ async function textBox(el: Locator, which: 'first' | 'afterAt') {
 
 test('공용계정 — "접근 가능자" 와 명단 날짜 · 지난 명단의 날짜와 이름 사이가 1280 · 390px 에서 4px 이상(리뷰 R-169)', async ({ page }) => {
   const tag = uniqueTag(6)
-  // 공용 계정 책임자는 시험 계정과 이어진 임직원이다(R-30)
+  // 공용 계정 책임자는 테스트 계정과 이어진 임직원이다(R-30)
   await ensureAdminPerson(page)
   const people = (await (await page.request.get('/api/directory/people')).json()) as { id: string; email?: string }[]
   const me = people.find((p) => p.email?.toLowerCase() === ADMIN.email.toLowerCase())!.id

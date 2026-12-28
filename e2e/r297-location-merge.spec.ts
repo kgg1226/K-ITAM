@@ -8,7 +8,7 @@ import { uniqueTag, watchErrors } from './helpers'
  * - 다른 위치와 같은 이름(대소문자만 달라도)으로 저장하면 확인 창: 제목 · 본문 세 줄 · 경고 한 줄 · [취소] · [합침]
  * - [취소] 면 두 위치 그대로, [합침] 이면 목록에서 한 줄이 사라지고 자산 수가 합해진다
  * - 이름이 겹치지 않으면 창 없이 저장
- * 확인 표시 없는 합침 요청의 서버 거절은 DB 시험 `tests/app/install-location.db.test.ts` 가 본다(화면 밖 요청도 이 시험이 본다).
+ * 확인 표시 없는 합침 요청의 서버 거절은 DB 테스트 `tests/app/install-location.db.test.ts` 가 본다(화면 밖 요청도 이 테스트가 본다).
  * 이름은 지어낸 값. 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r297/).
  */
 test.describe.configure({ mode: 'serial' })

@@ -32,7 +32,7 @@ let general: Ctx
 const reload = () => ctxOfUser(prisma, { id: `${tag}-gen`, role: 'USER', personId: me.id, email: `${tag}-gen@example.com` })
 
 const open = (changes: Record<string, { general: boolean; manager: boolean }>, confirmPii = false) =>
-  saveVisibility(su, { changes, reason: '시험 — 공개', confirmPii })
+  saveVisibility(su, { changes, reason: '테스트 — 공개', confirmPii })
 
 beforeEach(async () => {
   await cleanDb()

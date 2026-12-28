@@ -6,8 +6,8 @@ import { asSuper } from '@/tests/ctx'
 /**
  * 최고 관리자 설정 — 권한 그룹 · 사용자별 권한 · 권한 부여 · 권한 변경 기록 · 실제 권한 내보내기(단계 U-3, 03-flows 22),
  * 정보 공개 범위(단계 U-4).
- * **최고 관리자 지정은 여기서 하지 않는다** — 사람의 최고 관리자가 생기면 시드 계정(이 시험이 쓰는 계정)의 로그인이
- * 막힌다(03-decisions 8-2). 그 길은 DB 시험(tests/app/permissions.db.test.ts)이 본다.
+ * **최고 관리자 지정은 여기서 하지 않는다** — 사람의 최고 관리자가 생기면 시드 계정(이 테스트가 쓰는 계정)의 로그인이
+ * 막힌다(03-decisions 8-2). 그 길은 DB 테스트(tests/app/permissions.db.test.ts)이 본다.
  * 빈 DB 를 전제하지 않는다 — 자기가 만든 것만 본다.
  */
 
@@ -19,14 +19,14 @@ test('프로필 메뉴의 최고 관리자 설정 — 등록된 탭이 그대로
   await expect(page.locator('h1')).toHaveText('최고 관리자 설정')
   const tabs = page.locator('.tabs a')
   // 기대값은 화면과 같은 출처(core/slots 메뉴 등록)에서 최고 관리자 권한으로 가져온다 — 탭이 늘어도 이 단언은 고치지 않는다(R-207).
-  // 등록 자체의 순서 · 권한 거르기는 단위 시험(core/app/settings/admin-tabs.test.ts)이 본다. 첫 탭은 screens 대로 "사용자별 권한" 이다
+  // 등록 자체의 순서 · 권한 거르기는 단위 테스트(core/app/settings/admin-tabs.test.ts)이 본다. 첫 탭은 screens 대로 "사용자별 권한" 이다
   const registered = tabsOf(asSuper('e2e'), '/admin/users').map((n) => n.tab ?? n.label)
   expect(registered[0]).toBe('사용자별 권한')
   await expect(tabs).toHaveText(registered)
 
   await page.click('.tabs a:has-text("권한 그룹")')
   await page.waitForURL(/\/ko\/admin\/groups/)
-  // 마이그레이션이 만든 "자산 담당자" 그룹은 공용 시험 DB 에서 DB 시험이 지울 수 있어 빈 DB 전용 시험이 본다(r207-builtin-group-empty, R-207)
+  // 마이그레이션이 만든 "자산 담당자" 그룹은 공용 테스트 DB 에서 DB 테스트가 지울 수 있어 빈 DB 전용 테스트가 본다(r207-builtin-group-empty, R-207)
 })
 
 test('권한 그룹을 만들고, 권한 부여로 계정을 만들어 그 그룹에 넣으면 실제 권한과 기록이 남는다', async ({ page }) => {
@@ -130,7 +130,7 @@ test('정보 공개 범위 — 다섯 묶음 17줄, 사람 · 대시보드의 �
   await page.goto('/ko/admin/log')
   await expect(page.locator('.admin__table--log tbody tr').filter({ hasText: reason }).first()).toContainText('정보 공개 범위')
 
-  // ── 되돌린다 — 다른 시험이 같은 DB 를 쓴다 ──
+  // ── 되돌린다 — 다른 테스트가 같은 DB 를 쓴다 ──
   await page.goto('/ko/admin/visibility')
   await serial.click()
   if (emailBefore === 'false') await email.click()

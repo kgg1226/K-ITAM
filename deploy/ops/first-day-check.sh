@@ -12,7 +12,7 @@
 # 접속 문자열이 섞일 수 있다). 운영 이름은 .env 의 LEDGER_HOST 에서 읽어 명령에만 쓰고, 표에는 "운영 이름" 으로만 적는다.
 # 6-3 은 응답 코드 · 발급자 · 만료일만, 6-5 는 응답 코드만, 6-16 은 권한 판정만 찍는다.
 #
-# LEDGER_DIR — 배포 폴더(기본: 이 파일의 위 폴더). 시험은 흉내 낸 폴더와 PATH 의 가짜 명령으로 돌린다(tests/arch/deploy.test.ts).
+# LEDGER_DIR — 배포 폴더(기본: 이 파일의 위 폴더). 테스트는 흉내 낸 폴더와 PATH 의 가짜 명령으로 돌린다(tests/arch/deploy.test.ts).
 set -u
 
 DIR=${LEDGER_DIR:-$(cd "$(dirname "$0")/.." && pwd)}

@@ -317,8 +317,8 @@ export const canSendFeedback = (_ctx: Ctx) => true
 export const canManageFeedback = (ctx: Ctx) => isSuperadmin(ctx)
 
 /**
- * 알림 받는 계정 정하기 · 메신저 선택 · 메신저 발송 켜기 · 끄기 · 시험 발송 — `notify` 수정
- * (07-permissions "알림 수신 계정 지정 · 메신저 · 메신저 발송 종류 · 시험 발송").
+ * 알림 받는 계정 정하기 · 메신저 선택 · 메신저 발송 켜기 · 끄기 · 테스트 발송 — `notify` 수정
+ * (07-permissions "알림 수신 계정 지정 · 메신저 · 메신저 발송 종류 · 테스트 발송").
  */
 export const canAssignNotification = (ctx: Ctx) => canEdit(ctx, 'notify')
 

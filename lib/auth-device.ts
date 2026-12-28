@@ -75,7 +75,7 @@ function deviceHeader(ctx: HookCtx) {
  * 인증 · 등록 모두 아래 before 훅이 막는 조건(비밀번호 단계 쿠키 · 멀티 디바이스 켜짐 · 최고 관리자의 이 기기 등록)을 먼저 본다.
  */
 export function passkeyPlugin() {
-  // 이 앱의 주소(BETTER_AUTH_URL)의 호스트 — 패스키는 이 이름에 묶인다. 값이 없는 환경(구조 시험)은 플러그인 기본값
+  // 이 앱의 주소(BETTER_AUTH_URL)의 호스트 — 패스키는 이 이름에 묶인다. 값이 없는 환경(구조 테스트)은 플러그인 기본값
   const url = process.env.BETTER_AUTH_URL
   return passkey({
     rpID: url ? new URL(url).hostname : undefined,

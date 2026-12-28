@@ -1,5 +1,5 @@
 // 관리자 설정 › 알림 · 메신저(screens.md, 03-flows 17, 단계 U-6). `notify` 조회로 연다 — 받는 계정 정하기 · 메신저 선택 · 메신저 발송 켜기 ·
-// 시험 발송은 `notify` 수정. 받는 계정 정하기는 2026-11-23 에 알림함에서 여기로 옮겼다(E-6 대체).
+// 테스트 발송은 `notify` 수정. 받는 계정 정하기는 2026-11-23 에 알림함에서 여기로 옮겼다(E-6 대체).
 import { notFound } from 'next/navigation'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { canAssignNotification, canReadNotifySettings } from '@/core/domain/auth/policy'

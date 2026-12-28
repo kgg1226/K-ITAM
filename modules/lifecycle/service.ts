@@ -1532,7 +1532,7 @@ const CORE_WHERE: Prisma.AssetWhereInput = { ciaA: 3, opStatus: { not: 'DISPOSED
 
 const recoveryOn = (ctx: Ctx) => isFeatureOn(ctx.features, 'recovery-plan')
 
-/** 자산 목록 "복구 계획" 선택 칸의 조건 — 모두 핵심 자산 안에서. 시험 1년 지남 = 시험이 있고 365일 안의 시험이 없음 */
+/** 자산 목록 "복구 계획" 선택 칸의 조건 — 모두 핵심 자산 안에서. 테스트 1년 지남 = 테스트가 있고 365일 안의 테스트가 없음 */
 function recoveryWhere(r: RecoveryFilter, today: string): Prisma.AssetWhereInput {
   const fresh = dayToDate(shiftDays(today, -RECOVERY_STALE_DAYS))
   if (r === 'none') return { AND: [CORE_WHERE, { recoveryPlan: { is: null } }] }
@@ -1541,12 +1541,12 @@ function recoveryWhere(r: RecoveryFilter, today: string): Prisma.AssetWhereInput
   return CORE_WHERE
 }
 
-/** 핵심 자산 수 — 정기 점검 "재해 복구 시험" 의 대상(04-architecture `checkTargets`) · 목록 선택 칸을 그릴지 */
+/** 핵심 자산 수 — 정기 점검 "재해 복구 테스트" 의 대상(04-architecture `checkTargets`) · 목록 선택 칸을 그릴지 */
 export async function countCoreAssets(): Promise<number> {
   return prisma.asset.count({ where: CORE_WHERE })
 }
 
-/** 재해 복구 시험 완료 때 남길 건수(03-flows 26 · 04-architecture `checkCounts`) — **받은 tx 로만 읽는다** */
+/** 재해 복구 테스트 완료 때 남길 건수(03-flows 26 · 04-architecture `checkCounts`) — **받은 tx 로만 읽는다** */
 export async function countRecoveryTx(tx: Prisma.TransactionClient, today: string = kstToday()) {
   const rows = await tx.asset.findMany({
     where: CORE_WHERE,
@@ -1661,8 +1661,8 @@ export async function updateRecoveryPlan(ctx: Ctx, input: RecoveryPlanUpdate): P
 }
 
 /**
- * 복구 시험 기록(03-flows 40) — 시험일(오늘 또는 앞) · 걸린 시간(시간 0~72 · 분 10분 단위) · 개선 사항(목표 밖이면 필수).
- * 복구 계획이 있어야 한다. `recovery_test` 한 줄 + 같은 트랜잭션에 `RECOVERY_TEST`(after = 시험일 · 걸린 분 · 개선 사항). 고치거나 지우지 않는다.
+ * 복구 테스트 기록(03-flows 40) — 테스트일(오늘 또는 앞) · 걸린 시간(시간 0~72 · 분 10분 단위) · 개선 사항(목표 밖이면 필수).
+ * 복구 계획이 있어야 한다. `recovery_test` 한 줄 + 같은 트랜잭션에 `RECOVERY_TEST`(after = 테스트일 · 걸린 분 · 개선 사항). 고치거나 지우지 않는다.
  */
 export async function createRecoveryTest(
   ctx: Ctx, input: { id: string; testedOn: string; hours: number; minutes: number; note?: string | null }, now: Date = new Date(),
@@ -1987,7 +1987,7 @@ export const ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024
 
 /**
  * 첨부 요청 본문 상한 — 파일 10MB 에 양식 머리를 더한 11MB(03-decisions 13-176 ①). nginx 의 `client_max_body_size 11m`
- * (05-operations) · `next.config.ts` 의 `proxyClientMaxBodySize` 와 같은 값이다. 셋이 같은지는 첨부 api 의 시험이 본다.
+ * (05-operations) · `next.config.ts` 의 `proxyClientMaxBodySize` 와 같은 값이다. 셋이 같은지는 첨부 api 의 테스트가 본다.
  */
 export const ATTACHMENT_BODY_MAX_BYTES = 11 * 1024 * 1024
 
@@ -2933,7 +2933,7 @@ export async function countSiteWorkTx(tx: Prisma.TransactionClient, period: stri
 }
 
 /**
- * 보안 위반 수집(03-flows 46, 03-decisions 13-325 · 리뷰 R-277)이 읽는 자산 쪽 위반 — 받은 `tx` 로만. 권한 판정 없음(수집 작업 · 시험이 부른다).
+ * 보안 위반 수집(03-flows 46, 03-decisions 13-325 · 리뷰 R-277)이 읽는 자산 쪽 위반 — 받은 `tx` 로만. 권한 판정 없음(수집 작업 · 테스트가 부른다).
  * 반입 · 반납은 예정일이 `today` 보다 앞인 것, PC 보안은 연동했을 때만 폐기하지 않은 미준수 자산. 연동이 없으면 `endpoint` 는 null — 찾지도 닫지도 않는다
  */
 export async function listAssetViolationsTx(

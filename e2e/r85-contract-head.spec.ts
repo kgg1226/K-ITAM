@@ -10,7 +10,7 @@ import { softwareNamed, watchErrors, uniqueTag } from './helpers'
  * - 다: 해지한 계약은 사실 구획에 "해지 yyyy/mm/dd", 갱신일 칸은 "—". 월 환산 칸의 메모는 yyyy/mm/dd 로 보인다. 계약 목록 갱신일 칸도 "—".
  * - 라: 삭제 칸만 초기 초점이 "취소"(13-175, 리뷰 122) — "취소" 면 닫히고 초점은 머리 "삭제", 계약은 그대로.
  *
- * 이 시험이 만든 계약은 끝에 지운다(결제가 없어 지워진다). 이름은 지어낸 것이다(03-decisions 13-150).
+ * 이 테스트가 만든 계약은 끝에 지운다(결제가 없어 지워진다). 이름은 지어낸 것이다(03-decisions 13-150).
  */
 async function post<T = { id: string }>(page: Page, url: string, data: unknown): Promise<T> {
   const res = await page.request.post(url, { data })

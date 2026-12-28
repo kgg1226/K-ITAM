@@ -118,7 +118,7 @@ describe('설치처 설정값 — 앱 코드 · env.example · compose · 05-ope
     expect(missing(code, compose, example)).toEqual({ notInCompose: [], notInExample: [] })
   })
 
-  it('예전 빈 곳 — 소비자물가 키 · 제보 저장소를 빼면 이 시험이 잡는다', () => {
+  it('예전 빈 곳 — 소비자물가 키 · 제보 저장소를 빼면 이 테스트가 잡는다', () => {
     const drop = (text: string) => text.split('\n').filter((l) => !/\b(ECOS_API_KEY|FEEDBACK_REPO)\b/.test(l)).join('\n')
     const r = missing(code, appEnvironment(drop(yml)), exampleNames(drop(exampleText)))
     expect(r.notInCompose).toEqual(['ECOS_API_KEY', 'FEEDBACK_REPO'])

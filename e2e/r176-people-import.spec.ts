@@ -5,9 +5,9 @@ import { overflowsX, uniqueTag, watchErrors } from './helpers'
 /**
  * 리뷰 R-176 — 임직원 CSV 가져오기(03-flows 14-1, 기준 그림 people-import-1214).
  * - 임직원 목록 더 보기(⋯) → "CSV 가져오기" → 네 단계 · 예시 파일 다운로드 → 파일 올리기 → 미리보기(건수 줄 · 오류 2줄) → 적용 → 목록.
- *   1280 · 390px. 이 시험이 만든 조직 · 직무 · 사람만 쓰므로 공용 시험 DB 에서도 건수가 같다(캡처의 목록은 이 시험의 조직으로 거른다).
+ *   1280 · 390px. 이 테스트가 만든 조직 · 직무 · 사람만 쓰므로 공용 테스트 DB 에서도 건수가 같다(캡처의 목록은 이 테스트의 조직으로 거른다).
  * - 권한 그룹 없는 사용자 — 화면 · api · 예시 파일 모두 404, ⋯ 에 "CSV 가져오기" 가 없다.
- * 출처 IP 는 문서용 예약 대역 203.0.113.7 ~ 9(다른 시험과 겹치지 않음). 이름은 지어낸 값, 메일은 example.com. 캡처는 `SHOT_DIR` 이 있을 때만.
+ * 출처 IP 는 문서용 예약 대역 203.0.113.7 ~ 9(다른 테스트와 겹치지 않음). 이름은 지어낸 값, 메일은 example.com. 캡처는 `SHOT_DIR` 이 있을 때만.
  */
 const BASE = 'http://localhost:3000'
 
@@ -96,7 +96,7 @@ test('관리자 — ⋯ 에서 열어 미리보기(오류 2줄) 뒤 적용하면
   await expect(preview.locator('.people-import__counts')).toHaveText(/신규\s*0\s*변경\s*0\s*그대로\s*6\s*오류\s*2/)
   await expect(preview.getByRole('button', { name: '적용', exact: true })).toBeDisabled()
 
-  // 적용 뒤 목록 — 이 시험의 조직으로 거른다
+  // 적용 뒤 목록 — 이 테스트의 조직으로 거른다
   await page.goto(`/ko/people?orgId=${org.id}`)
   for (const n of NAMES) await expect(page.locator('.people__list').getByText(n, { exact: true })).toBeVisible()
   await shot(page, 'r176-people-after-light-1280')

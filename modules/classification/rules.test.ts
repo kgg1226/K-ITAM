@@ -309,9 +309,9 @@ describe('속성 정의 수정 — 적용 범위 · 판정', () => {
   })
 
   it('빼는 선택지 가운데 쓰는 자산이 있는 첫 값 — 이름 바꾸기도 빼기라 걸린다', () => {
-    const use = new Map([['개발', { total: 2, disposed: 1 }], ['시험', { total: 0, disposed: 0 }]])
-    expect(removedOptionInUse(['개발', '디자인', '시험'], ['디자인', '개발'], use)).toBeNull()
-    expect(removedOptionInUse(['개발', '디자인', '시험'], ['디자인'], use)).toEqual({ value: '개발', count: { total: 2, disposed: 1 } })
+    const use = new Map([['개발', { total: 2, disposed: 1 }], ['테스트', { total: 0, disposed: 0 }]])
+    expect(removedOptionInUse(['개발', '디자인', '테스트'], ['디자인', '개발'], use)).toBeNull()
+    expect(removedOptionInUse(['개발', '디자인', '테스트'], ['디자인'], use)).toEqual({ value: '개발', count: { total: 2, disposed: 1 } })
     expect(removedOptionInUse(['개발'], ['개발팀'], use)?.value).toBe('개발')
   })
 })

@@ -66,7 +66,7 @@ async function passwordOf(browser: Browser): Promise<string> {
 }
 
 const putMd = (page: Page, on: boolean, deviceKeyId: string | null = null) => page.request.put('/api/settings/multi-device', {
-  data: { on, reason: on ? '시험 — 켬' : '시험 — 끔', deviceKeyId }, headers: { origin: new URL(page.url()).origin },
+  data: { on, reason: on ? '테스트 — 켬' : '테스트 — 끔', deviceKeyId }, headers: { origin: new URL(page.url()).origin },
 })
 
 test('r292 이 기기 등록 → 켜기 → 기기 확인 로그인 → 코드로 다른 기기 등록 → 해제 → 끄기 → 한 사람 한 세션', async ({ browser }) => {
@@ -89,7 +89,7 @@ test('r292 이 기기 등록 → 켜기 → 기기 확인 로그인 → 코드�
   await expect(row.getByRole('heading', { name: '멀티 디바이스' })).toHaveAttribute('title', /패스키/)
   // 켜려는데 이 기기가 등록 기기가 아니면 저장이 막히고 회색 링크 "이 기기 등록"
   await row.getByRole('checkbox', { name: '멀티 디바이스' }).check()
-  await row.getByLabel('변경 사유').fill('시험 — 켬')
+  await row.getByLabel('변경 사유').fill('테스트 — 켬')
   await expect(row.getByRole('button', { name: '저장' })).toBeDisabled()
   await expect(row.getByRole('button', { name: '저장' })).toHaveAttribute('title', '이 기기를 먼저 등록')
   await row.scrollIntoViewIfNeeded()
@@ -207,7 +207,7 @@ test('r292 이 기기 등록 → 켜기 → 기기 확인 로그인 → 코드�
   await one.page.reload()
   await expect(one.page.locator('html')).toHaveAttribute('data-theme', 'dark')
   await one.page.locator('.login__card').screenshot({ path: `${DIR}/login-band-elsewhere-1280-dark.png` })
-  // 공용 로그인 상태를 살아 있는 세션으로 — 다음 시험이 쓴다
+  // 공용 로그인 상태를 살아 있는 세션으로 — 다음 테스트가 쓴다
   await three.ctx.storageState({ path: STATE_FILE })
   expect(errs.filter((e) => !/403|401/.test(e))).toEqual([])
   await one.ctx.close()

@@ -1,5 +1,5 @@
 // 기능 켜고 끄기(03-flows 37, 03-decisions 13-341 · 리뷰 R-287) — 꺼진 기능의 화면 · api 는 404, 메뉴에서 빠지고, 다시 켜면 그대로.
-// 탭 화면은 다음 PR 이다 — 여기서는 저장 api 로 끄고 켠다. 끝에서 반드시 다시 켠다(다른 시험이 보안 지원 종료 화면을 본다).
+// 탭 화면은 다음 PR 이다 — 여기서는 저장 api 로 끄고 켠다. 끝에서 반드시 다시 켠다(다른 테스트가 보안 지원 종료 화면을 본다).
 // 권한 · 사유 · 변경 이력은 tests/app/features.db.test.ts 가 본다.
 import { expect, test, type Page } from '@playwright/test'
 import { loginEither, watchErrors } from './helpers'
@@ -8,7 +8,7 @@ test.use({ deviceScaleFactor: 2 })
 test.describe.configure({ mode: 'serial' })
 
 async function save(page: Page, id: string, on: boolean): Promise<number> {
-  return (await page.request.put('/api/settings/features', { data: { id, on, reason: '시험 — 기능 켜고 끄기' } })).status()
+  return (await page.request.put('/api/settings/features', { data: { id, on, reason: '테스트 — 기능 켜고 끄기' } })).status()
 }
 
 test('r287 보안 지원 종료를 끄면 화면 · api 가 404 이고 메뉴에서 빠진다, 다시 켜면 돌아온다', async ({ page }) => {
@@ -73,7 +73,7 @@ test('r287 기능 탭에서 끄면 확인 창에 숫자가 보이고, 끈 뒤 �
     // 사유 없이 끄면 붉은 한 줄
     await dlg.getByRole('button', { name: '끄기' }).click()
     await expect(dlg.getByRole('alert')).toHaveText('변경 사유를 적어야 합니다.')
-    await dlg.getByLabel('변경 사유').fill('시험 — 실사를 쓰지 않음')
+    await dlg.getByLabel('변경 사유').fill('테스트 — 실사를 쓰지 않음')
     await dlg.screenshot({ path: `${DIR}/off-dialog-1280-light.png` })
     await dlg.getByRole('button', { name: '끄기' }).click()
     await expect(dlg).toBeHidden()
@@ -92,11 +92,11 @@ test('r287 기능 탭에서 끄면 확인 창에 숫자가 보이고, 끈 뒤 �
     await page.getByRole('checkbox', { name: '자산 실사' }).click()
     const on = page.getByRole('dialog', { name: '자산 실사를 켭니다' })
     await expect(on.locator('.features__counts')).toHaveCount(0)
-    await on.getByLabel('변경 사유').fill('시험 — 다시 씀')
+    await on.getByLabel('변경 사유').fill('테스트 — 다시 씀')
     await on.getByRole('button', { name: '켜기' }).click()
     await expect(page.getByRole('checkbox', { name: '자산 실사' })).toBeChecked()
   } finally {
-    await page.request.put('/api/settings/features', { data: { id: 'inventory-audit', on: true, reason: '시험 — 되돌림' } })
+    await page.request.put('/api/settings/features', { data: { id: 'inventory-audit', on: true, reason: '테스트 — 되돌림' } })
   }
   expect((await page.goto('/ko/audit'))?.status()).toBe(200)
   expect(errs.filter((e) => !/404/.test(e))).toEqual([])

@@ -3,10 +3,10 @@ import { kstDay, overflowsX, uniqueTag, watchErrors } from './helpers'
 
 /**
  * 리뷰 R-161 — 소프트웨어 목록 갱신 카드(03-decisions 13-236 · 13-103, 시안 README v1.3).
- * 이 시험이 만든 소프트웨어 셋(갱신일 10일 지남 · 20일 뒤 · 200일 뒤)을 검색어로 걸러 본다.
+ * 이 테스트가 만든 소프트웨어 셋(갱신일 10일 지남 · 20일 뒤 · 200일 뒤)을 검색어로 걸러 본다.
  * - 카드 제목은 필터와 같은 "갱신 임박", 큰 숫자 = 갱신 임박 필터 건수(지난 갱신 포함) = 누른 뒤 목록 건수.
  * - 보조 줄 "90일 안 n건 · 지난 갱신 n건" — 지난 갱신은 위험색, 0건인 쪽은 뺀다. 점은 90일 안의 것만.
- * 캡처(밝은 · 어두운 × 1280px)는 `SHOT_DIR` 이 있을 때만 — 검색어로 걸러 이 시험의 값만 보인다. 이름은 지어낸 값.
+ * 캡처(밝은 · 어두운 × 1280px)는 `SHOT_DIR` 이 있을 때만 — 검색어로 걸러 이 테스트의 값만 보인다. 이름은 지어낸 값.
  */
 async function post<T = { id: string }>(page: Page, url: string, data: unknown): Promise<T> {
   const res = await page.request.post(url, { data })

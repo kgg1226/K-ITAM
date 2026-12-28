@@ -9,7 +9,7 @@ import { uniqueTag, watchErrors } from './helpers'
  * - 자산 상세: 마지막 점검일 옆 주황 "n일 지남"(기능이 켜졌을 때만), 수정 화면은 입력 칸 없이 글자
  * - 정기 점검 분기 줄: 완료 창에 주기가 돌아온 설비만(자산번호 · 이름 · 종류 · 이상 유무 · 메모, 종류 칸 title 에 주기)
  * - 완료하면 그 설비의 마지막 점검일이 오늘로 바뀐다
- * 저장 규칙(대상 다시 읽기 · 대상 없음 · 원장 값 유지)은 DB 시험 `tests/app/protective-equipment.db.test.ts` 가 본다.
+ * 저장 규칙(대상 다시 읽기 · 대상 없음 · 원장 값 유지)은 DB 테스트 `tests/app/protective-equipment.db.test.ts` 가 본다.
  * 기능 "보호설비" 는 저장 api 로 켜고 끝에서 다시 끈다. 이름은 지어낸 값, 제조사 이름은 쓰지 않는다. 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r269/).
  */
 test.describe.configure({ mode: 'serial' })
@@ -22,7 +22,7 @@ async function shot(page: Page, name: string) {
 }
 
 async function feature(page: Page, on: boolean) {
-  const r = await page.request.put('/api/settings/features', { data: { id: 'protective-equipment', on, reason: '시험 — 보호설비' } })
+  const r = await page.request.put('/api/settings/features', { data: { id: 'protective-equipment', on, reason: '테스트 — 보호설비' } })
   expect(r.status()).toBe(200)
 }
 
@@ -60,7 +60,7 @@ test('관리자 — 보호설비 템플릿 · 상세 n일 지남 · 분기 점�
   // 반기 주기 · 지난 점검이 6개월 + 12일 전 → 12일 지남
   const upsLast = shiftDays(shiftMonths(today, -6), -12)
   const c = db()
-  // 캡처는 이 시험이 만든 설비만 보여야 한다 — 지난 회차의 설비 · 점검 기록을 먼저 치운다(이 시험이 만든 이름 · 업무만)
+  // 캡처는 이 테스트가 만든 설비만 보여야 한다 — 지난 회차의 설비 · 점검 기록을 먼저 치운다(이 테스트가 만든 이름 · 업무만)
   await c.asset.updateMany({ where: { assetNo: { startsWith: 'FC-' }, name: { in: ['전산실 UPS-1', '항온항습기 A', '전산실 소화설비'] } }, data: { opStatus: 'DISPOSED' } })
   await c.periodicCheck.deleteMany({ where: { task: 'PROTECTIVE_EQUIPMENT_REVIEW' } })
   let classId = ''

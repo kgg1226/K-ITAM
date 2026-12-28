@@ -1,7 +1,7 @@
 // 임직원 자동 반영 — 회사 계정 사용자 목록 읽기와 판정(03-flows 14-3, 03-decisions 13-357 · 리뷰 R-300).
 //
 // - 방향은 공급자 → 원장 하나뿐이다. 공급자 API 는 core 의 `apiGet`(GET 고정)으로만 부른다 — 이 파일에는 `fetch` 가 없고
-//   쓰기 동작(insert · patch · update · delete · POST)을 부르지 않는다(구조 시험 `tests/arch/seat-sync-readonly.test.ts`).
+//   쓰기 동작(insert · patch · update · delete · POST)을 부르지 않는다(구조 테스트 `tests/arch/seat-sync-readonly.test.ts`).
 // - 연결 정보 · 토큰은 업무 도구 시트 자동 반영(03-flows 41)과 같은 것을 쓴다(`core/app/workspace`).
 // - 목록을 끝까지 받지 못하면(쪽 하나라도 실패 · 쪽 수 상한 넘음) 예외를 던진다 — 그 공급자는 그날 판정 전체에서 빠진다.
 // - 판정(`judgePeople`)은 DB 없이 값만 받는 순수 함수다. 저장은 `service.ts` 의 `runPeopleSync` 가 한 트랜잭션으로 한다.

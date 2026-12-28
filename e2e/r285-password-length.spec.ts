@@ -1,5 +1,5 @@
 // 비밀번호 최소 길이 설정(03-decisions 13-338, 리뷰 R-285) — 접속 보안 탭 칸에서 저장하면 비밀번호 변경 화면의 안내 숫자 · 오류 문구가 따른다.
-// 끝에서 기본값 15 로 되돌린다(다른 시험 r259 가 "15자 이상" 을 본다). 권한 · 변경 이력은 tests/app/password-length.db.test.ts 가 본다.
+// 끝에서 기본값 15 로 되돌린다(다른 테스트 r259 가 "15자 이상" 을 본다). 권한 · 변경 이력은 tests/app/password-length.db.test.ts 가 본다.
 import { expect, test, type Page } from '@playwright/test'
 import { ADMIN, loginEither, overflowsX, watchErrors } from './helpers'
 
@@ -27,13 +27,13 @@ test('r285 접속 보안 탭에서 최소 길이를 저장하면 비밀번호 �
     await expect(sec.getByRole('heading', { name: '비밀번호 최소 길이' })).toHaveAttribute('title', /8~64자 사이로 정합니다\. 기본 15자/)
     // 범위 밖 — 칸 줄 아래 붉은 한 줄, 저장이 눌리지 않는다
     await field(page).fill('65')
-    await sec.getByLabel('변경 사유').fill('시험 — 범위 확인')
+    await sec.getByLabel('변경 사유').fill('테스트 — 범위 확인')
     await expect(sec.locator('.field-error')).toHaveText('8~64 사이로 입력')
     await expect(sec.getByRole('button', { name: '저장' })).toBeDisabled()
     await sec.scrollIntoViewIfNeeded()
     await sec.screenshot({ path: `${DIR}/tab-range-1280-light.png` })
 
-    await saveLength(page, 18, '시험 — 사내 정책 18자')
+    await saveLength(page, 18, '테스트 — 사내 정책 18자')
     await expect(field(page)).toHaveValue('18')
     await sec.screenshot({ path: `${DIR}/tab-saved-1280-light.png` })
 
@@ -46,7 +46,7 @@ test('r285 접속 보안 탭에서 최소 길이를 저장하면 비밀번호 �
     await expect(page.locator('.pw p[role="alert"]')).toHaveText('비밀번호는 18자 이상이어야 합니다.')
     await page.screenshot({ path: `${DIR}/password-18-1280-light.png` })
   } finally {
-    await saveLength(page, 15, '시험 — 기본값으로 되돌림')
+    await saveLength(page, 15, '테스트 — 기본값으로 되돌림')
   }
   await page.goto('/ko/password')
   await expect(page.locator('label[for="new"]')).toHaveText('새 비밀번호 (15자 이상)')

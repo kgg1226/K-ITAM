@@ -5,9 +5,9 @@ import { overflowsX, uniqueTag, watchErrors } from './helpers'
 /**
  * 리뷰 R-177 — 로그 점검 기록(03-flows 25 · 03-decisions 13-241, 기준 그림 log-review-1215).
  * ① 점검 전 → 기록 창(이상 있음 · 메모 없으면 안내) → 저장 → 점검 뒤 한 줄, 대시보드 오늘 할 일 "로그 점검" 이 사라진다.
- *    지난달분 기록은 하나뿐이라(같은 달 두 번째는 거절) **빈 시험 DB 에서만 돈다** — `E2E_EMPTY_DB=1`.
- * ② 로그인 이력 권한이 없는 사용자 — api 404, 오늘 할 일에 "로그 점검" 이 없다(공용 시험 DB 에서도 돈다).
- * 출처 IP 는 문서용 예약 대역 198.51.100.2 ~ 4(다른 시험과 겹치지 않음). 이름은 지어낸 값, 메일은 example.com. 캡처는 `SHOT_DIR` 이 있을 때만.
+ *    지난달분 기록은 하나뿐이라(같은 달 두 번째는 거절) **빈 테스트 DB 에서만 돈다** — `E2E_EMPTY_DB=1`.
+ * ② 로그인 이력 권한이 없는 사용자 — api 404, 오늘 할 일에 "로그 점검" 이 없다(공용 테스트 DB 에서도 돈다).
+ * 출처 IP 는 문서용 예약 대역 198.51.100.2 ~ 4(다른 테스트와 겹치지 않음). 이름은 지어낸 값, 메일은 example.com. 캡처는 `SHOT_DIR` 이 있을 때만.
  */
 const BASE = 'http://localhost:3000'
 
@@ -34,7 +34,7 @@ async function view(page: Page, url: string, theme: 'light' | 'dark', width: num
 const VIEWS = [['light', 1280], ['dark', 1280], ['light', 390]] as const
 
 test('점검 전 → 기록 → 점검 뒤, 오늘 할 일이 사라진다 (R-177)', async ({ page }) => {
-  test.skip(process.env.E2E_EMPTY_DB !== '1', '빈 시험 DB 에서만 — E2E_EMPTY_DB=1')
+  test.skip(process.env.E2E_EMPTY_DB !== '1', '빈 테스트 DB 에서만 — E2E_EMPTY_DB=1')
   test.setTimeout(180_000)
   const errors = watchErrors(page)
   const n = lastMonth()

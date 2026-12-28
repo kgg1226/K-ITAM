@@ -4,7 +4,7 @@ import { overflowsX, uniqueTag, watchErrors } from './helpers'
 /**
  * 리뷰 R-171 — 계약 등록 · 수정의 "자동 갱신" 체크 칸이 1280px 에서 같은 줄 갱신일 **입력 칸** 높이에 온다(이름표 높이가 아니라).
  * 390px 은 한 칸씩 쌓이는 예전 모양 그대로이고 문서 폭이 화면 폭을 넘지 않는다.
- * 수정 화면에 쓸 계약 하나를 이 시험이 만든다(지어낸 이름). 캡처는 `SHOT_DIR` 이 있을 때만.
+ * 수정 화면에 쓸 계약 하나를 이 테스트가 만든다(지어낸 이름). 캡처는 `SHOT_DIR` 이 있을 때만.
  */
 async function checkCenterInRenewBox(page: Page) {
   const box = await page.locator('#renewDate').boundingBox()

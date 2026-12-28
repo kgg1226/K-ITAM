@@ -27,10 +27,10 @@ const us: Ctx = asUser(US)
 
 async function makeUsers() {
   const rows: [string, string, string][] = [
-    [SU, '운영 시험', 'SUPERADMIN'],
-    [AD, '담당 시험 하나', 'USER'],
-    [AD2, '담당 시험 둘', 'USER'],
-    [US, '임직원 시험', 'USER'],
+    [SU, '운영 테스트', 'SUPERADMIN'],
+    [AD, '담당 테스트 하나', 'USER'],
+    [AD2, '담당 테스트 둘', 'USER'],
+    [US, '임직원 테스트', 'USER'],
   ]
   for (const [userId, name, role] of rows) {
     await prisma.user.upsert({
@@ -43,7 +43,7 @@ async function makeUsers() {
   await giveGroup([AD, AD2], ASSET_MANAGER)
 }
 
-/** 지금 DB 의 시스템 운영자 전원. 다른 시험이 남긴 계정도 있을 수 있어 그때그때 센다. */
+/** 지금 DB 의 시스템 운영자 전원. 다른 테스트가 남긴 계정도 있을 수 있어 그때그때 센다. */
 const operators = async () =>
   (await prisma.user.findMany({ where: { role: 'SUPERADMIN' }, select: { id: true } })).map((u) => u.id).sort()
 const inboxOf = async (notificationId: string) =>
@@ -52,7 +52,7 @@ const inboxOf = async (notificationId: string) =>
 beforeAll(makeUsers)
 beforeEach(async () => {
   await clean()
-  await makeUsers() // 역할을 바꾼 시험이 있어 매번 되돌린다
+  await makeUsers() // 역할을 바꾼 테스트가 있어 매번 되돌린다
 })
 afterAll(async () => {
   await clean()
@@ -158,7 +158,7 @@ describe('받는 계정 정하기 — 시스템 운영자만, 볼 권한이 있�
     expect(ipRow.need).toBe('접속 보안 수정')
     expect(ipRow.candidates.map((c) => c.userId)).not.toContain(AD)
     // 계정은 "이름 (이메일)" 로 보인다 — 수행자 표시와 같다
-    expect(lostRow.candidates.find((c) => c.userId === AD)!.label).toBe(`담당 시험 하나 (${AD}@example.com)`)
+    expect(lostRow.candidates.find((c) => c.userId === AD)!.label).toBe(`담당 테스트 하나 (${AD}@example.com)`)
   })
 })
 

@@ -81,7 +81,7 @@ afterAll(async () => {
 
 /** 최고 관리자가 지정하고 받는 사람이 확인한 상태로 만든다 */
 async function makeManager() {
-  await assignSoftwareManager(su, { softwareId: sw.id, personId: mgr.id, reason: '시험 — 지정' })
+  await assignSoftwareManager(su, { softwareId: sw.id, personId: mgr.id, reason: '테스트 — 지정' })
   await confirmSoftwareManager(mgCtx, { softwareId: sw.id })
 }
 

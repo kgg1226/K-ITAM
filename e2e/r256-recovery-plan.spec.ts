@@ -2,11 +2,11 @@ import { expect, test, type Page } from '@playwright/test'
 import { overflowsX, pickPerson, uniqueTag, watchErrors } from './helpers'
 
 /**
- * 리뷰 R-256 — 핵심 자산 복구 계획 · 복구 시험 기록 · 재해 복구 시험 줄(03-flows 40 · 26, 13-302).
+ * 리뷰 R-256 — 핵심 자산 복구 계획 · 복구 테스트 기록 · 재해 복구 테스트 줄(03-flows 40 · 26, 13-302).
  * - 가용성 3 자산 상세 "복구 계획" 구획(줄 다섯) · 머리 태그 "복구 계획 없음" · 구획 ⋯ 의 두 창
- * - 목표 밖 시험은 개선 사항 필수 · 걸린 시간만 주황 · 기록 둘 이상이면 "기록 n건"
- * - 자산 목록 "복구 계획" 선택 칸 · 정기 점검 연 1회 "재해 복구 시험" 줄 · 즉시 내보내기 대상 줄
- * 기능 "핵심 자산 복구 계획" 은 저장 api 로 켜고 끝에서 다시 끈다. 이 시험이 만든 직무 · 사람 · 자산만 본다(목록은 검색어를 함께 건다).
+ * - 목표 밖 테스트는 개선 사항 필수 · 걸린 시간만 주황 · 기록 둘 이상이면 "기록 n건"
+ * - 자산 목록 "복구 계획" 선택 칸 · 정기 점검 연 1회 "재해 복구 테스트" 줄 · 즉시 내보내기 대상 줄
+ * 기능 "핵심 자산 복구 계획" 은 저장 api 로 켜고 끝에서 다시 끈다. 이 테스트가 만든 직무 · 사람 · 자산만 본다(목록은 검색어를 함께 건다).
  * 메일은 example.com, 이름은 지어낸 값.
  */
 test.describe.configure({ mode: 'serial' })
@@ -17,7 +17,7 @@ const shot = async (page: Page, name: string) => {
 }
 
 async function feature(page: Page, on: boolean) {
-  const r = await page.request.put('/api/settings/features', { data: { id: 'recovery-plan', on, reason: '시험 — 핵심 자산 복구 계획' } })
+  const r = await page.request.put('/api/settings/features', { data: { id: 'recovery-plan', on, reason: '테스트 — 핵심 자산 복구 계획' } })
   expect(r.status()).toBe(200)
 }
 
@@ -70,13 +70,13 @@ test('관리자 — 복구 계획 구획 · 창 둘 · 목록 선택 칸 · 점�
   const section = page.locator('section.asset-recovery')
   await expect(section.locator('h2')).toHaveText('복구 계획')
   await expect(section.locator('.tag--caution')).toHaveText('복구 계획 없음')
-  await expect(section.locator('dt')).toHaveText(['복구 목표', '대체 수단', '복구 담당', '절차 문서', '최근 시험'])
+  await expect(section.locator('dt')).toHaveText(['복구 목표', '대체 수단', '복구 담당', '절차 문서', '최근 테스트'])
   // 관리 책임자가 없으면 복구 담당도 비어 있다
   await expect(section.locator('dd').nth(2)).toHaveText('—')
   await expect(section.locator('.asset-recovery__none')).toHaveText('없음')
   await shot(page, 'r256-detail-empty-light-1280')
 
-  // ⋯ "복구 계획 수정" — 시험 기록 메뉴는 계획이 있을 때만
+  // ⋯ "복구 계획 수정" — 테스트 기록 메뉴는 계획이 있을 때만
   await section.getByRole('button', { name: '복구 계획 더 보기' }).click()
   await expect(section.locator('.pop--more a')).toHaveText(['복구 계획 수정'])
   await section.locator('.pop--more a', { hasText: '복구 계획 수정' }).click()
@@ -97,9 +97,9 @@ test('관리자 — 복구 계획 구획 · 창 둘 · 목록 선택 칸 · 점�
   await expect(section.locator('.tag--caution')).toHaveCount(0)
   await expect(section.locator('dd').nth(2)).toHaveText(`한서진 ${tag}`)
 
-  // 시험 기록 — 목표(4시간) 밖이면 개선 사항 필수, 걸린 시간만 주황
+  // 테스트 기록 — 목표(4시간) 밖이면 개선 사항 필수, 걸린 시간만 주황
   await page.goto(`${detail}?recovery=test`)
-  const test1 = page.getByRole('dialog', { name: '복구 시험 기록' })
+  const test1 = page.getByRole('dialog', { name: '복구 테스트 기록' })
   await expect(test1).toBeVisible()
   await test1.getByLabel('걸린 시간 시간').fill('5')
   await test1.getByLabel('걸린 시간 분').selectOption('10')
@@ -133,7 +133,7 @@ test('관리자 — 복구 계획 구획 · 창 둘 · 목록 선택 칸 · 점�
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto(detail)
   await last.getByRole('button', { name: '기록 2건' }).click()
-  const records = page.getByRole('dialog', { name: '복구 시험 기록' })
+  const records = page.getByRole('dialog', { name: '복구 테스트 기록' })
   await expect(records.locator('tbody tr')).toHaveCount(2)
   await expect(records.locator('tbody tr td:nth-child(3)')).toHaveText(['목표 안', '목표 밖'])
   await shot(page, 'r256-records-light-1280')
@@ -142,7 +142,7 @@ test('관리자 — 복구 계획 구획 · 창 둘 · 목록 선택 칸 · 점�
   // 자산 목록 — 선택 칸 · 결과 문장
   await page.goto(`/ko/assets?recovery=core&q=${encodeURIComponent(tag)}`)
   await expect(page.locator('#recovery')).toHaveValue('core')
-  await expect(page.locator('#recovery option')).toHaveText(['전체', '핵심 자산', '복구 계획 없음', '시험 기록 없음', '시험 1년 지남'])
+  await expect(page.locator('#recovery option')).toHaveText(['전체', '핵심 자산', '복구 계획 없음', '테스트 기록 없음', '테스트 1년 지남'])
   await expect(page.locator('tbody tr')).toHaveCount(1)
   await page.goto(`/ko/assets?recovery=untested&q=${encodeURIComponent(tag)}`)
   await expect(page.locator('tbody tr')).toHaveCount(0)
@@ -152,7 +152,7 @@ test('관리자 — 복구 계획 구획 · 창 둘 · 목록 선택 칸 · 점�
   // 정기 점검 연 1회 줄 · 링크
   await page.goto('/ko/settings/checks')
   const row = page.locator('tr[data-task="DR_TEST"]')
-  await expect(row.locator('th')).toHaveText('재해 복구 시험')
+  await expect(row.locator('th')).toHaveText('재해 복구 테스트')
   await expect(row.getByRole('link', { name: '자산 목록 →' })).toHaveAttribute('href', /recovery=core/)
 
   // 즉시 내보내기 대상 줄

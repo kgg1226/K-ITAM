@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 자동 웹 점검(03-decisions 13-308 ②, review R-261) — 띄워 둔 시험 서버를 공개 웹 점검 도구(ZAP 기본 점검)로 한 번 훑고,
+# 자동 웹 점검(03-decisions 13-308 ②, review R-261) — 띄워 둔 테스트 서버를 공개 웹 점검 도구(ZAP 기본 점검)로 한 번 훑고,
 # 높은 위험(High)이 예외 목록 밖에 있으면 실패한다. CI(.github/workflows/ci.yml)와 로컬(verify.md "자동 웹 점검")이 같은 스크립트를 쓴다.
 #
 #   bash .github/scripts/websec.sh <대상 주소> <결과 폴더>

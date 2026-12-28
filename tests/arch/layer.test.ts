@@ -114,7 +114,7 @@ const TABLE_OWNER: Record<string, string> = {
   asset: 'lifecycle',
   assetEvent: 'lifecycle',
   attachment: 'lifecycle',
-  // 핵심 자산 복구 계획 · 시험 기록(리뷰 R-256) — 자산 곁의 표
+  // 핵심 자산 복구 계획 · 테스트 기록(리뷰 R-256) — 자산 곁의 표
   recoveryPlan: 'lifecycle',
   recoveryTest: 'lifecycle',
   siteWork: 'lifecycle',

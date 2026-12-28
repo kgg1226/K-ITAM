@@ -199,7 +199,7 @@ describe('공급망 가드 — 바깥 주소 허용 목록(13-130 ④)', () => {
     for (const f of callers) expect(codeOf(join(ROOT, f)), f).toMatch(/(?<![\w$.])fetch\s*\(/)
   })
 
-  it('코드의 http(s)://호스트 는 표의 호스트만 — 시험 파일은 빼고', () => {
+  it('코드의 http(s)://호스트 는 표의 호스트만 — 테스트 파일은 빼고', () => {
     const bad: string[] = []
     for (const f of scanned) {
       const text = readFileSync(f, 'utf8')

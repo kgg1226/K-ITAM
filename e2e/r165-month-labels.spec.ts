@@ -4,7 +4,7 @@ import { overflowsX, uniqueTag, watchErrors } from './helpers'
 
 /**
  * 리뷰 R-165 — 비용 · 계약 월별 탭 "달별" 막대 아래 달 이름(`.bars__label`)이 390px 에서도 서로 붙거나 겹치지 않고 잘리지 않는다.
- * 공용 시험 DB 의 다른 계약이 섞이지 않게 아무 시험도 쓰지 않는 해(1940 ~ 1969 중 하나, 실행마다 다름 — r156 이 합계를 단언하는
+ * 공용 테스트 DB 의 다른 계약이 섞이지 않게 아무 테스트도 쓰지 않는 해(1940 ~ 1969 중 하나, 실행마다 다름 — r156 이 합계를 단언하는
  * 1970 ~ 1999 와 겹치지 않게)에 월 결제 계약 하나(열두 달)를
  * 만들고 그 해 열두 달을 본다(리뷰 207 ②). 1280 · 390px, 밝은 · 어두운. 이름은 지어낸 값이다. 캡처는 `SHOT_DIR` 이 있을 때만.
  */
@@ -21,7 +21,7 @@ async function seed(page: Page, tag: string, y: number) {
     vendor: '예시 벤더', currency: 'KRW', autoRenew: false, softwareIds: [sw.id], renewDate: null,
     name: `예시 월 계약 ${tag}`, cycle: 'MONTHLY', amount: '350000', startDate: `${y}-01-01`, endDate: `${y}-12-31`,
   })
-  // 끝난 계약이 공용 시험 DB 의 "갱신이 다가온 계약" 에 남지 않게 끝나는 날로 해지해 둔다(월간 비용은 그대로)
+  // 끝난 계약이 공용 테스트 DB 의 "갱신이 다가온 계약" 에 남지 않게 끝나는 날로 해지해 둔다(월간 비용은 그대로)
   const now = (await (await page.request.get(`/api/cost/contracts/${c.id}`)).json()) as { version: number }
   await post(page, `/api/cost/contracts/${c.id}/state`, { version: now.version, action: 'TERMINATE', on: `${y}-12-31` })
 }

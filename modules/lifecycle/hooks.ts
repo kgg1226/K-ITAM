@@ -3,7 +3,7 @@
 import type { CheckCounter, CheckDoneHook, CheckItemLoader, CheckPeopleLoader } from '@/core/slots'
 import { countInternetControlTx, countWirelessTx, countWorkplaceTx, countPublicServersTx, countRecoveryTx, countInstallLocationsTx, countSiteWorkTx, listInternetControlItemsTx, listInternetNoDevicePeopleTx, listProtectiveItemsTx, listSecuritySystemItemsTx, updateInspectedTx } from './service'
 
-/** 정기 점검 "재해 복구 시험" 완료 때 남길 건수(03-flows 26 · 13-302 · 리뷰 R-256) — 핵심 자산 · 복구 계획 없음 · 시험 기록 없음 · 시험 1년 지남 · 목표 밖 */
+/** 정기 점검 "재해 복구 테스트" 완료 때 남길 건수(03-flows 26 · 13-302 · 리뷰 R-256) — 핵심 자산 · 복구 계획 없음 · 테스트 기록 없음 · 테스트 1년 지남 · 목표 밖 */
 export const drTestCounts: CheckCounter = (tx) => countRecoveryTx(tx)
 
 /** 정기 점검 "공개 서버 점검" 완료 때 남길 건수(03-flows 26 · 13-319 ④ · 리뷰 R-271) — 외부 공개 자산 · 관리 포트 열림 */

@@ -58,7 +58,7 @@ export const common = {
       TRAINING_REVIEW: '교육 이수 확인',
       SOFTWARE_REVIEW: '도입 소프트웨어 재검토',
       KEY_ROLE_REVIEW: '주요 직무자 재검토',
-      DR_TEST: '재해 복구 시험',
+      DR_TEST: '재해 복구 테스트',
       PUBLIC_SERVER_REVIEW: '공개 서버 점검',
       SECURITY_SYSTEM_REVIEW: '보안시스템 정책 검토',
       INSTALL_LOCATION_REVIEW: '설치 위치 현행화',
@@ -91,8 +91,8 @@ export const common = {
     softwareCounts: { software: '소프트웨어', noReview: '검토 없음', conditional: '조건부', apps: '등록되지 않은 앱', undecided: '판정 안 함' },
     /** 주요 직무자 재검토 완료 상태 뒤 한 줄 · 완료 창 링크(13-301 · 리뷰 R-255, 기준 그림 key-roles-1222) */
     keyRoleCounts: { people: (n: number) => `주요 직무자 ${n}명`, roles: (n: number) => `직무 ${n}개`, download: '주요 직무자 명단 다운로드' },
-    /** 재해 복구 시험 완료 상태 뒤 한 줄(13-302 · 리뷰 R-256, 기준 그림 recovery-plan-1220) — 뒤 넷은 0 이 아니면 숫자만 주황 */
-    drCounts: { core: '핵심 자산', none: '복구 계획 없음', untested: '시험 기록 없음', stale: '시험 1년 지남', over: '목표 밖' },
+    /** 재해 복구 테스트 완료 상태 뒤 한 줄(13-302 · 리뷰 R-256, 기준 그림 recovery-plan-1220) — 뒤 넷은 0 이 아니면 숫자만 주황 */
+    drCounts: { core: '핵심 자산', none: '복구 계획 없음', untested: '테스트 기록 없음', stale: '테스트 1년 지남', over: '목표 밖' },
     /** 공개 서버 점검 완료 상태 뒤 한 줄 · 완료 창 표(13-319 ④ · 리뷰 R-271, 기준 그림 public-servers-1222) — 뒤 숫자는 0 이 아니면 주황 */
     publicCounts: { servers: '외부 공개', wide: '관리 포트 열림' },
     /** 보안시스템 정책 검토 완료 상태 뒤 한 줄 · 완료 창 표(13-314 · 리뷰 R-266, 기준 그림 security-systems-1222) — 뒤 숫자는 0 이 아니면 주황 */
@@ -258,7 +258,7 @@ export const common = {
       'people-sync': '회사 계정 사용자 목록을 매일 읽어 입사자 등록 · 공급자에서 정지된 재직자를 확인 필요로 · 처음 설치 때 꺼짐',
       'unlisted-apps': '회사 Microsoft 365 계정으로 승인된 외부 앱 중 K-ITAM 에 등록되지 않은 것을 매일 모아 소프트웨어 목록 위에 보임 · 처음 설치 때 꺼짐',
       'key-roles': '임직원 목록 보안 등급 필터 · 연 1회 주요 직무자 재검토 줄 · 명단 다운로드',
-      'recovery-plan': '가용성 3 자산의 복구 목표 · 담당 · 시험 기록 · 복구 계획 내보내기 · 연 1회 재해 복구 시험 줄',
+      'recovery-plan': '가용성 3 자산의 복구 목표 · 담당 · 테스트 기록 · 복구 계획 내보내기 · 연 1회 재해 복구 테스트 줄',
       'public-servers': '클라우드 서버의 외부 공개 자동 판정 · 클라우드 밖 공개 후보 · 분기 공개 서버 점검 줄',
       'security-systems': '분류 화면 보안시스템 표시 · 분기 보안시스템 정책 검토 줄',
       'location-review': '연 1회 설치 위치 현행화 줄(위치별 대수 자동)',
@@ -538,7 +538,7 @@ export const common = {
     GRADE_CHANGE: '등급 변경', ATTR_CHANGE: '속성 변경', FIELD_CHANGE: '정보 수정', ASSET_NO_CHANGE: '자산번호 변경', MANAGER_CHANGE: '관리 책임자 변경',
     IMPORT_UPDATE: 'CSV 가져오기 수정', REVERT: '가져오기 취소', LOAN_EXTEND: '대여 연장',
     CARRY_OUT: '반출', CARRY_IN: '반입', CARRY_EXTEND: '반입 연장',
-    RECOVERY_PLAN: '복구 계획 변경', RECOVERY_TEST: '복구 시험 기록',
+    RECOVERY_PLAN: '복구 계획 변경', RECOVERY_TEST: '복구 테스트 기록',
     ENDPOINT_SYNC: '보안 상태 수집',
     DOMAIN_CHECK: '자동 확인',
     INSPECT_CYCLE_DEFAULT: '점검 주기 기본값 적용',
@@ -1097,7 +1097,7 @@ export const settingsText = {
   leaveBody: (n: number) => `다른 화면으로 이동하면 변경한 ${n}건이 반영되지 않습니다. 저장하지 않고 이동하시겠습니까?`,
   leaveStay: '계속 수정',
   leaveGo: '저장하지 않고 이동',
-  // 메신저 연결(13-281, 리뷰 R-234) — 메신저 칸 · 웹훅 주소 칸 · 연결 상태 줄(13-278 외부 연동 줄 꼴) · 시험 발송
+  // 메신저 연결(13-281, 리뷰 R-234) — 메신저 칸 · 웹훅 주소 칸 · 연결 상태 줄(13-278 외부 연동 줄 꼴) · 테스트 발송
   messengerTitle: '메신저 연결',
   messenger: '메신저',
   messengerNone: '사용 안 함',
@@ -1127,8 +1127,8 @@ export const settingsText = {
   },
   webhookDoc: (product: string) => `${product} 안내 문서`,
   newWindow: '(새 창)',
-  messengerTest: '시험 발송',
-  messengerTestDone: (product: string) => `시험 글을 보냈습니다. ${product} 에서 확인하십시오.`,
+  messengerTest: '테스트 발송',
+  messengerTestDone: (product: string) => `테스트 글을 보냈습니다. ${product} 에서 확인하십시오.`,
 } as const
 
 

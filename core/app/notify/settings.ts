@@ -1,4 +1,4 @@
-// 관리자 설정 › 알림 · 메신저 — 메신저 선택 · 웹훅 주소 · 연결 상태 · 시험 발송 · 종류마다 메신저 발송 켜기 · 끄기
+// 관리자 설정 › 알림 · 메신저 — 메신저 선택 · 웹훅 주소 · 연결 상태 · 테스트 발송 · 종류마다 메신저 발송 켜기 · 끄기
 // (03-flows 17, 03-decisions 13-281, 05-questions U6-3, 단계 U-6, 리뷰 R-234), 받는 계정 · 메신저 발송을 한 번에 저장하기(S-13, 단계 U-12h).
 // 받는 계정 따지기 · 적기는 알림함과 함께 ./inbox.ts 에 있다.
 
@@ -20,7 +20,7 @@ import { inboxUrl, messengerTarget, postMessenger, readSlackKinds, type Messenge
 import { checkReceivers, writeReceivers, type CheckedReceivers } from './inbox'
 
 /**
- * 메신저 연결 상태(03-flows 17 의 표). **알림 발송 기록만으로** 정한다 — 새 칸을 두지 않는다. 시험 발송은 기록하지 않으므로
+ * 메신저 연결 상태(03-flows 17 의 표). **알림 발송 기록만으로** 정한다 — 새 칸을 두지 않는다. 테스트 발송은 기록하지 않으므로
  * 여기 들어가지 않는다.
  * - `OFF` — 메신저를 "사용 안 함" 으로 골랐거나 서버 설정 `MESSENGER` 값이 틀렸다(화면 "연결 안 됨")
  * - `NOT_SET` — 메신저는 골랐으나 화면에서 넣은 웹훅 주소도, 서버 설정 주소도 없다(화면 "연결 안 됨")
@@ -153,7 +153,7 @@ export async function saveWebhookUrl(ctx: Ctx, raw: string): Promise<MessengerSt
 }
 
 /**
- * 시험 발송 — 고정 문구를 **그 자리에서** 선택한 메신저로 보낸다(`notify` 수정). 이름 · 이메일 · IP 를 넣지 않는다(`messengerTestText`).
+ * 테스트 발송 — 고정 문구를 **그 자리에서** 선택한 메신저로 보낸다(`notify` 수정). 이름 · 이메일 · IP 를 넣지 않는다(`messengerTestText`).
  * 알림이 아니므로 `notification_log` · 알림함에 넣지 않는다. 결과는 돌려준 값(성공) 또는 오류(실패)로 화면에 보인다.
  * 로그에는 결과만 남긴다 — 누른 사람의 이름 · 이메일과 웹훅 주소를 남기지 않는다(절대 규칙 9).
  */
@@ -166,10 +166,10 @@ export async function sendMessengerTest(ctx: Ctx, send: MessengerSend = postMess
   try {
     await send(messengerTestText(inboxUrl()))
   } catch {
-    log.warn({ ok: false, messenger: target.kind }, '메신저 시험 발송 실패')
+    log.warn({ ok: false, messenger: target.kind }, '메신저 테스트 발송 실패')
     throw new Invalid(`${label} 으로 보내지 못했습니다. 웹훅 주소가 맞는지, 서버에서 ${label} 에 닿는지 확인하십시오.`)
   }
-  log.info({ ok: true, messenger: target.kind }, '메신저 시험 발송')
+  log.info({ ok: true, messenger: target.kind }, '메신저 테스트 발송')
 }
 
 /**

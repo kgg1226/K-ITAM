@@ -1,6 +1,6 @@
 // 환율 수집기(05-operations "환율 수집", 03-decisions 13-248, 리뷰 R-187). DB 를 쓰는 테스트다.
 // 이 컨테이너에서는 고시 기관으로 나갈 수 없으므로 응답을 고정한다. 응답 모양은 실제로 받아 본 것(2026-11-06)과 같다 —
-// 배열 한 줄마다 `result` · `cur_unit` · `deal_bas_r`(쉼표 있음). 인증키는 시험용 가짜 값이다.
+// 배열 한 줄마다 `result` · `cur_unit` · `deal_bas_r`(쉼표 있음). 인증키는 테스트용 가짜 값이다.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { prisma } from '@/core/infra/db'
 import { collectFxRates, fillFxRates, FX_FILL_DAYS } from '@/core/app/fx/koreaexim'

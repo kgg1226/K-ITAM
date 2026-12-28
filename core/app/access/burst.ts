@@ -28,7 +28,7 @@ export function noteSignInAttempt(ip: string, now = Date.now()): number {
   return recent.length
 }
 
-/** 시험용. 메모리 계수기를 비운다. */
+/** 테스트용. 메모리 계수기를 비운다. */
 export function resetBurst() {
   seen.clear()
 }

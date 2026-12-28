@@ -3,8 +3,8 @@
 // - 처음 켤 때: 기능 탭에서 "임직원 자동 반영" 을 누르면 등록 예정 확인 창 — 연결 정보가 없으면 주황 한 줄 · [등록] 꺼짐
 // - 켜짐: "확인 필요" 값 · 이유 태그 셋 · [대상 아님](확인 창 없이 지움 · 결과 한 줄) · 외부 연동 "대상 아님 n개" 창 [복원] ·
 //   상세 "자동" 태그 title · 변경 이력 "자동 수집 · 입사 n명" 접힌 줄
-// 바깥 서비스는 부르지 않는다 — 자동 등록한 사람 · 확인 필요 줄 · 실행 기록 · 자동 수집 이력은 이 시험이 DB 에 직접 넣는다.
-// 확인 창의 등록 예정 목록(캡처용)은 미리보기 응답을 시험이 흉내 낸다. 이메일은 example.com, 이름은 지어낸 값.
+// 바깥 서비스는 부르지 않는다 — 자동 등록한 사람 · 확인 필요 줄 · 실행 기록 · 자동 수집 이력은 이 테스트가 DB 에 직접 넣는다.
+// 확인 창의 등록 예정 목록(캡처용)은 미리보기 응답을 테스트가 흉내 낸다. 이메일은 example.com, 이름은 지어낸 값.
 import { expect, test, type Page } from '@playwright/test'
 import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '@prisma/client'
@@ -26,7 +26,7 @@ async function both(page: Page, name: string) {
   await page.evaluate(() => { document.documentElement.dataset.theme = 'light' })
 }
 async function feature(page: Page, id: string, on: boolean) {
-  const r = await page.request.put('/api/settings/features', { data: { id, on, reason: '시험 — 임직원 자동 반영' } })
+  const r = await page.request.put('/api/settings/features', { data: { id, on, reason: '테스트 — 임직원 자동 반영' } })
   return r.status()
 }
 async function confirmed(at: Date | null) {

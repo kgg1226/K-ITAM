@@ -3,7 +3,7 @@ import { overflowsX, planNamed, uniqueTag } from './helpers'
 
 /**
  * 리뷰 R-167 — 계정 관리 행 끝 "회수 완료" 버튼이 390px 에서도 칸 안에 다 들어가고 말줄임 점이 없다. 1280px 모습은 그대로.
- * 퇴사자 계정 둘(회수 필요)과 관리 전용 계정 하나를 이 시험이 만든다(지어낸 이름 · example.com). 소프트웨어로 걸러 이 시험의 줄만 본다.
+ * 퇴사자 계정 둘(회수 필요)과 관리 전용 계정 하나를 이 테스트가 만든다(지어낸 이름 · example.com). 소프트웨어로 걸러 이 테스트의 줄만 본다.
  * 캡처는 `SHOT_DIR` 이 있을 때만.
  */
 async function person(page: Page, tag: string, n: number, name: string) {

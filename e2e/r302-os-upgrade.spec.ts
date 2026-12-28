@@ -7,7 +7,7 @@ import { overflowsX, uniqueTag, watchErrors } from './helpers'
  * 리뷰 R-302 — 지원 종료 OS 기기의 업그레이드 가능 여부 자동 판정(03-decisions 13-366 ② ③ ④).
  * ① 연동하지 않은 서버(기본): 기기 값이 DB 에 남아 있어도 판정 글에 출처 title · 둘째 줄이 없고 모델 값으로 판정한다.
  * ② `E2E_ENDPOINT=1`(서버를 `ENDPOINT_PROVIDER=intune` 으로 띄웠을 때만): 기기 값 교체(이유 셋 → "외 1") · 기기 값 업그레이드 ·
- *    모델 값 판정 · 판정 보류가 섞인 표. 수집 자체(응답 · 대조 · 실패한 날)는 DB 시험 `tests/app/eol-upgrade.db.test.ts` 가 본다.
+ *    모델 값 판정 · 판정 보류가 섞인 표. 수집 자체(응답 · 대조 · 실패한 날)는 DB 테스트 `tests/app/eol-upgrade.db.test.ts` 가 본다.
  * 자기가 만든 OS 판(`windows 10-e2e302`)만 보고, 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r302/).
  */
 
@@ -28,7 +28,7 @@ async function makeAsset(page: Page, name: string, serial: string, model: string
   return ((await res.json()) as { id: string }).id
 }
 
-/** 시험 전용 OS 판 — 지원이 30일 전에 끝남. 상위 OS 는 지원 중인 11 판(없으면 만든다) */
+/** 테스트 전용 OS 판 — 지원이 30일 전에 끝남. 상위 OS 는 지원 중인 11 판(없으면 만든다) */
 async function seedEol(c: PrismaClient) {
   const past = new Date(Date.now() - 30 * 86_400_000)
   const future = new Date(Date.now() + 400 * 86_400_000)
@@ -130,7 +130,7 @@ test('연동한 설치처 — 기기 값 · 모델 값 · 판정 보류가 섞�
   await expect(holdCell).toHaveText(`${holdBefore + 1}대`)
   expect(await overflowsX(page)).toBe(false)
 
-  // 캡처 — 시험이 만든 줄만 보이게 다른 줄을 숨긴다
+  // 캡처 — 테스트가 만든 줄만 보이게 다른 줄을 숨긴다
   await page.evaluate((tag) => {
     for (const tr of document.querySelectorAll<HTMLTableRowElement>('table.eol tbody tr')) if (!tr.textContent?.includes(tag)) tr.style.display = 'none'
     for (const tr of document.querySelectorAll<HTMLTableRowElement>('.hw tbody tr')) if (!tr.textContent?.includes(tag)) tr.style.display = 'none'

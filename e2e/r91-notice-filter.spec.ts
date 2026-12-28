@@ -50,7 +50,7 @@ test('가 — 알림을 눌러 옮긴 뒤 뒤로 가면 그 줄이 읽음이고 
   const errors = watchErrors(page)
   const tag = uniqueTag(7)
   const name = `E2E R-91 알림 ${tag}`
-  // 분실 신고 — 받는 계정을 정하지 않았으면 시스템 운영자(시험 계정)가 받는다(notifications.spec 과 같은 길)
+  // 분실 신고 — 받는 계정을 정하지 않았으면 시스템 운영자(테스트 계정)가 받는다(notifications.spec 과 같은 길)
   const assetId = (await post(page, '/api/lifecycle/assets', { name, classId: null, ...blank })).id
   await post(page, '/api/loss/report', { assetId, reason: `E2E R-91 신고 ${tag}` })
 

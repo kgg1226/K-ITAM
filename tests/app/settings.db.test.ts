@@ -1,4 +1,4 @@
-// 설정 재편(단계 U-6) — 끈 알림과 대신 받음 · 받을 알림 · 회사 정보 · Slack 발송 · 연결 상태 · 시험 발송 · 화면 안내.
+// 설정 재편(단계 U-6) — 끈 알림과 대신 받음 · 받을 알림 · 회사 정보 · Slack 발송 · 연결 상태 · 테스트 발송 · 화면 안내.
 // 03-flows 17, 05-questions U6-1 ~ U6-3. DB 를 쓰는 테스트다.
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { prisma } from '@/core/infra/db'
@@ -32,10 +32,10 @@ const editor: Ctx = asCtx(id('ed'), { notify: 2, company: 2 })
 
 async function makeUsers() {
   const rows: [string, string, string][] = [
-    [SU, '설정 시험 최고', 'SUPERADMIN'],
-    [A, '설정 시험 가', 'USER'],
-    [B, '설정 시험 나', 'USER'],
-    [US, '설정 시험 임직원', 'USER'],
+    [SU, '설정 테스트 최고', 'SUPERADMIN'],
+    [A, '설정 테스트 가', 'USER'],
+    [B, '설정 테스트 나', 'USER'],
+    [US, '설정 테스트 임직원', 'USER'],
   ]
   for (const [userId, name, role] of rows) {
     await prisma.user.upsert({
@@ -248,7 +248,7 @@ describe('관리자 설정 › 알림 · 메신저(03-flows 17, U6-2 · U6-3)', 
     await expect(getMessengerStatus(us)).rejects.toBeInstanceOf(Forbidden)
   })
 
-  it('시험 발송 글에 이름 · 이메일 · IP 가 없다 — 고정 문구만 그 자리에서 보내고 기록하지 않는다(완료 조건)', async () => {
+  it('테스트 발송 글에 이름 · 이메일 · IP 가 없다 — 고정 문구만 그 자리에서 보내고 기록하지 않는다(완료 조건)', async () => {
     process.env.SLACK_WEBHOOK_URL = 'https://hooks.example.invalid/test'
     const sent: string[] = []
     await sendMessengerTest(su, async (text) => { sent.push(text) })
@@ -257,7 +257,7 @@ describe('관리자 설정 › 알림 · 메신저(03-flows 17, U6-2 · U6-3)', 
     expect(sent[0]).not.toContain(user.name)
     expect(sent[0]).not.toContain(user.email)
     expect(sent[0]).not.toMatch(/@/)
-    expect(sent[0]).toMatch(/^\[K-ITAM\] 메신저 연결 시험 — 알림함에서 확인하십시오: /)
+    expect(sent[0]).toMatch(/^\[K-ITAM\] 메신저 연결 테스트 — 알림함에서 확인하십시오: /)
     expect(await prisma.notificationLog.count()).toBe(0)
     // 실패하면 고칠 방법을 적어 알린다 · 수정 권한이 없으면 막는다 · 웹훅이 없으면 보내지 않는다
     await expect(sendMessengerTest(su, async () => { throw new Error('boom') })).rejects.toThrow('Slack 으로 보내지 못했습니다')
@@ -326,22 +326,22 @@ describe('관리자 설정 › 알림 · 메신저 — 웹훅 주소 칸(13-147,
       return new Response('ok', { status: 200 })
     })
     try {
-      await postMessenger('시험')
+      await postMessenger('테스트')
       // 새 이름 MESSENGER_WEBHOOK_URL 이 예전 이름보다 먼저, 메신저는 MESSENGER
       process.env.MESSENGER = 'google-chat'
       process.env.MESSENGER_WEBHOOK_URL = GCHAT
       expect(await getMessengerStatus(a)).toMatchObject({ messenger: 'GOOGLE_CHAT', source: 'ENV' })
-      await postMessenger('시험')
+      await postMessenger('테스트')
       delete process.env.SLACK_WEBHOOK_URL
       delete process.env.MESSENGER_WEBHOOK_URL
       delete process.env.MESSENGER
-      await postMessenger('시험')
+      await postMessenger('테스트')
     } finally {
       spy.mockRestore()
     }
     // 서버 설정이 있을 때는 그것, 지우면 화면에서 넣은 주소
     expect(fetched.map((f) => f.url)).toEqual(['https://hooks.slack.com/services/ENV0EXAMPLE/B0/envEXAMPLE', GCHAT, HOOK])
-    expect(fetched[1]!.body).toEqual({ text: '시험' })
+    expect(fetched[1]!.body).toEqual({ text: '테스트' })
   })
 
   it('시연 환경에서는 바꿀 수 없다 — 시연 계정이 남의 채널로 돌려 놓지 않게', async () => {
@@ -353,7 +353,7 @@ describe('관리자 설정 › 알림 · 메신저 — 웹훅 주소 칸(13-147,
     expect(await prisma.changeLog.count({ where: { entityId: { in: ['messengerWebhookUrl', 'messenger'] } } })).toBe(0)
   })
 
-  it('화면에서 넣은 주소로도 시험 발송 — 주소가 없으면 칸에 넣으라고 알린다', async () => {
+  it('화면에서 넣은 주소로도 테스트 발송 — 주소가 없으면 칸에 넣으라고 알린다', async () => {
     await expect(sendMessengerTest(su, async () => {})).rejects.toThrow('"웹훅 주소" 칸')
     await saveWebhookUrl(su, HOOK)
     const sent: string[] = []

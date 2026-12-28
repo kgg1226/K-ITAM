@@ -60,7 +60,7 @@
 | Jamf Pro (Mac) | Jamf Pro API computers-inventory(섹션 HARDWARE · OPERATING_SYSTEM · DISK_ENCRYPTION), FileVault 전용 조회 | 일련번호 · OS 판 · FileVault 상태 · 마지막 인벤토리 시각 | [computers-inventory FileVault (v4)](https://developer.jamf.com/jamf-pro/reference/get_v4-computers-inventory-filevault) · [Classic API 인벤토리 폐지 안내](https://developer.jamf.com/jamf-pro/docs/deprecation-of-classic-api-computer-inventory-endpoints) |
 | 국내 백신 콘솔(예: 기업용 백신 관리 서버) | 제품마다 다름 | — | [불확실 — 공개 API 문서를 찾지 못함. 설치처가 쓰는 제품이 생기면 확인] |
 
-필드 이름은 문서 기준이며 실제 응답과의 대조는 개발 때 시험 계정 · 모의 응답으로 한다.
+필드 이름은 문서 기준이며 실제 응답과의 대조는 개발 때 테스트 계정 · 모의 응답으로 한다.
 
 ### 설계 방향 (기획 판단 — 화면 밖)
 

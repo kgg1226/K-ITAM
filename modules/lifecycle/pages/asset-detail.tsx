@@ -83,7 +83,7 @@ export default async function AssetDetailPage(props: {
   const canCarryOut = canWrite && !carry && a.opStatus !== 'DISPOSED' && a.incidentStatus !== 'LOST'
   const canCarryIn = canWrite && carry !== null
   const carryQ = typeof q.carry === 'string' ? q.carry : ''
-  // 핵심 자산 복구 계획(03-flows 40 · R-256) — 구획 ⋯ 는 고칠 수 있는 사람에게만, 시험 기록은 계획이 있을 때만. 창은 `?recovery=plan|test`
+  // 핵심 자산 복구 계획(03-flows 40 · R-256) — 구획 ⋯ 는 고칠 수 있는 사람에게만, 테스트 기록은 계획이 있을 때만. 창은 `?recovery=plan|test`
   const rec = a.recovery
   const recQ = typeof q.recovery === 'string' ? q.recovery : ''
   const recMore = rec?.can

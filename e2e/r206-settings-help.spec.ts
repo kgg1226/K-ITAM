@@ -8,7 +8,7 @@ import { watchErrors } from './helpers'
  * 제목 · 열 머리 `title` 로 옮겼다. 캡처는 `SHOT_DIR` 이 있을 때만(1280).
  */
 const shot = async (page: Page, name: string) => {
-  // 로그인 계정 메일은 가린다(지어낸 시험 계정이라도 캡처에 남기지 않음)
+  // 로그인 계정 메일은 가린다(지어낸 테스트 계정이라도 캡처에 남기지 않음)
   if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/${name}.png`, fullPage: true, mask: [page.locator('.admin__sub .mono')] })
 }
 

@@ -9,7 +9,7 @@ import { uniqueTag, watchErrors } from './helpers'
  * - 자산 목록: 대상 PC 이름 뒤 무채색 태그 "인터넷 통제"(title 대상 이유), "표시" 칸 값 "인터넷 통제"
  * - 정기 점검 분기 줄: 완료 창 자동 줄 "대상 n명 · 단말 m대 · 단말 없음 k명" · 자산번호 · 자산 · 사용자 · 대상 이유 · 이상 유무 · 메모
  * - 이상 있음으로 완료하면 그 PC 의 태그가 주황
- * 대상 규칙(퇴사 · 공용 · 폐기 · 로그인 막힘 · 숨김 · 기능 꺼짐)은 DB 시험 `tests/app/internet-control.db.test.ts` 가 본다.
+ * 대상 규칙(퇴사 · 공용 · 폐기 · 로그인 막힘 · 숨김 · 기능 꺼짐)은 DB 테스트 `tests/app/internet-control.db.test.ts` 가 본다.
  * 기능 "인터넷 접속 통제" 는 저장 api 로 켜고 끝에서 기준 · 기능을 다시 끈다. 이름은 지어낸 값. 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r274/).
  */
 test.describe.configure({ mode: 'serial' })
@@ -22,7 +22,7 @@ async function shot(page: Page, name: string) {
 }
 
 async function feature(page: Page, on: boolean) {
-  const r = await page.request.put('/api/settings/features', { data: { id: 'internet-control', on, reason: '시험 — 인터넷 접속 통제' } })
+  const r = await page.request.put('/api/settings/features', { data: { id: 'internet-control', on, reason: '테스트 — 인터넷 접속 통제' } })
   expect(r.status()).toBe(200)
 }
 
@@ -36,7 +36,7 @@ async function theme(page: Page, t: 'light' | 'dark', width: number) {
 
 test.afterAll(async ({ browser }) => {
   const page = await browser.newPage({ baseURL: 'http://localhost:3000', storageState: 'e2e/.auth/state.json' })
-  await page.request.put('/api/settings/internet-control', { data: { keyRoles: false, exporters: false, reason: '시험 끝' } })
+  await page.request.put('/api/settings/internet-control', { data: { keyRoles: false, exporters: false, reason: '테스트 끝' } })
   await feature(page, false)
   await page.close()
 })
@@ -47,7 +47,7 @@ test('관리자 — 대상 기준 저장 · 목록 태그 · 표시 필터 · �
   const tag = uniqueTag(5)
   const letters = () => Array.from({ length: 3 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join('')
   const c = db()
-  // 캡처는 이 시험이 만든 대상만 보여야 한다 — 지난 회차의 PC 를 폐기하고 이 업무 기록을 치운다(이 시험이 만든 것만)
+  // 캡처는 이 테스트가 만든 대상만 보여야 한다 — 지난 회차의 PC 를 폐기하고 이 업무 기록을 치운다(이 테스트가 만든 것만)
   await c.asset.updateMany({ where: { assetNo: { startsWith: 'IC-' } }, data: { opStatus: 'DISPOSED', holderId: null } })
   await c.periodicCheck.deleteMany({ where: { task: 'INTERNET_CONTROL_REVIEW' } })
   const ids: Record<string, string> = {}
@@ -162,8 +162,8 @@ test('관리자 — 대상 기준 저장 · 목록 태그 · 표시 필터 · �
   await expect(page.locator('.tag', { hasText: '인터넷 통제' }).first()).toHaveClass(/tag--late/)
   await shot(page, 'detail-light-1280')
 
-  // 0명이면 무채색 일반 글자 · 누를 수 없음(13-358 ③) — 이서준에게 PC 를 배정하고 이 시험의 완료 기록을 치워 완료 창을 다시 연다.
-  // 공용 시험 DB 에 다른 1등급 직무자가 남아 있으면 0명이 아니므로, 그때는 이서준이 목록에서 빠졌는지만 본다
+  // 0명이면 무채색 일반 글자 · 누를 수 없음(13-358 ③) — 이서준에게 PC 를 배정하고 이 테스트의 완료 기록을 치워 완료 창을 다시 연다.
+  // 공용 테스트 DB 에 다른 1등급 직무자가 남아 있으면 0명이 아니므로, 그때는 이서준이 목록에서 빠졌는지만 본다
   const c2 = db()
   try {
     const seojun = (await c2.person.findFirst({ where: { email: `seojun.${tag}@example.com` } }))!

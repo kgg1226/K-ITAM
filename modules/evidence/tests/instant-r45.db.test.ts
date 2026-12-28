@@ -1,5 +1,5 @@
-// 즉시 내보내기 — 소프트웨어 · K-ITAM 사용자 · 비용(03-decisions 13-62 · 13-107 ~ 13-110, 리뷰 R-45). DB 를 쓰는 시험이다.
-// 시험은 층 검사의 예외라 모듈의 service 와 표를 직접 써서 밑자료를 만든다.
+// 즉시 내보내기 — 소프트웨어 · K-ITAM 사용자 · 비용(03-decisions 13-62 · 13-107 ~ 13-110, 리뷰 R-45). DB 를 쓰는 테스트다.
+// 테스트는 층 검사의 예외라 모듈의 service 와 표를 직접 써서 밑자료를 만든다.
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { prisma } from '@/core/infra/db'
 import { cleanDb } from '@/tests/db/clean'
@@ -134,10 +134,10 @@ describe('K-ITAM 사용자 — 최고 관리자만(13-110)', () => {
     const { head, rows: all } = await file(su, 'users', 'K-ITAM 사용자.csv')
     expect(head).toEqual(['로그인 계정', '이름', '직책', '사용자 종류', '권한 그룹', '상태', '마지막 로그인', '만든 날'])
     expect(all).toHaveLength(total)
-    // 최고 관리자가 먼저 — 다른 시험 · 시드가 남긴 계정은 빼고 이 시험의 셋을 본다
+    // 최고 관리자가 먼저 — 다른 테스트 · 시드가 남긴 계정은 빼고 이 테스트의 셋을 본다
     const supersFirst = all.findIndex((r) => r['사용자 종류'] !== '최고 관리자')
     expect(all.slice(supersFirst).every((r) => r['사용자 종류'] === '일반 사용자')).toBe(true)
-    // 이 시험이 만든 계정만(id 가 tag 로 시작) — e2e 가 같은 로컬 DB 에 남긴 @example.com 계정은 빼고 본다(리뷰 R-307)
+    // 이 테스트가 만든 계정만(id 가 tag 로 시작) — e2e 가 같은 로컬 DB 에 남긴 @example.com 계정은 빼고 본다(리뷰 R-307)
     const mine = new Set((await prisma.user.findMany({ where: { id: { startsWith: tag } }, select: { email: true } })).map((u) => u.email))
     const rows = all.filter((r) => mine.has(r['로그인 계정']))
     expect(rows.map((r) => [r['로그인 계정'], r['직책'], r['사용자 종류'], r['권한 그룹'], r['상태'], r['마지막 로그인']])).toEqual([
@@ -225,7 +225,7 @@ describe('비용 — 계약마다 한 줄 · 기간 합(13-108)', () => {
     await createContract(admin, { ...base, name: '나 중간 시작', amount: '600000', startDate: '2026-03-01', endDate: '2027-02-28', softwareIds: [sw.id] } as Parameters<typeof createContract>[1])
     await createContract(admin, { ...base, cycle: 'ONETIME', name: '다 설치비', amount: '300000', startDate: '2026-03-10', endDate: '2026-03-10', softwareIds: [sw.id] } as Parameters<typeof createContract>[1])
     await createContract(admin, {
-      ...base, cycle: 'MONTHLY', name: '라 외화', amount: '100.50', currency: 'USD', fxAuto: false, fxRate: '1400', fxSource: '시험',
+      ...base, cycle: 'MONTHLY', name: '라 외화', amount: '100.50', currency: 'USD', fxAuto: false, fxRate: '1400', fxSource: '테스트',
       startDate: '2026-02-01', endDate: '2026-12-31', softwareIds: [sw.id],
     } as Parameters<typeof createContract>[1])
     const { head, rows } = await file(admin, 'costs', '비용.csv', { period: { from: '2026-02-01', to: '2026-04-30' } })

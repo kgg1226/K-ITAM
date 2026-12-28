@@ -296,7 +296,7 @@ describe('직책 · 같은 이름 가르기(03-decisions 13-99 · 리뷰 R-54)',
     const gone = await createPerson(admin, { email: 'g@example.com', name: '김지원', orgId: null, jobRoleId: null, title: null })
     // 파기 기록 한 줄(03-flows 18) — 이름을 가린 사람으로 본다
     await prisma.personDisposal.create({
-      data: { personId: gone.id, retainedUntil: new Date('2026-01-01'), disposedAt: new Date(), disposedBy: 'u-super', method: '시험' },
+      data: { personId: gone.id, retainedUntil: new Date('2026-01-01'), disposedAt: new Date(), disposedBy: 'u-super', method: '테스트' },
     })
     expect((await sameNameSubs(user, [a.id])).size).toBe(0)
   })

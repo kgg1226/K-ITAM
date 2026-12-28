@@ -7,7 +7,7 @@ import { kstDay, overflowsX, softwareNamed, uniqueTag, watchErrors } from './hel
  * - 소프트웨어 목록 갱신일 열 — 열 이름이 "갱신일" 이라 보이는 글은 "31일 전 · 오늘 · 31일 지남". 화면 읽기 프로그램은 "갱신 31일 지남" 을 읽는다.
  * - 자산 상세 라이프사이클 ◆ — 이름이 무엇이 끝나는지 말하므로 아래 글은 "1개월 전 · 오늘 · 1개월 지남"(R-190 — 예전 끝나는 날 줄).
  * - 숫자가 없는 상태(해지 꼬리표)는 글을 지우지 않는다.
- * - 여러 사건이 섞이는 곳(소프트웨어 목록 위 요약 카드 · 대시보드 곧 만료)은 지금대로 — 곧 만료는 dashboard · r110-labels 시험이 본다.
+ * - 여러 사건이 섞이는 곳(소프트웨어 목록 위 요약 카드 · 대시보드 곧 만료)은 지금대로 — 곧 만료는 dashboard · r110-labels 테스트가 본다.
  * 빈 DB 를 전제하지 않는다 — 자기가 만든 것만 본다. 이름은 지어낸 값이다.
  */
 
@@ -25,7 +25,7 @@ async function dispose(page: Page, id: string) {
   const { assetNo, opStatus } = (await (await page.request.get(`/api/lifecycle/assets/${id}`)).json()) as { assetNo: string; opStatus: string }
   if (opStatus === 'DISPOSED') return
   const d = await page.request.post(`/api/lifecycle/assets/${id}/action`, {
-    data: { action: 'DISPOSE', confirmAssetNo: assetNo, confirmSerial: null, reason: 'e2e 정리 — 잔여일 표기 시험' },
+    data: { action: 'DISPOSE', confirmAssetNo: assetNo, confirmSerial: null, reason: 'e2e 정리 — 잔여일 표기 테스트' },
   })
   expect.soft(d.status(), `${assetNo} 정리 — 폐기`).toBe(204)
 }

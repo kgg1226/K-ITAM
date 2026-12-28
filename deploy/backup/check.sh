@@ -5,7 +5,7 @@
 #   서버 인증서 남은 날이 CERT_WARN_DAYS(기본 30) 아래 → 경보. 사설 인증서는 알려 주는 곳이 없다(step-9 Q1)
 #   용량 한 줄 → CAPACITY_LOG(05-operations "장애 기록", 03-decisions 13-273, review R-223)
 set -eu
-# BACKUP_HOME 은 시험만 바꾼다(tests/arch/deploy.test.ts) — 컨테이너에서는 /backup
+# BACKUP_HOME 은 테스트만 바꾼다(tests/arch/deploy.test.ts) — 컨테이너에서는 /backup
 . "${BACKUP_HOME:-/backup}/env.sh"
 
 # 컨테이너의 / 는 호스트 디스크 위의 overlay 다 — 사용률은 호스트 디스크의 것이다.

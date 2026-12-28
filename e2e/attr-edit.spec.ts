@@ -22,7 +22,7 @@ test('줄 끝 "수정" 으로 칸을 열고 잠금 · 막는 문구를 보며 �
   const leaf = await post(page, '/api/classification/classes', { parentId: big.id, name: `E2E 속성 소 ${t}`, code: `${t}B` })
   // 대분류에 선택 목록 — 소분류가 물려받는다. 소분류에는 자기 속성 하나(지우기 확인용)
   const usage = await post(page, '/api/classification/attr-defs', {
-    classId: big.id, key: 'e2e_usage', label: `용도 ${t}`, type: 'select', required: false, options: ['개발', '디자인', '시험'],
+    classId: big.id, key: 'e2e_usage', label: `용도 ${t}`, type: 'select', required: false, options: ['개발', '디자인', '테스트'],
   })
   await post(page, '/api/classification/attr-defs', { classId: leaf.id, key: 'e2e_memo', label: `메모 ${t}`, type: 'text', required: false, options: null })
   await post(page, '/api/lifecycle/assets', { name: `E2E 속성 자산 1 ${t}`, classId: leaf.id, attrs: { e2e_usage: '개발' }, ...blank })
@@ -65,18 +65,18 @@ test('줄 끝 "수정" 으로 칸을 열고 잠금 · 막는 문구를 보며 �
   await expect(items.locator('.attr-edit__option-count')).toHaveText(['1대', '1대', '0대'])
   await expect(items.nth(0).locator('.attr-edit__lock')).toHaveText('잠금')
   await expect(form.getByRole('button', { name: '개발 빼기' })).toHaveCount(0)
-  await expect(form.getByRole('button', { name: '시험 빼기' })).toBeVisible()
-  await form.getByRole('button', { name: '시험 위로' }).focus()
+  await expect(form.getByRole('button', { name: '테스트 빼기' })).toBeVisible()
+  await form.getByRole('button', { name: '테스트 위로' }).focus()
   await page.keyboard.press('Enter')
-  await expect(items.locator('.attr-edit__option-value')).toHaveText(['개발', '시험', '디자인'])
+  await expect(items.locator('.attr-edit__option-value')).toHaveText(['개발', '테스트', '디자인'])
   // 옮긴 뒤에도 초점은 그 선택지의 같은 단추에 남는다
-  await expect(form.getByRole('button', { name: '시험 위로' })).toBeFocused()
+  await expect(form.getByRole('button', { name: '테스트 위로' })).toBeFocused()
   // 결과는 숨긴 상태 줄 한 곳이 한 번 읽는다
-  await expect(form.getByRole('status')).toHaveText('시험 — 3개 중 2번째')
+  await expect(form.getByRole('status')).toHaveText('테스트 — 3개 중 2번째')
   // 칸 안의 Enter 는 저장이 아니라 선택지 더하기다
   await form.getByLabel('새 선택지').fill('운영')
   await form.getByLabel('새 선택지').press('Enter')
-  await expect(items.locator('.attr-edit__option-value')).toHaveText(['개발', '시험', '디자인', '운영'])
+  await expect(items.locator('.attr-edit__option-value')).toHaveText(['개발', '테스트', '디자인', '운영'])
   await expect(page).toHaveURL(new RegExp(`edit=${usage.id}`))
 
   // ── 저장 — 칸이 닫히고 초점이 그 줄의 "수정" 으로 ──
@@ -85,7 +85,7 @@ test('줄 끝 "수정" 으로 칸을 열고 잠금 · 막는 문구를 보며 �
   await expect(page).not.toHaveURL(/edit=/)
   const edit = page.getByRole('link', { name: `용도 바꿈 ${t} 수정` })
   await expect(edit).toBeFocused()
-  await expect(page.locator('.attr-def__table tbody tr').filter({ hasText: 'e2e_usage' })).toContainText('(개발 · 시험 · 디자인 · 운영)')
+  await expect(page.locator('.attr-def__table tbody tr').filter({ hasText: 'e2e_usage' })).toContainText('(개발 · 테스트 · 디자인 · 운영)')
 
   // ── 빈 자산 보기 → 그 자산만 걸러진 자산 목록, 꼬리표를 누르면 풀린다 ──
   await edit.click()

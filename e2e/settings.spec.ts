@@ -3,12 +3,12 @@ import { ADMIN, uniqueTag } from './helpers'
 import { adminSettingsTabs, tabsOf } from '@/core/slots'
 import { asSuper } from '@/tests/ctx'
 
-/** 화면과 같은 출처(core/slots 메뉴 등록)의 탭 이름 — 시험 계정은 최고 관리자다. 탭이 늘어도 단언을 고치지 않는다(R-207) */
+/** 화면과 같은 출처(core/slots 메뉴 등록)의 탭 이름 — 테스트 계정은 최고 관리자다. 탭이 늘어도 단언을 고치지 않는다(R-207) */
 const SU = asSuper('e2e')
 
 /**
- * 설정 재편과 설정 검색(단계 U-6, screens.md "설정"). 시험 계정은 최고 관리자라 세 탭이 모두 보인다 — 탭 · 검색이 권한으로
- * 걸러지는 것은 단위 시험(core/app/settings/admin-tabs.test.ts)이 실제 모듈 등록으로 본다. 빈 DB 를 전제하지 않고, 바꾼 것은
+ * 설정 재편과 설정 검색(단계 U-6, screens.md "설정"). 테스트 계정은 최고 관리자라 세 탭이 모두 보인다 — 탭 · 검색이 권한으로
+ * 걸러지는 것은 단위 테스트(core/app/settings/admin-tabs.test.ts)이 실제 모듈 등록으로 본다. 빈 DB 를 전제하지 않고, 바꾼 것은
  * 끝에서 되돌린다.
  */
 
@@ -26,7 +26,7 @@ test('설정 검색 — "슬랙" 과 "Slack" 이 같은 결과를 내고(메신�
   // 결과는 "탭 › 항목" 과 "설정 이름 · 설명"
   const conn = res.filter({ hasText: '메신저 연결' })
   await expect(conn.locator('b')).toHaveText('알림 · 메신저 › 메신저 연결')
-  await expect(conn.locator('span')).toHaveText('관리자 설정 · 메신저 선택 · 웹훅 주소 · 연결 상태와 시험 발송')
+  await expect(conn.locator('span')).toHaveText('관리자 설정 · 메신저 선택 · 웹훅 주소 · 연결 상태와 테스트 발송')
   // Teams · Google Chat 으로 찾아도 같은 자리가 나온다(리뷰 R-234)
   for (const word of ['Teams', '구글챗', 'Google Chat']) {
     await box.fill(word)
@@ -46,7 +46,7 @@ test('관리자 설정 — 첫 탭으로 보내고, 권한 그룹 줄 · 등록�
   await page.waitForURL(/\/ko\/settings\/admin\/company$/)
   await expect(page.locator('h1')).toHaveText('관리자 설정')
   await expect(page.locator('.settings__strip')).toContainText('최고 관리자')
-  // 라이선스 탭(직무 기본 라이선스 자동 요청, 단계 U-8 · R-27)은 시안에 없어 맨 뒤다 — 순서는 단위 시험(admin-tabs.test.ts)이 본다
+  // 라이선스 탭(직무 기본 라이선스 자동 요청, 단계 U-8 · R-27)은 시안에 없어 맨 뒤다 — 순서는 단위 테스트(admin-tabs.test.ts)이 본다
   const adminTabs = adminSettingsTabs(SU).map((t) => t.label)
   expect(adminTabs[0]).toBe('회사 정보')
   await expect(page.locator('.tabs a')).toHaveText(adminTabs)
@@ -90,7 +90,7 @@ test('회사 정보 — {seq:N} 이 없으면 저장이 막히고, 회사명은 
   await format.fill(before.format)
   await expect(save).toBeEnabled()
 
-  // 회사명만 바꾼다 — 자산번호 양식은 다른 시험이 쓰므로 그대로 둔다
+  // 회사명만 바꾼다 — 자산번호 양식은 다른 테스트가 쓰므로 그대로 둔다
   const tag = `E2E 회사 ${uniqueTag(6)}`
   await name.fill(tag)
   await save.click()
@@ -144,10 +144,10 @@ test('알림 · 메신저 — 종류마다 메신저 발송을 켜고 끄며(아
 })
 
 /**
- * "웹훅 주소" 칸(03-decisions 13-147 · 13-281, 리뷰 R-62 · R-234). 시험 서버는 서버 설정 `MESSENGER_WEBHOOK_URL` · `SLACK_WEBHOOK_URL` 이
- * 없어 칸이 열려 있다. 메신저는 기본 Slack 이다. 예시 주소는 지어낸 값이다 — 시험 발송은 누르지 않고(실제로 가지 않게), 끝에서 바로 지운다.
+ * "웹훅 주소" 칸(03-decisions 13-147 · 13-281, 리뷰 R-62 · R-234). 테스트 서버는 서버 설정 `MESSENGER_WEBHOOK_URL` · `SLACK_WEBHOOK_URL` 이
+ * 없어 칸이 열려 있다. 메신저는 기본 Slack 이다. 예시 주소는 지어낸 값이다 — 테스트 발송은 누르지 않고(실제로 가지 않게), 끝에서 바로 지운다.
  */
-test('알림 · 메신저 — 웹훅 주소 칸(Slack): 넣으면 끝 네 자리만 보이고 시험 발송이 켜지며, 지우면 다시 연결 안 됨(R-62)', async ({ page }) => {
+test('알림 · 메신저 — 웹훅 주소 칸(Slack): 넣으면 끝 네 자리만 보이고 테스트 발송이 켜지며, 지우면 다시 연결 안 됨(R-62)', async ({ page }) => {
   await page.goto('/ko/settings/admin/notify')
   const box = page.locator('#messenger')
   await expect(box.getByLabel('메신저', { exact: true })).toHaveValue('SLACK')
@@ -160,7 +160,7 @@ test('알림 · 메신저 — 웹훅 주소 칸(Slack): 넣으면 끝 네 자리
   await expect(doc).toHaveAttribute('href', /^https:\/\/docs\.slack\.dev\//)
   await expect(doc).toHaveAttribute('target', '_blank')
   await expect(doc).toHaveAttribute('rel', 'noopener noreferrer')
-  const testSend = box.getByRole('button', { name: '시험 발송' })
+  const testSend = box.getByRole('button', { name: '테스트 발송' })
   await expect(box.locator('.messenger-box__line .tag')).toHaveText('연결 안 됨')
   await expect(testSend).toBeDisabled()
 
@@ -198,7 +198,7 @@ test('알림 · 메신저 — 웹훅 주소 칸(Slack): 넣으면 끝 네 자리
 
 test('받을 알림 — 수신 계정으로 지정된 종류는 끌 수 있고, 최고 관리자로 받는 종류는 끌 수 없다', async ({ page }) => {
   const meName = new RegExp(ADMIN.email.replace(/[.]/g, '\\.'))
-  // 분실 신고의 받는 계정에 시험 계정을 넣는다
+  // 분실 신고의 받는 계정에 테스트 계정을 넣는다
   await page.goto('/ko/settings/admin/notify')
   const lostRow = page.locator('.receivers__table tbody tr').filter({ hasText: '보안 사고 신고' })
   await lostRow.getByRole('button', { name: '보안 사고 신고 받는 계정 변경' }).click()
