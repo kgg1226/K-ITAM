@@ -1052,14 +1052,14 @@ a.soon-card__kind--link:hover { text-decoration: underline; }
 .soon-card__days.is-past { color: var(--red); }
 .soon-card__days.is-near { color: var(--amber); }
 /* 좁은 카드(390px 화면 등) — 고정 칸과 여백을 줄여 대상 칸에 이름이 들어갈 폭을 남긴다(리뷰 R-63 라) */
-/* 칸 나누기(리뷰 R-131 · R-134, 390px 카드 표 폭 316px 기준, 본문 14px) — 여백 2px, 종류 68(꼬리표 넉 자 63) · 날짜 84
-   ("2026/12/30" 79) · 남은 날 76(오른쪽 맞춤이라 왼쪽 여백 0, 글 폭 74 — "365일 지남"(67)까지 한 줄). 남는 폭(약 88px)이 대상 칸이라
+/* 칸 나누기(리뷰 R-131 · R-134, 390px 카드 표 폭 316px 기준, 본문 14px) — 여백 2px, 종류 68(꼬리표 넉 자 63) · 날짜 86
+   (글자 폭을 정수로 맞추는 환경에서 "1990/01/01" 82) · 남은 날 76(오른쪽 맞춤이라 왼쪽 여백 0, 글 폭 74 — "365일 지남"(67)까지 한 줄). 남는 폭(약 86px)이 대상 칸이라
    네 칸 중 가장 넓다. 네 자리(2.7년 넘게 지남) 이상만 자르지 않고 접는다 */
 @container soon (width < 26rem) {
   .soon-card__table th, .soon-card__table td { padding-inline: 2px; }
   .soon-card__table th:first-child { width: 68px; }
   /* 날짜는 표 본문 14px(13-231) — "2026/12/10" 이 잘리지 않는 폭 */
-  .soon-card__table th:nth-child(3) { width: 84px; }
+  .soon-card__table th:nth-child(3) { width: 86px; }
   .soon-card__table th:last-child { width: 76px; padding-left: 0; }
   .soon-card__table td.soon-card__days { padding-left: 0; }
 }

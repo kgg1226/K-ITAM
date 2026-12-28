@@ -26,6 +26,19 @@ test('대시보드 — 오늘 할 일 넷 · 인포그래픽 카드 · 재무 �
   const { version } = (await (await page.request.get(`/api/lifecycle/assets/${priced}`)).json()) as { version: number }
   const put = await page.request.put(`/api/cost/assets/${priced}/purchase`, { data: { version, purchasePrice: '1200000', purchasedAt: '2026-01-02' } })
   expect(put.status()).toBe(204)
+  // 소프트웨어 카드의 팀별 그림도 이번 달 비용이 있어야 나온다 — 월 결제 플랜을 쓰는 사람 하나를 여기서 만든다
+  const make = async (url: string, data: object): Promise<string> => {
+    const res = await page.request.post(url, { data })
+    expect(res.status(), url).toBe(201)
+    return ((await res.json()) as { id: string }).id
+  }
+  const costTag = uniqueTag(6)
+  const softwareId = await make('/api/account/software', { name: `E2E 팀별 비용 ${costTag}`, vendor: null, type: 'SAAS', note: null })
+  const planId = await make('/api/account/plans', { softwareId, name: '팀', seatTotal: 2, unitPrice: '15000', unitPriceMonths: 1, currency: 'KRW', order: 1 })
+  const personId = await make('/api/directory/people', { email: `e2e-cost-${costTag}@example.com`.toLowerCase(), name: `팀별 ${costTag}`, orgId: null, jobRoleId: null })
+  await make('/api/account/accounts', {
+    softwareId, planId, personId, isAdmin: false, consumesSeat: true, isShared: false, sharedAccountResponsibleId: null, loginId: `cost-${costTag}`,
+  })
   await page.goto('/ko')
   // 머리에 "자산 등록" 단추가 없다 — 자산 등록은 자산 화면에서(03-decisions 13-58, 리뷰 R-41). 테스트 계정은 등록할 수 있는 최고 관리자다
   await expect(page.getByRole('heading', { level: 1, name: '대시보드' })).toBeVisible()
@@ -245,7 +258,8 @@ test('곧 만료 — 종류 꼬리표 · 남은 날 "n일 지남" 이 390px 에�
       expect(kb.x + kb.width).toBeLessThanOrEqual(cell.x + cell.width + 0.5)
       expect(kb.width).toBeGreaterThan(20)
       // 날짜(yyyy/mm/dd)도 좁은 카드에서 잘리지 않는다 — 좁은 카드는 고정 칸을 줄인다(@container soon)
-      expect(await row.locator('td').nth(2).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+      const date = await row.locator('td').nth(2).evaluate((el) => ({ text: el.scrollWidth, cell: el.clientWidth }))
+      expect(date.text, `${width}px 날짜 칸 ${date.cell}px`).toBeLessThanOrEqual(date.cell)
       // 남은 날은 "n일 지남" 한 꼴(13-193 ③) — 사건의 말을 붙이지 않는다(꼬리표가 말한다). 지남은 위험색. 자르지 않는다
       const days = row.locator('td').last()
       await expect(days).toHaveText(/^\d+일 지남$/)
