@@ -378,6 +378,11 @@ export const ko = {
     line: (at: string, n: number) => `임직원 수집 · 마지막 ${at} · 등록 ${n}`,
     lineFailing: (days: number) => `임직원 수집 · 실패 ${days}일`,
     lineNoRun: '임직원 수집 · 수집 기록 없음',
+    /** "Microsoft" 줄 갈래(리뷰 R-316) — "임직원 · 마지막 수집 … · 등록 n" */
+    branch: '임직원',
+    branchLast: (at: string, n: number) => `마지막 수집 ${at} · 등록 ${n}`,
+    branchFailing: (days: number) => `수집 실패 · ${days}일`,
+    branchNoRun: '수집 기록 없음',
     excludedButton: (n: number) => `대상 아님 ${n}개`,
     excludedTitle: '대상 아님',
     colName: '이름',

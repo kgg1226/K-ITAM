@@ -1889,7 +1889,7 @@ async function syncLine(kind: SyncKind, now: Date, env: SyncEnv): Promise<Traini
   return { kind, state: 'FAILING', provider, lastOkAt: lastOk?.startedAt.toISOString() ?? null, days, warn: integrationWarn(days), unknown }
 }
 
-/** 일반 설정 › 외부 연동 "보안 교육 이수" · "보안 서약" 두 줄 — 최고 관리자 · 기능이 켜졌을 때만. 아니면 null(그리지 않는다) */
+/** 관리자 설정 › 외부 연동 "보안 교육 이수" · "보안 서약" 두 줄 — 최고 관리자 · 기능이 켜졌을 때만. 아니면 null(그리지 않는다) */
 export async function getTrainingSyncLines(ctx: Ctx, now: Date = new Date(), env: SyncEnv = process.env): Promise<TrainingSyncLineDto[] | null> {
   if (!isSuperadmin(ctx) || !isFeatureOn(ctx.features, 'training-sync')) return null
   return [await syncLine('TRAINING', now, env), await syncLine('PLEDGE', now, env)]
@@ -2373,22 +2373,26 @@ export async function deleteSyncExcluded(
 }
 
 /** 외부 연동 업무 도구 줄 아래 "임직원 수집 · …" 한 줄과 "대상 아님 n개"(screens 외부 연동) — 최고 관리자 · 기능 켜짐. 아니면 null */
-export async function getPeopleSyncLine(ctx: Ctx, now: Date = new Date()): Promise<PeopleSyncLineDto | null> {
+export async function getPeopleSyncLine(
+  ctx: Ctx, now: Date = new Date(), opts: { provider?: SeatProvider; excluded?: boolean } = {},
+): Promise<PeopleSyncLineDto | null> {
   if (!isSuperadmin(ctx) || !isFeatureOn(ctx.features, PEOPLE_SYNC)) return null
+  // 공급자를 주면 그 공급자의 실행 기록만 — "Microsoft" 줄 갈래 · Google 줄 아래 한 줄(screens 외부 연동 · 리뷰 R-316)
+  const by = opts.provider ? { provider: opts.provider } : {}
   const [lastOk, last, excluded] = await Promise.all([
-    prisma.peopleSyncRun.findFirst({ where: { ok: true }, orderBy: { startedAt: 'desc' }, select: { startedAt: true } }),
-    prisma.peopleSyncRun.findFirst({ orderBy: { startedAt: 'desc' }, select: { ok: true, startedAt: true } }),
-    listSyncExcludedRows(),
+    prisma.peopleSyncRun.findFirst({ where: { ...by, ok: true }, orderBy: { startedAt: 'desc' }, select: { startedAt: true } }),
+    prisma.peopleSyncRun.findFirst({ where: by, orderBy: { startedAt: 'desc' }, select: { ok: true, startedAt: true } }),
+    opts.excluded === false ? Promise.resolve([]) : listSyncExcludedRows(),
   ])
   if (!last) return { state: 'NO_RUN', excluded }
   // 마지막 성공한 날의 등록 수 — 공급자 둘이면 합친다
   const day = lastOk ? kstToday(lastOk.startedAt) : null
   const created = day
-    ? (await prisma.peopleSyncRun.aggregate({ where: { ok: true, startedAt: { gte: kstDayStart(day), lt: kstDayStart(shiftDays(day, 1)) } }, _sum: { created: true } }))._sum.created ?? 0
+    ? (await prisma.peopleSyncRun.aggregate({ where: { ...by, ok: true, startedAt: { gte: kstDayStart(day), lt: kstDayStart(shiftDays(day, 1)) } }, _sum: { created: true } }))._sum.created ?? 0
     : 0
   if (last.ok) return { state: 'OK', lastOkAt: lastOk!.startedAt.toISOString(), created, excluded }
   const firstFail = await prisma.peopleSyncRun.findFirst({
-    where: { ok: false, ...(lastOk ? { startedAt: { gt: lastOk.startedAt } } : {}) }, orderBy: { startedAt: 'asc' }, select: { startedAt: true },
+    where: { ...by, ok: false, ...(lastOk ? { startedAt: { gt: lastOk.startedAt } } : {}) }, orderBy: { startedAt: 'asc' }, select: { startedAt: true },
   })
   const days = daysBetween(kstToday(firstFail?.startedAt ?? last.startedAt), kstToday(now))
   return { state: 'FAILING', days, warn: integrationWarn(days), excluded }

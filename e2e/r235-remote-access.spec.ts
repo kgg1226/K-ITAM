@@ -5,7 +5,7 @@ import { overflowsX, uniqueTag, watchErrors } from './helpers'
 /**
  * 리뷰 R-235 — 접속 위치의 원본을 "원격 접속 기록"(VPN · 보안 접속 서비스)으로 일반화(03-decisions 13-281, 03-flows 30 "원본" · "가져오기").
  * ⋯ 메뉴 "원격 접속 기록 가져오기" · 예시 CSV 다운로드 · 첫 단계 출처 칸(다음부터 지난 값) · 기록 탭 "출처" 열(글자만) ·
- * 일반 설정 › 외부 연동 "원격 접속 기록" 줄. 접속 위치 기록이 켜져 있어야 하므로 r195 뒤 같은 **빈 테스트 DB** 에서만 돈다(`E2E_EMPTY_DB=1`).
+ * 관리자 설정 › 외부 연동 "원격 접속 기록" 줄. 접속 위치 기록이 켜져 있어야 하므로 r195 뒤 같은 **빈 테스트 DB** 에서만 돈다(`E2E_EMPTY_DB=1`).
  * 이름은 지어낸 것, 메일은 example.com, IP 는 문서용 대역. 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r235/).
  */
 const shot = async (page: Page, name: string, fullPage = true) => {
@@ -75,7 +75,7 @@ test('원격 접속 기록 — 출처 칸 · 예시 CSV · 출처 열 · 외부 
   await page.goto(`/ko/people/${person.id}`)
   await expect(page.locator('.access-section thead')).not.toContainText('출처')
 
-  // ⑥ 일반 설정 › 외부 연동 셋째 줄
+  // ⑥ 관리자 설정 › 외부 연동 셋째 줄
   await page.goto('/ko/settings/admin/integrations')
   const line = page.locator('#integrations .settings__row', { hasText: '원격 접속 기록' })
   await expect(line).toContainText(/가져오기로 넣음 · 마지막 \d{4}\/\d{2}\/\d{2}/)

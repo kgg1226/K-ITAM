@@ -78,3 +78,27 @@ export function IntegrationLine({ id, label, status, words, head = null, last, l
     </div>
   )
 }
+
+/**
+ * 줄 아래 들여 쓴 갈래 한 줄(13-383 ③ · 리뷰 R-316 — "Microsoft" 줄의 PC 관리 · 시트 · 임직원 · 등록되지 않은 앱). 12px 회색 작은 글자
+ * "이름 · 마지막 수집 yyyy/mm/dd HH:mm" · 실패 "이름 · 수집 실패 · n일"(2일 넘으면 주황, 마지막 성공 시각은 title) · 기록 없음 "이름 · 수집 기록 없음".
+ * 판정은 줄과 같은 `integrationTag`. 끔 · 값 없음이면 그리지 않는다(쓰지 않는 기능의 갈래는 없다)
+ */
+export function IntegrationBranch({ id, label, status, words, last, tail = null }: {
+  id?: string
+  label: string
+  status: IntegrationStatus
+  words: Pick<IntegrationWords, 'NO_HISTORY' | 'failing'>
+  /** 마지막 성공 글 — 기본 "마지막 수집 …" */
+  last: (at: string) => string
+  /** 끝칸 — "서버 설정" 태그 · 다른 앱 등록 태그 · "대상 아님 n개" 버튼 */
+  tail?: ReactNode
+}) {
+  if (status.state === 'OFF' || status.state === 'NOT_SET') return null
+  const tag = integrationTag(status)
+  const at = status.lastOkAt ? showDate(status.lastOkAt, { time: true }) : null
+  const body = status.state === 'FAILING' || status.state === 'DENIED'
+    ? <span className={tag?.warn ? 'integration-sub__part is-warn' : 'integration-sub__part'} title={at ? last(at) : undefined}>{label} · {status.state === 'DENIED' ? t.denied : words.failing(status.failDays)}</span>
+    : <span className="integration-sub__part">{label} · {status.state === 'CONNECTED' && at ? last(at) : words.NO_HISTORY}</span>
+  return <p className="integration-sub num" id={id}>{body}{tail}</p>
+}

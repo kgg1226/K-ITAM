@@ -5,7 +5,7 @@ import { openToday, overflowsX, uniqueTag, watchErrors } from './helpers'
 
 /**
  * 리뷰 R-231 — PC 보안 상태 자동 수집(03-decisions 13-278 ④).
- * ① 연동하지 않은 서버(기본 — `ENDPOINT_PROVIDER` 없음): 보안 상태 줄 · 목록 태그 · 오늘 할 일이 없고, 일반 설정 › 외부 연동은 "연동 안 됨".
+ * ① 연동하지 않은 서버(기본 — `ENDPOINT_PROVIDER` 없음): 보안 상태 줄 · 목록 태그 · 오늘 할 일이 없고, 관리자 설정 › 외부 연동은 "연동 안 됨".
  * ② `E2E_ENDPOINT=1`(서버를 `ENDPOINT_PROVIDER=intune` 으로 띄웠을 때만): 테스트가 만든 자산 셋에 수집 결과를 넣고 화면 모습을 본다.
  *    수집 자체(관리 프로그램 응답 · 대조 · 이력)는 DB 테스트 `tests/app/endpoint.db.test.ts` 가 모의 응답으로 본다 — 여기서는 화면만.
  * 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r231/).

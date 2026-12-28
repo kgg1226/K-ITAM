@@ -3,12 +3,16 @@
 // 설치처 단말 관리 프로그램의 조회 API 에 **읽기 전용 자격**으로 접속해 기기 목록을 받고, 일련번호로 원장 자산과 맞춰
 // `endpoint_status` 를 덮어쓰고 OS 칸을 갱신한다. 사람이 파일을 올리는 길은 없다.
 //
-// 자격(`INTUNE_CLIENT_SECRET` · `JAMF_CLIENT_SECRET` 등)은 `.env` 로만 읽는다. 로그 · 화면 · 오류 메시지 · 기록에 남기지 않는다(절대 규칙 9) —
+// 자격(`INTUNE_CLIENT_SECRET` · `JAMF_CLIENT_SECRET` 등)은 `.env` 에서 읽는다. Intune 은 `.env` 의 `INTUNE_*` 가 모두 비었으면 관리자 설정 ›
+// 외부 연동 "Microsoft" 줄에 넣은 연결 정보를 쓴다(03-decisions 13-383 ③ · 리뷰 R-316 — 05-operations "Microsoft 연결 하나"의 순서).
+// 자격은 로그 · 화면 · 오류 메시지 · 기록에 남기지 않는다(절대 규칙 9) —
 // 실패는 까닭 코드(`CONFIG` · `AUTH` · `HTTP` · `NETWORK` · `PARSE`)로만 남긴다.
 
 import { prisma } from '@/core/infra/db'
 import { reposIn } from '@/core/infra/prisma/asset-repo'
 import { log } from '@/core/infra/log'
+import { openWorkspaceConn } from '@/core/app/workspace/connection'
+import type { MsAppCreds } from '@/core/app/workspace/http'
 import { kstToday, shiftDayYears, kstDayStart } from '@/core/domain/day'
 import {
   EndpointParseError, isNoncompliant, osFieldsOf, parseIntunePage, parseJamfPage, parseUpgradePage, providerOf, upgradeMetricId,
@@ -56,6 +60,72 @@ const env = (k: string): string => {
   return v
 }
 
+const INTUNE_ENV = ['INTUNE_TENANT_ID', 'INTUNE_CLIENT_ID', 'INTUNE_CLIENT_SECRET'] as const
+
+/** Intune 자격을 어디서 읽는가 — `ENV`(.env) · `SEPARATE`(Intune 다른 앱 등록) · `SHARED`(Microsoft 연결 정보) */
+export type IntuneSource = 'ENV' | 'SEPARATE' | 'SHARED'
+
+/** `.env` 에 `INTUNE_*` 가 하나라도 있으면 `.env` 가 먼저다(메신저 주소와 같은 규칙 — 13-383 ③) */
+export const intuneEnvSet = (): boolean => INTUNE_ENV.some((k) => !!process.env[k]?.trim())
+
+/**
+ * Intune 자격(13-383 ③ · 05-operations "Microsoft 연결 하나") — ① `.env`(셋 중 빈 것이 있으면 CONFIG) ② Intune 다른 앱 등록
+ * ③ Microsoft 연결 정보 ④ 없으면 CONFIG. 평문은 이 파일 안의 토큰 요청에만 쓴다
+ */
+async function intuneCreds(): Promise<{ source: IntuneSource; creds: MsAppCreds }> {
+  if (intuneEnvSet()) {
+    return { source: 'ENV', creds: { tenantId: env('INTUNE_TENANT_ID'), clientId: env('INTUNE_CLIENT_ID'), clientSecret: env('INTUNE_CLIENT_SECRET') } }
+  }
+  const conn = await openWorkspaceConn('MICROSOFT')
+  if (conn?.provider !== 'MICROSOFT') throw new EndpointConfigError()
+  if (conn.intune) return { source: 'SEPARATE', creds: conn.intune }
+  return { source: 'SHARED', creds: { tenantId: conn.tenantId, clientId: conn.clientId, clientSecret: conn.clientSecret } }
+}
+
+/**
+ * 외부 연동 "Microsoft" 줄의 PC 관리 갈래가 보일 것(screens 관리자 설정 › 외부 연동 · 리뷰 R-316) — `.env` 를 쓰는가, Intune 다른 앱 등록의
+ * 클라이언트 ID 끝 4자리. 비밀값은 싣지 않는다. Intune 을 쓰지 않는 설치처는 null
+ */
+export async function intuneSetup(): Promise<{ env: boolean; separate: boolean } | null> {
+  if (endpointProvider() !== 'INTUNE') return null
+  if (intuneEnvSet()) return { env: true, separate: false }
+  const conn = await openWorkspaceConn('MICROSOFT')
+  return { env: false, separate: conn?.provider === 'MICROSOFT' && !!conn.intune }
+}
+
+/** 토큰 요청 주소와 본문 — 수집과 저장 전 확인이 같은 것을 쓴다 */
+function intuneTokenReq(c: MsAppCreds): Parameters<EndpointFetch>[0] {
+  const form = new URLSearchParams({
+    client_id: c.clientId, client_secret: c.clientSecret, scope: 'https://graph.microsoft.com/.default', grant_type: 'client_credentials',
+  })
+  return {
+    url: `https://login.microsoftonline.com/${encodeURIComponent(c.tenantId)}/oauth2/v2.0/token`, method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: form.toString(),
+  }
+}
+
+const MANAGED_DEVICES = 'https://graph.microsoft.com/v1.0/deviceManagement/managedDevices'
+/** 저장 전 확인에서 빠졌다고 보일 권한 이름(05-operations "Microsoft 연결 하나") */
+export const INTUNE_PERMISSION = 'DeviceManagementManagedDevices.Read.All'
+
+/**
+ * 저장 전 확인(13-383 ③) — 토큰을 받아 managedDevices 를 한 대만 읽어 본다(GET). 권한 없음(401 · 403)은 `denied`, 그 밖의 실패는 `error`.
+ * 오류는 상태 코드만 본다 — 업무 도구 요청 창구의 오류(`SeatHttpError`)도 같은 `status` 를 가진다
+ */
+export async function probeIntune(f: EndpointFetch, c: MsAppCreds): Promise<'ok' | 'denied' | 'error'> {
+  const statusOf = (e: unknown): number | null => (typeof (e as { status?: unknown })?.status === 'number' ? (e as { status: number }).status : null)
+  try {
+    const tok = await f(intuneTokenReq(c))
+    const token = (tok as { access_token?: unknown } | null)?.access_token
+    if (typeof token !== 'string' || !token) return 'error'
+    await f({ url: `${MANAGED_DEVICES}?$select=id&$top=1`, method: 'GET', headers: { authorization: `Bearer ${token}` } })
+    return 'ok'
+  } catch (e) {
+    const s = statusOf(e)
+    return s === 401 || s === 403 ? 'denied' : 'error'
+  }
+}
+
 /** 한 번의 수집에서 넘지 않는 쪽 수 — 응답이 다음 쪽을 끝없이 주어도 멈춘다(1000쪽 × 100대) */
 const MAX_PAGES = 1000
 
@@ -67,19 +137,12 @@ type Fetched = { devices: EndpointDevice[]; upgrades: EndpointUpgrade[] | null }
  * 엔드포인트 분석의 업그레이드 가능 여부(13-366 ① · 리뷰 R-302)를 읽는다. 둘 다 GET 이고 권한은 `DeviceManagementManagedDevices.Read.All` 그대로
  */
 async function fetchIntune(f: EndpointFetch): Promise<Fetched> {
-  const tenant = env('INTUNE_TENANT_ID')
-  const form = new URLSearchParams({
-    client_id: env('INTUNE_CLIENT_ID'), client_secret: env('INTUNE_CLIENT_SECRET'),
-    scope: 'https://graph.microsoft.com/.default', grant_type: 'client_credentials',
-  })
-  const tok = await f({
-    url: `https://login.microsoftonline.com/${encodeURIComponent(tenant)}/oauth2/v2.0/token`, method: 'POST',
-    headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: form.toString(),
-  }).catch(asAuth)
+  const { creds } = await intuneCreds()
+  const tok = await f(intuneTokenReq(creds)).catch(asAuth)
   const token = (tok as { access_token?: unknown } | null)?.access_token
   if (typeof token !== 'string' || !token) throw new EndpointHttpError(401)
   const select = 'serialNumber,operatingSystem,osVersion,isEncrypted,complianceState,lastSyncDateTime'
-  let url: string | null = `https://graph.microsoft.com/v1.0/deviceManagement/managedDevices?$select=${select}&$top=100`
+  let url: string | null = `${MANAGED_DEVICES}?$select=${select}&$top=100`
   const out: EndpointDevice[] = []
   for (let i = 0; url && i < MAX_PAGES; i++) {
     // 다음 쪽 주소는 Graph 의 것만 따른다 — 응답이 다른 곳을 가리켜도 토큰을 보내지 않는다

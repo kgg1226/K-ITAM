@@ -4753,6 +4753,9 @@ a.people-fig__chip[aria-current] { border-color: var(--a700); color: var(--a700)
 .integration-sub { margin: 0; font-size: 12px; color: var(--tx3); display: flex; flex-wrap: wrap; column-gap: 16px; row-gap: 2px; }
 .integration-link { font-size: 12px; color: var(--tx3); }
 .integration-sub__part.is-warn { color: var(--amber); }
+/* "Microsoft" 줄 아래 들여 쓴 갈래(13-383 ③ · 리뷰 R-316, 결정 보드 Q98 1안) — 왼쪽 2px 테두리, 갈래 한 줄씩 */
+.integration-branches { margin-top: 2px; padding-left: 16px; border-left: 2px solid var(--bd); display: flex; flex-direction: column; gap: 4px; }
+.integration-branches .integration-sub { align-items: center; }
 /* 보안 교육 · 서약 자동 수집 줄(리뷰 R-244) — 회색 작은 글자 버튼 "원장에 없는 이메일 n", 숫자만 주황. 누르면 표 창 */
 .sync-unknown__open { padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; min-height: 24px; }
 .sync-unknown__open:focus-visible { outline: 2px solid var(--a400); outline-offset: 2px; border-radius: 4px; }

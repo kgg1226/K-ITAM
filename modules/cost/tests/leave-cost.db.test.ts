@@ -7,6 +7,9 @@ import { assignAccount, createPlan, createSoftware, updatePlan } from '@/modules
 import { getLeaveAccountCosts } from '../service'
 import { asCtx, asSuper, withVisibility } from '@/tests/ctx'
 
+/** 무작위 UUID(id · softwareId)가 "30000" 같은 숫자를 품을 수 있어, 금액 검사는 식별자를 뺀 값만 본다 */
+const noIds = (k: string, v: unknown) => (k === 'id' || k === 'softwareId' ? undefined : v)
+
 /**
  * 퇴사 정리 상자의 해제할 계정 월 비용(01-structure R-94 완료 조건 · 03-decisions 13-179 · screens "임직원 상세").
  * 줄마다 그 계정 플랜의 이번 달 1석 월 단가(03-flows 13 "플랜 단가로 세는 비용" 의 셈 그대로), 합계는 금액이 붙은 줄의 합.
@@ -100,7 +103,7 @@ describe('퇴사 정리 상자 — 해제할 계정의 월 비용(리뷰 R-94)',
         expect(a).not.toHaveProperty('seatCounted')
       }
       // 셈에 들지 않는 두 계정의 1석 값(20000 · 15000)은 어디에도 실리지 않는다
-      expect(JSON.stringify(d)).not.toMatch(/20000|15000/)
+      expect(JSON.stringify(d, noIds)).not.toMatch(/20000|15000/)
     }
   })
 
@@ -112,7 +115,7 @@ describe('퇴사 정리 상자 — 해제할 계정의 월 비용(리뷰 R-94)',
       expect(Object.keys(a).sort()).toEqual(['canRelease', 'id', 'planName', 'softwareId', 'softwareName', 'suspended', 'version'])
     }
     for (const k of ['totalKrw', 'reduceKrw', 'keepKrw']) expect(d).not.toHaveProperty(k)
-    expect(JSON.stringify(d)).not.toMatch(/12000|30000|42000/)
+    expect(JSON.stringify(d, noIds)).not.toMatch(/12000|30000|42000/)
   })
 
   it('금액이 붙은 줄이 없으면 합계도 없고, 해제할 계정이 없으면 묶음째 없다', async () => {
