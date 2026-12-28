@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-// api 의 입력 검사만 본다 — 로그인 · DB 는 부르지 않으므로 빈 것으로 바꾼다(DB 없이 도는 단위 시험)
+// api 의 입력 검사만 본다 — 로그인 · DB 는 부르지 않으므로 빈 것으로 바꾼다(DB 없이 도는 단위 테스트)
 vi.mock('@/core/auth/require-ctx', () => ({ requireCtx: vi.fn(async () => ({})) }))
 vi.mock('@/core/infra/db', () => ({ prisma: {} }))
 vi.mock('../service', async (importOriginal) => ({
@@ -22,7 +22,7 @@ const { createPlan, updatePlan, createSoftware } = await import('../service')
 
 const SW = '00000000-0000-4000-8000-0000000000aa'
 const PLAN = '00000000-0000-4000-8000-0000000000bb'
-const ONLY = '통화는 KRW · USD · JPY · EUR · CNH · GBP 가운데 하나로 고르십시오.'
+const ONLY = '통화는 KRW · USD · JPY · EUR · CNH · GBP 가운데 하나로 선택하십시오.'
 
 const json = (url: string, method: string, data: unknown) =>
   new Request(`http://localhost${url}`, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) })
@@ -38,7 +38,7 @@ const editPlan = (over: Record<string, unknown>) =>
   planItem.PATCH(json(`/api/account/plans/${PLAN}`, 'PATCH', { version: 0, ...over }), { params: Promise.resolve({ id: PLAN }) })
 const newSoftware = (defaultPlan: Record<string, unknown>) =>
   software.POST(json('/api/account/software', 'POST', {
-    name: 'R-90 시험', vendor: null, type: 'SAAS', note: null,
+    name: 'R-90 테스트', vendor: null, type: 'SAAS', note: null,
     defaultPlan: { seatTotal: null, unitPrice: '10', currency: 'KRW', ...defaultPlan },
   }))
 

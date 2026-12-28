@@ -69,7 +69,7 @@ async function world() {
 describe('상세 — 취득가 = 감가액 + 잔존가(분류마다), 개요 줄 = 상세 합계', () => {
   it('대분류마다 한 줄 · 분류 내용연수 · 계산 제외 · 처분 손실 · 교체 예상가', async () => {
     const { nb, mon } = await world()
-    const d = await getHardwareFinance(admin, null, DAY)
+    const d = await getHardwareFinance(admin, null, DAY, 1)
     expect(d.categories.map((c) => c.name)).toEqual(['노트북', '모니터'])
     const by = new Map(d.rows.map((r) => [r.label, r]))
     for (const r of d.rows) {
@@ -176,7 +176,7 @@ describe('공개 설정 · 권한', () => {
 })
 
 describe('교체 안 함 · 분류 내용연수 — 바꾸면 이력', () => {
-  it('교체 안 함은 수정 이력 한 건 · 같은 값은 바꾸지 않음 · 버전이 어긋나면 막는다 · 비교 탭 카드의 교체 예상가에서도 빠진다', async () => {
+  it('교체 안 함은 수정 이력 한 건 · 같은 값은 변경하지 않음 · 버전이 어긋나면 막는다 · 비교 탭 카드의 교체 예상가에서도 빠진다', async () => {
     const { a } = await world()
     const ev = await prisma.assetEvent.findMany({ where: { assetId: a.keep, type: 'FIELD_CHANGE' } })
     expect(ev).toHaveLength(1)

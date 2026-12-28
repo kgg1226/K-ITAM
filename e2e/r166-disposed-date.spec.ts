@@ -3,8 +3,8 @@ import { overflowsX, uniqueTag } from './helpers'
 
 /**
  * 리뷰 R-166 — 폐기 목록의 폐기 일시가 시각까지 잘리지 않는다("2026/12/13 16:47").
- * 1280 · 390px, 밝은 · 어두운. 폐기한 자산은 이 시험이 만든다(지어낸 이름). 캡처는 `SHOT_DIR` 이 있을 때만 —
- * 다른 시험의 줄이 섞이지 않게 빈 캡처 DB 로 띄운 서버에서 찍는다.
+ * 1280 · 390px, 밝은 · 어두운. 폐기한 자산은 이 테스트가 만든다(지어낸 이름). 캡처는 `SHOT_DIR` 이 있을 때만 —
+ * 다른 테스트의 줄이 섞이지 않게 빈 캡처 DB 로 띄운 서버에서 찍는다.
  */
 const blank = { attrs: {}, model: null, osProduct: null, osRelease: null, osEdition: null, warrantyUntil: null, eolUntil: null }
 

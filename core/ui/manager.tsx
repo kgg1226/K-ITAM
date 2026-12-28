@@ -3,14 +3,14 @@
 // 관리 책임자 머리 · 이관 확인 상자 — 소프트웨어 · 하드웨어 자산이 같은 모양이다(screens.md "소프트웨어 상세" — "자산 상세 ·
 // 공용 계정도 같다", 03-flows 21). 같은 층 모듈(account · lifecycle)은 서로를 import 하지 못하므로 core 에 하나만 둔다.
 // 객체를 가진 모듈이 자기 api 주소(`base`)와 서버가 고른 칸(`view`)을 넘긴다 — 판정은 서버가 했다.
-import { useState, type ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { personHref } from '@/core/ui/links'
 import { managerText as t } from '@/core/locales/ko'
-import { personOptionLabel } from '@/core/domain/person-sub'
 import type { PersonSubParts } from '@/core/app/person/same-name'
 import { PersonSub } from './person-sub'
+import { PersonPick } from './person-pick'
 
 async function send(url: string, method: string, body?: unknown): Promise<string | null> {
   const res = await fetch(url, {
@@ -33,16 +33,18 @@ export type ManagerView = {
   can: { assignManager: boolean; acceptManager: boolean }
 }
 
-export type ManagerCandidate = { id: string; name: string; orgName: string | null; title?: string | null }
-
 /**
  * 머리의 "관리 책임자 {이름} ({조직}) · 변경"(screens.md). "변경" 은 최고 관리자에게만 — 사람과 사유를 받아 **이관 대기**에
  * 넣는다. 받는 사람이 확인하기 전까지 "이관 대기 — {이름}" 을 함께 보이고, 최고 관리자는 그 지정을 거둘 수 있다.
  */
-export function ManagerHead({ base, view, candidates, locale, lead, card }: {
+export function ManagerHead({ base, view, pickSource, locale, lead, card }: {
   base: string
   view: ManagerView
-  candidates: ManagerCandidate[] | null
+  /**
+   * 관리 책임자 후보 주소(검색형 사람 선택, 13-362 · 리뷰 R-280) — 로그인 계정이 이어진 재직 · 휴직자. 지정할 수 없으면 `null`.
+   * core 는 모듈을 부르지 못하므로 객체를 가진 모듈이 주소를 넘긴다
+   */
+  pickSource: string | null
   /** 이름 링크의 언어. 없으면 글자로 둔다 */
   locale?: string
   /** 같은 줄 앞에 둘 것 — 자산 상세의 "사용자 {이름}"(03-decisions 13-98 · 리뷰 R-53). 뒤에 " · " 로 잇는다 */
@@ -54,6 +56,7 @@ export function ManagerHead({ base, view, candidates, locale, lead, card }: {
   card?: boolean
 }) {
   const router = useRouter()
+  const uid = useId()
   const [open, setOpen] = useState<'assign' | 'cancel' | null>(null)
   const [personId, setPersonId] = useState('')
   const [reason, setReason] = useState('')
@@ -117,17 +120,15 @@ export function ManagerHead({ base, view, candidates, locale, lead, card }: {
           {buttons}
         </>
       )}
-      {open === 'assign' && candidates && (
+      {open === 'assign' && pickSource && (
         <div className="mgr-form">
-          <label>
-            <span>{t.pick}</span>
-            <select value={personId} onChange={(e) => setPersonId(e.target.value)} disabled={busy}>
-              <option value="">{t.pickNone}</option>
-              {candidates.map((c) => (
-                <option key={c.id} value={c.id}>{personOptionLabel(c) /* "이름 (조직 · 직책)" — 같은 이름을 가른다(13-99 · R-54) */}</option>
-              ))}
-            </select>
-          </label>
+          <div className="mgr-form__field">
+            <label htmlFor={`${uid}-pick`}>{t.pick}</label>
+            <PersonPick
+              id={`${uid}-pick`} source={pickSource} value={null} label={t.pick} disabled={busy}
+              onChange={(p) => setPersonId(p?.id ?? '')}
+            />
+          </div>
           <label>
             <span>{t.reason}</span>
             <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t.reasonPlaceholder} maxLength={200} disabled={busy} />

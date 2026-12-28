@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { ACTION_FROM } from '@/core/domain/asset/rules'
 import { ko } from './locales/ko'
-import { BULK_STATUS_ACTIONS, DISPOSE_REASON_MAX, actionsFor, assetFilterOf, assetListEmptyText, assetQueryOf, assetSentenceRows, ciaSourceText, dayClass, daysLeftText, daysUntil, disposeMismatch, eolPrefill, isHeld, leaveAssetsOf, topGroups, yearWindow, warrantyTimeline, labeledPoints, classBars, lifeBand, lifeAxis, lifeSpanText, lifeElapsedPct, loanDueState, loanProblem, carryProblem, carryInProblem, carryTag, type LifeChange, type LifeState } from './rules'
+import { SITE_WORK_CONTENT_MAX, SITE_WORK_KINDS, SITE_WORK_VENDOR_MAX, siteWorkCounts, siteWorkProblem, vendorSuggestions } from './rules'
+import { isWeakAttr, sameLocationName, weakAttrKeys, weakTitleOf, wirelessCountsOf } from './rules'
+import { ko as lifecycleKo } from './locales/ko'
+import { BULK_STATUS_ACTIONS, DISPOSE_REASON_MAX, actionsFor, assetFilterOf, assetListEmptyText, assetQueryOf, assetSentenceRows, ciaSourceText, dayClass, daysLeftText, daysUntil, disposeMismatch, eolPrefill, isHeld, leaveAssetsOf, topGroups, yearWindow, warrantyTimeline, labeledPoints, classBars, lifeBand, lifeAxis, lifeSpanText, lifeElapsedPct, lifeMarkText, lifeMissingWords, loanDueState, loanProblem, carryProblem, carryInProblem, carryTag, drCounts, isCoreAsset, latestTest, recoveryGoalText, recoveryMinutesOf, recoveryOver, recoveryBackupOver, recoveryPlanProblem, recoveryStale, recoveryTestProblem, recoveryTookText, shiftDayMonths, quarterEndOf, isInspectDue, inspectOverdueDays, type LifeChange, type LifeState } from './rules'
 import { kstToday } from '@/core/domain/day'
 
 // 한국 시각으로 11월 5일 오후 6시. UTC 로 세면 아직 11월 5일 오전이다.
@@ -414,6 +417,29 @@ describe('lifeAxis — 라이프사이클 축(13-252 ② · 리뷰 R-190)', () =
   })
 })
 
+describe('lifeMarkText — ◆ 아래 기간은 일 단위만 (R-205, 13-263 ①)', () => {
+  it('지남 · 전 · 오늘 — 개월 · 년으로 바꾸지 않는다', () => {
+    expect(lifeMarkText(-30)).toBe('30일 지남')
+    expect(lifeMarkText(45)).toBe('45일 전')
+    expect(lifeMarkText(912)).toBe('912일 전')
+    expect(lifeMarkText(0)).toBe('오늘')
+  })
+})
+
+describe('lifeMissingWords — 머리 오른쪽 빠진 값 (R-205, 13-263 ②)', () => {
+  it('분류 년수가 없어도 자산 내용연수 만료일이 있으면 "내용연수" 를 적지 않는다', () => {
+    expect(lifeMissingWords({ acquiredShown: true, acquired: '2024-03-10', usefulLifeYears: null, eolUntil: '2029-03-10' })).toEqual([])
+  })
+  it('년수도 만료일도 없으면 "내용연수" — 말은 "없음"', () => {
+    expect(lifeMissingWords({ acquiredShown: true, acquired: '2024-03-10', usefulLifeYears: null, eolUntil: null })).toEqual(['내용연수'])
+    expect(ko.lifeMissing).toBe('없음')
+  })
+  it('취득일은 보이는 사람에게만 — 숨김이면 적지 않는다', () => {
+    expect(lifeMissingWords({ acquiredShown: true, acquired: null, usefulLifeYears: 5, eolUntil: null })).toEqual(['취득일'])
+    expect(lifeMissingWords({ acquiredShown: false, acquired: null, usefulLifeYears: 5, eolUntil: null })).toEqual([])
+  })
+})
+
 describe('lifeSpanText · lifeElapsedPct — 범례 글 · 경과 %', () => {
   it('년 · 개월 · 일', () => {
     expect(lifeSpanText(365 * 2 + 30 * 7)).toBe('2년 7개월')
@@ -499,5 +525,228 @@ describe('기기 반출입 칸 판정(03-flows 29, 리뷰 R-194) — 화면과 s
     expect(f.filter.carry).toBe(true)
     expect(assetQueryOf(f)).toEqual({ carry: ['1'] })
     expect(assetSentenceRows(f, c, null).flatMap((r) => r.labels)).toContain(ko.filterCarry)
+  })
+})
+
+describe('핵심 자산 복구 계획(03-flows 40 · 13-302 · 리뷰 R-256)', () => {
+  it('핵심 자산 — 가용성 3 · 폐기 아님', () => {
+    expect(isCoreAsset({ ciaA: 3, opStatus: 'IN_USE' })).toBe(true)
+    expect(isCoreAsset({ ciaA: 3, opStatus: 'DISPOSED' })).toBe(false)
+    expect(isCoreAsset({ ciaA: 2, opStatus: 'IN_USE' })).toBe(false)
+  })
+
+  it('복구 목표 한 줄 — 데이터 값이 비었거나 해당 없음이면 시간만', () => {
+    expect(recoveryGoalText('H4', 'D1')).toBe('4시간 · 데이터 1일')
+    expect(recoveryGoalText('W1', null)).toBe('1주')
+    expect(recoveryGoalText('D3', 'NONE')).toBe('3일')
+  })
+
+  it('걸린 시간 글자 · 목표 밖 · 1년 지남(365일 넘게)', () => {
+    expect(recoveryTookText(310)).toBe('5시간 10분')
+    expect(recoveryTookText(180)).toBe('3시간')
+    expect(recoveryTookText(40)).toBe('40분')
+    expect(recoveryOver(240, 'H4')).toBe(false)
+    expect(recoveryOver(250, 'H4')).toBe(true)
+    expect(recoveryStale('2025-12-23', '2026-12-23')).toBe(false)
+    expect(recoveryStale('2025-12-22', '2026-12-23')).toBe(true)
+  })
+
+  it('계획 창 — 목표 시간 필수, 대체 수단 200자', () => {
+    expect(recoveryPlanProblem({ rto: '' })?.field).toBe('rto')
+    expect(recoveryPlanProblem({ rto: 'X9' })?.field).toBe('rto')
+    expect(recoveryPlanProblem({ rto: 'D1', rpo: 'Q' })?.field).toBe('rpo')
+    expect(recoveryPlanProblem({ rto: 'D1', alternative: 'a'.repeat(201) })?.field).toBe('alternative')
+    expect(recoveryPlanProblem({ rto: 'D1', rpo: 'NONE', alternative: '대체 서버 수동 전환' })).toBeNull()
+  })
+
+  it('테스트 창 — 오늘 또는 앞 · 0~72시간 10분 단위 · 목표 밖이면 개선 사항 필수', () => {
+    const today = '2026-12-23'
+    expect(recoveryTestProblem({ testedOn: '2026-12-24', hours: 1, minutes: 0 }, today, 'H4')?.field).toBe('testedOn')
+    expect(recoveryTestProblem({ testedOn: '', hours: 1, minutes: 0 }, today, 'H4')?.field).toBe('testedOn')
+    expect(recoveryTestProblem({ testedOn: today, hours: 73, minutes: 0 }, today, 'H4')?.field).toBe('took')
+    expect(recoveryTestProblem({ testedOn: today, hours: 72, minutes: 10 }, today, 'W1')?.field).toBe('took')
+    expect(recoveryTestProblem({ testedOn: today, hours: 1, minutes: 15 }, today, 'H4')?.field).toBe('took')
+    expect(recoveryTestProblem({ testedOn: today, hours: Number.NaN, minutes: 0 }, today, 'H4')?.field).toBe('took')
+    expect(recoveryTestProblem({ testedOn: today, hours: 5, minutes: 10 }, today, 'H4')?.field).toBe('note')
+    expect(recoveryTestProblem({ testedOn: today, hours: 5, minutes: 10, note: '전환 절차 보완' }, today, 'H4')).toBeNull()
+    expect(recoveryTestProblem({ testedOn: today, hours: 4, minutes: 0 }, today, 'H4')).toBeNull()
+    expect(recoveryMinutesOf(72, 0)).toBe(4320)
+  })
+
+  it('재해 복구 테스트 건수 — 가장 늦은 테스트로 1년 지남 · 목표 밖을 센다', () => {
+    const today = '2026-12-23'
+    expect(drCounts([
+      { rto: null, tests: [] },
+      { rto: 'H4', tests: [] },
+      { rto: 'H4', tests: [{ testedOn: '2024-01-01', minutes: 100 }, { testedOn: '2026-06-01', minutes: 300 }] },
+      { rto: 'D1', tests: [{ testedOn: '2025-01-01', minutes: 60 }] },
+      { rto: null, tests: [{ testedOn: '2026-01-01', minutes: 9000 }] },
+    ], today)).toEqual({ core: 5, none: 2, untested: 2, stale: 1, over: 1 })
+    expect(latestTest([{ testedOn: '2026-01-02' }, { testedOn: '2026-01-01' }])?.testedOn).toBe('2026-01-02')
+  })
+})
+
+describe('자산 목록 "복구 계획" 선택 칸(03-flows 40 · 리뷰 R-256)', () => {
+  const choices = { classes: [], people: [], orgs: [], canRegister: true }
+  it('칸이 있을 때만 받는다 — 기능 꺼짐 · 핵심 자산 0대면 질의를 무시한다', () => {
+    expect(assetFilterOf({ recovery: 'stale' }, { ...choices, recovery: true }).filter.recovery).toBe('stale')
+    expect(assetFilterOf({ recovery: 'stale' }, choices).filter.recovery).toBeUndefined()
+    expect(assetFilterOf({ recovery: 'bogus' }, { ...choices, recovery: true }).filter.recovery).toBeUndefined()
+  })
+  it('주소 · 결과 문장에 같은 이름', () => {
+    const f = assetFilterOf({ recovery: 'none' }, { ...choices, recovery: true })
+    expect(assetQueryOf(f)).toEqual({ recovery: ['none'] })
+    expect(assetSentenceRows(f, { ...choices, recovery: true }, null).flatMap((r) => r.labels)).toEqual(['복구 계획 없음'])
+  })
+})
+
+describe('마지막 백업 — 데이터 손실 허용 넘김(리뷰 R-291)', () => {
+  const now = new Date('2026-12-23T09:00:00Z')
+  it('지난 시간 > 허용이면 참 — 1시간 · 1일 · 1주', () => {
+    expect(recoveryBackupOver('H1', '2026-12-23T07:59:00Z', now)).toBe(true)
+    expect(recoveryBackupOver('H1', '2026-12-23T08:00:00Z', now)).toBe(false)
+    expect(recoveryBackupOver('D1', '2026-12-22T08:59:59Z', now)).toBe(true)
+    expect(recoveryBackupOver('D1', '2026-12-22T09:00:00Z', now)).toBe(false)
+    expect(recoveryBackupOver('W1', '2026-12-16T08:00:00Z', now)).toBe(true)
+  })
+  it('허용이 비었거나 해당 없음이면 색 없음', () => {
+    expect(recoveryBackupOver(null, '2020-01-01T00:00:00Z', now)).toBe(false)
+    expect(recoveryBackupOver('NONE', '2020-01-01T00:00:00Z', now)).toBe(false)
+  })
+})
+
+describe('보호설비 점검 주기(03-flows 26 "보호설비 점검 줄", 13-317 · 리뷰 R-269)', () => {
+  it('n개월 뒤 — 그 달에 없는 날은 마지막 날, 해를 넘긴다', () => {
+    expect(shiftDayMonths('2026-01-31', 1)).toBe('2026-02-28')
+    expect(shiftDayMonths('2026-11-15', 3)).toBe('2027-02-15')
+    expect(shiftDayMonths('2026-06-12', 6)).toBe('2026-12-12')
+    expect(shiftDayMonths('2024-02-29', 12)).toBe('2025-02-28')
+  })
+
+  it('분기의 마지막 날', () => {
+    expect(quarterEndOf('2026-12-24')).toBe('2026-12-31')
+    expect(quarterEndOf('2026-01-01')).toBe('2026-03-31')
+    expect(quarterEndOf('2026-05-10')).toBe('2026-06-30')
+  })
+
+  it('주기가 돌아옴 — 주기를 모르면 아님, 마지막 점검일이 비면 돌아옴, 다음 점검일이 이번 분기 끝 이하이면 돌아옴', () => {
+    const today = '2026-12-24'
+    expect(isInspectDue({}, today)).toBe(false)
+    expect(isInspectDue({ inspect_cycle: '매주' }, today)).toBe(false)
+    expect(isInspectDue({ inspect_cycle: '반기' }, today)).toBe(true)
+    expect(isInspectDue({ inspect_cycle: '반기', last_inspected: '2026-06-12' }, today)).toBe(true)
+    // 다음 점검일 2026-12-31 — 분기 마지막 날과 같으면 돌아옴
+    expect(isInspectDue({ inspect_cycle: '분기', last_inspected: '2026-09-30' }, today)).toBe(true)
+    // 다음 점검일 2027-01-01 — 다음 분기
+    expect(isInspectDue({ inspect_cycle: '분기', last_inspected: '2026-10-01' }, today)).toBe(false)
+    expect(isInspectDue({ inspect_cycle: '연 1회', last_inspected: '2026-03-02' }, today)).toBe(false)
+  })
+
+  it('n일 지남 — 오늘이 다음 점검일을 넘은 날수, 넘지 않았거나 값이 없으면 null', () => {
+    expect(inspectOverdueDays({ inspect_cycle: '반기', last_inspected: '2026-06-12' }, '2026-12-20')).toBe(8)
+    expect(inspectOverdueDays({ inspect_cycle: '반기', last_inspected: '2026-06-12' }, '2026-12-12')).toBeNull()
+    expect(inspectOverdueDays({ inspect_cycle: '반기' }, '2026-12-20')).toBeNull()
+    expect(inspectOverdueDays({ last_inspected: '2026-01-01' }, '2026-12-20')).toBeNull()
+  })
+})
+
+describe('설치 위치의 같은 이름(03-decisions 13-353 ① · 13-355, 리뷰 R-299)', () => {
+  it('같음 · 대소문자만 다름 · 앞뒤 공백만 다름은 같고, 가운데 글자가 다르면 다르다', () => {
+    expect(sameLocationName('IDC-A', 'IDC-A')).toBe(true)
+    expect(sameLocationName('IDC-A', 'idc-a')).toBe(true)
+    expect(sameLocationName('  IDC-A ', 'IDC-A')).toBe(true)
+    expect(sameLocationName('2층 서버실', '2층서버실')).toBe(false)
+    expect(sameLocationName('IDC-A', 'IDC-B')).toBe(false)
+  })
+
+  it('거절 문구는 저장된 이름을 따옴표 안에 그대로, 조사는 끝 글자로', () => {
+    expect(lifecycleKo.location.duplicateOf('IDC-A')).toBe("'IDC-A' 와 같은 이름입니다")
+    expect(lifecycleKo.location.duplicateOf('2층 서버실')).toBe("'2층 서버실' 과 같은 이름입니다")
+    expect(lifecycleKo.location.duplicateOf('본사 서버')).toBe("'본사 서버' 와 같은 이름입니다")
+    expect(lifecycleKo.location.mergeTitle('2층 서버실')).toBe("'2층 서버실' 과 합침")
+  })
+})
+
+// 무선 AP 약한 설정(03-flows 26 · 13-320 · 리뷰 R-272)
+describe('무선 AP 약한 설정', () => {
+  it('WPA · WEP · 없음 · 관리자 비밀번호 기본값이 약하다 — 빈 값은 약하지 않다', () => {
+    for (const v of ['WPA', 'WEP', '없음']) expect(isWeakAttr('wifi_encryption', v)).toBe(true)
+    for (const v of ['WPA3', 'WPA2-Enterprise', 'WPA2-Personal', '', null]) expect(isWeakAttr('wifi_encryption', v)).toBe(false)
+    expect(isWeakAttr('admin_pw', '기본값')).toBe(true)
+    expect(isWeakAttr('admin_pw', '변경함')).toBe(false)
+    expect(isWeakAttr('ap_use', '외부인')).toBe(false)
+    expect(weakAttrKeys({})).toEqual([])
+    expect(weakAttrKeys(null)).toEqual([])
+  })
+  it('title 은 약한 값을 " · " 로 잇고, 약한 값이 없으면 null', () => {
+    expect(weakTitleOf({ wifi_encryption: 'WEP', admin_pw: '기본값' })).toBe('암호화 WEP · 관리자 비밀번호 기본값')
+    expect(weakTitleOf({ wifi_encryption: 'WPA3', admin_pw: '기본값' })).toBe('관리자 비밀번호 기본값')
+    expect(weakTitleOf({ wifi_encryption: 'WPA3', admin_pw: '변경함' })).toBeNull()
+  })
+  it('건수 — 용도가 비면 합계에만', () => {
+    expect(wirelessCountsOf([
+      { ap_use: '업무', wifi_encryption: 'WPA3' },
+      { ap_use: '업무', wifi_encryption: 'WEP' },
+      { ap_use: '외부인', admin_pw: '기본값' },
+      { wifi_encryption: '없음' },
+    ])).toEqual({ aps: 4, weak: 3, workAps: 2, workWeak: 1, guestAps: 1, guestWeak: 1 })
+    expect(wirelessCountsOf([])).toEqual({ aps: 0, weak: 0, workAps: 0, workWeak: 0, guestAps: 0, guestWeak: 0 })
+  })
+  it('"표시: 약한 설정" 은 값이 열렸을 때만 받는다', () => {
+    const c = { classes: [], people: [], orgs: [], canRegister: false }
+    expect(assetFilterOf({ mark: 'weak' }, { ...c, weak: true }).filter.mark).toBe('weak')
+    expect(assetFilterOf({ mark: 'weak' }, { ...c, weak: false }).filter.mark).toBeUndefined()
+    expect(assetFilterOf({ mark: 'public' }, { ...c, weak: true }).filter.mark).toBeUndefined()
+  })
+  // 인터넷 접속 통제(03-flows 26 · 13-322 · R-274) — 기능 · 기준 · 사용자 보임이 모두일 때만 칸에 값이 있다
+  it('"표시: 인터넷 통제" 는 값이 열렸을 때만 받는다', () => {
+    const c = { classes: [], people: [], orgs: [], canRegister: false }
+    expect(assetFilterOf({ mark: 'internet' }, { ...c, internet: true }).filter.mark).toBe('internet')
+    expect(assetFilterOf({ mark: 'internet' }, { ...c, internet: false }).filter.mark).toBeUndefined()
+    expect(assetFilterOf({ mark: 'internet' }, { ...c, weak: true, mark: true }).filter.mark).toBeUndefined()
+    expect(assetFilterOf({ mark: 'weak' }, { ...c, internet: true }).filter.mark).toBeUndefined()
+  })
+})
+
+describe('서버 · 네트워크 작업 기록(03-flows 45 · 리뷰 R-276)', () => {
+  const ok = { workedOn: '2026-12-20', kind: 'PART', workerType: 'VENDOR', vendor: '  예시 서버 정비  ', approverId: 'p-boss' }
+  it('칸이 다 차면 문제없다 — 업체 이름은 앞뒤 공백을 빼고 본다', () => {
+    expect(siteWorkProblem(ok, '2026-12-24', 'p-me')).toBeNull()
+    expect(siteWorkProblem({ ...ok, workerType: 'PERSON', workerId: 'p-worker', vendor: null }, '2026-12-24', 'p-me')).toBeNull()
+  })
+  it('작업일 — 빈 값 · 없는 날 · 미래는 받지 않는다(오늘은 받는다)', () => {
+    expect(siteWorkProblem({ ...ok, workedOn: '' }, '2026-12-24', null)?.field).toBe('workedOn')
+    expect(siteWorkProblem({ ...ok, workedOn: '2026-02-30' }, '2026-12-24', null)?.field).toBe('workedOn')
+    expect(siteWorkProblem({ ...ok, workedOn: '2026-12-25' }, '2026-12-24', null)?.message).toBe('미래 날짜 불가')
+    expect(siteWorkProblem({ ...ok, workedOn: '2026-12-24' }, '2026-12-24', null)).toBeNull()
+  })
+  it('작업 종류 · 작업자 — 모르는 종류, 비운 임직원, 공백뿐인 업체 이름, 101자 업체 이름은 거절', () => {
+    expect(siteWorkProblem({ ...ok, kind: 'MOVE' }, '2026-12-24', null)?.field).toBe('kind')
+    expect(siteWorkProblem({ ...ok, workerType: 'PERSON', workerId: '' }, '2026-12-24', null)?.field).toBe('worker')
+    expect(siteWorkProblem({ ...ok, vendor: '   ' }, '2026-12-24', null)?.field).toBe('worker')
+    expect(siteWorkProblem({ ...ok, vendor: 'a'.repeat(SITE_WORK_VENDOR_MAX + 1) }, '2026-12-24', null)?.field).toBe('worker')
+    expect(siteWorkProblem({ ...ok, workerType: 'X' }, '2026-12-24', null)?.field).toBe('worker')
+  })
+  it('승인자 — 비우면 거절, 기록하는 본인 · 작업자로 고른 임직원도 거절', () => {
+    expect(siteWorkProblem({ ...ok, approverId: '' }, '2026-12-24', 'p-me')?.field).toBe('approver')
+    expect(siteWorkProblem({ ...ok, approverId: 'p-me' }, '2026-12-24', 'p-me')?.message).toBe('승인자는 기록하는 본인 · 작업자 외의 사람이어야 합니다.')
+    expect(siteWorkProblem({ ...ok, workerType: 'PERSON', workerId: 'p-boss' }, '2026-12-24', 'p-me')?.field).toBe('approver')
+    // 업체 작업이면 작업자 칸의 임직원 id 는 보지 않는다
+    expect(siteWorkProblem({ ...ok, workerId: 'p-boss' }, '2026-12-24', 'p-me')).toBeNull()
+  })
+  it('내용은 200자까지', () => {
+    expect(siteWorkProblem({ ...ok, content: 'a'.repeat(SITE_WORK_CONTENT_MAX) }, '2026-12-24', null)).toBeNull()
+    expect(siteWorkProblem({ ...ok, content: 'a'.repeat(SITE_WORK_CONTENT_MAX + 1) }, '2026-12-24', null)?.field).toBe('content')
+  })
+  it('건수 — 종류별 · 외부 업체 몫, 0건 종류도 칸이 있다', () => {
+    const c = siteWorkCounts([{ kind: 'PART', vendor: true }, { kind: 'PART', vendor: false }, { kind: 'INSPECT', vendor: true }])
+    expect(c.works).toBe(3)
+    expect(c.vendor).toBe(2)
+    expect(c.byKind.PART).toEqual({ count: 2, vendor: 1 })
+    expect(c.byKind.CONFIG).toEqual({ count: 0, vendor: 0 })
+    expect(Object.keys(c.byKind)).toEqual([...SITE_WORK_KINDS])
+  })
+  it('업체 이름 제안 — 공백 정리 · 같은 이름 하나 · 빈 값 뺌 · 가나다순', () => {
+    expect(vendorSuggestions(['나라 정비', ' 가람 시스템 ', null], ['가람 시스템', '', undefined, '나라 정비'])).toEqual(['가람 시스템', '나라 정비'])
   })
 })

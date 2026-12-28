@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test'
 /**
  * U-12g(step-U · 03-decisions ⑩ S-9 · 13-25) — 변경 이력의 국문 작업명 · 변경 내용 한 줄 · 펼침의 항목별 변경 전 · 후 표.
  * 영문 이벤트 코드는 화면에 보이지 않는다(06-glossary "변경 이력의 작업명"). 기술 칸(version · updatedAt …)은 표에 없다.
- * 시드 기록의 수행자 "시스템(초기 자료)"(13-26)는 e2e DB 를 다시 시드하지 않으므로 DB 시험(tests/app/change-view.db.test.ts)이 본다.
+ * 시드 기록의 수행자 "시스템(초기 자료)"(13-26)는 e2e DB 를 다시 시드하지 않으므로 DB 테스트(tests/app/change-view.db.test.ts)이 본다.
  * 빈 DB 를 전제하지 않는다 — 자기가 만든 분류 한 줄만 본다.
  */
 

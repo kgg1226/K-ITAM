@@ -79,7 +79,7 @@ afterAll(async () => {
 
 /** 최고 관리자가 지정하고 받는 사람이 확인한 상태로 만든다 */
 async function makeManager() {
-  await assignAssetManager(su, { assetId: mine.id, personId: mgr.id, reason: '시험 — 지정' })
+  await assignAssetManager(su, { assetId: mine.id, personId: mgr.id, reason: '테스트 — 지정' })
   await confirmAssetManager(mgCtx, { assetId: mine.id })
   mine = await prisma.asset.findUniqueOrThrow({ where: { id: mine.id }, select: { id: true, version: true } })
 }
@@ -169,7 +169,7 @@ describe('등록 · 수정 칸에서 지정(03-flows 21 "자산 등록 · 수정
       .rejects.toBeInstanceOf(NotFound)
     const row = await prisma.asset.findUniqueOrThrow({ where: { id: mine.id } })
     expect([row.name, row.managerPendingId]).toEqual(['노트북', null])
-    expect(await steps()).toEqual([['요청', '시험 — 지정'], ['확인', '이관 확인']])
+    expect(await steps()).toEqual([['요청', '테스트 — 지정'], ['확인', '이관 확인']])
   })
 
   it('받을 수 없는 사람(로그인 계정 없음)을 고르면 — 자산도 만들어지지 않고 permission_change 도 남지 않는다(한 트랜잭션)', async () => {
@@ -288,10 +288,10 @@ describe('관리 책임자가 맡은 자산에 하는 일(07-permissions, step-U
   it('맡은 자산의 첨부는 올리되 지우지 못한다 — 올리면 최고 관리자 알림함에 한 건', async () => {
     await makeManager()
     await prisma.notificationInbox.deleteMany()
-    const { id } = await createAttachment(mgCtx, { target: { assetId: mine.id }, filename: '보증서.pdf', bytes: new TextEncoder().encode('x') })
+    const { id } = await createAttachment(mgCtx, { target: { assetId: mine.id }, filename: '보증서.pdf', bytes: new TextEncoder().encode('%PDF-1.7') })
     expect((await inbox(SU)).map((n) => n.kind)).toEqual(['MANAGER_ACTION'])
     await expect(deleteAttachment(mgCtx, { id })).rejects.toBeInstanceOf(NotFound)
-    await expect(createAttachment(mgCtx, { target: { assetId: other.id }, filename: 'b.txt', bytes: new TextEncoder().encode('y') }))
+    await expect(createAttachment(mgCtx, { target: { assetId: other.id }, filename: 'b.csv', bytes: new TextEncoder().encode('y') }))
       .rejects.toBeInstanceOf(NotFound)
   })
 

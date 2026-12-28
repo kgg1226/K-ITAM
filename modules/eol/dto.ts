@@ -1,4 +1,5 @@
 import type { PersonSubParts } from '@/modules/directory/reads'
+import type { UpgradeReason, VerdictSource } from './rules'
 
 /** 화면과 알림이 보는 한 줄. 서버가 보내는 값은 여기 적은 칸만 포함한다(절대 규칙 2). */
 export type EolRowDto = {
@@ -34,6 +35,14 @@ export type EolRowDto = {
   confirmedAt: string | null
   /** 확인 기록은 있으나 그때의 OS 와 지금이 다른 경우. "재확인 필요" 를 띄운다. */
   needsRecheck: boolean
+  /** OS 는 같은데 판정이 확인 때와 달라져 다시 확인할 때만 true(13-366 ⑤) — "재확인 필요" 의 title 이 다르다 */
+  recheckVerdict?: true
+  /** 판정 출처(13-366 ③) — Intune 연동일 때만 값이 있다. 보류는 null */
+  source: VerdictSource
+  /** 기기 값을 받은 날 'YYYY-MM-DD' — `source` 가 `DEVICE` 일 때만 */
+  sourceDay: string | null
+  /** 기기 값 "기기 교체" 의 불가 이유 — 그 밖의 줄은 빈 목록 */
+  reasons: UpgradeReason[]
 }
 
 export type EolSummaryDto = {

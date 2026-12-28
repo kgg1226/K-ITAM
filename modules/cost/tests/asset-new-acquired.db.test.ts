@@ -72,20 +72,25 @@ describe('자산 등록 칸의 취득일(13-198) — 구매 정보와 같은 판
 })
 
 describe('하드웨어 상세에서 가는 길(13-199)', () => {
-  it('계산 제외 펼침 줄 수 = 표 아래 숫자, 줄마다 빠진 것 · 대분류를 고르면 그 안에서만', async () => {
+  it('계산 제외 펼침 줄 수 = 표 아래 숫자, 줄마다 빠진 것 · 빠진 항목이 적은 순(13-363 ⑤) · 대분류를 고르면 그 안에서만', async () => {
     const nb = await createClass(admin, { parentId: null, name: '노트북', code: 'NBB', usefulLifeYears: 4 })
     const mon = await createClass(admin, { parentId: null, name: '모니터', code: 'MOB' })
     await registerAsset(admin, { ...blank, name: '셈에 듦', classId: nb.id, extra: { cost: { purchasedAt: '2026-01-05' } } })
       .then(({ id }) => prisma.asset.update({ where: { id }, data: { purchasePrice: 1_200_000n } }))
     await registerAsset(admin, { ...blank, name: '나 구매가 없음', classId: nb.id, extra: { cost: { purchasedAt: '2026-01-05' } } })
     await registerAsset(admin, { ...blank, name: '가 모두 없음', classId: mon.id })
-    const d = await getHardwareFinance(admin, null, '2026-11-30')
+    // 접혀 있으면 숫자만(13-363 ②)
+    const closed = await getHardwareFinance(admin, null, '2026-11-30')
+    expect(closed.excluded).toBe(2)
+    expect(closed.excludedRows).toEqual([])
+    expect(closed.excludedRange).toBeNull()
+    const d = await getHardwareFinance(admin, null, '2026-11-30', 1)
     expect(d.excludedRows).toHaveLength(d.excluded)
     expect(d.excludedRows.map((r) => [r.name, r.missing])).toEqual([
-      ['가 모두 없음', ['price', 'day', 'life']],
       ['나 구매가 없음', ['price']],
+      ['가 모두 없음', ['price', 'day', 'life']],
     ])
-    const one = await getHardwareFinance(admin, nb.id, '2026-11-30')
+    const one = await getHardwareFinance(admin, nb.id, '2026-11-30', 1)
     expect(one.excludedRows.map((r) => r.name)).toEqual(['나 구매가 없음'])
     expect(one.excluded).toBe(1)
   })

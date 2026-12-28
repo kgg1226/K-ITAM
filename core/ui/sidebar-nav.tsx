@@ -4,6 +4,7 @@ import { usePathname } from 'next/navigation'
 import type { NavSection } from '@/core/slots'
 import { currentRoot, stripLocale, type NavMatch } from '@/core/domain/nav'
 import { Icon } from './nav-icon'
+import { frameText } from '@/core/locales/ko'
 
 /**
  * 사이드바 메뉴. **묶음과 권한은 서버가 정해 넘긴다** — 여기서는 지금 위치만 표시한다(rulebook 04-ui
@@ -17,7 +18,7 @@ export function SidebarNav({
 }: { sections: NavSection[]; matches: NavMatch[]; locale: string }) {
   const here = currentRoot(stripLocale(usePathname() ?? '/'), matches)
   return (
-    <nav aria-label="주 메뉴" className="side__nav">
+    <nav aria-label={frameText.mainNav} className="side__nav">
       {sections.map((s, n) => (
         // 머리 없는 아래 칸(조직 · 분류 · 기록, 리뷰 R-50)은 머리 대신 띄움으로 위 묶음과 가른다(그림 U8)
         <div key={s.label ?? `top-${n}`} className={!s.label && n > 0 ? 'nav__section nav__section--apart' : 'nav__section'}>

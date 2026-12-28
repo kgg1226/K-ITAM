@@ -15,9 +15,12 @@ import { PersonSub } from '@/core/ui/person-sub'
 import { Pager } from '@/core/ui/pager'
 import {
   CHIP_ALL, CHIP_NO_PLAN, CHIP_SHARED, SOFTWARE_ACCOUNT_PAGE_SIZE,
-  getAssignChoices, getRequestBox, getSoftware, listManagerCandidates, listSeatHolders, listSoftwareAccountPage, type PlanDto,
+  getAssignChoices, getRequestBox, getSoftware, findSoftwareSeatAuto, listSeatHolders, listSeatSkuChoices, listSoftwareAccountPage, softwareSeatSkuOf, type PlanDto,
 } from '@/modules/account/reads'
-import { AccountRows, AssignBlock, ManagerHead, ManagerTransferBox, PlanForm, RequestBox, SoftwareEdit } from '@/modules/account/ui'
+import {
+  AccountRows, AssignBlock, ManagerHead, ManagerTransferBox, PlanForm, RequestBox, SoftwareEdit, SoftwareReviewForm, SoftwareReviewMark, SoftwareSeatAuto, SOFTWARE_REVIEW_WORDS,
+} from '@/modules/account/ui'
+import { PICK_MANAGER } from '@/modules/directory/reads'
 import { getSoftwarePlanCosts, findSoftwareRaiseSummary, findSoftwareSummaryCost, getTargetCosts, listContracts, listPlanRenewals } from '../service'
 import { jobShares, monthOf, softwareMark, termProgress, topShares } from '../rules'
 import { ko } from '../locales/ko'
@@ -78,11 +81,8 @@ export default async function SoftwareDetailPage(props: {
     // 플랜 단가로 센 이번 달 비용 · 덮인 계약의 비교 · 섞인 계약 경고(03-flows 13, 13-122, 리뷰 R-38) — 금액이라 `cost.amount` 가 있을 때만
     showAmount ? getSoftwarePlanCosts(ctx, id, software.plans.map((p) => ({ id: p.id, name: p.name ?? null }))) : Promise.resolve(null),
   ]))
-  // 처리 대기 상자 · 내 요청(03-flows 21)과 관리 책임자로 고를 사람(최고 관리자만)
-  const [box, candidates] = await Promise.all([
-    getRequestBox(ctx, id),
-    software.can.assignManager ? listManagerCandidates(ctx) : Promise.resolve(null),
-  ])
+  // 처리 대기 상자 · 내 요청(03-flows 21). 관리 책임자 후보는 찾을 때 불러온다(검색형 사람 선택, 13-362 · 리뷰 R-280)
+  const box = await getRequestBox(ctx, id)
   const cost = costs.get(id)
 
   const { counts, chip } = accountPage
@@ -106,6 +106,8 @@ export default async function SoftwareDetailPage(props: {
 
   // 머리 아래에 여는 칸 — 더 보기(⋯)의 "소프트웨어 수정" · "삭제"(13-35). 권한이 없으면 주소에 있어도 열지 않는다
   const opening = q.edit === '1' && canEditSoftware ? 'edit' : q.do === 'delete' && canDelete ? 'delete' : null
+  // ⋯ "보안 검토 기록"(03-flows 35 · 리뷰 R-239) — 할당과 같은 사람(`software` 수정 또는 관리 책임자)
+  const reviewing = q.do === 'review' && canWrite
   // 내년 예상 인상률(리뷰 R-101 · R-125) — 요약 줄 칸과 수정 칸이 같은 값을 쓴다. 금액이 보이지 않으면 null(관리 책임자는 맡은
   // 소프트웨어의 공개 범위로, 13-221 — 판정은 service 가 `managerId` 로 한다). 값 글: 관리자 값 "n%", 없으면 "자동 — 근거 이름 n%", 그것도 없으면 "—"
   const raise = await findSoftwareRaiseSummary(ctx, id)
@@ -149,6 +151,7 @@ export default async function SoftwareDetailPage(props: {
   const raiseText = !raise ? '' : raise.admin !== null ? `${raise.admin}%` : raise.auto.source !== 'NONE' ? raiseAutoText : '—'
   const more = [
     ...(canEditSoftware ? [{ label: ko.editSoftware, href: `${base}?edit=1` }] : []),
+    ...(canWrite ? [{ label: SOFTWARE_REVIEW_WORDS.record, href: `${base}?do=review` }] : []),
     ...(canDelete ? [{ label: ko.deleteSoftware, href: `${base}?do=delete`, danger: true }] : []),
   ]
 
@@ -177,6 +180,14 @@ export default async function SoftwareDetailPage(props: {
     : doWhat === 'plan-delete' && canDelete && target ? 'plan-delete'
     : null
   const closePanel = hrefOf({})
+  // 플랜 수정 칸의 "연동 라이선스"(13-349 ④) — 열었을 때만 읽는다
+  const seatSku = panel === 'plan-edit' && target ? await listSeatSkuChoices(ctx, target.id) : null
+  // 기본 플랜만 있으면 소프트웨어 수정 창에 같은 칸(13-351 ①), 요약 줄 할당 수 옆 "자동" 태그(②)
+  const defaultOnly = software.plans.length === 1 && software.plans[0]!.isDefault ? software.plans[0]! : null
+  const [editSeat, seatAuto] = await Promise.all([
+    opening === 'edit' && defaultOnly ? listSeatSkuChoices(ctx, defaultOnly.id).then((c) => softwareSeatSkuOf(c, software.plans)) : null,
+    findSoftwareSeatAuto(ctx, id),
+  ])
   // 플랜 단가는 `software.planPrice` 다 — 보이는지는 account 가 판정해 준다(05-questions U4-4). 숨김이면 단가 칸째 빠진다
   const showPrice = software.can.seePlanPrice
   /** 요약 표 줄 끝 ⋯ — 플랜 수정 · 삭제(13-64), `cost` 수정이 있으면 플랜까지 채운 계약 추가(13-34 의 묶음 머리에서 옮김) */
@@ -217,7 +228,11 @@ export default async function SoftwareDetailPage(props: {
         // 소프트웨어 수정 · 삭제는 더 보기(⋯) — 누르면 주소가 바뀌고 머리 아래에 그 칸이 열린다
         more={more}
       >
-        <ManagerHead software={software} candidates={candidates} locale={locale} />
+        {/* 관리 책임자 줄 끝에 보안 검토 한 조각(13-285 ①, 기준 그림 saas-review-1218) */}
+        <div className="sw-head-line">
+          <ManagerHead software={software} pickSource={software.can.assignManager ? PICK_MANAGER : null} locale={locale} />
+          <SoftwareReviewMark softwareId={software.id} review={software.review ?? null} />
+        </div>
       </PageHead>
 
       {/* 메모는 머리 아래 한 줄 — 탭과 관계없이 보인다(03-decisions 13-54) */}
@@ -225,11 +240,13 @@ export default async function SoftwareDetailPage(props: {
 
       {opening && (
         <SoftwareEdit
-          software={software} mode={opening} closeHref={base} listHref={softwareListHref(locale)}
+          software={software} mode={opening} closeHref={base} listHref={softwareListHref(locale)} seatSku={editSeat?.choices ?? null}
           // 내년 예상 인상률 칸(screens "다른 화면에 더하는 칸", 리뷰 R-101) — 금액을 보고(`cost.amount`) 그 값을 쓸 수 있을 때(`cost` 조회)만
           raise={opening === 'edit' && raise && showContracts ? { admin: raise.admin, autoText: raiseAutoText } : undefined}
         />
       )}
+
+      {reviewing && <SoftwareReviewForm softwareId={software.id} today={kstToday()} closeHref={base} />}
 
       {/* 받는 사람에게만 — 대기 칸이 자기 사람일 때(03-decisions 8-3) */}
       <ManagerTransferBox software={software} />
@@ -248,6 +265,7 @@ export default async function SoftwareDetailPage(props: {
                 <Link className={seats.kind === 'limited' && seats.over > 0 ? 'is-bad' : undefined} href={accountListHref(locale, { softwareId: software.id, view: 'all' })}>
                   {seats.kind === 'limited' ? `${seats.used} / ${seats.total}` : `${seats.members} / ${ko.seatUnlimited}`}
                 </Link>
+                <SoftwareSeatAuto auto={seatAuto} />
               </dd>
               {seats.kind === 'limited' ? (
                 <>
@@ -486,7 +504,7 @@ export default async function SoftwareDetailPage(props: {
                   defaultAccounts={software.plans.every((p) => p.isDefault) ? software.plans.reduce((n, p) => n + (counts.byPlan[p.id] ?? 0), 0) : 0}
                 />
               ) : (panel === 'plan-edit' || panel === 'plan-delete') && target ? (
-                <PlanForm key={`${panel}:${target.id}`} softwareId={id} plan={target} mode={panel === 'plan-edit' ? 'edit' : 'delete'} showPrice={showPrice} closeHref={closePanel} />
+                <PlanForm key={`${panel}:${target.id}`} softwareId={id} plan={target} mode={panel === 'plan-edit' ? 'edit' : 'delete'} showPrice={showPrice} closeHref={closePanel} seatSku={seatSku} />
               ) : null}
             </SidePanel>
           )}

@@ -1,11 +1,11 @@
 import { expect, test, type Page } from '@playwright/test'
-import { overflowsX, watchErrors } from './helpers'
+import { openToday, overflowsX, watchErrors } from './helpers'
 
 /**
  * 리뷰 R-182 — 대시보드 글 줄이기(03-decisions 13-247, design-system v3.9 "화면 글", `docs/design/mockup/text-min-1217/README.md` "대시보드").
  * 머리 설명 · IP 띠 둘째 문장과 띠 아래 줄 · 오늘 할 일 "목록 보기 →" · 재무 개요 머리 안내 · 추이 칸마다 이름 · 금액 · 정의 한 줄 ·
  * 이번 달에 셀 비용 표 아래 식이 없고, 값 · 링크 · 범례 · 빈 상태 첫 줄은 그대로다.
- * 값이 적을 때(감가상각 "계산 대상 0대 · 제외 n대", 내년 예상 "인상률 미입력")는 **빈 시험 DB 에서만** — `E2E_EMPTY_DB=1`.
+ * 값이 적을 때(감가상각 "계산 대상 0대 · 제외 n대", 내년 예상 "인상률 미입력")는 **빈 테스트 DB 에서만** — `E2E_EMPTY_DB=1`.
  * 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r182/).
  */
 
@@ -22,7 +22,7 @@ const GONE = [
   '취득가 · 취득일 · 내용연수가 모두 있는',
   '이번 달에 걸친 계약의',
 ]
-const TODAY = ['분실 자산', '초기화 필요', '30일 안에 만료', '실사 미확인']
+const TODAY = ['판정 대기', '초기화 필요', '30일 안에 만료', '실사 미확인']
 
 async function shot(page: Page, name: string) {
   if (!process.env.SHOT_DIR) return
@@ -48,7 +48,7 @@ for (const width of [1280, 390]) {
     // 머리는 제목뿐
     await expect(page.locator('.dash > .page-head p')).toHaveCount(0)
 
-    // IP 띠 — 첫 문장 + 버튼 둘(띠가 보일 때만 — 앞선 시험이 IP 제한을 켰으면 띠가 없다)
+    // IP 띠 — 첫 문장 + 버튼 둘(띠가 보일 때만 — 앞선 테스트가 IP 제한을 켰으면 띠가 없다)
     const band = page.locator('.ip-notice')
     if (await band.count()) {
       await expect(band.locator('.band')).toContainText('최고 관리자 계정에 IP 제한이 해제되어 있습니다.')
@@ -59,8 +59,9 @@ for (const width of [1280, 390]) {
     }
 
     // 오늘 할 일 — 카드 전체가 링크, 보조 설명 한 줄은 남는다
+    await openToday(page)
     for (const label of TODAY) {
-      const card = page.getByRole('link', { name: new RegExp(`^${label} \\d+$`) })
+      const card = page.getByRole('link', { name: new RegExp(`^\\d+ ${label} `) })
       await expect(card).toBeVisible()
       await expect(card.locator('.today-card__sub')).toHaveText(/^\S/)
       expect(await card.getAttribute('href')).toMatch(/^\/ko\//)
@@ -81,7 +82,7 @@ for (const width of [1280, 390]) {
       const cols = fin.locator('.fin-stack__col')
       if (await cols.count()) {
         await expect(fin.locator('.fin-stack__legend')).toHaveCount(1)
-        await expect(cols.last().locator('.fin-stack__total')).toHaveText(/^₩[\d,]+$/)
+        await expect(cols.last().locator('.fin-stack__total')).toHaveText(/^₩(0|[\d,]+\.\d만)$/)
         await expect(cols.locator('dl, dt, dd')).toHaveCount(0)
       }
     }
@@ -92,7 +93,7 @@ for (const width of [1280, 390]) {
 }
 
 test('값이 적을 때 — 감가상각 "계산 대상 0대 · 제외 n대" · 내년 예상 "인상률 미입력" (R-182)', async ({ page }) => {
-  test.skip(process.env.E2E_EMPTY_DB !== '1', '빈 시험 DB 에서만 — E2E_EMPTY_DB=1')
+  test.skip(process.env.E2E_EMPTY_DB !== '1', '빈 테스트 DB 에서만 — E2E_EMPTY_DB=1')
   const errors = watchErrors(page)
   await openDashboard(page, 1280)
   const dash = page.locator('.dash')

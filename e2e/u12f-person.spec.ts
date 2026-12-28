@@ -4,7 +4,7 @@ import { kstDay, overflowsX, planNamed, releaseAccountsOf, shownDay, softwareNam
 /**
  * 임직원 상세(03-decisions ⑩ S-2 · S-8, 정본 Ex06, step-U U-12f) — 머리의 주 버튼 "정보 수정" + 더 보기(⋯),
  * 조직 · 직무 이름 링크(U-12k), 선택만으로 부여(플랜은 직무 기본 → 유일 → 첫 플랜, 이미 가진 것은 고를 수 없음, 좌석 초과는 막지 않고 부여 전에 묻는다).
- * 시험 계정은 최고 관리자라 ⋯ 의 퇴사 처리 · 되돌리기가 보인다. 빈 DB 를 전제하지 않는다. 실제 개인정보를 쓰지 않는다.
+ * 테스트 계정은 최고 관리자라 ⋯ 의 퇴사 처리 · 되돌리기가 보인다. 빈 DB 를 전제하지 않는다. 실제 개인정보를 쓰지 않는다.
  */
 
 const tag = () => uniqueTag(6)
@@ -17,7 +17,7 @@ async function post(page: Page, url: string, data: unknown) {
 
 async function person(page: Page, t: string, n: number, extra: { orgId?: string | null; jobRoleId?: string | null } = {}) {
   return (await post(page, '/api/directory/people', {
-    email: `e2e-u12f-${t}-${n}@k-itam.local`, name: `E2E 상세 ${t} ${n}`, orgId: null, jobRoleId: null, ...extra,
+    email: `e2e-u12f-${t}-${n}@example.com`, name: `E2E 상세 ${t} ${n}`, orgId: null, jobRoleId: null, ...extra,
   }))!
 }
 
@@ -55,11 +55,11 @@ test('더 보기 — 휴직 처리 · 재직 복귀, 퇴사 처리(파기 예정
 
   await more(page).click()
   await page.getByRole('link', { name: '휴직 처리' }).click()
-  await page.getByRole('region', { name: '휴직 처리' }).getByRole('button', { name: '바꾸기' }).click()
+  await page.getByRole('region', { name: '휴직 처리' }).getByRole('button', { name: '변경' }).click()
   await expect(h1).toContainText('휴직')
   await more(page).click()
   await page.getByRole('link', { name: '재직 복귀' }).click()
-  await page.getByRole('region', { name: '재직 복귀' }).getByRole('button', { name: '바꾸기' }).click()
+  await page.getByRole('region', { name: '재직 복귀' }).getByRole('button', { name: '변경' }).click()
   await expect(h1).toContainText('재직')
 
   // 퇴사 처리 — 칸 위에 퇴사 정리 상자(13-161, 리뷰 R-68). 정리할 것이 없는 사람이면 한 줄. 위험 색 줄. 파기 예정일은 12개월 뒤로
@@ -78,11 +78,11 @@ test('더 보기 — 휴직 처리 · 재직 복귀, 퇴사 처리(파기 예정
   // 퇴사하면 "정보 수정" 은 없고, ⋯ 에 되돌리기
   await expect(page.getByRole('link', { name: '정보 수정' })).toHaveCount(0)
   await more(page).click()
-  await page.getByRole('link', { name: '퇴사 되돌리기' }).click()
-  const revert = page.getByRole('region', { name: '퇴사 되돌리기' })
-  await expect(revert.getByRole('button', { name: '되돌리기 확정' })).toBeDisabled()
-  await revert.getByLabel('되돌리는 사유').fill('e2e 되돌리기')
-  await revert.getByRole('button', { name: '되돌리기 확정' }).click()
+  await page.getByRole('link', { name: '퇴사 취소' }).click()
+  const revert = page.getByRole('region', { name: '퇴사 취소' })
+  await expect(revert.getByRole('button', { name: '취소 확정' })).toBeDisabled()
+  await revert.getByLabel('취소 사유').fill('e2e 취소')
+  await revert.getByRole('button', { name: '취소 확정' }).click()
   await expect(h1).toContainText('재직')
 })
 
@@ -90,7 +90,7 @@ test('라이선스 부여 — 선택만: 붙을 플랜과 빈 시트를 보이�
   const t = tag()
   // 가: 플랜 둘(첫 플랜 "기본" 은 1석이고 이미 다른 사람이 씀 → 빈 좌석 0), 나: 플랜 하나
   // 소프트웨어는 이름으로 다시 쓴다(리뷰 R-104) — 라이선스 부여 고르기는 이름 차례 500개까지라(`listSoftware`) 돌릴 때마다 새로 만들면
-  // 앞선 실행이 남긴 소프트웨어에 밀린다. 숫자로 시작해 맨 앞에 두고, 앞선 실행의 계정은 해제해 좌석이 이 시험의 것에서 시작하게 한다.
+  // 앞선 실행이 남긴 소프트웨어에 밀린다. 숫자로 시작해 맨 앞에 두고, 앞선 실행의 계정은 해제해 좌석이 이 테스트의 것에서 시작하게 한다.
   // 플랜은 처음 만들 때 "기본" 을 먼저 만들어 첫 플랜이 늘 "기본" 이다
   const gaName = '0E2E 선택 가'
   const naName = '0E2E 선택 나'

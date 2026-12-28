@@ -3,8 +3,14 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { screenSources, stripComments } from './source-text'
 // 화면 라벨은 런타임 값으로 읽는다 — 공유 라벨과 모듈 라벨에 흩어져 있다.
-import { ROLE_LABEL, common } from '@/core/locales/ko'
+import { ROLE_LABEL, common, settingsText } from '@/core/locales/ko'
+import { MESSENGER_LABEL } from '@/core/domain/notify/messenger'
+import { CHANGE_ENUM_WORDS } from '@/core/domain/change-words'
 import { ko as ipGuard } from '@/modules/ip-guard/locales/ko'
+import { ko as directory } from '@/modules/directory/locales/ko'
+import { ko as account } from '@/modules/account/locales/ko'
+import { ko as loss } from '@/modules/loss/locales/ko'
+import { ko as cost } from '@/modules/cost/locales/ko'
 import { ko as integrity } from '@/modules/integrity/locales/ko'
 import { ko as inventoryAudit } from '@/modules/inventory-audit/locales/ko'
 import { ko as evidence } from '@/modules/evidence/locales/ko'
@@ -78,17 +84,37 @@ function schemaEnums(): Record<string, string[]> {
 const SCREEN: Record<string, Record<string, string>> = {
   OpStatus: common.opStatus,
   IncidentStatus: common.incidentStatus,
+  // 보안 사고 종류(리뷰 R-240)
+  IncidentKind: common.incidentKind,
   AccountStatus: common.accountStatus,
   AccountRequestKind: common.accountRequestKind,
   AccountRequestStatus: common.accountRequestStatus,
   AccountRequestSource: common.accountRequestSource,
   SoftwareType: common.softwareType,
+  // 도입 보안 검토 결론(리뷰 R-239)
+  SoftwareReviewResult: account.swReviewResult,
+  // 외부 계약 보안 조항 결과(리뷰 R-275)
+  ContractSecurityResult: cost.securityResult,
+  // 운영 배포 기록(리뷰 R-258) — 화면은 변경 이력(펼친 행 · 내보내기)뿐이라 core 의 변경 이력 말이 라벨이다
+  DeployResult: CHANGE_ENUM_WORDS.DeployResult!,
+  DeployStage: CHANGE_ENUM_WORDS.DeployStage!,
+  // 서버 OS 적용 결과(리뷰 R-264) — 정기 점검 완료 창의 자동 줄
+  OsUpdateResult: common.checks.osUpdate.result,
   ContractCycle: common.contractCycle,
   EolVerdict: common.eolVerdict,
   ChangeAction: common.changeAction,
   PersonStatus: common.personStatus,
+  // 고용 형태(리뷰 R-254) — 임직원 상세 · 정보 수정의 선택 칸
+  PersonEmployment: directory.employment,
   LoginResult: ipGuard.logResult,
   LogReviewResult: ipGuard.logReviewResult,
+  // 개인정보 접속기록(리뷰 R-243) — 탭의 행위 칸 · 내보내기 사유 선택 칸
+  PiAccessKind: common.piAccess.kind,
+  PiExportReason: common.piAccess.reason,
+  // 메신저 선택 칸(리뷰 R-234) — 제품 이름은 그대로, 사용 안 함만 말
+  Messenger: { ...MESSENGER_LABEL, NONE: settingsText.messengerNone },
+  // 원격 접속 기록의 출처(리뷰 R-235)
+  RemoteAccessSource: ipGuard.access.source,
   // 정기 점검 탭의 업무 이름(리뷰 R-188) — 로그 점검은 log_review 라 이 축에 없다
   PeriodicCheckTask: Object.fromEntries(Object.entries(common.checks.task).filter(([k]) => k !== 'LOG_REVIEW')),
   MediaReviewCycle: common.mediaCycle,
@@ -101,7 +127,24 @@ const SCREEN: Record<string, Record<string, string>> = {
   AuditItemStatus: inventoryAudit.auditStatus,
   ExportOrigin: evidence.exportOrigin,
   CiaSource: lifecycle.ciaSource,
+  // 보안 교육 · 서약 자동 수집(리뷰 R-244) — 외부 연동 줄의 이름 · 제품
+  TrainingSyncKind: directory.syncLabel,
+  TrainingSyncProvider: directory.syncProvider,
+  // 업무 도구 시트 자동 반영(리뷰 R-293)
+  SeatProvider: account.seatProvider,
+  SeatUnmatchedReason: account.seatReason,
+  // 임직원 자동 반영(리뷰 R-300) — 임직원 목록 "확인 필요" 이유 태그
+  PeopleSyncCheckReason: directory.peopleSync.reason,
   CarryOutReason: lifecycle.carryReason,
+  SiteWorkKind: lifecycle.siteWorkKind,
+  // 보안 위반 조치(리뷰 R-277) — 조치 필요 탭의 종류 태그 · 조치 기록 창 세그먼트
+  ViolationKind: loss.violationKind,
+  ViolationAction: loss.violationAction,
+  // 사고 대응 모의훈련 판정(리뷰 R-289) — 훈련 기록의 확정 · 종결
+  IncidentDrillResult: loss.drill.result,
+  // 핵심 자산 복구 계획(리뷰 R-256) — 복구 계획 수정 창의 선택 칸
+  RecoveryTime: lifecycle.recoveryTime,
+  RecoveryPoint: lifecycle.recoveryPoint,
   Role: ROLE_LABEL,
   FeedbackKind: feedback.kind,
   FeedbackStatus: feedback.status,
@@ -224,8 +267,8 @@ function leftOut(): { words: string[]; why: string }[] {
  * 표의 말을 찾는 식. 표에 든 빈칸은 있든 없든 같은 말로 본다 — 줄바꿈도 빈칸이다(JSX 글자는 줄을 넘겨도 한 칸으로 나간다).
  * 빈칸 없이 적은 말은 그 글자 그대로만 찾는다.
  */
-/** 물러난 말을 품은 **새로 정한 이름** — 그 앞말이 붙은 꼴은 잡지 않는다(06-glossary "표를 읽는 법"). 지금 쓰는 이름은 없다 */
-const NAMED: Record<string, string> = {}
+/** 물러난 말을 품은 **새로 정한 이름** — 그 앞말이 붙은 꼴은 잡지 않는다(06-glossary "표를 읽는 법"). "원격 접속 기록"(리뷰 R-235) */
+const NAMED: Record<string, string> = { '접속 기록': '(?:원격|개인정보)' }
 
 function finder(word: string): RegExp {
   const parts = word.split(/\s+/).map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))

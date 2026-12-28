@@ -2,8 +2,8 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { ensurePeople, watchErrors } from './helpers'
 
 /**
- * 소프트웨어 · 플랜 칸(리뷰 R-90 · 03-decisions 13-176 ② · ③ · ④ · ⑦). 플랜 순서(가)는 DB 시험
- * (`modules/account/tests/plan-order.db.test.ts`)이, 통화 목록 밖 400 · 금액 네 문장의 api 는 단위 시험
+ * 소프트웨어 · 플랜 칸(리뷰 R-90 · 03-decisions 13-176 ② · ③ · ④ · ⑦). 플랜 순서(가)는 DB 테스트
+ * (`modules/account/tests/plan-order.db.test.ts`)이, 통화 목록 밖 400 · 금액 네 문장의 api 는 단위 테스트
  * (`modules/account/api/price-input.test.ts`)이 본다. 여기서는 화면 셋을 본다.
  * - 나 — "직무로 고르기" 고르기 칸이 세 자리(소프트웨어 상세 계정 탭 · 목록의 할당 영역 · 계정 관리의 계정 할당 칸)에서 같은 모양.
  * - 다 — 삭제 칸 설명과, 막힐 때 걸린 것을 다 적은 한 문장.
@@ -11,7 +11,7 @@ import { ensurePeople, watchErrors } from './helpers'
  * 소프트웨어는 이름으로 찾아 다시 쓴다 — 돌릴 때마다 쌓이지 않게. 실제 개인정보를 쓰지 않는다.
  */
 
-const SW = 'E2E R-90 고르기 칸'
+const SW = 'E2E R-90 선택 칸'
 const PLAN = 'Team'
 
 async function ok<T>(page: Page, method: 'post' | 'get', url: string, data?: unknown): Promise<T> {
@@ -37,7 +37,7 @@ async function r90Software(page: Page): Promise<{ id: string; planId: string }> 
   if (accounts.length === 0) {
     await ensurePeople(page, 1)
     const people = await ok<{ id: string; email?: string }[]>(page, 'get', '/api/directory/people')
-    const person = people.find((p) => p.email === 'e2e-person-1@k-itam.local')!
+    const person = people.find((p) => p.email === 'e2e-person-1@example.com')!
     await ok(page, 'post', '/api/account/accounts', {
       softwareId: id, planId: plan.id, personId: person.id, isAdmin: false, consumesSeat: true,
       isShared: false, sharedAccountResponsibleId: null, loginId: null,
@@ -83,7 +83,7 @@ test('다 — 삭제 칸 설명은 넷을 적고, 막히면 걸린 것을 다 �
   const { id } = await r90Software(page)
   await page.goto(`/ko/software/${id}?do=delete`)
   const box = page.getByRole('region', { name: '소프트웨어 삭제' })
-  await expect(box.locator('.contract__confirm > p')).toHaveText('플랜 · 계정 · 계약 대상 · 지난 달 비용 기록이 없는 소프트웨어만 지울 수 있습니다. 되돌릴 수 없습니다.')
+  await expect(box.locator('.contract__confirm > p')).toHaveText('플랜 · 계정 · 계약 대상 · 지난 달 비용 기록이 없는 소프트웨어만 지울 수 있습니다. 복원할 수 없습니다.')
   await box.getByRole('button', { name: '삭제' }).click()
   await expect(box.locator('.field-error')).toHaveText('지울 수 없습니다 — 플랜 1개 · 계정 1개')
   // 지워지지 않았다

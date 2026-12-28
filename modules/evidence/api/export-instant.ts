@@ -3,6 +3,7 @@ import { requireCtx } from '@/core/auth/require-ctx'
 import { handler } from '@/core/http/respond'
 import { fileResponse } from '@/core/http/download'
 import { createInstantExport } from '../service'
+import { PI_EXPORT_REASONS, PI_MEMO_MAX } from '@/core/domain/pi-access'
 import { INSTANT_ROW_LIMIT, INSTANT_SUMMARY_HEADER, INSTANT_TARGETS } from '../rules'
 
 const Body = z.object({
@@ -20,6 +21,9 @@ const Body = z.object({
   /** 변경 이력 화면에서 들고 온 거르기(03-decisions 13-32) — 아는 대상 종류 · 대상 하나만 service 가 남긴다 */
   changes: z.object({ entity: z.array(z.string().max(64)).max(64).nullish(), entityId: z.string().max(64).nullish() }).nullish(),
   mask: z.boolean(),
+  /** 가림을 끌 때만 — 개인정보 접속기록의 사유(03-flows 36, 13-289). 판정은 service 가 한다(없으면 400) */
+  reason: z.enum(PI_EXPORT_REASONS).nullish(),
+  memo: z.string().max(PI_MEMO_MAX).nullish(),
 })
 
 /**

@@ -32,7 +32,7 @@ const expectQuery = (page: Page, pairs: [string, string][]) =>
 
 async function person(page: Page, tag: string, n: number) {
   const res = await page.request.post('/api/directory/people', {
-    data: { email: `e2e-multi-${tag}-${n}@k-itam.local`, name: `여럿 ${tag} ${n}`, orgId: null, jobRoleId: null },
+    data: { email: `e2e-multi-${tag}-${n}@example.com`, name: `여럿 ${tag} ${n}`, orgId: null, jobRoleId: null },
   })
   expect(res.status()).toBe(201)
   return (await res.json()) as { id: string; version: number; name?: string }
@@ -42,7 +42,7 @@ test('자산 — 사용 중 OR 분실, AND 로 바꾸면 둘 다 맞는 자산�
   const tag = uniqueTag(6)
   await ensurePeople(page, 1)
   const people = (await (await page.request.get('/api/directory/people')).json()) as { id: string; email?: string }[]
-  const holder = people.find((p) => p.email === 'e2e-person-1@k-itam.local')!
+  const holder = people.find((p) => p.email === 'e2e-person-1@example.com')!
   const make = async (name: string, use: boolean, lost: boolean) => {
     const r = await page.request.post('/api/lifecycle/assets', { data: { name: `E2E 여럿 ${tag} ${name}`, classId: null, ...blank } })
     expect(r.status()).toBe(201)
@@ -151,7 +151,7 @@ test('계정 — 확인 필요 AND 관리 전용(퇴사자가 쓰던 관리 전�
   const stay = await person(page, tag, 2)
   // 소프트웨어는 이름으로 다시 쓴다(리뷰 R-104) — 계정 관리의 소프트웨어 거르기는 이름 차례 500개 안의 id 만 받아(`listSoftware`),
   // 돌릴 때마다 새로 만들면 앞선 실행이 남긴 소프트웨어에 밀려 거르기가 조용히 빠지고 줄 수가 틀어진다. 숫자로 시작해 맨 앞에 두고,
-  // 앞선 실행의 계정은 해제해 이 시험의 셋만 남긴다(해제한 계정은 계정 관리 목록에 없다)
+  // 앞선 실행의 계정은 해제해 이 테스트의 셋만 남긴다(해제한 계정은 계정 관리 목록에 없다)
   const swName = '0E2E 여럿 계정'
   const { id: softwareId } = await softwareNamed(page, swName)
   await releaseAccountsOf(page, softwareId)

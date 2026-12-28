@@ -8,7 +8,7 @@ export const fields = {
   /** 본인 자산은 늘 보인다. 숨기면 사용자 id 도 뺀다(05-questions U4-3) — 판정할 때 `holderId` 를 넘긴다. */
   holder: {
     key: 'asset.holder', area: 'asset', label: '사용자 이름', group: '하드웨어 자산', order: 1,
-    description: '본인 자산의 사용자 이름은 늘 보입니다. 임직원 목록의 보유 자산 수도 따릅니다',
+    description: '본인 자산의 사용자 이름은 항상 보입니다. 임직원 목록의 보유 자산 수도 따릅니다',
     defaults: { general: false, manager: true },
   },
   serial: {

@@ -1,9 +1,9 @@
-import { expect, test, type Page } from '@playwright/test'
-import { overflowsX, uniqueTag } from './helpers'
+import { expect, test, type Locator, type Page } from '@playwright/test'
+import { openToday, overflowsX, uniqueTag } from './helpers'
 
 /**
- * 대시보드 비용과 구매 정보(단계 U-7), 곧 만료 · 최근 변경(단계 U-7b) — screens.md "대시보드" · "자산 상세". 시험 계정은
- * 최고 관리자라 조각이 다 보인다 — 권한 · 공개 범위로 조각 · 이름이 빠지는 것은 DB 시험(modules/cost/tests/dashboard.db.test.ts ·
+ * 대시보드 비용과 구매 정보(단계 U-7), 곧 만료 · 최근 변경(단계 U-7b) — screens.md "대시보드" · "자산 상세". 테스트 계정은
+ * 최고 관리자라 조각이 다 보인다 — 권한 · 공개 범위로 조각 · 이름이 빠지는 것은 DB 테스트(modules/cost/tests/dashboard.db.test.ts ·
  * modules/expiry/tests/service.db.test.ts · modules/asset-map/tests/service.db.test.ts)이 본다.
  * 빈 DB 를 전제하지 않는다 — 숫자는 보지 않고 자리 · 전환 · 자기가 만든 자산만 본다.
  */
@@ -20,19 +20,34 @@ async function newAsset(page: Page, name: string): Promise<string> {
 }
 
 test('대시보드 — 오늘 할 일 넷 · 인포그래픽 카드 · 재무 개요, 비용 카드 둘은 비용·계약 비교 탭에서 비교 기준을 누르면 그 카드 안만 바뀐다(리뷰 R-98)', async ({ page }) => {
-  // 하드웨어 카드의 비교 기준(분류별 …)은 구매가가 적힌 자산이 하나라도 있어야 나온다(13-152 ③, 리뷰 R-63 사) — 앞 시험에 기대지 않고
-  // 여기서 하나 만든다. 하나도 없을 때의 안내 문구는 DB 시험(dashboard.db.test.ts)이 본다
+  // 하드웨어 카드의 비교 기준(분류별 …)은 구매가가 적힌 자산이 하나라도 있어야 나온다(13-152 ③, 리뷰 R-63 사) — 앞 테스트에 기대지 않고
+  // 여기서 하나 만든다. 하나도 없을 때의 안내 문구는 DB 테스트(dashboard.db.test.ts)이 본다
   const priced = await newAsset(page, `E2E 구매가 ${uniqueTag(6)}`)
   const { version } = (await (await page.request.get(`/api/lifecycle/assets/${priced}`)).json()) as { version: number }
   const put = await page.request.put(`/api/cost/assets/${priced}/purchase`, { data: { version, purchasePrice: '1200000', purchasedAt: '2026-01-02' } })
   expect(put.status()).toBe(204)
+  // 소프트웨어 카드의 팀별 그림도 이번 달 비용이 있어야 나온다 — 월 결제 플랜을 쓰는 사람 하나를 여기서 만든다
+  const make = async (url: string, data: object): Promise<string> => {
+    const res = await page.request.post(url, { data })
+    expect(res.status(), url).toBe(201)
+    return ((await res.json()) as { id: string }).id
+  }
+  const costTag = uniqueTag(6)
+  const softwareId = await make('/api/account/software', { name: `E2E 팀별 비용 ${costTag}`, vendor: null, type: 'SAAS', note: null })
+  const planId = await make('/api/account/plans', { softwareId, name: '팀', seatTotal: 2, unitPrice: '15000', unitPriceMonths: 1, currency: 'KRW', order: 1 })
+  const personId = await make('/api/directory/people', { email: `e2e-cost-${costTag}@example.com`.toLowerCase(), name: `팀별 ${costTag}`, orgId: null, jobRoleId: null })
+  await make('/api/account/accounts', {
+    softwareId, planId, personId, isAdmin: false, consumesSeat: true, isShared: false, sharedAccountResponsibleId: null, loginId: `cost-${costTag}`,
+  })
   await page.goto('/ko')
-  // 머리에 "자산 등록" 단추가 없다 — 자산 등록은 자산 화면에서(03-decisions 13-58, 리뷰 R-41). 시험 계정은 등록할 수 있는 최고 관리자다
+  // 머리에 "자산 등록" 단추가 없다 — 자산 등록은 자산 화면에서(03-decisions 13-58, 리뷰 R-41). 테스트 계정은 등록할 수 있는 최고 관리자다
   await expect(page.getByRole('heading', { level: 1, name: '대시보드' })).toBeVisible()
   await expect(page.locator('.dash').getByRole('link', { name: '자산 등록' })).toHaveCount(0)
-  for (const label of ['분실 자산', '초기화 필요', '30일 안에 만료', '실사 미확인']) {
+  // 0건 항목은 접혀 있다(13-378) — 펼치고 본다
+  await openToday(page)
+  for (const label of ['판정 대기', '초기화 필요', '30일 안에 만료', '실사 미확인']) {
     // 카드 전체가 목록으로 가는 링크 — "목록 보기 →" 글은 없다(03-decisions 13-247, R-182). 숫자 아래 보조 설명 한 줄은 0 일 때도 비지 않는다(⑩ S-16)
-    const card = page.getByRole('link', { name: new RegExp(`^${label} \\d+$`) })
+    const card = page.getByRole('link', { name: new RegExp(`^\\d+ ${label} `) })
     await expect(card).toBeVisible()
     await expect(card.locator('.today-card__sub')).toHaveText(/^\S/)
     await expect(card).not.toContainText('목록 보기')
@@ -52,7 +67,7 @@ test('대시보드 — 오늘 할 일 넷 · 인포그래픽 카드 · 재무 �
   await expect(page.locator('.dash__figures .info-card__title')).toHaveText(['하드웨어 자산', '월간 비용', '시트 사용', '내년 소프트웨어 예상 비용', '앞으로 12개월 갱신 일정'])
   await expect(page.getByRole('region', { name: '월간 비용', exact: true })).toContainText(/소프트웨어 연 비용 ₩[\d,]+/)
   await expect(page.getByRole('region', { name: '앞으로 12개월 갱신 일정' })).toContainText(/90일 안 \d+건/)
-  // 그래프는 같은 값을 글로도 준다 — 도넛 · 12개월 막대 · 시트 격자. 공용 시험 DB 는 다른 시험이 값을 바꾸므로,
+  // 그래프는 같은 값을 글로도 준다 — 도넛 · 12개월 막대 · 시트 격자. 공용 테스트 DB 는 다른 테스트가 값을 바꾸므로,
   // 값이 적을 때의 안내 한 줄(시안 InfographicEmpty)도 함께 받아 준다
   await expect(page.getByRole('region', { name: '하드웨어 자산' }).getByRole('link', { name: /^하드웨어 자산 \d+대/ })).toHaveCount(1)
   const month = page.getByRole('region', { name: '월간 비용', exact: true })
@@ -90,7 +105,7 @@ test('대시보드 — 곧 만료 · 최근 변경이 오늘 할 일과 재무 �
   const tag = uniqueTag(6)
   const name = `E2E 최근 ${tag}`
   const res = await page.request.post('/api/directory/people', {
-    data: { email: `e2e-recent-${tag}@k-itam.local`, name, orgId: null, jobRoleId: null },
+    data: { email: `e2e-recent-${tag}@example.com`, name, orgId: null, jobRoleId: null },
   })
   expect(res.status()).toBe(201)
   const person = (await res.json()) as { id: string }
@@ -103,8 +118,8 @@ test('대시보드 — 곧 만료 · 최근 변경이 오늘 할 일과 재무 �
   await expect(soon).toBeVisible()
   await expect(recent).toBeVisible()
   // 자리 — 오늘 할 일 다음, 재무 개요 앞(step-U U-7b · 리뷰 R-98)
-  const top = async (l: ReturnType<Page['getByRole']>) => (await l.boundingBox())!.y
-  expect(await top(page.getByRole('link', { name: /^분실 자산 \d+$/ }))).toBeLessThan(await top(soon))
+  const top = async (l: Locator) => (await l.boundingBox())!.y
+  expect(await top(page.locator('.today'))).toBeLessThan(await top(soon))
   expect(await top(soon)).toBeLessThan(await top(page.getByRole('region', { name: '재무 개요' })))
 
   const first = recent.getByRole('listitem').first()
@@ -161,7 +176,7 @@ test('구매 정보 — 일회성 구매 계약에 연동하면 "계약 연동" 
 
 /**
  * IP 제한 안내 띠(03-flows 2 "설정 권유", 03-decisions ⑩ S-14) — 대시보드에만, "표시하지 않기" 로 닫고 일반 설정 › 화면 안내의
- * 스위치로 다시 켠다. 시험 계정은 최고 관리자이고, IP 제한은 access.spec 이 끄고 나간다(시험은 하나씩 차례로 돈다).
+ * 스위치로 다시 켠다. 테스트 계정은 최고 관리자이고, IP 제한은 access.spec 이 끄고 나간다(테스트는 하나씩 차례로 돈다).
  */
 test('IP 제한 안내 — 대시보드에만 띠, "표시하지 않기" 로 닫고 일반 설정의 스위치로 다시 켠다', async ({ page }) => {
   // 앞선 실행이 닫아 두었으면 켜 두고 시작한다
@@ -193,9 +208,9 @@ test('IP 제한 안내 — 대시보드에만 띠, "표시하지 않기" 로 닫
 })
 
 /**
- * 곧 만료 시험이 만드는 자산의 이름 머리와 무상 수리 만료일. 곧 만료는 가까운 순 다섯 줄이고 같은 날이면 "자산번호 이름" 순이다
+ * 곧 만료 테스트가 만드는 자산의 이름 머리와 무상 수리 만료일. 곧 만료는 가까운 순 다섯 줄이고 같은 날이면 "자산번호 이름" 순이다
  * (`listDueSoon`). 앞선 실행이 남긴 같은 날의 자산이 다섯 대가 되면 새 자산(자산번호가 가장 큼)이 여섯째로 밀려 보이지 않는다
- * (2026-12-03 e2e DB 에 여섯 대). 그래서 이 시험의 자산은 끝에 폐기하고, 시작할 때 앞선 실행이 남긴 것(중간에 멈춘 실행 · 이 정리가
+ * (2026-12-03 e2e DB 에 여섯 대). 그래서 이 테스트의 자산은 끝에 폐기하고, 시작할 때 앞선 실행이 남긴 것(중간에 멈춘 실행 · 이 정리가
  * 없던 때의 실행)도 이 머리로 찾아 폐기한다. 자산을 지우는 api 는 없고(자산번호 영구결번, R-35), 폐기한 자산은 곧 만료에서 빠진다
  * (`listWarrantyDue` 가 폐기를 거른다).
  */
@@ -205,13 +220,13 @@ const SOON_WARRANTY = '1990-01-01'
 /** 폐기 확인(R-35)을 api 로 보낸다 — 시리얼이 없는 자산은 자산번호만 대조한다. 응답 상태를 돌려준다 */
 async function dispose(page: Page, id: string, assetNo: string): Promise<number> {
   const res = await page.request.post(`/api/lifecycle/assets/${id}/action`, {
-    data: { action: 'DISPOSE', confirmAssetNo: assetNo, confirmSerial: null, reason: 'e2e 정리 — 곧 만료 시험' },
+    data: { action: 'DISPOSE', confirmAssetNo: assetNo, confirmSerial: null, reason: 'e2e 정리 — 곧 만료 테스트' },
   })
   return res.status()
 }
 
 test('곧 만료 — 종류 꼬리표 · 남은 날 "n일 지남" 이 390px 에서도 보이고, 이름만 말줄임 · 전체 글은 title(리뷰 R-63 라 · 13-193 ③)', async ({ page }) => {
-  // 앞선 실행이 남긴 이 시험의 자산 — 이름 머리와 날짜가 같고 아직 폐기하지 않은 것만 폐기한다
+  // 앞선 실행이 남긴 이 테스트의 자산 — 이름 머리와 날짜가 같고 아직 폐기하지 않은 것만 폐기한다
   const left = await page.request.get('/api/lifecycle/assets', { params: { q: SOON_NAME } })
   expect(left.status()).toBe(200)
   type Row = { id: string; assetNo: string; name: string; opStatus: string; warrantyUntil: string | null }
@@ -243,7 +258,8 @@ test('곧 만료 — 종류 꼬리표 · 남은 날 "n일 지남" 이 390px 에�
       expect(kb.x + kb.width).toBeLessThanOrEqual(cell.x + cell.width + 0.5)
       expect(kb.width).toBeGreaterThan(20)
       // 날짜(yyyy/mm/dd)도 좁은 카드에서 잘리지 않는다 — 좁은 카드는 고정 칸을 줄인다(@container soon)
-      expect(await row.locator('td').nth(2).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+      const date = await row.locator('td').nth(2).evaluate((el) => ({ text: el.scrollWidth, cell: el.clientWidth }))
+      expect(date.text, `${width}px 날짜 칸 ${date.cell}px`).toBeLessThanOrEqual(date.cell)
       // 남은 날은 "n일 지남" 한 꼴(13-193 ③) — 사건의 말을 붙이지 않는다(꼬리표가 말한다). 지남은 위험색. 자르지 않는다
       const days = row.locator('td').last()
       await expect(days).toHaveText(/^\d+일 지남$/)

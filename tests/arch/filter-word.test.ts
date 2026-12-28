@@ -3,7 +3,7 @@ import { screenSources, stripComments } from './source-text'
 
 /**
  * 화면에 보이는 글자는 "거르기" 대신 **"필터"** 를 쓴다(03-decisions 13-164 · 리뷰 R-70) — "필터 해제" · "결과 필터" · "플랜 필터".
- * 화면 글자 파일(`modules/**\/locales` · `core/locales` · `core/domain/change-words.ts`)의 시험 아닌 글자에 "거르기" 가 없다.
+ * 화면 글자 파일(`modules/**\/locales` · `core/locales` · `core/domain/change-words.ts`)의 테스트 아닌 글자에 "거르기" 가 없다.
  *
  * 주석은 보지 않는다(TypeScript 파서로 가른다 — `source-text.ts`). 설계 문서 · 코드 주석의 "거르기"(동작 이름)는 그대로 둔다 — 화면 글자만이다.
  * **판정하지 못한 입력은 위반이다**(07-pitfalls 56) — 보는 파일이 없으면 빨갛다.
@@ -40,7 +40,7 @@ describe('화면 글자에 "거르기" 가 없다(13-164 · R-70)', () => {
     expect(files.every((f) => isScreenWords(f))).toBe(true)
   })
 
-  it('화면 글자 파일의 시험 아닌 글자에 "거르기" 가 없다 — "필터" 로 쓴다', () => {
+  it('화면 글자 파일의 테스트 아닌 글자에 "거르기" 가 없다 — "필터" 로 쓴다', () => {
     const hits = scanned().flatMap(({ file, text }) =>
       text.split('\n').flatMap((line, i) => (RETIRED.test(line) ? [`${file}:${i + 1} ${line.trim()}`] : [])),
     )

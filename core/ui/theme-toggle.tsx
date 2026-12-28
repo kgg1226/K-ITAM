@@ -1,11 +1,12 @@
 'use client'
 import { useState } from 'react'
 import type { Theme } from '@/core/domain/theme'
+import { frameText } from '@/core/locales/ko'
 
 const CHOICES: { value: Theme; label: string }[] = [
-  { value: 'light', label: '라이트' },
-  { value: 'dark', label: '다크' },
-  { value: 'system', label: '기기 설정 따름' },
+  { value: 'light', label: frameText.themes.light },
+  { value: 'dark', label: frameText.themes.dark },
+  { value: 'system', label: frameText.themes.system },
 ]
 
 /**
@@ -26,7 +27,7 @@ export function ThemeToggle({ current }: { current: Theme }) {
     setOn(theme)
   }
   return (
-    <div className="seg" role="group" aria-label="화면 테마">
+    <div className="seg" role="group" aria-label={frameText.themeGroup}>
       {CHOICES.map((c) => (
         <button
           key={c.value}

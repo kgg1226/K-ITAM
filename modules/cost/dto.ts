@@ -1,6 +1,8 @@
 // 화면과 주고받을 값의 모양. 비용은 조회 자체가 ADMIN 이상이므로
 // 금액 칸을 따로 거르지 않는다 — 이 모듈의 dto 를 받는 사람은 이미 비용 권한이 있다.
 
+import type { PageRange } from '@/core/domain/page-range'
+
 export type ContractCycle = 'ANNUAL' | 'MONTHLY' | 'ONETIME'
 
 /** 계약이 덮는 대상. 자산이거나 소프트웨어, 하나만. */
@@ -70,14 +72,36 @@ export type ContractRowDto = {
   renewDays: number | null
   /** 이 계약이 이어 받은 앞 계약 — 갱신 사슬(03-decisions 13-166, 리뷰 R-72). 없거나 앞 계약을 지웠으면 null */
   previousId: string | null
+  /** 연동 계정(AWS 계정 ID 12자리) — 클라우드 사용료가 달별 금액에 자동으로 들어온다(03-flows 38 · 13-344 · 리뷰 R-288). 없으면 null */
+  cloudAccountId: string | null
   /** 이 계약을 이어 받은 뒤 계약이 있는가 — 있으면 갱신을 처리한 것이다(03-decisions 13-169 ②). 갱신 목록 · "갱신" 단추에서 빠진다 */
   renewed: boolean
+  /**
+   * 보안 조항(03-flows 44, 리뷰 R-275) — 기능 `vendor-security` 가 꺼졌거나 일회 구매면 null(칸 · 태그를 그리지 않는다).
+   * `record` 가 null 이면 "기록 없음"
+   */
+  security: { record: ContractSecurityDto | null } | null
+}
+
+/** 보안 조항 확인 기록 한 줄(02-data-model `contract_security`) — `inherited` 면 갱신 사슬의 앞 계약 기록을 이어받아 보인 것 */
+export type ContractSecurityDto = {
+  id: string
+  /** 기록이 달린 계약 — 이어받았으면 앞 계약. 다운로드 주소에 쓴다 */
+  contractId: string
+  checkedOn: string
+  result: 'INCLUDED' | 'GENERAL' | 'NONE' | 'NOT_NEEDED'
+  memo: string | null
+  filename: string | null
+  inherited: boolean
 }
 
 /**
  * 갱신 등록 화면 `/contracts/new?renewFrom=<id>` 에 채울 값(screens 계약 "갱신 · 연도별 비용", 리뷰 R-72) — 대상 · 이름 · 거래처 · 주기 ·
  * 금액 · 통화 · 자동 갱신, 기간은 앞 계약 종료일 다음 날부터 같은 길이. **앞 계약의 다른 칸(환율 · 결제 · 해지 · 메모 등)은 싣지 않는다.**
  */
+/** 환율 태그 미리 보기(리뷰 R-305) — 기준일 · 찾은 고시일 · 값, 자동 적용으로 저장할 수 없으면 그 이유 */
+export type FxPreviewDto = { baseDay: string; on: string | null; rate: string | null; blocked: string | null }
+
 export type RenewDraftDto = {
   previous: { id: string; name: string; startDate: string; endDate: string; amount: string; currency: string }
   name: string
@@ -154,6 +178,8 @@ export type AccrualDto = {
   /** 플랜 단가 줄인가(13-124) — 계약 id 자리에 `plan:<플랜 id>`, 그 소프트웨어 id 를 함께(이름이 소프트웨어 상세로 간다) */
   plan?: boolean
   softwareId?: string
+  /** 클라우드 사용료 자동 수집이 넣은 달이면 그 시각(13-342 · 리뷰 R-288) — 회색 "자동" 태그 · title. 사람이 고치면 사라진다 */
+  autoAt?: string
 }
 
 /** 한 달의 두 숫자. 이름을 붙여 보내 "월 비용" 이라는 모호한 말을 쓰지 않게 한다. */
@@ -262,6 +288,11 @@ export type CostLineDto = {
   tone: number | null
   /** "모두 보기" 같은 이동 — 없으면 null */
   href: string | null
+  /**
+   * 바로 앞 줄(사용 조직)에 든 공용 몫(03-flows 13 · R-273) — 들여 쓴 한 줄, 점 없음. 앞 줄 금액에 이미 들었으므로
+   * 원형 그래프 · 합계에 다시 넣지 않는다
+   */
+  sub?: true
   /** 소프트웨어 줄이면 그 소프트웨어 — 이름이 소프트웨어 상세로 가는 링크(step-U U-12k). 묶음 · 팀 · 사람 줄은 없다 */
   softwareId?: string
   /**
@@ -575,10 +606,13 @@ export type HardwareFinanceDto = {
   loss: { count: number; krw?: string }
   excluded: number
   /**
-   * "계산 제외 n대" 를 펼친 줄 — 자산 이름 · 빠진 것(구매가 없음 · 취득일 없음 · 내용연수 없음), 이름 순(03-decisions 13-199 ②). 숫자를 센
-   * 함수(`bookTotals`)가 같이 만든다 — 줄 수 = `excluded`. 자산 조회 범위 그대로다(자산 조회 권한이 없으면 화면이 404)
+   * "계산 제외 n대" 를 펼친 한 쪽(50건) — 자산 이름 · 빠진 것(구매가 없음 · 취득일 없음 · 내용연수 없음)(03-decisions 13-199 ②). 숫자를 센
+   * 함수(`bookTotals`)가 같이 만든다 — 모든 쪽의 줄 수 합 = `excluded`. 순서는 빠진 항목이 적은 순, 같으면 이름 순(13-363 ⑤).
+   * 펼치지 않았으면 비어 있다(13-363 ② — 처음에는 숫자만 보낸다). 자산 조회 범위 그대로다(자산 조회 권한이 없으면 화면이 404)
    */
   excludedRows: { id: string; name: string; missing: ('price' | 'day' | 'life')[] }[]
+  /** 펼친 쪽의 범위(13-363 ③). 펼치지 않았으면 null */
+  excludedRange: PageRange | null
 }
 
 /**
@@ -738,3 +772,20 @@ export type PurchaseImportPreviewDto = {
 export type PurchaseImportApplyDto =
   | { applied: true; counts: PurchaseImportPreviewDto['counts'] }
   | { applied: false; preview: PurchaseImportPreviewDto }
+
+/**
+ * 계약 상세의 클라우드 자동 반영 상태(03-flows 38 · 13-342 · 리뷰 R-288) — 연동 계정이 걸린 월 단위 계약만.
+ * 머리 태그 "자동 반영 · AWS …9012"(title 마지막 수집, 실패면 주황), 이번 달 추정 금액(청구 통화 그대로 — 합계 · 내보내기에 넣지 않음)
+ */
+export type ContractCloudDto = {
+  accountTail: string
+  lastOkAt: string | null
+  failed: boolean
+  /** 수집 실패면 확정분을 읽지 못한 달(지난달) — 달별 표의 그 칸에 주황 "수집 실패" */
+  failedPeriod: string | null
+  estimate: { period: string; amount: string; currency: string } | null
+}
+
+/** 계약 등록 · 수정 "연동 계정" 선택 칸의 값 — 다른 계약에 걸린 계정은 그 계약 이름과 함께(비활성 · 이유는 title). 수정 화면은 `takenId` 가 자기면 고를 수 있다 */
+export type CloudAccountOptionDto = { accountId: string; alias: string | null; takenBy: string | null; takenId: string | null }
+export type CloudAccountOptionsDto = { options: CloudAccountOptionDto[]; suggest: { contractId: string; accountId: string } | null }

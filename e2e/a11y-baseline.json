@@ -1,0 +1,115 @@
+{
+  "note": "웹 접근성 기준선(03-decisions 13-298 · 리뷰 R-251). counts = 화면 × 모양(1440 · 390 · 1440d) × axe 규칙의 위반 노드 수. 줄어들기만 한다. allowed 는 규칙 · 선택자 · 결정 번호를 함께 적은 것만. 측정 조건: 빈 DB 에 시드 + scripts/seed-demo-cost.ts, 운영 빌드(verify.md \"웹 접근성\").",
+  "measured": "2026-12-26",
+  "counts": {
+    "/": {
+      "390": {
+        "color-contrast": 2,
+        "link-in-text-block": 1
+      },
+      "1440": {
+        "color-contrast": 2,
+        "link-in-text-block": 1
+      },
+      "1440d": {
+        "color-contrast": 1,
+        "link-in-text-block": 1
+      }
+    },
+    "/admin/groups": {
+      "390": {
+        "color-contrast": 1
+      },
+      "1440": {
+        "color-contrast": 1
+      },
+      "1440d": {
+        "color-contrast": 1
+      }
+    },
+    "/admin/users": {
+      "390": {
+        "color-contrast": 1
+      },
+      "1440": {
+        "color-contrast": 1
+      },
+      "1440d": {
+        "color-contrast": 1
+      }
+    },
+    "/admin/visibility": {
+      "390": {
+        "color-contrast": 5
+      },
+      "1440": {
+        "color-contrast": 5
+      }
+    },
+    "/assets": {
+      "390": {
+        "target-size": 10
+      },
+      "1440": {
+        "target-size": 9
+      },
+      "1440d": {
+        "target-size": 9
+      }
+    },
+    "/finance/hardware": {
+      "390": {
+        "color-contrast": 1
+      },
+      "1440": {
+        "color-contrast": 1
+      }
+    },
+    "/notifications": {
+      "390": {
+        "color-contrast": 1
+      },
+      "1440": {
+        "color-contrast": 1
+      },
+      "1440d": {
+        "color-contrast": 1
+      }
+    },
+    "/settings/admin/notify": {
+      "390": {
+        "link-in-text-block": 1
+      },
+      "1440": {
+        "link-in-text-block": 1
+      },
+      "1440d": {
+        "link-in-text-block": 1
+      }
+    },
+    "/settings/attributes": {
+      "390": {
+        "color-contrast": 1
+      },
+      "1440": {
+        "color-contrast": 1
+      },
+      "1440d": {
+        "color-contrast": 1
+      }
+    },
+    "/costs": {
+      "390": {
+        "scrollable-region-focusable": 1
+      }
+    }
+  },
+  "allowed": [
+    {
+      "rule": "listitem",
+      "selector": "ul.people-fig__jobs[role=\"img\"]",
+      "decision": "13-298",
+      "why": "임직원 직무 그림은 ul 에 role=img 를 주어 그림 하나로 읽힌다(라벨에 직무명 · 인원). e2e 가 getByRole('img') 로 지키는 의도된 꼴"
+    }
+  ]
+}

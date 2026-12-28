@@ -38,7 +38,7 @@ test('자산 수정 — 달력 단추가 지금 값에서 달력을 열고, 다�
   const text = page.getByLabel('무상 수리(보증) 만료', { exact: true })
   await expect(text).toHaveValue('2026/11/25')
   // 단추는 칸 이름을 앞에 붙여 읽는다 · Tab 으로 글자 칸 다음에 닿는다(숨은 달력 칸은 Tab 에서 빠진다)
-  const pick = page.getByRole('button', { name: '무상 수리(보증) 만료 달력에서 고르기' })
+  const pick = page.getByRole('button', { name: '무상 수리(보증) 만료 달력에서 선택' })
   await text.focus()
   await page.keyboard.press('Tab')
   await expect(pick).toBeFocused()
@@ -66,7 +66,7 @@ test('거르기 폼 — 달력에서 고르면 곧바로 거르고(S-1), 달 칸
   await recordPicker(page)
   // 변경 이력 기간 — 날짜
   await page.goto('/ko/settings/changes')
-  await page.getByRole('button', { name: '시작일 달력에서 고르기' }).click()
+  await page.getByRole('button', { name: '시작일 달력에서 선택' }).click()
   expect(await picked(page)).toEqual(['date:'])
   await choose(page, 'from', '2024-03-15')
   await expect(page).toHaveURL(/from=2024-03-15/)
@@ -74,7 +74,7 @@ test('거르기 폼 — 달력에서 고르면 곧바로 거르고(S-1), 달 칸
 
   // 비용 화면 기간 — 달
   await page.goto('/ko/costs')
-  await page.getByRole('button', { name: '시작 달 달력에서 고르기' }).click()
+  await page.getByRole('button', { name: '시작 달 달력에서 선택' }).click()
   expect((await picked(page)).at(-1)).toMatch(/^month:/)
   await choose(page, 'from', '2025-02')
   await expect(page).toHaveURL(/from=2025-02/)

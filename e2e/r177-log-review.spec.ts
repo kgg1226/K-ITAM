@@ -1,13 +1,13 @@
 import { randomBytes, randomInt } from 'node:crypto'
 import { expect, test, type Browser, type Page } from '@playwright/test'
-import { overflowsX, uniqueTag, watchErrors } from './helpers'
+import { openToday, overflowsX, uniqueTag, watchErrors } from './helpers'
 
 /**
  * 리뷰 R-177 — 로그 점검 기록(03-flows 25 · 03-decisions 13-241, 기준 그림 log-review-1215).
  * ① 점검 전 → 기록 창(이상 있음 · 메모 없으면 안내) → 저장 → 점검 뒤 한 줄, 대시보드 오늘 할 일 "로그 점검" 이 사라진다.
- *    지난달분 기록은 하나뿐이라(같은 달 두 번째는 거절) **빈 시험 DB 에서만 돈다** — `E2E_EMPTY_DB=1`.
- * ② 로그인 이력 권한이 없는 사용자 — api 404, 오늘 할 일에 "로그 점검" 이 없다(공용 시험 DB 에서도 돈다).
- * 출처 IP 는 문서용 예약 대역 198.51.100.2 ~ 4(다른 시험과 겹치지 않음). 이름은 지어낸 값, 메일은 example.com. 캡처는 `SHOT_DIR` 이 있을 때만.
+ *    지난달분 기록은 하나뿐이라(같은 달 두 번째는 거절) **빈 테스트 DB 에서만 돈다** — `E2E_EMPTY_DB=1`.
+ * ② 로그인 이력 권한이 없는 사용자 — api 404, 오늘 할 일에 "로그 점검" 이 없다(공용 테스트 DB 에서도 돈다).
+ * 출처 IP 는 문서용 예약 대역 198.51.100.2 ~ 4(다른 테스트와 겹치지 않음). 이름은 지어낸 값, 메일은 example.com. 캡처는 `SHOT_DIR` 이 있을 때만.
  */
 const BASE = 'http://localhost:3000'
 
@@ -34,11 +34,11 @@ async function view(page: Page, url: string, theme: 'light' | 'dark', width: num
 const VIEWS = [['light', 1280], ['dark', 1280], ['light', 390]] as const
 
 test('점검 전 → 기록 → 점검 뒤, 오늘 할 일이 사라진다 (R-177)', async ({ page }) => {
-  test.skip(process.env.E2E_EMPTY_DB !== '1', '빈 시험 DB 에서만 — E2E_EMPTY_DB=1')
+  test.skip(process.env.E2E_EMPTY_DB !== '1', '빈 테스트 DB 에서만 — E2E_EMPTY_DB=1')
   test.setTimeout(180_000)
   const errors = watchErrors(page)
   const n = lastMonth()
-  const line = page.getByRole('region', { name: '로그인 이력 · 변경 이력 점검' })
+  const line = page.getByRole('region', { name: '로그인 이력 · 변경 이력 · 개인정보 접속기록 점검' })
 
   // 대시보드 오늘 할 일의 "로그 점검" 원은 "정기 점검 n건" 으로 합쳤다(13-249 ⑥) — r188-periodic-checks 가 본다
 
@@ -84,8 +84,9 @@ test('점검 전 → 기록 → 점검 뒤, 오늘 할 일이 사라진다 (R-17
 
   // 대시보드 — "로그 점검" 원은 없다(정기 점검 n건으로 합침)
   await page.goto('/ko')
+  await openToday(page)
   await expect(page.locator('.today-card')).not.toHaveCount(0)
-  await expect(page.getByRole('link', { name: /^로그 점검 \d+$/ })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: /^\d+ 로그 점검 / })).toHaveCount(0)
   expect(errors).toEqual([])
 })
 
@@ -125,7 +126,9 @@ test('권한 — 로그인 이력 권한이 없으면 api 404, 오늘 할 일에
     expect((await user.request.get('/api/ip-guard/log-review')).status()).toBe(404)
     expect((await user.request.post('/api/ip-guard/log-review', { data: { result: 'OK', memo: '' } })).status()).toBe(404)
     await user.goto('/ko')
-    await expect(user.getByRole('link', { name: /^로그 점검 \d+$/ })).toHaveCount(0)
+    await expect(user.locator('main h1')).toBeVisible()
+    if (await user.locator('.today').count()) await openToday(user)
+    await expect(user.getByRole('link', { name: /^\d+ 로그 점검 / })).toHaveCount(0)
   } finally {
     await close()
   }

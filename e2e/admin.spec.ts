@@ -1,27 +1,32 @@
 import { expect, test } from '@playwright/test'
-import { ensurePeople, uniqueTag } from './helpers'
+import { ensurePeople, pickPerson, uniqueTag } from './helpers'
+import { tabsOf } from '@/core/slots'
+import { asSuper } from '@/tests/ctx'
 
 /**
  * 최고 관리자 설정 — 권한 그룹 · 사용자별 권한 · 권한 부여 · 권한 변경 기록 · 실제 권한 내보내기(단계 U-3, 03-flows 22),
  * 정보 공개 범위(단계 U-4).
- * **최고 관리자 지정은 여기서 하지 않는다** — 사람의 최고 관리자가 생기면 시드 계정(이 시험이 쓰는 계정)의 로그인이
- * 막힌다(03-decisions 8-2). 그 길은 DB 시험(tests/app/permissions.db.test.ts)이 본다.
+ * **최고 관리자 지정은 여기서 하지 않는다** — 사람의 최고 관리자가 생기면 시드 계정(이 테스트가 쓰는 계정)의 로그인이
+ * 막힌다(03-decisions 8-2). 그 길은 DB 테스트(tests/app/permissions.db.test.ts)이 본다.
  * 빈 DB 를 전제하지 않는다 — 자기가 만든 것만 본다.
  */
 
-test('프로필 메뉴의 최고 관리자 설정 — 탭 셋이 열리고, 마이그레이션이 만든 "자산 담당자" 그룹이 있다', async ({ page }) => {
+test('프로필 메뉴의 최고 관리자 설정 — 등록된 탭이 그대로 열리고 권한 그룹 탭으로 간다', async ({ page }) => {
   await page.goto('/ko')
   await page.click('.top__me')
   await page.click('.pop--me a:has-text("최고 관리자 설정")')
   await page.waitForURL(/\/ko\/admin\/users/)
   await expect(page.locator('h1')).toHaveText('최고 관리자 설정')
   const tabs = page.locator('.tabs a')
-  await expect(tabs).toHaveText(['사용자별 권한', '권한 그룹', '정보 공개 범위', '권한 변경 기록'])
+  // 기대값은 화면과 같은 출처(core/slots 메뉴 등록)에서 최고 관리자 권한으로 가져온다 — 탭이 늘어도 이 단언은 고치지 않는다(R-207).
+  // 등록 자체의 순서 · 권한 거르기는 단위 테스트(core/app/settings/admin-tabs.test.ts)이 본다. 첫 탭은 screens 대로 "사용자별 권한" 이다
+  const registered = tabsOf(asSuper('e2e'), '/admin/users').map((n) => n.tab ?? n.label)
+  expect(registered[0]).toBe('사용자별 권한')
+  await expect(tabs).toHaveText(registered)
 
   await page.click('.tabs a:has-text("권한 그룹")')
   await page.waitForURL(/\/ko\/admin\/groups/)
-  await expect(page.locator('.admin__person').filter({ hasText: '자산 담당자' })).toHaveCount(1)
-  await expect(page.locator('.admin__person').filter({ hasText: '자산 담당자' })).toContainText('기본 제공')
+  // 마이그레이션이 만든 "자산 담당자" 그룹은 공용 테스트 DB 에서 DB 테스트가 지울 수 있어 빈 DB 전용 테스트가 본다(r207-builtin-group-empty, R-207)
 })
 
 test('권한 그룹을 만들고, 권한 부여로 계정을 만들어 그 그룹에 넣으면 실제 권한과 기록이 남는다', async ({ page }) => {
@@ -43,17 +48,31 @@ test('권한 그룹을 만들고, 권한 부여로 계정을 만들어 그 그�
   await expect(page.locator('.admin__person.on')).toContainText(group)
   await expect(page.locator('.admin__person.on')).toContainText('조회 전용')
 
-  // ── 권한 부여: 계정이 없는 임직원이면 임시 비밀번호가 한 번 보인다(이미 있으면 잇기만 한다) ──
+  // ── 권한 부여: 계정이 없는 임직원이면 임시 비밀번호가 한 번 보인다. 칸은 검색형 — 이 칸만 이메일로도 찾는다(13-367 ①) ──
+  const pr = await page.request.post('/api/directory/people', { data: { email: `e2e-grant-${tag}@example.com`, name: '점검 대상 1', orgId: null, jobRoleId: null } })
+  expect(pr.status()).toBe(201)
+  const fresh = (await pr.json()) as { id: string }
   await page.goto('/ko/admin/users')
   await page.click('button:has-text("권한 부여")')
-  const pick = page.locator('.admin__grant select')
-  const value = await pick.locator('option', { hasText: 'e2e-person-1@k-itam.local' }).getAttribute('value')
-  await pick.selectOption(value!)
+  await pickPerson(page.locator('.admin__grant'), page.locator('#grant-person'), `e2e-grant-${tag}@`, fresh.id)
   await page.click('.admin__grant button:has-text("계정 확인 · 만들기")')
   await expect(page.locator('.admin__temp')).toBeVisible()
   await page.click('.admin__temp button:has-text("닫기")')
   await page.waitForURL(/\/ko\/admin\/users\?user=/)
   await expect(page.locator('.admin__name')).toContainText('점검 대상 1')
+  const userUrl = page.url()
+
+  // 이미 계정이 있는 사람은 후보에 "계정 있음" 태그로 남고 선택할 수 없다(13-367 ①)
+  await page.click('button:has-text("권한 부여")')
+  await page.locator('#grant-person').click()
+  await page.locator('.admin__grant input.pick__search').fill(`e2e-grant-${tag}@`)
+  const taken = page.locator(`.admin__grant [role="option"][data-id="${fresh.id}"]`)
+  await expect(taken).toHaveAttribute('aria-disabled', 'true')
+  await expect(taken.locator('.tag')).toHaveText('계정 있음')
+  await expect(taken.locator('.pick__sub')).toHaveText(`e2e-grant-${tag}@example.com`)
+  await taken.dispatchEvent('click')
+  await expect(page.locator('#grant-person')).toHaveAccessibleName(/^임직원:\s*$/)
+  await page.goto(userUrl)
 
   // ── 그 사람을 그룹에 넣고 사유와 함께 저장 ──
   await page.locator('.admin__who select.admin__add').selectOption({ label: group })
@@ -75,7 +94,7 @@ test('권한 그룹을 만들고, 권한 부여로 계정을 만들어 그 그�
   expect(res.status()).toBe(200)
   expect(res.headers()['content-disposition']).toContain('attachment')
   const csv = await res.text()
-  expect(csv).toContain('e2e-person-1@k-itam.local')
+  expect(csv).toContain(`e2e-grant-${tag}@example.com`)
   expect(csv).toContain(`그룹: ${group}`)
 })
 
@@ -111,7 +130,7 @@ test('정보 공개 범위 — 다섯 묶음 17줄, 사람 · 대시보드의 �
   await page.goto('/ko/admin/log')
   await expect(page.locator('.admin__table--log tbody tr').filter({ hasText: reason }).first()).toContainText('정보 공개 범위')
 
-  // ── 되돌린다 — 다른 시험이 같은 DB 를 쓴다 ──
+  // ── 되돌린다 — 다른 테스트가 같은 DB 를 쓴다 ──
   await page.goto('/ko/admin/visibility')
   await serial.click()
   if (emailBefore === 'false') await email.click()

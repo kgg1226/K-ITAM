@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { ensureAdminPerson, ensurePeople, uniqueTag } from './helpers'
+import { ensureAdminPerson, ensurePeople, pickChip, pickFirstChips, pickPerson, uniqueTag } from './helpers'
 
 /**
  * **화면만으로 끝까지 등록할 수 있는지.** 목록·상세만 만들고 등록 경로를 빠뜨리면
@@ -9,11 +9,11 @@ import { ensureAdminPerson, ensurePeople, uniqueTag } from './helpers'
  */
 test('소프트웨어 → 플랜 → 계정 할당 → 공용계정 → 일괄 해제', async ({ page }) => {
   await ensurePeople(page, 3)
-  // 공용 계정은 만든 사람이 임시 책임자다 — 시험 계정을 임직원과 이어 둔다(R-30)
+  // 공용 계정은 만든 사람이 임시 책임자다 — 테스트 계정을 임직원과 이어 둔다(R-30)
   const me = await ensureAdminPerson(page)
   const tag = uniqueTag(6)
   // 소프트웨어 목록은 이름 차례 500개까지다(`listSoftware`) — 앞선 실행이 남긴 소프트웨어에 밀리면 등록한 줄이 목록에 없다(리뷰 R-104).
-  // 이 시험은 화면으로 **새로 등록하는 것**을 보고, 계정 이력이 남은 소프트웨어는 지울 수 없다(13-176 ⑦). 그래서 이름을 하나로
+  // 이 테스트는 화면으로 **새로 등록하는 것**을 보고, 계정 이력이 남은 소프트웨어는 지울 수 없다(13-176 ⑦). 그래서 이름을 하나로
   // 두어 숫자로 시작해 목록 맨 앞에 들게 하고, 앞선 실행이 남긴 같은 이름은 예전 자리의 이름("E2E 흐름 …")으로 바꿔 비킨 뒤 새로 등록한다
   const sw = '0E2E 흐름'
   const left = (await (await page.request.get(`/api/account/software?q=${encodeURIComponent(sw)}`)).json()) as { id: string; name: string; version: number }[]
@@ -79,14 +79,11 @@ test('소프트웨어 → 플랜 → 계정 할당 → 공용계정 → 일괄 �
   // ── 계정 할당: 여러 명을 한 번에(계정 탭) ──
   await page.goto(detail)
   await page.getByRole('link', { name: '계정 할당' }).click()
-  const people = page.locator('.assign fieldset input[type=checkbox]')
-  // "계정 할당" 은 주소를 바꾸는 링크다 — 오른쪽 영역이 열린 뒤에 센다
+  // "계정 할당" 은 주소를 바꾸는 링크다 — 오른쪽 영역이 열린 뒤에 고른다. 사람 칸은 검색형 여러 사람 칸(13-367 ⑤)
   await expect(page).toHaveURL(/do=assign/)
-  await expect(people.first()).toBeVisible()
-  const n = Math.min(3, await people.count())
+  const n = await pickFirstChips(page.locator('.assign fieldset .pick--many'), 3)
   // 건너뛰지 않는다 — 전제는 위에서 만들었다. 비어 있으면 그것이 결함이다.
   expect(n, '할당할 임직원이 화면에 없다').toBeGreaterThan(0)
-  for (let i = 0; i < n; i++) await people.nth(i).check()
   await page.locator('.assign').getByLabel('플랜', { exact: true }).selectOption({ label: '상한 3시트' })
   await page.click('.assign button:has-text("계정 할당")')
   await expect(page.locator('.assign .field-done')).toContainText(`${n}명`)
@@ -99,19 +96,18 @@ test('소프트웨어 → 플랜 → 계정 할당 → 공용계정 → 일괄 �
 
   // ── 공용계정: 책임자와 명단이 둘 다 있어야 저장된다 ──
   await page.goto('/ko/accounts/shared')
-  await page.click('button:has-text("공용계정 등록")')
+  await page.click('button:has-text("공용 계정 등록")')
   await page.locator('#shared-sw').selectOption({ label: sw })
   await page.click('.assign button:has-text("저장")')
   await expect(page.locator('.assign .field-error')).toContainText('책임자')
 
   // 책임자는 지정할 수 있는 사람(로그인 계정이 이어진 재직자)에서 고른다 — 본인을 고르면 곧바로 맡는다
-  await page.locator('#shared-responsible').selectOption({ label: me })
+  await pickPerson(page.locator('.assign .pick--one'), page.locator('#shared-responsible'), me)
   await page.click('.assign button:has-text("저장")')
   await expect(page.locator('.assign .field-error')).toContainText('접근 가능자')
 
   await page.fill('#shared-login', `shared-${tag}`)
-  const access = page.locator('.assign fieldset input[type=checkbox]')
-  await access.nth(0).check()
+  await pickChip(page.locator('.assign fieldset .pick--many'), me)
   await page.click('.assign button:has-text("저장")')
   await expect(page.locator('.shared-card').filter({ hasText: `shared-${tag}` })).toHaveCount(1)
 
@@ -124,6 +120,6 @@ test('소프트웨어 → 플랜 → 계정 할당 → 공용계정 → 일괄 �
   for (let i = 0; i < Math.min(2, count); i++) {
     await rows.nth(i).locator('td:first-child input[type=checkbox]').check()
   }
-  await page.getByRole('region', { name: '고른 항목 일괄 처리' }).getByRole('button', { name: /^선택한 \d+개 해제$/ }).click()
+  await page.getByRole('region', { name: '선택한 항목 일괄 처리' }).getByRole('button', { name: /^선택한 \d+개 해제$/ }).click()
   await expect(page.locator('.field-done')).toContainText('해제')
 })

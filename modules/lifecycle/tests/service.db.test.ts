@@ -16,7 +16,7 @@ import { ciaSourceText } from '../rules'
 import { OLD_ADMIN, asCtx, asSuper, asUser } from '@/tests/ctx'
 
 /** 폐기 확인(R-35) — 자산번호 · 시리얼을 다시 적고 사유를 붙여 폐기한다 */
-async function disposeAsset(ctx: Parameters<typeof runAction>[0], id: string, reason = '시험 폐기') {
+async function disposeAsset(ctx: Parameters<typeof runAction>[0], id: string, reason = '테스트 폐기') {
   const a = await prisma.asset.findUniqueOrThrow({ where: { id }, select: { assetNo: true, serial: true } })
   return runAction(ctx, { id, action: 'DISPOSE', confirmAssetNo: a.assetNo, confirmSerial: a.serial, reason })
 }
@@ -77,7 +77,7 @@ describe('등록', () => {
       .rejects.toThrow(Invalid)
     // 조사는 분류 이름이 아니라 고정된 말 "분류" 에(13-171 ④ · 리뷰 R-82 나)
     await expect(registerAsset(admin, { name: '노바북', classId: parent.id, ...blank }))
-      .rejects.toThrow('분류(노트북)는 하위 분류가 있어 자산에 붙일 수 없습니다. 말단 분류를 고르십시오.')
+      .rejects.toThrow('분류(노트북)는 하위 분류가 있어 자산에 붙일 수 없습니다. 최하위 분류를 선택하십시오.')
   })
 
   it('등록하면 REGISTER 이력이 남는다', async () => {

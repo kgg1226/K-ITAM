@@ -5,8 +5,8 @@ import { uniqueTag, watchErrors } from './helpers'
 /**
  * 리뷰 R-135(03-decisions 13-230 과 같은 원칙) — 조직 관리 오른쪽 안내를 수정 권한에 따라 나눈다.
  * `directory` 수정 권한이 없으면 "조직을 선택하면 상세가 표시됩니다.", 있으면 지금 그대로.
- * 일반 사용자(권한 그룹 없음)는 조직도를 보지만 고칠 수 없다. 공용 시험 DB 에는 조직이 늘 있어 오른쪽 안내가 그려진다.
- * 일반 사용자 로그인 출처 주소는 192.0.2.250 ~ 254(다른 시험과 겹치지 않음). 이름 · 주소는 지어낸 값이다.
+ * 일반 사용자(권한 그룹 없음)는 조직도를 보지만 고칠 수 없다. 공용 테스트 DB 에는 조직이 늘 있어 오른쪽 안내가 그려진다.
+ * 일반 사용자 로그인 출처 주소는 192.0.2.250 ~ 254(다른 테스트와 겹치지 않음). 이름 · 주소는 지어낸 값이다.
  */
 const BASE = 'http://localhost:3000'
 const PAGE = '/ko/settings/org'
@@ -42,27 +42,26 @@ async function plainUser(browser: Browser, page: Page, tag: string) {
   return { ctx, user }
 }
 
-const VIEW = '조직을 선택하면 상세가 표시됩니다.'
-const MANAGE = '조직도에서 조직을 고르면 여기서 구성원을 보고 이름 · 상위 조직을 고칩니다.'
 
-test('수정 권한이 있으면 오른쪽 안내는 그대로(R-135)', async ({ page }) => {
+test('수정 권한이 있어도 고르기 전 오른쪽은 비어 있다(R-135 → R-213)', async ({ page }) => {
   const errors = watchErrors(page)
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto(PAGE)
   await expect(page.getByRole('link', { name: '조직 추가' })).toBeVisible()
-  await expect(page.locator('.split-pane__side .split-pane__empty')).toHaveText(MANAGE)
+  // R-213(13-247) — 조작 안내는 화면 글이 아니다. 조직을 고르기 전 오른쪽에는 글이 없다
+  await expect(page.locator('.split-pane__side')).toHaveText('')
   await shot(page, 'r135-org-manager-light-1280')
   expect(errors).toEqual([])
 })
 
-test('수정 권한이 없으면 보기 안내만(R-135)', async ({ browser, page }) => {
+test('수정 권한이 없어도 고르기 전 오른쪽은 비어 있고 고친다는 말이 없다(R-135 → R-213)', async ({ browser, page }) => {
   const { ctx, user } = await plainUser(browser, page, uniqueTag(6))
   try {
     await user.setViewportSize({ width: 1280, height: 900 })
     await user.goto(PAGE)
     await expect(user.getByRole('link', { name: '조직 추가' })).toHaveCount(0)
-    await expect(user.locator('.split-pane__side .split-pane__empty')).toHaveText(VIEW)
-    await expect(user.locator('main')).not.toContainText('고칩니다')
+    await expect(user.locator('.split-pane__side')).toHaveText('')
+    await expect(user.locator('main')).not.toContainText('수정합니다')
     await shot(user, 'r135-org-view-light-1280')
   } finally {
     await ctx.close()

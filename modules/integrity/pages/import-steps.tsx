@@ -6,5 +6,5 @@ import { ko } from '../locales/ko'
  * 켜진다. 모양은 core 의 `StepList` — 임직원 가져오기(directory)도 같은 것을 쓴다.
  */
 export function ImportSteps({ current }: { current: 1 | 2 | 3 | 4 }) {
-  return <StepList labels={ko.importSteps} current={current} label="진행 단계" />
+  return <StepList labels={ko.importSteps} current={current} label={ko.importStepsLabel} />
 }

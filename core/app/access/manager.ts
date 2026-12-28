@@ -41,7 +41,7 @@ export function managerReasonOf(raw: string | null | undefined, fallback?: strin
  */
 export async function assertManagerCandidate(db: Db, personId: string): Promise<void> {
   if (!(await linkedUsersByPerson(db, [personId])).has(personId)) {
-    throw new Conflict('로그인 계정이 이어지지 않았거나 재직 중이 아닌 사람은 관리 책임자로 지정할 수 없습니다.')
+    throw new Conflict('로그인 계정이 연결되지 않았거나 재직 중이 아닌 사람은 관리 책임자로 지정할 수 없습니다.')
   }
 }
 
@@ -124,7 +124,7 @@ export type ManagerTarget = { id: string; label: string; href: string }
  * 알림 본문의 수행자 — 로그인 계정 이름. 이어진 임직원(`ctx.personId`)이 같은 이름이면 "이름 (조직 · 직책)"(03-flows 17 "본문의 사람
  * 이름", 리뷰 R-57). 보낸 사람(수행자)의 눈으로 센다 — 화면과 같은 판정. 이어진 임직원이 없는 계정은 이름만. 보낸 글은 고치지 않는다.
  */
-async function actorText(ctx: Ctx): Promise<string> {
+export async function actorText(ctx: Ctx): Promise<string> {
   const [names, subs] = await Promise.all([listAccountNames([ctx.userId]), sameNameSubs(ctx, [ctx.personId])])
   const name = names.get(ctx.userId)
   if (!name) return '알 수 없음'
@@ -176,7 +176,7 @@ export async function reportManagerAutoCancel(target: ManagerTarget): Promise<vo
     kind: 'MANAGER_ACTION',
     href: target.href,
     title: `이관 대기 자동 취소 — ${target.label} · 받는 사람 퇴사`,
-    body: `${target.label} 의 관리 책임 이관을 기다리던 받는 사람이 퇴사해 대기를 거두었습니다. 지금 관리 책임자는 그대로입니다. ` +
+    body: `${target.label} 의 관리 책임 이관을 기다리던 받는 사람이 퇴사해 대기를 취소했습니다. 지금 관리 책임자는 그대로입니다. ` +
       `다시 지정하려면 객체 화면의 "관리 책임자 · 변경" 을 쓰십시오.\n시각: ${showDate(kstStamp(new Date()))}`,
     targetId: target.id,
   })

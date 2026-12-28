@@ -46,6 +46,7 @@ export async function 동사명사(ctx: Ctx, input: Input): Promise<Dto> {
 | `move` | 분류를 다른 상위 아래로 옮김(`CLASS_MOVE`, 03-flows 20) — 상위와 하위 전체의 단계를 바꾼다. 이름 · 코드 수정(`update`)과 나눈다. 옮기기 전 미리보기는 `get`(`getClassMoveImpact`) |
 | `dispose` | 퇴사자 파기(`PERSON_DISPOSE`) — 보유기간이 지난 사람의 이름 · 이메일을 되돌릴 수 없게 가린다(2026-11-19, 03-flows 18). 지우는 것이 아니라 `delete` 가 아니다 |
 | `handle` · `reject` · `cancel` | 할당·해제 요청 처리(할당 · 해제는 `ACCOUNT_ASSIGN` · `ACCOUNT_RELEASE`) · 거절(`ACCOUNT_REQUEST_REJECT`) · 요청한 사람의 취소(`ACCOUNT_REQUEST_CANCEL`). 관리 책임 이관의 거절 · 최고 관리자의 지정 취소도 `reject` · `cancel` 이고, 이관 확인은 `confirm` 이다(`permission_change` `MANAGER` — 2026-11-24 단계 U-5, 03-flows 21) |
+| `link` | 클라우드 목록 대조의 연결 후보를 기존 자산에 잇기 — 자산 속성 `resource_id` 를 채움(03-flows 31 "연결" · 리뷰 R-265). 후보에서 빼기는 `dismiss` |
 
 새 동사가 필요하면 이 표에 먼저 적는다.
 
@@ -143,6 +144,16 @@ export const onJobRoleCreate: CreateHook = async (tx, ctx, id, extra) => {
 | `cost_accrual` | 월 환산 파생값이다. 원인인 계약·결제 변경이 이미 `change_log` 에 남으므로, 파생값마다 또 남기면 계약 한 번 수정에 이력 수십 건이 생긴다 | 단계 4 |
 | `plan_seat_month` | 플랜의 달별 좌석 · 단가 파생값이다(02-data-model, 03-decisions 13-121). 원인인 플랜 · 계정 변경(`PLAN_*` · `ACCOUNT_*`)이 이미 `change_log` 에 남고, 변화 없는 달을 옮겨 만드는 작업(`plan-seat-month`)은 바뀐 것이 없다 — `cost_accrual` 과 같다 | 2026-12-01 리뷰 R-38 |
 | `cpi_rate` | 수집 작업(`cpi-collect`)이 바깥에서 받은 소비자물가를 달마다 한 줄 넣는 표다(02-data-model, 03-decisions 13-189). 사람이 누르지 않고, 이미 있는 달은 바꾸지 않으며, 줄마다 받은 시각(`collectedAt`)과 출처(`source`)를 들고 있다 — 표 자체가 수집 기록이다. 환율 고시(`fx_rate`)와 같은 성격 | 2026-12-08 리뷰 R-101 |
+| `training_sync_run` | 보안 교육 · 서약 자동 수집(`training-sync`)의 실행 기록이다(02-data-model, 03-decisions 13-290). 사람이 누르지 않고, 행이 곧 "언제 무엇을 몇 건 받았다 · 실패 까닭" 이라는 기록이다 — `cpi_rate` 와 같은 성격. 실제로 넣은 교육 · 서약 줄은 `TRAINING_SYNC` · `PLEDGE_SYNC` 로 `change_log` 에 남긴다 | 2026-12-23 리뷰 R-244 |
+| `training_sync_unknown` | 같은 작업의 마지막 성공 실행에서 원장에 없던 이메일 목록이다. 실행마다 다시 쓰는 파생값이라 `cost_accrual` 과 같다 | 2026-12-23 리뷰 R-244 |
+| `seat_sync_run` | 업무 도구 시트 자동 반영(`seat-sync`)의 실행 기록이다(02-data-model, 03-decisions 13-349 · 리뷰 R-293). 사람이 누르지 않고, 행이 곧 "언제 무엇을 몇 건 반영했다" 는 기록이다. 반영된 할당 · 해제는 한 건씩 `change_log`(수행자 "자동 수집")에 남는다 | 2026-12-23 |
+| `seat_sync_unmatched` | 같은 작업이 실행마다 다시 쓰는 확인 필요 공급자 배정 목록이다. 파생값이라 `training_sync_unknown` 과 같다. 사람이 연결하면 그 연결(`ACCOUNT_ASSIGN` 등)이 이력에 남는다 | 2026-12-23 |
+| `people_sync_run` | 임직원 자동 반영(`people-sync`)의 실행 기록이다(02-data-model, 03-decisions 13-357 · 리뷰 R-300). `seat_sync_run` 과 같다 — 등록된 사람은 한 명씩 `change_log` `PERSON_CREATE`(수행자 "자동 수집")에 남는다 | 2026-12-25 |
+| `people_sync_seen` | 같은 작업이 실행마다 다시 쓰는 "공급자에서 보인 주소" 기억이다. 파생값이라 `seat_sync_unmatched` 와 같다 | 2026-12-25 |
+| `unlisted_app_run` | 원장에 없는 업무 도구 찾기(`unlisted-apps`)의 실행 기록이다(02-data-model, 03-decisions 13-359 · 리뷰 R-301). `seat_sync_run` 과 같다 | 2026-12-26 |
+| `unlisted_app` | 같은 작업이 실행마다 이름 · 사용자 수 · 마지막으로 보인 시각을 새로 쓰고, 정규화 이름이 완전히 같은 소프트웨어에 자동으로 잇는다(03-flows 47 "원장 대조" — 사람의 판정이 아니다). 사람이 한 판정([소프트웨어로 등록] · [대상 아님] · [복원])은 한 건씩 `change_log` 에 남는다 | 2026-12-26 |
+| `people_sync_check` | 같은 작업이 실행마다 다시 쓰는 확인 필요 줄이다. 파생값 — 사람이 처리하면(퇴사 처리 · 대상 아님) 그 처리가 `change_log` 에 남는다 | 2026-12-25 |
+| `violation_case` | 수집 작업(`runViolationSync`)이 원장의 위반 상태를 따라 열고 닫는 판정 기록이다(03-flows 46 "수집") — 원장 변경이 아니라 `periodic_check_target` 과 같다. 사람이 하는 조치 기록(`recordViolationAction`)은 `VIOLATION_ACTION` 으로 이력에 남긴다 | 2026-12-25 |
 | `audit_item` | 행 하나가 곧 "그 회차에 누가 언제 이 자산을 확인했다" 는 기록이다(`checkedBy`·`checkedAt`). 자산 쪽 이력은 `asset_event` 의 `AUDIT_CHECK`·`AUDIT_MISS`·`AUDIT_ESCALATE` 가 남긴다. 회차를 열고 닫는 일은 `change_log` 에 남긴다 | 단계 7 — 위 원칙("그 표 자체가 이력")을 그대로 적용 |
 
 **예외는 여기 적힌 것뿐이다.** `tests/arch/service.test.ts` 의 `LOG_EXEMPT_TABLES` 가 이 목록과 같아야 하고, 더는 위반하지 않는 항목이 남아 있으면 가드가 빨개진다.

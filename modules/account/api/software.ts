@@ -19,6 +19,8 @@ const CreateInput = z.object({
     unitPriceMonths: z.number().int().min(1).max(120).nullable().optional(),
     currency: zPriceCurrency.nullable(),
   }).optional(),
+  // 원장에 없는 앱의 "새로 등록"(03-flows 47 · 리뷰 R-301) — 같은 트랜잭션에서 잇는다
+  unlistedApp: z.object({ provider: z.literal('MICROSOFT'), appKey: z.string().min(1).max(64) }).optional(),
 })
 
 // 질의도 검증한다. 걸러내지 않으면 엉뚱한 값이 Prisma 까지 내려가 500 이 된다.

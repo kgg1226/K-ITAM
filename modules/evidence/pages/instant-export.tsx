@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
+import { PI_EXPORT_REASONS, PI_MEMO_MAX, piReasonProblem } from '@/core/domain/pi-access'
 import { maskLogin, maskName } from '@/core/domain/mask'
 import { countText } from '@/core/domain/money-view'
 import { Switch } from '@/core/ui/switch'
@@ -76,6 +77,10 @@ export function InstantExport({ targets, fromPick, period, changesPreset, logins
   // 자산 목록의 거르기 — 고른 자산이 있으면 그것이 먼저다(03-flows 15 "대상 선택")
   const assetsFilter = assetsDropped || pick !== null ? null : assetsPreset
   const [mask, setMask] = useState(true)
+  // 가림 끈 내보내기의 사유(03-flows 36, 13-289 · 리뷰 R-243) — 끌 때만 칸이 열리고, 고르기 전에는 생성 버튼이 눌리지 않는다
+  const [reason, setReason] = useState('')
+  const [memo, setMemo] = useState('')
+  const reasonBlocked = !mask && piReasonProblem({ reason, memo }) !== null
   const [phase, setPhase] = useState<Phase>('compose')
   const [error, setError] = useState('')
   const [result, setResult] = useState<Result | null>(null)
@@ -140,11 +145,13 @@ export function InstantExport({ targets, fromPick, period, changesPreset, logins
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         targets: chosen,
-        assetIds: chosen.includes('assets') ? pick : null,
-        assetQuery: chosen.includes('assets') && assetsFilter ? assetsFilter.query : null,
+        // 고른 자산 · 조건은 자산 목록과 위험 평가 자료(같은 자산 원장) 둘에 걸린다(13-327 · 리뷰 392)
+        assetIds: chosen.includes('assets') || chosen.includes('risk') ? pick : null,
+        assetQuery: (chosen.includes('assets') || chosen.includes('risk')) && assetsFilter ? assetsFilter.query : null,
         period: { from, to },
         changes: chosen.includes('changes') && preset?.text ? { entity: preset.entity, entityId: preset.entityId } : null,
         mask,
+        ...(mask ? {} : { reason, memo: memo.trim() || null }),
       }),
     }).catch(() => null)
     if (!res || !res.ok) {
@@ -210,7 +217,7 @@ export function InstantExport({ targets, fromPick, period, changesPreset, logins
                           ? <button type="button" className="btn btn--sm" onClick={dropPreset}>{ko.changesPresetReset}</button>
                           : (
                             // " · " 로 이은 보조 글은 마디마다 줄을 바꾸지 않는다 — 좁으면 구분자 뒤에서만 줄이 바뀐다(R-71, 디자인 합의)
-                            <span className="exports__target-note">
+                            <span className="exports__target-note" title={t.title}>
                               {t.note.split(' · ').map((part, i) => (
                                 <span key={i} className="exports__target-part">{i > 0 ? ` · ${part}` : part}</span>
                               ))}
@@ -273,8 +280,33 @@ export function InstantExport({ targets, fromPick, period, changesPreset, logins
               </div>
             </div>
 
+            {/* 내보내기 사유 — 가림을 끌 때만 그 바로 아래(13-289 ②). 기타면 메모 필수. 안내 문장 없음(design-system v3.9) */}
+            {!mask && (
+              <div className="exports__reason">
+                <label className="exports__field" htmlFor={`${ids}-reason`}>
+                  <span className="exports__field-label">{common.piAccess.reasonLabel}</span>
+                  <select
+                    id={`${ids}-reason`} name="reason" required value={reason} disabled={phase === 'busy'}
+                    onChange={(e) => setReason(e.target.value)}
+                  >
+                    <option value="" disabled>{common.piAccess.reasonPick}</option>
+                    {PI_EXPORT_REASONS.map((r) => <option key={r} value={r}>{common.piAccess.reason[r]}</option>)}
+                  </select>
+                </label>
+                {reason === 'OTHER' && (
+                  <label className="exports__field" htmlFor={`${ids}-memo`}>
+                    <span className="exports__field-label">{common.piAccess.memoLabel}</span>
+                    <textarea
+                      id={`${ids}-memo`} name="memo" rows={2} maxLength={PI_MEMO_MAX} required value={memo} disabled={phase === 'busy'}
+                      onChange={(e) => setMemo(e.target.value)}
+                    />
+                  </label>
+                )}
+              </div>
+            )}
+
             {error && <p className="field-error" id={`${ids}-err`} role="alert">{error}</p>}
-            <button type="submit" className="btn btn--primary exports__go" disabled={phase === 'busy'}>
+            <button type="submit" className="btn btn--primary exports__go" disabled={phase === 'busy' || reasonBlocked}>
               {phase === 'busy' ? ko.generating : ko.generate}
             </button>
           </form>

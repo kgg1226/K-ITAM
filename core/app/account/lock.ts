@@ -9,6 +9,7 @@ import { roleCtx, type Ctx } from '@/core/domain/auth/ctx'
 import { isSuperadmin } from '@/core/domain/auth/policy'
 import { Conflict } from '@/core/domain/errors'
 import { writeChangeLog } from '@/core/app/record/change-log'
+import { endAllForLockTx } from '@/core/app/access/multi-device'
 
 type Tx = Prisma.TransactionClient
 
@@ -83,12 +84,13 @@ export async function lockLoginOfPerson(
     create: { userId: login.id, personId: person.id, reason: 'PERSON_LEFT', lockedBy: ctx.userId },
     update: {},
   })
-  const ended = await tx.session.deleteMany({ where: { userId: login.id } })
+  // 세션을 모두 끝내고 등록 기기를 모두 해제한다(13-348 ⑥) — 끝낸 세션마다 로그인 이력 `ENDED` 줄
+  const ended = await endAllForLockTx(tx, ctx, login.id)
   // 대상 글은 그 사람 이름(13-159 ④). 이메일은 적지 않는다
   await writeChangeLog(tx, ctx, {
     entity: 'user', entityId: login.id, type: 'LOGIN_LOCK',
     label: `로그인 막음 — 퇴사 처리(${await loginWordOf(tx, login.id)})`,
-    action: 'UPDATE', before: null, after: { reason: 'PERSON_LEFT', sessionsEnded: ended.count },
+    action: 'UPDATE', before: null, after: { reason: 'PERSON_LEFT', sessionsEnded: ended.sessionsEnded, devicesRevoked: ended.devicesRevoked },
   })
   return { lockedUserId: login.id }
 }
@@ -109,7 +111,7 @@ export async function unlockLoginOfPerson(
   // 대상 글은 그 사람 이름(13-159 ④). 이메일은 적지 않는다
   await writeChangeLog(tx, ctx, {
     entity: 'user', entityId: login.id, type: 'LOGIN_UNLOCK',
-    label: `로그인 막음 풀림 — 퇴사 되돌리기(${await loginWordOf(tx, login.id)})`,
+    label: `로그인 막음 풀림 — 퇴사 취소(${await loginWordOf(tx, login.id)})`,
     action: 'UPDATE', before: { reason: 'PERSON_LEFT' }, after: null,
   })
   return { unlockedUserId: login.id }
@@ -127,7 +129,7 @@ export async function maskLoginOfEmail(tx: Tx, ctx: Ctx, email: string): Promise
   // 파기 — 가릴 것이 이름이라 id 앞 여덟 자리로 둔다(13-159 ④ 의 예외)
   await writeChangeLog(tx, ctx, {
     entity: 'user', entityId: login.id, type: 'LOGIN_MASK',
-    label: `계정 가림 — 파기(계정 ${login.id.slice(0, 8)})`,
+    label: `계정 마스킹 — 파기(계정 ${login.id.slice(0, 8)})`,
     action: 'UPDATE', before: null, after: { masked: true },
   })
   return { maskedUserId: login.id }

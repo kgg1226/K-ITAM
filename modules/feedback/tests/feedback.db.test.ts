@@ -1,5 +1,5 @@
-// 의견 보내기 · 의견함(03-flows 24, 03-decisions 13-71 · 13-75 · 13-111 ~ 13-115, 리뷰 R-46). DB 를 쓰는 시험이다.
-// 시험은 층 검사의 예외라 다른 모듈의 service 와 표를 직접 써서 밑자료를 만든다. 이름 · 이메일 · 번호는 모두 지어낸 것이다.
+// 의견 보내기 · 의견함(03-flows 24, 03-decisions 13-71 · 13-75 · 13-111 ~ 13-115, 리뷰 R-46). DB 를 쓰는 테스트다.
+// 테스트는 층 검사의 예외라 다른 모듈의 service 와 표를 직접 써서 밑자료를 만든다. 이름 · 이메일 · 번호는 모두 지어낸 것이다.
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { prisma } from '@/core/infra/db'
 import { cleanDb } from '@/tests/db/clean'
@@ -38,7 +38,7 @@ const send = (ctx: Ctx, over: Partial<Parameters<typeof createFeedback>[1]> = {}
 const inboxOf = (userId: string) =>
   prisma.notificationInbox.findMany({ where: { userId }, select: { notification: { select: { kind: true, title: true, body: true, href: true } } } })
 
-/** GitHub 공개 API 는 이 시험에서 부르지 않는다 — 가짜 답(기본: 빈 검색). 부른 주소를 남긴다(13-131 · 리뷰 R-55) */
+/** GitHub 공개 API 는 이 테스트에서 부르지 않는다 — 가짜 답(기본: 빈 검색). 부른 주소를 남긴다(13-131 · 리뷰 R-55) */
 let github: { url: string }[] = []
 function fakeGithub(answer: (url: string) => Response = () => Response.json({ items: [] })) {
   github = []
@@ -88,7 +88,7 @@ describe('보내기 — 로그인한 누구나(03-flows 24)', () => {
   it('보안 의견은 FEEDBACK_SECURITY — 최고 관리자 전원', async () => {
     const { no } = await send(asUser(`${tag}-w`), { kind: 'SECURITY', title: '다른 조직 이메일이 보입니다' })
     expect((await inboxOf(`${tag}-su`)).map((r) => [r.notification.kind, r.notification.title, r.notification.body])).toEqual([[
-      'FEEDBACK_SECURITY', `보안 의견 #${no} — 보안`, `보안 의견(#${no})이 들어왔습니다. 공개 이슈로 올리지 않습니다 — 의견함에서 확인하십시오.`,
+      'FEEDBACK_SECURITY', `보안 의견 #${no} — 보안`, `보안 의견(#${no})이 들어왔습니다. 공개 이슈로 등록하지 않습니다 — 의견함에서 확인하십시오.`,
     ]])
   })
 
@@ -191,7 +191,7 @@ describe('Git 작업 — 서버가 거른다(13-111)', () => {
       '## 발생 화면\n/dashboard',
       '## 현상\n[자산번호](시리얼 [시리얼])이 안 켜집니다. 연락은 [이메일] 으로.',
       '## 기대 결과\n[이름] 님께 전달해 주십시오.',
-      `— K-ITAM 판 v${APP_VERSION}`,
+      `— K-ITAM 버전 v${APP_VERSION}`,
     ].join('\n\n'))
     expect(JSON.stringify(p)).not.toContain(`인사 담당 ${tag}`)
     expect(JSON.stringify(p)).not.toContain(`#${f.no}`)
@@ -360,7 +360,7 @@ describe('보관 — 닫힌 의견 3년(03-decisions 13-116)', () => {
     const fresh = new Date('2023-12-01T00:00:00Z')
     const mk = async (status: 'RECEIVED' | 'REVIEWING' | 'GIT_REGISTERED' | 'DONE' | 'REJECTED', updatedAt: Date) => {
       const { id } = await send(asUser(`${tag}-w`))
-      // 시험은 층 검사의 예외 — 상태와 바뀐 때를 직접 맞춘다(반려는 사유가 있어야 한다 — CHECK)
+      // 테스트는 층 검사의 예외 — 상태와 바뀐 때를 직접 맞춘다(반려는 사유가 있어야 한다 — CHECK)
       await prisma.$executeRaw`UPDATE feedback SET status = ${status}::"FeedbackStatus", reject_reason = ${status === 'REJECTED' ? '사유' : null}, updated_at = ${updatedAt} WHERE id = ${id}::uuid`
       return id
     }

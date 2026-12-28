@@ -1,50 +1,76 @@
 import { Prisma } from '@prisma/client'
+import { cloudBackupOfAsset } from '@/core/app/cloud/backup'
+import { cloudLinkFits, dismissCloudLink } from '@/core/app/cloud/link'
+import { ATTACHMENT_REJECTED, attachmentKind } from '@/core/domain/attachment-kind'
 import { prisma } from '@/core/infra/db'
 import { reposIn, unitOfWork } from '@/core/infra/prisma/asset-repo'
 import { SYSTEM_CTX, type Ctx } from '@/core/domain/auth/ctx'
 import {
   canAcceptManager, canAssignManager, canDeleteAttachment, canDisposeAsset, canReadAsset, canReadAttachment, canRegisterAsset,
-  canSeeField, canSeeFullAssetHistory, canWriteAsset, canWriteAttachment,
+  canSeeField, canSeeFullAssetHistory, canWriteAsset, canWriteAttachment, canManageClassification, canReadClassification, canReadIpGuard,
 } from '@/core/domain/auth/policy'
 import { Conflict, DuplicateAsset, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import {
-  acceptReturn as ruleAcceptReturn, assign as ruleAssign, completeWipe as ruleCompleteWipe,
+  acceptReturn as ruleAcceptReturn, assign as ruleAssign, assignShared as ruleAssignShared, completeWipe as ruleCompleteWipe,
   dispose as ruleDispose, extendLoan as ruleExtendLoan, loanExtendCount, repairIn as ruleRepairIn, repairOut as ruleRepairOut,
   carryExtendCount, carryIn as ruleCarryIn, carryOut as ruleCarryOut, extendCarry as ruleExtendCarry,
-  STOCK_CIA,
+  SHARED_HOLDER, STOCK_CIA,
 } from '@/core/domain/asset/rules'
 import type { AssetLoan, CarryOutReason } from '@/core/domain/asset/types'
-import { dayIndex, dayOf, dayOfJson, dayToDate, kstDayOf, kstDayRange, kstDayStart, kstStamp, kstToday, shiftDayYears } from '@/core/domain/day'
+import { dayIndex, dayOf, dayOfJson, dayToDate, kstDayOf, kstDayRange, kstDayStart, kstStamp, kstToday, shiftDayYears, shiftDays } from '@/core/domain/day'
 import { showDate } from '@/core/ui/date'
 import { EXAMPLE_ASSET_NO_PREFIX, isExampleAssetNo } from '@/core/domain/asset-no-format'
-import { runCreateHooks, type SearchHit } from '@/core/slots'
+import { runCreateHooks, type CheckItem, type CheckPerson, type SearchHit } from '@/core/slots'
 import { fileStore } from '@/core/infra/file-store'
 import { errFields, log } from '@/core/infra/log'
-import { writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
+import { purgeLogBefore, writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
 import { notify, resolveNotices } from '@/core/app/notify'
 import {
-  REASON_RECEIVER_LEFT, assertManagerCandidate, listManagerCandidateIds, managerReasonOf, recordManagerChange, reportManagerAction,
+  REASON_RECEIVER_LEFT, assertManagerCandidate, managerReasonOf, recordManagerChange, reportManagerAction,
   reportManagerAutoCancel, reportManagerReject,
 } from '@/core/app/access/manager'
 import {
   assertLeafClass, getClassCode, getClassPath, listAttrEmptyAssetIds, listClassLives, listRemovableClassIds, listLeafClasses, listLeafClassPaths, listLeafIdsUnder, listResolvedAttrDefs,
-  validateAttrs,
+  listClassIdsNamedIn, listClassIdsWithAttrIn, listSecuritySystemClassIdsIn, validateAttrs,
 } from '@/modules/classification/reads'
 import {
-  actorLabelerFor, getAssignTarget, getInheritedJobName, listAssignablePeople, listOrgOptions, listOrgSubtreeIds, listPersonJobs, listPersonNames, sameNameSubs,
+  actorLabelerFor, getAssignTarget, getInheritedJobName, listOrgOptions, listPeopleByIds, listOrgSubtreeIds, listPersonJobs, listPersonNames, sameNameSubs, listKeyRolePersonIdsTx, listPersonBriefsTx,
+  listPeopleToPick,
 } from '@/modules/directory/reads'
+import type { PersonPickListDto } from '@/modules/directory/reads'
 import type {
-  AssetDetailDto, AssetLifeDto, AssetPageDto, AssetRowDto, ClassAssetsDto, DisposedPageDto, AttachmentDto, DashboardDto, HardwareCountDto, IncidentStatus, LeaveAssetDto, ManagerCandidateDto, OpStatus, PersonAssetDto,
+  InstallLocationCounts, InstallLocationListDto, AssetDetailDto, AssetEventDto, PublicMarkDto, PublicTagDto, RecoveryDto, RecoveryTestDto, AssetLifeDto, AssetPageDto, AssetRowDto, ClassAssetsDto, DisposedPageDto, AttachmentDto, DashboardDto, HardwareCountDto, IncidentStatus, LeaveAssetDto, OpStatus, PersonAssetDto,
 } from './dto'
 import {
-  actionsFor, assetFilterOf, assetQueryOf, assetSentenceRows, classBars, daysUntil, warrantyTimeline, type WarrantyTimeline, disposeMismatch, leaveAssetsOf, loanProblem, carryProblem, carryInProblem, carryTag, topGroups, yearWindow, type AssetQuery,
+  actionsFor, assetFilterOf, queryPersonIds, assetQueryOf, assetSentenceRows, classBars, daysUntil, warrantyTimeline, type WarrantyTimeline, disposeMismatch, leaveAssetsOf, loanProblem, carryProblem, carryInProblem, carryTag, topGroups, yearWindow, type AssetQuery,
   type AssetQueryChoices, type AssetQueryFilter, type LifeChange, type LifeState,
+  RECOVERY_STALE_DAYS, drCounts, isCoreAsset, latestTest, recoveryGoalText, recoveryMinutesOf, recoveryOver, recoveryPlanProblem, recoveryStale, recoveryBackupOver,
+  recoveryTestProblem, recoveryTookText, LOCATION_NONE, type MarkFilter, type RecoveryFilter, type RecoveryPoint, type RecoveryTime,
+  EQUIP_KIND_KEY, INSPECT_CYCLE_KEY, LAST_INSPECTED_KEY, isInspectDue, inspectOverdueDays,
+  SITE_WORK_MAX_ASSETS, siteWorkCounts, siteWorkProblem, vendorSuggestions, type SiteWorkCounts, type SiteWorkInput, type SiteWorkKind,
+  WIFI_ENCRYPTION_KEY, weakAttrKeys, weakTitleOf, wirelessCountsOf,
 } from './rules'
-import { pageRange, sizeParam } from '@/core/domain/page-range'
+import { LIST_PAGE_SIZE, LIST_PAGE_SIZES, pageRange, sizeParam } from '@/core/domain/page-range'
 import type { FilterOp, SentenceRow } from '@/core/domain/multi-filter'
 import { MANAGER_INCLUDE, fields, holderOf, managerOf, pickName } from './visibility'
 import { ko } from './locales/ko'
 import { actorPersonIds } from '@/core/app/account/names'
+import { ENDPOINT_FAIL_WHERE, endpointConfigured, endpointHiddenAttrKeys, endpointStatusOf, isNoncompliant } from '@/core/app/endpoint/read'
+import { CLOUD_MISSING_WHERE, cloudConfigured, cloudMissingOf, cloudRegisterItems } from '@/core/app/cloud/read'
+import { autoKeysOf, domainCheckOf, domainFailWhere, domainKeysOf } from '@/core/app/domain-check/read'
+import { saveDomainAutoIn } from '@/core/app/domain-check/auto'
+import { DOMAIN_AUTO_FIELD, DOMAIN_EVENT } from '@/core/domain/domain-check'
+import { common, domainCheckText, publicText } from '@/core/locales/ko'
+import { isFeatureOn } from '@/core/domain/features'
+import { periodDeadline, periodStartDay } from '@/core/domain/periodic-check'
+import { internetControlBasis, isInternetControlActive } from '@/core/app/settings/internet-control'
+import { listUnmaskedExporterPersonIds } from '@/core/app/access/exporters'
+import { latestIssueAssetIds } from '@/core/app/record/check-items'
+import { RESOURCE_ID_KEY } from '@/core/app/cloud'
+import {
+  decideCandidateIn, pendingCandidatesOf, publicAssetIds, publicFilterShown, publicMarksIn, publicServerCountsIn, PUBLIC_EXPOSURE_EVENT, type PublicMark,
+} from '@/core/app/asset/public'
+import { CLOUD_PROVIDER_LABEL, cloudProviderOf } from '@/core/domain/cloud/parse'
 
 function requireRead(ctx: Ctx) {
   if (!canReadAsset(ctx)) throw new NotFound()
@@ -137,6 +163,20 @@ export type AssetFilter = {
   mediaClassIds?: string[]
   /** 반출 중(반입 지연 포함)인 자산만 — 정기 점검 "반출입 이력 점검" 줄 끝 링크(03-flows 29 · 26, 13-256 · 리뷰 R-194) */
   carry?: boolean
+  /** 보안 미준수만(13-278 ④) — 오늘 할 일 "보안 미준수 n대" 에서 온다. 필터 줄 조작은 없다 */
+  security?: boolean
+  /** 목록에 없음만(13-280 ④) — 결과 화면 · 오늘 할 일에서 온다. 필터 줄 조작은 없다 */
+  cloudMissing?: boolean
+  /** 도메인 · 인증서 자동 확인 사흘 이상 실패만(03-flows 33 · R-237) — 오늘 할 일에서 온다. 필터 줄 조작은 없다 */
+  domainFail?: boolean
+  /** 복구 계획(03-flows 40 · R-256) — 핵심 자산 안에서. 화면 칸이 없으면 `assetFilterOf` 가 버린다 */
+  recovery?: RecoveryFilter
+  /** 표시(03-flows 42 · R-271) — 외부 공개 · 공개 후보. 화면 칸이 없으면 `assetFilterOf` 가 버린다 */
+  mark?: MarkFilter
+  /** 설치 위치(03-flows 26 · R-268) — 목록의 id 또는 `none`. 화면 칸이 없으면 `assetFilterOf` 가 버린다 */
+  location?: string
+  /** `location` 을 푼 위치 이름 — service 가 채운다(`visibleFilter`) */
+  locationName?: string
 }
 
 /** 자산 목록의 필터 버튼 값(03-decisions 13-2) — 운영 상태 다섯과 분실 */
@@ -146,9 +186,9 @@ export type AssetButton = OpStatus | 'LOST'
 export type AssetStatusCounts = Record<'total' | OpStatus | 'LOST', number>
 
 /** 자산 목록 한 쪽의 기본 건수(03-decisions 13-13) */
-export const ASSET_PAGE_SIZE = 50
-/** 고를 수 있는 한 쪽 건수(03-decisions 13-13). 목록에 없는 값은 기본 건수로 둔다 — `size=100000` 으로 한 번에 전부 읽지 않게 */
-export const ASSET_PAGE_SIZES = [10, 25, 50, 100, 250, 500] as const
+export const ASSET_PAGE_SIZE = LIST_PAGE_SIZE
+/** 고를 수 있는 한 쪽 건수(03-decisions 13-13). 목록에 없는 값은 기본 건수로 둔다 — `size=100000` 으로 한 번에 전부 읽지 않게. 값은 목록 화면 공통 */
+export const ASSET_PAGE_SIZES = LIST_PAGE_SIZES
 
 /** 이번 달 1일부터 말일까지. 한국 달력 기준이다. */
 function monthRange(): { start: Date; end: Date } {
@@ -176,13 +216,35 @@ async function visibleFilter(ctx: Ctx, f: AssetFilter): Promise<{ f: AssetFilter
   const holder = canSeeField(ctx, fields.holder)
   const empty = f.attrEmpty !== undefined ? await attrEmptyOf(ctx, f.attrEmpty) : null
   const media = f.media ? { mediaClassIds: await listRemovableClassIds(ctx) } : {}
+  // 표시(03-flows 42) — 판정 · 후보 자산 id. "값이 빈 자산" 과 함께면 둘 다인 자산만
+  // 약한 설정은 속성 값으로 거르므로 기능이 꺼졌거나 속성이 숨김이면 받지 않는다(R-272 — 숨긴 값을 필터로 알아내는 길)
+  // 인터넷 통제는 사용자(대상자)로 거르므로 사용자가 숨김이면 받지 않는다(R-274)
+  const mark = (f.mark === 'weak' && !(wirelessOn(ctx) && canSeeField(ctx, fields.attrs))) || (f.mark === 'internet' && !canSeeField(ctx, fields.holder))
+    ? undefined : f.mark
+  const marked = mark ? await markedIds(ctx, mark) : null
+  const ids = empty ? ('ids' in empty ? empty.ids : []) : null
+  // 설치 위치(03-flows 26 · R-268) — 위치 미지정은 자산 id 로, 목록의 위치는 이름으로 거른다(값은 위치 이름)
+  const placeName = f.location && f.location !== LOCATION_NONE
+    ? (await prisma.installLocation.findUnique({ where: { id: f.location }, select: { name: true } }))?.name ?? null
+    : undefined
+  // 고른 사이에 지워진 위치는 0건
+  const unplaced = f.location === LOCATION_NONE ? await unassignedLocationAssetIds() : placeName === null ? [] : null
+  const place = placeName ? { locationName: placeName } : {}
+  const both = [marked, ids, unplaced].reduce<string[] | null>((acc, xs) => (xs === null ? acc : acc === null ? xs : acc.filter((id) => xs.includes(id))), null)
   return {
     f: holder
-      ? { ...(await orgSubtrees(ctx, f)), ...media }
-      : { ...f, ...media, holderId: undefined, orgId: undefined, holderIds: undefined, orgIds: undefined },
+      ? { ...(await orgSubtrees(ctx, f)), ...media, ...place }
+      : { ...f, ...media, ...place, holderId: undefined, orgId: undefined, holderIds: undefined, orgIds: undefined },
     serial: canSeeField(ctx, fields.serial),
-    ...(empty ? { ids: 'ids' in empty ? empty.ids : [] } : {}),
+    ...(both ? { ids: both } : {}),
   }
+}
+
+/** 표시 값 → 자산 id(03-flows 42 · R-271) — 외부 공개(클라우드 판정 + 확인) · 대기 후보 */
+async function markedIds(ctx: Ctx, mark: MarkFilter): Promise<string[]> {
+  if (mark === 'weak') return weakAssetIds()
+  if (mark === 'internet') return internetAssetIds(ctx)
+  return mark === 'public' ? publicAssetIds() : [...(await pendingCandidatesOf()).keys()]
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -243,10 +305,27 @@ function multiWhere(f: AssetFilter): Prisma.AssetWhereInput[] {
   const buttons = (f.statuses ?? []).map(buttonWhere)
   if (buttons.length > 0) out.push(f.statusOp === 'and' ? { AND: buttons } : { OR: buttons })
   if (f.classIds?.length) out.push({ classId: { in: f.classIds } })
-  if (f.holderIds?.length) out.push({ holderId: { in: f.holderIds } })
+  if (f.holderIds?.length) {
+    // 값 "공용"(03-flows 6 · R-273)은 사람 id 와 OR — 사용 조직이 있는 자산
+    const people = f.holderIds.filter((id) => id !== SHARED_HOLDER)
+    out.push({ OR: [
+      ...(people.length > 0 ? [{ holderId: { in: people } }] : []),
+      ...(f.holderIds.includes(SHARED_HOLDER) ? [{ sharedOrgId: { not: null } }] : []),
+    ] })
+  }
   if (f.orgIds?.length) out.push({ holder: { orgId: { in: f.orgIds } } })
   if (f.mediaClassIds) out.push({ classId: { in: f.mediaClassIds } })
   if (f.carry) out.push({ carryInDueAt: { not: null } })
+  // 보안 미준수(13-278 ④) — 오늘 할 일 "보안 미준수 n대" 와 같은 조건. 연동 안 한 설치처는 거르지 않는다
+  if (f.security && endpointConfigured()) out.push(ENDPOINT_FAIL_WHERE)
+  // 목록에 없음(13-280 ④) — 오늘 할 일 "클라우드 목록 확인" 과 같은 조건. 연동 안 한 설치처는 거르지 않는다
+  if (f.cloudMissing && cloudConfigured()) out.push(CLOUD_MISSING_WHERE)
+  // 자동 확인 실패(03-flows 33) — 오늘 할 일 "자동 확인 실패 n건" 과 같은 조건
+  if (f.domainFail) out.push(domainFailWhere())
+  // 복구 계획(03-flows 40 · R-256) — 핵심 자산 안에서
+  if (f.recovery) out.push(recoveryWhere(f.recovery, kstToday()))
+  // 설치 위치(03-flows 26 · R-268) — 값은 위치 이름
+  if (f.locationName !== undefined) out.push({ attrs: { path: [INSTALL_LOCATION_KEY], equals: f.locationName } })
   return out
 }
 
@@ -296,7 +375,7 @@ async function classPaths(ctx: Ctx, ids: (string | null)[]): Promise<Map<string,
   return out
 }
 
-const ROW_INCLUDE = { holder: { select: { name: true } }, ...MANAGER_INCLUDE } as const
+const ROW_INCLUDE = { holder: { select: { name: true } }, sharedOrg: { select: { name: true } }, ...MANAGER_INCLUDE, endpoint: { select: { encrypted: true, compliant: true } }, cloudMissing: { select: { since: true } } } as const
 type RowSource = Prisma.AssetGetPayload<{ include: typeof ROW_INCLUDE }>
 
 /** 목록 한 줄 — 목록 api 와 자산 목록 화면(쪽 구분)이 같은 모양을 쓴다. */
@@ -304,6 +383,18 @@ async function toRows(ctx: Ctx, rows: RowSource[]): Promise<AssetRowDto[]> {
   // 같은 이름일 때만 "조직 · 직책"(03-decisions 13-135 · 리뷰 R-54) — 이름이 보이는 사용자 · 관리 책임자만 넘긴다(가린 이름에는 없다)
   const shown = rows.flatMap((r) => [('holderName' in holderOf(ctx, r) ? r.holderId : null), r.managerId])
   const [paths, subs] = await Promise.all([classPaths(ctx, rows.map((r) => r.classId)), sameNameSubs(ctx, shown)])
+  const secured = endpointConfigured()
+  const clouded = cloudConfigured()
+  // 외부 공개 태그 · 후보 줄(03-flows 42 · R-271) — 기능이 켜졌을 때만, 이 쪽의 자산만
+  const [marks, pending] = publicOn(ctx)
+    ? await Promise.all([publicMarksIn(), pendingCandidatesOf(rows.map((r) => r.id))])
+    : [new Map<string, PublicMark>(), new Map<string, string[]>()]
+  // 약한 설정 태그(03-flows 26 · R-272) — 기능이 켜졌고 상세 정보가 보일 때, 무선 AP 분류의 자산만
+  const apClasses = wirelessOn(ctx) && canSeeField(ctx, fields.attrs) ? new Set(await wirelessClassIds()) : new Set<string>()
+  // 인터넷 통제 태그(03-flows 26 · R-274) — 기능이 켜졌고 그 행의 사용자가 보일 때만(태그가 대상자임을 드러낸다)
+  const internet = await internetMarksOf(ctx)
+  // 작업 기록 대상(03-flows 45 · R-276) — 일괄 작업 줄 "작업 기록" 활성 판정. 기능이 꺼졌으면 비어 있다
+  const siteIds = await siteWorkIdsOf(ctx, rows)
   return rows.map((r) => {
     const warrantyUntil = dayOf(r.warrantyUntil)
     const holder = holderOf(ctx, r)
@@ -314,6 +405,8 @@ async function toRows(ctx: Ctx, rows: RowSource[]): Promise<AssetRowDto[]> {
       // 이름과 id 를 한 판정으로 — 가린 줄은 둘 다 없다(rulebook 04-ui "연결 이동")
       ...holder,
       ...('holderName' in holder && r.holderId && subs.has(r.holderId) ? { holderSub: subs.get(r.holderId)! } : {}),
+      // 공용(03-flows 6 "공용 배정" · R-273) — 사용자 이름과 같은 판정
+      ...('holderName' in holder ? { sharedOrgName: r.sharedOrg?.name ?? null } : {}),
       // 관리 책임자 열(03-decisions 13-98 · 리뷰 R-53) — 상세 머리와 같은 판정
       ...managerOf(r),
       ...(r.managerId && subs.has(r.managerId) ? { managerSub: subs.get(r.managerId)! } : {}),
@@ -322,10 +415,19 @@ async function toRows(ctx: Ctx, rows: RowSource[]): Promise<AssetRowDto[]> {
       auditUnchecked: r.auditUnchecked,
       // 반출 태그(03-flows 29 "표시", 리뷰 R-194) — "반출 중" · 반입 예정일이 지나면 "반입 지연"
       carry: carryTag(dayOf(r.carryInDueAt), kstToday()),
+      // 보안 미준수 태그(13-278 ④) — 연동하지 않았으면 남은 기록이 있어도 그리지 않는다
+      securityFail: secured && r.endpoint !== null && isNoncompliant(r.endpoint),
+      // 목록에 없음 태그(13-280 ④) — 폐기한 자산은 태그를 그리지 않는다(기존 폐기 흐름이 끝난 것)
+      cloudMissing: clouded && r.cloudMissing !== null && r.opStatus !== 'DISPOSED',
+      publicTag: r.opStatus === 'DISPOSED' ? null : tagOf(marks.get(r.id)),
+      publicCandidates: r.opStatus === 'DISPOSED' ? [] : pending.get(r.id) ?? [],
+      weakTitle: r.opStatus !== 'DISPOSED' && r.classId && apClasses.has(r.classId) ? weakTitleOf(attrsOf(r.attrs)) : null,
+      internetTag: 'holderName' in holder ? internet.get(r.id) ?? null : null,
       warrantyUntil,
       warrantyDays: daysUntil(warrantyUntil),
       // 동작 api(`runAction`)가 받는 사람과 같은 판정 — `asset` 수정 또는 그 자산의 관리 책임자(07-permissions)
       canAct: canWriteAsset(ctx, { managerId: r.managerId }),
+      ...(siteIds.has(r.id) ? { siteWork: true as const } : {}),
     }
   })
 }
@@ -367,15 +469,27 @@ export async function listAssetPage(
 // 자산 목록 화면과 내보내기 화면의 "자산 목록 — 거른 조건" 이 **같은 함수**로 주소를 읽고, 같은 `visibleFilter` · `where` 로 거른다.
 
 /** 고를 수 있는 값을 자산 목록 화면과 같은 권한으로 읽는다 — 사용자가 이 사람에게 숨김이면 사용자 · 조직은 고를 수 없다(05-questions U4-5) */
-export async function listAssetQueryChoices(ctx: Ctx) {
+export async function listAssetQueryChoices(ctx: Ctx, q: AssetQuery = {}) {
   requireRead(ctx)
   const seeHolder = canSeeField(ctx, fields.holder)
+  const ids = queryPersonIds(q)
   const [classes, people, orgs] = await Promise.all([
     listLeafClasses(ctx),
-    seeHolder ? listAssignablePeople(ctx) : Promise.resolve([]),
+    // 주소가 가리키는 사람만 — 고를 수 있는 사람(퇴사 제외) 범위는 예전 전원 목록과 같다(13-362 · 리뷰 R-280)
+    seeHolder && ids.length > 0 ? listPeopleByIds(ctx, ids).then((ps) => ps.filter((p) => p.status !== 'LEFT')) : Promise.resolve([]),
     seeHolder ? listOrgOptions(ctx) : Promise.resolve([]),
   ])
-  const out = { classes, people, orgs, canRegister: canRegisterAsset(ctx) }
+  // "복구 계획" 칸(03-flows 40) — 기능이 켜졌고 핵심 자산이 1대 이상일 때만
+  const recovery = recoveryOn(ctx) && (await countCoreAssets()) > 0
+  // "표시" 칸(03-flows 42) — 기능이 켜졌고 클라우드 연동 또는 후보 · 확인 줄이 있을 때만
+  const mark = publicOn(ctx) && (await publicFilterShown())
+  // "표시" 칸의 "약한 설정"(03-flows 26 · R-272) — 기능이 켜졌고 상세 정보(속성)가 보이며 무선 AP 분류가 하나라도 있을 때만
+  const weak = wirelessOn(ctx) && canSeeField(ctx, fields.attrs) && (await countWirelessClasses()) > 0
+  // "표시" 칸의 "인터넷 통제"(03-flows 26 · R-274) — 기능이 켜졌고 기준이 하나라도 켜졌으며 사용자가 보일 때만
+  const internet = seeHolder && (await internetFilterShown(ctx))
+  // "설치 위치" 칸(03-flows 26 · R-268) — 목록이 하나라도 있을 때만
+  const locations = await listInstallLocationChoices(ctx)
+  const out = { classes, people, orgs, canRegister: canRegisterAsset(ctx), recovery, mark, weak, internet, locations, shared: seeHolder }
   return out satisfies AssetQueryChoices
 }
 
@@ -384,7 +498,7 @@ export async function listAssetQueryChoices(ctx: Ctx) {
  * 거른 것이 없으면 `rows` 에 라벨이 하나도 없다. 내보내기 화면의 "자산 목록 — 거른 조건(…) n대" 와 내보낼 때 다시 거르기가 쓴다.
  */
 async function resolveAssetQuery(ctx: Ctx, q: AssetQuery, statusSubject: string) {
-  const choices = await listAssetQueryChoices(ctx)
+  const choices = await listAssetQueryChoices(ctx, q)
   const f = assetFilterOf(q, choices)
   const empty = f.filter.attrEmpty !== undefined ? await getAttrEmptyFilter(ctx, f.filter.attrEmpty) : null
   const rows = assetSentenceRows(f, choices, empty && 'label' in empty ? empty.label : null, statusSubject)
@@ -568,6 +682,34 @@ export async function listAssetHits(ctx: Ctx, q: string, limit: number): Promise
   })
 }
 
+/**
+ * 훈련 신고의 자산 후보(03-flows 8 "훈련 신고의 자리와 규칙" · 리뷰 R-289) — 이 사람이 볼 수 있는 **폐기 전** 자산을 자산번호 · 이름 · 모델 ·
+ * (보이면) 사용자 이름으로 찾는다. 검색어가 없으면 대상이 `limit` 이하일 때만 전부 준다(13-362 ⑤ 와 같은 규칙). 둘째 줄은 대분류 · 사용자
+ */
+export async function listDrillAssetChoices(ctx: Ctx, q: string, limit: number): Promise<{ id: string; assetNo: string; name: string; sub: string | null }[]> {
+  requireRead(ctx)
+  const v = q.trim()
+  const ci = { contains: v, mode: 'insensitive' as const }
+  const where: Prisma.AssetWhereInput = {
+    opStatus: { not: 'DISPOSED' },
+    ...(v ? {
+      OR: [
+        { assetNo: ci }, { name: ci }, { model: ci },
+        ...(canSeeField(ctx, fields.holder) ? [{ holder: { name: ci } }] : []),
+      ],
+    } : {}),
+  }
+  const rows = await prisma.asset.findMany({ where, include: { holder: { select: { name: true } } }, orderBy: { assetNo: 'asc' }, take: limit + 1 })
+  if (!v && rows.length > limit) return []
+  const picked = rows.slice(0, limit)
+  const paths = await classPaths(ctx, picked.map((r) => r.classId))
+  return picked.map((r) => {
+    const top = r.classId ? (paths.get(r.classId) ?? '').split(' > ')[0] : ''
+    const sub = [top, holderOf(ctx, r).holderName ?? ''].filter(Boolean).join(' · ')
+    return { id: r.id, assetNo: r.assetNo, name: r.name, sub: sub || null }
+  })
+}
+
 export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
   requireRead(ctx)
   // 07-permissions.md 의 dto 표: USER 는 최근 5건, ADMIN 이상은 전체.
@@ -576,6 +718,7 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
     where: { id },
     include: {
       holder: { select: { name: true } },
+      sharedOrg: { select: { name: true } },
       ...MANAGER_INCLUDE,
       events: { orderBy: { occurredAt: 'desc' }, take: historyTake },
     },
@@ -586,7 +729,9 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
   const write = canWriteAsset(ctx, own)
 
   const path = r.classId ? await classPaths(ctx, [r.classId]) : new Map<string, string>()
-  const attrDefs = r.classId ? await listResolvedAttrDefs(ctx, r.classId).catch(() => []) : []
+  // 연동하면 `disk_enc` 칸은 보안 상태 줄이 대신한다 — 화면에서 내리고 값은 남긴다(13-278 ④)
+  const hidden = endpointHiddenAttrKeys()
+  const attrDefs = (r.classId ? await listResolvedAttrDefs(ctx, r.classId).catch(() => []) : []).filter((d) => !hidden.includes(d.key))
   // 수행자는 기록에 ID 만 있다. 이름은 여기서 한 번에 붙인다 — 화면이 찾지 않는다(screens.md "수행자 표시").
   // 이메일이 이 사람에게 숨김이면 이름만 적는다 — 이메일을 가진 directory 가 고른다(07-permissions, 단계 U-4).
   const actor = await actorLabelerFor(ctx, r.events.map((e) => e.actorId))
@@ -630,7 +775,11 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
       }
     : null
   // 반출 이력 줄의 승인자 이름(screens "반출 · 수리 맡김 · 승인 이름 · 반입 예정 날짜") — 관리 책임자처럼 공개 범위 밖이다
-  const approverNames = await listPersonNames(ctx, r.events.filter((e) => e.type === 'CARRY_OUT').map((e) => carryOutOf(e.after).approverId).filter((v): v is string => Boolean(v)))
+  const approverNames = await listPersonNames(ctx, [
+    ...r.events.filter((e) => e.type === 'CARRY_OUT').map((e) => carryOutOf(e.after).approverId),
+    // 작업 기록 줄의 승인자 · 작업자 이름(03-flows 45 "표시")
+    ...r.events.filter((e) => e.type === 'SITE_WORK').flatMap((e) => [objOf(e.after).approverId, objOf(e.after).workerId]),
+  ].filter((v): v is string => typeof v === 'string' && v !== ''))
 
   return {
     id: r.id, version: r.version, assetNo: r.assetNo,
@@ -638,12 +787,38 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
     name: r.name,
     classId: r.classId, classPath: r.classId ? (path.get(r.classId) ?? '') : '',
     ...(canSeeField(ctx, fields.attrs, own) ? { attrs: (r.attrs ?? {}) as Record<string, unknown> } : {}),
+    // 옛 설치 위치 글(13-316 ③ 보완) — 값이 비어 위치 미지정일 때만 상세 칸 title 로
+    ...(canSeeField(ctx, fields.attrs, own) && r.installLocationLegacy && locationValueOf(r.attrs) === null
+      ? { installLocationLegacy: r.installLocationLegacy } : {}),
+    // 무선 AP 약한 설정(13-320 ① · R-272) — 기능이 켜졌고 속성이 보이며 무선 AP 분류의 폐기하지 않은 자산일 때만. 상세는 약한 값 자체를 주황 글자로
+    ...(await (async () => {
+      if (!canSeeField(ctx, fields.attrs, own) || !wirelessOn(ctx) || r.opStatus === 'DISPOSED' || !r.classId) return {}
+      if (!(await wirelessClassIds()).includes(r.classId)) return {}
+      const a = attrsOf(r.attrs)
+      const title = weakTitleOf(a)
+      return title ? { weakTitle: title, weakKeys: weakAttrKeys(a) } : {}
+    })()),
+    // 인터넷 통제 대상 단말(03-flows 26 · R-274) — 목록 행과 같은 판정(기능 · 사용자 보임)
+    ...(await (async () => {
+      if (!canSeeField(ctx, fields.holder, own) || r.opStatus === 'DISPOSED') return {}
+      const m = (await internetMarksOf(ctx)).get(r.id)
+      return m ? { internetTag: m } : {}
+    })()),
+    // 보호설비 점검 기한 지남(13-317 ②) — 기능이 켜졌고 속성이 보일 때만
+    ...(() => {
+      if (!canSeeField(ctx, fields.attrs, own) || !isFeatureOn(ctx.features, 'protective-equipment')) return {}
+      const n = inspectOverdueDays((r.attrs ?? {}) as Record<string, unknown>, kstToday())
+      return n === null ? {} : { inspectOverdueDays: n }
+    })(),
     attrDefs,
     opStatus: r.opStatus as OpStatus,
     incidentStatus: r.incidentStatus as IncidentStatus,
+    incidentKind: r.incidentStatus === 'NONE' ? null : (r.incidentKind ?? 'LOSS'),
     auditUnchecked: r.auditUnchecked,
     ...holder,
     ...('holderName' in holder && r.holderId && subs.has(r.holderId) ? { holderSub: subs.get(r.holderId)! } : {}),
+    // 공용(03-flows 6 "공용 배정" · R-273) — 사용자와 같은 판정
+    ...('holderName' in holder ? { sharedOrgName: r.sharedOrg?.name ?? null } : {}),
     cia: { c: r.ciaC as 1 | 2 | 3, i: r.ciaI as 1 | 2 | 3, a: r.ciaA as 1 | 2 | 3 },
     ciaSource: r.ciaSource as 'INHERITED' | 'MANUAL',
     ciaFrom,
@@ -666,7 +841,8 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
       const pid = e.actorId ? persons.get(e.actorId) : undefined
       return {
         id: e.id, type: e.type, at: e.occurredAt.toISOString(),
-        actor: actor(e.actorId), source: e.source,
+        // 자동 확인(03-flows 33)은 수행자가 없다 — "시스템" 대신 "자동 확인"
+        actor: e.type === DOMAIN_EVENT || e.type === PUBLIC_EXPOSURE_EVENT ? domainCheckText.actor : actor(e.actorId), source: e.source,
         ...(pid ? { actorPersonId: pid } : {}),
         ...(pid && subs.has(pid) ? { actorSub: subs.get(pid)! } : {}),
         ...eventMark(e.after),
@@ -674,11 +850,50 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
         ...(e.type === 'CARRY_EXTEND' ? { carryExtend: dueExtendOf(e.before, e.after, e.note, 'carryInDueAt') } : {}),
         ...(e.type === 'CARRY_OUT' ? { carryOut: carryOutLine(e.after, approverNames) } : {}),
         ...(e.type === 'CARRY_IN' ? { carryIn: { inAt: dayOfJson(objOf(e.after).carryInAt) } } : {}),
+        ...(e.type === 'SITE_WORK' ? { siteWork: siteWorkLine(e.after, approverNames) } : {}),
+        ...(e.type === 'ENDPOINT_SYNC' ? { endpointSync: endpointSyncOf(e.before, e.after) } : {}),
       }
     }),
     loan,
     removable,
     carry,
+    security: await endpointStatusOf(r.id),
+    cloudMissing: await cloudMissingOf(r.id),
+    domainCheck: await domainCheckOf(r.id, r.classId),
+    // 핵심 자산 복구 계획(03-flows 40 · R-256) — 기능이 켜졌고 핵심 자산일 때만
+    recovery: recoveryOn(ctx) && isCoreAsset(r) ? await recoveryOf({ id: r.id, manager: r.manager, attrs: r.attrs }, write, kstToday()) : null,
+    // 외부 공개 근거 줄(03-flows 42 · R-271) — 기능이 켜졌을 때만. 폐기 자산은 판정에서 빠진다
+    publicMark: publicOn(ctx) && r.opStatus !== 'DISPOSED' ? markDtoOf((await publicMarksIn()).get(r.id)) : null,
+    // 작업 기록(03-flows 45 · R-276) — ⋯ 항목. 고칠 수 있는 사람 · 서버 · 네트워크 자산 · 기능 켜짐
+    siteWork: write && (await isSiteWorkAsset(ctx, r)),
+  }
+}
+
+/** 작업 기록 이력 한 줄(03-flows 45 "표시") — 종류 · 작업자 구분 · 승인 이름. 업체 이름 · 작업자 이름 · 내용은 title */
+function siteWorkLine(after: unknown, names: Map<string, string>): NonNullable<AssetEventDto['siteWork']> {
+  const a = objOf(after)
+  const str = (v: unknown) => (typeof v === 'string' && v !== '' ? v : null)
+  const workerId = str(a.workerId)
+  const vendor = str(a.vendorName)
+  const approverId = str(a.approverId)
+  const who = workerId ? (names.get(workerId) ?? null) : vendor
+  return {
+    kind: str(a.kind) ?? 'OTHER',
+    worker: workerId ? 'PERSON' : 'VENDOR',
+    approver: approverId ? (names.get(approverId) ?? null) : null,
+    title: [who, str(a.content)].filter(Boolean).join(' · '),
+  }
+}
+
+/** 보안 상태 수집 이력 한 줄의 재료(03-flows 6 `ENDPOINT_SYNC`) — before/after 의 OS 두 칸과 `encrypted`. 바뀐 쪽만 */
+function endpointSyncOf(before: unknown, after: unknown): NonNullable<AssetEventDto['endpointSync']> {
+  const b = objOf(before)
+  const a = objOf(after)
+  const os = (o: Record<string, unknown>) => [o.osProduct, o.osRelease].filter((v) => typeof v === 'string' && v).join(' ') || '—'
+  const enc = (v: unknown) => (typeof v === 'boolean' ? v : null)
+  return {
+    os: os(b) !== os(a) ? { from: os(b), to: os(a) } : null,
+    enc: enc(b.encrypted) !== enc(a.encrypted) ? { from: enc(b.encrypted), to: enc(a.encrypted) } : null,
   }
 }
 
@@ -787,6 +1002,35 @@ export type AssetInput = {
    * **열어 보지 않고** core 의 갈고리(`runCreateHooks('asset', …)`)로 같은 트랜잭션에서 넘긴다
    */
   extra?: unknown
+  /** 도메인 · 인증서 자동 확인(03-flows 33 · R-237) — 대상 분류일 때만 본다. 빠지면 그대로(등록은 켜짐) */
+  domainAuto?: boolean
+}
+
+/**
+ * 자동 확인 대상 분류의 저장 준비(03-flows 33 "켜고 끄기") — 켜짐이면 자동으로 채우는 날짜 칸은 사람 값을 받지 않고 원장 값을 둔다.
+ * 화면을 거치지 않은 요청이 날짜를 바꿔 넣어도 같다. 대상 분류가 아니면 null
+ */
+async function domainSaveOf(
+  classId: string | null, assetId: string | null, wanted: boolean | undefined,
+): Promise<{ prevAuto: boolean | null; auto: boolean; keep: string[] } | null> {
+  const keys = await domainKeysOf(classId)
+  if (keys.length === 0) return null
+  // 기록이 없으면 켜짐(domainCheckOf 의 기본값)
+  const prev = assetId ? await domainCheckOf(assetId, classId) : null
+  const prevAuto = prev ? prev.auto : null
+  const auto = wanted ?? prevAuto ?? true
+  return { prevAuto, auto, keep: autoKeysOf({ keys, auto, rdap: prev?.rdap ?? null }) }
+}
+
+/** 켜짐이면 자동 칸을 원장 값(등록이면 빈 값)으로 */
+function keepAutoAttrs(attrs: Record<string, unknown>, from: Record<string, unknown>, keep: readonly string[]): Record<string, unknown> {
+  if (keep.length === 0) return attrs
+  const out = { ...attrs }
+  for (const k of keep) {
+    if (from[k] === undefined) delete out[k]
+    else out[k] = from[k]
+  }
+  return out
 }
 
 /** 등록 칸에서 지정했을 때 `permission_change` 에 남는 사유(03-flows 21 — 공용 계정 만들기와 같은 모양) */
@@ -806,6 +1050,7 @@ async function assertClassAndAttrs(
   await assertLeafClass(ctx, classId)
   const errors = await validateAttrs(ctx, classId, attrs)
   if (errors.length > 0) throw new Invalid(errors.join(' '))
+  await assertInstallLocation(attrs)
 }
 
 /** 등록. 자산번호는 양식에서 뽑아 붙인다. */
@@ -819,6 +1064,9 @@ export async function registerAsset(ctx: Ctx, input: AssetInput): Promise<{ id: 
   // 분류는 classification 의 창구로만 읽는다 — `prisma.classification` 을 직접 쓰면
   // 층 방향은 맞아도 모듈 경계가 뚫린다(절대 규칙 3, 07-pitfalls 45).
   const classCode = input.classId ? await getClassCode(ctx, input.classId) : null
+  const domain = await domainSaveOf(input.classId, null, input.domainAuto)
+  // 보호설비 마지막 점검일은 자동값 — 등록 칸의 값을 받지 않는다(03-flows 26 · 리뷰 R-269)
+  const attrs = keepAutoAttrs(domain ? keepAutoAttrs(input.attrs, {}, domain.keep) : input.attrs, {}, [LAST_INSPECTED_KEY])
 
   // 자산번호 발급·자산 생성·이력 기록 — 등록 칸에서 관리 책임자를 골랐으면 이관 대기 · permission_change 까지 — 이 한
   // 트랜잭션이다(절대 규칙 6). 받을 수 없는 사람이면 자산도 만들어지지 않는다(03-flows 21).
@@ -838,7 +1086,7 @@ export async function registerAsset(ctx: Ctx, input: AssetInput): Promise<{ id: 
       serial: input.serial,
       name,
       classId: input.classId,
-      attrs: input.attrs,
+      attrs,
       // 등록 직후는 사용자 없는 재고다. 배정에서 비로소 등급을 물려받는다.
       opStatus: 'IN_STOCK',
       incidentStatus: 'NONE',
@@ -857,9 +1105,10 @@ export async function registerAsset(ctx: Ctx, input: AssetInput): Promise<{ id: 
 
     await event.append({
       assetId: created.id, type: 'REGISTER',
-      before: null, after: created,
+      before: null, after: domain ? { ...created, [DOMAIN_AUTO_FIELD]: domain.auto } : created,
       actorId: ctx.userId, source: 'ui',
     })
+    if (domain) await saveDomainAutoIn(tx, created.id, domain.auto)
     // 위 층 모듈이 같은 트랜잭션에서 잇는다(등록 칸의 취득일 → 개별 취득일, 04-architecture `onCreate`). 하나라도 막히면 자산도 만들어지지 않는다
     await runCreateHooks('asset', tx, ctx, created.id, input.extra)
     if (!input.manager) return { id: created.id, transfer: null }
@@ -907,6 +1156,7 @@ export async function updateAsset(
   await assertClassAndAttrs(ctx, input.classId, input.attrs)
   // 새 번호를 받을 때만 새 분류의 코드를 읽는다. 분류는 classification 의 창구로(절대 규칙 3).
   const classCode = input.reissueAssetNo && input.classId ? await getClassCode(ctx, input.classId) : null
+  const domain = await domainSaveOf(input.classId, input.id, input.domainAuto)
 
   let transfer: { asset: ManagerRow; personId: string; reason: string } | null = null
   try {
@@ -914,7 +1164,7 @@ export async function updateAsset(
       const { asset, event, assetNo } = reposIn(tx)
       const before = await asset.findById(input.id)
       if (!before) throw new NotFound(input.id)
-      if (before.opStatus === 'DISPOSED') throw new Conflict('폐기된 자산은 고칠 수 없습니다.')
+      if (before.opStatus === 'DISPOSED') throw new Conflict('폐기된 자산은 수정할 수 없습니다.')
 
       if (input.serial && input.serial !== before.serial) {
         const dup = await asset.findBySerial(input.serial)
@@ -926,8 +1176,8 @@ export async function updateAsset(
       // ── 자산번호 ──
       const typedChange = typedNo !== undefined && typedNo !== before.assetNo
       if (input.reissueAssetNo) {
-        if (typedChange) throw new Invalid('자산번호를 직접 고쳤으면 새 번호를 함께 받을 수 없습니다. 둘 중 하나만 고르십시오.')
-        if (input.classId === before.classId) throw new Invalid('새 번호는 분류를 바꿀 때만 받을 수 있습니다.')
+        if (typedChange) throw new Invalid('자산번호를 직접 수정했으면 새 번호를 함께 받을 수 없습니다. 둘 중 하나만 선택하십시오.')
+        if (input.classId === before.classId) throw new Invalid('새 번호는 분류를 변경할 때만 받을 수 있습니다.')
       }
       let nextNo = before.assetNo
       if (typedChange) {
@@ -948,7 +1198,8 @@ export async function updateAsset(
         name,
       serial: input.serial,
       classId: input.classId,
-      attrs: input.attrs,
+      // 보호설비 마지막 점검일은 자동값 — 원장 값 그대로(03-flows 26 · 리뷰 R-269)
+      attrs: keepAutoAttrs(domain ? keepAutoAttrs(input.attrs, before.attrs, domain.keep) : input.attrs, before.attrs, [LAST_INSPECTED_KEY]),
       model: input.model,
       osProduct: input.osProduct,
       osRelease: input.osRelease,
@@ -961,13 +1212,18 @@ export async function updateAsset(
 
       // 이름을 가른다 — 03-flows 의 이벤트 목록. 번호가 바뀌었으면 그 이름 하나로 남긴다.
       const attrChanged = JSON.stringify(before.attrs) !== JSON.stringify(after.attrs)
+      // 자동 확인 켜고 끄기는 스냅숏 칸 `domainAuto` 로 남는다(03-flows 33) — 대상 분류일 때만
+      const autoMark = (v: boolean | null) => (domain && v !== null ? { [DOMAIN_AUTO_FIELD]: v } : {})
       await event.append({
         assetId: input.id,
         type: nextNo !== before.assetNo ? 'ASSET_NO_CHANGE' : attrChanged ? 'ATTR_CHANGE' : 'FIELD_CHANGE',
-        before,
-        after: { ...after, version: input.version + 1, ...markOf(byManager, PATH_EDIT) },
+        before: { ...before, ...autoMark(domain?.prevAuto ?? null) },
+        after: { ...after, version: input.version + 1, ...markOf(byManager, PATH_EDIT), ...autoMark(domain?.auto ?? null) },
         actorId: ctx.userId, source: 'ui',
       })
+      if (domain && domain.auto !== domain.prevAuto) {
+        await saveDomainAutoIn(tx, input.id, domain.auto)
+      }
       // 수정 칸에서 고른 사람 — 지금 관리 책임자나 대기 중인 사람과 다를 때만 지정한다(같으면 바꾸지 않음과 같다)
       if (pick) {
         const row = await managerRowIn(tx, input.id)
@@ -988,7 +1244,7 @@ export async function updateAsset(
   const sent = transfer as { asset: ManagerRow; personId: string; reason: string } | null
   if (sent) await notifyManagerTransfer(sent.asset, sent.personId, sent.reason)
   // 관리 책임자 자격으로 고쳤으면 최고 관리자에게 알린다 — 커밋 뒤(03-flows 21 "보고")
-  if (byManager) await reportManagerAction(ctx, { id: target.id, label: labelOf(target), href: `/assets/${target.id}` }, '자산 정보를 고쳤습니다', PATH_EDIT)
+  if (byManager) await reportManagerAction(ctx, { id: target.id, label: labelOf(target), href: `/assets/${target.id}` }, '자산 정보를 수정했습니다', PATH_EDIT)
 }
 
 /**
@@ -1003,8 +1259,8 @@ export async function updateAssetNoReplace(ctx: Ctx, input: { id: string; versio
     const { asset, event } = reposIn(tx)
     const before = await asset.findById(input.id)
     if (!before) throw new NotFound(input.id)
-    if (before.opStatus === 'DISPOSED') throw new Conflict('폐기된 자산은 고칠 수 없습니다.')
-    if (before.version !== input.version) throw new Conflict(ko.stale)
+    if (before.opStatus === 'DISPOSED') throw new Conflict('폐기된 자산은 수정할 수 없습니다.')
+    if (before.version !== input.version) throw new Conflict(common.stale)
     if (before.noReplace === input.noReplace) return false
     const after = { ...before, noReplace: input.noReplace }
     await asset.save(after)
@@ -1016,7 +1272,7 @@ export async function updateAssetNoReplace(ctx: Ctx, input: { id: string; versio
     return true
   })
   if (changed && byManager) {
-    await reportManagerAction(ctx, { id: target.id, label: labelOf(target), href: `/assets/${target.id}` }, '자산 정보를 고쳤습니다', PATH_DETAIL)
+    await reportManagerAction(ctx, { id: target.id, label: labelOf(target), href: `/assets/${target.id}` }, '자산 정보를 수정했습니다', PATH_DETAIL)
   }
 }
 
@@ -1035,6 +1291,8 @@ export async function runAction(
   input: {
     id: string; action: Action
     holderId?: string
+    /** 공용 배정(03-flows 6 "공용 배정", 13-321 · 리뷰 R-273) — 사람 대신 사용 조직. holderId 와 함께 오면 거절한다 */
+    sharedOrgId?: string
     repairTo?: 'IN_USE' | 'WIPE_REQUIRED'
     /** 폐기 확인(R-35) — 사람이 다시 적은 자산번호 · 시리얼과 사유. 폐기에만 쓴다 */
     confirmAssetNo?: string
@@ -1056,6 +1314,10 @@ export async function runAction(
 
   // 배정은 사용자의 상태와 직무 등급을 읽어야 한다. 트랜잭션 밖에서 먼저 읽는다.
   let grade: { cia: { c: 1 | 2 | 3; i: 1 | 2 | 3; a: 1 | 2 | 3 }; jobRoleId: string } | null = null
+  if (input.action === 'ASSIGN' && input.holderId && input.sharedOrgId) throw new Invalid(ko.sharedWithHolder)
+  // 공용 배정 — 사용 조직이 있는 조직이어야 한다(화면 목록이 골라도 api 를 직접 부르면 통과한다). 등급은 바꾸지 않는다
+  if (input.action === 'ASSIGN' && input.sharedOrgId
+    && !(await listOrgOptions(ctx)).some((o) => o.id === input.sharedOrgId)) throw new Invalid(ko.sharedOrgMissing)
   if (input.action === 'ASSIGN' && input.holderId) {
     const target = await getAssignTarget(ctx, input.holderId)
     // 화면 목록이 퇴사자를 걸러도 api 를 직접 부르면 통과한다. 여기서 막는다.
@@ -1075,7 +1337,13 @@ export async function runAction(
     let note: string | null = null
     switch (input.action) {
       case 'ASSIGN': {
-        if (!input.holderId) throw new Invalid('사용자를 골라야 합니다.')
+        if (input.sharedOrgId) {
+          // 보조저장매체는 대여라 공용으로 두지 않는다(03-flows 6 "공용 배정")
+          if (before.classId && removable.has(before.classId)) throw new Invalid(ko.sharedRemovable)
+          after = ruleAssignShared(before, input.sharedOrgId)
+          break
+        }
+        if (!input.holderId) throw new Invalid('사용자를 선택해야 합니다.')
         const loan = before.classId && removable.has(before.classId) ? await loanOf(ctx, input.loan ?? {}, kstToday(now)) : null
         after = ruleAssign(before, input.holderId, grade, loan)
         break
@@ -1256,6 +1524,215 @@ export async function extendAssetCarry(ctx: Ctx, input: { id: string; dueAt: str
   }
 }
 
+// ── 핵심 자산 복구 계획(03-flows 40, 03-decisions 13-302 · 리뷰 R-256) ──
+// 핵심 자산 = 가용성 3 · 폐기 아님(따로 지정하는 칸 없음). 기능 `recovery-plan`(보안과 심사)이 꺼지면 구획 · 칸 · api 가 모두 없다.
+
+/** 핵심 자산 — `isCoreAsset`(rules)과 같은 조건 */
+const CORE_WHERE: Prisma.AssetWhereInput = { ciaA: 3, opStatus: { not: 'DISPOSED' } }
+
+const recoveryOn = (ctx: Ctx) => isFeatureOn(ctx.features, 'recovery-plan')
+
+/** 자산 목록 "복구 계획" 선택 칸의 조건 — 모두 핵심 자산 안에서. 테스트 1년 지남 = 테스트가 있고 365일 안의 테스트가 없음 */
+function recoveryWhere(r: RecoveryFilter, today: string): Prisma.AssetWhereInput {
+  const fresh = dayToDate(shiftDays(today, -RECOVERY_STALE_DAYS))
+  if (r === 'none') return { AND: [CORE_WHERE, { recoveryPlan: { is: null } }] }
+  if (r === 'untested') return { AND: [CORE_WHERE, { recoveryTests: { none: {} } }] }
+  if (r === 'stale') return { AND: [CORE_WHERE, { recoveryTests: { some: {} } }, { recoveryTests: { none: { testedOn: { gte: fresh } } } }] }
+  return CORE_WHERE
+}
+
+/** 핵심 자산 수 — 정기 점검 "재해 복구 테스트" 의 대상(04-architecture `checkTargets`) · 목록 선택 칸을 그릴지 */
+export async function countCoreAssets(): Promise<number> {
+  return prisma.asset.count({ where: CORE_WHERE })
+}
+
+/** 재해 복구 테스트 완료 때 남길 건수(03-flows 26 · 04-architecture `checkCounts`) — **받은 tx 로만 읽는다** */
+export async function countRecoveryTx(tx: Prisma.TransactionClient, today: string = kstToday()) {
+  const rows = await tx.asset.findMany({
+    where: CORE_WHERE,
+    select: { recoveryPlan: { select: { rto: true } }, recoveryTests: { select: { testedOn: true, minutes: true } } },
+  })
+  return drCounts(rows.map((r) => ({
+    rto: (r.recoveryPlan?.rto ?? null) as RecoveryTime | null,
+    tests: r.recoveryTests.map((t) => ({ testedOn: dayOf(t.testedOn)!, minutes: t.minutes })),
+  })), today)
+}
+
+/** 상세 구획의 재료 — 핵심 자산이고 기능이 켜졌을 때만 부른다 */
+async function recoveryOf(
+  a: { id: string; manager: { name: string; status: string } | null; attrs: unknown }, can: boolean, today: string, now = new Date(),
+): Promise<RecoveryDto> {
+  const [plan, tests, files, backup] = await Promise.all([
+    prisma.recoveryPlan.findUnique({
+      where: { assetId: a.id },
+      include: { owner: { select: { name: true, status: true } }, attachment: { select: { id: true, at: true } } },
+    }),
+    prisma.recoveryTest.findMany({ where: { assetId: a.id }, orderBy: [{ testedOn: 'desc' }, { createdAt: 'desc' }] }),
+    can ? prisma.attachment.findMany({ where: { assetId: a.id }, select: { id: true, filename: true }, orderBy: { at: 'desc' } }) : Promise.resolve([]),
+    // 마지막 백업(리뷰 R-291) — 클라우드 연동 · 자원 ID · 백업 조회 권한이 있을 때만(core 의 읽기 창구)
+    cloudBackupOfAsset(a.attrs),
+  ])
+  const rto = (plan?.rto ?? null) as RecoveryTime | null
+  const rpo = (plan?.rpo ?? null) as RecoveryPoint | null
+  const rows: RecoveryTestDto[] = tests.map((t) => ({
+    testedOn: dayOf(t.testedOn)!, minutes: t.minutes, took: recoveryTookText(t.minutes),
+    over: rto !== null && recoveryOver(t.minutes, rto), note: t.note,
+  }))
+  const who = plan?.owner ?? a.manager
+  return {
+    version: plan?.version ?? null,
+    rto, rpo,
+    goal: rto ? recoveryGoalText(rto, rpo) : null,
+    alternative: plan?.alternative ?? null,
+    ownerId: plan?.ownerId ?? null,
+    owner: who ? { name: who.name, left: who.status === 'LEFT' } : null,
+    doc: plan?.attachment ? { id: plan.attachment.id, at: kstDayOf(plan.attachment.at) ?? '' } : null,
+    last: rows[0] ? { ...rows[0], stale: recoveryStale(rows[0].testedOn, today) } : null,
+    backup: backup ? { ...backup, over: backup.at !== null && recoveryBackupOver(rpo, backup.at, now) } : null,
+    tests: rows,
+    docChoices: files,
+    can,
+  }
+}
+
+/** 기능이 꺼졌으면 없는 것과 같다(03-flows 37) — api 404 */
+function requireRecovery(ctx: Ctx) {
+  if (!recoveryOn(ctx)) throw new NotFound()
+}
+
+/** 핵심 자산인가 — 트랜잭션 안에서 다시 본다(점수를 바꾸는 사이에 저장하지 않게) */
+async function requireCoreIn(tx: Prisma.TransactionClient, id: string) {
+  const a = await tx.asset.findUnique({ where: { id }, select: { ciaA: true, opStatus: true } })
+  if (!a) throw new NotFound(id)
+  if (!isCoreAsset(a)) throw new Invalid(ko.recovery.notCore)
+}
+
+export type RecoveryPlanUpdate = {
+  id: string; version: number | null
+  rto: string; rpo?: string | null; alternative?: string | null; ownerId?: string | null; attachmentId?: string | null
+}
+
+const planFields = (p: { rto: string; rpo: string | null; alternative: string | null; ownerId: string | null; attachmentId: string | null }) => ({
+  rto: p.rto, rpo: p.rpo, alternative: p.alternative, ownerId: p.ownerId, attachmentId: p.attachmentId,
+})
+
+/**
+ * 복구 계획 수정(03-flows 40) — 복구 목표 시간(필수) · 데이터 손실 허용 · 대체 수단 · 복구 담당(비우면 관리 책임자) · 절차 문서(이 자산의 첨부).
+ * `recovery_plan` 한 줄을 만들거나 고치고 같은 트랜잭션에 `asset_event` `RECOVERY_PLAN`(before · after = 계획 칸). 낡은 판이면 거절.
+ * 권한은 자산 수정(`asset` 수정 또는 그 자산의 관리 책임자) — 화면 · api 두 지점.
+ */
+export async function updateRecoveryPlan(ctx: Ctx, input: RecoveryPlanUpdate): Promise<void> {
+  requireRecovery(ctx)
+  const target = await requireWriteOf(ctx, input.id)
+  const byManager = asManager(ctx, target)
+  const bad = recoveryPlanProblem(input)
+  if (bad) throw new Invalid(bad.message)
+  const ownerId = input.ownerId || null
+  if (ownerId) {
+    const p = await getAssignTarget(ctx, ownerId).catch((e) => { if (e instanceof NotFound) return null; throw e })
+    if (!p || p.status === 'LEFT') throw new Invalid(ko.recovery.ownerBad)
+  }
+  const data = {
+    rto: input.rto as RecoveryTime, rpo: (input.rpo || null) as RecoveryPoint | null,
+    alternative: (input.alternative ?? '').trim() || null, ownerId, attachmentId: input.attachmentId || null, updatedBy: ctx.userId,
+  }
+  await prisma.$transaction(async (tx) => {
+    await requireCoreIn(tx, input.id)
+    if (data.attachmentId && !(await tx.attachment.findFirst({ where: { id: data.attachmentId, assetId: input.id }, select: { id: true } }))) {
+      throw new Invalid(ko.recovery.docBad)
+    }
+    const before = await tx.recoveryPlan.findUnique({ where: { assetId: input.id } })
+    if ((before?.version ?? null) !== input.version) throw new Conflict(common.stale)
+    if (before) {
+      const n = await tx.recoveryPlan.updateMany({ where: { assetId: input.id, version: before.version }, data: { ...data, version: { increment: 1 } } })
+      if (n.count !== 1) throw new Conflict(common.stale)
+    } else {
+      await tx.recoveryPlan.create({ data: { assetId: input.id, ...data } })
+    }
+    await reposIn(tx).event.append({
+      assetId: input.id, type: 'RECOVERY_PLAN',
+      before: before ? planFields(before) : null, after: { ...planFields(data), ...markOf(byManager, PATH_DETAIL) },
+      actorId: ctx.userId, source: 'ui', note: null,
+    })
+  })
+  if (byManager) {
+    await reportManagerAction(ctx, { id: target.id, label: labelOf(target), href: `/assets/${target.id}` }, ko.recovery.planReport, PATH_DETAIL)
+  }
+}
+
+/**
+ * 복구 테스트 기록(03-flows 40) — 테스트일(오늘 또는 앞) · 걸린 시간(시간 0~72 · 분 10분 단위) · 개선 사항(목표 밖이면 필수).
+ * 복구 계획이 있어야 한다. `recovery_test` 한 줄 + 같은 트랜잭션에 `RECOVERY_TEST`(after = 테스트일 · 걸린 분 · 개선 사항). 고치거나 지우지 않는다.
+ */
+export async function createRecoveryTest(
+  ctx: Ctx, input: { id: string; testedOn: string; hours: number; minutes: number; note?: string | null }, now: Date = new Date(),
+): Promise<void> {
+  requireRecovery(ctx)
+  const target = await requireWriteOf(ctx, input.id)
+  const byManager = asManager(ctx, target)
+  const note = (input.note ?? '').trim() || null
+  await prisma.$transaction(async (tx) => {
+    await requireCoreIn(tx, input.id)
+    const plan = await tx.recoveryPlan.findUnique({ where: { assetId: input.id }, select: { rto: true } })
+    if (!plan) throw new Invalid(ko.recovery.noPlan)
+    const bad = recoveryTestProblem({ ...input, note }, kstToday(now), plan.rto as RecoveryTime)
+    if (bad) throw new Invalid(bad.message)
+    const minutes = recoveryMinutesOf(input.hours, input.minutes)!
+    await tx.recoveryTest.create({ data: { assetId: input.id, testedOn: dayToDate(input.testedOn), minutes, note, createdBy: ctx.userId } })
+    await reposIn(tx).event.append({
+      assetId: input.id, type: 'RECOVERY_TEST', before: null,
+      after: { testedOn: input.testedOn, minutes, note, ...markOf(byManager, PATH_DETAIL) },
+      actorId: ctx.userId, source: 'ui', note,
+    })
+  })
+  if (byManager) {
+    await reportManagerAction(ctx, { id: target.id, label: labelOf(target), href: `/assets/${target.id}` }, ko.recovery.testReport, PATH_DETAIL)
+  }
+}
+
+/** 즉시 내보내기 "핵심 자산 복구 계획" 한 줄(03-flows 40) — 화면의 말로 이미 바꾼 값. 사람 이름은 내보내기 쪽이 가림을 건다 */
+export type RecoveryExportRow = {
+  assetNo: string; name: string; classId: string | null
+  rto: string; rpo: string; alternative: string; owner: string | null; doc: string
+  testedOn: string; took: string; result: string; tests: number
+}
+
+/** 핵심 자산 수 — 내보내기 화면 대상 줄 "n건". 기능이 꺼졌거나 자산을 볼 수 없으면 null(줄 없음) */
+export async function countRecoveryPlansNow(ctx: Ctx): Promise<number | null> {
+  if (!recoveryOn(ctx) || !canReadAsset(ctx)) return null
+  return countCoreAssets()
+}
+
+/**
+ * 핵심 자산 복구 계획 내보내기의 행 — 자산 목록 대상과 같은 판정(자산 조회)으로 핵심 자산 전부, 자산번호 순. `limit` 건까지(부르는 쪽이 넘침을 판정).
+ * 절대 규칙 7 — 이 함수가 권한을 다시 본다.
+ */
+export async function listRecoveryPlansNow(ctx: Ctx, limit: number): Promise<RecoveryExportRow[]> {
+  requireRead(ctx)
+  requireRecovery(ctx)
+  const rows = await prisma.asset.findMany({
+    where: CORE_WHERE, orderBy: { assetNo: 'asc' }, take: limit,
+    select: {
+      assetNo: true, name: true, classId: true, manager: { select: { name: true } },
+      recoveryPlan: { include: { owner: { select: { name: true } }, attachment: { select: { filename: true } } } },
+      recoveryTests: { select: { testedOn: true, minutes: true } },
+    },
+  })
+  return rows.map((r) => {
+    const p = r.recoveryPlan
+    const rto = (p?.rto ?? null) as RecoveryTime | null
+    const last = latestTest(r.recoveryTests.map((t) => ({ testedOn: dayOf(t.testedOn)!, minutes: t.minutes })))
+    return {
+      assetNo: r.assetNo, name: r.name, classId: r.classId,
+      rto: rto ? ko.recoveryTime[rto]! : '', rpo: p?.rpo ? ko.recoveryPoint[p.rpo]! : '',
+      alternative: p?.alternative ?? '', owner: (p?.owner ?? r.manager)?.name ?? null, doc: p?.attachment?.filename ?? '',
+      testedOn: last?.testedOn ?? '', took: last ? recoveryTookText(last.minutes) : '',
+      result: last && rto ? (recoveryOver(last.minutes, rto) ? ko.recovery.resultOver : ko.recovery.resultIn) : '',
+      tests: r.recoveryTests.length,
+    }
+  })
+}
+
 /** 관리 책임자 처리 내역 알림에 적는 말 — 관리 책임자가 하는 동작만(07-permissions "관리 책임자가 맡은 객체에 할 수 있는 것") */
 const ACTION_REPORT: Record<Action, string> = {
   ASSIGN: '자산을 할당했습니다', RETURN: '자산 회수를 접수했습니다', WIPE_DONE: '초기화 완료를 적었습니다',
@@ -1273,20 +1750,19 @@ function requireAssignManager(ctx: Ctx) {
 type ManagerRow = AssetBrief & { managerPendingId: string | null }
 const MANAGER_ROW = { ...ASSET_BRIEF, managerPendingId: true } as const
 
-/** 관리 책임자로 고를 수 있는 사람 — 로그인 계정이 이어진 재직 · 휴직자(05-questions U5-1 (다)). 이름 순. */
-export async function listAssetManagerCandidates(ctx: Ctx): Promise<ManagerCandidateDto[]> {
-  requireAssignManager(ctx)
-  const [ids, people] = await Promise.all([listManagerCandidateIds(), listAssignablePeople(ctx)])
-  return people
-    .filter((p) => ids.has(p.id))
-    .map((p) => ({ id: p.id, name: p.name, orgName: p.orgName, title: p.title }))
-    .sort((a, b) => a.name.localeCompare(b.name, 'ko'))
-}
-
 /**
  * 관리 책임자 지정 — **이관 대기 칸에 넣는다.** 받는 사람이 "이관 확인" 을 누르기 전까지 지금 관리 책임자가 그대로 맡는다.
  * `permission_change(MANAGER · 요청)` 를 같은 트랜잭션에 남기고, 커밋 뒤 받는 사람에게 `MANAGER_TRANSFER` 를 보낸다.
  */
+/**
+ * 그 자산의 배정 창 받는 사람 후보(13-364). 범위 · 검색은 임직원 후보와 같고(13-362), 서약 기록 유무는 그 자산을 배정할 수
+ * 있는 사람(`asset` 수정 또는 그 자산의 관리 책임자, 07-permissions 99행)에게만 싣는다. 배정할 수 없는 자산이면 404(절대 규칙 7).
+ */
+export async function listAssignPeopleToPick(ctx: Ctx, assetId: string, q: string | null): Promise<PersonPickListDto> {
+  await requireWriteOf(ctx, assetId)
+  return listPeopleToPick(ctx, 'assignable', q, { pledgeHint: true })
+}
+
 export async function assignAssetManager(ctx: Ctx, input: { assetId: string; personId: string; reason: string }): Promise<void> {
   requireAssignManager(ctx)
   const reason = managerReasonOf(input.reason)
@@ -1329,7 +1805,7 @@ async function notifyManagerTransfer(a: AssetBrief, personId: string, reason: st
     href: `/assets/${a.id}`,
     title: `관리 책임 이관 요청 — ${labelOf(a)}`,
     body: `최고 관리자가 회원님을 ${labelOf(a)} 의 관리 책임자로 지정했습니다. 사유: ${reason}\n` +
-      '자산 상세의 "관리 책임 이관 요청" 상자에서 확인하면 수정 · 할당 · 회수 · 초기화 완료와 첨부 올리기를 맡습니다.',
+      '자산 상세의 "관리 책임 이관 요청" 상자에서 확인하면 수정 · 할당 · 회수 · 초기화 완료와 첨부 업로드를 맡습니다.',
     targetId: a.id,
     toPersonIds: [personId],
   })
@@ -1503,12 +1979,15 @@ export async function countWipeRequired(ctx: Ctx, now = new Date()): Promise<{ t
 // 자산·계약 첨부 모두 여기다 — attachment 는 lifecycle 의 표다. 계약 화면(cost)은 ui.ts 조각을 쓴다.
 // 계약 표는 읽지 않는다. 계약이 있는지는 외래키가 본다.
 
+/** 형식 거절 말 — 사유를 나누지 않고 파일 이름만 줄 끝에(13-310 ②) */
+export const attachRejected = (filename: string) => `${ATTACHMENT_REJECTED} · ${filename}`
+
 /** 한 파일 10MB(03-flows 16). 본문 상한은 아래 `ATTACHMENT_BODY_MAX_BYTES`(nginx · next.config 와 같은 11MB)다(05-operations). */
 export const ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024
 
 /**
  * 첨부 요청 본문 상한 — 파일 10MB 에 양식 머리를 더한 11MB(03-decisions 13-176 ①). nginx 의 `client_max_body_size 11m`
- * (05-operations) · `next.config.ts` 의 `proxyClientMaxBodySize` 와 같은 값이다. 셋이 같은지는 첨부 api 의 시험이 본다.
+ * (05-operations) · `next.config.ts` 의 `proxyClientMaxBodySize` 와 같은 값이다. 셋이 같은지는 첨부 api 의 테스트가 본다.
  */
 export const ATTACHMENT_BODY_MAX_BYTES = 11 * 1024 * 1024
 
@@ -1552,9 +2031,11 @@ export async function createAttachment(
   const byManager = asset !== undefined && asManager(ctx, asset)
   if (input.bytes.byteLength === 0) throw new Invalid('빈 파일입니다.')
   if (input.bytes.byteLength > ATTACHMENT_MAX_BYTES) throw new Invalid('10MB 까지 받습니다.')
+  const filename = cleanName(input.filename)
+  // 업무 문서 형식만 — 확장자와 파일 앞부분이 함께 맞아야 한다(03-flows 16, 13-310). 사유는 나누지 않는다(우회 단서)
+  if (!attachmentKind(filename, input.bytes)) throw new Invalid(attachRejected(filename))
   const id = crypto.randomUUID()
   const fileKey = `attachments/${id}`
-  const filename = cleanName(input.filename)
   await fileStore().put(fileKey, input.bytes, 'application/octet-stream')
   let out: { id: string }
   try {
@@ -1665,7 +2146,8 @@ const EVENT_RETAIN_YEARS = 3
 export async function runAssetEventCleanup(now = new Date()): Promise<{ deleted: number; before: string }> {
   const before = shiftDayYears(kstToday(now), -EVENT_RETAIN_YEARS)
   const deleted = await prisma.$transaction(async (tx) => {
-    const r = await tx.assetEvent.deleteMany({ where: { occurredAt: { lt: kstDayStart(before) } } })
+    // 앱 역할은 기록 표를 지울 수 없다 — 소유 역할의 정리 함수로만(13-268, 리뷰 R-218)
+    const r = { count: await purgeLogBefore(tx, 'asset_event', kstDayStart(before)) }
     if (r.count === 0) return 0
     await writeSystemChangeLog(tx, {
       entity: 'asset_event', entityId: before, type: 'ASSET_EVENT_PURGE',
@@ -1760,4 +2242,714 @@ export async function listPersonAssets(ctx: Ctx, personId: string): Promise<Pers
     const at = assignedAt.get(a.id)
     return { id: a.id, assetNo: a.assetNo, name: a.name, assignedOn: at ? kstToday(at) : null }
   })
+}
+
+/** 일괄 등록이 고를 수 있는 분류 — 속성 `resource_id`(자원 ID)가 있는 말단 분류(03-flows 23 · 31). 보통 "클라우드" 하나 */
+export async function listCloudClasses(ctx: Ctx): Promise<{ id: string; label: string }[]> {
+  if (!canRegisterAsset(ctx)) return []
+  const out: { id: string; label: string }[] = []
+  for (const c of await listLeafClasses(ctx)) {
+    const defs = await listResolvedAttrDefs(ctx, c.id)
+    if (!defs.some((d) => d.key === RESOURCE_ID_KEY)) continue
+    const path = await getClassPath(ctx, c.id)
+    out.push({ id: c.id, label: path.names.join(' > ') })
+  }
+  return out
+}
+
+/** 한 번에 등록하는 자원 수의 상한 — 한 트랜잭션이 너무 길어지지 않게 */
+export const CLOUD_REGISTER_MAX = 200
+
+/**
+ * 클라우드 목록 대조 결과의 "일괄 등록"(03-flows 31 · 13-280 ①) — 고른 자원을 그 분류의 자산으로 등록한다. 자원 ID · 제공자 · 계정 ·
+ * 리전 · 자원 종류를 그 분류에 있는 속성에만 채운다. 이름은 `Name` 태그, 없으면 자원 ID. 재고로 등록(`registerAsset` 과 같은 규칙) —
+ * 이미 원장에 있는 자원은 건너뛴다. 등록 · 이력 · 위 층 연결이 한 트랜잭션이다(절대 규칙 6)
+ */
+export async function registerCloudAssets(ctx: Ctx, input: { classId: string; resourceIds: string[] }): Promise<{ created: number }> {
+  requireRegister(ctx)
+  const provider = cloudProviderOf(process.env.CLOUD_PROVIDER)
+  if (!provider) throw new NotFound()
+  if (input.resourceIds.length === 0) throw new Invalid('등록할 자원을 선택하십시오.')
+  if (input.resourceIds.length > CLOUD_REGISTER_MAX) throw new Invalid(`한 번에 ${CLOUD_REGISTER_MAX}개까지 등록합니다.`)
+  const classes = await listCloudClasses(ctx)
+  if (!classes.some((c) => c.id === input.classId)) throw new Invalid('자원 ID 속성이 있는 분류를 선택하십시오.')
+  const defs = await listResolvedAttrDefs(ctx, input.classId)
+  const keys = new Set(defs.map((d) => d.key))
+  const providerDef = defs.find((d) => d.key === 'provider')
+  const items = await cloudRegisterItems(input.resourceIds)
+  if (items.length === 0) throw new Conflict('선택한 자원은 이미 등록되어 있습니다.')
+
+  const label = CLOUD_PROVIDER_LABEL[provider]
+  const attrsOf = (i: (typeof items)[number]): Record<string, unknown> => {
+    const a: Record<string, unknown> = { [RESOURCE_ID_KEY]: i.resourceId }
+    // 선택 칸이면 선택지에 있을 때만(03-flows 23 "AWS · GCP · Azure · 기타")
+    if (keys.has('provider') && (providerDef?.type !== 'select' || providerDef.options?.includes(label))) a.provider = label
+    if (keys.has('cloud_account') && i.accountId) a.cloud_account = i.accountId
+    if (keys.has('region')) a.region = i.region
+    if (keys.has('resource_type')) a.resource_type = i.resourceType
+    return a
+  }
+  // 속성 값 검사는 하나씩 — 필수 칸이 빈 분류면 여기서 막힌다(등록 화면과 같은 검사)
+  for (const i of items) await assertClassAndAttrs(ctx, input.classId, attrsOf(i))
+  const classCode = await getClassCode(ctx, input.classId)
+
+  const created = await prisma.$transaction(async (tx) => {
+    const { asset, event, assetNo } = reposIn(tx)
+    let n = 0
+    for (const i of items) {
+      const made = await asset.create({
+        assetNo: await assetNo.issue(classCode),
+        serial: null,
+        name: i.name,
+        classId: input.classId,
+        attrs: attrsOf(i),
+        opStatus: 'IN_STOCK', incidentStatus: 'NONE', auditUnchecked: false, holderId: null,
+        cia: STOCK_CIA, ciaSource: 'INHERITED', inheritedFrom: null,
+        warrantyUntil: null, eolUntil: null, model: null, osProduct: null, osRelease: null, osEdition: null,
+      })
+      await event.append({ assetId: made.id, type: 'REGISTER', before: null, after: made, actorId: ctx.userId, source: 'ui' })
+      await runCreateHooks('asset', tx, ctx, made.id, undefined)
+      n++
+    }
+    return n
+  }, { timeout: 120_000 })
+  return { created }
+}
+
+/**
+ * 클라우드 목록 대조 결과의 연결 후보 [연결](03-flows 31 "연결" · 03-decisions 13-313 · 리뷰 R-265) — 이미 등록한 자산의 속성 `resource_id` 를
+ * 자원 ID 로 채운다. 결과 화면을 볼 수 있고(자산 등록) 그 자산을 수정할 수 있는 사람만. 같은 트랜잭션에서 후보 조건을 다시 보고(그 사이
+ * 바뀌었으면 거절) 수정 이력(`FIELD_CHANGE`) 한 건을 남긴다(절대 규칙 6). 관리 책임자 자격으로 했으면 커밋 뒤 보고한다(수정과 같다)
+ */
+export async function linkCloudAsset(ctx: Ctx, input: { resourceId: string; assetId: string }): Promise<void> {
+  requireRegister(ctx)
+  const provider = cloudProviderOf(process.env.CLOUD_PROVIDER)
+  if (!provider) throw new NotFound()
+  const target = await requireWriteOf(ctx, input.assetId)
+  const byManager = asManager(ctx, target)
+  await prisma.$transaction(async (tx) => {
+    const { asset, event } = reposIn(tx)
+    const before = await asset.findById(input.assetId)
+    if (!before) throw new NotFound(input.assetId)
+    if (!(await cloudLinkFits(tx, provider, input.resourceId, input.assetId))) {
+      throw new Conflict(ko.cloudLinkStale)
+    }
+    const after = { ...before, attrs: { ...(before.attrs ?? {}), [RESOURCE_ID_KEY]: input.resourceId } }
+    await asset.save(after)
+    await event.append({
+      assetId: input.assetId, type: 'FIELD_CHANGE', before,
+      after: { ...after, version: before.version + 1, ...markOf(byManager, PATH_DETAIL) },
+      actorId: ctx.userId, source: 'ui',
+    })
+  })
+  if (byManager) {
+    await reportManagerAction(ctx, { id: target.id, label: labelOf(target), href: `/assets/${target.id}` }, '자산 정보를 수정했습니다', PATH_DETAIL)
+  }
+}
+
+/** 연결 후보 확인 창의 "다른 자원"(03-flows 31) — 그 짝을 다시 후보로 보이지 않는다. 결과 화면을 볼 수 있는 사람(자산 등록)만, 이력 없음 */
+export async function dismissCloudAssetLink(ctx: Ctx, input: { resourceId: string; assetId: string }): Promise<void> {
+  requireRegister(ctx)
+  if (!cloudProviderOf(process.env.CLOUD_PROVIDER)) throw new NotFound()
+  requireRead(ctx)
+  if (!(await prisma.asset.count({ where: { id: input.assetId } }))) throw new NotFound(input.assetId)
+  await dismissCloudLink(input.resourceId, input.assetId)
+}
+
+// ── 외부 공개 서버(03-flows 42 · 03-decisions 13-319 · 리뷰 R-271) ──────────────────────────────
+// 판정 · 후보 표는 core 의 것(core/app/asset/public). 이 모듈은 목록 태그 · 후보 줄 · 상세 근거 줄 · 확인/아님 저장 · 정기 점검 건수를 맡는다.
+// 기능 `public-servers`(보안과 심사)가 꺼지면 태그 · 줄 · 칸이 모두 없고 api 는 404.
+
+const publicOn = (ctx: Ctx) => isFeatureOn(ctx.features, 'public-servers')
+
+function tagOf(m: PublicMark | undefined): PublicTagDto | null {
+  if (!m || !m.exposed) return null
+  return { wide: m.wide, why: m.source === 'CONFIRMED' ? 'CONFIRMED' : m.kind ?? 'EC2' }
+}
+
+function markDtoOf(m: PublicMark | undefined): PublicMarkDto | null {
+  if (!m) return null
+  return { wide: m.wide, why: m.source === 'CONFIRMED' ? 'CONFIRMED' : m.kind ?? 'EC2', exposed: m.exposed, address: m.address, ports: m.ports, at: m.at.toISOString() }
+}
+
+/** 공개 후보 대기 수 — 목록 머리 "공개 후보 n"(기능이 꺼지면 0) */
+export async function countPendingPublicCandidates(ctx: Ctx): Promise<number> {
+  requireRead(ctx)
+  if (!publicOn(ctx)) return 0
+  return [...(await pendingCandidatesOf()).values()].reduce((n, ips) => n + ips.length, 0)
+}
+
+/**
+ * 외부 공개 후보 확인 · 아님(03-flows 42 "확인 · 아님"). 권한은 자산 수정(`asset` 수정 또는 관리 책임자) — 화면 · api 두 지점.
+ * 대기 줄이 아니면(다른 사람이 먼저 답함) 충돌. 같은 트랜잭션에 `PUBLIC_CANDIDATE` 이력
+ */
+async function answerCandidate(ctx: Ctx, input: { id: string; ip: string }, confirm: boolean): Promise<void> {
+  if (!publicOn(ctx)) throw new NotFound()
+  await requireWriteOf(ctx, input.id)
+  if ((await prisma.asset.findUnique({ where: { id: input.id }, select: { opStatus: true } }))?.opStatus === 'DISPOSED') throw new NotFound(input.id)
+  const ok = await prisma.$transaction((tx) => decideCandidateIn(tx, { assetId: input.id, ip: input.ip, confirm, userId: ctx.userId }))
+  if (!ok) throw new Conflict(publicText.candidateGone)
+}
+
+/** 외부 공개 후보 "확인" — 태그가 붙는다 */
+export const confirmPublicCandidate = (ctx: Ctx, input: { id: string; ip: string }) => answerCandidate(ctx, input, true)
+
+/** 외부 공개 후보 "아님" — 줄이 사라지고 같은 IP 는 다시 올리지 않는다 */
+export const dismissPublicCandidate = (ctx: Ctx, input: { id: string; ip: string }) => answerCandidate(ctx, input, false)
+
+/** 정기 점검 "공개 서버 점검" 완료 때 남길 건수(03-flows 26 · 13-319 ④) — 외부 공개 자산 · 관리 포트 열림. 받은 tx 로만 */
+export async function countPublicServersTx(tx: Prisma.TransactionClient): Promise<{ servers: number; wide: number }> {
+  return publicServerCountsIn(tx)
+}
+
+/** 외부 공개 자산 수 — 정기 점검 대상이 있는가(13-319 ④ "대상 없음") */
+export async function countPublicServers(): Promise<number> {
+  return (await publicAssetIds()).length
+}
+
+// ── 무선 AP 약한 설정 · 비인가 무선 점검(03-flows 26 "무선 AP · 비인가 무선 점검 줄", 03-decisions 13-320 · 리뷰 R-272) ──
+// 무선 AP = 속성 `wifi_encryption`(암호화 방식)을 가진 분류(물려받음 포함)의 폐기하지 않은 자산.
+
+const wirelessOn = (ctx: Ctx) => isFeatureOn(ctx.features, 'wireless-check')
+const attrsOf = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' ? v : {}) as Record<string, unknown>
+
+/** 무선 AP 분류 id — 물려받은 분류까지 */
+async function wirelessClassIds(): Promise<string[]> {
+  return listClassIdsWithAttrIn(WIFI_ENCRYPTION_KEY)
+}
+
+/** 무선 AP 분류 수(04-architecture `checkTargets`, 13-326 ①) — 0 이면 정기 점검 "대상 없음" · "표시" 칸에 "약한 설정" 값 없음 */
+export async function countWirelessClasses(): Promise<number> {
+  return (await wirelessClassIds()).length
+}
+
+/** 무선 AP(폐기 제외)의 속성 — **받은 tx 로만 읽는다** */
+async function wirelessAssetsTx(tx: Prisma.TransactionClient): Promise<{ id: string; attrs: Record<string, unknown> }[]> {
+  const classIds = await listClassIdsWithAttrIn(WIFI_ENCRYPTION_KEY, tx)
+  if (classIds.length === 0) return []
+  const rows = await tx.asset.findMany({ where: { classId: { in: classIds }, opStatus: { not: 'DISPOSED' } }, select: { id: true, attrs: true } })
+  return rows.map((r) => ({ id: r.id, attrs: attrsOf(r.attrs) }))
+}
+
+/** 정기 점검 "비인가 무선 점검" 완료 창 표 · 완료 때 남길 건수(04-architecture `checkCounts`) — 무선 AP · 약한 설정 수와 업무 · 외부인별 수. 받은 tx 로만 */
+export async function countWirelessTx(tx: Prisma.TransactionClient) {
+  return wirelessCountsOf((await wirelessAssetsTx(tx)).map((r) => r.attrs))
+}
+
+/** "표시: 약한 설정" 의 자산 id(03-flows 26) */
+async function weakAssetIds(): Promise<string[]> {
+  return (await wirelessAssetsTx(prisma as unknown as Prisma.TransactionClient)).filter((r) => weakAttrKeys(r.attrs).length > 0).map((r) => r.id)
+}
+
+// ── 보안시스템 정책 검토(03-flows 26 · 03-decisions 13-314 · 리뷰 R-266) ──────────────────────
+
+/**
+ * 정기 점검 "보안시스템 정책 검토" 의 대상 자산 줄 — 보안시스템 표시 분류(물려받은 것까지)의 폐기하지 않은 자산, 자산번호 순
+ * (04-architecture `checkItems`). **받은 tx 로만 읽는다** — 저장 때 같은 트랜잭션에서 다시 읽어 화면이 보낸 줄과 맞춘다.
+ */
+export async function listSecuritySystemItemsTx(tx: Prisma.TransactionClient): Promise<{ assetId: string; assetNo: string; name: string }[]> {
+  const classIds = await listSecuritySystemClassIdsIn(tx)
+  if (classIds.length === 0) return []
+  const rows = await tx.asset.findMany({
+    where: { classId: { in: classIds }, opStatus: { not: 'DISPOSED' } },
+    select: { id: true, assetNo: true, name: true }, orderBy: { assetNo: 'asc' },
+  })
+  return rows.map((r) => ({ assetId: r.id, assetNo: r.assetNo, name: r.name }))
+}
+
+/** 정기 점검 "보안시스템 정책 검토" 의 대상 자산 수(04-architecture `checkTargets`, 13-326 ①) — 슬롯은 있고 없음만 돌려준다 */
+export async function countSecuritySystemAssets(): Promise<number> {
+  return (await listSecuritySystemItemsTx(prisma as unknown as Prisma.TransactionClient)).length
+}
+
+// ── 보호설비 점검(03-flows 26 "보호설비 점검 줄", 03-decisions 13-317 · 리뷰 R-269) ──
+// 대상 = 속성 `inspect_cycle` 을 가진 분류(물려받음 포함)의 폐기하지 않은 자산 가운데 점검 주기 값이 있는 것.
+
+/** 점검 주기를 적은 보호설비(폐기 제외) — **받은 tx 로만 읽는다**. 자산번호 순 */
+async function protectiveAssetsTx(tx: Prisma.TransactionClient) {
+  const classIds = await listClassIdsWithAttrIn(INSPECT_CYCLE_KEY, tx)
+  if (classIds.length === 0) return []
+  const rows = await tx.asset.findMany({
+    where: { classId: { in: classIds }, opStatus: { not: 'DISPOSED' } },
+    select: { id: true, assetNo: true, name: true, attrs: true }, orderBy: { assetNo: 'asc' },
+  })
+  return rows.flatMap((r) => {
+    const attrs = (r.attrs && typeof r.attrs === 'object' ? r.attrs : {}) as Record<string, unknown>
+    const cycle = attrs[INSPECT_CYCLE_KEY]
+    return typeof cycle === 'string' && cycle.trim() !== '' ? [{ ...r, attrs, cycle }] : []
+  })
+}
+
+/**
+ * 정기 점검 "보호설비 점검" 완료 창 줄 — 이번 분기에 점검 주기가 돌아온 설비만(04-architecture `checkItems`). 종류 칸 title 은 점검 주기.
+ * **받은 tx 로만 읽는다** — 저장 때 같은 트랜잭션에서 다시 읽어 화면이 보낸 줄과 맞춘다
+ */
+export async function listProtectiveItemsTx(tx: Prisma.TransactionClient, today: string): Promise<CheckItem[]> {
+  return (await protectiveAssetsTx(tx)).filter((r) => isInspectDue(r.attrs, today)).map((r) => {
+    const kind = r.attrs[EQUIP_KIND_KEY]
+    return {
+      assetId: r.id, assetNo: r.assetNo, name: r.name,
+      kind: typeof kind === 'string' && kind.trim() !== '' ? kind : '—',
+      kindTitle: common.checks.protectiveTable.cycleTitle(r.cycle),
+    }
+  })
+}
+
+/** 점검 주기를 적은 보호설비 수(04-architecture `checkTargets`, 13-326 ①) — 슬롯은 있고 없음만 돌려준다 */
+export async function countProtectiveAssets(): Promise<number> {
+  return (await protectiveAssetsTx(prisma as unknown as Prisma.TransactionClient)).length
+}
+
+/**
+ * 보호설비 점검 완료 뒤 같은 트랜잭션에서 그 설비의 마지막 점검일을 완료일로(04-architecture `checkDone`, 13-317 ②). **받은 tx 로만 쓴다**.
+ * 변경 이력은 정기 점검 한 줄(`after.items`)이 맡는다 — 자산마다 줄을 더하지 않는다(03-flows 26)
+ */
+export async function updateInspectedTx(tx: Prisma.TransactionClient, items: readonly CheckItem[], day: string): Promise<void> {
+  for (const it of items) {
+    const row = await tx.asset.findUnique({ where: { id: it.assetId }, select: { attrs: true } })
+    if (!row) continue
+    const attrs = (row.attrs && typeof row.attrs === 'object' ? row.attrs : {}) as Record<string, unknown>
+    await tx.asset.update({ where: { id: it.assetId }, data: { attrs: { ...attrs, [LAST_INSPECTED_KEY]: day } as Prisma.InputJsonValue } })
+  }
+}
+
+// ── 설치 위치 목록(03-flows 26 "설치 위치 목록", 02-data-model `install_location`, 03-decisions 13-316 · 리뷰 R-268) ──
+// 속성 `install_location` 의 값은 위치 이름 그대로다. 목록이 하나라도 있으면 목록에 없는 이름을 받지 않는다. 목록 관리는 `classification` 수정.
+
+/** 속성 열쇠 — 템플릿 "서버 · 네트워크"(03-flows 23) */
+export const INSTALL_LOCATION_KEY = 'install_location'
+
+const locationValueOf = (attrs: unknown): string | null => {
+  const v = attrs && typeof attrs === 'object' ? (attrs as Record<string, unknown>)[INSTALL_LOCATION_KEY] : undefined
+  return typeof v === 'string' && v.trim() !== '' ? v : null
+}
+
+/** 등록 · 수정 때 — 목록이 있으면 그 안의 이름만(목록이 비면 자유 글 그대로) */
+async function assertInstallLocation(attrs: Record<string, unknown>) {
+  const v = locationValueOf(attrs)
+  if (v === null) return
+  if ((await prisma.installLocation.count()) === 0) return
+  if ((await prisma.installLocation.count({ where: { name: v } })) === 0) throw new Invalid(ko.location.notInList)
+}
+
+/** 위치별 대수 · 위치 미지정 수(폐기 제외) — 설정 목록 · 정기 점검 완료 창 · 완료 때 남길 건수가 같이 쓴다. **받은 `tx` 로만 읽는다** */
+export async function countInstallLocationsTx(tx: Prisma.TransactionClient): Promise<InstallLocationCounts> {
+  const [locations, classIds] = await Promise.all([
+    tx.installLocation.findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true, protectedZone: true } }),
+    listClassIdsWithAttrIn(INSTALL_LOCATION_KEY, tx),
+  ])
+  const assets = await tx.asset.findMany({
+    where: { opStatus: { not: 'DISPOSED' }, OR: [{ classId: { in: classIds } }, { attrs: { path: [INSTALL_LOCATION_KEY], not: Prisma.AnyNull } }] },
+    select: { classId: true, attrs: true },
+  })
+  const by = new Map<string, number>()
+  let unassigned = 0
+  for (const a of assets) {
+    const v = locationValueOf(a.attrs)
+    if (v === null) { if (a.classId && classIds.includes(a.classId)) unassigned++; continue }
+    by.set(v, (by.get(v) ?? 0) + 1)
+  }
+  return {
+    locations: locations.map((l) => ({ id: l.id, name: l.name, protectedZone: l.protectedZone, count: by.get(l.name) ?? 0 })),
+    unassigned,
+  }
+}
+
+/** 위치 미지정 자산 id(03-flows 26 · R-268) — 설치 위치 속성이 있는 분류의 자산 중 값이 빈 것(폐기 포함 — 목록 필터는 모든 상태를 본다) */
+async function unassignedLocationAssetIds(): Promise<string[]> {
+  const classIds = await listClassIdsWithAttrIn(INSTALL_LOCATION_KEY)
+  if (classIds.length === 0) return []
+  const rows = await prisma.asset.findMany({ where: { classId: { in: classIds } }, select: { id: true, attrs: true } })
+  return rows.filter((a) => locationValueOf(a.attrs) === null).map((a) => a.id)
+}
+
+/** 설치 위치 목록의 줄 수 — 정기 점검 "설치 위치 현행화" 의 대상은 하나라도 있을 때(04-architecture `checkTargets`) */
+export async function countInstallLocations(): Promise<number> {
+  return prisma.installLocation.count()
+}
+
+/** 자산 등록 · 수정 칸 · 자산 목록 필터가 고를 이름(이름 순). 목록이 비면 빈 배열 — 칸 · 필터를 그리지 않는다 */
+export async function listInstallLocationChoices(ctx: Ctx): Promise<{ id: string; name: string }[]> {
+  requireRead(ctx)
+  return prisma.installLocation.findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true } })
+}
+
+/** 설정 "설치 위치" 목록 — `classification` 보기 이상 */
+export async function listInstallLocations(ctx: Ctx): Promise<InstallLocationListDto> {
+  if (!canReadClassification(ctx)) throw new NotFound()
+  const c = await countInstallLocationsTx(prisma as unknown as Prisma.TransactionClient)
+  const rows = await prisma.installLocation.findMany({ select: { id: true, version: true } })
+  const version = new Map(rows.map((r) => [r.id, r.version]))
+  return {
+    rows: c.locations.map((l) => ({ ...l, version: version.get(l.id) ?? 1 })),
+    unassigned: c.unassigned,
+    canManage: canManageClassification(ctx),
+  }
+}
+
+function locationNameOf(v: string): string {
+  const name = v.trim()
+  if (!name) throw new Invalid(ko.location.nameRequired)
+  if (name.length > 60) throw new Invalid(ko.location.nameTooLong)
+  return name
+}
+
+function requireLocationManage(ctx: Ctx) {
+  if (!canManageClassification(ctx)) throw new Forbidden()
+}
+
+/** 위치 추가 — 변경 이력 `SETTING_UPDATE`(근무지 목록과 같은 꼴) */
+export async function createInstallLocation(ctx: Ctx, input: { name: string; protectedZone: boolean }): Promise<{ id: string }> {
+  requireLocationManage(ctx)
+  const name = locationNameOf(input.name)
+  return prisma.$transaction(async (tx) => {
+    // 같은 이름 — 이름 변경과 같은 기준(대소문자 무시, 13-355 ①). 거절 문구에 겹친 위치의 저장된 이름(②)
+    const same = await tx.installLocation.findFirst({ where: { name: { equals: name, mode: 'insensitive' } }, select: { name: true } })
+    if (same) throw new Conflict(ko.location.duplicateOf(same.name))
+    const row = await tx.installLocation.create({ data: { name, protectedZone: input.protectedZone } })
+    await writeChangeLog(tx, ctx, {
+      entity: 'install_location', entityId: row.id, type: 'SETTING_UPDATE', label: name, action: 'CREATE',
+      after: { name, protectedZone: input.protectedZone },
+    })
+    return { id: row.id }
+  })
+}
+
+/**
+ * 이름 · 보호구역 변경. 이름을 바꾸면 같은 트랜잭션에서 그 이름을 쓰는 자산의 값도 바꾼다(자산마다 이력은 남기지 않는다 — 위치 한 줄).
+ * 다른 위치와 같은 이름으로 바꾸면 그 위치로 합친다(이 위치는 지우고, 보호구역은 남는 쪽 값).
+ */
+export async function updateInstallLocation(
+  ctx: Ctx, input: { id: string; version: number; name?: string; protectedZone?: boolean; merge?: boolean },
+): Promise<void> {
+  requireLocationManage(ctx)
+  const name = input.name === undefined ? undefined : locationNameOf(input.name)
+  await prisma.$transaction(async (tx) => {
+    const before = await tx.installLocation.findUnique({ where: { id: input.id } })
+    if (!before) throw new NotFound(input.id)
+    if (before.version !== input.version) throw new Conflict(ko.location.stale)
+    // 합칠 상대 — 대소문자 · 앞뒤 공백만 다른 이름도 같은 이름이다(13-353 ①). 자기 이름의 대소문자만 바꾸는 것은 합침이 아니다
+    const target = name !== undefined && name !== before.name
+      ? await tx.installLocation.findFirst({ where: { name: { equals: name, mode: 'insensitive' }, NOT: { id: before.id } } })
+      : null
+    // 확인 창을 거치지 않은 합침은 거절한다(13-353 ④) — 되돌릴 수 없으므로 서버가 확인 표시를 본다
+    if (target && input.merge !== true) throw new Conflict(ko.location.mergeUnconfirmed)
+    const moved = name !== undefined && name !== before.name ? await renameLocationValuesTx(tx, before.name, target?.name ?? name) : 0
+    if (target) {
+      await tx.installLocation.delete({ where: { id: before.id } })
+      await writeChangeLog(tx, ctx, {
+        entity: 'install_location', entityId: target.id, type: 'SETTING_UPDATE', label: target.name, action: 'UPDATE',
+        before: { merged: before.name }, after: { name: target.name, assets: moved },
+      })
+      return
+    }
+    const data = {
+      ...(name !== undefined ? { name } : {}),
+      ...(input.protectedZone !== undefined ? { protectedZone: input.protectedZone } : {}),
+    }
+    const { count } = await tx.installLocation.updateMany({ where: { id: input.id, version: input.version }, data: { ...data, version: { increment: 1 } } })
+    if (count === 0) throw new Conflict(ko.location.stale)
+    await writeChangeLog(tx, ctx, {
+      entity: 'install_location', entityId: before.id, type: 'SETTING_UPDATE', label: name ?? before.name, action: 'UPDATE',
+      before: { name: before.name, protectedZone: before.protectedZone }, after: { ...data, ...(moved > 0 ? { assets: moved } : {}) },
+    })
+  })
+}
+
+/** 그 이름을 쓰는 자산 값을 새 이름으로 — 폐기한 자산도 바꾼다(이름은 위치의 것이므로) */
+async function renameLocationValuesTx(tx: Prisma.TransactionClient, from: string, to: string): Promise<number> {
+  const rows = await tx.asset.findMany({ where: { attrs: { path: [INSTALL_LOCATION_KEY], equals: from } }, select: { id: true, attrs: true } })
+  for (const r of rows) {
+    await tx.asset.update({ where: { id: r.id }, data: { attrs: { ...(r.attrs as Record<string, unknown>), [INSTALL_LOCATION_KEY]: to } } })
+  }
+  return rows.length
+}
+
+/** 지우기 — 그 이름을 쓰는 자산이 있으면(폐기 포함) 거절 */
+export async function deleteInstallLocation(ctx: Ctx, input: { id: string }): Promise<void> {
+  requireLocationManage(ctx)
+  await prisma.$transaction(async (tx) => {
+    const row = await tx.installLocation.findUnique({ where: { id: input.id } })
+    if (!row) throw new NotFound(input.id)
+    const used = await tx.asset.count({ where: { attrs: { path: [INSTALL_LOCATION_KEY], equals: row.name } } })
+    if (used > 0) throw new Conflict(ko.location.inUse)
+    await tx.installLocation.delete({ where: { id: row.id } })
+    await writeChangeLog(tx, ctx, {
+      entity: 'install_location', entityId: row.id, type: 'SETTING_UPDATE', label: row.name, action: 'DELETE',
+      before: { name: row.name, protectedZone: row.protectedZone },
+    })
+  })
+}
+
+// ── 공용 기기 · 업무환경 보안 점검(03-flows 6 "공용 배정" · 26 "업무환경 보안 점검 줄", 03-decisions 13-321 · 리뷰 R-273) ──
+// 공용 기기 = 사용 조직(sharedOrgId)이 있는 폐기하지 않은 자산. 공용 PC = 분류(물려받음 포함)에 `mdm` · `disk_enc` 속성이 있거나
+// PC 보안 상태 수집 값이 있는 자산, 복합기 = PC 가 아니고 분류 경로 이름에 "복합기" 가 들어간 자산, 그 밖 = 나머지.
+
+const PC_ATTR_KEYS = ['mdm', 'disk_enc'] as const
+const PRINTER_WORD = '복합기'
+
+/** 정기 점검 "업무환경 보안 점검" 완료 창 표 · 완료 때 남길 건수(04-architecture `checkCounts`). 받은 tx 로만 읽는다 */
+export async function countWorkplaceTx(tx: Prisma.TransactionClient) {
+  const [pcA, pcB, printerIds, rows] = await Promise.all([
+    listClassIdsWithAttrIn(PC_ATTR_KEYS[0], tx),
+    listClassIdsWithAttrIn(PC_ATTR_KEYS[1], tx),
+    listClassIdsNamedIn(PRINTER_WORD, tx),
+    tx.asset.findMany({
+      where: { sharedOrgId: { not: null }, opStatus: { not: 'DISPOSED' } },
+      select: { id: true, classId: true, endpoint: { select: { encrypted: true, compliant: true } } },
+    }),
+  ])
+  const pcClass = new Set([...pcA, ...pcB])
+  const printerClass = new Set(printerIds)
+  const pcs = rows.filter((r) => (r.classId !== null && pcClass.has(r.classId)) || r.endpoint !== null)
+  const printers = rows.filter((r) => !pcs.includes(r) && r.classId !== null && printerClass.has(r.classId)).length
+  const secured = endpointConfigured()
+  return {
+    devices: rows.length, pcs: pcs.length, printers, others: rows.length - pcs.length - printers,
+    uncollected: secured ? pcs.filter((r) => r.endpoint === null).length : null,
+    noncompliant: secured ? pcs.filter((r) => r.endpoint !== null && isNoncompliant(r.endpoint)).length : null,
+  }
+}
+
+// ── 인터넷 접속 통제(03-flows 26 "인터넷 접속 통제 확인 줄", 03-decisions 13-322 · 리뷰 R-274 — ISMS-P 2.6.7) ──
+// 대상자 = 켠 기준(1등급 직무 · 가림 없는 내보내기 권한자)에 걸리는 재직 · 휴직 임직원. 대상 단말 = 대상자가 사용자인 폐기하지 않은 PC
+// (업무환경 보안 점검의 "공용 PC" 와 같은 판정 — 분류에 `mdm` · `disk_enc` 가 있거나 PC 보안 상태 수집 값이 있는 자산). 저장하지 않고 그때 계산한다.
+
+type InternetReason = 'keyRoles' | 'exporters'
+
+const internetFeatureOn = (ctx: Ctx) => isFeatureOn(ctx.features, 'internet-control')
+
+/** 대상자 → 대상 이유(기준 순서). 기준이 모두 꺼졌으면 빈 지도. **받은 tx 로만 읽는다** */
+async function internetTargetsTx(tx: Prisma.TransactionClient): Promise<Map<string, InternetReason[]>> {
+  const basis = await internetControlBasis(tx)
+  const out = new Map<string, InternetReason[]>()
+  const add = (ids: readonly string[], why: InternetReason) => { for (const id of ids) out.set(id, [...(out.get(id) ?? []), why]) }
+  if (basis.keyRoles) add(await listKeyRolePersonIdsTx(tx), 'keyRoles')
+  if (basis.exporters) add(await listUnmaskedExporterPersonIds(tx), 'exporters')
+  return out
+}
+
+/** 그 사람들이 사용자인 폐기하지 않은 PC — 자산번호 순. **받은 tx 로만 읽는다** */
+async function internetDevicesTx(tx: Prisma.TransactionClient, personIds: readonly string[]) {
+  if (personIds.length === 0) return []
+  const [pcA, pcB] = await Promise.all([listClassIdsWithAttrIn(PC_ATTR_KEYS[0], tx), listClassIdsWithAttrIn(PC_ATTR_KEYS[1], tx)])
+  const pcClass = [...new Set([...pcA, ...pcB])]
+  return tx.asset.findMany({
+    where: {
+      holderId: { in: [...personIds] }, opStatus: { not: 'DISPOSED' },
+      OR: [...(pcClass.length ? [{ classId: { in: pcClass } }] : []), { endpoint: { isNot: null } }],
+    },
+    select: { id: true, assetNo: true, name: true, holderId: true, holder: { select: { name: true } } },
+    orderBy: { assetNo: 'asc' },
+  })
+}
+
+/** 대상 이유 글 — "1등급 직무 · 내보내기 권한"(태그 title · 완료 창 대상 이유 칸) */
+const internetReasonText = (why: readonly InternetReason[]) => why.map((w) => common.internetControl.reason[w]).join(' · ')
+
+/** 정기 점검 "인터넷 접속 통제 확인" 완료 때 남길 건수(04-architecture `checkCounts`) — 대상자 · 대상 단말 · 배정된 PC 가 없는 대상자 수. 받은 tx 로만 */
+export async function countInternetControlTx(tx: Prisma.TransactionClient): Promise<{ people: number; devices: number; noDevice: number }> {
+  const targets = await internetTargetsTx(tx)
+  const devices = await internetDevicesTx(tx, [...targets.keys()])
+  const holders = new Set(devices.map((d) => d.holderId))
+  return { people: targets.size, devices: devices.length, noDevice: [...targets.keys()].filter((id) => !holders.has(id)).length }
+}
+
+/** 정기 점검 완료 창에 미리 채울 대상 단말 줄(04-architecture `checkItems`) — 사용자 이름은 화면용(`user`, 기록에 남지 않는다). 받은 tx 로만 */
+export async function listInternetControlItemsTx(tx: Prisma.TransactionClient): Promise<CheckItem[]> {
+  const targets = await internetTargetsTx(tx)
+  const devices = await internetDevicesTx(tx, [...targets.keys()])
+  return devices.map((d) => ({
+    assetId: d.id, assetNo: d.assetNo, name: d.name, kind: internetReasonText(targets.get(d.holderId!) ?? []), user: d.holder?.name ?? '—',
+  }))
+}
+
+/** 정기 점검 완료 창 "단말 없음 k명" 펼침 목록(04-architecture `checkPeople`, 13-358) — 배정된 PC 가 없는 대상자, 조직 순 → 이름 순. 화면용. 받은 tx 로만 */
+export async function listInternetNoDevicePeopleTx(tx: Prisma.TransactionClient): Promise<CheckPerson[]> {
+  const targets = await internetTargetsTx(tx)
+  const holders = new Set((await internetDevicesTx(tx, [...targets.keys()])).map((d) => d.holderId))
+  const missing = [...targets.keys()].filter((id) => !holders.has(id))
+  return (await listPersonBriefsTx(tx, missing)).map((p) => ({
+    personId: p.id, name: p.name, org: p.org, reason: internetReasonText(targets.get(p.id) ?? []),
+  }))
+}
+
+/** 인터넷 통제 대상자 수(04-architecture `checkTargets`, 13-326 ①) — 기준이 모두 꺼졌으면 0. 슬롯은 있고 없음만 돌려준다 */
+export async function countInternetControlTargets(): Promise<number> {
+  return (await internetTargetsTx(prisma as unknown as Prisma.TransactionClient)).size
+}
+
+/** 대상 단말 → 대상 이유 · 주황 여부(가장 최근 완료 기록에서 이상 있음). 기능이 꺼졌으면 빈 지도 */
+async function internetMarksOf(ctx: Ctx): Promise<Map<string, { title: string; issue: boolean }>> {
+  if (!internetFeatureOn(ctx)) return new Map()
+  const db = prisma as unknown as Prisma.TransactionClient
+  const targets = await internetTargetsTx(db)
+  if (targets.size === 0) return new Map()
+  const [devices, issues] = await Promise.all([internetDevicesTx(db, [...targets.keys()]), latestIssueAssetIds('INTERNET_CONTROL_REVIEW')])
+  return new Map(devices.map((d) => [d.id, { title: internetReasonText(targets.get(d.holderId!) ?? []), issue: issues.has(d.id) }]))
+}
+
+/** "표시" 칸의 "인터넷 통제" 값을 넣을지 — 기능이 켜졌고 기준이 하나라도 켜졌을 때(03-flows 26) */
+async function internetFilterShown(ctx: Ctx): Promise<boolean> {
+  return internetFeatureOn(ctx) && isInternetControlActive(await internetControlBasis())
+}
+
+/** "표시: 인터넷 통제" 의 자산 id */
+async function internetAssetIds(ctx: Ctx): Promise<string[]> {
+  return [...(await internetMarksOf(ctx)).keys()]
+}
+
+/**
+ * 접속 보안 탭 "인터넷 접속 통제" 구획의 기준마다 자동값 "n명 · 단말 m대"(03-flows 26 "설정 구획 값") — 꺼진 기준도 센다(켜면 몇 대인지 미리 안다).
+ * 접속 보안 조회 권한이 없거나 기능이 꺼졌으면 null. 숫자만 돌려준다
+ */
+export async function getInternetControlSummary(ctx: Ctx): Promise<{ basis: { keyRoles: boolean; exporters: boolean }; keyRoles: { people: number; devices: number }; exporters: { people: number; devices: number } } | null> {
+  if (!canReadIpGuard(ctx) || !internetFeatureOn(ctx)) return null
+  const db = prisma as unknown as Prisma.TransactionClient
+  const [basis, keyIds, expIds] = await Promise.all([internetControlBasis(), listKeyRolePersonIdsTx(db), listUnmaskedExporterPersonIds(db)])
+  const count = async (ids: string[]) => ({ people: ids.length, devices: (await internetDevicesTx(db, ids)).length })
+  const [keyRoles, exporters] = await Promise.all([count(keyIds), count(expIds)])
+  return { basis, keyRoles, exporters }
+}
+
+// ── 서버 · 네트워크 작업 기록(03-flows 45 · 26 "보호구역 작업 기록 검토 줄", 03-decisions 13-324 · 리뷰 R-276) ──
+// 대상 = 속성 `rack`(랙 위치, 템플릿 "서버 · 네트워크")을 가진 분류(물려받음 포함)의 폐기하지 않은 자산.
+
+/** 속성 열쇠 — 템플릿 "서버 · 네트워크"(03-flows 23)에만 있는 칸 */
+export const RACK_KEY = 'rack'
+
+export const siteWorkOn = (ctx: Ctx) => isFeatureOn(ctx.features, 'site-work')
+
+/** 서버 · 네트워크 분류 id — 물려받은 분류까지. **받은 `db` 로만 읽는다** */
+async function siteWorkClassIds(db: Pick<Prisma.TransactionClient, 'classification' | 'attrDef'> = prisma): Promise<string[]> {
+  return listClassIdsWithAttrIn(RACK_KEY, db)
+}
+
+/** 서버 · 네트워크 분류 수(04-architecture `checkTargets`) — 0 이면 정기 점검 "대상 없음"(03-flows 26) */
+export async function countSiteWorkClasses(): Promise<number> {
+  return (await siteWorkClassIds()).length
+}
+
+/** 이 자산에 작업 기록을 남길 수 있는가 — 기능 · 서버 · 네트워크 분류 · 폐기 아님(03-flows 45 "대상"). 권한은 부르는 쪽이 본다 */
+async function isSiteWorkAsset(ctx: Ctx, a: { classId: string | null; opStatus: string }): Promise<boolean> {
+  if (!siteWorkOn(ctx) || !a.classId || a.opStatus === 'DISPOSED') return false
+  return (await siteWorkClassIds()).includes(a.classId)
+}
+
+/** 목록 줄 가운데 작업 기록 대상 자산 id — 일괄 작업 줄 "작업 기록" 의 활성 판정(03-flows 45 "기록") */
+async function siteWorkIdsOf(ctx: Ctx, rows: readonly { id: string; classId: string | null; opStatus: string }[]): Promise<Set<string>> {
+  if (!siteWorkOn(ctx) || rows.length === 0) return new Set()
+  const classes = new Set(await siteWorkClassIds())
+  return new Set(rows.filter((r) => r.classId && classes.has(r.classId) && r.opStatus !== 'DISPOSED').map((r) => r.id))
+}
+
+/**
+ * 작업 기록 창의 업체 이름 제안 중 lifecycle 몫 — 지난 작업 기록의 업체 이름(03-flows 45 "작업자"). 계약 업체 이름은 core 의
+ * `vendorNamesOf`(cost 가 건다)로 화면이 따로 받아 합친다
+ */
+export async function listSiteWorkVendors(ctx: Ctx): Promise<string[]> {
+  // 기록 창을 여는 사람(자산 조회 이상)에게만 — 업체 이름도 자산 이력의 일부다
+  if (!canReadAsset(ctx)) throw new Forbidden()
+  if (!siteWorkOn(ctx)) return []
+  const rows = await prisma.siteWork.findMany({ where: { vendor: { not: null } }, distinct: ['vendor'], select: { vendor: true }, take: 500 })
+  return vendorSuggestions(rows.map((r) => r.vendor))
+}
+
+/**
+ * 작업 기록(03-flows 45) — 자산 상세 ⋯ 와 목록 일괄이 같은 함수를 부른다. 자산마다 `site_work` 한 줄 + 같은 트랜잭션에 `asset_event` `SITE_WORK`
+ * 와 `change_log` `SITE_WORK`. 한 대라도 거절되면 아무것도 남기지 않는다(한 트랜잭션). 권한은 자산마다 수정(관리 책임자 포함, 절대 규칙 7).
+ * 승인자 · 작업자(임직원)는 재직 · 휴직자, 승인자는 본인 · 작업자 외(service 가 다시 본다 — 화면의 비활성은 인가가 아니다).
+ */
+export async function recordSiteWork(ctx: Ctx, input: SiteWorkInput & { ids: string[] }, now: Date = new Date()): Promise<{ count: number }> {
+  if (!siteWorkOn(ctx)) throw new NotFound()
+  const ids = [...new Set(input.ids ?? [])]
+  if (ids.length === 0) throw new Invalid(ko.siteWork.notTarget)
+  if (ids.length > SITE_WORK_MAX_ASSETS) throw new Invalid(ko.siteWork.tooMany(SITE_WORK_MAX_ASSETS))
+  const targets = await Promise.all(ids.map((id) => requireWriteOf(ctx, id)))
+  const bad = siteWorkProblem(input, kstToday(now), ctx.personId)
+  if (bad) throw new Invalid(bad.message)
+  const approver = await getAssignTarget(ctx, input.approverId)
+  if (approver.status === 'LEFT') throw new Invalid(ko.siteWork.personLeft)
+  const person = input.workerType === 'PERSON'
+  if (person) {
+    const worker = await getAssignTarget(ctx, input.workerId!)
+    if (worker.status === 'LEFT') throw new Invalid(ko.siteWork.personLeft)
+  }
+  const kind = input.kind as SiteWorkKind
+  const data = {
+    workedOn: input.workedOn, kind,
+    workerId: person ? input.workerId! : null,
+    vendorName: person ? null : (input.vendor ?? '').trim(),
+    approverId: input.approverId,
+    content: (input.content ?? '').trim() || null,
+  }
+  const batchId = ids.length > 1 ? crypto.randomUUID() : null
+  const managed = targets.filter((t) => asManager(ctx, t))
+  await prisma.$transaction(async (tx) => {
+    // 대상은 같은 트랜잭션에서 다시 본다 — 분류 · 폐기가 그 사이 바뀌었으면 거절
+    const classes = new Set(await siteWorkClassIds(tx))
+    const rows = await tx.asset.findMany({ where: { id: { in: ids } }, select: { id: true, assetNo: true, name: true, classId: true, opStatus: true } })
+    if (rows.length !== ids.length || rows.some((r) => !r.classId || !classes.has(r.classId) || r.opStatus === 'DISPOSED')) {
+      throw new Invalid(ko.siteWork.notTarget)
+    }
+    const events = reposIn(tx).event
+    for (const r of rows.sort((a, b) => a.assetNo.localeCompare(b.assetNo))) {
+      const byManager = managed.some((m) => m.id === r.id)
+      const row = await tx.siteWork.create({
+        data: {
+          assetId: r.id, workedOn: dayToDate(data.workedOn), kind, workerId: data.workerId, vendor: data.vendorName,
+          approverId: data.approverId, content: data.content, batchId, createdBy: ctx.userId,
+        },
+        select: { id: true },
+      })
+      await events.append({
+        assetId: r.id, type: 'SITE_WORK', before: null,
+        after: { ...data, ...(batchId ? { batchId } : {}), ...markOf(byManager, PATH_DETAIL) },
+        actorId: ctx.userId, source: 'ui', note: data.content,
+      })
+      await writeChangeLog(tx, ctx, {
+        entity: 'site_work', entityId: row.id, type: 'SITE_WORK', label: `${r.assetNo} ${r.name}`, action: 'CREATE',
+        after: { ...data, ...(batchId ? { batchId } : {}) },
+      })
+    }
+  })
+  for (const t of managed) {
+    await reportManagerAction(ctx, { id: t.id, label: labelOf(t), href: `/assets/${t.id}` }, ko.siteWork.menu, PATH_DETAIL)
+  }
+  return { count: ids.length }
+}
+
+/**
+ * 정기 점검 "보호구역 작업 기록 검토" 완료 창 표 · 완료 때 남길 건수(03-flows 26, 04-architecture `checkCounts`) — 작업일이 그 분기 안인 줄.
+ * **받은 `tx` 로만 읽는다**
+ */
+export async function countSiteWorkTx(tx: Prisma.TransactionClient, period: string): Promise<SiteWorkCounts> {
+  const from = periodStartDay('QUARTERLY', period)
+  const to = periodDeadline('QUARTERLY', period)
+  const rows = await tx.siteWork.findMany({
+    where: { workedOn: { gte: dayToDate(from), lte: dayToDate(to) } }, select: { kind: true, vendor: true },
+  })
+  return siteWorkCounts(rows.map((r) => ({ kind: r.kind, vendor: r.vendor !== null })))
+}
+
+/**
+ * 보안 위반 수집(03-flows 46, 03-decisions 13-325 · 리뷰 R-277)이 읽는 자산 쪽 위반 — 받은 `tx` 로만. 권한 판정 없음(수집 작업 · 테스트가 부른다).
+ * 반입 · 반납은 예정일이 `today` 보다 앞인 것, PC 보안은 연동했을 때만 폐기하지 않은 미준수 자산. 연동이 없으면 `endpoint` 는 null — 찾지도 닫지도 않는다
+ */
+export async function listAssetViolationsTx(
+  tx: Pick<Prisma.TransactionClient, 'asset'>, today: string,
+): Promise<{ carry: { assetId: string; due: string }[]; loan: { assetId: string; due: string }[]; endpoint: string[] | null }> {
+  const before = dayToDate(today)
+  const [carry, loan, endpoint] = await Promise.all([
+    tx.asset.findMany({ where: { carryInDueAt: { not: null, lt: before } }, select: { id: true, carryInDueAt: true } }),
+    tx.asset.findMany({ where: { opStatus: 'IN_USE', loanDueAt: { not: null, lt: before } }, select: { id: true, loanDueAt: true } }),
+    endpointConfigured()
+      ? tx.asset.findMany({ where: { ...ENDPOINT_FAIL_WHERE, opStatus: { not: 'DISPOSED' } }, select: { id: true } })
+      : Promise.resolve(null),
+  ])
+  return {
+    carry: carry.map((r) => ({ assetId: r.id, due: dayOf(r.carryInDueAt)! })),
+    loan: loan.map((r) => ({ assetId: r.id, due: dayOf(r.loanDueAt)! })),
+    endpoint: endpoint ? endpoint.map((r) => r.id) : null,
+  }
 }

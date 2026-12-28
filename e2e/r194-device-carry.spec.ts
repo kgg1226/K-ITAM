@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { kstDay, moveCarryDue, overflowsX, shownDay, uniqueTag, watchErrors } from './helpers'
+import { pickPerson, kstDay, moveCarryDue, overflowsX, shownDay, uniqueTag, watchErrors } from './helpers'
 
 /**
  * 리뷰 R-194 — 기기 반출입 기록 · 반입 연장 · 분기 점검(03-flows 29 · 26, 03-decisions 13-256, screens "자산 상세" · "자산 목록" · "정기 점검").
@@ -47,7 +47,7 @@ test('기기 반출입 — 반출 기록 · 태그 · 30일 안 · 반입 지연
   // 반출일은 오늘 또는 앞 — 내일이면 칸 아래 붉은 글자. 반입 예정일은 반출일보다 앞설 수 없으므로 닷새 전에 반출한 것으로 적는다
   await dlg.getByLabel('반출일').fill(shownDay(kstDay({ days: 1 })))
   await dlg.getByLabel('반출일').blur()
-  await expect(dlg.getByText('오늘 또는 앞이어야 합니다')).toBeVisible()
+  await expect(dlg.getByText('미래 날짜 불가')).toBeVisible()
   const outAt = kstDay({ days: -5 })
   await dlg.getByLabel('반출일').fill(shownDay(outAt))
   await dlg.getByLabel('반출일').blur()
@@ -57,7 +57,7 @@ test('기기 반출입 — 반출 기록 · 태그 · 30일 안 · 반입 지연
   await expect(dlg.getByLabel('메모')).toBeVisible()
   await dlg.getByLabel('사유').selectOption('REPAIR')
   await expect(dlg.getByLabel('메모')).toHaveCount(0)
-  await dlg.getByLabel('승인자').selectOption(approver.id)
+  await pickPerson(dlg, dlg.locator('button[id$="-approver"]'), `정다은 ${tag}`, approver.id)
   await dlg.getByLabel('반입 예정일').fill(shownDay(kstDay({ days: -6 })))
   await dlg.getByLabel('반입 예정일').blur()
   await expect(dlg.getByText('반출일보다 앞설 수 없습니다')).toBeVisible()
@@ -78,7 +78,8 @@ test('기기 반출입 — 반출 기록 · 태그 · 30일 안 · 반입 지연
   // 운영 상태는 그대로(재고)
   await expect(head.locator('.chip--in_stock')).toBeVisible()
   const meta = page.locator('.loan-meta')
-  await expect(meta.locator(':scope > span')).toHaveText([`반입 예정 ${shownDay(due1)}`])
+  // 앞에 반출일(13-263 ③ · 리뷰 R-205)
+  await expect(meta.locator(':scope > span')).toHaveText([`반출 ${shownDay(outAt)}`, `반입 예정 ${shownDay(due1)}`])
   await expect(meta.getByRole('button', { name: '연장' })).toHaveCount(0)
   const outLine = page.locator('.asset-history li', { hasText: '반출' }).filter({ hasText: '수리 맡김' })
   await expect(outLine.locator('.asset-history__loan > span')).toHaveText(['수리 맡김', `승인 정다은 ${tag}`, `반입 예정 ${shownDay(due1)}`])
@@ -135,7 +136,7 @@ test('기기 반출입 — 반출 기록 · 태그 · 30일 안 · 반입 지연
   await shot(page, 'r194-extend-light-1280')
   await ext.getByRole('button', { name: '저장', exact: true }).click()
   await expect(ext).toBeHidden()
-  await expect(meta.locator(':scope > span')).toHaveText([`반입 예정 ${shownDay(due2)}`, '연장 1회', '20일 남음'])
+  await expect(meta.locator(':scope > span')).toHaveText([`반출 ${shownDay(outAt)}`, `반입 예정 ${shownDay(due2)}`, '연장 1회', '20일 남음'])
   await expect(head.locator('.tag--late')).toHaveCount(0)
   const extLine = page.locator('.asset-history li', { hasText: '반입 연장' })
   await expect(extLine.locator('.asset-history__loan > span')).toHaveText([`${shownDay(kstDay({ days: -3 }))} → ${shownDay(due2)}`, '부품 입고 지연'])

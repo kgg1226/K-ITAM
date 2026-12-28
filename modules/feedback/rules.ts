@@ -26,6 +26,21 @@ export type FeedbackChip = (typeof FEEDBACK_CHIPS)[number]
 /** 보안은 공개 이슈로 올리지 않는다(13-75) */
 export const canGoPublic = (kind: FeedbackKind) => kind !== 'SECURITY'
 
+/**
+ * 의견 상세의 단계 줄(13-374 ④ · 리뷰 R-306) — 접수 → 검토 중 → Git 작업 등록 → 완료. 보안은 공개 이슈가 없어 Git 작업 등록을 건너뛴다.
+ * 반려는 단계가 아니라 줄 밖 버튼이다. 다섯 상태 값 · 저장은 그대로다(서버 동작 변경 없음).
+ */
+export function feedbackSteps(pub: boolean): FeedbackStatus[] {
+  return pub ? ['RECEIVED', 'REVIEWING', 'GIT_REGISTERED', 'DONE'] : ['RECEIVED', 'REVIEWING', 'DONE']
+}
+
+/** [다음 단계로] 가 저장할 상태 — 완료 · 반려면 없다(앞 단계 · 건너뛰기는 "상태 직접 지정") */
+export function nextFeedbackStatus(status: FeedbackStatus, pub: boolean): FeedbackStatus | null {
+  const steps = feedbackSteps(pub)
+  const i = steps.indexOf(status)
+  return i < 0 || i === steps.length - 1 ? null : steps[i + 1]
+}
+
 /** 설치본의 의견함에서 온 제보에 붙는 라벨(13-71 · 13-154) */
 export const INBOX_LABEL = '의견함'
 
@@ -42,12 +57,12 @@ export function issueLabels(kind: FeedbackKind): string[] {
 }
 
 /**
- * 상세 화면의 ID 자리를 가진 첫 칸(13-145) — 앱 경로 `app/[locale]/<첫 칸>/[id]` 의 첫 칸. 시험이 앱 폴더와 견준다
- * (상세 화면이 새로 생기면 시험이 잡는다).
+ * 상세 화면의 ID 자리를 가진 첫 칸(13-145) — 앱 경로 `app/[locale]/<첫 칸>/[id]` 의 첫 칸. 테스트가 앱 폴더와 견준다
+ * (상세 화면이 새로 생기면 테스트가 잡는다).
  */
 export const ID_ROUTE_PARENTS = ['assets', 'contracts', 'import', 'people', 'software'] as const
-/** 같은 자리의 고정 화면 — ID 가 아니다(`/assets/new`). 시험이 위 첫 칸 아래 `[id]` 밖의 폴더와 견준다 */
-export const ID_ROUTE_STATIC = ['new', 'import'] as const
+/** 같은 자리의 고정 화면 — ID 가 아니다(`/assets/new`). 테스트가 위 첫 칸 아래 `[id]` 밖의 폴더와 견준다 */
+export const ID_ROUTE_STATIC = ['new', 'import', 'cloud', 'training-import'] as const
 /** ID 자리에 대신 적는 글자(13-145) */
 export const ID_SEGMENT = ':id'
 /** 글자 검사에서 넘기는 ID 자리 — 위 첫 칸 바로 아래의 `:id` 하나뿐 */
@@ -103,12 +118,12 @@ export type IssueBodyInput = {
   version: string
 }
 
-/** 본문 끝 표지(13-138) — `— K-ITAM 판 vX.Y.Z` */
-export const versionLine = (version: string) => `— K-ITAM 판 v${version}`
+/** 본문 끝 표지(13-138) — `— K-ITAM 버전 vX.Y.Z`(이미 설치된 곳이 보내는 옛 표지 "판" 도 받는다) */
+export const versionLine = (version: string) => `— K-ITAM 버전 v${version}`
 
 /**
  * 이슈 본문 — 정해진 칸 순서(13-130 ① · 13-138). `## 구분` · `## 발생 화면`(비면 뺌) · `## 현상` ·
- * `## 기대 결과`(비면 뺌) · 마지막 줄 "— K-ITAM 판 vX.Y.Z". 칸 이름은 격식 문서체(13-154).
+ * `## 기대 결과`(비면 뺌) · 마지막 줄 "— K-ITAM 버전 vX.Y.Z". 칸 이름은 격식 문서체(13-154).
  */
 export function issueBody(i: IssueBodyInput): string {
   const parts: string[] = [`## 구분\n${ISSUE_KIND_WORD[i.kind]}`]
@@ -126,7 +141,7 @@ export function issueBody(i: IssueBodyInput): string {
  */
 export function isInboxIssue(title: string, body: string): boolean {
   return title.trimStart().startsWith(ISSUE_TITLE_HEAD)
-    && /(?:^|\n)— K-ITAM 판 v\d{1,4}\.\d{1,4}\.\d{1,4}\s*(?:\n+묶음:\s*#\d{1,9}\s*)?$/.test(body)
+    && /(?:^|\n)— K-ITAM (?:버전|판) v\d{1,4}\.\d{1,4}\.\d{1,4}\s*(?:\n+묶음:\s*#\d{1,9}\s*)?$/.test(body)
 }
 
 /**
@@ -148,7 +163,7 @@ export const kindLabelOf = (kind: Exclude<FeedbackKind, 'SECURITY'>) => KIND_LAB
 /** `FEEDBACK_REPO` 를 끄는 값(03-decisions 13-129) — 대소문자를 가리지 않는다 */
 export const FEEDBACK_REPO_OFF = 'off'
 
-/** 제보 저장소의 기본값(03-decisions 13-137) — 형운님이 만든 공개 제보 저장소. 설치본이 자기 저장소로 바꾸거나 `off` 로 끈다 */
+/** 제보 저장소의 기본값(03-decisions 13-137) — 운영자가 만든 공개 제보 저장소. 설치본이 자기 저장소로 바꾸거나 `off` 로 끈다 */
 export const DEFAULT_FEEDBACK_REPO = 'kgg1226/K-ITAM-feedback'
 
 /** 제보 저장소 설정의 상태 — 준비됨 · 꺼 둠(`off`) · 꼴이 틀림(03-flows 24 "저장소 설정"). 비면 기본값이라 준비됨이다 */
@@ -207,8 +222,9 @@ export function fixedVersionOf(stage: string | null): string | null {
 }
 
 /**
- * 판 견주기 — 점으로 나눈 숫자 셋을 자리마다(`0.10.0` 이 `0.9.0` 보다 높다). a 가 낮으면 음수, 같으면 0, 높으면 양수.
- * 꼴이 `X.Y.Z` 가 아니면 null(견줄 수 없음).
+ * 버전 비교 — 점으로 나눈 숫자 셋을 자리마다(`0.10.0` 이 `0.9.0` 보다 높다). a 가 낮으면 음수, 같으면 0, 높으면 양수.
+ * 꼴이 `X.Y.Z` 가 아니면 null(비교할 수 없음). 업데이트 확인(core/domain/release)에도 같은 함수가 있다 — 이 파일은 제보 저장소
+ * 작업(tools/feedback-intake)으로 옮겨지므로 core 를 import 하지 못한다. 고치면 둘을 같이 고친다.
  */
 export function compareVersions(a: string, b: string): number | null {
   const parse = (v: string) => (/^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(v) ? v.split('.').map(Number) : null)

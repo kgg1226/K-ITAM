@@ -1,6 +1,6 @@
 import { randomBytes, randomInt } from 'node:crypto'
 import { expect, test, type Page } from '@playwright/test'
-import { ADMIN, ensureAdminPerson, watchErrors, uniqueTag } from './helpers'
+import { ADMIN, ensureAdminPerson, pickPerson, watchErrors, uniqueTag } from './helpers'
 
 /**
  * 리뷰 R-68 — 퇴사 정리 상자(03-decisions 13-161, screens 임직원 상세).
@@ -10,7 +10,7 @@ import { ADMIN, ensureAdminPerson, watchErrors, uniqueTag } from './helpers'
  * 소프트웨어 목록 "관리 책임자 재지정 필요"(05-questions U5-7 (나) · 03-decisions 13-167)에 있다.
  *
  * 관리 책임자는 지정만으로는 맡지 않는다 — 받는 사람이 이관 확인해야 한다(03-flows 21). 그래서 그 사람에게 권한 부여로 로그인 계정을
- * 만들고(임시 비밀번호는 api 응답에서 받아 이 시험 안에서만 쓰고 남기지 않는다 — list-boxes.spec 과 같은 길) 그 계정으로 확인한다.
+ * 만들고(임시 비밀번호는 api 응답에서 받아 이 테스트 안에서만 쓰고 남기지 않는다 — list-boxes.spec 과 같은 길) 그 계정으로 확인한다.
  *
  * 빈 DB 를 전제하지 않는다 — 자기가 만든 것만 본다. 메일은 example.com, 이름은 지어낸 것이다(03-decisions 13-150).
  */
@@ -52,7 +52,7 @@ test('퇴사 정리 상자 — 세 묶음, 자산을 회수 접수해야 "퇴사
   expect(granted.tempPassword).toBeTruthy()
   await post(page, `/api/account/software/${managed.id}/manager`, { personId: person.id, reason: 'e2e 관리 책임자' })
   const ip = `192.0.2.${200 + randomInt(50)}`
-  // 비밀번호 변경도 IP 마다 센다(10초 3회) — 헤더 없는 문맥은 다른 시험과 한 버킷을 나눠 429 를 받는다(R-81)
+  // 비밀번호 변경도 IP 마다 센다(10초 3회) — 헤더 없는 문맥은 다른 테스트와 한 버킷을 나눠 429 를 받는다(R-81)
   const other = await browser.newContext({ baseURL: BASE, storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { 'x-real-ip': ip, origin: BASE } })
   const them = await other.newPage()
   const signIn = await other.request.post('/api/auth/sign-in/email', {
@@ -95,7 +95,7 @@ test('퇴사 정리 상자 — 세 묶음, 자산을 회수 접수해야 "퇴사
   await expect(handovers.locator('.offboard__count')).toHaveText('1')
   await expect(handovers.getByRole('link', { name: swManaged })).toHaveAttribute('href', `/ko/software/${managed.id}`)
   await expect(handovers.getByRole('listitem')).toContainText('관리 책임자')
-  await expect(box).toContainText("남은 계정 · 맡은 공용계정은 퇴사 뒤 계정 관리 '확인 필요' 에, 맡은 소프트웨어는 소프트웨어 목록 '관리 책임자 재지정 필요' 에 올라갑니다.")
+  await expect(box).toContainText("남은 계정 · 맡은 공용 계정은 퇴사 뒤 계정 관리 '확인 필요' 에, 맡은 소프트웨어는 소프트웨어 목록 '관리 책임자 재지정 필요' 에 올라갑니다.")
 
   // ── 자산이 남아 있으면 "퇴사 확정" 이 꺼져 있고, 까닭이 단추에 이어져 있다(초점은 받는다) ──
   const leave = page.getByRole('region', { name: '퇴사 처리' })
@@ -115,7 +115,8 @@ test('퇴사 정리 상자 — 세 묶음, 자산을 회수 접수해야 "퇴사
   await handover.click()
   await expect(handover).toHaveAttribute('aria-expanded', 'true')
   await expect(handovers.getByLabel('사유 (필수)')).toHaveValue('퇴사 정리')
-  await handovers.getByLabel('맡길 사람').selectOption(meId)
+  // 맡길 사람은 검색형 한 사람 칸(13-362) — 떠나는 사람은 후보에서 빠진다
+  await pickPerson(handovers, handovers.locator('.mgr-form .pick__value'), me, meId)
   await handovers.getByRole('button', { name: '지정', exact: true }).click()
   await expect(handovers.locator('.tag--pending')).toHaveText(`이관 대기 — ${me}`)
   await expect(box.getByRole('heading', { name: '퇴사 정리' })).toBeFocused()

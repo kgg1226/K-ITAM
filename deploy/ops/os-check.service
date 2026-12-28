@@ -1,0 +1,7 @@
+# 서버 OS 새 판 확인(05-operations "서버 OS 업데이트", 리뷰 R-264). 호스트에 한 번 놓는다 — step-9-ec2 4-1.
+[Unit]
+Description=K-ITAM server OS release check
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh /srv/ledger/ops/os-check.sh

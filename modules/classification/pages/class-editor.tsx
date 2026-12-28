@@ -158,9 +158,11 @@ function ClassMove({ node, rows, onClose, onMoved }: {
  * `canDelete` — 분류 지우기는 `classification` 삭제다(05-questions U3-9). 고치기 · 옮기기 · 순서는 수정이다.
  * "자산 목록에서 보기" 는 칸 아래 "이 분류의 자산"(`lifecycle` 조각 `class.detail`) 끝에 있다(03-decisions 13-45).
  */
-export function ClassEdit({ row, rows, preview, base, canManage, canDelete }: {
+export function ClassEdit({ row, rows, preview, base, canManage, canDelete, securityOn = false }: {
   row: ClassRow; rows: ClassRow[]; preview: AssetNoPreviewDto; base: string
   canManage: boolean; canDelete: boolean
+  /** 기능 `security-systems`(보안과 심사)가 켜졌는가 — 꺼지면 "보안시스템" 체크가 없다(13-314 · 리뷰 R-266) */
+  securityOn?: boolean
 }) {
   const router = useRouter()
   const n = row.node
@@ -169,6 +171,7 @@ export function ClassEdit({ row, rows, preview, base, canManage, canDelete }: {
   const [code, setCode] = useState(n.code)
   const [life, setLife] = useState(n.usefulLifeYears === null ? '' : String(n.usefulLifeYears))
   const [media, setMedia] = useState(n.removableMedia)
+  const [security, setSecurity] = useState(n.securitySystem)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -187,7 +190,7 @@ export function ClassEdit({ row, rows, preview, base, canManage, canDelete }: {
   function save(e: React.FormEvent) {
     e.preventDefault()
     const usefulLifeYears = life.trim() === '' ? null : Number(life)
-    void run(() => call(`/api/classification/classes/${n.id}`, 'PATCH', { version: n.version, name, code, usefulLifeYears, removableMedia: media }), ko.saved)
+    void run(() => call(`/api/classification/classes/${n.id}`, 'PATCH', { version: n.version, name, code, usefulLifeYears, removableMedia: media, ...(securityOn ? { securitySystem: security } : {}) }), ko.saved)
   }
 
   /** 형제와 order 를 맞바꾼다. version 을 각각 넘기므로 남이 먼저 고쳤으면 막힌다. */
@@ -215,6 +218,7 @@ export function ClassEdit({ row, rows, preview, base, canManage, canDelete }: {
   const inherited = row.ancestors.map((a) => a.usefulLifeYears).reduce<number | null>((got, v) => v ?? got, null)
   // 보조저장매체 표시는 위에서 켜면 하위가 물려받는다(13-255) — 그때 이 칸은 켜진 채 잠긴다
   const mediaInherited = row.ancestors.some((a) => a.removableMedia)
+  const securityInherited = row.ancestors.some((a) => a.securitySystem)
 
   return (
     <>
@@ -259,6 +263,16 @@ export function ClassEdit({ row, rows, preview, base, canManage, canDelete }: {
             </label>
             {mediaInherited && <p id="class-edit-media-help" className="class-edit__help">{ko.removableInherited}</p>}
           </div>
+          {securityOn && (
+            <div className="class-edit__wide">
+              <label className="class-edit__check" title={ko.securitySystemTitle}>
+                <input type="checkbox" checked={security || securityInherited} disabled={!canManage || securityInherited}
+                  aria-describedby={securityInherited ? 'class-edit-security-help' : undefined} onChange={(e) => setSecurity(e.target.checked)} />
+                {ko.securitySystem}
+              </label>
+              {securityInherited && <p id="class-edit-security-help" className="class-edit__help">{ko.removableInherited}</p>}
+            </div>
+          )}
           <div className="class-edit__wide">
             <p className="class-edit__label">{ko.parentLabel}</p>
             <p className="class-edit__parent">

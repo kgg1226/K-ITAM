@@ -6,7 +6,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { personOptionLabel } from '@/core/domain/person-sub'
+import { PersonPick } from '@/core/ui/person-pick'
 import { LOAN_REASON_MAX } from '@/core/domain/asset/rules'
 import { showDate } from '@/core/ui/date'
 import { DateInput } from '@/core/ui/date-input'
@@ -22,14 +22,15 @@ export const EMPTY_LOAN: LoanValue = { approverId: '', reason: '', dueAt: '' }
  * 날짜 칸 아래 붉은 글자는 날짜를 고른 뒤에만 보인다(고르기 전에는 단추만 꺼져 있다). 이른 날도 칸이 받아 이 글자로 알린다 —
  * `DateInput` 의 `min` 은 이른 날을 조용히 버려 칸 아래 문장(screens)을 낼 수 없다.
  */
-export function LoanFields({ people, value, onChange, today }: {
-  people: Person[]; value: LoanValue; onChange: (v: LoanValue) => void; today: string
+export function LoanFields({ pickSource, value, onChange, today }: {
+  /** 승인자 칸의 검색형 사람 선택 후보 주소(13-362 · 리뷰 R-280) */
+  pickSource: string; value: LoanValue; onChange: (v: LoanValue) => void; today: string
 }) {
   const id = useId()
   const dueBad = value.dueAt !== '' ? (loanDueProblem(value.dueAt, today) ?? '') : ''
   return (
     <>
-      <ApproverField people={people} value={value.approverId} onChange={(v) => onChange({ ...value, approverId: v })} className="actions__field" />
+      <ApproverField pickSource={pickSource} onChange={(v) => onChange({ ...value, approverId: v })} className="actions__field" />
       <div className="actions__field actions__field--wide">
         <label htmlFor={`${id}-reason`}>{ko.loan.reason}</label>
         <input id={`${id}-reason`} required maxLength={LOAN_REASON_MAX} value={value.reason}
@@ -49,17 +50,16 @@ export function LoanFields({ people, value, onChange, today }: {
  * 승인자 칸 — 사람 고르기(필수, 비활성 자리표시 `value=""`). 보조저장매체 배정(R-193)과 반출 기록(R-194)이 같은 조각을 쓴다(13-256 ①).
  * 칸 바깥 상자의 class 만 부르는 쪽이 고른다(배정 칸 · 창 칸).
  */
-export function ApproverField({ people, value, onChange, className }: {
-  people: Person[]; value: string; onChange: (v: string) => void; className: string
+/** 칸을 비우려면 부르는 쪽이 `key` 를 바꿔 새로 그린다(조각이 고른 이름을 스스로 들고 있다) */
+export function ApproverField({ pickSource, onChange, className }: {
+  pickSource: string; onChange: (v: string) => void; className: string
 }) {
   const id = useId()
   return (
     <div className={className}>
       <label htmlFor={`${id}-approver`}>{ko.loan.approver}</label>
-      <select id={`${id}-approver`} required value={value} onChange={(e) => onChange(e.target.value)}>
-        <option value="" disabled>{ko.loan.pick}</option>
-        {people.map((p) => <option key={p.id} value={p.id}>{personOptionLabel(p)}</option>)}
-      </select>
+      <PersonPick id={`${id}-approver`} source={pickSource} value={null} label={ko.loan.approver}
+        onChange={(p) => onChange(p?.id ?? '')} />
     </div>
   )
 }

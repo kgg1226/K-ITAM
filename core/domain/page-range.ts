@@ -17,6 +17,11 @@ export type PageRange = {
   skip: number
 }
 
+/** 목록 화면이 함께 쓰는 한 쪽 건수(03-decisions 13-13) — 자산 목록 · 폐기 목록 · 임직원 목록(13-329 · 리뷰 R-280)이 같은 값을 고른다 */
+export const LIST_PAGE_SIZES = [10, 25, 50, 100, 250, 500] as const
+/** 목록 한 쪽의 기본 건수(13-13) */
+export const LIST_PAGE_SIZE = 50
+
 export function pageRange(total: number, size: number, page: number): PageRange {
   const pages = Math.max(1, Math.ceil(Math.max(0, total) / size))
   const asked = Number.isFinite(page) ? Math.trunc(page) : 1

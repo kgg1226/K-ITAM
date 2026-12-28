@@ -1,7 +1,8 @@
 import { MAX_LEVEL, type Area, type Ctx, type Level } from './ctx'
 import type { NotifyKind } from '../notify/kinds'
 import type { FieldSpec } from './visibility'
-import { CHECK_TASKS, type CheckTask } from '../periodic-check'
+import { CHECK_FEATURE, CHECK_TASKS, type CheckTask } from '../periodic-check'
+import { isFeatureOn } from '../features'
 
 // 권한 기준은 docs/design/07-permissions.md 의 "권한 항목과 단계" · "동작이 어느 항목을 따르나" 표다.
 // **역할(role) · 실제 권한(perms) · 공개 범위(visibility) · IP 제한 대상(ipRestricted) 은 이 파일에서만 읽는다**
@@ -215,10 +216,25 @@ export const canReadAccessNotice = (ctx: Ctx) => isSuperadmin(ctx) || canSeeLogi
 
 /**
  * 정기 점검 줄 하나를 보고 기록할 수 있는가 — 조회와 저장이 같은 판정이다. 로그 점검은 로그인 이력 조회, 월간 내보내기 확인은
- * `export` 조회, 나머지 다섯은 최고 관리자.
+ * `export` 조회, 교육 이수 확인은 `directory` 수정, 도입 소프트웨어 재검토는 `software` 수정, 나머지는 최고 관리자.
  */
-export const canCheckTask = (ctx: Ctx, task: CheckTask) =>
-  task === 'LOG_REVIEW' ? canSeeLoginLog(ctx) : task === 'MONTHLY_EXPORT' ? canReadExports(ctx) : isSuperadmin(ctx)
+export const canCheckTask = (ctx: Ctx, task: CheckTask) => checkFeatureOn(ctx, task) && canCheckTaskRole(ctx, task)
+
+/** 그 업무가 속한 기능이 켜져 있는가(03-flows 37 — 꺼진 기능의 점검 줄은 숨는다) */
+const checkFeatureOn = (ctx: Ctx, task: CheckTask) => {
+  const f = CHECK_FEATURE[task]
+  return !f || isFeatureOn(ctx.features, f)
+}
+
+const canCheckTaskRole = (ctx: Ctx, task: CheckTask) =>
+  task === 'LOG_REVIEW' ? canSeeLoginLog(ctx) : task === 'MONTHLY_EXPORT' ? canReadExports(ctx)
+    // 교육 이수 확인(13-284 · 리뷰 R-238) — 이수 명단을 가져오는 사람(`directory` 수정)이 완료한다(03-flows 34)
+    : task === 'TRAINING_REVIEW' ? canManageDirectory(ctx)
+    // 도입 소프트웨어 재검토(13-285 · 리뷰 R-239) — 소프트웨어를 관리하는 사람(`software` 수정)이 완료한다(03-flows 35)
+    : task === 'SOFTWARE_REVIEW' ? canManageAccount(ctx) : isSuperadmin(ctx)
+
+/** 주요 직무자 명단 내려받기(03-flows 26 "주요 직무자 재검토 줄", 13-301 · 리뷰 R-255) — 그 정기 점검 줄을 볼 수 있는 사람과 같다 */
+export const canReadKeyRoleList = (ctx: Ctx) => canCheckTask(ctx, 'KEY_ROLE_REVIEW')
 
 // ── 네트워크 구성도(03-flows 27, 03-decisions 13-253, 리뷰 R-191) ──
 
@@ -244,6 +260,9 @@ export const canReadIpGuard = (ctx: Ctx) => canRead(ctx, 'access_security')
 
 /** 허용 IP 추가 — `access_security` 수정. 추가로는 아무도 잠기지 않는다(03-decisions 8-1). */
 export const canAddIpAllow = (ctx: Ctx) => canEdit(ctx, 'access_security')
+
+/** 비밀번호 최소 길이 변경 — `access_security` 수정(03-decisions 13-338). 값을 보는 것은 접속 보안 탭을 여는 사람 누구나 */
+export const canSetPasswordLength = (ctx: Ctx) => canEdit(ctx, 'access_security')
 
 /** 허용 IP 고치기 · 지우기 · IP 제한 켜기 · 끄기 · 확인 — **최고 관리자 전용**(03-decisions 8-1). 목록을 줄이면 잠길 수 있다. */
 export const canManageIpGuard = (ctx: Ctx) => isSuperadmin(ctx)
@@ -298,14 +317,14 @@ export const canSendFeedback = (_ctx: Ctx) => true
 export const canManageFeedback = (ctx: Ctx) => isSuperadmin(ctx)
 
 /**
- * 알림 받는 계정 정하기 · Slack 발송 켜기 · 끄기 · 시험 발송 — `notify` 수정
- * (07-permissions "알림 수신 계정 지정 · Slack 발송 종류 · 시험 발송").
+ * 알림 받는 계정 정하기 · 메신저 선택 · 메신저 발송 켜기 · 끄기 · 테스트 발송 — `notify` 수정
+ * (07-permissions "알림 수신 계정 지정 · 메신저 · 메신저 발송 종류 · 테스트 발송").
  */
 export const canAssignNotification = (ctx: Ctx) => canEdit(ctx, 'notify')
 
 // ── 관리자 설정 (단계 U-6, screens.md "관리자 설정") ─────────────────
 
-/** 관리자 설정 › 알림 · Slack 탭 — `notify` 조회. 조회만이면 "조회" 꼬리표를 달고 저장 단추를 두지 않는다. */
+/** 관리자 설정 › 알림 · 메신저 탭 — `notify` 조회. 조회만이면 "조회" 꼬리표를 달고 저장 단추를 두지 않는다. */
 export const canReadNotifySettings = (ctx: Ctx) => canRead(ctx, 'notify')
 
 /** 관리자 설정 › 회사 정보 탭 — `company` 조회. */
@@ -316,7 +335,7 @@ export const canEditCompany = (ctx: Ctx) => canEdit(ctx, 'company')
 
 /**
  * 프로필 메뉴의 "관리자 설정" — **탭이 하나라도 열릴 때만**. 열 수 없는 메뉴는 올리지 않는다(rulebook 04-ui).
- * 탭은 회사 정보 · 알림 · Slack · 접속 보안 셋이다.
+ * 탭은 회사 정보 · 알림 · 메신저 · 접속 보안 셋이다.
  */
 export const canOpenAdminSettings = (ctx: Ctx) =>
   // 라이선스 탭(01-structure R-27) — 직무 기본 라이선스 자동 요청 켜기 · 끄기(`software` 수정, 05-questions U8-2 (나), 단계 U-8)
@@ -360,6 +379,9 @@ export const RECEIVE_AREA: Readonly<Record<NotifyKind, ReceiveRule>> = {
   FEEDBACK_NEW: 'SUPERADMIN', // 의견함 — 받는 계정을 정할 수 있고 기본은 최고 관리자 전원(03-decisions 13-112)
   FEEDBACK_SECURITY: 'ALL_SUPERADMINS', // 보안 의견 — 끌 수 없다(13-75 · 13-112)
   FEEDBACK_STATUS: 'WRITER', // 의견을 적은 로그인 계정 한 명(13-113)
+  PRIVILEGE_RAISED: 'ALL_SUPERADMINS', // 이상 행위 알림 — 끌 수 없다(13-311)
+  UNMASKED_EXPORT: 'ALL_SUPERADMINS', // 이상 행위 알림 — 끌 수 없다(13-311)
+  LOGIN_SPRAY: 'ALL_SUPERADMINS', // 이상 행위 알림 — 끌 수 없다(13-311)
 }
 
 /** 받는 계정 정하기 화면에서 고를 수 있는 종류인가 — 최고 관리자 전원 · 지정된 사람은 고르지 않는다. */

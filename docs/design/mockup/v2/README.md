@@ -1,6 +1,6 @@
 # 화면 시안 v1.6
 
-> v1.6 · 2026-11-23 · 형운님이 디자인 캔버스에서 검토를 마친 화면 시안입니다. 이 폴더의 화면이 **단계 U 의 정본**입니다.
+> v1.6 · 2026-11-23 · 운영자가 디자인 캔버스에서 검토를 마친 화면 시안입니다. 이 폴더의 화면이 **단계 U 의 정본**입니다.
 
 ## 이 폴더를 쓰는 법
 
@@ -40,4 +40,4 @@
 | 19. 최고 관리자 설정 — 권한 그룹 (직접 구성) | [`SuperAdminGroups.html`](SuperAdminGroups.html) | [`SuperAdminGroups.png`](SuperAdminGroups.png) |
 | 20. 최고 관리자 설정 — 정보 공개 범위 | [`SuperAdminVisibility.html`](SuperAdminVisibility.html) | [`SuperAdminVisibility.png`](SuperAdminVisibility.png) |
 
-`Decisions` 는 화면이 아니라 **결정 대기 9건의 1안 · 2안 · 3안**입니다(03-decisions ⑦). 고른 안이 정해지기 전에는 그 안을 만들지 않습니다(`docs/implementation/step-U.md` "결정 대기").
+`Decisions` 는 화면이 아니라 **결정 대기 9건의 1안 · 2안 · 3안**입니다(03-decisions ⑦). 고른 안이 정해지기 전에는 그 안을 만들지 않습니다(`docs/records/step-U.md` "결정 대기").

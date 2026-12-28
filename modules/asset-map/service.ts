@@ -9,6 +9,8 @@ import { prisma } from '@/core/infra/db'
 import { fileStore } from '@/core/infra/file-store'
 import { actorNameLabeler } from '@/core/app/account/names'
 import { writeChangeLog } from '@/core/app/record/change-log'
+import { readCloudMap } from '@/core/app/cloud/map'
+import { isFeatureOn } from '@/core/domain/features'
 import { listRecentAssetChanges } from '@/modules/lifecycle/reads'
 import { listRecentSeatChanges } from '@/modules/account/reads'
 import { sameNameSubs } from '@/modules/directory/reads'
@@ -16,7 +18,7 @@ import {
   MAP_FILE_MAX_BYTES, cleanMapName, mapFileKind, mapNoteError, mergeRecent, nextMapVersion, storedKind,
   type MapFileKind, type RecentEvent,
 } from './rules'
-import type { NetworkMapDto, RecentChangeDto } from './dto'
+import type { CloudMapViewDto, NetworkMapDto, RecentChangeDto } from './dto'
 import { ko } from './locales/ko'
 
 /** 화면에 보이는 줄 수(screens.md "대시보드") */
@@ -139,4 +141,24 @@ export async function getNetworkMapFile(
   const bytes = await fileStore().get(row.fileKey)
   if (!bytes) throw new NotFound()
   return { filename: row.filename, kind: storedKind(row.filename), bytes }
+}
+
+/**
+ * 구성도 클라우드 탭(03-flows 43 · 리뷰 R-294) — 조회 지점. 최고 관리자가 아니면 404, 기능 "클라우드 구성도" 가 꺼져 있거나 클라우드
+ * 연결이 없으면 null(탭 숨김). 원장 연결은 그림에 있는 자원만 보낸다(절대 규칙 2).
+ */
+export async function getCloudMapView(ctx: Ctx): Promise<CloudMapViewDto | null> {
+  if (!canManageNetworkMap(ctx)) throw new NotFound()
+  if (!isFeatureOn(ctx.features, 'cloud-map')) return null
+  const v = await readCloudMap()
+  if (!v) return null
+  const drawn = new Set([...(v.map?.servers ?? []), ...(v.map?.lbs ?? []), ...(v.map?.dbs ?? [])].map((x) => x.id))
+  return {
+    collectedAt: v.collectedAt?.toISOString() ?? null,
+    map: v.map,
+    unplaced: v.unplaced,
+    failed: v.failed ? { at: v.failed.at.toISOString(), reason: v.failed.reason } : null,
+    ledger: [...v.ledger].filter(([r]) => drawn.has(r)).sort(([a], [b]) => a.localeCompare(b)),
+    exposed: isFeatureOn(ctx.features, 'public-servers') ? [...v.exposed].filter((r) => drawn.has(r)).sort() : [],
+  }
 }

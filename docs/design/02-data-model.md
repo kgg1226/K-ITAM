@@ -1,8 +1,8 @@
 # 02 데이터 모델
 
-테이블 **57개**(2026-12-17 13-257 의 `work_location` · `access_location` 을 리뷰 R-195 에서 만든다. 같은 날 13-253 의 `network_map_version` 을 리뷰 R-191 에서 만든다. 같은 날 13-249 의 `periodic_check` 는 리뷰 R-188. 그 앞 2026-12-16 13-241 의 `log_review` 는 리뷰 R-177). Better Auth 가 만드는 `session` `account` `verification` 은 따로 세고, `user` 는 우리가 필드를 더하므로 51개 안에 포함한다. 단계 8 까지 다 만든 37개에 묶음 E 의 알림함 둘과 묶음 F 의 `login_lock`(2026-11-19), 단계 U 의 아홉(2026-11-23 · 24), 리뷰 R-46 의 `feedback` · 리뷰 R-38 의 `plan_seat_month`(2026-12-01) · 13-189 의 `cpi_rate`(2026-12-04)를 더한 숫자이며, 단계별 내역은 이 문서 끝의 표에 있다.
+테이블 **102개**(2026-12-26 13-359 의 `unlisted_app` · `unlisted_app_run` 을 리뷰 R-301 에서 만든다. 2026-12-25 13-357 ⑦ 의 `people_sync_hidden` 을 리뷰 411 에서 만들었다 — 그때 이 숫자를 고치지 않아 함께 바로잡는다. 2026-12-25 13-357 의 `people_sync_seen` · `people_sync_excluded` · `people_sync_check` · `people_sync_run` 을 리뷰 R-300 에서 만든다 — `person` 에 칸 `syncCreatedAt`(자동 등록 시각)을 더한다. 2026-12-25 13-343 의 `incident_drill` 을 리뷰 R-289 에서 만든다 — 이때 `prisma/schema` 의 모델 수(Better Auth 의 `session` · `account` · `verification` · `passkey` 를 뺀 수)로 다시 셌다. 앞 판의 90 은 그 뒤 만든 표(`violation_case` 등)를 빠뜨렸다. 2026-12-24 13-313 의 `cloud_link_dismiss` 를 리뷰 R-265 에서 만든다. 같은 날 13-350 의 `cloud_map` 을 리뷰 R-294 에서 만든다. 같은 날 13-319 의 `cloud_exposure` · `public_candidate` 를 리뷰 R-271 에서 만들었다 — 그때 이 숫자를 고치지 않아 함께 바로잡는다. 2026-12-23 13-349 의 `seat_sync_connection` · `seat_sync_run` · `seat_sync_sku` · `seat_sync_email_link` · `seat_sync_unmatched` 를 리뷰 R-293 에서 만든다. 같은 날 13-348 의 `device_key` · `device_code` 를 리뷰 R-292 에서 만든다 — Better Auth 패스키 플러그인의 `passkey` 는 `session` · `account` 처럼 따로 센다. 이때 `prisma/schema` 의 모델 수로 다시 셌다 — 앞 판의 73 은 몇 판의 표를 빠뜨렸다. 2026-12-23 13-290 의 `training_sync_run` · `training_sync_unknown` 을 리뷰 R-244 에서 만든다. 같은 날 13-346 의 `periodic_check_target` 을 리뷰 R-278 에서 만든다. 같은 날 13-342 의 `cloud_bill` · `cloud_account` · `cloud_credential` 을 리뷰 R-288 에서 만든다. 같은 날 13-289 의 `pi_access_log` 를 리뷰 R-243 에서 만든다. 2026-12-22 13-315 의 `release_check` 를 리뷰 R-267 에서 만든다. 같은 날 13-312 의 `os_update_record` 를 리뷰 R-264 에서 만든다. 같은 날 13-304 의 `deploy_record` 를 리뷰 R-258 에서 만든다. 2026-12-20 13-283 의 `domain_check` 를 리뷰 R-237 에서 만든다. 같은 날 13-280 의 `cloud_resource` · `cloud_missing` · `cloud_sync_run` 을 리뷰 R-233 에서 만든다. 같은 날 13-278 의 `endpoint_status` · `endpoint_collect_run` 을 리뷰 R-231 에서 만든다. 2026-12-17 13-257 의 `work_location` · `access_location` 을 리뷰 R-195 에서 만든다. 같은 날 13-253 의 `network_map_version` 을 리뷰 R-191 에서 만든다. 같은 날 13-249 의 `periodic_check` 는 리뷰 R-188. 그 앞 2026-12-16 13-241 의 `log_review` 는 리뷰 R-177). Better Auth 가 만드는 `session` `account` `verification` 은 따로 세고, `user` 는 우리가 필드를 더하므로 51개 안에 포함한다. 단계 8 까지 다 만든 37개에 묶음 E 의 알림함 둘과 묶음 F 의 `login_lock`(2026-11-19), 단계 U 의 아홉(2026-11-23 · 24), 리뷰 R-46 의 `feedback` · 리뷰 R-38 의 `plan_seat_month`(2026-12-01) · 13-189 의 `cpi_rate`(2026-12-04)를 더한 숫자이며, 단계별 내역은 이 문서 끝의 표에 있다.
 
-> **표 제목 끝의 "ISMS-P 2.x.x" 는 그 표가 증적이 되는 인증기준 번호다**(2026-11-25 형운님, 03-decisions 2-1 — 2023 개정 기준). 번호가 없는 표는 업무상 필요하거나 인증과 무관하다. 표를 새로 만들면 2-1 표에 줄을 더하고 여기 제목에 번호를 적는다.
+> **표 제목 끝의 "ISMS-P 2.x.x" 는 그 표가 증적이 되는 인증기준 번호다**(2026-11-25 운영자, 03-decisions 2-1 — 2023 개정 기준). 번호가 없는 표는 업무상 필요하거나 인증과 무관하다. 표를 새로 만들면 2-1 표에 줄을 더하고 여기 제목에 번호를 적는다.
 
 > **이름 충돌 주의.** Better Auth 가 `account` 테이블을 만든다. 소프트웨어 계정 테이블은 `software_account` 로 둔다. 모듈 이름은 `account` 로 쓰되 테이블만 다르게 한다.
 
@@ -28,13 +28,16 @@
 | serial | string? | **부분 유니크** — 값이 있는 행에서만 유일 |
 | name | string | |
 | classId | uuid? | classification |
+| installLocationLegacy | string(200)? | 설치 위치 목록을 만들 때 위치로 묶이지 않은 옛 자유 글(그 글을 쓴 자산이 한 대뿐 — 03-decisions 13-316 ③ 보완, 리뷰 R-268). 마이그레이션만 채운다. 설치 위치 값이 비어 있을 때 자산 상세 설치 위치 칸 `title` 로 보인다 |
 | attrs | jsonb | 분류별 속성. GIN 인덱스 |
 | opStatus | enum | IN_USE / WIPE_REQUIRED / IN_STOCK / REPAIR / DISPOSED |
 | incidentStatus | enum | NONE / SUSPECT_LOST / INVESTIGATING / LOST |
+| incidentKind | enum? | **사고 종류**(2026-12-20, 03-decisions 13-286 — 리뷰 R-240). LOSS / MALWARE / LEAK / CARRY / OTHER. 신고 때 채우고(실사 승격은 LOSS), 사고 상태가 NONE 으로 돌아가면 비운다. 이력의 전 · 후에 함께 남아 "올해 종류별 건수" 를 센다. 마이그레이션은 사고 상태가 NONE 이 아닌 자산을 LOSS 로 채운다. 칸이 없던 때의 이력은 분실로 읽는다 |
 | auditUnchecked | boolean | 실사 미확인 |
 | warrantyUntil | date? | **무상 수리(보증) 만료** — 제조사 무상 A/S 가 끝나는 날(화면 이름, 2026-12-01 13-97). 상태가 아님. 지나도 사용 중 |
 | eolUntil | date? | **내용연수 만료** — 회계상 쓰는 기간이 끝나는 날(13-97). 상태가 아님. 이름의 `eol` 은 보안 지원 종료(`eol` 모듈)와 다르다 — 코드 이름은 바꾸지 않는다 |
 | holderId | uuid? | person |
+| sharedOrgId | uuid? | organization. **공용 자산의 사용 조직**(2026-12-24, 03-decisions 13-321 · 리뷰 R-273). 회의실 PC · 복합기처럼 여럿이 쓰는 기기를 사람 대신 "공용" 에 배정하면 `holderId` 를 비우고 이 칸에 사용 조직을 적는다. **`holderId` 와 함께 찰 수 없다**(DB 검사 제약). 회수 접수 때는 그대로 두고 초기화 완료 · 폐기 때 비운다(03-flows 6 "공용 배정"). 공용 자산이 있는 조직은 지우지 못한다(`RESTRICT`, 조직 삭제가 "공용 자산이 n대 있어 지울 수 없습니다." 로 막음 — 리뷰 385) |
 | loanApproverId? · loanReason? · loanDueAt? | **지금 대여**(2026-12-17, 03-decisions 13-255 — 리뷰 R-193). 보조저장매체 표시 분류의 자산을 배정할 때 채우고(승인자 = `person.id`, 사유 200자, 반납 예정일 date) 회수할 때 비운다. 연장은 `loanDueAt` 만 바꾸고 `asset_event` `LOAN_EXTEND` 에 남긴다. 연장 횟수는 지금 배정 뒤의 `LOAN_EXTEND` 수로 센다 |
 | carryOutAt? · carryOutReason? · carryOutMemo? · carryOutApproverId? · carryInDueAt? | **지금 반출**(2026-12-17, 03-decisions 13-256 — 리뷰 R-194). 반출 기록 때 채우고(사유 `REPAIR` · `INSTALL` · `TRIP` · `OTHER`, `OTHER` 면 메모 필수 200자, 승인자 = `person.id`) 반입 기록 때 비운다. 연장은 `carryInDueAt` 만 바꾸고 `CARRY_EXTEND` 에 남긴다. 운영 상태와 무관 |
 | purchasePrice | bigint? | **개별 구매가**(원, 2026-11-24, 03-decisions 7-3). 이 자산을 가리키는 일회성 구매 계약이 **없을 때만** 쓴다. 계약을 연동하면 값은 그대로 두되 쓰지 않는다 — 연동을 풀면 다시 쓰인다. 쓰고 고치는 것은 `cost` 의 "구매 정보" 조각이며 `cost` 수정 권한이 있어야 한다(07-permissions). 바꾸면 `asset_event`(`FIELD_CHANGE` — 03-flows 의 이력 종류 목록, 전 · 후에 자산 전체)에 남는다. 쓰기는 core 창구 `core/app/asset/purchase.ts` 다(단계 U-7) |
@@ -51,7 +54,7 @@
 | osRelease | string? | 26 / 11-25h2 |
 | osEdition | string? | home / pro / enterprise |
 
-OS 세 칸과 `model` 을 `attrs` 에 넣지 않고 고정 칸으로 둔 이유는 **`os_eol` · `hw_support` 와 조인해야 하기 때문**이다. `attrs` 의 키는 분류마다 사용자가 자유롭게 정하므로 고정 조인 키가 될 수 없다. MDM 수집기가 붙기 전에는 자산 등록 시 수동으로 적는다.
+OS 세 칸과 `model` 을 `attrs` 에 넣지 않고 고정 칸으로 둔 이유는 **`os_eol` · `hw_support` 와 조인해야 하기 때문**이다. `attrs` 의 키는 분류마다 사용자가 자유롭게 정하므로 고정 조인 키가 될 수 없다. PC 관리 프로그램 연동(13-278, `endpoint_status`)을 켠 설치처는 매일 수집이 OS 두 칸(`osProduct` · `osRelease`)을 덮어쓰고 자산 이력에 이전 → 새를 남긴다. 연동하지 않은 설치처와 수집 대상이 아닌 자산은 등록 때 직접 적는다.
 
 `EXPIRED` 상태는 없다. 보증·내용연수는 날짜일 뿐이다.
 
@@ -61,7 +64,7 @@ OS 세 칸과 `model` 을 `attrs` 에 넣지 않고 고정 칸으로 둔 이유�
 |---|---|---|
 | id | uuid | PK |
 | assetId | uuid | asset.id |
-| type | string | ASSIGN / RETURN / WIPE_DONE / DISPOSE / LOST_REPORT / LOAN_EXTEND(13-255) / CARRY_OUT · CARRY_IN · CARRY_EXTEND(13-256) 등 |
+| type | string | ASSIGN / RETURN / WIPE_DONE / DISPOSE / LOST_REPORT / LOAN_EXTEND(13-255) / CARRY_OUT · CARRY_IN · CARRY_EXTEND(13-256) / RECOVERY_PLAN · RECOVERY_TEST(13-302) / SITE_WORK(13-324, 03-flows 45) / PUBLIC_EXPOSURE · PUBLIC_CANDIDATE(13-319, 03-flows 42) / INSPECT_CYCLE_DEFAULT(13-354, 마이그레이션만) 등 |
 | before / after | jsonb | 변경 전후 전체 |
 | actorId | string? | 수행자 |
 | occurredAt | datetime | 트랜잭션 시작 시각이다(`CURRENT_TIMESTAMP`). 한 트랜잭션의 이벤트는 같은 값을 갖는다 |
@@ -70,7 +73,7 @@ OS 세 칸과 `model` 을 `attrs` 에 넣지 않고 고정 칸으로 둔 이유�
 | batchId | uuid? | CSV 가져오기 묶음(`import_batch.id`). 가져오기가 남긴 `REGISTER`·`IMPORT_UPDATE`·전이 이벤트와 그 묶음을 되돌린 `REVERT` 에만 있다. 단계 7 에서 더했다 — 03-flows 14 가 "batchId 로 묶어 한 번에 되돌린다" 고 적었는데 칸이 없었다. **외래키를 걸지 않는다** — 묶음은 3개월 뒤 지우고 이력은 3년 남는다 |
 | note | string? | 사람이 적은 사유. 분실 신고·판정에 쓴다(03-flows 8). 단계 7 에서 더했다 — before/after 는 자산의 모양이라 사유를 담을 자리가 없었다 |
 
-append-only. 수정·삭제하지 않는다. 보관 3년.
+append-only. 수정·삭제하지 않는다. **DB 권한으로 막는다(13-268)** — 앱 역할은 이 표에 INSERT · SELECT 만 있고, 보관 기간 정리는 소유 역할의 정리 함수 `ledger_purge_log`(허용 목록 셋 · 기준일보다 이른 줄만)로만 지운다 — 그 함수도 보관 기간 안의 줄은 지우지 않는다(05-operations "DB 접속 역할"). 보관 3년.
 
 ### person — 임직원
 
@@ -83,7 +86,11 @@ append-only. 수정·삭제하지 않는다. 보관 3년.
 | jobRoleId | uuid? | job_role. 페이즈 0 에서 관계 추가 |
 | title | string? | **직책**(2026-12-01, 03-decisions 13-99 · 리뷰 R-54) — 회사 안의 직위 · 맡은 자리, 자유 입력, 비워도 됨, **40자까지**(앞뒤 공백을 빼고 비면 null). 이름 옆 보조 글 "조직 · 직책" 으로 같은 이름의 사람을 가른다. **직무(`jobRoleId`)와 다르다** — 직무는 보안 등급과 이어지고 공개 범위로 가려지지만 직책은 공개 범위를 두지 않는다. 애플리케이션 로그에 남기지 않는다. 파기 때 비운다(13-136) |
 | workLocationId | uuid? | **근무지**(2026-12-17, 03-decisions 13-257 — 리뷰 R-195). `work_location`. 접속 위치 판정의 기준. 접속 위치 기록이 꺼져 있으면 화면에 그리지 않는다. 바꾸면 `change_log` 에 전후. 파기 때 비운다 |
+| employment | enum | **고용 형태**(2026-12-23, 03-decisions 13-300 · 리뷰 R-254). `EMPLOYEE`(임직원, 기본) / `EXTERNAL`(외부 인력 — 협력사 · 파견 · 용역). 바꾸면 `change_log` 에 전후. 외부 인력의 종료 예정일이 30일 안이거나 지나면 대시보드 "곧 만료" · 오늘 할 일에 오른다(03-flows 39) |
+| vendor | string? | **소속 업체**(13-300). 외부 인력일 때만 둔다 — `EMPLOYEE` 로 바꾸면 같은 저장에서 비운다. 60자까지(앞뒤 공백을 빼고 비면 null). 공개 범위를 두지 않는다(직책과 같음). 파기 때 비운다 |
+| endsOn | date? | **종료 예정일**(13-300). 외부 인력일 때만 둔다 — `EMPLOYEE` 로 바꾸면 비운다. 비워도 된다(그때는 곧 만료 · 오늘 할 일에 오르지 않는다). 퇴사 처리와 별개 — 날짜가 지나도 상태를 바꾸지 않고 알리기만 한다 |
 | jobAssignedAt | timestamptz? | `jobRoleId` 를 정하거나 바꾼 시각(2026-11-24, 03-decisions 7-9). `directory` 가 등록 · 수정과 같은 트랜잭션에서 적는다. 마이그레이션은 직무가 있는 사람에게 `createdAt` 을 넣는다. 직무 기본 라이선스 요청(03-flows 21)이 읽는다 |
+| syncCreatedAt | timestamptz? | **임직원 자동 반영으로 등록한 시각**(2026-12-25, 03-flows 14-3 · 03-decisions 13-357 · 리뷰 R-300). 사람이 넣었으면 비어 있다. 상세 머리 회색 "자동" 태그 · 목록 줄 title · 확인 필요 "조직 없음" 이 읽는다 |
 | status | enum | ACTIVE / ON_LEAVE / LEFT |
 | retainUntil | date? | 파기 예정일 |
 | version | int | 낙관적 잠금 |
@@ -91,7 +98,7 @@ append-only. 수정·삭제하지 않는다. 보관 3년.
 
 ### org — 조직
 
-id, parentId(자기참조), name, sortOrder, headId, version, createdAt, updatedAt. 상·하위 구조이며 조직 수와 이름 모두 편집 가능. **같은 상위(최상위끼리 포함) 아래 같은 이름을 둘 수 없다**(2026-12-04 형운님, 03-decisions 13-178) — 앞뒤 공백을 뺀 이름으로, 대소문자는 가린다. 이미 겹쳐 있는 행이 있을 수 있어 DB 유일 인덱스가 아니라 service 가 만들기 · 이름 바꾸기 · 상위 옮기기에서 같은 트랜잭션 안에 확인한다. 상위가 다르면 같은 이름을 허용한다.
+id, parentId(자기참조), name, sortOrder, headId, version, createdAt, updatedAt. 상·하위 구조이며 조직 수와 이름 모두 편집 가능. **같은 상위(최상위끼리 포함) 아래 같은 이름을 둘 수 없다**(2026-12-04 운영자, 03-decisions 13-178) — 앞뒤 공백을 뺀 이름으로, 대소문자는 가린다. 이미 겹쳐 있는 행이 있을 수 있어 DB 유일 인덱스가 아니라 service 가 만들기 · 이름 바꾸기 · 상위 옮기기에서 같은 트랜잭션 안에 확인한다. 상위가 다르면 같은 이름을 허용한다.
 
 | 칸 | 타입 | 비고 |
 |---|---|---|
@@ -113,11 +120,13 @@ Better Auth 가 만들고 `additionalFields` 로 아래를 더한다.
 
 ### login_log — 로그인 이력 · ISMS-P 2.9.4 · 2.9.5
 
-id, userId?, attemptedId?, ip, userAgent?, **sessionHash?**, result(SUCCESS/FAIL/BLOCKED), failReason?, **deviceId?**, **newDevice**, at
+id, userId?, attemptedId?, ip, userAgent?, **sessionHash?**, result(SUCCESS/FAIL/BLOCKED/ENDED), failReason?, **deviceId?**, **newDevice**, **deviceKeyId?**, at
 
-토큰 원문을 남기지 않는다. 해상도·언어·지문도 수집하지 않는다. 보관 1년.
+토큰 원문을 남기지 않는다. 해상도·언어·지문도 수집하지 않는다. 수정·삭제하지 않는다. **DB 권한으로 막는다(13-268)** — 앱 역할은 이 표에 INSERT · SELECT 만 있고, 보관 기간 정리는 소유 역할의 정리 함수 `ledger_purge_log`(허용 목록 셋 · 기준일보다 이른 줄만)로만 지운다 — 그 함수도 보관 기간 안의 줄은 지우지 않는다(05-operations "DB 접속 역할"). 보관 1년.
 
 `deviceId`·`newDevice` 는 단계 6 에서 더했다. 성공한 로그인이 어느 기기(`device_cookie`)에서 왔는지, 그 로그인으로 처음 등록된 기기인지를 적는다. 실패·거부는 기기를 등록하지 않으므로 비어 있다. `failReason` 은 Better Auth 의 오류 코드(`INVALID_EMAIL_OR_PASSWORD` 등)나 거부 사유(`IP_BLOCKED` · `IP_NOT_ALLOWED`)다.
+
+**2026-12-23(13-348 · 리뷰 R-292)** — 결과에 **`ENDED`**(앱이 세션을 끝냄)를 더하고 **`deviceKeyId?`** 를 더했다. `ENDED` 줄의 `sessionHash` 는 끝난 세션이고 `failReason` 은 끝낸 이유다 — `SIGNED_IN_ELSEWHERE`(같은 사람이 다른 곳 · 같은 등록 기기에서 새로 로그인) · `DEVICE_REVOKED`(등록 기기 해제) · `ACCOUNT_LOCKED`(사용 중지 · 퇴사). 이 표는 고치지 않으므로(INSERT 만) 끝낸 사실은 새 줄로 남는다 — 심사 때 "강제 종료 기록" 이 이 줄이다. 끝난 쪽 브라우저가 다시 오면 `proxy.ts` 가 쿠키의 세션 해시로 이 줄을 찾아 로그인 화면의 안내 줄을 고른다. `deviceKeyId` 는 멀티 디바이스로 들어온 성공 로그인의 `device_key.id` 다 — 같은 기기의 이전 세션 · 해제한 기기의 세션을 이 칸으로 찾는다.
 
 ### permission_change — 권한 변경 이력 · ISMS-P 2.5.1 · 2.5.6
 
@@ -160,7 +169,7 @@ id, kind, targetId?, channel, **title, body**, **dedupeKey?**, **nextTryAt?**, s
 | `body` | 본문. 메일로도 이 글이 나간다 |
 | `dedupeKey` | 같은 알림을 두 번 만들지 않기 위한 열쇠. `expiry:2026-11-06` 처럼 **작업과 날짜**로 만든다 |
 | `nextTryAt` | 다음 발송 시각. 1분 → 5분 → 30분으로 늘린다 |
-| `href` | **누르면 갈 앱 안 경로**(2026-11-29, 03-decisions 13-29). 알림을 만드는 곳(모듈 · core)이 `notify()` 에 적는다 — 그 화면을 가진 곳이 주소를 가장 잘 안다. 언어 앞머리 없는 경로(`/software/{id}` · `/incidents` 처럼, 화면이 `/{locale}` 을 붙인다). **`/` 로 시작하고 `//` · `\` · `:` · `@` · 빈칸 · `..` 이 없는 것만**(`core/domain/notify/href.ts` 의 `isAppPath`) — 도메인 · 다른 앱으로 나가는 주소와 이메일 같은 개인정보를 담지 못한다. `notify()` 가 저장할 때, 알림함이 링크로 그릴 때 **두 번** 거른다. 저장할 때 걸리면 주소만 버리고 알림은 남긴다(로그에 종류만 — 알림을 잃지 않는 쪽을 고른다. 그 알림은 아래 `resolvedAt` 의 "예전 알림" 처럼 보이므로, 주소는 코드가 상수 경로와 id 로만 만들고 시험이 모든 만드는 곳의 주소를 거른다). 이동한 화면이 객체 단위 인가를 다시 하므로(절대 규칙 7) 주소가 볼 수 있는 범위를 넓히지 않는다. **이 칸이 생기기 전 알림은 비어 있다** — 지금처럼 펼쳐 읽는다 |
+| `href` | **누르면 갈 앱 안 경로**(2026-11-29, 03-decisions 13-29). 알림을 만드는 곳(모듈 · core)이 `notify()` 에 적는다 — 그 화면을 가진 곳이 주소를 가장 잘 안다. 언어 앞머리 없는 경로(`/software/{id}` · `/incidents` 처럼, 화면이 `/{locale}` 을 붙인다). **`/` 로 시작하고 `//` · `\` · `:` · `@` · 빈칸 · `..` 이 없는 것만**(`core/domain/notify/href.ts` 의 `isAppPath`) — 도메인 · 다른 앱으로 나가는 주소와 이메일 같은 개인정보를 담지 못한다. `notify()` 가 저장할 때, 알림함이 링크로 그릴 때 **두 번** 거른다. 저장할 때 걸리면 주소만 버리고 알림은 남긴다(로그에 종류만 — 알림을 잃지 않는 쪽을 고른다. 그 알림은 아래 `resolvedAt` 의 "예전 알림" 처럼 보이므로, 주소는 코드가 상수 경로와 id 로만 만들고 테스트가 모든 만드는 곳의 주소를 거른다). 이동한 화면이 객체 단위 인가를 다시 하므로(절대 규칙 7) 주소가 볼 수 있는 범위를 넓히지 않는다. **이 칸이 생기기 전 알림은 비어 있다** — 지금처럼 펼쳐 읽는다 |
 | `resolvedAt` | **그 알림의 일이 끝난 시각**(2026-11-29, 03-decisions 13-28). **할 일이 있는 6종만** 채운다 — 그 일을 끝낸 service 가 **같은 트랜잭션에서** core 의 `resolveNotices(kind, targetId)` 로(절대 규칙 6, 03-flows 17 "처리 완료와 누르면 가는 곳"). 알리기만 하는 7종은 비워 두고 **읽으면 처리 완료**로 본다. 알림 한 건에 하나다 — 일은 받는 사람마다가 아니라 한 번 끝난다. `href` 가 비어 있는 할 일 알림(이 칸들이 생기기 전 알림)은 끝났는지 모르므로 **읽었으면 처리 완료**로 본다. 화면 표시라 `change_log` 에 남기지 않는다 — 일 자체(판정 · 처리 · 파기)가 이미 그 모듈의 이력에 남는다 |
 | `fallback` | 최고 관리자가 **대신 받았는지**(2026-11-24, 05-questions U6-1). `NONE` — 정해진 길로 받았다 · `NO_RECEIVER` — 받을 수 있는 사람이 없었다(받는 계정을 정하지 않았거나 모두 권한이 줄었다, 지정된 사람의 계정이 없다) · `ALL_MUTED` — 받을 수 있는 사람이 1명 이상 남았고 그 전원이 끄고 있었다. 한 알림의 수신자는 모두 같은 이유로 받으므로 알림 한 줄에 둔다. 알림함이 `ALL_MUTED` 는 "받는 사람이 모두 꺼서 대신 받음", `NO_RECEIVER` 는 "받을 사람이 없어 대신 받음" 으로 적는다(03-flows 17) |
 
@@ -168,13 +177,13 @@ id, kind, targetId?, channel, **title, body**, **dedupeKey?**, **nextTryAt?**, s
 
 `result` 는 `PENDING` / `SENT` / `FAILED` 셋이다. 네 번 실패하면 `FAILED` 로 두고 더 보내지 않는다. 화면에는 그대로 남아, 메일이 못 갔어도 **로그인하면 보인다**(05-operations).
 
-`channel` 은 `SYSTEM` 과 `SLACK` 둘이다(2026-11-19, 03-flows 17). 만들 때 그 종류가 `app_setting.notifyChannels.slack` 에 있으면 `SLACK`, 아니면 `SYSTEM` 이다. `SYSTEM` 은 보낼 곳이 없어 기록으로 끝나고, `SLACK` 은 1분 작업이 종류별로 묶어 Slack 에 **종류·건수·알림함 주소만** 보낸다. `title` · `body` 는 Slack 으로 가지 않는다.
+`channel` 은 `SYSTEM` 과 `SLACK` 둘이다(2026-11-19, 03-flows 17). `SLACK` 은 "메신저 발송" 을 뜻한다 — 값 이름은 메신저 선택 이전 그대로 둔다(13-281 · 리뷰 R-234). 만들 때 그 종류가 `app_setting.notifyChannels.slack` 에 있고 메신저가 사용 안 함이 아니면 `SLACK`, 아니면 `SYSTEM` 이다. `SYSTEM` 은 보낼 곳이 없어 기록으로 끝나고, `SLACK` 은 1분 작업이 종류별로 묶어 Slack 에 **종류·건수·알림함 주소만** 보낸다. `title` · `body` 는 Slack 으로 가지 않는다.
 
 ### notification_receiver — 알림 받는 계정 (2026-11-19, 03-decisions E-3 · E-4 · E-6)
 
 kind, userId, assignedBy?, createdAt. **기본 키는 (kind, userId)** — 같은 계정을 한 종류에 두 번 넣지 않는다.
 
-`notify` 관리 권한이 있는 사람이 알림 종류마다 정한 받는 계정이다(2026-11-23 — 화면이 관리자 설정 › 알림 · Slack 으로 옮겼다). 그 종류를 **볼 권한이 있는** 계정만 넣을 수 있다(03-flows 17 의 표). 한 종류에 한 줄도 없으면 최고 관리자 전원이 받는다. 바꾸면 그 종류의 줄을 지우고 새로 넣고, 바꾸기 전과 뒤를 `change_log`(`NOTIFICATION_RECEIVER_CHANGE`)에 남긴다.
+`notify` 관리 권한이 있는 사람이 알림 종류마다 정한 받는 계정이다(2026-11-23 — 화면이 관리자 설정 › 알림 · Slack(지금 "알림 · 메신저")으로 옮겼다). 그 종류를 **볼 권한이 있는** 계정만 넣을 수 있다(03-flows 17 의 표). 한 종류에 한 줄도 없으면 최고 관리자 전원이 받는다. 바꾸면 그 종류의 줄을 지우고 새로 넣고, 바꾸기 전과 뒤를 `change_log`(`NOTIFICATION_RECEIVER_CHANGE`)에 남긴다.
 
 | 칸 | 뜻 |
 |---|---|
@@ -205,12 +214,18 @@ id, notificationId, userId, readAt?, createdAt. **(notificationId, userId) 유�
 | logoS3Key? | 아이콘. **단계 U 밖이다** — 올리고 내려주는 길을 만들지 않았다(05-questions U6-3) |
 | assetNoFormat | 예: `{분류}-{YYYY}-{seq:4}`. `{YYYY}` 는 **한국 달력 연도**다 (05-operations 시각 규정). 쓸 수 있는 자리는 `{분류}` · `{YYYY}` · `{seq:N}`(N 은 1~9) 뿐이고 **`{seq:N}` 은 정확히 하나**다 — 없으면 두 번째 등록부터 번호가 겹친다. 저장 전에 다음 번호를 미리 보이고, 바꿔도 일련번호는 처음부터 세지 않고 이어진다(2026-11-24, 05-questions U6-3). `company` 수정 권한으로 바꾸고 `change_log`(`SETTING_UPDATE`)에 전후를 같은 트랜잭션으로 남긴다 |
 | assetNoSeq | 일련번호 카운터 |
-| notifyChannels | jsonb. 채널별로 보낼 알림 종류. 지금은 `{"slack": [...]}` 하나다 — **Slack 으로도 보낼 종류의 목록이 여기 한 곳에 있다**(5-2). 기본값은 5-2 의 기본 5종이고 마이그레이션이 넣는다. 코드는 이 값을 읽고, 목록을 따로 적지 않는다. 고치는 화면은 관리자 설정 › 알림 · Slack 이다(2026-11-23, U-22) |
-| slackWebhookUrl | text, 빈 값 허용. 관리자 설정 › 알림 · Slack 의 "Slack 주소" 칸에 넣은 Incoming Webhook 주소(2026-12-02 형운님, 03-decisions 13-147). `https://hooks.slack.com/services/` 로 시작하는 것만 받는다. **서버 설정 `SLACK_WEBHOOK_URL` 이 있으면 그것이 먼저다.** 화면 · dto · 로그 · 변경 이력에 값을 싣지 않는다(끝 네 자리만 화면에) |
+| notifyChannels | jsonb. 채널별로 보낼 알림 종류. 지금은 `{"slack": [...]}` 하나다 — **메신저로도 보낼 종류의 목록이 여기 한 곳에 있다**(5-2, 열쇠 이름 `slack` 은 메신저 선택 이전 그대로 — 리뷰 R-234). 기본값은 5-2 의 기본 5종이고 마이그레이션이 넣는다. 코드는 이 값을 읽고, 목록을 따로 적지 않는다. 고치는 화면은 관리자 설정 › 알림 · 메신저다(2026-11-23, U-22) |
+| messenger | `Messenger` enum(`NONE` · `SLACK` · `TEAMS` · `GOOGLE_CHAT`), 기본 `SLACK`. 알림을 보낼 메신저(2026-12-20, 03-decisions 13-281 · 리뷰 R-234). `NONE` 이면 새 알림은 `SYSTEM` 으로만 만든다. 바꾸면 웹훅 주소를 함께 지운다(03-flows 17) |
+| messengerWebhookUrl | text, 빈 값 허용. 열 이름은 `slack_webhook_url` 그대로(이름 바꾸기 마이그레이션은 두 판으로 나눠야 해 운영 전에는 하지 않는다 — tests/arch/migration). 관리자 설정 › 알림 · 메신저의 "웹훅 주소" 칸에 넣은 주소(2026-12-02 운영자, 03-decisions 13-147 · 13-281). 선택한 메신저가 만드는 꼴만 받는다(03-flows 17). **서버 설정 `MESSENGER_WEBHOOK_URL`(옛 이름 `SLACK_WEBHOOK_URL`)이 있으면 그것이 먼저다.** 화면 · dto · 로그 · 변경 이력에 값을 싣지 않는다(끝 네 자리만 화면에) |
 | visibility | jsonb. **정보 공개 범위**(2026-11-23, U-11). `{ "software.holder": { "general": false, "manager": true }, … }`(키 이름 2026-11-24 — 05-questions U4-6). 키가 없으면 그 정보를 가진 모듈이 선언한 기본값을 쓴다. 바꾸면 `permission_change`(`VISIBILITY`)에 남는다 |
 | jobDefaultRequestsFrom | timestamptz? (2026-11-25, 05-questions U8-2 (나)). 직무 기본 라이선스 자동 요청을 켠 시각. **비면 꺼짐**(기본). `jobAssignedAt` 이 이 시각 이후인 사람만 대상이다(03-flows 21). `account` 가 `software` 수정 권한으로 관리자 설정 › 라이선스에서 켜고 끄며, `change_log`(`SETTING_UPDATE`)에 전후를 같은 트랜잭션으로 남긴다 |
 | mediaReviewCycle | `QUARTER` · `HALF` · `YEAR`, 기본 `HALF`(2026-12-17, 03-decisions 13-255). 정기 점검 "보조저장매체 실태 점검" 주기. 최고 관리자 설정에서 바꾸고 `change_log` `SETTING_UPDATE` 에 남는다 |
 | accessLocationEnabledAt? · accessLocationNoticeFileKey? · accessLocationNoticeFilename? · accessLocationNoticeDate? · accessLocationNoticeMethod? · accessLocationCityCheck | **접속 위치 기록**(2026-12-17, 03-decisions 13-257 — 리뷰 R-195). `accessLocationEnabledAt` 이 비면 꺼짐(기본). 켜려면 공지문(FileStore 열쇠 `accessLocationNoticeFileKey` + 올린 파일 이름 `accessLocationNoticeFilename` — `stored_file` 과 잇지 않음) · 공지일 · 공지 방법(`NOTICE` · `MAIL` · `SIGNED` · `OTHER`)이 모두 있어야 한다. `accessLocationCityCheck` 기본 false. 최고 관리자가 바꾸고 `change_log` `SETTING_UPDATE` 에 전후를 같은 트랜잭션으로 남긴다(03-flows 30) |
+| featuresOn | text[], 기본 운영 묶음 다섯(`monthly-export` · `inventory-audit` · `eol` · `network-map` · `feedback`) — 운영 묶음이지만 처음 설치 때 끄는 `seat-sync`(13-349 ⑦ · 리뷰 R-293)는 넣지 않는다(2026-12-23, 03-decisions 13-339 · 13-341 · 리뷰 R-287). **켠 기능 중 끌 수 있는 것**(운영 · 보안과 심사)의 목록 — 기본 묶음은 적지 않는다(늘 켬). 기능 이름 · 묶음은 코드 한 곳(`core/domain/features.ts`). 목록에 없는 기능은 꺼짐이다. 관리자 설정 › 기능에서 최고 관리자가 바꾸고, 변경 사유와 함께 `change_log` `SETTING_UPDATE` 에 이전 → 이후가 남는다. **업데이트 설치처의 처음 값**(13-341 ⑥)은 마이그레이션이 정한다 — 이 열이 생길 때 끌 수 있는 기능은 모두 운영 묶음이라 기본값(모두 켬)이 "기록이 있는 기능은 켬" 과 같다. 보안과 심사 기능을 더하는 PR 은 자기 마이그레이션에서 그 기능의 기록이 하나라도 있으면 이 목록에 더한다 |
+| passwordMinLength | int, 기본 15, 8 ~ 64(DB 검사 제약 `app_setting_password_min_length_check`)(2026-12-22, 03-decisions 13-338 · 리뷰 R-285). 비밀번호를 새로 정하거나 바꿀 때의 최소 길이. 관리자 설정 › 접속 보안에서 `access_security` 수정 권한으로 바꾸고, 변경 사유와 함께 `change_log` `SETTING_UPDATE` 에 이전 → 이후가 남는다. 기존 비밀번호는 다음 변경 때부터 적용된다. 로그인 길이는 이 값이 아니라 하한 8자다(03-flows 1) |
+| multiDevice | bool, 기본 false(2026-12-23, 03-decisions 13-348 · 리뷰 R-292). 켜면 패스키 + 기기 등록 키가 모두 맞아야 로그인된다(03-flows 1 "멀티 디바이스"). 꺼져 있으면 한 사람 한 세션. 관리자 설정 › 접속 보안에서 `access_security` 수정 권한으로 바꾸고, 변경 사유와 함께 `change_log` `SETTING_UPDATE` 에 이전 → 이후가 남는다. 켤 때는 켜는 사람의 지금 기기가 등록돼 있어야 한다. 잠겼을 때는 서버 명령 `npm run multi-device:off` 로 끈다(05-operations) |
+| internetControlKeyRoles | bool, 기본 false(2026-12-24, 03-decisions 13-322 · 리뷰 R-274). 인터넷 접속 통제 대상 기준 "1등급 직무" — 켜면 1등급 직무의 재직 · 휴직자(13-301 과 같은 범위)가 대상자다(03-flows 26 "인터넷 접속 통제 확인 줄"). 관리자 설정 › 접속 보안에서 `access_security` 수정 권한으로 바꾸고, 변경 사유와 함께 `change_log` `SETTING_UPDATE` 에 이전 → 이후가 남는다 |
+| internetControlExporters | bool, 기본 false(2026-12-24, 13-322 · 리뷰 R-274). 대상 기준 "마스킹 없는 내보내기 권한자" — 켜면 즉시 내보내기를 가림 없이 만들 수 있는 계정(`export` 수정 또는 최고 관리자, 로그인이 막힌 계정 제외)에 이어진 재직 · 휴직 임직원이 대상자다. 바꾸는 권한 · 기록은 위 줄과 같다. 두 칸이 모두 false 면 대상자가 없다 |
 | ciaCriteria | jsonb? (2026-11-24, 03-decisions 7-7). CIA 점수 기준 문구. `{ "c": { "meaning": …, "3": …, "2": …, "1": … }, "i": …, "a": … }`. 비어 있거나 칸이 없으면 `directory` 의 기본 문구(`screens.md` 직무 및 보안 등급의 표)를 쓴다. `directory` 가 `job_grade` 수정 권한으로 쓰고, `change_log`(`SETTING_UPDATE`)에 전후를 같은 트랜잭션으로 남긴다. 직무의 점수는 건드리지 않는다 |
 | updatedAt | |
 
@@ -233,7 +248,7 @@ id, notificationId, userId, readAt?, createdAt. **(notificationId, userId) 유�
 | at | |
 | source | ui / csv / api / system / **seed** — `seed` 는 시드(`prisma/seed.ts`)가 남긴 줄이다(2026-11-28, 03-decisions 13-26). 수행자가 없고 화면은 "시스템(초기 자료)" 로 보인다. 문자열 칸이라 값을 더해도 마이그레이션은 없다 |
 
-append-only. 수정·삭제하지 않는다. 보관 3년 — `asset_event` 와 같다. **3년이 지나면 지우되 보관 기간 정리 기록(`type` 이 `_PURGE` 로 끝나는 줄)은 남긴다**(2026-11-19, 03-decisions 5-4 (다)) — "언제 무엇을 지웠는가" 를 보이기 위해서다. 지우는 작업은 `change-log-cleanup`(05-operations)이다. 퇴사자의 이름 · 이메일이 라벨과 전 · 후 값에 남아도 늦어도 3년 안에 사라진다(5-3 (가)).
+append-only. 수정·삭제하지 않는다. **DB 권한으로 막는다(13-268)** — 앱 역할은 이 표에 INSERT · SELECT 만 있고, 보관 기간 정리는 소유 역할의 정리 함수 `ledger_purge_log`(허용 목록 셋 · 기준일보다 이른 줄만)로만 지운다 — 그 함수도 보관 기간 안의 줄은 지우지 않는다(05-operations "DB 접속 역할"). 보관 3년 — `asset_event` 와 같다. 정리 함수가 `_PURGE` 줄을 남긴다. **3년이 지나면 지우되 보관 기간 정리 기록(`type` 이 `_PURGE` 로 끝나는 줄)은 남긴다**(2026-11-19, 03-decisions 5-4 (다)) — "언제 무엇을 지웠는가" 를 보이기 위해서다. 지우는 작업은 `change-log-cleanup`(05-operations)이다. 퇴사자의 이름 · 이메일이 라벨과 전 · 후 값에 남아도 늦어도 3년 안에 사라진다(5-3 (가)).
 
 **`label` 이 있는 이유.** 목록에서 `before`·`after` 를 펼쳐 읽게 하면 한 건을 확인할 때마다 jsonb 를 눈으로 비교해야 한다. 목록은 "무엇이 언제 바뀌었는지" 까지만 보여주고, 상세와 내보내기에서 전후 값을 준다.
 
@@ -301,6 +316,7 @@ userId, kind, createdAt. 기본 키 (userId, kind). 일반 설정의 "받을 알
 | code | 자산번호 양식의 `{분류}` 자리에 들어감. 영문 대문자 2~4자 |
 | order | 같은 부모 안에서의 표시 순서. `docs/screens.md` 의 순서 변경에 쓰임 |
 | removableMedia | boolean, 기본 false. **보조저장매체 표시**(2026-12-17, 03-decisions 13-255). 켜면 이 분류와 하위 분류의 자산을 배정할 때 승인자 · 사유 · 반납 예정일을 받는다(03-flows 6). 하위는 위의 값을 물려받는다 |
+| securitySystem | boolean, 기본 false. **보안시스템 표시**(2026-12-24, 03-decisions 13-314 · 리뷰 R-266). 켜면 이 분류와 하위 분류의 폐기하지 않은 자산이 정기 점검 "보안시스템 정책 검토"(03-flows 26)의 대상이다. 하위는 위의 값을 물려받는다. 기능 `security-systems` 가 꺼져도 값은 지우지 않는다 |
 | usefulLifeYears? | **내용연수(년)**(2026-12-04, 03-decisions 13-187). 1 ~ 20 정수. 비우면 상위의 값을 물려받고, 하위에 값이 있으면 하위가 이긴다(속성 상속과 같은 방향). 자산 등록 때 `eolUntil` 을 취득일 + 연수로 미리 채우고, 재무의 감가상각이 쓴다. 바꿔도 이미 있는 자산의 `eolUntil` 은 고치지 않는다 — 감가상각은 자산의 `eolUntil` 을 먼저 본다 |
 | version | 낙관적 잠금 |
 | createdAt / updatedAt | |
@@ -311,7 +327,7 @@ userId, kind, createdAt. 기본 키 (userId, kind). 일반 설정의 "받을 알
 
 대/중/소 3단계다.
 
-**`asset.classId` 는 말단 분류(소분류가 있으면 소분류)만 가리킨다.** 속성은 **상위에서 상속된다** — 중분류에 정의한 속성은 그 아래 모든 소분류의 자산에 나타난다. 같은 `key` 가 상위와 하위에 있으면 하위가 이긴다.
+**`asset.classId` 는 최하위 분류(소분류가 있으면 소분류)만 가리킨다.** 속성은 **상위에서 상속된다** — 중분류에 정의한 속성은 그 아래 모든 소분류의 자산에 나타난다. 같은 `key` 가 상위와 하위에 있으면 하위가 이긴다.
 
 **상위는 바꿀 수 있다 — 옮기기**(2026-11-19, 03-decisions 6-3, 03-flows 20). 분류를 다른 상위 아래로 옮기면 `parentId` 가 바뀌고, 그 분류와 **하위 분류 전체의 `level`** 이 같은 만큼 바뀐다. 옮긴 뒤 3단계를 넘거나, 새 상위가 자산이 붙은 말단이면 막는다. `code` 는 바뀌지 않으므로 자산번호도 바뀌지 않는다. `level` 은 상위 관계에서 계산되는 값이지만 칸으로 둔다 — 목록 정렬과 3단계 검사가 매번 체인을 따라가지 않게 하려는 것이고, 옮기기가 하위까지 한 트랜잭션에서 함께 고친다.
 
@@ -374,7 +390,7 @@ id, name(유일), ciaC, ciaI, ciaA, order, version, createdAt, updatedAt. 자산
 
 ---
 
-## 페이즈 1 (11)
+## 페이즈 1 (12)
 
 ### software — 소프트웨어
 
@@ -393,6 +409,20 @@ id, name, vendor, type(saas / internal / package), note?, **managerId?**, **mana
 
 "지금 유효한 계약" 은 `contract_target` 을 타고 `contract.endDate` 로 고른다. 칸으로 들고 있지 않는다.
 
+### software_review — 도입 소프트웨어 보안 검토 기록 · ISMS-P 2.8.1 (2026-12-20, 03-decisions 13-285 · 리뷰 R-239)
+
+| 칸 | 비고 |
+|---|---|
+| id | uuid |
+| softwareId | `software.id` |
+| reviewedOn | 검토일(한국 날짜). 미래 날짜는 받지 않는다 |
+| result | `APPROVED`(승인) · `CONDITIONAL`(조건부) · `ON_HOLD`(보류) |
+| fileKey? · filename? · size? | 검토 문서(FileStore 열쇠 `software-reviews/<id>`, 10MB 까지). 없으면 날짜 · 결론만. 조건 내용은 문서에 둔다(13-285 ①) |
+| createdBy | 기록한 로그인 계정(`user.id`) |
+| createdAt | 기록 시각 |
+
+`account` 모듈의 표다(`software` 옆). 다시 검토하면 새 줄을 더하고 지난 줄은 남는다 — 화면은 검토일이 가장 늦은 줄(같은 날이면 늦게 기록한 줄)을 보인다. 소프트웨어를 지우면 줄과 파일을 함께 지운다. 저장은 `change_log` `SW_REVIEW` 와 같은 트랜잭션(03-flows 35). 첨부(`attachment`)는 lifecycle 의 표이고 lifecycle 은 account 와 같은 층 1 이라(같은 층끼리 참조 금지) 쓸 수 없어 서약서(`security_pledge`)와 같이 `FileStore` 에 직접 둔다.
+
 ### license_plan — 라이선스 플랜
 
 id, softwareId, name, seatTotal, unitPrice, unitPriceMonths, currency, order, **isDefault**, version
@@ -405,7 +435,7 @@ Sketchline 의 보기 전용·개발·Professional, Docuworks 의 Standard·Prem
 
 `(id, softwareId)` 에 유니크를 둔다. 계정이 **같은 소프트웨어의** 플랜만 가리키도록 복합 외래키를 받쳐 주기 위한 것이다.
 
-**`isDefault` — 기본 플랜**(2026-12-01, 03-decisions 13-123 · 리뷰 R-38). 플랜을 따로 두지 않는 소프트웨어도 좌석 상한 · 좌석당 단가를 가지도록, 소프트웨어마다 **하나**의 기본 플랜을 둔다(부분 유니크 `license_plan_one_default` — `isDefault` 인 줄은 소프트웨어마다 하나). 소프트웨어를 만들 때 저절로 생기고(`name` 칸이 비지 않으므로 "기본 플랜" 으로 적는다. **기본 플랜 하나뿐이면 플랜 이름을 어디에도 보이지 않는다**(13-127) — 소프트웨어 상세의 플랜 요약 표 · 플랜 칩 · 계정 목록의 플랜 열, 소프트웨어 목록 · 계정 관리 목록 · 임직원 상세 라이선스의 플랜 칸은 비우고, 할당 묶음 · 임직원 상세 부여는 플랜을 고르지 않고 기본 플랜으로 넣으며, 내보내기의 플랜 열은 빈 칸이다. 좌석 · 월간 비용은 소프트웨어 상세 요약 줄에, 상한 · 단가 · 단가 기준은 소프트웨어 등록 · 수정 칸에 보인다. 다른 플랜과 함께 남아 있으면 — 옮기지 않은 계정이 있을 때 — 어디서나 "기본 플랜" 으로 보인다), 소프트웨어를 지울 때 계정이 없으면 함께 지운다. 다른 플랜을 처음 더하면 기본 플랜의 계정을 그 플랜으로 옮길지 묻는다. 마이그레이션(`20261201120000_plan_seat_month`)이 플랜 없는 소프트웨어마다 기본 플랜을 만들고 그 소프트웨어의 플랜 없는 계정을 이어 좌석을 켠다 — 상한 · 단가가 없어 비용은 바뀌지 않는다. 플랜이 이미 있는 소프트웨어의 플랜 없는 계정(관리 전용)은 건드리지 않는다.
+**`isDefault` — 기본 플랜**(2026-12-01, 03-decisions 13-123 · 리뷰 R-38). 플랜을 따로 두지 않는 소프트웨어도 좌석 상한 · 좌석당 단가를 가지도록, 소프트웨어마다 **하나**의 기본 플랜을 둔다(부분 유니크 `license_plan_one_default` — `isDefault` 인 줄은 소프트웨어마다 하나). 소프트웨어를 만들 때 저절로 생기고(`name` 칸이 비지 않으므로 "기본 플랜" 으로 적는다. **기본 플랜 하나뿐이면 플랜 이름을 어디에도 보이지 않는다**(13-127) — 소프트웨어 상세의 플랜 요약 표 · 플랜 칩 · 계정 목록의 플랜 열, 소프트웨어 목록 · 계정 관리 목록 · 임직원 상세 라이선스의 플랜 칸은 비우고, 할당 묶음 · 임직원 상세 부여는 플랜을 고르지 않고 기본 플랜으로 넣으며, 내보내기의 플랜 열은 빈 칸이다. 좌석 · 월간 비용은 소프트웨어 상세 요약 줄에, 상한 · 단가 · 단가 기준은 소프트웨어 등록 · 수정 칸에 보인다. 다른 플랜과 함께 남아 있으면 — 옮기지 않은 계정이 있을 때 — 어디서나 "기본 플랜" 으로 보인다), 소프트웨어를 지울 때 계정이 없으면 함께 지운다. 다른 플랜을 처음 더하면 기본 플랜의 계정을 그 플랜으로 옮길지 묻는다. 옮긴 뒤 기본 플랜이 비고 지난 달 비용 기록(`plan_seat_month`)이 없으면 기본 플랜을 지운다(`PLAN_DELETE`). 다만 아래 셋 중 하나가 가리키면 지우지 않고 남긴다 — 직무 기본 라이선스(`job_default_plan`) · 라이선스 요청(`account_request`) · **업무 도구 연동 라이선스(`seat_sync_sku.planId`, 2026-12-23 03-decisions 13-351 ③ · 리뷰 R-295 — 플랜을 처음 더해도 연결은 기본 플랜에 남는다)**. 남은 기본 플랜은 다른 플랜과 함께 있으므로 "기본 플랜" 으로 보인다(13-127). 마이그레이션(`20261201120000_plan_seat_month`)이 플랜 없는 소프트웨어마다 기본 플랜을 만들고 그 소프트웨어의 플랜 없는 계정을 이어 좌석을 켠다 — 상한 · 단가가 없어 비용은 바뀌지 않는다. 플랜이 이미 있는 소프트웨어의 플랜 없는 계정(관리 전용)은 건드리지 않는다.
 
 ### plan_seat_month — 플랜의 달별 좌석 · 단가 (2026-12-01, 03-decisions 13-121 · 13-125 · 13-126, 리뷰 R-38)
 
@@ -432,6 +462,7 @@ id, planId, softwareId, period(YYYY-MM), seatCap?, seatsUsed, unitPrice?, unitPr
 | sharedAccountResponsibleId? | 공용계정 책임자. 칸은 `shared_account_responsible_id` |
 | sharedAccountResponsiblePendingId? | 이관을 기다리는 공용계정 책임자(2026-11-24, 03-decisions 8-3). 칸은 `shared_account_responsible_pending_id`. 자산의 `managerPendingId` 와 같다 |
 | status | ACTIVE / SUSPENDED / RELEASED |
+| autoProvider? · autoSyncedAt? · autoOff · autoMissingAt? | 업무 도구 시트 자동 반영(2026-12-23, 03-flows 41 · 03-decisions 13-349 · 리뷰 R-293). `autoProvider` 는 이 할당을 넣은 공급자(`GOOGLE` · `MICROSOFT`, 비면 직접 넣음) — 화면의 회색 "자동" 태그. `autoSyncedAt` 은 마지막으로 공급자 배정과 맞은 수집 시각(태그 title). `autoOff` 는 사람이 자동 할당을 직접 수정했는가 — 켜지면 태그가 사라지고 수집이 덮지도 해제하지도 않는다. `autoMissingAt` 은 공급자 배정에 없는데 자동 해제 대상이 아니라 확인 필요 "연동에 없음" 에 업로드 시각(다시 보이면 · 해제되면 비운다) |
 
 `status` 는 **계정 자체의 상태**다. "회수 대기" 는 여기에 넣지 않는다 — `personId` 가 가리키는 사람이 `LEFT` 인데 계정이 `ACTIVE` 면 그것이 회수 대기이므로, 칸을 따로 두면 두 값이 어긋날 자리가 생긴다. 상태는 **파생**으로 본다.
 
@@ -445,6 +476,75 @@ DB 가 막는 것 넷. 전부 service 규율에 맡기면 한 곳만 빠뜨려�
 | `consumesSeat` 인데 `planId` 가 없음 | 묶을 플랜이 없어 **어느 좌석 바에도 나타나지 않는다.** 10석을 다 썼다고 보이는데 실제로는 11명이 쓴다 |
 | 공용계정에 책임자가 없음 / 개인 계정에 책임자가 있음 | 03-flows 11 의 "책임자 1명 상시 유지" |
 | 같은 사람이 같은 플랜을 두 번 | 라이선스 수량을 한 사람이 둘 차지한다. 다른 플랜 둘(풀 + 뷰어)은 허용한다 |
+
+### seat_sync_connection — 업무 도구 연결 정보 (2026-12-23, 03-flows 41 · 03-decisions 13-349 ③ · 리뷰 R-293)
+
+| 칸 | 비고 |
+|---|---|
+| provider | 기본키. `GOOGLE` · `MICROSOFT` |
+| sealed | 연결 정보(Google 서비스 계정 키 · 대리 관리자 · 고객 ID, Microsoft 테넌트 · 클라이언트 ID · 클라이언트 암호)의 AES-256-GCM 암호문(`core/infra/secret-box`). 평문은 어느 칸에도 없다 |
+| hint | 끝 4자리 — Google 키 ID · Microsoft 클라이언트 ID. 화면 · 변경 이력에 보이는 것은 이것뿐 |
+| savedAt · savedBy? | 저장 시각 · 저장한 계정 id |
+| missing | 저장 때 확인에서 권한이 없던 이름(예 `LicenseAssignment.Read.All`) |
+
+최고 관리자만 쓰고 지운다. **주인은 core**(`core/app/workspace`, 2026-12-25 03-decisions 13-357 ④ · 리뷰 R-300) — 업무 도구 시트 자동 반영(account, 층 1)과 임직원 자동 반영(directory, 층 0)이 함께 읽는다. 표 이름 · 칸은 그대로다(처음에는 account 가 주인이었다).
+
+### seat_sync_run — 업무 도구 시트 수집 실행 (2026-12-23, 리뷰 R-293)
+
+| 칸 | 비고 |
+|---|---|
+| id · provider · startedAt · finishedAt? | |
+| ok | 성공 여부 |
+| users · assigned · released · kept · unmatched · missing · over | 받은 배정 수 · 자동 할당 · 자동 해제 · 그대로 · 확인 필요(사람 없음 · 이메일 중복) · 연동에 없음 · 상한 넘긴 플랜 수 |
+| failReason? | `CONFIG` · `AUTH` · `HTTP` · `NETWORK` · `PARSE` — 응답 본문 · 주소 · 자격 · 이메일은 적지 않는다(절대 규칙 9) |
+
+외부 연동 줄의 마지막 수집 · 실패 일수가 읽는다. 1년 뒤 지운다.
+
+### seat_sync_sku — 공급자 라이선스(SKU)와 플랜 연결 (2026-12-23, 리뷰 R-293)
+
+| 칸 | 비고 |
+|---|---|
+| provider · skuKey | 묶음 기본키. Google `Google-Apps/<skuId>`, Microsoft `skuId`(GUID) |
+| name | 표시 이름(Google `skuName`, Microsoft `skuPartNumber`) |
+| assigned · purchased? | 배정 수 · 구매 수(Microsoft `prepaidUnits.enabled` 만) |
+| lastSeenAt | 마지막으로 응답에 보인 시각 |
+| planId? | 연결한 플랜(유일 — 한 플랜은 한 SKU 에만). 사람이 정하고 수집은 바꾸지 않는다. 플랜을 지우면 비운다 |
+
+### seat_sync_email_link — 연결을 기억한 이메일 (2026-12-23, 13-349 ⑤ · 리뷰 R-293)
+
+email(기본키, 소문자) · personId · linkedBy? · linkedAt. 확인 필요 줄에서 사람을 연결하면 남는다 — 같은 이메일은 다시 묻지 않는다. 사람을 파기하면 다음 수집이 지운다(층 0 의 파기가 층 1 의 표를 쓰지 않는다).
+
+### seat_sync_unmatched — 확인 필요 공급자 배정 (2026-12-23, 13-349 ⑤ · 리뷰 R-293)
+
+provider · email · skuKey(묶음 기본키) · reason(`NO_PERSON` · `DUPLICATE`) · firstSeenAt. 실행마다 그 공급자 몫을 다시 쓴다(처음 보인 시각은 이어받는다). 연결 안 된 SKU 의 배정은 넣지 않는다.
+
+### unlisted_app — 원장에 없는 업무 도구 (2026-12-26, 03-flows 47 · 03-decisions 13-359 · 리뷰 R-301)
+
+provider(`MICROSOFT` — Google 은 13-359 ⑥ 뒤) · appKey(공급자의 앱 열쇠 — Microsoft 서비스 주체 id) — 묶음 기본키. name(앱 이름, 200자) · userCount(사용자 수, 목록에서 내리면 0) · allUsers(관리자 전체 동의 — 화면 "전체") · firstSeenAt · lastSeenAt · softwareId?(이어진 소프트웨어, 지우면 `SetNull` — 줄이 다시 보인다) · linkedAt?(이은 시각 — 자동으로 이었으면 linkedBy 없음) · linkedBy? · excludedAt?(대상 아님) · excludedBy?. 판정 = 이어짐 · 대상 아님 · 판정 안 함(둘 다 없음). 줄은 지우지 않는다(판정 기억). 주인은 account.
+
+### unlisted_app_run — 원장에 없는 업무 도구 수집 실행 (2026-12-26, 리뷰 R-301)
+
+id · at · provider · ok · reason?(`CONFIG` · `AUTH` · `HTTP` · `NETWORK` · `PARSE` — 실패만) · apps(받은 앱 수 — 가려낸 뒤) · linked(그날 자동으로 이은 수). 끝까지 받지 못한 날도 한 줄. 1년 뒤 지운다(보관 기간 정리). 주인은 account.
+
+### people_sync_seen — 공급자 사용자를 마지막으로 본 시각 (2026-12-25, 03-flows 14-3 · 03-decisions 13-357 · 리뷰 R-300)
+
+provider(`GOOGLE` · `MICROSOFT`) · email(소문자, 기본 이메일과 별칭 모두 줄 하나씩) — 묶음 기본키. active(마지막으로 볼 때 활성) · firstSeenAt · lastSeenAt. "목록에 없음 · 전에 보인 적 있음" 판정에 쓴다. 목록을 끝까지 받은 실행만 쓴다. 사람을 파기하면 그 사람의 이메일 줄을 같은 트랜잭션에서 지운다. 주인은 directory.
+
+### people_sync_excluded — 대상 아님 이메일 (2026-12-25, 리뷰 R-300)
+
+email(기본키, 소문자) · name(지울 때의 이름 — 복원 창에 보인다) · excludedAt · excludedBy?. 수집이 다시 등록하지 않는다. [복원]은 줄을 지운다. 주인은 directory.
+
+### people_sync_check — 임직원 확인 필요 (2026-12-25, 리뷰 R-300)
+
+personId(기본키) · reason(`SUSPENDED` 공급자에서 정지 · `LEFT_ACTIVE` 퇴사자 계정 활성) · provider? (한 공급자만 보고 정한 줄) · since(처음 표시된 시각, 실행마다 이어받는다). 실행마다 목록을 끝까지 받은 공급자 몫을 다시 쓴다. "조직 없음" 은 줄을 두지 않고 계산한다(`person.syncCreatedAt` 있음 · 조직 없음 · 퇴사 아님). 주인은 directory.
+
+### people_sync_hidden — 숨긴 확인 필요 줄 (2026-12-25, 13-357 ⑦ · 리뷰 411)
+
+personId · reason(`SUSPENDED` · `LEFT_ACTIVE` · `NO_ORG`) — 묶음 기본키. hiddenAt · hiddenBy?. [대상 아님] 을 눌렀지만 지울 수 없는 사람(직접 등록했거나 기록이 있음)의 그 이유 확인 줄을 다시 띄우지 않는다 — 수집은 이 (사람 · 이유)의 `people_sync_check` 줄을 만들지 않고, "조직 없음" 계산도 뺀다. [복원]은 줄을 지운다. 사람을 지우면 함께 지워지고(`ON DELETE CASCADE`), 파기하면 같은 트랜잭션에서 지운다. 주인은 directory.
+
+### people_sync_run — 임직원 자동 반영 실행 (2026-12-25, 리뷰 R-300)
+
+id · provider · startedAt · finishedAt? · ok · users(받은 활성 사용자 수) · created(등록) · flagged(확인 필요 — 공급자에서 정지 · 퇴사자 계정 활성) · failReason?(`CONFIG` · `AUTH` · `HTTP` · `NETWORK` · `PARSE` 만 — 이메일 · 응답 본문 없음). 1년 뒤 지운다(`people-sync-run-cleanup`). 주인은 directory.
 
 ### account_request — 할당·해제 요청 (2026-11-23, U-10)
 
@@ -492,7 +592,7 @@ id, name, vendor, cycle(ANNUAL/MONTHLY/ONETIME), amount, currency, startDate, en
 | 자동으로 채우는 값 | 시작일부터 **종료일 다음 날**까지 꽉 찬 달 수(내림), 적어도 1. 2026/12/01 ~ 2027/11/30 · 12/01 · 12/15 · 12/20 은 모두 12 |
 | 고칠 수 있는 범위 | 1 이상, 날짜가 걸친 달 수(시작 달부터 종료일이 속한 달까지) 이하. 넘으면 저장을 막는다. CHECK `contract_months_positive`(1 이상) |
 | 월간 계약 | 월 금액을 그대로 넣는 달의 수다 |
-| 화면 | 계약 화면의 종료일 옆에 "계약 개월 수" 칸. 날짜를 바꾸면 다시 채우고, 사람이 고친 값은 날짜를 다시 바꿀 때까지 그대로 둔다. 자동값과 다르면 "날짜로 센 값 13 과 다름" 을 함께 보인다 |
+| 화면 | 계약 화면의 종료일 옆에 "계약 개월 수" 칸. 날짜를 바꾸면 다시 채우고, 사람이 고친 값은 날짜를 다시 바꿀 때까지 그대로 둔다. 자동값과 다르면 "날짜로 계산한 값 13 과 다름" 을 함께 보인다 |
 | 이미 있는 계약 | 마이그레이션이 위 자동값으로 채운다. 예전 규칙(시작 달 ~ 종료 달)과 달라진 계약은 월간 비용을 다시 만든다 — 03-flows 12 "다시 만드는 때" 와 같은 규칙(결제가 붙은 달은 남긴다) |
 
 **중도 해지는 삭제가 아니라 `terminatedAt` 이다.** 해지일을 적으면 결제 기록과 해지 전 월간 비용은 그대로 남고, **다음 달부터 월간 비용이 0 이 된다.** 해지일이 달 중간이면 그 달까지는 그대로 두고 다음 달부터 0 으로 한다 — 일할 계산은 하지 않는다.
@@ -506,6 +606,21 @@ id, name, vendor, cycle(ANNUAL/MONTHLY/ONETIME), amount, currency, startDate, en
 **보관은 해지와 다르다.** `archivedAt` 은 목록에서 치우기만 하고 **비용 숫자를 건드리지 않는다** — 치웠다고 나간 돈이 없어지지 않는다. 비용에서 빠뜨리려면 해지일을 적는다. 누가 왜 치웠는지는 `change_log` 에 남으므로 이유 칸을 두지 않는다.
 
 계약을 **지울 수 있는 것은 결제가 하나도 없을 때뿐이다.** 결제가 한 건이라도 있으면 DB 가 막는다(`payment.contractId` 가 Restrict). 결제가 없을 때의 월간 비용은 전부 결제가 안 붙은 행이므로 계약과 함께 지워도 잃을 숫자가 없다.
+
+### contract_security — 외부 계약 보안 조항 확인 기록 · ISMS-P 2.3.2 (2026-12-24, 03-decisions 13-323 · 리뷰 R-275)
+
+| 칸 | 비고 |
+|---|---|
+| id | uuid |
+| contractId | `contract.id` — 월 결제 · 연 결제 계약만(일회성은 service 가 받지 않는다) |
+| checkedOn | 확인일(한국 날짜). 미래 날짜는 받지 않는다 |
+| result | `INCLUDED`(포함) · `GENERAL`(일반 조항만) · `NONE`(없음) · `NOT_NEEDED`(해당 없음) |
+| memo? | 사유 — `NOT_NEEDED` 이면 비울 수 없다, 200자까지. 다른 결과에도 적을 수 있다 |
+| fileKey? · filename? · size? | 협약서(FileStore 열쇠 `contract-security/<id>`, 10MB 까지, 첨부와 같은 형식 판정 — 03-flows 16). 없으면 결과 · 날짜만 |
+| createdBy | 기록한 로그인 계정(`user.id`) |
+| createdAt | 기록 시각 |
+
+`cost` 모듈의 표다(`contract` 옆). 소프트웨어 도입 보안 검토(`software_review`)와 같은 꼴 — 다시 기록하면 새 줄을 더하고 지난 줄은 남는다. 화면은 확인일이 가장 늦은 줄(같은 날이면 늦게 기록한 줄)을 보인다. **갱신 계약은 줄을 복사하지 않는다** — 자기 줄이 없으면 갱신 사슬(`previousId`)을 거슬러 가장 가까운 앞 계약의 최근 줄을 "이어받은" 값으로 읽는다(확인일 · 결과 · 협약서 그대로, 03-flows 44). 계약을 지우면 그 계약의 줄과 파일을 함께 지운다. 저장은 `change_log` `CONTRACT_SECURITY` 와 같은 트랜잭션(03-flows 44). 협약서를 계약 첨부(`attachment`)로 두지 않는 것은 결과 줄과 문서를 한 줄로 묶어 판(다시 기록)마다 남기기 위해서다.
 
 ### contract_target — 계약 대상
 
@@ -565,9 +680,13 @@ id, period(YYYY-MM), rate, source, collectedAt
 
 한국은행 경제통계시스템(ECOS)의 **소비자물가 전년 동월 대비 상승률(%)**을 달마다 한 줄 둔다. 유니크 `period`. 주인은 cost. 재무 "내년 예상" 이 갱신 기록도 회사 평균도 없을 때 **가장 최근 줄**을 쓴다. 수집이 끊기면 마지막 줄을 그대로 쓰고 화면에 그 달을 적는다. 지우지 않는다(달마다 한 줄이라 쌓여도 작다).
 
+**연동 계정 `contract.cloudAccountId`**(2026-12-23, 03-flows 38 · 03-decisions 13-344 · 리뷰 R-288) — AWS 계정 ID 12자리, 비면 연동 없음. 월 단위(`MONTHLY`) 계약만 받고, 유일 제약으로 한 계정은 한 계약에만(검사 제약 `contract_cloud_account_id` — 12자리 숫자). 이 칸이 있는 계약의 달별 금액을 매일 `cloud_bill` 의 확정 금액으로 채운다(`cost_accrual.autoAt`).
+
 ### cost_accrual — 관리용 월간 비용
 
-id, contractId, paymentId?, period(YYYY-MM), amountKrw, note?
+id, contractId, paymentId?, period(YYYY-MM), amountKrw, note?, autoAt?, autoOff
+
+`autoAt` · `autoOff`(2026-12-23, 03-flows 38 · 리뷰 R-288) — 클라우드 사용료 자동 수집이 그 달 금액을 넣은 시각(화면의 회색 "자동" 태그)과, 사람이 그 자동 금액을 고쳤는가. 사람이 고치면 `autoAt` 을 비우고 `autoOff` 를 켠다 — 다음 수집이 그 달을 덮지 않는다. 계약 금액 · 기간을 바꿔 월간 비용을 다시 만들면 결제가 없는 줄을 새로 만들므로 두 칸도 처음으로 돌아가고, 다음 날 수집이 다시 채운다.
 
 dto 에는 `offRule` 을 하나 더 얹어 보낸다 — 이 행의 금액이 규칙이 만든 값이 아닌 이유다(`NONE` / `AFTER_TERMINATION` / `OUTSIDE_PERIOD`). 저장하지 않고 계약의 기간·해지일과 비교해 계산한다.
 
@@ -614,7 +733,7 @@ id, product, release, **edition**, label, eolDate, policyLink?, fetchedAt
 
 id, model, maxOs, updatedBy, updatedAt
 
-담당자가 신규 OS 발표 시 수동 갱신. 자동화할 공개 API 가 없다. **등록·수정 화면을 함께 만든다** — 수동 갱신 테이블에 등록 경로를 빼면 데이터가 들어갈 길이 없다(07-pitfalls 38).
+담당자가 신규 OS 발표 시 수동 갱신. Windows 는 PC 관리 프로그램의 기기 값(`endpoint_status.upgradeEligibility`, 2026-12-26 03-decisions 13-366 ⑦ · 리뷰 R-302)이 앞서고, 기기 값이 없는 기기 · macOS 는 담당자가 적는다. **등록·수정 화면을 함께 만든다** — 수동 갱신 테이블에 등록 경로를 빼면 데이터가 들어갈 길이 없다(07-pitfalls 38).
 
 ### eol_review — 교체 판정 확인 · ISMS-P 2.10.8 · 2.11.2
 
@@ -666,9 +785,33 @@ id, userId, tokenHash, label, registeredAt, lastSeenAt
 
 쿠키에는 무작위 토큰을 넣고 표에는 **SHA-256 만** 남긴다(`tokenHash` 유니크). `label` 은 User-Agent 에서 뽑은 브라우저·OS 이름이다. 지문은 수집하지 않는다.
 
+### passkey — 패스키 (Better Auth 패스키 플러그인, 2026-12-23, 03-decisions 13-348 · 리뷰 R-292) · ISMS-P 2.5.3
+
+id, name?, publicKey, userId, credentialID, counter, deviceType, backedUp, transports?, createdAt?, aaguid?
+
+`@better-auth/passkey` 가 요구하는 표다(`prisma/schema/auth.prisma`, 칸 이름은 플러그인 그대로). 서명 검증은 플러그인(SimpleWebAuthn)이 한다. `deviceType` · `backedUp` 은 iCloud · Google 동기화 여부로, 저장만 하고 거절 조건으로 쓰지 않는다(화면의 "동기화" 태그). 패스키만으로는 들어올 수 없다 — 기기 등록 키가 함께 맞아야 한다(03-flows 1).
+
+### device_key — 등록 기기 (2026-12-23, 03-decisions 13-348 · 리뷰 R-292) · ISMS-P 2.5.3 · 2.6.3
+
+| 칸 | 비고 |
+|---|---|
+| id | 문자열. **공개키의 JWK 지문**(RFC 7638, SHA-256 · base64url) — 브라우저도 같은 값을 계산하므로 따로 알려 주지 않는다 |
+| userId | 등록한 계정. 외래 키 없이 `user.id`(login_lock 과 같은 까닭). **계정에 묶는다** — 자산과 잇지 않는다 |
+| publicKey | ECDSA P-256 공개키(JWK 문자열). 비밀키는 브라우저 IndexedDB 에 **추출 불가**(`extractable: false`)로만 있다 |
+| label | User-Agent 에서 뽑은 브라우저 · OS 이름(`device_cookie.label` 과 같은 함수). 고치는 칸이 없다 |
+| passkeyId | 같은 등록에서 만든 `passkey.id`. 해제할 때 그 패스키도 지운다(다른 등록 기기가 같은 패스키를 쓰지 않을 때만) |
+| createdAt · lastUsedAt? | 등록 · 마지막 로그인 |
+| revokedAt? · revokedBy? | 해제. 지우지 않는다 — 해제한 기기는 다시 쓸 수 없고, 같은 브라우저는 새로 등록한다 |
+
+### device_code — 기기 등록 코드 (2026-12-23, 03-decisions 13-348 · 리뷰 R-292) · ISMS-P 2.5.3
+
+id, userId, **codeHash**(SHA-256, 유니크), expiresAt(발급 + 15분), usedAt?, createdBy, createdAt
+
+원문은 저장하지 않는다 — 발급 창에 한 번만 보이고 로그 · 변경 이력에도 남기지 않는다(절대 규칙 9). 한 계정에만 쓰이고 한 번 쓰면 `usedAt` 이 찬다. 같은 계정에 새로 발급하면 그 계정의 쓰지 않은 코드는 모두 만료시킨다. Better Auth 의 `verification` 은 쓰지 않는다 — 그 표는 라이브러리가 만들고 지우는 값이라 발급자 · 사용 시각을 남길 자리가 없다. 비밀번호 단계를 통과한 표시는 표가 아니라 **서명한 쿠키**(`ledger_step`, 10분)다(03-flows 1).
+
 ### 접근 통제 표는 core 에 둔다
 
-`ip_allowlist` · `ip_setting` · `ip_restricted_user` · `block` · `device_cookie` 는 `prisma/schema/core-auth.prisma` 에 있다. **`proxy.ts` 와 로그인 훅이 이 표들을 읽기 때문이다** — 단계 1 에서 앞의 둘을 core 에 둔 것과 같은 이유다. `ip-guard` 모듈은 화면과 설정·해제 service 를 갖고, 표의 집행(차단·검사·기록)은 `core/app/access` 가 한다. 모듈을 지워도 집행은 남는다.
+`ip_allowlist` · `ip_setting` · `ip_restricted_user` · `block` · `device_cookie` · `device_key` · `device_code` 는 `prisma/schema/core-auth.prisma` 에 있다. **`proxy.ts` 와 로그인 훅이 이 표들을 읽기 때문이다** — 단계 1 에서 앞의 둘을 core 에 둔 것과 같은 이유다. `ip-guard` 모듈은 화면과 설정·해제 service 를 갖고, 표의 집행(차단·검사·기록)은 `core/app/access` 가 한다. 모듈을 지워도 집행은 남는다.
 
 ### import_batch — CSV 가져오기
 
@@ -758,7 +901,7 @@ id, **key**(유일), contentType, size, bytes, createdAt
 
 ---
 
-## 형운님 화면 점검 뒤 (1)
+## 운영자 화면 점검 뒤 (1)
 
 ### feedback — 의견 (2026-12-01, 리뷰 R-46 · 03-decisions 13-71 · 13-75 · 13-111 ~ 13-115)
 
@@ -788,7 +931,7 @@ id, **key**(유일), contentType, size, bytes, createdAt
 
 ---
 
-## 2026-12 결정 뒤 (5)
+## 2026-12 결정 뒤 (10)
 
 ### log_review — 로그 점검 기록 · ISMS-P 2.9.5 (2026-12-16, 03-decisions 13-241 · 리뷰 R-177)
 
@@ -803,22 +946,135 @@ id, **key**(유일), contentType, size, bytes, createdAt
 
 `core` 의 표다 — `login_log` 와 같은 자리(로그인 이력 화면 · 권한). 고치거나 지우지 않는다. 저장은 `change_log` `LOG_REVIEW` 와 같은 트랜잭션(03-flows 25).
 
+### pi_access_log — 개인정보 접속기록 · ISMS-P 2.9.4 (2026-12-23, 03-decisions 13-289 · 리뷰 R-243)
+
+| 칸 | 비고 |
+|---|---|
+| id | uuid |
+| at | 열람 · 내보낸 시각 |
+| userId | 접속자(로그인 계정). 외래 키를 걸지 않는다 — `log_review.reviewedBy` 와 같은 이유 |
+| kind | `PEOPLE_LIST`(임직원 목록 열람) · `PERSON_DETAIL`(임직원 상세 열람) · `EXPORT`(가림 끈 즉시 내보내기) |
+| personId? | 상세 열람의 대상 사람. 외래 키를 걸지 않는다 — 사람을 지우지 않지만(파기는 가림) 기록이 원장에 묶이지 않게 |
+| scope? | 200자까지. 목록이면 필터 범위 글, 내보내기면 대상 글. 이름 · 이메일은 넣지 않는다 |
+| reason? | `PiExportReason` — `AUDIT`(심사 제출) · `HR`(인사 요청) · `ASSET_AUDIT`(자산 실사) · `OTHER`(기타). 내보내기만 |
+| memo? | 500자까지. `OTHER` 이면 비울 수 없다 |
+| changeLogId? | 내보내기의 `EXPORT_GENERATED` 줄 id(같은 트랜잭션) |
+
+`core` 의 표다. **수정 · 삭제하지 않는다 — DB 권한으로 막는다**(13-268, `login_log` 와 같다). 보관 1년, 정리 함수 `ledger_purge_log` 로만 지운다. 색인 `(at)` · `(userId, kind, at)`(10분 안 다시 열기 판정). 규칙은 03-flows 36.
+
+### recovery_plan — 핵심 자산 복구 계획 · ISMS-P 2.12.1 (2026-12-23, 03-decisions 13-302 · 리뷰 R-256)
+
+| 칸 | 비고 |
+|---|---|
+| assetId | `asset.id`, **PK** — 자산당 한 줄. 처음 저장할 때 만든다 |
+| rto | 복구 목표 시간 `H4`(4시간) · `D1`(1일) · `D3`(3일) · `W1`(1주). 저장할 때 필수 |
+| rpo? | 데이터 손실 허용 `H1` · `D1` · `W1` · `NONE`(해당 없음). 비어도 된다 |
+| alternative? | 대체 수단 한 줄 200자 |
+| ownerId? | 복구 담당 `person.id`. 비면 자산 관리 책임자(`asset.managerId`)를 보인다 — 따라가게 저장하지 않는다 |
+| attachmentId? | 절차 문서 — 같은 자산의 `attachment.id`. 첨부를 지우면 비운다(`SetNull`) |
+| version | 낙관적 잠금 |
+| updatedBy · updatedAt | 마지막 저장 |
+
+### recovery_test — 핵심 자산 복구 테스트 기록 · ISMS-P 2.12.2 (2026-12-23, 03-decisions 13-302 · 리뷰 R-256)
+
+| 칸 | 비고 |
+|---|---|
+| id | uuid |
+| assetId | `asset.id` |
+| testedOn | 테스트일(한국 날짜). 미래 날짜는 받지 않는다 |
+| minutes | 복구에 걸린 시간(분, 0 ~ 72시간 50분, 10분 단위) |
+| note? | 개선 사항 200자. 걸린 시간이 그때의 복구 목표 시간을 넘으면 필수 |
+| createdBy | 기록한 로그인 계정(`user.id`) |
+| createdAt | 기록 시각 |
+
+두 표 모두 lifecycle 의 표다(`asset` 옆, 자산과 같은 자리). 핵심 자산(가용성 3 · 폐기 아님)인지는 저장하지 않고 자산 점수에서 읽는다(보안 등급을 저장하지 않는 7-2 와 같은 원칙). 목표 안 · 밖도 저장하지 않고 `minutes` 와 지금의 `rto` 로 계산한다. 테스트 기록은 고치거나 지우지 않는다. 자산 이력 `RECOVERY_PLAN` · `RECOVERY_TEST` 와 같은 트랜잭션(03-flows 40). 자산을 지우는 길은 없다(폐기는 자산을 남긴다) — 두 표도 남는다.
+
+### site_work — 서버 · 네트워크 작업 기록 · ISMS-P 2.4.5 (2026-12-24, 03-decisions 13-324 · 리뷰 R-276)
+
+| 칸 | 비고 |
+|---|---|
+| id | uuid |
+| assetId | `asset.id` — 서버 · 네트워크 자산만(03-flows 45 "대상", service 가 확인) |
+| workedOn | 작업일(한국 날짜). 미래 날짜는 받지 않는다 |
+| kind | `INSPECT`(점검) · `PART`(부품 교체) · `CONFIG`(설정 변경) · `INSTALL`(설치) · `OTHER`(기타) |
+| workerId? | 작업한 임직원(`person.id`) |
+| vendor? | 작업한 외부 업체 이름 100자 — 적은 글자 그대로. **`workerId` 와 `vendor` 중 정확히 하나**(DB 검사 제약) |
+| approverId | 승인한 임직원(`person.id`), 필수 — 기록하는 본인 · 작업자와 다른 사람(service 가 확인) |
+| content? | 내용 200자 |
+| batchId? | 일괄 기록 묶음 — 목록에서 여러 대를 한 번에 기록하면 같은 값. 한 대면 비운다 |
+| createdBy | 기록한 로그인 계정(`user.id`) |
+| createdAt | 기록 시각 |
+
+lifecycle 의 표다(`asset` 옆, `recovery_test` 와 같은 자리). 고치거나 지우지 않는다. 자산 이력 `SITE_WORK` · 변경 이력 `SITE_WORK` 와 같은 트랜잭션(03-flows 45). 사람 칸 둘은 `person` 을 Restrict 로 가리킨다 — 반출 승인자(`asset.carryOutApproverId`)와 같다. 분기 검토(03-flows 26)는 `workedOn` 으로 센다 — 색인 (`workedOn`).
+
+### incident_drill — 사고 대응 모의훈련 · ISMS-P 2.11.4 (2026-12-25, 03-decisions 13-343 · 리뷰 R-289)
+
+| 칸 | 비고 |
+|---|---|
+| id | uuid |
+| kind | 사고 종류 — `asset.incidentKind` 와 같은 다섯(03-flows 8) |
+| assetId? | 골라 둔 자산(`asset.id`). 비워도 된다. 자산을 지우면 비운다(SetNull) — 훈련 기록은 남는다 |
+| reportNote | 신고 사유 200자 |
+| reportedBy | 신고한 로그인 계정(`user.id`) |
+| reportedAt | 신고 시각 |
+| result? | `CONFIRMED`(확정 · 조치 완료) · `DISMISSED`(종결) — 비면 판정 대기 |
+| judgeNote? | 판정 사유 200자 |
+| judgedBy? | 판정한 로그인 계정 |
+| judgedAt? | 판정 시각 — 걸린 시간 = 판정 시각 − 신고 시각 |
+| checksDone? | 판정 때 체크한 확인 항목 수 |
+| checksTotal? | 판정 때 그 종류의 확인 항목 수(뒤에 항목이 바뀌어도 그때 값이 남는다) |
+| switchedAt? | 판정 전에 "실제 사고로 변경" 한 시각(03-flows 8 "훈련 ↔ 실제 변경의 처리", 13-368 ⑤). 차면 판정 대기 표 · 연 1회 점검 표에서 빠진다. 줄은 지우지 않는다 |
+| version | 판정 · 변경 때 함께 보내 그 사이 바뀐 줄을 판정하지 않게 한다 |
+
+loss 의 표다. 자산 칸 · 자산 이력은 건드리지 않는다 — 실제 사고 집계(올해 건수 · 판정 대기 원)는 자산을 세므로 훈련이 저절로 빠진다. 신고 · 판정은 같은 트랜잭션에서 change_log `INCIDENT_DRILL_REPORT` · `INCIDENT_DRILL_JUDGE`, 훈련 ↔ 실제 변경은 `INCIDENT_DRILL_TO_REAL` · `INCIDENT_DRILL_FROM_REAL`(대상 `incident_drill`). 지우지 않는다 — 연 1회 점검(03-flows 26)이 지난 줄을 센다. 색인 (`reportedAt`).
+
+### violation_case — 보안 위반 조치 · ISMS-P 2.2.6 (2026-12-25, 03-decisions 13-325 · 리뷰 R-277)
+
+| 칸 | 비고 |
+|---|---|
+| id | uuid |
+| kind | `ENDPOINT`(PC 보안 미준수) · `CARRY_OVERDUE`(반입 예정일 지남) · `LOAN_OVERDUE`(매체 반납 지남) · `PLEDGE_TRAINING`(서약 · 교육 미이수) — 03-flows 46 "위반 종류" |
+| assetId? | 위반한 자산(`asset.id`) — 앞 세 종류 |
+| personId? | 위반한 임직원(`person.id`) — `PLEDGE_TRAINING`. **`assetId` 와 `personId` 중 정확히 하나**(DB 검사 제약) |
+| openKey? | 열린 줄의 열쇠 `종류:대상 id` — 고유. 닫으면 비운다(한 대상 · 한 종류에 열린 줄은 하나) |
+| detectedOn | 탐지일(한국 날짜, 03-flows 46 "탐지일") |
+| resolvedAt? | 위반이 풀린 것을 수집 작업이 본 시각. 비면 열린 줄 |
+| action? | `NOTICE`(안내) · `EXPLAINED`(소명 받음) · `HR_NOTIFIED`(인사 통보) · `NOT_APPLICABLE`(해당 없음) — 마지막 조치 |
+| actionOn? | 조치일(한국 날짜) — 탐지일과 같거나 뒤, 미래는 받지 않음 |
+| memo? | 메모 200자 — `NOT_APPLICABLE` 이면 필수(service 가 확인) |
+| actedBy? | 조치를 기록한 로그인 계정(`user.id`) |
+| actedAt? | 조치를 기록한 시각 |
+| createdAt | 줄을 만든 시각 |
+
+loss 의 표다. 작업 `violation-sync`(05-operations)가 만들고 닫으며, 사람은 조치 칸 넷만 바꾼다(change_log `VIOLATION_ACTION`, 같은 트랜잭션). 지우지 않는다 — 반기 검토(03-flows 26)가 지난 줄을 센다. 대상 칸 둘은 `asset` · `person` 을 Cascade 로 가리킨다(대상을 지우는 것은 보관 기간 정리뿐이다). 색인 (`detectedOn`), (`resolvedAt`).
+
 ### periodic_check — 정기 점검 기록 · ISMS-P 2.9.3 · 2.10.2 · 2.5.5 · 2.1.3 (2026-12-17, 03-decisions 13-249 · 리뷰 R-188)
 
 | 칸 | 비고 |
 |---|---|
 | id | uuid |
-| task | `MONTHLY_EXPORT` · `RESTORE_REHEARSAL` · `CLOUD_REVIEW` · `ASSET_AUDIT` · `PERMISSION_REVIEW` · `SECRET_ROTATION` · `NETWORK_MAP_REVIEW`(13-253) · `REMOVABLE_MEDIA_REVIEW`(13-255) · `ACCOUNT_REVIEW`(13-259) · `CARRY_REVIEW`(13-256)(로그 점검은 `log_review`) |
+| task | `MONTHLY_EXPORT` · `RESTORE_REHEARSAL` · `CLOUD_REVIEW` · `ASSET_AUDIT` · `PERMISSION_REVIEW` · `SECRET_ROTATION` · `NETWORK_MAP_REVIEW`(13-253) · `REMOVABLE_MEDIA_REVIEW`(13-255) · `ACCOUNT_REVIEW`(13-259) · `CARRY_REVIEW`(13-256) · `OPS_ACCESS_REVIEW`(13-274) · `TRAINING_REVIEW`(13-284) · `SOFTWARE_REVIEW`(13-285) · `SERVER_OS_UPDATE`(13-312) · `KEY_ROLE_REVIEW`(13-301) · `DR_TEST`(13-302) · `PUBLIC_SERVER_REVIEW`(13-319) · `SECURITY_SYSTEM_REVIEW`(13-314) · `INSTALL_LOCATION_REVIEW`(13-316) · `PROTECTIVE_EQUIPMENT_REVIEW`(13-317) · `SEGREGATION_REVIEW`(13-318) · `WIRELESS_REVIEW`(13-320) · `WORKPLACE_REVIEW`(13-321) · `INTERNET_CONTROL_REVIEW`(13-322) · `VENDOR_SECURITY_REVIEW`(13-323 · 리뷰 R-275) · `SITE_WORK_REVIEW`(13-324 · 리뷰 R-276) · `VIOLATION_REVIEW`(13-325 · 리뷰 R-277)(로그 점검은 `log_review`) |
 | period | `YYYY-MM` · `YYYY-Qn` · `YYYY-Hn`(반기, 13-255) · `YYYY`(업무 주기에 맞는 꼴). **(task, period) 유일** |
 | result | `OK` · `ISSUE` |
 | memo? | 500자까지. `ISSUE` 이면 비울 수 없다 |
-| counts? | `ACCOUNT_REVIEW`(13-259)만 — 저장 시점 `{accounts, adminOnly, needsCheck}` 숫자 셋(json). 다른 업무는 비운다 |
+| counts? | `ACCOUNT_REVIEW`(13-259) — 저장 시점 `{accounts, adminOnly, needsCheck}` 숫자 셋, `TRAINING_REVIEW`(13-284) — 저장 시점 재직자의 올해 `{completed, missing}` 숫자 둘, `SOFTWARE_REVIEW`(13-285) — 저장 시점 `{software, noReview, conditional}` 숫자 셋, `KEY_ROLE_REVIEW`(13-301 · 리뷰 R-255) — 저장 시점 주요 직무자(1등급 직무의 재직 · 휴직자) 수 · 1등급 직무 수 `{people, roles}` 숫자 둘, `DR_TEST`(13-302 · 리뷰 R-256) — 저장 시점 핵심 자산 · 복구 계획 없음 · 테스트 기록 없음 · 테스트 1년 지남 · 목표 밖 수 `{core, none, untested, stale, over}` 숫자 다섯, `PUBLIC_SERVER_REVIEW`(13-319 · 리뷰 R-271) — 저장 시점 외부 공개 자산 · 관리 포트 열림 수 `{servers, wide}` 숫자 둘, `INSTALL_LOCATION_REVIEW`(13-316 · 리뷰 R-268) — 저장 시점 위치별 대수 `{locations: [{name, protectedZone, count}], unassigned}`(이름 순, `protectedZone` 은 true · false · null), `WIRELESS_REVIEW`(13-320 · 리뷰 R-272) — 저장 시점 무선 AP · 약한 설정 수와 용도별 수 `{aps, weak, workAps, workWeak, guestAps, guestWeak}` 숫자 여섯(json), `WORKPLACE_REVIEW`(13-321 · 리뷰 R-273) — 저장 시점 공용 기기 대수와 공용 PC 의 보안 상태 `{devices, pcs, printers, others, uncollected, noncompliant}`(json — 뒤 둘은 PC 관리 프로그램 연동이 없으면 null). 다른 업무는 비운다 `SEGREGATION_REVIEW`(13-318 · 리뷰 R-270) — 저장 시점에 그 반기를 센 `{superadmins, kinds, byActor}` — 지금 최고 관리자 수, 종류마다의 건수 `kinds = {DISPOSE, PERMISSION, LEFT, PURGE, IMPORT_REVERT, SELF_REQUEST}`, 처리자(`user.id`, 없으면 null)마다의 건수 `byActor = [{kind, actor, count}]`(1건 이상만). `INTERNET_CONTROL_REVIEW`(13-322 · 리뷰 R-274) — 저장 시점 대상자 수 · 대상 단말(PC) 수 · 배정된 PC 가 없는 대상자 수 `{people, devices, noDevice}` 숫자 셋. · `VENDOR_SECURITY_REVIEW`(13-323 · 리뷰 R-275) — 저장 시점 유효 계약 수 · 일회 구매 수 · 결과별 수 · 확인 1년 지남 수 `{contracts, onetime, included, general, notNeeded, none, unrecorded, stale}` 숫자 여덟 · `SITE_WORK_REVIEW`(13-324 · 리뷰 R-276) — 저장 시점에 그 분기를 센 작업 수 · 외부 업체 작업 수 · 종류마다의 수 `{works, vendor, byKind: {INSPECT, PART, CONFIG, INSTALL, OTHER: {count, vendor}}}` · `VIOLATION_REVIEW`(13-325 · 리뷰 R-277) — 저장 시점에 그 반기를 센 종류마다의 탐지 · 조치 수 `{violations: {ENDPOINT, CARRY_OVERDUE, LOAN_OVERDUE, PLEDGE_TRAINING: {detected, acted}}}`(03-flows 26 "보안 위반 조치 검토 줄") |
+| items? | `SECURITY_SYSTEM_REVIEW`(13-314 · 리뷰 R-266) · `PROTECTIVE_EQUIPMENT_REVIEW`(13-317 · 리뷰 R-269) · `INTERNET_CONTROL_REVIEW`(13-322 · 리뷰 R-274)만 — 인터넷 접속 통제 확인은 줄마다 그 시점 대상 이유("1등급 직무" · "내보내기 권한")를 `kind` 에 더한다 — 완료 창에 보인 사용자 이름은 남기지 않는다(개인정보는 원장에만). 저장 시점 대상 자산마다 `{assetId, assetNo, name, result, memo}` 의 배열(json). 보호설비 점검은 줄마다 그 시점 종류 `kind` 를 더한다. `result` 는 `OK` · `ISSUE`, `memo` 는 `ISSUE` 이면 비울 수 없고 500자까지. 자산번호 · 이름은 그 시점 값을 그대로 남긴다(뒤에 바뀌어도 기록은 그대로). 다른 업무는 비운다 |
+| reviewerId? | `SEGREGATION_REVIEW`(13-318 · 리뷰 R-270)만 — 검토한 사람(`person.id`). 외래 키 없음(아래 checkedBy 와 같은 까닭 — 기록은 사람이 파기돼도 그대로 남는다). 다른 업무는 비운다 |
 | checkedBy | 저장한 로그인 계정(`user.id`). 외래 키 없음 — `log_review.reviewedBy` 와 같은 까닭 |
 | checkedAt | 저장 시각 |
 
 `core` 의 표다 — `log_review` 옆. 고치거나 지우지 않는다. 저장은 `change_log` `PERIODIC_CHECK` 와 같은 트랜잭션(03-flows 26).
 
-### network_map_version — 네트워크 구성도 판 · ISMS-P 2.6.1 (2026-12-17, 03-decisions 13-253 · 리뷰 R-191)
+### periodic_check_target — 정기 점검 대상 판정 기록 (2026-12-23, 03-decisions 13-346 · 리뷰 R-278)
+
+| 칸 | 비고 |
+|---|---|
+| task | 기본 키. `TARGETED_CHECKS`(core/slots.ts) 가운데 하나 |
+| lastAbsentAt | 대상이 없다고 마지막으로 확인한 시각. 매일 00:05(KST) 작업 `check-targets` 가 대상이 없을 때만 덮어쓴다 |
+
+`core` 의 표다 — `periodic_check` 옆. 업무 수만큼의 줄이고 지우지 않는다. 판정 보조 기록이라 `change_log` 를 남기지 않는다. 대상 기간 P 의 줄은 지금 대상이 있고 `lastAbsentAt` 이 없거나 P 의 시작보다 앞일 때만 보통 줄로 그린다(13-326 ① "다음 기간부터").
+
+### network_map_version — 네트워크 구성도 버전 · ISMS-P 2.6.1 (2026-12-17, 03-decisions 13-253 · 리뷰 R-191)
 
 | 칸 | 비고 |
 |---|---|
@@ -827,12 +1083,26 @@ id, **key**(유일), contentType, size, bytes, createdAt
 | fileKey | `FileStore` 의 열쇠(PNG · PDF · draw.io 원본) — 지금은 `stored_file`, 나중에 S3. 첨부(`attachment.fileKey`)와 같은 꼴(2026-12-17 리뷰 R-191 — `FileStore` 창구가 열쇠만 알아 `stored_file.id` 대신 열쇠를 적는다) |
 | filename | 올린 파일 이름(경로를 뗀 것, 200자). 확장자로 형식을 가르고 화면 · 내려받기 이름에 쓴다 |
 | size | 바이트 수 |
-| note | 바뀐 점 한 줄. 200자까지, 비울 수 없다 |
+| note | 변경된 점 한 줄. 200자까지, 비울 수 없다 |
 | uploadedBy | 올린 로그인 계정(`user.id`). 외래 키 없음 — `log_review.reviewedBy` 와 같은 까닭 |
 | uploadedAt | 저장 시각 |
 
 `asset-map` 모듈의 표다. 고치거나 지우지 않는다(판 이력이 증적). 저장은 `change_log` `NETWORK_MAP_UPLOAD` 와 같은 트랜잭션(03-flows 27).
 
+
+### install_location — 설치 위치 목록 (2026-12-24, 03-decisions 13-316 · 리뷰 R-268 — ISMS-P 2.4.3)
+
+lifecycle 의 표. 속성 `install_location` 의 값(위치 이름)을 고르는 목록(03-flows 26 "설치 위치 목록").
+
+| 칸 | 내용 |
+|---|---|
+| id | uuid |
+| name | 60자, 비울 수 없음, 겹칠 수 없음. 자산 `attrs.install_location` 에 이 글이 그대로 들어간다 — 이름을 바꾸면 같은 트랜잭션에서 그 자산들의 값도 바꾼다 |
+| protectedZone? | boolean. 보호구역(2.4.1)인가. 비어 있으면 "확인 필요"(마이그레이션이 기존 값에서 만든 위치) |
+| version | 낙관적 잠금 |
+| createdAt | |
+
+자산이 그 이름을 쓰면 지울 수 없다.
 
 ### work_location — 근무지 목록 (2026-12-17, 03-decisions 13-257 · 리뷰 R-195)
 
@@ -846,12 +1116,67 @@ id, **key**(유일), contentType, size, bytes, createdAt
 
 `directory` 모듈의 표다(`person.workLocationId` 가 가리킴). 최고 관리자 설정 "접속 위치" 에서 관리하고 `change_log` `SETTING_UPDATE` 에 남긴다.
 
+### security_pledge — 보안 서약 기록 · ISMS-P 2.2.3 (2026-12-20, 03-decisions 13-284 · 리뷰 R-238)
+
+| 칸 | 비고 |
+|---|---|
+| id | uuid |
+| personId | `person.id` |
+| signedOn | 서약일(한국 날짜). 미래 날짜는 받지 않는다 |
+| fileKey? · filename? · size? | 서약서 파일(FileStore 열쇠 `pledges/<id>`, 10MB 까지). 없으면 날짜만. 자동 수집은 서명본(10MB 를 넘으면 날짜만) |
+| source | 출처 `MANUAL`(정보 수정에서 기록 · 첨부) · `SYNC`(자동 수집, 13-290 · 리뷰 R-244). 기본 `MANUAL` — 화면은 서약일의 title 에만 적는다(03-flows 34) |
+| provider? · externalId? | 자동 수집 줄만 — 공급자 `DOCUSIGN` · 공급자 쪽 식별자(봉투 id `:` 서명자 id, 80자). **(provider, externalId) 유일** — 같은 서명을 두 번 넣지 않는다 |
+| createdBy | 기록한 로그인 계정(`user.id`). 자동 수집 줄은 `system` |
+| createdAt | 기록 시각 |
+
+`directory` 모듈의 표다. 서약할 때마다 한 줄을 더하고(다시 서약해도 지난 줄은 남는다) 화면은 서약일이 가장 늦은 줄을 보인다. 사람을 파기하면 줄과 파일을 함께 지운다(03-flows 9). 저장은 `change_log` `PERSON_PLEDGE` 와 같은 트랜잭션.
+
+### training_completion — 보안 교육 이수 기록 · ISMS-P 2.2.4 (2026-12-20, 03-decisions 13-284 · 리뷰 R-238)
+
+| 칸 | 비고 |
+|---|---|
+| id | uuid |
+| personId | `person.id` |
+| completedOn | 이수일(한국 날짜). **(personId, completedOn) 유일** — 같은 줄을 두 번 가져와도 한 줄 |
+| source | 출처 `IMPORT`(이수 명단 가져오기) · `SYNC`(자동 수집, 13-290 · 리뷰 R-244). 기본 `IMPORT`. 같은 (사람, 이수일) 줄이 이미 있으면 먼저 넣은 출처가 남는다 |
+| provider? | 자동 수집 줄만 — 공급자 `XAPI` |
+| createdBy | 가져온 로그인 계정(`user.id`). 자동 수집 줄은 `system` |
+| createdAt | 가져온 시각 |
+
+`directory` 모듈의 표다. 해마다 줄이 쌓여 연도별 이수 이력이 남는다(사람 칸 하나로 두면 지난해 기록이 덮인다). "올해 미이수" 는 이수일이 한국 날짜 올해인 줄이 없다는 뜻이다. 사람을 파기하면 함께 지운다. 가져오기는 `change_log` `TRAINING_IMPORT`(건수만) 한 줄.
+
+### training_sync_run — 보안 교육 이수 · 서약 자동 수집 실행 (2026-12-23, 03-decisions 13-290 · 리뷰 R-244)
+
+| 칸 | 비고 |
+|---|---|
+| id | uuid |
+| kind | `TRAINING`(보안 교육 이수) · `PLEDGE`(보안 서약) |
+| provider | `XAPI` · `DOCUSIGN` |
+| startedAt | 실행 시각 |
+| ok | 성공 여부 |
+| received · matched · added · unknown | 받은 기록 수 · 원장 사람과 맞춘 수 · 새로 넣은 줄 수 · 등록되지 않은 이메일 수(서로 다른 이메일). **건수만** 남긴다 |
+| failReason? | 실패 까닭 코드 `CONFIG` · `AUTH` · `HTTP` · `NETWORK` · `PARSE` — 응답 본문 · 주소 · 자격은 적지 않는다(절대 규칙 9) |
+
+`directory` 모듈의 표다. 외부 연동 줄 "보안 교육 이수" · "보안 서약" 의 "마지막 수집 · 수집 실패 · n일" 이 읽는다. 1년 뒤 지운다(종류마다 하루 한 줄).
+
+### training_sync_unknown — 자동 수집에서 등록되지 않은 이메일 (2026-12-23, 03-decisions 13-290 ④ · 리뷰 R-244)
+
+| 칸 | 비고 |
+|---|---|
+| id | uuid |
+| kind | `TRAINING` · `PLEDGE` |
+| email | 공급자가 준 이메일(소문자, 320자). **(kind, email) 유일** |
+| firstSeenAt | 처음 보인 실행 시각 — 30일이 넘으면 매월 로그 점검 줄 건수에 더한다(13-249) |
+| count | 마지막 실행에서 그 이메일의 기록 수 |
+
+`directory` 모듈의 표다. 수집이 성공할 때마다 **같은 트랜잭션에서 그 종류의 목록을 다시 쓴다** — 이번 실행에 다시 보인 이메일은 `firstSeenAt` 을 두고 `count` 만 바꾸고, 보이지 않은 이메일(원장에 추가됐거나 기간 밖)은 지운다. 그래서 따로 지우는 작업이 없다. 화면은 외부 연동 줄을 보는 최고 관리자에게만 가린 이메일로 보이고 원문은 title 에만 둔다(13-290 ④).
+
 ### access_location — 접속 위치 기록 (2026-12-17, 03-decisions 13-257 · 리뷰 R-195)
 
 | 칸 | 비고 |
 |---|---|
 | id | uuid |
-| at | 접속 일시(CSV 의 값, 한국 시각으로 저장) |
+| at | 접속 일시(원격 접속 기록 CSV 의 값, 한국 시각으로 저장) |
 | personId | `person.id` |
 | assetId? | `asset.id` — CSV 에 자산번호 · 기기 이름이 있고 찾았을 때만 |
 | ip | 출발지 공인 IP(문자열). 1년 뒤 줄째 지운다 |
@@ -860,9 +1185,220 @@ id, **key**(유일), contentType, size, bytes, createdAt
 | abroad | 해외 여부(기본 false). 가져올 때 `country` 를 그 일시 근무지의 나라와 비교해 정한다 — 근무지가 없으면 `KR` 기준. 기록 탭 "해외" 필터와 가져오기 건수 줄의 기준 |
 | status | `OK` · `UNCONFIRMED` · `UNKNOWN`(판정 불가) · `REVIEWED` |
 | reviewResult? · reviewMemo? · reviewedBy? · reviewedAt? | 확인. 결과 `APPROVED` · `ISSUE`, `ISSUE` 면 메모 필수(500자). `reviewedBy` 는 `user.id`, 외래 키 없음 |
+| source | `RemoteAccessSource` — `VPN` · `SECURE_ACCESS`(보안 접속 서비스). 원격 접속 기록을 내보낸 제품의 종류(2026-12-20, 03-decisions 13-281 · 리뷰 R-235). 가져오기 첫 단계에서 고르고 그 파일의 모든 줄에 같은 값. 기본 `VPN` — 출처를 두기 전 기록은 모두 VPN 기록이었다 |
 | importBatchId | 적용마다 만든 묶음 값(uuid). `import_batch` 와 잇지 않는다 — 13-240 임직원 가져오기와 같이 파일을 남기지 않는다 |
 
 (personId, at, ip) 유일. `ip-guard` 모듈(층 2 — 자산 · 임직원을 함께 읽음)의 표다. `work_location` 은 `directory`(층 0). 화면 조각은 임직원 상세(`person.detail`) · 자산 상세에 끼운다.
+
+### endpoint_status — PC 보안 상태 · ISMS-P 2.10.6 (2026-12-20, 03-decisions 13-278 · 리뷰 R-231)
+
+| 칸 | 비고 |
+|---|---|
+| assetId | `asset.id`, **PK** — 자산당 최신 값 한 줄. 자산이 지워지면 함께 지운다(자산은 지우지 않으므로 사실상 남는다) |
+| provider | 받은 곳 `INTUNE` · `JAMF` |
+| osName? · osVersion? | 관리 프로그램이 준 그대로(예 `Windows` · `10.0.26100.2605`, `macOS` · `15.2`). 원장 OS 칸은 이 값을 바꿔 적는다(03-flows 7) |
+| encrypted? | 디스크 암호화. 모르면 비움 |
+| compliant? | 관리 프로그램의 준수 판정. Jamf Pro 처럼 판정이 없으면 비움 |
+| lastSeenAt? | 기기가 관리 프로그램에 마지막으로 보고한 시각. 90일 지나면 화면이 "확인 90일 지남" |
+| collectedAt | K-ITAM 이 이 값을 받은 시각 |
+| upgradeEligibility? | 상위 판 업그레이드 가능 여부(2026-12-26, 13-366 ① · 리뷰 R-302). Intune 의 `upgradeEligibility` 그대로 `capable` · `notCapable` · `unknown` · `upgraded`. 받지 못했거나 그 기기 값이 없으면(Jamf Pro · 엔드포인트 분석 미수집) 비움 |
+| upgradeFailed | 업그레이드 불가 항목 — Intune 의 `…CheckFailed` 가운데 참인 것의 이름(`ramCheckFailed` 등) 목록. 없으면 빈 목록 |
+| upgradeAt? | 업그레이드 가능 여부를 받은 시각 — 화면 출처 title "PC 관리 프로그램 · yyyy/mm/dd" 의 날짜 |
+
+일련번호(`asset.serial`)로 짝을 맞춘다. 업그레이드 세 칸은 같은 수집이 `metricDevices`(엔드포인트 분석 — 13-366 ①)에서 받아 덮어쓴다. 그 요청만 실패한 날은 세 칸을 그대로 둔다(판정 그대로). 매일 수집이 덮어쓴다 — 지난 값은 남기지 않고, OS · 암호화가 바뀌면 자산 이력(`asset_event` `ENDPOINT_SYNC`, `source = system`)에 이전 → 새를 남긴다. `core` 의 표다 — 자산과 같은 자리.
+
+### domain_check — 도메인 · 인증서 자동 확인 상태 (2026-12-20, 03-decisions 13-283 · 리뷰 R-237)
+
+| 칸 | 비고 |
+|---|---|
+| assetId | `asset.id`, **PK** — 자산당 한 줄. 줄이 없으면 켜짐으로 본다(매일 확인이 처음 돌 때 만든다) |
+| auto | 자동 확인 켜짐(기본 `true`). 등록 · 수정 양식의 체크 칸 |
+| rdap? | 최상위 도메인의 RDAP 서버가 있는가. 없음(`false`)이면 도메인 만료일은 직접 입력. 모르면 비움 |
+| checkedAt? | 마지막으로 확인을 시도한 시각 — 상세 머리 줄 "자동 확인 · yyyy/mm/dd" |
+| okAt? | 마지막으로 모두 읽은 시각 |
+| failSince? | 이어진 실패의 첫날 시각 — 하루라도 모두 성공하면 비움. 사흘 이상이면 "확인 실패 · n일" |
+| failReason? | 마지막 실패 사유 코드 `NAME` · `PRIVATE` · `DNS` · `TLS` · `RDAP` · `PARSE` — 주소 · 응답은 적지 않는다 |
+
+날짜 값은 이 표가 아니라 자산 속성(`ssl_expires` · `domain_expires`)에 있다 — 곧 만료 · 상세 · CSV 가 같은 값을 본다. 바뀌면 자산 이력 `DOMAIN_CHECK`. `core` 의 표다 — 자산과 같은 자리. 자산당 한 줄이라 지우지 않는다.
+
+### endpoint_collect_run — PC 보안 상태 수집 실행 (2026-12-20, 03-decisions 13-278 · 리뷰 R-231)
+
+| 칸 | 비고 |
+|---|---|
+| id | uuid |
+| provider | `INTUNE` · `JAMF` |
+| startedAt | 실행 시각 |
+| ok | 성공 여부 |
+| devices · matched · changed · noncompliant · unmatched | 받은 기기 수 · 원장과 맞춘 수 · OS 나 암호화가 바뀐 수 · 미준수 수 · 원장에 없는 기기 수. 원장에 없는 기기는 **건수만** 남긴다(일련번호 · 이름을 적지 않는다) |
+| failReason? | 실패 까닭 코드 `CONFIG` · `AUTH` · `HTTP` · `NETWORK` · `PARSE` — 응답 본문 · 주소 · 자격은 적지 않는다(절대 규칙 9) |
+
+`core` 의 표다. 외부 연동 줄의 "마지막 수집 시각 · 수집 실패 · n일" 이 읽는다. 1년 뒤 지운다(하루 한 줄).
+
+### cloud_resource — 클라우드 자원 목록 · ISMS-P 2.1.3 (2026-12-20, 03-decisions 13-280 · 리뷰 R-233)
+
+| 칸 | 비고 |
+|---|---|
+| provider · resourceId | **PK** 함께. 공급자 `AWS` 와 자원 ID(ARN 의 마지막 칸 — 예 `i-0a1b2c3d4e5f`, 버킷 이름) |
+| arn | 공급자가 준 전체 식별자 |
+| resourceType | 공급자가 준 종류 그대로(예 `ec2:instance` · `s3:bucket`). 화면은 앞부분을 "서버 · 저장소 · DB …" 로 바꿔 적는다 |
+| region | 리전. 리전이 없는 자원은 `global` |
+| accountId | 자원이 속한 계정 번호 |
+| tags | 태그 `{ 키: 값 }`. 결과 표의 태그 칸과 일괄 등록의 이름(`Name` 태그)이 읽는다 |
+| firstSeenAt · lastSeenAt | 처음 · 마지막으로 목록에 보인 시각 |
+
+매일 대조가 성공하면 그날 목록으로 **바꿔 쓴다** — 목록에서 사라진 자원은 지운다(지난 목록은 남기지 않는다. 대조 결과는 `cloud_sync_run` 건수로 남는다). 원장 자산과의 짝은 클라우드 분류 템플릿의 속성 `resource_id`(자원 ID, 03-flows 23)로 맞춘다 — 짝이 없는 줄이 결과 화면의 "새로 생김" 이다. `core` 의 표다.
+
+### cloud_missing — 목록에 없음 표시 (2026-12-20, 03-decisions 13-280 · 리뷰 R-233)
+
+| 칸 | 비고 |
+|---|---|
+| assetId | `asset.id`, **PK**. 자산을 지우면 함께 지운다 |
+| since | 처음 "목록에 없음" 이 된 대조 시각 |
+
+속성 `resource_id` 가 있고 폐기하지 않은 자산 중 그날 목록에 그 자원 ID 가 없는 자산 한 줄. 매일 대조가 다시 계산해 바꿔 쓴다 — 다음 대조에서 다시 보이면 지운다(태그가 사라진다). 자동 폐기는 하지 않는다(기존 폐기 흐름). `core` 의 표다 — 자산 목록 태그 · 거르기 · 상세 머리가 읽는다.
+
+### cloud_link_dismiss — 연결 후보에서 뺀 짝 (2026-12-24, 03-flows 31 · 03-decisions 13-313 · 리뷰 R-265)
+
+| 칸 | 비고 |
+|---|---|
+| resourceId | 자원 ID. (resourceId, assetId) **PK** |
+| assetId | `asset.id`. 자산을 지우면 함께 지운다 |
+| at | 뺀 시각 |
+
+클라우드 목록 대조 결과의 연결 후보 확인 창에서 "다른 자원" 을 누른 짝 한 줄 — 그 자산을 그 자원의 후보로 다시 보이지 않는다. 다른 자산은 여전히 후보가 될 수 있다. 화면 표시만 바꾸는 값이라 이력은 남기지 않는다. `core` 의 표다 — 자산과 같은 자리. 줄이 자원 하나 · 자산 하나라 지우지 않는다.
+
+### cloud_sync_run — 클라우드 목록 대조 실행 (2026-12-20, 03-decisions 13-280 · 리뷰 R-233)
+
+| 칸 | 비고 |
+|---|---|
+| id | uuid |
+| provider | `AWS` |
+| startedAt | 실행 시각 |
+| ok | 성공 여부 |
+| resources · added · missing · same · errors | 받은 자원 수 · 새로 생김 · 목록에 없음 · 그대로 · 오류 건수. 오류는 자원 ID 를 읽지 못한 자원과 같은 자원 ID 를 둘 이상의 자산이 가진 경우 |
+| failReason? | 실패 까닭 코드 `CONFIG` · `AUTH` · `HTTP` · `NETWORK` · `PARSE` — 응답 본문 · 주소 · 자격 · 역할 ARN 은 적지 않는다(절대 규칙 9) |
+| kind | `RESOURCES`(목록 대조) · `BILL`(사용료 수집, 리뷰 R-288) · `BACKUP`(백업 시각 수집, 리뷰 R-291) · `EXPOSURE`(외부 공개 판정, 리뷰 R-271 — `resources` 에 판정한 자원 수, `added` 에 외부 공개 수) · `MAP`(구성도 수집, 리뷰 R-294 — `resources` 에 그린 자원 수, `missing` 에 넣지 못한 자원 수, `errors` 에 읽지 못한 줄). 검사 제약. 사용료 수집 줄은 `resources` 에 받은 줄 수, `added` 에 계정 수 |
+
+`core` 의 표다. 결과 화면 머리의 "yyyy/mm/dd HH:mm 자동 대조" · 건수와 외부 연동 줄이 읽는다. 1년 뒤 지운다(하루 한 줄).
+
+### cloud_map — 클라우드 네트워크 구성도 (2026-12-24, 03-flows 43 · 03-decisions 13-350 · 리뷰 R-294)
+
+| 칸 | 비고 |
+|---|---|
+| provider | 기본키. `AWS` |
+| collectedAt | 마지막으로 성공한 수집 시각 |
+| map | jsonb — 그리는 데 쓰는 칸만 정리한 자원 목록(버전 번호 `v: 1`). VPC(ID · 대역 · 이름) · 서브넷(ID · VPC · 대역 · 가용 영역 · 이름 · 공개 여부) · 인터넷 게이트웨이 · NAT 게이트웨이 · 피어링(두 VPC) · 서버(인스턴스 ID · 이름 · 서브넷 · 사설 IP · 공인 IP 유무 · 보안 그룹) · 로드 밸런서(자원 ID · 이름 · 인터넷 연결 · 서브넷 · 보안 그룹 · 대상 서버) · DB(자원 ID · 이름 · 공개 접속 · 서브넷 · 보안 그룹) · 보안 그룹(ID · VPC · 이름 · 인바운드 규칙의 출발 — 보안 그룹 ID 또는 주소 대역 · 포트). 이름은 태그 `Name` 하나만, 120자. 응답 본문 · 다른 태그는 담지 않는다 |
+| unplaced | jsonb — 그림에 넣지 못한 자원(자원 ID · 종류 · 까닭 `UNSUPPORTED` · `NO_PLACE` · `DENIED`) |
+
+매일 `cloud-map` 이 그날 자원 목록의 리전마다 읽어 **바꿔 쓴다**(실패하면 그대로 두고 `cloud_sync_run` kind `MAP` 에 까닭 코드). 배치 · 화살표 · 묶음은 저장하지 않고 화면을 그릴 때 계산한다 — 같은 저장분은 언제 그려도 같은 그림이다. jsonb 는 DB 가 꼴을 검사하지 않으므로 쓰기 전 service 가 꼴을 확인한다(rulebook 02-data). 자산과는 속성 `resource_id` 로 맞춘다(그릴 때). `core` 의 표다. 매일 바꿔 쓰므로 따로 지우지 않는다.
+
+### cloud_backup — 클라우드 자원의 마지막 백업 (2026-12-23, 03-flows 40 · 03-decisions 13-302 보완 · 리뷰 R-291)
+
+| 칸 | 비고 |
+|---|---|
+| provider · resourceArn | 묶음 기본키. AWS Backup `ListProtectedResources` 의 `ResourceArn` |
+| lastBackupAt | `LastBackupTime`(UTC) |
+| fetchedAt | 받은 시각 |
+
+매일 `cloud-backup` 이 `cloud_resource` 에 있는 리전마다 받아 그날 것으로 **바꿔 쓴다**(실패하면 그대로 두고 `cloud_sync_run` kind `BACKUP` 에 까닭 코드). 자산과는 `cloud_resource.arn` 으로 맞춘다 — 핵심 자산 복구 계획 구획의 "마지막 백업" 줄이 읽는다. `core` 의 표다. 매일 바꿔 쓰므로 따로 지우지 않는다.
+
+### cloud_exposure — 클라우드 자원의 외부 공개 판정 (2026-12-24, 03-flows 42 · 03-decisions 13-319 · 리뷰 R-271)
+
+| 칸 | 비고 |
+|---|---|
+| provider · resourceId | 묶음 기본키. 자원 ID — EC2 는 인스턴스 ID, 로드 밸런서 · RDS 는 ARN 의 마지막 칸(31 의 대조 열쇠와 같다) |
+| kind | `EC2` · `LB` · `RDS`. 검사 제약 |
+| address? | 공인 IP(EC2, 여럿이면 앞 하나) 또는 접속 끝점 이름(로드 밸런서 · RDS). 255자 |
+| openPorts | text[] — 모든 주소에 열린 포트 "443" · "8000-8100" · "*"(모든 포트). 정렬 · 중복 없음 |
+| exposed | 외부 공개 판정(03-flows 42 규칙). 거짓이면 근거 줄 "공인 IP" 만 |
+| wide | 관리 · DB 포트가 모든 주소에 열렸는가(주황) |
+| checkedAt | 판정한 시각 |
+
+매일 `cloud-exposure` 가 그날 자원 목록의 리전마다 읽어 **바꿔 쓴다**(공인 IP 도 공개 접속도 없는 자원은 줄이 없다. 실패하면 그대로 두고 `cloud_sync_run` kind `EXPOSURE` 에 까닭 코드). 자산과는 속성 `resource_id` 로 맞춘다. 같은 트랜잭션에서 판정이 생기거나 풀린 자산에 `asset_event` `PUBLIC_EXPOSURE`. `core` 의 표다. 매일 바꿔 쓰므로 따로 지우지 않는다.
+
+### public_candidate — 클라우드 밖 서버의 외부 공개 후보 (2026-12-24, 03-flows 42 · 03-decisions 13-319 ② · 리뷰 R-271)
+
+| 칸 | 비고 |
+|---|---|
+| assetId · ip | 묶음 기본키. 자산을 지우면 함께 지운다(`ON DELETE CASCADE`) |
+| state | `PENDING`(후보) · `CONFIRMED`(확인) · `DISMISSED`(아님). 검사 제약 |
+| foundAt | 처음 업로드 시각 |
+| decidedAt? · decidedBy? | 확인 · 아님을 누른 시각 · 사용자(`user.id`) |
+
+도메인 확인(`domain-check`)이 이름을 풀어 얻은 공인 IP 를 자산 속성 `mgmt_ip` 와 맞춰 올린다. `DISMISSED` 줄은 남겨 같은 후보를 다시 올리지 않는다. 확인 · 아님은 같은 트랜잭션에 `asset_event` `PUBLIC_CANDIDATE`. `core` 의 표다 — 자산과 같은 자리.
+
+### cloud_bill — 클라우드 계정별 달 금액 (2026-12-23, 03-flows 38 · 03-decisions 13-342 · 리뷰 R-288)
+
+| 칸 | 비고 |
+|---|---|
+| provider · accountId · period | 묶음 기본키. 계정 ID 는 12자리 숫자(검사 제약), period 는 `YYYY-MM`(UTC 달 — Cost Explorer 달력) |
+| amount | `Decimal(14,2)` — 공급자 통화 그대로(세금 · 크레딧 · 환불 포함 합계) |
+| currency | 세 글자 통화 |
+| estimated | 그 달이 아직 추정인가(`Estimated`). 참이면 계약 달별 금액에 넣지 않는다 |
+| fetchedAt | 받은 시각 |
+
+`core` 의 표다. 매일 수집이 최근 13개월 범위를 **바꿔 쓴다**(그보다 오래된 달은 남긴다). cost 모듈은 읽기 창구(`cloudBillsOf`)로만 읽는다.
+
+### cloud_account — 클라우드 계정 (2026-12-23, 리뷰 R-288)
+
+| 칸 | 비고 |
+|---|---|
+| provider · accountId | 묶음 기본키. 12자리 숫자 |
+| alias? | 조직 계정 이름(`ListAccounts`, 관리 계정 자격일 때만). 못 읽은 날은 전에 읽은 값을 남긴다 |
+| firstSeenAt · lastSeenAt | 처음 · 마지막으로 청구에 보인 시각 |
+
+계약 등록 · 수정의 "연동 계정" 선택 칸과 "연결할 계약 없음 · 계정 n개" 한 줄이 읽는다. `core` 의 표다.
+
+### cloud_credential — 읽기 연결 접근 키 (2026-12-23, 03-decisions 13-342 ③ ④ · 리뷰 R-288)
+
+| 칸 | 비고 |
+|---|---|
+| provider | 기본키. 공급자 하나에 한 줄 |
+| sealed | 접근 키 ID · 비밀 접근 키의 AES-256-GCM 암호문(`v1.<키 지문>.<iv>.<태그>.<본문>`, `core/infra/secret-box`). 평문은 어느 칸에도 없다 |
+| keyIdTail | 접근 키 ID 끝 4자리 — 화면 · 변경 이력에 보이는 것은 이것뿐 |
+| savedAt · savedBy? | 저장 시각 · 저장한 계정 id |
+| missing | 저장 때 연결 확인에서 권한이 없던 동작 이름(예 `ce:GetCostAndUsage`) |
+
+AWS 밖 설치처만 쓴다(인스턴스 역할이 있으면 저장을 받지 않는다). 최고 관리자만 쓰고 지운다. `core` 의 표다.
+
+### deploy_record — 운영 배포 기록 · ISMS-P 2.8.6 · 2.9.1 (2026-12-22, 03-decisions 13-304 · 리뷰 R-258)
+
+| 칸 | 비고 |
+|---|---|
+| id | uuid |
+| at | 기록 시각 — 배포가 끝난(성공 또는 실패가 정해진) 시각 |
+| commit | 배포한 커밋. 소문자 16진수 7 ~ 40자 — 이미지 태그(CI 는 커밋 전체 40자)와 같다 |
+| pr? | 그 커밋을 main 에 넣은 PR 번호. CI 가 병합 커밋 제목("Merge pull request #n …")에서 읽는다. 병합 커밋이 아니면(직접 푸시 · 손으로 돌린 배포) 비운다 |
+| result | `OK` · `FAIL` |
+| restored | 이전 판으로 자동 복귀했나. 요청을 새 벌로 넘겼다가 nginx 를 거친 헬스체크가 실패해 이전 벌로 되돌렸을 때만 참이다. 넘기기 전에 멈춘 실패(역할 · 마이그레이션 · 새 벌 헬스체크)는 이전 벌이 그대로 받았으므로 거짓 |
+| stage? | 실패한 단계 `ROLES` · `MIGRATE` · `HEALTH` · `NGINX`(05-operations "배포 기록과 성공 알림"). 성공이면 비운다 |
+| version? | 기록을 남긴 컨테이너의 앱 버전(`package.json` version, 예 `0.2.0`). 성공이면 새로 띄운 버전, 실패면 그대로 요청을 받는 버전이다. 이 칸이 생기기 전(2026-12-22 리뷰 R-267) 줄은 비어 있다 |
+
+`core` 의 표다. `deploy.sh` 가 배포 끝에 요청을 받는 벌 컨테이너에서 서버 명령(`npm run deploy:record`)으로 한 줄 넣고, 같은 트랜잭션에서 `change_log` `DEPLOY`(대상 종류 `deploy`, `source = deploy`, 수행자 없음 → 화면 "자동 배포")를 남긴다(03-flows 6). 고치거나 지우지 않는다 — **기록 표**다(앱 역할은 INSERT · SELECT 만, 13-268 · `deploy/ops/db-roles.sh`). 변경 이력과 같이 3년 뒤 변경 이력 정리 작업이 정리 함수로 함께 지운다. 월간 내보내기의 `배포 기록.csv` 가 읽는다(03-flows 15). 관리자 설정 머리의 "v0.2.0 · 2026/12/20 설치" 는 지금 버전의 **가장 이른 성공 줄**의 시각이다(13-315 ③ · 리뷰 R-267) — 같은 버전을 다시 배포해도 설치일은 처음 날이다.
+
+### os_update_record — 운영 서버 OS 업데이트 적용 기록 · ISMS-P 2.10.8 (2026-12-22, 03-decisions 13-312 · 리뷰 R-264)
+
+| 칸 | 비고 |
+|---|---|
+| id | uuid |
+| at | 기록 시각 — 적용 명령이 끝난 시각 |
+| fromVersion | 적용 전 서버 OS 판(예 `2023.9.20260901`). 영숫자 · 점 · 하이픈 · 밑줄 1 ~ 64자 |
+| toVersion | 적용 후 버전. 실패면 적용하려던 판. 이미 최신이었으면 `fromVersion` 과 같다 |
+| result | `OK` · `FAIL` |
+
+`core` 의 표다. 호스트의 `ops/os-update.sh` 가 적용 명령 끝에 요청을 받는 벌 컨테이너에서 서버 명령(`npm run os:record`)으로 한 줄 넣는다. 사람 정보는 없다. 정기 점검 "서버 OS 업데이트" 줄이 읽는다(03-flows 26). 고치거나 지우지 않는다 — **기록 표**다(앱 역할은 INSERT · SELECT 만, `deploy/ops/db-roles.sh`). 한 해 열 몇 줄이라 정리하지 않는다.
+
+### release_check — 공개 버전 목록 확인 상태 (2026-12-22, 03-decisions 13-315 ④ · 리뷰 R-267)
+
+| 칸 | 비고 |
+|---|---|
+| id | 늘 `1` — 줄은 하나다(`app_setting` 과 같은 꼴) |
+| checkedAt | 마지막으로 확인한 시각(성공 · 실패 모두) |
+| okAt? | 마지막으로 성공한 시각. 아직 성공한 적이 없으면 비운다 |
+| failSince? | 실패가 이어진 첫 시각. 성공하면 비운다 — 외부 연동 줄의 "확인 실패 · n일" 이 이것으로 센다 |
+| releases | 마지막 성공 때 받은 공개 버전 목록 JSON `[{ "version": "0.2.0", "publishedAt": "…Z", "security": true }]`. 정식 버전(`주.부.수`)만, 최대 30개. 본문 · 작성자는 담지 않는다 |
+
+`core` 의 표다. 매일 작업 `release-check`(05-operations "스케줄 작업")가 공개 버전 목록을 한 번 조회해 이 줄을 바꿔 쓴다. 보내는 값은 없다(05-operations "외부 연동"). 설치 버전과의 비교(새 버전 · 7일 넘은 보안 수정)는 읽을 때 앱 버전으로 한다 — 배포하면 그 자리에서 바뀐다. 상태 줄이라 보관 기간이 없다.
 
 ---
 
@@ -874,18 +1410,26 @@ id, **key**(유일), contentType, size, bytes, createdAt
 |---|---|
 | 자산 이력 | 3년 |
 | 변경 이력(`change_log`) | 3년 — 보관 기간 정리 줄(`*_PURGE`)은 남긴다 |
+| 운영 배포 기록(`deploy_record`) | 3년 — 변경 이력과 같다. 변경 이력 정리 작업이 함께 지운다(13-304 ②) |
+| 원장에 없는 업무 도구 수집 실행(`unlisted_app_run`) | 1년 — 작업 `unlisted-apps-run-cleanup`(리뷰 R-301). 모인 앱 줄(`unlisted_app`)은 판정 기억이라 지우지 않는다 |
+| 업무 도구 시트 수집 실행(`seat_sync_run`) | 1년 — 작업 `seat-sync-run-cleanup`(리뷰 R-293). 확인 필요 줄(`seat_sync_unmatched`)은 실행마다 다시 쓴다 |
+| 클라우드 계정별 달 금액(`cloud_bill`) · 계정(`cloud_account`) | **지우지 않는다** — 계정 하나에 한 해 12줄. 계약 달별 금액의 "자동" 근거(리뷰 R-288). 사용료 수집 실행 줄(`cloud_sync_run` kind `BILL`)은 위 대조 실행과 함께 1년 |
+| 서버 OS 업데이트 적용 기록(`os_update_record`) | **지우지 않는다** — 한 해 열 몇 줄, 정기 점검 기록과 같은 증적(13-312) |
 | 권한 변경 (그룹·개별 권한·공개 범위 포함) | 5년 |
 | 할당·해제 요청 | 3년 |
 | 의견(닫힌 것 — 완료 · 반려, 마지막으로 바뀐 날부터) | 3년 |
 | 로그인 이력 | 1년 |
 | 알림 기록(`notification_log`) | 1년 |
 | 접속 위치 기록(`access_location`) | 1년 (13-257) |
+| PC 보안 상태 수집 실행(`endpoint_collect_run`) | 1년 (13-278). `endpoint_status` 는 자산당 한 줄이라 지우지 않는다 |
+| 클라우드 목록 대조 실행(`cloud_sync_run`) | 1년 (13-280). `cloud_resource` · `cloud_missing` · `cloud_map`(13-350) 은 매일 바꿔 쓰므로 따로 지우지 않는다 |
+| 보안 교육 이수 · 서약 자동 수집 실행(`training_sync_run`) | 1년 (13-290). `training_sync_unknown` 은 수집마다 다시 쓰므로 따로 지우지 않는다 |
 | 월간 내보내기 | 5년 |
 | 원본 CSV | 1개월 (지금은 DB `stored_file`, 나중에 S3) |
 | 가져오기 묶음·충돌 기록 | 적용 뒤 3개월 — 되돌리기 기간과 같다. 적용하지 않은 묶음은 올린 뒤 3개월 |
 | 되돌리기 | 3개월 · 최대 3개 버전 |
-| 로그 점검 · 정기 점검 기록(`log_review` · `periodic_check`) | **지우지 않는다** — 한 해 약 25줄, 심사 때 지난 해 점검 기록을 보여야 한다(13-241 · 13-249) |
-| 네트워크 구성도 판(`network_map_version`) | **지우지 않는다** — 판 이력이 증적(13-253) |
+| 로그 점검 · 정기 점검 기록(`log_review` · `periodic_check`) | **지우지 않는다** — 한 해 약 40줄, 심사 때 지난 해 점검 기록을 보여야 한다(13-241 · 13-249) |
+| 네트워크 구성도 버전(`network_map_version`) | **지우지 않는다** — 판 이력이 증적(13-253) |
 | 플랜의 달별 좌석 · 단가(`plan_seat_month`) | **지우지 않는다** — 관리용 월간 비용(`cost_accrual`)과 같다(2026-12-01, 03-decisions 13-121 ③) |
 
 ## 언제 무엇을 스키마에 넣나
@@ -912,7 +1456,11 @@ id, **key**(유일), contentType, size, bytes, createdAt
 | 13-249 정기 점검 (리뷰 R-188) | periodic_check (1) | 53 |
 | 13-253 네트워크 구성도 (리뷰 R-191) | network_map_version (1) | 54 |
 | 13-257 접속 위치 기록 (리뷰 R-195) | work_location, access_location (2) | 56 |
+| 13-278 PC 보안 상태 (리뷰 R-231) | endpoint_status, endpoint_collect_run (2) | 58 |
+| 13-280 클라우드 목록 대조 (리뷰 R-233) | cloud_resource, cloud_missing, cloud_sync_run (3) | 61 |
+| 13-290 보안 교육 이수 · 서약 자동 수집 (리뷰 R-244) | training_sync_run, training_sync_unknown (2) | 63 |
+| 13-348 동시 로그인 · 멀티 디바이스 (리뷰 R-292) | device_key, device_code (2) | 65 |
 
-Better Auth 가 만드는 `user` `session` `account` `verification` 은 단계 1 에서 CLI 가 추가하며 위 숫자에 포함하지 않는다. 머리의 57개는 이 표의 누적 56개에 `user` 를 더한 것이다(2026-12-17 13-253 줄 누락을 함께 바로잡음)(2026-12-14 `cpi_rate` 누락을 바로잡음 — `docs/review/model-survey.md`). `stored_file` 은 단계 7 에서 더했다 — CSV 원본을 DB 에 두기로 했기 때문이다.
+Better Auth 가 만드는 `user` `session` `account` `verification` 은 단계 1 에서 CLI 가 추가하며 위 숫자에 포함하지 않는다. 패스키 플러그인의 `passkey` 도 같다(리뷰 R-292). 머리의 62개는 이 표의 누적 61개에 `user` 를 더한 것이다(2026-12-17 13-253 줄 누락을 함께 바로잡음)(2026-12-14 `cpi_rate` 누락을 바로잡음 — `docs/survey/model-survey.md`). `stored_file` 은 단계 7 에서 더했다 — CSV 원본을 DB 에 두기로 했기 때문이다.
 
 단계 1 에 `ip_allowlist` 와 `ip_setting` 이 들어가는 이유는 `proxy.ts` 가 그것을 읽기 때문이다. 화면은 단계 6 에서 만든다.

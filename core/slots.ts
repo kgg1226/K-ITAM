@@ -5,13 +5,16 @@ import { slots } from '@/modules'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { sortFields, type FieldSpec } from '@/core/domain/auth/visibility'
 import {
-  canAssignNotification, canEditCompany, canManagePermissions, canOpenAdminSettings, canReadChangeLog, canReadCompany, canSeePeriodicChecks,
+  canAssignNotification, canEditCompany, canManagePermissions, canOpenAdminSettings, canReadChangeLog, canReadCompany, canSeeLoginLog, canSeePeriodicChecks, canReadAsset, isSuperadmin,
   canReadNotifySettings,
 } from '@/core/domain/auth/policy'
 import type { NavIcon, NavMatch } from '@/core/domain/nav'
 import { SEARCH_LIMIT, normalizeSearch } from '@/core/domain/search'
 import { errFields, log } from '@/core/infra/log'
 import { Invalid } from '@/core/domain/errors'
+import { isFeatureOn, type FeatureId } from '@/core/domain/features'
+import { CHECK_FEATURE, CHECK_TASKS } from '@/core/domain/periodic-check'
+import type { TodayItem, TodayZone } from '@/core/domain/today'
 
 export type NavItem = {
   label: string
@@ -38,6 +41,17 @@ export type NavItem = {
    * 단계 U-6). 비우면 꼬리표를 달지 않는다. `policy.ts` 의 `can*` 을 꽂는다.
    */
   edit?: (ctx: Ctx) => boolean
+  /**
+   * 이 메뉴 아래에 있으나 **화면 제목이 메뉴 이름과 다른 화면**(분실 처리 아래 분실 신고). 상단 경로의 끝을 이 이름으로
+   * 바꾼다(rulebook 04-ui "지금 위치"). 사이드바 · 탭에는 올라가지 않는다. 볼 수 있는지는 메뉴의 `can` 이 아니라
+   * 그 화면이 정한다 — 메뉴를 못 봐도 화면에 들어올 수 있으면(자기 자산 신고) 경로는 보여야 한다.
+   */
+  pages?: readonly { href: string; label: string }[]
+  /**
+   * 이 줄이 속한 **기능**(03-flows 37, 04-architecture `feature`). 비우면 모듈의 `slot.feature`, core 의 줄은 기본 묶음이다.
+   * 꺼진 기능의 줄은 모음 함수가 뺀다
+   */
+  feature?: FeatureId
 }
 
 /**
@@ -50,11 +64,26 @@ export type Job = {
   /** 5칸 cron. 한국 시각으로 읽는다. */
   cron: string
   run: () => Promise<unknown>
+  /**
+   * **보관 기간 정리 작업**(05-operations "보관 기간 정리 작업" 표). 기능이 꺼져 있어도 돈다(03-decisions 13-345) — 꺼진 동안
+   * 보관 기간을 넘긴 데이터가 남지 않게. `tests/arch/jobs.test.ts` 가 그 표와 맞댄다
+   */
+  purge?: true
+  /**
+   * 이 줄이 속한 **기능**(03-flows 37, 04-architecture `feature`). 비우면 모듈의 `slot.feature`, core 의 줄은 기본 묶음이다.
+   * 꺼진 기능의 줄은 모음 함수가 뺀다
+   */
+  feature?: FeatureId
 }
 
 export type Slot = {
   id: string
   layer: 0 | 1 | 2 | 3
+  /**
+   * 이 모듈의 등록이 속한 **기능**(03-flows 37, 03-decisions 13-339 · 13-341 · 리뷰 R-287, 04-architecture `feature`).
+   * 메뉴 · 작업 · 조각 · 자산 동작 · 설정 검색 · 전체 검색 줄의 기본값이고, 줄마다 `feature` 로 바꿀 수 있다
+   */
+  feature: FeatureId
   /** 화면이 여러 개인 모듈은 여기에 여러 줄을 적는다. */
   navs?: NavItem[]
   /** 날마다 도는 일이 있는 모듈은 여기에 적는다. */
@@ -74,12 +103,22 @@ export type Slot = {
    * import 하지 않고 core 의 `panelsOf` 로 받는다 — 탭 · 자산 동작과 같은 방식이다.
    */
   panels?: Panel[]
+  /**
+   * 대시보드 "오늘 할 일" 항목(03-decisions 13-376 · 리뷰 R-308). 구역 · 순서 · 권한 · 기능 · 지연 로더로 등록하고, core 가 구역 둘
+   * (조치 필요 · 확인 필요)과 카드 맨 아래 외부 연동 오류 한 줄로 모아 그린다 — 모듈은 값만 돌려준다
+   */
+  today?: TodayEntry[]
   /** 설정 검색에 오를 항목. 권한이 없으면 `can` 이 걸러 목록에도 결과에도 없다 */
   settings?: SettingItem[]
   /** 이 모듈이 가진 정보의 공개 범위 선언(`modules/<이름>/visibility.ts`). 열쇠는 모듈끼리 겹치지 않는다 */
   visibility?: FieldSpec[]
   /** 사람들이 관리 책임자로 맡은 객체. **여러 사람 단위로** 받는다(05-questions U2-2) */
   managedBy?: ManagedByLoader
+  /**
+   * 업체 이름 제안(04-architecture `vendorNames`, 03-flows 45 · 리뷰 R-276) — 계약에 등록된 업체 이름. 그 계약을 볼 수 없는 사람에게는 빈 목록.
+   * 값은 지연 로더 — `slot.ts` 가 service 를 정적으로 들이지 않게. 한 모듈(cost)만
+   */
+  vendorNames?: () => Promise<(ctx: Ctx) => Promise<string[]>>
   /** 전체 검색에 오를 객체 찾기(04-architecture `search`, 단계 U-10). 자기 목록 화면과 같은 조회 권한 · 공개 범위로 거른다 */
   search?: SearchSource[]
   /**
@@ -93,17 +132,138 @@ export type Slot = {
    * 트랜잭션 안에서 부른다 — 건수와 완료 기록이 한 경계다. 값은 **지연 로더**(`onCreate` 와 같은 방식). 한 업무에 한 모듈만 건다.
    */
   checkCounts?: Partial<Record<CountedCheck, () => Promise<CheckCounter>>>
+  /**
+   * **정기 점검 업무의 대상이 있는가**(04-architecture `checkTargets`, 03-flows 26 "대상 없음", 03-decisions 13-326 ① · 리뷰 R-278).
+   * 없으면 정기 점검(core)이 그 줄을 그리지 않고 "대상 없음 n건" 에 모은다. 값은 **지연 로더**. 한 업무에 한 모듈만 건다.
+   */
+  checkTargets?: Partial<Record<TargetedCheck, () => Promise<CheckTargetProbe>>>
+  /**
+   * **정기 점검 줄 상태 뒤에 붙일 건수**(04-architecture `checkNotes`, 03-decisions 13-290 ④ · 리뷰 R-244). 등록의 기능이 꺼져 있으면 부르지 않는다.
+   * 값은 **지연 로더**. 한 업무에 한 모듈만 건다.
+   */
+  checkNotes?: Partial<Record<NotedCheck, () => Promise<CheckNoteProbe>>>
+  /**
+   * **정기 점검 완료 창에 미리 채울 대상 자산 줄**(04-architecture `checkItems`, 03-decisions 13-314 · 리뷰 R-266). 정기 점검(core)이
+   * 화면 표와 저장 때 맞춤에 쓴다. 값은 **지연 로더**. 한 업무에 한 모듈만 건다.
+   */
+  checkItems?: Partial<Record<ItemizedCheck, () => Promise<CheckItemLoader>>>
+  /**
+   * **정기 점검 완료 기록과 같은 트랜잭션에서 잇는 일**(04-architecture `checkDone`, 03-decisions 13-317 · 리뷰 R-269). 정기 점검(core)이
+   * `periodic_check` 한 줄을 만든 뒤 같은 `tx` 로 부른다. 값은 **지연 로더**. 한 업무에 한 모듈까지.
+   */
+  checkDone?: Partial<Record<DoneCheck, () => Promise<CheckDoneHook>>>
+  /**
+   * **정기 점검 완료 창에 펼칠 사람 줄**(04-architecture `checkPeople`, 03-decisions 13-358 · 리뷰 R-274). 화면용이라 기록에 남기지 않는다.
+   * 값은 **지연 로더**. 한 업무에 한 모듈까지.
+   */
+  checkPeople?: Partial<Record<PeopleCheck, () => Promise<CheckPeopleLoader>>>
 }
 
+/** 상태 뒤에 건수를 붙이는 정기 점검 업무 — **core 가 정한 이름만**(13-290 ④). 늘릴 때 여기 · 04-architecture · locales `checks.notes` 에 먼저 적는다 */
+export const NOTED_CHECKS = ['LOG_REVIEW', 'SOFTWARE_REVIEW'] as const
+export type NotedCheck = (typeof NOTED_CHECKS)[number]
+/** 업무마다 붙이는 건수의 모양 */
+export type CheckNotes = {
+  /** 로그 점검 — 자동 수집에서 처음 보인 지 30일 넘은 원장에 없는 이메일 수(13-290 ④) */
+  LOG_REVIEW: { unknownEmails: number }
+  /** 도입 소프트웨어 재검토 — 판정 안 한 원장에 없는 앱 수(03-flows 47 · 13-359 ④). 화면은 소프트웨어 목록 구획으로 가는 링크 */
+  SOFTWARE_REVIEW: { unlistedApps: number }
+}
+/** 보일 것이 없으면 null. 모듈 안 기능(`slot.feature` 와 다를 때)이 꺼졌는지는 받은 `ctx.features` 로 모듈이 본다 */
+export type CheckNoteProbe = (ctx: Ctx) => Promise<CheckNotes[NotedCheck] | null>
+
+/** 대상이 없으면 줄을 숨기는 정기 점검 업무 — **core 가 정한 이름만**(13-326 ①). 늘릴 때 여기 · 04-architecture · locales `checks.noTarget` 에 먼저 적는다 */
+export const TARGETED_CHECKS = ['REMOVABLE_MEDIA_REVIEW', 'KEY_ROLE_REVIEW', 'DR_TEST', 'PUBLIC_SERVER_REVIEW', 'SECURITY_SYSTEM_REVIEW', 'INSTALL_LOCATION_REVIEW', 'PROTECTIVE_EQUIPMENT_REVIEW', 'WIRELESS_REVIEW', 'INTERNET_CONTROL_REVIEW', 'VENDOR_SECURITY_REVIEW', 'SITE_WORK_REVIEW'] as const
+export type TargetedCheck = (typeof TARGETED_CHECKS)[number]
+
+/** 대상이 있는가 — 있고 없음만 돌려준다(건수 · 이름은 싣지 않는다) */
+export type CheckTargetProbe = () => Promise<boolean>
+
+/** 완료 창에 대상 자산 줄을 미리 채우고 자산마다의 결과를 남기는 정기 점검 업무(04-architecture `checkItems`, 13-314 · 리뷰 R-266) */
+export const ITEMIZED_CHECKS = ['SECURITY_SYSTEM_REVIEW', 'PROTECTIVE_EQUIPMENT_REVIEW', 'INTERNET_CONTROL_REVIEW'] as const
+export type ItemizedCheck = (typeof ITEMIZED_CHECKS)[number]
+
+/**
+ * 대상 자산 한 줄 — 자산번호 · 이름은 그 시점 값. `kind` · `kindTitle` 은 완료 창 종류 칸과 그 title(보호설비 점검의 종류 · 인터넷 접속 통제 확인의 대상 이유, 13-317 · 13-322).
+ * `user` 는 완료 창 사용자 칸(인터넷 접속 통제 확인만, 13-322 · 리뷰 R-274) — 화면용이라 기록에 남기지 않는다.
+ * 줄이 0개면 화면이 "대상 없음" 으로 두고 완료 기록을 받지 않는다(03-flows 26 "보호설비 점검 줄")
+ */
+export type CheckItem = { assetId: string; assetNo: string; name: string; kind?: string; kindTitle?: string; user?: string }
+
+/**
+ * 대상 자산 줄 읽기 — **받은 `tx` 로만 읽는다**(저장 때 같은 트랜잭션에서 다시 읽는다). `today` 는 한국 날짜(주기가 돌아온 설비를 가르는 기준).
+ * 권한 판정은 정기 점검이 먼저 한다(최고 관리자)
+ */
+export type CheckItemLoader = (tx: Prisma.TransactionClient, today: string) => Promise<CheckItem[]>
+
+/** 완료 창에 사람 줄을 펼치는 정기 점검 업무(04-architecture `checkPeople`, 13-358) — **core 가 정한 이름만**. 늘릴 때 여기와 04-architecture 에 먼저 적는다 */
+export const PEOPLE_CHECKS = ['INTERNET_CONTROL_REVIEW'] as const
+export type PeopleCheck = (typeof PEOPLE_CHECKS)[number]
+/** 펼침 목록 한 줄 — 이름 · 조직은 그 시점 값, `reason` 은 대상 이유 글(회색 태그). 조직 순 → 이름 순으로 돌려준다 */
+export type CheckPerson = { personId: string; name: string; org: string | null; reason: string }
+/** 사람 줄 읽기 — **받은 `tx` 로만 읽는다**. 권한 판정은 정기 점검이 먼저 한다(최고 관리자) */
+export type CheckPeopleLoader = (tx: Prisma.TransactionClient) => Promise<CheckPerson[]>
+
+/** 완료 기록과 같은 트랜잭션에서 모듈이 잇는 일이 있는 업무(04-architecture `checkDone`) — **core 가 정한 이름만**. 늘릴 때 여기와 04-architecture 에 먼저 적는다 */
+export const DONE_CHECKS = ['PROTECTIVE_EQUIPMENT_REVIEW'] as const
+export type DoneCheck = (typeof DONE_CHECKS)[number]
+
+/** 완료 뒤 잇는 일 — **받은 `tx` 로만 쓴다**(`tests/arch/hooks.test.ts`). `items` 는 저장한 대상 자산 줄, `day` 는 완료일(한국 날짜). 던지면 완료 기록도 되돌아간다 */
+export type CheckDoneHook = (tx: Prisma.TransactionClient, items: readonly CheckItem[], day: string) => Promise<void>
+
 /** 완료 때 건수를 남기는 정기 점검 업무 — **core 가 정한 이름만**(13-259 "이 줄만"). 늘릴 때 여기와 04-architecture 에 먼저 적는다 */
-export const COUNTED_CHECKS = ['ACCOUNT_REVIEW'] as const
+export const COUNTED_CHECKS = ['ACCOUNT_REVIEW', 'TRAINING_REVIEW', 'SOFTWARE_REVIEW', 'KEY_ROLE_REVIEW', 'DR_TEST', 'PUBLIC_SERVER_REVIEW', 'INSTALL_LOCATION_REVIEW', 'WIRELESS_REVIEW', 'WORKPLACE_REVIEW', 'INTERNET_CONTROL_REVIEW', 'VENDOR_SECURITY_REVIEW', 'SITE_WORK_REVIEW', 'VIOLATION_REVIEW', 'INCIDENT_DRILL_REVIEW'] as const
 export type CountedCheck = (typeof COUNTED_CHECKS)[number]
 
 /** 업무마다 남기는 건수의 모양(02-data-model `periodic_check.counts`) */
-export type CheckCounts = { ACCOUNT_REVIEW: { accounts: number; adminOnly: number; needsCheck: number } }
+export type CheckCounts = {
+  ACCOUNT_REVIEW: { accounts: number; adminOnly: number; needsCheck: number }
+  /** 교육 이수 확인(13-284 · 리뷰 R-238) — 그 시점 재직자의 올해 이수 · 미이수 수 */
+  TRAINING_REVIEW: { completed: number; missing: number }
+  /** 도입 소프트웨어 재검토(13-285 · 리뷰 R-239) — 그 시점 소프트웨어 수 · 검토 기록 없음 · 가장 늦은 결론이 조건부 */
+  /** `apps` · `undecided` 는 원장에 없는 앱(03-flows 47) — 기능이 켜졌을 때만 남긴다 */
+  SOFTWARE_REVIEW: { software: number; noReview: number; conditional: number; apps?: number; undecided?: number }
+  /** 주요 직무자 재검토(13-301 · 리뷰 R-255) — 그 시점 주요 직무자(1등급 직무의 재직 · 휴직자) 수 · 1등급 직무 수 */
+  KEY_ROLE_REVIEW: { people: number; roles: number }
+  /** 재해 복구 테스트(13-302 · 리뷰 R-256) — 그 시점 핵심 자산 수 · 복구 계획 없음 · 테스트 기록 없음 · 테스트 1년 지남 · 최근 테스트가 목표 밖 */
+  DR_TEST: { core: number; none: number; untested: number; stale: number; over: number }
+  /** 공개 서버 점검(13-319 · 리뷰 R-271) — 그 시점 외부 공개 자산 수 · 관리/DB 포트가 모든 주소에 열린 수 */
+  PUBLIC_SERVER_REVIEW: { servers: number; wide: number }
+  /** 설치 위치 현행화(13-316 · 리뷰 R-268) — 그 시점 위치별 대수(이름 순, 폐기 제외) · 위치 미지정 수. 완료 창 표도 같은 값을 미리 그린다 */
+  INSTALL_LOCATION_REVIEW: { locations: { name: string; protectedZone: boolean | null; count: number }[]; unassigned: number }
+  /** 비인가 무선 점검(13-320 · 리뷰 R-272) — 그 시점 무선 AP(폐기 제외) · 약한 설정 수와 용도 업무 · 외부인별 수. 완료 창 표도 같은 값을 미리 그린다 */
+  WIRELESS_REVIEW: { aps: number; weak: number; workAps: number; workWeak: number; guestAps: number; guestWeak: number }
+  /** 업무환경 보안 점검(13-321 · 리뷰 R-273) — 그 시점 공용 기기(폐기 제외) 대수와 공용 PC 의 보안 상태. PC 관리 프로그램 연동이 없으면 뒤 둘은 null */
+  WORKPLACE_REVIEW: { devices: number; pcs: number; printers: number; others: number; uncollected: number | null; noncompliant: number | null }
+  /** 인터넷 접속 통제 확인(13-322 · 리뷰 R-274) — 그 시점 대상자 수 · 대상 단말(PC) 수 · 배정된 PC 가 없는 대상자 수. 완료 창 자동 입력 줄도 같은 값을 미리 그린다 */
+  INTERNET_CONTROL_REVIEW: { people: number; devices: number; noDevice: number }
+  /**
+   * 외부자 보안 이행 점검(13-323 · 리뷰 R-275) — 그 시점 유효 계약 수 · 일회 구매 수(제외) · 보안 조항 결과별 유효 계약 수 · 확인 1년 지남 수.
+   * 완료 창 표도 같은 값을 미리 그린다
+   */
+  VENDOR_SECURITY_REVIEW: { contracts: number; onetime: number; included: number; general: number; notNeeded: number; none: number; unrecorded: number; stale: number }
+  /**
+   * 보호구역 작업 기록 검토(13-324 · 리뷰 R-276) — 그 분기(작업일 기준)의 작업 기록 수 · 외부 업체 수 · 작업 종류마다의 수. 완료 창 표도 줄의 기간으로
+   * 같은 값을 미리 그린다
+   */
+  SITE_WORK_REVIEW: { works: number; vendor: number; byKind: Record<'INSPECT' | 'PART' | 'CONFIG' | 'INSTALL' | 'OTHER', { count: number; vendor: number }> }
+  /**
+   * 보안 위반 조치 검토(13-325 ② · 리뷰 R-277) — 그 반기에 탐지되어 조치 필요 기준 일수를 채운 위반의 종류마다 탐지 · 조치 수. 완료 창 표도 줄의 기간으로
+   * 같은 값을 미리 그린다
+   */
+  VIOLATION_REVIEW: { violations: Record<'ENDPOINT' | 'CARRY_OVERDUE' | 'LOAN_OVERDUE' | 'PLEDGE_TRAINING', { detected: number; acted: number }> }
+  /**
+   * 사고 대응 모의훈련(13-343 ④ · 리뷰 R-289) — 그 해(한국 날짜) 신고된 훈련 수 · 판정한 수 · 판정한 훈련의 걸린 시간 합(분)과 줄마다의 값(신고 순).
+   * 시각은 ISO 문자열, 판정 전이면 판정 칸 · 확인 항목은 null. 완료 창 표도 줄의 해로 같은 값을 미리 그린다
+   */
+  INCIDENT_DRILL_REVIEW: {
+    drills: number; judged: number; minutes: number
+    rows: { kind: 'LOSS' | 'MALWARE' | 'LEAK' | 'CARRY' | 'OTHER'; reportedAt: string; judgedAt: string | null; checksDone: number | null; checksTotal: number | null }[]
+  }
+}
 
 /** 건수 세기 — **받은 `tx` 로만 읽는다**(`tests/arch/hooks.test.ts`). 권한 판정은 정기 점검이 먼저 한다(최고 관리자) */
-export type CheckCounter = (tx: Prisma.TransactionClient) => Promise<CheckCounts[CountedCheck]>
+export type CheckCounter = (tx: Prisma.TransactionClient, period: string) => Promise<CheckCounts[CountedCheck]>
 
 /** `onCreate` 를 걸 수 있는 표 — **core 가 정한 이름만**. 늘릴 때 여기와 04-architecture 에 먼저 적는다 */
 export const CREATE_TABLES = ['job_role', 'asset'] as const
@@ -132,6 +292,11 @@ export type SearchSource = {
    * 검색어이고 `limit` 건까지 돌려준다. **검색어를 로그에 남기지 않는다**(절대 규칙 9 — 이름이 들어갈 수 있다).
    */
   load: (ctx: Ctx, q: string, limit: number) => Promise<SearchHit[]>
+  /**
+   * 이 줄이 속한 **기능**(03-flows 37, 04-architecture `feature`). 비우면 모듈의 `slot.feature`, core 의 줄은 기본 묶음이다.
+   * 꺼진 기능의 줄은 모음 함수가 뺀다
+   */
+  feature?: FeatureId
 }
 
 export type SearchGroup = { kind: SearchKind; label: string; hits: SearchHit[] }
@@ -142,7 +307,8 @@ export type SearchGroup = { kind: SearchKind; label: string; hits: SearchHit[] }
  */
 export const PANEL_PLACES = [
   // dashboard.cards — 오늘 할 일 아래 카드 줄 넷(03-decisions 13-102). 한 조각이 카드 여럿을 그려도 된다 — 상자가 칸을 만들지 않는다
-  'dashboard.today', 'dashboard.cards', 'dashboard.soon', 'dashboard.main', 'person.detail', 'job.detail', 'org.summary', 'class.detail', 'asset.detail',
+  // 오늘 할 일은 조각이 아니라 `Slot.today` 등록이다(13-376 · R-308) — 구역 · 순서를 core 가 정한다
+  'dashboard.cards', 'dashboard.soon', 'dashboard.main', 'person.detail', 'job.detail', 'org.summary', 'class.detail', 'asset.detail',
   // top.actions — 머리 오른쪽 위, 알림 종 버튼과 프로필 사이(리뷰 R-46 — 의견 보내기). 레이아웃이 그려 머리(클라이언트)에 넘긴다
   'top.actions',
   // 직무 추가 칸 안(03-decisions 13-93) — 폼 안에 그려지고, 고른 값을 `extra.<모듈 id>` 이름의 숨은 칸으로 폼에 싣는다
@@ -197,11 +363,31 @@ export type Panel = {
    * 조각 → service → db 로 끌려 들어가 DB 없는 아키텍처 검사가 깨진다. 스케줄 작업과 같은 방식이다.
    */
   load: () => Promise<{ default: PanelRender }>
+  /**
+   * 이 줄이 속한 **기능**(03-flows 37, 04-architecture `feature`). 비우면 모듈의 `slot.feature`, core 의 줄은 기본 묶음이다.
+   * 꺼진 기능의 줄은 모음 함수가 뺀다
+   */
+  feature?: FeatureId
+}
+
+/** 오늘 할 일 등록이 돌려주는 값 — `core/domain/today.ts` */
+export type TodayLoad = (props: PanelProps) => Promise<readonly TodayItem[]>
+
+/** 오늘 할 일 등록 하나(13-376 ⑦). 로더는 배열을 돌려준다 — 0건이어도 항목을 돌려주고(13-377 — 접는 것은 `zoneFold` 가 한다, 13-378), 빈 배열은 권한 없음 · 기능 꺼짐일 때만 */
+export type TodayEntry = {
+  zone: TodayZone
+  order: number
+  /** `policy.ts` 의 `can*`. 비우면 대시보드를 보는 누구에게나 — 권한 · 공개 범위는 로더가 부르는 service 가 다시 본다 */
+  can?: (ctx: Ctx) => boolean
+  /** **지연 로더** — 조각과 같은 이유(slot.ts 가 service 를 정적으로 import 하지 않는다) */
+  load: () => Promise<{ default: TodayLoad }>
+  /** 이 항목이 속한 **기능** — 비우면 모듈의 `slot.feature`. 꺼진 기능의 항목은 모음 함수가 뺀다 */
+  feature?: FeatureId
 }
 
 export type SettingItem = {
   label: string
-  /** 어느 설정 › 어느 탭 — 검색 결과에 위치로 보인다(예: "관리자 설정 › 알림 · Slack"). 첫 칸이 설정 이름이다 */
+  /** 어느 설정 › 어느 탭 — 검색 결과에 위치로 보인다(예: "관리자 설정 › 알림 · 메신저"). 첫 칸이 설정 이름이다 */
   path: string
   /** 한 줄 설명 — 검색 결과에서 설정 이름 옆에 보인다(screens.md "설정 검색", 2026-11-24 U-6) */
   description: string
@@ -209,6 +395,11 @@ export type SettingItem = {
   /** 이름 말고도 찾힐 말(예: "Slack" 과 "슬랙") */
   keywords: string[]
   can?: (ctx: Ctx) => boolean
+  /**
+   * 이 줄이 속한 **기능**(03-flows 37, 04-architecture `feature`). 비우면 모듈의 `slot.feature`, core 의 줄은 기본 묶음이다.
+   * 꺼진 기능의 줄은 모음 함수가 뺀다
+   */
+  feature?: FeatureId
 }
 
 /** 관리 책임자가 맡은 객체 하나(04-architecture). */
@@ -243,6 +434,11 @@ export type AssetAction = {
   order: number
   /** `policy.ts` 의 함수와 자산 상태로 보일지를 가린다. */
   can: (ctx: Ctx, asset: AssetBrief) => boolean
+  /**
+   * 이 줄이 속한 **기능**(03-flows 37, 04-architecture `feature`). 비우면 모듈의 `slot.feature`, core 의 줄은 기본 묶음이다.
+   * 꺼진 기능의 줄은 모음 함수가 뺀다
+   */
+  feature?: FeatureId
 }
 
 /**
@@ -251,6 +447,8 @@ export type AssetAction = {
  */
 const coreNavs: NavItem[] = [
   { label: '변경 이력', href: '/settings/changes', order: 95, can: canReadChangeLog, icon: 'history' },
+  // 개인정보 접속기록(screens "개인정보 접속기록", 03-flows 36 · 13-289 · 리뷰 R-243) — 기록 묶음, 로그인 이력(96) 바로 뒤
+  { label: '개인정보 접속기록', href: '/settings/pi-access', order: 96.2, can: canSeeLoginLog, icon: 'history' },
   // 정기 점검(screens "정기 점검", 03-decisions 13-249 · 리뷰 R-188) — 기록 묶음의 넷째 탭. 볼 줄이 하나도 없으면 탭이 없다
   { label: '정기 점검', href: '/settings/checks', order: 98, can: canSeePeriodicChecks, icon: 'history' },
   // 100 이상은 사이드바가 아니라 프로필 메뉴에 든다. 화면 테마는 개인 설정이라 누구나 연다.
@@ -259,7 +457,9 @@ const coreNavs: NavItem[] = [
   // 보낼 뿐이라 탭 줄에는 그리지 않는다. 접속 보안(110.3)은 ip-guard 가 group 으로 끼운다(rulebook 04-ui).
   { label: '관리자 설정', href: '/settings/admin', order: 110, can: canOpenAdminSettings, icon: 'settings' },
   { label: '회사 정보', href: '/settings/admin/company', order: 110.1, group: '/settings/admin', can: canReadCompany, edit: canEditCompany },
-  { label: '알림 · Slack', href: '/settings/admin/notify', order: 110.2, group: '/settings/admin', can: canReadNotifySettings, edit: canAssignNotification },
+  // 기능(screens "관리자 설정", 03-decisions 13-341 ① ⑤ · 리뷰 R-287) — 회사 정보 다음, 최고 관리자만(권한 항목 없음)
+  { label: '기능', href: '/settings/admin/features', order: 110.15, group: '/settings/admin', can: isSuperadmin },
+  { label: '알림 · 메신저', href: '/settings/admin/notify', order: 110.2, group: '/settings/admin', can: canReadNotifySettings, edit: canAssignNotification },
   // 최고 관리자 설정(screens.md, 03-flows 22) — 권한 관리 한 흐름이라 탭으로 묶는다. 최고 관리자만 본다.
   // 정보 공개 범위 탭은 그 화면을 만드는 U-4 가 더한다 — 열 수 없는 탭은 올리지 않는다(05-questions U1-C3).
   { label: '최고 관리자 설정', tab: '사용자별 권한', href: '/admin/users', order: 120, can: canManagePermissions, icon: 'login' },
@@ -276,16 +476,29 @@ const corePages: { label: string; href: string }[] = [
   { label: '비밀번호 변경', href: '/password' },
 ]
 
+/** 모듈의 줄에 기능을 채운다 — 줄에 적은 것이 먼저, 없으면 모듈의 것. core 의 줄은 비워 둔다(기본 묶음) */
+function stamped<T extends { feature?: FeatureId }>(s: Pick<Slot, 'feature'>, items: readonly T[] | undefined): T[] {
+  return (items ?? []).map((x) => ({ ...x, feature: x.feature ?? s.feature }))
+}
+
+/** 이 사람의 요청에서 그 줄의 기능이 켜져 있는가. 기능이 없는 줄(core)은 기본 묶음이라 늘 켜짐 */
+const featureOn = (ctx: Ctx) => (x: { feature?: FeatureId }) => !x.feature || isFeatureOn(ctx.features, x.feature)
+
 /**
  * 사이드바에 올릴 메뉴. **열 수 없는 화면은 올리지 않는다** —
  * 누르면 404 가 나는 줄을 보여 주면 쓸 수 없는 메뉴를 찾아다니게 된다.
  */
 export function allNavs(): NavItem[] {
-  return [...coreNavs, ...slots.flatMap((s) => s.navs ?? [])]
+  return [...coreNavs, ...slots.flatMap((s) => stamped(s, s.navs))]
+}
+
+/** 켠 기능의 메뉴만(03-flows 37) — 꺼진 기능의 메뉴는 사이드바 · 탭 · 지금 위치 어디에도 없다 */
+function navsOn(ctx: Ctx): NavItem[] {
+  return allNavs().filter(featureOn(ctx))
 }
 
 export function navItems(ctx: Ctx): NavItem[] {
-  return allNavs()
+  return navsOn(ctx)
     // `group` 이 있는 것은 탭이다. 사이드바에 올리면 같은 줄이 두 번 보인다.
     .filter((n) => !n.group)
     .filter((n) => !n.can || n.can(ctx))
@@ -394,14 +607,14 @@ export function profileMenuOf(ctx: Ctx): NavLink[] {
  * 프로필 메뉴) 메뉴 이름부터 적는다.
  */
 export function navMatches(ctx: Ctx): NavMatch[] {
-  const all = allNavs()
+  const all = navsOn(ctx)
   const visible = all.filter((n) => !n.can || n.can(ctx))
   const byHref = new Map(all.filter((n) => !n.group).map((n) => [n.href, n]))
   const top = navItems(ctx)
-  const fromNavs = visible.map((n) => {
+  const matchOf = (n: NavItem): NavMatch => {
     // 묶음 메뉴의 화면 — 사이드바는 묶음 줄(주소는 볼 수 있는 첫 탭), 경로는 "묶음 메뉴 › 탭"(rulebook 04-ui "지금 위치")
     const band = n.group ? null : navGroupOf(n.order)
-    if (band) return { href: n.href, root: groupMembers(top, band)[0]!.href, trail: [band.label, n.label] }
+    if (band) return { href: n.href, root: groupMembers(top, band)[0]?.href ?? n.href, trail: [band.label, n.label] }
     const root = n.group ?? n.href
     const head = byHref.get(root)
     const section = head ? sectionOf(head.order) : undefined
@@ -411,10 +624,18 @@ export function navMatches(ctx: Ctx): NavMatch[] {
       ...(n.group ? [n.tab ?? n.label] : []),
     ]
     return { href: n.href, root, trail }
+  }
+  const fromNavs = visible.map(matchOf)
+  // 메뉴 아래 이름이 다른 화면 — 경로 끝만 그 화면 제목으로 바꾼다. 더 긴 주소라 메뉴보다 먼저 맞는다.
+  const fromSubPages = all.flatMap((n) => {
+    if (!n.pages?.length) return []
+    const m = matchOf(n)
+    const head = (m.trail ?? []).slice(0, -1)
+    return n.pages.map((p) => ({ href: p.href, root: m.root, trail: [...head, p.label] }))
   })
   // 메뉴에 없는 코어 화면은 사이드바 항목을 표시하지 않는다(root 가 사이드바에 없다).
   const fromPages = corePages.map((p) => ({ href: p.href, root: p.href, trail: [p.label] }))
-  return [...fromNavs, ...fromPages]
+  return [...fromNavs, ...fromSubPages, ...fromPages]
 }
 
 /**
@@ -425,7 +646,7 @@ export function navMatches(ctx: Ctx): NavMatch[] {
  * 둘 다 받는다. 화면이 자기 경로만 알고 부를 수 있어야 한다.
  */
 export function tabsOf(ctx: Ctx, href: string): NavItem[] {
-  const all = allNavs()
+  const all = navsOn(ctx)
   const self = all.find((n) => n.href === href)
   // 묶음 메뉴의 화면이면 그 번호대의 볼 수 있는 메뉴가 탭이다(rulebook 04-ui "묶음 메뉴")
   const band = self && !self.group ? navGroupOf(self.order) : null
@@ -468,6 +689,71 @@ const coreJobs: Job[] = [
     run: async () => (await import('@/core/app/eol')).collectOsEol(),
   },
   {
+    name: 'endpoint-collect',
+    // 매일 06:00 — PC 관리 프로그램에서 보안 상태를 받는다(13-278 · R-231). 공급자가 없으면 아무것도 하지 않는다
+    cron: '0 6 * * *',
+    run: async () => (await import('@/core/app/endpoint')).collectEndpoints(),
+  },
+  {
+    name: 'endpoint-run-cleanup',
+    purge: true,
+    // 매일 02:00 — 수집 실행 기록 1년(05-operations "보관 기간 정리 작업"). core 의 표라 core 가 지운다
+    cron: '0 2 * * *',
+    run: async () => (await import('@/core/app/endpoint')).purgeEndpointRuns(),
+  },
+  {
+    name: 'domain-check',
+    // 매일 06:30 — 도메인 · 인증서 만료일을 공개 조회(DNS · TLS · RDAP)로 확인한다(03-flows 33 · R-237). 대상 분류가 없으면 아무것도 하지 않는다
+    cron: '30 6 * * *',
+    run: async () => (await import('@/core/app/domain-check')).checkDomains(),
+  },
+  {
+    name: 'cloud-sync',
+    // 매일 06:00 — 클라우드 자원 목록을 읽기 전용 권한으로 받아 원장과 대조한다(13-280 · R-233). 공급자가 없으면 아무것도 하지 않는다
+    cron: '0 6 * * *',
+    run: async () => (await import('@/core/app/cloud')).syncCloud(),
+  },
+  {
+    name: 'cloud-backup',
+    // 매일 06:20 — 자원 대조 뒤, 그날 자원 목록의 리전마다 AWS Backup 의 마지막 백업 시각을 받는다(03-flows 40 · R-291). 공급자가 없으면 아무것도 하지 않는다
+    cron: '20 6 * * *',
+    run: async () => (await import('@/core/app/cloud/backup')).collectCloudBackups(),
+  },
+  {
+    name: 'cloud-exposure',
+    // 매일 06:40 — 자원 대조 · 백업 수집 뒤, 그날 자원 목록의 리전마다 EC2 · 보안그룹 · 로드 밸런서 · RDS 설정으로 외부 공개를 판정한다
+    // (03-flows 42 · R-271). 기능 `public-servers` 가 꺼져 있거나 공급자가 없으면 아무것도 하지 않는다
+    cron: '40 6 * * *',
+    run: async () => (await import('@/core/app/cloud/exposure')).collectCloudExposure(),
+  },
+  {
+    name: 'cloud-map',
+    feature: 'cloud-map',
+    // 매일 06:50 — 외부 공개 판정 뒤, 그날 자원 목록의 리전마다 VPC · 서브넷 · 서버 · 보안 그룹 · 로드 밸런서 · DB 설정을 읽어 구성도 재료를
+    // 바꿔 쓴다(03-flows 43 · R-294). 기능 `cloud-map` 이 꺼져 있거나 공급자가 없으면 아무것도 하지 않는다
+    cron: '50 6 * * *',
+    run: async () => (await import('@/core/app/cloud/map')).collectCloudMap(),
+  },
+  {
+    name: 'cloud-run-cleanup',
+    purge: true,
+    // 매일 02:00 — 대조 실행 기록 1년(05-operations "보관 기간 정리 작업"). core 의 표라 core 가 지운다
+    cron: '0 2 * * *',
+    run: async () => (await import('@/core/app/cloud')).purgeCloudRuns(),
+  },
+  {
+    name: 'check-targets',
+    // 매일 00:05 — 정기 점검 대상이 없는 업무를 기록한다(13-346 ② · R-278). 대상이 이번 기간 안에 생기면 다음 기간부터 줄이 보이게
+    cron: '5 0 * * *',
+    run: async () => (await import('@/core/app/record/periodic-check')).recordCheckTargets(),
+  },
+  {
+    name: 'release-check',
+    // 매일 08:30 — 공개 버전 목록만 읽는다(13-315 ④ · R-267). 보내는 값이 없다. UPDATE_CHECK=off 면 아무것도 하지 않는다
+    cron: '30 8 * * *',
+    run: async () => (await import('@/core/app/release')).checkReleases(),
+  },
+  {
     name: 'notify-flush',
     // 1분마다 보낼 것을 집는다
     cron: '* * * * *',
@@ -475,17 +761,33 @@ const coreJobs: Job[] = [
   },
   {
     name: 'notification-cleanup',
+    purge: true,
     // 매일 02:00 — notification_log 1년(05-operations "보관 기간 정리 작업"). 이 표는 core 의 것이라
     // 모듈이 지울 수 없다. 다른 표의 정리는 각자 주인 모듈의 slot.ts 에 있다.
     cron: '0 2 * * *',
     run: async () => (await import('@/core/app/notify')).purgeNotifications(),
   },
   {
+    name: 'pi-access-cleanup',
+    purge: true,
+    // 매일 02:00 — 개인정보 접속기록 1년(05-operations "보관 기간 정리 작업", 13-289 ④ · 리뷰 R-243). core 의 표라 core 가 지운다
+    cron: '0 2 * * *',
+    run: async () => (await import('@/core/app/record/pi-access')).purgePiAccess(),
+  },
+  {
     name: 'change-log-cleanup',
+    purge: true,
     // 매일 02:00 — change_log 3년, 정리 기록(*_PURGE)은 남긴다(05-operations "보관 기간 정리 작업",
     // 03-decisions 5-4 (다)). 이 표도 core 의 것이다.
     cron: '0 2 * * *',
     run: async () => (await import('@/core/app/record/change-log')).purgeChangeLog(),
+  },
+  {
+    name: 'session-cleanup',
+    purge: true,
+    // 매일 02:00 — 만료가 지난 세션 줄(03-decisions 13-275 ①, 리뷰 R-225). 세션 표는 Better Auth(core)의 것이다.
+    cron: '0 2 * * *',
+    run: async () => (await import('@/core/app/access/session')).runSessionCleanup(),
   },
 ]
 
@@ -494,7 +796,7 @@ const coreJobs: Job[] = [
  * `tests/arch/jobs.test.ts` 가 그 표와 이 목록을 맞댄다(리뷰 01 R-14).
  */
 export function allJobs(): Job[] {
-  return [...coreJobs, ...slots.flatMap((s) => s.jobs ?? [])]
+  return [...coreJobs, ...slots.flatMap((s) => stamped(s, s.jobs))]
 }
 
 export function layerOf(id: string): number | null {
@@ -510,7 +812,8 @@ export async function searchOf(ctx: Ctx, raw: string | null | undefined): Promis
   const q = normalizeSearch(raw)
   if (!q) return []
   const sources = slots
-    .flatMap((s) => s.search ?? [])
+    .flatMap((s) => stamped(s, s.search))
+    .filter(featureOn(ctx))
     .filter((x) => !x.can || x.can(ctx))
     .sort((a, b) => a.order - b.order)
   const groups = await Promise.all(sources.map(async (s): Promise<SearchGroup | null> => {
@@ -539,7 +842,7 @@ export async function runCreateHooks(
   return runHooksOf(slots, table, tx, ctx, id, extra)
 }
 
-/** `runCreateHooks` 의 몸통 — 등록을 받아 시험이 가짜 등록으로도 돌린다 */
+/** `runCreateHooks` 의 몸통 — 등록을 받아 테스트가 가짜 등록으로도 돌린다 */
 export async function runHooksOf(
   all: readonly Pick<Slot, 'id' | 'onCreate'>[], table: CreateTable, tx: Prisma.TransactionClient, ctx: Ctx, id: string, extra: unknown,
 ): Promise<void> {
@@ -558,13 +861,13 @@ export async function runHooksOf(
  * 정기 점검 완료 때 함께 남길 건수(04-architecture `checkCounts`, 13-259). 건수를 남기는 업무가 아니면 null. 그 업무에 건 모듈이
  * 하나가 아니면 막는다 — 건수가 비거나 두 벌이 되지 않게.
  */
-export async function runCheckCounts(task: string, tx: Prisma.TransactionClient): Promise<CheckCounts[CountedCheck] | null> {
-  return runCheckCountsOf(slots, task, tx)
+export async function runCheckCounts(task: string, tx: Prisma.TransactionClient, period: string): Promise<CheckCounts[CountedCheck] | null> {
+  return runCheckCountsOf(slots, task, tx, period)
 }
 
-/** `runCheckCounts` 의 몸통 — 등록을 받아 시험이 가짜 등록으로도 돌린다 */
+/** `runCheckCounts` 의 몸통 — 등록을 받아 테스트가 가짜 등록으로도 돌린다 */
 export async function runCheckCountsOf(
-  all: readonly Pick<Slot, 'id' | 'checkCounts'>[], task: string, tx: Prisma.TransactionClient,
+  all: readonly Pick<Slot, 'id' | 'checkCounts'>[], task: string, tx: Prisma.TransactionClient, period = '',
 ): Promise<CheckCounts[CountedCheck] | null> {
   if (!(COUNTED_CHECKS as readonly string[]).includes(task)) return null
   const loaders = all.flatMap((s) => {
@@ -572,19 +875,143 @@ export async function runCheckCountsOf(
     return load ? [load] : []
   })
   if (loaders.length !== 1) throw new Error(`정기 점검 ${task} 의 건수를 세는 모듈이 ${loaders.length}개다 — 하나여야 한다`)
-  return (await loaders[0]!())(tx)
+  return (await loaders[0]!())(tx, period)
 }
 
 /**
- * 모듈에 속하지 않는 화면 조각. 정기 점검(03-flows 26)은 업무가 여러 모듈(로그인 이력 · 내보내기 · 실사)에 걸쳐 core 가 모은다 —
- * 대시보드 오늘 할 일 "정기 점검 n건"(13-249 ⑥, 예전 ip-guard 의 "로그 점검" 원을 대신한다).
+ * 정기 점검 완료 창의 대상 자산 줄(04-architecture `checkItems`, 13-314). 줄을 채우는 업무가 아니면 null. 그 업무에 건 모듈이
+ * 하나가 아니면 막는다.
  */
-const corePanels: Panel[] = [
-  { place: 'dashboard.today', order: 50, can: canSeePeriodicChecks, load: () => import('@/core/ui/today-checks') },
+export async function checkItemsOf(task: string, tx: Prisma.TransactionClient, today: string): Promise<CheckItem[] | null> {
+  return checkItemsFrom(slots, task, tx, today)
+}
+
+/** `checkItemsOf` 의 몸통 — 등록을 받아 테스트가 가짜 등록으로도 돌린다 */
+export async function checkItemsFrom(
+  all: readonly Pick<Slot, 'id' | 'checkItems'>[], task: string, tx: Prisma.TransactionClient, today: string,
+): Promise<CheckItem[] | null> {
+  if (!(ITEMIZED_CHECKS as readonly string[]).includes(task)) return null
+  const loaders = all.flatMap((s) => {
+    const load = s.checkItems?.[task as ItemizedCheck]
+    return load ? [load] : []
+  })
+  if (loaders.length !== 1) throw new Error(`정기 점검 ${task} 의 대상 자산을 읽는 모듈이 ${loaders.length}개다 — 하나여야 한다`)
+  return (await loaders[0]!())(tx, today)
+}
+
+/** 정기 점검 완료 창에 펼칠 사람 줄(04-architecture `checkPeople`, 13-358). 그 업무가 아니거나 건 모듈이 없으면 빈 목록, 둘 이상이면 막는다 */
+export async function checkPeopleOf(task: string, tx: Prisma.TransactionClient): Promise<CheckPerson[]> {
+  return checkPeopleFrom(slots, task, tx)
+}
+
+/** `checkPeopleOf` 의 몸통 — 등록을 받아 테스트가 가짜 등록으로도 돌린다 */
+export async function checkPeopleFrom(
+  all: readonly Pick<Slot, 'id' | 'checkPeople'>[], task: string, tx: Prisma.TransactionClient,
+): Promise<CheckPerson[]> {
+  if (!(PEOPLE_CHECKS as readonly string[]).includes(task)) return []
+  const loaders = all.flatMap((s) => {
+    const load = s.checkPeople?.[task as PeopleCheck]
+    return load ? [load] : []
+  })
+  if (loaders.length > 1) throw new Error(`정기 점검 ${task} 의 사람 줄을 읽는 모듈이 ${loaders.length}개다 — 하나까지다`)
+  return loaders[0] ? (await loaders[0]())(tx) : []
+}
+
+/**
+ * 정기 점검 완료 기록과 같은 트랜잭션에서 잇는 일(04-architecture `checkDone`, 13-317 · 리뷰 R-269). `DONE_CHECKS` 가 아닌 업무 · 건 모듈이 없으면
+ * 아무것도 하지 않는다. 둘 이상이면 막는다.
+ */
+export async function runCheckDone(task: string, tx: Prisma.TransactionClient, items: readonly CheckItem[], day: string): Promise<void> {
+  return runCheckDoneOf(slots, task, tx, items, day)
+}
+
+/** `runCheckDone` 의 몸통 — 등록을 받아 테스트가 가짜 등록으로도 돌린다 */
+export async function runCheckDoneOf(
+  all: readonly Pick<Slot, 'id' | 'checkDone'>[], task: string, tx: Prisma.TransactionClient, items: readonly CheckItem[], day: string,
+): Promise<void> {
+  if (!(DONE_CHECKS as readonly string[]).includes(task)) return
+  const hooks = all.flatMap((s) => {
+    const load = s.checkDone?.[task as DoneCheck]
+    return load ? [load] : []
+  })
+  if (hooks.length > 1) throw new Error(`정기 점검 ${task} 의 완료 뒤 일을 하는 모듈이 ${hooks.length}개다 — 하나까지다`)
+  if (hooks.length === 0) return
+  await (await hooks[0]!())(tx, items, day)
+}
+
+/**
+ * 대상이 없는 정기 점검 업무(04-architecture `checkTargets`, 13-326 ①). 받은 업무 가운데 `TARGETED_CHECKS` 만 묻는다. 그 업무에 건 모듈이
+ * 하나가 아니면 막는다 — 판정이 비거나 두 벌이 되지 않게.
+ */
+export async function checksWithoutTarget(tasks: readonly string[]): Promise<Set<TargetedCheck>> {
+  return checksWithoutTargetOf(slots, tasks)
+}
+
+/** `checksWithoutTarget` 의 몸통 — 등록을 받아 테스트가 가짜 등록으로도 돌린다 */
+export async function checksWithoutTargetOf(
+  all: readonly Pick<Slot, 'id' | 'checkTargets'>[], tasks: readonly string[],
+): Promise<Set<TargetedCheck>> {
+  const asked = TARGETED_CHECKS.filter((t) => tasks.includes(t))
+  const out = new Set<TargetedCheck>()
+  await Promise.all(asked.map(async (task) => {
+    const loaders = all.flatMap((s) => {
+      const load = s.checkTargets?.[task]
+      return load ? [load] : []
+    })
+    if (loaders.length !== 1) throw new Error(`정기 점검 ${task} 의 대상을 판정하는 모듈이 ${loaders.length}개다 — 하나여야 한다`)
+    if (!(await (await loaders[0]!())())) out.add(task)
+  }))
+  return out
+}
+
+/**
+ * 정기 점검 줄 상태 뒤에 붙일 건수(04-architecture `checkNotes`, 13-290 ④). 기능이 꺼진 등록은 부르지 않는다. 건 모듈이 없으면 null.
+ * 한 업무에 둘 이상이면 막는다.
+ */
+export async function checkNotesOf(ctx: Ctx, task: string): Promise<CheckNotes[NotedCheck] | null> {
+  return checkNotesFrom(slots, ctx, task)
+}
+
+/** `checkNotesOf` 의 몸통 — 등록을 받아 테스트가 가짜 등록으로도 돌린다 */
+export async function checkNotesFrom(
+  all: readonly Pick<Slot, 'id' | 'checkNotes' | 'feature'>[], ctx: Ctx, task: string,
+): Promise<CheckNotes[NotedCheck] | null> {
+  if (!(NOTED_CHECKS as readonly string[]).includes(task)) return null
+  const loaders = all.filter(featureOn(ctx)).flatMap((s) => {
+    const load = s.checkNotes?.[task as NotedCheck]
+    return load ? [load] : []
+  })
+  if (loaders.length > 1) throw new Error(`정기 점검 ${task} 의 건수를 붙이는 모듈이 ${loaders.length}개다 — 하나여야 한다`)
+  if (loaders.length === 0) return null
+  return (await loaders[0]!())(ctx)
+}
+
+/**
+ * 모듈에 속하지 않는 오늘 할 일 항목(13-376). 정기 점검은 업무가 여러 모듈에 걸쳐 core 가 모은다(13-249 ⑥). PC 보안 · 클라우드 · 도메인 ·
+ * 보안 업데이트는 core 연동이다 — 연동하지 않은 설치처 · 볼 수 없는 사람에게는 로더가 빈 배열을 돌려준다.
+ * 수집 실패는 항목이 아니라 외부 연동 오류 한 줄(13-376 ⑤)
+ */
+const coreToday: TodayEntry[] = [
+  { zone: 'action', order: 50, can: canSeePeriodicChecks, load: () => import('@/core/ui/today-checks') },
+  { zone: 'check', order: 55, load: () => import('@/core/ui/today-endpoint') },
+  { zone: 'error', order: 55, load: () => import('@/core/ui/today-endpoint-error') },
+  { zone: 'check', order: 56, can: canReadAsset, load: () => import('@/core/ui/today-domain') },
+  { zone: 'check', order: 56.1, load: () => import('@/core/ui/today-cloud') },
+  { zone: 'error', order: 56.1, load: () => import('@/core/ui/today-cloud-error') },
+  { zone: 'action', order: 57, load: () => import('@/core/ui/today-release') },
 ]
 
+/** 오늘 할 일 등록 — 켠 기능 · 권한으로 거르고 순서대로. 그리기는 `core/ui/today-board.tsx` */
+export function todayOf(ctx: Ctx): TodayEntry[] {
+  return [...slots.flatMap((s) => stamped(s, s.today)), ...coreToday]
+    .filter(featureOn(ctx))
+    .filter((t) => !t.can || t.can(ctx))
+    .sort((a, b) => a.order - b.order)
+}
+
 export function panelsOf(ctx: Ctx, place: PanelPlace): Panel[] {
-  return [...slots.flatMap((s) => s.panels ?? []), ...corePanels]
+  return slots.flatMap((s) => stamped(s, s.panels))
+    .filter(featureOn(ctx))
     .filter((p) => p.place === place && (!p.can || p.can(ctx)))
     .sort((a, b) => a.order - b.order)
 }
@@ -594,14 +1021,15 @@ export function panelsOf(ctx: Ctx, place: PanelPlace): Panel[] {
  * 한글 · 영문 표기는 검색이 같은 말로 본다(`core/domain/settings-search.ts`) — 한쪽만 적어도 된다.
  */
 const coreSettings: SettingItem[] = [
-  { label: '화면 테마', path: '일반 설정', description: '라이트 · 다크 · 기기 설정 따름 가운데 고릅니다', href: '/settings#theme', keywords: ['theme', 'dark', 'light', '화면 색'] },
-  { label: '받을 알림', path: '일반 설정', description: '본인이 받는 알림을 켜고 끕니다', href: '/settings#notify', keywords: ['알림 끄기', 'mute', 'notification', 'slack'] },
+  { label: '화면 테마', path: '일반 설정', description: '라이트 · 다크 · 기기 설정 따름 가운데 선택합니다', href: '/settings#theme', keywords: ['theme', 'dark', 'light', '화면 색'] },
+  { label: '받을 알림', path: '일반 설정', description: '본인이 받는 알림을 켜고 끕니다', href: '/settings#notify', keywords: ['알림 끄기', 'mute', 'notification', '메신저', 'slack', 'teams', 'google chat'] },
+  { label: '외부 연동', path: '일반 설정', description: 'PC 관리 프로그램 · 클라우드 · 원격 접속 기록 · 보안 교육 · 서약 연동 상태와 마지막 수집 · 대조 시각', href: '/settings#integrations', keywords: ['intune', 'jamf', 'mdm', '보안 상태', '연동', 'integration', 'aws', '클라우드', 'cloud', 'vpn', '원격 접속', 'ztna', 'xapi', 'lrs', 'docusign', '교육', '서약'], can: isSuperadmin },
   { label: '화면 안내', path: '일반 설정', description: '닫아 둔 화면 안내를 다시 봅니다', href: '/settings#guides', keywords: ['사용 안내', '도움말', 'guide'] },
   { label: '회사명', path: '관리자 설정 › 회사 정보', description: '로그인 화면 제목 아래에 보이는 회사 이름', href: '/settings/admin/company#company-name', keywords: ['회사', 'company'], can: canReadCompany },
   { label: '자산번호 양식', path: '관리자 설정 › 회사 정보', description: '새 자산에 붙는 번호의 모양과 일련번호', href: '/settings/admin/company#asset-no', keywords: ['자산번호', '번호', 'asset number', 'seq'], can: canReadCompany },
-  { label: '알림 수신 계정', path: '관리자 설정 › 알림 · Slack', description: '알림 종류마다 받는 계정을 정합니다', href: '/settings/admin/notify#receivers', keywords: ['받는 계정', '수신', 'notification'], can: canReadNotifySettings },
-  { label: 'Slack 발송', path: '관리자 설정 › 알림 · Slack', description: '알림 종류별 Slack 발송 켜기 · 끄기', href: '/settings/admin/notify#receivers', keywords: ['channel', '채널'], can: canReadNotifySettings },
-  { label: 'Slack 연결', path: '관리자 설정 › 알림 · Slack', description: '연결 상태와 시험 발송', href: '/settings/admin/notify#slack', keywords: ['webhook', '시험 발송', '연결 상태'], can: canReadNotifySettings },
+  { label: '알림 수신 계정', path: '관리자 설정 › 알림 · 메신저', description: '알림 종류마다 받는 계정을 정합니다', href: '/settings/admin/notify#receivers', keywords: ['받는 계정', '수신', 'notification'], can: canReadNotifySettings },
+  { label: '메신저 발송', path: '관리자 설정 › 알림 · 메신저', description: '알림 종류별 메신저 발송 켜기 · 끄기', href: '/settings/admin/notify#receivers', keywords: ['channel', '채널', 'slack', 'teams', 'google chat'], can: canReadNotifySettings },
+  { label: '메신저 연결', path: '관리자 설정 › 알림 · 메신저', description: '메신저 선택 · 웹훅 주소 · 연결 상태와 테스트 발송', href: '/settings/admin/notify#messenger', keywords: ['webhook', '테스트 발송', '연결 상태', 'slack', 'microsoft teams', 'teams', 'google chat'], can: canReadNotifySettings },
   { label: '사용자별 권한', path: '최고 관리자 설정', description: '사람마다 권한 그룹 · 개별 권한 · IP 제한 적용을 정합니다', href: '/admin/users', keywords: ['권한', '권한 부여', '계정 만들기', 'ip 제한 적용', '최고 관리자 지정'], can: canManagePermissions },
   { label: '권한 그룹', path: '최고 관리자 설정', description: '권한 그룹을 만들고 항목별 단계를 정합니다', href: '/admin/groups', keywords: ['그룹', 'group'], can: canManagePermissions },
   { label: '정보 공개 범위', path: '최고 관리자 설정', description: '정보마다 일반 사용자 · 관리 책임자에게 보일지 정합니다', href: '/admin/visibility', keywords: ['공개', '숨김', '개인정보', 'visibility'], can: canManagePermissions },
@@ -620,7 +1048,8 @@ const rankOf = (path: string) => {
  * 드러나지 않는다. `can` 은 화면으로 나가지 않는다.
  */
 export function settingsOf(ctx: Ctx): Omit<SettingItem, 'can'>[] {
-  return [...coreSettings, ...slots.flatMap((s) => s.settings ?? [])]
+  return [...coreSettings, ...slots.flatMap((s) => stamped(s, s.settings))]
+    .filter(featureOn(ctx))
     .filter((i) => !i.can || i.can(ctx))
     .map(({ label, path, description, href, keywords }) => ({ label, path, description, href, keywords }))
     .map((item, at) => ({ item, at }))
@@ -641,11 +1070,21 @@ export async function managedByOf(ctx: Ctx, personIds: string[]): Promise<Map<st
   const out = new Map<string, ManagedItem[]>()
   const want = [...new Set(personIds)]
   if (want.length === 0) return out
-  const loaders = slots.flatMap((s) => (s.managedBy ? [s.managedBy] : []))
+  const loaders = slots.filter(featureOn(ctx)).flatMap((s) => (s.managedBy ? [s.managedBy] : []))
   for (const part of await Promise.all(loaders.map((l) => l(ctx, want)))) {
     for (const [pid, items] of part) out.set(pid, [...(out.get(pid) ?? []), ...items])
   }
   return out
+}
+
+/**
+ * 업체 이름 제안(04-architecture `vendorNames`) — 건 모듈들의 목록을 합쳐 중복 없이 가나다순. 기능이 꺼진 모듈은 빠진다.
+ * 한 모듈이 실패하면 빈 목록으로 둔다 — 제안이 없어도 글로 적을 수 있다
+ */
+export async function vendorNamesOf(ctx: Ctx): Promise<string[]> {
+  const loaders = slots.filter(featureOn(ctx)).flatMap((s) => (s.vendorNames ? [s.vendorNames] : []))
+  const lists = await Promise.all(loaders.map(async (l) => (await l())(ctx).catch(() => [] as string[])))
+  return [...new Set(lists.flat().map((v) => v.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko'))
 }
 
 /**
@@ -656,10 +1095,10 @@ export async function assetDaysOf(ctx: Ctx, assetId: string): Promise<AssetDay[]
   return assetDaysFrom(slots, ctx, assetId)
 }
 
-/** `assetDaysOf` 의 몸통 — 등록을 받아 시험이 가짜 등록으로도 돌린다 */
-export async function assetDaysFrom(all: readonly Pick<Slot, 'id' | 'assetDays'>[], ctx: Ctx, assetId: string): Promise<AssetDay[]> {
+/** `assetDaysOf` 의 몸통 — 등록을 받아 테스트가 가짜 등록으로도 돌린다 */
+export async function assetDaysFrom(all: readonly (Pick<Slot, 'id' | 'assetDays'> & { feature?: FeatureId })[], ctx: Ctx, assetId: string): Promise<AssetDay[]> {
   const parts = await Promise.all(all.map(async (s) => {
-    if (!s.assetDays) return []
+    if (!s.assetDays || !featureOn(ctx)(s)) return []
     try {
       return await s.assetDays(ctx, assetId)
     } catch (err) {
@@ -673,8 +1112,28 @@ export async function assetDaysFrom(all: readonly Pick<Slot, 'id' | 'assetDays'>
 /** 이 자산 상세에 보일 동작. 화면은 core 만 부르고 상대 모듈을 모른다. */
 export function assetActionsOf(ctx: Ctx, asset: AssetBrief): { label: string; href: string }[] {
   return slots
-    .flatMap((s) => s.assetActions ?? [])
+    .flatMap((s) => stamped(s, s.assetActions))
+    .filter(featureOn(ctx))
     .filter((a) => a.can(ctx, asset))
     .sort((a, b) => a.order - b.order)
     .map((a) => ({ label: a.label, href: a.href(asset.id) }))
+}
+
+/** 기능을 끌 때 사라지는 것의 수(03-decisions 13-341 ② — 확인 창의 숫자 줄) */
+export type FeatureFootprint = { menus: number; tabs: number; checks: number; assetParts: number; cards: number }
+
+/**
+ * 그 기능에 붙은 등록 수 — 메뉴(사이드바 · 프로필) · 탭 · 정기 점검 줄 · 자산 상세 구획(조각 · 라이프사이클 날) · 대시보드 카드(조각).
+ * 사람의 권한과 관계없이 등록 그대로 센다 — 설치처 전체에 걸리는 설정이라서다
+ */
+export function featureFootprint(id: FeatureId): FeatureFootprint {
+  const navs = allNavs().filter((n) => n.feature === id)
+  const panels = slots.flatMap((s) => stamped(s, s.panels)).filter((p) => p.feature === id)
+  return {
+    menus: navs.filter((n) => !n.group).length,
+    tabs: navs.filter((n) => n.group).length,
+    checks: CHECK_TASKS.filter((t) => CHECK_FEATURE[t] === id).length,
+    assetParts: panels.filter((p) => p.place === 'asset.detail').length + slots.filter((s) => s.assetDays && s.feature === id).length,
+    cards: panels.filter((p) => p.place.startsWith('dashboard.')).length + slots.flatMap((s) => stamped(s, s.today)).filter((t) => t.feature === id).length,
+  }
 }

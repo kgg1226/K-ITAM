@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 // 아래 "대시보드 비용" 묶음은 03-flows 13 · 05-questions U7-1 ~ U7-5 · 단계 U-7 완료 조건을 본다.
 import {
-  accrualMonths, accrualsOffMonths, addMonths, allocateSoftware, applyTermination, autoContractMonths, baseMonthly, chainOf, changeFromPrevious, changeText, makesLoop, renewable, renewDateOf, renewTerm, sharesTarget, FX_MAX_AGE_DAYS, fxAged, fxBlockReason, fxLookupDay, type ContractFacts, changePct, monthTrend, idleSeatCover, idleSeatKrw, idleSeats, type IdleCoverTarget, coveredAt, coversMonth, foreignAt, lastDayOf, leaveAccountCosts, leasedAssets, maxContractMonths, minorToText, monthlyAt, monthOf, monthsBetween, monthShareRows, nextSoftwareStart, nextTwelve, OUTSIDE_NOTE, partlyCoveredAt, partPercents, percentOf, perHead, pickPlanRenewals, type PlanFacts, purchaseOf, type SeatFacts, sharesAt, softwareMark, softwareOver, softwarePart, type SoftwareShare, sortTeams, teamTableRows, byPayPart, payPartOf, planPayPart, teamPayParts, splitAcrossTargets, splitByMonth, splitPeople, splitRemaining, subtreeOf, summarizeHardware, textToMinor, toKrw, topAndRest, uncoveredPart, validContractMonths, windowLabel, yearChange,
+  accrualMonths, accrualsOffMonths, terminationBar, addMonths, allocateSoftware, applyTermination, autoContractMonths, baseMonthly, chainOf, changeFromPrevious, changeText, makesLoop, renewable, renewDateOf, renewTerm, sharesTarget, FX_MAX_AGE_DAYS, fxAged, fxBlockReason, fxLookupDay, type ContractFacts, changePct, monthTrend, idleSeatCover, idleSeatKrw, idleSeats, type IdleCoverTarget, coveredAt, coversMonth, foreignAt, lastDayOf, leaveAccountCosts, leasedAssets, maxContractMonths, minorToText, monthlyAt, monthOf, monthsBetween, monthShareRows, nextSoftwareStart, nextTwelve, OUTSIDE_NOTE, partlyCoveredAt, partPercents, percentOf, perHead, pickPlanRenewals, type PlanFacts, purchaseOf, type SeatFacts, sharesAt, softwareMark, softwareOver, softwarePart, type SoftwareShare, sortTeams, teamTableRows, byPayPart, payPartOf, planPayPart, teamPayParts, splitAcrossTargets, splitByMonth, splitPeople, splitRemaining, subtreeOf, summarizeHardware, textToMinor, toKrw, topAndRest, uncoveredPart, validContractMonths, windowLabel, yearChange,
 } from './rules'
 import {
   bookMissing as hwMissing, bookTotals as hwTotals, depreciationAt as hwMonth, disposalLossIn as hwLoss, hardwareBook as hwBook,
@@ -95,6 +95,43 @@ describe('중도 해지', () => {
 
   it('해지일이 없으면 그대로', () => {
     expect(applyTermination(months, amounts, null)).toEqual(amounts)
+  })
+})
+
+describe('해지 창 열두 달 막대(리뷰 R-305)', () => {
+  const months = accrualMonths('2027-01-01', 12)
+  const states = (cells: { state: string }[]) => cells.map((c) => c.state).join(' ')
+
+  it('결제 달 ✓ · 해지 달까지 유지 · 다음 달부터 0', () => {
+    const cells = terminationBar(months, ['2027-01', '2027-02'], '2027-06-15')
+    expect(cells).toHaveLength(12)
+    expect(states(cells)).toBe('paid paid keep keep keep keep zero zero zero zero zero zero')
+    expect(cells[5]!.period).toBe('2027-06')
+    expect(cells[6]!.period).toBe('2027-07')
+  })
+
+  it('해지 뒤 달에 결제가 붙어 있으면 0 이 되지 않고 남는다', () => {
+    expect(states(terminationBar(months, ['2027-09'], '2027-06-30'))).toBe('keep keep keep keep keep keep zero zero paid zero zero zero')
+  })
+
+  it('해지일이 비거나 날짜가 아니면 모두 유지', () => {
+    expect(states(terminationBar(months, [], null))).toBe(Array(12).fill('keep').join(' '))
+    expect(states(terminationBar(months, [], '2027-06'))).toBe(Array(12).fill('keep').join(' '))
+  })
+
+  it('12개월보다 긴 계약은 해지 달이 여섯째 칸에 오게 자르고, 처음 · 끝에서는 끝에 붙인다', () => {
+    const long = accrualMonths('2026-01-01', 36)
+    const mid = terminationBar(long, [], '2027-06-10')
+    expect(mid.map((c) => c.period)[0]).toBe('2027-01')
+    expect(mid[5]!.period).toBe('2027-06')
+    expect(mid[6]!.state).toBe('zero')
+    expect(terminationBar(long, [], '2026-02-01')[0]!.period).toBe('2026-01')
+    expect(terminationBar(long, [], '2028-11-01').at(-1)!.period).toBe('2028-12')
+    expect(terminationBar(long, [], '2030-01-01').at(-1)!.period).toBe('2028-12')
+  })
+
+  it('짧은 계약은 그 달 수만큼', () => {
+    expect(terminationBar(accrualMonths('2027-01-01', 3), [], '2027-01-31').map((c) => c.state)).toEqual(['keep', 'zero', 'zero'])
   })
 })
 
@@ -1345,7 +1382,7 @@ describe('갱신 예정의 달마다 누계 — 리뷰 R-100', () => {
   })
 })
 
-describe('미사용 시트 — 이어진 달 · 기록 시작 — 리뷰 R-100', () => {
+describe('미사용 시트 — 연속 개월 · 기록 시작 — 리뷰 R-100', () => {
   const idle = (map: Record<string, number>) => (p: string) => (p in map ? map[p]! : null)
 
   it('이번 달까지 끊기지 않은 달 수 — 끊긴 달(0)에서 다시 1', () => {
@@ -1369,7 +1406,7 @@ describe('미사용 시트 — 이어진 달 · 기록 시작 — 리뷰 R-100',
 })
 
 describe('미사용 시트 그래프 아래 목록 — 03-decisions 13-207', () => {
-  it('이어진 달 2 는 정리 권고가 아니고 3 부터 정리 권고', () => {
+  it('연속 개월 2 는 정리 권고가 아니고 3 부터 정리 권고', () => {
     expect(r100Cleanup(0)).toBe(false)
     expect(r100Cleanup(2)).toBe(false)
     expect(r100Cleanup(3)).toBe(true)
@@ -1553,5 +1590,63 @@ describe('jobShares — 직무별 계정 수(리뷰 R-155)', () => {
     const roles = [{ name: '운영', activePersonIds: ['b'] }, { name: '개발자', activePersonIds: ['a', 'c'] }, { name: '재무', activePersonIds: ['z'] }]
     const pool = [{ personId: 'a' }, { personId: 'b' }, { personId: 'c' }, { personId: 'c' }, { personId: 'x' }]
     expect(jobShares(pool, roles)).toEqual({ roles: [{ name: '개발자', n: 3 }, { name: '운영', n: 1 }], outside: 1 })
+  })
+})
+
+import { countVendorSecurity, inheritedSecurity, securityInputError, securityLive, securityNeedsCheck, securityStale } from './rules'
+
+describe('외부 계약 보안 조항(03-flows 44 · 26, 리뷰 R-275)', () => {
+  it('유효 계약 — 월 · 연 결제, 해지 · 보관 · 갱신 없음', () => {
+    const base = { cycle: 'ANNUAL', terminatedAt: null, archivedAt: null, renewed: false }
+    expect(securityLive(base)).toBe(true)
+    expect(securityLive({ ...base, cycle: 'ONETIME' })).toBe(false)
+    expect(securityLive({ ...base, terminatedAt: '2026-06-30' })).toBe(false)
+    expect(securityLive({ ...base, archivedAt: '2026-06-30T00:00:00Z' })).toBe(false)
+    expect(securityLive({ ...base, renewed: true })).toBe(false)
+  })
+
+  it('확인 필요 — 없음 · 기록 없음 · 일반 조항만', () => {
+    expect(['INCLUDED', 'GENERAL', 'NONE', 'NOT_NEEDED', 'UNRECORDED'].filter((s) => securityNeedsCheck(s as never))).toEqual(['GENERAL', 'NONE', 'UNRECORDED'])
+  })
+
+  it('저장 값 — 날짜 꼴 · 미래 · 해당 없음 사유 · 200자', () => {
+    const today = '2026-12-24'
+    expect(securityInputError({ checkedOn: '2026-12-24', result: 'INCLUDED' }, today)).toBeNull()
+    expect(securityInputError({ checkedOn: '2026-02-30', result: 'INCLUDED' }, today)).toBe('day')
+    expect(securityInputError({ checkedOn: '2026-12-25', result: 'INCLUDED' }, today)).toBe('future')
+    expect(securityInputError({ checkedOn: '2026-12-01', result: 'MAYBE' }, today)).toBe('result')
+    expect(securityInputError({ checkedOn: '2026-12-01', result: 'NOT_NEEDED', memo: '  ' }, today)).toBe('reason')
+    expect(securityInputError({ checkedOn: '2026-12-01', result: 'NOT_NEEDED', memo: '접근 없음' }, today)).toBeNull()
+    expect(securityInputError({ checkedOn: '2026-12-01', result: 'NONE', memo: 'a'.repeat(201) }, today)).toBe('memoLong')
+  })
+
+  it('1년 지남 — 확인일 + 365일보다 뒤', () => {
+    expect(securityStale('2025-12-24', '2026-12-24')).toBe(false)
+    expect(securityStale('2025-12-23', '2026-12-24')).toBe(true)
+  })
+
+  it('이어받기 — 자기 기록이 없으면 가장 가까운 앞 계약, 고리에서도 멈춘다', () => {
+    const prev = new Map<string, string | null>([['c3', 'c2'], ['c2', 'c1'], ['c1', null], ['x', 'y'], ['y', 'x']])
+    const latest = new Map([['c1', 'r1'], ['c2', 'r2']])
+    expect(inheritedSecurity('c3', prev, latest)).toEqual({ record: 'r2', from: 'c2' })
+    expect(inheritedSecurity('c1', prev, latest)).toEqual({ record: 'r1', from: 'c1' })
+    expect(inheritedSecurity('x', prev, latest)).toBeNull()
+  })
+
+  it('점검 건수 — 일회 구매는 제외 수로만, 유효 계약을 결과별로', () => {
+    const row = (o: Partial<Parameters<typeof countVendorSecurity>[0][number]>) => ({
+      cycle: 'MONTHLY', terminatedAt: null, archivedAt: null, renewed: false, status: 'UNRECORDED' as const, checkedOn: null, ...o,
+    })
+    expect(countVendorSecurity([
+      row({ status: 'INCLUDED', checkedOn: '2026-03-02' }),
+      row({ status: 'NONE', checkedOn: '2024-01-01' }),
+      row({ status: 'GENERAL', checkedOn: '2026-01-01' }),
+      row({ status: 'NOT_NEEDED', checkedOn: '2026-01-01' }),
+      row({}),
+      row({ cycle: 'ONETIME' }),
+      row({ cycle: 'ONETIME', terminatedAt: '2026-01-01' }),
+      row({ renewed: true, status: 'NONE' }),
+      row({ terminatedAt: '2026-01-01' }),
+    ], '2026-12-24')).toEqual({ contracts: 5, onetime: 2, included: 1, general: 1, notNeeded: 1, none: 1, unrecorded: 1, stale: 1 })
   })
 })

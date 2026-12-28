@@ -13,8 +13,8 @@ import { watchErrors } from './helpers'
  * - 사 — 조직도 트리의 "0명" 이 긴 이름 줄에서도 한 줄.
  * - 바(조직 상세 "n명의 좌석 몫") 는 `u12e-org.spec.ts` 가 본다.
  *
- * 일반 사용자 계정은 이 시험이 만든다 — 임시 비밀번호는 api 응답에서 받아 메모리에만 두고 찍지 않는다. 출처 IP 는 문서용 예약 대역
- * (RFC 5737) 198.51.100.30 ~ 89 — 다른 시험의 대역과 겹치지 않는다. 메일 · 이름은 지어낸 것이다(03-decisions 13-150).
+ * 일반 사용자 계정은 이 테스트가 만든다 — 임시 비밀번호는 api 응답에서 받아 메모리에만 두고 찍지 않는다. 출처 IP 는 문서용 예약 대역
+ * (RFC 5737) 198.51.100.30 ~ 89 — 다른 테스트의 대역과 겹치지 않는다. 메일 · 이름은 지어낸 것이다(03-decisions 13-150).
  */
 const BASE = 'http://localhost:3000'
 const blank = { serial: null, attrs: {}, model: null, osProduct: null, osRelease: null, osEdition: null, warrantyUntil: null, eolUntil: null }
@@ -48,7 +48,7 @@ async function plainUser(browser: Browser, page: Page, tag: string) {
   expect(granted.tempPassword).toBeTruthy()
 
   const ip = `198.51.100.${30 + (Number.parseInt(tag, 16) % 60)}`
-  // 비밀번호 변경도 IP 마다 센다(10초 3회) — 헤더 없는 문맥은 다른 시험과 한 버킷을 나눠 429 를 받는다(R-81)
+  // 비밀번호 변경도 IP 마다 센다(10초 3회) — 헤더 없는 문맥은 다른 테스트와 한 버킷을 나눠 429 를 받는다(R-81)
   const ctx = await browser.newContext({ baseURL: BASE, storageState: { cookies: [], origins: [] }, viewport: { width: 1280, height: 900 }, extraHTTPHeaders: { 'x-real-ip': ip, origin: BASE } })
   const user = await ctx.newPage()
   const signIn = await ctx.request.post('/api/auth/sign-in/email', {
@@ -142,7 +142,7 @@ test('분류 · 속성 정의 · 조직도 — 긴 이름의 자산 표, 빈 분
     // ── 라 — 빈 분류의 말 ──
     const empty = await post(page, '/api/classification/classes', { parentId: null, name: `E2E 빈 분류 ${tag}`, code: await freeCode(page) })
     await page.goto(`/ko/settings/attributes?classId=${empty.id}`)
-    await expect(page.locator('.attr-def__empty')).toContainText("기본 속성 템플릿에서 가져오거나 머리의 '속성 추가' 로 첫 속성을 추가하십시오.")
+    await expect(page.locator('.attr-def__empty')).toContainText("기본 속성 템플릿에서 가져오거나 화면 위 '속성 추가' 로 첫 속성을 추가하십시오.")
     await expect(page.locator('.attr-def__empty')).not.toContainText('아래에서')
 
     await user.goto(`/ko/settings/attributes?classId=${empty.id}`)

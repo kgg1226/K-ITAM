@@ -3,13 +3,13 @@ import { overflowsX, watchErrors } from './helpers'
 
 /**
  * 의견 보내기 · 의견함(03-flows 24, 03-decisions 13-71 · 13-75 · 13-111 ~ 13-115, 리뷰 R-46)을 **화면으로** 본다.
- * 시험 계정은 최고 관리자라 의견함이 열린다(다른 사람의 404 · 권한은 DB 시험이 본다). 서버는 `FEEDBACK_REPO` 를 예시 저장소로 띄운다
- * (verify.md "화면 왕복"). GitHub 로 실제로 나가지 않게 github.com 요청은 이 시험 안에서 가짜로 답한다.
+ * 테스트 계정은 최고 관리자라 의견함이 열린다(다른 사람의 404 · 권한은 DB 테스트가 본다). 서버는 `FEEDBACK_REPO` 를 예시 저장소로 띄운다
+ * (verify.md "화면 왕복"). GitHub 로 실제로 나가지 않게 github.com 요청은 이 테스트 안에서 가짜로 답한다.
  */
 
 const REPO = process.env.E2E_FEEDBACK_REPO ?? 'example-owner/example-repo'
 /** GitHub 로 넘어가기 전 안내 줄(13-146, 리뷰 R-61) — 설정값 저장소 이름이 실린다 */
-const GUIDE = new RegExp(`github\\.com 의 K-ITAM 제보 저장소\\(${REPO.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}\\)가 새 창으로 열립니다\\. GitHub 계정으로 로그인해야 올릴 수 있으며, K-ITAM 은 GitHub 계정 정보를 받지 않습니다\\. 제보 저장소에 올린 의견만 K-ITAM 개발에 반영됩니다\\.`)
+const GUIDE = new RegExp(`github\\.com 의 K-ITAM 제보 저장소\\(${REPO.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}\\)가 새 창으로 열립니다\\. GitHub 계정으로 로그인해야 등록할 수 있으며, K-ITAM 은 GitHub 계정 정보를 받지 않습니다\\. 제보 저장소에 등록한 의견만 K-ITAM 개발에 반영됩니다\\.`)
 
 async function openDialog(page: Page) {
   await page.getByRole('button', { name: '의견 보내기' }).click()
@@ -102,7 +102,7 @@ test('의견함 — 보낸 의견이 접수로 들고, 반려는 사유가 있�
   await expect(page.locator('.fb-table thead th').first()).toHaveText('구분')
   const row = page.locator('.fb-table tbody tr').filter({ hasText: `E2E 결함 ${tag}` })
   await expect(row.locator('td').nth(0)).toHaveText('결함')
-  // 목록의 적은 사람 칸은 직무만 — 이름(시험 계정의 이름 admin)은 상세에만(13-114)
+  // 목록의 적은 사람 칸은 직무만 — 이름(테스트 계정의 이름 admin)은 상세에만(13-114)
   await expect(row.locator('td').nth(2)).not.toContainText('admin')
   await expect(row.locator('.tag')).toHaveText('접수')
   await row.getByRole('link', { name: `E2E 결함 ${tag}` }).click()
@@ -114,15 +114,41 @@ test('의견함 — 보낸 의견이 접수로 들고, 반려는 사유가 있�
   // 상세의 칸 이름도 창과 같다(13-154)
   await expect(detail.locator('.fb-detail__body dt')).toHaveText(['발생 화면', '현상', '기대 결과'])
 
-  // 반려 — 사유가 비면 브라우저가 막고, 적으면 저장된다
-  await detail.getByRole('combobox', { name: '상태' }).selectOption({ label: '반려' })
+  // 단계 줄(13-374 ④ · 리뷰 R-306) — 네 단계, 지금 단계는 접수. 색 설명 문단은 없고 알림은 버튼 옆 한 줄 + title
+  const steps = detail.getByRole('list', { name: '상태' })
+  await expect(steps.getByRole('listitem')).toHaveText(['접수', '검토 중', 'Git 작업 등록', '완료'])
+  await expect(steps.locator('[aria-current="step"]')).toHaveText('접수')
+  await expect(detail).not.toContainText('노랑 · 할 일')
+  await expect(detail.locator('.fb-detail__notify')).toHaveText('적은 사람에게 알림 감')
+  await expect(detail.locator('.fb-detail__notify')).toHaveAttribute('title', '상태를 변경하면 적은 사람의 알림함에 갑니다.')
+
+  // [다음 단계로] — 한 단계씩 저장된다
+  await detail.getByRole('button', { name: '다음 단계로' }).click()
+  await expect(row.locator('.tag')).toHaveText('검토 중')
+  await expect(steps.locator('[aria-current="step"]')).toHaveText('검토 중')
+  await expect(steps.locator('li.is-done')).toHaveText(['접수'])
+
+  // 상태 직접 지정(⋯) — 건너뛰기 · 앞 단계로 바로잡기. 기존 선택 칸 + 저장
+  await detail.getByRole('button', { name: '상태 메뉴' }).click()
+  await detail.getByRole('button', { name: '상태 직접 지정' }).click()
+  await detail.getByRole('combobox', { name: '상태 직접 지정' }).selectOption({ label: '접수' })
+  await detail.getByRole('button', { name: '저장', exact: true }).click()
+  await expect(row.locator('.tag')).toHaveText('접수')
+  await expect(steps.locator('[aria-current="step"]')).toHaveText('접수')
+
+  // [반려] — 사유가 비면 브라우저가 막고(오류 한 줄), 적으면 저장된다
+  await detail.getByRole('button', { name: '반려', exact: true }).click()
   const reason = detail.getByRole('textbox', { name: '반려 사유' })
   await expect(reason).toBeVisible()
-  await detail.getByRole('button', { name: '저장', exact: true }).click()
+  await detail.getByRole('button', { name: '반려 저장' }).click()
   await expect(reason).toHaveJSProperty('validity.valueMissing', true)
   await reason.fill('이번 범위가 아닙니다')
-  await detail.getByRole('button', { name: '저장', exact: true }).click()
+  await detail.getByRole('button', { name: '반려 저장' }).click()
   await expect(row.locator('.tag')).toHaveText('반려')
+  // 반려 뒤 — 어느 단계도 지금이 아니고 [다음 단계로] · [반려] 는 흐림(다른 상태는 ⋯ 상태 직접 지정)
+  await expect(steps.locator('[aria-current="step"]')).toHaveCount(0)
+  await expect(detail.getByRole('button', { name: '다음 단계로' })).toBeDisabled()
+  await expect(detail.getByRole('button', { name: '반려', exact: true })).toBeDisabled()
   await filters.getByRole('link', { name: /^닫힘/ }).click()
   await expect(page.locator('.fb-table tbody tr').filter({ hasText: `E2E 결함 ${tag}` })).toHaveCount(1)
   expect(errors).toEqual([])
@@ -140,26 +166,33 @@ test('Git 작업 — 서버가 거른 미리보기("n곳을 가렸습니다"), �
   await page.goto('/ko/feedback')
   await page.locator('.fb-table tbody tr').filter({ hasText: `E2E 버그 ${tag}` }).getByRole('link').click()
   const detail = page.locator('.fb-detail')
+  // 공개 등록 경고 — 주황 태그 + 넣지 않는 네 가지 취소선 칩(13-374 ④), 긴 설명은 title
+  const warn = detail.locator('.fb-warn')
+  await expect(warn.locator('.tag--caution')).toHaveText('등록하면 누구나 봄 · GitHub 에서만 수정')
+  await expect(warn.locator('.tag--caution')).toHaveAttribute('title', /GitHub 수정 기록에 누구나 볼 수 있게 남습니다/)
+  await expect(warn.getByRole('list', { name: '넣지 않는 정보' }).locator('s')).toHaveText(['이름', '이메일', '자산번호', '시리얼'])
+  await expect(detail.getByRole('button', { name: 'Git 작업으로 등록' })).toHaveAttribute('title', /올라갈 내용을 먼저 보여 줍니다/)
+  await expect(detail).not.toContainText('누르면 아래에 올라갈 내용을 먼저 보여 줍니다')
   await detail.getByRole('button', { name: 'Git 작업으로 등록' }).click()
 
   const preview = page.locator('.fb-preview')
-  await expect(preview.getByRole('heading')).toHaveText('공개 저장소에 그대로 올라갑니다 — 올리기 전에 여기서 고치십시오')
+  await expect(preview.getByRole('heading')).toHaveText('공개 저장소에 그대로 등록됩니다 — 등록 전에 여기서 수정하십시오')
   // 갈 곳 · 로그인 안내 한 줄 — 노란 상자 머리 바로 아래, 확인 단추가 그 줄을 설명으로 가리킨다(13-146, 리뷰 R-61)
   const guide = preview.locator('.fb-preview__guide')
   await expect(guide).toHaveText(GUIDE)
   // 마지막 문장 — 올린 의견만 개발에 반영된다(13-154, 리뷰 R-64). 올리지 않아도 된다는 말은 없다
-  await expect(guide).toContainText('제보 저장소에 올린 의견만 K-ITAM 개발에 반영됩니다.')
-  await expect(guide).not.toContainText('올리지 않아도')
+  await expect(guide).toContainText('제보 저장소에 등록한 의견만 K-ITAM 개발에 반영됩니다.')
+  await expect(guide).not.toContainText('등록하지 않아도')
   expect(await preview.locator('h3 + p').getAttribute('class')).toContain('fb-preview__guide')
   await expect(preview.getByRole('button', { name: /확인하고 GitHub 열기/ })).toHaveAccessibleDescription(GUIDE)
   const title = preview.getByRole('textbox', { name: '이슈 제목' })
   // 공개 제보 이슈의 표지(13-138) — [의견] · 구분 줄 · 칸 순서(13-154) · 끝 줄 K-ITAM 판, 의견 번호 · 직무 없음
   await expect(title).toHaveValue(/^\[의견\] E2E 버그 .+ — \[이름\] 계정$/)
   const body = preview.getByRole('textbox', { name: '이슈 본문' })
-  await expect(body).toHaveValue(/^## 구분\n버그\n\n## 발생 화면\n\/costs\n\n## 현상\n연락은 \[이메일\] 로 주십시오\.\n\n## 기대 결과\n월 환산이 나와야 합니다\.\n\n— K-ITAM 판 /)
-  await expect(body).toHaveValue(/\n\n— K-ITAM 판 v\d+\.\d+\.\d+$/)
+  await expect(body).toHaveValue(/^## 구분\n버그\n\n## 발생 화면\n\/costs\n\n## 현상\n연락은 \[이메일\] 로 주십시오\.\n\n## 기대 결과\n월 환산이 나와야 합니다\.\n\n— K-ITAM 버전 /)
+  await expect(body).toHaveValue(/\n\n— K-ITAM 버전 v\d+\.\d+\.\d+$/)
   await expect(body).not.toHaveValue(/직무|의견 #/)
-  await expect(preview).toContainText('2곳을 가렸습니다.')
+  await expect(preview).toContainText('2곳을 마스킹했습니다.')
   await expect(preview.locator('.tag')).toHaveText(['의견함', 'bug'])
 
   // 미리보기에서 이메일을 되살려도 확인 때 서버가 다시 가린다
@@ -207,11 +240,19 @@ test('보안 의견 — 공개 이슈 단추가 없고 GitHub 칸은 "비공개"
   await expect(report).toHaveAccessibleDescription(/제목 · 본문은 미리 채우지 않습니다/)
   // 갈 곳 · 로그인 안내 줄도 단추 아래 · 단추의 설명에(13-146, 리뷰 R-61)
   await expect(report).toHaveAccessibleDescription(GUIDE)
-  await expect(detail.locator('.fb-detail__git')).toContainText('제보 저장소에 올린 의견만 K-ITAM 개발에 반영됩니다.')
-  await expect(detail.locator('.fb-detail__git')).not.toContainText('올리지 않아도')
+  await expect(detail.locator('.fb-detail__git')).toContainText('제보 저장소에 등록한 의견만 K-ITAM 개발에 반영됩니다.')
+  await expect(detail.locator('.fb-detail__git')).not.toContainText('등록하지 않아도')
   await expect(detail.getByRole('button', { name: 'Git 작업으로 등록' })).toHaveCount(0)
   await expect(detail.getByRole('textbox', { name: '이슈 주소' })).toHaveCount(0)
-  await expect(detail.getByRole('combobox', { name: '상태' }).locator('option')).toHaveText(['접수', '검토 중', '완료', '반려'])
+  // 비공개 신고 안내는 버튼 title + 칩 줄 — 화면에 문단이 없다(13-374 ④)
+  await expect(report).toHaveAttribute('title', /제목 · 본문은 미리 채우지 않습니다/)
+  await expect(detail.locator('.fb-detail__git p.sr-only')).toHaveText(/제목 · 본문은 미리 채우지 않습니다/)
+  await expect(detail.locator('.fb-detail__git').getByRole('list', { name: '넣지 않는 정보' }).getByRole('listitem')).toHaveText(['이름', '이메일', '자산번호', '시리얼', '넣지 않음'])
+  // 보안은 Git 작업 등록 단계가 없다 — 단계 줄 셋, 상태 직접 지정의 선택 칸도 넷
+  await expect(detail.getByRole('list', { name: '상태' }).getByRole('listitem')).toHaveText(['접수', '검토 중', '완료'])
+  await detail.getByRole('button', { name: '상태 메뉴' }).click()
+  await detail.getByRole('button', { name: '상태 직접 지정' }).click()
+  await expect(detail.getByRole('combobox', { name: '상태 직접 지정' }).locator('option')).toHaveText(['접수', '검토 중', '완료', '반려'])
 })
 
 test('미리보기 격리 안내 — 명령 · SQL · 코드처럼 보이면 한 줄(막지 않음), 고치면 사라지고 다시 걸리면 다시 보인다(13-130 ① · 리뷰 R-55)', async ({ page, context }) => {

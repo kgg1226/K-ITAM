@@ -1,5 +1,5 @@
 /// 계약 · 계약 대상 · 실제 결제 · 관리용 월 환산.
-/// docs/design/02-data-model.md 의 페이즈 1, docs/implementation/step-4.md 의 4-A.
+/// docs/design/02-data-model.md 의 페이즈 1, docs/records/step-4.md 의 4-A.
 model Contract {
   id           String        @id @default(uuid()) @db.Uuid
   name         String
@@ -37,6 +37,9 @@ model Contract {
   /// 이 계약이 이어 받은 앞 계약 — 갱신 사슬(03-decisions 13-166, 리뷰 R-72). 같은 대상의 앞 계약만, 자기 자신 · 사슬 고리는
   /// service 가 막는다(409). 앞 계약을 지우면 **이 칸만 빈다**(SetNull) — 이 계약과 그 비용 숫자는 남는다.
   previousId   String?       @map("previous_id") @db.Uuid
+  /// 클라우드 사용료를 자동으로 반영할 AWS 계정(12자리, 03-decisions 13-344 · 리뷰 R-288). 한 계정은 한 계약에만(유일),
+  /// 월간 계약만(service). 비우면 반영하지 않는다
+  cloudAccountId String?     @unique @map("cloud_account_id")
   version      Int           @default(0)
   createdAt    DateTime      @default(now()) @map("created_at")
   updatedAt    DateTime      @updatedAt @map("updated_at")
@@ -47,6 +50,7 @@ model Contract {
   payments    Payment[]
   accruals    CostAccrual[]
   attachments Attachment[]
+  securities  ContractSecurity[]
 
   @@index([previousId])
   @@index([endDate])
@@ -119,6 +123,10 @@ model CostAccrual {
   amountKrw  Decimal  @map("amount_krw") @db.Decimal(14, 0)
   /// 수기 보정 이유 (할인·중도 해지). 해지로 0 이 된 달은 여기에 이유를 적는다.
   note       String?
+  /// 클라우드 사용료 자동 수집이 이 달 금액을 넣은 시각(13-342 · 리뷰 R-288). 화면의 회색 "자동" 태그 — 사람이 고치면 비운다
+  autoAt     DateTime? @map("auto_at")
+  /// 사람이 자동 금액을 고친 달 — 다음 수집이 덮지 않는다(13-342 ②)
+  autoOff    Boolean   @default(false) @map("auto_off")
   createdAt  DateTime @default(now()) @map("created_at")
   updatedAt  DateTime @updatedAt @map("updated_at")
 
@@ -133,6 +141,35 @@ model CostAccrual {
   @@index([period])
   @@index([paymentId])
   @@map("cost_accrual")
+}
+
+/// 외부 계약 보안 조항 확인 기록(02-data-model "contract_security", 03-flows 44, 03-decisions 13-323 · 리뷰 R-275 — ISMS-P 2.3.2).
+/// 다시 기록하면 새 줄, 지난 줄은 남는다. 갱신 계약은 복사하지 않고 사슬의 앞 계약 줄을 읽는다(service).
+model ContractSecurity {
+  id         String                 @id @default(uuid()) @db.Uuid
+  contractId String                 @map("contract_id") @db.Uuid
+  /// 확인일(한국 날짜)
+  checkedOn  DateTime               @map("checked_on") @db.Date
+  result     ContractSecurityResult
+  /// 사유 — NOT_NEEDED 이면 필수(service · CHECK contract_security_reason), 200자까지
+  memo       String?
+  fileKey    String?                @map("file_key")
+  filename   String?
+  size       Int?
+  createdBy  String                 @map("created_by")
+  createdAt  DateTime               @default(now()) @map("created_at")
+
+  contract Contract @relation(fields: [contractId], references: [id], onDelete: Restrict)
+
+  @@index([contractId, checkedOn])
+  @@map("contract_security")
+}
+
+enum ContractSecurityResult {
+  INCLUDED
+  GENERAL
+  NONE
+  NOT_NEEDED
 }
 
 enum ContractCycle {

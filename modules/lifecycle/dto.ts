@@ -2,9 +2,12 @@ import type { LifeChange, LifeState } from './rules'
 import type { PageRange } from '@/core/domain/page-range'
 import type { PersonSubParts } from '@/modules/directory/reads'
 import type { AttrDefDto } from '@/modules/classification/reads'
+import type { EndpointStatusDto } from '@/core/app/endpoint/read'
+import type { DomainCheckDto } from '@/core/app/domain-check/read'
 
 export type OpStatus = 'IN_USE' | 'WIPE_REQUIRED' | 'IN_STOCK' | 'REPAIR' | 'DISPOSED'
 export type IncidentStatus = 'NONE' | 'SUSPECT_LOST' | 'INVESTIGATING' | 'LOST'
+export type IncidentKind = 'LOSS' | 'MALWARE' | 'LEAK' | 'CARRY' | 'OTHER'
 export type Grade = 1 | 2 | 3
 
 /** 목록 한 줄. docs/screens.md 의 열 목록을 그대로 따른다. */
@@ -22,6 +25,8 @@ export type AssetRowDto = {
    * 숨긴 것(칸 없음)을 가른다. 본인 자산은 늘 온다(05-questions U4-3).
    */
   holderName?: string | null
+  /** 공용 자산의 사용 조직 이름(03-flows 6 "공용 배정" · R-273) — 사용자 칸에 "공용 · 조직". 사용자 이름과 같은 판정이라 숨김이면 칸이 없다 */
+  sharedOrgName?: string | null
   /**
    * 관리 책임자 열(03-decisions 13-98 · 리뷰 R-53). 이름은 공개 범위 표에 없어 늘 온다 — 자산 상세 머리와 같은 판정(`managerOf`).
    * 맡은 사람이 없으면 null, 이관 대기는 `managerPending`.
@@ -39,6 +44,18 @@ export type AssetRowDto = {
   auditUnchecked: boolean
   /** 반출 태그(03-flows 29) — "반출 중"(OUT) · "반입 지연"(LATE) · 반출 아님(null) */
   carry: 'OUT' | 'LATE' | null
+  /** 태그 "보안 미준수"(13-278 ④) — 연동했고 암호화 안 됨 또는 정책 미준수. 연동 안 한 설치처는 늘 false */
+  securityFail: boolean
+  /** 태그 "목록에 없음"(13-280 ④) — 클라우드 목록 대조에서 자원 ID 가 목록에 없었다. 연동 안 한 설치처는 늘 false */
+  cloudMissing: boolean
+  /** 태그 "외부 공개"(03-flows 42 · R-271) — 기능 `public-servers` 가 켜졌고 판정 · 확인이 있을 때만. `wide` 면 주황, `why` 는 title 의 근거 열쇠 */
+  publicTag?: PublicTagDto | null
+  /** 태그 "약한 설정"(03-flows 26 · 13-320 · R-272)의 title — 기능 `wireless-check` 가 켜졌고 속성이 보이는 무선 AP 가 약한 설정일 때만. 아니면 null */
+  weakTitle?: string | null
+  /** 태그 "인터넷 통제"(03-flows 26 · 13-322 · R-274) — 기능이 켜졌고 사용자가 보이는 대상 단말일 때만. `title` 은 대상 이유, `issue` 면 주황(가장 최근 확인에서 이상 있음) */
+  internetTag?: { title: string; issue: boolean } | null
+  /** 대기 중인 외부 공개 후보 IP(둘째 줄 "외부 공개 후보 · IP" + 확인 · 아님). 기능이 꺼졌거나 없으면 빈 목록 */
+  publicCandidates?: string[]
   warrantyUntil: string | null
   /** 무상 수리 만료까지 남은 날. 지난 건은 음수. 없으면 null. */
   warrantyDays: number | null
@@ -47,6 +64,8 @@ export type AssetRowDto = {
    * 자산 목록의 행 선택 체크칸을 이 줄에만 그린다(step-U U-12c). 건마다 동작 api 가 다시 확인한다.
    */
   canAct: boolean
+  /** 작업 기록 대상인가(03-flows 45 — 기능 `site-work` · 서버 · 네트워크 분류 · 폐기 아님) — 일괄 작업 줄 "작업 기록" 활성 판정. 아니면 칸이 없다 */
+  siteWork?: true
 }
 
 /**
@@ -103,6 +122,10 @@ export type AssetEventDto = {
   carryOut?: { reason: string | null; memo: string | null; approver: string | null; dueAt: string | null }
   /** 반입(`CARRY_IN`) — 반입일 */
   carryIn?: { inAt: string | null }
+  /** 작업 기록(`SITE_WORK`, 03-flows 45) — 이력 줄 "작업 기록 · 부품 교체 · 외부 업체 · 승인 이름". 업체 · 작업자 이름 · 내용은 줄의 title */
+  siteWork?: { kind: string; worker: 'PERSON' | 'VENDOR'; approver: string | null; title: string }
+  /** 보안 상태 수집(`ENDPOINT_SYNC`, 03-flows 6) — OS 이전 → 새 · 암호화 이전 → 새. 바뀐 쪽만 */
+  endpointSync?: { os: { from: string; to: string } | null; enc: { from: boolean | null; to: boolean | null } | null }
 }
 
 /**
@@ -111,8 +134,6 @@ export type AssetEventDto = {
  */
 export type AssetManagerDto = { id: string; name: string; orgName: string | null; left: boolean; sub?: PersonSubParts }
 
-/** 관리 책임자로 고를 수 있는 사람 — 로그인 계정이 이어진 재직 · 휴직자(05-questions U5-1 (다)) */
-export type ManagerCandidateDto = { id: string; name: string; orgName: string | null; /** 직책(리뷰 R-54) — 고르기 칸의 "이름 (조직 · 직책)" */ title: string | null }
 
 /**
  * 자산 상세 "라이프사이클" 띠의 재료(03-decisions 13-252 · 리뷰 R-190). 사람은 id 대신 이 자산 안에서만 쓰는 열쇠(`h1` …)이고,
@@ -139,14 +160,27 @@ export type AssetDetailDto = {
   classPath: string
   /** 분류별 속성 값. `asset.attrs` 가 숨김이면 칸이 없다(단계 U-4). */
   attrs?: Record<string, unknown>
+  /** 위치로 묶이지 않은 옛 설치 위치 글(13-316 ③ 보완, 리뷰 R-268) — 설치 위치 값이 비었고 속성이 보일 때만. 상세 칸 title */
+  installLocationLegacy?: string
+  /** 보호설비 점검 기한을 넘긴 날수(03-flows 26 · 13-317 · 리뷰 R-269) — 기능 `protective-equipment` 가 켜졌고 속성이 보이며 다음 점검일을 넘었을 때만. 상세 마지막 점검일 옆 주황 태그 */
+  inspectOverdueDays?: number
+  /** 무선 AP 약한 설정(03-flows 26 · 13-320 · R-272) — 머리 태그 title 과 주황 글자로 그릴 속성 열쇠. 기능이 켜졌고 약한 설정일 때만 */
+  weakTitle?: string
+  weakKeys?: string[]
+  /** 인터넷 접속 통제 대상 단말(03-flows 26 · R-274) — 목록 행과 같은 판정 */
+  internetTag?: { title: string; issue: boolean }
   /** 상속이 적용된 입력칸 정의. 상세와 수정 화면이 같은 목록을 쓴다. */
   attrDefs: AttrDefDto[]
   opStatus: OpStatus
   incidentStatus: IncidentStatus
+  /** 사고 종류 — 머리 태그가 분실 외 종류면 "사고 · 악성코드"(13-286 ②, 리뷰 R-240). 사고 상태가 NONE 이면 null */
+  incidentKind: IncidentKind | null
   auditUnchecked: boolean
   /** `asset.holder` 가 숨김이면 id 와 이름을 **함께** 뺀다 — id 를 임직원 목록과 맞대 알아내지 못하게(U4-3). 본인 자산은 늘 온다. */
   holderId?: string | null
   holderName?: string | null
+  /** 공용 자산의 사용 조직(03-flows 6 "공용 배정" · R-273) — 사용자 카드에 큰 글씨 "공용" 과 그 아래 조직. 사용자와 같은 판정이라 숨김이면 칸이 없다 */
+  sharedOrgName?: string | null
   /** 사용자의 "조직 · 직책" — 같은 이름의 사람이 둘 이상일 때만(리뷰 R-57). 사용자 이름이 가려지면 없다(절대 규칙 2) */
   holderSub?: PersonSubParts
   cia: { c: Grade; i: Grade; a: Grade }
@@ -188,6 +222,57 @@ export type AssetDetailDto = {
    * 사유 · 승인자는 싣지 않는다(메타 줄에 없음 — 반출 이력 줄에 남는다)
    */
   carry: { outAt: string; dueAt: string; tag: 'OUT' | 'LATE'; extendCount: number } | null
+  /** PC 보안 상태(13-278 · R-231) — 연동했고 수집 기록이 있을 때만. 없으면 null(줄을 그리지 않는다) */
+  security: EndpointStatusDto | null
+  /** 상세 머리 태그 "목록에 없음"(13-280 ④) */
+  cloudMissing: boolean
+  /** 도메인 · 인증서 자동 확인(03-flows 33 · R-237) — 대상 분류가 아니면 null */
+  domainCheck: DomainCheckDto | null
+  /** 핵심 자산 복구 계획(03-flows 40 · 리뷰 R-256) — 기능 `recovery-plan` 이 켜졌고 핵심 자산(가용성 3 · 폐기 아님)일 때만. 아니면 null(구획 없음) */
+  recovery: RecoveryDto | null
+  /** 외부 공개 근거 줄 · 머리 태그(03-flows 42 · R-271) — 기능 `public-servers` 가 켜졌고 판정 줄(공인 IP 만 포함) · 확인이 있을 때만. 아니면 null */
+  publicMark?: PublicMarkDto | null
+  /** ⋯ "작업 기록" 을 보일까(03-flows 45) — 기능 `site-work` · 서버 · 네트워크 자산 · 고칠 수 있는 사람 */
+  siteWork: boolean
+}
+
+/** 목록 · 상세 태그 "외부 공개" */
+export type PublicTagDto = { wide: boolean; why: 'EC2' | 'LB' | 'RDS' | 'CONFIRMED' }
+
+/** 상세 근거 줄 — `exposed` 가 거짓이면 "공인 IP" 줄. `at` 은 ISO(판정 · 확인 시각) */
+export type PublicMarkDto = PublicTagDto & { exposed: boolean; address: string | null; ports: string[]; at: string }
+
+/** 복구 테스트 기록 한 줄 — 고치거나 지우지 않는다 */
+export type RecoveryTestDto = { testedOn: string; minutes: number; took: string; over: boolean; note: string | null }
+
+/** 자산 상세 "복구 계획" 구획(screens "자산 상세" 2026-12-23) */
+export type RecoveryDto = {
+  /** 낡은 판 거절용 — 계획이 없으면 null */
+  version: number | null
+  rto: 'H4' | 'D1' | 'D3' | 'W1' | null
+  rpo: 'H1' | 'D1' | 'W1' | 'NONE' | null
+  /** "4시간 · 데이터 1일" — 목표 시간이 비면 null */
+  goal: string | null
+  alternative: string | null
+  /** 따로 정한 복구 담당 — 비면 관리 책임자를 보인다 */
+  ownerId: string | null
+  /** 보이는 복구 담당(따로 정한 사람 또는 관리 책임자). left = 퇴사 → 주황 "재지정 필요" */
+  owner: { name: string; left: boolean } | null
+  /** 절차 문서 — 이 자산의 첨부. at = 올린 날(다운로드 링크 글자) */
+  doc: { id: string; at: string } | null
+  /** 테스트일이 가장 늦은 테스트 · stale = 365일 넘음 */
+  last: (RecoveryTestDto & { stale: boolean }) | null
+  /**
+   * 마지막 백업(리뷰 R-291) — 클라우드 자원 대조로 자원 ID 가 맞은 자산이고 연동 · 백업 조회 권한이 있을 때만. 그 밖은 null(줄 없음).
+   * `at` 이 null 이면 백업 기록 없음(회색 "없음"). `fetchedAt` 은 출처 title
+   */
+  backup: { at: string | null; fetchedAt: string; over: boolean } | null
+  /** 모든 테스트 — 테스트일 늦은 것이 위 */
+  tests: RecoveryTestDto[]
+  /** 절차 문서로 고를 수 있는 첨부(수정할 수 있을 때만) */
+  docChoices: { id: string; filename: string }[]
+  /** 수정 · 테스트 기록 — 자산 수정과 같은 판정 */
+  can: boolean
 }
 
 /** 대시보드의 자산 상태 막대 — 오늘 할 일 카드는 각 모듈의 조각이다(단계 U-7) */
@@ -239,4 +324,17 @@ export type ClassAssetsDto = {
   total: number
   /** "자산 목록에서 보기" 가 넘길 말단 분류 id */
   leafIds: string[]
+}
+
+/** 위치별 대수(03-flows 26 "설치 위치 목록", 리뷰 R-268) — 폐기 제외, 이름 순. `protectedZone` 이 null 이면 "확인 필요" */
+export type InstallLocationCounts = {
+  locations: { id: string; name: string; protectedZone: boolean | null; count: number }[]
+  unassigned: number
+}
+
+/** 설정 "설치 위치" 목록 */
+export type InstallLocationListDto = {
+  rows: { id: string; version: number; name: string; protectedZone: boolean | null; count: number }[]
+  unassigned: number
+  canManage: boolean
 }

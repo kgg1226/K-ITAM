@@ -3,15 +3,18 @@
 import { toCsv, type CsvCell } from '@/core/domain/csv/write'
 import { kstDayOf, kstMonthStart, kstPeriod, kstStamp, kstToday, shiftPeriod } from '@/core/domain/day'
 import { pickMany, type QueryValue } from '@/core/domain/multi-filter'
-import { CHANGE_ENTITY_WORDS, changeEntityWord } from '@/core/domain/change-words'
+import { CHANGE_ENTITY_WORDS, CHANGE_ENUM_WORDS, changeEntityWord } from '@/core/domain/change-words'
 import { changeTarget, type ChangeTarget } from '@/core/domain/change-target'
-import type { AssetEventRowDto, AssetNowDto, AssetShapeDto } from '@/modules/lifecycle/reads'
+import type { AssetEventRowDto, AssetNowDto, AssetShapeDto, RecoveryExportRow, RiskFactsDto } from '@/modules/lifecycle/reads'
+import { securityGrade } from '@/core/domain/security-grade'
+import type { FeatureId } from '@/core/domain/features'
 import type { CostExportDto, MonthlyCostDto } from '@/modules/cost/reads'
 import type { AccountExportRowDto } from '@/modules/account/reads'
 import type { AuditExportDto } from '@/modules/inventory-audit/reads'
 import type { LoginLogExportDto } from '@/modules/ip-guard/reads'
 import type { ChangeExportFile } from '@/core/app/record/change-log'
 import type { LedgerUserRow } from '@/core/app/access/ledger-users'
+import type { DeployRow } from '@/core/app/record/deploy-record'
 
 /** 묶음 안의 파일 이름(03-flows 15 의 표). */
 export const FILES = {
@@ -19,6 +22,8 @@ export const FILES = {
   changes: '자산 변동 이력.csv',
   disposed: '폐기 자산.csv',
   costs: '계약·비용.csv',
+  // 운영 배포 기록(2026-12-22, 03-decisions 13-304 ② · 리뷰 R-258) — 배포가 있던 달에만
+  deploys: '배포 기록.csv',
   manifest: '목록.txt',
 } as const
 
@@ -162,7 +167,7 @@ export function changeSummary(e: AssetEventRowDto, look: Lookup): string {
 }
 
 export function changesFile(events: AssetEventRowDto[], look: Lookup): CsvFile {
-  const header = ['시각', '자산번호', '자산 이름', '무엇', '바뀐 칸', '사유', '출처', '수행자']
+  const header = ['시각', '자산번호', '자산 이름', '무엇', '변경된 칸', '사유', '출처', '수행자']
   const rows: CsvCell[][] = events.map((e) => {
     const s = e.after ?? e.before
     return [
@@ -204,6 +209,20 @@ export function costsFile(costs: MonthlyCostDto[], look: Lookup): CsvFile {
   return { name: FILES.costs, text: toCsv(header, rows), rows: rows.length }
 }
 
+/**
+ * 그달 운영 배포 기록(03-flows 15 "배포 기록", 13-304 ②) — 없으면 null(폐기 자산과 같이 파일을 넣지 않는다). 오래된 순.
+ * 결과 · 실패 단계는 변경 이력 화면과 같은 말(06-glossary "상태값"), 수행자 칸은 없다(모두 "자동 배포"). 커밋은 40자 그대로. 버전은 `v0.2.0` 꼴, 이 칸 전 줄은 빈칸(13-315 · 리뷰 R-267).
+ */
+export function deploysFile(rows: DeployRow[], look: Pick<Lookup, 'yes' | 'no'>): CsvFile | null {
+  if (rows.length === 0) return null
+  const header = ['시각', '커밋', 'PR', '버전', '결과', '이전 버전 복귀', '실패 단계']
+  const cells: CsvCell[][] = rows.map((d) => [
+    kstStamp(d.at), d.commit, d.pr, d.version ? `v${d.version}` : null, CHANGE_ENUM_WORDS.DeployResult![d.result] ?? d.result,
+    d.restored ? look.yes : look.no, d.stage ? CHANGE_ENUM_WORDS.DeployStage![d.stage] ?? d.stage : null,
+  ])
+  return { name: FILES.deploys, text: toCsv(header, cells), rows: cells.length }
+}
+
 /** 목록.txt — 기간·만든 시각·파일별 행 수와 SHA-256. 받은 파일이 그때 만든 것과 같은지 보는 자리. */
 export function manifestText(input: {
   period: string
@@ -211,6 +230,8 @@ export function manifestText(input: {
   origin: string
   files: { name: string; rows: number; sha256: string }[]
   disposedNone: boolean
+  /** 그달 운영 배포가 없었다 — "배포 없음" 한 줄(03-flows 15, 13-304 ②). 옛 호출은 넘기지 않는다 */
+  deploysNone?: boolean
 }): string {
   const { from, to } = periodRange(input.period)
   const lines = [
@@ -222,6 +243,7 @@ export function manifestText(input: {
     '파일:',
     ...input.files.map((f) => `  ${f.name}  ${f.rows}행  sha256 ${f.sha256}`),
     ...(input.disposedNone ? [`  ${FILES.disposed}  — 이달 폐기 없음`] : []),
+    ...(input.deploysNone ? [`  ${FILES.deploys}  — 이달 배포 없음`] : []),
     '',
     `보관: 만든 뒤 ${RETENTION_YEARS}년. 지나면 지우고 그 기록을 남긴다.`,
     '사용자는 이름 · 조직 · 직책만 적는다. 이메일은 넣지 않는다.',
@@ -233,8 +255,15 @@ export function manifestText(input: {
 
 /** 즉시 내보내기의 대상 — 화면 · api · 기록이 이 순서로 적는다(정본 Ex13 의 줄 순서) */
 // 소프트웨어 · 원장 사용자 · 비용은 2026-12-01(03-decisions 13-62 · 13-107 ~ 13-110, 리뷰 R-45)
-export const INSTANT_TARGETS = ['assets', 'accounts', 'changes', 'logins', 'audit', 'software', 'users', 'costs'] as const
+// 핵심 자산 복구 계획은 2026-12-23(03-decisions 13-302, 리뷰 R-256) — 기능 `recovery-plan` 이 켜졌을 때만 줄이 있다
+// 위험 평가 자료는 2026-12-25(03-decisions 13-327, 리뷰 R-279) — 자산 목록 바로 아래. 기능 `risk-export` 가 켜졌을 때만 줄이 있다
+export const INSTANT_TARGETS = ['assets', 'risk', 'accounts', 'changes', 'logins', 'audit', 'software', 'users', 'costs', 'recovery'] as const
 export type InstantTarget = (typeof INSTANT_TARGETS)[number]
+
+/**
+ * 기능이 켜졌을 때만 줄이 있는 대상(03-flows 37 "꺼진 동안") — 등록(`slot`) 밖에서 숨는 자리라 구조 테스트(tests/arch/features)이 이 표도 센다
+ */
+export const INSTANT_TARGET_FEATURE = { recovery: 'recovery-plan', risk: 'risk-export' } as const satisfies Partial<Record<InstantTarget, FeatureId>>
 
 /** 기간이 걸리는 대상 — 나머지는 지금 모습(자산 · 계정 · 소프트웨어 · 원장 사용자)이거나 최근 회차(실사)다(03-flows 15 "기간 · 파일 형식") */
 export const PERIOD_TARGETS: readonly InstantTarget[] = ['changes', 'logins', 'costs']
@@ -248,13 +277,15 @@ export const INSTANT_SUMMARY_HEADER = 'x-export-summary'
 /** 즉시 내보내기 묶음 안의 파일 이름 */
 export const INSTANT_FILES = {
   assets: '자산 목록.csv',
+  risk: '위험 평가 자료.csv',
   accounts: '계정 목록.csv',
   changes: '변경 이력.csv',
   logins: '로그인 이력.csv',
   audit: '자산 실사 결과.csv',
   software: '소프트웨어.csv',
-  users: '원장 사용자.csv',
+  users: 'K-ITAM 사용자.csv',
   costs: '비용.csv',
+  recovery: '핵심 자산 복구 계획.csv',
   manifest: '목록.txt',
 } as const
 
@@ -378,7 +409,7 @@ export function instantChangesFile(file: ChangeExportFile): CsvFile {
 
 /** 로그인 이력 — 시각 · 결과 · 실패 까닭 · 계정 · IP · 기기 · 새 기기(13-30). IP 는 가리지 않는다(조사에 쓰는 값) */
 export function instantLoginsFile(rows: LoginLogExportDto[], look: InstantLookup): CsvFile {
-  const header = ['시각', '결과', '실패 까닭', '계정', 'IP', '기기', '새 기기']
+  const header = ['시각', '결과', '실패 사유', '계정', 'IP', '기기', '새 기기']
   const out: CsvCell[][] = rows.map((r) => [
     r.at, r.result, r.failReason, look.loginAccount(r.userId, r.maskedId), r.ip, r.device, r.newDevice ? look.yes : look.no,
   ])
@@ -467,6 +498,8 @@ export function instantManifestText(input: {
   /** 이메일이 드는 파일(변경 이력의 수행자 · 로그인 이력의 계정)이 있는가 */
   withEmail: boolean
   files: { name: string; rows: number; sha256: string }[]
+  /** 위험 평가 자료를 냈고 연동이 꺼진 칸이 있을 때 그 파일 줄 아래 한 줄(13-361 ④, `riskOffText`) */
+  riskOff?: string | null
 }): string {
   const lines = [
     'K-ITAM 즉시 내보내기',
@@ -474,21 +507,94 @@ export function instantManifestText(input: {
     `대상: ${input.targets}`,
     ...(input.period ? [`기간: ${periodText(input.period)} (한국 날짜, 변경 이력 · 로그인 이력 · 비용에 적용)`] : []),
     ...(input.changesFilter ? [`변경 이력 필터: ${changesFilterText(input.changesFilter)}`] : []),
-    `개인정보 가림: ${input.masked ? '켬 — 이름은 가운데 글자, 로그인 아이디 · 이메일은 앞 3글자를 남기고 가렸다' : '끔'}`,
+    `개인정보 마스킹: ${input.masked ? '켬 — 이름은 가운데 글자, 로그인 아이디 · 이메일은 앞 3글자를 남기고 마스킹했다' : '끔'}`,
     ...(input.dropped.length > 0
-      ? [`  변경 이력 — 가림으로 ${input.dropped.join(' · ')} 칸을 뺐다. 그 칸에는 이름 · 이메일이 정해진 자리 없이 들어 있다.`]
+      ? [`  변경 이력 — 마스킹으로 ${input.dropped.join(' · ')} 칸을 뺐다. 그 칸에는 이름 · 이메일이 정해진 자리 없이 들어 있다.`]
       : []),
     ...(input.hasLogins
-      ? ['  로그인 이력 — 등록되지 않은 아이디는 가림과 상관없이 늘 가렸다. 입력한 아이디 원문은 넣지 않는다.']
+      ? ['  로그인 이력 — 등록되지 않은 아이디는 마스킹 설정과 상관없이 항상 마스킹했다. 입력한 아이디 원문은 넣지 않는다.']
       : []),
     '',
     '파일:',
-    ...input.files.map((f) => `  ${f.name}  ${f.rows}행  sha256 ${f.sha256}`),
+    ...input.files.flatMap((f) => [
+      `  ${f.name}  ${f.rows}행  sha256 ${f.sha256}`,
+      ...(f.name === INSTANT_FILES.risk && input.riskOff ? [`    ${input.riskOff}`] : []),
+    ]),
     '',
-    '이 파일은 서버에 보관하지 않는다. 만든 사실(대상 · 기간 · 가림 · 행 수 · 묶음의 sha256)만 변경 이력에 남는다.',
+    '이 파일은 서버에 보관하지 않는다. 만든 사실(대상 · 기간 · 마스킹 · 행 수 · 묶음의 sha256)만 변경 이력에 남는다.',
     input.withEmail
       ? '사용자는 이름 · 조직 · 직책만 적는다. 변경 이력의 수행자와 로그인 이력의 계정은 "이름 (이메일)" 로 적는다.'
       : '사용자는 이름 · 조직 · 직책만 적는다. 이메일은 넣지 않는다.',
   ]
   return lines.join('\r\n') + '\r\n'
+}
+
+/**
+ * 핵심 자산 복구 계획(03-flows 40, 13-302 · 리뷰 R-256) — 지금 모습. 값은 lifecycle 이 화면의 말로 바꿔 준다.
+ * 복구 담당은 사람 이름이라 가림을 따른다(`name`)
+ */
+export function instantRecoveryFile(
+  rows: RecoveryExportRow[], look: { classPath: (id: string | null) => string; name: (v: string) => string },
+): CsvFile {
+  const header = ['자산번호', '이름', '분류', '복구 목표', '데이터 손실 허용', '대체 수단', '복구 담당', '절차 문서', '최근 테스트일', '걸린 시간', '결과', '테스트 기록 수']
+  const out: CsvCell[][] = rows.map((r) => [
+    r.assetNo, r.name, look.classPath(r.classId), r.rto || null, r.rpo || null, r.alternative || null, r.owner ? look.name(r.owner) : null,
+    r.doc || null, r.testedOn || null, r.took || null, r.result || null, r.tests,
+  ])
+  return { name: INSTANT_FILES.recovery, text: toCsv(header, out), rows: out.length, columns: header }
+}
+
+/** 위험 평가 자료 한 줄의 재료 — 자산 모양 · 자산 쪽 자동 값(lifecycle) · 보안 지원 종료일(eol, 없으면 null) */
+export type RiskExportRow = { asset: AssetNowDto; facts: RiskFactsDto | null; eos: string | null }
+
+/**
+ * 위험 평가 자료의 꺼진 연동 한 줄(03-decisions 13-361 ④) — 빈칸이 "연동 꺼짐" 인지 "자료 없음" 인지 파일만 보고 가리게.
+ * 켜진 연동은 적지 않는다. 둘 다 켜졌으면 null
+ */
+export function riskOffText(pcOff: boolean, cloudOff: boolean): string | null {
+  const off = [...(pcOff ? ['PC 보안 상태'] : []), ...(cloudOff ? ['클라우드 대조'] : [])]
+  return off.length > 0 ? `${off.join(' · ')}: 연동 꺼짐` : null
+}
+
+/** 위험 평가 자료의 판단 칸 — 설치처가 받은 파일에서 채운다. 이름은 고정(isms-ch1-survey 6절 디자인 합의) */
+export const RISK_JUDGE_COLUMNS = ['위협', '취약성', '위험도', '보호대책'] as const
+
+/**
+ * 위험 평가 자료(03-flows 15 "즉시 내보내기", 03-decisions 13-327 · 리뷰 R-279) — 자산마다 자동 칸, 오른쪽 끝에 빈 판단 칸 넷.
+ * 보안 사고 칸은 보안 사고 조회가 있을 때만 둔다(`withIncidents` — 소프트웨어 갱신일과 같은 "원장을 가진 쪽 조회" 규칙). 0 도 0 이다.
+ * 사용 조직은 사람의 조직(공용 배정이면 그 조직), 관리 책임자는 이름이라 가림을 따른다(`look.person`).
+ * 값이 없는 칸은 다른 내보내기 파일과 같이 빈칸이다 — "—" 를 쓰지 않는다(13-361 ③). 연동을 꺼도 칸은 남는다(13-361 ②)
+ */
+export function instantRiskFile(
+  rows: RiskExportRow[],
+  look: Lookup & {
+    withIncidents: boolean
+    today: string
+    grade: (g: 1 | 2 | 3) => string
+    eos: (day: string, ended: boolean) => string
+    pc: Record<'OK' | 'FAIL', string>
+    cloud: Record<'SAME' | 'MISSING', string>
+  },
+): CsvFile {
+  const header = [
+    '자산번호', '이름', '분류', '상태', '사용 조직', '관리 책임자', 'C·I·A', '보안 등급', '보안 지원 종료', 'PC 보안', '클라우드 대조',
+    ...(look.withIncidents ? ['사고(1년)'] : []), ...RISK_JUDGE_COLUMNS,
+  ]
+  const out: CsvCell[][] = rows.map(({ asset: a, facts: f, eos }) => {
+    const grade = gradeOf(a.cia)
+    return [
+      a.assetNo, a.name, look.classPath(a.classId), look.opStatus[a.opStatus] ?? a.opStatus,
+      look.person(a.holderId)?.orgPath ?? f?.sharedOrgName ?? null, look.person(a.managerId)?.name ?? null,
+      `${a.cia.c}·${a.cia.i}·${a.cia.a}`, grade ? look.grade(grade) : null,
+      eos ? look.eos(eos, eos <= look.today) : null,
+      f?.pc ? look.pc[f.pc] : null, f?.cloud ? look.cloud[f.cloud] : null,
+      ...(look.withIncidents ? [f?.incidents ?? 0] : []), ...RISK_JUDGE_COLUMNS.map(() => null),
+    ]
+  })
+  return { name: INSTANT_FILES.risk, text: toCsv(header, out), rows: out.length, columns: header }
+}
+
+/** 보안 등급 — 점수가 1~3 밖이면(옛 자료) 칸을 비운다 */
+function gradeOf(cia: { c: number; i: number; a: number }): 1 | 2 | 3 | null {
+  try { return securityGrade(cia.c, cia.i, cia.a) } catch { return null }
 }

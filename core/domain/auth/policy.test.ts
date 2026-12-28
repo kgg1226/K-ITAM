@@ -96,6 +96,8 @@ describe('옛 ADMIN 과 기본 그룹 "자산 담당자"', () => {
     'canManageNetworkMap',
     // 접속 위치 기록(리뷰 R-195, 03-decisions 13-257 ⑤) — 보기는 로그인 이력 조회와 같고, 설정은 최고 관리자만
     'canManageAccessLocation', 'canSeeAccessLocation', 'canReadAccessNotice',
+    // 비밀번호 최소 길이(리뷰 R-285, 03-decisions 13-338) — `access_security` 수정. 자산 담당자 기본값에는 접속 보안이 없다
+    'canSetPasswordLength',
   ]
 
   /**
@@ -145,7 +147,9 @@ describe('옛 ADMIN 과 기본 그룹 "자산 담당자"', () => {
 
   it('목록이 policy.ts 의 판정을 빠짐없이 덮는다 — 새 판정이 생기면 여기에 줄을 더한다', () => {
     const always = ['canReadClassification', 'canReadDirectory', 'canReadAsset', 'canReadSoftware', 'canReadEol', 'canReadAttachment', 'canReadInbox', 'canSendFeedback']
-    const special = ['isSuperadmin', 'isIpRestricted', 'canReceive', 'canSeeField', 'canAcceptManager', 'canRequestAccount', 'isAssignableKind', 'canCheckTask']
+    const special = ['isSuperadmin', 'isIpRestricted', 'canReceive', 'canSeeField', 'canAcceptManager', 'canRequestAccount', 'isAssignableKind', 'canCheckTask',
+      // 주요 직무자 명단 다운로드(리뷰 R-255) — 정기 점검 줄 판정(`canCheckTask`)을 그대로 따른다. 기능이 꺼져 있으면 최고 관리자도 못 한다
+      'canReadKeyRoleList']
     const exported = Object.entries(policy).filter(([, v]) => typeof v === 'function').map(([k]) => k).sort()
     expect(exported).toEqual([...WAS_ADMIN, ...COST_EDIT, ...SUPER_ONLY, ...Object.keys(ADMIN_SETTINGS), ...JOB_GRADE_READ, ...always, ...special].sort())
   })

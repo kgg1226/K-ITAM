@@ -103,8 +103,8 @@ export async function saveVisibility(ctx: Ctx, input: VisibilityInput): Promise<
       if (opensPii(f, was, next)) pii = true
     }
     const changed = Object.keys(after).length
-    if (changed === 0) throw new Invalid('바뀐 정보가 없습니다.')
-    if (pii && input.confirmPii !== true) throw new Conflict('개인정보를 공개로 바꾸는 저장입니다. 확인한 뒤 다시 저장하십시오.')
+    if (changed === 0) throw new Invalid('변경된 정보가 없습니다.')
+    if (pii && input.confirmPii !== true) throw new Conflict('개인정보를 공개로 변경하는 저장입니다. 확인한 뒤 다시 저장하십시오.')
 
     await tx.appSetting.update({ where: { id: 1 }, data: { visibility: { ...stored, ...after } } })
     await tx.permissionChange.create({

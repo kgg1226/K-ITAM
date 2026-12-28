@@ -1,5 +1,6 @@
 // 순수 함수만 둔다. Prisma·zod·next 를 import 하지 않는다.
 // 월 환산을 나누는 규칙이 여기 있다 — DB 없이 돌려 확인할 수 있어야 한다.
+import { pageRange, type PageRange } from '@/core/domain/page-range'
 import { DAY_RE, RENEW_SOON_DAYS, daysBetween, isRealDay, shiftDays } from '@/core/domain/day'
 import { termEndDay, termOf } from '@/core/domain/contract-term'
 import type { IncidentStatus, OpStatus } from '@/core/domain/asset/types'
@@ -158,6 +159,31 @@ export function applyTermination(
   if (!terminatedDay) return amounts
   const cut = monthOf(terminatedDay)
   return amounts.map((v, i) => (months[i] > cut ? 0n : v))
+}
+
+/** 해지 창 열두 달 막대의 칸 — 결제가 붙은 달 · 해지 달까지 유지 · 다음 달부터 0(리뷰 R-305, screens 계약 13-374 ③) */
+export type TerminationCell = { period: string; state: 'paid' | 'keep' | 'zero' }
+
+/** 해지 창 막대가 그리는 달 수 */
+export const TERMINATION_BAR_MONTHS = 12
+
+/**
+ * 해지일을 고르면 각 달이 어떻게 되는지 — 다시 만들기(`rebuildAccruals`)와 같은 규칙이다: 해지 달 다음 달부터 0(`applyTermination`),
+ * 결제가 붙은 달은 남는다. 계산을 새로 만들지 않고 `applyTermination` 에 1 · 0 을 넣어 0 이 된 달을 읽는다.
+ * 계약이 12개월보다 길면 해지 달이 여섯째 칸에 오게 열두 달을 자른다(계약 처음 · 끝에서는 그 끝에 붙임). 해지일이 비거나 날짜가 아니면 모두 유지.
+ */
+export function terminationBar(months: string[], paidPeriods: readonly string[], terminatedDay: string | null): TerminationCell[] {
+  const day = terminatedDay && DAY_RE.test(terminatedDay) ? terminatedDay : null
+  const kept = applyTermination(months, months.map(() => 1n), day)
+  const paid = new Set(paidPeriods)
+  const cells = months.map((period, i): TerminationCell => ({
+    period, state: paid.has(period) ? 'paid' : kept[i] === 0n ? 'zero' : 'keep',
+  }))
+  if (cells.length <= TERMINATION_BAR_MONTHS) return cells
+  const cut = day ? months.findIndex((m) => m > monthOf(day)) : -1
+  const at = cut === -1 ? (day && monthOf(day) < months[0]! ? 0 : months.length) : cut
+  const first = Math.min(Math.max(at - 6, 0), cells.length - TERMINATION_BAR_MONTHS)
+  return cells.slice(first, first + TERMINATION_BAR_MONTHS)
 }
 
 /** 외화 금액을 원화로. 환율이 없으면 원화 계약이므로 그대로 둔다. */
@@ -1806,4 +1832,107 @@ export function judgePurchaseRows(
 export function countPurchaseJudged(rows: readonly JudgedPurchaseRow[]): { updated: number; unchanged: number; contract: number; error: number } {
   const n = (k: JudgedPurchaseRow['kind']) => rows.filter((r) => r.kind === k).length
   return { updated: n('UPDATE'), unchanged: n('UNCHANGED'), contract: n('CONTRACT'), error: n('ERROR') }
+}
+
+// ── 외부 계약 보안 조항(03-flows 44 · 26 "외부자 보안 이행 점검 줄", 03-decisions 13-323 · 리뷰 R-275) ─────────────────
+
+export const SECURITY_RESULTS = ['INCLUDED', 'GENERAL', 'NONE', 'NOT_NEEDED'] as const
+export type SecurityResult = (typeof SECURITY_RESULTS)[number]
+/** 목록 · 점검 표의 결과 칸 — 기록이 없으면 `UNRECORDED` */
+export type SecurityStatus = SecurityResult | 'UNRECORDED'
+export const SECURITY_STATUSES: readonly SecurityStatus[] = ['INCLUDED', 'GENERAL', 'NOT_NEEDED', 'NONE', 'UNRECORDED']
+
+/** 사유 길이 상한(02-data-model `contract_security.memo`) · 협약서 크기 상한(10MB, 첨부와 같음) */
+export const SECURITY_MEMO_MAX = 200
+export const SECURITY_FILE_MAX_BYTES = 10 * 1024 * 1024
+
+/** 보안 조항 대상 계약 — 월 결제 · 연 결제. 일회 구매는 아니다(44 "대상") */
+export function securityTarget(cycle: string): boolean {
+  return cycle !== 'ONETIME'
+}
+
+/** 유효 계약 — 대상 계약 가운데 해지 · 보관하지 않았고 뒤 계약(갱신)이 없는 계약(44 "유효 계약"). 갱신 사슬은 맨 끝 하나로 센다 */
+export function securityLive(c: { cycle: string; terminatedAt: unknown; archivedAt: unknown; renewed: boolean }): boolean {
+  return securityTarget(c.cycle) && !c.terminatedAt && !c.archivedAt && !c.renewed
+}
+
+/** "보안 조항 확인 필요" — 없음 · 기록 없음 · 일반 조항만(44 "필터") */
+export function securityNeedsCheck(s: SecurityStatus): boolean {
+  return s === 'NONE' || s === 'UNRECORDED' || s === 'GENERAL'
+}
+
+/** 저장 값 검사 — 확인일 꼴 · 미래 · 해당 없음 사유. 오류 글 열쇠를 돌려준다 */
+export function securityInputError(input: { checkedOn: string; result: string; memo?: string | null }, today: string): 'day' | 'future' | 'result' | 'reason' | 'memoLong' | null {
+  if (!DAY_RE.test(input.checkedOn) || !isRealDay(input.checkedOn)) return 'day'
+  if (input.checkedOn > today) return 'future'
+  if (!(SECURITY_RESULTS as readonly string[]).includes(input.result)) return 'result'
+  const memo = input.memo?.trim() ?? ''
+  if (input.result === 'NOT_NEEDED' && memo === '') return 'reason'
+  if (memo.length > SECURITY_MEMO_MAX) return 'memoLong'
+  return null
+}
+
+/** 확인이 1년을 넘겼는가 — 확인일 + 365일이 오늘보다 앞(26 "확인 1년 지남") */
+export function securityStale(checkedOn: string, today: string): boolean {
+  return daysBetween(checkedOn, today) > 365
+}
+
+export type VendorSecurityCounts = {
+  contracts: number; onetime: number; included: number; general: number; notNeeded: number; none: number; unrecorded: number; stale: number
+}
+
+/**
+ * 외부자 보안 이행 점검 건수(26) — `rows` 는 모든 계약. 일회 구매는 해지 · 보관 · 갱신과 관계없이 `onetime` 으로만 센다(완료 창 "일회 구매 m건 제외").
+ * 유효 계약만 결과별로 나눈다. `checkedOn` 은 이어받은 값까지 포함한 가장 늦은 확인일
+ */
+export function countVendorSecurity(
+  rows: readonly { cycle: string; terminatedAt: unknown; archivedAt: unknown; renewed: boolean; status: SecurityStatus; checkedOn: string | null }[],
+  today: string,
+): VendorSecurityCounts {
+  const out: VendorSecurityCounts = { contracts: 0, onetime: 0, included: 0, general: 0, notNeeded: 0, none: 0, unrecorded: 0, stale: 0 }
+  for (const r of rows) {
+    if (!securityTarget(r.cycle)) { out.onetime += 1; continue }
+    if (!securityLive(r)) continue
+    out.contracts += 1
+    if (r.status === 'INCLUDED') out.included += 1
+    else if (r.status === 'GENERAL') out.general += 1
+    else if (r.status === 'NOT_NEEDED') out.notNeeded += 1
+    else if (r.status === 'NONE') out.none += 1
+    else out.unrecorded += 1
+    if (r.checkedOn && securityStale(r.checkedOn, today)) out.stale += 1
+  }
+  return out
+}
+
+/**
+ * 갱신 사슬로 이어받은 최근 기록(44 "이어받기") — 자기 기록이 없으면 `previousId` 를 거슬러 가장 가까운 앞 계약의 기록.
+ * 고리가 생겨도 멈추도록 지나간 계약을 기억한다
+ */
+export function inheritedSecurity<T>(id: string, prevOf: ReadonlyMap<string, string | null>, latest: ReadonlyMap<string, T>): { record: T; from: string } | null {
+  const seen = new Set<string>()
+  let cur: string | null = id
+  while (cur && !seen.has(cur)) {
+    seen.add(cur)
+    const hit = latest.get(cur)
+    if (hit) return { record: hit, from: cur }
+    cur = prevOf.get(cur) ?? null
+  }
+  return null
+}
+
+/** "계산 제외" 펼침 목록 한 쪽의 건수(03-decisions 13-363 ③) — 고르는 칸 없이 고정 */
+export const EXCLUDED_PAGE_SIZE = 50
+
+/**
+ * "계산 제외" 펼침 목록의 한 쪽(13-363). 빠진 항목이 적은 순 → 이름 순 → id 순(같은 이름이어도 쪽이 겹치지 않게). 하나만 채우면 계산에
+ * 들어가는 자산이 앞에 온다(⑤). `page` 가 null 이면 펼치지 않은 것 — 줄 없이 숫자만 보낸다(②).
+ */
+export function excludedPageOf<T extends { id: string; name: string; missing: readonly unknown[] }>(
+  rows: T[], page: number | null,
+): { excludedRows: T[]; excludedRange: PageRange | null } {
+  if (page === null) return { excludedRows: [], excludedRange: null }
+  const range = pageRange(rows.length, EXCLUDED_PAGE_SIZE, page)
+  const sorted = [...rows].sort((a, b) =>
+    a.missing.length - b.missing.length || a.name.localeCompare(b.name, 'ko') || a.id.localeCompare(b.id))
+  return { excludedRows: sorted.slice(range.skip, range.skip + EXCLUDED_PAGE_SIZE), excludedRange: range }
 }

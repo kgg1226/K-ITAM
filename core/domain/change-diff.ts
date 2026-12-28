@@ -105,7 +105,14 @@ export function viewChange(entity: string, before: unknown, after: unknown): Cha
     if (pair[0] === pair[1]) continue
     items.push({ key, label: changeFieldWord(key, entity), before: pair[0], after: pair[1] })
   }
-  return { summary: summarize(items, Object.keys(b).length === 0, Object.keys(a).length === 0), items }
+  return { summary: mergeSummary(entity, b, a) ?? summarize(items, Object.keys(b).length === 0, Object.keys(a).length === 0), items }
+}
+
+/** 설치 위치 합침 한 줄 — "위치 합침 · '변경한 이름' · 자산 n대"(03-flows 26 "이름 변경", 03-decisions 13-353 ③, 리뷰 R-297) */
+function mergeSummary(entity: string, b: Obj, a: Obj): ChangeSummary | null {
+  if (entity !== 'install_location' || typeof b.merged !== 'string') return null
+  const n = typeof a.assets === 'number' ? a.assets : 0
+  return { kind: 'text', text: `위치 합침 · '${cut(b.merged, LINE_MAX)}' · 자산 ${n}대` }
 }
 
 /** 한 줄 — 만든 기록은 앞의 항목 둘(값), 지운 기록은 앞의 둘(이전 값), 고친 기록은 앞의 하나 "전 → 후"와 나머지 수 */

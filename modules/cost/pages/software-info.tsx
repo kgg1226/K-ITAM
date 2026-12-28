@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { dayClass, daysLeftText } from '@/core/domain/day'
 import { DaysLeftBare } from '@/core/ui/days-left'
+import { SeatGauge } from '@/core/ui/seat-gauge'
 import { showDate } from '@/core/ui/date'
 import { won } from '@/core/domain/money-view'
 import type { SeatSum } from '@/core/domain/seat'
@@ -80,11 +81,8 @@ export function SoftwareFigures({ rows, costs, showCost, seeSeats, monthly, diff
           ) : (
             <>
               <p className="info-card__big tnum">{seats.used} <span className="sw-figures__unit">/ {seats.total}</span></p>
-              <div className="sw-seatbar" role="img" aria-label={ko.infoSeatsBar(seats.used, seats.total, seats.over)}>
-                <span className="sw-seatbar__used" style={{ flexGrow: Math.min(seats.used, seats.total) }} />
-                {seats.free > 0 && <span className="sw-seatbar__free" style={{ flexGrow: seats.free }} />}
-                {seats.over > 0 && <span className="sw-seatbar__over" style={{ flexGrow: seats.over }} />}
-              </div>
+              {/* 대시보드 "시트 사용" 카드와 같은 게이지(13-251 ①, 리뷰 R-229) — 따로 만든 막대는 0 시트에도 2px 이 보였다 */}
+              <SeatGauge used={seats.used} total={seats.total} thick label={ko.infoSeatsBar(seats.used, seats.total, seats.over)} />
               <p className="sw-figures__sub">
                 {seats.over > 0
                   ? <>{ko.cardIdle(seats.free)} · <span className="is-bad">{ko.infoSeatsOver(overCount, seats.over)}</span></>

@@ -1,10 +1,10 @@
 // 순수 함수만 둔다. 상태 전이 자체는 core/domain/asset/rules.ts 가 정본이다.
-import { ACTION_FROM, CARRY_REASONS, LOAN_REASON_MAX, blocksLeave, loanDueOk, type OpAction } from '@/core/domain/asset/rules'
+import { ACTION_FROM, CARRY_REASONS, SHARED_HOLDER, LOAN_REASON_MAX, blocksLeave, loanDueOk, type OpAction } from '@/core/domain/asset/rules'
 import { DAY_RE, daysBetween, isRealDay, kstDayOf, kstToday } from '@/core/domain/day'
 import type { AssetDetailDto, IncidentStatus, OpStatus } from './dto'
 import { ko } from './locales/ko'
 import { listOf, pickMany, pickOp, type FilterOp, type QueryValue, type SentenceRow } from '@/core/domain/multi-filter'
-import { managerText } from '@/core/locales/ko'
+import { cloudText, domainCheckText, endpointText, managerText, publicText } from '@/core/locales/ko'
 import type { AssetButton, AssetFilter, DateWindow, EolWindow } from './service'
 import { lifeEndOf } from '@/core/domain/depreciation'
 
@@ -228,6 +228,14 @@ export function assetListEmptyText(p: { filtered: boolean; canRegister: boolean 
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
+/**
+ * 주소가 가리키는 사람 id — 사용자 칸(`holderId`) · 관리 책임자(`managerId`). 고를 수 있는 사람 전원을 읽지 않고 이 사람들만 읽는다
+ * (03-decisions 13-362 · 리뷰 R-280 — 사용자 칸이 검색형이 되어 화면에 전원을 싣지 않는다)
+ */
+export function queryPersonIds(q: AssetQuery): string[] {
+  return [...new Set([...listOf(q.holderId), ...listOf(q.managerId)])].filter((v) => UUID_RE.test(v))
+}
+
 /** 날짜 거르기의 값(13-2) */
 export const ASSET_WINDOWS: readonly DateWindow[] = ['month', 'past']
 /** 내용연수 만료 거르기의 값 — 위 둘에 "올해" · "내년"(한국 시간 달력 해, 03-decisions 13-199 ①). 무상 수리 만료에는 없다 */
@@ -256,7 +264,7 @@ export const ASSET_BUTTONS: readonly AssetButton[] = ['IN_USE', 'IN_STOCK', 'WIP
 /** 자산 목록 주소의 거르기 이름 — 쪽 번호(`page`) · 쪽 크기(`size`)는 거르기가 아니라 없다. 이 밖의 이름은 버린다 */
 export const ASSET_QUERY_KEYS = [
   'classId', 'status', 'statusOp', 'opStatus', 'holderId', 'orgId', 'warranty', 'eol', 'auditUnchecked', 'managerLeft', 'managerId',
-  'attrEmpty', 'q', 'media', 'carry',
+  'attrEmpty', 'q', 'media', 'carry', 'security', 'cloud', 'domain', 'recovery', 'mark', 'location',
 ] as const
 export type AssetQuery = Partial<Record<(typeof ASSET_QUERY_KEYS)[number], QueryValue>>
 
@@ -270,11 +278,31 @@ export type AssetQueryChoices<
   O extends { id: string; path: string } = { id: string; path: string },
 > = {
   classes: C[]
+  /** 주소가 가리키는 사람 중 고를 수 있는 사람(퇴사 제외) — 전원이 아니다(`queryPersonIds`, 13-362) */
   people: P[]
   orgs: O[]
   /** "관리 책임자 재지정 필요" 거르기 — `asset` 수정 권한에게만(05-questions X-2) */
   canRegister: boolean
+  /** "복구 계획" 선택 칸(03-flows 40) — 기능 `recovery-plan` 이 켜졌고 핵심 자산이 1대 이상일 때만. 아니면 질의를 무시한다 */
+  recovery?: boolean
+  /** "표시" 선택 칸(03-flows 42 · R-271) — 기능 `public-servers` 가 켜졌고 그릴 때만(연동 있음 · 후보 · 확인 줄 있음). 아니면 질의를 무시한다 */
+  mark?: boolean
+  /** "표시" 칸의 값 "약한 설정"(03-flows 26 · 13-320 · R-272) — 기능 `wireless-check` 가 켜졌고 무선 AP 분류가 하나라도 있을 때만. 아니면 `mark=weak` 를 무시한다 */
+  weak?: boolean
+  /** "표시" 칸의 값 "인터넷 통제"(03-flows 26 · 13-322 · R-274) — 기능 `internet-control` 이 켜졌고 대상 기준이 하나라도 켜졌으며 사용자가 보일 때만. 아니면 `mark=internet` 을 무시한다 */
+  internet?: boolean
+  /** 사용자 칸의 값 "공용"(03-flows 6 "공용 배정" · R-273) — 사용자가 보이는 사람에게만. 아니면 `holderId=shared` 를 무시한다 */
+  shared?: boolean
+  /** "설치 위치" 선택 칸(03-flows 26 "설치 위치 목록" · R-268) — 목록이 하나라도 있을 때만. 비면 질의를 무시한다 */
+  locations?: { id: string; name: string }[]
 }
+
+/** 설치 위치 필터의 "위치 미지정" 값(03-flows 26 · R-268) — 설치 위치 속성이 있는 분류의 자산 중 값이 빈 것 */
+export const LOCATION_NONE = 'none'
+
+/** 표시 값(03-flows 42 · 26) — 외부 공개 · 공개 후보 · 약한 설정(무선 AP, 13-320 · 리뷰 R-272) */
+export const MARK_FILTERS = ['public', 'candidate', 'weak', 'internet'] as const
+export type MarkFilter = (typeof MARK_FILTERS)[number]
 
 const one = (v: QueryValue): string | undefined => listOf(v)[0]
 const oneOf = <T extends string>(v: QueryValue, allowed: readonly T[]): T | undefined => pickMany(one(v), allowed)[0]
@@ -290,7 +318,8 @@ export function assetFilterOf(q: AssetQuery, c: AssetQueryChoices): AssetQueryFi
     statusOp: pickOp(q.statusOp, true),
     filter: {
       classIds: pickMany(q.classId, c.classes.map((x) => x.id)),
-      holderIds: pickMany(q.holderId, c.people.map((x) => x.id)),
+      // 사용자 칸 맨 위 값 "공용"(03-flows 6 · R-273) — 사용자가 보이는 사람에게만(`shared`)
+      holderIds: pickMany(q.holderId, [...(c.shared ? [SHARED_HOLDER] : []), ...c.people.map((x) => x.id)]),
       orgIds: pickMany(q.orgId, c.orgs.map((x) => x.id)),
       warranty: oneOf(q.warranty, ASSET_WINDOWS),
       eol: oneOf(q.eol, ASSET_EOL_WINDOWS),
@@ -305,6 +334,21 @@ export function assetFilterOf(q: AssetQuery, c: AssetQueryChoices): AssetQueryFi
       media: one(q.media) === '1' || undefined,
       // 반출 중 · 반입 지연(13-256) — 정기 점검 "반출입 이력 점검" 줄 끝 링크에서 온다
       carry: one(q.carry) === '1' || undefined,
+      // 보안 미준수(13-278 ④) — 오늘 할 일 "보안 미준수 n대" 에서 온다(`security=fail`). 연동 안 한 설치처는 service 가 거르지 않는다
+      security: one(q.security) === 'fail' || undefined,
+      // 목록에 없음(13-280 ④) — 결과 화면 건수 · 오늘 할 일에서 온다(`cloud=missing`). 연동 안 한 설치처는 service 가 거르지 않는다
+      cloudMissing: one(q.cloud) === 'missing' || undefined,
+      // 도메인 · 인증서 자동 확인 사흘 이상 실패(03-flows 33 · R-237) — 오늘 할 일 "자동 확인 실패 n건" 에서 온다(`domain=fail`)
+      domainFail: one(q.domain) === 'fail' || undefined,
+      // 복구 계획(03-flows 40 · R-256) — 칸이 없으면(기능 꺼짐 · 핵심 자산 0대) 무시한다
+      recovery: c.recovery ? oneOf(q.recovery, RECOVERY_FILTERS) : undefined,
+      // 표시(03-flows 42 · R-271) — 칸이 없으면(기능 꺼짐 · 그릴 것 없음) 무시한다
+      // 약한 설정(03-flows 26 · R-272)은 그 값의 조건만 본다 — 외부 공개 값이 없는 설치처에도 있다
+      mark: oneOf(q.mark, MARK_FILTERS.filter((m) => (m === 'weak' ? c.weak : m === 'internet' ? c.internet : c.mark))),
+      // 설치 위치(03-flows 26 · R-268) — 목록의 id 또는 `none`(위치 미지정). 목록이 비면 무시한다
+      location: c.locations?.length
+        ? (one(q.location) === LOCATION_NONE ? LOCATION_NONE : pickMany(q.location, c.locations.map((x) => x.id))[0])
+        : undefined,
     },
   }
 }
@@ -323,6 +367,12 @@ export function assetQueryOf(f: AssetQueryFilter): Record<string, string[]> {
     managerId: x.managerId ? [x.managerId] : [], attrEmpty: x.attrEmpty ? [x.attrEmpty] : [], q: x.q ? [x.q] : [],
     media: x.media ? ['1'] : [],
     carry: x.carry ? ['1'] : [],
+    security: x.security ? ['fail'] : [],
+    cloud: x.cloudMissing ? ['missing'] : [],
+    domain: x.domainFail ? ['fail'] : [],
+    recovery: x.recovery ? [x.recovery] : [],
+    mark: x.mark ? [x.mark] : [],
+    location: x.location ? [x.location] : [],
   }
   return Object.fromEntries(Object.entries(out).filter(([, v]) => v.length > 0))
 }
@@ -343,13 +393,23 @@ export function assetSentenceRows(
   return [
     { subject: statusSubject, labels: f.statuses.map(button), op: f.statusOp },
     { subject: ko.sentenceClass, labels: names(c.classes, (v) => v.name, x.classIds), op: 'or' },
-    { subject: ko.sentenceHolder, labels: names(c.people, (v) => v.name, x.holderIds), op: 'or' },
+    { subject: ko.sentenceHolder, labels: [...(x.holderIds?.includes(SHARED_HOLDER) ? [ko.sharedHolder] : []), ...names(c.people, (v) => v.name, x.holderIds)], op: 'or' },
     { subject: ko.sentenceOrg, labels: names(c.orgs, (v) => v.path, x.orgIds), op: 'or' },
     { subject: ko.sentenceWarranty, labels: windowText(x.warranty), op: 'or' },
     { subject: ko.sentenceEol, labels: windowText(x.eol), op: 'or' },
+    { labels: x.recovery ? [ko.recovery.filterValue[x.recovery]!] : [], op: 'or' },
+    { labels: x.mark ? [x.mark === 'public' ? publicText.filterPublic : x.mark === 'weak' ? ko.wireless.filterWeak : x.mark === 'internet' ? ko.internet.filter : publicText.candidateFilter] : [], op: 'or' },
+    {
+      subject: ko.location.filter,
+      labels: x.location === LOCATION_NONE ? [ko.location.unassigned] : names(c.locations ?? [], (v) => v.name, x.location ? [x.location] : []),
+      op: 'or',
+    },
     { labels: x.auditUnchecked ? [ko.filterAudit] : [], op: 'or' },
     { labels: x.media ? [ko.filterMedia] : [], op: 'or' },
     { labels: x.carry ? [ko.filterCarry] : [], op: 'or' },
+    { labels: x.security ? [endpointText.tagFail] : [], op: 'or' },
+    { labels: x.cloudMissing ? [cloudText.tagMissing] : [], op: 'or' },
+    { labels: x.domainFail ? [domainCheckText.filterFail] : [], op: 'or' },
     { labels: x.managerLeft ? [managerText.left] : [], op: 'or' },
     {
       subject: managerText.sentence,
@@ -515,6 +575,28 @@ export function lifeSpanText(days: number): string {
   return ko.lifeDays(d)
 }
 
+/**
+ * ◆ 아래 남은 · 지난 기간 — **일 단위만**(03-decisions 13-263 ① · 리뷰 R-205). 위 카드의 "n일 지남" 과 같은 숫자로 맞대 볼 수 있게
+ * 개월 · 년으로 바꾸지 않는다(큰 수 "912일 전" 도 그대로). 범례의 머문 기간(`lifeSpanText`)은 그대로다.
+ */
+export function lifeMarkText(days: number): string {
+  const d = Math.round(days)
+  if (d === 0) return ko.lifeOnDay
+  return d > 0 ? ko.lifeBefore(ko.lifeDays(d)) : ko.lifePast(ko.lifeDays(-d))
+}
+
+/**
+ * 라이프사이클 머리 오른쪽의 빠진 값(03-decisions 13-263 ② · 리뷰 R-205).
+ * - 취득일: 구매 정보가 보이는 사람에게만(숨김이면 날이 오지 않는다 — `acquiredShown` false) 빠졌다고 적는다.
+ * - 내용연수: 띠 끝을 정할 근거가 없을 때만 — 분류 년수도 자산의 내용연수 만료일도 없을 때. 만료일이 있으면 적지 않는다.
+ */
+export function lifeMissingWords(v: { acquiredShown: boolean; acquired: string | null; usefulLifeYears: number | null; eolUntil: string | null }): string[] {
+  const out: string[] = []
+  if (v.acquiredShown && !v.acquired) out.push(ko.lifeAcquiredWord)
+  if (!v.usefulLifeYears && !v.eolUntil) out.push(ko.lifeNoYears)
+  return out
+}
+
 /** 축 위의 끝나는 날 ◆ 하나 — `pos` 는 0~100(%), `row` 는 겹칠 때 아래로 내린 줄(넓은 · 좁은 화면 둘) */
 export type LifeMark = { key: string; label: string; day: string; days: number; pos: number; row: { wide: number; narrow: number } }
 export type LifeAxis = {
@@ -579,4 +661,301 @@ export function lifeAxis(
 export function lifeElapsedPct(acquired: string | null, years: number | null, now: Date = new Date()): number | null {
   if (!acquired || !years || years <= 0) return null
   return Math.round((daysBetween(acquired, kstToday(now)) / (years * 365.25)) * 100)
+}
+
+// ── 핵심 자산 복구 계획(03-flows 40, 03-decisions 13-302 · 리뷰 R-256) ──
+
+/** 복구 목표 시간 · 데이터 손실 허용의 값(02-data-model `recovery_plan.rto` · `rpo`) */
+export const RECOVERY_TIMES = ['H4', 'D1', 'D3', 'W1'] as const
+export type RecoveryTime = (typeof RECOVERY_TIMES)[number]
+export const RECOVERY_POINTS = ['H1', 'D1', 'W1', 'NONE'] as const
+export type RecoveryPoint = (typeof RECOVERY_POINTS)[number]
+
+/** 복구 목표 시간을 분으로 — 걸린 시간과 견줄 때 쓴다 */
+export const RTO_MINUTES: Readonly<Record<RecoveryTime, number>> = { H4: 240, D1: 1440, D3: 4320, W1: 10080 }
+
+/** 대체 수단 · 개선 사항의 최대 길이 */
+export const RECOVERY_TEXT_MAX = 200
+/** 걸린 시간의 상한(시간) — 테스트 기록 창의 시간 칸 0~72 */
+export const RECOVERY_HOURS_MAX = 72
+/** 테스트일이 이 날 수보다 오래되면 "테스트 1년 지남" */
+export const RECOVERY_STALE_DAYS = 365
+
+/** 자산 목록 "복구 계획" 선택 칸의 값(screens "자산 목록") — 모두 핵심 자산 안에서 */
+export const RECOVERY_FILTERS = ['core', 'none', 'untested', 'stale'] as const
+export type RecoveryFilter = (typeof RECOVERY_FILTERS)[number]
+
+/** 핵심 자산 — 가용성 3 · 폐기 아님. 따로 지정하는 칸은 없다(03-flows 40) */
+export function isCoreAsset(a: { ciaA: number; opStatus: string }): boolean {
+  return a.ciaA === 3 && a.opStatus !== 'DISPOSED'
+}
+
+/** 걸린 시간이 복구 목표 시간을 넘었는가 */
+export function recoveryOver(minutes: number, rto: RecoveryTime): boolean {
+  return minutes > RTO_MINUTES[rto]
+}
+
+/** 테스트일이 오늘에서 365일 넘게 지났는가 */
+/** 데이터 손실 허용(RPO)을 밀리초로 — 해당 없음은 null(색 없음) */
+export const RPO_MS: Readonly<Record<RecoveryPoint, number | null>> = { H1: 3_600_000, D1: 86_400_000, W1: 604_800_000, NONE: null }
+
+/**
+ * 마지막 백업이 데이터 손실 허용을 넘었나(03-flows 40 "마지막 백업" · 리뷰 R-291) — 지금까지 지난 시간 > 허용. 허용이 비었거나 해당 없음이면 거짓
+ */
+export function recoveryBackupOver(rpo: RecoveryPoint | null, lastBackupAt: string, now: Date): boolean {
+  const ms = rpo ? RPO_MS[rpo] : null
+  if (ms === null) return false
+  return now.getTime() - new Date(lastBackupAt).getTime() > ms
+}
+
+export function recoveryStale(testedOn: string, today: string): boolean {
+  return daysBetween(testedOn, today) > RECOVERY_STALE_DAYS
+}
+
+/** "4시간 · 데이터 1일" — 데이터 값이 비었거나 해당 없음이면 시간만 */
+export function recoveryGoalText(rto: RecoveryTime, rpo: RecoveryPoint | null): string {
+  return ko.recovery.goalLine(ko.recoveryTime[rto]!, rpo && rpo !== 'NONE' ? ko.recoveryPoint[rpo]! : null)
+}
+
+/** "5시간 10분" · "3시간" · "40분" */
+export function recoveryTookText(minutes: number): string {
+  return ko.recovery.took2(Math.floor(minutes / 60), minutes % 60)
+}
+
+export type RecoveryPlanInput = { rto?: string | null; rpo?: string | null; alternative?: string | null }
+
+/** 복구 계획 수정 창의 판정 — 화면 · service 가 같은 함수를 쓴다 */
+export function recoveryPlanProblem(v: RecoveryPlanInput): { field: 'rto' | 'rpo' | 'alternative'; message: string } | null {
+  if (!v.rto || !(RECOVERY_TIMES as readonly string[]).includes(v.rto)) return { field: 'rto', message: ko.recovery.rtoMissing }
+  if (v.rpo && !(RECOVERY_POINTS as readonly string[]).includes(v.rpo)) return { field: 'rpo', message: ko.recovery.rtoMissing }
+  if ((v.alternative ?? '').trim().length > RECOVERY_TEXT_MAX) return { field: 'alternative', message: ko.recovery.altTooLong(RECOVERY_TEXT_MAX) }
+  return null
+}
+
+export type RecoveryTestInput = { testedOn: string; hours: number; minutes: number; note?: string | null }
+
+/** 걸린 시간(분) — 시간 0~72 · 분 0~50(10분 단위). 맞지 않으면 null */
+export function recoveryMinutesOf(hours: number, minutes: number): number | null {
+  if (!Number.isInteger(hours) || !Number.isInteger(minutes)) return null
+  if (hours < 0 || hours > RECOVERY_HOURS_MAX || minutes < 0 || minutes > 50 || minutes % 10 !== 0) return null
+  if (hours === RECOVERY_HOURS_MAX && minutes > 0) return null
+  return hours * 60 + minutes
+}
+
+/** 복구 테스트 기록 창의 판정 — 목표 밖이면 개선 사항 필수(서버도 같은 함수) */
+export function recoveryTestProblem(
+  v: RecoveryTestInput, today: string, rto: RecoveryTime,
+): { field: 'testedOn' | 'took' | 'note'; message: string } | null {
+  if (!DAY_RE.test(v.testedOn ?? '') || !isRealDay(v.testedOn)) return { field: 'testedOn', message: ko.recovery.testedOnMissing }
+  if (v.testedOn > today) return { field: 'testedOn', message: ko.recovery.testedOnFuture }
+  const m = recoveryMinutesOf(v.hours, v.minutes)
+  if (m === null) return { field: 'took', message: ko.recovery.tookBad }
+  const note = (v.note ?? '').trim()
+  if (note.length > RECOVERY_TEXT_MAX) return { field: 'note', message: ko.recovery.noteTooLong(RECOVERY_TEXT_MAX) }
+  if (recoveryOver(m, rto) && !note) return { field: 'note', message: ko.recovery.noteMissing }
+  return null
+}
+
+/** 재해 복구 테스트 줄의 건수(03-flows 26) 재료 — 핵심 자산 한 대 */
+export type DrRow = { rto: RecoveryTime | null; tests: readonly { testedOn: string; minutes: number }[] }
+
+/**
+ * 재해 복구 테스트 완료 때 남길 건수 — 핵심 자산 · 복구 계획 없음(목표 시간 빔) · 테스트 기록 없음 · 테스트 1년 지남(가장 늦은 테스트가 365일 넘음) ·
+ * 목표 밖(가장 늦은 테스트가 목표 시간을 넘음, 계획이 있을 때만)
+ */
+export function drCounts(rows: readonly DrRow[], today: string): { core: number; none: number; untested: number; stale: number; over: number } {
+  const out = { core: rows.length, none: 0, untested: 0, stale: 0, over: 0 }
+  for (const r of rows) {
+    if (r.rto === null) out.none++
+    const last = latestTest(r.tests)
+    if (!last) { out.untested++; continue }
+    if (recoveryStale(last.testedOn, today)) out.stale++
+    if (r.rto !== null && recoveryOver(last.minutes, r.rto)) out.over++
+  }
+  return out
+}
+
+/** 테스트일이 가장 늦은 기록 — 같은 날이면 뒤에 온 것 */
+export function latestTest<T extends { testedOn: string }>(tests: readonly T[]): T | null {
+  let best: T | null = null
+  for (const t of tests) if (best === null || t.testedOn >= best.testedOn) best = t
+  return best
+}
+
+// ── 보호설비 점검 주기(03-flows 26 "보호설비 점검 줄", 03-decisions 13-317 · 리뷰 R-269) ──
+
+/** 속성 열쇠 — 기본 속성 템플릿 "보호설비"(03-flows 23) */
+export const EQUIP_KIND_KEY = 'equip_kind'
+export const INSPECT_CYCLE_KEY = 'inspect_cycle'
+export const LAST_INSPECTED_KEY = 'last_inspected'
+
+/** 점검 주기 값(템플릿 선택지) → 개월 */
+const CYCLE_MONTHS: Readonly<Record<string, number>> = { '분기': 3, '반기': 6, '연 1회': 12 }
+
+/** 점검 주기 값이 아는 것인가 */
+export const inspectCycleMonths = (cycle: unknown): number | null =>
+  typeof cycle === 'string' && cycle in CYCLE_MONTHS ? CYCLE_MONTHS[cycle]! : null
+
+const ymd = (y: number, m: number, d: number) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+
+/** 'YYYY-MM-DD' 에서 n개월 뒤의 같은 날 — 그 달에 없는 날이면 그 달 마지막 날(1/31 + 1개월 = 2/28) */
+export function shiftDayMonths(day: string, months: number): string {
+  const [y, m, d] = day.split('-').map(Number) as [number, number, number]
+  const idx = y * 12 + (m - 1) + months
+  const ny = Math.floor(idx / 12)
+  const nm = idx % 12
+  const last = new Date(Date.UTC(ny, nm + 1, 0)).getUTCDate()
+  return ymd(ny, nm + 1, Math.min(d, last))
+}
+
+/** 다음 점검일 — 마지막 점검일 + 주기. 마지막 점검일이 날짜가 아니거나 주기를 모르면 null */
+export function nextInspectDay(last: unknown, cycle: unknown): string | null {
+  const months = inspectCycleMonths(cycle)
+  if (months === null || typeof last !== 'string' || !DAY_RE.test(last) || !isRealDay(last)) return null
+  return shiftDayMonths(last, months)
+}
+
+/** 오늘이 속한 분기의 마지막 날 */
+export function quarterEndOf(today: string): string {
+  const y = Number(today.slice(0, 4))
+  const q = Math.ceil(Number(today.slice(5, 7)) / 3)
+  return ymd(y, q * 3, new Date(Date.UTC(y, q * 3, 0)).getUTCDate())
+}
+
+/**
+ * 이번 분기에 점검 주기가 돌아온 설비인가 — 주기를 모르면 아님, 마지막 점검일이 비었으면 돌아옴,
+ * 다음 점검일이 오늘이 속한 분기의 마지막 날 이하이면 돌아옴
+ */
+export function isInspectDue(attrs: Record<string, unknown> | null | undefined, today: string): boolean {
+  const a = attrs ?? {}
+  if (inspectCycleMonths(a[INSPECT_CYCLE_KEY]) === null) return false
+  const next = nextInspectDay(a[LAST_INSPECTED_KEY], a[INSPECT_CYCLE_KEY])
+  return next === null || next <= quarterEndOf(today)
+}
+
+/** 자산 상세 "n일 지남"(03-flows 26) — 오늘이 다음 점검일을 넘은 날수. 넘지 않았거나 마지막 점검일 · 주기가 없으면 null */
+export function inspectOverdueDays(attrs: Record<string, unknown> | null | undefined, today: string): number | null {
+  const a = attrs ?? {}
+  const next = nextInspectDay(a[LAST_INSPECTED_KEY], a[INSPECT_CYCLE_KEY])
+  if (next === null) return null
+  const n = daysBetween(next, today)
+  return n > 0 ? n : null
+}
+
+// ── 무선 AP 약한 설정(03-flows 26 "무선 AP · 비인가 무선 점검 줄", 03-decisions 13-320 · 리뷰 R-272) ──
+
+/** 속성 열쇠 — 기본 속성 템플릿 "무선 AP"(03-flows 23). `wifi_encryption` 을 가진 분류의 자산이 무선 AP 다 */
+export const AP_USE_KEY = 'ap_use'
+export const WIFI_ENCRYPTION_KEY = 'wifi_encryption'
+export const ADMIN_PW_KEY = 'admin_pw'
+
+/** 약한 값(13-320 ① "WPA 이하 · 기본 비밀번호", 고정값) — 열쇠마다 */
+const WEAK_VALUES: Readonly<Record<string, readonly string[]>> = {
+  [WIFI_ENCRYPTION_KEY]: ['WPA', 'WEP', '없음'],
+  [ADMIN_PW_KEY]: ['기본값'],
+}
+
+/** 이 속성 값이 약한 값인가 — 상세 속성 구획에서 그 값만 주황 글자로 */
+export const isWeakAttr = (key: string, value: unknown): boolean =>
+  typeof value === 'string' && (WEAK_VALUES[key] ?? []).includes(value)
+
+/** 약한 설정 — 약한 값을 가진 열쇠 목록(암호화 방식 · 관리자 비밀번호 순). 없으면 빈 배열. 값이 빈 칸은 약하다고 보지 않는다 */
+export function weakAttrKeys(attrs: Record<string, unknown> | null | undefined): string[] {
+  const a = attrs ?? {}
+  return [WIFI_ENCRYPTION_KEY, ADMIN_PW_KEY].filter((k) => isWeakAttr(k, a[k]))
+}
+
+/** 목록 · 상세 태그 "약한 설정" 의 title — "암호화 WEP · 관리자 비밀번호 기본값". 약하지 않으면 null */
+export function weakTitleOf(attrs: Record<string, unknown> | null | undefined): string | null {
+  const keys = weakAttrKeys(attrs)
+  return keys.length === 0 ? null : keys.map((k) => ko.wireless.why[k]!(String((attrs ?? {})[k]))).join(' · ')
+}
+
+/** 완료 창 · 완료 기록의 무선 AP 수(폐기 제외 AP 들의 속성) — 용도가 업무 · 외부인이 아니면 합계에만 */
+export function wirelessCountsOf(aps: readonly (Record<string, unknown> | null | undefined)[]) {
+  const c = { aps: 0, weak: 0, workAps: 0, workWeak: 0, guestAps: 0, guestWeak: 0 }
+  for (const a of aps) {
+    const weak = weakAttrKeys(a).length > 0 ? 1 : 0
+    const use = (a ?? {})[AP_USE_KEY]
+    c.aps++
+    c.weak += weak
+    if (use === '업무') { c.workAps++; c.workWeak += weak }
+    if (use === '외부인') { c.guestAps++; c.guestWeak += weak }
+  }
+  return c
+}
+
+/**
+ * 설치 위치의 같은 이름 — 앞뒤 공백을 지우고 대소문자를 무시해 같으면 같다(03-decisions 13-353 ① · 13-355 ①, 리뷰 R-297 · R-299).
+ * 추가 · 이름 변경이 같은 기준이다. 서버 판정(DB 의 대소문자 무시 비교)이 정본이고, 화면은 합침 확인 창을 띄울지 미리 본다
+ */
+export function sameLocationName(a: string, b: string): boolean {
+  return a.trim().toLowerCase() === b.trim().toLowerCase()
+}
+
+// ── 서버 · 네트워크 작업 기록(03-flows 45 · 26 "보호구역 작업 기록 검토 줄", 03-decisions 13-324 · 리뷰 R-276) ──
+
+/** 작업 종류(06-glossary `SiteWorkKind`) — 창의 선택 칸 · 점검 완료 창 표가 이 순서 */
+export const SITE_WORK_KINDS = ['INSPECT', 'PART', 'CONFIG', 'INSTALL', 'OTHER'] as const
+export type SiteWorkKind = (typeof SITE_WORK_KINDS)[number]
+export const SITE_WORK_VENDOR_MAX = 100
+export const SITE_WORK_CONTENT_MAX = 200
+/** 한 번에 기록할 수 있는 자산 수 — 목록 한 쪽 최대(100)와 같다 */
+export const SITE_WORK_MAX_ASSETS = 100
+
+/** 작업 기록 창의 칸 — 화면 · api 가 같은 꼴로 넘긴다. 작업자는 임직원(`PERSON`) 또는 외부 업체(`VENDOR`) */
+export type SiteWorkInput = {
+  workedOn: string; kind: string; workerType: string
+  workerId?: string | null; vendor?: string | null; approverId: string; content?: string | null
+}
+
+/**
+ * 작업 기록 칸 판정(03-flows 45 "기록" · "작업자" · "승인자") — 화면과 service 가 같이 쓴다. `me` 는 기록하는 본인(로그인 계정의 임직원, 없으면 null).
+ * 승인자는 본인 · 작업자로 고른 임직원과 다른 사람이어야 한다
+ */
+export function siteWorkProblem(
+  v: SiteWorkInput, today: string, me: string | null,
+): { field: 'workedOn' | 'kind' | 'worker' | 'approver' | 'content'; message: string } | null {
+  if (!DAY_RE.test(v.workedOn ?? '') || !isRealDay(v.workedOn)) return { field: 'workedOn', message: ko.siteWork.workedOnMissing }
+  if (v.workedOn > today) return { field: 'workedOn', message: ko.siteWork.notFuture }
+  if (!(SITE_WORK_KINDS as readonly string[]).includes(v.kind)) return { field: 'kind', message: ko.siteWork.kindMissing }
+  if (v.workerType === 'PERSON') {
+    if (!v.workerId) return { field: 'worker', message: ko.siteWork.workerMissing }
+  } else if (v.workerType === 'VENDOR') {
+    const vendor = (v.vendor ?? '').trim()
+    if (!vendor) return { field: 'worker', message: ko.siteWork.vendorMissing }
+    if (vendor.length > SITE_WORK_VENDOR_MAX) return { field: 'worker', message: ko.siteWork.vendorTooLong(SITE_WORK_VENDOR_MAX) }
+  } else {
+    return { field: 'worker', message: ko.siteWork.workerMissing }
+  }
+  if (!v.approverId) return { field: 'approver', message: ko.siteWork.approverMissing }
+  if (v.approverId === me || (v.workerType === 'PERSON' && v.approverId === v.workerId)) {
+    return { field: 'approver', message: ko.siteWork.approverSelf }
+  }
+  if ((v.content ?? '').trim().length > SITE_WORK_CONTENT_MAX) return { field: 'content', message: ko.siteWork.contentTooLong(SITE_WORK_CONTENT_MAX) }
+  return null
+}
+
+/** 분기 검토 완료 창 · 완료 기록의 건수(02-data-model `periodic_check.counts` `SITE_WORK_REVIEW`) */
+export type SiteWorkCounts = { works: number; vendor: number; byKind: Record<SiteWorkKind, { count: number; vendor: number }> }
+
+/** 작업 기록 줄(종류 · 외부 업체인가) → 건수. 0건 종류도 칸을 둔다(26 "0건도 줄은 그대로") */
+export function siteWorkCounts(rows: readonly { kind: string; vendor: boolean }[]): SiteWorkCounts {
+  const byKind = Object.fromEntries(SITE_WORK_KINDS.map((k) => [k, { count: 0, vendor: 0 }])) as SiteWorkCounts['byKind']
+  let works = 0
+  let vendor = 0
+  for (const r of rows) {
+    const k = (SITE_WORK_KINDS as readonly string[]).includes(r.kind) ? (r.kind as SiteWorkKind) : 'OTHER'
+    byKind[k].count++
+    works++
+    if (r.vendor) { byKind[k].vendor++; vendor++ }
+  }
+  return { works, vendor, byKind }
+}
+
+/** 업체 이름 제안 — 앞뒤 공백을 지우고 같은 글자는 하나로, 가나다순(03-flows 45 "작업자") */
+export function vendorSuggestions(...lists: readonly (readonly (string | null | undefined)[])[]): string[] {
+  const set = new Set<string>()
+  for (const l of lists) for (const v of l) { const t = (v ?? '').trim(); if (t) set.add(t) }
+  return [...set].sort((a, b) => a.localeCompare(b, 'ko'))
 }

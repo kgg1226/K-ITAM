@@ -5,7 +5,9 @@ import {
   canDeleteClassification, canManageClassification, canReadClassification,
 } from '@/core/domain/auth/policy'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
-import { writeChangeLog } from '@/core/app/record/change-log'
+import { isFeatureOn } from '@/core/domain/features'
+import { writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
+import { cloudProviderOf } from '@/core/domain/cloud/parse'
 import {
   countAssetsInClass, countLiveAssetsByClass, listAssetAttrsInClasses, listAssetValuesInClasses,
 } from '@/core/app/asset/by-class'
@@ -26,13 +28,13 @@ const MAX_DEPTH = 3
 
 type Row = {
   id: string; parentId: string | null; level: number
-  name: string; code: string; order: number; version: number; usefulLifeYears: number | null; removableMedia: boolean
+  name: string; code: string; order: number; version: number; usefulLifeYears: number | null; removableMedia: boolean; securitySystem: boolean
 }
 
 function toDto(r: Row): ClassDto {
   return {
     id: r.id, version: r.version, parentId: r.parentId, level: r.level as 1 | 2 | 3,
-    name: r.name, code: r.code, order: r.order, usefulLifeYears: r.usefulLifeYears, removableMedia: r.removableMedia,
+    name: r.name, code: r.code, order: r.order, usefulLifeYears: r.usefulLifeYears, removableMedia: r.removableMedia, securitySystem: r.securitySystem,
   }
 }
 
@@ -214,9 +216,12 @@ export async function updateClass(
     id: string; version: number; name?: string; code?: string; order?: number; usefulLifeYears?: number | null
     /** 보조저장매체 표시(13-255) — 빠지면 그대로 */
     removableMedia?: boolean
+    /** 보안시스템 표시(13-314 · 리뷰 R-266) — 빠지면 그대로. 기능 `security-systems` 가 꺼져 있으면 받지 않는다 */
+    securitySystem?: boolean
   },
 ): Promise<ClassDto> {
   requireManage(ctx)
+  if (input.securitySystem !== undefined && !isFeatureOn(ctx.features, 'security-systems')) throw new NotFound()
   if (input.code !== undefined) assertCode(input.code)
   assertLifeYears(input.usefulLifeYears)
 
@@ -238,6 +243,7 @@ export async function updateClass(
           ...(input.order !== undefined ? { order: input.order } : {}),
           ...(input.usefulLifeYears !== undefined ? { usefulLifeYears: input.usefulLifeYears } : {}),
           ...(input.removableMedia !== undefined ? { removableMedia: input.removableMedia } : {}),
+          ...(input.securitySystem !== undefined ? { securitySystem: input.securitySystem } : {}),
           version: { increment: 1 },
         },
       })
@@ -557,9 +563,9 @@ export async function createAttrDefsFromTemplate(
 ): Promise<{ created: number }> {
   requireManage(ctx)
   const tpl = ATTR_TEMPLATES.find((t) => t.name === input.template)
-  if (!tpl) throw new Invalid('없는 템플릿입니다. 화면을 새로 고친 뒤 다시 고르십시오.')
+  if (!tpl) throw new Invalid('없는 템플릿입니다. 화면을 새로고침한 뒤 다시 선택하십시오.')
   const wanted = new Set(input.keys)
-  if (wanted.size === 0) throw new Invalid('추가할 항목을 하나 이상 고르십시오.')
+  if (wanted.size === 0) throw new Invalid('추가할 항목을 하나 이상 선택하십시오.')
   const unknown = [...wanted].filter((k) => !tpl.attrs.some((a) => a.key === k))
   if (unknown.length > 0) throw new Invalid(`템플릿 "${tpl.name}" 에 없는 항목입니다: ${unknown.join(', ')}`)
   // 템플릿의 순서대로
@@ -571,7 +577,7 @@ export async function createAttrDefsFromTemplate(
       const cls = chain.at(-1)!
       const taken = rows.filter((a) => a.key in existing)
       if (taken.length > 0) {
-        throw new Conflict(`이미 있는 키는 추가할 수 없습니다: ${taken.map((a) => a.key).join(', ')}. 화면을 새로 고친 뒤 다시 고르십시오.`)
+        throw new Conflict(`이미 있는 키는 추가할 수 없습니다: ${taken.map((a) => a.key).join(', ')}. 화면을 새로고침한 뒤 다시 선택하십시오.`)
       }
       const last = await tx.attrDef.findFirst({ where: { classId: cls.id }, orderBy: { order: 'desc' } })
       let order = (last?.order ?? -1) + 1
@@ -596,9 +602,58 @@ export async function createAttrDefsFromTemplate(
       return { created: rows.length }
     })
   } catch (e) {
-    if (isUniqueViolation(e)) throw new Conflict('이미 있는 키가 있어 추가하지 못했습니다. 화면을 새로 고친 뒤 다시 고르십시오.')
+    if (isUniqueViolation(e)) throw new Conflict('이미 있는 키가 있어 추가하지 못했습니다. 화면을 새로고침한 뒤 다시 선택하십시오.')
     throw e
   }
+}
+
+// ── 클라우드 분류의 자원 ID 속성(03-flows 31 "자원 ID 속성" · 03-decisions 13-313 ① · 리뷰 R-265) ─────────────
+
+/** 클라우드 템플릿의 표식 — 분류 자신의 속성에 이 둘이 함께 있으면 클라우드 템플릿을 적용한 분류로 본다(03-flows 23 표) */
+const CLOUD_TEMPLATE_MARK = ['provider', 'cloud_account'] as const
+const CLOUD_RESOURCE_ID = 'resource_id'
+
+/**
+ * 매일 작업 `cloud-attr`(05:50, 대조 앞). 클라우드를 연동한 설치처(`CLOUD_PROVIDER`)에서, 클라우드 템플릿을 적용한 분류 중 그 분류와 상위에
+ * `resource_id` 가 없는 분류에 자원 ID 속성을 맨 뒤 순서로 더한다. 분류마다 한 트랜잭션에 속성 · 변경 이력(`ATTR_CREATE`, 수행자 시스템)
+ * (절대 규칙 6). 공급자가 없으면 아무것도 하지 않는다
+ */
+export async function runCloudResourceIdAttr(): Promise<{ added: number }> {
+  if (!cloudProviderOf(process.env.CLOUD_PROVIDER)) return { added: 0 }
+  const tpl = ATTR_TEMPLATES.find((t) => t.name === '클라우드')?.attrs.find((a) => a.key === CLOUD_RESOURCE_ID)
+  if (!tpl) return { added: 0 }
+  const marked = await prisma.attrDef.groupBy({
+    by: ['classId'], where: { key: { in: [...CLOUD_TEMPLATE_MARK] } }, _count: { key: true },
+  })
+  let added = 0
+  for (const m of marked) {
+    if (m._count.key < CLOUD_TEMPLATE_MARK.length) continue
+    try {
+      const made = await prisma.$transaction(async (tx) => {
+        const { chain, existing } = await existingKeys(tx, m.classId)
+        if (CLOUD_RESOURCE_ID in existing) return false
+        const cls = chain.at(-1)!
+        const last = await tx.attrDef.findFirst({ where: { classId: cls.id }, orderBy: { order: 'desc' } })
+        const created = await tx.attrDef.create({
+          data: {
+            classId: cls.id, key: tpl.key, label: tpl.label, type: tpl.type, required: false,
+            options: Prisma.DbNull, order: (last?.order ?? -1) + 1,
+          },
+        })
+        await writeSystemChangeLog(tx, {
+          entity: 'attr_def', entityId: created.id,
+          type: 'ATTR_CREATE', label: `${cls.name} · ${created.label} (${created.key})`,
+          action: 'CREATE', after: { ...created, template: '클라우드' },
+        })
+        return true
+      })
+      if (made) added++
+    } catch (e) {
+      // 그 사이 사람이 같은 키를 더했다 — 다음 날 다시 본다
+      if (!isUniqueViolation(e)) throw e
+    }
+  }
+  return { added }
 }
 
 // ── 옮기기(03-flows 20, 03-decisions 6-3) ────────────────────────────
@@ -733,7 +788,7 @@ export async function moveClass(
         version: { increment: 1 },
       },
     })
-    if (count === 0) throw new Conflict('다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 옮기십시오.')
+    if (count === 0) throw new Conflict('다른 사람이 먼저 수정했습니다. 새로 불러온 뒤 다시 옮기십시오.')
 
     // 하위 분류 전체의 단계를 같은 만큼 옮긴다. 단계가 그대로면 고칠 것이 없다.
     const delta = plan.toLevel - plan.fromLevel

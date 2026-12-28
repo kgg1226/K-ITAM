@@ -24,7 +24,7 @@ const BASE = 'https://oapi.koreaexim.go.kr/site/program/financial/exchangeJSON'
  */
 export const FX_FILL_DAYS = 7
 
-/** 주소를 받아 JSON 을 돌려준다 — 시험이 응답을 흉내 낼 때 바꾼다(소비자물가 수집 `EcosFetch` 와 같은 모양) */
+/** 주소를 받아 JSON 을 돌려준다 — 테스트가 응답을 흉내 낼 때 바꾼다(소비자물가 수집 `EcosFetch` 와 같은 모양) */
 export type FxFetch = (url: string) => Promise<unknown>
 
 const realFetch: FxFetch = async (url) => {

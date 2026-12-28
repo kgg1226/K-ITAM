@@ -63,7 +63,15 @@ export type SoftwareDto = {
   managerPending?: { name: string; sub?: PersonSubParts } | null
   /** 이 사람이 이 소프트웨어에 할 수 있는 것 — 판정은 서버가 한다(07-permissions). 화면은 이것으로 단추를 고른다 */
   can: { manage: boolean; assignManager: boolean; acceptManager: boolean; seePlanPrice: boolean }
+  /**
+   * 가장 늦은 보안 검토(03-flows 35, 13-285 · 리뷰 R-239) — 상세(`getSoftware`)만 싣는다. 기록이 없으면 null. 조건 내용 · 기록한 사람은 싣지 않는다.
+   * 기록 권한은 `can.manage`(할당과 같은 사람)
+   */
+  review?: SoftwareReviewDto | null
 }
+
+/** 보안 검토 한 줄 — `day` 는 한국 날짜 `YYYY-MM-DD`, `hasFile` 이면 날짜가 다운로드 링크 */
+export type SoftwareReviewDto = { id: string; day: string; result: 'APPROVED' | 'CONDITIONAL' | 'ON_HOLD'; hasFile: boolean }
 
 /**
  * `id` 는 이름과 같은 판정으로 싣는다 — 이름이 가려지면 칸째 없다(rulebook 04-ui "연결 이동"). `sub` 는 같은 이름의 사람이 둘 이상일
@@ -71,15 +79,13 @@ export type SoftwareDto = {
  */
 export type SoftwareManagerDto = { id: string; name: string; orgName: string | null; left: boolean; sub?: PersonSubParts }
 
-/** 관리 책임자로 고를 수 있는 사람 — 로그인 계정이 이어진 재직 · 휴직자(05-questions U5-1 (다)) */
-export type ManagerCandidateDto = { id: string; name: string; orgName: string | null; /** 직책(리뷰 R-54) — 고르기 칸의 "이름 (조직 · 직책)" */ title: string | null }
-
 /**
  * 퇴사 정리 상자의 "해제할 계정" · "맡은 것"(조각 `person.leave`, 03-decisions 13-161 · 리뷰 R-68) — 그리는 칸만.
  * - `accounts` — 사용자가 그 사람인 해제 전 계정(비활성 포함). `planName` 은 플랜 이름이 보일 때만(빈 글자면 기본 플랜 하나뿐 — 13-127).
  *   `canRelease` 는 그 소프트웨어의 계정을 해제할 수 있을 때(`software` 수정 또는 관리 책임자) — 아니면 단추 없이 줄만.
  * - `handovers` — 관리 책임자인 소프트웨어 · 책임자인 공용 계정. `pendingName` 은 이미 이관을 기다리는 사람.
- * - `candidates` — "인수자 지정" 에서 고를 사람. 지정할 수 있을 때(최고 관리자, 03-decisions 8-3)만 오고, 떠나는 사람은 뺀다. 없으면 단추가 없다
+ * - `handoverSkip` — "인수자 지정" 후보에서 뺄 사람(떠나는 사람)의 id. 지정할 수 있을 때(최고 관리자, 03-decisions 8-3)만 온다. 없으면 버튼이 없다.
+ *   후보는 화면이 찾을 때 불러온다(검색형 사람 선택, 13-362 · 리뷰 R-280)
  */
 export type LeaveAccountsDto = {
   /**
@@ -89,7 +95,7 @@ export type LeaveAccountsDto = {
    */
   accounts: { id: string; version: number; softwareId: string; softwareName: string; planId: string | null; seatCounted: boolean; planName?: string | null; suspended: boolean; canRelease: boolean }[]
   handovers: { kind: 'software' | 'shared'; id: string; label: string; pendingName?: string }[]
-  candidates: ManagerCandidateDto[] | null
+  handoverSkip: string | null
 }
 
 export type AccountRequestKind = 'ASSIGN' | 'RELEASE'
@@ -189,7 +195,9 @@ export type AccountDto = {
    * 계정 목록의 상태 칸 "회수 필요" 와 행 끝 버튼이 쓴다(U-12d, S-6). 사람의 퇴사 여부가 드러나므로 모든 계정을 보는 사람
    * (`canReadAllAccounts` — 회수 대기 묶음과 같은 범위)에게만 싣고, 그 밖에는 늘 `null` 이다.
    */
-  reclaim: 'HOLDER_LEFT' | 'RESPONSIBLE_LEFT' | null
+  reclaim: 'HOLDER_LEFT' | 'RESPONSIBLE_LEFT' | 'SEAT_MISSING' | null
+  /** 업무 도구 자동 반영으로 들어온 할당(03-flows 41 · 리뷰 R-293) — 회색 "자동" 태그. 직접 수정했거나 사람이 넣었으면 없다 */
+  auto?: { provider: 'GOOGLE' | 'MICROSOFT'; syncedAt: string | null }
   /**
    * 공용 계정에만 — 이관을 기다리는 책임자와 서버가 판정한 것(03-decisions 8-3, 단계 U-5b). `record` 는 접근자 명단 기록
    * (`software` 수정 또는 그 계정의 관리 책임자), 나머지는 책임자 지정 · 이관 확인.
@@ -232,7 +240,7 @@ export type SoftwareAccountPageDto = {
 /**
  * 계정 목록에서 **고를 수 있는 계정의 가벼운 목록** 한 줄(03-decisions 13-82, 리뷰 R-37) — 해제되지 않은 개인 계정만 든다
  * (공용 계정은 고르지 않는다). 소프트웨어 상세의 계정 목록이 20명씩 나뉘어, 다른 쪽에 있는 계정을 고르고 풀려면 이것이 있어야 한다.
- * **이름 · 로그인 아이디 · 이메일은 담지 않는다** — 고르고 푸는 데 필요한 값만이다(절대 규칙 2). 칸을 더하면 dto 시험이 빨개진다.
+ * **이름 · 로그인 아이디 · 이메일은 담지 않는다** — 고르고 푸는 데 필요한 값만이다(절대 규칙 2). 칸을 더하면 dto 테스트가 빨개진다.
  */
 export type AccountPickDto = {
   id: string
@@ -262,7 +270,8 @@ export type ReclaimRowDto = {
    * 할 일이 다르다. `HOLDER_LEFT` 는 계정을 지우고 해제하는 일,
    * `RESPONSIBLE_LEFT` 는 책임자를 새로 지정하는 일이다 — 03-flows 10.
    */
-  reason: 'HOLDER_LEFT' | 'RESPONSIBLE_LEFT'
+  /** `SEAT_MISSING` 은 업무 도구 자동 반영의 "연동에 없음"(03-flows 41) — 공급자 배정에 없는데 직접 넣었거나 수정한 할당 */
+  reason: 'HOLDER_LEFT' | 'RESPONSIBLE_LEFT' | 'SEAT_MISSING'
 }
 
 /** 공용계정 접근 가능자 기록. 시점마다 쌓인다 — 현재 명단을 덮어쓰지 않는다. */
@@ -300,13 +309,18 @@ export type JobRolePickDto = {
   activePersonIds: string[]
 }
 
+/** 직무로 선택이 칩으로 더할 그 직무의 재직자(13-367 ⑤) — 이름과 조직만 */
+export type JobRolePeopleDto = { rows: { id: string; name: string; orgName: string | null; status: 'ACTIVE' }[] }
+
 /**
  * 할당 묶음이 고를 수 있는 것. 소프트웨어 현황·상세와 계정 관리가 모두 이것 하나를 받는다.
  * 이메일은 담지 않는다 — 고르는 데 이름이면 된다(절대 규칙 2).
  */
 export type AssignChoicesDto = {
-  /** 계정을 줄 수 있는 사람 — 퇴사자를 뺀 재직자와 휴직자. 이름으로 고른다. */
-  people: { id: string; name: string; orgName: string | null; title: string | null }[]
+  /*
+   * 계정을 줄 수 있는 사람(퇴사자를 뺀 재직자와 휴직자)은 싣지 않는다 — 할당 칸이 검색형 여러 사람 칸으로 찾는다
+   * (03-decisions 13-367 ⑤, `/api/directory/people?pick=assignable`). 직무로 선택은 `/api/account/job-role-people` 로 이름을 받는다.
+   */
   /** 재직자가 한 명이라도 있는 직무. 이름 순. */
   jobRoles: JobRolePickDto[]
   /** 재직자 가운데 직무가 없어 직무로 고를 수 없는 사람 수. */
@@ -482,4 +496,59 @@ export type PlanCostBasisDto = {
    * `listSeatFacts` 의 `show` 와 같은 꼴). 비용(곱)을 보일지는 `cost.amount` 로 cost 가 정한다. 내보내기는 공개 범위 밖이라 쓰지 않는다
    */
   show: { name: boolean; seats: boolean; price: boolean }
+}
+
+// ── 업무 도구 시트 자동 반영(03-flows 41 · 리뷰 R-293) ──
+
+/** 외부 연동 줄 하나 — 연결 정보 평문은 없다. `hint` 는 `····AB12` 꼴 */
+export type SeatConnectionDto = {
+  provider: 'GOOGLE' | 'MICROSOFT'
+  label: string
+  connection: { hint: string; savedAt: string; savedByName: string; missing: string[] } | null
+  lastOk: { at: string; assigned: number; released: number } | null
+  /** 실패가 이어진 날수(실패한 날은 1 부터) — 0 이면 실패 아님 */
+  failDays: number
+  /** 암호화 키가 있어 저장할 수 있는가 */
+  canSeal: boolean
+}
+
+/** 확인 필요의 업무 도구 줄 · "연결 안 된 라이선스 n개" */
+export type SeatChecksDto = {
+  rows: { provider: 'GOOGLE' | 'MICROSOFT'; providerLabel: string; email: string; skuKey: string; skuName: string; reason: 'NO_PERSON' | 'DUPLICATE'; firstSeenOn: string }[]
+  unlinked: string[]
+  /** 마지막 성공 수집일(한국 날짜) — "연동에 없음" 태그 title */
+  lastSyncOn: string | null
+}
+
+/** 플랜 수정 "연동 라이선스" 선택 칸 */
+export type SeatSkuChoiceDto = {
+  current: string | null
+  options: { provider: 'GOOGLE' | 'MICROSOFT'; skuKey: string; label: string; code: string; takenBy: string | null }[]
+}
+
+/** 소프트웨어 상세 머리 "자동" 태그(03-decisions 13-351 ②) — 연결된 공급자와 마지막 수집 성공 시각(ISO, 없으면 null) */
+export type SoftwareSeatAutoDto = { provider: 'GOOGLE' | 'MICROSOFT'; syncedAt: string | null }
+
+/** 원장에 없는 앱 한 줄(03-flows 47 · 리뷰 R-301) — 판정자 · 연결 정보 · 사용자 id 는 싣지 않는다 */
+export type UnlistedAppRowDto = {
+  provider: 'MICROSOFT'
+  appKey: string
+  name: string
+  /** 관리자 전체 동의면 null — 화면 "전체" */
+  users: number | null
+  /** 한국 날짜 `YYYY-MM-DD` · 시각(ISO, 화면 title) */
+  firstSeenDay: string
+  firstSeenAt: string
+  /** 등록 창 맨 위에 올릴 비슷한 이름의 소프트웨어(수정 권한일 때만, 최대 5) */
+  similar: { id: string; name: string }[]
+}
+
+/** 소프트웨어 목록 위 "원장에 없는 앱" 구획 — 기능이 꺼졌거나 줄이 없으면 null */
+export type UnlistedAppsDto = {
+  rows: UnlistedAppRowDto[]
+  excluded: UnlistedAppRowDto[]
+  /** [소프트웨어로 등록] · [대상 아님] · [복원] — `software` 수정 */
+  canEdit: boolean
+  /** 등록 창의 기존 소프트웨어 선택 칸(이름순) — 수정 권한일 때만 */
+  software: { id: string; name: string }[]
 }

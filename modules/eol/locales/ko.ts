@@ -4,7 +4,6 @@ export const ko = {
   ...common,
 
   title: '보안 지원 종료',
-  help: '설치된 OS 의 보안 지원이 끝난 자산입니다. 업그레이드로 해결되는 것과 기기를 바꿔야 하는 것을 나눠 보여줍니다.',
 
   colAsset: '자산',
   colOs: 'OS',
@@ -28,7 +27,24 @@ export const ko = {
   notCollectedHelp: '이 릴리스가 아직 수집되지 않았습니다. 다음 수집에서 들어오거나, 벤더가 종료일을 발표하지 않은 것입니다.',
   holdHelp: '이 모델의 상위 OS 지원이 등록되지 않아 판정을 미뤘습니다. 등록하면 업그레이드와 교체가 갈립니다.',
   needsRecheck: '재확인 필요',
-  needsRecheckHelp: 'OS 가 바뀌어 이전 확인이 무효가 되었습니다.',
+  /** 대시보드 오늘 할 일 "재확인 필요" 의 사유(13-376 ④) */
+  recheckReason: { OS: 'OS 변경', VERDICT: '판정 변경' } as Record<'OS' | 'VERDICT', string>,
+  needsRecheckHelp: 'OS 가 변경되어 이전 확인이 무효가 되었습니다.',
+  /** 판정이 바뀐 줄의 "재확인 필요" title(13-366 ⑤ 보충, screens /eol) */
+  needsRecheckVerdictHelp: '판정이 변경되어 이전 확인이 무효가 되었습니다.',
+  /** 판정 글의 title — 출처(13-366 ③, screens /eol) */
+  sourceDevice: (day: string) => `PC 관리 프로그램 · ${day}`,
+  sourceModel: '모델 값',
+  /** 업그레이드 불가 이유(06-glossary 화면 표기 단어집) — 무엇이 어떻다는 명사구 */
+  upgradeReason: {
+    RAM: '메모리 부족',
+    STORAGE: '저장 공간 부족',
+    PROCESSOR: '프로세서 미지원',
+    TPM: '보안 칩 미지원',
+    SECURE_BOOT: '보안 부팅 미지원',
+    OS: '현재 OS 미지원',
+  },
+  reasonMore: (n: number) => `외 ${n}`,
 
   /** 표 위 요약 칸 넷(13-193 ②, screens "표기 다듬기") — 판정 건수 셋과 마지막 수집. 이름 위 · 값 아래 */
   statsLabel: '보안 지원 종료 요약',
@@ -44,7 +60,8 @@ export const ko = {
   policyDoc: '벤더 문서',
 
   hwTitle: '하드웨어 상위 OS 지원',
-  hwHelp: '이 모델이 올라갈 수 있는 가장 높은 OS 를 적습니다. 공개 API 가 없어 신규 OS 발표 시 직접 갱신합니다.',
+  // 구획 정의는 제목의 title 로만(13-247 ①, 리뷰 R-228)
+  hwHelp: '이 모델이 올라갈 수 있는 가장 높은 OS 입니다. 신규 OS 발표 시 직접 갱신합니다.',
   hwModel: '모델',
   hwMaxOs: '상위 OS',
   hwMaxOsHint: '제품과 릴리스를 함께 적습니다. 예: windows 11-24h2',
@@ -53,13 +70,13 @@ export const ko = {
   hwRemove: '삭제',
   // 빈 칸 문구는 읽는 사람이 할 수 있는 일만 말한다(03-decisions 13-174 ⑥) — 뒷 문장은 등록할 수 있는 사람에게만
   hwEmpty: '등록된 모델이 없습니다.',
-  hwEmptyAdd: '등록하면 판정 보류가 풀립니다.',
 
-  empty: '보안 지원이 끝난 자산이 없습니다.',
+  empty: '보안 지원이 종료된 자산이 없습니다.',
 
   // 자산 상세 "끝나는 날" 의 보안 지원 종료 줄(screens.md "끝나는 날", 03-decisions 13-97 · 리뷰 R-52)
   /** 자산 상세 "라이프사이클" 축의 ◆ 이름(lifecycle-1217 README) */
   lifeEosLabel: '보안 지원 종료',
   lifeEosHelp: 'OS · 기기의 보안 업데이트가 끝나는 날',
-  noOs: 'OS 가 적힌 자산이 없습니다. 자산 등록 화면에서 OS 제품과 릴리스를 적으면 판정이 시작됩니다.',
+  // 빈 상태는 첫 줄만(13-222 ⑧ · 13-247, 리뷰 R-228)
+  noOs: 'OS 가 적힌 자산이 없습니다.',
 } as const

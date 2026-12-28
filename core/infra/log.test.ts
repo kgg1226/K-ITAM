@@ -16,7 +16,7 @@ describe('열쇠 이름 — 포함 관계로 본다', () => {
       mailBody: '본문', docTitle: '제목', errorMessage: '메시지', clientSecret: 's',
       setCookie: 'c', Authorization: 'Bearer x', EMAIL: MAIL,
     })
-    for (const v of Object.values(out)) expect(v).toBe('[가림]')
+    for (const v of Object.values(out)) expect(v).toBe('[마스킹]')
   })
 
   it('무엇이 실패했는지 알려주는 칸은 그대로 둔다', () => {
@@ -28,16 +28,16 @@ describe('열쇠 이름 — 포함 관계로 본다', () => {
 describe('값 안까지 본다', () => {
   it('중첩 객체의 열쇠도 가린다', () => {
     const out = scrub({ user: { id: 'u1', email: MAIL, name: '홍길동', org: { name: '보안팀', id: 'o1' } } })
-    expect(out).toEqual({ user: { id: 'u1', email: '[가림]', name: '[가림]', org: { name: '[가림]', id: 'o1' } } })
+    expect(out).toEqual({ user: { id: 'u1', email: '[마스킹]', name: '[마스킹]', org: { name: '[마스킹]', id: 'o1' } } })
   })
 
   it('배열 안의 객체도 가린다', () => {
     expect(scrub({ rows: [{ id: 1, email: MAIL }, { id: 2, email: MAIL }] }))
-      .toEqual({ rows: [{ id: 1, email: '[가림]' }, { id: 2, email: '[가림]' }] })
+      .toEqual({ rows: [{ id: 1, email: '[마스킹]' }, { id: 2, email: '[마스킹]' }] })
   })
 
   it('문자열 안에 섞인 메일 주소를 가린다', () => {
-    expect(scrub({ why: `550 ${MAIL} 수신 거부` })).toEqual({ why: '550 [가림] 수신 거부' })
+    expect(scrub({ why: `550 ${MAIL} 수신 거부` })).toEqual({ why: '550 [마스킹] 수신 거부' })
   })
 
   it('작업 반환값처럼 모양을 모르는 값도 같은 그물을 지난다', () => {

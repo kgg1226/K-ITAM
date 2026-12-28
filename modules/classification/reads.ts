@@ -1,4 +1,5 @@
 // 다른 모듈에 공개하는 읽기 전용 창구. 쓰기는 공개하지 않는다.
+import type { Prisma } from '@prisma/client'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { canReadClassification } from '@/core/domain/auth/policy'
 import { prisma } from '@/core/infra/db'
@@ -54,7 +55,7 @@ export async function assertLeafClass(ctx: Ctx, classId: string): Promise<void> 
   if (!row) throw new NotFound(classId)
   if (row._count.children > 0) {
     // 조사는 분류 이름이 아니라 고정된 말 "분류" 에 붙인다(13-171 ④ · 리뷰 R-82 나)
-    throw new Invalid(`분류(${row.name})는 하위 분류가 있어 자산에 붙일 수 없습니다. 말단 분류를 고르십시오.`)
+    throw new Invalid(`분류(${row.name})는 하위 분류가 있어 자산에 붙일 수 없습니다. 최하위 분류를 선택하십시오.`)
   }
 }
 
@@ -138,7 +139,7 @@ export async function listLeafClasses(ctx: Ctx): Promise<ClassDto[]> {
     .filter((r) => r._count.children === 0)
     .map((r) => ({
       id: r.id, version: r.version, parentId: r.parentId, level: r.level as 1 | 2 | 3,
-      name: r.name, code: r.code, order: r.order, usefulLifeYears: r.usefulLifeYears, removableMedia: r.removableMedia,
+      name: r.name, code: r.code, order: r.order, usefulLifeYears: r.usefulLifeYears, removableMedia: r.removableMedia, securitySystem: r.securitySystem,
     }))
 }
 
@@ -210,4 +211,67 @@ export async function listClassLives(ctx: Ctx): Promise<ClassLifeDto[]> {
  */
 export async function listRemovableClassIds(ctx: Ctx): Promise<string[]> {
   return (await listClassLives(ctx)).filter((c) => c.removable).map((c) => c.id)
+}
+
+/**
+ * 보조저장매체 표시가 켜진 분류가 하나라도 있는가 — 정기 점검 "보조저장매체 실태 점검" 의 대상 판정(04-architecture `checkTargets`,
+ * 03-decisions 13-326 ① · 리뷰 R-278). 있고 없음만 돌려준다. 아래 분류는 위에서 물려받으므로 켠 분류가 하나라도 있으면 대상이 있다.
+ * 정기 점검이 그 줄의 권한(최고 관리자)을 먼저 본다.
+ */
+export async function hasRemovableMediaClass(): Promise<boolean> {
+  return (await prisma.classification.count({ where: { removableMedia: true } })) > 0
+}
+
+/**
+ * 보안시스템 표시가 켜진 분류 — 물려받은 것까지(02-data-model `classification.securitySystem`, 03-decisions 13-314 · 리뷰 R-266).
+ * 정기 점검 "보안시스템 정책 검토" 의 대상 자산 줄(lifecycle `checkItems`)이 쓴다. **받은 `db` 로만 읽는다** — 저장 때 같은 트랜잭션에서 다시 읽는다.
+ */
+export async function listSecuritySystemClassIdsIn(db: Pick<Prisma.TransactionClient, 'classification'> = prisma): Promise<string[]> {
+  const rows = await db.classification.findMany({ select: { id: true, parentId: true, securitySystem: true } })
+  const byId = new Map(rows.map((r) => [r.id, r]))
+  return rows.filter((r) => {
+    for (let cur: typeof r | undefined = r, n = 0; cur && n <= MAX_DEPTH; cur = cur.parentId ? byId.get(cur.parentId) : undefined, n++) {
+      if (cur.securitySystem) return true
+    }
+    return false
+  }).map((r) => r.id)
+}
+
+/**
+ * 속성 `key` 를 가진 분류 — 위 분류에 정의된 속성은 아래 분류가 물려받는다(03-flows 23). 설치 위치의 "위치 미지정"
+ * (03-flows 26 "설치 위치 목록", 03-decisions 13-316 · 리뷰 R-268)이 그 속성을 가진 분류의 자산만 세려고 쓴다.
+ * **받은 `db` 로만 읽는다** — 정기 점검 완료 때 같은 트랜잭션에서 다시 센다.
+ */
+export async function listClassIdsWithAttrIn(
+  key: string, db: Pick<Prisma.TransactionClient, 'classification' | 'attrDef'> = prisma,
+): Promise<string[]> {
+  const [rows, defs] = await Promise.all([
+    db.classification.findMany({ select: { id: true, parentId: true } }),
+    db.attrDef.findMany({ where: { key }, select: { classId: true } }),
+  ])
+  const owners = new Set(defs.map((d) => d.classId))
+  const byId = new Map(rows.map((r) => [r.id, r]))
+  return rows.filter((r) => {
+    for (let cur: typeof r | undefined = r, n = 0; cur && n <= MAX_DEPTH; cur = cur.parentId ? byId.get(cur.parentId) : undefined, n++) {
+      if (owners.has(cur.id)) return true
+    }
+    return false
+  }).map((r) => r.id)
+}
+
+/**
+ * 이름(조상 분류 포함)에 그 낱말이 들어간 분류 id — 업무환경 보안 점검의 "복합기" 줄(03-flows 26 "업무환경 보안 점검 줄", 13-321 · 리뷰 R-273).
+ * 정기 점검 저장 트랜잭션이 부르므로 받은 db 로만 읽는다
+ */
+export async function listClassIdsNamedIn(
+  word: string, db: Pick<Prisma.TransactionClient, 'classification'> = prisma,
+): Promise<string[]> {
+  const rows = await db.classification.findMany({ select: { id: true, parentId: true, name: true } })
+  const byId = new Map(rows.map((r) => [r.id, r]))
+  return rows.filter((r) => {
+    for (let cur: typeof r | undefined = r, n = 0; cur && n <= MAX_DEPTH; cur = cur.parentId ? byId.get(cur.parentId) : undefined, n++) {
+      if (cur.name.includes(word)) return true
+    }
+    return false
+  }).map((r) => r.id)
 }

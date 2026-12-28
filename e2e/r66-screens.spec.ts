@@ -20,7 +20,7 @@ test.describe('1280px', () => {
     const t = tag()
     const name = `E2E 말줄임 확인용으로 아주 길게 지은 이름 ${t}`
     const made = await page.request.post('/api/directory/people', {
-      data: { email: `e2e-r66-title-${t}@k-itam.local`, name, orgId: null, jobRoleId: null },
+      data: { email: `e2e-r66-title-${t}@example.com`, name, orgId: null, jobRoleId: null },
     })
     expect(made.status()).toBe(201)
     const { id } = (await made.json()) as { id: string }

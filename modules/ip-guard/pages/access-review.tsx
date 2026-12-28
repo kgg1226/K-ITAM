@@ -16,7 +16,7 @@ export function AccessReview({ id, at, today, me }: { id: string; at: string; to
       label={t.reviewOpen} buttonClass="btn btn--sm access-table__open"
       title={`${t.reviewTitle} · ${showDate(at, { time: true })}`} today={today} me={me}
       url={`/api/ip-guard/access-location/${id}/review`} resultWords={t.reviewResult}
-      autoWords={(day, who) => `확인일 ${day} · 확인자 ${who} (자동 입력)`}
+      autoWords={t.reviewAuto}
     />
   )
 }

@@ -1,11 +1,11 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
-import { uniqueTag } from './helpers'
+import { pickChip, uniqueTag } from './helpers'
 
 /**
  * 플랜 단가 기준 비용 화면(03-flows 13 "플랜 단가로 세는 비용", 03-decisions 13-74 · 13-121 ~ 13-126, 리뷰 R-38).
  * - 플랜 요약 표의 "월 환산" 칸 — 단가 플랜은 "좌석 n석 × 월 ₩x" 와 그 곱, 단가 없는 플랜은 "계약으로 셈"
- * - 단가 플랜을 덮는 계약 — 계약 탭에 "계약 ₩a · 단가로 센 값 ₩b · 차이 ₩c", 단가 없는 플랜이 섞이면 경고(13-122)
+ * - 단가 플랜을 덮는 계약 — 계약 탭에 "계약 ₩a · 단가로 계산한 값 ₩b · 차이 ₩c", 단가 없는 플랜이 섞이면 경고(13-122)
  * - 시트 상한을 넘는 할당은 막는다 — 비용 문장 없이 붉은 숫자 줄만(13-222 ③ · 13-223. 예전 13-88 의 비용 문장은 없앰)
  * - 소프트웨어 등록 · 수정 칸의 기본 플랜(좌석 상한 · 좌석당 단가 · 단가 기준), 플랜을 처음 더할 때 기본 플랜 계정 옮기기(13-123)
  * 빈 DB 를 전제하지 않는다 — 자기가 만든 것만 본다. 사람 이름 · 메일은 지어낸 값이다.
@@ -63,7 +63,7 @@ test('단가 플랜 — 요약 표의 월 환산 · 덮인 계약의 비교 줄 
   const row = (name: string) => summary.locator('tbody tr').filter({ hasText: name })
   await expect(row('단가 둘').locator('td[data-label="월간 비용"] b')).toHaveText('₩20,000')
   await expect(row('단가 둘').locator('td[data-label="월간 비용"] .plan-summary__cost')).toHaveText('2시트 × ₩10,000')
-  await expect(row('단가 없음').locator('td[data-label="월간 비용"]')).toHaveText('계약으로 셈')
+  await expect(row('단가 없음').locator('td[data-label="월간 비용"]')).toHaveText('계약 기준')
   await expect(summary.locator('tbody tr').filter({ hasText: '기본 플랜' })).toHaveCount(0)
   // 계약이 아직 없으니 섞인 계약 경고도 없다
   await expect(page.getByText(/단가 없는 플랜\(.*\)의 비용이 빠집니다/)).toHaveCount(0)
@@ -71,8 +71,7 @@ test('단가 플랜 — 요약 표의 월 환산 · 덮인 계약의 비교 줄 
   // ── 시트 상한 — 꽉 찬 단가 플랜에 한 명 더: 붉은 "2/2" 줄만, 비용 문장은 없다(13-222 ③ · 13-223) ──
   await page.goto(`/ko/software/${sw.id}?do=assign`)
   const form = page.locator('#sw-side form.assign')
-  await form.getByRole('searchbox').fill(p3!.name)
-  await form.getByLabel(p3!.name, { exact: true }).check()
+  await pickChip(form.locator('.pick--many'), p3!.name)
   await form.getByLabel('플랜', { exact: true }).selectOption({ label: '단가 둘' })
   const box = form.getByRole('alert')
   await expect(box.locator('.seat-cap__num')).toHaveText('2/2')
@@ -89,13 +88,13 @@ test('단가 플랜 — 요약 표의 월 환산 · 덮인 계약의 비교 줄 
   await expect(page.getByRole('note').filter({ hasText: '단가 없는 플랜(단가 없음)의 비용이 빠집니다 — 플랜마다 계약을 나누거나 단가를 넣으십시오.' })).toBeVisible()
   await page.goto(`/ko/software/${sw.id}?tab=contracts`)
   const line = page.locator('.costs__rank li').filter({ has: page.locator(`a[href$="/contracts/${contract.id}"]`) })
-  await expect(line.locator('.software-detail__compare')).toHaveText('계약 ₩100,000 · 단가로 센 값 ₩20,000 · 차이 ₩80,000')
+  await expect(line.locator('.software-detail__compare')).toHaveText('계약 ₩100,000 · 단가로 계산한 값 ₩20,000 · 차이 ₩80,000')
   await expect(page.getByRole('note').filter({ hasText: '단가 없는 플랜(단가 없음)의 비용이 빠집니다' })).toBeVisible()
 })
 
 test('소프트웨어 등록 · 수정 칸의 기본 플랜 — 상한 · 시트당 단가로 세고, 플랜을 처음 더하면 계정을 옮길지 묻는다', async ({ page }) => {
   const tag = tagOf()
-  // 이름에 "기본 플랜" 을 넣지 않는다 — 다른 시험이 화면 전체에서 그 글자가 없음을 본다(13-127)
+  // 이름에 "기본 플랜" 을 넣지 않는다 — 다른 테스트가 화면 전체에서 그 글자가 없음을 본다(13-127)
   const name = `E2E 기본칸 ${tag}`
 
   // ── 등록 — 기본 플랜 칸에 상한 5 · 좌석당 월 ₩12,000 ──
@@ -180,8 +179,7 @@ test('기본 플랜만 있는 소프트웨어 — 할당 묶음 · 임직원 부
   await page.goto(`/ko/software/${sw.id}?do=assign`)
   const form = page.locator('#sw-side form.assign')
   await expect(form.getByLabel('플랜', { exact: true })).toHaveCount(0)
-  await form.getByRole('searchbox').fill(p1!.name)
-  await form.getByLabel(p1!.name, { exact: true }).check()
+  await pickChip(form.locator('.pick--many'), p1!.name)
   await form.getByRole('button', { name: '계정 할당' }).click()
   await expect(form.locator('.field-done')).toHaveText('1명에게 붙였습니다.')
   await expect(page.locator('main')).not.toContainText(PLAN_WORD)
@@ -218,7 +216,7 @@ test('기본 플랜만 있는 소프트웨어 — 할당 묶음 · 임직원 부
   await ex.getByRole('button', { name: '파일 생성' }).click()
   const result = page.locator('.exports__result')
   await expect(result).toContainText('생성 완료', { timeout: 30_000 })
-  const [download] = await Promise.all([page.waitForEvent('download'), result.getByRole('link', { name: '내려받기' }).click()])
+  const [download] = await Promise.all([page.waitForEvent('download'), result.getByRole('link', { name: '다운로드' }).click()])
   const zip = await readFile((await download.path())!)
   const linesOf = (file: string) => zipText(zip, file).replace(/^\uFEFF/, '').split('\r\n').filter((l) => l.startsWith(`"${swName}"`))
   const cell = (line: string, i: number) => line.split(',')[i]!.replaceAll('"', '')

@@ -1,8 +1,9 @@
+import { Fragment } from 'react'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { canDeleteJobRole, canManageJobGrade, canReadJobGrade } from '@/core/domain/auth/policy'
-import { securityGrade } from '@/core/domain/security-grade'
+import { gradeOfSum, securityGrade } from '@/core/domain/security-grade'
 import { GradeTag } from '@/core/ui/grade-tag'
 import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
@@ -14,6 +15,11 @@ import { roleHintKeys } from '../rules'
 import { CriteriaEditor } from './criteria-editor'
 import { RoleAdd, RoleEdit } from './role-editor'
 import { jobRoleHref, peopleHref } from '@/core/ui/links'
+import { common } from '@/core/locales/ko'
+
+const DIMS = ['c', 'i', 'a'] as const
+/** 세 점수의 합 3~9 — 칸 색은 그 합의 등급 태그 색 */
+const SCALE = [3, 4, 5, 6, 7, 8, 9] as const
 
 /**
  * 직무 및 보안 등급(screens.md, 정본 `mockup/u12/Ex09-JobGrade.png`) — **좌측 표 + 우측 수정 칸**(03-decisions ⑩ S-4, U-12e).
@@ -41,26 +47,37 @@ export default async function RoleListPage(props: {
       {/* 묶음 메뉴의 탭 줄 — 목록은 core 가 번호대로 모은다(rulebook 04-ui "묶음 메뉴", 리뷰 R-50) */}
       <Tabs items={tabsOf(ctx, '/settings/job-roles')} current="/settings/job-roles" locale={locale} />
       <PageHead
-        title={ko.roleTitle} desc={ko.roleHelp}
+        title={ko.roleTitle}
         primary={canManage ? <Link className="btn btn--primary" href={`${base}?new=1`}>{ko.roleAdd}</Link> : undefined}
       />
 
+      {/* 설명 문단 대신 더하기 식 · 점수 띠 · 할당 한 줄, 기준 아홉 칸은 접음(13-374 ② · 리뷰 R-304, 기준 그림 mockup/infographic-1226/roles.png) */}
       <section className="role__about" aria-labelledby="role-about">
-        <p className="role__about-head">
-          <strong id="role-about">{ko.aboutTitle}</strong>
-          <span>{ko.aboutHelp}</span>
+        <h2 id="role-about" className="role__about-head">{ko.aboutTitle}</h2>
+        <div className="role__formula">
+          {DIMS.map((d, i) => (
+            <Fragment key={d}>
+              {i > 0 && <span className="role__op" aria-hidden="true">+</span>}
+              {/* C · I · A 뜻은 칸의 title — 기준 문구의 "뜻" 줄(설치처가 고친 값) */}
+              <span className="role__fbox" title={about.criteria[d].meaning}>
+                <b>{d.toUpperCase()}</b>
+                <span>{ko.aboutRange(ko.aboutDim[d])}</span>
+              </span>
+            </Fragment>
+          ))}
+          <span className="role__op" aria-hidden="true">=</span>
+          <span className="role__fbox"><b>{ko.aboutSumRange}</b><span>{ko.aboutSumLabel}</span></span>
+        </div>
+        <div className="role__scale" role="img" aria-label={ko.aboutScaleLabel}>
+          {SCALE.map((n) => <span key={n} className={`role__scale-cell grade--${gradeOfSum(n)}`}>{n}</span>)}
+          {([3, 2, 1] as const).map((g) => <span key={g} className={`role__scale-label role__scale-label--${g}`}>{common.securityGrade(g)}</span>)}
+        </div>
+        <p className="role__flow" role="img" aria-label={ko.aboutFlowLabel}>
+          <span className="role__flow-box">{ko.aboutFlowRole} <GradeTag grade={2} /></span>
+          <span className="role__flow-arrow">→ {ko.aboutFlowAssign} →</span>
+          <span className="role__flow-box">{ko.aboutFlowAsset} <GradeTag grade={2} /></span>
         </p>
         <CriteriaEditor criteria={about.criteria} canEdit={canManage} />
-        <p className="role__about-sum">
-          <span>{ko.aboutSum}</span>
-          {ko.aboutBands.map((b) => (
-            <span key={b.grade} className="role__band">
-              <GradeTag grade={b.grade} />
-              <span className="role__band-range">{b.range}</span>
-            </span>
-          ))}
-          <span className="role__about-note">{ko.criteriaNote}</span>
-        </p>
       </section>
 
       <div className="split-pane">
@@ -76,7 +93,7 @@ export default async function RoleListPage(props: {
                     <th scope="col">{ko.colRole}</th>
                     <th scope="col" className="num">{ko.colPeople}</th>
                     <th scope="col">{ko.colGrade}</th>
-                    <th scope="col" className="num">{ko.colInherited}</th>
+                    <th scope="col" className="num" title={ko.inheritedTitle}>{ko.colInherited}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -100,23 +117,22 @@ export default async function RoleListPage(props: {
               </table>
             </div>
           )}
-          <p className="role__note">{ko.roleTableNote}</p>
         </div>
 
         <aside className="split-pane__side" aria-label={ko.roleSideLabel}>
           {adding ? (
             // 직무 추가 칸 안에 위 층 모듈의 조각(기본 라이선스 고르기, 03-decisions 13-93) — 이 화면은 자리만 둔다
-            <RoleAdd closeHref={base}>
+            <RoleAdd closeHref={base} criteria={about.criteria}>
               <Panels ctx={ctx} place="job.new" locale={locale} />
             </RoleAdd>
           ) : picked ? (
             <>
               {/* 다른 직무를 고르면 칸을 새로 그린다 — 앞 직무의 입력이 남지 않게. 저장으로 판만 바뀐 때는 그대로 둔다
                   (새로 그리면 "함께 바꿨습니다" 안내와 남은 건수가 사라진다) */}
-              <RoleEdit key={picked.id} role={picked} canManage={canManage}
+              <RoleEdit key={picked.id} role={picked} canManage={canManage} criteria={about.criteria}
                 canDelete={canDeleteJobRole(ctx)} closeHref={base} />
               {/* 조각이 제 이름("{직무} 기본 라이선스")을 단 구역을 그린다 — 여기는 자리만 둔다 */}
-              <div id="job-defaults" className="role__defaults">
+              <div id="job-defaults" className="role__defaults" title={ko.defaultsTitle}>
                 <Panels ctx={ctx} place="job.detail" locale={locale} subjectId={picked.id} />
               </div>
             </>

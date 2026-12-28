@@ -10,20 +10,36 @@ import { ko } from '../locales/ko'
  * 직무로 들어오지 않는 것의 수는 부르는 쪽이 `outside` 로 적는다.
  */
 export function JobRolePick({
-  jobRoles, onPick, outside,
+  jobRoles, onPick, outside, compact = false,
 }: {
   jobRoles: JobRolePickDto[]
   onPick: (role: JobRolePickDto) => void
   outside: string
+  /**
+   * 할당 칸 위 한 줄(13-367 ⑤) — 이름표 없이 직무 선택 칸과 회색 텍스트 버튼 "직무로 선택". 칸의 보조 기술용 이름은 같은 글
+   */
+  compact?: boolean
 }) {
   const uid = useId()
   const [roleId, setRoleId] = useState('')
   const role = jobRoles.find((r) => r.jobRoleId === roleId)
 
   return (
-    <div className="role-pick">
+    <div className={compact ? 'role-pick role-pick--compact' : 'role-pick'}>
       {jobRoles.length === 0 ? (
         <span className="role-pick__empty">{ko.noJobRole}</span>
+      ) : compact ? (
+        <>
+          <select id={uid} aria-label={ko.pickByJobRole} className="input role-pick__select" value={roleId} onChange={(e) => setRoleId(e.target.value)}>
+            <option value="">{ko.jobRolePlaceholder}</option>
+            {jobRoles.map((r) => (
+              <option key={r.jobRoleId} value={r.jobRoleId}>{ko.jobRoleOption(r.name, r.activePersonIds.length)}</option>
+            ))}
+          </select>
+          <button type="button" className="btn-link assign__tool" disabled={!role} onClick={() => role && onPick(role)}>
+            {ko.pickByJobRole}
+          </button>
+        </>
       ) : (
         <>
           <label htmlFor={uid}>{ko.pickByJobRole}</label>

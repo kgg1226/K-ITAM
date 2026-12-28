@@ -69,11 +69,11 @@ test('CSV — 신규는 등록하고, 한쪽만 맞는 행은 충돌로 잡아 �
   // ── 3. 되돌리기 — 확인 팝업이 되돌릴 자산을 보여 주고, 칸만 돌아온다 ──
   await page.goto('/ko/import')
   const row = page.locator('tr').filter({ hasText: `e2e-${t}-2.csv` })
-  await row.locator('button:has-text("되돌리기")').click()
+  await row.locator('button:has-text("취소")').click()
   const dialog = page.locator('.import__revert')
   await expect(dialog).toContainText(B)
   await dialog.locator('.btn--danger').click()
-  await expect(row).toContainText('되돌림', { timeout: 30_000 })
+  await expect(row).toContainText('취소됨', { timeout: 30_000 })
   await openAsset(page, B)
   await expect(page.locator('.page-head__text > p')).toContainText('E2E 가져오기 B')
   await expect(page.locator('.page-head__text > p')).not.toContainText('바꿈')
@@ -81,21 +81,21 @@ test('CSV — 신규는 등록하고, 한쪽만 맞는 행은 충돌로 잡아 �
   expect(errors).toEqual([])
 })
 
-test('분실 — 자산 화면에서 신고하고 분실 처리 화면에서 확정한다', async ({ page }) => {
+test('분실 — 자산 화면에서 신고하고 보안 사고 화면에서 확정한다', async ({ page }) => {
   const t = tagOf()
   const L = `E2E-${t}-L`
   await upload(page, `e2e-${t}-loss.csv`, ['자산번호,시리얼,이름', `${L},SL-${t},E2E 분실 대상`])
   await applyHere(page)
 
   await openAsset(page, L)
-  // 분실 신고는 머리의 더 보기(⋯) 안에 있다(03-decisions S-2)
+  // 사고 신고는 머리의 더 보기(⋯) 안에 있다(03-decisions S-2)
   await page.click('.page-head .more__btn')
-  await page.click('.page-head .pop__item:has-text("분실 신고")')
+  await page.click('.page-head .pop__item:has-text("사고 신고")')
   await page.fill('.incidents__report input', '회의실에 두고 나옴')
   await page.click('.incidents__report button[type=submit]')
   await expect(page.locator('.page-head .chip--suspect_lost')).toHaveText('분실 의심')
   // 판정 중에는 다시 신고하지 않는다
-  await expect(page.locator('.page-head .pop__item:has-text("분실 신고")')).toHaveCount(0)
+  await expect(page.locator('.page-head .pop__item:has-text("사고 신고")')).toHaveCount(0)
 
   await page.goto('/ko/incidents')
   const row = page.locator('.incidents__table tr').filter({ hasText: L })
@@ -124,7 +124,7 @@ test('실사 — 회차를 열어 확인하고 마감하면 지난 회차에 남
 
   // 중간에 멈춘 실행이 열어 둔 회차가 있으면 그 항목을 먼저 확인해 둔다 — 닫아도 미확인이 쌓이지 않는다(리뷰 R-107 나)
   await settleAudit(page)
-  // 마감 확인 창은 미확인이 남을 때만 뜬다 — 정리한 뒤에는 뜨지 않을 수 있어 `once` 대신 이 시험 내내 받아들인다
+  // 마감 확인 창은 미확인이 남을 때만 뜬다 — 정리한 뒤에는 뜨지 않을 수 있어 `once` 대신 이 테스트 내내 받아들인다
   page.on('dialog', (d) => d.accept())
   await page.goto('/ko/audit')
   // 앞선 실행이 열어 둔 회차가 있으면 먼저 닫는다 — 열린 회차는 하나뿐이다
@@ -141,7 +141,7 @@ test('실사 — 회차를 열어 확인하고 마감하면 지난 회차에 남
   await item.locator('.audit__check button').click()
   await expect(item).toContainText('확인함')
 
-  // 이 시험이 보지 않는 나머지 항목(앞선 실행 · 다른 시험의 자산)은 확인해 두고 닫는다 — 미확인으로 남는 것은 M 하나(리뷰 R-107 나).
+  // 이 테스트가 보지 않는 나머지 항목(앞선 실행 · 다른 테스트의 자산)은 확인해 두고 닫는다 — 미확인으로 남는 것은 M 하나(리뷰 R-107 나).
   // 예전에는 원장의 자산이 거의 전부 미확인으로 남아 회차마다 지난 회차 표가 자산 수만큼 자랐다
   await settleAudit(page, [M])
   await page.goto('/ko/audit') // 마감 확인 창이 남은 미확인 수(M 하나)를 말하게 새로 연다

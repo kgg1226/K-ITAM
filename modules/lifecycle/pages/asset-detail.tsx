@@ -1,7 +1,8 @@
-import { Fragment } from 'react'
+import { Fragment, type ReactNode } from 'react'
+import { ALL_PORTS, isWidePort } from '@/core/domain/cloud/exposure'
 import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
-import { assetActionsOf, assetDaysOf } from '@/core/slots'
+import { assetActionsOf, assetDaysOf, vendorNamesOf } from '@/core/slots'
 import { Panels } from '@/core/ui/panels'
 import { PageHead } from '@/core/ui/page-head'
 import { showDate } from '@/core/ui/date'
@@ -11,16 +12,22 @@ import { orNotFound, uuidOr404 } from '@/core/http/page-guard'
 import { canDisposeAsset } from '@/core/domain/auth/policy'
 import { ManagerHead, ManagerTransferBox } from '@/core/ui/manager'
 import { PersonSub } from '@/core/ui/person-sub'
-import { managerText } from '@/core/locales/ko'
+import { cloudText, domainCheckText, endpointText, managerText, publicText } from '@/core/locales/ko'
+import { autoKeysOf } from '@/core/domain/domain-check'
+import { EndpointLine } from '@/core/ui/endpoint-line'
 import { securityGrade } from '@/core/domain/security-grade'
 import { DaysLeftBare } from '@/core/ui/days-left'
 import { common } from '@/core/locales/ko'
-import { listAssignablePeople } from '@/modules/directory/reads'
-import { getAsset, getAssetLife, listAssetManagerCandidates } from '../service'
-import { ciaSourceText, dayClass, daysUntil, loanDueState } from '../rules'
+import { PICK_ASSIGNABLE, PICK_MANAGER, listOrgOptions } from '@/modules/directory/reads'
+import { getAsset, getAssetLife, listSiteWorkVendors } from '../service'
+import type { PublicMarkDto } from '../dto'
+import { ciaSourceText, dayClass, daysUntil, loanDueState, vendorSuggestions } from '../rules'
 import { kstToday } from '@/core/domain/day'
 import { LoanExtend } from './loan-parts'
 import { CarryInDialog, CarryOutDialog } from './carry-parts'
+import { SiteWorkDialog } from './site-work-form'
+import { RecoveryPlanDialog, RecoveryRecords, RecoveryTestDialog } from './recovery-parts'
+import { MoreMenu } from '@/core/ui/more-menu'
 import { ko } from '../locales/ko'
 import { AssetActions } from './asset-actions'
 import { AttachmentPanel } from './attachment-panel'
@@ -33,7 +40,7 @@ const HISTORY_FIRST = 5
 
 export default async function AssetDetailPage(props: {
   params: Promise<{ locale: string; id: string }>
-  searchParams: Promise<{ history?: string | string[]; extend?: string | string[]; carry?: string | string[] }>
+  searchParams: Promise<{ history?: string | string[]; extend?: string | string[]; carry?: string | string[]; recovery?: string | string[]; do?: string | string[] }>
 }) {
   const ctx = await requireCtx()
   const { locale } = await props.params
@@ -43,9 +50,10 @@ export default async function AssetDetailPage(props: {
   const a = await orNotFound(getAsset(ctx, id))
   // `asset` 수정 또는 그 자산의 관리 책임자 — 서버가 그 자산으로 판정했다(07-permissions, 단계 U-5b)
   const canWrite = a.can.write
-  const [people, candidates, life, days] = await Promise.all([
-    canWrite ? listAssignablePeople(ctx) : Promise.resolve([]),
-    a.can.assignManager ? listAssetManagerCandidates(ctx) : Promise.resolve(null),
+  // 사람 칸은 검색형 사람 선택(13-362 · 리뷰 R-280) — 임직원 전원 · 서약 없는 사람 목록을 싣지 않는다(후보 api 가 권한대로 준다)
+  const [orgs, life, days] = await Promise.all([
+    // 공용 배정의 사용 조직(03-flows 6 "공용 배정" · R-273) — 보조저장매체는 공용으로 두지 않는다
+    canWrite && !a.removable ? listOrgOptions(ctx) : Promise.resolve([]),
     getAssetLife(ctx, id),
     assetDaysOf(ctx, id),
   ])
@@ -75,10 +83,20 @@ export default async function AssetDetailPage(props: {
   const canCarryOut = canWrite && !carry && a.opStatus !== 'DISPOSED' && a.incidentStatus !== 'LOST'
   const canCarryIn = canWrite && carry !== null
   const carryQ = typeof q.carry === 'string' ? q.carry : ''
+  // 핵심 자산 복구 계획(03-flows 40 · R-256) — 구획 ⋯ 는 고칠 수 있는 사람에게만, 테스트 기록은 계획이 있을 때만. 창은 `?recovery=plan|test`
+  const rec = a.recovery
+  const recQ = typeof q.recovery === 'string' ? q.recovery : ''
+  const recMore = rec?.can
+    ? [{ label: ko.recovery.editMenu, href: `${base}?recovery=plan` }, ...(rec.rto ? [{ label: ko.recovery.testMenu, href: `${base}?recovery=test` }] : [])]
+    : []
+  // 서버 · 네트워크 작업 기록(03-flows 45 · R-276) — 대상 자산에 고칠 수 있는 사람만 ⋯ "작업 기록". 창은 `?do=site-work`
+  const siteOpen = a.siteWork && q.do === 'site-work'
+  const siteVendors = siteOpen ? vendorSuggestions(await vendorNamesOf(ctx), await listSiteWorkVendors(ctx)) : []
   const more = [
     ...(canExtend ? [{ label: ko.loan.extend, href: `${base}?extend=1` }] : []),
     ...(canCarryOut ? [{ label: ko.carry.out, href: `${base}?carry=out` }] : []),
     ...(canCarryIn ? [{ label: ko.carry.in, href: `${base}?carry=in` }, { label: ko.carry.extend, href: `${base}?carry=extend` }] : []),
+    ...(a.siteWork ? [{ label: ko.siteWork.menu, href: `${base}?do=site-work` }] : []),
     ...extra.map((x) => ({ label: x.label, href: `/${locale}${x.href}` })),
   ]
   const warrantyDays = daysUntil(a.warrantyUntil)
@@ -100,12 +118,23 @@ export default async function AssetDetailPage(props: {
             <span className={`chip chip--${a.opStatus.toLowerCase()}`}>{ko.opStatus[a.opStatus]}</span>
             {a.incidentStatus !== 'NONE' && (
               <span className={`chip chip--${a.incidentStatus.toLowerCase()}`}>
-                {ko.incidentStatus[a.incidentStatus]}
+                {/* 분실은 상태 말, 다른 종류는 "사고 · 악성코드"(13-286 ②) */}
+                {a.incidentKind && a.incidentKind !== 'LOSS' ? ko.incidentKindTag(a.incidentKind) : ko.incidentStatus[a.incidentStatus]}
               </span>
             )}
             {a.auditUnchecked && <span className="tag">{ko.auditTag}</span>}
             {/* 반출 태그(13-256 ②) — "반출 중" 무채색, 반입 예정일이 지나면 "반입 지연" 주황 */}
             {carry && <span className={`tag${carry.tag === 'LATE' ? ' tag--late' : ''}`}>{carry.tag === 'LATE' ? ko.carry.tagLate : ko.carry.tagOut}</span>}
+            {/* 목록에 없음(13-280 ④) — 목록 행과 같은 주황 태그. 폐기는 기존 폐기 흐름 */}
+            {a.cloudMissing && a.opStatus !== 'DISPOSED' && <span className="tag tag--late">{cloudText.tagMissing}</span>}
+            {/* 외부 공개(03-flows 42 · 13-319 ①) — 목록 행과 같은 태그. 공인 IP 만 있고 판정이 아니면 태그 없음(근거 줄만) */}
+            {a.publicMark?.exposed && (
+              <span className={`tag${a.publicMark.wide ? ' tag--late' : ''}`} title={publicText.why[a.publicMark.why]}>{publicText.tag}</span>
+            )}
+            {/* 약한 설정(03-flows 26 · 13-320 ① · R-272) — 목록 행과 같은 주황 태그 하나, title 에 약한 값 */}
+            {a.weakTitle && <span className="tag tag--late" title={a.weakTitle}>{ko.wireless.tag}</span>}
+            {/* 인터넷 통제(03-flows 26 · R-274) — 목록 행과 같은 태그 */}
+            {a.internetTag && <span className={`tag${a.internetTag.issue ? ' tag--late' : ''}`} title={a.internetTag.title}>{ko.internet.tag}</span>}
             {/* 시안의 "번호 수정" — 제목은 자산번호 글자 그대로 두고(읽기 · 찾기) 아래 줄 끝에 둔다 */}
             {canWrite && <Link className="btn btn--sm asset-page__head-link" href={`${editHref}#assetNo`}>{ko.editAssetNo}</Link>}
           </>
@@ -133,7 +162,9 @@ export default async function AssetDetailPage(props: {
 
       {carry && carryState && (
         // 반입 예정 메타 줄 — 대여 메타 줄과 같은 꼴(screens "자산 상세" 2026-12-17 기기 반출입)
+        // 앞에 반출일(03-decisions 13-263 ③ · 리뷰 R-205) — 기록한 반출일을 화면에서 확인한다(반출입 대장 증적)
         <div className="loan-meta">
+          <span className="num">{ko.carry.metaOut(showDate(carry.outAt))}</span>
           <span className="num">{ko.carry.metaDue(showDate(carry.dueAt))}</span>
           {carry.extendCount > 0 && <span>{ko.loan.metaCount(carry.extendCount)}</span>}
           {carryState.tone === 'soon' && <span className="num">{ko.loan.metaLeft(carryState.days)}</span>}
@@ -147,7 +178,11 @@ export default async function AssetDetailPage(props: {
           )}
         </div>
       )}
-      {canCarryOut && carryQ === 'out' && <CarryOutDialog assetId={a.id} people={people.map((p) => ({ id: p.id, name: p.name, orgName: p.orgName, title: p.title }))} today={today} openAtStart />}
+      {canCarryOut && carryQ === 'out' && <CarryOutDialog assetId={a.id} pickSource={PICK_ASSIGNABLE} today={today} openAtStart />}
+      {siteOpen && (
+        <SiteWorkDialog ids={[a.id]} pickSource={PICK_ASSIGNABLE}
+          me={ctx.personId} vendors={siteVendors} today={today} openAtStart />
+      )}
       {canCarryIn && carry && carryQ === 'in' && <CarryInDialog assetId={a.id} outAt={carry.outAt} today={today} openAtStart />}
 
       <ManagerTransferBox base={managerApi} view={a} body={ko.assetTransferBody} />
@@ -158,8 +193,9 @@ export default async function AssetDetailPage(props: {
           assetNo={a.assetNo}
           serial={'serial' in a ? a.serial ?? null : null}
           allowed={allowed}
-          people={people.map((p) => ({ id: p.id, name: p.name, orgName: p.orgName, title: p.title }))}
-          hasHolder={Boolean(a.holderId)}
+          pickSource={`/api/lifecycle/assets/${a.id}/pick?pick=assignable` /* 서약 안내는 그 자산 기준(13-364) */}
+          hasHolder={Boolean(a.holderId) || ('sharedOrgName' in a && Boolean(a.sharedOrgName))}
+          orgs={orgs}
           removable={a.removable}
           today={today}
         />
@@ -175,8 +211,11 @@ export default async function AssetDetailPage(props: {
             <h2 className="asset-kpi__title" id="kpi-holder">{ko.colHolder}</h2>
             <p className="asset-kpi__big">
               {a.holderId && a.holderName ? <Link href={personHref(locale, a.holderId)}>{a.holderName}</Link>
+                : a.sharedOrgName ? ko.sharedHolder
                 : a.holderName ?? <span className="asset-kpi__none">—</span>}
             </p>
+            {/* 공용(03-flows 6 "공용 배정" · R-273) — 큰 글씨 "공용", 그 아래 사용 조직 */}
+            {!a.holderId && a.sharedOrgName && <p className="asset-kpi__sub">{a.sharedOrgName}</p>}
             {/* 같은 이름일 때만 "조직 · 직책"(리뷰 R-57) — 서버가 판정해 실었다 */}
             {a.holderSub && <p className="asset-kpi__sub"><PersonSub {...a.holderSub} locale={locale} /></p>}
           </section>
@@ -185,7 +224,7 @@ export default async function AssetDetailPage(props: {
           <section className="asset-kpi" aria-labelledby="kpi-manager">
             <h2 className="asset-kpi__title" id="kpi-manager">{managerText.label}</h2>
             {/* 03-flows 21 — 변경은 최고 관리자에게만. 없으면 "없음"(주황) + "관리 책임자 지정"(지정 권한이 있을 때만, README "자산 상세") */}
-            <ManagerHead base={managerApi} view={a} candidates={candidates} locale={locale} card />
+            <ManagerHead base={managerApi} view={a} pickSource={a.can.assignManager ? PICK_MANAGER : null} locale={locale} card />
           </section>
         )}
         <section className="asset-kpi" aria-labelledby="kpi-grade">
@@ -207,6 +246,61 @@ export default async function AssetDetailPage(props: {
           )}
         </section>
       </section>
+
+      {rec && (
+        <section className="info-card asset-recovery" aria-labelledby="asset-recovery-title">
+          <div className="asset-page__card-head asset-recovery__head">
+            <h2 className="info-card__title" id="asset-recovery-title">{ko.recovery.title}</h2>
+            {!rec.rto && <span className="tag tag--caution">{ko.recovery.tagNone}</span>}
+            {recMore.length > 0 && <span className="asset-recovery__more"><MoreMenu items={recMore} label={`${ko.recovery.title} ${common.more}`} /></span>}
+          </div>
+          <dl className="asset-basic__dl asset-recovery__dl">
+            <dt title={ko.recovery.goalTitle}>{ko.recovery.goal}</dt>
+            <dd>{rec.goal ?? '—'}</dd>
+            <dt>{ko.recovery.alternative}</dt>
+            <dd>{rec.alternative ?? '—'}</dd>
+            <dt>{ko.recovery.owner}</dt>
+            <dd>
+              {rec.owner ? rec.owner.name : '—'}
+              {rec.owner?.left && <span className="tag tag--caution asset-recovery__tag">{ko.recovery.ownerLeft}</span>}
+            </dd>
+            <dt>{ko.recovery.doc}</dt>
+            <dd>{rec.doc ? <a className="tnum" href={`/api/attachments/${rec.doc.id}`} download>{showDate(rec.doc.at)}</a> : '—'}</dd>
+            <dt>{ko.recovery.lastTest}</dt>
+            <dd>
+              {rec.last
+                ? (
+                  <>
+                    <span className={`tnum${rec.last.stale ? ' asset-recovery__warn' : ''}`}>{showDate(rec.last.testedOn)}</span>
+                    {' · '}
+                    <span className={`tnum${rec.last.over ? ' asset-recovery__warn' : ''}`} title={rec.last.over ? ko.recovery.overTitle : undefined}>{rec.last.took}</span>
+                    {rec.tests.length > 1 && <> {' · '}<RecoveryRecords tests={rec.tests} /></>}
+                  </>
+                )
+                : <span className="asset-recovery__none">{ko.recovery.none}</span>}
+            </dd>
+            {rec.backup && (
+              <>
+                <dt>{ko.recovery.lastBackup}</dt>
+                <dd title={ko.recovery.backupSource(showDate(rec.backup.fetchedAt, { time: true }))}>
+                  {rec.backup.at
+                    ? <span className={`tnum${rec.backup.over ? ' asset-recovery__warn' : ''}`}>{showDate(rec.backup.at, { time: true })}</span>
+                    : <span className="asset-recovery__none">{ko.recovery.none}</span>}
+                </dd>
+              </>
+            )}
+          </dl>
+        </section>
+      )}
+      {rec?.can && recQ === 'plan' && (
+        <RecoveryPlanDialog
+          assetId={a.id} openAtStart
+          plan={{ version: rec.version, rto: rec.rto, rpo: rec.rpo, alternative: rec.alternative, ownerId: rec.ownerId, docId: rec.doc?.id ?? null }}
+          pickSource={PICK_ASSIGNABLE} docs={rec.docChoices}
+          owner={rec.ownerId && rec.owner ? { id: rec.ownerId, name: rec.owner.name, orgName: null, status: rec.owner.left ? 'LEFT' : 'ACTIVE' } : null}
+        />
+      )}
+      {rec?.can && rec.rto && recQ === 'test' && <RecoveryTestDialog assetId={a.id} rto={rec.rto} today={today} openAtStart />}
 
       <div className="asset-page__layout">
         {/*
@@ -233,6 +327,8 @@ export default async function AssetDetailPage(props: {
             {'serial' in a && <><dt>{ko.fieldSerial}</dt><dd className="mono">{a.serial ?? '—'}</dd></>}
             <dt>{ko.fieldOsProduct}</dt>
             <dd>{[a.osProduct, a.osRelease, a.osEdition].filter(Boolean).join(' ') || '—'}</dd>
+            {/* PC 보안 상태(13-278 ④) — 연동했고 수집 기록이 있을 때만. 연동 안 한 설치처 · 대상이 아닌 자산은 줄이 없다 */}
+            {a.security && <><dt>{endpointText.label}</dt><dd><EndpointLine s={a.security} /></dd></>}
           </dl>
         </section>
       </div>
@@ -242,24 +338,50 @@ export default async function AssetDetailPage(props: {
         기본 정보 카드로 옮기지 않는다(04-architecture)
       */}
       <section className="info-card info-box asset-page__more" aria-label={ko.detailInfoLabel}>
-        {a.attrs && a.attrDefs.length > 0 && (
+        {((a.attrs && a.attrDefs.length > 0) || a.publicMark) && (
           <div className="card">
             <div className="asset-page__card-head">
               <h2>{ko.detailAttrsTitle}</h2>
               <span className="asset-page__card-help">{ko.attrsHelp}</span>
               <Link className="asset-page__card-link" href={`/${locale}/settings/attributes`}>{ko.attrsManage}</Link>
+              {/* 도메인 · 인증서 자동 확인(03-flows 33 · R-237) — 켠 자산만, 마지막 확인일 */}
+              {a.domainCheck?.auto && (
+                <span
+                  className="asset-page__auto-check"
+                  title={a.domainCheck.rdap === false ? domainCheckText.noRdap : domainCheckText.sourceTitle(a.domainCheck.checkedAt ? showDate(a.domainCheck.checkedAt, { time: true }) : null)}
+                >
+                  {a.domainCheck.checkedDay ? domainCheckText.checked(showDate(a.domainCheck.checkedDay)) : domainCheckText.notYet}
+                </span>
+              )}
             </div>
             <dl>
-              {a.attrDefs.map((d) => (
+              {(a.attrs ? a.attrDefs : []).map((d) => (
                 // dt·dd 두 칸을 묶으므로 Fragment 에 key 를 준다. <> 에는 key 를 줄 수 없다.
                 <Fragment key={d.key}>
                   <dt>{d.label}</dt>
-                  <dd>
-                    {formatAttr(a.attrs?.[d.key])}
-                    {d.inherited && <span className="tag">상위</span>}
+                  {/* 옛 설치 위치 글(13-316 ③ 보완, 리뷰 R-268) — 위치로 묶이지 않아 위치 미지정인 자산만 title 로 */}
+                  <dd title={d.key === 'install_location' && a.installLocationLegacy ? a.installLocationLegacy : d.key === 'last_inspected' ? ko.inspect.sourceTitle : undefined}>
+                    {/* 마지막 점검일은 자동값 — 날짜 꼴 yyyy/mm/dd(기준 그림 protective-equipment-1222) */}
+                    {d.key === 'last_inspected' ? showDate(typeof a.attrs?.[d.key] === 'string' ? a.attrs[d.key] as string : null) : a.weakKeys?.includes(d.key)
+                        // 약한 값 자체를 주황 글자로 — 태그 없음(03-flows 26 · 13-320 ①, 디자인 합의 wireless-survey 6절)
+                        ? <span className="asset-page__weak">{formatAttr(a.attrs?.[d.key])}</span>
+                        : formatAttr(a.attrs?.[d.key])}
+                    {d.inherited && <span className="tag">{ko.inheritedTag}</span>}
+                    {/* 보호설비 점검 기한 지남(03-flows 26 · 13-317 · 리뷰 R-269) — 마지막 점검일 옆 주황 */}
+                    {d.key === 'last_inspected' && a.inspectOverdueDays !== undefined && (
+                      <span className="tag tag--late">{ko.inspect.overdue(a.inspectOverdueDays)}</span>
+                    )}
+                    {/* 자동으로 읽는 칸에만 — 사흘 이상 실패(7일 넘으면 주황) */}
+                    {a.domainCheck?.fail && autoKeysOf(a.domainCheck).includes(d.key) && (
+                      <span className={a.domainCheck.fail.warn ? 'tag tag--late' : 'tag'} title={domainCheckText.failTitle(a.domainCheck.fail.lastOkDay ? showDate(a.domainCheck.fail.lastOkDay) : null)}>
+                        {domainCheckText.fail(a.domainCheck.fail.days)}
+                      </span>
+                    )}
                   </dd>
                 </Fragment>
               ))}
+              {/* 외부 공개 근거 줄(03-flows 42 · 13-319 ③) — 자동값, 입력 칸 없음 */}
+              {a.publicMark && <PublicMarkLine mark={a.publicMark} />}
             </dl>
           </div>
         )}
@@ -320,6 +442,21 @@ export default async function AssetDetailPage(props: {
                         {e.carryOut.dueAt && <span className="num">{ko.carry.historyDue(showDate(e.carryOut.dueAt))}</span>}
                       </span>
                     )}
+                    {/* 보안 상태 수집 — "OS 이전 → 새 · 암호화 이전 → 새"(03-flows 6 `ENDPOINT_SYNC`) */}
+                    {e.endpointSync && (
+                      <span className="asset-history__loan">
+                        {e.endpointSync.os && <span className="num">{endpointText.historyOs(e.endpointSync.os.from, e.endpointSync.os.to)}</span>}
+                        {e.endpointSync.enc && <span>{endpointText.historyEnc(endpointText.enc[String(e.endpointSync.enc.from)]!, endpointText.enc[String(e.endpointSync.enc.to)]!)}</span>}
+                      </span>
+                    )}
+                    {/* 작업 기록 — "부품 교체 · 외부 업체 · 승인 이름", 업체 · 작업자 이름 · 내용은 title(03-flows 45 "표시") */}
+                    {e.siteWork && (
+                      <span className="asset-history__loan" title={e.siteWork.title || undefined}>
+                        <span>{ko.siteWorkKind[e.siteWork.kind] ?? e.siteWork.kind}</span>
+                        <span>{ko.siteWork.historyWorker[e.siteWork.worker]}</span>
+                        {e.siteWork.approver && <span>{ko.siteWork.historyApprover(e.siteWork.approver)}</span>}
+                      </span>
+                    )}
                     {e.carryIn?.inAt && (
                       <span className="asset-history__loan"><span className="num">{showDate(e.carryIn.inAt)}</span></span>
                     )}
@@ -351,7 +488,36 @@ export default async function AssetDetailPage(props: {
 /** 만료일 한 칸. 날짜 아래에 남은 날("만료 31일 전", 13-104)을 작게 붙인다. */
 function formatAttr(v: unknown): string {
   if (v === undefined || v === null || v === '') return '—'
-  if (typeof v === 'boolean') return v ? '예' : '아니오'
+  if (typeof v === 'boolean') return v ? ko.attrYes : ko.attrNo
   return String(v)
 }
 
+
+/**
+ * 외부 공개 근거 줄(screens 자산 상세 2026-12-24 · 03-flows 42). "외부 공개 — 203.0.113.10 · 443, 22 모든 주소 허용 · 2026/12/20 확인".
+ * 관리 · DB 포트만 주황. 판정이 아니고 공인 IP 만 있으면 "공인 IP — … · 모든 주소 허용 규칙 없음". 출처는 `title`
+ */
+function PublicMarkLine({ mark }: { mark: PublicMarkDto }) {
+  const day = publicText.checked(showDate(mark.at, { time: false }))
+  const source = mark.why === 'CONFIRMED' ? publicText.sourceConfirmed : publicText.sourceCloud(showDate(mark.at, { time: true }))
+  const ports = mark.ports.map((p, i) => (
+    <Fragment key={p}>
+      {i > 0 && ', '}
+      {isWidePort(p) ? <span className="is-warn">{p === ALL_PORTS ? publicText.allPorts : p}</span> : (p === ALL_PORTS ? publicText.allPorts : p)}
+    </Fragment>
+  ))
+  const parts: ReactNode[] = []
+  if (mark.address) parts.push(<span key="ip" className="tnum">{mark.address}</span>)
+  if (mark.why !== 'CONFIRMED') {
+    parts.push(mark.ports.length > 0 ? <span key="ports">{ports} {publicText.openWord}</span> : <span key="ports">{publicText.noOpen}</span>)
+  }
+  parts.push(<span key="day">{day}</span>)
+  return (
+    <>
+      <dt>{mark.exposed ? publicText.line : publicText.linePublicIp}</dt>
+      <dd className="asset-page__public" title={source}>
+        {parts.map((p, i) => <Fragment key={i}>{i > 0 && ' · '}{p}</Fragment>)}
+      </dd>
+    </>
+  )
+}

@@ -49,13 +49,14 @@ test('첨부 — 자산에 올리고, 늘 파일로 받고, 지운다', async ({
 
   const panel = page.locator('.attachments')
   await panel.locator('input[type=file]').setInputFiles({
-    name: `구매 영수증 ${t}.html`, mimeType: 'text/html', buffer: Buffer.from('<script>alert(1)</script>', 'utf8'),
+    // 글자 파일(csv)에 HTML 을 담아 올린다 — html 자체는 이제 받지 않는다(13-310), 내려받기 머리는 그대로 본다
+    name: `구매 영수증 ${t}.csv`, mimeType: 'text/csv', buffer: Buffer.from('<script>alert(1)</script>', 'utf8'),
   })
-  await panel.locator('button:has-text("올리기")').click()
-  const link = panel.locator('.attachments__list a').filter({ hasText: `구매 영수증 ${t}.html` })
+  await panel.locator('button:has-text("업로드")').click()
+  const link = panel.locator('.attachments__list a').filter({ hasText: `구매 영수증 ${t}.csv` })
   await expect(link).toHaveCount(1, { timeout: 15_000 })
 
-  // HTML 을 올려도 브라우저에서 열리지 않고 파일로 온다(03-flows 16)
+  // HTML 이 든 파일을 올려도 브라우저에서 열리지 않고 파일로 온다(03-flows 16)
   const res = await page.request.get((await link.getAttribute('href'))!)
   expect(res.status()).toBe(200)
   expect(res.headers()['content-disposition']).toMatch(/^attachment;/)
@@ -63,19 +64,19 @@ test('첨부 — 자산에 올리고, 늘 파일로 받고, 지운다', async ({
   expect(res.headers()['x-content-type-options']).toBe('nosniff')
   expect(await res.text()).toBe('<script>alert(1)</script>')
   const [download] = await Promise.all([page.waitForEvent('download'), link.click()])
-  expect(download.suggestedFilename()).toBe(`구매 영수증 ${t}.html`)
+  expect(download.suggestedFilename()).toBe(`구매 영수증 ${t}.csv`)
 
   // 없는 첨부는 404, uuid 아닌 id 는 400 — 어느 쪽도 500 이 아니다
   expect((await page.request.get(`/api/attachments/${crypto.randomUUID()}`)).status()).toBe(404)
   expect((await page.request.get('/api/attachments/nope')).status()).toBe(400)
 
   page.once('dialog', (d) => d.accept())
-  await panel.locator('li').filter({ hasText: `구매 영수증 ${t}.html` }).locator('button:has-text("지우기")').click()
+  await panel.locator('li').filter({ hasText: `구매 영수증 ${t}.csv` }).locator('button:has-text("지우기")').click()
   await expect(link).toHaveCount(0, { timeout: 15_000 })
   expect(errors).toEqual([])
 })
 
-/** 상한 시험의 자산 이름 — 실행마다 만들지 않고 이 이름으로 찾아 다시 쓴다 */
+/** 상한 테스트의 자산 이름 — 실행마다 만들지 않고 이 이름으로 찾아 다시 쓴다 */
 const LIMIT_ASSET = 'E2E 첨부 상한 대상'
 
 test('첨부 — 상한과 같은 10MB 파일도 운영 빌드의 proxy 를 지나 올라간다 (리뷰 R-87)', async ({ page }) => {
@@ -97,7 +98,7 @@ test('첨부 — 상한과 같은 10MB 파일도 운영 빌드의 proxy 를 지�
   // 한 파일 상한과 같은 10,485,760 바이트 — 양식 머리까지 더하면 Next 의 proxy 기본 상한(10MB)을 넘는다(13-176 ①)
   const size = 10 * 1024 * 1024
   const res = await page.request.post('/api/attachments', {
-    multipart: { assetId, file: { name: '상한 10MB.bin', mimeType: 'application/octet-stream', buffer: Buffer.alloc(size, 7) } },
+    multipart: { assetId, file: { name: '상한 10MB.csv', mimeType: 'text/csv', buffer: Buffer.alloc(size, 0x41) } },
   })
   const body = (await res.json()) as { id?: string; message?: string }
   expect(res.status(), body.message).toBe(201)
@@ -108,7 +109,7 @@ test('첨부 — 상한과 같은 10MB 파일도 운영 빌드의 proxy 를 지�
     expect((await file.body()).length).toBe(size)
   } finally {
     // 10MB 가 실행마다 쌓이지 않게 지운다(07-pitfalls 39)
-    expect.soft((await page.request.delete(`/api/attachments/${body.id}`)).status(), '상한 시험 첨부 지우기').toBe(204)
+    expect.soft((await page.request.delete(`/api/attachments/${body.id}`)).status(), '상한 테스트 첨부 지우기').toBe(204)
   }
 })
 
@@ -129,7 +130,7 @@ test('계약서 첨부 — 계약 상세에 붙는다', async ({ page }) => {
   const panel = page.locator('.attachments')
   await expect(panel.locator('h2')).toContainText('계약서 첨부')
   await panel.locator('input[type=file]').setInputFiles({ name: `계약서 ${t}.pdf`, mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') })
-  await panel.locator('button:has-text("올리기")').click()
+  await panel.locator('button:has-text("업로드")').click()
   await expect(panel.locator('.attachments__list a').filter({ hasText: `계약서 ${t}.pdf` })).toHaveCount(1, { timeout: 15_000 })
 })
 
@@ -149,7 +150,7 @@ test('내보내기 — 한 번 받으면 증적 세 건과 계약·비용, 목�
   if (await select.count()) {
     const period = await select.inputValue()
     // 단추는 고른 달을 만든다는 말(리뷰 62) — 기본값은 묶음이 없는 가장 최근 달
-    await expect(page.locator('.exports__form button[type=submit]')).toHaveText('고른 달 묶음 생성')
+    await expect(page.locator('.exports__form button[type=submit]')).toHaveText('선택한 달 묶음 생성')
     await page.click('.exports__form button[type=submit]')
     // 고르는 값은 ISO(`2026-10`), 표는 화면 표기(`2026/10`)다(03-decisions 9-5)
     const row = page.locator('.exports__monthly .exports__table tbody tr').filter({ hasText: period.replace('-', '/') })
@@ -162,7 +163,7 @@ test('내보내기 — 한 번 받으면 증적 세 건과 계약·비용, 목�
   }
 
   const first = page.locator('.exports__monthly .exports__table tbody tr').first()
-  const href = (await first.locator('a:has-text("받기")').getAttribute('href'))!
+  const href = (await first.locator('a:has-text("다운로드")').getAttribute('href'))!
   const res = await page.request.get(href)
   expect(res.status()).toBe(200)
   expect(res.headers()['content-type']).toBe('application/zip')
@@ -206,12 +207,12 @@ test('즉시 내보내기 — 자산 목록에서 고른 자산을 들고 와 �
   // ── 자산 목록에서 둘을 고르고 "선택 항목 내보내기 →"(13-12) ──
   await page.goto(`/ko/assets?q=${encodeURIComponent(`E2E 즉시 ${t}`)}`)
   await expect(page.locator('.assets__table tbody tr')).toHaveCount(2)
-  await page.getByRole('checkbox', { name: '이 쪽의 자산 모두 고르기' }).check()
-  await page.getByRole('region', { name: '고른 항목 일괄 처리' }).getByRole('button', { name: '선택 항목 내보내기 →' }).click()
+  await page.getByRole('checkbox', { name: '이 페이지의 자산 모두 선택' }).check()
+  await page.getByRole('region', { name: '선택한 항목 일괄 처리' }).getByRole('button', { name: '선택 항목 내보내기 →' }).click()
   await expect(page).toHaveURL(/\/ko\/exports\?from=assets$/)
 
   const form = page.locator('.exports__new')
-  await expect(form.getByRole('checkbox', { name: '자산 목록 — 고른 2대' })).toBeChecked()
+  await expect(form.getByRole('checkbox', { name: '자산 목록 — 선택한 2대' })).toBeChecked()
   // 계정 목록은 기본으로 골라져 있다 — 이번에는 자산만
   await form.getByRole('checkbox', { name: '계정 목록' }).uncheck()
   await expect(form.getByRole('switch', { name: '개인정보 가리기' })).toHaveAttribute('aria-checked', 'true')
@@ -226,19 +227,19 @@ test('즉시 내보내기 — 자산 목록에서 고른 자산을 들고 와 �
   await expect(page.locator('.exports__steps [aria-current="step"]')).toContainText('파일 생성')
 
   // ── 내려받기는 이 창의 메모리에서 — 서버에 다시 묻지 않는다 ──
-  const [download] = await Promise.all([page.waitForEvent('download'), result.getByRole('link', { name: '내려받기' }).click()])
+  const [download] = await Promise.all([page.waitForEvent('download'), result.getByRole('link', { name: '다운로드' }).click()])
   expect(download.suggestedFilename()).toMatch(/^K-ITAM_내보내기_\d{8}\.zip$/)
   const zip = await readFile((await download.path())!)
   expect(zipNames(zip)).toEqual(['자산 목록.csv', '목록.txt'])
   const csv = zipText(zip, '자산 목록.csv')
   expect(csv).toContain(`E2E 즉시 ${t} 가`)
   expect(csv).toContain('취득일')
-  expect(zipText(zip, '목록.txt')).toContain('자산 목록 — 고른 2대')
+  expect(zipText(zip, '목록.txt')).toContain('자산 목록 — 선택한 2대')
   await expect(page.locator('.exports__steps [aria-current="step"]')).toContainText('생성 기록 보존')
 
   // ── 생성 기록 — 최근 내보낸 기록에 올라오고 받기 단추는 없다 ──
   const record = page.locator('.exports__recent tbody tr').first()
-  await expect(record).toContainText('자산(고른 2대) · 가림')
+  await expect(record).toContainText('자산(선택한 2대) · 마스킹')
   await expect(record.getByRole('link')).toHaveCount(0)
 
   // 대상 없이 부르면 400 — 파일도 기록도 없다
@@ -268,7 +269,7 @@ test('변경 이력의 "이 조건으로 내보내기" — 거른 조건을 들�
   await expect(form.getByRole('checkbox', { name: '계정 목록' })).not.toBeChecked()
   // 기간 기본값 — 이번 달 1일 ~ 오늘, yyyy/mm/dd
   const from = form.getByRole('textbox', { name: '시작일' })
-  const to = form.getByRole('textbox', { name: '끝일' })
+  const to = form.getByRole('textbox', { name: '종료일' })
   await expect(from).toHaveValue(`${today.slice(0, 8)}01`)
   await expect(to).toHaveValue(today)
 
@@ -286,7 +287,7 @@ test('변경 이력의 "이 조건으로 내보내기" — 거른 조건을 들�
   const result = page.locator('.exports__result')
   await expect(result).toContainText('생성 완료', { timeout: 30_000 })
   await expect(result).toContainText(`${today.slice(0, 8)}01 ~ ${today}`)
-  const [download] = await Promise.all([page.waitForEvent('download'), result.getByRole('link', { name: '내려받기' }).click()])
+  const [download] = await Promise.all([page.waitForEvent('download'), result.getByRole('link', { name: '다운로드' }).click()])
   const zip = await readFile((await download.path())!)
   expect(zipNames(zip)).toEqual(['변경 이력.csv', '목록.txt'])
   // 가림이 켜져 있다 — 대상 · 변경 전 · 변경 후 칸이 없다(13-31)
@@ -300,7 +301,7 @@ test('변경 이력의 "이 조건으로 내보내기" — 거른 조건을 들�
   expect(zipText(zip, '목록.txt')).toContain('변경 이력 필터: 대상 종류 분류')
 
   // "조건 풀기" — 변경 이력 전부로, 주소의 조건도 지운다
-  await form.getByRole('button', { name: '조건 풀기' }).click()
+  await form.getByRole('button', { name: '조건 해제' }).click()
   await expect(page).toHaveURL(/\/ko\/exports$/)
   await expect(form.getByRole('checkbox', { name: '변경 이력', exact: true })).toBeChecked()
 

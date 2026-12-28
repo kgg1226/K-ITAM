@@ -67,7 +67,7 @@ async function capLifted(planId: string, fn: () => Promise<unknown>) {
 const monthly = async (softwareId: string, period = THIS) => (await getTargetCosts(admin, [softwareId], period, TODAY)).get(softwareId)?.monthlyKrw ?? '0'
 const row = (planId: string, period = THIS) => prisma.planSeatMonth.findUnique({ where: { planId_period: { planId, period } } })
 
-describe('셈 — 월 단가 × 셀 시트(완료 조건 DB 시험 ① ~ ⑥)', () => {
+describe('셈 — 월 단가 × 셀 시트(완료 조건 DB 테스트 ① ~ ⑥)', () => {
   it('① 상한 10 · 8명이면 10시트, 11명(초과)이면 11시트', async () => {
     const s = await sw('상한 열')
     const p = await plan(s, 'Pro', 10, '30000')
@@ -106,7 +106,7 @@ describe('셈 — 월 단가 × 셀 시트(완료 조건 DB 시험 ① ~ ⑥)', 
     expect(card.totalKrw).toBe('100000')
     const t = card.thisMonth!.rows
     expect(t.find((r) => r.kind === 'PLAN')).toMatchObject({ label: '겹침 · 단가', shareKrw: '100000', note: '2시트 × ₩50,000' })
-    expect(t.find((r) => r.kind === 'CONTRACT')).toMatchObject({ shareKrw: null, note: '단가로 셈' })
+    expect(t.find((r) => r.kind === 'CONTRACT')).toMatchObject({ shareKrw: null, note: '단가 기준' })
   })
 
   it('⑤ 플랜 없는 소프트웨어 — 기본 플랜의 상한 · 단가로 센다(13-123)', async () => {
@@ -205,10 +205,10 @@ describe('외화 단가 — 그 달 1일 기준 환율, 같은 달은 늘 같은
     const s = await sw('달러')
     const p = await plan(s, 'Team', null, '10', 1, 'USD')
     await prisma.planSeatMonth.create({ data: { planId: p, softwareId: s, period: PAST, seatCap: null, seatsUsed: 2, unitPrice: '10', unitPriceMonths: 1, currency: 'USD' } })
-    await prisma.fxRate.create({ data: { date: new Date(`${PAST}-01T00:00:00.000Z`), currency: 'USD', rate: '1300' as never, source: '시험' } })
+    await prisma.fxRate.create({ data: { date: new Date(`${PAST}-01T00:00:00.000Z`), currency: 'USD', rate: '1300' as never, source: '테스트' } })
     expect(await monthly(s, PAST)).toBe('26000')
     expect(await monthly(s, PAST)).toBe('26000')
-    await prisma.fxRate.create({ data: { date: new Date(`${PAST}-15T00:00:00.000Z`), currency: 'USD', rate: '1500' as never, source: '시험' } })
+    await prisma.fxRate.create({ data: { date: new Date(`${PAST}-15T00:00:00.000Z`), currency: 'USD', rate: '1500' as never, source: '테스트' } })
     expect(await monthly(s, PAST)).toBe('26000')
   })
 
@@ -216,7 +216,7 @@ describe('외화 단가 — 그 달 1일 기준 환율, 같은 달은 늘 같은
     const s = await sw('유로')
     const p = await plan(s, 'Team', null, '10', 1, 'EUR')
     await prisma.planSeatMonth.create({ data: { planId: p, softwareId: s, period: PAST, seatCap: null, seatsUsed: 1, unitPrice: '10', unitPriceMonths: 1, currency: 'EUR' } })
-    await prisma.fxRate.create({ data: { date: new Date('2026-09-01T00:00:00.000Z'), currency: 'EUR', rate: '1500' as never, source: '시험' } })
+    await prisma.fxRate.create({ data: { date: new Date('2026-09-01T00:00:00.000Z'), currency: 'EUR', rate: '1500' as never, source: '테스트' } })
     expect(await monthly(s, PAST)).toBe('0')
   })
 })
@@ -237,7 +237,7 @@ describe('세 곳의 합이 같다 — 대시보드 월 환산 = 이번 달에 �
     const sum = rows.reduce((s, r) => s + BigInt(r.periodKrw ?? 0), 0n)
     expect(sum.toString()).toBe(card.totalKrw)
     expect(rows.find((r) => r.kind === 'PLAN')).toMatchObject({ name: '단가 기준', targets: '단가 쪽 · Pro', periodKrw: '60000' })
-    expect(rows.find((r) => r.name === '단가 쪽 연간')).toMatchObject({ monthlyKrw: null, periodKrw: null, note: '단가로 셈' })
+    expect(rows.find((r) => r.name === '단가 쪽 연간')).toMatchObject({ monthlyKrw: null, periodKrw: null, note: '단가 기준' })
   })
 })
 
@@ -329,13 +329,13 @@ describe('자산이나 다른 소프트웨어를 함께 덮는 계약 — 대상
     // 이달 분 표 — 계약 줄은 남은 몫 ₩100,000 · 비고 "일부 단가로 셈", 플랜 단가 줄 ₩20,000
     const table = await listMonthlyCosts(admin, THIS)
     const row = table.find((r) => r.kind === 'CONTRACT')!
-    expect(row).toMatchObject({ accrualKrw: '100000', accrualNote: '일부 단가로 셈' })
+    expect(row).toMatchObject({ accrualKrw: '100000', accrualNote: '일부 단가 기준' })
     expect(table.find((r) => r.kind === 'PLAN')).toMatchObject({ accrualKrw: '20000' })
     const tableSum = table.reduce((t, r) => t + BigInt(r.accrualKrw ?? 0), 0n)
 
     // 비용 파일 — 계약 줄의 월 환산 · 기간 합이 남은 몫, 비고 "일부 단가로 셈"
     const file = (await listCostsForExport(admin, { from: `${THIS}-01`, to: TODAY, limit: 100 })).rows
-    expect(file.find((r) => r.name === '혼합 연간')).toMatchObject({ monthlyKrw: '100000', periodKrw: '100000', note: '일부 단가로 셈' })
+    expect(file.find((r) => r.name === '혼합 연간')).toMatchObject({ monthlyKrw: '100000', periodKrw: '100000', note: '일부 단가 기준' })
     const fileSum = file.reduce((t, r) => t + BigInt(r.periodKrw ?? 0), 0n)
 
     expect(dashboard).toBe(120000n)

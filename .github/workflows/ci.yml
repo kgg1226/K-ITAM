@@ -1,17 +1,18 @@
 # 테스트 → 빌드 → 배포 → 헬스체크(step-9 9-B, 05-operations "배포").
 #
-# - PR·main 푸시: 층 규칙 → 타입 → 단위 → 통합(PostgreSQL 18) → 빌드. 전부 통과해야 넘어간다.
+# - PR·main 푸시: 층 규칙 → 타입 → 단위 → 통합(PostgreSQL 18) → 빌드 → 자동 웹 점검(13-308). 전부 통과해야 넘어간다.
+# - PR·main 푸시: 화면 테스트(e2e 작업, 13-379) — 위와 동시에 셋으로 나눠 돌린다. 배포 · 공개 버전은 둘 다 통과해야 넘어간다.
 # - main 푸시: 이미지를 ECR 에 올리고(Q4) SSM 으로 EC2 에서 deploy.sh 를 돌린다(Q3).
+# - main 푸시: package.json 버전의 태그가 없으면 공개 이미지 · 릴리스를 낸다(publish, 13-315 — PUBLISH_RELEASE=true 일 때만).
 #   헬스체크 60초와 이전 벌 복귀는 deploy.sh 가 한다.
 # - **문서만 바뀐 푸시는 배포하지 않는다**(05-operations "배포", review R-17). gate 가 푸시 전체에서 바뀐 파일을
 #   보고 정한다. 판정할 수 없으면 배포한다. 테스트·빌드는 문서만 바뀐 푸시에서도 그대로 돈다.
 #
 # **앱 비밀을 여기에 두지 않는다.** 비밀은 EC2 의 .env 에만 있다. 이 파일이 쓰는 것은 저장소 변수(vars)
-# 넷뿐이고 모두 비밀이 아니다 — AWS 역할 ARN·리전·ECR 저장소 이름·인스턴스 id. 자격 증명은 OIDC 로 그때그때
+# 다섯뿐이고 모두 비밀이 아니다 — AWS 역할 ARN·리전·ECR 저장소 이름·인스턴스 id·공개 버전 켜기(PUBLISH_RELEASE). 자격 증명은 OIDC 로 그때그때
 # 받는다(장기 키 없음). tests/arch/deploy.test.ts 가 이 파일에 secrets.* 가 생기면 막는다.
 #
 # vars 가 비어 있으면(AWS 를 아직 붙이지 않았으면) 배포 단계는 건너뛴다 — 테스트·빌드만 돈다.
-# e2e 는 여기서 돌리지 않는다. 단계를 닫을 때 verify.md 로 돌린다(step-9).
 
 name: ci
 
@@ -49,12 +50,18 @@ jobs:
       BETTER_AUTH_URL: http://localhost:3000
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 26
           cache: npm
       - run: npm ci
+      # 라이브러리 취약점(03-decisions 13-288 ②, 리뷰 R-242) — 운영에 들어가는 라이브러리(--omit=dev)에 치명 취약점이 있으면
+      # 실패해 병합을 막는다. 개발 도구의 취약점 · 높음 이하는 실패시키지 않고 경고 한 줄만 남긴다(다음 판 올림 PR 이 고친다).
+      - name: 라이브러리 취약점(운영 치명)
+        run: npm audit --omit=dev --audit-level=critical
+      - name: 라이브러리 취약점(경고만)
+        run: npm audit --audit-level=high || echo "::warning::높음 이상 취약점이 있습니다 — 개발 도구이거나 높음 등급이라 병합은 막지 않습니다(npm audit 결과 참조)"
       - run: npx prisma generate
       - name: 층 규칙(가드)
         run: npm run test:arch
@@ -67,17 +74,110 @@ jobs:
         run: npx prisma migrate deploy && npm run test:db
       - name: 빌드
         run: npm run build
+      # 자동 웹 점검(03-decisions 13-308 ②, review R-261) — 방금 지은 앱을 이 러너 안에서만 띄우고 공개 웹 점검 도구(ZAP
+      # 기본 점검, 수동 점검)로 한 번 훑는다. 예외 목록 밖의 높은 위험이 있으면 실패해 병합을 막는다. 도구 판 · 판정은
+      # .github/scripts/websec.sh 한 곳에 있다. 결과 요약 한 줄이 이 실행 기록에 남는다 — 변경마다의 점검 이력이다.
+      - name: 자동 웹 점검
+        run: |
+          npm run start > next-start.log 2>&1 &
+          for _ in $(seq 1 60); do
+            curl -sf -o /dev/null http://localhost:3000/api/health && break
+            sleep 1
+          done
+          curl -sf -o /dev/null http://localhost:3000/api/health || { echo "앱이 뜨지 않았습니다"; tail -40 next-start.log; exit 1; }
+          bash .github/scripts/websec.sh http://localhost:3000 websec-out
+
+  # 화면 테스트(03-decisions 13-379, 리뷰 R-311) — `e2e/` 전체를 셋으로 나눠, 각각 빈 DB 에 시드만 넣고 돌린다. 테스트끼리는 같은
+  # 계정 · 포트 3000 을 쓰므로 한 러너 안에서는 하나씩 돈다(playwright.config.ts workers: 1). 실패를 건너뛰거나 다시 돌리지 않는다.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false   # 한 곳이 실패해도 나머지를 끝까지 돌려 실패를 한꺼번에 본다
+      matrix:
+        shard: [1, 2, 3]
+    services:
+      postgres:
+        image: postgres:18.6-alpine
+        env:
+          POSTGRES_USER: ledger
+          POSTGRES_PASSWORD: ci-only-not-a-secret
+          POSTGRES_DB: ledger
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ledger -d ledger"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - name: .env — 계정 값은 이 작업에서만 쓰는 난수
+        run: |
+          seed="$(openssl rand -hex 12)Aa1!"
+          {
+            echo "DATABASE_URL=postgresql://ledger:ci-only-not-a-secret@127.0.0.1:5432/ledger"
+            echo "BETTER_AUTH_SECRET=$(openssl rand -hex 32)"
+            echo "BETTER_AUTH_URL=http://localhost:3000"
+            echo "SEED_ADMIN_PASSWORD=$seed"
+            echo "E2E_PASSWORD=$seed"
+            echo "E2E_NEW_PASSWORD=$(openssl rand -hex 12)Bb2!"
+            echo "FEEDBACK_REPO=example-owner/example-repo"
+          } > .env
+      # prisma generate 도 DATABASE_URL 을 읽는다 — .env 를 만든 뒤에 둔다
+      - run: npx prisma generate
+      - run: npx playwright install --with-deps chromium
+      - name: 빈 DB · 시드
+        run: npx prisma migrate deploy && npm run db:seed
+      - run: npm run build
+      - name: 앱
+        run: |
+          npm run start > next-start.log 2>&1 &
+          for _ in $(seq 1 60); do
+            curl -sf -o /dev/null http://localhost:3000/api/health && exit 0
+            sleep 1
+          done
+          echo "앱이 뜨지 않았습니다"; exit 1
+      - name: 화면 테스트
+        run: npx playwright test --shard=${{ matrix.shard }}/3
+      - name: 앱 기록(실패했을 때)
+        if: failure()
+        run: tail -80 next-start.log || true
+
+  # 공개 버전(05-operations "버전 내기와 업데이트 확인", 13-315 · 리뷰 R-267) — package.json 버전의 태그가 없을 때만 이미지를
+  # 공개 저장소에 올리고 저장소 릴리스를 만든다. 운영자가 저장소 변수 PUBLISH_RELEASE=true 로 켠다. 쓰기 권한은 이 작업에만 준다.
+  publish:
+    needs: [test, e2e]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.PUBLISH_RELEASE == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write   # 태그 · 릴리스
+      packages: write   # ghcr.io 이미지
+    concurrency:
+      group: publish-release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+      - name: 공개 버전 — 이미지 · 릴리스
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/publish-release.sh
 
   # 이 푸시가 바꾼 파일이 전부 문서(docs/** 와 *.md)인지 본다. 판정은 스크립트 한 곳에 있다.
   gate:
-    needs: test
+    needs: [test, e2e]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.AWS_ROLE_ARN != ''
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       deploy: ${{ steps.decide.outputs.deploy }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0   # 푸시 전 머리가 있어야 푸시 전체를 비교한다. 없으면 스크립트가 "판정할 수 없다 → 배포" 로 간다
       - id: decide
@@ -88,11 +188,11 @@ jobs:
         run: bash .github/scripts/release-gate.sh "$BEFORE" "$AFTER"
 
   release:
-    needs: [test, gate]
+    needs: [test, e2e, gate]
     # gate 가 "문서만" 이라고 분명히 말했을 때만 건너뛴다. gate 가 실패했거나 답을 내지 못했으면 배포한다 —
-    # 그래서 success() 에 기대지 않고(!cancelled()) test 의 성공만 따로 확인한다.
+    # 그래서 success() 에 기대지 않고(!cancelled()) test · e2e 의 성공만 따로 확인한다.
     if: >-
-      !cancelled() && needs.test.result == 'success'
+      !cancelled() && needs.test.result == 'success' && needs.e2e.result == 'success'
       && github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.AWS_ROLE_ARN != ''
       && needs.gate.outputs.deploy != 'false'
     runs-on: ubuntu-latest
@@ -108,8 +208,8 @@ jobs:
       ECR_REPOSITORY: ${{ vars.ECR_REPOSITORY }}
       EC2_INSTANCE_ID: ${{ vars.EC2_INSTANCE_ID }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: aws-actions/configure-aws-credentials@v4
+      - uses: actions/checkout@v7
+      - uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
@@ -125,7 +225,12 @@ jobs:
           echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
           echo "REGISTRY=$REGISTRY" >> "$GITHUB_ENV"
       - name: 배포(SSM) — 덤프·마이그레이션·두 벌 번갈아 띄우기·헬스체크·복귀는 deploy.sh 가 한다
+        env:
+          # 배포 기록의 PR 번호(05-operations "배포 기록과 성공 알림", 13-304 · 리뷰 R-258). 커밋 제목은 사람이 쓴 글이라
+          # 셸 명령에 끼우지 않고 환경변수로 받아 "Merge pull request #n" 의 숫자만 꺼낸다. 병합 커밋이 아니면 비운다
+          HEAD_SUBJECT: ${{ github.event.head_commit.message }}
         run: |
+          PR=$(printf '%s\n' "$HEAD_SUBJECT" | head -1 | sed -n 's/^Merge pull request #\([1-9][0-9]*\) .*/\1/p')
           # 배포 파일(Compose·nginx·스크립트)은 이미지와 같은 판으로 꺼낸다. .env·certs·run 은 서버에만 있다.
           cat > cmd.json <<JSON
           {"commands":[
@@ -134,7 +239,7 @@ jobs:
             "aws ecr get-login-password --region $AWS_REGION | docker login --username AWS --password-stdin $REGISTRY",
             "docker pull $IMAGE",
             "docker run --rm --entrypoint tar $IMAGE -C /app/deploy -cf - . | tar -xf - -C /srv/ledger",
-            "bash /srv/ledger/deploy.sh $IMAGE"
+            "bash /srv/ledger/deploy.sh $IMAGE $PR"
           ]}
           JSON
           id=$(aws ssm send-command --instance-ids "$EC2_INSTANCE_ID" --document-name AWS-RunShellScript \

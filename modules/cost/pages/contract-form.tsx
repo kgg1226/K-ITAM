@@ -1,8 +1,8 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import type { ContractCycle, ContractRowDto, PreviousChoiceDto, RenewDraftDto } from '../dto'
+import type { CloudAccountOptionsDto, ContractCycle, ContractRowDto, FxPreviewDto, PreviousChoiceDto, RenewDraftDto } from '../dto'
 import { ko } from '../locales/ko'
 import { autoContractMonths, contractTermKey, maxContractMonths } from '../rules'
 import {
@@ -13,7 +13,8 @@ import { DateInput } from '@/core/ui/date-input'
 import { isSendEnter } from '@/core/ui/enter-key'
 import { DAY_RE } from '@/core/domain/day'
 import { contractHref } from '@/core/ui/links'
-import { amount as amountText } from '@/core/domain/money-view'
+import { amount as amountText, rate as rateText } from '@/core/domain/money-view'
+import { daysBetween } from '@/core/domain/day'
 
 type SoftwareOpt = { id: string; name: string; plans: { id: string; name: string }[] }
 type AssetHit = { id: string; assetNo: string; name: string }
@@ -26,7 +27,7 @@ type TermKind = ContractTermKind | 'DIRECT'
 const TERM_KINDS: TermKind[] = ['MONTH', 'YEAR', 'OTHER', 'DIRECT']
 
 export function ContractForm({
-  locale, software, contract, initial, lastTerms = {}, renew, previousChoices,
+  locale, software, contract, initial, lastTerms = {}, renew, previousChoices, cloud = null,
 }: {
   locale: string
   software: SoftwareOpt[]
@@ -46,6 +47,8 @@ export function ContractForm({
   renew?: RenewDraftDto
   /** 수정 화면 "이전 계약" 고르기 칸의 선택지 — 같은 대상의 계약(R-72). 없으면 칸을 그리지 않는다 */
   previousChoices?: PreviousChoiceDto[]
+  /** "연동 계정" 칸의 값(13-344 · 리뷰 R-288) — AWS 읽기 연결이 꺼져 있으면 null 이고 칸을 그리지 않는다 */
+  cloud?: CloudAccountOptionsDto | null
 }) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
@@ -73,6 +76,8 @@ export function ContractForm({
     fxSource: contract?.fxSource ?? '',
     // 이전 계약(R-72) — 고칠 때만 고른다. 빈 값은 사슬에서 뺀다
     previousId: contract?.previousId ?? '',
+    // 연동 계정 — 저장된 값, 없으면 미리 선택(거래처 AWS 월간 계약 하나 · 연결 안 된 계정 하나일 때 그 계약에만)
+    cloudAccountId: contract?.cloudAccountId ?? (contract && cloud?.suggest?.contractId === contract.id ? cloud.suggest.accountId : ''),
   })
 
   /** 대상의 지난 계약 기간 — 없으면 연간(03-flows 12 "계약 기간과 종료일") */
@@ -120,6 +125,25 @@ export function ContractForm({
   const [hits, setHits] = useState<AssetHit[]>([])
 
   const foreign = f.currency !== 'KRW'
+
+  // 환율 태그 "기준일 · 값"(리뷰 R-305) — 저장 때 쓸 고시를 미리 읽는다. 기준일은 갱신일, 없으면 시작일(03-flows 13)
+  const fxBase = f.renewDate && DAY_RE.test(f.renewDate) ? f.renewDate : f.startDate
+  const fxWanted = foreign && f.fxAuto && /^[A-Z]{3}$/.test(f.currency) && DAY_RE.test(fxBase)
+  const [fx, setFx] = useState<FxPreviewDto | null>(null)
+  useEffect(() => {
+    if (!fxWanted) return
+    let live = true
+    const t = setTimeout(async () => {
+      const res = await fetch(`/api/cost/fx?currency=${encodeURIComponent(f.currency)}&on=${fxBase}`).catch(() => null)
+      const next: FxPreviewDto | null = res?.ok ? await res.json() : null
+      if (live) setFx(next)
+    }, 250)
+    return () => {
+      live = false
+      clearTimeout(t)
+    }
+  }, [fxWanted, f.currency, fxBase])
+  const fxShown = fxWanted && fx?.baseDay === fxBase ? fx : null
 
   // 계약 개월 수(03-decisions 13-1) — 날짜로 센 자동값과 고칠 수 있는 상한. 날짜가 덜 찼으면 둘 다 없다
   const datesReady = DAY_RE.test(f.startDate) && DAY_RE.test(f.endDate) && f.endDate >= f.startDate
@@ -243,6 +267,8 @@ export function ContractForm({
       // 갱신 사슬(R-72) — 갱신 등록은 앞 계약을, 수정은 "이전 계약" 칸을 바꿨을 때만 보낸다
       ...(renew ? { previousId: renew.previous.id } : {}),
       ...(contract && (f.previousId || null) !== contract.previousId ? { previousId: f.previousId || null } : {}),
+      // 연동 계정 — 칸이 보일 때(월간)만 값을, 월간이 아니게 바꾸면 연결을 푼다
+      ...(cloud ? { cloudAccountId: f.cycle === 'MONTHLY' ? f.cloudAccountId || null : null } : {}),
     }
 
     const res = await fetch(
@@ -265,6 +291,7 @@ export function ContractForm({
 
   return (
     <form className="contract-form" onSubmit={submit}>
+      {renew && <RenewBars renew={renew} startDate={f.startDate} endDate={f.endDate} months={Number(f.months) || 0} renewDate={f.renewDate} />}
       <div className="contract-form__grid">
         <div className="contract-form__wide">
           <label htmlFor="name">{ko.colContract}</label>
@@ -293,6 +320,26 @@ export function ContractForm({
             ))}
           </select>
         </div>
+        {cloud && f.cycle === 'MONTHLY' && (
+          <div>
+            <label htmlFor="cloudAccount">{ko.cloudAccountLabel}</label>
+            <select
+              id="cloudAccount" className="tnum" value={f.cloudAccountId}
+              onChange={(e) => setF({ ...f, cloudAccountId: e.target.value })}
+            >
+              <option value="">{ko.cloudAccountNone}</option>
+              {cloud.options.map((o) => {
+                const other = o.takenId !== null && o.takenId !== contract?.id
+                return (
+                  <option key={o.accountId} value={o.accountId} disabled={other}
+                    title={other ? `${o.accountId} · ${ko.cloudAccountTakenTitle(o.takenBy ?? '')}` : o.accountId}>
+                    {ko.cloudAccountOption(o.alias, o.accountId.slice(-4))}
+                  </option>
+                )
+              })}
+            </select>
+          </div>
+        )}
         <div>
           <label htmlFor="amount">{ko.colAmount}</label>
           <input
@@ -318,7 +365,7 @@ export function ContractForm({
           기간(03-flows 12, 13-56 · 13-67) — 서로 배타인 넷은 늘 보이는 라디오 묶음(단추 모양, 화살표로 옮김). 기타만 고르기 칸을 연다.
           기간을 고르면 종료일 · 계약 개월 수를 채우고 한 번 읽는다(role=status)
         */}
-        <fieldset className="contract-form__wide contract-form__term" aria-describedby="term-help">
+        <fieldset className="contract-form__wide contract-form__term" title={ko.termTitle}>
           <legend>{ko.fieldTerm}</legend>
           <div className="contract-form__term-row">
             <div className="seg">
@@ -339,7 +386,6 @@ export function ContractForm({
               </select>
             )}
           </div>
-          <small id="term-help">{ko.termHelp}</small>
           <p className="sr-only" role="status">{termNote}</p>
         </fieldset>
         <div>
@@ -386,7 +432,7 @@ export function ContractForm({
           <div className="contract-form__wide">
             <label htmlFor="previousId">{ko.fieldPrevious}</label>
             <select
-              id="previousId" value={f.previousId} aria-describedby="previous-help"
+              id="previousId" value={f.previousId} title={ko.previousHelp}
               onChange={(e) => setF({ ...f, previousId: e.target.value })}
             >
               <option value="">{ko.previousNone}</option>
@@ -394,7 +440,6 @@ export function ContractForm({
                 <option key={p.id} value={p.id}>{`${p.name} · ${showDate(p.startDate)} ~ ${showDate(p.endDate)}`}</option>
               ))}
             </select>
-            <small id="previous-help">{ko.previousHelp}</small>
           </div>
         )}
       </div>
@@ -402,16 +447,23 @@ export function ContractForm({
       {foreign && (
         <fieldset className="contract-form__fx">
           <legend>{ko.fxLegend}</legend>
-          <label className="inline-check">
-            <input
-              type="checkbox" checked={f.fxAuto}
-              onChange={(e) => setF({ ...f, fxAuto: e.target.checked })}
-            />
-            {ko.fxAutoLabel}
-          </label>
-          {f.fxAuto ? (
-            <p className="form-help">{ko.fxAutoHelp}</p>
-          ) : (
+          <div className="contract-form__fx-row">
+            <label className="inline-check" title={ko.fxAutoTitle}>
+              <input
+                type="checkbox" checked={f.fxAuto}
+                onChange={(e) => setF({ ...f, fxAuto: e.target.checked })}
+              />
+              {ko.fxAutoLabel}
+            </label>
+            {/* 기준일 · 값 태그 — 7일 넘은 고시 · 고시 없음은 그때만 붉은 오류 한 줄(저장 때와 같은 문장) */}
+            {f.fxAuto && fxShown && !fxShown.blocked && fxShown.rate && fxShown.on && (
+              <span className="tag tag--quiet tnum" title={ko.fxTagTitle(showDate(fxShown.on))}>
+                {ko.fxTag(showDate(fxShown.baseDay), rateText(fxShown.rate))}
+              </span>
+            )}
+          </div>
+          {f.fxAuto && fxShown?.blocked && <p className="field-error">{fxShown.blocked}</p>}
+          {f.fxAuto ? null : (
             <div className="contract-form__grid">
               <div>
                 <label htmlFor="fxRate">{ko.colFx}</label>
@@ -527,5 +579,55 @@ export function ContractForm({
         </button>
       </div>
     </form>
+  )
+}
+
+/**
+ * 갱신 두 막대(리뷰 R-305, screens 계약 13-374 ③ · 기준 그림 infographic-1226/contract.png) — 앞 계약 · 이 계약 기간을 날 수 비율로 나란히,
+ * 이 계약 막대에 갱신일 주황 핀(`title`). 머리 설명 문단 대신이고, 채운 칸 목록은 "앞 계약에서 채운 칸 7" 태그 `title`.
+ * 이 계약 쪽은 폼 값을 그대로 따라간다(날짜를 고치면 막대도 바뀐다).
+ */
+function RenewBars({ renew, startDate, endDate, months, renewDate }: {
+  renew: RenewDraftDto; startDate: string; endDate: string; months: number; renewDate: string
+}) {
+  const prev = renew.previous
+  const prevMonths = autoContractMonths(prev.startDate, prev.endDate)
+  const ready = DAY_RE.test(startDate) && DAY_RE.test(endDate) && endDate >= startDate
+  const days = (a: string, b: string) => Math.max(daysBetween(a, b) + 1, 1)
+  const prevDays = days(prev.startDate, prev.endDate)
+  const curDays = ready ? days(startDate, endDate) : prevDays
+  const pin = ready && DAY_RE.test(renewDate) && renewDate >= startDate && renewDate <= endDate
+    ? (daysBetween(startDate, renewDate) / Math.max(curDays - 1, 1)) * 100
+    : null
+  const fields = ko.renewFilledFields.join(' · ')
+  const label = ko.renewBarsLabel(
+    `${showDate(prev.startDate)} ~ ${showDate(prev.endDate)}`, prevMonths,
+    ready ? `${showDate(startDate)} ~ ${showDate(endDate)}` : '—', months,
+    pin !== null ? showDate(renewDate) : null,
+  )
+  return (
+    <div className="renew-bars">
+      <p className="renew-bars__head">
+        <span>{ko.renewBarsHead}</span>
+        <span className="tag tag--quiet" title={ko.renewFilledTitle(fields)}>{ko.renewFilled(ko.renewFilledFields.length)}</span>
+      </p>
+      <div className="renew-bars__track" role="img" aria-label={label}>
+        <div className="renew-bars__part" style={{ flexGrow: prevDays }}>
+          <span className="renew-bars__name">{ko.renewBarPrev(prevMonths)}</span>
+          <span className="renew-bars__bar renew-bars__bar--prev" />
+          <span className="renew-bars__day tnum">{showDate(prev.startDate)}</span>
+        </div>
+        <div className="renew-bars__part" style={{ flexGrow: curDays }}>
+          <span className="renew-bars__name renew-bars__name--cur">{ko.renewBarThis(months)}</span>
+          <span className="renew-bars__bar renew-bars__bar--cur">
+            {pin !== null && <span className="renew-bars__pin" style={{ left: `${pin}%` }} title={ko.renewPinTitle(showDate(renewDate))} />}
+          </span>
+          <span className="renew-bars__days tnum">
+            <span>{ready ? showDate(startDate) : '—'}</span>
+            <span>{ready ? showDate(endDate) : ''}</span>
+          </span>
+        </div>
+      </div>
+    </div>
   )
 }

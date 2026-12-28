@@ -12,11 +12,11 @@ import { softwareNamed, watchErrors, uniqueTag } from './helpers'
  * - 갱신한 앞 계약은 갱신 창에서 빠진다(03-decisions 13-169 ②, 리뷰 R-73) — 곧 만료에는 뒤 계약 줄만, 앞 계약의 목록 줄 · 상세에 "갱신" 이 없다.
  *   앞 계약 상세에는 "갱신 n일 지남" 도 없다(13-170, 리뷰 R-74) — 뒤 계약 상세에는 있다.
  *
- * 곧 만료는 가까운 순 다섯 줄이라 지난 것이 위다. 다른 시험이 남긴 지난 항목(1990 년 무상 수리)보다 앞서도록 1975 년에 끝난 계약을
- * 쓴다. 이 시험이 만든 계약은 끝에 지운다(결제가 없어 지워진다) — 다음 실행의 다섯 줄을 차지하지 않게.
+ * 곧 만료는 가까운 순 다섯 줄이라 지난 것이 위다. 다른 테스트가 남긴 지난 항목(1990 년 무상 수리)보다 앞서도록 1975 년에 끝난 계약을
+ * 쓴다. 이 테스트가 만든 계약은 끝에 지운다(결제가 없어 지워진다) — 다음 실행의 다섯 줄을 차지하지 않게.
  *
- * 조회만 하는 계정은 이 시험이 만든다 — 임시 비밀번호는 api 응답에서 받아 메모리에만 두고 찍지 않는다(r65-server.spec 과 같은 길).
- * 출처 IP 는 문서용 예약 대역(RFC 5737) 203.0.113.100 ~ 149 — 다른 시험의 대역과 겹치지 않는다. 메일은 example.com,
+ * 조회만 하는 계정은 이 테스트가 만든다 — 임시 비밀번호는 api 응답에서 받아 메모리에만 두고 찍지 않는다(r65-server.spec 과 같은 길).
+ * 출처 IP 는 문서용 예약 대역(RFC 5737) 203.0.113.100 ~ 149 — 다른 테스트의 대역과 겹치지 않는다. 메일은 example.com,
  * 이름은 지어낸 것이다(03-decisions 13-150).
  */
 const BASE = 'http://localhost:3000'
@@ -43,7 +43,7 @@ async function costViewer(browser: Browser, page: Page, tag: string) {
   })
 
   const ip = `203.0.113.${100 + randomInt(50)}`
-  // 비밀번호 변경도 IP 마다 센다(10초 3회) — 헤더 없는 문맥은 다른 시험과 한 버킷을 나눠 429 를 받는다(R-81)
+  // 비밀번호 변경도 IP 마다 센다(10초 3회) — 헤더 없는 문맥은 다른 테스트와 한 버킷을 나눠 429 를 받는다(R-81)
   const ctx = await browser.newContext({ baseURL: BASE, storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { 'x-real-ip': ip, origin: BASE } })
   const user = await ctx.newPage()
   const signIn = await ctx.request.post('/api/auth/sign-in/email', {

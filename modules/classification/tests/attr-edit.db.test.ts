@@ -27,7 +27,7 @@ async function tree() {
   const dev = await cls('개발용', 'DEV', nb.id)
   const dsn = await cls('디자인용', 'DSN', nb.id)
   const mon = await cls('모니터', 'MON')
-  const usage = await createAttrDef(admin, { classId: nb.id, key: 'usage', label: '사용 용도', type: 'select', required: false, options: ['개발', '디자인', '시험'] })
+  const usage = await createAttrDef(admin, { classId: nb.id, key: 'usage', label: '사용 용도', type: 'select', required: false, options: ['개발', '디자인', '테스트'] })
   const monUsage = await createAttrDef(admin, { classId: mon.id, key: 'usage', label: '용도', type: 'text', required: false, options: null })
   return { nb, dev, dsn, mon, usage, monUsage }
 }
@@ -48,7 +48,7 @@ describe('수정 칸 — 정의된 곳 · 적용 범위 · 잠금 건수', () =>
     expect(p.others).toEqual(['모니터'])
     expect(p.valued).toEqual({ total: 3, disposed: 1 })
     expect(p.optionUse).toEqual([
-      { value: '개발', total: 2, disposed: 1 }, { value: '디자인', total: 1, disposed: 0 }, { value: '시험', total: 0, disposed: 0 },
+      { value: '개발', total: 2, disposed: 1 }, { value: '디자인', total: 1, disposed: 0 }, { value: '테스트', total: 0, disposed: 0 },
     ])
     expect(p.emptyCount).toBe(1)
     expect(p.requiredBlock).toBe('[디자인용 0002]에 값이 비어 있어 필수로 지정할 수 없습니다.')
@@ -95,7 +95,7 @@ describe('고치기 — 막는 것과 이력', () => {
     const t = await tree()
     const gone = await asset('DEV-2026-0001', t.dev.id, { usage: '개발' }, true)
     await expect(update(t.usage.id, { type: 'text' })).rejects.toThrow(
-      new Invalid('값이 있는 자산이 1대(폐기 1대 포함) 있어 타입을 바꿀 수 없습니다.'),
+      new Invalid('값이 있는 자산이 1대(폐기 1대 포함) 있어 타입을 변경할 수 없습니다.'),
     )
 
     await prisma.asset.update({ where: { id: gone.id }, data: { attrs: {} } })
@@ -119,13 +119,13 @@ describe('고치기 — 막는 것과 이력', () => {
     await asset('DEV-2026-0001', t.dev.id, { usage: '개발' }, true)
     await asset('DSN-2026-0001', t.dsn.id, { usage: '디자인' })
     // 다른 갈래(모니터)의 같은 키 값은 세지 않는다
-    await asset('MON-2026-0001', t.mon.id, { usage: '시험' })
+    await asset('MON-2026-0001', t.mon.id, { usage: '테스트' })
 
-    await expect(update(t.usage.id, { options: ['디자인', '시험'] })).rejects.toThrow(
+    await expect(update(t.usage.id, { options: ['디자인', '테스트'] })).rejects.toThrow(
       new Invalid('선택지 "개발" 를 쓰는 자산이 1대(폐기 1대 포함) 있어 뺄 수 없습니다.'),
     )
     // 이름 바꾸기는 빼고 더하는 것이다
-    await expect(update(t.usage.id, { options: ['개발팀', '디자인', '시험'] })).rejects.toThrow(Invalid)
+    await expect(update(t.usage.id, { options: ['개발팀', '디자인', '테스트'] })).rejects.toThrow(Invalid)
 
     await update(t.usage.id, { options: ['디자인', '개발', '운영'] })
     expect((await defRow(t.usage.id)).options).toEqual(['디자인', '개발', '운영'])

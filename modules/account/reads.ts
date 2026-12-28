@@ -4,12 +4,12 @@ import type { Ctx } from '@/core/domain/auth/ctx'
 
 // 공개 함수가 돌려주는 타입도 여기서 내보낸다. 상대 모듈은 dto.ts 를 직접 보지 않는다.
 export type {
-  AccountDto, AccountExportRowDto, AccountPickDto, AccountStatus, AssignChoicesDto, JobRolePickDto, LeaveAccountsDto, ManagerCandidateDto, MyRequestDto, PendingRequestDto, PlanDto,
+  AccountDto, AccountExportRowDto, AccountPickDto, AccountStatus, AssignChoicesDto, JobRolePickDto, LeaveAccountsDto, MyRequestDto, PendingRequestDto, PlanDto,
   ReclaimRowDto, RecentSeatChangeDto, RequestBoxDto, SeatFactsDto, SeatHolderDto, SoftwareAccountPageDto, SoftwareDto, SoftwareManagerDto, SoftwareType,
 } from './dto'
 
 import {
-  countAccountsForExport, countReclaimPending, countSoftwareForExport, getAssignChoices, getLeaveAccounts, getRequestBox, getSoftware, listAccounts, listAccountsForExport, listManagedShared, listManagedSoftware, listManagerCandidates,
+  countAccountsForExport, countReclaimPending, countSoftwareForExport, getAssignChoices, getLeaveAccounts, getRequestBox, getSoftware, listAccounts, listAccountsForExport, listManagedShared, listManagedSoftware,
   listPlanBriefs, listPlanCostBasis, listReclaimPending, listRecentSeatChanges, listSeatFacts, listSeatHolders, listSoftware, listSoftwareAccountPage, listSoftwareNames, listSoftwareRaises,
 } from './service'
 import { canSeeField } from '@/core/domain/auth/policy'
@@ -38,6 +38,8 @@ export { listAccounts }
 /** 소프트웨어 상세의 계정 목록 한 쪽 — 플랜 칩 · 검색 · 20명씩(03-decisions 13-64, 리뷰 R-37). 칩 값과 한 쪽 건수도 함께 연다 */
 export { listSoftwareAccountPage }
 export { CHIP_ALL, CHIP_NO_PLAN, CHIP_SHARED, SOFTWARE_ACCOUNT_PAGE_SIZE } from './rules'
+export { REVIEW_FILTERS, reviewFilterOf, type ReviewFilter } from './rules'
+export { softwareSeatSkuOf } from './rules'
 
 /** 좌석 사용자 이름 — `software.holder` 를 공개했을 때 소프트웨어 상세가 쓴다. 이 모듈이 걸러서 낸다(05-questions U4-4). */
 export { listSeatHolders }
@@ -74,9 +76,6 @@ export { listPlanBriefs }
  * 처리하는 사람이 아니면 상자 칸이 비어서 온다.
  */
 export { getRequestBox }
-
-/** 관리 책임자로 고를 수 있는 사람 — 최고 관리자의 "관리 책임자 · 변경" 이 쓴다(05-questions U5-1 (다)). */
-export { listManagerCandidates }
 
 /** 사람들이 관리 책임자로 맡은 소프트웨어 — `slot.ts` 의 `managedBy` 가 core 에 넘긴다(04-architecture). */
 export { listManagedSoftware }
@@ -117,3 +116,14 @@ export { listAccountsForExport, countAccountsForExport }
 
 /** 즉시 내보내기의 "소프트웨어 n건"(evidence, 03-decisions 13-109) */
 export { countSoftwareForExport }
+
+// 플랜 수정 "연동 라이선스" 선택 칸의 값(03-flows 41 · 13-349 ④ · 리뷰 R-293) — 소프트웨어 상세(cost)가 플랜 수정 칸을 열 때 읽는다.
+// 기능이 꺼졌거나 연결 정보가 없으면 null(칸 없음)
+export { findSoftwareSeatAuto, listSeatSkuChoices } from './service'
+export type { SeatSkuChoiceDto, SoftwareSeatAutoDto } from './dto'
+// 외부 연동 카드의 업무 도구 줄 — 최고 관리자 · 기능이 켜졌을 때만 줄이 있다(아니면 빈 목록)
+export { listSeatConnections } from './service'
+
+/** 소프트웨어 목록 위 "원장에 없는 앱" 구획(03-flows 47 · 리뷰 R-301) — 기능이 꺼졌거나 판정 안 한 줄 · 대상 아님 줄이 모두 없으면 null */
+export { listUnlistedApps } from './service'
+export type { UnlistedAppsDto } from './dto'

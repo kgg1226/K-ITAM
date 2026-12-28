@@ -94,10 +94,8 @@ export default async function OrgTreePage(props: {
               <OrgDetail key={picked.node.id} row={picked} rows={rows} base={base}
                 canManage={canManage} canDelete={canDeleteOrg(ctx)}
                 headHref={picked.node.headId ? personHref(locale, picked.node.headId) : null}
-                // 조직장 후보 — 바로 속한 재직자(03-flows 6). 휴직한 지금 조직장도 남겨 둔다(그대로 저장할 수 있게)
-                headOptions={members
-                  .filter((m) => m.status === 'ACTIVE' || m.isHead)
-                  .map((m) => ({ id: m.id, name: m.name }))}
+                // 지금 조직장 — 조직장 칸의 처음 값. 후보는 칸이 검색으로 받는다(13-367 ③)
+                head={members.filter((m) => m.isHead).map((m) => ({ id: m.id, name: m.name, orgName: null, status: m.status }))[0] ?? null}
                 assetCount={assetCount}
                 // 하위 조직까지 거른 자산 목록(03-decisions 13-44) — 숫자와 건수가 같다
                 assetsHref={assetListHref(locale, { orgId: picked.node.id })}
@@ -115,8 +113,8 @@ export default async function OrgTreePage(props: {
               />
             </>
           ) : (
-            // 수정 권한이 없으면 고친다는 말 없이 보기만 안내한다(R-135, 13-230 과 같은 원칙) — 판정은 위의 서버 값 `canManage`
-            <p className="split-pane__empty">{canManage ? ko.orgPickHint : ko.orgPickHintView}</p>
+            // 조직을 고르기 전 오른쪽은 비운다 — 조작 안내는 화면 글이 아니다(13-247, R-213)
+            null
           )}
         </section>
       </div>

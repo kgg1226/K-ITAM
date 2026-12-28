@@ -1,14 +1,16 @@
 'use client'
 
-import { useState, type ReactNode } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import type { DuplicateAssetDto } from '@/core/domain/errors'
 import type { AttrDefDto } from '@/modules/classification/reads'
-import type { AssetDetailDto, ManagerCandidateDto } from '../dto'
+import type { AssetDetailDto } from '../dto'
 import { ko } from '../locales/ko'
-import { managerText } from '@/core/locales/ko'
-import { personOptionLabel } from '@/core/domain/person-sub'
+import { domainCheckText, managerText } from '@/core/locales/ko'
+import { DOMAIN_EXPIRES_KEY, DOMAIN_KEYS, autoKeysOf } from '@/core/domain/domain-check'
+import { showDate } from '@/core/ui/date'
+import { PersonPick } from '@/core/ui/person-pick'
 import { DateInput } from '@/core/ui/date-input'
 import { AcquiredOnBridge } from '@/core/ui/asset-new-bridge'
 import { eolPrefill } from '../rules'
@@ -18,19 +20,30 @@ import { assetHref, assetListHref } from '@/core/ui/links'
 type ClassOpt = { id: string; name: string; code: string; lifeYears?: number | null }
 
 /** 등록과 수정이 같은 폼을 쓴다. 입력칸 구성이 분류에 달려 있어 한 곳에 둔다. */
+/** 설치 위치 속성 열쇠(03-flows 23 · 26, 리뷰 R-268) — service `INSTALL_LOCATION_KEY` 와 같다 */
+const INSTALL_LOCATION_ATTR = 'install_location'
+
+/** 보호설비 마지막 점검일 열쇠(03-flows 23 · 26, 리뷰 R-269) — 정기 점검 완료가 채우는 자동값 */
+const LAST_INSPECTED_KEY = 'last_inspected'
+
 export function AssetForm({
-  locale, classes, asset, defs, managerCandidates = null, children,
+  locale, classes, asset, defs, managerSource = null, hiddenAttrKeys = [], locations = [], children,
 }: {
   locale: string
+  /** 설치 위치 목록의 이름(03-flows 26 · 리뷰 R-268) — 하나라도 있으면 속성 `install_location` 칸이 자유 글 대신 선택 칸 */
+  locations?: readonly string[]
   classes: ClassOpt[]
   /** 수정일 때만 들어온다. */
   asset?: AssetDetailDto
   defs: AttrDefDto[]
+  /** 화면에서 내린 속성 — PC 관리 프로그램을 연동하면 `disk_enc`(13-278). 값은 그대로 들고 간다(attrs 를 통째로 보낸다) */
+  hiddenAttrKeys?: readonly string[]
   /**
    * 관리 책임자로 고를 수 있는 사람 — **최고 관리자에게만** 온다(03-flows 21 "자산 등록 · 수정 칸에서 지정할 때", 리뷰 R-53). 없으면
    * 고르기 칸을 그리지 않는다. 서버도 최고 관리자가 아니면 그 값을 거절한다 — 칸을 숨긴 것만으로 막지 않는다.
    */
-  managerCandidates?: ManagerCandidateDto[] | null
+  /** 관리 책임자 후보 주소(검색형 사람 선택, 13-362 · 리뷰 R-280) — 지정할 수 있을 때만. 없으면 칸이 없다 */
+  managerSource?: string | null
   /**
    * 등록 칸 안의 위 층 조각(core 의 자리 `asset.new` — cost 의 "취득일", 03-decisions 13-198 · 리뷰 R-112). 이 화면은 조각을 모르고,
    * 조각이 폼에 실은 `extra.<모듈 id>` 값만 함께 보낸다. 적은 취득일은 `AcquiredOnBridge` 로 받아 내용연수 만료를 미리 채운다
@@ -44,7 +57,13 @@ export function AssetForm({
   const [dup, setDup] = useState<DuplicateAssetDto | null>(null)
   const [classId, setClassId] = useState(asset?.classId ?? '')
   const [attrDefs, setAttrDefs] = useState<AttrDefDto[]>(defs)
+  const shownDefs = attrDefs.filter((d) => !hiddenAttrKeys.includes(d.key))
   const [attrs, setAttrs] = useState<Record<string, unknown>>(asset?.attrs ?? {})
+  // 도메인 · 인증서 자동 확인(03-flows 33 · R-237) — 분류에 두 날짜 속성이 있을 때만. 켜면 자동 칸은 글자, 끄면 마지막 값을 채운 입력 칸
+  const [domainAuto, setDomainAuto] = useState(asset?.domainCheck?.auto ?? true)
+  const domainKeys = shownDefs.filter((d) => (DOMAIN_KEYS as readonly string[]).includes(d.key)).map((d) => d.key)
+  const domainRdap = asset?.classId === (classId || null) ? asset?.domainCheck?.rdap ?? null : null
+  const autoKeys = autoKeysOf({ keys: domainKeys, auto: domainAuto, rdap: domainRdap })
   // 수정에서만 — 자산번호를 직접 고치거나, 분류를 바꿨을 때 새 번호를 받는다(03-flows "자산번호를 바꿀 때").
   const [assetNo, setAssetNo] = useState(asset?.assetNo ?? '')
   const [reissue, setReissue] = useState(false)
@@ -55,8 +74,8 @@ export function AssetForm({
   const [noReplace, setNoReplace] = useState(asset?.noReplace ?? false)
   const [managerId, setManagerId] = useState('')
   const [managerReason, setManagerReason] = useState('')
-  // 지금 맡은 사람 · 대기 중인 사람은 고르기에서 뺀다 — 골라도 바뀌는 것이 없다
-  const managerChoices = (managerCandidates ?? []).filter((c) => c.id !== asset?.manager?.id && c.id !== asset?.managerPending?.id)
+  // 지금 맡은 사람 · 대기 중인 사람은 후보에서 뺀다 — 골라도 바뀌는 것이 없다
+  const managerSkip = [asset?.manager?.id, asset?.managerPending?.id].filter((v): v is string => Boolean(v))
   const [f, setF] = useState({
     name: asset?.name ?? '',
     serial: asset?.serial ?? '',
@@ -123,6 +142,7 @@ export function AssetForm({
       eolUntil: f.eolUntil || null,
       ...(managerId ? { manager: { personId: managerId, ...(asset ? { reason: managerReason } : {}) } } : {}),
       ...(extra ? { extra } : {}),
+      ...(domainKeys.length > 0 ? { domainAuto } : {}),
       ...(asset
         ? {
             version: asset.version,
@@ -234,19 +254,18 @@ export function AssetForm({
             <p className="form-help" id="noReplace-help">{ko.noReplaceHelp}</p>
           </div>
         )}
-        {managerCandidates && (
+        {managerSource && (
           // 관리 책임자(03-decisions 13-98 · 리뷰 R-53) — 고른 사람이 이관을 확인해야 맡는다. 설명 글은 칸에 aria-describedby 로 잇는다.
           // 수정 칸의 지금 값은 고르기 칸 위 한 줄(screens 자산 등록 · 수정 관리 책임자 표, 리뷰 R-80 나) — 칸 아래는 도움말 한 줄
           <div className="asset-form__manager">
             <label htmlFor="manager">{managerText.label}</label>
             {asset && <p className="form-help asset-form__now" id="manager-now">{ko.formManagerNow(asset.manager?.name ?? null, asset.managerPending?.name ?? null)}</p>}
-            <select
-              id="manager" value={managerId} onChange={(e) => setManagerId(e.target.value)}
-              aria-describedby={asset ? 'manager-now manager-help' : 'manager-help'}
-            >
-              <option value="">{asset ? ko.formManagerKeep : ko.formManagerLater}</option>
-              {managerChoices.map((c) => <option key={c.id} value={c.id}>{personOptionLabel(c)}</option>)}
-            </select>
+            <PersonPick
+              id="manager" source={managerSource} value={null} skip={managerSkip} label={managerText.label}
+              emptyLabel={asset ? ko.formManagerKeep : ko.formManagerLater}
+              describedBy={asset ? 'manager-now manager-help' : 'manager-help'}
+              onChange={(p) => setManagerId(p?.id ?? '')}
+            />
             <p className="form-help" id="manager-help">{ko.formManagerHelp}</p>
             {asset && managerId && (
               <div className="asset-form__manager-reason">
@@ -261,20 +280,50 @@ export function AssetForm({
         )}
       </div>
 
-      {attrDefs.length > 0 && (
+      {shownDefs.length > 0 && (
         <>
           <h2 className="asset-form__sub">{ko.attrsTitle}</h2>
           <div className="asset-form__grid">
-            {attrDefs.map((d) => {
+            {shownDefs.map((d) => {
               const id = `attr-${d.key}`
               const v = attrs[d.key]
+              const auto = autoKeys.includes(d.key)
+              // RDAP 없는 도메인 — 도메인 만료일만 직접 입력(라벨 title)
+              const manualTitle = domainAuto && d.key === DOMAIN_EXPIRES_KEY && domainRdap === false ? domainCheckText.noRdap : undefined
               return (
-                <div key={d.key}>
-                  <label htmlFor={id}>
+                <Fragment key={d.key}>
+                {d.key === domainKeys[0] && (
+                  // 두 날짜 칸 바로 위 한 줄(설명 문장 없음 — 대상은 title)
+                  <div className="asset-form__auto-row">
+                    <label className="inline-check" title={domainCheckText.autoTitle}>
+                      <input id="domainAuto" type="checkbox" checked={domainAuto} onChange={(e) => setDomainAuto(e.target.checked)} />
+                      {domainCheckText.auto}
+                    </label>
+                  </div>
+                )}
+                <div>
+                  <label htmlFor={auto || d.key === LAST_INSPECTED_KEY ? undefined : id} title={manualTitle}>
                     {d.label}{d.required && ' *'}
-                    {d.inherited && <span className="tag">상위</span>}
+                    {d.inherited && <span className="tag">{ko.inheritedTag}</span>}
                   </label>
-                  {d.type === 'select' ? (
+                  {d.key === LAST_INSPECTED_KEY ? (
+                    // 보호설비 마지막 점검일 — 자동값(정기 점검 완료가 채운다). 입력 칸 없이 글자, 저장도 받지 않는다(service keepAutoAttrs)
+                    <p className="asset-form__auto-value" id={id} title={ko.inspect.sourceTitle}>
+                      {showDate(typeof v === 'string' ? v : null)}
+                    </p>
+                  ) : auto ? (
+                    // 켜짐 — 입력 칸 대신 글자. 저장도 이 칸의 값을 받지 않는다(service keepAutoAttrs)
+                    <p className="asset-form__auto-value" id={id}
+                      title={domainCheckText.sourceTitle(asset?.domainCheck?.checkedAt ? showDate(asset.domainCheck.checkedAt) : null)}>
+                      {showDate(typeof v === 'string' ? v : null, { empty: domainCheckText.notYetValue })}
+                    </p>
+                  ) : d.key === INSTALL_LOCATION_ATTR && locations.length > 0 ? (
+                    <select id={id} value={(v as string) ?? ''} required={d.required}
+                      onChange={(e) => setAttr(d.key, e.target.value)}>
+                      <option value="">—</option>
+                      {locations.map((o) => <option key={o} value={o}>{o}</option>)}
+                    </select>
+                  ) : d.type === 'select' ? (
                     <select id={id} value={(v as string) ?? ''} required={d.required}
                       onChange={(e) => setAttr(d.key, e.target.value)}>
                       <option value="">—</option>
@@ -300,6 +349,7 @@ export function AssetForm({
                     />
                   )}
                 </div>
+                </Fragment>
               )
             })}
           </div>

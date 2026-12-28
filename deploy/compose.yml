@@ -10,19 +10,76 @@
 
 name: ledger
 
+# 컨테이너 로그 크기 상한(05-operations "로그 보관", 리뷰 R-210). 서비스마다 `logging: *logging` 을 적는다 —
+# 적지 않으면 Docker 기본(json-file, 상한 없음)이라 nginx 접근 로그 등이 디스크를 채운다. 디스크가 차면 postgres 가 쓰기를 멈춘다.
+# 한 컨테이너당 최대 10MB × 5개 = 50MB. 컨테이너를 다시 만들면(배포 · 비밀 교체) 그 컨테이너의 로그는 사라진다.
+# tests/arch/deploy.test.ts 가 모든 서비스에 이 줄이 있는지 본다.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
 x-app: &app
   restart: unless-stopped
   depends_on:
     postgres:
       condition: service_healthy
   environment:
-    DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    # 앱 역할(13-268 · ops/db-roles.sh) — superuser 가 아니고, 기록 표 셋은 INSERT · SELECT 만. 마이그레이션은 deploy.sh 가 소유 역할로 돌린다
+    DATABASE_URL: postgresql://${DB_APP_USER}:${DB_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}
     BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
     BETTER_AUTH_URL: https://${LEDGER_HOST}
     KOREAEXIM_API_KEY: ${KOREAEXIM_API_KEY:-}
+    # 저장 비밀 암호화 키(R-288). 배포가 처음 만든다. _PREVIOUS 는 rotate-secret.sh data-key 가 교체 중에만 채운다
+    DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:-}
+    DATA_ENCRYPTION_KEY_PREVIOUS: ${DATA_ENCRYPTION_KEY_PREVIOUS:-}
+    # 소비자물가 수집(13-189). 비면 수집을 건너뛰고 "내년 예상 인상률" 은 직접 입력(R-246 전에는 넘기지 않아 늘 건너뜀)
+    ECOS_API_KEY: ${ECOS_API_KEY:-}
+    # 제보 저장소(13-129) — owner/name, `off` 면 의견함의 Git 작업 · 비공개 신고를 잠근다, 비면 제품 제보 저장소
+    FEEDBACK_REPO: ${FEEDBACK_REPO:-}
+    UPDATE_CHECK: ${UPDATE_CHECK:-}
+    # 회사 계정 로그인(13-282 · R-236). 셋 가운데 하나라도 비면 꺼짐
+    OIDC_ISSUER: ${OIDC_ISSUER:-}
+    OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+    OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+    OIDC_PROVIDER_NAME: ${OIDC_PROVIDER_NAME:-}
+    # PC 보안 상태 수집(13-278 · R-231). 공급자가 비면 수집하지 않는다. 자격은 읽기 전용
+    ENDPOINT_PROVIDER: ${ENDPOINT_PROVIDER:-}
+    INTUNE_TENANT_ID: ${INTUNE_TENANT_ID:-}
+    INTUNE_CLIENT_ID: ${INTUNE_CLIENT_ID:-}
+    INTUNE_CLIENT_SECRET: ${INTUNE_CLIENT_SECRET:-}
+    JAMF_URL: ${JAMF_URL:-}
+    JAMF_CLIENT_ID: ${JAMF_CLIENT_ID:-}
+    JAMF_CLIENT_SECRET: ${JAMF_CLIENT_SECRET:-}
+    # 보안 교육 이수 · 서약 자동 수집(13-290 · R-244). 공급자가 비면 수집하지 않는다
+    TRAINING_PROVIDER: ${TRAINING_PROVIDER:-}
+    XAPI_LRS_URL: ${XAPI_LRS_URL:-}
+    XAPI_LRS_KEY: ${XAPI_LRS_KEY:-}
+    XAPI_LRS_SECRET: ${XAPI_LRS_SECRET:-}
+    XAPI_COURSE_ID: ${XAPI_COURSE_ID:-}
+    PLEDGE_PROVIDER: ${PLEDGE_PROVIDER:-}
+    DOCUSIGN_AUTH_HOST: ${DOCUSIGN_AUTH_HOST:-}
+    DOCUSIGN_INTEGRATION_KEY: ${DOCUSIGN_INTEGRATION_KEY:-}
+    DOCUSIGN_USER_ID: ${DOCUSIGN_USER_ID:-}
+    DOCUSIGN_ACCOUNT_ID: ${DOCUSIGN_ACCOUNT_ID:-}
+    DOCUSIGN_PRIVATE_KEY: ${DOCUSIGN_PRIVATE_KEY:-}
+    DOCUSIGN_PLEDGE_SUBJECT: ${DOCUSIGN_PLEDGE_SUBJECT:-}
+    # 클라우드 목록 대조(13-280 · R-233). 공급자가 비면 대조하지 않는다. 자격은 인스턴스 역할뿐(홉 제한 2, 08-cloud)
+    CLOUD_PROVIDER: ${CLOUD_PROVIDER:-}
+    CLOUD_AWS_REGION: ${CLOUD_AWS_REGION:-}
+    CLOUD_AWS_VIEW_ARN: ${CLOUD_AWS_VIEW_ARN:-}
+    CLOUD_AWS_ROLE_ARN: ${CLOUD_AWS_ROLE_ARN:-}
     # 접속 위치 기록의 IP 위치 DB(06-tech-choices "IP 위치 DB", 리뷰 R-195). 운영자가 ./geo 에 받아 두고 파일 이름을 적는다. 비면 판정하지 않는다.
     ACCESS_GEO_CSV: ${ACCESS_GEO_CSV:-}
-    # 중요 알림 5종을 Slack 으로도 알린다(03-flows 17). 비어 있으면 보내지 못하고 알림함에만 남는다.
+    # 분산 대입 의심 알림 기준(03-flows 17 · 13-311) — 한 아이디에 최근 1시간 서로 다른 IP 몇 곳 · 실패 몇 회. 비면 5 · 10
+    LOGIN_SPRAY_MIN_IPS: ${LOGIN_SPRAY_MIN_IPS:-}
+    LOGIN_SPRAY_MIN_FAILS: ${LOGIN_SPRAY_MIN_FAILS:-}
+    VIOLATION_ACTION_DAYS: ${VIOLATION_ACTION_DAYS:-}
+    # 중요 알림 5종을 선택한 메신저로도 알린다(03-flows 17, 03-decisions 13-281). 비어 있으면 관리자 설정 › 알림 · 메신저 의 값을 쓰고,
+    # 그것도 없으면 보내지 못하고 알림함에만 남는다. SLACK_WEBHOOK_URL 은 메신저 선택 이전의 이름 — 그대로 Slack 으로 쓴다.
+    MESSENGER: ${MESSENGER:-}
+    MESSENGER_WEBHOOK_URL: ${MESSENGER_WEBHOOK_URL:-}
     SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
     SCHEDULER: "on"
   volumes:
@@ -33,7 +90,8 @@ x-app: &app
 
 services:
   nginx:
-    image: nginx:1.29-alpine
+    logging: *logging
+    image: nginx:1.31-alpine
     restart: unless-stopped
     ports:
       - "443:443"
@@ -51,6 +109,7 @@ services:
       - ./run/nginx:/etc/nginx/run:ro
 
   acme:
+    logging: *logging
     # 공인 인증서 발급 · 갱신(DNS-01, 03-decisions 13-243 · 13-244 · 06-tech-choices "인증서 발급 도구").
     # 포트를 열지 않는다(DNS-01 은 80번이 필요 없다). Docker 소켓을 붙이지 않는다 — nginx 는 파일을 보고 스스로 다시 읽는다.
     image: goacme/lego:v5.10.3
@@ -80,14 +139,17 @@ services:
 
   app-blue:
     <<: *app
+    logging: *logging
     image: ${BLUE_IMAGE:-ledger-app:unset}
 
   app-green:
     <<: *app
+    logging: *logging
     image: ${GREEN_IMAGE:-ledger-app:unset}
 
   postgres:
-    image: postgres:18.6-alpine
+    logging: *logging
+    image: postgres:18.7-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
@@ -104,6 +166,7 @@ services:
       retries: 10
 
   backup:
+    logging: *logging
     # 덤프·업로드·검증·디스크·인증서 검사(step-9 9-D). 이 서버에서 빌드한다 — 받는 것은 apk 패키지뿐이다.
     build:
       context: .
@@ -115,9 +178,10 @@ services:
       postgres:
         condition: service_healthy
     environment:
-      POSTGRES_USER: ${POSTGRES_USER}
+      # 백업 역할(13-268 · ops/db-roles.sh) — 읽기만(pg_read_all_data). pg_dump 는 이 역할로 돈다
+      POSTGRES_USER: ${DB_BACKUP_USER}
       POSTGRES_DB: ${POSTGRES_DB}
-      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGPASSWORD: ${DB_BACKUP_PASSWORD}
       # 백업 위치(03-decisions ⑫, 01-structure R-31) — s3(기본) · local. 값의 뜻은 backup/env.sh
       BACKUP_TARGET: ${BACKUP_TARGET:-s3}
       BACKUP_S3_URI: ${BACKUP_S3_URI:-}
@@ -128,9 +192,20 @@ services:
       AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
       AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
       BACKUP_LOCAL_DIR: /backups
-      SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL}
+      MESSENGER: ${MESSENGER:-}
+      MESSENGER_WEBHOOK_URL: ${MESSENGER_WEBHOOK_URL:-}
+      SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
+      # 경보 기록 · 용량 기록(05-operations "장애 기록", review R-223) — 호스트 스크립트와 같은 run/ops 폴더에 남긴다
+      ALERT_LOG: /ops-log/alerts.log
+      CAPACITY_LOG: /ops-log/capacity.log
+      # 감시 신호(13-287 · 리뷰 R-241) — 설치처가 고른 감시 서비스의 신호 주소 둘. 비면 보내지 않는다.
+      # LEDGER_HOST 는 가동 신호 전에 nginx 를 거친 /api/health 를 이 이름 · 인증서로 확인하는 데 쓴다
+      HEARTBEAT_URL: ${HEARTBEAT_URL:-}
+      BACKUP_HEARTBEAT_URL: ${BACKUP_HEARTBEAT_URL:-}
+      LEDGER_HOST: ${LEDGER_HOST}
     volumes:
       - ./certs:/certs:ro
+      - ./run/ops:/ops-log
       # BACKUP_TARGET=local 일 때 덤프가 쌓이는 곳. 운영 디스크와 다른 디스크 · NAS 를 BACKUP_LOCAL_PATH 로 붙인다
       - ${BACKUP_LOCAL_PATH:-./run/backups}:/backups
 

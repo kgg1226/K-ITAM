@@ -6,12 +6,12 @@ import { overflowsX, uniqueTag, watchErrors } from './helpers'
 
 /**
  * 리뷰 R-157 — 소프트웨어 미사용 시트 비용 인포그래픽형(03-decisions 13-234, 기준 그림 `mockup/pages-info-1212/IdleSeatsInfo.png`).
- * - 최고 관리자 — 이 시험이 만든 단가 플랜 둘(예시 회의 도구: 상한 4 · 사용 1, 지난 3달 기록이 있어 4개월째 · 정리 권고 / 예시 메신저: 상한 6 · 사용 4)로
+ * - 최고 관리자 — 이 테스트가 만든 단가 플랜 둘(예시 회의 도구: 상한 4 · 사용 1, 지난 3달 기록이 있어 4개월째 · 정리 권고 / 예시 메신저: 상한 6 · 사용 4)로
  *   위 카드 둘(미사용 비용 누계 · 이번 달 미사용 비용과 지난달), 플랜 카드(시트 격자 · 사용 · 미사용 · 상한 · 누계 · 정리 권고 · 누르면 그 플랜)를 본다.
- *   밝은 · 어두운 × 1280 · 390px. 이 화면은 기간이 "최근 n개월" 뿐이라 공용 시험 DB 의 다른 플랜도 함께 보인다 — 이 시험의 카드만 단언한다.
+ *   밝은 · 어두운 × 1280 · 390px. 이 화면은 기간이 "최근 n개월" 뿐이라 공용 테스트 DB 의 다른 플랜도 함께 보인다 — 이 테스트의 카드만 단언한다.
  * - 비용 조회(1)만 있는 권한 그룹 — 같은 카드가 보인다(금액 공개 기본값 `cost.amount` 는 cost 조회에 보임, 07-permissions).
  * - 권한 그룹 없는 사용자 — 404.
- * 지난달 기록은 r147 과 같이 서버와 같은 `.env` 의 DATABASE_URL 로 시험 데이터만 넣는다. 출처 IP 는 문서용 예약 대역 198.51.100.50 ~ 89(다른 시험과 겹치지 않음).
+ * 지난달 기록은 r147 과 같이 서버와 같은 `.env` 의 DATABASE_URL 로 테스트 데이터만 넣는다. 출처 IP 는 문서용 예약 대역 198.51.100.50 ~ 89(다른 테스트와 겹치지 않음).
  * 이름은 지어낸 값, 메일은 example.com. 캡처는 `SHOT_DIR` 이 있을 때만.
  */
 const BASE = 'http://localhost:3000'
@@ -40,7 +40,7 @@ async function plan(page: Page, tag: string, name: string, cap: number, used: nu
   return { sw: sw.id, plan: p.id, label: `예시 ${name} ${tag} · 기본` }
 }
 
-/** 지난 n달 기록 — 시험이 만든 플랜에만 */
+/** 지난 n달 기록 — 테스트가 만든 플랜에만 */
 async function history(sw: string, planId: string, months: number, cap: number, used: number, unit: string) {
   const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }) })
   try {
@@ -55,13 +55,14 @@ async function history(sw: string, planId: string, months: number, cap: number, 
   }
 }
 
-async function login(browser: Browser, page: Page, tag: string, levels: Record<string, number> | null) {
+async function login(browser: Browser, page: Page, tag: string, levels: Record<string, number> | null, slot: 0 | 1) {
   const email = `e2e-r157-user-${tag}@example.com`
   const person = await post(page, '/api/directory/people', { email, name: `E2E 미사용 열람 ${tag}`, orgId: null, jobRoleId: null })
   const granted = await post<{ userId: string; tempPassword: string | null }>(page, '/api/admin/accounts', { personId: person.id })
   expect(granted.tempPassword).toBeTruthy()
   const group = levels ? await post(page, '/api/admin/groups', { id: null, name: `E2E 미사용 열람 ${tag}`, description: null, levels, memberIds: [granted.userId], reason: 'e2e R-157' }) : null
-  const ip = `198.51.100.${50 + randomInt(40)}`
+  // 로그인마다 다른 주소 묶음 — 한 테스트 안 두 번의 로그인이 같은 속도 제한 버킷에 들지 않는다
+  const ip = `198.51.100.${50 + slot * 20 + randomInt(20)}`
   const ctx = await browser.newContext({ baseURL: BASE, storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { 'x-real-ip': ip, origin: BASE } })
   const user = await ctx.newPage()
   const signIn = await ctx.request.post('/api/auth/sign-in/email', {
@@ -96,7 +97,7 @@ async function checkCards(page: Page, a: Awaited<ReturnType<typeof plan>>, b: Aw
   await expect(card(page, '이번 달 미사용 비용').locator('.info-card__big')).toHaveText(/^₩[1-9][\d,]*$/)
   // 지난달은 예시 회의 도구의 기록이 있어 늘 있다
   await expect(card(page, '이번 달 미사용 비용').locator('.sw-figures__sub')).toHaveText(/^\d{4}\/\d{2} · 지난달 ₩[\d,]+$/)
-  // 위 카드에 시트 수 · 시트 격자는 두지 않는다(13-208) — 플랜 이름에 "n시트" 가 든 다른 시험 데이터가 있어 격자 · 보조 줄로 본다
+  // 위 카드에 시트 수 · 시트 격자는 두지 않는다(13-208) — 플랜 이름에 "n시트" 가 든 다른 테스트 데이터가 있어 격자 · 보조 줄로 본다
   await expect(page.locator('.idle-figs .seat__bar')).toHaveCount(0)
 
   const ca = planCard(page, a.label)
@@ -156,7 +157,7 @@ test('권한 — 비용 조회 그룹은 같은 카드, 권한 그룹 없는 사
   const a = await plan(page, tag, '회의 도구', 4, 1, '12000')
   await history(a.sw, a.plan, 3, 4, 1, '12000')
   const b = await plan(page, tag, '메신저', 6, 4, '8000')
-  const viewer = await login(browser, page, `${tag}v`, { cost: 1 })
+  const viewer = await login(browser, page, `${tag}v`, { cost: 1 }, 0)
   try {
     await viewer.user.setViewportSize({ width: 1280, height: 1000 })
     await viewer.user.goto('/ko/finance/idle-seats')
@@ -164,7 +165,7 @@ test('권한 — 비용 조회 그룹은 같은 카드, 권한 그룹 없는 사
   } finally {
     await viewer.cleanup()
   }
-  const plain = await login(browser, page, `${tag}p`, null)
+  const plain = await login(browser, page, `${tag}p`, null, 1)
   try {
     expect((await plain.user.goto('/ko/finance/idle-seats'))?.status()).toBe(404)
   } finally {

@@ -9,7 +9,7 @@ import { planNamed, releaseAccountsOf, setPlanSeats, softwareNamed, uniqueTag } 
 
 async function person(page: Page, tag: string, n: number) {
   const res = await page.request.post('/api/directory/people', {
-    data: { email: `e2e-u12d-${tag}-${n}@k-itam.local`, name: `목록 ${tag} ${n}`, orgId: null, jobRoleId: null },
+    data: { email: `e2e-u12d-${tag}-${n}@example.com`, name: `목록 ${tag} ${n}`, orgId: null, jobRoleId: null },
   })
   expect(res.status()).toBe(201)
   return (await res.json()) as { id: string; version: number }
@@ -85,7 +85,7 @@ test('계정 목록 — 조회 전용, 퇴사자 계정은 "회수 필요" 와 �
   const stay = await person(page, tag, 2)
   // 소프트웨어는 이름으로 다시 쓴다(리뷰 R-104) — 계정 관리의 소프트웨어 거르기는 이름 차례 500개 안의 id 만 받아(`listSoftware`),
   // 돌릴 때마다 새로 만들면 앞선 실행이 남긴 소프트웨어에 밀려 거르기가 조용히 빠지고 줄 수가 틀어진다. 숫자로 시작해 맨 앞에 두고,
-  // 앞선 실행의 계정은 해제해 이 시험의 둘만 남긴다(해제한 계정은 계정 관리 목록에 없다)
+  // 앞선 실행의 계정은 해제해 이 테스트의 둘만 남긴다(해제한 계정은 계정 관리 목록에 없다)
   const sw = (await softwareNamed(page, '0E2E 목록 계정')).id
   await releaseAccountsOf(page, sw)
   const p = (await planNamed(page, sw, '기본', null)).id

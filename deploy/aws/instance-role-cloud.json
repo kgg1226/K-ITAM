@@ -1,0 +1,11 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "CloudListOtherAccountRoleOnly",
+      "Effect": "Allow",
+      "Action": "sts:AssumeRole",
+      "Resource": "arn:aws:iam::<CLOUD_ACCOUNT_ID>:role/<CLOUD_READ_ROLE>"
+    }
+  ]
+}

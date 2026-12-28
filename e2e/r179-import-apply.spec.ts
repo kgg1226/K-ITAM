@@ -5,7 +5,7 @@ import { overflowsX, uniqueTag, watchErrors } from './helpers'
  * 리뷰 R-179 — 임직원 CSV 가져오기의 버튼 · 재판정 안내(03-decisions 13-246).
  * ① 모든 줄이 "그대로" 면 버튼 이름은 "적용" 그대로 꺼지고, 왼쪽 보조 글 "적용할 줄이 없습니다." 를 aria-describedby 로 잇는다.
  * ② 미리보기 뒤 대상이 바뀌면 적용 때 다시 판정해 주의 안내 띠(주황, band--wait)가 건수 줄 위에 나온다.
- * 이 시험이 만든 조직 · 직무 · 사람만 쓴다. 이름은 지어낸 값, 메일은 example.com. 캡처는 `SHOT_DIR` 이 있을 때만.
+ * 이 테스트가 만든 조직 · 직무 · 사람만 쓴다. 이름은 지어낸 값, 메일은 example.com. 캡처는 `SHOT_DIR` 이 있을 때만.
  */
 async function post<T = { id: string }>(page: Page, url: string, data: unknown): Promise<T> {
   const res = await page.request.post(url, { data })
@@ -62,7 +62,7 @@ test('적용할 줄 없음은 "적용" 이 꺼지고 설명이 이어지며, 재
   expect(res.status()).toBe(200)
   await preview.getByRole('button', { name: '1명 적용' }).click()
   const band = preview.locator('.band--wait')
-  await expect(band).toHaveText('미리보기 뒤 임직원 · 조직 · 직무가 바뀌어 다시 판정했습니다. 새 미리보기를 확인한 뒤 다시 적용하십시오.')
+  await expect(band).toHaveText('미리보기 뒤 임직원 · 조직 · 직무가 변경되어 다시 판정했습니다. 새 미리보기를 확인한 뒤 다시 적용하십시오.')
   await expect(preview.locator('.band--info')).toHaveCount(0)
   // 띠가 건수 줄 바로 위
   expect(await band.evaluate((el) => el.nextElementSibling?.classList.contains('people-import__counts'))).toBe(true)

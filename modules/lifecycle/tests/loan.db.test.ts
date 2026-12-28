@@ -38,7 +38,7 @@ const loanOf = (approverId: string, dueAt = shiftDays(today, 40)) => ({ approver
 describe('배정 — 보조저장매체 표시 분류(물려받은 것까지)만 대여 세 칸을 받는다', () => {
   it('그 분류면 세 칸이 필수이고, 빠지거나 날짜가 오늘이면 막는다(자산은 그대로)', async () => {
     const s = await setup()
-    await expect(runAction(admin, { id: s.media.id, action: 'ASSIGN', holderId: s.holder.id })).rejects.toThrow(new Invalid('승인자를 골라야 합니다.'))
+    await expect(runAction(admin, { id: s.media.id, action: 'ASSIGN', holderId: s.holder.id })).rejects.toThrow(new Invalid('승인자를 선택해야 합니다.'))
     await expect(runAction(admin, { id: s.media.id, action: 'ASSIGN', holderId: s.holder.id, loan: { ...loanOf(s.approver.id), reason: ' ' } }))
       .rejects.toThrow(new Invalid('사유를 적어야 합니다.'))
     await expect(runAction(admin, { id: s.media.id, action: 'ASSIGN', holderId: s.holder.id, loan: loanOf(s.approver.id, today) }))

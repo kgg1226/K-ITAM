@@ -3,18 +3,33 @@ import { prisma } from '@/core/infra/db'
 import { CsvError, parseCsv } from '@/core/domain/csv/parse'
 import { toCsv } from '@/core/domain/csv/write'
 import { personSubText } from '@/core/domain/person-sub'
+import { LIST_PAGE_SIZE, LIST_PAGE_SIZES, pageRange, sizeParam, type PageRange } from '@/core/domain/page-range'
 import type { Prisma } from '@prisma/client'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import {
-  canDeleteJobRole, canDeleteOrg, canManageAccessLocation, canManageDirectory, canSeeAccessLocation, canManageJobGrade, canMarkPersonLeft, canReadDirectory, canReadJobGrade, canSeeField,
+  isSuperadmin, canAssignManager, canManageAccount, canReadKeyRoleList, canDeleteJobRole, canDeleteOrg, canManageAccessLocation, canManageDirectory, canSeeAccessLocation, canManageJobGrade, canMarkPersonLeft, canReadDirectory, canReadJobGrade, canRegisterAsset, canSeeField,
 } from '@/core/domain/auth/policy'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { LEAVE_BLOCKING_STATUSES } from '@/core/domain/asset/rules'
-import { writeChangeLog } from '@/core/app/record/change-log'
-import { dayOf, dayToDate, kstToday } from '@/core/domain/day'
+import { writeChangeLog, writeCollectChangeLog } from '@/core/app/record/change-log'
+import { daysBetween, dayOf, dayToDate, kstDayStart, kstToday, shiftDayYears, shiftDays } from '@/core/domain/day'
+import { maskLogin } from '@/core/domain/mask'
+import { isFeatureOn } from '@/core/domain/features'
+import {
+  SYNC_FAIL_WARN_DAYS, UNKNOWN_STALE_DAYS, docusignSession, fetchDocusign, fetchDocusignFile, fetchXapi, matchRecords, realSyncFetch, reasonOf,
+  syncProvider, type DocusignSession, type SyncFailReason, type SyncFetch, type SyncKind, type SyncRecord, type SyncEnv,
+} from './sync'
+import { PEOPLE_FAIL_WARN_DAYS, fetchPeople, judgePeople, type ProviderUser, type SyncPerson } from './people-sync'
+import { realSeatFetch, seatReasonOf, type SeatFailReason, type SeatFetch, type SeatProvider } from '@/core/app/workspace/http'
+import { hasWorkspaceConn, openWorkspaceConn } from '@/core/app/workspace/connection'
+import { peopleSyncConfirmedAt, saveFeatureTx } from '@/core/app/settings/features'
 import { showDate } from '@/core/ui/date'
 import { changeEnumWord } from '@/core/domain/change-words'
 import { notify, resolveNotices } from '@/core/app/notify'
+import { fileStore } from '@/core/infra/file-store'
+import { errFields, log } from '@/core/infra/log'
+import { completeCheckByImportIn } from '@/core/app/record/periodic-check'
+import { recordPiView } from '@/core/app/record/pi-access'
 import {
   DISPOSED_NAME, disposedEmail, lockLoginOfPerson, maskLoginOfEmail, unlockLoginOfPerson,
 } from '@/core/app/account/lock'
@@ -23,6 +38,8 @@ import {
   countHolderAssets, countInheritedAssets, regradeHolderAssets, regradeInheritedAssets,
   type GradeSource,
 } from '@/core/app/asset/regrade'
+import { countSharedAssetsOfOrgTx } from '@/core/app/asset/shared'
+import { listManagerCandidateIds } from '@/core/app/access/manager'
 import { readCiaCriteria, saveCiaCriteria } from '@/core/app/settings/module-setting'
 import { accessLocationMode } from '@/core/app/settings/access-location'
 import { securityGrade } from '@/core/domain/security-grade'
@@ -30,19 +47,25 @@ import { countActiveAccountsOf } from '@/core/app/software/held'
 import { sameNameSubs } from '@/core/app/person/same-name'
 import type {
   Cia, CiaCriteria, CriteriaDto, Grade, GradeImpactDto, JobRoleDto, OrgMemberDto, OrgNodeDto, PeopleImportApplyDto, PeopleImportPreviewDto,
-  PersonDetailDto, PersonDto, PersonStatus, WorkLocationDto,
+  PersonDetailDto, PersonDto, PersonEmployment, PersonStatus, WorkLocationDto, TrainingImportApplyDto, TrainingImportPreviewDto,
+  TrainingSyncLineDto, PersonPickDto, PersonPickListDto, PeopleSyncPreviewDto, PeopleSyncExcludedDto, PeopleSyncLineDto, PeopleSyncReason,
 } from './dto'
 import {
   REVERT_REASON_MAX, canChangeStatus, statusDenied, canMarkLeft, checkCriteria, criteriaOf, isCia, isDefaultCriteria, defaultRetainUntil, isRetainTooEarly,
   findSiblingNamed, orgNameKey,
   PEOPLE_IMPORT_COLUMNS, PEOPLE_TEMPLATE_ROWS, countJudged, judgePeopleRows, orgLookup, peopleTemplateFilename, readPeopleHeader,
-  type JudgedPersonRow, type PeopleImportColumn, workLocationError,
+  type JudgedPersonRow, type PeopleImportAt, workLocationError,
+  PEOPLE_IMPORT_OPTIONAL, nextEmployment, externalDaysLeft, externalEnded, type EmploymentFields, type EmploymentInput,
+  PLEDGE_FILE_MAX_BYTES, TRAINING_IMPORT_COLUMNS, TRAINING_TEMPLATE_ROWS, countTraining, judgeTrainingRows, pledgeDayError, readTrainingHeader,
+  trainingTemplateFilename, keyRoleListFilename, yearRange, isThisYear, type JudgedTrainingRow, type SecurityFilter, type TrainingImportColumn,
 } from './rules'
 import { runCreateHooks, type SearchHit } from '@/core/slots'
 import { ko } from './locales/ko'
 import { accountHolderRef, assetHolderRef, fields } from './visibility'
 
 const MAX_ORG_DEPTH = 5
+/** 기능 "임직원 자동 반영"(03-flows 14-3 · 리뷰 R-300) */
+const PEOPLE_SYNC = 'people-sync'
 
 function requireRead(ctx: Ctx) {
   if (!canReadDirectory(ctx)) throw new NotFound()
@@ -77,39 +100,136 @@ function requireJobGrade(ctx: Ctx) {
 
 // ── 임직원 ────────────────────────────────────────────
 
-export async function listPeople(
-  ctx: Ctx,
-  filter: {
-    status?: PersonStatus
-    /** 그 조직에 **바로** 속한 사람(조직 구성원 표 — 03-decisions 13-44) */
-    orgId?: string
-    /** 그 조직과 **하위 조직**의 사람(임직원 목록의 조직 필터 — 13-44, step-U U-12k) */
-    orgTreeId?: string
-    /** 그 직무의 사람. `person.job` 이 이 사람에게 숨김이면 무시한다(U-4 "가린 칸의 거르기는 무시") */
-    jobRoleId?: string
-    /** 퇴사 제외(재직 + 휴직) — 소속 인원 숫자와 같은 범위(03-decisions 13-53). `status` 와 함께 오면 `status` 가 이긴다 */
-    current?: boolean
-  } = {},
-): Promise<PersonDto[]> {
-  requireRead(ctx)
+/** 임직원 목록의 거르기 조건 — 목록 · 한 쪽 · 건수가 같은 조건을 쓴다(리뷰 R-280) */
+export type PeopleFilter = {
+  status?: PersonStatus
+  /** 그 조직에 **바로** 속한 사람(조직 구성원 표 — 03-decisions 13-44) */
+  orgId?: string
+  /** 그 조직과 **하위 조직**의 사람(임직원 목록의 조직 필터 — 13-44, step-U U-12k) */
+  orgTreeId?: string
+  /** 그 직무의 사람. `person.job` 이 이 사람에게 숨김이면 무시한다(U-4 "가린 칸의 거르기는 무시") */
+  jobRoleId?: string
+  /** 퇴사 제외(재직 + 휴직) — 소속 인원 숫자와 같은 범위(03-decisions 13-53). `status` 와 함께 오면 `status` 가 이긴다 */
+  current?: boolean
+  /** 보안 필터(03-flows 34 · 리뷰 R-238) — 서약 없음 · 올해 교육 미이수. 퇴사자는 빠진다. `directory` 수정이 아니면 무시한다 */
+  security?: SecurityFilter
+  /** 외부 인력(03-flows 39 · 리뷰 R-254) — 퇴사 제외. `ENDED` 는 종료 예정일이 지난 사람만(오늘은 아직 지나지 않음) */
+  external?: 'ALL' | 'ENDED'
+  /** 직무의 보안 등급(03-flows 6, 13-301 · 리뷰 R-255) — 1등급이 주요 직무자. `person.job` 이 숨김이거나 기능 `key-roles` 가 꺼졌으면 무시한다 */
+  grade?: Grade
+  /** "확인 필요"(03-flows 14-3 · 리뷰 R-300) — 확인 필요 줄이 있거나, 자동 등록한 재직 · 휴직자가 조직 없음. 기능 `people-sync` 가 꺼졌으면 무시한다 */
+  check?: boolean
+  }
+
+/** 거르기 조건을 조회 조건으로 — 공개 범위 · 권한으로 무시할 값은 여기서 뺀다 */
+async function peopleWhere(ctx: Ctx, filter: PeopleFilter, todayDay: string): Promise<Prisma.PersonWhereInput> {
+  const sec = filter.security && canManageDirectory(ctx) ? securityWhere(filter.security, kstToday()) : null
   const tree = filter.orgTreeId ? await subtreeOrgIdsOf([filter.orgTreeId]) : null
   const job = filter.jobRoleId && canSeeField(ctx, fields.job) ? filter.jobRoleId : undefined
-  const rows = await prisma.person.findMany({
-    where: {
-      ...(filter.status ? { status: filter.status } : filter.current ? { status: { not: 'LEFT' as const } } : {}),
-      ...(filter.orgId ? { orgId: filter.orgId } : {}),
-      ...(tree ? { orgId: { in: tree } } : {}),
-      ...(job ? { jobRoleId: job } : {}),
-    },
-    include: {
-      org: { select: { name: true } },
-      jobRole: { select: { name: true, ciaC: true, ciaI: true, ciaA: true } },
-      // 보유 중인 자산만 센다. 폐기된 것은 보유로 보지 않는다.
-      _count: { select: { assets: { where: { opStatus: { not: 'DISPOSED' } } }, disposals: true } },
-    },
-    orderBy: [{ status: 'asc' }, { name: 'asc' }],
-  })
-  const today = dayToDate(kstToday())
+  const gradeRoles = filter.grade && canFilterGrade(ctx) ? await jobRoleIdsOfGrade(prisma, filter.grade) : null
+  return {
+    ...(filter.status ? { status: filter.status } : filter.current ? { status: { not: 'LEFT' as const } } : {}),
+    ...(filter.orgId ? { orgId: filter.orgId } : {}),
+    ...(tree ? { orgId: { in: tree } } : {}),
+    ...(job ? { jobRoleId: job } : {}),
+    // 보안 등급과 보안 설정 조건은 같은 AND 에 모은다 — 따로 펼치면 뒤의 것이 앞의 것을 덮는다
+    ...(gradeRoles || sec ? { AND: [...(gradeRoles ? [{ jobRoleId: { in: gradeRoles } }] : []), ...(sec ? [sec] : [])] } : {}),
+    ...(filter.external ? externalWhere(filter.external, todayDay) : {}),
+    ...(filter.check && isFeatureOn(ctx.features, PEOPLE_SYNC) ? { OR: syncCheckWhere, disposals: { none: {} } } : {}),
+  }
+}
+
+/**
+ * 대시보드 오늘 할 일 "임직원 변경 확인"(13-376 ④ · 리뷰 R-308) — 임직원 목록 "확인 필요" 와 같은 조건 · 같은 사유 차례(저장한 이유 → 조직 없음).
+ * 퇴사 처리를 할 사람 · 기능 켜짐일 때만 — 아니면 null
+ */
+export async function countPeopleChecksToday(ctx: Ctx): Promise<{ count: number; reasons: PeopleSyncReason[] } | null> {
+  if (!canManageDirectory(ctx) || !isFeatureOn(ctx.features, PEOPLE_SYNC)) return null
+  const live = { disposals: { none: {} } }
+  const [count, stored, noOrg] = await Promise.all([
+    prisma.person.count({ where: { OR: syncCheckWhere, ...live } }),
+    prisma.peopleSyncCheck.groupBy({ by: ['reason'], where: { person: live }, _count: { _all: true } }),
+    prisma.person.count({ where: { ...syncCheckWhere[1]!, syncCheck: { is: null }, ...live } }),
+  ])
+  const got = new Map<PeopleSyncReason, number>([...stored.map((r) => [r.reason as PeopleSyncReason, r._count._all] as const), ['NO_ORG', noOrg]])
+  const reasons = (['SUSPENDED', 'LEFT_ACTIVE', 'NO_ORG'] as const).filter((r) => (got.get(r) ?? 0) > 0)
+  return { count, reasons }
+}
+
+/** 외부 연동 오류 줄의 "교육" · "서약" · "임직원"(13-376 ⑤) — 수집 실패가 2일을 넘은 연동. 최고 관리자 · 기능 켜짐(외부 연동 줄과 같은 판정) */
+export async function listFailingSyncs(ctx: Ctx, now: Date = new Date()): Promise<('TRAINING' | 'PLEDGE' | 'PEOPLE')[]> {
+  const [lines, people] = await Promise.all([getTrainingSyncLines(ctx, now), getPeopleSyncLine(ctx, now)])
+  const out: ('TRAINING' | 'PLEDGE' | 'PEOPLE')[] = []
+  for (const l of lines ?? []) if (l.state === 'FAILING' && l.warn) out.push(l.kind)
+  if (people?.state === 'FAILING' && people.warn) out.push('PEOPLE')
+  return out
+}
+
+/** "확인 필요" 줄의 조건 — 저장한 이유가 있거나 "조직 없음"(계산) */
+const syncCheckWhere: Prisma.PersonWhereInput[] = [
+  { syncCheck: { isNot: null } },
+  { syncCreatedAt: { not: null }, status: { in: ['ACTIVE', 'ON_LEAVE'] }, orgId: null, syncHidden: { none: { reason: 'NO_ORG' } } },
+]
+
+type SyncReasonInput = {
+  status: string; orgId: string | null; syncCreatedAt: Date | null
+  syncCheck: { reason: string } | null; syncHidden: { reason: string }[]
+}
+/** 지금 보이는 확인 필요 이유 하나 — 저장한 줄이 먼저, 없으면 "조직 없음"(계산, 숨기지 않았을 때) */
+function syncReasonOf(p: SyncReasonInput): PeopleSyncReason | null {
+  if (p.syncCheck) return p.syncCheck.reason as PeopleSyncReason
+  if (p.syncCreatedAt && p.status !== 'LEFT' && p.orgId === null && !p.syncHidden.some((h) => h.reason === 'NO_ORG')) return 'NO_ORG'
+  return null
+}
+
+/** 목록 줄의 확인 필요 이유 · 자동 등록 시각 — 기능이 켜졌을 때만 */
+function syncOfRow(ctx: Ctx, p: SyncReasonInput & { _count: { disposals: number } }) {
+  if (!isFeatureOn(ctx.features, PEOPLE_SYNC) || p._count.disposals > 0) return {}
+  const reason = syncReasonOf(p)
+  return {
+    ...(reason ? { syncCheck: reason } : {}),
+    ...(p.syncCreatedAt ? { syncCreatedDay: kstToday(p.syncCreatedAt) } : {}),
+  }
+}
+
+const PEOPLE_INCLUDE = {
+  org: { select: { name: true } },
+  jobRole: { select: { name: true, ciaC: true, ciaI: true, ciaA: true } },
+  // 보유 중인 자산만 센다. 폐기된 것은 보유로 보지 않는다.
+  _count: { select: { assets: { where: { opStatus: { not: 'DISPOSED' } } }, disposals: true } },
+  syncCheck: { select: { reason: true } },
+  syncHidden: { select: { reason: true } },
+} satisfies Prisma.PersonInclude
+
+/** 같은 상태 · 같은 이름이어도 쪽을 넘길 때 줄이 겹치지 않게 id 를 끝에 둔다 */
+const PEOPLE_ORDER: Prisma.PersonOrderByWithRelationInput[] = [{ status: 'asc' }, { name: 'asc' }, { id: 'asc' }]
+
+export async function listPeople(ctx: Ctx, filter: PeopleFilter = {}): Promise<PersonDto[]> {
+  requireRead(ctx)
+  const todayDay = kstToday()
+  const rows = await prisma.person.findMany({ where: await peopleWhere(ctx, filter, todayDay), include: PEOPLE_INCLUDE, orderBy: PEOPLE_ORDER })
+  return toPersonRows(ctx, rows, todayDay)
+}
+
+/**
+ * 임직원 목록 한 쪽(13-329 ② · 리뷰 R-280) — 자산 목록과 같은 쪽 나눔(`listAssetPage`). 같은 조건으로 전체 건수를 세고 그 쪽만 읽는다.
+ * 위 카드 · 조직 칩 숫자는 쪽과 관계없이 전체 기준이라 화면이 `listPeople` 로 따로 센다. 한 쪽 건수는 `LIST_PAGE_SIZES` 가운데 하나만 받는다.
+ */
+export async function listPeoplePage(
+  ctx: Ctx, filter: PeopleFilter = {}, page = 1, size: number = LIST_PAGE_SIZE,
+): Promise<{ rows: PersonDto[]; total: number; range: PageRange; size: number }> {
+  requireRead(ctx)
+  const todayDay = kstToday()
+  const where = await peopleWhere(ctx, filter, todayDay)
+  const take = sizeParam(size, LIST_PAGE_SIZES, LIST_PAGE_SIZE)
+  const total = await prisma.person.count({ where })
+  const range = pageRange(total, take, page)
+  const rows = await prisma.person.findMany({ where, include: PEOPLE_INCLUDE, orderBy: PEOPLE_ORDER, skip: range.skip, take })
+  return { rows: toPersonRows(ctx, rows, todayDay), total, range, size: take }
+}
+
+function toPersonRows(ctx: Ctx, rows: Prisma.PersonGetPayload<{ include: typeof PEOPLE_INCLUDE }>[], todayDay: string): PersonDto[] {
+  const today = dayToDate(todayDay)
   // 이메일 · 직무는 정보 공개 범위를 따른다 — 숨김이면 칸째 뺀다(07-permissions, 단계 U-4). 이름 · 조직은 목록 그 자체다(U4-2).
   const seeEmail = canSeeField(ctx, fields.email)
   const seeJob = canSeeField(ctx, fields.job)
@@ -123,10 +243,13 @@ export async function listPeople(
     } : {}),
     status: p.status as PersonStatus,
     retainUntil: dayOf(p.retainUntil),
+    ...employmentOfRow(p),
+    endsPast: externalEnded({ ...employmentOfRow(p), status: p.status as PersonStatus }, todayDay),
     // 사람마다 그 사람의 자산을 센 값이다 — 본인 줄은 늘 보인다(U4-3). 판정은 `asset.holder` 의 사본으로(U4-7)
     ...(canSeeField(ctx, assetHolderRef, { holderId: p.id }) ? { assetCount: p._count.assets } : {}),
     disposed: p._count.disposals > 0,
     disposable: isDisposable(p.status as PersonStatus, p.retainUntil, p._count.disposals > 0, today),
+    ...syncOfRow(ctx, p),
   }))
 }
 
@@ -158,6 +281,49 @@ function isDisposable(status: PersonStatus, retainUntil: Date | null, disposed: 
   return status === 'LEFT' && !disposed && retainUntil !== null && retainUntil < today
 }
 
+/** 행의 고용 형태 · 업체 · 종료일(03-flows 39 · 리뷰 R-254) — 날짜는 'YYYY-MM-DD' */
+function employmentOfRow(p: { employment: PersonEmployment; vendor: string | null; endsOn: Date | null }): EmploymentFields {
+  return { employment: p.employment, vendor: p.vendor, endsOn: dayOf(p.endsOn) }
+}
+
+/** 외부 인력 필터 — 퇴사 제외. `ENDED` 는 종료 예정일이 오늘보다 이른 사람(03-flows 39) */
+function externalWhere(kind: 'ALL' | 'ENDED', today: string): Prisma.PersonWhereInput {
+  return {
+    employment: 'EXTERNAL', status: { not: 'LEFT' },
+    ...(kind === 'ENDED' ? { endsOn: { lt: dayToDate(today) } } : {}),
+  }
+}
+
+/** 고용 형태 입력을 저장할 값으로 — 규칙은 `nextEmployment` 하나(03-flows 39 "저장 규칙") */
+function employmentData(before: EmploymentFields, input: EmploymentInput): { employment: PersonEmployment; vendor: string | null; endsOn: Date | null } {
+  const next = nextEmployment(before, input)
+  if (typeof next === 'string') throw new Invalid(ko.employmentErrors[next])
+  return { employment: next.employment, vendor: next.vendor, endsOn: next.endsOn ? dayToDate(next.endsOn) : null }
+}
+
+/**
+ * 대시보드 "곧 만료" 의 외부 인력 줄(03-flows 39 · 리뷰 R-254) — 퇴사가 아닌 외부 인력 가운데 종료 예정일이 `days` 안이거나 지난 사람.
+ * `directory` 수정 권한(퇴사 처리를 할 사람)에게만 — 아니면 빈 목록. 이름 · 업체는 공개 범위를 두지 않는다(목록과 같음)
+ */
+export async function listExternalDue(ctx: Ctx, days: number): Promise<{ personId: string; name: string; vendor: string | null; on: string; days: number }[]> {
+  if (!canManageDirectory(ctx)) return []
+  const today = kstToday()
+  const rows = await prisma.person.findMany({
+    where: { employment: 'EXTERNAL', status: { not: 'LEFT' }, endsOn: { not: null, lte: dayToDate(shiftDays(today, days)) } },
+    select: { id: true, name: true, vendor: true, endsOn: true },
+  })
+  return rows.map((r) => {
+    const on = dayOf(r.endsOn)!
+    return { personId: r.id, name: r.name, vendor: r.vendor, on, days: daysBetween(today, on) }
+  })
+}
+
+/** 오늘 할 일 "외부 인력 종료 n명"(03-flows 39) — 종료 예정일이 지난 퇴사 전 외부 인력 수. `directory` 수정이 아니면 null(그리지 않음) */
+export async function countExternalEnded(ctx: Ctx): Promise<number | null> {
+  if (!canManageDirectory(ctx)) return null
+  return prisma.person.count({ where: externalWhere('ENDED', kstToday()) })
+}
+
 /** 직책의 길이 상한(02-data-model person.title, 리뷰 R-54) */
 export const TITLE_MAX = 40
 
@@ -171,19 +337,21 @@ function titleOf(raw: string | null | undefined): string | null | undefined {
 
 export async function createPerson(
   ctx: Ctx,
-  input: { email: string; name: string; orgId: string | null; jobRoleId: string | null; title?: string | null },
+  input: { email: string; name: string; orgId: string | null; jobRoleId: string | null; title?: string | null } & EmploymentInput,
 ): Promise<PersonDto> {
   requireManage(ctx)
   const name = input.name.trim()
   if (!name) throw new Invalid('이름을 입력해야 합니다.')
   const title = titleOf(input.title) ?? null
+  // 고용 형태(03-flows 39) — 보내지 않으면 임직원
+  const employment = employmentData({ employment: 'EMPLOYEE', vendor: null, endsOn: null }, input)
 
   try {
     const created = await prisma.$transaction(async (tx) => {
       const row = await tx.person.create({
         data: {
           email: input.email.trim().toLowerCase(), name,
-          orgId: input.orgId, jobRoleId: input.jobRoleId, title,
+          orgId: input.orgId, jobRoleId: input.jobRoleId, title, ...employment,
           // 직무를 정한 시각 — 직무 기본 라이선스 요청(account, 03-flows 21)이 읽는다(02-data-model person.jobAssignedAt)
           jobAssignedAt: input.jobRoleId ? new Date() : null,
         },
@@ -230,7 +398,7 @@ export async function updatePerson(
     name?: string; orgId?: string | null; jobRoleId?: string | null; title?: string | null
     /** 근무지(13-257) — 접속 위치를 볼 수 있고 켜져 있을 때만 받는다 */
     workLocationId?: string | null
-  },
+  } & EmploymentInput,
 ): Promise<{ regraded: number; skipped: number }> {
   requireManage(ctx)
   if (input.workLocationId !== undefined) {
@@ -252,6 +420,9 @@ export async function updatePerson(
       const place = await tx.workLocation.findUnique({ where: { id: input.workLocationId }, select: { archivedAt: true } })
       if (!place || place.archivedAt) throw new Invalid(ko.workLocationErrors.gone)
     }
+    // 고용 형태 · 업체 · 종료일(03-flows 39) — 셋 가운데 하나라도 오면 규칙대로 셋을 함께 적는다
+    const touchEmployment = input.employment !== undefined || input.vendor !== undefined || input.endsOn !== undefined
+    const employment = touchEmployment ? employmentData(employmentOfRow(before), input) : null
 
     const { count } = await tx.person.updateMany({
       where: { id: input.id, version: input.version },
@@ -261,6 +432,7 @@ export async function updatePerson(
         ...(input.jobRoleId !== undefined ? { jobRoleId: input.jobRoleId } : {}),
         ...(title !== undefined ? { title } : {}),
         ...(input.workLocationId !== undefined ? { workLocationId: input.workLocationId } : {}),
+        ...(employment ?? {}),
         // 직무를 바꾼 시각 — 같은 트랜잭션에서 적는다. 직무를 비우면 함께 비운다(02-data-model person.jobAssignedAt)
         ...(roleChanged ? { jobAssignedAt: input.jobRoleId ? new Date() : null } : {}),
         version: { increment: 1 },
@@ -408,7 +580,7 @@ export async function revertPersonLeft(
 ): Promise<void> {
   if (!canMarkPersonLeft(ctx)) throw new Forbidden()
   const reason = input.reason.trim()
-  if (!reason) throw new Invalid('퇴사를 되돌리는 사유를 적어야 합니다.')
+  if (!reason) throw new Invalid('퇴사 취소 사유를 적어야 합니다.')
   if (reason.length > REVERT_REASON_MAX) throw new Invalid(`사유는 ${REVERT_REASON_MAX}자까지 적을 수 있습니다.`)
 
   await prisma.$transaction(async (tx) => {
@@ -418,20 +590,20 @@ export async function revertPersonLeft(
     })
     if (!found) throw new NotFound(input.id)
     const { _count, ...before } = found
-    if (_count.disposals > 0) throw new Conflict('파기한 사람은 퇴사를 되돌릴 수 없습니다. 새 사람으로 등록하십시오.')
-    if (before.status !== 'LEFT') throw new Conflict('퇴사한 사람만 되돌릴 수 있습니다.')
+    if (_count.disposals > 0) throw new Conflict('파기한 사람은 퇴사를 취소할 수 없습니다. 새 사람으로 등록하십시오.')
+    if (before.status !== 'LEFT') throw new Conflict('퇴사한 사람만 퇴사를 취소할 수 있습니다.')
 
     const { count } = await tx.person.updateMany({
       where: { id: before.id, version: input.version },
       data: { status: 'ACTIVE', retainUntil: null, version: { increment: 1 } },
     })
-    if (count === 0) throw new Conflict('다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 하십시오.')
+    if (count === 0) throw new Conflict('다른 사람이 먼저 수정했습니다. 새로 불러온 뒤 다시 하십시오.')
     await unlockLoginOfPerson(tx, ctx, { email: before.email })
 
     const after = await tx.person.findUniqueOrThrow({ where: { id: before.id } })
     await writeChangeLog(tx, ctx, {
       entity: 'person', entityId: before.id, type: 'PERSON_STATUS',
-      label: `${before.name} → ${changeEnumWord('person', 'status', 'ACTIVE')} (퇴사 되돌리기)`,
+      label: `${before.name} → ${changeEnumWord('person', 'status', 'ACTIVE')} (퇴사 취소)`,
       action: 'UPDATE', before, after: { ...after, reason },
     })
   })
@@ -445,6 +617,7 @@ export async function revertPersonLeft(
  */
 export async function disposePerson(ctx: Ctx, input: { id: string; version: number }, now = new Date()): Promise<void> {
   if (!canMarkPersonLeft(ctx)) throw new Forbidden()
+  let pledgeFiles: string[] = []
   await prisma.$transaction(async (tx) => {
     const p = await tx.person.findUnique({
       where: { id: input.id },
@@ -460,14 +633,23 @@ export async function disposePerson(ctx: Ctx, input: { id: string; version: numb
 
     const { count } = await tx.person.updateMany({
       where: { id: p.id, version: input.version },
-      data: { name: DISPOSED_NAME, email: disposedEmail(p.id), title: null, workLocationId: null, version: { increment: 1 } },
+      data: { name: DISPOSED_NAME, email: disposedEmail(p.id), title: null, workLocationId: null, vendor: null, endsOn: null, version: { increment: 1 } },
     })
-    if (count === 0) throw new Conflict('다른 사람이 먼저 고쳤습니다. 새로 불러온 뒤 다시 하십시오.')
+    if (count === 0) throw new Conflict('다른 사람이 먼저 수정했습니다. 새로 불러온 뒤 다시 하십시오.')
     // 가리기 **전의** 이메일로 계정을 찾는다.
     await maskLoginOfEmail(tx, ctx, p.email)
+    // 임직원 자동 반영의 보인 시각 · 확인 필요 줄(03-flows 14-3 "보관" · 18) — 같은 directory 의 표라 같은 트랜잭션에서
+    await tx.peopleSyncSeen.deleteMany({ where: { email: p.email } })
+    await tx.peopleSyncCheck.deleteMany({ where: { personId: p.id } })
+    await tx.peopleSyncHidden.deleteMany({ where: { personId: p.id } })
     await tx.personDisposal.create({
       data: { personId: p.id, retainedUntil: p.retainUntil!, disposedAt: now, disposedBy: ctx.userId, method: 'MASK' },
     })
+    // 보안 서약 · 교육 이수(03-flows 18 · 34, 리뷰 R-238) — 줄을 지우고, 서약서 파일은 커밋 뒤 지운다
+    pledgeFiles = (await tx.securityPledge.findMany({ where: { personId: p.id, fileKey: { not: null } }, select: { fileKey: true } }))
+      .map((f) => f.fileKey!)
+    await tx.securityPledge.deleteMany({ where: { personId: p.id } })
+    await tx.trainingCompletion.deleteMany({ where: { personId: p.id } })
     // 파기할 사람이 0명이 되면 — 보유기간 경과 묶음 알림을 같은 트랜잭션에서 처리 완료로(03-decisions 13-28, 03-flows 17)
     if ((await tx.person.count({ where: retentionOverdue(kstToday(now)) })) === 0) {
       await resolveNotices(tx, 'PERSON_RETENTION', null, now)
@@ -480,6 +662,7 @@ export async function disposePerson(ctx: Ctx, input: { id: string; version: numb
       after: { method: 'MASK' },
     })
   })
+  await deletePledgeFiles(input.id, pledgeFiles)
 }
 
 // ── 조직 ──────────────────────────────────────────────
@@ -734,8 +917,8 @@ export async function updateOrg(
       await tx.$queryRaw`SELECT 1 FROM person WHERE id = ${input.headId}::uuid FOR UPDATE`
       const head = await tx.person.findUnique({ where: { id: input.headId }, select: { orgId: true, status: true } })
       if (!head) throw new NotFound(input.headId)
-      if (head.orgId !== input.id) throw new Conflict('조직장은 이 조직에 바로 속한 임직원 가운데 고르십시오.')
-      if (head.status !== 'ACTIVE') throw new Conflict('조직장은 재직 중인 임직원 가운데 고르십시오.')
+      if (head.orgId !== input.id) throw new Conflict('조직장은 이 조직에 바로 속한 임직원 가운데 선택하십시오.')
+      if (head.status !== 'ACTIVE') throw new Conflict('조직장은 재직 중인 임직원 가운데 선택하십시오.')
     }
 
     const { count } = await tx.org.updateMany({
@@ -770,6 +953,10 @@ export async function deleteOrg(ctx: Ctx, id: string): Promise<void> {
 
     const people = await tx.person.count({ where: { orgId: id } })
     if (people > 0) throw new Conflict(`소속 임직원이 ${people}명 있어 지울 수 없습니다.`)
+
+    // 공용 자산의 사용 조직(03-flows 6 "공용 배정" · 리뷰 385) — 지우면 "사용 중 · 사용자 없음" 이 되므로 막는다
+    const shared = await countSharedAssetsOfOrgTx(tx, id)
+    if (shared > 0) throw new Conflict(`공용 자산이 ${shared}대 있어 지울 수 없습니다.`)
 
     await tx.org.delete({ where: { id } })
     await writeChangeLog(tx, ctx, {
@@ -961,7 +1148,7 @@ function requireImportPeople(ctx: Ctx) {
   if (!canManageDirectory(ctx)) throw new NotFound()
 }
 
-function readPeopleCsv(bytes: Uint8Array): { at: Record<PeopleImportColumn, number>; rows: string[][] } {
+function readPeopleCsv(bytes: Uint8Array): { at: PeopleImportAt; rows: string[][] } {
   if (bytes.byteLength > PEOPLE_IMPORT_MAX_BYTES) throw new Invalid(ko.importTooBig)
   let text: string
   try {
@@ -987,12 +1174,12 @@ function readPeopleCsv(bytes: Uint8Array): { at: Record<PeopleImportColumn, numb
 /** 지금 원장으로 줄마다 판정한다. 적용은 트랜잭션 안에서 같은 함수를 부른다 */
 async function judgePeopleFile(tx: Prisma.TransactionClient, file: ReturnType<typeof readPeopleCsv>): Promise<JudgedPersonRow[]> {
   const [people, orgs, roles] = await Promise.all([
-    tx.person.findMany({ select: { id: true, email: true, name: true, orgId: true, jobRoleId: true, title: true, status: true, version: true } }),
+    tx.person.findMany({ select: { id: true, email: true, name: true, orgId: true, jobRoleId: true, title: true, status: true, version: true, employment: true, vendor: true, endsOn: true } }),
     tx.org.findMany({ select: { id: true, parentId: true, name: true } }),
     tx.jobRole.findMany({ select: { id: true, name: true } }),
   ])
   return judgePeopleRows(file.at, file.rows, {
-    people, orgs: orgLookup(orgs), roles: new Map(roles.map((r) => [r.name.trim(), r.id])),
+    people: people.map((p) => ({ ...p, endsOn: dayOf(p.endsOn) })), orgs: orgLookup(orgs), roles: new Map(roles.map((r) => [r.name.trim(), r.id])),
   })
 }
 
@@ -1038,6 +1225,7 @@ export async function applyPeopleImport(ctx: Ctx, input: { bytes: Uint8Array; fi
           const row = await tx.person.create({
             data: {
               email: r.email, name: r.set.name, orgId: r.set.orgId, jobRoleId: r.set.jobRoleId, title: r.set.title,
+              employment: r.set.employment, vendor: r.set.vendor, endsOn: r.set.endsOn ? dayToDate(r.set.endsOn) : null,
               jobAssignedAt: now,
             },
           })
@@ -1050,7 +1238,11 @@ export async function applyPeopleImport(ctx: Ctx, input: { bytes: Uint8Array; fi
           const before = await tx.person.findUniqueOrThrow({ where: { id: r.personId } })
           const { count } = await tx.person.updateMany({
             where: { id: r.personId, version: r.version },
-            data: { ...r.set, ...(r.set.jobRoleId ? { jobAssignedAt: now } : {}), version: { increment: 1 } },
+            data: {
+              ...r.set,
+              ...(r.set.endsOn !== undefined ? { endsOn: r.set.endsOn ? dayToDate(r.set.endsOn) : null } : {}),
+              ...(r.set.jobRoleId ? { jobAssignedAt: now } : {}), version: { increment: 1 },
+            },
           })
           if (count === 0) throw new Conflict(ko.stale)
           const after = await tx.person.findUniqueOrThrow({ where: { id: r.personId } })
@@ -1076,12 +1268,12 @@ export async function applyPeopleImport(ctx: Ctx, input: { bytes: Uint8Array; fi
   }
 }
 
-/** 예시 CSV(07-permissions "내려받기 지점") — 열 다섯 개 · 예시 두 줄. 원장 값은 담지 않는다 */
+/** 예시 CSV(07-permissions "내려받기 지점") — 열 다섯 개 + 선택 열 셋(리뷰 R-254) · 예시 두 줄. 원장 값은 담지 않는다 */
 export async function getPeopleImportTemplate(ctx: Ctx): Promise<{ filename: string; body: string }> {
   if (!canManageDirectory(ctx)) throw new NotFound()
   return {
     filename: peopleTemplateFilename(kstToday()),
-    body: toCsv([...PEOPLE_IMPORT_COLUMNS], PEOPLE_TEMPLATE_ROWS.map((r) => [...r])),
+    body: toCsv([...PEOPLE_IMPORT_COLUMNS, ...PEOPLE_IMPORT_OPTIONAL], PEOPLE_TEMPLATE_ROWS.map((r) => [...r])),
   }
 }
 
@@ -1142,6 +1334,8 @@ export async function getPersonDetail(ctx: Ctx, personId: string): Promise<Perso
       jobRole: { select: { id: true, name: true, ciaC: true, ciaI: true, ciaA: true } },
       workLocation: { select: { id: true, name: true } },
       _count: { select: { disposals: true } },
+      syncCheck: { select: { reason: true } },
+      syncHidden: { select: { reason: true } },
     },
   })
   if (!p) throw new NotFound(personId)
@@ -1153,6 +1347,8 @@ export async function getPersonDetail(ctx: Ctx, personId: string): Promise<Perso
   return {
     id: p.id, version: p.version, name: p.name, status: p.status as PersonStatus,
     orgId: p.orgId, orgName: p.org?.name ?? null, title: p.title,
+    ...employmentOfRow(p),
+    endsDays: externalDaysLeft(employmentOfRow(p), kstToday()),
     ...(canSeeField(ctx, fields.email, own) ? { email: p.email } : {}),
     ...(canSeeField(ctx, fields.job, own)
       ? { job: job ? { id: job.id, name: job.name, grade: securityGrade(job.ciaC, job.ciaI, job.ciaA) as Grade } : null }
@@ -1160,6 +1356,11 @@ export async function getPersonDetail(ctx: Ctx, personId: string): Promise<Perso
     disposed,
     disposable: isDisposable(p.status as PersonStatus, p.retainUntil, disposed, dayToDate(kstToday())),
     ...(place ? { workLocation: p.workLocation } : {}),
+    ...(canManageDirectory(ctx) ? { security: await securityOf(p.id) } : {}),
+    // "자동" 태그(03-flows 14-3 · 리뷰 R-300) — 기능이 꺼지면 없다
+    ...(p.syncCreatedAt && !disposed && isFeatureOn(ctx.features, PEOPLE_SYNC) ? { syncCreatedDay: kstToday(p.syncCreatedAt) } : {}),
+    // 상세 ⋯ [대상 아님] — 확인 필요 줄이 있는 사람만(13-357 ⑦)
+    ...(() => { const r = !disposed && isFeatureOn(ctx.features, PEOPLE_SYNC) ? syncReasonOf(p) : null; return r ? { syncCheck: r } : {} })(),
   }
 }
 
@@ -1278,4 +1479,902 @@ export async function deleteWorkLocation(ctx: Ctx, id: string): Promise<{ archiv
 export async function listWorkLocationOptions(ctx: Ctx): Promise<{ id: string; name: string }[]> {
   if (!canSeeAccessLocation(ctx)) throw new NotFound()
   return prisma.workLocation.findMany({ where: { archivedAt: null }, orderBy: { name: 'asc' }, select: { id: true, name: true } })
+}
+
+// ── 보안 서약 · 교육 이수(03-flows 34, 03-decisions 13-284 · 리뷰 R-238 — ISMS-P 2.2.3 · 2.2.4) ─────────
+// 보기 · 기록 · 내려받기 · 가져오기는 모두 `directory` 수정이다(07-permissions). 아니면 없는 것과 같다(404).
+
+function requireSecurity(ctx: Ctx) {
+  if (!canManageDirectory(ctx)) throw new NotFound()
+}
+
+/** 목록 "보안" 필터의 조건 — 퇴사자는 두 값 모두에서 빠진다 */
+function securityWhere(f: SecurityFilter, today: string): Prisma.PersonWhereInput {
+  const y = yearRange(today)
+  return f === 'pledge'
+    ? { status: { not: 'LEFT' }, pledges: { none: {} } }
+    : { status: { not: 'LEFT' }, trainings: { none: { completedOn: { gte: dayToDate(y.from), lte: dayToDate(y.to) } } } }
+}
+
+/** 임직원 상세 머리의 두 칸 — 서약일이 가장 늦은 줄 · 이수일이 가장 늦은 줄 */
+async function securityOf(personId: string): Promise<NonNullable<PersonDetailDto['security']>> {
+  const [pledge, training] = await Promise.all([
+    prisma.securityPledge.findFirst({
+      where: { personId }, orderBy: [{ signedOn: 'desc' }, { createdAt: 'desc' }],
+      select: { id: true, signedOn: true, fileKey: true, filename: true, source: true, provider: true, createdAt: true },
+    }),
+    prisma.trainingCompletion.findFirst({
+      where: { personId }, orderBy: { completedOn: 'desc' }, select: { completedOn: true, source: true, provider: true, createdAt: true },
+    }),
+  ])
+  const trainedOn = training ? dayOf(training.completedOn) : null
+  return {
+    pledge: pledge
+      ? {
+        id: pledge.id, day: dayOf(pledge.signedOn)!, hasFile: pledge.fileKey !== null,
+        // 출처는 날짜의 title 에만(13-290 ③) — 자동 수집 · 첨부. 첨부가 없는 직접 기록은 title 없음
+        origin: { source: pledge.source, provider: pledge.provider, at: pledge.createdAt.toISOString(), filename: pledge.filename },
+      }
+      : null,
+    trainedOn,
+    trainedOrigin: training ? { source: training.source, provider: training.provider, at: training.createdAt.toISOString(), filename: null } : null,
+    trainedThisYear: isThisYear(trainedOn, kstToday()),
+  }
+}
+
+/** 파일 이름 — 경로를 떼고 200자로, 보이지 않는 글자는 지운다(첨부와 같다) */
+function cleanFileName(name: string): string {
+  const base = name.split(/[\\/]/).pop() ?? ''
+  const v = base.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 200)
+  return v || 'file'
+}
+
+async function deletePledgeFiles(personId: string, keys: readonly string[]): Promise<void> {
+  for (const k of keys) {
+    await fileStore().delete(k).catch((e) => {
+      log.warn({ personId, ...errFields(e) }, '서약 줄은 지웠으나 서약서 파일을 지우지 못했다')
+    })
+  }
+}
+
+/**
+ * 보안 서약 기록(03-flows 34 "서약 입력") — 새 줄 하나. 파일이 있으면 저장소에 먼저 두고 줄을 만든다(못 만들면 파일을 지운다 — 첨부와 같다).
+ * 퇴사자 · 파기한 사람은 받지 않는다. 미래 날짜 · 빈 파일 · 10MB 초과는 거절. 저장과 `PERSON_PLEDGE` 가 한 트랜잭션.
+ */
+export async function recordPledge(
+  ctx: Ctx, input: { personId: string; signedOn: string; file?: { name: string; bytes: Uint8Array } }, now: Date = new Date(),
+): Promise<{ id: string }> {
+  requireSecurity(ctx)
+  const bad = pledgeDayError(input.signedOn, kstToday(now))
+  if (bad) throw new Invalid(bad === 'future' ? ko.pledgeFuture : ko.pledgeDayShape)
+  const file = input.file
+  if (file && file.bytes.byteLength === 0) throw new Invalid(ko.pledgeEmptyFile)
+  if (file && file.bytes.byteLength > PLEDGE_FILE_MAX_BYTES) throw new Invalid(ko.pledgeTooBig)
+  const person = await prisma.person.findUnique({
+    where: { id: input.personId }, select: { id: true, name: true, email: true, status: true, _count: { select: { disposals: true } } },
+  })
+  if (!person) throw new NotFound()
+  if (person.status === 'LEFT' || person._count.disposals > 0) throw new Conflict(ko.pledgeLeft)
+  const id = crypto.randomUUID()
+  const fileKey = file ? `pledges/${id}` : null
+  const filename = file ? cleanFileName(file.name) : null
+  if (file && fileKey) await fileStore().put(fileKey, file.bytes, 'application/octet-stream')
+  try {
+    await prisma.$transaction(async (tx) => {
+      await tx.securityPledge.create({
+        data: {
+          id, personId: person.id, signedOn: dayToDate(input.signedOn), fileKey, filename, size: file?.bytes.byteLength ?? null,
+          createdBy: ctx.userId, createdAt: now,
+        },
+      })
+      await writeChangeLog(tx, ctx, {
+        entity: 'person', entityId: person.id, type: 'PERSON_PLEDGE', label: `${person.name} <${person.email}>`, action: 'CREATE',
+        after: { signedOn: input.signedOn, filename, size: file?.bytes.byteLength ?? null },
+      })
+    })
+  } catch (e) {
+    if (fileKey) await fileStore().delete(fileKey).catch(() => {})
+    throw e
+  }
+  return { id }
+}
+
+/**
+ * 서약서 내려받기 — 절대 규칙 7 의 "첨부 다운로드" 지점(07-permissions "내려받기 지점"). 정책을 먼저 묻고, 서약 행이 주소의 사람 것인지
+ * 확인한 뒤에 파일을 읽는다. 아니면 없는 것과 같다.
+ */
+export async function getPledgeFile(ctx: Ctx, personId: string, pledgeId: string): Promise<{ filename: string; bytes: Uint8Array }> {
+  if (!canManageDirectory(ctx)) throw new NotFound()
+  const row = await prisma.securityPledge.findUnique({ where: { id: pledgeId }, select: { personId: true, fileKey: true, filename: true } })
+  if (!row || row.personId !== personId || !row.fileKey) throw new NotFound()
+  const bytes = await fileStore().get(row.fileKey)
+  if (!bytes) throw new NotFound()
+  return { filename: row.filename ?? 'file', bytes }
+}
+
+/**
+ * 배정 창 한 줄(03-flows 34 "배정") — 고른 사람들 가운데 서약 줄이 없는 사람 id. 배정하는 사람에게 기록 유무만 알린다(날짜 · 파일은 싣지 않는다).
+ * 이 판정은 배정 창을 그리는 모듈이 자기 권한으로 이미 막았다 — 여기서는 사람 목록 조회(`directory` 조회)만 본다.
+ */
+export async function listPledgelessIds(ctx: Ctx, ids: readonly string[]): Promise<string[]> {
+  // 안내 줄일 뿐이다 — 임직원 조회가 없으면 막지 않고 아무도 표시하지 않는다(배정 화면이 404 가 되지 않게)
+  if (!canReadDirectory(ctx) || ids.length === 0) return []
+  const rows = await prisma.person.findMany({ where: { id: { in: [...ids] }, pledges: { none: {} } }, select: { id: true } })
+  return rows.map((r) => r.id)
+}
+
+/** 정기 점검 "교육 이수 확인" 건수(04-architecture `checkCounts`) — 받은 `tx` 로만. 재직자(ACTIVE)의 올해 이수 · 미이수 */
+export async function countTrainingReviewTx(tx: Prisma.TransactionClient): Promise<{ completed: number; missing: number }> {
+  const y = yearRange(kstToday())
+  const range = { gte: dayToDate(y.from), lte: dayToDate(y.to) }
+  const [all, completed] = await Promise.all([
+    tx.person.count({ where: { status: 'ACTIVE' } }),
+    tx.person.count({ where: { status: 'ACTIVE', trainings: { some: { completedOn: range } } } }),
+  ])
+  return { completed, missing: all - completed }
+}
+
+// 교육 이수 가져오기 — 임직원 가져오기(14-1)와 같은 크기 · 행 수 상한, 같은 네 단계. 묶음 · 이력 · 되돌리기 없음
+
+function readTrainingCsv(bytes: Uint8Array): { at: Record<TrainingImportColumn, number>; rows: string[][] } {
+  if (bytes.byteLength > PEOPLE_IMPORT_MAX_BYTES) throw new Invalid(ko.importTooBig)
+  let text: string
+  try {
+    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+  } catch {
+    throw new Invalid(ko.importNotUtf8)
+  }
+  let table: string[][]
+  try {
+    table = parseCsv(text)
+  } catch (e) {
+    if (e instanceof CsvError) throw new Invalid(e.message)
+    throw e
+  }
+  if (table.length < 2) throw new Invalid(ko.importNeedRows)
+  if (table.length - 1 > PEOPLE_IMPORT_MAX_ROWS) throw new Invalid(ko.importTooManyRows)
+  const head = readTrainingHeader(table[0]!)
+  if ('missing' in head) throw new Invalid(ko.importMissingCols(head.missing.join(', ')))
+  return { at: head.at, rows: table.slice(1) }
+}
+
+async function judgeTrainingFile(tx: Prisma.TransactionClient, file: ReturnType<typeof readTrainingCsv>, today: string): Promise<JudgedTrainingRow[]> {
+  const people = await tx.person.findMany({ select: { id: true, email: true, status: true } })
+  const existing = await tx.trainingCompletion.findMany({ select: { personId: true, completedOn: true } })
+  return judgeTrainingRows(file.at, file.rows, {
+    people: people.map((p) => ({ ...p, status: p.status as PersonStatus })),
+    existing: new Set(existing.map((e) => `${e.personId}|${dayOf(e.completedOn)}`)),
+    today,
+  })
+}
+
+function trainingPreviewOf(rows: readonly JudgedTrainingRow[]): TrainingImportPreviewDto {
+  const { done, unknown, error } = countTraining(rows)
+  return {
+    counts: { done, unknown, error },
+    errors: rows.flatMap((r) => (r.kind === 'ERROR' ? [{ rowNo: r.rowNo, reasons: r.reasons }] : [])),
+    fingerprint: createHash('sha256').update(JSON.stringify(rows)).digest('hex'),
+  }
+}
+
+/** 미리보기 — 저장하지 않는다. 파일 원문도 남기지 않는다 */
+export async function getTrainingImportPreview(ctx: Ctx, bytes: Uint8Array): Promise<TrainingImportPreviewDto> {
+  requireSecurity(ctx)
+  return trainingPreviewOf(await judgeTrainingFile(prisma, readTrainingCsv(bytes), kstToday()))
+}
+
+/**
+ * 적용 — 트랜잭션 하나(03-flows 34). 같은 파일을 다시 판정해 지문이 다르면 아무것도 바꾸지 않고 새 미리보기를 돌려준다. 이수 줄만 넣고
+ * (이미 있는 줄은 건너뜀), `TRAINING_IMPORT` 한 줄(건수만)을 남긴 뒤 정기 점검 "교육 이수 확인" 올해 줄이 비었으면 완료한다(같은 트랜잭션).
+ */
+export async function applyTrainingImport(
+  ctx: Ctx, input: { bytes: Uint8Array; fingerprint: string }, now: Date = new Date(),
+): Promise<TrainingImportApplyDto> {
+  requireSecurity(ctx)
+  const file = readTrainingCsv(input.bytes)
+  return prisma.$transaction(async (tx): Promise<TrainingImportApplyDto> => {
+    const rows = await judgeTrainingFile(tx, file, kstToday(now))
+    const preview = trainingPreviewOf(rows)
+    if (preview.fingerprint !== input.fingerprint) return { applied: false, preview }
+    const add = new Map<string, { personId: string; day: string }>()
+    for (const r of rows) if (r.kind === 'DONE' && !r.exists) add.set(`${r.personId}|${r.day}`, { personId: r.personId, day: r.day })
+    if (add.size > 0) {
+      await tx.trainingCompletion.createMany({
+        data: [...add.values()].map((a) => ({ personId: a.personId, completedOn: dayToDate(a.day), createdBy: ctx.userId, createdAt: now })),
+        skipDuplicates: true,
+      })
+    }
+    const counts = countTraining(rows)
+    await writeChangeLog(tx, ctx, {
+      entity: 'training_completion', entityId: crypto.randomUUID(), type: 'TRAINING_IMPORT',
+      label: ko.trainingImportTitle, action: 'CREATE',
+      after: { done: counts.done, added: counts.added, unknown: counts.unknown, error: counts.error },
+    })
+    const checked = await completeCheckByImportIn(tx, ctx, 'TRAINING_REVIEW', now)
+    return { applied: true, counts: { done: counts.done, unknown: counts.unknown, error: counts.error }, checked }
+  }, { timeout: 120_000, maxWait: 10_000 })
+}
+
+/** 예시 CSV(07-permissions "내려받기 지점") — 열 둘 · 예시 두 줄. 원장 값은 담지 않는다 */
+export async function getTrainingImportTemplate(ctx: Ctx): Promise<{ filename: string; body: string }> {
+  if (!canManageDirectory(ctx)) throw new NotFound()
+  return {
+    filename: trainingTemplateFilename(kstToday()),
+    body: toCsv([...TRAINING_IMPORT_COLUMNS], TRAINING_TEMPLATE_ROWS.map((r) => [...r])),
+  }
+}
+
+// ── 보안 교육 이수 · 서약 자동 수집(03-flows 34 "자동 수집", 03-decisions 13-290 · 리뷰 R-244) ─────────────────
+
+/** 종류 하나의 결과 — 공급자가 없으면 건너뜀, 실패는 까닭 코드만 */
+export type TrainingSyncOutcome =
+  | { skipped: 'no-provider' }
+  | { ok: true; received: number; matched: number; added: number; unknown: number }
+  | { ok: false; reason: SyncFailReason }
+
+async function defaultSyncAlert(text: string): Promise<void> {
+  const { postMessenger } = await import('@/core/app/notify')
+  await postMessenger(text)
+}
+
+/** 원장에 없는 이메일 목록을 다시 쓴다 — 다시 보인 이메일은 처음 보인 시각을 두고, 보이지 않은 이메일은 지운다(02-data-model) */
+async function rewriteUnknownTx(tx: Prisma.TransactionClient, kind: SyncKind, unknown: ReadonlyMap<string, number>, now: Date): Promise<void> {
+  const emails = [...unknown.keys()]
+  await tx.trainingSyncUnknown.deleteMany({ where: { kind, ...(emails.length ? { email: { notIn: emails } } : {}) } })
+  for (const [email, count] of unknown) {
+    await tx.trainingSyncUnknown.upsert({
+      where: { kind_email: { kind, email } }, create: { kind, email, firstSeenAt: now, count }, update: { count },
+    })
+  }
+}
+
+/**
+ * 매일 작업 `training-sync`(05:40). 종류(교육 · 서약)마다 따로 — 한쪽이 실패해도 다른 쪽은 돈다. 공급자가 없으면 그 종류는 아무것도 하지 않는다.
+ * 받은 기록을 이메일로 사람에 맞춰 **한 트랜잭션에서** 줄 넣기 · 변경 이력(수행자 "자동 수집", 건수만) · 실행 기록 · 원장에 없는 이메일 목록을
+ * 함께 쓴다(절대 규칙 6). 실패하면 실행 기록만 남기고 운영 경보 한 줄 — 까닭 코드뿐(절대 규칙 9).
+ */
+export async function runTrainingSync(
+  fetchFn: SyncFetch = realSyncFetch, alert: (text: string) => Promise<void> = defaultSyncAlert, now: Date = new Date(),
+  env: SyncEnv = process.env,
+): Promise<Record<SyncKind, TrainingSyncOutcome>> {
+  return {
+    TRAINING: await syncOne('TRAINING', fetchFn, alert, now, env),
+    PLEDGE: await syncOne('PLEDGE', fetchFn, alert, now, env),
+  }
+}
+
+async function syncOne(
+  kind: SyncKind, f: SyncFetch, alert: (text: string) => Promise<void>, now: Date, env: SyncEnv,
+): Promise<TrainingSyncOutcome> {
+  const provider = syncProvider(kind, env)
+  if (!provider) return { skipped: 'no-provider' }
+  const fail = async (e: unknown): Promise<TrainingSyncOutcome> => {
+    const reason = reasonOf(e)
+    // 실행 기록 행 자체가 기록이다(03-service "이력을 따로 남기지 않는 자리")
+    await prisma.$transaction((tx) => tx.trainingSyncRun.create({ data: { kind, provider, startedAt: now, ok: false, failReason: reason } }))
+    log.warn({ kind, provider, reason }, '보안 교육 · 서약 자동 수집 실패')
+    await alert(`[K-ITAM] ${kind === 'TRAINING' ? '보안 교육 이수' : '보안 서약'} 자동 수집 실패 — ${provider} · ${reason} · ${kstToday(now)}`).catch(() => {
+      log.warn({ kind, provider }, '자동 수집 실패 경보를 보내지 못했다')
+    })
+    return { ok: false, reason }
+  }
+  let got: { records: SyncRecord[]; received: number }
+  let session: DocusignSession | null = null
+  try {
+    if (kind === 'TRAINING') got = await fetchXapi(f, now, env)
+    else {
+      session = await docusignSession(f, now, env)
+      got = await fetchDocusign(f, session, now, env)
+    }
+  } catch (e) {
+    return fail(e)
+  }
+
+  const people = await prisma.person.findMany({ select: { id: true, email: true, status: true } })
+  const m = matchRecords(got.records, people)
+
+  // 서약: 이미 넣은 서명은 건너뛰고, 새 서명의 서명본을 트랜잭션 앞에 저장한다(실패하면 지운다 — 직접 기록과 같다)
+  type NewPledge = { id: string; personId: string; day: string; externalId: string; fileKey: string | null; size: number | null }
+  const pledges: NewPledge[] = []
+  if (kind === 'PLEDGE') {
+    const ids = [...new Set(m.toAdd.map((r) => r.externalId!).filter(Boolean))]
+    const have = new Set((await prisma.securityPledge.findMany({
+      where: { provider: 'DOCUSIGN', externalId: { in: ids } }, select: { externalId: true },
+    })).map((r) => r.externalId))
+    const seen = new Set<string>()
+    for (const r of m.toAdd) {
+      if (!r.externalId || have.has(r.externalId) || seen.has(r.externalId)) continue
+      seen.add(r.externalId)
+      const id = crypto.randomUUID()
+      const bytes = session && r.envelopeId ? await fetchDocusignFile(f, session, r.envelopeId) : null
+      // 10MB 를 넘거나 받지 못한 서명본은 날짜만 남긴다(02-data-model `security_pledge.fileKey`)
+      const keep = bytes && bytes.byteLength > 0 && bytes.byteLength <= PLEDGE_FILE_MAX_BYTES ? bytes : null
+      const fileKey = keep ? `pledges/${id}` : null
+      if (keep && fileKey) await fileStore().put(fileKey, keep, 'application/octet-stream')
+      pledges.push({ id, personId: r.personId, day: r.day, externalId: r.externalId, fileKey, size: keep?.byteLength ?? null })
+    }
+  }
+
+  try {
+    const added = await prisma.$transaction(async (tx) => {
+      let added = 0
+      if (kind === 'TRAINING') {
+        const rows = new Map<string, { personId: string; day: string }>()
+        for (const r of m.toAdd) rows.set(`${r.personId}|${r.day}`, { personId: r.personId, day: r.day })
+        if (rows.size > 0) {
+          // 이미 있는 (사람, 이수일) 줄은 그대로 — 먼저 넣은 출처가 남는다
+          const res = await tx.trainingCompletion.createMany({
+            data: [...rows.values()].map((r) => ({
+              personId: r.personId, completedOn: dayToDate(r.day), source: 'SYNC' as const, provider, createdBy: 'system', createdAt: now,
+            })),
+            skipDuplicates: true,
+          })
+          added = res.count
+        }
+      } else if (pledges.length > 0) {
+        const res = await tx.securityPledge.createMany({
+          data: pledges.map((p) => ({
+            id: p.id, personId: p.personId, signedOn: dayToDate(p.day), fileKey: p.fileKey,
+            filename: p.fileKey ? `${p.day}.pdf` : null, size: p.size,
+            source: 'SYNC' as const, provider, externalId: p.externalId, createdBy: 'system', createdAt: now,
+          })),
+          skipDuplicates: true,
+        })
+        added = res.count
+      }
+      const counts = { received: got.received, matched: m.matched, added, unknown: m.unknown.size }
+      if (added > 0) {
+        // 건수만 — 이메일 · 이름을 적지 않는다(03-flows 34 "맞춤 · 저장")
+        await writeCollectChangeLog(tx, {
+          entity: kind === 'TRAINING' ? 'training_completion' : 'security_pledge', entityId: crypto.randomUUID(),
+          type: kind === 'TRAINING' ? 'TRAINING_SYNC' : 'PLEDGE_SYNC',
+          label: kind === 'TRAINING' ? ko.syncTrainingTitle : ko.syncPledgeTitle, action: 'CREATE', after: counts,
+        })
+      }
+      await tx.trainingSyncRun.create({ data: { kind, provider, startedAt: now, ok: true, ...counts } })
+      await rewriteUnknownTx(tx, kind, m.unknown, now)
+      return added
+    }, { timeout: 120_000, maxWait: 10_000 })
+    return { ok: true, received: got.received, matched: m.matched, added, unknown: m.unknown.size }
+  } catch (e) {
+    for (const p of pledges) if (p.fileKey) await fileStore().delete(p.fileKey).catch(() => {})
+    throw e
+  }
+}
+
+/** 수집 실행 기록의 보관 기간(05-operations "보관 기간 정리 작업") */
+const SYNC_RUN_RETAIN_YEARS = 1
+
+/** `training-sync-run-cleanup` — 1년 지난 실행 기록을 지운다. 건수 · 까닭 코드뿐이라 지운 사실은 남기지 않는다 */
+export async function runTrainingSyncCleanup(now: Date = new Date()): Promise<{ deleted: number }> {
+  const before = kstDayStart(shiftDayYears(kstToday(now), -SYNC_RUN_RETAIN_YEARS))
+  const r = await prisma.$transaction((tx) => tx.trainingSyncRun.deleteMany({ where: { startedAt: { lt: before } } }))
+  return { deleted: r.count }
+}
+
+/** 외부 연동 줄 하나(03-flows 34 "외부 연동 줄") — 최고 관리자만. 화면이 기능 켜짐을 먼저 본다 */
+async function syncLine(kind: SyncKind, now: Date, env: SyncEnv): Promise<TrainingSyncLineDto> {
+  const provider = syncProvider(kind, env)
+  if (!provider) return { kind, state: 'NONE' }
+  const [lastOk, last] = await Promise.all([
+    prisma.trainingSyncRun.findFirst({ where: { kind, provider, ok: true }, orderBy: { startedAt: 'desc' }, select: { startedAt: true } }),
+    prisma.trainingSyncRun.findFirst({ where: { kind, provider }, orderBy: { startedAt: 'desc' }, select: { ok: true, startedAt: true } }),
+  ])
+  if (!last) return { kind, state: 'NO_RUN', provider }
+  const unknownRows = lastOk
+    ? await prisma.trainingSyncUnknown.findMany({ where: { kind }, orderBy: [{ firstSeenAt: 'asc' }, { email: 'asc' }], take: 500 })
+    : []
+  const unknown = unknownRows.map((u) => ({ email: u.email, masked: maskLogin(u.email) ?? '', firstSeenDay: kstToday(u.firstSeenAt), count: u.count }))
+  if (last.ok) return { kind, state: 'OK', provider, lastOkAt: last.startedAt.toISOString(), days: 0, warn: false, unknown }
+  const firstFail = await prisma.trainingSyncRun.findFirst({
+    where: { kind, provider, ok: false, ...(lastOk ? { startedAt: { gt: lastOk.startedAt } } : {}) },
+    orderBy: { startedAt: 'asc' }, select: { startedAt: true },
+  })
+  const days = daysBetween(kstToday(firstFail?.startedAt ?? last.startedAt), kstToday(now))
+  return { kind, state: 'FAILING', provider, lastOkAt: lastOk?.startedAt.toISOString() ?? null, days, warn: days > SYNC_FAIL_WARN_DAYS, unknown }
+}
+
+/** 일반 설정 › 외부 연동 "보안 교육 이수" · "보안 서약" 두 줄 — 최고 관리자 · 기능이 켜졌을 때만. 아니면 null(그리지 않는다) */
+export async function getTrainingSyncLines(ctx: Ctx, now: Date = new Date(), env: SyncEnv = process.env): Promise<TrainingSyncLineDto[] | null> {
+  if (!isSuperadmin(ctx) || !isFeatureOn(ctx.features, 'training-sync')) return null
+  return [await syncLine('TRAINING', now, env), await syncLine('PLEDGE', now, env)]
+}
+
+/** 정기 점검 "로그 점검" 줄 덧붙임(04-architecture `checkNotes`, 13-290 ④) — 처음 보인 지 30일 넘은 원장에 없는 이메일 수(두 종류 합). 없으면 null */
+export async function countStaleUnknownEmails(ctx: Ctx, now: Date = new Date()): Promise<{ unknownEmails: number } | null> {
+  if (!isFeatureOn(ctx.features, 'training-sync')) return null
+  const before = new Date(now.getTime() - UNKNOWN_STALE_DAYS * 86_400_000)
+  const n = await prisma.trainingSyncUnknown.count({ where: { firstSeenAt: { lt: before } } })
+  return n > 0 ? { unknownEmails: n } : null
+}
+
+// ── 주요 직무자(03-flows 6 · 26 "주요 직무자 재검토 줄", 03-decisions 13-301 · 리뷰 R-255 — ISMS-P 2.2.1) ─────────────
+
+/** 보안 등급 필터 · 직무 값 뒤 등급 — `person.job` 이 보이고 기능 "주요 직무자" 가 켜졌을 때만(03-flows 6) */
+export const canFilterGrade = (ctx: Ctx) => canSeeField(ctx, fields.job) && isFeatureOn(ctx.features, 'key-roles')
+
+/** 그 등급의 직무 id — 등급은 저장하지 않고 점수에서 계산한다(7-2). 직무는 수십 개라 다 읽는다 */
+async function jobRoleIdsOfGrade(db: Pick<Prisma.TransactionClient, 'jobRole'>, grade: Grade): Promise<string[]> {
+  const roles = await db.jobRole.findMany({ select: { id: true, ciaC: true, ciaI: true, ciaA: true } })
+  return roles.filter((r) => securityGrade(r.ciaC, r.ciaI, r.ciaA) === grade).map((r) => r.id)
+}
+
+/** 주요 직무자의 범위 — 1등급 직무의 재직 · 휴직자(퇴사 제외, 13-53 과 같은 범위) */
+const keyRoleWhere = (ids: string[]): Prisma.PersonWhereInput => ({ jobRoleId: { in: ids }, status: { not: 'LEFT' } })
+
+/** 정기 점검 "주요 직무자 재검토" 완료 때 남길 건수 — 주요 직무자 수 · 1등급 직무 수(사람이 없는 직무도 센다). 받은 tx 로만 */
+export async function countKeyRolesTx(tx: Prisma.TransactionClient): Promise<{ people: number; roles: number }> {
+  const ids = await jobRoleIdsOfGrade(tx, 1)
+  const people = ids.length === 0 ? 0 : await tx.person.count({ where: keyRoleWhere(ids) })
+  return { people, roles: ids.length }
+}
+
+/**
+ * 주요 직무자(1등급 직무의 재직 · 휴직자) id — 인터넷 접속 통제 대상자(03-flows 26 "인터넷 접속 통제 확인 줄", 13-322 ③ · 리뷰 R-274)가
+ * 13-301 과 같은 범위를 쓴다. 판정 근거가 되는 이름 · 직무는 싣지 않는다. 받은 `tx` 로만 읽는다(정기 점검 완료 트랜잭션 안에서도 부른다)
+ */
+export async function listKeyRolePersonIdsTx(tx: Pick<Prisma.TransactionClient, 'jobRole' | 'person'>): Promise<string[]> {
+  const ids = await jobRoleIdsOfGrade(tx, 1)
+  if (ids.length === 0) return []
+  return (await tx.person.findMany({ where: keyRoleWhere(ids), select: { id: true } })).map((p) => p.id)
+}
+
+/**
+ * 사람 이름 · 조직 이름(정기 점검 완료 창 펼침 목록, 13-358 · 리뷰 R-274) — 조직 순(조직 없음은 끝) → 같은 조직 안 이름 순.
+ * 권한 판정 없음(정기 점검이 최고 관리자로 부른다). **받은 tx 로만 읽는다**
+ */
+export async function listPersonBriefsTx(
+  tx: Pick<Prisma.TransactionClient, 'person'>, ids: readonly string[],
+): Promise<{ id: string; name: string; org: string | null }[]> {
+  if (ids.length === 0) return []
+  const rows = await tx.person.findMany({ where: { id: { in: [...ids] } }, select: { id: true, name: true, org: { select: { name: true } } } })
+  const ko = (a: string, b: string) => a.localeCompare(b, 'ko')
+  return rows
+    .map((r) => ({ id: r.id, name: r.name, org: r.org?.name ?? null }))
+    .sort((a, b) => (a.org === b.org ? 0 : a.org === null ? 1 : b.org === null ? -1 : ko(a.org, b.org)) || ko(a.name, b.name))
+}
+
+/** 주요 직무자 수 — 정기 점검 "주요 직무자 재검토" 의 대상 판정(04-architecture `checkTargets`)이 쓴다. 있고 없음만 보므로 하나까지 센다 */
+export async function countKeyRolePeople(): Promise<number> {
+  const ids = await jobRoleIdsOfGrade(prisma, 1)
+  if (ids.length === 0) return 0
+  return prisma.person.count({ where: keyRoleWhere(ids), take: 1 })
+}
+
+/**
+ * 주요 직무자 명단 CSV(03-flows 26 "명단", 07-permissions "내려받기 지점"). 정기 점검 줄과 같은 판정(`canReadKeyRoleList`) — 아니면 404.
+ * 이메일은 싣지 않는다. 내려받을 때마다 개인정보 접속기록 한 줄(목록 열람, 범위 "주요 직무자 명단 다운로드").
+ */
+export async function getKeyRoleListFile(ctx: Ctx): Promise<{ filename: string; body: string }> {
+  if (!canReadKeyRoleList(ctx)) throw new NotFound()
+  const ids = await jobRoleIdsOfGrade(prisma, 1)
+  const rows = ids.length === 0 ? [] : await prisma.person.findMany({
+    where: keyRoleWhere(ids),
+    select: { name: true, title: true, status: true, org: { select: { name: true } }, jobRole: { select: { name: true } } },
+    orderBy: [{ name: 'asc' }],
+  })
+  const body = toCsv([...ko.keyRoleColumns], rows.map((p) => [
+    p.name, p.org?.name ?? '', p.title ?? '', p.jobRole?.name ?? '', ko.gradeWord(1), ko.personStatus[p.status as PersonStatus],
+  ]))
+  await recordPiView(ctx, { kind: 'PEOPLE_LIST', scope: ko.keyRoleListScope })
+  return { filename: keyRoleListFilename(kstToday()), body }
+}
+
+/**
+ * 보안 위반 수집(03-flows 46 "서약 · 교육 미이수", 03-decisions 13-325 · 리뷰 R-277)이 읽는 사람 쪽 위반 — 받은 `tx` 로만. 권한 판정 없음.
+ * 재직자(ACTIVE) 가운데 서약 기록이 없거나(`pledge`), 등록한 지 1년이 넘었는데 1년(365일) 안 이수가 없는(`training`) 사람
+ */
+export async function listPersonViolationsTx(
+  tx: Pick<Prisma.TransactionClient, 'person'>, today: string,
+): Promise<{ personId: string; pledge: boolean; training: boolean }[]> {
+  const yearAgo = dayToDate(shiftDays(today, -365))
+  const rows = await tx.person.findMany({
+    where: {
+      status: 'ACTIVE',
+      OR: [{ pledges: { none: {} } }, { createdAt: { lt: yearAgo }, trainings: { none: { completedOn: { gte: yearAgo } } } }],
+    },
+    select: { id: true, createdAt: true, _count: { select: { pledges: true, trainings: { where: { completedOn: { gte: yearAgo } } } } } },
+  })
+  return rows.map((r) => ({
+    personId: r.id,
+    pledge: r._count.pledges === 0,
+    training: r.createdAt < yearAgo && r._count.trainings === 0,
+  }))
+}
+
+// ── 검색형 사람 선택(03-decisions 13-362 · 리뷰 R-280) ──
+
+/** 후보 최대 수 — 대상이 이 수 이하면 입력 전에도 전원을 보인다(13-362 ⑤) */
+export const PICK_LIMIT = 20
+
+/**
+ * 사람 선택 칸의 대상 범위 — 칸마다 지금 범위를 그대로 따른다(13-362 ④).
+ * - `assignable` 자산 · 계정을 줄 수 있는 사람(퇴사 제외 — `listAssignablePeople` 과 같은 범위)
+ * - `manager` 관리 책임자 · 공용 계정 책임자로 고를 수 있는 사람(로그인 계정이 이어진 재직 · 휴직자 — `listManagerCandidateIds`,
+ *   05-questions U5-1 (다)). 누가 로그인 계정을 가졌는지가 드러나므로 그 칸을 쓰는 사람(관리 책임자 지정 · 공용 계정 등록)만 읽는다
+ */
+export const PICK_SCOPES = ['assignable', 'manager', 'orgHead'] as const
+export type PickScope = (typeof PICK_SCOPES)[number]
+
+async function pickWhere(ctx: Ctx, scope: PickScope, orgId: string | undefined): Promise<Prisma.PersonWhereInput> {
+  switch (scope) {
+    case 'assignable': return { status: { not: 'LEFT' } }
+    case 'manager': {
+      if (!canAssignManager(ctx) && !canManageAccount(ctx)) throw new NotFound()
+      return { id: { in: [...(await listManagerCandidateIds())] } }
+    }
+    // 조직장 후보 — 그 조직에 바로 속한 재직자(03-flows 6, 13-367 ③). 휴직한 지금 조직장도 남긴다(그대로 저장할 수 있게)
+    case 'orgHead': {
+      if (!orgId) throw new Invalid('조직을 정해야 합니다.')
+      return { orgId, OR: [{ status: 'ACTIVE' }, { headOf: { some: { id: orgId } } }] }
+    }
+  }
+}
+
+const PICK_SELECT = { id: true, name: true, status: true, org: { select: { name: true } }, _count: { select: { pledges: true } } } satisfies Prisma.PersonSelect
+
+/**
+ * 서약 기록 유무는 배정하는 사람에게만 알린다(07-permissions 120행 · 03-flows 34 "배정", 리뷰 396) —
+ * 서약 보기 권한(`directory` 수정)이나 배정 권한(`asset` 수정)이 없으면 모두 false 로 둔다.
+ */
+const canSeePledgeHint = (ctx: Ctx) => canManageDirectory(ctx) || canRegisterAsset(ctx)
+
+function toPick(p: Prisma.PersonGetPayload<{ select: typeof PICK_SELECT }>, pledgeHint: boolean): PersonPickDto {
+  return { id: p.id, name: p.name, orgName: p.org?.name ?? null, status: p.status as PersonStatus, noPledge: pledgeHint && p._count.pledges === 0 }
+}
+
+/**
+ * 검색형 사람 선택의 후보(13-362 ⑤). 임직원 목록과 같은 조회 권한이다. 이름 또는 조직 이름의 앞부분 · 중간 글자로 찾고 최대 20명.
+ * 검색어가 없으면 대상이 20명 이하일 때만 전원(`all`), 넘으면 빈 목록 — 입력 전에는 검색 입력만 보인다.
+ * 순서는 상태(재직 → 휴직 → 퇴사) → 이름 → id.
+ * 서약 기록 유무는 `canSeePledgeHint` 이거나, 부르는 쪽이 그 자산을 배정할 수 있다고 확인해 `pledgeHint` 를 켰을 때만 싣는다.
+ */
+export async function listPeopleToPick(
+  ctx: Ctx, scope: PickScope, q: string | null, opts: { pledgeHint?: boolean; orgId?: string } = {},
+): Promise<PersonPickListDto> {
+  requireRead(ctx)
+  // `pledgeHint` 는 위 층이 그 자산의 배정 권한(관리 책임자)을 확인한 뒤에만 켠다(13-364 ②)
+  const hint = canSeePledgeHint(ctx) || opts.pledgeHint === true
+  const base = await pickWhere(ctx, scope, opts.orgId)
+  const term = q?.trim() ?? ''
+  if (!term) {
+    const rows = await prisma.person.findMany({ where: base, select: PICK_SELECT, orderBy: PEOPLE_ORDER, take: PICK_LIMIT + 1 })
+    return rows.length <= PICK_LIMIT ? { rows: rows.map((r) => toPick(r, hint)), all: true } : { rows: [], all: false }
+  }
+  const ci = { contains: term, mode: 'insensitive' as const }
+  const rows = await prisma.person.findMany({
+    where: { AND: [base, { OR: [{ name: ci }, { org: { name: ci } }] }] },
+    select: PICK_SELECT, orderBy: PEOPLE_ORDER, take: PICK_LIMIT,
+  })
+  return { rows: rows.map((r) => toPick(r, hint)), all: false }
+}
+
+/** 이미 고른 사람의 이름 · 조직(칩 · 칸 자리 표시) — 화면이 처음 그릴 때 쓴다. 범위 밖이어도 이름은 보인다(예전 값) */
+export async function listPeopleByIds(ctx: Ctx, ids: readonly string[]): Promise<PersonPickDto[]> {
+  requireRead(ctx)
+  if (ids.length === 0) return []
+  const rows = await prisma.person.findMany({ where: { id: { in: [...ids] } }, select: PICK_SELECT })
+  const hint = canSeePledgeHint(ctx)
+  const byId = new Map(rows.map((r) => [r.id, toPick(r, hint)]))
+  return ids.map((id) => byId.get(id)).filter((p): p is PersonPickDto => Boolean(p))
+}
+
+// ── 임직원 자동 반영(03-flows 14-3, 03-decisions 13-357 · 리뷰 R-300) ────────
+
+const SYNC_PROVIDERS: readonly SeatProvider[] = ['GOOGLE', 'MICROSOFT']
+
+export type PeopleSyncRunResult = { ok: boolean; failReason?: SeatFailReason; users?: number; created?: number; flagged?: number }
+
+type FetchedLists = { lists: Map<SeatProvider, ProviderUser[]>; failed: Map<SeatProvider, SeatFailReason> }
+
+/** 연결 정보가 있는 공급자마다 목록을 끝까지 읽는다 — 실패한 공급자는 `failed` 로만 */
+async function fetchPeopleLists(f: SeatFetch, now: Date): Promise<FetchedLists> {
+  const lists = new Map<SeatProvider, ProviderUser[]>()
+  const failed = new Map<SeatProvider, SeatFailReason>()
+  for (const p of SYNC_PROVIDERS) {
+    if (!(await hasWorkspaceConn(p))) continue
+    const conn = await openWorkspaceConn(p)
+    if (!conn) { failed.set(p, 'CONFIG'); continue }
+    try {
+      lists.set(p, await fetchPeople(f, conn, now))
+    } catch (e) {
+      failed.set(p, seatReasonOf(e))
+    }
+  }
+  return { lists, failed }
+}
+
+/** 판정에 넣을 원장 · 기억 — 트랜잭션 안에서 읽는다 */
+async function judgeInputTx(tx: Prisma.TransactionClient, lists: ReadonlyMap<SeatProvider, readonly ProviderUser[]>) {
+  const [people, seen, excluded, orgs] = await Promise.all([
+    tx.person.findMany({ select: { id: true, email: true, status: true, _count: { select: { disposals: true } } } }),
+    tx.peopleSyncSeen.findMany({ where: { provider: { in: [...lists.keys()] } }, select: { provider: true, email: true } }),
+    tx.peopleSyncExcluded.findMany({ select: { email: true } }),
+    tx.org.findMany({ select: { id: true, name: true } }),
+  ])
+  return judgePeople({
+    lists,
+    people: people.map((p): SyncPerson => ({ id: p.id, email: p.email, status: p.status as SyncPerson['status'], disposed: p._count.disposals > 0 })),
+    seen: new Set(seen.map((s) => `${s.provider}|${s.email}`)),
+    excluded: new Set(excluded.map((e) => e.email)),
+    orgs,
+  })
+}
+
+/**
+ * 받은 목록을 한 트랜잭션에 반영한다 — 등록 · 확인 필요 줄 다시 쓰기 · 보인 시각 · 실행 기록(절대 규칙 6).
+ * 목록을 받지 못한 공급자의 확인 필요 줄 · 보인 시각은 그대로 둔다(그날 판정에서 뺀다).
+ */
+async function applyPeopleSyncTx(
+  tx: Prisma.TransactionClient, fetched: FetchedLists, startedAt: Date, now: Date,
+): Promise<Partial<Record<SeatProvider, PeopleSyncRunResult>>> {
+  const out: Partial<Record<SeatProvider, PeopleSyncRunResult>> = {}
+  for (const [provider, failReason] of fetched.failed) {
+    await tx.peopleSyncRun.create({ data: { provider, startedAt, finishedAt: now, ok: false, failReason } })
+    out[provider] = { ok: false, failReason }
+  }
+  const received = [...fetched.lists.keys()]
+  if (received.length === 0) return out
+  const judged = await judgeInputTx(tx, fetched.lists)
+  // 등록 — 재직 · 임직원 · 직무 비움. 이력은 사람마다(수행자 "자동 수집", via sync)
+  const created = new Map<SeatProvider, number>()
+  for (const c of judged.create) {
+    const row = await tx.person.create({
+      data: { email: c.email, name: c.name, title: c.title, orgId: c.orgId, status: 'ACTIVE', employment: 'EMPLOYEE', syncCreatedAt: now },
+    })
+    await writeCollectChangeLog(tx, {
+      entity: 'person', entityId: row.id, type: 'PERSON_CREATE', label: `${row.name} <${row.email}>`, action: 'CREATE',
+      after: { ...row, via: 'sync' },
+    })
+    created.set(c.provider, (created.get(c.provider) ?? 0) + 1)
+  }
+  // 확인 필요 줄 — 받은 공급자 몫만 다시 쓴다
+  await tx.peopleSyncCheck.deleteMany({ where: { provider: { in: received } } })
+  const kept = new Set((await tx.peopleSyncCheck.findMany({ select: { personId: true } })).map((k) => k.personId))
+  // [대상 아님] 으로 숨긴 (사람 · 이유)는 다시 띄우지 않는다(13-357 ⑦)
+  const hidden = new Set((await tx.peopleSyncHidden.findMany({ select: { personId: true, reason: true } })).map((h) => `${h.personId}|${h.reason}`))
+  const flagged = new Map<SeatProvider, number>()
+  for (const ch of judged.checks) {
+    if (kept.has(ch.personId) || hidden.has(`${ch.personId}|${ch.reason}`)) continue
+    await tx.peopleSyncCheck.create({ data: { personId: ch.personId, reason: ch.reason, provider: ch.provider, since: now } })
+    flagged.set(ch.provider, (flagged.get(ch.provider) ?? 0) + 1)
+  }
+  // 보인 시각 — 공급자 · 주소마다
+  for (const s of judged.seen) {
+    await tx.peopleSyncSeen.upsert({
+      where: { provider_email: { provider: s.provider, email: s.email } },
+      create: { provider: s.provider, email: s.email, active: s.active, firstSeenAt: now, lastSeenAt: now },
+      update: { active: s.active, lastSeenAt: now },
+    })
+  }
+  for (const p of received) {
+    const r = { users: fetched.lists.get(p)!.length, created: created.get(p) ?? 0, flagged: flagged.get(p) ?? 0 }
+    await tx.peopleSyncRun.create({ data: { provider: p, startedAt, finishedAt: now, ok: true, ...r } })
+    out[p] = { ok: true, ...r }
+  }
+  return out
+}
+
+async function alertPeopleSyncFails(failed: ReadonlyMap<SeatProvider, SeatFailReason>, alert: (text: string) => Promise<void>, now: Date) {
+  for (const [provider, reason] of failed) {
+    log.warn({ provider, reason }, '임직원 자동 반영 실패')
+    await alert(`[K-ITAM] 임직원 자동 반영 실패 — ${ko.peopleSync.provider[provider]} · ${reason} · ${kstToday(now)}`).catch(() => {
+      log.warn({ provider }, '임직원 자동 반영 실패 경보를 보내지 못했다')
+    })
+  }
+}
+
+/**
+ * 매일 작업 `people-sync`(05:45). 기능이 꺼졌거나(등록 슬롯이 거른다) 처음 켤 때의 확인을 하지 않았으면 아무것도 하지 않는다.
+ * 연결 정보가 없는 공급자는 건너뛴다. 실패는 실행 기록 · 운영 경보 한 줄 — 이유 코드뿐(절대 규칙 9).
+ */
+export async function runPeopleSync(
+  f: SeatFetch = realSeatFetch, alert: (text: string) => Promise<void> = defaultSyncAlert, now: Date = new Date(),
+): Promise<Partial<Record<SeatProvider, PeopleSyncRunResult>> | null> {
+  if (!(await peopleSyncConfirmedAt())) return null
+  const startedAt = now
+  const fetched = await fetchPeopleLists(f, now)
+  if (fetched.lists.size === 0 && fetched.failed.size === 0) return {}
+  const out = await prisma.$transaction((tx) => applyPeopleSyncTx(tx, fetched, startedAt, new Date(Math.max(now.getTime(), Date.now()))), { timeout: 60_000 })
+  await alertPeopleSyncFails(fetched.failed, alert, now)
+  return out
+}
+
+/** 실행 기록 1년(05-operations "보관 기간 정리 작업") — 기능이 꺼져 있어도 돈다(13-345) */
+export async function runPeopleSyncCleanup(now: Date = new Date()): Promise<{ deleted: number }> {
+  const before = kstDayStart(shiftDayYears(kstToday(now), -SYNC_RUN_RETAIN_YEARS))
+  const r = await prisma.$transaction((tx) => tx.peopleSyncRun.deleteMany({ where: { startedAt: { lt: before } } }))
+  return { deleted: r.count }
+}
+
+/** 처음 켤 때의 확인 창 · 목록 다운로드가 쓰는 판정 — 저장하지 않는다. 최고 관리자만, 아니면 404 */
+async function previewJudged(ctx: Ctx, f: SeatFetch, now: Date) {
+  if (!isSuperadmin(ctx)) throw new NotFound()
+  if (!(await hasWorkspaceConn())) return { state: 'NO_CONN' as const }
+  const fetched = await fetchPeopleLists(f, now)
+  if (fetched.failed.size > 0 || fetched.lists.size === 0) return { state: 'FAILED' as const }
+  const judged = await prisma.$transaction((tx) => judgeInputTx(tx, fetched.lists))
+  const orgs = new Map((await prisma.org.findMany({ select: { id: true, name: true } })).map((o) => [o.id, o.name]))
+  const rows = judged.create
+    .map((c) => ({ name: c.name, email: c.email, orgName: c.orgId ? orgs.get(c.orgId) ?? null : null }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'ko') || a.email.localeCompare(b.email))
+  return { state: 'OK' as const, rows, fetched }
+}
+
+const PREVIEW_NAMES = 5
+
+/** 처음 켤 때의 확인 창(screens 관리자 설정 기능 예외) — "등록 예정 n명 · 조직 없음 m명" · 이름 다섯 줄 · 외 n명 */
+export async function getPeopleSyncPreview(ctx: Ctx, f: SeatFetch = realSeatFetch, now: Date = new Date()): Promise<PeopleSyncPreviewDto> {
+  const r = await previewJudged(ctx, f, now)
+  if (r.state !== 'OK') return { state: r.state }
+  return {
+    state: 'OK', create: r.rows.length, noOrg: r.rows.filter((x) => x.orgName === null).length,
+    names: r.rows.slice(0, PREVIEW_NAMES).map((x) => ({ name: x.name, orgName: x.orgName })),
+    more: Math.max(0, r.rows.length - PREVIEW_NAMES),
+  }
+}
+
+/** [목록 다운로드] — 이름 · 이메일 · 조직 CSV. 최고 관리자만 */
+export async function getPeopleSyncPreviewFile(ctx: Ctx, f: SeatFetch = realSeatFetch, now: Date = new Date()): Promise<{ filename: string; body: string }> {
+  if (!isSuperadmin(ctx)) throw new NotFound()
+  const r = await previewJudged(ctx, f, now)
+  if (r.state !== 'OK') throw new Invalid(r.state === 'NO_CONN' ? ko.peopleSync.noConn : ko.peopleSync.failed)
+  const body = toCsv([...ko.peopleSync.csvHead], r.rows.map((x) => [x.name, x.email, x.orgName ?? '']))
+  await recordPiView(ctx, { kind: 'PEOPLE_LIST', scope: ko.peopleSync.csvScope })
+  return { filename: `등록 예정 임직원_${kstToday(now).replaceAll('-', '')}.csv`, body }
+}
+
+/**
+ * [등록] — 기능을 켜고(변경 사유와 함께 `SETTING_UPDATE`) 확인 시각을 적고 같은 판정을 저장까지 **한 트랜잭션에서** 한다(절대 규칙 6).
+ * 연결 정보가 없거나 읽지 못하면 400 — 켜지 않는다.
+ */
+export async function confirmPeopleSync(
+  ctx: Ctx, input: { reason: string }, f: SeatFetch = realSeatFetch, now: Date = new Date(),
+): Promise<{ created: number }> {
+  const r = await previewJudged(ctx, f, now)
+  if (r.state !== 'OK') throw new Invalid(r.state === 'NO_CONN' ? ko.peopleSync.noConn : ko.peopleSync.failed)
+  const out = await prisma.$transaction(async (tx) => {
+    const { changed } = await saveFeatureTx(tx, ctx, { id: PEOPLE_SYNC, on: true, reason: input.reason }, { confirmPeopleSync: now })
+    if (changed === 0) throw new Conflict(ko.peopleSync.alreadyOn)
+    return applyPeopleSyncTx(tx, r.fetched, now, now)
+  }, { timeout: 60_000 })
+  return { created: Object.values(out).reduce((s, x) => s + (x?.created ?? 0), 0) }
+}
+
+function requirePeopleSync(ctx: Ctx) {
+  if (!isFeatureOn(ctx.features, PEOPLE_SYNC)) throw new NotFound()
+}
+
+/**
+ * [대상 아님] — 확인 창 없이 바로 처리한다(13-357 ⑦). `directory` 수정.
+ * 자동 수집이 등록했고 기록이 하나도 없는 사람 → 원장에서 지우고 이메일을 기억(`PERSON_DELETE`, 사유 "대상 아님").
+ * 그 밖의 사람 → 지금 보이는 이유의 확인 줄만 숨긴다(`people_sync_hidden`, `SETTING_UPDATE`). 확인 필요 줄이 없으면 400.
+ * 계정(account 층의 표)은 세지 않는다 — 지워 보고 DB 가 막으면(P2003) 저장점으로 그 지우기만 되돌려 숨김으로 간다(한 트랜잭션).
+ */
+export async function deleteSyncPerson(ctx: Ctx, input: { id: string }, now: Date = new Date()): Promise<'DELETED' | 'HIDDEN'> {
+  requirePeopleSync(ctx)
+  requireManage(ctx)
+  return prisma.$transaction(async (tx) => {
+    const p = await tx.person.findUnique({
+      where: { id: input.id },
+      select: {
+        id: true, email: true, name: true, status: true, orgId: true, syncCreatedAt: true,
+        syncCheck: { select: { reason: true } }, syncHidden: { select: { reason: true } },
+        _count: { select: { assets: true, pledges: true, trainings: true, disposals: true } },
+      },
+    })
+    if (!p) throw new NotFound(input.id)
+    const c = p._count
+    if (c.disposals > 0) throw new Conflict('이미 파기한 사람입니다.')
+    const reason = syncReasonOf(p)
+    if (!reason) throw new Invalid(ko.peopleSync.noCheck)
+    if (p.syncCreatedAt && c.assets + c.pledges + c.trainings === 0 && (await tryDeletePersonTx(tx, p.id))) {
+      await tx.peopleSyncExcluded.upsert({
+        where: { email: p.email }, create: { email: p.email, name: p.name, excludedAt: now, excludedBy: ctx.userId }, update: { excludedAt: now, excludedBy: ctx.userId },
+      })
+      await writeChangeLog(tx, ctx, {
+        entity: 'person', entityId: p.id, type: 'PERSON_DELETE', label: `${p.name} <${p.email}>`, action: 'DELETE',
+        before: { name: p.name, email: p.email }, after: { reason: ko.peopleSync.excludeReason },
+      })
+      return 'DELETED'
+    }
+    await tx.peopleSyncHidden.upsert({
+      where: { personId_reason: { personId: p.id, reason } },
+      create: { personId: p.id, reason, hiddenAt: now, hiddenBy: ctx.userId }, update: { hiddenAt: now, hiddenBy: ctx.userId },
+    })
+    await tx.peopleSyncCheck.deleteMany({ where: { personId: p.id, reason } })
+    await writeChangeLog(tx, ctx, {
+      entity: 'app_setting', entityId: 'peopleSync.excluded', type: 'SETTING_UPDATE', label: ko.peopleSync.hideLabel, action: 'UPDATE',
+      before: { excluded: null }, after: { excluded: `${p.name} · ${ko.peopleSync.reasonOf(reason)}` },
+    })
+    return 'HIDDEN'
+  })
+}
+
+/** 지워 본다 — 다른 표가 가리켜 DB 가 막으면(P2003) 저장점까지 되돌리고 false. 트랜잭션은 이어 쓸 수 있다 */
+async function tryDeletePersonTx(tx: Prisma.TransactionClient, personId: string): Promise<boolean> {
+  await tx.$executeRaw`SAVEPOINT people_sync_exclude`
+  try {
+    await tx.peopleSyncCheck.deleteMany({ where: { personId } })
+    await tx.person.delete({ where: { id: personId } })
+    await tx.$executeRaw`RELEASE SAVEPOINT people_sync_exclude`
+    return true
+  } catch (e) {
+    if (typeof e === 'object' && e !== null && (e as { code?: string }).code === 'P2003') {
+      await tx.$executeRaw`ROLLBACK TO SAVEPOINT people_sync_exclude`
+      return false
+    }
+    throw e
+  }
+}
+
+/** "대상 아님 n개" 창의 줄 — 지운 사람(이메일 기억)과 숨긴 확인 줄. 이메일은 가려 적고 원문은 화면 `title` 에(최고 관리자뿐) */
+async function listSyncExcludedRows(): Promise<PeopleSyncExcludedDto[]> {
+  const [deleted, hidden] = await Promise.all([
+    prisma.peopleSyncExcluded.findMany({ orderBy: [{ excludedAt: 'desc' }, { email: 'asc' }], take: 500 }),
+    prisma.peopleSyncHidden.findMany({
+      where: { person: { disposals: { none: {} } } },
+      orderBy: [{ hiddenAt: 'desc' }, { personId: 'asc' }], take: 500,
+      select: { personId: true, reason: true, hiddenAt: true, person: { select: { name: true, email: true } } },
+    }),
+  ])
+  const rows: (PeopleSyncExcludedDto & { at: Date })[] = [
+    ...deleted.map((r) => ({ kind: 'DELETED' as const, key: r.email, email: r.email, masked: maskLogin(r.email) ?? '', name: r.name, excludedDay: kstToday(r.excludedAt), at: r.excludedAt })),
+    ...hidden.map((h) => ({
+      kind: 'HIDDEN' as const, key: `${h.personId}|${h.reason}`, personId: h.personId, reason: h.reason as PeopleSyncReason,
+      email: h.person.email, masked: maskLogin(h.person.email) ?? '', name: h.person.name, excludedDay: kstToday(h.hiddenAt), at: h.hiddenAt,
+    })),
+  ]
+  return rows.sort((a, b) => b.at.getTime() - a.at.getTime()).slice(0, 500).map(({ at: _at, ...r }) => r)
+}
+
+/** [복원] — 지운 사람은 이메일 기억을 지워 다음 수집이 다시 등록하고, 숨긴 줄은 숨김을 지워 다시 띄운다. `directory` 수정 */
+export async function deleteSyncExcluded(
+  ctx: Ctx, input: { email: string } | { personId: string; reason: PeopleSyncReason },
+): Promise<void> {
+  requirePeopleSync(ctx)
+  requireManage(ctx)
+  await prisma.$transaction(async (tx) => {
+    if ('email' in input) {
+      const row = await tx.peopleSyncExcluded.findUnique({ where: { email: input.email.trim().toLowerCase() } })
+      if (!row) throw new NotFound()
+      await tx.peopleSyncExcluded.delete({ where: { email: row.email } })
+      await writeChangeLog(tx, ctx, {
+        entity: 'app_setting', entityId: 'peopleSync.excluded', type: 'SETTING_UPDATE', label: ko.peopleSync.restoreLabel, action: 'UPDATE',
+        before: { excluded: maskLogin(row.email) }, after: { excluded: null },
+      })
+      return
+    }
+    const row = await tx.peopleSyncHidden.findUnique({
+      where: { personId_reason: { personId: input.personId, reason: input.reason } }, select: { reason: true, person: { select: { name: true } } },
+    })
+    if (!row) throw new NotFound()
+    await tx.peopleSyncHidden.delete({ where: { personId_reason: { personId: input.personId, reason: input.reason } } })
+    await writeChangeLog(tx, ctx, {
+      entity: 'app_setting', entityId: 'peopleSync.excluded', type: 'SETTING_UPDATE', label: ko.peopleSync.restoreLabel, action: 'UPDATE',
+      before: { excluded: `${row.person.name} · ${ko.peopleSync.reasonOf(row.reason as PeopleSyncReason)}` }, after: { excluded: null },
+    })
+  })
+}
+
+/** 외부 연동 업무 도구 줄 아래 "임직원 수집 · …" 한 줄과 "대상 아님 n개"(screens 외부 연동) — 최고 관리자 · 기능 켜짐. 아니면 null */
+export async function getPeopleSyncLine(ctx: Ctx, now: Date = new Date()): Promise<PeopleSyncLineDto | null> {
+  if (!isSuperadmin(ctx) || !isFeatureOn(ctx.features, PEOPLE_SYNC)) return null
+  const [lastOk, last, excluded] = await Promise.all([
+    prisma.peopleSyncRun.findFirst({ where: { ok: true }, orderBy: { startedAt: 'desc' }, select: { startedAt: true } }),
+    prisma.peopleSyncRun.findFirst({ orderBy: { startedAt: 'desc' }, select: { ok: true, startedAt: true } }),
+    listSyncExcludedRows(),
+  ])
+  if (!last) return { state: 'NO_RUN', excluded }
+  // 마지막 성공한 날의 등록 수 — 공급자 둘이면 합친다
+  const day = lastOk ? kstToday(lastOk.startedAt) : null
+  const created = day
+    ? (await prisma.peopleSyncRun.aggregate({ where: { ok: true, startedAt: { gte: kstDayStart(day), lt: kstDayStart(shiftDays(day, 1)) } }, _sum: { created: true } }))._sum.created ?? 0
+    : 0
+  if (last.ok) return { state: 'OK', lastOkAt: lastOk!.startedAt.toISOString(), created, excluded }
+  const firstFail = await prisma.peopleSyncRun.findFirst({
+    where: { ok: false, ...(lastOk ? { startedAt: { gt: lastOk.startedAt } } : {}) }, orderBy: { startedAt: 'asc' }, select: { startedAt: true },
+  })
+  const days = daysBetween(kstToday(firstFail?.startedAt ?? last.startedAt), kstToday(now))
+  return { state: 'FAILING', days, warn: days > PEOPLE_FAIL_WARN_DAYS, excluded }
 }

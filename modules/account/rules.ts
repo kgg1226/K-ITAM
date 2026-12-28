@@ -3,6 +3,7 @@
 import type { PersonDto } from '@/modules/directory/reads'
 import type { AccountPickDto, AccountStatus, AssignChoicesDto, JobRolePickDto } from './dto'
 import { isPriceCurrency } from '@/core/domain/price-currency'
+import { isRealDay } from '@/core/domain/day'
 import { ko } from './locales/ko'
 
 /**
@@ -14,7 +15,7 @@ import { ko } from './locales/ko'
  * - 직무로 들어오지 않는 사람은 수로 알린다 — 직무가 없는 재직자, 휴직자.
  */
 export function assignChoicesOf(
-  people: (Pick<PersonDto, 'id' | 'name' | 'status' | 'jobRoleId' | 'jobRoleName'> & Partial<Pick<PersonDto, 'orgName' | 'title'>>)[],
+  people: Pick<PersonDto, 'id' | 'name' | 'status' | 'jobRoleId' | 'jobRoleName'>[],
 ): Omit<AssignChoicesDto, 'canEditPlan'> {
   const open = people.filter((p) => p.status !== 'LEFT')
   const roles = new Map<string, JobRolePickDto>()
@@ -38,8 +39,6 @@ export function assignChoicesOf(
   }
 
   return {
-    // 고르기 줄의 보조 글 "조직 · 직책"(03-decisions 13-99 · 리뷰 R-54)
-    people: open.map((p) => ({ id: p.id, name: p.name, orgName: p.orgName ?? null, title: p.title ?? null })),
     jobRoles: [...roles.values()].sort((a, b) => a.name.localeCompare(b.name, 'ko')),
     activeWithoutJobRole,
     onLeave,
@@ -252,4 +251,59 @@ export function leaveAccountsOf<T extends { isShared: boolean; status: AccountSt
 /** 퇴사 정리 상자의 "맡은 것" 가운데 공용 계정 — 책임자로 맡은 해제 전 공용 계정(해제된 계정은 맡을 일이 없다, `listManagedShared` 와 같다) */
 export function leaveSharedOf<T extends { isShared: boolean; status: AccountStatus }>(rows: readonly T[]): T[] {
   return rows.filter((r) => r.isShared && r.status !== 'RELEASED')
+}
+
+// ── 도입 보안 검토(03-flows 35, 03-decisions 13-285 · 리뷰 R-239) ──────────────
+
+/** 검토 결론 — 06-glossary `SoftwareReviewResult` */
+export const SOFTWARE_REVIEW_RESULTS = ['APPROVED', 'CONDITIONAL', 'ON_HOLD'] as const
+export type SoftwareReviewResult = (typeof SOFTWARE_REVIEW_RESULTS)[number]
+
+export function isSoftwareReviewResult(v: unknown): v is SoftwareReviewResult {
+  return typeof v === 'string' && (SOFTWARE_REVIEW_RESULTS as readonly string[]).includes(v)
+}
+
+/** 검토 문서 상한 — 첨부와 같은 10MB(03-flows 16) */
+export const SOFTWARE_REVIEW_FILE_MAX_BYTES = 10 * 1024 * 1024
+
+/** 목록 "보안 검토" 선택 칸의 값(`?review=`) — 검토 없음 · 조건부 · 보류(가장 늦은 기록의 결론 기준) */
+export const REVIEW_FILTERS = ['none', 'conditional', 'hold'] as const
+export type ReviewFilter = (typeof REVIEW_FILTERS)[number]
+
+export function reviewFilterOf(v: string | undefined | null): ReviewFilter | undefined {
+  return (REVIEW_FILTERS as readonly string[]).includes(v ?? '') ? (v as ReviewFilter) : undefined
+}
+
+/** 필터 값 → 가장 늦은 기록의 결론(검토 없음은 null) */
+export const REVIEW_FILTER_RESULT: Readonly<Record<ReviewFilter, SoftwareReviewResult | null>> = {
+  none: null, conditional: 'CONDITIONAL', hold: 'ON_HOLD',
+}
+
+/** 검토일 검사 — 날짜 형식 · 미래 날짜. 맞으면 null */
+export function reviewDayError(day: string, today: string): 'shape' | 'future' | null {
+  if (!isRealDay(day)) return 'shape'
+  return day > today ? 'future' : null
+}
+
+/** 정기 점검 "도입 소프트웨어 재검토" 건수 — 소프트웨어마다 가장 늦은 결론(없으면 null)을 받아 센다 */
+export function countSoftwareReviews(latest: readonly (SoftwareReviewResult | null)[]): { software: number; noReview: number; conditional: number } {
+  return {
+    software: latest.length,
+    noReview: latest.filter((r) => r === null).length,
+    conditional: latest.filter((r) => r === 'CONDITIONAL').length,
+  }
+}
+
+/**
+ * 소프트웨어 등록 · 수정 창의 "연동 라이선스" 칸을 그릴 플랜(03-decisions 13-351 ①) — 칸 값(`choices`)이 있고
+ * (기능 켜짐 · 연결 정보 있음) 플랜이 기본 플랜 하나뿐일 때만 그 플랜. 플랜이 둘 이상이면 플랜 수정 칸에서 본다(③).
+ * 등록(`plans` 가 null — 아직 플랜이 없음)은 기본 플랜 하나가 저절로 생기므로 칸 값만 본다. 그리지 않으면 null
+ */
+export function softwareSeatSkuOf<T>(
+  choices: T | null,
+  plans: readonly { id: string; isDefault: boolean }[] | null,
+): { choices: T; planId: string | null } | null {
+  if (choices === null) return null
+  if (plans === null) return { choices, planId: null }
+  return plans.length === 1 && plans[0]!.isDefault ? { choices, planId: plans[0]!.id } : null
 }

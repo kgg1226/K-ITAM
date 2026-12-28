@@ -8,7 +8,7 @@ import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { changePersonStatus, createJobRole, createPerson } from '@/modules/directory/service'
 import {
   assignAccount, countAccountsByView, countReclaimPending, createPlan, createSoftware, deletePlan, deleteSoftware,
-  getAssignChoices, getSoftware, listAccessRecords, listAccounts, listReclaimPending, listSoftware, listSoftwareAccountPage,
+  getAssignChoices, getSoftware, listJobRolePeople, listAccessRecords, listAccounts, listReclaimPending, listSoftware, listSoftwareAccountPage,
   listSoftwareNames, recordAccess, releaseAccount, assignSharedResponsible, confirmSharedResponsible,
   updateAccount, updatePlan, updateSoftware,
 } from '../service'
@@ -884,10 +884,27 @@ describe('할당 묶음이 고를 것 — 직무를 그룹으로 쓴다(03-flows
     ])
     expect(choices.activeWithoutJobRole).toBe(1)
     expect(choices.onLeave).toBe(1)
-    // 이름으로는 휴직자와 직무 없는 사람도 고를 수 있다. 퇴사자는 없다.
-    expect(choices.people.map((p) => p.id).sort()).toEqual([a, b, c, onLeave, noRole].sort())
-    // 고르는 데 필요한 칸만 — 이름과 보조 글 "조직 · 직책"(03-decisions 13-99 · 리뷰 R-54). 이메일은 담지 않는다
-    expect(choices.people.every((p) => Object.keys(p).sort().join() === 'id,name,orgName,title')).toBe(true)
+    // 사람 목록은 싣지 않는다 — 할당 칸이 검색으로 찾는다(13-367 ⑤). 휴직자 · 직무 없는 사람은 검색 후보(assignable)로 고른다
+    expect(choices).not.toHaveProperty('people')
+    void noRole
+    // 직무로 선택 — 그 직무의 재직자 이름 · 조직만(휴직 · 퇴사 · 다른 직무 없음), 이메일 없음
+    const rows = (await listJobRolePeople(admin, dev)).rows
+    expect(rows.map((p) => p.id).sort()).toEqual([a, b].sort())
+    expect(rows.every((p) => Object.keys(p).sort().join() === 'id,name,orgName,status')).toBe(true)
+  })
+
+  it('직무로 선택의 재직자도 할당 권한과 같다 — USER 는 못 받고, 그 소프트웨어의 관리 책임자는 받는다', async () => {
+    const { sw } = await sketchline()
+    const dev = await role('개발')
+    await personIn('가', dev)
+    await expect(listJobRolePeople(user, dev)).rejects.toThrow(Forbidden)
+    const mgr = await person('맡은 사람')
+    await prisma.software.update({ where: { id: sw.id }, data: { managerId: mgr.id } })
+    // 관리 책임자는 받는다 — 범위는 같은 사람의 할당 묶음 직무 목록과 같다(그 사람에게 보이는 임직원 범위)
+    const asMgr = asUser(mgr.id)
+    const same = (await getAssignChoices(asMgr, sw.id)).jobRoles.find((r) => r.jobRoleId === dev)?.activePersonIds ?? []
+    expect((await listJobRolePeople(asMgr, dev, sw.id)).rows.map((p) => p.id).sort()).toEqual([...same].sort())
+    await expect(listJobRolePeople(asUser(mgr.id), dev)).rejects.toThrow(Forbidden)
   })
 
   it('USER 는 받지 못한다 — 할당 권한과 같다(07-permissions)', async () => {
@@ -904,7 +921,6 @@ describe('할당 묶음이 고를 것 — 직무를 그룹으로 쓴다(03-flows
     const asManager = asUser(mgr.id)
     const choices = await getAssignChoices(asManager, sw.id)
     expect(choices.canEditPlan).toBe(false)
-    expect(choices.people.length).toBeGreaterThan(0)
     await expect(updatePlan(asManager, { id: (await getSoftware(admin, sw.id)).plans[0]!.id, version: 0, seatTotal: 99 })).rejects.toThrow(Forbidden)
   })
 

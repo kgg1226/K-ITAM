@@ -1,18 +1,29 @@
 // 화면 문구를 한곳에 모은다. JSX 에 한국어를 직접 박지 않는다.
 import { common } from '@/core/locales/ko'
 
+/** 공동격 조사 와/과 — 마지막 글자가 받침 있는 한글이면 "과", 아니면 "와"(영문 · 숫자 끝은 "와", core objectJosa 와 같은 방식) */
+function andJosa(word: string): string {
+  const c = word.charCodeAt(word.length - 1)
+  if (c < 0xac00 || c > 0xd7a3) return '와'
+  return (c - 0xac00) % 28 === 0 ? '와' : '과'
+}
+
 export const ko = {
   ...common,
   searchDisposed: '폐기',
 
   listTitle: '자산',
+  /** 상위 분류에서 물려받은 속성 태그 · 참거짓 속성 값(리뷰 R-248 — 화면 파일에서 옮김) */
+  inheritedTag: '상위',
+  attrYes: '예',
+  attrNo: '아니오',
   // 목록이 빈 때의 말 셋(03-decisions 13-174 ⑥ · 리뷰 R-89 가) — 고르는 것은 `assetListEmptyText`(rules)
   listEmpty: '등록된 자산이 없습니다. [자산 등록] 으로 시작하십시오.',
   listEmptyReadOnly: '등록된 자산이 없습니다.',
   listEmptyFiltered: '조건에 맞는 자산이 없습니다.',
   colNo: '자산번호',
   colOpStatus: '운영 상태',
-  colTags: '꼬리표',
+  colTags: '태그',
   colWarranty: '무상 수리 만료',
   // 자산 목록 위 세 카드(03-decisions 13-234 · 리뷰 R-152, 시안 AssetsInfo) — 글은 시안 그대로
   infoStatus: '운영 상태',
@@ -50,7 +61,7 @@ export const ko = {
   attrEmptyClear: (label: string) => `${label} 값이 빈 자산 필터 해제`,
   attrEmptyClearBlocked: '필터 해제',
   attrEmptyBlocked: {
-    gone: '필터를 걸 속성이 없습니다 — 지워졌거나 주소가 틀렸습니다. 그래서 목록이 비어 있습니다.',
+    gone: '필터를 걸 속성이 없습니다 — 지워졌거나 주소가 잘못되었습니다. 그래서 목록이 비어 있습니다.',
     hidden: '상세 정보(분류별 속성)를 볼 수 없어 이 필터를 쓸 수 없습니다. 그래서 목록이 비어 있습니다.',
   } as Record<'gone' | 'hidden', string>,
   // 날짜 거르기의 값 — 무상 수리 만료는 앞 둘, 내용연수 만료는 넷("올해" · "내년" — 한국 시간 달력 해, 03-decisions 13-199 ①)
@@ -62,14 +73,14 @@ export const ko = {
 
   assetNewTitle: '자산 등록',
   editTitle: '자산 수정',
-  formHelp: '분류를 먼저 고르면 그 분류의 입력칸이 나타납니다. 자산번호는 저장할 때 양식에서 자동으로 붙습니다.',
+  formHelp: '분류를 먼저 선택하면 그 분류의 입력칸이 나타납니다. 자산번호는 저장할 때 양식에서 자동으로 붙습니다.',
   fieldName: '이름',
   fieldSerial: '시리얼',
   fieldAssetNo: '자산번호',
-  reissueAssetNo: '새 자산번호 받기',
-  reissueHelp: '분류를 바꿨습니다. 켜면 새 분류의 코드로 번호를 새로 받습니다. 실물에 라벨을 붙였다면 번호를 바꾸면 라벨과 어긋납니다.',
-  reissueBlocked: '자산번호를 직접 고쳤으면 새 번호를 함께 받을 수 없습니다.',
-  assetNoHelp: '실물에 라벨을 붙였다면 번호를 바꾸면 라벨과 어긋납니다. 바뀌기 전 번호는 이력에 남습니다.',
+  reissueAssetNo: '새 자산번호 발급',
+  reissueHelp: '분류를 변경했습니다. 켜면 새 분류의 코드로 번호를 새로 받습니다. 실물에 라벨을 붙였다면 번호를 변경하면 라벨과 불일치합니다.',
+  reissueBlocked: '자산번호를 직접 수정했으면 새 번호를 함께 받을 수 없습니다.',
+  assetNoHelp: '실물에 라벨을 붙였다면 번호를 변경하면 라벨과 불일치합니다. 변경 전 번호는 이력에 남습니다.',
   // 자산번호 · 시리얼이 겹쳤을 때 안내 줄 아래 두 가지(screens "자산 등록·수정", 리뷰 R-65 다)
   dupGoExisting: '기존 자산으로 이동',
   dupKeepEditing: '그대로 편집',
@@ -89,7 +100,7 @@ export const ko = {
   historyAll: '전체 보기',
   historyFold: '접기',
   editAssetNo: '번호 수정',
-  changeClass: '분류 바꾸기',
+  changeClass: '분류 변경',
 
   detailBasic: '기본 정보',
   // 끝나는 날의 정의 — 라이프사이클 ◆ 이름의 `title`(03-decisions 13-252 · 13-247)
@@ -101,8 +112,8 @@ export const ko = {
   noReplaceSaved: '저장했습니다.',
   // 등록 · 수정 칸의 관리 책임자 고르기(03-flows 21 "자산 등록 · 수정 칸에서 지정할 때", 03-decisions 13-98 · 리뷰 R-53)
   formManagerLater: '나중에 지정',
-  formManagerKeep: '바꾸지 않음',
-  formManagerHelp: '고른 사람이 자산 상세에서 이관을 확인해야 맡습니다.',
+  formManagerKeep: '변경하지 않음',
+  formManagerHelp: '선택한 사람이 자산 상세에서 이관을 확인해야 맡습니다.',
   formManagerNow: (manager: string | null, pending: string | null) =>
     `지금 ${manager ?? '없음'}${pending ? ` · 이관 대기 — ${pending}` : ''}`,
   /** 정보 상자 하나의 이름(13-63 원칙 ④, 리뷰 R-47) — 기본 정보 · 상세 정보 · 구매 정보 · 첨부를 묶는다 */
@@ -118,10 +129,10 @@ export const ko = {
   lifeRegistered: (d: string) => `등록 ${d}`,
   lifeYearsOf: (n: number) => `내용연수 ${n}년`,
   lifeElapsed: (n: number) => `경과 ${n}%`,
-  /** 비어 있는 값 — "등록 2026/11/20 · 취득일 · 내용연수 미입력" */
+  /** 비어 있는 값 — "등록 2026/11/20 · 취득일 없음 · 내용연수 없음"(03-decisions 13-263 ② — 13-199 계산 제외 줄과 같은 말) */
   lifeAcquiredWord: '취득일',
   lifeNoYears: '내용연수',
-  lifeMissing: '미입력',
+  lifeMissing: '없음',
   lifeToday: '오늘',
   lifeWarranty: '무상 수리 만료',
   lifeEol: '내용연수 만료',
@@ -129,7 +140,7 @@ export const ko = {
   lifeYearCount: (y: number) => `${y}년`,
   lifeMonths: (m: number) => `${m}개월`,
   lifeDays: (d: number) => `${d}일`,
-  /** ◆ 아래 — 남은 기간 "2개월 전", 지난 기간 "4개월 지남", 오늘 */
+  /** ◆ 아래 — 일 단위만: 남은 기간 "45일 전", 지난 기간 "30일 지남", 오늘(03-decisions 13-263 ①) */
   lifeBefore: (t: string) => `${t} 전`,
   lifePast: (t: string) => `${t} 지남`,
   lifeOnDay: '오늘',
@@ -151,9 +162,11 @@ export const ko = {
     REPAIR_IN: '수리 입고', REPAIR_OUT: '수리 완료', DISPOSE: '폐기',
   } as Record<string, string>,
   pickHolder: '사용자',
+  // 배정 창(03-flows 34 "배정", 리뷰 R-238) — 받는 사람에게 서약 줄이 없으면 칸 아래 주황 한 줄. 막지 않는다
+  holderNoPledge: '보안 서약 기록이 없는 사람입니다',
   repairTo: '어디로 돌려보낼지',
   wipeNote: '초기화를 완료하면 사용자가 비워지고 등급이 1/1/1 로 내려갑니다.',
-  disposeNote: '폐기는 되돌릴 수 없습니다.',
+  disposeNote: '폐기는 복원할 수 없습니다.',
   // 폐기 확인(03-decisions 13-10 · R-35) — 자산번호 · 시리얼을 다시 적고 사유를 받는다
   disposeConfirmHelp: '맞는 자산인지 확인하려고 자산번호와 시리얼을 다시 적습니다. 대소문자와 앞뒤 빈칸은 따지지 않습니다.',
   disposeConfirmNo: '자산번호 다시 적기',
@@ -179,17 +192,78 @@ export const ko = {
     metaLeft: (n: number) => (n === 0 ? '오늘' : `${n}일 남음`),
     metaPast: (n: number) => `${n}일 지남`,
     history: (from: string, to: string) => `${from} → ${to}`,
-    pick: '고르기',
+    pick: '선택',
   },
-  loanApproverMissing: '승인자를 골라야 합니다.',
+  loanApproverMissing: '승인자를 선택해야 합니다.',
   loanReasonMissing: '사유를 적어야 합니다.',
   loanReasonTooLong: (max: number) => `사유는 ${max}자까지입니다.`,
-  loanDueMissing: '반납 예정일을 골라야 합니다.',
+  loanDueMissing: '반납 예정일을 선택해야 합니다.',
   loanDueAfterToday: '오늘보다 뒤여야 합니다',
   loanDueAfter: '지금 예정일보다 뒤여야 합니다',
-  loanApproverLeft: '퇴사한 임직원은 승인자로 고를 수 없습니다.',
+  loanApproverLeft: '퇴사한 임직원은 승인자로 선택할 수 없습니다.',
+  // 공용 배정(03-flows 6 "공용 배정" · 13-321 · 리뷰 R-273)
+  sharedHolder: '공용',
+  sharedOrg: '사용 조직',
+  sharedWithHolder: '사용자와 사용 조직을 함께 지정할 수 없습니다.',
+  sharedOrgMissing: '사용 조직을 선택해야 합니다.',
+  sharedRemovable: '보조저장매체는 공용으로 지정할 수 없습니다.',
   loanExtendReport: '대여를 연장했습니다',
   // ── 기기 반출입(screens "자산 상세" 2026-12-17, 03-flows 29, 03-decisions 13-256, 리뷰 R-194) ──
+  /** 핵심 자산 복구 계획(03-flows 40, 13-302 · 리뷰 R-256, 기준 그림 recovery-plan-1220) — 화면 글은 13-247 — 칸 이름만 */
+  recovery: {
+    title: '복구 계획',
+    tagNone: '복구 계획 없음',
+    goal: '복구 목표',
+    goalTitle: '복구 목표 시간(RTO) · 데이터 손실 허용(RPO)',
+    alternative: '대체 수단',
+    owner: '복구 담당',
+    ownerLeft: '재지정 필요',
+    doc: '절차 문서',
+    lastTest: '최근 테스트',
+    lastBackup: '마지막 백업',
+    backupSource: (at: string) => `AWS Backup · ${at} 받음`,
+    none: '없음',
+    overTitle: '목표 밖',
+    records: (n: number) => `기록 ${n}건`,
+    editMenu: '복구 계획 수정',
+    testMenu: '복구 테스트 기록',
+    rto: '복구 목표 시간',
+    rpo: '데이터 손실 허용',
+    ownerDefault: '관리 책임자',
+    docNone: '없음',
+    testedOn: '테스트일',
+    took: '걸린 시간',
+    hours: '시간',
+    minutes: '분',
+    note: '개선 사항',
+    result: '결과',
+    resultIn: '목표 안',
+    resultOver: '목표 밖',
+    save: '저장',
+    record: '기록',
+    close: '닫기',
+    goalLine: (time: string, data: string | null) => (data ? `${time} · 데이터 ${data}` : time),
+    took2: (h: number, m: number) => (h > 0 && m > 0 ? `${h}시간 ${m}분` : h > 0 ? `${h}시간` : `${m}분`),
+    filter: '복구 계획',
+    filterAll: '전체',
+    filterValue: { core: '핵심 자산', none: '복구 계획 없음', untested: '테스트 기록 없음', stale: '테스트 1년 지남' } as Record<string, string>,
+    rtoMissing: '복구 목표 시간을 선택해야 합니다.',
+    altTooLong: (max: number) => `대체 수단은 ${max}자까지입니다.`,
+    ownerBad: '복구 담당은 재직 · 휴직 중인 임직원이어야 합니다.',
+    docBad: '절차 문서는 이 자산의 첨부여야 합니다.',
+    testedOnMissing: '테스트일을 선택해야 합니다.',
+    testedOnFuture: '미래 날짜 불가',
+    tookBad: '걸린 시간은 0시간 ~ 72시간, 10분 단위입니다.',
+    noteMissing: '목표 밖이면 개선 사항을 적어야 합니다.',
+    noteTooLong: (max: number) => `개선 사항은 ${max}자까지입니다.`,
+    noPlan: '복구 계획을 먼저 저장해야 합니다.',
+    notCore: '가용성 3 자산만 복구 계획을 적습니다.',
+    planReport: '복구 계획을 변경했습니다',
+    testReport: '복구 테스트를 기록했습니다',
+  },
+  /** 복구 목표 시간 · 데이터 손실 허용의 화면 말(06-glossary "상태값" `RecoveryTime` · `RecoveryPoint`) */
+  recoveryTime: { H4: '4시간', D1: '1일', D3: '3일', W1: '1주' } as Record<string, string>,
+  recoveryPoint: { H1: '1시간', D1: '1일', W1: '1주', NONE: '해당 없음' } as Record<string, string>,
   carry: {
     out: '반출 기록',
     in: '반입 기록',
@@ -205,20 +279,57 @@ export const ko = {
     save: '기록',
     tagOut: '반출 중',
     tagLate: '반입 지연',
+    metaOut: (date: string) => `반출 ${date}`,
     metaDue: (date: string) => `반입 예정 ${date}`,
     historyApprover: (name: string) => `승인 ${name}`,
     historyDue: (date: string) => `반입 예정 ${date}`,
   },
+  /** 서버 · 네트워크 작업 기록(03-flows 45, 03-decisions 13-324 · 리뷰 R-276) */
+  siteWork: {
+    menu: '작업 기록',
+    title: '작업 기록',
+    titleMany: (n: number) => `작업 기록 · 대상 ${n}대`,
+    workedOn: '작업일',
+    kind: '작업 종류',
+    worker: '작업자',
+    workerPerson: '임직원',
+    workerVendor: '외부 업체',
+    vendor: '외부 업체 이름',
+    approver: '승인자',
+    content: '내용',
+    save: '기록',
+    pick: '선택',
+    bulk: '작업 기록',
+    bulkOnly: '서버 · 네트워크 자산만 기록할 수 있습니다',
+    bulkDone: (n: number) => `작업 기록 ${n}대`,
+    selfTitle: '기록하는 본인 · 작업자는 승인자로 선택할 수 없습니다',
+    historyWorker: { PERSON: '임직원', VENDOR: '외부 업체' } as Record<string, string>,
+    historyApprover: (name: string) => `승인 ${name}`,
+    workedOnMissing: '작업일을 선택해야 합니다.',
+    notFuture: '미래 날짜 불가',
+    kindMissing: '작업 종류를 선택해야 합니다.',
+    workerMissing: '작업자를 선택해야 합니다.',
+    vendorMissing: '외부 업체 이름을 적어야 합니다.',
+    vendorTooLong: (max: number) => `외부 업체 이름은 ${max}자까지입니다.`,
+    approverMissing: '승인자를 선택해야 합니다.',
+    approverSelf: '승인자는 기록하는 본인 · 작업자 외의 사람이어야 합니다.',
+    personLeft: '퇴사한 임직원은 선택할 수 없습니다.',
+    contentTooLong: (max: number) => `내용은 ${max}자까지입니다.`,
+    notTarget: '서버 · 네트워크 자산만 작업 기록을 남길 수 있습니다.',
+    tooMany: (max: number) => `일괄 기록은 ${max}대까지입니다.`,
+  },
+  /** 작업 종류(06-glossary "상태값" `SiteWorkKind`) */
+  siteWorkKind: { INSPECT: '점검', PART: '부품 교체', CONFIG: '설정 변경', INSTALL: '설치', OTHER: '기타' } as Record<string, string>,
   /** 반출 사유(06-glossary "상태값" `CarryOutReason`) */
   carryReason: { REPAIR: '수리 맡김', INSTALL: '외부 설치', TRIP: '출장/행사', OTHER: '기타' } as Record<string, string>,
-  carryOutMissing: '반출일을 골라야 합니다.',
-  carryNotFuture: '오늘 또는 앞이어야 합니다',
-  carryReasonMissing: '사유를 골라야 합니다.',
+  carryOutMissing: '반출일을 선택해야 합니다.',
+  carryNotFuture: '미래 날짜 불가',
+  carryReasonMissing: '사유를 선택해야 합니다.',
   carryMemoMissing: '메모를 적어야 합니다.',
   carryMemoTooLong: (max: number) => `메모는 ${max}자까지입니다.`,
-  carryDueMissing: '반입 예정일을 골라야 합니다.',
+  carryDueMissing: '반입 예정일을 선택해야 합니다.',
   carryBeforeOut: '반출일보다 앞설 수 없습니다',
-  carryInMissing: '반입일을 골라야 합니다.',
+  carryInMissing: '반입일을 선택해야 합니다.',
   carryExtendReport: '반입을 연장했습니다',
   carryOutReport: '반출을 기록했습니다',
   carryInReport: '반입을 기록했습니다',
@@ -228,12 +339,11 @@ export const ko = {
   filterMedia: '보조저장매체',
   // 폐기 목록(03-flows "폐기 확인과 폐기 목록" · R-35)
   disposedTitle: '폐기',
-  disposedHelp: '폐기한 자산만 최근 순으로 모았습니다. 열은 월별 내보내기의 폐기 자산 파일과 같습니다. 폐기 확인서는 자산 상세의 첨부에서 올립니다.',
   disposedEmpty: '폐기한 자산이 없습니다.',
   disposedFrom: '폐기일 시작',
   disposedTo: '폐기일 끝',
   // 기간이 거꾸로면 거르지 않고 칸 아래에 보인다(03-decisions 13-152 ②, 리뷰 R-63 마)
-  disposedReversed: '시작일이 끝일보다 늦습니다.',
+  disposedReversed: '시작일이 종료일보다 늦습니다.',
   disposedTableLabel: '폐기한 자산',
   colDisposedAt: '폐기 일시',
   colReason: '사유',
@@ -261,7 +371,7 @@ export const ko = {
   addAsset: '자산 등록',
   back: '목록으로',
   // 관리 책임 이관 확인 상자의 본문 — 하드웨어 자산을 맡으면 하는 일(나머지 말은 core 의 managerText, 단계 U-5b)
-  assetTransferBody: '최고 관리자가 회원님을 이 자산의 관리 책임자로 지정했습니다. 확인하면 수정 · 할당 · 회수 · 초기화 완료와 첨부 올리기를 맡습니다.',
+  assetTransferBody: '최고 관리자가 회원님을 이 자산의 관리 책임자로 지정했습니다. 확인하면 수정 · 할당 · 회수 · 초기화 완료와 첨부 업로드를 맡습니다.',
 
 
   // 첨부 (03-flows 16)
@@ -270,10 +380,12 @@ export const ko = {
   /** 첨부 0건의 한 줄(13-119, 리뷰 R-47) — "첨부자료 0건" */
   attachNone: (title: string) => `${title} 0건`,
   attachHelp: '10MB 까지',
-  attachUpload: '올리기',
+  attachUpload: '업로드',
+  /** 받는 형식 — 업로드 버튼 · 거절 줄의 title 로만 보인다(13-310 ②, 평소 화면 글에 적지 않음) */
+  attachTypes: 'pdf · 이미지 · 오피스 · csv · zip',
   attachFile: '파일',
   attachDelete: '지우기',
-  attachDeleteConfirm: (name: string) => `첨부 파일(${name})을 지울까요? 되돌릴 수 없습니다.`,
+  attachDeleteConfirm: (name: string) => `첨부 파일(${name})을 지울까요? 복원할 수 없습니다.`,
   attachFailed: '처리하지 못했습니다. 잠시 뒤 다시 시도하십시오.',
   /** 본문이 상한을 넘어 막혔을 때(413) — nginx 가 막으면 본문이 우리 JSON 이 아니다(13-176 ①). api 의 말과 같다 */
   attachTooBig: '10MB 까지 받습니다.',
@@ -302,30 +414,81 @@ export const ko = {
   classAssetsHolder: '사용자',
   classAssetsStatus: '상태',
   // 일괄 처리(03-decisions ⑩ S-5, step-U U-12c) — 건마다 동작 api 를 부르고 건별 결과를 보인다
-  pickAllAssets: '이 쪽의 자산 모두 고르기',
-  pickAsset: (no: string) => `${no} 고르기`,
+  pickAllAssets: '이 페이지의 자산 모두 선택',
+  pickAsset: (no: string) => `${no} 선택`,
   bulkAssign: '사용자 지정',
   bulkAssignTo: '지정할 사용자',
-  bulkAssignPick: '사용자를 고르십시오',
+  bulkAssignPick: '사용자를 선택하십시오',
   bulkAssignRun: '지정',
-  bulkAssignHelp: '고른 자산마다 따로 할당합니다. 재고가 아니거나 분실 처리 중인 자산은 지정하지 않고 이유를 보입니다.',
+  bulkAssignHelp: '선택한 자산마다 따로 할당합니다. 재고가 아니거나 사고 처리 중인 자산은 지정하지 않고 이유를 보입니다.',
   bulkRunning: (done: number, all: number) => `처리 중 ${done} / ${all}`,
   bulkDone: (ok: number) => `${ok}대를 지정했습니다.`,
-  bulkFailed: (n: number) => `${n}대는 지정하지 못했습니다 — 고른 채로 남겨 두었습니다.`,
+  bulkFailed: (n: number) => `${n}대는 지정하지 못했습니다 — 선택한 채로 남겨 두었습니다.`,
   bulkFailedOne: (no: string, why: string) => `${no} — ${why}`,
   /** 고른 행이 쪽을 넘어 남을 때(03-decisions 13-13) — 막대의 "n개 선택" 뒤 */
-  bulkElsewhere: (m: number) => `다른 쪽에서 고른 ${m}대 포함`,
+  bulkElsewhere: (m: number) => `다른 페이지에서 선택한 ${m}대 포함`,
   /** 결과 목록의 한 줄 — 지금 쪽에 없는 자산은 표에서 보이지 않으므로 표시한다 */
-  bulkOtherPage: '다른 쪽',
+  bulkOtherPage: '다른 페이지',
   // 일괄 상태 변경(03-decisions 13-10) — 폐기는 없다
   bulkStatus: '상태 변경',
   bulkExport: '선택 항목 내보내기 →',
   // 자산 목록의 거르기를 그대로 내보내기 화면으로(03-decisions 13-183) — 거르기가 걸렸고 `export` 수정이 있을 때만
   exportFiltered: '이 조건으로 내보내기 →',
   bulkStatusTo: '할 처리',
-  bulkStatusPick: '처리를 고르십시오',
-  bulkStatusRun: '바꾸기',
-  bulkStatusHelp: '고른 자산마다 따로 처리합니다. 그 처리를 할 수 없는 상태의 자산은 바꾸지 않고 까닭을 보입니다. 폐기는 자산 상세에서 한 대씩 합니다.',
+  bulkStatusPick: '처리를 선택하십시오',
+  bulkStatusRun: '변경',
+  bulkStatusHelp: '선택한 자산마다 따로 처리합니다. 그 처리를 할 수 없는 상태의 자산은 변경하지 않고 사유를 보입니다. 폐기는 자산 상세에서 한 대씩 합니다.',
   bulkStatusDone: (label: string, ok: number) => `${label} — ${ok}대를 처리했습니다.`,
-  bulkStatusFailed: (n: number) => `${n}대는 처리하지 못했습니다 — 고른 채로 남겨 두었습니다.`,
+  bulkStatusFailed: (n: number) => `${n}대는 처리하지 못했습니다 — 선택한 채로 남겨 두었습니다.`,
+  // 클라우드 연결 후보(03-flows 31 · 리뷰 R-265)
+  cloudLinkStale: '그 사이 후보가 변경되었습니다. 화면을 새로고침한 뒤 다시 확인하십시오.',
+  // 설치 위치 목록(03-flows 26, 13-316 · 리뷰 R-268, 기준 그림 system-location-1222 1안)
+  /** 보호설비 마지막 점검일(03-flows 26 · 13-317 · 리뷰 R-269) — 자동값 출처 title · 자산 상세 "n일 지남" 태그 */
+  inspect: { sourceTitle: '정기 점검 완료 기록', overdue: (n: number) => `${n}일 지남` },
+  /** 무선 AP 약한 설정(03-flows 26 · 13-320 · 리뷰 R-272, 기준 그림 wireless-1222) — 목록 · 상세 태그, 그 title, "표시" 칸 값 */
+  wireless: {
+    tag: '약한 설정',
+    filterWeak: '약한 설정',
+    /** title — 약한 값을 " · " 로 잇는다. "암호화 WEP · 관리자 비밀번호 기본값" */
+    why: { wifi_encryption: (v: string) => `암호화 ${v}`, admin_pw: (v: string) => `관리자 비밀번호 ${v}` } as Record<string, (v: string) => string>,
+  },
+  /** 인터넷 접속 통제 대상 PC(03-flows 26 · 13-322 · 리뷰 R-274, 기준 그림 internet-control-1222) — 목록 · 상세 태그, "표시" 칸 값 */
+  internet: { tag: '인터넷 통제', filter: '인터넷 통제' },
+  location: {
+    title: '설치 위치',
+    add: '위치 추가',
+    colName: '이름',
+    colZone: '보호구역',
+    colAssets: '자산 수',
+    zoneTag: '보호구역',
+    needsCheck: '확인 필요',
+    nameLabel: '위치 이름',
+    zoneLabel: '보호구역',
+    save: '저장',
+    cancel: '취소',
+    edit: '수정',
+    remove: '삭제',
+    inUseTitle: '자산이 남아 있어 지울 수 없습니다',
+    empty: '설치 위치가 없습니다.',
+    unassigned: '위치 미지정',
+    filter: '설치 위치',
+    filterAll: '전체',
+    saved: '저장했습니다.',
+    removed: '삭제했습니다.',
+    notInList: '설치 위치는 목록에서 선택해야 합니다.',
+    nameRequired: '위치 이름을 입력해야 합니다.',
+    nameTooLong: '위치 이름은 60자까지입니다.',
+    /** 추가의 같은 이름 거절(13-355 ②) — 겹친 기존 이름을 저장된 글 그대로 */
+    duplicateOf: (name: string) => `'${name}' ${andJosa(name)} 같은 이름입니다`,
+    stale: '그 사이 다른 사람이 수정했습니다. 화면을 새로고침한 뒤 다시 시도하십시오.',
+    inUse: '이 위치를 쓰는 자산이 있어 지울 수 없습니다.',
+    // 같은 이름으로 변경해 두 위치를 합치기 전 확인 창(13-353 · 리뷰 R-297, screens "설치 위치" 2026-12-24 줄)
+    mergeTitle: (target: string) => `'${target}' ${andJosa(target)} 합침`,
+    mergeMove: (n: number) => `자산 ${n}대 이동`,
+    mergeDelete: (from: string) => `'${from}' 위치 삭제`,
+    mergeBasis: (target: string) => `보호구역 · 기타 값은 '${target}' 기준`,
+    mergeWarn: '합친 뒤 나눌 수 없음',
+    mergeDo: '합침',
+    mergeUnconfirmed: '같은 이름의 위치가 있습니다. 화면에서 합침을 확인한 뒤 다시 시도하십시오.',
+  },
 } as const

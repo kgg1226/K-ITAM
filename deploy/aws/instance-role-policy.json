@@ -1,0 +1,42 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "BackupPutListGetNoDelete",
+      "Effect": "Allow",
+      "Action": ["s3:PutObject", "s3:GetObject"],
+      "Resource": "arn:aws:s3:::<BACKUP_BUCKET>/ledger/*"
+    },
+    {
+      "Sid": "BackupList",
+      "Effect": "Allow",
+      "Action": "s3:ListBucket",
+      "Resource": "arn:aws:s3:::<BACKUP_BUCKET>",
+      "Condition": { "StringLike": { "s3:prefix": ["ledger/*"] } }
+    },
+    {
+      "Sid": "SessionLogPut",
+      "Effect": "Allow",
+      "Action": "s3:PutObject",
+      "Resource": "arn:aws:s3:::<BACKUP_BUCKET>/session/*"
+    },
+    {
+      "Sid": "SessionLogEncryptionCheck",
+      "Effect": "Allow",
+      "Action": "s3:GetEncryptionConfiguration",
+      "Resource": "arn:aws:s3:::<BACKUP_BUCKET>"
+    },
+    {
+      "Sid": "EcrLogin",
+      "Effect": "Allow",
+      "Action": "ecr:GetAuthorizationToken",
+      "Resource": "*"
+    },
+    {
+      "Sid": "EcrPullOneRepository",
+      "Effect": "Allow",
+      "Action": ["ecr:BatchGetImage", "ecr:GetDownloadUrlForLayer", "ecr:BatchCheckLayerAvailability"],
+      "Resource": "arn:aws:ecr:<REGION>:<ACCOUNT_ID>:repository/<ECR_REPOSITORY>"
+    }
+  ]
+}

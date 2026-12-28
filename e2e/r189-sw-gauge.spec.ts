@@ -10,7 +10,7 @@ import { overflowsX, setPlanSeats, uniqueTag, watchErrors } from './helpers'
  * - 권한 그룹 없는 사용자 — 행을 누르면 소프트웨어 상세로 간다.
  * - 같은 꼴 — 대시보드 "시트 사용" 은 8px 게이지(칸 · "칸 하나" 줄 없음), 임직원 재직 상태는 쌓인 게이지, 보유 자산은 숫자만,
  *   자산 상세 보안 등급은 게이지.
- * 사용자는 이 시험이 만든다 — 임시 비밀번호는 api 응답에서 받아 메모리에만 둔다. 출처 IP 는 문서용 예약 대역 198.51.100.130 ~ 139.
+ * 사용자는 이 테스트가 만든다 — 임시 비밀번호는 api 응답에서 받아 메모리에만 둔다. 출처 IP 는 문서용 예약 대역 198.51.100.130 ~ 139.
  * 이름은 지어낸 값, 메일은 example.com. 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r189/).
  */
 const BASE = 'http://localhost:3000'

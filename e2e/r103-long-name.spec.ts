@@ -6,7 +6,7 @@ import { overflowsX } from './helpers'
  * - 가 — 계약 상세 정보 상자의 대상 꼬리표가 상자 폭 안에서 줄을 바꾼다. 이름은 다 보인다.
  * - 나 — 직무 추가 칸 · 직무 수정 칸(읽기 · 고치기)의 기본 라이선스 목록이 그 이름에도 문서 폭 = 화면 폭.
  * 이름은 숫자로 시작한다 — 기본 라이선스 목록은 이름 차례로 500개까지라(`JOB_DEFAULT_MAX_ITEMS`), 앞선 실행이 남긴 "E2E …"
- * 소프트웨어에 밀려 목록에서 빠지면 시험이 아무것도 재지 않는다(R-102 와 같은 꼴). 소프트웨어 · 계약 · 직무는 이름으로 찾아 다시 쓴다.
+ * 소프트웨어에 밀려 목록에서 빠지면 테스트가 아무것도 재지 않는다(R-102 와 같은 꼴). 소프트웨어 · 계약 · 직무는 이름으로 찾아 다시 쓴다.
  */
 
 const SW = `0E2ER103${'L'.repeat(112)}`
@@ -86,6 +86,6 @@ test('나 — 직무 수정 칸의 기본 라이선스(읽기 · 고치기)도 �
     expect(await overflowsX(page), `${width}px 읽기`).toBe(false)
     await panel.getByRole('button', { name: '기본 구성 수정' }).click()
     await expect(panel.getByRole('checkbox', { name: SW })).toBeChecked()
-    expect(await overflowsX(page), `${width}px 고치기`).toBe(false)
+    expect(await overflowsX(page), `${width}px 수정`).toBe(false)
   }
 })

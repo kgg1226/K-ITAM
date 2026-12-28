@@ -13,7 +13,13 @@ import { freshFilterClick, type FreshFilter } from './filter-link'
 export type MoreItem = { label: string; danger?: boolean } & (
   /** `fresh` — 필터 버튼 줄의 접힌 버튼. 누를 때의 주소에서 다음 주소를 만든다(리뷰 R-63 아) */
   | { href: string; fresh?: FreshFilter }
-  | { onSelect: () => void; disabled?: boolean }
+  /** `title` — 흐린 줄이 왜 흐린지(예 보안 사고 "실제 사고로 변경" 은 자산이 없으면 흐림, 03-flows 8) */
+  | { onSelect: () => void; disabled?: boolean; title?: string }
+  /**
+   * `post` — 서버 화면이 넘기는 "누르면 바로 하는 일"(확인 창 없음, 예 임직원 상세 [대상 아님] — 13-357 ⑦). 그 주소에 본문을 POST 하고,
+   * 되면 `then` 으로 옮긴다. 안 되면 메뉴 아래에 오류 한 줄
+   */
+  | { post: string; body: Record<string, unknown>; then: string }
 )
 
 /**
@@ -31,6 +37,8 @@ export function MoreMenu({ items, buttonClass = 'btn more__btn', label = common.
   buttonId?: string
 }) {
   const [open, setOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
   const router = useRouter()
   const root = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
@@ -70,14 +78,31 @@ export function MoreMenu({ items, buttonClass = 'btn more__btn', label = common.
             }}>
               {m.label}
             </Link>
+          ) : 'post' in m ? (
+            <button key={m.label} type="button" className={cls} disabled={busy}
+              onClick={async () => {
+                setOpen(false); setBusy(true); setError('')
+                const res = await fetch(m.post, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(m.body) })
+                setBusy(false)
+                if (!res.ok) {
+                  const j = await res.json().catch(() => ({})) as { message?: string }
+                  setError(j.message ?? common.failed)
+                  return
+                }
+                router.push(m.then)
+                router.refresh()
+              }}>
+              {m.label}
+            </button>
           ) : (
-            <button key={m.label} type="button" className={cls} disabled={m.disabled}
+            <button key={m.label} type="button" className={cls} disabled={m.disabled} title={m.title}
               onClick={() => { setOpen(false); m.onSelect() }}>
               {m.label}
             </button>
           )
         })}
       </nav>
+      {error && <p className="more__error" role="alert">{error}</p>}
     </div>
   )
 }

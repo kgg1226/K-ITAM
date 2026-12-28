@@ -1,0 +1,45 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>결정 요청 · 서버 동작 확인 신호</title><script src="./support.js"></script></head>
+<body><x-dc><helmet><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&amp;display=swap"><style>body{margin:0}</style></helmet>
+<div style="width:1760px;box-sizing:border-box;padding:48px;display:flex;flex-direction:column;gap:8px;background:#fff;color:#1f2328;font-family:'Noto Sans KR',sans-serif">
+<div style="font-size:15px;color:#57606a">결정 요청 · 2026/12/20 — 운영 배포 준비를 기획 검토하며 나왔습니다. 화면 변화가 없어 개발과 먼저 확인했습니다.</div>
+<h1 style="margin:0;font-size:32px">서버가 멈췄을 때 바로 알 수 있도록 동작 확인 신호를 둡니까?</h1>
+<p style="margin:0 0 8px;font-size:16px;line-height:1.6;color:#424a53">맞는 안을 선택하시거나 바꿀 곳이 있으면 그 자리에 댓글을 달아 주십시오.</p>
+<div style="display:grid;grid-template-columns:40px 640px minmax(0,1fr);gap:24px;padding:24px 0;border-top:1px solid #d0d7de;align-items:start">
+<b style="font-size:22px;color:#0E5C55">1</b>
+<div style="display:flex;flex-direction:column;gap:10px">
+<b style="font-size:18px">운영 서버 · 운영 문서</b>
+<div style="font-size:13px;line-height:1.65;background:#F6F8FA;border-radius:8px;padding:10px 12px"><b>검토 배경</b><br>금요일 밤 운영 서버가 멈췄는데 아무 알림도 오지 않아, 월요일 아침 화면을 열고서야 알게 되는 경우입니다. 그 사흘 동안 백업도 돌지 않아, 복구가 필요한 날 최신 백업이 없을 수 있습니다.</div>
+<span style="font-size:14px;line-height:1.6">현재: 백업 실패 · 디스크 부족 같은 알림은 서버 안에서 보냅니다. 서버 자체가 멈추면 알림을 보낼 곳이 없어, 알림이 없는 것과 정상인 것이 구분되지 않습니다.</span>
+<div style="border:1px solid #d0d7de;border-radius:10px;background:#fff;overflow:hidden"><div style="padding:8px 12px;font-size:11px;color:#57606a;background:#FAFBFC">메신저 › 운영 알림 채널 (예시)</div><div style="padding:6px 12px;border-top:1px solid #F0F1F3;font-size:12px;display:flex;gap:10px"><span style="color:#57606a;white-space:nowrap">12/12 (금) 03:05</span><span style="color:#1f2328">백업 성공 · 검증 통과</span></div><div style="padding:6px 12px;border-top:1px solid #F0F1F3;font-size:12px;display:flex;gap:10px"><span style="color:#57606a;white-space:nowrap">12/13 (토)</span><span style="color:#57606a">— 알림 없음 —</span></div><div style="padding:6px 12px;border-top:1px solid #F0F1F3;font-size:12px;display:flex;gap:10px"><span style="color:#57606a;white-space:nowrap">12/14 (일)</span><span style="color:#57606a">— 알림 없음 —</span></div><div style="padding:6px 12px;border-top:1px solid #F0F1F3;font-size:12px;display:flex;gap:10px"><span style="color:#57606a;white-space:nowrap">12/15 (월) 09:20</span><span style="color:#9D640C">담당자가 화면을 열어 서버가 멈춘 것을 확인</span></div></div>
+<div style="font-size:13px;background:#FFF8E6;border:1px solid #F0D9A8;border-radius:6px;padding:7px 10px">서버가 멈춘 것을 아는 시점: 사람이 화면을 열 때</div>
+<div style="border:1px solid #d0d7de;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px">
+<b style="font-size:15px">2안 · 백업 성공 신호만</b>
+<span style="font-size:14px;line-height:1.6">매일 백업이 성공한 뒤에만 감시 서비스로 신호를 보냅니다. 서버가 멈추면 다음 날 새벽 신호가 오지 않아 알림이 옵니다.</span>
+<div style="border:1px solid #d0d7de;border-radius:10px;background:#fff;overflow:hidden"><div style="padding:8px 12px;font-size:11px;color:#57606a;background:#FAFBFC">메일 · 감시 서비스 알림 (예시)</div><div style="padding:6px 12px;border-top:1px solid #F0F1F3;font-size:12px;display:flex;gap:10px"><span style="color:#57606a;white-space:nowrap">12/13 (토) 04:00</span><span style="color:#9D640C">K-ITAM 백업 성공 신호가 오지 않았습니다.</span></div></div>
+<div style="font-size:13px;background:#FFF8E6;border:1px solid #F0D9A8;border-radius:6px;padding:7px 10px">서버가 멈춘 것을 아는 시점: 최대 하루 뒤</div>
+<div style="font-size:13px;line-height:1.65;background:#F6F8FA;border-radius:8px;padding:10px 12px"><b>이 안이 맞는 경우</b><br>서버가 몇 시간 멈춰도 업무에 지장이 없고, 백업이 빠지지 않는 것만 확인하면 충분한 경우입니다. 1안과 개발 규모는 같고 신호 주소 하나만 줄어듭니다.</div>
+</div>
+<div style="border:1px solid #d0d7de;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px">
+<b style="font-size:15px">3안 · 담당자가 매일 확인</b>
+<span style="font-size:14px;line-height:1.6">외부 서비스를 쓰지 않고, 운영 달력에 매일 메신저 의 백업 성공 알림을 확인하는 일을 넣습니다.</span>
+<div style="border:1px solid #d0d7de;border-radius:10px;background:#fff;overflow:hidden"><div style="padding:8px 12px;font-size:11px;color:#57606a;background:#FAFBFC">앱 밖 · 운영 달력 › 매일</div><div style="padding:10px 12px;font-size:12px">메신저 에 어제 백업 성공 알림이 있는지 확인 · 담당자</div></div>
+<div style="font-size:13px;background:#FFF8E6;border:1px solid #F0D9A8;border-radius:6px;padding:7px 10px">서버가 멈춘 것을 아는 시점: 담당자가 확인할 때(잊으면 알 수 없음)</div>
+<div style="font-size:13px;line-height:1.65;background:#F6F8FA;border-radius:8px;padding:10px 12px"><b>이 안이 맞는 경우</b><br>회사 정책상 외부 감시 서비스를 새로 도입할 수 없는 경우입니다. 개발은 필요 없지만, 매일 확인을 빠뜨리면 1안 · 2안과 달리 아무도 알 수 없습니다.</div>
+</div>
+</div>
+<div style="display:flex;flex-direction:column;gap:16px">
+<div style="border:2px solid #0E5C55;border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:12px">
+<b style="font-size:16px;color:#0E5C55">1안 · 가동 신호 5분 + 백업 성공 신호 매일 (권고)</b>
+<span style="font-size:14px;line-height:1.6">서버가 5분마다 외부 감시 서비스로 "동작 중" 신호를 보내고, 매일 백업이 성공하면 신호를 하나 더 보냅니다. 신호가 정해진 시간 안에 오지 않으면 감시 서비스가 메일과 메신저로 알립니다. 서버가 밖으로 신호를 보내는 방식이라 접속 허용 IP 설정은 그대로입니다.</span>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div style="border:1px solid #d0d7de;border-radius:10px;background:#fff;overflow:hidden"><div style="padding:8px 12px;font-size:11px;color:#57606a;background:#FAFBFC">메일 · 감시 서비스 알림 (예시)</div><div style="padding:6px 12px;border-top:1px solid #F0F1F3;font-size:12px;display:flex;gap:10px"><span style="color:#57606a;white-space:nowrap">12/12 (금) 22:15</span><span style="color:#9D640C">K-ITAM 가동 신호가 10분째 오지 않습니다.</span></div><div style="padding:6px 12px;border-top:1px solid #F0F1F3;font-size:12px;display:flex;gap:10px"><span style="color:#57606a;white-space:nowrap">12/13 (토) 03:30</span><span style="color:#9D640C">K-ITAM 백업 성공 신호가 오지 않았습니다.</span></div></div><div style="border:1px solid #d0d7de;border-radius:10px;background:#fff;overflow:hidden"><div style="padding:8px 12px;font-size:11px;color:#57606a;background:#FAFBFC">앱 밖 · 운영 문서 › 감시</div><div style="padding:10px 12px;font-size:12px;display:grid;grid-template-columns:110px 1fr;gap:6px"><span style="color:#57606a">가동 신호</span><span>5분마다 · 10분 끊기면 알림</span><span style="color:#57606a">백업 신호</span><span>매일 백업 성공 뒤 · 하루 끊기면 알림</span><span style="color:#57606a">알림 받을 곳</span><span>메일 · 메신저</span></div></div></div>
+<div style="font-size:13px;background:#FFF8E6;border:1px solid #F0D9A8;border-radius:6px;padding:7px 10px">서버가 멈춘 것을 아는 시점: 10분 안</div>
+<div style="font-size:14px;line-height:1.7;border-top:1px solid #d0d7de;padding-top:10px"><b>권고 사유</b><br>
+첫째, 위 장면에서 서버 정지를 금요일 밤 10분 안에 알게 되어, 백업이 사흘 빠지는 일이 생기지 않습니다. 담당자가 매일 확인할 필요가 없어 사람 손이 들지 않습니다.<br>
+둘째, 서버가 밖으로 신호를 보내기만 하므로 설치처가 정한 허용 IP 로만 접속을 받는 현재 결정을 변경하지 않습니다. 감시 서비스가 서버에 접속해 확인하는 방식은 검토했으나, 이 결정에 예외를 만들어야 해서 제외했습니다.<br>
+셋째, 개발 규모는 작습니다. 기존 백업 컨테이너의 예약 작업 한 줄과 설치처마다 다른 신호 주소 설정값 둘이 늘어나며, 화면은 바뀌지 않습니다.</div>
+</div>
+</div></div>
+<div style="border-top:1px solid #d0d7de;padding-top:16px;font-size:16px;line-height:1.6;color:#424a53"><b>참고</b> — 감시 서비스는 설치하는 회사가 설정에서 선택합니다(신호 주소만 변경하면 되는 구조). 무료 범위가 있는 서비스가 많습니다. 알림은 메신저가 함께 끊기는 경우에 대비해 메일로도 받는 것을 권하며, 받을 주소는 설치처마다 설정값으로 둡니다.</div>
+</div></x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1760,"height":1332}}'>class Component extends DCLogic { renderVals() { return {}; } }</script>
+</body></html>

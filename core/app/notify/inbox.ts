@@ -30,7 +30,7 @@ export type InboxItemDto = {
   /** 받은 시각. 한국 시각 'YYYY-MM-DD HH:mm'. */
   receivedAt: string
   read: boolean
-  /** Slack 으로도 알린 종류인가. 화면에 "Slack" 표시를 단다. */
+  /** 메신저로도 알린 종류인가. 화면에 "메신저 발송" 태그를 단다(13-281). */
   slack: boolean
   /** 최고 관리자가 대신 받았는지(03-flows 17, 05-questions U6-1). `NONE` 이 아니면 화면이 "대신 받음" 꼬리표를 단다. */
   fallback: NotifyFallback
@@ -199,7 +199,7 @@ export async function markInboxRead(
   return { marked: r.count }
 }
 
-// ── 받는 계정 정하기 — 관리자 설정 › 알림 · Slack(`notify`, 단계 U-6) ─────────────────
+// ── 받는 계정 정하기 — 관리자 설정 › 알림 · 메신저(`notify`, 단계 U-6) ─────────────────
 
 /** 받는 계정 정하기 표의 한 줄 — 알림 종류 하나. */
 export type ReceiverRowDto = {
@@ -308,7 +308,7 @@ export type CheckedReceivers = { kind: NotifyKind; ids: string[] }
 export async function checkReceivers(input: { kind: string; userIds: string[] }): Promise<CheckedReceivers> {
   if (!isNotifyKind(input.kind)) throw new Invalid('모르는 알림 종류입니다.')
   const kind = input.kind
-  if (!isAssignableKind(kind)) throw new Invalid(`"${common.notifyKind[kind]}" 알림은 받는 사람이 정해져 있어 고를 수 없습니다.`)
+  if (!isAssignableKind(kind)) throw new Invalid(`"${common.notifyKind[kind]}" 알림은 받는 사람이 정해져 있어 선택할 수 없습니다.`)
   const ids = [...new Set(input.userIds)]
 
   const ctxs = await permsOf(prisma, ids)
@@ -354,7 +354,7 @@ export async function writeReceivers(tx: Prisma.TransactionClient, ctx: Ctx, inp
  *
  * 받을 수 있는 역할이 아닌 계정은 막는다(E-3). 저장과 이력(`NOTIFICATION_RECEIVER_CHANGE`)이 한 트랜잭션이다
  * (절대 규칙 6). 빈 목록이면 그 종류는 시스템 운영자 전원이 받는다(E-4). 화면은 여러 종류를 한 번에 저장한다
- * (`saveNotifySettings`, S-13) — 이 함수는 한 종류만 바꾸는 자리(시험 · 시드)에 남는다.
+ * (`saveNotifySettings`, S-13) — 이 함수는 한 종류만 바꾸는 자리(테스트 · 시드)에 남는다.
  */
 export async function setReceivers(ctx: Ctx, input: { kind: string; userIds: string[] }): Promise<void> {
   requireAssign(ctx)

@@ -1,4 +1,7 @@
+import { deviceAdminUserOf } from '@/core/app/access/multi-device'
+import { deviceListText } from '@/core/locales/ko'
 import Link from 'next/link'
+import { recordPiView } from '@/core/app/record/pi-access'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { orNotFound, uuidOr404 } from '@/core/http/page-guard'
 import { canManageDirectory, canMarkPersonLeft, canReadChangeLog, canReadJobGrade } from '@/core/domain/auth/policy'
@@ -12,9 +15,12 @@ import type { PersonDetailDto } from '../dto'
 import { orgOptions } from './org-rows'
 import { ko } from '../locales/ko'
 import { PersonAction, RegradeLine, type PersonActionKind } from './person-action'
-import { showRegradeLine } from '../rules'
+import { EXTERNAL_SOON_DAYS, showRegradeLine } from '../rules'
+import { daysRemainText } from '@/core/domain/day'
 import { assetListHref, jobRoleHref, orgHref, peopleHref, personHref, softwareListHref } from '@/core/ui/links'
 import { managedByOf } from '@/core/slots'
+import { showDate } from '@/core/ui/date'
+import { originTitle } from './origin'
 
 /** 관리 책임자 자산 목록의 상태 — 폐기를 뺀 넷(맡은 자산 수가 폐기를 빼고 세므로 목록 건수를 맞춘다) */
 const MANAGED_ASSET_STATUSES = ['IN_USE', 'IN_STOCK', 'WIPE_REQUIRED', 'REPAIR'] as const
@@ -26,7 +32,7 @@ const KINDS: PersonActionKind[] = ['on-leave', 'active', 'leave', 'revert', 'dis
  * 재직이면 휴직 처리, 휴직이면 재직 복귀(`directory` 수정), 퇴사 처리(최고 관리자), 퇴사했으면 되돌리기 · 파기(최고 관리자, 파기 전 · 보유기간 지남).
  * 맨 아래 "변경 이력 보기" — 변경 이력을 그 사람 줄의 기록만 걸러 연다(03-decisions 13-24, 변경 이력 조회 권한이 있을 때).
  */
-function moreOf(p: PersonDetailDto, base: string, canManage: boolean, canLeft: boolean, changes: string | null): MoreItem[] {
+function moreOf(p: PersonDetailDto, base: string, canManage: boolean, canLeft: boolean, changes: string | null, devices: string | null = null, checkList: string | null = null): MoreItem[] {
   const out: MoreItem[] = []
   if (p.status !== 'LEFT') {
     if (canManage) out.push(p.status === 'ACTIVE'
@@ -38,7 +44,11 @@ function moreOf(p: PersonDetailDto, base: string, canManage: boolean, canLeft: b
     out.push({ label: ko.revertLeft, href: `${base}?do=revert` })
     if (p.disposable) out.push({ label: ko.dispose, href: `${base}?do=dispose`, danger: true })
   }
+  // [대상 아님](13-357 ⑦) — 확인 필요 줄이 있는 사람만. 확인 창 없이 바로 처리하고 확인 필요 목록으로 간다
+  if (canManage && p.syncCheck && checkList) out.push({ label: ko.peopleSync.exclude, post: '/api/directory/people-sync/exclude', body: { id: p.id }, then: checkList })
   if (changes) out.push({ label: ko.personChanges, href: changes })
+  // 등록 기기(13-348 ⑤) — 사용자별 권한의 그 사람으로. 관리 권한이 없는 사람은 그 화면 왼쪽 목록에 없어서 여기서 간다
+  if (devices) out.push({ label: deviceListText.listMenu, href: devices })
   return out
 }
 
@@ -65,6 +75,8 @@ export default async function PersonDetailPage(props: {
   const id = uuidOr404((await props.params).id)
   const [{ locale }, q] = await Promise.all([props.params, props.searchParams])
   const p = await orNotFound(getPersonDetail(ctx, id))
+  // 개인정보 접속기록(03-flows 36, 13-289 · 리뷰 R-243) — 상세를 읽은 뒤(404 는 남기지 않는다) 사람 하나. 실패해도 화면은 그린다
+  await recordPiView(ctx, { kind: 'PERSON_DETAIL', personId: p.id })
   // 관리하는 자산 · 소프트웨어(step-U U-12k) — 모듈마다 맡은 것을 core 가 모아 준다. 가려진 맡음은 모듈이 이미 뺐다
   const managed = (await managedByOf(ctx, [p.id])).get(p.id) ?? []
   const managedAssets = managed.filter((m) => m.kind === 'asset').length
@@ -72,7 +84,8 @@ export default async function PersonDetailPage(props: {
   const base = personHref(locale, p.id)
   const canManage = canManageDirectory(ctx)
   const changes = canReadChangeLog(ctx) ? `/${locale}/settings/changes?entity=person&id=${p.id}` : null
-  const more = moreOf(p, base, canManage, canMarkPersonLeft(ctx), changes)
+  const deviceUser = await deviceAdminUserOf(ctx, p.id)
+  const more = moreOf(p, base, canManage, canMarkPersonLeft(ctx), changes, deviceUser ? `/${locale}/admin/users?user=${deviceUser}` : null, peopleHref(locale, { status: 'CHECK' }))
   const kind = openKind(q, p, canManage, more)
   // 끊긴 사람 등급 갱신의 남은 수(03-decisions 13-158) — 이어 갱신할 수 있는 사람(`directory` 수정)에게만 센다
   const pending = canManage ? (await getPendingHolderRegrade(ctx, p.id)).affected : 0
@@ -103,6 +116,10 @@ export default async function PersonDetailPage(props: {
               {p.name}
               <span className={p.status === 'ACTIVE' ? 'tag tag--ok' : 'tag'}>{ko.personStatus[p.status]}</span>
               {p.disposed && <span className="tag">{ko.disposed}</span>}
+              {/* 외부 인력(03-flows 39 · 리뷰 R-254) — 이름 옆 무채색 "외부" */}
+              {p.employment === 'EXTERNAL' && <span className="tag tag--quiet">{ko.externalTag}</span>}
+              {/* 자동으로 등록한 사람(03-flows 14-3 · 리뷰 R-300) — 회색 "자동", 처음 등록한 날은 title. 기능이 꺼지면 값이 없다 */}
+              {p.syncCreatedDay && <span className="tag tag--quiet" title={ko.peopleSync.autoTitle(showDate(p.syncCreatedDay))}>{ko.peopleSync.autoTag}</span>}
             </>
           }
           desc={
@@ -119,11 +136,42 @@ export default async function PersonDetailPage(props: {
                 ) : <span>{ko.personNoJob}</span>
               )}
               {p.email !== undefined && <span className="person__email">{p.email}</span>}
+              {/* 고용 형태 · 종료 예정(screens 임직원 상세, 리뷰 R-254) — 종료 예정은 외부 인력이고 날짜가 있을 때만. 뒤 글은 13-224 꼴:
+                  30일 안 무채색 "n일 남음" · 오늘 "오늘" · 지나면 주황 "n일 지남" */}
+              <span className="person__emp">
+                {ko.employmentLabel} {ko.employment[p.employment]}{p.employment === 'EXTERNAL' && p.vendor ? ` · ${p.vendor}` : ''}
+              </span>
+              {p.endsOn && p.endsDays !== null && (
+                <span className="person__ends">
+                  {ko.endsLabel} <span className="tnum">{showDate(p.endsOn)}</span>
+                  {p.endsDays <= EXTERNAL_SOON_DAYS && (
+                    <> {p.endsDays < 0 ? <span className="person__warn">{daysRemainText(p.endsDays)}</span> : <span className="person__soon">{daysRemainText(p.endsDays)}</span>}</>
+                  )}
+                </span>
+              )}
               {/* 근무지(screens "접속 위치", 13-257 ④) — 비면 "근무지 없음" 꼬리표. 칸이 없으면(꺼짐 · 권한 없음) 그리지 않는다 */}
               {p.workLocation !== undefined && (
                 p.workLocation
                   ? <span className="person__place">{ko.colWorkLocation} {p.workLocation.name}</span>
                   : <span className="tag person__place">{ko.noWorkLocation}</span>
+              )}
+              {/* 보안 서약 · 교육(03-flows 34, 13-284 · 리뷰 R-238) — `directory` 수정일 때만 실린다. 빠진 것만 주황 */}
+              {p.security && (
+                <>
+                  <span className="person__sec">
+                    {ko.pledgeLabel}{' '}
+                    {p.security.pledge
+                      ? p.security.pledge.hasFile
+                        ? <a href={`/api/directory/people/${p.id}/pledges/${p.security.pledge.id}`} title={originTitle(p.security.pledge.origin) ?? ko.pledgeFileTitle(showDate(p.security.pledge.day))}>{showDate(p.security.pledge.day)}</a>
+                        : <span title={originTitle(p.security.pledge.origin)}>{showDate(p.security.pledge.day)}</span>
+                      : <span className="person__warn">{ko.pledgeNone}</span>}
+                  </span>
+                  <span className="person__sec">
+                    {ko.trainingLabel}
+                    {p.security.trainedOn && <> <span title={originTitle(p.security.trainedOrigin)}>{showDate(p.security.trainedOn)}</span></>}
+                    {!p.security.trainedThisYear && <> <span className="person__warn">{ko.trainingMissing}</span></>}
+                  </span>
+                </>
               )}
               <span className="person__managed">
                 {ko.managedLabel}{' '}

@@ -44,7 +44,7 @@ export async function releaseBlockFromShell(ip: string): Promise<{ released: boo
   })
 }
 
-/** 임시 비밀번호의 바이트 수. base64url 로 24자 — 로그인의 최소 길이(12자)를 넉넉히 넘는다. */
+/** 임시 비밀번호의 바이트 수. base64url 로 24자 — 새로 정할 때의 최소 길이(15자, 13-306)도 넘는다. */
 const TEMP_PASSWORD_BYTES = 18
 
 export type PasswordResetResult =

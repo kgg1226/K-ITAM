@@ -4,36 +4,53 @@ import type { FilterOp } from '@/core/domain/multi-filter'
 import { SYSTEM_CTX, type Ctx } from '@/core/domain/auth/ctx'
 import {
   canAcceptManager, canAssignManager, canDeleteSoftware, canManageAccount, canManageAccountOf, canManageJobGrade, canReadAllAccounts,
-  canRequestAccount, canReadSoftware, canSeeCost, canSeeField,
+  canRequestAccount, canReadSoftware, canSeeCost, canSeeField, isSuperadmin,
 } from '@/core/domain/auth/policy'
 import { parseRaise } from '@/core/domain/raise'
 import { seatOverAfter } from '@/core/domain/seat'
-import { kstDayOf, kstToday } from '@/core/domain/day'
+import { dayOf, dayToDate, kstDayOf, kstToday } from '@/core/domain/day'
+import { fileStore } from '@/core/infra/file-store'
+import { log, errFields } from '@/core/infra/log'
 import { PRICE_BASIS_DEFAULT, isPriceBasisMonths } from '@/core/domain/plan-price'
 import { readJobDefaultRequestsFrom, saveJobDefaultRequests } from '@/core/app/settings/module-setting'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { common } from '@/core/locales/ko'
-import { listOwnChanges, writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
+import { listOwnChanges, writeChangeLog, writeCollectChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
+import { actorNameLabeler } from '@/core/app/account/names'
+import { canSeal, open as openSecret, seal as sealSecret } from '@/core/infra/secret-box'
+import { isFeatureOn } from '@/core/domain/features'
+import { featuresNow } from '@/core/app/settings/features'
+import {
+  hasWorkspaceConn, listSealedWorkspaceConns, listWorkspaceConnMeta, openWorkspaceConn, removeWorkspaceConn, resealWorkspaceConn, saveWorkspaceConn,
+} from '@/core/app/workspace/connection'
+import {
+  fetchSeats, overPlans, SEAT_FAIL_WARN_DAYS, parseSeatConn, realSeatFetch, reconcileSeats, seatEmailOf, seatHintOf, seatReasonOf, verifySeatConn,
+  type SeatFailReason, type SeatFetch, type SeatProvider, type SeatSnapshot,
+} from './seat-sync'
+import { autoLinkOf, fetchUnlistedApps, similarSoftware, softwareIndex, type FoundApp } from './unlisted-apps'
 import { notify, resolveNotices } from '@/core/app/notify'
 import {
-  REASON_RECEIVER_LEFT, assertManagerCandidate, latestRequestReasons, listManagerCandidateIds, managerReasonOf, recordManagerChange,
+  REASON_RECEIVER_LEFT, assertManagerCandidate, latestRequestReasons, managerReasonOf, recordManagerChange,
   reportManagerAction, reportManagerAutoCancel, reportManagerReject,
 } from '@/core/app/access/manager'
 import { money } from '@/core/infra/money'
 import type { SearchHit } from '@/core/slots'
 import {
   findJobRoleNameTx, getPersonEmail, getPersonStatus, listAssignablePeople, listJobAssignedSince, listJobRoleNames, listPersonEmails, listPersonJobLabels,
-  listPersonJobs, listPersonNames, sameNameSubs } from '@/modules/directory/reads'
+  listPeopleForSeats, listPersonJobs, listPersonNames, sameNameSubs } from '@/modules/directory/reads'
 import {
   SOFTWARE_ACCOUNT_PAGE_SIZE, accountChipCounts, accountPool, assignChoicesOf, filterSoftwareAccounts, grantBasisOf, jobDefaultSince, pickAccountChip,
   JOB_DEFAULT_MAX_ITEMS, PLAN_ORDER_KEYS, leaveAccountsOf, leaveSharedOf, softwareDeleteBlocked, type JobDefaultItem,
+  REVIEW_FILTER_RESULT, SOFTWARE_REVIEW_FILE_MAX_BYTES, countSoftwareReviews, reviewDayError, type ReviewFilter, type SoftwareReviewResult,
 } from './rules'
 import { pageRange } from '@/core/domain/page-range'
 import { personSubText, withPersonSub } from '@/core/domain/person-sub'
 import type {
-  AccessRecordDto, AccountDto, AccountExportRowDto, AccountRequestKind, AccountRequestStatus, AccountStatus, AssignChoicesDto, AssignResultDto,
-  JobDefaultChoiceDto, JobDefaultRequestsDto, JobDefaultsDto, LeaveAccountsDto, ManagerCandidateDto, MyRequestDto, PendingRequestDto, PersonLicensesDto, PlanDto, ReclaimRowDto,
+  AccessRecordDto, AccountDto, AccountExportRowDto, JobRolePeopleDto, AccountRequestKind, AccountRequestStatus, AccountStatus, AssignChoicesDto, AssignResultDto,
+  JobDefaultChoiceDto, JobDefaultRequestsDto, JobDefaultsDto, LeaveAccountsDto, MyRequestDto, PendingRequestDto, PersonLicensesDto, PlanDto, ReclaimRowDto,
   RecentSeatChangeDto, RequestBoxDto, SeatFactsDto, SeatHolderDto, SoftwareAccountPageDto, SoftwareDto, SoftwareType, PlanCostBasisDto, PlanMonthBasisDto,
+  SoftwareReviewDto,
+  SeatChecksDto, SeatConnectionDto, SeatSkuChoiceDto, SoftwareSeatAutoDto, UnlistedAppRowDto, UnlistedAppsDto,
 } from './dto'
 import { fields, managerFilterOf } from './visibility'
 import { ko } from './locales/ko'
@@ -243,6 +260,8 @@ const NO_SEATS = { used: 0, members: 0 }
  */
 export type SoftwareFilter = {
   type?: SoftwareType; q?: string; managerLeft?: boolean; managerId?: string
+  /** 보안 검토(03-flows 35 · 리뷰 R-239) — 검토 없음 · 가장 늦은 결론이 조건부 · 보류 */
+  review?: ReviewFilter
   /** 읽을 줄 수(기본 500). 즉시 내보내기는 상한보다 한 줄 더 읽어 넘침을 안다 — 몰래 자르지 않는다(03-flows 15) */
   limit?: number
 }
@@ -319,8 +338,10 @@ export async function listSoftwareHits(ctx: Ctx, q: string, limit: number): Prom
 
 export async function listSoftware(ctx: Ctx, f: SoftwareFilter = {}): Promise<SoftwareDto[]> {
   requireRead(ctx)
+  const byReview = f.review ? await reviewWhere(f.review) : null
   const rows = await prisma.software.findMany({
     where: {
+      ...(byReview ?? {}),
       ...(f.type ? { type: f.type } : {}),
       ...(f.q
         ? {
@@ -367,14 +388,117 @@ export async function getSoftware(ctx: Ctx, id: string): Promise<SoftwareDto> {
     },
   })
   if (!r) throw new NotFound(id)
-  const [used, [manager]] = await Promise.all([planCounts([r.id]), withManagerSubs(ctx, [{ part: managerPart(ctx, r), r }])])
+  const [used, [manager], review] = await Promise.all([
+    planCounts([r.id]), withManagerSubs(ctx, [{ part: managerPart(ctx, r), r }]), latestReviewOf(r.id),
+  ])
   return {
     id: r.id, version: r.version, name: r.name, vendor: r.vendor,
     type: r.type as SoftwareType, note: r.note, companyWide: r.companyWide,
     plans: r.plans.map((p) => toPlanDto(ctx, p, used.get(p.id) ?? NO_SEATS)),
     ...countOf(ctx, r._count.accounts),
     ...manager!,
+    review,
   }
+}
+
+// ── 도입 보안 검토(03-flows 35, 03-decisions 13-285 · 리뷰 R-239) ──────────────
+
+/** 가장 늦은 기록의 순서 — 검토일이 늦은 것, 같은 날이면 늦게 기록한 것 */
+const REVIEW_ORDER = [{ reviewedOn: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }] satisfies Prisma.SoftwareReviewOrderByWithRelationInput[]
+
+async function latestReviewOf(softwareId: string): Promise<SoftwareReviewDto | null> {
+  const row = await prisma.softwareReview.findFirst({
+    where: { softwareId }, orderBy: REVIEW_ORDER, select: { id: true, reviewedOn: true, result: true, fileKey: true },
+  })
+  return row ? { id: row.id, day: dayOf(row.reviewedOn)!, result: row.result, hasFile: row.fileKey !== null } : null
+}
+
+/** 소프트웨어마다 가장 늦은 결론 — 기록이 있는 소프트웨어만. 한 해 수십 줄이라 한 번에 읽는다 */
+async function latestResults(db: Pick<Prisma.TransactionClient, 'softwareReview'> = prisma): Promise<Map<string, SoftwareReviewResult>> {
+  const rows = await db.softwareReview.findMany({
+    orderBy: [{ softwareId: 'asc' }, ...REVIEW_ORDER], distinct: ['softwareId'], select: { softwareId: true, result: true },
+  })
+  return new Map(rows.map((r) => [r.softwareId, r.result]))
+}
+
+/** 목록 "보안 검토" 선택 칸 — 검토 없음은 기록이 없는 것, 조건부 · 보류는 가장 늦은 결론 */
+async function reviewWhere(f: ReviewFilter): Promise<Prisma.SoftwareWhereInput> {
+  const want = REVIEW_FILTER_RESULT[f]
+  if (want === null) return { reviews: { none: {} } }
+  const ids = [...(await latestResults())].filter(([, r]) => r === want).map(([id]) => id)
+  return { id: { in: ids } }
+}
+
+/** 파일 이름 — 경로를 떼고 200자로, 보이지 않는 글자는 지운다(첨부와 같다) */
+function cleanFileName(name: string): string {
+  const base = name.split(/[\\/]/).pop() ?? ''
+  const v = base.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 200)
+  return v || 'file'
+}
+
+export type SoftwareReviewInput = {
+  softwareId: string
+  /** 한국 날짜 `YYYY-MM-DD` */
+  reviewedOn: string
+  result: SoftwareReviewResult
+  file?: { name: string; bytes: Uint8Array }
+}
+
+/**
+ * 보안 검토 기록(03-flows 35) — `software` 수정 또는 그 소프트웨어의 관리 책임자(할당과 같은 사람). 다시 검토하면 새 줄을 더하고
+ * 지난 줄은 남긴다. 문서는 FileStore `software-reviews/<id>` 에 먼저 두고, 트랜잭션이 실패하면 지운다(서약서와 같은 순서).
+ */
+export async function recordSoftwareReview(ctx: Ctx, input: SoftwareReviewInput, now: Date = new Date()): Promise<{ id: string }> {
+  requireRead(ctx)
+  const bad = reviewDayError(input.reviewedOn, kstToday(now))
+  if (bad) throw new Invalid(bad === 'future' ? ko.reviewFuture : ko.reviewDayShape)
+  const file = input.file
+  if (file && file.bytes.byteLength === 0) throw new Invalid(ko.reviewEmptyFile)
+  if (file && file.bytes.byteLength > SOFTWARE_REVIEW_FILE_MAX_BYTES) throw new Invalid(ko.reviewTooBig)
+  const sw = await prisma.software.findUnique({ where: { id: input.softwareId }, select: { id: true, name: true, managerId: true } })
+  if (!sw) throw new NotFound(input.softwareId)
+  requireManageOf(ctx, sw)
+  const id = crypto.randomUUID()
+  const fileKey = file ? `software-reviews/${id}` : null
+  const filename = file ? cleanFileName(file.name) : null
+  if (file && fileKey) await fileStore().put(fileKey, file.bytes, 'application/octet-stream')
+  try {
+    await prisma.$transaction(async (tx) => {
+      await tx.softwareReview.create({
+        data: {
+          id, softwareId: sw.id, reviewedOn: dayToDate(input.reviewedOn), result: input.result, fileKey, filename,
+          size: file?.bytes.byteLength ?? null, createdBy: ctx.userId, createdAt: now,
+        },
+      })
+      await writeChangeLog(tx, ctx, {
+        entity: 'software', entityId: sw.id, type: 'SW_REVIEW', label: sw.name, action: 'CREATE',
+        after: { reviewedOn: input.reviewedOn, result: input.result, filename, ...markOf({ byManager: asManager(ctx, sw) }) },
+      })
+    })
+  } catch (e) {
+    if (fileKey) await fileStore().delete(fileKey).catch(() => {})
+    throw e
+  }
+  return { id }
+}
+
+/**
+ * 검토 문서 다운로드 — 절대 규칙 7 의 "첨부 다운로드" 지점(07-permissions "내려받기 지점"). 정책을 먼저 묻고, 검토 행이 주소의
+ * 소프트웨어 것인지 확인한 뒤에 파일을 읽는다. 아니면 없는 것과 같다.
+ */
+export async function getSoftwareReviewFile(ctx: Ctx, softwareId: string, reviewId: string): Promise<{ filename: string; bytes: Uint8Array }> {
+  if (!canReadSoftware(ctx)) throw new NotFound()
+  const row = await prisma.softwareReview.findUnique({ where: { id: reviewId }, select: { softwareId: true, fileKey: true, filename: true } })
+  if (!row || row.softwareId !== softwareId || !row.fileKey) throw new NotFound()
+  const bytes = await fileStore().get(row.fileKey)
+  if (!bytes) throw new NotFound()
+  return { filename: row.filename ?? 'file', bytes }
+}
+
+/** 정기 점검 "도입 소프트웨어 재검토" 건수(04-architecture `checkCounts`) — 받은 `tx` 로만 */
+export async function countSoftwareReviewTx(tx: Prisma.TransactionClient): Promise<{ software: number; noReview: number; conditional: number }> {
+  const [ids, latest] = await Promise.all([tx.software.findMany({ select: { id: true } }), latestResults(tx)])
+  return countSoftwareReviews(ids.map((r) => latest.get(r.id) ?? null))
 }
 
 /**
@@ -438,6 +562,8 @@ export type SoftwareInput = {
    * 단가를 실으면 플랜 단가 쓰기 권한(`software.planPrice`)이 있어야 한다 — 플랜 추가와 같다
    */
   defaultPlan?: { seatTotal: number | null; unitPrice: string | null; unitPriceMonths?: number | null; currency: string | null }
+  /** 원장에 없는 앱의 "새로 등록"(03-flows 47 · 리뷰 R-301) — 만들 때만. 같은 트랜잭션에서 그 앱을 잇는다 */
+  unlistedApp?: { provider: 'MICROSOFT'; appKey: string }
 }
 
 /** 기본 플랜의 이름 — 따로 정하지 않는다(03-decisions 13-123). 플랜 요약 표 · 계정 표에 이 글자로 보인다 */
@@ -447,7 +573,7 @@ function isUnique(e: unknown): boolean {
   return e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002'
 }
 
-export async function createSoftware(ctx: Ctx, input: SoftwareInput): Promise<{ id: string }> {
+export async function createSoftware(ctx: Ctx, input: SoftwareInput): Promise<{ id: string; defaultPlanId: string }> {
   requireManage(ctx)
   const name = input.name.trim()
   if (!name) throw new Invalid('이름을 입력해야 합니다.')
@@ -477,7 +603,13 @@ export async function createSoftware(ctx: Ctx, input: SoftwareInput): Promise<{ 
         label: `${row.name} · ${plan.name}`, action: 'CREATE', after: plan,
       })
       await recordPlanMonths(tx, [plan.id])
-      return { id: row.id }
+      // 원장에 없는 앱의 "새로 등록"(03-flows 47 · R-301) — 같은 트랜잭션에서 잇는다
+      if (input.unlistedApp) {
+        const { key, row: app } = await openUnlistedTx(tx, ctx, input.unlistedApp)
+        await linkUnlistedTx(tx, ctx, key, app, { id: row.id, name: row.name }, new Date())
+      }
+      // 기본 플랜 id — 등록 창의 "연동 라이선스"(13-351)를 같은 저장 요청으로 이어 저장한다
+      return { id: row.id, defaultPlanId: plan.id }
     })
   } catch (e) {
     if (isUnique(e)) throw new Conflict('같은 이름의 소프트웨어가 이미 등록되어 있습니다.')
@@ -534,6 +666,7 @@ export async function updateSoftware(
 
 export async function deleteSoftware(ctx: Ctx, id: string): Promise<void> {
   requireDelete(ctx)
+  const reviewKeys: string[] = []
   await prisma.$transaction(async (tx) => {
     const before = await tx.software.findUnique({ where: { id } })
     if (!before) throw new NotFound(id)
@@ -552,6 +685,10 @@ export async function deleteSoftware(ctx: Ctx, id: string): Promise<void> {
     if (blocked) throw new Conflict(blocked)
     await tx.planSeatMonth.deleteMany({ where: { softwareId: id } })
     await tx.licensePlan.deleteMany({ where: { softwareId: id, isDefault: true } })
+    // 보안 검토 줄은 함께 지운다(03-flows 35 "지움") — 파일은 트랜잭션 뒤에
+    const reviews = await tx.softwareReview.findMany({ where: { softwareId: id, fileKey: { not: null } }, select: { fileKey: true } })
+    reviewKeys.push(...reviews.map((r) => r.fileKey!))
+    await tx.softwareReview.deleteMany({ where: { softwareId: id } })
 
     await tx.software.delete({ where: { id } })
     await writeChangeLog(tx, ctx, {
@@ -559,6 +696,11 @@ export async function deleteSoftware(ctx: Ctx, id: string): Promise<void> {
       label: before.name, action: 'DELETE', before,
     })
   })
+  for (const k of reviewKeys) {
+    await fileStore().delete(k).catch((e) => {
+      log.warn({ softwareId: id, ...errFields(e) }, '검토 줄은 지웠으나 검토 문서 파일을 지우지 못했다')
+    })
+  }
 }
 
 // ── 플랜 ──────────────────────────────────────────────
@@ -641,9 +783,13 @@ async function retireDefaultPlan(
   ])
   if (left > 0 || past > 0) return { defaultPlanId: def.id }
   await tx.planSeatMonth.deleteMany({ where: { planId: def.id, period } })
-  // 직무 기본 라이선스 · 요청이 가리키면 외래 키가 막는다 — 그때는 남긴다(지우지 못하는 것이 잃는 것보다 낫다)
-  const refs = await Promise.all([tx.jobDefaultPlan.count({ where: { planId: def.id } }), tx.accountRequest.count({ where: { planId: def.id } })])
-  if (refs[0] + refs[1] > 0) return { defaultPlanId: def.id }
+  // 직무 기본 라이선스 · 요청이 가리키면 외래 키가 막는다 — 그때는 남긴다(지우지 못하는 것이 잃는 것보다 낫다).
+  // 업무 도구 연동 라이선스가 연결돼 있어도 남긴다 — 플랜을 처음 더해도 연결은 기본 플랜에 그대로 남는다(13-351 ③)
+  const refs = await Promise.all([
+    tx.jobDefaultPlan.count({ where: { planId: def.id } }), tx.accountRequest.count({ where: { planId: def.id } }),
+    tx.seatSyncSku.count({ where: { planId: def.id } }),
+  ])
+  if (refs[0] + refs[1] + refs[2] > 0) return { defaultPlanId: def.id }
   await tx.licensePlan.delete({ where: { id: def.id } })
   await writeChangeLog(tx, ctx, {
     entity: 'license_plan', entityId: def.id, type: 'PLAN_DELETE', label: `${def.software.name} · ${def.name}`, action: 'DELETE', before: def,
@@ -845,7 +991,10 @@ function toAccountDto(ctx: Ctx, r: AccountRow, seeAll: boolean, byCreator: Reado
     reclaim: !canReadAllAccounts(ctx) || r.status === 'RELEASED' ? null
       : r.person?.status === 'LEFT' ? 'HOLDER_LEFT'
       : r.isShared && r.sharedAccountResponsible?.status === 'LEFT' ? 'RESPONSIBLE_LEFT'
+      : r.autoMissingAt ? 'SEAT_MISSING'
       : null,
+    // 업무 도구 자동 반영으로 들어온 할당(03-flows 41) — 회색 "자동" 태그 · title. 직접 수정했으면 싣지 않는다
+    ...(r.autoProvider && !r.autoOff ? { auto: { provider: r.autoProvider, syncedAt: r.autoSyncedAt?.toISOString() ?? null } } : {}),
     ...(r.isShared
       ? {
           shared: {
@@ -1185,7 +1334,7 @@ async function assertNotLeft(ctx: Ctx, personId: string, role: '사용자' | '�
 
 /** 끝난 계정은 더 고치지 않는다. 세 곳이 같은 검사를 쓴다. */
 function assertOpen(status: string) {
-  if (status === 'RELEASED') throw new Conflict('해제된 계정은 고칠 수 없습니다.')
+  if (status === 'RELEASED') throw new Conflict('해제된 계정은 수정할 수 없습니다.')
 }
 
 /** 공용계정과 개인 계정의 칸을 가린다. DB CHECK 도 막지만 메시지를 준다. */
@@ -1194,10 +1343,10 @@ function assertShape(input: {
   consumesSeat: boolean; planId: string | null; access?: string[]
 }) {
   if (input.isShared) {
-    if (input.personId) throw new Invalid('공용계정에는 사용자를 지정하지 않습니다.')
-    if (!input.sharedAccountResponsibleId) throw new Invalid('공용계정에는 책임자가 있어야 합니다.')
+    if (input.personId) throw new Invalid('공용 계정에는 사용자를 지정하지 않습니다.')
+    if (!input.sharedAccountResponsibleId) throw new Invalid('공용 계정에는 책임자가 있어야 합니다.')
   } else {
-    if (!input.personId) throw new Invalid('사용자를 골라야 합니다.')
+    if (!input.personId) throw new Invalid('사용자를 선택해야 합니다.')
     if (input.sharedAccountResponsibleId) throw new Invalid('개인 계정에는 책임자를 지정하지 않습니다.')
     // 접근자 명단은 공용계정 전용 표다. 개인 계정 행이 섞이면 증적에 주인 없는 줄이 생긴다.
     if ((input.access ?? []).length > 0) {
@@ -1206,7 +1355,7 @@ function assertShape(input: {
   }
   // 플랜 없이 좌석을 쓴다고 적으면 어느 좌석 바에도 나타나지 않는 계정이 된다.
   if (input.consumesSeat && !input.planId) {
-    throw new Invalid('시트를 소비하는 계정은 플랜을 골라야 합니다.')
+    throw new Invalid('시트를 소비하는 계정은 플랜을 선택해야 합니다.')
   }
 }
 
@@ -1220,7 +1369,7 @@ async function assertPlanOf(
   const plan = await tx.licensePlan.findUnique({ where: { id: planId } })
   if (!plan) throw new NotFound(planId)
   if (plan.softwareId !== softwareId) {
-    throw new Invalid('다른 소프트웨어의 플랜을 고를 수 없습니다.')
+    throw new Invalid('다른 소프트웨어의 플랜을 선택할 수 없습니다.')
   }
 }
 
@@ -1254,7 +1403,7 @@ async function assertSeatRoom(
 export async function assignAccount(ctx: Ctx, input: AssignInput): Promise<AssignResultDto> {
   assertShape(input)
   if (input.isShared && (input.access ?? []).length === 0) {
-    throw new Invalid('공용계정은 접근 가능자 명단을 함께 적어야 합니다.')
+    throw new Invalid('공용 계정은 접근 가능자 명단을 함께 적어야 합니다.')
   }
   const sw = await prisma.software.findUnique({ where: { id: input.softwareId }, select: SW_BRIEF })
   if (!sw) throw new NotFound(input.softwareId)
@@ -1262,7 +1411,7 @@ export async function assignAccount(ctx: Ctx, input: AssignInput): Promise<Assig
   // 공용계정을 만드는 일은 소프트웨어 관리 책임자의 몫이 아니다 — 공용 계정 책임은 따로다(단계 U-5b)
   if (input.isShared) requireManage(ctx)
   // 공용 계정은 만든 사람이 임시 책임자다 — 임직원과 이어지지 않은 계정(설치 때의 기본 계정)은 맡을 수 없다(03-flows 21, R-30)
-  if (input.isShared && !ctx.personId) throw new Invalid('임직원과 이어진 계정만 공용 계정을 만들 수 있습니다.')
+  if (input.isShared && !ctx.personId) throw new Invalid('임직원과 연결된 계정만 공용 계정을 만들 수 있습니다.')
   const byManager = asManager(ctx, sw)
   const out = await withUniqueMessage(() =>
     prisma.$transaction((tx) => assignAccountTx(tx, ctx, input, sw, { byManager, ...(byManager ? { path: PATH_ACCOUNTS } : {}) })),
@@ -1399,6 +1548,23 @@ export async function getAssignChoices(ctx: Ctx, softwareId?: string): Promise<A
   return { ...assignChoicesOf(await listAssignablePeople(ctx)), canEditPlan: canManageAccount(ctx) }
 }
 
+/**
+ * 할당 칸의 "직무로 선택"(03-decisions 13-367 ⑤) — 그 직무의 재직자 이름 · 조직. 칩으로 일괄 더할 사람이라 20명 제한이 없다.
+ * 범위는 `getAssignChoices` 의 직무 묶음과 같다(재직자만, 휴직 · 퇴사 제외). 권한도 같다 — 소프트웨어를 주면 그 관리 책임자도 읽는다.
+ */
+export async function listJobRolePeople(ctx: Ctx, jobRoleId: string, softwareId?: string): Promise<JobRolePeopleDto> {
+  const sw = softwareId ? await prisma.software.findUnique({ where: { id: softwareId }, select: SW_BRIEF }) : null
+  if (softwareId && !sw) throw new NotFound(softwareId)
+  if (sw) requireManageOf(ctx, sw)
+  else requireManage(ctx)
+  const people = await listAssignablePeople(ctx)
+  return {
+    rows: people
+      .filter((p) => p.status === 'ACTIVE' && p.jobRoleId === jobRoleId)
+      .map((p) => ({ id: p.id, name: p.name, orgName: p.orgName ?? null, status: 'ACTIVE' as const })),
+  }
+}
+
 export type AccountPatch = {
   id: string
   version: number
@@ -1411,7 +1577,7 @@ export type AccountPatch = {
 
 export async function updateAccount(ctx: Ctx, input: AccountPatch): Promise<AssignResultDto> {
   const keys = ['planId', 'isAdmin', 'consumesSeat', 'loginId', 'status'] as const
-  if (keys.every((k) => input[k] === undefined)) throw new Invalid('고칠 내용이 없습니다.')
+  if (keys.every((k) => input[k] === undefined)) throw new Invalid('수정할 내용이 없습니다.')
   const sw = await softwareOfAccount(input.id)
   requireManageOf(ctx, sw)
   if (sw.isShared) requireManage(ctx)
@@ -1430,7 +1596,7 @@ export async function updateAccount(ctx: Ctx, input: AccountPatch): Promise<Assi
         input.consumesSeat !== undefined ? input.consumesSeat : before.consumesSeat
       await assertPlanOf(tx, before.softwareId, planId)
       if (consumesSeat && !planId) {
-        throw new Invalid('시트를 소비하는 계정은 플랜을 골라야 합니다.')
+        throw new Invalid('시트를 소비하는 계정은 플랜을 선택해야 합니다.')
       }
       // 고친 뒤 이 계정이 시트를 새로 차지하면(다른 플랜으로 옮김 · 시트 소비를 켬 · 다시 활성) 할당과 같이 상한을 본다(13-223).
       // 같은 플랜에서 이미 차지하던 시트는 더하지 않는다 — 이미 넘긴 플랜에서 관리자 여부 · 식별자만 고치는 것은 막지 않는다
@@ -1446,6 +1612,8 @@ export async function updateAccount(ctx: Ctx, input: AccountPatch): Promise<Assi
           ...(input.consumesSeat !== undefined ? { consumesSeat: input.consumesSeat } : {}),
           ...(input.loginId !== undefined ? { loginId: input.loginId } : {}),
           ...(input.status !== undefined ? { status: input.status } : {}),
+          // 자동으로 들어온 할당을 사람이 고쳤다 — 다음 수집이 덮지도 해제하지도 않는다(03-flows 41 "직접 수정")
+          ...(before.autoProvider ? { autoOff: true } : {}),
           version: { increment: 1 },
         },
       })
@@ -1461,7 +1629,7 @@ export async function updateAccount(ctx: Ctx, input: AccountPatch): Promise<Assi
       })
       return { id: input.id }
     }))
-  if (byManager) await reportOn(ctx, sw, '계정을 고쳤습니다', PATH_ACCOUNTS)
+  if (byManager) await reportOn(ctx, sw, '계정을 수정했습니다', PATH_ACCOUNTS)
   return out
 }
 
@@ -1504,7 +1672,7 @@ async function releaseAccountTx(
 
     const { count } = await tx.softwareAccount.updateMany({
       where: { id: input.id, version: input.version },
-      data: { status: 'RELEASED', version: { increment: 1 } },
+      data: { status: 'RELEASED', autoMissingAt: null, version: { increment: 1 } },
     })
     if (count === 0) throw new Conflict(common.stale)
 
@@ -1555,7 +1723,7 @@ export async function recordAccess(
       include: { software: { select: { name: true } } },
     })
     if (!account || !canManageAccountOf(ctx, sharedOf(account))) throw new NotFound(input.accountId)
-    if (!account.isShared) throw new Invalid('공용계정이 아닙니다.')
+    if (!account.isShared) throw new Invalid('공용 계정이 아닙니다.')
     assertOpen(account.status)
     const byManager = !canManageAccount(ctx)
 
@@ -1623,7 +1791,11 @@ const RECLAIM_TAKE = 500
  */
 const RECLAIM_WHERE = {
   status: { not: 'RELEASED' as const },
-  OR: [{ person: { status: 'LEFT' as const } }, { sharedAccountResponsible: { status: 'LEFT' as const } }],
+  OR: [
+    { person: { status: 'LEFT' as const } }, { sharedAccountResponsible: { status: 'LEFT' as const } },
+    // 업무 도구 자동 반영의 "연동에 없음"(03-flows 41, 13-349 ⑤) — 공급자 배정에 없고 자동 해제 대상이 아닌 할당
+    { autoMissingAt: { not: null } },
+  ],
 }
 
 /**
@@ -1637,12 +1809,15 @@ export async function countAccountsByView(
   const sw = f.softwareId ? await prisma.software.findUnique({ where: { id: f.softwareId }, select: { managerId: true } }) : null
   const all = canReadAllAccounts(ctx) || (sw !== null && canManageAccountOf(ctx, sw))
   if (!all && !ctx.personId) return { check: 0, all: 0, admin: 0 }
-  const [check, total, admin] = await Promise.all([
+  // 업무 도구 확인 필요 줄(사람 없음 · 이메일 중복)은 계정이 아니라 소프트웨어 · 사람으로 좁힐 수 없다 — 좁히지 않았을 때만 더한다(13-349 ⑤)
+  const seatToo = canReadAllAccounts(ctx) && !f.softwareId && !f.softwareIds?.length && !f.personId
+  const [check, total, admin, seat] = await Promise.all([
     prisma.softwareAccount.count({ where: accountWhere(ctx, { ...f, needsCheck: true }, all) }),
     prisma.softwareAccount.count({ where: accountWhere(ctx, f, all) }),
     prisma.softwareAccount.count({ where: accountWhere(ctx, { ...f, adminOnly: true }, all) }),
+    seatToo ? countSeatChecks(ctx) : Promise.resolve(0),
   ])
-  return { check, all: total, admin }
+  return { check: check + seat, all: total, admin }
 }
 
 /**
@@ -1666,7 +1841,8 @@ export async function countAccountReviewTx(tx: Prisma.TransactionClient): Promis
  */
 export async function countReclaimPending(ctx: Ctx): Promise<number> {
   requireManage(ctx)
-  return prisma.softwareAccount.count({ where: RECLAIM_WHERE })
+  const [accounts, seat] = await Promise.all([prisma.softwareAccount.count({ where: RECLAIM_WHERE }), countSeatChecks(ctx)])
+  return accounts + seat
 }
 
 /**
@@ -1699,7 +1875,9 @@ export async function listReclaimPending(ctx: Ctx): Promise<ReclaimRowDto[]> {
         ? { who: r.person, reason: 'HOLDER_LEFT' as const }
         : r.sharedAccountResponsible?.status === 'LEFT'
           ? { who: r.sharedAccountResponsible, reason: 'RESPONSIBLE_LEFT' as const }
-          : null
+          : r.autoMissingAt && r.person
+            ? { who: r.person, reason: 'SEAT_MISSING' as const }
+            : null
     if (!hit) continue
     out.push({
       accountId: r.id,
@@ -1721,29 +1899,6 @@ export async function listReclaimPending(ctx: Ctx): Promise<ReclaimRowDto[]> {
 /** 지정 · 취소는 최고 관리자만 — 없는 화면처럼 404 로 답한다(권한 관리와 같다). */
 function requireAssignManager(ctx: Ctx) {
   if (!canAssignManager(ctx)) throw new NotFound()
-}
-
-/** 관리 책임자로 고를 수 있는 사람 — 로그인 계정이 이어진 재직 · 휴직자(05-questions U5-1 (다)). 이름 순. */
-export async function listManagerCandidates(ctx: Ctx): Promise<ManagerCandidateDto[]> {
-  requireAssignManager(ctx)
-  return candidatesOf(ctx)
-}
-
-/**
- * 공용 계정을 만들 때 책임자로 고를 수 있는 사람 — 지정할 때와 같은 사람들이다(03-flows 21 "공용 계정을 만들 때",
- * R-30). 만들기는 담당자(`software` 수정)가 하므로 최고 관리자가 아니어도 읽는다.
- */
-export async function listSharedResponsibleCandidates(ctx: Ctx): Promise<ManagerCandidateDto[]> {
-  requireManage(ctx)
-  return candidatesOf(ctx)
-}
-
-async function candidatesOf(ctx: Ctx): Promise<ManagerCandidateDto[]> {
-  const [ids, people] = await Promise.all([listManagerCandidateIds(), listAssignablePeople(ctx)])
-  return people
-    .filter((p) => ids.has(p.id))
-    .map((p) => ({ id: p.id, name: p.name, orgName: p.orgName, title: p.title }))
-    .sort((a, b) => a.name.localeCompare(b.name, 'ko'))
 }
 
 /**
@@ -1854,7 +2009,7 @@ export async function rejectSoftwareManager(ctx: Ctx, input: { softwareId: strin
 
 // ── 공용계정 책임자의 지정과 이관 확인 (03-flows 21 · 11, 03-decisions 8-3, 단계 U-5b) ─────────────
 // 소프트웨어 · 자산과 같은 흐름이다. 다른 점 하나 — 받는 사람이 **접근자 명단을 함께 적어야** 확인한다(05-questions U5-9 (ㄱ)).
-// 공용 계정을 **만들 때**의 책임자는 형운님 결정 대기(캔버스 9-2)라 지금처럼 만든 사람이 정한다.
+// 공용 계정을 **만들 때**의 책임자는 운영자 결정 대기(캔버스 9-2)라 지금처럼 만든 사람이 정한다.
 
 type SharedRow = {
   id: string; isShared: boolean; status: string; sharedAccountResponsibleId: string | null
@@ -2077,7 +2232,7 @@ export async function createAccountRequest(ctx: Ctx, input: RequestInput): Promi
   requireRead(ctx)
   // 요청은 늘 자기 것이다 — 임직원과 이어지지 않은 계정은 자기 것이 없어 보낼 수 없다(05-questions U5-8)
   const personId = ctx.personId
-  if (!personId || !canRequestAccount(ctx, { personId })) throw new Conflict('임직원과 이어진 계정만 요청할 수 있습니다.')
+  if (!personId || !canRequestAccount(ctx, { personId })) throw new Conflict('임직원과 연결된 계정만 요청할 수 있습니다.')
   const reason = noteOf(input.reason)
   if ((await getPersonStatus(ctx, personId)) === 'LEFT') throw new Conflict('퇴사한 임직원은 요청할 수 없습니다.')
 
@@ -2429,8 +2584,8 @@ export async function updateJobDefaultsTx(
 ): Promise<{ changed: boolean }> {
   requireJobGrade(ctx)
   const ids = input.items.map((i) => i.softwareId)
-  if (new Set(ids).size !== ids.length) throw new Invalid('같은 소프트웨어를 두 번 고를 수 없습니다.')
-  if (ids.length > 0 && ids.length > (await tx.software.count())) throw new Invalid('등록된 소프트웨어보다 많이 고를 수 없습니다.')
+  if (new Set(ids).size !== ids.length) throw new Invalid('같은 소프트웨어를 두 번 선택할 수 없습니다.')
+  if (ids.length > 0 && ids.length > (await tx.software.count())) throw new Invalid('등록된 소프트웨어보다 많이 선택할 수 없습니다.')
   const sws = await tx.software.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, companyWide: true } })
   if (sws.length !== ids.length) throw new NotFound()
   const wide = sws.find((s) => s.companyWide)
@@ -2549,9 +2704,7 @@ export async function getLeaveAccounts(ctx: Ctx, personId: string): Promise<Leav
       canRelease: canManageAccountOf(ctx, a.software),
     })),
     handovers,
-    candidates: handovers.length > 0 && canAssignManager(ctx)
-      ? (await listManagerCandidates(ctx)).filter((c) => c.id !== personId)
-      : null,
+    handoverSkip: handovers.length > 0 && canAssignManager(ctx) ? personId : null,
   }
 }
 
@@ -2874,4 +3027,652 @@ export async function countSoftwareForExport(ctx: Ctx): Promise<number> {
 export async function countAccountsForExport(ctx: Ctx): Promise<number> {
   requireReadAll(ctx)
   return prisma.softwareAccount.count({ where: EXPORT_ACCOUNT_WHERE })
+}
+
+// ── 업무 도구 시트 자동 반영 (03-flows 41, 03-decisions 13-349 · 리뷰 R-293) ─────────────
+//
+// 바깥 조회 · 대조 규칙은 `seat-sync.ts`(순수 · 조회만). 여기는 연결 정보 저장 · 하루 수집의 반영 · 확인 필요 연결 · 플랜 연결이다.
+// 연결 정보 평문은 이 파일 밖으로 나가지 않는다 — dto 에는 끝 4자리(`hint`)뿐이고, 변경 이력에는 `····AB12` 꼴만(절대 규칙 2 · 9).
+
+const SEAT_FEATURE = 'seat-sync' as const
+const SEAT_PROVIDERS: readonly SeatProvider[] = ['GOOGLE', 'MICROSOFT']
+const SEAT_REASON_MAX = 200
+const SEAT_LABEL = ko.seatProvider
+const seatMasked = (hint: string): string => `····${hint}`
+
+function seatReasonText(raw: unknown): string {
+  const reason = typeof raw === 'string' ? raw.trim() : ''
+  if (!reason) throw new Invalid('변경 사유를 적어야 합니다.')
+  if (reason.length > SEAT_REASON_MAX) throw new Invalid(`변경 사유는 ${SEAT_REASON_MAX}자까지 적을 수 있습니다.`)
+  return reason
+}
+
+/** 연결 정보 · 외부 연동 줄은 최고 관리자만, 기능이 켜졌을 때만 — 아니면 없는 것과 같다(404) */
+function requireSeatAdmin(ctx: Ctx) {
+  if (!isSuperadmin(ctx) || !isFeatureOn(ctx.features, SEAT_FEATURE)) throw new NotFound()
+}
+
+export const isSeatProvider = (v: unknown): v is SeatProvider => v === 'GOOGLE' || v === 'MICROSOFT'
+
+const seatConnOf = openWorkspaceConn
+
+/** 외부 연동 줄 하나(screens 외부 연동 "업무 도구 줄") — 최고 관리자 · 기능 켜짐일 때만 목록이 있다 */
+export async function listSeatConnections(ctx: Ctx, now = new Date()): Promise<SeatConnectionDto[]> {
+  if (!isSuperadmin(ctx) || !isFeatureOn(ctx.features, SEAT_FEATURE)) return []
+  const [conns, runs] = await Promise.all([
+    listWorkspaceConnMeta(),
+    Promise.all(SEAT_PROVIDERS.map(async (p) => {
+      const [last, lastOk] = await Promise.all([
+        prisma.seatSyncRun.findFirst({ where: { provider: p }, orderBy: { startedAt: 'desc' } }),
+        prisma.seatSyncRun.findFirst({ where: { provider: p, ok: true }, orderBy: { startedAt: 'desc' } }),
+      ])
+      return [p, { last, lastOk }] as const
+    })),
+  ])
+  const byRun = new Map(runs)
+  const name = await actorNameLabeler(conns.map((c) => c.savedBy))
+  return SEAT_PROVIDERS.map((provider) => {
+    const c = conns.find((x) => x.provider === provider)
+    const { last, lastOk } = byRun.get(provider)!
+    const failSince = last && !last.ok ? (lastOk ? lastOk.startedAt : last.startedAt) : null
+    return {
+      provider,
+      label: SEAT_LABEL[provider],
+      connection: c ? { hint: seatMasked(c.hint), savedAt: c.savedAt.toISOString(), savedByName: name(c.savedBy), missing: c.missing } : null,
+      lastOk: lastOk ? { at: (lastOk.finishedAt ?? lastOk.startedAt).toISOString(), assigned: lastOk.assigned, released: lastOk.released } : null,
+      failDays: failSince ? Math.max(1, Math.floor((now.getTime() - failSince.getTime()) / 86_400_000)) : 0,
+      canSeal: canSeal(),
+    }
+  })
+}
+
+/** 넣기 · 바꾸기 — [저장]이 먼저 한 번 불러 본다(03-flows 41 "저장 전 확인"). 모두 실패면 저장하지 않는다 */
+export async function upsertSeatConnection(
+  ctx: Ctx, input: { provider: unknown; values: Record<string, unknown>; reason: unknown },
+  f: SeatFetch = realSeatFetch, now = new Date(),
+): Promise<{ hint: string; missing: string[] }> {
+  requireSeatAdmin(ctx)
+  if (!isSeatProvider(input.provider)) throw new NotFound()
+  const provider = input.provider
+  if (!canSeal()) throw new Invalid('암호화 키(DATA_ENCRYPTION_KEY)가 없어 연결 정보를 저장할 수 없습니다.')
+  const reason = seatReasonText(input.reason)
+  const parsed = parseSeatConn(provider, input.values ?? {})
+  if (!parsed.ok) throw new Invalid(ko.seatConnBadField(parsed.field))
+  const r = await verifySeatConn(f, parsed.conn, now)
+  if (!r.ok) throw new Invalid('연결을 확인하지 못했습니다. 연결 정보와 권한을 확인하십시오.')
+  const sealed = sealSecret(JSON.stringify(parsed.conn))
+  const hint = seatHintOf(parsed.conn)
+
+  await prisma.$transaction(async (tx) => {
+    const before = await saveWorkspaceConn(tx, { provider, sealed, hint, savedAt: now, savedBy: ctx.userId, missing: r.missing })
+    await writeChangeLog(tx, ctx, {
+      entity: 'app_setting', entityId: `seatSync.${provider}`, type: 'SETTING_UPDATE', label: `${SEAT_LABEL[provider]} 연결 정보`,
+      action: before ? 'UPDATE' : 'CREATE',
+      before: before ? { key: seatMasked(before.hint) } : null,
+      after: { key: seatMasked(hint), missing: r.missing, reason },
+    })
+  })
+  return { hint: seatMasked(hint), missing: r.missing }
+}
+
+/** 지우기 — 그 공급자의 자동 반영이 멈춘다. 이미 들어온 할당은 그대로 둔다 */
+export async function deleteSeatConnection(ctx: Ctx, input: { provider: unknown; reason: unknown }): Promise<void> {
+  requireSeatAdmin(ctx)
+  if (!isSeatProvider(input.provider)) throw new NotFound()
+  const provider = input.provider
+  const reason = seatReasonText(input.reason)
+  await prisma.$transaction(async (tx) => {
+    const before = await removeWorkspaceConn(tx, provider)
+    if (!before) throw new NotFound()
+    await tx.seatSyncUnmatched.deleteMany({ where: { provider } })
+    await writeChangeLog(tx, ctx, {
+      entity: 'app_setting', entityId: `seatSync.${provider}`, type: 'SETTING_UPDATE', label: `${SEAT_LABEL[provider]} 연결 정보`, action: 'DELETE',
+      before: { key: seatMasked(before.hint) }, after: { key: null, reason },
+    })
+  })
+}
+
+/** 암호화 키를 바꾼 뒤 다시 잠근다(`npm run secret:reseal`). 값은 찍지 않고 건수만 */
+export async function updateSeatConnectionSeals(): Promise<{ resealed: number }> {
+  const rows = await listSealedWorkspaceConns()
+  let resealed = 0
+  for (const r of rows) {
+    await prisma.$transaction(async (tx) => {
+      await resealWorkspaceConn(tx, r.provider, sealSecret(openSecret(r.sealed)))
+      await writeSystemChangeLog(tx, {
+        entity: 'app_setting', entityId: `seatSync.${r.provider}`, type: 'SETTING_UPDATE', label: `${SEAT_LABEL[r.provider]} 연결 정보`,
+        action: 'UPDATE', before: null, after: { resealed: true },
+      })
+    })
+    resealed++
+  }
+  return { resealed }
+}
+
+async function defaultSeatAlert(text: string): Promise<void> {
+  const { postMessenger } = await import('@/core/app/notify')
+  await postMessenger(text)
+}
+
+/**
+ * 매일 작업 `seat-sync`(05:50). 공급자마다 따로 — 한쪽이 실패해도 다른 쪽은 돈다. 연결 정보가 없으면 그 공급자는 아무것도 하지 않는다.
+ * 기능이 꺼져 있으면 작업 등록(`slot.feature`)이 부르지 않는다.
+ */
+export async function runSeatSync(
+  f: SeatFetch = realSeatFetch, alert: (text: string) => Promise<void> = defaultSeatAlert, now: Date = new Date(),
+): Promise<Partial<Record<SeatProvider, SeatRunResult>>> {
+  const out: Partial<Record<SeatProvider, SeatRunResult>> = {}
+  for (const p of SEAT_PROVIDERS) {
+    const r = await seatSyncOne(p, f, alert, now)
+    if (r) out[p] = r
+  }
+  return out
+}
+
+export type SeatRunResult = { ok: boolean; failReason?: SeatFailReason } & Partial<Record<'users' | 'assigned' | 'released' | 'kept' | 'unmatched' | 'missing' | 'over', number>>
+
+async function seatSyncOne(
+  provider: SeatProvider, f: SeatFetch, alert: (text: string) => Promise<void>, now: Date,
+): Promise<SeatRunResult | null> {
+  if (!(await hasWorkspaceConn(provider))) return null
+  const fail = async (reason: SeatFailReason): Promise<SeatRunResult> => {
+    await prisma.$transaction(async (tx) => {
+      await tx.seatSyncRun.create({ data: { provider, startedAt: now, finishedAt: new Date(), ok: false, failReason: reason } })
+    })
+    log.warn({ provider, reason }, '업무 도구 시트 자동 반영 실패')
+    await alert(`[K-ITAM] 업무 도구 시트 자동 반영 실패 — ${SEAT_LABEL[provider]} · ${reason} · ${kstToday(now)}`).catch(() => {
+      log.warn({ provider }, '시트 자동 반영 실패 경보를 보내지 못했다')
+    })
+    return { ok: false, failReason: reason }
+  }
+  const conn = await seatConnOf(provider)
+  if (!conn) return fail('CONFIG')
+  let snapshot: SeatSnapshot
+  try {
+    snapshot = await fetchSeats(f, conn, now)
+  } catch (e) {
+    return fail(seatReasonOf(e))
+  }
+  try {
+    return await applySeatSnapshot(provider, snapshot, now)
+  } catch (e) {
+    log.error({ provider, ...errFields(e) }, '업무 도구 시트 반영 중 오류')
+    return fail('PARSE')
+  }
+}
+
+/** 받은 값을 한 트랜잭션에 반영한다 — 할당 · 해제 · 확인 필요 · 변경 이력 · 실행 기록(절대 규칙 6) */
+async function applySeatSnapshot(provider: SeatProvider, snapshot: SeatSnapshot, now: Date): Promise<SeatRunResult> {
+  return prisma.$transaction(async (tx) => {
+    // 받은 SKU 를 적는다 — 연결(planId)은 사람이 정한 값이라 바꾸지 않는다
+    for (const s of snapshot.skus) {
+      await tx.seatSyncSku.upsert({
+        where: { provider_skuKey: { provider, skuKey: s.skuKey } },
+        create: { provider, skuKey: s.skuKey, name: s.name, assigned: s.assigned, purchased: s.purchased, lastSeenAt: now },
+        update: { name: s.name, assigned: s.assigned, purchased: s.purchased, lastSeenAt: now },
+      })
+    }
+
+    const skuRows = await tx.seatSyncSku.findMany({
+      where: { provider, planId: { not: null } },
+      select: { skuKey: true, planId: true, plan: { select: { softwareId: true, seatTotal: true, software: { select: { name: true } } } } },
+    })
+    const links = new Map(skuRows.map((r) => [r.skuKey, r.planId!]))
+    const planOf = new Map(skuRows.map((r) => [r.planId!, r.plan!]))
+    const planIds = [...planOf.keys()]
+    const links0 = await tx.seatSyncEmailLink.findMany({ select: { email: true, personId: true } })
+    const found = await listPeopleForSeats(SYSTEM_CTX, { emails: snapshot.assignments.map((a) => a.email), ids: links0.map((l) => l.personId) })
+    // 파기한 사람의 연결 기억을 지운다(층 0 의 파기가 이 표를 쓰지 않는다 — 02-data-model)
+    const disposed = found.filter((p) => p.disposed).map((p) => p.id)
+    if (disposed.length) await tx.seatSyncEmailLink.deleteMany({ where: { personId: { in: disposed } } })
+    const people = found.filter((p) => !p.disposed)
+    const remembered = links0.filter((l) => !disposed.includes(l.personId))
+    const [accounts] = await Promise.all([
+      planIds.length === 0 ? [] : tx.softwareAccount.findMany({
+        where: { planId: { in: planIds }, status: { not: 'RELEASED' }, isShared: false, personId: { not: null } },
+        select: { id: true, personId: true, planId: true, autoProvider: true, autoOff: true, autoMissingAt: true },
+      }),
+    ])
+    const plan = reconcileSeats({
+      provider, snapshot, links,
+      people,
+      remembered: new Map(remembered.map((r) => [r.email, r.personId])),
+      accounts: accounts.map((a) => ({ ...a, personId: a.personId!, planId: a.planId! })),
+    })
+
+    for (const a of plan.assign) await assignSeatTx(tx, provider, a, planOf.get(a.planId)!, now)
+    for (const r of plan.release) await releaseSeatTx(tx, provider, r.accountId, now)
+    const keepAuto = plan.keep.filter((k) => k.auto).map((k) => k.accountId)
+    if (keepAuto.length) await tx.softwareAccount.updateMany({ where: { id: { in: keepAuto } }, data: { autoSyncedAt: now } })
+    if (plan.found.length) await tx.softwareAccount.updateMany({ where: { id: { in: plan.found.map((x) => x.accountId) } }, data: { autoMissingAt: null } })
+    if (plan.missing.length) await tx.softwareAccount.updateMany({ where: { id: { in: plan.missing.map((x) => x.accountId) } }, data: { autoMissingAt: now } })
+
+    // 확인 필요 줄을 다시 쓴다 — 다시 보인 줄은 처음 보인 시각을 이어받는다
+    const prev = new Map((await tx.seatSyncUnmatched.findMany({ where: { provider } })).map((u) => [`${u.email}|${u.skuKey}`, u.firstSeenAt]))
+    await tx.seatSyncUnmatched.deleteMany({ where: { provider } })
+    if (plan.unmatched.length) {
+      await tx.seatSyncUnmatched.createMany({
+        data: plan.unmatched.map((u) => ({ provider, email: u.email, skuKey: u.skuKey, reason: u.reason, firstSeenAt: prev.get(`${u.email}|${u.skuKey}`) ?? now })),
+        skipDuplicates: true,
+      })
+    }
+
+    const touched = [...new Set([...plan.assign.map((a) => a.planId), ...plan.release.map((r) => r.planId)])]
+    if (touched.length) await recordPlanMonths(tx, touched)
+    // 상한을 넘긴 플랜 — 막지 않고 센다(화면은 기존 "n시트 초과")
+    const used = await tx.softwareAccount.groupBy({
+      by: ['planId'], where: { planId: { in: planIds }, status: { not: 'RELEASED' }, consumesSeat: true }, _count: { _all: true },
+    })
+    const over = overPlans(new Map(used.map((u) => [u.planId!, { total: planOf.get(u.planId!)?.seatTotal ?? null, used: u._count._all }]))).length
+
+    const result = {
+      ok: true, users: snapshot.assignments.length, assigned: plan.assign.length, released: plan.release.length, kept: plan.keep.length,
+      unmatched: plan.unmatched.length, missing: plan.missing.length, over,
+    }
+    await tx.seatSyncRun.create({ data: { provider, startedAt: now, finishedAt: new Date(), ...result } })
+    return result
+  }, { timeout: 120_000 })
+}
+
+/** 자동 할당 한 건 — 시트 소비 · 관리자 아님. 상한을 보지 않는다(13-349 ④). 변경 이력 수행자 "자동 수집" */
+async function assignSeatTx(
+  tx: Prisma.TransactionClient, provider: SeatProvider, a: { personId: string; planId: string },
+  plan: { softwareId: string; software: { name: string } }, now: Date,
+): Promise<void> {
+  const row = await tx.softwareAccount.create({
+    data: {
+      softwareId: plan.softwareId, planId: a.planId, personId: a.personId, consumesSeat: true, isAdmin: false,
+      autoProvider: provider, autoSyncedAt: now,
+    },
+  })
+  await writeCollectChangeLog(tx, {
+    entity: 'software_account', entityId: row.id, type: 'ACCOUNT_ASSIGN', label: plan.software.name, action: 'CREATE',
+    after: { ...row, provider: SEAT_LABEL[provider] },
+  })
+}
+
+/** 자동 해제 한 건 — 자동으로 들어오고 직접 수정하지 않은 할당만(대조 규칙이 고른다) */
+async function releaseSeatTx(tx: Prisma.TransactionClient, provider: SeatProvider, accountId: string, now: Date): Promise<void> {
+  const before = await tx.softwareAccount.findUnique({ where: { id: accountId }, include: { software: { select: { name: true } } } })
+  if (!before || before.status === 'RELEASED') return
+  await tx.softwareAccount.update({
+    where: { id: accountId }, data: { status: 'RELEASED', autoSyncedAt: now, autoMissingAt: null, version: { increment: 1 } },
+  })
+  const { software, ...rest } = before
+  await writeCollectChangeLog(tx, {
+    entity: 'software_account', entityId: accountId, type: 'ACCOUNT_RELEASE', label: software.name, action: 'UPDATE',
+    before: rest, after: { ...rest, status: 'RELEASED', provider: SEAT_LABEL[provider] },
+  })
+}
+
+/** `seat-sync-run-cleanup` — 1년 지난 실행 기록을 지운다. 건수 · 이유 코드뿐이라 지운 사실은 남기지 않는다 */
+export async function runSeatSyncCleanup(now = new Date()): Promise<number> {
+  const before = new Date(now.getTime() - 365 * 86_400_000)
+  return prisma.$transaction(async (tx) => (await tx.seatSyncRun.deleteMany({ where: { startedAt: { lt: before } } })).count)
+}
+
+/** 확인 필요의 업무 도구 줄(03-flows 41 "확인 필요") — 계정 관리(`account` 수정)만. 기능이 꺼졌으면 빈 값 */
+export async function listSeatChecks(ctx: Ctx): Promise<SeatChecksDto> {
+  if (!canManageAccount(ctx) || !isFeatureOn(ctx.features, SEAT_FEATURE)) return { rows: [], unlinked: [], lastSyncOn: null }
+  const [rows, skus, unlinkedSkus, last] = await Promise.all([
+    prisma.seatSyncUnmatched.findMany({ orderBy: [{ firstSeenAt: 'asc' }, { email: 'asc' }], take: RECLAIM_TAKE }),
+    prisma.seatSyncSku.findMany({ select: { provider: true, skuKey: true, name: true } }),
+    prisma.seatSyncSku.findMany({ where: { planId: null, assigned: { gt: 0 } }, select: { provider: true, name: true }, orderBy: { name: 'asc' } }),
+    prisma.seatSyncRun.findFirst({ where: { ok: true }, orderBy: { startedAt: 'desc' }, select: { startedAt: true } }),
+  ])
+  const skuName = new Map(skus.map((s) => [`${s.provider}|${s.skuKey}`, s.name]))
+  return {
+    rows: rows.map((r) => ({
+      provider: r.provider, providerLabel: SEAT_LABEL[r.provider], email: r.email, skuKey: r.skuKey,
+      skuName: skuName.get(`${r.provider}|${r.skuKey}`) ?? r.skuKey, reason: r.reason, firstSeenOn: kstDayOf(r.firstSeenAt) ?? '',
+    })),
+    unlinked: unlinkedSkus.map((s) => `${SEAT_LABEL[s.provider]} · ${s.name}`),
+    lastSyncOn: last ? kstDayOf(last.startedAt) : null,
+  }
+}
+
+/**
+ * 대시보드 오늘 할 일 "회수 대기 계정"(13-376 ④ · 리뷰 R-308) — 계정 목록 "확인 필요" 의 계정 줄(업무 도구 줄은 "시트 확인 필요" 로 따로 센다).
+ * 사유는 있는 것만 정한 순서로. 계정 목록과 같은 권한
+ */
+export async function countReclaimToday(ctx: Ctx): Promise<{ count: number; reasons: ('LEFT_USER' | 'LEFT_OWNER' | 'MISSING')[] }> {
+  requireManage(ctx)
+  const left = { status: 'LEFT' as const }
+  const base = { status: { not: 'RELEASED' as const } }
+  const [count, user, owner, missing] = await Promise.all([
+    prisma.softwareAccount.count({ where: RECLAIM_WHERE }),
+    prisma.softwareAccount.count({ where: { ...base, person: left } }),
+    prisma.softwareAccount.count({ where: { ...base, sharedAccountResponsible: left } }),
+    prisma.softwareAccount.count({ where: { ...base, autoMissingAt: { not: null } } }),
+  ])
+  const reasons = ([['LEFT_USER', user], ['LEFT_OWNER', owner], ['MISSING', missing]] as const).filter(([, n]) => n > 0).map(([r]) => r)
+  return { count, reasons }
+}
+
+/** 대시보드 오늘 할 일 "시트 확인 필요"(13-376 ④) — 업무 도구 확인 필요 줄 수와 사유(사람 없음 · 이메일 중복). 기능이 꺼졌거나 권한이 없으면 null */
+export async function countSeatChecksToday(ctx: Ctx): Promise<{ count: number; reasons: ('NO_PERSON' | 'DUPLICATE')[] } | null> {
+  if (!canManageAccount(ctx) || !isFeatureOn(ctx.features, SEAT_FEATURE)) return null
+  const rows = await prisma.seatSyncUnmatched.groupBy({ by: ['reason'], _count: { _all: true } })
+  const got = new Map(rows.map((r) => [r.reason, r._count._all]))
+  const reasons = (['NO_PERSON', 'DUPLICATE'] as const).filter((r) => (got.get(r) ?? 0) > 0)
+  return { count: [...got.values()].reduce((a, b) => a + b, 0), reasons }
+}
+
+/** 외부 연동 오류 줄의 "업무 도구"(13-376 ⑤) — 수집 실패가 2일을 넘은 공급자. 최고 관리자 · 기능 켜짐일 때만(외부 연동 줄과 같은 판정) */
+export async function listFailingSeatSyncs(ctx: Ctx, now = new Date()): Promise<SeatProvider[]> {
+  const lines = await listSeatConnections(ctx, now)
+  return lines.filter((l) => l.failDays > SEAT_FAIL_WARN_DAYS).map((l) => l.provider)
+}
+
+/** 확인 필요 건수에 더할 업무 도구 줄 수(대시보드 · 필터 버튼 — 새 원 없이 합친다, 13-349 ⑤) */
+export async function countSeatChecks(ctx: Ctx): Promise<number> {
+  if (!canManageAccount(ctx) || !isFeatureOn(ctx.features, SEAT_FEATURE)) return 0
+  return prisma.seatSyncUnmatched.count()
+}
+
+/**
+ * 확인 필요 줄에서 사람을 연결한다 — 그 이메일을 기억하고(다시 묻지 않음), 같은 트랜잭션에서 그 이메일의 배정을 할당한다.
+ * 사람은 재직 · 휴직자만. 이미 열린 할당이 있으면 할당하지 않고 줄만 지운다
+ */
+export async function assignSeatEmail(ctx: Ctx, input: { email: unknown; personId: unknown }, now = new Date()): Promise<{ assigned: number }> {
+  requireManage(ctx)
+  if (!isFeatureOn(ctx.features, SEAT_FEATURE)) throw new NotFound()
+  const email = seatEmailOf(input.email)
+  if (!email || typeof input.personId !== 'string') throw new Invalid('이메일과 사람을 선택해야 합니다.')
+  const personId = input.personId
+  return prisma.$transaction(async (tx) => {
+    const rows = await tx.seatSyncUnmatched.findMany({ where: { email } })
+    if (rows.length === 0) throw new NotFound()
+    const [person] = await listPeopleForSeats(ctx, { emails: [], ids: [personId] })
+    if (!person || person.disposed) throw new NotFound(personId)
+    if (person.status === 'LEFT') throw new Invalid('퇴사한 사람에게 연결할 수 없습니다.')
+    await tx.seatSyncEmailLink.upsert({
+      where: { email }, create: { email, personId, linkedBy: ctx.userId, linkedAt: now }, update: { personId, linkedBy: ctx.userId, linkedAt: now },
+    })
+    let assigned = 0
+    const touched: string[] = []
+    for (const r of rows) {
+      const sku = await tx.seatSyncSku.findUnique({
+        where: { provider_skuKey: { provider: r.provider, skuKey: r.skuKey } },
+        select: { planId: true, plan: { select: { softwareId: true, software: { select: { name: true } } } } },
+      })
+      if (!sku?.planId || !sku.plan) continue
+      const open = await tx.softwareAccount.count({ where: { personId, planId: sku.planId, status: { not: 'RELEASED' } } })
+      if (open > 0) continue
+      const row = await tx.softwareAccount.create({
+        data: { softwareId: sku.plan.softwareId, planId: sku.planId, personId, consumesSeat: true, isAdmin: false, autoProvider: r.provider, autoSyncedAt: now },
+      })
+      await writeChangeLog(tx, ctx, {
+        entity: 'software_account', entityId: row.id, type: 'ACCOUNT_ASSIGN', label: sku.plan.software.name, action: 'CREATE',
+        after: { ...row, provider: SEAT_LABEL[r.provider], linked: true },
+      })
+      touched.push(sku.planId)
+      assigned++
+    }
+    await tx.seatSyncUnmatched.deleteMany({ where: { email } })
+    if (touched.length) await recordPlanMonths(tx, touched)
+    if (assigned === 0) {
+      // 할당할 것이 없어도 연결을 기억했다는 사실은 남긴다
+      await writeChangeLog(tx, ctx, {
+        entity: 'person', entityId: personId, type: 'ACCOUNT_UPDATE', label: '업무 도구 이메일 연결', action: 'UPDATE',
+        after: { seatEmailLinked: true },
+      })
+    }
+    return { assigned }
+  })
+}
+
+/**
+ * "연동 라이선스" 선택 칸 값(screens "업무 도구 연동 라이선스") — 플랜 수정, 기본 플랜만 있는 소프트웨어의 등록 · 수정 창(13-351).
+ * 기능이 꺼졌거나 연결 정보가 없으면 null — 칸을 숨긴다. 등록이면 `planId` 가 null(아직 플랜이 없음)
+ */
+export async function listSeatSkuChoices(ctx: Ctx, planId: string | null): Promise<SeatSkuChoiceDto | null> {
+  requireRead(ctx)
+  if (!isFeatureOn(ctx.features, SEAT_FEATURE)) return null
+  if (!(await hasWorkspaceConn())) return null
+  const skus = await prisma.seatSyncSku.findMany({
+    select: { provider: true, skuKey: true, name: true, assigned: true, planId: true, plan: { select: { name: true, software: { select: { name: true } } } } },
+    orderBy: [{ provider: 'asc' }, { name: 'asc' }],
+  })
+  return {
+    current: planId ? skus.find((s) => s.planId === planId)?.skuKey ?? null : null,
+    options: skus.map((s) => ({
+      provider: s.provider, skuKey: s.skuKey, label: ko.seatSkuOption(s.name, s.assigned), code: s.skuKey,
+      takenBy: s.planId && s.planId !== planId && s.plan ? `${s.plan.software.name} · ${s.plan.name}` : null,
+    })),
+  }
+}
+
+/**
+ * 소프트웨어 상세 머리 요약 줄 "자동" 태그(13-351 ②) — 이 소프트웨어의 플랜이 연동 라이선스에 연결돼 있으면 공급자와
+ * 그 공급자의 마지막 수집 성공 시각. 기능이 꺼졌거나 연결이 없으면 null
+ */
+export async function findSoftwareSeatAuto(ctx: Ctx, softwareId: string): Promise<SoftwareSeatAutoDto | null> {
+  requireRead(ctx)
+  if (!isFeatureOn(ctx.features, SEAT_FEATURE)) return null
+  const sku = await prisma.seatSyncSku.findFirst({
+    where: { plan: { softwareId } }, orderBy: [{ provider: 'asc' }, { skuKey: 'asc' }], select: { provider: true },
+  })
+  if (!sku) return null
+  const run = await prisma.seatSyncRun.findFirst({ where: { provider: sku.provider, ok: true }, orderBy: { startedAt: 'desc' }, select: { startedAt: true } })
+  return { provider: sku.provider, syncedAt: run ? run.startedAt.toISOString() : null }
+}
+
+/** 플랜의 연동 라이선스를 정한다 — 한 SKU 는 한 플랜에만, 한 플랜도 한 SKU 에만. null 이면 연결을 푼다 */
+export async function updatePlanSeatSku(ctx: Ctx, input: { planId: string; provider: unknown; skuKey: unknown }): Promise<void> {
+  requireManage(ctx)
+  if (!isFeatureOn(ctx.features, SEAT_FEATURE)) throw new NotFound()
+  const skuKey = input.skuKey === null ? null : typeof input.skuKey === 'string' ? input.skuKey : undefined
+  if (skuKey === undefined || (skuKey !== null && !isSeatProvider(input.provider))) throw new Invalid('연동 라이선스를 선택해야 합니다.')
+  await prisma.$transaction(async (tx) => {
+    const plan = await tx.licensePlan.findUnique({ where: { id: input.planId }, select: { name: true, software: { select: { name: true } } } })
+    if (!plan) throw new NotFound(input.planId)
+    const before = await tx.seatSyncSku.findUnique({ where: { planId: input.planId }, select: { provider: true, skuKey: true, name: true } })
+    if (before && skuKey !== null && before.skuKey === skuKey && before.provider === input.provider) return
+    if (before) await tx.seatSyncSku.update({ where: { provider_skuKey: { provider: before.provider, skuKey: before.skuKey } }, data: { planId: null } })
+    let afterName: string | null = null
+    if (skuKey !== null) {
+      const sku = await tx.seatSyncSku.findUnique({ where: { provider_skuKey: { provider: input.provider as SeatProvider, skuKey } } })
+      if (!sku) throw new NotFound(skuKey)
+      if (sku.planId) throw new Conflict('이미 다른 플랜에 연결된 라이선스입니다.')
+      await tx.seatSyncSku.update({ where: { provider_skuKey: { provider: sku.provider, skuKey } }, data: { planId: input.planId } })
+      afterName = sku.name
+    }
+    await writeChangeLog(tx, ctx, {
+      entity: 'license_plan', entityId: input.planId, type: 'PLAN_UPDATE', label: `${plan.software.name} · ${plan.name}`, action: 'UPDATE',
+      before: { seatSku: before?.name ?? null }, after: { seatSku: afterName },
+    })
+  })
+}
+
+// ── 원장에 없는 업무 도구(03-flows 47 · 03-decisions 13-359 · 리뷰 R-301) ──────────────
+
+const UNLISTED_FEATURE = 'unlisted-apps' as const
+/** 원장에 없는 앱 구획 · 판정의 화면 글 */
+const UW = ko.unlistedApps
+
+/** 목록에 보일 줄 — 이어진 소프트웨어 없음 · 대상 아님 아님 · 사용자 있음 */
+const UNLISTED_OPEN = { softwareId: null, excludedAt: null, OR: [{ userCount: { gt: 0 } }, { allUsers: true }] } satisfies Prisma.UnlistedAppWhereInput
+/** 대상 아님 줄 — 사용자 0 은 뺀다(목록에서 내림) */
+const UNLISTED_EXCLUDED = { softwareId: null, excludedAt: { not: null }, OR: [{ userCount: { gt: 0 } }, { allUsers: true }] } satisfies Prisma.UnlistedAppWhereInput
+
+export type UnlistedRunResult = { ok: boolean; failReason?: SeatFailReason; apps?: number; linked?: number }
+
+/**
+ * 하루 수집(작업 `unlisted-apps`, 매일 05:55). Microsoft 연결 정보가 없으면 null. 끝까지 받지 못하면 그날은 아무것도 바꾸지 않고
+ * 실행 기록에 이유 코드만 남긴다(13-359 ③). 끝까지 받았으면 한 트랜잭션에 줄 갱신 · 자동 연결 · 실행 기록(절대 규칙 6)
+ */
+export async function runUnlistedApps(f: SeatFetch = realSeatFetch, now: Date = new Date()): Promise<UnlistedRunResult | null> {
+  const provider = 'MICROSOFT' as const
+  if (!(await hasWorkspaceConn(provider))) return null
+  const fail = async (reason: SeatFailReason): Promise<UnlistedRunResult> => {
+    await prisma.$transaction(async (tx) => {
+      await tx.unlistedAppRun.create({ data: { provider, at: now, ok: false, failReason: reason } })
+    })
+    log.warn({ provider, reason }, '등록되지 않은 업무 도구 찾기 실패')
+    return { ok: false, failReason: reason }
+  }
+  const conn = await seatConnOf(provider)
+  if (!conn || conn.provider !== 'MICROSOFT') return fail('CONFIG')
+  let found: FoundApp[]
+  try {
+    found = await fetchUnlistedApps(f, conn)
+  } catch (e) {
+    return fail(seatReasonOf(e))
+  }
+  try {
+    return await prisma.$transaction((tx) => applyUnlistedAppsTx(tx, found, now))
+  } catch (e) {
+    log.error({ provider, ...errFields(e) }, '등록되지 않은 업무 도구 반영 중 오류')
+    return fail('PARSE')
+  }
+}
+
+/** 끝까지 받은 날의 반영 — 받은 앱은 만들거나 새로 하고, 받지 못한 기존 줄은 사용자 0(판정은 그대로). 판정 안 한 줄만 이름으로 자동 연결 */
+async function applyUnlistedAppsTx(tx: Prisma.TransactionClient, found: readonly FoundApp[], now: Date): Promise<UnlistedRunResult> {
+  const provider = 'MICROSOFT' as const
+  const [have, software] = await Promise.all([
+    tx.unlistedApp.findMany({ where: { provider }, select: { appKey: true, softwareId: true, excludedAt: true } }),
+    tx.software.findMany({ select: { id: true, name: true } }),
+  ])
+  const byKey = new Map(have.map((r) => [r.appKey, r]))
+  const index = softwareIndex(software)
+  let linked = 0
+  for (const a of found) {
+    const old = byKey.get(a.appKey)
+    const auto = !old?.softwareId && !old?.excludedAt ? autoLinkOf(a.name, index) : null
+    if (auto) linked++
+    const data = {
+      name: a.name, userCount: a.userCount, allUsers: a.allUsers, lastSeenAt: now,
+      ...(auto ? { softwareId: auto, linkedAt: now, linkedBy: null } : {}),
+    }
+    await tx.unlistedApp.upsert({
+      where: { provider_appKey: { provider, appKey: a.appKey } },
+      create: { provider, appKey: a.appKey, firstSeenAt: now, ...data },
+      update: data,
+    })
+  }
+  const seen = new Set(found.map((a) => a.appKey))
+  const gone = have.filter((r) => !seen.has(r.appKey)).map((r) => r.appKey)
+  if (gone.length > 0) await tx.unlistedApp.updateMany({ where: { provider, appKey: { in: gone } }, data: { userCount: 0, allUsers: false } })
+  await tx.unlistedAppRun.create({ data: { provider, at: now, ok: true, apps: found.length, linked } })
+  return { ok: true, apps: found.length, linked }
+}
+
+/** 실행 기록 1년(작업 `unlisted-apps-run-cleanup`, 기능이 꺼져 있어도 돈다 — 13-345) */
+export async function runUnlistedAppsCleanup(now = new Date()): Promise<number> {
+  const before = new Date(now.getTime() - 365 * 86_400_000)
+  return prisma.$transaction(async (tx) => (await tx.unlistedAppRun.deleteMany({ where: { at: { lt: before } } })).count)
+}
+
+const unlistedRow = (r: { provider: string; appKey: string; name: string; userCount: number; allUsers: boolean; firstSeenAt: Date }, similar: { id: string; name: string }[]): UnlistedAppRowDto => ({
+  provider: 'MICROSOFT', appKey: r.appKey, name: r.name, users: r.allUsers ? null : r.userCount,
+  firstSeenDay: kstDayOf(r.firstSeenAt) ?? '', firstSeenAt: r.firstSeenAt.toISOString(), similar,
+})
+
+/** 소프트웨어 목록 위 구획(screens "원장에 없는 앱") — 기능이 꺼졌거나 판정 안 한 줄 · 대상 아님 줄이 모두 없으면 null */
+export async function listUnlistedApps(ctx: Ctx): Promise<UnlistedAppsDto | null> {
+  if (!canReadSoftware(ctx) || !isFeatureOn(ctx.features, UNLISTED_FEATURE)) return null
+  const select = { provider: true, appKey: true, name: true, userCount: true, allUsers: true, firstSeenAt: true } as const
+  const order = [{ firstSeenAt: 'desc' }, { name: 'asc' }] satisfies Prisma.UnlistedAppOrderByWithRelationInput[]
+  const [rows, excluded] = await Promise.all([
+    prisma.unlistedApp.findMany({ where: UNLISTED_OPEN, select, orderBy: order, take: 500 }),
+    prisma.unlistedApp.findMany({ where: UNLISTED_EXCLUDED, select, orderBy: order, take: 500 }),
+  ])
+  // 판정 안 한 줄도 대상 아님 줄도 없으면 null — 판정 안 한 줄만 0 이면 화면 머리 ⋯ "대상 아님 n개 보기" 로만 연다(13-359 ⑦)
+  if (rows.length === 0 && excluded.length === 0) return null
+  const canEdit = canManageAccount(ctx)
+  const software = canEdit ? await prisma.software.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } }) : []
+  return {
+    rows: rows.map((r) => unlistedRow(r, canEdit ? similarSoftware(r.name, software) : [])),
+    excluded: excluded.map((r) => unlistedRow(r, canEdit ? similarSoftware(r.name, software) : [])),
+    canEdit, software,
+  }
+}
+
+/** 대시보드 오늘 할 일 "등록되지 않은 앱"(13-376 ④) — 판정 안 한 줄 수와 공급자 이름. 소프트웨어 목록 구획과 같은 판정, 기능이 꺼졌으면 null */
+export async function countUnlistedToday(ctx: Ctx): Promise<{ count: number; providers: string[] } | null> {
+  if (!canReadSoftware(ctx) || !isFeatureOn(ctx.features, UNLISTED_FEATURE)) return null
+  const rows = await prisma.unlistedApp.groupBy({ by: ['provider'], where: UNLISTED_OPEN, _count: { _all: true }, orderBy: { provider: 'asc' } })
+  return { count: rows.reduce((a, r) => a + r._count._all, 0), providers: rows.map((r) => ko.seatProvider[r.provider]) }
+}
+
+/** 정기 점검 재검토 줄 덧붙임 — 판정 안 한 줄 수(03-flows 47 · 04-architecture `checkNotes`). 0 이면 null */
+export async function countUnlistedAppsNote(ctx: Ctx): Promise<{ unlistedApps: number } | null> {
+  if (!isFeatureOn(ctx.features, UNLISTED_FEATURE)) return null
+  const n = await prisma.unlistedApp.count({ where: UNLISTED_OPEN })
+  return n > 0 ? { unlistedApps: n } : null
+}
+
+/** 완료 때 `counts` 에 더할 두 칸 — 기능이 꺼져 있으면 null(남기지 않는다) */
+export async function countUnlistedAppsTx(tx: Prisma.TransactionClient): Promise<{ apps: number; undecided: number } | null> {
+  // 켠 기능은 core 가 읽는다(app_setting 은 core 소유) — 완료 트랜잭션 밖에서 읽어도 같은 요청 안이다
+  if (!isFeatureOn(await featuresNow(), UNLISTED_FEATURE)) return null
+  const [undecided, excluded] = await Promise.all([tx.unlistedApp.count({ where: UNLISTED_OPEN }), tx.unlistedApp.count({ where: UNLISTED_EXCLUDED })])
+  return { apps: undecided + excluded, undecided }
+}
+
+type UnlistedKey = { provider: unknown; appKey: unknown }
+
+function unlistedKeyOf(input: UnlistedKey): { provider: 'MICROSOFT'; appKey: string } {
+  if (input.provider !== 'MICROSOFT' || typeof input.appKey !== 'string' || input.appKey === '' || input.appKey.length > 64) throw new Invalid(UW.unknown)
+  return { provider: 'MICROSOFT', appKey: input.appKey }
+}
+
+/** 판정 앞 — 수정 권한 · 기능 켜짐 · 줄 있음. 기능이 꺼졌으면 404 */
+async function openUnlistedTx(tx: Prisma.TransactionClient, ctx: Ctx, input: UnlistedKey) {
+  if (!isFeatureOn(ctx.features, UNLISTED_FEATURE)) throw new NotFound()
+  requireManage(ctx)
+  const key = unlistedKeyOf(input)
+  const row = await tx.unlistedApp.findUnique({ where: { provider_appKey: key } })
+  if (!row) throw new NotFound()
+  return { key, row }
+}
+
+/**
+ * 원장의 소프트웨어에 잇는다([소프트웨어로 등록] — 기존 소프트웨어 선택). 판정 안 한 줄만 — 이미 이어졌거나 대상 아님이면 409.
+ * 그 소프트웨어 변경 이력 `UNLISTED_APP_LINK` 한 줄과 같은 트랜잭션
+ */
+export async function linkUnlistedApp(ctx: Ctx, input: UnlistedKey & { softwareId: unknown }, now = new Date()): Promise<{ done: number }> {
+  return prisma.$transaction(async (tx) => {
+    if (typeof input.softwareId !== 'string') throw new Invalid(UW.pickSoftware)
+    const sw = await tx.software.findUnique({ where: { id: input.softwareId }, select: { id: true, name: true } }).catch(() => null)
+    const { key, row } = await openUnlistedTx(tx, ctx, input)
+    if (!sw) throw new Invalid(UW.pickSoftware)
+    await linkUnlistedTx(tx, ctx, key, row, sw, now)
+    return { done: 1 }
+  })
+}
+
+async function linkUnlistedTx(
+  tx: Prisma.TransactionClient, ctx: Ctx, key: { provider: 'MICROSOFT'; appKey: string },
+  row: { name: string; softwareId: string | null; excludedAt: Date | null }, sw: { id: string; name: string }, now: Date,
+): Promise<void> {
+  if (row.softwareId || row.excludedAt) throw new Conflict(UW.alreadyDecided)
+  await tx.unlistedApp.update({ where: { provider_appKey: key }, data: { softwareId: sw.id, linkedAt: now, linkedBy: ctx.userId } })
+  await writeChangeLog(tx, ctx, {
+    entity: 'software', entityId: sw.id, type: 'UNLISTED_APP_LINK', label: sw.name, action: 'UPDATE',
+    before: { unlistedApp: null }, after: { unlistedApp: row.name },
+  })
+}
+
+/**
+ * [대상 아님](`excluded: true` — 확인 없이 숨긴다, 판정 안 한 줄만) · [복원](`false` — 대상 아님 줄만). 아니면 409.
+ * 변경 이력 `UNLISTED_APP_EXCLUDE` · `UNLISTED_APP_RESTORE` 한 줄과 같은 트랜잭션
+ */
+export async function updateUnlistedApp(ctx: Ctx, input: UnlistedKey & { excluded: unknown }, now = new Date()): Promise<{ done: number }> {
+  return prisma.$transaction(async (tx) => {
+    const { key, row } = await openUnlistedTx(tx, ctx, input)
+    if (typeof input.excluded !== 'boolean') throw new Invalid(UW.unknown)
+    const exclude = input.excluded
+    if (exclude ? row.softwareId || row.excludedAt : !row.excludedAt) throw new Conflict(exclude ? UW.alreadyDecided : UW.notExcluded)
+    await tx.unlistedApp.update({
+      where: { provider_appKey: key }, data: exclude ? { excludedAt: now, excludedBy: ctx.userId } : { excludedAt: null, excludedBy: null },
+    })
+    await writeChangeLog(tx, ctx, {
+      entity: 'unlisted_app', entityId: `${key.provider}:${key.appKey}`, type: exclude ? 'UNLISTED_APP_EXCLUDE' : 'UNLISTED_APP_RESTORE',
+      label: row.name, action: 'UPDATE', before: { excluded: !exclude }, after: { excluded: exclude },
+    })
+    return { done: 1 }
+  })
 }

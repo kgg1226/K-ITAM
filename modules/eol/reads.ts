@@ -1,8 +1,11 @@
 // 다른 모듈에 공개하는 읽기 전용 창구. 쓰기는 공개하지 않는다.
-// 만료 알림(expiry, 층 3)이 이것만 본다.
+// 만료 알림(expiry, 층 3)과 증적 내보내기(evidence, 층 3)가 이것만 본다.
 import type { Ctx } from '@/core/domain/auth/ctx'
 import type { AssetDay } from '@/core/slots'
 import { getAssetEos, listEolAssets } from './service'
+
+/** 자산마다 보안 지원 종료일 — 즉시 내보내기 "위험 평가 자료"(evidence, 층 3 · 리뷰 R-279)가 읽는다 */
+export { listEosDates } from './service'
 import { ko } from './locales/ko'
 
 export type { EolRowDto, EolSummaryDto } from './dto'

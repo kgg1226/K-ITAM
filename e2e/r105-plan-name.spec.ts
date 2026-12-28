@@ -14,7 +14,7 @@ const SW = '0E2E R-105 긴 플랜'
 const PLAN = `0E2ER105${'P'.repeat(52)}`
 const CONTRACT = 'E2E R-105 긴 플랜 계약'
 const ROLE = 'E2E R-105 긴 플랜 직무'
-const PERSON_EMAIL = 'e2e-person-1@k-itam.local'
+const PERSON_EMAIL = 'e2e-person-1@example.com'
 const WIDTHS = [390, 1280] as const
 
 async function ok<T>(page: Page, method: 'get' | 'post' | 'put', url: string, data?: unknown): Promise<T> {
@@ -126,7 +126,7 @@ test('다 — 할당 칸 · 임직원 상세 · 직무 기본 라이선스(수�
     expect(await overflowsX(page), `${width}px 직무 읽기`).toBe(false)
     await panel.getByRole('button', { name: '기본 구성 수정' }).click()
     await expect(panel.getByRole('option', { name: PLAN })).toBeAttached()
-    expect(await overflowsX(page), `${width}px 직무 고치기`).toBe(false)
+    expect(await overflowsX(page), `${width}px 직무 수정`).toBe(false)
 
     // 직무 추가 칸 — 기본 라이선스의 플랜 고르기(오른쪽 카드). 고르기 칸은 가장 긴 플랜 이름 폭으로 자란다
     await page.goto('/ko/settings/job-roles?new=1')

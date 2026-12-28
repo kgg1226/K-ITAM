@@ -12,9 +12,10 @@ import { toResponse } from './respond'
  */
 
 const base: Asset = {
-  id: 'a1', version: 0, assetNo: 'NB-0001', serial: null, name: '시험 노트북',
-  classId: null, attrs: {}, opStatus: 'IN_STOCK', incidentStatus: 'NONE', auditUnchecked: false,
-  holderId: 'p1', cia: { c: 1, i: 1, a: 1 }, ciaSource: 'INHERITED', inheritedFrom: null,
+  id: 'a1', version: 0, assetNo: 'NB-0001', serial: null, name: '테스트 노트북',
+  classId: null, attrs: {}, opStatus: 'IN_STOCK', incidentStatus: 'NONE', incidentKind: null, auditUnchecked: false,
+  holderId: 'p1',
+  sharedOrgId: null, cia: { c: 1, i: 1, a: 1 }, ciaSource: 'INHERITED', inheritedFrom: null,
   warrantyUntil: null, eolUntil: null,
   model: null, osProduct: null, osRelease: null, osEdition: null,
   purchasePrice: null, purchasedAt: null, noReplace: false,
@@ -56,7 +57,7 @@ describe('상태 전이 오류의 문장 — 화면의 말, 영문 상태 코드
         }
       }
     }
-    // 5 상태 × 4 사고 × 6 동작 = 120 중 막히는 것이 실제로 있어야 시험이 뜻이 있다
+    // 5 상태 × 4 사고 × 6 동작 = 120 중 막히는 것이 실제로 있어야 테스트가 뜻이 있다
     expect(seen).toBeGreaterThan(60)
   })
 
@@ -75,7 +76,7 @@ describe('상태 전이 오류의 문장 — 화면의 말, 영문 상태 코드
 
   it('분실 처리 중인 재고 자산의 할당은 사고 상태를 말한다', async () => {
     expect((await messageOf(() => RUN.ASSIGN({ ...base, incidentStatus: 'SUSPECT_LOST' })))?.message)
-      .toBe('분실 의심 상태인 자산은 할당할 수 없습니다. 분실 처리를 먼저 끝내십시오.')
+      .toBe('분실 의심 상태인 자산은 할당할 수 없습니다. 보안 사고 판정을 먼저 끝내십시오.')
   })
 
   it('동작마다 제 동사가 있다 — 동작이 늘었는데 문구를 빠뜨리면 뭉뚱그린 "처리할 수" 로 떨어진다', async () => {

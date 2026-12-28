@@ -15,6 +15,30 @@ import { listOrgTree, listPeople, listSubtreeOrgIds } from './service'
 // 최고 관리자 설정 "접속 위치" 의 근무지 목록(ip-guard 화면이 그린다, 리뷰 R-195) — 권한은 service 가 본다
 export { listWorkLocations } from './service'
 export type { WorkLocationDto } from './dto'
+// 배정 창의 "보안 서약 기록이 없는 사람입니다"(03-flows 34, 리뷰 R-238) — 기록 유무만. 권한은 service 가 본다
+export { listPledgelessIds } from './service'
+// 대시보드 곧 만료의 외부 인력 줄(03-flows 39, 리뷰 R-254) — `directory` 수정이 아니면 빈 목록. 권한은 service 가 본다
+export { listExternalDue } from './service'
+// 외부 연동 넷째 · 다섯째 줄(03-flows 34 · 리뷰 R-244) — 최고 관리자 · 기능이 켜졌을 때만 값, 아니면 null
+export { getTrainingSyncLines } from './service'
+export type { TrainingSyncLineDto } from './dto'
+// 업무 도구 줄 아래 "임직원 수집" 한 줄(03-flows 14-3 · 리뷰 R-300) — 최고 관리자 · 기능이 켜졌을 때만 값, 아니면 null
+export { getPeopleSyncLine } from './service'
+export type { PeopleSyncLineDto } from './dto'
+// 인터넷 접속 통제 대상자의 1등급 직무 기준(03-flows 26, 13-322 ③ · 리뷰 R-274) — 주요 직무자 id 만. 권한 판정 없음(정기 점검 · 자산 목록이 자기 권한으로 부른다)
+export { listKeyRolePersonIdsTx } from './service'
+// 정기 점검 완료 창 펼침 목록의 이름 · 조직(13-358 · 리뷰 R-274) — 권한 판정 없음(정기 점검이 최고 관리자로 부른다)
+export { listPersonBriefsTx } from './service'
+// 보안 위반 수집(03-flows 46 · 리뷰 R-277)의 사람 쪽 위반(서약 없음 · 교육 1년 지남) — 받은 tx 로만, 권한 판정 없음
+export { listPersonViolationsTx } from './service'
+// 검색형 사람 선택(03-decisions 13-362 · 리뷰 R-280) — 고른 사람의 이름 · 조직, 칸의 대상 범위
+export { listPeopleByIds, listPeopleToPick, PICK_LIMIT } from './service'
+export type { PickScope } from './service'
+/** 검색형 사람 선택 조각(`core/ui/person-pick.tsx`)의 후보 주소 — 자산 · 계정을 줄 수 있는 사람(퇴사 제외) */
+export const PICK_ASSIGNABLE = '/api/directory/people?pick=assignable'
+/** 관리 책임자 · 공용 계정 책임자 후보 주소 — 로그인 계정이 이어진 재직 · 휴직자(관리 책임자 지정 · 공용 계정 등록 권한만) */
+export const PICK_MANAGER = '/api/directory/people?pick=manager'
+export type { PersonPickDto, PersonPickListDto } from './dto'
 
 function requireRead(ctx: Ctx) {
   if (!canReadDirectory(ctx)) throw new NotFound()
@@ -370,4 +394,26 @@ export async function listWorkLocationBriefs(
     select: { id: true, name: true, country: true, city: true },
   })
   return new Map(rows.map((r) => [r.id, { name: r.name, country: r.country, city: r.city }]))
+}
+
+/**
+ * 업무 도구 시트 자동 반영의 사람 찾기(03-flows 41 "대조" · 리뷰 R-293) — 이메일(대소문자 무시) 또는 id 로 찾은 사람의 id · 이메일 · 상태와
+ * 파기되었는가. account 의 하루 수집 · 확인 필요 연결이 부른다. 이메일은 받은 그대로 돌려 대조에만 쓰고 화면으로 보내지 않는다
+ */
+export async function listPeopleForSeats(
+  ctx: Ctx,
+  q: { emails: string[]; ids: string[] },
+): Promise<{ id: string; email: string; status: PersonStatusValue; disposed: boolean }[]> {
+  requireRead(ctx)
+  if (q.emails.length === 0 && q.ids.length === 0) return []
+  const rows = await prisma.person.findMany({
+    where: {
+      OR: [
+        ...(q.emails.length ? [{ email: { in: [...new Set(q.emails)], mode: 'insensitive' as const } }] : []),
+        ...(q.ids.length ? [{ id: { in: [...new Set(q.ids)] } }] : []),
+      ],
+    },
+    select: { id: true, email: true, status: true, _count: { select: { disposals: true } } },
+  })
+  return rows.map((r) => ({ id: r.id, email: r.email, status: r.status as PersonStatusValue, disposed: r._count.disposals > 0 }))
 }

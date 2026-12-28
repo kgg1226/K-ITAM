@@ -117,7 +117,7 @@ export function validateAttrValues(
       case 'select':
         if (!d.options || d.options.length === 0) {
           // 값이 아니라 정의가 잘못된 경우다. 값 탓으로 돌리면 원인을 못 찾는다.
-          errors.push(`속성 ${d.label}: 선택지가 비어 있습니다. 속성 정의를 고쳐야 합니다.`)
+          errors.push(`속성 ${d.label}: 선택지가 비어 있습니다. 속성 정의를 수정해야 합니다.`)
         } else if (typeof v !== 'string' || !d.options.includes(v)) {
           errors.push(`속성 ${d.label}: 목록에 있는 값이어야 합니다.`)
         }

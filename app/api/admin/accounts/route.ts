@@ -3,9 +3,17 @@ import { z } from 'zod'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { handler } from '@/core/http/respond'
 import { zUuid } from '@/core/http/zod'
-import { grantAccount } from '@/core/app/access/admin'
+import { grantAccount, listGrantPick } from '@/core/app/access/admin'
 
 const Input = z.object({ personId: zUuid })
+
+// ?pick=grant&q=<검색어> 는 권한 부여 칸의 임직원 후보 최대 20명(13-367 ① — 이 칸만 이메일로도 찾는다)
+export const GET = handler(async (req: Request) => {
+  const ctx = await requireCtx()
+  const p = new URL(req.url).searchParams
+  z.literal('grant').parse(p.get('pick'))
+  return Response.json(await listGrantPick(ctx, z.string().max(60).nullable().parse(p.get('q'))), { headers: { 'cache-control': 'no-store' } })
+})
 
 export const POST = handler(async (req: Request) => {
   const ctx = await requireCtx()

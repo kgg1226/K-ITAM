@@ -124,6 +124,11 @@ describe('예약 작업 — 05-operations 의 표와 코드가 같다 (리뷰 01
     expect(cleanup.filter((r) => r.named.kind !== 'app').map((r) => r.label)).toEqual([])
   })
 
+  it('보관 기간 정리 표의 작업은 모두 purge 표시가 있고, 그 밖의 작업에는 없다 — 기능이 꺼져도 정리는 돈다(13-345)', () => {
+    const marked = jobs.filter((j) => j.purge).map((j) => j.name).sort()
+    expect(marked).toEqual([...docCleanup].filter((n) => jobNames.includes(n)).sort())
+  })
+
   it('표에 적힌 작업은 모두 allJobs() 에 있다 — 표에만 있는 작업을 두지 않는다', () => {
     const missing = docNames.filter((n) => !jobNames.includes(n))
     expect(missing, `${DOC} 의 표에는 있는데 어느 slot.ts · coreJobs 에도 등록되지 않았다`).toEqual([])

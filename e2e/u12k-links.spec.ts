@@ -3,8 +3,8 @@ import { ADMIN, ensureAdminPerson, planNamed, releaseAccountsOf, softwareNamed, 
 
 /**
  * 연결 이동(step-U U-12k 완료 조건 3) — 사람 이름 · 자산번호 · 보유 자산 수 · 좌석을 하나씩 눌러 도착 화면을 본다.
- * 가려진 이름에 링크와 id 가 없는 것은 DB 시험(tests/app/links.db.test.ts)이 본다 — 시험 계정은 최고 관리자라 다 보인다.
- * 빈 DB 를 전제하지 않는다 — 이 시험이 만든 이름 · 자산으로만 찾는다.
+ * 가려진 이름에 링크와 id 가 없는 것은 DB 테스트(tests/app/links.db.test.ts)이 본다 — 테스트 계정은 최고 관리자라 다 보인다.
+ * 빈 DB 를 전제하지 않는다 — 이 테스트가 만든 이름 · 자산으로만 찾는다.
  */
 
 const blank = {
@@ -22,18 +22,18 @@ async function post(page: Page, url: string, data: unknown): Promise<{ id: strin
 async function world(page: Page) {
   const t = uniqueTag(6)
   const name = `E2E 연결 ${t}`
-  // 시험마다 조직 하나 — 임직원 목록을 그 조직으로 좁혀 쌓인 줄 수와 상관없이 찾는다
+  // 테스트마다 조직 하나 — 임직원 목록을 그 조직으로 좁혀 쌓인 줄 수와 상관없이 찾는다
   const org = await post(page, '/api/directory/orgs', { parentId: null, name: `E2E 연결 소속 ${t}` })
   const person = await post(page, '/api/directory/people', {
-    email: `e2e-u12k-${t}@k-itam.local`, name, orgId: org.id, jobRoleId: null,
+    email: `e2e-u12k-${t}@example.com`, name, orgId: org.id, jobRoleId: null,
   })
   const asset = await post(page, '/api/lifecycle/assets', { name: `E2E 연결 자산 ${t}`, classId: null, ...blank })
   const assigned = await page.request.post(`/api/lifecycle/assets/${asset.id}/action`, { data: { action: 'ASSIGN', holderId: person.id } })
   expect(assigned.status()).toBe(204)
   const { assetNo } = (await (await page.request.get(`/api/lifecycle/assets/${asset.id}`)).json()) as { assetNo: string }
-  // 소프트웨어는 이름으로 다시 쓴다(리뷰 R-104) — 좌석 시험이 누른 뒤 가는 계정 관리의 소프트웨어 거르기는 이름 차례 500개 안의
+  // 소프트웨어는 이름으로 다시 쓴다(리뷰 R-104) — 좌석 테스트가 누른 뒤 가는 계정 관리의 소프트웨어 거르기는 이름 차례 500개 안의
   // id 만 받는다(`listSoftware`). 돌릴 때마다 새로 만들면 앞선 실행이 남긴 소프트웨어에 밀려 거르기가 조용히 빠진다. 숫자로 시작해 맨 앞에
-  // 두고, 앞선 실행의 계정은 해제해 좌석이 이 시험의 하나("1 / 5")에서 시작하게 한다
+  // 두고, 앞선 실행의 계정은 해제해 좌석이 이 테스트의 하나("1 / 5")에서 시작하게 한다
   const swName = '0E2E 연결 SW'
   const sw = await softwareNamed(page, swName)
   await releaseAccountsOf(page, sw.id)
@@ -86,9 +86,9 @@ test('수행자 — 변경 이력의 수행자 이름을 누르면 그 계정에
   const me = await ensureAdminPerson(page)
   const people = (await (await page.request.get('/api/directory/people')).json()) as { id: string; email?: string }[]
   const mine = people.find((p) => p.email?.toLowerCase() === ADMIN.email.toLowerCase())!
-  // 이 시험 계정이 한 일 하나 — 임직원 만들기가 변경 이력에 "생성" 으로 남는다
+  // 이 테스트 계정이 한 일 하나 — 임직원 만들기가 변경 이력에 "생성" 으로 남는다
   const t = uniqueTag(6)
-  const made = await post(page, '/api/directory/people', { email: `e2e-u12k-actor-${t}@k-itam.local`, name: `E2E 수행 ${t}`, orgId: null, jobRoleId: null })
+  const made = await post(page, '/api/directory/people', { email: `e2e-u12k-actor-${t}@example.com`, name: `E2E 수행 ${t}`, orgId: null, jobRoleId: null })
   await page.goto('/ko/settings/changes?entity=person')
   const row = page.getByRole('row', { name: new RegExp(`E2E 수행 ${t}`) })
   // 수행자 칸(둘째 칸)의 글자는 계정 표시(이름 · 메일)라 사람 이름과 다를 수 있다 — 칸으로 찾는다
@@ -102,7 +102,7 @@ test('소속 인원 — 조직 상세의 구성원 n명은 그 조직(하위 포
   const t = uniqueTag(6)
   const org = await post(page, '/api/directory/orgs', { parentId: null, name: `E2E 연결 조직 ${t}` })
   const child = await post(page, '/api/directory/orgs', { parentId: org.id, name: `E2E 연결 하위 ${t}` })
-  const person = await post(page, '/api/directory/people', { email: `e2e-u12k-org-${t}@k-itam.local`, name: `E2E 소속 ${t}`, orgId: child.id, jobRoleId: null })
+  const person = await post(page, '/api/directory/people', { email: `e2e-u12k-org-${t}@example.com`, name: `E2E 소속 ${t}`, orgId: child.id, jobRoleId: null })
   await page.goto(`/ko/settings/org?org=${org.id}`)
   await page.locator('.org-head__stats').getByRole('link', { name: '1명' }).click()
   await expect(page).toHaveURL(new RegExp(`/ko/people\\?orgId=${org.id}&status=CURRENT$`))

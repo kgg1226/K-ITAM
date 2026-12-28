@@ -1,5 +1,7 @@
 import Link from 'next/link'
 import type { NavItem } from '@/core/slots'
+import { ScrollToNow } from './scroll-to-now'
+import { frameText } from '@/core/locales/ko'
 
 /**
  * 묶음 안의 화면을 나란히 보여준다. **core 에 두는 이유**는 여러 모듈 화면이
@@ -22,7 +24,7 @@ export function Tabs({
 }) {
   if (items.length < (always ? 1 : 2)) return null
   return (
-    <nav className="tabs" aria-label="화면 묶음">
+    <nav className="tabs" aria-label={frameText.tabsNav}>
       {items.map((i) => (
         <Link
           key={i.href}
@@ -34,6 +36,8 @@ export function Tabs({
           {marks?.[i.href] && <span className="tag tag--quiet tabs__mark">{marks[i.href]}</span>}
         </Link>
       ))}
+      {/* 좁아 탭 줄을 가로로 밀 때 지금 탭에서 시작(리뷰 R-204) — 지원하는 브라우저는 CSS 가 맡는다 */}
+      <ScrollToNow box=".tabs" now=".tabs__on" />
     </nav>
   )
 }
@@ -69,6 +73,7 @@ export function LinkTabs({ tabs, current, href, label }: {
           {t.count !== undefined && <span className="tabs__count">{t.count}</span>}
         </Link>
       ))}
+      <ScrollToNow box=".tabs" now=".tabs__on" />
     </nav>
   )
 }

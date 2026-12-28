@@ -8,6 +8,7 @@ import { createHash } from 'node:crypto'
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/core/infra/db'
 import { CsvError, parseCsv } from '@/core/domain/csv/parse'
+import { toCsv } from '@/core/domain/csv/write'
 import { ipKey, isPrivateIp } from '@/core/domain/ip/addr'
 import { geoSourcePath, lookupGeo } from '@/core/infra/ip-geo'
 import { accessLocationMode } from '@/core/app/settings/access-location'
@@ -21,12 +22,12 @@ import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { exactIpv4, isAllowed, normalizeCidr, MIN_PREFIX } from '@/core/domain/ip/cidr'
 import { kstDayRange, kstDayStart, kstStamp, kstToday, shiftDayYears, shiftDays } from '@/core/domain/day'
 import { maskLogin } from '@/core/domain/mask'
-import { writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
+import { purgeLogBefore, writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
 import { invalidateBlocks, invalidateGuard, loadGuard } from '@/core/app/access/guard'
 import type {
   LoginFilterCountsDto, LoginFilterDto, LoginLogExportDto, LoginLogRowDto, LoginTagDto, LoginWeekCountsDto,
   BlockDto, IpAllowDto, IpGuardDto, IpGuardState, LogReviewDto,
-  AccessImportApplyDto, AccessImportPreviewDto, AccessListDto,
+  AccessImportApplyDto, AccessImportPreviewDto, AccessListDto, RemoteAccessSourceDto,
 } from './dto'
 import { ko } from './locales/ko'
 import {
@@ -145,7 +146,7 @@ export async function updateIpGuard(
         ? { enabled: true, confirmedAt: null, pendingUntil: new Date(Date.now() + GRACE_MS), version: { increment: 1 } }
         : { enabled: false, confirmedAt: null, pendingUntil: null, version: { increment: 1 } },
     })
-    if (r.count === 0) throw new Conflict('그 사이 다른 곳에서 설정이 바뀌었습니다. 화면을 새로 고친 뒤 다시 하십시오.')
+    if (r.count === 0) throw new Conflict('그 사이 다른 곳에서 설정이 변경되었습니다. 화면을 새로고침한 뒤 다시 하십시오.')
     const after = await tx.ipSetting.findUniqueOrThrow({ where: { id: 1 } })
     await writeChangeLog(tx, ctx, {
       entity: 'ip_setting', entityId: '1',
@@ -169,14 +170,14 @@ export async function confirmIpGuard(
   await prisma.$transaction(async (tx) => {
     const before = await settingOf(tx)
     const now = new Date()
-    if (stateOf(before, now) !== 'PENDING') throw new Conflict('확인을 기다리는 설정이 없습니다. 화면을 새로 고치십시오.')
+    if (stateOf(before, now) !== 'PENDING') throw new Conflict('확인을 기다리는 설정이 없습니다. 화면을 새로고침하십시오.')
     const list = await tx.ipAllowlist.findMany({ select: { cidr: true } })
     assertKeepsMe(currentIp, list.map((x) => x.cidr))
     const r = await tx.ipSetting.updateMany({
       where: { id: 1, version: input.version, enabled: true, confirmedAt: null, pendingUntil: { gt: now } },
       data: { confirmedAt: now, pendingUntil: null, version: { increment: 1 } },
     })
-    if (r.count === 0) throw new Conflict('그 사이 설정이 바뀌었거나 유예가 끝났습니다. 화면을 새로 고치십시오.')
+    if (r.count === 0) throw new Conflict('그 사이 설정이 변경되었거나 유예가 끝났습니다. 화면을 새로고침하십시오.')
     const after = await tx.ipSetting.findUniqueOrThrow({ where: { id: 1 } })
     await writeChangeLog(tx, ctx, {
       entity: 'ip_setting', entityId: '1',
@@ -280,11 +281,20 @@ function ipWhere(scope: LoginIpScope): Prisma.LoginLogWhereInput {
   return ip ? { ip } : {}
 }
 
+/** 회사 계정 로그인 거절 사유 — 이력의 `failReason` 이 그대로 꼬리표다(03-flows 32) */
+const COMPANY_TAGS = ['COMPANY_EMAIL_UNVERIFIED', 'COMPANY_SUPERADMIN', 'COMPANY_NOT_LISTED', 'COMPANY_ON_LEAVE', 'COMPANY_LEFT', 'COMPANY_LOGIN_REQUIRED'] as const
+
 /** 결과 꼬리표(06-glossary "로그인 이력의 결과 꼬리표") — 실패는 입력한 아이디가 지금 있는 계정이면 비밀번호 틀림, 아니면 없는 아이디 */
 function tagOf(result: string, failReason: string | null, registered: boolean): LoginTagDto {
   if (result === 'SUCCESS') return 'SUCCESS'
+  if (result === 'ENDED') {
+    if (failReason === 'SIGNED_IN_ELSEWHERE' || failReason === 'DEVICE_REVOKED') return failReason
+    return 'ENDED_LOCKED'
+  }
+  if (result === 'FAIL' && failReason === 'DEVICE_NOT_REGISTERED') return 'DEVICE_NOT_REGISTERED'
   if (result === 'FAIL') return registered ? 'WRONG_PASSWORD' : 'UNKNOWN_ID'
   if (failReason === 'IP_NOT_ALLOWED' || failReason === 'ACCOUNT_LOCKED') return failReason
+  if (failReason && (COMPANY_TAGS as readonly string[]).includes(failReason)) return failReason as LoginTagDto
   return 'BLOCKED'
 }
 
@@ -446,7 +456,7 @@ export async function releaseBlock(ctx: Ctx, id: string, input: { version: numbe
       where: { id, version: input.version, releasedAt: null },
       data: { releasedAt: new Date(), releasedBy: ctx.userId, version: { increment: 1 } },
     })
-    if (r.count === 0) throw new Conflict('그 사이 차단이 바뀌었습니다. 화면을 새로 고치십시오.')
+    if (r.count === 0) throw new Conflict('그 사이 차단이 변경되었습니다. 화면을 새로고침하십시오.')
     const after = await tx.block.findUniqueOrThrow({ where: { id } })
     await writeChangeLog(tx, ctx, {
       entity: 'block', entityId: id,
@@ -463,13 +473,13 @@ export async function escalateBlock(ctx: Ctx, id: string, input: { version: numb
   await prisma.$transaction(async (tx) => {
     const before = await tx.block.findUnique({ where: { id } })
     if (!before) throw new NotFound()
-    if (before.releasedAt) throw new Conflict('해제된 차단은 영구로 올릴 수 없습니다.')
+    if (before.releasedAt) throw new Conflict('해제된 차단은 영구 차단으로 변경할 수 없습니다.')
     if (before.permanent) throw new Conflict('이미 영구 차단입니다.')
     const r = await tx.block.updateMany({
       where: { id, version: input.version, releasedAt: null },
       data: { permanent: true, version: { increment: 1 } },
     })
-    if (r.count === 0) throw new Conflict('그 사이 차단이 바뀌었습니다. 화면을 새로 고치십시오.')
+    if (r.count === 0) throw new Conflict('그 사이 차단이 변경되었습니다. 화면을 새로고침하십시오.')
     const after = await tx.block.findUniqueOrThrow({ where: { id } })
     await writeChangeLog(tx, ctx, {
       entity: 'block', entityId: id,
@@ -494,11 +504,56 @@ const LOGIN_LOG_RETAIN_YEARS = 1
 export async function runLoginLogCleanup(now = new Date()): Promise<{ deleted: number; before: string }> {
   const before = shiftDayYears(kstToday(now), -LOGIN_LOG_RETAIN_YEARS)
   const deleted = await prisma.$transaction(async (tx) => {
-    const r = await tx.loginLog.deleteMany({ where: { at: { lt: kstDayStart(before) } } })
+    // 앱 역할은 기록 표를 지울 수 없다 — 소유 역할의 정리 함수로만(13-268, 리뷰 R-218)
+    const r = { count: await purgeLogBefore(tx, 'login_log', kstDayStart(before)) }
     if (r.count === 0) return 0
     await writeSystemChangeLog(tx, {
       entity: 'login_log', entityId: before, type: 'LOGIN_LOG_PURGE',
       label: `로그인 이력 ${r.count}건 삭제 — ${before} 이전(보관 ${LOGIN_LOG_RETAIN_YEARS}년)`,
+      action: 'DELETE', before: { count: r.count, before },
+    })
+    return r.count
+  })
+  return { deleted, before }
+}
+
+/** 신뢰된 기기 · 해제된 자동 차단의 보관 기간(03-decisions 13-275 ② ③, 리뷰 R-225) — 로그인 이력과 같은 1년 */
+const DEVICE_RETAIN_YEARS = 1
+const BLOCK_RETAIN_YEARS = 1
+
+/**
+ * 보관 기간 정리 — 마지막 사용이 1년 + 하루 지난 신뢰된 기기(`device_cookie`). 기준을 로그인 이력 정리보다 하루 늦게 잡는다.
+ * 로그인마다 `lastSeenAt` 을 미므로 그 기기를 가리키는 로그인 이력은 모두 `lastSeenAt` 이전이고, 그만큼 먼저 지워져 있다.
+ * 그래도 아직 가리키는 이력이 있으면 그 기기는 건너뛴다 — 앱 역할은 `login_log` 를 고칠 수 없어(13-268) `ON DELETE SET NULL` 이
+ * 거절되기 때문이다. 다음 날 다시 본다.
+ */
+export async function runDeviceCookieCleanup(now = new Date()): Promise<{ deleted: number; before: string }> {
+  const before = shiftDays(shiftDayYears(kstToday(now), -DEVICE_RETAIN_YEARS), -1)
+  const deleted = await prisma.$transaction(async (tx) => {
+    const r = await tx.deviceCookie.deleteMany({ where: { lastSeenAt: { lt: kstDayStart(before) }, logins: { none: {} } } })
+    if (r.count === 0) return 0
+    await writeSystemChangeLog(tx, {
+      entity: 'device_cookie', entityId: before, type: 'DEVICE_COOKIE_PURGE',
+      label: `신뢰된 기기 ${r.count}건 삭제 — 마지막 사용 ${before} 이전(보관 ${DEVICE_RETAIN_YEARS}년)`,
+      action: 'DELETE', before: { count: r.count, before },
+    })
+    return r.count
+  })
+  return { deleted, before }
+}
+
+/**
+ * 보관 기간 정리 — 해제된 뒤 1년 지난 자동 차단(`block`). 해제되지 않은 차단 · 영구 차단은 지금 효력이 있어 남긴다.
+ * 해제 · 영구 전환은 `change_log`(`BLOCK_RELEASE` · `BLOCK_PERMANENT`, 3년)에 따로 남아 있다.
+ */
+export async function runBlockCleanup(now = new Date()): Promise<{ deleted: number; before: string }> {
+  const before = shiftDayYears(kstToday(now), -BLOCK_RETAIN_YEARS)
+  const deleted = await prisma.$transaction(async (tx) => {
+    const r = await tx.block.deleteMany({ where: { releasedAt: { not: null, lt: kstDayStart(before) } } })
+    if (r.count === 0) return 0
+    await writeSystemChangeLog(tx, {
+      entity: 'block', entityId: before, type: 'BLOCK_PURGE',
+      label: `해제된 자동 차단 ${r.count}건 삭제 — 해제 ${before} 이전(보관 ${BLOCK_RETAIN_YEARS}년)`,
       action: 'DELETE', before: { count: r.count, before },
     })
     return r.count
@@ -684,7 +739,7 @@ export async function getAccessImportPreview(ctx: Ctx, bytes: Uint8Array, now = 
  * 줄 넣기와 `ACCESS_LOCATION_IMPORT` 한 줄(건수만 — 이메일 · IP 는 싣지 않는다)이 한 트랜잭션.
  */
 export async function applyAccessImport(
-  ctx: Ctx, input: { bytes: Uint8Array; fingerprint: string }, now = new Date(),
+  ctx: Ctx, input: { bytes: Uint8Array; fingerprint: string; source: RemoteAccessSourceDto }, now = new Date(),
 ): Promise<AccessImportApplyDto> {
   requireAccess(ctx)
   const { cityCheck } = await requireOn()
@@ -698,13 +753,13 @@ export async function applyAccessImport(
     const r = await tx.accessLocation.createMany({
       data: take.map((d) => ({
         at: d.at, personId: d.personId, assetId: d.assetId, ip: d.ip, country: d.country, city: d.city,
-        workLocationId: d.workLocationId, status: d.status, abroad: d.abroad, importBatchId: batchId,
+        workLocationId: d.workLocationId, status: d.status, abroad: d.abroad, importBatchId: batchId, source: input.source,
       })),
       skipDuplicates: true,
     })
     await writeChangeLog(tx, ctx, {
       entity: 'access_location', entityId: batchId, type: 'ACCESS_LOCATION_IMPORT', label: ko.access.importTitle, action: 'CREATE',
-      after: { added: r.count, ...preview.counts, unconfirmed },
+      after: { added: r.count, ...preview.counts, unconfirmed, source: input.source },
     })
     return r.count
   }, { timeout: 120_000, maxWait: 10_000 })
@@ -767,17 +822,52 @@ export async function listAccessLocations(ctx: Ctx, q: AccessListQuery = {}): Pr
       return {
         id: r.id, at: kstStamp(r.at), person: { id: r.personId, name: names.get(r.personId) ?? '' },
         asset: a ? { id: a.id, assetNo: a.assetNo } : null,
-        region: regionText(r.country, r.city), place: r.workLocation?.name ?? null, status: r.status,
+        region: regionText(r.country, r.city), place: r.workLocation?.name ?? null, source: r.source, status: r.status,
         review: r.reviewResult && r.reviewedAt ? { result: r.reviewResult, at: kstToday(r.reviewedAt), by: actor(r.reviewedBy) } : null,
       }
     }),
   }
 }
 
-/** 미확인 수 — 대시보드 오늘 할 일 "해외 접속 n건". 꺼져 있으면 0(03-flows 30 "끄기" — 오늘 할 일이 멈춘다) */
-export async function countUnconfirmedAccess(ctx: Ctx): Promise<number> {
+/**
+ * 예시 CSV(리뷰 R-235) — 파일 형식 안내 문장 대신 받는 파일(design-system v3.9). 머리는 화면 말 열 이름, 값은 지어낸 계정(example.com) ·
+ * 문서용 IP(RFC 5737)뿐이고 원장 값은 없다(임직원 가져오기 예시와 같은 꼴, 07-permissions "내려받기 지점").
+ */
+export function getAccessImportTemplate(ctx: Ctx): { body: string; filename: string } {
+  if (!canSeeAccessLocation(ctx)) throw new NotFound()
+  return {
+    filename: 'remote-access-example.csv',
+    body: toCsv(['일시', '계정', '출발지 IP', '기기'], [
+      ['2026-12-01 09:02', 'kim.minsu@example.com', '203.0.113.10', 'NB-0001'],
+      ['2026-12-01 21:40', 'lee.jiwon@example.com', '198.51.100.24', ''],
+    ]),
+  }
+}
+
+/**
+ * 가져오기 첫 단계 "출처" 칸의 기본값 — 지난번 가져온 기록의 출처(리뷰 R-235, 디자인 합의: 설치처는 대개 제품 하나라 두 번째부터는
+ * 고를 일이 없게). 처음이면 null(칸을 비워 두고 고르게 한다).
+ */
+export async function findLastAccessSource(ctx: Ctx): Promise<RemoteAccessSourceDto | null> {
   requireAccess(ctx)
-  if (!(await accessLocationMode()).on) return 0
+  const last = await prisma.accessLocation.findFirst({ orderBy: { createdAt: 'desc' }, select: { source: true } })
+  return last?.source ?? null
+}
+
+/**
+ * 일반 설정 › 외부 연동 "원격 접속 기록" 줄(리뷰 R-235, 13-278 줄 꼴) — 접속 위치를 켰을 때만. 조회 API 어댑터가 아직 없어 가져오기로만
+ * 넣으므로 마지막으로 넣은 시각만 돌려준다. 최고 관리자 화면이라 권한은 부르는 쪽(일반 설정 화면)이 본다.
+ */
+export async function findRemoteAccessIntegration(): Promise<{ lastImportedAt: string | null } | null> {
+  if (!(await accessLocationMode()).on) return null
+  const last = await prisma.accessLocation.findFirst({ orderBy: { createdAt: 'desc' }, select: { createdAt: true } })
+  return { lastImportedAt: last ? kstToday(last.createdAt) : null }
+}
+
+/** 미확인 수 — 대시보드 오늘 할 일 "해외 접속 n건". 꺼져 있으면 null(03-flows 30 "끄기" — 칸을 그리지 않는다, 13-377 ② · 리뷰 430) */
+export async function countUnconfirmedAccess(ctx: Ctx): Promise<number | null> {
+  requireAccess(ctx)
+  if (!(await accessLocationMode()).on) return null
   return prisma.accessLocation.count({ where: { status: 'UNCONFIRMED' } })
 }
 

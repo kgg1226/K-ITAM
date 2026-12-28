@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { parseCsv } from '@/core/domain/csv/parse'
 import type { AssetEventRowDto, AssetShapeDto } from '@/modules/lifecycle/reads'
 import {
-  assetsFile, changeSummary, changesFile, costsFile, disposedFile, isLastMonthlyAttempt, manifestText, manualPeriods,
+  assetsFile, changeSummary, changesFile, costsFile, deploysFile, disposedFile, isLastMonthlyAttempt, manifestText, manualPeriods,
   periodRange, previousPeriod, retentionCutoff, type Lookup,
   changesFilterOf, changesFilterText, defaultPeriod, instantFilename, instantLoginsFile, instantManifestText, orderTargets,
   periodProblem, periodText, type InstantLookup,
-  INSTANT_TARGETS, PERIOD_TARGETS, instantCostsFile, instantSoftwareFile, instantUsersFile, quickPeriod,
+  INSTANT_TARGETS, PERIOD_TARGETS, RISK_JUDGE_COLUMNS, instantRiskFile, riskOffText, instantCostsFile, instantSoftwareFile, instantUsersFile, quickPeriod,
 } from './rules'
 
 const shape = (over: Partial<AssetShapeDto> = {}): AssetShapeDto => ({
@@ -83,7 +83,7 @@ describe('자산 현황 — 사용자는 이름·조직만', () => {
   })
 })
 
-describe('자산 변동 이력 — 바뀐 칸', () => {
+describe('자산 변동 이력 — 변경된 칸', () => {
   const ev = (over: Partial<AssetEventRowDto>): AssetEventRowDto => ({
     at: new Date('2026-10-15T01:00:00Z'), assetId: 'a1', type: 'ASSIGN',
     before: shape({ holderId: null, opStatus: 'IN_STOCK' }), after: shape(), actorId: 'u1', source: 'ui', note: null, ...over,
@@ -116,7 +116,7 @@ describe('계약·비용', () => {
     const base = {
       id: 'k', version: 0, name: 'Sketchline', vendor: 'Sketchline Inc.', cycle: 'ANNUAL' as const, amount: '1200000.00', currency: 'KRW',
       fxAuto: false, fxRate: null, fxSource: null, startDate: '2026-01-01', endDate: '2026-12-31', months: 12, renewDate: null, autoRenew: false,
-      terminatedAt: null, archivedAt: null, targets: [{ kind: 'SOFTWARE' as const, targetId: 's', name: 'Sketchline', planId: null, planName: null, label: 'Sketchline' }], paymentCount: 0, renewDays: null, previousId: null, renewed: false,
+      terminatedAt: null, archivedAt: null, targets: [{ kind: 'SOFTWARE' as const, targetId: 's', name: 'Sketchline', planId: null, planName: null, label: 'Sketchline' }], paymentCount: 0, renewDays: null, previousId: null, cloudAccountId: null, renewed: false, security: null,
     }
     const f = costsFile([
       { kind: "CONTRACT" as const, contract: base, accrualKrw: '100000', accrualNote: null, paidKrw: '0' },
@@ -126,6 +126,29 @@ describe('계약·비용', () => {
     expect(rows[1]).toEqual(['Sketchline', 'Sketchline Inc.', 'Sketchline', '연간', '2026-01-01', '2026-12-31', '1200000', 'KRW', '', '100000', '', '0', '진행'])
     expect(rows[2]!.at(-2)).toBe('-5000') // 음수 금액에 ' 가 붙지 않는다
     expect(rows[2]!.at(-1)).toBe('해지')
+  })
+})
+
+describe('배포 기록(03-flows 15 "배포 기록", 13-304 ② · 리뷰 R-258)', () => {
+  it('배포가 없던 달은 파일을 넣지 않는다', () => {
+    expect(deploysFile([], look)).toBeNull()
+  })
+  it('시각 · 커밋 40자 · PR · 버전 · 결과 · 복귀 · 실패 단계 — 화면과 같은 말, 수행자 칸은 없다', () => {
+    const sha = '9f3c2e1aa0b1c2d3e4f5061728394a5b6c7d8e9f'
+    const f = deploysFile([
+      { at: new Date('2026-10-19T12:05:00Z'), commit: sha, pr: 131, version: '0.2.0', result: 'OK', restored: false, stage: null },
+      { at: new Date('2026-10-19T02:18:00Z'), commit: sha.slice(0, 7), pr: null, version: null, result: 'FAIL', restored: true, stage: 'NGINX' },
+    ], look)!
+    expect(f.name).toBe('배포 기록.csv')
+    expect(f.rows).toBe(2)
+    const [head, ok, fail] = csv(f.text)
+    expect(head).toEqual(['시각', '커밋', 'PR', '버전', '결과', '이전 버전 복귀', '실패 단계'])
+    expect(ok).toEqual(['2026-10-19 21:05', sha, '131', 'v0.2.0', '성공', '아니오', ''])
+    expect(fail).toEqual(['2026-10-19 11:18', sha.slice(0, 7), '', '', '실패', '예', '전환 뒤 헬스체크'])
+  })
+  it('목록.txt — 배포가 없던 달은 "이달 배포 없음"', () => {
+    const t = manifestText({ period: '2026-10', generatedAt: new Date('2026-11-01T00:00:00Z'), origin: '자동', files: [], disposedNone: false, deploysNone: true })
+    expect(t).toContain('배포 기록.csv  — 이달 배포 없음')
   })
 })
 
@@ -199,12 +222,12 @@ describe('즉시 내보내기 — 로그인 이력 파일(03-decisions 13-30)', 
   it('칸은 시각 · 결과 · 실패 까닭 · 계정 · IP · 기기 · 새 기기 — 등록되지 않은 아이디는 받은 가린 값 그대로, IP 는 가리지 않는다', () => {
     const f = instantLoginsFile([
       { at: '2026-11-29 09:00', result: '성공', failReason: null, userId: 'u1', maskedId: 'hon***@example.com', ip: '10.0.0.5', device: 'Chrome · macOS', newDevice: true },
-      { at: '2026-11-29 08:59', result: '실패', failReason: '이메일 또는 비밀번호 틀림', userId: null, maskedId: 'adm***', ip: '203.0.113.9', device: null, newDevice: false },
+      { at: '2026-11-29 08:59', result: '실패', failReason: '이메일 또는 비밀번호 오류', userId: null, maskedId: 'adm***', ip: '203.0.113.9', device: null, newDevice: false },
     ], ilook)
     const rows = csv(f.text)
-    expect(rows[0]).toEqual(['시각', '결과', '실패 까닭', '계정', 'IP', '기기', '새 기기'])
+    expect(rows[0]).toEqual(['시각', '결과', '실패 사유', '계정', 'IP', '기기', '새 기기'])
     expect(rows[1]).toEqual(['2026-11-29 09:00', '성공', '', '홍*동 (hon***@example.com)', '10.0.0.5', 'Chrome · macOS', '예'])
-    expect(rows[2]).toEqual(['2026-11-29 08:59', '실패', '이메일 또는 비밀번호 틀림', 'adm***', '203.0.113.9', '', '아니오'])
+    expect(rows[2]).toEqual(['2026-11-29 08:59', '실패', '이메일 또는 비밀번호 오류', 'adm***', '203.0.113.9', '', '아니오'])
     expect(f.name).toBe('로그인 이력.csv')
   })
 })
@@ -215,11 +238,11 @@ describe('즉시 내보내기 — 목록.txt', () => {
     masked: true, dropped: ['대상', '변경 전', '변경 후'], hasLogins: true, withEmail: true,
     files: [{ name: '변경 이력.csv', rows: 2, sha256: 'cd'.repeat(32) }],
   }
-  it('기간 · 뺀 칸 · 로그인 이력의 가림 · 이메일이 드는 파일을 적는다', () => {
+  it('기간 · 뺀 칸 · 로그인 이력의 마스킹 · 이메일이 드는 파일을 적는다', () => {
     const t = instantManifestText({ ...base, period: { from: '2026-11-01', to: '2026-11-29' } })
     expect(t).toContain('기간: 2026/11/01 ~ 2026/11/29 (한국 날짜, 변경 이력 · 로그인 이력 · 비용에 적용)')
-    expect(t).toContain('가림으로 대상 · 변경 전 · 변경 후 칸을 뺐다')
-    expect(t).toContain('등록되지 않은 아이디는 가림과 상관없이 늘 가렸다')
+    expect(t).toContain('마스킹으로 대상 · 변경 전 · 변경 후 칸을 뺐다')
+    expect(t).toContain('등록되지 않은 아이디는 마스킹 설정과 상관없이 항상 마스킹했다')
     expect(t).toContain('"이름 (이메일)"')
     expect(t).toContain('사용자는 이름 · 조직 · 직책만 적는다. 변경 이력의 수행자와 로그인 이력의 계정은 "이름 (이메일)" 로 적는다.')
   })
@@ -236,11 +259,12 @@ describe('즉시 내보내기 — 목록.txt', () => {
   })
 })
 
-describe('즉시 내보내기 — 소프트웨어 · 원장 사용자 · 비용(03-decisions 13-107 ~ 13-110, 리뷰 R-45)', () => {
+describe('즉시 내보내기 — 소프트웨어 · K-ITAM 사용자 · 비용(03-decisions 13-107 ~ 13-110, 리뷰 R-45)', () => {
   const csv = (text: string) => parseCsv(text)
 
-  it('대상 여덟 — 기간이 걸리는 것은 변경 이력 · 로그인 이력 · 비용 · 고른 순서와 상관없이 정한 순서', () => {
-    expect(INSTANT_TARGETS).toEqual(['assets', 'accounts', 'changes', 'logins', 'audit', 'software', 'users', 'costs'])
+  it('대상 열(핵심 자산 복구 계획 R-256 · 위험 평가 자료 R-279 는 자산 목록 바로 아래) — 기간이 걸리는 것은 변경 이력 · 로그인 이력 · 비용 · 고른 순서와 상관없이 정한 순서', () => {
+    expect(INSTANT_TARGETS).toEqual(['assets', 'risk', 'accounts', 'changes', 'logins', 'audit', 'software', 'users', 'costs', 'recovery'])
+    expect(orderTargets(['accounts', 'risk', 'assets'])).toEqual(['assets', 'risk', 'accounts'])
     expect(PERIOD_TARGETS).toEqual(['changes', 'logins', 'costs'])
     expect(orderTargets(['costs', 'users', 'assets', 'software'])).toEqual(['assets', 'software', 'users', 'costs'])
   })
@@ -271,7 +295,7 @@ describe('즉시 내보내기 — 소프트웨어 · 원장 사용자 · 비용(
     expect(csv(instantSoftwareFile(rows, false, '무제한').text)[0]).not.toContain('갱신일')
   })
 
-  it('원장 사용자 — 마지막 로그인은 KST 시각, 만든 날은 KST 날짜, 그룹은 " · " 로 · 가림은 넘긴 함수가 한다', () => {
+  it('K-ITAM 사용자 — 마지막 로그인은 KST 시각, 만든 날은 KST 날짜, 그룹은 " · " 로 · 가림은 넘긴 함수가 한다', () => {
     const f = instantUsersFile([
       { email: 'park@example.com', name: '박관리', title: '선임', superadmin: false, groups: ['비용', '자산 담당'], locked: false,
         lastLoginAt: new Date('2026-11-30T16:30:00Z'), createdAt: new Date('2026-01-01T15:30:00Z') },
@@ -314,11 +338,72 @@ describe('즉시 내보내기 — 소프트웨어 · 원장 사용자 · 비용(
   it('비용 — 플랜 단가 줄은 계약 "단가 기준" · 계약 기간 · 금액 · 개월 수가 빈 칸, 덮인 계약은 월 환산 · 기간 합계 · 달 칸이 빈 칸과 "단가로 셈"(13-124)', () => {
     const f = instantCostsFile({ months: ['2026-12'], rows: [
       { kind: 'PLAN', contractId: null, name: '단가 기준', targets: 'Sketchline · Professional', startDay: null, endDay: null, amountKrw: null, months: null, monthlyKrw: '300000', periodKrw: '300000', oneTime: false, note: '시트 10시트 × ₩30,000', currency: 'KRW', amountOriginal: null, byMonth: ['300000'] },
-      { kind: 'CONTRACT', contractId: 'c3', name: 'Sketchline 연간', targets: 'Sketchline', startDay: '2026-12-01', endDay: '2027-11-30', amountKrw: '3000000', months: 12, monthlyKrw: null, periodKrw: null, oneTime: false, note: '단가로 셈', currency: 'KRW', amountOriginal: '3000000.00', byMonth: [null] },
+      { kind: 'CONTRACT', contractId: 'c3', name: 'Sketchline 연간', targets: 'Sketchline', startDay: '2026-12-01', endDay: '2027-11-30', amountKrw: '3000000', months: 12, monthlyKrw: null, periodKrw: null, oneTime: false, note: '단가 기준', currency: 'KRW', amountOriginal: '3000000.00', byMonth: [null] },
     ] }, { yes: '예', no: '아니오' })
     expect(csv(f.text).slice(1)).toEqual([
       ['단가 기준', 'Sketchline · Professional', '', '', '', '300000', '300000', '아니오', '시트 10시트 × ₩30,000', 'KRW', '', '300000'],
-      ['Sketchline 연간', 'Sketchline', '2026-12-01 ~ 2027-11-30', '3000000', '12', '', '', '아니오', '단가로 셈', 'KRW', '3000000', ''],
+      ['Sketchline 연간', 'Sketchline', '2026-12-01 ~ 2027-11-30', '3000000', '12', '', '', '아니오', '단가 기준', 'KRW', '3000000', ''],
     ])
+  })
+})
+
+describe('즉시 내보내기 — 위험 평가 자료(03-decisions 13-327, 리뷰 R-279)', () => {
+  const riskLook = {
+    ...look, withIncidents: true, today: '2026-12-25', grade: (g: 1 | 2 | 3) => `${g}등급`,
+    eos: (day: string, ended: boolean) => (ended ? `${day} 종료` : `지원 중 · ${day} 까지`),
+    pc: { OK: '준수', FAIL: '미준수' }, cloud: { SAME: '그대로', MISSING: '목록에 없음' },
+  }
+  const now = (over: Partial<AssetShapeDto> = {}) => ({ ...shape(over), purchasedAt: null })
+  const facts = (over: Record<string, unknown> = {}) => ({ assetId: 'a1', sharedOrgName: null, pc: null, cloud: null, incidents: 0, ...over })
+
+  it('칸 순서 — 자동 칸 열둘 뒤 오른쪽 끝에 판단 칸 넷(위협 · 취약성 · 위험도 · 보호대책)', () => {
+    const f = instantRiskFile([], riskLook)
+    expect(f.name).toBe('위험 평가 자료.csv')
+    expect(f.columns).toEqual([
+      '자산번호', '이름', '분류', '상태', '사용 조직', '관리 책임자', 'C·I·A', '보안 등급', '보안 지원 종료', 'PC 보안', '클라우드 대조', '사고(1년)',
+      '위협', '취약성', '위험도', '보호대책',
+    ])
+    expect(f.columns!.slice(-4)).toEqual([...RISK_JUDGE_COLUMNS])
+  })
+
+  it('값 — 값이 없는 칸은 빈칸(13-361 ③) · 조직 · 관리 책임자 이름 · CIA "3·3·3" · 등급 · 종료일 · PC 보안 · 클라우드 대조 · 사고 0 도 0 · 판단 칸 넷은 빈 칸', () => {
+    const f = instantRiskFile([
+      { asset: now({ cia: { c: 3, i: 3, a: 3 }, managerId: 'p2' }), facts: facts({ pc: 'FAIL', incidents: 2 }), eos: '2026-10-14' },
+      { asset: now({ id: 'a2', assetNo: 'SV-1', holderId: null }), facts: facts({ assetId: 'a2', sharedOrgName: '재무팀', cloud: 'SAME' }), eos: '2027-06-30' },
+      { asset: now({ id: 'a3', assetNo: 'MO-1', classId: 'c2' }), facts: facts({ assetId: 'a3' }), eos: null },
+    ], riskLook)
+    const [head, ...rows] = csv(f.text)
+    expect(head).toHaveLength(16)
+    expect(rows[0]).toEqual(['NB-1', '노트북', '노트북 > 업무용', '사용 중', '본사 > 개발팀', '김철수', '3·3·3', '1등급', '2026-10-14 종료', '미준수', '', '2', '', '', '', ''])
+    expect(rows[1]!.slice(4, 12)).toEqual(['재무팀', '', '2·2·1', '2등급', '지원 중 · 2027-06-30 까지', '', '그대로', '0'])
+    expect(rows[2]!.slice(8, 12)).toEqual(['', '', '', '0'])
+    expect(rows.every((r) => r.slice(-4).every((v) => v === ''))).toBe(true)
+  })
+
+  it('보안 사고 조회가 없으면 사고 칸째 뺀다 — 판단 칸 넷은 그대로 끝', () => {
+    const f = instantRiskFile([{ asset: now(), facts: facts({ incidents: 3 }), eos: null }], { ...riskLook, withIncidents: false })
+    expect(f.columns).not.toContain('사고(1년)')
+    expect(f.columns!.slice(-5)).toEqual(['클라우드 대조', ...RISK_JUDGE_COLUMNS])
+    expect(csv(f.text)[1]).toHaveLength(15)
+  })
+
+  it('점수가 1~3 밖인 옛 자료는 등급 칸을 비운다(던지지 않는다)', () => {
+    const f = instantRiskFile([{ asset: now({ cia: { c: 0, i: 2, a: 2 } }), facts: null, eos: null }], riskLook)
+    expect(csv(f.text)[1]![7]).toBe('')
+  })
+
+  it('꺼진 연동은 목록.txt 의 그 파일 줄 아래 한 줄 — 둘 다면 한 줄로 · 켜진 연동은 적지 않음(13-361 ④)', () => {
+    expect(riskOffText(true, true)).toBe('PC 보안 상태 · 클라우드 대조: 연동 꺼짐')
+    expect(riskOffText(true, false)).toBe('PC 보안 상태: 연동 꺼짐')
+    expect(riskOffText(false, true)).toBe('클라우드 대조: 연동 꺼짐')
+    expect(riskOffText(false, false)).toBeNull()
+    const m = instantManifestText({
+      generatedAt: new Date('2026-12-25T00:00:00Z'), targets: '위험 평가 자료', period: null, changesFilter: null, masked: true,
+      dropped: [], hasLogins: false, withEmail: false, riskOff: riskOffText(true, false),
+      files: [{ name: '위험 평가 자료.csv', rows: 2, sha256: 'ab' }, { name: '자산 목록.csv', rows: 2, sha256: 'cd' }],
+    }).split('\r\n')
+    const at = m.findIndex((l) => l.startsWith('  위험 평가 자료.csv'))
+    expect(m[at + 1]).toBe('    PC 보안 상태: 연동 꺼짐')
+    expect(m[at + 2]).toMatch(/^  자산 목록\.csv/)
   })
 })

@@ -5,17 +5,17 @@ import { dirname, join, relative, resolve } from 'node:path'
 /**
  * 아무도 import 하지 않는 모듈 · core 파일을 막는다(리뷰 31 R-26).
  *
- * PR #60 에 첫 초안 `modules/cost/dash-rules.ts`(284줄)가 stash 에서 되살아나 들어갔다. `tsc` · 시험 · 층 검사가 모두
+ * PR #60 에 첫 초안 `modules/cost/dash-rules.ts`(284줄)가 stash 에서 되살아나 들어갔다. `tsc` · 테스트 · 층 검사가 모두
  * 통과했고 리뷰도 쓰이는 파일로 적었다 — 같은 이름의 함수가 두 벌 남으면 다음 작업이 엉뚱한 쪽을 고친다.
  *
  * 읽는 법 — 앱에 들어가는 파일(`app/` · `core/` · `modules/` · `lib/` · 루트의 `proxy.ts` 등 · `scripts/`)의 정적 import ·
- * re-export · 지연 `import()` 를 모두 따라가, `modules/**` 와 `core/**` 의 파일 가운데 **시험 아닌 파일에서 한 번도
- * 불리지 않는 것**을 찾는다. 시험만 부르는 파일도 앱에서는 죽은 파일이라 걸린다.
+ * re-export · 지연 `import()` 를 모두 따라가, `modules/**` 와 `core/**` 의 파일 가운데 **테스트 아닌 파일에서 한 번도
+ * 불리지 않는 것**을 찾는다. 테스트만 부르는 파일도 앱에서는 죽은 파일이라 걸린다.
  */
 
 const ROOT = process.cwd()
 
-/** 앱 코드를 담는 곳 — 여기서 import 를 읽는다. 시험 파일(`*.test.*`)과 `tests/` · `e2e/` 는 부르는 쪽에서 뺀다. */
+/** 앱 코드를 담는 곳 — 여기서 import 를 읽는다. 테스트 파일(`*.test.*`)과 `tests/` · `e2e/` 는 부르는 쪽에서 뺀다. */
 const IMPORTER_DIRS = ['app', 'core', 'modules', 'lib', 'scripts']
 // 시드도 부르는 쪽이다 — 설치 · 배포마다 도는 진입점(`npm run db:seed`). 시연 계정 되돌리기(`core/app/access/demo.ts`)를 시드만 부른다(리뷰 R-51)
 const IMPORTER_ROOT_FILES = ['proxy.ts', 'instrumentation.ts', 'next.config.ts', 'prisma.config.ts', 'prisma/seed.ts']
@@ -100,7 +100,7 @@ describe('아무도 import 하지 않는 모듈 · core 파일이 없다 — R-2
     for (const e of ENTRY) expect(e.why.trim().length).toBeGreaterThan(10)
   })
 
-  it('modules · core 의 시험 아닌 파일은 모두 어딘가에서 불린다', () => {
+  it('modules · core 의 테스트 아닌 파일은 모두 어딘가에서 불린다', () => {
     expect(deadFiles(), '아무도 부르지 않는 파일 — 지우거나, 진입점이면 ENTRY 에 이유와 함께 적는다').toEqual([])
   })
 })

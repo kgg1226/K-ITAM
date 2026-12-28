@@ -60,7 +60,7 @@ async function pc(name: string, serial: string | null = null) {
 const assetOf = (id: string) => prisma.asset.findUniqueOrThrow({ where: { id } })
 /** 자산 상세의 폐기 — 다시 적기 · 사유를 거친다(R-35). 가져오기로는 폐기하지 않는다(리뷰 51) */
 const disposeAsset = (a: { id: string; assetNo: string; serial: string | null }) =>
-  runAction(su, { id: a.id, action: 'DISPOSE', confirmAssetNo: a.assetNo, confirmSerial: a.serial, reason: '시험 — 노후' })
+  runAction(su, { id: a.id, action: 'DISPOSE', confirmAssetNo: a.assetNo, confirmSerial: a.serial, reason: '테스트 — 노후' })
 const eventsOf = async (id: string) =>
   (await prisma.assetEvent.findMany({ where: { assetId: id }, orderBy: { occurredAt: 'asc' } }))
 
@@ -304,7 +304,7 @@ describe('운영 상태·사용자 — 전이표로 한 단계만', () => {
     await disposeAsset(a)
     const row = (await getImportPreview(admin, await upload(['자산번호,이름', `${a.assetNo},새 노트북`]))).rows[0]!
     expect(row.kind).toBe('ERROR')
-    expect(row.errors).toContain('폐기된 자산은 고칠 수 없습니다.')
+    expect(row.errors).toContain('폐기된 자산은 수정할 수 없습니다.')
     expect(await prisma.asset.count({ where: { assetNo: a.assetNo } })).toBe(1)
   })
 
@@ -367,7 +367,7 @@ describe('운영 상태·사용자 — 전이표로 한 단계만', () => {
     for (const status of ['폐기', '']) {
       const row = (await getImportPreview(su, await upload(['자산번호,이름,운영 상태', `${a.assetNo},새 이름,${status}`], su))).rows[0]!
       expect(row.kind).toBe('ERROR')
-      expect(row.errors).toEqual(['폐기된 자산은 고칠 수 없습니다.'])
+      expect(row.errors).toEqual(['폐기된 자산은 수정할 수 없습니다.'])
     }
     expect((await assetOf(a.id)).name).toBe('노트북')
   })
@@ -380,7 +380,7 @@ describe('운영 상태·사용자 — 전이표로 한 단계만', () => {
     expect(row.kind).toBe('ERROR')
     expect(row.errors).not.toContain(DISPOSE_NOT_IMPORTED)
     // 바뀌는 칸이 없으니 "고칠 수 없습니다" 가 아니라 상태 오류가 보인다(13-49)
-    expect(row.errors).toEqual(['폐기된 자산은 상태를 바꿀 수 없습니다.'])
+    expect(row.errors).toEqual(['폐기된 자산은 상태를 변경할 수 없습니다.'])
     await apply(id, su)
     expect((await assetOf(a.id)).opStatus).toBe('DISPOSED')
   })

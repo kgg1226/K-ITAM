@@ -85,9 +85,9 @@ describe('실제 권한 — 더하기만 한다(07-permissions)', () => {
 
   it('항목의 최고 단계를 넘는 값은 저장되지 않는다 — 로그인 이력에는 삭제가 없다', async () => {
     await expect(saveUserPermissions(su, {
-      userId: A, groupIds: [], levels: { login_log: 3 }, ipRestricted: false, superadmin: false, reason: '시험',
+      userId: A, groupIds: [], levels: { login_log: 3 }, ipRestricted: false, superadmin: false, reason: '테스트',
     })).rejects.toThrow(Invalid)
-    await expect(saveGroup(su, { id: null, name: '넘침', levels: { change_log: 2 }, memberIds: [], reason: '시험' }))
+    await expect(saveGroup(su, { id: null, name: '넘침', levels: { change_log: 2 }, memberIds: [], reason: '테스트' }))
       .rejects.toThrow(Invalid)
     expect(await prisma.userPermGrant.count()).toBe(0)
     expect(await prisma.permGroup.count()).toBe(0)
@@ -158,8 +158,26 @@ describe('권한 부여 — 로그인 계정 만들기와 임시 비밀번호(03
   it('이미 계정이 있으면 만들지 않고 사람과 잇기만 한다', async () => {
     const p = await person(`${A}@example.com`)
     const out = await grantAccount(su, { personId: p.id })
-    expect(out).toEqual({ userId: A, tempPassword: null })
+    expect(out).toEqual({ userId: A, tempPassword: null, companyLogin: false })
     expect((await prisma.user.findUniqueOrThrow({ where: { id: A } })).personId).toBe(p.id)
+  })
+
+  it('같은 이메일의 계정이 다른 임직원에 이어져 있으면 옮기지 않는다(리뷰 408) — 이어진 사람이 지워졌으면 잇는다', async () => {
+    const owner = await person(`${tag}-owner@example.com`)
+    await user(id('moved'), 'USER', owner.id)
+    // 계정 이메일과 같은 주소를 받은 다른 임직원
+    await prisma.user.update({ where: { id: id('moved') }, data: { email: `${tag}-reused@example.com` } })
+    const other = await person(`${tag}-reused@example.com`)
+    await expect(grantAccount(su, { personId: other.id })).rejects.toThrow(Conflict)
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: id('moved') } })).personId).toBe(owner.id)
+    await prisma.person.delete({ where: { id: owner.id } })
+    expect((await grantAccount(su, { personId: other.id })).userId).toBe(id('moved'))
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: id('moved') } })).personId).toBe(other.id)
+  })
+
+  it('최고 관리자가 아니면 권한 부여를 못 한다(화면 · api 가 있다는 것도 드러내지 않음 — 404)', async () => {
+    const p = await person(`${tag}-deny@example.com`)
+    await expect(grantAccount(asCtx(id('dir'), { directory: 3, asset: 3 }), { personId: p.id })).rejects.toThrow(NotFound)
   })
 
   it('임시 비밀번호 다시 발급 — 세션을 끊고 다음 로그인 때 바꾸게 한다', async () => {
@@ -182,7 +200,7 @@ describe('최고 관리자 지정 · 해제(03-decisions 8-2)', () => {
     // 이 파일의 SU 를 설치 때의 기본 계정처럼 둔다(사람과 이어지지 않은 최고 관리자)
     await expect(saveUserPermissions(su, {
       userId: A, groupIds: [], levels: {}, ipRestricted: false, superadmin: true, reason: '운영 이관',
-    })).rejects.toThrow(/임직원과 이어진 계정만/)
+    })).rejects.toThrow(/임직원과 연결된 계정만/)
 
     const p = await person(`${A}@example.com`)
     await prisma.session.create({ data: { id: id('s2'), token: id('t2'), userId: A, expiresAt: new Date(Date.now() + 3_600_000) } })
@@ -289,7 +307,7 @@ describe('권한 그룹(screens.md "권한 그룹", 03-flows 22)', () => {
   })
 
   it('최고 관리자는 그룹에 넣지 않는다', async () => {
-    await expect(saveGroup(su, { id: null, name: 'x', levels: { asset: 1 }, memberIds: [SU], reason: '시험' })).rejects.toThrow(Invalid)
+    await expect(saveGroup(su, { id: null, name: 'x', levels: { asset: 1 }, memberIds: [SU], reason: '테스트' })).rejects.toThrow(Invalid)
   })
 })
 
@@ -306,7 +324,7 @@ describe('권한 변경 기록과 실제 권한 내보내기(07-permissions "ISM
     await giveGroup([A], ASSET_MANAGER)
     await prisma.loginLock.create({ data: { userId: A, reason: 'PERSON_LEFT' } })
     const [head, ...rows] = parseCsv((await exportEffectivePermissions(su)).replace(/^\uFEFF/, ''))
-    expect(head!.slice(0, 8)).toEqual(['이름', '이메일', '소속', '상태', '최고 관리자', 'IP 제한 대상', '자산', '분실 판정'])
+    expect(head!.slice(0, 8)).toEqual(['이름', '이메일', '소속', '상태', '최고 관리자', 'IP 제한 대상', '자산', '보안 사고 판정'])
     const a = rows.find((r) => r[1] === `${A}@example.com`)!
     expect(a[3]).toBe('퇴사 · 로그인 막음')
     expect(a.slice(6, 11)).toEqual(['삭제', '수정', '삭제', '조회', '수정'])

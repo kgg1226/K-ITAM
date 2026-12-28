@@ -20,6 +20,8 @@ if ! store_put "$file" "$kind/$(basename "$file")"; then
   exit 1
 fi
 echo "백업 — $kind $(basename "$file") $(wc -c < "$file") bytes → $BACKUP_TARGET"
+# 백업 신호(13-287 · 리뷰 R-241) — 덤프가 백업 위치에 올라간 뒤에만. 주소가 없으면 아무것도 하지 않고, 실패해도 백업 결과를 바꾸지 않는다
+sh /backup/heartbeat.sh backup || true
 # 30일 지난 덤프를 지운다(local — s3 는 버킷 수명 주기 규칙이 맡는다, 05-operations "백업")
 store_prune daily 30
 store_prune predeploy 30

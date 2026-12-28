@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
-  AUTH_DEFAULT_LIMIT, BURST_LIMIT, BURST_WINDOW_MS, CHANGE_PASSWORD_LIMIT, SIGN_IN_LIMIT, type Limit,
+  AUTH_DEFAULT_LIMIT, BURST_LIMIT, BURST_WINDOW_MS, CHANGE_PASSWORD_LIMIT, COMPANY_SIGN_IN_LIMIT, SIGN_IN_LIMIT, type Limit,
 } from '@/core/domain/access/limits'
 
 /**
@@ -48,7 +48,7 @@ describe('로그인 속도 값은 03-flows 의 표와 같다 (R-9)', () => {
   const rows = declared()
 
   it('가드가 빈 것을 보고 있지 않다', () => {
-    expect([...rows.keys()].sort()).toEqual(['/change-password', '/sign-in/email', '그 밖의 인증 api', '버스트'].sort())
+    expect([...rows.keys()].sort()).toEqual(['/change-password', '/sign-in/email', '/sign-in/social', '그 밖의 인증 api', '버스트'].sort())
   })
 
   it('코드의 값이 문서 표의 숫자와 같다 — 한쪽만 고치면 빨갛다', () => {
@@ -58,6 +58,7 @@ describe('로그인 속도 값은 03-flows 의 표와 같다 (R-9)', () => {
     }
     expect(asRow(SIGN_IN_LIMIT), '/sign-in/email').toEqual(pick('/sign-in/email'))
     expect(asRow(CHANGE_PASSWORD_LIMIT), '/change-password').toEqual(pick('/change-password'))
+    expect(asRow(COMPANY_SIGN_IN_LIMIT), '/sign-in/social').toEqual(pick('/sign-in/social'))
     expect(asRow(AUTH_DEFAULT_LIMIT), '그 밖의 인증 api').toEqual(pick('그 밖의 인증 api'))
     expect({ windowSec: BURST_WINDOW_MS / 1000, max: BURST_LIMIT }, '버스트').toEqual(pick('버스트'))
   })
@@ -71,6 +72,7 @@ describe('로그인 속도 값은 03-flows 의 표와 같다 (R-9)', () => {
     expect(block).toMatch(/customRules\s*:\s*\{/)
     expect(block).toMatch(/['"]\/sign-in\/email['"]\s*:\s*SIGN_IN_LIMIT/)
     expect(block).toMatch(/['"]\/change-password['"]\s*:\s*CHANGE_PASSWORD_LIMIT/)
+    expect(block).toMatch(/['"]\/sign-in\/social['"]\s*:\s*COMPANY_SIGN_IN_LIMIT/)
     // 숫자를 다시 적으면 문서와 맞춰 보는 값과 실제 값이 갈린다
     expect(block!.replace(/\b\w+_LIMIT\b/g, ''), 'rateLimit 안에 숫자를 직접 적었다').not.toMatch(/\b\d+\b/)
   })

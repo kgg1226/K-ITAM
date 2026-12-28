@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isAbroad, judgeAccess, parseAccessAt, readAccessHeader } from './rules'
+import { REMOTE_ACCESS_SOURCES, isAbroad, isRemoteAccessSource, judgeAccess, parseAccessAt, readAccessHeader } from './rules'
 
 describe('접속 위치 가져오기 — 머리 줄(03-flows 30 "가져오기", 리뷰 R-195)', () => {
   it('화면 말과 흔한 영문 이름을 받는다 — 대소문자 · 공백 · 밑줄 무시', () => {
@@ -49,5 +49,14 @@ describe('판정 — 근무지와 다른 나라만 미확인(13-257 ④)', () =>
     expect(isAbroad(null, { country: 'JP' })).toBe(true)
     expect(isAbroad(null, { country: 'KR' })).toBe(false)
     expect(isAbroad(null, null)).toBe(false)
+  })
+})
+
+describe('원격 접속 기록의 출처(리뷰 R-235)', () => {
+  it('VPN · 보안 접속 서비스 둘만 받는다 — 화면 선택 칸의 순서', () => {
+    expect([...REMOTE_ACCESS_SOURCES]).toEqual(['VPN', 'SECURE_ACCESS'])
+    expect(isRemoteAccessSource('VPN')).toBe(true)
+    expect(isRemoteAccessSource('SECURE_ACCESS')).toBe(true)
+    for (const v of ['', 'vpn', 'ZTNA', null, undefined, 1]) expect(isRemoteAccessSource(v)).toBe(false)
   })
 })

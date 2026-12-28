@@ -37,39 +37,55 @@ test('소프트웨어 상세의 계정 탭 — 플랜 요약 표 · 플랜 칩, 
     await expect(summary.filter({ hasText: plan })).toHaveCount(1)
   }
 
-  // ── 할당 묶음: 검색으로 좁히고 "보이는 사람 전체 선택" 은 보이는 사람만 고른다 ──
+  // ── 할당 묶음: 검색형 여러 사람 칸(13-367 ⑤) — "전체 선택" 은 검색어가 있을 때만, 검색 결과만 더한다 ──
   await page.goto(detail)
   await page.getByRole('link', { name: '계정 할당' }).click()
-  const boxes = page.locator('.assign fieldset input[type=checkbox]')
-  // "계정 할당" 은 주소를 바꾸는 링크다 — 오른쪽 영역이 열린 뒤에 센다
+  // "계정 할당" 은 주소를 바꾸는 링크다 — 오른쪽 영역이 열린 뒤에 본다
   await expect(page).toHaveURL(/do=assign/)
-  await expect(boxes.first()).toBeVisible()
-  const all = await boxes.count()
-  expect(all, '할당할 임직원이 화면에 없다').toBeGreaterThanOrEqual(3)
-  await page.getByRole('searchbox', { name: '이름으로 찾기' }).fill('점검 대상 1')
-  await expect(boxes).toHaveCount(1)
-  await page.click('button:has-text("보이는 사람 전체 선택")')
-  await expect(page.locator('.assign__count')).toHaveText('1건 선택됨')
-  // 검색을 넓혀도 고른 사람은 그대로이고, 더 고르면 더해진다
-  await page.getByRole('searchbox', { name: '이름으로 찾기' }).fill('점검 대상 2')
-  await page.click('button:has-text("보이는 사람 전체 선택")')
-  await expect(page.locator('.assign__count')).toHaveText('2건 선택됨')
-  await page.click('button:has-text("전체 해제")')
-  await expect(page.locator('.assign__count')).toHaveText('0건 선택됨')
+  const field = page.locator('.assign fieldset .pick--many')
+  const search = field.locator('input.pick__search')
+  const count = page.locator('.assign__count')
+  // 검색어 없이는 재직자 전원을 넣지 못한다
+  await search.click()
+  await expect(page.getByRole('button', { name: '전체 선택' })).toBeDisabled()
+  // 검색 결과만 더한다 — 이름 중간 글자로도 찾으므로("점검 대상 1" → 10 · 11 …) 수는 화면의 후보 수로 본다
+  const opts = field.getByRole('listbox').getByRole('option')
+  await search.fill('점검 대상 1')
+  await expect(opts.first()).toBeVisible()
+  const k = await opts.count()
+  await page.getByRole('button', { name: `검색 결과 ${k}명 추가` }).click()
+  await expect(count).toHaveText(`${k}명 선택`)
+  // 검색을 바꿔도 고른 사람은 그대로이고, 더 고르면 더해진다
+  await search.fill('점검 대상 2')
+  await expect(opts.first()).toBeVisible()
+  // 이미 고른 사람(예: "점검 대상 12")은 다시 세지 않는다 — 버튼 글의 수만 더해진다
+  const more = page.getByRole('button', { name: /^검색 결과 \d+명 추가$/ })
+  const m = Number((await more.textContent())!.match(/\d+/)![0])
+  await more.click()
+  await expect(count).toHaveText(`${k + m}명 선택`)
+  await page.getByRole('button', { name: '전체 해제' }).click()
+  await expect(count).toHaveText('0명 선택')
   // 맞는 사람이 없으면 그렇다고 말한다
-  await page.getByRole('searchbox', { name: '이름으로 찾기' }).fill('없는 이름 xyz')
-  await expect(page.locator('.assign')).toContainText('이름이 맞는 사람이 없습니다.')
+  await search.fill('없는 이름 xyz')
+  await expect(field.locator('.pick__empty')).toBeVisible()
 
   // 가 에 둘, 나 에 하나
-  await page.getByRole('searchbox', { name: '이름으로 찾기' }).fill('점검 대상')
-  await boxes.nth(0).check()
-  await boxes.nth(1).check()
+  await search.fill('점검 대상')
+  await field.getByRole('listbox').getByRole('option').nth(0).click()
+  await field.getByRole('listbox').getByRole('option').nth(1).click()
+  await search.press('Escape')
+  await expect(count).toHaveText('2명 선택')
   await page.locator('.assign').getByLabel('플랜', { exact: true }).selectOption({ label: '플랜 가' })
   await page.click('.assign button:has-text("계정 할당")')
   await expect(page.locator('.assign .field-done')).toContainText('2명')
   await page.goto(detail)
   await page.getByRole('link', { name: '계정 할당' }).click()
-  await page.locator('.assign fieldset input[type=checkbox]').nth(2).check()
+  {
+    const f = page.locator('.assign fieldset .pick--many')
+    await f.locator('input.pick__search').fill('점검 대상')
+    await f.getByRole('listbox').getByRole('option').nth(2).click()
+    await f.locator('input.pick__search').press('Escape')
+  }
   await page.locator('.assign').getByLabel('플랜', { exact: true }).selectOption({ label: '플랜 나' })
   await page.click('.assign button:has-text("계정 할당")')
   await expect(page.locator('.assign .field-done')).toContainText('1명')
@@ -116,7 +132,7 @@ test('소프트웨어 상세의 계정 탭 — 플랜 요약 표 · 플랜 칩, 
 
   // ── 여러 명 해제 — 계정 관리와 같은 방식 ──
   for (let i = 0; i < 2; i++) await bodyRows.nth(i).locator('input[type=checkbox]').first().check()
-  await page.getByRole('region', { name: '고른 항목 일괄 처리' }).getByRole('button', { name: '선택한 2개 해제' }).click()
+  await page.getByRole('region', { name: '선택한 항목 일괄 처리' }).getByRole('button', { name: '선택한 2개 해제' }).click()
   await expect(page.locator('.field-done')).toContainText('2건')
   await expect(bodyRows).toHaveCount(0)
 })
@@ -281,14 +297,14 @@ test('비밀번호 변경 화면 — 주요 영역(main)이 하나, 카드는 �
   const person = await page.request.post('/api/directory/people', { data: { email, name: `E2E 주요 영역 ${tag}`, orgId: null, jobRoleId: null } })
   expect(person.status(), await person.text()).toBe(201)
   const granted = await page.request.post('/api/admin/accounts', { data: { personId: (await person.json()).id } })
-  // 응답 본문에 임시 비밀번호가 있다 — 실패 메시지에 싣지 않는다(시험 기록에 남는다)
+  // 응답 본문에 임시 비밀번호가 있다 — 실패 메시지에 싣지 않는다(테스트 기록에 남는다)
   expect(granted.ok(), `계정 부여 ${granted.status()}`).toBe(true)
   const { tempPassword } = (await granted.json()) as { tempPassword: string | null }
   expect(tempPassword).toBeTruthy()
 
   const ctx = await browser.newContext({ baseURL: base, storageState: { cookies: [], origins: [] } })
   const user = await ctx.newPage()
-  // 다른 시험과 겹치지 않는 문서용 주소 — 로그인 속도 제한(10초 1회)은 IP 마다다
+  // 다른 테스트와 겹치지 않는 문서용 주소 — 로그인 속도 제한(10초 1회)은 IP 마다다
   const signIn = await ctx.request.post('/api/auth/sign-in/email', {
     headers: { 'x-real-ip': `192.0.2.${200 + randomInt(50)}`, origin: base, 'content-type': 'application/json' },
     data: { email, password: tempPassword },

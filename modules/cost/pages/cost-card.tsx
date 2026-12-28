@@ -130,11 +130,12 @@ function Breakdown({ tab, locale, empty }: { tab: CostTabDto; locale: string; em
   if (tab.lines.length === 0) return <p className="cost-card__empty">{empty}</p>
   return (
     <div className="cost-card__split">
-      <Donut tab={tab} lines={tab.lines} />
+      {/* 들여 쓴 공용 줄(R-273)은 앞 줄 금액에 이미 들어 있어 그래프에 다시 넣지 않는다 */}
+      <Donut tab={tab} lines={tab.lines.filter((l) => !l.sub)} />
       <ul className="cost-lines">
         {tab.lines.map((l, i) => (
-          <li key={`${l.label}-${i}`}>
-            <i className="cost-lines__dot" style={{ background: color(l) }} aria-hidden />
+          <li key={`${l.label}-${i}`} className={l.sub ? 'cost-lines__sub' : undefined}>
+            <i className="cost-lines__dot" style={l.sub ? undefined : { background: color(l) }} aria-hidden />
             <span className="cost-lines__name">
               <b>{l.softwareId ? <Link href={softwareHref(locale, l.softwareId)}>{l.label}</Link> : l.label}</b>
               {/* 시트(13-193 ①) — "사용 n시트" 와 막대, 넘을 때만 "n시트 초과" · 남을 때만 "미사용 n시트". 상한 숫자는 없다.

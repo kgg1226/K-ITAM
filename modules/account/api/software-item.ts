@@ -21,7 +21,7 @@ const UpdateInput = z
   .refine(
     (v) => v.name !== undefined || v.vendor !== undefined || v.type !== undefined || v.note !== undefined ||
       v.companyWide !== undefined || v.expectedRaisePct !== undefined,
-    '고칠 내용이 없습니다.',
+    '수정할 내용이 없습니다.',
   )
 
 type Params = { params: Promise<{ id: string }> }

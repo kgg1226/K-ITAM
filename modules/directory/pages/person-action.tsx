@@ -4,10 +4,12 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { DateInput } from '@/core/ui/date-input'
+import { showDate } from '@/core/ui/date'
 import { kstToday } from '@/core/domain/day'
 import type { PersonDetailDto } from '../dto'
 import { ko } from '../locales/ko'
 import { defaultRetainUntil, earliestRetainDay, keepEditOpen, regradeOutcome, REVERT_REASON_MAX } from '../rules'
+import { originTitle } from './origin'
 
 type Opt = { id: string; name: string; depth?: number }
 
@@ -107,6 +109,17 @@ export function PersonAction({ kind, person, orgs, roles, places = [], base, pen
   const [roleId, setRoleId] = useState(person.job?.id ?? '')
   const [placeId, setPlaceId] = useState(person.workLocation?.id ?? '')
   const showPlace = person.workLocation !== undefined
+  // 고용 형태(03-flows 39 · 리뷰 R-254) — 외부 인력이면 소속 업체 · 종료 예정일 칸
+  const [employment, setEmployment] = useState(person.employment)
+  const [vendor, setVendor] = useState(person.vendor ?? '')
+  const [endsOn, setEndsOn] = useState(person.endsOn ?? '')
+  // 보안 서약(03-flows 34 "서약 입력", 리뷰 R-238) — `directory` 수정일 때만 칸이 있다. 넣으면 새 서약 줄 하나(앞 줄은 남는다)
+  const showPledge = person.security !== undefined
+  // 가장 늦은 서약 줄이 자동 수집이면 입력 칸 대신 그 날짜 글자(03-flows 34 "출처 표시" · 13-290 ③ · 리뷰 R-244)
+  const syncedPledge = person.security?.pledge?.origin.source === 'SYNC' ? person.security.pledge : null
+  const [pledgeDay, setPledgeDay] = useState('')
+  const [pledgeFile, setPledgeFile] = useState<File | null>(null)
+  const [pledgeKey, setPledgeKey] = useState(0)
   const [confirmRole, setConfirmRole] = useState<number | null>(null)
   // 퇴사 칸은 파기 예정일을 오늘(한국 날짜) + 보유기간으로 채워 연다 — 서버 기본값과 같은 함수 · 같은 값(03-decisions 13-172 ②)
   const [today] = useState(() => kstToday())
@@ -139,12 +152,24 @@ export function PersonAction({ kind, person, orgs, roles, places = [], base, pen
       const affected = res.ok ? ((await res.json()).affected as number) : 0
       if (affected > 0) { setConfirmRole(affected); return }
     }
+    // 서약을 먼저 남긴다 — 남으면 칸을 비워, 아래 저장이 틀려 다시 눌러도 같은 서약이 두 번 남지 않는다
+    if (showPledge && !syncedPledge && (pledgeDay || pledgeFile)) {
+      // 서약서만 고르고 서약일이 비면 보내지 않고 서약일 칸으로 초점을 옮긴다(Modern Web Guidance `forms`)
+      if (!pledgeDay) { setError(ko.pledgeNeedDay); document.getElementById('person-edit-pledge-day')?.focus(); return }
+      if (!(await savePledge())) return
+    }
     const body: Record<string, unknown> = { version: person.version }
     if (name.trim() !== person.name) body.name = name
     if ((person.orgId ?? '') !== orgId) body.orgId = orgId || null
     if ((person.title ?? '') !== personTitle.trim()) body.title = personTitle.trim() || null
     if (roleChanged) body.jobRoleId = roleId || null
     if (showPlace && (person.workLocation?.id ?? '') !== placeId) body.workLocationId = placeId || null
+    // 임직원으로 바꾸면 고용 형태만 — 업체 · 종료일은 서버가 비운다(03-flows 39 "저장 규칙")
+    if (employment !== person.employment) body.employment = employment
+    if (employment === 'EXTERNAL') {
+      if ((person.vendor ?? '') !== vendor.trim()) body.vendor = vendor.trim() || null
+      if ((person.endsOn ?? '') !== endsOn) body.endsOn = endsOn || null
+    }
     if (Object.keys(body).length === 1) { done(); return }
     const out = await run(`/api/directory/people/${person.id}`, 'PATCH', body)
     setConfirmRole(null)
@@ -160,6 +185,23 @@ export function PersonAction({ kind, person, orgs, roles, places = [], base, pen
       return
     }
     done()
+  }
+
+  /** 서약 줄 하나 — multipart(서약일 · 서약서). 파일은 고르지 않아도 된다 */
+  async function savePledge(): Promise<boolean> {
+    setBusy(true); setError(''); setNotice('')
+    const form = new FormData()
+    form.set('signedOn', pledgeDay)
+    if (pledgeFile) form.set('file', pledgeFile)
+    const res = await fetch(`/api/directory/people/${person.id}/pledges`, { method: 'POST', body: form }).catch(() => null)
+    setBusy(false)
+    if (!res || !res.ok) {
+      const j = res ? await res.json().catch(() => ({ message: ko.failed })) : { message: ko.failed }
+      setError(j.message ?? ko.failed)
+      return false
+    }
+    setPledgeDay(''); setPledgeFile(null); setPledgeKey((n) => n + 1)
+    return true
   }
 
   async function status(to: 'ACTIVE' | 'ON_LEAVE' | 'LEFT') {
@@ -245,6 +287,46 @@ export function PersonAction({ kind, person, orgs, roles, places = [], base, pen
                 {places.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
               </select>
             </div>
+          )}
+          <div>
+            <label htmlFor="person-edit-employment">{ko.employmentLabel}</label>
+            <select id="person-edit-employment" value={employment} onChange={(e) => setEmployment(e.target.value as typeof employment)}>
+              <option value="EMPLOYEE">{ko.employment.EMPLOYEE}</option>
+              <option value="EXTERNAL">{ko.employment.EXTERNAL}</option>
+            </select>
+          </div>
+          {employment === 'EXTERNAL' && (
+            <>
+              <div>
+                <label htmlFor="person-edit-vendor">{ko.vendorLabel}</label>
+                <input id="person-edit-vendor" value={vendor} maxLength={60} autoComplete="organization" onChange={(e) => setVendor(e.target.value)} />
+              </div>
+              <div>
+                <label htmlFor="person-edit-ends">{ko.endsLabel}</label>
+                <DateInput id="person-edit-ends" value={endsOn} onChange={setEndsOn} />
+              </div>
+            </>
+          )}
+          {showPledge && syncedPledge && (
+            <div>
+              <span className="person-action__synced-label" id="person-edit-pledge-synced">{ko.pledgeLabel}</span>
+              <p className="person-action__synced" aria-labelledby="person-edit-pledge-synced" title={originTitle(syncedPledge.origin)}>{showDate(syncedPledge.day)}</p>
+            </div>
+          )}
+          {showPledge && !syncedPledge && (
+            <>
+              <div>
+                {/* 보안 서약(03-flows 34) — 서약일과 서약서 파일. 비워 두면 서약 줄을 남기지 않는다 */}
+                <label htmlFor="person-edit-pledge-day">{ko.pledgeLabel} · {ko.pledgeDay}</label>
+                <DateInput key={`d${pledgeKey}`} id="person-edit-pledge-day" value={pledgeDay} onChange={(v) => { setPledgeDay(v); setError('') }} />
+              </div>
+              <div>
+                <label htmlFor="person-edit-pledge-file">{ko.pledgeLabel} · {ko.pledgeFile}</label>
+                {/* 10MB 를 넘으면 서버가 "10MB 까지 받습니다." 로 거절한다 — 칸 아래 안내 글은 두지 않는다(design-system "화면 글") */}
+                <input key={`f${pledgeKey}`} id="person-edit-pledge-file" type="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
+                  onChange={(e) => { setPledgeFile(e.target.files?.[0] ?? null); setError('') }} />
+              </div>
+            </>
           )}
           {/* 직책 도움말 — 칸 안에 두면 그 칸만 길어져 옆 칸과 줄이 어긋난다. 격자 전체 폭 한 줄 */}
           <p id="person-edit-title-help" className="form-help">{ko.titleHelp}</p>

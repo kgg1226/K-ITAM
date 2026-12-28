@@ -5,7 +5,7 @@ import { ensurePeople, overflowsX, watchErrors } from './helpers'
 /**
  * 자산 화면 셋(리뷰 R-89 · 03-decisions 13-174 ⑥).
  * - 가 — 거른 0건은 "조건에 맞는 자산이 없습니다." 와 거르기 풀기. 풀면 고르기 칸 · 검색 칸도 빈다. 자산이 정말 없을 때의 두 문장
- *   (등록할 수 있음 · 없음)은 단위 시험(`modules/lifecycle/rules.test.ts`)이 본다 — 시험 DB 에는 자산이 늘 있고, 자산 조회는
+ *   (등록할 수 있음 · 없음)은 단위 테스트(`modules/lifecycle/rules.test.ts`)이 본다 — 테스트 DB 에는 자산이 늘 있고, 자산 조회는
  *   누구에게나 열려 있어(`canReadAsset` 이 늘 참) 권한 그룹이 없는 사용자도 같은 목록을 본다.
  * - 나 — 끊을 곳 없는 120자 모델명 자산의 상세가 1280 · 390px 에서 옆으로 밀리지 않는다.
  * - 다 — 체크 칸이 있는 표에서 "초기화 필요" 꼬리표가 운영 상태 칸 안에 든다(1280 · 표의 최소 폭 920px).
@@ -24,10 +24,10 @@ async function post<T = { id: string }>(page: Page, url: string, data: unknown):
   return (text ? JSON.parse(text) : {}) as T
 }
 
-/** 첫 시험 대상(점검 대상 1)의 id — 공용 도움 함수가 고정 이메일로 만들어 둔다 */
+/** 첫 테스트 대상(점검 대상 1)의 id — 공용 도움 함수가 고정 이메일로 만들어 둔다 */
 async function holderId(page: Page): Promise<string> {
   await ensurePeople(page, 1)
-  const href = await page.locator('.people__table tbody tr').filter({ hasText: 'e2e-person-1@k-itam.local' }).locator('a').first().getAttribute('href')
+  const href = await page.locator('.people__table tbody tr').filter({ hasText: 'e2e-person-1@example.com' }).locator('a').first().getAttribute('href')
   return href!.split('/').pop()!
 }
 

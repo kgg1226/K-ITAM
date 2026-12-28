@@ -75,6 +75,7 @@ export function assign(
   return {
     ...asset,
     holderId,
+    sharedOrgId: null,
     opStatus: 'IN_USE',
     // 직무가 없으면 물려받을 등급이 없다. 재고 등급을 그대로 둔다.
     cia: grade ? grade.cia : asset.cia,
@@ -84,6 +85,27 @@ export function assign(
     loanApproverId: loan ? loan.approverId : null,
     loanReason: loan ? loan.reason : null,
     loanDueAt: loan ? loan.dueAt : null,
+  }
+}
+
+/**
+ * 공용 배정(03-flows 6 "공용 배정", 03-decisions 13-321 · 리뷰 R-273) — 사람 대신 사용 조직. 물려받을 직무가 없어 등급은 그대로 둔다
+ * (직무 없는 사람에게 배정할 때와 같다). 대여는 사람에게만이라 비운다 — 보조저장매체 분류인지는 부르는 쪽이 먼저 막는다.
+ */
+export function assignShared(asset: Asset, orgId: string): Asset {
+  assertAction(asset, 'ASSIGN', 'IN_USE')
+  if (asset.incidentStatus !== 'NONE') {
+    throw new TransitionDenied('asset', 'ASSIGN', asset.opStatus, ACTION_FROM.ASSIGN, asset.incidentStatus)
+  }
+  return {
+    ...asset,
+    holderId: null,
+    sharedOrgId: orgId,
+    opStatus: 'IN_USE',
+    inheritedFrom: null,
+    loanApproverId: null,
+    loanReason: null,
+    loanDueAt: null,
   }
 }
 
@@ -197,6 +219,7 @@ export function completeWipe(asset: Asset): Asset {
     ...asset,
     opStatus: 'IN_STOCK',
     holderId: null,
+    sharedOrgId: null,
     cia: STOCK_CIA,
     ciaSource: 'INHERITED',
     inheritedFrom: null,
@@ -215,7 +238,8 @@ export function repairIn(asset: Asset): Asset {
  */
 export function repairOut(asset: Asset, to: 'IN_USE' | 'WIPE_REQUIRED'): Asset {
   assertAction(asset, 'REPAIR_OUT', to)
-  if (to === 'IN_USE' && !asset.holderId) {
+  // 공용 자산은 사용 조직이 사용자 몫이다(13-321)
+  if (to === 'IN_USE' && !asset.holderId && !asset.sharedOrgId) {
     throw new Conflict('사용자가 없어 사용 중으로 돌릴 수 없습니다. 회수 절차를 타십시오.')
   }
   return { ...asset, opStatus: to }
@@ -224,5 +248,8 @@ export function repairOut(asset: Asset, to: 'IN_USE' | 'WIPE_REQUIRED'): Asset {
 /** 폐기. 데이터가 남은 채로 폐기되지 않도록 사용 중에서 바로 올 수 없다. */
 export function dispose(asset: Asset): Asset {
   assertAction(asset, 'DISPOSE', 'DISPOSED')
-  return { ...asset, opStatus: 'DISPOSED', holderId: null, inheritedFrom: null }
+  return { ...asset, opStatus: 'DISPOSED', holderId: null, sharedOrgId: null, inheritedFrom: null }
 }
+
+/** 자산 목록 사용자 필터의 값 "공용"(03-flows 6 "공용 배정" · 13-321 · 리뷰 R-273) — 사람 id 대신 이 값이면 공용 자산(사용 조직이 있는 자산)만 */
+export const SHARED_HOLDER = 'shared'

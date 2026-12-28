@@ -10,7 +10,7 @@ import { SESSION_IDLE_SEC, SESSION_MAX_MS, SESSION_TOUCH_SEC } from '@/core/doma
 // user 는 cleanDb 가 지우지 않으므로(시드 계정을 남긴다) 끝에서 직접 지운다.
 const tag = `sess-${Date.now().toString(36)}`
 const USER = `${tag}-u`
-const EMAIL = `${tag}-u@k-itam.local`
+const EMAIL = `${tag}-u@example.com`
 const PASSWORD = 'session-password-123456'
 const MIN = 60_000
 
@@ -24,7 +24,7 @@ const at = (ms: number) => {
 async function makeUser() {
   await prisma.user.upsert({
     where: { id: USER },
-    create: { id: USER, name: '세션 시험', email: EMAIL, role: 'USER' },
+    create: { id: USER, name: '세션 테스트', email: EMAIL, role: 'USER' },
     update: { role: 'USER', mustChangePassword: false },
   })
   await prisma.account.upsert({
@@ -59,7 +59,7 @@ beforeEach(async () => {
   await clean()
   await makeUser()
   vi.useFakeTimers({ toFake: ['Date'] })
-  // 실제 시각 근처에서 시작한다 — 시험마다 10초 넘게 떨어뜨려 로그인 속도 제한(10초 1회)에 걸리지 않게
+  // 실제 시각 근처에서 시작한다 — 테스트마다 10초 넘게 떨어뜨려 로그인 속도 제한(10초 1회)에 걸리지 않게
   at(Date.UTC(2026, 10, 24, 0, 0, 0) + Math.floor(Math.random() * 1000) * 60 * MIN)
 })
 afterEach(() => {

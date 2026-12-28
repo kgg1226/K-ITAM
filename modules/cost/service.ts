@@ -3,14 +3,20 @@ import { Prisma } from '@prisma/client'
 import { CsvError, parseCsv } from '@/core/domain/csv/parse'
 import { toCsv } from '@/core/domain/csv/write'
 import { prisma } from '@/core/infra/db'
+import { fileStore } from '@/core/infra/file-store'
+import { ATTACHMENT_REJECTED, attachmentKind } from '@/core/domain/attachment-kind'
+import { isFeatureOn } from '@/core/domain/features'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import {
   canDeleteContract, canManageAccount, canManageCost, canReadSoftware, canSeeCost, canSeeField,
 } from '@/core/domain/auth/policy'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
-import { writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
+import { writeChangeLog, writeCollectChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
+import { billFailedFor, cloudAccounts, cloudBillState, cloudEstimateOf, cloudEstimatesOf, cloudBillsOf, collectCloudBills } from '@/core/app/cloud/bill'
+import { cloudProvider } from '@/core/app/cloud'
+import { accountTail, isAwsAccountId, planBillApply } from '@/core/domain/cloud/bill'
 import { money } from '@/core/infra/money'
-import { RENEW_SOON_DAYS, dayOf, dayToDate, daysBetween, isRealDay, kstToday } from '@/core/domain/day'
+import { RENEW_SOON_DAYS, dayOf, dayToDate, daysBetween, isRealDay, kstPeriod, kstToday } from '@/core/domain/day'
 import { termOf } from '@/core/domain/contract-term'
 import { amount, won } from '@/core/domain/money-view'
 import { showDate } from '@/core/ui/date'
@@ -33,6 +39,9 @@ import type {
   SoftwareRenewalsDto, MonthShareDto, FinanceOverviewDto, HardwareFinanceDto, ReplacementCellDto, ContractYearDto, PreviousChoiceDto, RenewDraftDto, LeaveAccountCostsDto,
   RenewalsFinanceDto, IdleSeatsFinanceDto, TeamCostFinanceDto, ForecastFinanceDto, SoftwareRaiseDto, SoftwareSummaryCostDto,
   PurchaseImportApplyDto, PurchaseImportPreviewDto,
+  ContractCloudDto,
+  CloudAccountOptionsDto,
+  ContractSecurityDto, FxPreviewDto,
 } from './dto'
 import {
   applyTermination, contractTermKey, monthOf, splitByMonth, splitRemaining, toKrw, pickPlanRenewals,
@@ -48,6 +57,8 @@ import {
   cpiRates,
   PURCHASE_IMPORT_COLUMNS, PURCHASE_TEMPLATE_COLUMNS, countPurchaseJudged, judgePurchaseRows, purchaseTemplateFilename, readPurchaseHeader,
   type JudgedPurchaseRow, type PurchaseImportColumn,
+  SECURITY_FILE_MAX_BYTES, countVendorSecurity, inheritedSecurity, securityInputError, securityTarget, type SecurityResult, type VendorSecurityCounts,
+  excludedPageOf,
 } from './rules'
 import { ECOS_MONTHS, fetchCpiIndex, type EcosFetch } from './ecos'
 import { ko } from './locales/ko'
@@ -155,6 +166,23 @@ async function resolveFx(
   return { fxRate: found.rate, fxSource: `${found.source} ${found.on}` }
 }
 
+/**
+ * 계약 등록 · 수정 화면의 환율 태그 "기준일 · 값"(리뷰 R-305, screens 계약 13-374 ③) — 저장할 때 `resolveFx` 가 쓸 고시를 미리 보인다.
+ * 같은 찾기(`findFxRate`) · 같은 막힘 문장(`fxBlockReason`)을 쓴다. 계약을 쓸 수 있는 사람만(그 화면과 같다).
+ */
+export async function getFxPreview(ctx: Ctx, currency: string, baseDay: string): Promise<FxPreviewDto> {
+  requireManage(ctx)
+  if (!CURRENCY.test(currency) || currency === 'KRW') throw new Invalid('외화 통화를 세 자리 대문자로 적으십시오.')
+  const today = kstToday()
+  const found = await findFxRate(ctx, currency, baseDay, today)
+  return {
+    baseDay,
+    on: found?.on ?? null,
+    rate: found?.rate ?? null,
+    blocked: fxBlockReason(currency, baseDay, today, found),
+  }
+}
+
 // ── 계약 조회 ─────────────────────────────────────────
 
 type ContractRow = Prisma.ContractGetPayload<{
@@ -219,6 +247,7 @@ function toContractDto(
   c: ContractRow,
   names: Awaited<ReturnType<typeof targetNames>>,
   today: string,
+  security: ContractRowDto['security'] = null,
 ): ContractRowDto {
   return {
     id: c.id, version: c.version, name: c.name, vendor: c.vendor,
@@ -236,7 +265,9 @@ function toContractDto(
     // 끝난 계약 · 일회성(13-151) · 갱신한 계약(뒤 계약이 있음, 13-170)의 남은 날은 뜻이 없다 — 갱신 창과 같은 기준(`awaitsRenewal`)
     renewDays: awaitsRenewal(c) ? daysBetween(today, renewOn(c)) : null,
     previousId: c.previousId,
+    cloudAccountId: c.cloudAccountId,
     renewed: c._count.renewals > 0,
+    security,
   }
 }
 
@@ -277,14 +308,181 @@ export async function listContracts(
   })
   const names = await targetNames(ctx, rows)
   const today = kstToday()
-  return rows.map((c) => toContractDto(c, names, today))
+  const sec = await securityViews(ctx, rows)
+  return rows.map((c) => toContractDto(c, names, today, sec.get(c.id) ?? null))
 }
 
 export async function getContract(ctx: Ctx, id: string): Promise<ContractRowDto> {
   requireRead(ctx)
   const c = await prisma.contract.findUnique({ where: { id }, include: CONTRACT_INCLUDE })
   if (!c) throw new NotFound(id)
-  return toContractDto(c, await targetNames(ctx, [c]), kstToday())
+  const sec = await securityViews(ctx, [c])
+  return toContractDto(c, await targetNames(ctx, [c]), kstToday(), sec.get(c.id) ?? null)
+}
+
+// ── 외부 계약 보안 조항(03-flows 44 · 26, 03-decisions 13-323 · 리뷰 R-275) ─────────────────
+
+const SECURITY_FEATURE = 'vendor-security'
+export const securityFeatureOn = (ctx: Ctx) => isFeatureOn(ctx.features, SECURITY_FEATURE)
+
+/** 가장 늦은 기록의 순서 — 확인일이 늦은 것, 같은 날이면 늦게 기록한 것 */
+const SECURITY_ORDER = [{ checkedOn: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }] satisfies Prisma.ContractSecurityOrderByWithRelationInput[]
+
+type SecurityRow = { id: string; contractId: string; checkedOn: Date; result: SecurityResult; memo: string | null; filename: string | null }
+const SECURITY_SELECT = { id: true, contractId: true, checkedOn: true, result: true, memo: true, filename: true } as const
+
+/**
+ * 계약마다 가장 늦은 기록 · 갱신 사슬 — 계약 수백 건 · 기록 수백 줄이라 한 번에 읽는다(이어받기는 사슬을 거슬러 가야 해서
+ * 보이는 계약만으로는 모자란다). 받은 db 로만 읽는다
+ */
+async function securityChain(db: Pick<Prisma.TransactionClient, 'contract' | 'contractSecurity'>) {
+  const [chain, latest] = await Promise.all([
+    db.contract.findMany({ select: { id: true, previousId: true } }),
+    db.contractSecurity.findMany({ orderBy: [{ contractId: 'asc' }, ...SECURITY_ORDER], distinct: ['contractId'], select: SECURITY_SELECT }),
+  ])
+  return {
+    prevOf: new Map(chain.map((c) => [c.id, c.previousId])),
+    latest: new Map<string, SecurityRow>(latest.map((r) => [r.contractId, r as SecurityRow])),
+  }
+}
+
+function securityDto(self: string, hit: { record: SecurityRow; from: string } | null): ContractSecurityDto | null {
+  if (!hit) return null
+  const r = hit.record
+  return { id: r.id, contractId: r.contractId, checkedOn: dayOf(r.checkedOn)!, result: r.result, memo: r.memo, filename: r.filename, inherited: hit.from !== self }
+}
+
+/** 화면에 보일 보안 조항 — 기능이 꺼졌거나 일회 구매면 싣지 않는다(44 "기능" · "대상") */
+async function securityViews(ctx: Ctx, rows: readonly { id: string; cycle: string }[]): Promise<Map<string, ContractRowDto['security']>> {
+  const out = new Map<string, ContractRowDto['security']>()
+  const targets = rows.filter((c) => securityTarget(c.cycle))
+  if (!securityFeatureOn(ctx) || targets.length === 0) return out
+  const { prevOf, latest } = await securityChain(prisma)
+  for (const c of targets) out.set(c.id, { record: securityDto(c.id, inheritedSecurity(c.id, prevOf, latest)) })
+  return out
+}
+
+export type ContractSecurityInput = {
+  contractId: string
+  /** 한국 날짜 `YYYY-MM-DD` */
+  checkedOn: string
+  result: SecurityResult
+  memo?: string | null
+  file?: { name: string; bytes: Uint8Array }
+}
+
+/** 파일 이름 — 경로를 떼고 200자로, 보이지 않는 글자는 지운다(첨부와 같다) */
+function cleanSecurityFileName(name: string): string {
+  const base = name.split(/[\\/]/).pop() ?? ''
+  const v = base.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 200)
+  return v || 'file'
+}
+
+const SECURITY_ERRORS = {
+  day: ko.securityDayShape, future: ko.securityFuture, result: ko.securityResultBad, reason: ko.securityReasonNeeded, memoLong: ko.securityMemoLong,
+} as const
+
+/**
+ * 보안 조항 기록(44 "기록") — `cost` 수정. 다시 기록하면 새 줄을 더하고 지난 줄은 남긴다. 협약서는 FileStore `contract-security/<id>` 에
+ * 먼저 두고, 트랜잭션이 실패하면 지운다(도입 보안 검토와 같은 순서). 일회 구매는 받지 않는다(400)
+ */
+export async function recordContractSecurity(ctx: Ctx, input: ContractSecurityInput, now: Date = new Date()): Promise<{ id: string }> {
+  requireRead(ctx)
+  if (!securityFeatureOn(ctx)) throw new NotFound()
+  requireManage(ctx)
+  const bad = securityInputError(input, kstToday(now))
+  if (bad) throw new Invalid(SECURITY_ERRORS[bad])
+  const file = input.file
+  if (file && file.bytes.byteLength === 0) throw new Invalid(ko.securityEmptyFile)
+  if (file && file.bytes.byteLength > SECURITY_FILE_MAX_BYTES) throw new Invalid(ko.securityTooBig)
+  const filename = file ? cleanSecurityFileName(file.name) : null
+  // 업무 문서 형식만 — 확장자와 파일 앞부분이 함께 맞아야 한다(03-flows 16, 13-310). 사유는 나누지 않는다(우회 단서)
+  if (file && filename && !attachmentKind(filename, file.bytes)) throw new Invalid(`${ATTACHMENT_REJECTED} · ${filename}`)
+  const c = await prisma.contract.findUnique({ where: { id: input.contractId }, select: { id: true, name: true, cycle: true } })
+  if (!c) throw new NotFound(input.contractId)
+  if (!securityTarget(c.cycle)) throw new Invalid(ko.securityOnetime)
+  const memo = input.memo?.trim() || null
+  const id = crypto.randomUUID()
+  const fileKey = file ? `contract-security/${id}` : null
+  if (file && fileKey) await fileStore().put(fileKey, file.bytes, 'application/octet-stream')
+  try {
+    await prisma.$transaction(async (tx) => {
+      await tx.contractSecurity.create({
+        data: {
+          id, contractId: c.id, checkedOn: dayToDate(input.checkedOn), result: input.result, memo, fileKey, filename,
+          size: file?.bytes.byteLength ?? null, createdBy: ctx.userId, createdAt: now,
+        },
+      })
+      await writeChangeLog(tx, ctx, {
+        entity: 'contract', entityId: c.id, type: 'CONTRACT_SECURITY', label: c.name, action: 'CREATE',
+        after: { checkedOn: input.checkedOn, result: input.result, memo, filename },
+      })
+    })
+  } catch (e) {
+    if (fileKey) await fileStore().delete(fileKey).catch(() => {})
+    throw e
+  }
+  return { id }
+}
+
+/**
+ * 협약서 다운로드 — 절대 규칙 7 의 "첨부 다운로드" 지점(07-permissions "내려받기 지점"). 정책 · 기능을 먼저 묻고, 기록이 주소의 계약
+ * 또는 그 계약의 갱신 사슬 앞 계약 것인지 확인한 뒤에 파일을 읽는다(이어받아 보인 협약서). 아니면 없는 것과 같다.
+ */
+export async function getContractSecurityFile(ctx: Ctx, contractId: string, recordId: string): Promise<{ filename: string; bytes: Uint8Array }> {
+  if (!canSeeCost(ctx) || !securityFeatureOn(ctx)) throw new NotFound()
+  const row = await prisma.contractSecurity.findUnique({ where: { id: recordId }, select: { contractId: true, fileKey: true, filename: true } })
+  if (!row || !row.fileKey) throw new NotFound()
+  if (row.contractId !== contractId) {
+    // 이어받은 기록만 — 주소의 계약에서 앞으로 거슬러 가 그 기록의 계약을 만나야 한다
+    const chain = await prisma.contract.findMany({ select: { id: true, previousId: true } })
+    const prevOf = new Map(chain.map((c) => [c.id, c.previousId]))
+    const seen = new Set<string>()
+    let cur = prevOf.get(contractId) ?? null
+    let found = false
+    while (cur && !seen.has(cur)) {
+      if (cur === row.contractId) { found = true; break }
+      seen.add(cur)
+      cur = prevOf.get(cur) ?? null
+    }
+    if (!found) throw new NotFound()
+  }
+  const bytes = await fileStore().get(row.fileKey)
+  if (!bytes) throw new NotFound()
+  return { filename: row.filename ?? 'file', bytes }
+}
+
+/**
+ * 정기 점검 "외부자 보안 이행 점검" 건수(04-architecture `checkCounts`, 03-flows 26) — 받은 `tx` 로만. 해지 · 보관 · 갱신 여부와
+ * 이어받은 결과 · 확인일로 나눈다
+ */
+export async function countVendorSecurityTx(tx: Prisma.TransactionClient, today: string = kstToday()): Promise<VendorSecurityCounts> {
+  const [rows, { prevOf, latest }] = await Promise.all([
+    tx.contract.findMany({ select: { id: true, cycle: true, terminatedAt: true, archivedAt: true, _count: { select: { renewals: true } } } }),
+    securityChain(tx),
+  ])
+  return countVendorSecurity(rows.map((c) => {
+    const hit = inheritedSecurity(c.id, prevOf, latest)
+    return {
+      cycle: c.cycle, terminatedAt: c.terminatedAt, archivedAt: c.archivedAt, renewed: c._count.renewals > 0,
+      status: hit ? hit.record.result : 'UNRECORDED', checkedOn: hit ? dayOf(hit.record.checkedOn)! : null,
+    }
+  }), today)
+}
+
+/** 정기 점검 대상이 있는가(04-architecture `checkTargets`) — 유효 계약이 하나라도 있으면 */
+export async function countLiveSecurityContracts(): Promise<number> {
+  return prisma.contract.count({ where: { cycle: { not: 'ONETIME' }, terminatedAt: null, archivedAt: null, renewals: { none: {} } } })
+}
+
+/**
+ * 업체 이름 제안(04-architecture `vendorNames`, 03-flows 45 · 리뷰 R-276) — 계약에 등록된 업체 이름(중복 없이, 가나다순). 계약을 볼 수 없는 사람
+ * (`cost` 조회 없음)에게는 빈 목록 — 업체 이름은 계약 화면에서만 보이는 값이다
+ */
+export async function listVendorNames(ctx: Ctx): Promise<string[]> {
+  if (!canSeeCost(ctx)) return []
+  const rows = await prisma.contract.findMany({ where: { vendor: { not: '' } }, distinct: ['vendor'], select: { vendor: true }, take: 500 })
+  return [...new Set(rows.map((r) => (r.vendor ?? '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko'))
 }
 
 // ── 갱신 사슬(03-decisions 13-166, 리뷰 R-72) ─────────────────────
@@ -505,6 +703,27 @@ export type ContractInput = {
    * 고르기 칸이 보낸다(null 이면 사슬에서 뺀다). 고칠 때 보내지 않으면 그대로 둔다. 같은 대상 · 자기 자신 아님 · 고리 없음을 본다(409).
    */
   previousId?: string | null
+  /**
+   * 연동 계정 — AWS 계정 ID 12자리(03-flows 38 · 03-decisions 13-344 · 리뷰 R-288). 월 단위 계약만, 한 계정은 한 계약에만(409).
+   * 고칠 때 보내지 않으면 그대로, null 이면 끊는다. 끊어도 이미 들어간 금액은 그대로 둔다
+   */
+  cloudAccountId?: string | null
+}
+
+/** 연동 계정 확인 — 꼴(12자리) · 월 단위 계약만. 겹침은 DB 유일 제약이 막고 `cloudAccountTaken` 으로 바꾼다 */
+function assertCloudAccount(cloudAccountId: string | null | undefined, cycle: ContractCycle): void {
+  if (!cloudAccountId) return
+  if (!isAwsAccountId(cloudAccountId)) throw new Invalid(ko.cloudAccountForm)
+  if (cycle !== 'MONTHLY') throw new Invalid(ko.cloudAccountMonthly)
+}
+
+/** 같은 계정을 다른 계약이 이미 쓴다 — `contract.cloud_account_id` 유일 제약 위반만 409 로 */
+function cloudAccountTaken(e: unknown): never {
+  // 드라이버 어댑터를 쓰면 제약 이름이 `meta.target` 이 아니라 안쪽 원인에 실린다 — meta 전체에서 칸 이름을 찾는다
+  if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002' && /cloud_?account_?id/i.test(JSON.stringify(e.meta ?? {}))) {
+    throw new Conflict(ko.cloudAccountTaken)
+  }
+  throw e
 }
 
 function assertContract(input: {
@@ -566,11 +785,11 @@ async function targetRows(
   const assets = [...new Set(input.assetIds ?? [])]
   const software = [...new Set(input.softwareIds ?? [])]
   if (assets.length + software.length === 0) {
-    throw new Invalid('계약 대상을 하나 이상 골라야 합니다.')
+    throw new Invalid('계약 대상을 하나 이상 선택해야 합니다.')
   }
   const planOf = input.planBySoftware ?? {}
   for (const sw of Object.keys(planOf)) {
-    if (!software.includes(sw)) throw new Invalid('플랜은 대상으로 고른 소프트웨어에만 적을 수 있습니다.')
+    if (!software.includes(sw)) throw new Invalid('플랜은 대상으로 선택한 소프트웨어에만 적을 수 있습니다.')
   }
   const plans = await listPlanBriefs(ctx, Object.values(planOf))
   for (const [sw, planId] of Object.entries(planOf)) {
@@ -610,6 +829,7 @@ export async function createContract(ctx: Ctx, input: ContractInput): Promise<{ 
   if (!name) throw new Invalid('계약 이름을 입력해야 합니다.')
   const months = input.months ?? autoContractMonths(input.startDate, input.endDate)
   assertContract({ ...input, months })
+  assertCloudAccount(input.cloudAccountId, input.cycle)
   const targets = await targetRows(ctx, input)
 
   // 기준일(갱신일 → 시작일) 환율을 정한다. 원화면 둘 다 null 이다.
@@ -627,6 +847,7 @@ export async function createContract(ctx: Ctx, input: ContractInput): Promise<{ 
     const row = await tx.contract.create({
       data: {
         previousId: input.previousId ?? null,
+        cloudAccountId: input.cloudAccountId ?? null,
         name, vendor: input.vendor, cycle: input.cycle,
         amount: new Prisma.Decimal(input.amount), currency: input.currency,
         startDate: dayToDate(input.startDate), endDate: dayToDate(input.endDate),
@@ -645,7 +866,7 @@ export async function createContract(ctx: Ctx, input: ContractInput): Promise<{ 
       label: `${row.name} (${amount(row.amount.toString(), row.currency)})`, action: 'CREATE', after: row,
     })
     return { id: row.id }
-  })
+  }).catch(cloudAccountTaken)
 }
 
 export async function updateContract(
@@ -660,7 +881,7 @@ export async function updateContract(
     // 이력에 넣는 before 에는 조인 결과를 섞지 않는다. 대상은 따로 읽는다.
     const before = await tx.contract.findUnique({ where: { id: input.id } })
     if (!before) throw new NotFound(input.id)
-    if (before.archivedAt) throw new Conflict('보관된 계약은 고칠 수 없습니다. 보관을 해제하십시오.')
+    if (before.archivedAt) throw new Conflict('보관된 계약은 수정할 수 없습니다. 보관을 해제하십시오.')
 
     /**
      * 원화 계약은 `fxAuto` 가 늘 꺼져 있다(DB CHECK). 그래서 원화에서 외화로 바꿀 때
@@ -687,6 +908,10 @@ export async function updateContract(
       fxRate: input.fxRate !== undefined ? input.fxRate : fxAutoNext ? null : money(before.fxRate),
     }
     assertContract(merged)
+    const cloudAccountId = input.cloudAccountId !== undefined ? input.cloudAccountId : before.cloudAccountId
+    if (input.cloudAccountId !== undefined || input.cycle !== undefined) {
+      assertCloudAccount(cloudAccountId, (input.cycle ?? before.cycle) as ContractCycle)
+    }
 
     // 환율 기준일은 갱신일, 없으면 시작일이다.
     const baseDay = merged.renewDate ?? merged.startDate
@@ -737,6 +962,7 @@ export async function updateContract(
       where: { id: input.id, version: input.version },
       data: {
         ...(input.previousId !== undefined ? { previousId: input.previousId } : {}),
+        ...(input.cloudAccountId !== undefined ? { cloudAccountId: input.cloudAccountId } : {}),
         ...(name !== undefined ? { name } : {}),
         ...(input.vendor !== undefined ? { vendor: input.vendor } : {}),
         ...(input.cycle !== undefined ? { cycle: input.cycle } : {}),
@@ -782,7 +1008,7 @@ export async function updateContract(
       label: `${after!.name} (${amount(after!.amount.toString(), after!.currency)})`,
       action: 'UPDATE', before, after,
     })
-  })
+  }).catch(cloudAccountTaken)
 }
 
 /**
@@ -870,6 +1096,7 @@ export async function archiveContract(
  */
 export async function deleteContract(ctx: Ctx, id: string): Promise<void> {
   requireDelete(ctx)
+  let secFiles: string[] = []
   await prisma.$transaction(async (tx) => {
     const before = await tx.contract.findUnique({ where: { id } })
     if (!before) throw new NotFound(id)
@@ -881,12 +1108,17 @@ export async function deleteContract(ctx: Ctx, id: string): Promise<void> {
     const attachments = await tx.attachment.count({ where: { contractId: id } })
     if (attachments > 0) throw new Conflict(`첨부자료가 ${attachments}건 있어 지울 수 없습니다.`)
 
+    // 보안 조항 기록은 계약과 함께 지운다(03-flows 44 "지움") — 파일은 커밋 뒤에 지운다
+    const secs = await tx.contractSecurity.findMany({ where: { contractId: id }, select: { fileKey: true } })
+    secFiles = secs.flatMap((r) => (r.fileKey ? [r.fileKey] : []))
+    await tx.contractSecurity.deleteMany({ where: { contractId: id } })
     await tx.contract.delete({ where: { id } })
     await writeChangeLog(tx, ctx, {
       entity: 'contract', entityId: id, type: 'CONTRACT_DELETE',
       label: before.name, action: 'DELETE', before,
     })
   })
+  for (const k of secFiles) await fileStore().delete(k).catch((e) => { log.warn({ err: e }, 'contract security file delete failed') })
 }
 
 // ── 계약 개월 수로 다시 만들기 (리뷰 R-34, 한 번 돌림) ─────────────────
@@ -933,7 +1165,7 @@ export async function rebuildStaleMonths(ctx: Ctx, id: string): Promise<boolean>
     await writeSystemChangeLog(tx, {
       entity: 'contract', entityId: id, type: 'CONTRACT_UPDATE', label: c.name, action: 'UPDATE',
       before: { accrualMonths: new Set(rows.map((r) => r.period)).size },
-      after: { accrualMonths: c.months, reason: 'R-34 계약 개월 수로 월간 비용을 다시 만듦' },
+      after: { accrualMonths: c.months, reason: '계약 개월 수로 월간 비용을 다시 만듦' },
     })
     return true
   })
@@ -1030,7 +1262,7 @@ export async function createPayment(ctx: Ctx, input: PaymentInput): Promise<{ id
       // 조사는 고정된 말 "묶을 달"(화면 칸 이름)에 붙인다 — 날짜 끝자리에 따라 은/는이 갈리지 않게(리뷰 R-82 나)
       if (!hit) throw new Invalid(`묶을 달(${showDate(input.period)})은 이 계약의 기간이 아닙니다.`)
       if (hit.paymentId !== null) {
-        throw new Conflict(`${showDate(input.period)} 에는 이미 결제가 매여 있습니다. 그 결제를 고치십시오.`)
+        throw new Conflict(`${showDate(input.period)} 에는 이미 결제가 매여 있습니다. 그 결제를 수정하십시오.`)
       }
       await tx.costAccrual.update({
         where: { id: hit.id },
@@ -1169,6 +1401,7 @@ export async function listAccruals(
       period: r.period, amountKrw: r.amountKrw.toString(),
       paymentId: r.paymentId, note: r.note,
       offRule: offRuleOf(r, r.contract),
+      ...(r.autoAt ? { autoAt: r.autoAt.toISOString() } : {}),
       ...(covered ? { covered: true } : {}),
       ...(part ? { countedKrw: uncoveredPart(BigInt(r.amountKrw.toFixed(0)), ts, r.period).toString() } : {}),
     }
@@ -1227,12 +1460,16 @@ export async function adjustAccrual(
       select: { name: true },
     })
 
+    // 자동 수집이 넣은 달을 사람이 고치면 "자동" 표시를 떼고 다음 수집이 덮지 않게 한다(03-flows 38 "직접 수정", 13-342 ②)
     const after = await tx.costAccrual.update({
       where: { id: input.id },
-      data: { amountKrw: new Prisma.Decimal(input.amountKrw), note },
+      data: {
+        amountKrw: new Prisma.Decimal(input.amountKrw), note,
+        ...(before.autoAt ? { autoAt: null, autoOff: true } : {}),
+      },
     })
     await writeChangeLog(tx, ctx, {
-      entity: 'cost_accrual', entityId: input.id, type: 'ACCRUAL_ADJUST',
+      entity: 'cost_accrual', entityId: input.id, type: before.autoAt ? 'ACCRUAL_AUTO_OVERRIDE' : 'ACCRUAL_ADJUST',
       label: `${c.name} ${before.period}`, action: 'UPDATE', before, after,
     })
   })
@@ -1490,7 +1727,7 @@ export async function getTargetCosts(
   ctx: Ctx,
   targetIds: string[],
   period = monthOf(kstToday()),
-  /** 오늘(한국 날짜) — 그 달이 지난 달인지(달별 줄) 이번 달인지(지금 값) 가른다. 시험이 날을 고정한다 */
+  /** 오늘(한국 날짜) — 그 달이 지난 달인지(달별 줄) 이번 달인지(지금 값) 가른다. 테스트가 날을 고정한다 */
   today = kstToday(),
 ): Promise<Map<string, TargetCostDto>> {
   requireAmount(ctx)
@@ -1917,18 +2154,19 @@ function line(label: string, amount: bigint, total: bigint, o: { note?: string |
 }
 
 /** 금액 순으로 앞 여섯에 범주색, 나머지는 회색 "그 외" 한 줄. */
-function ranked<T extends { label: string; amount: bigint; note: string | null; warn?: boolean; softwareId?: string; seat?: CostLineDto['seat'] }>(
+function ranked<T extends { label: string; amount: bigint; note: string | null; warn?: boolean; softwareId?: string; seat?: CostLineDto['seat']; after?: CostLineDto[] }>(
   rows: T[],
   total: bigint,
   rest: (n: number, amount: bigint, items: T[]) => CostLineDto,
 ): CostLineDto[] {
   const sorted = byAmountDesc(rows)
   const { top } = topAndRest(sorted, TONES)
-  const out = top.map((r, i) => ({
+  // `after` — 그 줄 바로 아래 들여 쓴 줄(팀별 하드웨어의 공용 몫, R-273). "그 외" 로 접히면 접힌 줄 금액에만 든다
+  const out = top.flatMap((r, i) => [{
     ...line(r.label, r.amount, total, { note: r.note, warn: r.warn, tone: i + 1 }),
     ...(r.softwareId ? { softwareId: r.softwareId } : {}),
     ...(r.seat ? { seat: r.seat } : {}),
-  }))
+  }, ...(r.after ?? [])])
   if (sorted.length > TONES) {
     const others = sorted.slice(TONES)
     out.push(rest(others.length, others.reduce((s, r) => s + r.amount, 0n), others))
@@ -2519,7 +2757,9 @@ function yearsText(ys: readonly (number | null)[]): string | null {
  * `cost` 조회 권한과 `cost.dashHardware` 가 있어야 한다 — 없으면 404(주소로 직접 와도 같다). `category` 는 대분류 id(없거나 모르는 값이면 전체).
  * 줄 — 전체면 대분류마다, 대분류를 고르면 그 아래 말단 분류마다. 처분 손실은 올해(한국 날짜) 폐기 · 분실 확정한 자산.
  */
-export async function getHardwareFinance(ctx: Ctx, category: string | null, today = kstToday()): Promise<HardwareFinanceDto> {
+export async function getHardwareFinance(
+  ctx: Ctx, category: string | null, today = kstToday(), excludedPage: number | null = null,
+): Promise<HardwareFinanceDto> {
   requireRead(ctx)
   if (!canSeeField(ctx, fields.dashHardware)) throw new NotFound()
   const showAmount = canSeeField(ctx, fields.amount)
@@ -2595,11 +2835,9 @@ export async function getHardwareFinance(ctx: Ctx, category: string | null, toda
       ? { thisYearCount: ty.count, nextYearCount: ny.count, ...(showAmount ? { thisYearKrw: money(ty.krw), nextYearKrw: money(ny.krw) } : {}) }
       : null,
     loss: { count: loss.count, ...(showAmount ? { krw: money(loss.krw) } : {}) },
-    // 펼침 줄은 숫자를 센 같은 함수의 결과다 — 줄 수 = 숫자(13-199 ②)
+    // 펼침 줄은 숫자를 센 같은 함수의 결과다 — 줄 수 = 숫자(13-199 ②). 펼쳤을 때만 그 쪽 50건을 싣는다(13-363 ② · ③)
     excluded: excludedItems.length,
-    excludedRows: excludedItems
-      .map((b) => ({ id: b.id, name: book.names.get(b.id) ?? '', missing: b.missing }))
-      .sort((a, b) => a.name.localeCompare(b.name, 'ko') || a.id.localeCompare(b.id)),
+    ...excludedPageOf(excludedItems.map((b) => ({ id: b.id, name: book.names.get(b.id) ?? '', missing: b.missing })), excludedPage),
   }
 }
 
@@ -2657,24 +2895,41 @@ export async function getHardwareCard(ctx: Ctx, today = kstToday()): Promise<Har
   // 팀 · 직무 · 사용자별 — 자산의 사용자로
   const facts = new Map(people.people.map((p) => [p.id, p]))
   const hwGroup = (key: 'team' | 'job' | 'user'): CostTabDto => {
-    const groups = new Map<string, { label: string; amount: bigint; count: number }>()
+    const groups = new Map<string, { label: string; amount: bigint; count: number; shared: { amount: bigint; count: number } }>()
     let stock = { amount: 0n, count: 0 }
+    // 공용(03-flows 13 · R-273) — 직무별은 직무가 없어 끝의 회색 줄 하나
+    let sharedJob = { amount: 0n, count: 0 }
     let left = { amount: 0n, count: 0 }
     const orgName = new Map(people.orgs.map((o) => [o.id, o.name]))
     const jobName = new Map(people.jobs.map((j) => [j.id, j.name]))
     for (const a of held.assets) {
       const v = priceOf(a.id)
       const p = a.holderId ? facts.get(a.holderId) : undefined
+      if (a.sharedOrgId) {
+        if (key === 'job') { sharedJob = { amount: sharedJob.amount + v, count: sharedJob.count + 1 }; continue }
+        // 팀별은 사용 조직에 넣고 그 몫을 따로 센다, 사용자별은 조직마다 "공용 · 조직" 한 줄
+        const k = key === 'team' ? a.sharedOrgId : `shared:${a.sharedOrgId}`
+        const org = orgName.get(a.sharedOrgId) ?? ''
+        const g = groups.get(k) ?? { label: key === 'team' ? org : d.sharedOf(org), amount: 0n, count: 0, shared: { amount: 0n, count: 0 } }
+        g.amount += v
+        g.count += 1
+        if (key === 'team') g.shared = { amount: g.shared.amount + v, count: g.shared.count + 1 }
+        groups.set(k, g)
+        continue
+      }
       if (!a.holderId) { stock = { amount: stock.amount + v, count: stock.count + 1 }; continue }
       if (p?.left) { left = { amount: left.amount + v, count: left.count + 1 }; continue }
       const k = key === 'team' ? p?.orgId ?? '' : key === 'job' ? p?.jobRoleId ?? '' : a.holderId
       const label = key === 'team' ? (k ? orgName.get(k) ?? '' : d.noOrg) : key === 'job' ? (k ? jobName.get(k) ?? '' : d.noJob) : p?.name ?? ''
-      const g = groups.get(k) ?? { label, amount: 0n, count: 0 }
+      const g = groups.get(k) ?? { label, amount: 0n, count: 0, shared: { amount: 0n, count: 0 } }
       g.amount += v
       g.count += 1
       groups.set(k, g)
     }
-    const rows = [...groups.values()].map((g) => ({ label: g.label, amount: g.amount, note: d.assetCount(g.count), count: g.count }))
+    const rows = [...groups.values()].map((g) => ({
+      label: g.label, amount: g.amount, note: d.assetCount(g.count), count: g.count,
+      ...(g.shared.count > 0 ? { after: [{ ...line(d.shared, g.shared.amount, total, { note: d.assetCount(g.shared.count) }), sub: true as const }] } : {}),
+    }))
     const lines = ranked(rows, total, (n, amt, items) => line(
       key === 'team' ? d.restTeam : key === 'job' ? d.restJob : d.restItems(n), amt, total,
       { note: d.assetCount(items.reduce((s, r) => s + r.count, 0)) },
@@ -2684,6 +2939,7 @@ export async function getHardwareCard(ctx: Ctx, today = kstToday()): Promise<Har
       center: { label: d.center[key], count: groups.size, unit: key === 'user' ? d.unit.person : d.unit.group },
       lines: [
         ...lines,
+        ...(sharedJob.count ? [line(d.shared, sharedJob.amount, total, { note: d.assetCount(sharedJob.count) })] : []),
         ...(stock.count ? [line(d.stock, stock.amount, total, { note: d.assetCount(stock.count) })] : []),
         ...(left.count ? [line(d.left, left.amount, total, { note: d.assetCount(left.count) })] : []),
       ],
@@ -2809,7 +3065,7 @@ export async function updateAssetPurchase(ctx: Ctx, input: PurchaseWrite): Promi
   const day = input.purchasedAt?.trim() || null
   if (day !== null && !isRealDay(day)) throw new Invalid('취득일은 YYYY-MM-DD 로 적으십시오.')
   if ((await oneTimeFor(a.id)).length > 0) {
-    throw new Conflict('구매 계약이 연동된 자산입니다. 구매가는 계약에서 고치십시오.')
+    throw new Conflict('구매 계약이 연동된 자산입니다. 구매가는 계약에서 수정하십시오.')
   }
   await changePurchase(unitOfWork, {
     assetId: a.id, version: input.version, actorId: ctx.userId,
@@ -3360,7 +3616,7 @@ export async function updateSoftwareRaise(
 ): Promise<void> {
   const done = await prisma.$transaction(async (tx) => {
     const sw = await findSoftwareRaiseRow(tx, input.softwareId)
-    // `canSeeSoftwareAmount` 와 같은 판정 — 구조 시험(authz)이 policy 의 정책을 직접 부르는지 보므로 풀어 적는다
+    // `canSeeSoftwareAmount` 와 같은 판정 — 구조 테스트(authz)이 policy 의 정책을 직접 부르는지 보므로 풀어 적는다
     if (!sw || !canSeeField(ctx, fields.amount, { managerId: sw.managerId })) throw new NotFound()
     const access = raiseWriteOf(ctx, sw.managerId)
     if (!access) throw new Forbidden()
@@ -3374,7 +3630,7 @@ export async function updateSoftwareRaise(
     return { sw, byManager }
   })
   if (done.byManager) {
-    await reportManagerAction(ctx, { id: done.sw.id, label: done.sw.name, href: `/software/${done.sw.id}` }, '내년 예상 인상률을 바꿨습니다', PATH_RAISE)
+    await reportManagerAction(ctx, { id: done.sw.id, label: done.sw.name, href: `/software/${done.sw.id}` }, '내년 예상 인상률을 변경했습니다', PATH_RAISE)
   }
 }
 
@@ -3383,7 +3639,7 @@ export async function updateSoftwareRaise(
 /**
  * 소비자물가 수집 작업 `cpi-collect`(매월 20일 11:00). 지난 24개월 지수를 받아(`ecos.ts`) 달마다 전년 동월 대비 상승률을 `cpi_rate` 에 넣는다 —
  * **이미 있는 달은 둔다**(한 번 쓴 숫자를 바꾸지 않는다). 그래서 빠진 달을 다음 달 작업이 채운다. 인증키(`ECOS_API_KEY`)가 없으면 아무것도 하지
- * 않는다. 받지 못하면 던진다 — 작업 기록이 남고 마지막 줄이 그대로 쓰인다. `fetchJson` 은 시험이 응답을 흉내 낼 때 바꾼다(실제 호출 없음).
+ * 않는다. 받지 못하면 던진다 — 작업 기록이 남고 마지막 줄이 그대로 쓰인다. `fetchJson` 은 테스트가 응답을 흉내 낼 때 바꾼다(실제 호출 없음).
  * `cpi_rate` 는 그 표 자체가 수집 기록이라 `change_log` 를 남기지 않는다(03-service "이력을 따로 남기지 않는 자리").
  */
 export async function runCpiCollect(now = new Date(), fetchJson?: EcosFetch): Promise<{ saved: number; skipped: 'no-key' | 'no-data' | null }> {
@@ -3402,4 +3658,140 @@ export async function runCpiCollect(now = new Date(), fetchJson?: EcosFetch): Pr
   })).count)
   log.info({ job: 'cpi-collect', saved, got: rates.length }, '소비자물가 수집')
   return { saved, skipped: null }
+}
+
+// ── 클라우드 사용료 자동 반영(03-flows 38 · 03-decisions 13-342 · 리뷰 R-288) ─────────────────
+
+export type CloudBillRunResult = {
+  collect: Awaited<ReturnType<typeof collectCloudBills>>
+  contracts: number
+  months: number
+  currencyMismatch: string[]
+}
+
+/**
+ * 하루 한 번(예약 `cloud-bill`). core 가 받은 계정별 달 금액(`cloud_bill`)을 "연동 계정" 이 걸린 월 단위 계약의 달별 금액에 넣는다.
+ * 확정된 달만, 결제가 붙지 않고 사람이 고치지 않은 달만(`planBillApply`). 계약 하나가 트랜잭션 하나 — 금액과 이력 한 줄을 함께(절대 규칙 6).
+ * 수집이 실패해도 이전에 받은 확정 금액으로 반영은 그대로 돈다(이전 금액 유지).
+ */
+export async function runCloudBill(now = new Date(), collect = collectCloudBills): Promise<CloudBillRunResult> {
+  const result = await collect(undefined, undefined, now)
+  const linked = await prisma.contract.findMany({
+    where: { cloudAccountId: { not: null }, archivedAt: null },
+    select: { id: true, name: true, cloudAccountId: true, currency: true, fxRate: true },
+  })
+  let contracts = 0
+  let months = 0
+  const currencyMismatch: string[] = []
+  for (const c of linked) {
+    const bills = await cloudBillsOf(c.cloudAccountId!)
+    if (bills.length === 0) continue
+    const n = await prisma.$transaction(async (tx) => {
+      const accruals = await tx.costAccrual.findMany({
+        where: { contractId: c.id, period: { in: bills.map((b) => b.period) } },
+        select: { id: true, period: true, amountKrw: true, paymentId: true, autoOff: true, autoAt: true },
+      })
+      const plan = planBillApply(
+        bills,
+        accruals.map((a) => ({ id: a.id, period: a.period, amountKrw: a.amountKrw.toString(), paid: a.paymentId !== null, autoOff: a.autoOff })),
+        { currency: c.currency, fxRate: money(c.fxRate) },
+      )
+      if (plan.currencyMismatch) currencyMismatch.push(c.id)
+      const autoOf = new Map(accruals.map((a) => [a.id, a.autoAt]))
+      // 금액도 같고 이미 자동 표시가 있는 달은 건드리지 않는다 — 매일 같은 이력이 쌓이지 않게
+      const todo = plan.apply.filter((x) => !(x.same && autoOf.get(x.accrualId)))
+      if (todo.length === 0) return 0
+      for (const x of todo) {
+        await tx.costAccrual.update({ where: { id: x.accrualId }, data: { amountKrw: new Prisma.Decimal(x.after), autoAt: now } })
+      }
+      const changed = todo.filter((x) => !x.same)
+      if (changed.length > 0) {
+        // 계약마다 하루 한 줄 — 바뀐 달만 전후 값을 적는다(이력이 달마다 쌓이지 않게)
+        await writeCollectChangeLog(tx, {
+          entity: 'contract', entityId: c.id, type: 'ACCRUAL_AUTO',
+          label: `${c.name} · AWS …${accountTail(c.cloudAccountId!)}`, action: 'UPDATE',
+          before: Object.fromEntries(changed.map((x) => [x.period, x.before])),
+          after: Object.fromEntries(changed.map((x) => [x.period, x.after])),
+        })
+      }
+      return todo.length
+    })
+    if (n > 0) { contracts++; months += n }
+  }
+  if (currencyMismatch.length > 0) {
+    log.warn({ job: 'cloud-bill', contracts: currencyMismatch.length }, '계약 통화와 청구 통화가 달라 반영하지 않은 계약이 있다')
+  }
+  return { collect: result, contracts, months, currencyMismatch }
+}
+
+/** 계약 상세의 자동 반영 상태 — 연동 계정이 없거나 연동하지 않은 설치처면 null */
+export async function getContractCloud(ctx: Ctx, contractId: string, now = new Date()): Promise<ContractCloudDto | null> {
+  requireRead(ctx)
+  const p = cloudProvider()
+  if (!p) return null
+  const c = await prisma.contract.findUnique({ where: { id: contractId }, select: { cloudAccountId: true, cycle: true } })
+  if (!c?.cloudAccountId || c.cycle !== 'MONTHLY') return null
+  const [state, est] = await Promise.all([
+    cloudBillState(now),
+    cloudEstimateOf(c.cloudAccountId),
+  ])
+  return {
+    accountTail: accountTail(c.cloudAccountId),
+    lastOkAt: state?.lastOkAt ?? null,
+    failed: billFailedFor(state, c.cloudAccountId),
+    failedPeriod: billFailedFor(state, c.cloudAccountId) ? state!.lastPeriod : null,
+    estimate: est,
+  }
+}
+
+/**
+ * "연동 계정" 선택 칸의 값 — 연동하지 않은 설치처면 null(칸을 그리지 않음).
+ * 미리 선택(screens 계약 "클라우드 사용료 연동 계정"): 거래처가 AWS 인 월간 계약이 하나이고 연결 안 된 계정도 하나면 그 계약에 그 계정
+ */
+export async function listCloudAccountOptions(ctx: Ctx): Promise<CloudAccountOptionsDto | null> {
+  requireRead(ctx)
+  if (!cloudProvider()) return null
+  const [accounts, linked, awsMonthly] = await Promise.all([
+    cloudAccounts(),
+    prisma.contract.findMany({ where: { cloudAccountId: { not: null } }, select: { id: true, name: true, cloudAccountId: true } }),
+    prisma.contract.findMany({
+      where: { cycle: 'MONTHLY', archivedAt: null, vendor: { contains: 'AWS', mode: 'insensitive' } },
+      select: { id: true, cloudAccountId: true }, take: 2,
+    }),
+  ])
+  const by = new Map(linked.map((l) => [l.cloudAccountId!, l]))
+  const options = accounts.map((a) => ({ accountId: a.accountId, alias: a.alias, takenBy: by.get(a.accountId)?.name ?? null, takenId: by.get(a.accountId)?.id ?? null }))
+  const free = options.filter((o) => !o.takenId)
+  const only = awsMonthly.length === 1 && !awsMonthly[0]!.cloudAccountId && free.length === 1
+  return { options, suggest: only ? { contractId: awsMonthly[0]!.id, accountId: free[0]!.accountId } : null }
+}
+
+/** 연결할 계약이 없는 계정 수 — 비용 · 계약 필터 줄 오른쪽 · 외부 연동 줄 아래 "연결할 계약 없음 · 계정 n개"(0 이면 그리지 않음) */
+export async function countUnlinkedCloudAccounts(): Promise<number> {
+  if (!cloudProvider()) return 0
+  const [accounts, linked] = await Promise.all([
+    cloudAccounts(),
+    prisma.contract.findMany({ where: { cloudAccountId: { not: null } }, select: { cloudAccountId: true } }),
+  ])
+  const used = new Set(linked.map((l) => l.cloudAccountId))
+  return accounts.filter((a) => !used.has(a.accountId)).length
+}
+
+/**
+ * 대시보드 월간 비용 카드의 "클라우드 사용료 $903.22 · €120.00 [추정]" 한 줄(03-flows 38 · 디자인 회신 2026-12-23).
+ * 연동 계정이 걸린 보관 안 된 월간 계약의 이번 달 추정액을 통화마다 더한다 — 원화로 바꾸지 않는다. 없으면 빈 배열(줄 숨김)
+ */
+export async function getCloudEstimateLine(ctx: Ctx, now = new Date()): Promise<{ amount: string; currency: string }[]> {
+  requireRead(ctx)
+  if (!cloudProvider()) return []
+  const linked = await prisma.contract.findMany({
+    where: { cloudAccountId: { not: null }, cycle: 'MONTHLY', archivedAt: null }, select: { cloudAccountId: true },
+  })
+  const period = kstPeriod(now)
+  const by = new Map<string, number>()
+  for (const e of await cloudEstimatesOf(linked.map((l) => l.cloudAccountId!))) {
+    if (e.period !== period) continue
+    by.set(e.currency, Math.round(((by.get(e.currency) ?? 0) + Number(e.amount)) * 100) / 100)
+  }
+  return [...by].sort(([a], [b]) => a.localeCompare(b)).map(([currency, v]) => ({ currency, amount: v.toFixed(2) }))
 }

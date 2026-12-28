@@ -9,7 +9,7 @@ const t = ko.access
 
 /**
  * 접속 위치 줄 표(screens "접속 위치") — 임직원 · 자산 상세 구획과 기록 탭이 같은 표를 쓴다. `who` 는 셋째 칸: 임직원 쪽은 자산, 자산 쪽은 사용자,
- * 기록 탭은 사람 · 자산 · 근무지를 모두. 미확인은 주황 꼬리표 "미확인" + 줄 끝 "확인"(켜져 있을 때만), 확인한 줄은 결과(이상 있음만 주황).
+ * 기록 탭은 출처 · 사람 · 자산 · 근무지를 모두(출처는 분류라 글자만 — 리뷰 R-235 디자인 합의). 미확인은 주황 꼬리표 "미확인" + 줄 끝 "확인"(켜져 있을 때만), 확인한 줄은 결과(이상 있음만 주황).
  * 출발지 IP 는 싣지 않는다 — DB 에만 있다.
  */
 export function AccessRows({ rows, who, locale, on, today, me }: {
@@ -26,6 +26,7 @@ export function AccessRows({ rows, who, locale, on, today, me }: {
         <thead>
           <tr>
             <th scope="col">{t.colAt}</th>
+            {who === 'all' && <th scope="col">{t.colSource}</th>}
             {who === 'all' && <th scope="col">{t.colPerson}</th>}
             <th scope="col">{t.colRegion}</th>
             {who !== 'person' && <th scope="col">{t.colAsset}</th>}
@@ -38,6 +39,7 @@ export function AccessRows({ rows, who, locale, on, today, me }: {
           {rows.map((r) => (
             <tr key={r.id}>
               <td className="num nowrap">{showDate(r.at, { time: true })}</td>
+              {who === 'all' && <td className="nowrap">{t.source[r.source]}</td>}
               {who === 'all' && <td><Link href={personHref(locale, r.person.id)}>{r.person.name}</Link></td>}
               <td>{r.region ?? <span className="access-table__unknown">{t.status.UNKNOWN}</span>}</td>
               {who !== 'person' && (

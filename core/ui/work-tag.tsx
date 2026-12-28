@@ -1,4 +1,5 @@
 import { CHANGE_WORK_LEGEND, changeWorkGroup } from '@/core/domain/change-words'
+import { frameText } from '@/core/locales/ko'
 
 /**
  * **작업명 꼬리표**(design-system "작업명 꼬리표", 03-decisions 13-70 · 13-100 · 13-101, 리뷰 R-44) — 변경 이력 · 자산 상세 이력의 작업 칸.
@@ -13,7 +14,7 @@ export function WorkTag({ work, className }: { work: string; className?: string 
 /** 작업 색 범례 — 묶음 다섯을 같은 꼬리표로(변경 이력 머리 줄, 그림 U6) */
 export function WorkLegend() {
   return (
-    <ul className="work-legend" aria-label="작업 색 범례">
+    <ul className="work-legend" aria-label={frameText.workLegend}>
       {CHANGE_WORK_LEGEND.map((g) => (
         <li key={g.group}><span className={`tag tag--work tag--work-${g.group}`}>{g.label}</span></li>
       ))}

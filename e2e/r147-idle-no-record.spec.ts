@@ -7,7 +7,7 @@ import { uniqueTag } from './helpers'
  * 미사용 시트 월간 비용 막대의 기록 전 달 · 칸마다 색 견본(01-structure R-147, 03-decisions 13-233 ① ②). 칸 수는 고른 기간 그대로이고,
  * 기록 시작 전 달은 막대 · 금액 없이 "기록 없음" 만(머리 "기록 시작 후 n개월분" 과 같은 기준), 그 달 글은 "YYYY/MM 기록 없음" 으로 읽힌다.
  * 세 쌓인 막대(재무 개요 추이 · 미사용 시트 · 팀별 1인당 팀 막대)에 칸마다 색 견본이 없고 범례는 머리 한 곳이다. 이름 · 메일은 지어낸 값이다.
- * 캡처는 `SHOT_DIR` 이 있을 때만 — 지금 DB 의 기록으로 한 장, 시험이 만든 플랜에 지난 11달 기록을 넣은 뒤(기록 12개월) 한 장.
+ * 캡처는 `SHOT_DIR` 이 있을 때만 — 지금 DB 의 기록으로 한 장, 테스트가 만든 플랜에 지난 11달 기록을 넣은 뒤(기록 12개월) 한 장.
  */
 
 async function post<T>(page: Page, url: string, data: unknown): Promise<T | null> {
@@ -35,7 +35,7 @@ async function checkColumns(page: Page, months: number) {
     await expect(c).not.toContainText('₩')
   }
   // 기록이 있는 칸은 0 이어도 막대 위 합계(₩0)를 적는다. 칸마다 이름 · 금액은 없다(13-247 ③, R-182)
-  for (const c of await page.locator('.fin-stack__col:not(.fin-stack__col--none)').all()) await expect(c.locator('.fin-stack__total')).toHaveText(/^₩[\d,]+$/)
+  for (const c of await page.locator('.fin-stack__col:not(.fin-stack__col--none)').all()) await expect(c.locator('.fin-stack__total')).toHaveText(/^₩(0|[\d,]+\.\d만)$/)
   return n
 }
 
@@ -83,7 +83,7 @@ test('미사용 시트 막대 — 기록 전 달은 기록 없음, 칸마다 색
   await expect(bars.locator('.fin-page__pay').first()).toContainText(/월 결제 ₩[\d,]+\s*연 결제 월분 ₩[\d,]+/)
   if (process.env.SHOT_DIR) await bars.screenshot({ path: `${process.env.SHOT_DIR}/r147-team-bars.png` })
 
-  // 기록 12개월 — 시험이 만든 플랜 하나에만 지난 11달 기록(빈 3석)을 넣는다. 서버와 같은 `.env` 의 DATABASE_URL
+  // 기록 12개월 — 테스트가 만든 플랜 하나에만 지난 11달 기록(빈 3석)을 넣는다. 서버와 같은 `.env` 의 DATABASE_URL
   const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }) })
   try {
     const now = new Date(Date.now() + 9 * 3600_000)

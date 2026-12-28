@@ -1,6 +1,8 @@
 import type { PersonSubParts } from '@/core/app/person/same-name'
 
 export type PersonStatus = 'ACTIVE' | 'ON_LEAVE' | 'LEFT'
+/** 고용 형태(02-data-model person.employment, 03-flows 39 · 리뷰 R-254) */
+export type PersonEmployment = 'EMPLOYEE' | 'EXTERNAL'
 export type Grade = 1 | 2 | 3
 export type Cia = { c: Grade; i: Grade; a: Grade }
 
@@ -33,6 +35,12 @@ export type PersonDto = {
   jobGrade?: Grade | null
   status: PersonStatus
   retainUntil: string | null
+  /** 고용 형태 · 소속 업체 · 종료 예정일(03-flows 39 · 리뷰 R-254). 공개 범위를 두지 않는다 — 직책과 같이 늘 온다. 업체 · 종료일은 외부 인력만 */
+  employment: PersonEmployment
+  vendor: string | null
+  endsOn: string | null
+  /** 외부 인력이고 퇴사 전이며 종료 예정일이 지났나 — 목록의 "외부" 태그를 주황으로. 판단은 service 한 곳 */
+  endsPast: boolean
   /**
    * 보유 중인 자산 수. 퇴사 처리를 막는 근거가 된다. 자산 사용자에서 나온 값이라 `asset.holder` 를 따른다 — 숨김이면
    * 칸이 없고, 본인 줄은 늘 온다(05-questions U4-3 · U4-7).
@@ -40,6 +48,10 @@ export type PersonDto = {
   assetCount?: number
   /** 파기했나 — 이름 · 이메일이 가려진 줄이다(03-flows 18). */
   disposed: boolean
+  /** "확인 필요" 이유(03-flows 14-3 · 리뷰 R-300) — 기능 "임직원 자동 반영" 이 켜졌을 때만. 없으면 칸이 없다 */
+  syncCheck?: PeopleSyncReason
+  /** 자동으로 등록한 날(한국 날짜) — 이름 title "회사 계정 연결 · 처음 등록 yyyy/mm/dd". 기능이 켜졌을 때만 */
+  syncCreatedDay?: string
   /** 지금 파기할 수 있나 — 퇴사 · 보유기간이 지남 · 아직 파기하지 않음. 판단은 service 한 곳에서 한다. */
   disposable: boolean
 }
@@ -119,6 +131,16 @@ export type PersonDetailDto = {
   title: string | null
   email?: string
   job?: { id: string; name: string; grade: Grade } | null
+  /** 자동으로 등록한 날 — 머리 "자동" 태그(03-flows 14-3 · 리뷰 R-300). 기능이 켜졌을 때만 */
+  syncCreatedDay?: string
+  /** 지금 보이는 확인 필요 이유 — ⋯ 메뉴 [대상 아님](13-357 ⑦). 기능이 켜졌고 줄이 있을 때만 */
+  syncCheck?: PeopleSyncReason
+  /** 고용 형태(03-flows 39 · 리뷰 R-254) — 머리 "고용 형태" 칸과 "정보 수정" 의 기본값 */
+  employment: PersonEmployment
+  vendor: string | null
+  /** 종료 예정일과 오늘부터 남은 날(음수면 지남). 외부 인력이고 날짜가 있을 때만 값이 있다 */
+  endsOn: string | null
+  endsDays: number | null
   disposed: boolean
   /** 지금 파기할 수 있나 — 임직원 목록과 같은 판단(`isDisposable`). ⋯ 의 "파기" 를 보일지 정한다 */
   disposable: boolean
@@ -127,6 +149,16 @@ export type PersonDetailDto = {
    * 그리지 않는다. null 이면 "근무지 없음"
    */
   workLocation?: { id: string; name: string } | null
+  /**
+   * 보안 서약 · 교육(03-flows 34, 13-284 · 리뷰 R-238) — `directory` 수정일 때만 칸이 있다. 서약은 서약일이 가장 늦은 줄(없으면 null),
+   * 교육은 이수일이 가장 늦은 날(없으면 null)과 올해 이수 여부
+   */
+  security?: {
+    pledge: { id: string; day: string; hasFile: boolean; origin: RecordOriginDto } | null
+    trainedOn: string | null
+    trainedOrigin: RecordOriginDto | null
+    trainedThisYear: boolean
+  }
 }
 
 /**
@@ -143,3 +175,72 @@ export type PeopleImportPreviewDto = {
 export type PeopleImportApplyDto =
   | { applied: true; counts: PeopleImportPreviewDto['counts'] }
   | { applied: false; preview: PeopleImportPreviewDto }
+
+/** 교육 이수 가져오기 미리보기(03-flows 34, 리뷰 R-238) — 저장하지 않는다. 오류 줄은 행 번호와 이유만(이메일은 싣지 않는다) */
+export type TrainingImportPreviewDto = {
+  counts: { done: number; unknown: number; error: number }
+  errors: { rowNo: number; reasons: string[] }[]
+  fingerprint: string
+}
+
+/** 적용 결과 — 판정이 달라졌으면 새 미리보기. `checked` 는 정기 점검 "교육 이수 확인" 올해 줄을 이번에 완료했는지 */
+export type TrainingImportApplyDto =
+  | { applied: true; counts: TrainingImportPreviewDto['counts']; checked: boolean }
+  | { applied: false; preview: TrainingImportPreviewDto }
+
+/** 서약 · 이수 줄의 출처(03-flows 34 "출처 표시", 13-290 ③) — 화면은 날짜의 title 에만 쓴다 */
+export type RecordOriginDto = {
+  source: 'MANUAL' | 'IMPORT' | 'SYNC'
+  provider: 'XAPI' | 'DOCUSIGN' | null
+  /** 기록한 시각(ISO) */
+  at: string
+  /** 첨부 파일 이름(직접 기록에서 첨부했을 때만) */
+  filename: string | null
+}
+
+/** 일반 설정 › 외부 연동 "보안 교육 이수" · "보안 서약" 줄(03-flows 34 "외부 연동 줄", 13-290 ① · ④ · ⑤) */
+export type TrainingSyncLineDto =
+  | { kind: 'TRAINING' | 'PLEDGE'; state: 'NONE' }
+  | { kind: 'TRAINING' | 'PLEDGE'; state: 'NO_RUN'; provider: 'XAPI' | 'DOCUSIGN' }
+  | {
+    kind: 'TRAINING' | 'PLEDGE'; state: 'OK' | 'FAILING'; provider: 'XAPI' | 'DOCUSIGN'; lastOkAt: string | null
+    /** 실패가 이어진 날수 — FAILING 일 때만 의미가 있다. 2일 넘으면 주황 */
+    days: number; warn: boolean
+    /** 마지막 성공 실행의 원장에 없는 이메일 — 창 표. 이메일은 최고 관리자(이 줄을 보는 사람)에게만 원문(title) */
+    unknown: { email: string; masked: string; firstSeenDay: string; count: number }[]
+  }
+
+/**
+ * 검색형 사람 선택의 후보 한 줄(03-decisions 13-362 · 리뷰 R-280). 이름 · 조직 · 상태만 — 이메일은 후보에 보이지 않는다(⑤).
+ * 상태는 대상 범위에 휴직자 · 퇴사자가 들어 있는 칸의 회색 태그용이다(④).
+ */
+export type PersonPickDto = {
+  id: string; name: string; orgName: string | null; status: PersonStatus
+  /** 서약 기록 없음 — 서약 보기(`directory` 수정) · 배정(`asset` 수정) 권한이 없으면 항상 false(07-permissions, 리뷰 396) */
+  noPledge: boolean
+}
+
+/** 후보 목록 — `all` 이면 대상 전원(20명 이하라 입력 전에도 모두 보인다, ⑤) */
+export type PersonPickListDto = { rows: PersonPickDto[]; all: boolean }
+
+/** 처음 켤 때의 확인 창(screens 관리자 설정 기능 예외, 03-flows 14-3 · 리뷰 R-300). 이메일은 싣지 않는다 — 목록 다운로드에만 */
+export type PeopleSyncPreviewDto =
+  | { state: 'NO_CONN' | 'FAILED' }
+  | { state: 'OK'; create: number; noOrg: number; names: { name: string; orgName: string | null }[]; more: number }
+
+/** "대상 아님 n개" 창 한 줄 — 최고 관리자에게만 원문 이메일(title) */
+/** "대상 아님 n개" 창의 줄 — 지운 사람(이메일 기억) 또는 숨긴 확인 줄(13-357 ⑦). key 는 화면 줄 열쇠 */
+export type PeopleSyncExcludedDto = { key: string; email: string; masked: string; name: string; excludedDay: string } & (
+  | { kind: 'DELETED' }
+  | { kind: 'HIDDEN'; personId: string; reason: PeopleSyncReason }
+)
+
+/** 외부 연동 업무 도구 줄 아래 "임직원 수집" 한 줄(screens 외부 연동) */
+export type PeopleSyncLineDto = { excluded: PeopleSyncExcludedDto[] } & (
+  | { state: 'NO_RUN' }
+  | { state: 'OK'; lastOkAt: string; created: number }
+  | { state: 'FAILING'; days: number; warn: boolean }
+)
+
+/** 임직원 목록 "확인 필요" 이유(03-flows 14-3) — 앞 둘은 저장, "조직 없음" 은 계산 */
+export type PeopleSyncReason = 'SUSPENDED' | 'LEFT_ACTIVE' | 'NO_ORG'

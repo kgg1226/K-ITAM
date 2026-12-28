@@ -1,4 +1,4 @@
-// 관리자 설정 › 알림 · Slack 의 "저장" 한 번 — 받는 계정 · Slack 발송을 여러 종류 함께(`notify` 수정, 03-decisions ⑩ S-13,
+// 관리자 설정 › 알림 · 메신저 의 "저장" 한 번 — 받는 계정 · 메신저 발송을 여러 종류 함께(`notify` 수정, 03-decisions ⑩ S-13,
 // 03-flows 17, 단계 U-12h). 판정 · 따지기 · 한 트랜잭션은 service 가 한다.
 import { z } from 'zod'
 import { requireCtx } from '@/core/auth/require-ctx'

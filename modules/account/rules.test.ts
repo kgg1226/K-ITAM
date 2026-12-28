@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { seatOverAfter } from '@/core/domain/seat'
-import { JOB_DEFAULT_MAX_ITEMS, parseJobDefaultItems } from './rules'
+import { JOB_DEFAULT_MAX_ITEMS, countSoftwareReviews, isSoftwareReviewResult, parseJobDefaultItems, reviewDayError, reviewFilterOf, softwareSeatSkuOf } from './rules'
 import { ko } from './locales/ko'
 import {
   CHIP_ALL, CHIP_NO_PLAN, CHIP_SHARED, SOFTWARE_ACCOUNT_PAGE_SIZE, accountChipCounts, accountPool, assignChoicesOf, filterSoftwareAccounts,
@@ -32,7 +32,6 @@ describe('직무로 고르기 — 직무를 그룹으로 쓴다(03-flows 10 "여
     const c = assignChoicesOf([person('a', 'ACTIVE', 'r1', '개발'), person('b', 'ON_LEAVE', 'r1', '개발')])
     expect(c.jobRoles[0].activePersonIds).toEqual(['a'])
     expect(c.onLeave).toBe(1)
-    expect(c.people.map((p) => p.id)).toEqual(['a', 'b'])
   })
 
   it('직무가 없는 재직자는 직무로 들어오지 않고 수로 센다', () => {
@@ -43,7 +42,6 @@ describe('직무로 고르기 — 직무를 그룹으로 쓴다(03-flows 10 "여
 
   it('퇴사자는 어디에도 없다 — 계정을 줄 수 없다', () => {
     const c = assignChoicesOf([person('a', 'LEFT', 'r1', '개발'), person('b', 'LEFT', null)])
-    expect(c.people).toEqual([])
     expect(c.jobRoles).toEqual([])
     expect(c.activeWithoutJobRole).toBe(0)
     expect(c.onLeave).toBe(0)
@@ -63,11 +61,9 @@ describe('직무로 고르기 — 직무를 그룹으로 쓴다(03-flows 10 "여
     expect(c.jobRoles.map((r) => r.name)).toEqual(['개발', '디자인', '회계'])
   })
 
-  it('이메일은 담지 않는다 — 고르는 데 이름과 보조 글 "조직 · 직책" 이면 된다(절대 규칙 2, 03-decisions 13-99 · 리뷰 R-54)', () => {
-    const c = assignChoicesOf([{ ...person('a', 'ACTIVE', null), email: 'x@example.invalid', orgName: '개발팀', title: '선임' } as P])
-    expect(Object.keys(c.people[0]).sort()).toEqual(['id', 'name', 'orgName', 'title'])
-    expect(c.people[0]).not.toHaveProperty('email')
-    expect([c.people[0]!.orgName, c.people[0]!.title]).toEqual(['개발팀', '선임'])
+  it('사람 목록은 싣지 않는다 — 할당 칸이 검색으로 찾는다(13-367 ⑤, 13-329)', () => {
+    const c = assignChoicesOf([person('a', 'ACTIVE', null), person('b', 'ON_LEAVE', 'r1', '개발')])
+    expect(Object.keys(c).sort()).toEqual(['activeWithoutJobRole', 'jobRoles', 'onLeave'])
   })
 })
 
@@ -163,7 +159,7 @@ describe('쪽을 넘는 선택 · 직무로 고르기 — 가벼운 목록(03-de
 
   it('고른 것 가운데 지금 목록에 있는 것만 — 다른 쪽의 것은 따로 세고, 목록에서 빠진 계정은 떨어진다', () => {
     const pool = accountPool(rows)
-    // 지금 쪽에 a1 · a2 가 보인다. a3 · a4 는 다른 쪽, a9 는 그사이 해제돼 목록에 없다
+    // 지금 쪽에 a1 · a2 가 보인다. a3 · a4 는 다른 페이지, a9 는 그사이 해제돼 목록에 없다
     expect(livePicks(['a3', 'a1', 'a9', 'a4'], pool, ['a1', 'a2'])).toEqual({ ids: ['a3', 'a1', 'a4'], elsewhere: 2 })
     expect(livePicks(['a1'], pool, ['a1', 'a2'])).toEqual({ ids: ['a1'], elsewhere: 0 })
     expect(livePicks([], pool, ['a1'])).toEqual({ ids: [], elsewhere: 0 })
@@ -245,7 +241,7 @@ describe('소프트웨어 삭제가 막히는 까닭 — 걸린 것만 한 문�
   })
 
   it('삭제 칸 설명은 넷을 모두 적는다', () => {
-    expect(ko.deleteSoftwareHelp).toBe('플랜 · 계정 · 계약 대상 · 지난 달 비용 기록이 없는 소프트웨어만 지울 수 있습니다. 되돌릴 수 없습니다.')
+    expect(ko.deleteSoftwareHelp).toBe('플랜 · 계정 · 계약 대상 · 지난 달 비용 기록이 없는 소프트웨어만 지울 수 있습니다. 복원할 수 없습니다.')
   })
 })
 
@@ -311,5 +307,39 @@ describe('퇴사 정리 상자의 해제할 계정 · 맡은 공용 계정(03-de
 
   it('맡은 공용 계정 — 해제 전 공용 계정만(비활성 포함)', () => {
     expect(leaveSharedOf(rows).map((r) => r.id)).toEqual(['shared', 'shared-off'])
+  })
+})
+
+describe('도입 보안 검토(03-flows 35 · 리뷰 R-239)', () => {
+  it('검토일 — 형식 · 미래 날짜', () => {
+    expect(reviewDayError('2026-12-20', '2026-12-20')).toBeNull()
+    expect(reviewDayError('2026-12-21', '2026-12-20')).toBe('future')
+    expect(reviewDayError('2026-02-30', '2026-12-20')).toBe('shape')
+    expect(reviewDayError('2026/12/01', '2026-12-20')).toBe('shape')
+  })
+  it('필터 값 · 결론 · 건수', () => {
+    expect(reviewFilterOf('none')).toBe('none')
+    expect(reviewFilterOf('APPROVED')).toBeUndefined()
+    expect(isSoftwareReviewResult('ON_HOLD')).toBe(true)
+    expect(isSoftwareReviewResult('OK')).toBe(false)
+    expect(countSoftwareReviews([null, 'CONDITIONAL', 'APPROVED', null, 'ON_HOLD'])).toEqual({ software: 5, noReview: 2, conditional: 1 })
+  })
+})
+
+describe('소프트웨어 등록 · 수정 창의 연동 라이선스 칸 — 기본 플랜만 있을 때만(03-decisions 13-351, 리뷰 R-295)', () => {
+  const choices = { current: null, options: [] }
+  const def = { id: 'p0', isDefault: true }
+  it('기능이 꺼졌거나 연결 정보가 없으면(칸 값 null) 그리지 않는다', () => {
+    expect(softwareSeatSkuOf(null, [def])).toBeNull()
+    expect(softwareSeatSkuOf(null, null)).toBeNull()
+  })
+  it('기본 플랜 하나뿐이면 그 플랜에, 등록이면 플랜 없이 그린다', () => {
+    expect(softwareSeatSkuOf(choices, [def])).toEqual({ choices, planId: 'p0' })
+    expect(softwareSeatSkuOf(choices, null)).toEqual({ choices, planId: null })
+  })
+  it('플랜이 둘 이상이거나 기본 플랜이 없으면 그리지 않는다 — 플랜 수정 칸에서 본다', () => {
+    expect(softwareSeatSkuOf(choices, [def, { id: 'p1', isDefault: false }])).toBeNull()
+    expect(softwareSeatSkuOf(choices, [{ id: 'p1', isDefault: false }])).toBeNull()
+    expect(softwareSeatSkuOf(choices, [])).toBeNull()
   })
 })

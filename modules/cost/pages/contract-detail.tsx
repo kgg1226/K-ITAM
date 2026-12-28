@@ -2,38 +2,48 @@ import type { ReactNode } from 'react'
 import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { canDeleteContract, canManageCost } from '@/core/domain/auth/policy'
-import { dayClass, daysLeftText } from '@/core/domain/day'
+import { dayClass, daysLeftText, kstToday } from '@/core/domain/day'
 import { orNotFound, uuidOr404 } from '@/core/http/page-guard'
 import { showDate, showDatesIn } from '@/core/ui/date'
 import { PageHead } from '@/core/ui/page-head'
 import { SummaryBand, SummaryItem } from '@/core/ui/summary-band'
-import { getContract, listAccruals, listContractYears, listPayments } from '../service'
+import { getContract, getContractCloud, listAccruals, listContractYears, listPayments } from '../service'
+import { cloudText } from '@/core/locales/ko'
 import type { ContractRowDto } from '../dto'
 import { ko } from '../locales/ko'
 import { changeText, renewable, renews } from '../rules'
 import { ContractActions, ContractActionsScope, ContractConfirm } from './contract-actions'
 import { PaymentBlock } from './payment-block'
+import { ContractSecurityForm } from './contract-security-form'
 import { AttachmentPanel } from '@/modules/lifecycle/ui'
 import { amount, rate, won } from '@/core/domain/money-view'
 import { assetHref, contractEditHref, contractHref, contractListHref, contractRenewHref, softwareHref } from '@/core/ui/links'
 
 export default async function ContractDetailPage(props: {
   params: Promise<{ locale: string; id: string }>
+  searchParams?: Promise<{ do?: string | string[] }>
 }) {
   const ctx = await requireCtx()
+  const sp = (await props.searchParams) ?? {}
   const { locale } = await props.params
   const id = uuidOr404((await props.params).id)
 
   const contract = await orNotFound(getContract(ctx, id))
-  const [payments, accruals, years] = await orNotFound(Promise.all([
+  const [payments, accruals, years, cloud] = await orNotFound(Promise.all([
     listPayments(ctx, id),
     listAccruals(ctx, { contractId: id }),
     listContractYears(ctx, id),
+    // 클라우드 사용료 자동 반영(03-flows 38 · 13-344 · 리뷰 R-288) — 연동 계정이 걸린 월간 계약만
+    getContractCloud(ctx, id),
   ]))
   const canWrite = canManageCost(ctx)
   const canDelete = canDeleteContract(ctx)
   // 머리의 "갱신" 단추가 보이는가 — 연도별 비용의 빈 칸 문구도 이 단추가 있을 때만 "갱신 단추로 …" 를 잇는다(13-174 ⑥)
   const canRenew = canWrite && renewable(contract)
+  // 보안 조항(03-flows 44) — 기능이 꺼졌거나 일회 구매면 null. ⋯ "보안 조항 기록" 은 `cost` 수정만
+  const security = contract.security
+  const canRecordSecurity = canWrite && security !== null
+  const securing = canRecordSecurity && sp.do === 'security'
 
   const accruedTotal = accruals.reduce((a, r) => a + BigInt(r.amountKrw), 0n)
   const paidTotal = payments.reduce((a, r) => a + BigInt(r.amountKrw), 0n)
@@ -48,7 +58,8 @@ export default async function ContractDetailPage(props: {
         해지 · 보관 · 삭제의 확인 칸은 머리 아래 본문 폭으로 연다(13-174 ③, 리뷰 R-85 나) — 머리의 단추와 칸이 한 상태를 나눈다.
         쓸 수 없는 사람에게는 단추도 칸도 없다
       */}
-      <MaybeScope on={canWrite} locale={locale} contract={contract} canDelete={canDelete}>
+      <MaybeScope on={canWrite} locale={locale} contract={contract} canDelete={canDelete}
+        paidPeriods={accruals.filter((a) => a.paymentId !== null).map((a) => a.period.slice(0, 7))}>
       <PageHead
         title={
           <>
@@ -73,9 +84,19 @@ export default async function ContractDetailPage(props: {
             <ContractActions />
           </div>
         ) : undefined}
+        more={canRecordSecurity ? [{ label: ko.securityRecord, href: `${contractHref(locale, id)}?do=security` }] : undefined}
       />
       {canWrite && <ContractConfirm />}
       </MaybeScope>
+      {/* 머리 아래 회색 태그 "자동 반영 · AWS …9012" — title 마지막 수집 시각, 지난달을 읽지 못했으면 주황(screens 계약 13-344) */}
+      {cloud && (
+        <p className="contract__auto">
+          <span className={cloud.failed ? 'tag tag--late' : 'tag tag--quiet'}
+            title={cloud.lastOkAt ? cloudText.autoLinkedTitle(showDate(cloud.lastOkAt, { time: true })) : cloudText.noSync}>
+            {cloudText.autoLinked(cloud.accountTail)}
+          </span>
+        </p>
+      )}
 
       {/*
         정보 상자 하나(13-63 원칙 ④ · 13-120, 리뷰 R-47) — 사실 · 합계 · 결제 · 월 환산 · 계약서 첨부를 한 상자의 구획으로(예전 상자 다섯).
@@ -141,6 +162,7 @@ export default async function ContractDetailPage(props: {
             ) : '—'}
           </dd>
         </div>
+        {security && <SecurityFact contractId={id} security={security} />}
         <div>
           <dt>{ko.colTarget}</dt>
           <dd>
@@ -199,6 +221,18 @@ export default async function ContractDetailPage(props: {
               >
                 <span className="accruals__period">{showDate(a.period)}</span>
                 <span className="accruals__amount num">{won(a.amountKrw)}</span>
+                {/* 자동 수집이 넣은 달 — 회색 "자동"(title 수집 시각), 사람이 고치면 사라진다(13-342 ②) */}
+                {a.autoAt && (
+                  <span className="tag tag--quiet" title={cloudText.billAutoTitle(showDate(a.autoAt, { time: true }))}>{cloudText.billAuto}</span>
+                )}
+                {cloud?.failedPeriod === a.period && <span className="tag tag--late">{cloudText.billFailed}</span>}
+                {/* 이번 달 추정 — 청구 통화 그대로, 합계 · 내보내기에 넣지 않는다(03-flows 38) */}
+                {cloud?.estimate?.period === a.period && (
+                  <span className="accruals__estimate" title={cloudText.billEstimateTitle}>
+                    <span className="num">{amount(cloud.estimate.amount, cloud.estimate.currency)}</span>{' '}
+                    <span className="tag tag--quiet">{cloudText.billEstimate}</span>
+                  </span>
+                )}
                 {a.offRule !== 'NONE' && (
                   <span className="accruals__why">{ko.offRule[a.offRule]}</span>
                 )}
@@ -253,20 +287,52 @@ export default async function ContractDetailPage(props: {
       {/* 계약서 첨부 — attachment 는 lifecycle 의 표라 그 ui 조각을 쓴다(step-8 "첨부 자리") */}
       <AttachmentPanel target={{ contractId: id }} />
       </section>
+      {securing && <ContractSecurityForm contractId={id} today={kstToday()} closeHref={contractHref(locale, id)} />}
     </section>
+  )
+}
+
+/**
+ * 사실 구획 "보안 조항" 한 칸(03-flows 44 "표시") — "포함 · 2026/03/02 · 협약서"(협약서는 다운로드 링크). 없음만 주황, 해당 없음이면 사유를 title,
+ * 이어받은 값이면 title "앞 계약에서 이어받음". 기록이 없으면 "기록 없음"(무채색)
+ */
+function SecurityFact({ contractId, security }: { contractId: string; security: NonNullable<ContractRowDto['security']> }) {
+  const r = security.record
+  if (!r) {
+    return (
+      <div>
+        <dt>{ko.securityLabel}</dt>
+        <dd className="contract__security">{ko.securityUnrecorded}</dd>
+      </div>
+    )
+  }
+  const title = [r.inherited ? ko.securityInherited : null, r.result === 'NOT_NEEDED' ? r.memo : null].filter(Boolean).join(' · ') || undefined
+  return (
+    <div>
+      <dt>{ko.securityLabel}</dt>
+      <dd className="contract__security nowrap" title={title}>
+        <span className={r.result === 'NONE' ? 'contract__security-val is-warn' : 'contract__security-val'}>{ko.securityResult[r.result]}</span>
+        {' · '}{showDate(r.checkedOn)}
+        {r.filename && (
+          <>{' · '}<a href={`/api/cost/contracts/${contractId}/security/${r.id}`} download title={r.filename}>{ko.securityFile}</a></>
+        )}
+      </dd>
+    </div>
   )
 }
 
 /** 쓸 수 있는 사람에게만 단추 · 확인 칸의 상태를 둔다 — 아니면 감싸지 않는다 */
 function MaybeScope({
-  on, locale, contract, canDelete, children,
+  on, locale, contract, canDelete, paidPeriods, children,
 }: {
   on: boolean
   locale: string
   contract: ContractRowDto
   canDelete: boolean
+  /** 결제가 붙은 달(YYYY-MM) — 해지 창 열두 달 막대의 ✓(리뷰 R-305) */
+  paidPeriods: string[]
   children: ReactNode
 }) {
   if (!on) return <>{children}</>
-  return <ContractActionsScope locale={locale} contract={contract} canDelete={canDelete}>{children}</ContractActionsScope>
+  return <ContractActionsScope locale={locale} contract={contract} canDelete={canDelete} paidPeriods={paidPeriods}>{children}</ContractActionsScope>
 }

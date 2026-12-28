@@ -20,7 +20,7 @@ export const POST = handler(async (req: Request) => {
   const form = await req.formData().catch(() => null)
   if (!form) throw new Invalid(`파일을 읽지 못했습니다. ${TOO_BIG}`)
   const file = form.get('file')
-  if (!(file instanceof File)) throw new Invalid('파일을 골라야 합니다.')
+  if (!(file instanceof File)) throw new Invalid('파일을 선택해야 합니다.')
   if (file.size > ATTACHMENT_MAX_BYTES) throw new Invalid(TOO_BIG)
   const assetId = form.get('assetId')
   const contractId = form.get('contractId')

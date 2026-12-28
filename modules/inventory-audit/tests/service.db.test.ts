@@ -12,7 +12,7 @@ import {
 import { OLD_ADMIN, asCtx, asUser } from '@/tests/ctx'
 
 /** 폐기 확인(R-35) — 자산번호 · 시리얼을 다시 적고 사유를 붙여 폐기한다 */
-async function disposeAsset(ctx: Parameters<typeof runAction>[0], id: string, reason = '시험 폐기') {
+async function disposeAsset(ctx: Parameters<typeof runAction>[0], id: string, reason = '테스트 폐기') {
   const a = await prisma.asset.findUniqueOrThrow({ where: { id }, select: { assetNo: true, serial: true } })
   return runAction(ctx, { id, action: 'DISPOSE', confirmAssetNo: a.assetNo, confirmSerial: a.serial, reason })
 }

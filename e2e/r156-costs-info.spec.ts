@@ -4,11 +4,11 @@ import { overflowsX, uniqueTag, watchErrors } from './helpers'
 
 /**
  * 리뷰 R-156 — 비용 · 계약 월별 탭 인포그래픽형(03-decisions 13-234, 기준 그림 `mockup/pages-info-1212/CostsInfo.png`).
- * - 최고 관리자 — 다른 시험이 쓰지 않는 해에 이 시험이 만든 계약 넷(연 결제 둘 · 월 결제 · 일회성)과 결제 기록으로
+ * - 최고 관리자 — 다른 테스트가 쓰지 않는 해에 이 테스트가 만든 계약 넷(연 결제 둘 · 월 결제 · 일회성)과 결제 기록으로
  *   위 세 카드(관리용 월간 비용의 주기별 막대 · 일회성 몫 비율), 달별 막대(기록 없음 · ₩0 · 글자 값), 계약별 기간 막대를 본다. 밝은 · 어두운 × 1280 · 390px.
  * - 값이 적을 때 — 기록이 없는 기간(2000년)은 세 카드가 ₩0 이고 그래프 없이 안내 줄만.
  * - 권한 그룹 없는 사용자 — 비용 · 계약 메뉴 자체가 `cost` 조회 권한이라 404(월별 · 비교 탭 같음).
- * 출처 IP 는 문서용 예약 대역 198.51.100.200 ~ 249(다른 시험과 겹치지 않음). 이름은 지어낸 값, 메일은 example.com. 캡처는 `SHOT_DIR` 이 있을 때만.
+ * 출처 IP 는 문서용 예약 대역 198.51.100.200 ~ 249(다른 테스트와 겹치지 않음). 이름은 지어낸 값, 메일은 example.com. 캡처는 `SHOT_DIR` 이 있을 때만.
  */
 const BASE = 'http://localhost:3000'
 
@@ -24,7 +24,7 @@ const shot = async (page: Page, name: string) => {
 }
 
 /**
- * 공용 시험 DB 의 다른 계약이 섞이지 않게 **아무 시험도 쓰지 않는 해**(1970 ~ 1999 중 하나, 실행마다 다름)에 계약 넷을 만든다(리뷰 207 ②).
+ * 공용 테스트 DB 의 다른 계약이 섞이지 않게 **아무 테스트도 쓰지 않는 해**(1970 ~ 1999 중 하나, 실행마다 다름)에 계약 넷을 만든다(리뷰 207 ②).
  * 1 · 2월은 값이 없어 "기록 없음", 3 ~ 5월은 월 결제, 6 · 7월은 기록이 있는 0원 달 "₩0", 8월부터 연 결제 둘 · 일회성.
  * 금액은 시안 규모(수십만 ~ 수백만 원), 결제 기록(실제 지출)도 함께 둔다. 연 · 월 결제는 끝나는 날로 해지해 갱신 목록에 남기지 않는다.
  */
@@ -44,7 +44,7 @@ async function seed(page: Page, tag: string, y: number) {
   await pay(annual.id, `${y}-08-05`, '6000000')
   await pay(onetime.id, `${y}-09-05`, '1200000')
   await pay(annual2.id, `${y}-10-05`, '2400000')
-  // 끝난 지 오래된 계약이 공용 시험 DB 의 "갱신이 다가온 계약" 에 영영 남지 않게, 끝나는 날로 해지해 둔다(월간 비용은 그대로)
+  // 끝난 지 오래된 계약이 공용 테스트 DB 의 "갱신이 다가온 계약" 에 영영 남지 않게, 끝나는 날로 해지해 둔다(월간 비용은 그대로)
   for (const [c, end] of [[monthly, `${y}-05-31`], [annual, `${y + 1}-07-31`], [annual2, `${y + 1}-09-30`]] as const) {
     const now = (await (await page.request.get(`/api/cost/contracts/${c.id}`)).json()) as { version: number }
     await post(page, `/api/cost/contracts/${c.id}/state`, { version: now.version, action: 'TERMINATE', on: end })
@@ -87,7 +87,7 @@ test('비용 월별 — 위 세 카드 · 달별 막대(기록 없음 · ₩0) �
 
   await page.setViewportSize({ width: 1280, height: 1000 })
   await page.goto(url)
-  // 이 해에는 이 시험의 계약만 있으므로 합계를 단언한다.
+  // 이 해에는 이 테스트의 계약만 있으므로 합계를 단언한다.
   // 실제 지출 = 35만 × 3 + 600만 + 120만 + 240만 = 1,065만
   await expect(card(page, '실제 지출').locator('.info-card__big')).toHaveText('₩10,650,000')
   // 관리용 = 월 35만 × 3 + 연 50만 × 5(8 ~ 12월) + 연 둘 20만 × 3(10 ~ 12월) + 일회성 10만 × 4(9 ~ 12월) = 455만
@@ -95,9 +95,9 @@ test('비용 월별 — 위 세 카드 · 달별 막대(기록 없음 · ₩0) �
   await expect(accrued.locator('.info-card__big')).toHaveText('₩4,550,000')
   await expect(accrued.getByRole('img')).toHaveAttribute('aria-label', '관리용 월간 비용 구성 — 연 결제 2 ₩3,100,000, 월 결제 1 ₩1,050,000, 일회성 1 ₩400,000')
   await expect(accrued.locator('.sw-legend li')).toHaveText(['연 결제 2 ₩3,100,000', '월 결제 1 ₩1,050,000', '일회성 1 ₩400,000'])
-  const onetime = card(page, '일회성 몫')
+  const onetime = card(page, '일회성 비용')
   await expect(onetime.locator('.info-card__big')).toHaveText('₩400,000')
-  await expect(onetime.getByRole('img')).toHaveAttribute('aria-label', '일회성 몫 — 관리용 월간 비용의 9%')
+  await expect(onetime.getByRole('img')).toHaveAttribute('aria-label', '일회성 비용 — 관리용 월간 비용의 9%')
 
   // 달별 — 1 · 2월은 기록 시작 전 "기록 없음", 6 · 7월은 기록이 있는 0원 달 "₩0"(리뷰 207 ①), 나머지는 막대와 숨은 글
   const months = page.locator('.bars li')
@@ -116,7 +116,7 @@ test('비용 월별 — 위 세 카드 · 달별 막대(기록 없음 · ₩0) �
   const outline = await page.locator('.bars__bar--accrued').first().evaluate((el) => getComputedStyle(el).backgroundColor)
   expect(outline).toBe('rgba(0, 0, 0, 0)')
 
-  // 계약별 기간 막대 — 이 시험의 넷만, 연 계약 줄: 거래처 · 주기, 막대 안 기간 글, 기간 합계와 비중
+  // 계약별 기간 막대 — 이 테스트의 넷만, 연 계약 줄: 거래처 · 주기, 막대 안 기간 글, 기간 합계와 비중
   const rows = page.getByRole('list', { name: '계약별' }).locator(':scope > li')
   await expect(rows).toHaveCount(4)
   const row = rows.filter({ has: page.locator(`a[href$="/contracts/${ids.annual}"]`) })
@@ -151,7 +151,7 @@ test('값이 적을 때 — 기록이 없는 기간은 세 카드 ₩0, 그래�
       await page.evaluate(() => { document.documentElement.dataset.theme = 'dark' })
       await expect.poll(() => page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(23, 24, 28)')
     }
-    for (const name of ['실제 지출', '관리용 월간 비용', '일회성 몫']) await expect(card(page, name).locator('.info-card__big'), name).toHaveText('₩0')
+    for (const name of ['실제 지출', '관리용 월간 비용', '일회성 비용']) await expect(card(page, name).locator('.info-card__big'), name).toHaveText('₩0')
     await expect(page.locator('.cost-figs [role=img]')).toHaveCount(0)
     await expect(page.locator('.costs__block--card .empty')).toHaveText(['이 기간에 잡힌 비용이 없습니다.', '이 기간에 잡힌 비용이 없습니다.'])
     expect(await overflowsX(page)).toBe(false)

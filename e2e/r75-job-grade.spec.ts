@@ -9,10 +9,10 @@ import { watchErrors } from './helpers'
  * - 직무 **이름만** 쓰는 자리는 그대로 — 최고 관리자가 `person.job` 을 일반 사용자에게 열면 임직원 목록의 직무 필터가 그대로 걸린다.
  *   임직원 상세의 직무 이름은 누르면 404 인 링크가 아니라 글이다.
  *
- * 권한 없는 계정은 이 시험이 만든다 — 관리자가 임직원 한 명에게 권한 부여로 계정을 만들고(임시 비밀번호는 api 응답에서 받아
- * 메모리에만 둔다 · 찍지 않는다), 새 비밀번호도 시험 안에서 만들어 쓰고 버린다. 출처 IP 는 문서용 예약 대역(RFC 5737)
- * 192.0.2.10 ~ 49 — 다른 시험의 대역과 겹치지 않는다. 메일은 example.com 이다(03-decisions 13-150).
- * 정보 공개 범위는 바꾼 뒤 되돌린다 — 다른 시험이 같은 DB 를 쓴다.
+ * 권한 없는 계정은 이 테스트가 만든다 — 관리자가 임직원 한 명에게 권한 부여로 계정을 만들고(임시 비밀번호는 api 응답에서 받아
+ * 메모리에만 둔다 · 찍지 않는다), 새 비밀번호도 테스트 안에서 만들어 쓰고 버린다. 출처 IP 는 문서용 예약 대역(RFC 5737)
+ * 192.0.2.10 ~ 49 — 다른 테스트의 대역과 겹치지 않는다. 메일은 example.com 이다(03-decisions 13-150).
+ * 정보 공개 범위는 바꾼 뒤 되돌린다 — 다른 테스트가 같은 DB 를 쓴다.
  */
 const BASE = 'http://localhost:3000'
 
@@ -30,7 +30,7 @@ async function plainUser(browser: Browser, page: Page, tag: string, jobRoleId: s
   expect(granted.tempPassword).toBeTruthy()
 
   const ip = `192.0.2.${10 + (Number.parseInt(tag, 16) % 40)}`
-  // 비밀번호 변경도 IP 마다 센다(10초 3회) — 헤더 없는 문맥은 다른 시험과 한 버킷을 나눠 429 를 받는다(R-81)
+  // 비밀번호 변경도 IP 마다 센다(10초 3회) — 헤더 없는 문맥은 다른 테스트와 한 버킷을 나눠 429 를 받는다(R-81)
   const ctx = await browser.newContext({ baseURL: BASE, storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { 'x-real-ip': ip, origin: BASE } })
   const user = await ctx.newPage()
   const signIn = await ctx.request.post('/api/auth/sign-in/email', {
@@ -98,7 +98,7 @@ test('일반 사용자 — 직무 및 보안 등급 탭 · 사이드바 없음, 
     }
 
     // ── 직무 이름만 쓰는 자리 — 최고 관리자가 `person.job` 을 일반 사용자에게 열면 직무 필터가 걸린다 ──
-    // (화면 오류는 여기부터 본다 — 위의 404 는 이 시험이 일부러 연 것이다)
+    // (화면 오류는 여기부터 본다 — 위의 404 는 이 테스트가 일부러 연 것이다)
     const errors = watchErrors(user)
     const vis = await jobVisibility(page)
     await vis.save(true, `E2E R-75 직무 공개 ${tag}`)

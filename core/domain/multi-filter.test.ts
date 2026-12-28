@@ -98,7 +98,7 @@ describe('filterSentence — 표 위 한 줄', () => {
     expect(filterSentence([{ labels: [], op: 'and' }], 0)).toBeNull()
   })
 
-  it('filterCondition — 건수 없이 고른 조건만(내보내기 "거른 조건(…)", 13-183). 문장과 같은 말이다', () => {
+  it('filterCondition — 건수 없이 고른 조건만(내보내기 "필터 조건(…)", 13-183). 문장과 같은 말이다', () => {
     const rows = [{ subject: '운영 상태', labels: ['초기화 필요'], op: 'or' as const }, { subject: '분류가', labels: ['노트북'], op: 'or' as const }]
     expect(filterCondition(rows)).toBe('운영 상태 초기화 필요 · AND 분류가 노트북')
     expect(filterSentence(rows, 3)).toBe(`${filterCondition(rows)} → 3건`)

@@ -356,12 +356,12 @@ main { padding: 28px 32px 48px; min-width: 0; }
  * 입력(design-system "입력") — 높이 32px · 테두리 1px `--bd2` · `var(--r)` · 포커스 `--a400` 테두리 + `--a200` 외곽선 2px(리뷰 R-66 마).
  * 화면마다 칸 묶음 규칙(.inline-form input · .filter-bar__form select …)이 같은 값을 따로 들고 있다. 묶음 규칙이 없는 칸은 이 이름을 쓴다
  */
-.input {
+.input, .access-setting__field .date-input {
   height: 32px; border: 1px solid var(--bd2); border-radius: var(--r);
   background: var(--bg); color: var(--tx); padding: 0 10px; font: inherit; font-size: 14px;
 }
-.input:focus { outline: 2px solid var(--a200); outline-offset: -1px; border-color: var(--a400); }
-.input::placeholder { color: var(--tx3); }
+.input:focus, .access-setting__field .date-input:focus { outline: 2px solid var(--a200); outline-offset: -1px; border-color: var(--a400); }
+.input::placeholder, .access-setting__field .date-input::placeholder { color: var(--tx3); }
 
 .classification__empty, .attr-def__empty { color: var(--tx2); font-size: 14px; }
 /* 분류 옮기기(03-flows 20) — 표 아래에 열리는 칸. 미리보기를 보이고 확인받는다. */
@@ -435,9 +435,16 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .changes__items tbody tr:last-child th, .changes__items tbody tr:last-child td { border-bottom: 0; }
 .changes__work { white-space: nowrap; }
 .changes__kind { color: var(--tx2); }
+/* 운영 배포 줄(13-304 디자인 합의) — 커밋은 고정폭, 실패는 붉은 글자. 성공은 무채색(글자색 그대로) */
+.changes__commit { font-family: var(--mono); }
+.changes__deploy-fail { color: var(--red); font-weight: 600; }
 .changes__actions { text-align: right; white-space: nowrap; width: 10%; }
 .changes__key { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .changes__num { font-variant-numeric: tabular-nums; }
+/* 자동 수집 접힌 줄(13-349 ⑥) — 펼치면 같은 줄 꼴의 표. 바깥 칸 여백을 안쪽 표가 다시 갖는다 */
+.changes__fold > td { padding-top: 8px; padding-bottom: 8px; }
+.changes__fold-box > summary { cursor: pointer; color: var(--tx2); }
+.changes__fold-table { margin-top: 8px; }
 
 .changes__detail td { white-space: normal; background: var(--bg); }
 .changes__empty { color: var(--tx2); font-size: 14px; }
@@ -467,29 +474,40 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .people__mail { font-family: var(--mono); font-size: 13px; }
 /* 메일은 말줄임하지 않는다 — 1280px 에서 칸을 넓혀 한 줄, 더 긴 주소는 아무 자리에서나 줄을 바꾼다(리뷰 R-65 마) */
 .people__table td.people__mail { white-space: normal; overflow-wrap: anywhere; }
+/* 외부 인력 "외부" 태그(리뷰 R-254) — 이름만 말줄임하고 태그는 늘 보인다 */
+.people__name { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.people__name > a { overflow: hidden; text-overflow: ellipsis; }
+.people__ext { flex: none; }
 /* 퇴사의 파기됨 · 파기 예정일 꼬리표는 상태 아래 둘째 줄 — 말줄임 밖에 두어 날짜가 잘리지 않는다(리뷰 R-65 마) */
 .people__status .tag { display: block; inline-size: fit-content; max-inline-size: 100%; margin-top: 2px; white-space: normal; }
+/* 직무의 보안 등급(리뷰 R-255) — 직무 이름 아래 둘째 줄 12px 회색. 직무 칸이 좁아(R-216) 같은 줄에 두면 이름이 다 가려진다 */
+.people__grade { display: block; margin-top: 2px; font-size: 12px; color: var(--tx3); }
 .people__num, .org__num, .role__num { font-variant-numeric: tabular-nums; }
 
 /* 이름 · 이메일 · 조직 · 직책(리뷰 R-54) · 직무 · 상태 · 보유 자산 · 동작 — 칸을 더하면 여기도 함께 나눈다(합 100%).
-   메일 칸은 1280px(본문 약 980px)에서 흔한 길이의 주소가 한 줄에 들게 넓다(리뷰 R-65 마) */
-.people__table th:nth-child(1) { width: 11%; }
-.people__table th:nth-child(2) { width: 21%; }
-.people__table th:nth-child(3) { width: 12%; }
-.people__table th:nth-child(4) { width: 8%; }
-.people__table th:nth-child(5) { width: 10%; }
+   1280px(표 약 950px)에서 이름 13자(약 177px) · 메일 30자(14px 고정폭, 약 230px)가 한 줄에 들게 앞 두 칸을 넓히고, 짧은 값이 드는
+   조직 · 직책 · 직무 칸을 줄였다(리뷰 R-216). 줄인 칸의 긴 값은 말줄임 + title 그대로. 상태 칸은 파기 예정일 꼬리표가 두 줄에 드는 폭을
+   지킨다. 390px 의 가로 스크롤 안(표 최소 폭 940px)에서도 이름 · 메일이 한 줄에 든다. 1280px 에서 남는 폭이 몇 px 뿐이라 칸 하나를 넓히려면 다른 칸을 같은 만큼 줄인다(e2e r216-people-cols 가 잰다) */
+.people__table th:nth-child(1) { width: 19.1%; }
+.people__table th:nth-child(2) { width: 24.6%; }
+.people__table th:nth-child(3) { width: 5.5%; }
+.people__table th:nth-child(4) { width: 5.5%; }
+.people__table th:nth-child(5) { width: 6%; }
 .people__table th:nth-child(6) { width: 11%; }
 .people__table th:nth-child(7) { width: 7%; }
 /* 퇴사 처리에 들어가면 날짜 칸과 버튼 둘이 함께 들어온다.
    한 줄로 묶으면 칸을 넘쳐 눌리지 않으므로 여기만 줄바꿈을 허용한다. */
-.people__actions { text-align: right; width: 20%; white-space: normal; }
+.people__actions { text-align: right; width: 21.3%; white-space: normal; }
 /* 동작 칸은 말줄임하지 않는다 — 단추 줄이 칸 안쪽 끝을 조금이라도 넘으면 말줄임표 자리가 단추를 덮어 눌리지 않는다(리뷰 R-65 마).
-   단추 사이에는 줄을 바꿀 틈이 없어 넘친 단추가 다음 줄로 내려가지 않는다. 폭 20% 는 "퇴사 되돌리기 · 파기" 한 줄이 드는 폭이다 */
+   단추 사이에는 줄을 바꿀 틈이 없어 넘친 단추가 다음 줄로 내려가지 않는다. 폭 21.3%(1280px 에서 약 202px)는 "퇴사 되돌리기 · 파기" 한 줄과 칸 여백(약 196px)이 드는 폭이다(R-216 — 20% 는 6px 모자랐다) */
 .people__table td.people__actions { text-overflow: clip; }
 .people__actions .btn, .people__actions input { margin: 2px 0 2px 4px; }
 /* 파기 확인 — 되돌릴 수 없다는 한 줄(03-flows 18). */
 .people__warn { display: block; font-size: 13px; color: var(--red); margin: 2px 0; text-align: left; }
 /* 퇴사 되돌리기의 사유 칸(R-23) — 한 줄을 다 쓰고 버튼은 다음 줄로 간다. 같은 줄에 두면 칸을 넘쳐 확정 버튼이 잘린다. */
+/* "확인 필요" 보기의 버튼 칸(13-357 ⑧) — 표 오른쪽 고정, 버튼 이름 줄바꿈 없음 */
+.people__table .people__actions--check { position: sticky; right: 0; z-index: 1; width: 15rem; white-space: nowrap; overflow: visible; background: var(--bg); border-left: 1px solid var(--bd); }
+.people__actions--check .more { display: inline-block; vertical-align: middle; }
 .people__actions input.people__reason { display: block; width: 100%; margin: 2px 0; }
 
 
@@ -500,7 +518,6 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .role__table tbody th { font-size: 14px; font-weight: 500; color: var(--tx); padding: 7px 10px; border-bottom: 1px solid var(--bd); }
 .role__table tbody th a { color: var(--tx); }
 .role__table tbody th a[aria-current] { color: var(--a700); font-weight: 600; }
-.role__note { margin: 10px 0 0; font-size: 13px; color: var(--tx3); }
 /* 우측 수정 칸의 C · I · A 고르기(정본 Ex09) — 이름표와 단추 셋이 한 줄 */
 .role__cia { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; }
 .role__cia legend { font-size: 13px; font-weight: 600; color: var(--tx2); margin-bottom: 6px; padding: 0; }
@@ -515,28 +532,42 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .role__defaults { margin: 0; }
 /* 보안 등급이란 — 기준 문구(screens.md "직무 및 보안 등급"). */
 .role__about { border: 1px solid var(--bd); border-radius: 10px; padding: 16px 20px; margin: 0 0 20px; background: var(--hover); }
-.role__about-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0 0 10px; }
-.role__about-head strong { font-size: 14px; }
-.role__about-head span { font-size: 13px; color: var(--tx3); }
-.role__about-scroll { overflow-x: auto; contain: paint; }
+.role__about-head { margin: 0 0 12px; font-size: 14px; font-weight: 600; }
+/* 더하기 식 · 점수 띠 · 할당 한 줄 · 기준 접음(13-374 ② · 리뷰 R-304, 기준 그림 mockup/infographic-1226/roles.png) */
+.role__formula { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; }
+.role__fbox { display: grid; justify-items: center; gap: 2px; min-width: 88px; padding: 8px 12px; border: 1px solid var(--bd); border-radius: 8px; background: var(--bg); }
+.role__fbox b { font-size: 16px; font-variant-numeric: tabular-nums; }
+.role__fbox span { font-size: 12px; color: var(--tx3); }
+.role__op { font-size: 14px; color: var(--tx3); }
+.role__scale { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; max-width: 560px; margin: 0 0 12px; }
+.role__scale-cell { padding: 3px 0; border: 1px solid; text-align: center; font-size: 12px; font-variant-numeric: tabular-nums; }
+.role__scale-label { font-size: 12px; color: var(--tx3); }
+.role__scale-label--3 { grid-column: 1 / 3; }
+.role__scale-label--2 { grid-column: 3 / 5; text-align: center; }
+.role__scale-label--1 { grid-column: 5 / 8; text-align: right; }
+.role__flow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 13px; }
+.role__flow-box { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--bd); border-radius: 8px; background: var(--bg); }
+.role__flow-arrow { color: var(--tx3); }
+.role__crit-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.role__crit-toggle { padding: 0; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 600; color: var(--a700); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.role__crit-toggle:disabled { cursor: default; text-decoration: none; }
+.role__crit-toggle:focus-visible { outline: 2px solid var(--a700); outline-offset: 2px; border-radius: 2px; }
+.role__crit-caret { margin-left: 2px; font-size: 12px; }
+.role__about-scroll { overflow-x: auto; contain: paint; margin: 10px 0 0; }
+.role__about-scroll[hidden] { margin: 0; overflow: visible; }
 .role__about-table { width: 100%; min-width: 640px; border-collapse: collapse; table-layout: fixed; font-size: 13px; }
 .role__about-table th, .role__about-table td { text-align: left; vertical-align: top; padding: 4px 10px 4px 0; }
 .role__about-table thead th { font-weight: 600; color: var(--tx); }
 .role__about-table thead th:first-child, .role__about-table tbody th { width: 92px; font-weight: 400; color: var(--tx3); }
-.role__about-sum { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 10px 0 0; font-size: 13px; color: var(--tx3); }
-.role__band { display: inline-flex; align-items: center; gap: 6px; }
-.role__band-range { font-variant-numeric: tabular-nums; }
 
 /* 기준 편집 · 기본 라이선스 조각(screens.md "직무 및 보안 등급", 03-decisions 7-7, 단계 U-8) */
-.role__about { position: relative; }
-.role__about-edit { position: absolute; top: 12px; right: 16px; }
 .role__about-table textarea {
   width: 100%; min-height: 60px; resize: vertical; border: 1px solid var(--bd2); border-radius: 6px;
   background: var(--bg); color: var(--tx); padding: 6px 8px; font: inherit; font-size: 13px;
 }
 .role__about-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 0; }
 .role__about-actions .form-help { margin: 0 auto 0 0; }
-.role__about-note { margin-left: auto; }
+.role__edit-card .btn[aria-disabled='true'] { opacity: .45; cursor: not-allowed; }
 .role__table tr.is-picked td, .role__table tr.is-picked th { background: var(--a50, var(--hover)); }
 .role__defaults > .panel { margin: 0; }
 .role__defaults-close { margin: 8px 0 0; font-size: 13px; }
@@ -719,15 +750,15 @@ main { padding: 28px 32px 48px; min-width: 0; }
    좁은 화면만 스크롤 래퍼(리뷰 R-65 라 · R-63 다와 같은 규칙). 줄어든 폭은 말줄임 칸이 나눠 지고 전체 글은 title 로 준다(R-65 마) */
 .assets__table { min-width: 920px; }
 .events__table { min-width: 560px; }
-.assets__table th, .events__table th, .disposed__table th {
+.assets__table th, .events__table th, .disposed__table th, .cloud-check__table th {
   text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--bd);
   font-size: 12px; font-weight: 600; color: var(--tx3);
 }
-.assets__table td, .events__table td, .dash__table td, .disposed__table td {
+.assets__table td, .events__table td, .dash__table td, .disposed__table td, .cloud-check__table td {
   padding: 7px 10px; border-bottom: 1px solid var(--bd); font-size: 14px;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.assets__table tbody tr:hover, .disposed__table tbody tr:hover { background: var(--hover); }
+.assets__table tbody tr:hover, .disposed__table tbody tr:hover, .cloud-check__table tbody tr:hover { background: var(--hover); }
 .assets__no a { color: var(--tx); text-decoration: none; }
 .assets__no a:hover { text-decoration: underline; }
 .assets__no, .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
@@ -808,6 +839,8 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .asset-form input[type=checkbox] { width: auto; height: auto; }
 /* 관리 책임자 수정 칸의 지금 값 — 이름표와 고르기 칸 사이 한 줄(리뷰 R-80 나). 이름표와 같은 4px 로 칸에서 띄운다 */
 .asset-form__now { margin: -2px 0 4px; }
+.asset-form__auto-row { grid-column: 1 / -1; }
+.asset-form__auto-value { margin: 0; height: 32px; display: flex; align-items: center; font-size: 14px; color: var(--tx); }
 .asset-form__buttons { display: flex; gap: 8px; margin-top: 24px; }
 .asset-form__error { color: var(--red); font-size: 13px; margin: 12px 0 0; }
 /* 겹친 자산의 두 갈래 — 안내 줄 바로 아래(리뷰 R-65 다) */
@@ -830,8 +863,25 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .dash__bar span { display: block; height: 8px; border-radius: 4px; background: var(--a200); min-width: 2px; }
 
 /* 대시보드 — 오늘 할 일 · 비용 카드 · 자산 상태(screens.md "대시보드", 시안 Main.png, 단계 U-7) */
-.dash__today { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 0 0 20px; }
-.dash__today > .panel { margin: 0; }
+/* 오늘 할 일 — 카드 하나 안에 구역 둘(조치 필요 · 확인 필요)과 맨 아래 외부 연동 오류 한 줄(03-decisions 13-376 · 리뷰 R-308,
+   기준 그림 mockup/today-tasks-1226/zones.png). 구역 이름은 왼쪽 12px --tx3, 항목은 한 줄에 넷(1280px), 건수가 있는 항목만 6개까지 보이고 0건 · 넘은 항목은 끝 버튼으로 펼친다(13-378) */
+.today { margin: 0 0 20px; padding: 16px 20px; border: 1px solid var(--bd); border-radius: 12px; background: var(--bg); display: grid; gap: 12px; }
+.today__zone { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 12px; align-items: start; }
+.today__name { margin: 0; padding-top: 4px; font-size: 12px; font-weight: 400; color: var(--tx3); }
+.today__cells { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.today .today-card { padding: 14px 16px; gap: 12px; }
+.today-card--fail { margin: 0; font-size: 12px; color: var(--tx3); }
+button.today__more { font: inherit; color: var(--tx); cursor: pointer; justify-content: center; gap: 6px; }
+button.today__more:hover { background: var(--hover); }
+.today__more-num { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+/* 외부 연동 오류 — 항목 사이에 섞지 않고 구분선 아래 주황 글자 한 줄(13-376 ⑤) */
+.today__errors { justify-self: start; padding-top: 12px; border-top: 1px solid var(--bd); width: 100%; font-size: 12px; color: var(--amber); text-decoration: none; }
+.today__errors:hover { text-decoration: underline; }
+@media (max-width: 640px) {
+  .today { padding: 14px; }
+  .today__zone { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .today__name { padding-top: 0; }
+}
 /* 오늘 할 일 — 인포그래픽형(13-226): 원 안의 큰 숫자 + 이름 · 보조 줄. 의미색은 원에만, 0 은 회색 원 */
 .today-card {
   height: 100%; padding: 16px 20px; border: 1px solid var(--bd); border-radius: 10px; background: var(--bg);
@@ -846,7 +896,7 @@ a.today-card:hover { background: var(--hover); }
   font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1;
 }
 .today-card__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.today-card__label { margin: 0; font-size: 14px; font-weight: 600; color: var(--tx); }
+.today-card__label { margin: 0; font-size: 14px; font-weight: 600; color: var(--tx); word-break: keep-all; }
 .today-card__sub { margin: 0; font-size: 12px; color: var(--tx3); }
 .today-card--danger .today-card__num { background: var(--redF); color: var(--red); }
 .today-card--warn .today-card__num { background: var(--amberF); color: var(--amber); }
@@ -951,6 +1001,8 @@ a.today-card:hover { background: var(--hover); }
 .info-forecast__basis dd + dd { color: var(--tx3); }
 .info-renew__list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px 16px; font-size: 13px; }
 .info-renew__list b { font-weight: 600; }
+/* 띄어쓰기 없는 긴 계약 이름이 칸을 넘어 대시보드 전체를 옆으로 밀지 않게(리뷰 R-311) */
+.info-renew__list li { min-width: 0; overflow-wrap: anywhere; }
 .info-line { position: relative; padding-top: 8px; }
 .info-line__rule { display: block; height: 2px; background: var(--a200); }
 .info-line__dot { position: absolute; top: 3px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--a700); }
@@ -1005,14 +1057,14 @@ a.soon-card__kind--link:hover { text-decoration: underline; }
 .soon-card__days.is-past { color: var(--red); }
 .soon-card__days.is-near { color: var(--amber); }
 /* 좁은 카드(390px 화면 등) — 고정 칸과 여백을 줄여 대상 칸에 이름이 들어갈 폭을 남긴다(리뷰 R-63 라) */
-/* 칸 나누기(리뷰 R-131 · R-134, 390px 카드 표 폭 316px 기준, 본문 14px) — 여백 2px, 종류 68(꼬리표 넉 자 63) · 날짜 84
-   ("2026/12/30" 79) · 남은 날 76(오른쪽 맞춤이라 왼쪽 여백 0, 글 폭 74 — "365일 지남"(67)까지 한 줄). 남는 폭(약 88px)이 대상 칸이라
+/* 칸 나누기(리뷰 R-131 · R-134, 390px 카드 표 폭 316px 기준, 본문 14px) — 여백 2px, 종류 68(꼬리표 넉 자 63) · 날짜 86
+   (글자 폭을 정수로 맞추는 환경에서 "1990/01/01" 82) · 남은 날 76(오른쪽 맞춤이라 왼쪽 여백 0, 글 폭 74 — "365일 지남"(67)까지 한 줄). 남는 폭(약 86px)이 대상 칸이라
    네 칸 중 가장 넓다. 네 자리(2.7년 넘게 지남) 이상만 자르지 않고 접는다 */
 @container soon (width < 26rem) {
   .soon-card__table th, .soon-card__table td { padding-inline: 2px; }
   .soon-card__table th:first-child { width: 68px; }
   /* 날짜는 표 본문 14px(13-231) — "2026/12/10" 이 잘리지 않는 폭 */
-  .soon-card__table th:nth-child(3) { width: 84px; }
+  .soon-card__table th:nth-child(3) { width: 86px; }
   .soon-card__table th:last-child { width: 76px; padding-left: 0; }
   .soon-card__table td.soon-card__days { padding-left: 0; }
 }
@@ -1076,6 +1128,9 @@ a.soon-card__kind--link:hover { text-decoration: underline; }
   padding: 9px 0; border-bottom: 1px solid var(--bd); font-size: 14px;
 }
 .cost-lines__dot { width: 10px; height: 10px; border-radius: 3px; }
+/* 조직 줄 아래 들여 쓴 공용 몫(03-flows 13 · R-273) — 점 없이 이름만 들여 쓴다 */
+.cost-lines__sub .cost-lines__name { padding-inline-start: 16px; }
+.cost-lines__sub .cost-lines__name > b { font-weight: 400; color: var(--tx2); }
 .cost-lines__name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-width: 0; }
 /* 끊을 곳 없는 긴 이름(소프트웨어 120자 · 팀 · 사람 · 분류)이 카드 줄을 밀지 않게 — 이름은 다 보이도록 줄을 바꾼다(리뷰 R-106).
    `anywhere` 여야 최소 폭(min-content)이 줄어 flex 항목이 칸 안에 든다 — `break-word` 는 최소 폭을 줄이지 않는다 */
@@ -1150,7 +1205,6 @@ a.soon-card__kind--link:hover { text-decoration: underline; }
 .fin__months { display: grid; list-style: none; margin: 4px 0 0; padding: 0; text-align: center; }
 .fin__months li { display: flex; flex-direction: column; gap: 2px; }
 .fin__month { font-size: 12px; color: var(--tx3); font-variant-numeric: tabular-nums; }
-.fin__note { margin: 10px 0 0; font-size: 13px; color: var(--tx3); }
 .fin__lines { width: 100%; table-layout: fixed; border-collapse: collapse; margin: 18px 0 0; font-size: 14px; }
 /* 칸 폭은 머리 줄이 정한다 — 막대 칸의 글자(nowrap)가 표를 넓히지 않게 */
 .fin__lines thead th:nth-child(1) { width: 32%; } .fin__lines thead th:nth-child(2) { width: 18%; }
@@ -1242,12 +1296,10 @@ a.soon-card__kind--link:hover { text-decoration: underline; }
 .fin-page__table tbody th { font-weight: 400; overflow-wrap: anywhere; }
 .fin-page__table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .fin-page__table thead .num { font-family: var(--font); }
-.fin-page__boxes { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 12px; margin: 0 0 12px; }
-.fin-page__box { border: 1px solid var(--bd); border-radius: 10px; padding: 14px 16px; background: var(--bg); }
-.fin-page__box h2 { margin: 0 0 6px; font-size: 14px; font-weight: 650; color: var(--tx); }
-.fin-page__box-sub { font-weight: 400; color: var(--tx2); font-variant-numeric: tabular-nums; }
-.fin-page__box p { margin: 0; font-size: 13px; color: var(--tx2); line-height: 1.6; }
 .fin-page__note, .fin-page__empty { font-size: 13px; color: var(--tx3); margin: 0 0 12px; }
+/* 하드웨어 처분 손실 한 줄(리뷰 R-212 — 정의 상자 대신 값 조각, 정의는 이름 title) */
+.fin-page__loss { margin: 0 0 12px; font-size: 13px; color: var(--tx2); font-variant-numeric: tabular-nums; }
+.fin-page__loss b { font-weight: 600; color: var(--tx); }
 /* 계산 제외 펼침(13-199 ②) — 브라우저 기본 펼침(details · summary). 펼친 줄은 표 아래 그 자리에 이름 · 빠진 것 */
 .fin-page__excluded > summary { cursor: pointer; }
 .fin-page__excluded-btn { color: var(--a700); text-decoration: underline; }
@@ -1298,13 +1350,11 @@ a.soon-card__kind--link:hover { text-decoration: underline; }
 .fin-page__table-wrap--scroll { overflow-x: auto; }
 .fin-page__table-wrap--scroll:focus-visible { outline: 2px solid var(--a700); outline-offset: 2px; }
 /* 미사용 좌석 그래프 아래 목록(13-207) — 이름 · 태그 · "n석 ₩n", 좁은 폭에서는 이름 아래로 숫자가 내려간다 */
-.fin-page__note-box { margin: 0 0 12px; font-size: 13px; color: var(--tx2); line-height: 1.6; }
 /* 내년 예상 막대(리뷰 R-101, 시안 Finance-Forecast) — 회색 "올해 ₩n" 칸 + 경고색 "내년 예상 상승분" 칸. 칸 이름은 범례 글 · 칸 안 글 */
 .fin-page__seg--base { background: var(--tx3); }
 .fin-page__seg--up { background: var(--amber); padding: 0; min-width: 2px; }
 .fin-page__forecast-legend { margin: 0 0 0 auto; }
 .fin-page__table tfoot th, .fin-page__table tfoot td { font-weight: 650; border-top: 1px solid var(--bd); border-bottom: 0; }
-.fin-page__order { margin: 0 0 12px; }
 @container finpage (width < 44rem) {
   .fin-page__table tfoot, .fin-page__table tfoot tr, .fin-page__table tfoot th, .fin-page__table tfoot td { display: block; width: auto; }
   .fin-page__table tfoot tr { padding: 10px 14px; border-top: 1px solid var(--bd); }
@@ -1395,6 +1445,8 @@ a.soon-card__kind--link:hover { text-decoration: underline; }
 .grade--2 { background: var(--amberF); border-color: var(--amberB); color: var(--amber); }
 .grade--3 { background: var(--neutF); border-color: var(--bd2); color: var(--tx2); }
 .tag--warn { background: var(--redF); color: var(--red); }
+/* 주의 태그 — 주황(design-system "상태는 색으로" 주황 주의). 변경 이력 운영 배포 줄의 "이전 판으로 복귀"(13-304) */
+.tag--caution { background: var(--amberF); color: var(--amber); }
 /* 일회성은 매달 나가는 돈이 아니다. 채우지 않고 테두리만 둔다. */
 .tag--onetime { background: transparent; border: 1px dashed var(--bd2); color: var(--tx2); }
 .tag + .tag, a + .tag, .num .tag { margin-left: 6px; }
@@ -1455,6 +1507,19 @@ a.soon-card__kind--link:hover { text-decoration: underline; }
 .contract__crumb { font-size: 13px; margin: 0 0 4px; }
 /* 갱신 등록 화면 머리 아래 "앞 계약: <이름 · 기간>"(리뷰 R-72) */
 .contract__prev { margin: -8px 0 16px; font-size: 14px; color: var(--tx2); }
+/* 갱신 두 막대(리뷰 R-305) — 앞 계약 · 이 계약 기간을 날 수 비율로, 이 계약 막대에 갱신일 주황 핀 */
+.renew-bars { margin: 0 0 16px; padding: 12px 16px; border: 1px solid var(--bd); border-radius: 8px; display: grid; gap: 8px; }
+.renew-bars__head { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: var(--tx2); }
+.renew-bars__track { display: flex; gap: 8px; }
+.renew-bars__part { flex-basis: 0; min-width: 0; display: grid; gap: 4px; }
+.renew-bars__name { font-size: 13px; color: var(--tx2); text-align: center; }
+.renew-bars__name--cur { color: var(--tx); font-weight: 600; }
+.renew-bars__bar { position: relative; height: 8px; border-radius: 4px; }
+.renew-bars__bar--prev { background: var(--bd); }
+.renew-bars__bar--cur { background: var(--a200); }
+.renew-bars__pin { position: absolute; top: -4px; width: 3px; height: 16px; margin-left: -1px; border-radius: 1px; background: var(--amber); }
+.renew-bars__day, .renew-bars__days { font-size: 12px; color: var(--tx2); }
+.renew-bars__days { display: flex; justify-content: space-between; gap: 8px; }
 .contract__crumb a { color: var(--tx3); }
 .contract__tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
 
@@ -1518,6 +1583,18 @@ a.soon-card__kind--link:hover { text-decoration: underline; }
   background: var(--bg); color: var(--tx); padding: 0 8px; font-size: 14px;
 }
 .contract__confirm p { font-size: 13px; color: var(--tx3); margin: 0; }
+/* 해지 창 열두 달 막대 · 보관 창 한 줄(리뷰 R-305, screens 계약 13-374 ③) — 결제 달 ✓ 진한 칸 · 해지 달까지 옅은 칸 · 다음 달부터 0 */
+.term-bar { width: 100%; max-width: 720px; }
+.term-bar__cells { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; }
+.term-bar__cell { padding: 4px 0; text-align: center; font-size: 12px; font-variant-numeric: tabular-nums; border-radius: 3px; border: 1px solid transparent; }
+.term-bar__cell--paid { background: var(--a700); color: var(--on-a); }
+.term-bar__cell--keep { background: var(--a200); color: var(--a900); }
+.term-bar__cell--zero { border-color: var(--bd); color: var(--tx2); }
+.term-bar__axis { position: relative; display: flex; justify-content: space-between; margin-top: 4px; font-size: 12px; color: var(--tx2); }
+.term-bar__cut { position: absolute; top: 0; transform: translateX(-50%); color: var(--tx); white-space: nowrap; }
+.contract__confirm .contract__archive-line { color: var(--tx2); }
+.contract__off { color: var(--red); }
+.contract__keep { color: var(--a700); }
 
 /* 월 환산 열두 칸. 규칙에서 벗어난 달은 채우지 않고 점선으로 둘러 둔다. */
 .accruals {
@@ -1611,6 +1688,7 @@ a.soon-card__kind--link:hover { text-decoration: underline; }
 }
 .contract-form__check input { width: auto; height: auto; }
 
+.contract-form__fx-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .contract-form__fx, .contract-form__targets {
   border: 1px solid var(--bd); border-radius: 10px; background: var(--bg);
   padding: 16px 20px; display: grid; gap: 12px; margin: 0;
@@ -1808,6 +1886,8 @@ a.soon-card__kind--link:hover { text-decoration: underline; }
    (::details-content 를 모르는 브라우저는 넓은 화면에서도 단추로 연다 — @supports 밖이라 단추가 남는다). */
 .filter-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; margin: 0 0 16px; }
 .filter-bar > .status-filter { margin: 0; }
+.filter-bar__end { margin-left: auto; align-self: center; font-size: 12px; }
+.filter-bar__end a { color: var(--tx3); }
 .filter-bar__form { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; min-width: 0; }
 .filter-bar__form label { display: block; font-size: 13px; color: var(--tx2); margin-bottom: 4px; }
 .filter-bar__form input:not([type=checkbox]):not([type=radio]), .filter-bar__form select {
@@ -1816,6 +1896,10 @@ a.soon-card__kind--link:hover { text-decoration: underline; }
 }
 /* 고르기 칸은 제 내용 폭, 최대 240px — 넘으면 고른 값을 말줄임(design-system 필터 줄 · 13-176 ⑤, 리뷰 R-91 나). 줄 전체 글은 펼친 목록이 보인다 */
 .filter-bar__form select { max-width: 240px; text-overflow: ellipsis; }
+.filter-bar__form .pick--one { max-width: 240px; min-width: 160px; }
+.filter-bar__form .pick__value .pick__name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 필터 줄의 빈 칸 "전체" 는 옆 선택 칸과 같은 글자색 */
+.filter-bar__form .pick__placeholder { color: var(--tx); }
 .filter-bar__form input:focus, .filter-bar__form select:focus { outline: 2px solid var(--a200); outline-offset: -1px; border-color: var(--a400); }
 .filter-bar__form .assets__check label, .filter-bar__form .software__check label { margin: 0; }
 .filter-fold { min-width: 0; }
@@ -1997,6 +2081,9 @@ a.soon-card__kind--link:hover { text-decoration: underline; }
 .accounts__login { font-family: var(--mono); font-size: 13px; }
 .accounts__status .tag + .tag { margin-left: 4px; }
 .accounts__left { color: var(--tx3); font-size: 13px; }
+/* 업무 도구 확인 필요 줄(13-349 ⑤) — 사람 선택 칸은 칸 폭에 맞춘다. 연결 안 된 라이선스 한 줄은 목록 위 회색 */
+.accounts__seat-pick { width: 100%; min-width: 0; }
+.accounts__seat-unlinked { margin: 0 0 8px; }
 /* 소프트웨어 상세 계정 표(step-U U-12j, 03-decisions 13-34 · 13-36 · 13-64) — 사용자 칸 · 행 끝 · ⋯ 로 여는 칸 */
 .accounts__who .tag { margin-left: 6px; }
 .accounts__email { font-size: 13px; color: var(--tx3); }
@@ -2030,6 +2117,15 @@ a.soon-card__kind--link:hover { text-decoration: underline; }
 .assign__tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; }
 .assign__tools input[type="search"] { min-width: 12rem; }
 .assign__count { font-size: 13px; color: var(--tx3); }
+/* 할당 칸 위 일괄 버튼 셋(13-367 ⑤) — 회색 텍스트 버튼, 오른쪽 끝 "n명 선택" */
+/* `.btn-link`(파랑 밑줄)보다 뒤에 읽히지 않아도 이기게 두 클래스로 */
+.btn-link.assign__tool { color: var(--tx2); font-size: 13px; text-decoration: none; }
+.btn-link.assign__tool:hover:not(:disabled) { color: var(--tx); text-decoration: underline; }
+.btn-link.assign__tool:disabled { color: var(--tx3); cursor: default; opacity: 0.6; }
+.assign__outside { margin: -4px 0 8px; }
+.assign__tools .assign__count { margin-left: auto; }
+.role-pick--compact { margin: 0; flex-wrap: nowrap; min-width: 0; }
+.role-pick--compact .role-pick__select { flex: 0 1 9rem; width: 9rem; }
 /* 직무로 고르기(04-usage-feedback 17) — 할당 묶음과 계정 표가 함께 쓴다. */
 .role-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; font-size: 14px; }
 .role-pick label { font-size: 13px; font-weight: 600; color: var(--tx2); }
@@ -2085,7 +2181,6 @@ a.soon-card__kind--link:hover { text-decoration: underline; }
   background: var(--bg); color: var(--tx); padding: 0 6px; font-size: 13px;
 }
 .accounts__responsible { font-size: 13px; color: var(--tx2); margin-left: 6px; }
-.accounts__note { font-size: 12px; color: var(--tx3); margin: 10px 0 0; }
 
 /* ── 공용계정 ─────────────────────────────────────────── */
 
@@ -2138,7 +2233,7 @@ a.soon-card__kind--link:hover { text-decoration: underline; }
   padding: 16px 20px; border: 1px solid var(--bd); border-radius: 10px;
   background: var(--bg);
 }
-.inline-form > div { flex: 0 1 11rem; min-width: 0; }
+.inline-form > div { flex: 0 1 var(--field-w, 11rem); min-width: 0; }
 .inline-form__wide { flex: 1 1 16rem; }
 .inline-form label { display: block; font-size: 13px; color: var(--tx2); margin-bottom: 4px; }
 .inline-form input:not([type='checkbox']), .inline-form select {
@@ -2150,6 +2245,8 @@ a.soon-card__kind--link:hover { text-decoration: underline; }
 .inline-form .contract__error { flex-basis: 100%; margin: 0; }
 
 .assign {
+  /* 이 폼의 입력 칸 폭 — 여러 사람 칸(13-365 ③)도 같은 값을 쓴다 */
+  --field-w: 11rem;
   display: grid; gap: 12px; margin-bottom: 16px;
   padding: 16px 20px; border: 1px solid var(--bd); border-radius: 10px; background: var(--bg);
 }
@@ -2279,6 +2376,7 @@ a.pager__btn:hover { background: var(--hover); color: var(--tx); }
 .eol__verdict.v-upgrade { background: var(--amberF); color: var(--amber); }
 .eol__verdict.v-hold    { background: var(--blueF); color: var(--blue); }
 .eol__hint { display: block; margin-top: 4px; font-size: 12px; color: var(--tx3); }
+.eol__reason { display: block; margin-top: 2px; font-size: 13px; color: var(--tx3); }
 
 /* 추측·미수집·재확인은 값이 아니라 **값의 한계**를 말한다. 숨기지 않는다. */
 .eol__tag {
@@ -2292,8 +2390,8 @@ a.pager__btn:hover { background: var(--hover); color: var(--tx); }
 .eol__done { font-size: 13px; color: var(--tx3); white-space: nowrap; }
 
 .eol__hw { margin: 28px 0 0; padding: 16px; border: 1px solid var(--bd); border-radius: 8px; background: var(--bg); }
-.eol__hw h2 { font-size: 16px; margin: 0 0 4px; }
-.eol__hw > header p { margin: 0 0 12px; font-size: 13px; color: var(--tx2); }
+/* 구획 설명 줄을 뺐다(13-247, 리뷰 R-228) — 제목과 등록 단추 사이를 제목이 맡는다 */
+.eol__hw h2 { font-size: 16px; margin: 0 0 12px; }
 
 .hw { width: 100%; min-width: 28rem; border-collapse: collapse; font-size: 14px; }
 .hw th {
@@ -2330,26 +2428,31 @@ a.pager__btn:hover { background: var(--hover); color: var(--tx); }
 }
 
 /* 묶음 안의 화면. 메뉴를 늘리는 대신 여기로 묶는다. */
+/* 탭은 한 줄을 지킨다 — 좁으면 줄을 가로로 밀고 지금 탭에서 시작한다(리뷰 R-204, 화면 안 탭 .tabs--panels 와 같은 꼴).
+   밀리는 상자는 아래 테두리를 잘라 내므로 밑선은 안쪽 그림자로, 지금 탭 밑줄은 그 위에 겹친다. */
 .tabs {
-  display: flex; flex-wrap: wrap; gap: 2px 18px;
-  margin: 0 0 18px; border-bottom: 1px solid var(--bd);
+  display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 2px 18px;
+  margin: 0 0 18px; box-shadow: inset 0 -1px 0 var(--bd);
 }
 .tabs a {
-  padding: 7px 2px 9px; font-size: 14px; color: var(--tx3); text-decoration: none;
-  border-bottom: 2px solid transparent; margin-bottom: -1px;
+  flex: none; padding: 7px 2px 9px; font-size: 14px; color: var(--tx3); text-decoration: none;
+  border-bottom: 2px solid transparent;
 }
+.tabs a.tabs__on { scroll-initial-target: nearest; }
 .tabs a:hover { color: var(--tx2); }
 /* 지금 화면을 밑줄로 드러낸다. 색만으로 구분하면 어디 있는지 모른다. */
 .tabs a.tabs__on { color: var(--tx); font-weight: 600; border-bottom-color: var(--a700); }
 
-/* 고르기 단추 — 화면 시안 일반 설정의 "화면 테마". 시안의 흰 바탕은 다크 짝이 없어 --bg 로 둔다. */
-.seg { display: flex; gap: 8px; flex-wrap: wrap; }
-.seg button {
-  height: 30px; padding: 0 14px; border: 1px solid var(--bd2); background: var(--bg);
-  border-radius: 999px; font: inherit; font-size: 13px; color: var(--tx2); cursor: pointer;
+/* 세그먼트의 단추 칸 — 일반 설정의 "화면 테마"(리뷰 R-214). 틀 · 칸 나눔 · 고른 칸은 위 계약 기간 세그먼트(.seg · .seg__item)와 같은 꼴이다 —
+   한 테두리 안을 세로선으로 나누고, 칸마다 다시 테두리를 두르지 않는다(13-251 같은 요소 같은 꼴). */
+.seg > button {
+  display: inline-flex; align-items: center; height: 32px; margin: 0; padding: 0 14px; border: 0; border-radius: 0;
+  background: var(--bg); font: inherit; font-size: 14px; color: var(--tx2); cursor: pointer;
 }
-.seg button:hover { background: var(--hover); }
-.seg button.on { border-color: var(--a700); background: var(--a50); color: var(--a900); font-weight: 600; }
+.seg > button + button { border-left: 1px solid var(--bd2); }
+.seg > button:hover { background: var(--hover); }
+.seg > button.on { background: var(--a700); color: var(--on-a); font-weight: 600; }
+.seg > button:focus-visible { outline: 2px solid var(--a400); outline-offset: -2px; }
 
 /* 일반 설정 */
 .settings { max-width: 900px; }
@@ -2373,6 +2476,9 @@ a.pager__btn:hover { background: var(--hover); color: var(--tx); }
   display: flex; flex-wrap: wrap; gap: 10px 32px; margin: 0 0 16px; padding: 12px 16px;
   background: var(--hover); border-radius: 8px;
 }
+/* 관리자 설정 머리 — 설치 버전 줄 · 업데이트 확인 줄(13-315 · 리뷰 R-267, 기준 그림 releases-1222 1안) */
+.release-head { margin: 0 0 16px; }
+.release-head__version { margin: 0 0 10px; font-size: 12px; color: var(--tx3); }
 .settings__strip div { display: flex; flex-direction: column; gap: 2px; }
 .settings__strip dt { font-size: 12px; color: var(--tx3); }
 .settings__strip dd { margin: 0; font-size: 14px; font-weight: 600; }
@@ -2432,21 +2538,23 @@ a.pager__btn:hover { background: var(--hover); color: var(--tx); }
 .switch input:focus-visible + .switch__track { outline: 2px solid var(--a700); outline-offset: 2px; }
 .switch input:disabled + .switch__track { opacity: .5; }
 @media (prefers-reduced-motion: reduce) { .switch__track, .switch__track::after { transition: none; } }
-.slack-box { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--bd); }
-.slack-box__label { font-size: 14px; color: var(--tx2); min-width: 160px; }
-.slack-box__body { flex: 1 1 24rem; min-width: 0; }
-.slack-box__line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.slack-box__test { margin-left: auto; }
-.slack-box .form-help { margin: 8px 0 0; }
-/* "Slack 주소" 칸(13-147, 리뷰 R-62) — 이름표 · 칸 · 단추를 한 줄에, 좁으면 칸이 줄을 바꾼다. 저장 뒤에는 끝 네 자리 · 바꾸기 · 지우기 */
-.slack-box__url { margin-bottom: 12px; }
-.slack-box__url-form, .slack-box__url-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.slack-box__url-form label, .slack-box__url-name { font-size: 14px; color: var(--tx2); }
-.slack-box__url-form input {
+.messenger-box { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--bd); }
+.messenger-box__label { font-size: 14px; color: var(--tx2); min-width: 160px; }
+.messenger-box__body { flex: 1 1 24rem; min-width: 0; }
+.messenger-box__line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.messenger-box__test { margin-left: auto; }
+.messenger-box .form-help { margin: 8px 0 0; }
+/* 메신저 칸 · "웹훅 주소" 칸(13-147 · 13-281, 리뷰 R-62 · R-234) — 이름표 · 칸 · 버튼을 한 줄에, 좁으면 칸이 줄을 바꾼다. 저장 뒤에는 끝 네 자리 · 바꾸기 · 지우기 */
+.messenger-box__url { margin-bottom: 12px; }
+.messenger-box__url-form, .messenger-box__url-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.messenger-box__url-form label, .messenger-box__url-name { font-size: 14px; color: var(--tx2); }
+.messenger-box__url-form input, .messenger-box__url-form select {
   flex: 1 1 16rem; min-width: 0; height: 32px; padding: 0 8px; border: 1px solid var(--bd2); border-radius: var(--r);
   background: var(--bg); color: var(--tx); font: inherit; font-size: 14px;
 }
-.slack-box__url-form input:focus { outline: 2px solid var(--a200); outline-offset: -1px; border-color: var(--a400); }
+.messenger-box__url-form input:focus, .messenger-box__url-form select:focus { outline: 2px solid var(--a200); outline-offset: -1px; border-color: var(--a400); }
+.messenger-box__url-form select { flex: 0 1 14rem; }
+.messenger-box__pick { margin-bottom: 12px; }
 
 /* 화면 안내(core/ui/screen-guide.tsx) — 머리의 "사용 안내" 단추로 다시 연다 */
 .guide { margin: 0 0 16px; }
@@ -2509,6 +2617,35 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
   font-size: 14px; line-height: 1.45;
 }
 .login__notice--wait { background: var(--amberF); color: var(--amber); }
+/* 끝난 세션 · 등록 안 된 기기 — 오류가 아니라 안내라 무채색(13-348, screens "로그인" 동시 로그인 · 멀티 디바이스) */
+/* 접속 보안 탭 멀티 디바이스 줄(13-348 ②) — 비밀번호 최소 길이 줄과 같은 꼴. 체크 한 줄 · 회색 링크 "이 기기 등록" */
+.ip-guard__md-check { display: inline-flex; align-items: center; gap: 8px; min-block-size: 36px; font-size: 14px; }
+.ip-guard__md-register {
+  align-self: center; padding: 4px 6px; border: 0; background: transparent; color: var(--tx2); font: inherit; font-size: 13px;
+  text-decoration: underline; text-underline-offset: 2px; cursor: pointer; border-radius: var(--r);
+}
+.ip-guard__md-register:hover { color: var(--tx); }
+/* 등록 기기 표(13-348 ⑤) — "이 기기" 청록 태그 · "동기화" 회색 태그 */
+.devices { inline-size: 100%; border-collapse: collapse; font-size: 14px; }
+.devices th { padding: 8px 10px; border-bottom: 1px solid var(--bd); color: var(--tx2); font-size: 13px; font-weight: 500; text-align: start; }
+.devices td { padding: 10px; border-bottom: 1px solid var(--bd); vertical-align: middle; }
+.devices td:last-child { text-align: end; inline-size: 1%; white-space: nowrap; }
+.devices__here { margin-inline-start: 8px; padding: 1px 7px; border-radius: 999px; background: var(--a50); color: var(--a700); font-size: 12px; }
+.devices__synced { padding: 1px 7px; border-radius: 999px; background: var(--hover); color: var(--tx2); font-size: 12px; }
+.devices__empty { margin: 0; color: var(--tx3); font-size: 14px; }
+.devcode { margin: 8px 0 4px; font-family: var(--mono); font-size: 28px; letter-spacing: 0.06em; }
+.devcode__row { display: flex; align-items: center; gap: 12px; }
+.devcode__note { margin: 4px 0 0; color: var(--tx3); font-size: 13px; }
+.login__band {
+  margin: 20px 0 0; padding: 10px 12px; border-radius: var(--r); background: var(--hover); color: var(--tx2);
+  font-size: 14px; line-height: 1.45;
+}
+/* 기기 등록 — 로그인과 같은 카드. 머리 아래 회색 한 줄 · 코드 칸(고정폭) · 버튼 아래 회색 "로그아웃" 링크(screens "기기 등록") */
+.login__hint { margin: 12px 0 0; font-size: 13px; color: var(--tx3); }
+.login input.login__code { font-family: var(--mono); letter-spacing: 0.08em; }
+.login__out { display: block; inline-size: fit-content; margin: 14px auto 0; padding: 4px 8px; border: 0; background: transparent;
+  color: var(--tx2); font: inherit; font-size: 13px; cursor: pointer; border-radius: var(--r); }
+.login__out:hover { background: var(--hover); color: var(--tx); }
 .login form { display: grid; gap: 18px; margin-top: 22px; }
 .login__field { display: grid; gap: 6px; }
 .login label { font-size: 14px; font-weight: 500; color: var(--tx); }
@@ -2535,6 +2672,18 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
 .login .btn { inline-size: 100%; height: 44px; font-size: 14px; }
 .login__forgot { margin: 14px 0 0; font-size: 13px; color: var(--tx3); text-align: center; text-wrap: pretty; word-break: keep-all; }
 .login__foot { margin: 16px 0 0; font-size: 13px; color: var(--tx3); text-align: center; }
+.login__company-btn { margin-top: 22px; }
+/* 회사 계정이 켜진 설치처 — 아이디 · 비밀번호는 "관리자 로그인" 을 눌러야 펼쳐진다(03-flows 32, 13-282 ①) */
+.login__admin { margin-top: 14px; }
+.login__admin > summary {
+  inline-size: fit-content; margin-inline: auto; padding: 4px 8px; border-radius: var(--r);
+  font-size: 13px; color: var(--tx2); cursor: pointer; list-style: none;
+}
+.login__admin > summary::-webkit-details-marker { display: none; }
+.login__admin > summary:hover { background: var(--hover); color: var(--tx); }
+.login__admin > summary:focus-visible { outline: 2px solid var(--a400); outline-offset: 2px; }
+.login__admin[open] > summary { color: var(--tx); }
+.login__admin form { margin-top: 12px; }
 .ip-guard__blocks { margin-top: 28px; }
 .ip-guard__session { margin-top: 28px; }
 .ip-guard__session-value { margin: 6px 0 4px; font-weight: 600; }
@@ -2556,6 +2705,10 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
 /* ── 접근 통제 — IP 제한 (단계 6) ─────────────────────────── */
 /* 접속 보안 탭(.ip-guard.settings)은 관리자 설정의 다른 탭과 같은 900px 을 쓴다 — 탭을 오가도 머리가 움직이지 않는다(리뷰 R-66 사) */
 .login-log { max-width: 1100px; }
+.ip-guard__company { margin: 0 0 16px; font-size: 14px; color: var(--tx2); }
+.ip-guard__company b { font-weight: 600; }
+.ip-guard__company-on { color: var(--a700); }
+.ip-guard__company-error { color: var(--red); }
 .ip-guard__head p, .login-log__head p { margin: 0 0 14px; color: var(--tx2); font-size: 14px; }
 .ip-guard__head .ip-guard__scope { color: var(--tx); font-weight: 600; margin-bottom: 6px; }
 
@@ -2581,7 +2734,18 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
   background: var(--bg); color: var(--tx); padding: 0 8px; font-size: 14px;
 }
 .ip-guard__add input:focus { border-color: var(--a400); outline: 2px solid var(--a200); }
+/* 비밀번호 최소 길이(13-338 · R-285) — 허용 IP 추가 칸과 같은 꼴. 숫자 칸은 4자 폭에 단위 "자", 범위 오류는 칸 줄 아래 한 줄 */
+.ip-guard__pwlen { margin-top: 10px; }
+.ip-guard__pwlen-field { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
+.ip-guard__pwlen-field input { width: calc(4ch + 18px); text-align: right; font-variant-numeric: tabular-nums; }
+.ip-guard__pwlen-reason input { width: 18rem; max-width: 100%; }
+.ip-guard__pwlen :is(.field-error, .form-help) { flex-basis: 100%; margin: 0; }
 
+/* 인터넷 접속 통제(13-322 · R-274) — 체크 칸 둘을 세로로, 칸마다 오른쪽에 자동값 "n명 · 단말 m대"(고정폭 숫자, 13px · 무채색 링크). fieldset 테두리 없음 */
+.ip-guard__ic-set { display: flex; flex-direction: column; gap: 2px; flex-basis: 100%; margin: 0; padding: 0; border: 0; min-inline-size: 0; }
+.ip-guard__ic-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.ip-guard__ic-count { font-size: 13px; color: var(--tx2); font-variant-numeric: tabular-nums; }
+.ip-guard__ic-count:hover { color: var(--tx); }
 .ip-guard__list, .login-log__blocks, .login-log__table {
   width: 100%; border-collapse: collapse; font-size: 14px;
 }
@@ -2629,9 +2793,21 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
 
 /* ── 분실 처리 (단계 7) ───────────────────────────────────── */
 .incidents { max-width: 1100px; }
-.incidents__check { margin: 0 0 18px; }
-.incidents__check ol { margin: 0; padding-left: 20px; font-size: 14px; color: var(--tx2); }
-.incidents__check li + li { margin-top: 4px; }
+/* 보안 사고(13-286, 리뷰 R-240) — 머리 아래 값 줄 · 종류 태그(무채색) · 행마다 확인 항목(12px, 기본 접힘) */
+.incidents__year { margin: 0 0 12px; font-size: 13px; color: var(--tx2); }
+/* 상태 칩은 한 줄 — 종류 칸이 생겨 칸이 좁아졌다(R-240) */
+.incidents__table .chip { white-space: nowrap; }
+.incidents__kind { white-space: nowrap; }
+.incidents__checks { margin: 0 0 6px; font-size: 12px; color: var(--tx2); }
+.incidents__checks summary { cursor: pointer; }
+.incidents__checks ol { margin: 4px 0 0; padding-left: 18px; }
+.incidents__checks li + li { margin-top: 2px; }
+/* 훈련 행(13-343 · 리뷰 R-289) — 확인 항목이 체크박스, 0 이면 접힌 글이 회색(주황 없음) */
+.incidents__checks--none summary { color: var(--tx3); }
+.incidents__drill-checks { list-style: none; margin: 4px 0 0; padding: 0; }
+.incidents__drill-checks li + li { margin-top: 2px; }
+.incidents__drill-checks label { display: inline-flex; align-items: flex-start; gap: 6px; cursor: pointer; }
+.incidents__drill-checks input { margin: 2px 0 0; }
 .incidents__sub { font-size: 14px; margin: 22px 0 8px; }
 .incidents__table { width: 100%; min-width: 46rem; border-collapse: collapse; font-size: 14px; }
 .incidents__table th {
@@ -2641,18 +2817,29 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
 .incidents__table td { padding: 8px 10px; border-bottom: 1px solid var(--bd); vertical-align: top; }
 .incidents__name { display: block; }
 .incidents__judge { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.incidents__judge input, .incidents__report input {
+/* 판정 대기 행 ⋯ — 훈련 ↔ 실제 변경(03-flows 8, 13-368 ⑤). 끝 칸 오른쪽 위, 메뉴는 버튼 바로 아래 */
+.incidents__switch { float: right; margin: 0 0 4px 8px; }
+.incidents__switch .pop--more { top: 36px; width: max-content; min-width: 10rem; }
+.incidents__judge input, .incidents__report input, .incidents__report select {
   height: 32px; min-width: 14rem; border: 1px solid var(--bd2); border-radius: var(--r);
   background: var(--bg); color: var(--tx); padding: 0 8px; font-size: 14px;
 }
-.incidents__judge input:focus, .incidents__report input:focus { border-color: var(--a400); outline: 2px solid var(--a200); }
+.incidents__judge input:focus, .incidents__report input:focus, .incidents__report select:focus { border-color: var(--a400); outline: 2px solid var(--a200); }
 .incidents__recent { margin: 18px 0 0; font-size: 13px; color: var(--tx2); }
 .incidents__recent ul { margin: 8px 0 0; padding-left: 18px; }
+/* 조치 필요 탭(03-flows 46 · 리뷰 R-277) — 조치가 없는 줄의 경과 숫자만 주황 */
+.violations__late { color: var(--amber); font-weight: 600; }
+.violations__table td:last-child { white-space: nowrap; }
 .incidents--report .card { margin: 0 0 14px; max-width: 36rem; }
 .incidents__report { display: grid; gap: 10px; max-width: 36rem; }
 .incidents__report label span { display: block; font-size: 12px; color: var(--tx2); margin-bottom: 4px; }
-.incidents__report input { width: 100%; }
+.incidents__report input, .incidents__report select { width: 100%; }
 .incidents__report-actions { display: flex; gap: 8px; justify-content: flex-end; }
+/* 훈련 체크 · 자산 검색형 칸(13-343 · 리뷰 R-289) — 첫 칸 체크는 글과 한 줄, 자산 칸 이름은 다른 칸 이름과 같은 꼴 */
+.incidents__report .incidents__drill { display: inline-flex; align-items: center; gap: 6px; justify-self: start; }
+.incidents__report .incidents__drill span { display: inline; margin: 0; font-size: 14px; color: var(--tx); }
+.incidents__report .incidents__drill input { width: 16px; min-width: 0; height: 16px; padding: 0; margin: 0; flex: none; }
+.incidents__report-asset > label { display: block; font-size: 12px; color: var(--tx2); margin-bottom: 4px; }
 
 /* ── 실사 (단계 7) ────────────────────────────────────────── */
 .audit { max-width: 1100px; }
@@ -2707,6 +2894,14 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
 .import__upload p { margin: 0 0 6px; }
 .import__form, .import__apply { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin: 8px 0 14px; }
 .import__form label span { display: block; font-size: 12px; color: var(--tx2); margin-bottom: 4px; }
+/* 원격 접속 기록 가져오기 — 출처 칸은 파일 칸 위 한 줄(리뷰 R-235). 다른 선택 칸과 같은 높이 · 테두리 */
+.access-import__example { margin: 0 0 4px; }
+.access-import__source { flex: 1 1 100%; }
+.access-import__source select {
+  min-width: 12rem; max-width: 100%; height: 32px; padding: 0 8px; border: 1px solid var(--bd2); border-radius: var(--r);
+  background: var(--bg); color: var(--tx); font: inherit; font-size: 14px;
+}
+.access-import__source select:focus { outline: 2px solid var(--a200); outline-offset: -1px; border-color: var(--a400); }
 .import__sub { font-size: 14px; margin: 24px 0 8px; }
 .import__counts { margin: 0 0 6px; font-size: 14px; }
 .import__counts .is-warn { color: var(--amber); } /* 결과 줄 충돌 · 오류 1 이상 — 주의는 주황(design-system, 13-239) */
@@ -2907,6 +3102,9 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
   border: 1px solid var(--bd); border-radius: 8px;
 }
 .exports__mask strong { font-size: 14px; }
+/* 내보내기 사유(13-289) — 가림 스위치 바로 아래, 선택 칸과 기타 메모를 세로로 */
+.exports__reason { display: grid; gap: 10px; }
+.exports__reason select, .exports__reason textarea { width: 100%; max-width: 24rem; }
 .exports__go { display: flex; align-items: center; justify-content: center; width: 100%; text-decoration: none; }
 
 .exports__result.is-made { border-color: var(--a700); }
@@ -2950,6 +3148,8 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
 .inbox__dot { flex: none; width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; border: 1.5px solid var(--tx3); }
 .inbox__dot--on { background: var(--a700); border-color: var(--a700); }
 .inbox__dot--urgent { background: var(--red); border-color: var(--red); }
+/* 이상 행위 알림 셋 — 확인할 일, 주황(13-311) */
+.inbox__dot--check { background: var(--amber); border-color: var(--amber); }
 .inbox__main { flex: 1 1 auto; min-width: 0; display: grid; gap: 3px; }
 .inbox__head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .inbox__kind { color: var(--tx); }
@@ -3006,7 +3206,7 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
 .admin__grid { display: grid; grid-template-columns: minmax(240px, 300px) minmax(0, 1fr); gap: 16px; align-items: start; margin-top: 16px; }
 @media (max-width: 900px) { .admin__grid { grid-template-columns: minmax(0, 1fr); } }
 .admin__list ul { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 2px; }
-.admin__list-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.admin__list-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
 .admin__list-head h2 { margin: 0; }
 .admin__person {
   display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px;
@@ -3029,6 +3229,8 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
 .admin__key { color: var(--tx3); padding-top: 4px; }
 .admin__chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .admin__chips .tag + .tag { margin-left: 0; }
+/* 맡은 자산 · 소프트웨어의 이름이 길면 태그 안에서 줄바꿈한다 — 390px 에서 화면이 옆으로 밀리지 않게(리뷰 R-311) */
+.admin__chips .tag { white-space: normal; overflow-wrap: anywhere; }
 .admin__chip {
   display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 10px; border: 1px solid var(--bd2);
   border-radius: 999px; font-size: 13px;
@@ -3052,7 +3254,9 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
 .admin__help { display: block; font-weight: 400; font-size: 13px; color: var(--tx3); }
 .admin__dirty { background: var(--amberF); }
 .admin__field { display: grid; gap: 6px; font-size: 14px; margin-top: 12px; }
-.admin__field span { font-weight: 600; }
+.admin__field > span, .admin__field > label { font-weight: 600; }
+/* 칸 이름 끝 값 조각 — "변경 사유 · 5년 보관"(03-decisions 13-264 · 리뷰 R-206) */
+.admin__field .admin__field-tail { font-size: 12px; font-weight: 400; color: var(--tx3); }
 .admin__pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 @media (max-width: 700px) { .admin__pair { grid-template-columns: 1fr; } }
 .admin__pair .admin__field { margin-top: 0; }
@@ -3060,6 +3264,10 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
 .admin__actions--start { justify-content: flex-start; }
 .admin__actions--split { justify-content: space-between; align-items: center; }
 .admin__grant { margin: 10px 0; }
+/* 펼친 권한 부여 카드는 목록 머리 아래 한 줄을 다 쓴다 — 제목 옆에 끼어 제목이 세로로 접히지 않게 */
+.admin__list-head .admin__grant { flex: 1 0 100%; margin: 2px 0 0; }
+/* 권한 부여 칸은 좁은 왼쪽 목록 안 — 펼친 후보도 칸 폭 안에 둔다(목록 밖으로 나가 목록이 옆으로 밀리지 않게, 13-367 ①) */
+.admin__grant .pick__pop { min-width: 100%; max-width: 100%; }
 .admin__temp { margin-top: 12px; }
 .admin__temp-value { font-size: 14px; letter-spacing: 0.02em; }
 .admin__diff summary { cursor: pointer; font-size: 13px; color: var(--tx3); margin-top: 4px; }
@@ -3075,19 +3283,15 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
 /* 왼쪽 목록 칸은 넘치지 않는다 — 긴 선택지(이름 · 이메일 · 조직)가 칸을 밀어 오른쪽 편집 칸 밑으로 들어가면 단추를 누를 수 없다 */
 .admin__list { min-width: 0; overflow: hidden; }
 .admin__grant select { width: 100%; min-width: 0; max-width: 100%; }
-.admin__field input, .admin__field select, .admin__add {
+.admin__field > input, .admin__field > select, .admin__add {
   height: 32px; border: 1px solid var(--bd2); border-radius: 6px; background: var(--bg); color: var(--tx); padding: 0 8px; font-size: 14px;
 }
-.admin__field input, .admin__field select { width: 100%; }
+.admin__field > input, .admin__field > select { width: 100%; }
 .admin__add { width: auto; max-width: 100%; min-width: 0; border-radius: 999px; } /* flex 줄 안에서 칸 폭을 넘지 않게 — 긴 이름은 고르기 칸 안에서 잘리고 펼친 목록은 그대로(R-174) */
 .admin a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 
 /* ── 정보 공개 범위(시안 SuperAdminVisibility, 단계 U-4) ── */
 .vis { margin-top: 16px; }
-.vis-info { background: var(--neutF); }
-.vis-info h2 { font-size: 16px; font-weight: 600; margin: 0 0 6px; }
-.vis-info p { margin: 0 0 4px; font-size: 14px; }
-.vis-info .form-help { color: var(--tx2); }
 .vis-table thead th small { display: block; font-weight: 400; color: var(--tx3); }
 .vis-table .vis-group th { background: var(--neutF); font-size: 12px; font-weight: 500; color: var(--tx2); }
 .vis-table tbody th .tag { margin-left: 6px; }
@@ -3127,11 +3331,13 @@ td .person-sub, th .person-sub { display: block; margin-left: 0; overflow: hidde
 .software__sub .person-sub { font-size: inherit; }
 /* 자산 목록의 관리 책임자 열(리뷰 R-53) — 없음은 흐리게, 이관 대기는 이름 아래 작게 */
 .assets__manager .assets__none { color: var(--tx3); }
+/* 공용 자산의 사용 조직(03-flows 6 "공용 배정" · R-273) — "공용 · 재무팀" 의 조직은 둘째 글자색 */
+.assets__shared-org { color: var(--tx2); }
 .assets__manager .assets__pending { display: block; font-size: 13px; color: var(--tx3); overflow: hidden; text-overflow: ellipsis; }
 .btn-link { background: none; border: 0; padding: 0; color: var(--a700); text-decoration: underline; cursor: pointer; font: inherit; }
 .tag--pending { background: var(--amberF); color: var(--amber); }
 .mgr-form { flex-basis: 100%; display: grid; gap: 8px; max-width: 520px; margin-top: 8px; }
-.mgr-form label, .req-row__form label { display: grid; gap: 4px; font-size: 13px; color: var(--tx2); }
+.mgr-form label, .mgr-form__field, .req-row__form label { display: grid; gap: 4px; font-size: 13px; color: var(--tx2); }
 .mgr-transfer {
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0; padding: 12px 16px;
   border: 1px solid var(--a200); background: var(--a50); border-radius: var(--r); font-size: 14px;
@@ -3195,6 +3401,7 @@ td .person-sub, th .person-sub { display: block; margin-left: 0; overflow: hidde
 /* 링크로 된 버튼(주 버튼 · CSV 내보내기)도 버튼과 같은 높이 · 가운데 정렬 — 화면마다 따로 붙이던 규칙을 한 곳에 */
 a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .more { position: relative; }
+.more__error { position: absolute; right: 0; top: calc(100% + 4px); white-space: nowrap; color: var(--red); font-size: 13px; }
 .more__btn { min-width: 40px; justify-content: center; font-size: 16px; letter-spacing: 1px; }
 .pop--more { width: 200px; top: 44px; }
 .pop__item--danger { color: var(--red); }
@@ -3262,8 +3469,45 @@ a.op-toggle__btn:hover { background: var(--hover); }
 .check-menu__panel .check-menu__item:hover { background: var(--hover); }
 .check-menu__item input { margin: 0; }
 
+/* 검색형 사람 선택(13-362 · 리뷰 R-280, core/ui/person-pick.tsx) — 여러 사람 칸은 체크 목록과 같은 자리 · 단추, 한 사람 칸은 선택 칸 자리.
+   펼치면 맨 위 검색 입력, 후보 이름 · 조직(12px --tx3), 휴직 · 퇴사는 회색 태그. 결과 없음 13px --tx3 */
+.check-menu__btn[aria-expanded="true"] { border-color: var(--a700); }
+button.check-menu__btn { font-family: inherit; }
+.pick__chips { list-style: none; display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 6px; padding: 0; }
+.pick__chip { display: inline-flex; align-items: center; gap: 2px; padding: 2px 4px 2px 8px; border: 1px solid var(--bd); border-radius: 999px; font-size: 13px; max-width: 100%; }
+.pick__chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick__chip button, .pick__clear { border: 0; background: none; color: var(--tx3); cursor: pointer; font-size: 14px; line-height: 1; min-width: 24px; min-height: 24px; }
+.pick__search { width: 100%; box-sizing: border-box; margin: 0 0 4px; }
+.pick__list { list-style: none; margin: 0; padding: 0; }
+.pick__opt { display: flex; flex-direction: column; gap: 1px; padding: 5px 6px; border-radius: 4px; cursor: pointer; font-size: 14px; color: var(--tx); }
+.pick__opt.on, .pick__opt:hover { background: var(--hover); }
+.pick__opt--off { cursor: default; color: var(--tx2); }
+.pick__name { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.pick__sub { font-size: 12px; color: var(--tx3); overflow-wrap: anywhere; }
+.pick__empty { margin: 0; padding: 5px 6px; font-size: 13px; color: var(--tx3); }
+/* 폼 안 여러 사람 칸(13-365) — 폭은 폼의 다른 입력 칸과 같고(--field-w), 누르면 입력 칸 폭(최소 280px) · 최대 240px 목록 */
+/* 칩 줄은 칸 묶음 폭을 다 쓰고 넘치면 다음 줄로, 입력 칸만 --field-w */
+.pick--many .pick__box { position: relative; width: var(--field-w, 100%); max-width: 100%; }
+.pick--many .pick__search { height: 32px; margin: 0; border: 1px solid var(--bd2); border-radius: 6px; background: var(--bg); color: var(--tx); padding: 0 8px; font-size: 14px; }
+.pick--many .pick__pop { width: 100%; min-width: 280px; max-width: none; max-height: 240px; }
+/* 좁은 화면 — 칸이 280px 보다 좁으면 목록도 칸 폭에 맞춘다(화면 밖으로 나가지 않게, R-174) */
+@media (max-width: 480px) { .pick--many .pick__pop { min-width: 0; } }
+.pick__row { display: flex; gap: 6px; align-items: flex-start; }
+.pick__check { flex: 0 0 1em; color: var(--a700); }
+.pick__who { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.pick--one { position: relative; }
+.pick__field { display: flex; align-items: center; min-height: 32px; border: 1px solid var(--bd2); border-radius: 6px; background: var(--bg); }
+.pick__placeholder { color: var(--tx3); }
+.pick__value { flex: 1; min-width: 0; min-height: 30px; padding: 0 10px; border: 0; background: none; text-align: left; color: var(--tx); font: inherit; cursor: pointer; }
+.pick__pop {
+  position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; min-width: max(100%, 240px); max-width: 360px; max-height: 320px; overflow: auto;
+  padding: 8px; border: 1px solid var(--bd); border-radius: 8px; background: var(--bg); box-shadow: 0 8px 24px var(--shadow);
+}
+
 /* 결과 문장(13-7, R-36) — 표 위 한 줄. AND · OR 그대로 */
 .filter-sentence { margin: 0 0 10px; font-size: 13px; color: var(--tx2); word-break: keep-all; }
+/* 주소 조건 결과 문장의 "조건 해제"(13-356 ③ · 리뷰 R-270) — 회색 링크 */
+.work-condition__clear { color: var(--tx3); margin-left: 4px; }
 
 /* 즉시 반영 거르기 폼 — "적용" 버튼 없음(S-1, core/ui/auto-filter.tsx) */
 .auto-filter { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; margin: 0 0 16px; }
@@ -3416,6 +3660,9 @@ a.op-toggle__btn:hover { background: var(--hover); }
 .person-action__form select, .person-action input:not([type='checkbox']) {
   width: 100%; height: 36px; border: 1px solid var(--bd2); border-radius: 6px; background: var(--bg); color: var(--tx); padding: 0 10px; font: inherit; font-size: 14px;
 }
+/* 자동 수집으로 들어온 서약은 입력 칸 대신 날짜 글자(리뷰 R-244) — 옆 칸과 높이를 맞춘다 */
+.person-action__synced-label { display: block; }
+.person-action__synced { margin: 0; height: 36px; display: flex; align-items: center; font-size: 14px; font-variant-numeric: tabular-nums; }
 .person-action__text, .person-action__notice { margin: 0; font-size: 14px; color: var(--tx2); }
 .person-action__warn { margin: 0; padding: 10px 12px; border-radius: 8px; font-size: 13px; background: var(--amberF); color: var(--amber); border: 1px solid var(--amberB); }
 .person-action.is-danger .person-action__warn { background: var(--redF); color: var(--red); border-color: var(--redB); }
@@ -3524,11 +3771,19 @@ a.op-toggle__btn:hover { background: var(--hover); }
 .asset-page__card-head h2 { margin: 0; }
 .asset-page__card-help { font-size: 13px; font-weight: 400; color: var(--tx3); }
 .asset-page__card-link { margin-left: auto; font-size: 13px; font-weight: 600; color: var(--a700); text-decoration: none; }
+.asset-page__auto-check { font-size: 12px; color: var(--tx3); white-space: nowrap; }
 .asset-page__ciaSrc { margin-left: 8px; font-size: 13px; color: var(--tx2); }
 .asset-page__card-btn { margin-left: auto; }
 /* 소프트웨어 상세 — 머리 아래에 여는 수정 · 삭제 칸(13-35)과 변경 이력 탭(13-34) */
 .software-edit { margin: 0 0 16px; }
 .software-edit h2 { margin: 0 0 10px; }
+/* 도입 보안 검토(03-flows 35 · 리뷰 R-239, 기준 그림 saas-review-1218) — 관리 책임자 줄 끝 한 조각. 승인 외는 주황 */
+.sw-head-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; font-size: 14px; color: var(--tx2); }
+.sw-head-line > .mgr-head { margin: 0; }
+.sw-head-line > .mgr-head + .sw-review::before { content: '·'; margin-right: 6px; color: var(--tx3); }
+.sw-review.is-warn, .sw-review.is-warn a { color: var(--amber); }
+.sw-review a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.sw-review-form .date-field { width: 12rem; }
 .software-detail__history p { margin: 0 0 10px; font-size: 14px; color: var(--tx2); }
 .asset-page__head-link { margin-left: 8px; vertical-align: middle; }
 .asset-page__inline-link { margin-left: 8px; font-size: 13px; font-weight: 600; color: var(--a700); }
@@ -3567,6 +3822,7 @@ a.op-toggle__btn:hover { background: var(--hover); }
 .software-detail__summary .sd-kpi__big a { color: var(--tx); text-decoration: none; }
 .software-detail__summary .sd-kpi__big a:hover { text-decoration: underline; }
 .software-detail__summary .sd-kpi__big a.is-bad { color: var(--red); }
+.software-detail__summary .sd-kpi__auto { margin-left: 8px; vertical-align: middle; font-weight: 400; }
 .software-detail__summary dd.sd-kpi__sub { font-size: 12px; font-weight: 400; color: var(--tx3); overflow-wrap: anywhere; }
 .software-detail__summary dd.sd-kpi__sub.is-bad { color: var(--red); }
 .software-detail__summary dd.sd-kpi__chart { font-size: 13px; font-weight: 400; display: flex; flex-direction: column; gap: 8px; }
@@ -3646,6 +3902,27 @@ a.op-toggle__btn:hover { background: var(--hover); }
   width: 100%; min-width: 0; height: 34px; padding: 0 10px; border: 1px solid var(--bd2); border-radius: 6px;
   background: var(--bg); color: var(--tx); font: inherit; font-size: 14px; font-weight: 400;
 }
+/* 핵심 자산 복구 계획 구획 · 창(03-flows 40 · 13-302 · 리뷰 R-256, 기준 그림 recovery-plan-1220) — 줄 다섯은 기본 정보 카드와 같은 dl.
+   주의는 그 줄의 글자만 주황(날짜 · 걸린 시간), 기록 없음은 회색. 머리 태그는 "복구 계획 없음" 하나 */
+.asset-recovery { margin: 0 0 16px; }
+.asset-recovery__head .asset-recovery__more { margin-left: auto; }
+.asset-recovery__dl { grid-template-columns: 88px minmax(0, 1fr); }
+.asset-recovery__warn { color: var(--amber); font-weight: 600; }
+.asset-recovery__none { color: var(--tx3); }
+.asset-recovery__tag { margin-left: 6px; }
+.recovery-dialog select, .recovery-dialog input:not([type]), .recovery-dialog input[type='number'] {
+  width: 100%; min-width: 0; height: 34px; padding: 0 10px; border: 1px solid var(--bd2); border-radius: 6px;
+  background: var(--bg); color: var(--tx); font: inherit; font-size: 14px; font-weight: 400;
+}
+.recovery-dialog__took { margin: 0; padding: 0; border: 0; min-width: 0; }
+.recovery-dialog__took legend { padding: 0; margin-bottom: 6px; }
+.recovery-dialog__pair { display: grid; grid-template-columns: 5rem auto 5rem auto; align-items: center; gap: 6px; font-weight: 400; }
+.recovery-dialog--wide { width: min(640px, calc(100vw - 32px)); }
+.recovery-dialog__scroll { overflow-x: auto; margin: 8px 0 12px; }
+.recovery-dialog__table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.recovery-dialog__table th, .recovery-dialog__table td { padding: 6px 8px; border-bottom: 1px solid var(--bd); text-align: left; vertical-align: top; }
+.recovery-dialog__table th { color: var(--tx3); font-weight: 600; white-space: nowrap; }
+.recovery-dialog__table td:first-child, .recovery-dialog__table td:nth-child(2) { white-space: nowrap; }
 .loan-extend__now { display: flex; justify-content: space-between; gap: 12px; margin: 0; font-size: 14px; color: var(--tx2); }
 .loan-extend__now strong { color: var(--tx); font-weight: 600; }
 
@@ -3721,6 +3998,31 @@ a.op-toggle__btn:hover { background: var(--hover); }
 .fb-detail__status > label, .fb-detail__issue > label, .fb-detail__git h3 { font-size: 13px; font-weight: 600; color: var(--tx2); margin: 0; }
 .fb-detail__git { display: grid; gap: 6px; align-content: start; justify-items: start; }
 .fb-detail__row { display: flex; gap: 8px; align-items: center; }
+.fb-detail__status-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.fb-detail__label, .fb-detail__manual > label { font-size: 13px; font-weight: 600; color: var(--tx2); }
+.fb-detail__actions { flex-wrap: wrap; }
+.fb-detail__notify { color: var(--tx3); font-size: 13px; }
+.fb-detail__reject, .fb-detail__manual { display: grid; gap: 6px; }
+/* 의견 처리 단계 줄(13-374 ④ · 리뷰 R-306, 기준 그림 infographic-1226/feedback.png) — 지난 단계는 채운 점, 지금 단계는 테두리 점 + 굵은 글,
+   점 사이 선은 지난 구간만 진하게. 선은 꾸밈이라 가상 요소 */
+.fb-steps { list-style: none; margin: 2px 0 0; padding: 0; display: flex; }
+.fb-steps li {
+  position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  font-size: 12px; color: var(--tx3); text-align: center;
+}
+.fb-steps i { position: relative; z-index: 1; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--bd2); background: var(--bg); }
+.fb-steps li + li::before {
+  content: ""; position: absolute; top: 6px; right: calc(50% + 10px); left: calc(-50% + 10px); height: 2px; background: var(--bd);
+}
+.fb-steps li.is-done i { background: var(--a700); border-color: var(--a700); }
+.fb-steps li.is-done + li::before { background: var(--a700); }
+.fb-steps li.is-current i { border-color: var(--a700); box-shadow: 0 0 0 3px var(--a50); }
+.fb-steps li.is-current { color: var(--a900); font-weight: 600; }
+/* 공개 등록 경고 태그 + 넣지 않는 네 가지 취소선 칩 */
+.fb-warn { display: grid; gap: 6px; justify-items: start; }
+.fb-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.fb-chips li { font-size: 12px; padding: 1px 8px; border-radius: 10px; background: var(--neutF); color: var(--tx2); }
+.fb-chips s { text-decoration-thickness: 1px; }
 @media (max-width: 540px) {
   .fb-detail__body { grid-template-columns: 1fr; }
   .fb-detail__body dt { margin-top: 4px; }
@@ -3948,11 +4250,6 @@ a.op-toggle__btn:hover { background: var(--hover); }
 .sw-legend li { display: flex; align-items: center; min-width: 0; white-space: nowrap; }
 .sw-legend__name { overflow: hidden; text-overflow: ellipsis; margin-right: 6px; }
 .sw-legend b { font-weight: 600; }
-.sw-seatbar { display: flex; height: 12px; gap: 2px; border-radius: 4px; overflow: hidden; }
-.sw-seatbar span { display: block; min-width: 2px; }
-.sw-seatbar__used { background: var(--a400); }
-.sw-seatbar__free { background: var(--a50); box-shadow: inset 0 0 0 1px var(--bd2); }
-.sw-seatbar__over { background: var(--red); }
 .sw-renewline { position: relative; height: 40px; margin: 4px 7px 0; }
 .sw-renewline__rule { position: absolute; left: 0; right: 0; top: 7px; height: 2px; background: var(--a200); }
 .sw-renewline__dot { position: absolute; top: 1px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--a700); }
@@ -4189,6 +4486,37 @@ a.people-fig__chip[aria-current] { border-color: var(--a700); color: var(--a700)
 .log-review__dialog::backdrop { background: color-mix(in srgb, var(--bg) 72%, transparent); overflow: hidden; overscroll-behavior: contain; }
 .log-review__dialog-title { margin: 0 0 6px; font-size: 16px; font-weight: 700; }
 .log-review__auto { margin: 0 0 14px; font-size: 13px; color: var(--tx3); }
+/* 서버 OS 업데이트 완료 창의 자동 줄(13-312 · 리뷰 R-264) — 위 자동 줄과 붙이고 판 번호는 고정폭 */
+.log-review__auto:has(+ .log-review__auto-line) { margin-bottom: 4px; }
+.log-review__auto-val { font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--tx2); }
+.log-review__auto-val.is-warn { font-family: inherit; color: var(--amber); font-weight: 600; }
+/* 공개 서버 점검 완료 창의 자동 표(13-319 ④ · 리뷰 R-271) — 창을 넓히고 표만 스크롤, 관리 · DB 포트 칸만 주황 */
+.log-review__dialog:has(.log-review__auto-table) { width: min(640px, calc(100vw - 32px)); }
+.log-review__auto-table { margin: -6px 0 14px; max-height: 260px; overflow: auto; overscroll-behavior: contain; border: 1px solid var(--bd); border-radius: 8px; }
+.log-review__auto-table table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.log-review__auto-table th { position: sticky; top: 0; background: var(--bg); text-align: left; font-weight: 600; color: var(--tx2); }
+.log-review__auto-table th, .log-review__auto-table td { padding: 6px 10px; border-bottom: 1px solid var(--bd); white-space: nowrap; }
+.log-review__auto-table tr:last-child td { border-bottom: 0; }
+.log-review__auto-table td.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.log-review__auto-table td .is-warn { color: var(--amber); font-weight: 600; }
+.log-review__auto-table > .log-review__auto { margin: 0; padding: 6px 10px; border-top: 1px solid var(--bd); }
+/* 보안시스템 정책 검토 — 자산마다 이상 유무 · 메모(03-flows 26, 13-314 · 리뷰 R-266). 표 본문 14px, 창 안에서만 스크롤 */
+.log-review__dialog:has(.log-review__items) { width: min(760px, calc(100vw - 32px)); }
+.log-review__items { margin: 0 0 14px; max-height: 320px; }
+.log-review__items table { font-size: 14px; }
+.log-review__items td { vertical-align: middle; }
+.log-review__seg--sm .log-review__opt { height: 28px; padding: 0 8px; font-size: 13px; }
+.log-review__item-memo { width: 100%; min-width: 12rem; font: inherit; font-size: 14px; padding: 4px 8px; border: 1px solid var(--bd); border-radius: 6px; background: var(--bg); color: var(--tx); }
+.log-review__seg-box:disabled .log-review__opt { cursor: not-allowed; }
+.log-review__auto-table:focus-visible { outline: 2px solid var(--a700); outline-offset: 2px; }
+/* 인터넷 접속 통제 확인 "단말 없음 k명" 펼침(13-358) — 숫자 자체가 버튼, 목록은 값 줄 바로 아래 · 10줄 넘으면 창 안 스크롤 */
+.log-review__auto-toggle { padding: 0; border: 0; background: none; font: inherit; font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--tx2); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.log-review__auto-toggle.is-warn { font-family: inherit; color: var(--amber); font-weight: 600; }
+.log-review__auto-toggle:focus-visible { outline: 2px solid var(--a700); outline-offset: 2px; border-radius: 2px; }
+.log-review__auto-caret { margin-left: 2px; font-size: 12px; }
+.log-review__people { max-height: 320px; }
+.log-review__people table { font-size: 14px; }
+.log-review__people th { font-size: 12px; }
 .log-review__form { display: grid; gap: 14px; }
 .log-review__seg-box { margin: 0; padding: 0; border: 0; min-width: 0; }
 .log-review__seg-box legend { padding: 0; margin-bottom: 6px; font-size: 13px; font-weight: 600; color: var(--tx2); }
@@ -4203,18 +4531,22 @@ a.people-fig__chip[aria-current] { border-color: var(--a700); color: var(--a700)
   width: 100%; min-width: 0; padding: 8px 10px; border: 1px solid var(--bd2); border-radius: 6px;
   background: var(--bg); color: var(--tx); font: inherit; font-size: 14px; font-weight: 400; resize: vertical; line-height: 1.6;
 }
+/* 검토자 선택 칸(직무 분리 보완 검토, 리뷰 R-270) — 입력(.input) 그대로, 창 너비 · 보통 굵기 */
+.log-review__field select.input { width: 100%; min-width: 0; font-weight: 400; }
 .log-review__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 
 /* ── 정기 점검 (R-188, 03-flows 26 · 13-249, 그림 periodic-checks-1216) ─────────── */
 /* 구획 셋(매월 · 분기 · 연 1회)마다 업무 줄. 기한 지남만 주황(13-222). 좁으면 줄이 두 줄로 접힌다 — 업무 이름 위, 기간 · 상태 아래 */
 .checks { max-width: 1100px; container-type: inline-size; }
-.checks__table { width: 100%; border-collapse: collapse; }
+.checks__table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+/* 칸 폭(colgroup) — 위 표와 "완료 n건" 안의 표가 같은 값을 써서 줄이 맞는다(13-326 · 리뷰 R-278) */
+.checks__c2 { width: 9rem; }
+.checks__c3 { width: 34%; }
+.checks__c4 { width: 16rem; }
 .checks__table thead th {
   text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--bd);
   font-size: 12px; font-weight: 600; color: var(--tx3);
 }
-.checks__table thead th:nth-child(2) { width: 9rem; }
-.checks__table thead th:nth-child(3) { width: 34%; }
 .checks__group th {
   text-align: left; padding: 8px 10px; background: var(--neutF); border-bottom: 1px solid var(--bd);
   font-size: 13px; font-weight: 600; color: var(--tx2);
@@ -4232,8 +4564,18 @@ a.people-fig__chip[aria-current] { border-color: var(--a700); color: var(--a700)
 /* 창은 줄 끝 칸 안에 있다 — 칸의 오른쪽 정렬 · 줄바꿈 없음을 물려받지 않는다 */
 .checks__act > dialog { text-align: left; white-space: normal; }
 .checks__link { font-size: 13px; color: var(--a700); text-decoration: none; }
+.checks__note-link { color: var(--a700); }
 .checks__link:hover { text-decoration: underline; }
+/* 접힌 줄 — "완료 n건" · "대상 없음 n건"(13-326 ① ② · 리뷰 R-278, 그림 periodic-load-1222). 12px --tx3, 처음에는 접힘 */
+.checks__fold > td { padding: 0; border-bottom: 1px solid var(--bd); }
+.checks__fold summary { padding: 8px 10px; font-size: 12px; color: var(--tx3); cursor: pointer; }
+.checks__fold summary:focus-visible { outline: 2px solid var(--a700); outline-offset: -2px; }
+.checks__table--inner .checks__row:last-child > * { border-bottom: 0; }
+.checks__none { margin: 0; padding: 0 10px 8px 22px; list-style: none; display: grid; gap: 4px; font-size: 12px; color: var(--tx3); }
 @container (width < 560px) {
+  /* 좁으면 줄이 격자로 접히므로 칸 폭을 풀어 준다 — 9rem + 34% + 16rem 이 390px 를 넘는다 */
+  .checks__table { table-layout: auto; }
+  .checks__table col { width: auto; }
   .checks__table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .checks__row { display: grid; grid-template-columns: auto 1fr; grid-template-areas: 'task task' 'period state' 'act act'; border-bottom: 1px solid var(--bd); padding: 8px 10px; gap: 2px 12px; }
   .checks__row > * { padding: 0; border: 0; }
@@ -4269,6 +4611,74 @@ a.people-fig__chip[aria-current] { border-color: var(--a700); color: var(--a700)
 .netmap__act a { font-size: 13px; color: var(--a700); text-decoration: none; }
 .netmap__act a:hover { text-decoration: underline; }
 .netmap__file { font: inherit; font-size: 14px; font-weight: 400; color: var(--tx); max-width: 100%; }
+
+/* 네트워크 구성도 클라우드 탭(screens "클라우드 탭", 기준 그림 docs/design/mockup/cloud-map-1223/README.md v1.0 · 리뷰 R-294).
+   상자 · 띠 · 화살표 자리는 core/domain/cloud/map-layout.ts 가 계산한다 — 여기는 모양만. 그림 영역만 가로 스크롤 */
+.netmap > .tabs--panels, .cmap__tabrow { margin-bottom: 12px; }
+.cmap__tabrow { display: flex; align-items: flex-end; gap: 8px; box-shadow: inset 0 -1px 0 var(--bd); }
+.cmap__tabrow .tabs--panels { box-shadow: none; flex: 1 1 auto; min-width: 0; }
+.cmap__tools { display: flex; align-items: center; gap: 6px; padding-bottom: 6px; }
+.cmap__card { padding: 16px; }
+.cmap__sum { margin: 0 0 12px; font-size: 12px; color: var(--tx3); }
+.cmap__warn { margin: 0 0 12px; font-size: 13px; color: var(--amber); background: var(--amberF); border: 1px solid var(--amberB); border-radius: 6px; padding: 6px 10px; }
+.cmap__scroll { overflow-x: auto; contain: inline-size; }
+.cmap { min-width: 0; }
+.cmap__dia { position: relative; }
+.cmap__svg { position: absolute; left: 0; top: 0; overflow: visible; }
+.cmap__vpc { fill: none; stroke: var(--bd2); }
+.cmap__band { fill: var(--hover); stroke: var(--bd); }
+.cmap__band--pub { fill: var(--a50); stroke: var(--a200); }
+.cmap__peer { stroke: var(--tx3); stroke-width: 1.25; }
+.cmap__edge { fill: none; stroke: var(--tx3); stroke-width: 1.25; stroke-linejoin: round; }
+.cmap__edge.is-hi { stroke: var(--a700); stroke-width: 2; }
+.cmap__edge.is-lo { stroke: var(--bd); }
+.cmap__head { fill: var(--tx3); }
+.cmap__head--hi { fill: var(--a700); }
+.cmap__vpchead { position: absolute; font-size: 13px; font-weight: 600; white-space: nowrap; color: var(--tx); }
+.cmap__vpchead span { margin-left: 6px; font-size: 12px; font-weight: 400; color: var(--tx3); }
+.cmap__bandhead { position: absolute; font-size: 12px; color: var(--tx2); white-space: nowrap; }
+.cmap__bandhead b { font-weight: 600; color: var(--tx); }
+.cmap__mono { font-family: var(--mono); font-size: 12px; }
+.cmap__peerlabel { position: absolute; font-size: 12px; color: var(--tx3); }
+.cmap__inet {
+  position: absolute; display: flex; align-items: center; justify-content: center; border-radius: 999px;
+  background: var(--tx); color: var(--bg); font-size: 13px; font-weight: 600;
+}
+.cmap__box {
+  position: absolute; display: flex; flex-direction: column; justify-content: center; gap: 1px; padding: 5px 10px; text-align: left;
+  background: var(--bg); border: 1px solid var(--bd2); border-radius: 6px; color: var(--tx); font: inherit; cursor: pointer;
+}
+.cmap__box:hover { background: var(--hover); }
+.cmap__box:focus-visible { outline: 2px solid var(--a700); outline-offset: 2px; }
+.cmap__box.is-group { box-shadow: 3px 3px 0 -1px var(--bg), 3px 3px 0 0 var(--bd2), 6px 6px 0 -1px var(--bg), 6px 6px 0 0 var(--bd2); }
+.cmap__box.is-missing { border-style: dashed; border-color: var(--amber); }
+.cmap__box.is-missing .cmap__boxsub { color: var(--amber); }
+.cmap__box.is-on { border: 2px solid var(--a700); padding: 4px 9px; }
+.cmap__box.is-dim { opacity: .35; }
+.cmap__name, .cmap__boxsub { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cmap__name { font-size: 13px; font-weight: 600; }
+.cmap__boxsub { font-size: 12px; color: var(--tx3); }
+.cmap__tag { margin-right: 4px; line-height: 16px; padding: 0 6px; }
+.cmap__bundle {
+  position: absolute; padding: 0 8px; font: inherit; font-size: 12px; color: var(--tx2); background: var(--bg);
+  border: 1px solid var(--bd2); border-radius: 999px; cursor: pointer; white-space: nowrap;
+}
+.cmap__pop {
+  position: absolute; z-index: 5; padding: 10px 12px; font-size: 13px; background: var(--bg); border: 1px solid var(--bd);
+  border-radius: 8px; box-shadow: 0 2px 8px var(--shadow);
+}
+.cmap__poptitle { margin: 0 0 6px; font-weight: 600; }
+.cmap__pop ul { margin: 0; padding: 0; list-style: none; }
+.cmap__poprow { display: flex; gap: 8px; justify-content: space-between; padding: 3px 0; border-top: 1px solid var(--bd); }
+.cmap__poprow a { color: var(--a700); }
+.cmap__poprow > span:last-child { color: var(--tx3); }
+.cmap__popfoot { margin: 6px 0 0; padding-top: 6px; border-top: 1px solid var(--bd); color: var(--tx2); font-size: 12px; overflow-wrap: anywhere; }
+.cmap__popmiss { color: var(--amber) !important; }
+.cmap__more { margin-top: 8px; }
+.cmap__legend { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 14px; font-size: 12px; color: var(--tx3); }
+.cmap__unplaced { margin-top: 10px; font-size: 13px; }
+.cmap__unplaced summary { color: var(--a700); cursor: pointer; font-size: 12px; text-decoration: underline; }
+.cmap__unplaced table { margin-top: 8px; font-size: 13px; }
 @container (width < 560px) {
   .netmap__table thead { display: none; }
   .netmap__table tbody > tr { display: grid; grid-template-columns: auto auto 1fr auto; column-gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--bd); }
@@ -4308,6 +4718,8 @@ a.people-fig__chip[aria-current] { border-color: var(--a700); color: var(--a700)
 .access-setting__form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 16px; align-items: start; }
 .access-setting__field { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 13px; font-weight: 600; color: var(--tx2); }
 .access-setting__field .field-error { margin: 0; }
+/* 칸은 위 "입력" 꼴(.input) — 라벨의 굵기 · 색을 물려받지 않는다(리뷰 R-203) */
+.access-setting__field .input, .access-setting__field .date-input { font-weight: 400; }
 .access-setting__form > .field-error { grid-column: 1 / -1; margin: 0; }
 .access-setting__actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 8px; }
 .access-setting__off { align-self: flex-start; color: var(--red); border-color: var(--red); }
@@ -4328,3 +4740,145 @@ a.people-fig__chip[aria-current] { border-color: var(--a700); color: var(--a700)
 }
 /* 카드 안 단추는 글자 폭 — 세로 flex 가 늘이지 않게 */
 .access-setting__card > .btn { align-self: flex-start; }
+
+/* PC 보안 상태 한 줄(03-decisions 13-278 ④ · 리뷰 R-231) — "준수" 만 청록, 어긴 항목 · 90일 지남은 주황. 붉은색은 쓰지 않는다 */
+.endpoint-line__ok { color: var(--a700); font-weight: 600; }
+.endpoint-line__warn { color: var(--amber); font-weight: 600; }
+/* 일반 설정 › 외부 연동 줄 — 상태 태그 + 마지막 수집 시각(13-278 ④, Slack 연결 줄과 같은 꼴) */
+.integration-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* AWS 읽기 연결(리뷰 R-288) — 줄 아래 회색 작은 글자 두 갈래, 실패 · 권한 없음만 주황 */
+.integration-stack { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.integration-sub { margin: 0; font-size: 12px; color: var(--tx3); display: flex; flex-wrap: wrap; column-gap: 16px; row-gap: 2px; }
+.integration-sub__part.is-warn { color: var(--amber); }
+/* 보안 교육 · 서약 자동 수집 줄(리뷰 R-244) — 회색 작은 글자 버튼 "원장에 없는 이메일 n", 숫자만 주황. 누르면 표 창 */
+.sync-unknown__open { padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; min-height: 24px; }
+.sync-unknown__open:focus-visible { outline: 2px solid var(--a400); outline-offset: 2px; border-radius: 4px; }
+.sync-unknown__count { color: var(--amber); font-weight: 600; }
+.sync-unknown__dialog .table-scroll { margin-bottom: 14px; max-height: 50dvh; overflow: auto; }
+.sync-unknown__table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.sync-unknown__table th { text-align: left; font-weight: 600; color: var(--tx2); padding: 6px 8px; border-bottom: 1px solid var(--bd); }
+.sync-unknown__table td { padding: 6px 8px; border-bottom: 1px solid var(--bd); }
+.sync-unknown__table .num { text-align: right; }
+.contract__auto { margin: 4px 0 12px; }
+.accruals__estimate { font-size: 12px; color: var(--tx3); }
+.accruals__cell > .tag { justify-self: start; }
+.info-month__cloud { flex-basis: 100%; margin: -4px 0 0; font-size: 12px; color: var(--tx3); }
+.info-month__cloud a { color: inherit; }
+.log-review__field .login__pw { display: block; }
+.log-review__field .login__pw input { width: 100%; }
+
+/* 클라우드 목록 대조 결과(13-280 ④ · 리뷰 R-233) — 건수 줄은 가져오기 결과 줄과 같은 꼴, 오류만 붉은색 · 목록에 없음은 주황 */
+.cloud-check__counts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.cloud-check__counts .is-warn { color: var(--amber); }
+.cloud-check__counts .is-error { color: var(--red); }
+.cloud-check__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 16px; }
+.cloud-check__head .import__sub { margin: 0; }
+.cloud-check__act { display: flex; align-items: center; gap: 8px; }
+/* 새로 생김 표 — 자산 목록 표와 같은 줄 꼴(머리 12px · 본문 14px · 줄 선). 열 다섯: 체크 칸 · 자원 ID · 종류 · 리전 · 태그 */
+.cloud-check__table { width: 100%; min-width: 640px; border-collapse: collapse; table-layout: fixed; }
+.cloud-check__table th:nth-child(1) { width: 40px; }
+.cloud-check__table th:nth-child(2) { width: 30%; }
+.cloud-check__table th:nth-child(3) { width: 14%; }
+.cloud-check__table th:nth-child(4) { width: 18%; }
+.cloud-check__pick { width: 40px; }
+.cloud-check__id { max-width: 22rem; }
+.cloud-check__rid { display: block; font-family: var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 연결 후보(13-313 · 리뷰 R-265) — 자원 ID 아래 둘째 줄 13px 회색, 자산번호만 고정폭. 행 끝 칸은 버튼 하나 */
+.cloud-check__link { display: block; margin-top: 2px; font-size: 13px; color: var(--tx3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cloud-check__link a { color: inherit; }
+.cloud-check__link .mono { font-family: var(--mono); }
+.cloud-check__table th.cloud-check__actcol, .cloud-check__actcol { width: 72px; text-align: right; }
+.cloud-link__rows { display: grid; gap: 6px; margin: 8px 0 16px; font-size: 13px; }
+.cloud-link__rows > div { display: grid; grid-template-columns: 72px 1fr; gap: 12px; }
+.cloud-link__rows dt { color: var(--tx3); }
+.cloud-link__rows dd { margin: 0; font-family: var(--mono); overflow-wrap: anywhere; }
+/* 임직원 상세 머리의 보안 서약 · 교육(리뷰 R-238) — 빠진 것만 주황 글자, 서약서가 있으면 날짜가 다운로드 링크 */
+.person__meta .person__sec { gap: 4px; }
+.person__meta .person__warn { color: var(--amber); }
+/* 외부 인력 종료 예정 30일 안 "n일 남음"(리뷰 R-254, 13-224 꼴) — 무채색 */
+.person__meta .person__soon { color: var(--tx3); }
+/* 배정 창 — 받는 사람에게 서약 기록이 없으면 칸 아래 주황 한 줄(막지 않는다) */
+.assign-pledge, .actions__panel .assign-pledge { margin: 0; font-size: 13px; color: var(--amber); }
+
+/* 개인정보 접속기록(screens "개인정보 접속기록", 13-289 · 리뷰 R-243) — 변경 이력 표와 같은 꼴 */
+.pi-access { max-width: 1100px; }
+.pi-access__scroll { overflow-x: auto; }
+.pi-access__table { width: 100%; min-width: 640px; border-collapse: collapse; }
+.pi-access__table th {
+  text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--bd);
+  font-size: 12px; font-weight: 600; color: var(--tx3); white-space: nowrap;
+}
+.pi-access__table td { padding: 7px 10px; border-bottom: 1px solid var(--bd); font-size: 14px; vertical-align: top; }
+.pi-access__table td:first-child, .pi-access__table td:nth-child(4) { white-space: nowrap; }
+.pi-access__table tbody tr:hover { background: var(--hover); }
+
+/* 관리자 설정 › 기능(screens "관리자 설정" 기능 줄, 03-decisions 13-341 · 리뷰 R-287) — 묶음 이름 12px --tx3, 그 아래 기능마다 체크박스 한 줄 */
+.features { display: grid; gap: 18px; }
+.features__group { margin: 0; padding: 0; border: 0; min-width: 0; }
+.features__legend { padding: 0; margin-bottom: 6px; font-size: 12px; color: var(--tx3); }
+.features__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.features__item { display: inline-flex; align-items: center; gap: 8px; min-height: 28px; font-size: 14px; cursor: pointer; }
+.features__item:has(input:disabled) { cursor: default; color: var(--tx2); }
+.features__item input { inline-size: 16px; block-size: 16px; margin: 0; accent-color: var(--a700); }
+.features__counts { margin: 0 0 4px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.features__keep { margin: 0 0 14px; font-size: 12px; color: var(--tx3); }
+/* 임직원 자동 반영을 처음 켤 때(screens 관리자 설정 기능 예외 · 리뷰 R-300) — 이름 다섯 줄 · 외 n명 · 목록 다운로드 */
+.features__sync { margin: 0 0 14px; }
+.features__sync-names { margin: 4px 0 8px; padding: 0; list-style: none; font-size: 13px; line-height: 1.7; }
+.features__sync-none { color: var(--tx3); }
+.features__sync-fail { margin: 0; font-size: 13px; color: var(--amber); }
+
+/* 외부 공개 후보 줄(03-flows 42 · 리뷰 R-271) — 목록 이름 아래 · 상세 근거 줄 아래 같은 꼴 */
+.public-candidate { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 4px; white-space: normal; }
+.public-candidate__text { flex-basis: 100%; font-size: 12px; line-height: 1.4; color: var(--tx2); font-variant-numeric: tabular-nums; }
+.assets__mark { display: flex; flex-wrap: wrap; align-items: end; gap: 0 10px; }
+.assets__mark > label { flex-basis: 100%; }
+.assets__mark-pending { font-size: 13px; color: var(--tx2); padding-bottom: 6px; }
+.assets__mark-pending .tnum { color: var(--amber); font-weight: 600; }
+.asset-page__public .is-warn { color: var(--amber); font-weight: 600; }
+/* 무선 AP 약한 값(03-flows 26 · 13-320 · 리뷰 R-272) — 값 글자만 주황, 태그 없음 */
+.asset-page__weak { color: var(--amber); font-weight: 600; }
+
+/* 설정 "설치 위치"(screens "설치 위치", 03-flows 26 · 리뷰 R-268) — 분류 탭 안 자산 표(`.class-assets__table`)와 같은 꼴 */
+.locations__scroll { overflow-x: auto; contain: paint; }
+.locations__table { width: 100%; min-width: 520px; border-collapse: collapse; font-size: 14px; }
+.locations__table th, .locations__table td { padding: 8px 10px; border-bottom: 1px solid var(--bd); text-align: left; vertical-align: middle; }
+.locations__table thead th { font-size: 12px; font-weight: 600; color: var(--tx3); }
+.locations__table th.num, .locations__table td.num { text-align: right; width: 6rem; font-variant-numeric: tabular-nums; }
+.locations__table td:first-child { overflow-wrap: anywhere; }
+.locations__actions { width: 1%; white-space: nowrap; }
+.locations__row-buttons { display: inline-flex; gap: 6px; align-items: center; }
+.locations__empty { color: var(--tx3); font-size: 14px; }
+/* 합침 확인 창(13-353 · R-297) — 줄 끝 칸(nowrap) 안에 있어도 창 글은 줄바꿈한다. 본문 세 줄은 글머리 없이 한 줄씩 */
+.locations__merge { white-space: normal; }
+.locations__merge-lines { list-style: none; padding: 0; margin-bottom: 8px; }
+.locations__merge-warn { margin: 0 0 16px; }
+.locations__form { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin: 0 0 16px; }
+.locations__form--row { margin: 0; justify-content: flex-end; }
+.locations__field { display: grid; gap: 4px; font-size: 13px; }
+.locations__field input { min-width: 16rem; }
+.locations__check { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; min-height: 36px; }
+.locations__buttons { display: inline-flex; gap: 6px; }
+
+/* 계약 상세 "보안 조항" 칸(03-flows 44 · 리뷰 R-275) — 결과 "없음" 만 주황 */
+.contract__security-val.is-warn { color: var(--amber); }
+
+/* 원장에 없는 앱 구획(screens "원장에 없는 앱" · 03-flows 47 · 리뷰 R-301, 기준 그림 saas-discovery-1224 1안) — 소프트웨어 목록 위 접힌 구획 */
+.unlisted { margin: 0 0 16px; padding: 10px 14px; border: 1px solid var(--bd); border-radius: 10px; background: var(--bg); }
+.unlisted > summary { cursor: pointer; font-size: 14px; font-weight: 600; color: var(--tx); min-height: 24px; }
+.unlisted > summary:focus-visible { outline: 2px solid var(--a400); outline-offset: 2px; border-radius: 4px; }
+.unlisted .table-scroll { margin-top: 8px; }
+.unlisted__table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.unlisted__table th, .unlisted__table td { padding: 7px 8px; border-bottom: 1px solid var(--bd); text-align: left; vertical-align: middle; }
+.unlisted__table thead th { font-size: 13px; font-weight: 600; color: var(--tx2); }
+.unlisted__table .num { text-align: right; }
+.unlisted__name { font-weight: 400; color: var(--tx); overflow-wrap: anywhere; }
+.unlisted__act { text-align: right; white-space: nowrap; }
+.unlisted__act .btn + .btn { margin-left: 6px; }
+.unlisted__table--excluded { color: var(--tx2); }
+.unlisted__dialog { width: min(560px, calc(100vw - 32px)); }
+.unlisted__pick { display: grid; gap: 6px; margin-top: 10px; }
+.unlisted__pick label { font-size: 13px; color: var(--tx2); }
+.unlisted__new { margin-top: 12px; }
+.unlisted__close { display: inline-block; margin-top: 8px; font-size: 13px; color: var(--tx3); min-height: 24px; }
+.unlisted__close:hover { text-decoration: underline; }

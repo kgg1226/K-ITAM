@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { expect, test, type Page } from '@playwright/test'
-import { watchErrors } from './helpers'
+import { pickChip, watchErrors } from './helpers'
 
 /**
  * 리뷰 R-65 ② — 소프트웨어 · 임직원 칸(QA 순회 2026-12-03 #2 · #10 · #12 · #13).
@@ -58,8 +58,7 @@ test('나 · 차 · 타 — 처음 플랜으로 시트 초과 상자가 뜨고, 
   await expect(seat).toBeEnabled()
 
   // 사람만 고르면 — 꽉 찬 플랜의 시트 상한 줄이 서고 할당 단추가 꺼진다(13-223)
-  await form.getByRole('searchbox').fill(p3!.name)
-  await form.getByLabel(p3!.name, { exact: true }).check()
+  await pickChip(form.locator('.pick--many'), p3!.name)
   const box = form.getByRole('alert')
   await expect(box).toBeVisible()
   await expect(box).toContainText('상한 둘')

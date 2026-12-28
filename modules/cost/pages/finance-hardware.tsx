@@ -6,7 +6,8 @@ import { orNotFound } from '@/core/http/page-guard'
 import { won } from '@/core/domain/money-view'
 import { FilterBar } from '@/core/ui/filter-bar'
 import { PageHead } from '@/core/ui/page-head'
-import { assetHref, assetListHref, dashboardHref } from '@/core/ui/links'
+import { assetHref, assetListHref, dashboardHref, financeHardwareHref } from '@/core/ui/links'
+import { pageParam } from '@/core/domain/page-range'
 import { ExcludedList } from './excluded-list'
 import { getHardwareFinance } from '../service'
 import type { HardwareFinanceDto, ReplacementCellDto } from '../dto'
@@ -37,14 +38,17 @@ function cellText(c: ReplacementCellDto | undefined): string {
  */
 export default async function FinanceHardwarePage(props: {
   params: Promise<{ locale: string }>
-  searchParams: Promise<{ category?: string | string[] }>
+  searchParams: Promise<{ category?: string | string[]; excluded?: string; page?: string }>
 }) {
   const ctx = await requireCtx()
   if (!canSeeCost(ctx)) notFound()
   const { locale } = await props.params
   const q = await props.searchParams
   const category = typeof q.category === 'string' && q.category !== 'all' ? q.category : null
-  const d = await orNotFound(getHardwareFinance(ctx, category))
+  // "계산 제외" 펼침과 그 쪽은 주소에 남긴다(13-363 ④). 접혀 있으면 서버는 숫자만 보낸다(②)
+  const excludedOpen = q.excluded === '1'
+  const d = await orNotFound(getHardwareFinance(ctx, category, undefined, excludedOpen ? pageParam(q.page) : null))
+  const catKeep = d.category ?? undefined
 
   return (
     <section className="fin-page">
@@ -70,27 +74,19 @@ export default async function FinanceHardwarePage(props: {
           <Table d={d} locale={locale} />
         </>
       )}
-      {/* 계산 제외 — 누르면 그 자리에서 펼친다(13-199 ②). 줄은 숫자를 센 함수가 같이 만든다 — 자산 목록에 거르기를 더하지 않는다 */}
+      {/* 계산 제외 — 누르면 그 자리에서 한 쪽 50건을 펼친다(13-199 ② · 13-363). 줄은 숫자를 센 함수가 같이 만든다 — 자산 목록에 거르기를 더하지 않는다 */}
       {d.excluded > 0 && (
         <ExcludedList
           button={h.excludedButton(d.excluded)} why={h.excludedWhy}
           rows={d.excludedRows.map((r) => ({ id: r.id, name: r.name, missing: r.missing.map((m) => h.missing[m]).join(' · '), href: assetHref(locale, r.id) }))}
+          range={d.excludedRange} total={d.excluded}
+          path={financeHardwareHref(locale)} keep={{ category: catKeep, excluded: '1' }}
+          toggleHref={financeHardwareHref(locale, { category: catKeep, ...(excludedOpen ? {} : { excluded: '1' as const }) })}
         />
       )}
 
-      <div className="fin-page__boxes">
-        {h.boxes.map((b) => (
-          <section key={b.title} className="fin-page__box">
-            <h2>{b.title}</h2>
-            <p>{b.body}</p>
-          </section>
-        ))}
-        <section className="fin-page__box">
-          <h2>{h.lossTitle} <span className="fin-page__box-sub">{h.lossHead(d.thisYear, d.loss.krw === undefined ? null : won(d.loss.krw), d.loss.count)}</span></h2>
-          <p>{h.lossBody}</p>
-        </section>
-      </div>
-      <p className="fin-page__note">{h.estimate} {h.clickNote}</p>
+      {/* 처분 손실은 값 한 줄로 — 정의는 이름 title(13-247 ① · 리뷰 R-212). 예전 정의 상자 넷 · 아래 주석은 걷었다 */}
+      <p className="fin-page__loss"><span title={h.lossHelp}>{h.lossTitle}</span> <b>{h.lossHead(d.thisYear, d.loss.krw === undefined ? null : won(d.loss.krw), d.loss.count)}</b></p>
     </section>
   )
 }
@@ -100,7 +96,7 @@ function ResidualBars({ d }: { d: HardwareFinanceDto }) {
   return (
     <section className="fin-page__card" aria-labelledby="fin-residual">
       <div className="fin-page__head">
-        <h2 id="fin-residual">{h.residualTitle}</h2>
+        <h2 id="fin-residual" title={h.residualHelp}>{h.residualTitle}</h2>
         {d.totals.residualKrw !== undefined && <span>{h.total} <b>{won(d.totals.residualKrw)}</b></span>}
         {d.totals.costKrw !== undefined && d.totals.accumulatedKrw !== undefined && (
           <span className="fin-page__muted">{h.costMinus(won(d.totals.costKrw), won(d.totals.accumulatedKrw))}</span>
@@ -129,7 +125,7 @@ function ReplacementBars({ d }: { d: HardwareFinanceDto }) {
   return (
     <section className="fin-page__card" aria-labelledby="fin-repl">
       <div className="fin-page__head">
-        <h2 id="fin-repl">{h.replTitle}</h2>
+        <h2 id="fin-repl" title={h.replHelp}>{h.replTitle}</h2>
         <span>{h.thisYear} <b>{repl.thisYearKrw === undefined ? h.count(repl.thisYearCount) : won(repl.thisYearKrw)}</b></span>
         <span>{h.nextYear} <b>{repl.nextYearKrw === undefined ? h.count(repl.nextYearCount) : won(repl.nextYearKrw)}</b></span>
       </div>

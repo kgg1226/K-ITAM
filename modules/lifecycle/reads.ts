@@ -1,26 +1,41 @@
 // 다른 모듈에 공개하는 읽기 전용 창구. 쓰기는 공개하지 않는다.
 import { prisma } from '@/core/infra/db'
+import type { Prisma } from '@prisma/client'
 import { dayOf, dayOfJson, daysBetween, kstDayOf, kstStamp, kstToday } from '@/core/domain/day'
 import type { Ctx } from '@/core/domain/auth/ctx'
-import type { IncidentStatus, OpStatus } from '@/core/domain/asset/types'
+import type { IncidentKind, IncidentStatus, OpStatus } from '@/core/domain/asset/types'
+import { incidentKindOf } from '@/core/domain/asset/incident'
 import { canReadAsset, canSeeField } from '@/core/domain/auth/policy'
 import { NotFound } from '@/core/domain/errors'
 import { fields, holderOf } from './visibility'
 import { listPersonNames } from '@/modules/directory/reads'
+import { endpointConfigured, isNoncompliant } from '@/core/app/endpoint/read'
+import { cloudConfigured } from '@/core/app/cloud/read'
+import { RESOURCE_ID_KEY } from '@/core/app/cloud'
 
 // 공개 함수가 돌려주는 타입도 여기서 내보낸다.
 export type { AssetRowDto, DashboardDto, OpStatus } from './dto'
 
 /** 사람들이 관리 책임자로 맡은 자산(`managedBy`, 04-architecture, 단계 U-5b). slot 이 core 에 넘긴다 */
 export { listManagedAssets } from './service'
+/** 접속 보안 탭 "인터넷 접속 통제" 구획의 기준 · 자동값(03-flows 26 · 13-322 · 리뷰 R-274) — ip-guard 가 그린다. 숫자만 돌려준다 */
+export { getInternetControlSummary } from './service'
 
 /**
  * 자산 목록 주소의 거르기(03-decisions 13-183) — 내보내기 화면의 "자산 목록 — 거른 조건(…) n대" 와 내보낼 때 다시 거르기.
  * 자산 목록 화면과 **같은 주소 풀기 · 같은 `visibleFilter` · `where`** 를 지난다(새 거르기를 만들지 않는다).
  */
 export { getAssetQueryBrief, listAssetIdsByQuery } from './service'
+// 보안 위반 수집(03-flows 46 · 리뷰 R-277)의 자산 쪽 위반 — 받은 tx 로만, 권한 판정 없음(수집 작업 · 테스트가 부른다)
+export { listAssetViolationsTx } from './service'
+// 훈련 신고의 자산 후보(리뷰 R-289) — loss 의 검색형 칸이 쓴다
+export { listDrillAssetChoices } from './service'
 export { ASSET_QUERY_KEYS } from './rules'
 export type { AssetQueryBrief } from './service'
+
+/** 핵심 자산 복구 계획 내보내기(03-flows 40 · 리뷰 R-256) — 즉시 내보내기의 대상 줄 건수 · 행. 권한 · 기능은 service 가 다시 본다 */
+export { countRecoveryPlansNow, listRecoveryPlansNow } from './service'
+export type { RecoveryExportRow } from './service'
 export type { AssetQuery } from './rules'
 
 function requireRead(ctx: Ctx) {
@@ -235,6 +250,8 @@ export type IncidentAssetDto = {
   holderName?: string | null
   opStatus: string
   incidentStatus: 'NONE' | 'SUSPECT_LOST' | 'INVESTIGATING' | 'LOST'
+  /** 사고 종류(03-flows 8, 리뷰 R-240). 사고 상태가 NONE 이면 null */
+  incidentKind: IncidentKind | null
   auditUnchecked: boolean
   /** 기밀성 등급. 체크리스트에서 개인정보·기밀 확인을 먼저 할 자산을 가린다(03-flows 8). */
   ciaC: number
@@ -242,17 +259,19 @@ export type IncidentAssetDto = {
 }
 
 const INCIDENT_SELECT = {
-  id: true, assetNo: true, name: true, holderId: true, opStatus: true, incidentStatus: true,
+  id: true, assetNo: true, name: true, holderId: true, opStatus: true, incidentStatus: true, incidentKind: true,
   auditUnchecked: true, ciaC: true, version: true, holder: { select: { name: true } },
 } as const
 
 function toIncidentDto(ctx: Ctx, r: {
   id: string; assetNo: string; name: string; holderId: string | null; opStatus: string
-  incidentStatus: IncidentAssetDto['incidentStatus']; auditUnchecked: boolean; ciaC: number; version: number
+  incidentStatus: IncidentAssetDto['incidentStatus']; incidentKind: IncidentKind | null; auditUnchecked: boolean; ciaC: number; version: number
   holder: { name: string } | null
 }): IncidentAssetDto {
   return {
     id: r.id, assetNo: r.assetNo, name: r.name, opStatus: r.opStatus, incidentStatus: r.incidentStatus,
+    // 마이그레이션이 채우지만, 사고 중인데 비어 있으면 분실로 읽는다(02-data-model)
+    incidentKind: r.incidentStatus === 'NONE' ? null : (r.incidentKind ?? 'LOSS'),
     auditUnchecked: r.auditUnchecked, ciaC: r.ciaC, version: r.version,
     ...holderOf(ctx, r),
   }
@@ -286,9 +305,17 @@ export type IncidentEventDto = {
   note: string | null
   actorId: string | null
   source: string
+  /** 그 사고의 종류 — 신고 · 승격은 후, 판정은 전 스냅숏에서(칸이 없던 때는 분실, 리뷰 R-240) */
+  kind: IncidentKind
 }
 
-/** 최근 사고 이력(신고·승격·확정·종결). 분실 처리 화면의 아래쪽이다. */
+const REPORT_TYPES = ['LOST_REPORT', 'AUDIT_ESCALATE'] as const
+
+/** 이력 한 줄의 사고 종류 — 신고 · 승격은 그 뒤 자산, 판정은 그 앞 자산에 종류가 있다. */
+const eventKind = (r: { type: string; before: unknown; after: unknown }): IncidentKind =>
+  incidentKindOf((REPORT_TYPES as readonly string[]).includes(r.type) ? r.after : r.before)
+
+/** 최근 사고 이력(신고·승격·확정·종결). 보안 사고 화면의 아래쪽이다. */
 export async function listIncidentEvents(ctx: Ctx, limit = 50): Promise<IncidentEventDto[]> {
   requireRead(ctx)
   const rows = await prisma.assetEvent.findMany({
@@ -297,13 +324,53 @@ export async function listIncidentEvents(ctx: Ctx, limit = 50): Promise<Incident
     take: limit,
     select: {
       id: true, occurredAt: true, assetId: true, type: true, note: true, actorId: true, source: true,
-      asset: { select: { assetNo: true } },
+      before: true, after: true, asset: { select: { assetNo: true } },
     },
   })
   return rows.map((r) => ({
     id: r.id, at: kstStamp(r.occurredAt), assetId: r.assetId, assetNo: r.asset.assetNo,
-    type: r.type, note: r.note, actorId: r.actorId, source: r.source,
+    type: r.type, note: r.note, actorId: r.actorId, source: r.source, kind: eventKind(r),
   }))
+}
+
+/**
+ * 기간 안의 사고 신고(신고 · 실사 승격) 종류 — 보안 사고 탭 머리의 "올해 종류별 건수" 값 줄(screens "보안 사고", 리뷰 R-240).
+ * 종류만 돌려준다(자산 · 사람을 싣지 않는다).
+ */
+export async function listIncidentReportKinds(ctx: Ctx, from: Date, to: Date): Promise<IncidentKind[]> {
+  requireRead(ctx)
+  const [rows, toDrills] = await Promise.all([
+    prisma.assetEvent.findMany({
+      where: { type: { in: [...REPORT_TYPES] }, occurredAt: { gte: from, lt: to } },
+      select: { id: true, assetId: true, occurredAt: true, type: true, before: true, after: true },
+      orderBy: { occurredAt: 'asc' },
+    }),
+    // 훈련으로 바꾼 신고는 원래 신고가 남아 있어도 세지 않는다(03-flows 8 "훈련 ↔ 실제 변경의 처리" · 13-368 ⑤)
+    prisma.assetEvent.findMany({
+      where: { type: 'LOST_TO_DRILL', occurredAt: { gte: from } },
+      select: { assetId: true, occurredAt: true },
+    }),
+  ])
+  const dropped = new Set<string>()
+  for (const t of toDrills) {
+    // 그 변경 바로 앞의 그 자산 신고
+    let hit: (typeof rows)[number] | undefined
+    for (const r of rows) if (r.type === 'LOST_REPORT' && r.assetId === t.assetId && r.occurredAt <= t.occurredAt) hit = r
+    if (hit) dropped.add(hit.id)
+  }
+  return rows.filter((r) => !dropped.has(r.id)).map(eventKind)
+}
+
+/**
+ * 그 자산의 가장 최근 신고(`LOST_REPORT`) — "훈련으로 변경" 이 훈련 줄을 원래 신고의 시각 · 계정 · 사유 · 종류로 만든다(03-flows 8, 리뷰 R-289).
+ * 받은 tx 로만, 권한 판정 없음(loss 가 판정한 뒤 부른다)
+ */
+export async function findIncidentReportTx(tx: Prisma.TransactionClient, assetId: string): Promise<{ at: Date; actorId: string | null; note: string | null; kind: IncidentKind } | null> {
+  const r = await tx.assetEvent.findFirst({
+    where: { assetId, type: 'LOST_REPORT' }, orderBy: { occurredAt: 'desc' },
+    select: { occurredAt: true, actorId: true, note: true, type: true, before: true, after: true },
+  })
+  return r ? { at: r.occurredAt, actorId: r.actorId, note: r.note, kind: eventKind(r) } : null
 }
 
 // ── 실사 (단계 7) — inventory-audit 가 쓴다 ──
@@ -588,6 +655,8 @@ export type CostAssetDto = {
   classId: string | null
   /** 묶을 때만 쓴다(팀 · 직무 · 사용자별). 화면에 사용자 이름을 보일지는 `show.holder` 다 */
   holderId: string | null
+  /** 공용 자산의 사용 조직(03-flows 6 · 13 "공용", R-273) — 묶을 때만 쓴다. 있으면 재고가 아니다 */
+  sharedOrgId: string | null
   eolUntil: string | null
   /** 개별 구매가(원 정수 문자열) · 취득일 */
   purchasePrice: string | null
@@ -609,13 +678,13 @@ export async function listCostAssets(ctx: Ctx): Promise<{ assets: CostAssetDto[]
   const rows = await prisma.asset.findMany({
     where: { opStatus: { not: 'DISPOSED' } },
     select: {
-      id: true, classId: true, holderId: true, eolUntil: true, purchasePrice: true, purchasedAt: true, noReplace: true,
+      id: true, classId: true, holderId: true, sharedOrgId: true, eolUntil: true, purchasePrice: true, purchasedAt: true, noReplace: true,
       opStatus: true, incidentStatus: true,
     },
   })
   return {
     assets: rows.map((r) => ({
-      id: r.id, classId: r.classId, holderId: r.holderId, eolUntil: dayOf(r.eolUntil),
+      id: r.id, classId: r.classId, holderId: r.holderId, sharedOrgId: r.sharedOrgId, eolUntil: dayOf(r.eolUntil),
       purchasePrice: r.purchasePrice === null ? null : r.purchasePrice.toString(), purchasedAt: dayOf(r.purchasedAt),
       noReplace: r.noReplace, opStatus: r.opStatus, incidentStatus: r.incidentStatus,
     })),
@@ -819,4 +888,58 @@ export async function findAssetsForAccess(ctx: Ctx, keys: string[]): Promise<Map
     }
   }
   return out
+}
+
+/**
+ * 즉시 내보내기 "위험 평가 자료"(03-flows 15 · 03-decisions 13-327 · 리뷰 R-279)의 자산 쪽 자동 값 — 자산 모양(`listAssetsNow`)에 없는 넷.
+ * 사용 조직(공용 배정), PC 보안 상태(연동했고 보고가 있을 때만), 클라우드 대조(연동했고 자원 ID 가 있을 때만), 최근 1년 보안 사고 신고 수.
+ * 값은 말이 아니라 코드다 — 말은 내보내기 쪽이 붙인다. 절대 규칙 7 — 이 함수가 자산 조회를 다시 본다
+ */
+export type RiskFactsDto = {
+  assetId: string
+  /** 공용 배정(03-flows 6 "공용 배정")의 조직 이름 — 사람에게 할당된 자산은 null(조직은 사람 쪽에서) */
+  sharedOrgName: string | null
+  /** 'OK' 준수 · 'FAIL' 미준수(암호화 안 됨 또는 정책 미준수, 13-278 ④) · null 연동 안 함 또는 보고 없음 */
+  pc: 'OK' | 'FAIL' | null
+  /** 'SAME' 목록에 있음 · 'MISSING' 목록에 없음(13-280 ④) · null 연동 안 함 또는 자원 ID 없음 */
+  cloud: 'SAME' | 'MISSING' | null
+  /** 신고 · 실사 승격(`LOST_REPORT` · `AUDIT_ESCALATE`) 중 최근 1년(365일) 안의 수 — 0 도 0 */
+  incidents: number
+}
+
+export async function listRiskFactsNow(ctx: Ctx, assetIds: string[], now = new Date()): Promise<RiskFactsDto[]> {
+  requireRead(ctx)
+  if (assetIds.length === 0) return []
+  const ids = [...new Set(assetIds)]
+  const secured = endpointConfigured()
+  const clouded = cloudConfigured()
+  const since = new Date(now.getTime() - 365 * 86_400_000)
+  const [rows, reports] = await Promise.all([
+    prisma.asset.findMany({
+      where: { id: { in: ids } },
+      select: {
+        id: true, attrs: true, sharedOrg: { select: { name: true } },
+        endpoint: { select: { encrypted: true, compliant: true } }, cloudMissing: { select: { since: true } },
+      },
+    }),
+    prisma.assetEvent.groupBy({
+      by: ['assetId'], where: { assetId: { in: ids }, type: { in: [...REPORT_TYPES] }, occurredAt: { gte: since } }, _count: { _all: true },
+    }),
+  ])
+  const counted = new Map(reports.map((r) => [r.assetId, r._count._all]))
+  const byId = new Map(rows.map((r) => [r.id, r]))
+  return ids.flatMap((id) => {
+    const r = byId.get(id)
+    if (!r) return []
+    const attrs = (r.attrs && typeof r.attrs === 'object' ? r.attrs : {}) as Record<string, unknown>
+    const resourceId = str(attrs[RESOURCE_ID_KEY])
+    return [{
+      assetId: id,
+      sharedOrgName: r.sharedOrg?.name ?? null,
+      pc: secured && r.endpoint && (r.endpoint.encrypted !== null || r.endpoint.compliant !== null)
+        ? (isNoncompliant(r.endpoint) ? 'FAIL' as const : 'OK' as const) : null,
+      cloud: clouded && resourceId ? (r.cloudMissing ? 'MISSING' as const : 'SAME' as const) : null,
+      incidents: counted.get(id) ?? 0,
+    }]
+  })
 }

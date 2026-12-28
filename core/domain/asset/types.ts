@@ -2,6 +2,8 @@
 
 export type OpStatus = 'IN_USE' | 'WIPE_REQUIRED' | 'IN_STOCK' | 'REPAIR' | 'DISPOSED'
 export type IncidentStatus = 'NONE' | 'SUSPECT_LOST' | 'INVESTIGATING' | 'LOST'
+/** 보안 사고 종류(03-flows 8, 03-decisions 13-286). 사고 상태가 NONE 이면 비어 있다. */
+export type IncidentKind = 'LOSS' | 'MALWARE' | 'LEAK' | 'CARRY' | 'OTHER'
 export type CiaSource = 'INHERITED' | 'MANUAL'
 
 export type Grade = 1 | 2 | 3
@@ -19,8 +21,15 @@ export type Asset = {
   attrs: Record<string, unknown>
   opStatus: OpStatus
   incidentStatus: IncidentStatus
+  /** 사고 종류 — 신고 때 채우고 NONE 으로 돌아가면 비운다(리뷰 R-240) */
+  incidentKind: IncidentKind | null
   auditUnchecked: boolean
   holderId: string | null
+  /**
+   * 공용 자산의 사용 조직(02-data-model `asset.sharedOrgId`, 03-decisions 13-321 · 리뷰 R-273). `holderId` 와 함께 찰 수 없다.
+   * 회수 접수 때는 두고 초기화 완료 · 폐기 때 비운다(03-flows 6 "공용 배정").
+   */
+  sharedOrgId: string | null
   cia: Cia
   ciaSource: CiaSource
   /** 등급을 물려준 직무. 재고가 되면 비운다. */

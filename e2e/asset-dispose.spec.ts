@@ -19,7 +19,7 @@ test('폐기 확인 — 자산번호 · 시리얼을 다시 적고 사유를 적
 
   // ── 화면을 건너 api 를 불러도 서버가 다시 대조한다 ──
   const bad = await page.request.post(`/api/lifecycle/assets/${id}/action`, {
-    data: { action: 'DISPOSE', confirmAssetNo: assetNo, confirmSerial: 'WRONG', reason: '시험' },
+    data: { action: 'DISPOSE', confirmAssetNo: assetNo, confirmSerial: 'WRONG', reason: '테스트' },
   })
   expect(bad.status()).toBe(400)
   expect(((await bad.json()) as { message: string }).message).toBe('시리얼이 맞지 않습니다.')
@@ -29,7 +29,7 @@ test('폐기 확인 — 자산번호 · 시리얼을 다시 적고 사유를 적
   await page.locator('.actions__row').getByRole('button', { name: '폐기' }).click()
   const box = page.getByRole('group', { name: '폐기' })
   const go = box.getByRole('button', { name: '폐기' })
-  await expect(box).toContainText('되돌릴 수 없습니다')
+  await expect(box).toContainText('복원할 수 없습니다')
   await expect(go).toBeDisabled()
   await box.getByLabel('자산번호 다시 적기').fill('NB-0000-0000')
   await expect(box).toContainText('자산번호가 맞지 않습니다.')
@@ -70,7 +70,7 @@ async function disposedAsset(page: import('@playwright/test').Page, tag: string)
   const { id } = (await made.json()) as { id: string }
   const { assetNo } = (await (await page.request.get(`/api/lifecycle/assets/${id}`)).json()) as { assetNo: string }
   const done = await page.request.post(`/api/lifecycle/assets/${id}/action`, {
-    data: { action: 'DISPOSE', confirmAssetNo: assetNo, confirmSerial: serial, reason: '시험 — 폐기 화면 틀' },
+    data: { action: 'DISPOSE', confirmAssetNo: assetNo, confirmSerial: serial, reason: '테스트 — 폐기 화면 틀' },
   })
   expect(done.ok()).toBe(true)
   return assetNo
@@ -130,8 +130,8 @@ test('폐기 기간 — 날짜를 적고 칸을 벗어나면(Tab) 거르고, 시
   await page.getByLabel('폐기일 끝', { exact: true }).fill('1999/12/31')
   await page.getByLabel('폐기일 끝', { exact: true }).press('Tab')
   await expect.poll(() => new URL(page.url()).searchParams.get('to')).toBe('1999-12-31')
-  const note = page.getByRole('status').filter({ hasText: '시작일이 끝일보다 늦습니다.' })
-  await expect(note).toHaveText('시작일이 끝일보다 늦습니다.')
+  const note = page.getByRole('status').filter({ hasText: '시작일이 종료일보다 늦습니다.' })
+  await expect(note).toHaveText('시작일이 종료일보다 늦습니다.')
   await expect(page.locator('.disposed__table tbody tr').filter({ hasText: assetNo })).toHaveCount(1)
   await expect(page.getByLabel('폐기일 끝', { exact: true })).toHaveAttribute('aria-describedby', 'disposed-reversed')
 })

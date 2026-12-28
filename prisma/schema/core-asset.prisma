@@ -7,12 +7,18 @@ model Asset {
   // 분류를 쓰는 자산이 있으면 DB 가 삭제를 막는다. 선택 관계의 기본값 SetNull 을 쓰지 않는다.
   class              Classification? @relation(fields: [classId], references: [id], onDelete: Restrict)
   attrs              Json            @default("{}")
+  /// 위치로 묶이지 않은 옛 설치 위치 글(02-data-model, 03-decisions 13-316 ③ 보완, 리뷰 R-268). 마이그레이션만 채운다
+  installLocationLegacy String?      @map("install_location_legacy") @db.VarChar(200)
   opStatus           OpStatus        @default(IN_STOCK) @map("op_status")
   incidentStatus     IncidentStatus  @default(NONE) @map("incident_status")
+  /// 사고 종류(02-data-model, 03-decisions 13-286, 리뷰 R-240). 신고 때 채우고(실사 승격은 LOSS) 사고 상태가 NONE 이 되면 비운다
+  incidentKind       IncidentKind?   @map("incident_kind")
   auditUnchecked     Boolean         @default(false) @map("audit_unchecked")
   warrantyUntil      DateTime?       @map("warranty_until") @db.Date
   eolUntil           DateTime?       @map("eol_until") @db.Date
   holderId           String?         @map("holder_id") @db.Uuid
+  /// 공용 자산의 사용 조직(02-data-model, 03-decisions 13-321 · 리뷰 R-273). holderId 와 함께 찰 수 없다(검사 제약). 회수 접수 때는 두고 초기화 완료 · 폐기 때 비운다
+  sharedOrgId        String?         @map("shared_org_id") @db.Uuid
   /// 관리 책임자(02-data-model, 03-decisions U-9). 맡은 자산을 수정 · 할당 · 회수한다(단계 U-5b). 퇴사해도 비우지 않는다.
   managerId          String?         @map("manager_id") @db.Uuid
   /// 이관을 기다리는 관리 책임자(03-decisions 8-3). 받는 사람이 확인하면 managerId 로 옮기고 비운다.
@@ -56,11 +62,22 @@ model Asset {
   updatedAt          DateTime        @updatedAt @map("updated_at")
 
   holder           Person?          @relation(fields: [holderId], references: [id])
+  sharedOrg        Org?             @relation("AssetSharedOrg", fields: [sharedOrgId], references: [id], onDelete: Restrict)
   manager          Person?          @relation("AssetManager", fields: [managerId], references: [id], onDelete: Restrict)
   loanApprover     Person?          @relation("AssetLoanApprover", fields: [loanApproverId], references: [id], onDelete: Restrict)
   carryOutApprover Person?          @relation("AssetCarryApprover", fields: [carryOutApproverId], references: [id], onDelete: Restrict)
   managerPending   Person?          @relation("AssetManagerPending", fields: [managerPendingId], references: [id], onDelete: Restrict)
   events           AssetEvent[]
+  endpoint         EndpointStatus?
+  cloudMissing     CloudMissing?
+  cloudLinkDismiss CloudLinkDismiss[]
+  domainCheck      DomainCheck?
+  recoveryPlan     RecoveryPlan?
+  recoveryTests    RecoveryTest[]
+  siteWorks        SiteWork[]
+  violationCases   ViolationCase[]
+  incidentDrills   IncidentDrill[]
+  publicCandidates PublicCandidate[]
   attachments      Attachment[]
   // 계약 대상. 자산을 지울 때 계약이 걸려 있으면 DB 가 막는다.
   contractTargets  ContractTarget[]
@@ -72,6 +89,7 @@ model Asset {
 
   @@index([opStatus])
   @@index([holderId])
+  @@index([sharedOrgId])
   @@index([managerId])
   @@index([managerPendingId])
   @@index([loanDueAt])
@@ -129,7 +147,433 @@ enum IncidentStatus {
   LOST
 }
 
+/// 보안 사고 종류(03-flows 8, 03-decisions 13-286)
+enum IncidentKind {
+  LOSS
+  MALWARE
+  LEAK
+  CARRY
+  OTHER
+}
+
 enum CiaSource {
   INHERITED
   MANUAL
+}
+
+/// PC 보안 상태 — 단말 관리 프로그램이 준 자산당 최신 값(02-data-model, 03-decisions 13-278 · 리뷰 R-231). 매일 수집이 덮어쓴다
+model EndpointStatus {
+  assetId     String    @id @map("asset_id") @db.Uuid
+  /// INTUNE · JAMF
+  provider    String
+  osName      String?   @map("os_name")
+  osVersion   String?   @map("os_version")
+  encrypted   Boolean?
+  /// 관리 프로그램의 준수 판정. 판정이 없는 제품(Jamf Pro)은 비움
+  compliant   Boolean?
+  /// 기기가 관리 프로그램에 마지막으로 보고한 시각
+  lastSeenAt  DateTime? @map("last_seen_at")
+  collectedAt DateTime  @map("collected_at")
+  /// 상위 판 업그레이드 가능 여부(13-366 · 리뷰 R-302) — Intune `upgradeEligibility` 그대로. 받지 못했으면 비움
+  upgradeEligibility String?   @map("upgrade_eligibility")
+  /// 불가 항목 — Intune `…CheckFailed` 가운데 참인 칸 이름
+  upgradeFailed      String[]  @default([]) @map("upgrade_failed")
+  /// 업그레이드 가능 여부를 받은 시각
+  upgradeAt          DateTime? @map("upgrade_at")
+
+  asset Asset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@map("endpoint_status")
+}
+
+/// 도메인 · 인증서 자동 확인 상태(02-data-model, 13-283 · 리뷰 R-237). 날짜 값은 자산 속성에 있다
+model DomainCheck {
+  assetId    String    @id @map("asset_id") @db.Uuid
+  /// 자동 확인 켜짐. 줄이 없으면 켜짐으로 본다
+  auto       Boolean   @default(true)
+  /// 최상위 도메인의 RDAP 서버가 있는가. false 면 도메인 만료일은 직접 입력
+  rdap       Boolean?
+  checkedAt  DateTime? @map("checked_at")
+  okAt       DateTime? @map("ok_at")
+  /// 이어진 실패의 첫날. 모두 성공하면 비운다
+  failSince  DateTime? @map("fail_since")
+  /// NAME · PRIVATE · DNS · TLS · RDAP · PARSE — 주소 · 응답은 적지 않는다
+  failReason String?   @map("fail_reason")
+
+  asset Asset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@index([failSince])
+  @@map("domain_check")
+}
+
+/// PC 보안 상태 수집 실행 — 하루 한 줄. 원장에 없는 기기는 건수만(02-data-model, 13-278). 1년 뒤 지운다
+model EndpointCollectRun {
+  id           String   @id @default(uuid()) @db.Uuid
+  provider     String
+  startedAt    DateTime @default(now()) @map("started_at")
+  ok           Boolean
+  devices      Int      @default(0)
+  matched      Int      @default(0)
+  changed      Int      @default(0)
+  noncompliant Int      @default(0)
+  unmatched    Int      @default(0)
+  /// CONFIG · AUTH · HTTP · NETWORK · PARSE — 응답 본문 · 주소 · 자격은 적지 않는다(절대 규칙 9)
+  failReason   String?  @map("fail_reason")
+
+  @@index([startedAt])
+  @@map("endpoint_collect_run")
+}
+
+/// 클라우드 자원 목록(02-data-model, 13-280 · 리뷰 R-233). 매일 대조가 그날 목록으로 바꿔 쓴다
+model CloudResource {
+  provider     String
+  resourceId   String   @map("resource_id")
+  arn          String
+  /// 공급자가 준 종류 그대로(예 ec2:instance)
+  resourceType String   @map("resource_type")
+  region       String
+  accountId    String   @map("account_id")
+  /// 태그 { 키: 값 }
+  tags         Json     @default("{}")
+  firstSeenAt  DateTime @map("first_seen_at")
+  lastSeenAt   DateTime @map("last_seen_at")
+
+  @@id([provider, resourceId])
+  @@map("cloud_resource")
+}
+
+/// 목록에 없음 — 자원 ID 가 그날 목록에 없는 자산(13-280). 매일 대조가 다시 계산한다
+model CloudMissing {
+  assetId String   @id @map("asset_id") @db.Uuid
+  since   DateTime
+
+  asset Asset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@map("cloud_missing")
+}
+
+/// 클라우드 목록 대조의 연결 후보에서 "다른 자원" 으로 뺀 짝(02-data-model, 03-flows 31 · 03-decisions 13-313 · 리뷰 R-265).
+/// 그 자산을 그 자원의 후보로 다시 보이지 않는다. 이력은 남기지 않는다 — 화면 표시만 바꾸는 값
+model CloudLinkDismiss {
+  resourceId String   @map("resource_id")
+  assetId    String   @map("asset_id") @db.Uuid
+  at         DateTime @default(now())
+
+  asset Asset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@id([resourceId, assetId])
+  @@map("cloud_link_dismiss")
+}
+
+/// 클라우드 자원의 마지막 백업(02-data-model, 03-flows 40 · 리뷰 R-291). 매일 `cloud-backup` 이 AWS Backup `ListProtectedResources` 로 바꿔 쓴다.
+/// 자산과는 `cloud_resource.arn` 으로 맞춘다
+model CloudBackup {
+  provider     String
+  resourceArn  String   @map("resource_arn")
+  lastBackupAt DateTime @map("last_backup_at")
+  fetchedAt    DateTime @map("fetched_at")
+
+  @@id([provider, resourceArn])
+  @@map("cloud_backup")
+}
+
+/// 클라우드 자원의 외부 공개 판정(02-data-model, 03-flows 42 · 리뷰 R-271). 매일 `cloud-exposure` 가 EC2 · 보안그룹 · 로드 밸런서 · RDS
+/// 설정을 읽어 바꿔 쓴다. 자산과는 속성 `resource_id` 로 맞춘다
+model CloudExposure {
+  provider   String
+  resourceId String   @map("resource_id")
+  /// EC2 · LB · RDS — 검사 제약
+  kind       String
+  /// 공인 IP 또는 접속 끝점 이름
+  address    String?  @db.VarChar(255)
+  /// 모든 주소에 열린 포트 "443" · "8000-8100" · "*"
+  openPorts  String[] @map("open_ports")
+  exposed    Boolean
+  /// 관리 · DB 포트가 모든 주소에 열렸는가
+  wide       Boolean
+  checkedAt  DateTime @map("checked_at")
+
+  @@id([provider, resourceId])
+  @@map("cloud_exposure")
+}
+
+/// 클라우드 네트워크 구성도(02-data-model, 03-flows 43 · 리뷰 R-294). 매일 `cloud-map` 이 VPC · 서브넷 · 서버 · 보안 그룹 · 로드 밸런서 · DB
+/// 설정을 읽어 공급자마다 한 줄로 바꿔 쓴다. 배치 · 화살표는 그릴 때 계산한다 — 여기는 그리는 데 쓰는 칸만
+model CloudMap {
+  provider    String   @id
+  collectedAt DateTime @map("collected_at")
+  /// `core/domain/cloud/map.ts` `CloudMapData`(v 1) — 쓰기 전 꼴 확인
+  map         Json
+  /// 그림에 넣지 못한 자원 — 자원 ID · 종류 · 까닭(UNSUPPORTED · NO_PLACE · DENIED)
+  unplaced    Json     @default("[]")
+
+  @@map("cloud_map")
+}
+
+/// 클라우드 밖 서버의 외부 공개 후보(02-data-model, 03-flows 42 · 리뷰 R-271). 도메인 확인이 찾은 공인 IP 를 관리 IP 와 맞춰 올린다
+model PublicCandidate {
+  assetId   String    @map("asset_id") @db.Uuid
+  ip        String    @db.VarChar(45)
+  /// PENDING · CONFIRMED · DISMISSED — 검사 제약
+  state     String
+  foundAt   DateTime  @default(now()) @map("found_at")
+  decidedAt DateTime? @map("decided_at")
+  decidedBy String?   @map("decided_by")
+
+  asset Asset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@id([assetId, ip])
+  @@index([state])
+  @@map("public_candidate")
+}
+
+/// 클라우드 목록 대조 실행 — 하루 한 줄(13-280). 1년 뒤 지운다
+model CloudSyncRun {
+  id         String   @id @default(uuid()) @db.Uuid
+  provider   String
+  startedAt  DateTime @default(now()) @map("started_at")
+  ok         Boolean
+  resources  Int      @default(0)
+  added      Int      @default(0)
+  missing    Int      @default(0)
+  same       Int      @default(0)
+  errors     Int      @default(0)
+  /// CONFIG · AUTH · HTTP · NETWORK · PARSE — 응답 본문 · 주소 · 자격 · 역할 ARN 은 적지 않는다(절대 규칙 9)
+  failReason String?  @map("fail_reason")
+  /// RESOURCES(자원 대조, 13-280) · BILL(청구액 수집, 13-342) · BACKUP(백업 시각 수집, 리뷰 R-291) · EXPOSURE(외부 공개 판정, R-271) · MAP(구성도 수집, R-294). 외부 연동 "AWS 읽기 연결" 줄이 각각의 마지막 성공을 보인다
+  kind       String   @default("RESOURCES")
+
+  @@index([startedAt])
+  @@index([kind, startedAt])
+  @@map("cloud_sync_run")
+}
+
+/// 클라우드 계정별 달 금액(03-flows 38 · 13-342 · 리뷰 R-288). 매일 청구액 수집이 최근 13개월을 바꿔 쓴다. 확정된 달(`estimated` 거짓)만
+/// 계약의 달별 금액에 들어가고, 이번 달 추정은 계약 상세 · 대시보드에만 "추정" 으로 보인다(월별 내보내기 · 확정 합계에는 넣지 않는다)
+model CloudBill {
+  provider  String
+  /// 12자리 계정 ID(CHECK cloud_bill_account_id)
+  accountId String   @map("account_id")
+  /// YYYY-MM
+  period    String
+  amount    Decimal  @db.Decimal(14, 2)
+  /// ISO 4217
+  currency  String
+  estimated Boolean
+  fetchedAt DateTime @map("fetched_at")
+
+  @@id([provider, accountId, period])
+  @@index([period])
+  @@map("cloud_bill")
+}
+
+/// 청구액 수집에 나온 계정(13-344). 계약 등록 · 수정의 "연동 계정" 선택 칸과 "연결할 계약 없음 · 계정 n개" 줄이 읽는다.
+/// 별칭은 조직 계정 목록을 읽을 수 있을 때만(08-cloud) — 없으면 화면이 "AWS …끝 4자리"
+model CloudAccount {
+  provider    String
+  accountId   String   @map("account_id")
+  alias       String?
+  firstSeenAt DateTime @map("first_seen_at")
+  lastSeenAt  DateTime @map("last_seen_at")
+
+  @@id([provider, accountId])
+  @@map("cloud_account")
+}
+
+/// AWS 밖 설치처의 읽기 전용 접근 키(13-342 ③ ④). 한 공급자에 한 줄. 접근 키 ID 와 비밀 접근 키를 함께 AES-256-GCM 으로
+/// 잠근 암호문만 둔다(core/infra/secret-box.ts, 키는 설치처 설정값 `DATA_ENCRYPTION_KEY`). 화면 · dto · 로그 · 변경 이력에는
+/// 접근 키 ID 끝 4자리만 나간다
+model CloudCredential {
+  provider  String   @id
+  /// `v1.<키 지문>.<iv>.<태그>.<본문>` — 평문은 { accessKeyId, secretAccessKey } JSON
+  sealed    String
+  /// 접근 키 ID 끝 4자리 — 화면 "접근 키 ····AB12"
+  keyIdTail String   @map("key_id_tail")
+  savedAt   DateTime @map("saved_at")
+  /// 저장한 최고 관리자 계정 — 줄의 title
+  savedBy   String?  @map("saved_by")
+  /// 저장할 때 연결 확인에서 권한이 없던 동작(예 ce:GetCostAndUsage) — 줄의 주황 한 줄
+  missing   String[] @default([])
+
+  @@map("cloud_credential")
+}
+
+/// 핵심 자산 복구 계획(02-data-model, 03-flows 40, 13-302 · 리뷰 R-256) — 자산당 한 줄. 핵심 자산인지는 저장하지 않는다(가용성 3 · 폐기 아님)
+model RecoveryPlan {
+  assetId      String         @id @map("asset_id") @db.Uuid
+  rto          RecoveryTime
+  rpo          RecoveryPoint?
+  /// 대체 수단 한 줄 200자
+  alternative  String?
+  /// 복구 담당. 비면 자산 관리 책임자를 보인다
+  ownerId      String?        @map("owner_id") @db.Uuid
+  /// 절차 문서 — 같은 자산의 첨부
+  attachmentId String?        @map("attachment_id") @db.Uuid
+  version      Int            @default(0)
+  updatedBy    String         @map("updated_by")
+  updatedAt    DateTime       @updatedAt @map("updated_at")
+
+  asset      Asset       @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  owner      Person?     @relation("RecoveryOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  attachment Attachment? @relation(fields: [attachmentId], references: [id], onDelete: SetNull)
+
+  @@index([ownerId])
+  @@map("recovery_plan")
+}
+
+/// 복구 테스트 기록(02-data-model, 03-flows 40) — 고치거나 지우지 않는다. 목표 안 · 밖은 저장하지 않는다
+model RecoveryTest {
+  id        String   @id @default(uuid()) @db.Uuid
+  assetId   String   @map("asset_id") @db.Uuid
+  testedOn  DateTime @map("tested_on") @db.Date
+  /// 걸린 시간(분)
+  minutes   Int
+  /// 개선 사항 200자 — 목표 밖이면 필수
+  note      String?
+  createdBy String   @map("created_by")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  asset Asset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@index([assetId, testedOn])
+  @@map("recovery_test")
+}
+
+/// 복구 목표 시간 — 4시간 · 1일 · 3일 · 1주
+enum RecoveryTime {
+  H4
+  D1
+  D3
+  W1
+}
+
+/// 데이터 손실 허용 — 1시간 · 1일 · 1주 · 해당 없음
+enum RecoveryPoint {
+  H1
+  D1
+  W1
+  NONE
+}
+
+/// 설치 위치 목록(02-data-model `install_location`, 03-flows 26 "설치 위치 목록", 03-decisions 13-316 · 리뷰 R-268). lifecycle 의 표.
+/// 속성 `install_location` 의 값은 이 이름 그대로다 — 이름을 바꾸면 lifecycle 이 같은 트랜잭션에서 자산 값도 바꾼다
+model InstallLocation {
+  id            String   @id @default(uuid()) @db.Uuid
+  name          String   @unique @db.VarChar(60)
+  /// 보호구역(2.4.1)인가. 비어 있으면 "확인 필요" — 마이그레이션이 기존 값에서 만든 위치
+  protectedZone Boolean? @map("protected_zone")
+  version       Int      @default(1)
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  @@map("install_location")
+}
+
+/// 서버 · 네트워크 작업 기록(02-data-model `site_work`, 03-flows 45, 03-decisions 13-324 · 리뷰 R-276). 고치거나 지우지 않는다
+model SiteWork {
+  id         String       @id @default(uuid()) @db.Uuid
+  assetId    String       @map("asset_id") @db.Uuid
+  workedOn   DateTime     @map("worked_on") @db.Date
+  kind       SiteWorkKind
+  /// 작업한 임직원 — vendor 와 둘 중 정확히 하나(DB 검사 제약 site_work_worker)
+  workerId   String?      @map("worker_id") @db.Uuid
+  /// 작업한 외부 업체 이름 100자 — 적은 글자 그대로
+  vendor     String?
+  approverId String       @map("approver_id") @db.Uuid
+  /// 내용 200자
+  content    String?
+  /// 일괄 기록 묶음 — 목록에서 여러 대를 한 번에 기록하면 같은 값
+  batchId    String?      @map("batch_id") @db.Uuid
+  createdBy  String       @map("created_by")
+  createdAt  DateTime     @default(now()) @map("created_at")
+
+  asset    Asset   @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  worker   Person? @relation("SiteWorkWorker", fields: [workerId], references: [id], onDelete: Restrict)
+  approver Person  @relation("SiteWorkApprover", fields: [approverId], references: [id], onDelete: Restrict)
+
+  @@index([assetId, workedOn])
+  @@index([workedOn])
+  @@map("site_work")
+}
+
+enum SiteWorkKind {
+  INSPECT
+  PART
+  CONFIG
+  INSTALL
+  OTHER
+}
+
+/// 보안 위반 조치(02-data-model, 03-flows 46, 03-decisions 13-325 · 리뷰 R-277). loss 의 표 — 수집 작업 violation-sync 가 만들고 닫는다
+model ViolationCase {
+  id         String           @id @default(uuid()) @db.Uuid
+  kind       ViolationKind
+  /// 위반한 자산 — personId 와 둘 중 정확히 하나(DB 검사 제약 violation_case_subject)
+  assetId    String?          @map("asset_id") @db.Uuid
+  personId   String?          @map("person_id") @db.Uuid
+  /// 열린 줄의 열쇠 `종류:대상 id` — 닫으면 비운다
+  openKey    String?          @unique @map("open_key")
+  detectedOn DateTime         @map("detected_on") @db.Date
+  resolvedAt DateTime?        @map("resolved_at")
+  action     ViolationAction?
+  actionOn   DateTime?        @map("action_on") @db.Date
+  /// 메모 200자 — 해당 없음이면 필수(service)
+  memo       String?
+  actedBy    String?          @map("acted_by")
+  actedAt    DateTime?        @map("acted_at")
+  createdAt  DateTime         @default(now()) @map("created_at")
+
+  asset  Asset?  @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  person Person? @relation(fields: [personId], references: [id], onDelete: Cascade)
+
+  @@index([detectedOn])
+  @@index([resolvedAt])
+  @@map("violation_case")
+}
+
+/// 사고 대응 모의훈련(02-data-model, 03-decisions 13-343 · 리뷰 R-289). loss 의 표 — 자산 칸 · 자산 이력은 건드리지 않는다
+model IncidentDrill {
+  id          String               @id @default(uuid()) @db.Uuid
+  kind        IncidentKind
+  /// 골라 둔 자산 — 비워도 된다. 자산을 지우면 비운다
+  assetId     String?              @map("asset_id") @db.Uuid
+  /// 신고 사유 200자
+  reportNote  String               @map("report_note")
+  reportedBy  String               @map("reported_by")
+  reportedAt  DateTime             @default(now()) @map("reported_at")
+  /// 비면 판정 대기
+  result      IncidentDrillResult?
+  judgeNote   String?              @map("judge_note")
+  judgedBy    String?              @map("judged_by")
+  judgedAt    DateTime?            @map("judged_at")
+  /// 판정 때 체크한 확인 항목 수 · 그때 항목 수
+  checksDone  Int?                 @map("checks_done")
+  checksTotal Int?                 @map("checks_total")
+  /// 판정 전에 "실제 사고로 변경" 한 시각 — 차면 판정 대기 표 · 연 1회 점검 표에서 빠진다(03-flows 8, 13-368 ⑤)
+  switchedAt  DateTime?            @map("switched_at")
+  version     Int                  @default(0)
+
+  asset Asset? @relation(fields: [assetId], references: [id], onDelete: SetNull)
+
+  @@index([reportedAt])
+  @@map("incident_drill")
+}
+
+/// 훈련 판정(06-glossary "상태값")
+enum IncidentDrillResult {
+  CONFIRMED
+  DISMISSED
+}
+
+enum ViolationKind {
+  ENDPOINT
+  CARRY_OVERDUE
+  LOAN_OVERDUE
+  PLEDGE_TRAINING
+}
+
+enum ViolationAction {
+  NOTICE
+  EXPLAINED
+  HR_NOTIFIED
+  NOT_APPLICABLE
 }

@@ -18,7 +18,7 @@ const UpdateInput = z
     (v) =>
       v.planId !== undefined || v.isAdmin !== undefined || v.consumesSeat !== undefined ||
       v.loginId !== undefined || v.status !== undefined,
-    '고칠 내용이 없습니다.',
+    '수정할 내용이 없습니다.',
   )
 
 const Release = z.object({ version: z.number().int().min(0) })

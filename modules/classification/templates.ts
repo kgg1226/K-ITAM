@@ -7,7 +7,7 @@ const text = (key: string, label: string, required = false) => ({ key, label, ty
 const num = (key: string, label: string) => ({ key, label, type: 'number' as const, required: false, options: null })
 const date = (key: string, label: string) => ({ key, label, type: 'date' as const, required: false, options: null })
 const bool = (key: string, label: string) => ({ key, label, type: 'boolean' as const, required: false, options: null })
-const pick = (key: string, label: string, options: string[]) => ({ key, label, type: 'select' as const, required: false, options })
+const pick = (key: string, label: string, options: string[], required = false) => ({ key, label, type: 'select' as const, required, options })
 
 export const ATTR_TEMPLATES: readonly AttrTemplateDto[] = [
   {
@@ -65,6 +65,8 @@ export const ATTR_TEMPLATES: readonly AttrTemplateDto[] = [
   {
     name: '클라우드',
     attrs: [
+      // 자원 ID — 클라우드 목록 대조의 열쇠(03-flows 31 · 13-280). 예 i-0a1b2c3d4e5f · 버킷 이름
+      text('resource_id', '자원 ID'),
       pick('provider', '제공자', ['AWS', 'GCP', 'Azure', '기타']),
       text('cloud_account', '계정 ID'),
       text('region', '리전'),
@@ -82,6 +84,28 @@ export const ATTR_TEMPLATES: readonly AttrTemplateDto[] = [
       bool('auto_renew', '자동 갱신'),
       text('dns_provider', 'DNS 관리처'),
       date('ssl_expires', 'SSL 인증서 만료일'),
+    ],
+  },
+  {
+    // 보호설비(03-flows 23 · 26, 03-decisions 13-317 · 리뷰 R-269). 설치 위치는 설치 위치 목록과 같은 열쇠, 마지막 점검일은 정기 점검이 채우는 자동값
+    name: '보호설비',
+    attrs: [
+      pick('equip_kind', '종류', ['UPS', '항온항습', '화재감지', '소화', '누수감지', '비상발전기', '기타']),
+      text('install_location', '설치 위치'),
+      text('capacity', '용량'),
+      // 점검 주기는 필수 — 비면 분기 점검 대상에서 빠지므로(13-354 · 리뷰 R-298)
+      pick('inspect_cycle', '점검 주기', ['분기', '반기', '연 1회'], true),
+      date('last_inspected', '마지막 점검일'),
+    ],
+  },
+  {
+    // 무선 AP(03-flows 23 · 26, 03-decisions 13-320 · 리뷰 R-272). 암호화 방식 · 관리자 비밀번호는 약한 설정 판정의 재료 — 비밀번호 값은 받지 않고 변경 여부만
+    name: '무선 AP',
+    attrs: [
+      // 용도는 필수 — 비면 완료 창의 업무 · 외부인 줄에 세지 못한다(합계에만)
+      pick('ap_use', '용도', ['업무', '외부인'], true),
+      pick('wifi_encryption', '암호화 방식', ['WPA3', 'WPA2-Enterprise', 'WPA2-Personal', 'WPA', 'WEP', '없음']),
+      pick('admin_pw', '관리자 비밀번호', ['변경함', '기본값']),
     ],
   },
 ]

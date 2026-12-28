@@ -1,6 +1,6 @@
-// 즉시 내보내기 — 자산 목록 화면의 거르기로 내보내기(03-decisions 13-183, 리뷰 R-96). DB 를 쓰는 시험이다.
+// 즉시 내보내기 — 자산 목록 화면의 거르기로 내보내기(03-decisions 13-183, 리뷰 R-96). DB 를 쓰는 테스트다.
 // 화면이 보낸 id 목록을 믿지 않고 서버가 자산 목록 화면과 같은 함수로 다시 거르는지, 여러 쪽이어도 전부 드는지를 본다.
-// 시험은 층 검사의 예외라 모듈의 service 와 표를 직접 써서 밑자료를 만든다.
+// 테스트는 층 검사의 예외라 모듈의 service 와 표를 직접 써서 밑자료를 만든다.
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { prisma } from '@/core/infra/db'
 import { cleanDb } from '@/tests/db/clean'
@@ -84,7 +84,7 @@ describe('자산 목록의 거르기로 내보내기(03-decisions 13-183)', () =
     expect(r.summary.selected).toBeNull()
     const log = await lastRecord()
     expect((log!.after as { assetQuery: unknown }).assetQuery).toEqual({ status: ['IN_STOCK'] })
-    expect(log!.label).toContain('자산 목록 — 거른 조건 55대')
+    expect(log!.label).toContain('자산 목록 — 필터 조건 55대')
   })
 
   it('내보내기 화면의 줄 — 같은 함수로 다시 거른 말과 건수. 필터 버튼 줄 앞에 "운영 상태"', async () => {

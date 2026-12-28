@@ -27,7 +27,7 @@ function modeOf(env: Env): 'on' | 'off' | 'invalid' {
 export function assertDemoPlace(env: Env = process.env): void {
   const mode = modeOf(env)
   if (mode === 'off') return
-  if (mode === 'invalid') throw new DemoModeRefused('DEMO_MODE 는 1(켜짐) 또는 0 · 빈 값(꺼짐)만 받습니다. 값을 고친 뒤 다시 시작하십시오.')
+  if (mode === 'invalid') throw new DemoModeRefused('DEMO_MODE 는 1(켜짐) 또는 0 · 빈 값(꺼짐)만 받습니다. 값을 수정한 뒤 다시 시작하십시오.')
   if (!onVercel(env)) {
     throw new DemoModeRefused('검증 환경(Vercel, VERCEL=1)에서만 켤 수 있습니다. 이 서버에서 DEMO_MODE 를 지우고 다시 시작하십시오.')
   }

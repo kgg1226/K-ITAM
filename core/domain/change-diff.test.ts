@@ -76,4 +76,11 @@ describe('viewChange — 변경 내용 한 줄 · 항목별 전 · 후 표(03-de
     expect(viewChange('attr_def', null, { type: 'json' }).items[0]!.after).toBe('json')
     expect(viewChange('contract', { archived: false }, { archived: true }).summary).toEqual({ kind: 'pair', label: '보관 여부', before: '아니오', after: '예', more: 0 })
   })
+  it('설치 위치 합침 — 한 줄은 "위치 합침 · \'변경한 이름\' · 자산 n대", 표는 합친 위치 · 이름 · 자산(13-353 ③ · 리뷰 R-297)', () => {
+    const v = viewChange('install_location', { merged: '2층서버실' }, { name: '2층 서버실', assets: 3 })
+    expect(v.summary).toEqual({ kind: 'text', text: "위치 합침 · '2층서버실' · 자산 3대" })
+    expect(v.items.map((x) => x.label)).toEqual(['이름', '자산', '합친 위치'])
+    // 합침이 아닌 이름 변경은 보통 줄 그대로
+    expect(viewChange('install_location', { name: '가' }, { name: '나' }).summary).toMatchObject({ kind: 'pair', before: '가', after: '나' })
+  })
 })

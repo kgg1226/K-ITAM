@@ -41,7 +41,7 @@ test('자산 · 계약 상세 — 정보 상자 하나, 첨부 0건은 한 줄, 
   await expect(part.getByRole('heading')).toHaveText('첨부자료 0건')
   await expect(part.locator('input[type=file]')).toBeAttached()
   const head = (await part.getByRole('heading').boundingBox())!
-  const upload = (await part.getByRole('button', { name: '올리기' }).boundingBox())!
+  const upload = (await part.getByRole('button', { name: '업로드' }).boundingBox())!
   expect(Math.abs(head.y + head.height / 2 - (upload.y + upload.height / 2))).toBeLessThan(20)
   // 변경 이력은 따로 된 카드 하나(아래 가로 타임라인, R-153)
   await expect(page.getByRole('region', { name: '변경 이력' })).toBeVisible()

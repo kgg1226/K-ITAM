@@ -81,7 +81,7 @@ afterAll(async () => {
 
 /** 최고 관리자가 지정하고 받는 사람이 확인한 상태로 만든다 */
 async function makeManager() {
-  await assignSoftwareManager(su, { softwareId: sw.id, personId: mgr.id, reason: '시험 — 지정' })
+  await assignSoftwareManager(su, { softwareId: sw.id, personId: mgr.id, reason: '테스트 — 지정' })
   await confirmSoftwareManager(mgCtx, { softwareId: sw.id })
 }
 
@@ -291,12 +291,12 @@ describe('할당 · 해제 요청(03-flows 21)', () => {
 describe('첨부 올리기와 지우기를 가른다(05-questions U5-3)', () => {
   it('자산의 관리 책임자는 올리되 지우지 못한다 — 지우기는 asset 삭제', async () => {
     const asset = await prisma.asset.create({ data: { assetNo: `${tag}-A`, name: '노트북', managerId: mgr.id }, select: { id: true } })
-    const { id } = await createAttachment(mgCtx, { target: { assetId: asset.id }, filename: 'a.txt', bytes: new TextEncoder().encode('x') })
+    const { id } = await createAttachment(mgCtx, { target: { assetId: asset.id }, filename: 'a.csv', bytes: new TextEncoder().encode('x') })
     await expect(deleteAttachment(mgCtx, { id })).rejects.toBeInstanceOf(NotFound)
     await expect(deleteAttachment(asCtx('e', { asset: 2 }), { id })).rejects.toBeInstanceOf(NotFound)
     await deleteAttachment(asCtx('d', { asset: 3 }), { id })
     // 맡지 않은 사람은 올리지 못한다
-    await expect(createAttachment(usCtx, { target: { assetId: asset.id }, filename: 'b.txt', bytes: new TextEncoder().encode('y') }))
+    await expect(createAttachment(usCtx, { target: { assetId: asset.id }, filename: 'b.csv', bytes: new TextEncoder().encode('y') }))
       .rejects.toBeInstanceOf(NotFound)
   })
 })
@@ -453,7 +453,7 @@ describe('공용 계정을 만들 때의 책임자(03-flows 21 "공용 계정을
   it('막는 것 — 임직원과 이어지지 않은 계정은 만들지 못하고, 지정할 수 없는 사람을 고르면 계정도 남지 않는다', async () => {
     // 설치 때의 기본 계정처럼 personId 가 없으면 임시 책임자가 될 수 없다
     await expect(assignAccount(asCtx(SU, { software: 3 }), sharedInput(mgr.id)))
-      .rejects.toThrow('임직원과 이어진 계정만 공용 계정을 만들 수 있습니다.')
+      .rejects.toThrow('임직원과 연결된 계정만 공용 계정을 만들 수 있습니다.')
     // 로그인 계정이 없는 사람은 고를 수 없다(03-flows 21 "받을 수 없는 사람") — 만들기와 같은 트랜잭션이라 함께 되돌아간다
     await expect(assignAccount(makerCtx(), sharedInput(nobody.id))).rejects.toBeInstanceOf(Conflict)
     // 만든 사람도 지정할 수 있는 사람이어야 한다 — 이어진 임직원이 로그인 계정이 없는 경우

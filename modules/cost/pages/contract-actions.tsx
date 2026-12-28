@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useRef, useState, type MouseEvent
 import { useRouter } from 'next/navigation'
 import { kstToday } from '@/core/domain/day'
 import type { ContractRowDto } from '../dto'
+import { accrualMonths, terminationBar, type TerminationCell } from '../rules'
 import { ko } from '../locales/ko'
 import { DateInput } from '@/core/ui/date-input'
 import { contractListHref } from '@/core/ui/links'
@@ -21,6 +22,7 @@ type Asking = '' | 'terminate' | 'archive' | 'delete'
 
 type Shared = {
   contract: ContractRowDto
+  paidPeriods: string[]
   canDelete: boolean
   busy: boolean
   asking: Asking
@@ -48,10 +50,12 @@ function useScope(): Shared {
 }
 
 export function ContractActionsScope({
-  locale, contract, canDelete, children,
+  locale, contract, canDelete, paidPeriods, children,
 }: {
   locale: string
   contract: ContractRowDto
+  /** 결제가 붙은 달(YYYY-MM) — 해지 창 열두 달 막대(리뷰 R-305) */
+  paidPeriods: string[]
   /** 지우기는 `cost` 삭제 권한이 있을 때만 보인다(07-permissions — 해지 · 보관은 수정). */
   canDelete: boolean
   children: ReactNode
@@ -148,7 +152,7 @@ export function ContractActionsScope({
   }
 
   const value: Shared = {
-    contract, canDelete, busy, asking, on, setOn, done, error,
+    contract, paidPeriods, canDelete, busy, asking, on, setOn, done, error,
     open, close, terminate, archive, remove, first, note,
   }
   return <Scope.Provider value={value}>{children}</Scope.Provider>
@@ -188,7 +192,7 @@ export function ContractActions() {
  * 확인 단추는 칸의 문장을 `aria-describedby` 로 가리킨다 — 초점이 옮겨 갈 때 단추 이름만 읽히지 않게.
  */
 export function ContractConfirm() {
-  const { busy, asking, on, setOn, done, error, close, terminate, archive, remove, first, note } = useScope()
+  const { contract, paidPeriods, busy, asking, on, setOn, done, error, close, terminate, archive, remove, first, note } = useScope()
   if (asking === '' && !done && !error) return null
   return (
     <div className="contract__ask">
@@ -196,7 +200,7 @@ export function ContractConfirm() {
         <div className="contract__confirm">
           <label htmlFor="termOn">{ko.terminateOn}</label>
           <DateInput id="termOn" value={on} onChange={setOn} />
-          <p id="termHelp">{ko.terminateHelp}</p>
+          <TerminationBar cells={terminationBar(accrualMonths(contract.startDate, contract.months), paidPeriods, on)} on={on} />
           <div className="contract__actions-row">
             <button ref={first} type="button" className="btn btn--primary" disabled={busy} onClick={terminate} aria-describedby="termHelp">
               {ko.terminate}
@@ -210,7 +214,13 @@ export function ContractConfirm() {
 
       {asking === 'archive' && (
         <div className="contract__confirm">
-          <p id="archiveHelp">{ko.archiveHelp}</p>
+          {/* 한 줄 "✕ 갱신 목록 · ✕ 만료 알림 · ✓ 비용"(리뷰 R-305) — 읽히는 문장 · title 은 원래 문장 */}
+          <p id="archiveHelp" className="contract__archive-line" title={ko.archiveHelp}>
+            <span className="sr-only">{ko.archiveHelp}</span>
+            <span aria-hidden="true">
+              <span className="contract__off">✕</span> {ko.archiveOffRenew} · <span className="contract__off">✕</span> {ko.archiveOffExpiry} · <span className="contract__keep">✓</span> {ko.archiveKeepCost}
+            </span>
+          </p>
           <div className="contract__actions-row">
             <button ref={first} type="button" className="btn btn--primary" disabled={busy} onClick={() => archive(true)} aria-describedby="archiveHelp">
               {ko.archive}
@@ -239,6 +249,35 @@ export function ContractConfirm() {
 
       {done && <p ref={note} className="field-done" role="status" tabIndex={-1}>{done}</p>}
       {error && <p className="field-error" role="alert">{error}</p>}
+    </div>
+  )
+}
+
+/**
+ * 해지 창 열두 달 막대(리뷰 R-305, screens 계약 13-374 ③) — 결제가 붙은 달 ✓ · 해지 달까지 유지(달 숫자) · 다음 달부터 0.
+ * 칸 값은 `terminationBar`(다시 만들기와 같은 규칙)에서 온다. 읽히는 문장 · title 은 예전 안내 문장이고, 확인 버튼이 이 막대를 가리킨다.
+ */
+function TerminationBar({ cells, on }: { cells: TerminationCell[]; on: string }) {
+  if (cells.length === 0) return <p id="termHelp">{ko.terminateHelp}</p>
+  const month = (p: string) => Number(p.slice(5, 7))
+  const cut = /^\d{4}-\d{2}-\d{2}$/.test(on) ? cells.findIndex((c) => c.period === on.slice(0, 7)) : -1
+  return (
+    <div id="termHelp" className="term-bar" role="img" aria-label={ko.terminateHelp} title={ko.terminateHelp}>
+      <ol className="term-bar__cells">
+        {cells.map((c) => (
+          <li key={c.period} className={`term-bar__cell term-bar__cell--${c.state}`}
+            title={`${c.period.replace('-', '/')} · ${c.state === 'paid' ? ko.termBarPaid : c.state === 'keep' ? ko.termBarKeep : ko.termBarZero}`}>
+            {c.state === 'paid' ? '✓' : c.state === 'keep' ? month(c.period) : ko.termBarZero}
+          </li>
+        ))}
+      </ol>
+      <div className="term-bar__axis tnum">
+        <span>{ko.termBarMonth(month(cells[0]!.period))}</span>
+        {cut !== -1 && (
+          <span className="term-bar__cut" style={{ left: `${((cut + 0.5) / cells.length) * 100}%` }}>{ko.termBarCut(month(cells[cut]!.period))}</span>
+        )}
+        <span>{ko.termBarMonth(month(cells.at(-1)!.period))}</span>
+      </div>
     </div>
   )
 }

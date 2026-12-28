@@ -13,7 +13,7 @@ const letters = () => Array.from({ length: 3 }, () => String.fromCharCode(65 + M
 
 /**
  * 쓰이지 않은 세 글자. 분류 코드는 유일해서, 쌓인 DB 에서 무작위 코드가 겹치면 서버가 "이미 쓰고 있습니다" 로 막는다 —
- * 지금 있는 코드를 읽어 `tails` 를 붙인 코드(4자까지)까지 모두 비어 있는 것을 고른다. `avoid` 는 같은 시험에서 이미 고른 글자.
+ * 지금 있는 코드를 읽어 `tails` 를 붙인 코드(4자까지)까지 모두 비어 있는 것을 고른다. `avoid` 는 같은 테스트에서 이미 고른 글자.
  */
 async function freshLetters(page: Page, tails: string[] = [''], avoid: string[] = []): Promise<string> {
   type Node = { code: string; name: string; children: Node[] }
@@ -49,7 +49,7 @@ test('분류 화면 — "분류 추가" 로 만들면 그 분류를 고른 채 �
   const t = await freshLetters(page)
   await page.goto('/ko/settings/classification')
   const side = page.getByRole('complementary', { name: '분류 수정 영역' })
-  await expect(side).toContainText('목록에서 분류를 고르면')
+  await expect(side).toContainText('목록에서 분류를 선택하면')
 
   // 머리의 주 버튼 — 오른쪽에 새 분류 칸(S-2)
   await page.getByRole('link', { name: '분류 추가' }).click()
@@ -61,11 +61,11 @@ test('분류 화면 — "분류 추가" 로 만들면 그 분류를 고른 채 �
   await expect(add.locator('.class-edit__preview code')).toContainText(`${t}-`)
   await add.getByRole('button', { name: '추가' }).click()
 
-  // 만든 분류를 고른 채로 — 대분류 · 말단 분류 꼬리표, 경로, 미리보기
+  // 만든 분류를 고른 채로 — 대분류 · 최하위 분류 꼬리표, 경로, 미리보기
   await expect(page).toHaveURL(/class=/)
   const edit = side.getByRole('form', { name: `E2E 분류 ${t} 분류 수정` })
   await expect(edit).toBeVisible()
-  await expect(edit.locator('.tag')).toHaveText(['대분류', '말단 분류'])
+  await expect(edit.locator('.tag')).toHaveText(['대분류', '최하위 분류'])
   await expect(edit.locator('.class-edit__parent')).toContainText('없음 (대분류)')
   await expect(edit.locator('.class-edit__preview code')).toContainText(`${t}-`)
   await expect(tree(page).getByRole('treeitem', { name: new RegExp(`^E2E 분류 ${t} `) })).toHaveAttribute('aria-current', 'true')
@@ -108,7 +108,7 @@ test('분류 화면 — 하위가 있으면 말단이 아니라 미리보기가 
   // ⋯ → 아래로 — 가 가 나 아래로 간다
   await pick(page, `E2E 가 ${t}`)
   const aCard = side.getByRole('form', { name: `E2E 가 ${t} 분류 수정` })
-  await expect(aCard.locator('.tag')).toHaveText(['중분류', '말단 분류'])
+  await expect(aCard.locator('.tag')).toHaveText(['중분류', '최하위 분류'])
   await expect(aCard.locator('.class-edit__path')).toHaveText(`E2E 상위 ${t} › E2E 가 ${t}`)
   await aCard.getByRole('button', { name: `E2E 가 ${t} 분류 더 보기` }).click()
   await aCard.getByRole('button', { name: '아래로' }).click()

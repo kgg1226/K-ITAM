@@ -3,7 +3,7 @@ import { kstDay, overflowsX, uniqueTag, watchErrors } from './helpers'
 
 /**
  * 리뷰 R-134 — 데이터 표 본문은 14px(03-decisions 13-231, design-system v3.7 "타이포"). 대시보드 "이번 달에 셀 비용" 표(월별 비율 표)의
- * 본문 칸이 14px, 머리글은 12px 이다. 공용 시험 DB 에 이번 달 비용이 없어도 줄이 생기도록 이번 달에 걸친 연간 계약 하나를 먼저 만든다(지어낸 이름).
+ * 본문 칸이 14px, 머리글은 12px 이다. 공용 테스트 DB 에 이번 달 비용이 없어도 줄이 생기도록 이번 달에 걸친 연간 계약 하나를 먼저 만든다(지어낸 이름).
  * 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r134/).
  */
 async function post<T>(page: Page, url: string, data: unknown): Promise<T> {

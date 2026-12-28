@@ -4,7 +4,7 @@ import { canManageCost } from '@/core/domain/auth/policy'
 import { orNotFound, uuidOr404 } from '@/core/http/page-guard'
 import { PageHead } from '@/core/ui/page-head'
 import { listSoftware } from '@/modules/account/reads'
-import { getContract, listPreviousChoices } from '../service'
+import { getContract, listCloudAccountOptions, listPreviousChoices } from '../service'
 import { ko } from '../locales/ko'
 import { ContractForm } from './contract-form'
 
@@ -18,7 +18,7 @@ export default async function ContractEditPage(props: {
 
   const contract = await orNotFound(getContract(ctx, id))
   // "이전 계약" 고르기 칸의 선택지 — 같은 대상의 계약(03-decisions 13-166 ②, 리뷰 R-72)
-  const [software, previousChoices] = await orNotFound(Promise.all([listSoftware(ctx), listPreviousChoices(ctx, id)]))
+  const [software, previousChoices, cloud] = await orNotFound(Promise.all([listSoftware(ctx), listPreviousChoices(ctx, id), listCloudAccountOptions(ctx)]))
 
   return (
     <section className="contract">
@@ -28,6 +28,7 @@ export default async function ContractEditPage(props: {
         software={software.map((s) => ({ id: s.id, name: s.name, plans: s.plans.length === 1 && s.plans[0]!.isDefault ? [] : s.plans.map((p) => ({ id: p.id, name: p.name ?? '—' })) }))}
         contract={contract}
         previousChoices={previousChoices}
+        cloud={cloud}
       />
     </section>
   )

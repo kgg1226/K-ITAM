@@ -57,7 +57,7 @@ export function assertSchema(version: unknown): void {
   const major = Number(version.split('.')[0])
   if (major !== SCHEMA_MAJOR) {
     throw new SchemaChanged(
-      `endoflife.date 스키마 판이 바뀌었습니다(${version}). 수집 코드를 맞춘 뒤 다시 켭니다.`,
+      `endoflife.date 스키마 버전이 변경되었습니다(${version}). 수집 코드를 맞춘 뒤 다시 켭니다.`,
     )
   }
 }

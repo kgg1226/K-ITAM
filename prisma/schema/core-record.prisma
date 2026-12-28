@@ -13,6 +13,7 @@ model Attachment {
   asset    Asset?    @relation(fields: [assetId], references: [id], onDelete: Restrict)
   // 계약 첨부는 금액이 적혀 있어 비용 권한을 따른다 — docs/design/07-permissions.md.
   contract Contract? @relation(fields: [contractId], references: [id], onDelete: Restrict)
+  recoveryPlans RecoveryPlan[]
 
   @@index([assetId])
   @@index([contractId])
@@ -161,4 +162,72 @@ enum ChangeAction {
   CREATE
   UPDATE
   DELETE
+}
+
+/// 운영 배포 기록(02-data-model "deploy_record", 03-decisions 13-304 · 리뷰 R-258). deploy.sh 가 배포 끝에 서버 명령
+/// (`npm run deploy:record`)으로 한 줄 넣고, 같은 트랜잭션에 change_log `DEPLOY` 를 남긴다. 기록 표 — 앱 역할은 INSERT · SELECT 만.
+model DeployRecord {
+  id       String        @id @default(uuid()) @db.Uuid
+  at       DateTime      @default(now())
+  /// 배포한 커밋. 소문자 16진수 7 ~ 40자(이미지 태그)
+  commit   String
+  /// 그 커밋을 main 에 넣은 PR 번호. 병합 커밋이 아니면 없다
+  pr       Int?
+  result   DeployResult
+  /// 요청을 새 벌로 넘겼다가 이전 벌로 되돌렸을 때만 참
+  restored Boolean       @default(false)
+  /// 실패한 단계. 성공이면 없다
+  stage    DeployStage?
+  /// 기록을 남긴 컨테이너의 앱 버전(package.json version). 성공이면 새 버전, 실패면 그대로 요청을 받는 버전. 이 칸 전의 줄은 없다
+  version  String?       @db.VarChar(32)
+
+  @@index([at])
+  @@map("deploy_record")
+}
+
+enum DeployResult {
+  OK
+  FAIL
+}
+
+enum DeployStage {
+  ROLES
+  MIGRATE
+  HEALTH
+  NGINX
+}
+
+/// 운영 서버 OS 업데이트 적용 기록(02-data-model "os_update_record", 03-decisions 13-312 · 리뷰 R-264). 호스트의 ops/os-update.sh 가
+/// 적용 명령 끝에 서버 명령(`npm run os:record`)으로 한 줄 넣고, 정기 점검 "서버 OS 업데이트" 줄이 읽는다. 기록 표 — 앱 역할은 INSERT · SELECT 만.
+model OsUpdateRecord {
+  id          String         @id @default(uuid()) @db.Uuid
+  at          DateTime       @default(now())
+  /// 적용 전 판. 영숫자 · 점 · 하이픈 · 밑줄 1 ~ 64자(core/domain/os-update.ts)
+  fromVersion String         @map("from_version") @db.VarChar(64)
+  /// 적용 뒤 판. 실패면 적용하려던 판
+  toVersion   String         @map("to_version") @db.VarChar(64)
+  result      OsUpdateResult
+
+  @@index([at])
+  @@map("os_update_record")
+}
+
+enum OsUpdateResult {
+  OK
+  FAIL
+}
+
+/// 공개 버전 목록 확인 상태(03-decisions 13-315 ④ · 리뷰 R-267) — 줄은 하나(id 1). 매일 작업 release-check 가 바꿔 쓴다
+model ReleaseCheck {
+  id        Int       @id @default(1)
+  /// 마지막으로 확인한 시각(성공 · 실패 모두)
+  checkedAt DateTime  @map("checked_at")
+  /// 마지막 성공 시각
+  okAt      DateTime? @map("ok_at")
+  /// 실패가 이어진 첫 시각. 성공하면 비운다
+  failSince DateTime? @map("fail_since")
+  /// 마지막 성공 때 받은 공개 버전 목록 [{ version, publishedAt, security }] — 정식 버전만, 최대 30개
+  releases  Json      @default("[]")
+
+  @@map("release_check")
 }

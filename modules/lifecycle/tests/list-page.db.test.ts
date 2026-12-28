@@ -17,10 +17,10 @@ const N = ASSET_PAGE_SIZE + 3
 
 beforeAll(async () => {
   await cleanDb()
-  const role = await prisma.jobRole.create({ data: { name: '쪽 시험 직무', ciaC: 1, ciaI: 1, ciaA: 1 }, select: { id: true } })
+  const role = await prisma.jobRole.create({ data: { name: '쪽 테스트 직무', ciaC: 1, ciaI: 1, ciaA: 1 }, select: { id: true } })
   const holder = await prisma.person.create({ data: { email: 'page-holder@example.local', name: '쓰는사람', jobRoleId: role.id }, select: { id: true } })
   for (let i = 0; i < N; i++) {
-    const { id } = await registerAsset(editor, { name: `쪽 시험 ${String(i).padStart(3, '0')}`, classId: null, ...blank })
+    const { id } = await registerAsset(editor, { name: `쪽 테스트 ${String(i).padStart(3, '0')}`, classId: null, ...blank })
     // 일곱 대마다 한 대는 사용 중 — 필터 버튼 건수와 대조한다
     if (i % 7 === 0) await runAction(editor, { id, action: 'ASSIGN', holderId: holder.id })
   }

@@ -1,14 +1,15 @@
-// 알림함 · 받는 계정 · Slack 글(03-flows 17, 2026-11-19 03-decisions E-1~E-7). DB 를 쓰는 테스트다.
+// 알림함 · 받는 계정 · 메신저 글(03-flows 17, 2026-11-19 03-decisions E-1~E-7). DB 를 쓰는 테스트다.
 import { createServer, type IncomingMessage } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { log } from '@/core/infra/log'
 import { prisma } from '@/core/infra/db'
 import { cleanDb as clean } from '@/tests/db/clean'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { ASSET_MANAGER, asCtx, asSuper, asUser } from '@/tests/ctx'
 import { dropGroups, giveGroup } from '@/tests/db/perm'
 import { Forbidden, Invalid } from '@/core/domain/errors'
-import { flushNotifications, inboxUrl, notify, postSlack, purgeNotifications } from '@/core/app/notify'
+import { flushNotifications, inboxUrl, notify, postMessenger, purgeNotifications } from '@/core/app/notify'
 import { BELL_TAKE, bellOf, countInbox, listInbox, listReceiverRows, markInboxRead, setReceivers } from '@/core/app/notify/inbox'
 
 // 이 파일이 만드는 계정. user 는 cleanDb 가 지우지 않으므로(시드 계정을 남긴다) 끝에서 직접 지운다.
@@ -26,15 +27,15 @@ const us: Ctx = asUser(US)
 
 async function makeUsers() {
   const rows: [string, string, string][] = [
-    [SU, '운영 시험', 'SUPERADMIN'],
-    [AD, '담당 시험 하나', 'USER'],
-    [AD2, '담당 시험 둘', 'USER'],
-    [US, '임직원 시험', 'USER'],
+    [SU, '운영 테스트', 'SUPERADMIN'],
+    [AD, '담당 테스트 하나', 'USER'],
+    [AD2, '담당 테스트 둘', 'USER'],
+    [US, '임직원 테스트', 'USER'],
   ]
   for (const [userId, name, role] of rows) {
     await prisma.user.upsert({
       where: { id: userId },
-      create: { id: userId, name, email: `${userId}@k-itam.local`, role },
+      create: { id: userId, name, email: `${userId}@example.com`, role },
       update: { role },
     })
   }
@@ -42,7 +43,7 @@ async function makeUsers() {
   await giveGroup([AD, AD2], ASSET_MANAGER)
 }
 
-/** 지금 DB 의 시스템 운영자 전원. 다른 시험이 남긴 계정도 있을 수 있어 그때그때 센다. */
+/** 지금 DB 의 시스템 운영자 전원. 다른 테스트가 남긴 계정도 있을 수 있어 그때그때 센다. */
 const operators = async () =>
   (await prisma.user.findMany({ where: { role: 'SUPERADMIN' }, select: { id: true } })).map((u) => u.id).sort()
 const inboxOf = async (notificationId: string) =>
@@ -51,7 +52,7 @@ const inboxOf = async (notificationId: string) =>
 beforeAll(makeUsers)
 beforeEach(async () => {
   await clean()
-  await makeUsers() // 역할을 바꾼 시험이 있어 매번 되돌린다
+  await makeUsers() // 역할을 바꾼 테스트가 있어 매번 되돌린다
 })
 afterAll(async () => {
   await clean()
@@ -130,7 +131,7 @@ describe('받는 계정 정하기 — 시스템 운영자만, 볼 권한이 있�
     })
     expect(logs).toHaveLength(2)
     expect([logs[1]!.entity, logs[1]!.entityId, logs[1]!.label, logs[1]!.actorId])
-      .toEqual(['notification_receiver', 'LOST_REPORTED', '분실 신고', SU])
+      .toEqual(['notification_receiver', 'LOST_REPORTED', '보안 사고 신고', SU])
     expect(logs[1]!.before).toEqual({ userIds: [AD] })
     expect(logs[1]!.after).toEqual({ userIds: [AD, AD2].sort() })
   })
@@ -151,13 +152,13 @@ describe('받는 계정 정하기 — 시스템 운영자만, 볼 권한이 있�
     const ipRow = rows.find((r) => r.kind === 'IP_BLOCKED')!
     expect(lostRow.receiverIds).toEqual([AD])
     expect(lostRow.slack).toBe(true)
-    expect(lostRow.need).toBe('분실 판정 수정')
+    expect(lostRow.need).toBe('보안 사고 판정 수정')
     expect(lostRow.candidates.map((c) => c.userId)).toEqual(expect.arrayContaining([AD, AD2, SU]))
     expect(lostRow.candidates.map((c) => c.userId)).not.toContain(US)
     expect(ipRow.need).toBe('접속 보안 수정')
     expect(ipRow.candidates.map((c) => c.userId)).not.toContain(AD)
     // 계정은 "이름 (이메일)" 로 보인다 — 수행자 표시와 같다
-    expect(lostRow.candidates.find((c) => c.userId === AD)!.label).toBe(`담당 시험 하나 (${AD}@k-itam.local)`)
+    expect(lostRow.candidates.find((c) => c.userId === AD)!.label).toBe(`담당 테스트 하나 (${AD}@example.com)`)
   })
 })
 
@@ -270,7 +271,7 @@ describe('Slack — 종류 · 건수 · 알림함 주소만(5-2)', () => {
     const sent: string[] = []
     const r = await flushNotifications(new Date(Date.now() + 1_000), async (text) => { sent.push(text) })
     expect(r.sent).toBe(3)
-    expect(sent).toEqual([`[K-ITAM] 분실 신고 2건 — 알림함에서 확인하십시오: ${inboxUrl()}`])
+    expect(sent).toEqual([`[K-ITAM] 보안 사고 신고 2건 — 알림함에서 확인하십시오: ${inboxUrl()}`])
     // 자산 이름 · IP · 사람 이름이 하나도 가지 않는다
     for (const secret of ['노바북', 'A-0007', '203.0.113.7', '택시', '홍길동']) {
       expect(sent.join('\n'), secret).not.toContain(secret)
@@ -326,7 +327,7 @@ describe('웹훅으로 실제로 보낸다 — 본문은 {"text": …} 하나', 
 
   it('JSON 의 text 하나로 보낸다', async () => {
     process.env.SLACK_WEBHOOK_URL = url
-    await postSlack('[K-ITAM] 분실 신고 1건')
+    await postMessenger('[K-ITAM] 분실 신고 1건')
     expect(got.at(-1)).toEqual({ body: JSON.stringify({ text: '[K-ITAM] 분실 신고 1건' }), type: 'application/json' })
   })
 
@@ -335,13 +336,13 @@ describe('웹훅으로 실제로 보낸다 — 본문은 {"text": …} 하나', 
     status = 500
     // 실패가 **반드시** 나야 한다 — 성공하면 아래 비교가 null 과 만나 빨개진다.
     const failure = (p: Promise<void>) => p.then(() => null, (e: Error) => e.message)
-    const on500 = await failure(postSlack('x'))
+    const on500 = await failure(postMessenger('x'))
     expect(on500).toBe('Slack 웹훅이 500 로 답했다')
     expect(on500).not.toContain('secret-path')
     status = 200
 
     process.env.SLACK_WEBHOOK_URL = 'http://127.0.0.1:1/services/secret-path'
-    const unreachable = await failure(postSlack('x'))
+    const unreachable = await failure(postMessenger('x'))
     expect(unreachable).toBe('Slack 웹훅에 닿지 못했다')
     expect(unreachable).not.toContain('secret-path')
   })
@@ -349,7 +350,39 @@ describe('웹훅으로 실제로 보낸다 — 본문은 {"text": …} 하나', 
   it('웹훅 주소가 없으면 보내지 못한 것으로 다룬다 — 다시 보낸다', async () => {
     delete process.env.SLACK_WEBHOOK_URL
     // 서버 설정도 화면에서 넣은 주소도 없다(리뷰 R-62 — 예전 문구 "SLACK_WEBHOOK_URL 이 없어")
-    await expect(postSlack('x')).rejects.toThrow('Slack 주소가 없어')
+    await expect(postMessenger('x')).rejects.toThrow('메신저 웹훅 주소가 없어')
+  })
+
+  it('Teams 는 적응형 카드 한 장으로 보낸다(서버 설정 MESSENGER=teams, 13-281)', async () => {
+    process.env.MESSENGER = 'teams'
+    process.env.MESSENGER_WEBHOOK_URL = url
+    try {
+      await postMessenger('[K-ITAM] 분실 신고 1건')
+    } finally {
+      delete process.env.MESSENGER
+      delete process.env.MESSENGER_WEBHOOK_URL
+    }
+    const body = JSON.parse(got.at(-1)!.body) as { type: string; attachments: { content: { body: { text: string }[] } }[] }
+    expect(body.type).toBe('message')
+    expect(body.attachments[0]!.content.body[0]!.text).toBe('[K-ITAM] 분실 신고 1건')
+  })
+
+  it('발송이 실패해도 로그에 웹훅 주소가 없다(절대 규칙 9 · 리뷰 R-234)', async () => {
+    process.env.MESSENGER = 'google-chat'
+    process.env.MESSENGER_WEBHOOK_URL = 'http://127.0.0.1:1/v1/spaces/secret-space/messages?key=k&token=secret-token'
+    const lines: string[] = []
+    const spy = vi.spyOn(log, 'warn').mockImplementation(((...args: unknown[]) => { lines.push(JSON.stringify(args)) }) as never)
+    try {
+      await notify(lost)
+      await flushNotifications(new Date())
+    } finally {
+      spy.mockRestore()
+      delete process.env.MESSENGER
+      delete process.env.MESSENGER_WEBHOOK_URL
+    }
+    expect(lines.length).toBeGreaterThan(0)
+    expect(lines.join('\n')).toContain('알림 발송 실패')
+    expect(lines.join('\n')).not.toMatch(/secret-space|secret-token|127\.0\.0\.1/)
   })
 })
 

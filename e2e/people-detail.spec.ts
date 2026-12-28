@@ -3,7 +3,7 @@ import { overflowsX, planNamed, releaseAccountsOf, softwareNamed, uniqueTag } fr
 
 /**
  * 직무 기본 라이선스 · CIA 기준 편집 · 임직원 상세 · 관리자 설정 › 라이선스(단계 U-8, screens.md "직무 및 보안 등급" · "임직원 상세" ·
- * "관리자 설정"). 시험 계정은 최고 관리자라 조각이 다 보인다 — 공개 범위로 조각이 빠지는 것 · 자동 요청 작업의 규칙은 DB 시험
+ * "관리자 설정"). 테스트 계정은 최고 관리자라 조각이 다 보인다 — 공개 범위로 조각이 빠지는 것 · 자동 요청 작업의 규칙은 DB 테스트
  * (modules/account/tests/job-defaults.db.test.ts · modules/directory/tests/detail.db.test.ts · modules/lifecycle/tests/person-assets.db.test.ts)이 본다.
  */
 
@@ -25,7 +25,7 @@ async function newRole(page: Page, name: string): Promise<{ id: string }> {
 /**
  * 직무 · 소프트웨어는 **이름으로 찾아 다시 쓴다**(리뷰 R-104). 돌릴 때마다 새로 만들면 앞선 실행이 남긴 소프트웨어에 밀려
  * 500개 목록(직무 기본 고르기 `JOB_DEFAULT_MAX_ITEMS` · 라이선스 부여 `listSoftware`)에서 제 줄이 빠진다. 소프트웨어 이름은
- * 숫자로 시작해 이름 차례 맨 앞에 든다(R-103 의 `0E2E…` 와 같은 길). 시험마다 따로 둔다 — 한 시험이 바꾼 상태가 다른 시험에 새지 않게.
+ * 숫자로 시작해 이름 차례 맨 앞에 든다(R-103 의 `0E2E…` 와 같은 길). 테스트마다 따로 둔다 — 한 테스트가 바꾼 상태가 다른 테스트에 새지 않게.
  * 임직원은 그대로 돌릴 때마다 새로 만든다 — 임직원 목록에는 상한이 없다.
  */
 async function world(page: Page, key: '직무 화면' | '부여') {
@@ -36,7 +36,7 @@ async function world(page: Page, key: '직무 화면' | '부여') {
   const role = roles.find((r) => r.name === roleName) ?? await newRole(page, roleName)
   const sw = await softwareNamed(page, swName)
   await planNamed(page, sw.id, '프로', 5)
-  // 앞선 실행이 남긴 것을 되돌린다 — 직무 화면 시험은 빈 기본 라이선스에서 시작한다. 부여 시험의 직무는 늘 같은 기본이라
+  // 앞선 실행이 남긴 것을 되돌린다 — 직무 화면 테스트는 빈 기본 라이선스에서 시작한다. 부여 테스트의 직무는 늘 같은 기본이라
   // 비우지 않는다(다시 넣을 때 자동 요청이 켜져 있으면 앞선 실행의 임직원에게 요청이 생긴다). 계정은 해제한다(5석이 차지 않게)
   if (key === '직무 화면') {
     expect((await page.request.put(`/api/account/job-defaults/${role.id}`, { data: { items: [] } })).status()).toBe(200)
@@ -72,9 +72,9 @@ test('직무 화면 — 기준 편집으로 칸을 고치면 저장 뒤 점수�
   await about.getByRole('button', { name: '저장' }).click()
   await expect(about.getByRole('status')).toContainText('직무마다 점수를 다시 확인하십시오')
   await expect(about).toContainText('결제 · 정산이 멈춤 (E2E)')
-  // 다른 시험이 기본 문구를 보도록 되돌린다
+  // 다른 테스트가 기본 문구를 보도록 되돌린다
   await about.getByRole('button', { name: '기준 편집' }).click()
-  await about.getByRole('button', { name: '기본 문구로 되돌리기' }).click()
+  await about.getByRole('button', { name: '기본 문구 복원' }).click()
   await about.getByRole('button', { name: '저장' }).click()
   await expect(about).toContainText('고객이 쓰는 서비스가 멈추거나 결제 · 정산이 안 됨 (서비스 불가)')
 })
@@ -85,7 +85,7 @@ test('임직원 상세 — 머리 · 보유 자산 · 보유 계정, 직무 기�
     data: { items: [{ softwareId: w.sw.id, planId: null }] },
   })).status()).toBe(200)
   const person = await post(page, '/api/directory/people', {
-    email: `e2e-u8-${w.t}@k-itam.local`, name: `E2E 지원 ${w.t}`, orgId: null, jobRoleId: w.role.id,
+    email: `e2e-u8-${w.t}@example.com`, name: `E2E 지원 ${w.t}`, orgId: null, jobRoleId: w.role.id,
   })
 
   // 임직원 목록에서 이름을 누르면 상세로 간다
@@ -104,7 +104,7 @@ test('임직원 상세 — 머리 · 보유 자산 · 보유 계정, 직무 기�
   // 라이선스 부여는 평소 접혀 있다 — "라이선스 부여" 단추를 눌러 펼친다(13-119, 리뷰 R-47)
   await page.locator('.person-grant > summary').click()
   const grant = page.getByRole('region', { name: /라이선스 부여/ })
-  await expect(grant).toContainText(`직무 ${w.roleName}의 기본 라이선스를 미리 골라 두었습니다.`)
+  await expect(grant).toContainText(`직무 ${w.roleName}의 기본 라이선스를 미리 선택해 두었습니다.`)
   await expect(grant.getByRole('checkbox', { name: w.swName })).toBeChecked()
   await grant.getByRole('button', { name: '1개 부여' }).click()
   await expect(owned.getByRole('row', { name: new RegExp(w.swName) })).toContainText(w.roleName)

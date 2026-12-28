@@ -33,10 +33,12 @@ test('재무 개요의 하드웨어 감가상각 칸 · 이번 달 구성 하드
   // 이번 달 감가상각 몫이 있게 — 내용연수 4년 분류의 자산 하나, 6개월 전 취득 ₩4,800,000(달마다 ₩100,000)
   const tag = uniqueTag(5)
   const cls = await page.request.post('/api/classification/classes', {
-    data: { parentId: null, name: `E2E 감가 장비 ${tag}`, code: await unusedClassCode(page, 'Q'), usefulLifeYears: 4 },
+    data: { parentId: null, name: `E2E 감가 장비 ${tag}`, code: await unusedClassCode(page, 'Q') },
   })
   expect(cls.status()).toBe(201)
-  const classId = ((await cls.json()) as { id: string }).id
+  const { id: classId, version: classVersion } = (await cls.json()) as { id: string; version: number }
+  // 내용연수는 만들 때가 아니라 분류 편집에서 받는다
+  expect((await page.request.patch(`/api/classification/classes/${classId}`, { data: { version: classVersion, usefulLifeYears: 4 } })).ok()).toBe(true)
   const made = await page.request.post('/api/lifecycle/assets', {
     data: { name: `E2E 감가 노트북 ${tag}`, classId, serial: null, attrs: {}, model: null, osProduct: null, osRelease: null, osEdition: null, warrantyUntil: null, eolUntil: null },
   })

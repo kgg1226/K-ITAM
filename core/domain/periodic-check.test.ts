@@ -1,19 +1,26 @@
 import { describe, expect, it } from 'vitest'
 import {
-  CHECK_TASKS, checkCycleOf, checkMemoError, checkTarget, currentPeriod, isStoredCheckTask, periodDeadline, periodLabel, previousPeriod,
+  elapsedMinutes, elapsedText, itemsOutcome,
+  CHECK_TASKS, checkCycleOf, checkTargetAfterAbsent, periodStartDay, checkMemoError, checkRowRank, checkTarget, checkTargetSince, currentPeriod, isCheckDue, isStoredCheckTask, periodDeadline, periodLabel, previousPeriod,
 } from './periodic-check'
 import { CHANGE_ENUM_WORDS } from './change-words'
 import { common } from '@/core/locales/ko'
 
 // 03-flows 26 "대상 기간 · 기한" · "기한 지남" — 한국 날짜(부르는 쪽이 kstToday 로 넘긴다)
 describe('정기 점검 — 대상 기간 · 기한(03-flows 26)', () => {
-  it('업무 열과 주기 — 매월 둘 · 분기 셋(반출입 이력 점검 R-194) · 연 1회 넷(구성도 현행화 R-191) · 보조저장매체 실태 점검은 설정(기본 반기, R-193) · 반기 계정 검토(R-197), 로그 점검만 log_review', () => {
-    expect(CHECK_TASKS).toHaveLength(11)
+  it('업무 열과 주기 — 매월 셋(서버 OS 업데이트 R-264) · 분기 다섯(반출입 이력 점검 R-194 · 공개 서버 점검 R-271 · 보안시스템 정책 검토 R-266 · 보호설비 점검 R-269 · 보호구역 작업 기록 검토 R-276) · 연 1회 열(구성도 현행화 R-191 · 운영 권한 목록 확인 R-224 · 교육 이수 확인 R-238 · 도입 소프트웨어 재검토 R-239 · 주요 직무자 재검토 R-255 · 재해 복구 테스트 R-256 · 설치 위치 현행화 R-268) · 보조저장매체 실태 점검은 설정(기본 반기, R-193) · 반기 계정 검토(R-197) · 직무 분리 보완 검토(R-270) · 보안 위반 조치 검토(R-277) · 연 1회 사고 대응 모의훈련(R-289), 로그 점검만 log_review', () => {
+    expect(CHECK_TASKS).toHaveLength(29)
     const by = (c: string) => CHECK_TASKS.filter((t) => checkCycleOf(t) === c)
-    expect(by('MONTHLY')).toEqual(['LOG_REVIEW', 'MONTHLY_EXPORT'])
-    expect(by('QUARTERLY')).toEqual(['RESTORE_REHEARSAL', 'CLOUD_REVIEW', 'CARRY_REVIEW'])
-    expect(by('HALF')).toEqual(['REMOVABLE_MEDIA_REVIEW', 'ACCOUNT_REVIEW'])
-    expect(by('YEARLY')).toEqual(['ASSET_AUDIT', 'PERMISSION_REVIEW', 'SECRET_ROTATION', 'NETWORK_MAP_REVIEW'])
+    expect(by('MONTHLY')).toEqual(['LOG_REVIEW', 'MONTHLY_EXPORT', 'SERVER_OS_UPDATE'])
+    expect(by('QUARTERLY')).toEqual(['RESTORE_REHEARSAL', 'CLOUD_REVIEW', 'CARRY_REVIEW', 'PUBLIC_SERVER_REVIEW', 'SECURITY_SYSTEM_REVIEW', 'PROTECTIVE_EQUIPMENT_REVIEW', 'WORKPLACE_REVIEW', 'INTERNET_CONTROL_REVIEW', 'SITE_WORK_REVIEW'])
+    expect(by('HALF')).toEqual(['REMOVABLE_MEDIA_REVIEW', 'ACCOUNT_REVIEW', 'SEGREGATION_REVIEW', 'WIRELESS_REVIEW', 'VIOLATION_REVIEW'])
+    expect(by('YEARLY')).toEqual(['ASSET_AUDIT', 'PERMISSION_REVIEW', 'SECRET_ROTATION', 'NETWORK_MAP_REVIEW', 'OPS_ACCESS_REVIEW', 'TRAINING_REVIEW', 'SOFTWARE_REVIEW', 'KEY_ROLE_REVIEW', 'DR_TEST', 'INSTALL_LOCATION_REVIEW', 'VENDOR_SECURITY_REVIEW', 'INCIDENT_DRILL_REVIEW'])
+    // 운영 권한 목록 확인(R-224) — 대상 기간은 다른 연 1회 줄과 같은 꼴, 확인 대상 넷은 줄 글자가 아니라 title
+    expect(checkTarget(checkCycleOf('OPS_ACCESS_REVIEW'), '2026-12-19', new Set())).toEqual({ period: '2025', deadline: '2025-12-31', overdue: true })
+    expect(checkTarget(checkCycleOf('OPS_ACCESS_REVIEW'), '2026-12-19', new Set(['2025']))).toEqual({ period: '2026', deadline: '2026-12-31', overdue: false })
+    expect(periodLabel('2026')).toBe('2026')
+    expect(common.checks.taskTitle.OPS_ACCESS_REVIEW).toBe('확인 대상 · AWS · GitHub · 서버 접속 · 최고 관리자')
+    expect(common.checks.link.OPS_ACCESS_REVIEW).toBe(common.checks.link.PERMISSION_REVIEW)
     // 설정 주기(13-255) — 분기 · 반기 · 연 1회. 다른 업무는 설정과 무관하다
     expect(checkCycleOf('REMOVABLE_MEDIA_REVIEW', 'QUARTER')).toBe('QUARTERLY')
     expect(checkCycleOf('REMOVABLE_MEDIA_REVIEW', 'HALF')).toBe('HALF')
@@ -89,5 +96,87 @@ describe('정기 점검 — 대상 기간 · 기한(03-flows 26)', () => {
     expect(checkMemoError('ISSUE', '   ')).toBe('required')
     expect(checkMemoError('ISSUE', '조치함')).toBeNull()
     expect(checkMemoError('OK', 'a'.repeat(501))).toBe('tooLong')
+  })
+})
+
+describe('기능을 다시 켠 뒤의 줄(03-flows 37 "켜기" · 리뷰 R-287)', () => {
+  const none = new Set<string>()
+  it('켠 기록이 없으면 그대로', () => {
+    expect(checkTargetSince('YEARLY', '2026-03-01', none, null)).toEqual(checkTarget('YEARLY', '2026-03-01', none))
+  })
+  it('연 1회 — 지난해가 꺼진 동안 끝났으면 올해로 넘어가고 기한 지남이 아니다', () => {
+    expect(checkTargetSince('YEARLY', '2026-03-01', none, '2026-02-10')).toMatchObject({ period: '2026', overdue: false })
+    // 지난해 안에 켰으면 지난해를 묻는다
+    expect(checkTargetSince('YEARLY', '2026-03-01', none, '2025-06-01')).toMatchObject({ period: '2025', overdue: true })
+  })
+  it('매월 — 지난달이 꺼진 동안 끝났으면 줄이 없다, 다음 달부터 생긴다', () => {
+    expect(checkTargetSince('MONTHLY', '2026-03-05', none, '2026-03-02')).toBeNull()
+    expect(checkTargetSince('MONTHLY', '2026-04-05', none, '2026-03-02')).toMatchObject({ period: '2026-03' })
+  })
+})
+
+describe('대시보드 원 · 줄 순서(03-flows 26 · 13-326 · 리뷰 R-278)', () => {
+  const row = (deadline: string, over = false, done: unknown = null) => ({ deadline, overdue: over, done })
+  it('기한까지 14일 이하인 미완료만 센다 — 15일 남으면 세지 않는다', () => {
+    expect(isCheckDue(row('2026-12-31'), '2026-12-17')).toBe(true)
+    expect(isCheckDue(row('2026-12-31'), '2026-12-16')).toBe(false)
+    expect(isCheckDue(row('2027-01-10'), '2026-12-27')).toBe(true) // 해를 넘는 날수
+  })
+  it('기한 지남은 늘 세고, 완료는 세지 않는다', () => {
+    expect(isCheckDue(row('2026-09-30', true), '2026-12-01')).toBe(true)
+    expect(isCheckDue(row('2026-12-31', false, { day: '2026-12-01' }), '2026-12-30')).toBe(false)
+  })
+  it('기한 지남 → 미완료 → 완료', () => {
+    expect([row('x', false, {}), row('x'), row('x', true)].map(checkRowRank)).toEqual([2, 1, 0])
+  })
+})
+
+describe('다음 기간부터(03-decisions 13-346 ③ · 리뷰 R-278)', () => {
+  it('기간 첫날 — 매월 · 분기 · 반기 · 연 1회', () => {
+    expect(periodStartDay('MONTHLY', '2026-11')).toBe('2026-11-01')
+    expect(periodStartDay('QUARTERLY', '2026-Q3')).toBe('2026-07-01')
+    expect(periodStartDay('HALF', '2026-H2')).toBe('2026-07-01')
+    expect(periodStartDay('YEARLY', '2026')).toBe('2026-01-01')
+  })
+
+  it('없다고 본 날 뒤에 시작한 기간은 그대로, 같은 기간 안이면 줄 없음, 앞 기간이 기한 지남이면 지금 기간으로 넘어간다', () => {
+    const none = new Set<string>()
+    // 2026-12-17 에 없다고 봄 — 같은 반기(하반기) 안이면 줄 없음
+    expect(checkTargetAfterAbsent('HALF', '2026-12-20', none, checkTarget('HALF', '2026-12-20', none), '2026-12-17')).toBeNull()
+    // 다음 반기 첫날 — 앞 반기(기한 지남)를 떠안지 않고 2027 상반기
+    expect(checkTargetAfterAbsent('HALF', '2027-01-01', none, checkTarget('HALF', '2027-01-01', none), '2026-12-17'))
+      .toEqual({ period: '2027-H1', deadline: '2027-06-30', overdue: false })
+    // 오래전에 없다고 봄 — 그대로(기한 지남 포함)
+    const t = checkTarget('HALF', '2027-01-01', none)
+    expect(checkTargetAfterAbsent('HALF', '2027-01-01', none, t, '2026-06-30')).toEqual(t)
+    // 매월 — 12월에 없다고 보면 12월분(1월에 점검)은 없고, 1월분(2월에 점검)부터
+    expect(checkTargetAfterAbsent('MONTHLY', '2027-01-05', none, checkTarget('MONTHLY', '2027-01-05', none), '2026-12-17')).toBeNull()
+    expect(checkTargetAfterAbsent('MONTHLY', '2027-02-05', none, checkTarget('MONTHLY', '2027-02-05', none), '2026-12-17')).toMatchObject({ period: '2027-01' })
+  })
+})
+
+describe('자산마다 결과 — 보안시스템 정책 검토(13-314 · 리뷰 R-266)', () => {
+  it('한 줄이라도 이상 있음이면 전체 이상 있음, 이상 있음 줄은 메모가 있어야 한다', () => {
+    expect(itemsOutcome([])).toEqual({ result: 'OK' })
+    expect(itemsOutcome([{ assetId: 'a', result: 'OK', memo: '' }, { assetId: 'b', result: 'OK', memo: '' }])).toEqual({ result: 'OK' })
+    expect(itemsOutcome([{ assetId: 'a', result: 'OK', memo: '' }, { assetId: 'b', result: 'ISSUE', memo: '규칙 2건' }])).toEqual({ result: 'ISSUE' })
+    expect(itemsOutcome([{ assetId: 'a', result: 'ISSUE', memo: '  ' }])).toEqual({ bad: 'a', why: 'required' })
+    expect(itemsOutcome([{ assetId: 'a', result: 'OK', memo: 'x'.repeat(10_000) }])).toEqual({ bad: 'a', why: 'tooLong' })
+  })
+})
+
+describe('사고 대응 모의훈련 걸린 시간(03-flows 26 · 리뷰 R-289)', () => {
+  it('신고부터 판정까지 분 — 내림, 거꾸로면 0', () => {
+    const at = (s: string) => new Date(`2026-12-25T${s}+09:00`)
+    expect(elapsedMinutes(at('09:00:00'), at('12:20:59'))).toBe(200)
+    expect(elapsedMinutes(at('09:00:00'), at('09:00:59'))).toBe(0)
+    expect(elapsedMinutes(at('10:00:00'), at('09:00:00'))).toBe(0)
+  })
+  it('"3시간 20분" 꼴 — 1분 미만 · 분만 · 시간만', () => {
+    expect(elapsedText(200)).toBe('3시간 20분')
+    expect(elapsedText(0)).toBe('1분 미만')
+    expect(elapsedText(45)).toBe('45분')
+    expect(elapsedText(120)).toBe('2시간')
+    expect(elapsedText(1500)).toBe('25시간')
   })
 })

@@ -17,7 +17,7 @@ import {
 import { diffPerms, grantsFor, groupRows, levelCounts, levelsOf, type GrantMap } from '@/core/domain/auth/perm-change'
 import { isAllowed } from '@/core/domain/ip/cidr'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
-import { kstStamp } from '@/core/domain/day'
+import { kstDayRange, kstStamp } from '@/core/domain/day'
 import { toCsv } from '@/core/domain/csv/write'
 import { writeChangeLog } from '@/core/app/record/change-log'
 import { loginWordOf } from '@/core/app/account/lock'
@@ -26,11 +26,14 @@ import { AREA_LABEL, LEVEL_LABEL } from '@/core/locales/ko'
 import { LINKABLE_STATUS, effectiveByUser, grantsOf, linkedUsersByPerson, permsOf } from './perms'
 import { managedByOf, type ManagedItem } from '@/core/slots'
 import { loadGuard } from './guard'
+import { endAllForLockTx } from './multi-device'
+import { isCompanyLoginOn } from './company'
+import { permSnapshots, raisedUsers, reportPrivilegeRaised } from '@/core/app/notify/anomaly'
 
 type Tx = Prisma.TransactionClient
 
 export const REASON_MAX = 200
-/** 임시 비밀번호 길이. 로그인 최소 길이(12, lib/auth.ts)보다 길게 — 첫 로그인 때 바꾸게 한다. */
+/** 임시 비밀번호 길이. base64url 로 16자 — 새로 정할 때의 최소 길이(15자, 13-306)보다 길다. 첫 로그인 때 바꾸게 한다. */
 const TEMP_PASSWORD_BYTES = 12
 
 function requireAdmin(ctx: Ctx) {
@@ -91,6 +94,11 @@ export type HolderRowDto = {
   tags: string[]
   /** 퇴사로 로그인이 막혔는가 — 권한은 그대로 두고 함께 보인다(05-questions U3-7) */
   locked: boolean
+  /**
+   * 마지막으로 로그인에 성공한 때(ISO). 아직 없으면 null — 화면은 "첫 로그인 전"(03-flows 32 "표시", 13-282 ③).
+   * 권한 그룹을 미리 배정한 계정이 실제로 들어왔는지를 본다.
+   */
+  lastLoginAt: string | null
 }
 
 /**
@@ -128,6 +136,11 @@ export async function listPermissionHolders(ctx: Ctx): Promise<HolderRowDto[]> {
   const ids = [...new Set([
     ...supers.map((u) => u.id), ...members.map((m) => m.userId), ...own.map((g) => g.userId), ...managed.keys(),
   ])]
+  // 마지막 로그인 — 성공한 로그인 이력의 가장 최근 시각(13-282 ③)
+  const lastLogins = await prisma.loginLog.groupBy({
+    by: ['userId'], where: { userId: { in: ids }, result: 'SUCCESS' }, _max: { at: true },
+  })
+  const lastAt = new Map(lastLogins.map((l) => [l.userId, l._max.at]))
   const users = await prisma.user.findMany({
     where: { id: { in: ids } },
     select: { id: true, name: true, email: true, role: true, personId: true },
@@ -154,6 +167,7 @@ export async function listPermissionHolders(ctx: Ctx): Promise<HolderRowDto[]> {
         userId: u.id, name: u.name || u.email, org: people.get(u.id)?.org?.name ?? null,
         ...(pid && subs.has(pid) ? { sub: subs.get(pid)! } : {}),
         superadmin, tags, locked: locked.has(u.id),
+        lastLoginAt: lastAt.get(u.id)?.toISOString() ?? null,
       }
     })
     .sort((a, b) => Number(b.superadmin) - Number(a.superadmin) || a.name.localeCompare(b.name, 'ko'))
@@ -185,6 +199,11 @@ export type UserPermDto = {
   locked: boolean
   /** 임시 비밀번호로 만든 뒤 아직 바꾸지 않았는가 */
   mustChangePassword: boolean
+  /**
+   * 임시 비밀번호를 다시 발급할 수 있는가 — 회사 계정이 켜진 설치처는 일반 사용자에게 발급하지 않는다(13-282 ③). 최고 관리자는
+   * 이 화면이 아니라 서버 명령으로 받는다(03-flows 19)
+   */
+  canReissue: boolean
   ipRestricted: boolean
   /** 켜면 다음 로그인부터 막히는가 — IP 제한이 켜져 있고 최근 로그인 IP 가 목록 밖이다(03-flows 2 "2026-11-24 더함") */
   ipWarning: boolean
@@ -261,6 +280,7 @@ export async function getUserPermissions(ctx: Ctx, userId: string): Promise<User
     userId: u.id, personId, name: u.name || u.email, email: u.email, org: people.get(u.id)?.org?.name ?? null,
     ...(sub ? { sub } : {}),
     superadmin, locked: lock > 0, mustChangePassword: u.mustChangePassword,
+    canReissue: !superadmin && !isCompanyLoginOn(),
     ipRestricted: listed > 0,
     ipWarning: !superadmin && listed === 0 && (await lastLoginOutside(userId)),
     groups,
@@ -304,9 +324,11 @@ export async function saveUserPermissions(ctx: Ctx, input: SaveUserInput): Promi
   requireAdmin(ctx)
   const reason = reasonOf(input.reason)
   const groupIds = [...new Set(input.groupIds)]
-  await prisma.$transaction(async (tx) => {
+  const raised = await prisma.$transaction(async (tx) => {
     const u = await tx.user.findUnique({ where: { id: input.userId }, select: { id: true, role: true, personId: true, email: true } })
     if (!u) throw new NotFound()
+    // 권한 상승 알림(13-311) — 저장 전후의 실제 권한을 맞댄다. 어느 칸으로 올랐든 같은 판정이다
+    const before = await permSnapshots(tx, [u.id])
     const wasSuper = isSuperadmin(roleCtx(u.id, u.role))
     let changed = false
 
@@ -322,8 +344,11 @@ export async function saveUserPermissions(ctx: Ctx, input: SaveUserInput): Promi
       changed = (await saveGrantsTx(tx, ctx, u.id, groupIds, input.levels, reason)) || changed
       changed = (await saveIpRestrictTx(tx, ctx, u.id, input.ipRestricted, reason, input.confirmIpOutside === true)) || changed
     }
-    if (!changed) throw new Invalid('바뀐 것이 없습니다.')
+    if (!changed) throw new Invalid('변경된 것이 없습니다.')
+    return raisedUsers(before, await permSnapshots(tx, [u.id]))
   })
+  // 커밋 뒤 — 알림이 실패해도 저장은 되돌아가지 않는다
+  await reportPrivilegeRaised(ctx, raised, reason)
 }
 
 async function saveGroupsTx(tx: Tx, ctx: Ctx, userId: string, groupIds: string[], reason: string): Promise<boolean> {
@@ -353,10 +378,10 @@ async function saveGrantsTx(
 ): Promise<boolean> {
   const fromGroups = (await groupLevelsOf(tx, groupIds)).perms
   const { grants, lowered, overMax } = grantsFor(levels, fromGroups)
-  if (overMax.length) throw new Invalid(`고를 수 없는 단계입니다 — ${overMax.map((a) => AREA_LABEL[a]).join(', ')}.`)
+  if (overMax.length) throw new Invalid(`선택할 수 없는 단계입니다 — ${overMax.map((a) => AREA_LABEL[a]).join(', ')}.`)
   if (lowered.length) {
     throw new Invalid(
-      `그룹에서 받은 권한은 개인별로 낮출 수 없습니다 — ${lowered.map((a) => AREA_LABEL[a]).join(', ')}. 낮추려면 그룹을 바꾸십시오.`,
+      `그룹에서 받은 권한은 개인별로 낮출 수 없습니다 — ${lowered.map((a) => AREA_LABEL[a]).join(', ')}. 낮추려면 그룹을 변경하십시오.`,
     )
   }
   const before = await tx.userPermGrant.findMany({ where: { userId }, select: { area: true, level: true } })
@@ -411,7 +436,7 @@ async function setSuperadminTx(
           where: { email: { equals: u.email.trim(), mode: 'insensitive' }, status: { in: [...LINKABLE_STATUS] } },
           select: { id: true },
         })
-    if (!person) throw new Conflict('임직원과 이어진 계정만 최고 관리자로 지정할 수 있습니다. 먼저 "권한 부여" 로 임직원의 계정을 만드십시오.')
+    if (!person) throw new Conflict('임직원과 연결된 계정만 최고 관리자로 지정할 수 있습니다. 먼저 "권한 부여" 로 임직원의 계정을 만드십시오.')
     await tx.user.update({ where: { id: u.id }, data: { role: 'SUPERADMIN', personId: person.id } })
   } else {
     const humans = await tx.user.count({
@@ -438,46 +463,77 @@ async function lockDefaultAccountsTx(tx: Tx, ctx: Ctx, skip: string[]): Promise<
   })
   for (const d of defaults) {
     await tx.loginLock.create({ data: { userId: d.id, reason: 'DEFAULT_ACCOUNT', lockedBy: ctx.userId } })
-    const ended = await tx.session.deleteMany({ where: { userId: d.id } })
+    const ended = await endAllForLockTx(tx, ctx, d.id)
     await writeChangeLog(tx, ctx, {
       entity: 'user', entityId: d.id, type: 'LOGIN_LOCK',
       label: `로그인 막음 — 기본 계정(${await loginWordOf(tx, d.id)})`,
-      action: 'UPDATE', before: null, after: { reason: 'DEFAULT_ACCOUNT', sessionsEnded: ended.count },
+      action: 'UPDATE', before: null, after: { reason: 'DEFAULT_ACCOUNT', sessionsEnded: ended.sessionsEnded, devicesRevoked: ended.devicesRevoked },
     })
   }
 }
 
 // ── 권한 부여 — 로그인 계정 만들기 · 임시 비밀번호 다시 발급 ──────────────
 
-export type GrantCandidateDto = { personId: string; name: string; email: string; org: string | null; hasAccount: boolean }
+/**
+ * 검색형 사람 선택 칸의 후보 한 줄(03-decisions 13-362 · 13-367) — 화면 조각 `PersonPick` 이 받는 모양과 같다.
+ * `blocked` 는 후보에 보이되 선택할 수 없는 줄(로그인 계정 발급 칸의 "계정 있음", 13-367 ①).
+ */
+export type AccountPickDto = {
+  id: string; name: string; orgName: string | null; status: 'ACTIVE' | 'ON_LEAVE' | 'LEFT'; blocked?: boolean
+}
+export type AccountPickListDto = { rows: AccountPickDto[]; all: boolean }
 
-/** "권한 부여" 에서 고를 임직원 — 재직 · 휴직(05-questions U3-5). 이미 계정이 있는지 함께 보인다. */
-export async function listGrantCandidates(ctx: Ctx): Promise<GrantCandidateDto[]> {
+/** 후보 최대 수 — 대상이 이 수 이하면 입력 전에도 전원(13-362 ⑤) */
+const PICK_LIMIT = 20
+const PICK_ORDER: Prisma.PersonOrderByWithRelationInput[] = [{ status: 'asc' }, { name: 'asc' }, { id: 'asc' }]
+
+/**
+ * "권한 부여" 의 임직원 후보(03-flows 22, 13-367 ①) — 재직 · 휴직(05-questions U3-5). 이 칸만 예외로 둘째 줄에 "조직 · 이메일" 을 싣고
+ * 이름 · 조직 이름 · 이메일의 일부로 찾는다(발급은 그 이메일로 계정을 찾거나 만들므로 같은 이름을 이메일로 가린다).
+ * 이미 로그인 계정이 있는 사람은 `blocked` — 후보에 남되 선택할 수 없다. 최대 20명, 검색어가 없으면 20명 이하일 때만 전원.
+ */
+export async function listGrantPick(ctx: Ctx, q: string | null): Promise<AccountPickListDto> {
   requireAdmin(ctx)
+  const base: Prisma.PersonWhereInput = { status: { in: [...LINKABLE_STATUS] } }
+  const term = q?.trim() ?? ''
+  const ci = { contains: term, mode: 'insensitive' as const }
+  const where = term ? { AND: [base, { OR: [{ name: ci }, { org: { name: ci } }, { email: ci }] }] } : base
   const people = await prisma.person.findMany({
-    where: { status: { in: [...LINKABLE_STATUS] } },
-    select: { id: true, name: true, email: true, org: { select: { name: true } } },
-    orderBy: { name: 'asc' },
+    where, select: { id: true, name: true, email: true, status: true, org: { select: { name: true } } },
+    orderBy: PICK_ORDER, take: PICK_LIMIT + 1,
   })
+  if (!term && people.length > PICK_LIMIT) return { rows: [], all: false }
+  const shown = people.slice(0, PICK_LIMIT)
   const users = await prisma.user.findMany({
-    where: { OR: [{ personId: { in: people.map((p) => p.id) } }, { email: { in: people.map((p) => p.email.toLowerCase()), mode: 'insensitive' } }] },
+    where: { OR: [{ personId: { in: shown.map((p) => p.id) } }, { email: { in: shown.map((p) => p.email.toLowerCase()), mode: 'insensitive' } }] },
     select: { personId: true, email: true },
   })
-  return people.map((p) => ({
-    personId: p.id, name: p.name, email: p.email, org: p.org?.name ?? null,
-    hasAccount: users.some((u) => u.personId === p.id || u.email.toLowerCase() === p.email.toLowerCase()),
-  }))
+  return {
+    rows: shown.map((p) => ({
+      id: p.id, name: p.name, orgName: [p.org?.name, p.email].filter(Boolean).join(' · '),
+      status: p.status as AccountPickDto['status'],
+      blocked: users.some((u) => u.personId === p.id || u.email.toLowerCase() === p.email.toLowerCase()),
+    })),
+    all: !term,
+  }
 }
 
 /**
  * 권한 부여(03-flows 22). 그 임직원의 로그인 계정이 없으면 **임시 비밀번호로 만든다**(`mustChangePassword`) —
  * 계정 · 비밀번호 · 이력(`USER_CREATE`)이 한 트랜잭션이다(05-questions U3-3). 있으면 사람과 잇기만 한다.
  * 임시 비밀번호는 돌려주기만 하고 저장하지 않는다 — 화면에 한 번만 보인다.
+ *
+ * 회사 계정이 켜진 설치처(03-flows 32, 13-282 ③)는 **비밀번호 없이** 계정만 만든다 — 권한 그룹을 미리 배정해 두면 그 사람이
+ * 회사 계정으로 처음 로그인할 때 이 계정에 이어진다. 임시 비밀번호는 만들지 않는다(`companyLogin: true`).
  */
-export async function grantAccount(ctx: Ctx, input: { personId: string }): Promise<{ userId: string; tempPassword: string | null }> {
+export async function grantAccount(
+  ctx: Ctx,
+  input: { personId: string },
+): Promise<{ userId: string; tempPassword: string | null; companyLogin: boolean }> {
   requireAdmin(ctx)
-  const password = tempPassword()
-  const hash = await hashPassword(password)
+  const companyLogin = isCompanyLoginOn()
+  const password = companyLogin ? null : tempPassword()
+  const hash = password ? await hashPassword(password) : null
   return prisma.$transaction(async (tx) => {
     const p = await tx.person.findUnique({ where: { id: input.personId }, select: { id: true, name: true, email: true, status: true } })
     if (!p) throw new NotFound()
@@ -485,23 +541,32 @@ export async function grantAccount(ctx: Ctx, input: { personId: string }): Promi
     const email = p.email.trim().toLowerCase()
     const existing = await tx.user.findFirst({ where: { email: { equals: email, mode: 'insensitive' } }, select: { id: true, personId: true } })
     if (existing) {
+      // 그 계정이 이미 **다른 임직원**에 이어져 있으면 옮기지 않는다 — 옮기면 그 계정의 비밀번호 · 권한 그룹을 쓰는 사람이 이 임직원으로
+      // 행세하게 된다(이메일을 바꾼 뒤 다른 임직원이 그 주소를 받은 경우). 이어진 사람이 지워졌으면 잇는다(리뷰 408 · 13-367 ①)
+      if (existing.personId && existing.personId !== p.id
+        && await tx.person.findUnique({ where: { id: existing.personId }, select: { id: true } })) {
+        throw new Conflict('이 이메일의 로그인 계정은 다른 임직원에 연결되어 있습니다.')
+      }
       if (existing.personId !== p.id) await tx.user.update({ where: { id: existing.id }, data: { personId: p.id } })
-      return { userId: existing.id, tempPassword: null }
+      return { userId: existing.id, tempPassword: null, companyLogin }
     }
     const userId = randomUUID()
     await tx.user.create({
-      data: { id: userId, name: p.name, email, emailVerified: false, role: 'USER', mustChangePassword: true, personId: p.id },
+      data: { id: userId, name: p.name, email, emailVerified: false, role: 'USER', mustChangePassword: hash !== null, personId: p.id },
     })
-    await tx.account.create({
-      data: { id: randomUUID(), accountId: userId, providerId: 'credential', userId, password: hash },
-    })
+    if (hash) {
+      await tx.account.create({
+        data: { id: randomUUID(), accountId: userId, providerId: 'credential', userId, password: hash },
+      })
+    }
     // 대상 글은 그 사람 이름(13-159 ④). 이메일 · 비밀번호는 적지 않는다
     await writeChangeLog(tx, ctx, {
       entity: 'user', entityId: userId, type: 'USER_CREATE',
       label: `계정 만듦 — 권한 부여(${p.name})`,
-      action: 'CREATE', before: null, after: { personId: p.id, mustChangePassword: true },
+      action: 'CREATE', before: null,
+      after: companyLogin ? { personId: p.id, companyLogin: true } : { personId: p.id, mustChangePassword: true },
     })
-    return { userId, tempPassword: password }
+    return { userId, tempPassword: password, companyLogin }
   })
 }
 
@@ -511,13 +576,16 @@ export async function grantAccount(ctx: Ctx, input: { personId: string }): Promi
  */
 export async function reissuePassword(ctx: Ctx, input: { userId: string }): Promise<{ tempPassword: string }> {
   requireAdmin(ctx)
-  if (input.userId === ctx.userId) throw new Invalid('자기 계정은 "비밀번호 변경" 에서 바꾸십시오.')
+  if (input.userId === ctx.userId) throw new Invalid('자기 계정은 "비밀번호 변경" 에서 변경하십시오.')
   const password = tempPassword()
+  const companyLogin = isCompanyLoginOn()
   const hash = await hashPassword(password)
   await prisma.$transaction(async (tx) => {
-    const u = await tx.user.findUnique({ where: { id: input.userId }, select: { id: true } })
+    const u = await tx.user.findUnique({ where: { id: input.userId }, select: { id: true, role: true } })
     if (!u) throw new NotFound()
     if ((await tx.loginLock.count({ where: { userId: u.id } })) > 0) throw new Conflict('로그인이 막힌 계정입니다.')
+    // 회사 계정이 켜진 설치처 — 비밀번호 로그인은 비상용 최고 관리자만이라 일반 사용자에게 임시 비밀번호를 주지 않는다(13-282 ③)
+    if (companyLogin && u.role !== 'SUPERADMIN') throw new Conflict('회사 계정으로 로그인하는 계정입니다. 임시 비밀번호를 발급하지 않습니다.')
     const acc = await tx.account.findFirst({ where: { userId: u.id, providerId: 'credential' }, select: { id: true } })
     if (acc) await tx.account.update({ where: { id: acc.id }, data: { password: hash } })
     else await tx.account.create({ data: { id: randomUUID(), accountId: u.id, providerId: 'credential', userId: u.id, password: hash } })
@@ -595,7 +663,7 @@ async function impactOf(
   db: Tx | typeof prisma, groupId: string | null, levels: Partial<Record<Area, number>>, memberIds: string[],
 ): Promise<GroupImpactDto[]> {
   const { rows, overMax } = groupRows(levels)
-  if (overMax.length) throw new Invalid(`고를 수 없는 단계입니다 — ${overMax.map((a) => AREA_LABEL[a]).join(', ')}.`)
+  if (overMax.length) throw new Invalid(`선택할 수 없는 단계입니다 — ${overMax.map((a) => AREA_LABEL[a]).join(', ')}.`)
   const current = groupId ? await db.permGroup.findUnique({ where: { id: groupId }, select: { members: { select: { userId: true } } } }) : null
   const ids = [...new Set([...(current?.members.map((m) => m.userId) ?? []), ...memberIds])]
   if (ids.length === 0) return []
@@ -647,9 +715,9 @@ export async function saveGroup(ctx: Ctx, input: SaveGroupInput): Promise<{ id: 
   const description = input.description?.trim() || null
   const memberIds = [...new Set(input.memberIds)]
   const { rows, overMax } = groupRows(input.levels)
-  if (overMax.length) throw new Invalid(`고를 수 없는 단계입니다 — ${overMax.map((a) => AREA_LABEL[a]).join(', ')}.`)
+  if (overMax.length) throw new Invalid(`선택할 수 없는 단계입니다 — ${overMax.map((a) => AREA_LABEL[a]).join(', ')}.`)
 
-  return prisma.$transaction(async (tx) => {
+  const saved = await prisma.$transaction(async (tx) => {
     const dup = await tx.permGroup.findFirst({ where: { name, ...(input.id ? { id: { not: input.id } } : {}) }, select: { id: true } })
     if (dup) throw new Conflict(`"${name}" 그룹이 이미 있습니다.`)
     if (memberIds.length) {
@@ -658,6 +726,12 @@ export async function saveGroup(ctx: Ctx, input: SaveGroupInput): Promise<{ id: 
       if (found.some((u) => isSuperadmin(roleCtx(u.id, u.role)))) throw new Invalid('최고 관리자는 모든 권한을 가지므로 그룹에 넣지 않습니다.')
     }
     const affected = await impactOf(tx, input.id, input.levels, memberIds)
+    // 권한 상승 알림(13-311) — 이 그룹의 지금 인원과 새 인원 모두를 저장 전후로 맞댄다
+    const watched = [...new Set([
+      ...memberIds,
+      ...(input.id ? (await tx.userPermGroup.findMany({ where: { groupId: input.id }, select: { userId: true } })).map((m) => m.userId) : []),
+    ])]
+    const snapBefore = await permSnapshots(tx, watched)
 
     let id = input.id
     let before: { name: string; description: string | null; levels: Perms; members: string[] } | null = null
@@ -666,7 +740,7 @@ export async function saveGroup(ctx: Ctx, input: SaveGroupInput): Promise<{ id: 
         where: { id }, select: { name: true, description: true, version: true, grants: true, members: { select: { userId: true } } },
       })
       if (!g) throw new NotFound()
-      if (input.version !== undefined && input.version !== g.version) throw new Conflict('다른 사람이 먼저 고쳤습니다. 화면을 새로 고치십시오.')
+      if (input.version !== undefined && input.version !== g.version) throw new Conflict('다른 사람이 먼저 수정했습니다. 화면을 새로고침하십시오.')
       before = { name: g.name, description: g.description, levels: levelsOf(g.grants), members: g.members.map((m) => m.userId).sort() }
       await tx.permGroup.update({ where: { id }, data: { name, description, version: { increment: 1 } } })
       await tx.permGroupGrant.deleteMany({ where: { groupId: id } })
@@ -701,10 +775,12 @@ export async function saveGroup(ctx: Ctx, input: SaveGroupInput): Promise<{ id: 
         data: { kind: 'GROUP_MEMBER', targetGroupId: id, reason, changedBy: ctx.userId, before: { members: had }, after: { members: want } },
       })
     } else if (!configChanged) {
-      throw new Invalid('바뀐 것이 없습니다.')
+      throw new Invalid('변경된 것이 없습니다.')
     }
-    return { id: id! }
+    return { id: id!, raised: raisedUsers(snapBefore, await permSnapshots(tx, watched)) }
   })
+  await reportPrivilegeRaised(ctx, saved.raised, reason)
+  return { id: saved.id }
 }
 
 /** 그룹 삭제 — **소속 인원이 있으면 막힌다**(02-data-model). 그룹을 지우면 사람의 권한이 말없이 줄어든다. */
@@ -760,9 +836,26 @@ export type PermChangeRowDto = {
 }
 
 /** 권한 변경 기록(screens.md "권한 변경 기록"). 최근 것부터. 펼치면 전 · 후. */
-export async function listPermissionChanges(ctx: Ctx, opts: { take?: number } = {}): Promise<PermChangeRowDto[]> {
+/**
+ * 권한 변경 기록의 주소 조건(13-356 ① · 리뷰 R-270) — 직무 분리 보완 검토 "보기 →" 만 건다. 기간(한국 날짜)과 사람이 한 변경만(`source = USER`,
+ * 완료 창 건수와 같은 기준). 화면 필터 칸은 없다(② 새 필터 칸 없음)
+ */
+export type PermChangeFilter = { from?: string; to?: string; userOnly?: boolean }
+
+function permWhere(f: PermChangeFilter): Prisma.PermissionChangeWhereInput {
+  const at = kstDayRange(f.from, f.to)
+  return { ...(at ? { at } : {}), ...(f.userOnly ? { source: 'USER' } : {}) }
+}
+
+/** 주소 조건을 건 권한 변경 기록의 건수 — 결과 문장 "권한 변경만 · 2026년 하반기 · n건"(13-356 ③) */
+export async function countPermissionChanges(ctx: Ctx, f: PermChangeFilter): Promise<number> {
   requireAdmin(ctx)
-  const rows = await prisma.permissionChange.findMany({ orderBy: { at: 'desc' }, take: Math.min(opts.take ?? 200, 1000) })
+  return prisma.permissionChange.count({ where: permWhere(f) })
+}
+
+export async function listPermissionChanges(ctx: Ctx, opts: { take?: number } & PermChangeFilter = {}): Promise<PermChangeRowDto[]> {
+  requireAdmin(ctx)
+  const rows = await prisma.permissionChange.findMany({ where: permWhere(opts), orderBy: { at: 'desc' }, take: Math.min(opts.take ?? 200, 1000) })
   const userIds = [...new Set(rows.flatMap((r) => [r.changedBy, r.targetUserId]).filter((x): x is string => !!x))]
   const groupIds = [...new Set(rows.map((r) => r.targetGroupId).filter((x): x is string => !!x))]
   const [users, groups] = await Promise.all([
@@ -824,13 +917,38 @@ export async function exportEffectivePermissions(ctx: Ctx): Promise<string> {
   }))
 }
 
-/** 그룹에 넣을 수 있는 계정 — 최고 관리자와 로그인이 막힌 계정은 뺀다. 이름 순. */
-export async function listAccountChoices(ctx: Ctx): Promise<{ userId: string; name: string }[]> {
+/**
+ * 권한 그룹 구성원 후보(13-367 ②) — 임직원이 아니라 **로그인 계정**이다(권한 그룹은 계정에 붙는다). 최고 관리자와 로그인이 막힌 계정은 뺀다.
+ * 둘째 줄은 이어진 임직원의 조직. 계정 이름 또는 그 조직 이름의 일부로 찾고(이메일로는 찾지 않는다, 13-362) 최대 20개,
+ * 검색어가 없으면 20개 이하일 때만 전원. 이름 순.
+ */
+export async function listGroupMemberPick(ctx: Ctx, q: string | null): Promise<AccountPickListDto> {
   requireAdmin(ctx)
   const locked = (await prisma.loginLock.findMany({ select: { userId: true } })).map((l) => l.userId)
+  const base: Prisma.UserWhereInput = { role: { not: 'SUPERADMIN' }, id: { notIn: locked } }
+  const term = q?.trim() ?? ''
+  let where = base
+  if (term) {
+    const ci = { contains: term, mode: 'insensitive' as const }
+    const inOrg = await prisma.person.findMany({ where: { org: { name: ci } }, select: { id: true } })
+    where = { AND: [base, { OR: [{ name: ci }, { personId: { in: inOrg.map((p) => p.id) } }] }] }
+  }
   const users = await prisma.user.findMany({
-    where: { role: { not: 'SUPERADMIN' }, id: { notIn: locked } },
-    select: { id: true, name: true, email: true },
+    where, select: { id: true, name: true, email: true, personId: true },
+    orderBy: [{ name: 'asc' }, { id: 'asc' }], take: PICK_LIMIT + 1,
   })
-  return users.map((u) => ({ userId: u.id, name: u.name || u.email })).sort((a, b) => a.name.localeCompare(b.name, 'ko'))
+  if (!term && users.length > PICK_LIMIT) return { rows: [], all: false }
+  const shown = users.slice(0, PICK_LIMIT)
+  const linked = shown.flatMap((u) => (u.personId ? [u.personId] : []))
+  const people = linked.length
+    ? await prisma.person.findMany({ where: { id: { in: linked } }, select: { id: true, status: true, org: { select: { name: true } } } })
+    : []
+  const byId = new Map(people.map((p) => [p.id, p]))
+  return {
+    rows: shown.map((u) => {
+      const p = u.personId ? byId.get(u.personId) : undefined
+      return { id: u.id, name: u.name || u.email, orgName: p?.org?.name ?? null, status: (p?.status ?? 'ACTIVE') as AccountPickDto['status'] }
+    }),
+    all: !term,
+  }
 }

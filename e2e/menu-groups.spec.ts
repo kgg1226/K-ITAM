@@ -4,13 +4,13 @@ import { overflowsX, watchErrors } from './helpers'
 /**
  * 묶음 메뉴(03-decisions 13-73, 리뷰 R-50) — 사이드바 아홉 줄(13-253 네트워크 구성도), 조직 · 분류 · 기록은 사이드바 한 줄 + 탭 줄.
  * **탭은 기존 화면 주소로 가는 링크다** — 탭을 오가도 주소가 지금(R-50 전)과 같은지 화면으로 본다.
- * 시험 계정은 최고 관리자라 탭이 다 보인다(권한마다 줄어드는 모습은 `tests/arch/menu-groups.test.ts` 가 본다).
+ * 테스트 계정은 최고 관리자라 탭이 다 보인다(권한마다 줄어드는 모습은 `tests/arch/menu-groups.test.ts` 가 본다).
  */
 
 const GROUPS = [
   { menu: '조직', tabs: [['임직원', '/ko/people'], ['조직도', '/ko/settings/org'], ['직무 및 보안 등급', '/ko/settings/job-roles']] },
-  { menu: '분류', tabs: [['분류', '/ko/settings/classification'], ['속성 정의', '/ko/settings/attributes']] },
-  { menu: '기록', tabs: [['변경 이력', '/ko/settings/changes'], ['로그인 이력', '/ko/settings/login-log'], ['접속 위치', '/ko/settings/access-location'], ['내보내기', '/ko/exports'], ['정기 점검', '/ko/settings/checks']] },
+  { menu: '분류', tabs: [['분류', '/ko/settings/classification'], ['속성 정의', '/ko/settings/attributes'], ['설치 위치', '/ko/settings/locations']] },
+  { menu: '기록', tabs: [['변경 이력', '/ko/settings/changes'], ['로그인 이력', '/ko/settings/login-log'], ['개인정보 접속기록', '/ko/settings/pi-access'], ['접속 위치', '/ko/settings/access-location'], ['내보내기', '/ko/exports'], ['정기 점검', '/ko/settings/checks']] },
 ] as const
 
 const side = (page: Page) => page.getByRole('navigation', { name: '주 메뉴' })
@@ -38,10 +38,10 @@ test('조직 · 분류 · 기록 — 사이드바 줄을 누르면 첫 탭, 탭�
 })
 
 test('상세 화면 — 탭 줄 없이 사이드바는 묶음 줄, 상단 경로는 그 목록의 탭', async ({ page }) => {
-  // 빈 DB 를 전제하지 않는다 — 시험이 쓸 임직원 한 명을 만든다(이름 · 이메일은 시험용)
+  // 빈 DB 를 전제하지 않는다 — 테스트가 쓸 임직원 한 명을 만든다(이름 · 이메일은 테스트용)
   const t = Date.now().toString(36)
   const made = await page.request.post('/api/directory/people', {
-    data: { email: `e2e-r50-${t}@k-itam.local`, name: `E2E 묶음 ${t}`, orgId: null, jobRoleId: null },
+    data: { email: `e2e-r50-${t}@example.com`, name: `E2E 묶음 ${t}`, orgId: null, jobRoleId: null },
   })
   expect(made.status()).toBe(201)
   await page.goto('/ko/people')

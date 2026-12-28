@@ -4,7 +4,8 @@ model AppSetting {
   logoS3Key                    String?             @map("logo_s3_key")
   assetNoFormat                String              @default("{분류}-{YYYY}-{seq:4}") @map("asset_no_format")
   assetNoSeq                   Int                 @default(0) @map("asset_no_seq")
-  /// 채널별로 보낼 알림 종류. Slack 으로도 보낼 종류의 목록이 여기 한 곳에 있다(03-decisions 5-2, 03-flows 17).
+  /// 채널별로 보낼 알림 종류. 메신저로도 보낼 종류의 목록이 여기 한 곳에 있다(03-decisions 5-2, 03-flows 17).
+  /// 열쇠 이름 `slack` 은 메신저 선택 이전(13-281)의 이름 그대로다 — 뜻은 "메신저 발송". 기존 설치의 값이 이어진다
   /// 기본값이 5-2 의 기본 5종이다. 코드는 이 값을 읽고 목록을 따로 적지 않는다.
   notifyChannels               Json                @default("{\"slack\":[\"LOST_REPORTED\",\"WIPE_REQUIRED\",\"AUDIT_ESCALATED\",\"IP_BLOCKED\",\"NEW_DEVICE\"]}") @map("notify_channels")
   /// 정보 공개 범위(07-permissions "정보 공개 범위", 02-data-model). { "asset.holder": { "general": false, "manager": true }, … }.
@@ -14,9 +15,15 @@ model AppSetting {
   ciaCriteria                  Json?               @map("cia_criteria")
   /// 직무 기본 라이선스 자동 요청을 켠 시각(05-questions U8-2 (나)). 비면 꺼짐. account 가 software 수정 권한으로 켜고 끈다
   jobDefaultRequestsFrom       DateTime?           @map("job_default_requests_from")
-  /// 관리자 설정 › 알림 · Slack 의 "Slack 주소"(03-decisions 13-147, 리뷰 R-62). `https://hooks.slack.com/services/` 로 시작하는 것만 받는다.
-  /// 서버 설정 `SLACK_WEBHOOK_URL` 이 있으면 그것이 먼저다. **비밀값** — 화면 · dto · 로그 · 변경 이력에 싣지 않는다(끝 네 자리만 화면에)
-  slackWebhookUrl              String?             @map("slack_webhook_url")
+  /// 관리자 설정 › 알림 · 메신저 의 메신저 칸(03-decisions 13-281, 리뷰 R-234). 알림을 보낼 메신저 — 사용 안 함이면 알림함으로만 간다.
+  /// 기존 설치는 마이그레이션이 SLACK 으로 이어 간다. 서버 설정 `MESSENGER` · `MESSENGER_WEBHOOK_URL` 이 있으면 그것이 먼저다
+  messenger                    Messenger           @default(SLACK)
+  /// 켠 기능 중 끌 수 있는 것(운영 · 보안과 심사)의 목록(02-data-model, 03-flows 37, 03-decisions 13-339 · 13-341 · 리뷰 R-287). 기본 묶음은 적지 않는다(늘 켬).
+  /// 열쇠 · 묶음은 core/domain/features.ts 한 곳. 목록에 없는 기능은 꺼짐. 기본값은 운영 묶음 다섯 — 처음 설치 · 업데이트 설치처 모두 켬으로 시작한다
+  featuresOn                   String[]            @default(["monthly-export", "inventory-audit", "eol", "network-map", "feedback"]) @map("features_on")
+  /// 메신저 칸에 선택한 메신저의 웹훅 주소(03-decisions 13-147 → 13-281, 리뷰 R-62 · R-234). 메신저마다 받는 꼴이 다르다(core/domain/notify/messenger).
+  /// 메신저를 바꾸면 지운다(다른 메신저의 주소라 쓰이지 않는다). 열 이름 slack_webhook_url 은 그대로 둔다(운영 뒤 이름 바꾸기는 두 번에 나눔 — 05-operations). **비밀값** — 화면 · dto · 로그 · 변경 이력에 싣지 않는다(끝 네 자리만 화면에)
+  messengerWebhookUrl          String?             @map("slack_webhook_url")
   /// 정기 점검 "보조저장매체 실태 점검" 주기(02-data-model, 03-decisions 13-255, 리뷰 R-193). 최고 관리자 설정에서 바꾼다(SETTING_UPDATE)
   mediaReviewCycle             MediaReviewCycle    @default(HALF) @map("media_review_cycle")
   /// 접속 위치 기록(02-data-model, 03-flows 30, 03-decisions 13-257 · 리뷰 R-195). 켠 시각이 비면 꺼짐(기본). 켜려면 공지문 · 공지일 · 공지 방법이
@@ -28,9 +35,28 @@ model AppSetting {
   accessLocationNoticeMethod   AccessNoticeMethod? @map("access_location_notice_method")
   /// 도시도 판정(기본 꺼짐) — 켜면 같은 나라 다른 도시도 미확인
   accessLocationCityCheck      Boolean             @default(false) @map("access_location_city_check")
+  /// 비밀번호를 새로 정하거나 바꿀 때의 최소 길이(02-data-model, 03-decisions 13-338 · 리뷰 R-285). 8 ~ 64, 기본 15. 접속 보안 수정 권한으로
+  /// core/app/settings/password-length 에서만 바꾸고, 바꿀 때마다 변경 사유와 함께 `SETTING_UPDATE` 한 줄. 기존 비밀번호는 다음 변경 때부터 적용
+  passwordMinLength            Int                 @default(15) @map("password_min_length")
+  /// 임직원 자동 반영을 처음 켤 때 등록 예정 인원을 확인하고 [등록]을 누른 시각(03-flows 14-3 · 리뷰 R-300). 비면 매일 작업이 돌지 않는다
+  peopleSyncConfirmedAt        DateTime?           @map("people_sync_confirmed_at")
+  /// 멀티 디바이스(03-decisions 13-348 · 리뷰 R-292). 켜면 패스키 + 기기 등록 키가 모두 맞아야 로그인된다. 꺼지면 한 사람 한 세션
+  multiDevice                  Boolean             @default(false) @map("multi_device")
+  /// 인터넷 접속 통제 대상 기준(03-decisions 13-322 · 리뷰 R-274) — "1등급 직무" · "가림 없는 내보내기 권한자". 둘 다 false 면 대상자가 없다(태그 · 필터 · 점검 줄 없음).
+  /// 접속 보안 수정 권한으로 core/app/settings/internet-control 에서만 바꾸고, 바꿀 때마다 변경 사유와 함께 `SETTING_UPDATE` 한 줄
+  internetControlKeyRoles      Boolean             @default(false) @map("internet_control_key_roles")
+  internetControlExporters     Boolean             @default(false) @map("internet_control_exporters")
   updatedAt                    DateTime            @updatedAt @map("updated_at")
 
   @@map("app_setting")
+}
+
+/// 알림 메신저(03-decisions 13-281, 리뷰 R-234) — 사용 안 함 · Slack · Microsoft Teams · Google Chat
+enum Messenger {
+  NONE
+  SLACK
+  TEAMS
+  GOOGLE_CHAT
 }
 
 /// 보조저장매체 실태 점검 주기(03-decisions 13-255)
@@ -46,4 +72,19 @@ enum AccessNoticeMethod {
   MAIL
   SIGNED
   OTHER
+}
+
+/// 업무 도구 연결 정보(02-data-model `seat_sync_connection`). 주인은 core(`core/app/workspace`, 13-357 ④ · 리뷰 R-300) —
+/// 업무 도구 시트 자동 반영(account)과 임직원 자동 반영(directory)이 함께 읽는다. 평문은 어느 칸에도 없다 — `sealed` 는 core/infra/secret-box 암호문
+model SeatSyncConnection {
+  provider SeatProvider @id
+  sealed   String
+  /// 끝 4자리 — 화면 · 변경 이력에 보이는 것은 이것뿐
+  hint     String
+  savedAt  DateTime     @map("saved_at")
+  savedBy  String?      @map("saved_by")
+  /// 저장 때 확인에서 권한이 없던 이름
+  missing  String[]     @default([])
+
+  @@map("seat_sync_connection")
 }

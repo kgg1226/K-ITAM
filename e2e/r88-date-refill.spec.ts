@@ -4,7 +4,7 @@ import { watchErrors } from './helpers'
 /**
  * 틀린 날짜를 친 칸을 밖에서 다시 채우면 틀림도 지운다(리뷰 R-88 · 03-decisions 13-107). 날짜 칸 하나(`DateInput`)를 고친 것이라
  * 두 길로 본다 — 값이 **바뀌는** 채우기(계약 등록의 기간 단추가 종료일을 채움)와 **같은 값**으로 다시 채우기(내보내기의 "이번 달").
- * 컴포넌트를 따로 그릴 시험 도구가 저장소에 없어, 그 칸을 쓰는 화면에서 본다.
+ * 컴포넌트를 따로 그릴 테스트 도구가 저장소에 없어, 그 칸을 쓰는 화면에서 본다.
  */
 
 /** 칸의 틀림 — 브라우저가 보는 것(`validity.valid`)과 보조 기술이 듣는 것(`aria-invalid`) */
@@ -36,10 +36,10 @@ test('내보내기 — 2026/02/30 을 친 시작일을 "지난달" 로 채우면
   await from.press('Tab')
   expect(await invalid(from)).toEqual({ valid: false, aria: 'true' })
 
-  await form.getByRole('group', { name: '기간 빠르게 고르기' }).getByRole('button', { name: '지난달' }).click()
+  await form.getByRole('group', { name: '기간 빠르게 선택' }).getByRole('button', { name: '지난달' }).click()
   const want = days()
   await expect(from).toHaveValue(want.lastFrom)
-  await expect(form.getByRole('textbox', { name: '끝일' })).toHaveValue(want.lastTo)
+  await expect(form.getByRole('textbox', { name: '종료일' })).toHaveValue(want.lastTo)
   expect(await invalid(from)).toEqual({ valid: true, aria: null })
 
   await form.getByRole('button', { name: '파일 생성' }).click()
@@ -52,7 +52,7 @@ test('내보내기 — 지금 기간과 같은 "이번 달" 로 다시 채워도
   await page.goto('/ko/exports')
   const form = page.locator('.exports__new')
   await form.getByRole('checkbox', { name: '비용', exact: true }).check()
-  const quick = form.getByRole('group', { name: '기간 빠르게 고르기' })
+  const quick = form.getByRole('group', { name: '기간 빠르게 선택' })
   // 기본 기간이 이번 달이다 — 누르면 값이 바뀌지 않는 채우기
   await expect(quick.getByRole('button', { name: '이번 달' })).toHaveAttribute('aria-pressed', 'true')
 
@@ -73,7 +73,7 @@ test('내보내기 — 읽지 못한 날짜는 빈 칸이 아니라 꼴이 틀�
   const from = form.getByRole('textbox', { name: '시작일' })
   await from.fill('2026/02/30')
   await form.getByRole('button', { name: '파일 생성' }).click()
-  await expect(form.locator('.exports__period .field-error')).toHaveText('날짜는 2026/11/25 꼴로 적으십시오.')
+  await expect(form.locator('.exports__period .field-error')).toHaveText('날짜는 2026/11/25 형식으로 적으십시오.')
   await expect(from).toBeFocused()
 })
 

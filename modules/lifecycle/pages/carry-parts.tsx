@@ -11,7 +11,7 @@ import { CARRY_REASONS, LOAN_REASON_MAX } from '@/core/domain/asset/rules'
 import { DateInput } from '@/core/ui/date-input'
 import { ko } from '../locales/ko'
 import { carryDueProblem, carryInProblem, carryOutAtProblem, carryProblem } from '../rules'
-import { ApproverField, type Person } from './loan-parts'
+import { ApproverField } from './loan-parts'
 
 /** 창을 연 주소의 `?carry=` 를 걷는다 — 새로 그릴 때 다시 열리지 않게 */
 function useDialog(openAtStart: boolean) {
@@ -35,8 +35,8 @@ async function post(url: string, body: unknown): Promise<string | null> {
  * 반출 기록 창 — 반출일(기본 오늘) · 사유(수리 맡김 · 외부 설치 · 출장/행사 · 기타) · 메모(기타일 때만, 필수) · 승인자 · 반입 예정일(기본 비움).
  * 날짜 칸 아래 붉은 글자는 날짜를 고른 뒤에만 보인다. 이른 · 늦은 날도 칸이 받아 이 글자로 알린다(대여 칸과 같은 이유 — R-193).
  */
-export function CarryOutDialog({ assetId, people, today, openAtStart }: {
-  assetId: string; people: Person[]; today: string; openAtStart: boolean
+export function CarryOutDialog({ assetId, pickSource, today, openAtStart }: {
+  assetId: string; pickSource: string; today: string; openAtStart: boolean
 }) {
   const { ref, router, onClose } = useDialog(openAtStart)
   const id = useId()
@@ -83,7 +83,7 @@ export function CarryOutDialog({ assetId, people, today, openAtStart }: {
             <input id={`${id}-memo`} required maxLength={LOAN_REASON_MAX} value={v.memo} onChange={(e) => set({ memo: e.target.value })} />
           </div>
         )}
-        <ApproverField people={people} value={v.approverId} onChange={(x) => set({ approverId: x })} className="log-review__field" />
+        <ApproverField pickSource={pickSource} onChange={(x) => set({ approverId: x })} className="log-review__field" />
         <div className="log-review__field">
           <label htmlFor={`${id}-due`}>{ko.carry.due}</label>
           <DateInput id={`${id}-due`} required value={v.dueAt} placeholder=""

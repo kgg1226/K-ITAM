@@ -1,6 +1,6 @@
 import { randomInt } from 'node:crypto'
 import { expect, test, type Page } from '@playwright/test'
-import { kstDay, moveLoanDue, overflowsX, shownDay, uniqueTag, watchErrors } from './helpers'
+import { pickPerson, kstDay, moveLoanDue, overflowsX, shownDay, uniqueTag, watchErrors } from './helpers'
 
 /**
  * 리뷰 R-193 — 보조저장매체 대여 · 연장 · 실태 점검(03-flows 28 · 26, 03-decisions 13-255, screens "자산 상세" · "분류 관리" · "정기 점검").
@@ -54,10 +54,10 @@ test('보조저장매체 — 분류 표시 · 대여 배정 · 연장 두 번 ·
   await page.goto(`/ko/assets/${media.id}`)
   await page.getByRole('button', { name: '할당', exact: true }).click()
   const panel = page.locator('.actions__panel')
-  await panel.getByLabel('사용자').selectOption(holder.id)
+  await pickPerson(panel, panel.locator("#holder"), `한지우 ${tag}`, holder.id)
   const assign = panel.getByRole('button', { name: '할당', exact: true })
   await expect(assign).toBeDisabled()
-  await panel.getByLabel('승인자').selectOption(approver.id)
+  await pickPerson(panel, panel.locator('button[id$="-approver"]'), `서도윤 ${tag}`, approver.id)
   await panel.getByLabel('사유').fill('외부 교육 자료 옮김')
   await panel.getByLabel('반납 예정일').fill(shownDay(kstDay()))
   await panel.getByLabel('반납 예정일').blur()

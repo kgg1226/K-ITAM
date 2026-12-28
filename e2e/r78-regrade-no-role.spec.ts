@@ -40,7 +40,7 @@ test('직무 없는 사람의 상세에 "아직 바뀌지 않았습니다" 줄�
   await expect(page.getByRole('heading', { level: 1 })).toContainText(person.name)
   // 그 사람이 든 자산은 상세에 보인다 — 줄이 없는 것이 빈 화면 때문이 아니다
   await expect(page.getByText(held.assetNo).first()).toBeVisible()
-  await expect(page.getByText('건이 아직 바뀌지 않았습니다.')).toHaveCount(0)
+  await expect(page.getByText('건이 아직 변경되지 않았습니다.')).toHaveCount(0)
   await expect(page.getByRole('button', { name: '남은 건 이어 갱신' })).toHaveCount(0)
   await page.screenshot({ path: 'test-results/r78-person-no-role-1280-light.png', fullPage: true })
 

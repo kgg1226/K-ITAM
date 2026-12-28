@@ -22,7 +22,8 @@ test('조직 화면 — "조직 추가" 로 만들면 그 조직을 고른 채 �
   const tag = uniqueTag(6)
   await page.goto('/ko/settings/org')
   const side = page.getByRole('region', { name: '조직 상세' })
-  await expect(side).toContainText('조직도에서 조직을 고르면')
+  // 고르기 전 오른쪽은 비어 있다(R-213, 13-247 — 조작 안내 없음)
+  await expect(side).toHaveText('')
 
   // 머리의 주 버튼 — 오른쪽에 새 조직 칸(S-2)
   await page.getByRole('link', { name: '조직 추가' }).click()
@@ -46,7 +47,7 @@ test('조직 화면 — "조직 추가" 로 만들면 그 조직을 고른 채 �
   const roleId = roles.find((r) => r.name === `E2E 조직 직무 ${tag}`)!.id
   for (const [n, jobRoleId] of [[1, roleId], [2, null]] as const) {
     expect((await page.request.post('/api/directory/people', {
-      data: { email: `e2e-u12e-org-${tag}-${n}@k-itam.local`, name: `E2E 구성원 ${tag} ${n}`, orgId: team.id, jobRoleId },
+      data: { email: `e2e-u12e-org-${tag}-${n}@example.com`, name: `E2E 구성원 ${tag} ${n}`, orgId: team.id, jobRoleId },
     })).status()).toBe(201)
   }
 
@@ -65,7 +66,7 @@ test('조직 화면 — "조직 추가" 로 만들면 그 조직을 고른 채 �
   // 이름을 누르면 임직원 상세로 간다
   await expect(first.getByRole('link', { name: `E2E 구성원 ${tag} 1` })).toHaveAttribute('href', /\/ko\/people\//)
   // 소프트웨어 월 환산 — cost 조각이 고른 조직 하나만 그린다(하위 포함 · 퇴사 제외 — "재직" 이라 적지 않는다, R-77 바)
-  await expect(side.getByRole('region', { name: '소프트웨어 월간 비용' })).toContainText('하위 조직 포함 2명의 시트 몫')
+  await expect(side.getByRole('region', { name: '소프트웨어 월간 비용' })).toContainText('하위 조직 포함 2명의 시트 비중')
   // 상위 조직의 숫자는 하위 조직을 더한다(구성원 표는 바로 속한 사람만 — 비어 있다)
   await pick(page, `E2E 본부 ${tag}`)
   await expect(side.getByRole('region', { name: `E2E 본부 ${tag}` })).toContainText('2명')
@@ -98,7 +99,7 @@ test('조직장 — "수정" 에서 바로 속한 재직자 가운데 고르면 
   const sub = await org(page, `E2E 장 하위 ${tag}`, team.id)
   const add = async (n: string, orgId: string) => {
     const res = await page.request.post('/api/directory/people', {
-      data: { email: `e2e-u12e-head-${tag}-${n}@k-itam.local`, name: `E2E 장 ${tag} ${n}`, orgId, jobRoleId: null },
+      data: { email: `e2e-u12e-head-${tag}-${n}@example.com`, name: `E2E 장 ${tag} ${n}`, orgId, jobRoleId: null },
     })
     expect(res.status()).toBe(201)
     return ((await res.json()) as { id: string }).id
@@ -113,10 +114,17 @@ test('조직장 — "수정" 에서 바로 속한 재직자 가운데 고르면 
   await expect(head.locator('.org-head__lead')).toHaveText('조직장—')
   await head.getByRole('button', { name: '수정' }).click()
   const edit = side.getByRole('form', { name: `E2E 장 팀 ${tag} 조직 수정` })
-  // 후보는 바로 속한 재직자 — 하위 조직 사람은 없다
-  const choose = edit.getByLabel('조직장')
-  await expect(choose.locator('option')).toHaveText(['없음', `E2E 장 ${tag} lead`, `E2E 장 ${tag} mate`])
-  await choose.selectOption(lead)
+  // 칸은 검색형 한 사람 칸(13-367 ③), 비어 있으면 흐린 글 "없음". 후보는 바로 속한 재직자 — 하위 조직 사람은 없다(20명 이하라 입력 전에도 전원)
+  const choose = edit.locator('#org-edit-head')
+  await expect(choose).toHaveText('없음')
+  await choose.click()
+  await expect(edit.locator('[role="option"] .pick__name')).toHaveText([`E2E 장 ${tag} lead`, `E2E 장 ${tag} mate`])
+  // 이메일로는 찾지 않는다(이메일 검색은 권한 부여 칸만)
+  await edit.locator('input.pick__search').fill(`e2e-u12e-head-${tag}-lead@`)
+  await expect(edit.locator('.pick__empty')).toHaveText('결과 없음')
+  await edit.locator('input.pick__search').fill('lead')
+  await edit.locator(`[role="option"][data-id="${lead}"]`).click()
+  await expect(choose).toHaveText(`E2E 장 ${tag} lead`)
   await edit.getByRole('button', { name: '저장' }).click()
   await expect(head.getByRole('status')).toHaveText('저장했습니다.')
   await expect(head.getByRole('link', { name: `E2E 장 ${tag} lead` })).toHaveAttribute('href', `/ko/people/${lead}`)
@@ -165,7 +173,7 @@ test('390px — 조직 화면이 옆으로 밀리지 않고, 상세가 조직도
   const top = await org(page, `E2E 좁은 ${tag}`, null)
   // 구성원 표가 그려져야 한다 — 표의 최소 폭이 오른쪽 칸을 밀던 것을 잡는다(빈 표로는 못 잡았다)
   expect((await page.request.post('/api/directory/people', {
-    data: { email: `e2e-u12e-narrow-${tag}@k-itam.local`, name: `E2E 좁은 구성원 ${tag}`, orgId: top.id, jobRoleId: null },
+    data: { email: `e2e-u12e-narrow-${tag}@example.com`, name: `E2E 좁은 구성원 ${tag}`, orgId: top.id, jobRoleId: null },
   })).status()).toBe(201)
   await page.goto(`/ko/settings/org?org=${top.id}`)
   const side = page.getByRole('region', { name: '조직 상세' })

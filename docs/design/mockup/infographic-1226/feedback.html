@@ -1,0 +1,96 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>④ 의견함 상세</title><style>
+@font-face{font-family:'Pretendard Variable';src:url(https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/variable/woff2/PretendardVariable.woff2) format('woff2');font-weight:45 920}
+:root{--bg:#FFF;--hover:#F6F6F8;--sel:#EDF5F4;--bd:#E7E6EC;--bd2:#9693A1;--tx:#242424;--tx2:#6A6A6A;--tx3:#717073;
+--a900:#0A3F3A;--a700:#0E5C55;--a400:#709D99;--a200:#C9DCDA;--a50:#EDF5F4;--on-a:#FFF;
+--red:#B5392B;--redF:#FBEDEB;--redB:#E6B3AB;--amber:#9D640C;--amberF:#FDF4E6;--amberB:#E3C68C;
+--green:#2F7D4F;--greenF:#EDF6F0;--greenB:#A9CDB7;--blue:#375281;--blueF:#EAF1F8;--blueB:#AEC0D8;--neutF:#F1F3F2;
+--g1:#0E5C55;--g2:#709D99;--g3:#C9DCDA}
+*{box-sizing:border-box}body{margin:0;background:#F1F3F2;font:14px/1.5 'Pretendard Variable',sans-serif;color:var(--tx);font-variant-numeric:tabular-nums}
+.sheet{padding:24px;display:grid;grid-template-columns:1fr 1fr;gap:24px;width:1440px}
+.sheet>h1{grid-column:1/-1;margin:0;font-size:22px;font-weight:650}
+.sheet>.sub{grid-column:1/-1;margin:-16px 0 0;color:var(--tx2);font-size:13px}
+.col>h2{font-size:13px;font-weight:600;color:var(--tx3);margin:0 0 8px}
+.col>h2 b{color:var(--tx)}
+.scr{background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:20px}
+.scr h3{font-size:22px;font-weight:650;margin:0 0 4px}
+.desc{color:var(--tx2);font-size:13px;margin:0 0 16px}
+.card{border:1px solid var(--bd);border-radius:8px;padding:16px;margin-top:16px}
+.card h4{font-size:16px;font-weight:650;margin:0 0 10px}
+.help{color:var(--tx2);font-size:13px;margin:8px 0 0}
+.del{background:var(--redF);outline:1px dashed var(--redB);outline-offset:2px}
+.new{outline:2px solid var(--a400);outline-offset:3px;border-radius:6px}
+.mk{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--a700);color:var(--on-a);font-size:12px;font-weight:700;margin-right:6px;vertical-align:1px}
+.notes{margin-top:12px;font-size:13px;color:var(--tx2);display:grid;gap:4px}
+.cnt{font-size:12px;color:var(--tx3)}
+.tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:10px;background:var(--neutF);color:var(--tx2);white-space:nowrap}
+.tag.a{background:var(--amberF);color:var(--amber)}.tag.r{background:var(--redF);color:var(--red)}.tag.ac{background:var(--a50);color:var(--a900)}
+.tag.dot{border-bottom:1px dotted var(--tx3);border-radius:10px 10px 4px 4px}
+.btn{display:inline-block;border:1px solid var(--bd2);border-radius:6px;padding:5px 12px;font-size:14px;background:var(--bg)}
+.btn.p{background:var(--a700);border-color:var(--a700);color:var(--on-a)}
+.steps{display:flex;gap:6px;margin:8px 0 0}.steps span{flex:1;font-size:12px;padding:6px 8px;border-radius:6px;background:var(--hover);color:var(--tx3)}
+.steps span.on{background:var(--a50);color:var(--a900);font-weight:600}
+.file{display:flex;gap:8px;align-items:center}.file .in{flex:1;border:1px solid var(--bd2);border-radius:6px;padding:5px 10px;color:var(--tx3)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.match{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.match div{border:1px solid var(--bd);border-radius:8px;padding:10px;display:grid;gap:6px;justify-items:start}
+.keys{display:flex;gap:4px;font-size:12px}.keys i{font-style:normal;padding:0 6px;border-radius:4px;border:1px solid var(--bd)}
+.keys i.y{border-color:var(--a400);color:var(--a900);background:var(--a50)}.keys i.n{color:var(--tx3);text-decoration:line-through}
+.arrow{color:var(--tx3);font-size:12px}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--bd);font-size:14px}
+th{font-size:12px;font-weight:600;color:var(--tx3)}td.n,th.n{text-align:right}
+.formula{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.fx{border:1px solid var(--bd);border-radius:8px;padding:8px 12px;text-align:center;min-width:92px}
+.fx b{display:block;font-size:16px}.fx span{font-size:12px;color:var(--tx3)}
+.op{font-size:16px;color:var(--tx3)}
+.scale{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin-top:12px}
+.scale i{font-style:normal;text-align:center;font-size:12px;padding:4px 0;color:var(--tx2)}
+.scale i.g1{background:var(--redF);color:var(--red);box-shadow:inset 0 0 0 1px var(--redB)}.scale i.g2{background:var(--amberF);color:var(--amber);box-shadow:inset 0 0 0 1px var(--amberB)}.scale i.g3{background:var(--neutF);color:var(--tx2);box-shadow:inset 0 0 0 1px var(--bd2)}
+.legend{display:flex;justify-content:space-between;font-size:12px;color:var(--tx3);margin-top:4px}
+.chain{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:13px}
+.chain .box{border:1px solid var(--bd);border-radius:6px;padding:4px 10px;display:flex;gap:6px;align-items:center}
+.grade{display:inline-block;font-size:12px;font-weight:600;padding:0 7px;border-radius:4px}
+.grade{border:1px solid}.grade.g1{background:var(--redF);border-color:var(--redB);color:var(--red)}.grade.g2{background:var(--amberF);border-color:var(--amberB);color:var(--amber)}.grade.g3{background:var(--neutF);border-color:var(--bd2);color:var(--tx2)}
+.crit{display:grid;grid-template-columns:48px repeat(3,1fr);gap:4px;font-size:13px;margin-top:8px}
+.crit div{border:1px solid var(--bd);border-radius:4px;padding:6px}.crit .h{border:0;font-size:12px;font-weight:600;color:var(--tx3)}
+.fold{color:var(--a700);font-weight:600;cursor:pointer}
+.field{display:grid;gap:4px;margin-top:12px}.field label{font-size:13px;font-weight:600}
+.inp{border:1px solid var(--bd2);border-radius:6px;padding:5px 10px;min-width:120px;display:inline-block}
+.tl{position:relative;height:44px;margin-top:10px}
+.tl .bar{position:absolute;top:14px;height:10px;border-radius:5px;background:var(--a200)}
+.tl .bar.prev{background:var(--hover);border:1px solid var(--bd)}
+.tl .lb{position:absolute;top:28px;font-size:12px;color:var(--tx3);white-space:nowrap}
+.tl .mid{position:absolute;top:-2px;font-size:12px;color:var(--a900);font-weight:600;white-space:nowrap}
+.tl .pin{position:absolute;top:10px;width:2px;height:18px;background:var(--amber)}
+.mbar{display:grid;grid-template-columns:repeat(12,1fr);gap:2px;margin-top:8px}
+.mbar i{height:22px;border-radius:2px;background:var(--a200);font-style:normal;font-size:12px;text-align:center;line-height:22px;color:var(--a900)}
+.mbar i.z{background:var(--hover);color:var(--tx3)}.mbar i.paid{background:var(--a700);color:var(--on-a)}
+.chk{display:flex;gap:12px;font-size:13px;margin-top:8px}.chk span::before{margin-right:4px}
+.chk .x::before{content:'✕';color:var(--tx3)}.chk .o::before{content:'✓';color:var(--green)}
+.modal{border:1px solid var(--bd2);border-radius:10px;padding:16px;margin-top:16px;box-shadow:0 0 0 4px var(--hover)}
+.modal h4{margin:0 0 8px;font-size:16px}
+.stepper{display:flex;align-items:center;gap:0;margin-top:8px}
+.stepper .s{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:var(--tx3);min-width:88px}
+.stepper .s i{width:14px;height:14px;border-radius:50%;border:2px solid var(--bd2);background:var(--bg)}
+.stepper .s.done i{background:var(--a700);border-color:var(--a700)}.stepper .s.cur i{border-color:var(--a700);box-shadow:0 0 0 3px var(--a50)}
+.stepper .s.cur{color:var(--a900);font-weight:600}
+.stepper .ln{flex:1;height:2px;background:var(--bd);margin-bottom:18px}.stepper .ln.done{background:var(--a700)}
+.mask{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.mask span{font-size:12px;padding:1px 8px;border-radius:10px;background:var(--hover);color:var(--tx3);text-decoration:line-through}
+</style></head><body>
+<div class="sheet"><h1>④ 의견함 상세</h1><p class="sub">상태 · 등록 · 신고 안내(약 270자) → 단계 줄 · 칩</p>
+<div class="col"><h2><b>지금</b> · 붉은 점선 = 빼는 글</h2><div class="scr"><h3>의견 · 화면 표가 잘림</h3>
+<div class="field"><label>상태</label><span class="inp">검토 중</span>
+<p class="help del">접수(노랑 · 할 일) · 검토 중 · Git 작업 등록(파랑 · 진행 중) · 완료(초록) · 반려(회색 · 닫힘) — 바꾸면 적은 사람의 알림함에 갑니다.</p></div>
+<div class="card"><h4>GitHub 이슈 등록</h4><span class="btn">미리보기</span>
+<p class="help del">누르면 아래에 올라갈 내용을 먼저 보여 줍니다. 확인하면 GitHub 새 이슈 화면을 새 창으로 엽니다.</p>
+<p class="help del">등록한 뒤에는 GitHub 에서만 수정할 수 있고, 수정 전 내용도 GitHub 수정 기록에 누구나 볼 수 있게 남습니다. 사람 이름 · 이메일 · 자산번호 · 시리얼은 넣지 않습니다. 확인할 때 서버가 한 번 더 찾아 가립니다.</p></div>
+<div class="card"><h4>보안 신고</h4><span class="btn">비공개 신고 열기</span>
+<p class="help del">제보 저장소의 비공개 신고 화면을 새 창으로 엽니다. 제목 · 본문은 미리 채우지 않습니다 — 신고 화면에 직접 적습니다. 사람 이름 · 이메일 · 자산번호 · 시리얼은 넣지 않습니다. 보안 의견은 공개 이슈로 올리지 않습니다.</p></div></div></div>
+<div class="col"><h2><b>바꾼 뒤</b> · 초록 테두리 = 글 대신 넣는 그림</h2><div class="scr"><h3>의견 · 화면 표가 잘림</h3>
+<div class="field"><label>상태</label>
+<div class="new" style="padding:4px 4px 0"><span class="mk">1</span><div class="stepper"><div class="s done"><i></i>접수</div><div class="ln done"></div><div class="s cur"><i></i>검토 중</div><div class="ln"></div><div class="s"><i></i>Git 작업 등록</div><div class="ln"></div><div class="s"><i></i>완료</div></div></div>
+<div class="row"><span class="btn" style="font-size:13px">다음 단계로</span><span class="btn" style="font-size:13px">반려</span><span class="cnt" title="바꾸면 적은 사람의 알림함에 갑니다">적은 사람에게 알림 감</span></div></div>
+<div class="card"><h4>GitHub 이슈 등록</h4><span class="btn">미리보기 ↗</span>
+<div class="new" style="padding:6px;margin-top:8px"><span class="mk">2</span><span class="tag a">등록하면 누구나 봄 · GitHub 에서만 수정</span><div class="mask"><span>이름</span><span>이메일</span><span>자산번호</span><span>시리얼</span><span style="text-decoration:none;color:var(--tx2)">→ 서버가 한 번 더 가림</span></div></div></div>
+<div class="card"><h4>보안 신고</h4><span class="btn" title="제보 저장소의 비공개 신고 화면 · 제목 · 본문은 직접 적음">비공개 신고 열기 ↗</span>
+<div class="new" style="padding:6px;margin-top:8px;display:flex;align-items:center"><span class="mk">3</span><div class="mask" style="margin:0"><span>이름</span><span>이메일</span><span>자산번호</span><span>시리얼</span><span style="text-decoration:none;color:var(--tx2)">넣지 않음</span></div></div></div></div><div class="notes"><div><span class="mk">1</span>상태 설명 문장 → 네 단계 줄(지금 단계 강조). 반려는 줄 밖 버튼, 알림은 버튼 옆 한 줄 + title. 색 설명은 그림이 대신함.</div><div><span class="mk">2</span>공개 경고는 주황 태그 한 줄로 남김(되돌릴 수 없는 공개라 경고는 유지). 가리는 네 가지는 취소선 칩.</div><div><span class="mk">3</span>비공개 신고 안내 → 버튼 title + 같은 칩 줄. "새 창으로 엽니다" 는 ↗ 표시로 대신.</div></div></div>
+</div></body></html>

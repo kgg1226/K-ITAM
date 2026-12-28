@@ -5,6 +5,8 @@ import { ko } from '../locales/ko'
 export type ActionBody =
   /** 보조저장매체 표시 분류면 대여 세 칸(03-flows 28, 리뷰 R-193) */
   | { action: 'ASSIGN'; holderId: string; loan?: { approverId: string; reason: string; dueAt: string } }
+  /** 공용 배정(03-flows 6 "공용 배정" · R-273) — 사람 대신 사용 조직 */
+  | { action: 'ASSIGN'; sharedOrgId: string }
   | { action: 'RETURN' | 'WIPE_DONE' | 'REPAIR_IN' }
   /** 폐기 확인(R-35) — 자산번호 · 시리얼을 다시 적고 사유를 받는다 */
   | { action: 'DISPOSE'; confirmAssetNo: string; confirmSerial: string | null; reason: string }

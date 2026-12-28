@@ -1,6 +1,6 @@
 // 알림의 처리 완료(resolvedAt) · 누르면 가는 곳(href) — 03-decisions 13-28 · 13-29, 03-flows 17 "처리 완료와 누르면 가는 곳".
-// 일을 끝낸 service 의 같은 트랜잭션에서 처리 완료가 되는가(되돌리면 함께 되돌아가는가), 앱 밖 주소를 막는가. DB 를 쓰는 시험이다.
-// 시험은 층 검사의 예외라 모듈의 service 를 직접 불러 밑자료를 만든다.
+// 일을 끝낸 service 의 같은 트랜잭션에서 처리 완료가 되는가(되돌리면 함께 되돌아가는가), 앱 밖 주소를 막는가. DB 를 쓰는 테스트다.
+// 테스트는 층 검사의 예외라 모듈의 service 를 직접 불러 밑자료를 만든다.
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { prisma } from '@/core/infra/db'
 import { cleanDb } from '@/tests/db/clean'
@@ -25,7 +25,7 @@ const su: Ctx = asSuper(SU)
 beforeEach(async () => {
   await cleanDb()
   await prisma.user.upsert({
-    where: { id: SU }, create: { id: SU, name: '처리 시험 최고', email: `${SU}@k-itam.local`, role: 'SUPERADMIN' }, update: {},
+    where: { id: SU }, create: { id: SU, name: '처리 테스트 최고', email: `${SU}@example.com`, role: 'SUPERADMIN' }, update: {},
   })
 })
 afterAll(async () => {
@@ -42,7 +42,7 @@ async function laptop(name = '노트북') {
 }
 /** 사람이 쓰다가 반납해 초기화 필요가 된 자산 */
 async function wipeRequired(name: string) {
-  const p = await createPerson(admin, { email: `${tag}-${Math.random()}@k-itam.local`, name: '사용자', orgId: null, jobRoleId: null })
+  const p = await createPerson(admin, { email: `${tag}-${Math.random()}@example.com`, name: '사용자', orgId: null, jobRoleId: null })
   const a = await laptop(name)
   await runAction(admin, { id: a.id, action: 'ASSIGN', holderId: p.id })
   await runAction(admin, { id: a.id, action: 'RETURN' })
@@ -125,7 +125,7 @@ describe('처리 완료 — 일을 끝낸 곳이 같은 트랜잭션에서(03-de
     const target = await laptop()
     await notify({ kind: 'MANAGER_TRANSFER', title: '관리 책임 이관 요청', body: '…', targetId: target.id, href: `/assets/${target.id}` })
     const change = {
-      object: 'asset' as const, id: target.id, label: '노트북', step: 'CANCEL' as const, reason: '시험',
+      object: 'asset' as const, id: target.id, label: '노트북', step: 'CANCEL' as const, reason: '테스트',
       before: { managerId: null, pendingId: 'p-1' }, after: { managerId: null, pendingId: null },
     }
     await expect(prisma.$transaction(async (tx) => {

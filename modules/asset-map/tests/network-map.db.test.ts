@@ -20,7 +20,7 @@ describe('네트워크 구성도 — 새 판 저장과 변경 이력', () => {
     expect([a.version, b.version]).toEqual([1, 2])
     const logs = await prisma.changeLog.findMany({ where: { entity: 'network_map_version' }, orderBy: { at: 'asc' } })
     expect(logs.map((l) => [l.type, l.entityId, l.label])).toEqual([
-      ['NETWORK_MAP_UPLOAD', a.id, '판 1'], ['NETWORK_MAP_UPLOAD', b.id, '판 2'],
+      ['NETWORK_MAP_UPLOAD', a.id, '버전 1'], ['NETWORK_MAP_UPLOAD', b.id, '버전 2'],
     ])
     expect(logs[0]!.after).toEqual({ versionNo: 1, filename: '망 구성.png', note: '처음 올림' })
     const { versions } = await listNetworkMap(sup)
@@ -30,7 +30,7 @@ describe('네트워크 구성도 — 새 판 저장과 변경 이력', () => {
   })
 
   it('동시에 올려도 판 번호가 겹치지 않는다', async () => {
-    const out = await Promise.all([1, 2, 3].map((i) => createNetworkMapVersion(sup, { filename: `망 ${i}.png`, bytes: PNG, note: `판 ${i}` })))
+    const out = await Promise.all([1, 2, 3].map((i) => createNetworkMapVersion(sup, { filename: `망 ${i}.png`, bytes: PNG, note: `버전 ${i}` })))
     expect(out.map((o) => o.version).sort()).toEqual([1, 2, 3])
     expect(await prisma.networkMapVersion.count()).toBe(3)
   })

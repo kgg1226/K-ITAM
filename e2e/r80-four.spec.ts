@@ -12,16 +12,16 @@ import { overflowsX, settleAudit, watchErrors } from './helpers'
  * - 라 — CSV 미리보기 · 적용 결과가 칸을 CSV 열 이름(이름 · 시리얼)으로 적고, 날짜 오류는 "날짜 칸 {열 이름}: …", 이름 칸이 빈 행은
  *   자산번호를 한 번만 보인다.
  *
- * 열린 실사 회차가 있으면 닫고 이 시험의 회차를 연다(operations.spec 과 같은 길 — 열린 회차는 하나뿐이다). 끝에 이 시험의 회차를
+ * 열린 실사 회차가 있으면 닫고 이 테스트의 회차를 연다(operations.spec 과 같은 길 — 열린 회차는 하나뿐이다). 끝에 이 테스트의 회차를
  * 닫는데, 닫기 전에 `settleAudit` 로 항목을 모두 확인해 미확인을 남기지 않는다(리뷰 R-107 나). 예전에는 회차를 열어 둔 채 끝냈고,
  * 다음에 연 operations.spec 이 닫으면서 원장의 자산이 거의 전부 실사 미확인으로 남아 지난 회차 표가 실행마다 자산 수만큼 자랐다.
  *
- * 강제 변경 계정은 이 시험이 만든다 — 임시 비밀번호는 api 응답에서 받아 메모리에만 두고 찍지 않는다. 출처 IP 는 문서용 예약 대역
- * (RFC 5737) 203.0.113.50 ~ 99 — 다른 시험의 대역과 겹치지 않는다. 메일 · 이름은 지어낸 것이다(03-decisions 13-150).
+ * 강제 변경 계정은 이 테스트가 만든다 — 임시 비밀번호는 api 응답에서 받아 메모리에만 두고 찍지 않는다. 출처 IP 는 문서용 예약 대역
+ * (RFC 5737) 203.0.113.50 ~ 99 — 다른 테스트의 대역과 겹치지 않는다. 메일 · 이름은 지어낸 것이다(03-decisions 13-150).
  */
 const BASE = 'http://localhost:3000'
 const blank = { serial: null, attrs: {}, model: null, osProduct: null, osRelease: null, osEdition: null, warrantyUntil: null, eolUntil: null }
-const FORCED = '최초 로그인입니다. 비밀번호를 바꿔야 다음으로 넘어갑니다.'
+const FORCED = '최초 로그인입니다. 비밀번호를 변경해야 다음으로 넘어갑니다.'
 
 async function post<T = { id: string }>(page: Page, url: string, data: unknown): Promise<T> {
   const res = await page.request.post(url, { data })
@@ -49,8 +49,8 @@ test('실사 표 — 120자 자산 이름 · 60자 사람 이름이 있어도 12
 
   // ── 회차 열기 — 열린 회차가 있으면 먼저 닫는다 ──
   await page.setViewportSize({ width: 1280, height: 900 })
-  // 열려 있던 회차(앞선 실행이 중간에 멈춘 것)를 닫아도 미확인이 쌓이지 않게 먼저 확인해 둔다(리뷰 R-107 나 — 이 시험은 미확인 표시를 보지 않는다).
-  // 확인한 뒤에는 마감 확인 창이 뜨지 않을 수 있어 `once` 대신 이 시험 내내 받아들인다
+  // 열려 있던 회차(앞선 실행이 중간에 멈춘 것)를 닫아도 미확인이 쌓이지 않게 먼저 확인해 둔다(리뷰 R-107 나 — 이 테스트는 미확인 표시를 보지 않는다).
+  // 확인한 뒤에는 마감 확인 창이 뜨지 않을 수 있어 `once` 대신 이 테스트 내내 받아들인다
   await settleAudit(page)
   page.on('dialog', (d) => d.accept())
   await page.goto('/ko/audit')
@@ -92,7 +92,7 @@ test('실사 표 — 120자 자산 이름 · 60자 사람 이름이 있어도 12
   expect(narrow.scroll).toBeGreaterThan(narrow.client)
   await expect(wrap).toHaveAttribute('tabindex', '0')
 
-  // ── 이 시험의 회차를 닫는다 — 항목을 모두 확인한 뒤라 미확인이 남지 않는다(리뷰 R-107 나) ──
+  // ── 이 테스트의 회차를 닫는다 — 항목을 모두 확인한 뒤라 미확인이 남지 않는다(리뷰 R-107 나) ──
   await settleAudit(page)
   await page.goto('/ko/audit')
   await page.click('.audit__controls button') // 미확인이 없으면 확인 창이 뜨지 않는다
@@ -118,7 +118,8 @@ test('자산 수정 — 관리 책임자의 "지금 …" 줄은 고르기 칸 �
   expect(s.y + s.height).toBeLessThanOrEqual(h.y)
   // 문서 순서도 이름표 → 지금 줄 → 고르기 칸 → 도움말(화면 읽기 프로그램이 읽는 순서)
   const order = await page.locator('.asset-form__manager').evaluate((el) =>
-    [...el.children].map((c) => c.id || c.tagName.toLowerCase()))
+    // 고르기 칸은 검색형 한 사람 칸(13-362) — 칸(#manager)을 감싼 조각이 그 자리다
+    [...el.children].map((c) => c.id || (c.querySelector('#manager') ? 'manager' : c.tagName.toLowerCase())))
   expect(order.slice(0, 4)).toEqual(['label', 'manager-now', 'manager', 'manager-help'])
 
   expect(errors).toEqual([])

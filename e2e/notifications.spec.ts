@@ -3,7 +3,7 @@ import { uniqueTag } from './helpers'
 
 /**
  * 묶음 E(03-flows 17 · 03-decisions 5-2 · E-1~E-7) — 알림함을 **화면으로** 본다.
- * 분실 신고 한 건을 만들고, 받는 계정을 아무도 정하지 않았으므로 시스템 운영자(시험 계정)가 받는다.
+ * 분실 신고 한 건을 만들고, 받는 계정을 아무도 정하지 않았으므로 시스템 운영자(테스트 계정)가 받는다.
  * 빈 DB 를 전제하지 않는다 — 자기가 만든 것만 본다. 바꾼 받는 계정은 끝에서 되돌린다.
  */
 
@@ -23,7 +23,7 @@ async function reportLost(page: Page, name: string, reason: string) {
 test('분실 신고가 알림함에 들어오고, 펼치면 읽음이 되며, 받는 계정은 시스템 운영자가 정한다', async ({ page }) => {
   const tag = uniqueTag(7)
   const name = `E2E 알림 자산 ${tag}`
-  const reason = `E2E 시험 신고 ${tag}`
+  const reason = `E2E 테스트 신고 ${tag}`
   const assetId = await reportLost(page, name, reason)
 
   // ── 우상단 종 버튼 — 최근 알림 5건까지, 안 읽은 줄은 굵게, 누르면 알림함(읽음 처리 안 함) ──
@@ -45,13 +45,13 @@ test('분실 신고가 알림함에 들어오고, 펼치면 읽음이 되며, �
   await expect(tabs.getByRole('link', { name: /^처리 완료/ })).toHaveAttribute('href', '/ko/notifications?tab=done')
   const today = page.getByRole('region', { name: '오늘' })
 
-  // ── 안 읽은 줄은 칠하고 굵게, 종류 · Slack 발송 꼬리표, 누르면 읽음이 되고 해당 화면으로(03-decisions 13-29) ──
+  // ── 안 읽은 줄은 칠하고 굵게, 종류 · 메신저 발송 꼬리표, 누르면 읽음이 되고 해당 화면으로(03-decisions 13-29) ──
   const item = today.locator('.inbox__item').filter({ hasText: name })
   await expect(item).toHaveCount(1)
   await expect(item).toHaveClass(/inbox__item--unread/)
-  await expect(item.locator('.inbox__kind')).toHaveText('분실 신고')
-  await expect(item.locator('.tag').filter({ hasText: 'Slack 발송' })).toHaveCount(1)
-  // 분실 신고는 Slack 으로도 가는 종류라 안 읽은 점이 빨강(정본 Ex12 "빨간 점은 긴급 알림")
+  await expect(item.locator('.inbox__kind')).toHaveText('보안 사고 신고')
+  await expect(item.locator('.tag').filter({ hasText: '메신저 발송' })).toHaveCount(1)
+  // 분실 신고는 메신저로도 가는 종류라 안 읽은 점이 빨강(정본 Ex12 "빨간 점은 긴급 알림")
   await expect(item.locator('.inbox__dot--urgent')).toHaveCount(1)
   // 줄 전체가 링크 — 분실 신고는 분실 처리 화면으로 간다(갈 곳은 알림을 만든 곳이 적었다)
   const go = item.getByRole('link')
@@ -83,7 +83,7 @@ test('분실 신고가 알림함에 들어오고, 펼치면 읽음이 되며, �
   await page.goto('/ko/notifications?unread=1')
   await expect(page.locator('.inbox__item').filter({ hasText: name })).toHaveCount(0)
 
-  // ── 받는 계정 정하기 — 관리자 설정 › 알림 · Slack 으로 옮겼다(단계 U-6). 알림함에는 없다 ──
+  // ── 받는 계정 정하기 — 관리자 설정 › 알림 · 메신저로 옮겼다(단계 U-6). 알림함에는 없다 ──
   await page.goto('/ko/notifications')
   await expect(page.locator('.receivers__table')).toHaveCount(0)
   await page.goto('/ko/settings/admin/notify')
@@ -104,12 +104,12 @@ test('분실 신고가 알림함에 들어오고, 펼치면 읽음이 되며, �
   await expect(rows.filter({ hasText: '할당·해제 요청' }).locator('.receivers__note')).toHaveText(/소프트웨어별 관리 책임자가 먼저 받고/)
   await expect(page.locator('.receivers__note')).toHaveCount(1)
 
-  const lostRow = rows.filter({ hasText: '분실 신고' })
-  const lostSlack = lostRow.getByRole('switch', { name: '분실 신고 Slack 발송' })
+  const lostRow = rows.filter({ hasText: '보안 사고 신고' })
+  const lostSlack = lostRow.getByRole('switch', { name: '보안 사고 신고 메신저 발송' })
   await expect(lostRow).toContainText('지금은 최고 관리자가 받습니다')
   await expect(lostSlack).toHaveAttribute('aria-checked', 'true')
-  await lostRow.getByRole('button', { name: '분실 신고 받는 계정 변경' }).click()
-  await expect(lostRow.locator('.receivers__pick')).toContainText('받을 수 있는 권한: 분실 판정 수정')
+  await lostRow.getByRole('button', { name: '보안 사고 신고 받는 계정 변경' }).click()
+  await expect(lostRow.locator('.receivers__pick')).toContainText('받을 수 있는 권한: 보안 사고 판정 수정')
 
   // 여러 곳을 고쳐도 바로 저장되지 않는다 — 아래 막대에 건수(S-13)
   const status = page.locator('.receivers__dirty')
@@ -126,7 +126,7 @@ test('분실 신고가 알림함에 들어오고, 펼치면 읽음이 되며, �
   await expect(lostRow).toContainText('지금은 최고 관리자가 받습니다')
 
   // 다시 고치고 다른 화면으로 가려 하면 확인 창 — "계속 수정" 이면 이 화면 그대로
-  await lostRow.getByRole('button', { name: '분실 신고 받는 계정 변경' }).click()
+  await lostRow.getByRole('button', { name: '보안 사고 신고 받는 계정 변경' }).click()
   await lostRow.getByRole('checkbox').first().check()
   await lostSlack.click()
   await expect(status).toHaveText('저장하지 않은 변경 2건')
@@ -154,18 +154,18 @@ test('분실 신고가 알림함에 들어오고, 펼치면 읽음이 되며, �
   await page.getByRole('navigation', { name: '주 메뉴' }).getByRole('link', { name: '기록', exact: true }).click()
   await page.waitForURL(/\/ko\/settings\/changes/)
 
-  // 바꾼 것은 변경 이력에 남는다 — 받는 계정은 종류마다, Slack 발송은 설정 한 줄
+  // 바꾼 것은 변경 이력에 남는다 — 받는 계정은 종류마다, 메신저 발송은 설정 한 줄
   await page.goto('/ko/settings/changes?entity=notification_receiver')
   // 작업명은 "수정", 고유한 말 "받는 계정 정하기" 는 내용 맨 앞(03-decisions 13-100)
   const logRow = page.locator('.changes__table tbody tr').filter({ has: page.locator('.changes__work', { hasText: /^수정$/ }) })
-    .filter({ has: page.locator('.changes__what', { hasText: /^받는 계정 정하기$/ }) }).filter({ hasText: '분실 신고' })
+    .filter({ has: page.locator('.changes__what', { hasText: /^받는 계정 정하기$/ }) }).filter({ hasText: '보안 사고 신고' })
   await expect(logRow.first()).toContainText('알림 받는 계정')
   await page.goto('/ko/settings/changes?entity=app_setting')
-  await expect(page.locator('.changes__table tbody tr').filter({ hasText: 'Slack 발송 — 분실 신고 끔' }).first()).toBeVisible()
+  await expect(page.locator('.changes__table tbody tr').filter({ hasText: '메신저 발송 — 보안 사고 신고 끔' }).first()).toBeVisible()
 
-  // 되돌린다 — 다음 실행이 같은 출발점에서 시작하게(분실 신고는 Slack 으로도 간다 — 위의 꼬리표 검사가 기댄다)
+  // 되돌린다 — 다음 실행이 같은 출발점에서 시작하게(분실 신고는 메신저로도 간다 — 위의 꼬리표 검사가 기댄다)
   await page.goto('/ko/settings/admin/notify')
-  await lostRow.getByRole('button', { name: '분실 신고 받는 계정 변경' }).click()
+  await lostRow.getByRole('button', { name: '보안 사고 신고 받는 계정 변경' }).click()
   await lostRow.getByRole('checkbox').first().uncheck()
   await lostSlack.click()
   await page.getByRole('button', { name: '저장', exact: true }).click()

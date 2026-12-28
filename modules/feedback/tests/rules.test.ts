@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import {
-  DEFAULT_FEEDBACK_REPO, ID_ROUTE_PARENTS, ID_ROUTE_STATIC, ISSUE_URL_MAX, compareVersions, guideRepo, fixedVersionOf, bundleSearchWords, cleanScreenPath, isBundleNumber, isInboxIssue, issueBody, issueKindOf, issueLabels,
+  DEFAULT_FEEDBACK_REPO, ID_ROUTE_PARENTS, feedbackSteps, nextFeedbackStatus, ID_ROUTE_STATIC, ISSUE_URL_MAX, compareVersions, guideRepo, fixedVersionOf, bundleSearchWords, cleanScreenPath, isBundleNumber, isInboxIssue, issueBody, issueKindOf, issueLabels,
   issueNewUrl, issueNumberOf, issueTitle, isRepo, kindLabelOf, parseIssueUrl, repoStateOf, securityReportUrl, stageOf, withBundleLine,
 } from '../rules'
 import { ko } from '../locales/ko'
@@ -58,17 +58,17 @@ describe('의견의 순수 규칙(03-flows 24, 03-decisions 13-71)', () => {
     expect(guideRepo(repoStateOf('off').state, repoStateOf('off').repo)).toBeNull()
     expect(guideRepo(repoStateOf('not a repo').state, repoStateOf('not a repo').repo)).toBeNull()
     expect(ko.githubGuide('example-owner/example-repo')).toBe(
-      'github.com 의 K-ITAM 제보 저장소(example-owner/example-repo)가 새 창으로 열립니다. GitHub 계정으로 로그인해야 올릴 수 있으며, K-ITAM 은 GitHub 계정 정보를 받지 않습니다. 제보 저장소에 올린 의견만 K-ITAM 개발에 반영됩니다.',
+      'github.com 의 K-ITAM 제보 저장소(example-owner/example-repo)가 새 창으로 열립니다. GitHub 계정으로 로그인해야 등록할 수 있으며, K-ITAM 은 GitHub 계정 정보를 받지 않습니다. 제보 저장소에 등록한 의견만 K-ITAM 개발에 반영됩니다.',
     )
   })
 
   it('제목 · 본문 — 공개 제보 이슈의 표지(13-138): [의견] · 구분 줄 · 정해진 칸 순서(13-154) · 빈 칸은 뺀다 · 끝 줄 K-ITAM 판, 의견 번호 · 직무는 없다', () => {
     expect(issueTitle('월 환산이 ₩0')).toBe('[의견] 월 환산이 ₩0')
     expect(issueBody({ kind: 'BUG', screenPath: '/dashboard', happened: '₩0 입니다.', expected: '이번 달 비용이 나와야 합니다.', version: '0.1.0' })).toBe(
-      '## 구분\n버그\n\n## 발생 화면\n/dashboard\n\n## 현상\n₩0 입니다.\n\n## 기대 결과\n이번 달 비용이 나와야 합니다.\n\n— K-ITAM 판 v0.1.0',
+      '## 구분\n버그\n\n## 발생 화면\n/dashboard\n\n## 현상\n₩0 입니다.\n\n## 기대 결과\n이번 달 비용이 나와야 합니다.\n\n— K-ITAM 버전 v0.1.0',
     )
     expect(issueBody({ kind: 'FEATURE', screenPath: null, happened: 'x', expected: '  ', version: '1.2.3' })).toBe(
-      '## 구분\n기능 요청\n\n## 현상\nx\n\n— K-ITAM 판 v1.2.3',
+      '## 구분\n기능 요청\n\n## 현상\nx\n\n— K-ITAM 버전 v1.2.3',
     )
   })
 
@@ -78,12 +78,12 @@ describe('의견의 순수 규칙(03-flows 24, 03-decisions 13-71)', () => {
     expect(isInboxIssue('[의견] 제목', `${body}\n\n묶음: #12`)).toBe(true)
     expect(isInboxIssue('제목', body)).toBe(false)
     expect(isInboxIssue('[의견] 제목', `${body}\n덧붙인 줄`)).toBe(false)
-    expect(isInboxIssue('[의견] 제목', '— K-ITAM 판 v0.1')).toBe(false)
+    expect(isInboxIssue('[의견] 제목', '— K-ITAM 버전 v0.1')).toBe(false)
     expect(issueKindOf(body)).toBe('DEFECT')
     // 이슈 양식은 ### 머리와 빈 줄
     expect(issueKindOf('### 구분\n\n기능 요청\n\n### 발생 화면\n\n_No response_')).toBe('FEATURE')
     // 앞선 판이 보내는 칸 이름(## 종류) · 앞선 양식(### 종류)도 같게 본다 — 이미 깔린 설치본(13-154)
-    expect(issueKindOf('## 종류\n버그\n\n## 현상\nx\n\n— K-ITAM 판 v0.1.0')).toBe('BUG')
+    expect(issueKindOf('## 종류\n버그\n\n## 현상\nx\n\n— K-ITAM 버전 v0.1.0')).toBe('BUG')
     expect(issueKindOf('### 종류\n\n결함\n\n### 현상\n\nx')).toBe('DEFECT')
     for (const head of ['## 구분', '### 구분', '## 종류', '### 종류']) {
       for (const bad of ['보안', 'bug', '버그 — 급함', '관리자 권한', 'help wanted']) expect(issueKindOf(`${head}\n${bad}`), `${head} ${bad}`).toBeNull()
@@ -192,10 +192,10 @@ describe('제보 저장소 · 묶음(03-decisions 13-129 ~ 13-131 · 리뷰 R-55
     expect(compareVersions('v1.4.0', '1.4.0')).toBeNull()
   })
 
-  it('묶음 현황 글 — 고쳐졌으면 "판 vX.Y.Z 에서 고쳐짐", 이 설치본이 낮으면 "— 업데이트하십시오"', () => {
+  it('묶음 현황 글 — 고쳐졌으면 "vX.Y.Z 에서 수정됨", 이 설치본이 낮으면 "— 업데이트하십시오"', () => {
     const base = { number: 12, closed: true }
-    expect(ko.bundleStatus({ ...base, stage: '고침 v1.4.0', fixedIn: '1.4.0', updateNeeded: true })).toBe('묶음 #12 · 판 v1.4.0 에서 고쳐짐 — 업데이트하십시오')
-    expect(ko.bundleStatus({ ...base, stage: '고침 v1.4.0', fixedIn: '1.4.0', updateNeeded: false })).toBe('묶음 #12 · 판 v1.4.0 에서 고쳐짐')
+    expect(ko.bundleStatus({ ...base, stage: '고침 v1.4.0', fixedIn: '1.4.0', updateNeeded: true })).toBe('묶음 #12 · v1.4.0 에서 수정됨 — 업데이트하십시오')
+    expect(ko.bundleStatus({ ...base, stage: '고침 v1.4.0', fixedIn: '1.4.0', updateNeeded: false })).toBe('묶음 #12 · v1.4.0 에서 수정됨')
     expect(ko.bundleStatus({ number: 12, closed: false, stage: '개발 중', fixedIn: null, updateNeeded: false })).toBe('묶음 #12 · 지금 단계: 개발 중')
   })
 })
@@ -203,8 +203,8 @@ describe('제보 저장소 · 묶음(03-decisions 13-129 ~ 13-131 · 리뷰 R-55
 describe('옛 이름 · 옛 문구가 남지 않는다(03-decisions 13-154, 리뷰 R-64)', () => {
   const ROOT = process.cwd()
   /** 지난 기록 — 결정 · 질문 · 지적의 글은 그때의 말을 그대로 둔다 */
-  const HISTORY = ['docs/review/01-structure.md', 'docs/review/03-decisions.md', 'docs/review/05-questions.md']
-  /** 앞선 라벨을 새 이름으로 바꾸는 자리(라벨 정의 · 만든 파일)와 그 길을 보는 시험만 앞선 이름을 부른다 */
+  const HISTORY = /^docs\/(?:records\/|review\/(?:01-structure|03-decisions|05-questions)\.md$)/
+  /** 앞선 라벨을 새 이름으로 바꾸는 자리(라벨 정의 · 만든 파일)와 그 길을 보는 테스트만 앞선 이름을 부른다 */
   const RENAME = ['tools/feedback-intake/src/intake.ts', 'tools/feedback-intake/intake.cjs', 'tests/app/feedback-intake.test.ts']
   const SELF = 'modules/feedback/tests/rules.test.ts'
   const OLD_WORDS = ['어떻게 되어야 하는지', '어느 화면 이야기인지', '## 무엇이 일어났는지', '## 화면\n', '계정이 없으면 올리지 않아도', 'isLedgerIssue']
@@ -224,10 +224,10 @@ describe('옛 이름 · 옛 문구가 남지 않는다(03-decisions 13-154, 리�
     return cells.length > 1 && cells.slice(0, -1).every((c) => !c.includes(word))
   }
 
-  it('코드 · 시험 · 문서 — 칸 이름 · 안내 문장 · 함수 이름 · 라벨', () => {
+  it('코드 · 테스트 · 문서 — 칸 이름 · 안내 문장 · 함수 이름 · 라벨', () => {
     const left: string[] = []
     for (const f of ['app', 'core', 'modules', 'tools', 'tests', 'e2e', 'docs', 'prisma'].flatMap(files)) {
-      if (HISTORY.includes(f) || f === SELF) continue
+      if (HISTORY.test(f) || f === SELF) continue
       const lines = readFileSync(join(ROOT, f), 'utf8').split('\n')
       lines.forEach((line, i) => {
         const at = `${relative(ROOT, join(ROOT, f))}:${i + 1}`
@@ -241,5 +241,31 @@ describe('옛 이름 · 옛 문구가 남지 않는다(03-decisions 13-154, 리�
     expect(left).toEqual([])
     // 앞선 이름은 라벨 정의의 renamedFrom 한 자리뿐이다
     expect(readFileSync(join(ROOT, 'tools/feedback-intake/src/intake.ts'), 'utf8').match(/from-ledger/g)).toHaveLength(1)
+  })
+})
+
+describe('버전 비교 — 업데이트 확인(core/domain/release)과 같은 결과(리뷰 R-267)', () => {
+  it('두 곳의 compareVersions 가 같은 값을 돌려준다', async () => {
+    const { compareVersions: core } = await import('@/core/domain/release')
+    const { compareVersions: here } = await import('../rules')
+    for (const [a, b] of [['0.10.0', '0.9.0'], ['1.0.0', '1.0.0'], ['0.1.0', '0.2.0'], ['v1.0.0', '1.0.0'], ['1.0', '1.0.0'], ['10000.0.0', '1.0.0']] as const) {
+      expect(here(a, b)).toBe(core(a, b))
+    }
+  })
+})
+
+describe('의견 상세 단계 줄(13-374 ④ · 리뷰 R-306)', () => {
+  it('공개 의견은 네 단계, 보안은 Git 작업 등록 없이 세 단계', () => {
+    expect(feedbackSteps(true)).toEqual(['RECEIVED', 'REVIEWING', 'GIT_REGISTERED', 'DONE'])
+    expect(feedbackSteps(false)).toEqual(['RECEIVED', 'REVIEWING', 'DONE'])
+  })
+  it('다음 단계 — 한 칸씩, 완료 · 반려면 없음', () => {
+    expect(nextFeedbackStatus('RECEIVED', true)).toBe('REVIEWING')
+    expect(nextFeedbackStatus('REVIEWING', true)).toBe('GIT_REGISTERED')
+    expect(nextFeedbackStatus('GIT_REGISTERED', true)).toBe('DONE')
+    expect(nextFeedbackStatus('REVIEWING', false)).toBe('DONE')
+    expect(nextFeedbackStatus('DONE', true)).toBeNull()
+    expect(nextFeedbackStatus('REJECTED', true)).toBeNull()
+    expect(nextFeedbackStatus('REJECTED', false)).toBeNull()
   })
 })

@@ -14,6 +14,7 @@ const UpdateInput = z.object({
   usefulLifeYears: z.number().int().min(1).max(20).nullable().optional(),
   /** 보조저장매체 표시(13-255) — 빠지면 그대로 */
   removableMedia: z.boolean().optional(),
+  securitySystem: z.boolean().optional(),
 })
 
 type Params = { params: Promise<{ id: string }> }

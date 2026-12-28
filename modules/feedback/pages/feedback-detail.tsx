@@ -5,9 +5,10 @@ import { useRouter } from 'next/navigation'
 import { showDate } from '@/core/ui/date'
 import { PersonSub } from '@/core/ui/person-sub'
 import { reportFlags } from '@/core/domain/report-flags'
+import { MoreMenu } from '@/core/ui/more-menu'
 import type { FeedbackBundleDto, FeedbackDetailDto, FeedbackPreviewDto, FeedbackRegisterDto } from '../dto'
 import { ko } from '../locales/ko'
-import { FEEDBACK_STATUSES, LIMITS, canGoPublic, guideRepo, type FeedbackStatus, type RepoState } from '../rules'
+import { FEEDBACK_STATUSES, LIMITS, canGoPublic, feedbackSteps, guideRepo, nextFeedbackStatus, type FeedbackStatus, type RepoState } from '../rules'
 
 type Sent = { ok: true; data: unknown } | { ok: false; message: string }
 
@@ -53,6 +54,9 @@ export function FeedbackDetail({ item, repoState, repo, statusTone, locale }: {
   const [status, setStatus] = useState<FeedbackStatus>(item.status)
   const [reason, setReason] = useState(item.rejectReason ?? '')
   const [statusMsg, setStatusMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  // [반려] 를 누르면 사유 칸, ⋯ "상태 직접 지정" 을 누르면 기존 선택 칸 + 저장(13-374 ④ — 건너뛰기 · 앞 단계로 바로잡는 길)
+  const [rejecting, setRejecting] = useState(false)
+  const [manual, setManual] = useState(false)
 
   const [preview, setPreview] = useState<FeedbackPreviewDto | null>(null)
   const [pTitle, setPTitle] = useState('')
@@ -79,13 +83,23 @@ export function FeedbackDetail({ item, repoState, repo, statusTone, locale }: {
   const [issue, setIssue] = useState(item.issueUrl ?? '')
   const [issueMsg, setIssueMsg] = useState<{ ok: boolean; text: string } | null>(null)
 
-  async function saveStatus(e: FormEvent) {
-    e.preventDefault()
+  // 상태 저장 하나 — [다음 단계로] · [반려] · 상태 직접 지정이 모두 같은 요청을 보낸다(서버 동작 변경 없음, 13-374 ④)
+  async function putStatus(to: FeedbackStatus, rejectReason: string | null) {
     setBusy(true)
-    const r = await send(`${api}/status`, 'PATCH', { version: item.version, status, rejectReason: status === 'REJECTED' ? reason : null })
+    const r = await send(`${api}/status`, 'PATCH', { version: item.version, status: to, rejectReason })
     setBusy(false)
     setStatusMsg(r.ok ? { ok: true, text: ko.changeSaved } : { ok: false, text: r.message })
-    if (r.ok) router.refresh()
+    if (r.ok) { setRejecting(false); setManual(false); router.refresh() }
+  }
+
+  function saveStatus(e: FormEvent) {
+    e.preventDefault()
+    void putStatus(status, status === 'REJECTED' ? reason : null)
+  }
+
+  function saveReject(e: FormEvent) {
+    e.preventDefault()
+    void putStatus('REJECTED', reason)
   }
 
   async function openPreview() {
@@ -126,6 +140,10 @@ export function FeedbackDetail({ item, repoState, repo, statusTone, locale }: {
   }
 
   const statuses = FEEDBACK_STATUSES.filter((s) => pub || s !== 'GIT_REGISTERED')
+  const steps = feedbackSteps(pub)
+  const at = steps.indexOf(item.status)
+  const next = nextFeedbackStatus(item.status, pub)
+  const rejected = item.status === 'REJECTED'
 
   return (
     <article className="card fb-detail" aria-labelledby={`${id}-h`}>
@@ -150,27 +168,55 @@ export function FeedbackDetail({ item, repoState, repo, statusTone, locale }: {
       </dl>
 
       <div className="fb-detail__grid">
-        <form className="fb-detail__status" onSubmit={saveStatus}>
-          <label htmlFor={`${id}-status`}>{ko.statusLabel}</label>
-          <div className="fb-detail__row">
-            <select id={`${id}-status`} value={status} onChange={(e) => setStatus(e.target.value as FeedbackStatus)}>
-              {statuses.map((s) => <option key={s} value={s}>{ko.status[s]}</option>)}
-            </select>
-            <button type="submit" className="btn btn--primary" disabled={busy}>{ko.save}</button>
+        <div className="fb-detail__status">
+          <div className="fb-detail__status-head">
+            <span id={`${id}-st`} className="fb-detail__label">{ko.statusLabel}</span>
+            <MoreMenu items={[{ label: ko.manualStatus, onSelect: () => { setManual(true); setRejecting(false); setStatus(item.status) } }]} label={ko.stepsMenu} buttonClass="btn btn--sm more__btn" />
           </div>
-          {status === 'REJECTED' && (
-            <label className="fb-field">
-              <span>{ko.rejectReason}</span>
-              <textarea
-                required rows={2} maxLength={LIMITS.rejectReason} value={reason}
-                aria-describedby={`${id}-reject-help`} onChange={(e) => setReason(e.target.value)}
-              />
-              <small id={`${id}-reject-help`} className="field-hint">{ko.rejectHelp}</small>
-            </label>
+          {/* 단계 줄 — 지난 단계는 채운 점, 지금 단계는 테두리 점 + 굵은 글. 반려면 어느 단계도 지금이 아니다(머리 태그가 "반려") */}
+          <ol className="fb-steps" aria-labelledby={`${id}-st`}>
+            {steps.map((s, i) => {
+              const cls = rejected ? '' : i < at ? 'is-done' : i === at ? 'is-current' : ''
+              return (
+                <li key={s} className={cls} aria-current={!rejected && i === at ? 'step' : undefined}>
+                  <i aria-hidden="true" />{ko.status[s]}
+                </li>
+              )
+            })}
+          </ol>
+          <div className="fb-detail__row fb-detail__actions">
+            <button type="button" className="btn" disabled={busy || next === null}
+              title={next ? ko.nextStepTitle(ko.status[next]) : rejected ? ko.rejectedTitle : ko.lastStepTitle}
+              onClick={() => next && void putStatus(next, null)}>{ko.nextStep}</button>
+            <button type="button" className="btn" disabled={busy || rejected} aria-expanded={rejecting}
+              title={rejected ? ko.rejectedTitle : undefined}
+              onClick={() => { setRejecting(true); setManual(false) }}>{ko.reject}</button>
+            <span className="fb-detail__notify" title={ko.stepNotifyTitle}>{ko.notifyLine}</span>
+          </div>
+          {rejecting && (
+            <form className="fb-detail__reject" onSubmit={saveReject}>
+              <RejectField id={id} reason={reason} setReason={setReason} />
+              <div className="fb-detail__row">
+                <button type="button" className="btn" onClick={() => setRejecting(false)}>{ko.cancel}</button>
+                <button type="submit" className="btn btn--primary" disabled={busy}>{ko.rejectSave}</button>
+              </div>
+            </form>
           )}
-          <p className="field-hint">{ko.statusHelp}</p>
+          {manual && (
+            <form className="fb-detail__manual" onSubmit={saveStatus}>
+              <label htmlFor={`${id}-status`}>{ko.manualStatus}</label>
+              <div className="fb-detail__row">
+                <select id={`${id}-status`} value={status} onChange={(e) => setStatus(e.target.value as FeedbackStatus)}>
+                  {statuses.map((s) => <option key={s} value={s}>{ko.status[s]}</option>)}
+                </select>
+                <button type="button" className="btn" onClick={() => setManual(false)}>{ko.cancel}</button>
+                <button type="submit" className="btn btn--primary" disabled={busy}>{ko.save}</button>
+              </div>
+              {status === 'REJECTED' && <RejectField id={id} reason={reason} setReason={setReason} />}
+            </form>
+          )}
           {statusMsg && <p role={statusMsg.ok ? 'status' : 'alert'} className={statusMsg.ok ? 'field-done' : 'field-error'}>{statusMsg.text}</p>}
-        </form>
+        </div>
 
         <section className="fb-detail__git" aria-labelledby={`${id}-git`}>
           <h3 id={`${id}-git`}>{ko.gitTitle}</h3>
@@ -180,7 +226,7 @@ export function FeedbackDetail({ item, repoState, repo, statusTone, locale }: {
               {item.securityReportUrl && guide ? (
                 <>
                   <a className="btn btn--primary" href={item.securityReportUrl} target="_blank" rel="noopener noreferrer"
-                    aria-describedby={`${id}-sec-gh ${id}-sec-help`}>
+                    title={ko.securityHelp} aria-describedby={`${id}-sec-gh ${id}-sec-help`}>
                     {ko.securityReport} ↗ <span className="sr-only">{ko.newWindow}</span>
                   </a>
                   <p id={`${id}-sec-gh`} className="field-hint">{ko.githubGuide(guide)}</p>
@@ -188,14 +234,23 @@ export function FeedbackDetail({ item, repoState, repo, statusTone, locale }: {
               ) : (
                 <button type="button" className="btn btn--primary" disabled aria-describedby={`${id}-sec-help`}>{ko.securityReport}</button>
               )}
-              <p id={`${id}-sec-help`} className="field-hint">{item.securityReportUrl && guide ? ko.securityHelp : noRepo}</p>
+              {item.securityReportUrl && guide ? (
+                <>
+                  {/* 긴 안내는 버튼 title 과 읽기 프로그램용 설명으로만 — 화면에는 칩 줄(13-374 ④) */}
+                  <p id={`${id}-sec-help`} className="sr-only">{ko.securityHelp}</p>
+                  <MaskChips last={ko.notIncluded} />
+                </>
+              ) : (
+                <p id={`${id}-sec-help`} className="field-hint">{noRepo}</p>
+              )}
             </>
           ) : (
             <>
-              <button type="button" className="btn btn--primary" disabled={!repoReady || busy || preview !== null} onClick={openPreview}>
+              <button type="button" className="btn btn--primary" disabled={!repoReady || busy || preview !== null} onClick={openPreview}
+                title={repoReady ? ko.gitHelp : undefined}>
                 {ko.gitRegister}
               </button>
-              <p className="field-hint">{repoReady ? ko.gitHelp : noRepo}</p>
+              {repoReady ? <PublicWarn server /> : <p className="field-hint">{noRepo}</p>}
             </>
           )}
           {gitErr && !preview && <p role="alert" className="field-error">{gitErr}</p>}
@@ -245,7 +300,6 @@ export function FeedbackDetail({ item, repoState, repo, statusTone, locale }: {
             {preview.labels.map((l) => <span key={l} className="tag tag--quiet">{l}</span>)}
           </p>
           <p className="fb-preview__hidden" role="status">{ko.hidden(preview.hidden)}</p>
-          <p className="field-hint">{ko.previewHelp}</p>
           {gitErr && <p role="alert" className="field-error">{gitErr}</p>}
           <div className="fb-dialog__actions">
             <button type="button" className="btn" onClick={() => { setPreview(null); setGitErr(null) }}>{ko.cancel}</button>
@@ -278,5 +332,39 @@ export function FeedbackDetail({ item, repoState, repo, statusTone, locale }: {
         </form>
       )}
     </article>
+  )
+}
+
+/** 반려 사유 — 필수 200자, 적은 사람의 알림함에 간다(지금과 같음) */
+function RejectField({ id, reason, setReason }: { id: string; reason: string; setReason: (v: string) => void }) {
+  return (
+    <label className="fb-field">
+      <span>{ko.rejectReason}</span>
+      <textarea
+        required rows={2} maxLength={LIMITS.rejectReason} value={reason}
+        aria-describedby={`${id}-reject-help`} onChange={(e) => setReason(e.target.value)}
+      />
+      <small id={`${id}-reject-help`} className="field-hint">{ko.rejectHelp}</small>
+    </label>
+  )
+}
+
+/** 마스킹하는 네 가지 — 취소선 칩, 끝에 한 칩(13-374 ④). 읽기 프로그램은 목록 이름 "넣지 않는 정보" 로 듣는다 */
+function MaskChips({ last }: { last: string }) {
+  return (
+    <ul className="fb-chips" aria-label={ko.maskLabel}>
+      {ko.maskItems.map((m) => <li key={m}><s>{m}</s></li>)}
+      <li className="fb-chips__last">{last}</li>
+    </ul>
+  )
+}
+
+/** 공개 등록 경고 — 되돌릴 수 없는 공개라 주황 태그는 남긴다. 긴 설명은 태그 title */
+function PublicWarn({ server }: { server?: boolean }) {
+  return (
+    <div className="fb-warn">
+      <span className="tag tag--caution" title={ko.previewHelp}>{ko.publicTag}</span>
+      <MaskChips last={server ? ko.serverMasks : ko.notIncluded} />
+    </div>
   )
 }

@@ -19,7 +19,7 @@ function bodiesOf(src: string): Map<string, string> {
   return new Map(starts.map((m, i) => [m[1]!, src.slice(m.index!, i + 1 < starts.length ? starts[i + 1]!.index! : src.length)]))
 }
 
-/** 갈고리 파일 하나와 그 모듈의 service 를 읽어 위반을 낸다. 시험이 일부러 틀린 원문으로도 돌린다 */
+/** 갈고리 파일 하나와 그 모듈의 service 를 읽어 위반을 낸다. 테스트가 일부러 틀린 원문으로도 돌린다 */
 function hookViolations(name: string, hookSrc: string, serviceSrc: string): string[] {
   const out: string[] = []
   const hook = stripComments(hookSrc)

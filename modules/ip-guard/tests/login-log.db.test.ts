@@ -13,7 +13,7 @@ const IP = '203.0.113.7'
 
 /** 이 파일이 만든 로그인 계정의 id 앞머리 — `cleanDb` 는 로그인 계정 표를 비우지 않으므로 직접 지운다 */
 const MINE = 'u-loginlog-'
-/** 이 파일의 예시 이메일 도메인 — 다른 시험 파일의 계정과 겹치지 않게 */
+/** 이 파일의 예시 이메일 도메인 — 다른 테스트 파일의 계정과 겹치지 않게 */
 const D = 'loginlog.example'
 const dropMine = () => prisma.user.deleteMany({
   where: { OR: [{ id: { startsWith: MINE } }, { email: { endsWith: `@${D}` } }, { id: { in: ['u-a', 'u-later'] } }] },

@@ -1,12 +1,12 @@
 import { expect, test, type Page } from '@playwright/test'
-import { ensureAdminPerson, planNamed, releaseAccountsOf, softwareNamed, uniqueTag } from './helpers'
+import { ensureAdminPerson, pickChip, planNamed, releaseAccountsOf, softwareNamed, uniqueTag } from './helpers'
 
 /**
  * 시트 상한 — 넘는 할당은 막는다(03-decisions 13-222 ⑩ · 13-223, 리뷰 R-123. 예전 경고 상자 R-48 을 바꿈). "좌석 한도 도달" 꼬리표는 없고,
  * 할당하면 상한을 **넘게 될 때만** 할당 칸에 "{플랜} {사용}/{상한}" 한 줄 — 숫자만 붉게, `aria-label` 로 같은 뜻 — 이 서고 할당 단추가 꺼진다.
  * [시트 추가] 는 `software` 수정 권한자에게만(플랜 수정 칸으로). 화면을 거치지 않은 요청은 서버가 409 로 거절한다.
  * 뜨는 곳: 할당 묶음(소프트웨어 상세 · 소프트웨어 목록의 우측 영역 · 계정 관리) · 임직원 상세의 라이선스 부여 · 요청 상자.
- * 관리 책임자(플랜을 고칠 수 없는 사람)에게 [시트 추가] 가 없는 것은 다른 계정이 있어야 해서 DB 시험이 본다.
+ * 관리 책임자(플랜을 고칠 수 없는 사람)에게 [시트 추가] 가 없는 것은 다른 계정이 있어야 해서 DB 테스트가 본다.
  * 빈 DB 를 전제하지 않는다 — 자기가 만든 것만 본다. 실제 개인정보를 쓰지 않는다.
  */
 
@@ -28,7 +28,7 @@ async function plan(page: Page, softwareId: string, name: string, seatTotal: num
 async function person(page: Page, tag: string, n: number, jobRoleId: string | null = null) {
   const name = `초과 ${tag}-${n}`
   const p = (await post<{ id: string }>(page, '/api/directory/people', {
-    email: `e2e-over-${tag}-${n}@k-itam.local`, name, orgId: null, jobRoleId,
+    email: `e2e-over-${tag}-${n}@example.com`, name, orgId: null, jobRoleId,
   }))!
   return { id: p.id, name }
 }
@@ -59,8 +59,7 @@ test('소프트웨어 상세 — 딱 채우는 할당은 되고, 넘게 되면 �
   const cap = form.getByRole('alert')
   const submit = form.getByRole('button', { name: '계정 할당' })
   const pick = async (name: string) => {
-    await form.getByRole('searchbox').fill(name)
-    await form.getByLabel(name, { exact: true }).check()
+    await pickChip(form.locator('.pick--many'), name)
   }
 
   // ── 딱 채우는 것(1 / 2 에 한 명)은 넘는 것이 아니다 — 줄 없이 붙는다. 꽉 차도 "좌석 한도 도달" 꼬리표는 없다 ──
@@ -100,10 +99,9 @@ test('소프트웨어 상세 — 딱 채우는 할당은 되고, 넘게 되면 �
   expect(((await res.json()) as { message: string }).message).toBe('상한 둘 시트 2/2, 상한 초과로 할당 불가')
 
   // ── 직무로 여럿 — 빈 시트가 남았어도 고른 수가 넘으면 줄이 선다(0/1). 붙인 뒤라 고른 사람은 비어 있다 ──
-  await form.getByRole('searchbox').fill('')
-  await form.getByLabel('직무로 고르기').selectOption({ label: `${role} (재직 2명)` })
-  await form.getByRole('button', { name: '고르기' }).click()
-  await expect(form.getByLabel(r1.name, { exact: true })).toBeChecked()
+  await form.getByLabel('직무로 선택').selectOption({ label: `${role} (재직 2명)` })
+  await form.getByRole('button', { name: '직무로 선택', exact: true }).click()
+  await expect(form.locator('.pick__chip').filter({ hasText: r1.name })).toHaveCount(1)
   await form.getByLabel('플랜', { exact: true }).selectOption({ label: '상한 하나' })
   await expect(cap.locator('.seat-cap__num')).toHaveText('0/1')
   await expect(submit).toBeDisabled()
@@ -135,8 +133,7 @@ test('소프트웨어 목록의 우측 할당 영역 · 계정 관리의 "계정
   await row.locator('.software__open').click()
   await page.waitForURL(/assign=/)
   const panel = page.locator('#assign-panel form.assign')
-  await panel.getByRole('searchbox').fill(b.name)
-  await panel.getByLabel(b.name, { exact: true }).check()
+  await pickChip(panel.locator('.pick--many'), b.name)
   await panel.getByLabel('플랜', { exact: true }).selectOption({ label: '한 석' })
   await expect(panel.getByRole('alert').locator('.seat-cap__num')).toHaveText('1/1')
   await expect(panel.getByRole('alert').getByRole('link', { name: '시트 추가' })).toHaveAttribute('href', new RegExp(`do=plan-edit&pid=${one.id}$`))
@@ -147,8 +144,7 @@ test('소프트웨어 목록의 우측 할당 영역 · 계정 관리의 "계정
   const area = page.getByRole('region', { name: '계정 할당' })
   await area.getByLabel('소프트웨어').selectOption({ label: swName })
   await area.getByLabel('플랜', { exact: true }).selectOption({ label: '한 석' })
-  await area.getByRole('searchbox').fill(b.name)
-  await area.getByLabel(b.name, { exact: true }).check()
+  await pickChip(area.locator('.pick--many'), b.name)
   await expect(area.getByRole('alert').locator('.seat-cap__num')).toHaveText('1/1')
   await expect(area.getByRole('button', { name: '계정 할당' })).toBeDisabled()
 })
@@ -196,7 +192,7 @@ test('임직원 상세의 라이선스 부여 — 넘는 소프트웨어마다 �
 
 test('요청 상자의 "할당" — 받아들여 시트를 넘기게 되면 "처리" 가 꺼진다(13-223)', async ({ page }) => {
   const tag = tagOf()
-  // 요청은 자기 것만 만든다 — 시험 계정을 임직원과 이어 자기 요청을 만든다(다른 계정 없이)
+  // 요청은 자기 것만 만든다 — 테스트 계정을 임직원과 이어 자기 요청을 만든다(다른 계정 없이)
   await ensureAdminPerson(page)
   const sw = await software(page, `E2E 초과 요청 ${tag}`)
   const one = await plan(page, sw.id, '한 석', 1)
@@ -208,7 +204,7 @@ test('요청 상자의 "할당" — 받아들여 시트를 넘기게 되면 "처
   const row = page.locator('.req-box .req-row').first()
   await row.getByRole('button', { name: '할당' }).click()
   const formRow = row.locator('.req-row__form')
-  await formRow.getByLabel('처리 사유 (자기 요청 — 필수)').fill('시험')
+  await formRow.getByLabel('처리 사유 (자기 요청 — 필수)').fill('테스트')
 
   const cap = row.getByRole('alert')
   await expect(cap.locator('.seat-cap__num')).toHaveText('1/1')

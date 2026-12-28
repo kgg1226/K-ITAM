@@ -1,6 +1,6 @@
 // `intake.cjs` 를 만든다(리뷰 R-55) — `npm run build:intake`. 제보 저장소에는 이 파일 하나만 옮겨 넣는다.
 // 바깥 번들러를 쓰지 않는다(06-tech-choices "의존성 허용 목록") — typescript 로 한 파일씩 옮기고, 서로 부르는 자리만 이어 붙인다.
-// 시험(tests/app/feedback-intake.test.ts)이 지금 소스로 다시 만든 글과 들어 있는 `intake.cjs` 가 같은지 본다 — 고치고 빌드를 잊으면 빨갛다.
+// 테스트(tests/app/feedback-intake.test.ts)이 지금 소스로 다시 만든 글과 들어 있는 `intake.cjs` 가 같은지 본다 — 고치고 빌드를 잊으면 빨갛다.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import ts from 'typescript'
@@ -28,7 +28,7 @@ function transpile(file: string): string {
   })
 }
 
-/** 만든 글 — 파일에 쓰지 않고 돌려준다(시험이 견준다) */
+/** 만든 글 — 파일에 쓰지 않고 돌려준다(테스트가 견준다) */
 export function buildIntake(): string {
   const parts = SOURCES.map(([name, file]) => [
     `// ── ${file}`,

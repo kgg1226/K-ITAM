@@ -34,8 +34,21 @@ export const personHref = (locale: string, id: string) => at(locale, `/people/${
  */
 export const peopleHref = (
   locale: string,
-  q: { orgId?: string; jobRoleId?: string; status?: 'CURRENT' | 'ACTIVE' | 'ON_LEAVE' | 'LEFT'; new?: '1' } = {},
+  q: {
+    orgId?: string; jobRoleId?: string; new?: '1'
+    /** 상태 선택 칸 값 — 외부 인력 둘은 03-flows 39(리뷰 R-254) */
+    status?: 'CURRENT' | 'ACTIVE' | 'ON_LEAVE' | 'LEFT' | 'EXTERNAL' | 'EXTERNAL_ENDED' | 'CHECK'
+    /** 보안 필터(03-flows 34 · 리뷰 R-238) — 서약 없음 · 올해 교육 미이수 */
+    security?: 'pledge' | 'training'
+    /** 보안 등급 필터(03-flows 6 · 13-301 · 리뷰 R-255) — '1' 이 주요 직무자 */
+    grade?: string
+  } = {},
 ) => at(locale, '/people', q)
+
+// ── 네트워크 구성도 ─────────────────────────────────────
+
+/** 네트워크 구성도 — 파일 판 탭(기본) · 클라우드 탭(`?tab=cloud`, 리뷰 R-294) */
+export const networkMapHref = (locale: string, tab?: 'cloud') => at(locale, '/network-map', tab ? { tab } : {})
 
 // ── 자산 ──────────────────────────────────────────────
 
@@ -47,7 +60,11 @@ export const assetEditHref = (locale: string, id: string) => at(locale, `/assets
 export const assetNewHref = (locale: string) => at(locale, '/assets/new')
 
 /** 자산 목록이 받는 거르기 조건(`modules/lifecycle/pages/asset-list.tsx` 의 질의 이름 그대로) */
+export { SHARED_HOLDER } from '@/core/domain/asset/rules'
+
 export type AssetListQuery = {
+  /** 설치 위치(03-flows 26 · 리뷰 R-268) — 위치 id 또는 `none`(위치 미지정) */
+  location?: string
   holderId?: string | readonly string[]
   orgId?: string | readonly string[]
   classId?: string | readonly string[]
@@ -68,9 +85,22 @@ export type AssetListQuery = {
   media?: string
   /** 반출 중 · 반입 지연 자산(13-256) */
   carry?: string
+  /** 보안 미준수(13-278) — `fail` */
+  security?: string
+  /** 목록에 없음(13-280) — `missing` */
+  cloud?: string
+  /** 도메인 · 인증서 자동 확인 사흘 이상 실패(03-flows 33 · R-237) — `fail` */
+  domain?: string
+  /** 복구 계획(03-flows 40 · R-256) — `core` · `none` · `untested` · `stale`. 정기 점검 "재해 복구 테스트" 줄 끝 링크 */
+  recovery?: string
+  /** 표시(03-flows 42 · R-271) — `public`(외부 공개) · `candidate`(공개 후보). 정기 점검 "공개 서버 점검" 줄 끝 링크 */
+  mark?: string
 }
 /** 자산 목록 — 조건이 없으면 거르지 않은 목록 */
 export const assetListHref = (locale: string, q: AssetListQuery = {}) => at(locale, '/assets', q)
+/** 클라우드 목록 대조 결과(13-280 ④) — 자산 ⋯ */
+/** `link: '1'` 이면 표가 연결 후보 줄만(03-flows 31 "건수 줄" · 13-313 ③ · 리뷰 R-265) */
+export const cloudCheckHref = (locale: string, q: { link?: string } = {}) => at(locale, '/assets/cloud', q)
 
 // ── 소프트웨어 · 계약 · 계정 ──────────────────────────
 
@@ -79,8 +109,9 @@ export const softwareHref = (locale: string, id: string, q: { plan?: string | nu
 /** 소프트웨어 상세의 플랜 수정 칸(오른쪽 영역) — 시트 상한 줄의 [시트 추가] 가 여기로 간다(03-decisions 13-223) */
 export const planEditHref = (locale: string, softwareId: string, planId: string) =>
   at(locale, `/software/${seg(softwareId)}`, { do: 'plan-edit', pid: planId })
-/** 소프트웨어 현황 — 관리 책임자(사람 id)로 거를 수 있다 */
-export const softwareListHref = (locale: string, q: { managerId?: string } = {}) => at(locale, '/software', q)
+/** 소프트웨어 현황 — 관리 책임자(사람 id) · 보안 검토(03-flows 35 · 리뷰 R-239 — 검토 없음 · 조건부 · 보류)로 거를 수 있다. `apps=open` 은 원장에 없는 앱 구획을 펼친다(03-flows 47) */
+export const softwareListHref = (locale: string, q: { managerId?: string; review?: 'none' | 'conditional' | 'hold'; apps?: 'open' } = {}) =>
+  at(locale, '/software', q)
 
 /** 계약 상세 */
 export const contractHref = (locale: string, id: string) => at(locale, `/contracts/${seg(id)}`)
@@ -93,14 +124,15 @@ export const contractNewHref = (locale: string, q: { software?: string; plan?: s
 /** 계약 갱신 — 앞 계약 값을 채운 등록 화면(03-decisions 13-166, 리뷰 R-72) */
 export const contractRenewHref = (locale: string, id: string) => at(locale, '/contracts/new', { renewFrom: id })
 /** 계약 목록 */
-export const contractListHref = (locale: string) => at(locale, '/contracts')
+/** 계약 목록 — 필터 버튼 `state`, 보안 조항 결과로 거른 주소 조건 `security`(03-flows 44 · 리뷰 R-275) */
+export const contractListHref = (locale: string, q: { state?: string; security?: string } = {}) => at(locale, '/contracts', q)
 
 // ── 대시보드 · 재무 상세 (screens "재무 상세", 리뷰 R-99) ─────────────
 
 /** 대시보드 — 재무 상세 머리의 위치 표시가 돌아가는 곳 */
 export const dashboardHref = (locale: string) => at(locale, '')
-/** 하드웨어 자산 감가액 · 잔존가와 교체 예상가 — 대분류(`category`)로 거른다. 비우면 전체 */
-export const financeHardwareHref = (locale: string, q: { category?: string | null } = {}) => at(locale, '/finance/hardware', q)
+/** 하드웨어 자산 감가액 · 잔존가와 교체 예상가 — 대분류(`category`)로 거른다. 비우면 전체. `excluded: '1'` 이면 "계산 제외" 목록을 펼친다(13-363 ④) */
+export const financeHardwareHref = (locale: string, q: { category?: string | null; excluded?: '1' } = {}) => at(locale, '/finance/hardware', q)
 /** 소프트웨어 라이선스 갱신 예정 금액(리뷰 R-100) — 기간 `range`(12m · 6m) · 구분 `currency`(all · krw · fx) */
 export const financeRenewalsHref = (locale: string, q: { range?: '12m' | '6m'; currency?: string } = {}) => at(locale, '/finance/renewals', q)
 /** 소프트웨어 미사용 좌석 비용(리뷰 R-100) — 기간 `months`(12 · 6 · 3) */
@@ -131,6 +163,8 @@ export const orgHref = (locale: string, orgId?: string | null) => at(locale, '/s
 export const jobRoleHref = (locale: string, roleId?: string | null, anchor?: string) =>
   at(locale, '/settings/job-roles', { role: roleId }, anchor)
 /** 분류 화면 — `classId` 를 주면 그 분류가 골라진 채 */
+/** 설정 "설치 위치"(03-flows 26 · 13-316 · 리뷰 R-268) */
+export const locationsHref = (locale: string, q: { new?: '1'; edit?: string } = {}) => at(locale, '/settings/locations', q)
 export const classHref = (locale: string, classId?: string | null) => at(locale, '/settings/classification', { class: classId })
 /** 속성 정의 — 분류를 고른 채(`classId`), 줄 하나의 수정 칸을 연 채(`edit`, 리뷰 R-43), 속성 추가 칸을 연 채(`new: '1'`, 13-119 · 리뷰 R-47) */
 export const attrDefsHref = (locale: string, q: { classId?: string | null; edit?: string | null; new?: '1' } = {}) =>

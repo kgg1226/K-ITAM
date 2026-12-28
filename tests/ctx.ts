@@ -1,4 +1,4 @@
-// 시험이 쓰는 ctx 셋. 실제 권한(perms)을 손으로 적으면 파일마다 항목 열셋이 흩어지므로 여기 한 곳에서 만든다.
+// 테스트가 쓰는 ctx 셋. 실제 권한(perms)을 손으로 적으면 파일마다 항목 열셋이 흩어지므로 여기 한 곳에서 만든다.
 // 값의 정본은 07-permissions "권한 항목과 단계" 의 "자산 담당자 기본값" 칸이다.
 import { NO_PERMS, roleCtx, type Area, type Ctx, type Level, type Perms } from '@/core/domain/auth/ctx'
 
@@ -11,7 +11,7 @@ export const ASSET_MANAGER: Perms = Object.freeze({
 
 /**
  * 2026-11-23 까지의 `ADMIN` 이 하던 일 — 자산 담당자에 비용 · 계약 삭제를 더한 것. 07-permissions 의 "최고 관리자가
- * 그룹에서 삭제로 올리면 지금과 똑같아진다" 이다. 기능을 시험하는 파일은 이 값으로 옛 관리자를 흉내 낸다.
+ * 그룹에서 삭제로 올리면 지금과 똑같아진다" 이다. 기능을 테스트하는 파일은 이 값으로 옛 관리자를 흉내 낸다.
  */
 export const OLD_ADMIN: Perms = Object.freeze({ ...ASSET_MANAGER, cost: 3 })
 

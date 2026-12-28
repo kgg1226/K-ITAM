@@ -35,7 +35,7 @@ describe('pageParam — 주소의 page 글자', () => {
   })
 })
 
-describe('pageNumbers — 쪽 이동 줄의 번호', () => {
+describe('pageNumbers — 페이지 이동 줄의 번호', () => {
   it('일곱 쪽 이하면 모두', () => {
     expect(pageNumbers(1, 1)).toEqual([1])
     expect(pageNumbers(2, 3)).toEqual([1, 2, 3])

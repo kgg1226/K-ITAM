@@ -20,7 +20,7 @@ const BANNED = [
   'email', 'name', 'body', 'title', 'message',
 ]
 
-const MASK = '[가림]'
+const MASK = '[마스킹]'
 /** 이보다 깊은 값은 펼치지 않는다. 작업 반환값처럼 모양을 모르는 것이 들어온다. */
 const MAX_DEPTH = 3
 const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g

@@ -48,7 +48,7 @@ test('다 — 계정 관리: 계정 없는 소프트웨어로 걸러 0건이면 
 test('가 — 휴직 처리 기록의 대상 글은 "이름 → 휴직" 이고 ON_LEAVE 가 없다', async ({ page }) => {
   const t = tag()
   const made = await page.request.post('/api/directory/people', {
-    data: { email: `e2e-r66-${t}@k-itam.local`, name: `E2E 휴직 ${t}`, orgId: null, jobRoleId: null },
+    data: { email: `e2e-r66-${t}@example.com`, name: `E2E 휴직 ${t}`, orgId: null, jobRoleId: null },
   })
   expect(made.status()).toBe(201)
   const p = (await made.json()) as { id: string; name: string; version: number }

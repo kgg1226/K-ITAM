@@ -1,5 +1,5 @@
-// 즉시 내보내기 — 소프트웨어 · 원장 사용자 · 비용(03-decisions 13-62 · 13-107 ~ 13-110, 리뷰 R-45). DB 를 쓰는 시험이다.
-// 시험은 층 검사의 예외라 모듈의 service 와 표를 직접 써서 밑자료를 만든다.
+// 즉시 내보내기 — 소프트웨어 · K-ITAM 사용자 · 비용(03-decisions 13-62 · 13-107 ~ 13-110, 리뷰 R-45). DB 를 쓰는 테스트다.
+// 테스트는 층 검사의 예외라 모듈의 service 와 표를 직접 써서 밑자료를 만든다.
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { prisma } from '@/core/infra/db'
 import { cleanDb } from '@/tests/db/clean'
@@ -51,7 +51,7 @@ function rowsOf(text: string): { head: string[]; rows: Record<string, string>[] 
 }
 const thisMonth = () => ({ from: `${kstToday().slice(0, 8)}01`, to: kstToday() })
 const file = async (ctx: Ctx, target: string, name: string, extra: Record<string, unknown> = {}) =>
-  rowsOf(unzip((await createInstantExport(ctx, { targets: [target], mask: false, ...extra })).bytes).get(name)!)
+  rowsOf(unzip((await createInstantExport(ctx, { targets: [target], mask: false, reason: 'AUDIT', ...extra })).bytes).get(name)!)
 
 describe('소프트웨어 — 플랜마다 한 줄(13-109)', () => {
   async function world() {
@@ -106,7 +106,7 @@ describe('소프트웨어 — 플랜마다 한 줄(13-109)', () => {
   })
 })
 
-describe('원장 사용자 — 최고 관리자만(13-110)', () => {
+describe('K-ITAM 사용자 — 최고 관리자만(13-110)', () => {
   async function users() {
     await prisma.user.create({ data: { id: `${tag}-su`, name: '최고관', email: 'root@example.com', role: 'SUPERADMIN' } })
     // 박관리는 임직원과 이어져 있고 직책이 있다(13-134 · 리뷰 R-54)
@@ -131,19 +131,21 @@ describe('원장 사용자 — 최고 관리자만(13-110)', () => {
     await users()
     const total = await prisma.user.count()
     expect((await getInstantExport(su)).targets.find((t) => t.key === 'users')).toMatchObject({ available: true, note: `${total}명` })
-    const { head, rows: all } = await file(su, 'users', '원장 사용자.csv')
+    const { head, rows: all } = await file(su, 'users', 'K-ITAM 사용자.csv')
     expect(head).toEqual(['로그인 계정', '이름', '직책', '사용자 종류', '권한 그룹', '상태', '마지막 로그인', '만든 날'])
     expect(all).toHaveLength(total)
-    // 최고 관리자가 먼저 — 다른 시험 · 시드가 남긴 계정은 빼고 이 시험의 셋을 본다
+    // 최고 관리자가 먼저 — 다른 테스트 · 시드가 남긴 계정은 빼고 이 테스트의 셋을 본다
     const supersFirst = all.findIndex((r) => r['사용자 종류'] !== '최고 관리자')
     expect(all.slice(supersFirst).every((r) => r['사용자 종류'] === '일반 사용자')).toBe(true)
-    const rows = all.filter((r) => r['로그인 계정'].endsWith('@example.com'))
+    // 이 테스트가 만든 계정만(id 가 tag 로 시작) — e2e 가 같은 로컬 DB 에 남긴 @example.com 계정은 빼고 본다(리뷰 R-307)
+    const mine = new Set((await prisma.user.findMany({ where: { id: { startsWith: tag } }, select: { email: true } })).map((u) => u.email))
+    const rows = all.filter((r) => mine.has(r['로그인 계정']))
     expect(rows.map((r) => [r['로그인 계정'], r['직책'], r['사용자 종류'], r['권한 그룹'], r['상태'], r['마지막 로그인']])).toEqual([
       ['root@example.com', '', '최고 관리자', '', '사용 중', ''],
       ['park@example.com', '선임', '일반 사용자', '자산 담당', '사용 중', '2026-11-20 10:00'],
       ['san@example.com', '', '일반 사용자', '', '퇴사 · 로그인 막음', ''],
     ])
-    const masked = rowsOf(unzip((await createInstantExport(su, { targets: ['users'], mask: true })).bytes).get('원장 사용자.csv')!)
+    const masked = rowsOf(unzip((await createInstantExport(su, { targets: ['users'], mask: true })).bytes).get('K-ITAM 사용자.csv')!)
     // 가림을 켜도 직책은 남는다 — 조직과 같은 쪽(13-134)
     expect(masked.rows.find((r) => r['로그인 계정'] === 'par***@example.com')).toMatchObject({ '이름': '박*리', '직책': '선임' })
     expect(masked.rows.some((r) => r['로그인 계정'] === 'park@example.com' || r['이름'] === '박관리')).toBe(false)
@@ -153,19 +155,19 @@ describe('원장 사용자 — 최고 관리자만(13-110)', () => {
     await users()
     const org = await prisma.org.create({ data: { name: '개발팀' } })
     const p = await createPerson(su, { email: 'gone@example.com', name: '최퇴사', orgId: org.id, jobRoleId: null, title: '팀장' })
-    // 파기는 같은 이메일의 로그인 계정도 가린다 — 원장 사용자 줄은 그 계정이 이어진 임직원(user.personId)의 직책을 읽는다
+    // 파기는 같은 이메일의 로그인 계정도 가린다 — K-ITAM 사용자 줄은 그 계정이 이어진 임직원(user.personId)의 직책을 읽는다
     await prisma.user.create({ data: { id: `${tag}-gone`, name: '최퇴사', email: 'gone@example.com', role: 'USER', personId: p.id } })
     const version = async () => (await prisma.person.findUniqueOrThrow({ where: { id: p.id } })).version
     // 지난 파기 예정일은 퇴사 처리가 받지 않는다(13-172 ②) — 퇴사한 뒤 보유기간이 지난 것으로 날을 당긴다
     await changePersonStatus(su, { id: p.id, version: await version(), status: 'LEFT' })
     await prisma.person.update({ where: { id: p.id }, data: { retainUntil: new Date('2020-01-01T00:00:00Z') } })
-    expect((await file(su, 'users', '원장 사용자.csv')).rows.find((r) => r['로그인 계정'] === 'gone@example.com')?.['직책']).toBe('팀장')
+    expect((await file(su, 'users', 'K-ITAM 사용자.csv')).rows.find((r) => r['로그인 계정'] === 'gone@example.com')?.['직책']).toBe('팀장')
 
     await disposePerson(su, { id: p.id, version: await version() })
     const row = await prisma.person.findUniqueOrThrow({ where: { id: p.id } })
     expect([row.name, row.title, row.orgId]).toEqual(['파기됨', null, org.id])
     expect((await listPeople(su, { status: 'LEFT' })).find((x) => x.id === p.id)).toMatchObject({ title: null, orgId: org.id })
-    const { rows } = await file(su, 'users', '원장 사용자.csv')
+    const { rows } = await file(su, 'users', 'K-ITAM 사용자.csv')
     expect(rows.find((r) => r['로그인 계정'] === `disposed-${tag}-gone@disposed.invalid`)).toMatchObject({ '이름': '파기됨', '직책': '' })
     expect(rows.some((r) => r['직책'] === '팀장')).toBe(false)
     // 파기 이력에도 직책이 없다(이름 · 이메일과 같다)
@@ -223,7 +225,7 @@ describe('비용 — 계약마다 한 줄 · 기간 합(13-108)', () => {
     await createContract(admin, { ...base, name: '나 중간 시작', amount: '600000', startDate: '2026-03-01', endDate: '2027-02-28', softwareIds: [sw.id] } as Parameters<typeof createContract>[1])
     await createContract(admin, { ...base, cycle: 'ONETIME', name: '다 설치비', amount: '300000', startDate: '2026-03-10', endDate: '2026-03-10', softwareIds: [sw.id] } as Parameters<typeof createContract>[1])
     await createContract(admin, {
-      ...base, cycle: 'MONTHLY', name: '라 외화', amount: '100.50', currency: 'USD', fxAuto: false, fxRate: '1400', fxSource: '시험',
+      ...base, cycle: 'MONTHLY', name: '라 외화', amount: '100.50', currency: 'USD', fxAuto: false, fxRate: '1400', fxSource: '테스트',
       startDate: '2026-02-01', endDate: '2026-12-31', softwareIds: [sw.id],
     } as Parameters<typeof createContract>[1])
     const { head, rows } = await file(admin, 'costs', '비용.csv', { period: { from: '2026-02-01', to: '2026-04-30' } })

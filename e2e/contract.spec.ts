@@ -62,7 +62,7 @@ test('월 환산 합계가 계약 금액과 같다', async ({ page }) => {
 })
 
 /**
- * 계약 개월 수(03-decisions 13-1, 리뷰 R-34) — 날짜를 넣으면 자동값이 채워지고, 고치면 "날짜로 센 값 ~ 다름" 을 보이며,
+ * 계약 개월 수(03-decisions 13-1, 리뷰 R-34) — 날짜를 넣으면 자동값이 채워지고, 고치면 "날짜로 계산한 값 ~ 다름" 을 보이며,
  * 날짜를 다시 바꾸면 자동값으로 돌아간다. 같은 날까지 적은 1년 계약이 12개월로 나뉘는지 화면 길로 본다.
  */
 test('계약 개월 수 — 같은 날까지 적은 1년 계약은 12, 고치면 다름을 알리고 날짜를 바꾸면 다시 채운다', async ({ page }) => {
@@ -80,13 +80,13 @@ test('계약 개월 수 — 같은 날까지 적은 1년 계약은 12, 고치면
   await page.fill('#amount', '10868000')
   await page.fill('#startDate', '2026/12/01')
   await page.fill('#endDate', '2027/12/01')
-  // 날짜로 센 값 — 13 이 아니다
+  // 날짜로 계산한 값 — 13 이 아니다
   await expect(page.locator('#months')).toHaveValue('12')
   await expect(page.locator('#months-help')).not.toContainText('다름')
 
   // 고치면 다름을 알린다 — 막지는 않는다
   await page.fill('#months', '13')
-  await expect(page.locator('#months-help')).toContainText('날짜로 센 값 12 와 다름')
+  await expect(page.locator('#months-help')).toContainText('날짜로 계산한 값 12 와 다름')
   // 날짜를 바꾸면 자동값으로 다시 채운다
   await page.fill('#endDate', '2027/12/15')
   await expect(page.locator('#months')).toHaveValue('12')

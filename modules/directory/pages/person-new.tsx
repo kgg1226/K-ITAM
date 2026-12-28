@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { NewPanel } from '@/core/ui/new-panel'
+import { DateInput } from '@/core/ui/date-input'
 import { ko } from '../locales/ko'
 
 type Opt = { id: string; name: string; depth?: number }
@@ -22,6 +23,10 @@ export function PersonNew({ orgs, roles, closeHref }: { orgs: Opt[]; roles: Opt[
   const [orgId, setOrgId] = useState('')
   const [roleId, setRoleId] = useState('')
   const [title, setTitle] = useState('')
+  // 고용 형태(03-flows 39 · 리뷰 R-254) — 외부 인력이면 소속 업체 · 종료 예정일 칸이 열린다
+  const [employment, setEmployment] = useState<'EMPLOYEE' | 'EXTERNAL'>('EMPLOYEE')
+  const [vendor, setVendor] = useState('')
+  const [endsOn, setEndsOn] = useState('')
 
   async function add(e: React.FormEvent) {
     e.preventDefault()
@@ -29,7 +34,10 @@ export function PersonNew({ orgs, roles, closeHref }: { orgs: Opt[]; roles: Opt[
     const res = await fetch('/api/directory/people', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, name, orgId: orgId || null, jobRoleId: roleId || null, title: title.trim() || null }),
+      body: JSON.stringify({
+        email, name, orgId: orgId || null, jobRoleId: roleId || null, title: title.trim() || null, employment,
+        ...(employment === 'EXTERNAL' ? { vendor: vendor.trim() || null, endsOn: endsOn || null } : {}),
+      }),
     })
     setBusy(false)
     if (!res.ok) {
@@ -76,6 +84,25 @@ export function PersonNew({ orgs, roles, closeHref }: { orgs: Opt[]; roles: Opt[
             {roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
           </select>
         </div>
+        <div>
+          <label htmlFor="employment">{ko.employmentLabel}</label>
+          <select id="employment" value={employment} onChange={(e) => setEmployment(e.target.value as 'EMPLOYEE' | 'EXTERNAL')}>
+            <option value="EMPLOYEE">{ko.employment.EMPLOYEE}</option>
+            <option value="EXTERNAL">{ko.employment.EXTERNAL}</option>
+          </select>
+        </div>
+        {employment === 'EXTERNAL' && (
+          <>
+            <div>
+              <label htmlFor="vendor">{ko.vendorLabel}</label>
+              <input id="vendor" value={vendor} maxLength={60} autoComplete="organization" onChange={(e) => setVendor(e.target.value)} />
+            </div>
+            <div>
+              <label htmlFor="ends-on">{ko.endsLabel}</label>
+              <DateInput id="ends-on" value={endsOn} onChange={setEndsOn} />
+            </div>
+          </>
+        )}
         <button type="submit" className="btn btn--primary" disabled={busy}>{ko.add}</button>
         {/* 칸 옆에 두면 한 줄 폼(flex)에서 칸들 사이로 끼어든다 — 폼 폭 전체의 아랫줄 */}
         <p id="title-help" className="form-help">{ko.titleHelp}</p>

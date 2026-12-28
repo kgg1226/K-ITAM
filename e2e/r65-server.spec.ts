@@ -10,9 +10,9 @@ import { watchErrors } from './helpers'
  * - 다: 겹치는 시리얼로 저장하면 안내 줄 아래 "기존 자산으로 이동"(그 자산 상세 링크) · "그대로 편집"(시리얼 칸에 초점) 둘.
  * - 카: 시리얼 칸은 120자까지만 받고, api 의 거름 문구에 영문 키(`serial`)가 없다.
  *
- * 권한 없는 계정은 이 시험이 만든다 — 관리자가 임직원 한 명에게 권한 부여로 계정을 만들고(임시 비밀번호는 api 응답에서 받아
- * 메모리에만 둔다 · 찍지 않는다), 새 비밀번호도 시험 안에서 만들어 쓰고 버린다. 출처 IP 는 문서용 예약 대역(RFC 5737)
- * 203.0.113.150 ~ 199 — 다른 시험의 대역과 겹치지 않는다. 메일은 example.com 이다(03-decisions 13-150).
+ * 권한 없는 계정은 이 테스트가 만든다 — 관리자가 임직원 한 명에게 권한 부여로 계정을 만들고(임시 비밀번호는 api 응답에서 받아
+ * 메모리에만 둔다 · 찍지 않는다), 새 비밀번호도 테스트 안에서 만들어 쓰고 버린다. 출처 IP 는 문서용 예약 대역(RFC 5737)
+ * 203.0.113.150 ~ 199 — 다른 테스트의 대역과 겹치지 않는다. 메일은 example.com 이다(03-decisions 13-150).
  */
 const BASE = 'http://localhost:3000'
 
@@ -32,7 +32,7 @@ async function plainUser(browser: Browser, page: Page, tag: string) {
   expect(granted.tempPassword).toBeTruthy()
 
   const ip = `203.0.113.${150 + (Number.parseInt(tag, 16) % 50)}`
-  // 비밀번호 변경도 IP 마다 센다(10초 3회) — 헤더 없는 문맥은 다른 시험과 한 버킷을 나눠 429 를 받는다(R-81)
+  // 비밀번호 변경도 IP 마다 센다(10초 3회) — 헤더 없는 문맥은 다른 테스트와 한 버킷을 나눠 429 를 받는다(R-81)
   const ctx = await browser.newContext({ baseURL: BASE, storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { 'x-real-ip': ip, origin: BASE } })
   const user = await ctx.newPage()
   const signIn = await ctx.request.post('/api/auth/sign-in/email', {

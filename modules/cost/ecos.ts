@@ -14,7 +14,7 @@ export const ECOS_MONTHS = 24
 /** 응답 코드 — 데이터 없음은 오류가 아니다. 그 밖의 코드(예: `INFO-100` 인증키 오류)는 던진다 */
 const NO_DATA = 'INFO-200'
 
-/** 주소를 받아 JSON 을 돌려준다 — 시험이 응답을 흉내 낼 때 바꾼다 */
+/** 주소를 받아 JSON 을 돌려준다 — 테스트가 응답을 흉내 낼 때 바꾼다 */
 export type EcosFetch = (url: string) => Promise<unknown>
 
 const realFetch: EcosFetch = async (url) => {

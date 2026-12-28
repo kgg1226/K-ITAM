@@ -11,7 +11,19 @@ export type EolFact = {
   maxOsEolDate: string | null
   /** `hw_support` 에 그 모델이 있는지. 없으면 판정을 보류한다. */
   modelKnown: boolean
+  /**
+   * PC 관리 프로그램의 기기 값(13-366 ② · 리뷰 R-302). `capable` · `notCapable` 만 판정에 쓰고 모델 값보다 앞선다.
+   * 그 밖(`unknown` · `upgraded` · 없음 · macOS)은 모델 값으로 판정한다. 없으면 예전 판정 그대로
+   */
+  device?: string | null
 }
+
+/** 판정의 출처 — `DEVICE` 기기 값 · `MODEL` 모델 값(`hw_support`). 보류 · 조치 없음은 null */
+export type VerdictSource = 'DEVICE' | 'MODEL' | null
+
+/** 기기 값으로 판정하는가 */
+export const deviceDecides = (device: string | null | undefined): device is 'capable' | 'notCapable' =>
+  device === 'capable' || device === 'notCapable'
 
 /**
  * ```
@@ -33,6 +45,9 @@ export type EolFact = {
 export function decide(fact: EolFact, today: string): Verdict {
   if (!fact.eolDate) return 'NONE'          // 미수집 — 알 수 없는 것을 종료로 보지 않는다
   if (fact.eolDate > today) return 'NONE'   // 아직 지원 중
+  // 기기 값이 앞선다 — 같은 모델 안의 메모리 · 보안 칩 차이는 기기 값만 반영한다(13-366 ②)
+  if (fact.device === 'capable') return 'UPGRADE'
+  if (fact.device === 'notCapable') return 'REPLACE'
   if (!fact.modelKnown) return 'HOLD'
   // 상위 OS 의 종료일을 모르면(그 릴리스가 미수집) 올릴 수 있다고 본다 —
   // 수집이 안 됐다는 이유로 교체 예산을 잡지 않는다.
@@ -73,4 +88,37 @@ export function pickEol(
   }
   const earliest = rows.reduce((a, b) => (a.eolDate <= b.eolDate ? a : b))
   return { ...earliest, guessed: rows.length > 1 }
+}
+
+/** 업그레이드 불가 이유(06-glossary 화면 표기 단어집, 13-366 ③). 이 순서로 적는다 */
+export const UPGRADE_REASONS = ['RAM', 'STORAGE', 'PROCESSOR', 'TPM', 'SECURE_BOOT', 'OS'] as const
+export type UpgradeReason = (typeof UPGRADE_REASONS)[number]
+
+/** 불가 항목(Intune 칸 이름) → 이유. 프로세서 네 항목은 하나로 합친다 */
+const CHECK_REASON: Readonly<Record<string, UpgradeReason>> = {
+  ramCheckFailed: 'RAM',
+  storageCheckFailed: 'STORAGE',
+  processorCoreCountCheckFailed: 'PROCESSOR',
+  processorSpeedCheckFailed: 'PROCESSOR',
+  processorFamilyCheckFailed: 'PROCESSOR',
+  processor64BitCheckFailed: 'PROCESSOR',
+  tpmCheckFailed: 'TPM',
+  secureBootCheckFailed: 'SECURE_BOOT',
+  osCheckFailed: 'OS',
+}
+
+/** 불가 항목 → 이유 목록(겹치지 않게, 정한 순서). 모르는 칸은 버린다 */
+export function upgradeReasons(failed: readonly string[]): UpgradeReason[] {
+  const got = new Set(failed.map((k) => CHECK_REASON[k]).filter((r): r is UpgradeReason => r !== undefined))
+  return UPGRADE_REASONS.filter((r) => got.has(r))
+}
+
+/**
+ * 판정 칸 둘째 줄 — " · " 로 잇고 둘을 넘으면 앞 둘 뒤 "외 n"(13-366 ③). 전체는 `full`(title).
+ * 말은 부르는 쪽이 준다(화면 라벨은 모듈 locale)
+ */
+export function reasonLine(labels: readonly string[], more: (n: number) => string): { line: string; full: string } | null {
+  if (labels.length === 0) return null
+  const full = labels.join(' · ')
+  return { line: labels.length > 2 ? `${labels.slice(0, 2).join(' · ')} ${more(labels.length - 2)}` : full, full }
 }

@@ -4,7 +4,7 @@ import { canReadInbox, isSuperadmin } from '@/core/domain/auth/policy'
 import { groupNamesOf } from '@/core/app/access/perms'
 import { bellOf } from '@/core/app/notify/inbox'
 import { myAccount } from '@/core/app/account/names'
-import { ROLE_LABEL } from '@/core/locales/ko'
+import { frameText, ROLE_LABEL } from '@/core/locales/ko'
 import { SidebarNav } from '@/core/ui/sidebar-nav'
 import { TopBar } from '@/core/ui/top-bar'
 import { Panels } from '@/core/ui/panels'
@@ -41,8 +41,8 @@ export default async function LocaleLayout(props: LayoutProps<'/[locale]'>) {
           <strong>{SERVICE_NAME}</strong>
         </div>
         {sections.length === 0 ? (
-          <nav aria-label="주 메뉴">
-            <p className="empty">아직 등록된 모듈이 없습니다.</p>
+          <nav aria-label={frameText.mainNav}>
+            <p className="empty">{frameText.noModules}</p>
           </nav>
         ) : (
           <SidebarNav sections={sections} matches={matches} locale={locale} />

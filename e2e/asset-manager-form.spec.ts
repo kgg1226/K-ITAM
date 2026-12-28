@@ -1,14 +1,14 @@
 import { expect, test, type Page } from '@playwright/test'
-import { ensureAdminPerson, overflowsX, watchErrors, uniqueTag } from './helpers'
+import { ensureAdminPerson, overflowsX, pickPerson, watchErrors, uniqueTag } from './helpers'
 
 /**
  * 자산의 관리 책임자를 보이는 곳과 등록 칸에서의 지정(03-decisions 13-98, 리뷰 R-53 — 03-flows 21 "자산 등록 · 수정 칸에서 지정할 때").
  *
- * - 시험 계정은 최고 관리자라 등록 칸에 "관리 책임자" 고르기가 있다. 자기 임직원(계정과 이어진)을 고르면 **이관 대기**로 들어가고,
+ * - 테스트 계정은 최고 관리자라 등록 칸에 "관리 책임자" 고르기가 있다. 자기 임직원(계정과 이어진)을 고르면 **이관 대기**로 들어가고,
  *   자산 상세의 "관리 책임 이관 요청" 상자에서 받는 사람(같은 계정)이 확인해야 맡는다 — 등록 칸에서 골라도 확인을 건너뛰지 않는다.
  * - 자산 목록의 "관리 책임자" 열 — 맡은 사람 이름(임직원 상세 링크), 없으면 "없음", 대기면 그 아래 "이관 대기 — {이름}".
  * - 상세 머리 줄 "사용자 {이름} · 관리 책임자 {이름}".
- * - 최고 관리자가 아닌 사람이 값을 실어 보내는 경우는 다른 계정이 필요해 DB 시험이 본다(`manager.db.test.ts`).
+ * - 최고 관리자가 아닌 사람이 값을 실어 보내는 경우는 다른 계정이 필요해 DB 테스트가 본다(`manager.db.test.ts`).
  */
 const blank = { serial: null, model: null, osProduct: null, osRelease: null, osEdition: null, warrantyUntil: null, eolUntil: null }
 
@@ -23,13 +23,12 @@ test('등록 칸에서 관리 책임자를 고르면 이관 대기 — 상세에
   const name = `E2E 관리 책임 등록 ${tag}`
 
   await page.goto('/ko/assets/new')
-  const pick = page.getByLabel('관리 책임자', { exact: true })
-  // 처음 값은 "나중에 지정", 도움말은 칸에 이어진 설명이다
-  await expect(pick.locator('option:checked')).toHaveText('나중에 지정')
-  await expect(pick).toHaveAccessibleDescription('고른 사람이 자산 상세에서 이관을 확인해야 맡습니다.')
+  // 검색형 한 사람 칸(13-362) — 처음 값은 "나중에 지정", 도움말은 칸에 이어진 설명이다
+  const pick = page.locator('#manager')
+  await expect(pick).toHaveText('나중에 지정')
+  await expect(pick).toHaveAccessibleDescription('선택한 사람이 자산 상세에서 이관을 확인해야 맡습니다.')
   await page.getByLabel('이름', { exact: true }).fill(name)
-  const myValue = await pick.locator('option', { hasText: me }).first().getAttribute('value')
-  await pick.selectOption(myValue!)
+  await pickPerson(page, pick, me)
   await page.getByRole('button', { name: '저장' }).click()
   await expect(page).toHaveURL(/\/ko\/assets\/[0-9a-f-]{36}$/)
   const detailUrl = page.url()
@@ -75,12 +74,11 @@ test('수정 칸 — 지금 값 한 줄, 사람을 고르면 사유 칸이 나�
   const { id } = (await made.json()) as { id: string }
 
   await page.goto(`/ko/assets/${id}/edit`)
-  const pick = page.getByLabel('관리 책임자', { exact: true })
-  await expect(pick.locator('option:checked')).toHaveText('바꾸지 않음')
+  const pick = page.locator('#manager')
+  await expect(pick).toHaveText('변경하지 않음')
   await expect(page.locator('#manager-now')).toHaveText('지금 없음')
   await expect(page.getByLabel('사유 (필수)')).toHaveCount(0)
-  const myValue = await pick.locator('option', { hasText: me }).first().getAttribute('value')
-  await pick.selectOption(myValue!)
+  await pickPerson(page, pick, me)
   const reason = page.getByLabel('사유 (필수)')
   await expect(reason).toBeVisible()
   // 비워 두면 브라우저가 막는다(필수)
@@ -94,7 +92,10 @@ test('수정 칸 — 지금 값 한 줄, 사람을 고르면 사유 칸이 나�
   // 다시 수정 칸 — 대기 중인 사람은 고르기에서 빠지고, 지금 값 줄이 대기를 말한다
   await page.goto(`/ko/assets/${id}/edit`)
   await expect(page.locator('#manager-now')).toHaveText(`지금 없음 · 이관 대기 — ${me}`)
-  await expect(pick.locator('option', { hasText: me })).toHaveCount(0)
+  await pick.click()
+  await page.locator('.asset-form__manager input.pick__search').fill(me)
+  await expect(page.locator('.asset-form__manager').getByRole('option').filter({ hasText: me })).toHaveCount(0)
+  await page.keyboard.press('Escape')
 
   // 390px — 상세 머리 줄 · 목록이 가로로 밀리지 않는다
   await page.setViewportSize({ width: 390, height: 844 })

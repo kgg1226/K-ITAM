@@ -7,6 +7,7 @@ import { fields } from './visibility'
 // 여기에는 계정 관리와 공용계정 화면만 둔다. navs 는 화면을 만들 때 켠다.
 export const slot: Slot = {
   id: 'account',
+  feature: 'account',
   layer: 1,
   // 이 모듈이 가진 정보의 공개 범위(07-permissions, 단계 U-4)
   visibility: Object.values(fields),
@@ -42,6 +43,14 @@ export const slot: Slot = {
     },
   ],
   // 직무 화면의 기본 라이선스 · 임직원 상세의 계정 · 라이선스(04-architecture, 단계 U-8)
+  // 대시보드 오늘 할 일(13-376 ④ · 리뷰 R-308) — 다른 화면에만 있던 확인 표시를 모은다. 원래 화면의 표시는 그대로 둔다
+  today: [
+    { zone: 'action', order: 58, can: canManageAccount, load: () => import('./pages/today-reclaim') },
+    { zone: 'check', order: 60, can: canReadSoftware, feature: 'unlisted-apps', load: () => import('./pages/today-unlisted') },
+    { zone: 'check', order: 61, can: canManageAccount, feature: 'seat-sync', load: () => import('./pages/today-seat') },
+    // 외부 연동 오류 줄의 "업무 도구"(13-376 ⑤) — 최고 관리자만(service 가 본다)
+    { zone: 'error', order: 61, feature: 'seat-sync', load: () => import('./pages/today-seat-error') },
+  ],
   panels: [
     // 직무 화면 안이라 화면과 같이 `job_grade` 조회가 있어야 그린다(03-decisions 13-171 ①)
     { place: 'job.detail', order: 10, can: canReadJobGrade, load: () => import('./pages/job-defaults') },
@@ -62,11 +71,18 @@ export const slot: Slot = {
   // 직무를 만든 같은 트랜잭션에서 기본 라이선스를 쓴다(04-architecture `onCreate`, 03-decisions 13-93). service 를 정적으로 들이지 않는다
   onCreate: { job_role: async () => (await import('./hooks')).onJobRoleCreate },
   // 정기 점검 "계정 검토" 완료 때 함께 남길 건수(04-architecture `checkCounts`, 03-decisions 13-259 · 리뷰 R-197)
-  checkCounts: { ACCOUNT_REVIEW: async () => (await import('./hooks')).accountReviewCounts },
+  // 도입 소프트웨어 재검토(03-flows 35 · 리뷰 R-239) — 소프트웨어 · 검토 없음 · 조건부 수
+  checkCounts: {
+    ACCOUNT_REVIEW: async () => (await import('./hooks')).accountReviewCounts,
+    SOFTWARE_REVIEW: async () => (await import('./hooks')).softwareReviewCounts,
+  },
+  // 정기 점검 "도입 소프트웨어 재검토" 줄 덧붙임 — 판정 안 한 원장에 없는 앱 수(04-architecture `checkNotes`, 03-flows 47 · 리뷰 R-301).
+  // 기능 "원장에 없는 업무 도구 찾기" 가 꺼져 있으면 service 가 null
+  checkNotes: { SOFTWARE_REVIEW: async () => (await import('./service')).countUnlistedAppsNote },
   settings: [
     {
       label: '직무 기본 라이선스 자동 요청', path: '관리자 설정 › 라이선스',
-      description: '입사하거나 직무가 바뀐 사람에게 기본 라이선스 할당 요청을 자동으로 만들기 — 켜기 · 끄기',
+      description: '입사하거나 직무가 변경된 사람에게 기본 라이선스 할당 요청을 자동으로 만들기 — 켜기 · 끄기',
       href: '/settings/admin/license', keywords: ['직무 기본', '기본 라이선스', '자동 요청', '입사'], can: canManageAccount,
     },
   ],
@@ -89,6 +105,38 @@ export const slot: Slot = {
       name: 'plan-seat-month',
       cron: '10 0 * * *',
       run: async () => (await import('./service')).runPlanSeatMonth(),
+    },
+    {
+      // 매일 05:50 — 업무 도구(Google Workspace · Microsoft 365) 라이선스 배정을 읽어 시트 할당에 반영(03-flows 41 · 13-349 · 리뷰 R-293).
+      // 연결 정보가 없는 공급자는 아무것도 하지 않는다
+      name: 'seat-sync',
+      feature: 'seat-sync',
+      cron: '50 5 * * *',
+      run: async () => { await (await import('./service')).runSeatSync() },
+    },
+    {
+      // 매일 02:00 — 수집 실행 기록 1년(05-operations "보관 기간 정리 작업"). 기능이 꺼져 있어도 돈다(13-345)
+      name: 'seat-sync-run-cleanup',
+      feature: 'seat-sync',
+      purge: true,
+      cron: '0 2 * * *',
+      run: async () => { await (await import('./service')).runSeatSyncCleanup() },
+    },
+    {
+      // 매일 05:55 — 회사 Microsoft 365 계정으로 승인된 외부 앱 중 원장에 없는 것(03-flows 47 · 13-359 · 리뷰 R-301). 시트 자동 반영(05:50) 뒤.
+      // Microsoft 연결 정보가 없으면 아무것도 하지 않는다. 끝까지 받지 못한 날은 판정을 건너뛴다
+      name: 'unlisted-apps',
+      feature: 'unlisted-apps',
+      cron: '55 5 * * *',
+      run: async () => { await (await import('./service')).runUnlistedApps() },
+    },
+    {
+      // 매일 02:00 — 실행 기록 1년(05-operations "보관 기간 정리 작업"). 기능이 꺼져 있어도 돈다(13-345)
+      name: 'unlisted-apps-run-cleanup',
+      feature: 'unlisted-apps',
+      purge: true,
+      cron: '0 2 * * *',
+      run: async () => { await (await import('./service')).runUnlistedAppsCleanup() },
     },
   ],
 }

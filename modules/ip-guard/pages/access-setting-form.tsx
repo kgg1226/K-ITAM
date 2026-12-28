@@ -73,7 +73,7 @@ export function AccessNoticeForm({ mode, today, date, method }: {
       </div>
       <div className="access-setting__field">
         <label htmlFor={`${id}-method`}>{t.noticeMethod}</label>
-        <select id={`${id}-method`} value={how} onChange={(e) => setHow(e.target.value)}
+        <select id={`${id}-method`} className="input" value={how} onChange={(e) => setHow(e.target.value)}
           aria-invalid={missing.includes('method') || undefined} aria-describedby={missing.includes('method') ? `${id}-method-err` : undefined}>
           <option value="">—</option>
           {METHODS.map((m) => <option key={m} value={m}>{t.method[m]}</option>)}

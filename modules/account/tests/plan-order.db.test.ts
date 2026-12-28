@@ -18,7 +18,7 @@ const DAY = 24 * 60 * 60 * 1000
 beforeEach(clean)
 afterAll(async () => { await clean(); await prisma.$disconnect() })
 
-/** 만든 시각이 갈리게 — `created_at` 은 밀리초까지다. 같으면 id 가 가르지만, 시험은 "먼저 만든 것" 을 보려 한다 */
+/** 만든 시각이 갈리게 — `created_at` 은 밀리초까지다. 같으면 id 가 가르지만, 테스트는 "먼저 만든 것" 을 보려 한다 */
 const tick = () => new Promise((r) => setTimeout(r, 5))
 
 /** 화면의 플랜 추가와 같다 — 순서 값은 비워(0) 둔다. 그래서 순서는 만든 차례로만 갈린다 */

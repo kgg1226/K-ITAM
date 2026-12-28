@@ -28,7 +28,7 @@ export default async function PurchaseImportPage(props: { params: Promise<{ loca
       <PurchaseImportFlow
         locale={locale}
         columns={[...PURCHASE_TEMPLATE_COLUMNS]}
-        unread={['이름']}
+        unread={[...ko.purchaseImport.unread]}
         blank={blank}
         filename={purchaseTemplateFilename(kstToday())}
       />

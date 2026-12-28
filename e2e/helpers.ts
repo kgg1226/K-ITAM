@@ -1,5 +1,5 @@
 import { randomInt } from 'node:crypto'
-import { expect, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '@prisma/client'
 
@@ -11,7 +11,7 @@ import { PrismaClient } from '@prisma/client'
 export const ADMIN = {
   email: process.env.E2E_EMAIL ?? 'admin@asset-ledger.local',
   password: must('E2E_PASSWORD'),
-  /** 최초 로그인 뒤 강제되는 변경에 쓸 값. 12자 이상이어야 한다. */
+  /** 최초 로그인 뒤 강제되는 변경에 쓸 값. 15자 이상이어야 한다(13-306). */
   newPassword: must('E2E_NEW_PASSWORD'),
 }
 
@@ -29,8 +29,14 @@ function must(name: string): string {
  *
  * @returns 들어갔으면(메뉴나 변경 화면) true, 비밀번호가 틀렸으면 false
  */
+/** 공용 로그인 상태 — playwright.config 의 screens 프로젝트가 읽는다 */
+export const STATE_FILE = 'e2e/.auth/state.json'
+
 async function submitLogin(page: Page, password: string): Promise<boolean> {
   if (!page.url().includes('/login')) await page.goto('/ko/login')
+  // 회사 계정을 켠 서버(03-flows 32, R-236)는 아이디 · 비밀번호 칸이 "관리자 로그인" 아래 접혀 있다 — 펼친다
+  const admin = page.locator('details.login__admin:not([open]) > summary')
+  if (await admin.count()) await admin.click()
   const button = page.locator('button[type=submit]')
   for (let i = 0; i < 4; i++) {
     await page.fill('#email', ADMIN.email)
@@ -51,6 +57,8 @@ async function submitLogin(page: Page, password: string): Promise<boolean> {
     // **`aside nav a` 만으로는 들어왔는지 알 수 없다.** 비밀번호 변경 화면에도 메뉴가 보인다 —
     // 그것을 성공으로 읽어 로그인이 조용히 실패했다(07-pitfalls 47). 변경 화면이면 #cur 가 있다.
     await page.waitForSelector('#cur, aside nav a', { timeout: 20_000 })
+    // 한 사람 한 세션(13-348 ①) — 새로 로그인하면 공용 로그인 상태(state.json)의 세션이 끝난다. 다음 테스트가 쓰게 새 세션으로 바꿔 둔다
+    await page.context().storageState({ path: STATE_FILE })
     return true
   }
   throw new Error('속도 제한이 풀리지 않는다 — 네 번 기다려도 429 다')
@@ -78,11 +86,13 @@ export async function login(page: Page) {
 
 /**
  * 두 번째 실행부터는 비밀번호가 바뀌어 있으므로 **바뀐 값으로 들어가야 한다.**
- * 처음 값으로만 시도하면 재실행이 막힌다. 처음 값이 틀리면 그 시도가 속도 제한 바구니를 쓰므로
- * 바뀐 값의 시도는 남은 초를 기다린 뒤에 간다(submitLogin).
+ * 한 값으로만 시도하면 첫 실행이나 재실행이 막힌다. 먼저 시도한 값이 틀리면 그 시도가 속도 제한 바구니를 쓰므로
+ * 다음 값은 남은 초(10초)를 기다린 뒤에 간다(submitLogin). 그래서 맞을 값을 먼저 쓴다 — 테스트는 준비(auth.setup.ts)가
+ * 비밀번호를 바꾼 뒤에 돌므로 바뀐 값이 먼저이고, 준비만 처음 값이 먼저다(`fresh`)
  */
-export async function loginEither(page: Page) {
-  const ok = (await submitLogin(page, ADMIN.password)) || (await submitLogin(page, ADMIN.newPassword))
+export async function loginEither(page: Page, { fresh = false }: { fresh?: boolean } = {}) {
+  const order = fresh ? [ADMIN.password, ADMIN.newPassword] : [ADMIN.newPassword, ADMIN.password]
+  const ok = (await submitLogin(page, order[0]!)) || (await submitLogin(page, order[1]!))
   if (!ok) throw new Error('처음 값으로도 바뀐 값으로도 들어가지 못했다')
   // 바뀐 값으로 들어와도 플래그가 남아 있을 수 있다 — 마무리 버튼이 보이면 눌러 준다
   await finishForcedChange(page, ADMIN.password)
@@ -122,28 +132,29 @@ export async function ensurePeople(page: Page, want = 3) {
   // 임직원 추가 칸은 머리 주 단추가 `?new=1` 로 연다(03-decisions 13-119, 리뷰 R-47 — 예전에는 늘 열린 폼)
   await page.goto('/ko/people?new=1')
   for (let i = 1; i <= want; i++) {
-    // 실존하지 않는 내부 도메인. 실제 개인정보를 쓰지 않는다.
-    const email = `e2e-person-${i}@k-itam.local`
-    const row = page.locator('.people__table tbody tr').filter({ hasText: email })
-    if ((await row.count()) > 0) continue
+    // 예시 도메인 example.com 만 쓴다(03-decisions 13-150, R-217). 실제 개인정보를 쓰지 않는다.
+    const email = `e2e-person-${i}@example.com`
+    // 임직원 목록은 쪽으로 나뉘어(13-329 ② · R-280) 첫 쪽에 없을 수 있다 — 있는지는 api 로 본다
+    const has = async () => ((await (await page.request.get('/api/directory/people')).json()) as { email?: string }[]).some((p) => p.email === email)
+    if (await has()) continue
     await page.fill('#name', `점검 대상 ${i}`)
     await page.fill('#email', email)
     await page.click('.people__form button[type=submit]')
-    await expect(row).toHaveCount(1)
+    await expect.poll(has).toBe(true)
   }
 }
 
 /**
- * 시험 계정을 임직원과 잇는다 — 공용 계정은 만든 사람이 임시 책임자라 **임직원과 이어진 계정만 만든다**
+ * 테스트 계정을 임직원과 잇는다 — 공용 계정은 만든 사람이 임시 책임자라 **임직원과 이어진 계정만 만든다**
  * (03-flows 21 "공용 계정을 만들 때", 01-structure R-30). 시드는 임직원 없는 계정만 만들므로, 같은 이메일의 임직원
- * "시험 관리자" 를 두고 권한 부여로 잇는다(이미 있으면 잇기만 — 임시 비밀번호는 나오지 않는다). 그 임직원 이름을 돌려준다.
+ * "테스트 관리자" 를 두고 권한 부여로 잇는다(이미 있으면 잇기만 — 임시 비밀번호는 나오지 않는다). 그 임직원 이름을 돌려준다.
  */
 export async function ensureAdminPerson(page: Page): Promise<string> {
   const people = (await (await page.request.get('/api/directory/people')).json()) as { id: string; name: string; email?: string }[]
   let me = people.find((p) => p.email?.toLowerCase() === ADMIN.email.toLowerCase())
   if (!me) {
     const made = await page.request.post('/api/directory/people', {
-      data: { name: '시험 관리자', email: ADMIN.email, orgId: null, jobRoleId: null },
+      data: { name: '테스트 관리자', email: ADMIN.email, orgId: null, jobRoleId: null },
     })
     expect(made.ok()).toBe(true)
     me = (await made.json()) as { id: string; name: string }
@@ -154,9 +165,47 @@ export async function ensureAdminPerson(page: Page): Promise<string> {
 }
 
 /**
+ * 대시보드 "오늘 할 일" 의 접힌 구역을 모두 펼친다 — 0건 항목은 접혀 있다(03-decisions 13-378). 접힌 구역이 없으면 아무것도 하지 않는다.
+ * 화면이 막 열려 버튼이 아직 듣지 않을 수 있어 펼쳐질 때까지 누른다
+ */
+export async function openToday(page: Page): Promise<void> {
+  await expect(page.locator('.today')).toBeVisible()
+  for (const more of await page.locator('.today button.today__more').all()) {
+    await expect(async () => {
+      if ((await more.getAttribute('aria-expanded')) === 'false') await more.click()
+      await expect(more).toHaveAttribute('aria-expanded', 'true', { timeout: 500 })
+    }).toPass()
+  }
+}
+
+/**
+ * 대시보드 "곧 만료" 의 자리를 비운다 — 가까운 순 다섯 줄이라, 앞선 테스트가 남긴 줄이 많으면 이 테스트의 줄이 밀려난다(리뷰 R-311).
+ * **이 테스트의 자료를 만들기 전에** 부른다. 계약은 테스트가 만든 이름(E2E · 예시)만 지우고(결제 · 첨부가 있어 지울 수 없으면 그대로),
+ * 무상 수리 만료 · 반납 · 반입 예정일 · 외부 인력 종료 예정일은 400일 뒤로 미룬다.
+ */
+export async function clearDueSoon(page: Page, days = 30): Promise<void> {
+  const rows = (await (await page.request.get('/api/cost/contracts')).json()) as { id: string; name: string; renewDays: number | null }[]
+  for (const c of rows) {
+    if (c.renewDays === null || c.renewDays > days || !/^\d?(E2E|예시)/.test(c.name)) continue
+    expect([204, 409], c.name).toContain((await page.request.delete(`/api/cost/contracts/${c.id}`)).status())
+  }
+  const lte = new Date(`${kstDay({ days })}T00:00:00Z`)
+  const later = new Date(`${kstDay({ days: 400 })}T00:00:00Z`)
+  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: must('DATABASE_URL') }) })
+  try {
+    await db.asset.updateMany({ where: { warrantyUntil: { lte } }, data: { warrantyUntil: later } })
+    await db.asset.updateMany({ where: { loanDueAt: { lte } }, data: { loanDueAt: later } })
+    await db.asset.updateMany({ where: { carryInDueAt: { lte } }, data: { carryInDueAt: later } })
+    await db.person.updateMany({ where: { endsOn: { lte } }, data: { endsOn: later } })
+  } finally {
+    await db.$disconnect()
+  }
+}
+
+/**
  * **이름으로 찾아 다시 쓰는 소프트웨어**(리뷰 R-104) — 같은 이름이 있으면 그것을, 없으면 새로 만든다. 소프트웨어 이름은 겹칠 수
  * 없고 계정 · 계약 대상이 붙으면 지울 수 없어, 돌릴 때마다 새로 만들면 앞선 실행이 남긴 것이 쌓인다. 쌓이면 이름 차례 500개 목록
- * (`listSoftware` · `JOB_DEFAULT_MAX_ITEMS`)에서 뒤 차례 이름이 밀린다. 그런 목록에서 찾는 시험은 이름을 숫자로 시작해 맨 앞에 둔다.
+ * (`listSoftware` · `JOB_DEFAULT_MAX_ITEMS`)에서 뒤 차례 이름이 밀린다. 그런 목록에서 찾는 테스트는 이름을 숫자로 시작해 맨 앞에 둔다.
  */
 export async function softwareNamed(page: Page, name: string): Promise<{ id: string }> {
   const res = await page.request.get(`/api/account/software?q=${encodeURIComponent(name)}`)
@@ -239,9 +288,7 @@ export async function ensureSeatFixture(page: Page): Promise<string> {
   if (count === '사용 0시트') {
     await page.goto(detail)
     await page.getByRole('link', { name: '계정 할당' }).click()
-    const people = page.locator('.assign fieldset input[type=checkbox]')
-    await expect(people.first()).toBeVisible()
-    await people.first().check()
+    await pickFirstChips(page.locator('.assign fieldset .pick--many'), 1)
     await page.locator('.assign').getByLabel('플랜', { exact: true }).selectOption({ label: SEAT_PLAN })
     await page.click('.assign button:has-text("계정 할당")')
     await expect(page.locator('.assign .field-done')).toBeVisible()
@@ -252,7 +299,7 @@ export async function ensureSeatFixture(page: Page): Promise<string> {
 }
 
 /**
- * 시험이 만든 퇴사자 한 사람의 파기 예정일을 **지난 날로 당긴다** — 보유기간이 지난 퇴사자(파기 대상)를 만드는 길이 이것뿐이다.
+ * 테스트가 만든 퇴사자 한 사람의 파기 예정일을 **지난 날로 당긴다** — 보유기간이 지난 퇴사자(파기 대상)를 만드는 길이 이것뿐이다.
  * 화면 · api 는 내일보다 이른 파기 예정일을 받지 않으므로(03-decisions 13-172 ②, 리뷰 R-79) 보유기간이 지난 사람은 날이 흘러야만
  * 생긴다. e2e 한 회차 안에서는 DB 의 그 칸 하나만 바꾼다 — 서버와 같은 `.env` 의 `DATABASE_URL` 을 쓴다.
  * 퇴사(`LEFT`) 상태인 그 사람 한 줄이 아니면 멈춘다(다른 줄 · 재직자를 건드리지 않는다).
@@ -271,7 +318,7 @@ export async function backdateRetain(personId: string, day = '2020-01-01') {
 }
 
 /**
- * 시험이 만든 자산 하나의 이력 시각을 **지난 날로 당긴다** — 라이프사이클 띠(03-decisions 13-252 · 리뷰 R-190)의 구간은 이력 시각으로 만들어지는데,
+ * 테스트가 만든 자산 하나의 이력 시각을 **지난 날로 당긴다** — 라이프사이클 띠(03-decisions 13-252 · 리뷰 R-190)의 구간은 이력 시각으로 만들어지는데,
  * 앱은 이력을 지금 시각으로만 적는다. 이력은 화면과 같은 api 로 남기고(상태 변경 · 이력이 한 트랜잭션), 그 자산의 이력 시각만 바꾼다.
  * 이력을 시각 순으로(같은 시각이면 묶어) `days`(KST 'YYYY-MM-DD', 정오)를 하나씩 준다. 묶음 수와 날 수가 다르면 이력 목록을 보이고 멈춘다.
  */
@@ -293,7 +340,7 @@ export async function backdateAssetEvents(assetId: string, days: string[]) {
 }
 
 /**
- * 시험이 만든 대여 자산 하나의 반납 예정일을 **원하는 날로 옮긴다** — 보조저장매체 대여(리뷰 R-193)의 "30일 안" · "지남" 모습은 날이 흘러야만
+ * 테스트가 만든 대여 자산 하나의 반납 예정일을 **원하는 날로 옮긴다** — 보조저장매체 대여(리뷰 R-193)의 "30일 안" · "지남" 모습은 날이 흘러야만
  * 생긴다(화면 · api 는 오늘보다 뒤만 받는다, 03-flows 28). 대여는 화면과 같은 api 로 만들고 그 자산의 그 칸 하나만 바꾼다.
  * 사용 중이고 대여 중인 그 자산 한 줄이 아니면 멈춘다.
  */
@@ -311,7 +358,7 @@ export async function moveLoanDue(assetId: string, day: string) {
 }
 
 /**
- * 시험이 만든 반출 자산 하나의 반입 예정일을 **원하는 날로 옮긴다** — 기기 반출입(리뷰 R-194)의 "30일 안" · "반입 지연" 모습은 날이 흘러야만
+ * 테스트가 만든 반출 자산 하나의 반입 예정일을 **원하는 날로 옮긴다** — 기기 반출입(리뷰 R-194)의 "30일 안" · "반입 지연" 모습은 날이 흘러야만
  * 생긴다(화면 · api 는 반출일 뒤만 받는다, 03-flows 29). 반출은 화면과 같은 api 로 만들고 그 자산의 그 칸 하나만 바꾼다(`moveLoanDue` 와 같은 꼴).
  */
 export async function moveCarryDue(assetId: string, day: string) {
@@ -328,7 +375,7 @@ export async function moveCarryDue(assetId: string, day: string) {
 }
 
 /**
- * 오늘(한국 날짜)에서 `months` 개월 · `days` 일 뒤를 ISO(`2026-12-03`)로 — 서버 · 화면 코드와 **따로** 셈한 시험의 기댓값.
+ * 오늘(한국 날짜)에서 `months` 개월 · `days` 일 뒤를 ISO(`2026-12-03`)로 — 서버 · 화면 코드와 **따로** 셈한 테스트의 기댓값.
  * 달을 더한 날이 그 달에 없으면 그 달의 마지막 날이다(1월 31일 + 1개월 = 2월 28일).
  */
 export function kstDay({ months = 0, days = 0 }: { months?: number; days?: number } = {}): string {
@@ -378,17 +425,17 @@ export async function unusedClassCode(page: Page, head: string): Promise<string>
 }
 
 /**
- * **실사 회차를 닫기 전에, 이 시험이 보지 않는 항목을 확인해 둔다**(리뷰 R-107 나, 03-decisions 13-190 ②).
+ * **실사 회차를 닫기 전에, 이 테스트가 보지 않는 항목을 확인해 둔다**(리뷰 R-107 나, 03-decisions 13-190 ②).
  *
  * 회차는 폐기되지 않은 모든 자산으로 열리고, 마감하면 확인하지 못한 항목이 모두 미확인(유예)으로 남아 "지난 회차" 표에 실린다.
  * `operations` · `r80-four` 가 실행마다 회차를 열고 거의 전부를 미확인으로 닫아, 쌓인 e2e DB 에서 줄이 자산 수 × 회차 수로 커졌고
  * `/ko/audit` 이 12초 · 6MB 가 되어 "회차 열기" 칸이 제때 그려지지 못했다. 실사 화면(앱 코드)은 바꾸지 않는다(13-190 ②) —
- * 시험이 남기는 미확인 줄을 줄인다.
+ * 테스트가 남기는 미확인 줄을 줄인다.
  *
  * - 기본 — 열린 회차의 미확인(`PENDING`) 항목을 `keep`(자산번호)에 든 것만 남기고 확인한다. 마감하면 `keep` 만 미확인이 된다.
  * - `past: true` — 닫힌 회차의 유예 중(`MISSING`) 항목(앞선 실행이 남긴 것)을 확인한다. 유예 중 확인은 화면에 있는 길이다(03-flows 9).
  *   조사 대상으로 넘어간(`ESCALATED`) 항목은 확인할 수 없어 그대로 둔다. 이 정리는 `auth.setup.ts` 가 실행마다 한 번 한다 —
- *   예전 시험이 쌓은 수천 줄을 처음 한 번 걷어 내고, 그 뒤로는 남는 줄이 거의 없다.
+ *   예전 테스트가 쌓은 수천 줄을 처음 한 번 걷어 내고, 그 뒤로는 남는 줄이 거의 없다.
  *
  * 무엇을 확인할지는 DB 에서 읽기만 하고(서버와 같은 `.env` 의 `DATABASE_URL`), 확인은 화면과 같은 api(`/api/audit/check`)로 한다 —
  * 상태 변경 · 자산 이력이 앱의 한 트랜잭션으로 남는다. 화면을 열기 **전에** 부른다(쌓인 표를 그리는 데 드는 시간을 기다리지 않게).
@@ -418,4 +465,38 @@ export async function settleAudit(page: Page, keep: string[] = [], { past = fals
     }))
   }
   return ids.length
+}
+
+/**
+ * 검색형 사람 선택 칸(`core/ui/person-pick.tsx`, 13-362 · 리뷰 R-280)에서 한 사람을 고른다.
+ * `field` 는 칸 단추(한 사람 칸) 또는 펼침 단추(여러 사람 칸). 이름을 쳐서 후보가 뜨면 그 이름의 첫 줄을 누른다.
+ */
+/** 폼 안 여러 사람 칸(13-365)에서 한 사람을 찾아 칩으로 고르고, 목록을 닫는다(열린 목록이 아래 버튼을 덮지 않게) */
+export async function pickChip(scope: Locator, name: string, id?: string): Promise<void> {
+  const search = scope.locator('input.pick__search')
+  await search.fill(name)
+  // 후보 목록 안에서만 — 칸 위 한 줄의 직무 선택 칸(13-367 ⑤)도 option 을 가진다
+  await (id ? scope.locator(`[role="option"][data-id="${id}"]`) : scope.getByRole('listbox').getByRole('option').filter({ hasText: name }).first()).click()
+  await search.fill('')
+  await search.press('Escape')
+}
+
+/** 여러 사람 칸에서 검색어 `q` 의 후보(최대 20명) 앞 n명을 칩으로 고르고 닫는다. 고른 수를 돌려준다 */
+export async function pickFirstChips(scope: Locator, n: number, q = '점검 대상'): Promise<number> {
+  const search = scope.locator('input.pick__search')
+  await search.fill(q)
+  const options = scope.getByRole('listbox').getByRole('option')
+  await expect(options.first()).toBeVisible()
+  const k = Math.min(n, await options.count())
+  for (let i = 0; i < k; i++) await options.nth(i).click()
+  await search.press('Escape')
+  return k
+}
+
+export async function pickPerson(scope: Page | Locator, field: Locator, name: string, id?: string): Promise<void> {
+  await field.click()
+  const search = scope.locator('input.pick__search')
+  await search.fill(name)
+  // 같은 이름이 여럿일 수 있으면 id 로 그 줄을 고른다(줄의 `data-id`)
+  await (id ? scope.locator(`[role="option"][data-id="${id}"]`) : scope.getByRole('option').filter({ hasText: name }).first()).click()
 }

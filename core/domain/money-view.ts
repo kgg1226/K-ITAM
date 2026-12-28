@@ -6,7 +6,7 @@
 // `day.ts` 의 D-day 표기처럼 여기 둔다.
 //
 // **금액은 통화 기호를 숫자 앞에 붙인다** — `₩4,812,000` · `$693.00`. 숫자 뒤에 "원" 을 붙이지 않는다.
-// 음수는 부호를 기호 앞에 둔다 — `-₩12,000`(2026-11-24, 형운님 — rulebook 04-ui "숫자").
+// 음수는 부호를 기호 앞에 둔다 — `-₩12,000`(2026-11-24, 운영자 — rulebook 04-ui "숫자").
 
 /** 통화 기호(rulebook 04-ui "숫자"). 표에 없는 통화는 ISO 코드를 앞에 띄어 쓴다(`SGD 1,200.00`). */
 const SYMBOL: Record<string, string> = { KRW: '₩', USD: '$', EUR: '€', JPY: '¥', GBP: '£', CNY: 'CN¥' }
@@ -35,6 +35,21 @@ function signed(digits: string, sym: string): string {
 export function won(v: string | bigint): string {
   const n = typeof v === 'bigint' ? v : BigInt(v.split('.')[0] || '0')
   return signed(n.toLocaleString('ko-KR'), SYMBOL.KRW!)
+}
+
+/**
+ * 원화 금액을 만 원 단위 소수 첫째 자리로 — 월간 비용 막대 위 합계(03-decisions 13-380 ②, 리뷰 R-312). 칸 하나가 73px 이라 여덟 자리
+ * 금액(`₩68,479,815`)이 넘쳤다. 원 ÷ 10,000 을 소수 첫째 자리에서 반올림(5 는 올림)하고, 쉼표는 정수 부분에만 둔다 —
+ * `₩6,813.0만` · `₩195.5만` · `₩0.5만`. ₩0 은 `₩0` 그대로. 원 단위 전체 금액은 부르는 쪽이 `won` 으로 title 에 적는다(13-380 ③).
+ * `BigInt` 로 세므로 반올림 전 값이 배정밀도를 넘어도 어긋나지 않는다.
+ */
+export function manWon(v: string | bigint): string {
+  const n = typeof v === 'bigint' ? v : BigInt(v.split('.')[0] || '0')
+  if (n === 0n) return won(0n)
+  const abs = n < 0n ? -n : n
+  const tenths = (abs + 500n) / 1000n
+  const text = `${(tenths / 10n).toLocaleString('ko-KR')}.${tenths % 10n}만`
+  return signed(n < 0n ? `-${text}` : text, SYMBOL.KRW!)
 }
 
 /**

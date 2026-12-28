@@ -1,6 +1,6 @@
-// 즉시 내보내기(03-flows 15 "즉시 내보내기", 단계 U-12i) — DB 를 쓰는 시험이다. npm run test:db 로 돌린다.
+// 즉시 내보내기(03-flows 15 "즉시 내보내기", 단계 U-12i) — DB 를 쓰는 테스트다. npm run test:db 로 돌린다.
 // step-U 완료 조건 4: 가림 규칙(이름 · 이메일 · 빈 값) · 생성 기록 · 서버에 파일이 남지 않음 · 권한 없는 사람의 생성 거부.
-// 시험은 층 검사의 예외라 모듈의 service 와 표를 직접 써서 밑자료를 만든다.
+// 테스트는 층 검사의 예외라 모듈의 service 와 표를 직접 써서 밑자료를 만든다.
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { createHash } from 'node:crypto'
 import { prisma } from '@/core/infra/db'
@@ -22,14 +22,14 @@ const admin: Ctx = asCtx(`${tag}-ad`, OLD_ADMIN)
 const su: Ctx = asSuper(`${tag}-su`)
 /** 로그인 이력도 보는 사람 — 자산 담당자 기본값에는 `login_log` 가 없다(07-permissions) */
 const auditor: Ctx = asCtx(`${tag}-ad`, { ...OLD_ADMIN, login_log: 1 })
-/** 오늘(한국 날짜) 하루 — 시험 중에 남긴 기록이 든다 */
+/** 오늘(한국 날짜) 하루 — 테스트 중에 남긴 기록이 든다 */
 const today = () => ({ from: kstToday(), to: kstToday() })
 
 beforeEach(async () => {
   await cleanDb()
   await prisma.user.upsert({
     where: { id: admin.userId },
-    create: { id: admin.userId, name: '박관리', email: `${admin.userId}@k-itam.local`, role: 'ADMIN' }, update: {},
+    create: { id: admin.userId, name: '박관리', email: `${admin.userId}@example.com`, role: 'ADMIN' }, update: {},
   })
 })
 afterAll(async () => {
@@ -38,7 +38,7 @@ afterAll(async () => {
   await prisma.$disconnect()
 })
 
-/** zip 을 끝머리에서 거꾸로 읽는다 — 쓰는 코드와 다른 길로 꺼내 본다(월간 묶음 시험과 같은 방법). */
+/** zip 을 끝머리에서 거꾸로 읽는다 — 쓰는 코드와 다른 길로 꺼내 본다(월간 묶음 테스트와 같은 방법). */
 function unzip(z: Uint8Array): Map<string, string> {
   const v = new DataView(z.buffer, z.byteOffset, z.byteLength)
   const end = z.length - 22
@@ -94,7 +94,7 @@ async function seed() {
 describe('즉시 내보내기 — 세 대상의 칸 · 범위', () => {
   it('자산 목록은 폐기를 빼고 취득일 칸을 더한다 · 계정 목록은 해제됨을 뺀다 · 가림을 끄면 원문', async () => {
     const { a } = await seed()
-    const r = await createInstantExport(admin, { targets: ['accounts', 'assets'], mask: false })
+    const r = await createInstantExport(admin, { targets: ['accounts', 'assets'], mask: false, reason: 'AUDIT' })
     const files = unzip(r.bytes)
     // 고른 순서와 상관없이 정한 순서 · 목록.txt 가 끝에
     expect([...files.keys()]).toEqual(['자산 목록.csv', '계정 목록.csv', '목록.txt'])
@@ -122,7 +122,7 @@ describe('즉시 내보내기 — 세 대상의 칸 · 범위', () => {
     expect(rowsOf(files.get('계정 목록.csv')!)[0]).toMatchObject({ 소프트웨어: 'Sketchline', 사용자: '이*', '로그인 아이디': 'san***@example.com' })
     // 빈 값은 빈 값 — 사용자가 없는 자산의 사용자 칸
     expect(rowsOf(files.get('자산 목록.csv')!).find((x) => x['이름'] === '예비 노트북')!['사용자']).toBe('')
-    expect(files.get('목록.txt')).toContain('개인정보 가림: 켬')
+    expect(files.get('목록.txt')).toContain('개인정보 마스킹: 켬')
   })
 
   it('"사용자 조직" 바로 뒤 "사용자 직책" — 자산 목록 · 계정 목록, 가림을 켜도 직책은 남는다(03-decisions 13-134 · 리뷰 R-54)', async () => {
@@ -131,7 +131,7 @@ describe('즉시 내보내기 — 세 대상의 칸 · 범위', () => {
     const holder = (await prisma.asset.findUniqueOrThrow({ where: { id: a.id }, select: { holderId: true } })).holderId!
     await prisma.person.update({ where: { id: holder }, data: { title: '팀장' } })
     for (const mask of [false, true]) {
-      const files = unzip((await createInstantExport(admin, { targets: ['assets', 'accounts'], mask })).bytes)
+      const files = unzip((await createInstantExport(admin, { targets: ['assets', 'accounts'], mask, reason: 'AUDIT' })).bytes)
       const head = (name: string) => parseCsv(files.get(name)!)[0]!
       const after = (h: string[], col: string) => h[h.indexOf(col) + 1]
       expect([after(head('자산 목록.csv'), '사용자 조직'), after(head('계정 목록.csv'), '사용자 조직')]).toEqual(['사용자 직책', '사용자 직책'])
@@ -142,11 +142,11 @@ describe('즉시 내보내기 — 세 대상의 칸 · 범위', () => {
 
   it('고른 자산만 — 자산 목록에서 들고 온 id 가운데 있는 것만, 고른 것이면 폐기한 자산도', async () => {
     const { a, gone } = await seed()
-    const r = await createInstantExport(admin, { targets: ['assets'], assetIds: [a.id, gone.id, a.id], mask: false })
+    const r = await createInstantExport(admin, { targets: ['assets'], assetIds: [a.id, gone.id, a.id], mask: false, reason: 'AUDIT' })
     const names = rowsOf(unzip(r.bytes).get('자산 목록.csv')!).map((x) => x['이름']).sort()
     expect(names).toEqual(['낡은 모니터', '업무 노트북'])
     expect(r.summary.selected).toBe(2)
-    expect(unzip(r.bytes).get('목록.txt')).toContain('자산 목록 — 고른 2대')
+    expect(unzip(r.bytes).get('목록.txt')).toContain('자산 목록 — 선택한 2대')
     await expect(createInstantExport(admin, { targets: ['assets'], assetIds: [], mask: true })).rejects.toThrow(Invalid)
   })
 
@@ -184,7 +184,7 @@ describe('생성 기록 · 서버에 남지 않음 · 권한', () => {
 
     // 최근 내보낸 기록 — 이 기록을 읽어 보인다(받기 없음)
     const form = await getInstantExport(admin)
-    expect(form.recent).toEqual([expect.objectContaining({ content: '자산 · 계정 · 가림', rows: 3 })])
+    expect(form.recent).toEqual([expect.objectContaining({ content: '자산 · 계정 · 마스킹', rows: 3 })])
     // 로그인 이력은 볼 권한(`login_log`)이 없으면 줄이 없다(13-30) — 자산 담당자 기본값에는 없다
     expect(form.targets.map((t) => [t.key, t.available, t.note])).toEqual([
       ['assets', true, '2건'], ['accounts', true, '1건'], ['changes', true, '기간 적용'], ['audit', false, '회차 없음'],
@@ -240,7 +240,7 @@ describe('기간 칸 (리뷰 62 — U-12i 둘째)', () => {
     const shown = `${kstToday().replaceAll('-', '/')} ~ ${kstToday().replaceAll('-', '/')}`
     expect(r.summary.period).toBe(shown)
     expect(unzip(r.bytes).get('목록.txt')).toContain(`기간: ${shown}`)
-    expect((await getInstantExport(admin)).recent[0]!.content).toBe(`변경 이력 · ${shown} · 가림`)
+    expect((await getInstantExport(admin)).recent[0]!.content).toBe(`변경 이력 · ${shown} · 마스킹`)
 
     await createInstantExport(admin, { targets: ['assets'], period: today(), mask: true })
     const second = await prisma.changeLog.findFirstOrThrow({ where: { type: 'EXPORT_GENERATED', NOT: { id: log.id } } })
@@ -251,17 +251,17 @@ describe('기간 칸 (리뷰 62 — U-12i 둘째)', () => {
 describe('변경 이력 대상 (03-decisions 13-31 · 13-32)', () => {
   it('가림을 끄면 열 칸 원값 — 수행자는 "이름 (이메일)", 시각은 한국 시각, 기간 밖은 없다', async () => {
     await seed()
-    const files = unzip((await createInstantExport(admin, { targets: ['changes'], period: today(), mask: false })).bytes)
+    const files = unzip((await createInstantExport(admin, { targets: ['changes'], period: today(), mask: false, reason: 'AUDIT' })).bytes)
     const text = files.get('변경 이력.csv')!
     expect(text.charCodeAt(0)).toBe(0xfeff)
     const rows = rowsOf(text)
     expect(Object.keys(rows[0]!)).toEqual(['시각', '작업명', '내용', '코드', '대상 종류', '대상', '동작', '수행자', '출처', '변경 전', '변경 후'])
     const person = rows.find((x) => x['코드'] === 'PERSON_CREATE' && x['대상']!.includes('김지원'))
     expect(person).toBeTruthy()
-    expect(person!['수행자']).toBe(`박관리 (${admin.userId}@k-itam.local)`)
+    expect(person!['수행자']).toBe(`박관리 (${admin.userId}@example.com)`)
     expect(rows[0]!['시각']).toMatch(new RegExp(`^${kstToday()} \\d{2}:\\d{2}$`))
     // 어제까지만 고르면 오늘 기록은 들지 않는다
-    const before = unzip((await createInstantExport(admin, { targets: ['changes'], period: { from: '2020-01-01', to: '2020-01-31' }, mask: false })).bytes)
+    const before = unzip((await createInstantExport(admin, { targets: ['changes'], period: { from: '2020-01-01', to: '2020-01-31' }, mask: false, reason: 'AUDIT' })).bytes)
     expect(rowsOf(before.get('변경 이력.csv')!)).toHaveLength(0)
   })
 
@@ -271,14 +271,14 @@ describe('변경 이력 대상 (03-decisions 13-31 · 13-32)', () => {
     const text = files.get('변경 이력.csv')!
     expect(parseCsv(text)[0]).toEqual(['시각', '작업명', '내용', '코드', '대상 종류', '동작', '수행자', '출처'])
     for (const raw of ['김지원', '이산', 'jiwon@example.com', 'san@example.com', '박관리', `${admin.userId}@`]) expect(text).not.toContain(raw)
-    expect(rowsOf(text).some((x) => x['수행자'] === '박*리 (ins***@k-itam.local)')).toBe(true)
-    expect(files.get('목록.txt')).toContain('가림으로 대상 · 변경 전 · 변경 후 칸을 뺐다')
+    expect(rowsOf(text).some((x) => x['수행자'] === '박*리 (ins***@example.com)')).toBe(true)
+    expect(files.get('목록.txt')).toContain('마스킹으로 대상 · 변경 전 · 변경 후 칸을 뺐다')
   })
 
   it('변경 이력 화면에서 들고 온 거르기 — 대상 하나 · 대상 종류, 모르는 종류는 버린다. 생성 기록에 거르기가 남는다', async () => {
     const { p3 } = await seed()
     const one = unzip((await createInstantExport(admin, {
-      targets: ['changes'], period: today(), changes: { entity: ['person'], entityId: p3.id }, mask: false,
+      targets: ['changes'], period: today(), changes: { entity: ['person'], entityId: p3.id }, mask: false, reason: 'AUDIT',
     })).bytes)
     const rows = rowsOf(one.get('변경 이력.csv')!)
     expect(rows.length).toBeGreaterThan(0)
@@ -290,7 +290,7 @@ describe('변경 이력 대상 (03-decisions 13-31 · 13-32)', () => {
     expect(log.label).toContain('변경 이력 — 필터 조건(임직원 한 명)')
 
     const kinds = unzip((await createInstantExport(admin, {
-      targets: ['changes'], period: today(), changes: { entity: ['software', 'no-such-kind'] }, mask: false,
+      targets: ['changes'], period: today(), changes: { entity: ['software', 'no-such-kind'] }, mask: false, reason: 'AUDIT',
     })).bytes)
     const kindRows = rowsOf(kinds.get('변경 이력.csv')!)
     expect(kindRows.length).toBeGreaterThan(0)
@@ -301,7 +301,7 @@ describe('변경 이력 대상 (03-decisions 13-31 · 13-32)', () => {
     await seed()
     const noLog = asCtx(`${tag}-nolog`, { ...OLD_ADMIN, change_log: 0 })
     expect((await getInstantExport(noLog)).targets.find((t) => t.key === 'changes')).toMatchObject({ available: false, note: '볼 권한 없음' })
-    await expect(createInstantExport(noLog, { targets: ['changes'], period: today(), mask: false })).rejects.toThrow(Forbidden)
+    await expect(createInstantExport(noLog, { targets: ['changes'], period: today(), mask: false, reason: 'AUDIT' })).rejects.toThrow(Forbidden)
     expect(await prisma.changeLog.count({ where: { type: 'EXPORT_GENERATED' } })).toBe(0)
   })
 })
@@ -324,9 +324,9 @@ describe('로그인 이력 대상 (03-decisions 13-30)', () => {
   it('등록되지 않은 아이디는 가림을 꺼도 가린다 — 입력한 원문은 파일 어디에도 없고, IP 는 그대로', async () => {
     await logins()
     for (const mask of [false, true]) {
-      const files = unzip((await createInstantExport(auditor, { targets: ['logins'], period: today(), mask })).bytes)
+      const files = unzip((await createInstantExport(auditor, { targets: ['logins'], period: today(), mask, reason: 'AUDIT' })).bytes)
       const text = files.get('로그인 이력.csv')!
-      expect(parseCsv(text)[0]).toEqual(['시각', '결과', '실패 까닭', '계정', 'IP', '기기', '새 기기'])
+      expect(parseCsv(text)[0]).toEqual(['시각', '결과', '실패 사유', '계정', 'IP', '기기', '새 기기'])
       const all = [...files.values()].join('\n')
       for (const raw of ['admin01@corp.example', 'Secret-Pass!9']) expect(all).not.toContain(raw)
       const rows = rowsOf(text)
@@ -334,8 +334,8 @@ describe('로그인 이력 대상 (03-decisions 13-30)', () => {
         [mask ? '홍*동 (gil***@example.com)' : '홍길동 (gildong@example.com)', 'adm***@corp.example', 'Sec***'].sort(),
       )
       expect(rows.find((x) => x['결과'] === '성공')).toMatchObject({ IP: '10.0.0.5', '새 기기': '예' })
-      expect(rows.filter((x) => x['결과'] === '실패').map((x) => x['실패 까닭'])).toEqual(['이메일 또는 비밀번호 틀림', '이메일 또는 비밀번호 틀림'])
-      expect(files.get('목록.txt')).toContain('등록되지 않은 아이디는 가림과 상관없이 늘 가렸다')
+      expect(rows.filter((x) => x['결과'] === '실패').map((x) => x['실패 사유'])).toEqual(['이메일 또는 비밀번호 오류', '이메일 또는 비밀번호 오류'])
+      expect(files.get('목록.txt')).toContain('등록되지 않은 아이디는 마스킹 설정과 상관없이 항상 마스킹했다')
     }
     // 생성 기록에도 아이디가 없다
     const logs = JSON.stringify(await prisma.changeLog.findMany({ where: { type: 'EXPORT_GENERATED' } }))

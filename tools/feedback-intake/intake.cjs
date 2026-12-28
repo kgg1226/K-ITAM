@@ -170,6 +170,8 @@ const exports = {};
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.FIXED_STAGE = exports.BUNDLE_STAGES = exports.isBundleNumber = exports.BUNDLE_LINE = exports.REPO_STATES = exports.DEFAULT_FEEDBACK_REPO = exports.FEEDBACK_REPO_OFF = exports.kindLabelOf = exports.versionLine = exports.ISSUE_KIND_WORD = exports.ISSUE_TITLE_HEAD = exports.ID_SEGMENT = exports.ID_ROUTE_STATIC = exports.ID_ROUTE_PARENTS = exports.INBOX_LABEL = exports.canGoPublic = exports.FEEDBACK_CHIPS = exports.CLOSED_STATUSES = exports.ISSUE_URL_MAX = exports.LIMITS = exports.FEEDBACK_STATUSES = exports.FEEDBACK_KINDS = void 0;
+exports.feedbackSteps = feedbackSteps;
+exports.nextFeedbackStatus = nextFeedbackStatus;
 exports.issueLabels = issueLabels;
 exports.cleanScreenPath = cleanScreenPath;
 exports.guideRepo = guideRepo;
@@ -196,6 +198,14 @@ exports.CLOSED_STATUSES = ['DONE', 'REJECTED'];
 exports.FEEDBACK_CHIPS = ['RECEIVED', 'REVIEWING', 'GIT_REGISTERED', 'CLOSED'];
 const canGoPublic = (kind) => kind !== 'SECURITY';
 exports.canGoPublic = canGoPublic;
+function feedbackSteps(pub) {
+    return pub ? ['RECEIVED', 'REVIEWING', 'GIT_REGISTERED', 'DONE'] : ['RECEIVED', 'REVIEWING', 'DONE'];
+}
+function nextFeedbackStatus(status, pub) {
+    const steps = feedbackSteps(pub);
+    const i = steps.indexOf(status);
+    return i < 0 || i === steps.length - 1 ? null : steps[i + 1];
+}
 exports.INBOX_LABEL = '의견함';
 const KIND_LABEL = { BUG: 'bug', DEFECT: 'defect', FEATURE: 'feature' };
 function issueLabels(kind) {
@@ -204,7 +214,7 @@ function issueLabels(kind) {
     return [exports.INBOX_LABEL, KIND_LABEL[kind]];
 }
 exports.ID_ROUTE_PARENTS = ['assets', 'contracts', 'import', 'people', 'software'];
-exports.ID_ROUTE_STATIC = ['new', 'import'];
+exports.ID_ROUTE_STATIC = ['new', 'import', 'cloud', 'training-import'];
 exports.ID_SEGMENT = ':id';
 const ID_AT = new RegExp(`^/(${exports.ID_ROUTE_PARENTS.join('|')})/${exports.ID_SEGMENT}(?=/|$)`);
 function cleanScreenPath(raw) {
@@ -231,7 +241,7 @@ function issueTitle(title) {
     return `${exports.ISSUE_TITLE_HEAD} ${title}`;
 }
 exports.ISSUE_KIND_WORD = { BUG: '버그', DEFECT: '결함', FEATURE: '기능 요청' };
-const versionLine = (version) => `— K-ITAM 판 v${version}`;
+const versionLine = (version) => `— K-ITAM 버전 v${version}`;
 exports.versionLine = versionLine;
 function issueBody(i) {
     const parts = [`## 구분\n${exports.ISSUE_KIND_WORD[i.kind]}`];
@@ -246,7 +256,7 @@ function issueBody(i) {
 }
 function isInboxIssue(title, body) {
     return title.trimStart().startsWith(exports.ISSUE_TITLE_HEAD)
-        && /(?:^|\n)— K-ITAM 판 v\d{1,4}\.\d{1,4}\.\d{1,4}\s*(?:\n+묶음:\s*#\d{1,9}\s*)?$/.test(body);
+        && /(?:^|\n)— K-ITAM (?:버전|판) v\d{1,4}\.\d{1,4}\.\d{1,4}\s*(?:\n+묶음:\s*#\d{1,9}\s*)?$/.test(body);
 }
 function issueKindOf(body) {
     const m = /^#{2,3} (?:구분|종류)[ \t]*\r?\n(?:[ \t]*\r?\n)*([^\r\n]*)/m.exec(body);

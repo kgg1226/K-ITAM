@@ -1,10 +1,10 @@
 import { randomInt } from 'node:crypto'
 import { expect, test } from '@playwright/test'
-import { overflowsX, watchErrors } from './helpers'
+import { overflowsX, pickChip, watchErrors } from './helpers'
 
 /**
- * 리뷰 R-174 — 권한 그룹 편집의 "인원 추가" 고르기 칸이 390px 에서 카드 · 화면 밖으로 나가지 않는다.
- * `.admin__line` 값 칸 minmax(0, 1fr) + `.admin__add` max-width 100%. 긴 이름(60자)은 고르기 칸 안에서 잘리고 펼친 목록은 그대로.
+ * 리뷰 R-174 — 권한 그룹 편집의 소속 인원 칸이 390px 에서 카드 · 화면 밖으로 나가지 않는다. 칸은 폼 안 여러 사람 칸(13-365 · 13-367 ②)이라
+ * 긴 이름(60자)은 후보 줄에서 줄바꿈되고, 고르면 칩이 입력 칸 위에 생긴다.
  * 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r174/).
  */
 const LONG = ('예시 긴이름 사용자 ' + '가나다라마바사아자차'.repeat(6)).slice(0, 60)
@@ -22,11 +22,12 @@ test('권한 그룹 — 이름 60자 계정이 있어도 390px 에서 인원 추
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/ko/admin/groups')
     await page.evaluate((t) => { document.documentElement.dataset.theme = t }, theme)
-    const add = page.locator('select.admin__add')
+    const add = page.locator('.admin__line .pick--many')
     await expect(add).toBeVisible()
-    await expect(add.locator('option', { hasText: LONG })).toHaveCount(1)
+    await add.locator('input.pick__search').fill(LONG.slice(0, 20))
+    await expect(add.getByRole('option').filter({ hasText: LONG }).first()).toBeVisible()
     const { sel, card } = await add.evaluate((e) => ({
-      sel: e.getBoundingClientRect().right,
+      sel: Math.max(e.getBoundingClientRect().right, e.querySelector('.pick__pop')?.getBoundingClientRect().right ?? 0),
       card: e.closest('section.card')!.getBoundingClientRect().right,
     }))
     expect(sel, theme).toBeLessThanOrEqual(card)
@@ -35,13 +36,13 @@ test('권한 그룹 — 이름 60자 계정이 있어도 390px 에서 인원 추
     if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/r174-group-member-${theme}-390.png`, fullPage: true })
   }
 
-  // 1280px — 고르면 칩이 생기고 고르기 칸에서 빠진다(추가 동작 그대로)
+  // 1280px — 고르면 칩이 생긴다(추가 동작 그대로)
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto('/ko/admin/groups')
   await page.evaluate(() => { document.documentElement.dataset.theme = 'light' })
-  await page.locator('select.admin__add').selectOption({ label: LONG })
-  await expect(page.locator('.admin__chip', { hasText: LONG })).toBeVisible()
-  await expect(page.locator('select.admin__add option', { hasText: LONG })).toHaveCount(0)
+  const many = page.locator('.admin__line .pick--many')
+  await pickChip(many, LONG.slice(0, 20))
+  await expect(many.locator('.pick__chip', { hasText: LONG })).toBeVisible()
   if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/r174-group-member-light-1280.png`, fullPage: true })
   expect(errors).toEqual([])
 })

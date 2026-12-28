@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { showDate } from '@/core/ui/date'
 import type { AssetDay } from '@/core/slots'
 import type { AssetLifeDto } from '../dto'
-import { lifeAxis, lifeBand, lifeElapsedPct, lifeSpanText, type LifeStatus } from '../rules'
+import { lifeAxis, lifeBand, lifeElapsedPct, lifeMarkText, lifeMissingWords, lifeSpanText, type LifeStatus } from '../rules'
 import { ko } from '../locales/ko'
 
 /** 상태 → 범주색 짝(13-252 ② — 대시보드 하드웨어 도넛과 같은 짝: 사용 중 c1 · 수리 중 c2 · 초기화 필요 c3 · 재고 cg) */
@@ -41,8 +41,8 @@ export function AssetLife({
   const axis = lifeAxis(start, band, ends)
   const helpOf = new Map(ends.map((e) => [e.key, e.help]))
   const elapsed = lifeElapsedPct(acquired, life.usefulLifeYears)
-  // 미입력 — 취득일은 구매 정보가 보이는 사람에게만 "미입력" 이다(숨김이면 날이 오지 않는다 — 없는 것과 숨긴 것을 가른다)
-  const missing = [acquiredDay && !acquired ? ko.lifeAcquiredWord : null, life.usefulLifeYears ? null : ko.lifeNoYears].filter(Boolean)
+  // 빠진 값 — 취득일은 구매 정보가 보이는 사람에게만(숨김이면 날이 오지 않는다), 내용연수는 만료일도 없을 때만(13-263 ②)
+  const missing = lifeMissingWords({ acquiredShown: !!acquiredDay, acquired, usefulLifeYears: life.usefulLifeYears, eolUntil })
   const statusName = (s: string) => ko.opStatus[s] ?? s
   const rowsWide = Math.max(1, ...axis.marks.map((m) => m.row.wide + 1))
   const rowsNarrow = Math.max(1, ...axis.marks.map((m) => m.row.narrow + 1))
@@ -55,7 +55,7 @@ export function AssetLife({
           {acquired ? ko.lifeAcquired(showDate(acquired)) : ko.lifeRegistered(showDate(life.registeredOn))}
           {life.usefulLifeYears ? <> · {ko.lifeYearsOf(life.usefulLifeYears)}</> : null}
           {elapsed !== null && <> · {ko.lifeElapsed(elapsed)}</>}
-          {missing.length > 0 && <> · {missing.join(' · ')} <span className="asset-life__missing">{ko.lifeMissing}</span></>}
+          {missing.map((w) => <span key={w}> · {w} <span className="asset-life__missing">{ko.lifeMissing}</span></span>)}
         </p>
       </div>
 
@@ -103,7 +103,7 @@ export function AssetLife({
         {axis.marks.length > 0 && (
           <ul className={`asset-life__marks is-rw-${rowsWide} is-rn-${rowsNarrow}`}>
             {axis.marks.map((m) => {
-              const rel = m.days === 0 ? ko.lifeOnDay : m.days > 0 ? ko.lifeBefore(lifeSpanText(m.days)) : ko.lifePast(lifeSpanText(-m.days))
+              const rel = lifeMarkText(m.days)
               const align = m.pos > 80 ? ' is-right' : m.pos < 20 ? ' is-left' : ''
               return (
                 <li

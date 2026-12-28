@@ -35,7 +35,12 @@ export type LoginResultDto = 'SUCCESS' | 'FAIL' | 'BLOCKED'
  * 로그인 이력 화면의 결과 꼬리표(06-glossary "로그인 이력의 결과 꼬리표", 03-decisions 13-42). 결과 · 까닭 · 입력한 아이디가 등록된
  * 계정인지로 정한다. `BLOCKED` 는 까닭을 모르는 거부(지금은 생기지 않는다 — 거부 까닭은 둘뿐이다).
  */
-export type LoginTagDto = 'SUCCESS' | 'WRONG_PASSWORD' | 'UNKNOWN_ID' | 'IP_NOT_ALLOWED' | 'ACCOUNT_LOCKED' | 'BLOCKED'
+export type LoginTagDto =
+  | 'SUCCESS' | 'WRONG_PASSWORD' | 'UNKNOWN_ID' | 'IP_NOT_ALLOWED' | 'ACCOUNT_LOCKED' | 'BLOCKED'
+  /** 회사 계정 로그인 거절 사유(03-flows 32, 03-decisions 13-282 ②) — 명단 밖 · 휴직 · 퇴사, 회사 계정 설치처의 일반 사용자 비밀번호 로그인 */
+  | 'COMPANY_EMAIL_UNVERIFIED' | 'COMPANY_SUPERADMIN' | 'COMPANY_NOT_LISTED' | 'COMPANY_ON_LEAVE' | 'COMPANY_LEFT' | 'COMPANY_LOGIN_REQUIRED'
+  /** 멀티 디바이스(13-348 · 리뷰 R-292) — 등록 안 된 기기 거절, 앱이 세션을 끝낸 줄 셋(`ENDED`) */
+  | 'DEVICE_NOT_REGISTERED' | 'SIGNED_IN_ELSEWHERE' | 'DEVICE_REVOKED' | 'ENDED_LOCKED'
 
 /** 결과 버튼 · 요약 카드의 값(13-41 · 13-42) — 성공 · 비밀번호 틀림(실패 전부) · 허용되지 않은 IP · 잠김 */
 export type LoginFilterDto = 'SUCCESS' | 'FAIL' | 'IP_NOT_ALLOWED' | 'ACCOUNT_LOCKED'
@@ -113,6 +118,9 @@ export type LogReviewDto = {
 // ── 접속 위치 기록(03-flows 30, 03-decisions 13-257 · 리뷰 R-195) ─────────
 
 /** 접속 위치 한 줄의 상태 — 정상 · 미확인 · 알 수 없음 · 확인함 */
+/** 원격 접속 기록의 출처(03-flows 30, 리뷰 R-235) */
+export type RemoteAccessSourceDto = 'VPN' | 'SECURE_ACCESS'
+
 export type AccessStatusDto = 'OK' | 'UNCONFIRMED' | 'UNKNOWN' | 'REVIEWED'
 
 /**
@@ -129,6 +137,8 @@ export type AccessRowDto = {
   region: string | null
   /** 그 일시의 근무지 이름. 없으면 null */
   place: string | null
+  /** 원격 접속 기록의 출처(리뷰 R-235) — 기록 탭 "출처" 열에만 글자로 */
+  source: RemoteAccessSourceDto
   status: AccessStatusDto
   /** 확인한 줄 — 결과 · 확인일 · 확인자 이름 */
   review: { result: 'APPROVED' | 'ISSUE'; at: string; by: string } | null

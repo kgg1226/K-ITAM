@@ -8,6 +8,7 @@ import {
 } from '@/core/domain/auth/ctx'
 import { isIpRestricted } from '@/core/domain/auth/policy'
 import { parseVisibility } from '@/core/domain/auth/visibility'
+import { parseFeaturesOn } from '@/core/domain/features'
 
 /** 트랜잭션 안에서도 밖에서도 부른다. */
 export type Db = Prisma.TransactionClient | typeof prisma
@@ -76,7 +77,7 @@ export async function ctxOfUser(db: Db, u: UserRow): Promise<Ctx> {
   const [grants, listed, setting, person] = await Promise.all([
     grantsOf(db, [u.id]),
     db.ipRestrictedUser.count({ where: { userId: u.id } }),
-    db.appSetting.findUnique({ where: { id: 1 }, select: { visibility: true } }),
+    db.appSetting.findUnique({ where: { id: 1 }, select: { visibility: true, featuresOn: true } }),
     u.personId
       ? Promise.resolve(null)
       : db.person.findFirst({
@@ -91,6 +92,7 @@ export async function ctxOfUser(db: Db, u: UserRow): Promise<Ctx> {
     perms: effectivePerms(grants),
     visibility: parseVisibility(setting?.visibility),
     ipRestricted: listed > 0,
+    features: parseFeaturesOn(setting?.featuresOn),
   }
 }
 

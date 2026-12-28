@@ -7,7 +7,7 @@ export type { ContractCycle, ContractYearDto, CostExportDto, CostExportRowDto, M
 import type { Ctx } from '@/core/domain/auth/ctx'
 import type { AssetDay } from '@/core/slots'
 import { ko } from './locales/ko'
-import { countRenewals, getAssetPurchaseInfo, getTargetCosts, listContractYears, listCostsForExport, listMonthlyCosts, listRenewals, listSoftwareRenewals } from './service'
+import { countRenewals, countUnlinkedCloudAccounts, getAssetPurchaseInfo, getTargetCosts, listContractYears, listCostsForExport, listMonthlyCosts, listRenewals, listSoftwareRenewals } from './service'
 
 /** 갱신이 다가온 계약. 해지·보관된 계약은 들어가지 않는다. */
 export { listRenewals }
@@ -43,3 +43,6 @@ export async function assetAcquiredDays(ctx: Ctx, assetId: string): Promise<Asse
   // 구매가 없이 취득일만 적은 자산도 취득일이 있다 — 계약 연동이면 계약의 날, 아니면 개별 입력 칸의 날
   return [{ key: 'acquired', role: 'start', label: ko.lifeAcquiredLabel, day: p.day ?? p.manual?.day ?? null }]
 }
+
+/** 연결할 계약이 없는 클라우드 계정 수 — 일반 설정 외부 연동 "AWS 읽기 연결" 줄 아래 한 줄(13-342 · 리뷰 R-288) */
+export { countUnlinkedCloudAccounts }

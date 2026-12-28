@@ -11,21 +11,25 @@ import { BULK_STATUS_ACTIONS, dayClass, daysLeftText, type BulkStatusAction } fr
 import { ko } from '../locales/ko'
 import { sendAction, type ActionBody } from './action-send'
 import { assetHref, classHref, personHref } from '@/core/ui/links'
-import { managerText } from '@/core/locales/ko'
+import { cloudText, endpointText, managerText, publicText } from '@/core/locales/ko'
+import { PublicCandidateLine } from './public-candidate'
+import { SiteWorkDialog, type SiteWorkProps } from './site-work-form'
 import { PersonSub } from '@/core/ui/person-sub'
-import { personOptionLabel, withPersonSub } from '@/core/domain/person-sub'
+import { PersonPick } from '@/core/ui/person-pick'
+import { withPersonSub } from '@/core/domain/person-sub'
 
-type Person = { id: string; name: string; orgName?: string | null; title?: string | null }
 /** 고른 자산 — id → 자산번호. 다른 쪽에서 고른 자산은 지금 표에 없으므로 결과에 보일 번호를 들고 있는다 */
 type Picked = Record<string, string>
 type Outcome = { id: string; assetNo: string; elsewhere: boolean; ok: boolean; message?: string }
 type Result = { label: string | null; outcomes: Outcome[] }
 
 /** 꼬리표 칸의 전체 글(사고 상태 · 실사 미확인) — 둘 다 없으면 title 을 달지 않는다(리뷰 R-89 다) */
-function tagsTitle(r: Pick<AssetRowDto, 'incidentStatus' | 'auditUnchecked' | 'carry'>): string | undefined {
+function tagsTitle(r: Pick<AssetRowDto, 'incidentStatus' | 'auditUnchecked' | 'carry' | 'securityFail' | 'cloudMissing'>): string | undefined {
   const words = [
     r.incidentStatus !== 'NONE' ? ko.incidentStatus[r.incidentStatus] : undefined, r.auditUnchecked ? ko.auditTag : undefined,
     r.carry === 'LATE' ? ko.carry.tagLate : r.carry === 'OUT' ? ko.carry.tagOut : undefined,
+    r.securityFail ? endpointText.tagFail : undefined,
+    r.cloudMissing ? cloudText.tagMissing : undefined,
   ]
   return words.filter(Boolean).join(' · ') || undefined
 }
@@ -44,13 +48,15 @@ function tagsTitle(r: Pick<AssetRowDto, 'incidentStatus' | 'auditUnchecked' | 'c
  *   한 대가 막혀도 나머지는 처리한 뒤 **건별 결과를 자산번호로** 보인다 — 다른 쪽에서 고른 자산은 지금 표에 없어서다.
  *   막힌 자산은 고른 채로 남겨 까닭을 보고 다시 할 수 있게 한다.
  */
-export function AssetTable({ rows, locale, people, canExport = false, empty }: {
+export function AssetTable({ rows, locale, pickSource, canExport = false, siteWork = null, empty }: {
   rows: AssetRowDto[]
   locale: string
-  /** 사용자 지정에서 고를 사람. 사용자 칸이 숨김이라 받지 못했으면 null — 그때는 단추를 그리지 않는다 */
-  people: Person[] | null
+  /** 사용자 지정의 검색형 사람 선택 후보 주소(13-362 · 리뷰 R-280). 사용자 칸이 숨김이면 null — 그때는 단추를 그리지 않는다 */
+  pickSource: string | null
   /** "선택 항목 내보내기 →" 를 그릴지 — `export` 수정(07-permissions) */
   canExport?: boolean
+  /** "작업 기록"(03-flows 45 · R-276)을 그릴지와 그 창의 값 — 기능이 꺼졌으면 null */
+  siteWork?: SiteWorkProps | null
   /** 줄이 없을 때 표 자리에 둘 것 — 거른 0건인지 · 등록할 수 있는지는 목록 화면이 안다(리뷰 R-89 가, `ListEmpty`) */
   empty: ReactNode
 }) {
@@ -58,8 +64,11 @@ export function AssetTable({ rows, locale, people, canExport = false, empty }: {
   const pickable = rows.filter((r) => r.canAct)
   const selectable = pickable.length > 0
   const [picked, setPicked] = useState<Picked>({})
+  // 고른 자산 가운데 작업 기록 대상(서버 · 네트워크) — 다른 쪽에서 고른 자산도 고를 때 본 값을 기억한다
+  const [siteOk, setSiteOk] = useState<Record<string, true>>({})
   const [open, setOpen] = useState<'assign' | 'status' | null>(null)
   const [holderId, setHolderId] = useState('')
+  const [holderNoPledge, setHolderNoPledge] = useState(false)
   const [action, setAction] = useState<BulkStatusAction | ''>('')
   // 사용자가 없는 수리 건도 있으므로 회수 절차 쪽을 먼저 둔다 — 사용 중으로 돌리려면 사용자가 있어야 한다
   const [repairTo, setRepairTo] = useState<'IN_USE' | 'WIPE_REQUIRED'>('WIPE_REQUIRED')
@@ -76,21 +85,34 @@ export function AssetTable({ rows, locale, people, canExport = false, empty }: {
   const head = useRef<HTMLInputElement>(null)
   useEffect(() => { if (head.current) head.current.indeterminate = onPage > 0 && !allPicked }, [onPage, allPicked])
 
-  const toggle = (r: AssetRowDto) => setPicked((p) => {
-    const n = { ...p }
-    if (r.id in n) delete n[r.id]
-    else n[r.id] = r.assetNo
+  const markSite = (list: readonly AssetRowDto[], on: boolean) => setSiteOk((m) => {
+    const n = { ...m }
+    for (const r of list) {
+      if (on && r.siteWork) n[r.id] = true
+      else delete n[r.id]
+    }
     return n
   })
+  const toggle = (r: AssetRowDto) => {
+    markSite([r], !(r.id in picked))
+    setPicked((p) => {
+      const n = { ...p }
+      if (r.id in n) delete n[r.id]
+      else n[r.id] = r.assetNo
+      return n
+    })
+  }
   // 지금 쪽만 — 다른 쪽에서 고른 자산은 건드리지 않는다
-  const toggleAll = () => setPicked((p) => {
+  const toggleAll = () => { markSite(pickable, !allPicked); setPicked((p) => {
     const n = { ...p }
     for (const r of pickable) {
       if (allPicked) delete n[r.id]
       else n[r.id] = r.assetNo
     }
     return n
-  })
+  }) }
+  // 일괄 작업 기록은 고른 자산이 모두 대상일 때만(03-flows 45 "기록")
+  const allSite = ids.length > 0 && ids.every((id) => siteOk[id])
   const close = () => { setOpen(null); setHolderId(''); setAction('') }
   const clear = () => { setPicked({}); close() }
 
@@ -135,22 +157,25 @@ export function AssetTable({ rows, locale, people, canExport = false, empty }: {
     <>
       {ids.length > 0 && (
         <BulkBar count={ids.length} note={elsewhere > 0 ? ko.bulkElsewhere(elsewhere) : undefined} onClear={clear}>
-          {open === null && people && people.length > 0 && (
+          {open === null && pickSource && (
             <button type="button" className="btn" onClick={() => setOpen('assign')}>{ko.bulkAssign}</button>
           )}
           {open === null && (
             <button type="button" className="btn" onClick={() => setOpen('status')}>{ko.bulkStatus}</button>
           )}
+          {open === null && siteWork && (
+            <SiteWorkDialog {...siteWork} ids={ids} button={ko.siteWork.bulk} disabled={!allSite} disabledTitle={ko.siteWork.bulkOnly}
+              onDone={() => { setPicked({}); setSiteOk({}) }} />
+          )}
           {open === null && canExport && (
             <button type="button" className="btn" onClick={exportPicked}>{ko.bulkExport}</button>
           )}
-          {open === 'assign' && people && (
+          {open === 'assign' && pickSource && (
             <span className="bulk-bar__form">
               <label htmlFor="bulk-holder" className="sr-only">{ko.bulkAssignTo}</label>
-              <select id="bulk-holder" value={holderId} onChange={(e) => setHolderId(e.target.value)} disabled={busy}>
-                <option value="">{ko.bulkAssignPick}</option>
-                {people.map((p) => <option key={p.id} value={p.id}>{personOptionLabel(p)}</option>)}
-              </select>
+              <PersonPick id="bulk-holder" source={pickSource} value={null} label={ko.bulkAssignTo} disabled={busy}
+                onChange={(p) => { setHolderId(p?.id ?? ''); setHolderNoPledge(Boolean(p?.noPledge)) }} />
+              {holderId && holderNoPledge && <span className="assign-pledge" role="status">{ko.holderNoPledge}</span>}
               <button type="button" className="btn btn--primary" disabled={!holderId || busy}
                 onClick={() => run({ action: 'ASSIGN', holderId }, null)}>
                 {ko.bulkAssignRun}
@@ -240,11 +265,25 @@ export function AssetTable({ rows, locale, people, canExport = false, empty }: {
                       <Link href={assetHref(locale, r.id)}>{r.assetNo}</Link>
                     </td>
                     {/* 말줄임하는 칸은 전체 글을 title 로(리뷰 R-63 라 · R-65 마) — 글은 DOM 에 그대로라 화면 읽기 · 찾기 · 복사는 전체를 본다 */}
-                    <td title={r.name}>{r.name}</td>
+                    <td title={r.name}>
+                      {r.name}
+                      {/* 외부 공개(03-flows 42 · 13-319 ①, 기준 그림 public-servers-1222) — 이름 바로 뒤. 무채색, 관리 · DB 포트가 모든 주소에 열렸으면 주황. title 은 짧은 근거 */}
+                      {r.publicTag && (
+                        <> <span className={`tag${r.publicTag.wide ? ' tag--late' : ''}`} title={publicText.why[r.publicTag.why]}>{publicText.tag}</span></>
+                      )}
+                      {/* 약한 설정(03-flows 26 · 13-320 ① · R-272, 기준 그림 wireless-1222) — 주황 태그 하나, 무엇이 약한지는 title */}
+                      {r.weakTitle && <> <span className="tag tag--late" title={r.weakTitle}>{ko.wireless.tag}</span></>}
+                      {/* 인터넷 통제(03-flows 26 · 13-322 · R-274) — 무채색, 가장 최근 확인에서 이상 있음이면 주황. title 은 대상 이유 */}
+                      {r.internetTag && <> <span className={`tag${r.internetTag.issue ? ' tag--late' : ''}`} title={r.internetTag.title}>{ko.internet.tag}</span></>}
+                      {/* 외부 공개 후보(03-flows 42 · 13-319 ②) — 이름 아래 둘째 줄 "외부 공개 후보 · IP" + 확인 · 아님 */}
+                      {r.publicCandidates?.map((ip) => <PublicCandidateLine key={ip} assetId={r.id} ip={ip} canAct={r.canAct} />)}
+                    </td>
                     <td title={r.classPath}>{r.classId ? <Link href={classHref(locale, r.classId)}>{r.classPath}</Link> : r.classPath}</td>
                     {/* 숨김이면 칸이 오지 않는다 — 본인 자산만 이름이 있다. id 는 이름과 같은 판정으로 온다 */}
                     <td title={r.holderName ? withPersonSub(r.holderName, r.holderSub) : undefined}>
                       {r.holderId && r.holderName ? <Link href={personHref(locale, r.holderId)}>{r.holderName}</Link> : (r.holderName ?? '')}
+                      {/* 공용(03-flows 6 "공용 배정" · R-273) — "공용 · 재무팀", 조직은 둘째 글자색 */}
+                      {!r.holderId && r.sharedOrgName && <>{ko.sharedHolder} · <span className="assets__shared-org">{r.sharedOrgName}</span></>}
                       {/* 같은 이름일 때만 "조직 · 직책"(13-135 · R-54) — 서버가 판정해 실었다 */}
                       {r.holderSub && <PersonSub {...r.holderSub} locale={locale} />}
                     </td>
@@ -265,6 +304,10 @@ export function AssetTable({ rows, locale, people, canExport = false, empty }: {
                       {r.auditUnchecked && <span className="tag">{ko.auditTag}</span>}
                       {/* 반출 태그(13-256 ②) — 자산 상세 머리와 같은 말 · 색 */}
                       {r.carry && <span className={`tag${r.carry === 'LATE' ? ' tag--late' : ''}`}>{r.carry === 'LATE' ? ko.carry.tagLate : ko.carry.tagOut}</span>}
+                      {/* 보안 미준수(13-278 ④) — 주황. 누르면 걸러지는 칩이 아니라 태그 */}
+                      {r.securityFail && <span className="tag tag--late">{endpointText.tagFail}</span>}
+                      {/* 목록에 없음(13-280 ④) — 클라우드 목록 대조에서 자원 ID 가 빠졌다. 주황 태그 */}
+                      {r.cloudMissing && <span className="tag tag--late">{cloudText.tagMissing}</span>}
                     </td>
                     <td className="assets__num">
                       {r.warrantyUntil ? (

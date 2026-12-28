@@ -4,11 +4,11 @@ import { kstDay, overflowsX, shownDay, uniqueTag, watchErrors } from './helpers'
 
 /**
  * 리뷰 R-192 — 구매 정보 가져오기(03-flows 14-2, 03-decisions 13-254, 기준 그림 purchase-import-1216).
- * - 비용·계약 더 보기(⋯) → "구매 정보 가져오기" → 예시 파일 받기(이 시험의 빈 자산이 자산번호 · 이름으로 들어 있다) → 고쳐 올리기 →
+ * - 비용·계약 더 보기(⋯) → "구매 정보 가져오기" → 예시 파일 다운로드(이 테스트의 빈 자산이 자산번호 · 이름으로 들어 있다) → 고쳐 올리기 →
  *   미리보기(변경 · 그대로 · 계약 연동 · 오류 네 가지) → 적용 → 결과 줄(같은 항목 · 순서) → 자산 상세 구매 정보.
- *   이 시험이 만든 자산만 파일에 넣으므로 공용 시험 DB 에서도 건수가 같다. 캡처는 빈 DB 로 찍는다(예시 파일 대수가 이 시험 몫만 보이게).
+ *   이 테스트가 만든 자산만 파일에 넣으므로 공용 테스트 DB 에서도 건수가 같다. 캡처는 빈 DB 로 찍는다(예시 파일 대수가 이 테스트 몫만 보이게).
  * - 권한 그룹 없는 사용자 — 화면 · api · 예시 파일 모두 404, ⋯ 에 없다.
- * 출처 IP 는 문서용 예약 대역 203.0.113.90 ~ 92(다른 시험과 겹치지 않음). 이름은 지어낸 값, 메일은 example.com. 캡처는 `SHOT_DIR` 이 있을 때만.
+ * 출처 IP 는 문서용 예약 대역 203.0.113.90 ~ 92(다른 테스트와 겹치지 않음). 이름은 지어낸 값, 메일은 example.com. 캡처는 `SHOT_DIR` 이 있을 때만.
  */
 const BASE = 'http://localhost:3000'
 
@@ -56,7 +56,7 @@ test('관리자 — ⋯ 에서 열어 예시 파일을 고쳐 올리고, 네 가
   await page.waitForURL(/\/ko\/costs\/purchase-import$/)
   await expect(page.getByRole('heading', { level: 1, name: '구매 정보 가져오기' })).toBeVisible()
   const steps = page.getByRole('list', { name: '진행 단계' })
-  await expect(steps.locator('[aria-current="step"]')).toContainText('예시 파일 받기')
+  await expect(steps.locator('[aria-current="step"]')).toContainText('예시 파일 다운로드')
 
   // 예시 파일 — 구매가 · 취득일이 둘 다 빈 자산의 자산번호 · 이름. 계약 연동 · 값 있는 자산은 없다
   const t = await page.request.get('/api/cost/purchase-import/template')
@@ -96,7 +96,7 @@ test('관리자 — ⋯ 에서 열어 예시 파일을 고쳐 올리고, 네 가
   await expect(errs.nth(0)).toContainText(`자산번호를 찾을 수 없습니다: "없는-${tag}"`)
   await expect(errs.nth(1)).toContainText('7행')
   await expect(errs.nth(1)).toContainText('구매가는 0 이상의 원 단위 정수로 적으십시오.')
-  await expect(errs.nth(1)).toContainText('취득일이 오늘 뒤입니다.')
+  await expect(errs.nth(1)).toContainText('취득일 — 미래 날짜 불가')
   const apply = preview.getByRole('button', { name: '오류 2줄을 빼고 2대 적용' })
   await expect(apply).toBeEnabled()
 

@@ -7,7 +7,7 @@ export const ko = {
 
   classTitle: '분류 관리',
   classHelp: '자산 분류 체계와 분류별 자산번호 규칙을 관리합니다.',
-  classEmpty: '등록된 분류가 없습니다. 머리의 "분류 추가" 로 대분류를 먼저 만듭니다.',
+  classEmpty: '등록된 분류가 없습니다. 화면 위 "분류 추가" 로 대분류를 먼저 만듭니다.',
   // 수정 권한이 없는 사람 — "분류 추가" 를 쓰라는 말을 하지 않는다(03-decisions 13-230, 리뷰 R-133)
   classEmptyView: '등록된 분류가 없습니다.',
   // 좌측 트리 + 우측 수정 칸(03-decisions ⑩ S-4 · S-2, 정본 Ex08, U-12e)
@@ -18,13 +18,13 @@ export const ko = {
   classColCode: '코드',
   classColAssets: '자산',
   classSideLabel: '분류 수정 영역',
-  classPickHint: '목록에서 분류를 고르면 여기서 이름 · 코드를 고치고 옮깁니다.',
+  classPickHint: '목록에서 분류를 선택하면 여기서 이름 · 코드를 수정하고 옮깁니다.',
   classPickHintView: '분류를 선택하면 상세가 표시됩니다.', // 수정 권한이 없는 사람(13-230)
   classEditTitle: '분류 수정',
   classNewTitle: '새 분류',
   classMore: '분류 더 보기',
   levelTags: ['', '대분류', '중분류', '소분류'],
-  leafTag: '말단 분류',
+  leafTag: '최하위 분류',
   className: '분류 이름',
   classCode: '분류 코드',
   classCodeHelp: '영문 대문자 2~4자. 자산번호의 분류 자리에 들어갑니다.',
@@ -35,6 +35,9 @@ export const ko = {
   /** 보조저장매체 표시(screens "분류 관리", 13-255). 위에서 켜면 하위는 켜진 채 바꿀 수 없다 */
   removableMedia: '보조저장매체',
   removableInherited: '상위 분류를 따름',
+  // 보안시스템 표시(13-314 · 리뷰 R-266, 기준 그림 security-systems-1222) — 뜻은 title
+  securitySystem: '보안시스템',
+  securitySystemTitle: '정기 점검 정책 검토 대상',
   lifeRange: '내용연수는 1 ~ 20 사이의 정수로 적으십시오.',
   nextNo: '다음 번호 미리보기',
   nextNoNote: '등록할 때 정해집니다 — 그사이 다른 자산이 등록되면 뒤로 밀립니다.',
@@ -44,8 +47,8 @@ export const ko = {
   saved: '저장했습니다.',
   warnTitle: '상위 분류를 옮길 때',
   warnLines: [
-    '자산이 붙은 말단 분류 아래로는 옮길 수 없습니다. 옮기면 그 분류가 말단이 아니게 되어 자산의 분류가 모호해집니다.',
-    '옮겨도 분류 코드와 이미 발급된 자산번호는 바뀌지 않습니다.',
+    '자산이 붙은 최하위 분류 아래로는 옮길 수 없습니다. 옮기면 그 분류가 최하위가 아니게 되어 자산의 분류가 모호해집니다.',
+    '옮겨도 분류 코드와 이미 발급된 자산번호는 변경되지 않습니다.',
     '옮긴 사람 · 시각 · 이전 상위 분류는 변경 이력에 남습니다.',
   ],
   colCode: '코드',
@@ -59,7 +62,7 @@ export const ko = {
   moveTitle: '옮기기',
   moveTo: '새 상위 분류',
   moveToRoot: '(맨 위 — 대분류로)',
-  movePick: '새 상위를 고르면 옮기면 바뀌는 것이 나옵니다.',
+  movePick: '새 상위를 선택하면 옮기면 변경되는 것이 나옵니다.',
   classMoveConfirm: '옮기기 확정',
   moveLevel: '단계',
   moveChildren: '함께 옮겨지는 하위 분류',
@@ -68,14 +71,14 @@ export const ko = {
   moveRemovedCount: '건의 자산에 값이 있습니다',
   moveNewlyRequired: '새로 필수가 되는 속성 — 값이 빈 자산은 다음에 수정할 때 채워야 저장됩니다',
   moveNewlyRequiredCount: '건의 자산이 비어 있습니다',
-  moveTypeChanged: '형식이 바뀌는 속성 — 이미 들어간 값이 새 형식에 맞지 않을 수 있습니다',
+  moveTypeChanged: '형식이 변경되는 속성 — 이미 들어간 값이 새 형식에 맞지 않을 수 있습니다',
   moveNone: '없음',
-  moveKeep: '분류 코드와 자산번호는 바뀌지 않습니다.',
+  moveKeep: '분류 코드와 자산번호는 변경되지 않습니다.',
   moveDone: '옮겼습니다.',
   moveRoot: '맨 위',
   moveBlocked: {
     INTO_ITSELF: '자기 자신이나 자기 하위 분류 아래로는 옮길 수 없습니다.',
-    SAME_PARENT: '지금과 같은 상위 분류입니다. 바뀌는 것이 없습니다.',
+    SAME_PARENT: '지금과 같은 상위 분류입니다. 변경되는 것이 없습니다.',
     TOO_DEEP: '옮기면 하위 분류까지 세어 3단계를 넘습니다. 분류는 대 · 중 · 소 3단계까지입니다.',
     PARENT_HAS_ASSETS: '새 상위 분류에 자산이 붙어 있습니다. 자산은 맨 아래 분류에만 붙으므로, 자산이 붙은 분류 아래로는 옮길 수 없습니다.',
   } as Record<'INTO_ITSELF' | 'SAME_PARENT' | 'TOO_DEEP' | 'PARENT_HAS_ASSETS', string>,
@@ -90,10 +93,10 @@ export const ko = {
     { title: '3 등록 화면 확인', body: '추가한 항목이 자산 등록 화면에 표시되는지 자산 등록 화면에서 확인합니다.' },
   ],
   // 빈 분류 — "속성 추가" 는 머리의 주 단추다(13-119). 추가할 수 없는 사람에게는 할 일을 적지 않는다(리뷰 R-77 라)
-  attrEmpty: "이 분류에는 속성이 없습니다. 머리의 '속성 추가' 로 첫 속성을 추가하십시오.",
+  attrEmpty: "이 분류에는 속성이 없습니다. 화면 위 '속성 추가' 로 첫 속성을 추가하십시오.",
   attrEmptyReadOnly: '이 분류에는 속성이 없습니다.',
-  attrPickClass: '분류를 먼저 고르십시오.',
-  attrClassGone: '고른 분류가 없습니다. 지워졌을 수 있습니다. 다시 고르십시오.',
+  attrPickClass: '분류를 먼저 선택하십시오.',
+  attrClassGone: '선택한 분류가 없습니다. 지워졌을 수 있습니다. 다시 선택하십시오.',
   /** 머리 주 단추 · 추가 칸(13-119, 리뷰 R-47) — 예전에는 표 아래 늘 펼쳐진 폼, 분류 고르기는 "불러오기" 단추였다 */
   attrAdd: '속성 추가',
   attrAddClose: '속성 추가 닫기',
@@ -118,7 +121,7 @@ export const ko = {
   attrTplTitle: '기본 속성 템플릿',
   attrTplTarget: (name: string) => `${name}에 추가`,
   attrTplClose: '닫기',
-  attrTplHelp: '자산 관리에서 자주 쓰는 속성을 묶어 둔 양식입니다. 필요한 항목만 골라 지금 분류에 추가하고, 나머지는 직접 추가하십시오.',
+  attrTplHelp: '자산 관리에서 자주 쓰는 속성을 묶어 둔 양식입니다. 필요한 항목만 선택해 지금 분류에 추가하고, 나머지는 직접 추가하십시오.',
   attrTplCount: (all: number, free: number) => `${all}개 · 새로 추가할 수 있는 것 ${free}개`,
   attrTplAll: '전체 선택',
   attrTplExists: '이미 있음',
@@ -126,33 +129,33 @@ export const ko = {
   // 타입의 다섯 값(06-glossary "화면 표기 단어집", 리뷰 R-44) — 기술 용어는 옮기지 않는다: 텍스트 · 선택 목록
   attrTplType: { text: '텍스트', number: '숫자', date: '날짜', boolean: '예 / 아니요', select: '선택 목록' } as Record<string, string>,
   attrTplSelect: (options: string) => `선택 목록 (${options})`,
-  attrTplNote: '이미 있는 항목(이 분류나 상위 분류에 같은 키가 있음)은 고를 수 없습니다. 가져온 항목은 직접 추가한 항목과 똑같이 고치고 지울 수 있습니다.',
+  attrTplNote: '이미 있는 항목(이 분류나 상위 분류에 같은 키가 있음)은 선택할 수 없습니다. 가져온 항목은 직접 추가한 항목과 똑같이 수정하고 지울 수 있습니다.',
   /** 항목 체크 칸 묶음의 이름(화면에는 숨김 — 읽기 프로그램용) */
   attrTplRows: (name: string) => `${name} 템플릿 항목`,
   attrTplPicked: (n: number) => `${n}개 선택`,
   attrTplCancel: '취소',
   attrTplAdd: (n: number) => `선택한 ${n}개 추가`,
-  attrEmptyTemplate: "이 분류에는 속성이 없습니다. 기본 속성 템플릿에서 가져오거나 머리의 '속성 추가' 로 첫 속성을 추가하십시오.",
+  attrEmptyTemplate: "이 분류에는 속성이 없습니다. 기본 속성 템플릿에서 가져오거나 화면 위 '속성 추가' 로 첫 속성을 추가하십시오.",
 
   // 속성 수정 칸(03-decisions 13-60 · 13-69 · 13-95, 리뷰 R-43, 기준 그림 U5). 막는 문구는 서버(service)와 칸이 같은 함수를 쓴다.
   attrEdit: '수정',
   attrEditTitle: '속성 수정',
   attrEditSide: '속성 수정 칸',
-  attrEditPick: '줄 끝의 "수정" 을 누르면 여기에서 고칩니다.',
-  attrEditGone: '고칠 속성이 없습니다. 지워졌을 수 있습니다.',
+  attrEditPick: '줄 끝의 "수정" 을 누르면 여기에서 수정합니다.',
+  attrEditGone: '수정할 속성이 없습니다. 지워졌을 수 있습니다.',
   attrEditClose: '속성 수정 닫기',
   attrMore: (label: string) => `${label} 더 보기`,
   attrDefinedAt: '정의된 곳',
   attrScope: (name: string, under: string[], n: number) =>
     under.length > 0 ? `${name} 및 하위 분류(${under.join(' · ')})에 적용 · ${n}대` : `${name}에 적용 · ${n}대`,
   attrScopeNote: '폐기한 자산은 세지 않습니다.',
-  attrOthers: (names: string[], key: string) => `${names.join(' · ')}에도 같은 키 ${key} 가 있지만 따로 정의된 것이라 함께 바뀌지 않습니다.`,
+  attrOthers: (names: string[], key: string) => `${names.join(' · ')}에도 같은 키 ${key} 가 있지만 따로 정의된 것이라 함께 변경되지 않습니다.`,
   attrLocked: '잠금',
-  attrKeyWhy: '가져오기 · 내보내기의 열 이름이라 바꾸지 않습니다',
+  attrKeyWhy: '가져오기 · 내보내기의 열 이름이라 변경하지 않습니다',
   /** 값이 있는 자산 — 폐기를 넣어 센다(13-95). 폐기가 있으면 괄호 */
   attrCount: (n: number, disposed: number) => (disposed > 0 ? `${n}대(폐기 ${disposed}대 포함)` : `${n}대`),
-  attrTypeLocked: (count: string) => `값이 있는 자산 ${count} — 값이 없을 때만 바뀝니다`,
-  attrTypeBlocked: (count: string) => `값이 있는 자산이 ${count} 있어 타입을 바꿀 수 없습니다.`,
+  attrTypeLocked: (count: string) => `값이 있는 자산 ${count} — 값이 없을 때만 변경됩니다`,
+  attrTypeBlocked: (count: string) => `값이 있는 자산이 ${count} 있어 타입을 변경할 수 없습니다.`,
   /** 필수로 바꿀 때 막는 문구(13-69) — 분류 이름 + 끝번호, 분류마다 " / ", 10대가 넘으면 "외 n대" */
   attrRequiredBlocked: (groups: { name: string; tails: string[] }[], rest: number) =>
     `[${groups.map((g) => `${g.name} ${g.tails.join(' · ')}`).join(' / ')}${rest > 0 ? ` 외 ${rest}대` : ''}]에 값이 비어 있어 필수로 지정할 수 없습니다.`,

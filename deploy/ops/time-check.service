@@ -1,0 +1,7 @@
+# 서버 시계 점검(05-operations "시각과 날짜", 리뷰 R-211). 호스트에 한 번 놓는다 — step-9-ec2 4-1.
+[Unit]
+Description=K-ITAM server clock check
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh /srv/ledger/ops/time-check.sh
