@@ -209,6 +209,8 @@ describe('옛 이름 · 옛 문구가 남지 않는다(03-decisions 13-154, 리�
   const SELF = 'modules/feedback/tests/rules.test.ts'
   const OLD_WORDS = ['어떻게 되어야 하는지', '어느 화면 이야기인지', '## 무엇이 일어났는지', '## 화면\n', '계정이 없으면 올리지 않아도', 'isLedgerIssue']
   const OLD_LABEL = 'from-ledger'
+  /** 용어집과 거기서 분리한 문서 */
+  const GLOSSARY = /^docs\/rulebook\/06-glossary(?:-[a-z]+)?\.md$/
 
   function files(dir: string): string[] {
     return readdirSync(join(ROOT, dir)).flatMap((n) => {
@@ -232,10 +234,10 @@ describe('옛 이름 · 옛 문구가 남지 않는다(03-decisions 13-154, 리�
       lines.forEach((line, i) => {
         const at = `${relative(ROOT, join(ROOT, f))}:${i + 1}`
         for (const w of OLD_WORDS.filter((w) => !w.includes('\n'))) {
-          if (line.includes(w) && !(f === 'docs/rulebook/06-glossary.md' && onlyInLastCell(line, w))) left.push(`${at} ${w}`)
+          if (line.includes(w) && !(GLOSSARY.test(f) && onlyInLastCell(line, w))) left.push(`${at} ${w}`)
         }
         if (/^#{2,3} 화면\s*$/.test(line)) left.push(`${at} ## 화면`)
-        if (line.includes(OLD_LABEL) && !RENAME.includes(f) && !(f === 'docs/rulebook/06-glossary.md' && onlyInLastCell(line, OLD_LABEL))) left.push(`${at} ${OLD_LABEL}`)
+        if (line.includes(OLD_LABEL) && !RENAME.includes(f) && !(GLOSSARY.test(f) && onlyInLastCell(line, OLD_LABEL))) left.push(`${at} ${OLD_LABEL}`)
       })
     }
     expect(left).toEqual([])

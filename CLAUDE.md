@@ -14,19 +14,21 @@ ISMS-P 인증에 대응하는 IT 자산 관리 시스템(ITAM)이다. 제품 이
 | 기능이 어떻게 동작해야 하는지 모름 | `docs/design/03-flows.md` |
 | 누가 무엇을 할 수 있는지 | `docs/design/07-permissions.md` |
 | service·api 를 씀 | `docs/design/04-architecture.md` + `docs/rulebook/03-service.md` |
-| 화면을 만듦 (색 · 테마 · 폰트 포함) | `docs/screens.md` + `docs/design-system.md` + `docs/rulebook/04-ui.md` → 그다음 Modern Web Guidance 로 찾아 본다(06-tech-choices 개발 도구) |
+| 화면을 만듦 (색 · 테마 · 폰트 포함) | `docs/screens.md` + `docs/design-system.md` + `docs/rulebook/04-ui.md`(메뉴는 `04-ui-menu.md`) → 그다음 Modern Web Guidance 로 찾아 본다(06-tech-choices 개발 도구) |
 | 로그인 · 권한 · IP · 첨부 · 내보내기 · 세션을 건드림 | security-audit 안내 모드(06-tech-choices 개발 도구) |
 | 테스트를 씀 | `docs/rulebook/05-test.md` |
-| 실행해서 확인함 | `docs/implementation/verify.md` |
+| 실행해서 확인함 | `docs/implementation/verify.md` (모듈 화면은 `verify-screens.md` · 브라우저 자동 테스트는 `verify-e2e.md`) |
 | 배포·백업·스케줄을 건드림 | `docs/design/05-operations.md` (AWS 보안그룹·IAM·S3 는 `docs/design/08-cloud.md`) |
 | 라이브러리를 추가하려 함 | `docs/design/06-tech-choices.md` |
-| 이름이나 화면에 보일 말을 정함 | `docs/rulebook/06-glossary.md` |
+| 이름이나 화면에 보일 말을 정함 | `docs/rulebook/06-glossary.md` (화면 문구는 `06-glossary-screens.md`) |
 | 차단되거나 애매함 | `docs/rulebook/07-pitfalls.md` |
 | PR 을 올림 · 문서를 더하거나 옮김 | `docs/review/00-protocol.md` |
 | 사람이 정해야 할 것이 차단하고 있음 | `docs/review/03-decisions.md` |
 | 번호(R-n · 13-n)로 지난 기록을 찾음 | `docs/records/` — R-150 은 `R-101-200.md`, 13-150 은 `13-101-200.md` |
 
 설계 문서가 안내서보다 우선한다. 두 문서가 다르면 코드를 변경하지 않고 질문 PR 을 제출한다(00-protocol "개발이 물을 때").
+
+**긴 문서는 여러 파일로 분리되어 있다.** 원래 문서의 "문서 구성" 표에서 필요한 파일만 선택해 읽는다. `05-operations "배포"` · `07-pitfalls 46` 같은 참조도 이 표에서 파일을 찾는다.
 
 해당 문서를 확인하지 않고 작성한 코드는 대부분 규칙을 위반한다. 분량이 짧으므로 작업 전에 먼저 읽는다.
 

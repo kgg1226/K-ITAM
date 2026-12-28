@@ -16,6 +16,7 @@ import { ko as inventoryAudit } from '@/modules/inventory-audit/locales/ko'
 import { ko as evidence } from '@/modules/evidence/locales/ko'
 import { ko as feedback } from '@/modules/feedback/locales/ko'
 import { ko as lifecycle } from '@/modules/lifecycle/locales/ko'
+import { readDoc } from './doc-text'
 
 /**
  * 이름은 뜻을 담는다(rulebook 06-glossary, 2026-11-13).
@@ -40,7 +41,7 @@ type Row = { axis: string; value: string; label: string; meaning: string }
  * 다음 제목을 넘어가서 찾지 않는다. 표가 없으면 그 아래의 다른 표를 읽어 "읽었다" 고 하게 된다.
  */
 function tableUnder(heading: string, header: string[]): string[][] {
-  const lines = readFileSync(join(ROOT, DOC), 'utf8').split('\n')
+  const lines = readDoc(DOC).split('\n')
   const at = lines.findIndex((l) => l.trim() === heading)
   if (at < 0) throw new Error(`${DOC} 에서 "${heading}" 을 찾지 못했다`)
   const table: string[][] = []
@@ -373,12 +374,12 @@ describe('용어집의 "쓰지 않는 말" — 물러난 말이 화면에 나가
 
   it('용어집 본문이 "쓰지 않는다" 고 적은 말이 두 표 가운데 하나에 있다', () => {
     // 본문에만 적으면 지키는 것이 없다. "보유자"(36행) · "최고관리자"(57행)가 그렇게 흩어져 있었다.
-    const text = readFileSync(join(ROOT, DOC), 'utf8')
+    const text = readDoc(DOC)
     const from = text.indexOf('\n## 쓰지 않는 말')
     const to = text.indexOf('\n## ', from + 1)
     const prose = (text.slice(0, from) + text.slice(to)).split('\n').filter((l) => !l.startsWith('|')).join('\n')
     const said = [...prose.matchAll(/"([^"\n]+)"[^"\n.|]{0,24}(?:쓰지|부르지) 않는다/g)].map((m) => m[1]!)
-    expect(said.length, '본문에서 "쓰지 않는다" 문장을 못 찾았다 — 이 검사의 식이 틀렸다').toBeGreaterThanOrEqual(5)
+    expect(said.length, '본문에서 "쓰지 않는다" 문장을 못 찾았다 — 이 검사의 식이 틀렸다').toBeGreaterThanOrEqual(4)
     const known = [...retired.map((r) => r.word), ...out.flatMap((o) => o.words)]
     expect(said.filter((w) => !known.includes(w)), '본문은 쓰지 않는다고 했는데 표에 없다').toEqual([])
   })

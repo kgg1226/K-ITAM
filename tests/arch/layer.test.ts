@@ -4,6 +4,7 @@ import { asSuper } from '@/tests/ctx'
 import { NAV_GROUPS, NAV_SECTIONS, PROFILE_MENU_FROM, allNavs, navGroupOf, navSections, profileMenuOf, sectionOf } from '@/core/slots'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
+import { readDoc } from './doc-text'
 
 const ROOT = process.cwd()
 
@@ -555,7 +556,7 @@ describe('사이드바 묶음은 04-ui 의 번호대 표대로 core 가 번호�
   const HEADLESS = /^\(머리 없음/
 
   function bands(): Band[] {
-    const lines = readFileSync(join(ROOT, 'docs/rulebook/04-ui.md'), 'utf8').split('\n')
+    const lines = readDoc('docs/rulebook/04-ui.md').split('\n')
     const at = lines.findIndex((l) => l.trim() === '## 메뉴 번호대')
     if (at < 0) throw new Error('04-ui 에서 "## 메뉴 번호대" 를 찾지 못했다')
     const table: string[][] = []

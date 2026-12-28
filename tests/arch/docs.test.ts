@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
+import { docParts } from './doc-text'
 
 /**
  * 문서 구성(03-decisions 13-382, `docs/review/00-protocol.md` "문서를 두는 곳").
  *
  * - 문서는 `docs` 아래 폴더 한 단계에만 둔다. 화면 시안의 README 만 그림과 함께 `docs/design/mockup/` 에 둔다.
  * - 작업 전에 읽는 문서는 25,000자를 넘지 않는다. 지난 기록(`records`) · 조사 문서(`survey`) · 시안 설명 · 업데이트 내역은 보지 않는다.
+ * - 긴 문서를 나누면 원래 문서에 "문서 구성" 표를 두고 나눈 파일을 모두 적는다. 코드 주석의 `05-operations "배포"` 같은 참조가 이 표로 찾아간다.
  * - 지적 R-n 은 `review/01-structure.md` 와 `records/R-<범위>.md` 를 합쳐 1번부터 빠짐없이 한 번씩 있고, 기록에는 닫힌 지적만 있다.
  *   결정 13-n 은 `review/03-decisions.md` 와 `records/13-<범위>.md` 를 합쳐 빠짐없이 있다. 옮기다 잃거나 두 번 적으면 여기서 걸린다.
  * - 가장 큰 번호는 `review` 에 남는다 — 다음 번호를 여기서 이어 붙인다.
@@ -22,14 +24,7 @@ const LIMIT = 25_000
 const LONG = [
   'docs/design/02-data-model.md',
   'docs/design/03-flows.md',
-  'docs/design/05-operations.md',
   'docs/design/07-permissions.md',
-  'docs/implementation/step-9.md',
-  'docs/implementation/verify.md',
-  'docs/rulebook/04-ui.md',
-  'docs/rulebook/05-test.md',
-  'docs/rulebook/06-glossary.md',
-  'docs/rulebook/07-pitfalls.md',
   'docs/screens.md',
 ]
 
@@ -82,6 +77,9 @@ const PLAIN_WORDS: [RegExp, string][] = [
 /** 용어집은 쓰지 않는 말을 적는 문서이고, 목록 넷은 기존 문장을 그대로 두기로 했다(13-384 ④) */
 const WORDS_EXEMPT = [
   'docs/rulebook/06-glossary.md',
+  'docs/rulebook/06-glossary-screens.md',
+  'docs/rulebook/06-glossary-changes.md',
+  'docs/rulebook/06-glossary-status.md',
   'docs/review/01-structure.md',
   'docs/review/03-decisions.md',
   'docs/review/05-questions.md',
@@ -162,6 +160,15 @@ describe('문서 구성 — 폴더 단계와 길이(13-382)', () => {
 
   it('긴 문서 목록에는 아직 기준을 넘는 문서만 있다', () => {
     expect(LONG.filter((p) => !existsSync(join(ROOT, p)) || lengthOf(read(p)) <= LIMIT), '나눈 문서는 LONG 에서 뺀다').toEqual([])
+  })
+
+  it('분리한 문서는 원래 문서의 "문서 구성" 표에 빠짐없이 있다', () => {
+    const listed = docs.filter(readBeforeWork).flatMap((p) => docParts(p).map((part) => ({ from: p, part })))
+    expect(listed.length, '"문서 구성" 표를 못 읽었다 — 이 검사의 식이 틀렸다').toBeGreaterThan(15)
+    expect(listed.filter(({ part }) => !docs.includes(part)).map(({ from, part }) => `${from} → ${part}`), '표에 있는데 파일이 없다').toEqual([])
+    const split = docs.filter((p) => readBeforeWork(p) && /^> v[\d.]+ .*에서 분리(?:했|한)/m.test(read(p)))
+    const missing = split.filter((p) => !listed.some(({ part }) => part === p))
+    expect(missing, '원래 문서의 "문서 구성" 표에 한 행을 더한다').toEqual([])
   })
 })
 

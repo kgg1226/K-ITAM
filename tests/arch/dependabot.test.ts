@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { readDoc } from './doc-text'
 
 /**
  * 라이브러리 취약점 자동 알림 · 버전 업데이트 PR · CI 치명 검사(03-decisions 13-288, review R-242 · ISMS-P 2.10.8).
@@ -116,7 +117,7 @@ describe('CI 치명 검사 — ci.yml test 작업(13-288 ②)', () => {
 
 describe('문서 — 05-operations · 증적 대응표', () => {
   it('05-operations 에 판 올림 절이 있고 설정 파일 · CI 기준을 적는다', () => {
-    const ops = read('docs/design/05-operations.md')
+    const ops = readDoc('docs/design/05-operations.md')
     const at = ops.indexOf('## 라이브러리 · 이미지 판 올림')
     expect(at, '05-operations "라이브러리 · 이미지 판 올림" 절이 없다').toBeGreaterThan(-1)
     const sec = ops.slice(at, ops.indexOf('\n## ', at + 1))

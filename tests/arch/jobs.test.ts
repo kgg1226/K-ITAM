@@ -4,6 +4,7 @@ import { join } from 'node:path'
 // 런타임 값을 읽는다 — 작업은 slot.ts 여러 곳에 흩어져 있고 합쳐 본 뒤에야 빠진 것이 드러난다.
 import { allJobs } from '@/core/slots'
 import { slots } from '@/modules'
+import { readDoc } from './doc-text'
 
 /**
  * 예약 작업의 정본은 `docs/design/05-operations.md` 의 "스케줄 작업"·"보관 기간 정리 작업" 표다.
@@ -22,7 +23,7 @@ const CRONTAB = 'deploy/backup/crontab'
 /** "보관 기간 정리 | 매일 02:00" — 보관 기간 정리 표의 작업은 모두 이 시각에 돈다. */
 const CLEANUP_CRON = '0 2 * * *'
 
-const md = readFileSync(join(ROOT, DOC), 'utf8')
+const md = readDoc(DOC)
 
 /** 그 머리글 바로 아래 첫 표를 칸으로 가른다. 머리 행과 구분선(`|---|`)은 뺀다. */
 function tableUnder(heading: string, header: string[]): string[][] {
