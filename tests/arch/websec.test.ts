@@ -107,7 +107,7 @@ describe('제품 보안 점검 기록(13-308)', () => {
     expect(existsSync(join(ROOT, p)), p).toBe(true)
     const doc = read(p)
     expect(doc).toContain('운영 배포 전 1회 · 이후 매년 1회')
-    expect(doc).toMatch(/\| 점검 \| 일자 \| 대상 판\(커밋\) \| 지적 \| 조치 \| 보고서 요지 \|/)
+    expect(doc).toMatch(/\| 점검 \| 일자 \| 대상 버전\(커밋\) \| 지적 \| 조치 \| 보고서 요지 \|/)
     expect(doc).toContain('**다음 예정**')
   })
 
