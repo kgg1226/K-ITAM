@@ -1109,6 +1109,8 @@ export const settingsText = {
   /** 연결 상태 태그 — 연결됨은 태그 없이 제품 이름 · 마지막 발송만(13-278 꼴) */
   messengerState: { OFF: '연결 안 됨', NOT_SET: '연결 안 됨', NO_HISTORY: '발송 기록 없음', FAILING: '발송 실패' },
   messengerFailing: (days: number) => `발송 실패 · ${days}일`,
+  /** 오늘 할 일 맨 아래 외부 연동 오류 표시의 짧은 이름(13-383 ④) */
+  messengerFailTodayName: '메신저',
   messengerLast: (at: string) => `마지막 발송 ${at}`,
   // "웹훅 주소" 칸(03-decisions 13-147, 03-flows 17, 리뷰 R-62) — 저장 뒤에는 끝 네 자리만
   webhookUrl: '웹훅 주소',
@@ -1332,6 +1334,8 @@ export const releaseText = {
   newer: (v: string) => `새 버전 v${v}`,
   publishedTitle: (d: string) => `공개 ${d}`,
   failing: (days: number) => `확인 실패 · ${days}일`,
+  /** 오늘 할 일 맨 아래 외부 연동 오류 표시의 짧은 이름(13-383 ④) — 새 버전 · 보안 업데이트 미적용은 넣지 않는다 */
+  failTodayName: '업데이트 확인',
   lastOk: (at: string) => `마지막 성공 ${at}`,
   noRun: '확인 기록 없음',
   off: '연결 안 됨',

@@ -1,6 +1,6 @@
 # 02 데이터 모델 — 소프트웨어와 계정
 
-> v1.0 · 2026-12-29 · `02-data-model.md` 에서 분리했다(03-decisions 13-382). 다른 절의 위치는 그 문서의 "문서 구성" 표에 있다.
+> v1.1 · 2026-12-29 · 문체 정리(03-decisions 13-384) · `02-data-model.md` 에서 분리했다(03-decisions 13-382). 다른 절의 위치는 그 문서의 "문서 구성" 표에 있다.
 
 ### software — 소프트웨어
 
@@ -8,14 +8,14 @@ id, name, vendor, type(saas / internal / package), note?, **managerId?**, **mana
 
 | 컬럼 | 설명 |
 |---|---|
-| `managerId` | person. **관리 책임자**(2026-11-23, U-9). 그 소프트웨어의 할당·해제와 요청 처리를 한다(07-permissions). 변경하면 `change_log` 에 남는다. 맡은 사람이 퇴사해도 **비우지 않는다** — 소프트웨어 목록 '관리 책임자 재지정 필요' 에 나온다(U5-7 · 13-167) |
+| `managerId` | person. **관리 책임자**(2026-11-23, U-9). 그 소프트웨어의 할당·해제와 요청 처리를 한다(07-permissions). 변경하면 `change_log` 에 남는다. 담당자가 퇴사해도 **비우지 않는다** — 소프트웨어 목록 '관리 책임자 재지정 필요' 에 나온다(U5-7 · 13-167) |
 | `managerPendingId` | person. 이관을 기다리는 관리 책임자(2026-11-24, 03-decisions 8-3). 자산의 같은 컬럼과 같다 |
 | `companyWide` | **전사 공통** 표시. 켜면 직무와 상관없이 모든 재직자의 기본 라이선스로 본다(임직원 상세의 "부여 근거 · 전사 공통"). 기본 `false` |
-| `expectedRaisePct` | **관리자가 적은 내년 예상 인상률(%)**(2026-12-04, 03-decisions 13-189). 소수 한 자리, −50 ~ 100. 있으면 재무 "내년 예상" 이 갱신 기록 · 회사 평균 · 소비자물가 대신 이 값을 쓴다. 변경하면 `change_log`. 소유 모듈은 account 지만 화면은 `cost.amount` 가 있을 때만 보인다 |
+| `expectedRaisePct` | **관리자가 입력한 내년 예상 인상률(%)**(2026-12-04, 03-decisions 13-189). 소수 한 자리, −50 ~ 100. 있으면 재무 "내년 예상" 이 갱신 기록 · 회사 평균 · 소비자물가 대신 이 값을 쓴다. 변경하면 `change_log`. 소유 모듈은 account 지만 화면은 `cost.amount` 가 있을 때만 보인다 |
 
 내부 시스템도 포함한다. 좌석 수는 없어도 관리자/사용자 계정이 나뉘기 때문이다.
 
-**계약을 가리키는 컬럼을 두지 않는다.** 소프트웨어 ↔ 계약은 `contract_target` **하나로만** 연결한다. 양쪽에 기재하면 한쪽만 수정됐을 때 어느 짝이 맞는지 알 수 없다 — 연간에서 월간으로 새 계약을 맺으면서 `software.contractId` 만 변경하고 `contract_target` 을 그대로 두는 식이다. 한 소프트웨어에 계약이 여러 개일 수 있고(월간 계약 + 좌석 추가 계약) 한 계약이 여러 대상을 덮을 수도 있으므로 관계표가 맞는 모양이다.
+**계약을 참조하는 컬럼을 두지 않는다.** 소프트웨어 ↔ 계약은 `contract_target` **하나로만** 연결한다. 양쪽에 기재하면 한쪽만 수정됐을 때 어느 짝이 맞는지 알 수 없다 — 연간에서 월간으로 새 계약을 맺으면서 `software.contractId` 만 변경하고 `contract_target` 을 그대로 두는 식이다. 한 소프트웨어에 계약이 여러 개일 수 있고(월간 계약 + 좌석 추가 계약) 한 계약이 여러 대상을 포함할 수도 있으므로 관계표가 맞는 모양이다.
 
 "지금 유효한 계약" 은 `contract_target` 을 타고 `contract.endDate` 로 선택한다. 컬럼으로 보유하고 있지 않는다.
 
@@ -31,7 +31,7 @@ id, name, vendor, type(saas / internal / package), note?, **managerId?**, **mana
 | createdBy | 기록한 로그인 계정(`user.id`) |
 | createdAt | 기록 시각 |
 
-`account` 모듈의 테이블이다(`software` 옆). 다시 검토하면 새 행을 더하고 지난 행은 남는다 — 화면은 검토일이 가장 늦은 행(같은 날이면 늦게 기록한 행)을 보인다. 소프트웨어를 삭제하면 행과 파일을 함께 삭제한다. 저장은 `change_log` `SW_REVIEW` 와 같은 트랜잭션(03-flows 35). 첨부(`attachment`)는 lifecycle 의 표이고 lifecycle 은 account 와 같은 층 1 이라(같은 층끼리 참조 금지) 쓸 수 없어 서약서(`security_pledge`)와 같이 `FileStore` 에 직접 둔다.
+`account` 모듈의 테이블이다(`software` 옆). 다시 검토하면 새 행을 추가하고 지난 행은 남는다 — 화면은 검토일이 가장 늦은 행(같은 날이면 늦게 기록한 행)을 보인다. 소프트웨어를 삭제하면 행과 파일을 함께 삭제한다. 저장은 `change_log` `SW_REVIEW` 와 같은 트랜잭션(03-flows 35). 첨부(`attachment`)는 lifecycle 의 표이고 lifecycle 은 account 와 같은 층 1 이라(같은 층끼리 참조 금지) 쓸 수 없어 서약서(`security_pledge`)와 같이 `FileStore` 에 직접 둔다.
 
 ### license_plan — 라이선스 플랜
 
@@ -43,9 +43,9 @@ Sketchline 의 보기 전용·개발·Professional, Docuworks 의 Standard·Prem
 
 `seatTotal` 이 **null 이면 좌석 상한이 없다**(뷰어처럼 무제한·무료). `0` 은 "좌석을 다 뺐다" 로 뜻이 다르다. 상한이 없으면 화면에 바를 그리지 않고 이용자 수만 기재한다.
 
-`(id, softwareId)` 에 유니크를 둔다. 계정이 **같은 소프트웨어의** 플랜만 가리키도록 복합 외래키를 받쳐 주기 위한 것이다.
+`(id, softwareId)` 에 유니크를 둔다. 계정이 **같은 소프트웨어의** 플랜만 참조하도록 복합 외래 키를 두어 주기 위한 것이다.
 
-**`isDefault` — 기본 플랜**(2026-12-01, 03-decisions 13-123 · 리뷰 R-38). 플랜을 따로 두지 않는 소프트웨어도 좌석 상한 · 좌석당 단가를 가지도록, 소프트웨어마다 **하나**의 기본 플랜을 둔다(부분 유니크 `license_plan_one_default` — `isDefault` 인 행은 소프트웨어마다 하나). 소프트웨어를 만들 때 저절로 생기고(`name` 컬럼이 비지 않으므로 "기본 플랜" 으로 기재한다. **기본 플랜 하나뿐이면 플랜 이름을 어디에도 보이지 않는다**(13-127) — 소프트웨어 상세의 플랜 요약 테이블 · 플랜 칩 · 계정 목록의 플랜 열, 소프트웨어 목록 · 계정 관리 목록 · 임직원 상세 라이선스의 플랜 컬럼은 비우고, 할당 묶음 · 임직원 상세 부여는 플랜을 선택하지 않고 기본 플랜으로 넣으며, 내보내기의 플랜 열은 빈 칸이다. 좌석 · 월간 비용은 소프트웨어 상세 요약 줄에, 상한 · 단가 · 단가 기준은 소프트웨어 등록 · 수정 컬럼에 보인다. 다른 플랜과 함께 남아 있으면 — 옮기지 않은 계정이 있을 때 — 어디서나 "기본 플랜" 으로 보인다), 소프트웨어를 삭제할 때 계정이 없으면 함께 삭제한다. 다른 플랜을 처음 더하면 기본 플랜의 계정을 그 플랜으로 옮길지 묻는다. 옮긴 뒤 기본 플랜이 비고 지난 달 비용 기록(`plan_seat_month`)이 없으면 기본 플랜을 삭제한다(`PLAN_DELETE`). 다만 아래 셋 중 하나가 가리키면 삭제하지 않고 남긴다 — 직무 기본 라이선스(`job_default_plan`) · 라이선스 요청(`account_request`) · **업무 도구 연동 라이선스(`seat_sync_sku.planId`, 2026-12-23 03-decisions 13-351 ③ · 리뷰 R-295 — 플랜을 처음 더해도 연결은 기본 플랜에 남는다)**. 남은 기본 플랜은 다른 플랜과 함께 있으므로 "기본 플랜" 으로 보인다(13-127). 마이그레이션(`20261201120000_plan_seat_month`)이 플랜 없는 소프트웨어마다 기본 플랜을 만들고 그 소프트웨어의 플랜 없는 계정을 이어 좌석을 켠다 — 상한 · 단가가 없어 비용은 변경되지 않는다. 플랜이 이미 있는 소프트웨어의 플랜 없는 계정(관리 전용)은 변경하지 않는다.
+**`isDefault` — 기본 플랜**(2026-12-01, 03-decisions 13-123 · 리뷰 R-38). 플랜을 따로 두지 않는 소프트웨어도 좌석 상한 · 좌석당 단가를 가지도록, 소프트웨어마다 **하나**의 기본 플랜을 둔다(부분 유니크 `license_plan_one_default` — `isDefault` 인 행은 소프트웨어마다 하나). 소프트웨어를 만들 때 자동으로 생기고(`name` 컬럼이 비지 않으므로 "기본 플랜" 으로 기재한다. **기본 플랜 하나뿐이면 플랜 이름을 어디에도 보이지 않는다**(13-127) — 소프트웨어 상세의 플랜 요약 테이블 · 플랜 칩 · 계정 목록의 플랜 열, 소프트웨어 목록 · 계정 관리 목록 · 임직원 상세 라이선스의 플랜 컬럼은 비우고, 할당 묶음 · 임직원 상세 부여는 플랜을 선택하지 않고 기본 플랜으로 넣으며, 내보내기의 플랜 열은 빈 칸이다. 좌석 · 월간 비용은 소프트웨어 상세 요약 줄에, 상한 · 단가 · 단가 기준은 소프트웨어 등록 · 수정 컬럼에 보인다. 다른 플랜과 함께 남아 있으면 — 옮기지 않은 계정이 있을 때 — 어디서나 "기본 플랜" 으로 보인다), 소프트웨어를 삭제할 때 계정이 없으면 함께 삭제한다. 다른 플랜을 처음 추가하면 기본 플랜의 계정을 그 플랜으로 옮길지 확인한다. 옮긴 뒤 기본 플랜이 비고 지난 달 비용 기록(`plan_seat_month`)이 없으면 기본 플랜을 삭제한다(`PLAN_DELETE`). 다만 아래 셋 중 하나가 참조하면 삭제하지 않고 남긴다 — 직무 기본 라이선스(`job_default_plan`) · 라이선스 요청(`account_request`) · **업무 도구 연동 라이선스(`seat_sync_sku.planId`, 2026-12-23 03-decisions 13-351 ③ · 리뷰 R-295 — 플랜을 처음 더해도 연결은 기본 플랜에 남는다)**. 남은 기본 플랜은 다른 플랜과 함께 있으므로 "기본 플랜" 으로 보인다(13-127). 마이그레이션(`20261201120000_plan_seat_month`)이 플랜 없는 소프트웨어마다 기본 플랜을 만들고 그 소프트웨어의 플랜 없는 계정을 연결해 좌석을 켠다 — 상한 · 단가가 없어 비용은 변경되지 않는다. 플랜이 이미 있는 소프트웨어의 플랜 없는 계정(관리 전용)은 변경하지 않는다.
 
 ### plan_seat_month — 플랜의 달별 좌석 · 단가 (2026-12-01, 03-decisions 13-121 · 13-125 · 13-126, 리뷰 R-38)
 
@@ -72,17 +72,17 @@ id, planId, softwareId, period(YYYY-MM), seatCap?, seatsUsed, unitPrice?, unitPr
 | sharedAccountResponsibleId? | 공용계정 책임자. 컬럼은 `shared_account_responsible_id` |
 | sharedAccountResponsiblePendingId? | 이관을 기다리는 공용계정 책임자(2026-11-24, 03-decisions 8-3). 컬럼은 `shared_account_responsible_pending_id`. 자산의 `managerPendingId` 와 같다 |
 | status | ACTIVE / SUSPENDED / RELEASED |
-| autoProvider? · autoSyncedAt? · autoOff · autoMissingAt? | 업무 도구 시트 자동 반영(2026-12-23, 03-flows 41 · 03-decisions 13-349 · 리뷰 R-293). `autoProvider` 는 이 할당을 넣은 공급자(`GOOGLE` · `MICROSOFT`, 비면 직접 넣음) — 화면의 회색 "자동" 태그. `autoSyncedAt` 은 마지막으로 공급자 배정과 맞은 수집 시각(태그 title). `autoOff` 는 사람이 자동 할당을 직접 수정했는가 — 켜지면 태그가 사라지고 수집이 덮지도 해제하지도 않는다. `autoMissingAt` 은 공급자 배정에 없는데 자동 해제 대상이 아니라 확인 필요 "연동에 없음" 에 업로드 시각(다시 보이면 · 해제되면 비운다) |
+| autoProvider? · autoSyncedAt? · autoOff · autoMissingAt? | 업무 도구 시트 자동 반영(2026-12-23, 03-flows 41 · 03-decisions 13-349 · 리뷰 R-293). `autoProvider` 는 이 할당을 넣은 공급자(`GOOGLE` · `MICROSOFT`, 비면 직접 넣음) — 화면의 회색 "자동" 태그. `autoSyncedAt` 은 마지막으로 공급자 배정과 맞은 수집 시각(태그 title). `autoOff` 는 사람이 자동 할당을 직접 수정했는가 — 켜지면 태그가 사라지고 수집이 덮어쓰지도 해제하지도 않는다. `autoMissingAt` 은 공급자 배정에 없는데 자동 해제 대상이 아니라 확인 필요 "연동에 없음" 에 업로드 시각(다시 보이면 · 해제되면 비운다) |
 
-`status` 는 **계정 자체의 상태**다. "회수 대기" 는 여기에 넣지 않는다 — `personId` 가 가리키는 사람이 `LEFT` 인데 계정이 `ACTIVE` 면 그것이 회수 대기이므로, 컬럼을 따로 두면 두 값이 불일치할 자리가 생긴다. 상태는 **파생**으로 본다.
+`status` 는 **계정 자체의 상태**다. "회수 대기" 는 여기에 넣지 않는다 — `personId` 가 참조하는 사람이 `LEFT` 인데 계정이 `ACTIVE` 면 그것이 회수 대기이므로, 컬럼을 따로 두면 두 값이 불일치할 가능성이 생긴다. 상태는 **파생**으로 본다.
 
 `isAdmin` 과 `consumesSeat` 는 별개 축이다. 관리자이면서 좌석을 쓰지 않는 계정이 실제로 있다(라이선스 없는 그룹웨어 최고 관리자 계정). 좌석 집계는 `consumesSeat` 만 집계한다.
 
-DB 가 차단하는 것 넷. 전부 service 규율에 맡기면 한 곳만 누락해도 조용히 불일치한다.
+DB 가 차단하는 것 넷. 전부 service 규율에 의존하면 한 곳만 누락해도 경고 없이 불일치한다.
 
 | 차단 대상 | 이유 |
 |---|---|
-| 다른 소프트웨어의 플랜을 가리킴 | 좌석 집계가 엉뚱한 소프트웨어에 붙는다 |
+| 다른 소프트웨어의 플랜을 가리킴 | 좌석이 다른 소프트웨어에 집계된다 |
 | `consumesSeat` 인데 `planId` 가 없음 | 묶을 플랜이 없어 **어느 좌석 바에도 나타나지 않는다.** 10석을 다 썼다고 보이는데 실제로는 11명이 쓴다 |
 | 공용계정에 책임자가 없음 / 개인 계정에 책임자가 있음 | 03-flows 11 의 "책임자 1명 상시 유지" |
 | 같은 사람이 같은 플랜을 두 번 | 라이선스 수량을 한 사람이 둘 차지한다. 다른 플랜 둘(풀 + 뷰어)은 허용한다 |
@@ -105,7 +105,7 @@ DB 가 차단하는 것 넷. 전부 service 규율에 맡기면 한 곳만 누�
 |---|---|
 | id · provider · startedAt · finishedAt? | |
 | ok | 성공 여부 |
-| users · assigned · released · kept · unmatched · missing · over | 받은 배정 수 · 자동 할당 · 자동 해제 · 그대로 · 확인 필요(사람 없음 · 이메일 중복) · 연동에 없음 · 상한 넘긴 플랜 수 |
+| users · assigned · released · kept · unmatched · missing · over | 받은 배정 수 · 자동 할당 · 자동 해제 · 그대로 · 확인 필요(사람 없음 · 이메일 중복) · 연동에 없음 · 상한을 초과한 플랜 수 |
 | failReason? | `CONFIG` · `AUTH` · `HTTP` · `NETWORK` · `PARSE` — 응답 본문 · 주소 · 자격 · 이메일은 기재하지 않는다(절대 규칙 9) |
 
 외부 연동 줄의 마지막 수집 · 실패 일수가 읽는다. 1년 뒤 삭제한다.
@@ -122,15 +122,15 @@ DB 가 차단하는 것 넷. 전부 service 규율에 맡기면 한 곳만 누�
 
 ### seat_sync_email_link — 연결을 기억한 이메일 (2026-12-23, 13-349 ⑤ · 리뷰 R-293)
 
-email(기본키, 소문자) · personId · linkedBy? · linkedAt. 확인 필요 줄에서 사람을 연결하면 남는다 — 같은 이메일은 다시 묻지 않는다. 사람을 파기하면 다음 수집이 삭제한다(층 0 의 파기가 층 1 의 테이블을 쓰지 않는다).
+email(기본키, 소문자) · personId · linkedBy? · linkedAt. 확인 필요 줄에서 사람을 연결하면 남는다 — 같은 이메일은 다시 확인하지 않는다. 사람을 파기하면 다음 수집이 삭제한다(층 0 의 파기가 층 1 의 테이블을 쓰지 않는다).
 
 ### seat_sync_unmatched — 확인 필요 공급자 배정 (2026-12-23, 13-349 ⑤ · 리뷰 R-293)
 
-provider · email · skuKey(묶음 기본키) · reason(`NO_PERSON` · `DUPLICATE`) · firstSeenAt. 실행마다 그 공급자 몫을 다시 쓴다(처음 보인 시각은 이어받는다). 연결 안 된 SKU 의 배정은 넣지 않는다.
+provider · email · skuKey(묶음 기본키) · reason(`NO_PERSON` · `DUPLICATE`) · firstSeenAt. 실행마다 그 공급자 해당분을 다시 저장한다(처음 표시된 시각은 유지한다). 연결 안 된 SKU 의 배정은 넣지 않는다.
 
 ### unlisted_app — 원장에 없는 업무 도구 (2026-12-26, 03-flows 47 · 03-decisions 13-359 · 리뷰 R-301)
 
-provider(`MICROSOFT` — Google 은 13-359 ⑥ 뒤) · appKey(공급자의 앱 키 — Microsoft 서비스 주체 id) — 묶음 기본키. name(앱 이름, 200자) · userCount(사용자 수, 목록에서 내리면 0) · allUsers(관리자 전체 동의 — 화면 "전체") · firstSeenAt · lastSeenAt · softwareId?(이어진 소프트웨어, 삭제하면 `SetNull` — 행이 다시 보인다) · linkedAt?(연결한 시각 — 자동으로 이었으면 linkedBy 없음) · linkedBy? · excludedAt?(대상 아님) · excludedBy?. 판정 = 이어짐 · 대상 아님 · 판정 안 함(둘 다 없음). 행은 삭제하지 않는다(판정 기억). 소유 모듈은 account.
+provider(`MICROSOFT` — Google 은 13-359 ⑥ 뒤) · appKey(공급자의 앱 키 — Microsoft 서비스 주체 id) — 묶음 기본키. name(앱 이름, 200자) · userCount(사용자 수, 목록에서 내리면 0) · allUsers(관리자 전체 동의 — 화면 "전체") · firstSeenAt · lastSeenAt · softwareId?(연결된 소프트웨어, 삭제하면 `SetNull` — 행이 다시 보인다) · linkedAt?(연결한 시각 — 자동으로 이었으면 linkedBy 없음) · linkedBy? · excludedAt?(대상 아님) · excludedBy?. 판정 = 연결됨 · 대상 아님 · 판정 안 함(둘 다 없음). 행은 삭제하지 않는다(판정 기억). 소유 모듈은 account.
 
 ### unlisted_app_run — 원장에 없는 업무 도구 수집 실행 (2026-12-26, 리뷰 R-301)
 
@@ -155,9 +155,9 @@ id, softwareId, planId?, personId, kind(ASSIGN / RELEASE), **source(SELF / JOB_D
 
 jobRoleId, softwareId, planId?, createdAt. 기본 키 (jobRoleId, softwareId).
 
-직무마다 기본으로 주는 라이선스다. **`account` 의 테이블이다** — 소프트웨어·플랜을 가리키므로 층 1 이 갖는다. `directory`(층 0)의 `job_role` 을 가리키는 것은 하위 층을 보는 것이라 괜찮다.
+직무마다 기본으로 주는 라이선스다. **`account` 의 테이블이다** — 소프트웨어·플랜을 참조하므로 층 1 이 갖는다. `directory`(층 0)의 `job_role` 을 참조하는 것은 하위 층을 보는 것이라 괜찮다.
 
-- `(planId, softwareId)` 는 `license_plan(id, softwareId)` 를 가리키는 복합 외래 키다(`software_account` 와 같다). 플랜을 비우면 그 소프트웨어의 첫 플랜을 고르게 둔다. "첫 플랜" 은 `order` 오름 → `createdAt` → id 순이다(2026-12-04, 13-176 ② — 플랜을 더해도 기본으로 붙는 플랜이 변경되지 않게).
+- `(planId, softwareId)` 는 `license_plan(id, softwareId)` 를 참조하는 복합 외래 키다(`software_account` 와 같다). 플랜을 비우면 그 소프트웨어의 첫 플랜을 고르게 둔다. "첫 플랜" 은 `order` 오름 → `createdAt` → id 순이다(2026-12-04, 13-176 ② — 플랜을 추가해도 기본으로 연결되는 플랜이 변경되지 않게).
 - 직무를 삭제하면 함께 삭제한다(`ON DELETE CASCADE`). 소프트웨어를 삭제하려면 이 줄부터 제외해야 한다(Restrict).
 - **자동으로 할당하지 않고 할당 요청을 만든다**(2026-11-24, 03-decisions 7-9 — 3안). 입사하거나 직무가 변경된 사람에게 이 행마다 `account_request`(`JOB_DEFAULT`)가 생긴다(03-flows 21). 임직원 상세의 라이선스 부여 묶음도 이 행으로 미리 선택해 둔다.
 
@@ -165,4 +165,4 @@ jobRoleId, softwareId, planId?, createdAt. 기본 키 (jobRoleId, softwareId).
 
 id, accountId, personId, recordedAt, recordedBy
 
-**시점마다 행이 쌓인다.** 현재 명단을 덮어쓰지 않는다. 연 1회 실사와 책임자 변경 때 기록한다.
+**시점마다 행이 누적된다.** 현재 명단을 덮어쓰지 않는다. 연 1회 실사와 책임자 변경 때 기록한다.

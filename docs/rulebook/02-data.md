@@ -15,7 +15,7 @@
 
 ### 예외 — `prisma/schema/auth.prisma`
 
-Better Auth 가 생성하는 `User` · `Session` · `Account` · `Verification` 네 모델은 위 규칙을 적용하지 않는다. 손으로 고치지 않는다.
+Better Auth 가 생성하는 `User` · `Session` · `Account` · `Verification` 네 모델은 위 규칙을 적용하지 않는다. 수동으로 고치지 않는다.
 
 | 규칙 | 이 파일의 예외 | 이유 |
 |---|---|---|

@@ -24,7 +24,7 @@ import {
   hasWorkspaceConn, listSealedWorkspaceConns, listWorkspaceConnMeta, openWorkspaceConn, removeWorkspaceConn, resealWorkspaceConn, saveWorkspaceConn,
 } from '@/core/app/workspace/connection'
 import {
-  fetchSeats, overPlans, SEAT_FAIL_WARN_DAYS, parseSeatConn, realSeatFetch, reconcileSeats, seatEmailOf, seatHintOf, seatReasonOf, verifySeatConn,
+  fetchSeats, overPlans, parseSeatConn, realSeatFetch, reconcileSeats, seatEmailOf, seatHintOf, seatReasonOf, verifySeatConn,
   type SeatFailReason, type SeatFetch, type SeatProvider, type SeatSnapshot,
 } from './seat-sync'
 import { autoLinkOf, fetchUnlistedApps, similarSoftware, softwareIndex, type FoundApp } from './unlisted-apps'
@@ -54,6 +54,7 @@ import type {
 } from './dto'
 import { fields, managerFilterOf } from './visibility'
 import { ko } from './locales/ko'
+import type { IntegrationStatus } from '@/core/domain/integration'
 
 /**
  * 플랜의 순서 하나 — 순서 값 → 먼저 만든 것 → id(03-decisions 13-176 ②, rules `PLAN_ORDER_KEYS`, 리뷰 R-90 가).
@@ -3358,10 +3359,18 @@ export async function countSeatChecksToday(ctx: Ctx): Promise<{ count: number; r
   return { count: [...got.values()].reduce((a, b) => a + b, 0), reasons }
 }
 
-/** 외부 연동 오류 줄의 "업무 도구"(13-376 ⑤) — 수집 실패가 2일을 넘은 공급자. 최고 관리자 · 기능 켜짐일 때만(외부 연동 줄과 같은 판정) */
-export async function listFailingSeatSyncs(ctx: Ctx, now = new Date()): Promise<SeatProvider[]> {
+/**
+ * 외부 연동 상태 한 틀(03-decisions 13-383 ⑤ · 리뷰 R-314) — 업무 도구 시트 수집. 공급자 줄(`listSeatConnections`, 설정 화면과 같은 값)을
+ * 하나로 모은다 — 실패하는 공급자가 있으면 FAILING(가장 오래된 실패의 날 수). 최고 관리자 · 기능 켜짐일 때만, 아니면 null
+ */
+export async function getSeatIntegration(ctx: Ctx, now = new Date()): Promise<IntegrationStatus | null> {
+  if (!isSuperadmin(ctx) || !isFeatureOn(ctx.features, SEAT_FEATURE)) return null
   const lines = await listSeatConnections(ctx, now)
-  return lines.filter((l) => l.failDays > SEAT_FAIL_WARN_DAYS).map((l) => l.provider)
+  const lastOkAt = lines.map((l) => l.lastOk?.at ?? null).filter((x): x is string => x !== null).sort().at(-1) ?? null
+  const failDays = Math.max(0, ...lines.map((l) => l.failDays))
+  if (failDays > 0) return { key: 'seat', state: 'FAILING', lastOkAt, failDays }
+  if (lastOkAt) return { key: 'seat', state: 'CONNECTED', lastOkAt, failDays: 0 }
+  return { key: 'seat', state: lines.some((l) => l.connection) ? 'NO_HISTORY' : 'NOT_SET', lastOkAt: null, failDays: 0 }
 }
 
 /** 확인 필요 건수에 더할 업무 도구 줄 수(대시보드 · 필터 버튼 — 새 원 없이 합친다, 13-349 ⑤) */

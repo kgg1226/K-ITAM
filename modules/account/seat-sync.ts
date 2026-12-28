@@ -8,6 +8,7 @@
 //   실패는 이유 코드(`CONFIG` · `AUTH` · `HTTP` · `NETWORK` · `PARSE`)로만 넘긴다. 리디렉션을 따르지 않는다.
 // - 저장은 `service.ts` 의 `runSeatSync` 가 한다. 대조 규칙(`reconcileSeats`)은 DB 없이 값만 받는 순수 함수다.
 
+import { INTEGRATION_FAIL_WARN_DAYS } from '@/core/domain/integration'
 import {
   apiGet, GOOGLE_LICENSING, GOOGLE_PRODUCT, googleToken, GRAPH, msNextUrl, msToken, SeatHttpError, SeatParseError,
   type GoogleConn, type MicrosoftConn, type SeatConn, type SeatFetch, type SeatProvider,
@@ -22,7 +23,7 @@ export {
 } from '@/core/app/workspace/http'
 
 /** 수집 실패가 이 날수를 넘으면 외부 연동 줄을 주황으로(13-342 · 13-278 과 같다) */
-export const SEAT_FAIL_WARN_DAYS = 2
+export const SEAT_FAIL_WARN_DAYS = INTEGRATION_FAIL_WARN_DAYS
 /** 한 번의 수집에서 넘지 않는 쪽 수 — 응답이 다음 쪽을 끝없이 주어도 멈춘다 */
 const MAX_PAGES = 500
 /** Microsoft 권한 이름 — 저장 전 확인에서 권한이 없던 것을 외부 연동 줄 title 에 */

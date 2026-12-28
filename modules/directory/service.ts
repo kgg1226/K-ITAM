@@ -16,10 +16,10 @@ import { daysBetween, dayOf, dayToDate, kstDayStart, kstToday, shiftDayYears, sh
 import { maskLogin } from '@/core/domain/mask'
 import { isFeatureOn } from '@/core/domain/features'
 import {
-  SYNC_FAIL_WARN_DAYS, UNKNOWN_STALE_DAYS, docusignSession, fetchDocusign, fetchDocusignFile, fetchXapi, matchRecords, realSyncFetch, reasonOf,
+  UNKNOWN_STALE_DAYS, docusignSession, fetchDocusign, fetchDocusignFile, fetchXapi, matchRecords, realSyncFetch, reasonOf,
   syncProvider, type DocusignSession, type SyncFailReason, type SyncFetch, type SyncKind, type SyncRecord, type SyncEnv,
 } from './sync'
-import { PEOPLE_FAIL_WARN_DAYS, fetchPeople, judgePeople, type ProviderUser, type SyncPerson } from './people-sync'
+import { fetchPeople, judgePeople, type ProviderUser, type SyncPerson } from './people-sync'
 import { realSeatFetch, seatReasonOf, type SeatFailReason, type SeatFetch, type SeatProvider } from '@/core/app/workspace/http'
 import { hasWorkspaceConn, openWorkspaceConn } from '@/core/app/workspace/connection'
 import { peopleSyncConfirmedAt, saveFeatureTx } from '@/core/app/settings/features'
@@ -62,6 +62,7 @@ import {
 import { runCreateHooks, type SearchHit } from '@/core/slots'
 import { ko } from './locales/ko'
 import { accountHolderRef, assetHolderRef, fields } from './visibility'
+import { integrationWarn, type IntegrationStatus } from '@/core/domain/integration'
 
 const MAX_ORG_DEPTH = 5
 /** 기능 "임직원 자동 반영"(03-flows 14-3 · 리뷰 R-300) */
@@ -156,13 +157,27 @@ export async function countPeopleChecksToday(ctx: Ctx): Promise<{ count: number;
   return { count, reasons }
 }
 
-/** 외부 연동 오류 줄의 "교육" · "서약" · "임직원"(13-376 ⑤) — 수집 실패가 2일을 넘은 연동. 최고 관리자 · 기능 켜짐(외부 연동 줄과 같은 판정) */
-export async function listFailingSyncs(ctx: Ctx, now: Date = new Date()): Promise<('TRAINING' | 'PLEDGE' | 'PEOPLE')[]> {
-  const [lines, people] = await Promise.all([getTrainingSyncLines(ctx, now), getPeopleSyncLine(ctx, now)])
-  const out: ('TRAINING' | 'PLEDGE' | 'PEOPLE')[] = []
-  for (const l of lines ?? []) if (l.state === 'FAILING' && l.warn) out.push(l.kind)
-  if (people?.state === 'FAILING' && people.warn) out.push('PEOPLE')
-  return out
+/**
+ * 외부 연동 상태 한 틀(03-decisions 13-383 ⑤ · 리뷰 R-314) — "보안 교육 이수" · "보안 서약" 줄 하나. 설정 화면 줄(`getTrainingSyncLines`)과
+ * 같은 읽기(`syncLine`)다. 최고 관리자 · 기능 켜짐일 때만, 아니면 null
+ */
+export async function getTrainingIntegration(ctx: Ctx, kind: SyncKind, now: Date = new Date(), env: SyncEnv = process.env): Promise<IntegrationStatus | null> {
+  if (!isSuperadmin(ctx) || !isFeatureOn(ctx.features, 'training-sync')) return null
+  const l = await syncLine(kind, now, env)
+  const key = kind === 'TRAINING' ? 'training' : 'pledge'
+  if (l.state === 'NONE') return { key, state: 'OFF', lastOkAt: null, failDays: 0 }
+  if (l.state === 'NO_RUN') return { key, state: 'NO_HISTORY', lastOkAt: null, failDays: 0 }
+  return l.state === 'OK'
+    ? { key, state: 'CONNECTED', lastOkAt: l.lastOkAt, failDays: 0 }
+    : { key, state: 'FAILING', lastOkAt: l.lastOkAt, failDays: l.days }
+}
+
+/** 외부 연동 상태 한 틀 — 임직원 자동 반영. 설정 화면 줄(`getPeopleSyncLine`)과 같은 값. 최고 관리자 · 기능 켜짐일 때만, 아니면 null */
+export async function getPeopleIntegration(ctx: Ctx, now: Date = new Date()): Promise<IntegrationStatus | null> {
+  const l = await getPeopleSyncLine(ctx, now)
+  if (!l) return null
+  if (l.state === 'NO_RUN') return { key: 'people', state: 'NO_HISTORY', lastOkAt: null, failDays: 0 }
+  return l.state === 'OK' ? { key: 'people', state: 'CONNECTED', lastOkAt: l.lastOkAt, failDays: 0 } : { key: 'people', state: 'FAILING', lastOkAt: null, failDays: l.days }
 }
 
 /** "확인 필요" 줄의 조건 — 저장한 이유가 있거나 "조직 없음"(계산) */
@@ -1871,7 +1886,7 @@ async function syncLine(kind: SyncKind, now: Date, env: SyncEnv): Promise<Traini
     orderBy: { startedAt: 'asc' }, select: { startedAt: true },
   })
   const days = daysBetween(kstToday(firstFail?.startedAt ?? last.startedAt), kstToday(now))
-  return { kind, state: 'FAILING', provider, lastOkAt: lastOk?.startedAt.toISOString() ?? null, days, warn: days > SYNC_FAIL_WARN_DAYS, unknown }
+  return { kind, state: 'FAILING', provider, lastOkAt: lastOk?.startedAt.toISOString() ?? null, days, warn: integrationWarn(days), unknown }
 }
 
 /** 일반 설정 › 외부 연동 "보안 교육 이수" · "보안 서약" 두 줄 — 최고 관리자 · 기능이 켜졌을 때만. 아니면 null(그리지 않는다) */
@@ -2376,5 +2391,5 @@ export async function getPeopleSyncLine(ctx: Ctx, now: Date = new Date()): Promi
     where: { ok: false, ...(lastOk ? { startedAt: { gt: lastOk.startedAt } } : {}) }, orderBy: { startedAt: 'asc' }, select: { startedAt: true },
   })
   const days = daysBetween(kstToday(firstFail?.startedAt ?? last.startedAt), kstToday(now))
-  return { state: 'FAILING', days, warn: days > PEOPLE_FAIL_WARN_DAYS, excluded }
+  return { state: 'FAILING', days, warn: integrationWarn(days), excluded }
 }

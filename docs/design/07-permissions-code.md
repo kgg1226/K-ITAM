@@ -1,6 +1,6 @@
 # 07 권한 — 코드
 
-> v1.0 · 2026-12-29 · `07-permissions.md` 에서 분리했다(03-decisions 13-382). 다른 절의 위치는 그 문서의 "문서 구성" 표에 있다.
+> v1.1 · 2026-12-29 · 문체 정리(03-decisions 13-384) · `07-permissions.md` 에서 분리했다(03-decisions 13-382). 다른 절의 위치는 그 문서의 "문서 구성" 표에 있다.
 
 ## 코드
 
@@ -96,9 +96,9 @@ export const canSeeField = (ctx: Ctx, f: FieldSpec, o?: { managerId: string | nu
 ```
 
 - **이름 예외**(2026-11-24, 05-questions X-2). 아래는 "이름과 호출 지점은 그대로" 의 예외로 새로 두거나 나눈다 — `canRegisterAsset`(객체 없는 등록 · 목록 버튼), `canDeleteAttachment`(올리기와 삭제를 가름), `canManageJobGrade`(`canManageDirectory` 에서 직무를 뗌), `canReadIpGuard` · `canAddIpAllow`(8-1), `canSetSuperadmin`(8-2), `canAssignManager` · `canAcceptManager`(8-3), `canReceive`(역할 대신 항목으로 받는 사람을 선택함), `canDeleteSoftware` · `canDeleteOrg` · `canDeleteJobRole` · `canDeleteClassification` · `canReadLoss` · `canReadAudit` · `canReadExports`(U3-9 — 조회 · 삭제 단계), `canRequestAccount`(U5-8 — 요청 보내기 · 자기 요청 취소), `canReadCompany` · `canEditCompany` · `canReadNotifySettings` · `canOpenAdminSettings`(2026-11-24, U-6 — 관리자 설정의 탭과 "조회" 태그. 테스트 발송 · Slack 발송 켜기는 `canAssignNotification` 그대로). 다른 이름을 지어내지 않는다.
-- **`can*` 은 동기 그대로다.** 실제 권한과 공개 범위는 `requireCtx()` 가 세션을 읽을 때 함께 읽어 `Ctx` 에 싣는다(core 표 넷 + `app_setting` 한 줄). 판정은 메모리에서 끝난다.
-- **관리 책임자 목록을 `Ctx` 에 싣지 않는다.** 소프트웨어의 `managerId` 는 `account` 의 표라 core 가 읽으면 core 가 모듈을 알게 된다. 대신 판정 함수가 **객체를 받아** 그 객체의 `managerId` 를 본다 — `canReportLost` 가 `asset.holderId` 를 보던 것과 같다(절대 규칙 7).
-- 지금 객체를 받지 않는 함수(`canWriteAsset` 등)는 인자를 늘린다. 호출 지점은 이미 전부 남아 있으므로(아래 줄) 그 자리에 객체를 넘기면 된다.
+- **`can*` 은 동기 그대로다.** 실제 권한과 공개 범위는 `requireCtx()` 가 세션을 읽을 때 함께 읽어 `Ctx` 에 포함한다(core 표 넷 + `app_setting` 한 줄). 판정은 메모리에서 끝난다.
+- **관리 책임자 목록을 `Ctx` 에 포함하지 않는다.** 소프트웨어의 `managerId` 는 `account` 의 표라 core 가 읽으면 core 가 모듈을 알게 된다. 대신 판정 함수가 **객체를 받아** 그 객체의 `managerId` 를 본다 — `canReportLost` 가 `asset.holderId` 를 보던 것과 같다(절대 규칙 7).
+- 지금 객체를 받지 않는 함수(`canWriteAsset` 등)는 인자를 늘린다. 호출 지점은 이미 전부 남아 있으므로(아래 줄) 그 위치에 객체를 전달하면 된다.
 - `ctx.role` 은 `USER` · `SUPERADMIN` 둘만 남는다. **`policy.ts` 밖에서 `role` · `perms` · `visibility` 를 읽지 않는다** — "지금부터 지킬 세 가지" 1 을 `tests/arch/policy.test.ts` 가 검사한다. `perms` · `visibility` 를 검사 대상에 추가한다. `isAdminOrSuperadmin` 은 제거한다 — 판정 기준이 "관리 권한이 있나" 가 아니라 "이 항목에 이 단계가 있나" 로 변경되었다(06-glossary).
 
 2026-11-19 까지의 코드(역할로 판정하던 것)는 아래에 남긴다. 함수 이름과 주석이 각 판정의 뜻을 설명한다.
@@ -203,6 +203,6 @@ export const canManageDirectory = (ctx: Ctx) => isAdminOrSuperadmin(ctx)
 export const canMarkPersonLeft = (ctx: Ctx) => isSuperadmin(ctx)
 ```
 
-> 위 블록의 `canReadAsset` · `canDisposeAsset` 는 자산을 인자로 받지 않는 형태로 구현되어 있다. 자산 조회 · 폐기 권한이 객체와 관계없기 때문이다. **`canWriteAsset` 은 2026-11-24 단계 U-5b 에서 자산을 받는다** — 그 자산의 관리 책임자(`asset.managerId`)도 수정 때문이다(위 "코드"). 맡은 사람이 없는 자산(`{ managerId: null }`)을 넘기면 `asset` 수정만 본다.
+> 위 블록의 `canReadAsset` · `canDisposeAsset` 는 자산을 인자로 받지 않는 형태로 구현되어 있다. 자산 조회 · 폐기 권한이 객체와 관계없기 때문이다. **`canWriteAsset` 은 2026-11-24 단계 U-5b 에서 자산을 받는다** — 그 자산의 관리 책임자(`asset.managerId`)도 수정 때문이다(위 "코드"). 담당자가 없는 자산(`{ managerId: null }`)을 넘기면 `asset` 수정만 본다.
 
 `canReadAsset` 이 항상 `true` 라고 해서 **호출을 생략하지 않는다.** 정책이 변경되면 이 함수 하나만 수정하면 되도록 호출 지점을 전부 남긴다.
