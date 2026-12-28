@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { overflowsX, watchErrors } from './helpers'
+import { overflowsX, uniqueTag, watchErrors } from './helpers'
 
 /**
  * 리뷰 R-304 — 직무 및 보안 등급 화면 인포그래픽(03-decisions 13-374 ②, 기준 그림 mockup/infographic-1226/roles.png).
@@ -18,6 +18,9 @@ const dark = async (page: Page) => {
 
 test('직무 및 보안 등급 — 더하기 식 · 점수 띠 · 할당 한 줄, 기준은 접혀 있고 점수 단추 title 에 기준 문장 (R-304)', async ({ page }) => {
   const errors = watchErrors(page)
+  // 직무가 하나도 없으면 표 대신 안내가 나온다 — 앞선 테스트에 기대지 않고 여기서 하나 만든다
+  const role = await page.request.post('/api/directory/job-roles', { data: { name: `E2E 직무 ${uniqueTag(6)}`, cia: { c: 2, i: 2, a: 2 } } })
+  expect(role.status()).toBe(201)
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto('/ko/settings/job-roles')
   await page.evaluate(() => { document.documentElement.dataset.theme = 'light' })
