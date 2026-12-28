@@ -44,11 +44,13 @@ test('연동하지 않은 설치처 — 보안 상태 줄 · 태그 · 오늘 �
   await openToday(page)
   await expect(page.locator('.today-card', { hasText: '보안 미준수' })).toHaveCount(0)
   await page.setViewportSize({ width: 1280, height: 900 })
-  await page.goto('/ko/settings#integrations')
+  await page.goto('/ko/settings/admin/integrations')
   const row = page.locator('#integrations')
   await expect(row).toContainText('PC 관리 프로그램')
   // 카드에 클라우드(R-233) · 원격 접속 기록(R-235) 줄도 있어 PC 관리 프로그램 줄만 본다
-  await expect(row.locator('.settings__row', { hasText: 'PC 관리 프로그램' }).locator('.tag--quiet')).toHaveText('연동 안 됨')
+  await expect(row.locator('.settings__row', { hasText: 'PC 관리 프로그램' }).locator('.tag--quiet', { hasText: '연동 안 됨' })).toBeVisible()
+  // 서버 .env 로 켜는 연결 — 회색 "서버 설정" 태그(13-383 ② · 리뷰 R-315)
+  await expect(row.locator('.settings__row', { hasText: 'PC 관리 프로그램' }).locator('.tag--quiet', { hasText: '서버 설정' })).toHaveAttribute('title', '서버 .env 에서 변경 · 재시작 필요')
   await row.scrollIntoViewIfNeeded()
   await shot(page, 'integration-none-1280')
   expect(errs).toEqual([])
@@ -117,7 +119,7 @@ test('연동한 설치처 — 준수 · 미준수 · 90일 지남, 목록 태그
   await expect(today).toHaveAttribute('href', '/ko/assets?security=fail')
 
   // 외부 연동 — 정상
-  await page.goto('/ko/settings#integrations')
+  await page.goto('/ko/settings/admin/integrations')
   await expect(page.locator('#integrations')).toContainText('Microsoft Intune')
   await expect(page.locator('#integrations')).toContainText('마지막 수집 ')
   await page.locator('#integrations').scrollIntoViewIfNeeded()
@@ -139,7 +141,7 @@ test('연동한 설치처 — 준수 · 미준수 · 90일 지남, 목록 태그
   await page.goto('/ko')
   // 수집 실패는 항목이 아니라 카드 맨 아래 외부 연동 오류 한 줄(13-376 ⑤ · R-308)
   await expect(page.locator('.today__errors')).toHaveText(/^외부 연동 오류 1건 · PC 보안 →$/)
-  await expect(page.locator('.today__errors')).toHaveAttribute('href', '/ko/settings#integrations')
+  await expect(page.locator('.today__errors')).toHaveAttribute('href', '/ko/settings/admin/integrations')
   await shot(page, 'dashboard-1280')
 
   // 390 어두운

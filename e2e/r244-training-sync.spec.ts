@@ -83,7 +83,7 @@ for (const [w, theme] of [[1280, 'light'], [1280, 'dark'], [390, 'light']] as co
     await page.emulateMedia({ colorScheme: theme })
     await page.setViewportSize({ width: w, height: 900 })
     const errs = watchErrors(page)
-    await page.goto('/ko/settings')
+    await page.goto('/ko/settings/admin/integrations')
     const training = page.locator('#sync-training')
     const pledge = page.locator('#sync-pledge')
     await expect(training).toContainText('보안 교육 이수')

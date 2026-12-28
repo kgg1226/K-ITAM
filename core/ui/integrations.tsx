@@ -7,6 +7,31 @@ import { cloudText as c, endpointText as t } from '@/core/locales/ko'
 import { showDate } from './date'
 import { CloudKeyMenu } from './cloud-key'
 
+/** 서버 `.env` 로 켜는 연결의 회색 태그(13-383 ②) — 화면에서 바꾸는 칸이 없다는 표시. 바꾸는 곳은 title */
+export function ServerTag() {
+  return <span className="tag tag--quiet" title={t.serverTagTitle}>{t.serverTag}</span>
+}
+
+/**
+ * 이름 줄만 두는 연결(13-383 ② — 환율 · 접속 위치 IP 목록 · 의견함 저장소). 상태는 각 화면 안에서 보므로 이름 · "서버 설정" 태그 ·
+ * 끝의 회색 링크만. 화면이 꺼진 기능의 줄은 부르는 쪽이 뺀다(`shown`)
+ */
+export function NameOnlyLines({ locale, shown }: { locale: string; shown: readonly string[] }) {
+  return (
+    <>
+      {t.nameOnly.filter((x) => shown.includes(x.href)).map((x) => (
+        <div className="settings__row" key={x.href}>
+          <span className="settings__label">{x.label}</span>
+          <div className="integration-row">
+            <ServerTag />
+            <a className="integration-link" href={`/${locale}${x.href}`}>{x.link} →</a>
+          </div>
+        </div>
+      ))}
+    </>
+  )
+}
+
 
 const deniedOf = (cred: CloudCredentialView | null, action: string): string | null =>
   cred?.mode === 'KEY' && cred.missing.includes(action) ? action : null
@@ -24,7 +49,7 @@ function SubPart({ label, at, failed, denied }: { label: string; at: string | nu
 }
 
 /**
- * 일반 설정 › 외부 연동(03-decisions 13-278 ④ · 리뷰 R-231) — 최고 관리자만. 줄 하나 "PC 관리 프로그램 · 제품 · 마지막 수집 시각".
+ * 관리자 설정 › 외부 연동 탭(03-decisions 13-278 ④ · 13-383 · 리뷰 R-231 · R-315, 예전 자리는 일반 설정 카드) — 최고 관리자만. 줄 하나 "PC 관리 프로그램 · 제품 · 마지막 수집 시각".
  * Slack 연결 줄과 같은 꼴(상태 태그 + 시각). 실패는 "수집 실패 · n일" 회색 → 2일 넘으면 주황, 연동 없음은 "연동 안 됨" 회색.
  * 셋째 줄 "원격 접속 기록 · 가져오기로 넣음 · 마지막 yyyy/mm/dd"(리뷰 R-235)는 접속 위치를 켰을 때만, 기록이 없으면 "가져온 기록 없음" 무채색.
  * 설정은 서버 `.env` 라 화면에서 바꾸는 칸이 없다. 둘째 줄 "클라우드 · AWS · 마지막 대조 시각"(13-280 ④ · 리뷰 R-233)은 같은 꼴 — 실패 "대조 실패 · n일".
@@ -70,6 +95,7 @@ export function Integrations({ endpoint, cloud, credential = null, bill = null, 
               )}
             </>
           )}
+          <ServerTag />
         </div>
       </div>
       <div className="settings__row">
@@ -96,6 +122,7 @@ export function Integrations({ endpoint, cloud, credential = null, bill = null, 
                 )}
               </>
             )}
+            <ServerTag />
           </div>
           {cloud.state !== 'NONE' && (
             <p className="integration-sub num">

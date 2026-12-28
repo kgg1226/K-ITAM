@@ -834,6 +834,15 @@ export const endpointText = {
   failTodayName: 'PC 보안',
   integrationTitle: '외부 연동',
   integrationScope: '최고 관리자',
+  /** 서버 `.env` 로 켜는 연결의 회색 태그(13-383 ②) — 화면에서 바꾸는 칸이 없다 */
+  serverTag: '서버 설정',
+  serverTagTitle: '서버 .env 에서 변경 · 재시작 필요',
+  /** 이름 줄만 두는 연결(13-383 ②) — 상태는 각 화면 안에서 본다. 끝에 회색 링크 */
+  nameOnly: [
+    { label: '환율', link: '비용 화면', href: '/costs' },
+    { label: '접속 위치 IP 목록', link: '접속 위치 화면', href: '/settings/access-location' },
+    { label: '의견함 저장소', link: '의견함 화면', href: '/feedback' },
+  ] as const,
   rowLabel: 'PC 관리 프로그램',
   // 원격 접속 기록 줄(리뷰 R-235) — 조회 API 어댑터가 생기면 "마지막 수집" 으로 바뀐다
   remoteLabel: '원격 접속 기록',

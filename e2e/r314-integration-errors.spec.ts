@@ -51,15 +51,14 @@ test('외부 연동 오류 표시에 메신저 · 업데이트 확인 실패 (R-
     await page.goto('/ko')
     const line = page.locator('.today__errors')
     await expect(line).toHaveText(/^외부 연동 오류 2건 · 메신저 · 업데이트 확인 →$/)
-    await expect(line).toHaveAttribute('href', '/ko/settings#integrations')
+    await expect(line).toHaveAttribute('href', '/ko/settings/admin/integrations')
     expect(await overflowsX(page)).toBe(false)
     await shot(page, 'dashboard-1280')
 
-    // 같은 실패를 설정 화면도 주황으로 읽는다 — 메신저 연결 · 업데이트 확인 줄
-    await page.goto('/ko/settings/admin/notify')
+    // 같은 실패를 외부 연동 탭도 주황으로 읽는다 — 메신저 연결 · 업데이트 확인 줄
+    await page.goto('/ko/settings/admin/integrations')
     await expect(page.locator('#messenger .messenger-box__line .tag')).toHaveText('발송 실패 · 4일')
     await expect(page.locator('#messenger .messenger-box__line .tag')).toHaveClass(/tag--late/)
-    await page.goto('/ko/settings/admin')
     await expect(page.locator('#update-check .tag--late')).toHaveText('확인 실패 · 3일')
 
     // 2일 — 메신저 2일 · 업데이트 확인 2일은 주황 기준(2일 넘음) 아래라 오류 표시에 오르지 않는다

@@ -32,9 +32,9 @@ test('연동하지 않은 설치처 — 메뉴 · 결과 화면 · 태그 · 오
   await page.goto('/ko')
   await openToday(page)
   await expect(page.locator('.today-card', { hasText: '클라우드 목록' })).toHaveCount(0)
-  await page.goto('/ko/settings#integrations')
+  await page.goto('/ko/settings/admin/integrations')
   const row = page.locator('#integrations .settings__row', { hasText: 'AWS 읽기 연결' })
-  await expect(row.locator('.tag--quiet')).toHaveText('연동 안 됨')
+  await expect(row.locator('.tag--quiet', { hasText: '연동 안 됨' })).toBeVisible()
   expect(errs.filter((e) => !e.includes('404'))).toEqual([])
 })
 
@@ -130,7 +130,7 @@ test('연동한 설치처 — 결과 화면 건수 · 새로 생김 일괄 등�
   await shot(page, 'dashboard-1280')
 
   // 외부 연동 — 정상 → 실패 3일째(주황) · 최고 관리자 오늘 할 일
-  await page.goto('/ko/settings#integrations')
+  await page.goto('/ko/settings/admin/integrations')
   const row = page.locator('#integrations .settings__row', { hasText: 'AWS 읽기 연결' })
   await expect(row).toContainText('AWS')
   await expect(row).toContainText('자원 대조 · 20')

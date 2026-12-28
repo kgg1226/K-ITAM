@@ -25,7 +25,7 @@ test('설정 검색 — "슬랙" 과 "Slack" 이 같은 결과를 내고(메신�
   expect(await res.allTextContents()).toEqual(ko)
   // 결과는 "탭 › 항목" 과 "설정 이름 · 설명"
   const conn = res.filter({ hasText: '메신저 연결' })
-  await expect(conn.locator('b')).toHaveText('알림 · 메신저 › 메신저 연결')
+  await expect(conn.locator('b')).toHaveText('외부 연동 › 메신저 연결')
   await expect(conn.locator('span')).toHaveText('관리자 설정 · 메신저 선택 · 웹훅 주소 · 연결 상태와 테스트 발송')
   // Teams · Google Chat 으로 찾아도 같은 자리가 나온다(리뷰 R-234)
   for (const word of ['Teams', '구글챗', 'Google Chat']) {
@@ -34,7 +34,7 @@ test('설정 검색 — "슬랙" 과 "Slack" 이 같은 결과를 내고(메신�
   }
   await box.fill('Slack')
   await res.filter({ hasText: '메신저 연결' }).click()
-  await page.waitForURL(/\/ko\/settings\/admin\/notify#messenger$/)
+  await page.waitForURL(/\/ko\/settings\/admin\/integrations#messenger$/)
   await expect(page.locator('#messenger')).toBeVisible()
   // 없는 말은 안내를 보인다
   await page.getByRole('combobox', { name: '설정 검색' }).fill('없는설정말')
@@ -123,12 +123,15 @@ async function saveNotify(page: Page) {
   await expect(page.locator('.receivers__dirty')).toHaveText('저장했습니다. 다음 알림부터 적용됩니다.')
 }
 
-test('알림 · 메신저 — 종류마다 메신저 발송을 켜고 끄며(아래 저장 한 번), 연결 상태가 보인다', async ({ page }) => {
-  await page.goto('/ko/settings/admin/notify')
+test('알림 · 메신저 — 종류마다 메신저 발송을 켜고 끄며(아래 저장 한 번), 연결 상태는 외부 연동 탭에 있다', async ({ page }) => {
+  // 메신저 연결은 외부 연동 탭으로 옮겼다(13-383 ① · 리뷰 R-315) — 알림 · 메신저 탭에는 없다
+  await page.goto('/ko/settings/admin/integrations')
   await expect(page.locator('#messenger')).toContainText('메신저 연결')
   // 연결됨은 태그 없이 마지막 발송만(13-278 꼴) — 태그가 있으면 이 셋 중 하나
   const tags = page.locator('#messenger .messenger-box__line .tag')
   if (await tags.count()) await expect(tags.first()).toHaveText(/연결 안 됨|발송 기록 없음|발송 실패/)
+  await page.goto('/ko/settings/admin/notify')
+  await expect(page.locator('#messenger')).toHaveCount(0)
 
   const sw = page.locator('.receivers__table tbody tr').filter({ hasText: '만료 알림' }).getByRole('switch', { name: '만료 알림 메신저 발송' })
   const was = (await sw.getAttribute('aria-checked')) === 'true'
@@ -147,8 +150,8 @@ test('알림 · 메신저 — 종류마다 메신저 발송을 켜고 끄며(아
  * "웹훅 주소" 칸(03-decisions 13-147 · 13-281, 리뷰 R-62 · R-234). 테스트 서버는 서버 설정 `MESSENGER_WEBHOOK_URL` · `SLACK_WEBHOOK_URL` 이
  * 없어 칸이 열려 있다. 메신저는 기본 Slack 이다. 예시 주소는 지어낸 값이다 — 테스트 발송은 누르지 않고(실제로 가지 않게), 끝에서 바로 지운다.
  */
-test('알림 · 메신저 — 웹훅 주소 칸(Slack): 넣으면 끝 네 자리만 보이고 테스트 발송이 켜지며, 지우면 다시 연결 안 됨(R-62)', async ({ page }) => {
-  await page.goto('/ko/settings/admin/notify')
+test('외부 연동 — 웹훅 주소 칸(Slack): 넣으면 끝 네 자리만 보이고 테스트 발송이 켜지며, 지우면 다시 연결 안 됨(R-62)', async ({ page }) => {
+  await page.goto('/ko/settings/admin/integrations')
   const box = page.locator('#messenger')
   await expect(box.getByLabel('메신저', { exact: true })).toHaveValue('SLACK')
   const field = box.getByLabel('웹훅 주소')

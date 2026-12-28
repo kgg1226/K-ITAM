@@ -46,22 +46,26 @@ test('버전 줄 · 업데이트 확인 줄 · 보안 업데이트 미적용 원
     const data = { checkedAt: new Date(), okAt: new Date(), failSince: null, releases }
     await c.releaseCheck.upsert({ where: { id: 1 }, create: { id: 1, ...data }, update: data })
 
-    // 관리자 설정 머리
+    // 관리자 설정 머리에는 버전 줄만 — 업데이트 확인 줄은 외부 연동 탭(13-383 ① · 리뷰 R-315)
     await view(page, '/ko/settings/admin', 'light', 1280)
+    const version = page.locator('.release-head__version')
+    await expect(version).toHaveText(new RegExp(`^v${pkg.version.replaceAll('.', '\\.')} · \\d{4}/\\d{2}/\\d{2} 설치$`))
+    await expect(version).toHaveAttribute('title', /^커밋 [0-9a-f]{7}$/)
+    await expect(page.locator('#update-check')).toHaveCount(0)
+    await view(page, '/ko/settings/admin/integrations', 'light', 1280)
     const head = page.locator('#update-check')
-    await expect(head.locator('.release-head__version')).toHaveText(new RegExp(`^v${pkg.version.replaceAll('.', '\\.')} · \\d{4}/\\d{2}/\\d{2} 설치$`))
-    await expect(head.locator('.release-head__version')).toHaveAttribute('title', /^커밋 [0-9a-f]{7}$/)
     await expect(head.locator('.settings__label')).toHaveText('업데이트 확인')
     await expect(head.locator('.form-help')).toHaveText(new RegExp(`^최신 v${NEW.replaceAll('.', '\\.')} · 마지막 확인 \\d{4}/\\d{2}/\\d{2} \\d{2}:\\d{2}$`))
     const tag = head.locator('.tag--late')
     await expect(tag).toHaveText(`새 버전 v${NEW}`)
     await expect(tag).toHaveAttribute('title', /^공개 \d{4}\/\d{2}\/\d{2}$/)
     // 주황 태그 — 다른 화면의 tag--late 와 같은 색
-    expect(await tag.evaluate((e) => getComputedStyle(e).color)).not.toBe(await head.locator('.release-head__version').evaluate((e) => getComputedStyle(e).color))
+    expect(await tag.evaluate((e) => getComputedStyle(e).color)).not.toBe(await head.locator('.settings__label').evaluate((e) => getComputedStyle(e).color))
+    await expect(head.locator('.tag--quiet', { hasText: '서버 설정' })).toBeVisible()
     await shot(page, 'admin-1280-light')
-    await view(page, '/ko/settings/admin', 'dark', 1280)
+    await view(page, '/ko/settings/admin/integrations', 'dark', 1280)
     await shot(page, 'admin-1280-dark')
-    await view(page, '/ko/settings/admin', 'light', 390)
+    await view(page, '/ko/settings/admin/integrations', 'light', 390)
     expect(await overflowsX(page)).toBe(false)
     await shot(page, 'admin-390-light')
 
@@ -71,13 +75,13 @@ test('버전 줄 · 업데이트 확인 줄 · 보안 업데이트 미적용 원
     await expect(card).toHaveCount(1)
     await expect(card.locator('.today-card__num')).toHaveText('12')
     await expect(card.locator('.today-card__sub')).toHaveText(`v${SEC} · 공개 뒤 12일`)
-    await expect(card).toHaveAttribute('href', '/ko/settings/admin#update-check')
+    await expect(card).toHaveAttribute('href', '/ko/settings/admin/integrations#update-check')
     await card.scrollIntoViewIfNeeded()
     await shot(page, 'dashboard-1280-light')
 
     // 실패 3일째 — 주황 "확인 실패 · 3일" + 마지막 성공
     await c.releaseCheck.update({ where: { id: 1 }, data: { failSince: daysAgo(3), okAt: daysAgo(4) } })
-    await view(page, '/ko/settings/admin', 'light', 1280)
+    await view(page, '/ko/settings/admin/integrations', 'light', 1280)
     await expect(head.locator('.tag--late').first()).toHaveText('확인 실패 · 3일')
     await expect(head.locator('.form-help')).toHaveText(/^마지막 성공 \d{4}\/\d{2}\/\d{2} \d{2}:\d{2}$/)
     await shot(page, 'admin-1280-failing')

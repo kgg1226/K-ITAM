@@ -76,7 +76,7 @@ test('원격 접속 기록 — 출처 칸 · 예시 CSV · 출처 열 · 외부 
   await expect(page.locator('.access-section thead')).not.toContainText('출처')
 
   // ⑥ 일반 설정 › 외부 연동 셋째 줄
-  await page.goto('/ko/settings#integrations')
+  await page.goto('/ko/settings/admin/integrations')
   const line = page.locator('#integrations .settings__row', { hasText: '원격 접속 기록' })
   await expect(line).toContainText(/가져오기로 넣음 · 마지막 \d{4}\/\d{2}\/\d{2}/)
   await line.scrollIntoViewIfNeeded()

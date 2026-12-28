@@ -111,7 +111,7 @@ test('연동한 설치처 — 마지막 백업 값 · 주황 · 출처, 권한 �
     await page.setViewportSize({ width: 1280, height: 900 })
     await page.goto(`/ko/assets/${oldId}`)
     await expect(sec.locator('dt')).toHaveCount(5)
-    await page.goto('/ko/settings')
+    await page.goto('/ko/settings/admin/integrations')
     const part = page.locator('#integrations .integration-sub__part', { hasText: '백업 조회' })
     await expect(part).toHaveText('백업 조회 · 권한 없음')
     await expect(part).toHaveClass(/is-warn/)

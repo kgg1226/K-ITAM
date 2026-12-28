@@ -1,9 +1,10 @@
-// 일반 설정 › 외부 연동의 넷째 · 다섯째 줄 "보안 교육 이수" · "보안 서약"(03-flows 34 · 03-decisions 13-290 · 리뷰 R-244).
+// 관리자 설정 › 외부 연동 탭의 넷째 · 다섯째 줄 "보안 교육 이수" · "보안 서약"(03-flows 34 · 03-decisions 13-290 · 리뷰 R-244).
 // 13-278 줄 꼴 그대로 — 제품 · 마지막 수집 · "수집 실패 · n일"(2일 넘으면 주황) · "수집 기록 없음" · "연동 안 됨".
 // 최고 관리자 · 기능이 켜졌을 때만 서버가 값을 준다(아니면 null 이라 아무것도 그리지 않는다).
 import type { TrainingSyncLineDto } from '../dto'
 import { ko } from '../locales/ko'
 import { showDate } from '@/core/ui/date'
+import { ServerTag } from '@/core/ui/integrations'
 import { SyncUnknownButton } from './sync-unknown'
 
 export function TrainingSyncLines({ lines }: { lines: TrainingSyncLineDto[] | null }) {
@@ -30,6 +31,7 @@ export function TrainingSyncLines({ lines }: { lines: TrainingSyncLineDto[] | nu
                   )}
                 </>
               )}
+              <ServerTag />
             </div>
             {(l.state === 'OK' || l.state === 'FAILING') && l.unknown.length > 0 && (
               <p className="integration-sub">
