@@ -9,6 +9,7 @@ import { RECEIVE_AREA, canReceive, isAssignableKind, type ReceiveRule } from '@/
 import { AREAS, type Area, type Level } from '@/core/domain/auth/ctx'
 import { common } from '@/core/locales/ko'
 import { ASSET_MANAGER, asCtx, asSuper, asUser } from '@/tests/ctx'
+import { readDoc } from './doc-text'
 
 const ROOT = process.cwd()
 const LEVEL_WORD: Record<string, 1 | 2 | 3> = { 조회: 1, 수정: 2, 삭제: 3 }
@@ -39,7 +40,7 @@ function needOf(raw: string): ReceiveRule | null {
 
 /** 03-flows 17 "알림 종류와 받을 수 있는 사람" 표의 줄. */
 function flowsTable() {
-  const md = readFileSync(join(ROOT, 'docs/design/03-flows.md'), 'utf8')
+  const md = readDoc('docs/design/03-flows.md')
   const at = md.indexOf('## 17 알림')
   if (at < 0) throw new Error('03-flows 에서 "17 알림" 절을 찾지 못했다')
   return md

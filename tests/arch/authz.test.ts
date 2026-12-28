@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
+import { readDoc } from './doc-text'
 
 /**
  * 절대 규칙 7 — 조회·수정·첨부 다운로드·내보내기 네 지점에서 객체 단위 인가를 확인한다.
@@ -195,7 +196,7 @@ type Point = { url: string; fn: string; policy: string; object: boolean }
 
 /** 07-permissions "내려받기 지점" 표. 객체 칸이 `—` 로 시작하면 목록(객체 없음)이다. */
 function declaredPoints(): Point[] {
-  const md = read(join(ROOT, 'docs/design/07-permissions.md'))
+  const md = readDoc('docs/design/07-permissions.md')
   const section = /### 내려받기 지점\n([\s\S]*?)\n(?:#{2,3} |\*\*)/.exec(md)
   if (!section) throw new Error('07-permissions.md 에서 "내려받기 지점" 표를 찾지 못했다')
   const out: Point[] = []

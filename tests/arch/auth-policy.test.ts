@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { existsSync, readFileSync } from 'node:fs'
 import { PASSWORD_MIN_DEFAULT, PASSWORD_MIN_FLOOR, PASSWORD_MIN_CEIL } from '@/core/domain/access/password'
 import { COMMON_PASSWORD_COUNT } from '@/core/domain/access/common-passwords'
+import { readDoc } from './doc-text'
 
 /**
  * 로그인 · 비밀번호 규칙 절 — R-222(03-decisions 13-272). **정본은 docs/design/07-permissions.md "로그인 · 비밀번호 규칙" 표다.**
@@ -15,7 +16,7 @@ const DOC = 'docs/design/07-permissions.md'
 const HEAD = '## 로그인 · 비밀번호 규칙'
 
 function section(): string {
-  const src = readFileSync(DOC, 'utf8')
+  const src = readDoc(DOC)
   const at = src.indexOf(HEAD)
   expect(at, `${DOC} 에 "${HEAD}" 절이 없다`).toBeGreaterThanOrEqual(0)
   const rest = src.slice(at + HEAD.length)

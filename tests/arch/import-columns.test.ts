@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { ATTR_PREFIX, COLUMNS, IGNORED_COLUMNS, OLD_COLUMNS } from '@/modules/integrity/rules'
 import { RESERVED_ATTR_KEYS, RESERVED_ATTR_LABELS, reservedAttrError } from '@/modules/classification/rules'
+import { readDoc } from './doc-text'
 
 /**
  * CSV 가 바꾸는 칸 — 03-flows 14 "가져오는 칸" · "빼는 칸"(2026-11-07 결정).
@@ -12,7 +11,7 @@ import { RESERVED_ATTR_KEYS, RESERVED_ATTR_LABELS, reservedAttrError } from '@/m
  * 문서의 표로 두고 코드가 그 표와 같은지 본다 — 한쪽만 고치면 빨개진다.
  */
 
-const md = readFileSync(join(process.cwd(), 'docs/design/03-flows.md'), 'utf8')
+const md = readDoc('docs/design/03-flows.md')
 
 /** "### 가져오는 칸" 절 안의 표 둘 — 빼는 칸, 열 이름. 첫 칸을 읽는다. */
 function tables(): { excluded: string[]; columns: string[] } {
@@ -77,7 +76,7 @@ describe('CSV 가 바꾸는 칸은 03-flows 14 의 표와 같다', () => {
  * 정본인지 알 수 없다 — **CSV 열 이름 전부가 예약 라벨**이어야 하고, 02 의 표와 코드의 목록이 같아야 한다.
  */
 describe('속성 예약 키 · 라벨은 02-data-model 의 표 · CSV 열 이름과 같다', () => {
-  const dm = readFileSync(join(process.cwd(), 'docs/design/02-data-model.md'), 'utf8')
+  const dm = readDoc('docs/design/02-data-model.md')
   const row = (name: string) => {
     const line = dm.split('\n').find((l) => l.startsWith(`| ${name} |`))
     if (!line) throw new Error(`02-data-model.md 에서 "${name}" 줄을 찾지 못했다`)

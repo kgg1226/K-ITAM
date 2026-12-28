@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { existsSync, readFileSync } from 'node:fs'
+import { readDoc } from './doc-text'
 
 /**
  * 보안 요구사항 추적표 — R-247(03-decisions 13-293). **정본은 docs/design/07-permissions.md "보안 요구사항 추적표" 절이다.**
@@ -57,7 +58,7 @@ function ruleCount(): number {
 }
 
 describe('07-permissions "보안 요구사항 추적표" 가 저장소와 맞는다 (R-247)', () => {
-  const rows = rowsOf(sectionOf(readFileSync(DOC, 'utf8')))
+  const rows = rowsOf(sectionOf(readDoc(DOC)))
 
   it('가드가 빈 것을 보고 있지 않다 — 표 줄과 절대 규칙을 읽었다', () => {
     expect(rows.length).toBeGreaterThanOrEqual(10)
