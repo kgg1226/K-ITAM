@@ -149,7 +149,9 @@ describe('옛 ADMIN 과 기본 그룹 "자산 담당자"', () => {
     const always = ['canReadClassification', 'canReadDirectory', 'canReadAsset', 'canReadSoftware', 'canReadEol', 'canReadAttachment', 'canReadInbox', 'canSendFeedback']
     const special = ['isSuperadmin', 'isIpRestricted', 'canReceive', 'canSeeField', 'canAcceptManager', 'canRequestAccount', 'isAssignableKind', 'canCheckTask',
       // 주요 직무자 명단 다운로드(리뷰 R-255) — 정기 점검 줄 판정(`canCheckTask`)을 그대로 따른다. 기능이 꺼져 있으면 최고 관리자도 못 한다
-      'canReadKeyRoleList']
+      'canReadKeyRoleList',
+      // 정기 점검 자동 완료(13-385 ④ · 리뷰 R-317) — 출처마다 다르다. 아래 따로 본다
+      'canAutoCompleteCheck']
     const exported = Object.entries(policy).filter(([, v]) => typeof v === 'function').map(([k]) => k).sort()
     expect(exported).toEqual([...WAS_ADMIN, ...COST_EDIT, ...SUPER_ONLY, ...Object.keys(ADMIN_SETTINGS), ...JOB_GRADE_READ, ...always, ...special].sort())
   })
@@ -161,6 +163,17 @@ describe('옛 ADMIN 과 기본 그룹 "자산 담당자"', () => {
     const got = Object.fromEntries([...block![1]!.matchAll(/\('(\w+)',\s*(\d)\)/g)].map((m) => [m[1], Number(m[2])]))
     const want = Object.fromEntries(AREAS.filter((a) => ASSET_MANAGER[a] > 0).map((a) => [a, ASSET_MANAGER[a]]))
     expect(got).toEqual(want)
+  })
+})
+
+describe('정기 점검 자동 완료 권한(03-flows 26 "자동 완료", 13-385 ④)', () => {
+  it('회차 마감은 `asset` 수정이면 남기고, 구성도 · 교육 이수는 그 업무를 기록할 수 있는 사람만', () => {
+    const am = asCtx('u', ASSET_MANAGER)
+    expect([policy.canAutoCompleteCheck(am, 'AUDIT'), policy.canCheckTask(am, 'ASSET_AUDIT')]).toEqual([true, false])
+    expect(policy.canAutoCompleteCheck(am, 'NETWORK_MAP')).toBe(false)
+    expect(policy.canAutoCompleteCheck(am, 'TRAINING_IMPORT')).toBe(policy.canCheckTask(am, 'TRAINING_REVIEW'))
+    expect(policy.canAutoCompleteCheck(asCtx('u', { asset: 1 }), 'AUDIT')).toBe(false)
+    expect(['AUDIT', 'NETWORK_MAP', 'TRAINING_IMPORT'].every((v) => policy.canAutoCompleteCheck(asSuper('u'), v as 'AUDIT'))).toBe(true)
   })
 })
 

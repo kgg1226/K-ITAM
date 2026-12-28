@@ -140,7 +140,8 @@ test('최고 관리자 — 빈 상태, 새 판 셋, 현재 판 · 버전 목록 
   await view(page, '/ko/network-map', 'light', 1280)
   await shot(page, 'r191-sidebar-light-1280', false)
 
-  // 정기 점검 — 연 1회 "구성도 현행화" 줄 끝 링크 → 이 화면. 새 판을 올려도 저절로 완료되지 않는다
+  // 정기 점검 — 연 1회 "구성도 현행화" 줄 끝 링크 → 이 화면. 새 버전 저장은 올해 줄만 자동 완료하고(13-385 · 리뷰 R-317), 빈 DB 에서는
+  // 지난해 줄이 기한 지남으로 먼저 보여 완료로 바뀌지 않는다(03-flows 26 "기한 지남")
   await page.goto('/ko/settings/checks')
   const row = page.locator('tr.checks__row[data-task="NETWORK_MAP_REVIEW"]')
   await expect(row.locator('.checks__task')).toHaveText('구성도 현행화')

@@ -104,6 +104,15 @@ export const common = {
     },
     /** 보호설비 점검 완료 창 표(13-317 · 리뷰 R-269, 기준 그림 protective-equipment-1222) — 보안시스템 정책 검토와 같은 표에 종류 열 */
     protectiveTable: { caption: '보호설비', kind: '종류', cycleTitle: (cycle: string) => `점검 주기 ${cycle}` },
+    /** 자동 완료 표시(13-385 ② · 리뷰 R-317, 기준 그림 periodic-auto-1229) — "완료 · 날짜 · 점검자" 뒤 회색 태그, title 은 출처와 날짜 */
+    auto: {
+      tag: '자동',
+      title: {
+        AUDIT: (day: string) => `실사 회차 마감으로 기록 · ${day}`,
+        NETWORK_MAP: (day: string) => `구성도 새 버전 저장으로 기록 · ${day}`,
+        TRAINING_IMPORT: (day: string) => `교육 이수 가져오기로 기록 · ${day}`,
+      },
+    },
     /** 대상 설비는 있으나 이번 분기에 주기가 돌아온 설비가 없을 때 상태 칸(무채색, 완료 기록 없음) */
     nothingDue: '대상 없음',
     /** 설치 위치 현행화 완료 상태 뒤 한 줄 · 완료 창 표(13-316 · 리뷰 R-268, 기준 그림 system-location-1222) — 위치 미지정은 0 이 아니면 주황 */

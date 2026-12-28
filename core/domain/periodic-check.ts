@@ -16,6 +16,21 @@ export const CHECK_TASKS = [
 export type CheckTask = (typeof CHECK_TASKS)[number]
 
 /**
+ * 자동 완료의 출처와 그 업무(03-flows 26 "자동 완료", 03-decisions 13-385 · 리뷰 R-317) — `periodic_check.via` 의 값.
+ * 실사 회차 마감 → 자산 실사, 구성도 새 버전 저장 → 구성도 현행화, 교육 이수 가져오기 → 교육 이수 확인. 그 밖의 업무는 자동 완료하지 않는다
+ */
+export const CHECK_VIA_TASK = {
+  AUDIT: 'ASSET_AUDIT',
+  NETWORK_MAP: 'NETWORK_MAP_REVIEW',
+  TRAINING_IMPORT: 'TRAINING_REVIEW',
+} as const satisfies Record<string, CheckTask>
+export type CheckVia = keyof typeof CHECK_VIA_TASK
+export const isCheckVia = (v: unknown): v is CheckVia => typeof v === 'string' && Object.hasOwn(CHECK_VIA_TASK, v)
+
+/** 회차 마감이 자동 완료를 남기는가 — 대상 1대 이상 · 미확인 0대(13-385 ③ · ⑤). 대상 0대인 회차는 실사로 보지 않는다 */
+export const auditCompletesCheck = (targets: number, missing: number) => targets > 0 && missing === 0
+
+/**
  * 끌 수 있는 기능에 속한 업무(03-flows 37, 03-decisions 13-339 ③ · 13-341 ③ · 리뷰 R-287). 기능이 꺼지면 그 줄은 보이지 않는다.
  * 적지 않은 업무는 기본 묶음 — 늘 보인다. 보안과 심사 기능의 업무는 그 일감이 여기에 더한다
  */

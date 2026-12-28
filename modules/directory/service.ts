@@ -28,7 +28,7 @@ import { changeEnumWord } from '@/core/domain/change-words'
 import { notify, resolveNotices } from '@/core/app/notify'
 import { fileStore } from '@/core/infra/file-store'
 import { errFields, log } from '@/core/infra/log'
-import { completeCheckByImportIn } from '@/core/app/record/periodic-check'
+import { completeCheckAutoIn } from '@/core/app/record/periodic-check'
 import { recordPiView } from '@/core/app/record/pi-access'
 import {
   DISPOSED_NAME, disposedEmail, lockLoginOfPerson, maskLoginOfEmail, unlockLoginOfPerson,
@@ -1705,7 +1705,7 @@ export async function applyTrainingImport(
       label: ko.trainingImportTitle, action: 'CREATE',
       after: { done: counts.done, added: counts.added, unknown: counts.unknown, error: counts.error },
     })
-    const checked = await completeCheckByImportIn(tx, ctx, 'TRAINING_REVIEW', now)
+    const checked = await completeCheckAutoIn(tx, ctx, 'TRAINING_IMPORT', now)
     return { applied: true, counts: { done: counts.done, unknown: counts.unknown, error: counts.error }, checked }
   }, { timeout: 120_000, maxWait: 10_000 })
 }

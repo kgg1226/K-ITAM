@@ -109,6 +109,8 @@ const SCREEN: Record<string, Record<string, string>> = {
   PersonEmployment: directory.employment,
   LoginResult: ipGuard.logResult,
   LogReviewResult: ipGuard.logReviewResult,
+  // 정기 점검 자동 완료의 출처(13-385 · 리뷰 R-317) — 화면은 세 출처 모두 회색 태그 "자동" 하나, 출처는 title 로 가른다
+  PeriodicCheckVia: Object.fromEntries(Object.keys(common.checks.auto.title).map((k) => [k, common.checks.auto.tag])),
   // 개인정보 접속기록(리뷰 R-243) — 탭의 행위 칸 · 내보내기 사유 선택 칸
   PiAccessKind: common.piAccess.kind,
   PiExportReason: common.piAccess.reason,

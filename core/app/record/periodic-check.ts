@@ -6,12 +6,12 @@
 
 import type { Prisma } from '@prisma/client'
 import type { Ctx } from '@/core/domain/auth/ctx'
-import { canCheckTask, canSeePeriodicChecks } from '@/core/domain/auth/policy'
+import { canAutoCompleteCheck, canCheckTask, canSeePeriodicChecks } from '@/core/domain/auth/policy'
 import { Conflict, Invalid, NotFound } from '@/core/domain/errors'
 import { kstToday } from '@/core/domain/day'
 import {
-  CHECK_FEATURE, CHECK_TASKS, itemsOutcome, checkCycleOf, checkTargetSince, checkMemoError, checkTarget, checkTargetAfterAbsent, isCheckDue, isStoredCheckTask, periodLabel, previousPeriod, currentPeriod,
-  type CheckCycle, type CheckItemResult, type CheckResult, type CheckTask, type MediaReviewCycle, type StoredCheckTask,
+  CHECK_FEATURE, CHECK_TASKS, CHECK_VIA_TASK, itemsOutcome, checkCycleOf, checkTargetSince, checkMemoError, checkTarget, checkTargetAfterAbsent, isCheckDue, isStoredCheckTask, periodLabel, previousPeriod, currentPeriod,
+  type CheckCycle, type CheckItemResult, type CheckVia, type CheckResult, type CheckTask, type MediaReviewCycle, type StoredCheckTask,
 } from '@/core/domain/periodic-check'
 import { common } from '@/core/locales/ko'
 import { prisma } from '@/core/infra/db'
@@ -37,7 +37,8 @@ export type PeriodicCheckRowDto = {
   /** 한국 날짜 `YYYY-MM-DD` */
   deadline: string
   overdue: boolean
-  done: { day: string; checker: string; result: CheckResult } | null
+  /** `via` 는 자동 완료의 출처(13-385 · 리뷰 R-317) — 화면이 회색 "자동" 태그와 `title` 을 그린다. 직접 기록은 null */
+  done: { day: string; checker: string; result: CheckResult; via: CheckVia | null } | null
   /** 완료 때 함께 남긴 건수 — 계정 검토(13-259) · 교육 이수 확인(13-284) · 도입 소프트웨어 재검토(13-285). 그 밖의 업무 · 미완료는 null. 모양은 `task` 로 가른다 */
   counts: CheckCounts[CountedCheck] | null
   /** 상태 뒤에 붙이는 지금의 건수(04-architecture `checkNotes`, 13-290 ④ · 리뷰 R-244) — 로그 점검의 "원장에 없는 이메일 n". 건 모듈이 없거나 0 이면 null */
@@ -117,7 +118,7 @@ async function mediaCycle(tx: Pick<Prisma.TransactionClient, 'appSetting'> = pri
   return s?.mediaReviewCycle ?? 'HALF'
 }
 
-type DoneRow = { period: string; at: Date; by: string; result: CheckResult; counts?: unknown; items?: unknown }
+type DoneRow = { period: string; at: Date; by: string; result: CheckResult; via?: CheckVia | null; counts?: unknown; items?: unknown }
 
 async function doneOf(tasks: readonly CheckTask[], today: string, media: MediaReviewCycle): Promise<Map<CheckTask, DoneRow[]>> {
   const out = new Map<CheckTask, DoneRow[]>(tasks.map((t) => [t, []]))
@@ -126,7 +127,7 @@ async function doneOf(tasks: readonly CheckTask[], today: string, media: MediaRe
   const [checks, reviews] = await Promise.all([
     stored.length === 0 ? [] : prisma.periodicCheck.findMany({
       where: { task: { in: stored }, period: { in: wanted } },
-      select: { task: true, period: true, checkedAt: true, checkedBy: true, result: true, counts: true, items: true },
+      select: { task: true, period: true, checkedAt: true, checkedBy: true, result: true, via: true, counts: true, items: true },
     }),
     tasks.includes('LOG_REVIEW')
       ? prisma.logReview.findMany({
@@ -135,7 +136,7 @@ async function doneOf(tasks: readonly CheckTask[], today: string, media: MediaRe
       })
       : [],
   ])
-  for (const c of checks) out.get(c.task)?.push({ period: c.period, at: c.checkedAt, by: c.checkedBy, result: c.result, counts: c.counts, items: c.items })
+  for (const c of checks) out.get(c.task)?.push({ period: c.period, at: c.checkedAt, by: c.checkedBy, result: c.result, via: c.via, counts: c.counts, items: c.items })
   for (const r of reviews) out.get('LOG_REVIEW')?.push({ period: r.month, at: r.reviewedAt, by: r.reviewedBy, result: r.result })
   return out
 }
@@ -390,7 +391,7 @@ export async function listPeriodicChecks(ctx: Ctx, now: Date = new Date()): Prom
     const nothingDue = !hit && itemRows.get(task)?.length === 0
     return [{
       task, cycle, period: target.period, periodLabel: periodLabel(target.period), deadline: target.deadline, overdue: target.overdue && !nothingDue,
-      done: hit ? { day: kstToday(hit.at), checker: name(hit.by), result: hit.result } : null,
+      done: hit ? { day: kstToday(hit.at), checker: name(hit.by), result: hit.result, via: hit.via ?? null } : null,
       counts: hit ? countsOf(task, hit.counts) : null,
       note: notes.get(task) ?? null,
       osUpdate: os ? { from: os.from, to: os.to, ok: os.result === 'OK' } : null,
@@ -542,26 +543,32 @@ export async function createPeriodicCheck(
 }
 
 /**
- * 가져오기가 남기는 완료 기록(03-flows 34 — 교육 이수 가져오기를 적용하면 "교육 이수 확인" 올해 줄이 완료된다, 리뷰 R-238).
- * **부르는 쪽의 트랜잭션 안에서** 쓴다 — 가져오기와 완료 기록이 한 경계다(절대 규칙 6). 올해(`currentPeriod`) 줄이 이미 있으면
- * 아무것도 하지 않는다(덮지 않는다). 그 업무를 기록할 수 없는 사람이면 남기지 않는다(가져오기는 그대로). 결과는 `OK`, 메모 없음,
- * 건수는 직접 완료와 같은 세기(`runCheckCounts`). 변경 이력 `PERIODIC_CHECK` 의 `after.via = "import"`.
+ * 자동 완료 기록(03-flows 26 "자동 완료", 03-decisions 13-385 · 리뷰 R-317) — 실사 회차 마감 · 구성도 새 버전 저장 · 교육 이수 가져오기(34)가
+ * **부르는 쪽의 트랜잭션 안에서** 쓴다. 원 작업과 완료 기록이 한 경계다(절대 규칙 6). 올해(`currentPeriod`) 기록이 이미 있으면 아무것도 하지
+ * 않고(덮지 않는다), 지난 기간 기록은 만들지 않는다. 남길 수 없는 사람이면(`canAutoCompleteCheck`) 남기지 않는다(원 작업은 그대로).
+ * 결과 `OK`, 메모 없음, 점검자 = 원 작업을 한 계정, 건수는 직접 완료와 같은 세기(`runCheckCounts`), `via` = 출처.
+ * 직접 기록과 동시에 저장되어 `(task, period)` 유일 제약에 걸려도 원 작업을 실패시키지 않는다 — `ON CONFLICT DO NOTHING`(createMany
+ * skipDuplicates)로 넣어 트랜잭션이 깨지지 않게 한다. 변경 이력 `PERIODIC_CHECK` 의 `after.via` 에도 출처를 적는다.
  */
-export async function completeCheckByImportIn(
-  tx: Prisma.TransactionClient, ctx: Ctx, task: StoredCheckTask, now: Date = new Date(),
+export async function completeCheckAutoIn(
+  tx: Prisma.TransactionClient, ctx: Ctx, via: CheckVia, now: Date = new Date(),
 ): Promise<boolean> {
-  if (!canCheckTask(ctx, task)) return false
+  if (!canAutoCompleteCheck(ctx, via)) return false
+  const task = CHECK_VIA_TASK[via]
   const period = currentPeriod(checkCycleOf(task, await mediaCycle(tx)), kstToday(now))
   const done = await tx.periodicCheck.findUnique({ where: { task_period: { task, period } }, select: { id: true } })
   if (done) return false
   const counts = await runCheckCounts(task, tx, period)
-  const row = await tx.periodicCheck.create({
-    data: { task, period, result: 'OK', memo: null, checkedBy: ctx.userId, checkedAt: now, ...(counts ? { counts } : {}) },
+  const id = crypto.randomUUID()
+  const put = await tx.periodicCheck.createMany({
+    data: [{ id, task, period, result: 'OK', memo: null, checkedBy: ctx.userId, checkedAt: now, via, ...(counts ? { counts } : {}) }],
+    skipDuplicates: true,
   })
+  if (put.count === 0) return false
   await writeChangeLog(tx, ctx, {
-    entity: 'periodic_check', entityId: row.id, type: 'PERIODIC_CHECK',
+    entity: 'periodic_check', entityId: id, type: 'PERIODIC_CHECK',
     label: `${common.checks.task[task]} · ${periodLabel(period)}`, action: 'CREATE',
-    after: { task, period, result: 'OK', memo: null, via: 'import', ...(counts ?? {}) },
+    after: { task, period, result: 'OK', memo: null, via, ...(counts ?? {}) },
   })
   return true
 }
