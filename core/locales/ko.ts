@@ -837,6 +837,10 @@ export const endpointText = {
   /** 서버 `.env` 로 켜는 연결의 회색 태그(13-383 ②) — 화면에서 바꾸는 칸이 없다 */
   serverTag: '서버 설정',
   serverTagTitle: '서버 .env 에서 변경 · 재시작 필요',
+  /** AWS 읽기 연결 줄 — 공급자 · 리전만 서버 설정이고 접근 키는 화면에서 넣는다(13-383 ② 보충) */
+  serverTagTitleCloud: '공급자 · 리전은 서버 .env 에서 변경 · 재시작 필요',
+  /** 외부 연동 줄 공통 "권한 없음" 태그(R-314 한 틀의 DENIED) */
+  denied: '권한 없음',
   /** 이름 줄만 두는 연결(13-383 ②) — 상태는 각 화면 안에서 본다. 끝에 회색 링크 */
   nameOnly: [
     { label: '환율', link: '비용 화면', href: '/costs' },

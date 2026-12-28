@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { INTEGRATION_FAIL_WARN_DAYS, failingNames, integrationFailing, integrationWarn, type IntegrationStatus } from './integration'
+import { INTEGRATION_FAIL_WARN_DAYS, INTEGRATION_STATES, failingNames, integrationFailing, integrationTag, integrationWarn, type IntegrationStatus } from './integration'
 import { ENDPOINT_FAIL_WARN_DAYS } from './endpoint/parse'
 import { CLOUD_FAIL_WARN_DAYS } from './cloud/parse'
 import { RELEASE_FAIL_WARN_DAYS } from './release'
@@ -36,5 +36,20 @@ describe('외부 연동 상태 한 틀(13-383 ④ ⑤ · 리뷰 R-314)', () => {
       { name: '교육', status: st('training', 5, 'CONNECTED') },
     ])
     expect(names).toEqual(['메신저', 'PC 보안', '업데이트 확인'])
+  })
+
+  it('줄의 상태 태그 — 상태 여섯 값마다 종류 · 주황(리뷰 R-315 · 리뷰 450)', () => {
+    const got = INTEGRATION_STATES.map((state) => [state, integrationTag(st('a', state === 'FAILING' ? 1 : 0, state))])
+    expect(got).toEqual([
+      ['OFF', { kind: 'OFF', warn: false }],
+      ['NOT_SET', { kind: 'NOT_SET', warn: false }],
+      ['NO_HISTORY', { kind: 'NO_HISTORY', warn: false }],
+      ['CONNECTED', null],
+      ['FAILING', { kind: 'FAILING', warn: false }],
+      ['DENIED', { kind: 'DENIED', warn: true }],
+    ])
+    // 실패는 2일까지 회색, 3일부터 주황 — 오류 표시와 같은 기준
+    expect(integrationTag(st('a', 2))?.warn).toBe(false)
+    expect(integrationTag(st('a', 3))?.warn).toBe(true)
   })
 })

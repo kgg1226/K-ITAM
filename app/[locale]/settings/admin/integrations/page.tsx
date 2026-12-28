@@ -1,11 +1,12 @@
 // 관리자 설정 › 외부 연동(screens "관리자 설정", 03-decisions 13-383 ① ② · 리뷰 R-315). 최고 관리자만 — 다른 사람에게는 탭이 없고 주소는 404.
 // 연결 상태를 보던 세 곳(일반 설정 "외부 연동" 카드 · 관리자 설정 머리 "업데이트 확인" 줄 · 알림 · 메신저 탭 "메신저 연결")을 이 탭 하나로 모은다.
-// 줄의 모양은 예전 자리의 규칙 그대로다. 연결 정보 입력 · 변경 · 삭제의 권한 확인과 변경 이력은 각 api · service 가 그대로 본다.
+// 줄의 모양은 예전 자리의 규칙 그대로이고, 줄은 공통 꼴 `IntegrationLine` · 상태는 `integrationsOf(ctx)` 값이다(리뷰 450). 연결 정보 입력 · 변경 · 삭제의 권한 확인과 변경 이력은 각 api · service 가 그대로 본다.
 import { notFound } from 'next/navigation'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { canAssignNotification, isSuperadmin } from '@/core/domain/auth/policy'
 import { featureOfPath, isFeatureOn } from '@/core/domain/features'
 import { adminSettingsHead } from '@/core/app/settings/admin-head'
+import { integrationsOf } from '@/core/slots'
 import { endpointIntegration } from '@/core/app/endpoint/read'
 import { cloudIntegration } from '@/core/app/cloud/read'
 import { cloudCredentialView } from '@/core/app/cloud/credential'
@@ -29,7 +30,7 @@ export default async function IntegrationSettingsPage(props: { params: Promise<{
   const ctx = await requireCtx()
   if (!isSuperadmin(ctx)) notFound()
   const { locale } = await props.params
-  const [head, endpoint, cloud, remote, credential, bill, unlinked, sync, seatLines, backupDenied, exposureDenied, peopleLine, messenger] = await Promise.all([
+  const [head, endpoint, cloud, remote, credential, bill, unlinked, sync, seatLines, backupDenied, exposureDenied, peopleLine, messenger, lines] = await Promise.all([
     adminSettingsHead(ctx),
     endpointIntegration(),
     cloudIntegration(),
@@ -48,7 +49,10 @@ export default async function IntegrationSettingsPage(props: { params: Promise<{
     getPeopleSyncLine(ctx),
     // 메신저 연결(13-281 · 리뷰 R-234) — 알림 · 메신저 탭에서 옮김
     getMessengerStatus(ctx),
+    // 줄의 상태 태그 · 마지막 성공은 R-314 한 틀 값으로(리뷰 450) — 상세 값(공급자 · 갈래 · 키)은 위에서 읽은 것
+    integrationsOf(ctx),
   ])
+  const st = new Map(lines.map((l) => [l.key, l.status]))
   // 이름 줄만 두는 연결 — 링크가 가는 화면의 기능이 꺼졌으면 줄도 없다
   const nameOnly = endpointText.nameOnly.map((x) => x.href).filter((href) => {
     const f = featureOfPath(href)
@@ -59,14 +63,15 @@ export default async function IntegrationSettingsPage(props: { params: Promise<{
     <section className="settings">
       <AdminSettingsHead head={head} current="/settings/admin/integrations" locale={locale} />
       <Integrations
+        status={{ endpoint: st.get('endpoint') ?? null, cloud: st.get('cloud') ?? null }}
         endpoint={endpoint} cloud={cloud} credential={credential} bill={bill} backupDenied={backupDenied} exposureDenied={exposureDenied}
         unlinked={unlinked} remote={remote}
         extra={(
           <>
-            <TrainingSyncLines lines={sync} />
+            <TrainingSyncLines lines={sync} status={{ TRAINING: st.get('training'), PLEDGE: st.get('pledge') }} />
             <SeatSyncLines lines={seatLines} />
-            <PeopleSyncLine line={peopleLine} />
-            <ReleaseCheckRow r={head.release} />
+            <PeopleSyncLine line={peopleLine} status={st.get('people') ?? null} />
+            {st.has('release') && <ReleaseCheckRow r={head.release} status={st.get('release')!} />}
             <NameOnlyLines locale={locale} shown={nameOnly} />
             {/* 화면에서 바꾸는 연결은 메신저 하나 — 구분선 아래 입력 칸과 함께 둔다(알림 · 메신저 탭에서 옮김) */}
             <MessengerBox status={messenger} editable={canAssignNotification(ctx)} />

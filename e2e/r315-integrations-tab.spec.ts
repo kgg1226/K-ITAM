@@ -39,6 +39,9 @@ test('외부 연동 탭 — 연결 줄이 한 곳에 모이고, 서버 설정 �
   const server = card.locator('.tag--quiet', { hasText: '서버 설정' })
   expect(await server.count()).toBeGreaterThanOrEqual(3)
   await expect(server.first()).toHaveAttribute('title', '서버 .env 에서 변경 · 재시작 필요')
+  // AWS 읽기 연결 줄은 접근 키를 화면에서 넣으므로 title 이 다르다(13-383 ② 보충)
+  await expect(card.locator('.settings__row', { hasText: 'AWS 읽기 연결' }).locator('.tag--quiet', { hasText: '서버 설정' }))
+    .toHaveAttribute('title', '공급자 · 리전은 서버 .env 에서 변경 · 재시작 필요')
   // 상태를 쓰지 않는 셋 — 이름 줄 + 그 화면 링크(기능이 꺼진 화면은 줄도 없다)
   for (const [label, link, href] of [
     ['환율', '비용 화면', '/ko/costs'],

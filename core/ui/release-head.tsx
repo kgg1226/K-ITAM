@@ -1,7 +1,9 @@
 import type { ReleaseHeadDto } from '@/core/app/release/read'
 import { releaseText as t } from '@/core/locales/ko'
 import { showDate } from './date'
+import type { IntegrationStatus } from '@/core/domain/integration'
 import { ServerTag } from './integrations'
+import { IntegrationLine } from './integration-line'
 
 /**
  * 관리자 설정 머리의 버전 줄(screens "관리자 설정", 03-decisions 13-315 ③ · 리뷰 R-267). 12px `--tx3`, 커밋은 title.
@@ -21,25 +23,16 @@ export function ReleaseHead({ r }: { r: ReleaseHeadDto }) {
  * 관리자 설정 › 외부 연동 탭의 "업데이트 확인" 줄(13-315 ④ · 13-383 ① · 리뷰 R-267 · R-315). 외부 연동 줄과 같은 꼴 — 새 버전은 주황 태그
  * (공개일 title), 2일 넘은 실패는 주황. 바꾸는 칸은 없다(서버 `.env` — "서버 설정" 태그)
  */
-export function ReleaseCheckRow({ r }: { r: ReleaseHeadDto }) {
+export function ReleaseCheckRow({ r, status }: { r: ReleaseHeadDto; status: IntegrationStatus }) {
   const c = r.check
   const newer = (c.state === 'OK' || c.state === 'FAILING') && c.newer
   return (
-    <div className="settings__row" id="update-check">
-      <span className="settings__label">{t.rowLabel}</span>
-      <div className="integration-row">
-        {c.state === 'OFF' && <span className="tag tag--quiet">{t.off}</span>}
-        {c.state === 'NO_RUN' && <span className="tag tag--quiet">{t.noRun}</span>}
-        {c.state === 'OK' && <span className="tnum form-help">{t.latest(c.latest, showDate(c.checkedAt, { time: true }))}</span>}
-        {c.state === 'FAILING' && (
-          <>
-            <span className={c.warn ? 'tag tag--late' : 'tag tag--quiet'}>{t.failing(c.days)}</span>
-            {c.lastOkAt && <span className="tnum form-help">{t.lastOk(showDate(c.lastOkAt, { time: true }))}</span>}
-          </>
-        )}
-        {newer && <span className="tag tag--late" title={t.publishedTitle(showDate(newer.publishedAt, { time: false }))}>{t.newer(newer.version)}</span>}
-        <ServerTag />
-      </div>
-    </div>
+    <IntegrationLine
+      id="update-check" label={t.rowLabel} status={status}
+      words={{ OFF: t.off, NO_HISTORY: t.noRun, failing: t.failing }}
+      last={(at, s) => s.state === 'CONNECTED' && c.state === 'OK' ? t.latest(c.latest, at) : t.lastOk(at)} lastClass="tnum form-help"
+      tail={newer ? <span className="tag tag--late" title={t.publishedTitle(showDate(newer.publishedAt, { time: false }))}>{t.newer(newer.version)}</span> : null}
+      server={<ServerTag />}
+    />
   )
 }
