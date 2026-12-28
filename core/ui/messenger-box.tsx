@@ -5,6 +5,7 @@ import type { MessengerStatusDto } from '@/core/app/notify/settings'
 import { MESSENGERS, MESSENGER_LABEL, type MessengerChoice, type MessengerKind } from '@/core/domain/notify/messenger'
 import { settingsText as t } from '@/core/locales/ko'
 import { showDate } from './date'
+import { IntegrationTagView } from './integration-line'
 
 /** 웹훅 주소 만드는 법(메신저 안내 문서, 06-tech-choices 바깥 주소 허용 목록) — 브라우저가 새 창으로 연다 */
 const WEBHOOK_DOC: Record<MessengerKind, string> = {
@@ -148,11 +149,11 @@ export function MessengerBox({ status: initial, editable }: { status: MessengerS
         )}
         <div className="messenger-box__line">
           {product && <span>{product}</span>}
-          {status.state === 'FAILING' ? (
-            <span className={status.warn ? 'tag tag--late' : 'tag tag--quiet'}>{t.messengerFailing(status.failDays)}</span>
-          ) : status.state !== 'CONNECTED' && (
-            <span className="tag tag--quiet">{t.messengerState[status.state]}</span>
-          )}
+          {/* 태그 판정은 외부 연동 줄과 같은 한 곳(integrationTag — 리뷰 450) */}
+          <IntegrationTagView
+            status={{ key: 'messenger', state: status.state, lastOkAt: null, failDays: status.state === 'FAILING' ? status.failDays : 0 }}
+            words={{ ...t.messengerState, failing: t.messengerFailing }}
+          />
           {status.lastSentAt && <span className="num form-help">{t.messengerLast(showDate(status.lastSentAt))}</span>}
           {editable && kind && (
             <button

@@ -140,7 +140,7 @@ test('연동한 설치처 — 계약 자동 반영 · 연동 계정 칸 · 연�
   await expect(page).toHaveURL(/\/ko\/contracts\?cycle=MONTHLY$/)
 
   // 외부 연동 — "AWS 읽기 연결" · 작은 글자 두 갈래 · 같은 줄 아래 "연결할 계약 없음"
-  await page.goto('/ko/settings#integrations')
+  await page.goto('/ko/settings/admin/integrations')
   const row = page.locator('#integrations .settings__row', { hasText: 'AWS 읽기 연결' })
   await expect(row.locator('.integration-sub').first()).toContainText(/자원 대조 · \d{4}\/\d{2}\/\d{2} \d{2}:\d{2}/)
   await expect(row.locator('.integration-sub').first()).toContainText(/청구액 수집 · \d{4}\/\d{2}\/\d{2} \d{2}:\d{2}/)
@@ -226,7 +226,7 @@ test('연동한 설치처 — 계약 자동 반영 · 연동 계정 칸 · 연�
   await both(page, 'contract-detail-fail-1280')
 
   // 390 — 넘치지 않음
-  await page.goto('/ko/settings#integrations')
+  await page.goto('/ko/settings/admin/integrations')
   await page.setViewportSize({ width: 390, height: 844 })
   await page.reload()
   expect(await overflowsX(page)).toBe(false)

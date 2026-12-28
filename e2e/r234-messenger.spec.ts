@@ -37,7 +37,7 @@ test('메신저 선택 — Teams · Google Chat 주소 꼴 · 만드는 법 링�
   const made: string[] = []
   try {
     await page.setViewportSize({ width: 1280, height: 900 })
-    await page.goto('/ko/settings/admin/notify')
+    await page.goto('/ko/settings/admin/integrations')
     await expect(page.getByRole('tab', { name: '알림 · 메신저' }).or(page.getByRole('link', { name: '알림 · 메신저' })).first()).toBeVisible()
     const box = page.locator('#messenger')
     await expect(box).toContainText('메신저 연결')
@@ -116,7 +116,7 @@ test('메신저 선택 — Teams · Google Chat 주소 꼴 · 만드는 법 링�
   } finally {
     // 되돌린다 — Slack · 주소 없음(다음 테스트의 출발점)
     await page.setViewportSize({ width: 1280, height: 900 })
-    await page.goto('/ko/settings/admin/notify')
+    await page.goto('/ko/settings/admin/integrations')
     await pick(page, 'SLACK')
     if (made.length) await prisma.notificationLog.deleteMany({ where: { id: { in: made } } })
     await prisma.$disconnect()

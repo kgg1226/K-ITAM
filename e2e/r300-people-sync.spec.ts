@@ -191,7 +191,7 @@ test('켜짐 — 확인 필요 값 · 이유 태그 · [대상 아님] · 자동
   await expect(row('한지우')).toHaveCount(0)
 
   // 외부 연동 — 업무 도구 줄 아래 한 줄 · "대상 아님 3개"(지운 둘 · 숨긴 하나) 창 [복원]
-  await page.goto('/ko/settings')
+  await page.goto('/ko/settings/admin/integrations')
   const line = page.locator('#people-sync')
   await expect(line).toContainText(/임직원 수집 · 마지막 \d{4}\/\d{2}\/\d{2} \d{2}:\d{2} · 등록 3/)
   await line.getByRole('button', { name: '대상 아님 3개' }).click()

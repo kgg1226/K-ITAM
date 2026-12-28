@@ -1,7 +1,8 @@
 // 순수 함수만 둔다. Prisma·zod·next 를 import 하지 않는다.
 // 직무로 사람을 고르는 규칙이 여기 있다 — DB 없이 돌려 확인할 수 있어야 한다.
 import type { PersonDto } from '@/modules/directory/reads'
-import type { AccountPickDto, AccountStatus, AssignChoicesDto, JobRolePickDto } from './dto'
+import type { AccountPickDto, AccountStatus, AssignChoicesDto, JobRolePickDto, SeatConnectionDto } from './dto'
+import type { IntegrationStatus } from '@/core/domain/integration'
 import { isPriceCurrency } from '@/core/domain/price-currency'
 import { isRealDay } from '@/core/domain/day'
 import { ko } from './locales/ko'
@@ -306,4 +307,16 @@ export function softwareSeatSkuOf<T>(
   if (choices === null) return null
   if (plans === null) return { choices, planId: null }
   return plans.length === 1 && plans[0]!.isDefault ? { choices, planId: plans[0]!.id } : null
+}
+
+/**
+ * 업무 도구 줄 하나(Google Workspace · Microsoft 365)의 상태를 R-314 한 틀 꼴로(리뷰 R-315 · 리뷰 450). 한 틀의 등록(`seat`)은
+ * 두 공급자를 합친 값 하나라, 공급자마다 그리는 줄은 이 함수로 같은 꼴을 만든다 — 연결 정보 없음 · 실패 중 · 연결됨 · 기록 없음
+ */
+export function seatStatusOf(l: Pick<SeatConnectionDto, 'provider' | 'connection' | 'lastOk' | 'failDays'>): IntegrationStatus {
+  const key = `seat-${l.provider.toLowerCase()}`
+  if (!l.connection) return { key, state: 'NOT_SET', lastOkAt: null, failDays: 0 }
+  if (l.failDays > 0) return { key, state: 'FAILING', lastOkAt: l.lastOk?.at ?? null, failDays: l.failDays }
+  if (l.lastOk) return { key, state: 'CONNECTED', lastOkAt: l.lastOk.at, failDays: 0 }
+  return { key, state: 'NO_HISTORY', lastOkAt: null, failDays: 0 }
 }

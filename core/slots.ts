@@ -483,6 +483,8 @@ const coreNavs: NavItem[] = [
   { label: '회사 정보', href: '/settings/admin/company', order: 110.1, group: '/settings/admin', can: canReadCompany, edit: canEditCompany },
   // 기능(screens "관리자 설정", 03-decisions 13-341 ① ⑤ · 리뷰 R-287) — 회사 정보 다음, 최고 관리자만(권한 항목 없음)
   { label: '기능', href: '/settings/admin/features', order: 110.15, group: '/settings/admin', can: isSuperadmin },
+  // 외부 연동(13-383 ① · 리뷰 R-315) — "기능" 탭 바로 뒤, 최고 관리자만. 일반 설정 카드 · 머리 업데이트 확인 줄 · 메신저 연결을 모은다
+  { label: '외부 연동', href: '/settings/admin/integrations', order: 110.16, group: '/settings/admin', can: isSuperadmin },
   { label: '알림 · 메신저', href: '/settings/admin/notify', order: 110.2, group: '/settings/admin', can: canReadNotifySettings, edit: canAssignNotification },
   // 최고 관리자 설정(screens.md, 03-flows 22) — 권한 관리 한 흐름이라 탭으로 묶는다. 최고 관리자만 본다.
   // 정보 공개 범위 탭은 그 화면을 만드는 U-4 가 더한다 — 열 수 없는 탭은 올리지 않는다(05-questions U1-C3).
@@ -1088,13 +1090,13 @@ export function panelsOf(ctx: Ctx, place: PanelPlace): Panel[] {
 const coreSettings: SettingItem[] = [
   { label: '화면 테마', path: '일반 설정', description: '라이트 · 다크 · 기기 설정 따름 가운데 선택합니다', href: '/settings#theme', keywords: ['theme', 'dark', 'light', '화면 색'] },
   { label: '받을 알림', path: '일반 설정', description: '본인이 받는 알림을 켜고 끕니다', href: '/settings#notify', keywords: ['알림 끄기', 'mute', 'notification', '메신저', 'slack', 'teams', 'google chat'] },
-  { label: '외부 연동', path: '일반 설정', description: 'PC 관리 프로그램 · 클라우드 · 원격 접속 기록 · 보안 교육 · 서약 연동 상태와 마지막 수집 · 대조 시각', href: '/settings#integrations', keywords: ['intune', 'jamf', 'mdm', '보안 상태', '연동', 'integration', 'aws', '클라우드', 'cloud', 'vpn', '원격 접속', 'ztna', 'xapi', 'lrs', 'docusign', '교육', '서약'], can: isSuperadmin },
+  { label: '외부 연동', path: '관리자 설정 › 외부 연동', description: 'PC 관리 프로그램 · 클라우드 · 원격 접속 기록 · 보안 교육 · 서약 · 업무 도구 · 업데이트 확인 · 메신저 연동 상태와 마지막 수집 · 대조 시각', href: '/settings/admin/integrations', keywords: ['intune', 'jamf', 'mdm', '보안 상태', '연동', 'integration', 'aws', '클라우드', 'cloud', 'vpn', '원격 접속', 'ztna', 'xapi', 'lrs', 'docusign', '교육', '서약', 'google', 'google workspace', 'microsoft 365', 'm365', '업데이트 확인'], can: isSuperadmin },
   { label: '화면 안내', path: '일반 설정', description: '닫아 둔 화면 안내를 다시 봅니다', href: '/settings#guides', keywords: ['사용 안내', '도움말', 'guide'] },
   { label: '회사명', path: '관리자 설정 › 회사 정보', description: '로그인 화면 제목 아래에 보이는 회사 이름', href: '/settings/admin/company#company-name', keywords: ['회사', 'company'], can: canReadCompany },
   { label: '자산번호 양식', path: '관리자 설정 › 회사 정보', description: '새 자산에 붙는 번호의 모양과 일련번호', href: '/settings/admin/company#asset-no', keywords: ['자산번호', '번호', 'asset number', 'seq'], can: canReadCompany },
   { label: '알림 수신 계정', path: '관리자 설정 › 알림 · 메신저', description: '알림 종류마다 받는 계정을 정합니다', href: '/settings/admin/notify#receivers', keywords: ['받는 계정', '수신', 'notification'], can: canReadNotifySettings },
   { label: '메신저 발송', path: '관리자 설정 › 알림 · 메신저', description: '알림 종류별 메신저 발송 켜기 · 끄기', href: '/settings/admin/notify#receivers', keywords: ['channel', '채널', 'slack', 'teams', 'google chat'], can: canReadNotifySettings },
-  { label: '메신저 연결', path: '관리자 설정 › 알림 · 메신저', description: '메신저 선택 · 웹훅 주소 · 연결 상태와 테스트 발송', href: '/settings/admin/notify#messenger', keywords: ['webhook', '테스트 발송', '연결 상태', 'slack', 'microsoft teams', 'teams', 'google chat'], can: canReadNotifySettings },
+  { label: '메신저 연결', path: '관리자 설정 › 외부 연동', description: '메신저 선택 · 웹훅 주소 · 연결 상태와 테스트 발송', href: '/settings/admin/integrations#messenger', keywords: ['webhook', '테스트 발송', '연결 상태', 'slack', 'microsoft teams', 'teams', 'google chat'], can: isSuperadmin },
   { label: '사용자별 권한', path: '최고 관리자 설정', description: '사람마다 권한 그룹 · 개별 권한 · IP 제한 적용을 정합니다', href: '/admin/users', keywords: ['권한', '권한 부여', '계정 만들기', 'ip 제한 적용', '최고 관리자 지정'], can: canManagePermissions },
   { label: '권한 그룹', path: '최고 관리자 설정', description: '권한 그룹을 만들고 항목별 단계를 정합니다', href: '/admin/groups', keywords: ['그룹', 'group'], can: canManagePermissions },
   { label: '정보 공개 범위', path: '최고 관리자 설정', description: '정보마다 일반 사용자 · 관리 책임자에게 보일지 정합니다', href: '/admin/visibility', keywords: ['공개', '숨김', '개인정보', 'visibility'], can: canManagePermissions },

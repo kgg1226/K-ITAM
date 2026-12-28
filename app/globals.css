@@ -2480,7 +2480,7 @@ a.pager__btn:hover { background: var(--hover); color: var(--tx); }
 }
 /* 관리자 설정 머리 — 설치 버전 줄 · 업데이트 확인 줄(13-315 · 리뷰 R-267, 기준 그림 releases-1222 1안) */
 .release-head { margin: 0 0 16px; }
-.release-head__version { margin: 0 0 10px; font-size: 12px; color: var(--tx3); }
+.release-head__version { font-size: 12px; color: var(--tx3); }
 .settings__strip div { display: flex; flex-direction: column; gap: 2px; }
 .settings__strip dt { font-size: 12px; color: var(--tx3); }
 .settings__strip dd { margin: 0; font-size: 14px; font-weight: 600; }
@@ -4751,6 +4751,7 @@ a.people-fig__chip[aria-current] { border-color: var(--a700); color: var(--a700)
 /* AWS 읽기 연결(리뷰 R-288) — 줄 아래 회색 작은 글자 두 갈래, 실패 · 권한 없음만 주황 */
 .integration-stack { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .integration-sub { margin: 0; font-size: 12px; color: var(--tx3); display: flex; flex-wrap: wrap; column-gap: 16px; row-gap: 2px; }
+.integration-link { font-size: 12px; color: var(--tx3); }
 .integration-sub__part.is-warn { color: var(--amber); }
 /* 보안 교육 · 서약 자동 수집 줄(리뷰 R-244) — 회색 작은 글자 버튼 "원장에 없는 이메일 n", 숫자만 주황. 누르면 표 창 */
 .sync-unknown__open { padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; min-height: 24px; }

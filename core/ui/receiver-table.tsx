@@ -12,7 +12,7 @@ import { Switch } from './switch'
  * (03-decisions ⑩ S-13 — 한 트랜잭션). `messengerBox`(메신저 연결)는 표와 저장 막대 사이에 선다(정본 Ex15 의 순서).
  * `notify` 조회만 가능하면(`editable` 거짓) 정해진 계정 · 메신저 발송을 글로만 보인다.
  */
-export function ReceiverTable({ rows, editable, messengerBox }: { rows: ReceiverRowDto[]; editable: boolean; messengerBox: ReactNode }) {
+export function ReceiverTable({ rows, editable, messengerBox = null }: { rows: ReceiverRowDto[]; editable: boolean; messengerBox?: ReactNode }) {
   // 저장 결과 글은 여기 둔다 — 저장 뒤 고치던 상태(EditForm)는 새 값으로 다시 시작하지만 "저장했습니다" 는 남아야 한다
   const [done, setDone] = useState('')
   if (!editable) {

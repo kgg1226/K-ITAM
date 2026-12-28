@@ -81,7 +81,7 @@ test('꺼짐 — 연동 라이선스 칸 · 외부 연동 줄이 없다', async 
   await page.goto(`/ko/software/${ids.sw}?do=plan-edit&pid=${ids.std}`)
   await expect(page.locator('#plan-name')).toBeVisible()
   await expect(page.locator('#plan-seat-sku')).toHaveCount(0)
-  await page.goto('/ko/settings')
+  await page.goto('/ko/settings/admin/integrations')
   await expect(page.locator('#integrations')).toBeVisible()
   await expect(page.locator('#seat-google')).toHaveCount(0)
   expect(errors).toEqual([])
@@ -190,7 +190,7 @@ test('계정 관리 확인 필요 — "자동" 태그 · "연동에 없음" · "
 
 test('외부 연동 — Google Workspace 줄 · Microsoft 365 연동 안 됨 · 연결 정보 메뉴', async ({ page }) => {
   const errors = watchErrors(page)
-  await page.goto('/ko/settings')
+  await page.goto('/ko/settings/admin/integrations')
   const g = page.locator('#seat-google')
   await expect(g.locator('.tag', { hasText: /^····/ })).toBeVisible()
   await expect(g).toContainText(/마지막 수집 \d{4}\/\d{2}\/\d{2} \d{2}:\d{2} · 할당 \d+ · 해제 \d+/)

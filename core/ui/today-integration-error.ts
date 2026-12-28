@@ -9,5 +9,5 @@ import { failingNames } from '@/core/domain/integration'
  */
 export default async function todayIntegrationError({ ctx, locale }: PanelProps): Promise<TodayItem[]> {
   const names = failingNames(await integrationsOf(ctx))
-  return names.map((label) => ({ label, count: 1, sub: '', href: `/${locale}/settings#integrations` }))
+  return names.map((label) => ({ label, count: 1, sub: '', href: `/${locale}/settings/admin/integrations` }))
 }

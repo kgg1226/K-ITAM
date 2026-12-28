@@ -39,8 +39,8 @@ export async function TodayBoard({ ctx, locale }: { ctx: Ctx; locale: string }) 
         )
       })}
       {view.errors.length > 0 && (
-        // 외부 연동 오류는 항목이 아니라 주황 글자 한 줄(13-376 ⑤) — 누르면 일반 설정 › 외부 연동
-        <Link className="today__errors" href={`/${locale}/settings#integrations`}>
+        // 외부 연동 오류는 항목이 아니라 주황 글자 한 줄(13-376 ⑤) — 누르면 관리자 설정 › 외부 연동 탭
+        <Link className="today__errors" href={`/${locale}/settings/admin/integrations`}>
           {t.errors(view.errors.length, reasonsSub(view.errors, t.more) ?? '')} →
         </Link>
       )}

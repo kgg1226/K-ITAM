@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { seatOverAfter } from '@/core/domain/seat'
-import { JOB_DEFAULT_MAX_ITEMS, countSoftwareReviews, isSoftwareReviewResult, parseJobDefaultItems, reviewDayError, reviewFilterOf, softwareSeatSkuOf } from './rules'
+import { JOB_DEFAULT_MAX_ITEMS, countSoftwareReviews, isSoftwareReviewResult, parseJobDefaultItems, reviewDayError, reviewFilterOf, seatStatusOf, softwareSeatSkuOf } from './rules'
 import { ko } from './locales/ko'
 import {
   CHIP_ALL, CHIP_NO_PLAN, CHIP_SHARED, SOFTWARE_ACCOUNT_PAGE_SIZE, accountChipCounts, accountPool, assignChoicesOf, filterSoftwareAccounts,
@@ -341,5 +341,16 @@ describe('소프트웨어 등록 · 수정 창의 연동 라이선스 칸 — �
     expect(softwareSeatSkuOf(choices, [def, { id: 'p1', isDefault: false }])).toBeNull()
     expect(softwareSeatSkuOf(choices, [{ id: 'p1', isDefault: false }])).toBeNull()
     expect(softwareSeatSkuOf(choices, [])).toBeNull()
+  })
+})
+
+describe('업무 도구 줄 상태를 한 틀 꼴로(리뷰 R-315 · 리뷰 450)', () => {
+  const base = { provider: 'GOOGLE' as const, connection: { hint: '····AB12', savedAt: '2026-12-01T00:00:00Z', savedByName: '가상 관리자', missing: [] }, lastOk: null, failDays: 0 }
+  it('연결 정보 없음 · 기록 없음 · 연결됨 · 실패 중', () => {
+    expect(seatStatusOf({ ...base, connection: null }).state).toBe('NOT_SET')
+    expect(seatStatusOf(base).state).toBe('NO_HISTORY')
+    const ok = { at: '2026-12-28T00:00:00Z', assigned: 3, released: 1 }
+    expect(seatStatusOf({ ...base, lastOk: ok })).toEqual({ key: 'seat-google', state: 'CONNECTED', lastOkAt: ok.at, failDays: 0 })
+    expect(seatStatusOf({ ...base, lastOk: ok, failDays: 3 })).toEqual({ key: 'seat-google', state: 'FAILING', lastOkAt: ok.at, failDays: 3 })
   })
 })

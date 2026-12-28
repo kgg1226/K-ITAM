@@ -41,3 +41,15 @@ export function failingNames<T extends { name: string; status: IntegrationStatus
     .sort((a, b) => b.x.status.failDays - a.x.status.failDays || a.i - b.i)
     .map(({ x }) => x.name)
 }
+
+/** 줄의 상태 태그 종류 — 연결됨이면 태그가 없다(마지막 성공 시각만) */
+export type IntegrationTagKind = Exclude<IntegrationState, 'CONNECTED'>
+
+/**
+ * 외부 연동 줄의 상태 태그 판정 한 곳(리뷰 R-315 · 리뷰 450 지적 1) — 연결됨은 태그 없음, 실패 중은 2일 넘으면 주황,
+ * 권한 없음은 주황, 나머지(끔 · 값 없음 · 기록 없음)는 회색. 태그 글은 연결마다 다르므로 부르는 쪽(core/ui)이 고른다
+ */
+export function integrationTag(s: IntegrationStatus): { kind: IntegrationTagKind; warn: boolean } | null {
+  if (s.state === 'CONNECTED') return null
+  return { kind: s.state, warn: s.state === 'FAILING' ? integrationWarn(s.failDays) : s.state === 'DENIED' }
+}
