@@ -38,6 +38,21 @@ export function won(v: string | bigint): string {
 }
 
 /**
+ * 원화 금액을 만 원 단위 소수 첫째 자리로 — 월간 비용 막대 위 합계(03-decisions 13-380 ②, 리뷰 R-312). 칸 하나가 73px 이라 여덟 자리
+ * 금액(`₩68,479,815`)이 넘쳤다. 원 ÷ 10,000 을 소수 첫째 자리에서 반올림(5 는 올림)하고, 쉼표는 정수 부분에만 둔다 —
+ * `₩6,813.0만` · `₩195.5만` · `₩0.5만`. ₩0 은 `₩0` 그대로. 원 단위 전체 금액은 부르는 쪽이 `won` 으로 title 에 적는다(13-380 ③).
+ * `BigInt` 로 세므로 반올림 전 값이 배정밀도를 넘어도 어긋나지 않는다.
+ */
+export function manWon(v: string | bigint): string {
+  const n = typeof v === 'bigint' ? v : BigInt(v.split('.')[0] || '0')
+  if (n === 0n) return won(0n)
+  const abs = n < 0n ? -n : n
+  const tenths = (abs + 500n) / 1000n
+  const text = `${(tenths / 10n).toLocaleString('ko-KR')}.${tenths % 10n}만`
+  return signed(n < 0n ? `-${text}` : text, SYMBOL.KRW!)
+}
+
+/**
  * 자기 통화로 적은 금액 — 계약 금액·외화 결제·플랜 단가. 칸이 `Decimal(14,2)` 다.
  * 정수로 자르면 외화 센트가 사라진다. 14자리는 배정밀도가 정확히 담는다.
  * 외화는 소수 둘째 자리까지 늘 적는다(`$693.00`). 원화 · 엔화는 정수다.

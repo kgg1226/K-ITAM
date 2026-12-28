@@ -35,7 +35,7 @@ async function checkColumns(page: Page, months: number) {
     await expect(c).not.toContainText('₩')
   }
   // 기록이 있는 칸은 0 이어도 막대 위 합계(₩0)를 적는다. 칸마다 이름 · 금액은 없다(13-247 ③, R-182)
-  for (const c of await page.locator('.fin-stack__col:not(.fin-stack__col--none)').all()) await expect(c.locator('.fin-stack__total')).toHaveText(/^₩[\d,]+$/)
+  for (const c of await page.locator('.fin-stack__col:not(.fin-stack__col--none)').all()) await expect(c.locator('.fin-stack__total')).toHaveText(/^₩(0|[\d,]+\.\d만)$/)
   return n
 }
 

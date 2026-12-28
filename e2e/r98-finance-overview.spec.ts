@@ -44,7 +44,7 @@ test('재무 개요 — 추이 12개월 · 갱신 예정 · 미사용 시트 결
   await expect(cols).toHaveCount(12)
   await expect(cols.first()).toContainText('기준')
   await expect(fin.locator('.fin-stack__legend li')).toHaveText(['월 결제', '연 결제 월분', '하드웨어 감가상각'])
-  await expect(cols.last().locator('.fin-stack__total')).toHaveText(/^₩[\d,]+$/)
+  await expect(cols.last().locator('.fin-stack__total')).toHaveText(/^₩(0|[\d,]+\.\d만)$/)
   await expect(cols.last()).not.toContainText('월 결제')
   await expect(fin.locator('.fin__head')).toContainText('전월 대비')
   // 머리 줄의 비교는 전월 대비 하나뿐(03-decisions 13-200, 리뷰 R-113)

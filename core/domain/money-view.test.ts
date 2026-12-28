@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { amount, changeText, rate, won } from './money-view'
+import { amount, changeText, manWon, rate, won } from './money-view'
 
 describe('won — 원화 정수, 기호를 앞에(rulebook 04-ui "숫자")', () => {
   it('₩ 를 앞에 붙이고 천 단위 구분기호를 넣는다 — 숫자 뒤에 "원" 이 없다', () => {
@@ -63,5 +63,31 @@ describe('changeText — 증감률(리뷰 143)', () => {
     expect(changeText(-0.1)).toBe('-0.1%')
     expect(changeText(0)).toBe('0.0%')
     expect(changeText(2)).toBe('+2.0%')
+  })
+})
+
+describe('manWon — 막대 위 합계, 만 원 단위 소수 첫째 자리(03-decisions 13-380, 리뷰 R-312)', () => {
+  it('결정 줄의 예 셋 · ₩0', () => {
+    expect(manWon('68130000')).toBe('₩6,813.0만')
+    expect(manWon('1955000')).toBe('₩195.5만')
+    expect(manWon('5000')).toBe('₩0.5만')
+    expect(manWon('0')).toBe('₩0')
+    expect(manWon(0n)).toBe('₩0')
+  })
+  it('소수 첫째 자리에서 반올림 — 5 는 올림', () => {
+    expect(manWon('68479815')).toBe('₩6,848.0만')
+    expect(manWon('1234549')).toBe('₩123.5만')
+    expect(manWon('1234449')).toBe('₩123.4만')
+    expect(manWon('499')).toBe('₩0.0만')
+    expect(manWon('99950000')).toBe('₩9,995.0만')
+    expect(manWon('99999999')).toBe('₩10,000.0만')
+  })
+  it('쉼표는 정수 부분에만 · 아홉 자리 이상 · 14자리', () => {
+    expect(manWon('123456789')).toBe('₩12,345.7만')
+    expect(manWon(99999999999999n)).toBe('₩10,000,000,000.0만')
+  })
+  it('음수는 부호를 기호 앞에, 소수가 붙어 오면 정수부만', () => {
+    expect(manWon('-1955000')).toBe('-₩195.5만')
+    expect(manWon('1955000.7')).toBe('₩195.5만')
   })
 })
