@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { won } from '@/core/domain/money-view'
+import { manWon, won } from '@/core/domain/money-view'
 import { showDate } from '@/core/ui/date'
 import { StackScrollNow } from './stack-scroll-now'
 
@@ -20,7 +20,7 @@ export type StackPart = {
 /**
  * 재무의 달별 쌓인 막대(03-flows 13 "월간 비용 나눠 보기", 03-decisions 13-211). 달마다 칸을 아래부터 `parts` 차례로 쌓고, 막대 위에 합계,
  * 막대 아래에 달 · 부르는 쪽 칸(`below` — 전월 대비 따위)만 적는다. 칸마다 이름 · 금액은 적지 않는다 — 범례는 머리에 한 번(03-decisions 13-247 ③,
- * 리뷰 R-182). 막대는 그림(`aria-hidden`)이고, 칸 나눔은 그림 칸 이름(`label`)과 상세 화면이 말한다.
+ * 리뷰 R-182). 막대 위 합계는 만 원 단위 소수 첫째 자리(`manWon`), 원 단위 전체는 title(13-380, 리뷰 R-312). 막대는 그림(`aria-hidden`)이고, 칸 나눔은 그림 칸 이름(`label`)과 상세 화면이 말한다.
  * 좁은 폭에서는 이 칸 안에서만 가로로 민다(Modern Web Guidance responsive-table — 초점을 받는 `role="region"`). 칸 하나의 최소 폭은 4.5rem 이라
  * 사이드바를 편 1280px(차트 폭 942px)에서 12칸이 넘치지 않고, 그보다 좁으면 처음 보일 때 이번 달 칸에서 시작한다(리뷰 R-141, `StackScrollNow`).
  */
@@ -61,7 +61,8 @@ export function FinStack({ label, periods, parts, below, missing, missingText }:
             </li>
           ) : (
             <li key={period} className={i === periods.length - 1 ? 'fin-stack__col fin-stack__col--now' : 'fin-stack__col'}>
-              <span className="fin-stack__total">{won(totals[i]!.toString())}</span>
+              {/* 합계는 만 원 단위 소수 첫째 자리, 원 단위 전체는 title(03-decisions 13-380 ② · ③, 리뷰 R-312) */}
+              <span className="fin-stack__total" title={won(totals[i]!)}>{manWon(totals[i]!)}</span>
               <span className="fin-stack__area" aria-hidden="true">
                 <span className="fin-stack__bar" style={{ blockSize: `${height(totals[i]!)}%` }}>
                   {parts.filter((p) => BigInt(p.values[i] ?? '0') > 0n).map((p) => (

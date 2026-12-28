@@ -82,7 +82,7 @@ for (const width of [1280, 390]) {
       const cols = fin.locator('.fin-stack__col')
       if (await cols.count()) {
         await expect(fin.locator('.fin-stack__legend')).toHaveCount(1)
-        await expect(cols.last().locator('.fin-stack__total')).toHaveText(/^₩[\d,]+$/)
+        await expect(cols.last().locator('.fin-stack__total')).toHaveText(/^₩(0|[\d,]+\.\d만)$/)
         await expect(cols.locator('dl, dt, dd')).toHaveCount(0)
       }
     }
