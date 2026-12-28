@@ -1,13 +1,15 @@
-// 패스키 등록 — 인증서가 포함된 등록 응답은 라이브러리 검증 전에 거절한다(03-decisions 13-386 · 리뷰 R-320).
+// 패스키 등록 — 인증서가 포함된 등록 응답은 라이브러리 검증 전에 증명문을 지워 `none` 으로 바꾼다(03-decisions 13-386 · 리뷰 R-320).
 // @simplewebauthn/server 13.3.3 은 신뢰 앵커가 있는 형식(apple 등)의 x5c 를 받으면 인증서에 적힌 폐기 목록(CRL) 주소로 요청한다
 // (공개 권고 GHSA-2g3p-m8c9-hhwh). 그 주소를 로컬 HTTP 서버로 두고 수신이 0건인지 본다. 가드를 빼면 1건이 온다(PR 에 기재).
+// 증명을 그대로 돌려주는 인증기도 등록되고, 그 패스키로 기기 확인 로그인이 된다.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { createHash, generateKeyPairSync } from 'node:crypto'
+import { createHash, generateKeyPairSync, sign, type KeyObject } from 'node:crypto'
 import { createServer, type Server } from 'node:http'
 import { prisma } from '@/core/infra/db'
 import { cleanDb as clean } from '@/tests/db/clean'
 import { hashPassword } from '@/lib/password'
-import { DEVICE_CODE_INVALID } from '@/core/domain/access/multi-device'
+import { DEVICE_CHECK_REQUIRED, DEVICE_CODE_INVALID, DEVICE_KEY_HEADER, DEVICE_PUB_HEADER } from '@/core/domain/access/multi-device'
+import { deviceKeyIdOf } from '@/core/app/access/device-key'
 
 const tag = `pka-${Date.now().toString(36)}`
 const SUPER = `${tag}-s`
@@ -37,14 +39,13 @@ function cbor(v: V): Buffer {
 }
 
 /** 등록 응답 하나 — 형식 · 증명문만 바꾼다. 나머지(challenge · origin · rpIdHash · 공개 키)는 라이브러리가 증명 단계까지 가도록 맞춘다 */
-function registration(challenge: string, fmt: string, attStmt: Map<V, V>) {
+function registration(challenge: string, fmt: string, attStmt: Map<V, V>, credKey: { publicKey: KeyObject }) {
   const base = process.env.BETTER_AUTH_URL!
   const rpId = new URL(base).hostname
   const clientDataJSON = Buffer.from(JSON.stringify({ type: 'webauthn.create', challenge, origin: new URL(base).origin, crossOrigin: false }))
-  const { publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' })
-  const j = publicKey.export({ format: 'jwk' }) as { x: string; y: string }
+  const j = credKey.publicKey.export({ format: 'jwk' }) as { x: string; y: string }
   const cose = cbor(new Map<V, V>([[1, 2], [3, -7], [-1, 1], [-2, Buffer.from(j.x, 'base64url')], [-3, Buffer.from(j.y, 'base64url')]]))
-  const credId = Buffer.from(`${tag}-cred`)
+  const credId = Buffer.from(`${tag}-${fmt}-cred`)
   const len = Buffer.alloc(2); len.writeUInt16BE(credId.length)
   const authData = Buffer.concat([
     createHash('sha256').update(rpId).digest(), Buffer.from([0x45]), Buffer.alloc(4), Buffer.alloc(16), len, credId, cose,
@@ -70,8 +71,20 @@ async function superCookie(): Promise<string> {
   return cached
 }
 
-/** 등록 창 값 받기 → 등록 검증 — 응답 상태와 오류 코드 */
+/** 기기 등록 키(브라우저 WebCrypto 의 키와 같은 꼴) */
+function devicePair() {
+  const { publicKey, privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' })
+  const j = publicKey.export({ format: 'jwk' }) as { x: string; y: string }
+  const jwk = { kty: 'EC' as const, crv: 'P-256' as const, x: j.x, y: j.y }
+  const id = deviceKeyIdOf(jwk)
+  const signOf = (msg: string) => sign('sha256', Buffer.from(msg), { key: privateKey, dsaEncoding: 'ieee-p1363' }).toString('base64url')
+  return { jwk, id, header: (challenge: string) => `${id}.${signOf(challenge)}` }
+}
+
+/** 등록 창 값 받기 → 등록 검증(최고 관리자의 이 기기 등록) — 응답 상태 · 오류 코드와 로그인에 쓸 키 */
 async function register(fmt: string, attStmt: Map<V, V>) {
+  const cred = generateKeyPairSync('ec', { namedCurve: 'P-256' })
+  const dev = devicePair()
   const { auth } = await import('@/lib/auth')
   const base = process.env.BETTER_AUTH_URL!
   const cookie = await superCookie()
@@ -80,10 +93,41 @@ async function register(fmt: string, attStmt: Map<V, V>) {
   const { challenge } = (await opt.json()) as { challenge: string }
   const both = [cookie, ...opt.headers.getSetCookie().map((c) => c.split(';')[0])].join('; ')
   const res = await auth.handler(new Request(`${base}/api/auth/passkey/verify-registration`, {
-    method: 'POST', headers: { 'content-type': 'application/json', origin: base, cookie: both },
-    body: JSON.stringify({ response: registration(challenge, fmt, attStmt) }),
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json', origin: base, cookie: both,
+      [DEVICE_PUB_HEADER]: Buffer.from(JSON.stringify(dev.jwk)).toString('base64url'), [DEVICE_KEY_HEADER]: dev.header(challenge),
+    },
+    body: JSON.stringify({ response: registration(challenge, fmt, attStmt, cred) }),
   }))
-  return { status: res.status, code: ((await res.json().catch(() => ({}))) as { code?: string }).code }
+  const reg = registration(challenge, fmt, attStmt, cred)
+  return { status: res.status, code: ((await res.json().catch(() => ({}))) as { code?: string }).code, cred, dev, credId: reg.id }
+}
+
+/** 비밀번호 → 기기 확인(패스키 서명 + 기기 등록 키 서명) — 세션이 생기는가 */
+async function deviceLogin(credId: string, cred: { privateKey: KeyObject }, dev: ReturnType<typeof devicePair>) {
+  const { auth } = await import('@/lib/auth')
+  const base = process.env.BETTER_AUTH_URL!
+  const json = { 'content-type': 'application/json', origin: base, 'x-real-ip': '198.51.100.71' }
+  const pw = await auth.handler(new Request(`${base}/api/auth/sign-in/email`, { method: 'POST', headers: json, body: JSON.stringify({ email: EMAIL, password: PW }) }))
+  expect(((await pw.json()) as { code?: string }).code).toBe(DEVICE_CHECK_REQUIRED)
+  const step = pw.headers.getSetCookie().map((c) => c.split(';')[0]).filter((c) => !/=$/.test(c!)).join('; ')
+  const opt = await auth.handler(new Request(`${base}/api/auth/passkey/generate-authenticate-options`, { headers: { ...json, cookie: step } }))
+  expect(opt.status, await opt.clone().text()).toBe(200)
+  const { challenge } = (await opt.json()) as { challenge: string }
+  const cookie = [step, ...opt.headers.getSetCookie().map((c) => c.split(';')[0])].join('; ')
+  const rpId = new URL(base).hostname
+  const clientDataJSON = Buffer.from(JSON.stringify({ type: 'webauthn.get', challenge, origin: new URL(base).origin, crossOrigin: false }))
+  const authenticatorData = Buffer.concat([createHash('sha256').update(rpId).digest(), Buffer.from([0x05]), Buffer.from([0, 0, 0, 1])])
+  const signature = sign('sha256', Buffer.concat([authenticatorData, createHash('sha256').update(clientDataJSON).digest()]), cred.privateKey)
+  const res = await auth.handler(new Request(`${base}/api/auth/passkey/verify-authentication`, {
+    method: 'POST', headers: { ...json, cookie, [DEVICE_KEY_HEADER]: dev.header(challenge) },
+    body: JSON.stringify({ response: {
+      id: credId, rawId: credId, type: 'public-key', clientExtensionResults: {},
+      response: { clientDataJSON: clientDataJSON.toString('base64url'), authenticatorData: authenticatorData.toString('base64url'), signature: signature.toString('base64url') },
+    } }),
+  }))
+  return { status: res.status, body: await res.text(), session: /session_token=[^;]+/.test(res.headers.getSetCookie().join('\n')) }
 }
 
 beforeAll(async () => {
@@ -112,20 +156,39 @@ afterAll(async () => {
   await prisma.$disconnect()
 })
 
-describe('패스키 등록 — 인증서가 포함된 응답 거절(R-320)', () => {
-  it('apple 형식 x5c(폐기 목록 주소 있음) — 등록 실패로 거절하고 서버는 외부로 요청하지 않는다', async () => {
+describe('패스키 등록 — 인증서가 포함된 응답은 증명문을 지우고 등록(R-320)', () => {
+  it('apple 형식 x5c(폐기 목록 주소 있음) — 서버는 외부로 요청하지 않고 등록된다', async () => {
     const r = await register('apple', new Map<V, V>([['x5c', [CERT_DER]]]))
     expect(hits, '폐기 목록 주소로 요청이 나갔다').toBe(0)
-    expect(r.status).toBe(400)
-    expect(r.code).toBe(DEVICE_CODE_INVALID)
-    expect(await prisma.passkey.count({ where: { userId: SUPER } })).toBe(0)
+    expect(r.status, r.code).toBe(200)
+    expect(await prisma.passkey.count({ where: { userId: SUPER, credentialID: r.credId } })).toBe(1)
   })
 
-  it('x5c 가 있는 packed · fido-u2f 도 같은 거절', async () => {
-    for (const fmt of ['packed', 'fido-u2f']) {
-      const r = await register(fmt, new Map<V, V>([['alg', -7], ['sig', Buffer.alloc(8)], ['x5c', [CERT_DER]]]))
-      expect([fmt, r.status, r.code]).toEqual([fmt, 400, DEVICE_CODE_INVALID])
-    }
+  it('x5c 가 있는 packed(none 을 요청해도 증명을 돌려주는 인증기) — 등록되고 그 패스키로 기기 확인 로그인이 된다', async () => {
+    const r = await register('packed', new Map<V, V>([['alg', -7], ['sig', Buffer.alloc(8)], ['x5c', [CERT_DER]]]))
     expect(hits).toBe(0)
+    expect(r.status, r.code).toBe(200)
+    await prisma.appSetting.update({ where: { id: 1 }, data: { multiDevice: true } })
+    try {
+      const login = await deviceLogin(r.credId, r.cred, r.dev)
+      expect(login.status, login.body).toBe(200)
+      expect(login.session).toBe(true)
+    } finally {
+      await prisma.appSetting.update({ where: { id: 1 }, data: { multiDevice: false } })
+    }
+  })
+
+  it('해석할 수 없는 증명 객체는 등록 실패', async () => {
+    const { auth } = await import('@/lib/auth')
+    const base = process.env.BETTER_AUTH_URL!
+    const cookie = await superCookie()
+    const opt = await auth.handler(new Request(`${base}/api/auth/passkey/generate-register-options`, { headers: { cookie, origin: base } }))
+    const both = [cookie, ...opt.headers.getSetCookie().map((c) => c.split(';')[0])].join('; ')
+    const res = await auth.handler(new Request(`${base}/api/auth/passkey/verify-registration`, {
+      method: 'POST', headers: { 'content-type': 'application/json', origin: base, cookie: both },
+      body: JSON.stringify({ response: { id: 'x', rawId: 'x', type: 'public-key', clientExtensionResults: {}, response: { clientDataJSON: 'e30', attestationObject: 'v_8' } } }),
+    }))
+    expect(res.status).toBe(400)
+    expect(((await res.json()) as { code?: string }).code).toBe(DEVICE_CODE_INVALID)
   })
 })
