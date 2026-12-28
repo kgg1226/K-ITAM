@@ -7,8 +7,9 @@ import { uniqueTag, watchErrors } from './helpers'
  * 수정 권한이 없는 사람은 "분류 추가" 버튼이 없으므로, 분류가 없을 때 왼쪽 "등록된 분류가 없습니다." 한 줄만 보고 오른쪽 안내는 없다.
  * 수정 권한이 있는 사람은 기존 안내를 그대로 본다.
  *
- * 새로 만든 일반 사용자에게는 보이는 분류가 없어 빈 목록 모양이 그대로 나온다. 분류가 있을 때의 보기 안내
- * ("분류를 선택하면 상세가 표시됩니다.")는 단위 테스트(rules.test.ts classHintKeys)이 맡는다.
+ * 분류는 모두가 보므로(07-permissions) 분류가 하나도 없는 DB 에서만 볼 수 있다 — 다른 테스트가 분류를 만들기 전에 도는 `empty` 프로젝트가
+ * 돌린다(playwright.config.ts, 리뷰 R-311). 분류가 있을 때의 보기 안내("분류를 선택하면 상세가 표시됩니다.")는 단위 테스트(rules.test.ts
+ * classHintKeys)가 맡는다.
  * 일반 사용자 로그인 출처 주소는 198.51.100.250 ~ 254(다른 테스트와 겹치지 않음). 이름 · 주소는 지어낸 값이다.
  */
 const BASE = 'http://localhost:3000'
@@ -58,6 +59,10 @@ test('수정 권한이 있으면 오른쪽 안내는 그대로(R-133)', async ({
 })
 
 test('수정 권한이 없고 분류가 없으면 왼쪽 한 줄만, 오른쪽 안내 없음(R-133)', async ({ browser, page }) => {
+  const classes = (await (await page.request.get('/api/classification/classes')).json()) as unknown[]
+  // 쓰던 로컬 DB 에서만 건너뛴다 — CI 는 늘 빈 DB 라 분류가 있으면 실패해야 한다
+  test.skip(!process.env.CI && classes.length > 0, '분류가 없는 DB 에서만 볼 수 있다')
+  expect(classes, '분류가 없는 DB').toHaveLength(0)
   const { ctx, user } = await plainUser(browser, page, uniqueTag(6))
   try {
     await user.setViewportSize({ width: 1280, height: 900 })

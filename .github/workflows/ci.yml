@@ -1,6 +1,7 @@
 # 테스트 → 빌드 → 배포 → 헬스체크(step-9 9-B, 05-operations "배포").
 #
 # - PR·main 푸시: 층 규칙 → 타입 → 단위 → 통합(PostgreSQL 18) → 빌드 → 자동 웹 점검(13-308). 전부 통과해야 넘어간다.
+# - PR·main 푸시: 화면 테스트(e2e 작업, 13-379) — 위와 동시에 셋으로 나눠 돌린다. 배포 · 공개 버전은 둘 다 통과해야 넘어간다.
 # - main 푸시: 이미지를 ECR 에 올리고(Q4) SSM 으로 EC2 에서 deploy.sh 를 돌린다(Q3).
 # - main 푸시: package.json 버전의 태그가 없으면 공개 이미지 · 릴리스를 낸다(publish, 13-315 — PUBLISH_RELEASE=true 일 때만).
 #   헬스체크 60초와 이전 벌 복귀는 deploy.sh 가 한다.
@@ -12,7 +13,6 @@
 # 받는다(장기 키 없음). tests/arch/deploy.test.ts 가 이 파일에 secrets.* 가 생기면 막는다.
 #
 # vars 가 비어 있으면(AWS 를 아직 붙이지 않았으면) 배포 단계는 건너뛴다 — 테스트·빌드만 돈다.
-# e2e 는 여기서 돌리지 않는다. 단계를 닫을 때 verify.md 로 돌린다(step-9).
 
 name: ci
 
@@ -87,10 +87,71 @@ jobs:
           curl -sf -o /dev/null http://localhost:3000/api/health || { echo "앱이 뜨지 않았습니다"; tail -40 next-start.log; exit 1; }
           bash .github/scripts/websec.sh http://localhost:3000 websec-out
 
+  # 화면 테스트(03-decisions 13-379, 리뷰 R-311) — `e2e/` 전체를 셋으로 나눠, 각각 빈 DB 에 시드만 넣고 돌린다. 테스트끼리는 같은
+  # 계정 · 포트 3000 을 쓰므로 한 러너 안에서는 하나씩 돈다(playwright.config.ts workers: 1). 실패를 건너뛰거나 다시 돌리지 않는다.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false   # 한 곳이 실패해도 나머지를 끝까지 돌려 실패를 한꺼번에 본다
+      matrix:
+        shard: [1, 2, 3]
+    services:
+      postgres:
+        image: postgres:18.6-alpine
+        env:
+          POSTGRES_USER: ledger
+          POSTGRES_PASSWORD: ci-only-not-a-secret
+          POSTGRES_DB: ledger
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ledger -d ledger"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - name: .env — 계정 값은 이 작업에서만 쓰는 난수
+        run: |
+          seed="$(openssl rand -hex 12)Aa1!"
+          {
+            echo "DATABASE_URL=postgresql://ledger:ci-only-not-a-secret@127.0.0.1:5432/ledger"
+            echo "BETTER_AUTH_SECRET=$(openssl rand -hex 32)"
+            echo "BETTER_AUTH_URL=http://localhost:3000"
+            echo "SEED_ADMIN_PASSWORD=$seed"
+            echo "E2E_PASSWORD=$seed"
+            echo "E2E_NEW_PASSWORD=$(openssl rand -hex 12)Bb2!"
+            echo "FEEDBACK_REPO=example-owner/example-repo"
+          } > .env
+      # prisma generate 도 DATABASE_URL 을 읽는다 — .env 를 만든 뒤에 둔다
+      - run: npx prisma generate
+      - run: npx playwright install --with-deps chromium
+      - name: 빈 DB · 시드
+        run: npx prisma migrate deploy && npm run db:seed
+      - run: npm run build
+      - name: 앱
+        run: |
+          npm run start > next-start.log 2>&1 &
+          for _ in $(seq 1 60); do
+            curl -sf -o /dev/null http://localhost:3000/api/health && exit 0
+            sleep 1
+          done
+          echo "앱이 뜨지 않았습니다"; exit 1
+      - name: 화면 테스트
+        run: npx playwright test --shard=${{ matrix.shard }}/3
+      - name: 앱 기록(실패했을 때)
+        if: failure()
+        run: tail -80 next-start.log || true
+
   # 공개 버전(05-operations "버전 내기와 업데이트 확인", 13-315 · 리뷰 R-267) — package.json 버전의 태그가 없을 때만 이미지를
   # 공개 저장소에 올리고 저장소 릴리스를 만든다. 운영자가 저장소 변수 PUBLISH_RELEASE=true 로 켠다. 쓰기 권한은 이 작업에만 준다.
   publish:
-    needs: test
+    needs: [test, e2e]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.PUBLISH_RELEASE == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -109,7 +170,7 @@ jobs:
 
   # 이 푸시가 바꾼 파일이 전부 문서(docs/** 와 *.md)인지 본다. 판정은 스크립트 한 곳에 있다.
   gate:
-    needs: test
+    needs: [test, e2e]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.AWS_ROLE_ARN != ''
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -127,11 +188,11 @@ jobs:
         run: bash .github/scripts/release-gate.sh "$BEFORE" "$AFTER"
 
   release:
-    needs: [test, gate]
+    needs: [test, e2e, gate]
     # gate 가 "문서만" 이라고 분명히 말했을 때만 건너뛴다. gate 가 실패했거나 답을 내지 못했으면 배포한다 —
-    # 그래서 success() 에 기대지 않고(!cancelled()) test 의 성공만 따로 확인한다.
+    # 그래서 success() 에 기대지 않고(!cancelled()) test · e2e 의 성공만 따로 확인한다.
     if: >-
-      !cancelled() && needs.test.result == 'success'
+      !cancelled() && needs.test.result == 'success' && needs.e2e.result == 'success'
       && github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.AWS_ROLE_ARN != ''
       && needs.gate.outputs.deploy != 'false'
     runs-on: ubuntu-latest

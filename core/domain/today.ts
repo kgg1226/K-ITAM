@@ -8,7 +8,7 @@
 export const TODAY_ZONES = ['action', 'check', 'error'] as const
 export type TodayZone = (typeof TODAY_ZONES)[number]
 
-/** 한 구역에 보이는 항목 수 — 넘으면 일곱째 자리 "+n"(13-376 ⑥, 카드 폭 1280px 기준) */
+/** 한 구역에 먼저 보이는 항목 수의 상한 — 넘으면 일곱째 자리 "+n"(13-376 ⑥, 카드 폭 1280px 기준) */
 export const TODAY_ZONE_MAX = 6
 
 /** 항목 하나 — 모듈이 돌려주는 값. 외부 연동 오류 구역은 `label` 에 짧은 이름(예: "PC 보안")만 쓴다 */
@@ -20,7 +20,7 @@ export type TodayItem = {
   href: string
   /** 원 바탕 의미색 — 분실 자산 · 초기화 필요만(design-system "의미색") */
   tone?: 'danger' | 'warn' | null
-  /** 숫자만 주황 — 기한 지남(13-249 ⑥). 구역 안에서 먼저 놓인다(13-376 ⑥) */
+  /** 숫자만 주황 — 기한 지남(13-249 ⑥). 건수가 있으면 구역 안에서 맨 앞에 놓인다(13-376 ⑥) */
   numWarn?: boolean
   /** 세는 기준(화면 글이 아니라 title) */
   title?: string
@@ -40,15 +40,19 @@ export type TodayView = {
 }
 
 /**
- * 0건 항목도 그대로 보인다(03-decisions 13-377 · 리뷰 R-309) — 보이지 않는 것은 로더가 항목을 돌려주지 않은 것(권한 없음 · 기능 꺼짐)뿐이다.
- * 그래서 이 파일에는 건수로 항목을 빼는 분기가 없다.
+ * 0건 항목은 빼지 않고 접는다(03-decisions 13-378 · 리뷰 R-310 — 13-377 의 "모두 표시" 를 변경). 펼치면 모두 보이고, 아예 없는 것은 로더가
+ * 항목을 돌려주지 않은 것(권한 없음 · 기능 꺼짐)뿐이다. 접는 규칙은 `zoneFold` 한 곳이다.
  */
 
-/** 기한 지남(주황 숫자)인가 — 0건은 아니다 */
-const late = (i: TodayItem): boolean => i.numWarn === true && i.count > 0
+/** 구역 안 순서(0 이 맨 앞) — 기한 지남(주황 숫자), 건수가 있는 항목 · 불러오지 못한 칸, 0건(13-378) */
+const rank = (c: TodayCell): 0 | 1 | 2 => {
+  if (c.kind === 'fail') return 1
+  if (c.item.count === 0) return 2
+  return c.item.numWarn === true ? 0 : 1
+}
 
 /**
- * 불러온 등록을 구역으로 나눈다. 구역 안 순서는 기한 지남 먼저, 그다음 등록 순서(`order`, 같으면 등록한 차례).
+ * 불러온 등록을 구역으로 나눈다. 구역 안 순서는 기한 지남 → 건수가 있는 항목 → 0건(13-378), 같은 묶음 안은 등록 순서(`order`, 같으면 등록한 차례).
  * 등록된 항목이 없는 구역(권한 없음 · 기능 꺼짐)은 빼고, 외부 연동 오류는 이름만 모은다.
  */
 export function todayZones(loaded: readonly TodayLoaded[]): TodayView {
@@ -61,19 +65,23 @@ export function todayZones(loaded: readonly TodayLoaded[]): TodayView {
       if (!l.ok) cells.push({ kind: 'fail' })
       else for (const item of l.items) cells.push({ kind: 'item', item })
     }
-    // 안정 정렬 — 기한 지남이 앞, 나머지는 등록 순서 그대로(불러오지 못한 칸은 기한 지남이 아니다)
-    const first = cells.filter((c) => c.kind === 'item' && late(c.item))
-    const rest = cells.filter((c) => !(c.kind === 'item' && late(c.item)))
-    if (cells.length > 0) zones.push({ zone, cells: [...first, ...rest] })
+    if (cells.length > 0) zones.push({ zone, cells: cells.toSorted((a, b) => rank(a) - rank(b)) })
   }
   const errors = sorted.flatMap((l) => (l.zone === 'error' && l.ok ? l.items.map((i) => i.label) : []))
   return { zones, errors }
 }
 
-/** 접힌 구역에 보일 칸과 "+n" 의 n — 6개까지는 모두, 넘으면 앞 6개와 나머지 수(13-376 ⑥) */
-export function zoneFold<T>(cells: readonly T[]): { head: T[]; more: number } {
-  if (cells.length <= TODAY_ZONE_MAX) return { head: [...cells], more: 0 }
-  return { head: cells.slice(0, TODAY_ZONE_MAX), more: cells.length - TODAY_ZONE_MAX }
+/** 0건 항목인가 — 불러오지 못한 칸은 0건이 아니다(할 일이 있는지 알 수 없으므로 접지 않는다) */
+const isZero = (c: TodayCell): boolean => c.kind === 'item' && c.item.count === 0
+
+/**
+ * 접힌 구역에 보일 칸과 접힌 칸 수 — 0건 항목은 자리가 남아도 접고(13-378), 나머지도 6개를 넘으면 접는다(13-376 ⑥).
+ * `zeroOnly` 는 접힌 것이 모두 0건인지 — 버튼 글이 할 일이 더 있는 "+n" 과 구별되게 한다. `cells` 는 `todayZones` 가 정렬한 그대로 받는다
+ */
+export function zoneFold(cells: readonly TodayCell[]): { head: TodayCell[]; more: number; zeroOnly: boolean } {
+  const head = cells.filter((c) => !isZero(c)).slice(0, TODAY_ZONE_MAX)
+  const rest = cells.slice(head.length)
+  return { head, more: rest.length, zeroOnly: rest.length > 0 && rest.every(isZero) }
 }
 
 /**

@@ -57,8 +57,9 @@ test('관리자 — 보호설비 템플릿 · 상세 n일 지남 · 분기 점�
   const tag = uniqueTag(5)
   const letters = () => Array.from({ length: 3 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join('')
   const today = kstDay()
-  // 반기 주기 · 지난 점검이 6개월 + 12일 전 → 12일 지남
+  // 반기 주기 · 지난 점검이 6개월 + 12일쯤 전. 달마다 날수가 달라 지난 날은 다음 점검일(지난 점검 + 6개월)에서 계산한다
   const upsLast = shiftDays(shiftMonths(today, -6), -12)
+  const upsLate = (Date.parse(today) - Date.parse(shiftMonths(upsLast, 6))) / 86_400_000
   const c = db()
   // 캡처는 이 테스트가 만든 설비만 보여야 한다 — 지난 회차의 설비 · 점검 기록을 먼저 치운다(이 테스트가 만든 이름 · 업무만)
   await c.asset.updateMany({ where: { assetNo: { startsWith: 'FC-' }, name: { in: ['전산실 UPS-1', '항온항습기 A', '전산실 소화설비'] } }, data: { opStatus: 'DISPOSED' } })
@@ -108,7 +109,7 @@ test('관리자 — 보호설비 템플릿 · 상세 n일 지남 · 분기 점�
   await feature(page, true)
   await page.goto(`/ko/assets/${ups}`)
   await theme(page, 'light', 1280)
-  await expect(lastDd.locator('.tag--late')).toHaveText('12일 지남')
+  await expect(lastDd.locator('.tag--late')).toHaveText(`${upsLate}일 지남`)
   await shot(page, 'detail-light-1280')
   await theme(page, 'dark', 1280)
   await shot(page, 'detail-dark-1280')

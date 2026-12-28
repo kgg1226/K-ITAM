@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '@prisma/client'
-import { overflowsX, uniqueTag, watchErrors } from './helpers'
+import { openToday, overflowsX, uniqueTag, watchErrors } from './helpers'
 
 /**
  * 리뷰 R-231 — PC 보안 상태 자동 수집(03-decisions 13-278 ④).
@@ -41,6 +41,7 @@ test('연동하지 않은 설치처 — 보안 상태 줄 · 태그 · 오늘 �
   await expect(page.locator('main tbody tr')).toHaveCount(1)
   await expect(page.locator('main tbody .tag', { hasText: '보안 미준수' })).toHaveCount(0)
   await page.goto('/ko')
+  await openToday(page)
   await expect(page.locator('.today-card', { hasText: '보안 미준수' })).toHaveCount(0)
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto('/ko/settings#integrations')

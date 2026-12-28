@@ -1,6 +1,6 @@
 import { randomBytes, randomInt } from 'node:crypto'
 import { expect, test, type Browser, type Page } from '@playwright/test'
-import { overflowsX, uniqueTag, watchErrors } from './helpers'
+import { openToday, overflowsX, uniqueTag, watchErrors } from './helpers'
 
 /**
  * 리뷰 R-188 — 정기 점검 탭(screens "정기 점검", 03-flows 26 · 03-decisions 13-249, 기준 그림 periodic-checks-1216).
@@ -125,13 +125,14 @@ async function post<T = { id: string }>(page: Page, url: string, data: unknown):
   return (text ? JSON.parse(text) : null) as T
 }
 
-async function login(browser: Browser, page: Page, tag: string, levels: Record<string, number> | null) {
+async function login(browser: Browser, page: Page, tag: string, levels: Record<string, number> | null, slot: 0 | 1) {
   const email = `e2e-r188-user-${tag}@example.com`
   const person = await post(page, '/api/directory/people', { email, name: `E2E 점검 담당 ${tag}`, orgId: null, jobRoleId: null })
   const granted = await post<{ userId: string; tempPassword: string | null }>(page, '/api/admin/accounts', { personId: person.id })
   const name = `E2E 정기 점검 ${tag}`
   const group = levels ? await post(page, '/api/admin/groups', { id: null, name, description: null, levels, memberIds: [granted.userId], reason: 'e2e R-188' }) : null
-  const ip = `203.0.113.${60 + randomInt(9)}`
+  // 로그인마다 다른 주소 묶음 — 한 테스트 안 두 번의 로그인이 같은 속도 제한 버킷에 들지 않는다
+  const ip = `203.0.113.${60 + slot * 4 + randomInt(4)}`
   const ctx = await browser.newContext({ baseURL: BASE, storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { 'x-real-ip': ip, origin: BASE } })
   const user = await ctx.newPage()
   const signIn = await ctx.request.post('/api/auth/sign-in/email', {
@@ -159,7 +160,7 @@ async function login(browser: Browser, page: Page, tag: string, levels: Record<s
 test('권한 — 로그인 이력 조회만 있으면 로그 점검 줄만, 남의 업무는 404, 권한이 없으면 탭이 없다 (R-188)', async ({ page, browser }) => {
   test.setTimeout(150_000)
   const tag = uniqueTag(5)
-  const logOnly = await login(browser, page, `${tag}a`, { login_log: 1 })
+  const logOnly = await login(browser, page, `${tag}a`, { login_log: 1 }, 0)
   try {
     const u = logOnly.user
     await u.goto('/ko/settings/checks')
@@ -167,15 +168,16 @@ test('권한 — 로그인 이력 조회만 있으면 로그 점검 줄만, 남�
     await expect(u.locator('.checks__group th')).toHaveText(['매월'])
     expect((await u.request.post('/api/settings/checks', { data: { task: 'SECRET_ROTATION', period: '2026', result: 'OK', memo: '' } })).status()).toBe(404)
     expect((await u.request.post('/api/settings/checks', { data: { task: 'MONTHLY_EXPORT', period: '2026-11', result: 'OK', memo: '' } })).status()).toBe(404)
-    // 오늘 할 일 — 로그 점검 줄이 미완료면 "정기 점검 1", 끝났으면 회색 "0"(13-377 · 리뷰 R-309)
+    // 오늘 할 일 — 로그 점검 줄이 미완료면 "정기 점검 1", 끝났으면 펼쳐야 보이는 회색 "0"(13-378 · 리뷰 R-310)
     const done = /^완료 · /.test((await u.locator('.checks__state').textContent())!.trim())
     await u.goto('/ko')
+    await openToday(u)
     if (done) await expect(todayCard(u)).toHaveAccessibleName(/^0 정기 점검 /)
     else await expect(todayCard(u)).toHaveAccessibleName(/^1 정기 점검 /)
   } finally {
     await logOnly.cleanup()
   }
-  const none = await login(browser, page, `${tag}b`, null)
+  const none = await login(browser, page, `${tag}b`, null, 1)
   try {
     const res = await none.user.goto('/ko/settings/checks')
     expect(res?.status()).toBe(404)

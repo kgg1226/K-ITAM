@@ -334,6 +334,8 @@ export const common = {
     more: (n: number) => `외 ${n}`,
     /** 일곱째 자리 — 누르면 그 구역이 펼쳐진다(13-358 숫자 펼침과 같은 aria-expanded) */
     fold: (n: number) => `+${n}`,
+    /** 접힌 것이 모두 0건일 때(13-378) — "+n" 만 있으면 할 일이 더 있는 것으로 읽힌다 */
+    foldZero: (n: number) => `0건 항목 ${n}개`,
   },
   /** 보안 등급의 화면 말(03-decisions 7-2). 점수와 합계는 보이지 않는다. */
   securityGrade: (g: 1 | 2 | 3) => `${g}등급`,

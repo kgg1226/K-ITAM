@@ -32,10 +32,10 @@ export async function TodayBoard({ ctx, locale }: { ctx: Ctx; locale: string }) 
   return (
     <div className="today">
       {view.zones.map((z) => {
-        const { more } = zoneFold(z.cells)
+        const { more, zeroOnly } = zoneFold(z.cells)
         return (
           <TodayZoneRow key={z.zone} zone={z.zone} name={t.zone[z.zone]} cells={z.cells} failText={common.panelFailed}
-            moreText={more > 0 ? t.fold(more) : null} />
+            moreText={more === 0 ? null : zeroOnly ? t.foldZero(more) : t.fold(more)} />
         )
       })}
       {view.errors.length > 0 && (

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { overflowsX, watchErrors } from './helpers'
+import { openToday, overflowsX, watchErrors } from './helpers'
 
 /**
  * 리뷰 R-182 — 대시보드 글 줄이기(03-decisions 13-247, design-system v3.9 "화면 글", `docs/design/mockup/text-min-1217/README.md` "대시보드").
@@ -59,6 +59,7 @@ for (const width of [1280, 390]) {
     }
 
     // 오늘 할 일 — 카드 전체가 링크, 보조 설명 한 줄은 남는다
+    await openToday(page)
     for (const label of TODAY) {
       const card = page.getByRole('link', { name: new RegExp(`^\\d+ ${label} `) })
       await expect(card).toBeVisible()

@@ -86,11 +86,13 @@ export async function login(page: Page) {
 
 /**
  * 두 번째 실행부터는 비밀번호가 바뀌어 있으므로 **바뀐 값으로 들어가야 한다.**
- * 처음 값으로만 시도하면 재실행이 막힌다. 처음 값이 틀리면 그 시도가 속도 제한 바구니를 쓰므로
- * 바뀐 값의 시도는 남은 초를 기다린 뒤에 간다(submitLogin).
+ * 한 값으로만 시도하면 첫 실행이나 재실행이 막힌다. 먼저 시도한 값이 틀리면 그 시도가 속도 제한 바구니를 쓰므로
+ * 다음 값은 남은 초(10초)를 기다린 뒤에 간다(submitLogin). 그래서 맞을 값을 먼저 쓴다 — 테스트는 준비(auth.setup.ts)가
+ * 비밀번호를 바꾼 뒤에 돌므로 바뀐 값이 먼저이고, 준비만 처음 값이 먼저다(`fresh`)
  */
-export async function loginEither(page: Page) {
-  const ok = (await submitLogin(page, ADMIN.password)) || (await submitLogin(page, ADMIN.newPassword))
+export async function loginEither(page: Page, { fresh = false }: { fresh?: boolean } = {}) {
+  const order = fresh ? [ADMIN.password, ADMIN.newPassword] : [ADMIN.newPassword, ADMIN.password]
+  const ok = (await submitLogin(page, order[0]!)) || (await submitLogin(page, order[1]!))
   if (!ok) throw new Error('처음 값으로도 바뀐 값으로도 들어가지 못했다')
   // 바뀐 값으로 들어와도 플래그가 남아 있을 수 있다 — 마무리 버튼이 보이면 눌러 준다
   await finishForcedChange(page, ADMIN.password)
@@ -160,6 +162,44 @@ export async function ensureAdminPerson(page: Page): Promise<string> {
   const linked = await page.request.post('/api/admin/accounts', { data: { personId: me.id } })
   expect(linked.ok()).toBe(true)
   return me.name
+}
+
+/**
+ * 대시보드 "오늘 할 일" 의 접힌 구역을 모두 펼친다 — 0건 항목은 접혀 있다(03-decisions 13-378). 접힌 구역이 없으면 아무것도 하지 않는다.
+ * 화면이 막 열려 버튼이 아직 듣지 않을 수 있어 펼쳐질 때까지 누른다
+ */
+export async function openToday(page: Page): Promise<void> {
+  await expect(page.locator('.today')).toBeVisible()
+  for (const more of await page.locator('.today button.today__more').all()) {
+    await expect(async () => {
+      if ((await more.getAttribute('aria-expanded')) === 'false') await more.click()
+      await expect(more).toHaveAttribute('aria-expanded', 'true', { timeout: 500 })
+    }).toPass()
+  }
+}
+
+/**
+ * 대시보드 "곧 만료" 의 자리를 비운다 — 가까운 순 다섯 줄이라, 앞선 테스트가 남긴 줄이 많으면 이 테스트의 줄이 밀려난다(리뷰 R-311).
+ * **이 테스트의 자료를 만들기 전에** 부른다. 계약은 테스트가 만든 이름(E2E · 예시)만 지우고(결제 · 첨부가 있어 지울 수 없으면 그대로),
+ * 무상 수리 만료 · 반납 · 반입 예정일 · 외부 인력 종료 예정일은 400일 뒤로 미룬다.
+ */
+export async function clearDueSoon(page: Page, days = 30): Promise<void> {
+  const rows = (await (await page.request.get('/api/cost/contracts')).json()) as { id: string; name: string; renewDays: number | null }[]
+  for (const c of rows) {
+    if (c.renewDays === null || c.renewDays > days || !/^\d?(E2E|예시)/.test(c.name)) continue
+    expect([204, 409], c.name).toContain((await page.request.delete(`/api/cost/contracts/${c.id}`)).status())
+  }
+  const lte = new Date(`${kstDay({ days })}T00:00:00Z`)
+  const later = new Date(`${kstDay({ days: 400 })}T00:00:00Z`)
+  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: must('DATABASE_URL') }) })
+  try {
+    await db.asset.updateMany({ where: { warrantyUntil: { lte } }, data: { warrantyUntil: later } })
+    await db.asset.updateMany({ where: { loanDueAt: { lte } }, data: { loanDueAt: later } })
+    await db.asset.updateMany({ where: { carryInDueAt: { lte } }, data: { carryInDueAt: later } })
+    await db.person.updateMany({ where: { endsOn: { lte } }, data: { endsOn: later } })
+  } finally {
+    await db.$disconnect()
+  }
 }
 
 /**

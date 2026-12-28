@@ -329,7 +329,7 @@ describe('공개 버전 — .github/scripts/publish-release.sh (05-operations "�
     expect(at).toBeGreaterThan(-1)
     const end = yml.indexOf('\n  gate:\n', at)
     const job = yml.slice(at, end)
-    expect(job).toMatch(/needs: test\n/)
+    expect(job, '단위 · 화면 테스트가 통과하기 전에 공개한다').toMatch(/needs: \[test, e2e\]\n/)
     expect(job).toContain("if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.PUBLISH_RELEASE == 'true'")
     expect(job).toMatch(/contents: write/)
     expect(job).toMatch(/packages: write/)
@@ -369,8 +369,9 @@ describe('워크플로 — 문서만 바뀐 푸시는 배포하지 않는다', (
   const release = job('release')
   const script = read('.github/scripts/release-gate.sh').split('\n').map((l) => l.replace(/(^|\s)#.*$/, '').trimEnd()).filter(Boolean)
 
-  it('작업 셋을 읽었다 — test · gate · release', () => {
+  it('작업 넷을 읽었다 — test · e2e · gate · release', () => {
     expect(job('test').length, 'test 작업을 읽지 못했다').toBeGreaterThan(0)
+    expect(job('e2e').length, 'e2e 작업이 없다 — 화면 테스트를 아무도 돌리지 않게 된다(13-379)').toBeGreaterThan(0)
     expect(gate.length, 'gate 작업이 없다 — 문서만 변경된 푸시도 배포하게 된다').toBeGreaterThan(0)
     expect(release.length, 'release 작업을 읽지 못했다').toBeGreaterThan(0)
   })
@@ -391,12 +392,27 @@ describe('워크플로 — 문서만 바뀐 푸시는 배포하지 않는다', (
     expect(c, "'true' 일 때만 배포하게 걸면, gate 가 답을 내지 못했을 때 배포를 건너뛴다(판정할 수 없으면 배포한다)").not.toMatch(/needs\.gate\.outputs\.deploy\s*==/)
     expect(c, 'gate 가 실패해도 배포하려면 success() 에 기대지 않아야 한다').toContain('!cancelled()')
     expect(c, '테스트가 실패하면 배포하지 않는다').toContain("needs.test.result == 'success'")
+    expect(c, '화면 테스트가 실패하면 배포하지 않는다(13-379)').toContain("needs.e2e.result == 'success'")
     expect(c).toContain("github.ref == 'refs/heads/main'")
   })
 
   it('테스트·빌드는 문서만 바뀐 푸시에서도 돈다 — 워크플로를 경로로 거르지 않는다', () => {
     expect(all.filter((l) => /^\s*paths(-ignore)?:/.test(l))).toEqual([])
     expect(cond(job('test')), 'test 작업에 조건이 붙었다').toBe('')
+    expect(cond(job('e2e')), 'e2e 작업에 조건이 붙었다').toBe('')
+  })
+
+  it('화면 테스트는 전체를 빠짐없이 돌리고, 실패를 숨기지 않는다(13-379)', () => {
+    const e2e = job('e2e')
+    const shards = /shard: \[([\d, ]+)\]/.exec(e2e.join('\n'))?.[1]?.split(',').map((n) => Number(n.trim())) ?? []
+    expect(shards.length, '나눈 수를 읽지 못했다').toBeGreaterThan(0)
+    expect(shards).toEqual(shards.map((_, i) => i + 1))
+    const runs = e2e.filter((l) => /playwright test\b/.test(l)).map((l) => l.trim())
+    expect(runs, '나눈 수와 --shard 의 분모가 다르면 돌지 않는 테스트가 생긴다').toEqual([`run: npx playwright test --shard=\${{ matrix.shard }}/${shards.length}`])
+    expect(e2e.filter((l) => /continue-on-error|--retries/.test(l))).toEqual([])
+    const config = read('playwright.config.ts')
+    expect(config, 'test.only 가 남으면 나머지를 돌리지 않고 통과한다').toContain('forbidOnly: !!process.env.CI')
+    expect(config, '자동으로 다시 돌리면 가끔 실패하는 테스트가 숨는다').not.toMatch(/\bretries:/)
   })
 
   it('판정 스크립트 — "배포하지 않는다" 는 한 곳에서만 나오고, 이름 바꾸기를 따라가지 않는다', () => {

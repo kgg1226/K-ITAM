@@ -1,5 +1,5 @@
-import { expect, test, type Page } from '@playwright/test'
-import { overflowsX, uniqueTag } from './helpers'
+import { expect, test, type Locator, type Page } from '@playwright/test'
+import { openToday, overflowsX, uniqueTag } from './helpers'
 
 /**
  * 대시보드 비용과 구매 정보(단계 U-7), 곧 만료 · 최근 변경(단계 U-7b) — screens.md "대시보드" · "자산 상세". 테스트 계정은
@@ -26,10 +26,25 @@ test('대시보드 — 오늘 할 일 넷 · 인포그래픽 카드 · 재무 �
   const { version } = (await (await page.request.get(`/api/lifecycle/assets/${priced}`)).json()) as { version: number }
   const put = await page.request.put(`/api/cost/assets/${priced}/purchase`, { data: { version, purchasePrice: '1200000', purchasedAt: '2026-01-02' } })
   expect(put.status()).toBe(204)
+  // 소프트웨어 카드의 팀별 그림도 이번 달 비용이 있어야 나온다 — 월 결제 플랜을 쓰는 사람 하나를 여기서 만든다
+  const make = async (url: string, data: object): Promise<string> => {
+    const res = await page.request.post(url, { data })
+    expect(res.status(), url).toBe(201)
+    return ((await res.json()) as { id: string }).id
+  }
+  const costTag = uniqueTag(6)
+  const softwareId = await make('/api/account/software', { name: `E2E 팀별 비용 ${costTag}`, vendor: null, type: 'SAAS', note: null })
+  const planId = await make('/api/account/plans', { softwareId, name: '팀', seatTotal: 2, unitPrice: '15000', unitPriceMonths: 1, currency: 'KRW', order: 1 })
+  const personId = await make('/api/directory/people', { email: `e2e-cost-${costTag}@example.com`.toLowerCase(), name: `팀별 ${costTag}`, orgId: null, jobRoleId: null })
+  await make('/api/account/accounts', {
+    softwareId, planId, personId, isAdmin: false, consumesSeat: true, isShared: false, sharedAccountResponsibleId: null, loginId: `cost-${costTag}`,
+  })
   await page.goto('/ko')
   // 머리에 "자산 등록" 단추가 없다 — 자산 등록은 자산 화면에서(03-decisions 13-58, 리뷰 R-41). 테스트 계정은 등록할 수 있는 최고 관리자다
   await expect(page.getByRole('heading', { level: 1, name: '대시보드' })).toBeVisible()
   await expect(page.locator('.dash').getByRole('link', { name: '자산 등록' })).toHaveCount(0)
+  // 0건 항목은 접혀 있다(13-378) — 펼치고 본다
+  await openToday(page)
   for (const label of ['판정 대기', '초기화 필요', '30일 안에 만료', '실사 미확인']) {
     // 카드 전체가 목록으로 가는 링크 — "목록 보기 →" 글은 없다(03-decisions 13-247, R-182). 숫자 아래 보조 설명 한 줄은 0 일 때도 비지 않는다(⑩ S-16)
     const card = page.getByRole('link', { name: new RegExp(`^\\d+ ${label} `) })
@@ -103,8 +118,8 @@ test('대시보드 — 곧 만료 · 최근 변경이 오늘 할 일과 재무 �
   await expect(soon).toBeVisible()
   await expect(recent).toBeVisible()
   // 자리 — 오늘 할 일 다음, 재무 개요 앞(step-U U-7b · 리뷰 R-98)
-  const top = async (l: ReturnType<Page['getByRole']>) => (await l.boundingBox())!.y
-  expect(await top(page.getByRole('link', { name: /^\d+ 판정 대기 / }))).toBeLessThan(await top(soon))
+  const top = async (l: Locator) => (await l.boundingBox())!.y
+  expect(await top(page.locator('.today'))).toBeLessThan(await top(soon))
   expect(await top(soon)).toBeLessThan(await top(page.getByRole('region', { name: '재무 개요' })))
 
   const first = recent.getByRole('listitem').first()
@@ -243,7 +258,8 @@ test('곧 만료 — 종류 꼬리표 · 남은 날 "n일 지남" 이 390px 에�
       expect(kb.x + kb.width).toBeLessThanOrEqual(cell.x + cell.width + 0.5)
       expect(kb.width).toBeGreaterThan(20)
       // 날짜(yyyy/mm/dd)도 좁은 카드에서 잘리지 않는다 — 좁은 카드는 고정 칸을 줄인다(@container soon)
-      expect(await row.locator('td').nth(2).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+      const date = await row.locator('td').nth(2).evaluate((el) => ({ text: el.scrollWidth, cell: el.clientWidth }))
+      expect(date.text, `${width}px 날짜 칸 ${date.cell}px`).toBeLessThanOrEqual(date.cell)
       // 남은 날은 "n일 지남" 한 꼴(13-193 ③) — 사건의 말을 붙이지 않는다(꼬리표가 말한다). 지남은 위험색. 자르지 않는다
       const days = row.locator('td').last()
       await expect(days).toHaveText(/^\d+일 지남$/)

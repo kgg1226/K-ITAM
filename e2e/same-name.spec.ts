@@ -15,7 +15,7 @@ async function post(page: Page, url: string, data: unknown): Promise<{ id: strin
   return (await res.json()) as { id: string }
 }
 
-test('두 "김지원" — 고르기 칸 · 목록 열 · 상세 머리 · 전체 검색이 "조직 · 직책" 으로 가른다 (R-54)', async ({ page }) => {
+test('두 "김지원" — 사용자 칸 · 목록 열 · 상세 머리 · 전체 검색이 조직 · 직책으로 구별된다 (R-54)', async ({ page }) => {
   const errors = watchErrors(page)
   const tag = uniqueTag(6)
   const name = `E2E 김지원 ${tag}`
@@ -44,18 +44,19 @@ test('두 "김지원" — 고르기 칸 · 목록 열 · 상세 머리 · 전체
   await expect(page.locator('.person__meta')).toContainText(`E2E 운영팀 ${tag}`)
   await expect(page.locator('.person__title')).toHaveCount(0)
 
-  // 자산 할당의 사용자 고르기 — 두 줄이 "이름 (조직 · 직책)" 로 갈린다
+  // 자산 할당의 사용자 칸 — 검색형 칸의 후보 두 줄이 이름 아래 조직으로 갈린다(13-362 ④)
   const asset = await post(page, '/api/lifecycle/assets', {
     name: `E2E 같은 이름 ${tag}`, classId: null, attrs: {}, serial: null, model: null,
     osProduct: null, osRelease: null, osEdition: null, warrantyUntil: null, eolUntil: null,
   })
   await page.goto(`/ko/assets/${asset.id}`)
   await page.getByRole('button', { name: '할당', exact: true }).click()
-  const options = page.locator('select option').filter({ hasText: name })
+  await page.locator('#holder').click()
+  await page.locator('input.pick__search').fill(name)
+  const options = page.getByRole('listbox').getByRole('option').filter({ hasText: name })
   // 같은 이름 둘의 순서는 정해지지 않는다(이름 순) — 글자만 견준다
   await expect(options).toHaveCount(2)
-  expect((await options.allTextContents()).map((t) => t.trim()).sort())
-    .toEqual([`${name} (E2E 개발팀 ${tag} · 선임)`, `${name} (E2E 운영팀 ${tag})`].sort())
+  expect((await options.locator('.pick__sub').allTextContents()).sort()).toEqual([`E2E 개발팀 ${tag}`, `E2E 운영팀 ${tag}`].sort())
 
   // 자산 목록 — 같은 이름인 사용자에게만 이름 옆 "조직 · 직책"(13-135). 조직 이름은 조직 화면 링크
   const assigned = await page.request.post(`/api/lifecycle/assets/${asset.id}/action`, { data: { action: 'ASSIGN', holderId: b.id } })

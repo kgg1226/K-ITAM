@@ -66,9 +66,9 @@ test('재무 개요 — 추이 12개월 · 갱신 예정 · 미사용 시트 결
   // 결제 주기 나눔(13-182) — 계약 없는 단가 플랜은 월 결제 줄에 "이름 n석 · 매월 ₩x"
   await expect(idleRow.locator('.fin__cut--monthly')).toHaveText('축소 권고(월 결제)')
   await expect(idleRow).toContainText(`E2E 재무 ${tag} · 팀 3시트 · 매월 ₩45,000`)
-  // 줄 이름이 상세로 가는 링크다 — 하드웨어(R-99) · 갱신 예정 · 미사용 좌석(R-100). 아직 없는 줄(내년 예상)은 그리지 않는다
-  await expect(fin.getByRole('link')).toHaveCount(3)
-  await expect(fin.locator('tbody tr')).toHaveCount(3)
+  // 줄 넷 모두 이름이 상세로 가는 링크다 — 갱신 예정 · 미사용 시트(R-100) · 하드웨어(R-99) · 내년 예상(R-101)
+  await expect(fin.getByRole('link')).toHaveCount(4)
+  await expect(fin.locator('tbody tr')).toHaveCount(4)
   expect(await overflowsX(page)).toBe(false)
   if (process.env.SHOT_DIR) await fin.screenshot({ path: `${process.env.SHOT_DIR}/r98-overview-light.png` })
 

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '@prisma/client'
-import { overflowsX, uniqueTag, watchErrors } from './helpers'
+import { openToday, overflowsX, uniqueTag, watchErrors } from './helpers'
 
 /**
  * 리뷰 R-233 — 클라우드 자원 목록 매일 자동 대조(03-decisions 13-280 ④, 시안 cloud-assets-1217 1안).
@@ -30,6 +30,7 @@ test('연동하지 않은 설치처 — 메뉴 · 결과 화면 · 태그 · 오
   const res = await page.goto('/ko/assets/cloud')
   expect(res?.status()).toBe(404)
   await page.goto('/ko')
+  await openToday(page)
   await expect(page.locator('.today-card', { hasText: '클라우드 목록' })).toHaveCount(0)
   await page.goto('/ko/settings#integrations')
   const row = page.locator('#integrations .settings__row', { hasText: 'AWS 읽기 연결' })
