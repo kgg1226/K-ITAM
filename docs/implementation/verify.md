@@ -16,17 +16,17 @@
 
 | 결함 | 정적 검사 검출 여부 | 실행 시 결과 |
 |---|---|---|
-| `migrate deploy` 가 마이그레이션을 못 찾고 조용히 성공 | 안 잡힘 | 테이블 0개로 드러남 |
+| `migrate deploy` 가 마이그레이션을 못 찾고 경고 없이 성공 | 안 잡힘 | 테이블 0개로 드러남 |
 | 시드가 이메일 형식 때문에 400 | 안 잡힘 | 계정 생성 실패로 드러남 |
-| proxy 가 상태를 푸는 api 까지 차단해 영구 교착 | 안 잡힘 | 화면에서 빠져나오지 못함 |
-| 인증 상태 변경 직후 라우터 캐시로 제자리 | 안 잡힘 | 클릭해보면 안 넘어감 |
-| 부분 유니크 인덱스가 의도대로 거는지 | 안 잡힘 | 행 두 건 넣어보면 드러남 |
+| proxy 가 상태를 해제하는 api 까지 차단해 영구 교착 | 안 잡힘 | 화면에서 벗어나지 못함 |
+| 인증 상태 변경 직후 라우터 캐시로 화면이 변경되지 않음 | 안 잡힘 | 클릭해보면 안 넘어감 |
+| 부분 유니크 인덱스가 의도대로 제약하는지 | 안 잡힘 | 행 두 건 넣어보면 드러남 |
 
 ## 1 · 데이터베이스 띄우기
 
 운영과 같은 PostgreSQL 18 을 쓴다. Docker 가 없는 환경에서도 npm 으로 공식 바이너리를 받을 수 있다.
 
-> 아래 명령은 `sudo` 를 붙여 기재했다. 이미 root 로 실행되고 있고 `sudo` 가 깔려 있지 않은 환경이면 `sudo` 를 떼고 그대로 쓴다. 다만 **`initdb` 와 서버는 root 로 실행할 수 없다** — `sudo -u pgrun` 자리는 `su pgrun -c "..."` 로 변경한다.
+> 아래 명령은 `sudo` 를 포함해 기재했다. 이미 root 로 실행되고 있고 `sudo` 가 깔려 있지 않은 환경이면 `sudo` 를 제거하고 그대로 쓴다. 다만 **`initdb` 와 서버는 root 로 실행할 수 없다** — `sudo -u pgrun` 위치는 `su pgrun -c "..."` 로 변경한다.
 
 ```bash
 # 패키지 설치 (저장소 밖, 작업용 폴더에서)
@@ -63,7 +63,7 @@ sudo -u pgrun /opt/pg18/bin/pg_ctl -D /var/lib/pgledger -l /var/lib/pgledger/pg.
 
 작업 환경이 한동안 쉬면 서버 프로세스가 사라진다. 다음 명령이 `P1001` 로 차단되면 죽은 것이므로 같은 `pg_ctl ... start` 를 다시 실행한다. 데이터는 그대로 남아 있다.
 
-`psql` 은 시스템에 깔린 것으로도 된다. 클라이언트가 16 이어도 18 서버에 붙는다. `embedded-postgres` 는 `psql` · `createdb` · `pg_isready` 를 담고 있지 않다.
+`psql` 은 시스템에 깔린 것으로도 된다. 클라이언트가 16 이어도 18 서버에 접속된다. `embedded-postgres` 는 `psql` · `createdb` · `pg_isready` 를 담고 있지 않다.
 
 ```bash
 export PGPASSWORD=$(sudo cat /var/lib/pgledger.pw)
@@ -82,7 +82,7 @@ cd <저장소>
 chmod 600 .env
 ```
 
-> **`BETTER_AUTH_URL` 과 브라우저가 접속하는 출처가 반드시 같아야 한다.** 여기에 `localhost` 를 적고 `127.0.0.1` 로 접속하면 로그인이 **403** 으로 차단된다. Better Auth 의 출처 검사다. 아래 브라우저 확인도 `localhost` 로 접속한다.
+> **`BETTER_AUTH_URL` 과 브라우저가 접속하는 출처가 반드시 같아야 한다.** 여기에 `localhost` 를 기재하고 `127.0.0.1` 로 접속하면 로그인이 **403** 으로 차단된다. Better Auth 의 출처 검사다. 아래 브라우저 확인도 `localhost` 로 접속한다.
 
 ## 3 · 스키마와 계정
 
@@ -93,7 +93,7 @@ npm run db:seed      # 1회차: 생성
 npm run db:seed      # 2회차: "이미 있습니다" 가 떠야 함
 ```
 
-**확인 쿼리.** 숫자만 보지 말고 인덱스가 의도대로 거는지 직접 넣어본다.
+**확인 쿼리.** 숫자만 보지 말고 인덱스가 의도대로 제약하는지 직접 넣어본다.
 
 ```bash
 export PGPASSWORD=$(sudo cat /var/lib/pgledger.pw)
@@ -105,7 +105,7 @@ Q "select count(*) from information_schema.tables where table_schema='public' an
 # 문법으로 선언할 수 없는 인덱스가 실제로 있는지
 Q "select indexname, indexdef from pg_indexes where indexname in ('asset_serial_key','asset_attrs_gin')"
 
-# 부분 유니크 인덱스가 의도대로 거는지 — 시리얼 없는 자산은 여러 건 되어야 함
+# 부분 유니크 인덱스가 의도대로 제약하는지 — 시리얼 없는 자산은 여러 건 되어야 함
 Q "insert into asset (id, asset_no, name, updated_at) values
    (gen_random_uuid(),'V-1','검증1',now()), (gen_random_uuid(),'V-2','검증2',now())"
 Q "insert into asset (id, asset_no, serial, name, updated_at) values (gen_random_uuid(),'V-3','V-DUP','검증3',now())"
@@ -122,11 +122,11 @@ Q "select email, role, \"mustChangePassword\" from \"user\""
 npm run build && npm run start
 ```
 
-**`npm run dev` 로 화면을 검증하지 않는다.** 개발 서버는 `/_next/hmr` 웹소켓을 쓰고, 그 연결이 깨지면 하이드레이션이 멈춰 **폼이 통째로 먹통인 것처럼 보인다.** 애플리케이션 결함과 구분되지 않는다. 운영 빌드에는 그 연결이 없다.
+**`npm run dev` 로 화면을 검증하지 않는다.** 개발 서버는 `/_next/hmr` 웹소켓을 쓰고, 그 연결이 실패하면 하이드레이션이 멈춰 **폼 전체가 먹통인 것처럼 보인다.** 애플리케이션 결함과 구분되지 않는다. 운영 빌드에는 그 연결이 없다.
 
 ## 5 · 브라우저로 끝까지 눌러보기
 
-Playwright 로 자동화한다. 환경에 미리 깔린 브라우저와 패키지 버전이 불일치하면 `executablePath` 로 직접 가리킨다.
+Playwright 로 자동화한다. 환경에 미리 깔린 브라우저와 패키지 버전이 불일치하면 `executablePath` 로 직접 참조한다.
 
 브라우저는 `LANG=C.UTF-8` 로 실행한다(2026-12-04, QA 순회 2026-12-04(둘째) 덧붙임). POSIX 로캘이면 한글 이름 파일을 올리지 못하고 다운로드한 파일 이름이 `download` 가 된다 — 제품의 결함이 아니다.
 
@@ -151,21 +151,21 @@ p.on('pageerror', (e) => console.log('PAGEERROR', e.message))
 |---|---|---|
 | 1 | 비로그인으로 `/ko` | `/ko/login` 으로 보내짐 |
 | 2 | 틀린 비밀번호 | 401, 화면에 머무름 |
-| 2-1 | 비밀번호를 다시 적고 곧바로 누름(실패하면 비밀번호 칸이 빈다 — 13-191) | **429.** "N초 뒤에 다시 시도할 수 있습니다" 와 버튼이 막힘. 남은 초가 지나면 저절로 풀림 (03-flows 1 "로그인 속도") |
-| 3 | 버튼이 풀린 뒤 올바른 로그인 | `/ko/password` 로 강제 이동 |
+| 2-1 | 비밀번호를 다시 입력하고 곧바로 누름(실패하면 비밀번호 칸이 빈다 — 13-191) | **429.** "N초 뒤에 다시 시도할 수 있습니다" 와 버튼이 막힘. 남은 초가 지나면 자동으로 풀림 (03-flows 1 "로그인 속도") |
+| 3 | 버튼이 해제된 뒤 올바른 로그인 | `/ko/password` 로 강제 이동 |
 | 4 | 15자 미만 새 비밀번호 | 거부, 안내 문구 |
 | 4-1 | 내장 목록의 흔한 비밀번호(15자 이상, 예 `1q2w3e4r5t6y7u8i9o0p`) | 거부, "자주 쓰이거나 유출된 비밀번호입니다" (13-305) |
 | 5 | 현재 비밀번호를 틀리게 | 거부, 안내 문구 |
 | 6 | 정상 변경 | `/ko` 로 넘어감 |
 | 7 | `/ko` 재접속 | 변경 화면으로 끌려가지 않음 |
 | 8 | 390px 폭 | 가로 스크롤 0 |
-| 9 | 쿠키 비우고 새 비밀번호로 로그인 | `/ko`. 3번에서 10초가 안 지났으면 먼저 남은 초가 보이고, 풀린 뒤 들어간다 |
+| 9 | 쿠키 비우고 새 비밀번호로 로그인 | `/ko`. 3번에서 10초가 안 지났으면 먼저 남은 초가 보이고, 해제된 뒤 로그인된다 |
 
 **7번을 누락하지 않는다.** 6번만 보면 통과처럼 보이지만 플래그가 안 내려간 경우 다음 접속에서 다시 갇힌다. 1단계의 가장 심한 결함이 여기서 잡혔다.
 
 비밀번호 입력 칸이 여러 개인 화면은 **id 로 각각 채운다.** 전부 같은 값으로 채우면 "현재 비밀번호 불일치"가 나서 멀쩡한 화면을 결함으로 오진한다.
 
-로그인은 **IP 당 10초 1회**다(R-9). 이 환경은 `X-Real-IP` 가 없어 모든 요청이 한 바구니에 든다 — 로그인을 연달아 하면 둘째부터 **429** 다. 그 자체가 정상 동작이다. 화면이 보여 주는 남은 초가 지나 버튼이 풀릴 때까지 기다린 뒤 클릭한다. 스크립트로 실행할 때도 응답 코드가 429 면 기다렸다가 다시 클릭한다.
+로그인은 **IP 당 10초 1회**다(R-9). 이 환경은 `X-Real-IP` 가 없어 모든 요청이 하나의 제한 단위로 집계된다 — 로그인을 연달아 하면 둘째부터 **429** 다. 그 자체가 정상 동작이다. 화면이 보여 주는 남은 초가 지나 버튼이 풀릴 때까지 기다린 뒤 클릭한다. 스크립트로 실행할 때도 응답 코드가 429 면 기다렸다가 다시 클릭한다.
 
 ```bash
 until [ "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:3000/api/auth/sign-in/email \
@@ -191,7 +191,7 @@ curl -s -c $C -X POST http://localhost:3000/api/auth/sign-in/email \
   -d '{"email":"admin@asset-ledger.local","password":"1234"}' -o /dev/null -w "로그인 %{http_code}\n"
 ```
 
-**307 이 돌아오면 proxy 가 가로챈 것이다.** 라우트까지 가지도 않았다는 뜻이므로 `proxy.ts` 의 예외 목록을 본다.
+**307 이 반환되면 proxy 가 가로챈 것이다.** 라우트까지 가지도 않았다는 뜻이므로 `proxy.ts` 의 예외 목록을 본다.
 
 ## 완료 조건
 
@@ -206,7 +206,7 @@ curl -s -c $C -X POST http://localhost:3000/api/auth/sign-in/email \
 
 단계 9 부터 **Docker 가 되는 환경이면 운영 구성을 그대로 실행해 볼 수 있다** — 아래 "배포 구성 (단계 9)". nginx 의 `X-Real-IP` 덮어쓰기, TLS, 두 벌 교대, 백업·복구가 여기서 확인된다. 그래도 남는 것은 EC2 에서만 본다(step-9 "EC2 에서만 볼 수 있는 것").
 
-- **실제 사용자 IP.** 이 환경에서는 nginx 가 도커 게이트웨이 주소만 본다. 덮어쓰기는 확인되지만 그 자리에 사용자 IP 가 들어가는지는 EC2 에서 본다.
+- **실제 사용자 IP.** 이 환경에서는 nginx 가 도커 게이트웨이 주소만 본다. 덮어쓰기는 확인되지만 그 위치에 사용자 IP 가 설정되는지는 EC2 에서 본다.
 - **보안그룹·IAM·S3 실물·SSM 배포·22번 분리.** AWS 가 있어야 한다.
 
 ## 끝나면
@@ -215,7 +215,7 @@ curl -s -c $C -X POST http://localhost:3000/api/auth/sign-in/email \
 sudo -u pgrun /opt/pg18/bin/pg_ctl -D /var/lib/pgledger stop
 ```
 
-데이터와 `.env` 는 남기지 않는다. 검증용 가짜 데이터만 들어 있어야 하며, 실제 임직원 정보를 넣은 적이 있으면 그 환경은 폐기 대상이다.
+데이터와 `.env` 는 남기지 않는다. 검증용 가짜 데이터만 포함되어 있어야 하며, 실제 임직원 정보를 넣은 적이 있으면 그 환경은 폐기 대상이다.
 
 ### 배포 구성 (단계 9)
 
@@ -224,7 +224,7 @@ sudo -u pgrun /opt/pg18/bin/pg_ctl -D /var/lib/pgledger stop
 | 확인 | 이렇게 보인다 |
 |---|---|
 | `docker build` (운영 이미지) | 빌드 단계 끝의 검사 둘을 지난다 — 의존 관계가 없는 패키지 0건, `@next/swc-linux-*-musl` 있음. 하나라도 불일치하면 **빌드가 멈춘다**(review R-15) |
-| 지은 이미지를 망을 끊고 실행(`docker run --network none … npx next start`) | `Downloading swc` 없이 뜬다. 운영은 아웃바운드가 열려 있어 바이너리가 빠져도 조용히 다운로드해 기동한다 — 망을 끊어야 보인다(07-pitfalls 65) |
+| 지은 이미지를 네트워크를 차단하고 실행(`docker run --network none … npx next start`) | `Downloading swc` 없이 표시된다. 운영은 아웃바운드가 열려 있어 바이너리가 누락되어도 경고 없이 다운로드해 기동한다 — 네트워크를 차단해야 드러난다(07-pitfalls 65) |
 | `bash deploy.sh ledger-app:local` (첫 배포) | 마이그레이션 → blue healthy → nginx 전환 → nginx 를 거친 확인 3번 → "배포 끝 — 요청을 받는 벌: blue" |
 | 첫 배포 뒤 DB 역할(13-268) | `.env` 의 `DB_APP_*` · `DB_BACKUP_*` 가 채워지고, 앱 컨테이너는 앱 역할로 접속한다. 두 역할 모두 superuser 가 아니고, 앱 역할은 기록 표(`asset_event` 등)를 수정할 수 없다 |
 | 위조 `X-Real-IP` 를 변경해 가며 틀린 비밀번호 두 번(1초 넘게 실행) | 두 번째가 **429** — Better Auth 가 같은 IP 로 집계했다. 로그인 이력의 IP 는 nginx 가 본 주소 |
@@ -234,7 +234,7 @@ sudo -u pgrun /opt/pg18/bin/pg_ctl -D /var/lib/pgledger stop
 | `bash .github/scripts/release-gate.sh <푸시 전> <푸시 후>` 를 실제 커밋 범위로 | 문서만 변경된 범위는 `deploy=false`, 코드가 섞인 범위는 `deploy=true`(review R-17) |
 | 정상 교대 중 0.2초마다 요청 | 전부 200 |
 | `restore.sh rehearsal <덤프>` | 기록 파일 — 결과 성공, 표별 행 수가 원본과 같다 |
-| `restore.sh live <빈 DB 덤프> --yes` | 확인 실패 → 직전 모습으로 돌아가고 역할 권한을 다시 붙인 뒤 앱이 다시 기동한다, 경보 |
+| `restore.sh live <빈 DB 덤프> --yes` | 확인 실패 → 직전 상태로 되돌리고 역할 권한을 다시 부여한 뒤 앱이 다시 기동한다, 경보 |
 | 다른 이름·IP 로 443 · 80번 | 손잡기 거절 · 연결 안 됨 |
 | `deploy/backup/verify.sh` 를 오래된·깨진 덤프로 | 둘 다 경보 |
 | `BACKUP_TARGET=local` 에서 배포한 뒤 백업 폴더 | 덤프 600 · 폴더 700 — 수동으로 실행한 백업 · 배포 전 덤프(`docker exec`)도 같다 |
