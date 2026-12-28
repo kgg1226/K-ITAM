@@ -126,7 +126,7 @@ export const onJobRoleCreate: CreateHook = async (tx, ctx, id, extra) => {
 
 **상태를 변경하는 service 함수는 같은 트랜잭션에서 이력을 남긴다.** 자산은 `asset_event`, 그 밖은 `change_log` 다. 이력 기록이 실패하면 상태 변경도 롤백된다 — 절대 규칙 6.
 
-사람이 실행하지 않은 변경(일일 작업의 보관 기간 정리 등)은 `writeSystemChangeLog` 로 남긴다. 수행자가 없고 `source` 가 `system` 이다. 가드는 이를 `writeChangeLog` 와 동일한 이력 기록으로 인정하며, 쓰기와 같은 트랜잭션 경계 안에 있어야 한다.
+사용자 조작이 아닌 변경(일일 작업의 보관 기간 정리 등)은 `writeSystemChangeLog` 로 남긴다. 수행자가 없고 `source` 가 `system` 이다. 가드는 이를 `writeChangeLog` 와 동일한 이력 기록으로 인정하며, 쓰기와 같은 트랜잭션 경계 안에 있어야 한다.
 
 **관리 책임자 지정 · 이관의 대기 필드**(`managerPendingId`) 변경은 `permission_change`(`MANAGER`)에 이력을 기록한다(03-flows 21 — 요청 · 거절 · 취소는 이 테이블에만 남는다). core 의 `recordManagerChange` 로 기록하고, 가드는 이것도 이력 기록으로 인정한다(2026-11-24 단계 U-5). 트랜잭션을 전달받는 보조 함수(`…Tx(tx, …)`)가 기록한 이력은 이를 호출한 함수의 이력으로 인정한다 — 쓰기 검사도 같은 방식으로 보조 함수까지 추적한다.
 

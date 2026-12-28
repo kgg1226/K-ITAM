@@ -15,7 +15,7 @@
 
 ## 의존 역전
 
-`core/domain` 에는 의존 역전 원칙(DIP)을 적용한다. 저장소 인터페이스를 domain 이 선언하고 infra 가 구현하므로 의존 방향이 infra → domain 이 된다.
+의존 역전 원칙(DIP)은 `core/domain` 에만 적용한다. 저장소 인터페이스를 domain 이 선언하고 infra 가 구현하므로 의존 방향이 infra → domain 이 된다.
 
 ```
 core/domain/asset/repo.ts     interface AssetRepo { findById, findByAssetNo, save }
@@ -81,7 +81,7 @@ export const accountReads = {
 modules/*/slot.ts  →  modules/index.ts  →  core/slots.ts  →  사이드바 링크·층 번호
 ```
 
-**라우트는 여기서 만들어지지 않는다.** Next.js 는 파일시스템 라우팅이므로 `app/[locale]/<경로>/page.tsx` 가 모듈 화면을 re-export 하는 파일로 존재해야 한다. 모듈을 삭제할 때 이 파일도 함께 삭제한다.
+**라우트는 여기서 만들어지지 않는다.** Next.js 는 파일시스템 라우팅이므로 `app/[locale]/<경로>/page.tsx` 가 모듈 화면을 re-export 하는 로직 없는 파일로 존재해야 한다. 모듈을 삭제할 때 이 파일도 함께 삭제한다.
 
 모듈을 추가할 때 코어는 수정하지 않는다. 모듈 폴더를 생성하고 `index.ts` 에 등록 항목 한 줄을 추가한다.
 
