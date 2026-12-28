@@ -521,7 +521,7 @@ it('숨긴 정보로 거르는 질의는 필터가 무시된다', ...)
 | 세션 | 유휴 · 최대 시간 · 비밀번호 변경 때 다른 세션 종료 — 아래 "세션 정책" | `core/domain/auth/session.ts` · `lib/auth.ts` · `proxy.ts` | `core/domain/auth/session.test.ts` · `tests/app/session.db.test.ts` |
 | 최고 관리자 제한 | 허용 IP 밖이면 비밀번호가 맞아도 거부, 새 기기면 알림 — 03-flows 1 · 2 | `core/app/access/guard.ts` · `core/app/access/sign-in.ts` · `proxy.ts` | `modules/ip-guard/tests/service.db.test.ts` · `e2e/access.spec.ts` |
 
-**강제하지 않는 근거.** 조합 규칙 · 주기적 변경을 강제하지 않는다 — NIST SP 800-63B Rev.4 가 둘 다 하지 말 것을 권고하고, 길이(기본 15자, 관리자 설정 8 ~ 64자 — 13-338) · 흔한 · 유출된 비밀번호 거절 · 로그인 시도 제한 · 해시로 대신한다(2026-12-22 13-305 · 13-306 — P-43, `docs/review/auth-policy-survey.md`).
+**강제하지 않는 근거.** 조합 규칙 · 주기적 변경을 강제하지 않는다 — NIST SP 800-63B Rev.4 가 둘 다 하지 말 것을 권고하고, 길이(기본 15자, 관리자 설정 8 ~ 64자 — 13-338) · 흔한 · 유출된 비밀번호 거절 · 로그인 시도 제한 · 해시로 대신한다(2026-12-22 13-305 · 13-306 — P-43, `docs/survey/auth-policy-survey.md`).
 
 ## 세션 정책
 

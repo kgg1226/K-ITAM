@@ -2,7 +2,7 @@
 
 > v0.2 · 2026-12-19 · 6절 디자인 합의, 지적 개설(13-274 · R-224).
 > v0.1 · 2026-12-19 · 기획 후보 P-45 의 첫 걸음(`planning-backlog.md`). 코드 · 화면은 바꾸지 않는다.
-> 출처: main `df5ad31b` 의 `docs/design/05-operations.md` "환경과 비밀" · `docs/design/08-cloud.md` 권한 표 · `docs/review/secret-rotation-survey.md` · `docs/review/ops-calendar.md`.
+> 출처: main `df5ad31b` 의 `docs/design/05-operations.md` "환경과 비밀" · `docs/design/08-cloud.md` 권한 표 · `docs/survey/secret-rotation-survey.md` · `docs/implementation/ops-calendar.md`.
 
 ## 1. 왜 보나
 

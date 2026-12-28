@@ -1,17 +1,6 @@
 # 08 클라우드 보안 (ISMS-P 2.10.2)
 
 > v1.12 · 2026-12-24 · 읽기 연결 정책에 클라우드 네트워크 구성도 여덟 동작(VPC · 서브넷 · 라우팅 표 · 인터넷 · NAT 게이트웨이 · 피어링 · 대상 그룹 · 대상 상태 조회)을 더했다(13-350 · 리뷰 R-294).
-> v1.11 · 2026-12-24 · 읽기 연결 정책에 외부 공개 판정 네 동작(EC2 인스턴스 · 보안그룹, 로드 밸런서, RDS 조회)을 더했다(리뷰 R-271).
-> v1.10 · 2026-12-23 · 읽기 연결 정책 초안 `deploy/aws/cloud-read-policy.json`(자원 목록 · 청구액 · 계정 이름 읽기 셋)과 관리 계정 · 멤버 계정 차이, Cost Explorer 켜기, 접근 키 연 1회 교체를 적었다(리뷰 R-288).
-> v1.9 · 2026-12-22 · AWS 밖 설치처의 읽기 연결에 한해 읽기 전용 접근 키를 받는 예외를 적었다(03-decisions 13-342, 리뷰 R-288).
-> v1.8 · 2026-12-22 · 아래 IAM 표 · 수명 규칙을 붙여 넣을 수 있는 초안 파일을 `deploy/aws/` 에 두었다(03-decisions 13-333, 리뷰 R-281). 수명 규칙은 S3 가 만료 일수와 삭제 마커 지우기를 한 규칙에 받지 않아 접두어마다 규칙 둘(만료 · 삭제 마커)로 적었다 — 숫자는 그대로.
-> v1.7 · 2026-12-22 · 사람의 서버 접속을 세션 관리자(SSM)로 옮겼다(03-decisions 13-307, 리뷰 R-260) — 보안그룹 22 는 평소 없음 · 비상 개방 순서, 세션 기록은 백업 버킷 `session/` 에 1년, 운영자 권한은 셸 문서만(포트 포워딩 · SSH 문서 거부).
-> v1.6 · 2026-12-22 · 서버 가동 신호 · 백업 성공 신호(03-decisions 13-287, 리뷰 R-241)를 아웃바운드 "나가는 곳" 에 더했다 — 보안그룹 규칙은 그대로.
-> v1.5 · 2026-12-20 · 클라우드 자원 목록 매일 대조(03-decisions 13-280, 리뷰 R-233)를 옮겼다 — 인스턴스 역할에 읽기 전용 목록 조회 한 줄 · 다른 계정은 읽기 전용 역할 맡기, 쓰는 AWS 서비스의 예외 둘째.
-> v1.4 · 2026-12-19 · EBS 기본 암호화를 켜는 줄과 분기 점검 줄을 더했다(03-decisions 13-269, 리뷰 R-219).
-> v1.3 · 2026-12-16 · 운영 접속을 공인 인증서(DNS-01)로 바꾼 것(03-decisions 13-243 · 13-244, 리뷰 R-178)을 옮겼다 — route53 설치처의 인스턴스 역할 권한 한 줄, 쓰는 AWS 서비스의 예외.
-> v1.2 · 2026-11-12 · 리뷰 12 에서 정한 것을 옮겼다 — 디스크 통째 복사를 두지 않는다, 증적은 AWS 계약의 첨부에, 아웃바운드는 기본값 그대로, 파일 저장소를 S3 로 옮기지 않는다.
-> v1.1 · 2026-11-11 · 확정된 결정 여섯(`docs/review/03-decisions.md` "확정")을 옮기고 비용을 줄이는 설정을 더했다.
 
 운영처가 AWS 위 단일 EC2 로 정해졌다(2026-11-09, `05-operations.md` "서버 구성"). 그래서 ISMS-P 2.10.2 클라우드 보안이 적용된다. 이 항목은 클라우드에서 비인가 접근과 설정 오류로 정보가 새지 않도록 관리자 접근과 보안 설정의 보호대책을 세우고 이행할 것을 요구한다. 출처는 KISA「ISMS-P 인증기준 안내서」이며, 문구는 줄여 옮겼다.
 
@@ -263,7 +252,7 @@ AWS 공식 문서와 공지다. 2026-11-11 에 해당 쪽을 읽어 확인했다
 8. EBS 사용 설명서, 암호화 — 기본 키 `aws/ebs`: https://docs.aws.amazon.com/ebs/latest/userguide/how-ebs-encryption-works.html
 9. AWS Artifact — 보안·규정 준수 문서를 요금 없이 내려받음: https://docs.aws.amazon.com/artifact/latest/ug/what-is-aws-artifact.html
 
-아래 셋은 2026-12 에 읽었다(13-307, `docs/review/remote-access-survey.md` 5절).
+아래 셋은 2026-12 에 읽었다(13-307, `docs/survey/remote-access-survey.md` 5절).
 
 10. Systems Manager 세션 관리자 · 요금 · 에이전트 — EC2 는 추가 요금 없음, 세션 기록은 S3 또는 CloudWatch Logs, 포트 포워딩 · SSH 세션은 기록되지 않음, 에이전트가 미리 설치된 AMI(AL2023 · Ubuntu 22.04 · 24.04): https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager.html · https://aws.amazon.com/systems-manager/pricing · https://docs.aws.amazon.com/systems-manager/latest/userguide/ami-preinstalled-agent.html
 11. 세션 관리자용 인스턴스 역할 — S3 기록에 `s3:PutObject`(버킷/접두어) · `s3:GetEncryptionConfiguration`: https://docs.aws.amazon.com/systems-manager/latest/userguide/getting-started-create-iam-instance-profile.html

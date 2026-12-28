@@ -2,7 +2,7 @@
 
 > v0.2 · 2026-12-19 · 4절 디자인 합의, 권고를 ②로 다시 정함.
 > v0.1 · 2026-12-19 · 기획 후보 P-46 의 첫 걸음(`planning-backlog.md`). 코드 · 화면은 바꾸지 않는다.
-> 출처: main `0f8afc72` 의 `docs/design/06-tech-choices.md` "개발 도구" · `docs/review/isms-evidence-map.md` · `docs/review/dependency-patch-survey.md`(P-32).
+> 출처: main `0f8afc72` 의 `docs/design/06-tech-choices.md` "개발 도구" · `docs/implementation/isms-evidence-map.md` · `docs/survey/dependency-patch-survey.md`(P-32).
 
 ## 1. 왜 보나
 

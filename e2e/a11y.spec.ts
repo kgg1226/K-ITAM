@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSy
 import { join } from 'node:path'
 
 /**
- * 웹 접근성 자동 점검과 기준선(03-decisions 13-298 · 리뷰 R-251, `docs/review/accessibility-survey.md`).
+ * 웹 접근성 자동 점검과 기준선(03-decisions 13-298 · 리뷰 R-251, `docs/survey/accessibility-survey.md`).
  *
  * - **범위(13-298 ①)** — `app/[locale]` 아래 모든 화면(로그인 화면 제외 — 로그인한 창에서는 열리지 않는다. 동적 화면은 목록의
  *   첫 링크) × 세 모양(1440 밝은 · 390 밝은 · 1440 어두운). axe 태그 WCAG 2.0 · 2.1 A · AA + 2.2 AA, best-practice 는 뺀다.

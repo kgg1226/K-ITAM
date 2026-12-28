@@ -103,7 +103,7 @@ describe('자동 웹 점검 — 판정(websec-gate judge)', () => {
 
 describe('제품 보안 점검 기록(13-308)', () => {
   it('기록 문서에 주기 · 점검 기록 표 · 다음 예정이 있다', () => {
-    const p = 'docs/review/security-check/README.md'
+    const p = 'docs/implementation/security-check.md'
     expect(existsSync(join(ROOT, p)), p).toBe(true)
     const doc = read(p)
     expect(doc).toContain('운영 배포 전 1회 · 이후 매년 1회')
@@ -112,6 +112,6 @@ describe('제품 보안 점검 기록(13-308)', () => {
   })
 
   it('증적 대응표가 기록 문서를 가리킨다', () => {
-    expect(read('docs/review/isms-evidence-map.md')).toContain('docs/review/security-check/README.md')
+    expect(read('docs/implementation/isms-evidence-map.md')).toContain('docs/implementation/security-check.md')
   })
 })

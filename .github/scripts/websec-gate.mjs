@@ -5,7 +5,7 @@
 // - 높은 위험(riskcode 3)이 예외 목록 밖에 하나라도 있으면 실패(종료 코드 1).
 // - 예외 줄에 이유가 비어 있으면 실패 — 이유 없는 예외는 점검을 끈 것과 같다.
 // - 보고서를 읽지 못하거나 사이트가 하나도 없으면 실패 — 판정하지 못한 입력은 위반이다(07-pitfalls 56).
-// - 중간 · 낮은 위험은 막지 않고 건수만 적는다. 연 1회 전체 점검 때 본다(docs/review/security-check/README.md).
+// - 중간 · 낮은 위험은 막지 않고 건수만 적는다. 연 1회 전체 점검 때 본다(docs/implementation/security-check.md).
 // 판정은 judge() 한 곳이다. tests/arch/websec.test.ts 가 가짜 보고서로 테스트한다.
 import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
