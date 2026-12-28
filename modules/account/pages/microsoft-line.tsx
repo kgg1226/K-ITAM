@@ -14,8 +14,8 @@ import { SeatConnMenu } from './seat-conn-menu'
 
 export function MicrosoftLine({ line, pc, people }: {
   line: SeatConnectionDto
-  /** 갈래 "PC 관리" — `ENDPOINT_PROVIDER=intune` 일 때만. 상태는 R-314 한 틀의 endpoint, `.env` 를 쓰는지 · 다른 앱 등록 끝 4자리 */
-  pc: { status: IntegrationStatus; env: boolean; separateHint: string | null } | null
+  /** 갈래 "PC 관리" — `ENDPOINT_PROVIDER=intune` 일 때만. 상태는 R-314 한 틀의 endpoint, `.env` 를 쓰는지 · 다른 앱 등록이 있는지(갈래에는 보이지 않는다 — ⋯ 항목 이름으로 확인, 13-383 ③ 보충) */
+  pc: { status: IntegrationStatus; env: boolean; separate: boolean } | null
   /** 갈래 "임직원" — 임직원 모듈 조각(화면이 받아 넘긴다). 기능이 꺼졌으면 null */
   people: ReactNode
 }) {
@@ -26,7 +26,7 @@ export function MicrosoftLine({ line, pc, people }: {
       {pc && (
         <IntegrationBranch id="ms-pc" label={ko.msBranch.pc} status={pc.status}
           words={{ NO_HISTORY: ko.seatNoRun, failing: ko.seatFailing }} last={ko.msLast}
-          tail={pc.env ? <ServerTag /> : pc.separateHint ? <span className="tag tag--quiet num">{ko.msSeparateTag(`····${pc.separateHint}`)}</span> : null} />
+          tail={pc.env ? <ServerTag /> : null} />
       )}
       {conn && (
         <IntegrationBranch id="ms-seat" label={ko.msBranch.seat} status={seat}
@@ -56,7 +56,7 @@ export function MicrosoftLine({ line, pc, people }: {
       ) : null}
       always={(
         <SeatConnMenu provider="MICROSOFT" label={ko.msLabel} saved={conn !== null} canSeal={line.canSeal}
-          intune={conn && pc && !pc.env ? { saved: pc.separateHint !== null } : null} />
+          intune={conn && pc && !pc.env ? { saved: pc.separate } : null} />
       )}
       sub={hasBranch ? <div className="integration-branches">{branches}</div> : null}
     />

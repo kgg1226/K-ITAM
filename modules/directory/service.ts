@@ -1889,7 +1889,7 @@ async function syncLine(kind: SyncKind, now: Date, env: SyncEnv): Promise<Traini
   return { kind, state: 'FAILING', provider, lastOkAt: lastOk?.startedAt.toISOString() ?? null, days, warn: integrationWarn(days), unknown }
 }
 
-/** 일반 설정 › 외부 연동 "보안 교육 이수" · "보안 서약" 두 줄 — 최고 관리자 · 기능이 켜졌을 때만. 아니면 null(그리지 않는다) */
+/** 관리자 설정 › 외부 연동 "보안 교육 이수" · "보안 서약" 두 줄 — 최고 관리자 · 기능이 켜졌을 때만. 아니면 null(그리지 않는다) */
 export async function getTrainingSyncLines(ctx: Ctx, now: Date = new Date(), env: SyncEnv = process.env): Promise<TrainingSyncLineDto[] | null> {
   if (!isSuperadmin(ctx) || !isFeatureOn(ctx.features, 'training-sync')) return null
   return [await syncLine('TRAINING', now, env), await syncLine('PLEDGE', now, env)]

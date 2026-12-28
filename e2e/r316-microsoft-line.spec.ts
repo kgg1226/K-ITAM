@@ -91,6 +91,8 @@ test('Microsoft 줄 하나 — 연결 정보 한 번, 갈래가 함께 "마지�
   if (intune) {
     // PC 관리는 이 줄의 갈래 — 따로 있던 "PC 관리 프로그램" 줄은 없다
     await expect(branches.locator('#ms-pc')).toHaveText(new RegExp(`^PC 관리 · 마지막 수집 ${when}$`))
+    // 다른 앱 등록 사용 여부는 갈래에 보이지 않는다 — ⋯ 항목 이름으로만(13-383 ③ 보충)
+    await expect(branches.locator('#ms-pc')).not.toContainText('다른 앱 등록')
     await expect(page.locator('#integrations .settings__label', { hasText: 'PC 관리 프로그램' })).toHaveCount(0)
   } else {
     await expect(branches.locator('#ms-pc')).toHaveCount(0)
@@ -103,6 +105,12 @@ test('Microsoft 줄 하나 — 연결 정보 한 번, 갈래가 함께 "마지�
   await ms.getByRole('button', { name: 'Microsoft 연결 정보 메뉴' }).click()
   await expect(ms.getByRole('button', { name: '연결 정보 변경' })).toBeVisible()
   await expect(ms.getByRole('button', { name: '연결 정보 삭제' })).toBeVisible()
+  // 삭제 창 한 줄 — Intune 이 화면 값을 쓰면 PC 관리 수집도 멈춘다(13-383 ③ 보충). 열어 보고 [취소]
+  await ms.getByRole('button', { name: '연결 정보 삭제' }).click()
+  const del = page.getByRole('dialog', { name: 'Microsoft 연결 정보 삭제' })
+  await expect(del.locator('.field-warn')).toHaveText(intune ? /^자동 반영 · PC 관리 수집이 멈춤( · Intune 다른 앱 등록도 삭제)?$/ : '자동 반영이 멈춤')
+  await del.getByRole('button', { name: '취소' }).click()
+  await ms.getByRole('button', { name: 'Microsoft 연결 정보 메뉴' }).click()
   const other = ms.getByRole('button', { name: 'Intune 다른 앱 등록' })
   if (!intune) {
     await expect(other).toHaveCount(0)

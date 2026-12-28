@@ -855,7 +855,7 @@ export async function findLastAccessSource(ctx: Ctx): Promise<RemoteAccessSource
 }
 
 /**
- * 일반 설정 › 외부 연동 "원격 접속 기록" 줄(리뷰 R-235, 13-278 줄 꼴) — 접속 위치를 켰을 때만. 조회 API 어댑터가 아직 없어 가져오기로만
+ * 관리자 설정 › 외부 연동 "원격 접속 기록" 줄(리뷰 R-235, 13-278 줄 꼴) — 접속 위치를 켰을 때만. 조회 API 어댑터가 아직 없어 가져오기로만
  * 넣으므로 마지막으로 넣은 시각만 돌려준다. 최고 관리자 화면이라 권한은 부르는 쪽(일반 설정 화면)이 본다.
  */
 export async function findRemoteAccessIntegration(): Promise<{ lastImportedAt: string | null } | null> {

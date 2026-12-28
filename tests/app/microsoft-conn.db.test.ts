@@ -73,7 +73,7 @@ describe('Intune 토큰을 받는 값 — 네 경우(05-operations "Microsoft �
   it('① .env 값만 있으면 .env — 화면 연결 정보가 없어도 그대로 수집된다(이미 .env 로 쓰던 설치처)', async () => {
     Object.assign(process.env, ENV)
     expect(await intuneToken()).toEqual([{ tenant: ENV.INTUNE_TENANT_ID, clientId: ENV.INTUNE_CLIENT_ID }])
-    expect(await intuneSetup()).toEqual({ env: true, separateHint: null })
+    expect(await intuneSetup()).toEqual({ env: true, separate: false })
   })
 
   it('② 화면 값만 있으면 Microsoft 연결 정보 — 시트 · Intune 이 같은 앱 등록으로 토큰을 받는다', async () => {
@@ -82,7 +82,7 @@ describe('Intune 토큰을 받는 값 — 네 경우(05-operations "Microsoft �
     const seat = graph()
     await runSeatSync(seat.f as never, vi.fn(async () => {}), NOW)
     expect(seat.tokens).toEqual([{ tenant: SHARED.tenantId, clientId: SHARED.clientId }])
-    expect(await intuneSetup()).toEqual({ env: false, separateHint: null })
+    expect(await intuneSetup()).toEqual({ env: false, separate: false })
   })
 
   it('③ 둘 다 있으면 .env 가 먼저 — 하나라도 있으면 .env, 빈 칸이 있으면 CONFIG(화면 값으로 넘어가지 않는다)', async () => {
@@ -102,7 +102,7 @@ describe('Intune 토큰을 받는 값 — 네 경우(05-operations "Microsoft �
     const seat = graph()
     await runSeatSync(seat.f as never, vi.fn(async () => {}), NOW)
     expect(seat.tokens).toEqual([{ tenant: SHARED.tenantId, clientId: SHARED.clientId }])
-    expect(await intuneSetup()).toEqual({ env: false, separateHint: 'cd34' })
+    expect(await intuneSetup()).toEqual({ env: false, separate: true })
     // Microsoft 연결 정보를 바꿔도 다른 앱 등록은 남는다(같은 암호문)
     await upsertSeatConnection(su, { provider: 'MICROSOFT', values: { ...SHARED, clientSecret: 'rotated-not-real' }, reason: '암호 교체' }, graph().f as never, NOW)
     expect((await openWorkspaceConn('MICROSOFT')) as unknown).toMatchObject({ clientSecret: 'rotated-not-real', intune: OTHER })
@@ -136,7 +136,7 @@ describe('저장 전 확인 · 권한', () => {
     await expect(upsertIntuneConnection(su, { values: OTHER, reason: 'x' }, graph().f as never)).rejects.toBeInstanceOf(NotFound)
     await saveShared()
     await expect(upsertIntuneConnection(su, { values: OTHER, reason: 'x' }, graph({ deviceStatus: 403 }).f as never)).rejects.toBeInstanceOf(Invalid)
-    expect(await intuneSetup()).toEqual({ env: false, separateHint: null })
+    expect(await intuneSetup()).toEqual({ env: false, separate: false })
     await expect(upsertIntuneConnection(su, { values: OTHER, reason: '' }, graph().f as never)).rejects.toBeInstanceOf(Invalid)
     Object.assign(process.env, ENV)
     await expect(upsertIntuneConnection(su, { values: OTHER, reason: 'x' }, graph().f as never)).rejects.toBeInstanceOf(NotFound)

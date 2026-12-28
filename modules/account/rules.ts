@@ -320,3 +320,12 @@ export function seatStatusOf(l: Pick<SeatConnectionDto, 'provider' | 'connection
   if (l.lastOk) return { key, state: 'CONNECTED', lastOkAt: l.lastOk.at, failDays: 0 }
   return { key, state: 'NO_HISTORY', lastOkAt: null, failDays: 0 }
 }
+
+/**
+ * 업무 도구 연결 정보 삭제 창의 한 줄(13-383 ③ 보충 · 리뷰 R-316). `intune` 은 "Microsoft" 줄에서 Intune 이 화면 값을 쓸 때만 있다
+ * (`.env` 값 없음 · PC 관리 갈래 있음). 다른 앱 등록도 같은 암호문이라 연결 정보와 함께 지워진다.
+ */
+export function seatDeleteLine(intune: { saved: boolean } | null): string {
+  if (!intune) return ko.seatConnDeleteLine
+  return intune.saved ? ko.msDeleteLineSeparate : ko.msDeleteLinePc
+}

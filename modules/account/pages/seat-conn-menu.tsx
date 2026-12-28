@@ -10,6 +10,7 @@ import { useId, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { MoreMenu } from '@/core/ui/more-menu'
 import { ko, SEAT_CONN_FIELDS } from '../locales/ko'
+import { seatDeleteLine } from '../rules'
 
 const API = '/api/account/seat-sync/connections'
 type Provider = 'GOOGLE' | 'MICROSOFT'
@@ -159,7 +160,7 @@ export function SeatConnMenu({ provider, label, saved, canSeal, intune = null }:
 
       <dialog ref={delRef} className="log-review__dialog" aria-labelledby={`${id}-dt`}>
         <h2 id={`${id}-dt`} className="log-review__dialog-title">{mode === 'intune' ? ko.intuneDelete : ko.seatConnDeleteTitle(label)}</h2>
-        <p className="field-warn">{mode === 'intune' ? ko.intuneDeleteLine : ko.seatConnDeleteLine}</p>
+        <p className="field-warn">{mode === 'intune' ? ko.intuneDeleteLine : seatDeleteLine(intune)}</p>
         <form onSubmit={remove} className="log-review__form" noValidate aria-labelledby={`${id}-dt`}>
           <label className="log-review__field" htmlFor={`${id}-dwhy`}>
             {ko.seatReasonLabel}

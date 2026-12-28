@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { seatOverAfter } from '@/core/domain/seat'
-import { JOB_DEFAULT_MAX_ITEMS, countSoftwareReviews, isSoftwareReviewResult, parseJobDefaultItems, reviewDayError, reviewFilterOf, seatStatusOf, softwareSeatSkuOf } from './rules'
+import { JOB_DEFAULT_MAX_ITEMS, countSoftwareReviews, isSoftwareReviewResult, parseJobDefaultItems, reviewDayError, reviewFilterOf, seatDeleteLine, seatStatusOf, softwareSeatSkuOf } from './rules'
 import { ko } from './locales/ko'
 import {
   CHIP_ALL, CHIP_NO_PLAN, CHIP_SHARED, SOFTWARE_ACCOUNT_PAGE_SIZE, accountChipCounts, accountPool, assignChoicesOf, filterSoftwareAccounts,
@@ -352,5 +352,17 @@ describe('업무 도구 줄 상태를 한 틀 꼴로(리뷰 R-315 · 리뷰 450)
     const ok = { at: '2026-12-28T00:00:00Z', assigned: 3, released: 1 }
     expect(seatStatusOf({ ...base, lastOk: ok })).toEqual({ key: 'seat-google', state: 'CONNECTED', lastOkAt: ok.at, failDays: 0 })
     expect(seatStatusOf({ ...base, lastOk: ok, failDays: 3 })).toEqual({ key: 'seat-google', state: 'FAILING', lastOkAt: ok.at, failDays: 3 })
+  })
+})
+
+describe('seatDeleteLine — 연결 정보 삭제 창 한 줄(13-383 ③ 보충 · 리뷰 R-316)', () => {
+  it('Intune 이 화면 값을 쓰지 않으면 지금 문구 그대로', () => {
+    expect(seatDeleteLine(null)).toBe('자동 반영이 멈춤')
+  })
+  it('Intune 이 화면 값을 쓰면 PC 관리 수집도 멈춘다', () => {
+    expect(seatDeleteLine({ saved: false })).toBe('자동 반영 · PC 관리 수집이 멈춤')
+  })
+  it('다른 앱 등록도 저장돼 있으면 함께 삭제됨을 알린다', () => {
+    expect(seatDeleteLine({ saved: true })).toBe('자동 반영 · PC 관리 수집이 멈춤 · Intune 다른 앱 등록도 삭제')
   })
 })

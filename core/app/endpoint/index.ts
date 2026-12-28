@@ -86,11 +86,11 @@ async function intuneCreds(): Promise<{ source: IntuneSource; creds: MsAppCreds 
  * 외부 연동 "Microsoft" 줄의 PC 관리 갈래가 보일 것(screens 관리자 설정 › 외부 연동 · 리뷰 R-316) — `.env` 를 쓰는가, Intune 다른 앱 등록의
  * 클라이언트 ID 끝 4자리. 비밀값은 싣지 않는다. Intune 을 쓰지 않는 설치처는 null
  */
-export async function intuneSetup(): Promise<{ env: boolean; separateHint: string | null } | null> {
+export async function intuneSetup(): Promise<{ env: boolean; separate: boolean } | null> {
   if (endpointProvider() !== 'INTUNE') return null
-  if (intuneEnvSet()) return { env: true, separateHint: null }
+  if (intuneEnvSet()) return { env: true, separate: false }
   const conn = await openWorkspaceConn('MICROSOFT')
-  return { env: false, separateHint: conn?.provider === 'MICROSOFT' && conn.intune ? conn.intune.clientId.slice(-4) : null }
+  return { env: false, separate: conn?.provider === 'MICROSOFT' && !!conn.intune }
 }
 
 /** 토큰 요청 주소와 본문 — 수집과 저장 전 확인이 같은 것을 쓴다 */

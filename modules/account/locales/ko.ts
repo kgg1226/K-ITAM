@@ -353,12 +353,14 @@ export const ko = {
   msBranch: { pc: 'PC 관리', seat: '시트', unlisted: '등록되지 않은 앱' },
   msLast: (at: string) => `마지막 수집 ${at}`,
   msSeatLast: (at: string, assigned: number, released: number) => `마지막 수집 ${at} · 할당 ${assigned} · 해제 ${released}`,
-  msSeparateTag: (hint: string) => `다른 앱 등록 ${hint}`,
   intuneAdd: 'Intune 다른 앱 등록',
   intuneChange: 'Intune 다른 앱 등록 변경',
   intuneDelete: 'Intune 다른 앱 등록 삭제',
   intuneAddTitle: 'Intune 다른 앱 등록 입력',
   intuneDeleteLine: '다음 수집부터 Microsoft 연결 정보를 사용',
+  /** Microsoft 연결 정보 삭제 창 한 줄 — Intune 이 화면 값을 쓸 때 · 다른 앱 등록도 있을 때(13-383 ③ 보충) */
+  msDeleteLinePc: '자동 반영 · PC 관리 수집이 멈춤',
+  msDeleteLineSeparate: '자동 반영 · PC 관리 수집이 멈춤 · Intune 다른 앱 등록도 삭제',
   seatReasonLabel: '변경 사유',
   seatReasonMissing: '변경 사유를 적으십시오.',
   /** 원장에 없는 앱(03-flows 47 · screens "원장에 없는 앱" · 리뷰 R-301) */

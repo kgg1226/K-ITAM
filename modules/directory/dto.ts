@@ -198,7 +198,7 @@ export type RecordOriginDto = {
   filename: string | null
 }
 
-/** 일반 설정 › 외부 연동 "보안 교육 이수" · "보안 서약" 줄(03-flows 34 "외부 연동 줄", 13-290 ① · ④ · ⑤) */
+/** 관리자 설정 › 외부 연동 "보안 교육 이수" · "보안 서약" 줄(03-flows 34 "외부 연동 줄", 13-290 ① · ④ · ⑤) */
 export type TrainingSyncLineDto =
   | { kind: 'TRAINING' | 'PLEDGE'; state: 'NONE' }
   | { kind: 'TRAINING' | 'PLEDGE'; state: 'NO_RUN'; provider: 'XAPI' | 'DOCUSIGN' }
