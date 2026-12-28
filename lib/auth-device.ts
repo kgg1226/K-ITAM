@@ -7,6 +7,7 @@ import { deleteSessionCookie } from 'better-auth/cookies'
 import { prisma } from '@/core/infra/db'
 import { clientIp } from '@/core/http/client-ip'
 import { deviceLabel } from '@/core/domain/access/device-label'
+import { attestationDecision } from '@/core/domain/access/attestation'
 import { roleCtx } from '@/core/domain/auth/ctx'
 import { isSuperadmin } from '@/core/domain/auth/policy'
 import {
@@ -123,7 +124,7 @@ export function passkeyPlugin() {
 }
 
 /** before 훅 — 패스키 경로를 연다 · 닫는다 */
-export async function beforePasskey(ctx: HookCtx): Promise<void> {
+export async function beforePasskey(ctx: HookCtx): Promise<{ context: { body: Record<string, unknown> } } | undefined> {
   if (CLOSED.has(ctx.path)) throw new APIError('NOT_FOUND')
   if (ctx.path === AUTH_OPTIONS || ctx.path === AUTH_VERIFY) {
     if (!stepOf(ctx) || !(await multiDeviceOn())) throw notRegistered()
@@ -136,14 +137,29 @@ export async function beforePasskey(ctx: HookCtx): Promise<void> {
       // 이 기기 등록 — 코드를 발급할 수 있는 사람(최고 관리자)만, 멀티 디바이스가 꺼져 있어도(켜기 전에 등록해야 하므로)
       if (!isSuperadmin(roleCtx(session.user.id, (session.user as { role?: string }).role))) throw new APIError('NOT_FOUND')
       if (ctx.path === REG_VERIFY && createSession) throw codeInvalid()
-      return
+      return ctx.path === REG_VERIFY ? attestationGuard(ctx) : undefined
     }
     const step = stepOf(ctx)
     if (!step || !(await multiDeviceOn())) throw notRegistered()
     if (ctx.path === REG_VERIFY && !createSession) throw codeInvalid()
     // 패스키 창을 띄우기 전에 코드를 먼저 본다 — 틀린 코드로 창을 띄우지 않는다. 쓰기는 등록 검증에서 한다
     if (!(await isUsableCode(step.userId, ctx.headers?.get(DEVICE_CODE_HEADER) ?? null))) throw codeInvalid()
+    if (ctx.path === REG_VERIFY) return attestationGuard(ctx)
   }
+}
+
+/**
+ * 등록 검증 전에 증명을 본다(03-decisions 13-386 · 리뷰 R-320). 인증서가 있거나 다른 형식이면 증명문을 지운 `none` 응답으로 바꿔
+ * 라이브러리에 넘긴다 — `@simplewebauthn/server` 13.3.3 이 인증서의 폐기 목록 주소로 요청하지 않게(GHSA-2g3p-m8c9-hhwh),
+ * 그리고 "none" 요청에도 증명을 돌려주는 인증기의 등록이 실패하지 않게. 해석할 수 없는 값만 등록 실패. 14 전환 뒤에도 둔다.
+ * 바꾼 본문은 before 훅의 `context` 반환으로 끝점에 전달된다(Better Auth 가 본문에 합친다).
+ */
+function attestationGuard(ctx: HookCtx): { context: { body: Record<string, unknown> } } | undefined {
+  const body = (ctx.body ?? {}) as Record<string, unknown>
+  const d = attestationDecision(body.response)
+  if (d.kind === 'reject') throw codeInvalid()
+  if (d.kind === 'keep') return undefined
+  return { context: { body: { ...body, response: d.response } } }
 }
 
 /** 기기 확인으로 세션이 생긴 뒤 — 비밀번호 로그인과 같은 뒤처리(막는 검사 · 이력 · 다른 세션 끝내기) */
