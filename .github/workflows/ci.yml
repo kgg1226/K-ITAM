@@ -131,6 +131,12 @@ jobs:
       # prisma generate 도 DATABASE_URL 을 읽는다 — .env 를 만든 뒤에 둔다
       - run: npx prisma generate
       - run: npx playwright install --with-deps chromium
+      # 화면 글꼴은 늦게 도착하면 그동안 시스템 글꼴로 그린다(font-display: swap). 그 사이에 폭을 재는 테스트가 가끔 실패하지 않게,
+      # 글꼴 목록(--font)의 다음 차례인 Pretendard 를 시스템에 설치해 앞뒤 폭을 같게 한다
+      - name: 화면 글꼴
+        run: |
+          mkdir -p ~/.fonts && cp node_modules/pretendard/dist/public/static/*.otf ~/.fonts/
+          fc-cache -f ~/.fonts && fc-match Pretendard | grep -q Pretendard
       - name: 빈 DB · 시드
         run: npx prisma migrate deploy && npm run db:seed
       - run: npm run build
