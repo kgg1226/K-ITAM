@@ -116,6 +116,7 @@ test('키보드만으로 장비를 넣고 옮기고 삭제한다 · 어두운 �
   const x0 = (await n.boundingBox())!.x
   await page.keyboard.press('ArrowRight')
   await expect.poll(async () => (await n.boundingBox())!.x - x0).toBe(16)
+  await expect(page.locator('.ndraw__bar .sr-only')).toHaveText('라우터 오른쪽으로 이동')
   await page.keyboard.press('Delete')
   await expect(nodes(page)).toHaveCount(0)
   await page.keyboard.press('Control+z')

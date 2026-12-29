@@ -70,6 +70,8 @@ export function NetworkDrawEditor({ view, locale, day }: { view: NetworkDrawDto;
   const dialog = useRef<HTMLDialogElement>(null)
   const [saved, setSaved] = useState(false)
   const [find, setFind] = useState('')
+  /** 화면 읽기 프로그램에 알리는 마지막 조작 */
+  const [said, setSaid] = useState('')
 
   const at = useMemo(() => new Map(doc.nodes.map((n) => [n.id, n])), [doc.nodes])
   const assetOf = useMemo(() => new Map(view.assets.map((a) => [a.id, a])), [view.assets])
@@ -123,6 +125,7 @@ export function NetworkDrawEditor({ view, locale, day }: { view: NetworkDrawDto;
       id: newId(), kind: item.kind, ...want, name: item.asset?.name ?? ko.drawKind[item.kind]!, sub: item.asset?.assetNo ?? '', assetId: item.asset?.id ?? null,
     }
     commit({ ...doc, nodes: [...doc.nodes, n] })
+    setSaid(ko.drawSaid(n.name, ko.drawAdded))
     setSel({ type: 'node', id: n.id })
   }
 
@@ -166,6 +169,7 @@ export function NetworkDrawEditor({ view, locale, day }: { view: NetworkDrawDto;
     if (same) { setSel({ type: 'link', id: same.id }); return }
     if (doc.links.length >= DRAW_LIMIT.links) return
     commit({ ...doc, links: [...doc.links, { id: newId(), from, to }] })
+    setSaid(linkLabel({ from, to }))
   }
 
   function down(e: PointerEvent<HTMLElement>, d: Drag) {
@@ -232,8 +236,18 @@ export function NetworkDrawEditor({ view, locale, day }: { view: NetworkDrawDto;
     if (g.moved) keep(g.before)
   }
 
+  /** 포인터를 놓치면(시스템 동작 · 전화 등) 끌기를 끝낸다 — up 이 먼저 끝냈으면 할 일이 없다 */
+  function lost() {
+    const g = drag.current
+    drag.current = null
+    if (!g) return
+    if (g.mode === 'link') setLine(null)
+    else if (g.moved) keep(g.before)
+  }
+
   function remove() {
     if (!sel) return
+    setSaid(ko.drawSaid(node?.name ?? zone?.name ?? (link ? linkLabel(link) : ''), ko.drawDelete))
     commit({
       nodes: sel.type === 'node' ? doc.nodes.filter((n) => n.id !== sel.id) : doc.nodes,
       zones: sel.type === 'zone' ? doc.zones.filter((z) => z.id !== sel.id) : doc.zones,
@@ -255,6 +269,7 @@ export function NetworkDrawEditor({ view, locale, day }: { view: NetworkDrawDto;
     if (!a || sel.type === 'link') return
     e.preventDefault()
     const by = (v: number, s: number) => Math.max(0, v + s * GRID * 2)
+    setSaid(ko.drawSaid(node?.name ?? zone?.name ?? '', ko.drawMoved[e.key]!))
     if (sel.type === 'node') commit({ ...doc, nodes: doc.nodes.map((n) => (n.id === sel.id ? { ...n, x: by(n.x, a[0]), y: by(n.y, a[1]) } : n)) })
     else {
       const z = doc.zones.find((v) => v.id === sel.id)!
@@ -349,6 +364,7 @@ export function NetworkDrawEditor({ view, locale, day }: { view: NetworkDrawDto;
               </>
             ) : <span className="ndraw__count tnum">{ko.drawCount(doc.nodes.length, doc.links.length, doc.zones.length)}</span>}
             <span className="ndraw__hint" role="status">{linking ? ko.drawLinkPick : ''}</span>
+            <span className="sr-only" role="status">{said}</span>
           </div>
 
           <div className="ndraw__canvas" role="group" aria-label={ko.drawCanvas}>
@@ -361,11 +377,11 @@ export function NetworkDrawEditor({ view, locale, day }: { view: NetworkDrawDto;
                   <button
                     type="button" className="ndraw__zonehead" onFocus={() => setSel({ type: 'zone', id: z.id })} onDoubleClick={editName}
                     onPointerDown={(e) => { const p = point(e); select({ type: 'zone', id: z.id }); down(e, { mode: 'zone', id: z.id, dx: p.x - z.x, dy: p.y - z.y, before: doc, inside: nodesInZone(doc, z).map((n) => n.id) }) }}
-                    onPointerMove={move} onPointerUp={up}
+                    onPointerMove={move} onPointerUp={up} onLostPointerCapture={lost}
                   >
                     {z.name || ko.drawZone}
                   </button>
-                  <span className="ndraw__grip" title={ko.drawResize} onPointerDown={(e) => { select({ type: 'zone', id: z.id }); down(e, { mode: 'size', id: z.id, before: doc }) }} onPointerMove={move} onPointerUp={up} />
+                  <span className="ndraw__grip" title={ko.drawResize} onPointerDown={(e) => { select({ type: 'zone', id: z.id }); down(e, { mode: 'size', id: z.id, before: doc }) }} onPointerMove={move} onPointerUp={up} onLostPointerCapture={lost} />
                 </div>
               ))}
               <svg className="ndraw__lines">
@@ -392,7 +408,7 @@ export function NetworkDrawEditor({ view, locale, day }: { view: NetworkDrawDto;
                     key={n.id} type="button" className={cls('ndraw__node', sel?.id === n.id && 'is-on', linking === n.id && 'is-from', gone && 'is-gone')}
                     style={{ left: n.x, top: n.y, width: NODE_W, height: NODE_H }} aria-pressed={sel?.id === n.id}
                     onFocus={() => { if (!linking) setSel({ type: 'node', id: n.id }) }}
-                    onPointerDown={(e) => nodeDown(e, n)} onPointerMove={move} onPointerUp={up} onDoubleClick={editName}
+                    onPointerDown={(e) => nodeDown(e, n)} onPointerMove={move} onPointerUp={up} onLostPointerCapture={lost} onDoubleClick={editName}
                     onClick={() => { if (linking && linking !== n.id) toggleLink(linking, n.id) }}
                   >
                     <Icon kind={n.kind} />

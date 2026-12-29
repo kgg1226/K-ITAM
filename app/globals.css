@@ -4625,10 +4625,11 @@ a.people-fig__chip[aria-current] { border-color: var(--a700); color: var(--a700)
 .ndraw__side { border-right: 1px solid var(--bd); padding: 12px; overflow-y: auto; }
 .ndraw__side h2 { margin: 0 0 8px; font-size: 12px; font-weight: 600; color: var(--tx3); }
 .ndraw__side h2:not(:first-child) { margin-top: 20px; }
+/* 왼쪽 목록은 터치로 밀면 스크롤, 누르면 넣기다 — 끌어 놓기는 마우스 · 펜 */
 .ndraw__tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
 .ndraw__tool {
   display: grid; justify-items: center; gap: 4px; padding: 8px 0; font: inherit; font-size: 12px; white-space: nowrap; color: var(--tx); background: var(--bg);
-  border: 1px solid var(--bd); border-radius: 6px; cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none;
+  border: 1px solid var(--bd); border-radius: 6px; cursor: grab; touch-action: manipulation; -webkit-user-select: none; user-select: none;
 }
 .ndraw__tool:hover, .ndraw__asset:hover:not(:disabled) { background: var(--hover); border-color: var(--bd2); }
 .ndraw__tool--zone i { width: 26px; height: 20px; margin: 2px 0; background: var(--hover); border: 1px solid var(--bd2); border-radius: 4px; }
@@ -4638,7 +4639,7 @@ a.people-fig__chip[aria-current] { border-color: var(--a700); color: var(--a700)
 .ndraw__assets { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
 .ndraw__asset {
   display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 8px; font: inherit; text-align: left; color: var(--tx); background: var(--bg);
-  border: 1px solid var(--bd); border-radius: 6px; cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none;
+  border: 1px solid var(--bd); border-radius: 6px; cursor: grab; touch-action: manipulation; -webkit-user-select: none; user-select: none;
 }
 .ndraw__asset:disabled { cursor: default; background: var(--hover); }
 .ndraw__asset:disabled .ndraw__icon { stroke: var(--tx3); }
