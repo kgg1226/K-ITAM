@@ -10,9 +10,10 @@ import { canAutoCompleteCheck, canCheckTask, canSeePeriodicChecks } from '@/core
 import { Conflict, Invalid, NotFound } from '@/core/domain/errors'
 import { kstToday } from '@/core/domain/day'
 import {
-  CHECK_FEATURE, CHECK_TASKS, CHECK_VIA_TASK, itemsOutcome, checkCycleOf, checkTargetSince, checkMemoError, checkTarget, checkTargetAfterAbsent, isCheckDue, isStoredCheckTask, periodLabel, previousPeriod, currentPeriod,
+  CHECK_TASKS, CHECK_VIA_TASK, itemsOutcome, checkCycleOf, checkTargetSince, checkMemoError, checkTarget, checkTargetAfterAbsent, isCheckDue, isStoredCheckTask, periodLabel, previousPeriod, currentPeriod,
   type CheckCycle, type CheckItemResult, type CheckVia, type CheckResult, type CheckTask, type MediaReviewCycle, type StoredCheckTask,
 } from '@/core/domain/periodic-check'
+import { checkFeatureOf, readCheckCounts } from '@/core/domain/check-defs'
 import { common } from '@/core/locales/ko'
 import { prisma } from '@/core/infra/db'
 import { actorNameLabeler } from '@/core/app/account/names'
@@ -141,114 +142,8 @@ async function doneOf(tasks: readonly CheckTask[], today: string, media: MediaRe
   return out
 }
 
-/** 저장된 건수(json)를 그 업무의 모양으로 — 모양이 아니면 null(그리지 않는다) */
-function countsOf(task: CheckTask, v: unknown): CheckCounts[CountedCheck] | null {
-  if (typeof v !== 'object' || v === null) return null
-  const o = v as Record<string, unknown>
-  const n = (k: string) => (typeof o[k] === 'number' ? o[k] : null)
-  if (task === 'ACCOUNT_REVIEW') {
-    const [accounts, adminOnly, needsCheck] = [n('accounts'), n('adminOnly'), n('needsCheck')]
-    return accounts === null || adminOnly === null || needsCheck === null ? null : { accounts, adminOnly, needsCheck }
-  }
-  if (task === 'TRAINING_REVIEW') {
-    const [completed, missing] = [n('completed'), n('missing')]
-    return completed === null || missing === null ? null : { completed, missing }
-  }
-  if (task === 'SOFTWARE_REVIEW') {
-    const [software, noReview, conditional, apps, undecided] = [n('software'), n('noReview'), n('conditional'), n('apps'), n('undecided')]
-    if (software === null || noReview === null || conditional === null) return null
-    // 원장에 없는 앱(03-flows 47) — 기능이 켜졌던 해만 남는다. 둘 다 있을 때만 싣는다
-    return { software, noReview, conditional, ...(apps !== null && undecided !== null ? { apps, undecided } : {}) }
-  }
-  if (task === 'KEY_ROLE_REVIEW') {
-    const [people, roles] = [n('people'), n('roles')]
-    return people === null || roles === null ? null : { people, roles }
-  }
-  if (task === 'DR_TEST') {
-    const [core, none, untested, stale, over] = [n('core'), n('none'), n('untested'), n('stale'), n('over')]
-    return core === null || none === null || untested === null || stale === null || over === null ? null : { core, none, untested, stale, over }
-  }
-  if (task === 'PUBLIC_SERVER_REVIEW') {
-    const [servers, wide] = [n('servers'), n('wide')]
-    return servers === null || wide === null ? null : { servers, wide }
-  }
-  if (task === 'INSTALL_LOCATION_REVIEW') {
-    const unassigned = n('unassigned')
-    if (unassigned === null || !Array.isArray(o.locations)) return null
-    const locations = (o.locations as unknown[]).flatMap((x) => {
-      if (typeof x !== 'object' || x === null) return []
-      const r = x as Record<string, unknown>
-      if (typeof r.name !== 'string' || typeof r.count !== 'number') return []
-      return [{ name: r.name, count: r.count, protectedZone: typeof r.protectedZone === 'boolean' ? r.protectedZone : null }]
-    })
-    return { locations, unassigned }
-  }
-  if (task === 'WIRELESS_REVIEW') {
-    const v = [n('aps'), n('weak'), n('workAps'), n('workWeak'), n('guestAps'), n('guestWeak')]
-    if (v.some((x) => x === null)) return null
-    const [aps, weak, workAps, workWeak, guestAps, guestWeak] = v as number[]
-    return { aps: aps!, weak: weak!, workAps: workAps!, workWeak: workWeak!, guestAps: guestAps!, guestWeak: guestWeak! }
-  }
-  if (task === 'INTERNET_CONTROL_REVIEW') {
-    const [people, devices, noDevice] = [n('people'), n('devices'), n('noDevice')]
-    return people === null || devices === null || noDevice === null ? null : { people, devices, noDevice }
-  }
-  if (task === 'VENDOR_SECURITY_REVIEW') {
-    const v = [n('contracts'), n('onetime'), n('included'), n('general'), n('notNeeded'), n('none'), n('unrecorded'), n('stale')]
-    if (v.some((x) => x === null)) return null
-    const [contracts, onetime, included, general, notNeeded, none, unrecorded, stale] = v as number[]
-    return { contracts: contracts!, onetime: onetime!, included: included!, general: general!, notNeeded: notNeeded!, none: none!, unrecorded: unrecorded!, stale: stale! }
-  }
-  if (task === 'VIOLATION_REVIEW') {
-    const by = typeof o.violations === 'object' && o.violations !== null ? o.violations as Record<string, unknown> : null
-    if (!by) return null
-    const violations = {} as CheckCounts['VIOLATION_REVIEW']['violations']
-    for (const k of ['ENDPOINT', 'CARRY_OVERDUE', 'LOAN_OVERDUE', 'PLEDGE_TRAINING'] as const) {
-      const c = by[k] as Record<string, unknown> | undefined
-      if (!c || typeof c.detected !== 'number' || typeof c.acted !== 'number') return null
-      violations[k] = { detected: c.detected, acted: c.acted }
-    }
-    return { violations }
-  }
-  if (task === 'INCIDENT_DRILL_REVIEW') {
-    const [drills, judged, minutes] = [n('drills'), n('judged'), n('minutes')]
-    if (drills === null || judged === null || minutes === null || !Array.isArray(o.rows)) return null
-    const kinds = ['LOSS', 'MALWARE', 'LEAK', 'CARRY', 'OTHER'] as const
-    const rows: CheckCounts['INCIDENT_DRILL_REVIEW']['rows'] = []
-    const num = (v: unknown) => (typeof v === 'number' ? v : null)
-    for (const r of o.rows as unknown[]) {
-      const x = (typeof r === 'object' && r !== null ? r : {}) as Record<string, unknown>
-      const kind = kinds.find((k) => k === x.kind)
-      if (!kind || typeof x.reportedAt !== 'string') return null
-      rows.push({
-        kind, reportedAt: x.reportedAt, judgedAt: typeof x.judgedAt === 'string' ? x.judgedAt : null,
-        checksDone: num(x.checksDone), checksTotal: num(x.checksTotal),
-      })
-    }
-    return { drills, judged, minutes, rows }
-  }
-  if (task === 'SITE_WORK_REVIEW') {
-    const works = n('works'); const vendor = n('vendor')
-    const by = typeof o.byKind === 'object' && o.byKind !== null ? o.byKind as Record<string, unknown> : null
-    if (works === null || vendor === null || !by) return null
-    const kinds = ['INSPECT', 'PART', 'CONFIG', 'INSTALL', 'OTHER'] as const
-    const byKind = {} as CheckCounts['SITE_WORK_REVIEW']['byKind']
-    for (const k of kinds) {
-      const c = by[k] as Record<string, unknown> | undefined
-      if (!c || typeof c.count !== 'number' || typeof c.vendor !== 'number') return null
-      byKind[k] = { count: c.count, vendor: c.vendor }
-    }
-    return { works, vendor, byKind }
-  }
-  if (task === 'WORKPLACE_REVIEW') {
-    const v = [n('devices'), n('pcs'), n('printers'), n('others')]
-    if (v.some((x) => x === null)) return null
-    const [devices, pcs, printers, others] = v as number[]
-    // 미수집 · 미준수는 PC 관리 프로그램 연동이 없던 때 null 로 남는다
-    return { devices: devices!, pcs: pcs!, printers: printers!, others: others!, uncollected: n('uncollected'), noncompliant: n('noncompliant') }
-  }
-  return null
-}
+/** 저장된 건수(json)를 그 업무의 모양으로 — 형식은 업무 정의의 `counts`(`core/domain/check-defs.ts`), 모양이 아니면 null(그리지 않는다) */
+const countsOf = (task: CheckTask, v: unknown): CheckCounts[CountedCheck] | null => readCheckCounts(task, v)
 
 /** 대상 자산 줄을 채우는 업무(`ITEMIZED_CHECKS`)의 지금 대상 — 대상 없음으로 숨긴 업무는 읽지 않는다 */
 async function itemsOfTasks(tasks: readonly CheckTask[], none: ReadonlySet<string>, today: string): Promise<Map<CheckTask, CheckItem[]>> {
@@ -340,7 +235,7 @@ export async function listPeriodicChecks(ctx: Ctx, now: Date = new Date()): Prom
   const name = await actorNameLabeler([...done.values()].flat().map((d) => d.by))
   const osRows = await osUpdatesOf(tasks, today, done)
   // 기능을 다시 켠 업무는 꺼져 있던 동안 끝난 기간을 묻지 않는다(03-flows 37 "켜기")
-  const since = await featureOnSince([...new Set(tasks.flatMap((t) => CHECK_FEATURE[t] ?? []))])
+  const since = await featureOnSince([...new Set(tasks.flatMap((t) => checkFeatureOf(t) ?? []))])
   // 대상이 없는 업무는 줄을 그리지 않는다(13-326 ①) — 기한 지남이어도 같다. 판정은 그 업무를 가진 모듈이(`checkTargets`)
   const none = await checksWithoutTarget(tasks)
   // 대상이 이번 기간 안에 생겼으면 다음 기간부터(13-346 ③) — 매일 작업이 남긴 "마지막으로 없다고 본 시각"
@@ -375,7 +270,7 @@ export async function listPeriodicChecks(ctx: Ctx, now: Date = new Date()): Prom
       return []
     }
     const mine = done.get(task) ?? []
-    const f = CHECK_FEATURE[task]
+    const f = checkFeatureOf(task)
     const periods = new Set(mine.map((d) => d.period))
     const sinceOn = checkTargetSince(cycle, today, periods, f ? since.get(f) ?? null : null)
     if (!sinceOn) return []
@@ -473,7 +368,7 @@ export async function createPeriodicCheck(
       const done = await tx.periodicCheck.findMany({
         where: { task, period: { in: periodsToRead(cycle, today) } }, select: { period: true },
       })
-      const f = CHECK_FEATURE[task]
+      const f = checkFeatureOf(task)
       const since = f ? (await featureOnSince([f])).get(f) ?? null : null
       const periods = new Set(done.map((d) => d.period))
       const sinceOn = checkTargetSince(cycle, today, periods, since)

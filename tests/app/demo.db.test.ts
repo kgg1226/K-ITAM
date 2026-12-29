@@ -3,6 +3,7 @@
 // **값은 모두 가짜다** — 시연 계정의 이메일 · 비밀번호를 코드 · 테스트에 적지 않는다(R-51 완료 조건).
 import { execFileSync } from 'node:child_process'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { PASSWORD_MIN_DEFAULT } from '@/core/domain/access/password'
 import { prisma } from '@/core/infra/db'
 import { hashPassword, verifyPassword } from '@/lib/password'
 import { Prisma } from '@prisma/client'
@@ -151,6 +152,42 @@ describe('⑤ 시드를 두 번 돌려도 시연 계정은 하나 — 비밀번�
     expect(r.code).toBe(0)
     expect(r.out).toContain('시연 계정 단계를 건너뜁니다')
   })
+})
+
+// 검증 환경은 배포마다 시드를 돌린다 — 예전에 정한 짧은 값이 이미 만든 계정의 배포까지 막지 않는지 본다(07-pitfalls 49)
+describe('기본 계정 비밀번호 값(SEED_ADMIN_PASSWORD) — 계정을 새로 만들 때만 검사한다', () => {
+  const BASE_EMAIL = `${tag}-base@example.com`
+  const TOO_SHORT = 'x'.repeat(PASSWORD_MIN_DEFAULT - 1)
+  const seedBase = (password?: string) => runSeed({ SEED_ADMIN_EMAIL: BASE_EMAIL, ...(password === undefined ? {} : { SEED_ADMIN_PASSWORD: password }) })
+  const base = () => prisma.user.findUnique({ where: { email: BASE_EMAIL }, include: { accounts: { select: { password: true } } } })
+
+  it('계정이 없고 값도 없으면 만들지 않고 멈춘다', async () => {
+    const r = seedBase('')
+    expect(r.code).not.toBe(0)
+    expect(r.out).toContain('SEED_ADMIN_PASSWORD 가 없습니다')
+    expect(await base()).toBeNull()
+  })
+
+  it('계정이 없고 값이 최소 길이보다 짧으면 만들지 않고 멈춘다 — 값은 출력하지 않는다', async () => {
+    const r = seedBase(TOO_SHORT)
+    expect(r.code).not.toBe(0)
+    expect(r.out).toContain(`${PASSWORD_MIN_DEFAULT}자보다 짧습니다`)
+    expect(r.out).not.toContain(TOO_SHORT)
+    expect(await base()).toBeNull()
+  })
+
+  it('계정이 이미 있으면 값이 짧거나 없어도 시드는 성공하고 계정 · 비밀번호는 그대로다', async () => {
+    expect(seedBase().code).toBe(0)
+    const before = await base()
+    expect(before).toMatchObject({ role: 'SUPERADMIN', mustChangePassword: true })
+    expect(before!.accounts).toHaveLength(1)
+    for (const password of [TOO_SHORT, '']) {
+      const r = seedBase(password)
+      expect(r.code).toBe(0)
+      expect(r.out).toContain('기본 계정이 이미 있습니다')
+    }
+    expect(await base()).toEqual(before)
+  }, 30_000) // 시드를 세 번 돌린다
 })
 
 describe('로그인 길이 — 12자 미만은 막고, 시연 모드의 시연 계정 하나만 건너뛴다', () => {

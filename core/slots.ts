@@ -13,10 +13,19 @@ import { SEARCH_LIMIT, normalizeSearch } from '@/core/domain/search'
 import { errFields, log } from '@/core/infra/log'
 import { Invalid } from '@/core/domain/errors'
 import { isFeatureOn, type FeatureId } from '@/core/domain/features'
-import { CHECK_FEATURE, CHECK_TASKS } from '@/core/domain/periodic-check'
+import { CHECK_TASKS, type CheckTask } from '@/core/domain/periodic-check'
+import {
+  checkDefOf, checkFeatureOf, type CheckCounts, type CheckSlot, type CountedCheck, type DoneCheck, type ItemizedCheck, type NotedCheck,
+  type PeopleCheck, type TargetedCheck,
+} from '@/core/domain/check-defs'
 import type { TodayItem, TodayZone } from '@/core/domain/today'
 import type { IntegrationStatus } from '@/core/domain/integration'
 import { cloudText, endpointText, releaseText, settingsText } from '@/core/locales/ko'
+
+/** 업무 정의(`core/domain/check-defs.ts`)에서 그 갈래를 쓰는 업무 — 순서는 `CHECK_TASKS` 순 */
+const tasksWithSlot = <T extends CheckTask>(slot: CheckSlot) => CHECK_TASKS.filter((t): t is T => checkDefOf(t).slots.includes(slot))
+
+export type { CheckCounts, CountedCheck, DoneCheck, ItemizedCheck, NotedCheck, PeopleCheck, TargetedCheck }
 
 export type NavItem = {
   label: string
@@ -166,9 +175,8 @@ export type Slot = {
   checkPeople?: Partial<Record<PeopleCheck, () => Promise<CheckPeopleLoader>>>
 }
 
-/** 상태 뒤에 건수를 붙이는 정기 점검 업무 — **core 가 정한 이름만**(13-290 ④). 늘릴 때 여기 · 04-architecture · locales `checks.notes` 에 먼저 적는다 */
-export const NOTED_CHECKS = ['LOG_REVIEW', 'SOFTWARE_REVIEW'] as const
-export type NotedCheck = (typeof NOTED_CHECKS)[number]
+/** 상태 뒤에 건수를 붙이는 정기 점검 업무 — **core 가 정한 이름만**(13-290 ④). 늘릴 때 업무 정의의 `slots` · 04-architecture · locales `checks.notes` 에 먼저 적는다 */
+export const NOTED_CHECKS: readonly NotedCheck[] = tasksWithSlot<NotedCheck>('notes')
 /** 업무마다 붙이는 건수의 모양 */
 export type CheckNotes = {
   /** 로그 점검 — 자동 수집에서 처음 보인 지 30일 넘은 원장에 없는 이메일 수(13-290 ④) */
@@ -179,16 +187,14 @@ export type CheckNotes = {
 /** 보일 것이 없으면 null. 모듈 안 기능(`slot.feature` 와 다를 때)이 꺼졌는지는 받은 `ctx.features` 로 모듈이 본다 */
 export type CheckNoteProbe = (ctx: Ctx) => Promise<CheckNotes[NotedCheck] | null>
 
-/** 대상이 없으면 줄을 숨기는 정기 점검 업무 — **core 가 정한 이름만**(13-326 ①). 늘릴 때 여기 · 04-architecture · locales `checks.noTarget` 에 먼저 적는다 */
-export const TARGETED_CHECKS = ['REMOVABLE_MEDIA_REVIEW', 'KEY_ROLE_REVIEW', 'DR_TEST', 'PUBLIC_SERVER_REVIEW', 'SECURITY_SYSTEM_REVIEW', 'INSTALL_LOCATION_REVIEW', 'PROTECTIVE_EQUIPMENT_REVIEW', 'WIRELESS_REVIEW', 'INTERNET_CONTROL_REVIEW', 'VENDOR_SECURITY_REVIEW', 'SITE_WORK_REVIEW'] as const
-export type TargetedCheck = (typeof TARGETED_CHECKS)[number]
+/** 대상이 없으면 줄을 숨기는 정기 점검 업무 — **core 가 정한 이름만**(13-326 ①). 늘릴 때 업무 정의의 `target` · 04-architecture · locales `checks.noTarget` 에 먼저 적는다 */
+export const TARGETED_CHECKS: readonly TargetedCheck[] = CHECK_TASKS.filter((t): t is TargetedCheck => checkDefOf(t).target)
 
 /** 대상이 있는가 — 있고 없음만 돌려준다(건수 · 이름은 싣지 않는다) */
 export type CheckTargetProbe = () => Promise<boolean>
 
 /** 완료 창에 대상 자산 줄을 미리 채우고 자산마다의 결과를 남기는 정기 점검 업무(04-architecture `checkItems`, 13-314 · 리뷰 R-266) */
-export const ITEMIZED_CHECKS = ['SECURITY_SYSTEM_REVIEW', 'PROTECTIVE_EQUIPMENT_REVIEW', 'INTERNET_CONTROL_REVIEW'] as const
-export type ItemizedCheck = (typeof ITEMIZED_CHECKS)[number]
+export const ITEMIZED_CHECKS: readonly ItemizedCheck[] = tasksWithSlot<ItemizedCheck>('items')
 
 /**
  * 대상 자산 한 줄 — 자산번호 · 이름은 그 시점 값. `kind` · `kindTitle` 은 완료 창 종류 칸과 그 title(보호설비 점검의 종류 · 인터넷 접속 통제 확인의 대상 이유, 13-317 · 13-322).
@@ -203,71 +209,24 @@ export type CheckItem = { assetId: string; assetNo: string; name: string; kind?:
  */
 export type CheckItemLoader = (tx: Prisma.TransactionClient, today: string) => Promise<CheckItem[]>
 
-/** 완료 창에 사람 줄을 펼치는 정기 점검 업무(04-architecture `checkPeople`, 13-358) — **core 가 정한 이름만**. 늘릴 때 여기와 04-architecture 에 먼저 적는다 */
-export const PEOPLE_CHECKS = ['INTERNET_CONTROL_REVIEW'] as const
-export type PeopleCheck = (typeof PEOPLE_CHECKS)[number]
+/** 완료 창에 사람 줄을 펼치는 정기 점검 업무(04-architecture `checkPeople`, 13-358) — **core 가 정한 이름만**. 늘릴 때 업무 정의의 `slots` 와 04-architecture 에 먼저 적는다 */
+export const PEOPLE_CHECKS: readonly PeopleCheck[] = tasksWithSlot<PeopleCheck>('people')
 /** 펼침 목록 한 줄 — 이름 · 조직은 그 시점 값, `reason` 은 대상 이유 글(회색 태그). 조직 순 → 이름 순으로 돌려준다 */
 export type CheckPerson = { personId: string; name: string; org: string | null; reason: string }
 /** 사람 줄 읽기 — **받은 `tx` 로만 읽는다**. 권한 판정은 정기 점검이 먼저 한다(최고 관리자) */
 export type CheckPeopleLoader = (tx: Prisma.TransactionClient) => Promise<CheckPerson[]>
 
-/** 완료 기록과 같은 트랜잭션에서 모듈이 잇는 일이 있는 업무(04-architecture `checkDone`) — **core 가 정한 이름만**. 늘릴 때 여기와 04-architecture 에 먼저 적는다 */
-export const DONE_CHECKS = ['PROTECTIVE_EQUIPMENT_REVIEW'] as const
-export type DoneCheck = (typeof DONE_CHECKS)[number]
+/** 완료 기록과 같은 트랜잭션에서 모듈이 잇는 일이 있는 업무(04-architecture `checkDone`) — **core 가 정한 이름만**. 늘릴 때 업무 정의의 `slots` 와 04-architecture 에 먼저 적는다 */
+export const DONE_CHECKS: readonly DoneCheck[] = tasksWithSlot<DoneCheck>('done')
 
 /** 완료 뒤 잇는 일 — **받은 `tx` 로만 쓴다**(`tests/arch/hooks.test.ts`). `items` 는 저장한 대상 자산 줄, `day` 는 완료일(한국 날짜). 던지면 완료 기록도 되돌아간다 */
 export type CheckDoneHook = (tx: Prisma.TransactionClient, items: readonly CheckItem[], day: string) => Promise<void>
 
-/** 완료 때 건수를 남기는 정기 점검 업무 — **core 가 정한 이름만**(13-259 "이 줄만"). 늘릴 때 여기와 04-architecture 에 먼저 적는다 */
-export const COUNTED_CHECKS = ['ACCOUNT_REVIEW', 'TRAINING_REVIEW', 'SOFTWARE_REVIEW', 'KEY_ROLE_REVIEW', 'DR_TEST', 'PUBLIC_SERVER_REVIEW', 'INSTALL_LOCATION_REVIEW', 'WIRELESS_REVIEW', 'WORKPLACE_REVIEW', 'INTERNET_CONTROL_REVIEW', 'VENDOR_SECURITY_REVIEW', 'SITE_WORK_REVIEW', 'VIOLATION_REVIEW', 'INCIDENT_DRILL_REVIEW'] as const
-export type CountedCheck = (typeof COUNTED_CHECKS)[number]
-
-/** 업무마다 남기는 건수의 모양(02-data-model `periodic_check.counts`) */
-export type CheckCounts = {
-  ACCOUNT_REVIEW: { accounts: number; adminOnly: number; needsCheck: number }
-  /** 교육 이수 확인(13-284 · 리뷰 R-238) — 그 시점 재직자의 올해 이수 · 미이수 수 */
-  TRAINING_REVIEW: { completed: number; missing: number }
-  /** 도입 소프트웨어 재검토(13-285 · 리뷰 R-239) — 그 시점 소프트웨어 수 · 검토 기록 없음 · 가장 늦은 결론이 조건부 */
-  /** `apps` · `undecided` 는 원장에 없는 앱(03-flows 47) — 기능이 켜졌을 때만 남긴다 */
-  SOFTWARE_REVIEW: { software: number; noReview: number; conditional: number; apps?: number; undecided?: number }
-  /** 주요 직무자 재검토(13-301 · 리뷰 R-255) — 그 시점 주요 직무자(1등급 직무의 재직 · 휴직자) 수 · 1등급 직무 수 */
-  KEY_ROLE_REVIEW: { people: number; roles: number }
-  /** 재해 복구 테스트(13-302 · 리뷰 R-256) — 그 시점 핵심 자산 수 · 복구 계획 없음 · 테스트 기록 없음 · 테스트 1년 지남 · 최근 테스트가 목표 밖 */
-  DR_TEST: { core: number; none: number; untested: number; stale: number; over: number }
-  /** 공개 서버 점검(13-319 · 리뷰 R-271) — 그 시점 외부 공개 자산 수 · 관리/DB 포트가 모든 주소에 열린 수 */
-  PUBLIC_SERVER_REVIEW: { servers: number; wide: number }
-  /** 설치 위치 현행화(13-316 · 리뷰 R-268) — 그 시점 위치별 대수(이름 순, 폐기 제외) · 위치 미지정 수. 완료 창 표도 같은 값을 미리 그린다 */
-  INSTALL_LOCATION_REVIEW: { locations: { name: string; protectedZone: boolean | null; count: number }[]; unassigned: number }
-  /** 비인가 무선 점검(13-320 · 리뷰 R-272) — 그 시점 무선 AP(폐기 제외) · 약한 설정 수와 용도 업무 · 외부인별 수. 완료 창 표도 같은 값을 미리 그린다 */
-  WIRELESS_REVIEW: { aps: number; weak: number; workAps: number; workWeak: number; guestAps: number; guestWeak: number }
-  /** 업무환경 보안 점검(13-321 · 리뷰 R-273) — 그 시점 공용 기기(폐기 제외) 대수와 공용 PC 의 보안 상태. PC 관리 프로그램 연동이 없으면 뒤 둘은 null */
-  WORKPLACE_REVIEW: { devices: number; pcs: number; printers: number; others: number; uncollected: number | null; noncompliant: number | null }
-  /** 인터넷 접속 통제 확인(13-322 · 리뷰 R-274) — 그 시점 대상자 수 · 대상 단말(PC) 수 · 배정된 PC 가 없는 대상자 수. 완료 창 자동 입력 줄도 같은 값을 미리 그린다 */
-  INTERNET_CONTROL_REVIEW: { people: number; devices: number; noDevice: number }
-  /**
-   * 외부자 보안 이행 점검(13-323 · 리뷰 R-275) — 그 시점 유효 계약 수 · 일회 구매 수(제외) · 보안 조항 결과별 유효 계약 수 · 확인 1년 지남 수.
-   * 완료 창 표도 같은 값을 미리 그린다
-   */
-  VENDOR_SECURITY_REVIEW: { contracts: number; onetime: number; included: number; general: number; notNeeded: number; none: number; unrecorded: number; stale: number }
-  /**
-   * 보호구역 작업 기록 검토(13-324 · 리뷰 R-276) — 그 분기(작업일 기준)의 작업 기록 수 · 외부 업체 수 · 작업 종류마다의 수. 완료 창 표도 줄의 기간으로
-   * 같은 값을 미리 그린다
-   */
-  SITE_WORK_REVIEW: { works: number; vendor: number; byKind: Record<'INSPECT' | 'PART' | 'CONFIG' | 'INSTALL' | 'OTHER', { count: number; vendor: number }> }
-  /**
-   * 보안 위반 조치 검토(13-325 ② · 리뷰 R-277) — 그 반기에 탐지되어 조치 필요 기준 일수를 채운 위반의 종류마다 탐지 · 조치 수. 완료 창 표도 줄의 기간으로
-   * 같은 값을 미리 그린다
-   */
-  VIOLATION_REVIEW: { violations: Record<'ENDPOINT' | 'CARRY_OVERDUE' | 'LOAN_OVERDUE' | 'PLEDGE_TRAINING', { detected: number; acted: number }> }
-  /**
-   * 사고 대응 모의훈련(13-343 ④ · 리뷰 R-289) — 그 해(한국 날짜) 신고된 훈련 수 · 판정한 수 · 판정한 훈련의 걸린 시간 합(분)과 줄마다의 값(신고 순).
-   * 시각은 ISO 문자열, 판정 전이면 판정 칸 · 확인 항목은 null. 완료 창 표도 줄의 해로 같은 값을 미리 그린다
-   */
-  INCIDENT_DRILL_REVIEW: {
-    drills: number; judged: number; minutes: number
-    rows: { kind: 'LOSS' | 'MALWARE' | 'LEAK' | 'CARRY' | 'OTHER'; reportedAt: string; judgedAt: string | null; checksDone: number | null; checksTotal: number | null }[]
-  }
-}
+/**
+ * 완료 때 건수를 남기는 정기 점검 업무 — **core 가 정한 이름만**(13-259 "이 줄만"). 늘릴 때 업무 정의의 `counts` 와 04-architecture 에 먼저 적는다.
+ * 남기는 건수의 모양(02-data-model `periodic_check.counts`)은 업무 정의의 `counts` 에서 이끌어 낸 `CheckCounts` 다
+ */
+export const COUNTED_CHECKS: readonly CountedCheck[] = CHECK_TASKS.filter((t): t is CountedCheck => checkDefOf(t).counts !== undefined)
 
 /** 건수 세기 — **받은 `tx` 로만 읽는다**(`tests/arch/hooks.test.ts`). 권한 판정은 정기 점검이 먼저 한다(최고 관리자) */
 export type CheckCounter = (tx: Prisma.TransactionClient, period: string) => Promise<CheckCounts[CountedCheck]>
@@ -1199,7 +1158,7 @@ export function featureFootprint(id: FeatureId): FeatureFootprint {
   return {
     menus: navs.filter((n) => !n.group).length,
     tabs: navs.filter((n) => n.group).length,
-    checks: CHECK_TASKS.filter((t) => CHECK_FEATURE[t] === id).length,
+    checks: CHECK_TASKS.filter((t) => checkFeatureOf(t) === id).length,
     assetParts: panels.filter((p) => p.place === 'asset.detail').length + slots.filter((s) => s.assetDays && s.feature === id).length,
     cards: panels.filter((p) => p.place.startsWith('dashboard.')).length + slots.flatMap((s) => stamped(s, s.today)).filter((t) => t.feature === id).length,
   }

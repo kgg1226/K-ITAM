@@ -1,7 +1,8 @@
 import { MAX_LEVEL, type Area, type Ctx, type Level } from './ctx'
 import type { NotifyKind } from '../notify/kinds'
 import type { FieldSpec } from './visibility'
-import { CHECK_FEATURE, CHECK_TASKS, CHECK_VIA_TASK, type CheckTask, type CheckVia } from '../periodic-check'
+import { CHECK_TASKS, CHECK_VIA_TASK, type CheckTask, type CheckVia } from '../periodic-check'
+import { checkDefOf, checkFeatureOf, type CheckRole } from '../check-defs'
 import { isFeatureOn } from '../features'
 
 // 권한 기준은 docs/design/07-permissions.md 의 "권한 항목과 단계" · "동작이 어느 항목을 따르나" 표다.
@@ -215,23 +216,27 @@ export const canReadAccessNotice = (ctx: Ctx) => isSuperadmin(ctx) || canSeeLogi
 // ── 정기 점검(03-flows 26 "누가", 03-decisions 13-249 ⑦) ──
 
 /**
- * 정기 점검 줄 하나를 보고 기록할 수 있는가 — 조회와 저장이 같은 판정이다. 로그 점검은 로그인 이력 조회, 월간 내보내기 확인은
- * `export` 조회, 교육 이수 확인은 `directory` 수정, 도입 소프트웨어 재검토는 `software` 수정, 나머지는 최고 관리자.
+ * 정기 점검 줄 하나를 보고 기록할 수 있는가 — 조회와 저장이 같은 판정이다. 누가 기록하는지는 업무 정의의 `role`(`core/domain/check-defs.ts`):
+ * 로그 점검은 로그인 이력 조회, 월간 내보내기 확인은 `export` 조회, 교육 이수 확인은 `directory` 수정, 도입 소프트웨어 재검토는 `software` 수정, 나머지는 최고 관리자.
  */
 export const canCheckTask = (ctx: Ctx, task: CheckTask) => checkFeatureOn(ctx, task) && canCheckTaskRole(ctx, task)
 
 /** 그 업무가 속한 기능이 켜져 있는가(03-flows 37 — 꺼진 기능의 점검 줄은 숨는다) */
 const checkFeatureOn = (ctx: Ctx, task: CheckTask) => {
-  const f = CHECK_FEATURE[task]
+  const f = checkFeatureOf(task)
   return !f || isFeatureOn(ctx.features, f)
 }
 
-const canCheckTaskRole = (ctx: Ctx, task: CheckTask) =>
-  task === 'LOG_REVIEW' ? canSeeLoginLog(ctx) : task === 'MONTHLY_EXPORT' ? canReadExports(ctx)
-    // 교육 이수 확인(13-284 · 리뷰 R-238) — 이수 명단을 가져오는 사람(`directory` 수정)이 완료한다(03-flows 34)
-    : task === 'TRAINING_REVIEW' ? canManageDirectory(ctx)
-    // 도입 소프트웨어 재검토(13-285 · 리뷰 R-239) — 소프트웨어를 관리하는 사람(`software` 수정)이 완료한다(03-flows 35)
-    : task === 'SOFTWARE_REVIEW' ? canManageAccount(ctx) : isSuperadmin(ctx)
+/** 업무 정의의 `role` 마다의 판정 — 교육 이수 확인은 이수 명단을 가져오는 사람(03-flows 34), 도입 소프트웨어 재검토는 소프트웨어를 관리하는 사람(03-flows 35) */
+const CHECK_ROLE_CAN: Readonly<Record<CheckRole, (ctx: Ctx) => boolean>> = {
+  LOGIN_LOG: (ctx) => canSeeLoginLog(ctx),
+  EXPORTS: (ctx) => canReadExports(ctx),
+  DIRECTORY: (ctx) => canManageDirectory(ctx),
+  SOFTWARE: (ctx) => canManageAccount(ctx),
+  SUPERADMIN: (ctx) => isSuperadmin(ctx),
+}
+
+const canCheckTaskRole = (ctx: Ctx, task: CheckTask) => CHECK_ROLE_CAN[checkDefOf(task).role](ctx)
 
 /**
  * 자동 완료 기록을 남길 수 있는가(03-flows 26 "자동 완료", 13-385 ④). 회차 마감은 회차를 마감할 수 있는 사람(`asset` 수정)이면
