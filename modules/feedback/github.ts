@@ -21,7 +21,7 @@ async function getJson(path: string): Promise<unknown> {
     const res = await fetch(`${API}${path}`, {
       headers: {
         accept: 'application/vnd.github+json',
-        'x-github-api-version': '2022-11-28',
+        'x-github-api-version': '2026-03-10',
         // GitHub API 는 User-Agent 를 요구한다 — 회사 · 사람을 가리키지 않는 이름
         'user-agent': 'k-itam-feedback',
       },

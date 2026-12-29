@@ -162,6 +162,26 @@ describe('워크플로', () => {
     const bad = used.filter((u) => { const [f, n] = u.split(': '); return SECRETS_OK[n!] !== f })
     expect(bad, '비밀은 EC2 의 .env 에만 둔다(05-operations "환경과 비밀"). 배포는 OIDC 로 역할을 받는다').toEqual([])
   })
+
+  /**
+   * 같은 액션은 모든 워크플로에서 같은 주 판을 쓴다(R-335). 판 올림 PR 이 한 파일만 올리면 다른 파일에
+   * 지원이 끝난 판(예: Node 20 용 v4)이 남는다.
+   */
+  it('같은 액션의 주 판이 파일마다 같다', () => {
+    const seen = new Map<string, Set<string>>()
+    for (const f of files) {
+      const text = readFileSync(join(dir, f), 'utf8').split('\n').map((l) => l.replace(/(^|\s)#.*$/, '')).join('\n')
+      for (const m of text.matchAll(/\buses:\s*([\w.-]+\/[\w.-]+)@v?(\d+)/g)) {
+        const key = m[1]!
+        if (!seen.has(key)) seen.set(key, new Set())
+        seen.get(key)!.add(`${f}@v${m[2]}`)
+      }
+    }
+    expect(seen.size, '액션을 읽지 못했다').toBeGreaterThan(0)
+    const mixed = [...seen].filter(([, v]) => new Set([...v].map((x) => x.split('@')[1])).size > 1)
+      .map(([k, v]) => `${k}: ${[...v].sort().join(' · ')}`)
+    expect(mixed, '주 판이 다른 액션').toEqual([])
+  })
 })
 
 describe('운영 이미지', () => {
