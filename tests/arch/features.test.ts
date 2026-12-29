@@ -4,7 +4,8 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { slots } from '@/modules'
 import { adminSettingsTabs, allJobs, allNavs, featureFootprint, navItems, panelsOf, todayOf, settingsOf, tabsOf } from '@/core/slots'
-import { CHECK_FEATURE } from '@/core/domain/periodic-check'
+import { CHECK_TASKS } from '@/core/domain/periodic-check'
+import { checkFeatureOf } from '@/core/domain/check-defs'
 import { INSTANT_TARGET_FEATURE } from '@/modules/evidence/rules'
 import { canCheckTask } from '@/core/domain/auth/policy'
 import { asCtx } from '@/tests/ctx'
@@ -30,8 +31,8 @@ describe('등록의 기능 칸', () => {
   it('끌 수 있는 기능마다 등록된 줄이 하나 이상 있다 — 꺼도 아무것도 숨지 않는 기능을 두지 않는다', () => {
     const used = new Set([...allNavs(), ...allJobs()].map((x) => x.feature))
     for (const s of slots) used.add(s.feature)
-    // 정기 점검 줄도 등록된 줄이다(core/domain/periodic-check.ts `CHECK_FEATURE`) — 보안과 심사의 점검 줄만 가진 기능(리뷰 R-255)
-    for (const f of Object.values(CHECK_FEATURE)) used.add(f)
+    // 정기 점검 줄도 등록된 줄이다(core/domain/check-defs.ts 업무 정의의 `feature`) — 보안과 심사의 점검 줄만 가진 기능(리뷰 R-255)
+    for (const t of CHECK_TASKS) used.add(checkFeatureOf(t) ?? undefined)
     // 즉시 내보내기 대상 줄도 숨는 자리다(modules/evidence/rules.ts `INSTANT_TARGET_FEATURE`) — 내보내기 대상 하나만 가진 기능(리뷰 R-279)
     for (const f of Object.values(INSTANT_TARGET_FEATURE)) used.add(f)
     const empty = FEATURES.filter((f) => f.group !== 'BASIC' && !used.has(f.id)).map((f) => f.id)
@@ -108,7 +109,9 @@ describe('기능 탭 · 확인 창 숫자 · 점검 줄 (2차)', () => {
   })
 
   it('점검 줄의 기능은 모두 끌 수 있는 기능이고, 꺼지면 그 줄을 볼 수 없다', () => {
-    for (const [task, f] of Object.entries(CHECK_FEATURE)) {
+    for (const task of CHECK_TASKS) {
+      const f = checkFeatureOf(task)
+      if (!f) continue
       // 운영 묶음은 처음부터 켜져 있고, 보안과 심사 묶음(리뷰 R-255 부터)은 켜야 보인다
       expect(isFeatureId(f) && isToggleable(f as FeatureId)).toBe(true)
       expect(canCheckTask(withFeatures([...DEFAULT_ON, f as FeatureId]), task as never)).toBe(true)

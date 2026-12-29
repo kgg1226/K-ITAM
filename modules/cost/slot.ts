@@ -48,7 +48,7 @@ export const slot: Slot = {
   ],
   // 자산을 만든 같은 트랜잭션에서 등록 칸의 취득일을 개별 취득일로 쓴다(04-architecture `onCreate`, 03-decisions 13-198). service 를 정적으로 들이지 않는다
   onCreate: { asset: async () => (await import('./hooks')).onAssetCreate },
-  // 외부자 보안 이행 점검(03-flows 26 · 44, 13-323 · 리뷰 R-275) — 유효 계약의 보안 조항 결과별 수. 기능 `vendor-security`(CHECK_FEATURE)
+  // 외부자 보안 이행 점검(03-flows 26 · 44, 13-323 · 리뷰 R-275) — 유효 계약의 보안 조항 결과별 수. 기능 `vendor-security`(업무 정의 `feature`)
   checkCounts: {
     VENDOR_SECURITY_REVIEW: async () => (await import('./hooks')).vendorSecurityCounts,
   },

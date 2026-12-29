@@ -47,7 +47,7 @@ export const slot: Slot = {
     { label: '설치 위치', href: '/settings/locations', order: 92, icon: 'class', can: canReadClassification },
   ],
   // 정기 점검 "재해 복구 테스트" 완료 때 남길 건수 · 대상(04-architecture `checkCounts` · `checkTargets`, 03-flows 26 · 13-302 · 리뷰 R-256).
-  // 기능 `recovery-plan` 이 꺼지면 core 가 줄째 그리지 않는다(`CHECK_FEATURE`)
+  // 기능 `recovery-plan` 이 꺼지면 core 가 줄째 그리지 않는다(업무 정의 `feature`)
   // 공개 서버 점검(03-flows 26 · 42, 13-319 ④ · 리뷰 R-271)도 같다 — 판정은 core 의 창구(core/app/asset/public), 기능 `public-servers`
   checkCounts: {
     DR_TEST: async () => (await import('./hooks')).drTestCounts,

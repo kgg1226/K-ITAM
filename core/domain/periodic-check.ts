@@ -1,7 +1,7 @@
 // 정기 점검의 업무 · 주기 · 대상 기간 · 기한(03-flows 26, 03-decisions 13-249, 리뷰 R-188). 순수 함수만 둔다 — 외부 라이브러리 없음.
 // 날짜는 모두 한국 날짜 `YYYY-MM-DD` 문자열로 받는다(오늘은 부르는 쪽이 `kstToday()` 로 만든다).
 
-import type { FeatureId } from './features'
+import { CHECK_DEFS } from './check-defs'
 
 /** 업무 — 코드에 고정된 열(03-flows 26). `LOG_REVIEW` 는 `log_review`(03-flows 25), 나머지는 `periodic_check` 에 남는다 */
 export const CHECK_TASKS = [
@@ -30,44 +30,6 @@ export const isCheckVia = (v: unknown): v is CheckVia => typeof v === 'string' &
 /** 회차 마감이 자동 완료를 남기는가 — 대상 1대 이상 · 미확인 0대(13-385 ③ · ⑤). 대상 0대인 회차는 실사로 보지 않는다 */
 export const auditCompletesCheck = (targets: number, missing: number) => targets > 0 && missing === 0
 
-/**
- * 끌 수 있는 기능에 속한 업무(03-flows 37, 03-decisions 13-339 ③ · 13-341 ③ · 리뷰 R-287). 기능이 꺼지면 그 줄은 보이지 않는다.
- * 적지 않은 업무는 기본 묶음 — 늘 보인다. 보안과 심사 기능의 업무는 그 일감이 여기에 더한다
- */
-export const CHECK_FEATURE: Readonly<Partial<Record<CheckTask, FeatureId>>> = {
-  MONTHLY_EXPORT: 'monthly-export',
-  ASSET_AUDIT: 'inventory-audit',
-  NETWORK_MAP_REVIEW: 'network-map',
-  // 주요 직무자 재검토(13-301 · 리뷰 R-255) — 보안과 심사 묶음
-  KEY_ROLE_REVIEW: 'key-roles',
-  // 재해 복구 테스트(13-302 · 리뷰 R-256) — 보안과 심사 묶음
-  DR_TEST: 'recovery-plan',
-  // 공개 서버 점검(13-319 · 리뷰 R-271) — 보안과 심사 묶음
-  PUBLIC_SERVER_REVIEW: 'public-servers',
-  // 보안시스템 정책 검토(13-314 · 리뷰 R-266) — 보안과 심사 묶음
-  SECURITY_SYSTEM_REVIEW: 'security-systems',
-  // 설치 위치 현행화(13-316 · 리뷰 R-268) — 보안과 심사 묶음. 위치 목록은 기본 기능
-  INSTALL_LOCATION_REVIEW: 'location-review',
-  // 보호설비 점검(13-317 · 리뷰 R-269) — 보안과 심사 묶음. 기본 속성 템플릿 "보호설비" 는 늘 있다
-  PROTECTIVE_EQUIPMENT_REVIEW: 'protective-equipment',
-  // 직무 분리 보완 검토(13-318 · 리뷰 R-270) — 보안과 심사 묶음
-  SEGREGATION_REVIEW: 'segregation-review',
-  // 비인가 무선 점검(13-320 · 리뷰 R-272) — 보안과 심사 묶음. 기본 속성 템플릿 "무선 AP" 는 늘 있다
-  WIRELESS_REVIEW: 'wireless-check',
-  // 업무환경 보안 점검(13-321 · 리뷰 R-273) — 보안과 심사 묶음. 공용 배정 · 목록 · 비용은 기능과 관계없이 늘 있다
-  WORKPLACE_REVIEW: 'workplace-check',
-  // 인터넷 접속 통제 확인(13-322 · 리뷰 R-274) — 보안과 심사 묶음. 대상 기준이 모두 꺼지면 대상 없음
-  INTERNET_CONTROL_REVIEW: 'internet-control',
-  // 외부자 보안 이행 점검(13-323 · 리뷰 R-275) — 보안과 심사 묶음. 유효 계약이 없으면 대상 없음
-  VENDOR_SECURITY_REVIEW: 'vendor-security',
-  // 보호구역 작업 기록 검토(13-324 · 리뷰 R-276) — 보안과 심사 묶음. 서버 · 네트워크 분류가 없으면 대상 없음
-  SITE_WORK_REVIEW: 'site-work',
-  // 보안 위반 조치 검토(13-325 ② · 리뷰 R-277) — 보안과 심사 묶음. 대상 없음 판정 없음(0건도 증적)
-  VIOLATION_REVIEW: 'violation-action',
-  // 사고 대응 모의훈련(13-343 ④ · 리뷰 R-289) — 보안과 심사 묶음. 대상 없음 판정 없음(0건도 증적)
-  INCIDENT_DRILL_REVIEW: 'incident-drill',
-}
-
 /** `periodic_check` 에 남는 업무 — 로그 점검을 뺀 나머지 */
 export type StoredCheckTask = Exclude<CheckTask, 'LOG_REVIEW'>
 
@@ -86,66 +48,13 @@ export type MediaReviewCycle = (typeof MEDIA_REVIEW_CYCLES)[number]
 
 const MEDIA_CHECK_CYCLE: Readonly<Record<MediaReviewCycle, CheckCycle>> = { QUARTER: 'QUARTERLY', HALF: 'HALF', YEAR: 'YEARLY' }
 
-/** 주기가 코드에 고정된 업무 — 보조저장매체 실태 점검만 설정을 따른다 */
-type FixedCycleTask = Exclude<CheckTask, 'REMOVABLE_MEDIA_REVIEW'>
-
-export const CHECK_CYCLE_OF: Readonly<Record<FixedCycleTask, CheckCycle>> = {
-  LOG_REVIEW: 'MONTHLY',
-  MONTHLY_EXPORT: 'MONTHLY',
-  // 서버 OS 업데이트(03-decisions 13-312, 리뷰 R-264) — 그 달 적용 기록(os_update_record)을 완료 창에 미리 채운다
-  SERVER_OS_UPDATE: 'MONTHLY',
-  RESTORE_REHEARSAL: 'QUARTERLY',
-  CLOUD_REVIEW: 'QUARTERLY',
-  ASSET_AUDIT: 'YEARLY',
-  PERMISSION_REVIEW: 'YEARLY',
-  SECRET_ROTATION: 'YEARLY',
-  // 구성도 현행화(03-decisions 13-253, 리뷰 R-191) — 새 판을 올려도 저절로 완료되지 않는다
-  NETWORK_MAP_REVIEW: 'YEARLY',
-  // 반출입 이력 점검(03-decisions 13-256, 리뷰 R-194)
-  CARRY_REVIEW: 'QUARTERLY',
-  // 계정 검토(03-decisions 13-259, 리뷰 R-197) — 완료 때 계정 건수를 함께 남긴다(`periodic_check.counts`)
-  ACCOUNT_REVIEW: 'HALF',
-  // 운영 권한 목록 확인(03-decisions 13-274, 리뷰 R-224) — 운영자 교체 직후의 완료 기록도 이 줄에 남긴다
-  OPS_ACCESS_REVIEW: 'YEARLY',
-  // 교육 이수 확인(03-decisions 13-284, 리뷰 R-238) — 교육 이수 가져오기를 적용하면 올해 줄이 저절로 완료된다(03-flows 34)
-  TRAINING_REVIEW: 'YEARLY',
-  // 도입 소프트웨어 재검토(03-decisions 13-285, 리뷰 R-239) — 완료 때 소프트웨어 · 검토 없음 · 조건부 수를 남긴다(03-flows 35)
-  SOFTWARE_REVIEW: 'YEARLY',
-  // 주요 직무자 재검토(03-decisions 13-301, 리뷰 R-255) — 완료 때 주요 직무자 · 1등급 직무 수를 남긴다(03-flows 26)
-  KEY_ROLE_REVIEW: 'YEARLY',
-  // 재해 복구 테스트(03-decisions 13-302, 리뷰 R-256) — 완료 때 핵심 자산 · 복구 계획 없음 · 테스트 기록 없음 · 테스트 1년 지남 · 목표 밖 수를 남긴다(03-flows 26)
-  DR_TEST: 'YEARLY',
-  // 공개 서버 점검(03-decisions 13-319 ④, 리뷰 R-271) — 완료 때 외부 공개 · 관리 포트 열림 수를 남긴다(03-flows 26 · 42)
-  PUBLIC_SERVER_REVIEW: 'QUARTERLY',
-  // 보안시스템 정책 검토(03-decisions 13-314, 리뷰 R-266) — 완료 때 자산마다의 결과를 items 에 남긴다(03-flows 26)
-  SECURITY_SYSTEM_REVIEW: 'QUARTERLY',
-  INSTALL_LOCATION_REVIEW: 'YEARLY',
-  // 보호설비 점검(13-317 · 리뷰 R-269) — 주기가 돌아온 설비만 완료 창에, 완료하면 그 설비의 마지막 점검일을 바꾼다(03-flows 26)
-  PROTECTIVE_EQUIPMENT_REVIEW: 'QUARTERLY',
-  // 직무 분리 보완 검토(13-318 · 리뷰 R-270) — 그 반기의 최고 관리자 전용 동작 수를 완료 창에 채우고, 검토자를 함께 남긴다(03-flows 26)
-  SEGREGATION_REVIEW: 'HALF',
-  // 비인가 무선 점검(13-320 · 리뷰 R-272) — 무선 AP · 약한 설정 수를 업무 · 외부인별로 완료 창에 채우고 남긴다(03-flows 26)
-  WIRELESS_REVIEW: 'HALF',
-  // 업무환경 보안 점검(13-321 · 리뷰 R-273) — 공용 기기 대수 · 공용 PC 보안 상태를 완료 창에 채우고 남긴다(03-flows 26)
-  WORKPLACE_REVIEW: 'QUARTERLY',
-  // 인터넷 접속 통제 확인(13-322 · 리뷰 R-274) — 대상 단말마다 이상 유무를 받고, 대상자 · 단말 수를 남긴다(03-flows 26)
-  INTERNET_CONTROL_REVIEW: 'QUARTERLY',
-  // 외부자 보안 이행 점검(13-323 · 리뷰 R-275) — 유효 계약의 보안 조항 확인 결과별 수를 완료 창에 채우고 남긴다(03-flows 26 · 44)
-  VENDOR_SECURITY_REVIEW: 'YEARLY',
-  // 보호구역 작업 기록 검토(13-324 ② · 리뷰 R-276) — 분기
-  SITE_WORK_REVIEW: 'QUARTERLY',
-  // 보안 위반 조치 검토(13-325 ② · 리뷰 R-277) — 반기
-  VIOLATION_REVIEW: 'HALF',
-  // 사고 대응 모의훈련(13-343 ④ · 리뷰 R-289) — 연 1회
-  INCIDENT_DRILL_REVIEW: 'YEARLY',
-}
-
 /**
- * 업무의 주기. 보조저장매체 실태 점검(13-255)은 설정값(`app_setting.mediaReviewCycle`)을 따르고 나머지는 고정이다.
+ * 업무의 주기(`CHECK_DEFS` 의 `cycle`). 보조저장매체 실태 점검(13-255)은 설정값(`app_setting.mediaReviewCycle`)을 따르고 나머지는 고정이다.
  * 주기를 바꾸면 그 업무의 대상 기간 꼴(`YYYY-Qn` · `YYYY-Hn` · `YYYY`)이 바뀐다 — 지난 꼴의 기록은 지우지 않고 그대로 남는다.
  */
 export function checkCycleOf(task: CheckTask, mediaCycle: MediaReviewCycle = 'HALF'): CheckCycle {
-  return task === 'REMOVABLE_MEDIA_REVIEW' ? MEDIA_CHECK_CYCLE[mediaCycle] : CHECK_CYCLE_OF[task]
+  const c = CHECK_DEFS[task].cycle
+  return c === 'SETTING' ? MEDIA_CHECK_CYCLE[mediaCycle] : c
 }
 
 /** 메모 길이 상한(02-data-model `log_review.memo` · `periodic_check.memo`) */
