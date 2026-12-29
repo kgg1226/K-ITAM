@@ -3,6 +3,7 @@
 // 업무를 늘릴 때는 `CHECK_TASKS` 와 이 표에 함께 적는다 — 정의가 빠진 업무는 타입 검사에서 실패한다(`satisfies Record<CheckTask, CheckDef>`).
 // 순수 값과 함수만 둔다 — 외부 라이브러리 · 모듈을 import 하지 않는다(절대 규칙 4 · 5).
 
+import { SHARED_HOLDER } from './asset/rules'
 import type { FeatureId } from './features'
 import type { CheckCycle, CheckTask } from './periodic-check'
 
@@ -20,7 +21,7 @@ export type CheckRole = 'LOGIN_LOG' | 'EXPORTS' | 'DIRECTORY' | 'SOFTWARE' | 'SU
 export type CheckLink =
   | { readonly path: string }
   | { readonly list: 'assets' | 'accounts' | 'people' | 'software' | 'contracts'; readonly q: Readonly<Record<string, string | readonly string[]>> }
-  | { readonly to: 'locations' | 'siteWork' | 'violations' }
+  | { readonly to: 'locations' | 'siteWork' | 'violations'; readonly kind?: string }
 
 /** 모듈이 채우는 갈래(04-architecture `checkNotes` · `checkItems` · `checkPeople` · `checkDone`). 건수(`checkCounts`)는 `counts`, 대상 판정(`checkTargets`)은 `target` 이 정한다 */
 export type CheckSlot = 'notes' | 'items' | 'people' | 'done'
@@ -41,6 +42,50 @@ export type CountsSpec =
   | { readonly shape: 'kinds'; readonly totals: readonly string[]; readonly key: string; readonly kinds: readonly string[]; readonly fields: readonly string[] }
   | { readonly shape: 'rows'; readonly totals: readonly string[]; readonly key: string; readonly row: Readonly<Record<string, CountRowField>>; readonly badRow: 'skip' | 'reject' }
 
+/**
+ * 완료 창 읽기 전용 표의 값 하나(03-flows 26 업무별 줄, 조사 7절 `table`) — 저장한 건수(`counts`)에서 읽는다.
+ * 문자열은 건수 칸의 경로(`byKind.PART.count`), `minus` 는 두 값의 차, `sum` 은 `*` 자리의 종류를 모두 더한 값(`violations.*.detected`)
+ */
+export type TableValue = string | { readonly minus: readonly [TableValue, TableValue] } | { readonly sum: string }
+
+/** 숫자 칸 하나 — `warn` 이면 1 이상일 때 숫자만 주황, `link` 가 있으면 1 이상일 때 그 목록 링크(새 창) */
+export type TableCell = TableValue | { readonly v: TableValue; readonly warn?: true; readonly link?: CheckLink } | null
+
+/**
+ * 표의 줄 하나 — 이름은 그 표 글 묶음의 열쇠(`rows.NONE` 처럼 점으로 잇는다) 또는 상태값 표기(`enum`).
+ * 값 `null` 은 "—". `link` 는 줄 끝 목록 칸의 "보기 →", `total` 줄은 목록 칸을 비운다
+ */
+export type TableRow = {
+  readonly label: string | { readonly enum: 'SiteWorkKind'; readonly key: string }
+  readonly cells: readonly TableCell[]
+  readonly link?: CheckLink
+  readonly total?: true
+}
+
+/**
+ * 완료 창 읽기 전용 표(조사 7절 `table`) — 정해진 줄 × 숫자 열만 이 형식으로 적는다.
+ * `words` 는 locales `checks` 안 그 표의 글 묶음, `head` 는 첫 열과 숫자 열의 머리 열쇠, `list` 가 있으면 줄 끝 목록 열을 둔다.
+ * 모든 줄의 값이 비는(`null`) 열은 그리지 않는다(업무환경 보안 점검 — PC 관리 프로그램 연동이 없던 때).
+ * 줄 수가 정해지지 않은 표(설치 위치 · 모의훈련 · 공개 서버 · 직무 분리)는 화면 함수가 그대로 만든다(리뷰 R-319)
+ */
+export type CheckTable = {
+  readonly words: 'vendorTable' | 'siteWorkTable' | 'violationTable' | 'wirelessTable' | 'workplaceTable'
+  readonly head: readonly string[]
+  readonly list?: true
+  readonly rows: readonly TableRow[]
+}
+
+/** 종류마다 한 줄 + 합계 줄(`kinds` 형식) — 종류 줄은 `cells(k)`, 목록 링크는 `link(k)` */
+function kindRows(kinds: readonly string[], label: (k: string) => TableRow['label'], cells: (k: string) => readonly TableCell[], link: (k: string) => CheckLink, total: readonly TableCell[]): TableRow[] {
+  return [...kinds.map((k) => ({ label: label(k), cells: cells(k), link: link(k) })), { label: 'total', cells: total, total: true }]
+}
+
+const SITE_WORK_KINDS = ['INSPECT', 'PART', 'CONFIG', 'INSTALL', 'OTHER'] as const
+const VIOLATION_KINDS = ['ENDPOINT', 'CARRY_OVERDUE', 'LOAN_OVERDUE', 'PLEDGE_TRAINING'] as const
+const WEAK: CheckLink = { list: 'assets', q: { mark: 'weak' } }
+const SHARED_FAIL: CheckLink = { list: 'assets', q: { holderId: SHARED_HOLDER, security: 'fail' } }
+const open = (k: string): TableValue => ({ minus: [`violations.${k}.detected`, `violations.${k}.acted`] })
+
 export type CheckDef = {
   /** 주기 — `SETTING` 은 설정값을 따르는 업무(보조저장매체 실태 점검, 13-255 `app_setting.mediaReviewCycle`) */
   readonly cycle: CheckCycle | 'SETTING'
@@ -53,6 +98,8 @@ export type CheckDef = {
   /** 완료 때 함께 남길 건수의 형식(04-architecture `checkCounts`, 13-259) — 없으면 건수를 남기지 않는다 */
   readonly counts?: CountsSpec
   readonly slots: readonly CheckSlot[]
+  /** 완료 창 읽기 전용 표 — 없으면 표가 없거나 화면 함수가 만든다 */
+  readonly table?: CheckTable
 }
 
 export const CHECK_DEFS = {
@@ -121,11 +168,30 @@ export const CHECK_DEFS = {
   WIRELESS_REVIEW: {
     cycle: 'HALF', feature: 'wireless-check', role: 'SUPERADMIN', target: true, slots: [],
     counts: { shape: 'fields', fields: ['aps', 'weak', 'workAps', 'workWeak', 'guestAps', 'guestWeak'] },
+    // 약한 설정이 1 이상이면 숫자만 주황이고 "표시: 약한 설정" 으로 거른 자산 목록(새 창)
+    table: {
+      words: 'wirelessTable', head: ['kind', 'aps', 'weak'],
+      rows: [
+        { label: 'work', cells: ['workAps', { v: 'workWeak', warn: true, link: WEAK }] },
+        { label: 'guest', cells: ['guestAps', { v: 'guestWeak', warn: true, link: WEAK }] },
+        { label: 'total', cells: ['aps', { v: 'weak', warn: true, link: WEAK }] },
+      ],
+    },
   },
   // 업무환경 보안 점검(13-321 · 리뷰 R-273) — 미수집 · 미준수는 PC 관리 프로그램 연동이 없던 때 null
   WORKPLACE_REVIEW: {
     cycle: 'QUARTERLY', feature: 'workplace-check', role: 'SUPERADMIN', target: false, slots: [],
     counts: { shape: 'fields', fields: ['devices', 'pcs', 'printers', 'others'], nullable: ['uncollected', 'noncompliant'] },
+    // 미수집 · 미준수는 PC · 합계 줄에만 값. 미준수 1 이상은 "공용 · 보안 미준수" 목록(새 창), 미수집은 거를 필터 값이 없어 주황 숫자만
+    table: {
+      words: 'workplaceTable', head: ['kind', 'count', 'uncollected', 'noncompliant'],
+      rows: [
+        { label: 'pc', cells: ['pcs', { v: 'uncollected', warn: true }, { v: 'noncompliant', warn: true, link: SHARED_FAIL }] },
+        { label: 'printer', cells: ['printers', null, null] },
+        { label: 'other', cells: ['others', null, null] },
+        { label: 'total', cells: ['devices', { v: 'uncollected', warn: true }, { v: 'noncompliant', warn: true, link: SHARED_FAIL }] },
+      ],
+    },
   },
   // 인터넷 접속 통제 확인(13-322 · 리뷰 R-274) — 자산 목록 "표시: 인터넷 통제", 대상 단말마다 이상 유무 · 대상자 펼침(13-358)
   INTERNET_CONTROL_REVIEW: {
@@ -136,16 +202,43 @@ export const CHECK_DEFS = {
   VENDOR_SECURITY_REVIEW: {
     cycle: 'YEARLY', feature: 'vendor-security', role: 'SUPERADMIN', link: { list: 'contracts', q: { state: 'security' } }, target: true, slots: [],
     counts: { shape: 'fields', fields: ['contracts', 'onetime', 'included', 'general', 'notNeeded', 'none', 'unrecorded', 'stale'] },
+    // "없음" · "기록 없음" 은 1 이상이면 숫자만 주황. 목록 칸은 결과마다 그 결과로 거른 계약 목록
+    table: {
+      words: 'vendorTable', head: ['result', 'count'], list: true,
+      rows: [
+        { label: 'rows.INCLUDED', cells: ['included'], link: { list: 'contracts', q: { security: 'INCLUDED' } } },
+        { label: 'rows.GENERAL', cells: ['general'], link: { list: 'contracts', q: { security: 'GENERAL' } } },
+        { label: 'rows.NOT_NEEDED', cells: ['notNeeded'], link: { list: 'contracts', q: { security: 'NOT_NEEDED' } } },
+        { label: 'rows.NONE', cells: [{ v: 'none', warn: true }], link: { list: 'contracts', q: { security: 'NONE' } } },
+        { label: 'rows.UNRECORDED', cells: [{ v: 'unrecorded', warn: true }], link: { list: 'contracts', q: { security: 'UNRECORDED' } } },
+        { label: 'total', cells: ['contracts'], total: true },
+      ],
+    },
   },
   // 보호구역 작업 기록 검토(13-324 ② · 리뷰 R-276) — 변경 이력 "작업 기록" 그 분기
   SITE_WORK_REVIEW: {
     cycle: 'QUARTERLY', feature: 'site-work', role: 'SUPERADMIN', link: { to: 'siteWork' }, target: true, slots: [],
-    counts: { shape: 'kinds', totals: ['works', 'vendor'], key: 'byKind', kinds: ['INSPECT', 'PART', 'CONFIG', 'INSTALL', 'OTHER'], fields: ['count', 'vendor'] },
+    counts: { shape: 'kinds', totals: ['works', 'vendor'], key: 'byKind', kinds: SITE_WORK_KINDS, fields: ['count', 'vendor'] },
+    // 0건도 줄은 그대로, 주황 없음. 목록 칸은 그 분기 · 그 종류의 변경 이력
+    table: {
+      words: 'siteWorkTable', head: ['kind', 'count', 'vendor'], list: true,
+      rows: kindRows(SITE_WORK_KINDS, (k) => ({ enum: 'SiteWorkKind', key: k }), (k) => [`byKind.${k}.count`, `byKind.${k}.vendor`], (k) => ({ to: 'siteWork', kind: k }), ['works', 'vendor']),
+    },
   },
   // 보안 위반 조치 검토(13-325 ② · 리뷰 R-277) — 조치 필요 탭. 대상 없음 판정 없음(0건도 증적)
   VIOLATION_REVIEW: {
     cycle: 'HALF', feature: 'violation-action', role: 'SUPERADMIN', link: { to: 'violations' }, target: false, slots: [],
-    counts: { shape: 'kinds', totals: [], key: 'violations', kinds: ['ENDPOINT', 'CARRY_OVERDUE', 'LOAN_OVERDUE', 'PLEDGE_TRAINING'], fields: ['detected', 'acted'] },
+    counts: { shape: 'kinds', totals: [], key: 'violations', kinds: VIOLATION_KINDS, fields: ['detected', 'acted'] },
+    // 0건도 줄은 그대로, 미조치가 1 이상이면 숫자만 주황. 목록 칸은 그 종류 · 그 반기의 조치 필요 탭
+    table: {
+      words: 'violationTable', head: ['kind', 'detected', 'acted', 'open'], list: true,
+      rows: kindRows(
+        VIOLATION_KINDS, (k) => `kinds.${k}`,
+        (k) => [`violations.${k}.detected`, `violations.${k}.acted`, { v: open(k), warn: true }],
+        (k) => ({ to: 'violations', kind: k }),
+        [{ sum: 'violations.*.detected' }, { sum: 'violations.*.acted' }, { v: { minus: [{ sum: 'violations.*.detected' }, { sum: 'violations.*.acted' }] }, warn: true }],
+      ),
+    },
   },
   // 사고 대응 모의훈련(13-343 ④ · 리뷰 R-289) — 보안 사고 탭. 대상 없음 판정 없음(0건도 증적). 줄 하나라도 형식이 맞지 않으면 기록을 읽지 않는다
   INCIDENT_DRILL_REVIEW: {
@@ -283,4 +376,52 @@ export function readCounts(spec: CountsSpec, v: unknown): Record<string, unknown
 export function readCheckCounts<K extends CheckTask>(task: K, v: unknown): (K extends CountedCheck ? CheckCounts[K] : never) | null {
   const spec = checkDefOf(task).counts
   return spec ? readCounts(spec, v) as (K extends CountedCheck ? CheckCounts[K] : never) | null : null
+}
+
+// ── 완료 창 표 읽기 ──
+
+/** 경로(`a.b.c`) 하나의 숫자 — 없거나 숫자가 아니면 null */
+function at(v: unknown, path: string): number | null {
+  let x: unknown = v
+  for (const k of path.split('.')) x = x && typeof x === 'object' ? (x as Record<string, unknown>)[k] : undefined
+  return typeof x === 'number' ? x : null
+}
+
+/** 표의 값 하나를 저장한 건수에서 읽는다 — 읽을 수 없으면 null */
+export function tableValue(value: TableValue, counts: unknown): number | null {
+  if (typeof value === 'string') return at(counts, value)
+  if ('minus' in value) {
+    const a = tableValue(value.minus[0], counts)
+    const b = tableValue(value.minus[1], counts)
+    return a === null || b === null ? null : a - b
+  }
+  const [head, tail] = value.sum.split('.*.')
+  const group = head && counts && typeof counts === 'object' ? (counts as Record<string, unknown>)[head] : undefined
+  if (!group || typeof group !== 'object' || !tail) return null
+  let n = 0
+  for (const x of Object.values(group)) {
+    const one = at(x, tail)
+    if (one === null) return null
+    n += one
+  }
+  return n
+}
+
+/** 칸 하나의 값과 표시 — 값 `null` 은 "—" 칸 */
+export type TableCellValue = { n: number; warn: boolean; link?: CheckLink } | null
+
+/** 칸 하나를 읽는다 — 주황 · 링크는 1 이상일 때만 */
+export function tableCell(cell: TableCell, counts: unknown): TableCellValue {
+  if (cell === null) return null
+  const spec = typeof cell === 'object' && 'v' in cell ? cell : { v: cell }
+  const n = tableValue(spec.v, counts)
+  if (n === null) return null
+  const on = n > 0
+  return { n, warn: Boolean('warn' in spec && spec.warn) && on, ...('link' in spec && spec.link && on ? { link: spec.link } : {}) }
+}
+
+/** 그릴 숫자 열의 자리 — 모든 줄의 값이 비는 열은 뺀다 */
+export function tableColumns(table: CheckTable, counts: unknown): number[] {
+  const width = table.head.length - 1
+  return Array.from({ length: width }, (_, i) => i).filter((i) => table.rows.some((r) => tableCell(r.cells[i] ?? null, counts) !== null))
 }
