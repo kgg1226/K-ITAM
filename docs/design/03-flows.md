@@ -26,5 +26,5 @@ MVP 범위 기능 14개의 처리 경로와 분기 조건.
 | `docs/flows/loss.md` | 8 보안 사고 신고 (분실 · 악성코드 · 유출 의심 · 무단 반출 · 기타) · 46 보안 위반 조치 |
 | `docs/flows/inventory-audit.md` | 9 연 1회 실사 |
 | `docs/flows/ip-guard.md` | 2 IP 화이트리스트 설정 · 3 자동 차단과 해제 · 25 로그 점검 기록 · 30 접속 위치 기록 |
-| `docs/flows/asset-map.md` | 27 네트워크 구성도 · 43 클라우드 네트워크 구성도 |
+| `docs/flows/asset-map.md` | 27 네트워크 구성도 · 43 클라우드 네트워크 구성도 · 48 구성도 그리기 |
 | `docs/flows/feedback.md` | 24 의견 보내기 · 의견함 |

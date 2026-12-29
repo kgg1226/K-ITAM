@@ -26,7 +26,7 @@ test('설정 검색 — "슬랙" 과 "Slack" 이 같은 결과를 내고(메신�
   // 결과는 "탭 › 항목" 과 "설정 이름 · 설명"
   const conn = res.filter({ hasText: '메신저 연결' })
   await expect(conn.locator('b')).toHaveText('외부 연동 › 메신저 연결')
-  await expect(conn.locator('span')).toHaveText('관리자 설정 · 메신저 선택 · 웹훅 주소 · 연결 상태와 테스트 발송')
+  await expect(conn.locator('span')).toHaveText('관리자 설정 · 메신저 선택 · 웹훅 주소 · Slack 발송 채널 · 연결 상태와 테스트 발송')
   // Teams · Google Chat 으로 찾아도 같은 자리가 나온다(리뷰 R-234)
   for (const word of ['Teams', '구글챗', 'Google Chat']) {
     await box.fill(word)
@@ -182,13 +182,13 @@ test('외부 연동 — 웹훅 주소 칸(Slack): 넣으면 끝 네 자리만 �
   expect(res.status()).toBe(200)
   expect(await res.text()).not.toContain('hooks.slack.com')
   await expect(box.getByRole('status')).toHaveText('저장했습니다.')
-  await expect(box.locator('.messenger-box__url-line')).toContainText('…wxyz')
+  await expect(box.locator('.messenger-box__url-line').filter({ hasText: '웹훅 주소' })).toContainText('…wxyz')
   await expect(box.getByLabel('웹훅 주소')).toHaveCount(0)
   await expect(box.locator('.messenger-box__line .tag')).toHaveText('발송 기록 없음')
   await expect(testSend).toBeEnabled()
   // 다시 불러와도 끝 네 자리만 — 페이지 어디에도 주소가 없다
   await page.reload()
-  await expect(box.locator('.messenger-box__url-line')).toContainText('…wxyz')
+  await expect(box.locator('.messenger-box__url-line').filter({ hasText: '웹훅 주소' })).toContainText('…wxyz')
   expect(await page.content()).not.toContain('e2eEXAMPLE')
 
   // 지운다 — 다시 칸이 열리고 연결 안 됨

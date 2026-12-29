@@ -88,6 +88,7 @@ export async function cleanDb(): Promise<void> {
   await wipe('cloudMap', () => prisma.cloudMap.deleteMany())
   await wipe('cloudAccount', () => prisma.cloudAccount.deleteMany())
   await wipe('cloudCredential', () => prisma.cloudCredential.deleteMany())
+  await wipe('slackConnection', () => prisma.slackConnection.deleteMany())
   await wipe('cloudResource', () => prisma.cloudResource.deleteMany())
   await wipe('assetEvent', () => prisma.assetEvent.deleteMany())
   await wipe('publicCandidate', () => prisma.publicCandidate.deleteMany())

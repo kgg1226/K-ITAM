@@ -8,18 +8,20 @@ import { Invalid, NotFound } from '@/core/domain/errors'
 import { kstToday, relativeTime } from '@/core/domain/day'
 import { prisma } from '@/core/infra/db'
 import { fileStore } from '@/core/infra/file-store'
+import { Prisma } from '@prisma/client'
 import { actorNameLabeler } from '@/core/app/account/names'
 import { writeChangeLog } from '@/core/app/record/change-log'
 import { readCloudMap } from '@/core/app/cloud/map'
 import { isFeatureOn } from '@/core/domain/features'
-import { listRecentAssetChanges } from '@/modules/lifecycle/reads'
+import { listNetworkAssets, listRecentAssetChanges } from '@/modules/lifecycle/reads'
 import { listRecentSeatChanges } from '@/modules/account/reads'
 import { sameNameSubs } from '@/modules/directory/reads'
 import {
   MAP_FILE_MAX_BYTES, cleanMapName, mapFileKind, mapNoteError, mergeRecent, nextMapVersion, storedKind,
   type MapFileKind, type RecentEvent,
 } from './rules'
-import type { CloudMapViewDto, NetworkMapDto, RecentChangeDto } from './dto'
+import { EMPTY_DRAWING, kindOfAsset, parseDrawing, type Drawing } from './drawing'
+import type { CloudMapViewDto, NetworkDrawDto, NetworkMapDto, RecentChangeDto } from './dto'
 import { ko } from './locales/ko'
 
 /** 화면에 보이는 줄 수(screens.md "대시보드") */
@@ -68,13 +70,56 @@ export async function listRecentChanges(ctx: Ctx, now = new Date()): Promise<Rec
 /** 판 목록 — 최신이 위, 첫 줄이 현재 판 */
 export async function listNetworkMap(ctx: Ctx): Promise<NetworkMapDto> {
   if (!canManageNetworkMap(ctx)) throw new NotFound()
-  const rows = await prisma.networkMapVersion.findMany({ orderBy: { version: 'desc' } })
+  const [rows, drawnRows] = await Promise.all([
+    prisma.networkMapVersion.findMany({
+      orderBy: { version: 'desc' },
+      select: { id: true, version: true, filename: true, size: true, note: true, uploadedBy: true, uploadedAt: true },
+    }),
+    prisma.networkMapVersion.findMany({ where: { drawing: { not: Prisma.DbNull } }, select: { id: true } }),
+  ])
   const name = await actorNameLabeler(rows.map((r) => r.uploadedBy))
+  const drawn = new Set(drawnRows.map((r) => r.id))
   return {
+    disposed: rows[0] && drawn.has(rows[0].id) ? await countDisposedIn(ctx, rows[0].id) : 0,
     versions: rows.map((r) => ({
       id: r.id, version: r.version, day: kstToday(r.uploadedAt), uploader: name(r.uploadedBy), note: r.note,
-      filename: r.filename, kind: storedKind(r.filename), size: r.size,
+      filename: r.filename, kind: storedKind(r.filename), size: r.size, drawn: drawn.has(r.id),
     })),
+  }
+}
+
+/** 저장된 그림 — 직접 그린 버전이 아니면 null */
+async function drawingOf(id: string): Promise<Drawing | null> {
+  const row = await prisma.networkMapVersion.findUnique({ where: { id }, select: { drawing: true } })
+  return row?.drawing ? parseDrawing(row.drawing) : null
+}
+
+const linkedIds = (d: Drawing) => [...new Set(d.nodes.flatMap((n) => (n.assetId ? [n.assetId] : [])))]
+
+/** 그림에 연결된 자산 중 폐기된 수 — 구성도 현행화 신호 */
+async function countDisposedIn(ctx: Ctx, id: string): Promise<number> {
+  const d = await drawingOf(id)
+  if (!d) return 0
+  const ids = new Set(linkedIds(d))
+  return (await listNetworkAssets(ctx, [...ids])).filter((a) => a.disposed && ids.has(a.id)).length
+}
+
+/**
+ * 구성도 그리기 화면(03-flows 48) — 조회 지점. `fromId` 버전의 그림에서 이어 그리고, 없으면 빈 화면이다. 직접 그린 버전이 아니면 404.
+ * 자산 목록은 서버 · 네트워크 자산과 그림에 이미 연결된 자산(폐기 포함)의 번호 · 이름만 보낸다(절대 규칙 2).
+ */
+export async function getNetworkDraw(ctx: Ctx, fromId?: string): Promise<NetworkDrawDto> {
+  if (!canManageNetworkMap(ctx)) throw new NotFound()
+  const from = fromId
+    ? await prisma.networkMapVersion.findUnique({ where: { id: fromId }, select: { id: true, version: true } })
+    : null
+  const drawing = from ? await drawingOf(from.id) : EMPTY_DRAWING
+  if ((fromId && !from) || !drawing) throw new NotFound()
+  const assets = await listNetworkAssets(ctx, linkedIds(drawing))
+  return {
+    from: from?.version ?? null,
+    drawing,
+    assets: assets.map((a) => ({ id: a.id, assetNo: a.assetNo, name: a.name, kind: kindOfAsset(`${a.name} ${a.model ?? ''}`), disposed: a.disposed })),
   }
 }
 
@@ -89,7 +134,7 @@ const isUniqueHit = (e: unknown) => typeof e === 'object' && e !== null && (e as
  * 트랜잭션 안에서 가장 큰 번호 + 1 로 정하고, 겹치면 다시 센다. 끝내 못 쓰면 둔 파일을 지운다.
  */
 export async function createNetworkMapVersion(
-  ctx: Ctx, input: { filename: string; bytes: Uint8Array; note: string },
+  ctx: Ctx, input: { filename: string; bytes: Uint8Array; note: string; drawing?: unknown },
 ): Promise<{ id: string; version: number }> {
   if (!canManageNetworkMap(ctx)) throw new NotFound()
   const bad = mapNoteError(input.note)
@@ -98,7 +143,11 @@ export async function createNetworkMapVersion(
   if (input.bytes.byteLength === 0) throw new Invalid(ko.mapFileEmpty)
   if (input.bytes.byteLength > MAP_FILE_MAX_BYTES) throw new Invalid(ko.mapFileTooBig)
   const filename = cleanMapName(input.filename)
-  if (!mapFileKind(filename, input.bytes)) throw new Invalid(ko.mapFileKind)
+  const kind = mapFileKind(filename, input.bytes)
+  if (!kind) throw new Invalid(ko.mapFileKind)
+  // 화면에서 그린 버전(03-flows 48) — 파일은 그림으로 만든 PNG, 이어 그릴 값은 함께 저장한다
+  const drawing = input.drawing === undefined ? null : parseDrawing(input.drawing)
+  if (input.drawing !== undefined && (!drawing || kind !== 'png')) throw new Invalid(ko.drawInvalid)
   const note = input.note.trim()
   const id = crypto.randomUUID()
   const fileKey = `network-map/${id}`
@@ -110,7 +159,10 @@ export async function createNetworkMapVersion(
           const top = await tx.networkMapVersion.aggregate({ _max: { version: true } })
           const version = nextMapVersion(top._max.version)
           const row = await tx.networkMapVersion.create({
-            data: { id, version, fileKey, filename, size: input.bytes.byteLength, note, uploadedBy: ctx.userId },
+            data: {
+              id, version, fileKey, filename, size: input.bytes.byteLength, note, uploadedBy: ctx.userId,
+              ...(drawing ? { drawing: drawing as unknown as Prisma.InputJsonValue } : {}),
+            },
           })
           await writeChangeLog(tx, ctx, {
             entity: 'network_map_version', entityId: row.id, type: 'NETWORK_MAP_UPLOAD',

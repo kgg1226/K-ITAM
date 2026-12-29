@@ -2549,6 +2549,8 @@ a.pager__btn:hover { background: var(--hover); color: var(--tx); }
 /* 메신저 칸 · "웹훅 주소" 칸(13-147 · 13-281, 리뷰 R-62 · R-234) — 이름표 · 칸 · 버튼을 한 줄에, 좁으면 칸이 줄을 바꾼다. 저장 뒤에는 끝 네 자리 · 바꾸기 · 지우기 */
 .messenger-box__url { margin-bottom: 12px; }
 .messenger-box__url-form, .messenger-box__url-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.messenger-box__url-line + .messenger-box__url-line { margin-top: 8px; }
+.messenger-box__url-line .form-help { margin: 0; }
 .messenger-box__url-form label, .messenger-box__url-name { font-size: 14px; color: var(--tx2); }
 .messenger-box__url-form input, .messenger-box__url-form select {
   flex: 1 1 16rem; min-width: 0; height: 32px; padding: 0 8px; border: 1px solid var(--bd2); border-radius: var(--r);
@@ -4613,6 +4615,97 @@ a.people-fig__chip[aria-current] { border-color: var(--a700); color: var(--a700)
 .netmap__act a { font-size: 13px; color: var(--a700); text-decoration: none; }
 .netmap__act a:hover { text-decoration: underline; }
 .netmap__file { font: inherit; font-size: 14px; font-weight: 400; color: var(--tx); max-width: 100%; }
+
+.netmap__acts { display: flex; gap: 6px; }
+.netmap__gone { margin-left: 8px; font-weight: 400; }
+
+/* 구성도 그리기(screens "구성도 그리기", 03-flows 48). 왼쪽 장비 · 자산, 오른쪽 그림. 장비 · 선 · 구역의 자리는 modules/asset-map/drawing.ts 가 계산한다 */
+.ndraw { display: grid; gap: 16px; }
+/* 링크 모양 버튼과 나란히 서는 버튼 — 브라우저 기본 글꼴이 아니라 본문 글꼴로 */
+.ndraw .btn, .netmap .btn { font-family: inherit; }
+.ndraw__body { display: grid; grid-template-columns: 192px minmax(0, 1fr); border: 1px solid var(--bd); border-radius: 8px; overflow: hidden; height: max(560px, calc(100dvh - 200px)); }
+.ndraw__side { border-right: 1px solid var(--bd); padding: 12px; overflow-y: auto; }
+.ndraw__side h2 { margin: 0 0 8px; font-size: 12px; font-weight: 600; color: var(--tx3); }
+.ndraw__side h2:not(:first-child) { margin-top: 20px; }
+/* 왼쪽 목록은 터치로 밀면 스크롤, 누르면 넣기다 — 끌어 놓기는 마우스 · 펜 */
+.ndraw__tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.ndraw__tool {
+  display: grid; justify-items: center; gap: 4px; padding: 8px 0; font: inherit; font-size: 12px; white-space: nowrap; color: var(--tx); background: var(--bg);
+  border: 1px solid var(--bd); border-radius: 6px; cursor: grab; touch-action: manipulation; -webkit-user-select: none; user-select: none;
+}
+.ndraw__tool:hover, .ndraw__asset:hover:not(:disabled) { background: var(--hover); border-color: var(--bd2); }
+.ndraw__tool--zone i { width: 26px; height: 20px; margin: 2px 0; background: var(--hover); border: 1px solid var(--bd2); border-radius: 4px; }
+.ndraw__icon { flex: none; fill: none; stroke: var(--a700); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ndraw__none { margin: 0; font-size: 12px; color: var(--tx3); }
+.ndraw__find { width: 100%; margin-bottom: 8px; padding: 5px 8px; font: inherit; font-size: 13px; color: var(--tx); background: var(--bg); border: 1px solid var(--bd2); border-radius: 6px; }
+.ndraw__assets { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.ndraw__asset {
+  display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 8px; font: inherit; text-align: left; color: var(--tx); background: var(--bg);
+  border: 1px solid var(--bd); border-radius: 6px; cursor: grab; touch-action: manipulation; -webkit-user-select: none; user-select: none;
+}
+.ndraw__asset:disabled { cursor: default; background: var(--hover); }
+.ndraw__asset:disabled .ndraw__icon { stroke: var(--tx3); }
+.ndraw__asset span, .ndraw__label { min-width: 0; display: grid; }
+.ndraw__asset b, .ndraw__label b { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ndraw__asset small, .ndraw__label small { font-size: 12px; color: var(--tx3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ndraw__asset:disabled b, .ndraw__asset:disabled small { color: var(--tx2); }
+.ndraw__main { display: grid; grid-template-rows: auto minmax(0, 1fr); min-width: 0; }
+.ndraw__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 48px; padding: 8px 12px; border-bottom: 1px solid var(--bd); }
+.ndraw__sep { width: 1px; height: 20px; margin: 0 6px; background: var(--bd); }
+.ndraw__bar input { padding: 4px 8px; font: inherit; font-size: 13px; color: var(--tx); background: var(--bg); border: 1px solid var(--bd2); border-radius: 6px; }
+.ndraw__name { width: 180px; }
+.ndraw__sub { width: 150px; }
+.ndraw__count, .ndraw__hint { font-size: 13px; color: var(--tx2); }
+.ndraw__hint { color: var(--a700); }
+.ndraw__canvas { overflow: auto; contain: strict; }
+.ndraw__sheet { position: relative; min-height: 100%; background: radial-gradient(circle, var(--bd) 1px, transparent 1px) 0 0 / 16px 16px; }
+.ndraw__lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.ndraw__link { pointer-events: auto; cursor: pointer; outline: none; }
+.ndraw__hit { fill: none; stroke: transparent; stroke-width: 14; pointer-events: stroke; }
+.ndraw__line { fill: none; stroke: var(--tx3); stroke-width: 1.5; stroke-linejoin: round; pointer-events: none; }
+.ndraw__line--new { stroke: var(--a700); stroke-dasharray: 5 4; }
+.ndraw__link:hover .ndraw__line, .ndraw__link.is-on .ndraw__line { stroke: var(--a700); stroke-width: 2.5; }
+/* 구역은 무채색 — 청록 바탕(--a50)은 클라우드 탭에서 "공개 서브넷" 뜻이다 */
+.ndraw__zone { position: absolute; background: var(--hover); border: 1px solid var(--bd); border-radius: 8px; }
+.ndraw__zone.is-on { border-color: var(--a700); }
+.ndraw__zonehead {
+  width: 100%; padding: 8px 12px; font: inherit; font-size: 12px; font-weight: 600; text-align: left; color: var(--tx); background: none; border: 0;
+  border-radius: 8px; cursor: grab; touch-action: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; -webkit-user-select: none; user-select: none;
+}
+.ndraw__grip { position: absolute; right: 0; bottom: 0; width: 20px; height: 20px; cursor: nwse-resize; touch-action: none; }
+.ndraw__grip::after { content: ''; position: absolute; right: 5px; bottom: 5px; width: 8px; height: 8px; border: solid var(--bd2); border-width: 0 2px 2px 0; }
+.ndraw__node {
+  position: absolute; display: flex; align-items: center; gap: 8px; padding: 0 10px; font: inherit; text-align: left; color: var(--tx); background: var(--bg);
+  border: 1px solid var(--bd2); border-radius: 6px; cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none;
+}
+.ndraw__node:active { cursor: grabbing; }
+.ndraw__node.is-on, .ndraw__node.is-from { border-color: var(--a700); box-shadow: 0 0 0 1px var(--a700); }
+.ndraw__node.is-gone { border-style: dashed; border-color: var(--amber); }
+.ndraw__label em { margin-right: 4px; font-style: normal; color: var(--amber); }
+.ndraw__node:focus-visible, .ndraw__zonehead:focus-visible, .ndraw__tool:focus-visible, .ndraw__asset:focus-visible, .ndraw__card:focus-visible { outline: 2px solid var(--a700); outline-offset: 2px; }
+.ndraw__sheet.is-linking .ndraw__node:not(.is-from) { cursor: pointer; }
+.ndraw__port {
+  position: absolute; right: -8px; top: 50%; width: 14px; height: 14px; margin-top: -7px; background: var(--bg); border: 2px solid var(--a700); border-radius: 50%;
+  cursor: crosshair; opacity: 0;
+}
+.ndraw__port::before { content: ''; position: absolute; inset: -8px; }
+.ndraw__node:hover .ndraw__port, .ndraw__node.is-on .ndraw__port { opacity: 1; }
+.ndraw__start { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 16px; padding: 16px; }
+.ndraw__start h2 { margin: 0; font-size: 16px; font-weight: 650; }
+.ndraw__cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.ndraw__card { display: grid; justify-items: center; gap: 8px; width: 200px; padding: 12px; font: inherit; font-size: 13px; color: var(--tx); background: var(--bg); border: 1px solid var(--bd2); border-radius: 8px; cursor: pointer; }
+.ndraw__card:hover { border-color: var(--a700); }
+.ndraw__mini { width: 100%; height: 112px; }
+.ndraw__minizone { fill: var(--hover); stroke: var(--bd2); stroke-width: 4; }
+.ndraw__miniline { fill: none; stroke: var(--tx3); stroke-width: 6; }
+.ndraw__minibox { fill: var(--bg); stroke: var(--a700); stroke-width: 6; }
+.ndraw__ghost { position: fixed; z-index: 20; translate: -50% -50%; padding: 6px 12px; font-size: 13px; color: var(--tx); background: var(--bg); border: 1px dashed var(--a700); border-radius: 6px; pointer-events: none; }
+@media (max-width: 720px) {
+  .ndraw__body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(420px, 1fr); height: auto; }
+  .ndraw__side { border-right: 0; border-bottom: 1px solid var(--bd); max-height: 220px; }
+  .ndraw__tools { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); }
+  .ndraw__canvas { min-height: 420px; }
+}
 
 /* 네트워크 구성도 클라우드 탭(screens "클라우드 탭", 기준 그림 docs/design/mockup/cloud-map-1223/README.md v1.0 · 리뷰 R-294).
    상자 · 띠 · 화살표 자리는 core/domain/cloud/map-layout.ts 가 계산한다 — 여기는 모양만. 그림 영역만 가로 스크롤 */
