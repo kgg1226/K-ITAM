@@ -113,6 +113,12 @@ body {
  * "보/임" 처럼 끊긴다. `break-word` 는 넘칠 때만 끊는다. 칸마다 더 좁게 정한 규칙(`overflow-wrap: anywhere`)은 그대로 이긴다
  */
 th, td, button { word-break: keep-all; overflow-wrap: break-word; }
+/*
+ * 폼 컨트롤은 브라우저가 body 의 글꼴을 물려주지 않는다 — 운영체제 기본 글꼴이 아니라 본문 글꼴(--font)로(design-system "타이포", 리뷰 R-327).
+ * :where() 로 우선순위 0 — 고정폭 칸(.login__code · .fb-screen input 등) 같은 클래스 규칙이 그대로 이긴다.
+ * font: inherit 는 쓰지 않는다 — 줄 높이와 크기를 정하지 않은 컨트롤의 글자 크기까지 바뀐다(R-327 완료 조건)
+ */
+:where(button, input, select, textarea) { font-family: inherit; }
 
 /* ── 공통 뼈대 — 사이드바 232px · 상단 · 본문(screens.md "공통 뼈대", 화면 시안 v1.6) ─────────── */
 .shell { display: grid; grid-template-columns: 232px minmax(0, 1fr); min-height: 100vh; }
@@ -2851,7 +2857,7 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
 .audit__open { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
 .audit__open label span { display: block; font-size: 12px; color: var(--tx2); margin-bottom: 4px; }
 .audit__open input {
-  height: 32px; min-width: 14rem; border: 1px solid var(--bd2); border-radius: var(--r);
+  height: 32px; width: 14rem; max-width: 100%; border: 1px solid var(--bd2); border-radius: var(--r);
   background: var(--bg); color: var(--tx); padding: 0 8px; font-size: 14px;
 }
 .audit__open input:focus { border-color: var(--a400); outline: 2px solid var(--a200); }
@@ -3517,7 +3523,6 @@ a.op-toggle__btn:hover { background: var(--hover); }
 /* 검색형 사람 선택(13-362 · 리뷰 R-280, core/ui/person-pick.tsx) — 여러 사람 칸은 체크 목록과 같은 자리 · 단추, 한 사람 칸은 선택 칸 자리.
    펼치면 맨 위 검색 입력, 후보 이름 · 조직(12px --tx3), 휴직 · 퇴사는 회색 태그. 결과 없음 13px --tx3 */
 .check-menu__btn[aria-expanded="true"] { border-color: var(--a700); }
-button.check-menu__btn { font-family: inherit; }
 .pick__chips { list-style: none; display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 6px; padding: 0; }
 .pick__chip { display: inline-flex; align-items: center; gap: 2px; padding: 2px 4px 2px 8px; border: 1px solid var(--bd); border-radius: 999px; font-size: 13px; max-width: 100%; }
 .pick__chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -3556,6 +3561,9 @@ button.check-menu__btn { font-family: inherit; }
 
 /* 즉시 반영 거르기 폼 — "적용" 버튼 없음(S-1, core/ui/auto-filter.tsx) */
 .auto-filter { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; margin: 0 0 16px; }
+/* 너비를 정하지 않은 입력 칸은 글꼴에 따라 기본 너비가 바뀐다 — 본문 글꼴을 쓰기 전 너비(약 200px)로 고정(리뷰 R-327) */
+.filter-bar__form input[type=search], .ip-guard__add-field { width: 12.5rem; max-width: 100%; }
+.asset-form .date-field > .date-input, .contract-form .date-field > .date-input { width: 12.5rem; flex: 1 1 auto; }
 
 /* 날짜 입력 칸 — yyyy/mm/dd(9-5, core/ui/date-input.tsx). 브라우저 날짜 칸을 쓰지 않는다 */
 .date-input { width: 9.5rem; text-align: left; }
@@ -4662,8 +4670,6 @@ a.people-fig__chip[aria-current] { border-color: var(--a700); color: var(--a700)
 
 /* 구성도 그리기(screens "구성도 그리기", 03-flows 48). 왼쪽 장비 · 자산, 오른쪽 그림. 장비 · 선 · 구역의 자리는 modules/asset-map/drawing.ts 가 계산한다 */
 .ndraw { display: grid; gap: 16px; }
-/* 링크 모양 버튼과 나란히 서는 버튼 — 브라우저 기본 글꼴이 아니라 본문 글꼴로 */
-.ndraw .btn, .netmap .btn { font-family: inherit; }
 .ndraw__body { display: grid; grid-template-columns: 192px minmax(0, 1fr); border: 1px solid var(--bd); border-radius: 8px; overflow: hidden; height: max(560px, calc(100dvh - 200px)); }
 .ndraw__side { border-right: 1px solid var(--bd); padding: 12px; overflow-y: auto; }
 .ndraw__side h2 { margin: 0 0 8px; font-size: 12px; font-weight: 600; color: var(--tx3); }
