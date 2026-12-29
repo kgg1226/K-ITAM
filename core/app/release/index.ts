@@ -30,7 +30,7 @@ export async function checkReleases(fetchImpl?: ReleaseFetch, now = new Date()):
   try {
     const url = `${API}/repos/${repo}/releases?per_page=50`
     const init: RequestInit = {
-      headers: { accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28', 'user-agent': 'K-ITAM' },
+      headers: { accept: 'application/vnd.github+json', 'x-github-api-version': '2026-03-10', 'user-agent': 'K-ITAM' },
       signal: AbortSignal.timeout(RELEASE_TIMEOUT_MS),
       cache: 'no-store',
     }

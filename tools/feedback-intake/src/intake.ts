@@ -194,7 +194,7 @@ export function githubApi(repo: string, token: string): Api {
       method,
       headers: {
         accept: 'application/vnd.github+json',
-        'x-github-api-version': '2022-11-28',
+        'x-github-api-version': '2026-03-10',
         authorization: `Bearer ${token}`,
         'user-agent': 'k-itam-feedback-intake',
         ...(body === undefined ? {} : { 'content-type': 'application/json' }),
