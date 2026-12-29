@@ -124,6 +124,11 @@ export type Slot = {
    * 설정 화면과 대시보드 외부 연동 오류 표시가 같은 값(`IntegrationStatus`)을 읽는다. 모음 함수는 `integrationsOf`
    */
   integrations?: IntegrationEntry[]
+  /**
+   * CSV 가져오기 종류(03-decisions 13-387 · 리뷰 R-322, flows/integrity 14-0). 가져오기 화면(`/import`, integrity)이 모음 함수 `importsOf` 로
+   * 받아 종류 선택과 종류 화면을 그린다 — 가져오기 화면은 다른 모듈을 import 하지 않는다
+   */
+  imports?: ImportEntry[]
   /** 설정 검색에 오를 항목. 권한이 없으면 `can` 이 걸러 목록에도 결과에도 없다 */
   settings?: SettingItem[]
   /** 이 모듈이 가진 정보의 공개 범위 선언(`modules/<이름>/visibility.ts`). 열쇠는 모듈끼리 겹치지 않는다 */
@@ -362,6 +367,28 @@ export type IntegrationEntry = {
   /** **지연 로더** — `slot.ts` 가 service 를 정적으로 import 하지 않게 */
   load: () => Promise<IntegrationProbe>
   /** 이 연결이 속한 **기능** — 비우면 모듈의 `slot.feature`. 꺼진 기능의 연결은 모음 함수가 뺀다 */
+  feature?: FeatureId
+}
+
+/** 가져오기 종류 화면이 받는 값 — 주소의 질의는 종류 화면이 자기 것만 읽는다(자산의 `?class=`) */
+export type ImportKindProps = { ctx: Ctx; locale: string; searchParams: Record<string, string | string[] | undefined> }
+/** 가져오기 종류 화면 — 서버 컴포넌트. 자기 모듈의 service 만 부른다 */
+export type ImportKindRender = (props: ImportKindProps) => ReactNode | Promise<ReactNode>
+
+/** 가져오기 종류 등록 하나(flows/integrity 14-0) */
+export type ImportEntry = {
+  /** 주소 `?kind=` 의 값 — 영문 소문자. 모듈끼리 겹치지 않는다 */
+  kind: string
+  order: number
+  /** 종류 선택의 이름(화면의 말) */
+  label: string
+  /** 기존 화면과 같은 `policy.ts` 의 `can*` — api 의 권한 검사는 api 가 따로 한다 */
+  can: (ctx: Ctx) => boolean
+  /** 권한 밖의 추가 조건(접속 위치 기록 켜짐 등). 비우면 늘 참 */
+  enabled?: () => Promise<boolean>
+  /** **지연 로더** — 조각과 같은 이유(slot.ts 가 화면 · service 를 정적으로 import 하지 않는다) */
+  load: () => Promise<{ default: ImportKindRender }>
+  /** 이 종류가 속한 **기능** — 비우면 모듈의 `slot.feature`. 꺼진 기능의 종류는 모음 함수가 뺀다 */
   feature?: FeatureId
 }
 
@@ -1025,6 +1052,39 @@ export async function integrationLinesFrom(
     }
   }))
   return got.filter((x): x is IntegrationLine => x !== null)
+}
+
+/**
+ * 가져올 수 있는 종류(flows/integrity 14-0) — 켠 기능 · 권한 · 추가 조건으로 거르고 순서대로. 비면 가져오기 화면은 권한 없음이다.
+ * 추가 조건을 읽지 못하면 그 종류만 빼고 로그를 남긴다
+ */
+export async function importsOf(ctx: Ctx): Promise<ImportEntry[]> {
+  return importsFrom(importEntries(), ctx)
+}
+
+/** 모듈이 등록한 가져오기 종류 전부(기능 칸을 채운 것) — 거르기 전 */
+export function importEntries(): ImportEntry[] {
+  return slots.flatMap((s) => stamped(s, s.imports))
+}
+
+/** `importsOf` 의 몸통 — 등록을 받아 테스트가 가짜 등록으로도 돌린다 */
+export async function importsFrom(all: readonly ImportEntry[], ctx: Ctx): Promise<ImportEntry[]> {
+  const allowed = all.filter(featureOn(ctx)).filter((e) => e.can(ctx))
+  const on = await Promise.all(allowed.map(async (e) => {
+    if (!e.enabled) return true
+    try {
+      return await e.enabled()
+    } catch (err) {
+      log.warn({ importKind: e.kind, ...errFields(err) }, '가져오기 종류의 조건을 읽지 못했다')
+      return false
+    }
+  }))
+  return allowed.filter((_, i) => on[i]).sort((a, b) => a.order - b.order)
+}
+
+/** 주소의 `kind` 로 열 종류 — 없거나 가져올 수 없는 종류이면 가능한 첫 종류, 가능한 종류가 없으면 null(14-0 "선택") */
+export function pickImport<T extends Pick<ImportEntry, 'kind'>>(kinds: readonly T[], kind: string | undefined): T | null {
+  return kinds.find((k) => k.kind === kind) ?? kinds[0] ?? null
 }
 
 /** 오늘 할 일 등록 — 켠 기능 · 권한으로 거르고 순서대로. 그리기는 `core/ui/today-board.tsx` */

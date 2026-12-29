@@ -1,6 +1,7 @@
 import type { Slot } from '@/core/slots'
-import { canSeeCost, canSeeField } from '@/core/domain/auth/policy'
+import { canManageCost, canSeeCost, canSeeField } from '@/core/domain/auth/policy'
 import { canWritePurchase, fields } from './visibility'
+import { ko } from './locales/ko'
 
 // 층 2 — 아래 원장(lifecycle·account)을 읽어 판단한다.
 // 소프트웨어 현황 화면은 좌석과 비용을 함께 보여주는 조합 화면이므로 이 모듈이 소유한다.
@@ -11,6 +12,8 @@ export const slot: Slot = {
   layer: 2,
   // 이 모듈이 가진 정보의 공개 범위(07-permissions, 단계 U-4)
   visibility: Object.values(fields),
+  // 가져오기 종류(flows/integrity 14-0 · 리뷰 R-322) — 화면은 자산 › CSV 가져오기 한 곳. 비용·계약 ⋯ 이 이 종류로 연결한다
+  imports: [{ kind: 'purchase', order: 4, label: ko.purchaseImport.kind, can: canManageCost, load: () => import('./pages/purchase-import') }],
   // 자산 상세 "라이프사이클" 축의 왼쪽 끝 = 취득일(03-decisions 13-252 · 리뷰 R-190). "구매 정보" 조각과 같은 판정 — 숨김이면 날을 돌려주지 않는다
   assetDays: async (ctx, assetId) => {
     const { assetAcquiredDays } = await import('./reads')

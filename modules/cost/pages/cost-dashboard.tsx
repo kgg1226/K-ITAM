@@ -15,7 +15,7 @@ import { getCostSummary, listAccruals, listContracts, listRenewals } from '../se
 import type { ContractCycle } from '../dto'
 import { ko } from '../locales/ko'
 import { amount, rate, won } from '@/core/domain/money-view'
-import { contractHref, softwareHref } from '@/core/ui/links'
+import { contractHref, importHref, softwareHref } from '@/core/ui/links'
 import { canManageCost, canSeeCost, canSeeField } from '@/core/domain/auth/policy'
 import { notFound } from 'next/navigation'
 import { fields } from '../visibility'
@@ -47,7 +47,7 @@ export default async function CostDashboardPage(props: {
   const tabs = tabsOf(ctx, '/costs')
   const { locale } = await props.params
   // 더 보기(⋯) — 구매 정보 가져오기(`cost` 수정, 03-flows 14-2 · 리뷰 R-192). 두 탭 머리에 같게 둔다
-  const more = canManageCost(ctx) ? [{ label: ko.purchaseImport.menu, href: `/${locale}/costs/purchase-import` }] : undefined
+  const more = canManageCost(ctx) ? [{ label: ko.purchaseImport.menu, href: importHref(locale, 'purchase') }] : undefined
   const q = await props.searchParams
 
   // 탭 둘(03-decisions 13-186, 리뷰 R-98) — "월별"(기본, 아래 화면 그대로) · "비교"(예전 대시보드의 소프트웨어 · 하드웨어 비용 카드를 그대로)

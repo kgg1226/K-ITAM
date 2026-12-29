@@ -182,8 +182,11 @@ export const accessLocationHref = (
   locale: string, q: { person?: string | null; asset?: string | null; filter?: 'unconfirmed' | 'abroad' | null } = {},
 ) => at(locale, '/settings/access-location', q)
 
-/** 접속 위치 가져오기 */
-export const accessImportHref = (locale: string) => at(locale, '/settings/access-location/import')
+/**
+ * CSV 가져오기(자산 화면의 탭, flows/integrity 14-0 · 리뷰 R-322) — `kind` 는 종류(asset · people · training · purchase · access).
+ * 업무 화면의 ⋯ 메뉴가 이 주소로 연결한다
+ */
+export const importHref = (locale: string, kind?: string) => at(locale, '/import', { kind })
 
 /** 최고 관리자 설정 › 접속 위치(켜기 · 근무지) */
 export const accessSettingHref = (locale: string) => at(locale, '/admin/access-location')

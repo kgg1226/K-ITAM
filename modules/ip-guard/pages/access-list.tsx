@@ -9,7 +9,7 @@ import { PageHead } from '@/core/ui/page-head'
 import { StatusFilter } from '@/core/ui/status-filter'
 import { FilterBar } from '@/core/ui/filter-bar'
 import { ListEmpty } from '@/core/ui/list-empty'
-import { accessImportHref, accessLocationHref } from '@/core/ui/links'
+import { accessLocationHref, importHref } from '@/core/ui/links'
 import { ACCESS_FILTERS, countAccessFilters, listAccessLocations } from '../service'
 import { ko } from '../locales/ko'
 import { AccessCredit, AccessRows } from './access-rows'
@@ -44,7 +44,7 @@ export default async function AccessListPage(props: {
       <Tabs items={tabsOf(ctx, '/settings/access-location')} current="/settings/access-location" locale={locale} />
       <PageHead
         title={t.title} count={list.total}
-        more={list.on ? [{ label: t.importOpen, href: accessImportHref(locale) }] : undefined}
+        more={list.on ? [{ label: t.importOpen, href: importHref(locale, 'access') }] : undefined}
       />
       <FilterBar label={t.title} buttons={(
         <StatusFilter

@@ -6,7 +6,9 @@ export const ko = {
 
   importTitle: 'CSV 가져오기',
   // 설명문은 시안 그대로다(05-questions U1-2 — 둘째 문장은 단계 U-9 에서 옮겼다).
-  importHelp: 'CSV 파일로 자산을 일괄 등록하거나 수정합니다. 분류마다 입력할 속성이 다르므로, 먼저 분류를 선택해 예시 파일을 받으십시오.',
+  /** 가져오기 종류 선택의 이름(flows/integrity 14-0) — 자산 · 그 밖의 종류는 각 모듈이 등록한다 */
+  importKindAsset: '자산',
+  importKindLabel: '가져올 종류',
   templateTitle: '예시 CSV 파일 다운로드',
   templateManage: '속성 정의에서 관리 →',
   templateClasses: '가져올 분류',

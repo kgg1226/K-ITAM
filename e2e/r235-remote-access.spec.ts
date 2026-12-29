@@ -20,8 +20,8 @@ function kstAgo(days: number, minute: number): string {
 test('원격 접속 기록 — 출처 칸 · 예시 CSV · 출처 열 · 외부 연동 줄 (R-235)', async ({ page }) => {
   test.skip(process.env.E2E_EMPTY_DB !== '1', '빈 테스트 DB 에서만 — E2E_EMPTY_DB=1(r195 가 접속 위치 기록을 켠 뒤)')
   const errors = watchErrors(page)
-  const probe = await page.request.get('/ko/settings/access-location/import')
-  test.skip(probe.status() === 404, '접속 위치 기록이 꺼져 있다 — r195 를 먼저 돌린다')
+  await page.goto('/ko/import?kind=access')
+  test.skip(!(await page.getByRole('link', { name: '원격 접속 기록', exact: true }).count()), '접속 위치 기록이 꺼져 있다 — r195 를 먼저 돌린다')
 
   // ① ⋯ 메뉴 이름
   await page.goto('/ko/settings/access-location')
@@ -29,7 +29,9 @@ test('원격 접속 기록 — 출처 칸 · 예시 CSV · 출처 열 · 외부 
   const open = page.getByRole('menuitem', { name: '원격 접속 기록 가져오기' }).or(page.getByRole('link', { name: '원격 접속 기록 가져오기' }))
   await expect(open).toBeVisible()
   await open.click()
-  await expect(page.getByRole('heading', { level: 1, name: '원격 접속 기록 가져오기' })).toBeVisible()
+  await page.waitForURL(/\/ko\/import\?kind=access$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'CSV 가져오기' })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: '가져올 종류' }).locator('[aria-current="page"]')).toHaveText('원격 접속 기록')
 
   // ② 형식 안내 문장 대신 예시 CSV — 가져오기가 읽는 머리, 지어낸 값만
   const link = page.getByRole('link', { name: '예시 파일 다운로드' })

@@ -246,10 +246,11 @@ export const ko = {
   orgSplitNoChild: '하위 조직이 없습니다',
   orgFigEmpty: '아직 기록이 없습니다',
   // ── 임직원 가져오기(03-flows 14-1, 리뷰 R-176) — 단계 · 건수 줄은 자산 가져오기와 같은 모양(13-240)
-  peopleImport: 'CSV 가져오기',
-  peopleImportTitle: '임직원 CSV 가져오기',
+  peopleImport: '임직원 가져오기',
+  /** 가져오기 종류 선택의 이름(flows/integrity 14-0) */
+  importKindPeople: '임직원',
+  importKindTraining: '교육 이수',
   peopleImportBack: '← 임직원 목록',
-  peopleImportHelp: '이메일로 기존 임직원과 대조해 신규는 재직으로 등록하고, 변경된 칸만 수정합니다. 퇴사 처리 · 로그인 계정은 만들지 않습니다.',
   peopleTemplateTitle: '예시 CSV 파일 다운로드',
   peopleTemplateCols: (n: number) => `열 ${n}개`,
   peopleTemplateOptional: '비워도 됨',

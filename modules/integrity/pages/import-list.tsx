@@ -1,21 +1,15 @@
-import Link from 'next/link'
+import { notFound } from 'next/navigation'
 import { requireCtx } from '@/core/auth/require-ctx'
-import { orNotFound } from '@/core/http/page-guard'
-import { tabsOf } from '@/core/slots'
+import { importsOf, pickImport, tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
-import { showDate } from '@/core/ui/date'
 import { PageHead } from '@/core/ui/page-head'
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-import { getImportTemplatePlan, listImports } from '../service'
+import { ImportKinds } from '@/core/ui/import-kinds'
 import { ko } from '../locales/ko'
-import { RevertDialog, UploadForm } from './import-actions'
-import { ImportSteps } from './import-steps'
-import { ImportTemplate } from './import-template'
 
 /**
- * CSV 가져오기 — 예시 파일 받기 · 올리기와 이력(03-flows 14, screens "CSV 가져오기"). 되돌리기는 이력에서 들어간다.
- * 고른 분류는 주소의 `?class=` 다(여럿, 고른 순서).
+ * CSV 가져오기 — 자산 화면의 탭(screens/integrity "가져오기 공통", flows/integrity 14-0, 03-decisions 13-387 · 리뷰 R-322).
+ * 제목 → 종류 선택 → 종류 화면(단계 네 칸부터) 순서. 종류는 core 의 모음 함수(`importsOf`)로 받고 다른 모듈을 import 하지 않는다.
+ * `?kind=` 가 없거나 가져올 수 없는 종류이면 가능한 첫 종류, 가능한 종류가 없으면 권한 없음(404).
  */
 export default async function ImportListPage(props: {
   params: Promise<{ locale: string }>
@@ -23,50 +17,21 @@ export default async function ImportListPage(props: {
 }) {
   const ctx = await requireCtx()
   const { locale } = await props.params
-  const raw = (await props.searchParams).class
-  const classIds = (Array.isArray(raw) ? raw : raw ? [raw] : []).filter((x) => UUID.test(x))
-  const [batches, template] = await Promise.all([
-    orNotFound(listImports(ctx)),
-    orNotFound(getImportTemplatePlan(ctx, classIds)),
-  ])
+  const searchParams = await props.searchParams
+  const kinds = await importsOf(ctx)
+  const raw = searchParams.kind
+  const now = pickImport(kinds, Array.isArray(raw) ? raw[0] : raw)
+  if (!now) notFound()
+  const { default: Kind } = await now.load()
 
   return (
-    <section className="import">
+    <section className="import-hub">
       <Tabs items={tabsOf(ctx, '/import')} current="/import" locale={locale} />
-      <PageHead title={ko.importTitle} desc={ko.importHelp} />
-      <ImportSteps current={1} />
-      <ImportTemplate t={template} locale={locale} />
-      <section className="card import__upload" aria-label={ko.uploadTitle}>
-        <h2>{ko.uploadTitle}</h2>
-        <UploadForm locale={locale} />
-        <p className="form-help">{ko.uploadNote}</p>
-        <p className="form-help">{ko.importRule}</p>
-        <p className="form-help">{ko.importFormat}</p>
-      </section>
-
-      <h2 className="import__sub">{ko.importHistory}</h2>
-      {batches.length === 0 ? <p className="empty">{ko.importHistoryEmpty}</p> : (
-        <div className="table-scroll">
-          <table className="import__table">
-            <thead><tr><th>{ko.importColFile}</th><th>{ko.importColWhen}</th><th>{ko.colStatus}</th><th>{ko.importColResult}</th><th>{ko.actions}</th></tr></thead>
-            <tbody>
-              {batches.map((b) => (
-                <tr key={b.id}>
-                  <td><Link href={`/${locale}/import/${b.id}`}>{b.filename}</Link></td>
-                  <td className="num">{showDate(b.uploadedAt)}</td>
-                  <td><span className="tag">{ko.importStatus[b.status]}</span></td>
-                  <td className="form-help">
-                    {b.created === null ? ko.importRowCount(b.rowCount) : ko.importCounts({
-                      created: b.created ?? 0, updated: b.updated ?? 0, unchanged: b.unchanged ?? 0, conflict: b.conflict ?? 0, error: b.error ?? 0,
-                    })}
-                  </td>
-                  <td>{b.revertable && <RevertDialog batchId={b.id} version={b.version} />}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      <PageHead title={ko.importTitle} />
+      {kinds.length > 1 && (
+        <ImportKinds locale={locale} kinds={kinds.map((k) => ({ kind: k.kind, label: k.label }))} current={now.kind} label={ko.importKindLabel} />
       )}
+      <Kind key={now.kind} ctx={ctx} locale={locale} searchParams={searchParams} />
     </section>
   )
 }

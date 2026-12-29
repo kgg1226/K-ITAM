@@ -68,6 +68,8 @@ export const ko = {
     today: '해외 접속',
     // 가져오기
     importTitle: '원격 접속 기록 가져오기',
+    /** 가져오기 종류 선택의 이름(flows/integrity 14-0) */
+    importKind: '원격 접속 기록',
     // 파일 형식 안내는 화면 글 대신 예시 CSV 다운로드(design-system v3.9, 리뷰 R-235)
     importFile: '원격 접속 기록 CSV',
     importLimit: 'CSV UTF-8 · 5MB · 20,000행까지',

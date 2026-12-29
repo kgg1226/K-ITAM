@@ -699,7 +699,8 @@ export const ko = {
     /** 읽지 않는 열(리뷰 R-248 — 화면 파일에서 옮김) */
     unread: ['이름'],
     menu: '구매 정보 가져오기',
-    title: '구매 정보 가져오기',
+    /** 가져오기 종류 선택의 이름(flows/integrity 14-0) */
+    kind: '구매 정보',
     back: '← 비용·계약',
     templateTitle: '예시 CSV 파일 다운로드',
     templateCols: (n: number) => `열 ${n}개`,
