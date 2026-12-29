@@ -86,7 +86,7 @@ test('관리자 — 서약 입력 · 교육 이수 가져오기 · 보안 필터
   const preview = page.getByRole('region', { name: '미리보기' })
   await expect(page.getByRole('heading', { name: '미리보기' })).toBeFocused()
   await expect(preview.locator('.people-import__counts')).toHaveText(/이수\s*1\s*미등록\s*1\s*오류\s*1/)
-  await expect(preview.locator('.people-import__counts .is-warn')).toHaveText(/오류\s*1/)
+  await expect(preview.locator('.people-import__counts .is-error')).toHaveText(/오류\s*1/) // 오류는 붉은색(13-387 ③)
   await expect(preview.locator('.people-import__errors li')).toHaveCount(1)
   await expect(preview.locator('.people-import__errors li')).toContainText('4행')
   await expect(preview.locator('.people-import__errors li')).toContainText('이수일 형식이 맞지 않습니다: "2026-13-01"')
@@ -99,7 +99,7 @@ test('관리자 — 서약 입력 · 교육 이수 가져오기 · 보안 필터
   }
   await page.evaluate(() => { document.documentElement.dataset.theme = 'light' })
   await page.setViewportSize({ width: 1280, height: 900 })
-  await preview.getByRole('button', { name: '오류 1줄을 빼고 1건 적용' }).click()
+  await preview.getByRole('button', { name: '오류 1행을 빼고 1건 적용' }).click()
   await expect(page.getByRole('status').filter({ hasText: '교육 이수' })).toHaveText('교육 이수 1건을 기록했습니다.')
 
   // 정기 점검 탭 — "교육 이수 확인" 연 1회 줄, 줄 끝 링크는 목록 "올해 교육 미이수" 필터

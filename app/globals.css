@@ -2899,7 +2899,6 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
 .import__form, .import__apply { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin: 8px 0 14px; }
 .import__form label span { display: block; font-size: 12px; color: var(--tx2); margin-bottom: 4px; }
 /* 원격 접속 기록 가져오기 — 출처 칸은 파일 칸 위 한 줄(리뷰 R-235). 다른 선택 칸과 같은 높이 · 테두리 */
-.access-import__example { margin: 0 0 4px; }
 .access-import__source { flex: 1 1 100%; }
 .access-import__source select {
   min-width: 12rem; max-width: 100%; height: 32px; padding: 0 8px; border: 1px solid var(--bd2); border-radius: var(--r);
@@ -2908,7 +2907,8 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
 .access-import__source select:focus { outline: 2px solid var(--a200); outline-offset: -1px; border-color: var(--a400); }
 .import__sub { font-size: 14px; margin: 24px 0 8px; }
 .import__counts { margin: 0 0 6px; font-size: 14px; }
-.import__counts .is-warn { color: var(--amber); } /* 결과 줄 충돌 · 오류 1 이상 — 주의는 주황(design-system, 13-239) */
+.import__counts .is-warn { color: var(--amber); } /* 자산 미리보기 · 결과 줄 — 충돌 1 이상은 주황, 오류 1 이상은 붉은색(13-387 ③) */
+.import__counts .is-error { color: var(--red); }
 .import__when { font-size: 13px; color: var(--tx3); }
 .import__note { margin: 0 0 6px; font-size: 13px; }
 .import__table { width: 100%; min-width: 40rem; border-collapse: collapse; font-size: 14px; }
@@ -2977,34 +2977,38 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
 }
 .import__revert ul { margin: 4px 0 8px; padding-left: 18px; font-size: 13px; }
 
-/* ── 임직원 가져오기(03-flows 14-1, 리뷰 R-176, 기준 그림 people-import-1214) — 단계 · 칩 · 올리기는 자산 가져오기 조각을 그대로 쓴다
-   구매 정보 가져오기(03-flows 14-2, 리뷰 R-192)도 같은 꼴이다 — 건수 줄은 오류만 붉은색, 계약 연동은 무채색(03-flows 14-2) */
+/* ── 가져오기 진행 화면 공통(core/ui/import-flow, screens/integrity "가져오기 공통", 리뷰 R-321) — 임직원 · 교육 이수 · 구매 정보 · 원격 접속 기록이 같은 틀이다.
+   단계 · 칩 · 업로드는 자산 가져오기 조각을 그대로 쓴다. 건수 줄은 1 이상일 때 오류만 붉은색, 충돌 · 해외는 주황(13-387 ③).
+   `people-import__…` · `purchase-import__…` · `access-import__…` 이름은 테스트가 찾는 이름으로만 남는다(꾸밈은 `import-flow__…`) */
 .people-import, .purchase-import { max-width: 1100px; }
-.people-import__card, .purchase-import__card { display: flex; flex-direction: column; gap: 14px; margin: 0 0 18px; }
-.people-import__card h2, .purchase-import__card h2 { font-size: 16px; margin: 0; }
-.people-import__card h2:focus, .purchase-import__card h2:focus { outline: none; }
-.people-import__card h2:focus-visible, .purchase-import__card h2:focus-visible { outline: 2px solid var(--a400); outline-offset: 2px; }
-.people-import__opt, .purchase-import__opt { font-family: var(--font); font-size: 12px; color: var(--tx3); }
-.people-import__card > .band, .purchase-import__card > .band { margin: 0; }
-/* 건수 줄 — 이름은 보조 글, 숫자는 굵게. 오류가 1 이상이면 이름 · 숫자 모두 주의색(13-239 과 같은 색) */
-.people-import__counts, .purchase-import__counts { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; padding: 12px 16px; border: 1px solid var(--bd); border-radius: 8px; }
-.people-import__counts span, .purchase-import__counts span { color: var(--tx2); }
-.people-import__counts b, .purchase-import__counts b { font-size: 16px; color: var(--tx); margin-left: 4px; }
-.people-import__counts .is-warn, .people-import__counts .is-warn b, .purchase-import__counts .is-warn, .purchase-import__counts .is-warn b { color: var(--amber); }
-.people-import__errors, .purchase-import__errors { margin: 0; padding: 0; list-style: none; border: 1px solid var(--bd); border-radius: 8px; font-size: 14px; }
-.people-import__errors li, .purchase-import__errors li { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); gap: 12px; padding: 9px 16px; border-bottom: 1px solid var(--bd); }
-.people-import__errors li:last-child, .purchase-import__errors li:last-child { border-bottom: 0; }
-.people-import__row, .purchase-import__row { color: var(--red); font-weight: 600; text-align: left; }
-.people-import__why, .purchase-import__why { display: block; overflow-wrap: anywhere; }
-.people-import__actions, .purchase-import__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; }
-.people-import__none, .purchase-import__none { font-size: 13px; color: var(--tx3); }
+.import-flow__card { display: flex; flex-direction: column; gap: 14px; margin: 0 0 18px; }
+.import-flow__card h2 { font-size: 16px; margin: 0; }
+.import-flow__card h2:focus { outline: none; }
+.import-flow__card h2:focus-visible { outline: 2px solid var(--a400); outline-offset: 2px; }
+.import-flow__card > .band { margin: 0; }
+.import-flow__card > .btn { align-self: flex-start; }
+.import-flow__opt { font-family: var(--font); font-size: 12px; color: var(--tx3); }
+.import-flow__example { margin: 0 0 4px; }
+/* 건수 줄 — 이름은 보조 글, 숫자는 굵게. 색은 이름 · 숫자 모두 */
+.import-flow__counts { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; padding: 12px 16px; border: 1px solid var(--bd); border-radius: 8px; }
+.import-flow__counts span { color: var(--tx2); }
+.import-flow__counts b { font-size: 16px; color: var(--tx); margin-left: 4px; }
+.import-flow__counts .is-warn, .import-flow__counts .is-warn b { color: var(--amber); }
+.import-flow__counts .is-error, .import-flow__counts .is-error b { color: var(--red); }
+.import-flow__errors { margin: 0; padding: 0; list-style: none; border: 1px solid var(--bd); border-radius: 8px; font-size: 14px; }
+.import-flow__errors li { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); gap: 12px; padding: 9px 16px; border-bottom: 1px solid var(--bd); }
+.import-flow__errors li:last-child { border-bottom: 0; }
+.import-flow__row { color: var(--red); font-weight: 600; text-align: left; }
+.import-flow__why { display: block; overflow-wrap: anywhere; }
+/* 목록 상한을 넘는 행 수 — 원격 접속 기록 50행(13-387 ③) */
+.import-flow__more { margin: -8px 0 0; font-size: 12px; color: var(--tx3); }
+.import-flow__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; }
+.import-flow__none { font-size: 13px; color: var(--tx3); }
 @media (max-width: 720px) {
-  .people-import__errors li, .purchase-import__errors li { grid-template-columns: 1fr; gap: 2px; }
-  .people-import__actions .btn, .purchase-import__actions .btn { flex: 1 1 auto; }
-  .people-import__none, .purchase-import__none { flex-basis: 100%; text-align: right; }
+  .import-flow__errors li { grid-template-columns: 1fr; gap: 2px; }
+  .import-flow__actions .btn { flex: 1 1 auto; }
+  .import-flow__none { flex-basis: 100%; text-align: right; }
 }
-.purchase-import__counts .is-error, .purchase-import__counts .is-error b { color: var(--red); }
-.purchase-import__card > .btn { align-self: flex-start; }
 
 /* ── 첨부 (03-flows 16, 단계 8) ── */
 .attachments { margin: 16px 0; }

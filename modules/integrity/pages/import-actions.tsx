@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import type { RevertPlanDto } from '../dto'
+import { importFlowText } from '@/core/locales/ko'
 import { ko } from '../locales/ko'
 
 async function message(res: Response) {
@@ -34,12 +35,13 @@ export function UploadForm({ locale }: { locale: string }) {
   )
 }
 
-export function ApplyBar({ batchId, version, created, updated, locale }: {
-  batchId: string; version: number; created: number; updated: number; locale: string
+export function ApplyBar({ batchId, version, created, updated, conflict, error: errorRows, locale }: {
+  batchId: string; version: number; created: number; updated: number; conflict: number; error: number; locale: string
 }) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const ready = created + updated
   async function send(action: 'apply' | 'discard') {
     if (action === 'apply' && !window.confirm(ko.importApplyConfirm(created, updated))) return
     setBusy(true); setError('')
@@ -53,7 +55,11 @@ export function ApplyBar({ batchId, version, created, updated, locale }: {
   return (
     <div className="import__apply">
       <p className="form-help">{ko.importDoneReady}</p>
-      <button type="button" className="btn btn--primary" disabled={busy || created + updated === 0} onClick={() => send('apply')}>{ko.importApply}</button>
+      {/* 충돌 · 오류 행은 적용하지 않으므로 버튼에 뺄 행 수를 적는다(screens/integrity "가져오기 공통", 0 인 항목은 생략) */}
+      <button type="button" className="btn btn--primary" disabled={busy || ready === 0} onClick={() => send('apply')}>
+        {ready === 0 ? importFlowText.off : importFlowText.apply(
+          [{ label: ko.importCountLabels[3], n: conflict }, { label: ko.importCountLabels[4], n: errorRows }], ready, ko.importUnit)}
+      </button>
       <button type="button" className="btn" disabled={busy} onClick={() => send('discard')}>{ko.importDiscard}</button>
       {error && <p className="field-error" role="alert">{error}</p>}
     </div>

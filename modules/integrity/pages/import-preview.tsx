@@ -31,15 +31,11 @@ export default async function ImportPreviewPage(props: { params: Promise<{ local
       />
       <ImportSteps current={p.batch.status === 'APPLIED' || p.batch.status === 'REVERTED' ? 4 : 3} />
 
-      {/* 적용한 · 되돌린 묶음의 결과 줄 — 미리보기 건수 줄과 같은 자리 · 항목 · 순서, 충돌 · 오류는 1 이상일 때만 주의색(13-239, 13-222) */}
+      {/* 적용한 · 되돌린 묶음의 결과 줄 — 미리보기 건수 줄과 같은 자리 · 항목 · 순서 · 색(13-239, 13-387 ③) */}
       {p.result && (
         <>
           <p className="import__counts num">
-            {resultCounts(p.batch).map(([label, n, warn], i) => (
-              <span key={label}>
-                {i > 0 && ' · '}{label} {warn ? <span className="is-warn">{n}</span> : n}
-              </span>
-            ))}
+            <CountSpans values={[p.batch.created, p.batch.updated, p.batch.unchanged, p.batch.conflict, p.batch.error].map((v) => v ?? 0)} />
             {' '}<span className="import__when">{ko.importResultWhen(showDate(p.batch.appliedAt), p.result.appliedBy)}</span>
           </p>
           {p.result.reverted !== null && (
@@ -51,10 +47,11 @@ export default async function ImportPreviewPage(props: { params: Promise<{ local
       {ready && (
         <>
           <p className="import__counts num">
-            {ko.importCounts(p.counts)}
+            <CountSpans values={[p.counts.created, p.counts.updated, p.counts.unchanged, p.counts.conflict, p.counts.error]} />
             {p.examples > 0 && <span className="tag">{ko.importExamples(p.examples)}</span>}
           </p>
-          <ApplyBar batchId={p.batch.id} version={p.batch.version} created={p.counts.created} updated={p.counts.updated} locale={locale} />
+          <ApplyBar batchId={p.batch.id} version={p.batch.version} created={p.counts.created} updated={p.counts.updated}
+            conflict={p.counts.conflict} error={p.counts.error} locale={locale} />
         </>
       )}
       {p.ignored.length > 0 && (
@@ -116,7 +113,11 @@ export default async function ImportPreviewPage(props: { params: Promise<{ local
 }
 
 /** 결과 줄의 다섯 항목 — [이름, 건수, 주의색]. 충돌 · 오류만 1 이상일 때 주의색(13-239 ①). */
-function resultCounts(b: { created: number | null; updated: number | null; unchanged: number | null; conflict: number | null; error: number | null }) {
-  const values = [b.created, b.updated, b.unchanged, b.conflict, b.error].map((v) => v ?? 0)
-  return ko.importCountLabels.map((label, i) => [label, values[i], i >= 3 && values[i] > 0] as const)
+/** 건수 줄의 칸 — 신규 · 변경 · 그대로 · 충돌 · 오류. 1 이상일 때 충돌은 주황, 오류는 붉은색(13-387 ③). 미리보기와 결과 줄이 같다 */
+function CountSpans({ values }: { values: number[] }) {
+  return ko.importCountLabels.map((label, i) => {
+    const n = values[i] ?? 0
+    const tone = n > 0 ? (i === 3 ? 'is-warn' : i === 4 ? 'is-error' : undefined) : undefined
+    return <span key={label}>{i > 0 && ' · '}{label} {tone ? <span className={tone}>{n}</span> : n}</span>
+  })
 }

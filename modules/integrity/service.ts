@@ -62,7 +62,7 @@ function readCsv(text: string): { header: Header; rows: RowValues[] } {
     if (e instanceof CsvError) throw new Invalid(e.message)
     throw e
   }
-  if (table.length < 2) throw new Invalid('머리글과 데이터가 한 줄 이상 있어야 합니다.')
+  if (table.length < 2) throw new Invalid('머리글과 데이터가 한 행 이상 있어야 합니다.')
   if (table.length - 1 > MAX_ROWS) throw new Invalid('2,000행까지 받습니다. 파일을 나눠 업로드하십시오.')
   const header = readHeader(table[0]!)
   if ('error' in header) throw new Invalid(header.error)

@@ -7,7 +7,6 @@ export const ko = {
   importTitle: 'CSV 가져오기',
   // 설명문은 시안 그대로다(05-questions U1-2 — 둘째 문장은 단계 U-9 에서 옮겼다).
   importHelp: 'CSV 파일로 자산을 일괄 등록하거나 수정합니다. 분류마다 입력할 속성이 다르므로, 먼저 분류를 선택해 예시 파일을 받으십시오.',
-  importSteps: ['예시 파일 다운로드', '파일 업로드', '미리보기 · 충돌 확인', '적용'],
   templateTitle: '예시 CSV 파일 다운로드',
   templateManage: '속성 정의에서 관리 →',
   templateClasses: '가져올 분류',
@@ -58,8 +57,10 @@ export const ko = {
   importCounts: (c: { created: number; updated: number; unchanged: number; conflict: number; error: number }) =>
     `신규 ${c.created} · 변경 ${c.updated} · 그대로 ${c.unchanged} · 충돌 ${c.conflict} · 오류 ${c.error}`,
   importExamples: (n: number) => `예시 행 ${n}건 건너뜀`,
-  /** 결과 줄의 항목 — 미리보기 건수 줄과 같은 순서(13-239 ①). */
+  /** 미리보기 · 결과 줄의 항목 — 같은 순서(13-239 ①). 1 이상일 때 충돌은 주황, 오류는 붉은색(13-387 ③) */
   importCountLabels: ['신규', '변경', '그대로', '충돌', '오류'] as const,
+  /** 적용 버튼의 단위 — "m건 적용"(공통 글 importFlowText.apply) */
+  importUnit: '건',
   importResultWhen: (at: string, who: string) => `· ${at} 적용 · ${who}`,
   importRevertedNote: (n: number, m: number) => `변경 ${n}건을 취소했습니다. 신규 등록 ${m}건은 그대로입니다.`,
   importIgnored: '가져오지 않는 칸',
@@ -70,7 +71,6 @@ export const ko = {
   importBlankCell: '(빈 칸)',
   importOld: '기존',
   importNew: '새 값',
-  importStepsLabel: '진행 단계',
   importColKind: '판정',
   importColDetail: '내용',
   importMatch: {

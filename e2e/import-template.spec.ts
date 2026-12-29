@@ -62,7 +62,7 @@ test('예시 파일 — 분류 둘의 속성 열이 한 번씩, 받은 파일을
   await expect(page.locator('.import__counts')).toContainText('예시 행 1건 건너뜀')
   await expect(page.locator('.import__counts')).toContainText('오류 0')
   await expect(page.locator('.import__table tbody tr')).toHaveCount(0)
-  await expect(page.locator('.import__steps li[aria-current="step"]')).toHaveText('3미리보기 · 충돌 확인')
+  await expect(page.locator('.import__steps li[aria-current="step"]')).toHaveText('3미리보기')
 
   // 휴대폰 너비에서 가로로 넘치지 않는다
   await page.setViewportSize({ width: 390, height: 800 })
