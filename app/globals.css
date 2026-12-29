@@ -3106,6 +3106,8 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
   border: 1px solid var(--bd); border-radius: 8px;
 }
 .exports__mask strong { font-size: 14px; }
+/* 가림을 끄면 주황 한 줄(13-390 ④) — 켜면 빈 글이라 높이가 없다 */
+.exports__mask-off { color: var(--amber); }
 /* 내보내기 사유(13-289) — 가림 스위치 바로 아래, 선택 칸과 기타 메모를 세로로 */
 .exports__reason { display: grid; gap: 10px; }
 .exports__reason select, .exports__reason textarea { width: 100%; max-width: 24rem; }

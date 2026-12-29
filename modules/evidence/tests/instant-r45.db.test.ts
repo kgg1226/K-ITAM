@@ -11,6 +11,9 @@ import { registerAsset } from '@/modules/lifecycle/service'
 import { changePersonStatus, createPerson, disposePerson, listPeople } from '@/modules/directory/service'
 import { adjustAccrual, createContract, getHardwareCard, getSoftwareCard, listAccruals } from '@/modules/cost/service'
 import { createInstantExport, getInstantExport } from '../service'
+import { AREAS } from '@/core/domain/auth/ctx'
+import { AREA_LABEL } from '@/core/locales/ko'
+import { giveGroup } from '@/tests/db/perm'
 import { OLD_ADMIN, asCtx, asSuper } from '@/tests/ctx'
 
 const tag = `r45-${Date.now().toString(36)}`
@@ -132,7 +135,10 @@ describe('K-ITAM 사용자 — 최고 관리자만(13-110)', () => {
     const total = await prisma.user.count()
     expect((await getInstantExport(su)).targets.find((t) => t.key === 'users')).toMatchObject({ available: true, note: `${total}명` })
     const { head, rows: all } = await file(su, 'users', 'K-ITAM 사용자.csv')
-    expect(head).toEqual(['로그인 계정', '이름', '직책', '사용자 종류', '권한 그룹', '상태', '마지막 로그인', '만든 날'])
+    expect(head).toEqual([
+      '로그인 계정', '이름', '직책', '사용자 종류', '권한 그룹', '상태', '마지막 로그인', '만든 날', '소속', 'IP 제한 대상',
+      ...AREAS.map((a) => AREA_LABEL[a]), '근거',
+    ])
     expect(all).toHaveLength(total)
     // 최고 관리자가 먼저 — 다른 테스트 · 시드가 남긴 계정은 빼고 이 테스트의 셋을 본다
     const supersFirst = all.findIndex((r) => r['사용자 종류'] !== '최고 관리자')
@@ -149,6 +155,44 @@ describe('K-ITAM 사용자 — 최고 관리자만(13-110)', () => {
     // 가림을 켜도 직책은 남는다 — 조직과 같은 쪽(13-134)
     expect(masked.rows.find((r) => r['로그인 계정'] === 'par***@example.com')).toMatchObject({ '이름': '박*리', '직책': '선임' })
     expect(masked.rows.some((r) => r['로그인 계정'] === 'park@example.com' || r['이름'] === '박관리')).toBe(false)
+  })
+
+  it('실제 권한 · 근거(13-390 ③ · 리뷰 R-329) — 그룹 + 개별 권한 합산 · 최고 관리자는 전부 최고 단계 · 관리 권한 없는 계정은 모두 없음 · 소속과 근거는 가리지 않는다', async () => {
+    await users()
+    const org = await prisma.org.create({ data: { name: '정보보호팀' } })
+    await prisma.person.update({ where: { email: 'park-person@example.com' }, data: { orgId: org.id } })
+    // 박관리 — "자산 담당" 그룹(자산 조회) + 같은 그룹을 giveGroup 으로 자산 삭제 · 비용 조회로 바꾸고 개별 권한 보안 사고 수정, IP 제한 대상
+    await giveGroup([`${tag}-a`], { ...Object.fromEntries(AREAS.map((a) => [a, 0])), asset: 3, cost: 1 } as never, '자산 담당')
+    await prisma.userPermGrant.create({ data: { userId: `${tag}-a`, area: 'loss', level: 2, grantedBy: 'test' } })
+    await prisma.ipRestrictedUser.create({ data: { userId: `${tag}-a`, addedBy: 'test' } })
+    const pick = (rows: Record<string, string>[], email: string) => rows.find((r) => r['로그인 계정'] === email)!
+    const { rows } = await file(su, 'users', 'K-ITAM 사용자.csv')
+    const park = pick(rows, 'park@example.com')
+    expect([park['소속'], park['IP 제한 대상'], park[AREA_LABEL.asset], park[AREA_LABEL.cost], park[AREA_LABEL.loss], park[AREA_LABEL.directory], park['근거']])
+      .toEqual(['정보보호팀', '예', '삭제', '조회', '수정', '없음', '그룹: 자산 담당 · 개별 추가'])
+    const root = pick(rows, 'root@example.com')
+    expect([root['소속'], root['IP 제한 대상'], root[AREA_LABEL.asset], root['근거']]).toEqual(['', '예', '삭제', '최고 관리자'])
+    // 퇴사로 막힌 · 임직원과 이어지지 않은 · 관리 권한 없는 계정도 한 줄 — 항목은 모두 "없음", 근거는 빈칸
+    const san = pick(rows, 'san@example.com')
+    expect(san['상태']).toBe('퇴사 · 로그인 막음')
+    expect(AREAS.map((a) => san[AREA_LABEL[a]])).toEqual(AREAS.map(() => '없음'))
+    expect([san['소속'], san['IP 제한 대상'], san['근거']]).toEqual(['', '', ''])
+    // 가림을 켜도 소속 · 근거 · 권한은 남는다
+    const masked = rowsOf(unzip((await createInstantExport(su, { targets: ['users'], mask: true })).bytes).get('K-ITAM 사용자.csv')!)
+    expect(masked.rows.find((r) => r['로그인 계정'] === 'par***@example.com')).toMatchObject({ '소속': '정보보호팀', '근거': '그룹: 자산 담당 · 개별 추가', [AREA_LABEL.asset]: '삭제' })
+  })
+
+  it('기록(13-390 ③) — 내려받을 때마다 변경 이력 한 줄, 가림을 끄면 개인정보 접속기록 한 줄이 같은 변경 이력 줄을 가리킨다', async () => {
+    await users()
+    await createInstantExport(su, { targets: ['users'], mask: true })
+    expect(await prisma.changeLog.count({ where: { type: 'EXPORT_GENERATED' } })).toBe(1)
+    expect(await prisma.piAccessLog.count()).toBe(0)
+    await file(su, 'users', 'K-ITAM 사용자.csv')
+    const logs = await prisma.changeLog.findMany({ where: { type: 'EXPORT_GENERATED' }, orderBy: { at: 'asc' } })
+    expect(logs).toHaveLength(2)
+    const pi = await prisma.piAccessLog.findMany()
+    expect(pi).toHaveLength(1)
+    expect(pi[0]).toMatchObject({ userId: su.userId, reason: 'AUDIT', changeLogId: logs[1]!.id })
   })
 
   it('파기한 사람은 직책이 비어 임직원 목록 · 원장 사용자의 직책 칸이 빈 칸이다 — 조직은 그대로(13-136 · 리뷰 91)', async () => {

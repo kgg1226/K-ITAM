@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto'
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/core/infra/db'
 import { fileStore } from '@/core/infra/file-store'
-import { SYSTEM_CTX, type Ctx } from '@/core/domain/auth/ctx'
+import { AREAS, SYSTEM_CTX, type Ctx } from '@/core/domain/auth/ctx'
 import {
   canExport, canManagePermissions, canReadAllAccounts, canReadAsset, canReadAudit, canReadChangeLog, canReadExport, canReadExports,
   canReadLoss, canSeeCost, canSeeLoginLog,
@@ -51,7 +51,7 @@ import {
   type ChangesFilter, type CsvFile, type InstantLookup, type InstantPeriod, type InstantTarget, type Lookup, type SoftwareExportRow,
 } from './rules'
 import { ko } from './locales/ko'
-import { common } from '@/core/locales/ko'
+import { AREA_LABEL, LEVEL_LABEL, common } from '@/core/locales/ko'
 
 const PERIOD_RE = /^\d{4}-(0[1-9]|1[0-2])$/
 
@@ -590,6 +590,9 @@ export async function createInstantExport(
   if (targets.includes('users')) {
     csvs.push(instantUsersFile(users, {
       login: look.login, name, superadmin: ko.userSuperadmin, user: ko.userGeneral, active: ko.userActive, locked: ko.userLocked,
+      yes: ko.exportYes, areas: AREAS.map((a) => ({ key: a, label: AREA_LABEL[a] })), level: (n) => LEVEL_LABEL[n],
+      basis: (b) => (b.kind === 'superadmin' ? ko.userBasis.superadmin : b.kind === 'own' ? ko.userBasis.own
+        : b.kind === 'group' ? ko.userBasis.group(b.name) : ko.userBasis.manager(b.label)),
     }))
   }
   if (targets.includes('costs')) csvs.push(instantCostsFile(costs, { yes: ko.exportYes, no: ko.exportNo }))

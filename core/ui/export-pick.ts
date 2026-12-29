@@ -30,6 +30,16 @@ export function exportChangesHref(
  */
 export const EXPORT_LOGINS_QUERY = { target: 'logins' } as const
 
+/**
+ * 권한 변경 기록의 "실제 권한 내보내기" · 정기 점검 "권한 검토" · "운영 권한 목록 확인" 이 내보내기 화면으로 가는 주소(03-decisions 13-390 ③).
+ * 대상 "K-ITAM 사용자 · 권한" 만 골라 둔다 — 별도 CSV api 는 두지 않는다(가림 · 사유 · 변경 이력 · 개인정보 접속기록이 모두 걸린다)
+ */
+export const EXPORT_USERS_QUERY = { target: 'users' } as const
+
+export function exportUsersHref(locale: string): string {
+  return `/${locale}/exports?${new URLSearchParams(EXPORT_USERS_QUERY).toString()}`
+}
+
 export function exportLoginsHref(locale: string, period: { from: string; to: string }): string {
   const q = new URLSearchParams(EXPORT_LOGINS_QUERY)
   q.set('start', period.from)

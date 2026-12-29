@@ -447,18 +447,29 @@ export function instantSoftwareFile(rows: SoftwareExportRow[], withRenew: boolea
 }
 
 /**
- * 원장 사용자 — 이 시스템의 로그인 계정(03-decisions 13-110, ISMS-P 2.5). 마지막 로그인은 KST `YYYY-MM-DD HH:mm`, 만든 날은 KST 날짜.
- * 로그인 계정(이메일) · 이름은 가림이면 `look` 이 가린 값을 돌려준다.
+ * K-ITAM 사용자 · 권한 — 이 시스템의 로그인 계정(03-decisions 13-110 · 13-390 ③, ISMS-P 2.5 · 2.5.5). 마지막 로그인은 KST `YYYY-MM-DD HH:mm`, 만든 날은 KST 날짜.
+ * 로그인 계정(이메일) · 이름은 가림이면 `look` 이 가린 값을 돌려준다. 소속 · 근거는 가리지 않는다(근거의 이름은 자산 · 소프트웨어 · 그룹 이름).
+ * 뒤에 소속 · IP 제한 대상 · 항목별 실제 권한(`look.areas` 순) · 근거(" · " 로 이음)를 붙인다 — 관리 권한이 없는 계정은 모두 "없음" · 근거 빈칸
  */
 export function instantUsersFile(
   rows: LedgerUserRow[],
-  look: { login: (v: string | null) => string | null; name: (v: string) => string; superadmin: string; user: string; active: string; locked: string },
+  look: {
+    login: (v: string | null) => string | null; name: (v: string) => string; superadmin: string; user: string; active: string; locked: string
+    yes: string
+    areas: readonly { key: keyof LedgerUserRow['perms']; label: string }[]
+    level: (n: LedgerUserRow['perms'][keyof LedgerUserRow['perms']]) => string
+    basis: (b: LedgerUserRow['basis'][number]) => string
+  },
 ): CsvFile {
   // 직책(03-decisions 13-134 · 리뷰 R-54) — 계정과 이어진 임직원의 직책. 가림을 켜도 남는다
-  const header = ['로그인 계정', '이름', '직책', '사용자 종류', '권한 그룹', '상태', '마지막 로그인', '만든 날']
+  const header = [
+    '로그인 계정', '이름', '직책', '사용자 종류', '권한 그룹', '상태', '마지막 로그인', '만든 날',
+    '소속', 'IP 제한 대상', ...look.areas.map((a) => a.label), '근거',
+  ]
   const out: CsvCell[][] = rows.map((u) => [
     look.login(u.email), look.name(u.name), u.title, u.superadmin ? look.superadmin : look.user, u.groups.join(' · ') || null,
     u.locked ? look.locked : look.active, u.lastLoginAt ? kstStamp(u.lastLoginAt) : null, kstDayOf(u.createdAt),
+    u.org, u.ipRestricted ? look.yes : null, ...look.areas.map((a) => look.level(u.perms[a.key])), u.basis.map(look.basis).join(' · ') || null,
   ])
   return { name: INSTANT_FILES.users, text: toCsv(header, out), rows: out.length, columns: header }
 }

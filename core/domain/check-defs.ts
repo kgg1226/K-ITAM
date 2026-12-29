@@ -110,7 +110,8 @@ export const CHECK_DEFS = {
   RESTORE_REHEARSAL: { cycle: 'QUARTERLY', role: 'SUPERADMIN', target: false, slots: [] },
   CLOUD_REVIEW: { cycle: 'QUARTERLY', role: 'SUPERADMIN', target: false, slots: [] },
   ASSET_AUDIT: { cycle: 'YEARLY', feature: 'inventory-audit', role: 'SUPERADMIN', link: { path: '/audit' }, target: false, slots: [] },
-  PERMISSION_REVIEW: { cycle: 'YEARLY', role: 'SUPERADMIN', link: { path: '/admin/log' }, target: false, slots: [] },
+  // 권한 검토(13-390 ③ · 리뷰 R-329) — "K-ITAM 사용자 · 권한" 만 골라 둔 내보내기 화면(`core/ui/export-pick` `EXPORT_USERS_QUERY` 와 같은 주소)
+  PERMISSION_REVIEW: { cycle: 'YEARLY', role: 'SUPERADMIN', link: { path: '/exports?target=users' }, target: false, slots: [] },
   SECRET_ROTATION: { cycle: 'YEARLY', role: 'SUPERADMIN', target: false, slots: [] },
   // 구성도 현행화(13-253 · 리뷰 R-191) — 새 버전 저장으로 자동 완료된다(13-385 · 리뷰 R-317)
   NETWORK_MAP_REVIEW: { cycle: 'YEARLY', feature: 'network-map', role: 'SUPERADMIN', link: { path: '/network-map' }, target: false, slots: [] },
@@ -123,8 +124,8 @@ export const CHECK_DEFS = {
     cycle: 'HALF', role: 'SUPERADMIN', link: { list: 'accounts', q: { view: ['check', 'admin'] } }, target: false, slots: [],
     counts: { shape: 'fields', fields: ['accounts', 'adminOnly', 'needsCheck'] },
   },
-  // 운영 권한 목록 확인(13-274 · 리뷰 R-224) — 권한 검토 줄과 같은 "실제 권한 내보내기"
-  OPS_ACCESS_REVIEW: { cycle: 'YEARLY', role: 'SUPERADMIN', link: { path: '/admin/log' }, target: false, slots: [] },
+  // 운영 권한 목록 확인(13-274 · 리뷰 R-224) — 권한 검토 줄과 같은 내보내기 화면
+  OPS_ACCESS_REVIEW: { cycle: 'YEARLY', role: 'SUPERADMIN', link: { path: '/exports?target=users' }, target: false, slots: [] },
   // 교육 이수 확인(13-284 · 리뷰 R-238) — 임직원 목록 "보안: 올해 교육 미이수". 교육 이수 가져오기로 자동 완료된다(03-flows 34)
   TRAINING_REVIEW: {
     cycle: 'YEARLY', role: 'DIRECTORY', link: { list: 'people', q: { security: 'training' } }, target: false, slots: [],

@@ -54,7 +54,7 @@ test('최고 관리자 — 네 구획 열다섯 줄, 분기 업무 완료 기록
   await expect(page.locator('.page-head__text p')).toHaveCount(0)
   // 앱 안 업무는 줄 끝 링크
   await expect(row(page, 'ASSET_AUDIT').getByRole('link', { name: '실사 →' })).toHaveAttribute('href', '/ko/audit')
-  await expect(row(page, 'PERMISSION_REVIEW').getByRole('link', { name: '권한 내보내기 →' })).toHaveAttribute('href', '/ko/admin/log')
+  await expect(row(page, 'PERMISSION_REVIEW').getByRole('link', { name: '권한 내보내기 →' })).toHaveAttribute('href', '/ko/exports?target=users')
   await expect(row(page, 'SECRET_ROTATION').getByRole('link')).toHaveCount(0)
 
   // 클라우드 보안 설정 점검 — 앞 분기가 기한 지남(주황)

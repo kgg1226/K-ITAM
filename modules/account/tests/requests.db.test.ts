@@ -7,7 +7,8 @@ import { cleanDb } from '@/tests/db/clean'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { ctxOfUser } from '@/core/app/access/perms'
-import { exportEffectivePermissions, listPermissionHolders } from '@/core/app/access/admin'
+import { listPermissionHolders } from '@/core/app/access/admin'
+import { listLedgerUsersForExport } from '@/core/app/access/ledger-users'
 import { asCtx, asSuper, withVisibility } from '@/tests/ctx'
 import { tabsOf } from '@/core/slots'
 import {
@@ -137,8 +138,8 @@ describe('관리 책임자 지정과 이관 확인(03-decisions 8-3)', () => {
     await makeManager()
     const row = (await listPermissionHolders(su)).find((h) => h.userId === MG)
     expect(row?.tags).toEqual([`${tag}-sw 관리 책임자`])
-    // 실제 권한 내보내기의 근거 칸에도 맡은 객체가 오른다
-    expect(await exportEffectivePermissions(su)).toContain(`관리 책임자: ${tag}-sw`)
+    // "K-ITAM 사용자 · 권한" 의 근거 칸에도 맡은 객체가 오른다(13-390 ③)
+    expect((await listLedgerUsersForExport(su, 1000)).find((r) => r.basis.some((b) => b.kind === 'manager' && b.label === `${tag}-sw`))).toBeTruthy()
   })
 
   it('맡은 사람이 퇴사하면 목록의 "재지정 필요" 거르기에 걸린다(05-questions U5-7 (나))', async () => {

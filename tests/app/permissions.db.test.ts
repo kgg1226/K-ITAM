@@ -10,12 +10,12 @@ import { ctxOfUser, isIpRestrictedUser, permsOf } from '@/core/app/access/perms'
 import { invalidateGuard } from '@/core/app/access/guard'
 import { onSignIn } from '@/core/app/access/sign-in'
 import {
-  deleteGroup, exportEffectivePermissions, getGroup, getUserPermissions, grantAccount, listGroups,
+  deleteGroup, getGroup, getUserPermissions, grantAccount, listGroups,
   listPermissionChanges, listPermissionHolders, previewGroupChange, reissuePassword, saveGroup, saveUserPermissions,
 } from '@/core/app/access/admin'
 import { ASSET_MANAGER, asCtx, asSuper } from '@/tests/ctx'
 import { giveGroup } from '@/tests/db/perm'
-import { parseCsv } from '@/core/domain/csv/parse'
+import { listLedgerUsersForExport } from '@/core/app/access/ledger-users'
 
 // 이 파일이 만드는 계정. user 는 cleanDb 가 지우지 않으므로(시드 계정을 남긴다) 끝에서 직접 지운다.
 const tag = `perm-${Date.now().toString(36)}`
@@ -120,7 +120,7 @@ describe('실제 권한 — 더하기만 한다(07-permissions)', () => {
     await expect(saveUserPermissions(all, {
       userId: B, groupIds: [], levels: {}, ipRestricted: true, superadmin: false, reason: '대상 지정',
     })).rejects.toThrow(NotFound)
-    await expect(exportEffectivePermissions(all)).rejects.toThrow(NotFound)
+    await expect(listLedgerUsersForExport(all, 10)).rejects.toThrow(NotFound)
   })
 })
 
@@ -311,7 +311,7 @@ describe('권한 그룹(screens.md "권한 그룹", 03-flows 22)', () => {
   })
 })
 
-describe('권한 변경 기록과 실제 권한 내보내기(07-permissions "ISMS-P 관점")', () => {
+describe('권한 변경 기록과 실제 권한(07-permissions "ISMS-P 관점")', () => {
   it('기록은 최근 것부터, 시스템이 한 일은 "시스템" 으로', async () => {
     await prisma.permissionChange.create({
       data: { kind: 'GROUP_MEMBER', targetUserId: A, before: { role: 'ADMIN' }, after: { role: 'USER' }, reason: '역할을 권한 그룹으로 옮김', source: 'SYSTEM' },
@@ -320,16 +320,15 @@ describe('권한 변경 기록과 실제 권한 내보내기(07-permissions "ISM
     expect(rows[0]).toMatchObject({ by: '시스템', kind: '그룹 소속', target: A, reason: '역할을 권한 그룹으로 옮김' })
   })
 
-  it('내보내기는 사람마다 실제 권한과 근거, 퇴사로 막힌 계정은 "퇴사 · 로그인 막음"', async () => {
+  it('실제 권한 · 근거는 "K-ITAM 사용자 · 권한" 의 행이 반환한다 — 퇴사로 막힌 계정도 그대로(13-390 ③ · 리뷰 R-329)', async () => {
     await giveGroup([A], ASSET_MANAGER)
     await prisma.loginLock.create({ data: { userId: A, reason: 'PERSON_LEFT' } })
-    const [head, ...rows] = parseCsv((await exportEffectivePermissions(su)).replace(/^\uFEFF/, ''))
-    expect(head!.slice(0, 8)).toEqual(['이름', '이메일', '소속', '상태', '최고 관리자', 'IP 제한 대상', '자산', '보안 사고 판정'])
-    const a = rows.find((r) => r[1] === `${A}@example.com`)!
-    expect(a[3]).toBe('퇴사 · 로그인 막음')
-    expect(a.slice(6, 11)).toEqual(['삭제', '수정', '삭제', '조회', '수정'])
-    expect(a.at(-1)).toBe('그룹: 자산 담당자')
-    const s = rows.find((r) => r[1] === `${SU}@example.com`)!
-    expect([s[4], s[5], s.at(-1)]).toEqual(['예', '예', '최고 관리자'])
+    const rows = await listLedgerUsersForExport(su, 1000)
+    const a = rows.find((r) => r.email === `${A}@example.com`)!
+    expect(a.locked).toBe(true)
+    expect([a.perms.asset, a.perms.loss, a.perms.software, a.perms.cost, a.perms.export]).toEqual([3, 2, 3, 1, 2])
+    expect(a.basis).toEqual([{ kind: 'group', name: '자산 담당자' }])
+    const s = rows.find((r) => r.email === `${SU}@example.com`)!
+    expect([s.superadmin, s.ipRestricted, s.basis]).toEqual([true, true, [{ kind: 'superadmin' }]])
   })
 })

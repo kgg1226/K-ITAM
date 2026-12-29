@@ -6,7 +6,7 @@ import { showDate } from '@/core/ui/date'
 import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
-import { EXPORT_ASSETS_QUERY, EXPORT_CHANGES_QUERY, EXPORT_LOGINS_QUERY, EXPORT_PICK_QUERY } from '@/core/ui/export-pick'
+import { EXPORT_ASSETS_QUERY, EXPORT_CHANGES_QUERY, EXPORT_LOGINS_QUERY, EXPORT_PICK_QUERY, EXPORT_USERS_QUERY } from '@/core/ui/export-pick'
 import { isRealDay } from '@/core/domain/day'
 import { isFeatureOn } from '@/core/domain/features'
 import type { QueryValue } from '@/core/domain/multi-filter'
@@ -44,6 +44,8 @@ export default async function ExportsPage(props: {
     }
     : null
   const loginsPreset: LoginsPresetDto | null = q.target === EXPORT_LOGINS_QUERY.target ? { from: day(q.start), to: day(q.end) } : null
+  // 권한 변경 기록 · 정기 점검의 권한 검토에서 왔으면 "K-ITAM 사용자 · 권한" 만(13-390 ③ · 리뷰 R-329)
+  const usersOnly = q.target === EXPORT_USERS_QUERY.target
   // 자산 목록의 거르기(13-183) — 새 내보내기를 그릴 때만 읽는다
   const assetsPreset = q.target === EXPORT_ASSETS_QUERY.target && instant.canGenerate ? await getAssetsPreset(ctx, q) : null
 
@@ -56,7 +58,7 @@ export default async function ExportsPage(props: {
       {instant.canGenerate && (
         <InstantExport
           targets={instant.targets} period={instant.period} changesPreset={changesPreset} loginsPreset={loginsPreset}
-          assetsPreset={assetsPreset}
+          assetsPreset={assetsPreset} usersOnly={usersOnly}
           fromPick={q.from === EXPORT_PICK_QUERY.from}
         />
       )}
