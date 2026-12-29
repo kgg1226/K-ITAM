@@ -216,26 +216,25 @@ test('즉시 내보내기 — 자산 목록에서 고른 자산을 들고 와 �
   // 계정 목록은 기본으로 골라져 있다 — 이번에는 자산만
   await form.getByRole('checkbox', { name: '계정 목록' }).uncheck()
   await expect(form.getByRole('switch', { name: '개인정보 가리기' })).toHaveAttribute('aria-checked', 'true')
-  await expect(page.locator('.exports__steps [aria-current="step"]')).toContainText('대상 선택')
 
-  await form.getByRole('button', { name: '파일 생성' }).click()
-  const result = page.locator('.exports__result')
-  await expect(result).toContainText('생성 완료', { timeout: 30_000 })
-  await expect(result.getByRole('heading', { name: '생성 결과' })).toBeFocused()
-  await expect(result.locator('tbody tr').filter({ hasText: '자산 목록.csv' })).toContainText('2')
-  await expect(result).toContainText('김*원')
-  await expect(page.locator('.exports__steps [aria-current="step"]')).toContainText('파일 생성')
-
-  // ── 내려받기는 이 창의 메모리에서 — 서버에 다시 묻지 않는다 ──
-  const [download] = await Promise.all([page.waitForEvent('download'), result.getByRole('link', { name: '다운로드' }).click()])
+  // ── "다운로드" 한 번으로 저장된다 — 결과 카드 · 두 번째 버튼 없이(13-390 ①). 서버에 다시 묻지 않는다 ──
+  const go = form.getByRole('button', { name: '다운로드' })
+  const [download] = await Promise.all([page.waitForEvent('download', { timeout: 30_000 }), go.click()])
   expect(download.suggestedFilename()).toMatch(/^K-ITAM_내보내기_\d{8}\.zip$/)
+  // 버튼 아래 완료 한 줄(파일명 · 시각) — 초점은 버튼에 남는다
+  await expect(form.locator('.exports__done')).toHaveText(new RegExp(`^다운로드함 · ${download.suggestedFilename().replace('.', '\\.')} · \\d{2}:\\d{2}$`))
+  await expect(go).toBeFocused()
+  await expect(page.locator('.exports__result')).toHaveCount(0)
   const zip = await readFile((await download.path())!)
   expect(zipNames(zip)).toEqual(['자산 목록.csv', '목록.txt'])
   const csv = zipText(zip, '자산 목록.csv')
   expect(csv).toContain(`E2E 즉시 ${t} 가`)
   expect(csv).toContain('취득일')
-  expect(zipText(zip, '목록.txt')).toContain('자산 목록 — 선택한 2대')
-  await expect(page.locator('.exports__steps [aria-current="step"]')).toContainText('생성 기록 보존')
+  // 예전 결과 카드의 값(대상 · 파일별 행 수 · 마스킹)은 목록.txt 에 그대로 있다
+  const list = zipText(zip, '목록.txt')
+  expect(list).toContain('자산 목록 — 선택한 2대')
+  expect(list).toMatch(/^  자산 목록\.csv  2행  sha256 [0-9a-f]{64}$/m)
+  expect(list).toContain('개인정보 마스킹: 켬')
 
   // ── 생성 기록 — 최근 내보낸 기록에 올라오고 받기 단추는 없다 ──
   const record = page.locator('.exports__recent tbody tr').first()
@@ -275,19 +274,15 @@ test('변경 이력의 "이 조건으로 내보내기" — 거른 조건을 들�
 
   // 끝일이 시작일보다 앞서면 만들지 않는다 — 글을 보이고 끝일로 초점
   await to.fill('2020/01/01')
-  await form.getByRole('button', { name: '파일 생성' }).click()
+  await form.getByRole('button', { name: '다운로드' }).click()
   await expect(form.getByRole('alert')).toHaveText('종료일이 시작일보다 앞섭니다.')
   await expect(to).toBeFocused()
-  // 생성 결과 카드는 만든 뒤에만 있다(13-63 원칙 ③, 리뷰 R-47)
-  await expect(page.locator('.exports__result')).toHaveCount(0)
+  // 막혔으면 요청하지 않는다 — 완료 한 줄이 비어 있다
+  await expect(form.locator('.exports__done')).toHaveText('')
 
   await to.fill(today)
   await expect(form.getByRole('alert')).toHaveCount(0)
-  await form.getByRole('button', { name: '파일 생성' }).click()
-  const result = page.locator('.exports__result')
-  await expect(result).toContainText('생성 완료', { timeout: 30_000 })
-  await expect(result).toContainText(`${today.slice(0, 8)}01 ~ ${today}`)
-  const [download] = await Promise.all([page.waitForEvent('download'), result.getByRole('link', { name: '다운로드' }).click()])
+  const [download] = await Promise.all([page.waitForEvent('download', { timeout: 30_000 }), form.getByRole('button', { name: '다운로드' }).click()])
   const zip = await readFile((await download.path())!)
   expect(zipNames(zip)).toEqual(['변경 이력.csv', '목록.txt'])
   // 가림이 켜져 있다 — 대상 · 변경 전 · 변경 후 칸이 없다(13-31)
@@ -298,7 +293,10 @@ test('변경 이력의 "이 조건으로 내보내기" — 거른 조건을 들�
   expect(csv.slice(1).split('\r\n')[0]!.replaceAll('"', '')).toBe('시각,작업명,내용,코드,대상 종류,동작,수행자,출처')
   expect(csv).toContain('CLASS_CREATE')
   expect(csv).not.toContain(`E2E 내보내기 ${code}`)
-  expect(zipText(zip, '목록.txt')).toContain('변경 이력 필터: 대상 종류 분류')
+  const list = zipText(zip, '목록.txt')
+  expect(list).toContain('변경 이력 필터: 대상 종류 분류')
+  // 예전 결과 카드의 "기간" 칸 — 목록.txt 의 기간 줄
+  expect(list).toContain(`기간: ${today.slice(0, 8)}01 ~ ${today}`)
 
   // "조건 풀기" — 변경 이력 전부로, 주소의 조건도 지운다
   await form.getByRole('button', { name: '조건 해제' }).click()

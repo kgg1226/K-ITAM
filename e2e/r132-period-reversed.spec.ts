@@ -45,7 +45,7 @@ test('내보내기 — 같은 규칙 · 같은 글로 막는다(R-132, 13-229)',
   await page.evaluate(() => { document.documentElement.dataset.theme = 'light' })
   const form = page.locator('.exports__new')
   await form.getByRole('textbox', { name: '종료일' }).fill('2020/01/01')
-  await form.getByRole('button', { name: '파일 생성' }).click()
+  await form.getByRole('button', { name: '다운로드' }).click()
   await expect(form.getByRole('alert')).toHaveText(MSG)
   if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/r132-exports-reversed-light-1280.png` })
   expect(errors).toEqual([])
