@@ -1,6 +1,7 @@
 // 자산 지도 모듈이 주고받는 값. 지금은 대시보드 "최근 변경" 하나다(단계 U-7b, 04-architecture).
 import type { PersonSubParts } from '@/modules/directory/reads'
 import type { CloudMapData, Unplaced } from '@/core/domain/cloud/map'
+import type { DrawAsset, Drawing } from './drawing'
 
 /** 대시보드 "최근 변경" 한 줄 — 수행자를 보이지 않으므로 계정 id 도 사람 id 도 보내지 않는다(03-decisions 13-51 — 링크할 수행자 이름이 없다) */
 export type RecentChangeDto = {
@@ -30,10 +31,24 @@ export type NetworkMapVersionDto = {
   filename: string
   kind: 'png' | 'pdf' | 'drawio'
   size: number
+  /** 화면에서 그린 버전 — [수정] 으로 이어 그릴 수 있다(03-flows 48) */
+  drawn: boolean
 }
 
 /** 네트워크 구성도 화면 — 최신이 위. 첫 줄이 현재 판이다 */
-export type NetworkMapDto = { versions: NetworkMapVersionDto[] }
+export type NetworkMapDto = {
+  versions: NetworkMapVersionDto[]
+  /** 현재 버전의 그림에 연결된 자산 중 폐기된 수. 직접 그린 버전이 아니면 0 */
+  disposed: number
+}
+
+/** 구성도 그리기 화면(03-flows 48) — 최고 관리자만. 자산은 번호 · 이름 · 폐기 여부만 */
+export type NetworkDrawDto = {
+  /** 이어 그리는 버전 번호. 새로 그리면 null */
+  from: number | null
+  drawing: Drawing
+  assets: DrawAsset[]
+}
 
 /**
  * 네트워크 구성도 클라우드 탭(screens "클라우드 탭", 03-flows 43 · 리뷰 R-294). 최고 관리자만 받는다 — 사설 IP · 대역 · 보안 그룹 규칙은

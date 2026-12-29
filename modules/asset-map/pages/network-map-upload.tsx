@@ -50,7 +50,7 @@ export function MapUpload() {
 
   return (
     <>
-      <button type="button" className="btn btn--primary" aria-haspopup="dialog" onClick={open}>{ko.mapUpload}</button>
+      <button type="button" className="btn" aria-haspopup="dialog" onClick={open}>{ko.mapUpload}</button>
       <dialog ref={ref} className="log-review__dialog" aria-labelledby={`${id}-dlg`}>
         <h2 id={`${id}-dlg`} className="log-review__dialog-title">{ko.mapUpload}</h2>
         <form onSubmit={save} className="log-review__form" noValidate>

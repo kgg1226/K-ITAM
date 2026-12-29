@@ -9,6 +9,8 @@ import { canReadAsset, canSeeField } from '@/core/domain/auth/policy'
 import { NotFound } from '@/core/domain/errors'
 import { fields, holderOf } from './visibility'
 import { listPersonNames } from '@/modules/directory/reads'
+import { listClassIdsWithAttrIn } from '@/modules/classification/reads'
+import { INSTALL_LOCATION_KEY } from './service'
 import { endpointConfigured, isNoncompliant } from '@/core/app/endpoint/read'
 import { cloudConfigured } from '@/core/app/cloud/read'
 import { RESOURCE_ID_KEY } from '@/core/app/cloud'
@@ -153,6 +155,24 @@ export async function listCarryDue(ctx: Ctx, withinDays = 30): Promise<WarrantyD
     const on = dayOf(r.carryInDueAt)!
     return { assetId: r.id, assetNo: r.assetNo, name: r.name, on, days: daysBetween(today, on) }
   })
+}
+
+/**
+ * 네트워크 구성도 그리기(03-flows 48)의 자산 후보 — 설치 위치 속성이 있는 분류(서버 · 네트워크)의 폐기 아닌 자산과, 그림에 이미 연결된
+ * 자산(`linkedIds` — 폐기 포함, 폐기 표시용). 번호 · 이름 · 모델만 돌려준다.
+ */
+export async function listNetworkAssets(
+  ctx: Ctx, linkedIds: readonly string[],
+): Promise<{ id: string; assetNo: string; name: string; model: string | null; disposed: boolean }[]> {
+  requireRead(ctx)
+  const classIds = await listClassIdsWithAttrIn(INSTALL_LOCATION_KEY)
+  const rows = await prisma.asset.findMany({
+    where: { OR: [{ classId: { in: classIds }, opStatus: { not: 'DISPOSED' } }, { id: { in: [...linkedIds] } }] },
+    select: { id: true, assetNo: true, name: true, model: true, opStatus: true },
+    orderBy: { assetNo: 'asc' },
+    take: 500,
+  })
+  return rows.map((r) => ({ id: r.id, assetNo: r.assetNo, name: r.name, model: r.model, disposed: r.opStatus === 'DISPOSED' }))
 }
 
 /** OS 가 적힌 자산. 보안 지원 종료 판정(eol, 층 2)이 읽는다. */
