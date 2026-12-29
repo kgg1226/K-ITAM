@@ -1,6 +1,6 @@
 # 통합 묶음 6 — 알림 설정의 메신저 발송 스위치 중복 정리 — 조사
 
-> v0.2 · 2026-12-29 · 현황 조사, 로컬 실행 측정, 디자인 합의(6절), 결정 보드 게시(7절). 기획 후보 P-108(`docs/review/planning-backlog.md`). 03-decisions 13-372 ② 의 묶음 1 ~ 4 와 묶음 5(내보내기)가 모두 지적으로 넘어가 `export-merge-survey.md` 1절에서 다음 후보로 남긴 ⑥ 을 진행한다. 코드 · 화면 · 설계 문서는 변경하지 않는다.
+> v0.3 · 2026-12-29 · 운영자 결정(8절). v0.2 현황 조사, 로컬 실행 측정, 디자인 합의(6절), 결정 보드 게시(7절). 기획 후보 P-108(`docs/review/planning-backlog.md`). 03-decisions 13-372 ② 의 묶음 1 ~ 4 와 묶음 5(내보내기)가 모두 지적으로 넘어가 `export-merge-survey.md` 1절에서 다음 후보로 남긴 ⑥ 을 진행한다. 코드 · 화면 · 설계 문서는 변경하지 않는다.
 > 근거: main `5e3e79a5` 의 코드(`core/ui/general-settings.tsx` · `core/ui/receiver-table.tsx` · `core/app/notify/settings.ts` · `core/app/notify/inbox.ts` · `core/app/settings/prefs.ts` · `core/domain/auth/policy.ts`)와 `docs/flows/core-notify.md` 17, `docs/screens/core-settings.md`, `docs/records/decisions-2026-11.md` S-12. 측정은 같은 커밋을 예시 데이터로 실행한 결과다.
 
 ## 1. 현재 구성
@@ -97,3 +97,10 @@
 
 1. 메신저 발송을 관리자 설정 한 곳에서만 변경할지(S-12 대체)
 2. 끌 수 없는 알림을 "항상 받는 알림" 한 줄로 접을지
+
+## 8. 결정 (2026-12-29)
+
+운영자 답은 "변경안 적용" 이며 두 항목 모두 1안이다. 03-decisions 13-391 로 기록하고 R-333 으로 연다. 기준 그림은 `docs/design/mockup/notify-merge-1229/` 다.
+
+- 관리 책임자와 최고 관리자 두 이유로 받는 종류는 "관리 책임자" 묶음에 한 번만 표시한다(기획 판단). 접힌 줄의 n 과 표시한 태그 수를 일치시키기 위함이다.
+- 이상 행위 3종은 `notifyChannels.slack` 목록에 없어도 항상 발송된다. 관리자 표의 스위치 값은 목록이 아니라 발송 판정 함수(`sendsToMessenger`)로 계산해야 한다.
