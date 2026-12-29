@@ -7,18 +7,18 @@ import { requireCtx } from '@/core/auth/require-ctx'
 import { orNotFound } from '@/core/http/page-guard'
 import { listPeriodicChecks, type PeriodicCheckRowDto } from '@/core/app/record/periodic-check'
 import { myAccount } from '@/core/app/account/names'
-import { checkDefOf, type CheckLink } from '@/core/domain/check-defs'
+import { checkDefOf } from '@/core/domain/check-defs'
 import { CHECK_CYCLES, checkRowRank, elapsedMinutes, elapsedText, type CheckTask } from '@/core/domain/periodic-check'
-import { CHANGE_ENUM_WORDS } from '@/core/domain/change-words'
 import { kstToday } from '@/core/domain/day'
 import { common } from '@/core/locales/ko'
 import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
 import { CheckRecord } from '@/core/ui/check-dialog'
+import { checkTable, linkHref } from '@/core/ui/check-table'
 import { CHANGE_WORKS, SEG_KINDS, halfDays, type SegKind } from '@/core/domain/segregation'
 import { showDate } from '@/core/ui/date'
-import { SHARED_HOLDER, type AssetListQuery, accountListHref, assetListHref, contractListHref, locationsHref, peopleHref, personHref, softwareListHref } from '@/core/ui/links'
+import { assetListHref, personHref, softwareListHref } from '@/core/ui/links'
 import { isWidePort, portsText } from '@/core/domain/cloud/exposure'
 import { publicText } from '@/core/locales/ko'
 import { PICK_ASSIGNABLE } from '@/modules/directory/reads'
@@ -30,17 +30,8 @@ const t = common.checks
  * 그 화면을 볼 수 있는 사람만 이 줄을 본다(같은 권한). 보호구역 작업 기록 검토는 변경 이력 "작업 기록" 그 분기, 보안 위반 조치 검토는 조치 필요 탭
  */
 function hrefOf(locale: string, task: CheckTask, period: string): string | null {
-  const link: CheckLink | undefined = checkDefOf(task).link
-  if (!link) return null
-  if ('path' in link) return `/${locale}${link.path}`
-  if ('to' in link) return link.to === 'locations' ? locationsHref(locale) : link.to === 'siteWork' ? siteWorkHref(locale, period) : violationHref(locale)
-  switch (link.list) {
-    case 'assets': return assetListHref(locale, link.q as AssetListQuery)
-    case 'accounts': return accountListHref(locale, link.q as Parameters<typeof accountListHref>[1])
-    case 'people': return peopleHref(locale, link.q as Parameters<typeof peopleHref>[1])
-    case 'software': return softwareListHref(locale, link.q as Parameters<typeof softwareListHref>[1])
-    case 'contracts': return contractListHref(locale, link.q as Parameters<typeof contractListHref>[1])
-  }
+  const link = checkDefOf(task).link
+  return link ? linkHref(locale, link, period) : null
 }
 
 /**
@@ -258,109 +249,10 @@ function vendorLine(r: PeriodicCheckRowDto) {
   }
 }
 
-/**
- * 외부자 보안 이행 점검 완료 창 표(03-flows 26 · R-275) — 결과 · 계약 수 · 목록, 줄 포함 · 일반 조항만 · 해당 없음 · 없음 · 기록 없음 · 합계.
- * "없음" · "기록 없음" 은 1 이상이면 숫자만 주황. 목록 칸은 결과마다 "보기 →"(새 창, 그 결과로 거른 계약 목록), 합계 줄은 비운다
- */
-function vendorTable(r: PeriodicCheckRowDto, locale: string) {
-  const c = r.vendorTable
-  if (!c) return undefined
-  const w = t.vendorTable
-  const lines: [string, number, boolean][] = [
-    ['INCLUDED', c.included, false], ['GENERAL', c.general, false], ['NOT_NEEDED', c.notNeeded, false],
-    ['NONE', c.none, true], ['UNRECORDED', c.unrecorded, true],
-  ]
-  return {
-    caption: w.caption,
-    head: [w.result, w.count, w.list],
-    rows: [
-      ...lines.map(([k, n, warnable]) => ({ cells: [
-        { parts: [{ text: w.rows[k]! }] },
-        { parts: [{ text: String(n), warn: warnable && n > 0 }], mono: true },
-        { parts: [{ text: w.view, href: contractListHref(locale, { security: k }), newTab: true }] },
-      ] })),
-      { cells: [{ parts: [{ text: w.total }] }, { parts: [{ text: String(c.contracts) }], mono: true }, { parts: [{ text: '' }] }] },
-    ],
-  }
-}
-
-/** 변경 이력 "작업 기록" — 그 분기, 작업 종류를 주면 그 종류만(03-flows 45 "변경 이력") */
-function siteWorkHref(locale: string, period: string, kind?: string): string {
-  // 기간은 작업일로 거른다(`quarter`) — 기록한 시각(시작일 · 종료일 칸)이 아니라 분기 검토가 센 것과 같은 기준
-  const q = new URLSearchParams({ entity: 'site_work', quarter: period })
-  if (kind) q.set('siteKind', kind)
-  return `/${locale}/settings/changes?${q.toString()}`
-}
-
-/**
- * 보호구역 작업 기록 검토 완료 창 표(03-flows 26 · R-276) — 작업 종류 · 건수 · 외부 업체 · 목록, 줄 점검 · 부품 교체 · 설정 변경 · 설치 · 기타 · 합계.
- * 0건도 줄은 그대로, 주황 없음. 목록 칸은 종류마다 "보기 →"(새 창, 그 분기 · 그 종류의 변경 이력), 합계 줄은 비운다
- */
-function siteWorkTable(r: PeriodicCheckRowDto, locale: string) {
-  const c = r.siteWorkTable
-  if (!c) return undefined
-  const w = t.siteWorkTable
-  return {
-    caption: w.caption,
-    head: [w.kind, w.count, w.vendor, w.list],
-    rows: [
-      ...SITE_WORK_KIND_ORDER.map((k) => ({ cells: [
-        { parts: [{ text: CHANGE_ENUM_WORDS.SiteWorkKind![k]! }] },
-        { parts: [{ text: String(c.byKind[k].count) }], mono: true },
-        { parts: [{ text: String(c.byKind[k].vendor) }], mono: true },
-        { parts: [{ text: w.view, href: siteWorkHref(locale, r.period, k), newTab: true }] },
-      ] })),
-      { cells: [
-        { parts: [{ text: w.total }] }, { parts: [{ text: String(c.works) }], mono: true },
-        { parts: [{ text: String(c.vendor) }], mono: true }, { parts: [{ text: '' }] },
-      ] },
-    ],
-  }
-}
-
 /** 보호구역 작업 기록 검토 완료 창 자동 줄 "분기 작업 n건 · 외부 업체 m건"(무채색) */
 function siteWorkLine(r: PeriodicCheckRowDto) {
   const c = r.siteWorkTable
   return c ? { value: t.siteWorkLine(c.works, c.vendor) } : undefined
-}
-
-const SITE_WORK_KIND_ORDER = ['INSPECT', 'PART', 'CONFIG', 'INSTALL', 'OTHER'] as const
-
-/** 조치 필요 탭 — 종류를 주면 그 종류만(03-flows 46 "탭") */
-/** 조치 필요 탭 주소(13-360 ④) — 종류별 "보기 →" 는 종류 + 그 반기의 탐지일 범위를 주소 조건으로 건다 */
-function violationHref(locale: string, kind?: string, period?: string): string {
-  const half = kind && period ? halfDays(period) : null
-  return `/${locale}/violations${kind ? `?kind=${kind}${half ? `&from=${half.from}&to=${half.to}` : ''}` : ''}`
-}
-
-const VIOLATION_KIND_ORDER = ['ENDPOINT', 'CARRY_OVERDUE', 'LOAN_OVERDUE', 'PLEDGE_TRAINING'] as const
-
-/**
- * 보안 위반 조치 검토 완료 창 표(03-flows 26 "보안 위반 조치 검토 줄" · R-277) — 종류 · 탐지 · 조치 · 미조치 · 목록, 줄 넷 · 합계.
- * 0건도 줄은 그대로, 미조치가 1 이상이면 숫자만 주황. 목록 칸은 종류마다 "보기 →"(새 창, 그 종류의 조치 필요 탭), 합계 줄은 비운다
- */
-function violationTable(r: PeriodicCheckRowDto, locale: string) {
-  const c = r.violationTable
-  if (!c) return undefined
-  const w = t.violationTable
-  const num = (n: number, warn = false) => ({ parts: [{ text: String(n), ...(warn && n > 0 ? { warn: true } : {}) }], mono: true })
-  const sum = (f: (x: { detected: number; acted: number }) => number) => Object.values(c.violations).reduce((s, x) => s + f(x), 0)
-  return {
-    caption: w.caption,
-    head: [w.kind, w.detected, w.acted, w.open, w.list],
-    rows: [
-      ...VIOLATION_KIND_ORDER.map((k) => {
-        const x = c.violations[k]
-        return { cells: [
-          { parts: [{ text: w.kinds[k]! }] }, num(x.detected), num(x.acted), num(x.detected - x.acted, true),
-          { parts: [{ text: w.view, href: violationHref(locale, k, r.period), newTab: true }] },
-        ] }
-      }),
-      { cells: [
-        { parts: [{ text: w.total }] }, num(sum((x) => x.detected)), num(sum((x) => x.acted)), num(sum((x) => x.detected - x.acted), true), { parts: [{ text: '' }] },
-      ] },
-    ],
-  }
 }
 
 /** 보안 위반 조치 검토 완료 창 자동 줄 "반기 탐지 n건 · 미조치 m건"(무채색) */
@@ -403,6 +295,18 @@ function drillLine(r: PeriodicCheckRowDto) {
   return c && c.drills === 0 ? { value: t.drillTable.none, warn: true } : undefined
 }
 
+/** 정의 표(`CHECK_DEFS[task].table`)를 그릴 건수 — 업무마다 실은 칸 하나 */
+function tableCounts(r: PeriodicCheckRowDto): unknown {
+  switch (r.task) {
+    case 'WIRELESS_REVIEW': return r.wirelessTable
+    case 'WORKPLACE_REVIEW': return r.workplaceTable
+    case 'VENDOR_SECURITY_REVIEW': return r.vendorTable
+    case 'SITE_WORK_REVIEW': return r.siteWorkTable
+    case 'VIOLATION_REVIEW': return r.violationTable
+    default: return null
+  }
+}
+
 /** 완료 창의 자동 표 — 공개 서버 점검 줄만(03-flows 26 "공개 서버 점검 줄"). 관리 · DB 포트 칸만 주황 */
 /** 설치 위치 현행화 완료 창 표(03-flows 26, 13-316 · 리뷰 R-268) — 위치 · 보호구역 · 대수, 마지막 줄 "위치 미지정 n"(n ≥ 1 이면 주황) */
 function locationTable(r: PeriodicCheckRowDto, locale: string) {
@@ -422,55 +326,6 @@ function locationTable(r: PeriodicCheckRowDto, locale: string) {
         { parts: [{ text: String(l.unassigned), warn: l.unassigned > 0 }], mono: true },
       ] },
     ],
-  }
-}
-
-/**
- * 비인가 무선 점검 완료 창 표(03-flows 26 "무선 AP · 비인가 무선 점검 줄", 13-320 · 리뷰 R-272) — 구분 · 등록 AP · 약한 설정, 줄 업무 · 외부인 · 합계.
- * 약한 설정이 1 이상이면 숫자만 주황이고 "표시: 약한 설정" 으로 거른 자산 목록(새 창)
- */
-function wirelessTable(r: PeriodicCheckRowDto, locale: string) {
-  const c = r.wirelessTable
-  if (!c) return undefined
-  const w = t.wirelessTable
-  const weakHref = assetListHref(locale, { mark: 'weak' })
-  const row = (name: string, aps: number, weak: number) => ({ cells: [
-    { parts: [{ text: name }] },
-    { parts: [{ text: String(aps) }], mono: true },
-    { parts: [{ text: String(weak), ...(weak > 0 ? { warn: true, href: weakHref, newTab: true } : {}) }], mono: true },
-  ] })
-  return {
-    caption: w.caption,
-    head: [w.kind, w.aps, w.weak],
-    rows: [row(w.work, c.workAps, c.workWeak), row(w.guest, c.guestAps, c.guestWeak), row(w.total, c.aps, c.weak)],
-  }
-}
-
-/**
- * 업무환경 보안 점검 완료 창 표(03-flows 26 "업무환경 보안 점검 줄" · 13-321 · R-273) — 공용 PC · 복합기 · 그 밖 · 합계 × 대수(· 미수집 · 미준수).
- * 미수집 · 미준수는 PC 관리 프로그램 연동 설치처만 열을 그리고 PC · 합계 줄에만 값. 미준수 1 이상은 "공용 · 보안 미준수" 목록(새 창),
- * 미수집은 거를 필터 값이 없어 주황 숫자만
- */
-function workplaceTable(r: PeriodicCheckRowDto, locale: string) {
-  const c = r.workplaceTable
-  if (!c) return undefined
-  const w = t.workplaceTable
-  const secured = c.uncollected !== null && c.noncompliant !== null
-  const failHref = assetListHref(locale, { holderId: SHARED_HOLDER, security: 'fail' })
-  const num = (n: number) => ({ parts: [{ text: String(n) }], mono: true })
-  const dash = { parts: [{ text: '—' }] }
-  const sec = (uncollected: number, noncompliant: number) => [
-    { parts: [{ text: String(uncollected), ...(uncollected > 0 ? { warn: true } : {}) }], mono: true },
-    { parts: [{ text: String(noncompliant), ...(noncompliant > 0 ? { warn: true, href: failHref, newTab: true } : {}) }], mono: true },
-  ]
-  const row = (name: string, n: number, pcRow: boolean) => ({ cells: [
-    { parts: [{ text: name }] }, num(n),
-    ...(secured ? (pcRow ? sec(c.uncollected!, c.noncompliant!) : [dash, dash]) : []),
-  ] })
-  return {
-    caption: w.caption,
-    head: [w.kind, w.count, ...(secured ? [w.uncollected, w.noncompliant] : [])],
-    rows: [row(w.pc, c.pcs, true), row(w.printer, c.printers, false), row(w.other, c.others, false), row(w.total, c.devices, true)],
   }
 }
 
@@ -558,7 +413,7 @@ function Row({ r, locale, today, me }: { r: PeriodicCheckRowDto; locale: string;
             body={r.task === 'LOG_REVIEW' ? undefined : { task: r.task, period: r.period }}
             autoLine={osLine(r) ?? internetLine(r, locale) ?? vendorLine(r) ?? siteWorkLine(r) ?? violationLine(r) ?? drillLine(r)}
             autoText={r.segregation?.line}
-            autoTable={publicTable(r) ?? locationTable(r, locale) ?? wirelessTable(r, locale) ?? workplaceTable(r, locale) ?? vendorTable(r, locale) ?? siteWorkTable(r, locale) ?? violationTable(r, locale) ?? drillTable(r) ?? segTable(r, locale)}
+            autoTable={publicTable(r) ?? locationTable(r, locale) ?? checkTable(r.task, tableCounts(r), locale, r.period) ?? drillTable(r) ?? segTable(r, locale)}
             lockIssue={drillLine(r) ? t.drillTable.locked : undefined}
             memoLabel={r.task === 'INCIDENT_DRILL_REVIEW' ? t.drillMemoLabel : undefined}
             resultWords={r.task === 'WORKPLACE_REVIEW' ? t.workplaceResult : r.task === 'SITE_WORK_REVIEW' ? t.siteWorkResult : undefined}
