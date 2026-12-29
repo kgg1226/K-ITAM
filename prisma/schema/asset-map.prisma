@@ -14,6 +14,8 @@ model NetworkMapVersion {
   size       Int
   /// 바뀐 점 한 줄. 200자까지, 비울 수 없다
   note       String   @db.VarChar(200)
+  /// 화면에서 그린 버전의 그림 값(장비 · 구역 · 연결, 03-flows 48) — 이어 그릴 때 읽는다. 업로드한 버전은 null
+  drawing    Json?
   uploadedBy String   @map("uploaded_by")
   uploadedAt DateTime @default(now()) @map("uploaded_at")
 

@@ -50,6 +50,9 @@ export const peopleHref = (
 /** 네트워크 구성도 — 파일 판 탭(기본) · 클라우드 탭(`?tab=cloud`, 리뷰 R-294) */
 export const networkMapHref = (locale: string, tab?: 'cloud') => at(locale, '/network-map', tab ? { tab } : {})
 
+/** 구성도 그리기(03-flows 48) — `from` 은 이어 그릴 버전 */
+export const networkDrawHref = (locale: string, from?: string) => at(locale, '/network-map/draw', from ? { from } : {})
+
 // ── 자산 ──────────────────────────────────────────────
 
 /** 자산 상세 */

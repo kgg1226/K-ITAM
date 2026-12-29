@@ -4,7 +4,7 @@ import { prisma } from '@/core/infra/db'
 import { cleanDb as clean } from '@/tests/db/clean'
 import { Invalid, NotFound } from '@/core/domain/errors'
 import { OLD_ADMIN, asCtx, asSuper, asUser } from '@/tests/ctx'
-import { createNetworkMapVersion, getNetworkMapFile, listNetworkMap } from '../service'
+import { createNetworkMapVersion, getNetworkDraw, getNetworkMapFile, listNetworkMap } from '../service'
 
 const sup = asSuper('u-super')
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3])
@@ -51,5 +51,51 @@ describe('네트워크 구성도 — 새 판 저장과 변경 이력', () => {
       await expect(getNetworkMapFile(ctx, a.id)).rejects.toBeInstanceOf(NotFound)
     }
     expect(await prisma.networkMapVersion.count()).toBe(1)
+  })
+})
+
+describe('구성도 그리기 (03-flows 48, 리뷰 R-325)', () => {
+  const asset = async (name: string, attr: boolean) => {
+    const cls = await prisma.classification.create({ data: { level: 1, name: `분류 ${name}`, code: attr ? 'SVR' : 'LAP' } })
+    if (attr) await prisma.attrDef.create({ data: { classId: cls.id, key: 'install_location', label: '설치 위치', type: 'text' } })
+    return prisma.asset.create({ data: { assetNo: `${attr ? 'SVR' : 'LAP'}-1`, name, classId: cls.id } })
+  }
+  const drawing = (assetId: string | null) => ({
+    nodes: [
+      { id: 'a', kind: 'firewall', x: 0, y: 0, name: '사무실 방화벽', sub: 'SVR-1', assetId },
+      { id: 'b', kind: 'pc', x: 200, y: 0, name: '업무 PC', sub: '', assetId: null },
+    ],
+    zones: [], links: [{ id: 'l', from: 'a', to: 'b' }],
+  })
+
+  it('그린 버전은 그림 값이 함께 남아 이어 그릴 수 있고, 업로드한 버전은 그릴 수 없다(404)', async () => {
+    const up = await createNetworkMapVersion(sup, { filename: '망.png', bytes: PNG, note: '업로드' })
+    const dr = await createNetworkMapVersion(sup, { filename: '그림.png', bytes: PNG, note: '직접 그림', drawing: drawing(null) })
+    const { versions } = await listNetworkMap(sup)
+    expect(versions.map((v) => [v.version, v.drawn])).toEqual([[2, true], [1, false]])
+    expect(await getNetworkDraw(sup, dr.id)).toMatchObject({ from: 2, drawing: drawing(null) })
+    await expect(getNetworkDraw(sup, up.id)).rejects.toBeInstanceOf(NotFound)
+    await expect(getNetworkDraw(sup, crypto.randomUUID())).rejects.toBeInstanceOf(NotFound)
+    expect(await getNetworkDraw(sup)).toMatchObject({ from: null, drawing: { nodes: [], zones: [], links: [] } })
+  })
+
+  it('자산 후보는 설치 위치 속성이 있는 분류만 — 연결된 자산이 폐기되면 화면에 알린다', async () => {
+    const fw = await asset('사무실 방화벽', true)
+    await asset('노트북', false)
+    expect((await getNetworkDraw(sup)).assets).toEqual([{ id: fw.id, assetNo: 'SVR-1', name: '사무실 방화벽', kind: 'firewall', disposed: false }])
+    const v = await createNetworkMapVersion(sup, { filename: '그림.png', bytes: PNG, note: '직접 그림', drawing: drawing(fw.id) })
+    expect((await listNetworkMap(sup)).disposed).toBe(0)
+    await prisma.asset.update({ where: { id: fw.id }, data: { opStatus: 'DISPOSED' } })
+    expect((await listNetworkMap(sup)).disposed).toBe(1)
+    expect((await getNetworkDraw(sup, v.id)).assets).toMatchObject([{ id: fw.id, disposed: true }])
+    expect((await getNetworkDraw(sup)).assets).toEqual([])
+  })
+
+  it('형식이 다른 그림 · PNG 가 아닌 파일은 거절하고, 최고 관리자가 아니면 없는 것과 같다', async () => {
+    await expect(createNetworkMapVersion(sup, { filename: '그림.png', bytes: PNG, note: '직접', drawing: { nodes: [] } })).rejects.toBeInstanceOf(Invalid)
+    await expect(createNetworkMapVersion(sup, { filename: '그림.png', bytes: PNG, note: '직접', drawing: null })).rejects.toBeInstanceOf(Invalid)
+    await expect(createNetworkMapVersion(sup, { filename: '그림.drawio', bytes: DRAWIO, note: '직접', drawing: drawing(null) })).rejects.toBeInstanceOf(Invalid)
+    expect(await prisma.networkMapVersion.count()).toBe(0)
+    await expect(getNetworkDraw(asCtx('u-admin', OLD_ADMIN))).rejects.toBeInstanceOf(NotFound)
   })
 })
