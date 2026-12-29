@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { networkMapHref } from '@/core/ui/links'
@@ -27,6 +27,8 @@ type NewItem = { kind: DrawKind; asset?: DrawAsset } | { zone: true }
 const TEMPLATES: TemplateKey[] = ['office', 'server', 'cloud']
 /** 자산이 이보다 많으면 목록 위에 검색 칸을 둔다 */
 const FIND_FROM = 8
+/** 서버 검색을 부르기 전 입력이 멈추기를 기다리는 시간(ms) — 후보가 상한을 넘을 때만(리뷰 R-328) */
+const FIND_WAIT = 250
 const newId = () => crypto.randomUUID().slice(0, 13)
 const pathD = (pts: [number, number][]) => pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${y}`).join(' ')
 
@@ -70,6 +72,8 @@ export function NetworkDrawEditor({ view, locale, day }: { view: NetworkDrawDto;
   const dialog = useRef<HTMLDialogElement>(null)
   const [saved, setSaved] = useState(false)
   const [find, setFind] = useState('')
+  /** 후보가 상한을 넘을 때 서버에서 찾은 자산과 그 검색어 — 검색어가 지금과 같을 때만 쓴다 */
+  const [found, setFound] = useState<{ q: string; assets: DrawAsset[] } | null>(null)
   /** 화면 읽기 프로그램에 알리는 마지막 조작 */
   const [said, setSaid] = useState('')
 
@@ -77,6 +81,21 @@ export function NetworkDrawEditor({ view, locale, day }: { view: NetworkDrawDto;
   const assetOf = useMemo(() => new Map(view.assets.map((a) => [a.id, a])), [view.assets])
   const placed = useMemo(() => new Set(doc.nodes.flatMap((n) => (n.assetId ? [n.assetId] : []))), [doc.nodes])
   const onList = useMemo(() => view.assets.filter((a) => !a.disposed), [view.assets])
+  const q = find.trim().toLowerCase()
+  const shown = view.more && q && found?.q === q ? found.assets : onList.filter((a) => `${a.name} ${a.assetNo}`.toLowerCase().includes(q))
+
+  // 후보가 상한을 넘으면 검색을 서버에서 한다 — 처음 받은 목록 밖의 자산도 찾게(리뷰 R-328). 늦게 온 응답은 버린다
+  useEffect(() => {
+    if (!view.more || !q) return
+    const ctl = new AbortController()
+    const t = setTimeout(() => {
+      fetch(`/api/network-map/draw-assets?q=${encodeURIComponent(q)}`, { signal: ctl.signal })
+        .then((r) => (r.ok ? r.json() as Promise<{ assets: DrawAsset[] }> : null))
+        .then((b) => { if (b) setFound({ q, assets: b.assets }) })
+        .catch(() => {})
+    }, FIND_WAIT)
+    return () => { clearTimeout(t); ctl.abort() }
+  }, [view.more, q])
   const dirty = past.length > 0
 
   const keep = useCallback((before: Drawing) => { setPast((p) => [...p.slice(-99), before]); setFuture([]) }, [])
@@ -327,7 +346,7 @@ export function NetworkDrawEditor({ view, locale, day }: { view: NetworkDrawDto;
           )}
           {onList.length === 0 ? <p className="ndraw__none">{ko.drawAssetsNone}</p> : (
             <ul className="ndraw__assets">
-              {onList.filter((a) => `${a.name} ${a.assetNo}`.toLowerCase().includes(find.trim().toLowerCase())).map((a) => (
+              {shown.map((a) => (
                 <li key={a.id}>
                   <button type="button" className="ndraw__asset" disabled={placed.has(a.id)} {...pickProps({ kind: a.kind, asset: a }, a.name)}>
                     <Icon kind={a.kind} />

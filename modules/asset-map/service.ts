@@ -13,14 +13,14 @@ import { actorNameLabeler } from '@/core/app/account/names'
 import { writeChangeLog } from '@/core/app/record/change-log'
 import { readCloudMap } from '@/core/app/cloud/map'
 import { isFeatureOn } from '@/core/domain/features'
-import { listNetworkAssets, listRecentAssetChanges } from '@/modules/lifecycle/reads'
+import { listAssetsByIds, listNetworkAssets, listRecentAssetChanges, type NetworkAssetDto } from '@/modules/lifecycle/reads'
 import { listRecentSeatChanges } from '@/modules/account/reads'
 import { sameNameSubs } from '@/modules/directory/reads'
 import {
   MAP_FILE_MAX_BYTES, cleanMapName, mapFileKind, mapNoteError, mergeRecent, nextMapVersion, storedKind,
   type MapFileKind, type RecentEvent,
 } from './rules'
-import { EMPTY_DRAWING, kindOfAsset, parseDrawing, type Drawing } from './drawing'
+import { EMPTY_DRAWING, kindOfAsset, parseDrawing, type DrawAsset, type Drawing } from './drawing'
 import type { CloudMapViewDto, NetworkDrawDto, NetworkMapDto, RecentChangeDto } from './dto'
 import { ko } from './locales/ko'
 
@@ -100,13 +100,17 @@ const linkedIds = (d: Drawing) => [...new Set(d.nodes.flatMap((n) => (n.assetId 
 async function countDisposedIn(ctx: Ctx, id: string): Promise<number> {
   const d = await drawingOf(id)
   if (!d) return 0
-  const ids = new Set(linkedIds(d))
-  return (await listNetworkAssets(ctx, [...ids])).filter((a) => a.disposed && ids.has(a.id)).length
+  // 연결된 자산만 읽는다 — 후보 목록의 상한에 걸려 빠지지 않게(리뷰 R-328)
+  return (await listAssetsByIds(ctx, linkedIds(d))).filter((a) => a.disposed).length
 }
+
+const drawAssetOf = (a: NetworkAssetDto) =>
+  ({ id: a.id, assetNo: a.assetNo, name: a.name, kind: kindOfAsset(`${a.name} ${a.model ?? ''}`), disposed: a.disposed })
 
 /**
  * 구성도 그리기 화면(03-flows 48) — 조회 지점. `fromId` 버전의 그림에서 이어 그리고, 없으면 빈 화면이다. 직접 그린 버전이 아니면 404.
- * 자산 목록은 서버 · 네트워크 자산과 그림에 이미 연결된 자산(폐기 포함)의 번호 · 이름만 보낸다(절대 규칙 2).
+ * 자산 목록은 서버 · 네트워크 자산(상한까지)과 그림에 이미 연결된 자산(폐기 포함, 상한과 별도로 모두)의 번호 · 이름만 보낸다(절대 규칙 2).
+ * 후보가 상한을 넘으면 `more` — 화면이 검색을 서버(`listNetworkDrawAssets`)에서 한다(리뷰 R-328).
  */
 export async function getNetworkDraw(ctx: Ctx, fromId?: string): Promise<NetworkDrawDto> {
   if (!canManageNetworkMap(ctx)) throw new NotFound()
@@ -115,12 +119,27 @@ export async function getNetworkDraw(ctx: Ctx, fromId?: string): Promise<Network
     : null
   const drawing = from ? await drawingOf(from.id) : EMPTY_DRAWING
   if ((fromId && !from) || !drawing) throw new NotFound()
-  const assets = await listNetworkAssets(ctx, linkedIds(drawing))
+  const [candidates, linked] = await Promise.all([listNetworkAssets(ctx), listAssetsByIds(ctx, linkedIds(drawing))])
+  const byId = new Map([...candidates.rows, ...linked].map((a) => [a.id, a]))
   return {
     from: from?.version ?? null,
     drawing,
-    assets: assets.map((a) => ({ id: a.id, assetNo: a.assetNo, name: a.name, kind: kindOfAsset(`${a.name} ${a.model ?? ''}`), disposed: a.disposed })),
+    assets: [...byId.values()].sort((a, b) => a.assetNo.localeCompare(b.assetNo)).map(drawAssetOf),
+    more: candidates.more,
   }
+}
+
+/** 검색어 최대 길이 — 자산번호 · 이름 칸과 같은 범위 */
+const DRAW_FIND_MAX = 100
+
+/**
+ * 구성도 그리기의 자산 후보 검색(리뷰 R-328) — 후보가 상한을 넘을 때 화면이 부른다. 권한은 그리기 화면과 같은 `canManageNetworkMap`.
+ * 폐기 아닌 서버 · 네트워크 자산 중 자산번호 · 이름 · 모델에 검색어가 든 것을 상한까지.
+ */
+export async function listNetworkDrawAssets(ctx: Ctx, q: string): Promise<{ assets: DrawAsset[]; more: boolean }> {
+  if (!canManageNetworkMap(ctx)) throw new NotFound()
+  const { rows, more } = await listNetworkAssets(ctx, { q: q.slice(0, DRAW_FIND_MAX) })
+  return { assets: rows.map(drawAssetOf), more }
 }
 
 /** 판 번호가 겹쳤을 때 다시 세는 횟수 — 동시에 올린 두 사람이 같은 번호를 잡으면 뒤의 것이 유일 제약에 걸린다 */

@@ -157,22 +157,48 @@ export async function listCarryDue(ctx: Ctx, withinDays = 30): Promise<WarrantyD
   })
 }
 
+/** 네트워크 구성도 그리기(03-flows 48)의 자산 한 줄 — 번호 · 이름 · 모델만 */
+export type NetworkAssetDto = { id: string; assetNo: string; name: string; model: string | null; disposed: boolean }
+
+/** 구성도 그리기 후보 목록의 상한 — 넘으면 검색을 서버에서 한다(리뷰 R-328) */
+export const NETWORK_ASSET_LIMIT = 500
+
+const netAssetSelect = { id: true, assetNo: true, name: true, model: true, opStatus: true } as const
+const netAssetOf = (r: { id: string; assetNo: string; name: string; model: string | null; opStatus: string }): NetworkAssetDto =>
+  ({ id: r.id, assetNo: r.assetNo, name: r.name, model: r.model, disposed: r.opStatus === 'DISPOSED' })
+
 /**
- * 네트워크 구성도 그리기(03-flows 48)의 자산 후보 — 설치 위치 속성이 있는 분류(서버 · 네트워크)의 폐기 아닌 자산과, 그림에 이미 연결된
- * 자산(`linkedIds` — 폐기 포함, 폐기 표시용). 번호 · 이름 · 모델만 돌려준다.
+ * 네트워크 구성도 그리기(03-flows 48)의 자산 후보 — 설치 위치 속성이 있는 분류(서버 · 네트워크)의 폐기 아닌 자산, 자산번호 순으로
+ * `limit` 개까지. `q` 가 있으면 자산번호 · 이름 · 모델에 그 글자가 든 것만(대소문자 무시). `more` 는 상한을 넘었는지.
+ * 그림에 이미 연결된 자산은 이 목록과 별도로 `listAssetsByIds` 가 모두 읽는다 — 상한 때문에 빠지지 않게(리뷰 R-328).
  */
 export async function listNetworkAssets(
-  ctx: Ctx, linkedIds: readonly string[],
-): Promise<{ id: string; assetNo: string; name: string; model: string | null; disposed: boolean }[]> {
+  ctx: Ctx, opts: { q?: string; limit?: number } = {},
+): Promise<{ rows: NetworkAssetDto[]; more: boolean }> {
   requireRead(ctx)
+  const limit = opts.limit ?? NETWORK_ASSET_LIMIT
+  const q = opts.q?.trim()
   const classIds = await listClassIdsWithAttrIn(INSTALL_LOCATION_KEY)
   const rows = await prisma.asset.findMany({
-    where: { OR: [{ classId: { in: classIds }, opStatus: { not: 'DISPOSED' } }, { id: { in: [...linkedIds] } }] },
-    select: { id: true, assetNo: true, name: true, model: true, opStatus: true },
+    where: {
+      classId: { in: classIds }, opStatus: { not: 'DISPOSED' },
+      ...(q ? { OR: (['assetNo', 'name', 'model'] as const).map((k) => ({ [k]: { contains: q, mode: 'insensitive' as const } })) } : {}),
+    },
+    select: netAssetSelect,
     orderBy: { assetNo: 'asc' },
-    take: 500,
+    take: limit + 1,
   })
-  return rows.map((r) => ({ id: r.id, assetNo: r.assetNo, name: r.name, model: r.model, disposed: r.opStatus === 'DISPOSED' }))
+  return { rows: rows.slice(0, limit).map(netAssetOf), more: rows.length > limit }
+}
+
+/**
+ * id 로 고른 자산(폐기 포함) — 구성도 그림에 연결된 자산의 이름 · 폐기 표시용. 그림의 장비 상한(200)이 곧 조회량의 상한이다(리뷰 R-328).
+ */
+export async function listAssetsByIds(ctx: Ctx, ids: readonly string[]): Promise<NetworkAssetDto[]> {
+  requireRead(ctx)
+  if (ids.length === 0) return []
+  const rows = await prisma.asset.findMany({ where: { id: { in: [...ids] } }, select: netAssetSelect, orderBy: { assetNo: 'asc' } })
+  return rows.map(netAssetOf)
 }
 
 /** OS 가 적힌 자산. 보안 지원 종료 판정(eol, 층 2)이 읽는다. */
