@@ -166,6 +166,8 @@ service·api·화면은 이 둘을 직접 호출하지 않고 `can*` 정책 함�
 | 메신저로도 보낼 종류 | `notifyChannels.slack`(열쇠 이름은 지난 기록과 맞추려 그대로 둔다, 리뷰 R-234) | 메신저 발송 | critical(무엇이 중요한지는 이 목록이 정한다) |
 | 알림을 보낼 메신저 | `messenger` (`Messenger`) | 메신저 | chat, channel(알림 경로 `NotifyChannel` 과 섞인다) |
 | 메신저가 받는 주소 | `messengerWebhookUrl` | 웹훅 주소 | hook, endpoint |
+| 앱 알림을 보낼 Slack 채널 | `slackChannel` (`slack_connection`) | 발송 채널 | room, 채널 코드 |
+| Slack 앱의 봇 토큰 | `slackToken` | Slack 토큰 | API 키, 봇 키 |
 
 받는 계정을 정하는 일의 화면의 말은 "받는 계정 정하기" 다. 소프트웨어 계정의 할당(`ACCOUNT_ASSIGN`)과 섞이지 않도록 다른 말을 쓴다. 이 말은 물러난 말이 아니라 쓰는 자리가 다른 말이다 — 계정 화면에서는 그대로 "할당" 이다.
 

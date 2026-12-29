@@ -1055,7 +1055,7 @@ const coreSettings: SettingItem[] = [
   { label: '자산번호 양식', path: '관리자 설정 › 회사 정보', description: '새 자산에 붙는 번호의 모양과 일련번호', href: '/settings/admin/company#asset-no', keywords: ['자산번호', '번호', 'asset number', 'seq'], can: canReadCompany },
   { label: '알림 수신 계정', path: '관리자 설정 › 알림 · 메신저', description: '알림 종류마다 받는 계정을 정합니다', href: '/settings/admin/notify#receivers', keywords: ['받는 계정', '수신', 'notification'], can: canReadNotifySettings },
   { label: '메신저 발송', path: '관리자 설정 › 알림 · 메신저', description: '알림 종류별 메신저 발송 켜기 · 끄기', href: '/settings/admin/notify#receivers', keywords: ['channel', '채널', 'slack', 'teams', 'google chat'], can: canReadNotifySettings },
-  { label: '메신저 연결', path: '관리자 설정 › 외부 연동', description: '메신저 선택 · 웹훅 주소 · 연결 상태와 테스트 발송', href: '/settings/admin/integrations#messenger', keywords: ['webhook', '테스트 발송', '연결 상태', 'slack', 'microsoft teams', 'teams', 'google chat'], can: isSuperadmin },
+  { label: '메신저 연결', path: '관리자 설정 › 외부 연동', description: '메신저 선택 · 웹훅 주소 · Slack 발송 채널 · 연결 상태와 테스트 발송', href: '/settings/admin/integrations#messenger', keywords: ['webhook', '채널', 'channel', '토큰', '테스트 발송', '연결 상태', 'slack', 'microsoft teams', 'teams', 'google chat'], can: isSuperadmin },
   { label: '사용자별 권한', path: '최고 관리자 설정', description: '사람마다 권한 그룹 · 개별 권한 · IP 제한 적용을 정합니다', href: '/admin/users', keywords: ['권한', '권한 부여', '계정 만들기', 'ip 제한 적용', '최고 관리자 지정'], can: canManagePermissions },
   { label: '권한 그룹', path: '최고 관리자 설정', description: '권한 그룹을 만들고 항목별 단계를 정합니다', href: '/admin/groups', keywords: ['그룹', 'group'], can: canManagePermissions },
   { label: '정보 공개 범위', path: '최고 관리자 설정', description: '정보마다 일반 사용자 · 관리 책임자에게 보일지 정합니다', href: '/admin/visibility', keywords: ['공개', '숨김', '개인정보', 'visibility'], can: canManagePermissions },

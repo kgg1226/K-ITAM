@@ -2549,6 +2549,8 @@ a.pager__btn:hover { background: var(--hover); color: var(--tx); }
 /* 메신저 칸 · "웹훅 주소" 칸(13-147 · 13-281, 리뷰 R-62 · R-234) — 이름표 · 칸 · 버튼을 한 줄에, 좁으면 칸이 줄을 바꾼다. 저장 뒤에는 끝 네 자리 · 바꾸기 · 지우기 */
 .messenger-box__url { margin-bottom: 12px; }
 .messenger-box__url-form, .messenger-box__url-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.messenger-box__url-line + .messenger-box__url-line { margin-top: 8px; }
+.messenger-box__url-line .form-help { margin: 0; }
 .messenger-box__url-form label, .messenger-box__url-name { font-size: 14px; color: var(--tx2); }
 .messenger-box__url-form input, .messenger-box__url-form select {
   flex: 1 1 16rem; min-width: 0; height: 32px; padding: 0 8px; border: 1px solid var(--bd2); border-radius: var(--r);

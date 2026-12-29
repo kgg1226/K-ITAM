@@ -113,10 +113,11 @@ test('켜짐 — 데이터 넣기', async ({ page }) => {
     })).id)
     // 확인 필요 "사람 없음" — 박준서의 다른 주소
     await c.seatSyncUnmatched.create({ data: { provider: 'GOOGLE', email: `junseo.park-${tag}@example.com`, skuKey: SKU(), reason: 'NO_PERSON', firstSeenAt: ago(30) } })
-    // 변경 이력 — 오늘 자동 수집 할당 둘 · 해제 하나
+    // 변경 이력 — 오늘 자동 수집 할당 둘 · 해제 하나. 화면은 최근 100건만 보이므로 시각을 지금으로 넣는다 — 지난 시각으로 넣으면 같은 묶음의
+    // 앞 테스트가 계정 이력을 100건 넘게 남겼을 때 목록 밖으로 밀려난다
     const label = `${SW} · 표준 · 김미나`
     for (const [type, action] of [['ACCOUNT_ASSIGN', 'CREATE'], ['ACCOUNT_ASSIGN', 'CREATE'], ['ACCOUNT_RELEASE', 'UPDATE']] as const) {
-      await c.changeLog.create({ data: { entity: 'software_account', entityId: made.accounts[0]!, type, label, action, actorId: null, source: 'collect', at: ago(29) } })
+      await c.changeLog.create({ data: { entity: 'software_account', entityId: made.accounts[0]!, type, label, action, actorId: null, source: 'collect', at: new Date() } })
     }
   } finally {
     await c.$disconnect()

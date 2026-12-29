@@ -6,6 +6,7 @@ import { MESSENGERS, MESSENGER_LABEL, type MessengerChoice, type MessengerKind }
 import { settingsText as t } from '@/core/locales/ko'
 import { showDate } from './date'
 import { IntegrationTagView } from './integration-line'
+import { SlackChannelRow } from './slack-channel'
 
 /** 웹훅 주소 만드는 법(메신저 안내 문서, 06-tech-choices 바깥 주소 허용 목록) — 브라우저가 새 창으로 연다 */
 const WEBHOOK_DOC: Record<MessengerKind, string> = {
@@ -17,7 +18,7 @@ const WEBHOOK_DOC: Record<MessengerKind, string> = {
 /**
  * 관리자 설정 › 알림 · 메신저 의 "메신저 연결"(screens.md, 03-flows 17 "메신저 연결 상태와 테스트 발송", 03-decisions 13-281, 리뷰 R-234).
  * **메신저** 칸(Slack · Microsoft Teams · Google Chat · 사용 안 함) · **웹훅 주소** 칸(13-147, 리뷰 R-62) · 연결 상태 줄(13-278 외부 연동 줄 꼴) ·
- * 테스트 발송. 칸 · 테스트 발송은 `notify` 수정 권한이 있을 때만. 주소는 화면으로 오지 않는다 — 서버가 준 끝 네 자리만 보이고, 넣은 값은
+ * **발송 채널**(Slack 만, 13-389 · 리뷰 R-326 — 저장하면 웹훅 주소 칸은 그리지 않는다) · 테스트 발송. 칸 · 테스트 발송은 `notify` 수정 권한이 있을 때만. 주소는 화면으로 오지 않는다 — 서버가 준 끝 네 자리만 보이고, 넣은 값은
  * 저장한 뒤 칸에서 지운다. 서버 설정이 있으면 두 칸을 잠근다.
  */
 export function MessengerBox({ status: initial, editable }: { status: MessengerStatusDto; editable: boolean }) {
@@ -53,7 +54,7 @@ export function MessengerBox({ status: initial, editable }: { status: MessengerS
   }
 
   async function saveMessenger() {
-    const hadUrl = status.source === 'SETTING'
+    const hadUrl = status.source === 'SETTING' || status.channel !== null
     const res = await send('/api/notifications/messenger', 'PUT', { messenger: pick })
     if (!res) return
     setStatus((await res.json()) as MessengerStatusDto)
@@ -74,7 +75,7 @@ export function MessengerBox({ status: initial, editable }: { status: MessengerS
 
   async function test() {
     const res = await send('/api/notifications/messenger/test', 'POST')
-    if (res && product) setDone(t.messengerTestDone(product))
+    if (res && product) setDone(status.channel ? t.slackTestDone(status.channel.name) : t.messengerTestDone(product))
   }
 
   const showUrlInput = editable && !locked && kind !== null && (status.source === 'NONE' || editing)
@@ -101,7 +102,7 @@ export function MessengerBox({ status: initial, editable }: { status: MessengerS
             </div>
           )}
         </div>
-        {kind && (
+        {kind && !status.channel && (
           <div className="messenger-box__url">
             {showUrlInput ? (
               <form className="messenger-box__url-form" onSubmit={(e) => { e.preventDefault(); void saveUrl(url) }}>
@@ -146,6 +147,9 @@ export function MessengerBox({ status: initial, editable }: { status: MessengerS
               </p>
             )}
           </div>
+        )}
+        {kind === 'SLACK' && editable && (
+          <SlackChannelRow status={status} onSaved={(next, message) => { setStatus(next); setEditing(false); setUrl(''); setError(''); setDone(message) }} />
         )}
         <div className="messenger-box__line">
           {product && <span>{product}</span>}

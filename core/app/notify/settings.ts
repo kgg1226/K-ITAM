@@ -4,7 +4,7 @@
 
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/core/infra/db'
-import { log } from '@/core/infra/log'
+import { errFields, log } from '@/core/infra/log'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { canAssignNotification, canReadNotifySettings } from '@/core/domain/auth/policy'
 import { Forbidden, Invalid } from '@/core/domain/errors'
@@ -16,6 +16,9 @@ import {
 import { writeChangeLog } from '@/core/app/record/change-log'
 import { common } from '@/core/locales/ko'
 import { demoOn } from '@/core/infra/demo'
+import { canSeal } from '@/core/infra/secret-box'
+import { SlackApiError } from './slack'
+import { slackErrorText } from './slack-channel'
 import { inboxUrl, messengerTarget, postMessenger, readSlackKinds, type MessengerSend } from './index'
 import { checkReceivers, writeReceivers, type CheckedReceivers } from './inbox'
 import { INTEGRATION_FAIL_WARN_DAYS, integrationWarn } from '@/core/domain/integration'
@@ -24,8 +27,8 @@ import { INTEGRATION_FAIL_WARN_DAYS, integrationWarn } from '@/core/domain/integ
  * 메신저 연결 상태(03-flows 17 의 표). **알림 발송 기록만으로** 정한다 — 새 칸을 두지 않는다. 테스트 발송은 기록하지 않으므로
  * 여기 들어가지 않는다.
  * - `OFF` — 메신저를 "사용 안 함" 으로 골랐거나 서버 설정 `MESSENGER` 값이 틀렸다(화면 "연결 안 됨")
- * - `NOT_SET` — 메신저는 골랐으나 화면에서 넣은 웹훅 주소도, 서버 설정 주소도 없다(화면 "연결 안 됨")
- * - `NO_HISTORY` — 주소는 있으나 메신저로 보낸 알림이 아직 없다
+ * - `NOT_SET` — 메신저는 골랐으나 발송 채널도, 화면에서 넣은 웹훅 주소도, 서버 설정 주소도 없다(화면 "연결 안 됨")
+ * - `NO_HISTORY` — 주소나 채널은 있으나 메신저로 보낸 알림이 아직 없다
  * - `CONNECTED` — 마지막으로 보낸 메신저 알림이 성공했고 그 뒤에 실패한 것이 없다
  * - `FAILING` — 마지막 성공 뒤에 다시 보내는 중이거나 포기한 메신저 알림이 있다(화면 "발송 실패 · n일" — 2일 넘으면 주황, 13-278 꼴)
  */
@@ -49,6 +52,10 @@ export type MessengerStatusDto = {
   source: WebhookSource
   /** 화면에서 넣은 주소의 끝 네 자리(`…abcd`). 서버 설정 주소 · 없음이면 null */
   tail: string | null
+  /** Slack 발송 채널(13-389 · 리뷰 R-326) — 저장했을 때만. 채널 이름(# 제외)과 토큰 끝 네 자리뿐이다 */
+  channel: { name: string; tokenTail: string } | null
+  /** 서버에 암호화 키가 있어 Slack 토큰을 저장할 수 있는가 — 없으면 화면이 [채널 선택]을 막는다 */
+  canSeal: boolean
 }
 
 export async function getMessengerStatus(ctx: Ctx, now: Date = new Date()): Promise<MessengerStatusDto> {
@@ -74,11 +81,12 @@ export async function getMessengerStatus(ctx: Ctx, now: Date = new Date()): Prom
     orderBy: { createdAt: 'asc' },
     select: { createdAt: true },
   })
-  const state: MessengerState = !target.kind ? 'OFF' : !target.url ? 'NOT_SET' : firstFail ? 'FAILING' : lastAt ? 'CONNECTED' : 'NO_HISTORY'
+  const state: MessengerState = !target.kind ? 'OFF' : !target.url && !target.channel ? 'NOT_SET' : firstFail ? 'FAILING' : lastAt ? 'CONNECTED' : 'NO_HISTORY'
   const failDays = state === 'FAILING' && firstFail ? daysBetween(kstToday(firstFail.createdAt), kstToday(now)) : 0
   return {
     messenger, state, lastSentAt: lastAt ? kstStamp(lastAt) : null, failDays, warn: integrationWarn(failDays),
     source: target.source, tail: target.source === 'SETTING' ? webhookTail(target.url) : null,
+    channel: target.channel ? { name: target.channel.name, tokenTail: target.channel.tokenTail } : null, canSeal: canSeal(),
   }
 }
 
@@ -90,7 +98,7 @@ const ENV_LOCKED = '서버 설정으로 연결되어 있어 변경할 수 없습
 
 /**
  * 메신저 칸 저장(`notify` 수정, 03-decisions 13-281, 리뷰 R-234). 바꾸면 **넣어 둔 웹훅 주소를 함께 지운다** — 다른 메신저의 주소라
- * 쓰이지 않고, 남겨 두면 다른 메신저 칸에 끝 네 자리가 보여 헷갈린다. 기다리는 메신저 알림(`SLACK` 줄)은 그대로 두어 새 메신저로 간다.
+ * 쓰이지 않고, 남겨 두면 다른 메신저 칸에 끝 네 자리가 보여 헷갈린다. Slack 발송 채널 연결도 함께 지운다(13-389). 기다리는 메신저 알림(`SLACK` 줄)은 그대로 두어 새 메신저로 간다.
  * 저장과 이력(`SETTING_UPDATE` — "메신저 Slack → Microsoft Teams", 주소 값은 남기지 않는다)이 한 트랜잭션이다(절대 규칙 6).
  * 같은 값이면 아무것도 바꾸지 않는다. 시연 환경 · 서버 설정이 있으면 막는다.
  */
@@ -104,11 +112,12 @@ export async function saveMessenger(ctx: Ctx, raw: string): Promise<MessengerSta
     const row = await tx.appSetting.upsert({ where: { id: 1 }, create: {}, update: {}, select: { messenger: true, messengerWebhookUrl: true } })
     if (row.messenger === next) return
     await tx.appSetting.update({ where: { id: 1 }, data: { messenger: next, messengerWebhookUrl: null } })
+    const channel = await tx.slackConnection.deleteMany()
     await writeChangeLog(tx, ctx, {
       entity: 'app_setting',
       entityId: 'messenger',
       type: 'SETTING_UPDATE',
-      label: `메신저 ${choiceLabel(row.messenger)} → ${choiceLabel(next)}${row.messengerWebhookUrl ? ' · 웹훅 주소 지움' : ''}`,
+      label: `메신저 ${choiceLabel(row.messenger)} → ${choiceLabel(next)}${row.messengerWebhookUrl ? ' · 웹훅 주소 지움' : ''}${channel.count > 0 ? ' · Slack 발송 채널 지움' : ''}`,
       action: 'UPDATE',
       before: { messenger: row.messenger },
       after: { messenger: next },
@@ -140,6 +149,10 @@ export async function saveWebhookUrl(ctx: Ctx, raw: string): Promise<MessengerSt
     if (url === 'INVALID') throw new Invalid(`${MESSENGER_LABEL[row.messenger]} 에서 만든 웹훅 주소만 넣을 수 있습니다.`)
     const before = row.messengerWebhookUrl ?? null
     if (before === url) return
+    // 발송 경로는 하나다 — 채널을 쓰는 동안 넣은 주소는 쓰이지 않는다(13-389 ⑤)
+    if (url && row.messenger === 'SLACK' && (await tx.slackConnection.count()) > 0) {
+      throw new Invalid('발송 채널을 사용하고 있어 웹훅 주소를 넣을 수 없습니다. 발송 채널을 먼저 지우십시오.')
+    }
     await tx.appSetting.update({ where: { id: 1 }, data: { messengerWebhookUrl: url } })
     await writeChangeLog(tx, ctx, {
       entity: 'app_setting',
@@ -162,12 +175,14 @@ export async function sendMessengerTest(ctx: Ctx, send: MessengerSend = postMess
   if (!canAssignNotification(ctx)) throw new Forbidden()
   const target = await messengerTarget()
   if (!target.kind) throw new Invalid('메신저를 사용하지 않도록 되어 있어 보낼 수 없습니다.')
-  if (!target.url) throw new Invalid('웹훅 주소가 없어 보낼 수 없습니다. 아래 "웹훅 주소" 칸에 주소를 넣으십시오.')
+  if (!target.url && !target.channel) throw new Invalid('웹훅 주소가 없어 보낼 수 없습니다. 아래 "웹훅 주소" 칸에 주소를 넣으십시오.')
   const label = MESSENGER_LABEL[target.kind]
   try {
     await send(messengerTestText(inboxUrl()))
-  } catch {
-    log.warn({ ok: false, messenger: target.kind }, '메신저 테스트 발송 실패')
+  } catch (e) {
+    log.warn({ ok: false, messenger: target.kind, ...errFields(e) }, '메신저 테스트 발송 실패')
+    // 채널 발송은 원인(앱 미참여 · 권한 부족 · 토큰 폐기)과 다음에 할 일을 알 수 있다(13-389)
+    if (e instanceof SlackApiError) throw new Invalid(slackErrorText(e, target.channel?.name))
     throw new Invalid(`${label} 으로 보내지 못했습니다. 웹훅 주소가 맞는지, 서버에서 ${label} 에 닿는지 확인하십시오.`)
   }
   log.info({ ok: true, messenger: target.kind }, '메신저 테스트 발송')
