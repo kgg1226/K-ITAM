@@ -74,12 +74,12 @@ describe('버전 업데이트 설정 — .github/dependabot.yml(13-288 ①)', ()
   })
 })
 
-describe('스택 주 판 제외 — PostgreSQL · TypeScript', () => {
+describe('스택 주 판 제외 — PostgreSQL · TypeScript · Prisma(13-392)', () => {
   const found = blocks(existsSync(join(ROOT, CONFIG)) ? read(CONFIG) : '')
   const majorIgnored = (eco: string, dep: string) =>
-    new RegExp(`-\\s*dependency-name:\\s*${dep}\\s*\\n\\s*update-types:\\s*\\[\\s*version-update:semver-major\\s*\\]`).test(found.get(eco) ?? '')
+    new RegExp(`-\\s*dependency-name:\\s*"?${dep}"?\\s*\\n\\s*update-types:\\s*\\[\\s*version-update:semver-major\\s*\\]`).test(found.get(eco) ?? '')
 
-  it.each([['docker', 'postgres'], ['docker-compose', 'postgres'], ['npm', 'typescript']])('%s 의 %s 주 판만 제외한다', (eco, dep) => {
+  it.each([['docker', 'postgres'], ['docker-compose', 'postgres'], ['npm', 'typescript'], ['npm', 'prisma'], ['npm', '@prisma/client'], ['npm', '@prisma/adapter-pg']])('%s 의 %s 주 판만 제외한다', (eco, dep) => {
     expect(majorIgnored(eco, dep), `${eco} 블록에 ${dep} 주 판 제외가 없다`).toBe(true)
   })
 
