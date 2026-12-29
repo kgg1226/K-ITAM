@@ -1,6 +1,6 @@
 # 02 데이터 모델 — 자산 · 점검 · 사고
 
-> v1.1 · 2026-12-29 · 문체 정리(03-decisions 13-384) · `02-data-model.md` 에서 분리했다(03-decisions 13-382). 다른 절의 위치는 그 문서의 "문서 구성" 표에 있다.
+> v1.2 · 2026-12-29 · `network_map_version.drawing` 추가(리뷰 R-325) · v1.1 문체 정리(03-decisions 13-384) · `02-data-model.md` 에서 분리했다(03-decisions 13-382). 다른 절의 위치는 그 문서의 "문서 구성" 표에 있다.
 
 ### asset — 자산 · ISMS-P 2.1.3
 
@@ -217,6 +217,7 @@ loss 의 테이블이다. 작업 `violation-sync`(05-operations)가 만들고 �
 | filename | 올린 파일 이름(경로를 제외한 것, 200자). 확장자로 형식을 구분하고 화면 · 다운로드 이름에 쓴다 |
 | size | 바이트 수 |
 | note | 변경된 점 한 행. 200자까지, 비울 수 없다 |
+| drawing? | jsonb. 화면에서 그린 버전의 그림 값 — `nodes`(장비: 종류 · 좌표 · 이름 · 보조 · `assetId`) · `zones`(구역) · `links`(연결). 업로드한 버전은 null. `assetId` 는 외래 키가 아니다 — 자산이 파기되어도 지난 버전의 그림은 유지한다(2026-12-29, 03-decisions 13-388 · 리뷰 R-325, 03-flows 48) |
 | uploadedBy | 올린 로그인 계정(`user.id`). 외래 키 없음 — `log_review.reviewedBy` 와 같은 이유 |
 | uploadedAt | 저장 시각 |
 

@@ -98,16 +98,16 @@ test('최고 관리자 — 빈 상태, 새 판 셋, 현재 판 · 버전 목록 
   await upload(page, { name: '망 구성 2026.png', mimeType: 'image/png', buffer: await diagram(browser, '') }, '처음 올림')
   await upload(page, { name: '망 구성 2026.drawio', mimeType: 'application/xml', buffer: Buffer.from(DRAWIO) }, '사무실망 대역 분리')
   // 두 번째까지 — 현재 판은 draw.io 라 파일 이름과 [내려받기]
-  await expect(page.locator('.netmap__meta p')).toHaveText(/^판 2 · \d{4}\/\d{2}\/\d{2} · /)
+  await expect(page.locator('.netmap__meta p')).toHaveText(/^버전 2 · \d{4}\/\d{2}\/\d{2} · /)
   await expect(page.locator('.netmap__drawio')).toContainText('망 구성 2026.drawio')
   await upload(page, { name: '망 구성 2026-2.png', mimeType: 'image/png', buffer: await diagram(browser, 'DB-02') }, 'DB 서버 추가', 'r191-dialog-light-1280')
 
   // 현재 판 — 가장 큰 번호의 PNG 를 미리보기로, 판 목록은 최신이 위(고치기 · 지우기 없음)
-  await expect(page.locator('.netmap__meta p')).toHaveText(/^판 3 · \d{4}\/\d{2}\/\d{2} · /)
+  await expect(page.locator('.netmap__meta p')).toHaveText(/^버전 3 · \d{4}\/\d{2}\/\d{2} · /)
   const img = page.locator('.netmap__view img')
   await expect(img).toHaveAttribute('alt', '네트워크 구성도 버전 3')
   await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth)).toBeGreaterThan(0)
-  await expect(listRows(page).locator('.netmap__ver')).toHaveText(['판 3', '판 2', '판 1'])
+  await expect(listRows(page).locator('.netmap__ver')).toHaveText(['버전 3', '버전 2', '버전 1'])
   await expect(listRows(page).locator('.netmap__note')).toHaveText(['DB 서버 추가', '사무실망 대역 분리', '처음 올림'])
   await expect(listRows(page).getByRole('button')).toHaveCount(0)
 
@@ -210,6 +210,7 @@ test('권한 — 최고 관리자가 아니면 사이드바 줄이 없고, 주�
     await expect(side.getByRole('link', { name: '자산', exact: true })).toBeVisible()
     await expect(side.getByRole('link', { name: '네트워크 구성도' })).toHaveCount(0)
     expect((await u.goto('/ko/network-map'))?.status()).toBe(404)
+    expect((await u.goto('/ko/network-map/draw'))?.status()).toBe(404)
     expect((await u.request.get(`/api/network-map/${id}`)).status()).toBe(404)
     expect((await u.request.get(`/api/network-map/${id}?view=1`)).status()).toBe(404)
     expect((await u.request.post('/api/network-map', { multipart: form })).status()).toBe(404)
