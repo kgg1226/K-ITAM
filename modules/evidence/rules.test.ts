@@ -1,3 +1,4 @@
+import { NO_PERMS } from '@/core/domain/auth/ctx'
 import { describe, expect, it } from 'vitest'
 import { parseCsv } from '@/core/domain/csv/parse'
 import type { AssetEventRowDto, AssetShapeDto } from '@/modules/lifecycle/reads'
@@ -298,11 +299,21 @@ describe('즉시 내보내기 — 소프트웨어 · K-ITAM 사용자 · 비용(
   it('K-ITAM 사용자 — 마지막 로그인은 KST 시각, 만든 날은 KST 날짜, 그룹은 " · " 로 · 가림은 넘긴 함수가 한다', () => {
     const f = instantUsersFile([
       { email: 'park@example.com', name: '박관리', title: '선임', superadmin: false, groups: ['비용', '자산 담당'], locked: false,
-        lastLoginAt: new Date('2026-11-30T16:30:00Z'), createdAt: new Date('2026-01-01T15:30:00Z') },
-    ], { login: (v) => (v ? `${v.slice(0, 3)}***` : v), name: (v) => `${v[0]}*`, superadmin: '최고 관리자', user: '일반 사용자', active: '사용 중', locked: '퇴사 · 로그인 막음' })
+        lastLoginAt: new Date('2026-11-30T16:30:00Z'), createdAt: new Date('2026-01-01T15:30:00Z'),
+        org: '정보보호팀', ipRestricted: true, perms: { ...NO_PERMS, asset: 3, cost: 1 }, basis: [{ kind: 'group', name: '비용' }, { kind: 'own' }, { kind: 'manager', label: 'Talkbase' }] },
+    ], {
+      login: (v) => (v ? `${v.slice(0, 3)}***` : v), name: (v) => `${v[0]}*`, superadmin: '최고 관리자', user: '일반 사용자', active: '사용 중', locked: '퇴사 · 로그인 막음',
+      yes: '예', areas: [{ key: 'asset', label: '자산' }, { key: 'cost', label: '비용' }, { key: 'loss', label: '보안 사고 판정' }],
+      level: (n) => ['없음', '조회', '수정', '삭제'][n]!, basis: (b) => (b.kind === 'group' ? `그룹: ${b.name}` : b.kind === 'own' ? '개별 추가' : b.kind === 'manager' ? `관리 책임자: ${b.label}` : '최고 관리자'),
+    })
     // 직책(13-134 · 리뷰 R-54)은 이름 뒤 — 가림 함수를 거치지 않는다(가려도 남는다)
     expect(csv(f.text)[0]!.slice(0, 3)).toEqual(['로그인 계정', '이름', '직책'])
-    expect(csv(f.text)[1]).toEqual(['par***', '박*', '선임', '일반 사용자', '비용 · 자산 담당', '사용 중', '2026-12-01 01:30', '2026-01-02'])
+    expect(csv(f.text)[0]!.slice(8)).toEqual(['소속', 'IP 제한 대상', '자산', '비용', '보안 사고 판정', '근거'])
+    expect(csv(f.text)[1]).toEqual([
+      'par***', '박*', '선임', '일반 사용자', '비용 · 자산 담당', '사용 중', '2026-12-01 01:30', '2026-01-02',
+      // 소속 · 근거는 가리지 않는다(13-390 ③) — 근거는 " · " 로
+      '정보보호팀', '예', '삭제', '조회', '없음', '그룹: 비용 · 개별 추가 · 관리 책임자: Talkbase',
+    ])
   })
 
   it('비용 — 금액은 숫자 칸, 일회성은 월 환산 · 기간 합계 · 달 칸이 빈 칸 · 수식처럼 보이는 계약 이름은 따옴표 앞에 \' · 비고 칸(13-124)', () => {

@@ -29,7 +29,7 @@ export const ko = {
   // 소프트웨어 · 원장 사용자 · 비용은 2026-12-01(03-decisions 13-107 ~ 13-110, 리뷰 R-45)
   targetLabel: {
     assets: '자산 목록', accounts: '계정 목록', changes: '변경 이력', logins: '로그인 이력', audit: '자산 실사 결과',
-    software: '소프트웨어', users: 'K-ITAM 사용자', costs: '비용', recovery: '핵심 자산 복구 계획',
+    software: '소프트웨어', users: 'K-ITAM 사용자 · 권한', costs: '비용', recovery: '핵심 자산 복구 계획',
     // 위험 평가 자료(13-327 · 리뷰 R-279) — 자산 목록 바로 아래
     risk: '위험 평가 자료',
   } as Record<string, string>,
@@ -83,11 +83,18 @@ export const ko = {
   userGeneral: '일반 사용자',
   userActive: '사용 중',
   userLocked: '퇴사 · 로그인 막음',
+  /** K-ITAM 사용자 · 권한의 근거 열(13-390 ③) — 변경 전 실제 권한 내보내기와 같은 글 */
+  userBasis: {
+    superadmin: '최고 관리자', own: '개별 추가',
+    group: (name: string) => `그룹: ${name}`, manager: (label: string) => `관리 책임자: ${label}`,
+  },
   periodMissing: '기간의 시작일과 종료일을 모두 적으십시오.',
   formatLabel: '파일 형식',
   formatValue: 'CSV 묶음 (.zip)',
   maskTitle: '개인정보 가리기',
   maskHelp: '이름은 가운데 글자를, 이메일은 앞 3글자를 제외한 부분을 마스킹합니다.',
+  /** 가림을 끄면 스위치 아래 주황 한 줄(13-390 ④) */
+  maskOffWarn: '이름과 이메일 원문이 저장되고, 최고 관리자에게 알림이 전송됩니다.',
   maskHelpMore: '변경 이력은 대상 · 변경 전 · 변경 후 칸을 뺍니다. 로그인 이력의 등록되지 않은 아이디는 끄더라도 마스킹합니다.',
   generate: '파일 생성',
   generating: '만드는 중…',

@@ -42,7 +42,7 @@ const CURRENT: Record<Phase, number> = { compose: 0, busy: 3, made: 3, saved: 5 
  * (`assetsPreset`) 자산 목록 줄만 골라 "자산 목록 — 거른 조건(…) n대" 로 두고, 만들 때 그 거르기 값을 보내 서버가 다시 거른다(13-183).
  * 고른 자산(`fromPick`)과 함께 오면 고른 자산이 먼저다.
  */
-export function InstantExport({ targets, fromPick, period, changesPreset, loginsPreset = null, assetsPreset = null }: {
+export function InstantExport({ targets, fromPick, period, changesPreset, loginsPreset = null, assetsPreset = null, usersOnly = false }: {
   targets: InstantTargetDto[]
   fromPick: boolean
   /** 기간 칸의 기본값 — 이번 달 1일 ~ 오늘(서버가 한국 날짜로 정한다 — 그리는 곳마다 날짜가 달라지지 않게) */
@@ -50,6 +50,8 @@ export function InstantExport({ targets, fromPick, period, changesPreset, logins
   changesPreset: ChangesPresetDto | null
   loginsPreset?: LoginsPresetDto | null
   assetsPreset?: AssetsPresetDto | null
+  /** 권한 검토에서 왔으면 "K-ITAM 사용자 · 권한" 만 골라 둔다(13-390 ③) — 최고 관리자가 아니면 그 줄이 잠겨 아무것도 고르지 않는다 */
+  usersOnly?: boolean
 }) {
   const router = useRouter()
   const pathname = usePathname()
@@ -57,7 +59,7 @@ export function InstantExport({ targets, fromPick, period, changesPreset, logins
   const [picked, setPicked] = useState<Set<InstantTargetKey>>(() => {
     const open = (keys: readonly InstantTargetKey[]) => new Set(targets.filter((t) => t.available && keys.includes(t.key)).map((t) => t.key))
     // 변경 이력에서 왔으면 그 줄만 — 다른 대상은 골라 두지 않는다(13-32). 그냥 열면 정본 Ex13 처럼 자산 목록 · 계정 목록
-    return changesPreset ? open(['changes']) : loginsPreset ? open(['logins']) : assetsPreset ? open(['assets']) : open(DEFAULT_PICKED)
+    return changesPreset ? open(['changes']) : loginsPreset ? open(['logins']) : assetsPreset ? open(['assets']) : usersOnly ? open(['users']) : open(DEFAULT_PICKED)
   })
   const [presetDropped, setPresetDropped] = useState(false)
   const preset = presetDropped ? null : changesPreset
@@ -277,6 +279,8 @@ export function InstantExport({ targets, fromPick, period, changesPreset, logins
                 <strong>{ko.maskTitle}</strong>
                 <p className="form-help">{ko.maskHelp}</p>
                 {(picked.has('changes') || picked.has('logins')) && <p className="form-help">{ko.maskHelpMore}</p>}
+                {/* 가림을 끄면 주황 한 줄(13-390 ④) — 확인 창은 두지 않는다. 스위치를 누른 자리에서 읽히게 polite 로 알린다 */}
+                <p className="form-help exports__mask-off" role="status">{mask ? '' : ko.maskOffWarn}</p>
               </div>
             </div>
 

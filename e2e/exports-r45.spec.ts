@@ -52,7 +52,7 @@ test('대상 셋이 있고, 기간이 걸리는 대상을 고르면 "이번 달 
   await page.goto('/ko/exports')
   const form = page.locator('.exports__new')
   await expect(form.getByRole('checkbox', { name: '소프트웨어', exact: true })).toBeEnabled()
-  await expect(form.getByRole('checkbox', { name: 'K-ITAM 사용자', exact: true })).toBeEnabled()
+  await expect(form.getByRole('checkbox', { name: 'K-ITAM 사용자 · 권한', exact: true })).toBeEnabled()
   await expect(form.getByRole('checkbox', { name: '비용', exact: true })).toBeEnabled()
   await expect(form.locator('.exports__target').filter({ hasText: 'K-ITAM 사용자' })).toContainText(/\d+명/)
   await expect(form.locator('.exports__target').filter({ hasText: /^비용/ })).toContainText('기간 적용')
@@ -84,7 +84,7 @@ test('소프트웨어 · K-ITAM 사용자 · 비용을 한 묶음으로 — 파�
   const form = page.locator('.exports__new')
   await form.getByRole('checkbox', { name: '자산 목록', exact: true }).uncheck()
   await form.getByRole('checkbox', { name: '계정 목록', exact: true }).uncheck()
-  for (const n of ['소프트웨어', 'K-ITAM 사용자', '비용']) await form.getByRole('checkbox', { name: n, exact: true }).check()
+  for (const n of ['소프트웨어', 'K-ITAM 사용자 · 권한', '비용']) await form.getByRole('checkbox', { name: n, exact: true }).check()
   await form.getByRole('group', { name: '기간 빠르게 선택' }).getByRole('button', { name: '올해' }).click()
   await form.getByRole('button', { name: '파일 생성' }).click()
   const result = page.locator('.exports__result')
@@ -97,7 +97,7 @@ test('소프트웨어 · K-ITAM 사용자 · 비용을 한 묶음으로 — 파�
   const head = (name: string) => zipText(zip, name).replace(/^﻿/, '').split('\r\n')[0]
   expect(head('소프트웨어.csv')).toBe('"소프트웨어","종류","플랜","시트","이용자","갱신일","관리 책임자"')
   // 직책(03-decisions 13-134 · 리뷰 R-54) — 이름 다음
-  expect(head('K-ITAM 사용자.csv')).toBe('"로그인 계정","이름","직책","사용자 종류","권한 그룹","상태","마지막 로그인","만든 날"')
+  expect(head('K-ITAM 사용자.csv')).toMatch(/^"로그인 계정","이름","직책","사용자 종류","권한 그룹","상태","마지막 로그인","만든 날","소속","IP 제한 대상","자산",.*,"근거"$/)
   // 플랜 단가 줄의 "좌석 n석 × 월 ₩x" · 덮인 계약의 "단가로 셈" 을 적는 비고 열(03-decisions 13-124, 리뷰 R-38),
   // 칸 이름 맞춤(13-242) · 계약 통화 · 계약 금액(계약 통화) · 기간 안의 달마다 한 칸(13-165)
   expect(head('비용.csv')).toMatch(

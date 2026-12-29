@@ -85,17 +85,24 @@ test('권한 그룹을 만들고, 권한 부여로 계정을 만들어 그 그�
   await page.reload()
   await expect(page.locator('.admin__person.on')).toContainText(group)
 
-  // ── 권한 변경 기록과 실제 권한 내보내기 ──
+  // ── 권한 변경 기록과 실제 권한(13-390 ③ · 리뷰 R-329) ──
   await page.goto('/ko/admin/log')
   const log = page.locator('.admin__table--log tbody tr')
   await expect(log.filter({ hasText: '감사 준비 — 변경 이력 열람' }).first()).toContainText('그룹 소속')
   await expect(log.filter({ hasText: '감사 대응 조회 전용 그룹 신설' }).first()).toContainText('그룹 구성')
-  const res = await page.request.get('/api/admin/permissions/export')
-  expect(res.status()).toBe(200)
-  expect(res.headers()['content-disposition']).toContain('attachment')
-  const csv = await res.text()
-  expect(csv).toContain(`e2e-grant-${tag}@example.com`)
-  expect(csv).toContain(`그룹: ${group}`)
+  // 기록 없이 원문을 내보내던 옛 주소는 없다 — "실제 권한 내보내기" 는 내보내기 화면의 "K-ITAM 사용자 · 권한" 하나만 선택한 상태로 연다
+  expect((await page.request.get('/api/admin/permissions/export')).status()).toBe(404)
+  await page.getByRole('link', { name: '실제 권한 내보내기' }).click()
+  await page.waitForURL(/\/ko\/exports\?target=users$/)
+  const form = page.locator('.exports__new')
+  await expect(form.getByRole('checkbox', { name: 'K-ITAM 사용자 · 권한', exact: true })).toBeChecked()
+  await expect(form.locator('input[name=targets]:checked')).toHaveCount(1)
+  // 마스킹을 끄면 주황 한 줄이 나타나고 화면 낭독기에도 읽힌다(role=status)
+  const warn = form.locator('.exports__mask-off')
+  await expect(warn).toHaveText('')
+  await form.getByRole('switch', { name: '개인정보 가리기' }).click()
+  await expect(warn).toHaveText('이름과 이메일 원문이 저장되고, 최고 관리자에게 알림이 전송됩니다.')
+  await expect(warn).toHaveAttribute('role', 'status')
 })
 
 test('정보 공개 범위 — 다섯 묶음 17줄, 사람 · 대시보드의 관리 책임자 칸은 "—", 개인정보는 한 번 더 묻고 기록에 남는다', async ({ page }) => {

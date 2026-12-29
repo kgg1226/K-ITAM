@@ -34,8 +34,8 @@ test('운영 권한 목록 확인 — 연 1회 줄 · 확인 대상 title · 실
 
   // ③ 줄 끝 링크 — 권한 검토 줄과 같은 대상
   const link = row(page).getByRole('link', { name: '권한 내보내기 →' })
-  await expect(link).toHaveAttribute('href', '/ko/admin/log')
-  await expect(page.locator('tr.checks__row[data-task="PERMISSION_REVIEW"]').getByRole('link')).toHaveAttribute('href', '/ko/admin/log')
+  await expect(link).toHaveAttribute('href', '/ko/exports?target=users')
+  await expect(page.locator('tr.checks__row[data-task="PERMISSION_REVIEW"]').getByRole('link')).toHaveAttribute('href', '/ko/exports?target=users')
 
   if (empty) {
     await expect(row(page).locator('.checks__state')).toContainText(/기한 지남|미완료/)
@@ -49,10 +49,10 @@ test('운영 권한 목록 확인 — 연 1회 줄 · 확인 대상 title · 실
     await page.reload()
   }
 
-  // ④ 링크 — 최고 관리자 설정의 "실제 권한 내보내기" 가 있는 화면으로 간다
+  // ④ 링크 — 내보내기 화면을 "K-ITAM 사용자 · 권한" 하나만 선택한 상태로 연다(13-390 ③ · 리뷰 R-329)
   await link.click()
-  await page.waitForURL(/\/ko\/admin\/log$/)
-  await expect(page.getByText('실제 권한 내보내기').first()).toBeVisible()
+  await page.waitForURL(/\/ko\/exports\?target=users$/)
+  await expect(page.locator('.exports__new').getByRole('checkbox', { name: 'K-ITAM 사용자 · 권한', exact: true })).toBeChecked()
 
   // ⑤ 완료 기록 — 앞 해(기한 지남)와 올해를 차례로 남기면 완료 줄, 앱 밖 셋은 메모로
   if (empty) {

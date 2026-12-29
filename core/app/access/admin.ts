@@ -1,4 +1,4 @@
-// 최고 관리자 설정 — 사용자별 권한 · 권한 그룹 · 권한 변경 기록 · 실제 권한 내보내기 · 권한 부여(계정 만들기)
+// 최고 관리자 설정 — 사용자별 권한 · 권한 그룹 · 권한 변경 기록 · 권한 부여(계정 만들기)
 // (screens.md "최고 관리자 설정", 03-flows 22, 07-permissions "최고 관리자 전용"). 표는 core 의 것이다(02-data-model).
 //
 // **모든 변경은 같은 트랜잭션에서 `permission_change` 에 남는다**(절대 규칙 6). 사유는 비울 수 없다.
@@ -18,11 +18,10 @@ import { diffPerms, grantsFor, groupRows, levelCounts, levelsOf, type GrantMap }
 import { isAllowed } from '@/core/domain/ip/cidr'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { kstDayRange, kstStamp } from '@/core/domain/day'
-import { toCsv } from '@/core/domain/csv/write'
 import { writeChangeLog } from '@/core/app/record/change-log'
 import { loginWordOf } from '@/core/app/account/lock'
 import { sameNameSubs, type PersonSubParts } from '@/core/app/person/same-name'
-import { AREA_LABEL, LEVEL_LABEL } from '@/core/locales/ko'
+import { AREA_LABEL } from '@/core/locales/ko'
 import { LINKABLE_STATUS, effectiveByUser, grantsOf, linkedUsersByPerson, permsOf } from './perms'
 import { managedByOf, type ManagedItem } from '@/core/slots'
 import { loadGuard } from './guard'
@@ -103,9 +102,9 @@ export type HolderRowDto = {
 
 /**
  * 계정마다 그 사람이 관리 책임자로 맡은 객체(`managedBy` — 04-architecture). 사람과 이어진 계정만(03-flows 22).
- * 관리 권한이 있는 사람 목록과 실제 권한 내보내기의 근거가 쓴다(단계 U-5).
+ * 관리 권한이 있는 사람 목록과 "K-ITAM 사용자 · 권한" 내보내기의 근거 칸(ledger-users.ts, 13-390 ③)이 쓴다(단계 U-5).
  */
-async function managedByUser(ctx: Ctx): Promise<Map<string, ManagedItem[]>> {
+export async function managedByUser(ctx: Ctx): Promise<Map<string, ManagedItem[]>> {
   const linked = await linkedUsersByPerson(prisma)
   const byPerson = await managedByOf(ctx, [...linked.keys()])
   const out = new Map<string, ManagedItem[]>()
@@ -803,7 +802,7 @@ export async function deleteGroup(ctx: Ctx, input: { id: string; reason: string 
   })
 }
 
-// ── 권한 변경 기록 · 실제 권한 내보내기 ─────────────────────
+// ── 권한 변경 기록 ─────────────────────
 
 /** `permission_change(MANAGER)` 의 객체 이름 — "소프트웨어 · Sketchline" 처럼(core/app/access/manager.ts 가 적는 모양) */
 function objectLabelOf(after: unknown): string | null {
@@ -875,45 +874,6 @@ export async function listPermissionChanges(ctx: Ctx, opts: { take?: number } & 
     reason: r.reason,
     before: r.before === null ? '—' : JSON.stringify(r.before),
     after: JSON.stringify(r.after),
-  }))
-}
-
-const EXPORT_HEADER = ['이름', '이메일', '소속', '상태', '최고 관리자', 'IP 제한 대상', ...AREAS.map((a) => AREA_LABEL[a]), '근거']
-
-/**
- * 실제 권한 내보내기(07-permissions "ISMS-P 관점" — 권한 검토 증적 2.5.5). 관리 권한이 있는 사람마다 실제 권한과 그 근거
- * (권한 그룹 · 개별 추가 · 관리 책임자 — 맡은 객체마다 "관리 책임자: {이름}", 2026-11-24 단계 U-5).
- * 퇴사로 로그인이 막힌 계정은 "퇴사 · 로그인 막음" 으로 함께 적는다(U3-7). 감싸기 · BOM · 수식 차단은 toCsv 가 한다.
- */
-export async function exportEffectivePermissions(ctx: Ctx): Promise<string> {
-  // 내려받기 지점이다 — 정책을 이 함수에서 바로 묻는다(07-permissions "내려받기 지점", tests/arch/authz.test.ts)
-  if (!canManagePermissions(ctx)) throw new NotFound()
-  const holders = await listPermissionHolders(ctx)
-  const ids = holders.map((h) => h.userId)
-  const [users, ctxs, grants, groups, restricted, managed] = await Promise.all([
-    prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, email: true } }),
-    permsOf(prisma, ids),
-    grantsOf(prisma, ids),
-    prisma.permGroup.findMany({ select: { id: true, name: true } }),
-    prisma.ipRestrictedUser.findMany({ where: { userId: { in: ids } }, select: { userId: true } }),
-    managedByUser(ctx),
-  ])
-  const gname = (id: string) => groups.find((g) => g.id === id)?.name ?? id
-  return toCsv(EXPORT_HEADER, holders.map((h) => {
-    const c = ctxs.get(h.userId)!
-    const eff = h.superadmin ? MAX_LEVEL : c.perms
-    const mine = grants.filter((g) => g.userId === h.userId)
-    const basis = h.superadmin
-      ? ['최고 관리자']
-      : [
-          ...new Set(mine.map((g) => (g.groupId ? `그룹: ${gname(g.groupId)}` : '개별 추가'))),
-          ...(managed.get(h.userId) ?? []).map((m) => `관리 책임자: ${m.label}`),
-        ]
-    return [
-      h.name, users.find((u) => u.id === h.userId)?.email ?? '', h.org ?? '', h.locked ? '퇴사 · 로그인 막음' : '사용 중',
-      h.superadmin ? '예' : '', h.superadmin || restricted.some((r) => r.userId === h.userId) ? '예' : '',
-      ...AREAS.map((a) => LEVEL_LABEL[eff[a]]), basis.join(' · '),
-    ]
   }))
 }
 
