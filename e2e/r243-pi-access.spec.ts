@@ -73,17 +73,18 @@ test('r243 열람 · 가림 끈 내보내기 사유 — 탭에 남는다', async
     await form.getByRole('switch', { name: '개인정보 가리기' }).click()
     const reason = form.getByRole('combobox', { name: '내보내기 사유' })
     await expect(reason).toBeVisible()
-    await expect(form.getByRole('button', { name: '파일 생성' })).toBeDisabled()
+    await expect(form.getByRole('button', { name: '다운로드' })).toBeDisabled()
     await reason.selectOption('OTHER')
-    await expect(form.getByRole('button', { name: '파일 생성' })).toBeDisabled()
+    await expect(form.getByRole('button', { name: '다운로드' })).toBeDisabled()
     await form.getByRole('textbox', { name: '메모' }).fill('외부 감사 요청')
-    await expect(form.getByRole('button', { name: '파일 생성' })).toBeEnabled()
+    await expect(form.getByRole('button', { name: '다운로드' })).toBeEnabled()
     expect(await overflowsX(page), `/ko/exports ${width} 가 가로로 넘친다`).toBe(false)
     await page.screenshot({ path: `${DIR}/export-reason-${width}.png`, fullPage: true })
   }
   const form = page.locator('.exports__new')
-  await form.getByRole('button', { name: '파일 생성' }).click()
-  await expect(page.locator('.exports__result')).toContainText('생성 완료', { timeout: 30_000 })
+  // 저장되면 버튼 아래 완료 한 줄(13-390 ①) — 결과 카드는 없다
+  await Promise.all([page.waitForEvent('download', { timeout: 30_000 }), form.getByRole('button', { name: '다운로드' }).click()])
+  await expect(form.locator('.exports__done')).toContainText('다운로드함 · K-ITAM_내보내기_')
 
   // ── 탭 ──
   for (const width of [390, 1280]) {

@@ -53,7 +53,7 @@ export default async function ExportsPage(props: {
     <section className="exports">
       {/* 묶음 메뉴의 탭 줄 — 목록은 core 가 번호대로 모은다(rulebook 04-ui "묶음 메뉴", 리뷰 R-50) */}
       <Tabs items={tabsOf(ctx, '/exports')} current="/exports" locale={locale} />
-      <PageHead title={ko.exportTitle} desc={ko.exportPageHelp} />
+      <PageHead title={ko.exportTitle} />
 
       {instant.canGenerate && (
         <InstantExport
@@ -84,16 +84,14 @@ export default async function ExportsPage(props: {
             </table>
           </div>
         )}
-        <p className="form-help">{ko.recordsHelp}</p>
       </section>
 
       {/* 월간 묶음 — "월간 내보내기" 기능이 꺼져 있으면 구획째 없다(03-flows 37). 즉시 내보내기는 기본 기능이라 남는다 */}
       {monthly && (
       <section className="card exports__monthly" aria-labelledby="exports-monthly">
         <div className="exports__monthly-head">
-          <h2 id="exports-monthly">
-            {ko.monthlyTitle} <span className="exports__monthly-help">{ko.monthlyHelp}</span>
-          </h2>
+          {/* 안내는 제목의 title 하나(screens/evidence "월별 묶음") — 표 아래 보관 안내 문장은 두지 않는다 */}
+          <h2 id="exports-monthly" title={ko.monthlyHelp}>{ko.monthlyTitle}</h2>
           {/* 수동 생성은 export 수정 — 목록만 보는 사람(조회)에게는 그리지 않는다(05-questions U3-9) */}
           {canExport(ctx) && (missing.length > 0
             ? <ManualExport periods={missing} />
@@ -134,7 +132,6 @@ export default async function ExportsPage(props: {
             </table>
           </div>
         )}
-        <p className="form-help">{ko.monthlyRetention}</p>
       </section>
       )}
     </section>

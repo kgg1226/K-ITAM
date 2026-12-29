@@ -68,12 +68,10 @@ test('자산 목록 — 운영 상태로 거르고 "이 조건으로 내보내�
   await expect(line).toBeChecked()
 
   // ── 만들면 그 셋만 ──
-  await form.getByRole('button', { name: '파일 생성' }).click()
-  const result = page.locator('.exports__result')
-  await expect(result).toContainText('생성 완료', { timeout: 30_000 })
-  await expect(result.locator('tbody tr').filter({ hasText: '자산 목록.csv' })).toContainText('3')
-  const [download] = await Promise.all([page.waitForEvent('download'), result.getByRole('link', { name: '다운로드' }).click()])
+  const [download] = await Promise.all([page.waitForEvent('download', { timeout: 30_000 }), form.getByRole('button', { name: '다운로드' }).click()])
   const zip = await readFile((await download.path())!)
+  // 예전 결과 카드의 "자산 목록.csv 3행" — 목록.txt 의 파일 줄
+  expect(zipText(zip, '목록.txt')).toMatch(/^  자산 목록\.csv  3행  sha256 /m)
   const csv = zipText(zip, '자산 목록.csv')
   for (const n of ['가', '나', '다']) expect(csv).toContain(`${word} ${n}`)
   expect(csv.trim().split('\n')).toHaveLength(4)

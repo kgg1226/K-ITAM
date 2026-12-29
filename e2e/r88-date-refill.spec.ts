@@ -42,9 +42,9 @@ test('내보내기 — 2026/02/30 을 친 시작일을 "지난달" 로 채우면
   await expect(form.getByRole('textbox', { name: '종료일' })).toHaveValue(want.lastTo)
   expect(await invalid(from)).toEqual({ valid: true, aria: null })
 
-  await form.getByRole('button', { name: '파일 생성' }).click()
+  await Promise.all([page.waitForEvent('download', { timeout: 30_000 }), form.getByRole('button', { name: '다운로드' }).click()])
   await expect(form.getByRole('alert')).toHaveCount(0)
-  await expect(page.locator('.exports__result')).toContainText('생성 완료', { timeout: 30_000 })
+  await expect(form.locator('.exports__done')).toContainText('다운로드함 · ')
   expect(errors).toEqual([])
 })
 
@@ -72,7 +72,7 @@ test('내보내기 — 읽지 못한 날짜는 빈 칸이 아니라 꼴이 틀�
   await form.getByRole('checkbox', { name: '비용', exact: true }).check()
   const from = form.getByRole('textbox', { name: '시작일' })
   await from.fill('2026/02/30')
-  await form.getByRole('button', { name: '파일 생성' }).click()
+  await form.getByRole('button', { name: '다운로드' }).click()
   await expect(form.locator('.exports__period .field-error')).toHaveText('날짜는 2026/11/25 형식으로 적으십시오.')
   await expect(from).toBeFocused()
 })

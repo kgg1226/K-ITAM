@@ -86,13 +86,10 @@ test('소프트웨어 · K-ITAM 사용자 · 비용을 한 묶음으로 — 파�
   await form.getByRole('checkbox', { name: '계정 목록', exact: true }).uncheck()
   for (const n of ['소프트웨어', 'K-ITAM 사용자 · 권한', '비용']) await form.getByRole('checkbox', { name: n, exact: true }).check()
   await form.getByRole('group', { name: '기간 빠르게 선택' }).getByRole('button', { name: '올해' }).click()
-  await form.getByRole('button', { name: '파일 생성' }).click()
-  const result = page.locator('.exports__result')
-  await expect(result).toContainText('생성 완료', { timeout: 30_000 })
-  for (const n of ['소프트웨어.csv', 'K-ITAM 사용자.csv', '비용.csv']) await expect(result.locator('tbody tr').filter({ hasText: n })).toHaveCount(1)
-
-  const [download] = await Promise.all([page.waitForEvent('download'), result.getByRole('link', { name: '다운로드' }).click()])
+  const [download] = await Promise.all([page.waitForEvent('download', { timeout: 30_000 }), form.getByRole('button', { name: '다운로드' }).click()])
   const zip = await readFile((await download.path())!)
+  // 예전 결과 카드의 파일 표 — 목록.txt 의 파일 줄에 한 줄씩
+  for (const n of ['소프트웨어.csv', 'K-ITAM 사용자.csv', '비용.csv']) expect(zipText(zip, '목록.txt')).toMatch(new RegExp(`^  ${n.replace('.', '\\.')}  \\d+행  sha256 `, 'm'))
   expect(zipNames(zip)).toEqual(['소프트웨어.csv', 'K-ITAM 사용자.csv', '비용.csv', '목록.txt'])
   const head = (name: string) => zipText(zip, name).replace(/^﻿/, '').split('\r\n')[0]
   expect(head('소프트웨어.csv')).toBe('"소프트웨어","종류","플랜","시트","이용자","갱신일","관리 책임자"')
