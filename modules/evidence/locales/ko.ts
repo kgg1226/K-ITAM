@@ -112,6 +112,26 @@ export const ko = {
   monthlyHelp: '심사 제출용 · 매월 1일 09:00 자동 생성 · 5년 보관',
   monthlyMake: '선택한 달 묶음 생성',
   monthlyNoneMissing: '지난 12개월은 모두 묶음이 있습니다.',
+  // ── 기간 다운로드(screens/evidence "기간 다운로드", 13-390 ②) ──
+  rangeGroup: '기간 단위',
+  rangeUnit: { year: '연 단위', month: '월 단위' } as Record<'year' | 'month', string>,
+  rangeYearLabel: '연도',
+  rangeYearOption: (year: number, count: number) => `${year}년 · ${count}개월`,
+  rangeFrom: '시작 달',
+  rangeTo: '끝 달',
+  rangeDownload: '다운로드',
+  /** 버튼의 title — 선택한 기간에 묶음이 없는 달 수 */
+  rangeSkipped: (n: number) => `묶음 없음 ${n}개월 제외`,
+  /** 서버의 범위 판정(화면은 같은 판정을 먼저 한다 — 순서가 반대면 공용 날짜 문장) */
+  rangeProblem: {
+    format: common.dateMonthInvalid,
+    reversed: common.periodReversed,
+    outOfRange: '올해부터 3년 전 1월까지만 선택할 수 있습니다.',
+  } as Record<'format' | 'reversed' | 'outOfRange', string>,
+  /** 저장된 파일을 읽지 못하거나 SHA-256 이 기록과 다를 때 — 전체 실패, 그 달을 표시한다 */
+  rangeBroken: (months: string[]) => `${months.join(' · ')} 묶음 파일이 없거나 무결성 확인값이 기록과 다릅니다. 파일을 전송하지 않았습니다.`,
+  /** 최근 내보낸 기록 제목 오른쪽 회색 링크(13-390 ②) */
+  recordsAll: '변경 이력에서 전체 보기 →',
   monthlyColMade: '생성',
   monthlyColFiles: '포함 파일',
   monthlyColCheck: '무결성 확인값(SHA-256)',

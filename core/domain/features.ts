@@ -39,8 +39,9 @@ export const FEATURES = [
   { id: 'access', group: 'BASIC', uses: [], pages: [], apis: [] },
   { id: 'incident', group: 'BASIC', uses: [], pages: [], apis: [] },
   // 운영 — 처음 설치 때 켠다
-  // 월간 내보내기: 화면(/exports)은 즉시 내보내기와 함께 쓰므로 막지 않는다. 월간 묶음 목록 · 수동 생성(/api/exports) · 묶음 내려받기(/api/exports/{id})만
-  { id: 'monthly-export', group: 'OPS', uses: [], pages: [], apis: [/^\/api\/exports$/, /^\/api\/exports\/[0-9a-f-]{36}$/] },
+  // 월간 내보내기: 화면(/exports)은 즉시 내보내기와 함께 쓰므로 막지 않는다. 월간 묶음 목록 · 수동 생성(/api/exports) · 묶음 내려받기(/api/exports/{id})
+  // · 기간 다운로드(/api/exports/range — 13-390 ② · 리뷰 R-331)만
+  { id: 'monthly-export', group: 'OPS', uses: [], pages: [], apis: [/^\/api\/exports$/, /^\/api\/exports\/[0-9a-f-]{36}$/, /^\/api\/exports\/range$/] },
   { id: 'inventory-audit', group: 'OPS', uses: [], pages: [under('/audit')], apis: [under('/api/audit')] },
   { id: 'eol', group: 'OPS', uses: [], pages: [under('/eol')], apis: [under('/api/eol')] },
   { id: 'network-map', group: 'OPS', uses: [], pages: [under('/network-map')], apis: [under('/api/network-map')] },

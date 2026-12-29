@@ -7,6 +7,7 @@ import {
   periodRange, previousPeriod, retentionCutoff, type Lookup,
   changesFilterOf, changesFilterText, defaultPeriod, instantFilename, instantLoginsFile, instantManifestText, orderTargets,
   periodProblem, periodText, type InstantLookup,
+  bundleFilename, rangeBounds, rangeFilename, rangeMonths, rangeProblem, rangeYears, yearRange,
   INSTANT_TARGETS, PERIOD_TARGETS, RISK_JUDGE_COLUMNS, instantRiskFile, riskOffText, instantCostsFile, instantSoftwareFile, instantUsersFile, quickPeriod,
 } from './rules'
 
@@ -416,5 +417,26 @@ describe('즉시 내보내기 — 위험 평가 자료(03-decisions 13-327, 리�
     const at = m.findIndex((l) => l.startsWith('  위험 평가 자료.csv'))
     expect(m[at + 1]).toBe('    PC 보안 상태: 연동 꺼짐')
     expect(m[at + 2]).toMatch(/^  자산 목록\.csv/)
+  })
+})
+
+describe('월별 묶음의 기간 다운로드(03-flows 15, 13-390 ② · 리뷰 R-331)', () => {
+  const now = new Date('2026-12-29T03:00:00Z')
+  it('범위는 3년 전 1월 ~ 이번 달', () => {
+    expect(rangeBounds(now)).toEqual({ min: '2023-01', max: '2026-12' })
+    expect(rangeProblem({ from: '2023-01', to: '2026-12' }, now)).toBeNull()
+    expect(rangeProblem({ from: '2022-12', to: '2023-01' }, now)).toBe('outOfRange')
+    expect(rangeProblem({ from: '2026-12', to: '2027-01' }, now)).toBe('outOfRange')
+    expect(rangeProblem({ from: '2026-09', to: '2026-07' }, now)).toBe('reversed')
+    expect(rangeProblem({ from: '2026-7', to: '2026-09' }, now)).toBe('format')
+    expect(rangeProblem({ from: '2026-00', to: '2026-01' }, now)).toBe('format')
+  })
+  it('달 목록 · 연도 칸 · 파일 이름', () => {
+    expect(rangeMonths('2025-11', '2026-02')).toEqual(['2025-11', '2025-12', '2026-01', '2026-02'])
+    expect(rangeMonths('2026-03', '2026-03')).toEqual(['2026-03'])
+    expect(rangeYears(['2025-02', '2026-11', '2026-01', '2022-12'], now)).toEqual([{ year: 2026, count: 2 }, { year: 2025, count: 1 }])
+    expect(yearRange(2026, now)).toEqual({ from: '2026-01', to: '2026-12' })
+    expect(rangeFilename('2025-12', '2026-01')).toBe('K-ITAM_월별 묶음_202512-202601.zip')
+    expect(bundleFilename('2026-11')).toBe('월간 내보내기 2026-11.zip')
   })
 })

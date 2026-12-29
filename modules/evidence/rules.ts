@@ -55,6 +55,62 @@ export function manualPeriods(now: Date, existing: Set<string>): string[] {
   return out
 }
 
+// ── 월별 묶음의 기간 다운로드(03-flows 15 "월별 묶음의 기간 다운로드", 13-390 ② · 리뷰 R-331) ──
+
+/** 기간 다운로드로 고를 수 있는 해 — 올해부터 3년 전까지. 그보다 오래된 묶음은 달별 버튼으로 받는다 */
+export const RANGE_YEARS_BACK = 3
+
+const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/
+
+/** 고를 수 있는 달의 범위 — 3년 전 1월부터 이번 달까지(이번 달은 묶음이 아직 없을 뿐 고를 수는 있다) */
+export function rangeBounds(now: Date): { min: string; max: string } {
+  const cur = kstPeriod(now)
+  return { min: `${Number(cur.slice(0, 4)) - RANGE_YEARS_BACK}-01`, max: cur }
+}
+
+export type RangeProblem = 'format' | 'reversed' | 'outOfRange'
+
+/** 서버와 화면이 같은 판정을 한다 — 형식 · 순서 · 범위. 벗어나면 서버는 400 */
+export function rangeProblem(r: { from: string; to: string }, now: Date): RangeProblem | null {
+  if (!MONTH_RE.test(r.from) || !MONTH_RE.test(r.to)) return 'format'
+  if (r.from > r.to) return 'reversed'
+  const { min, max } = rangeBounds(now)
+  if (r.from < min || r.to > max) return 'outOfRange'
+  return null
+}
+
+/** 기간 안의 달 — 시작 달부터 끝 달까지(둘 다 포함) */
+export function rangeMonths(from: string, to: string): string[] {
+  const out: string[] = []
+  for (let p = from; p <= to; p = shiftPeriod(p, 1)) out.push(p)
+  return out
+}
+
+/** 연도 선택 칸 — 올해부터 3년 전까지 중 묶음이 있는 해만, 최근 해부터. 수는 그 해에 받을 수 있는 묶음 수 */
+export function rangeYears(periods: readonly string[], now: Date): { year: number; count: number }[] {
+  const { min, max } = rangeBounds(now)
+  const counts = new Map<number, number>()
+  for (const p of periods) if (p >= min && p <= max) counts.set(Number(p.slice(0, 4)), (counts.get(Number(p.slice(0, 4))) ?? 0) + 1)
+  return [...counts].map(([year, count]) => ({ year, count })).sort((a, b) => b.year - a.year)
+}
+
+/** 연 단위 기간 — 그 해 1월 ~ 12월(이번 해는 이번 달까지) */
+export function yearRange(year: number, now: Date): { from: string; to: string } {
+  const { max } = rangeBounds(now)
+  const to = `${year}-12`
+  return { from: `${year}-01`, to: to > max ? max : to }
+}
+
+/** 기간 다운로드 파일 이름 — 실제로 담은 첫 달 · 마지막 달 */
+export function rangeFilename(first: string, last: string): string {
+  return `K-ITAM_월별 묶음_${first.replace('-', '')}-${last.replace('-', '')}.zip`
+}
+
+/** 묶음 하나의 파일 이름 — 달별 다운로드와 같다(기간 다운로드의 zip 안 이름도 이것) */
+export function bundleFilename(period: string): string {
+  return `월간 내보내기 ${period}.zip`
+}
+
 /** 1일 09:00·09:10·09:20·09:30 중 마지막인가 — 이때도 실패하면 알린다(05-operations). */
 export function isLastMonthlyAttempt(now: Date): boolean {
   return new Date(now.getTime() + 9 * 3_600_000).getUTCMinutes() >= 30

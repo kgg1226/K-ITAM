@@ -21,6 +21,8 @@ export type ExportListDto = {
   rows: ExportDto[]
   /** 수동으로 만들 수 있는 지난 달 — 아직 묶음이 없는 달 */
   missing: string[]
+  /** 기간 다운로드(13-390 ②) — 이 사람이 받을 수 있는 묶음의 달과, 올해부터 3년 전까지 중 묶음이 있는 해(최근 해부터) */
+  range: { periods: string[]; years: { year: number; count: number }[] }
 }
 
 // ── 즉시 내보내기 (03-flows 15 "즉시 내보내기", 단계 U-12i) ──
