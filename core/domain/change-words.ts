@@ -507,6 +507,9 @@ export const CHANGE_FIELD_WORDS: Readonly<Record<string, string>> = {
   sharedAccountResponsiblePendingId: '이관 대기 관리 책임자',
   size: '크기',
   slack: '메신저',
+  // Slack 발송 채널(13-389 · 리뷰 R-326) — 채널 이름의 전후와 토큰 변경 여부만. 토큰 값은 이력에 남기지 않는다
+  slackChannel: '발송 채널',
+  slackToken: 'Slack 토큰',
   software: '소프트웨어',
   softwareId: '소프트웨어',
   sortOrder: '순서',

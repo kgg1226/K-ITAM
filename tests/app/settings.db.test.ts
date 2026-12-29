@@ -236,6 +236,7 @@ describe('관리자 설정 › 알림 · 메신저(03-flows 17, U6-2 · U6-3)', 
     // 서버 설정 주소 — 어디서 왔는지만, 끝 네 자리도 싣지 않는다(리뷰 R-62). 예전 이름 SLACK_WEBHOOK_URL 은 Slack
     expect(await getMessengerStatus(a)).toEqual({
       messenger: 'SLACK', state: 'CONNECTED', lastSentAt: '2026-11-23 09:12', failDays: 0, warn: false, source: 'ENV', tail: null,
+      channel: null, canSeal: expect.any(Boolean),
     })
     await prisma.notificationLog.create({
       data: {
@@ -277,7 +278,7 @@ describe('관리자 설정 › 알림 · 메신저 — 웹훅 주소 칸(13-147,
   it('넣으면 화면에서 넣은 주소로 연결 — dto 에는 어디서 왔는지와 끝 네 자리만, 이력에는 값이 없다', async () => {
     expect(await getMessengerStatus(a)).toMatchObject({ messenger: 'SLACK', state: 'NOT_SET', source: 'NONE', tail: null })
     const dto = await saveWebhookUrl(editor, `  ${HOOK}  `)
-    expect(dto).toEqual({ messenger: 'SLACK', state: 'NO_HISTORY', lastSentAt: null, failDays: 0, warn: false, source: 'SETTING', tail: 'wxyz' })
+    expect(dto).toEqual({ messenger: 'SLACK', state: 'NO_HISTORY', lastSentAt: null, failDays: 0, warn: false, source: 'SETTING', tail: 'wxyz', channel: null, canSeal: expect.any(Boolean) })
     expect(JSON.stringify(dto)).not.toContain('secretEXAMPLE')
     expect(JSON.stringify(await getMessengerStatus(a))).not.toContain('hooks.slack.com')
     expect((await prisma.appSetting.findUniqueOrThrow({ where: { id: 1 }, select: { messengerWebhookUrl: true } })).messengerWebhookUrl).toBe(HOOK)

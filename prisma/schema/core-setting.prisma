@@ -59,6 +59,23 @@ enum Messenger {
   GOOGLE_CHAT
 }
 
+/// Slack 발송 채널 연결(02-data-model `slack_connection`, 03-flows 17, 03-decisions 13-389 · 리뷰 R-326). 한 줄만 둔다(id 1).
+/// 봇 토큰은 AES-256-GCM 암호문만(core/infra/secret-box, 키는 설치처 설정값 `DATA_ENCRYPTION_KEY`) — 화면에는 끝 네 자리만,
+/// dto · 로그 · 변경 이력에 싣지 않는다. 토큰과 채널은 함께 저장하고 함께 삭제한다. core/app/notify 만 읽고 쓴다
+model SlackConnection {
+  id          Int      @id @default(1)
+  sealed      String
+  /// 토큰 끝 네 자리 — 화면 "Slack 토큰 …abcd"
+  tokenTail   String   @map("token_tail")
+  channelId   String   @map("channel_id")
+  /// 저장할 때의 채널 이름(# 제외). 발송은 ID 로 하므로 Slack 에서 이름이 바뀌어도 계속된다
+  channelName String   @map("channel_name")
+  savedAt     DateTime @map("saved_at")
+  savedBy     String?  @map("saved_by")
+
+  @@map("slack_connection")
+}
+
 /// 보조저장매체 실태 점검 주기(03-decisions 13-255)
 enum MediaReviewCycle {
   QUARTER

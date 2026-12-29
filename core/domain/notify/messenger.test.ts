@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MESSENGERS, isMessengerChoice, messengerOfEnv, messengerPayload, parseWebhookUrl, pickMessenger, webhookTail } from './messenger'
+import { MESSENGERS, isMessengerChoice, isSlackBotToken, messengerOfEnv, messengerPayload, parseWebhookUrl, pickMessenger, webhookTail } from './messenger'
 import { messengerText } from './kinds'
 
 // 예시 주소는 모두 지어낸 값이다 — 실제 메신저로 보내지 않는다
@@ -68,6 +68,14 @@ describe('메신저 웹훅 주소 꼴(03-decisions 13-281, 리뷰 R-234 · R-62)
     expect(pickMessenger({}, { messenger: 'NONE', url: SLACK })).toEqual({ kind: null, url: null, source: 'NONE' })
     // 설정 줄이 아직 없으면 기본값 Slack(기존 설치와 같은 출발점)
     expect(pickMessenger({}, null)).toEqual({ kind: 'SLACK', url: null, source: 'NONE' })
+  })
+
+  it('Slack 봇 토큰의 꼴 — xoxb- 만. 사용자 · 앱 · 교체 토큰과 공백 · 줄바꿈은 받지 않는다(13-389)', () => {
+    const body = 'EXAMPLE-EXAMPLE-notARealToken'
+    expect(isSlackBotToken(`xoxb-${body}`)).toBe(true)
+    for (const bad of ['', 'xoxb-', 'xoxb-short', `xoxp-${body}`, `xapp-${body}`, `xoxe.xoxb-${body}`, ` xoxb-${body}`, `xoxb-${body}\nx`, `xoxb-${body}\r\nX-Evil: 1`, `xoxb-${'a'.repeat(251)}`]) {
+      expect(isSlackBotToken(bad), bad).toBe(false)
+    }
   })
 
   it('화면에는 끝 네 자리만', () => {

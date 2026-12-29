@@ -57,6 +57,14 @@ export function parseWebhookUrl(kind: MessengerKind, raw: string): string | null
   return HOOK[kind].test(v) ? v : 'INVALID'
 }
 
+/**
+ * Slack 앱의 봇 토큰 꼴(`xoxb-…`, 03-decisions 13-389 · 리뷰 R-326). 사용자 토큰(`xoxp-`) · 앱 토큰(`xapp-`) · 12시간마다 만료되는
+ * 교체 토큰(`xoxe.xoxb-`)은 받지 않는다. 꼴만 보고, 쓰이는 토큰인지는 Slack 에 물어 확인한다(core/app/notify/slack)
+ */
+export function isSlackBotToken(v: string): boolean {
+  return /^xoxb-[A-Za-z0-9-]{20,250}$/.test(v)
+}
+
 /** 어디서 온 설정인가 — 서버 설정(화면 칸을 잠근다) · 화면에서 넣은 값 · 없음 */
 export type WebhookSource = 'ENV' | 'SETTING' | 'NONE'
 

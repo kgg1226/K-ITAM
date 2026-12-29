@@ -16,6 +16,7 @@ import { writeSystemChangeLog } from '@/core/app/record/change-log'
 import { isAppPath } from '@/core/domain/notify/href'
 import { MESSENGER_LABEL, messengerPayload, pickMessenger, type MessengerTarget } from '@/core/domain/notify/messenger'
 import { common } from '@/core/locales/ko'
+import { postSlackChannel, savedSlackChannel, type SavedSlackChannel } from './slack'
 
 export type NotifyInput = {
   /** 무슨 알림인지. 03-flows 17 의 10종 가운데 하나다 — 목록 밖의 종류는 타입 검사가 막는다. */
@@ -307,13 +308,20 @@ const MESSENGER_TIMEOUT_MS = 10_000
  * (`app_setting.messenger` · `messengerWebhookUrl`). 알림 만들기 · 발송(`postMessenger`) · 테스트 발송 · 연결 상태가 모두 이것을 부른다.
  * **주소는 비밀이다** — 부르는 쪽은 보내는 데만 쓰고 화면 · 로그 · 오류 글 · 이력에 싣지 않는다(끝 네 자리만 화면에).
  * 운영 경보(`deploy/ops/alert.sh`)는 앱이 멈춰도 가야 하므로 서버 설정만 쓴다 — 여기를 거치지 않는다.
+ *
+ * **메신저가 Slack 이고 발송 채널을 저장했으면(`channel`) 그 채널이 먼저다** — 서버 설정 웹훅이 있어도 같다(03-decisions 13-389 ⑥,
+ * 리뷰 R-326). `source` 는 메신저 · 웹훅 주소가 어디서 왔는지 그대로다.
  */
-export async function messengerTarget(db: Db = prisma): Promise<MessengerTarget> {
+export async function messengerTarget(db: Db = prisma): Promise<NotifyTarget> {
   const env = { messenger: process.env.MESSENGER, url: process.env.MESSENGER_WEBHOOK_URL, legacyUrl: process.env.SLACK_WEBHOOK_URL }
-  if (env.url?.trim() || env.legacyUrl?.trim()) return pickMessenger(env, null)
-  const row = await db.appSetting.findUnique({ where: { id: 1 }, select: { messenger: true, messengerWebhookUrl: true } })
-  return pickMessenger(env, row ? { messenger: row.messenger, url: row.messengerWebhookUrl } : null)
+  const byEnv = Boolean(env.url?.trim() || env.legacyUrl?.trim())
+  const row = byEnv ? null : await db.appSetting.findUnique({ where: { id: 1 }, select: { messenger: true, messengerWebhookUrl: true } })
+  const target = pickMessenger(env, row ? { messenger: row.messenger, url: row.messengerWebhookUrl } : null)
+  return { ...target, channel: target.kind === 'SLACK' ? await savedSlackChannel(db) : null }
 }
+
+/** 지금 쓸 메신저와 웹훅 주소, 그리고 Slack 발송 채널(저장했을 때만 — 있으면 웹훅 대신 쓴다) */
+export type NotifyTarget = MessengerTarget & { channel: SavedSlackChannel | null }
 
 /** 지금 선택한 메신저의 제품 이름 — 알림함 "메신저 발송" 태그의 title(13-281). 사용 안 함이면 null. 주소는 읽기만 하고 내보내지 않는다 */
 export async function messengerLabel(): Promise<string | null> {
@@ -324,10 +332,12 @@ export async function messengerLabel(): Promise<string | null> {
 /**
  * 선택한 메신저의 웹훅으로 한 통 보낸다. 글 모양만 메신저마다 다르다(`messengerPayload`). **웹훅 주소는 비밀이다** — `messengerTarget` 이
  * 정한 주소로만 보내고(서버 설정이 먼저, backup 과 같은 값 03-decisions E-7 · 13-147), 오류 글에도 담지 않는다(step-9 Q5 · 규칙 9).
- * 주소가 없거나 사용 안 함이면 실패로 다루어 다시 보낸다.
+ * 주소가 없거나 사용 안 함이면 실패로 다루어 다시 보낸다. Slack 발송 채널을 저장했으면 웹훅 대신 그 채널로 보낸다(`postSlackChannel`) —
+ * 채널로 보내지 못해도 웹훅으로 대신 보내지 않는다. 선택하지 않은 채널에 알림이 가지 않게(13-389).
  */
 export async function postMessenger(text: string): Promise<void> {
-  const { kind, url } = await messengerTarget()
+  const { kind, url, channel } = await messengerTarget()
+  if (channel) return postSlackChannel(text)
   if (!kind || !url) throw new Error('메신저 웹훅 주소가 없어 보내지 못했다')
   let res: Response
   try {

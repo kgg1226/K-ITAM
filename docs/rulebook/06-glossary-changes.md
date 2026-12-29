@@ -383,6 +383,8 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `sharedAccountResponsiblePendingId` | 이관 대기 관리 책임자 |
 | `size` | 크기 |
 | `slack` | 메신저 |
+| `slackChannel` | 발송 채널 |
+| `slackToken` | Slack 토큰 |
 | `software` | 소프트웨어 |
 | `softwareId` | 소프트웨어 |
 | `sortOrder` | 순서 |

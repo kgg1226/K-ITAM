@@ -208,10 +208,11 @@ Drizzle 과 차이가 크지 않았고 **마이그레이션 도구 성숙도 하
 | `api.github.com` | `modules/feedback/github.ts` | 의견함의 비슷한 묶음 · 묶음 현황(토큰 없음, 3초) | 03-decisions 13-131 |
 | `api.github.com` | `core/app/release/index.ts` | 업데이트 확인 — 공개 릴리스 목록(`repos/{UPDATE_CHECK}/releases`, 토큰 없음, 5초, 하루 한 번). 저장소 이름 말고 보내는 값이 없다. `UPDATE_CHECK=off` 면 호출하지 않는다 | 05-operations "버전 내기와 업데이트 확인" · 03-decisions 13-315 |
 | `github.com` | — | 새 이슈 · 비공개 신고 화면 링크. 서버가 호출하지 않는다 — 브라우저가 새 창으로 연다 | 13-71 · 13-129 |
-| `hooks.slack.com` | `core/app/notify/index.ts` | 중요 알림 · 테스트 발송(메신저 Slack). 주소는 비밀이라 코드에는 받는 형식의 앞부분(`https://hooks.slack.com/services/`)만 있다 — 서버 설정 `MESSENGER_WEBHOOK_URL`(이전 이름 `SLACK_WEBHOOK_URL`)이 먼저, 없으면 관리자 설정 › 외부 연동의 "웹훅 주소"(13-147 · 13-281). 선택한 메신저의 형식으로 시작하지 않는 주소는 저장하지 않아 서버가 다른 곳으로 보내지 않는다 | 05-operations "외부 연동" · 13-147 · 리뷰 R-234 |
+| `hooks.slack.com` | `core/app/notify/index.ts` | 중요 알림 · 테스트 발송(메신저 Slack). 코드에는 받는 형식의 앞부분(`https://hooks.slack.com/services/`)만 있다. 주소의 우선순위는 03-flows 17. 선택한 메신저의 형식이 아닌 주소는 저장하지 않는다 | 05-operations "외부 연동" · 13-147 · 리뷰 R-234 |
+| `slack.com` | `core/app/notify/slack.ts` | Slack 발송 채널 — `/api/` 의 `auth.test` · `users.conversations` · `chat.postMessage`(봇 토큰, 10초, 리디렉션 없음) | 03-flows 17 · 13-389 · 리뷰 R-326 |
 | `chat.googleapis.com` | `core/app/notify/index.ts` | 메신저 Google Chat 의 수신 웹훅(`https://chat.googleapis.com/v1/spaces/…/messages?key=…&token=…`). 받는 형식 · 주소 규칙은 위 줄과 같다 | 05-operations "외부 연동" · 리뷰 R-234 |
 | (Teams 워크플로 웹훅 `<이름>.logic.azure.com` · `<이름>.environment.api.powerplatform.com`) | `core/app/notify/index.ts` | 메신저 Microsoft Teams. 주소는 Teams 워크플로가 만들어 앞부분이 설치처마다 달라 코드에는 끝 도메인 형식만 있다. Office 365 커넥터는 2026년 5월에 없어져 워크플로 주소만 받는다. 규칙은 위 줄과 같다 | 05-operations "외부 연동" · 리뷰 R-234 |
-| `docs.slack.dev` | — | 메신저 Slack 을 선택하면 "웹훅 주소" 칸 옆에 보이는 만드는 법 링크(Incoming Webhook 문서). 서버가 호출하지 않는다 — 브라우저가 새 창으로 연다 | 13-147 · 리뷰 R-234 |
+| `docs.slack.dev` | — | 메신저 Slack 을 선택하면 "웹훅 주소" · "Slack 토큰" 칸 옆에 보이는 안내 문서 링크. 서버가 호출하지 않는다 — 브라우저가 새 창으로 연다 | 13-147 · 리뷰 R-234 |
 | `support.microsoft.com` | — | 같은 자리, 메신저 Microsoft Teams 의 만드는 법 링크(워크플로로 웹훅 만들기). 서버가 호출하지 않는다 | 리뷰 R-234 |
 | `developers.google.com` | — | 같은 자리, 메신저 Google Chat 의 만드는 법 링크(수신 웹훅 만들기). 서버가 호출하지 않는다 | 리뷰 R-234 |
 | `db-ip.com` | — | 기록 › "접속 위치" 탭 아래 IP 위치 DB 출처 표시 링크(CC BY 4.0 의무). 서버가 호출하지 않는다 — DB 파일은 운영자가 받아 둔다 | 13-257 · 위 "IP 위치 DB" |
