@@ -40,7 +40,7 @@ test('원격 접속 기록 — 오류 50행 초과는 "외 n건", 적용 버튼�
   const steps = page.getByRole('list', { name: '진행 단계' })
   await expect(steps.locator('li')).toHaveText(['1예시 파일 다운로드', '2파일 업로드', '3미리보기', '4적용'])
   await expect(page.getByRole('link', { name: '예시 파일 다운로드' })).toHaveAttribute('href', '/api/ip-guard/access-location/import/template')
-  await expect(page.locator('#access-import-limit')).toHaveText('CSV UTF-8 · 5MB · 20,000행까지')
+  await expect(page.locator('#access-import-limit')).toHaveText(/UTF-8\s*5MB · 20,000행/)
   await page.locator('select[name="source"]').selectOption('VPN')
   await page.locator('#access-import-file').setInputFiles({ name: 'vpn.csv', mimeType: 'text/csv', buffer: Buffer.from(file) })
   await page.getByRole('button', { name: '미리보기', exact: true }).click()

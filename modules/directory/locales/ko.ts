@@ -1,5 +1,6 @@
 // 화면 문구를 한곳에 모은다. JSX 에 한국어를 직접 박지 않는다.
 import { common } from '@/core/locales/ko'
+import type { ImportGuideSpec } from '@/core/ui/import-guide'
 
 export const ko = {
   ...common,
@@ -255,14 +256,15 @@ export const ko = {
   peopleTemplateCols: (n: number) => `열 ${n}개`,
   peopleTemplateOptional: '비워도 됨',
   peopleTemplateDownload: '예시 파일 다운로드',
-  peopleTemplateNotes: [
-    '이메일이 같은 임직원이 있으면 변경, 없으면 신규입니다. 대소문자는 가리지 않습니다.',
-    '직책 칸을 비우면 기존 직책을 그대로 둡니다.',
-    '조직 · 직무는 이 화면에서 만들지 않습니다. 먼저 조직도 · 직무 화면에서 만드십시오.',
-    '같은 이름의 조직이 여럿이면 "상위 › 하위" 처럼 경로로 적습니다.',
-    '퇴사한 임직원의 이메일은 오류입니다. 퇴사 취소는 임직원 상세에서 합니다.',
-  ],
-  peopleUploadLimit: 'CSV UTF-8 · 1MB · 2,000행까지',
+  /** 형식 태그 · 대조 칸(screens/integrity "대조 칸과 형식 태그", 13-387 ②) — 결과 이름은 건수 줄(peoplePreviewLabels)과 같다 */
+  peopleGuide: {
+    tags: ['UTF-8', '1MB · 2,000행', '직책 빈 칸 = 그대로', { label: '먼저 등록할 것', items: ['조직', '직무'], note: '같은 이름의 조직이 여럿이면 "상위 › 하위"' }],
+    rules: [
+      { key: '이메일', when: '같은 임직원 있음', mark: 'match', then: '변경 · 변경된 칸만' },
+      { key: '이메일', when: '없음', mark: 'none', then: '신규' },
+      { key: '이메일', when: '퇴사한 임직원', mark: 'bad', then: '오류 · 제외', tone: 'error' },
+    ],
+  } satisfies ImportGuideSpec,
   peoplePreviewLabels: ['신규', '변경', '그대로', '오류'] as const,
   /** 적용 버튼의 단위 — "m명 적용"(공통 글 importFlowText.apply) */
   peopleUnit: '명',
@@ -331,11 +333,13 @@ export const ko = {
   originSync: (provider: string, at: string) => `자동 수집 · ${provider} · ${at}`,
   originImport: (at: string) => `가져오기 · ${at}`,
   originFile: (name: string) => `첨부 · ${name}`,
-  trainingTemplateNotes: [
-    '이메일로 임직원을 찾아 이수일을 기록합니다. 대소문자는 가리지 않습니다.',
-    '이수일은 2026-03-14 · 2026/03/14 형식으로 적습니다.',
-    '임직원 목록에 없는 이메일은 미등록으로 세고 기록하지 않습니다.',
-  ],
+  trainingGuide: {
+    tags: ['UTF-8', '1MB · 2,000행', { label: '날짜 형식', items: ['YYYY-MM-DD', 'YYYY/MM/DD'] }],
+    rules: [
+      { key: '이메일', when: '같은 임직원 있음', mark: 'match', then: '이수' },
+      { key: '이메일', when: '없음', mark: 'none', then: '미등록 · 제외', tone: 'muted' },
+    ],
+  } satisfies ImportGuideSpec,
   trainingPreviewLabels: ['이수', '미등록', '오류'] as const,
   trainingUnit: '건',
   trainingPreviewStale: '미리보기 뒤 임직원이 변경되어 다시 판정했습니다. 새 미리보기를 확인한 뒤 다시 적용하십시오.',

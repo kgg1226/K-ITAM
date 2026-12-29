@@ -85,8 +85,6 @@ export function ImportTemplate({ t, locale }: { t: ImportTemplateDto; locale: st
           </div>
         </>
       )}
-
-      <ul className="import__notes">{ko.templateNotes.map((n) => <li key={n}>{n}</li>)}</ul>
     </section>
   )
 }

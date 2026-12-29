@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { ATTR_PREFIX, COLUMNS, IGNORED_COLUMNS, OLD_COLUMNS } from '@/modules/integrity/rules'
 import { RESERVED_ATTR_KEYS, RESERVED_ATTR_LABELS, reservedAttrError } from '@/modules/classification/rules'
 import { readDoc } from './doc-text'
+import { ko as integrityKo } from '@/modules/integrity/locales/ko'
+import { common } from '@/core/locales/ko'
 
 /**
  * CSV 가 바꾸는 칸 — 03-flows 14 "가져오는 칸" · "빼는 칸"(2026-11-07 결정).
@@ -58,6 +60,17 @@ describe('CSV 가 바꾸는 칸은 03-flows 14 의 표와 같다', () => {
       expect(Object.keys(COLUMNS), `${x} 가 가져오는 열에 들어 있다`).not.toContain(x)
       expect(Object.keys(IGNORED_COLUMNS), `${x} 를 미리보기가 알리지 않는다`).toContain(x)
     }
+  })
+
+  it('화면의 숫자 태그(형식 태그 줄)가 문서와 같다 — "가져오지 않는 칸" 은 빼는 칸, "운영 상태 값" 은 폐기를 뺀 운영 상태(R-323)', () => {
+    const more = (label: string) => {
+      const tag = integrityKo.importGuide.tags.find((t) => typeof t !== 'string' && t.label === label)
+      if (!tag || typeof tag === 'string') throw new Error(`형식 태그 "${label}" 이 없다`)
+      return [...tag.items]
+    }
+    expect(more('가져오지 않는 칸')).toEqual(excluded)
+    const ops = Object.entries(common.opStatus).filter(([code]) => code !== 'DISPOSED').map(([, label]) => label)
+    expect(more('운영 상태 값').sort()).toEqual(ops.sort())
   })
 
   it('가져오는 칸에 사고·실사·CIA·관리 책임자·구매 칸이 없다', () => {

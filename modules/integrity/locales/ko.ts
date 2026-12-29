@@ -1,4 +1,5 @@
 import { common } from '@/core/locales/ko'
+import type { ImportGuideSpec } from '@/core/ui/import-guide'
 import { IGNORED_COLUMNS } from '../rules'
 
 export const ko = {
@@ -29,19 +30,29 @@ export const ko = {
   templateInherited: (name: string) => `${name}에서 물려받음`,
   templatePreview: '예시 파일 미리보기',
   templateDownload: '예시 CSV 다운로드',
-  templatePick: '분류를 선택하십시오. 선택한 분류의 속성 열이 예시 파일에 들어갑니다.',
-  templateNotes: [
-    '예시 파일의 열은 속성 정의에 따라 자동으로 변경됩니다. 속성을 추가하거나 변경한 뒤에는 예시 파일을 다시 받으십시오.',
-    '분류를 여러 개 선택하면 모든 분류의 속성 열을 한 파일에 담습니다. 해당 분류에 없는 속성 칸은 비워 두십시오.',
-    '자산번호가 "예시-"로 시작하는 행은 가져올 때 자동으로 건너뜁니다.',
-  ],
+  templatePick: '분류를 선택하십시오',
   uploadTitle: '파일 업로드',
   uploadDrop: 'CSV 파일을 드래그하거나 선택하십시오.',
-  uploadLimit: 'UTF-8 · 쉼표 구분 · 1MB 또는 2,000행까지',
-  uploadNote: '파일을 업로드해도 자산은 바로 변경되지 않습니다. 미리보기에서 신규 · 변경 · 충돌 · 오류를 확인한 뒤 적용하십시오.',
-  /** 대조 규칙 — 설명문에서 내려 올리기 칸 안에 둔다. */
-  importRule: '자산번호와 시리얼을 모두 대조해 새 자산은 등록하고 있는 자산은 변경된 칸만 수정합니다. 한쪽만 맞는 행은 충돌로 보여 주고 건너뜁니다. 적용 전에 미리보기로 확인합니다.',
-  importFormat: 'UTF-8 CSV, 첫 줄은 머리글, 1MB · 2,000행까지. 빈 칸은 변경하지 않습니다. 사고 상태·실사 미확인·CIA 점수·관리 책임자·구매가·취득일은 가져오지 않습니다. 운영 상태는 사용 중 · 초기화 필요 · 재고 · 수리 중 가운데 하나로 적습니다 — 폐기는 자산 상세에서 한 대씩 합니다.',
+  /**
+   * 형식 태그 · 대조 칸(screens/integrity "대조 칸과 형식 태그", 13-387 ②) — 결과 이름은 건수 줄과 같다. 가져오지 않는 칸은 03-flows 14 "빼는 칸" 표,
+   * 운영 상태 값은 폐기를 뺀 넷(tests/arch/import-columns 가 둘 다 대조한다)
+   */
+  importGuide: {
+    tags: [
+      'UTF-8', '1MB · 2,000행', '빈 칸 = 그대로',
+      { label: '가져오지 않는 칸', items: ['사고 상태', '실사 미확인', 'CIA 점수', '관리 책임자', '구매가', '취득일'] },
+      {
+        label: '운영 상태 값',
+        items: [common.opStatus.IN_USE, common.opStatus.WIPE_REQUIRED, common.opStatus.IN_STOCK, common.opStatus.REPAIR],
+        note: '폐기는 자산 상세에서',
+      },
+    ],
+    rules: [
+      { key: '자산번호 · 시리얼', when: '둘 다 맞음', mark: 'match', then: '변경 · 변경된 칸만' },
+      { key: '자산번호 · 시리얼', when: '둘 다 없음', mark: 'none', then: '신규' },
+      { key: '자산번호 · 시리얼', when: '한쪽만 맞음', mark: 'bad', then: '충돌 · 제외', tone: 'warn' },
+    ],
+  } satisfies ImportGuideSpec,
   importFile: 'CSV 파일',
   importUpload: '업로드하고 미리보기',
   importHistory: '가져오기 이력',

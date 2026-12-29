@@ -2987,11 +2987,45 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
   border: 1px solid var(--bd); border-radius: 8px; padding: 10px 12px; overflow-x: auto; white-space: pre; color: var(--tx2);
 }
 .import__download { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.import__notes { margin: 0; padding-left: 18px; font-size: 13px; color: var(--tx3); display: flex; flex-direction: column; gap: 2px; }
 .import__drop {
   flex: 1 1 100%; border: 1.5px dashed var(--bd2); border-radius: 10px; padding: 28px; display: flex; flex-direction: column;
   align-items: center; gap: 10px; color: var(--tx3); text-align: center; font-size: 14px;
 }
+.import__drop > label { font-size: 14px; color: var(--tx3); }
+
+/* ── 형식 태그 줄 · 대조 칸(core/ui/import-guide, screens/integrity "대조 칸과 형식 태그", 리뷰 R-323) — 다섯 종류가 같은 자리 · 같은 꼴.
+   태그는 무채색 알약, 숫자 태그는 점선 밑줄 + 펼친 목록(details). 대조 칸은 2~3칸, 결과 글만 색: 오류 붉은색 · 충돌 주황 · 제외 회색 */
+.import-guide__tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.import-guide__tags > li {
+  position: relative; display: inline-flex; align-items: center; min-height: 24px; padding: 0 10px; border-radius: 999px;
+  background: var(--hover); border: 1px solid var(--bd); color: var(--tx2); font-size: 12px;
+}
+.import-guide__more summary {
+  cursor: pointer; list-style: none; text-decoration: underline dotted; text-underline-offset: 3px; color: var(--tx2);
+}
+.import-guide__more summary::-webkit-details-marker { display: none; }
+.import-guide__more summary:focus-visible { outline: 2px solid var(--a400); outline-offset: 2px; border-radius: 4px; }
+.import-guide__more[open] summary { color: var(--a900); font-weight: 600; }
+.import-guide__more ul {
+  position: absolute; z-index: 5; top: calc(100% + 4px); left: 0; min-width: 12rem; margin: 0; padding: 8px 12px 8px 26px;
+  background: var(--bg); border: 1px solid var(--bd); border-radius: var(--r); box-shadow: 0 4px 12px var(--shadow);
+  text-align: left; font-size: 13px; color: var(--tx); display: flex; flex-direction: column; gap: 2px;
+}
+.import-guide__more .import-guide__note { list-style: none; margin: 4px 0 0 -14px; font-size: 12px; color: var(--tx3); }
+.import-guide__rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.import-guide__rule {
+  display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 8px; background: var(--hover); border: 1px solid var(--bd);
+}
+.import-guide__key { font-size: 12px; color: var(--tx3); }
+.import-guide__when { font-size: 13px; color: var(--tx2); }
+.import-guide__then { font-size: 14px; color: var(--tx); }
+.import-guide__rule.is-error { background: var(--redF); border-color: var(--redB); }
+/* 색 바탕 칸의 열 이름은 --tx3 이 대비 4.5 에 못 미쳐 --tx2 */
+.import-guide__rule.is-error .import-guide__key, .import-guide__rule.is-warn .import-guide__key { color: var(--tx2); }
+.import-guide__rule.is-error .import-guide__then { color: var(--red); }
+.import-guide__rule.is-warn { background: var(--amberF); border-color: var(--amberB); }
+.import-guide__rule.is-warn .import-guide__then { color: var(--amber); }
+.import-guide__rule.is-muted .import-guide__then { color: var(--tx3); font-weight: 600; }
 @media (max-width: 720px) {
   .import__steps { flex-direction: column; }
   .import__steps li { border-right: 0; border-bottom: 1px solid var(--bd); }

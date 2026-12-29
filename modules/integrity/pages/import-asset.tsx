@@ -2,6 +2,7 @@ import Link from 'next/link'
 import type { ImportKindProps } from '@/core/slots'
 import { orNotFound } from '@/core/http/page-guard'
 import { showDate } from '@/core/ui/date'
+import { ImportRules } from '@/core/ui/import-guide'
 import { getImportTemplatePlan, listImports } from '../service'
 import { ko } from '../locales/ko'
 import { RevertDialog, UploadForm } from './import-actions'
@@ -29,9 +30,7 @@ export default async function ImportAssetKind({ ctx, locale, searchParams }: Imp
       <section className="card import__upload" aria-label={ko.uploadTitle}>
         <h2>{ko.uploadTitle}</h2>
         <UploadForm locale={locale} />
-        <p className="form-help">{ko.uploadNote}</p>
-        <p className="form-help">{ko.importRule}</p>
-        <p className="form-help">{ko.importFormat}</p>
+        <ImportRules rules={ko.importGuide.rules} />
       </section>
 
       <h2 className="import__sub">{ko.importHistory}</h2>

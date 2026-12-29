@@ -21,14 +21,13 @@ export function TrainingImportFlow({ locale, columns, filename }: { locale: stri
           <h2 id="training-template-title">{ko.peopleTemplateTitle}</h2>
           <p className="form-help">{ko.peopleTemplateCols(columns.length)}</p>
           <div className="import__colchips">{columns.map((c) => <span key={c}>{c}</span>)}</div>
-          <ul className="import__notes">{ko.trainingTemplateNotes.map((n) => <li key={n}>{n}</li>)}</ul>
           <div className="import__download">
             <a className="btn" href={`${API}/template`} download>{ko.peopleTemplateDownload}</a>
             <span className="form-help mono">{filename}</span>
           </div>
         </section>
       }
-      limit={ko.peopleUploadLimit}
+      guide={ko.trainingGuide}
       stale={ko.trainingPreviewStale}
       counts={(p) => ko.trainingPreviewLabels.map((label, i) => ({
         label, value: [p.counts.done, p.counts.unknown, p.counts.error][i]!, tone: i === 2 ? 'error' : undefined,

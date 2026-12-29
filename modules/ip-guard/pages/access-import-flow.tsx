@@ -27,7 +27,7 @@ export function AccessImportFlow({ locale, lastSource }: { locale: string; lastS
       api={API}
       uploadTitle={t.importFile}
       uploadFile={t.importFile}
-      limit={t.importLimit}
+      guide={t.importGuide}
       fields={(locked) => (
         <label className="access-import__source">
           <span>{t.colSource}</span>

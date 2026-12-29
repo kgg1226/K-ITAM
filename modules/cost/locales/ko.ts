@@ -1,4 +1,5 @@
 import { common } from '@/core/locales/ko'
+import type { ImportGuideSpec } from '@/core/ui/import-guide'
 
 export const ko = {
   /** 자산 상세 "라이프사이클" 머리의 취득일 이름(lifecycle-1217 README) */
@@ -707,7 +708,15 @@ export const ko = {
     templateBlank: (n: number) => `구매 정보가 빈 자산 ${n}대`,
     templateRead: '읽지 않음',
     templateDownload: '예시 파일 다운로드',
-    uploadLimit: 'CSV UTF-8 · 1MB · 2,000행까지',
+    /** 형식 태그 · 대조 칸(screens/integrity "대조 칸과 형식 태그", 13-387 ②) — 결과 이름은 건수 줄(labels)과 같다 */
+    guide: {
+      tags: ['UTF-8', '1MB · 2,000행', '빈 칸 = 그대로'],
+      rules: [
+        { key: '자산번호', when: '있음', mark: 'match', then: '변경 · 변경된 칸만' },
+        { key: '자산번호', when: '계약 연동 자산', mark: 'match', then: '계약 연동 · 제외', tone: 'muted' },
+        { key: '자산번호', when: '없음', mark: 'bad', then: '오류 · 제외', tone: 'error' },
+      ],
+    } satisfies ImportGuideSpec,
     /** 건수 줄 · 결과 줄이 같은 항목 · 순서(13-239) */
     labels: ['변경', '그대로', '계약 연동', '오류'] as const,
     /** 적용 버튼의 단위 — "m대 적용"(공통 글 importFlowText.apply) */

@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import type { RevertPlanDto } from '../dto'
 import { importFlowText } from '@/core/locales/ko'
+import { ImportTags } from '@/core/ui/import-guide'
 import { ko } from '../locales/ko'
 
 async function message(res: Response) {
@@ -24,11 +25,12 @@ export function UploadForm({ locale }: { locale: string }) {
   }
   return (
     <form className="import__form" onSubmit={submit}>
-      <label className="import__drop">
+      {/* 파일 칸 틀은 label 이 아니다 — 숫자 태그(details)를 누를 때 파일 선택 창이 열리지 않게(core/ui/import-flow 와 같은 꼴) */}
+      <div className="import__drop">
         <span>{ko.uploadDrop}</span>
-        <input type="file" name="file" accept=".csv,text/csv" required aria-label={ko.importFile} />
-        <span className="form-help">{ko.uploadLimit}</span>
-      </label>
+        <input type="file" name="file" accept=".csv,text/csv" required aria-label={ko.importFile} aria-describedby="asset-import-limit" />
+        <ImportTags id="asset-import-limit" tags={ko.importGuide.tags} />
+      </div>
       <button type="submit" className="btn btn--primary" disabled={busy}>{ko.importUpload}</button>
       {error && <p className="field-error" role="alert">{error}</p>}
     </form>
