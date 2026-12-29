@@ -19,7 +19,7 @@
 | Playwright | 최신 | Apache-2.0 | 낮음 |
 | i18n | **라이브러리 없음** | — | 낮음 |
 | pretendard (글꼴) | **1.3.9 고정** | OFL-1.1 | 낮음 |
-| @fontsource/nanum-gothic-coding (글꼴) | **5.3.0 고정** | OFL-1.1 | 낮음 |
+| @fontsource/nanum-gothic-coding (글꼴) | **6.0.0 고정** | OFL-1.1 | 낮음 |
 | lego (공인 인증서 발급 · 갱신, 운영 컨테이너 `goacme/lego`) | **5.10.3 고정** | MIT | 낮음 |
 
 > `npm i prisma` 는 8.x 를 설치한다. 반드시 `prisma@7.10.1` 로 고정한다(7 지원 2028-06-22 까지, 13-392).
@@ -165,7 +165,7 @@ Drizzle 과 차이가 크지 않았고 **마이그레이션 도구 성숙도 하
 | `pino-pretty` | 개발 중 로그 보기 |
 | `tsx` | 시드 · 서버 명령(`scripts/`) 실행, 제보 작업 스크립트 만들기(`npm run build:intake`) |
 | `pretendard` | 글꼴(위 "스택", 1.3.9 고정) |
-| `@fontsource/nanum-gothic-coding` | 고정폭 글꼴(위 "스택", 5.3.0 고정) |
+| `@fontsource/nanum-gothic-coding` | 고정폭 글꼴(위 "스택", 6.0.0 고정) |
 | `typescript` | 타입 검사(위 "스택") |
 | `vitest` | 단위 · 구조 · DB 테스트(위 "스택") |
 | `@playwright/test` | e2e 테스트(위 "스택") |
