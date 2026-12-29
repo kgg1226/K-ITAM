@@ -5,7 +5,7 @@
 // 로그인 길이가 12자다(새로 정할 때는 15, 13-306). 12자 미만으로 시드하면 **계정은 만들어지는데 로그인에서 막히는**
 // 상태가 된다 — 검증 환경에 `1234` 를 넣어 실제로 그랬다(07-pitfalls 49).
 //
-// 그래서 아래에서 길이를 먼저 본다. 별도 인스턴스는 해시 함수를 운영과 맞추기
+// 그래서 계정을 만들기 전에 길이를 먼저 본다. 별도 인스턴스는 해시 함수를 운영과 맞추기
 // 위한 것이고, 길이 우회는 쓰지 않는다.
 import { betterAuth } from 'better-auth'
 import { prismaAdapter } from 'better-auth/adapters/prisma'
@@ -35,9 +35,16 @@ function mustEnv(name: string): string {
  */
 const SEED_MIN_LENGTH = PASSWORD_MIN_DEFAULT
 
-const ADMIN_PASSWORD = mustEnv('SEED_ADMIN_PASSWORD')
-if (ADMIN_PASSWORD.length < SEED_MIN_LENGTH) {
-  throw new Error(`SEED_ADMIN_PASSWORD 가 ${SEED_MIN_LENGTH}자보다 짧습니다. 최소 길이 설정의 기본값(${SEED_MIN_LENGTH}자) 이상으로 적습니다.`)
+/**
+ * 기본 계정을 **새로 만들 때만** 부른다. 이미 있으면 이 값을 쓰지 않으므로 검사하지도 않는다 — 검증 환경은 배포마다 시드를
+ * 돌려, 먼저 검사하면 예전에 정한 짧은 값 하나가 이후 배포를 모두 멈춘다(07-pitfalls 49).
+ */
+function newAdminPassword(): string {
+  const password = mustEnv('SEED_ADMIN_PASSWORD')
+  if (password.length < SEED_MIN_LENGTH) {
+    throw new Error(`SEED_ADMIN_PASSWORD 가 ${SEED_MIN_LENGTH}자보다 짧습니다. 최소 길이 설정의 기본값(${SEED_MIN_LENGTH}자) 이상으로 적습니다.`)
+  }
+  return password
 }
 
 const seedAuth = betterAuth({
@@ -66,8 +73,9 @@ async function seedDefaultAccount() {
     return
   }
 
+  const password = newAdminPassword()
   await seedAuth.api.signUpEmail({
-    body: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD, name: 'admin' },
+    body: { email: ADMIN_EMAIL, password, name: 'admin' },
   })
 
   // 역할 지정과 "기본 계정을 만들었다" 기록을 한 트랜잭션에(03-decisions 13-26, 03-flows 6 `USER_CREATE`).
