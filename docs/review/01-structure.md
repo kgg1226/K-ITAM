@@ -211,3 +211,17 @@
 
 > **리뷰 472 확인(2026-12-30) — R-333 닫힘(PR #996).** 메신저 발송 켜기 · 끄기를 관리자 설정 › 알림 · 메신저 표(17종 — 지정 12종 · 고정 5종, 이상 행위 3종은 `sendsToMessenger` 값으로 잠금) 한 곳으로 모으고, `SlackSwitch` · `PUT /api/notifications/slack` · `setSlackKind` 를 삭제해 저장 경로를 `saveNotifySettings` 하나로 줄였다. 일반 설정 받을 알림은 본인이 끌 수 있는 종류만 줄로 두고 나머지는 `<details>` "항상 받는 알림 n종"으로 접으며, 링크는 최고 관리자에게만 보인다. DB · e2e 테스트가 17종 순서 · 저장 거절 · 이력 · 접힌 줄 · 링크를 확인한다.
 
+## R-334 · 버전 올림 PR 에서 Prisma 메이저 버전 제외
+
+**상태**: 열림 · 근거 03-decisions 13-392(2026-12-30 기획 판단) · **중요도**: 하 · 순서: 바로 · 개발 도구: 없음
+
+### 무엇
+
+- `.github/dependabot.yml` 이 TypeScript 와 PostgreSQL 의 메이저 버전만 제외한다. `prisma` 를 8 로 올리는 PR 이 열려 있으나 Prisma 8 에는 `prisma generate` 명령이 없어 CI 가 실패하고, `better-auth` 도 8 을 지원하지 않아 병합할 수 없다. 동시에 열 수 있는 PR 5개 중 하나를 계속 차지한다.
+
+### 완료 조건
+
+- npm 블록의 `ignore` 에 `prisma` · `@prisma/client` · `@prisma/adapter-pg` 의 `version-update:semver-major` 를 추가하고, 이유와 13-392 를 주석에 기재한다. 마이너 · 패치 버전과 보안 업데이트 PR 은 계속 받는다.
+- `tests/arch/dependabot.test.ts` 의 메이저 버전 제외 목록에 세 패키지를 추가한다.
+- 병합한 뒤 열려 있는 `prisma` 8 버전 올림 PR 이 자동으로 닫혔는지 확인하고, 열려 있으면 13-392 를 이유로 기재하고 닫는다.
+- 화면 변화가 없으므로 캡처와 업데이트 내역은 없다.

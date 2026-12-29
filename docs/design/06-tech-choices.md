@@ -22,7 +22,7 @@
 | @fontsource/nanum-gothic-coding (글꼴) | **5.3.0 고정** | OFL-1.1 | 낮음 |
 | lego (공인 인증서 발급 · 갱신, 운영 컨테이너 `goacme/lego`) | **5.10.3 고정** | MIT | 낮음 |
 
-> `npm i prisma` 는 현재 `8.0.0-rc.30` 을 당겨온다. 반드시 `prisma@7.10.1` 로 고정한다.
+> `npm i prisma` 는 8.x 를 설치한다. 반드시 `prisma@7.10.1` 로 고정한다(7 지원 2028-06-22 까지, 13-392).
 
 ## 왜 이것인가
 
@@ -284,7 +284,7 @@ K-ITAM 은 MIT 라이선스로 설치처에 운영 이미지를 넘긴다(13-281
 | 항목 | 조건 |
 |---|---|
 | Next.js | 연 1회. 메이저 출시 후 3개월 |
-| Prisma | `drizzle-kit` 1.0 정식 출시 |
+| Prisma | Better Auth 의 Prisma 8 지원 · 2027-06 · `drizzle-kit` 1.0 정식 출시 |
 | Better Auth | 6개월마다 · 보안 공지 발생 시 |
 | PostgreSQL | 지원 종료 1년 전 (18 기준 2029-11) |
 | Node.js | LTS 종료 1년 전 (26 기준 2028-04) |
