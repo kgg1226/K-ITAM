@@ -208,3 +208,21 @@
 - 화면 변화가 없으므로 캡처와 업데이트 내역은 없다.
 
 > **리뷰 473 확인(2026-12-30) — PR #998 이 `.github/dependabot.yml` npm `ignore` 에 `prisma` · `@prisma/client` · `@prisma/adapter-pg` 의 주 판 제외를 13-392 주석과 함께 넣고, `tests/arch/dependabot.test.ts` 가 세 패키지의 제외를 확인한다. 마이너 · 패치 묶음과 보안 업데이트 경로는 그대로다. 병합 뒤 열린 Prisma 8 판 올림 PR 을 13-392 를 이유로 닫는다.**
+
+## R-335 · CI 액션과 GitHub API 를 지원 중인 버전으로 교체
+
+**상태**: 열림 · 근거 03-decisions 13-372 ⑥(지원 종료 · 사용 중단 버전은 항상 교체, 2026-12-30 기획 판단) · **중요도**: 하 · 순서: 바로 · 개발 도구: 없음
+
+### 무엇
+
+- `.github/workflows/names.yml` 이 `actions/checkout@v4` 와 `actions/setup-node@v4` 를 사용한다. 두 버전은 Node 20 용이고, GitHub 는 2026-09-23 에 러너에서 Node 20 을 제거했다([공지](https://github.blog/changelog/2026-09-23-node-20-is-no-longer-available-in-github-actions)). 지금은 Node 24 로 강제 실행되며 `names` 작업마다 경고가 1건 남는다(PR #998 의 실행 기록). `ci.yml` 은 두 액션 모두 v7 이다. 2026-12-28 정기 버전 올림에서도 이 파일의 PR 은 생성되지 않았다.
+- GitHub REST API 를 호출하는 세 곳(`core/app/release/index.ts` · `modules/feedback/github.ts` · `tools/feedback-intake/src/intake.ts`)이 버전 `2022-11-28` 을 지정한다. 이 버전은 2028-03-10 에 지원이 종료되고, 그 뒤에는 `410 Gone` 을 반환한다([지원 기간](https://docs.github.com/en/enterprise-cloud@latest/rest/about-the-rest-api/api-versions)). 업데이트하지 않은 설치처는 업데이트 확인부터 중단되므로 종료 전에 새 버전을 배포해야 한다.
+
+### 완료 조건
+
+- `names.yml` 의 두 액션을 `ci.yml` 과 같은 메이저 버전(v7)으로 변경한다. 권한 · `fetch-depth: 0` · 환경 변수는 그대로 유지한다.
+- 구조 테스트: `.github/workflows/` 의 모든 파일에서 같은 액션의 메이저 버전이 서로 같다. 다르면 파일 이름과 액션 이름을 표시하고 실패한다.
+- 병합 전 PR 의 `names` 작업에 Node 20 경고가 없다.
+- 세 호출부의 `x-github-api-version` 을 `2026-03-10` 으로 변경하고 `npm run build:intake` 로 `intake.cjs` 를 다시 생성한다. [변경 사항](https://docs.github.com/en/rest/about-the-rest-api/breaking-changes.md) 가운데 이슈에 해당하는 것은 `assignee` 필드 삭제이며, 세 호출부는 이 필드를 사용하지 않는다. 이슈 검색은 두 버전의 응답에서 사용하는 필드가 같음을 실제 호출로 확인했다. 릴리스 목록은 등록된 릴리스가 없어 값을 비교하지 못했으므로, 다른 공개 저장소의 릴리스 목록으로 `tag_name` · `published_at` · `body` · `draft` · `prerelease` 를 비교하고 결과를 PR 에 기재한다.
+- 제보 저장소에 `intake.cjs` 사본이 배포되어 있으므로, 병합 뒤 교체하는 절차(`tools/feedback-intake/README.md` 5번)를 PR 본문에 기재한다.
+- 화면 변화가 없으므로 캡처와 업데이트 내역은 없다.
