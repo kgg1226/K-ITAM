@@ -4,7 +4,7 @@ import { Tabs } from '@/core/ui/tabs'
 import Link from 'next/link'
 import { PageHead } from '@/core/ui/page-head'
 import { FilterBar } from '@/core/ui/filter-bar'
-import { peopleHref } from '@/core/ui/links'
+import { importHref, peopleHref } from '@/core/ui/links'
 import { canManageDirectory, canMarkPersonLeft, canSeeField } from '@/core/domain/auth/policy'
 import { isFeatureOn } from '@/core/domain/features'
 import { canFilterGrade, listOrgTree, listPeople, listPeoplePage } from '../service'
@@ -86,11 +86,11 @@ export default async function PeopleListPage(props: {
       <PageHead
         title={ko.peopleTitle}
         primary={canManage ? <Link className="btn btn--primary" href={peopleHref(locale, { ...filterNow, new: '1' })} scroll={false}>{ko.personAdd}</Link> : undefined}
-        // 임직원 CSV 가져오기(03-flows 14-1, 리뷰 R-176) — 추가와 같은 `directory` 수정 판정. 없으면 ⋯ 자체를 그리지 않는다
-        // 교육 이수 가져오기(03-flows 34, 리뷰 R-238) — 같은 판정, 같은 ⋯ 안
+        // 임직원 · 교육 이수 가져오기(03-flows 14-1 · 34) — 추가와 같은 `directory` 수정 판정. 없으면 ⋯ 자체를 그리지 않는다.
+        // 화면은 자산 › CSV 가져오기 한 곳이다(flows/integrity 14-0 · 리뷰 R-322)
         more={canManage ? [
-          { label: ko.peopleImport, href: `/${locale}/people/import` },
-          { label: ko.trainingImport, href: `/${locale}/people/training-import` },
+          { label: ko.peopleImport, href: importHref(locale, 'people') },
+          { label: ko.trainingImport, href: importHref(locale, 'training') },
         ] : undefined}
       />
 

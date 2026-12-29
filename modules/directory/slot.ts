@@ -12,6 +12,11 @@ export const slot: Slot = {
   visibility: Object.values(fields),
   // 전체 검색의 묶음(04-architecture `search`, 단계 U-10). 목록 화면과 같은 조회 권한 — 지연 로더로 service 를 부른다
   search: [{ kind: 'person', order: 20, can: canReadDirectory, load: async (ctx, q, limit) => (await import('./service')).listPersonHits(ctx, q, limit) }],
+  // 가져오기 종류(flows/integrity 14-0 · 리뷰 R-322) — 화면은 자산 › CSV 가져오기 한 곳. 임직원 목록 ⋯ 이 이 종류로 연결한다
+  imports: [
+    { kind: 'people', order: 2, label: ko.importKindPeople, can: canManageDirectory, load: () => import('./pages/people-import') },
+    { kind: 'training', order: 3, label: ko.importKindTraining, can: canManageDirectory, load: () => import('./pages/training-import') },
+  ],
   navs: [
     { label: '임직원', href: '/people', order: 40, icon: 'person' },
     { label: '조직도', href: '/settings/org', order: 80, icon: 'org' },

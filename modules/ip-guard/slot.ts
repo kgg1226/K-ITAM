@@ -1,5 +1,6 @@
 import type { Slot } from '@/core/slots'
 import { canAddIpAllow, canManageAccessLocation, canReadIpGuard, canSeeAccessLocation, canSeeLoginLog } from '@/core/domain/auth/policy'
+import { ko } from './locales/ko'
 
 // 층 2 — CLAUDE.md 의 표. 다른 모듈을 읽지 않는다. 표와 집행은 core 에 있다(02-data-model).
 export const slot: Slot = {
@@ -15,6 +16,12 @@ export const slot: Slot = {
     { label: '접속 위치', href: '/settings/access-location', order: 96.5, can: canSeeAccessLocation, icon: 'login' },
     { label: '접속 위치', href: '/admin/access-location', order: 120.4, group: '/admin/users', can: canManageAccessLocation },
   ],
+  // 가져오기 종류(flows/integrity 14-0 · 리뷰 R-322) — 접속 위치 기록이 켜져 있을 때만. 접속 위치 ⋯ 가 이 종류로 연결한다
+  imports: [{
+    kind: 'access', order: 5, label: ko.access.importKind, can: canSeeAccessLocation,
+    enabled: async () => (await (await import('@/core/app/settings/access-location')).accessLocationMode()).on,
+    load: () => import('./pages/access-import'),
+  }],
   panels: [
     // 임직원 · 자산 상세 "접속 위치" 구획(최근 5줄, 0건이면 없음)과 오늘 할 일 "해외 접속 n건" — 로그인 이력 조회 권한일 때만(13-257 ⑤)
     { place: 'person.detail', order: 40, can: canSeeAccessLocation, load: () => import('./pages/access-panel') },

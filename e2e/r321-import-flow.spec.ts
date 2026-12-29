@@ -20,8 +20,8 @@ function kstAgo(days: number, minute: number): string {
 test('원격 접속 기록 — 오류 50행 초과는 "외 n건", 적용 버튼에 뺄 행 수 (R-321)', async ({ page }) => {
   test.skip(process.env.E2E_EMPTY_DB !== '1', '빈 테스트 DB 에서만 — E2E_EMPTY_DB=1(r195 가 접속 위치 기록을 켠 뒤)')
   const errors = watchErrors(page)
-  const probe = await page.request.get('/ko/settings/access-location/import')
-  test.skip(probe.status() === 404, '접속 위치 기록이 꺼져 있다 — r195 를 먼저 돌린다')
+  await page.goto('/ko/import?kind=access')
+  test.skip(!(await page.getByRole('link', { name: '원격 접속 기록', exact: true }).count()), '접속 위치 기록이 꺼져 있다 — r195 를 먼저 돌린다')
 
   const tag = uniqueTag()
   const email = `r321-${tag}@example.com`

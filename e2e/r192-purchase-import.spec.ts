@@ -53,8 +53,9 @@ test('관리자 — ⋯ 에서 열어 예시 파일을 고쳐 올리고, 네 가
   await page.goto('/ko/costs')
   await page.locator('.page-head .more__btn').click()
   await page.getByRole('menuitem', { name: '구매 정보 가져오기' }).or(page.getByRole('link', { name: '구매 정보 가져오기' })).first().click()
-  await page.waitForURL(/\/ko\/costs\/purchase-import$/)
-  await expect(page.getByRole('heading', { level: 1, name: '구매 정보 가져오기' })).toBeVisible()
+  await page.waitForURL(/\/ko\/import\?kind=purchase$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'CSV 가져오기' })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: '가져올 종류' }).locator('[aria-current="page"]')).toHaveText('구매 정보')
   const steps = page.getByRole('list', { name: '진행 단계' })
   await expect(steps.locator('[aria-current="step"]')).toContainText('예시 파일 다운로드')
 
