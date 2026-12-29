@@ -1,6 +1,6 @@
 # 통합 묶음 5 — 내보내기 화면의 단계와 다운로드 경로 정리 — 조사
 
-> v0.2 · 2026-12-29 · 실제 화면 측정, 디자인 합의, 결정 보드 게시를 8절에 추가했다. 기획 후보 P-107(`docs/review/planning-backlog.md`). 03-decisions 13-372 ② 의 묶음 1 ~ 4 가 모두 지적으로 넘어가 다음 묶음을 연다. 코드 · 화면 · 설계 문서는 변경하지 않는다.
+> v0.3 · 2026-12-29 · 운영자가 세 항목 모두 1안으로 결정했다(8-5절). v0.2 실제 화면 측정, 디자인 합의, 결정 보드 게시를 8절에 추가했다. 기획 후보 P-107(`docs/review/planning-backlog.md`). 03-decisions 13-372 ② 의 묶음 1 ~ 4 가 모두 지적으로 넘어가 다음 묶음을 연다. 코드 · 화면 · 설계 문서는 변경하지 않는다.
 > 근거: main `b18cce9f` 의 코드(`modules/evidence` · `core/app/access/admin.ts` · `modules/directory/service.ts` · `core/ui/export-pick.ts` · `core/slots.ts`)와 `docs/flows/evidence.md` 15, `docs/screens/evidence.md`, `docs/flows/core-common.md` 36, `docs/design/07-permissions.md` "내려받기 지점", `docs/implementation/audit-day-runbook.md`. 1 ~ 7절의 글자 수와 클릭 수는 코드와 문서로 계산했고, 실제 화면의 측정값은 8절에 있다.
 
 ## 1. 묶음 선정
@@ -147,3 +147,7 @@
 3. 실제 권한 다운로드를 "K-ITAM 사용자" 대상에 통합할지
 
 3번에서 현행 위치를 선택해도 변경 이력과 개인정보 접속기록은 추가한다.
+
+### 8-5. 결정
+
+2026-12-29 운영자 "동의" — 세 항목 모두 1안. 03-decisions 13-390 에 기록하고 R-329(권한 파일 통합) · R-330(다운로드 버튼 하나) · R-331(최근 12개월 일괄 다운로드)로 넘겼다. 기록 없는 반출을 제거하는 R-329 를 먼저 구현한다.
