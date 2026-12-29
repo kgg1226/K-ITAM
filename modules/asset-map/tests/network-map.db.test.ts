@@ -4,7 +4,8 @@ import { prisma } from '@/core/infra/db'
 import { cleanDb as clean } from '@/tests/db/clean'
 import { Invalid, NotFound } from '@/core/domain/errors'
 import { OLD_ADMIN, asCtx, asSuper, asUser } from '@/tests/ctx'
-import { createNetworkMapVersion, getNetworkDraw, getNetworkMapFile, listNetworkMap } from '../service'
+import { createNetworkMapVersion, getNetworkDraw, getNetworkMapFile, listNetworkDrawAssets, listNetworkMap } from '../service'
+import { NETWORK_ASSET_LIMIT } from '@/modules/lifecycle/reads'
 
 const sup = asSuper('u-super')
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3])
@@ -97,5 +98,36 @@ describe('구성도 그리기 (03-flows 48, 리뷰 R-325)', () => {
     await expect(createNetworkMapVersion(sup, { filename: '그림.drawio', bytes: DRAWIO, note: '직접', drawing: drawing(null) })).rejects.toBeInstanceOf(Invalid)
     expect(await prisma.networkMapVersion.count()).toBe(0)
     await expect(getNetworkDraw(asCtx('u-admin', OLD_ADMIN))).rejects.toBeInstanceOf(NotFound)
+  })
+
+  it('후보가 상한을 넘어도 연결된 자산은 모두 읽고, 폐기 집계도 정확하며, 상한 밖 자산은 서버 검색으로 찾는다(리뷰 R-328)', async () => {
+    const cls = await prisma.classification.create({ data: { level: 1, name: '분류 서버', code: 'SVR' } })
+    await prisma.attrDef.create({ data: { classId: cls.id, key: 'install_location', label: '설치 위치', type: 'text' } })
+    const n = NETWORK_ASSET_LIMIT + 2
+    await prisma.asset.createMany({ data: Array.from({ length: n }, (_, i) => ({ assetNo: `SVR-${String(i + 1).padStart(4, '0')}`, name: `서버 ${i + 1}`, classId: cls.id })) })
+    const last = await prisma.asset.findFirstOrThrow({ where: { assetNo: `SVR-${String(n).padStart(4, '0')}` } })
+    const draw = await getNetworkDraw(sup)
+    expect(draw.more).toBe(true)
+    expect(draw.assets).toHaveLength(NETWORK_ASSET_LIMIT)
+    expect(draw.assets.some((a) => a.id === last.id)).toBe(false)
+
+    // 자산번호 순으로 상한 밖인 자산을 그림에 연결 — 이어 그릴 때 빠지지 않는다
+    const v = await createNetworkMapVersion(sup, { filename: '그림.png', bytes: PNG, note: '직접 그림', drawing: drawing(last.id) })
+    const again = await getNetworkDraw(sup, v.id)
+    expect(again.assets.find((a) => a.id === last.id)).toMatchObject({ disposed: false })
+    expect(again.assets).toHaveLength(NETWORK_ASSET_LIMIT + 1)
+
+    // 폐기 집계는 연결된 자산만 본다 — 상한에 걸려 0 이 되지 않는다
+    await prisma.asset.update({ where: { id: last.id }, data: { opStatus: 'DISPOSED' } })
+    expect((await listNetworkMap(sup)).disposed).toBe(1)
+    expect((await getNetworkDraw(sup, v.id)).assets.find((a) => a.id === last.id)).toMatchObject({ disposed: true })
+
+    // 상한 밖 자산은 서버 검색으로 찾는다 — 번호 · 이름, 대소문자 무시. 폐기된 자산은 후보가 아니다
+    const outside = `SVR-${String(n - 1).padStart(4, '0')}`
+    expect((await listNetworkDrawAssets(sup, outside.toLowerCase())).assets.map((a) => a.assetNo)).toEqual([outside])
+    expect((await listNetworkDrawAssets(sup, `서버 ${n - 1}`)).assets.map((a) => a.assetNo)).toEqual([outside])
+    expect((await listNetworkDrawAssets(sup, last.assetNo)).assets).toEqual([])
+    expect(await listNetworkDrawAssets(sup, 'SVR-')).toMatchObject({ more: true })
+    await expect(listNetworkDrawAssets(asCtx('u-admin', OLD_ADMIN), outside)).rejects.toBeInstanceOf(NotFound)
   })
 })

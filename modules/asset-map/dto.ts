@@ -48,6 +48,8 @@ export type NetworkDrawDto = {
   from: number | null
   drawing: Drawing
   assets: DrawAsset[]
+  /** 후보가 상한을 넘었는지 — 그러면 화면이 검색을 서버에서 한다(리뷰 R-328) */
+  more: boolean
 }
 
 /**
