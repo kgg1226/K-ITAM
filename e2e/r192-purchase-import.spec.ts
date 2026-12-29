@@ -81,7 +81,7 @@ test('관리자 — ⋯ 에서 열어 예시 파일을 고쳐 올리고, 네 가
   await page.getByRole('button', { name: '미리보기', exact: true }).click()
   const preview = page.getByRole('region', { name: '미리보기' })
   await expect(preview).toBeVisible()
-  await expect(steps.locator('[aria-current="step"]')).toContainText('미리보기 · 충돌 확인')
+  await expect(steps.locator('[aria-current="step"]')).toHaveText('3미리보기')
   await expect(page.getByRole('heading', { name: '미리보기' })).toBeFocused()
   const counts = preview.locator('.purchase-import__counts')
   await expect(counts).toHaveText(/변경\s*2\s*그대로\s*1\s*계약 연동\s*1\s*오류\s*2/)
@@ -97,7 +97,7 @@ test('관리자 — ⋯ 에서 열어 예시 파일을 고쳐 올리고, 네 가
   await expect(errs.nth(1)).toContainText('7행')
   await expect(errs.nth(1)).toContainText('구매가는 0 이상의 원 단위 정수로 적으십시오.')
   await expect(errs.nth(1)).toContainText('취득일 — 미래 날짜 불가')
-  const apply = preview.getByRole('button', { name: '오류 2줄을 빼고 2대 적용' })
+  const apply = preview.getByRole('button', { name: '오류 2행을 빼고 2대 적용' })
   await expect(apply).toBeEnabled()
 
   for (const [theme, width] of [['light', 1280], ['dark', 1280], ['light', 390]] as const) {

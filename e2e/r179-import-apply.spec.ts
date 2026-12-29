@@ -3,7 +3,7 @@ import { overflowsX, uniqueTag, watchErrors } from './helpers'
 
 /**
  * 리뷰 R-179 — 임직원 CSV 가져오기의 버튼 · 재판정 안내(03-decisions 13-246).
- * ① 모든 줄이 "그대로" 면 버튼 이름은 "적용" 그대로 꺼지고, 왼쪽 보조 글 "적용할 줄이 없습니다." 를 aria-describedby 로 잇는다.
+ * ① 모든 줄이 "그대로" 면 버튼 이름은 "적용" 그대로 꺼지고, 왼쪽 보조 글 "적용할 행이 없습니다." 를 aria-describedby 로 잇는다.
  * ② 미리보기 뒤 대상이 바뀌면 적용 때 다시 판정해 주의 안내 띠(주황, band--wait)가 건수 줄 위에 나온다.
  * 이 테스트가 만든 조직 · 직무 · 사람만 쓴다. 이름은 지어낸 값, 메일은 example.com. 캡처는 `SHOT_DIR` 이 있을 때만.
  */
@@ -43,9 +43,9 @@ test('적용할 줄 없음은 "적용" 이 꺼지고 설명이 이어지며, 재
   await expect(preview.locator('.people-import__counts')).toHaveText(/신규\s*0\s*변경\s*0\s*그대로\s*2\s*오류\s*0/)
   const off = preview.getByRole('button', { name: '적용', exact: true })
   await expect(off).toBeDisabled()
-  await expect(off).toHaveAccessibleDescription('적용할 줄이 없습니다.')
-  await expect(preview.getByText('적용할 줄이 없습니다.')).toHaveCSS('font-size', '13px')
-  await expect(preview.getByRole('button', { name: /적용할 줄/ })).toHaveCount(0)
+  await expect(off).toHaveAccessibleDescription('적용할 행이 없습니다.')
+  await expect(preview.getByText('적용할 행이 없습니다.')).toHaveCSS('font-size', '13px')
+  await expect(preview.getByRole('button', { name: /적용할 행/ })).toHaveCount(0)
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 1000 })
     expect(await overflowsX(page), `${width}px 가로 넘침`).toBe(false)

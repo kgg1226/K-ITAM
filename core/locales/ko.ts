@@ -1429,3 +1429,29 @@ export const changesText = {
   colTarget: '대상',
   colSummary: '변경 내용',
 }
+
+/**
+ * CSV 가져오기 진행 화면의 공통 글(screens/integrity "가져오기 공통", 13-387 ③ · 리뷰 R-321). 다섯 종류가 같은 단계 이름 · 버튼 · 단위를 쓴다.
+ * 파일의 줄은 모두 "행"이다.
+ */
+export const importFlowText = {
+  steps: ['예시 파일 다운로드', '파일 업로드', '미리보기', '적용'] as readonly string[],
+  stepsLabel: '진행 단계',
+  example: '예시 파일 다운로드',
+  uploadTitle: '파일 업로드',
+  uploadFile: 'CSV 파일',
+  run: '미리보기',
+  previewTitle: '미리보기',
+  none: '오류인 행이 없습니다.',
+  noFile: 'CSV 파일을 선택해야 합니다.',
+  row: (n: number) => `${n}행`,
+  more: (n: number) => `외 ${n}건`,
+  /** 적용 버튼 — 빼는 행이 있으면 "충돌 n행 · 오류 n행을 빼고 m건 적용"(0 인 항목은 생략) */
+  apply: (skip: readonly { label: string; n: number }[], m: number, unit: string) => {
+    const left = skip.filter((s) => s.n > 0).map((s) => `${s.label} ${s.n}행`)
+    return left.length > 0 ? `${left.join(' · ')}을 빼고 ${m}${unit} 적용` : `${m}${unit} 적용`
+  },
+  nothing: '적용할 행이 없습니다.',
+  off: '적용',
+  cancel: '취소',
+}

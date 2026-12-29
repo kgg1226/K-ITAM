@@ -32,7 +32,7 @@ test('원격 접속 기록 — 출처 칸 · 예시 CSV · 출처 열 · 외부 
   await expect(page.getByRole('heading', { level: 1, name: '원격 접속 기록 가져오기' })).toBeVisible()
 
   // ② 형식 안내 문장 대신 예시 CSV — 가져오기가 읽는 머리, 지어낸 값만
-  const link = page.getByRole('link', { name: '예시 CSV 다운로드' })
+  const link = page.getByRole('link', { name: '예시 파일 다운로드' })
   await expect(link).toHaveAttribute('href', '/api/ip-guard/access-location/import/template')
   const tpl = await page.request.get('/api/ip-guard/access-location/import/template')
   expect(tpl.status()).toBe(200)
