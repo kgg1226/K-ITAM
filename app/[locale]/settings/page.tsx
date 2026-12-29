@@ -44,10 +44,10 @@ export default async function SettingsPage(props: { params: Promise<{ locale: st
           <ThemeToggle current={theme} />
         </div>
         <div className="settings__row settings__row--top" id="notify">
-          {/* 정의는 제목 title 로만(13-247, R-213) — 최고 관리자에게는 메신저 발송 스위치 설명을 덧붙인다(S-12) */}
-          <span className="settings__label" title={isSuperadmin(ctx) ? `${t.notifyHelp} ${t.notifySlackHelp}` : t.notifyHelp}>{t.notify}</span>
+          {/* 정의는 제목 title 로만(13-247, R-213). 메신저 발송은 관리자 설정 › 알림 · 메신저 한 곳에서 변경한다 — 최고 관리자에게만 그 링크(13-391 · 리뷰 R-333) */}
+          <span className="settings__label" title={t.notifyHelp}>{t.notify}</span>
           <div className="settings__body">
-            <MuteList rows={rows} slackSwitch={isSuperadmin(ctx)} />
+            <MuteList rows={rows} messengerHref={isSuperadmin(ctx) ? `/${locale}/settings/admin/notify` : null} />
           </div>
         </div>
         <div className="settings__row settings__row--top" id="guides">

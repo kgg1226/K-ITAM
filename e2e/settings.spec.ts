@@ -23,6 +23,8 @@ test('설정 검색 — "슬랙" 과 "Slack" 이 같은 결과를 내고(메신�
   await box.fill('Slack')
   await expect(res).toHaveCount(ko.length)
   expect(await res.allTextContents()).toEqual(ko)
+  // 메신저 발송은 관리자 설정 한 곳에서만 변경한다(13-391) — 일반 설정 "받을 알림" 은 찾히지 않는다
+  expect(ko.some((x) => x.includes('받을 알림'))).toBe(false)
   // 결과는 "탭 › 항목" 과 "설정 이름 · 설명"
   const conn = res.filter({ hasText: '메신저 연결' })
   await expect(conn.locator('b')).toHaveText('외부 연동 › 메신저 연결')
@@ -229,26 +231,10 @@ test('받을 알림 — 수신 계정으로 지정된 종류는 끌 수 있고, 
   await flip(true)
   await expect(lostBox()).toBeChecked()
 
-  // 최고 관리자 전원에게 가는 종류는 잠겨 있다
-  const action = page.locator('.mute-list__row').filter({ hasText: '관리 책임자 처리 내역' })
-  await expect(action).toContainText('끌 수 없음')
-  await expect(action.getByRole('checkbox')).toBeDisabled()
-
-  // ── 최고 관리자에게는 줄마다 "메신저 발송" 스위치(S-12) — 관리자 설정 › 알림 · 메신저와 같은 값이고 누르면 곧바로 저장된다 ──
-  const lostSlack = page.locator('.mute-list__row').filter({ hasText: '보안 사고 신고' }).getByRole('switch', { name: '보안 사고 신고 메신저 발송' })
-  await expect(action.getByRole('switch', { name: '관리 책임자 처리 내역 메신저 발송' })).toBeVisible()
-  const slackWas = (await lostSlack.getAttribute('aria-checked')) === 'true'
-  const put = page.waitForResponse((r) => r.url().endsWith('/api/notifications/slack') && r.request().method() === 'PUT')
-  await lostSlack.click()
-  expect((await put).status()).toBe(204)
-  await page.goto('/ko/settings/admin/notify')
-  await expect(lostRow.getByRole('switch', { name: '보안 사고 신고 메신저 발송' })).toHaveAttribute('aria-checked', String(!slackWas))
-  await page.goto('/ko/settings')
-  const back1 = page.waitForResponse((r) => r.url().endsWith('/api/notifications/slack') && r.request().method() === 'PUT')
-  await lostSlack.click()
-  expect((await back1).status()).toBe(204)
-  await page.reload()
-  await expect(lostSlack).toHaveAttribute('aria-checked', String(slackWas))
+  // 끌 수 없는 종류는 줄이 아니라 "항상 받는 알림 n종" 한 줄 안에 있다(13-391) — 메신저 스위치는 이 카드에 없다
+  await expect(page.locator('.mute-list__row').filter({ hasText: '관리 책임자 처리 내역' })).toHaveCount(0)
+  await expect(page.locator('.mute-always').getByText('관리 책임자 처리 내역', { exact: true })).toBeAttached()
+  await expect(page.locator('#notify').getByRole('switch')).toHaveCount(0)
 
   // 되돌린다
   await page.goto('/ko/settings/admin/notify')

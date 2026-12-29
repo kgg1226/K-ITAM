@@ -138,7 +138,10 @@ describe('받는 계정 정하기 — 시스템 운영자만, 볼 권한이 있�
 
   it('표는 고를 수 있는 12종이고, 고를 거리는 받을 수 있는 권한의 계정뿐이다', async () => {
     await setReceivers(su, { kind: 'LOST_REPORTED', userIds: [AD] })
-    const rows = await listReceiverRows(su)
+    const all = await listReceiverRows(su)
+    // 표는 17종 — 고를 수 있는 12종 뒤에 수신 계정이 고정된 5종(13-391 · 리뷰 R-333). 아래는 고를 수 있는 12종만 본다
+    expect(all).toHaveLength(17)
+    const rows = all.filter((r) => !r.fixed)
     // 16종 가운데 관리 책임자 처리 내역(최고 관리자 전원) · 관리 책임 이관 요청(지정된 사람)은 고르지 않는다(단계 U-5).
     // 의견 셋 가운데 새 의견만 고른다 — 보안 의견은 최고 관리자 전원, 의견 처리는 적은 사람(03-decisions 13-112 · 13-113, 리뷰 R-46)
     expect(rows).toHaveLength(12)

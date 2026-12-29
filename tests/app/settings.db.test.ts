@@ -9,7 +9,7 @@ import { giveGroup } from '@/tests/db/perm'
 import { Forbidden, Invalid } from '@/core/domain/errors'
 import { notify, readSlackKinds } from '@/core/app/notify'
 import { listInbox, listReceiverRows, setReceivers } from '@/core/app/notify/inbox'
-import { getMessengerStatus, saveMessenger, saveNotifySettings, saveWebhookUrl, sendMessengerTest, setSlackKind } from '@/core/app/notify/settings'
+import { getMessengerStatus, saveMessenger, saveNotifySettings, saveWebhookUrl, sendMessengerTest } from '@/core/app/notify/settings'
 import { flushNotifications, postMessenger } from '@/core/app/notify'
 import { getCompany, readCompanyName, updateCompany } from '@/core/app/settings/company'
 import { IP_GUIDE, boxGuides, dismissGuide, dismissedGuidesOf, listMyNotifications, resetGuides, restoreGuide, setNotificationMute } from '@/core/app/settings/prefs'
@@ -159,9 +159,9 @@ describe('관리자 설정 › 알림 · 메신저(03-flows 17, U6-2 · U6-3)', 
     expect(rows.filter((r) => r.managerFirst).map((r) => r.kind)).toEqual(['ACCOUNT_REQUEST'])
   })
 
-  it('Slack 발송을 켜고 끄면 설정 한 곳이 바뀌고 이력이 남으며, 다음 알림부터 그 채널로 간다', async () => {
+  it('Slack 발송을 켜고 끄면(관리자 설정 한 곳, 13-391) 설정 한 곳이 바뀌고 이력이 남으며, 다음 알림부터 그 채널로 간다', async () => {
     expect(await readSlackKinds()).not.toContain('EXPIRY_DAILY')
-    await setSlackKind(editor, { kind: 'EXPIRY_DAILY', slack: true })
+    await saveNotifySettings(editor, { receivers: [], slack: [{ kind: 'EXPIRY_DAILY', slack: true }] })
     expect(await readSlackKinds()).toContain('EXPIRY_DAILY')
     const n = (await notify({ kind: 'EXPIRY_DAILY', title: '만료 알림', body: '…', href: '/' }))!
     expect((await prisma.notificationLog.findUniqueOrThrow({ where: { id: n } })).channel).toBe('SLACK')
@@ -169,9 +169,34 @@ describe('관리자 설정 › 알림 · 메신저(03-flows 17, U6-2 · U6-3)', 
     expect(log).toHaveLength(1)
     expect((log[0]!.after as { slack: string[] }).slack).toContain('EXPIRY_DAILY')
     // 같은 상태로 다시 보내면 아무것도 남지 않는다
-    await setSlackKind(editor, { kind: 'EXPIRY_DAILY', slack: true })
+    await saveNotifySettings(editor, { receivers: [], slack: [{ kind: 'EXPIRY_DAILY', slack: true }] })
     expect(await prisma.changeLog.count({ where: { type: 'SETTING_UPDATE' } })).toBe(1)
-    await expect(setSlackKind(a, { kind: 'EXPIRY_DAILY', slack: false })).rejects.toBeInstanceOf(Forbidden)
+    await expect(saveNotifySettings(a, { receivers: [], slack: [{ kind: 'EXPIRY_DAILY', slack: false }] })).rejects.toBeInstanceOf(Forbidden)
+  })
+
+  it('알림 · 메신저 표는 17종 — 지정할 수 있는 12종 다음에 수신 계정이 고정된 5종, 메신저 발송은 이 표에서만(13-391 · 리뷰 R-333)', async () => {
+    const rows = await listReceiverRows(su)
+    expect(rows).toHaveLength(17)
+    expect(rows.filter((r) => !r.fixed)).toHaveLength(12)
+    expect(rows.slice(12).map((r) => r.kind)).toEqual(['MANAGER_ACTION', 'FEEDBACK_SECURITY', 'PRIVILEGE_RAISED', 'UNMASKED_EXPORT', 'LOGIN_SPRAY'])
+    expect(rows.slice(12).every((r) => r.fixed && r.candidates.length === 0 && r.receiverIds.length === 0)).toBe(true)
+    // 이상 행위 3종만 잠긴다 — 값은 sendsToMessenger 로 계산해 켬
+    expect(rows.filter((r) => r.slackLocked).map((r) => r.kind)).toEqual(['PRIVILEGE_RAISED', 'UNMASKED_EXPORT', 'LOGIN_SPRAY'])
+    expect(rows.filter((r) => r.slackLocked).every((r) => r.slack)).toBe(true)
+    // 고정 5종의 받는 계정 저장은 거절, 이상 행위 3종의 메신저 변경도 거절 — 아무것도 남지 않는다
+    for (const kind of ['MANAGER_ACTION', 'FEEDBACK_SECURITY', 'PRIVILEGE_RAISED', 'UNMASKED_EXPORT', 'LOGIN_SPRAY']) {
+      await expect(saveNotifySettings(su, { receivers: [{ kind, userIds: [SU] }], slack: [] })).rejects.toBeInstanceOf(Invalid)
+    }
+    for (const kind of ['PRIVILEGE_RAISED', 'UNMASKED_EXPORT', 'LOGIN_SPRAY']) {
+      await expect(saveNotifySettings(su, { receivers: [], slack: [{ kind, slack: false }] })).rejects.toBeInstanceOf(Invalid)
+    }
+    expect(await prisma.changeLog.count()).toBe(0)
+    // 보안 의견은 수신 계정이 고정이어도 메신저 발송은 이 표에서 변경할 수 있고 이력이 남는다
+    const on = (await readSlackKinds()).includes('FEEDBACK_SECURITY')
+    await saveNotifySettings(su, { receivers: [], slack: [{ kind: 'FEEDBACK_SECURITY', slack: !on }] })
+    expect((await readSlackKinds()).includes('FEEDBACK_SECURITY')).toBe(!on)
+    expect((await listReceiverRows(su)).find((r) => r.kind === 'FEEDBACK_SECURITY')!.slack).toBe(!on)
+    expect(await prisma.changeLog.count({ where: { type: 'SETTING_UPDATE', entityId: 'notifyChannels' } })).toBe(1)
   })
 
   it('저장 한 번(S-13) — 여러 종류의 받는 계정 · Slack 발송을 한 트랜잭션으로, 바뀐 종류마다 이력 · Slack 은 한 줄', async () => {

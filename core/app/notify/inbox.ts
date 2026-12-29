@@ -12,7 +12,7 @@ import { permsOf } from '@/core/app/access/perms'
 import { Forbidden, Invalid } from '@/core/domain/errors'
 import { kstStamp } from '@/core/domain/day'
 import {
-  NOTIFY_INFO_KINDS, NOTIFY_KINDS, isNotifyFallback, isNotifyKind, isTaskKind, type NotifyFallback, type NotifyKind,
+  NOTIFY_INFO_KINDS, NOTIFY_KINDS, isAnomalyKind, isNotifyFallback, isNotifyKind, isTaskKind, sendsToMessenger, type NotifyFallback, type NotifyKind,
 } from '@/core/domain/notify/kinds'
 import { isAppPath } from '@/core/domain/notify/href'
 import { listAccountLabels } from '@/core/app/account/names'
@@ -204,8 +204,15 @@ export async function markInboxRead(
 /** 받는 계정 정하기 표의 한 줄 — 알림 종류 하나. */
 export type ReceiverRowDto = {
   kind: NotifyKind
-  /** Slack 으로도 보내는 종류인가(설정 값 `notifyChannels.slack`). */
+  /** 메신저로도 보내는 종류인가 — 설정 값 `notifyChannels.slack` 에 있거나 끌 수 없는 이상 행위 알림(`sendsToMessenger`). */
   slack: boolean
+  /** 메신저 발송을 변경할 수 없는가 — 이상 행위 알림 셋(13-311). 스위치를 켠 채로 잠근다. */
+  slackLocked: boolean
+  /**
+   * 수신 계정이 고정된 종류인가 — 최고 관리자 전원에게 가는 5종(13-391 · 리뷰 R-333). 표 맨 아래 구분선 뒤에 두고
+   * 받는 계정 칸은 "최고 관리자 전원" 만 보인다(고를 거리 · 변경 버튼 없음). 메신저 발송만 이 표에서 변경한다.
+   */
+  fixed: boolean
   /** 이 종류를 받을 수 있는 권한(E-3) — "분실 판정 수정" · "최고 관리자" 처럼 화면에 그대로 적는다. */
   need: string
   /**
@@ -266,8 +273,9 @@ async function receiverCandidates(): Promise<Ctx[]> {
 }
 
 /**
- * 받는 계정 정하기 표. 고를 수 있는 종류만(03-flows 17 의 순서) — 최고 관리자 전원 · 지정된 사람에게 가는 종류는
- * 받는 사람이 정해져 있어 고르지 않는다(단계 U-5). `notify` 조회면 열고, 고를 거리(`candidates`)는 수정 권한이 있을 때만 싣는다.
+ * 받는 계정 정하기 표 — 17종(13-391 · 리뷰 R-333). 고를 수 있는 12종(03-flows 17 의 순서) 뒤에 수신 계정이 고정된 5종(최고 관리자 전원)을
+ * 둔다 — 메신저 발송은 이 표에서만 변경하므로 그 5종도 줄이 있어야 한다. 지정된 사람 · 적은 사람에게 가는 종류는 개인 알림이라 없다.
+ * `notify` 조회면 열고, 고를 거리(`candidates`)는 수정 권한이 있을 때만 싣는다.
  */
 export async function listReceiverRows(ctx: Ctx): Promise<ReceiverRowDto[]> {
   requireReadSettings(ctx)
@@ -282,11 +290,14 @@ export async function listReceiverRows(ctx: Ctx): Promise<ReceiverRowDto[]> {
     .map((c) => ({ ctx: c, label: labels.get(c.userId) ?? c.userId }))
     .sort((a, b) => a.label.localeCompare(b.label, 'ko'))
 
-  return NOTIFY_KINDS.filter(isAssignableKind).map((kind) => {
+  const fixed = NOTIFY_KINDS.filter((k) => RECEIVE_AREA[k] === 'ALL_SUPERADMINS')
+  const assignable = NOTIFY_KINDS.filter(isAssignableKind).map((kind) => {
     const mine = set.filter((r) => r.kind === kind).map((r) => r.userId)
     return {
       kind,
-      slack: slack.includes(kind),
+      slack: sendsToMessenger(kind, slack),
+      slackLocked: isAnomalyKind(kind),
+      fixed: false,
       need: needLabel(kind),
       managerFirst: managerFirst(kind),
       candidates: named.filter((p) => canReceive(p.ctx, kind)).map((p) => ({ userId: p.ctx.userId, label: p.label })),
@@ -296,6 +307,13 @@ export async function listReceiverRows(ctx: Ctx): Promise<ReceiverRowDto[]> {
         .sort((a, b) => a.label.localeCompare(b.label, 'ko')),
     }
   })
+  return [
+    ...assignable,
+    ...fixed.map((kind) => ({
+      kind, slack: sendsToMessenger(kind, slack), slackLocked: isAnomalyKind(kind), fixed: true,
+      need: needLabel(kind), managerFirst: false, candidates: [], receiverIds: [], receivers: [],
+    })),
+  ]
 }
 
 /** 저장 전에 따져 본 한 종류의 받는 계정 — `checkReceivers` 만 만든다. */

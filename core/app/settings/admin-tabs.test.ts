@@ -62,7 +62,8 @@ describe('관리자 설정 — 탭과 검색이 같은 권한으로 걸러진다
   it('"슬랙" 과 "Slack" 이 실제 항목에서도 같은 결과를 낸다', () => {
     const all = settingsOf(asSuper('su'))
     const a = searchSettings(all, '슬랙').map((i) => i.label)
-    expect(a.length).toBeGreaterThanOrEqual(3)
+    // 메신저 발송은 관리자 설정 한 곳에서만 변경한다(13-391) — 일반 설정 "받을 알림" 은 찾히지 않는다
+    expect(a).toEqual(['메신저 발송', '메신저 연결'])
     expect(searchSettings(all, 'Slack').map((i) => i.label)).toEqual(a)
   })
 })

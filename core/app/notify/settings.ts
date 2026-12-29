@@ -1,4 +1,4 @@
-// 관리자 설정 › 알림 · 메신저 — 메신저 선택 · 웹훅 주소 · 연결 상태 · 테스트 발송 · 종류마다 메신저 발송 켜기 · 끄기
+// 관리자 설정 › 외부 연동 · 알림 · 메신저 — 메신저 선택 · 웹훅 주소 · 연결 상태 · 테스트 발송, 종류마다 메신저 발송 켜기 · 끄기(이 표 한 곳, 13-391 · 리뷰 R-333)
 // (03-flows 17, 03-decisions 13-281, 05-questions U6-3, 단계 U-6, 리뷰 R-234), 받는 계정 · 메신저 발송을 한 번에 저장하기(S-13, 단계 U-12h).
 // 받는 계정 따지기 · 적기는 알림함과 함께 ./inbox.ts 에 있다.
 
@@ -188,21 +188,8 @@ export async function sendMessengerTest(ctx: Ctx, send: MessengerSend = postMess
   log.info({ ok: true, messenger: target.kind }, '메신저 테스트 발송')
 }
 
-/**
- * 한 종류의 메신저 발송을 켜거나 끈다(`notify` 수정, 03-flows 17). 목록은 `app_setting.notifyChannels.slack` 한 곳에 있다(5-2).
- * 저장과 이력(`SETTING_UPDATE`, 전후 목록)이 한 트랜잭션이다(절대 규칙 6). **다음 알림부터** 그 채널로 간다 — 이미 만든 알림의
- * 채널은 바꾸지 않는다. 이미 그 상태면 아무것도 바꾸지 않고 이력도 남기지 않는다.
- */
-/** 이상 행위 알림의 메신저 발송은 끌 수도 켤 수도 없다 — 늘 보낸다(13-311). */
+/** 이상 행위 알림의 메신저 발송은 끌 수도 켤 수도 없다 — 항상 보낸다(13-311). */
 const ANOMALY_LOCKED = (kind: NotifyKind) => `"${common.notifyKind[kind]}" 알림은 보안 알림이라 메신저 발송을 변경할 수 없습니다.`
-
-export async function setSlackKind(ctx: Ctx, input: { kind: string; slack: boolean }): Promise<void> {
-  if (!canAssignNotification(ctx)) throw new Forbidden()
-  if (!isNotifyKind(input.kind)) throw new Invalid('모르는 알림 종류입니다.')
-  const kind = input.kind
-  if (isAnomalyKind(kind)) throw new Invalid(ANOMALY_LOCKED(kind))
-  await prisma.$transaction((tx) => writeSlackKinds(tx, ctx, [{ kind, slack: input.slack }]))
-}
 
 /**
  * 여러 종류의 메신저 발송을 한 번에 적고, 실제로 바뀐 것이 있으면 `SETTING_UPDATE` 한 줄을 남긴다. **부르는 쪽의 트랜잭션

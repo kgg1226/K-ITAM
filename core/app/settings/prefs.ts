@@ -7,10 +7,9 @@ import { prisma } from '@/core/infra/db'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { RECEIVE_AREA, canReceive, isSuperadmin } from '@/core/domain/auth/policy'
 import { Invalid } from '@/core/domain/errors'
-import { NOTIFY_KINDS, isAnomalyKind, isNotifyKind, sendsToMessenger, type NotifyKind } from '@/core/domain/notify/kinds'
+import { NOTIFY_KINDS, isNotifyKind, type NotifyKind } from '@/core/domain/notify/kinds'
 import { permsOf } from '@/core/app/access/perms'
 import { common } from '@/core/locales/ko'
-import { readSlackKinds } from '@/core/app/notify'
 
 /**
  * 왜 받는가(screens.md "받을 알림" 의 꼬리표).
@@ -23,10 +22,6 @@ export type ReceiveReason = 'RECEIVER' | 'MANAGER' | 'SUPERADMIN'
 export type MyNotifyRowDto = {
   kind: NotifyKind
   label: string
-  /** 메신저로도 가는 종류인가(13-281). */
-  slack: boolean
-  /** 메신저 발송을 끌 수 없는가 — 이상 행위 알림 셋(13-311). 스위치를 켠 채로 잠근다. */
-  slackLocked: boolean
   reasons: ReceiveReason[]
   /** 관리 책임자로 받으면 맡은 소프트웨어 요약 — "Slack 외 1건". 아니면 null. */
   managerOf: string | null
@@ -49,11 +44,10 @@ function managerSummary(names: readonly string[]): string | null {
  * 화면이 core 의 `managedByOf` 로 받아 넘긴다(04-architecture "모듈이 core 에 맡기는 것").
  */
 export async function listMyNotifications(ctx: Ctx, managedSoftware: readonly string[] = []): Promise<MyNotifyRowDto[]> {
-  const [mine, all, mutes, slack] = await Promise.all([
+  const [mine, all, mutes] = await Promise.all([
     prisma.notificationReceiver.findMany({ where: { userId: ctx.userId }, select: { kind: true } }),
     prisma.notificationReceiver.findMany({ select: { kind: true, userId: true } }),
     prisma.notificationMute.findMany({ where: { userId: ctx.userId }, select: { kind: true } }),
-    readSlackKinds(),
   ])
   const designated = new Set(mine.map((r) => r.kind))
   const muted = new Set(mutes.map((m) => m.kind))
@@ -82,8 +76,6 @@ export async function listMyNotifications(ctx: Ctx, managedSoftware: readonly st
     rows.push({
       kind,
       label: common.notifyKind[kind],
-      slack: sendsToMessenger(kind, slack),
-      slackLocked: isAnomalyKind(kind),
       reasons,
       managerOf,
       canMute,
