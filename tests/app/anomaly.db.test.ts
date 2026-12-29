@@ -8,7 +8,8 @@ import { Invalid } from '@/core/domain/errors'
 import { saveGroup, saveUserPermissions } from '@/core/app/access/admin'
 import { onSignIn } from '@/core/app/access/sign-in'
 import { checkLoginSpray } from '@/core/app/notify/anomaly'
-import { saveNotifySettings, setSlackKind } from '@/core/app/notify/settings'
+import { saveNotifySettings } from '@/core/app/notify/settings'
+import { listReceiverRows } from '@/core/app/notify/inbox'
 import { listMyNotifications, setNotificationMute } from '@/core/app/settings/prefs'
 import { createInstantExport } from '@/modules/evidence/service'
 import { OLD_ADMIN, asCtx, asSuper } from '@/tests/ctx'
@@ -178,14 +179,16 @@ describe('끌 수 없다 — 받을 알림 · 메신저 발송', () => {
     expect(n!.channel).toBe('SYSTEM')
   })
 
-  it('메신저 발송을 끄거나 켤 수 없다 — 받을 알림 줄은 끌 수 없음 · 스위치 잠금', async () => {
+  it('메신저 발송을 끄거나 켤 수 없다 — 받을 알림 줄은 끌 수 없음 · 관리자 표 스위치 잠금', async () => {
     for (const kind of ['PRIVILEGE_RAISED', 'UNMASKED_EXPORT', 'LOGIN_SPRAY']) {
-      await expect(setSlackKind(su, { kind, slack: false })).rejects.toBeInstanceOf(Invalid)
       await expect(saveNotifySettings(su, { receivers: [], slack: [{ kind, slack: false }] })).rejects.toBeInstanceOf(Invalid)
       await expect(setNotificationMute(su, { kind, muted: true })).rejects.toBeInstanceOf(Invalid)
     }
     const rows = (await listMyNotifications(su)).filter((r) => ['PRIVILEGE_RAISED', 'UNMASKED_EXPORT', 'LOGIN_SPRAY'].includes(r.kind))
     expect(rows.map((r) => r.kind)).toEqual(['PRIVILEGE_RAISED', 'UNMASKED_EXPORT', 'LOGIN_SPRAY'])
-    for (const r of rows) expect(r).toMatchObject({ canMute: false, slack: true, slackLocked: true })
+    for (const r of rows) expect(r).toMatchObject({ canMute: false })
+    // 메신저 스위치는 관리자 설정 › 알림 · 메신저 한 곳에만 있고 켠 채로 잠긴다(13-391 · 리뷰 R-333)
+    const admin = (await listReceiverRows(su)).filter((r) => ['PRIVILEGE_RAISED', 'UNMASKED_EXPORT', 'LOGIN_SPRAY'].includes(r.kind))
+    for (const r of admin) expect(r).toMatchObject({ slack: true, slackLocked: true, fixed: true })
   })
 })

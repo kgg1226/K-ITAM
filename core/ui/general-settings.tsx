@@ -7,55 +7,50 @@ import { settingsText as t } from '@/core/locales/ko'
 import { Switch } from './switch'
 
 /**
- * 일반 설정 › 받을 알림(screens.md, 시안 Settings, 03-decisions 7-4). 체크가 켜진 것이 "받음" 이다.
- * 수신 계정으로 받는 줄만 끌 수 있고, 체크를 풀면 바로 저장된다. 관리 책임자 · 최고 관리자로 받는 줄은 "끌 수 없음".
- * `slackSwitch` 는 최고 관리자에게만 참이다 — 줄마다 "메신저 발송" 스위치(03-decisions ⑩ S-12, 정본 Ex14, 13-281). 관리자 설정 › 알림 · 메신저 의
- * 같은 값(`app_setting.notifyChannels.slack`)을 같은 api 로 고친다 — 판정 · 이력도 그 service 가 한다.
+ * 일반 설정 › 받을 알림(screens core-settings "받을 알림", 03-decisions 7-4 · 13-391, 리뷰 R-333, 기준 그림 notify-merge-1229).
+ * **본인이 끌 수 있는 종류만 줄로** — 수신 계정으로 지정되어 받는 종류다. 체크를 풀면 바로 저장된다.
+ * 끌 수 없는 종류(관리 책임자 · 최고 관리자로 받는 종류)는 그 아래 "항상 받는 알림 n종" 한 줄로 접는다(기본 닫힘, details).
+ * 펼치면 이유별 소제목 아래 종류 이름 태그 — 두 이유로 받는 종류는 "관리 책임자" 에 한 번만, 담당 소프트웨어는 그 태그의 title.
+ * 메신저 발송은 관리자 설정 › 알림 · 메신저 한 곳에서만 변경한다 — `messengerHref` 는 최고 관리자에게만(그 탭으로 가는 회색 링크).
  */
-export function MuteList({ rows, slackSwitch = false }: { rows: MyNotifyRowDto[]; slackSwitch?: boolean }) {
+export function MuteList({ rows, messengerHref = null }: { rows: MyNotifyRowDto[]; messengerHref?: string | null }) {
   if (rows.length === 0) return <p className="empty">{t.notifyNone}</p>
+  const own = rows.filter((r) => r.canMute)
+  const always = rows.filter((r) => !r.canMute)
+  const groups = (['MANAGER', 'SUPERADMIN'] as const)
+    .map((reason) => ({
+      reason,
+      rows: always.filter((r) => (reason === 'MANAGER' ? r.reasons.includes('MANAGER') : !r.reasons.includes('MANAGER'))),
+    }))
+    .filter((g) => g.rows.length > 0)
   return (
-    <ul className="mute-list">
-      {rows.map((r) => <MuteRow key={r.kind} row={r} slackSwitch={slackSwitch} />)}
-    </ul>
+    <>
+      {own.length > 0 && (
+        <ul className="mute-list">
+          {own.map((r) => <MuteRow key={r.kind} row={r} />)}
+        </ul>
+      )}
+      {always.length > 0 && (
+        <details className="mute-always">
+          <summary>{t.alwaysOf(always.length)}</summary>
+          {groups.map((g) => (
+            <div key={g.reason} className="mute-always__group">
+              <p className="mute-always__head">{t.reason[g.reason]}</p>
+              <ul className="mute-always__tags">
+                {g.rows.map((r) => (
+                  <li key={r.kind} className="tag tag--quiet" title={g.reason === 'MANAGER' ? (r.managerOf ?? undefined) : undefined}>{r.label}</li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </details>
+      )}
+      {messengerHref && <a className="mute-always__link" href={messengerHref}>{t.messengerLink}</a>}
+    </>
   )
 }
 
-function SlackSwitch({ row }: { row: MyNotifyRowDto }) {
-  const router = useRouter()
-  const [on, setOn] = useState(row.slack)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-
-  async function change(next: boolean) {
-    setBusy(true)
-    setError('')
-    setOn(next)
-    const res = await fetch('/api/notifications/slack', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ kind: row.kind, slack: next }),
-    })
-    setBusy(false)
-    if (!res.ok) {
-      const j = (await res.json().catch(() => null)) as { message?: string } | null
-      setError(j?.message ?? t.failed)
-      setOn(!next)
-      return
-    }
-    router.refresh()
-  }
-
-  return (
-    <span className="mute-list__slack">
-      <span className="mute-list__slack-label" aria-hidden="true">{t.slackSend}</span>
-      <Switch on={on} label={t.slackSendOf(row.label)} disabled={busy || row.slackLocked} onChange={change} />
-      {error && <span className="field-error" role="alert">{error}</span>}
-    </span>
-  )
-}
-
-function MuteRow({ row, slackSwitch }: { row: MyNotifyRowDto; slackSwitch: boolean }) {
+function MuteRow({ row }: { row: MyNotifyRowDto }) {
   const router = useRouter()
   const [on, setOn] = useState(!row.muted)
   const [busy, setBusy] = useState(false)
@@ -84,18 +79,10 @@ function MuteRow({ row, slackSwitch }: { row: MyNotifyRowDto; slackSwitch: boole
   return (
     <li className="mute-list__row">
       <label className="inline-check">
-        <input
-          type="checkbox"
-          checked={row.canMute ? on : true}
-          disabled={!row.canMute || busy}
-          onChange={(e) => toggle(e.target.checked)}
-          aria-label={row.label}
-        />
+        <input type="checkbox" checked={on} disabled={busy} onChange={(e) => toggle(e.target.checked)} aria-label={row.label} />
         <b>{row.label}</b>
       </label>
       {tags.map((x) => <span key={x} className="tag tag--quiet">{x}</span>)}
-      {!row.canMute && <span className="mute-list__locked">{t.locked}</span>}
-      {slackSwitch && <SlackSwitch row={row} />}
       {error && <p className="field-error" role="alert">{error}</p>}
     </li>
   )

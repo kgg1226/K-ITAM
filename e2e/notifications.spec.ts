@@ -87,10 +87,11 @@ test('분실 신고가 알림함에 들어오고, 펼치면 읽음이 되며, �
   await page.goto('/ko/notifications')
   await expect(page.locator('.receivers__table')).toHaveCount(0)
   await page.goto('/ko/settings/admin/notify')
-  const rows = page.locator('.receivers__table tbody tr')
-  // 16종 가운데 받는 사람이 정해진 넷(관리 책임자 처리 내역 · 관리 책임 이관 요청 · 보안 의견 · 의견 처리)은 고르지 않는다
+  const rows = page.locator('.receivers__table tbody:not(.receivers__fixed) tr')
+  // 수신 계정을 지정하는 12종 — 받는 사람이 고정된 5종은 구분선 아래에 따로 있다(13-391). 개인에게 가는 둘(관리 책임 이관 요청 · 의견 처리)은 표에 없다
   // (단계 U-5, 리뷰 R-46 — 새 의견은 고른다)
   await expect(rows).toHaveCount(12)
+  await expect(page.locator('.receivers__fixed tr')).toHaveCount(5)
   await expect(rows.filter({ hasText: '새 의견' })).toHaveCount(1)
   // 줄의 "변경" 이 체크 목록을 연다(정본 Ex15). 받을 수 있는 권한은 목록 위에 — 차단을 해제할 수 있는 접속 보안 수정(E-3, U3-10)
   const ipRow = rows.filter({ hasText: 'IP 자동 차단' })
@@ -100,9 +101,9 @@ test('분실 신고가 알림함에 들어오고, 펼치면 읽음이 되며, �
   await expect(ipRow.locator('.receivers__pick')).toContainText('받을 수 있는 권한: 접속 보안 수정')
   await ipChange.click()
   await expect(ipRow.locator('.receivers__pick')).toHaveCount(0)
-  // 할당·해제 요청은 관리 책임자가 먼저 받는다(U6-2) — 줄 아래 한 줄, 다른 줄에는 없다
-  await expect(rows.filter({ hasText: '할당·해제 요청' }).locator('.receivers__note')).toHaveText(/소프트웨어별 관리 책임자가 먼저 받고/)
-  await expect(page.locator('.receivers__note')).toHaveCount(1)
+  // 할당·해제 요청은 관리 책임자가 먼저 받는다(U6-2) — 설명은 종류 이름의 title(13-391), 다른 줄에는 없다
+  await expect(rows.filter({ hasText: '할당·해제 요청' }).locator('th')).toHaveAttribute('title', /소프트웨어별 관리 책임자가 먼저 받고/)
+  await expect(page.locator('.receivers__table tbody th[title]')).toHaveCount(1)
 
   const lostRow = rows.filter({ hasText: '보안 사고 신고' })
   const lostSlack = lostRow.getByRole('switch', { name: '보안 사고 신고 메신저 발송' })

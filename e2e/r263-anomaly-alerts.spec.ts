@@ -8,7 +8,7 @@ import { overflowsX, uniqueTag, watchErrors } from './helpers'
  * - 한 아이디에 서로 다른 IP 여러 곳의 로그인 실패가 몰리면 "분산 대입 의심" 한 건(계정은 앞 두 글자만).
  * - 가림을 끈 즉시 내보내기는 "마스킹 해제 내보내기" 한 건.
  * - 알림함 줄의 점은 주황(빨강이 아님), 누르면 각자 로그인 이력 · 변경 이력으로 간다.
- * - 받을 알림에서는 끌 수 없음 · 메신저 발송 스위치가 켠 채로 잠겨 있다.
+ * - 받을 알림에서는 "항상 받는 알림" 한 줄 안에 있고, 메신저 발송 스위치는 관리자 설정 › 알림 · 메신저 표에서 켠 채로 잠겨 있다(13-391).
  * 출처 IP 는 벤치마크 예약 대역 198.18.x.1 ~ 10(다른 테스트와 겹치지 않음). 아이디는 지어낸 example.com 주소다.
  */
 
@@ -87,18 +87,21 @@ for (const [w, theme] of [[390, 'light'], [1280, 'dark']] as const) {
   })
 }
 
-test('r263 받을 알림 — 이상 행위 셋은 끌 수 없음 · 메신저 발송 잠금', async ({ page }) => {
+test('r263 받을 알림 — 이상 행위 셋은 항상 받는 알림 · 관리자 표의 메신저 발송 잠금', async ({ page }) => {
   mkdirSync(DIR, { recursive: true })
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto('/ko/settings')
+  const always = page.locator('.mute-always')
+  await always.locator('summary').click()
   for (const label of ['권한 상승', '마스킹 해제 내보내기', '분산 대입 의심']) {
-    const row = page.locator('.mute-list__row', { has: page.locator('b', { hasText: new RegExp(`^${label}$`) }) })
-    await expect(row).toHaveCount(1)
-    await expect(row.locator('input[type=checkbox]')).toBeChecked()
-    await expect(row.locator('input[type=checkbox]')).toBeDisabled()
-    await expect(row.locator('.mute-list__locked')).toBeVisible()
-    const sw = row.locator('.mute-list__slack [role=switch], .mute-list__slack button, .mute-list__slack input')
-    await expect(sw.first()).toBeDisabled()
+    await expect(page.locator('.mute-list__row', { has: page.locator('b', { hasText: new RegExp(`^${label}$`) }) })).toHaveCount(0)
+    await expect(always.locator('.mute-always__tags li', { hasText: new RegExp(`^${label}$`) })).toHaveCount(1)
   }
-  await page.locator('.mute-list').screenshot({ path: `${DIR}/settings-1280-light.png` })
+  await always.screenshot({ path: `${DIR}/settings-1280-light.png` })
+  await page.goto('/ko/settings/admin/notify')
+  for (const label of ['권한 상승', '마스킹 해제 내보내기', '분산 대입 의심']) {
+    const sw = page.locator('.receivers__fixed tr').filter({ hasText: label }).getByRole('switch', { name: `${label} 메신저 발송` })
+    await expect(sw).toBeDisabled()
+    await expect(sw).toHaveAttribute('aria-checked', 'true')
+  }
 })
