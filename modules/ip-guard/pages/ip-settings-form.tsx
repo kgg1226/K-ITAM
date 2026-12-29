@@ -99,11 +99,11 @@ export function IpGuardEditor({
       {canAdd && <form className="ip-guard__add" onSubmit={add}>
         <label>
           <span>{ko.ipColCidr}</span>
-          <input value={cidr} onChange={(e) => setCidr(e.target.value)} placeholder="203.0.113.0/24" required inputMode="decimal" />
+          <input className="ip-guard__add-field" value={cidr} onChange={(e) => setCidr(e.target.value)} placeholder="203.0.113.0/24" required inputMode="decimal" />
         </label>
         <label>
           <span>{ko.ipColNote}</span>
-          <input value={note} onChange={(e) => setNote(e.target.value)} placeholder={ko.ipNotePlaceholder} maxLength={60} />
+          <input className="ip-guard__add-field" value={note} onChange={(e) => setNote(e.target.value)} placeholder={ko.ipNotePlaceholder} maxLength={60} />
         </label>
         <button type="submit" className="btn btn--primary" disabled={busy !== '' || cidr.trim() === ''}>{ko.add}</button>
       </form>}
