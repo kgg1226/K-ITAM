@@ -40,7 +40,7 @@ export function PurchaseImportFlow({ locale, columns, unread, blank, filename }:
           </div>
         </section>
       }
-      limit={m.uploadLimit}
+      guide={m.guide}
       stale={m.previewStale}
       counts={(p) => countsOf(p.counts)}
       problems={(p) => p.errors}

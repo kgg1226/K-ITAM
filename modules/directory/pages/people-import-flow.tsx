@@ -27,14 +27,13 @@ export function PeopleImportFlow({ locale, columns, optional, filename }: {
               <span key={c}>{c}{optional.includes(c) && <small className="import-flow__opt"> · {ko.peopleTemplateOptional}</small>}</span>
             ))}
           </div>
-          <ul className="import__notes">{ko.peopleTemplateNotes.map((n) => <li key={n}>{n}</li>)}</ul>
           <div className="import__download">
             <a className="btn" href={`${API}/template`} download>{ko.peopleTemplateDownload}</a>
             <span className="form-help mono">{filename}</span>
           </div>
         </section>
       }
-      limit={ko.peopleUploadLimit}
+      guide={ko.peopleGuide}
       stale={ko.peoplePreviewStale}
       counts={(p) => ko.peoplePreviewLabels.map((label, i) => ({
         label, value: [p.counts.created, p.counts.updated, p.counts.unchanged, p.counts.error][i]!, tone: i === 3 ? 'error' : undefined,

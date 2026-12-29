@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { StepList } from '@/core/ui/step-list'
 import { common, importFlowText as t } from '@/core/locales/ko'
+import { ImportRules, ImportTags, type ImportGuideSpec } from '@/core/ui/import-guide'
 
 /** 건수 줄의 한 칸 — 1 이상일 때만 색을 입힌다. 오류는 붉은색(`error`), 충돌 · 해외처럼 확인할 것은 주황(`warn`) — 13-387 ③ */
 export type ImportCount = { label: string; value: number; tone?: 'error' | 'warn' }
@@ -21,10 +22,11 @@ export type ImportFlowProps<P extends Preview, A extends Applied<P>> = {
   api: string
   /** 예시 파일 칸 — 종류마다 다르다(열 칩 · 분류 선택 등). 없으면 파일 업로드 칸 머리에 예시 파일 버튼만 둔다 */
   template?: ReactNode
-  /** 파일 업로드 칸 제목 · 파일 칸 이름 · 상한 글 */
+  /** 파일 업로드 칸 제목 · 파일 칸 이름 */
   uploadTitle?: string
   uploadFile?: string
-  limit: string
+  /** 형식 태그 줄(파일 칸 안)과 대조 칸(미리보기 버튼 아래) — 안내 문장 대신 값만(screens/integrity "대조 칸과 형식 태그", 리뷰 R-323) */
+  guide: ImportGuideSpec
   /** 파일 칸 위의 추가 입력(원격 접속 기록의 출처). 미리보기 중에는 `locked` — 미리보기 때 보낸 값을 적용에도 그대로 보낸다 */
   fields?: (locked: boolean) => ReactNode
   /** 미리보기 전 확인 — 오류 글을 돌려주면 보내지 않는다 */
@@ -142,14 +144,16 @@ export function ImportFlow<P extends Preview, A extends Applied<P>>(props: Impor
         )}
         <form ref={form} className="import__form" onSubmit={runPreview} method="post" encType="multipart/form-data">
           {props.fields?.(preview !== null)}
-          <label className="import__drop" htmlFor={`${id}-import-file`}>
-            <span>{props.uploadFile ?? t.uploadFile}</span>
+          {/* 파일 칸 틀은 label 이 아니다 — 숫자 태그(details)를 누를 때 파일 선택 창이 열리지 않게 */}
+          <div className="import__drop">
+            <label htmlFor={`${id}-import-file`}>{props.uploadFile ?? t.uploadFile}</label>
             <input id={`${id}-import-file`} type="file" name="file" accept=".csv,text/csv" required aria-describedby={`${id}-import-limit`}
               onChange={() => { setPreview(null); setStale(false); setDone(null) }} />
-            <span id={`${id}-import-limit`} className="form-help">{props.limit}</span>
-          </label>
+            <ImportTags id={`${id}-import-limit`} tags={props.guide.tags} />
+          </div>
           <button type="submit" className="btn btn--primary" disabled={busy}>{t.run}</button>
         </form>
+        <ImportRules rules={props.guide.rules} />
       </section>
 
       {error && <p className="field-error" role="alert">{error}</p>}

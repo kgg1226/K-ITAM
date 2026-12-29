@@ -1,4 +1,5 @@
 import { common } from '@/core/locales/ko'
+import type { ImportGuideSpec } from '@/core/ui/import-guide'
 
 export const ko = {
   ...common,
@@ -72,7 +73,15 @@ export const ko = {
     importKind: '원격 접속 기록',
     // 파일 형식 안내는 화면 글 대신 예시 CSV 다운로드(design-system v3.9, 리뷰 R-235)
     importFile: '원격 접속 기록 CSV',
-    importLimit: 'CSV UTF-8 · 5MB · 20,000행까지',
+    /** 형식 태그 · 대조 칸(screens/integrity "대조 칸과 형식 태그", 13-387 ②) — 결과 이름은 건수 줄(importCounts)과 같다 */
+    importGuide: {
+      tags: ['UTF-8', '5MB · 20,000행'],
+      rules: [
+        { key: '이메일', when: '같은 임직원 있음', mark: 'match', then: '국내 · 해외' },
+        { key: '이메일', when: '없음', mark: 'none', then: '미등록 · 제외', tone: 'muted' },
+        { key: '일시 · IP', when: '형식 오류', mark: 'bad', then: '오류 · 제외', tone: 'error' },
+      ],
+    } satisfies ImportGuideSpec,
     importNoFile: '파일을 선택해야 합니다.',
     importTooBig: '파일이 너무 큽니다. 5MB · 20,000행까지입니다.',
     importEmpty: '읽을 행이 없습니다.',
