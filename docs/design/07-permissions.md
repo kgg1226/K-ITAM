@@ -70,7 +70,7 @@
 | `/api/ip-guard/access-location/notice` | `getAccessNoticeFile` | `canReadAccessNotice` | — (접속 위치 기록을 켤 때 첨부한 임직원 공지문 한 장. 최고 관리자 또는 로그인 이력 조회 권한 — 기록을 보는 사람이 그 근거도 본다. 설정 행 · 파일보다 먼저 확인한다 — 2026-12-17 리뷰 R-195, 03-flows 30) |
 | `/api/exports/instant` | `createInstantExport` | `canExport` | — (즉시 내보내기 — 선택한 대상의 CSV 묶음을 만들어 곧바로 내려준다. 서버에 남기지 않고 생성 기록만 남긴다 — 2026-11-29 단계 U-12i, 03-flows 15 "즉시 내보내기". 변경 이력 화면의 바로 받기(`/api/change-log/export`)는 이리로 합쳐 삭제했다 — 13-32) |
 
-> 2026-12-29 03-decisions 13-390 — R-329 가 `/api/admin/permissions/export` 행을 코드와 함께 삭제한다(실제 권한은 `/api/exports/instant` 의 대상 "K-ITAM 사용자 · 권한"). R-331 이 최근 12개월 일괄 다운로드 행을 추가한다(정책 `canReadExport`, 객체는 묶음 행마다).
+> 2026-12-29 03-decisions 13-390 — R-329 가 `/api/admin/permissions/export` 행을 코드와 함께 삭제한다(실제 권한은 `/api/exports/instant` 의 대상 "K-ITAM 사용자 · 권한"). R-331 이 월별 묶음의 기간 다운로드 행을 추가한다(정책 `canReadExport`, 객체는 묶음 행마다).
 
 **이 표에 없는 다운로드를 만들면 가드가 실패한다.** 새 다운로드는 여기 먼저 기재한다.
 
