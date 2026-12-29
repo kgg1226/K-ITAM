@@ -6,6 +6,9 @@ import { AREAS, MAX_LEVEL, NO_PERMS, SYSTEM_CTX, effectivePerms, isGrantable, ty
 import * as policy from './policy'
 import { diffPerms, grantsFor, groupRows, levelCounts } from './perm-change'
 import { ASSET_MANAGER, asCtx, asSuper, asUser, withVisibility } from '@/tests/ctx'
+import type { Ctx } from './ctx'
+import { CHECK_TASKS, type CheckTask } from '../periodic-check'
+import { DEFAULT_ON, FEATURES, isFeatureOn, type FeatureId } from '../features'
 
 describe('조회 · 삭제 단계가 나뉜다(05-questions U3-9)', () => {
   it('수정만 받은 사람은 지우지 못하고, 조회만 받은 사람은 목록만 본다', () => {
@@ -174,6 +177,43 @@ describe('정기 점검 자동 완료 권한(03-flows 26 "자동 완료", 13-385
     expect(policy.canAutoCompleteCheck(am, 'TRAINING_IMPORT')).toBe(policy.canCheckTask(am, 'TRAINING_REVIEW'))
     expect(policy.canAutoCompleteCheck(asCtx('u', { asset: 1 }), 'AUDIT')).toBe(false)
     expect(['AUDIT', 'NETWORK_MAP', 'TRAINING_IMPORT'].every((v) => policy.canAutoCompleteCheck(asSuper('u'), v as 'AUDIT'))).toBe(true)
+  })
+})
+
+describe('정기 점검 기록 권한 — 업무 정의로 옮긴 뒤에도 변경 전과 같다(리뷰 R-318)', () => {
+  // 변경 전(main 0a83dc42) `CHECK_FEATURE` 와 `canCheckTaskRole` 삼항을 그대로 옮긴 기준
+  const OLD_FEATURE: Partial<Record<CheckTask, FeatureId>> = {
+    MONTHLY_EXPORT: 'monthly-export', ASSET_AUDIT: 'inventory-audit', NETWORK_MAP_REVIEW: 'network-map', KEY_ROLE_REVIEW: 'key-roles',
+    DR_TEST: 'recovery-plan', PUBLIC_SERVER_REVIEW: 'public-servers', SECURITY_SYSTEM_REVIEW: 'security-systems', INSTALL_LOCATION_REVIEW: 'location-review',
+    PROTECTIVE_EQUIPMENT_REVIEW: 'protective-equipment', SEGREGATION_REVIEW: 'segregation-review', WIRELESS_REVIEW: 'wireless-check',
+    WORKPLACE_REVIEW: 'workplace-check', INTERNET_CONTROL_REVIEW: 'internet-control', VENDOR_SECURITY_REVIEW: 'vendor-security',
+    SITE_WORK_REVIEW: 'site-work', VIOLATION_REVIEW: 'violation-action', INCIDENT_DRILL_REVIEW: 'incident-drill',
+  }
+  const oldRole = (ctx: Ctx, task: CheckTask) =>
+    task === 'LOG_REVIEW' ? policy.canSeeLoginLog(ctx) : task === 'MONTHLY_EXPORT' ? policy.canReadExports(ctx)
+      : task === 'TRAINING_REVIEW' ? policy.canManageDirectory(ctx)
+      : task === 'SOFTWARE_REVIEW' ? policy.canManageAccount(ctx) : policy.isSuperadmin(ctx)
+  const oldCan = (ctx: Ctx, task: CheckTask) => {
+    const f = OLD_FEATURE[task]
+    return (!f || isFeatureOn(ctx.features, f)) && oldRole(ctx, task)
+  }
+
+  it('업무 29종 × 사람 · 켠 기능의 조합마다 판정이 같다', () => {
+    const people: Ctx[] = [
+      asUser('u'), asSuper('s'), asCtx('u', ASSET_MANAGER), asCtx('u', { login_log: 1 }), asCtx('u', { export: 1 }),
+      asCtx('u', { directory: 1 }), asCtx('u', { directory: 2 }), asCtx('u', { software: 1 }), asCtx('u', { software: 2 }), SYSTEM_CTX,
+    ]
+    const sets: (ReadonlySet<FeatureId> | undefined)[] = [undefined, new Set(), new Set(FEATURES.map((f) => f.id)), new Set(DEFAULT_ON)]
+    let n = 0
+    for (const base of people) for (const features of sets) {
+      const ctx = { ...base, features }
+      for (const t of CHECK_TASKS) {
+        expect([t, policy.canCheckTask(ctx, t)]).toEqual([t, oldCan(ctx, t)])
+        n++
+      }
+      expect(policy.canSeePeriodicChecks(ctx)).toBe(CHECK_TASKS.some((t) => oldCan(ctx, t)))
+    }
+    expect(n).toBe(29 * people.length * sets.length)
   })
 })
 

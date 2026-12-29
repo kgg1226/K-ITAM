@@ -7,6 +7,7 @@ import { requireCtx } from '@/core/auth/require-ctx'
 import { orNotFound } from '@/core/http/page-guard'
 import { listPeriodicChecks, type PeriodicCheckRowDto } from '@/core/app/record/periodic-check'
 import { myAccount } from '@/core/app/account/names'
+import { checkDefOf, type CheckLink } from '@/core/domain/check-defs'
 import { CHECK_CYCLES, checkRowRank, elapsedMinutes, elapsedText, type CheckTask } from '@/core/domain/periodic-check'
 import { CHANGE_ENUM_WORDS } from '@/core/domain/change-words'
 import { kstToday } from '@/core/domain/day'
@@ -17,55 +18,30 @@ import { PageHead } from '@/core/ui/page-head'
 import { CheckRecord } from '@/core/ui/check-dialog'
 import { CHANGE_WORKS, SEG_KINDS, halfDays, type SegKind } from '@/core/domain/segregation'
 import { showDate } from '@/core/ui/date'
-import { SHARED_HOLDER, accountListHref, assetListHref, contractListHref, locationsHref, peopleHref, personHref, softwareListHref } from '@/core/ui/links'
+import { SHARED_HOLDER, type AssetListQuery, accountListHref, assetListHref, contractListHref, locationsHref, peopleHref, personHref, softwareListHref } from '@/core/ui/links'
 import { isWidePort, portsText } from '@/core/domain/cloud/exposure'
 import { publicText } from '@/core/locales/ko'
 import { PICK_ASSIGNABLE } from '@/modules/directory/reads'
 
 const t = common.checks
 
-/** 앱 안 업무의 줄 끝 링크(screens "정기 점검" 업무(고정)) — 그 화면을 볼 수 있는 사람만 이 줄을 본다(같은 권한) */
-const LINK: Partial<Record<CheckTask, string>> = {
-  LOG_REVIEW: '/settings/login-log',
-  MONTHLY_EXPORT: '/exports',
-  ASSET_AUDIT: '/audit',
-  PERMISSION_REVIEW: '/admin/log',
-  // 운영 권한 목록 확인(13-274) — 권한 검토 줄과 같은 "실제 권한 내보내기". AWS · GitHub · 서버 접속은 앱 밖이라 완료 기록 메모로
-  OPS_ACCESS_REVIEW: '/admin/log',
-  NETWORK_MAP_REVIEW: '/network-map',
+/**
+ * 줄 끝 링크(screens "정기 점검" 업무(고정)) — 어느 화면 · 어떤 필터인지는 업무 정의의 `link`(`core/domain/check-defs.ts`).
+ * 그 화면을 볼 수 있는 사람만 이 줄을 본다(같은 권한). 보호구역 작업 기록 검토는 변경 이력 "작업 기록" 그 분기, 보안 위반 조치 검토는 조치 필요 탭
+ */
+function hrefOf(locale: string, task: CheckTask, period: string): string | null {
+  const link: CheckLink | undefined = checkDefOf(task).link
+  if (!link) return null
+  if ('path' in link) return `/${locale}${link.path}`
+  if ('to' in link) return link.to === 'locations' ? locationsHref(locale) : link.to === 'siteWork' ? siteWorkHref(locale, period) : violationHref(locale)
+  switch (link.list) {
+    case 'assets': return assetListHref(locale, link.q as AssetListQuery)
+    case 'accounts': return accountListHref(locale, link.q as Parameters<typeof accountListHref>[1])
+    case 'people': return peopleHref(locale, link.q as Parameters<typeof peopleHref>[1])
+    case 'software': return softwareListHref(locale, link.q as Parameters<typeof softwareListHref>[1])
+    case 'contracts': return contractListHref(locale, link.q as Parameters<typeof contractListHref>[1])
+  }
 }
-
-/** 보조저장매체 실태 점검(13-255) — 보조저장매체 표시 분류로 거른 자산 목록(관리대장) */
-const hrefOf = (locale: string, task: CheckTask, period: string): string | null =>
-  // 보호구역 작업 기록 검토(13-324 · 리뷰 R-276) — 변경 이력 "작업 기록" 그 분기
-  task === 'SITE_WORK_REVIEW' ? siteWorkHref(locale, period)
-  // 보안 위반 조치 검토(13-325 ② · 리뷰 R-277) — 조치 필요 탭
-  : task === 'VIOLATION_REVIEW' ? violationHref(locale)
-  // 사고 대응 모의훈련(13-343 ④ · 리뷰 R-289) — 보안 사고 탭
-  : task === 'INCIDENT_DRILL_REVIEW' ? `/${locale}/incidents`
-  : task === 'REMOVABLE_MEDIA_REVIEW' ? assetListHref(locale, { media: '1' })
-    : task === 'CARRY_REVIEW' ? assetListHref(locale, { carry: '1' })
-    // 계정 검토(13-259 ①) — 개인 계정 탭에 "관리 전용 + 확인 필요" 두 필터를 건 주소(필터 버튼으로 보이므로 안내 문구 없음)
-    : task === 'ACCOUNT_REVIEW' ? accountListHref(locale, { view: ['check', 'admin'] })
-    // 교육 이수 확인(13-284 · 리뷰 R-238) — 임직원 목록 "보안: 올해 교육 미이수"
-    : task === 'TRAINING_REVIEW' ? peopleHref(locale, { security: 'training' })
-    // 도입 소프트웨어 재검토(13-285 ④ · 리뷰 R-239) — 소프트웨어 목록 "보안 검토: 검토 없음"
-    : task === 'SOFTWARE_REVIEW' ? softwareListHref(locale, { review: 'none' })
-    // 주요 직무자 재검토(13-301 · 리뷰 R-255) — 임직원 목록 "퇴사 제외 · 보안 등급: 주요 직무자(1등급)"
-    : task === 'KEY_ROLE_REVIEW' ? peopleHref(locale, { status: 'CURRENT', grade: '1' })
-    // 재해 복구 테스트(13-302 · 리뷰 R-256) — 자산 목록 "복구 계획: 핵심 자산"
-    : task === 'DR_TEST' ? assetListHref(locale, { recovery: 'core' })
-    // 공개 서버 점검(13-319 ④ · 리뷰 R-271) — 자산 목록 "표시: 외부 공개"
-    : task === 'PUBLIC_SERVER_REVIEW' ? assetListHref(locale, { mark: 'public' })
-    // 외부자 보안 이행 점검(13-323 · 리뷰 R-275) — 계약 목록 "보안 조항 확인 필요"
-    : task === 'VENDOR_SECURITY_REVIEW' ? contractListHref(locale, { state: 'security' })
-    // 인터넷 접속 통제 확인(13-322 · 리뷰 R-274) — 자산 목록 "표시: 인터넷 통제"
-    : task === 'INTERNET_CONTROL_REVIEW' ? assetListHref(locale, { mark: 'internet' })
-    // 보안시스템 정책 검토(13-314 · 리뷰 R-266) — 자산 목록(분류 필터로 거른다)
-    : task === 'SECURITY_SYSTEM_REVIEW' || task === 'PROTECTIVE_EQUIPMENT_REVIEW' ? assetListHref(locale)
-    // 설치 위치 현행화(13-316 · 리뷰 R-268) — 설정 "설치 위치"
-    : task === 'INSTALL_LOCATION_REVIEW' ? locationsHref(locale)
-    : LINK[task] ? `/${locale}${LINK[task]}` : null
 
 /**
  * 완료 상태 뒤 한 줄 — 무채색 13px. 계정 검토(13-259 ②)는 확인 필요가 0 이 아니면 그 숫자만 주황(13-222),
