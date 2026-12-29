@@ -3145,6 +3145,27 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
 /* 월별 묶음 — 머리 오른쪽에 지난 달 묶음 생성 */
 .exports__monthly-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 12px; }
 .exports__monthly-head h2 { margin: 0; }
+/* 머리 오른쪽 — 기간 다운로드 줄과 선택한 달 묶음 생성. 좁으면 다음 줄로 */
+.exports__monthly-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 16px; }
+/* 기간 다운로드(13-390 ②) — 세그먼트 · 기간 · 보조 버튼. 390px 에서는 셋이 차례로 다음 줄(디자인 합의) */
+.exports__range { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* 월 단위 두 칸과 "~" 는 한 줄 — 칸이 남은 폭을 나눈다 */
+.exports__range-months { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.exports__range-months .date-field { width: 9.5rem; }
+.exports__range-months .date-input {
+  width: 100%; min-width: 0; height: 36px; border: 1px solid var(--bd2); border-radius: var(--r);
+  background: var(--bg); color: var(--tx); padding: 0 10px; font-size: 14px;
+}
+.exports__range-error { flex-basis: 100%; margin: 0; text-align: right; }
+@media (max-width: 600px) {
+  .exports__monthly-actions { justify-content: flex-start; }
+  .exports__range-error { text-align: left; }
+}
+/* 최근 내보낸 기록 — 제목 오른쪽 회색 링크 */
+.exports__recent-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 12px; }
+.exports__recent-head h2 { margin: 0; }
+.exports__recent-all { font-size: 13px; color: var(--tx3); text-decoration: none; }
+.exports__recent-all:hover { color: var(--a700); text-decoration: underline; }
 
 /* ── 알림함 (screens.md "알림함", 03-flows 17) ───────────────────── */
 .inbox__tabs { margin: 4px 0 12px; }

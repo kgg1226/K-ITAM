@@ -1,5 +1,6 @@
+import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
-import { canExport } from '@/core/domain/auth/policy'
+import { canExport, canReadChangeLog } from '@/core/domain/auth/policy'
 import { fileSize } from '@/core/domain/file-size'
 import { orNotFound } from '@/core/http/page-guard'
 import { showDate } from '@/core/ui/date'
@@ -7,7 +8,7 @@ import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
 import { EXPORT_ASSETS_QUERY, EXPORT_CHANGES_QUERY, EXPORT_LOGINS_QUERY, EXPORT_PICK_QUERY, EXPORT_USERS_QUERY } from '@/core/ui/export-pick'
-import { isRealDay } from '@/core/domain/day'
+import { isRealDay, kstPeriod } from '@/core/domain/day'
 import { isFeatureOn } from '@/core/domain/features'
 import type { QueryValue } from '@/core/domain/multi-filter'
 import { changesFilterOf, changesFilterText } from '../rules'
@@ -15,6 +16,7 @@ import type { ChangesPresetDto, LoginsPresetDto } from '../dto'
 import { getAssetsPreset, getInstantExport, listExports } from '../service'
 import { ko } from '../locales/ko'
 import { ManualExport } from './export-actions'
+import { MonthlyRange } from './monthly-range'
 import { InstantExport } from './instant-export'
 
 /**
@@ -31,8 +33,8 @@ export default async function ExportsPage(props: {
 }) {
   const ctx = await requireCtx()
   const monthly = isFeatureOn(ctx.features, 'monthly-export')
-  const [{ rows, missing }, instant, q, { locale }] = await Promise.all([
-    monthly ? orNotFound(listExports(ctx)) : { rows: [], missing: [] }, orNotFound(getInstantExport(ctx)), props.searchParams, props.params,
+  const [{ rows, missing, range }, instant, q, { locale }] = await Promise.all([
+    monthly ? orNotFound(listExports(ctx)) : { rows: [], missing: [], range: { periods: [], years: [] } }, orNotFound(getInstantExport(ctx)), props.searchParams, props.params,
   ])
   const fileWord = (name: string) => name.replace(/\.(csv|txt)$/, '')
   const day = (v: string | undefined) => (v && isRealDay(v) ? v : null)
@@ -63,39 +65,21 @@ export default async function ExportsPage(props: {
         />
       )}
 
-      <section className="card exports__recent" aria-labelledby="exports-recent">
-        <h2 id="exports-recent">{ko.recordsTitle}</h2>
-        {instant.recent.length === 0 ? <p className="empty">{ko.recordsEmpty}</p> : (
-          <div className="table-scroll">
-            <table className="exports__table">
-              <thead>
-                <tr><th>{ko.recordsAt}</th><th>{ko.recordsActor}</th><th>{ko.recordsContent}</th><th>{ko.recordsRows}</th></tr>
-              </thead>
-              <tbody>
-                {instant.recent.map((r) => (
-                  <tr key={r.id}>
-                    <td className="num">{showDate(r.at)}</td>
-                    <td>{r.actor}</td>
-                    <td>{r.content}</td>
-                    <td className="num">{ko.recordsRowsValue(r.rows)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-
+      {/* 구획 순서 — 새 내보내기 → 월별 묶음 → 최근 내보낸 기록(13-390 ②) */}
       {/* 월간 묶음 — "월간 내보내기" 기능이 꺼져 있으면 구획째 없다(03-flows 37). 즉시 내보내기는 기본 기능이라 남는다 */}
       {monthly && (
       <section className="card exports__monthly" aria-labelledby="exports-monthly">
         <div className="exports__monthly-head">
           {/* 안내는 제목의 title 하나(screens/evidence "월별 묶음") — 표 아래 보관 안내 문장은 두지 않는다 */}
           <h2 id="exports-monthly" title={ko.monthlyHelp}>{ko.monthlyTitle}</h2>
-          {/* 수동 생성은 export 수정 — 목록만 보는 사람(조회)에게는 그리지 않는다(05-questions U3-9) */}
-          {canExport(ctx) && (missing.length > 0
-            ? <ManualExport periods={missing} />
-            : <p className="form-help">{ko.monthlyNoneMissing}</p>)}
+          <div className="exports__monthly-actions">
+            {/* 기간 다운로드(13-390 ②) — 받을 수 있는 묶음이 하나도 없으면 줄째 없다 */}
+            {range.years.length > 0 && <MonthlyRange periods={range.periods} years={range.years} max={kstPeriod()} />}
+            {/* 수동 생성은 export 수정 — 목록만 보는 사람(조회)에게는 그리지 않는다(05-questions U3-9) */}
+            {canExport(ctx) && (missing.length > 0
+              ? <ManualExport periods={missing} />
+              : <p className="form-help">{ko.monthlyNoneMissing}</p>)}
+          </div>
         </div>
         {rows.length === 0 ? <p className="empty">{ko.exportEmpty}</p> : (
           <div className="table-scroll">
@@ -134,6 +118,37 @@ export default async function ExportsPage(props: {
         )}
       </section>
       )}
+      <section className="card exports__recent" aria-labelledby="exports-recent">
+        {/* 최근 5행 — 전체는 변경 이력(대상 종류 즉시 내보내기 · 월간 내보내기)에서. 변경 이력을 볼 수 없으면 링크가 없다(13-390 ②) */}
+        <div className="exports__recent-head">
+          <h2 id="exports-recent">{ko.recordsTitle}</h2>
+          {canReadChangeLog(ctx) && (
+            <Link className="exports__recent-all" href={`/${locale}/settings/changes?entity=instant_export&entity=export_snapshot`}>
+              {ko.recordsAll}
+            </Link>
+          )}
+        </div>
+        {instant.recent.length === 0 ? <p className="empty">{ko.recordsEmpty}</p> : (
+          <div className="table-scroll">
+            <table className="exports__table">
+              <thead>
+                <tr><th>{ko.recordsAt}</th><th>{ko.recordsActor}</th><th>{ko.recordsContent}</th><th>{ko.recordsRows}</th></tr>
+              </thead>
+              <tbody>
+                {instant.recent.map((r) => (
+                  <tr key={r.id}>
+                    <td className="num">{showDate(r.at)}</td>
+                    <td>{r.actor}</td>
+                    <td>{r.content}</td>
+                    <td className="num">{ko.recordsRowsValue(r.rows)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
     </section>
   )
 }

@@ -10,6 +10,7 @@ import { clearExportPick, parseExportPick, readExportPickRaw } from '@/core/ui/e
 import type { AssetsPresetDto, ChangesPresetDto, InstantSummaryDto, InstantTargetDto, InstantTargetKey, LoginsPresetDto } from '../dto'
 import { DEFAULT_PICKED, INSTANT_SUMMARY_HEADER, PERIOD_TARGETS, QUICK_PERIODS, periodProblem, quickPeriod } from '../rules'
 import { ko } from '../locales/ko'
+import { saveBlob } from './save-blob'
 
 type Phase = 'compose' | 'busy'
 /** 마지막 다운로드의 결과 — 완료 한 줄(파일명 · 시각) 또는 실패 한 줄 */
@@ -17,20 +18,6 @@ type Outcome = { ok: true; filename: string; at: string } | { ok: false; message
 
 /** 창의 저장소는 이 화면 밖에서 바뀌지 않는다 — 구독할 것이 없다 */
 const noSubscribe = () => () => {}
-
-/** 응답 묶음을 파일로 저장하고 임시 주소를 곧바로 해제한다 — 서버에 다시 묻지 않고, 메모리에 남기지 않는다(03-decisions 11-2 · 13-390 ①) */
-function saveBlob(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename
-  a.hidden = true
-  document.body.append(a)
-  a.click()
-  a.remove()
-  // 클릭이 내려받기를 시작한 다음 차례에 해제한다 — 같은 차례에 해제하면 일부 브라우저가 저장하지 못한다
-  setTimeout(() => URL.revokeObjectURL(url), 0)
-}
 
 /**
  * 즉시 내보내기(03-flows 15 "즉시 내보내기", 정본 Ex13 · screens/evidence "다운로드") — 새 내보내기 하나. "다운로드" 한 번으로

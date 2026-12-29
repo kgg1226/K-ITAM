@@ -46,7 +46,7 @@ import {
   assetsFile, changesFile, changesFilterOf, changesFilterText, costsFile, defaultPeriod, deploysFile, disposedFile, FILES,
   INSTANT_FILES, INSTANT_ROW_LIMIT, INSTANT_TARGET_FEATURE, instantAccountsFile, instantAssetsFile, instantAuditFile, instantChangesFile,
   instantCostsFile, instantFilename, instantRecoveryFile, instantRiskFile, riskOffText, instantLoginsFile, instantManifestText, instantSoftwareFile, instantUsersFile, isLastMonthlyAttempt,
-  manifestText, manualPeriods,
+  manifestText, manualPeriods, bundleFilename, rangeFilename, rangeMonths, rangeProblem, rangeYears,
   orderTargets, PERIOD_TARGETS, periodProblem, periodRange, periodText, previousPeriod, retentionCutoff,
   type ChangesFilter, type CsvFile, type InstantLookup, type InstantPeriod, type InstantTarget, type Lookup, type SoftwareExportRow,
 } from './rules'
@@ -195,7 +195,13 @@ function toDto(ctx: Ctx, s: {
 export async function listExports(ctx: Ctx, now = new Date()): Promise<ExportListDto> {
   requireRead(ctx)
   const rows = await prisma.exportSnapshot.findMany({ orderBy: { period: 'desc' }, take: 60 })
-  return { rows: rows.map((r) => toDto(ctx, r)), missing: manualPeriods(now, new Set(rows.map((r) => r.period))) }
+  const dtos = rows.map((r) => toDto(ctx, r))
+  // 기간 다운로드는 받을 수 있는 묶음만 센다(행마다 canReadExport — 연도 칸의 수 · 빠진 달 수가 실제로 담기는 것과 같게)
+  const periods = dtos.filter((d) => d.canDownload).map((d) => d.period)
+  return {
+    rows: dtos, missing: manualPeriods(now, new Set(rows.map((r) => r.period))),
+    range: { periods, years: rangeYears(periods, now) },
+  }
 }
 
 /** 수동 생성 — 아직 묶음이 없는 지난 달(최근 12개월)만. 이미 있는 달은 다시 만들지 않는다. */
@@ -220,7 +226,40 @@ export async function getExportFile(ctx: Ctx, id: string): Promise<{ filename: s
   if (!s || !canReadExport(ctx, s)) throw new NotFound()
   const bytes = await fileStore().get(s.fileKey)
   if (!bytes) throw new NotFound()
-  return { filename: `월간 내보내기 ${s.period}.zip`, bytes }
+  return { filename: bundleFilename(s.period), bytes }
+}
+
+/**
+ * 월별 묶음의 기간 다운로드(03-flows 15 "월별 묶음의 기간 다운로드", 13-390 ② · 리뷰 R-331) — 절대 규칙 7 의 "내보내기" 지점.
+ * 고른 기간의 묶음 행을 읽어 **행마다 정책을 묻고, 그다음에 파일을 읽는다**(07-permissions "내려받기 지점"). 저장된 원본 zip 을
+ * 다시 만들지 않고 그대로 담으므로 묶음마다의 SHA-256 은 달별 다운로드와 같다. 하나라도 읽지 못하거나 SHA-256 이 기록과 다르면
+ * 전체를 실패로 돌린다 — 일부만 담은 파일을 보내지 않는다. 기능 "월간 내보내기" 가 꺼져 있으면 없는 것과 같다.
+ */
+export async function getExportRangeFile(
+  ctx: Ctx, input: { from: string; to: string }, now = new Date(),
+): Promise<{ filename: string; bytes: Uint8Array }> {
+  requireRead(ctx)
+  if (!isFeatureOn(ctx.features, 'monthly-export')) throw new NotFound()
+  const problem = rangeProblem(input, now)
+  if (problem) throw new Invalid(ko.rangeProblem[problem])
+  const rows = await prisma.exportSnapshot.findMany({
+    where: { period: { in: rangeMonths(input.from, input.to) } }, orderBy: { period: 'asc' },
+  })
+  const allowed = rows.filter((r) => canReadExport(ctx, r))
+  if (allowed.length === 0) throw new NotFound()
+  const entries: { name: string; bytes: Uint8Array }[] = []
+  const broken: string[] = []
+  for (const r of allowed) {
+    const bytes = await fileStore().get(r.fileKey).catch(() => null)
+    if (!bytes || sha256(bytes) !== r.sha256) broken.push(r.period)
+    else entries.push({ name: bundleFilename(r.period), bytes })
+  }
+  if (broken.length > 0) throw new Conflict(ko.rangeBroken(broken.map((p) => showDate(p))))
+  return {
+    filename: rangeFilename(allowed[0]!.period, allowed.at(-1)!.period),
+    // zip 의 시각 칸은 시간대가 없다 — 받는 사람이 보는 한국 시각으로 옮겨 적는다(묶음을 만들 때와 같다)
+    bytes: storeZip(entries, new Date(now.getTime() + 9 * 3_600_000)),
+  }
 }
 
 // ── 일일 작업 ────────────────────────────────────────
@@ -283,8 +322,8 @@ export async function runExportCleanup(now = new Date()): Promise<{ purged: numb
 /** 생성 기록의 대상 종류(06-glossary "대상 종류" `instant_export`)와 이벤트 */
 const INSTANT_ENTITY = 'instant_export'
 const INSTANT_EVENT = 'EXPORT_GENERATED'
-/** 최근 내보낸 기록 줄 수 */
-const RECENT_LIMIT = 20
+/** 최근 내보낸 기록 줄 수 — 5행, 전체는 변경 이력에서(13-390 ② · screens/evidence "최근 내보낸 기록") */
+const RECENT_LIMIT = 5
 
 /**
  * 대상마다 그 원장을 가진 쪽이 보는 조회 권한 — 각 모듈의 reads(변경 이력은 core 의 창구)가 같은 판정을 다시 한다. 없으면 대상 줄을
