@@ -74,7 +74,7 @@ export function PersonAccountRows({ rows, locale }: { rows: PersonAccountRow[]; 
             <tr>
               {pickable && <th scope="col" className="person-card__pick"><span className="sr-only">{ko.pick}</span></th>}
               <th scope="col">{ko.personColSoftware}</th><th scope="col">{ko.colPlan}</th>
-              <th scope="col">{ko.personColAssigned}</th><th scope="col">{ko.personColBasis}</th>
+              <th scope="col">{ko.personColAssigned}</th><th scope="col" title={ko.personColBasisHelp}>{ko.personColBasis}</th>
               <th scope="col"><span className="sr-only">{ko.release}</span></th>
             </tr>
           </thead>

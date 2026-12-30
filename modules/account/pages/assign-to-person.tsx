@@ -184,7 +184,8 @@ export function AssignToPersonBlock({
             <button type="button" className="btn" disabled={pickedIds.length === 0} onClick={() => setPicked({})}>
               {ko.unpickAll}
             </button>
-            <span className="assign__count">{ko.picked(pickedIds.length)}</span>
+            {/* 임직원 상세는 선택 건수를 버튼 "n개 부여" 에만 적는다(13-394 ②) */}
+            {!pickOnly && <span className="assign__count">{ko.picked(pickedIds.length)}</span>}
           </div>
         )}
         <ul className="assign__software">
@@ -265,7 +266,7 @@ export function AssignToPersonBlock({
       {/* 시트 상한 — 넘는 소프트웨어마다 붉은 숫자 한 줄(13-223) */}
       <SeatCapLines lines={overLines} />
 
-      <p className="form-help">{pickOnly ? ko.grantPickOnlyHelp : ko.assignManyHelp}</p>
+      {!pickOnly && <p className="form-help">{ko.assignManyHelp}</p>}
       {done && <p className="field-done">{done}</p>}
       {error && <p className="field-error">{error}</p>}
     </form>

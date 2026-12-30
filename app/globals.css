@@ -654,7 +654,6 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .person-card__mono { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .person-card__waiting { list-style: none; margin: 12px 0 0; padding: 0; font-size: 14px; }
 .person-card__waiting li { padding: 6px 0; }
-.person-card__note { margin: 12px 0 0; font-size: 13px; color: var(--tx3); }
 .person-grant__box {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin: 0 0 12px;
   padding: 12px 14px; border: 1px solid var(--a200, var(--bd)); border-radius: 8px; background: var(--hover); font-size: 14px;

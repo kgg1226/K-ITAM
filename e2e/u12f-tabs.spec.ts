@@ -72,7 +72,8 @@ test('보유 계정 표 — 체크칸으로 여러 건을 고르면 막대가 �
   const owned = page.getByRole('region', { name: /보유 계정/ })
   // 플랜은 글자 + 소프트웨어 상세 링크(13-23 (나)) — 바꾸는 곳은 소프트웨어 상세 하나
   await expect(owned.getByRole('link', { name: '가 플랜' })).toHaveAttribute('href', `/ko/software/${ga.id}`)
-  await expect(owned).toContainText('플랜은 소프트웨어 상세에서 바꿉니다')
+  // 플랜 링크로 갈 곳을 알 수 있으니 설명 문장은 두지 않는다(13-394 ②, 리뷰 R-340)
+  await expect(owned).not.toContainText('플랜은 소프트웨어 상세에서 바꿉니다')
 
   await owned.getByRole('checkbox', { name: `E2E 탭 ${t} 가 계정 선택` }).check()
   await owned.getByRole('checkbox', { name: `E2E 탭 ${t} 나 계정 선택` }).check()
@@ -85,6 +86,26 @@ test('보유 계정 표 — 체크칸으로 여러 건을 고르면 막대가 �
   await expect(owned.getByRole('row', { name: new RegExp(`E2E 탭 ${t} 다`) })).toBeVisible()
   await expect(owned.getByRole('row', { name: new RegExp(`E2E 탭 ${t} 가`) })).toHaveCount(0)
   await expect(tabs(page).getByRole('link', { name: '계정 · 라이선스 1' })).toBeVisible()
+})
+
+test('계정 · 라이선스 — 표 · 부여 구획에 설명 문장과 "n건 선택됨" 이 없고, 부여 근거의 정의는 열 제목 title 하나(13-394 ②)', async ({ page }) => {
+  const t = tag()
+  const p = await person(page, t, 6)
+  await grant(page, t, '가', p.id)
+  await post(page, '/api/account/software', { name: `E2E 탭 ${t} 나`, vendor: null, type: 'SAAS', note: null })
+
+  await page.goto(`/ko/people/${p.id}?tab=licenses`)
+  const owned = page.getByRole('region', { name: /보유 계정/ })
+  await expect(owned.getByRole('columnheader', { name: '부여 근거' })).toHaveAttribute('title', '라이선스를 부여한 사유입니다.')
+  await page.locator('.person-grant > summary').click()
+  const grantBox = page.getByRole('region', { name: /라이선스 부여/ })
+  await grantBox.getByRole('searchbox').fill(`E2E 탭 ${t}`)
+  await grantBox.getByRole('checkbox', { name: new RegExp(`E2E 탭 ${t} 나`) }).check()
+  await expect(grantBox.getByRole('button', { name: '1개 부여' })).toBeEnabled()
+  for (const gone of ['플랜은 소프트웨어 상세에서 바꿉니다', '퇴사 처리하면', '여럿이면 첫 플랜으로 붙습니다', '건 선택됨']) {
+    await expect(owned).not.toContainText(gone)
+  }
+  await expect(owned.locator('.person-card__note')).toHaveCount(0)
 })
 
 test('더 보기 "변경 이력 보기" — 그 사람 줄의 기록만, 안내와 "모두 보기"', async ({ page }) => {
