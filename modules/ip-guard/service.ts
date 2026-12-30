@@ -23,6 +23,7 @@ import { exactIpv4, isAllowed, normalizeCidr, MIN_PREFIX } from '@/core/domain/i
 import { kstDayRange, kstDayStart, kstStamp, kstToday, shiftDayYears, shiftDays } from '@/core/domain/day'
 import { maskLogin } from '@/core/domain/mask'
 import { purgeLogBefore, writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
+import { logReviewMonthIn } from '@/core/app/record/periodic-check'
 import { invalidateBlocks, invalidateGuard, loadGuard } from '@/core/app/access/guard'
 import type {
   LoginFilterCountsDto, LoginFilterDto, LoginLogExportDto, LoginLogRowDto, LoginTagDto, LoginWeekCountsDto,
@@ -564,10 +565,14 @@ export async function runBlockCleanup(now = new Date()): Promise<{ deleted: numb
 // ── 로그 점검 기록(03-flows 25, 03-decisions 13-241, 리뷰 R-177 — ISMS-P 2.9.5) ──────────────
 // 권한은 로그인 이력 조회(없으면 없는 것과 같다 — 404). 대상은 지난달분 하나뿐이고, 저장한 기록은 고치거나 지우지 않는다.
 
-/** 로그인 이력 상단 한 줄 · 대시보드 오늘 할 일이 읽는다 — 지난달분 기록과 점검자 이름 */
-export async function getLogReview(ctx: Ctx, now: Date = new Date()): Promise<LogReviewDto> {
+/**
+ * 로그인 이력 상단 한 줄이 읽는다 — 지난달분 기록과 점검자 이름. 설치한 뒤 첫 점검 대상 달 전이면 null(줄이 없다 — 03-flows 25 "설치한 날",
+ * 리뷰 R-346). 대상 달의 판정은 정기 점검의 로그 점검 줄과 같은 core 의 함수다(`logReviewMonthIn`)
+ */
+export async function getLogReview(ctx: Ctx, now: Date = new Date()): Promise<LogReviewDto | null> {
   requireLog(ctx)
-  const month = reviewMonthOf(now)
+  const month = await logReviewMonthIn(kstToday(now))
+  if (!month) return null
   const row = await prisma.logReview.findUnique({ where: { month } })
   if (!row) return { month, review: null }
   const name = await actorNameLabeler([row.reviewedBy])
@@ -576,6 +581,7 @@ export async function getLogReview(ctx: Ctx, now: Date = new Date()): Promise<Lo
 
 /**
  * 점검 기록 남기기 — 대상 달은 서버가 정한다(지난달분). 같은 달 두 번째 저장은 거절한다(`month` 유일).
+ * 첫 점검 대상 달 전(설치 전 달)이면 같은 트랜잭션에서 판정해 거절한다 — 화면에 줄이 없는 달이다(리뷰 R-346).
  * 저장과 같은 트랜잭션에 `LOG_REVIEW` 한 줄(after = 대상 달 · 결과 · 메모).
  */
 export async function createLogReview(
@@ -589,6 +595,7 @@ export async function createLogReview(
   const memo = input.memo.trim() || null
   try {
     await prisma.$transaction(async (tx) => {
+      if (await logReviewMonthIn(kstToday(now), tx) !== month) throw new Conflict(ko.reviewDone)
       const row = await tx.logReview.create({ data: { month, result: input.result, memo, reviewedBy: ctx.userId, reviewedAt: now } })
       await writeChangeLog(tx, ctx, {
         entity: 'log_review', entityId: row.id, type: 'LOG_REVIEW',
