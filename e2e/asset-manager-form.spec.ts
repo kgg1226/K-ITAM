@@ -30,6 +30,8 @@ test('등록 칸에서 관리 책임자를 고르면 이관 대기 — 상세에
   await page.getByLabel('이름', { exact: true }).fill(name)
   await pickPerson(page, pick, me)
   await page.getByRole('button', { name: '저장' }).click()
+  // 분류 없이 저장 — 한 번 확인한다(13-396 ③ · 리뷰 R-344)
+  await page.getByRole('button', { name: '분류 없이 등록' }).click()
   await expect(page).toHaveURL(/\/ko\/assets\/[0-9a-f-]{36}$/)
   const detailUrl = page.url()
 

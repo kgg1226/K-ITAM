@@ -87,6 +87,11 @@ export const ko = {
   dupGoExisting: '기존 자산으로 이동',
   dupKeepEditing: '그대로 편집',
   fieldClass: '분류',
+  /** 분류 없이 저장을 누름(13-396 ③ · 리뷰 R-344) — 양식이 {분류} 로 시작하면 GEN- 안내까지 */
+  noClassWarn: (gen: boolean) => (gen ? '분류 없음 · 자산번호가 GEN- 으로 시작합니다' : '분류 없음'),
+  noClassSave: '분류 없이 등록',
+  noClassList: '등록된 분류가 없습니다.',
+  noClassAdd: '분류 추가',
   fieldModel: '모델명',
   fieldOsProduct: 'OS',
   fieldOsRelease: 'OS 버전',

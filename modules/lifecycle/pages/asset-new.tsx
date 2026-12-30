@@ -1,5 +1,8 @@
 import { requireCtx } from '@/core/auth/require-ctx'
-import { canAssignManager, canRegisterAsset } from '@/core/domain/auth/policy'
+import { canAssignManager, canManageClassification, canRegisterAsset } from '@/core/domain/auth/policy'
+import { startsWithClass } from '@/core/domain/asset-no-format'
+import { peekAssetNo } from '@/core/app/settings/company'
+import { classAddHref } from '@/core/ui/links'
 import { notFound } from 'next/navigation'
 import { PageHead } from '@/core/ui/page-head'
 import { listClassLives, listLeafClasses } from '@/modules/classification/reads'
@@ -18,10 +21,12 @@ export default async function AssetNewPage(props: { params: Promise<{ locale: st
   // 관리 책임자 고르기는 최고 관리자에게만(03-flows 21 "자산 등록 · 수정 칸에서 지정할 때", 리뷰 R-53)
   // 분류 내용연수(상위에서 물려받은 값) — 취득일과 함께 내용연수 만료를 미리 채운다(13-198). 취득일 칸이 없는 사람은 채움이 없다
   // 후보는 찾을 때 불러온다(검색형 사람 선택, 13-362 · 리뷰 R-280)
-  const [classes, lives, locations] = await Promise.all([
+  // 분류 없이 저장할 때의 확인 한 줄(13-396 ③ · 리뷰 R-344) — 양식이 {분류} 로 시작할 때만 GEN- 안내. 양식 값은 화면에 보내지 않는다
+  const [classes, lives, locations, numbering] = await Promise.all([
     listLeafClasses(ctx),
     listClassLives(ctx),
     listInstallLocationChoices(ctx),
+    peekAssetNo(),
   ])
   const years = new Map(lives.map((l) => [l.id, l.years]))
 
@@ -35,6 +40,7 @@ export default async function AssetNewPage(props: { params: Promise<{ locale: st
         managerSource={canAssignManager(ctx) ? PICK_MANAGER : null}
         hiddenAttrKeys={endpointHiddenAttrKeys()}
         locations={locations.map((l) => l.name)}
+        noClass={{ gen: startsWithClass(numbering.format), addHref: canManageClassification(ctx) ? classAddHref(locale) : null }}
       >
         {/* 등록 칸 안의 조각 — cost 의 "취득일"(구매 정보와 같은 판정일 때만, 03-decisions 13-198 · 리뷰 R-112) */}
         <Panels ctx={ctx} place="asset.new" locale={locale} />

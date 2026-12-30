@@ -39,6 +39,14 @@ export function checkAssetNoFormat(format: string): string | null {
   return null
 }
 
+/**
+ * 양식이 분류 코드로 시작하는지(screens/lifecycle "분류 없이 등록할 때", 13-396 ③ · 리뷰 R-344). 시작하면 분류 없이 등록한 자산의
+ * 번호가 `GEN-` 으로 시작한다는 것을 알리고, 아니면 "분류 없음" 만 알린다
+ */
+export function startsWithClass(format: string): boolean {
+  return format.trim().startsWith('{분류}')
+}
+
 /** 양식을 채운다. `{YYYY}` 는 한국 달력 연도를 받는다(05-operations 시각 규정). 남은 `{}` 는 부른 쪽이 검사한다. */
 export function fillAssetNo(format: string, classCode: string | null, seq: number, year: number): string {
   return format
