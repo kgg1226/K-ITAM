@@ -68,3 +68,22 @@ export function dashInfoCardsOf(ctx: Ctx): ('month' | 'seats' | 'forecast' | 're
   if (!canSeeField(ctx, fields.dashSoftware)) return []
   return canSeeCost(ctx) ? ['month', 'seats', 'forecast', 'renew'] : ['month']
 }
+
+/**
+ * 비용·계약 탭과 그 화면이 함께 쓰는 판정(screens/cost "비용·계약의 탭", 03-decisions 13-393 ② · 리뷰 R-336). 탭의 `can` 과 화면 · service 의
+ * 404 가 같은 함수를 부른다 — 탭은 보이는데 열면 404 이거나, 탭은 없는데 주소로 열리는 일이 없게.
+ * - 갱신 예정 · 미사용 시트 · 내년 예상(팀별 1인당 비용 포함): `cost` 조회와 `cost.dashSoftware`
+ * - 감가상각: `cost` 조회와 `cost.dashHardware`
+ * - 비교: `cost` 조회와 둘 중 하나
+ */
+export function canSeeFinanceSoftware(ctx: Ctx): boolean {
+  return canSeeCost(ctx) && canSeeField(ctx, fields.dashSoftware)
+}
+
+export function canSeeFinanceHardware(ctx: Ctx): boolean {
+  return canSeeCost(ctx) && canSeeField(ctx, fields.dashHardware)
+}
+
+export function canSeeCostCompare(ctx: Ctx): boolean {
+  return canSeeFinanceSoftware(ctx) || canSeeFinanceHardware(ctx)
+}

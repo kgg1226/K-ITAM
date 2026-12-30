@@ -5,8 +5,10 @@ import { canSeeCost } from '@/core/domain/auth/policy'
 import { orNotFound } from '@/core/http/page-guard'
 import { won } from '@/core/domain/money-view'
 import { FilterBar } from '@/core/ui/filter-bar'
+import { tabsOf } from '@/core/slots'
+import { Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
-import { assetHref, assetListHref, dashboardHref, financeHardwareHref } from '@/core/ui/links'
+import { assetHref, assetListHref, financeHardwareHref } from '@/core/ui/links'
 import { pageParam } from '@/core/domain/page-range'
 import { ExcludedList } from './excluded-list'
 import { getHardwareFinance } from '../service'
@@ -52,10 +54,8 @@ export default async function FinanceHardwarePage(props: {
 
   return (
     <section className="fin-page">
-      <p className="fin-page__crumb">
-        <Link href={dashboardHref(locale)}>{h.crumbDashboard}</Link>
-        <span aria-hidden="true"> › </span>{h.crumbFinance}<span aria-hidden="true"> › </span>{h.title}
-      </p>
+      {/* 비용·계약의 탭 한 줄(screens/cost "비용·계약의 탭", 13-393 ② · 리뷰 R-336) — 예전 "대시보드 › 재무 › 이름" 줄을 대신한다 */}
+      <Tabs items={tabsOf(ctx, '/finance/hardware')} current="/finance/hardware" locale={locale} />
       <PageHead title={h.title} />
       <FilterBar label={h.category} search={(
         <div>

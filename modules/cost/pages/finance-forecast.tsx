@@ -5,13 +5,14 @@ import { canSeeCost } from '@/core/domain/auth/policy'
 import { orNotFound } from '@/core/http/page-guard'
 import { won } from '@/core/domain/money-view'
 import { showDate } from '@/core/ui/date'
+import { tabsOf } from '@/core/slots'
+import { Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
-import { contractYearsHref, dashboardHref } from '@/core/ui/links'
+import { contractYearsHref } from '@/core/ui/links'
 import { getForecastFinance } from '../service'
 import type { ForecastFinanceDto } from '../dto'
 import { ko } from '../locales/ko'
 
-const h = ko.hw
 const x = ko.finx
 const f = x.forecast
 
@@ -47,10 +48,8 @@ export default async function FinanceForecastPage(props: { params: Promise<{ loc
 
   return (
     <section className="fin-page">
-      <p className="fin-page__crumb">
-        <Link href={dashboardHref(locale)}>{h.crumbDashboard}</Link>
-        <span aria-hidden="true"> › </span>{h.crumbFinance}<span aria-hidden="true"> › </span>{f.title}
-      </p>
+      {/* 비용·계약의 탭 한 줄(screens/cost "비용·계약의 탭", 13-393 ② · 리뷰 R-336) — 예전 "대시보드 › 재무 › 이름" 줄을 대신한다 */}
+      <Tabs items={tabsOf(ctx, '/finance/forecast')} current="/finance/forecast" locale={locale} />
       <PageHead title={<>{f.title} <span className="tag tag--warn">{f.tag}</span></>} desc={f.desc} primary={<span className="fin-page__year">{f.year(d.year)}</span>} />
 
       {d.rows.length === 0 ? <p className="fin-page__empty">{f.empty}</p> : (

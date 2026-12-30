@@ -6,15 +6,16 @@ import { orNotFound } from '@/core/http/page-guard'
 import { changeText, won } from '@/core/domain/money-view'
 import { showDate } from '@/core/ui/date'
 import { FilterBar } from '@/core/ui/filter-bar'
+import { tabsOf } from '@/core/slots'
+import { Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
-import { costCompareHref, dashboardHref } from '@/core/ui/links'
+import { costCompareHref } from '@/core/ui/links'
 import { pickOne } from '../rules'
 import { getTeamCostFinance } from '../service'
 import type { TeamCostFinanceDto } from '../dto'
 import { ko } from '../locales/ko'
 import { FinLine } from './fin-line'
 
-const h = ko.hw
 const x = ko.finx
 const t = x.team
 
@@ -41,10 +42,8 @@ export default async function FinanceTeamCostPage(props: {
 
   return (
     <section className="fin-page">
-      <p className="fin-page__crumb">
-        <Link href={dashboardHref(locale)}>{h.crumbDashboard}</Link>
-        <span aria-hidden="true"> › </span>{h.crumbFinance}<span aria-hidden="true"> › </span>{t.title}
-      </p>
+      {/* 비교 탭의 하위 화면(리뷰 R-336) — 탭 줄은 비교를 지금 탭으로, 상단 경로는 "비용·계약 › 이 화면 제목" */}
+      <Tabs items={tabsOf(ctx, '/costs')} current="/costs?tab=compare" locale={locale} />
       <PageHead title={t.title} />
       {/* 거르기 값은 주소가 정본이다 — 뒤로 가기로 돌아온 쪽에 브라우저가 앞서 고른 값을 되살려 칸과 주소가 어긋나지 않게 autoComplete=off */}
       <FilterBar label={t.team} search={(

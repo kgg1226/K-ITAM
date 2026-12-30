@@ -1,6 +1,6 @@
 import type { Slot } from '@/core/slots'
 import { canManageCost, canSeeCost, canSeeField } from '@/core/domain/auth/policy'
-import { canWritePurchase, fields } from './visibility'
+import { canSeeCostCompare, canSeeFinanceHardware, canSeeFinanceSoftware, canWritePurchase, fields } from './visibility'
 import { ko } from './locales/ko'
 
 // 층 2 — 아래 원장(lifecycle·account)을 읽어 판단한다.
@@ -67,8 +67,16 @@ export const slot: Slot = {
   navs: [
     // 소프트웨어 현황은 전사 공개다 — 비용 열만 빠진다(07-permissions).
     { label: '소프트웨어', href: '/software', order: 20, icon: 'software' },
+    // 비용·계약의 탭 한 줄(screens/cost "비용·계약의 탭", 03-decisions 13-393 ② · 리뷰 R-336) — 월별 비용 · 비교 · 계약 · 갱신 예정 · 미사용 시트 ·
+    // 감가상각 · 내년 예상. 주소는 그대로다. `can` 은 그 화면 · service 의 404 와 같은 함수(visibility.ts)
+    // 팀별 1인당 비용은 탭이 아니라 비교 탭의 하위 화면이다 — 사이드바는 비용·계약, 상단 경로의 끝은 그 화면 제목
+    { label: '비교', href: '/costs?tab=compare', order: 30.05, can: canSeeCostCompare, group: '/costs', pages: [{ href: '/finance/team-cost', label: ko.finx.team.title }] },
     // 계약은 비용의 원천이라 비용 화면의 탭으로 둔다(rulebook 04-ui).
     { label: '계약', href: '/contracts', order: 30.1, can: canSeeCost, group: '/costs' },
+    { label: '갱신 예정', href: '/finance/renewals', order: 30.2, can: canSeeFinanceSoftware, group: '/costs' },
+    { label: '미사용 시트', href: '/finance/idle-seats', order: 30.3, can: canSeeFinanceSoftware, group: '/costs' },
+    { label: '감가상각', href: '/finance/hardware', order: 30.4, can: canSeeFinanceHardware, group: '/costs' },
+    { label: '내년 예상', href: '/finance/forecast', order: 30.5, can: canSeeFinanceSoftware, group: '/costs' },
     { label: '비용·계약', href: '/costs', order: 30, can: canSeeCost, tab: '월별 비용', icon: 'cost' },
   ],
 }

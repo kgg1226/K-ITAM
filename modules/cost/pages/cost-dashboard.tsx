@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { tabsOf } from '@/core/slots'
-import { LinkTabs, Tabs } from '@/core/ui/tabs'
+import { Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
 import { FilterBar } from '@/core/ui/filter-bar'
 import { StatusFilter } from '@/core/ui/status-filter'
@@ -50,17 +50,15 @@ export default async function CostDashboardPage(props: {
   const more = canManageCost(ctx) ? [{ label: ko.purchaseImport.menu, href: importHref(locale, 'purchase') }] : undefined
   const q = await props.searchParams
 
-  // 탭 둘(03-decisions 13-186, 리뷰 R-98) — "월별"(기본, 아래 화면 그대로) · "비교"(예전 대시보드의 소프트웨어 · 하드웨어 비용 카드를 그대로)
-  const views = [{ key: 'monthly', label: ko.costViews.monthly }, { key: 'compare', label: ko.costViews.compare }] as const
-  const view = q.tab === 'compare' ? 'compare' : 'monthly'
-  if (view === 'compare') {
+  // 월별 비용(기본) · 비교(예전 대시보드의 소프트웨어 · 하드웨어 비용 카드, 13-186) 둘 다 비용·계약의 탭 한 줄의 탭이다(13-393 ② · 리뷰 R-336) —
+  // 화면 안의 탭 줄은 두지 않는다. 비교는 주소 `?tab=compare` 그대로
+  if (q.tab === 'compare') {
     // 비용·계약 메뉴 자체가 `cost` 조회 권한이다(월별과 같이 없으면 404) — 카드마다 공개 설정도 다시 본다
     if (!canSeeCost(ctx)) notFound()
     return (
       <section className="costs">
-        <Tabs items={tabs} current="/costs" locale={locale} />
+        <Tabs items={tabs} current="/costs?tab=compare" locale={locale} />
         <PageHead title={ko.costTitle} more={more} />
-        <LinkTabs tabs={views} current={view} href={`/${locale}/costs`} label={ko.costViewsLabel} />
         <div className="costs__compare">
           {canSeeField(ctx, fields.dashSoftware) && <DashSoftware ctx={ctx} locale={locale} card={typeof q.card === 'string' ? q.card : undefined} sort={typeof q.sort === 'string' ? q.sort : undefined} team={typeof q.team === 'string' ? q.team : undefined} />}
           {canSeeField(ctx, fields.dashHardware) && <DashHardware ctx={ctx} locale={locale} />}
@@ -181,7 +179,6 @@ export default async function CostDashboardPage(props: {
     <section className="costs">
       <Tabs items={tabs} current="/costs" locale={locale} />
       <PageHead title={ko.costTitle} more={more} />
-      <LinkTabs tabs={views} current={view} href={`/${locale}/costs`} label={ko.costViewsLabel} />
 
       {/* 위 세 카드(인포그래픽형, 리뷰 R-156 · 시안 CostsInfo — 예전 요약 띠 13-63) — 고른 기간의 실제 지출 · 관리용 월간 비용 · 일회성 몫 합.
           관리용 월간 비용은 주기별 범주 막대, 일회성 몫은 관리용 월간 비용 가운데 비율. 필터 버튼(계약 수)과 기준이 달라 따로 둔다(13-117) */}

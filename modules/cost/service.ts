@@ -62,7 +62,7 @@ import {
 } from './rules'
 import { ECOS_MONTHS, fetchCpiIndex, type EcosFetch } from './ecos'
 import { ko } from './locales/ko'
-import { canSeeSoftwareAmount, canWritePurchase, fields, raiseWriteOf } from './visibility'
+import { canSeeFinanceHardware, canSeeFinanceSoftware, canSeeSoftwareAmount, canWritePurchase, fields, raiseWriteOf } from './visibility'
 
 /**
  * 계약 · 결제 · 월 환산 · 갱신 — "비용 · 계약" 메뉴와 계약 화면의 읽기. `cost` 조회 권한이다(05-questions X-1).
@@ -2760,8 +2760,8 @@ function yearsText(ys: readonly (number | null)[]): string | null {
 export async function getHardwareFinance(
   ctx: Ctx, category: string | null, today = kstToday(), excludedPage: number | null = null,
 ): Promise<HardwareFinanceDto> {
-  requireRead(ctx)
-  if (!canSeeField(ctx, fields.dashHardware)) throw new NotFound()
+  // 감가상각 탭의 `can` 과 같은 판정(리뷰 R-336)
+  if (!canSeeFinanceHardware(ctx)) throw new NotFound()
   const showAmount = canSeeField(ctx, fields.amount)
   const showReplacement = canSeeField(ctx, fields.replacement)
   const thisMonth = monthOf(today)
@@ -3203,10 +3203,9 @@ async function purchaseBlankRows(ctx: Ctx) {
 
 // ══ 재무 상세 — 갱신 예정 · 미사용 좌석 · 팀별 1인당 (screens "재무 상세", 03-flows 13 "재무 개요와 상세", 03-decisions 13-185 · 13-182, 리뷰 R-100) ══
 
-/** 재무 상세의 소프트웨어 화면 셋은 재무 개요의 소프트웨어 줄과 같은 판정 — `cost` 조회와 `cost.dashSoftware`. 없으면 404(주소로 직접 와도) */
+/** 재무 상세의 소프트웨어 화면은 비용·계약 탭의 `can` 과 같은 판정 — `cost` 조회와 `cost.dashSoftware`(리뷰 R-336). 없으면 404(주소로 직접 와도) */
 function requireFinanceSoftware(ctx: Ctx) {
-  requireRead(ctx)
-  if (!canSeeField(ctx, fields.dashSoftware)) throw new NotFound()
+  if (!canSeeFinanceSoftware(ctx)) throw new NotFound()
 }
 
 /** 사용 팀 글 — 둘까지는 이름, 셋부터 "n개 팀". 없으면 null */

@@ -88,7 +88,7 @@ test('재무 개요 — 추이 12개월 · 갱신 예정 · 미사용 시트 결
   // 비교 탭 — 예전 대시보드의 두 카드(13-186)
   await page.setViewportSize({ width: 1280, height: 1000 })
   await page.goto('/ko/costs?tab=compare')
-  await expect(page.getByRole('navigation', { name: '비용 보기' }).getByRole('link', { name: '비교' })).toHaveAttribute('aria-current', 'page')
+  await expect(page.locator('nav.tabs').getByRole('link', { name: '비교' })).toHaveAttribute('aria-current', 'page')
   await expect(page.getByRole('region', { name: '소프트웨어 비용' })).toBeVisible()
   await expect(page.getByRole('region', { name: '하드웨어 비용' })).toBeVisible()
   await expect(page.locator('.month-share')).toHaveCount(0) // 이번 달에 셀 비용 표는 대시보드에 남는다
