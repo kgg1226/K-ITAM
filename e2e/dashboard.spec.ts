@@ -76,8 +76,10 @@ test('대시보드 — 오늘 할 일 넷 · 인포그래픽 카드 · 재무 �
   await expect(seats.getByRole('img', { name: /^사용 \d+시트, 미사용 \d+시트$/ }).or(seats.getByText('상한이 있는 유료 플랜이 없습니다.'))).toHaveCount(1)
 
   await page.goto('/ko/costs')
-  const views = page.getByRole('navigation', { name: '비용 보기' })
-  await expect(views.getByRole('link', { name: '월별' })).toHaveAttribute('aria-current', 'page')
+  // 비용·계약의 탭 한 줄(리뷰 R-336) — 화면 안의 월별 · 비교 탭 줄은 없다
+  const views = page.locator('nav.tabs')
+  await expect(views).toHaveCount(1)
+  await expect(views.getByRole('link', { name: '월별 비용' })).toHaveAttribute('aria-current', 'page')
   await views.getByRole('link', { name: '비교' }).click()
   await expect(page).toHaveURL(/\/ko\/costs\?tab=compare$/)
   const sw = page.getByRole('region', { name: '소프트웨어 비용' })

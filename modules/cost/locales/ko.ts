@@ -334,9 +334,6 @@ export const ko = {
   searchHint: '계약 이름 · 공급자',
 
   // ── 대시보드 비용 · 구매 정보 · 조직 비용 (03-flows 13, screens.md "대시보드", 단계 U-7) ──
-  // 비용·계약 화면의 탭 둘(03-decisions 13-186, 리뷰 R-98) — 월별(기본) · 비교(예전 대시보드 카드 둘)
-  costViews: { monthly: '월별', compare: '비교' },
-  costViewsLabel: '비용 보기',
 
   // 대시보드 인포그래픽 카드(03-decisions 13-226, 기준 그림 mockup/dashboard-info-1210) — 시안 글을 그대로 쓴다
   info: {
@@ -549,8 +546,6 @@ export const ko = {
   // 하드웨어 자산 감가액 · 잔존가와 교체 예상가 상세(screens "재무 상세" `/finance/hardware`, 03-flows 13, 리뷰 R-99)
   hw: {
     title: '하드웨어 자산 감가액 · 잔존가와 교체 예상가',
-    crumbDashboard: '대시보드',
-    crumbFinance: '재무',
     category: '분류',
     all: '전체',
     residualTitle: '자산 분류별 잔존가',

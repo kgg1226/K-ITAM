@@ -6,15 +6,16 @@ import { orNotFound } from '@/core/http/page-guard'
 import { countText, won } from '@/core/domain/money-view'
 import { showDate } from '@/core/ui/date'
 import { FilterBar } from '@/core/ui/filter-bar'
+import { tabsOf } from '@/core/slots'
+import { Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
-import { dashboardHref, softwareHref } from '@/core/ui/links'
+import { softwareHref } from '@/core/ui/links'
 import { pickOne } from '../rules'
 import { getRenewalsFinance } from '../service'
 import type { RenewalsFinanceDto } from '../dto'
 import { ko } from '../locales/ko'
 import { FinLine } from './fin-line'
 
-const h = ko.hw
 const x = ko.finx
 const r = x.renew
 
@@ -40,10 +41,8 @@ export default async function FinanceRenewalsPage(props: {
 
   return (
     <section className="fin-page">
-      <p className="fin-page__crumb">
-        <Link href={dashboardHref(locale)}>{h.crumbDashboard}</Link>
-        <span aria-hidden="true"> › </span>{h.crumbFinance}<span aria-hidden="true"> › </span>{r.title}
-      </p>
+      {/* 비용·계약의 탭 한 줄(screens/cost "비용·계약의 탭", 13-393 ② · 리뷰 R-336) — 예전 "대시보드 › 재무 › 이름" 줄을 대신한다 */}
+      <Tabs items={tabsOf(ctx, '/finance/renewals')} current="/finance/renewals" locale={locale} />
       <PageHead title={r.title} />
       {/* 거르기 값은 주소가 정본이다 — 뒤로 가기로 돌아온 쪽에 브라우저가 앞서 고른 값을 되살려 칸과 주소가 어긋나지 않게 autoComplete=off */}
       <FilterBar label={r.range} search={(

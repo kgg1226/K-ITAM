@@ -1278,8 +1278,6 @@ a.soon-card__kind--link:hover { text-decoration: underline; }
 
 /* 재무 상세 — 하드웨어 감가액 · 잔존가와 교체 예상가(screens "재무 상세", 리뷰 R-99). 좁은 폭에서는 표가 줄마다 카드로 쌓인다(구획 폭 기준) */
 .fin-page { container-type: inline-size; container-name: finpage; }
-.fin-page__crumb { font-size: 13px; margin: 0 0 12px; color: var(--tx3); }
-.fin-page__crumb a { color: var(--tx3); }
 .fin-page__card { border: 1px solid var(--bd); border-radius: 10px; padding: 18px 20px; background: var(--bg); margin: 0 0 16px; }
 .fin-page__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin: 0 0 12px; font-size: 14px; color: var(--tx2); }
 .fin-page__head h2 { margin: 0; font-size: 16px; font-weight: 650; color: var(--tx); }
