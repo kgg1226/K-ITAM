@@ -7,7 +7,7 @@ import { reposIn, unitOfWork } from '@/core/infra/prisma/asset-repo'
 import { SYSTEM_CTX, type Ctx } from '@/core/domain/auth/ctx'
 import {
   canAcceptManager, canAssignManager, canDeleteAttachment, canDisposeAsset, canReadAsset, canReadAttachment, canRegisterAsset,
-  canSeeField, canSeeFullAssetHistory, canWriteAsset, canWriteAttachment, canManageClassification, canReadClassification, canReadIpGuard,
+  canReadDirectory, canSeeField, canSeeFullAssetHistory, canWriteAsset, canWriteAttachment, canManageClassification, canReadClassification, canReadIpGuard,
 } from '@/core/domain/auth/policy'
 import { Conflict, DuplicateAsset, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import {
@@ -34,12 +34,12 @@ import {
   listClassIdsNamedIn, listClassIdsWithAttrIn, listSecuritySystemClassIdsIn, validateAttrs,
 } from '@/modules/classification/reads'
 import {
-  actorLabelerFor, getAssignTarget, getInheritedJobName, listOrgOptions, listPeopleByIds, listOrgSubtreeIds, listPersonJobs, listPersonNames, sameNameSubs, listKeyRolePersonIdsTx, listPersonBriefsTx,
+  actorLabelerFor, getAssignTarget, getPersonStatus, getInheritedJobName, listOrgOptions, listPeopleByIds, listOrgSubtreeIds, listPersonJobs, listPersonNames, sameNameSubs, listKeyRolePersonIdsTx, listPersonBriefsTx,
   listPeopleToPick,
 } from '@/modules/directory/reads'
 import type { PersonPickListDto } from '@/modules/directory/reads'
 import type {
-  InstallLocationCounts, InstallLocationListDto, AssetDetailDto, AssetEventDto, PublicMarkDto, PublicTagDto, RecoveryDto, RecoveryTestDto, AssetLifeDto, AssetPageDto, AssetRowDto, ClassAssetsDto, DisposedPageDto, AttachmentDto, DashboardDto, HardwareCountDto, IncidentStatus, LeaveAssetDto, OpStatus, PersonAssetDto,
+  InstallLocationCounts, InstallLocationListDto, AssetDetailDto, AssetEventDto, PublicMarkDto, PublicTagDto, RecoveryDto, RecoveryTestDto, AssetLifeDto, AssetPageDto, AssetRowDto, ClassAssetsDto, DisposedPageDto, AttachmentDto, DashboardDto, HardwareCountDto, IncidentStatus, LeaveAssetDto, OpStatus, PersonAssetsDto, AssignableAssetListDto,
 } from './dto'
 import {
   actionsFor, assetFilterOf, queryPersonIds, assetQueryOf, assetSentenceRows, classBars, daysUntil, warrantyTimeline, type WarrantyTimeline, disposeMismatch, leaveAssetsOf, loanProblem, carryProblem, carryInProblem, carryTag, topGroups, yearWindow, type AssetQuery,
@@ -2223,11 +2223,12 @@ export async function countPersonAssets(ctx: Ctx, personId: string): Promise<num
 }
 
 /**
- * 임직원 상세의 "보유 자산" 조각(screens.md "임직원 상세", 05-questions U8-4 (가)). 그 사람이 쓰는 자산(폐기 제외)과 할당일.
- * **사람으로 거른 자산 목록이라 자산 사용자(`asset.holder`)를 드러낸다** — 그 사람에 대해 사용자 이름이 보이면 다 보이고(본인 ·
- * 관리 권한 · 공개), 아니면 내가 관리 책임자인 자산만 보인다. 보일 것이 없으면 `null` — 조각을 그리지 않는다.
+ * 임직원 상세의 "보유 자산" 조각(screens/directory "임직원 상세", 05-questions U8-4 (가) · 03-decisions 13-394 ① · 리뷰 R-339). 그 사람이 쓰는
+ * 자산(폐기 제외)과 할당일 · 운영 상태. **사람으로 거른 자산 목록이라 자산 사용자(`asset.holder`)를 드러낸다** — 그 사람에 대해 사용자 이름이
+ * 보이면 다 보이고(본인 · 관리 권한 · 공개), 아니면 내가 관리 책임자인 자산만 보인다. 보일 것이 없으면 `null` — 조각을 그리지 않는다.
+ * 사용 중이고 그 자산을 수정할 수 있으면 줄에 `returnable`(줄 끝 [회수 접수]). `canAssign` 은 [자산 할당] 구획을 그릴지다.
  */
-export async function listPersonAssets(ctx: Ctx, personId: string): Promise<PersonAssetDto[] | null> {
+export async function getPersonAssets(ctx: Ctx, personId: string): Promise<PersonAssetsDto | null> {
   const shown = await visiblePersonAssets(ctx, personId)
   if (shown === null) return null
   // 할당일 — 그 자산의 가장 최근 할당 이력(지금 사용자에게 준 것)
@@ -2238,10 +2239,79 @@ export async function listPersonAssets(ctx: Ctx, personId: string): Promise<Pers
   })
   const assignedAt = new Map<string, Date>()
   for (const e of events) if (!assignedAt.has(e.assetId)) assignedAt.set(e.assetId, e.occurredAt)
-  return shown.map((a) => {
+  const rows = shown.map((a) => {
     const at = assignedAt.get(a.id)
-    return { id: a.id, assetNo: a.assetNo, name: a.name, assignedOn: at ? kstToday(at) : null }
+    const opStatus = a.opStatus as PersonAssetsDto['rows'][number]['opStatus']
+    return {
+      id: a.id, assetNo: a.assetNo, name: a.name, assignedOn: at ? kstToday(at) : null, opStatus,
+      ...(opStatus === 'IN_USE' && canWriteAsset(ctx, { managerId: a.managerId }) ? { returnable: true as const } : {}),
+    }
   })
+  return { rows, canAssign: await canAssignTo(ctx, personId) }
+}
+
+/**
+ * [자산 할당] 후보의 조건(03-flows lifecycle 6 "할당 · 회수를 시작하는 화면", 13-394 ①) — 재고 · 사고 상태 없음 · 보조저장매체 분류(물려받은 것
+ * 까지) 제외, 그리고 보는 사람이 수정할 수 있는 자산(`asset` 수정이면 전부, 아니면 내가 관리 책임자인 것). 둘 다 아니면 `null`(후보 0건).
+ * 분류가 없는 자산은 보조저장매체가 아니다 — `notIn` 만 쓰면 NULL 이 빠지므로 OR 로 둔다.
+ */
+async function assignableWhere(ctx: Ctx): Promise<Prisma.AssetWhereInput | null> {
+  const all = canWriteAsset(ctx, NO_MANAGER)
+  if (!all && ctx.personId === null) return null
+  const removable = await listRemovableClassIds(ctx)
+  return {
+    opStatus: 'IN_STOCK', incidentStatus: 'NONE',
+    ...(removable.length > 0 ? { OR: [{ classId: null }, { classId: { notIn: removable } }] } : {}),
+    ...(all ? {} : { managerId: ctx.personId }),
+  }
+}
+
+/**
+ * [자산 할당] 구획을 그릴지(13-394 ①) — 퇴사하지 않은 사람이고, 보는 사람이 `asset` 수정 권한을 가졌거나 관리하는 후보 자산이 하나라도 있을 때.
+ * `asset` 수정이면 재고 0건이어도 구획을 그린다(펼치면 빈 상태 한 줄).
+ */
+async function canAssignTo(ctx: Ctx, personId: string): Promise<boolean> {
+  const where = await assignableWhere(ctx)
+  if (where === null) return false
+  if ((await getPersonStatus(ctx, personId)) === 'LEFT') return false
+  if (canWriteAsset(ctx, NO_MANAGER)) return true
+  return (await prisma.asset.count({ where })) > 0
+}
+
+/** [자산 할당] 후보 목록의 줄 수(screens/directory "자산 할당") */
+const ASSIGNABLE_LIMIT = 20
+
+/**
+ * 임직원 상세 [자산 할당] 의 후보(13-394 ① · 리뷰 R-339, `GET /api/lifecycle/people/[id]/assignable?q=`). 조건은 `assignableWhere`, 검색어는
+ * 자산번호 · 이름 · 분류 이름(대소문자 무시). 자산번호 순 최대 20줄과 전체 건수. 그 사람이 없으면 404, 퇴사했거나 권한이 없으면 0건이다.
+ * 저장은 자산마다 동작 api(`runAction`)가 다시 판정한다 — 조회 뒤 상태가 바뀐 자산은 거기서 거절된다.
+ */
+export async function listAssignableAssets(ctx: Ctx, personId: string, q: string | null): Promise<AssignableAssetListDto> {
+  // 임직원 상세를 열 수 있는 사람만(07-permissions — 지금은 누구나). 후보는 권한에 따라 0건이 된다
+  if (!canReadDirectory(ctx)) throw new NotFound()
+  const status = await getPersonStatus(ctx, personId)
+  const base = await assignableWhere(ctx)
+  if (base === null || status === 'LEFT') return { rows: [], total: 0 }
+  const term = q?.trim() ?? ''
+  const where: Prisma.AssetWhereInput = term
+    ? {
+        AND: [base, {
+          OR: [
+            { assetNo: { contains: term, mode: 'insensitive' } },
+            { name: { contains: term, mode: 'insensitive' } },
+            { class: { name: { contains: term, mode: 'insensitive' } } },
+          ],
+        }],
+      }
+    : base
+  const [total, rows] = await Promise.all([
+    prisma.asset.count({ where }),
+    prisma.asset.findMany({
+      where, orderBy: { assetNo: 'asc' }, take: ASSIGNABLE_LIMIT,
+      select: { id: true, assetNo: true, name: true, class: { select: { name: true } } },
+    }),
+  ])
+  return { total, rows: rows.map((r) => ({ id: r.id, assetNo: r.assetNo, name: r.name, className: r.class?.name ?? null })) }
 }
 
 /** 일괄 등록이 고를 수 있는 분류 — 속성 `resource_id`(자원 ID)가 있는 말단 분류(03-flows 23 · 31). 보통 "클라우드" 하나 */

@@ -407,6 +407,17 @@ export const ko = {
   personAssetsNo: '자산번호',
   personAssetsName: '이름',
   personAssetsOn: '할당일',
+  // 보유 자산 표의 동작 열(13-394 ① · 리뷰 R-339) — 머리 글자는 화면 읽기 프로그램에만, 할당일은 이름 아래 보조 글자
+  personAssetsAct: '동작',
+  personAssetsOnLine: (day: string) => `${day} 할당`,
+  // [자산 할당] 구획(screens/directory "자산 할당", 13-394 ①) — 설명 문장은 두지 않는다
+  assignTitle: '자산 할당',
+  assignLegend: '재고 자산',
+  assignSearch: '자산번호 · 이름 · 분류 검색',
+  assignSubmit: (n: number) => `${n}개 할당`,
+  assignMore: (n: number) => `외 ${n}개`,
+  assignNoStock: '할당할 수 있는 재고 자산이 없습니다.',
+  assignNoHit: '검색 결과가 없습니다.',
   // 분류 상세의 "이 분류의 자산"(조각 class.detail, 03-decisions 13-45)
   classAssetsTitle: '이 분류의 자산',
   classAssetsCount: (shown: number, total: number) => (total > shown ? `최근 ${shown}건 · 전체 ${total}대` : `${total}대`),
