@@ -5,7 +5,7 @@
 
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { canSeeCost } from '@/core/domain/auth/policy'
-import { RENEW_SOON_DAYS, daysLeftText, kstToday } from '@/core/domain/day'
+import { RENEW_SOON_DAYS, TODAY_DUE_DAYS, daysLeftText, kstToday } from '@/core/domain/day'
 import { showDate } from '@/core/ui/date'
 import { notify } from '@/core/app/notify'
 import { listReclaimPending } from '@/modules/account/reads'
@@ -77,7 +77,7 @@ export async function getExpiryDigest(
 }
 
 /** 오늘 할 일 카드의 기간 — "30일 안에 만료"(screens.md "대시보드"). */
-const TODAY_DAYS = 30
+const TODAY_DAYS = TODAY_DUE_DAYS
 
 /**
  * 오늘 할 일의 "30일 안에 만료" 카드(단계 U-7) — 30일 안에 갱신일이 오는 계약(지난 것 포함, 03-flows 13 "갱신이 지난 계약")과

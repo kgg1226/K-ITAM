@@ -66,6 +66,8 @@ export const assetNewHref = (locale: string) => at(locale, '/assets/new')
 export { SHARED_HOLDER } from '@/core/domain/asset/rules'
 
 export type AssetListQuery = {
+  /** 무상 수리 만료 30일 안 · 지난 것(13-401 ③ · 리뷰 R-354) — `warranty`. 오늘 할 일 "30일 안에 만료" 가 연다 */
+  due?: string
   /** 설치 위치(03-flows 26 · 리뷰 R-268) — 위치 id 또는 `none`(위치 미지정) */
   location?: string
   holderId?: string | readonly string[]

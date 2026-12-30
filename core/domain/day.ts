@@ -226,6 +226,12 @@ export function daysRemainTone(days: number): '' | 'near' | 'past' {
 export const RENEW_SOON_DAYS = 90
 
 /**
+ * **오늘 할 일 "30일 안에 만료"** 의 날 수(screens.md "대시보드", 03-decisions 13-401 ③ · 리뷰 R-354) — 오늘부터 이 날 수 안이거나 지난 날짜.
+ * 오늘 할 일의 건수(expiry)와 그 항목이 여는 자산 목록의 조건(lifecycle `?due=warranty`)이 같은 값을 쓴다.
+ */
+export const TODAY_DUE_DAYS = 30
+
+/**
  * 상대 시각 — 대시보드 "최근 변경" 의 "10분 전" · "1시간 전" · "어제"(screens.md "대시보드", 단계 U-7b). 하루를 넘으면
  * 한국 달력으로 센다 — 23시의 일을 다음 날 1시에 "어제" 라고 적는다. 일주일이 넘으면 날짜(YYYY-MM-DD)다.
  */

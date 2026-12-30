@@ -262,9 +262,22 @@ export function eolPrefill(p: { acquiredOn: string; years: number | null; touche
 export const ASSET_BUTTONS: readonly AssetButton[] = ['IN_USE', 'IN_STOCK', 'WIPE_REQUIRED', 'REPAIR', 'LOST', 'DISPOSED']
 
 /** 자산 목록 주소의 거르기 이름 — 쪽 번호(`page`) · 쪽 크기(`size`)는 거르기가 아니라 없다. 이 밖의 이름은 버린다 */
+/**
+ * **무상 수리 만료가 `withinDays` 안이거나 지난** 자산(폐기 제외)의 조건 — 오늘 할 일 "30일 안에 만료" 의 건수(`listWarrantyDue`)와
+ * 그 항목이 여는 자산 목록(`?due=warranty`)이 이 하나를 쓴다(03-decisions 13-401 ③ · 리뷰 R-354). 지난 것도 넣는다 — 놓친 것이 조용히 사라지면 위험하다.
+ */
+export function warrantyDueWhere(today: string, withinDays: number) {
+  const until = new Date(`${today}T00:00:00.000Z`)
+  until.setUTCDate(until.getUTCDate() + withinDays)
+  return { warrantyUntil: { not: null, lte: until }, opStatus: { not: 'DISPOSED' as const } }
+}
+
+/** `?due=` 의 값 — 오늘 할 일에서 온다. 필터 칸은 없다(screens/lifecycle "30일 안에 만료 조건") */
+export const ASSET_DUE = ['warranty'] as const
+
 export const ASSET_QUERY_KEYS = [
   'classId', 'status', 'statusOp', 'opStatus', 'holderId', 'orgId', 'warranty', 'eol', 'auditUnchecked', 'managerLeft', 'managerId',
-  'attrEmpty', 'q', 'media', 'carry', 'security', 'cloud', 'domain', 'recovery', 'mark', 'location',
+  'attrEmpty', 'q', 'media', 'carry', 'security', 'cloud', 'domain', 'recovery', 'mark', 'location', 'due',
 ] as const
 export type AssetQuery = Partial<Record<(typeof ASSET_QUERY_KEYS)[number], QueryValue>>
 
@@ -340,6 +353,8 @@ export function assetFilterOf(q: AssetQuery, c: AssetQueryChoices): AssetQueryFi
       cloudMissing: one(q.cloud) === 'missing' || undefined,
       // 도메인 · 인증서 자동 확인 사흘 이상 실패(03-flows 33 · R-237) — 오늘 할 일 "자동 확인 실패 n건" 에서 온다(`domain=fail`)
       domainFail: one(q.domain) === 'fail' || undefined,
+      // 무상 수리 30일 안 · 지난 것(13-401 ③ · R-354) — 오늘 할 일 "30일 안에 만료" 에서 온다(`due=warranty`). 오늘 할 일의 건수와 같은 조건
+      dueWarranty: one(q.due) === 'warranty' || undefined,
       // 복구 계획(03-flows 40 · R-256) — 칸이 없으면(기능 꺼짐 · 핵심 자산 0대) 무시한다
       recovery: c.recovery ? oneOf(q.recovery, RECOVERY_FILTERS) : undefined,
       // 표시(03-flows 42 · R-271) — 칸이 없으면(기능 꺼짐 · 그릴 것 없음) 무시한다
@@ -370,6 +385,7 @@ export function assetQueryOf(f: AssetQueryFilter): Record<string, string[]> {
     security: x.security ? ['fail'] : [],
     cloud: x.cloudMissing ? ['missing'] : [],
     domain: x.domainFail ? ['fail'] : [],
+    due: x.dueWarranty ? ['warranty'] : [],
     recovery: x.recovery ? [x.recovery] : [],
     mark: x.mark ? [x.mark] : [],
     location: x.location ? [x.location] : [],
@@ -397,6 +413,7 @@ export function assetSentenceRows(
     { subject: ko.sentenceOrg, labels: names(c.orgs, (v) => v.path, x.orgIds), op: 'or' },
     { subject: ko.sentenceWarranty, labels: windowText(x.warranty), op: 'or' },
     { subject: ko.sentenceEol, labels: windowText(x.eol), op: 'or' },
+    { subject: ko.sentenceWarranty, labels: x.dueWarranty ? [ko.dueWarranty] : [], op: 'or' },
     { labels: x.recovery ? [ko.recovery.filterValue[x.recovery]!] : [], op: 'or' },
     { labels: x.mark ? [x.mark === 'public' ? publicText.filterPublic : x.mark === 'weak' ? ko.wireless.filterWeak : x.mark === 'internet' ? ko.internet.filter : publicText.candidateFilter] : [], op: 'or' },
     {

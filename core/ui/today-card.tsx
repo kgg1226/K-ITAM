@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { countText } from '@/core/domain/money-view'
 
 /**
  * 대시보드 "오늘 할 일" 카드 하나(screens.md "대시보드", 시안 Ex01). 카드의 값은 그 일을 가진 모듈이 `today` 등록으로
@@ -24,7 +25,10 @@ export function TodayCard({ tone, label, count, sub, href, numWarn = false, titl
   return (
     // 이름은 따로 주지 않는다 — 읽히는 이름이 보이는 글(숫자 · 이름 · 보조 줄) 그대로다(WCAG 2.5.3, 13-298 ⑥ · 리뷰 R-252)
     <Link href={href} className={`today-card${look ? ` today-card--${look}` : ''}`} title={title}>
-      <strong className={numWarn && count > 0 ? 'today-card__num is-warn' : 'today-card__num'}>{count}</strong>
+      {/* 네 자리부터 16px · 쉼표(13-401 ③ · R-354) — 28px 그대로면 56px 원을 벗어난다. 원의 크기 · 색은 같다 */}
+      <strong className={['today-card__num', numWarn && count > 0 ? 'is-warn' : '', count >= 1000 ? 'is-long' : ''].filter(Boolean).join(' ')}>
+        {countText(count)}
+      </strong>
       <div className="today-card__text">
         <h3 className="today-card__label">{label}</h3>
         <p className="today-card__sub">{sub}</p>
