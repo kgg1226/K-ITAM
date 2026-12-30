@@ -94,7 +94,8 @@ async function plainUser(browser: Browser, page: Page, tag: string) {
   return { ctx, user }
 }
 
-const TITLES = ['하드웨어 자산', '월간 비용', '시트 사용', '내년 소프트웨어 예상 비용', '앞으로 12개월 갱신 일정']
+// 월간 비용이 맨 앞 전체 너비(리뷰 R-337, 13-393 ①)
+const TITLES = ['월간 비용', '하드웨어 자산', '시트 사용', '내년 소프트웨어 예상 비용', '앞으로 12개월 갱신 일정']
 
 test('인포그래픽 카드 — 최고 관리자는 다섯, 밝은 · 어두운 × 1280 · 390px 에서 넘침 없음(R-126)', async ({ page }) => {
   const errors = watchErrors(page)
@@ -107,7 +108,7 @@ test('인포그래픽 카드 — 최고 관리자는 다섯, 밝은 · 어두운
       await expect(page.locator('.dash__figures .info-card__title')).toHaveText(TITLES)
       // 예시 데이터가 있으므로 그래프가 그려진다 — 시트 격자 · 12개월 막대 · 갱신 타임라인 · 도넛
       await expect(page.getByRole('region', { name: '시트 사용' }).getByRole('img', { name: /^사용 \d+시트, 미사용 \d+시트$/ })).toHaveCount(1)
-      await expect(page.getByRole('region', { name: '월간 비용', exact: true }).getByRole('img', { name: /\d{4}\/\d\d ₩/ })).toHaveCount(1)
+      await expect(page.getByRole('region', { name: '월간 비용', exact: true }).getByRole('region', { name: /^\d{4}\/\d\d부터 \d{4}\/\d\d까지 달마다 월간 비용$/ })).toHaveCount(1)
       await expect(page.getByRole('region', { name: '앞으로 12개월 갱신 일정' }).locator('.info-card__empty')).toHaveCount(0)
       await expect(page.getByRole('region', { name: '하드웨어 자산' }).locator('.hw-donut__ring')).toHaveCount(1)
       expect(await overflowsX(page), `${theme} ${width}`).toBe(false)

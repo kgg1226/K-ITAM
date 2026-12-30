@@ -75,9 +75,9 @@ test('월간 비용 카드 누적 막대 · 범례 합 · 카드 배치, 미사�
   expect(Math.abs(m.width - fc.width)).toBeLessThan(1)
   expect(m.width).toBeGreaterThan(hw.width * 2)
   expect(fc.y).toBeGreaterThan(hw.y + hw.height)
-  // 내년 예상 카드의 두 막대가 그려진다(높이 16px — 막대 칸 스타일을 지우지 않았는지)
+  // 내년 예상 카드의 두 막대가 색으로 그려진다(막대 색 스타일 .info-bar__seg--n 을 지우지 않았는지)
   for (const bar of await page.getByRole('region', { name: '내년 소프트웨어 예상 비용', exact: true }).locator('.info-forecast__bar').all()) {
-    expect((await bar.boundingBox())!.height).toBe(16)
+    expect(await bar.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)')
   }
   // 하드웨어 범례는 1280px 에서 도넛 옆
   const ring = (await page.locator('.hw-donut__ring').boundingBox())!
