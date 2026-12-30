@@ -173,7 +173,7 @@ export function AssetTable({ rows, locale, pickSource, canExport = false, siteWo
           {open === 'assign' && pickSource && (
             <span className="bulk-bar__form">
               <label htmlFor="bulk-holder" className="sr-only">{ko.bulkAssignTo}</label>
-              <PersonPick id="bulk-holder" source={pickSource} value={null} label={ko.bulkAssignTo} disabled={busy}
+              <PersonPick id="bulk-holder" source={pickSource} value={null} label={ko.bulkAssignTo} emptyLabel={ko.pickHolderEmpty} disabled={busy}
                 onChange={(p) => { setHolderId(p?.id ?? ''); setHolderNoPledge(Boolean(p?.noPledge)) }} />
               {holderId && holderNoPledge && <span className="assign-pledge" role="status">{ko.holderNoPledge}</span>}
               <button type="button" className="btn btn--primary" disabled={!holderId || busy}

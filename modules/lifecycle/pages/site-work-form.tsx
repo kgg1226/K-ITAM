@@ -113,7 +113,7 @@ export function SiteWorkDialog({ ids, pickSource, me, vendors, today, openAtStar
           {v.workerType === 'PERSON' ? (
             <div className="log-review__field">
               <label htmlFor={`${id}-worker`}>{ko.siteWork.workerPerson}</label>
-              <PersonPick key={`w${round}`} id={`${id}-worker`} source={pickSource} value={null} label={ko.siteWork.workerPerson}
+              <PersonPick key={`w${round}`} id={`${id}-worker`} source={pickSource} value={null} label={ko.siteWork.workerPerson} emptyLabel={ko.pickWorkerEmpty}
                 onChange={(p) => set({ workerId: p?.id ?? '' })} />
             </div>
           ) : (
@@ -129,7 +129,7 @@ export function SiteWorkDialog({ ids, pickSource, me, vendors, today, openAtStar
           )}
           <div className="log-review__field">
             <label htmlFor={`${id}-approver`}>{ko.siteWork.approver}</label>
-            <PersonPick key={`a${round}`} id={`${id}-approver`} source={pickSource} value={null} label={ko.siteWork.approver}
+            <PersonPick key={`a${round}`} id={`${id}-approver`} source={pickSource} value={null} label={ko.siteWork.approver} emptyLabel={ko.pickApproverEmpty}
               skip={blockedIds} onChange={(p) => set({ approverId: p?.id ?? '' })} />
           </div>
           <div className="log-review__field">

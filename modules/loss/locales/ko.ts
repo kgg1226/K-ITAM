@@ -77,6 +77,7 @@ export const ko = {
     checkTitle: '실제 사고가 아닌 모의훈련입니다',
     fixedTitle: '자산 없이 시작한 신고는 훈련만 가능',
     asset: '자산',
+    assetEmpty: '자산 선택',
     assetSearch: '자산 검색',
     noAsset: '자산 없음',
     checks: (n: number, m: number) => `확인 항목 ${n} / ${m}`,

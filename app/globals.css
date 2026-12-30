@@ -1909,7 +1909,7 @@ a.soon-card__kind--link:hover { text-decoration: underline; }
 }
 /* 고르기 칸은 제 내용 폭, 최대 240px — 넘으면 고른 값을 말줄임(design-system 필터 줄 · 13-176 ⑤, 리뷰 R-91 나). 줄 전체 글은 펼친 목록이 보인다 */
 .filter-bar__form select { max-width: 240px; text-overflow: ellipsis; }
-.filter-bar__form .pick--one { max-width: 240px; min-width: 160px; }
+.filter-bar__form .pick--one { width: auto; max-width: 240px; min-width: 160px; }
 .filter-bar__form .pick__value .pick__name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 필터 줄의 빈 칸 "전체" 는 옆 선택 칸과 같은 글자색 */
 .filter-bar__form .pick__placeholder { color: var(--tx); }
@@ -3554,6 +3554,18 @@ a.op-toggle__btn:hover { background: var(--hover); }
 .pick__check { flex: 0 0 1em; color: var(--a700); }
 .pick__who { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .pick--one { position: relative; }
+/* 한 사람 칸의 기본 너비(03-decisions 13-362 ② · 리뷰 R-338) — 내용 너비를 따르면 빈 칸이 22px 로 축소된다. :where 로 부모가 정한 너비가 이긴다 */
+:where(.pick--one) { min-width: 12.5rem; max-width: 100%; }
+/* 버튼과 한 줄에 놓인 칸(할당 구획 · 일괄 처리 막대) — 이름을 선택하거나 지워도 너비가 변하지 않게 고정한다 */
+.actions__panel > .pick--one, .actions__field > .pick--one, .bulk-bar__form > .pick--one { width: 12.5rem; }
+@media (max-width: 480px) {
+  :where(.pick--one) { min-width: 0; width: 100%; }
+  .actions__panel > .pick--one, .actions__field > .pick--one, .bulk-bar__form > .pick--one { width: 100%; }
+  .actions__field:has(> .pick--one), .bulk-bar__form:has(> .pick--one) { flex-basis: 100%; }
+}
+/* 긴 이름은 칸 안에서 말줄임 — 이름을 선택하거나 지워도 칸 너비가 변하지 않는다 */
+.pick--one .pick__value { overflow: hidden; }
+.pick--one .pick__value .pick__name, .pick--one .pick__value .pick__placeholder { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pick__field { display: flex; align-items: center; min-height: 32px; border: 1px solid var(--bd2); border-radius: 6px; background: var(--bg); }
 .pick__placeholder { color: var(--tx3); }
 .pick__value { flex: 1; min-width: 0; min-height: 30px; padding: 0 10px; border: 0; background: none; text-align: left; color: var(--tx); font: inherit; cursor: pointer; }

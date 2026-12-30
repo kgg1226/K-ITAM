@@ -60,7 +60,7 @@ export function ReportForm({ assetId, back, drill = 'none', done }: {
       {drill === 'fixed' && (
         <div className="incidents__report-asset">
           <label htmlFor="drill-asset">{ko.drill.asset}</label>
-          <PersonPick id="drill-asset" source={DRILL_ASSETS} value={null} onChange={setPick} label={ko.drill.asset} />
+          <PersonPick id="drill-asset" source={DRILL_ASSETS} value={null} onChange={setPick} label={ko.drill.asset} emptyLabel={ko.drill.assetEmpty} />
         </div>
       )}
       <label>

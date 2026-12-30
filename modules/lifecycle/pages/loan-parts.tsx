@@ -58,7 +58,7 @@ export function ApproverField({ pickSource, onChange, className }: {
   return (
     <div className={className}>
       <label htmlFor={`${id}-approver`}>{ko.loan.approver}</label>
-      <PersonPick id={`${id}-approver`} source={pickSource} value={null} label={ko.loan.approver}
+      <PersonPick id={`${id}-approver`} source={pickSource} value={null} label={ko.loan.approver} emptyLabel={ko.pickApproverEmpty}
         onChange={(p) => onChange(p?.id ?? '')} />
     </div>
   )

@@ -89,7 +89,7 @@ export function AssetActions({
       {open === 'ASSIGN' && (
         <div className="actions__panel">
           <label htmlFor="holder">{ko.pickHolder}</label>
-          <PersonPick id="holder" source={pickSource} value={null} label={ko.pickHolder}
+          <PersonPick id="holder" source={pickSource} value={null} label={ko.pickHolder} emptyLabel={ko.pickHolderEmpty}
             extras={orgs.length > 0 && !removable ? [{ value: SHARED, label: ko.sharedHolder }] : []}
             onChange={(p) => { setHolderId(p?.id ?? ''); setHolderNoPledge(Boolean(p?.noPledge)) }} />
           {holderId && holderNoPledge && <p className="assign-pledge" role="status">{ko.holderNoPledge}</p>}
