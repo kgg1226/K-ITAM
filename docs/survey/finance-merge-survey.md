@@ -1,6 +1,6 @@
 # 통합 묶음 7 — 대시보드와 비용 화면의 중복 정리 — 조사
 
-> v0.2 · 2026-12-29 · 디자인 합의(7절)와 변경안 측정, 결정 보드 게시(8절). v0.1 현황 조사와 로컬 실행 측정. 기획 후보 P-109(`docs/review/planning-backlog.md`). 03-decisions 13-372 ② 에 따라 묶음 1 ~ 6 이 모두 지적으로 넘어간 뒤 다음 묶음으로 연다(1절). 코드 · 화면 · 설계 문서는 변경하지 않는다.
+> v0.3 · 2026-12-30 · 운영자 결정 반영(8절). v0.2(2026-12-29) 디자인 합의(7절)와 변경안 측정, 결정 보드 게시(8절). v0.1 현황 조사와 로컬 실행 측정. 기획 후보 P-109(`docs/review/planning-backlog.md`). 03-decisions 13-372 ② 에 따라 묶음 1 ~ 6 이 모두 지적으로 넘어간 뒤 다음 묶음으로 연다(1절). 코드 · 화면 · 설계 문서는 변경하지 않는다.
 > 근거: main `d80918b8` 의 코드(`modules/cost/slot.ts` · `modules/cost/pages/dash-info.tsx` · `dash-finance.tsx` · `dash-month.tsx` · `cost-dashboard.tsx` · `finance-*.tsx`)와 `docs/screens/lifecycle-dashboard.md`, `docs/screens/cost.md` "재무 상세", `docs/flows/cost.md` 13, `docs/rulebook/04-ui-menu.md`. 측정은 같은 커밋을 예시 데이터(`scripts/seed-demo-cost.ts`)로 실행한 결과다.
 
 ## 1. 선정 이유
@@ -130,3 +130,5 @@
 2. 재무 상세 넷을 비용·계약의 탭으로 옮길지 (권고 1안 탭 일곱 개)
 
 1 만 채택하면 감가상각 화면의 진입 경로가 없어지므로 2 도 함께 채택해야 한다. 답을 받으면 결정 기록과 지적을 개설하고 `docs/screens/lifecycle-dashboard.md` · `docs/screens/cost.md` · `docs/flows/cost.md` 13 · `docs/rulebook/04-ui-menu.md` 를 수정한다.
+
+**결정(2026-12-30 운영자)** — "권고안들 모두 수용". 두 질문 모두 1안으로 확정했다(03-decisions 13-393). 지적은 R-336(탭 통합)과 R-337(대시보드 구획 삭제)이며 이 순서로 개발한다.
