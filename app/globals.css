@@ -1042,6 +1042,45 @@ a.today-card:hover { background: var(--hover); }
 /* 곧 만료 · 최근 변경(screens.md "대시보드", 시안 Main.png, 단계 U-7b) — 오늘 할 일과 비용 카드 사이에 두 칸 */
 .dash__soon { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 16px; margin: 0 0 20px; }
 .dash__soon > .panel { margin: 0; min-width: 0; }
+.dash__soon > .panel:empty { display: none; }
+/* 시작 순서가 보이는 동안 카드가 모두 빈 상태로 빠지면 자리(간격)도 남기지 않는다(리뷰 R-342) */
+.dash__figures:not(:has(> .panel > *)), .dash__soon:not(:has(> .panel > *)) { display: none; }
+
+/* 시작 순서(screens/lifecycle-dashboard "시작 순서", 13-396 · 리뷰 R-342, 기준 그림 mockup/first-30min-1230/1-start-order.png) —
+   번호 원 · 이름 · 보조 글자 · 버튼. 단계 사이는 가는 선, 다음 단계는 채운 원 + 주 버튼, 완료는 청록 체크. 720px 이하는 세로 목록 */
+.start-order { margin: 0 0 20px; padding: 16px 24px 20px; border: 1px solid var(--bd); border-radius: 10px; background: var(--bg); }
+.start-order__head { display: flex; align-items: baseline; gap: 12px; margin: 0 0 16px; }
+.start-order__title { margin: 0; font-size: 16px; font-weight: 650; }
+.start-order__count { font-size: 12px; color: var(--tx3); }
+.start-order__hide {
+  margin-left: auto; min-height: 24px; padding: 0 4px; border: 0; background: none; font-size: 12px; color: var(--tx3); cursor: pointer;
+}
+.start-order__hide:hover { color: var(--tx); text-decoration: underline; }
+.start-order__error { flex-basis: 100%; margin: 0; }
+.start-order__steps { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
+.start-order__steps li { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 0 6px; text-align: center; }
+.start-order__steps li + li::before {
+  content: ''; position: absolute; top: 12px; right: calc(50% + 18px); left: calc(-50% + 18px); border-top: 1px solid var(--bd);
+}
+.start-order__mark {
+  width: 24px; height: 24px; flex: none; box-sizing: border-box; border-radius: 999px; border: 1px solid var(--tx3); color: var(--tx2);
+  display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; margin: 0 0 4px;
+}
+.start-order__steps li.is-next .start-order__mark { background: var(--a700); border-color: var(--a700); color: var(--on-a); }
+.start-order__steps li.is-done .start-order__mark { border-color: var(--a700); color: var(--a700); }
+.start-order__name { font-size: 13px; font-weight: 650; color: var(--tx); }
+.start-order__sub { font-size: 12px; color: var(--tx3); margin: 0 0 6px; }
+.start-order__steps .btn { margin-top: auto; }
+@media (max-width: 720px) {
+  .start-order { padding: 16px; }
+  .start-order__steps { grid-template-columns: 1fr; gap: 8px; }
+  .start-order__steps li { flex-direction: row; text-align: left; gap: 10px; padding: 0; }
+  .start-order__steps li + li::before { content: none; }
+  .start-order__mark { margin: 0; }
+  .start-order__name { flex: 1; min-width: 0; }
+  .start-order__sub { display: none; }
+  .start-order__steps .btn { margin: 0; }
+}
 .soon-card {
   height: 100%; box-sizing: border-box; padding: 20px; border: 1px solid var(--bd); border-radius: 10px; background: var(--bg);
   display: flex; flex-direction: column; gap: 12px;

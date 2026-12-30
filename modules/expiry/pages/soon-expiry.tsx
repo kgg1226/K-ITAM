@@ -15,9 +15,11 @@ import { canManageCost } from '@/core/domain/auth/policy'
  * 칸 넷(03-decisions 13-193 ③, screens "표기 다듬기") — **종류 꼬리표**("계약 갱신" · "무상 수리") · 대상 · 날짜 · 남은 날.
  * 남은 날은 "n일 남음" / "n일 지남" 한 꼴(0 은 "오늘") — 지남은 위험색, 7일 안은 경고색. 색만으로 뜻을 전하지 않는다 — 글이 말한다.
  */
-export default async function SoonExpiry({ ctx, locale }: PanelProps) {
+export default async function SoonExpiry({ ctx, locale, starting }: PanelProps) {
   const rows = await listDueSoon(ctx)
   const canRenew = canManageCost(ctx)
+  // 시작 순서가 보이는 동안 빈 카드는 그리지 않는다(리뷰 R-342)
+  if (starting && rows.length === 0) return null
   return (
     <section className="soon-card" aria-labelledby="soon-expiry-title">
       <h2 id="soon-expiry-title">{ko.soonTitle}</h2>

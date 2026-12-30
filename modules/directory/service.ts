@@ -2397,3 +2397,17 @@ export async function getPeopleSyncLine(
   const days = daysBetween(kstToday(firstFail?.startedAt ?? last.startedAt), kstToday(now))
   return { state: 'FAILING', days, warn: integrationWarn(days), excluded }
 }
+
+/**
+ * 대시보드 시작 순서 "조직 · 직무" · "임직원" 단계의 완료 여부(flows/core-common 49, 리뷰 R-342) — **있는지만** 읽는다(건수를 세지 않는다).
+ * 조직은 있고 직무가 없으면 버튼을 "직무 추가" 로 바꾼다. 임직원은 2명부터 완료 — 최고 관리자는 첫 로그인 직후 본인을 등록하므로(4절)
+ */
+export async function findStartStepState(step: 'org-role' | 'people'): Promise<{ done: boolean; action?: { button: string; href: string } }> {
+  if (step === 'people') return { done: (await prisma.person.findMany({ select: { id: true }, take: 2 })).length >= 2 }
+  const [org, role] = await Promise.all([
+    prisma.org.findFirst({ select: { id: true } }),
+    prisma.jobRole.findFirst({ select: { id: true } }),
+  ])
+  if (org && !role) return { done: false, action: { button: ko.startStep.roleAdd, href: '/settings/job-roles?new=1' } }
+  return { done: org !== null && role !== null }
+}

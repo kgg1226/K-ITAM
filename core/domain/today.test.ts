@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { reasonsSub, todayZones, zoneFold, type TodayCell, type TodayItem, type TodayLoaded } from './today'
+import { reasonsSub, todayWorthShowing, todayZones, zoneFold, type TodayCell, type TodayItem, type TodayLoaded } from './today'
 
 const item = (label: string, count: number, more: Partial<TodayItem> = {}): TodayItem => ({ label, count, sub: '-', href: '/x', ...more })
 const ok = (zone: TodayLoaded['zone'], order: number, ...items: TodayItem[]): TodayLoaded => ({ zone, order, ok: true, items })
@@ -96,5 +96,22 @@ describe('오늘 할 일 구역 나누기(13-376 · 13-377 · 13-378 · 리뷰 R
     expect(reasonsSub([], more, ['사람 없음', '이메일 중복'])).toBe('사람 없음 · 이메일 중복')
     expect(reasonsSub([], more, ['퇴사자 사용', '책임자 퇴사', '연동에 없음'])).toBe('퇴사자 사용 · 책임자 퇴사 외 1')
     expect(reasonsSub(['이메일 중복'], more, ['사람 없음', '이메일 중복'])).toBe('이메일 중복')
+  })
+})
+
+// 시작 순서가 보이는 동안의 오늘 할 일(screens/lifecycle-dashboard "시작 순서", 03-decisions 13-396 · 리뷰 R-342)
+describe('시작 순서가 보이는 동안 — 건수가 있는 항목이나 오류 줄이 있을 때만 그린다', () => {
+  const item = (count: number): TodayItem => ({ label: '정기 점검', count, sub: '집계 기준', href: '/x' })
+  it('0건 항목 · 불러오지 못한 칸만 있으면 그리지 않는다', () => {
+    expect(todayWorthShowing(todayZones([
+      { zone: 'action', order: 1, ok: true, items: [item(0)] },
+      { zone: 'check', order: 2, ok: false },
+    ]))).toBe(false)
+  })
+  it('1건 이상인 항목이 있으면 그린다', () => {
+    expect(todayWorthShowing(todayZones([{ zone: 'check', order: 1, ok: true, items: [item(0), item(1)] }]))).toBe(true)
+  })
+  it('외부 연동 오류 줄이 있으면 그린다', () => {
+    expect(todayWorthShowing(todayZones([{ zone: 'error', order: 1, ok: true, items: [{ ...item(1), label: 'PC 보안' }] }]))).toBe(true)
   })
 })

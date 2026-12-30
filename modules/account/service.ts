@@ -3780,3 +3780,8 @@ export async function updateUnlistedApp(ctx: Ctx, input: UnlistedKey & { exclude
     return { done: 1 }
   })
 }
+
+/** 대시보드 시작 순서 "소프트웨어" 단계의 완료 여부(flows/core-common 49, 리뷰 R-342) — 소프트웨어가 **있는지만** 읽는다 */
+export async function findStartStepState(): Promise<{ done: boolean }> {
+  return { done: (await prisma.software.findFirst({ select: { id: true } })) !== null }
+}

@@ -23,6 +23,11 @@ export const slot: Slot = {
   // 대시보드 카드 · 자산 상세 구매 정보 · 조직 비용(04-architecture "화면 조각", 단계 U-7). 대시보드 조각은 `cost` 조회 권한도
   // 그 카드의 공개 설정도 없으면 조각을 부르지 않는다 — 요청 자체가 나가지 않는다(05-questions X-1).
   // 구매 정보는 그 자산의 관리 책임자 열을 따르므로(07-permissions) 조각 안에서 자산을 읽은 뒤 판정한다.
+  // 대시보드 시작 순서의 단계(04-architecture-slots `guideSteps`, flows/core-common 49 · 리뷰 R-342)
+  guideSteps: [{
+    id: 'contract', ...ko.contractStartStep, href: '/contracts/new', can: canManageCost,
+    done: async () => { const { findStartStepState } = await import('./service'); return () => findStartStepState() },
+  }],
   panels: [
     // 카드 줄(03-decisions 13-226 · 13-393 ①) — 월간 비용(5, 전체 너비) → 하드웨어 자산(lifecycle, 10) → 시트 사용 · 내년 예상 · 갱신 일정(20).
     // 월간 비용은 예전 월 환산 카드처럼 `cost.dashSoftware` 만, 나머지 셋은 재무 상세와 같은 판정(`cost` 조회 + `cost.dashSoftware`)

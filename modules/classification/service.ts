@@ -826,3 +826,8 @@ export async function moveClass(
 function isUniqueViolation(e: unknown): boolean {
   return typeof e === 'object' && e !== null && (e as { code?: string }).code === 'P2002'
 }
+
+/** 대시보드 시작 순서 "분류" 단계의 완료 여부(flows/core-common 49, 리뷰 R-342) — 분류가 **있는지만** 읽는다. 권한은 모음 함수(`startOrderOf`)가 먼저 본다 */
+export async function findStartStepState(): Promise<{ done: boolean }> {
+  return { done: (await prisma.classification.findFirst({ select: { id: true } })) !== null }
+}

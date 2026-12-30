@@ -20,7 +20,7 @@ import {
   countImportReverts, planImportRevert, registerImported, revertDeadline, revertImported, transitionImported, updateImported,
   type ImportTransition,
 } from '@/core/app/asset/import'
-import { listAssetBriefs, listAssetsByKeys, type ImportAssetDto } from '@/modules/lifecycle/reads'
+import { hasAnyAsset, listAssetBriefs, listAssetsByKeys, type ImportAssetDto } from '@/modules/lifecycle/reads'
 import {
   findLeafClassByCode, getClassCode, listLeafClassPaths, listRemovableClassIds, listResolvedAttrDefs, validateAttrs, type AttrDefDto, type ClassPathDto,
 } from '@/modules/classification/reads'
@@ -577,4 +577,9 @@ export async function getImportTemplate(ctx: Ctx, classIds: string[]): Promise<{
   if (!canImportAssets(ctx)) throw new NotFound()
   const t = await templateOf(ctx, classIds, true)
   return { filename: t.filename!, body: toCsv(t.header, [t.example]) }
+}
+
+/** 대시보드 시작 순서 "자산" 단계의 완료 여부(flows/core-common 49, 리뷰 R-342) — 자산이 **있는지만** 읽는다 */
+export async function findStartStepState(): Promise<{ done: boolean }> {
+  return { done: await hasAnyAsset() }
 }

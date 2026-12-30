@@ -3,6 +3,8 @@
 import { common } from '@/core/locales/ko'
 
 export const ko = {
+  /** 대시보드 시작 순서의 단계(flows/core-common 49, screens/lifecycle-dashboard "시작 순서", 리뷰 R-342) */
+  classStartStep: { label: '분류', sub: '노트북 · 모니터', button: '분류 추가' },
   ...common,
 
   classTitle: '분류 관리',

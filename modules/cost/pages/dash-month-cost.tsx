@@ -22,7 +22,7 @@ type Point = MonthCostTrendDto['points'][number]
  * - 최근 12개월 누적 막대(`FinStack`) — 아래부터 월 결제 `--paid` · 연 결제 월분 `--accrued` · 하드웨어 감가상각 `--cg`, 막대 위 합계는 "₩195.5만"(13-380),
  *   이번 달은 굵은 글자. 구간별 금액과 전월 대비 % 는 칸의 title 과 숨은 글. 막대는 `cost` 조회와 `cost.amount` 가 보일 때만(service 가 판정).
  */
-export default async function DashMonthCost({ ctx, locale }: PanelProps) {
+export default async function DashMonthCost({ ctx, locale, starting }: PanelProps) {
   const [f, trend, cloud] = await Promise.all([
     getSoftwareFigures(ctx),
     canSeeCost(ctx) ? getMonthCostTrend(ctx) : Promise.resolve(null),
@@ -36,6 +36,8 @@ export default async function DashMonthCost({ ctx, locale }: PanelProps) {
   const parts = last ? partsOf(points) : []
   const max = Math.max(...points.map((p) => Number(p.krw)), 0)
   const cloudHref = `${contractListHref(locale)}?cycle=MONTHLY`
+  // 시작 순서가 보이는 동안 빈 카드는 그리지 않는다(리뷰 R-342) — 금액이 0 이고 막대 대신 빈 상태 글이 보일 때
+  if (starting && Number(total) === 0 && cloud.length === 0 && (!trend || points.length < 2 || max === 0)) return null
   return (
     <section className="info-card info-card--month" aria-labelledby="info-month">
       <header className="info-card__head">

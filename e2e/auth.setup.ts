@@ -15,6 +15,18 @@ setup('로그인 상태를 만든다', async ({ page }) => {
 })
 
 /**
+ * **대시보드 시작 순서를 숨겨 둔다**(flows/core-common 49 · 03-decisions 13-396 · 리뷰 R-342). 등록이 없는 DB 에서는 e2e 계정(최고 관리자)에게
+ * 시작 순서가 보이고 그동안 값이 없는 카드가 숨는다 — 새 DB 의 대시보드 카드를 보는 기존 테스트가 단언을 그대로 지키도록 준비 단계에서 숨긴다.
+ * 시작 순서 자체는 `r342-start-order.spec.ts` 가 다시 켜고 보고 끝나면 다시 숨긴다. 일반 설정의 "모두 다시 보기" 를 누르는 테스트도 끝에 다시 숨긴다
+ */
+setup('대시보드 시작 순서를 숨겨 둔다', async ({ browser }) => {
+  const ctx = await browser.newContext({ storageState: STATE, extraHTTPHeaders: { origin: 'http://localhost:3000' } })
+  const res = await ctx.request.post('http://localhost:3000/api/settings/guides', { data: { key: 'start-order' } })
+  await ctx.close()
+  if (res.status() !== 204) throw new Error(`시작 순서를 숨기지 못했다: ${res.status()}`)
+})
+
+/**
  * **설치한 날을 2년 전으로 앞당긴다**(03-flows 26 "설치한 날", 03-decisions 13-395 · 리뷰 R-341). 정기 점검은 설치한 날 — 가장 먼저 생성된
  * 로그인 계정(시드의 기본 계정)의 생성일 — 이 속한 기간부터 확인하므로, 빈 DB 에 시드만 넣은 CI 에서는 "기한 지남" 줄이 하나도 없다.
  * 기한 지남 · 앞 기간 줄을 보는 화면 테스트(r188 · r264 · r191 · r197 · r224 · r239 · r278 등)가 단언을 그대로 지키도록 준비 단계에서

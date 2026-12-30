@@ -21,6 +21,12 @@ export const slot: Slot = {
   ],
   // 가져오기 종류(flows/integrity 14-0) — 이력 · 적용 취소는 자산에만 있다
   imports: [{ kind: 'asset', order: 1, label: ko.importKindAsset, can: canImportAssets, load: () => import('./pages/import-asset') }],
+  // 대시보드 시작 순서의 단계(04-architecture-slots `guideSteps`, flows/core-common 49 · 리뷰 R-342)
+  guideSteps: [{
+    id: 'asset', label: ko.assetStartStep.label, sub: ko.assetStartStep.sub, button: ko.assetStartStep.button, buttonName: ko.assetStartStep.name,
+    href: '/import?kind=asset', can: canImportAssets,
+    done: async () => { const { findStartStepState } = await import('./service'); return () => findStartStepState() },
+  }],
   jobs: [
     {
       // 원본 1개월 · 묶음·충돌 적용 뒤 3개월(05-operations "보관 기간 정리").

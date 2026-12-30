@@ -94,3 +94,11 @@ export function reasonsSub(labels: readonly string[], more: (n: number) => strin
   if (shown.length === 0) return null
   return shown.length > 2 ? `${shown.slice(0, 2).join(' · ')} ${more(shown.length - 2)}` : shown.join(' · ')
 }
+
+/**
+ * 대시보드 시작 순서가 보이는 동안 오늘 할 일 카드를 그릴 값이 있는가(screens/lifecycle-dashboard "시작 순서", 03-decisions 13-396 · 리뷰 R-342) —
+ * 건수가 1 이상인 항목이나 외부 연동 오류 줄이 있을 때만. 0건 항목과 불러오지 못한 칸만 있으면 그리지 않는다
+ */
+export function todayWorthShowing(view: TodayView): boolean {
+  return view.errors.length > 0 || view.zones.some((z) => z.cells.some((c) => c.kind === 'item' && c.item.count > 0))
+}

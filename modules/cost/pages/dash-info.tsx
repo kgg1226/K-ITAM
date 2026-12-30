@@ -18,7 +18,7 @@ const t = ko.info
  * **값 · 공개 범위 · 누르면 가는 목록은 그대로**이고 형태만 바뀐다. 재무 상세와 같은 판정(`cost` 조회 + `cost.dashSoftware`). 금액은 `cost.amount` 가
  * 숨김이면 서버가 싣지 않는다. 그래프마다 같은 값을 `aria-label` 로 준다. 값이 적을 때(0건 · ₩0)는 빈 그래프 대신 한 줄(시안 InfographicEmpty).
  */
-export default async function DashInfo({ ctx, locale }: PanelProps) {
+export default async function DashInfo({ ctx, locale, starting }: PanelProps) {
   if (!dashInfoCardsOf(ctx).includes('seats')) return null
   const [idle, forecast, renew, soon] = await Promise.all([
     getIdleSeatsFinance(ctx, { months: 3 }),
@@ -26,13 +26,26 @@ export default async function DashInfo({ ctx, locale }: PanelProps) {
     getRenewalsFinance(ctx, { range: 12, currency: 'all' }),
     listRenewals(ctx, RENEW_SOON_DAYS),
   ])
+  // 시작 순서가 보이는 동안 빈 상태 글만 보일 카드는 그리지 않는다(리뷰 R-342) — 판정은 카드마다
   return (
     <>
-      <SeatCard x={idle} href={financeIdleSeatsHref(locale)} />
-      <ForecastCard x={forecast} href={financeForecastHref(locale)} />
-      <RenewCard x={renew} soon={soon.length} past={soon.filter((r) => r.days < 0).length} href={financeRenewalsHref(locale)} listHref={`${contractListHref(locale)}?state=renew`} />
+      {!(starting && seatEmpty(idle)) && <SeatCard x={idle} href={financeIdleSeatsHref(locale)} />}
+      {!(starting && forecastEmpty(forecast)) && <ForecastCard x={forecast} href={financeForecastHref(locale)} />}
+      {!(starting && renew.rows.length === 0) && (
+        <RenewCard x={renew} soon={soon.length} past={soon.filter((r) => r.days < 0).length} href={financeRenewalsHref(locale)} listHref={`${contractListHref(locale)}?state=renew`} />
+      )}
     </>
   )
+}
+
+/** 시트 사용 카드가 "상한이 있는 유료 플랜이 없습니다." 만 그리는가 */
+function seatEmpty(x: IdleSeatsFinanceDto): boolean {
+  return x.plans.every((p) => p.cap === null || p.cap === 0)
+}
+
+/** 내년 예상 비용 카드가 빈 상태 글("예상할 비용이 없습니다." · "인상률 미입력")만 그리는가 */
+function forecastEmpty(x: ForecastFinanceDto): boolean {
+  return Number(x.nextYearKrw ?? 0) === 0 && x.rows.length === 0
 }
 
 function SeatCard({ x, href }: { x: IdleSeatsFinanceDto; href: string }) {
