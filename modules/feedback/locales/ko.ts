@@ -3,6 +3,8 @@ import { common } from '@/core/locales/ko'
 import type { FeedbackKind, FeedbackStatus } from '../rules'
 
 export const ko = {
+  // 업무 안내의 단계 이름(flows/core-common 49 · 리뷰 R-343)
+  fbTaskStep: { feedback: '의견 보내기' },
   ...common,
 
   send: '의견 보내기',

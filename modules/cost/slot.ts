@@ -24,7 +24,12 @@ export const slot: Slot = {
   // 그 카드의 공개 설정도 없으면 조각을 부르지 않는다 — 요청 자체가 나가지 않는다(05-questions X-1).
   // 구매 정보는 그 자산의 관리 책임자 열을 따르므로(07-permissions) 조각 안에서 자산을 읽은 뒤 판정한다.
   // 대시보드 시작 순서의 단계(04-architecture-slots `guideSteps`, flows/core-common 49 · 리뷰 R-342)
-  guideSteps: [{
+  guideSteps: [
+    { task: true, id: 'asset-purchase', label: ko.costTaskStep.assetPurchase, href: '/assets', can: canManageCost },
+    { task: true, id: 'contract-register', label: ko.costTaskStep.contractRegister, href: '/contracts/new', can: canManageCost },
+    { task: true, id: 'renew-list', label: ko.costTaskStep.renewList, href: '/finance/renewals', can: canSeeFinanceSoftware },
+    { task: true, id: 'renew', label: ko.costTaskStep.renew, href: '/contracts', can: canManageCost },
+  {
     id: 'contract', ...ko.contractStartStep, href: '/contracts/new', can: canManageCost,
     done: async () => { const { findStartStepState } = await import('./service'); return () => findStartStepState() },
   }],

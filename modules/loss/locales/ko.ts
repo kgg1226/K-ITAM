@@ -1,6 +1,8 @@
 import { common } from '@/core/locales/ko'
 
 export const ko = {
+  // 업무 안내의 단계 이름(flows/core-common 49 · 리뷰 R-343)
+  lossTaskStep: { report: '사고 신고', judge: '사고 판정' },
   ...common,
 
   // 보안 사고 탭(03-flows 8, 03-decisions 13-286 · 리뷰 R-240). 화면 글은 13-247 대로 — 머리 설명 문장을 두지 않는다

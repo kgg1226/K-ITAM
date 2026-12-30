@@ -1,6 +1,6 @@
 # 기능 흐름 — 첨부 · 접속기록 · 기능 켜고 끄기 · 시작 순서와 업무 안내
 
-> v1.2 · 2026-12-30 · 49 시작 순서와 업무 안내 추가(13-396). v1.1 문체 정리(03-decisions 13-384) · `03-flows.md` 에서 분리했다(03-decisions 13-382). 다른 절의 위치는 그 문서의 "문서 구성" 표에 있다.
+> v1.3 · 2026-12-31 · 49 의 사고 신고 권한 이름을 코드와 일치하게 정정 · v1.2 49 시작 순서와 업무 안내 추가(13-396). v1.1 문체 정리(03-decisions 13-384) · `03-flows.md` 에서 분리했다(03-decisions 13-382). 다른 절의 위치는 그 문서의 "문서 구성" 표에 있다.
 
 ## 16 첨부
 
@@ -91,7 +91,7 @@
 | 기기 구매 | 자산 등록 → `/assets/new`(`canRegisterAsset` · lifecycle), 구매 정보 입력 → `/assets`(`canManageCost` · cost) |
 | 소프트웨어 구매 | 소프트웨어 등록 → `/software?new=1`(`canManageAccount` · account), 계약 등록 → `/contracts/new`(`canManageCost` · cost), 계정 할당(입사와 같음) |
 | 계약 갱신 | 갱신 예정 → `/finance/renewals`(그 탭의 조회 권한 · cost), 갱신 → `/contracts`(`canManageCost` · cost) |
-| 분실 | 사고 신고 → `/assets`(`canRegisterAsset` · loss), 사고 판정 → `/incidents`(`canJudgeLoss` · loss) |
+| 분실 | 사고 신고 → `/assets`(`canReportLost` · loss), 사고 판정 → `/incidents`(`canJudgeLoss` · loss) |
 | 월간 보고 | 내보내기 → `/exports`(`canReadExports` · evidence) |
 | 일괄 등록 | CSV 가져오기 → `/import`(그 탭의 권한 · integrity) |
 | 내 자산 확인 (본인 업무) | 내 자산 · 계정 → `/people/{본인}`(directory), 의견 보내기 → 의견 보내기 창(`canSendFeedback` · feedback) |

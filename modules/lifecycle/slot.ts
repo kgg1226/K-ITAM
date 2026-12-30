@@ -1,5 +1,6 @@
-import { canReadAsset, canReadClassification } from '@/core/domain/auth/policy'
+import { canReadAsset, canReadClassification, canRegisterAsset } from '@/core/domain/auth/policy'
 import type { Slot } from '@/core/slots'
+import { ko } from './locales/ko'
 import { fields } from './visibility'
 
 // 층 1 — 층 0 (classification · directory) 만 참조한다.
@@ -7,6 +8,12 @@ export const slot: Slot = {
   id: 'lifecycle',
   feature: 'asset',
   layer: 1,
+  // 업무 안내의 단계(04-architecture-slots `guideSteps`, flows/core-common 49 "업무 안내" · 리뷰 R-343)
+  guideSteps: [
+    { task: true, id: 'asset-assign', label: ko.lcTaskStep.assetAssign, href: '/people', can: canRegisterAsset },
+    { task: true, id: 'asset-return', label: ko.lcTaskStep.assetReturn, href: '/people', can: canRegisterAsset },
+    { task: true, id: 'asset-register', label: ko.lcTaskStep.assetRegister, href: '/assets/new', can: canRegisterAsset },
+  ],
   // 이 모듈이 가진 정보의 공개 범위(07-permissions, 단계 U-4)
   visibility: Object.values(fields),
   // 사람들이 관리 책임자로 맡은 자산(04-architecture "모듈이 core 에 맡기는 것", 단계 U-5b). service 를 정적으로 들이지 않는다

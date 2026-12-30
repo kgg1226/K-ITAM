@@ -1,4 +1,5 @@
 import type { Slot } from '@/core/slots'
+import { ko } from './locales/ko'
 import { canReadExports } from '@/core/domain/auth/policy'
 
 // 층 3 — 여러 원장을 모아 증적을 만든다. lifecycle(1)·classification·directory(0)·cost(2)를
@@ -8,6 +9,8 @@ export const slot: Slot = {
   // 내보내기 화면 · 즉시 내보내기는 기본(자산 원장의 내보내기), 월간 묶음 작업만 운영 "월간 내보내기"(03-flows 37)
   feature: 'asset',
   layer: 3,
+  // 업무 안내의 단계(04-architecture-slots `guideSteps`, flows/core-common 49 "업무 안내" · 리뷰 R-343)
+  guideSteps: [{ task: true, id: 'export', label: ko.evTaskStep.export, href: '/exports', can: canReadExports, feature: 'monthly-export' }],
   navs: [
     { label: '내보내기', href: '/exports', order: 97, can: canReadExports, icon: 'export' },
   ],

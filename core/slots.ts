@@ -21,7 +21,8 @@ import {
 import type { TodayItem, TodayZone } from '@/core/domain/today'
 import type { IntegrationStatus } from '@/core/domain/integration'
 import { START_ORDER, nextStartStep } from '@/core/domain/start-order'
-import { cloudText, endpointText, releaseText, settingsText } from '@/core/locales/ko'
+import { buildTasks, type TaskStepView, type TaskView } from '@/core/domain/task-guide'
+import { cloudText, endpointText, releaseText, settingsText, taskGuideText } from '@/core/locales/ko'
 
 /** 업무 정의(`core/domain/check-defs.ts`)에서 그 갈래를 쓰는 업무 — 순서는 `CHECK_TASKS` 순 */
 const tasksWithSlot = <T extends CheckTask>(slot: CheckSlot) => CHECK_TASKS.filter((t): t is T => checkDefOf(t).slots.includes(slot))
@@ -407,12 +408,22 @@ export type GuideStepState = { done: boolean; action?: { button: string; href: s
 /** 완료 판정 — **있는지만** 읽는다(전체 건수를 세지 않는다, flows/core-common 49) */
 export type GuideDoneProbe = (ctx: Ctx) => Promise<GuideStepState>
 
-/** 시작 순서 · 업무 안내의 단계 하나(04-architecture-slots `guideSteps`) */
-export type GuideStep = {
-  /** `core/domain/start-order.ts` 목록의 이름 */
+/** 시작 순서 · 업무 안내의 단계 하나(04-architecture-slots `guideSteps`) — 시작 순서의 단계(`StartStep`)와 업무 안내의 단계(`TaskStep`) */
+export type GuideStep = StartStep | TaskStep
+
+type GuideStepBase = {
+  /** `core/domain/start-order.ts` · `core/domain/task-guide.ts` 목록의 이름 */
   id: string
   /** 단계 이름(화면의 말) */
   label: string
+  /** `policy.ts` 의 `can*` — 화면을 여는 권한과 같다 */
+  can: (ctx: Ctx) => boolean
+  feature?: FeatureId
+}
+
+/** 대시보드 시작 순서의 단계 */
+export type StartStep = GuideStepBase & {
+  task?: never
   /** 이름 아래 보조 글자 — 720px 이하에서는 숨긴다 */
   sub: string
   /** 버튼 글 */
@@ -421,11 +432,24 @@ export type GuideStep = {
   buttonName?: string
   /** 앞에 `/{locale}` 을 붙일 주소 */
   href: string
-  /** `policy.ts` 의 `can*` — 화면을 여는 권한과 같다 */
-  can: (ctx: Ctx) => boolean
   /** **지연 로더** — `slot.ts` 가 service · reads 를 정적으로 import 하지 않게 */
   done: () => Promise<GuideDoneProbe>
-  feature?: FeatureId
+}
+
+/**
+ * 업무 안내의 단계(flows/core-common 49 "업무 안내", 리뷰 R-343). 갈 곳은 둘 중 하나 —
+ * `href`: 앞에 `/{locale}` 을 붙일 주소. 본인 화면처럼 사람마다 다르면 `(ctx) => 주소 | null`(null 이면 이 사람에게 보이지 않는다).
+ * `open`: 화면을 옮기지 않고 여는 창의 이름. 화면은 `window` 에 `GUIDE_OPEN_EVENT`(detail = 이름, core/domain/task-guide.ts)를 보내고, 그 창을 가진 모듈의 조각이
+ * 듣고 연다 — core 는 그 모듈을 import 하지 않는다(의견 보내기)
+ */
+export type TaskStep = GuideStepBase & {
+  task: true
+  href?: string | ((ctx: Ctx) => string | null)
+  open?: string
+}
+
+export function isTaskStep(g: GuideStep): g is TaskStep {
+  return g.task === true
 }
 
 /** 시작 순서 카드가 받는 값 — 단계는 목록 순서, `next` 는 주 버튼인 단계의 자리 */
@@ -1146,7 +1170,7 @@ export async function startOrderOf(ctx: Ctx, dismissed: boolean): Promise<StartO
 /** `startOrderOf` 의 몸통 — 등록을 받아 테스트가 가짜 등록으로도 돌린다 */
 export async function startOrderFrom(all: readonly GuideStep[], ctx: Ctx, dismissed: boolean): Promise<StartOrderView | null> {
   if (dismissed) return null
-  const allowed = all.filter(featureOn(ctx)).filter((g) => g.can(ctx))
+  const allowed = all.filter((g): g is StartStep => !isTaskStep(g)).filter(featureOn(ctx)).filter((g) => g.can(ctx))
   const picked = START_ORDER.map((id) => allowed.find((g) => g.id === id))
   if (picked.some((g) => !g)) return null
   const states = await Promise.all(picked.map(async (g): Promise<GuideStepState> => {
@@ -1169,6 +1193,28 @@ export async function startOrderFrom(all: readonly GuideStep[], ctx: Ctx, dismis
     }
   })
   return { steps, done: done.filter(Boolean).length, next }
+}
+
+/**
+ * 업무 안내(flows/core-common 49 "업무 안내", 리뷰 R-343) — 레이아웃(서버)이 부르고 화면에는 업무 이름과 단계의 이름 · 갈 곳만 넘긴다
+ * (절대 규칙 2). 권한 · 기능 · 연결된 임직원(`ctx.personId`)으로만 판정한다 — DB 를 읽지 않는다. 권한이 없거나 기능이 꺼진 단계는
+ * 이름도 갈 곳도 넣지 않는다
+ */
+export function taskGuideOf(ctx: Ctx): TaskView[] {
+  return taskGuideFrom(guideStepEntries(), ctx)
+}
+
+/** `taskGuideOf` 의 몸통 — 등록을 받아 테스트가 가짜 등록으로도 돌린다 */
+export function taskGuideFrom(all: readonly GuideStep[], ctx: Ctx): TaskView[] {
+  const allowed = all.filter(isTaskStep).filter(featureOn(ctx)).filter((g) => g.can(ctx))
+  const step = (id: string): TaskStepView | null => {
+    const g = allowed.find((x) => x.id === id)
+    if (!g) return null
+    if (g.open) return { id, label: g.label, open: g.open }
+    const href = typeof g.href === 'function' ? g.href(ctx) : g.href
+    return href ? { id, label: g.label, href } : null
+  }
+  return buildTasks(taskGuideText.tasks, step, ctx.personId !== null)
 }
 
 /** 오늘 할 일 등록 — 켠 기능 · 권한으로 거르고 순서대로. 그리기는 `core/ui/today-board.tsx` */

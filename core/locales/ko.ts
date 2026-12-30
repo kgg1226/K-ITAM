@@ -761,11 +761,34 @@ export const topBarText = {
   profileTitle: '내 메뉴',
   password: '비밀번호 변경',
   logout: '로그아웃',
+  // 프로필 메뉴의 업무 안내(screens "우상단 프로필", 13-396) — 메뉴를 닫고 검색 칸의 업무 안내 목록을 연다
+  taskGuide: '업무 안내',
+} as const
+
+/**
+ * 업무 안내(flows/core-common 49 "업무 안내", screens "업무 안내", 03-decisions 13-396 ② · 리뷰 R-343) — 묶음 제목과 업무 이름.
+ * 단계 이름은 그 화면을 가진 모듈의 locales 가 정한다(`Slot.guideSteps`)
+ */
+export const taskGuideText = {
+  title: '업무 안내',
+  tasks: {
+    join: '입사',
+    leave: '퇴사',
+    'buy-device': '기기 구매',
+    'buy-software': '소프트웨어 구매',
+    renew: '계약 갱신',
+    loss: '분실',
+    'monthly-report': '월간 보고',
+    bulk: '일괄 등록',
+    'my-assets': '내 자산 확인',
+    'my-loss': '분실',
+  },
 } as const
 
 /** 상단 전체 검색(screens "전체 검색", step-U U-10). */
 export const searchText = {
-  placeholder: '자산번호 · 이름 · 사람 검색',
+  // 2026-12-30, 13-396 — 업무 이름도 찾는다(이전 "자산번호 · 이름 · 사람 검색")
+  placeholder: '자산번호 · 이름 · 사람 · 업무',
   open: '검색 열기',
   results: '검색 결과',
   empty: '찾은 것이 없습니다',

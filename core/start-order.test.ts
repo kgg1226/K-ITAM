@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { guideStepEntries, startOrderFrom, type GuideStep, type GuideStepState } from './slots'
+import { guideStepEntries, isTaskStep, startOrderFrom, type GuideStep, type GuideStepState } from './slots'
 import type { Area, Ctx, Level } from '@/core/domain/auth/ctx'
 import { FEATURES } from '@/core/domain/features'
 import { START_ORDER, nextStartStep } from '@/core/domain/start-order'
@@ -13,7 +13,7 @@ const who = (perms: Partial<Record<Area, Level>>): Ctx => ({ ...asCtx('u-1', per
 
 function fake(states: Partial<Record<string, GuideStepState | 'throw'>>) {
   const calls: string[] = []
-  const steps: GuideStep[] = guideStepEntries().map((g) => ({
+  const steps: GuideStep[] = guideStepEntries().filter((g) => !isTaskStep(g)).map((g) => ({
     ...g,
     done: async () => async () => {
       calls.push(g.id)

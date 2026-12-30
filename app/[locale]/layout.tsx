@@ -1,5 +1,5 @@
 import { optionalCtx } from '@/core/auth/require-ctx'
-import { navMatches, navSections, profileMenuOf } from '@/core/slots'
+import { navMatches, navSections, profileMenuOf, taskGuideOf } from '@/core/slots'
 import { canReadInbox, isSuperadmin } from '@/core/domain/auth/policy'
 import { groupNamesOf } from '@/core/app/access/perms'
 import { bellOf } from '@/core/app/notify/inbox'
@@ -55,6 +55,8 @@ export default async function LocaleLayout(props: LayoutProps<'/[locale]'>) {
           bell={bell}
           me={{ name: me?.name || me?.email || '', email: me?.email ?? '', roleLabel }}
           profileMenu={profileMenuOf(ctx)}
+          // 업무 안내(리뷰 R-343) — DB 를 읽지 않고 권한 · 기능 · 연결된 임직원으로 판정한다. 화면에는 이름 · 갈 곳만 간다
+          tasks={taskGuideOf(ctx)}
           // 머리 자리의 조각(04-architecture `top.actions`) — 의견 보내기(리뷰 R-46). 서버에서 그려 넘긴다
           actions={<Panels ctx={ctx} place="top.actions" locale={locale} />}
         />
