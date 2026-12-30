@@ -1,6 +1,6 @@
 # 06 용어
 
-> v4.15 · 2026-12-29 · 화면 표기 · 작업명 · 상태값을 별도 문서로 분리했다(03-decisions 13-382).
+> v4.16 · 2026-12-30 · 알림 권한 함수 이름을 코드와 일치시킴 · 화면 표기 · 작업명 · 상태값은 별도 문서에 있다(03-decisions 13-382).
 
 같은 것을 다른 이름으로 호출하면 코드가 흩어진다. 아래 표의 이름만 쓴다.
 
@@ -161,7 +161,7 @@ service·api·화면은 이 둘을 직접 호출하지 않고 `can*` 정책 함�
 | 알림의 종류 | `kind` (`NotifyKind`) | 종류 | type, category |
 | 한 계정에 들어온 알림의 자리 | `inbox` (`notification_inbox`) | 알림함 | mailbox, feed |
 | 최고 관리자가 정한, 그 종류를 받는 계정 | `receiver` (`notification_receiver`) | 받는 계정 | subscriber, assignee(계정 "할당" 과 섞인다) |
-| 그 종류를 받을 수 있는 역할인가 | `canReceiveNotification` | 받을 수 있는 역할 | — |
+| 그 종류를 받을 권한이 있는가 | `canReceive` | 받을 권한이 있는 사람 | — |
 | 읽은 시각 | `readAt` | 읽음 · 안 읽음 | seen, checked |
 | 메신저로도 보낼 종류 | `notifyChannels.slack`(열쇠 이름은 지난 기록과 맞추려 그대로 둔다, 리뷰 R-234) | 메신저 발송 | critical(무엇이 중요한지는 이 목록이 정한다) |
 | 알림을 보낼 메신저 | `messenger` (`Messenger`) | 메신저 | chat, channel(알림 경로 `NotifyChannel` 과 섞인다) |

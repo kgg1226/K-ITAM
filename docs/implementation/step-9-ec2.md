@@ -2,7 +2,7 @@
 
 > **이 문서는 AWS 에 올릴 때의 예다(2026-11-26, 03-decisions ⑫).** 시스템은 Docker Compose 를 실행하는 어느 서버에서든 실행된다(05-operations "서버 구성"). 다른 환경에 올릴 때는 `deploy/README.md` 의 "AWS 가 아닐 때" 를 따른다. 아래 리전 · OS 는 설치하는 사람이 선택하는 값이고 설계가 정하지 않는다.
 
-> v1.7 · 2026-12-29 · 문체 정리(03-decisions 13-384) · 운영자 할 일 한 장에 클라우드 구성도 읽기 확인 줄을 더했다(R-294 — 번호 줄이 아니라 first-day 표는 그대로).
+> v1.8 · 2026-12-30 · 4단계의 인증서 · 웹훅 줄을 현재 절차로 정정(03-decisions 13-243 · 13-281) · 운영자 할 일 한 장에 클라우드 구성도 읽기 확인 줄을 더했다(R-294 — 번호 줄이 아니라 first-day 표는 그대로).
 > 아직 아무것도 실행하지 않았다. 실제 계정 작업은 지시가 있을 때까지 하지 않는다.
 
 > 번호 줄을 더하거나 삭제하는 PR 은 `step-9-first-day.md`(첫날 필수 · 첫 주 안 · 나중 구분)의 표와 개수도 함께 수정한다(2026-12-21 기획 판단).
@@ -94,9 +94,9 @@
 |---|---|
 | 4-1 | 위 "서버 OS 가 갖춰야 하는 것" 을 깐다. 비밀번호 로그인을 끈다(비상 22번용). 비상 22번 접속 기록을 1년 남기게 OS 로그 보관을 설정한다(05-operations "로그 보관" — OS 설정 예). 서버 시계 매일 점검을 켠다 — 4-3 뒤에 `sudo cp /srv/ledger/ops/time-check.service /srv/ledger/ops/time-check.timer /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now time-check.timer`(R-211). 서버 OS 새 버전 매일 확인도 같은 방법으로 켠다 — `sudo cp /srv/ledger/ops/os-check.service /srv/ledger/ops/os-check.timer /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now os-check.timer`(13-312 · R-264, 05-operations "서버 OS 업데이트") |
 | 4-2 | ~~사내 CA 와 서버 인증서를 오프라인 위치에서 만든다~~ → **2026-12-16(13-243)**: 회사 도메인 아래 이름의 DNS 레코드를 서버 IP 로 설정하고, 갱신용 DNS 접근 키(그 이름의 확인 기록만)를 `.env` 에 둔다. 서버가 공인 인증서를 받는다(R-178) |
-| 4-3 | `/srv/ledger` 를 만들고 `.env`(권한 600)를 채운다. `certs/` 에 `server.crt`·`server.key`·`root.crt` 를 놓는다 |
-| 4-4 | Slack 웹훅을 발급해 `.env` 에 기재한다 . 외부 감시 서비스를 쓰면 그 서비스에서 신호 주소 둘(가동 · 백업)을 만들어 `HEARTBEAT_URL` · `BACKUP_HEARTBEAT_URL` 에 기재한다 — 감시 서비스에는 "가동 10분 · 백업 하루 끊기면 알림" 과 받을 메일 · 메신저를 둔다(2026-12-22, 03-decisions 13-287 · 리뷰 R-241. 05-operations "감시 신호가 끊겼을 때") |
-| 4-5 | ~~접속 기기마다 `root.crt` 를 설치하고 hosts 에 한 줄을 기재한다.~~ **2026-12-16(13-243) 할 일 없음.** 자산 원장에 그 기기의 `사내 접속 설정일` 을 기재하는 것은 첫 배포 뒤다 |
+| 4-3 | `/srv/ledger` 를 만들고 `.env`(권한 600)를 채운다. 빈 폴더 `certs` · `run/acme`(권한 700)를 만든다 — 인증서는 acme 컨테이너가 발급받아 `certs/` 에 배치하므로 직접 넣지 않는다(`deploy/README.md` "처음 설치" 3) |
+| 4-4 | 경보를 받을 메신저의 웹훅을 발급해 `.env` 의 `MESSENGER` · `MESSENGER_WEBHOOK_URL` 에 기재한다(Slack · Microsoft Teams · Google Chat, 13-281). 외부 감시 서비스를 쓰면 그 서비스에서 신호 주소 둘(가동 · 백업)을 만들어 `HEARTBEAT_URL` · `BACKUP_HEARTBEAT_URL` 에 기재한다 — 감시 서비스에는 "가동 10분 · 백업 하루 끊기면 알림" 과 받을 메일 · 메신저를 둔다(2026-12-22, 03-decisions 13-287 · 리뷰 R-241. 05-operations "감시 신호가 끊겼을 때") |
+| 4-5 | ~~접속 기기마다 `root.crt` 를 설치하고 hosts 에 한 줄을 기재한다.~~ **2026-12-16(13-243) 할 일 없음.** 공인 인증서이므로 접속 기기에 설치할 것이 없고 `사내 접속 설정일` 도 기록하지 않는다 |
 | 4-6 | **`.env` 의 사본을 오프라인에 둔다**(2026-12-16 R-178 — 인증서는 새 서버에서 다시 받으므로 사본이 필요 없다). 스냅샷을 두지 않으므로 이 사본이 없으면 서버를 새로 세울 수 없다(05-operations "백업"). 변경할 때마다 사본도 변경한다 |
 
 ### 5단계 — 첫 배포 (운영자가 켜고, 에이전트가 읽는다)

@@ -158,4 +158,4 @@ nginx 는 파일이 바뀐 것을 5분 안에 보고 다시 읽는다. 바로 �
 docker compose --env-file .env --env-file run/images.env -f compose.yml exec nginx nginx -s reload
 ```
 
-예전의 사내 CA(`deploy/ca/`)는 2026-12-16 13-243 으로 쓰지 않아 지웠다 — 기록은 git 이력과 step-9 "인증서 — 사내 CA" 에 있다.
+예전의 사내 CA(`deploy/ca/`)는 2026-12-16 13-243 으로 쓰지 않아 지웠다 — 기록은 `docs/records/step-9-2026-11.md` 에 있다.
