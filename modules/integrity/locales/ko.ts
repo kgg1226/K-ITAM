@@ -19,7 +19,8 @@ export const ko = {
   templateClasses: '가져올 분류',
   /** 고른 분류 칩 뒤에 화면 읽기 프로그램만 읽는 글(리뷰 R-252 — 링크에는 aria-pressed 를 쓸 수 없음) */
   templateChipOn: '선택됨',
-  templateNoClass: '최하위 분류가 없습니다. 분류에서 먼저 만드십시오.',
+  templateNoClass: '최하위 분류가 없습니다.',
+  templateClassAdd: '분류 추가',
   templateCommon: (n: number) => `공통 열 ${n}개`,
   templateAttrs: (n: number) => `이 분류의 속성 열 ${n}개`,
   templateAttrsHelp: '속성 정의에서 자동으로 만들어집니다',

@@ -8,6 +8,8 @@ import { ko } from '../locales/ko'
 import { RevertDialog, UploadForm } from './import-actions'
 import { ImportSteps } from './import-steps'
 import { ImportTemplate } from './import-template'
+import { canManageClassification } from '@/core/domain/auth/policy'
+import { classAddHref } from '@/core/ui/links'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -26,7 +28,7 @@ export default async function ImportAssetKind({ ctx, locale, searchParams }: Imp
   return (
     <div className="import">
       <ImportSteps current={1} />
-      <ImportTemplate t={template} locale={locale} />
+      <ImportTemplate t={template} locale={locale} classAddHref={canManageClassification(ctx) ? classAddHref(locale) : null} />
       <section className="card import__upload" aria-label={ko.uploadTitle}>
         <h2>{ko.uploadTitle}</h2>
         <UploadForm locale={locale} />

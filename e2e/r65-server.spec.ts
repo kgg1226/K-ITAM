@@ -102,6 +102,8 @@ test('다 · 카 — 겹친 시리얼은 이동 · 편집 둘을 묻고, 시리�
   await page.fill('#name', `E2E 나중 노트북 ${tag}`)
   await page.fill('#serial', serial)
   await page.getByRole('button', { name: '저장' }).click()
+  // 분류 없이 저장 — 한 번 확인한다(13-396 ③ · 리뷰 R-344)
+  await page.getByRole('button', { name: '분류 없이 등록' }).click()
   await expect(page.locator('#asset-form-error')).toContainText(`이미 ${firstNo} 에 등록되어 있습니다`)
   const go = page.getByRole('link', { name: `기존 자산으로 이동 · ${firstNo}` })
   await expect(go).toHaveAttribute('href', `/ko/assets/${first.id}`)

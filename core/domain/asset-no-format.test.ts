@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkAssetNoFormat, fillAssetNo } from './asset-no-format'
+import { DEFAULT_ASSET_NO_FORMAT, checkAssetNoFormat, fillAssetNo, startsWithClass } from './asset-no-format'
 
 describe('자산번호 양식 검사(02-data-model assetNoFormat, 05-questions U6-3)', () => {
   it('기본 양식과 자리를 줄인 양식은 맞다', () => {
@@ -40,5 +40,14 @@ describe('자산번호 채우기 — 미리보기와 발급이 같은 함수', (
     expect(fillAssetNo('{분류}-{YYYY}-{seq:4}', 'NB', 42, 2026)).toBe('NB-2026-0042')
     expect(fillAssetNo('{분류}-{seq:3}', null, 1, 2026)).toBe('GEN-001')
     expect(fillAssetNo('{YYYY}{분류}{YYYY}-{seq:2}', 'M', 7, 2026)).toBe('2026M2026-07')
+  })
+})
+
+describe('분류 없이 등록할 때 — 양식이 분류 코드로 시작하는지(13-396 ③ · 리뷰 R-344)', () => {
+  it('기본 양식은 {분류} 로 시작하고, 앞에 글자가 있거나 자리가 없는 양식은 아니다', () => {
+    expect(startsWithClass(DEFAULT_ASSET_NO_FORMAT)).toBe(true)
+    expect(startsWithClass('  {분류}-{seq:4}')).toBe(true)
+    expect(startsWithClass('IT-{분류}-{seq:6}')).toBe(false)
+    expect(startsWithClass('{YYYY}-{seq:5}')).toBe(false)
   })
 })

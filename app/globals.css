@@ -676,6 +676,9 @@ main { padding: 28px 32px 48px; min-width: 0; }
 }
 .person-grant__link { font-weight: 600; color: var(--a700); font-size: 13px; }
 .field-warn { margin: 8px 0 0; font-size: 13px; color: var(--amber); }
+/* 등록된 분류가 없을 때의 "분류 추가" 링크 — 청록 13px(screens/lifecycle · screens/integrity, 리뷰 R-344) */
+.asset-form__class-add, .import__class-add { font-size: 13px; font-weight: 600; color: var(--a700); text-decoration: none; }
+.asset-form__class-add:hover, .import__class-add:hover { text-decoration: underline; }
 /* 임직원 상세의 부여 묶음 — 소프트웨어가 많아도 카드가 길어지지 않게 목록만 스크롤한다(시안 EmployeeDetail.png) */
 .person-grant__body .assign { border: 0; padding: 0; margin: 0; }
 .person-grant__body fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }

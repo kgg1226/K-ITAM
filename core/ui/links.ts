@@ -169,6 +169,8 @@ export const jobRoleHref = (locale: string, roleId?: string | null, anchor?: str
 /** 설정 "설치 위치"(03-flows 26 · 13-316 · 리뷰 R-268) */
 export const locationsHref = (locale: string, q: { new?: '1'; edit?: string } = {}) => at(locale, '/settings/locations', q)
 export const classHref = (locale: string, classId?: string | null) => at(locale, '/settings/classification', { class: classId })
+/** 분류 화면의 "분류 추가" 칸을 연 채(13-396 ③ · 리뷰 R-344) — 분류 수정 권한이 있을 때만 그린다 */
+export const classAddHref = (locale: string) => at(locale, '/settings/classification', { new: '1' })
 /** 속성 정의 — 분류를 고른 채(`classId`), 줄 하나의 수정 칸을 연 채(`edit`, 리뷰 R-43), 속성 추가 칸을 연 채(`new: '1'`, 13-119 · 리뷰 R-47) */
 export const attrDefsHref = (locale: string, q: { classId?: string | null; edit?: string | null; new?: '1' } = {}) =>
   at(locale, '/settings/attributes', q)

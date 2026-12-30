@@ -4,7 +4,7 @@ import { defineConfig } from '@playwright/test'
 process.loadEnvFile('.env')
 
 /** 빈 DB 가 있어야 하는 테스트 */
-const EMPTY_DB = /r133-class-empty\.spec\.ts|r342-start-order\.spec\.ts/
+const EMPTY_DB = /r133-class-empty\.spec\.ts|r342-start-order\.spec\.ts|r344-no-class-empty\.spec\.ts/
 
 /**
  * 화면 왕복 검사. **손으로 눌러 본 것은 저장소에 남지 않는다** —

@@ -1,6 +1,6 @@
 'use client'
 
-import { Fragment, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import type { DuplicateAssetDto } from '@/core/domain/errors'
@@ -27,9 +27,14 @@ const INSTALL_LOCATION_ATTR = 'install_location'
 const LAST_INSPECTED_KEY = 'last_inspected'
 
 export function AssetForm({
-  locale, classes, asset, defs, managerSource = null, hiddenAttrKeys = [], locations = [], children,
+  locale, classes, asset, defs, managerSource = null, hiddenAttrKeys = [], locations = [], noClass, children,
 }: {
   locale: string
+  /**
+   * 등록에서만(13-396 ③ · 리뷰 R-344) — 분류 없이 저장을 누를 때의 확인 한 줄과 등록된 분류가 없을 때의 "분류 추가" 링크.
+   * `gen` 은 자산번호 양식이 `{분류}` 로 시작하는지, `addHref` 는 분류 수정 권한이 있을 때만 온다(없으면 링크 없이 글만)
+   */
+  noClass?: { gen: boolean; addHref: string | null }
   /** 설치 위치 목록의 이름(03-flows 26 · 리뷰 R-268) — 하나라도 있으면 속성 `install_location` 칸이 자유 글 대신 선택 칸 */
   locations?: readonly string[]
   classes: ClassOpt[]
@@ -56,6 +61,12 @@ export function AssetForm({
   // 자산번호 · 시리얼이 겹쳤다 — 409 가 실어 온 기존 자산(리뷰 R-65 다). 안내 줄 아래 "기존 자산으로 이동" · "그대로 편집"
   const [dup, setDup] = useState<DuplicateAssetDto | null>(null)
   const [classId, setClassId] = useState(asset?.classId ?? '')
+  // 분류 없이 저장을 누름(13-396 ③) — 한 줄과 버튼 이름을 바꾸고, 바뀐 이름이 그려진 뒤의 제출만 저장한다(Enter 연타로 확인 없이 저장되지 않게)
+  const [noClassAsk, setNoClassAsk] = useState(false)
+  const noClassArmed = useRef(false)
+  useEffect(() => { noClassArmed.current = noClassAsk }, [noClassAsk])
+  const noClassWarnId = useId()
+  const asking = !!noClass && noClassAsk && !classId
   const [attrDefs, setAttrDefs] = useState<AttrDefDto[]>(defs)
   const shownDefs = attrDefs.filter((d) => !hiddenAttrKeys.includes(d.key))
   const [attrs, setAttrs] = useState<Record<string, unknown>>(asset?.attrs ?? {})
@@ -103,6 +114,7 @@ export function AssetForm({
   /** 분류를 고르면 그 분류의 입력칸을 가져온다 — docs/screens.md. */
   async function pickClass(next: string) {
     setClassId(next)
+    setNoClassAsk(false)
     if (!asset) prefill(next, acquiredOn)
     if (!next) { setAttrDefs([]); return }
     const res = await fetch(`/api/classification/attr-defs?classId=${next}`)
@@ -127,6 +139,7 @@ export function AssetForm({
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
+    if (noClass && !asset && !classId && !noClassArmed.current) { setNoClassAsk(true); return }
     setBusy(true); setError(''); setDup(null)
     const extra = asset ? undefined : extrasOf(e.currentTarget as HTMLFormElement)
     const body = {
@@ -189,6 +202,13 @@ export function AssetForm({
             <option value="">—</option>
             {classes.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.code})</option>)}
           </select>
+          {noClass && classes.length === 0 && (
+            <p className="form-help">
+              {ko.noClassList}
+              {noClass.addHref && <> <Link className="asset-form__class-add" href={noClass.addHref}>{ko.noClassAdd}</Link></>}
+            </p>
+          )}
+          {asking && <p id={noClassWarnId} className="field-warn" role="alert">{ko.noClassWarn(noClass.gen)}</p>}
           {classChanged && (
             <div className="asset-form__reissue">
               <label className="inline-check">
@@ -366,7 +386,8 @@ export function AssetForm({
       )}
 
       <div className="asset-form__buttons">
-        <button type="submit" className="btn btn--primary" disabled={busy}>{ko.save}</button>
+        {/* 초점이 남는 버튼이 경고 한 줄을 설명으로 읽게 한다 — 보일 때만 연결(MWG select-menu-interaction "aria-describedby only while … shown") */}
+        <button type="submit" className="btn btn--primary" disabled={busy} aria-describedby={asking ? noClassWarnId : undefined}>{asking ? ko.noClassSave : ko.save}</button>
         <button type="button" className="btn" disabled={busy}
           onClick={() => router.push(asset ? assetHref(locale, asset.id) : assetListHref(locale))}>
           {ko.cancel}

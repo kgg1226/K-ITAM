@@ -6,7 +6,11 @@ import { ko } from '../locales/ko'
  * 예시 CSV 파일 칸(03-flows 14 "예시 파일", screens "CSV 가져오기"). 고른 분류는 주소(`?class=`)에 고른 순서대로 담는다 —
  * 칩을 누르면 그 분류를 더하거나 빼고, 새로 고쳐도 남는다. 받기는 같은 주소를 `/api/import/template` 로 넘긴다.
  */
-export function ImportTemplate({ t, locale }: { t: ImportTemplateDto; locale: string }) {
+export function ImportTemplate({ t, locale, classAddHref = null }: {
+  t: ImportTemplateDto; locale: string
+  /** 등록된 최하위 분류가 없을 때의 "분류 추가" 링크(13-396 ③ · 리뷰 R-344) — 분류 수정 권한이 있을 때만 온다 */
+  classAddHref?: string | null
+}) {
   const picked = t.selected.map((c) => c.id)
   const qs = (ids: string[]) => ids.map((id) => `class=${encodeURIComponent(id)}`).join('&')
   const toggle = (id: string) => {
@@ -23,7 +27,12 @@ export function ImportTemplate({ t, locale }: { t: ImportTemplateDto; locale: st
 
       <div className="import__grid">
         <span className="form-help">{ko.templateClasses}</span>
-        {t.choices.length === 0 ? <p className="form-help">{ko.templateNoClass}</p> : (
+        {t.choices.length === 0 ? (
+          <p className="form-help">
+            {ko.templateNoClass}
+            {classAddHref && <> <Link className="import__class-add" href={classAddHref}>{ko.templateClassAdd}</Link></>}
+          </p>
+        ) : (
           <div className="import__chips">
             {t.choices.map((c) => (
               <Link
