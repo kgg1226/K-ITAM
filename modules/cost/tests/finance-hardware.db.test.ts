@@ -8,7 +8,7 @@ import { Conflict, Invalid, NotFound } from '@/core/domain/errors'
 import { panelsOf } from '@/core/slots'
 import { createClass, updateClass } from '@/modules/classification/service'
 import { getAsset, registerAsset, updateAssetNoReplace } from '@/modules/lifecycle/service'
-import { createContract, getFinanceOverview, getHardwareCard, getHardwareFinance } from '../service'
+import { createContract, getHardwareCard, getMonthCostTrend, getHardwareFinance } from '../service'
 import { OLD_ADMIN, asCtx, asUser, withVisibility } from '@/tests/ctx'
 
 const admin: Ctx = asCtx('u-hw', OLD_ADMIN)
@@ -93,16 +93,6 @@ describe('상세 — 취득가 = 감가액 + 잔존가(분류마다), 개요 줄
     expect(by.get('노트북')!.nextYear).toEqual({ count: 1, averaged: 1, krw: avg })
     expect(d.replacement).toEqual({ thisYearCount: 1, nextYearCount: 1, thisYearKrw: '600000', nextYearKrw: avg })
 
-    // 개요 줄 = 상세 합계
-    const o = await getFinanceOverview(admin, DAY)
-    expect(o.hardware).toMatchObject({
-      count: d.totals.count, excluded: d.excluded,
-      costKrw: d.totals.costKrw, accumulatedKrw: d.totals.accumulatedKrw, residualKrw: d.totals.residualKrw,
-      replacement: { thisYearKrw: '600000', nextYearKrw: avg },
-    })
-    expect(o.hardware!.bars!.map((b) => b.label)).toEqual(['노트북', '모니터'])
-    expect(o.hardware!.bars!.reduce((s, b) => s + BigInt(b.krw), 0n)).toBe(BigInt(d.totals.residualKrw!))
-
     // 대분류를 고르면 그 아래 말단 분류마다 — 이름은 대분류를 뺀 경로
     const one = await getHardwareFinance(admin, nb.id, DAY)
     expect(one.category).toBe(nb.id)
@@ -114,15 +104,14 @@ describe('상세 — 취득가 = 감가액 + 잔존가(분류마다), 개요 줄
     expect((await getHardwareFinance(admin, '00000000-0000-0000-0000-000000000000', DAY)).category).toBeNull()
   })
 
-  it('추이 = 소프트웨어 월 환산 + 하드웨어 월 감가상각, 이번 달 구성 막대의 두 몫', async () => {
+  it('대시보드 월간 비용 막대 = 소프트웨어 월 환산 + 하드웨어 월 감가상각(리뷰 R-337)', async () => {
     await world()
-    const o = await getFinanceOverview(admin, DAY)
-    const t = o.trend!
+    const t = (await getMonthCostTrend(admin, DAY))!
     // 2026/11 — 노트북 100,000 + 20,833 + 50,000, 모니터 1 은 2026/10 에 끝(24개월: 2024/11 ~ 2026/10), 교체 안 함은 11개월의 마지막 달
     // (300,000 − 27,272 × 10 = 27,280 — 나머지를 마지막 달에), 폐기는 0
     const last = 300_000 - 27_272 * 10
-    expect(t.parts).toEqual({ software: '0', hardware: String(100_000 + 20_833 + 50_000 + last) })
-    expect(t.points[11]!.krw).toBe(t.parts.hardware)
+    expect([t.points[11]!.monthly, t.points[11]!.annual, t.points[11]!.hardware]).toEqual(['0', '0', String(100_000 + 20_833 + 50_000 + last)])
+    expect(t.points[11]!.krw).toBe(t.points[11]!.hardware)
     // 2026/08 — 폐기한 달부터 빠진다
     expect(t.points[8]!.period).toBe('2026-08')
     expect(t.points[8]!.krw).toBe(String(100_000 + 20_833 + 50_000 + 25_000 + 27_272))
@@ -152,9 +141,7 @@ describe('교체 예상가는 사용 중 · 수리 중 자산만(03-decisions 13
     // 감가상각 · 잔존가는 지금 가진 다섯 대(분실 확정만 빠짐) 그대로 — 재고 · 초기화 필요도 센다
     expect(d.totals).toMatchObject({ count: 5, costKrw: String(1_000_000 + 2_000_000 + 4_000_000 + 8_000_000 + 32_000_000) })
 
-    // 같은 셈을 쓰는 곳 — 재무 개요 하드웨어 줄 · 비교 탭 하드웨어 카드(2026/11 ~ 2027/10 — 내년 2월 재고도 기간 안이지만 빠진다)
-    const o = await getFinanceOverview(admin, DAY)
-    expect(o.hardware!.replacement).toEqual({ thisYearKrw: '3000000', nextYearKrw: '0' })
+    // 같은 셈을 쓰는 곳 — 비교 탭 하드웨어 카드(2026/11 ~ 2027/10 — 내년 2월 재고도 기간 안이지만 빠진다)
     const c = await getHardwareCard(admin, DAY)
     expect(c.replacement).toMatchObject({ count: 2, amountKrw: '3000000', overdue: 2 })
   })
@@ -168,10 +155,10 @@ describe('공개 설정 · 권한', () => {
       'cost.dashSoftware': { general: false, manager: false }, 'cost.dashHardware': { general: true, manager: false },
     })
     // OLD_ADMIN 은 cost 조회 권한이 있어 공개 설정이 꺼질 수 없다(R-98 리뷰 권한 줄) — 판정은 조회 권한이 있으면 늘 참
-    expect(panelsOf(hwOnly, 'dashboard.main').map((p) => p.order)).toEqual([10, 20])
+    expect(panelsOf(hwOnly, 'dashboard.cards').map((p) => p.order)).toEqual([5, 10, 20])
     const opened = withVisibility(asUser('u-user'), { 'cost.dashHardware': { general: true, manager: false } })
     await expect(getHardwareFinance(opened, null, DAY)).rejects.toBeInstanceOf(NotFound)
-    expect(panelsOf(opened, 'dashboard.main')).toHaveLength(0)
+    expect(panelsOf(opened, 'dashboard.cards').map((p) => p.order)).toEqual([10])
   })
 })
 

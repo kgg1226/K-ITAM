@@ -1,133 +1,37 @@
 import { SeatGauge } from '@/core/ui/seat-gauge'
 import Link from 'next/link'
 import { RENEW_SOON_DAYS } from '@/core/domain/day'
-import { amount, changeText, countText, won } from '@/core/domain/money-view'
+import { changeText, won } from '@/core/domain/money-view'
 import type { PanelProps } from '@/core/slots'
 import { showDate } from '@/core/ui/date'
 import { contractListHref, financeForecastHref, financeIdleSeatsHref, financeRenewalsHref } from '@/core/ui/links'
-import { getCloudEstimateLine, getFinanceOverview, getForecastFinance, getIdleSeatsFinance, getRenewalsFinance, getSoftwareFigures, listRenewals } from '../service'
-import type { FinanceOverviewDto, ForecastFinanceDto, IdleSeatsFinanceDto, RenewalsFinanceDto, SoftwareFiguresDto } from '../dto'
-import { partPercents } from '../rules'
+import { getForecastFinance, getIdleSeatsFinance, getRenewalsFinance, listRenewals } from '../service'
+import type { ForecastFinanceDto, IdleSeatsFinanceDto, RenewalsFinanceDto } from '../dto'
 import { dashInfoCardsOf } from '../visibility'
 import { ko } from '../locales/ko'
-import { cloudText } from '@/core/locales/ko'
 
 const t = ko.info
 
 /**
- * 대시보드 인포그래픽 카드 넷 — 월간 비용 · 시트 사용 · 내년 예상 비용 · 갱신 일정(03-decisions 13-226, 기준 그림 `mockup/dashboard-info-1210/`).
- * 예전 카드 줄(13-102)의 소프트웨어 월 환산 · 연 비용 · 계약 갱신을 이 카드로 옮겼다 — **값 · 공개 범위 · 누르면 가는 목록은 그대로**이고 형태만 바뀐다.
- * - 월간 비용: `cost.dashSoftware` 가 보일 때(예전 월 환산 카드와 같은 판정). 최근 12개월 막대 · 구성 막대는 재무 개요와 같은 값이라 `cost` 조회까지.
- *   전월 대비는 비율만, "연 환산" 은 그리지 않는다(근거 없음) — 소프트웨어 연 비용을 보조 줄에(디자인 회신 2026/12/10, 기획 확인).
- * - 시트 사용 · 내년 예상 · 갱신 일정: 재무 상세와 같은 판정(`cost` 조회 + `cost.dashSoftware`). 금액은 `cost.amount` 가 숨김이면 서버가 싣지 않는다.
- * 그래프마다 같은 값을 `aria-label` 로 준다. 값이 적을 때(0건 · ₩0 · 한 달)는 빈 그래프 대신 한 줄(시안 InfographicEmpty).
+ * 대시보드 인포그래픽 카드 셋 — 시트 사용 · 내년 예상 비용 · 갱신 일정(03-decisions 13-226 · 13-393 ①, 기준 그림 `mockup/dashboard-cost-1230/`).
+ * 월간 비용 카드는 하드웨어 자산 카드보다 앞에 오도록 따로 그린다(`dash-month-cost`, order 5). 예전 카드 줄(13-102)의 연 비용 · 계약 갱신을 이 카드로 옮겼다 —
+ * **값 · 공개 범위 · 누르면 가는 목록은 그대로**이고 형태만 바뀐다. 재무 상세와 같은 판정(`cost` 조회 + `cost.dashSoftware`). 금액은 `cost.amount` 가
+ * 숨김이면 서버가 싣지 않는다. 그래프마다 같은 값을 `aria-label` 로 준다. 값이 적을 때(0건 · ₩0)는 빈 그래프 대신 한 줄(시안 InfographicEmpty).
  */
 export default async function DashInfo({ ctx, locale }: PanelProps) {
-  const cards = dashInfoCardsOf(ctx)
-  if (cards.length === 0) return null
-  const seeFinance = cards.includes('seats')
-  const [figures, overview, idle, forecast, renew, soon, cloud] = await Promise.all([
-    getSoftwareFigures(ctx),
-    seeFinance ? getFinanceOverview(ctx) : Promise.resolve(null),
-    seeFinance ? getIdleSeatsFinance(ctx, { months: 3 }) : Promise.resolve(null),
-    seeFinance ? getForecastFinance(ctx) : Promise.resolve(null),
-    seeFinance ? getRenewalsFinance(ctx, { range: 12, currency: 'all' }) : Promise.resolve(null),
-    seeFinance ? listRenewals(ctx, RENEW_SOON_DAYS) : Promise.resolve(null),
-    // 이번 달 클라우드 추정액(03-flows 38) — 큰 숫자에 섞지 않고 보조 줄 아래 회색 한 줄
-    getCloudEstimateLine(ctx),
+  if (!dashInfoCardsOf(ctx).includes('seats')) return null
+  const [idle, forecast, renew, soon] = await Promise.all([
+    getIdleSeatsFinance(ctx, { months: 3 }),
+    getForecastFinance(ctx),
+    getRenewalsFinance(ctx, { range: 12, currency: 'all' }),
+    listRenewals(ctx, RENEW_SOON_DAYS),
   ])
   return (
     <>
-      <MonthCard f={figures} trend={overview?.trend ?? null} href={`/${locale}/costs`} cloud={cloud} cloudHref={`${contractListHref(locale)}?cycle=MONTHLY`} />
-      {idle && <SeatCard x={idle} href={financeIdleSeatsHref(locale)} />}
-      {forecast && <ForecastCard x={forecast} href={financeForecastHref(locale)} />}
-      {renew && soon && <RenewCard x={renew} soon={soon.length} past={soon.filter((r) => r.days < 0).length} href={financeRenewalsHref(locale)} listHref={`${contractListHref(locale)}?state=renew`} />}
+      <SeatCard x={idle} href={financeIdleSeatsHref(locale)} />
+      <ForecastCard x={forecast} href={financeForecastHref(locale)} />
+      <RenewCard x={renew} soon={soon.length} past={soon.filter((r) => r.days < 0).length} href={financeRenewalsHref(locale)} listHref={`${contractListHref(locale)}?state=renew`} />
     </>
-  )
-}
-
-/** 만 원 단위 글(막대 위 숫자, 시안 "단위 만 원") — "1,518" */
-function man(krw: string): string {
-  return countText(Math.round(Number(krw) / 10_000))
-}
-
-function MonthCard({ f, trend, href, cloud, cloudHref }: {
-  f: SoftwareFiguresDto; trend: FinanceOverviewDto['trend']; href: string
-  /** 이번 달 클라우드 추정액(통화마다) — 비면 줄 없음 */
-  cloud: { amount: string; currency: string }[]; cloudHref: string
-}) {
-  const points = trend?.points ?? []
-  const last = points[points.length - 1]
-  // 큰 금액 — 추이가 있으면 그 이번 달 합(소프트웨어 + 하드웨어 감가상각), 없으면 소프트웨어 월간 비용(예전 카드와 같은 값)
-  const total = last?.krw ?? f.monthKrw
-  const sw = trend?.parts.software ?? null
-  const hw = trend?.parts.hardware ?? null
-  const sum = Number(sw ?? 0) + Number(hw ?? 0)
-  // 비율은 재무 개요 "이번 달 구성" 과 같은 계산(partPercents — 소수 첫째 자리 내림, 리뷰 R-142)
-  const pct = sw !== null && hw !== null ? partPercents(sw, hw) : null
-  const max = Math.max(...points.map((p) => Number(p.krw)), 0)
-  return (
-    <section className="info-card info-card--month" aria-labelledby="info-month">
-      <header className="info-card__head">
-        <h2 id="info-month" className="info-card__title"><Link href={href}>{t.monthTitle}</Link></h2>
-        <p className="info-card__note">{hw !== null ? t.monthNoteBoth : t.monthNoteSoftware} · {ko.dash.basis(showDate(f.period))}</p>
-      </header>
-      <div className="info-month__top">
-        <p className="info-card__big tnum">{won(total)}</p>
-        <p className="info-month__sub">
-          {trend && <>{t.monthDiff} <b className="tnum">{trend.monthPct === null ? '—' : changeText(trend.monthPct)}</b> · </>}
-          {t.yearLine} <b className="tnum">{won(f.yearKrw)}</b>
-        </p>
-        {/* "클라우드 사용료 $903.22 · €120.00 [추정]" — 원래 통화, 태그는 줄 끝 하나(디자인 회신 2026-12-23, 계약 상세와 같은 태그) */}
-        {cloud.length > 0 && (
-          <p className="info-month__cloud">
-            <Link href={cloudHref}>
-              {cloudText.estimateLine}{' '}
-              <span className="tnum">{cloud.map((x) => amount(x.amount, x.currency)).join(' · ')}</span>
-            </Link>{' '}
-            <span className="tag tag--quiet" title={cloudText.billEstimateTitle}>{cloudText.billEstimate}</span>
-          </p>
-        )}
-      </div>
-      {sw !== null && hw !== null && pct && sum > 0 && (
-        <div className="info-month__parts">
-          <div className="info-bar" role="img" aria-label={t.partsLabel(`${pct.software}%`, `${pct.hardware}%`)}>
-            <span className="info-bar__seg info-bar__seg--1" style={{ flexGrow: Number(sw) }} />
-            <span className="info-bar__seg info-bar__seg--2" style={{ flexGrow: Number(hw) }} />
-          </div>
-          <div className="info-month__legend">
-            <span><i className="info-dot info-bar__seg--1" aria-hidden />{t.partSoftware} <b className="tnum">{won(sw)}</b> · {pct.software}%</span>
-            <span><i className="info-dot info-bar__seg--2" aria-hidden />{t.partHardware} <b className="tnum">{won(hw)}</b> · {pct.hardware}%</span>
-          </div>
-        </div>
-      )}
-      {trend && (points.length < 2 ? (
-        <p className="info-card__empty">{t.trendOne}</p>
-      ) : max === 0 ? (
-        <p className="info-card__empty info-card__empty--chart">{t.trendNone}</p>
-      ) : (
-        <div className="info-month__trend">
-          <p className="info-card__note">{t.trendNote}</p>
-          <div
-            className="info-cols"
-            role="img"
-            aria-label={points.map((p) => `${showDate(p.period)} ${won(p.krw)}`).join(', ')}
-            style={{ gridTemplateColumns: `repeat(${points.length}, minmax(0, 1fr))` }}
-          >
-            {points.map((p, i) => (
-              // 열 전체가 마우스를 올릴 자리 — 막대보다 넓다(dataviz 안내 "hit targets bigger than the mark"). 좁은 화면은 막대 위 숫자를 숨기므로 이 설명이 값을 준다
-              <div key={p.period} className={`info-cols__col${i === points.length - 1 ? ' is-now' : ''}`} title={`${showDate(p.period)} ${won(p.krw)}`}>
-                <span className="info-cols__val tnum" aria-hidden>{man(p.krw)}</span>
-                <span className="info-cols__bar" style={{ height: `${max > 0 ? Math.max(2, (Number(p.krw) / max) * 120) : 2}px` }} />
-              </div>
-            ))}
-          </div>
-          <div className="info-cols__axis" aria-hidden style={{ gridTemplateColumns: `repeat(${points.length}, minmax(0, 1fr))` }}>
-            {points.map((p) => <span key={p.period}>{t.monthName(Number(p.period.slice(5, 7)))}</span>)}
-          </div>
-        </div>
-      ))}
-    </section>
   )
 }
 

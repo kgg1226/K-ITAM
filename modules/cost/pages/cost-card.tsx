@@ -28,7 +28,7 @@ export function CostCard({ id, title, basis, figures, tabs, users, notes, locale
   tabs: CostTabDto[]
   users?: { averageKrw: string | null; people: CostPersonDto[] } | null
   notes: string[]
-  /** 줄이 없을 때의 문구 — 기본 "이번 달에 셀 비용이 없습니다."(03-decisions 13-77 — 소프트웨어 카드는 까닭을 말할 수 있다) */
+  /** 줄이 없을 때의 문구 — 기본 "이번 달 비용이 없습니다."(03-decisions 13-77 — 소프트웨어 카드는 까닭을 말할 수 있다) */
   empty?: string
   /** 비교 기준 아래 · 안내 줄 위에 그릴 것 — 소프트웨어 카드의 "이번 달에 셀 비용" 표(03-decisions 13-105, 서버가 그려 넘긴다) */
   extra?: ReactNode

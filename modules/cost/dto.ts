@@ -507,68 +507,12 @@ export type LeaveAccountCostsDto = {
 }
 
 /**
- * 대시보드 재무 개요(screens "대시보드" 재무 개요, 03-flows 13 "재무 개요와 상세", 03-decisions 13-185, 리뷰 R-98). `cost` 조회 권한이
- * 있을 때만 읽는다. 줄은 그 줄의 공개 설정(갱신 예정 · 미사용 좌석 — `cost.dashSoftware`)이 숨김이면 `null`, 금액 칸은 `cost.amount` 가
- * 숨김이면 **칸 자체가 없다**(절대 규칙 2). 아직 셀 수 없는 줄(감가액 · 잔존가 · 내년 예상 — R-99 · R-101)은 칸이 없다.
+ * 대시보드 월간 비용 카드의 최근 12개월 누적 막대(리뷰 R-337, 03-decisions 13-211 · 13-393 ①) — 이번 달 포함 12개월. 점마다 쌓인 막대의 세 칸:
+ * 소프트웨어 월 결제 · 연 결제 월분(`cost.dashSoftware` 가 숨김이면 null) · 하드웨어 감가상각(`cost.dashHardware` 가 숨김이면 null). 보이는 칸의 합 = `krw`.
  */
-export type FinanceOverviewDto = {
-  /** 이번 달 'YYYY-MM' */
-  period: string
-  /**
-   * 전체 월간 비용 추이 — 지난 12개월(이번 달 포함). 달마다 소프트웨어 월간 비용 + 하드웨어 감가상각(`cost.dashHardware` 가 보일 때만 —
-   * 아니면 소프트웨어만, `parts.hardware` 가 null). `parts` 는 이번 달 구성 막대(리뷰 R-99).
-   * 점마다 쌓인 막대의 세 칸(13-211) — 소프트웨어 월 결제 · 연 결제 월분(`cost.dashSoftware` 가 숨김이면 null) · 하드웨어 감가상각(숨김이면 null).
-   * 보이는 칸의 합 = `krw`.
-   */
-  trend: {
-    points: { period: string; krw: string; pct: number | null; monthly: string | null; annual: string | null; hardware: string | null }[]
-    monthPct: number | null
-    parts: { software: string | null; hardware: string | null }
-  } | null
-  /** 소프트웨어 라이선스 갱신 예정 금액 — 앞으로 12개월 */
-  renewals: {
-    count: number
-    totalKrw?: string
-    /** 소프트웨어별 막대 — 금액 순 앞 넷 + "그 외 n건" */
-    bars?: { label: string; krw: string; rest: boolean }[]
-    /** 가장 가까운 갱신 */
-    next: { on: string; name: string; krw?: string } | null
-  } | null
-  /** 소프트웨어 미사용 좌석 비용(누계) — 단가 플랜의 지난 12개월 */
-  idle: {
-    plans: number
-    totalKrw?: string
-    /** 이번 달 — 빈 좌석이 있는 플랜의 쓰는 좌석 · 빈 좌석 */
-    usedSeats: number
-    idleSeats: number
-    /** 결제 주기 나눔(13-182) — 빈 좌석 많은 순 */
-    rows: { label: string; seats: number; cycle: 'MONTHLY' | 'ANNUAL'; renewOn: string | null; krw?: string | null }[]
-  } | null
-  /**
-   * 하드웨어 자산 감가액 · 잔존가(리뷰 R-99) — `cost.dashHardware` 가 보일 때만. 금액은 `cost.amount`, 교체 예상가는 `cost.replacement` 도
-   * 보일 때만 싣는다. `count` 는 셈에 든 지금 가진 자산, `excluded` 는 셈에서 빠진 대수.
-   */
-  hardware: {
-    count: number
-    excluded: number
-    costKrw?: string
-    accumulatedKrw?: string
-    residualKrw?: string
-    /** 대분류별 잔존가 막대 — 금액 순 앞 셋 + "그 외" */
-    bars?: { label: string; krw: string; rest: boolean }[]
-    replacement?: { thisYearKrw: string; nextYearKrw: string }
-  } | null
-  /**
-   * 내년 소프트웨어 라이선스 예상 비용(리뷰 R-101, 03-decisions 13-189) — `cost.dashSoftware` 가 보일 때만. 금액은 `cost.amount` 가 보일 때만.
-   * `pct` 는 올해 대비(합계끼리), `top` 은 가장 많이 오르는 소프트웨어와 상승분. 올해 금액이 있는 소프트웨어가 없으면 `count` 0.
-   */
-  forecast: {
-    count: number
-    pct: number | null
-    thisYearKrw?: string
-    nextYearKrw?: string
-    top?: { name: string; upKrw: string } | null
-  } | null
+export type MonthCostTrendDto = {
+  points: { period: string; krw: string; pct: number | null; monthly: string | null; annual: string | null; hardware: string | null }[]
+  monthPct: number | null
 }
 
 /** 교체 예상가 한 칸(올해 · 내년) — 평균가로 센 대수를 함께 */
@@ -657,6 +601,11 @@ export type IdleSeatsFinanceDto = {
   totalKrw?: string
   /** 이번 달 미사용 좌석 합 */
   idleSeats: number
+  /**
+   * 축소 권고(03-decisions 13-182 · 13-393 ①, 리뷰 R-337) — 지금 빈 좌석이 있는 플랜을 덮는 계약의 결제 주기로 가른 줄, 빈 좌석 많은 순.
+   * `krw` 는 결제 주기 한 번분(월 결제는 매월, 연 결제는 다음 갱신 때 1년분) — `cost.amount` 가 보일 때만, 환율이 없으면 null.
+   */
+  cuts: { label: string; seats: number; cycle: 'MONTHLY' | 'ANNUAL'; renewOn: string | null; krw?: string | null }[]
   /** 달마다 미사용 좌석 비용 — 쌓인 막대의 두 칸(13-211): 플랜을 덮는 계약이 월 결제인 몫 · 연 결제 월분(합 = `krw`) */
   /** `recorded` 가 false 면 미사용 기록이 시작되기 전 달 — 막대 · 금액 없이 "기록 없음"(13-233 ①, 머리 "기록 시작 후 n개월분" 과 같은 기준) */
   trend: { period: string; krw: string; monthly: string; annual: string; recorded: boolean }[] | null

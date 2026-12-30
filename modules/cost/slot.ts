@@ -20,21 +20,14 @@ export const slot: Slot = {
     return assetAcquiredDays(ctx, assetId)
   },
   // 화면을 만든 것만 켠다. 없는 화면의 메뉴를 먼저 넣으면 깨진 링크가 된다.
-  // 대시보드 재무 개요 · 자산 상세 구매 정보 · 조직 비용(04-architecture "화면 조각", 단계 U-7). 대시보드 조각은 `cost` 조회 권한도
+  // 대시보드 카드 · 자산 상세 구매 정보 · 조직 비용(04-architecture "화면 조각", 단계 U-7). 대시보드 조각은 `cost` 조회 권한도
   // 그 카드의 공개 설정도 없으면 조각을 부르지 않는다 — 요청 자체가 나가지 않는다(05-questions X-1).
   // 구매 정보는 그 자산의 관리 책임자 열을 따르므로(07-permissions) 조각 안에서 자산을 읽은 뒤 판정한다.
   panels: [
-    // 카드 줄(03-decisions 13-102) — 하드웨어 자산(lifecycle, 10) 뒤에 비용 카드 셋. 갱신 카드는 조각 안에서 `cost` 조회를 다시 본다
-    { place: 'dashboard.cards', order: 20, can: (ctx) => canSeeField(ctx, fields.dashSoftware), load: () => import('./pages/dash-info') },
-    // 재무 개요(03-decisions 13-185 · 리뷰 R-98 · R-99) — `cost` 조회 권한이 있을 때만(03-flows 13 "재무 개요와 상세" 권한). 소프트웨어 줄은
-    // `cost.dashSoftware`, 하드웨어 줄은 `cost.dashHardware` 를 따르므로 둘 다 숨김이면 부르지 않는다. 비용 카드 둘은 "비교" 탭으로 옮겼다(13-186)
-    {
-      place: 'dashboard.main', order: 10,
-      can: (ctx) => canSeeCost(ctx) && (canSeeField(ctx, fields.dashSoftware) || canSeeField(ctx, fields.dashHardware)),
-      load: () => import('./pages/dash-finance'),
-    },
-    // 이번 달에 셀 비용 표 · 외화 문구 — 카드를 옮긴 뒤에도 대시보드에 남는다(03-flows 13 "대시보드의 비용")
-    { place: 'dashboard.main', order: 20, can: (ctx) => canSeeField(ctx, fields.dashSoftware), load: () => import('./pages/dash-month') },
+    // 카드 줄(03-decisions 13-226 · 13-393 ①) — 월간 비용(5, 전체 너비) → 하드웨어 자산(lifecycle, 10) → 시트 사용 · 내년 예상 · 갱신 일정(20).
+    // 월간 비용은 예전 월 환산 카드처럼 `cost.dashSoftware` 만, 나머지 셋은 재무 상세와 같은 판정(`cost` 조회 + `cost.dashSoftware`)
+    { place: 'dashboard.cards', order: 5, can: (ctx) => canSeeField(ctx, fields.dashSoftware), load: () => import('./pages/dash-month-cost') },
+    { place: 'dashboard.cards', order: 20, can: (ctx) => canSeeFinanceSoftware(ctx), load: () => import('./pages/dash-info') },
     { place: 'asset.detail', order: 10, load: () => import('./pages/asset-purchase') },
     // 자산 등록 칸의 "취득일"(03-decisions 13-198 · 리뷰 R-112) — 자산 상세 "구매 정보" 의 입력 칸과 같은 판정일 때만. 새 자산은 관리 책임자가 없다
     { place: 'asset.new', order: 10, can: (ctx) => canWritePurchase(ctx, null), load: () => import('./pages/asset-new-acquired') },

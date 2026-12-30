@@ -24,17 +24,20 @@ export function fxLine(c: Pick<SoftwareCardDto, 'fx'>): string | null {
 
 /**
  * 소프트웨어 비용 카드(03-flows 13 "대시보드의 비용"). 2026-12-04 대시보드에서 **비용·계약 화면의 "비교" 탭으로 옮겼다**(03-decisions 13-186,
- * 리뷰 R-98) — 셈 · 비교 기준 · 범주색 · 회색 줄 · 외화 문구는 그대로다. 이번 달에 셀 비용 표는 대시보드에 남는다(`dash-month`).
- * `cost.dashSoftware` 가 숨김이면 부르지 않는다(05-questions X-1).
+ * 리뷰 R-98) — 셈 · 비교 기준 · 범주색 · 회색 줄 · 외화 문구는 그대로다. 카드 아래에 접은 "이번 달 비용의 산출 근거 n건"(13-393 ① · 리뷰 R-337) —
+ * 계약별 산출 근거 표와 외화 문구. 표는 계약 금액을 보이므로 `cost.amount` 도 보일 때만(service 가 `thisMonth` 를 싣지 않는다). 표가 있으면 외화 문구는
+ * 펼친 곳에만 두고(같은 글을 두 번 적지 않는다), 표가 없으면 카드 아래 주석에 둔다. `cost.dashSoftware` 가 숨김이면 부르지 않는다(05-questions X-1).
  */
 export default async function DashSoftware({ ctx, locale, card, sort, team }: PanelProps & { card?: string; sort?: string; team?: string }) {
   const c = await getSoftwareCard(ctx)
   const notes: string[] = []
   const fx = fxLine(c)
-  if (fx) notes.push(fx)
+  const table = c.thisMonth && c.thisMonth.rows.length > 0 ? c.thisMonth : null
+  if (fx && !table) notes.push(fx)
   // 일회성 계약 안내는 카드 맨 아래(2026-11-25, 03-decisions ⑩ S-16)
   if (BigInt(c.oneTimeKrw) > 0n) notes.push(d.oneTimeNote(won(c.oneTimeKrw), c.oneTimeCount))
   return (
+    <>
     <CostCard
       locale={locale}
       id="cost-sw"
@@ -55,18 +58,27 @@ export default async function DashSoftware({ ctx, locale, card, sort, team }: Pa
       // 팀별 1인당 화면에서 팀을 눌러 오면 팀별 표를 1인당 큰 순으로, 그 팀을 꺼내 연다(13-204 ③ — 주소의 sort · team). 모르는 값이면 기본
       teamView={{ sort: (TEAM_SORTS as readonly string[]).includes(sort ?? '') ? (sort as TeamSort) : null, team: team ?? null }}
     />
+    {table && (
+      <details className="cost-card month-basis">
+        <summary id="month-share-title" className="month-basis__summary">
+          {d.monthTitle} <span className="tag tag--quiet">{d.monthCount(table.rows.length + table.more)}</span>
+        </summary>
+        <MonthShare t={table} locale={locale} />
+        {fx && <p className="cost-card__note">{fx}</p>}
+      </details>
+    )}
+    </>
   )
 }
 
 /**
- * 이번 달에 셀 비용 표(03-decisions 13-105, 기준 그림 U3 ③). 줄은 이번 달에 걸친 소프트웨어 계약, 이달 분 큰 순 열 줄까지.
- * 아래 합 문장의 수는 모든 줄의 합 — 카드 줄의 "소프트웨어 월 환산" 과 같다.
+ * 이번 달 비용의 산출 근거 표(03-decisions 13-105 · 13-393 ①). 줄은 이번 달에 걸친 소프트웨어 계약, 이달 분 큰 순 열 줄까지.
+ * 모든 줄의 합 = 대시보드 월간 비용 카드의 소프트웨어 월간 비용. 이름은 감싼 `details` 의 `summary`(#month-share-title)가 준다.
  */
 export function MonthShare({ t, locale }: { t: NonNullable<SoftwareCardDto['thisMonth']>; locale: string }) {
   const cols = d.monthCols
   return (
     <div className="month-share">
-      <h3 id="month-share-title" className="month-share__title">{d.monthTitle}</h3>
       {/* 좁은 화면에서는 이 칸 안에서만 가로로 민다 — 키보드로도 밀 수 있게 초점을 받고, 제목으로 이름을 단다(Modern Web Guidance responsive-table) */}
       <div className="month-share__scroll" role="region" aria-labelledby="month-share-title" tabIndex={0}>
         <table className="month-share__table">

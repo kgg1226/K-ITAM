@@ -16,17 +16,17 @@ export const fields = {
   },
   dashSoftware: {
     key: 'cost.dashSoftware', area: 'cost', label: '소프트웨어 비용', group: '대시보드', order: 1,
-    description: '대시보드 재무 개요의 갱신 예정 · 미사용 시트 줄과 이번 달에 셀 비용 표, 카드 줄의 소프트웨어 월간 비용 · 연 비용, 조직 화면의 비용 조각, 비용·계약 비교 탭의 소프트웨어 비용',
+    description: '대시보드 월간 비용 · 시트 사용 · 내년 예상 비용 · 갱신 일정 카드, 조직 화면의 비용 조각, 비용·계약 비교 탭의 소프트웨어 비용과 이번 달 비용의 산출 근거',
     defaults: { general: false, manager: false },
   },
   dashHardware: {
     key: 'cost.dashHardware', area: 'cost', label: '하드웨어 비용', group: '대시보드', order: 2,
-    description: '대시보드 재무 개요의 하드웨어 감가액 · 잔존가 줄과 그 상세, 비용·계약 비교 탭의 구매가 · 임대비 · 교체 예상가 영역. 끄면 교체 예상가를 포함한 하드웨어 숫자를 그리지 않습니다',
+    description: '대시보드 월간 비용 카드의 하드웨어 감가상각, 감가상각 화면, 비용·계약 비교 탭의 구매가 · 임대비 · 교체 예상가 영역. 끄면 교체 예상가를 포함한 하드웨어 숫자를 그리지 않습니다',
     defaults: { general: false, manager: false },
   },
   replacement: {
     key: 'cost.replacement', area: 'cost', label: '교체 예상가', group: '대시보드', order: 3,
-    description: '하드웨어 비용 영역 · 재무 개요 하드웨어 줄 · 하드웨어 상세의 교체 예상가',
+    description: '하드웨어 비용 영역 · 감가상각 화면의 교체 예상가',
     defaults: { general: false, manager: false },
   },
 } as const satisfies Record<string, FieldSpec>

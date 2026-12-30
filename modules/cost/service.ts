@@ -36,7 +36,7 @@ import type {
   AccrualDto, ContractCycle, ContractRowDto, CostSummaryDto, MonthCostDto,
   PaymentDto, RenewalDto, TargetCostDto, TargetDto, TerminateResultDto, PlanRenewalDto,
   AssetPurchaseInfoDto, CostExportDto, CostExportRowDto, CostLineDto, CostTabDto, HardwareCardDto, OrgCostDto, SoftwareCardDto, SoftwareFiguresDto, LastContractTermDto,
-  SoftwareRenewalsDto, MonthShareDto, FinanceOverviewDto, HardwareFinanceDto, ReplacementCellDto, ContractYearDto, PreviousChoiceDto, RenewDraftDto, LeaveAccountCostsDto,
+  SoftwareRenewalsDto, MonthShareDto, MonthCostTrendDto, HardwareFinanceDto, ReplacementCellDto, ContractYearDto, PreviousChoiceDto, RenewDraftDto, LeaveAccountCostsDto,
   RenewalsFinanceDto, IdleSeatsFinanceDto, TeamCostFinanceDto, ForecastFinanceDto, SoftwareRaiseDto, SoftwareSummaryCostDto,
   PurchaseImportApplyDto, PurchaseImportPreviewDto,
   ContractCloudDto,
@@ -2496,9 +2496,6 @@ export async function getSoftwareFigures(ctx: Ctx, today = kstToday()): Promise<
   }
 }
 
-/** 재무 개요 갱신 예정 줄의 소프트웨어 막대 수 — 금액 순 앞 넷 + "그 외 n건"(시안 Finance-Overview) */
-const FINANCE_BARS = 4
-
 /** `day` 부터 12개월 안의 마지막 날 — 같은 날짜의 한 해 뒤 바로 앞 날(2026-12-07 → 2027-12-06). 2/29 의 한 해 뒤는 3/1 로 본다 */
 function yearAheadLast(day: string): string {
   const [y, md] = [Number(day.slice(0, 4)), day.slice(5)]
@@ -2508,7 +2505,7 @@ function yearAheadLast(day: string): string {
 /**
  * 갱신 예정 줄(03-flows 13 표 "갱신 예정 금액") — 갱신일이 오늘부터 `until` 까지인 소프트웨어 계약(갱신 목록과 같은 창 — 일회성 · 해지 · 보관 ·
  * 갱신한 계약 제외, 지난 갱신일은 빼고). 한 주기 금액 = 계약 금액의 소프트웨어 몫, 외화는 그 통화의 **가장 최근 고시**(없으면 계약의 환율).
- * 재무 개요의 줄과 `/finance/renewals` 가 함께 쓴다 — 두 곳의 숫자가 같다.
+ * `/finance/renewals` 와 대시보드 갱신 일정 카드가 함께 쓴다 — 두 곳의 숫자가 같다.
  */
 async function renewalRows(ctx: Ctx, today: string, until: string) {
   const rows = (await prisma.contract.findMany({
@@ -2541,7 +2538,7 @@ async function renewalRows(ctx: Ctx, today: string, until: string) {
 }
 
 /**
- * 소프트웨어마다 그 소프트웨어를 덮는 계약 대상(13-182 판정의 재료 — `idleSeatCover`). 재무 개요 빈 좌석 줄의 결제 주기와 월간 비용 나눠
+ * 소프트웨어마다 그 소프트웨어를 덮는 계약 대상(13-182 판정의 재료 — `idleSeatCover`). 미사용 시트 화면 축소 권고의 결제 주기와 월간 비용 나눠
  * 보기(13-211)의 플랜 단가 몫 주기가 같은 재료 · 같은 판정을 쓴다.
  */
 async function softwareCoverTargets(softwareIds: readonly string[]): Promise<(softwareId: string) => IdleCoverTarget[]> {
@@ -2562,118 +2559,40 @@ async function planPayParts(pcs: readonly PlanCosts[]): Promise<Map<string, PayP
 }
 
 /**
- * 대시보드 재무 개요(screens "대시보드" 재무 개요, 03-flows 13 "재무 개요와 상세", 03-decisions 13-185 · 13-182, 리뷰 R-98).
- * `cost` 조회 권한이 없으면 404 — 조각도 부르지 않는다. 줄은 그 줄의 공개 설정이 보일 때만, 금액 칸은 `cost.amount` 가 보일 때만 싣는다.
+ * 대시보드 월간 비용 카드의 최근 12개월 누적 막대(screens "대시보드" 카드 배치, 03-flows 13, 03-decisions 13-211 · 13-393 ①, 리뷰 R-337).
+ * `cost` 조회 권한이 없으면 404 — 카드는 막대 없이 그린다. 금액(`cost.amount`)이 숨김이거나 소프트웨어 · 하드웨어 공개 설정이 모두 숨김이면 null.
  *
- * - **추이** — 지난 12개월(이번 달 포함)의 소프트웨어 월간 비용을 월 결제 · 연 결제 월분으로 가른 몫(13-211 — `byPayPart`)과 하드웨어 감가상각. 카드 줄 "소프트웨어 월 환산"(`getSoftwareFigures`)과 같은 읽기
- *   (`contractFacts` → `sharesAt`, 플랜 단가는 지난 달 기록 · 이번 달 지금 값)라 달마다 그달 카드의 수와 같다. 하드웨어 감가상각은 R-99 가 더한다.
- * - **갱신 예정** — 갱신일이 오늘부터 12개월 안인 소프트웨어 계약(갱신 목록과 같은 창 조건 — 일회성 · 해지 · 보관 · 갱신한 계약 제외).
- *   한 주기 금액 = 계약 금액의 소프트웨어 몫, 외화는 그 통화의 **가장 최근 고시**(없으면 계약의 환율).
- * - **미사용 좌석(누계)** — 단가 플랜의 달마다 빈 좌석 × 그달 1석 월 단가(`planCosts` 의 `seatKrw`)를 12개월 더한다. 빈 좌석이 있는 플랜은
- *   결제 주기로 나눈다(13-182 — `idleSeatCover` · `idleSeatKrw`, 소프트웨어 상세 플랜 표와 같은 셈).
+ * 지난 12개월(이번 달 포함)의 소프트웨어 월간 비용을 월 결제 · 연 결제 월분으로 가른 몫(`byPayPart`)과 하드웨어 감가상각(`cost.dashHardware` 가 보일 때만).
+ * 카드 줄 "소프트웨어 월 환산"(`getSoftwareFigures`)과 같은 읽기(`contractFacts` → `sharesAt`, 플랜 단가는 지난 달 기록 · 이번 달 지금 값)라 달마다 그달 카드의 수와 같다.
+ * 점마다 보이는 칸의 합 = `krw` — 카드의 큰 금액과 범례 세 금액이 이 값이다.
  */
-export async function getFinanceOverview(ctx: Ctx, today = kstToday()): Promise<FinanceOverviewDto> {
+export async function getMonthCostTrend(ctx: Ctx, today = kstToday()): Promise<MonthCostTrendDto | null> {
   requireRead(ctx)
-  const thisMonth = monthOf(today)
-  const out: FinanceOverviewDto = { period: thisMonth, trend: null, renewals: null, idle: null, hardware: null, forecast: null }
   const showSoftware = canSeeField(ctx, fields.dashSoftware)
   const showHardware = canSeeField(ctx, fields.dashHardware)
-  if (!showSoftware && !showHardware) return out
-  const showAmount = canSeeField(ctx, fields.amount)
+  if ((!showSoftware && !showHardware) || !canSeeField(ctx, fields.amount)) return null
+  const thisMonth = monthOf(today)
   const months = Array.from({ length: 12 }, (_, i) => addMonths(thisMonth, i - 11))
   const book = showHardware ? await hardwareBookOf(ctx) : null
-
-  // ── 추이 — 소프트웨어 월 환산 + 하드웨어 월 감가상각(R-99). 줄마다의 공개 설정을 따라 보이는 몫만 더한다 ──
-  if (showAmount) {
-    const contracts = showSoftware ? await contractFacts(months[0]!, thisMonth, {}, { ctx, today, payParts: true }) : []
-    // 월간 비용 나눠 보기(13-211) — 계약을 월 결제 · 연 결제 월분으로 가른 묶음마다 같은 `sharesAt`. 두 몫의 합이 그달 소프트웨어 월간 비용이다
-    const pay = byPayPart(contracts)
-    const part = (p: PayPart, period: string) => sharesAt(pay[p], period).software
-    const sw = (period: string) => (showSoftware ? part('MONTHLY', period) + part('ANNUAL', period) : 0n)
-    const hw = (period: string) => (book ? depreciationAt(book.items, period) : 0n)
-    const t = monthTrend(months.map((period) => ({ period, krw: sw(period) + hw(period) })))
-    out.trend = {
-      points: t.points.map((p) => ({
-        period: p.period, krw: p.krw.toString(), pct: p.pct,
-        monthly: showSoftware ? part('MONTHLY', p.period).toString() : null,
-        annual: showSoftware ? part('ANNUAL', p.period).toString() : null,
-        hardware: book ? hw(p.period).toString() : null,
-      })),
-      monthPct: t.monthPct,
-      parts: { software: showSoftware ? sw(thisMonth).toString() : null, hardware: book ? hw(thisMonth).toString() : null },
-    }
+  const contracts = showSoftware ? await contractFacts(months[0]!, thisMonth, {}, { ctx, today, payParts: true }) : []
+  // 월간 비용 나눠 보기(13-211) — 계약을 월 결제 · 연 결제 월분으로 가른 묶음마다 같은 `sharesAt`. 두 몫의 합이 그달 소프트웨어 월간 비용이다
+  const pay = byPayPart(contracts)
+  const part = (p: PayPart, period: string) => sharesAt(pay[p], period).software
+  const sw = (period: string) => (showSoftware ? part('MONTHLY', period) + part('ANNUAL', period) : 0n)
+  const hw = (period: string) => (book ? depreciationAt(book.items, period) : 0n)
+  const t = monthTrend(months.map((period) => ({ period, krw: sw(period) + hw(period) })))
+  return {
+    points: t.points.map((p) => ({
+      period: p.period, krw: p.krw.toString(), pct: p.pct,
+      monthly: showSoftware ? part('MONTHLY', p.period).toString() : null,
+      annual: showSoftware ? part('ANNUAL', p.period).toString() : null,
+      hardware: book ? hw(p.period).toString() : null,
+    })),
+    monthPct: t.monthPct,
   }
-
-  // ── 하드웨어 감가액 · 잔존가(R-99) ──
-  if (book) out.hardware = hardwareLine(ctx, book, thisMonth, today, showAmount)
-  if (!showSoftware) return out
-
-  // ── 갱신 예정 ──
-  const { rows: renewRows, bySw, swNames } = await renewalRows(ctx, today, yearAheadLast(today))
-  const total = renewRows.reduce((s, r) => s + r.krw, 0n)
-  const first = renewRows[0]
-  out.renewals = {
-    count: renewRows.length,
-    next: first ? { on: first.on, name: first.name, ...(showAmount ? { krw: first.krw.toString() } : {}) } : null,
-  }
-  if (showAmount) {
-    const ranked = byAmountDesc([...bySw].map(([id, amount]) => ({ label: swNames.get(id) ?? '', amount })))
-    const top = ranked.slice(0, FINANCE_BARS)
-    const rest = ranked.slice(FINANCE_BARS)
-    out.renewals.totalKrw = total.toString()
-    out.renewals.bars = [
-      ...top.map((r) => ({ label: r.label, krw: r.amount.toString(), rest: false })),
-      ...(rest.length > 0 ? [{ label: ko.dash.restItems(rest.length), krw: rest.reduce((s, r) => s + r.amount, 0n).toString(), rest: true }] : []),
-    ]
-  }
-
-  // ── 미사용 좌석(누계) ──
-  const pcs = (await planCosts(ctx, months[0]!, thisMonth, undefined, today)).filter((x) => x.plan.show.seats)
-  let idleTotal = 0n
-  let usedSeats = 0
-  let idleNow = 0
-  const counted = new Set<string>()
-  const nowIdle: { pc: PlanCosts; seats: number; seatKrw: bigint | null }[] = []
-  for (const x of pcs) {
-    for (const [period, v] of x.byMonth) {
-      const basis = period < thisMonth ? x.plan.months.get(period) : x.plan.live
-      const empty = basis ? idleSeats(basis.seatCap, basis.seatsUsed) : 0
-      if (empty === 0) continue
-      counted.add(x.plan.planId)
-      if (v.seatKrw !== null) idleTotal += v.seatKrw * BigInt(empty)
-      if (period === thisMonth) {
-        idleNow += empty
-        usedSeats += Math.max(0, x.plan.live.seatsUsed)
-        nowIdle.push({ pc: x, seats: empty, seatKrw: v.seatKrw })
-      }
-    }
-  }
-  const coverTargets = await softwareCoverTargets(nowIdle.map((x) => x.pc.plan.softwareId))
-  const idleRows: NonNullable<FinanceOverviewDto['idle']>['rows'] = []
-  for (const x of nowIdle) {
-    const cover = idleSeatCover(x.pc.plan.planId, coverTargets(x.pc.plan.softwareId))
-    if (cover === null) continue
-    const krw = idleSeatKrw(x.seatKrw, x.seats, cover.cycle)
-    idleRows.push({
-      label: planLabel(x.pc.plan), seats: x.seats, cycle: cover.cycle, renewOn: cover.renewOn,
-      ...(showAmount ? { krw: krw === null ? null : krw.toString() } : {}),
-    })
-  }
-  idleRows.sort((a, b) => b.seats - a.seats || a.label.localeCompare(b.label, 'ko'))
-  out.idle = {
-    plans: counted.size, usedSeats, idleSeats: idleNow, rows: idleRows,
-    ...(showAmount ? { totalKrw: idleTotal.toString() } : {}),
-  }
-
-  // ── 내년 예상(R-101) ──
-  out.forecast = await forecastLine(ctx, today, showAmount)
-  return out
 }
 
 // ── 하드웨어 감가상각 · 교체 예상가 (03-flows 13 "하드웨어 감가상각", 03-decisions 13-187 · 13-188, 리뷰 R-99) ─────────
-
-/** 재무 개요의 하드웨어 막대 — 대분류 앞 셋 + "그 외"(시안 Finance-Overview) */
-const HARDWARE_BARS = 3
 
 /**
  * 감가상각 장부 — 모든 자산(폐기 · 분실 확정 포함)의 구매가(7-3, 연동한 일회성 계약 → 개별 입력) · 취득일 · 내용연수(자산 `eolUntil` →
@@ -2710,33 +2629,6 @@ function sumTotals(groups: Iterable<BookTotals>): BookTotals {
     t.residualValue += g.residualValue
   }
   return t
-}
-
-function hardwareLine(
-  ctx: Ctx, book: { items: HardwareBookItem[]; lives: Map<string, ClassLifeDto> }, thisMonth: string, today: string, showAmount: boolean,
-): NonNullable<FinanceOverviewDto['hardware']> {
-  const top = topOf(book.lives)
-  const { groups, excluded } = bookTotals(book.items, thisMonth, top)
-  const t = sumTotals(groups.values())
-  const line: NonNullable<FinanceOverviewDto['hardware']> = {
-    count: t.count, excluded: [...excluded.values()].reduce((s, n) => s + n, 0),
-  }
-  if (!showAmount) return line
-  line.costKrw = t.cost.toString()
-  line.accumulatedKrw = t.accumulatedDepreciation.toString()
-  line.residualKrw = t.residualValue.toString()
-  const name = (id: string) => (id === NO_CLASS ? ko.dash.noClass : [...book.lives.values()].find((l) => l.id === id)?.path[0] ?? '')
-  const ranked = byAmountDesc([...groups].map(([id, g]) => ({ label: name(id), amount: g.residualValue })))
-  const rest = ranked.slice(HARDWARE_BARS)
-  line.bars = [
-    ...ranked.slice(0, HARDWARE_BARS).map((r) => ({ label: r.label, krw: r.amount.toString(), rest: false })),
-    ...(rest.length > 0 ? [{ label: ko.fin.restClass, krw: rest.reduce((s, r) => s + r.amount, 0n).toString(), rest: true }] : []),
-  ]
-  if (canSeeField(ctx, fields.replacement)) {
-    const r = [...replacementEstimate(book.items, today.slice(0, 4), () => 'all').values()][0]
-    line.replacement = { thisYearKrw: (r?.thisYear.krw ?? 0n).toString(), nextYearKrw: (r?.nextYear.krw ?? 0n).toString() }
-  }
-  return line
 }
 
 /** 교체 예상가 한 칸을 dto 로 — 금액은 `cost.amount` 가 보일 때만 */
@@ -3201,7 +3093,7 @@ async function purchaseBlankRows(ctx: Ctx) {
   return blank.filter((a) => !linked.has(a.id))
 }
 
-// ══ 재무 상세 — 갱신 예정 · 미사용 좌석 · 팀별 1인당 (screens "재무 상세", 03-flows 13 "재무 개요와 상세", 03-decisions 13-185 · 13-182, 리뷰 R-100) ══
+// ══ 재무 상세 — 갱신 예정 · 미사용 좌석 · 팀별 1인당 (screens "재무 상세", 03-flows 13 "재무 상세", 03-decisions 13-185 · 13-182, 리뷰 R-100) ══
 
 /** 재무 상세의 소프트웨어 화면은 비용·계약 탭의 `can` 과 같은 판정 — `cost` 조회와 `cost.dashSoftware`(리뷰 R-336). 없으면 404(주소로 직접 와도) */
 function requireFinanceSoftware(ctx: Ctx) {
@@ -3231,7 +3123,7 @@ async function seatTeams(ctx: Ctx) {
 }
 
 /**
- * 소프트웨어 라이선스 갱신 예정 금액 상세(`/finance/renewals`). 줄은 재무 개요의 "갱신 예정" 과 같은 읽기(`renewalRows`) — 기간 12개월이면
+ * 소프트웨어 라이선스 갱신 예정 금액 상세(`/finance/renewals`). 줄은 `renewalRows` 로 읽는다 — 기간 12개월이면
  * 머리 합계가 개요 줄의 금액과 같다. 6개월은 오늘부터 6개월 뒤 전날까지. 구분은 계약 통화(원화 · 외화).
  */
 export async function getRenewalsFinance(
@@ -3286,9 +3178,10 @@ function monthsAheadLast(day: string, n: number): string {
 const IDLE_HISTORY_FROM = '2000-01'
 
 /**
- * 소프트웨어 미사용 좌석 비용 상세(`/finance/idle-seats`). 셈은 재무 개요 줄과 같다 — 단가 플랜의 달마다 빈 좌석(지난 달은 `plan_seat_month`,
- * 이번 달은 지금 값) × 그달 1석 월 단가(`planCosts` 의 `seatKrw`)를 고른 기간(12 · 6 · 3개월, 이번 달 포함)만큼 더한다. 그래서 12개월 합계가
- * 개요 줄의 누계와 같다. 줄은 기간 안에 빈 좌석이 있었던 플랜. 셀 좌석이 숨김인 플랜은 넣지 않는다(개요와 같다).
+ * 소프트웨어 미사용 좌석 비용 상세(`/finance/idle-seats`). 셈 — 단가 플랜의 달마다 빈 좌석(지난 달은 `plan_seat_month`,
+ * 이번 달은 지금 값) × 그달 1석 월 단가(`planCosts` 의 `seatKrw`)를 고른 기간(12 · 6 · 3개월, 이번 달 포함)만큼 더한다. 
+ * 줄은 기간 안에 빈 좌석이 있었던 플랜. 셀 좌석이 숨김인 플랜은 넣지 않는다.
+ * `cuts` 는 "이번 달 미사용 비용" 카드의 축소 권고(13-182 · 13-393 ①) — 지금 빈 좌석이 있는 플랜을 덮는 계약의 결제 주기로 가른다.
  */
 export async function getIdleSeatsFinance(ctx: Ctx, q: { months: 12 | 6 | 3 }, today = kstToday()): Promise<IdleSeatsFinanceDto> {
   requireFinanceSoftware(ctx)
@@ -3352,8 +3245,24 @@ export async function getIdleSeatsFinance(ctx: Ctx, q: { months: 12 | 6 | 3 }, t
     nowKrw: p.seatKrw ? BigInt(p.seatKrw) * BigInt(p.idle) : null,
   })))
   const start = recordStart(firstRecord, months)
+  // 축소 권고(13-182) — 지금 빈 좌석이 있는 플랜마다 덮는 계약의 결제 주기 · 다음 갱신일, 금액은 결제 주기 한 번분(`idleSeatKrw`)
+  const idleNow = shown.filter((x) => idleSeats(x.plan.live.seatCap, x.plan.live.seatsUsed) > 0)
+  const coverTargets = await softwareCoverTargets(idleNow.map((x) => x.plan.softwareId))
+  const cuts: IdleSeatsFinanceDto['cuts'] = []
+  for (const x of idleNow) {
+    const cover = idleSeatCover(x.plan.planId, coverTargets(x.plan.softwareId))
+    if (cover === null) continue
+    const seats = idleSeats(x.plan.live.seatCap, x.plan.live.seatsUsed)
+    const krw = idleSeatKrw(x.byMonth.get(thisMonth)?.seatKrw ?? null, seats, cover.cycle)
+    cuts.push({
+      label: planLabel(x.plan), seats, cycle: cover.cycle, renewOn: cover.renewOn,
+      ...(showAmount ? { krw: krw === null ? null : krw.toString() } : {}),
+    })
+  }
+  cuts.sort((a, b) => b.seats - a.seats || a.label.localeCompare(b.label, 'ko'))
   return {
     months: q.months,
+    cuts,
     recorded: recordedMonths(firstRecord, months),
     idleSeats: plans.reduce((s, p) => s + p.idle, 0),
     ...(showAmount ? {
@@ -3540,7 +3449,7 @@ function forecastTotals(rows: readonly { name: string; thisYear: bigint; nextYea
 }
 
 /**
- * 내년 소프트웨어 라이선스 예상 비용 상세(`/finance/forecast`). 셈은 재무 개요의 넷째 줄과 같다 — 머리 합계가 개요 줄의 금액과 같다.
+ * 내년 소프트웨어 라이선스 예상 비용 상세(`/finance/forecast`). 머리 합계는 `forecastTotals` 의 합이다.
  * `cost` 조회와 `cost.dashSoftware` 가 없으면 404(주소로 직접 와도). 금액 칸은 `cost.amount` 가 보일 때만 싣는다(절대 규칙 2).
  */
 export async function getForecastFinance(ctx: Ctx, today = kstToday()): Promise<ForecastFinanceDto> {
@@ -3556,19 +3465,6 @@ export async function getForecastFinance(ctx: Ctx, today = kstToday()): Promise<
       ...(showAmount ? { thisYearKrw: r.thisYear.toString(), nextYearKrw: r.nextYear.toString() } : {}),
     })),
     ...(showAmount ? { thisYearKrw: t.thisYear.toString(), nextYearKrw: t.nextYear.toString(), pct: t.pct } : {}),
-  }
-}
-
-/** 재무 개요 넷째 줄(screens 재무 개요 ④) — `getFinanceOverview` 가 소프트웨어 줄이 보일 때 부른다 */
-async function forecastLine(ctx: Ctx, today: string, showAmount: boolean): Promise<NonNullable<FinanceOverviewDto['forecast']>> {
-  const { rows } = await forecastRows(ctx, today)
-  const t = forecastTotals(rows)
-  return {
-    count: rows.length, pct: t.pct,
-    ...(showAmount ? {
-      thisYearKrw: t.thisYear.toString(), nextYearKrw: t.nextYear.toString(),
-      top: t.top ? { name: t.top.name, upKrw: t.top.up.toString() } : null,
-    } : {}),
   }
 }
 

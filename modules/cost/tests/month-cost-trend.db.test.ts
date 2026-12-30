@@ -1,4 +1,4 @@
-// 대시보드 재무 개요(01-structure R-98 완료 조건 · 03-decisions 13-185 · 13-182 · 03-flows 13 "재무 개요와 상세"). DB 를 쓰는 테스트다.
+// 대시보드 월간 비용 카드의 누적 막대와 미사용 시트 화면의 축소 권고(01-structure R-337 완료 조건 · 03-decisions 13-211 · 13-182 · 13-393 ①). DB 를 쓰는 테스트다.
 // 테스트는 층 검사의 예외라 밑자료를 prisma 와 다른 모듈의 service 로 직접 만든다.
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { prisma } from '@/core/infra/db'
@@ -8,7 +8,7 @@ import { NotFound } from '@/core/domain/errors'
 import { kstToday } from '@/core/domain/day'
 import { panelsOf } from '@/core/slots'
 import { assignAccount, createPlan, createSoftware } from '@/modules/account/service'
-import { createContract, getFinanceOverview, getSoftwareFigures } from '../service'
+import { createContract, getIdleSeatsFinance, getMonthCostTrend, getSoftwareCard, getSoftwareFigures } from '../service'
 import { addMonths } from '../rules'
 import { OLD_ADMIN, asCtx, asUser, withVisibility } from '@/tests/ctx'
 
@@ -33,8 +33,7 @@ describe('전체 월 비용 추이 — 달마다 합 = 그달 카드 줄 "소프
     await createContract(admin, { ...base, cycle: 'ANNUAL', name: '지난 계약', amount: '240000', startDate: '2024-11-01', endDate: '2025-10-31', softwareIds: [b.id] })
     await createContract(admin, { ...base, cycle: 'ONETIME', name: '설치비', amount: '900000', startDate: '2026-11-01', endDate: '2026-11-30', softwareIds: [a.id] })
 
-    const o = await getFinanceOverview(admin, DAY)
-    const t = o.trend!
+    const t = (await getMonthCostTrend(admin, DAY))!
     expect(t.points.map((p) => p.period)).toEqual(Array.from({ length: 12 }, (_, i) => addMonths('2026-11', i - 11)))
     for (const p of t.points) {
       expect(p.krw, p.period).toBe((await getSoftwareFigures(admin, `${p.period}-15`)).monthKrw)
@@ -70,83 +69,43 @@ describe('월간 비용 나눠 보기 — 달마다 월 결제 + 연 결제 월�
     const dp = (await createPlan(admin, { softwareId: d, name: '기본', seatTotal: null, unitPrice: '5000', unitPriceMonths: 1, currency: 'KRW' })).id
     await seat(d, dp, 3)
 
-    const t = (await getFinanceOverview(admin, DAY)).trend!
+    const t = (await getMonthCostTrend(admin, DAY))!
     for (const p of t.points) {
       expect(BigInt(p.monthly!) + BigInt(p.annual!) + BigInt(p.hardware!), p.period).toBe(BigInt(p.krw))
     }
     const now = t.points.at(-1)!
     expect([now.monthly, now.annual, now.hardware]).toEqual([String(50_000 + 5_000), String(100_000 + 20_000), '0'])
+    // 카드의 범례 세 금액의 합 = 큰 금액(원 단위까지)
+    expect(BigInt(now.monthly!) + BigInt(now.annual!) + BigInt(now.hardware!)).toBe(BigInt(now.krw))
     expect(now.krw).toBe((await getSoftwareFigures(admin, DAY)).monthKrw)
   })
 })
 
-describe('공개 설정 · 권한(03-flows 13 "재무 개요와 상세" 권한)', () => {
-  it('cost 조회 권한이 없으면 공개 설정을 열어도 404 이고 조각을 부르지 않는다 — 이번 달에 셀 비용 조각만 남는다', async () => {
+describe('공개 설정 · 권한(리뷰 R-337)', () => {
+  it('cost 조회 권한이 없으면 공개 설정을 열어도 404 — 카드는 막대 없이 그린다. 대시보드 비용 조각은 카드 줄에만 있다', async () => {
     const opened = withVisibility(asUser('u-user'), {
       'cost.dashSoftware': { general: true, manager: false }, 'cost.amount': { general: true, manager: false },
     })
-    await expect(getFinanceOverview(opened, DAY)).rejects.toBeInstanceOf(NotFound)
-    await expect(getFinanceOverview(asUser('u-user'), DAY)).rejects.toBeInstanceOf(NotFound)
-    expect(panelsOf(opened, 'dashboard.main').map((p) => p.order)).toEqual([20])
-    expect(panelsOf(asUser('u-user'), 'dashboard.main')).toHaveLength(0)
-    expect(panelsOf(admin, 'dashboard.main').map((p) => p.order)).toEqual([10, 20])
-  })
-
-  it('cost 조회 권한이 있으면 줄 넷(갱신 예정 · 미사용 좌석 · 하드웨어 — R-99 · 내년 예상 — R-101)과 추이', async () => {
-    const o = await getFinanceOverview(admin, DAY)
-    expect(Object.keys(o).sort()).toEqual(['forecast', 'hardware', 'idle', 'period', 'renewals', 'trend'])
-    expect(o.forecast).not.toBeNull()
-    expect(o.renewals).not.toBeNull()
-    expect(o.idle).not.toBeNull()
-    expect(o.trend).not.toBeNull()
+    await expect(getMonthCostTrend(opened, DAY)).rejects.toBeInstanceOf(NotFound)
+    await expect(getMonthCostTrend(asUser('u-user'), DAY)).rejects.toBeInstanceOf(NotFound)
+    // 월간 비용(5)만 — 시트 사용 · 내년 예상 · 갱신 일정(20)은 cost 조회까지
+    expect(panelsOf(opened, 'dashboard.cards').map((p) => p.order)).toEqual([5, 10])
+    expect(panelsOf(admin, 'dashboard.cards').map((p) => p.order)).toEqual([5, 10, 20])
+    expect(panelsOf(admin, 'dashboard.main')).toHaveLength(0)
+    expect(Object.keys((await getMonthCostTrend(admin, DAY))!).sort()).toEqual(['monthPct', 'points'])
   })
 })
 
-describe('갱신 예정 금액 — 앞으로 12개월, 소프트웨어 계약의 한 주기 금액', () => {
-  function day(n: number): string {
-    const d = new Date(`${kstToday()}T00:00:00.000Z`)
-    d.setUTCDate(d.getUTCDate() + n)
-    return d.toISOString().slice(0, 10)
-  }
-
-  it('12개월 안만 · 지난 것 · 일회성 · 자산 계약은 빠진다 — 외화는 가장 최근 고시, 막대는 앞 넷 + 그 외', async () => {
-    const names = ['가 메신저', '나 디자인', '다 클라우드', '라 백신', '마 회의', '바 문서']
-    const amounts = ['3600000', '2400000', '2400000', '2400000', '1200000', '600000']
-    for (let i = 0; i < names.length; i++) {
-      const sw = await software(names[i]!)
-      await createContract(admin, { ...base, cycle: 'ANNUAL', name: `${names[i]} 연간`, amount: amounts[i]!, startDate: day(-300), endDate: day(30 + i * 40), softwareIds: [sw.id] })
-    }
-    const late = await software('먼 갱신')
-    await createContract(admin, { ...base, cycle: 'ANNUAL', name: '13개월 뒤', amount: '9900000', startDate: day(-10), endDate: day(400), softwareIds: [late.id] })
-    const gone = await software('지난 갱신')
-    await createContract(admin, { ...base, cycle: 'ANNUAL', name: '지남', amount: '9900000', startDate: day(-400), endDate: day(-3), softwareIds: [gone.id] })
-    const once = await software('한 번 산 것')
-    await createContract(admin, { ...base, cycle: 'ONETIME', name: '구매', amount: '9900000', startDate: day(-10), endDate: day(20), softwareIds: [once.id] })
-    // 외화 — 계약 환율 1,300 이 아니라 가장 최근 고시 1,400 으로
-    const usd = await software('외화 도구')
-    await prisma.fxRate.create({ data: { date: new Date(`${day(-40)}T00:00:00.000Z`), currency: 'USD', rate: '1300' as never, source: '한국수출입은행 매매기준율' } })
-    await createContract(admin, {
-      ...base, cycle: 'ANNUAL', name: '외화 연간', amount: '1000', currency: 'USD', fxRate: '1300', startDate: day(-40), endDate: day(300), softwareIds: [usd.id],
-    } as Parameters<typeof createContract>[1])
-    await prisma.fxRate.create({ data: { date: new Date(`${day(-1)}T00:00:00.000Z`), currency: 'USD', rate: '1400' as never, source: '한국수출입은행 매매기준율' } })
-
-    const r = (await getFinanceOverview(admin))!.renewals!
-    expect(r.count).toBe(7)
-    expect(r.totalKrw).toBe(String(3_600_000 + 2_400_000 * 3 + 1_200_000 + 600_000 + 1_400_000))
-    expect(r.bars!.map((b) => [b.label, b.krw, b.rest])).toEqual([
-      ['가 메신저', '3600000', false], ['나 디자인', '2400000', false], ['다 클라우드', '2400000', false], ['라 백신', '2400000', false],
-      ['그 외 3건', '3200000', true],
-    ])
-    expect(r.next).toEqual({ on: day(30), name: '가 메신저', krw: '3600000' })
-  })
-
-  it('갱신할 계약이 없으면 0건 · 다음 갱신 없음', async () => {
-    const r = (await getFinanceOverview(admin))!.renewals!
-    expect(r).toEqual({ count: 0, next: null, totalKrw: '0', bars: [] })
+describe('비교 탭의 이번 달 비용의 산출 근거 — 표의 합 = 소프트웨어 월간 비용', () => {
+  it('줄마다 이달 분의 합이 카드 줄 "소프트웨어 월 환산" 과 같다', async () => {
+    const a = await software('협업 메신저')
+    await createContract(admin, { ...base, cycle: 'ANNUAL', name: '메신저 연간', amount: '1200000', startDate: '2026-01-01', endDate: '2026-12-31', softwareIds: [a.id] })
+    const c = await getSoftwareCard(admin, DAY)
+    expect(c.thisMonth!.sumKrw).toBe((await getSoftwareFigures(admin, DAY)).monthKrw)
   })
 })
 
-describe('미사용 좌석 비용(누계) — 단가 플랜, 결제 주기로 나눔(13-182)', () => {
+describe('미사용 시트 화면의 축소 권고 — 결제 주기로 나눔(13-182 · 13-393 ①)', () => {
   const TODAY = kstToday()
   const THIS = TODAY.slice(0, 7)
 
@@ -162,7 +121,7 @@ describe('미사용 좌석 비용(누계) — 단가 플랜, 결제 주기로 �
     return { s, p }
   }
 
-  it('지난 달 기록 + 이번 달 — 빈 좌석 × 그달 1석 단가의 합, 이번 달 사용 · 미사용 석, 월 결제 · 연 결제 줄', async () => {
+  it('지금 빈 좌석이 있는 플랜마다 덮는 계약의 결제 주기 · 갱신일 · 결제 한 번분 금액', async () => {
     const m = await plan('문서 협업', 10, '10000', 5) // 빈 5석, 계약 없음 → 월 결제
     const y = await plan('디자인', 6, '20000', 3) // 빈 3석, 연 결제
     await createContract(admin, {
@@ -177,12 +136,10 @@ describe('미사용 좌석 비용(누계) — 단가 플랜, 결제 주기로 �
       update: { seatCap: 10, seatsUsed: 8, unitPrice: '10000' as never, unitPriceMonths: 1, currency: 'KRW' },
     })
 
-    const x = (await getFinanceOverview(admin))!.idle!
+    const x = await getIdleSeatsFinance(admin, { months: 12 })
     // 이번 달 5 × 10,000 + 3 × 20,000, 지난달 2 × 10,000
     expect(x.totalKrw).toBe(String(50_000 + 60_000 + 20_000))
-    expect(x.plans).toBe(2)
-    expect([x.usedSeats, x.idleSeats]).toEqual([8, 8])
-    expect(x.rows).toEqual([
+    expect(x.cuts).toEqual([
       { label: '문서 협업 · 기본', seats: 5, cycle: 'MONTHLY', renewOn: null, krw: '50000' },
       { label: '디자인 · 기본', seats: 3, cycle: 'ANNUAL', renewOn: '2027-03-20', krw: '720000' },
     ])

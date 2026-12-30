@@ -258,7 +258,7 @@ export const common = {
     /** 체크박스의 title — 그 기능이 무엇을 하는지 한 줄 */
     desc: {
       asset: '자산 목록 · 할당 · 회수 · 폐기', 'csv-upload': '자산 · 임직원 CSV 일괄 등록', classification: '분류 · 속성 정의', people: '임직원 · 조직도 · 직무',
-      software: '소프트웨어 현황 · 플랜', account: '계정 · 공용 계정', cost: '월간 비용 · 재무 개요', contract: '계약 · 갱신일',
+      software: '소프트웨어 현황 · 플랜', account: '계정 · 공용 계정', cost: '월간 비용 · 재무 상세', contract: '계약 · 갱신일',
       renewal: '만료 · 갱신 알림', access: '허용 IP · 로그인 이력 · 비밀번호 정책', incident: '분실 · 보안 사고 신고와 판정',
       'monthly-export': '매월 1일 증적 묶음 자동 생성 · 월간 내보내기 점검 줄', 'inventory-audit': '자산 실사 회차 · 오늘 할 일 실사 · 연 1회 실사 점검 줄',
       eol: '보안 지원 종료 화면 · 자산 상세 종료일', 'network-map': '네트워크 구성도 파일 버전 관리 · 연 1회 구성도 점검 줄', feedback: '의견 보내기 버튼 · 의견함',

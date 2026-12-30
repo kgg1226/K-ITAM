@@ -6,8 +6,10 @@ import type { IdleSeatsFinanceDto } from '../dto'
 import { ko } from '../locales/ko'
 import { ShareBar } from './software-info'
 import { SeatGauge } from '@/core/ui/seat-gauge'
+import { idleTop } from '../rules'
 
 const t = ko.finx.idle
+const c = ko.finx.idle.cut
 
 /**
  * 소프트웨어 미사용 시트 비용 인포그래픽형(리뷰 R-157, 03-decisions 13-234, 시안 `pages-info-1212/IdleSeatsInfo`).
@@ -48,9 +50,47 @@ export function IdleFigures({ d }: { d: IdleSeatsFinanceDto }) {
           <h2 id="idle-now" className="sw-figures__title">{t.nowTitle}</h2>
           <p className="info-card__big tnum">{won(d.now.krw)}</p>
           {last && <p className="sw-figures__sub">{prev ? t.figPrev(showDate(last.period), won(prev.krw)) : showDate(last.period)}</p>}
+          <Cuts rows={d.cuts} />
         </section>
       )}
     </section>
+  )
+}
+
+/**
+ * 축소 권고 두 줄(screens/cost 미사용 시트, 03-decisions 13-182 · 13-393 ①, 리뷰 R-337) — 월 결제는 지금 줄일 수 있고(경고색), 연 결제는 다음 갱신 때(안내색).
+ * 플랜은 결제 주기 한 번분 금액의 월 환산이 큰 순으로 셋(`idleTop`)과 "그 외 n개"(13-247). 해당 플랜이 없는 줄은 그리지 않는다.
+ */
+function Cuts({ rows }: { rows: IdleSeatsFinanceDto['cuts'] }) {
+  if (rows.length === 0) return null
+  const top = idleTop(rows)
+  const monthly = top.filter((r) => r.cycle === 'MONTHLY')
+  const annual = top.filter((r) => r.cycle === 'ANNUAL')
+  const rest = rows.length - top.length
+  const krw = (v: string | null | undefined) => (v === undefined ? null : v === null ? c.noFx : won(v))
+  const join = (xs: (string | null)[]) => xs.filter(Boolean).join(' · ')
+  const lines = [
+    monthly.length > 0 && {
+      key: 'monthly', head: c.monthly,
+      text: join(monthly.map((r) => join([c.seats(r.label, r.seats), r.krw !== undefined ? c.monthlyWon(krw(r.krw)!) : null]))),
+    },
+    annual.length > 0 && {
+      key: 'annual', head: c.annual,
+      text: join(annual.map((r) => join([
+        c.seats(r.label, r.seats), r.renewOn ? c.annualOn(showDate(r.renewOn)) : null, r.krw !== undefined ? c.annualWon(krw(r.krw)!) : null,
+      ]))),
+    },
+  ].filter((x) => x !== false)
+  return (
+    <div className="idle-cuts">
+      {lines.map((l, i) => (
+        <p key={l.key}>
+          <b className={`idle-cuts__head idle-cuts__head--${l.key}`}>{l.head}</b> {l.text}
+          {/* 셋 밖의 플랜 수는 마지막 줄 끝에 한 번 */}
+          {i === lines.length - 1 && rest > 0 && <> · {c.rest(rest)}</>}
+        </p>
+      ))}
+    </div>
   )
 }
 

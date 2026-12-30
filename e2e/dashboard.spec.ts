@@ -98,7 +98,7 @@ test('대시보드 — 오늘 할 일 넷 · 인포그래픽 카드 · 재무 �
   await expect(sw.getByRole('tabpanel').getByRole('img')).toHaveAttribute('aria-label', /^팀별 비율/)
   await expect(hw.getByRole('tab', { name: '분류별' })).toHaveAttribute('aria-selected', 'true')
   await sw.getByRole('tab', { name: '사용자별' }).click()
-  await expect(sw.getByRole('tabpanel')).toContainText(/1인당 평균 비용|이번 달에 셀 비용이 없습니다/)
+  await expect(sw.getByRole('tabpanel')).toContainText(/1인당 평균 비용|이번 달 비용이 없습니다/)
 
   expect(await overflowsX(page)).toBe(false)
 })
