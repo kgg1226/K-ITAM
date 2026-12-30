@@ -2,6 +2,7 @@
 // 조직장 · 조직의 숫자 · 구성원 표의 계정 수(03-decisions 13-18 · 13-43 · 13-44, 03-flows 6 "임직원의 조직이 바뀔 때" · "조직과 분류의 숫자").
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { prisma } from '@/core/infra/db'
+import { kstToday, shiftDays } from '@/core/domain/day'
 import { cleanDb as clean } from '@/tests/db/clean'
 import { Conflict, Forbidden } from '@/core/domain/errors'
 import {
@@ -9,6 +10,9 @@ import {
 } from '../service'
 import { listOrgSubtreeIds } from '../reads'
 import { OLD_ADMIN, asCtx, asSuper, asUser, withVisibility } from '@/tests/ctx'
+
+/** 파기 예정일 — 실행하는 날부터 1년 뒤(05-test "날짜", 리뷰 R-350) */
+const RETAIN = shiftDays(kstToday(), 365)
 
 const su = asSuper('u-super')
 const admin = asCtx('u-admin', OLD_ADMIN)
@@ -57,7 +61,7 @@ describe('조직장 고르기(03-decisions 13-43)', () => {
     const leave = await person('leave@ex.invalid', '휴직', team.id)
     await changePersonStatus(admin, { id: leave.id, version: 0, status: 'ON_LEAVE' })
     const left = await person('left@ex.invalid', '퇴사', team.id)
-    await changePersonStatus(su, { id: left.id, version: 0, status: 'LEFT', retainUntil: '2027-12-31' })
+    await changePersonStatus(su, { id: left.id, version: 0, status: 'LEFT', retainUntil: RETAIN })
     const v = (await orgRow(team.id)).version
     for (const id of [sub.id, out.id]) {
       await expect(updateOrg(admin, { id: team.id, version: v, headId: id })).rejects.toThrow('바로 속한')
@@ -94,7 +98,7 @@ describe('조직장이 떠나면 같은 트랜잭션에서 비운다(03-flows 6 
     const p = await person('a@ex.invalid', '가', team.id)
     await updateOrg(admin, { id: team.id, version: (await orgRow(team.id)).version, headId: p.id })
     const v = (await orgRow(team.id)).version
-    await changePersonStatus(su, { id: p.id, version: 0, status: 'LEFT', retainUntil: '2027-12-31' })
+    await changePersonStatus(su, { id: p.id, version: 0, status: 'LEFT', retainUntil: RETAIN })
     const after = await orgRow(team.id)
     expect(after.headId).toBeNull()
     expect(after.version).toBe(v + 1)
@@ -125,7 +129,7 @@ describe('조직장이 떠나면 같은 트랜잭션에서 비운다(03-flows 6 
     expect((await orgRow(team.id)).headId).toBe(p.id)
     // 보유 자산이 남아 퇴사가 막혀도 그대로
     await prisma.asset.create({ data: { assetNo: 'H-1', name: '노트북', holderId: p.id, opStatus: 'IN_USE' } })
-    await expect(changePersonStatus(su, { id: p.id, version: 0, status: 'LEFT', retainUntil: '2027-12-31' })).rejects.toThrow(Conflict)
+    await expect(changePersonStatus(su, { id: p.id, version: 0, status: 'LEFT', retainUntil: RETAIN })).rejects.toThrow(Conflict)
     expect((await orgRow(team.id)).headId).toBe(p.id)
   })
 })
@@ -138,7 +142,7 @@ describe('조직의 숫자 — 하위 조직 포함, 퇴사자 제외(03-decisio
     const leave = await person('l@ex.invalid', '휴직', part.id)
     await changePersonStatus(admin, { id: leave.id, version: 0, status: 'ON_LEAVE' })
     const left = await person('x@ex.invalid', '퇴사', part.id)
-    await changePersonStatus(su, { id: left.id, version: 0, status: 'LEFT', retainUntil: '2027-12-31' })
+    await changePersonStatus(su, { id: left.id, version: 0, status: 'LEFT', retainUntil: RETAIN })
     await person('o@ex.invalid', '옆', other.id)
     const tree = await listOrgTree(user)
     const top = tree.find((n) => n.id === hq.id)!

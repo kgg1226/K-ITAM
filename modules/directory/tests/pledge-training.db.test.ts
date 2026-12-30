@@ -20,7 +20,8 @@ const user: Ctx = asUser('u-user')
 const today = kstToday()
 const y = today.slice(0, 4)
 const lastYear = `${Number(y) - 1}-11-20`
-const thisYear = `${y}-01-02`
+// 올해의 날짜는 오늘 — `${연도}-01-02` 는 1월 1일에 미래가 된다(05-test "날짜", 리뷰 R-350)
+const thisYear = today
 const csv = (rows: string[][]) => new TextEncoder().encode(toCsv(['이메일', '이수일'], rows))
 const pdf = new TextEncoder().encode('%PDF-1.4 서약서')
 

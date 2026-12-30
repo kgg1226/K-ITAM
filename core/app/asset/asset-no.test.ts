@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { render } from './asset-no'
+import { kstYear } from '@/core/domain/day'
 
 describe('자산번호 양식', () => {
   it('분류 코드와 연도와 일련번호를 채운다', () => {
-    const y = new Date().getUTCFullYear()
+    // 제품은 한국 시간 연도를 쓴다 — UTC 연도는 1월 1일 0시 ~ 9시에 1년 적다(리뷰 R-350)
+    const y = kstYear()
     expect(render('{분류}-{YYYY}-{seq:4}', 'NB', 7)).toBe(`NB-${y}-0007`)
   })
 

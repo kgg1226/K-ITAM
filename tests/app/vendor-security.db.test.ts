@@ -9,6 +9,7 @@ import type { Ctx } from '@/core/domain/auth/ctx'
 import { deleteContract, getContract, getContractSecurityFile, listContracts, recordContractSecurity } from '@/modules/cost/service'
 import { asCtx, asSuper } from '@/tests/ctx'
 import { cleanDb } from '../db/clean'
+import { kstToday, shiftDays } from '@/core/domain/day'
 
 const ON = new Set<FeatureId>([...DEFAULT_ON, 'vendor-security'])
 const su: Ctx = { ...asSuper('u-super'), features: ON }
@@ -40,7 +41,7 @@ const contract = (name: string, o: { cycle?: 'ANNUAL' | 'MONTHLY' | 'ONETIME'; p
     },
   })
 
-const rowOf = async (c: Ctx = su) => (await listPeriodicChecks(c, NOW)).rows.find((r) => r.task === 'VENDOR_SECURITY_REVIEW')
+const rowOf = async (c: Ctx = su, at: Date = NOW) => (await listPeriodicChecks(c, at)).rows.find((r) => r.task === 'VENDOR_SECURITY_REVIEW')
 const noTargetOf = async (c: Ctx = su) => (await listPeriodicChecks(c, NOW)).noTarget.find((r) => r.task === 'VENDOR_SECURITY_REVIEW')
 
 describe('보안 조항 기록(03-flows 44)', () => {
@@ -108,6 +109,9 @@ describe('외부자 보안 이행 점검 줄(03-flows 26)', () => {
   })
 
   it('완료 창 표는 유효 계약을 결과별로 세고, 완료하면 같은 수를 남긴다', async () => {
+    // 건수 계산(`countVendorSecurityTx`)은 실제 날짜로 1년 경과를 판정한다 — 고정한 NOW 와 섞이지 않게 이 테스트는 실행하는 날을 쓴다(05-test "날짜", 리뷰 R-350)
+    const now = new Date()
+    const checked = shiftDays(kstToday(now), -30)
     const a = await contract('포함 계약')
     const b = await contract('없음 계약', { cycle: 'MONTHLY' })
     await contract('기록 없는 계약')
@@ -116,19 +120,19 @@ describe('외부자 보안 이행 점검 줄(03-flows 26)', () => {
     await contract('해지 계약', { terminatedAt: new Date('2026-06-30') })
     await contract('보관 계약', { archivedAt: new Date('2026-06-30') })
     await contract('일회 구매', { cycle: 'ONETIME' })
-    await recordContractSecurity(editor, { contractId: a.id, checkedOn: '2026-03-02', result: 'INCLUDED' }, NOW)
-    await recordContractSecurity(editor, { contractId: b.id, checkedOn: '2026-03-02', result: 'NONE' }, NOW)
+    await recordContractSecurity(editor, { contractId: a.id, checkedOn: checked, result: 'INCLUDED' }, now)
+    await recordContractSecurity(editor, { contractId: b.id, checkedOn: checked, result: 'NONE' }, now)
     // 앞 계약의 2024년 확인을 이어받는다 — 1년 지남
-    await recordContractSecurity(editor, { contractId: old.id, checkedOn: '2024-11-01', result: 'GENERAL' }, NOW)
+    await recordContractSecurity(editor, { contractId: old.id, checkedOn: '2024-11-01', result: 'GENERAL' }, now)
     void renewed
-    const row = (await rowOf())!
+    const row = (await rowOf(su, now))!
     const want = { contracts: 4, onetime: 1, included: 1, general: 1, notNeeded: 0, none: 1, unrecorded: 1, stale: 1 }
     expect(row.vendorTable).toEqual(want)
-    await createPeriodicCheck(su, { task: 'VENDOR_SECURITY_REVIEW', period: row.period, result: 'ISSUE', memo: '보안 협약서 체결 요청' }, NOW)
+    await createPeriodicCheck(su, { task: 'VENDOR_SECURITY_REVIEW', period: row.period, result: 'ISSUE', memo: '보안 협약서 체결 요청' }, now)
     const saved = await prisma.periodicCheck.findFirstOrThrow({ where: { task: 'VENDOR_SECURITY_REVIEW', period: row.period } })
     expect(saved.counts).toEqual(want)
     // 지난해(기한 지남) 줄을 마치면 올해 줄이 미완료로 남는다 — 같은 표를 다시 미리 그린다
-    const next = (await rowOf())!
+    const next = (await rowOf(su, now))!
     expect(next).toMatchObject({ period: String(Number(row.period) + 1), done: null })
     expect(next.vendorTable).toEqual(want)
   })

@@ -4,12 +4,16 @@
 // 세지 않는다 — 사용자 · 등급은 초기화 완료까지 남고(03-flows 6), 초기화 완료는 퇴사 뒤에도 그대로 된다.
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { prisma } from '@/core/infra/db'
+import { kstToday, shiftDays } from '@/core/domain/day'
 import { cleanDb as clean } from '@/tests/db/clean'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { Conflict } from '@/core/domain/errors'
 import { changePersonStatus, createJobRole, createPerson, listJobRoles } from '@/modules/directory/service'
 import { registerAsset, runAction } from '../service'
 import { OLD_ADMIN, asCtx, asSuper } from '@/tests/ctx'
+
+/** 파기 예정일 — 실행하는 날부터 1년 뒤(05-test "날짜", 리뷰 R-350) */
+const RETAIN = shiftDays(kstToday(), 365)
 
 const su: Ctx = asSuper('u-super')
 const admin: Ctx = asCtx('u-admin', OLD_ADMIN)
@@ -33,7 +37,7 @@ async function heldAsset() {
 }
 
 const leave = (personId: string) =>
-  changePersonStatus(su, { id: personId, version: 0, status: 'LEFT', retainUntil: '2027-12-31' })
+  changePersonStatus(su, { id: personId, version: 0, status: 'LEFT', retainUntil: RETAIN })
 
 describe('퇴사를 막는 보유 자산 (13-155)', () => {
   it('사용 중인 자산이 있으면 막고, 안내는 "회수 접수" 를 말한다', async () => {

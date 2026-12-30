@@ -434,7 +434,7 @@ describe('환율 자동 적용과 유효기간', () => {
       createContract(admin, {
         name: '오래된 고시', vendor: null, cycle: 'ANNUAL',
         amount: '1000', currency: 'USD',
-        startDate: kstToday(), endDate: '2026-12-31',
+        startDate: kstToday(), endDate: addDays(kstToday(), 364),
         renewDate: null, autoRenew: false, softwareIds: [sw.id],
       }),
     ).rejects.toThrow(/30일 지났습니다/)
@@ -443,7 +443,7 @@ describe('환율 자동 적용과 유효기간', () => {
       createContract(admin, {
         name: '오래된 고시', vendor: null, cycle: 'ANNUAL',
         amount: '1000', currency: 'USD',
-        startDate: kstToday(), endDate: '2026-12-31',
+        startDate: kstToday(), endDate: addDays(kstToday(), 364),
         renewDate: null, autoRenew: false, softwareIds: [sw.id],
       }),
     ).rejects.toThrow(`고시가 ${addDays(kstToday(), -30).replaceAll('-', '/')} 자로`)

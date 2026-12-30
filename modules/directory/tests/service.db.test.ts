@@ -15,6 +15,9 @@ import { kstToday, shiftDays } from '@/core/domain/day'
 import { toResponse } from '@/core/http/respond'
 import { defaultRetainUntil } from '../rules'
 
+/** 파기 예정일 — "내일 이후" 규칙에 맞게 실행하는 날부터 1년 뒤(05-test "날짜", 리뷰 R-350) */
+const RETAIN = shiftDays(kstToday(), 365)
+
 const su: Ctx = asSuper('u-super')
 const admin: Ctx = asCtx('u-admin', OLD_ADMIN)
 const user: Ctx = asUser('u-user')
@@ -39,7 +42,7 @@ describe('인가', () => {
 
   it('퇴사 처리는 시스템 운영자만 한다', async () => {
     const p = await createPerson(admin, { email: 'a@b.com', name: '가', orgId: null, jobRoleId: null })
-    await expect(changePersonStatus(admin, { id: p.id, version: 0, status: 'LEFT', retainUntil: '2027-01-01' }))
+    await expect(changePersonStatus(admin, { id: p.id, version: 0, status: 'LEFT', retainUntil: RETAIN }))
       .rejects.toThrow(Forbidden)
   })
 })
@@ -56,7 +59,7 @@ describe('임직원', () => {
     await prisma.asset.create({
       data: { assetNo: 'T-1', name: '노트북', holderId: p.id, opStatus: 'IN_USE' },
     })
-    await expect(changePersonStatus(su, { id: p.id, version: 0, status: 'LEFT', retainUntil: '2027-01-01' }))
+    await expect(changePersonStatus(su, { id: p.id, version: 0, status: 'LEFT', retainUntil: RETAIN }))
       .rejects.toThrow(Conflict)
   })
 
@@ -65,10 +68,10 @@ describe('임직원', () => {
     await prisma.asset.create({
       data: { assetNo: 'T-2', name: '노트북', holderId: p.id, opStatus: 'DISPOSED' },
     })
-    await changePersonStatus(su, { id: p.id, version: 0, status: 'LEFT', retainUntil: '2027-01-01' })
+    await changePersonStatus(su, { id: p.id, version: 0, status: 'LEFT', retainUntil: RETAIN })
     const after = (await listPeople(su)).find((x) => x.id === p.id)!
     expect(after.status).toBe('LEFT')
-    expect(after.retainUntil).toBe('2027-01-01')
+    expect(after.retainUntil).toBe(RETAIN)
   })
 
   it('지난 날 · 오늘을 파기 예정일로 퇴사 처리하면 400 — 상태 · 판 · 이력이 그대로다(03-decisions 13-172 ②, R-79)', async () => {
@@ -99,7 +102,7 @@ describe('임직원', () => {
 
   it('퇴사에서 되돌아오지 못한다', async () => {
     const p = await createPerson(admin, { email: 'a@b.com', name: '가', orgId: null, jobRoleId: null })
-    await changePersonStatus(su, { id: p.id, version: 0, status: 'LEFT', retainUntil: '2027-01-01' })
+    await changePersonStatus(su, { id: p.id, version: 0, status: 'LEFT', retainUntil: RETAIN })
     await expect(changePersonStatus(su, { id: p.id, version: 1, status: 'ACTIVE' }))
       .rejects.toThrow(Conflict)
   })
@@ -107,7 +110,7 @@ describe('임직원', () => {
   it('퇴사자는 배정 대상에서 빠진다', async () => {
     const a = await createPerson(admin, { email: 'a@b.com', name: '가', orgId: null, jobRoleId: null })
     await createPerson(admin, { email: 'b@b.com', name: '나', orgId: null, jobRoleId: null })
-    await changePersonStatus(su, { id: a.id, version: 0, status: 'LEFT', retainUntil: '2027-01-01' })
+    await changePersonStatus(su, { id: a.id, version: 0, status: 'LEFT', retainUntil: RETAIN })
     const list = await listAssignablePeople(admin)
     expect(list.map((p) => p.name)).toEqual(['나'])
   })
@@ -230,7 +233,7 @@ describe('변경 이력', () => {
 
   it('퇴사 이력은 PERSON_LEFT 로 남는다', async () => {
     const p = await createPerson(admin, { email: 'a@b.com', name: '가', orgId: null, jobRoleId: null })
-    await changePersonStatus(su, { id: p.id, version: 0, status: 'LEFT', retainUntil: '2027-01-01' })
+    await changePersonStatus(su, { id: p.id, version: 0, status: 'LEFT', retainUntil: RETAIN })
     const log = await prisma.changeLog.findFirst({ where: { type: 'PERSON_LEFT' } })
     expect(log).not.toBeNull()
     expect((log!.after as { status: string }).status).toBe('LEFT')
@@ -239,7 +242,7 @@ describe('변경 이력', () => {
   it('상태 변경 이력의 대상 글은 화면 말이다 — 영문 상태 코드가 없다(03-decisions 13-159 ④)', async () => {
     const p = await createPerson(admin, { email: 'r66@example.com', name: '윤채아', orgId: null, jobRoleId: null })
     await changePersonStatus(su, { id: p.id, version: 0, status: 'ON_LEAVE' })
-    await changePersonStatus(su, { id: p.id, version: 1, status: 'LEFT', retainUntil: '2027-01-01' })
+    await changePersonStatus(su, { id: p.id, version: 1, status: 'LEFT', retainUntil: RETAIN })
     const labels = (await prisma.changeLog.findMany({ where: { entityId: p.id, type: { in: ['PERSON_STATUS', 'PERSON_LEFT'] } }, orderBy: { at: 'asc' } })).map((l) => l.label)
     expect(labels).toEqual(['윤채아 → 휴직', '윤채아 → 퇴사'])
     expect(labels.join(' ')).not.toMatch(/ON_LEAVE|LEFT/)
