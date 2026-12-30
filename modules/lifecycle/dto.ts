@@ -300,7 +300,27 @@ export type AttachmentDto = {
 }
 
 /** 임직원 상세의 보유 자산 한 줄(screens.md "임직원 상세", 단계 U-8) — 자산번호 · 이름 · 할당일 */
-export type PersonAssetDto = { id: string; assetNo: string; name: string; assignedOn: string | null }
+/**
+ * 임직원 상세 "보유 자산" 한 줄(screens/directory "임직원 상세", 03-decisions 13-394 ① · 리뷰 R-339). `opStatus` 는 줄 끝 상태 태그를 고르려고 싣는다.
+ * `returnable` 은 사용 중이고 보는 사람이 그 자산을 수정할 수 있을 때만 있다 — 줄 끝 [회수 접수] 를 그린다(api 가 같은 판정을 다시 한다).
+ */
+export type PersonAssetDto = {
+  id: string
+  assetNo: string
+  name: string
+  assignedOn: string | null
+  opStatus: 'IN_USE' | 'WIPE_REQUIRED' | 'REPAIR' | 'IN_STOCK'
+  returnable?: true
+}
+
+/** 임직원 상세 "보유 자산" 조각 — 표 줄과 [자산 할당] 구획을 그릴지(퇴사 전이고 할당할 수 있는 권한 · 자산이 있을 때, 13-394 ①) */
+export type PersonAssetsDto = { rows: PersonAssetDto[]; canAssign: boolean }
+
+/** [자산 할당] 후보 한 줄(13-394 ① · 리뷰 R-339) — id · 자산번호 · 이름 · 분류 이름만 */
+export type AssignableAssetDto = { id: string; assetNo: string; name: string; className: string | null }
+
+/** [자산 할당] 후보 목록 — 자산번호 순 최대 20줄과 조건에 맞는 전체 건수 */
+export type AssignableAssetListDto = { rows: AssignableAssetDto[]; total: number }
 
 /**
  * 퇴사 정리 상자의 "회수할 자산" 한 줄(03-decisions 13-161 · 리뷰 R-68) — 그리는 칸만. `send` 는 "회수 접수" 가 보낼 동작이고,
