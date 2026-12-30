@@ -1877,7 +1877,7 @@ async function syncLine(kind: SyncKind, now: Date, env: SyncEnv): Promise<Traini
   ])
   if (!last) return { kind, state: 'NO_RUN', provider }
   const unknownRows = lastOk
-    ? await prisma.trainingSyncUnknown.findMany({ where: { kind }, orderBy: [{ firstSeenAt: 'asc' }, { email: 'asc' }], take: 500 })
+    ? await prisma.trainingSyncUnknown.findMany({ where: { kind }, orderBy: [{ firstSeenAt: 'asc' }, { email: 'asc' }] })
     : []
   const unknown = unknownRows.map((u) => ({ email: u.email, masked: maskLogin(u.email) ?? '', firstSeenDay: kstToday(u.firstSeenAt), count: u.count }))
   if (last.ok) return { kind, state: 'OK', provider, lastOkAt: last.startedAt.toISOString(), days: 0, warn: false, unknown }
@@ -2326,10 +2326,10 @@ async function tryDeletePersonTx(tx: Prisma.TransactionClient, personId: string)
 /** "대상 아님 n개" 창의 줄 — 지운 사람(이메일 기억)과 숨긴 확인 줄. 이메일은 가려 적고 원문은 화면 `title` 에(최고 관리자뿐) */
 async function listSyncExcludedRows(): Promise<PeopleSyncExcludedDto[]> {
   const [deleted, hidden] = await Promise.all([
-    prisma.peopleSyncExcluded.findMany({ orderBy: [{ excludedAt: 'desc' }, { email: 'asc' }], take: 500 }),
+    prisma.peopleSyncExcluded.findMany({ orderBy: [{ excludedAt: 'desc' }, { email: 'asc' }] }),
     prisma.peopleSyncHidden.findMany({
       where: { person: { disposals: { none: {} } } },
-      orderBy: [{ hiddenAt: 'desc' }, { personId: 'asc' }], take: 500,
+      orderBy: [{ hiddenAt: 'desc' }, { personId: 'asc' }],
       select: { personId: true, reason: true, hiddenAt: true, person: { select: { name: true, email: true } } },
     }),
   ])
@@ -2403,7 +2403,7 @@ export async function getPeopleSyncLine(
  * 조직은 있고 직무가 없으면 버튼을 "직무 추가" 로 바꾼다. 임직원은 2명부터 완료 — 최고 관리자는 첫 로그인 직후 본인을 등록하므로(4절)
  */
 export async function findStartStepState(step: 'org-role' | 'people'): Promise<{ done: boolean; action?: { button: string; href: string } }> {
-  if (step === 'people') return { done: (await prisma.person.findMany({ select: { id: true }, take: 2 })).length >= 2 }
+  if (step === 'people') return { done: (await prisma.person.count({ take: 2 })) >= 2 }
   const [org, role] = await Promise.all([
     prisma.org.findFirst({ select: { id: true } }),
     prisma.jobRole.findFirst({ select: { id: true } }),

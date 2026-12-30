@@ -239,7 +239,6 @@ export async function listHwSupport(ctx: Ctx): Promise<HwSupportDto[]> {
   const rows = await prisma.hwSupport.findMany({
     select: { id: true, model: true, maxOs: true, updatedAt: true },
     orderBy: { model: 'asc' },
-    take: 500,
   })
   return rows.map((r) => ({ ...r, updatedAt: kstStamp(r.updatedAt) }))
 }

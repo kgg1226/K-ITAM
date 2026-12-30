@@ -103,7 +103,6 @@ export async function listDomainDue(ctx: Ctx, withinDays = 30, now = new Date())
   const rows = await prisma.asset.findMany({
     where: { classId: { in: [...classes.keys()] }, opStatus: { not: 'DISPOSED' } },
     select: { id: true, name: true, classId: true, attrs: true },
-    take: 2000,
   })
   const out: DomainDueDto[] = []
   for (const r of rows) {

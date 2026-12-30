@@ -1926,3 +1926,29 @@ export function excludedPageOf<T extends { id: string; name: string; missing: re
     a.missing.length - b.missing.length || a.name.localeCompare(b.name, 'ko') || a.id.localeCompare(b.id))
   return { excludedRows: sorted.slice(range.skip, range.skip + EXCLUDED_PAGE_SIZE), excludedRange: range }
 }
+
+/**
+ * **관리용 월간 비용의 구성**(리뷰 R-156 · R-353) — 고른 주기별 금액 · 계약 수와 플랜 단가 줄의 합. 카드의 막대가 쓴다.
+ * 플랜 단가는 총액에서 뺀 나머지가 아니라 **플랜 단가 줄의 합**이다(03-decisions 13-401) — 나머지로 세면 월 환산을 덜 읽었을 때
+ * 모자란 금액이 "플랜 단가" 로 보인다. 플랜 단가 줄은 주기 "월 결제" 로 센다 — 주기를 골랐는데 월 결제가 없으면 넣지 않는다
+ * (`getCostSummary` 와 같은 판정). 단가 플랜에 덮인 달은 세지 않고, 일부만 덮였으면 남은 몫을 센다(13-122 · 13-128).
+ * 둘의 합은 `getCostSummary` 의 관리용 월간 비용과 같다 — DB 테스트가 대조한다.
+ */
+export function costParts(
+  accruals: readonly { contractId: string; cycle: ContractCycle; amountKrw: string; countedKrw?: string; covered?: boolean; plan?: boolean }[],
+  cycles: readonly ContractCycle[],
+): { byCycle: { cycle: ContractCycle; krw: bigint; n: number }[]; planKrw: bigint } {
+  const ALL: ContractCycle[] = ['ANNUAL', 'MONTHLY', 'ONETIME']
+  const picked = (c: ContractCycle) => cycles.length === 0 || cycles.includes(c)
+  const krwOf = (a: (typeof accruals)[number]) => BigInt(a.countedKrw ?? a.amountKrw)
+  const byCycle = ALL.filter(picked).map((cycle) => {
+    const rows = accruals.filter((a) => !a.plan && a.cycle === cycle)
+    return {
+      cycle,
+      krw: rows.filter((a) => !a.covered).reduce((t, a) => t + krwOf(a), 0n),
+      n: new Set(rows.map((a) => a.contractId)).size,
+    }
+  }).filter((c) => c.krw > 0n)
+  const planKrw = picked('MONTHLY') ? accruals.filter((a) => a.plan).reduce((t, a) => t + BigInt(a.amountKrw), 0n) : 0n
+  return { byCycle, planKrw }
+}

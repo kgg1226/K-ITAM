@@ -22,6 +22,8 @@ import { cloudText } from '@/core/locales/ko'
 import { amount, rate } from '@/core/domain/money-view'
 import { contractHref, contractListHref, contractNewHref } from '@/core/ui/links'
 import { RenewLink } from './renew-link'
+import { Pager } from '@/core/ui/pager'
+import { LIST_PAGE_SIZE, LIST_PAGE_SIZES, pageParam, pageRange, sizeParam } from '@/core/domain/page-range'
 
 const CYCLES: ContractCycle[] = ['ANNUAL', 'MONTHLY', 'ONETIME']
 
@@ -36,7 +38,7 @@ const BASE_BUTTONS: ListButton[] = ['live', 'renew', 'terminated', 'archived']
 const securityStatus = (c: ContractRowDto): SecurityStatus | null => (c.security ? c.security.record?.result ?? 'UNRECORDED' : null)
 
 /** 필터 버튼 · 주기는 여럿 고른다(R-36) — 버튼 줄은 겹칠 수 있어(진행 중 · 90일 안 갱신) 묶음 `stateOp`, 주기는 늘 OR. `security` 는 점검 "보기 →" 의 주소 조건(13-356) */
-type Query = { cycle?: QueryValue; q?: string; state?: QueryValue; stateOp?: QueryValue; security?: QueryValue }
+type Query = { cycle?: QueryValue; q?: string; state?: QueryValue; stateOp?: QueryValue; security?: QueryValue; page?: string; size?: string }
 
 export default async function ContractListPage(props: {
   params: Promise<{ locale: string }>
@@ -76,6 +78,12 @@ export default async function ContractListPage(props: {
   const listed = all.filter((c) => (states.length === 0 ? inAll(c.id) : passes(states, stateOp, (b) => bucket.get(c.id)!.includes(b))))
   // 주소 조건 — 유효 계약 중 그 결과(이어받은 값 포함)
   const rows = secCond ? listed.filter((c) => securityLive(c) && securityStatus(c) === secCond) : listed
+  // 페이지 이동(13-13 · 리뷰 R-353) — 건수 · 정렬 · 필터는 전체(`rows`)에, 표는 한 페이지만. 필터 링크는 `page` 를 들고 가지 않아 1페이지부터
+  const size = sizeParam(q.size, LIST_PAGE_SIZES, LIST_PAGE_SIZE)
+  const range = pageRange(rows.length, size, pageParam(q.page))
+  const pageRows = rows.slice(range.skip, range.skip + size)
+  // 건수 선택은 필터를 바꿔도 유지한다(기본값이면 주소에서 뺀다)
+  const sizeKeep = size === LIST_PAGE_SIZE ? undefined : String(size)
   const buttonLabel: Record<ListButton, string> = {
     live: ko.filterLive, renew: ko.filterRenewWithin, terminated: ko.terminated, archived: ko.archived, security: ko.contractSecurityFilter,
   }
@@ -133,14 +141,14 @@ export default async function ContractListPage(props: {
         buttons={(
           <StatusFilter
             path={contractListHref(locale)} param="state" selected={states} op={stateOp} overlappable label={ko.contractTitle}
-            keep={{ cycle: cycles, q: q.q }}
+            keep={{ cycle: cycles, q: q.q, size: sizeKeep }}
             items={[
               { value: null, label: ko.filterAll, count: all.filter((c) => inAll(c.id)).length },
               ...BUTTONS.map((b) => ({ value: b, label: buttonLabel[b], count: all.filter((c) => bucket.get(c.id)!.includes(b)).length })),
             ]}
           />
         )}
-        keep={{ state: states, stateOp: states.length > 0 && stateOp === 'and' ? 'and' : undefined }}
+        keep={{ state: states, stateOp: states.length > 0 && stateOp === 'and' ? 'and' : undefined, size: sizeKeep }}
         picked={cycles.length > 0 ? 1 : 0}
         end={unlinked > 0 ? (
           <Link href={`${contractListHref(locale)}?cycle=MONTHLY`}>{cloudText.unlinked(unlinked)}</Link>
@@ -163,6 +171,7 @@ export default async function ContractListPage(props: {
         if (states.length > 0 && stateOp === 'and') keep.set('stateOp', 'and')
         for (const c of cycles) keep.append('cycle', c)
         if (q.q?.trim()) keep.set('q', q.q.trim())
+        if (sizeKeep) keep.set('size', sizeKeep)
         const cond = filterSentence([
           { subject: `${ko.securityLabel}:`, labels: [secLabel(secCond)], op: 'or' },
           { labels: states.map((b) => buttonLabel[b]), op: stateOp },
@@ -189,7 +198,7 @@ export default async function ContractListPage(props: {
               </tr>
             </thead>
             <tbody>
-              {rows.map((c) => (
+              {pageRows.map((c) => (
                 <tr key={c.id} className={c.archivedAt ? 'is-archived' : undefined}>
                   {/* 말줄임하는 칸은 전체 글을 title 로(리뷰 R-63 라) */}
                   <td title={c.name}>
@@ -242,6 +251,17 @@ export default async function ContractListPage(props: {
             </tbody>
           </table>
         </div>
+      )}
+      {/* 페이지 이동 · 건수 선택(13-13 · 리뷰 R-353) — 필터 버튼 건수와 결과 문장은 페이지와 관계없이 전체다 */}
+      {rows.length > 0 && (
+        <Pager
+          path={contractListHref(locale)} range={range} total={rows.length}
+          keep={{
+            state: states, stateOp: states.length > 0 && stateOp === 'and' ? 'and' : undefined, cycle: cycles, q: q.q?.trim() || undefined,
+            security: secCond ?? undefined, size: sizeKeep,
+          }}
+          sizes={LIST_PAGE_SIZES} size={size} defaultSize={LIST_PAGE_SIZE}
+        />
       )}
     </section>
   )

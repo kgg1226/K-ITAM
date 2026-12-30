@@ -107,7 +107,6 @@ export async function listWarrantyDue(
     },
     select: { id: true, assetNo: true, name: true, warrantyUntil: true },
     orderBy: { warrantyUntil: 'asc' },
-    take: 500,
   })
   return rows.map((r) => {
     const on = dayOf(r.warrantyUntil)!
@@ -128,7 +127,6 @@ export async function listLoanDue(ctx: Ctx, withinDays = 30): Promise<WarrantyDu
     where: { opStatus: 'IN_USE', loanDueAt: { not: null, lte: until } },
     select: { id: true, assetNo: true, name: true, loanDueAt: true },
     orderBy: { loanDueAt: 'asc' },
-    take: 500,
   })
   return rows.map((r) => {
     const on = dayOf(r.loanDueAt)!
@@ -149,7 +147,6 @@ export async function listCarryDue(ctx: Ctx, withinDays = 30): Promise<WarrantyD
     where: { carryInDueAt: { not: null, lte: until } },
     select: { id: true, assetNo: true, name: true, carryInDueAt: true },
     orderBy: { carryInDueAt: 'asc' },
-    take: 500,
   })
   return rows.map((r) => {
     const on = dayOf(r.carryInDueAt)!
@@ -330,7 +327,6 @@ export async function listIncidentAssets(ctx: Ctx): Promise<IncidentAssetDto[]> 
     where: { incidentStatus: { not: 'NONE' } },
     select: INCIDENT_SELECT,
     orderBy: { assetNo: 'asc' },
-    take: 500,
   })
   return rows.map((r) => toIncidentDto(ctx, r))
 }

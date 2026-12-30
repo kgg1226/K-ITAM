@@ -14,19 +14,20 @@ import { ShareBar } from './software-info'
 /** 범주색 여섯(--c1 ~ --c6) — 순위 앞 여섯, 나머지는 --cg(design-system "차트", README 공통 판단 4) */
 const TONES = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6'] as const
 
-export function CostFigures({ paid, accrued, onetime, byCycle, label }: {
+export function CostFigures({ paid, accrued, onetime, byCycle, planKrw, label }: {
   paid: bigint
   accrued: bigint
   onetime: bigint
   /** 주기별 관리용 월간 비용과 그 주기의 계약 수 — 0 인 주기는 빼고 온다 */
   byCycle: { cycle: ContractCycle; krw: bigint; n: number }[]
+  /** 플랜 단가 줄의 합(13-124) — 총액에서 뺀 나머지가 아니다(리뷰 R-353, `costParts`) */
+  planKrw: bigint
   label: string
 }) {
-  const cycleSum = byCycle.reduce((s, c) => s + c.krw, 0n)
   const parts = [
     ...byCycle.map((c) => ({ name: ko.cfCycleName(ko.contractCycle[c.cycle]!, c.n), v: c.krw })),
     // 계약이 아닌 플랜 단가 줄(13-124) — 주기가 없어 회색으로 끝에
-    ...(accrued > cycleSum ? [{ name: ko.cfPlanPrice, v: accrued - cycleSum, gray: true }] : []),
+    ...(planKrw > 0n ? [{ name: ko.cfPlanPrice, v: planKrw, gray: true }] : []),
   ]
   const onetimePct = accrued > 0n && onetime > 0n ? Math.max(1, Math.round(Number((onetime * 1000n) / accrued) / 10)) : 0
   return (
