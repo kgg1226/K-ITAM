@@ -252,3 +252,23 @@
 - 구조 테스트 또는 `grep`: 앱 코드에 "재무 개요" · "이번 달에 셀 비용" 문구가 남아 있지 않다. 기존 e2e 는 새 위치로 기대값을 수정한다. 영향 범위: `dashboard` · `dashboard-cards` · `r98-finance-overview` · `r134-table-14` · `r141-stack-now` · `r143-first-label` · `r146-pay-tokens` · `r147-idle-no-record` · `r148-dep-gray` · `r182-dashboard-text` · `r189-sw-gauge` 등.
 - 같은 PR 에서 `docs/rulebook/06-glossary-screens.md` 의 "이달 분" · "재무 개요" · "축소 가능" 행, `docs/implementation/verify-e2e.md` · `docs/rulebook/05-test-cost.md` 의 해당 행을 수정하고 "산출 근거" 를 용어집에 추가한다.
 - 캡처: 대시보드 변경 전후 1280px · 1024px · 390px, 비교 탭(접음 · 펼침)과 미사용 시트 화면 1280px. 대시보드 높이를 변경 전후로 측정해 PR 에 기재한다. 업데이트 내역을 기재한다.
+
+## R-338 · 사람 선택 칸이 비어 있을 때 너비가 22px 로 축소되는 결함
+
+**상태**: 열림 · 근거 03-decisions 13-362 ②(2026-12-30 기획 판단 — 결함 수정, 디자인 합의) · **중요도**: 상 · 순서: R-336 뒤 바로(R-337 보다 먼저) · 개발 도구: Modern Web Guidance
+
+### 무엇
+
+- 한 사람 선택 칸(`PersonPick`, `core/ui/person-pick.tsx`)의 `.pick--one` 에 너비 선언이 없다. flex 컨테이너 안에서는 내용의 너비를 따르므로, 선택한 사람이 없고 `emptyLabel` 도 없으면 22px 로 축소된다. 일반 선택 칸(`<select>`)을 교체한 R-280 이후의 결함이다.
+- 자산을 할당하는 두 경로가 모두 해당한다. 자산 상세의 [할당] 과 자산 목록의 [사용자 지정] 에서 빈 칸만 보여 무엇을 클릭해야 하는지 알 수 없다. 자산 목록에는 칸 이름도 표시되지 않는다(1280px · 1600px · 1024px · 390px 에서 모두 22px).
+- 보조저장매체 대여의 승인자 칸도 같은 원인으로 약 34px 이다. Playwright 는 22px 칸도 클릭할 수 있어 기존 e2e 는 통과한다.
+- 기준 그림은 `docs/design/mockup/person-pick-1230/`, 규칙은 `docs/rulebook/04-ui.md` "사람 한 명 선택 칸" 이다.
+
+### 완료 조건
+
+- `.pick--one` 의 기본 너비는 12.5rem(최대 100%), 480px 이하에서는 100% 다. 부모가 너비를 지정한 위치(필터 줄 · 폼 격자 · 표 셀)는 현재 너비를 유지한다.
+- 빈 칸 글(`emptyLabel`, `--tx3`)을 자산 상세의 [할당] 과 자산 목록의 [사용자 지정] 에 "사용자 선택", 승인자 칸에 "승인자 선택" 으로 표시한다. `PersonPick` 을 사용하는 나머지 위치(`site-work-form` · `recovery-parts` · `report-form` · `seat-check-row` · `account-list`)도 확인해 빈 칸 글이 없으면 같은 형식으로 추가한다.
+- 이름을 선택하거나 삭제해도 칸의 너비가 변하지 않는다. 긴 이름은 칸 안에서 말줄임한다. 펼친 후보 목록은 현재처럼 최소 240px 이고 화면 밖으로 넘치지 않는다.
+- `docs/rulebook/06-glossary-screens.md` 에 "사용자 선택" · "승인자 선택" 이 필요하면 추가한다.
+- e2e: 자산 상세의 할당 구획과 자산 목록의 일괄 처리 막대에서 빈 선택 칸의 너비가 1280px 에서 180px 이상, 390px 에서 가로 넘침이 없음을 확인한다. 기존 할당 테스트는 그대로 통과한다.
+- 캡처: 두 위치의 변경 전후 1280px 과 390px. 업데이트 내역을 기재한다.
