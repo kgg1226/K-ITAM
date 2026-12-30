@@ -47,7 +47,8 @@ export function PersonAssign({ personId }: { personId: string }) {
   function onToggle(e: React.SyntheticEvent<HTMLDetailsElement>) {
     if (!e.currentTarget.open || opened) return
     setOpened(true)
-    void load('')
+    // toggle 이벤트는 비동기로 오므로 그 사이 검색 칸에 친 글자가 있을 수 있다 — 빈 값이 아니라 지금 검색어로 읽는다
+    void load(query.trim())
   }
 
   function toggle(a: AssignableAssetDto) {
