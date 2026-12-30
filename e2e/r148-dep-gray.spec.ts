@@ -2,13 +2,13 @@ import { expect, test, type Page } from '@playwright/test'
 import { kstDay, uniqueTag, unusedClassCode } from './helpers'
 
 /**
- * 재무 개요의 하드웨어 감가상각 칸 색(01-structure R-148, 03-decisions 13-233 ③, design-system "차트"). 전체 월간 비용 추이의 셋째 칸과
- * "이번 달 구성" 막대의 하드웨어 몫 · 두 범례 견본이 `--cg` 다(범주색 `--c3` 아님). 셋째 범주로 `--c3` 를 쓰는 다른 막대(갱신 예정 구성)는
- * 그대로다. 밝은 · 어두운 둘 다 본다. 이름은 지어낸 값이다. 캡처는 `SHOT_DIR` 이 있을 때만.
+ * 하드웨어 감가상각 칸 색(01-structure R-148, 03-decisions 13-233 ③, design-system "차트"). 대시보드 월간 비용 카드의 누적 막대 셋째 칸과
+ * 범례 견본이 `--cg` 다(범주색 `--c3` 아님). 예전 재무 개요의 추이 · "이번 달 구성" 막대는 리뷰 R-337(13-393 ①)에서 이 카드로 합쳤다.
+ * 밝은 · 어두운 둘 다 본다. 이름은 지어낸 값이다. 캡처는 `SHOT_DIR` 이 있을 때만.
  */
 
 async function colors(page: Page) {
-  return page.getByRole('region', { name: '재무 개요' }).evaluate((root) => {
+  return page.getByRole('region', { name: '월간 비용', exact: true }).evaluate((root) => {
     const probe = (v: string) => {
       const el = document.createElement('i')
       el.style.background = `var(${v})`
@@ -18,18 +18,16 @@ async function colors(page: Page) {
       return c
     }
     const bg = (sel: string) => [...root.querySelectorAll(sel)].map((el) => getComputedStyle(el).backgroundColor)
-    const fin = ''
     return {
       cg: probe('--cg'), c3: probe('--c3'),
-      stack: bg(`${fin}.fin-stack__seg.fin-line__fill--g, ${fin}.fin-stack__legend .fin-line__tone--g`),
-      parts: bg(`${fin}.fin__parts .fin__seg--hw`),
-      c3Left: root.querySelectorAll(`${fin}.fin-line__fill--3, ${fin}.fin-line__tone--3`).length,
-      seg3: bg(`${fin}.fin__seg--3`),
+      seg: bg('.fin-stack__seg.fin-line__fill--g'),
+      swatch: bg('.info-month__legend .fin-line__tone--g'),
+      c3Left: root.querySelectorAll('.fin-line__fill--3, .fin-line__tone--3').length,
     }
   })
 }
 
-test('재무 개요의 하드웨어 감가상각 칸 · 이번 달 구성 하드웨어 몫이 --cg 다 (R-148)', async ({ page }) => {
+test('월간 비용 카드의 하드웨어 감가상각 칸 · 범례 견본이 --cg 다 (R-148 · R-337)', async ({ page }) => {
   // 이번 달 감가상각 몫이 있게 — 내용연수 4년 분류의 자산 하나, 6개월 전 취득 ₩4,800,000(달마다 ₩100,000)
   const tag = uniqueTag(5)
   const cls = await page.request.post('/api/classification/classes', {
@@ -56,15 +54,11 @@ test('재무 개요의 하드웨어 감가상각 칸 · 이번 달 구성 하드
     }
     const r = await colors(page)
     expect(r.cg).not.toBe(r.c3)
-    // 추이 칸(감가상각이 있는 달) + 범례 견본
-    expect(r.stack.length, `${theme} 추이 하드웨어 칸 · 범례`).toBeGreaterThan(1)
-    expect(new Set(r.stack), theme).toEqual(new Set([r.cg]))
-    // 막대 칸 + 범례 견본
-    expect(r.parts, `${theme} 이번 달 구성 하드웨어 몫`).toHaveLength(2)
-    expect(new Set(r.parts)).toEqual(new Set([r.cg]))
-    expect(r.c3Left, `${theme} 추이에 범주색 3 칸 없음`).toBe(0)
-    // 갱신 예정 구성 등 셋째 범주는 범주색 그대로
-    for (const c of r.seg3) expect(c).toBe(r.c3)
-    if (process.env.SHOT_DIR) await page.getByRole('region', { name: '재무 개요' }).screenshot({ path: `${process.env.SHOT_DIR}/r148-overview-${theme}.png` })
+    // 막대 칸(감가상각이 있는 달) + 범례 견본 하나
+    expect(r.seg.length, `${theme} 막대 하드웨어 칸`).toBeGreaterThan(0)
+    expect(new Set(r.seg), theme).toEqual(new Set([r.cg]))
+    expect(r.swatch, `${theme} 범례 견본`).toEqual([r.cg])
+    expect(r.c3Left, `${theme} 범주색 3 칸 없음`).toBe(0)
+    if (process.env.SHOT_DIR) await page.getByRole('region', { name: '월간 비용', exact: true }).screenshot({ path: `${process.env.SHOT_DIR}/r148-month-${theme}.png` })
   }
 })

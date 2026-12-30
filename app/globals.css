@@ -927,6 +927,8 @@ a.today-card:hover { background: var(--hover); }
   display: flex; flex-direction: column; gap: 16px;
 }
 .info-card--hardware, .info-card--seats { grid-column: span 3; }
+/* 월간 비용 카드 — 12칸 최소 폭(4.5rem × 12 + 칸 사이 6px × 11 + 양끝 4px = 938px)이 사이드바를 편 1280px 에서 카드 안에 들게 좌우 여백만 20px(리뷰 R-337) */
+.info-card--month { padding-inline: 20px; }
 .dash__figures:not(:has(.info-card--seats)) .info-card--hardware,
 .dash__figures:not(:has(.info-card--hardware)) .info-card--seats { grid-column: 1 / -1; }
 .info-card__head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
@@ -973,7 +975,11 @@ a.today-card:hover { background: var(--hover); }
 .info-month__top { display: flex; align-items: flex-end; gap: 8px 24px; flex-wrap: wrap; }
 .info-month__sub { margin: 0; padding-bottom: 4px; font-size: 13px; color: var(--tx2); }
 .info-month__sub b { color: var(--tx); font-weight: 600; }
-.info-month__trend, .info-seats__plans { display: flex; flex-direction: column; gap: 6px; }
+.info-month__trend, .info-seats__plans { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.info-bar { display: flex; height: 16px; border-radius: 4px; overflow: hidden; gap: 2px; } /* 내년 예상 카드 막대 · 소프트웨어 현황 비율 막대가 쓴다 */
+.info-bar__seg { display: block; min-width: 2px; }
+.info-bar__seg--1 { background: var(--a700); }
+.info-bar__seg--2 { background: var(--a200); }
 /* 월간 비용 범례 한 줄(리뷰 R-337) — 세 구분의 색 견본과 이번 달 금액 */
 .info-month__legend { display: flex; flex-wrap: wrap; gap: 4px 16px; list-style: none; margin: 0; padding: 0; font-size: 13px; color: var(--tx2); }
 .info-month__legend li { display: inline-flex; align-items: center; gap: 6px; }
@@ -1176,6 +1182,7 @@ a.soon-card__kind--link:hover { text-decoration: underline; }
 .cost-rank__no { font-size: 12px; color: var(--tx3); font-variant-numeric: tabular-nums; }
 .cost-rank__all summary { margin: 10px 0 0; font-size: 13px; font-weight: 600; color: var(--a700); cursor: pointer; }
 /* 비교 탭의 "이번 달 비용의 산출 근거 n건"(13-393 ① · 리뷰 R-337) — 접은 한 줄, 펼치면 표(14px)와 외화 문구 */
+.month-basis { min-width: 0; } /* 격자 칸 안에서 표 폭만큼 늘어나지 않게 — 표는 .month-share__scroll 안에서 가로 스크롤(390px, 리뷰 R-337) */
 .month-basis__summary { font-size: 16px; font-weight: 650; color: var(--tx); cursor: pointer; }
 .month-basis__summary .tag { margin-left: 6px; vertical-align: 1px; }
 .month-basis[open] .month-share { margin: 14px 0 0; padding: 0; border-top: 0; }
@@ -1275,7 +1282,7 @@ a.soon-card__kind--link:hover { text-decoration: underline; }
 /* 달별 쌓인 막대(13-211, 리뷰 R-117) — 막대는 그림, 칸마다 이름 · 금액은 막대 아래 글. 좁은 폭에서는 .fin__chart 안에서 가로로 민다 */
 .fin-stack__legend { justify-content: flex-end; margin: 12px 0 4px; }
 .fin-stack__cols { display: grid; gap: 0 6px; list-style: none; margin: 0; padding: 0 4px; }
-.fin-stack__col { display: flex; flex-direction: column; align-items: stretch; gap: 3px; min-width: 0; text-align: center; }
+.fin-stack__col { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 3px; min-width: 0; text-align: center; } /* 숨은 글(sr-only)이 칸 밖 문서 폭을 넓히지 않게 — 기준 상자 */
 /* 합계 글자는 칸 폭을 넓히지 않고 칸 가운데에서 양옆 칸 사이 간격까지 쓴다(13-381 ② · ③, 리뷰 R-313). 블록은 넘치는 줄을 오른쪽으로만 밀어
    이번 달(맨 끝) 칸이 차트를 넘겼다 — flex 가운데 정렬은 넘쳐도 양쪽으로 똑같이 나눈다. 칸 묶음 좌우 4px 는 맨 앞 · 맨 끝 글자가 넘칠 자리 */
 .fin-stack__total { display: flex; justify-content: center; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--tx2); white-space: nowrap; }

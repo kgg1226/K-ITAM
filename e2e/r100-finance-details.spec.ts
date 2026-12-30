@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { kstDay, overflowsX, uniqueTag, watchErrors } from './helpers'
 
 /**
- * 재무 상세 — 갱신 예정 · 미사용 좌석 · 팀별 1인당(01-structure R-100 · 03-decisions 13-185 · 13-182, screens "재무 상세"). 재무 개요 두 줄과
+ * 재무 상세 — 갱신 예정 · 미사용 좌석 · 팀별 1인당(01-structure R-100 · 03-decisions 13-185 · 13-182, screens "재무 상세"). 비용·계약의 탭(리뷰 R-336 · R-337)과
  * 비교 탭 팀별의 "1인당 월간 비용 추이 →" 에서 들어간다. 거르기 값은 주소에 남고(새로 고침 · 뒤로 가기), 모르는 값이면 기본값. 빈 DB 를 전제하지
  * 않는다 — 자기가 만든 줄만 본다. 이름 · 메일은 지어낸 값이다. 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r100/).
  */
@@ -14,7 +14,7 @@ async function post<T>(page: Page, url: string, data: unknown): Promise<T | null
   return text ? (JSON.parse(text) as T) : null
 }
 
-test('재무 상세 셋 — 개요 · 비교 탭에서 들어가고, 거르기는 주소에 남으며, 390px 문서 폭 = 화면 폭 (R-100)', async ({ page }) => {
+test('재무 상세 셋 — 비용·계약 탭 · 비교 탭에서 들어가고, 거르기는 주소에 남으며, 390px 문서 폭 = 화면 폭 (R-100)', async ({ page }) => {
   const errors = watchErrors(page)
   const tag = uniqueTag(7)
   const team = (await post<{ id: string }>(page, '/api/directory/orgs', { parentId: null, name: `E2E 재무팀 ${tag}` }))!
@@ -39,13 +39,12 @@ test('재무 상세 셋 — 개요 · 비교 탭에서 들어가고, 거르기�
     startDate: kstDay({ days: -315 }), endDate: renew, renewDate: null, autoRenew: false, softwareIds: [sw.id],
   })
 
-  // ── 갱신 예정 — 개요 줄 이름에서 들어간다 ──
+  // ── 갱신 예정 — 비용·계약의 탭에서 들어간다(재무 개요는 리뷰 R-337 에서 삭제, 탭 줄은 R-336) ──
   await page.setViewportSize({ width: 1280, height: 1000 })
   await page.goto('/ko')
-  const fin = page.getByRole('region', { name: '재무 개요' })
-  // 머리 안내 "항목을 누르면 …" 은 없다 — 줄 이름이 링크 모양(13-247, R-182)
-  await expect(fin.getByText('항목을 누르면 상세 페이지로 이동합니다')).toHaveCount(0)
-  await fin.getByRole('link', { name: '소프트웨어 라이선스 갱신 예정 금액' }).click()
+  await expect(page.getByRole('region', { name: '재무 개요' })).toHaveCount(0)
+  await page.goto('/ko/costs')
+  await page.locator('nav.tabs').getByRole('link', { name: '갱신 예정' }).click()
   await expect(page).toHaveURL(/\/ko\/finance\/renewals$/)
   await expect(page.getByRole('heading', { level: 1, name: '소프트웨어 라이선스 갱신 예정 금액' })).toBeVisible()
   const row = page.locator('.fin-page__table tbody tr').filter({ hasText: `E2E 상세 ${tag}` })
@@ -86,9 +85,9 @@ test('재무 상세 셋 — 개요 · 비교 탭에서 들어가고, 거르기�
   await row.getByRole('link').click()
   await expect(page).toHaveURL(new RegExp(`/ko/software/${sw.id}$`))
 
-  // ── 미사용 좌석 — 개요 줄 이름에서 들어간다 ──
-  await page.goto('/ko')
-  await page.getByRole('region', { name: '재무 개요' }).getByRole('link', { name: '소프트웨어 미사용 시트 비용' }).click()
+  // ── 미사용 좌석 — 비용·계약의 탭에서 들어간다 ──
+  await page.goto('/ko/costs')
+  await page.locator('nav.tabs').getByRole('link', { name: '미사용 시트' }).click()
   await expect(page).toHaveURL(/\/ko\/finance\/idle-seats$/)
   // 플랜 카드(R-157 인포그래픽형) — 시트 격자는 같은 값을 글로도 준다, 색만으로 가르지 않는다
   const bar = page.locator('.idle-plan').filter({ hasText: `E2E 상세 ${tag} · 팀` })

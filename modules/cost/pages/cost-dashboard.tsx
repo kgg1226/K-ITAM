@@ -16,9 +16,9 @@ import type { ContractCycle } from '../dto'
 import { ko } from '../locales/ko'
 import { amount, rate, won } from '@/core/domain/money-view'
 import { contractHref, importHref, softwareHref } from '@/core/ui/links'
-import { canManageCost, canSeeCost, canSeeField } from '@/core/domain/auth/policy'
+import { canManageCost, canSeeField } from '@/core/domain/auth/policy'
 import { notFound } from 'next/navigation'
-import { fields } from '../visibility'
+import { canSeeCostCompare, fields } from '../visibility'
 import DashSoftware from './dash-software'
 import DashHardware from './dash-hardware'
 import { CostFigures, CostGantt, type GanttRow } from './cost-info'
@@ -53,8 +53,9 @@ export default async function CostDashboardPage(props: {
   // 월별 비용(기본) · 비교(예전 대시보드의 소프트웨어 · 하드웨어 비용 카드, 13-186) 둘 다 비용·계약의 탭 한 줄의 탭이다(13-393 ② · 리뷰 R-336) —
   // 화면 안의 탭 줄은 두지 않는다. 비교는 주소 `?tab=compare` 그대로
   if (q.tab === 'compare') {
-    // 비용·계약 메뉴 자체가 `cost` 조회 권한이다(월별과 같이 없으면 404) — 카드마다 공개 설정도 다시 본다
-    if (!canSeeCost(ctx)) notFound()
+    // 탭 줄과 같은 판정(visibility.ts `canSeeCostCompare` — 소프트웨어 · 하드웨어 둘 중 하나)으로 직접 주소도 404 를 정한다(리뷰 477 참고).
+    // 카드마다 공개 설정도 다시 본다
+    if (!canSeeCostCompare(ctx)) notFound()
     return (
       <section className="costs">
         <Tabs items={tabs} current="/costs?tab=compare" locale={locale} />

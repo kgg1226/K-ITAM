@@ -158,9 +158,8 @@ modules/*/slot.ts  →  modules/index.ts  →  core/slots.ts  →  사이드바 
 
 ```
 대시보드 (lifecycle, 층 1)
-  └ panelsOf('dashboard.cards') ← lifecycle(하드웨어 자산) · cost(월 환산 · 연 비용 · 90일 안 계약 갱신)
-  └ panelsOf('dashboard.main') ← core/slots ← cost.slot.panels  (층 2)
-                                              ← expiry.slot.panels (층 3)
+  └ panelsOf('dashboard.cards') ← lifecycle(하드웨어 자산) · cost(월간 비용 · 시트 · 내년 예상)
+  └ panelsOf('dashboard.soon') ← expiry(곧 만료, 층 3) · dashboard.main 은 지금 조각 없음
 임직원 상세 (directory, 층 0)
   └ PanelTabs('person.detail') ← lifecycle(tab assets) · account(tab licenses) — 고른 탭의 조각만 그림
   └ Panels('person.leave') ← lifecycle(10) · cost(15, 해제할 계정 + 월간 비용) · account(20, 맡은 것)

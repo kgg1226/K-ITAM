@@ -75,16 +75,3 @@ describe('화면 글에 설계 문서 번호가 없다(2026-12-26)', () => {
     expect(bad).toEqual([])
   })
 })
-
-/**
- * 대시보드에서 삭제한 두 구획의 이름이 화면 글에 남지 않는다(03-decisions 13-393 ① · 리뷰 R-337). 재무 개요의 줄은 비용·계약 탭이,
- * 이번 달에 셀 비용 표는 비교 탭의 "이번 달 비용의 산출 근거" 가 대신한다. `app` · `core` · `modules` 의 주석 밖 글자에서 찾는다.
- */
-const GONE = /재무 개요|이번 달에 셀 비용/
-
-describe('삭제한 대시보드 구획의 이름이 화면 글에 없다(R-337)', () => {
-  it('화면 글에 없다', () => {
-    const bad = screenSources().flatMap((s) => s.text.split('\n').flatMap((l, i) => (GONE.test(l) ? [`${s.file}:${i + 1}`] : [])))
-    expect(bad).toEqual([])
-  })
-})

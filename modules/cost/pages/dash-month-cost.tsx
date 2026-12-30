@@ -65,7 +65,7 @@ export default async function DashMonthCost({ ctx, locale }: PanelProps) {
           {parts.map((p) => (
             <li key={p.key}>
               <span className={`fin__swatch fin-line__tone--${p.tone}`} aria-hidden="true" />
-              {p.label} <b className="tnum">{won(p.values[p.values.length - 1]!)}</b>
+              <span>{p.label} <b className="tnum">{won(p.values[p.values.length - 1]!)}</b></span>
             </li>
           ))}
         </ul>
