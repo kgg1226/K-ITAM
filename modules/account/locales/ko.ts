@@ -7,6 +7,8 @@ export const SEAT_CONN_FIELDS: Record<string, string> = {
 }
 
 export const ko = {
+  /** 대시보드 시작 순서의 단계(flows/core-common 49, screens/lifecycle-dashboard "시작 순서", 리뷰 R-342) */
+  softwareStartStep: { label: '소프트웨어', sub: '플랜 · 시트', button: '소프트웨어 등록' },
   ...common,
 
   // 소프트웨어

@@ -3690,3 +3690,8 @@ export async function getCloudEstimateLine(ctx: Ctx, now = new Date()): Promise<
   }
   return [...by].sort(([a], [b]) => a.localeCompare(b)).map(([currency, v]) => ({ currency, amount: v.toFixed(2) }))
 }
+
+/** 대시보드 시작 순서 "계약" 단계의 완료 여부(flows/core-common 49, 리뷰 R-342) — 계약이 **있는지만** 읽는다(해지 · 보관도 등록한 계약이다) */
+export async function findStartStepState(): Promise<{ done: boolean }> {
+  return { done: (await prisma.contract.findFirst({ select: { id: true } })) !== null }
+}

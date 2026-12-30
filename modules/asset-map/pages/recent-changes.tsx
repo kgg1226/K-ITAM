@@ -23,8 +23,10 @@ function who(r: RecentChangeDto): string | null {
  * 꼬리표 · 대상 · 사용자 · 상대 시각. 같은 수행자가 같은 소프트웨어를 1분 안에 여러 명에게 할당했으면 "· N명" 한 줄이다.
  * 사용자 이름은 이력을 가진 모듈이 정보 공개 범위로 거른 값이다.
  */
-export default async function RecentChanges({ ctx, locale }: PanelProps) {
+export default async function RecentChanges({ ctx, locale, starting }: PanelProps) {
   const rows = await listRecentChanges(ctx)
+  // 시작 순서가 보이는 동안 빈 카드는 그리지 않는다(리뷰 R-342)
+  if (starting && rows.length === 0) return null
   return (
     <section className="soon-card" aria-labelledby="recent-changes-title">
       <h2 id="recent-changes-title">{ko.recentTitle}</h2>

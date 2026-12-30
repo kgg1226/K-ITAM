@@ -1,4 +1,4 @@
-import { canManageDirectory, canReadDirectory, canReadJobGrade } from '@/core/domain/auth/policy'
+import { canManageDirectory, canManageJobGrade, canReadDirectory, canReadJobGrade } from '@/core/domain/auth/policy'
 import type { Slot } from '@/core/slots'
 import { fields } from './visibility'
 import { ko } from './locales/ko'
@@ -13,6 +13,19 @@ export const slot: Slot = {
   // 전체 검색의 묶음(04-architecture `search`, 단계 U-10). 목록 화면과 같은 조회 권한 — 지연 로더로 service 를 부른다
   search: [{ kind: 'person', order: 20, can: canReadDirectory, load: async (ctx, q, limit) => (await import('./service')).listPersonHits(ctx, q, limit) }],
   // 가져오기 종류(flows/integrity 14-0 · 리뷰 R-322) — 화면은 자산 › CSV 가져오기 한 곳. 임직원 목록 ⋯ 이 이 종류로 연결한다
+  // 대시보드 시작 순서의 단계(04-architecture-slots `guideSteps`, flows/core-common 49 · 리뷰 R-342). 조직은 있고 직무가 없으면 판정이 버튼을 "직무 추가" 로 바꾼다
+  guideSteps: [
+    {
+      id: 'org-role', label: ko.startStep.orgLabel, sub: ko.startStep.orgSub, button: ko.startStep.orgAdd, href: '/settings/org?new=1',
+      can: (ctx) => canManageDirectory(ctx) && canManageJobGrade(ctx),
+      done: async () => { const { findStartStepState } = await import('./service'); return () => findStartStepState('org-role') },
+    },
+    {
+      id: 'people', label: ko.startStep.peopleLabel, sub: ko.startStep.peopleSub, button: ko.startStep.peopleButton, buttonName: ko.startStep.peopleName,
+      href: '/import?kind=people', can: canManageDirectory,
+      done: async () => { const { findStartStepState } = await import('./service'); return () => findStartStepState('people') },
+    },
+  ],
   imports: [
     { kind: 'people', order: 2, label: ko.importKindPeople, can: canManageDirectory, load: () => import('./pages/people-import') },
     { kind: 'training', order: 3, label: ko.importKindTraining, can: canManageDirectory, load: () => import('./pages/training-import') },

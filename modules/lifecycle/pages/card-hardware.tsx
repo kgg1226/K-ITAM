@@ -19,12 +19,14 @@ const TONE: Record<OpStatus, string> = {
  * 상태로 거른 자산 목록 링크, 범례 아래 구분선 한 줄에 대분류별 대수 상위 3 + 기타(디자인 회신 2026/12/10).
  * 도넛은 그림이라 같은 값을 `aria-label` 로 준다. 자산이 없으면 빈 도넛을 그리지 않고 안내 한 줄(시안 InfographicEmpty).
  */
-export default async function CardHardware({ ctx, locale }: PanelProps) {
+export default async function CardHardware({ ctx, locale, starting }: PanelProps) {
   const [d, h] = await Promise.all([getDashboard(ctx), getHardwareCount(ctx)])
   const list = assetListHref(locale)
   const countOf = (s: OpStatus) => d.byStatus.find((x) => x.status === s)?.count ?? 0
   const held = HELD.reduce((sum, s) => sum + countOf(s), 0)
   const disposed = countOf('DISPOSED')
+  // 시작 순서가 보이는 동안 빈 카드는 그리지 않는다(리뷰 R-342) — 도넛 대신 빈 상태 글이 보일 때
+  if (starting && held === 0) return null
   const pct = (n: number) => (held > 0 ? Math.round((n / held) * 100) : 0)
   // conic-gradient 의 조각 — 0 인 상태는 건너뛴다. 조각이 둘 이상이면 조각 끝마다 카드 바탕색 틈(0.5%, 바깥 둘레 약 2px)을 둔다
   // (dataviz 안내 "2px surface gap between fills" — 이웃 조각이 색만으로 붙어 보이지 않게)

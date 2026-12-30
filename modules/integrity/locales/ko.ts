@@ -3,6 +3,8 @@ import type { ImportGuideSpec } from '@/core/ui/import-guide'
 import { IGNORED_COLUMNS } from '../rules'
 
 export const ko = {
+  /** 대시보드 시작 순서의 단계(flows/core-common 49, screens/lifecycle-dashboard "시작 순서", 리뷰 R-342) */
+  assetStartStep: { label: '자산', sub: 'CSV 일괄 등록', button: 'CSV 가져오기', name: '자산 CSV 가져오기' },
   ...common,
 
   importTitle: 'CSV 가져오기',

@@ -661,6 +661,11 @@ export async function listAssetsNow(ctx: Ctx, opts: { ids?: string[] | null; lim
   })
 }
 
+/** 자산이 한 대라도 있는가 — 대시보드 시작 순서 "자산" 단계(integrity, flows/core-common 49 · 리뷰 R-342). 건수를 세지 않는다. 권한은 시작 순서의 모음 함수가 먼저 본다 */
+export async function hasAnyAsset(): Promise<boolean> {
+  return (await prisma.asset.findFirst({ select: { id: true } })) !== null
+}
+
 /** 폐기하지 않은 자산 수 — 내보내기 화면의 대상 줄 "자산 목록 n건". */
 export async function countAssetsNow(ctx: Ctx): Promise<number> {
   requireRead(ctx)

@@ -31,6 +31,11 @@ export const slot: Slot = {
   },
   // 전체 검색의 묶음(04-architecture `search`, 단계 U-10). 목록 화면과 같은 조회 권한 — 지연 로더로 service 를 부른다
   search: [{ kind: 'software', order: 30, can: canReadSoftware, load: async (ctx, q, limit) => (await import('./service')).listSoftwareHits(ctx, q, limit) }],
+  // 대시보드 시작 순서의 단계(04-architecture-slots `guideSteps`, flows/core-common 49 · 리뷰 R-342)
+  guideSteps: [{
+    id: 'software', ...ko.softwareStartStep, href: '/software?new=1', can: canManageAccount,
+    done: async () => { const { findStartStepState } = await import('./service'); return () => findStartStepState() },
+  }],
   navs: [
     { label: '계정', href: '/accounts', order: 21, icon: 'account' },
     // 같은 표(software_account)를 본다. 공용이냐 개인이냐는 그 안의 구분이다. **로그인한 누구나 본다** — 맡은 공용 계정의

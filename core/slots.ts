@@ -20,6 +20,7 @@ import {
 } from '@/core/domain/check-defs'
 import type { TodayItem, TodayZone } from '@/core/domain/today'
 import type { IntegrationStatus } from '@/core/domain/integration'
+import { START_ORDER, nextStartStep } from '@/core/domain/start-order'
 import { cloudText, endpointText, releaseText, settingsText } from '@/core/locales/ko'
 
 /** 업무 정의(`core/domain/check-defs.ts`)에서 그 갈래를 쓰는 업무 — 순서는 `CHECK_TASKS` 순 */
@@ -129,6 +130,11 @@ export type Slot = {
    * 받아 종류 선택과 종류 화면을 그린다 — 가져오기 화면은 다른 모듈을 import 하지 않는다
    */
   imports?: ImportEntry[]
+  /**
+   * 시작 순서 · 업무 안내의 단계(04-architecture-slots `guideSteps`, 03-decisions 13-396 · 리뷰 R-342). 순서는 core 의 목록
+   * (`core/domain/start-order.ts`)이 정하고, 모듈은 자기 화면의 단계만 등록한다. 모음 함수는 `startOrderOf`
+   */
+  guideSteps?: GuideStep[]
   /** 설정 검색에 오를 항목. 권한이 없으면 `can` 이 걸러 목록에도 결과에도 없다 */
   settings?: SettingItem[]
   /** 이 모듈이 가진 정보의 공개 범위 선언(`modules/<이름>/visibility.ts`). 열쇠는 모듈끼리 겹치지 않는다 */
@@ -302,7 +308,11 @@ export const PANEL_ROW_PLACES: readonly PanelPlace[] = []
 
 /** 조각이 받는 값. 대상이 있는 자리(임직원 상세 · 자산 상세 …)는 그 id 를 함께 받는다. */
 /** `locale` 은 조각 안의 링크(`/${locale}/assets` …)를 만들 때 쓴다 — 조각은 화면의 params 를 모른다(단계 U-7). */
-export type PanelProps = { ctx: Ctx; locale: string; subjectId?: string }
+/**
+ * 조각이 받는 값. `starting` 은 대시보드 시작 순서가 보이는 동안 참 — 그동안 카드는 빈 상태 글을 그릴 때 그리지 않는다
+ * (screens/lifecycle-dashboard "시작 순서", 03-decisions 13-396 · 리뷰 R-342). 판정은 각 카드가 한다
+ */
+export type PanelProps = { ctx: Ctx; locale: string; subjectId?: string; starting?: boolean }
 /** 조각 — 서버 컴포넌트. 자기 모듈의 service 만 부른다. */
 export type PanelRender = (props: PanelProps) => ReactNode | Promise<ReactNode>
 
@@ -390,6 +400,39 @@ export type ImportEntry = {
   load: () => Promise<{ default: ImportKindRender }>
   /** 이 종류가 속한 **기능** — 비우면 모듈의 `slot.feature`. 꺼진 기능의 종류는 모음 함수가 뺀다 */
   feature?: FeatureId
+}
+
+/** 단계의 지금 상태 — `action` 은 등록의 버튼 대신 보일 버튼(조직은 있고 직무가 없을 때 "직무 추가")  */
+export type GuideStepState = { done: boolean; action?: { button: string; href: string } }
+/** 완료 판정 — **있는지만** 읽는다(전체 건수를 세지 않는다, flows/core-common 49) */
+export type GuideDoneProbe = (ctx: Ctx) => Promise<GuideStepState>
+
+/** 시작 순서 · 업무 안내의 단계 하나(04-architecture-slots `guideSteps`) */
+export type GuideStep = {
+  /** `core/domain/start-order.ts` 목록의 이름 */
+  id: string
+  /** 단계 이름(화면의 말) */
+  label: string
+  /** 이름 아래 보조 글자 — 720px 이하에서는 숨긴다 */
+  sub: string
+  /** 버튼 글 */
+  button: string
+  /** 같은 글의 버튼이 둘일 때 구분하는 접근성 이름("임직원 CSV 가져오기") */
+  buttonName?: string
+  /** 앞에 `/{locale}` 을 붙일 주소 */
+  href: string
+  /** `policy.ts` 의 `can*` — 화면을 여는 권한과 같다 */
+  can: (ctx: Ctx) => boolean
+  /** **지연 로더** — `slot.ts` 가 service · reads 를 정적으로 import 하지 않게 */
+  done: () => Promise<GuideDoneProbe>
+  feature?: FeatureId
+}
+
+/** 시작 순서 카드가 받는 값 — 단계는 목록 순서, `next` 는 주 버튼인 단계의 자리 */
+export type StartOrderView = {
+  steps: { id: string; label: string; sub: string; button: string; buttonName?: string; href: string; done: boolean }[]
+  done: number
+  next: number
 }
 
 /** 모음 함수가 돌려주는 줄 — 등록 순서 */
@@ -1085,6 +1128,47 @@ export async function importsFrom(all: readonly ImportEntry[], ctx: Ctx): Promis
 /** 주소의 `kind` 로 열 종류 — 없거나 가져올 수 없는 종류이면 가능한 첫 종류, 가능한 종류가 없으면 null(14-0 "선택") */
 export function pickImport<T extends Pick<ImportEntry, 'kind'>>(kinds: readonly T[], kind: string | undefined): T | null {
   return kinds.find((k) => k.kind === kind) ?? kinds[0] ?? null
+}
+
+/** 모듈이 등록한 시작 순서 · 업무 안내 단계 전부(기능 칸을 채운 것) — 구조 테스트가 목록과 맞춘다 */
+export function guideStepEntries(): GuideStep[] {
+  return slots.flatMap((s) => stamped(s, s.guideSteps))
+}
+
+/**
+ * 대시보드 시작 순서(flows/core-common 49 "표시 조건"). 숨겼거나(`dismissed`), 여섯 단계 가운데 하나라도 권한이 없거나 기능이 꺼졌으면
+ * **판정을 읽지 않고** null. 판정 하나가 실패하면 그 단계만 미완료로 두고 로그를 남긴다. 모두 완료했으면 null
+ */
+export async function startOrderOf(ctx: Ctx, dismissed: boolean): Promise<StartOrderView | null> {
+  return startOrderFrom(guideStepEntries(), ctx, dismissed)
+}
+
+/** `startOrderOf` 의 몸통 — 등록을 받아 테스트가 가짜 등록으로도 돌린다 */
+export async function startOrderFrom(all: readonly GuideStep[], ctx: Ctx, dismissed: boolean): Promise<StartOrderView | null> {
+  if (dismissed) return null
+  const allowed = all.filter(featureOn(ctx)).filter((g) => g.can(ctx))
+  const picked = START_ORDER.map((id) => allowed.find((g) => g.id === id))
+  if (picked.some((g) => !g)) return null
+  const states = await Promise.all(picked.map(async (g): Promise<GuideStepState> => {
+    try {
+      return await (await g!.done())(ctx)
+    } catch (err) {
+      log.warn({ guideStep: g!.id, ...errFields(err) }, '시작 순서 단계의 완료 여부를 읽지 못했다')
+      return { done: false }
+    }
+  }))
+  const done = states.map((x) => x.done)
+  const next = nextStartStep(done)
+  if (next < 0) return null
+  const steps = picked.map((g, i) => {
+    const a = states[i]!.action
+    return {
+      id: g!.id, label: g!.label, sub: g!.sub, done: done[i]!,
+      button: a?.button ?? g!.button, href: a?.href ?? g!.href,
+      ...(a ? {} : g!.buttonName ? { buttonName: g!.buttonName } : {}),
+    }
+  })
+  return { steps, done: done.filter(Boolean).length, next }
 }
 
 /** 오늘 할 일 등록 — 켠 기능 · 권한으로 거르고 순서대로. 그리기는 `core/ui/today-board.tsx` */

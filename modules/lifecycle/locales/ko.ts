@@ -357,6 +357,14 @@ export const ko = {
   certificateNo: '없음',
 
   dashTitle: '대시보드',
+  /** 대시보드 시작 순서(screens/lifecycle-dashboard "시작 순서", 03-decisions 13-396 · 리뷰 R-342) */
+  startOrder: {
+    title: '시작 순서',
+    progress: (done: number, all: number) => `${done} / ${all} 완료`,
+    hide: '숨기기',
+    done: '완료',
+    failed: '숨기지 못했습니다. 다시 시도하십시오.',
+  },
   dashWipe: '초기화 필요',
   dashWipeOverdue: (n: number) => `반납 뒤 2일 넘음 ${n}`,
   // 카드 줄(03-decisions 13-102) — 카드 이름에 무엇을 센 것인지 적는다(13-68)

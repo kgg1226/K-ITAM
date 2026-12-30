@@ -269,4 +269,6 @@ test('화면 안내 — "다시 보지 않기" 로 닫고, 일반 설정의 "모
   await expect(page.locator('#guides')).toContainText('닫아 둔 안내 0개')
   await page.goto('/ko/settings/attributes')
   await expect(page.getByRole('region', { name: '속성 정의 사용 안내' })).toBeVisible()
+  // "모두 다시 보기" 가 되살린 대시보드 시작 순서를 다시 숨긴다 — 뒤의 대시보드 테스트 준비(auth.setup.ts, 리뷰 R-342)
+  expect((await page.request.post('/api/settings/guides', { data: { key: 'start-order' } })).status()).toBe(204)
 })

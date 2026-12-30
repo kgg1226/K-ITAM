@@ -47,11 +47,13 @@ function PanelBox({ place, result, tab }: { place: PanelPlace; result: PanelResu
  * 그리지 않는다 — 빈 등록으로도 화면이 그대로다. 화면은 core 만 부르고 조각을 가진 모듈을 모른다.
  * **탭 달린 조각(`tab`)은 여기서 그리지 않는다** — `PanelTabs` 의 몫이다.
  */
-export async function Panels({ ctx, place, locale, subjectId, empty }: {
+export async function Panels({ ctx, place, locale, subjectId, empty, starting }: {
   ctx: Ctx
   place: PanelPlace
   locale: string
   subjectId?: string
+  /** 대시보드 시작 순서가 보이는가(리뷰 R-342) — 조각에 그대로 넘기고, 그릴지는 조각이 정한다 */
+  starting?: boolean
   /**
    * 그릴 것이 하나도 없을 때의 한 줄(퇴사 정리 상자의 "정리할 것이 없습니다." — 03-decisions 13-161 · 리뷰 R-68). 적으면 조각들 아래에
    * `role="status"` 한 줄을 **늘 두고** 모두 비었을 때만 글을 채운다 — 처리하고 다시 그려 마지막 줄이 사라지면 화면 읽기 프로그램이
@@ -61,7 +63,7 @@ export async function Panels({ ctx, place, locale, subjectId, empty }: {
 }) {
   const list = panelsOf(ctx, place).filter((p) => !p.tab)
   if (list.length === 0) return empty === undefined ? null : <PanelsStatus text={empty} />
-  const done = await loadPanels(list, { ctx, locale, subjectId })
+  const done = await loadPanels(list, { ctx, locale, subjectId, ...(starting ? { starting } : {}) })
   const boxes = done.map((r, i) => <PanelBox key={`${place}-${list[i]!.order}`} place={place} result={r} />)
   if (empty === undefined) return <>{boxes}</>
   const none = nothingDrawn(done)
