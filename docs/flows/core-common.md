@@ -1,6 +1,6 @@
-# 기능 흐름 — 첨부 · 접속기록 · 기능 켜고 끄기
+# 기능 흐름 — 첨부 · 접속기록 · 기능 켜고 끄기 · 시작 순서와 업무 안내
 
-> v1.1 · 2026-12-29 · 문체 정리(03-decisions 13-384) · `03-flows.md` 에서 분리했다(03-decisions 13-382). 다른 절의 위치는 그 문서의 "문서 구성" 표에 있다.
+> v1.2 · 2026-12-30 · 49 시작 순서와 업무 안내 추가(13-396). v1.1 문체 정리(03-decisions 13-384) · `03-flows.md` 에서 분리했다(03-decisions 13-382). 다른 절의 위치는 그 문서의 "문서 구성" 표에 있다.
 
 ## 16 첨부
 
@@ -57,3 +57,48 @@
 | 의존 | 다른 켜진 기능이 쓰는 기능은 끌 수 없다(체크박스 비활성, 이유는 `title`) |
 | 업데이트 설치처 | 이 기능이 처음 들어오는 업데이트에서는 기록이 하나라도 있는 기능을 켠 채로 시작한다. 판정은 마이그레이션이 한다(02-data-model `app_setting.featuresOn`) |
 | 주소 → 기능 | 기능마다 화면 · api 주소 형식을 코드 한 곳(`core/domain/features.ts`)에 기재하고, 요청 입구(`proxy.ts`)가 꺼진 기능의 주소를 404 로 응답한다 — 화면 · 조회 · 수정 · 첨부 다운로드 · 내보내기 모두. 메뉴 · 조각 · 예약 작업은 등록(`slot`)에 기재한 기능으로 필터링한다 |
+
+## 49 시작 순서와 업무 안내 (2026-12-30, 03-decisions 13-396 — 리뷰 R-342 · R-343)
+
+처음 사용하는 사람이 별도 교육 없이 30분 안에 사용법을 익히기 위한 두 가지 안내다. 새 테이블과 외부 연동이 없고, 사람이 입력하는 값도 없다.
+
+### 시작 순서
+
+대시보드에 등록 순서 6단계를 표시한다. 완료 여부는 등록된 데이터로 판정한다.
+
+| 단계 | 완료 조건 | 버튼 → 화면 | 권한 | 등록 모듈 |
+|---|---|---|---|---|
+| 1 분류 | 분류 1개 이상 | 분류 추가 → `/settings/classification?new=1` | `canManageClassification` | classification |
+| 2 조직 · 직무 | 조직 1개 이상, 직무 1개 이상 | 조직 추가 → `/settings/org?new=1`. 조직이 있고 직무가 없으면 직무 추가 → `/settings/job-roles?new=1` | `canManageDirectory` · `canManageJobGrade` | directory |
+| 3 임직원 | 임직원 2명 이상 | CSV 가져오기 → `/import?kind=people` | `canManageDirectory` | directory |
+| 4 자산 | 자산 1대 이상 | CSV 가져오기 → `/import?kind=asset` | `canImportAssets` | integrity |
+| 5 소프트웨어 | 소프트웨어 1개 이상 | 소프트웨어 등록 → `/software?new=1` | `canManageAccount` | account |
+| 6 계약 | 계약 1건 이상 | 계약 등록 → `/contracts/new` | `canManageCost` | cost |
+
+- 임직원만 기준이 2명이다. 최고 관리자는 첫 로그인 직후 본인을 임직원으로 등록하므로(4절), 1명을 기준으로 하면 다른 임직원이 없어도 완료로 판정된다.
+- **표시 조건**: 여섯 단계의 권한을 모두 보유하고, 완료하지 않은 단계가 1개 이상이고, 본인이 숨기지 않았을 때만 표시한다. 일부 권한만 있으면 완료할 수 없는 단계가 남으므로 표시하지 않는다.
+- 단계는 어느 순서로 완료해도 된다. 완료하지 않은 첫 단계가 "다음 단계" 다. 모두 완료하면 카드가 사라지고, 데이터를 삭제해 조건이 깨지면 다시 표시된다.
+- **숨기기**: 본인에게만 적용한다. `user_pref.dismissedGuides` 에 `start-order` 를 추가하고, 일반 설정 › 화면 안내의 "모두 다시 보기" 로 복원한다. 새 스위치는 추가하지 않는다.
+
+### 업무 안내
+
+업무 이름으로 처리 순서와 화면을 찾는다. 상단 검색 칸, 프로필 메뉴, 시작 순서 카드의 "업무 안내" 가 같은 목록을 연다.
+
+| 업무 | 단계 → 화면 (권한 · 등록 모듈) |
+|---|---|
+| 입사 | 임직원 추가 → `/people?new=1`(`canManageDirectory` · directory), 자산 할당 → `/people`(`canRegisterAsset` · lifecycle), 계정 할당 → `/accounts?new=1`(`canManageAccount` · account) |
+| 퇴사 | 퇴사 처리 → `/people`(`canMarkPersonLeft` · directory), 회수 접수 → `/people`(`canRegisterAsset` · lifecycle), 계정 해제 → `/people`(`canManageAccount` · account), 퇴사 확정 → `/people`(`canMarkPersonLeft` · directory) |
+| 기기 구매 | 자산 등록 → `/assets/new`(`canRegisterAsset` · lifecycle), 구매 정보 입력 → `/assets`(`canManageCost` · cost) |
+| 소프트웨어 구매 | 소프트웨어 등록 → `/software?new=1`(`canManageAccount` · account), 계약 등록 → `/contracts/new`(`canManageCost` · cost), 계정 할당(입사와 같음) |
+| 계약 갱신 | 갱신 예정 → `/finance/renewals`(그 탭의 조회 권한 · cost), 갱신 → `/contracts`(`canManageCost` · cost) |
+| 분실 | 사고 신고 → `/assets`(`canRegisterAsset` · loss), 사고 판정 → `/incidents`(`canJudgeLoss` · loss) |
+| 월간 보고 | 내보내기 → `/exports`(`canReadExports` · evidence) |
+| 일괄 등록 | CSV 가져오기 → `/import`(그 탭의 권한 · integrity) |
+| 내 자산 확인 (본인 업무) | 내 자산 · 계정 → `/people/{본인}`(directory), 의견 보내기 → 의견 보내기 창(`canSendFeedback` · feedback) |
+| 분실 (본인 업무) | 내 자산 · 계정 → `/people/{본인}`(directory), 사고 신고 → `/people/{본인}`(loss) |
+
+- 대상 자산 · 사람 · 계약을 선택해야 하는 단계는 목록 화면으로 이동한다. 퇴사의 네 단계는 모두 임직원 상세의 퇴사 정리 상자에서 처리하므로 목적지가 같다.
+- 권한이 없거나 기능이 꺼진 단계는 표시하지 않는다. 표시할 단계가 없는 업무는 업무 이름도 표시하지 않는다. 판정은 서버가 하고 화면에는 표시할 업무와 단계만 전달한다(절대 규칙 2 · 7).
+- **본인 업무**는 관리 업무의 "분실" 이 표시되지 않는 사람에게 목록 끝에 추가한다. 로그인 계정에 연결된 임직원이 없으면 표시하지 않는다.
+- 표시할 업무가 하나도 없으면 검색 칸은 기존과 같이 동작하고 프로필 메뉴에도 "업무 안내" 를 표시하지 않는다.
+- 업무와 단계의 순서는 `core/domain` 의 목록 하나가 정한다. 각 단계의 이름 · 주소 · 권한은 해당 화면을 소유한 모듈이 `slot.ts` 에 등록한다(04-architecture-slots `guideSteps`).

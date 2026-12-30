@@ -12,7 +12,7 @@ MVP 범위 기능 14개의 처리 경로와 분기 조건.
 | `docs/flows/core-notify.md` | 17 알림 |
 | `docs/flows/core-checks.md` | 26 정기 점검 |
 | `docs/flows/core-checks-facility.md` | 공개 서버 점검 줄 · 보안시스템 정책 검토 줄 · 설치 위치 목록 · 설치 위치 현행화 줄 · 보호설비 분류 · 보호설비 점검 줄 · 무선 AP · 비인가 무선 점검 줄 · 업무환경 보안 점검 줄 · 인터넷 접속 통제 확인 줄 · 보호구역 작업 기록 검토 줄 |
-| `docs/flows/core-common.md` | 16 첨부 · 36 개인정보 접속기록 · 37 기능 켜고 끄기 |
+| `docs/flows/core-common.md` | 16 첨부 · 36 개인정보 접속기록 · 37 기능 켜고 끄기 · 49 시작 순서와 업무 안내 |
 | `docs/flows/lifecycle.md` | 5 상태 축 · 6 배정 · 회수 · 초기화와 CIA 등급 · 28 보조저장매체 대여 · 29 기기 반출입 |
 | `docs/flows/lifecycle-server.md` | 31 클라우드 자원 자동 대조 · 33 도메인 · 인증서 만료 자동 확인 · 40 핵심 자산 복구 계획 · 42 외부 공개 서버 · 45 서버 · 네트워크 작업 기록 |
 | `docs/flows/account.md` | 10 좌석과 권한 · 11 공용 계정 접근자 · 21 할당·해제 요청과 관리 책임자 |
