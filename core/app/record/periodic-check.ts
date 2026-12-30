@@ -10,7 +10,7 @@ import { canAutoCompleteCheck, canCheckTask, canSeePeriodicChecks } from '@/core
 import { Conflict, Invalid, NotFound } from '@/core/domain/errors'
 import { kstToday } from '@/core/domain/day'
 import {
-  CHECK_TASKS, CHECK_VIA_TASK, itemsOutcome, checkCycleOf, checkTargetSince, checkMemoError, checkTarget, checkTargetAfterAbsent, isCheckDue, isStoredCheckTask, periodLabel, previousPeriod, currentPeriod,
+  CHECK_TASKS, CHECK_VIA_TASK, itemsOutcome, checkCycleOf, checkTargetSince, checkTargetSinceInstall, checkMemoError, checkTarget, checkTargetAfterAbsent, isCheckDue, isStoredCheckTask, periodLabel, previousPeriod, currentPeriod,
   type CheckCycle, type CheckItemResult, type CheckVia, type CheckResult, type CheckTask, type MediaReviewCycle, type StoredCheckTask,
 } from '@/core/domain/periodic-check'
 import { checkFeatureOf, readCheckCounts } from '@/core/domain/check-defs'
@@ -96,9 +96,9 @@ export type PeriodicChecksDto = {
   rows: PeriodicCheckRowDto[]
   /**
    * 줄을 그리지 않는 업무(03-flows 26 "대상 없음", 13-326 ① · 13-346) — 구획 아래 "대상 없음 n건" 에 이름 · 사유로. 사유 글은 화면이 locales 에서.
-   * `NONE` 지금 대상이 없음, `NEXT_PERIOD` 대상이 이번 기간 안에 생겨 다음 기간부터 보임
+   * `NONE` 지금 대상이 없음(대상을 판정하는 업무만), `NEXT_PERIOD` 대상이 이번 기간 안에 생겼거나 설치 전 기간이라(13-395) 다음 기간부터 보임 — 모든 업무
    */
-  noTarget: { task: TargetedCheck; cycle: CheckCycle; reason: 'NONE' | 'NEXT_PERIOD' }[]
+  noTarget: ({ task: TargetedCheck; cycle: CheckCycle; reason: 'NONE' } | { task: CheckTask; cycle: CheckCycle; reason: 'NEXT_PERIOD' })[]
 }
 
 /** 이 사람이 볼 수 있는 업무 — 없으면 탭이 없다 */
@@ -172,6 +172,15 @@ async function osUpdatesOf(tasks: readonly CheckTask[], today: string, done: Map
   return out
 }
 
+/**
+ * 설치한 날(03-flows 26 "설치한 날", 13-395 · 리뷰 R-341) — 가장 먼저 생성된 로그인 계정(시드의 기본 계정)의 생성일을 한국 날짜로.
+ * 앱에는 로그인 계정을 지우는 기능이 없고 백업에서 복구해도 남으므로 칸을 따로 두지 않는다. 로그인 계정이 없으면 null(규칙을 적용하지 않음)
+ */
+async function installDayOf(db: Pick<Prisma.TransactionClient, 'user'> = prisma): Promise<string | null> {
+  const first = await db.user.findFirst({ orderBy: { createdAt: 'asc' }, select: { createdAt: true } })
+  return first ? kstToday(first.createdAt) : null
+}
+
 /** 대상을 판정하는 업무의 "마지막으로 대상이 없다고 본 시각"(`periodic_check_target`, 13-346) — 기록이 없으면 빠진다 */
 async function lastAbsentOf(tasks: readonly CheckTask[]): Promise<Map<CheckTask, Date>> {
   const asked = TARGETED_CHECKS.filter((t) => tasks.includes(t))
@@ -240,6 +249,8 @@ export async function listPeriodicChecks(ctx: Ctx, now: Date = new Date()): Prom
   const none = await checksWithoutTarget(tasks)
   // 대상이 이번 기간 안에 생겼으면 다음 기간부터(13-346 ③) — 매일 작업이 남긴 "마지막으로 없다고 본 시각"
   const absent = await lastAbsentOf(tasks)
+  // 설치 전 기간은 확인하지 않는다(13-395) — 시스템이 없던 기간의 기한 지남을 떠안지 않는다
+  const installDay = await installDayOf()
   const notes = await notesOf(ctx, tasks)
   const publicTable = tasks.includes('PUBLIC_SERVER_REVIEW') ? await publicServerTable() : null
   const itemRows = await itemsOfTasks(tasks, none, today)
@@ -275,9 +286,10 @@ export async function listPeriodicChecks(ctx: Ctx, now: Date = new Date()): Prom
     const sinceOn = checkTargetSince(cycle, today, periods, f ? since.get(f) ?? null : null)
     if (!sinceOn) return []
     const lastAbsent = absent.get(task)
-    const target = lastAbsent ? checkTargetAfterAbsent(cycle, today, periods, sinceOn, kstToday(lastAbsent)) : sinceOn
+    const afterAbsent = lastAbsent ? checkTargetAfterAbsent(cycle, today, periods, sinceOn, kstToday(lastAbsent)) : sinceOn
+    const target = checkTargetSinceInstall(cycle, today, periods, afterAbsent, installDay)
     if (!target) {
-      noTarget.push({ task: task as TargetedCheck, cycle, reason: 'NEXT_PERIOD' })
+      noTarget.push({ task, cycle, reason: 'NEXT_PERIOD' })
       return []
     }
     const hit = mine.find((d) => d.period === target.period)
@@ -375,7 +387,9 @@ export async function createPeriodicCheck(
       // 대상이 이번 기간 안에 생긴 업무는 화면과 같은 기간만 받는다(13-346 ③)
       const absent = (TARGETED_CHECKS as readonly string[]).includes(task)
         ? await tx.periodicCheckTarget.findUnique({ where: { task }, select: { lastAbsentAt: true } }) : null
-      const target = sinceOn && absent ? checkTargetAfterAbsent(cycle, today, periods, sinceOn, kstToday(absent.lastAbsentAt)) : sinceOn
+      const afterAbsent = sinceOn && absent ? checkTargetAfterAbsent(cycle, today, periods, sinceOn, kstToday(absent.lastAbsentAt)) : sinceOn
+      // 설치 전 기간은 화면에 없으므로 받지 않는다(13-395)
+      const target = checkTargetSinceInstall(cycle, today, periods, afterAbsent, await installDayOf(tx))
       if (!target || target.period !== input.period || done.some((d) => d.period === target.period)) throw new Conflict(common.reviewDone)
       // 직무 분리 보완 검토(13-318) — 그 반기를 같은 트랜잭션에서 다시 센다. 검토자는 재직 · 휴직 임직원 가운데 본인이 아닌 사람
       let reviewer: { id: string; name: string } | null = null

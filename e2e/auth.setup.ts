@@ -1,4 +1,6 @@
 import { test as setup } from '@playwright/test'
+import { PrismaPg } from '@prisma/adapter-pg'
+import { PrismaClient } from '@prisma/client'
 import { loginEither, settleAudit } from './helpers'
 
 export const STATE = 'e2e/.auth/state.json'
@@ -10,6 +12,23 @@ export const STATE = 'e2e/.auth/state.json'
 setup('로그인 상태를 만든다', async ({ page }) => {
   await loginEither(page, { fresh: true })
   await page.context().storageState({ path: STATE })
+})
+
+/**
+ * **설치한 날을 2년 전으로 앞당긴다**(03-flows 26 "설치한 날", 03-decisions 13-395 · 리뷰 R-341). 정기 점검은 설치한 날 — 가장 먼저 생성된
+ * 로그인 계정(시드의 기본 계정)의 생성일 — 이 속한 기간부터 확인하므로, 빈 DB 에 시드만 넣은 CI 에서는 "기한 지남" 줄이 하나도 없다.
+ * 기한 지남 · 앞 기간 줄을 보는 화면 테스트(r188 · r264 · r191 · r197 · r224 · r239 · r278 등)가 단언을 그대로 지키도록 준비 단계에서
+ * 그 계정의 생성일만 앞당긴다. 이미 2년보다 앞이면 그대로 둔다. 새 설치 모습은 DB 테스트(periodic-check.db.test)가 본다.
+ */
+setup('설치한 날을 2년 전으로 앞당긴다', async () => {
+  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }) })
+  try {
+    const twoYearsAgo = new Date(Date.now() - 2 * 365 * 86_400_000)
+    const first = await db.user.findFirst({ orderBy: { createdAt: 'asc' }, select: { id: true, createdAt: true } })
+    if (first && first.createdAt > twoYearsAgo) await db.user.update({ where: { id: first.id }, data: { createdAt: twoYearsAgo } })
+  } finally {
+    await db.$disconnect()
+  }
 })
 
 /**

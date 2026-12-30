@@ -223,3 +223,47 @@ describe('다음 기간부터(03-flows 26 "대상 없음" · 03-decisions 13-346
     expect((await prisma.periodicCheckTarget.findUnique({ where: { task: 'REMOVABLE_MEDIA_REVIEW' } }))!.lastAbsentAt).toEqual(later)
   })
 })
+
+describe('설치한 날부터(03-flows 26 "설치한 날" · 03-decisions 13-395 · 리뷰 R-341)', () => {
+  /** 로그인 계정 전체의 생성일을 그 시각으로 — 가장 먼저 생성된 계정의 생성일이 설치한 날이다. 다음 정리가 기준 계정을 되돌린다 */
+  const installAt = (at: Date) => prisma.user.updateMany({ data: { createdAt: at } })
+
+  it('새 설치(한국 2026-12-17 10:00 설치) — 최고 관리자의 집계 0건 · 기한 지남 0건, 아직 확인하지 않는 업무는 "다음 기간부터"', async () => {
+    await mediaClass()
+    await installAt(now)
+    const { rows, noTarget } = await listPeriodicChecks(sup, now)
+    expect(await countOpenPeriodicChecks(sup, now)).toEqual({ open: 0, overdue: 0 })
+    expect(rows.some((r) => r.overdue)).toBe(false)
+    // 매월은 12월분(기한 2027-01-10, 24일)부터라 지난달 줄이 없다. 분기 · 반기 · 연 1회는 기한(12/31)까지 14일이라 다음 기간부터
+    expect(noTarget.map((n) => n.task)).toEqual(expect.arrayContaining(['MONTHLY_EXPORT', 'CLOUD_REVIEW', 'ACCOUNT_REVIEW', 'OPS_ACCESS_REVIEW']))
+    expect(noTarget.every((n) => n.reason === 'NEXT_PERIOD')).toBe(true)
+    // 다음 기간 첫날 — 보통 줄(기한 지남 없음)
+    const jan = new Date('2026-12-31T15:00:00Z')
+    const l = await listPeriodicChecks(sup, jan)
+    expect(l.rows.find((r) => r.task === 'CLOUD_REVIEW')).toMatchObject({ period: '2027-Q1', overdue: false })
+    expect(l.rows.find((r) => r.task === 'OPS_ACCESS_REVIEW')).toMatchObject({ period: '2027', overdue: false })
+    expect(l.rows.some((r) => r.overdue)).toBe(false)
+  })
+
+  it('설치 전 기간의 저장은 거절하고 기록 · 이력이 늘지 않는다', async () => {
+    await installAt(now)
+    for (const [task, period] of [['OPS_ACCESS_REVIEW', '2025'], ['OPS_ACCESS_REVIEW', '2026'], ['CLOUD_REVIEW', '2026-Q3'], ['MONTHLY_EXPORT', '2026-11']] as const) {
+      await expect(createPeriodicCheck(sup, { task, period, result: 'OK', memo: '' }, now)).rejects.toBeInstanceOf(Conflict)
+    }
+    expect(await prisma.periodicCheck.count()).toBe(0)
+    expect(await prisma.changeLog.count({ where: { type: 'PERIODIC_CHECK' } })).toBe(0)
+  })
+
+  it('이번 기간의 기록이 이미 있으면(자동 완료) 첫 기간 전이어도 완료 줄로 보인다', async () => {
+    await installAt(now)
+    await prisma.periodicCheck.create({ data: { task: 'ASSET_AUDIT', period: '2026', result: 'OK', checkedBy: 'u-super', checkedAt: now, via: 'AUDIT' } })
+    expect((await listPeriodicChecks(sup, now)).rows.find((r) => r.task === 'ASSET_AUDIT')).toMatchObject({ period: '2026', overdue: false, done: { result: 'OK', via: 'AUDIT' } })
+  })
+
+  it('2년 전에 설치했으면 결과가 변경 전과 같다 — 열다섯 줄 모두 기한 지남', async () => {
+    await mediaClass()
+    await installAt(new Date('2024-12-17T01:00:00Z'))
+    expect(await countOpenPeriodicChecks(sup, now)).toEqual({ open: 15, overdue: 15 })
+    expect((await listPeriodicChecks(sup, now)).noTarget).toEqual([])
+  })
+})
