@@ -8,7 +8,7 @@
 
 | 문서 | 절 |
 |---|---|
-| 이 문서 | 무엇을 잡아내는가 · 1 · 데이터베이스 띄우기 · 2 · `.env` 작성 · 3 · 스키마와 계정 · 4 · 서버는 운영 빌드로 띄운다 · 5 · 브라우저로 끝까지 눌러보기 · 6 · 서버 단독 확인 · 완료 조건 · 검증 범위 밖 · 끝나면 · 배포 구성 |
+| 이 문서 | 무엇을 잡아내는가 · 1 · 데이터베이스 띄우기 · 2 · `.env` 작성 · 3 · 스키마와 계정 · 4 · 서버는 운영 빌드로 띄운다 · 5 · 브라우저로 끝까지 눌러보기 · 6 · 서버 단독 확인 · 7 · 날짜를 옮겨 실행 · 완료 조건 · 검증 범위 밖 · 끝나면 · 배포 구성 |
 | `verify-screens.md` | 모듈 화면 — 단계마다 행을 더한다 · 자산 수명주기 · 임직원 · 조직 · 직무 · 변경 이력 · 분류 · 속성 정의 · 스키마 제약 · 소프트웨어 · 계정 · 비용 · 계약 · 화면 · 빈 DB 에서 화면만으로 · 보안 지원 종료 · 접근 통제 · 운영 기능 · 증적과 첨부 · 만료 알림과 스케줄러 |
 | `verify-e2e.md` | 화면 왕복 — `npm run test:e2e` · 자동 웹 점검 (13-308) · 웹 접근성 (13-298) |
 
@@ -192,6 +192,25 @@ curl -s -c $C -X POST http://localhost:3000/api/auth/sign-in/email \
 ```
 
 **307 이 반환되면 proxy 가 가로챈 것이다.** 라우트까지 가지도 않았다는 뜻이므로 `proxy.ts` 의 예외 목록을 본다.
+
+## 7 · 날짜를 옮겨 실행
+
+고정한 날짜 때문에 실패하는 테스트와 새해 · 월말 · 윤일의 계산 오류를 그날이 되기 전에 찾는다. 컴퓨터의 시계는 변경하지 않고 `libfaketime` 으로 프로세스의 시각만 옮긴다. DB 와 테스트를 같은 시각으로 옮겨야 `now()` 와 `new Date()` 가 일치한다.
+
+```bash
+sudo apt-get update && sudo apt-get install -y faketime
+T="2027-02-15 03:00:00"   # 옮길 시각(UTC)
+export FAKETIME="+$(( $(date -u -d "$T UTC" +%s) - $(date -u +%s) ))s" FAKETIME_DONT_FAKE_MONOTONIC=1 FAKETIME_FORCE_MONOTONIC_FIX=0
+export FT=/usr/lib/x86_64-linux-gnu/faketime/libfaketimeMT.so.1
+# DB 서버 — pgrun 계정으로 전환한 뒤에 적용한다. root 로 적용하고 전환하면 세마포어 권한 오류로 종료된다
+su pgrun -c "LD_PRELOAD=$FT FAKETIME='$FAKETIME' FAKETIME_DONT_FAKE_MONOTONIC=1 <1 의 pg_ctl … start>"
+LD_PRELOAD=$FT npm test
+LD_PRELOAD=$FT npm run test:db
+```
+
+- 빈 DB 를 새로 만들어 사용한다. 실제 날짜로 사용하던 DB 를 옮기지 않는다.
+- 화면 테스트는 앱(`npm run start`)과 `npx playwright test` 에도 같은 값을 적용한다. `FAKETIME_FORCE_MONOTONIC_FIX=0` 이 없으면 Chromium 의 화면 갱신이 지연되어 시간 초과로 실패한다.
+- `tests/arch/deploy.test.ts` 의 백업 삭제 테스트 1개는 하위 프로세스가 실제 날짜로 실행되어 실패한다. 결함이 아니다.
 
 ## 완료 조건
 
