@@ -442,7 +442,6 @@ type CaseRow = Awaited<ReturnType<typeof caseRows>>[number]
 const caseRows = (where: Prisma.ViolationCaseWhereInput) => prisma.violationCase.findMany({
   where, orderBy: [{ detectedOn: 'asc' }, { createdAt: 'asc' }],
   select: { id: true, kind: true, assetId: true, personId: true, detectedOn: true, resolvedAt: true, action: true, actionOn: true, memo: true },
-  take: 500,
 })
 
 /** 줄의 대상 칸 — 자산은 lifecycle 의 목록용 모양(사용자 이름은 공개 범위대로), 사람은 이름 · 조직 */

@@ -439,7 +439,6 @@ export async function listAssets(ctx: Ctx, filter: AssetFilter = {}): Promise<As
     where: where(f, serial, ids),
     include: ROW_INCLUDE,
     orderBy: { assetNo: 'asc' },
-    take: 500,
   })
   return toRows(ctx, rows)
 }
@@ -2172,7 +2171,6 @@ async function visiblePersonAssets(ctx: Ctx, personId: string) {
     where: { holderId: personId, opStatus: { not: 'DISPOSED' } },
     select: { id: true, assetNo: true, name: true, managerId: true, opStatus: true },
     orderBy: { assetNo: 'asc' },
-    take: 500,
   })
   const shown = seeAll ? assets : assets.filter((a) => canSeeField(ctx, fields.holder, { holderId: personId, managerId: a.managerId }))
   return !seeAll && shown.length === 0 ? null : shown

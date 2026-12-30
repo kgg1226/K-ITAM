@@ -10,7 +10,7 @@ import { DateInput } from '@/core/ui/date-input'
 import { showDate, showDatesIn } from '@/core/ui/date'
 import { orNotFound } from '@/core/http/page-guard'
 import { RENEW_SOON_DAYS, dayClass, daysLeftText, kstToday } from '@/core/domain/day'
-import { monthOf } from '../rules'
+import { costParts, monthOf } from '../rules'
 import { getCostSummary, listAccruals, listContracts, listRenewals } from '../service'
 import type { ContractCycle } from '../dto'
 import { ko } from '../locales/ko'
@@ -168,12 +168,8 @@ export default async function CostDashboardPage(props: {
 
   // 주기 버튼(13-9)의 건수 — 그 주기 하나만 골랐을 때 고른 기간에 월 환산이 있는 계약 수. 같은 기간 · 같은 권한의 `accruals` 에서 센다
   const contractsIn = (cycle: ContractCycle) => new Set(accruals.filter((a) => !a.plan && a.cycle === cycle).map((a) => a.contractId)).size
-  // 관리용 월간 비용의 주기별 구성(리뷰 R-156) — 계약별 순위와 같은 읽기(덮인 달 빼고 남은 몫, 고른 주기만). 플랜 단가 줄은 주기 밖이라 따로(카드가 나머지로 셈)
-  const byCycle = CYCLES.filter((c) => passes(cycles, 'or', (x) => x === c)).map((cycle) => ({
-    cycle,
-    krw: accruals.filter((a) => !a.covered && !a.plan && a.cycle === cycle).reduce((t, a) => t + BigInt(a.countedKrw ?? a.amountKrw), 0n),
-    n: contractsIn(cycle),
-  })).filter((c) => c.krw > 0n)
+  // 관리용 월간 비용의 주기별 구성(리뷰 R-156) · 플랜 단가 줄의 합(리뷰 R-353 — 나머지로 세지 않는다). 계약별 순위와 같은 읽기(덮인 달 빼고 남은 몫, 고른 주기만)
+  const { byCycle, planKrw } = costParts(accruals, cycles)
   const sentence = filterSentence([{ subject: ko.sentenceCycle, labels: cycles.map((c) => ko.contractCycle[c]), op: 'or' }], byContract.size)
 
   return (
@@ -183,7 +179,7 @@ export default async function CostDashboardPage(props: {
 
       {/* 위 세 카드(인포그래픽형, 리뷰 R-156 · 시안 CostsInfo — 예전 요약 띠 13-63) — 고른 기간의 실제 지출 · 관리용 월간 비용 · 일회성 몫 합.
           관리용 월간 비용은 주기별 범주 막대, 일회성 몫은 관리용 월간 비용 가운데 비율. 필터 버튼(계약 수)과 기준이 달라 따로 둔다(13-117) */}
-      <CostFigures paid={totalPaid} accrued={totalAccrued} onetime={totalOnetime} byCycle={byCycle} label={ko.costTotalsLabel} />
+      <CostFigures paid={totalPaid} accrued={totalAccrued} onetime={totalOnetime} byCycle={byCycle} planKrw={planKrw} label={ko.costTotalsLabel} />
 
       {/*
         필터 줄(13-118) — 주기 버튼(13-9 · 13-217) 연 결제 · 월 결제 · 일회성과 기간 칸. "전체" 버튼이 없어 아무것도 고르지 않은 것이 전체이고, 고른 버튼을 다시 누르면 풀린다.

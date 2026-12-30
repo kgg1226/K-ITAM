@@ -304,7 +304,6 @@ export async function listContracts(
     },
     include: CONTRACT_INCLUDE,
     orderBy: [{ endDate: 'desc' }, { name: 'asc' }],
-    take: 500,
   })
   const names = await targetNames(ctx, rows)
   const today = kstToday()
@@ -1216,7 +1215,6 @@ export async function listPayments(ctx: Ctx, contractId: string): Promise<Paymen
   const rows = await prisma.payment.findMany({
     where: { contractId },
     orderBy: { paidAt: 'desc' },
-    take: 500,
   })
   return rows.map((r) => ({
     id: r.id, contractId: r.contractId,
@@ -1384,7 +1382,6 @@ export async function listAccruals(
       },
     },
     orderBy: [{ period: 'asc' }, { contractId: 'asc' }],
-    take: 2000,
   })
   // 단가 플랜에 덮인 몫(13-122 · 13-128) — 행은 그대로 두고, 모두 덮였으면 `covered`, 일부면 남은 몫 `countedKrw` 로 알린다.
   // 화면 · 합계는 그 달 금액 대신 남은 몫을 센다
@@ -1627,7 +1624,6 @@ export async function listRenewals(ctx: Ctx, withinDays = RENEW_SOON_DAYS): Prom
   const rows = await prisma.contract.findMany({
     where: renewalWindow(until),
     include: CONTRACT_INCLUDE,
-    take: 500,
   })
   const names = await targetNames(ctx, rows)
 
@@ -2511,7 +2507,6 @@ async function renewalRows(ctx: Ctx, today: string, until: string) {
   const rows = (await prisma.contract.findMany({
     where: { ...renewalWindow(until), targets: { some: { softwareId: { not: null } } } },
     include: { targets: { orderBy: { id: 'asc' } } },
-    take: 500,
   })).filter((c) => renewOn(c) >= today)
   const swIds = [...new Set(rows.flatMap((c) => c.targets.map((t) => t.softwareId).filter((x): x is string => !!x)))]
   const swNames = await listSoftwareNames(ctx, swIds)

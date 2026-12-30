@@ -17,6 +17,8 @@ import { AccountRows } from './account-rows'
 import { AssignNew } from './assign-new'
 import { accountListHref } from '@/core/ui/links'
 import { ListEmpty } from '@/core/ui/list-empty'
+import { Pager } from '@/core/ui/pager'
+import { LIST_PAGE_SIZE, LIST_PAGE_SIZES, pageParam, pageRange, sizeParam } from '@/core/domain/page-range'
 
 const STATUSES: AccountStatus[] = ['ACTIVE', 'SUSPENDED', 'RELEASED']
 /** 계정 상태의 기본 — 활성 · 비활성(해제됨 제외). 다 풀면 `ALL`(전체, 해제됨 포함)을 적는다(예전 주소와 같다) */
@@ -39,6 +41,9 @@ type Query = {
   viewOp?: QueryValue
   /** 머리 "계정 할당" 이 연 할당 칸(03-decisions 13-47) — `1` 이면 연다 */
   new?: string
+  /** 페이지 · 건수(13-13 · 리뷰 R-353) */
+  page?: string
+  size?: string
 }
 
 /**
@@ -98,6 +103,13 @@ export default async function AccountListPage(props: {
     all && canWrite ? listSeatChecks(ctx) : Promise.resolve(null),
   ])
   const seatRows = seatView && seat ? seat.rows : []
+  // 페이지 이동(13-13 · 리뷰 R-353) — 계정 행 뒤에 업무 도구 행을 이어 한 목록으로 나눈다. 건수 · 결과 문장은 전체 기준, 체크칸은 이 페이지의 행에만
+  const size = sizeParam(q.size, LIST_PAGE_SIZES, LIST_PAGE_SIZE)
+  const sizeKeep = size === LIST_PAGE_SIZE ? undefined : String(size)
+  const total = rows.length + seatRows.length
+  const range = pageRange(total, size, pageParam(q.page))
+  const pageRows = rows.slice(range.skip, range.skip + size)
+  const pageSeatRows = seatRows.slice(Math.max(0, range.skip - rows.length), Math.max(0, range.skip + size - rows.length))
   // 다른 줄의 고른 값 — 주소에는 기본과 다를 때만 적는다
   const statusKeep = statuses.length === STATUSES.length ? ['ALL']
     : statuses.length === STATUS_DEFAULT.length && STATUS_DEFAULT.every((v) => statuses.includes(v)) ? undefined : statuses
@@ -110,7 +122,7 @@ export default async function AccountListPage(props: {
   // 필터 줄의 "거르기 n"(13-118) — 기본값과 다르게 고른 칸의 수. 계정 상태는 기본(활성 · 비활성)이 아닐 때만 센다
   const statusPicked = statusKeep !== undefined
   // 할당 칸을 여닫는 주소 — 다른 줄의 고른 값은 그대로 든다(소프트웨어 목록의 `?new=1` 과 같은 방식)
-  const keepNow = () => appendKeep(new URLSearchParams(), { softwareId: softwareIds, personId: q.personId, status: statusKeep, ...viewKeep })
+  const keepNow = () => appendKeep(new URLSearchParams(), { softwareId: softwareIds, personId: q.personId, status: statusKeep, ...viewKeep, size: sizeKeep })
   const closeAssign = (() => {
     const qs = keepNow().toString()
     return qs ? `${listPath}?${qs}` : listPath
@@ -168,7 +180,7 @@ export default async function AccountListPage(props: {
             <StatusFilter
               path={accountListHref(locale)} param="view" selected={views} op={viewOp} overlappable
               defaults={VIEW_DEFAULT} emptyToken="all" label={ko.accountTitle}
-              keep={{ softwareId: softwareIds, personId: q.personId, status: statusKeep }}
+              keep={{ softwareId: softwareIds, personId: q.personId, status: statusKeep, size: sizeKeep }}
               items={[
                 { value: 'check', label: ko.accountViewCheck, count: counts.check },
                 { value: null, label: ko.filterAll, count: counts.all },
@@ -176,7 +188,7 @@ export default async function AccountListPage(props: {
               ]}
             />
           )}
-          keep={all ? viewKeep : undefined}
+          keep={all ? { ...viewKeep, size: sizeKeep } : sizeKeep ? { size: sizeKeep } : undefined}
           picked={[softwareIds.length > 0, Boolean(personId), statusPicked].filter(Boolean).length}
         >
           {all && (
@@ -214,8 +226,16 @@ export default async function AccountListPage(props: {
         />
       ) : (
         // 조회 전용(S-6) — 플랜 · 관리자 · 좌석 · 상태는 소프트웨어 상세의 같은 표에서 바꾼다. 행 끝 · 체크칸은 처리할 줄에만(13-47)
-        <AccountRows readOnly rows={rows} plans={plans} canWrite={canWrite} showPerson={all} seatSyncOn={seat?.lastSyncOn ?? null}
-          seat={seatRows.length > 0 ? { rows: seatRows, pickSource: PICK_ASSIGNABLE } : null} />
+        <AccountRows readOnly rows={pageRows} plans={plans} canWrite={canWrite} showPerson={all} seatSyncOn={seat?.lastSyncOn ?? null}
+          seat={pageSeatRows.length > 0 ? { rows: pageSeatRows, pickSource: PICK_ASSIGNABLE } : null} />
+      )}
+      {/* 페이지 이동 · 건수 선택(13-13 · 리뷰 R-353) — 필터 버튼 건수와 결과 문장은 페이지와 관계없이 전체다 */}
+      {total > 0 && (
+        <Pager
+          path={listPath} range={range} total={total}
+          keep={{ softwareId: softwareIds, personId: q.personId, status: statusKeep, ...(all ? viewKeep : {}), size: sizeKeep }}
+          sizes={LIST_PAGE_SIZES} size={size} defaultSize={LIST_PAGE_SIZE}
+        />
       )}
     </section>
   )

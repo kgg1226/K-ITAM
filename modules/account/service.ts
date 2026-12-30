@@ -364,7 +364,7 @@ export async function listSoftware(ctx: Ctx, f: SoftwareFilter = {}): Promise<So
       ...MANAGER_INCLUDE,
     },
     orderBy: { name: 'asc' },
-    take: f.limit ?? 500,
+    ...(f.limit ? { take: f.limit } : {}),
   })
 
   const [used, managers] = await Promise.all([
@@ -1104,7 +1104,6 @@ export async function listAccounts(
     where: accountWhere(ctx, f, all),
     include: ACCOUNT_INCLUDE,
     orderBy: [{ software: { name: 'asc' } }, { person: { name: 'asc' } }],
-    take: 1000,
   })
   // 이관 대기 중인 공용 계정 — 그 지정이 공용 계정을 만들며 고른 것인지(받는 사람 상자의 문장, 리뷰 R-76 나)
   const byCreator = await pendingByCreator(rows.filter((r) => r.isShared && r.sharedAccountResponsiblePendingId).map((r) => r.id))
@@ -1192,7 +1191,6 @@ export async function listSeatHolders(ctx: Ctx, softwareId: string): Promise<Sea
     where: { softwareId, isShared: false, personId: { not: null }, status: { not: 'RELEASED' } },
     select: { planId: true, plan: { select: { ...PLAN_PICK.select, order: true } }, person: { select: { id: true, name: true } } },
     orderBy: [...planOrderVia(), { person: { name: 'asc' } }],
-    take: 1000,
   })
   const seePlan = canSeeField(ctx, fields.plan)
   // 같은 이름일 때만 "조직 · 직책"(리뷰 R-57) — 이름이 숨김이면 위에서 빈 목록이라 여기 오지 않는다
@@ -1770,7 +1768,6 @@ export async function listAccessRecords(
     where: { accountId },
     include: { person: { select: { name: true } } },
     orderBy: { recordedAt: 'desc' },
-    take: 500,
   })
   // 같은 이름일 때만 "조직 · 직책"(리뷰 R-57) — 명단이 숨김이면 위에서 `null` 이라 여기 오지 않는다
   const subs = await sameNameSubs(ctx, rows.map((r) => r.personId))
@@ -1784,9 +1781,6 @@ export async function listAccessRecords(
 }
 
 // ── 회수 대기 ─────────────────────────────────────────
-
-/** 목록 상한. 알림이 쓰는 건수는 countReclaimPending 으로 따로 센다. */
-const RECLAIM_TAKE = 500
 
 /**
  * 퇴사자가 들고 있는 계정. **정지된 계정도 포함한다** — 정지는 원장 안의 표시일 뿐
@@ -1867,7 +1861,6 @@ export async function listReclaimPending(ctx: Ctx): Promise<ReclaimRowDto[]> {
       sharedAccountResponsible: { select: { id: true, name: true, status: true } },
     },
     orderBy: [{ software: { name: 'asc' } }],
-    take: RECLAIM_TAKE,
   })
 
   const out: ReclaimRowDto[] = []
@@ -2645,7 +2638,6 @@ async function visiblePersonLicenses(ctx: Ctx, personId: string) {
         plan: PLAN_PICK,
       },
       orderBy: { software: { name: 'asc' } },
-      take: 500,
     }),
     prisma.accountRequest.findMany({
       where: { personId, source: 'JOB_DEFAULT', status: 'PENDING' },
@@ -3411,7 +3403,7 @@ export async function runSeatSyncCleanup(now = new Date()): Promise<number> {
 export async function listSeatChecks(ctx: Ctx): Promise<SeatChecksDto> {
   if (!canManageAccount(ctx) || !isFeatureOn(ctx.features, SEAT_FEATURE)) return { rows: [], unlinked: [], lastSyncOn: null }
   const [rows, skus, unlinkedSkus, last] = await Promise.all([
-    prisma.seatSyncUnmatched.findMany({ orderBy: [{ firstSeenAt: 'asc' }, { email: 'asc' }], take: RECLAIM_TAKE }),
+    prisma.seatSyncUnmatched.findMany({ orderBy: [{ firstSeenAt: 'asc' }, { email: 'asc' }] }),
     prisma.seatSyncSku.findMany({ select: { provider: true, skuKey: true, name: true } }),
     prisma.seatSyncSku.findMany({ where: { planId: null, assigned: { gt: 0 } }, select: { provider: true, name: true }, orderBy: { name: 'asc' } }),
     prisma.seatSyncRun.findFirst({ where: { ok: true }, orderBy: { startedAt: 'desc' }, select: { startedAt: true } }),
@@ -3680,8 +3672,8 @@ export async function listUnlistedApps(ctx: Ctx): Promise<UnlistedAppsDto | null
   const select = { provider: true, appKey: true, name: true, userCount: true, allUsers: true, firstSeenAt: true } as const
   const order = [{ firstSeenAt: 'desc' }, { name: 'asc' }] satisfies Prisma.UnlistedAppOrderByWithRelationInput[]
   const [rows, excluded] = await Promise.all([
-    prisma.unlistedApp.findMany({ where: UNLISTED_OPEN, select, orderBy: order, take: 500 }),
-    prisma.unlistedApp.findMany({ where: UNLISTED_EXCLUDED, select, orderBy: order, take: 500 }),
+    prisma.unlistedApp.findMany({ where: UNLISTED_OPEN, select, orderBy: order }),
+    prisma.unlistedApp.findMany({ where: UNLISTED_EXCLUDED, select, orderBy: order }),
   ])
   // 판정 안 한 줄도 대상 아님 줄도 없으면 null — 판정 안 한 줄만 0 이면 화면 머리 ⋯ "대상 아님 n개 보기" 로만 연다(13-359 ⑦)
   if (rows.length === 0 && excluded.length === 0) return null
