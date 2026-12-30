@@ -39,7 +39,12 @@ test('정기 점검 자동 완료 — 회차 마감 · 구성도 저장 뒤 "자
     await expect(page.locator('.audit__open')).toBeVisible({ timeout: 30_000 })
   }
 
-  // ① 미확인이 있는 회차 — 확인 창 마지막 줄. 취소하면 회차는 열린 채
+  // ① 미확인이 있는 회차 — 확인 창 마지막 줄. 취소하면 회차는 열린 채.
+  // 확인 창은 미확인이 있어야 뜬다 — 앞선 테스트가 자산을 만들었는지에 기대지 않고 자산 한 대를 둔다(CI 묶음 순서가 바뀌면 자산 0대일 수 있다)
+  const made = await page.request.post('/api/lifecycle/assets', {
+    data: { name: `E2E R-317 실사 자산 ${Date.now()}`, classId: null, attrs: {}, serial: null, model: null, osProduct: null, osRelease: null, osEdition: null, warrantyUntil: null, eolUntil: null },
+  })
+  expect(made.status()).toBe(201)
   await page.fill('.audit__open input', `E2E R-317 실사 ${Date.now()}`)
   await page.click('.audit__open button[type=submit]')
   await expect(page.locator('.audit__controls')).toBeVisible({ timeout: 15_000 })
