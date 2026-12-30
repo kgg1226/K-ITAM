@@ -152,4 +152,16 @@ export async function cleanDb(): Promise<void> {
   await wipe('notificationReceiver', () => prisma.notificationReceiver.deleteMany())
   await wipe('notificationLog', () => prisma.notificationLog.deleteMany())
   // user·session 은 지우지 않는다. 시드로 만든 시스템 운영자가 살아 있어야 한다.
+  // 설치한 날(03-flows 26 "설치한 날", 13-395 · 리뷰 R-341)은 가장 먼저 생성된 로그인 계정의 생성일이다. 테스트가 만든 계정은 실제 시각으로
+  // 생성되어 테스트의 고정 시각(예 2026-12-17)보다 늦을 수 있으므로, 오래전에 설치한 것으로 두는 기준 계정 하나를 둔다(권한 없는 USER).
+  // 새 설치를 보는 테스트는 계정 전체의 생성일을 그 시각으로 옮기고, 다음 정리가 기준 계정을 되돌린다
+  await prisma.user.upsert({
+    where: { id: INSTALL_ANCHOR },
+    create: { id: INSTALL_ANCHOR, email: 'install-anchor@example.com', name: '설치 기준', createdAt: INSTALLED_LONG_AGO },
+    update: { createdAt: INSTALLED_LONG_AGO },
+  })
 }
+
+/** 설치 기준 계정(위) — 2년보다 훨씬 앞에 설치한 것으로 둔다 */
+export const INSTALL_ANCHOR = 'test-install-anchor'
+const INSTALLED_LONG_AGO = new Date('2020-01-01T00:00:00Z')

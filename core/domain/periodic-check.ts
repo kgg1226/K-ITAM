@@ -113,6 +113,23 @@ export function previousPeriod(cycle: CheckCycle, period: string): string {
   }
 }
 
+/** 바로 다음 기간 */
+export function nextPeriod(cycle: CheckCycle, period: string): string {
+  const y = Number(period.slice(0, 4))
+  switch (cycle) {
+    case 'MONTHLY': {
+      const m = Number(period.slice(5, 7))
+      return m === 12 ? `${y + 1}-01` : `${y}-${pad(m + 1)}`
+    }
+    case 'QUARTERLY': {
+      const q = Number(period.slice(6))
+      return q === 4 ? `${y + 1}-Q1` : `${y}-Q${q + 1}`
+    }
+    case 'HALF': return period.endsWith('H2') ? `${y + 1}-H1` : `${y}-H2`
+    case 'YEARLY': return `${y + 1}`
+  }
+}
+
 /** 기한(한국 날짜) — 매월은 **다음 달 10일**(점검하는 달의 10일), 분기 · 반기는 마지막 날, 연 1회는 12월 31일 */
 export function periodDeadline(cycle: CheckCycle, period: string): string {
   const y = Number(period.slice(0, 4))
@@ -194,6 +211,36 @@ export function checkTargetAfterAbsent(
   if (now === target.period || periodStartDay(cycle, now) <= lastAbsentDay) return null
   const deadline = periodDeadline(cycle, now)
   return { period: now, deadline, overdue: !done.has(now) && deadline < today }
+}
+
+/**
+ * 설치한 날(`installDay`, 한국 날짜)부터 처음 확인하는 기간(03-flows 26 "설치한 날", 03-decisions 13-395 · 리뷰 R-341).
+ * 설치한 날이 속한 기간 — 매월은 점검 대상 달이라 설치한 달 — 이고, 설치한 날부터 그 기간의 기한까지 `CHECK_SOON_DAYS` 이하이면 다음 기간이다.
+ * 14일은 대시보드가 세는 기준(13-326 ③)과 같아서 어느 날 설치해도 첫날의 집계가 0건이다.
+ */
+export function firstPeriodSinceInstall(cycle: CheckCycle, installDay: string): string {
+  const p = cycle === 'MONTHLY' ? installDay.slice(0, 7) : currentPeriod(cycle, installDay)
+  return periodDeadline(cycle, p) <= addDays(installDay, CHECK_SOON_DAYS) ? nextPeriod(cycle, p) : p
+}
+
+/**
+ * 설치한 날을 아는 업무의 줄(03-flows 26 "설치한 날"). 줄의 기간이 첫 기간 이후면 그대로. 아니면 그 기간은 확인하지 않는다 —
+ * 분기 · 반기 · 연 1회는 지금 기간이 첫 기간 이후면 지금 기간으로 넘어가고(설치 전 기간의 기한 지남을 떠안지 않는다), 아니면 줄이 없다
+ * (null — "대상 없음" 안 "다음 기간부터"). 다만 지금 기간의 기록이 이미 있으면(실사 회차 마감 등의 자동 완료) 그 기간을 완료 줄로 보인다.
+ * `installDay` 가 없으면(로그인 계정 없음) `target` 그대로. 앞 단계(켠 날 · 대상이 생긴 날)가 null 이면 null 그대로 — 가장 늦은 기간이 이긴다.
+ */
+export function checkTargetSinceInstall(
+  cycle: CheckCycle, today: string, done: ReadonlySet<string>, target: CheckTarget | null, installDay: string | null,
+): CheckTarget | null {
+  if (!target || !installDay) return target
+  const first = firstPeriodSinceInstall(cycle, installDay)
+  if (target.period >= first) return target
+  const now = currentPeriod(cycle, today)
+  if (now >= first || done.has(now)) {
+    const deadline = periodDeadline(cycle, now)
+    return { period: now, deadline, overdue: !done.has(now) && deadline < today }
+  }
+  return null
 }
 
 /** 화면의 대상 기간 — "2026/11" · "2026 4분기" · "2026 하반기" · "2026"(screens "정기 점검") */

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   elapsedMinutes, elapsedText, itemsOutcome, CHECK_VIA_TASK, auditCompletesCheck, isCheckVia,
-  CHECK_TASKS, checkCycleOf, checkTargetAfterAbsent, periodStartDay, checkMemoError, checkRowRank, checkTarget, checkTargetSince, currentPeriod, isCheckDue, isStoredCheckTask, periodDeadline, periodLabel, previousPeriod,
+  CHECK_TASKS, checkCycleOf, checkTargetAfterAbsent, periodStartDay, checkMemoError, checkRowRank, checkTarget, checkTargetSince, checkTargetSinceInstall, firstPeriodSinceInstall, nextPeriod, CHECK_CYCLES, currentPeriod, isCheckDue, isStoredCheckTask, periodDeadline, periodLabel, previousPeriod,
 } from './periodic-check'
 import { CHANGE_ENUM_WORDS } from './change-words'
 import { common } from '@/core/locales/ko'
@@ -195,5 +195,80 @@ describe('정기 점검 — 자동 완료의 출처와 회차 마감 조건', ()
   it('화면 title 은 출처마다 하나씩 있다', () => {
     expect(Object.keys(common.checks.auto.title).sort()).toEqual(Object.keys(CHECK_VIA_TASK).sort())
     expect(common.checks.auto.title.AUDIT('2026/12/29')).toBe('실사 회차 마감으로 기록 · 2026/12/29')
+  })
+})
+
+// 03-flows 26 "설치한 날" — 설치 전 기간을 "기한 지남" 으로 세지 않는다(03-decisions 13-395 · 리뷰 R-341)
+describe('정기 점검 — 설치한 날부터(13-395)', () => {
+  const none = new Set<string>()
+
+  it('다음 기간 — 해 · 분기 · 반기 · 달의 경계를 넘는다', () => {
+    expect(nextPeriod('MONTHLY', '2026-12')).toBe('2027-01')
+    expect(nextPeriod('MONTHLY', '2026-03')).toBe('2026-04')
+    expect(nextPeriod('QUARTERLY', '2026-Q4')).toBe('2027-Q1')
+    expect(nextPeriod('HALF', '2026-H1')).toBe('2026-H2')
+    expect(nextPeriod('HALF', '2026-H2')).toBe('2027-H1')
+    expect(nextPeriod('YEARLY', '2026')).toBe('2027')
+    for (const c of CHECK_CYCLES) expect(previousPeriod(c, nextPeriod(c, currentPeriod(c, '2026-05-15')))).toBe(currentPeriod(c, '2026-05-15'))
+  })
+
+  it('첫 대상 기간 — 1월 5일 · 6월 20일 · 12월 30일, 기한까지 14일 이하이면 다음 기간. 매월은 설치한 달의 점검', () => {
+    const first = (day: string) => CHECK_CYCLES.map((c) => firstPeriodSinceInstall(c, day))
+    expect(first('2026-01-05')).toEqual(['2026-01', '2026-Q1', '2026-H1', '2026'])
+    expect(first('2026-06-20')).toEqual(['2026-06', '2026-Q3', '2026-H2', '2026'])
+    // 매월도 같은 규칙 — 12월분의 기한(1월 10일)까지 11일이라 1월분부터
+    expect(first('2026-12-30')).toEqual(['2027-01', '2027-Q1', '2027-H1', '2027'])
+    expect(firstPeriodSinceInstall('MONTHLY', '2026-12-15')).toBe('2026-12')
+    // 경계 — 기한까지 정확히 14일이면 다음 기간, 15일이면 그 기간
+    expect(firstPeriodSinceInstall('QUARTERLY', '2026-03-17')).toBe('2026-Q2')
+    expect(firstPeriodSinceInstall('QUARTERLY', '2026-03-16')).toBe('2026-Q1')
+  })
+
+  it('1년의 모든 날짜에 대해 설치 당일의 대시보드 집계가 0건이다', () => {
+    for (let t = Date.UTC(2026, 0, 1); t <= Date.UTC(2026, 11, 31); t += 86_400_000) {
+      const day = new Date(t).toISOString().slice(0, 10)
+      for (const c of CHECK_CYCLES) {
+        const row = checkTargetSinceInstall(c, day, none, checkTarget(c, day, none), day)
+        if (row) expect(isCheckDue({ done: null, ...row }, day), `${c} ${day} ${row.period}`).toBe(false)
+      }
+    }
+  })
+
+  it('설치 전 기간은 묻지 않는다 — 분기 · 반기 · 연 1회는 첫 기간이 지금이면 지금 기간, 아직이면 줄 없음. 매월은 줄 없음', () => {
+    // 2026-12-20 설치 · 그날 — 앞 기간(기한 지남)을 떠안지 않는다
+    expect(checkTarget('HALF', '2026-12-20', none).overdue).toBe(true)
+    expect(checkTargetSinceInstall('QUARTERLY', '2026-11-01', none, checkTarget('QUARTERLY', '2026-11-01', none), '2026-11-01'))
+      .toEqual({ period: '2026-Q4', deadline: '2026-12-31', overdue: false })
+    expect(checkTargetSinceInstall('HALF', '2026-12-20', none, checkTarget('HALF', '2026-12-20', none), '2026-12-20')).toBeNull()
+    expect(checkTargetSinceInstall('YEARLY', '2026-12-20', none, checkTarget('YEARLY', '2026-12-20', none), '2026-12-20')).toBeNull()
+    expect(checkTargetSinceInstall('MONTHLY', '2026-12-20', none, checkTarget('MONTHLY', '2026-12-20', none), '2026-12-20')).toBeNull()
+  })
+
+  it('이번 기간의 기록이 이미 있으면(자동 완료) 첫 기간 전이어도 완료 줄', () => {
+    const done = new Set(['2026'])
+    expect(checkTargetSinceInstall('YEARLY', '2026-12-20', done, checkTarget('YEARLY', '2026-12-20', done), '2026-12-20'))
+      .toEqual({ period: '2026', deadline: '2026-12-31', overdue: false })
+  })
+
+  it('설치 뒤 첫 대상 기간의 기한이 지나면 "기한 지남"', () => {
+    // 6월 20일 설치 → 분기 첫 기간 3분기, 10월 1일에 3분기 미완료면 기한 지남
+    expect(checkTargetSinceInstall('QUARTERLY', '2026-10-01', none, checkTarget('QUARTERLY', '2026-10-01', none), '2026-06-20'))
+      .toEqual({ period: '2026-Q3', deadline: '2026-09-30', overdue: true })
+    // 12월 15일 설치 → 매월 첫 기간 12월, 1월 11일에 미완료면 기한 지남
+    expect(checkTargetSinceInstall('MONTHLY', '2027-01-11', none, checkTarget('MONTHLY', '2027-01-11', none), '2026-12-15'))
+      .toEqual({ period: '2026-12', deadline: '2027-01-10', overdue: true })
+    // 1월 5일 설치 → 연 1회 첫 기간 2026, 2027년 1월 1일에 미완료면 기한 지남
+    expect(checkTargetSinceInstall('YEARLY', '2027-01-01', none, checkTarget('YEARLY', '2027-01-01', none), '2026-01-05'))
+      .toMatchObject({ period: '2026', overdue: true })
+  })
+
+  it('설치한 날이 없으면(로그인 계정 없음) · 2년 전 설치면 기존 판정 그대로. 앞 단계가 null 이면 null', () => {
+    const t = checkTarget('HALF', '2026-12-20', none)
+    expect(checkTargetSinceInstall('HALF', '2026-12-20', none, t, null)).toEqual(t)
+    for (const c of CHECK_CYCLES) {
+      const before = checkTarget(c, '2026-12-20', none)
+      expect(checkTargetSinceInstall(c, '2026-12-20', none, before, '2024-12-20')).toEqual(before)
+    }
+    expect(checkTargetSinceInstall('HALF', '2026-12-20', none, null, '2024-12-20')).toBeNull()
   })
 })
