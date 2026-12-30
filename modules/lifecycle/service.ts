@@ -17,7 +17,7 @@ import {
   SHARED_HOLDER, STOCK_CIA,
 } from '@/core/domain/asset/rules'
 import type { AssetLoan, CarryOutReason } from '@/core/domain/asset/types'
-import { dayIndex, dayOf, dayOfJson, dayToDate, kstDayOf, kstDayRange, kstDayStart, kstStamp, kstToday, shiftDayYears, shiftDays } from '@/core/domain/day'
+import { TODAY_DUE_DAYS, dayIndex, dayOf, dayOfJson, dayToDate, kstDayOf, kstDayRange, kstDayStart, kstStamp, kstToday, shiftDayYears, shiftDays } from '@/core/domain/day'
 import { showDate } from '@/core/ui/date'
 import { EXAMPLE_ASSET_NO_PREFIX, isExampleAssetNo } from '@/core/domain/asset-no-format'
 import { runCreateHooks, type CheckItem, type CheckPerson, type SearchHit } from '@/core/slots'
@@ -48,7 +48,7 @@ import {
   recoveryTestProblem, recoveryTookText, LOCATION_NONE, type MarkFilter, type RecoveryFilter, type RecoveryPoint, type RecoveryTime,
   EQUIP_KIND_KEY, INSPECT_CYCLE_KEY, LAST_INSPECTED_KEY, isInspectDue, inspectOverdueDays,
   SITE_WORK_MAX_ASSETS, siteWorkCounts, siteWorkProblem, vendorSuggestions, type SiteWorkCounts, type SiteWorkInput, type SiteWorkKind,
-  WIFI_ENCRYPTION_KEY, weakAttrKeys, weakTitleOf, wirelessCountsOf,
+  WIFI_ENCRYPTION_KEY, weakAttrKeys, weakTitleOf, wirelessCountsOf, warrantyDueWhere,
 } from './rules'
 import { LIST_PAGE_SIZE, LIST_PAGE_SIZES, pageRange, sizeParam } from '@/core/domain/page-range'
 import type { FilterOp, SentenceRow } from '@/core/domain/multi-filter'
@@ -169,6 +169,8 @@ export type AssetFilter = {
   cloudMissing?: boolean
   /** 도메인 · 인증서 자동 확인 사흘 이상 실패만(03-flows 33 · R-237) — 오늘 할 일에서 온다. 필터 줄 조작은 없다 */
   domainFail?: boolean
+  /** 무상 수리 만료가 30일 안이거나 지난 것만(13-401 ③ · R-354) — 오늘 할 일 "30일 안에 만료" 에서 온다. 필터 줄 조작은 없다 */
+  dueWarranty?: boolean
   /** 복구 계획(03-flows 40 · R-256) — 핵심 자산 안에서. 화면 칸이 없으면 `assetFilterOf` 가 버린다 */
   recovery?: RecoveryFilter
   /** 표시(03-flows 42 · R-271) — 외부 공개 · 공개 후보. 화면 칸이 없으면 `assetFilterOf` 가 버린다 */
@@ -322,6 +324,8 @@ function multiWhere(f: AssetFilter): Prisma.AssetWhereInput[] {
   if (f.cloudMissing && cloudConfigured()) out.push(CLOUD_MISSING_WHERE)
   // 자동 확인 실패(03-flows 33) — 오늘 할 일 "자동 확인 실패 n건" 과 같은 조건
   if (f.domainFail) out.push(domainFailWhere())
+  // 30일 안에 만료(13-401 ③) — 오늘 할 일의 무상 수리 건수와 같은 조건(`warrantyDueWhere`)
+  if (f.dueWarranty) out.push(warrantyDueWhere(kstToday(), TODAY_DUE_DAYS))
   // 복구 계획(03-flows 40 · R-256) — 핵심 자산 안에서
   if (f.recovery) out.push(recoveryWhere(f.recovery, kstToday()))
   // 설치 위치(03-flows 26 · R-268) — 값은 위치 이름

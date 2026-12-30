@@ -33,6 +33,7 @@ export { listAssetViolationsTx } from './service'
 // 훈련 신고의 자산 후보(리뷰 R-289) — loss 의 검색형 칸이 쓴다
 export { listDrillAssetChoices } from './service'
 export { ASSET_QUERY_KEYS } from './rules'
+import { warrantyDueWhere } from './rules'
 export type { AssetQueryBrief } from './service'
 
 /** 핵심 자산 복구 계획 내보내기(03-flows 40 · 리뷰 R-256) — 즉시 내보내기의 대상 줄 건수 · 행. 권한 · 기능은 service 가 다시 본다 */
@@ -97,14 +98,9 @@ export async function listWarrantyDue(
 ): Promise<WarrantyDueDto[]> {
   requireRead(ctx)
   const today = kstToday()
-  const until = new Date(`${today}T00:00:00.000Z`)
-  until.setUTCDate(until.getUTCDate() + withinDays)
-
+  // 자산 목록 `?due=warranty` 와 같은 조건(13-401 ③ · R-354)
   const rows = await prisma.asset.findMany({
-    where: {
-      warrantyUntil: { not: null, lte: until },
-      opStatus: { not: 'DISPOSED' },
-    },
+    where: warrantyDueWhere(today, withinDays),
     select: { id: true, assetNo: true, name: true, warrantyUntil: true },
     orderBy: { warrantyUntil: 'asc' },
   })

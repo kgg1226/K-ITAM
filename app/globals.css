@@ -950,6 +950,8 @@ a.today-card:hover { background: var(--hover); }
 .today-card--zero .today-card__num { color: var(--tx3); }
 /* 정기 점검 — 무채색 카드에서 기한 지남이 있으면 숫자만 주황(13-249 ⑥) */
 .today-card__num.is-warn { color: var(--amber); }
+/* 네 자리부터(1,000 ~) — 16px · 쉼표, 원의 크기 · 색은 같다(13-401 ③ · R-354) */
+.today-card__num.is-long { font-size: 16px; }
 
 /* 인포그래픽 카드(03-decisions 13-226 · 13-393 ①, 기준 그림 mockup/dashboard-cost-1230) — 여섯 칸 격자에
    월간 비용(6) / 하드웨어 자산(3) · 시트 사용(3) / 내년 예상 비용(6) / 갱신 일정(6). 순서는 조각 순서(DOM)와 같다. 조각 상자는 칸을 만들지 않는다(display: contents).

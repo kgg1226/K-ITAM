@@ -1,3 +1,4 @@
+import { WorkCondition } from '@/core/ui/work-condition'
 import Link from 'next/link'
 import { SHARED_HOLDER } from '@/core/domain/asset/rules'
 import { requireCtx } from '@/core/auth/require-ctx'
@@ -51,6 +52,8 @@ type Query = {
   cloud?: string
   /** 자동 확인 실패(03-flows 33) — 오늘 할 일에서 온다(`fail`) */
   domain?: string
+  /** 무상 수리 만료 30일 안 · 지난 것(13-401 ③ · R-354) — 오늘 할 일 "30일 안에 만료" 에서 온다(`warranty`). 필터 줄 조작은 없다 */
+  due?: string
   /** 복구 계획(03-flows 40 · R-256) — core · none · untested · stale. 칸이 없으면(기능 꺼짐 · 핵심 자산 0대) 무시된다 */
   recovery?: string
   /** 관리 책임자(임직원 상세 "관리하는 자산 n개" 에서 옴, step-U U-12k) */
@@ -113,6 +116,7 @@ export default async function AssetListPage(props: {
     security: filter.security ? 'fail' : undefined,
     cloud: filter.cloudMissing ? 'missing' : undefined,
     domain: filter.domainFail ? 'fail' : undefined,
+    due: filter.dueWarranty ? 'warranty' : undefined,
     recovery: filter.recovery,
     location: filter.location,
   }
@@ -289,7 +293,10 @@ export default async function AssetListPage(props: {
 
       {(sentence || exportHref) && (
         <div className="assets__result">
-          {sentence && <p className="filter-sentence" aria-label={ko.filterOp.sentenceLabel}>{sentence}</p>}
+          {/* 30일 안에 만료(13-401 ③ · R-354) — 오늘 할 일에서 연 조건은 결과 문장 끝 "조건 해제" 로 이 조건만 푼다(다른 거르기 · 버튼 · 쪽 크기는 그대로) */}
+          {sentence && filter.dueWarranty
+            ? <WorkCondition text={sentence} clearHref={assetListHref(locale, { ...keep, due: undefined, ...statusKeep, size: sizeKeep })} />
+            : sentence && <p className="filter-sentence" aria-label={ko.filterOp.sentenceLabel}>{sentence}</p>}
           {exportHref && <Link className="btn btn--sm assets__export" href={exportHref}>{ko.exportFiltered}</Link>}
         </div>
       )}

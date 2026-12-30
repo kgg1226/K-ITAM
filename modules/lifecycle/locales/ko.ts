@@ -54,6 +54,8 @@ export const ko = {
   sentenceOrg: '조직이',
   // 끝나는 날 세 이름(03-decisions 13-97 · 리뷰 R-52). 둘째 필터는 `eolUntil`(내용연수)을 거른다 — OS 의 보안 지원 종료는 "보안 지원 종료" 탭이 본다
   sentenceWarranty: '무상 수리 만료가',
+  // 오늘 할 일 "30일 안에 만료" 가 여는 조건(screens/lifecycle "30일 안에 만료 조건", 13-401 ③)
+  dueWarranty: '30일 안 · 지난 것 포함',
   sentenceEol: '내용연수 만료가',
   filterWarranty: '무상 수리 만료',
   filterEol: '내용연수 만료',
