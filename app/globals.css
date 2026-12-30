@@ -676,7 +676,10 @@ main { padding: 28px 32px 48px; min-width: 0; }
 /* 임직원 상세 보유 자산(03-decisions 13-394 ① · 리뷰 R-339) — 할당일은 이름 아래 보조 글자, 동작 열은 오른쪽 끝. [자산 할당] 은 [라이선스 부여] 와 같은 틀 */
 .person-assets__on { display: block; margin-top: 2px; font-size: 12px; color: var(--tx3); }
 .person-assets__act { text-align: right; white-space: nowrap; }
-.person-assign__search { width: 100%; min-width: 0; margin: 0 0 8px; }
+.person-assign__search {
+  width: 100%; min-width: 0; margin: 0 0 8px;
+  height: 34px; border: 1px solid var(--bd2); border-radius: 6px; background: var(--bg); color: var(--tx); padding: 0 10px; font-size: 14px;
+}
 .person-assign__list { margin-top: 0; }
 .person-assign__row { display: flex; align-items: center; justify-content: space-between; gap: 6px 10px; padding: 5px 0; font-size: 14px; }
 .person-assign__list .empty, .person-assign__more { margin: 0; padding: 5px 0; }
