@@ -72,6 +72,13 @@ client_max_body_size 11m;                        # 첨부 10MB(03-flows 16) + �
 
 애플리케이션은 `X-Real-IP` 만 읽는다.
 
+**접근 로그에는 쿼리 문자열과 참조 주소를 기록하지 않는다**(2026-12-31, 03-decisions 13-406 · 리뷰 R-359). 임직원 검색어처럼 이름과 이메일이 주소에 포함되기 때문이다. nginx 의 기본 형식은 두 값을 모두 기록하므로 형식을 직접 지정한다.
+
+```nginx
+log_format ledger '$remote_addr [$time_local] "$request_method $uri $server_protocol" $status $body_bytes_sent $request_time';
+access_log /var/log/nginx/access.log ledger;     # server 블록 안
+```
+
 ## K-ITAM 이 다루는 개인정보 (2026-12-19, 03-decisions 13-275 · 리뷰 R-225)
 
 이 시스템이 스스로 보유하고 있는 개인정보와 그 보관 · 파기를 한 장으로 둔다(ISMS-P 3.1.1 · 3.2.x · 3.4.1 [불확실: 번호는 2차 자료 기준]). 누가 보는지는 07-permissions 의 화면별 권한을 따른다. 조사 원본은 `docs/survey/pii-inventory-survey.md`.
@@ -92,6 +99,8 @@ client_max_body_size 11m;                        # 첨부 10MB(03-flows 16) + �
 | CSV 원본(`import_batch.fileKey`) | 올린 파일(임직원 CSV 는 이름 · 이메일) | 담당자 업로드 | 미리보기 · 되돌리기 | 1개월 | `import-cleanup` |
 | 월간 내보내기 묶음 | 위 기록의 사본 | 매월 자동 | 심사 증적 | 5년 | `export-cleanup` |
 | 백업 덤프 | DB 전체 사본 | 매일 자동 | 복구 | 30일(서버) · S3 수명 규칙 | 자동 만료 |
+
+**서버 로그.** 컨테이너 로그에는 출처 IP 와 경로만 남기고 이름 · 이메일 · 검색어는 남기지 않는다. 기준과 예외는 `05-operations-recovery.md` "로그 보관" 에 있다.
 
 **백업 안의 파기 대상.** 사람을 파기하거나 보관 기간 정리 작업(`05-operations-jobs.md`)이 삭제한 값은 그날 이전 백업에 남아 있다가, 백업 보관 기간(`05-operations-recovery.md` "백업" 표 — 30일, `s3` 는 이전 버전 7일 더)이 지나면 백업에서도 사라진다. 백업을 복구했다면 복구한 날 이후 정리 작업이 다시 삭제한다.
 
