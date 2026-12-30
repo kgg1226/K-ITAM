@@ -31,11 +31,12 @@ test('전체 검색 — / 로 들어가 자산번호를 치고 Enter 로 상세�
   }).toPass({ timeout: 10_000 })
   await expect(page.locator('.gsearch__toggle')).toBeHidden()
 
-  // 한 글자는 요청을 보내지 않는다
+  // 한 글자는 요청을 보내지 않는다 — `/` 로 들어오면 팝업에는 업무 안내만 있고 객체 결과는 없다(screens "업무 안내", 리뷰 R-343)
   await input.fill('E')
   await page.waitForTimeout(700)
   expect(searches).toEqual([])
-  await expect(page.locator('.gsearch__pop')).toHaveCount(0)
+  await expect(page.locator('.gsearch__pop .gsearch__hit')).toHaveCount(0)
+  await expect(page.locator('.gsearch__pop')).not.toContainText('찾은 것이 없습니다')
 
   await input.fill(assetNo)
   const pop = page.locator('.gsearch__pop')

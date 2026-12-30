@@ -3,6 +3,8 @@ import { common } from '@/core/locales/ko'
 import type { ImportGuideSpec } from '@/core/ui/import-guide'
 
 export const ko = {
+  // 업무 안내의 단계 이름(flows/core-common 49 · 리뷰 R-343)
+  dirTaskStep: { personAdd: '임직원 추가', personLeave: '퇴사 처리', personLeaveConfirm: '퇴사 확정', myAssets: '내 자산 · 계정' },
   /** 대시보드 시작 순서의 단계(flows/core-common 49, screens/lifecycle-dashboard "시작 순서", 리뷰 R-342) */
   startStep: { orgLabel: '조직 · 직무', orgSub: '부서 · 담당 업무', orgAdd: '조직 추가', roleAdd: '직무 추가', peopleLabel: '임직원', peopleSub: 'CSV 일괄 등록', peopleButton: 'CSV 가져오기', peopleName: '임직원 CSV 가져오기' },
   ...common,

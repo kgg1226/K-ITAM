@@ -1,11 +1,20 @@
 import type { Slot } from '@/core/slots'
-import { canReadLoss, canReportLost } from '@/core/domain/auth/policy'
+import { canJudgeLoss, canReadLoss, canReportLost } from '@/core/domain/auth/policy'
+import { ko } from './locales/ko'
 
 // 층 2 — 자산 원장(lifecycle, 층 1)을 reads 로 읽고, 사고 상태는 core/app/asset 을 거쳐 바꾼다.
 export const slot: Slot = {
   id: 'loss',
   feature: 'incident',
   layer: 2,
+  // 업무 안내의 단계(04-architecture-slots `guideSteps`, flows/core-common 49 "업무 안내" · 리뷰 R-343)
+  guideSteps: [
+    // 대상 자산을 골라야 하므로 자산 목록으로(자산 상세 ⋯ "사고 신고")
+    { task: true, id: 'loss-report', label: ko.lossTaskStep.report, href: '/assets', can: (ctx) => canReportLost(ctx, { holderId: null }) },
+    { task: true, id: 'loss-judge', label: ko.lossTaskStep.judge, href: '/incidents', can: canJudgeLoss },
+    // 본인 업무 — 본인 상세의 보유 자산 줄에서 신고한다
+    { task: true, id: 'my-loss-report', label: ko.lossTaskStep.report, href: (ctx) => (ctx.personId ? `/people/${ctx.personId}` : null), can: (ctx) => ctx.personId !== null },
+  ],
   // 오늘 할 일(조치 필요 구역, 13-376 ②) — 판정 대기(13-286 ②, 0건도 보인다). 신고 목록을 볼 수 있는 사람에게만
   today: [
     { zone: 'action', order: 10, can: canReadLoss, load: () => import('./pages/today-loss') },

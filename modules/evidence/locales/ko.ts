@@ -3,6 +3,8 @@ import { common } from '@/core/locales/ko'
 import { countText } from '@/core/domain/money-view'
 
 export const ko = {
+  // 업무 안내의 단계 이름(flows/core-common 49 · 리뷰 R-343)
+  evTaskStep: { export: '내보내기' },
   ...common,
 
   exportTitle: '내보내기',

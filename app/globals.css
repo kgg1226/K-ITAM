@@ -175,7 +175,23 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .gsearch__hit.on, .gsearch__hit:hover { background: var(--hover); }
 .gsearch__label { display: flex; align-items: center; gap: 6px; }
 .gsearch__sub { font-size: 13px; color: var(--tx3); }
+/* 업무 안내(screens "업무 안내", 리뷰 R-343) — 업무 이름(굵게) 열과 단계 링크(13px --a700, 사이 → --tx3) 열.
+   단계가 네 개인 "퇴사" 가 한 줄에 들어가도록 이 묶음이 있을 때만 팝업을 넓힌다 */
+.gsearch__pop--tasks { width: 520px; }
+.gsearch__task { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 2px 8px; align-items: baseline; padding: 5px 14px; }
+.gsearch__task-name { font-size: 13px; font-weight: 650; color: var(--tx); }
+.gsearch__steps { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 0; min-width: 0; }
+.gsearch__step-wrap { display: inline-flex; align-items: center; }
+.gsearch__arrow { padding: 0 6px; font-size: 12px; color: var(--tx3); }
+.gsearch__step {
+  display: inline-flex; align-items: center; min-height: 24px; padding: 2px 4px; border: 0; border-radius: 4px; background: none;
+  font: inherit; font-size: 13px; color: var(--a700); text-decoration: none; cursor: pointer;
+}
+.gsearch__step.on, .gsearch__step:hover { background: var(--hover); text-decoration: underline; }
+.gsearch__tasks { padding-bottom: 6px; }
+.gsearch__tasks + .gsearch__group { border-top: 1px solid var(--bd); }
 @media (max-width: 720px) {
+  .gsearch__task { grid-template-columns: minmax(0, 1fr); }
   .gsearch .gsearch__toggle { display: inline-flex; }
   .gsearch__box { display: none; }
   .gsearch--open { position: absolute; left: 16px; right: 16px; z-index: 31; }
@@ -1056,6 +1072,9 @@ a.today-card:hover { background: var(--hover); }
   margin-left: auto; min-height: 24px; padding: 0 4px; border: 0; background: none; font-size: 12px; color: var(--tx3); cursor: pointer;
 }
 .start-order__hide:hover { color: var(--tx); text-decoration: underline; }
+/* 업무 안내 — 화면을 옮기지 않으므로 버튼이지만 모양은 청록 링크 글자(screens/lifecycle-dashboard "시작 순서") */
+.start-order__guide { min-height: 24px; padding: 0 4px; border: 0; background: none; font-size: 13px; color: var(--a700); cursor: pointer; }
+.start-order__guide:hover { text-decoration: underline; }
 .start-order__error { flex-basis: 100%; margin: 0; }
 .start-order__steps { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
 .start-order__steps li { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 0 6px; text-align: center; }

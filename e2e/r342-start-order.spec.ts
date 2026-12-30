@@ -64,11 +64,11 @@ test('버튼 여섯이 각 등록 화면을 연다', async ({ page }) => {
   }
 })
 
-test('키보드만으로 버튼 여섯과 "숨기기" 에 닿는다', async ({ page }) => {
+test('키보드만으로 버튼 여섯과 "업무 안내" · "숨기기" 에 닿는다', async ({ page }) => {
   await setShown(page, true)
   await page.goto('/ko')
   const reached = new Set<string>()
-  for (let i = 0; i < 80 && reached.size < 7; i++) {
+  for (let i = 0; i < 80 && reached.size < 8; i++) {
     await page.keyboard.press('Tab')
     const name = await page.evaluate(() => {
       const el = document.activeElement
@@ -76,8 +76,19 @@ test('키보드만으로 버튼 여섯과 "숨기기" 에 닿는다', async ({ p
     })
     if (name) reached.add(name)
   }
-  expect(reached.size).toBe(7)
+  expect(reached.size).toBe(8)
   expect(reached).toContain('숨기기')
+  expect(reached).toContain('업무 안내')
+})
+
+test('머리의 "업무 안내" 는 화면을 옮기지 않고 검색 칸의 업무 목록을 연다 (R-343)', async ({ page }) => {
+  await setShown(page, true)
+  await page.goto('/ko')
+  await card(page).getByRole('button', { name: '업무 안내' }).click()
+  await expect(page).toHaveURL(/\/ko$/)
+  await expect(page.getByRole('combobox', { name: '자산번호 · 이름 · 사람 · 업무' })).toBeFocused()
+  await expect(page.locator('#gsearch-pop').getByRole('group', { name: '입사', exact: true })).toBeVisible()
+  await shot(page, 'start-order-guide-1280')
 })
 
 test('720px 이하는 세로 목록, 390px 에서 가로 넘침이 없다', async ({ page }) => {

@@ -2,6 +2,7 @@ import Link from 'next/link'
 import type { StartOrderView } from '@/core/slots'
 import { START_ORDER_GUIDE } from '@/core/domain/start-order'
 import { StartOrderHide } from './start-order-hide'
+import { StartOrderGuide } from './start-order-guide'
 import { ko } from '../locales/ko'
 
 const t = ko.startOrder
@@ -18,6 +19,7 @@ export function StartOrder({ view, locale }: { view: StartOrderView; locale: str
       <header className="start-order__head">
         <h2 id="start-order-title" className="start-order__title">{t.title}</h2>
         <span className="start-order__count">{t.progress(view.done, view.steps.length)}</span>
+        <StartOrderGuide label={t.guide} />
         <StartOrderHide guideKey={START_ORDER_GUIDE} label={t.hide} failed={t.failed} />
       </header>
       <ol className="start-order__steps">

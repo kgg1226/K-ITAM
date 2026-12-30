@@ -7,6 +7,8 @@ export const SEAT_CONN_FIELDS: Record<string, string> = {
 }
 
 export const ko = {
+  // 업무 안내의 단계 이름(flows/core-common 49 · 리뷰 R-343)
+  accTaskStep: { accountAssign: '계정 할당', accountRelease: '계정 해제', softwareRegister: '소프트웨어 등록' },
   /** 대시보드 시작 순서의 단계(flows/core-common 49, screens/lifecycle-dashboard "시작 순서", 리뷰 R-342) */
   softwareStartStep: { label: '소프트웨어', sub: '플랜 · 시트', button: '소프트웨어 등록' },
   ...common,

@@ -1,4 +1,4 @@
-import { canManageDirectory, canManageJobGrade, canReadDirectory, canReadJobGrade } from '@/core/domain/auth/policy'
+import { canManageDirectory, canManageJobGrade, canMarkPersonLeft, canReadDirectory, canReadJobGrade } from '@/core/domain/auth/policy'
 import type { Slot } from '@/core/slots'
 import { fields } from './visibility'
 import { ko } from './locales/ko'
@@ -15,6 +15,11 @@ export const slot: Slot = {
   // 가져오기 종류(flows/integrity 14-0 · 리뷰 R-322) — 화면은 자산 › CSV 가져오기 한 곳. 임직원 목록 ⋯ 이 이 종류로 연결한다
   // 대시보드 시작 순서의 단계(04-architecture-slots `guideSteps`, flows/core-common 49 · 리뷰 R-342). 조직은 있고 직무가 없으면 판정이 버튼을 "직무 추가" 로 바꾼다
   guideSteps: [
+    { task: true, id: 'person-add', label: ko.dirTaskStep.personAdd, href: '/people?new=1', can: canManageDirectory },
+    { task: true, id: 'person-leave', label: ko.dirTaskStep.personLeave, href: '/people', can: canMarkPersonLeft },
+    { task: true, id: 'person-leave-confirm', label: ko.dirTaskStep.personLeaveConfirm, href: '/people', can: canMarkPersonLeft },
+    // 본인 업무 — 로그인 계정에 연결된 임직원의 상세(보유 자산 탭이 처음 탭)
+    { task: true, id: 'my-assets', label: ko.dirTaskStep.myAssets, href: (ctx) => (ctx.personId ? `/people/${ctx.personId}` : null), can: (ctx) => ctx.personId !== null },
     {
       id: 'org-role', label: ko.startStep.orgLabel, sub: ko.startStep.orgSub, button: ko.startStep.orgAdd, href: '/settings/org?new=1',
       can: (ctx) => canManageDirectory(ctx) && canManageJobGrade(ctx),
