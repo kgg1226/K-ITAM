@@ -13,7 +13,7 @@
 | 문서 | 절 |
 |---|---|
 | 이 문서 | 공통 뼈대 · 사이드바 구성 · 화면 수 |
-| `docs/screens/core-login.md` | 로그인 `/[locale]/login` · 기기 등록 `/[locale]/device-register` · 비밀번호 변경 `/[locale]/password` · 접속 차단 안내 |
+| `docs/screens/core-login.md` | 로그인 `/[locale]/login` · 기기 등록 `/[locale]/device-register` · 비밀번호 변경 `/[locale]/password` · 접속 차단 안내 · 오류 화면 |
 | `docs/screens/core-settings.md` | 설정 · 변경 이력 `/[locale]/settings/changes` · 개인정보 접속기록 `/[locale]/settings/pi-access` · 알림함 `/[locale]/notifications` |
 | `docs/screens/core-checks.md` | 정기 점검 `/[locale]/settings/checks` |
 | `docs/screens/classification.md` | 분류 관리 `/[locale]/settings/classification` · 표기 다듬기 · 속성 정의 `/[locale]/settings/attributes` |
