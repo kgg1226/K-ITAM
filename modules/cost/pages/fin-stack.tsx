@@ -24,7 +24,7 @@ export type StackPart = {
  * 좁은 폭에서는 이 칸 안에서만 가로로 민다(Modern Web Guidance responsive-table — 초점을 받는 `role="region"`). 칸 하나의 최소 폭은 4.5rem 이라
  * 사이드바를 편 1280px(차트 폭 942px)에서 12칸이 넘치지 않고, 그보다 좁으면 처음 보일 때 이번 달 칸에서 시작한다(리뷰 R-141, `StackScrollNow`).
  */
-export function FinStack({ label, periods, parts, below, missing, missingText }: {
+export function FinStack({ label, periods, parts, below, missing, missingText, legend = true, monthText, detail }: {
   /** 그림 칸의 이름 */
   label: string
   periods: readonly string[]
@@ -36,6 +36,15 @@ export function FinStack({ label, periods, parts, below, missing, missingText }:
    */
   missing?: (i: number) => boolean
   missingText?: string
+  /** 머리 범례 — 범례를 금액과 함께 따로 그리는 곳(대시보드 월간 비용 카드)은 false */
+  legend?: boolean
+  /** 막대 아래 달 글 — 없으면 "YYYY/MM" */
+  monthText?: (period: string) => string
+  /**
+   * 그 달의 구간별 금액 · 전월 대비 글(대시보드 월간 비용 카드, 리뷰 R-337) — 칸의 `title` 과, 화면 읽기 프로그램이 읽는 숨은 글로 둔다
+   * (listitem 에는 aria-label 을 달지 않는다 — Modern Web Guidance accessibility)
+   */
+  detail?: (i: number) => string
 }) {
   const totals = periods.map((_, i) => parts.reduce((s, p) => s + BigInt(p.values[i] ?? '0'), 0n))
   const max = totals.reduce((m, v) => (v > m ? v : m), 0n)
@@ -43,11 +52,13 @@ export function FinStack({ label, periods, parts, below, missing, missingText }:
   const height = (v: bigint) => (max === 0n ? 0 : Number((v * 1000n) / max) / 10)
   return (
     <>
-      <ul className="fin__legend fin-stack__legend" aria-hidden="true">
-        {parts.map((p) => (
-          <li key={p.key}><span className={`fin__swatch fin-line__tone--${p.tone}`} /><span className="fin__legend-name">{p.label}</span></li>
-        ))}
-      </ul>
+      {legend && (
+        <ul className="fin__legend fin-stack__legend" aria-hidden="true">
+          {parts.map((p) => (
+            <li key={p.key}><span className={`fin__swatch fin-line__tone--${p.tone}`} /><span className="fin__legend-name">{p.label}</span></li>
+          ))}
+        </ul>
+      )}
       <div className="fin__chart fin-stack" role="region" aria-label={label} tabIndex={0}>
         <ol className="fin-stack__cols" style={{ gridTemplateColumns: `repeat(${periods.length}, minmax(4.5rem, 1fr))` }}>
           {periods.map((period, i) => missing?.(i) ? (
@@ -56,13 +67,14 @@ export function FinStack({ label, periods, parts, below, missing, missingText }:
             <li key={period} className="fin-stack__col fin-stack__col--none" title={`${showDate(period)} ${missingText ?? ''}`}>
               <span className="fin-stack__total" aria-hidden="true">{'\u00a0'}</span>
               <span className="fin-stack__area" aria-hidden="true" />
-              <span className="fin__month">{showDate(period)}</span>
+              <span className="fin__month">{monthText ? monthText(period) : showDate(period)}</span>
               <span className="fin-stack__none">{missingText}</span>
             </li>
           ) : (
-            <li key={period} className={i === periods.length - 1 ? 'fin-stack__col fin-stack__col--now' : 'fin-stack__col'}>
+            <li key={period} className={i === periods.length - 1 ? 'fin-stack__col fin-stack__col--now' : 'fin-stack__col'} title={detail?.(i)}>
               {/* 합계는 만 원 단위 소수 첫째 자리, 원 단위 전체는 title(03-decisions 13-380 ② · ③, 리뷰 R-312) */}
-              <span className="fin-stack__total" title={won(totals[i]!)}>{manWon(totals[i]!)}</span>
+              <span className="fin-stack__total" title={detail ? undefined : won(totals[i]!)}>{manWon(totals[i]!)}</span>
+              {detail && <span className="sr-only">{detail(i)}</span>}
               <span className="fin-stack__area" aria-hidden="true">
                 <span className="fin-stack__bar" style={{ blockSize: `${height(totals[i]!)}%` }}>
                   {parts.filter((p) => BigInt(p.values[i] ?? '0') > 0n).map((p) => (
@@ -70,7 +82,7 @@ export function FinStack({ label, periods, parts, below, missing, missingText }:
                   ))}
                 </span>
               </span>
-              <span className="fin__month">{showDate(period)}</span>
+              <span className="fin__month">{monthText ? monthText(period) : showDate(period)}</span>
               {below?.(i)}
             </li>
           ))}

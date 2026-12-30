@@ -3,7 +3,7 @@ import { kstDay, overflowsX, uniqueTag, unusedClassCode, watchErrors } from './h
 
 /**
  * 하드웨어 감가액 · 잔존가 · 교체 예상가(01-structure R-99 · 03-decisions 13-187 · 13-188, screens "재무 상세" · "다른 화면에 더하는 칸").
- * 분류 편집의 내용연수 칸 · 자산 상세의 교체 안 함 · `/finance/hardware` · 재무 개요의 하드웨어 줄과 이번 달 구성. 빈 DB 를 전제하지 않는다 —
+ * 분류 편집의 내용연수 칸 · 자산 상세의 교체 안 함 · `/finance/hardware` · 대시보드 월간 비용 카드의 하드웨어 감가상각(리뷰 R-337). 빈 DB 를 전제하지 않는다 —
  * 자기가 만든 대분류로 걸러 본다. 이름은 지어낸 값이다. 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r99/).
  */
 
@@ -96,20 +96,17 @@ test('내용연수 칸 · 교체 안 함 · 하드웨어 상세 — 취득가 = 
   expect(await overflowsX(page), '390px 문서 폭 = 화면 폭').toBe(false)
   if (process.env.SHOT_DIR) await page.locator('.fin-page').screenshot({ path: `${process.env.SHOT_DIR}/r99-hardware-390.png` })
 
-  // 대시보드 재무 개요 — 하드웨어 줄(감가액(누계) · 잔존가 두 줄)과 이번 달 구성, 이름이 상세로 간다
+  // 대시보드 월간 비용 카드 — 범례 셋째 칸이 하드웨어 감가상각(재무 개요는 리뷰 R-337 에서 삭제, 13-393 ①). 상세는 비용·계약의 감가상각 탭
   await page.setViewportSize({ width: 1280, height: 1000 })
   await page.goto('/ko')
-  const fin = page.getByRole('region', { name: '재무 개요' })
-  const hw = fin.locator('tbody tr').filter({ hasText: '하드웨어 자산 감가액 · 잔존가' })
-  await expect(hw.locator('td.num')).toHaveText(/^감가액\(누계\) ₩[\d,]+잔존가 ₩[\d,]+$/)
-  await expect(hw.locator('.fin__itemsub')).toHaveText(/^\d+대 · 취득가 ₩[\d,]+ · 정액법$/)
-  // 정의 한 줄은 R-182 로 뺐다(13-247)
-  await expect(fin.locator('.fin__note')).toHaveCount(0)
-  const parts = fin.getByRole('list', { name: /구성$/ }).getByRole('listitem')
-  await expect(parts).toHaveCount(2)
-  await expect(parts.nth(1)).toHaveText(/^하드웨어 감가상각 ₩[\d,]+ · [\d.]+%$/)
-  if (process.env.SHOT_DIR) await fin.screenshot({ path: `${process.env.SHOT_DIR}/r99-overview-light.png` })
-  await hw.getByRole('link', { name: /하드웨어 자산 감가액 · 잔존가/ }).click()
+  await expect(page.getByRole('region', { name: '재무 개요' })).toHaveCount(0)
+  const month = page.getByRole('region', { name: '월간 비용', exact: true })
+  await expect(month.locator('.info-month__legend li').last()).toHaveText(/^하드웨어 감가상각 ₩[\d,]+$/)
+  // 이번 달 칸의 title 에 하드웨어 감가상각 금액이 있다
+  await expect(month.locator('.fin-stack__col--now')).toHaveAttribute('title', /하드웨어 감가상각 ₩[\d,]+/)
+  if (process.env.SHOT_DIR) await month.screenshot({ path: `${process.env.SHOT_DIR}/r99-overview-light.png` })
+  await page.goto('/ko/costs')
+  await page.locator('nav.tabs').getByRole('link', { name: '감가상각' }).click()
   await expect(page).toHaveURL(/\/ko\/finance\/hardware$/)
   expect(errors).toEqual([])
 })

@@ -20,7 +20,7 @@ function thisYear(): { start: string; end: string } {
   return { start: `${y}-${pad(m + 1)}-01`, end: `${endM.getUTCFullYear()}-${pad(endM.getUTCMonth() + 1)}-${pad(last)}` }
 }
 
-test('이번 달에 셀 비용 표의 내 계약 줄 · 월간 비용 카드의 소프트웨어 금액, 갱신 일정 카드의 "90일 안 n건 · 지난 갱신 n건"', async ({ page }) => {
+test('비교 탭 산출 근거 표의 내 계약 줄 · 월간 비용 카드의 소프트웨어 금액, 갱신 일정 카드의 "90일 안 n건 · 지난 갱신 n건"', async ({ page }) => {
   const tag = uniqueTag(6)
   // 소프트웨어는 이름으로 다시 쓴다(리뷰 R-104). 표는 이달 분 큰 순 열 줄이고 같은 금액이면 계약 이름 순이라, 돌릴 때마다 같은 금액의
   // 계약을 더하면 앞선 실행의 계약에 밀려 이 실행의 줄이 열 줄 밖으로 간다. 그 소프트웨어에 걸린 앞선 실행의 계약은 지우고(결제 · 첨부가
@@ -39,22 +39,27 @@ test('이번 달에 셀 비용 표의 내 계약 줄 · 월간 비용 카드의 
   })
   expect(made.status()).toBe(201)
 
-  await page.goto('/ko')
-  // 이번 달에 셀 비용 표 — 머리 다섯, 내 계약 줄(13-105)
-  // 두 비용 카드를 비교 탭으로 옮긴 뒤에도 이 표는 대시보드에 남는다(03-flows 13 "대시보드의 비용", 리뷰 R-98)
-  const table = page.getByRole('region', { name: '이번 달에 셀 비용' }).locator('.month-share')
-  await expect(table.getByRole('heading', { name: '이번 달에 셀 비용' })).toBeVisible()
+  // 산출 근거 표 — 머리 다섯, 내 계약 줄(13-105). 리뷰 R-337 에서 대시보드의 "이번 달에 셀 비용" 을 비교 탭의 접힌 줄로 옮겼다(13-393 ①)
+  await page.goto('/ko/costs?tab=compare')
+  const basis = page.locator('details.month-basis')
+  await basis.locator('summary').click()
+  const table = basis.locator('.month-share')
   await expect(table.locator('thead th')).toHaveText(['소프트웨어', '계약 기간', '계약 금액', '개월 수', '이달 분'])
   const mine = table.locator('tbody tr').filter({ hasText: swName })
   await expect(mine).toHaveCount(1)
   await expect(mine.locator('td')).toHaveText([/~/, '₩120,000,000', '12', '₩10,000,000'])
   expect(await table.locator('tbody tr').count()).toBeLessThanOrEqual(10)
-  // 월간 비용 카드의 구성 — 첫 칸이 소프트웨어 금액
-  const month = await page.getByRole('region', { name: '월간 비용', exact: true }).locator('.info-month__legend b').first().innerText()
-  // 표 아래 식 한 줄은 없다(03-decisions 13-247, R-182) — 합은 위 카드의 월간 비용이 말한다
+  // 표 아래 식 한 줄은 없다(03-decisions 13-247, R-182) — 합은 대시보드 월간 비용 카드가 말한다
   await expect(table.locator('.month-share__sum')).toHaveCount(0)
   await expect(page.getByText(/이번 달에 걸친 계약의/)).toHaveCount(0)
-  expect(won(month)).toBeGreaterThanOrEqual(10_000_000)
+
+  await page.goto('/ko')
+  // 대시보드에는 이 표가 없다(R-337)
+  await expect(page.locator('main .month-share')).toHaveCount(0)
+  // 월간 비용 카드의 범례 — 첫 칸(월 결제)과 둘째 칸(연 결제 월분)의 합이 이 계약의 이달 분 이상
+  const legend = page.getByRole('region', { name: '월간 비용', exact: true }).locator('.info-month__legend b')
+  const month = won(await legend.nth(0).innerText()) + won(await legend.nth(1).innerText())
+  expect(month).toBeGreaterThanOrEqual(10_000_000)
 
   // 갱신 일정 카드 머리(13-193 ④ · 13-226) — "n건 · 금액 · 90일 안 n건 · 지난 갱신 n건". 지난 갱신이 0 이면 그 말을 뺀다
   const note = page.getByRole('region', { name: '앞으로 12개월 갱신 일정' }).locator('.info-card__head .info-card__note')
@@ -95,7 +100,7 @@ test('계약 목록 — "90일 안 갱신" 버튼(75일은 들고 120일은 빠�
   expect(await page.locator('main').innerText()).not.toMatch(/\bD[-+]\d/)
 })
 
-test('390px — 카드 줄과 이번 달에 셀 비용 표가 옆으로 밀리지 않는다', async ({ page }) => {
+test('390px — 카드 줄이 옆으로 밀리지 않는다', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/ko')
   await expect(page.locator('.dash__figures .info-card').first()).toBeVisible()

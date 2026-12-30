@@ -109,7 +109,7 @@ export const ko = {
   cardRenewSub: (when: string, name: string) => `가장 이른 것 ${when} · ${name}`,
   cardRenewNone: '갱신할 계약 없음',
   /** 인포그래픽형 소프트웨어 현황(리뷰 R-154, 시안 SoftwareInfo) */
-  infoMonthEmpty: '이번 달에 셀 비용이 없습니다',
+  infoMonthEmpty: '이번 달 비용이 없습니다',
   infoRest: (n: number) => `그 외 ${n}개`,
   infoMonthBar: (parts: string) => `이번 달 월간 비용 구성 — ${parts}`,
   infoSeatsNone: '상한 있는 플랜이 없습니다',
@@ -342,10 +342,8 @@ export const ko = {
     monthNoteSoftware: '소프트웨어',
     monthDiff: '전월 대비',
     yearLine: '소프트웨어 연 비용',
-    partSoftware: '소프트웨어',
-    partHardware: '하드웨어 감가상각',
-    partsLabel: (sw: string, hw: string) => `소프트웨어 ${sw}, 하드웨어 감가상각 ${hw}`,
-    trendNote: '최근 12개월 · 단위 만 원',
+    trendNote: '최근 12개월',
+    chartLabel: (from: string, to: string) => `${from}부터 ${to}까지 달마다 월간 비용`,
     trendOne: '기록이 한 달뿐이라 추이를 그리지 않습니다.',
     trendNone: '아직 집계된 비용이 없습니다.',
     monthName: (m: number) => `${m}월`,
@@ -396,7 +394,8 @@ export const ko = {
     cardRenewSoon: (days: number, n: number) => `${days}일 안 ${n}건`,
     cardRenewPast: (n: number) => `지난 갱신 ${n}건`,
     // 이번 달에 셀 비용 표(03-decisions 13-105)
-    monthTitle: '이번 달에 셀 비용',
+    monthTitle: '이번 달 비용의 산출 근거',
+    monthCount: (n: number) => `${n}건`,
     monthCols: { software: '소프트웨어', period: '계약 기간', amount: '계약 금액', months: '개월 수', share: '이달 분' },
     /** 월 결제 계약의 개월 수 칸 — 결제 주기 이름(13-217) */
     monthMonthly: '월 결제',
@@ -451,7 +450,7 @@ export const ko = {
     userAverageNote: '공통 계약 제외 · 비용이 큰 순서',
     userAll: (n: number) => `전체 ${n}명 모두 보기`,
     seeAll: '모두 보기',
-    empty: '이번 달에 셀 비용이 없습니다.',
+    empty: '이번 달 비용이 없습니다.',
     /** 이번 달에 걸친 계약이 없고 연 비용 기간 안에 시작하는 계약이 있을 때(03-decisions 13-77). 날짜는 부르는 쪽이 `showDate` 로 */
     emptyNext: (day: string) => `이번 달에 걸친 계약이 없습니다. 가장 이른 계약은 ${day} 에 시작합니다.`,
     hwEmpty: '보유 자산이 없습니다.',
@@ -486,57 +485,13 @@ export const ko = {
   raiseInput: '입력',
   raiseSave: '저장',
   raiseCancel: '취소',
+  // 월간 비용 쌓인 막대의 칸 이름(13-211) — 대시보드 월간 비용 카드 · 재무 상세(미사용 시트 · 팀별 1인당)가 같은 말을 쓴다
   fin: {
-    title: '재무 개요',
-    trendTitle: '전체 월간 비용 추이',
-    monthPct: '전월 대비',
-    base: '기준',
-    none: '—',
-    // 이번 달 구성 막대(screens "대시보드" 재무 개요, 리뷰 R-99)
-    parts: (month: string) => `${month} 구성`,
-    partSoftware: '소프트웨어',
     partHardware: '하드웨어 감가상각',
-    // 월간 비용 나눠 보기(13-211) — 쌓인 막대의 칸 이름. 재무 상세(미사용 좌석 · 팀별 1인당)도 같은 말을 쓴다
     payMonthly: '월 결제',
     payAnnual: '연 결제 월분',
-    chartLabel: (from: string, to: string, last: string) => `${from}부터 ${to}까지 달마다 전체 월간 비용. ${to} ${last}`,
-    cols: { item: '항목', amount: '금액', parts: '구성 · 비교' },
-    renewTitle: '소프트웨어 라이선스 갱신 예정 금액',
-    renewSub: (n: number) => `앞으로 12개월 · ${n}건`,
-    renewNext: (day: string, name: string) => `다음 갱신 ${day} · ${name}`,
-    renewNone: '앞으로 12개월 안에 갱신할 소프트웨어 계약이 없습니다.',
-    idleTitle: '소프트웨어 미사용 시트 비용',
-    idleSub: (n: number) => `누계 · 플랜 ${n}개`,
-    idleUsed: (n: number) => `사용 ${n}시트`,
-    idleIdle: (n: number) => `미사용 ${n}시트`,
-    idleMonthly: '축소 권고(월 결제)',
-    idleAnnual: '다음 갱신 시 축소 권고(연 결제)',
-    idleSeats: (label: string, n: number) => `${label} ${n}시트`,
-    idleMonthlyWon: (w: string) => `매월 ${w}`,
-    idleAnnualOn: (day: string) => `${day} 갱신`,
-    idleAnnualWon: (w: string) => `연 ${w}`,
-    idleRest: (n: number) => `그 외 ${n}개`,
-    idleNone: '이번 달 빈 시트가 있는 단가 플랜이 없습니다.',
-    noFx: '환율 없음',
-    // 하드웨어 자산 감가액 · 잔존가 줄(리뷰 R-99)
-    hwTitle: '하드웨어 자산 감가액 · 잔존가',
-    hwSub: (n: number, cost: string | null) => (cost === null ? `${n}대 · 정액법` : `${n}대 · 취득가 ${cost} · 정액법`),
-    accumulated: '감가액(누계)',
-    residual: '잔존가',
-    hwReplacement: (thisYear: string, nextYear: string) => `교체 예상가 올해 ${thisYear} · 내년 ${nextYear} (예상)`,
-    hwNone: (excluded: number) => `계산 대상 0대 · 제외 ${excluded}대`,
-    excluded: (n: number) => `계산 제외 ${n}대`,
-    restClass: '기타',
-    goDetail: (name: string) => `${name} 상세`,
-    // 내년 예상 줄(screens 재무 개요 ④, 리뷰 R-101) — 시안 Finance-Overview 의 말
-    forecastTitle: '내년 소프트웨어 라이선스 예상 비용',
-    forecastSub: (pct: string) => `올해 대비 ${pct} · 예상`,
-    forecastThis: '올해',
-    forecastNext: '내년 예상',
-    // 셀 소프트웨어가 없을 때(03-decisions 13-222 ⑧) — 상세와 개요 줄이 같은 글
-    forecastNone: '계산할 소프트웨어가 없습니다',
-    forecastTop: (name: string, up: string) => `가장 많이 오르는 항목 · ${name} +${up}`,
   },
+
 
   // 자산 등록 칸의 취득일(조각 `asset.new`, 03-decisions 13-198 · 리뷰 R-112) — 자산 상세 "구매 정보" 와 같은 말
   assetNew: {
@@ -660,6 +615,17 @@ export const ko = {
         [`사용 ${used}`, `미사용 ${idle}`, cap === null ? '상한 없음' : `상한 ${cap}`].join(' · '),
       cardTotal: '누계',
       noIdle: '미사용 시트가 없습니다.',
+      // "이번 달 미사용 비용" 카드의 축소 권고 두 줄(13-182 · 13-393 ①, 리뷰 R-337)
+      cut: {
+        monthly: '축소 권고(월 결제)',
+        annual: '다음 갱신 시 축소 권고(연 결제)',
+        seats: (label: string, n: number) => `${label} ${n}시트`,
+        monthlyWon: (w: string) => `매월 ${w}`,
+        annualOn: (day: string) => `${day} 갱신`,
+        annualWon: (w: string) => `연 ${w}`,
+        rest: (n: number) => `그 외 ${n}개`,
+        noFx: '환율 없음',
+      },
     },
     teamLink: '1인당 월간 비용 추이',
     team: {

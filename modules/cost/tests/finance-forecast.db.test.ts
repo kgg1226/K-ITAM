@@ -8,7 +8,7 @@ import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { kstToday } from '@/core/domain/day'
 import { log } from '@/core/infra/log'
 import { updateSoftware } from '@/modules/account/service'
-import { createContract, findSoftwareRaise, getFinanceOverview, getForecastFinance, findSoftwareRaiseSummary, findSoftwareSummaryCost, runCpiCollect, updateSoftwareRaise } from '../service'
+import { createContract, findSoftwareRaise, getForecastFinance, findSoftwareRaiseSummary, findSoftwareSummaryCost, runCpiCollect, updateSoftwareRaise } from '../service'
 import { ASSET_MANAGER, OLD_ADMIN, asCtx, asUser, withVisibility } from '@/tests/ctx'
 
 const admin: Ctx = asCtx('u-forecast', OLD_ADMIN)
@@ -85,12 +85,6 @@ describe('내년 예상 — 순서마다 한 경우씩, 개요 줄과 같은 셈
     expect(d.thisYearKrw).toBe(String(2_688_000 + 2_400_000 * 2))
     expect(d.nextYearKrw).toBe(String(3_010_560 + 2_520_000 + 2_474_400))
 
-    const o = (await getFinanceOverview(admin)).forecast!
-    expect(o.count).toBe(3)
-    expect(o.nextYearKrw).toBe(d.nextYearKrw)
-    expect(o.thisYearKrw).toBe(d.thisYearKrw)
-    expect(o.pct).toBe(d.pct)
-    expect(o.top).toEqual({ name: '가 메신저', upKrw: String(3_010_560 - 2_688_000) })
   })
 
   it('갱신 기록이 없으면 회사 평균(갱신 기록 3건 이상) — 둘이면 건너뛰어 소비자물가, 그것도 없으면 0% 와 "없음"', async () => {

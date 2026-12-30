@@ -19,7 +19,7 @@ async function newAsset(page: Page, name: string): Promise<string> {
   return (await res.json()).id as string
 }
 
-test('대시보드 — 오늘 할 일 넷 · 인포그래픽 카드 · 재무 개요, 비용 카드 둘은 비용·계약 비교 탭에서 비교 기준을 누르면 그 카드 안만 바뀐다(리뷰 R-98)', async ({ page }) => {
+test('대시보드 — 오늘 할 일 넷 · 인포그래픽 카드(월간 비용 맨 앞, 재무 개요 없음), 비용 카드 둘은 비용·계약 비교 탭에서 비교 기준을 누르면 그 카드 안만 바뀐다(리뷰 R-98 · R-337)', async ({ page }) => {
   // 하드웨어 카드의 비교 기준(분류별 …)은 구매가가 적힌 자산이 하나라도 있어야 나온다(13-152 ③, 리뷰 R-63 사) — 앞 테스트에 기대지 않고
   // 여기서 하나 만든다. 하나도 없을 때의 안내 문구는 DB 테스트(dashboard.db.test.ts)이 본다
   const priced = await newAsset(page, `E2E 구매가 ${uniqueTag(6)}`)
@@ -52,26 +52,24 @@ test('대시보드 — 오늘 할 일 넷 · 인포그래픽 카드 · 재무 �
     await expect(card.locator('.today-card__sub')).toHaveText(/^\S/)
     await expect(card).not.toContainText('목록 보기')
   }
-  // 재무 개요(03-decisions 13-185, 리뷰 R-98 · R-99 · R-101) — 추이 · 줄 넷(갱신 예정 · 미사용 좌석 · 하드웨어 · 내년 예상). 두 비용 카드는 대시보드에 없다(13-186)
-  const fin = page.getByRole('region', { name: '재무 개요' })
-  await expect(fin.getByRole('heading', { name: '전체 월간 비용 추이' })).toBeVisible()
-  await expect(fin.locator('.fin-stack__col').first()).toContainText('기준')
-  await expect(fin.locator('.fin-stack__col')).toHaveCount(12)
-  await expect(fin.locator('.fin__item')).toHaveText(['소프트웨어 라이선스 갱신 예정 금액 →', '소프트웨어 미사용 시트 비용 →', '하드웨어 자산 감가액 · 잔존가 →', '내년 소프트웨어 라이선스 예상 비용 →'])
-  // 줄 이름이 상세로 가는 링크다 — 하드웨어(R-99) · 갱신 예정 · 미사용 좌석(R-100) · 내년 예상(R-101)
-  await expect(fin.getByRole('link')).toHaveCount(4)
+  // 재무 개요는 없다(리뷰 R-337, 13-393 ①) — 월별 추이는 월간 비용 카드의 누적 막대 12달로 옮겼다. 두 비용 카드도 대시보드에 없다(13-186)
+  await expect(page.getByRole('region', { name: '재무 개요' })).toHaveCount(0)
+  await expect(page.locator('main .month-share')).toHaveCount(0)
   await expect(page.getByRole('region', { name: '소프트웨어 비용' })).toHaveCount(0)
   await expect(page.getByRole('region', { name: '하드웨어 비용' })).toHaveCount(0)
   // 인포그래픽 카드(03-decisions 13-226, 리뷰 R-126) — 예전 카드 줄 넷(13-102)을 대신한다. 하드웨어 자산(상태별 도넛) · 월간 비용 · 시트 사용 ·
   // 내년 예상 · 갱신 일정. 소프트웨어 연 비용은 월간 비용 카드의 보조 줄로, 계약 갱신 n건은 갱신 일정 카드 머리로 옮겼다
-  await expect(page.locator('.dash__figures .info-card__title')).toHaveText(['하드웨어 자산', '월간 비용', '시트 사용', '내년 소프트웨어 예상 비용', '앞으로 12개월 갱신 일정'])
+  await expect(page.locator('.dash__figures .info-card__title')).toHaveText(['월간 비용', '하드웨어 자산', '시트 사용', '내년 소프트웨어 예상 비용', '앞으로 12개월 갱신 일정'])
+  // 비용 카드 넷의 제목이 상세 화면으로 가는 링크다(예전 재무 개요 줄의 링크를 대신한다). 하드웨어 자산 카드는 대수 줄이 링크다
+  await expect(page.locator('.dash__figures .info-card__title').getByRole('link')).toHaveText(['월간 비용', '시트 사용', '내년 소프트웨어 예상 비용', '앞으로 12개월 갱신 일정'])
   await expect(page.getByRole('region', { name: '월간 비용', exact: true })).toContainText(/소프트웨어 연 비용 ₩[\d,]+/)
   await expect(page.getByRole('region', { name: '앞으로 12개월 갱신 일정' })).toContainText(/90일 안 \d+건/)
   // 그래프는 같은 값을 글로도 준다 — 도넛 · 12개월 막대 · 시트 격자. 공용 테스트 DB 는 다른 테스트가 값을 바꾸므로,
   // 값이 적을 때의 안내 한 줄(시안 InfographicEmpty)도 함께 받아 준다
   await expect(page.getByRole('region', { name: '하드웨어 자산' }).getByRole('link', { name: /^하드웨어 자산 \d+대/ })).toHaveCount(1)
   const month = page.getByRole('region', { name: '월간 비용', exact: true })
-  await expect(month.getByRole('img', { name: /\d{4}\/\d\d ₩/ }).or(month.locator('.info-card__empty'))).toHaveCount(1)
+  // 누적 막대 12달은 이름 있는 가로 스크롤 구역이고, 칸마다 숨은 글로 "YYYY/MM ₩n · …" 을 읽는다(리뷰 R-337)
+  await expect(month.getByRole('region', { name: /^\d{4}\/\d\d부터 \d{4}\/\d\d까지 달마다 월간 비용$/ }).or(month.locator('.info-card__empty'))).toHaveCount(1)
   const seats = page.getByRole('region', { name: '시트 사용' })
   await expect(seats.getByRole('img', { name: /^사용 \d+시트, 미사용 \d+시트$/ }).or(seats.getByText('상한이 있는 유료 플랜이 없습니다.'))).toHaveCount(1)
 
@@ -98,12 +96,12 @@ test('대시보드 — 오늘 할 일 넷 · 인포그래픽 카드 · 재무 �
   await expect(sw.getByRole('tabpanel').getByRole('img')).toHaveAttribute('aria-label', /^팀별 비율/)
   await expect(hw.getByRole('tab', { name: '분류별' })).toHaveAttribute('aria-selected', 'true')
   await sw.getByRole('tab', { name: '사용자별' }).click()
-  await expect(sw.getByRole('tabpanel')).toContainText(/1인당 평균 비용|이번 달에 셀 비용이 없습니다/)
+  await expect(sw.getByRole('tabpanel')).toContainText(/1인당 평균 비용|이번 달 비용이 없습니다/)
 
   expect(await overflowsX(page)).toBe(false)
 })
 
-test('대시보드 — 곧 만료 · 최근 변경이 오늘 할 일과 재무 개요 사이에 있고, 방금 한 할당이 최근 변경 맨 위에 "→ 이름" 으로 보인다', async ({ page }) => {
+test('대시보드 — 곧 만료 · 최근 변경이 오늘 할 일 · 인포그래픽 카드 아래에 있고, 방금 한 할당이 최근 변경 맨 위에 "→ 이름" 으로 보인다', async ({ page }) => {
   const tag = uniqueTag(6)
   const name = `E2E 최근 ${tag}`
   const res = await page.request.post('/api/directory/people', {
@@ -119,10 +117,10 @@ test('대시보드 — 곧 만료 · 최근 변경이 오늘 할 일과 재무 �
   const recent = page.getByRole('region', { name: '최근 변경' })
   await expect(soon).toBeVisible()
   await expect(recent).toBeVisible()
-  // 자리 — 오늘 할 일 다음, 재무 개요 앞(step-U U-7b · 리뷰 R-98)
+  // 자리 — 오늘 할 일 · 인포그래픽 카드 다음(step-U U-7b). 재무 개요는 리뷰 R-337 에서 삭제했다
   const top = async (l: Locator) => (await l.boundingBox())!.y
   expect(await top(page.locator('.today'))).toBeLessThan(await top(soon))
-  expect(await top(soon)).toBeLessThan(await top(page.getByRole('region', { name: '재무 개요' })))
+  expect(await top(page.locator('.dash__figures'))).toBeLessThan(await top(soon))
 
   const first = recent.getByRole('listitem').first()
   await expect(first.locator('.tag')).toHaveText('할당')

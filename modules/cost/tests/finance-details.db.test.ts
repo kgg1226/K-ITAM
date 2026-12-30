@@ -8,7 +8,7 @@ import { NotFound } from '@/core/domain/errors'
 import { kstToday } from '@/core/domain/day'
 import { assignAccount, createPlan, createSoftware } from '@/modules/account/service'
 import {
-  createContract, getFinanceOverview, getIdleSeatsFinance, getRenewalsFinance, getSoftwareCard, getTeamCostFinance, terminateContract,
+  createContract, getIdleSeatsFinance, getRenewalsFinance, getSoftwareCard, getTeamCostFinance, terminateContract,
 } from '../service'
 import { addMonths } from '../rules'
 import { OLD_ADMIN, asCtx, asUser, withVisibility } from '@/tests/ctx'
@@ -68,8 +68,6 @@ describe('갱신 예정 상세 — 개요 줄과 같은 읽기', () => {
     } as Parameters<typeof createContract>[1])
 
     const d = await getRenewalsFinance(admin, { range: 12, currency: 'all' })
-    const o = (await getFinanceOverview(admin)).renewals!
-    expect(d.totalKrw).toBe(o.totalKrw)
     expect(d.totalKrw).toBe(String(3_600_000 + 2_400_000 + 1_400_000))
     expect(d.rows.map((r) => [r.on, r.name, r.krw, r.currency])).toEqual([
       [day(30), '가 메신저', '3600000', null],
@@ -122,8 +120,6 @@ describe('미사용 좌석 상세 — 누계 = 달별 (셀 − 사용) × 월 �
     for (const k of [-3, -2, -1]) await month(y, addMonths(THIS, k), 6, 5, '20000')
 
     const d = await getIdleSeatsFinance(admin, { months: 12 })
-    const o = (await getFinanceOverview(admin)).idle!
-    expect(d.totalKrw).toBe(o.totalKrw)
     // 문서 협업 5 × 10,000 + 2 × 10,000, 디자인 3 × 20,000 + 3 × 1 × 20,000
     expect(d.totalKrw).toBe(String(50_000 + 20_000 + 60_000 + 60_000))
     expect(d.plans.reduce((s, p) => s + BigInt(p.krw!), 0n).toString()).toBe(d.totalKrw)

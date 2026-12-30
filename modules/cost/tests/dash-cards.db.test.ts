@@ -1,4 +1,4 @@
-// 대시보드 카드 줄 · 이번 달에 셀 비용 표 · 갱신 90일(03-decisions 13-102 · 13-103 · 13-105, 리뷰 R-49). DB 를 쓰는 테스트다.
+// 대시보드 카드 줄 · 이번 달 비용의 산출 근거 표 · 갱신 90일(03-decisions 13-102 · 13-103 · 13-105, 리뷰 R-49). DB 를 쓰는 테스트다.
 // 테스트는 층 검사의 예외라 밑자료를 prisma 와 다른 모듈의 service 로 직접 만든다.
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { prisma } from '@/core/infra/db'
@@ -48,13 +48,13 @@ describe('카드 줄의 월 환산 · 연 비용 = 소프트웨어 비용 카드
   it('비용 카드를 볼 수 없으면 404 — 조각도 부르지 않는다', async () => {
     const user = asUser('u-user')
     await expect(getSoftwareFigures(user, DAY)).rejects.toBeInstanceOf(NotFound)
-    // 하드웨어 자산(lifecycle, 10)만 — 비용 카드 셋(cost, 20)은 없다
+    // 하드웨어 자산(lifecycle, 10)만 — 월간 비용(cost, 5) · 비용 카드 셋(cost, 20)은 없다
     expect(panelsOf(user, 'dashboard.cards').map((p) => p.order)).toEqual([10])
-    expect(panelsOf(admin, 'dashboard.cards').map((p) => p.order)).toEqual([10, 20])
+    expect(panelsOf(admin, 'dashboard.cards').map((p) => p.order)).toEqual([5, 10, 20])
   })
 })
 
-describe('이번 달에 셀 비용 표 — 줄의 합 = 소프트웨어 월 환산(13-105)', () => {
+describe('이번 달 비용의 산출 근거 표 — 줄의 합 = 소프트웨어 월 환산(13-105)', () => {
   it('걸친 계약마다 한 줄, 이달 분 큰 순 — 합 문장의 수가 월 환산 카드와 같다', async () => {
     await u3()
     const c = await getSoftwareCard(admin, DAY)
@@ -101,8 +101,8 @@ describe('이번 달에 셀 비용 표 — 줄의 합 = 소프트웨어 월 환�
     const c = await getSoftwareCard(cardOnly, DAY)
     expect(c.totalKrw).toBe('766333')
     expect(c.thisMonth).toBeNull()
-    // 카드 줄의 월 환산 · 연 비용은 같은 공개 설정을 따른다 — 조각이 불린다
-    expect(panelsOf(cardOnly, 'dashboard.cards').map((p) => p.order)).toEqual([10, 20])
+    // 월간 비용 카드(5)는 같은 공개 설정을 따른다 — 조각이 불린다. 시트 사용 · 내년 예상 · 갱신 일정(20)은 cost 조회까지
+    expect(panelsOf(cardOnly, 'dashboard.cards').map((p) => p.order)).toEqual([5, 10])
     expect((await getSoftwareFigures(cardOnly, DAY)).monthKrw).toBe('766333')
     // 갱신 카드는 계약을 읽으므로 cost 조회까지 — 공개 설정만으로는 읽지 못한다(조각이 그 카드를 그리지 않는다)
     await expect(listRenewals(cardOnly)).rejects.toBeInstanceOf(NotFound)

@@ -154,11 +154,12 @@ describe('공개 범위 — 비용 조회 권한도 카드 공개도 없으면 �
     expect(panelsOf(user, 'org.summary')).toHaveLength(0)
   })
 
-  it('소프트웨어 카드만 공개하면 이번 달에 셀 비용 조각(20)만 불리고 — 재무 개요(10)는 cost 조회 권한까지 — 사람 · 직무 탭은 그 정보도 보일 때만 담는다', async () => {
+  it('소프트웨어 카드만 공개하면 월간 비용 카드(5)만 불리고 — 나머지 비용 카드(20)는 cost 조회 권한까지 — 사람 · 직무 탭은 그 정보도 보일 때만 담는다', async () => {
     await world()
     const opened = withVisibility(asUser('u-user'), { 'cost.dashSoftware': { general: true, manager: false } })
-    expect(panelsOf(opened, 'dashboard.main').map((p) => p.order)).toEqual([20])
-    expect(panelsOf(admin, 'dashboard.main').map((p) => p.order)).toEqual([10, 20])
+    expect(panelsOf(opened, 'dashboard.cards').map((p) => p.order)).toEqual([5, 10])
+    expect(panelsOf(admin, 'dashboard.cards').map((p) => p.order)).toEqual([5, 10, 20])
+    expect(panelsOf(admin, 'dashboard.main')).toHaveLength(0)
     const c = await getSoftwareCard(opened, TODAY)
     expect(c.totalKrw).toBe('1109805')
     expect(c.tabs.map((t) => t.key)).toEqual(['software', 'team'])
@@ -324,7 +325,7 @@ describe('R-41 — 이번 달에 걸친 계약(이번 달에 행이 있는 계�
     expect(c.totalKrw).toBe('766333')
     expect(c.diffKrw).toBe('766333')
     const sw = c.tabs.find((t) => t.key === 'software')!
-    // "이번 달에 셀 비용이 없습니다" 가 아니라 계약마다 이달 몫이 보인다
+    // "이번 달 비용이 없습니다" 가 아니라 계약마다 이달 몫이 보인다
     expect(sw.lines.map((l) => [l.label, l.amountKrw])).toEqual([
       ['Pixelwave Studio', '400000'], ['Notewell', '280000'], ['1Password', '86333'],
     ])

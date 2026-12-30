@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { idleTop } from '../rules'
 
-/** 대시보드 재무 개요 미사용 시트 줄 — 금액 큰 순 셋 + "그 외 n개"(03-decisions 13-247, 리뷰 R-182) */
+/** 미사용 시트 화면의 축소 권고 — 금액 큰 순 셋 + "그 외 n개"(03-decisions 13-247, 리뷰 R-182) */
 describe('idleTop', () => {
   it('한 달 값으로 견준다 — 연 결제는 12로 나눈다', () => {
     const rows = [
