@@ -84,14 +84,14 @@ export function PersonAssign({ personId }: { personId: string }) {
   }
 
   const row = (a: AssignableAssetDto) => (
-    <li key={a.id}>
+    <div key={a.id} className="person-assign__row">
       <label className="inline-check">
         <input type="checkbox" checked={a.id in picked} onChange={() => toggle(a)} />
         <span className="person-assign__no">{a.assetNo}</span>
         <span className="person-assign__name">{a.name}</span>
       </label>
       {a.className && <span className="person-assign__class">{a.className}</span>}
-    </li>
+    </div>
   )
 
   return (
@@ -106,17 +106,17 @@ export function PersonAssign({ personId }: { personId: string }) {
             value={query} onChange={(e) => setQuery(e.target.value)} maxLength={60}
           />
           {list && (
-            <ul className="assign__software person-assign__list">
+            <div className="assign__software person-assign__list">
               {pickedRows.length === 0 && rest.length === 0 ? (
-                <li className="empty">{query.trim() ? ko.assignNoHit : ko.assignNoStock}</li>
+                <p className="empty">{query.trim() ? ko.assignNoHit : ko.assignNoStock}</p>
               ) : (
                 <>
                   {pickedRows.map(row)}
                   {rest.map(row)}
-                  {more > 0 && <li className="person-assign__more">{ko.assignMore(more)}</li>}
+                  {more > 0 && <p className="person-assign__more">{ko.assignMore(more)}</p>}
                 </>
               )}
-            </ul>
+            </div>
           )}
         </fieldset>
         <div className="assign__submit">

@@ -678,7 +678,8 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .person-assets__act { text-align: right; white-space: nowrap; }
 .person-assign__search { width: 100%; min-width: 0; margin: 0 0 8px; }
 .person-assign__list { margin-top: 0; }
-.person-assign__list li { justify-content: space-between; }
+.person-assign__row { display: flex; align-items: center; justify-content: space-between; gap: 6px 10px; padding: 5px 0; font-size: 14px; }
+.person-assign__list .empty, .person-assign__more { margin: 0; padding: 5px 0; }
 .person-assign__list label { flex: 1 1 auto; }
 .person-assign__no { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .person-assign__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
