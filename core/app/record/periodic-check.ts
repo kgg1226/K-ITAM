@@ -181,6 +181,18 @@ async function installDayOf(db: Pick<Prisma.TransactionClient, 'user'> = prisma)
   return first ? kstToday(first.createdAt) : null
 }
 
+/**
+ * 로그인 이력 화면의 점검 한 줄이 묻는 달(03-flows 25 "설치한 날", 13-395 ⑥ · 리뷰 R-346) — 정기 점검의 로그 점검 줄과 같은 판정
+ * (`checkTarget` → `checkTargetSinceInstall`, 같은 설치한 날). null 이면 첫 점검 대상 달 전이라 줄이 없다. 그 달의 기록이 이미 있으면 그 달.
+ * 저장하는 쪽은 같은 트랜잭션(`db`)에서 부른다.
+ */
+export async function logReviewMonthIn(today: string, db: Pick<Prisma.TransactionClient, 'user' | 'logReview'> = prisma): Promise<string | null> {
+  const month = currentPeriod('MONTHLY', today)
+  const row = await db.logReview.findUnique({ where: { month }, select: { month: true } })
+  const done = new Set(row ? [month] : [])
+  return checkTargetSinceInstall('MONTHLY', today, done, checkTarget('MONTHLY', today, done), await installDayOf(db))?.period ?? null
+}
+
 /** 대상을 판정하는 업무의 "마지막으로 대상이 없다고 본 시각"(`periodic_check_target`, 13-346) — 기록이 없으면 빠진다 */
 async function lastAbsentOf(tasks: readonly CheckTask[]): Promise<Map<CheckTask, Date>> {
   const asked = TARGETED_CHECKS.filter((t) => tasks.includes(t))

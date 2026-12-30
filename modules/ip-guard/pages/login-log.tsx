@@ -86,8 +86,8 @@ export default async function LoginLogPage(props: {
       {/*
         요약 띠 — 최근 7일(13-41). 누르면 그 버튼 하나만 고른 목록. 필터 버튼(남은 기록 전부)과 기준이 달라 띠로 남는다(13-117)
       */}
-      {/* 요약 띠 위 한 줄 — 지난달분 점검(screens "로그인 이력" 점검 한 줄, 13-241) */}
-      <LogReviewLine data={review} today={kstToday()} me={me?.name || '—'} />
+      {/* 요약 띠 위 한 줄 — 지난달분 점검(screens "로그인 이력" 점검 한 줄, 13-241). 설치한 뒤 첫 점검 대상 달 전에는 없다(리뷰 R-346) */}
+      {review && <LogReviewLine data={review} today={kstToday()} me={me?.name || '—'} />}
 
       <SummaryBand label={ko.logCardsLabel}>
         {LOGIN_FILTERS.map((f) => (
