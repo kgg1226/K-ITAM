@@ -373,7 +373,7 @@ const daysLeftText = (event: string, d: number | null, longPast = '') =>
 
 ## 화면 글 (v3.9, 03-decisions 13-222 ⑩)
 
-화면에 보이는 글은 **값과 할 일**만 남긴다. 숫자 · 그래프 · 색이 이미 말하는 것을 문장으로 다시 쓰지 않는다. 화면별 목록은 `docs/design/mockup/text-min-1217/README.md`.
+화면에 보이는 글은 **값과 할 일**만 남긴다. 숫자 · 그래프 · 색이 이미 말하는 것을 문장으로 다시 쓰지 않는다. 화면별 목록은 `docs/design/mockup/text-min-1217/README.md`(1차) · `docs/design/mockup/text-min-1231/README.md`(2차, 03-decisions 13-398).
 
 | 종류 | 처리 |
 |---|---|
