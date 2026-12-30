@@ -261,12 +261,12 @@ export const ko = {
   personColSoftware: '소프트웨어',
   personColAssigned: '할당일',
   personColBasis: '부여 근거',
+  /** 열 제목의 title — 부여 근거의 정의 한 문장(13-394 ②) */
+  personColBasisHelp: '라이선스를 부여한 사유입니다.',
   basisCompany: '전사 공통',
   basisIndividual: '개별 부여',
   basisJob: '직무 기본',
   pickAccount: (software: string) => `${software} 계정 선택`,
-  personPlanNote: '플랜은 소프트웨어 상세에서 바꿉니다 — 플랜 이름을 누르면 그 화면으로 갑니다.',
-  personLicensesNote: '부여 근거는 라이선스를 부여한 사유입니다. 퇴사 처리하면 부여 근거와 관계없이 모든 계정이 회수 대기로 올라옵니다.',
   personWaiting: '할당 요청 대기 (직무 기본)',
   grantTitle: '라이선스 부여',
   grantSub: '일괄 지정',
@@ -277,7 +277,6 @@ export const ko = {
   grantFree: (n: number) => `빈 시트 ${n}`,
   // 선택만으로 부여(03-decisions ⑩ S-8, U-12f)
   alreadyHeld: '이미 보유',
-  grantPickOnlyHelp: '플랜은 직무 기본 플랜, 없으면 유일한 플랜, 여럿이면 첫 플랜으로 붙습니다. 다른 플랜은 부여 뒤 소프트웨어 상세에서 바꿉니다.',
   grantSubmit: (n: number) => `${n}개 부여`,
   // 관리자 설정 › 라이선스(05-questions U8-2 (나), 01-structure R-27)
   adminLicenseTitle: '직무 기본 라이선스 자동 요청',

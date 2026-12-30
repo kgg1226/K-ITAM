@@ -54,7 +54,6 @@ export default async function PersonLicenses({ ctx, locale, subjectId }: PanelPr
             ))}
           </ul>
         )}
-        <p className="person-card__note">{ko.personLicensesNote}{d.rows.length > 0 && <> {ko.personPlanNote}</>}</p>
 
         {/*
           라이선스 부여는 평소 접어 둔다(13-119, 리뷰 R-47 — 예전에는 늘 열린 상자 하나) — "라이선스 부여" 단추(<details>)를 누르면 그 자리에 펼친다.
