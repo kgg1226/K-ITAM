@@ -36,12 +36,13 @@ Vercel 은 `05-operations-deploy.md` "검증 환경 (한시적)" 의 용도로�
 
 **클라우드 위에서 실행하면 ISMS-P 2.10.2 클라우드 보안이 적용된다**(사내 서버면 해당하지 않는다). 첫 설치처(AWS)의 경우: 책임 공유 범위, 보안 설정(보안그룹·IAM·S3 접근), 관리자 접근 통제를 그 항목으로 증명한다. 그 설정의 정본은 `docs/design/08-cloud.md` 다 — 이 문서는 서버 안의 일을, 08-cloud 는 AWS 계정 안의 설정을 기재한다.
 
-단일 EC2 에 Docker Compose. 컨테이너 네 개.
+단일 서버에 Docker Compose. 실행 중인 컨테이너는 다섯이다.
 
 | 컨테이너 | 역할 | 재시작 |
 |---|---|---|
 | nginx | TLS 종단 · 프록시 | unless-stopped |
-| app | Next.js | unless-stopped |
+| acme | 공인 인증서 발급 · 갱신(DNS-01, 03-decisions 13-243) | unless-stopped |
+| app | Next.js. 블루-그린 배포를 위해 서비스는 둘(`app-blue` · `app-green`)이고 평소에는 하나만 실행한다 | unless-stopped |
 | postgres | 데이터베이스 | unless-stopped |
 | backup | 덤프 생성과 백업 위치(`BACKUP_TARGET`)로 보내기 | unless-stopped |
 

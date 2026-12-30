@@ -13,7 +13,7 @@
 | 여러 모듈이 쓰는 라벨 | `core/locales/` (04-ui "라벨") |
 | 스키마 | `prisma/schema/*.prisma` |
 | Prisma 설정(연결·스키마 경로) | 루트 `prisma.config.ts` |
-| 테스트 | 대상 옆 `*.test.ts` + `tests/arch` + `tests/e2e` |
+| 테스트 | 대상 옆 `*.test.ts` + `tests/arch`(구조) · `tests/app`(core 통합) + `e2e/`(브라우저) |
 
 `src/` 폴더는 사용하지 않고 저장소 루트에 직접 배치한다.
 
