@@ -166,7 +166,7 @@
 
 ## R-343 · 검색 칸과 프로필 메뉴에서 업무 안내 열기
 
-**상태**: 열림 · 근거 03-decisions 13-396 ②(2026-12-30 운영자) · **중요도**: 중 · 순서: R-339 · R-342 뒤("자산 할당" 단계가 R-339 의 임직원 상세 화면을 열고, `guideSteps` 를 R-342 와 함께 사용한다) · 개발 도구: Modern Web Guidance · security-audit 안내 모드(권한별 표시)
+**상태**: 닫힘(2026-12-31, PR #1024) · 근거 03-decisions 13-396 ②(2026-12-30 운영자) · **중요도**: 중 · 순서: R-339 · R-342 뒤("자산 할당" 단계가 R-339 의 임직원 상세 화면을 열고, `guideSteps` 를 R-342 와 함께 사용한다) · 개발 도구: Modern Web Guidance · security-audit 안내 모드(권한별 표시)
 
 ### 무엇
 
@@ -189,6 +189,8 @@
 - 웹 접근성 기준선이 증가하지 않는다.
 - 같은 PR 에서 `docs/implementation/first-users-guide.md` 3절의 일반 사용자 안내 글을 새 경로로 교체하고, `docs/rulebook/06-glossary-screens.md` 에 "업무 안내" 와 업무 이름을 추가하고, `docs/implementation/verify-e2e.md` 를 수정한다. 속성 정의 화면의 "사용 안내" 는 변경하지 않는다.
 - 캡처: 빈 검색 칸 · "퇴사" · 일반 사용자의 변경 전후 1280px, 390px, 어두운 테마 1280px. 업데이트 내역을 기재한다.
+
+> **리뷰 485 확인(2026-12-31) — 상단 검색 칸 · 프로필 메뉴 · 시작 순서 카드에서 "업무 안내" 를 연다. 업무 · 단계 순서는 `core/domain/task-guide.ts`, 단계는 각 모듈의 `Slot.guideSteps`(`task: true`)가 등록하고 레이아웃이 `taskGuideOf` 로 권한 · 기능 · 연결된 임직원만으로 판정해 이름 · 주소만 넘긴다. 일치 판정은 브라우저에서 하고 `/api/search` 는 그대로다. 의견 보내기 단계는 `kitam:guide-open` 창 이벤트로 열어 core 가 feedback 을 import 하지 않는다.**
 
 ## R-344 · 분류 없이 자산을 등록할 때 확인하고, 분류가 없는 화면에 링크 추가
 
