@@ -3,11 +3,11 @@ import { costParts } from '../rules'
 
 /** 관리용 월간 비용 카드의 막대(리뷰 R-353) — 플랜 단가는 나머지가 아니라 플랜 행의 합이다 */
 const rows = [
-  { contractId: 'a', cycle: 'ANNUAL' as const, amountKrw: 1000n },
-  { contractId: 'a', cycle: 'ANNUAL' as const, amountKrw: 1000n },
-  { contractId: 'b', cycle: 'MONTHLY' as const, amountKrw: 500n, countedKrw: 300n },
-  { contractId: 'c', cycle: 'MONTHLY' as const, amountKrw: 700n, covered: true },
-  { contractId: 'p', cycle: 'MONTHLY' as const, amountKrw: 2000n, plan: true },
+  { contractId: 'a', cycle: 'ANNUAL' as const, amountKrw: '1000' },
+  { contractId: 'a', cycle: 'ANNUAL' as const, amountKrw: '1000' },
+  { contractId: 'b', cycle: 'MONTHLY' as const, amountKrw: '500', countedKrw: '300' },
+  { contractId: 'c', cycle: 'MONTHLY' as const, amountKrw: '700', covered: true },
+  { contractId: 'p', cycle: 'MONTHLY' as const, amountKrw: '2000', plan: true },
 ]
 
 describe('costParts', () => {
