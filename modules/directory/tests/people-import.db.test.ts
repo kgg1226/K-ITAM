@@ -1,6 +1,7 @@
 // DB 를 쓰는 테스트다. npm run test:db 로 돌린다. 임직원 가져오기(03-flows 14-1, 리뷰 R-176)
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { prisma } from '@/core/infra/db'
+import { kstToday, shiftDays } from '@/core/domain/day'
 import { cleanDb as clean } from '@/tests/db/clean'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { Invalid, NotFound } from '@/core/domain/errors'
@@ -9,6 +10,9 @@ import {
   applyPeopleImport, changePersonStatus, createJobRole, createOrg, createPerson, getPeopleImportTemplate, getPeopleImportPreview, updateOrg,
 } from '../service'
 import { OLD_ADMIN, asCtx, asSuper, asUser } from '@/tests/ctx'
+
+/** 파기 예정일 — 실행하는 날부터 1년 뒤(05-test "날짜", 리뷰 R-350) */
+const RETAIN = shiftDays(kstToday(), 365)
 
 const su: Ctx = asSuper('u-super')
 const admin: Ctx = asCtx('u-admin', OLD_ADMIN)
@@ -34,7 +38,7 @@ async function seed() {
   const kept = await createPerson(admin, { email: 'kept@example.com', name: '유지원', orgId: hr.id, jobRoleId: role('인사 담당'), title: '선임' })
   const moved = await createPerson(admin, { email: 'moved@example.com', name: '이동훈', orgId: hr.id, jobRoleId: role('인사 담당'), title: '매니저' })
   const left = await createPerson(admin, { email: 'left@example.com', name: '퇴사자', orgId: hr.id, jobRoleId: null })
-  await changePersonStatus(su, { id: left.id, version: 0, status: 'LEFT', retainUntil: '2030-01-01' })
+  await changePersonStatus(su, { id: left.id, version: 0, status: 'LEFT', retainUntil: RETAIN })
   // 옮겨 갈 사람이 인사팀 조직장 — 조직이 바뀌면 조직장이 비어야 한다(임직원 수정과 같다)
   const hrRow = await prisma.org.findUniqueOrThrow({ where: { id: hr.id } })
   await updateOrg(admin, { id: hr.id, version: hrRow.version, headId: moved.id })

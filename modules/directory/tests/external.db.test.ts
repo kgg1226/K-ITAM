@@ -12,6 +12,9 @@ import {
 } from '../service'
 import { OLD_ADMIN, asCtx, asSuper, asUser } from '@/tests/ctx'
 
+/** 파기 예정일 — 실행하는 날부터 1년 뒤(05-test "날짜", 리뷰 R-350) */
+const RETAIN = shiftDays(kstToday(), 365)
+
 const su: Ctx = asSuper('u-super')
 const admin: Ctx = asCtx('u-admin', OLD_ADMIN)
 const user: Ctx = asUser('u-user')
@@ -81,7 +84,7 @@ describe('외부 인력 — 저장 · 이력', () => {
 describe('외부 인력 — 목록 필터 · 곧 만료 · 오늘 할 일', () => {
   it('필터 "외부 인력" 은 퇴사 제외, "종료 지남" 은 날짜가 지난 사람만 · 목록 태그 값', async () => {
     const { ended, far } = await seed()
-    await changePersonStatus(su, { id: far.id, version: 0, status: 'LEFT', retainUntil: '2030-01-01' })
+    await changePersonStatus(su, { id: far.id, version: 0, status: 'LEFT', retainUntil: RETAIN })
     const all = await listPeople(user, { external: 'ALL' })
     expect(all.map((p) => p.name).sort()).toEqual(['곧종료', '날짜없음', '종료됨'])
     const past = await listPeople(user, { external: 'ENDED' })
@@ -98,7 +101,7 @@ describe('외부 인력 — 목록 필터 · 곧 만료 · 오늘 할 일', () =
     expect(await listExternalDue(user, 30)).toEqual([])
     expect(await countExternalEnded(user)).toBeNull()
 
-    await changePersonStatus(su, { id: ended.id, version: 0, status: 'LEFT', retainUntil: '2030-01-01' })
+    await changePersonStatus(su, { id: ended.id, version: 0, status: 'LEFT', retainUntil: RETAIN })
     expect((await listExternalDue(admin, 30)).map((d) => d.personId)).toEqual([soon.id])
     expect(await countExternalEnded(admin)).toBe(0)
   })

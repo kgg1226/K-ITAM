@@ -34,7 +34,8 @@ test('관리자 — 서약 입력 · 교육 이수 가져오기 · 보안 필터
   const errors = watchErrors(page)
   const tag = uniqueTag(5)
   const today = kstToday()
-  const jan = `${today.slice(0, 4)}-01-05`
+  // 올해의 서약일 · 이수일은 오늘 — `${연도}-01-05` 는 1월 1일 ~ 4일에 미래가 된다(05-test "날짜", 리뷰 R-350)
+  const jan = today
   const org = await post(page, '/api/directory/orgs', { parentId: null, name: `인사팀 ${tag}` })
   const haneul = await post(page, '/api/directory/people', { email: `r238-${tag}-a@example.com`, name: '김하늘', orgId: org.id, jobRoleId: null })
   const seojun = await post(page, '/api/directory/people', { email: `r238-${tag}-b@example.com`, name: '이서준', orgId: org.id, jobRoleId: null })
