@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { usePathname } from 'next/navigation'
+import { GUIDE_OPEN_EVENT } from '@/core/domain/task-guide'
 import { ko } from '../locales/ko'
 import { FEEDBACK_KINDS, LIMITS, cleanScreenPath, type FeedbackKind } from '../rules'
 
@@ -38,6 +39,20 @@ export function FeedbackDialog() {
     setIsOpen(true)
     ref.current?.showModal()
   }
+
+  // 업무 안내의 "의견 보내기" 단계(리뷰 R-343) — 머리 검색 칸은 core 라 이 모듈을 모르므로 창 이벤트로 연다(04-architecture-slots guideSteps)
+  useEffect(() => {
+    const onOpen = (e: Event) => {
+      if ((e as CustomEvent<string>).detail !== 'feedback') return
+      setSentNo(null)
+      setError(null)
+      setScreen(cleanScreenPath(pathname) ?? '')
+      setIsOpen(true)
+      ref.current?.showModal()
+    }
+    window.addEventListener(GUIDE_OPEN_EVENT, onOpen)
+    return () => window.removeEventListener(GUIDE_OPEN_EVENT, onOpen)
+  }, [pathname])
 
   // 폼이 그려진 뒤 제목 칸으로 — 첫 칸(종류)이 아니라 주로 적을 칸에 둔다(Modern Web Guidance `dialog` "주 칸에 autofocus")
   useEffect(() => {

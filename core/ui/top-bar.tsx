@@ -10,6 +10,7 @@ import { topBarText as t } from '@/core/locales/ko'
 import { showDate } from './date'
 import { Icon } from './nav-icon'
 import { GlobalSearch } from './global-search'
+import { TASK_GUIDE_EVENT, type TaskView } from '@/core/domain/task-guide'
 
 export type Me = { name: string; email: string; roleLabel: string }
 
@@ -28,9 +29,11 @@ export function unreadBadge(n: number): string | null {
  * 바깥을 누르거나 Esc 를 누르면 닫는다.
  */
 export function TopBar({
-  matches, locale, bell, me, profileMenu, actions,
+  matches, locale, bell, me, profileMenu, tasks, actions,
 }: {
   matches: NavMatch[]; locale: string; bell: BellDto | null; me: Me; profileMenu: NavLink[]
+  /** 업무 안내(screens "업무 안내", 리뷰 R-343) — 레이아웃이 권한 · 기능 · 연결된 임직원으로 판정해 넘긴 업무. 비면 프로필 메뉴 줄도 없다 */
+  tasks: TaskView[]
   /**
    * 머리 자리(`top.actions`)의 조각 — 레이아웃(서버)이 그려 넘긴다. 머리는 클라이언트라 모듈을 모르고 받은 것만 놓는다
    * (04-architecture, 리뷰 R-46 — 의견 보내기). 알림 종 버튼과 프로필 사이에 선다.
@@ -77,7 +80,7 @@ export function TopBar({
       </nav>
 
       {/* 전체 검색 — 경로 오른쪽 · 종 버튼 왼쪽(screens "전체 검색", 단계 U-10) */}
-      <GlobalSearch locale={locale} />
+      <GlobalSearch locale={locale} tasks={tasks} />
 
       <div className="top__tools" ref={root}>
         {bell && (
@@ -151,6 +154,17 @@ export function TopBar({
                 {m.label}
               </a>
             ))}
+            {tasks.length > 0 && (
+              // 메뉴를 닫고 검색 칸의 업무 목록을 연다 — 화면을 옮기지 않으므로 링크가 아니라 버튼
+              <button
+                type="button"
+                className="pop__item"
+                onClick={() => { setOpen(null); window.dispatchEvent(new Event(TASK_GUIDE_EVENT)) }}
+              >
+                <Icon name="search" />
+                {t.taskGuide}
+              </button>
+            )}
             <a href={href('/password')} className="pop__item">
               <Icon name="password" />
               {t.password}

@@ -2,6 +2,8 @@ import { common } from '@/core/locales/ko'
 import type { ImportGuideSpec } from '@/core/ui/import-guide'
 
 export const ko = {
+  // 업무 안내의 단계 이름(flows/core-common 49 · 리뷰 R-343)
+  costTaskStep: { assetPurchase: '구매 정보 입력', contractRegister: '계약 등록', renewList: '갱신 예정', renew: '갱신' },
   /** 대시보드 시작 순서의 단계(flows/core-common 49, screens/lifecycle-dashboard "시작 순서", 리뷰 R-342) */
   contractStartStep: { label: '계약', sub: '금액 · 갱신일', button: '계약 등록' },
   /** 자산 상세 "라이프사이클" 머리의 취득일 이름(lifecycle-1217 README) */

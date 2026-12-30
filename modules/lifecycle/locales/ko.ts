@@ -9,6 +9,8 @@ function andJosa(word: string): string {
 }
 
 export const ko = {
+  // 업무 안내의 단계 이름(flows/core-common 49 · 리뷰 R-343)
+  lcTaskStep: { assetAssign: '자산 할당', assetReturn: '회수 접수', assetRegister: '자산 등록' },
   ...common,
   searchDisposed: '폐기',
 
@@ -362,6 +364,7 @@ export const ko = {
     title: '시작 순서',
     progress: (done: number, all: number) => `${done} / ${all} 완료`,
     hide: '숨기기',
+    guide: '업무 안내',
     done: '완료',
     failed: '숨기지 못했습니다. 다시 시도하십시오.',
   },

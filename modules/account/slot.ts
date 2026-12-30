@@ -32,7 +32,12 @@ export const slot: Slot = {
   // 전체 검색의 묶음(04-architecture `search`, 단계 U-10). 목록 화면과 같은 조회 권한 — 지연 로더로 service 를 부른다
   search: [{ kind: 'software', order: 30, can: canReadSoftware, load: async (ctx, q, limit) => (await import('./service')).listSoftwareHits(ctx, q, limit) }],
   // 대시보드 시작 순서의 단계(04-architecture-slots `guideSteps`, flows/core-common 49 · 리뷰 R-342)
-  guideSteps: [{
+  guideSteps: [
+    { task: true, id: 'account-assign', label: ko.accTaskStep.accountAssign, href: '/accounts?new=1', can: canManageAccount },
+    // 퇴사 정리 상자(임직원 상세)에서 해제한다 — 사람을 골라야 하므로 목록으로
+    { task: true, id: 'account-release', label: ko.accTaskStep.accountRelease, href: '/people', can: canManageAccount },
+    { task: true, id: 'software-register', label: ko.accTaskStep.softwareRegister, href: '/software?new=1', can: canManageAccount },
+  {
     id: 'software', ...ko.softwareStartStep, href: '/software?new=1', can: canManageAccount,
     done: async () => { const { findStartStepState } = await import('./service'); return () => findStartStepState() },
   }],
