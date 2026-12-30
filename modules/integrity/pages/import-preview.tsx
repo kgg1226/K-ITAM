@@ -87,6 +87,7 @@ export default async function ImportPreviewPage(props: { params: Promise<{ local
                         {ko.importMatch[r.conflict.matchType]} — {columnOf(r.conflict.field)}: {ko.importOld} {r.conflict.oldValue ?? ko.importBlankCell} · {ko.importNew} {r.conflict.newValue}
                       </p>
                     )}
+                    {r.notes.map((n) => <p key={n} className="import__why import__why--kept">{n}</p>)}
                     {r.errors.map((e) => <p key={e} className="import__why import__why--error">{e}</p>)}
                   </td>
                 </tr>

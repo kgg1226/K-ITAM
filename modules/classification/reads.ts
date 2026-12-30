@@ -10,7 +10,7 @@ import type { AttrDefDto, ClassDto, ClassLifeDto, ClassPathDto } from './dto'
 // 공개 함수가 돌려주는 타입도 여기서 내보낸다. 상대 모듈은 dto.ts 를 직접 보지 않는다.
 export type { AttrDefDto, AttrType, ClassDto, ClassLifeDto, ClassPathDto } from './dto'
 import { listAttrDefs, listAttrEmptyAssets } from './service'
-import { validateAttrValues } from './rules'
+import { matchClassPath, validateAttrValues } from './rules'
 
 const MAX_DEPTH = 3
 
@@ -176,6 +176,21 @@ export async function findLeafClassByCode(ctx: Ctx, code: string): Promise<{ id:
   })
   if (!row || row._count.children > 0) return null
   return { id: row.id, code: row.code }
+}
+
+/**
+ * 분류 칸의 값 하나로 최하위 분류를 찾는다 — 분류 **코드**를 먼저 보고, 없으면 최상위부터의 **경로**(`IT 장비 > 노트북`, 구분 기호 `>` · `›`)로
+ * 찾는다(03-flows 14 "가져오는 칸", 03-decisions 13-402 ② · 리뷰 R-355). 내보낸 자산 목록의 분류 열이 경로라서 그대로 다시 가져올 수 있게 한다.
+ * 같은 경로의 최하위 분류가 둘 이상이면 `dup`(코드로 적어야 한다), 상위 분류이거나 없으면 null.
+ * `leaves` 를 넘기면 다시 읽지 않는다 — 한 파일의 여러 행이 한 번만 읽는다.
+ */
+export async function findLeafClassByCodeOrPath(
+  ctx: Ctx, text: string, leaves?: ClassPathDto[],
+): Promise<{ id: string; code: string } | 'dup' | null> {
+  requireRead(ctx)
+  const byCode = await findLeafClassByCode(ctx, text.trim())
+  if (byCode) return byCode
+  return matchClassPath(leaves ?? await listLeafClassPaths(ctx), text)
 }
 
 /**

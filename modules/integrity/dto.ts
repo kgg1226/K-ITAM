@@ -36,6 +36,8 @@ export type PreviewRowDto = {
     newValue: string
   } | null
   errors: string[]
+  /** 기존 값을 유지한 칸의 회색 한 줄(03-flows 14 "내보낸 파일을 다시 가져올 때", 리뷰 R-355) — 엑셀 지수 표기 · 앞자리 0 */
+  notes: string[]
 }
 
 export type ImportPreviewDto = {

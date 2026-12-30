@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   assetNoTail, attrScopeIds, childLevel, classHintKeys, cleanOptions, countByValue, countValued, diffAttrDefs, emptyLiveRows, isEmptyAttrValue,
   isValidCode, isValidKey, matchTemplate, mergeAttrDefs, planClassMove, removedOptionInUse, requiredBlockGroups, reservedAttrError,
-  subtreeOf, validateAttrValues, type ClassLink,
-} from './rules'
+  subtreeOf, validateAttrValues, type ClassLink, matchClassPath } from './rules'
 import type { AttrDefDto } from './dto'
 import { ko } from './locales/ko'
 import { ATTR_TEMPLATES } from './templates'
@@ -356,5 +355,27 @@ describe('classHintKeys — 분류 관리 빈 목록 · 오른쪽 안내(03-deci
     expect(ko.classEmptyView).toBe('등록된 분류가 없습니다.')
     expect(ko.classPickHintView).toBe('분류를 선택하면 상세가 표시됩니다.')
     expect(ko.classEmptyView).not.toContain('분류 추가')
+  })
+})
+
+describe('분류 경로로 최하위 분류 찾기 — 03-decisions 13-402 ② · 리뷰 R-355', () => {
+  const leaves = [
+    { id: 'nb', names: ['IT 장비', '노트북'], codes: ['IT', 'NB'] },
+    { id: 'mo', names: ['IT 장비', '모바일'], codes: ['IT', 'MO'] },
+    { id: 'm1', names: ['사무용품', '모니터'], codes: ['OF', 'MON1'] },
+    { id: 'm2', names: ['사무용품', '모니터'], codes: ['OF2', 'MON2'] },
+    { id: 'top', names: ['소모품'], codes: ['SUP'] },
+  ]
+  it('두 구분 기호 · 공백 차이를 받는다', () => {
+    expect(matchClassPath(leaves, 'IT 장비 > 노트북')).toEqual({ id: 'nb', code: 'NB' })
+    expect(matchClassPath(leaves, 'IT 장비 › 모바일')).toEqual({ id: 'mo', code: 'MO' })
+    expect(matchClassPath(leaves, ' IT 장비>노트북 ')).toEqual({ id: 'nb', code: 'NB' })
+    expect(matchClassPath(leaves, '소모품')).toEqual({ id: 'top', code: 'SUP' })
+  })
+  it('상위 분류 · 없는 경로는 null, 같은 경로가 둘이면 dup', () => {
+    expect(matchClassPath(leaves, 'IT 장비')).toBeNull()
+    expect(matchClassPath(leaves, 'IT 장비 > 태블릿')).toBeNull()
+    expect(matchClassPath(leaves, 'IT 장비 > ')).toBeNull()
+    expect(matchClassPath(leaves, '사무용품 > 모니터')).toBe('dup')
   })
 })

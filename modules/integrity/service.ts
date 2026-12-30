@@ -12,7 +12,8 @@ import type { Ctx } from '@/core/domain/auth/ctx'
 import { canImportAssets, canRevertImport } from '@/core/domain/auth/policy'
 import { Conflict, Invalid, NotFound } from '@/core/domain/errors'
 import { CsvError, parseCsv } from '@/core/domain/csv/parse'
-import { kstStamp, kstToday } from '@/core/domain/day'
+import { kstStamp, kstToday, readImportDay } from '@/core/domain/day'
+import { maskName } from '@/core/domain/mask'
 import { toCsv } from '@/core/domain/csv/write'
 import { writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
 import { actorNameLabeler } from '@/core/app/account/names'
@@ -22,14 +23,14 @@ import {
 } from '@/core/app/asset/import'
 import { hasAnyAsset, listAssetBriefs, listAssetsByKeys, type ImportAssetDto } from '@/modules/lifecycle/reads'
 import {
-  findLeafClassByCode, getClassCode, listLeafClassPaths, listRemovableClassIds, listResolvedAttrDefs, validateAttrs, type AttrDefDto, type ClassPathDto,
+  findLeafClassByCodeOrPath, getClassCode, listLeafClassPaths, listRemovableClassIds, listResolvedAttrDefs, validateAttrs, type AttrDefDto, type ClassPathDto,
 } from '@/modules/classification/reads'
-import { findPersonByEmail, getAssignTarget } from '@/modules/directory/reads'
+import { findPersonByEmail, getAssignTarget, listPersonNames } from '@/modules/directory/reads'
 import type {
   ImportBatchDto, ImportPreviewDto, ImportTemplateClassDto, ImportTemplateDto, PreviewRowDto, RevertPlanDto,
 } from './dto'
 import {
-  COLUMNS, DISPOSE_NOT_IMPORTED, MEDIA_NOT_IMPORTED, applyValues, attrFormatLabel, buildTemplate, changeLines, columnOf, dayError, isExampleRow, isMediaAssignRow, matchRow, planTransition, readAttrValue, readHeader,
+  COLUMNS, DISPOSE_NOT_IMPORTED, MEDIA_NOT_IMPORTED, ROUNDTRIP, TEXT_FIELDS, applyValues, isExcelExponent, isSameHolderName, keepReason, lostLeadingZeros, attrFormatLabel, buildTemplate, changeLines, columnOf, dayError, isExampleRow, isMediaAssignRow, matchRow, planTransition, readAttrValue, readHeader,
   readOpStatus, readRow, templateFilename, type Descriptive, type Header, type RowValues,
 } from './rules'
 import { ko } from './locales/ko'
@@ -111,12 +112,17 @@ async function planRows(ctx: Ctx, all: RowValues[]): Promise<{ planned: Planned[
   const rows = all.map((row, i) => ({ row, rowNo: i + 2 })).filter((x) => !isExampleRow(x.row.values)) // 머리글이 1행
   const examples = all.length - rows.length
   const nos = rows.map((r) => r.row.values.assetNo).filter((x): x is string => Boolean(x))
-  const serials = rows.map((r) => r.row.values.serial).filter((x): x is string => Boolean(x))
+  // 엑셀 지수 표기 시리얼은 대조 키로 쓰지 않는다(03-flows 14 "내보낸 파일을 다시 가져올 때", 13-402 ③) — 앞 여섯 자리가 같은 두 장비가 같은 값이 된다
+  const keySerial = (x: string | undefined) => (x && !isExcelExponent(x) ? x : undefined)
+  const serials = rows.map((r) => keySerial(r.row.values.serial)).filter((x): x is string => Boolean(x))
   const assets = await listAssetsByKeys(ctx, nos, serials)
   const byNo = new Map(assets.map((a) => [a.assetNo, a]))
   const bySerial = new Map(assets.filter((a) => a.serial).map((a) => [a.serial!, a]))
+  // 지금 사용자의 이름 — 사용자 칸의 이름이 지금 사용자와 같은지만 본다(13-402 ②). 화면으로 보내지 않고 이름으로 사람을 찾지 않는다
+  const holderNames = await listPersonNames(ctx, assets.map((a) => a.holderId).filter((x): x is string => Boolean(x)))
+  let leaves: ClassPathDto[] | undefined
 
-  const classes = new Map<string, { id: string; code: string } | null>()
+  const classes = new Map<string, { id: string; code: string } | 'dup' | null>()
   /** 분류 id → 코드. 미리보기 줄이 분류를 id 가 아니라 CSV 의 분류 코드로 적는다(리뷰 R-82 가) */
   const codeOfClass = new Map<string, string>()
   const defsOf = new Map<string, AttrDefDto[]>()
@@ -129,52 +135,81 @@ async function planRows(ctx: Ctx, all: RowValues[]): Promise<{ planned: Planned[
   const out: Planned[] = []
 
   for (const { row, rowNo } of rows) {
-    const v = row.values
+    // 유지한 칸은 이 행의 값에서 뺀다 — 미리보기와 적용이 같은 계획을 쓰므로 원본 행은 건드리지 않는다
+    const v = { ...row.values }
     const errors: string[] = []
-    const base: Planned = { rowNo, kind: 'ERROR', assetNo: v.assetNo ?? null, label: v.name ?? v.assetNo ?? v.serial ?? '—', changes: [], action: null, conflict: null, errors }
+    /** 기존 값을 유지한 칸의 회색 한 줄(03-flows 14 "내보낸 파일을 다시 가져올 때") */
+    const notes: string[] = []
+    const base: Planned = { rowNo, kind: 'ERROR', assetNo: v.assetNo ?? null, label: v.name ?? v.assetNo ?? v.serial ?? '—', changes: [], action: null, conflict: null, errors, notes }
 
     // 같은 파일 안의 겹침 — 두 행이 같은 자산을 고치면 뒤 행이 앞 행을 덮는다
     if (v.assetNo) {
       if (seenNo.has(v.assetNo)) errors.push(`${seenNo.get(v.assetNo)}행과 자산번호가 같습니다.`)
       else seenNo.set(v.assetNo, rowNo)
     }
-    if (v.serial) {
-      if (seenSerial.has(v.serial)) errors.push(`${seenSerial.get(v.serial)}행과 시리얼이 같습니다.`)
-      else seenSerial.set(v.serial, rowNo)
+    if (keySerial(v.serial)) {
+      if (seenSerial.has(v.serial!)) errors.push(`${seenSerial.get(v.serial!)}행과 시리얼이 같습니다.`)
+      else seenSerial.set(v.serial!, rowNo)
     }
     for (const field of ['warrantyUntil', 'eolUntil'] as const) {
       const e = dayError(columnOf(field), v[field])
       if (e) errors.push(e)
+      // `2027/7/2` · `2027-07-02 00:00` 도 받아 `YYYY-MM-DD` 로 비교 · 저장한다(13-402 ⑤)
+      else if (v[field] !== undefined) v[field] = readImportDay(v[field]!)!
     }
     const opStatus = v.opStatus ? readOpStatus(v.opStatus) : undefined
-    if (v.opStatus && !opStatus) errors.push(`운영 상태 "${v.opStatus}" 를 모릅니다. 사용 중 · 초기화 필요 · 재고 · 수리 중 가운데 하나로 적으십시오.`)
+    if (v.opStatus && !opStatus) errors.push(ROUNDTRIP.opStatus(v.opStatus))
 
     let classId: string | null | undefined
     if (v.classCode) {
-      if (!classes.has(v.classCode)) classes.set(v.classCode, await findLeafClassByCode(ctx, v.classCode))
+      // 분류 코드 또는 최상위부터의 경로(내보낸 자산 목록의 분류 열, 13-402 ②)
+      if (!classes.has(v.classCode)) {
+        leaves ??= await listLeafClassPaths(ctx)
+        classes.set(v.classCode, await findLeafClassByCodeOrPath(ctx, v.classCode, leaves))
+      }
       const c = classes.get(v.classCode)
-      if (!c) errors.push(`분류 코드 "${v.classCode}" 가 없거나 최하위 분류가 아닙니다.`)
+      if (c === 'dup') errors.push(ROUNDTRIP.classDup(v.classCode))
+      else if (!c) errors.push(ROUNDTRIP.classMissing(v.classCode))
       else { classId = c.id; codeOfClass.set(c.id, c.code) }
     }
     let holderId: string | undefined
-    if (v.holderEmail) {
+    // `@` 가 없는 사용자 칸은 이름이다 — 지금 사용자와 같은지만 아래에서 본다(13-402 ②)
+    const holderName = v.holderEmail && !v.holderEmail.includes('@') ? v.holderEmail : undefined
+    if (v.holderEmail && !holderName) {
       if (!people.has(v.holderEmail)) people.set(v.holderEmail, await findPersonByEmail(ctx, v.holderEmail))
       const p = people.get(v.holderEmail)
-      if (!p) errors.push(`사용자 ${v.holderEmail} 를 임직원에서 찾지 못했습니다.`)
-      else if (p.status === 'LEFT') errors.push(`사용자 ${v.holderEmail} 는 퇴사했습니다. 퇴사자에게는 할당하지 않습니다.`)
+      if (!p) errors.push(ROUNDTRIP.holderMissing(v.holderEmail))
+      else if (p.status === 'LEFT') errors.push(ROUNDTRIP.holderLeft(v.holderEmail))
       else holderId = p.id
     }
 
+    // 대조 키 — 지수 표기 시리얼과 자산번호로 찾은 자산의 시리얼에서 앞자리 0만 빠진 값은 대조에 쓰지 않는다(03-flows 14, 13-402 ③)
+    const byNoHit = v.assetNo ? byNo.get(v.assetNo) ?? null : null
+    const serialKey = keySerial(v.serial) && !(byNoHit && lostLeadingZeros(byNoHit.serial, v.serial!)) ? v.serial : undefined
     const found = matchRow(
-      { assetNo: v.assetNo, serial: v.serial },
-      v.assetNo ? byNo.get(v.assetNo) ?? null : null,
-      v.serial ? bySerial.get(v.serial) ?? null : null,
+      { assetNo: v.assetNo, serial: serialKey },
+      byNoHit,
+      serialKey ? bySerial.get(serialKey) ?? null : null,
     )
     if (found.kind === 'CONFLICT') {
       out.push({ ...base, kind: 'CONFLICT', conflict: found, errors: [] })
       continue
     }
     const existing = found.kind === 'MATCH' ? assets.find((a) => a.id === found.assetId)! : null
+    if (holderName) {
+      const now = existing?.holderId ? holderNames.get(existing.holderId) : undefined
+      if (existing?.holderId && isSameHolderName(holderName, now, maskName(now))) holderId = existing.holderId
+      else errors.push(ROUNDTRIP.holderName(holderName))
+    }
+    // 스프레드시트가 바꾼 텍스트 칸(13-402 ③) — 기존 자산은 기존 값을 유지하고 알리며, 신규 자산의 지수 표기는 오류다
+    for (const f of TEXT_FIELDS) {
+      const got = v[f]
+      if (got === undefined) continue
+      if (existing) {
+        const why = keepReason(existing[f], got)
+        if (why) { delete v[f]; notes.push(why === 'exponent' ? ROUNDTRIP.keptExponent(columnOf(f)) : ROUNDTRIP.keptZeros(columnOf(f))) }
+      } else if (isExcelExponent(got)) errors.push(ROUNDTRIP.exponent(columnOf(f), got))
+    }
     if (!existing && !v.name) errors.push('새 자산은 이름이 있어야 합니다.')
     // 폐기는 가져오기로 하지 않는다(03-decisions 13-10, 05-questions R35-1 (가)) — 최고 관리자여도 같다.
     // 이미 폐기한 자산의 "폐기" 는 바꾸는 것이 아니므로 이 오류가 아니다(리뷰 51 둘째 판)
@@ -188,7 +223,18 @@ async function planRows(ctx: Ctx, all: RowValues[]): Promise<{ planned: Planned[
     if (target && Object.keys(row.attrs).length > 0) {
       if (!defsOf.has(target)) defsOf.set(target, await listResolvedAttrDefs(ctx, target))
       const types = new Map(defsOf.get(target)!.map((d) => [d.key, d.type]))
-      attrs = Object.fromEntries(Object.entries(row.attrs).map(([k, raw]) => [k, types.has(k) ? readAttrValue(types.get(k)!, raw) : raw]))
+      // `text` 속성도 시리얼과 같다(13-402 ③) — `202612310001` → `2.02612E+11`, `007` → `7`
+      const kept = new Set<string>()
+      for (const [k, raw] of Object.entries(row.attrs)) {
+        if (types.get(k) !== 'text') continue
+        const col = columnOf(`attrs.${k}`)
+        if (existing) {
+          const was = existing.attrs[k]
+          const why = keepReason(typeof was === 'string' ? was : null, raw)
+          if (why) { kept.add(k); notes.push(why === 'exponent' ? ROUNDTRIP.keptExponent(col) : ROUNDTRIP.keptZeros(col)) }
+        } else if (isExcelExponent(raw)) errors.push(ROUNDTRIP.exponent(col, raw))
+      }
+      attrs = Object.fromEntries(Object.entries(row.attrs).filter(([k]) => !kept.has(k)).map(([k, raw]) => [k, types.has(k) ? readAttrValue(types.get(k)!, raw) : raw]))
     }
     const { next, changed } = applyValues(cur, v, attrs, classId)
     // 보조저장매체 배정은 가져오기로 하지 않는다(13-260) — 지금과 같은 사용자는 바뀜이 없으므로 오류가 아니다

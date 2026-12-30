@@ -187,7 +187,10 @@ describe('월간 묶음 — 내보내기 한 번으로 증적 세 건 (완료 �
     await pc('=HYPERLINK("http://x","y")')
     await runMonthlyExport(nextMonth9)
     const { files } = await filesOf(P0)
-    expect(table(files.get('자산 현황.csv')!)[1]![1]).toBe(`'=HYPERLINK("http://x","y")`)
+    const text = files.get('자산 현황.csv')!
+    expect(text).toContain(`"'=HYPERLINK(""http://x"",""y"")"`)
+    // 다시 읽으면 가져오기가 수식 방지 `'` 를 뗀다(03-decisions 13-402 ④ · 리뷰 R-355)
+    expect(table(text)[1]![1]).toBe('=HYPERLINK("http://x","y")')
   })
 })
 
