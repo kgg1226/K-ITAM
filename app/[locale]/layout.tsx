@@ -1,4 +1,6 @@
+import { notFound } from 'next/navigation'
 import { optionalCtx } from '@/core/auth/require-ctx'
+import { isLocale } from '@/core/domain/auth/locale-path'
 import { navMatches, navSections, profileMenuOf, taskGuideOf } from '@/core/slots'
 import { canReadInbox, isSuperadmin } from '@/core/domain/auth/policy'
 import { groupNamesOf } from '@/core/app/access/perms'
@@ -15,6 +17,8 @@ const SERVICE_NAME = 'K-ITAM'
 // <html> 과 <body> 는 app/layout.tsx 에만 있다. 여기서 또 렌더하면 중첩된다.
 export default async function LocaleLayout(props: LayoutProps<'/[locale]'>) {
   const { locale } = await props.params
+  // 지원하지 않는 언어면 404 — proxy.ts 의 같은 확인에 더한 두 번째 확인이다(07-permissions-session "요청 입구 검사의 적용 범위", 13-420)
+  if (!isLocale(locale)) notFound()
   // 로그인 화면도 이 레이아웃을 지난다. 세션이 없으면 메뉴 · 상단을 그리지 않는다.
   const ctx = await optionalCtx()
   if (!ctx) {

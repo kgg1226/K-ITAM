@@ -13,6 +13,7 @@ import { featureOfPath, isFeatureOn } from '@/core/domain/features'
 import { featuresNow } from '@/core/app/settings/features'
 import { endedOfToken } from '@/core/app/access/multi-device'
 import { endedParam } from '@/core/domain/access/multi-device'
+import { isUnknownLocalePath } from '@/core/domain/auth/locale-path'
 
 // /api/health 는 배포가 로그인 없이 부른다(step-9). 본문은 ok/down 한 마디다.
 // 기기 등록 화면 · 기기 확인 상태는 비밀번호 단계를 지난 사람(세션 없음, 쿠키 `ledger_step`)이 연다 — 그 판정은 각자 한다(13-348)
@@ -38,6 +39,12 @@ function denied(pathname: string) {
     status: 403,
     headers: { 'content-type': 'text/plain; charset=utf-8' },
   })
+}
+
+/** 404. api 는 toResponse 의 NotFound 와 같은 본문, 화면은 글자 한 줄 — 어느 쪽도 화면의 자료를 싣지 않는다 */
+function notFound(pathname: string) {
+  if (pathname.startsWith('/api/')) return NextResponse.json({ message: '찾을 수 없습니다.' }, { status: 404 })
+  return new NextResponse('찾을 수 없습니다.', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } })
 }
 
 /**
@@ -90,6 +97,10 @@ function dropSessionCookies(req: NextRequest, res: NextResponse): NextResponse {
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl
   const ip = clientIp(req.headers)
+
+  // 0 · 지원하지 않는 언어의 화면 주소는 404 — 화면을 그리지 않으므로 자료를 조회하지 않는다. 적용 범위(아래 config)에
+  //     빈틈이 생겨도 화면이 열리지 않게 하는 두 번째 확인이다(07-permissions-session "요청 입구 검사의 적용 범위", 13-420)
+  if (isUnknownLocalePath(pathname, { dev: process.env.NODE_ENV === 'development' })) return notFound(pathname)
 
   // 1 · 자동 차단된 IP — 인증보다 앞, 모든 경로. 막히면 로그인 화면조차 보이지 않는다(03-flows 3).
   if (await isBlockedIp(ip)) return denied(pathname)
@@ -168,7 +179,9 @@ export async function proxy(req: NextRequest) {
 }
 
 export const config = {
-  // _next 전체를 뺀다. static·image 만 빼면 dev 의 /_next/hmr 웹소켓까지 이 함수를 타고,
-  // 업그레이드 요청에 리다이렉트가 돌아가 핸드셰이크가 깨진다.
-  matcher: ['/((?!_next/|favicon.ico|.*\\.).*)'],
+  // 제외는 이름으로만 지정한다(07-permissions-session "요청 입구 검사의 적용 범위", 13-420) — Next.js 의 정적 파일(static ·
+  // image), 개발 서버의 자동 새로 고침 웹소켓(hmr · webpack-hmr — 이 함수를 타면 업그레이드 요청에 리다이렉트가 돌아가 핸드셰이크가
+  // 깨진다), favicon.ico. 점이 든 주소나 `_next/` 의 다른 주소를 통째로 빼면 그 주소의 화면이 검사 없이 열린다.
+  // 새로 뺄 파일은 설계 문서의 표를 먼저 고친다. 구조 테스트 tests/arch/proxy-matcher.test.ts 가 범위를 확인한다.
+  matcher: ['/((?!_next/static/|_next/image$|_next/hmr$|_next/webpack-hmr$|favicon\\.ico$).*)'],
 }
