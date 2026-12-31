@@ -17,6 +17,9 @@ import { FilterBar } from '@/core/ui/filter-bar'
 import { CheckMenu } from '@/core/ui/check-menu'
 import { ScrollToNow } from '@/core/ui/scroll-to-now'
 
+/** 브라우저 탭 제목 — 화면 머리와 같은 상수(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+export const metadata = { title: t.title }
+
 export default async function NotificationsPage(props: {
   params: Promise<{ locale: string }>
   /** 탭(`tab=all`, 처음은 안 읽음) · 종류는 여럿 고른다(R-36) — `kind=a&kind=b`. 한 알림은 종류가 하나라 늘 OR */

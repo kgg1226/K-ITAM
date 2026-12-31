@@ -23,6 +23,9 @@ const MONTHS = [3, 6, 12] as const
 /** 범주색 여섯(design-system "차트") — 팀이 더 많으면 차례대로 돈다 */
 const TONES = 6
 
+/** 브라우저 탭 제목 — 화면 머리와 같은 상수(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+export const metadata = { title: t.title }
+
 /**
  * 팀별 1인당 소프트웨어 월간 비용(screens "재무 상세" `/finance/team-cost`, 03-flows 13 표 "팀별 1인당 월 비용", 03-decisions 13-185, 리뷰 R-100,
  * 기준 시안 `docs/design/mockup/finance-1204/Finance-TeamCost`). 비용·계약 비교 탭 팀별의 "1인당 월간 비용 추이 →" 에서 들어온다. `cost` 조회와

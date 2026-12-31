@@ -1,1 +1,1 @@
-export { default } from '@/modules/loss/pages/violations'
+export { default, metadata } from '@/modules/loss/pages/violations'

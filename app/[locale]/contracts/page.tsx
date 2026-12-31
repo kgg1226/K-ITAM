@@ -1,1 +1,1 @@
-export { default } from '@/modules/cost/pages/contract-list'
+export { default, metadata } from '@/modules/cost/pages/contract-list'

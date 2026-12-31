@@ -11,6 +11,10 @@ import { authText } from '@/core/locales/ko'
 import { LoginForm } from '@/core/ui/login-form'
 import { kstStamp } from '@/core/domain/day'
 import { safeNextPath } from '@/core/domain/auth/next-path'
+import { loginText } from '@/core/locales/ko'
+
+/** 브라우저 탭 제목 — 화면 머리와 같은 상수(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+export const metadata = { title: loginText.tabTitle }
 
 export default async function LoginPage(props: { searchParams: Promise<{ error?: string; ended?: string; at?: string; step?: string; next?: string | string[] }> }) {
   // 요청 때 읽는다 — 빌드 때 미리 그리면 DB 가 없는 빌드에서 깨지고, 바꾼 회사명이 보이지 않는다.

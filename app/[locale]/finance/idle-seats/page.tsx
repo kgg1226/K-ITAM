@@ -1,1 +1,1 @@
-export { default } from '@/modules/cost/pages/finance-idle-seats'
+export { default, metadata } from '@/modules/cost/pages/finance-idle-seats'

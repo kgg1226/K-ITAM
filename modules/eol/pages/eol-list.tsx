@@ -13,6 +13,9 @@ import { ConfirmButton, HwEditor } from './eol-actions'
 import { reasonLine } from '../rules'
 import { osEditionText } from '@/core/locales/ko'
 
+/** 브라우저 탭 제목 — 화면 머리와 같은 상수(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+export const metadata = { title: ko.title }
+
 /**
  * 보안 지원 종료 목록. 조회는 전사 공개, 확인과 하드웨어 등록은 관리자만(07-permissions).
  *

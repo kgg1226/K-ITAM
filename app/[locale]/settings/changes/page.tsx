@@ -4,7 +4,7 @@ import { PersonSub } from '@/core/ui/person-sub'
 // 변경 이력. 목록은 최소 정보만 내려보내고, 상세는 고른 한 건만 더 읽는다.
 // 자바스크립트를 쓰지 않는다 — 펼치기도 링크로 처리한다.
 import { requireCtx } from '@/core/auth/require-ctx'
-import { canExport } from '@/core/domain/auth/policy'
+import { canExport, canOpenChangeTarget } from '@/core/domain/auth/policy'
 import { exportChangesHref } from '@/core/ui/export-pick'
 import { orNotFound, uuidOrUndefined } from '@/core/http/page-guard'
 import { changeTargetHref, personHref } from '@/core/ui/links'
@@ -117,9 +117,12 @@ function DeployLine({ d }: { d: DeployMark }) {
   )
 }
 
-/** 변경 이력 행의 대상 이름 — 상세가 있고 지워지지 않은 대상이면 그 상세로 가는 링크 */
-function TargetName({ locale, row }: { locale: string; row: Pick<ChangeRowDto, 'entity' | 'label' | 'targetId' | 'targetSub'> }) {
-  const go = row.targetId ? changeTargetHref(locale, row.entity, row.targetId) : null
+/**
+ * 변경 이력 행의 대상 이름 — 상세가 있고 지워지지 않은 대상이며 그 상세를 열 권한이 있으면 링크(13-404 ④ · 리뷰 R-357).
+ * 권한이 없으면 글자로 둔다 — 링크를 누르면 404 가 된다
+ */
+function TargetName({ locale, row, open }: { locale: string; row: Pick<ChangeRowDto, 'entity' | 'label' | 'targetId' | 'targetSub'>; open: boolean }) {
+  const go = row.targetId && open ? changeTargetHref(locale, row.entity, row.targetId) : null
   return (
     <>
       {go ? <Link href={go}>{row.label}</Link> : row.label}
@@ -128,6 +131,9 @@ function TargetName({ locale, row }: { locale: string; row: Pick<ChangeRowDto, '
     </>
   )
 }
+
+/** 브라우저 탭 제목 — 화면 머리와 같은 상수(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+export const metadata = { title: w.title }
 
 export default async function ChangesPage(props: {
   params: Promise<{ locale: string }>
@@ -203,7 +209,7 @@ export default async function ChangesPage(props: {
             {/* 대상 → 그 상세(step-U 연결 이동 표). 상세가 없는 종류 · 지워진 대상은 글자 */}
             {r.label ? (r.deploy
               ? <> · <span className="changes__commit">{r.label}</span></>
-              : <> · <TargetName locale={locale} row={r} /></>) : null}
+              : <> · <TargetName locale={locale} row={r} open={canOpenChangeTarget(ctx, r.entity)} /></>) : null}
           </td>
           {/* 변경 내용 한 줄 — core 가 전 · 후를 견줘 만든다(03-decisions 13-25) */}
           {/* 이벤트의 고유한 말(해지 · 퇴사 처리 …)을 맨 앞에 — 작업명이 열 가지로 모인 만큼 무엇을 했는지 여기서 가른다(13-100) */}

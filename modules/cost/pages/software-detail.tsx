@@ -41,6 +41,9 @@ const FIRST_TAB: TabKey = 'accounts'
 type Q = string | string[] | undefined
 const one = (v: Q) => (typeof v === 'string' ? v : undefined)
 
+/** 브라우저 탭 제목 — 화면 머리와 같은 상수(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+export const metadata = { title: ko.softwareDetailTitle }
+
 export default async function SoftwareDetailPage(props: {
   params: Promise<{ locale: string; id: string }>
   /** `plan` · `q` · `page` 는 계정 목록의 칩 · 검색 · 쪽, `do` · `pid` 는 오른쪽 영역에 여는 칸(계정 할당 · 플랜 추가 · 수정 · 삭제) */

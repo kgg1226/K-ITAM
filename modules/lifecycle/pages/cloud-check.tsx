@@ -11,6 +11,9 @@ import { cloudText as t } from '@/core/locales/ko'
 import { listCloudClasses } from '../service'
 import { CloudAddedTable } from './cloud-added'
 
+/** 브라우저 탭 제목 — 화면 머리와 같은 상수(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+export const metadata = { title: t.title }
+
 /**
  * 클라우드 목록 대조 결과(03-decisions 13-280 ④ · 03-flows 31 · 리뷰 R-233, 시안 cloud-assets-1217 1안) — 자산 ⋯ "클라우드 목록 대조".
  * 상단 한 줄 "yyyy/mm/dd HH:mm 자동 대조" + 건수(새로 생김 · 연결 후보(있을 때, 13-313 ③) · 목록에 없음 · 그대로 · 오류), "목록에 없음" 은 1 이상이면 주황 · 누르면 자산 목록

@@ -19,6 +19,9 @@ import { AttachmentPanel } from '@/modules/lifecycle/ui'
 import { amount, rate, won } from '@/core/domain/money-view'
 import { assetHref, contractEditHref, contractHref, contractListHref, contractRenewHref, softwareHref } from '@/core/ui/links'
 
+/** 브라우저 탭 제목 — 화면 머리와 같은 상수(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+export const metadata = { title: ko.contractDetailTitle }
+
 export default async function ContractDetailPage(props: {
   params: Promise<{ locale: string; id: string }>
   searchParams?: Promise<{ do?: string | string[] }>

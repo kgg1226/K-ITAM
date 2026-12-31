@@ -1,1 +1,1 @@
-export { default } from '@/modules/ip-guard/pages/login-log'
+export { default, metadata } from '@/modules/ip-guard/pages/login-log'

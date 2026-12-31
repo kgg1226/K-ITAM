@@ -70,6 +70,9 @@ function renewText(days: number): string {
   return daysLeftText(ko.dayEvent.renew, days)
 }
 
+/** 브라우저 탭 제목 — 화면 머리와 같은 상수(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+export const metadata = { title: ko.softwareTitle }
+
 /**
  * 소프트웨어 현황 — **표 + 우측 할당 영역, 위에 요약 카드**(03-decisions ⑩ S-3 · S-7, step-U U-12d, 정본 Ex03).
  * 좌석은 account(층 1), 비용은 이 모듈이 들고 있어 cost 가 소유한다.

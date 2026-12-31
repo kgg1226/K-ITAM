@@ -3,6 +3,10 @@
 import { mustChangePassword } from '@/core/auth/require-ctx'
 import { PasswordForm } from '@/core/ui/password-form'
 import { passwordMinLength } from '@/core/app/settings/password-length'
+import { authText } from '@/core/locales/ko'
+
+/** 브라우저 탭 제목 — 화면 머리와 같은 상수(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+export const metadata = { title: authText.passwordTitle }
 
 export default async function PasswordPage() {
   // 최소 길이는 관리자 설정값(03-decisions 13-338) — 안내 줄 숫자 · 오류 문구가 따른다

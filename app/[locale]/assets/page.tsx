@@ -1,1 +1,1 @@
-export { default } from '@/modules/lifecycle/pages/asset-list'
+export { default, metadata } from '@/modules/lifecycle/pages/asset-list'

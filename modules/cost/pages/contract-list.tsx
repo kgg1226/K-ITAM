@@ -40,6 +40,9 @@ const securityStatus = (c: ContractRowDto): SecurityStatus | null => (c.security
 /** 필터 버튼 · 주기는 여럿 고른다(R-36) — 버튼 줄은 겹칠 수 있어(진행 중 · 90일 안 갱신) 묶음 `stateOp`, 주기는 늘 OR. `security` 는 점검 "보기 →" 의 주소 조건(13-356) */
 type Query = { cycle?: QueryValue; q?: string; state?: QueryValue; stateOp?: QueryValue; security?: QueryValue; page?: string; size?: string }
 
+/** 브라우저 탭 제목 — 화면 머리와 같은 상수(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+export const metadata = { title: ko.contractTitle }
+
 export default async function ContractListPage(props: {
   params: Promise<{ locale: string }>
   searchParams: Promise<Query>

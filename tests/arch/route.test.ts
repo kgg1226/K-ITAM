@@ -21,10 +21,12 @@ const rel = (f: string) => relative(ROOT, f).replace(/\\/g, '/')
 const DYNAMIC = /\[(?!locale\])([^\]]+)\]/g
 
 /**
- * uuid 가 아닌 동적 칸. **남기는 쪽에 이유를 적는다.** 지금은 없다 —
- * 모든 행 id 가 uuid 다(02-data-model).
+ * uuid 가 아닌 동적 칸. **남기는 쪽에 이유를 적는다.** 행 id 는 모두 uuid 다(02-data-model).
  */
-const NOT_UUID: Record<string, string> = {}
+const NOT_UUID: Record<string, string> = {
+  // 등록되지 않은 주소를 메뉴 안의 404 화면으로 그리는 경로다 — 값을 읽지 않고 곧바로 notFound() 한다(13-404 · 리뷰 R-357)
+  '...rest': '등록되지 않은 주소 — 값을 읽지 않는다',
+}
 
 function pages(dir: string): string[] {
   if (!existsSync(dir)) return []
@@ -44,7 +46,7 @@ function code(src: string): string {
 
 /** 한 줄 재수출이면 가리키는 모듈 화면, 아니면 그 페이지 자신. */
 function screenOf(page: string): string {
-  const m = /export\s*\{\s*default\s*\}\s*from\s*['"]@\/([^'"]+)['"]/.exec(code(readFileSync(page, 'utf8')))
+  const m = /export\s*\{\s*default(?:\s*,\s*(?:metadata|generateMetadata))?\s*\}\s*from\s*['"]@\/([^'"]+)['"]/.exec(code(readFileSync(page, 'utf8')))
   if (!m) return page
   for (const ext of ['.tsx', '.ts', '/index.tsx', '/index.ts']) {
     const f = join(ROOT, m[1]! + ext)

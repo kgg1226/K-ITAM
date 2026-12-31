@@ -47,6 +47,9 @@ type Query = {
   size?: string
 }
 
+/** 브라우저 탭 제목 — 화면 머리와 같은 상수(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+export const metadata = { title: ko.accountListTitle }
+
 /**
  * 소프트웨어 계정(소프트웨어의 탭). **양방향 조회** — 소프트웨어로도 사람으로도 좁힌다(screens.md).
  * USER 는 자기 계정만 보이므로 필터를 숨긴다.

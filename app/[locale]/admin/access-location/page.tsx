@@ -1,1 +1,1 @@
-export { default } from '@/modules/ip-guard/pages/access-setting'
+export { default, metadata } from '@/modules/ip-guard/pages/access-setting'

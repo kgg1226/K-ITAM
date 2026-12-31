@@ -24,6 +24,9 @@ import { PeopleInfoCards } from './people-info'
 
 const STATUSES: PersonStatus[] = ['ACTIVE', 'ON_LEAVE', 'LEFT']
 
+/** 브라우저 탭 제목 — 화면 머리와 같은 상수(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+export const metadata = { title: ko.peopleTitle }
+
 export default async function PeopleListPage(props: {
   params: Promise<{ locale: string }>
   searchParams: Promise<{ status?: string; orgId?: string; jobRoleId?: string; grade?: string; security?: string; new?: string; page?: string; size?: string }>
