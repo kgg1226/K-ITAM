@@ -52,19 +52,19 @@ test('소프트웨어 → 플랜 → 계정 할당 → 공용계정 → 일괄 �
   await expect(page.locator('.plan-form__monthly output')).toContainText('₩22,500')
   await page.getByRole('radio', { name: '기타' }).check()
   await expect(page.getByLabel('기타 단가 기준')).toHaveValue('3')
-  await page.click('.plan-form button:has-text("플랜 만들기")')
+  await page.click('.plan-form button:has-text("플랜 추가")')
   await expect(summary).toHaveCount(1)
   // 요약 표의 좌석당 월 단가 — 같은 셈이다
   await expect(summary.first()).toContainText('₩90,000')
 
   await page.getByRole('link', { name: '플랜 추가' }).click()
-  await page.fill('#plan-name', '상한 없음')
+  await page.fill('#plan-name', '무제한')
   // 좌석을 비운다 — null 은 0 과 뜻이 다르다(03-flows 10)
-  await page.click('.plan-form button:has-text("플랜 만들기")')
+  await page.click('.plan-form button:has-text("플랜 추가")')
   await expect(summary).toHaveCount(2)
   // 상한이 없으면 막대 없이 "사용 n시트"(13-193 ①) — 상한 숫자 · "무제한" 은 적지 않는다
-  await expect(summary.filter({ hasText: '상한 없음' }).locator('.seat-use__used')).toHaveText(/^사용 \d+시트$/)
-  await expect(summary.filter({ hasText: '상한 없음' }).locator('.seat__bar')).toHaveCount(0)
+  await expect(summary.filter({ hasText: '무제한' }).locator('.seat-use__used')).toHaveText(/^사용 \d+시트$/)
+  await expect(summary.filter({ hasText: '무제한' }).locator('.seat__bar')).toHaveCount(0)
 
   // 플랜 수정 — 줄 끝 ⋯ 에서 같은 칸을 연다. 단가 기준이 저장돼 있다(분기)
   await summary.filter({ hasText: '상한 3시트' }).getByRole('button', { name: '상한 3시트 플랜 더 보기' }).click()
@@ -100,11 +100,11 @@ test('소프트웨어 → 플랜 → 계정 할당 → 공용계정 → 일괄 �
   await page.locator('#shared-sw').selectOption({ label: sw })
   const save = page.locator('.shared-new').getByRole('button', { name: '등록', exact: true })
   await save.click()
-  await expect(page.locator('.shared-new .field-error')).toContainText('책임자')
+  await expect(page.locator('.shared-new .field-error')).toContainText('관리 책임자')
 
   // 책임자는 지정할 수 있는 사람(로그인 계정이 이어진 재직자)에서 고른다 — 본인을 고르면 곧바로 맡는다
   await pickPerson(page.locator('.shared-new .pick--one'), page.locator('#shared-responsible'), me)
-  await expect(page.locator('#shared-responsible-help')).toHaveText('등록하면 바로 책임자가 됩니다.')
+  await expect(page.locator('#shared-responsible-help')).toHaveText('등록하면 바로 관리 책임자가 됩니다.')
   await save.click()
   await expect(page.locator('.shared-new .field-error')).toContainText('접근 가능자')
 

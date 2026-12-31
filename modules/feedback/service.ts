@@ -52,10 +52,10 @@ const noRepoMessage = () => (repoState().state === 'OFF' ? ko.gitOff : ko.gitNoR
 function within(label: string, v: string, max: number, required: boolean): string | null {
   const t = v.trim()
   if (!t) {
-    if (required) throw new Invalid(`${label} 칸을 채워 주십시오.`)
+    if (required) throw new Invalid(`${label} 칸을 입력하십시오.`)
     return null
   }
-  if (t.length > max) throw new Invalid(`${label} 칸은 ${countText(max)}자까지 적으십시오.`)
+  if (t.length > max) throw new Invalid(`${label} 칸은 ${countText(max)}자까지 입력하십시오.`)
   return t
 }
 
@@ -310,7 +310,7 @@ export async function registerFeedbackIssue(
   // 묶음에 더하기(13-131 ③) — 본문 끝에 `묶음: #n` 한 줄. 잇기는 제보 저장소의 작업이 한다(격리되지 않았고 열린 묶음일 때만)
   const url = issueNewUrl(repo, { title: t.text, body: withBundleLine(body.text, bundle) })
   if (url.length > ISSUE_URL_MAX) {
-    throw new Invalid(`본문이 길어 GitHub 주소에 다 싣지 못합니다 — 지금 ${countText(url.length)}자, ${countText(ISSUE_URL_MAX)}자까지입니다. 줄여 주십시오.`)
+    throw new Invalid(`본문이 길어 GitHub 주소에 다 싣지 못합니다 — 지금 ${countText(url.length)}자, ${countText(ISSUE_URL_MAX)}자까지입니다. 줄이십시오.`)
   }
   const changed = b.status !== 'GIT_REGISTERED'
   const version = await prisma.$transaction(async (tx) => {

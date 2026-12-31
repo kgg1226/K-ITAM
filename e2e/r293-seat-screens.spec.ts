@@ -215,7 +215,7 @@ test('외부 연동 — Google Workspace 줄 · Microsoft 365 연동 안 됨 · 
   await both(page, 'conn-dialog-1280')
   // 사유 없이 저장하면 막힌다
   await dlg.getByRole('button', { name: '저장' }).click()
-  await expect(dlg.getByRole('alert')).toHaveText('변경 사유를 적으십시오.')
+  await expect(dlg.getByRole('alert')).toHaveText('변경 사유를 입력하십시오.')
   await dlg.getByRole('button', { name: '취소' }).click()
   expect(errors).toEqual([])
 })

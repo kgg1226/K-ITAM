@@ -179,7 +179,7 @@ test('공용 계정을 만들 때 다른 사람을 고르면 만든 사람이 �
   await resp.locator('input.pick__search').fill('점검 대상')
   await expect(resp.getByRole('option').filter({ hasText: '점검 대상 3' })).toHaveCount(0)
   await resp.getByRole('option').filter({ hasText: '점검 대상 2' }).first().click()
-  const next = '점검 대상 2 님에게 확인 알림을 보냅니다. 확인할 때까지는 내가 책임자입니다.'
+  const next = '점검 대상 2 님에게 확인 알림을 보냅니다. 확인할 때까지는 내가 관리 책임자입니다.'
   await expect(page.locator('#shared-responsible-help')).toHaveText(next)
   await expect(page.locator('#shared-responsible')).toHaveAccessibleDescription(next)
   await page.fill('#shared-login', `mk-${tag}`)

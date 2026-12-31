@@ -64,7 +64,7 @@ test('계정 목록 — 고른 줄이 쪽을 넘겨도 남고, 칩을 바꾸면 
   await pick(2).check()
   await expect(bar).toContainText('2개 선택 · 플랜 가 2')
   await expect(bar).not.toContainText('다른 페이지')
-  await pager.getByRole('link', { name: '2쪽' }).click()
+  await pager.getByRole('link', { name: '2페이지' }).click()
   await expect(page).toHaveURL(/page=2/)
   await expect(rows).toHaveCount(3)
   await expect(bar).toContainText('2개 선택 · 플랜 가 2 · 다른 페이지에서 선택한 2개 포함')
@@ -74,7 +74,7 @@ test('계정 목록 — 고른 줄이 쪽을 넘겨도 남고, 칩을 바꾸면 
   await expect(bar.getByRole('button', { name: '선택한 3개 해제' })).toBeVisible()
 
   // ── 1쪽으로 돌아가면 둘이 여전히 골라져 있다 ──
-  await pager.getByRole('link', { name: '1쪽' }).click()
+  await pager.getByRole('link', { name: '1페이지' }).click()
   await expect(page).not.toHaveURL(/page=2/)
   await expect(pick(1)).toBeChecked()
   await expect(pick(2)).toBeChecked()

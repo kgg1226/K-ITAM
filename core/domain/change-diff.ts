@@ -59,7 +59,7 @@ function kstStamp(iso: string): string {
 
 function show(v: unknown): string {
   if (isNil(v)) return EMPTY
-  if (typeof v === 'boolean') return v ? '예' : '아니오'
+  if (typeof v === 'boolean') return v ? '예' : '아니요'
   if (typeof v === 'number') return String(v)
   if (typeof v === 'string') {
     if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v)) return kstStamp(v)
@@ -97,8 +97,8 @@ export function viewChange(entity: string, before: unknown, after: unknown): Cha
       const na = nameBeside(a, base)
       // 둘 다 값이 있고 이름이 없으면 무엇에서 무엇으로인지 보일 수 없다 — "이전 값 → 바뀜"
       pair = !isNil(b[key]) && !isNil(a[key]) && nb === null && na === null
-        ? ['이전 값', '바뀜']
-        : [showRef(b[key], nb, '지정됨'), showRef(a[key], na, isNil(b[key]) ? '지정됨' : '바뀜')]
+        ? ['이전 값', '변경됨']
+        : [showRef(b[key], nb, '지정됨'), showRef(a[key], na, isNil(b[key]) ? '지정됨' : '변경됨')]
     } else {
       pair = [changeEnumWord(entity, key, b[key]) ?? show(b[key]), changeEnumWord(entity, key, a[key]) ?? show(a[key])]
     }

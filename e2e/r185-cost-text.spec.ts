@@ -62,7 +62,7 @@ async function history(sw: string, planId: string, months: number, cap: number, 
 }
 
 async function checkCost(page: Page) {
-  await expect(page.getByRole('heading', { level: 1, name: '비용', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: '월별 비용', exact: true })).toBeVisible()
   for (const text of COST_GONE) await expect(page.locator('main').getByText(text, { exact: false }), text).toHaveCount(0)
   await expect(page.locator('main .page-head p')).toHaveCount(0)
   for (const [name, help] of HELPS) {

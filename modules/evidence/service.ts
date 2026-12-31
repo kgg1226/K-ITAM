@@ -207,7 +207,7 @@ export async function listExports(ctx: Ctx, now = new Date()): Promise<ExportLis
 /** 수동 생성 — 아직 묶음이 없는 지난 달(최근 12개월)만. 이미 있는 달은 다시 만들지 않는다. */
 export async function createExport(ctx: Ctx, input: { period: string }, now = new Date()): Promise<{ id: string }> {
   requireExport(ctx)
-  if (!PERIOD_RE.test(input.period)) throw new Invalid('기간은 YYYY-MM 으로 적으십시오.')
+  if (!PERIOD_RE.test(input.period)) throw new Invalid('기간은 YYYY-MM 으로 입력하십시오.')
   const existing = await prisma.exportSnapshot.findMany({ select: { period: true } })
   if (!manualPeriods(now, new Set(existing.map((e) => e.period))).includes(input.period)) {
     throw new Conflict('이미 묶음이 있거나 만들 수 없는 달입니다. 지난 12개월 중 묶음이 없는 달만 선택하십시오.')

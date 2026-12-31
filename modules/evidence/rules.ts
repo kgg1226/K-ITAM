@@ -247,7 +247,7 @@ export function disposedFile(events: AssetEventRowDto[], look: Lookup): CsvFile 
 }
 
 export function costsFile(costs: MonthlyCostDto[], look: Lookup): CsvFile {
-  const header = ['계약', '업체', '대상', '주기', '시작일', '종료일', '계약 금액', '통화', '기준 환율', '월간 비용(원)', '보정 사유', '그달 결제(원)', '상태']
+  const header = ['계약', '공급자', '대상', '주기', '시작일', '종료일', '계약 금액', '통화', '기준 환율', '월간 비용(원)', '보정 사유', '그달 결제(원)', '상태']
   const rows: CsvCell[][] = costs.map((r) => {
     // 플랜 단가 줄(13-124, 리뷰 R-38) — 계약 "단가 기준", 대상 "소프트웨어 · 플랜", 보정 사유 칸에 "좌석 n석 × 월 x"
     if (r.kind === 'PLAN') {
@@ -301,7 +301,7 @@ export function manifestText(input: {
     ...(input.disposedNone ? [`  ${FILES.disposed}  — 이달 폐기 없음`] : []),
     ...(input.deploysNone ? [`  ${FILES.deploys}  — 이달 배포 없음`] : []),
     '',
-    `보관: 만든 뒤 ${RETENTION_YEARS}년. 지나면 지우고 그 기록을 남긴다.`,
+    `보관: 만든 뒤 ${RETENTION_YEARS}년. 지나면 삭제하고 그 기록을 남긴다.`,
     '사용자는 이름 · 조직 · 직책만 적는다. 이메일은 넣지 않는다.',
   ]
   return lines.join('\r\n') + '\r\n'
@@ -491,7 +491,7 @@ export type SoftwareExportRow = {
  * 갱신일은 비용의 칸이라 `cost` 조회가 없으면 칸째 뺀다(`withRenew`). 관리 책임자 열의 머리는 "관리 책임자"(13-98).
  */
 export function instantSoftwareFile(rows: SoftwareExportRow[], withRenew: boolean, unlimited: string): CsvFile {
-  const header = ['소프트웨어', '종류', '플랜', '시트', '이용자', ...(withRenew ? ['갱신일'] : []), '관리 책임자']
+  const header = ['소프트웨어', '종류', '플랜', '시트', '사용자', ...(withRenew ? ['갱신일'] : []), '관리 책임자']
   const out: CsvCell[][] = rows.map((r) => [
     r.software, r.type, r.plan,
     r.plan === null || r.used === null ? null : `${r.used} / ${r.cap === null ? unlimited : r.cap}`,

@@ -31,14 +31,14 @@ test('임직원과 이어지지 않은 시드 최고 관리자 — 공용 계정
   await post('/api/admin/accounts', { personId: person.id })
 
   await page.goto('/ko/accounts/shared')
-  await expect(page.getByText('임직원과 연결된 계정만 공용 계정을 만들 수 있습니다.')).toHaveCount(0)
+  await expect(page.getByText('임직원과 연결된 계정만 공용 계정을 등록할 수 있습니다.')).toHaveCount(0)
   await page.getByRole('link', { name: '공용 계정 등록' }).click()
   await page.locator('#shared-sw').selectOption({ label: sw })
   await page.fill('#shared-login', `direct-${tag}`)
   await pickPerson(page.locator('.shared-new .pick--one'), page.locator('#shared-responsible'), name, person.id)
   await expect(page.locator('#shared-responsible-help')).toHaveText(linked
-    ? `${name} 님에게 확인 알림을 보냅니다. 확인할 때까지는 내가 책임자입니다.`
-    : `등록하면 ${name} 님이 바로 책임자가 되고 알림을 받습니다.`)
+    ? `${name} 님에게 확인 알림을 보냅니다. 확인할 때까지는 내가 관리 책임자입니다.`
+    : `등록하면 ${name} 님이 바로 관리 책임자가 되고 알림을 받습니다.`)
   await pickChip(page.locator('.shared-new .pick--many'), name)
   await page.locator('.shared-new').getByRole('button', { name: '등록', exact: true }).click()
 

@@ -31,7 +31,7 @@ test('계약 목록 — 60건이 50건 · 10건 두 페이지, 필터를 바꾸�
   await expect(rows).toHaveCount(50)
   await expect(page.locator('.pager__sum')).toHaveText('60건 중 1–50')
 
-  await page.getByRole('navigation', { name: '페이지 이동' }).getByRole('link', { name: '2쪽' }).click()
+  await page.getByRole('navigation', { name: '페이지 이동' }).getByRole('link', { name: '2페이지' }).click()
   await expect(page).toHaveURL(/page=2/)
   await expect(rows).toHaveCount(10)
   await expect(page.locator('.pager__sum')).toHaveText('60건 중 51–60')
@@ -79,7 +79,7 @@ test('계정 관리 — 60건이 50건 · 10건 두 페이지, 건수 문장은 
   await page.goto(`/ko/accounts?softwareId=${softwareId}&view=all`)
   await expect(rows).toHaveCount(50)
   await expect(page.locator('.pager__sum')).toHaveText('60건 중 1–50')
-  await page.getByRole('navigation', { name: '페이지 이동' }).getByRole('link', { name: '2쪽' }).click()
+  await page.getByRole('navigation', { name: '페이지 이동' }).getByRole('link', { name: '2페이지' }).click()
   await expect(page).toHaveURL(/page=2/)
   await expect(rows).toHaveCount(10)
   await expect(page.locator('.pager__sum')).toHaveText('60건 중 51–60')

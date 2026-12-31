@@ -194,8 +194,8 @@ test('외부 연동 — 웹훅 주소 칸(Slack): 넣으면 끝 네 자리만 �
   expect(await page.content()).not.toContain('e2eEXAMPLE')
 
   // 지운다 — 다시 칸이 열리고 연결 안 됨
-  await box.getByRole('button', { name: '지우기' }).click()
-  await expect(box.getByRole('status')).toHaveText('웹훅 주소를 지웠습니다.')
+  await box.getByRole('button', { name: '삭제' }).click()
+  await expect(box.getByRole('status')).toHaveText('웹훅 주소를 삭제했습니다.')
   await expect(box.getByLabel('웹훅 주소')).toBeVisible()
   await expect(box.locator('.messenger-box__line .tag')).toHaveText('연결 안 됨')
   await expect(testSend).toBeDisabled()
@@ -206,7 +206,7 @@ test('받을 알림 — 수신 계정으로 지정된 종류는 끌 수 있고, 
   // 분실 신고의 받는 계정에 테스트 계정을 넣는다
   await page.goto('/ko/settings/admin/notify')
   const lostRow = page.locator('.receivers__table tbody tr').filter({ hasText: '보안 사고 신고' })
-  await lostRow.getByRole('button', { name: '보안 사고 신고 받는 계정 변경' }).click()
+  await lostRow.getByRole('button', { name: '보안 사고 신고 수신 계정 변경' }).click()
   const me = lostRow.getByRole('checkbox', { name: meName })
   // 앞선 실행이 남긴 상태를 견딘다 — 이미 받는 계정이면 저장할 것이 없다
   if (!(await me.isChecked())) {
@@ -238,7 +238,7 @@ test('받을 알림 — 수신 계정으로 지정된 종류는 끌 수 있고, 
 
   // 되돌린다
   await page.goto('/ko/settings/admin/notify')
-  await lostRow.getByRole('button', { name: '보안 사고 신고 받는 계정 변경' }).click()
+  await lostRow.getByRole('button', { name: '보안 사고 신고 수신 계정 변경' }).click()
   await lostRow.getByRole('checkbox', { name: meName }).uncheck()
   await saveNotify(page)
 })

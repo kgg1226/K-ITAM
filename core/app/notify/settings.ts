@@ -94,7 +94,7 @@ export async function getMessengerStatus(ctx: Ctx, now: Date = new Date()): Prom
 function lockedByEnv(): boolean {
   return Boolean(process.env.MESSENGER_WEBHOOK_URL?.trim() || process.env.SLACK_WEBHOOK_URL?.trim())
 }
-const ENV_LOCKED = '서버 설정으로 연결되어 있어 변경할 수 없습니다. 화면에서 선택하려면 서버 설정의 MESSENGER_WEBHOOK_URL · SLACK_WEBHOOK_URL 을 지우십시오.'
+const ENV_LOCKED = '서버 설정으로 연결되어 있어 변경할 수 없습니다. 화면에서 선택하려면 서버 설정의 MESSENGER_WEBHOOK_URL · SLACK_WEBHOOK_URL 을 삭제하십시오.'
 
 /**
  * 메신저 칸 저장(`notify` 수정, 03-decisions 13-281, 리뷰 R-234). 바꾸면 **넣어 둔 웹훅 주소를 함께 지운다** — 다른 메신저의 주소라
@@ -117,7 +117,7 @@ export async function saveMessenger(ctx: Ctx, raw: string): Promise<MessengerSta
       entity: 'app_setting',
       entityId: 'messenger',
       type: 'SETTING_UPDATE',
-      label: `메신저 ${choiceLabel(row.messenger)} → ${choiceLabel(next)}${row.messengerWebhookUrl ? ' · 웹훅 주소 지움' : ''}${channel.count > 0 ? ' · Slack 발송 채널 지움' : ''}`,
+      label: `메신저 ${choiceLabel(row.messenger)} → ${choiceLabel(next)}${row.messengerWebhookUrl ? ' · 웹훅 주소 삭제' : ''}${channel.count > 0 ? ' · Slack 발송 채널 삭제' : ''}`,
       action: 'UPDATE',
       before: { messenger: row.messenger },
       after: { messenger: next },
@@ -151,7 +151,7 @@ export async function saveWebhookUrl(ctx: Ctx, raw: string): Promise<MessengerSt
     if (before === url) return
     // 발송 경로는 하나다 — 채널을 쓰는 동안 넣은 주소는 쓰이지 않는다(13-389 ⑤)
     if (url && row.messenger === 'SLACK' && (await tx.slackConnection.count()) > 0) {
-      throw new Invalid('발송 채널을 사용하고 있어 웹훅 주소를 넣을 수 없습니다. 발송 채널을 먼저 지우십시오.')
+      throw new Invalid('발송 채널을 사용하고 있어 웹훅 주소를 넣을 수 없습니다. 발송 채널을 먼저 삭제하십시오.')
     }
     await tx.appSetting.update({ where: { id: 1 }, data: { messengerWebhookUrl: url } })
     await writeChangeLog(tx, ctx, {

@@ -71,7 +71,7 @@ test('첨부 — 자산에 올리고, 늘 파일로 받고, 지운다', async ({
   expect((await page.request.get('/api/attachments/nope')).status()).toBe(400)
 
   page.once('dialog', (d) => d.accept())
-  await panel.locator('li').filter({ hasText: `구매 영수증 ${t}.csv` }).locator('button:has-text("지우기")').click()
+  await panel.locator('li').filter({ hasText: `구매 영수증 ${t}.csv` }).locator('button:has-text("삭제")').click()
   await expect(link).toHaveCount(0, { timeout: 15_000 })
   expect(errors).toEqual([])
 })
@@ -109,7 +109,7 @@ test('첨부 — 상한과 같은 10MB 파일도 운영 빌드의 proxy 를 지�
     expect((await file.body()).length).toBe(size)
   } finally {
     // 10MB 가 실행마다 쌓이지 않게 지운다(07-pitfalls 39)
-    expect.soft((await page.request.delete(`/api/attachments/${body.id}`)).status(), '상한 테스트 첨부 지우기').toBe(204)
+    expect.soft((await page.request.delete(`/api/attachments/${body.id}`)).status(), '상한 테스트 첨부 삭제').toBe(204)
   }
 })
 
@@ -215,7 +215,7 @@ test('즉시 내보내기 — 자산 목록에서 고른 자산을 들고 와 �
   await expect(form.getByRole('checkbox', { name: '자산 목록 — 선택한 2대' })).toBeChecked()
   // 계정 목록은 기본으로 골라져 있다 — 이번에는 자산만
   await form.getByRole('checkbox', { name: '소프트웨어 계정 목록' }).uncheck()
-  await expect(form.getByRole('switch', { name: '개인정보 가리기' })).toHaveAttribute('aria-checked', 'true')
+  await expect(form.getByRole('switch', { name: '개인정보 마스킹' })).toHaveAttribute('aria-checked', 'true')
 
   // ── "다운로드" 한 번으로 저장된다 — 결과 카드 · 두 번째 버튼 없이(13-390 ①). 서버에 다시 묻지 않는다 ──
   const go = form.getByRole('button', { name: '다운로드' })
@@ -299,7 +299,7 @@ test('변경 이력의 "이 조건으로 내보내기" — 거른 조건을 들�
   expect(list).toContain(`기간: ${today.slice(0, 8)}01 ~ ${today}`)
 
   // "조건 풀기" — 변경 이력 전부로, 주소의 조건도 지운다
-  await form.getByRole('button', { name: '조건 해제' }).click()
+  await form.getByRole('button', { name: '필터 해제' }).click()
   await expect(page).toHaveURL(/\/ko\/exports$/)
   await expect(form.getByRole('checkbox', { name: '변경 이력', exact: true })).toBeChecked()
 

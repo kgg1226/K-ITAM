@@ -7,7 +7,7 @@ import { confirmLoss, dismissLoss } from '../service'
 const Input = z.object({
   assetId: zUuid,
   action: z.enum(['CONFIRM', 'DISMISS']),
-  reason: z.string().trim().min(1, '사유를 적어야 합니다.').max(200),
+  reason: z.string().trim().min(1, '사유를 입력해야 합니다.').max(200),
   version: z.number().int().min(0),
 })
 

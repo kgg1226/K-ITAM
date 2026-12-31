@@ -12,7 +12,7 @@ export const fields = {
     defaults: { general: false, manager: true },
   },
   serial: {
-    key: 'asset.serial', area: 'asset', label: '일련번호', group: '하드웨어 자산', order: 2,
+    key: 'asset.serial', area: 'asset', label: '시리얼', group: '하드웨어 자산', order: 2,
     defaults: { general: false, manager: true },
   },
   attrs: {

@@ -51,7 +51,7 @@ export default async function ContractListPage(props: {
   const securityOn = securityFeatureOn(ctx)
   const BUTTONS: ListButton[] = securityOn ? [...BASE_BUTTONS, 'security'] : BASE_BUTTONS
   const states = pickMany(q.state, BUTTONS)
-  // 결과로 거른 주소 조건(03-flows 44 "결과로 거른 주소") — 화면 필터 칸에는 없고 결과 문장 · "조건 해제" 로만 보인다
+  // 결과로 거른 주소 조건(03-flows 44 "결과로 거른 주소") — 화면 필터 칸에는 없고 결과 문장 · "필터 해제" 로만 보인다
   const secQ = Array.isArray(q.security) ? q.security[0] : q.security
   const secCond = securityOn && secQ && (SECURITY_STATUSES as readonly string[]).includes(secQ) ? secQ as SecurityStatus : null
   const stateOp = pickOp(q.stateOp, true)
@@ -105,7 +105,7 @@ export default async function ContractListPage(props: {
       <PageHead
         title={ko.contractTitle}
         desc={ko.contractHelp}
-        primary={canWrite ? <Link className="btn btn--primary" href={contractNewHref(locale)}>{ko.add}</Link> : undefined}
+        primary={canWrite ? <Link className="btn btn--primary" href={contractNewHref(locale)}>{ko.addContract}</Link> : undefined}
       />
 
       {renewals.length > 0 && (
@@ -164,7 +164,7 @@ export default async function ContractListPage(props: {
           options={CYCLES.map((c) => ({ value: c, label: ko.contractCycle[c] }))} />
       </FilterBar>
 
-      {/* 주소 조건이 걸리면 그 조건을 결과 문장에 적고 "조건 해제"(13-356 ③) — 조건 해제는 주소 조건만 풀고 버튼 · 주기 · 검색은 그대로 */}
+      {/* 주소 조건이 걸리면 그 조건을 결과 문장에 적고 "필터 해제"(13-356 ③) — 조건 해제는 주소 조건만 풀고 버튼 · 주기 · 검색은 그대로 */}
       {secCond ? (() => {
         const keep = new URLSearchParams()
         for (const s of states) keep.append('state', s)

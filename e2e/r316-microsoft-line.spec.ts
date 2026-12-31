@@ -122,7 +122,7 @@ test('Microsoft 줄 하나 — 연결 정보 한 번, 갈래가 함께 "마지�
     await expect(dlg.getByLabel('클라이언트 암호', { exact: true })).toHaveAttribute('type', 'password')
     await shot(page, 'intune-dialog-1280')
     await dlg.getByRole('button', { name: '저장' }).click()
-    await expect(dlg.getByRole('alert')).toHaveText('변경 사유를 적으십시오.')
+    await expect(dlg.getByRole('alert')).toHaveText('변경 사유를 입력하십시오.')
     await dlg.getByRole('button', { name: '취소' }).click()
   }
   await page.keyboard.press('Escape')

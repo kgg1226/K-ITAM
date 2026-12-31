@@ -340,7 +340,7 @@ export type LeaveAssetDto = {
 }
 
 /**
- * 분류 상세의 "이 분류의 자산"(조각 `class.detail`, screens "분류 관리", 03-decisions 13-45). 그 분류와 하위 분류에 붙은 자산 가운데
+ * 분류 상세의 "이 분류의 자산"(조각 `class.detail`, screens "분류", 03-decisions 13-45). 그 분류와 하위 분류에 붙은 자산 가운데
  * 폐기를 뺀 **최근 등록 10건**. 사용자 이름은 자산 목록과 같은 공개 범위다(`holderName` 이 없으면 숨김).
  */
 export type ClassAssetsDto = {

@@ -152,7 +152,7 @@ async function resolveFx(
   if (!input.fxAuto) {
     const rate = input.fxRate ?? null
     if (!rate) {
-      throw new Invalid('환율 자동 적용을 끄면 환율을 직접 적어야 합니다.')
+      throw new Invalid('환율 자동 적용을 끄면 환율을 직접 입력해야 합니다.')
     }
     return { fxRate: rate, fxSource: input.fxSource ?? null }
   }
@@ -172,7 +172,7 @@ async function resolveFx(
  */
 export async function getFxPreview(ctx: Ctx, currency: string, baseDay: string): Promise<FxPreviewDto> {
   requireManage(ctx)
-  if (!CURRENCY.test(currency) || currency === 'KRW') throw new Invalid('외화 통화를 세 자리 대문자로 적으십시오.')
+  if (!CURRENCY.test(currency) || currency === 'KRW') throw new Invalid('외화 통화를 세 자리 대문자로 입력하십시오.')
   const today = kstToday()
   const found = await findFxRate(ctx, currency, baseDay, today)
   return {
@@ -743,10 +743,10 @@ function assertContract(input: {
   }
 
   if (!CURRENCY.test(input.currency)) {
-    throw new Invalid('통화는 USD 처럼 세 자리 대문자로 적으십시오.')
+    throw new Invalid('통화는 USD 처럼 세 자리 대문자로 입력하십시오.')
   }
   const n = Number(input.amount)
-  if (!Number.isFinite(n) || n < 0) throw new Invalid('금액을 0 이상으로 적어야 합니다.')
+  if (!Number.isFinite(n) || n < 0) throw new Invalid('금액을 0 이상으로 입력해야 합니다.')
   if (n >= MAX_MONEY) throw new Invalid('금액이 너무 큽니다.')
   if (input.endDate < input.startDate) throw new Invalid('종료일이 시작일보다 이릅니다.')
   // 1 이상, 날짜가 걸친 달 수 이하(03-decisions 13-1). DB CHECK 는 1 이상만 본다 — 상한은 날짜에 달려 여기서 본다
@@ -759,12 +759,12 @@ function assertContract(input: {
    * 저장한 사람이 알 수 없다. 화면에서도 체크를 끄면 환율 칸이 열린다.
    */
   if (input.fxAuto && input.fxRate) {
-    throw new Invalid('환율 자동 적용을 켜 두면 환율을 직접 적을 수 없습니다. 체크를 끄고 적으십시오.')
+    throw new Invalid('환율 자동 적용을 켜 두면 환율을 직접 입력할 수 없습니다. 체크를 끄고 입력하십시오.')
   }
 
   // 환율과 통화는 짝이다. 한쪽만 채워 저장하면 월 환산이 틀린 채 남는다 — 4-C 리뷰 치명 1.
   if (input.currency === 'KRW') {
-    if (input.fxRate) throw new Invalid('원화 계약에는 환율을 적지 않습니다.')
+    if (input.fxRate) throw new Invalid('원화 계약에는 환율을 입력하지 않습니다.')
     if (input.fxAuto) throw new Invalid('원화 계약에는 환율 자동 적용이 뜻이 없습니다.')
   }
   if (input.fxRate !== undefined && input.fxRate !== null) {
@@ -788,7 +788,7 @@ async function targetRows(
   }
   const planOf = input.planBySoftware ?? {}
   for (const sw of Object.keys(planOf)) {
-    if (!software.includes(sw)) throw new Invalid('플랜은 대상으로 선택한 소프트웨어에만 적을 수 있습니다.')
+    if (!software.includes(sw)) throw new Invalid('플랜은 대상으로 선택한 소프트웨어에만 입력할 수 있습니다.')
   }
   const plans = await listPlanBriefs(ctx, Object.values(planOf))
   for (const [sw, planId] of Object.entries(planOf)) {
@@ -1109,10 +1109,10 @@ export async function deleteContract(ctx: Ctx, id: string): Promise<void> {
 
     const payments = await tx.payment.count({ where: { contractId: id } })
     if (payments > 0) {
-      throw new Conflict(`결제 기록이 ${payments}건 있어 지울 수 없습니다. 해지 처리를 쓰십시오.`)
+      throw new Conflict(`결제 기록이 ${payments}건 있어 삭제할 수 없습니다. 해지 처리를 쓰십시오.`)
     }
     const attachments = await tx.attachment.count({ where: { contractId: id } })
-    if (attachments > 0) throw new Conflict(`첨부자료가 ${attachments}건 있어 지울 수 없습니다.`)
+    if (attachments > 0) throw new Conflict(`첨부자료가 ${attachments}건 있어 삭제할 수 없습니다.`)
 
     // 보안 조항 기록은 계약과 함께 지운다(03-flows 44 "지움") — 파일은 커밋 뒤에 지운다
     const secs = await tx.contractSecurity.findMany({ where: { contractId: id }, select: { fileKey: true } })
@@ -1197,18 +1197,18 @@ export type PaymentInput = {
 function assertPayment(input: PaymentInput) {
   if (!isRealDay(input.paidAt)) throw new Invalid('결제일이 올바른 날짜가 아닙니다.')
   if (input.period !== undefined && input.period !== null && !/^\d{4}-(0[1-9]|1[0-2])$/.test(input.period)) {
-    throw new Invalid("달은 '2026/03' 처럼 적으십시오.")
+    throw new Invalid("월은 '2026/03' 처럼 입력하십시오.")
   }
   const n = Number(input.amountKrw)
-  if (!Number.isFinite(n)) throw new Invalid('원화 금액을 숫자로 적어야 합니다.')
+  if (!Number.isFinite(n)) throw new Invalid('원화 금액을 숫자로 입력해야 합니다.')
   if (Math.abs(n) >= MAX_MONEY) throw new Invalid('금액이 너무 큽니다.')
   if (input.amountForeign !== null) {
     // 환율 API 를 붙이지 않는 대신 사람이 적기로 했으므로, 비면 근거를 소명할 길이 없다.
     if (!input.currency || !input.fxRate) {
-      throw new Invalid('외화 금액을 적었으면 통화와 환율도 적어야 합니다.')
+      throw new Invalid('외화 금액을 입력했으면 통화와 환율도 입력해야 합니다.')
     }
     if (!CURRENCY.test(input.currency)) {
-      throw new Invalid('통화는 USD 처럼 세 자리 대문자로 적으십시오.')
+      throw new Invalid('통화는 USD 처럼 세 자리 대문자로 입력하십시오.')
     }
     const f = Number(input.amountForeign)
     if (!Number.isFinite(f) || Math.abs(f) >= MAX_MONEY) throw new Invalid('외화 금액이 올바르지 않습니다.')
@@ -1265,7 +1265,7 @@ export async function createPayment(ctx: Ctx, input: PaymentInput): Promise<{ id
         where: { contractId_period: { contractId: input.contractId, period: input.period } },
       })
       // 조사는 고정된 말 "묶을 달"(화면 칸 이름)에 붙인다 — 날짜 끝자리에 따라 은/는이 갈리지 않게(리뷰 R-82 나)
-      if (!hit) throw new Invalid(`묶을 달(${showDate(input.period)})은 이 계약의 기간이 아닙니다.`)
+      if (!hit) throw new Invalid(`대상 월(${showDate(input.period)})은 이 계약의 기간이 아닙니다.`)
       if (hit.paymentId !== null) {
         throw new Conflict(`${showDate(input.period)} 에는 이미 결제가 매여 있습니다. 그 결제를 수정하십시오.`)
       }
@@ -1354,7 +1354,7 @@ export async function deletePayment(ctx: Ctx, id: string): Promise<void> {
 
     const held = await tx.costAccrual.count({ where: { paymentId: id } })
     if (held > 0) {
-      throw new Conflict(`월간 비용 ${held}건이 이 결제를 가리키고 있어 지울 수 없습니다.`)
+      throw new Conflict(`월간 비용 ${held}건이 이 결제를 가리키고 있어 삭제할 수 없습니다.`)
     }
 
     await tx.payment.delete({ where: { id } })
@@ -1452,7 +1452,7 @@ export async function adjustAccrual(
 ): Promise<void> {
   requireManage(ctx)
   const note = input.note.trim()
-  if (!note) throw new Invalid('보정 이유를 적어야 합니다.')
+  if (!note) throw new Invalid('보정 사유를 입력해야 합니다.')
   const n = Number(input.amountKrw)
   if (!Number.isFinite(n) || Math.abs(n) >= MAX_MONEY) throw new Invalid('금액이 올바르지 않습니다.')
 
@@ -2941,20 +2941,20 @@ export async function recordNewAssetPurchaseTx(tx: Prisma.TransactionClient, ctx
 /** 개별 구매가 — 0 이상의 원 단위 정수, 비우면 null. 자산 등록과 자산 상세 저장이 같은 판정을 쓴다(13-407 ③) */
 function purchasePriceOf(raw: unknown): string | null {
   if (raw === undefined || raw === null) return null
-  if (typeof raw !== 'string') throw new Invalid('구매가는 0 이상의 원 단위 정수로 적으십시오.')
+  if (typeof raw !== 'string') throw new Invalid('구매가는 0 이상의 원 단위 정수로 입력하십시오.')
   const price = raw.trim()
   if (price === '') return null
-  if (!/^\d+$/.test(price) || Number(price) > MAX_MONEY) throw new Invalid('구매가는 0 이상의 원 단위 정수로 적으십시오.')
+  if (!/^\d+$/.test(price) || Number(price) > MAX_MONEY) throw new Invalid('구매가는 0 이상의 원 단위 정수로 입력하십시오.')
   return BigInt(price).toString()
 }
 
 /** 개별 취득일 — 있는 날의 YYYY-MM-DD, 비우면 null */
 function purchaseDayOf(raw: unknown): string | null {
   if (raw === undefined || raw === null) return null
-  if (typeof raw !== 'string') throw new Invalid('취득일은 YYYY-MM-DD 로 적으십시오.')
+  if (typeof raw !== 'string') throw new Invalid('취득일은 YYYY-MM-DD 로 입력하십시오.')
   const day = raw.trim()
   if (day === '') return null
-  if (!isRealDay(day)) throw new Invalid('취득일은 YYYY-MM-DD 로 적으십시오.')
+  if (!isRealDay(day)) throw new Invalid('취득일은 YYYY-MM-DD 로 입력하십시오.')
   return day
 }
 
@@ -2971,7 +2971,7 @@ export async function updateAssetPurchase(ctx: Ctx, input: PurchaseWrite): Promi
   const price = purchasePriceOf(input.purchasePrice)
   const day = purchaseDayOf(input.purchasedAt)
   if ((await oneTimeFor(a.id)).length > 0) {
-    throw new Conflict('구매 계약이 연동된 자산입니다. 구매가는 계약에서 수정하십시오.')
+    throw new Conflict('구매 계약이 연결된 자산입니다. 구매가는 계약에서 수정하십시오.')
   }
   await changePurchase(unitOfWork, {
     assetId: a.id, version: input.version, actorId: ctx.userId,
@@ -3530,7 +3530,7 @@ export async function updateSoftwareRaise(
     const access = raiseWriteOf(ctx, sw.managerId)
     if (!access) throw new Forbidden()
     const pct = input.expectedRaisePct === null ? null : parseRaise(input.expectedRaisePct)
-    if (pct === undefined) throw new Invalid('내년 예상 인상률은 -50 ~ 100 사이의 숫자로, 소수 한 자리까지 적습니다. 비우면 자동으로 정합니다.')
+    if (pct === undefined) throw new Invalid('내년 예상 인상률은 -50 ~ 100 사이의 숫자로, 소수 한 자리까지 입력합니다. 비우면 자동으로 정합니다.')
     if (access === 'noAuto' && (await raiseBasis(tx)).autoOf(sw.id).source !== 'NONE') throw new Forbidden()
     const byManager = access === 'noAuto' && !canManageAccount(ctx)
     await changeSoftwareRaiseIn(tx, ctx, {

@@ -198,7 +198,7 @@ test('CSV 미리보기 · 적용 결과 — 칸은 열 이름으로, 날짜 오�
   const conflict = rows.filter({ hasText: B })
   await expect(conflict.locator('.import__why')).toContainText(`시리얼: 기존 SN-R80-${tag}-1 · 새 값 SN-R80-${tag}-9`)
   const dated = rows.filter({ hasText: C })
-  await expect(dated.locator('.import__why--error')).toHaveText('날짜 칸 무상 수리 만료: YYYY-MM-DD 로 적으십시오(받은 값: 2026-13-01).')
+  await expect(dated.locator('.import__why--error')).toHaveText('날짜 칸 무상 수리 만료: YYYY-MM-DD 로 입력하십시오(받은 값: 2026-13-01).')
   // 이름 칸이 빈 행 — 자산번호는 한 번만
   const detail = (await dated.locator('td').nth(2).innerText()).split(C).length - 1
   expect(detail).toBe(1)

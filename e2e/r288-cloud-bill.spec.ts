@@ -200,7 +200,7 @@ test('연동한 설치처 — 계약 자동 반영 · 연동 계정 칸 · 연�
   const del = page.getByRole('dialog', { name: 'AWS 접근 키 삭제' })
   await expect(del).toContainText('자동 수집이 멈춤')
   await del.getByRole('button', { name: '삭제' }).click()
-  await expect(del.locator('.field-error')).toHaveText('변경 사유를 적으십시오.')
+  await expect(del.locator('.field-error')).toHaveText('변경 사유를 입력하십시오.')
   await del.getByLabel('변경 사유').fill('키 교체 전 정리')
   await both(page, 'key-delete-1280')
   await del.getByRole('button', { name: '삭제' }).click()

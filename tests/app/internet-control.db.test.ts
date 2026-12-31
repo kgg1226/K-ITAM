@@ -105,7 +105,7 @@ describe('인터넷 접속 통제 확인 줄', () => {
     expect((await page(su)).rows.every((r) => !r.internetTag)).toBe(true)
   })
 
-  it('1등급 직무 — 대상자 2 · 단말 1 · 단말 없음 1, 완료 창 줄은 사용자 이름 · 대상 이유, 펼침 목록은 단말 없는 사람', async () => {
+  it('1등급 직무 — 대상자 2 · 단말 1 · 단말 없음 1, 완료 창 줄은 사용자 이름 · 대상 사유, 펼침 목록은 단말 없는 사람', async () => {
     const { nb1, key2 } = await seed()
     await basis(true, false)
     const row = (await rowOf())!
@@ -114,7 +114,7 @@ describe('인터넷 접속 통제 확인 줄', () => {
     expect(row.items).toEqual([{ assetId: nb1.id, assetNo: 'NB-0001', name: '김하늘 노트북', kind: '1등급 직무', user: '김하늘' }])
   })
 
-  it('펼침 목록(13-358) — 조직 순(조직 없음은 끝) → 이름 순, 대상 이유는 기준을 합친 글. 0명이면 빈 목록', async () => {
+  it('펼침 목록(13-358) — 조직 순(조직 없음은 끝) → 이름 순, 대상 사유는 기준을 합친 글. 0명이면 빈 목록', async () => {
     const { nb1, key2 } = await seed()
     await basis(true, true)
     const a = await prisma.org.create({ data: { name: '가팀' } })

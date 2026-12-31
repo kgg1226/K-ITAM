@@ -1742,8 +1742,8 @@ export async function listRecoveryPlansNow(ctx: Ctx, limit: number): Promise<Rec
 
 /** 관리 책임자 처리 내역 알림에 적는 말 — 관리 책임자가 하는 동작만(07-permissions "관리 책임자가 맡은 객체에 할 수 있는 것") */
 const ACTION_REPORT: Record<Action, string> = {
-  ASSIGN: '자산을 할당했습니다', RETURN: '자산 회수를 접수했습니다', WIPE_DONE: '초기화 완료를 적었습니다',
-  REPAIR_IN: '수리 입고를 적었습니다', REPAIR_OUT: '수리 완료를 적었습니다', DISPOSE: '자산을 폐기했습니다',
+  ASSIGN: '자산을 할당했습니다', RETURN: '자산 회수를 접수했습니다', WIPE_DONE: '초기화 완료를 기록했습니다',
+  REPAIR_IN: '수리 입고를 기록했습니다', REPAIR_OUT: '수리 완료를 기록했습니다', DISPOSE: '자산을 폐기했습니다',
 }
 
 // ── 관리 책임자 지정과 이관 확인 (03-flows 21, 03-decisions 8-3, 단계 U-5b) ─────────────────
@@ -2084,7 +2084,7 @@ export async function deleteAttachment(ctx: Ctx, input: { id: string }): Promise
     })
   })
   await fileStore().delete(before.fileKey).catch((e) => {
-    log.warn({ attachmentId: before.id, ...errFields(e) }, '첨부 행은 지웠으나 파일을 지우지 못했다')
+    log.warn({ attachmentId: before.id, ...errFields(e) }, '첨부 행은 삭제했으나 파일을 삭제하지 못했다')
   })
 }
 
@@ -2188,7 +2188,7 @@ async function visiblePersonAssets(ctx: Ctx, personId: string) {
 const CLASS_RECENT = 10
 
 /**
- * 분류 상세의 "이 분류의 자산"(조각 `class.detail`, screens "분류 관리", 03-decisions 13-45) — 그 분류와 하위 분류에 붙은 자산 가운데
+ * 분류 상세의 "이 분류의 자산"(조각 `class.detail`, screens "분류", 03-decisions 13-45) — 그 분류와 하위 분류에 붙은 자산 가운데
  * 폐기를 뺀 **최근 등록 10건**과 전체 수. 자산 목록과 같은 조회 권한이고, 사용자 이름은 자산 목록의 줄과 같은 판정(`holderOf`)이다.
  * 하위 분류는 `classification.reads` 가 준다 — 자산은 말단에만 붙는다.
  */

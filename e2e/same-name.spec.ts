@@ -25,7 +25,7 @@ test('두 "김지원" — 사용자 칸 · 목록 열 · 상세 머리 · 전체
   // 한 명은 화면의 추가 칸으로 — 직책 칸이 있고 도움말이 칸의 설명이다
   await page.goto('/ko/people?new=1')
   await page.getByLabel('이름', { exact: true }).fill(name)
-  await page.getByLabel('메일', { exact: false }).first().fill(`same-a-${tag}@example.com`)
+  await page.getByLabel('이메일', { exact: false }).first().fill(`same-a-${tag}@example.com`)
   await page.locator('#org').selectOption(dev.id)
   const title = page.getByLabel('직책', { exact: true })
   await expect(title).toHaveAccessibleDescription(/같은 이름의 사람을 가를 때/)

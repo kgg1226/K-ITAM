@@ -4,7 +4,7 @@ export const ko = {
   ...common,
 
   digestTitle: (n: number) => `만료·회수·보안 지원 종료 ${n}건을 확인하십시오`,
-  digestHead: (on: string) => `${on} 기준으로 챙길 것입니다.`,
+  digestHead: (on: string) => `${on} 기준으로 확인할 항목입니다.`,
   // 끝나는 날 이름(03-decisions 13-97 · 리뷰 R-52) — 무엇이 끝나는지 붙인다
   warrantyBlock: '[무상 수리 만료]',
   renewalBlock: '[계약 갱신]',

@@ -210,7 +210,7 @@ export async function createIpAllow(
   requireAdd(ctx)
   const cidr = normalizeCidr(input.cidr)
   if (!cidr) {
-    throw new Invalid(`IPv4 주소나 대역으로 적으십시오. 예: 203.0.113.7 또는 203.0.113.0/24 — /${MIN_PREFIX} 보다 넓은 대역은 받지 않습니다.`)
+    throw new Invalid(`IPv4 주소나 대역으로 입력하십시오. 예: 203.0.113.7 또는 203.0.113.0/24 — /${MIN_PREFIX} 보다 넓은 대역은 받지 않습니다.`)
   }
   const note = input.note?.trim() || null
   const id = await prisma.$transaction(async (tx) => {
@@ -656,7 +656,7 @@ function readAccessCsv(bytes: Uint8Array): AccessFileRow[] {
   if (table.length - 1 > ACCESS_IMPORT_MAX_ROWS) throw new Invalid(ko.access.importTooBig)
   const head = readAccessHeader(table[0]!)
   if (head.missing.length > 0) {
-    const names = { at: '일시', email: '계정', ip: '출발지 IP', device: '기기' }
+    const names = { at: '시각', email: '계정', ip: '출발지 IP', device: '기기' }
     throw new Invalid(ko.access.importMissing(head.missing.map((c) => names[c]).join(' · ')))
   }
   const cell = (r: string[], c: AccessColumn) => (head.at[c] === undefined ? '' : (r[head.at[c]!] ?? '').trim())
@@ -844,7 +844,7 @@ export function getAccessImportTemplate(ctx: Ctx): { body: string; filename: str
   if (!canSeeAccessLocation(ctx)) throw new NotFound()
   return {
     filename: 'remote-access-example.csv',
-    body: toCsv(['일시', '계정', '출발지 IP', '기기'], [
+    body: toCsv(['시각', '계정', '출발지 IP', '기기'], [
       ['2026-12-01 09:02', 'kim.minsu@example.com', '203.0.113.10', 'NB-0001'],
       ['2026-12-01 21:40', 'lee.jiwon@example.com', '198.51.100.24', ''],
     ]),

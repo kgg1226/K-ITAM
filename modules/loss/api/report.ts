@@ -11,7 +11,7 @@ import { INCIDENT_KINDS } from '../rules'
 const Input = z.object({
   assetId: zUuid,
   kind: z.enum(INCIDENT_KINDS as [string, ...string[]]).optional(),
-  reason: z.string().trim().min(1, '사유를 적어야 합니다.').max(200),
+  reason: z.string().trim().min(1, '사유를 입력해야 합니다.').max(200),
 })
 
 export const POST = handler(async (req: Request) => {

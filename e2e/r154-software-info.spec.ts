@@ -6,7 +6,7 @@ import { kstDay, overflowsX, setPlanSeats, uniqueTag, watchErrors } from './help
  * 리뷰 R-154 — 소프트웨어 현황 인포그래픽형(03-decisions 13-234, 기준 그림 `mockup/pages-info-1212/SoftwareInfo.png`).
  * - 최고 관리자 — 이 테스트가 만든 소프트웨어 셋(상한 5시트에 3명 · 상한 2시트에 3명(1시트 초과) · 상한 없는 플랜에 1명,
  *   연 ₩1,200,000 계약 40일 뒤 갱신 · 연 ₩2,400,000 계약 70일 뒤 갱신)을 검색어로 걸러 위 세 카드(월간 비용 · 시트 사용 ·
- *   갱신 임박 — 13-236)와 목록을 본다. 시트를 넘긴 줄은 끝까지 채운 게이지(--u4) · 붉은 "n시트 초과"(13-251, 리뷰 R-189).
+ *   90일 안 갱신 — 13-236)와 목록을 본다. 시트를 넘긴 줄은 끝까지 채운 게이지(--u4) · 붉은 "n시트 초과"(13-251, 리뷰 R-189).
  *   카드 보기 · 전환은 없앴고 예전 주소의 view=table 은 무시한다.
  *   0건인 필터 칩은 숨기지 않고 비활성이다. 밝은 · 어두운 × 1280 · 390px 에서 가로 넘침 없음.
  * - 값이 적을 때 — 계약이 없는 소프트웨어 하나로 거르면 월간 비용 ₩0 과 안내 줄, 갱신 0건 안내 줄.
@@ -104,7 +104,7 @@ test('소프트웨어 현황 — 세 카드 · 목록(게이지), 밝은 · 어�
   await expect(seats.locator('.is-bad')).toHaveText('초과 1곳 1시트')
   // "상한 있는 플랜 n개 기준" 은 뺐다(13-247, R-184)
   await expect(seats).not.toContainText('상한 있는 플랜')
-  const renew = region(page, '갱신 임박')
+  const renew = region(page, '90일 안 갱신')
   await expect(renew.locator('.info-card__big')).toHaveText('2 건')
   // 지난 갱신이 없으면 보조 줄은 "90일 안 n건" 만(13-236)
   await expect(renew.locator('.sw-renew__split')).toHaveText('90일 안 2건')
@@ -135,8 +135,8 @@ test('소프트웨어 현황 — 세 카드 · 목록(게이지), 밝은 · 어�
   // 예전 주소의 view=table 은 받아도 무시한다 — 같은 목록
   await page.goto(`${url}&view=table`)
   await expect(rows).toHaveCount(3)
-  // 필터 칩(카드 제목도 "갱신 임박" 이라 건수가 붙은 칩 이름으로 고른다)
-  await page.locator('a.status-btn', { hasText: '갱신 임박' }).click()
+  // 필터 칩(카드 제목도 "90일 안 갱신" 이라 건수가 붙은 칩 이름으로 고른다)
+  await page.locator('a.status-btn', { hasText: '90일 안 갱신' }).click()
   await expect(page).toHaveURL(/state=renew/)
   await expect(page).not.toHaveURL(/view=table/)
   await expect(rows).toHaveCount(2)
@@ -172,9 +172,9 @@ test('값이 적을 때 — 월간 비용 ₩0 과 안내 줄, 90일 안 갱신 
     await expect(month.locator('.info-card__big')).toHaveText('₩0')
     await expect(month.locator('.info-card__empty')).toHaveText('이번 달 비용이 없습니다')
     // 0건이어도 큰 숫자 "0 건" 과 안내 줄, 보조 줄은 없음(리뷰 214)
-    await expect(region(page, '갱신 임박').locator('.info-card__big')).toHaveText('0 건')
-    await expect(region(page, '갱신 임박').locator('.sw-renew__split')).toHaveCount(0)
-    await expect(region(page, '갱신 임박').locator('.info-card__empty')).toHaveText('90일 안에 갱신할 소프트웨어가 없습니다')
+    await expect(region(page, '90일 안 갱신').locator('.info-card__big')).toHaveText('0 건')
+    await expect(region(page, '90일 안 갱신').locator('.sw-renew__split')).toHaveCount(0)
+    await expect(region(page, '90일 안 갱신').locator('.info-card__empty')).toHaveText('90일 안에 갱신할 소프트웨어가 없습니다')
     expect(await overflowsX(page)).toBe(false)
     await shot(page, `r154-software-sparse-${theme}-${width}`)
   }
@@ -194,7 +194,7 @@ test('권한 그룹 없는 사용자 — 금액이 공개 범위 밖이면 금�
     await expect(user.locator('.software__open')).toHaveCount(0)
     const money = await region(user, '월간 비용 (이번 달)').count()
     // 금액 카드가 없으면 갱신 카드 · 표의 금액 열도 없다 — 같은 공개 범위 하나로 판정한다
-    expect(await region(user, '갱신 임박').count()).toBe(money)
+    expect(await region(user, '90일 안 갱신').count()).toBe(money)
     expect(await user.locator('.software__table thead th', { hasText: '월간 비용' }).count()).toBe(money)
     await shot(user, 'r154-software-plain-user')
   } finally {

@@ -72,7 +72,7 @@ function readCsv(text: string): { header: Header; rows: RowValues[] } {
 
 async function loadCsv(fileKey: string | null) {
   const bytes = fileKey ? await fileStore().get(fileKey) : null
-  if (!bytes) throw new Conflict('원본이 보관 기간(1개월)이 지나 지워졌습니다. 다시 업로드하십시오.')
+  if (!bytes) throw new Conflict('원본이 보관 기간(1개월)이 지나 삭제되었습니다. 다시 업로드하십시오.')
   return readCsv(decode(bytes))
 }
 

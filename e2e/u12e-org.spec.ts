@@ -58,7 +58,7 @@ test('조직 화면 — "조직 추가" 로 만들면 그 조직을 고른 채 �
   await expect(teamHead.locator('.class-edit__path')).toHaveText(`E2E 본부 ${tag} › E2E 팀 ${tag}`)
   await expect(teamHead).toContainText('2명')
   const members = side.getByRole('region', { name: '구성원' }).getByRole('table')
-  await expect(members.getByRole('columnheader')).toHaveText(['이름', '직무', '보안 등급', '메일', '보유 자산', '계정'])
+  await expect(members.getByRole('columnheader')).toHaveText(['이름', '직무', '보안 등급', '이메일', '보유 자산', '계정'])
   const first = members.getByRole('row', { name: new RegExp(`E2E 구성원 ${tag} 1`) })
   await expect(first).toContainText(`E2E 조직 직무 ${tag}`)
   await expect(first).toContainText('1등급')

@@ -381,7 +381,7 @@ export async function createPerson(
     return (await listPeople(ctx, {})).find((p) => p.id === created.id)!
   } catch (e) {
     // 메시지에 이메일을 넣지 않는다 — 룰북 03. 입력칸 값은 화면에 이미 있다.
-    if (isUnique(e)) throw new Conflict('이미 등록된 메일입니다.')
+    if (isUnique(e)) throw new Conflict('이미 등록된 이메일입니다.')
     throw e
   }
 }
@@ -595,8 +595,8 @@ export async function revertPersonLeft(
 ): Promise<void> {
   if (!canMarkPersonLeft(ctx)) throw new Forbidden()
   const reason = input.reason.trim()
-  if (!reason) throw new Invalid('퇴사 취소 사유를 적어야 합니다.')
-  if (reason.length > REVERT_REASON_MAX) throw new Invalid(`사유는 ${REVERT_REASON_MAX}자까지 적을 수 있습니다.`)
+  if (!reason) throw new Invalid('퇴사 취소 사유를 입력해야 합니다.')
+  if (reason.length > REVERT_REASON_MAX) throw new Invalid(`사유는 ${REVERT_REASON_MAX}자까지 입력할 수 있습니다.`)
 
   await prisma.$transaction(async (tx) => {
     const found = await tx.person.findUnique({
@@ -914,7 +914,7 @@ export async function updateOrg(
       const parentDepth = await depthOf(tx, input.parentId)
       const subtree = await heightOf(tx, input.id)
       if (parentDepth + subtree > MAX_ORG_DEPTH) {
-        throw new Conflict(`옮기면 ${parentDepth + subtree}단계가 됩니다. ${MAX_ORG_DEPTH}단계까지만 둘 수 있습니다.`)
+        throw new Conflict(`이동하면 ${parentDepth + subtree}단계가 됩니다. ${MAX_ORG_DEPTH}단계까지만 둘 수 있습니다.`)
       }
     }
 
@@ -964,14 +964,14 @@ export async function deleteOrg(ctx: Ctx, id: string): Promise<void> {
     if (!row) throw new NotFound(id)
 
     const children = await tx.org.count({ where: { parentId: id } })
-    if (children > 0) throw new Conflict('하위 조직이 있어 지울 수 없습니다. 아래부터 지우십시오.')
+    if (children > 0) throw new Conflict('하위 조직이 있어 삭제할 수 없습니다. 아래부터 삭제하십시오.')
 
     const people = await tx.person.count({ where: { orgId: id } })
-    if (people > 0) throw new Conflict(`소속 임직원이 ${people}명 있어 지울 수 없습니다.`)
+    if (people > 0) throw new Conflict(`소속 임직원이 ${people}명 있어 삭제할 수 없습니다.`)
 
     // 공용 자산의 사용 조직(03-flows 6 "공용 배정" · 리뷰 385) — 지우면 "사용 중 · 사용자 없음" 이 되므로 막는다
     const shared = await countSharedAssetsOfOrgTx(tx, id)
-    if (shared > 0) throw new Conflict(`공용 자산이 ${shared}대 있어 지울 수 없습니다.`)
+    if (shared > 0) throw new Conflict(`공용 자산이 ${shared}대 있어 삭제할 수 없습니다.`)
 
     await tx.org.delete({ where: { id } })
     await writeChangeLog(tx, ctx, {
@@ -1134,13 +1134,13 @@ export async function deleteJobRole(ctx: Ctx, id: string): Promise<void> {
     if (!row) throw new NotFound(id)
 
     const people = await tx.person.count({ where: { jobRoleId: id } })
-    if (people > 0) throw new Conflict(`이 직무인 임직원이 ${people}명 있어 지울 수 없습니다.`)
+    if (people > 0) throw new Conflict(`이 직무인 임직원이 ${people}명 있어 삭제할 수 없습니다.`)
 
     // 등급을 물려받은 자산이 남아 있으면 지울 수 없다.
     // 지우면 inheritedFrom 이 사라진 직무를 가리켜 그 자산의 등급을 더는 갱신할 수 없다.
     const assets = await tx.asset.count({ where: { inheritedFrom: id } })
     if (assets > 0) {
-      throw new Conflict(`이 직무의 등급을 물려받은 자산이 ${assets}건 있어 지울 수 없습니다.`)
+      throw new Conflict(`이 직무의 등급을 물려받은 자산이 ${assets}건 있어 삭제할 수 없습니다.`)
     }
 
     await tx.jobRole.delete({ where: { id } })
@@ -1547,7 +1547,7 @@ function cleanFileName(name: string): string {
 async function deletePledgeFiles(personId: string, keys: readonly string[]): Promise<void> {
   for (const k of keys) {
     await fileStore().delete(k).catch((e) => {
-      log.warn({ personId, ...errFields(e) }, '서약 줄은 지웠으나 서약서 파일을 지우지 못했다')
+      log.warn({ personId, ...errFields(e) }, '서약 줄은 삭제했으나 서약서 파일을 삭제하지 못했다')
     })
   }
 }

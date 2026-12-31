@@ -43,7 +43,7 @@ test('변경 이력 — 범례 다섯 · 생성 초록 · 수정 파랑 · 삭�
   const archived = rows.filter({ hasText: `E2E 꼬리표 계약 ${tag}` }).filter({ has: page.locator('.changes__what', { hasText: '보관' }) })
   await expect(archived).toHaveCount(1)
   await expect(archived.locator('.changes__work')).toHaveText('수정')
-  await expect(archived.locator('.changes__summary')).toHaveText('보관 · 보관 여부 아니오 → 예')
+  await expect(archived.locator('.changes__summary')).toHaveText('보관 · 보관 여부 아니요 → 예')
   // 속성 정의를 하나 만들면 "키 … · 타입 텍스트" — 영문 값을 보이지 않는다(R-44 "열쇠 test · 종류 text")
   const parent = await page.request.post('/api/classification/classes', { data: { parentId: null, name: `E2E 꼬리표 속성 ${tag}`, code: `${code}X` } })
   expect(parent.status()).toBe(201)

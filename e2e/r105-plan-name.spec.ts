@@ -124,7 +124,7 @@ test('다 — 할당 칸 · 임직원 상세 · 직무 기본 라이선스(수�
     const panel = page.getByRole('region', { name: `${ROLE} 기본 라이선스` })
     await expect(panel.locator('.job-defaults__list li').filter({ hasText: PLAN })).toBeVisible()
     expect(await overflowsX(page), `${width}px 직무 읽기`).toBe(false)
-    await panel.getByRole('button', { name: '기본 구성 수정' }).click()
+    await panel.getByRole('button', { name: '기본 라이선스 수정' }).click()
     await expect(panel.getByRole('option', { name: PLAN })).toBeAttached()
     expect(await overflowsX(page), `${width}px 직무 수정`).toBe(false)
 

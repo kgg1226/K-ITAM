@@ -85,7 +85,7 @@ test('최고 관리자 — 빈 상태, 새 판 셋, 현재 판 · 버전 목록 
   const dlg = page.getByRole('dialog', { name: '새 버전 업로드' })
   await dlg.getByLabel('파일 (PNG · PDF · .drawio)').setInputFiles({ name: '망.png', mimeType: 'image/png', buffer: await diagram(browser, '') })
   await dlg.getByRole('button', { name: '업로드' }).click()
-  await expect(dlg.getByRole('alert')).toHaveText('변경된 점을 적어야 합니다.')
+  await expect(dlg.getByRole('alert')).toHaveText('변경된 점을 입력해야 합니다.')
   await dlg.getByLabel('파일 (PNG · PDF · .drawio)').setInputFiles({ name: '망.png', mimeType: 'image/png', buffer: Buffer.from('<html></html>') })
   await dlg.getByLabel('변경된 점').fill('형식 다름')
   await dlg.getByRole('button', { name: '업로드' }).click()

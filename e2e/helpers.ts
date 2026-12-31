@@ -279,7 +279,7 @@ export async function ensureSeatFixture(page: Page): Promise<string> {
     await page.getByRole('link', { name: '플랜 추가' }).click()
     await page.fill('#plan-name', SEAT_PLAN)
     await page.fill('#plan-seats', '3')
-    await page.click('.plan-form button:has-text("플랜 만들기")')
+    await page.click('.plan-form button:has-text("플랜 추가")')
     await expect(plan).toHaveCount(1)
   }
 
