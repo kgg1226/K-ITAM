@@ -39,7 +39,7 @@ id, **kind**, targetUserId?, targetGroupId?, **before**, **after**, **reason**, 
 | `VISIBILITY` | 정보 공개 범위 | — |
 | `IP_RESTRICT` | IP 제한 대상 지정 · 해제 (2026-11-24, 03-decisions 7-8) | `targetUserId` |
 | `SUPERADMIN` | 최고 관리자 지정 · 해제 (2026-11-24, 03-decisions 8-2) | `targetUserId` |
-| `ACCOUNT_DELETE` | 로그인 계정 삭제 (2026-12-31, 03-decisions 13-424). 권한이 없는 계정도 한 줄을 남긴다. 회수한 권한은 같은 트랜잭션의 `SUPERADMIN` · `GROUP_MEMBER` · `USER_GRANT` · `IP_RESTRICT` 줄에 기재한다 | `targetUserId` |
+| `ACCOUNT_DELETE` | 로그인 계정 삭제 (2026-12-31, 03-decisions 13-425). 권한이 없는 계정도 한 줄을 남긴다. 회수한 권한은 같은 트랜잭션의 `SUPERADMIN` · `GROUP_MEMBER` · `USER_GRANT` · `IP_RESTRICT` 줄에 기재한다 | `targetUserId` |
 | `MANAGER` | 관리 책임자 지정 요청 · 이관 확인 · 거절 · 취소 (2026-11-24, 03-decisions 8-3). `before` · `after` 에 객체 종류 · id · 사람 id 와 단계(요청 / 확인 / 거절 / 취소 / 지정)를 기재한다. "지정" 은 임직원과 연결되지 않은 최고 관리자가 공용 계정을 만들며 책임자를 바로 지정한 줄이다(13-416). 확인 · 거절은 받는 사람이 하므로 `changedBy` 가 그 사람이다 | — |
 
 `before`·`after` 는 변경된 부분의 전·후 전체(jsonb)다. **`reason` 은 비울 수 없다**(화면의 "변경 사유 (필수)"). 그룹 구성을 변경하면 행은 하나이고, 그로써 실제 권한이 변경된 사람의 목록을 `after.affected` 에 함께 기재한다 — "그 변경으로 누가 무엇을 얻었나" 를 나중에 다시 계산하지 않아도 되게.
@@ -48,13 +48,13 @@ id, **kind**, targetUserId?, targetGroupId?, **before**, **after**, **reason**, 
 
 userId, personId?, reason, lockedAt, lockedBy?. **기본 키는 userId** — 한 계정에 한 행.
 
-퇴사 처리 때 같은 이메일의 로그인 계정을 차단한다(03-flows 18). 행이 있으면 비밀번호가 맞아도 로그인이 거부된다. 행은 퇴사를 되돌릴 때(파기 전, 01-structure R-23)와 삭제한 임직원의 계정을 다시 생성할 때(13-424)만 삭제한다.
+퇴사 처리 때 같은 이메일의 로그인 계정을 차단한다(03-flows 18). 행이 있으면 비밀번호가 맞아도 로그인이 거부된다. 행은 퇴사를 되돌릴 때(파기 전, 01-structure R-23)와 삭제한 임직원의 계정을 다시 생성할 때(13-425)만 삭제한다.
 
 | 컬럼 | 설명 |
 |---|---|
 | `userId` | 차단한 로그인 계정(`user.id`). 외래 키를 설정하지 않는다 — `user` 는 Better Auth 가 다시 만드는 테이블이다(`notification_receiver` 와 같다) |
 | `personId` | 막게 된 사람(`person.id`). 기록용 |
-| `reason` | `PERSON_LEFT`(퇴사 처리) · `ACCOUNT_DELETED`(최고 관리자가 계정을 삭제함 — 03-flows 22 "계정 삭제", 2026-12-31 13-424. 퇴사를 되돌려도 해제하지 않는다) · `DEFAULT_ACCOUNT`(2026-12-31 이전에 자동 차단 규칙으로 차단된 연결되지 않은 최고 관리자 계정. 13-423 로 규칙을 삭제해 더 이상 저장하지 않는다) |
+| `reason` | `PERSON_LEFT`(퇴사 처리) · `ACCOUNT_DELETED`(최고 관리자가 계정을 삭제함 — 03-flows 22 "계정 삭제", 2026-12-31 13-425. 퇴사를 되돌려도 해제하지 않는다) · `DEFAULT_ACCOUNT`(2026-12-31 이전에 자동 차단 규칙으로 차단된 연결되지 않은 최고 관리자 계정. 13-424 로 규칙을 삭제해 더 이상 저장하지 않는다) |
 | `lockedBy` | 차단한 최고 관리자의 `user.id` |
 
 `user` 테이블에 컬럼을 추가하지 않는 이유는 `auth.prisma` 머리의 "수동으로 고치지 않는다" 다. 로그인 거부는 로그인 뒤처리(`core/app/access/sign-in.ts`)가 이 테이블을 보고 한다.

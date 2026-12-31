@@ -1,4 +1,4 @@
-// 로그인 계정 삭제(03-flows 22 "계정 삭제", 03-decisions 13-424). 최고 관리자만.
+// 로그인 계정 삭제(03-flows 22 "계정 삭제", 03-decisions 13-425). 최고 관리자만.
 // `user` 행은 남긴다 — 변경 이력 · 로그인 이력의 수행자를 알 수 있어야 하고, 행이 없으면 시드가 기본 계정을 다시 만든다.
 // 삭제한 계정인지는 `login_lock.reason` 하나로 판정한다(core/app/account/lock.ts `ACCOUNT_DELETED`).
 
