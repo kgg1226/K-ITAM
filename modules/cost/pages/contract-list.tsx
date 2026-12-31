@@ -6,7 +6,7 @@ import { PageHead } from '@/core/ui/page-head'
 import { FilterBar } from '@/core/ui/filter-bar'
 import { StatusFilter } from '@/core/ui/status-filter'
 import { CheckMenu } from '@/core/ui/check-menu'
-import { filterSentence, passes, pickMany, pickOp, type QueryValue } from '@/core/domain/multi-filter'
+import { filterSentence, passes, pickMany, pickOp, queryText, type QueryValue } from '@/core/domain/multi-filter'
 import { showDate } from '@/core/ui/date'
 import { orNotFound } from '@/core/http/page-guard'
 import { canManageCost } from '@/core/domain/auth/policy'
@@ -47,7 +47,9 @@ export default async function ContractListPage(props: {
   const ctx = await requireCtx()
   const tabs = tabsOf(ctx, '/contracts')
   const { locale } = await props.params
-  const q = await props.searchParams
+  const raw = await props.searchParams
+  // 글자 조건은 공용 함수로 읽는다 — 같은 이름이 여럿이면 첫 값, 널 문자 제거(13-425 ④ · 리뷰 R-382)
+  const q = { ...raw, q: queryText(raw.q) }
   const securityOn = securityFeatureOn(ctx)
   const BUTTONS: ListButton[] = securityOn ? [...BASE_BUTTONS, 'security'] : BASE_BUTTONS
   const states = pickMany(q.state, BUTTONS)

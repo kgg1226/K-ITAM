@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CHANGE_PERIODS, RENEW_SOON_DAYS, changePeriod, pressedChangePeriods, quickPeriod, SOON_NEAR_DAYS, dayOf, daysLeftText, daysRemainText, daysRemainTone, kstDayOf, kstToday, periodProblem, relativeTime, shiftDays, readImportDay } from './day'
+import { CHANGE_PERIODS, RENEW_SOON_DAYS, changePeriod, pressedChangePeriods, quickPeriod, PERIOD_MAX_MONTHS, spanMonths, SOON_NEAR_DAYS, dayOf, daysLeftText, daysRemainText, daysRemainTone, kstDayOf, kstToday, periodProblem, relativeTime, shiftDays, readImportDay } from './day'
 import { common } from '@/core/locales/ko'
 
 describe('dayOf · kstDayOf — 날짜 칸과 시각 칸을 가른다 (리뷰 01 R-8)', () => {
@@ -211,6 +211,28 @@ describe('periodProblem — 내보내기 · 변경 이력이 같이 쓰는 기�
     expect(periodProblem({ from: '2026-01-01', to: '2026-12-31' })).toBeNull()
     expect(periodProblem({ from: '2026-12-01' })).toBe('missing')
     expect(periodProblem({ from: '2026-02-30', to: '2026-03-01' })).toBe('missing')
+  })
+})
+
+describe('periodProblem — 월 칸과 1,200개월 상한(03-decisions 13-425 · 리뷰 R-382)', () => {
+  const max = { maxMonths: PERIOD_MAX_MONTHS }
+  it('같은 달은 맞는 기간이다', () => {
+    expect(periodProblem({ from: '2027-06', to: '2027-06' }, max)).toBeNull()
+  })
+  it('종료 월이 시작 월보다 앞서면 reversed', () => {
+    expect(periodProblem({ from: '2028-01', to: '2027-06' }, max)).toBe('reversed')
+  })
+  it('1,200개월까지는 맞고 1,201개월은 tooLong — 날짜 칸도 걸친 달 수로 센다', () => {
+    expect(spanMonths('2026-01', '2125-12')).toBe(1200)
+    expect(periodProblem({ from: '2026-01', to: '2125-12' }, max)).toBeNull()
+    expect(periodProblem({ from: '2026-01', to: '2126-01' }, max)).toBe('tooLong')
+    expect(periodProblem({ from: '2026-01-31', to: '2126-01-01' }, max)).toBe('tooLong')
+    // 상한을 주지 않는 화면(변경 이력 등)은 길이를 보지 않는다
+    expect(periodProblem({ from: '2026-01', to: '2126-01' })).toBeNull()
+  })
+  it('월 칸과 날짜 칸을 섞거나 없는 달이면 missing', () => {
+    expect(periodProblem({ from: '2026-01', to: '2026-02-01' })).toBe('missing')
+    expect(periodProblem({ from: '2026-13', to: '2027-01' })).toBe('missing')
   })
 })
 

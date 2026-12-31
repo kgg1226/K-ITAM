@@ -19,7 +19,7 @@ import { StatusFilter } from '@/core/ui/status-filter'
 import { SoftwareFigures } from './software-info'
 import { AssignName, ClickRow } from './software-rows'
 import { SeatGauge } from '@/core/ui/seat-gauge'
-import { appendKeep, filterSentence, passes, pickMany, pickOp, type QueryValue } from '@/core/domain/multi-filter'
+import { appendKeep, filterSentence, passes, pickMany, pickOp, queryText, type QueryValue } from '@/core/domain/multi-filter'
 import { showDate } from '@/core/ui/date'
 import { seatFlags, seatSum } from '@/core/domain/seat'
 import { ko } from '../locales/ko'
@@ -88,7 +88,9 @@ export default async function SoftwareListPage(props: {
 }) {
   const ctx = await requireCtx()
   const { locale } = await props.params
-  const q = await props.searchParams
+  const raw = await props.searchParams
+  // 글자 조건은 공용 함수로 읽는다 — 같은 이름이 여럿이면 첫 값, 널 문자 제거(13-425 ④ · 리뷰 R-382)
+  const q = { ...raw, q: queryText(raw.q) }
   const listPath = softwareListHref(locale)
   const showCost = canSeeField(ctx, fields.amount)
   const canWrite = canManageAccount(ctx)

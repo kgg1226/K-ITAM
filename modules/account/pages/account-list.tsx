@@ -6,7 +6,8 @@ import { PageHead } from '@/core/ui/page-head'
 import { StatusFilter } from '@/core/ui/status-filter'
 import { FilterBar } from '@/core/ui/filter-bar'
 import { CheckMenu } from '@/core/ui/check-menu'
-import { appendKeep, filterSentence, listOf, pickMany, pickOp, type QueryValue } from '@/core/domain/multi-filter'
+import { appendKeep, filterSentence, listOf, pickMany, pickOp, queryText, type QueryValue } from '@/core/domain/multi-filter'
+import { uuidOrUndefined } from '@/core/http/page-guard'
 import { canManageAccount, canReadAllAccounts } from '@/core/domain/auth/policy'
 import { PersonPick } from '@/core/ui/person-pick'
 import { PICK_ASSIGNABLE, listPeopleByIds } from '@/modules/directory/reads'
@@ -62,7 +63,9 @@ export default async function AccountListPage(props: {
   const ctx = await requireCtx()
   const tabs = tabsOf(ctx, '/accounts')
   const { locale } = await props.params
-  const q = await props.searchParams
+  const raw = await props.searchParams
+  // 사람 조건은 uuid 만 — 다른 값은 무시한다(13-425 ④ · 리뷰 R-382)
+  const q = { ...raw, personId: uuidOrUndefined(queryText(raw.personId)) }
   const all = canReadAllAccounts(ctx)
   const canWrite = canManageAccount(ctx)
 

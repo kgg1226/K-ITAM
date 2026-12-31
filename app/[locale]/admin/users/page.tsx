@@ -10,7 +10,7 @@ import {
   LOGIN_LOCKED, LOGIN_SUPER, defaultAfterTransfer, filterLogins, lockedByTransfer,
 } from '@/core/domain/auth/login-list'
 import { kstDayOf } from '@/core/domain/day'
-import { filterSentence, pickMany, pickOp, type QueryValue } from '@/core/domain/multi-filter'
+import { filterSentence, pickMany, pickOp, queryText, type QueryValue } from '@/core/domain/multi-filter'
 import { LIST_PAGE_SIZE, LIST_PAGE_SIZES, pageParam, pageRange, sizeParam } from '@/core/domain/page-range'
 import { personSubText } from '@/core/domain/person-sub'
 import { getUserPermissions } from '@/core/app/access/admin'
@@ -37,7 +37,9 @@ export default async function AdminUsersPage(props: {
   // 화면이 있다는 것도 드러내지 않는다 — 판정은 policy 한 곳에 둔다
   if (!canManagePermissions(ctx)) notFound()
   const { locale } = await props.params
-  const q = await props.searchParams
+  const raw = await props.searchParams
+  // 글자 조건은 공용 함수로 읽는다 — 같은 이름이 여럿이면 첫 값, 널 문자 제거(13-425 ④ · 리뷰 R-382)
+  const q = { ...raw, user: queryText(raw.user), q: queryText(raw.q) }
   const base = `/${locale}/admin/users`
   const userId = typeof q.user === 'string' && q.user ? q.user : null
 

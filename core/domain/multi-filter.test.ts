@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  queryRecord, queryText,
   appendKeep, decodeSelection, encodeSelection, filterCondition, filterSentence, nextFilterQuery, passes, pickMany, pickOp, toggled, type FilterLine,
 } from './multi-filter'
 
@@ -146,5 +147,23 @@ describe('nextFilterQuery — 누를 때의 주소에서 다음 주소(리뷰 R-
     // 전체(all)에서 check 를 넣으면 기본과 같아 비운다
     expect(nextFilterQuery(q('view=all'), VIEW, { kind: 'toggle', value: 'check' }).toString()).toBe('')
     expect(nextFilterQuery(q(''), VIEW, { kind: 'toggle', value: 'admin' }).toString()).toBe('view=check&view=admin')
+  })
+})
+
+describe('queryText · queryRecord — 주소의 글자 조건(03-decisions 13-425 ④ · 리뷰 R-382)', () => {
+  it('같은 이름이 여럿이면 첫 값', () => {
+    expect(queryText(['a', 'b'])).toBe('a')
+    expect(queryRecord(new URLSearchParams('q=a&q=b'))).toEqual({ q: 'a' })
+  })
+  it('널 문자는 제거한다 — 남는 글자가 없으면 없는 조건', () => {
+    expect(queryText('a\u0000b')).toBe('ab')
+    expect(queryText('\u0000')).toBeUndefined()
+    expect(queryRecord(new URLSearchParams('q=%00&cycle=ANNUAL'))).toEqual({ cycle: 'ANNUAL' })
+  })
+  it('빈 값 · 없는 값은 undefined', () => {
+    expect(queryText('')).toBeUndefined()
+    expect(queryText(undefined)).toBeUndefined()
+    expect(queryText(null)).toBeUndefined()
+    expect(queryText([])).toBeUndefined()
   })
 })

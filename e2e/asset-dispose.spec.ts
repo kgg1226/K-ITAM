@@ -112,7 +112,7 @@ test('폐기 목록 — 탭 줄 · 제목 자리가 보안 지원 종료와 같�
   expect(await at.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
 })
 
-test('폐기 기간 — 날짜를 적고 칸을 벗어나면(Tab) 거르고, 시작일이 끝일보다 늦으면 거르지 않고 안내한다(리뷰 R-63 마, 13-152 ②)', async ({ page }) => {
+test('폐기 기간 — 날짜를 적고 칸을 벗어나면(Tab) 거르고, 종료일이 시작일보다 앞서면 거르지 않고 안내한다(리뷰 R-63 마 · R-382, 13-152 ② · 13-425 ②)', async ({ page }) => {
   const assetNo = await disposedAsset(page, uniqueTag(6))
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto('/ko/disposed')
@@ -122,7 +122,7 @@ test('폐기 기간 — 날짜를 적고 칸을 벗어나면(Tab) 거르고, 시
   await page.getByLabel('폐기일 시작', { exact: true }).press('Tab')
   await expect.poll(() => new URL(page.url()).searchParams.get('from')).toBe('2000-01-01')
   await expect(page.getByLabel('폐기일 시작', { exact: true })).toHaveValue('2000/01/01')
-  await expect(page.locator('#disposed-reversed')).toHaveText('')
+  await expect(page.locator('#period-err')).toHaveCount(0)
   await expect(page.locator('.disposed__table tbody tr').filter({ hasText: assetNo })).toHaveCount(1)
 
   // 거꾸로 — 끝일이 시작일보다 앞선다. 거르지 않고(방금 폐기한 자산이 그대로) 칸 아래 안내
@@ -130,8 +130,9 @@ test('폐기 기간 — 날짜를 적고 칸을 벗어나면(Tab) 거르고, 시
   await page.getByLabel('폐기일 끝', { exact: true }).fill('1999/12/31')
   await page.getByLabel('폐기일 끝', { exact: true }).press('Tab')
   await expect.poll(() => new URL(page.url()).searchParams.get('to')).toBe('1999-12-31')
-  const note = page.getByRole('status').filter({ hasText: '시작일이 종료일보다 늦습니다.' })
-  await expect(note).toHaveText('시작일이 종료일보다 늦습니다.')
+  // 문구 · 판정은 다른 기간 칸과 같다(13-425 ② · 리뷰 R-382)
+  await expect(page.getByRole('alert').filter({ hasText: '종료일이' })).toHaveText('종료일이 시작일보다 앞섭니다.')
   await expect(page.locator('.disposed__table tbody tr').filter({ hasText: assetNo })).toHaveCount(1)
-  await expect(page.getByLabel('폐기일 끝', { exact: true })).toHaveAttribute('aria-describedby', 'disposed-reversed')
+  await expect(page.getByLabel('폐기일 끝', { exact: true })).toHaveAttribute('aria-describedby', 'period-err')
+  await expect(page.getByLabel('폐기일 끝', { exact: true })).toHaveAttribute('aria-invalid', 'true')
 })

@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { handler } from '@/core/http/respond'
 import { listNetworkDrawAssets } from '../service'
+import { queryText } from '@/core/domain/multi-filter'
 
 // 길이는 service 가 자른다. 여기서는 글자인지만 본다
 const Query = z.object({ q: z.string().max(200) })
@@ -12,6 +13,6 @@ const Query = z.object({ q: z.string().max(200) })
  */
 export const GET = handler(async (req: Request) => {
   const ctx = await requireCtx()
-  const { q } = Query.parse({ q: new URL(req.url).searchParams.get('q') ?? '' })
+  const { q } = Query.parse({ q: queryText(new URL(req.url).searchParams.get('q')) ?? '' })
   return Response.json(await listNetworkDrawAssets(ctx, q))
 })

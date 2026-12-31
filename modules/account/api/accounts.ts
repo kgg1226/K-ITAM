@@ -3,6 +3,7 @@ import { requireCtx } from '@/core/auth/require-ctx'
 import { handler } from '@/core/http/respond'
 import { zFlag, zUuid } from '@/core/http/zod'
 import { assignAccount, listAccounts } from '../service'
+import { queryRecord } from '@/core/domain/multi-filter'
 
 const Uuid = zUuid
 
@@ -32,7 +33,8 @@ const Query = z.object({
 export const GET = handler(async (req: Request) => {
   const ctx = await requireCtx()
   const p = new URL(req.url).searchParams
-  const raw = Object.fromEntries([...p.entries()].filter(([, v]) => v !== ''))
+  // 같은 이름이 여럿이면 첫 값, 널 문자 제거, 빈 값은 "고르지 않음"(13-425 ④ · 리뷰 R-382)
+  const raw = queryRecord(p)
   return Response.json(await listAccounts(ctx, Query.parse(raw)))
 })
 
