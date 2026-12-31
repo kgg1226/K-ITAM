@@ -311,6 +311,11 @@ export type PersonAssetDto = {
   assignedOn: string | null
   opStatus: 'IN_USE' | 'WIPE_REQUIRED' | 'REPAIR' | 'IN_STOCK'
   returnable?: true
+  /**
+   * 본인 상세에서 [회수 접수] 가 없는 줄의 동작 링크(13-408 · 리뷰 R-361) — 위 층 모듈이 등록한 동작의 이름과 주소(언어 없는 경로)만.
+   * 현재는 "사고 신고" 하나이고, 이미 신고한 자산 · 남의 자산에는 없다
+   */
+  act?: { label: string; href: string }
 }
 
 /** 임직원 상세 "보유 자산" 조각 — 표 줄과 [자산 할당] 구획을 그릴지(퇴사 전이고 할당할 수 있는 권한 · 자산이 있을 때, 13-394 ①) */

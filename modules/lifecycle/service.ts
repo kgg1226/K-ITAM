@@ -20,7 +20,7 @@ import type { AssetLoan, CarryOutReason } from '@/core/domain/asset/types'
 import { TODAY_DUE_DAYS, dayIndex, dayOf, dayOfJson, dayToDate, kstDayOf, kstDayRange, kstDayStart, kstStamp, kstToday, shiftDayYears, shiftDays } from '@/core/domain/day'
 import { showDate } from '@/core/ui/date'
 import { EXAMPLE_ASSET_NO_PREFIX, isExampleAssetNo } from '@/core/domain/asset-no-format'
-import { runCreateHooks, type CheckItem, type CheckPerson, type SearchHit } from '@/core/slots'
+import { personAssetActionsOf, runCreateHooks, type CheckItem, type CheckPerson, type SearchHit } from '@/core/slots'
 import { fileStore } from '@/core/infra/file-store'
 import { errFields, log } from '@/core/infra/log'
 import { purgeLogBefore, writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
@@ -2177,7 +2177,7 @@ async function visiblePersonAssets(ctx: Ctx, personId: string) {
   const seeAll = canSeeField(ctx, fields.holder, { holderId: personId })
   const assets = await prisma.asset.findMany({
     where: { holderId: personId, opStatus: { not: 'DISPOSED' } },
-    select: { id: true, assetNo: true, name: true, managerId: true, opStatus: true },
+    select: { id: true, assetNo: true, name: true, managerId: true, opStatus: true, incidentStatus: true },
     orderBy: { assetNo: 'asc' },
   })
   const shown = seeAll ? assets : assets.filter((a) => canSeeField(ctx, fields.holder, { holderId: personId, managerId: a.managerId }))
@@ -2248,9 +2248,14 @@ export async function getPersonAssets(ctx: Ctx, personId: string): Promise<Perso
   const rows = shown.map((a) => {
     const at = assignedAt.get(a.id)
     const opStatus = a.opStatus as PersonAssetsDto['rows'][number]['opStatus']
+    const returnable = opStatus === 'IN_USE' && canWriteAsset(ctx, { managerId: a.managerId })
+    // 본인 상세에서 [회수 접수] 가 없는 줄은 위 층 모듈의 동작(사고 신고) 하나 — 버튼은 한 줄에 하나다(13-408 ②)
+    const act = returnable ? undefined
+      : personAssetActionsOf(ctx, { id: a.id, holderId: personId, opStatus: a.opStatus, incidentStatus: a.incidentStatus })[0]
     return {
       id: a.id, assetNo: a.assetNo, name: a.name, assignedOn: at ? kstToday(at) : null, opStatus,
-      ...(opStatus === 'IN_USE' && canWriteAsset(ctx, { managerId: a.managerId }) ? { returnable: true as const } : {}),
+      ...(returnable ? { returnable: true as const } : {}),
+      ...(act ? { act } : {}),
     }
   })
   return { rows, canAssign: await canAssignTo(ctx, personId) }
