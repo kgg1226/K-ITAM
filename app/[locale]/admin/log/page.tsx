@@ -60,13 +60,26 @@ export default async function AdminLogPage(props: { params: Promise<{ locale: st
                     <td>{r.target}</td>
                     <td>
                       {r.reason}
-                      <details className="admin__diff">
-                        <summary>{t.showDiff}</summary>
-                        <dl>
-                          <dt>{t.colBefore}</dt><dd className="mono">{r.before}</dd>
-                          <dt>{t.colAfter}</dt><dd className="mono">{r.after}</dd>
-                        </dl>
-                      </details>
+                      {/* 변경 이력과 같은 "항목 · 변경 전 · 변경 후" 표에 변경된 항목만(13-413 ① · 리뷰 R-367) */}
+                      {r.items.length > 0 && (
+                        <details className="admin__diff">
+                          <summary>{t.showDiff}</summary>
+                          <table className="changes__items">
+                            <thead>
+                              <tr><th scope="col">{t.colItem}</th><th scope="col">{t.colBefore}</th><th scope="col">{t.colAfter}</th></tr>
+                            </thead>
+                            <tbody>
+                              {r.items.map((it) => (
+                                <tr key={it.key}>
+                                  <th scope="row">{it.label}</th>
+                                  <td>{it.before}</td>
+                                  <td>{it.after}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </details>
+                      )}
                     </td>
                   </tr>
                 ))}

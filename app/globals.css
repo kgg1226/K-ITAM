@@ -3341,7 +3341,7 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
 .admin__editor { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; } /* 열을 적지 않으면 auto 라 표 폭이 칸을 민다(R-129) */
 .admin__name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; font-size: 14px; color: var(--tx); }
 .admin__sub { font-size: 13px; font-weight: 400; color: var(--tx3); }
-.admin__sub .mono, .admin__diff .mono, .admin__temp code { font-family: var(--mono); }
+.admin__sub .mono, .admin__temp code { font-family: var(--mono); }
 /* 값 칸은 minmax(0, 1fr) — 1fr 의 최소 폭이 auto 라 "인원 추가" 고르기 칸(가장 긴 이름 폭)이 390px 에서 카드 밖으로 밀었다(R-174) */
 .admin__line { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 8px 12px; align-items: start; margin-top: 10px; font-size: 14px; }
 .admin__key { color: var(--tx3); padding-top: 4px; }
@@ -3409,8 +3409,7 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
 .admin__dialog .admin__temp { margin: 0; }
 .admin__temp-value { font-size: 14px; letter-spacing: 0.02em; }
 .admin__diff summary { cursor: pointer; font-size: 13px; color: var(--tx3); margin-top: 4px; }
-.admin__diff dl { display: grid; grid-template-columns: 64px 1fr; gap: 4px 8px; margin: 6px 0 0; font-size: 13px; }
-.admin__diff dd { margin: 0; overflow-wrap: anywhere; }
+.admin__diff .changes__items { margin-top: 6px; }
 .lv-seg { display: inline-flex; border: 1px solid var(--bd2); border-radius: 8px; overflow: hidden; }
 .lv-seg__b { border: 0; border-right: 1px solid var(--bd); background: transparent; color: var(--tx2); padding: 5px 12px; font-size: 13px; cursor: pointer; }
 .lv-seg__b:last-child { border-right: 0; }
