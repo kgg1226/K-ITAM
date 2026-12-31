@@ -240,28 +240,6 @@
 - 단위 테스트: 999 · 1000 · 18028 의 표기, D-day 1,000일 이상의 표기. 렌더링 테스트 또는 e2e 로 자산 화면의 도넛과 필터 버튼이 같은 형식임을 1,000건 이상의 자료에서 확인한다. 자료는 테스트가 만들고 삭제한다.
 - 자산 · 대시보드 · 소프트웨어 · 임직원 화면이 1280px 과 390px 에서 넘치지 않는다. 웹 접근성 기준선이 증가하지 않는다. 캡처: 네 화면의 변경 전후. 업데이트 내역을 기재한다.
 
-## R-359 · 서버 로그에 이메일과 검색어가 남고 배포 파일의 값이 서로 다른 결함
-
-**상태**: 열림(2026-12-31) · 근거 03-decisions 13-406(2026-12-31 기획 판단 — 결함 수정) · 절대 규칙 9 · **중요도**: 중 · 순서: 다른 지적과 무관하게 동시에 진행한다. 운영 서버의 첫 배포(단계 9) 전에 병합한다 · 개발 도구: security-audit 안내 모드(로그의 개인정보)
-
-### 무엇
-
-- 등록된 이메일로 임직원을 등록하면 postgres 로그에 `DETAIL:  Key (email)=(…) already exists.` 가 기록된다. 제약 조건을 위반한 저장은 행의 모든 값이 `Failing row contains (…)` 로 기록된다.
-- `deploy/nginx/templates/default.conf.template` 에 로그 형식이 없어 기본 형식이 적용된다. 임직원을 이름이나 이메일로 검색하면 접근 로그에 검색어가 요청 주소와 참조 주소로 두 번 기록된다.
-- postgres 이미지가 `compose.yml` · `backup/Dockerfile` 은 18.7, `restore.sh` 의 `PG_IMAGE` 와 `ci.yml` 두 곳, 개발용 `docker-compose.yml` 은 18.6 이다. Dependabot 은 뒤의 세 파일을 수정하지 않으므로 업데이트할 때마다 차이가 생긴다.
-- `db-roles.sh` 는 기록 테이블 여섯 개의 수정 · 삭제를 금지하는데, `restore.sh` 와 `first-day-check.sh` 의 권한 점검은 네 개만 확인한다. `os_update_record` · `pi_access_log` 의 권한이 잘못되어도 점검을 통과한다.
-- CI 의 화면 테스트는 앱을 소유 역할로 실행해, 제한된 역할에 권한이 없는 코드를 발견하지 못한다.
-
-### 완료 조건
-
-- postgres 컨테이너를 `log_error_verbosity=terse` 로 실행한다. 중복 이메일로 등록한 뒤 로그에 `ERROR` 와 `STATEMENT` 는 있고 이메일은 없다.
-- nginx 접근 로그의 형식은 `docs/design/05-operations.md` "nginx 설정에서 중요한 줄" 과 같다. 검색한 뒤 로그에 경로는 있고 검색어와 참조 주소는 없다.
-- `restore.sh` 는 postgres 이미지를 `compose.yml` 에서 읽는다. 읽지 못하면 이유를 출력하고 중단한다. `ci.yml` 과 `docker-compose.yml` 은 같은 버전으로 수정한다.
-- 권한 점검 두 곳이 `db-roles.sh` 와 같은 여섯 테이블을 확인한다. 이전 버전의 덤프에 없는 테이블은 지금처럼 제외한다.
-- `ci.yml` 의 e2e 작업은 마이그레이션 뒤 `db-roles.sh sql` 을 실행하고, 시드와 앱을 앱 역할로 실행한다. 테스트의 자료 준비는 소유 역할을 유지한다. 비밀번호는 다른 계정 값처럼 실행할 때 난수로 만든다. 로컬에서 같은 방법으로 실행하는 순서를 `docs/implementation/verify.md` 에 추가한다.
-- 구조 테스트: 다섯 파일의 postgres 이미지 버전이 같다. 세 스크립트의 기록 테이블 목록이 같다. compose 의 postgres 실행 옵션과 nginx 의 로그 형식이 있고, 로그 형식에 `$request` · `$request_uri` · `$args` · `$http_referer` 가 없다(변수 이름 전체로 비교한다. `$request_method` 와 `$request_time` 은 허용한다). e2e 작업이 앱 역할을 사용한다.
-- 실행 확인: 운영 구성을 Docker 로 실행해(`docs/implementation/verify.md` "배포 구성") 위의 로그 두 가지와 `restore.sh rehearsal` · `first-day-check.sh` 의 결과를 PR 에 기재한다. 화면 변경이 없으므로 캡처와 업데이트 내역은 없다.
-
 ## R-365 · 목록의 계정을 모두 해제하면 완료 안내가 사라지는 결함
 
 **상태**: 열림(2026-12-31) · 근거 03-decisions 13-411(기획 판단, 디자인 합의) · **중요도**: 하 · 순서: R-352 보다 먼저(같은 파일). 나머지와 동시에 진행할 수 있다 · 개발 도구: Modern Web Guidance(상태 안내)
