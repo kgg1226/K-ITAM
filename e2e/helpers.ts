@@ -461,10 +461,26 @@ export async function settleAudit(page: Page, keep: string[] = [], { past = fals
   for (let i = 0; i < ids.length; i += 8) {
     await Promise.all(ids.slice(i, i + 8).map(async (itemId) => {
       const res = await page.request.post('/api/audit/check', { data: { itemId } })
-      expect(res.status(), '실사 항목 확인').toBe(204)
+      expect(res.status(), '실사 항목 확인').toBe(200)
     }))
   }
   return ids.length
+}
+
+/**
+ * 열린 실사 회차 표에서 `text` 가 있는 줄의 쪽으로 간다 — 표가 쪽을 나누므로(screens/inventory-audit "페이지 나눔", 리뷰 R-380)
+ * 한 쪽 500건으로 1쪽부터 차례로 본다. 회차가 열려 있어야 한다. 찾은 주소를 돌려준다.
+ */
+export async function gotoAuditRow(page: Page, text: string): Promise<string> {
+  await expect(page.locator('.audit__controls')).toBeVisible({ timeout: 15_000 })
+  for (let p = 1; p <= 40; p += 1) {
+    const url = `/ko/audit?size=500${p > 1 ? `&page=${p}` : ''}`
+    await page.goto(url)
+    const row = page.locator('.audit__table').first().locator('tbody tr').filter({ hasText: text })
+    if (await row.count()) return url
+    if (!(await page.locator('.pager__nav a[rel=next]').count())) break
+  }
+  throw new Error(`실사 표에 ${text} 줄이 없습니다`)
 }
 
 /**

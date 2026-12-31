@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { expect, test, type Page } from '@playwright/test'
-import { overflowsX, settleAudit, watchErrors } from './helpers'
+import { gotoAuditRow, overflowsX, settleAudit, watchErrors } from './helpers'
 
 /**
  * 리뷰 R-95(03-decisions 13-180, 03-flows 9 "자산번호로 확인") — 실사 화면 목록 위의 "자산번호" 칸.
@@ -47,6 +47,7 @@ test('실사 — 자산번호를 치고 Enter 하면 그 줄이 확인으로 바
   const round = `E2E R-95 실사 ${tag}`
   await page.fill('.audit__open input', round)
   await page.click('.audit__open button[type=submit]')
+  await gotoAuditRow(page, assetNo)
   const row = page.getByRole('region', { name: round }).locator('tbody tr').filter({ hasText: assetNo })
   await expect(row).toHaveCount(1, { timeout: 15_000 })
   await expect(row.getByRole('button', { name: '확인' })).toBeVisible()
