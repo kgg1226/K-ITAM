@@ -370,7 +370,9 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .attr-def__form input:focus, .attr-def__form select:focus {
   outline: 2px solid var(--a200); outline-offset: -1px; border-color: var(--a400);
 }
-.attr-def__check { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+/* 속성 추가의 "필수" — 폼 칸 이름 규칙(.attr-def__form label)보다 앞서게. 높이는 옆 칸 · [추가] 와 같은 32px(리뷰 R-368) */
+.attr-def__form label.attr-def__check { display: flex; align-items: center; gap: 6px; height: 32px; margin: 0; font-size: 14px; color: var(--tx); }
+.attr-def__form .attr-def__check input { height: auto; margin: 0; }
 
 .btn {
   height: 32px; border-radius: 6px; font-size: 14px; padding: 0 12px;
@@ -393,6 +395,8 @@ main { padding: 28px 32px 48px; min-width: 0; }
 }
 .input:focus, .access-setting__field .date-input:focus { outline: 2px solid var(--a200); outline-offset: -1px; border-color: var(--a400); }
 .input::placeholder, .access-setting__field .date-input::placeholder { color: var(--tx3); }
+/* 여러 줄 입력 — 높이는 rows 로, 안쪽 여백 · 줄 간격은 창의 글 칸(.log-review__field textarea)과 같게(리뷰 R-368) */
+textarea.input { height: auto; padding: 8px 10px; line-height: 1.6; resize: vertical; }
 
 .classification__empty, .attr-def__empty { color: var(--tx2); font-size: 14px; }
 /* 분류 옮기기(03-flows 20) — 표 아래에 열리는 칸. 미리보기를 보이고 확인받는다. */
@@ -3749,7 +3753,8 @@ a.op-toggle__btn:hover { background: var(--hover); }
 .class-edit__label { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--tx2); }
 .class-edit__parent { margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 14px; }
 .class-edit__help { margin: 4px 0 0; font-size: 12px; color: var(--tx3); }
-.class-edit__check { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--tx); cursor: pointer; }
+/* 분류의 "보조저장매체" · "보안시스템" — 카드 칸 이름 규칙(.side-card label)보다 앞서게, 속성 수정의 "필수"(.attr-edit__check)와 같은 간격(리뷰 R-368) */
+.side-card label.class-edit__check { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 14px; color: var(--tx); cursor: pointer; }
 .class-edit__check input { margin: 0; }
 .class-edit__preview { padding: 10px 12px; border-radius: 8px; background: var(--hover); font-size: 13px; color: var(--tx2); }
 .class-edit__preview p { margin: 0; }

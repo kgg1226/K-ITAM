@@ -24,7 +24,7 @@ function Fields({ name, zone, onName, onZone }: { name: string; zone: boolean; o
     <>
       <label className="locations__field">
         <span>{w.nameLabel}</span>
-        <input type="text" value={name} maxLength={60} required onChange={(e) => onName(e.target.value)} />
+        <input type="text" className="input" value={name} maxLength={60} required onChange={(e) => onName(e.target.value)} />
       </label>
       <label className="locations__check">
         <input type="checkbox" checked={zone} onChange={(e) => onZone(e.target.checked)} />
