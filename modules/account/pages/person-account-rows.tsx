@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { BulkBar } from '@/core/ui/bulk-bar'
@@ -19,7 +19,12 @@ export type PersonAccountRow = PersonLicenseRowDto & { basisLabel: string; basis
  * (한 건이 트랜잭션 하나 — 03-flows "여러 건을 한 번에"), 막힌 것만 소프트웨어 이름과 함께 알린다.
  * 플랜은 글자 + 소프트웨어 상세 링크 — 플랜을 바꾸는 곳은 소프트웨어 상세 하나다(S-6).
  */
-export function PersonAccountRows({ rows, locale }: { rows: PersonAccountRow[]; locale: string }) {
+export function PersonAccountRows({ rows, locale, empty = null }: {
+  rows: PersonAccountRow[]
+  locale: string
+  /** 계정이 없을 때 표 자리에 그릴 안내(13-411) — 모두 해제한 뒤에도 이 조각과 완료 안내가 남도록 부모는 조각을 빼지 않고 이것을 넘긴다 */
+  empty?: ReactNode
+}) {
   const router = useRouter()
   const [checked, setChecked] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
@@ -65,9 +70,10 @@ export function PersonAccountRows({ rows, locale }: { rows: PersonAccountRow[]; 
           <button type="button" className="btn btn--danger" disabled={busy} onClick={releaseMany}>{ko.release}</button>
         </BulkBar>
       )}
-      {/* 결과는 막대가 사라진 뒤에도 남는다 — 됨은 status, 막힘은 alert(4.1.3) */}
-      {done && <p className="field-done" role="status">{done}</p>}
+      {/* 결과는 막대가 사라진 뒤에도 남는다 — 됨은 status, 막힘은 alert(4.1.3). status 자리는 빈 목록 안내와 바꾸는 조건의 바깥에 처음부터 둔다(13-411) */}
+      <div role="status">{done && <p className="field-done">{done}</p>}</div>
       {error && <p className="field-error" role="alert">{error}</p>}
+      {empty ?? (
       <div className="person-card__scroll">
         <table className="person-card__table">
           <thead>
@@ -111,6 +117,7 @@ export function PersonAccountRows({ rows, locale }: { rows: PersonAccountRow[]; 
           </tbody>
         </table>
       </div>
+      )}
     </>
   )
 }

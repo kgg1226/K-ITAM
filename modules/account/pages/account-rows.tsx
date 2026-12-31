@@ -65,7 +65,7 @@ function whoOf(a: AccountDto): string {
 }
 
 export function AccountRows({
-  rows, plans, canWrite, showPerson, showSoftware = true, showPlan = false, jobRoles, pool, readOnly = false, seatSyncOn = null, seat = null,
+  rows, plans, canWrite, showPerson, showSoftware = true, showPlan = false, jobRoles, pool, readOnly = false, seatSyncOn = null, seat = null, empty = null,
 }: {
   rows: AccountDto[]
   plans: PlanOpt[]
@@ -80,6 +80,11 @@ export function AccountRows({
   seatSyncOn?: string | null
   /** 확인 필요의 업무 도구 줄(사람 없음 · 이메일 중복) — 조회 전용 표 끝에 같은 열로 그린다. 연결할 사람 목록과 함께 */
   seat?: { rows: SeatChecksDto['rows']; pickSource: string } | null
+  /**
+   * 목록이 비었을 때 표 자리에 그릴 안내(13-411). 부모가 빈 목록이면 넘긴다 — 이 조각이 빈 목록에서도 그대로 남아야
+   * 모두 해제한 뒤에도 완료 안내(`role="status"`)가 같은 자리에 남는다. 부모가 조건으로 이 조각을 빼면 상태가 함께 사라진다
+   */
+  empty?: ReactNode
 }) {
   const router = useRouter()
   const locale = (useParams().locale as string) ?? 'ko'
@@ -465,8 +470,10 @@ export function AccountRows({
           )}
         </BulkBar>
       )}
-      {bulkDone && <p className="field-done">{bulkDone}</p>}
+      {/* 완료 안내 자리는 처음부터 있다(13-411) — 목록과 빈 목록 안내를 바꾸는 조건의 바깥. 비어 있으면 높이가 없다 */}
+      <div role="status">{bulkDone && <p className="field-done">{bulkDone}</p>}</div>
       {error && <p className="field-error">{error}</p>}
+      {empty ?? (
       <div className={readOnly ? 'table-scroll accounts__scroll' : 'table-scroll'} {...(readOnly ? { role: 'region', 'aria-label': ko.accountListTitle, tabIndex: 0 } : {})}>
         {readOnly ? (
           <table className="accounts accounts--read">
@@ -511,6 +518,7 @@ export function AccountRows({
         </table>
         )}
       </div>
+      )}
     </>
   )
 }
