@@ -84,11 +84,21 @@ async function collectOne(product: string): Promise<number> {
       release: x.release,
       edition: x.edition,
       label: x.label,
-      eolDate: new Date(`${x.eolDate}T00:00:00Z`),
+      eolDate: x.eolDate ? new Date(`${x.eolDate}T00:00:00Z`) : null,
       policyLink,
     })),
     skipDuplicates: true,
   })
-  log.info({ product, received: rows.length, inserted: r.count }, '종료일 저장')
-  return r.count
+  // 미발표(null)로 저장한 릴리스에 날짜가 발표되면 **null 인 행만** 채운다 — 이미 저장된 날짜는 변경하지 않는다(리뷰 R-373)
+  let filled = 0
+  for (const x of rows) {
+    if (!x.eolDate) continue
+    const u = await prisma.osEol.updateMany({
+      where: { product, release: x.release, edition: x.edition, eolDate: null },
+      data: { eolDate: new Date(`${x.eolDate}T00:00:00Z`) },
+    })
+    filled += u.count
+  }
+  log.info({ product, received: rows.length, inserted: r.count, filled }, '종료일 저장')
+  return r.count + filled
 }

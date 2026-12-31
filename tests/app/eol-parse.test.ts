@@ -74,7 +74,7 @@ const MACOS = {
     links: { releasePolicy: 'https://support.apple.com/macos' },
     labels: { eol: 'Service Status' },
     releases: [
-      // 종료일이 아직 발표되지 않은 것들. **버려야 한다.**
+      // 종료일이 아직 발표되지 않은 것들. 지원 중이므로 종료일 null 로 남긴다(리뷰 R-373)
       { name: '27', codename: 'Golden Gate', eolFrom: null, isEol: false },
       { name: '26', codename: 'Tahoe', eolFrom: null, isEol: false },
       { name: '14', codename: 'Sonoma', eolFrom: '2026-09-14', isEol: false },
@@ -95,9 +95,14 @@ describe('pickReleases', () => {
     })
   })
 
-  it('eolFrom 이 null 인 릴리스를 버린다 — 미발표와 종료일 없음을 섞지 않는다', () => {
+  it('eolFrom 이 null 인 릴리스는 종료일 null 로 남긴다 — 미수집과 구분한다(리뷰 R-373)', () => {
     const rows = pickReleases(MACOS)
-    expect(rows.map((r) => r.release)).toEqual(['14'])
+    expect(rows.map((r) => [r.release, r.eolDate])).toEqual([['27', null], ['26', null], ['14', '2026-09-14']])
+  })
+
+  it('eolFrom 칸이 아예 없으면 읽을 수 없는 행이라 버린다', () => {
+    const rows = pickReleases({ schema_version: '1.2.1', result: { releases: [{ name: '26' }] } })
+    expect(rows).toEqual([])
   })
 
   it('구 API 의 boolean eol 이 들어와도 버린다', () => {

@@ -22,7 +22,7 @@ export type EolRowDto = {
   osProduct: string
   osRelease: string
   osEdition: string
-  /** 'YYYY-MM-DD'. 보안 지원 종료일. 미수집이면 null. */
+  /** 'YYYY-MM-DD'. 보안 지원 종료일. 미수집 · 미발표면 null. */
   eolDate: string | null
   /** 지난 날. 음수면 아직 남았다. */
   daysPast: number | null
@@ -79,8 +79,11 @@ export type HwSupportDto = {
  * 가장 이른 종료일(`pickEol`).
  */
 export type AssetEosDto = {
-  /** `NO_OS` OS 제품 · 릴리스 가운데 하나라도 비었다 · `NOT_COLLECTED` 그 릴리스의 종료일을 모으기 전 · `FOUND` 종료일이 있다 */
-  state: 'NO_OS' | 'NOT_COLLECTED' | 'FOUND'
+  /**
+   * `NO_OS` OS 제품 · 릴리스 가운데 하나라도 비었다 · `NOT_COLLECTED` 그 릴리스의 종료일을 모으기 전 · `UNANNOUNCED` 수집했으나
+   * 종료일이 발표되지 않았다(지원 중, 리뷰 R-373) · `FOUND` 종료일이 있다
+   */
+  state: 'NO_OS' | 'NOT_COLLECTED' | 'UNANNOUNCED' | 'FOUND'
   /** 'YYYY-MM-DD'. `FOUND` 일 때만 */
   eolDate: string | null
   /** 에디션이 비어 가장 이른 종료일을 쓴 경우 — 화면이 "에디션 미확인" 을 붙인다 */

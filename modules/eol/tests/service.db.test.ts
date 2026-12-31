@@ -199,6 +199,27 @@ describe('입력한 표기의 대조(flows/eol, 13-417 · 리뷰 R-372)', () => 
   })
 })
 
+describe('종료일 미발표 릴리스(13-417 ④ · 리뷰 R-373)', () => {
+  it('macOS 26 자산은 조치 없음이고 "수집 범위 밖" 건수에서 제외된다 — 수집하지 않은 릴리스만 센다', async () => {
+    const a = await pc({ osProduct: 'macos', osRelease: '26', model: 'Mac Air' })
+    await pc({ osProduct: 'macos', osRelease: '99', model: 'Mac Air' })
+    await prisma.osEol.create({ data: { product: 'macos', release: '26', edition: '', label: '26 Tahoe', eolDate: null } })
+    await eolRow({ product: 'macos', release: '14', label: '14 Sonoma', eolDate: PAST })
+    const { rows, summary } = await listEolAssets(admin)
+    expect(rows).toEqual([])
+    expect(summary.notCollected).toBe(1)   // 99 만 — 26 은 지원 중
+    expect(await getAssetEos(admin, a.id)).toEqual({ state: 'UNANNOUNCED', eolDate: null, editionGuessed: false })
+  })
+
+  it('상위 OS 가 미발표 릴리스면 올릴 수 있다고 본다', async () => {
+    await pc({ osProduct: 'macos', osRelease: '14', model: 'Mac Air' })
+    await eolRow({ product: 'macos', release: '14', label: '14 Sonoma', eolDate: PAST })
+    await prisma.osEol.create({ data: { product: 'macos', release: '26', edition: '', label: '26 Tahoe', eolDate: null } })
+    await upsertHwSupport(admin, { model: 'Mac Air', maxOs: 'macos 26' })
+    expect((await listEolAssets(admin)).rows[0]).toMatchObject({ verdict: 'UPGRADE', maxOs: 'macOS 26' })
+  })
+})
+
 describe('에디션', () => {
   it('에디션이 비면 그 릴리스의 가장 이른 종료일을 쓰고 표시한다', async () => {
     await pc({ osRelease: '11-26h2', osEdition: '' })

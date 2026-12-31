@@ -81,6 +81,17 @@ describe('pickEol', () => {
     expect(pickEol([], 'e')).toBeNull()
   })
 
+  it('종료일 미발표(null)는 발표된 날보다 뒤로 본다 — 가장 이른 것은 발표된 날(리뷰 R-373)', () => {
+    const mixed = [
+      { edition: 'w', eolDate: null, label: '11 26H2 (W)', policyLink: null },
+      { edition: 'e', eolDate: '2029-10-09', label: '11 26H2 (E)', policyLink: null },
+    ]
+    expect(pickEol(mixed, '')).toMatchObject({ eolDate: '2029-10-09', guessed: true })
+    expect(pickEol(mixed, 'w')).toMatchObject({ eolDate: null, guessed: false })
+    const none = [{ edition: '', eolDate: null, label: '26', policyLink: null }]
+    expect(pickEol(none, '')).toMatchObject({ eolDate: null, guessed: false })
+  })
+
   it('그 릴리스에 에디션 구분이 없으면 적은 에디션은 무시한다(리뷰 R-372)', () => {
     const one = [{ edition: '', eolDate: '2025-10-14', label: '10 22H2', policyLink: null }]
     expect(pickEol(one, 'w')).toMatchObject({ eolDate: '2025-10-14', guessed: false })
