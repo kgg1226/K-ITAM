@@ -44,14 +44,27 @@ export function stripComments(file: string, text: string): string {
 
 export type Source = { file: string; text: string }
 
-export function screenSources(): Source[] {
-  const out: Source[] = []
+/**
+ * 화면에 나가는 글자를 담은 파일 — 주석을 지운 글자와 함께. `pick` 을 주면 그 파일만 해석한다(리뷰 R-364).
+ * 해석(`stripComments`)이 이 도우미 시간의 대부분이다. 보는 파일이 정해진 가드는 먼저 고르고 해석한다.
+ * `pick` 의 둘째 인자는 주석을 지우기 전의 글자다 — 찾는 말이 원문에 없으면 주석을 지운 뒤에도 없다.
+ */
+export function screenSources(pick?: (file: string, raw: string) => boolean): Source[] {
+  return screenFiles().flatMap((file) => {
+    const raw = readFileSync(join(ROOT, file), 'utf8')
+    return !pick || pick(file, raw) ? [{ file, text: stripComments(file, raw) }] : []
+  })
+}
+
+/** 보는 파일의 경로만 — 테스트 파일 · `tests` 폴더 · `node_modules` 는 뺀다 */
+export function screenFiles(): string[] {
+  const out: string[] = []
   const walk = (dir: string) => {
     for (const e of readdirSync(join(ROOT, dir), { withFileTypes: true })) {
       const rel = `${dir}/${e.name}`
       if (e.isDirectory()) { if (e.name !== 'tests' && e.name !== 'node_modules') walk(rel); continue }
       if (!/\.tsx?$/.test(e.name) || /\.test\.tsx?$/.test(e.name)) continue
-      out.push({ file: rel, text: stripComments(rel, readFileSync(join(ROOT, rel), 'utf8')) })
+      out.push(rel)
     }
   }
   for (const d of SCAN_DIRS) walk(d)

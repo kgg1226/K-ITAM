@@ -69,10 +69,34 @@ const putMd = (page: Page, on: boolean, deviceKeyId: string | null = null) => pa
   data: { on, reason: on ? '테스트 — 켬' : '테스트 — 끔', deviceKeyId }, headers: { origin: new URL(page.url()).origin },
 })
 
+/**
+ * 공용 로그인 상태를 살아 있는 세션으로 저장한다 — 이 테스트는 로그인할 때마다 공용 세션을 끝내므로(한 사람 한 세션),
+ * 중간에 실패해도 다음 파일이 401 을 받지 않게 정리 단계에서 부른다(리뷰 R-364). 멀티 디바이스가 켜진 채면 로그인이 기기 확인을 요구하므로 먼저 끈다.
+ */
+async function saveLiveState(browser: Browser, password: string) {
+  const { ctx, page } = await fresh(browser)
+  try {
+    await signIn(page, password)
+    await ctx.storageState({ path: STATE_FILE })
+  } finally {
+    await ctx.close()
+  }
+}
+
 test('r292 이 기기 등록 → 켜기 → 기기 확인 로그인 → 코드로 다른 기기 등록 → 해제 → 끄기 → 한 사람 한 세션', async ({ browser }) => {
   test.setTimeout(240_000)
-  // ── 첫 기기: 비밀번호로 들어와(멀티 디바이스 꺼짐) 이 기기를 등록한다 ──
   const password = await passwordOf(browser)
+  let saved = false
+  try {
+    saved = await scenario(browser, password)
+  } finally {
+    if (!saved) await saveLiveState(browser, password)
+  }
+})
+
+/** 본 시나리오. 끝에서 공용 로그인 상태를 저장했으면 true */
+async function scenario(browser: Browser, password: string): Promise<boolean> {
+  // ── 첫 기기: 비밀번호로 들어와(멀티 디바이스 꺼짐) 이 기기를 등록한다 ──
   const one = await fresh(browser)
   const errs = watchErrors(one.page)
   await signIn(one.page, password)
@@ -168,6 +192,8 @@ test('r292 이 기기 등록 → 켜기 → 기기 확인 로그인 → 코드�
       await one.page.goto('/ko/settings')
       const rows = one.page.locator('#devices tbody tr')
       await expect(rows).toHaveCount(2)
+      // "이 기기" 태그는 브라우저 저장소를 읽은 뒤 표시된다 — 태그가 보이기 전에 찾으면 두 줄이 모두 "태그 없는 줄" 이다(리뷰 R-364)
+      await expect(one.page.locator('#devices .devices__here')).toHaveCount(1)
       const other = rows.filter({ hasNot: one.page.locator('.devices__here') })
       await other.getByRole('button', { name: '해제' }).click()
       const rv = one.page.getByRole('dialog', { name: /^기기 해제 — / })
@@ -209,7 +235,8 @@ test('r292 이 기기 등록 → 켜기 → 기기 확인 로그인 → 코드�
   await one.page.locator('.login__card').screenshot({ path: `${DIR}/login-band-elsewhere-1280-dark.png` })
   // 공용 로그인 상태를 살아 있는 세션으로 — 다음 테스트가 쓴다
   await three.ctx.storageState({ path: STATE_FILE })
-  expect(errs.filter((e) => !/403|401/.test(e))).toEqual([])
   await one.ctx.close()
   await three.ctx.close()
-})
+  expect(errs.filter((e) => !/403|401/.test(e))).toEqual([])
+  return true
+}
