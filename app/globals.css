@@ -512,9 +512,8 @@ textarea.input { height: auto; padding: 8px 10px; line-height: 1.6; resize: vert
 .people__table tbody tr:hover, .org__table tbody tr:hover, .role__table tbody tr:hover {
   background: var(--hover);
 }
-.people__mail { font-family: var(--mono); font-size: 13px; }
-/* 메일은 말줄임하지 않는다 — 1280px 에서 칸을 넓혀 한 줄, 더 긴 주소는 아무 자리에서나 줄을 바꾼다(리뷰 R-65 마) */
-.people__table td.people__mail { white-space: normal; overflow-wrap: anywhere; }
+/* 메일은 이름 아래 둘째 줄(13-423 · 리뷰 R-379) — 12px · --tx3 · 본문 글꼴 · 줄 높이 1.35, 위 여백 없음. 말줄임하지 않고 아무 자리에서나 줄을 바꾼다(R-65 마) */
+.people__table .people__mail { display: block; font-size: 12px; line-height: 1.35; color: var(--tx3); white-space: normal; overflow-wrap: anywhere; }
 /* 외부 인력 "외부" 태그(리뷰 R-254) — 이름만 말줄임하고 태그는 늘 보인다 */
 .people__name { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .people__name > a { overflow: hidden; text-overflow: ellipsis; }
@@ -525,17 +524,15 @@ textarea.input { height: auto; padding: 8px 10px; line-height: 1.6; resize: vert
 .people__grade { display: block; margin-top: 2px; font-size: 12px; color: var(--tx3); }
 .people__num, .org__num, .role__num { font-variant-numeric: tabular-nums; }
 
-/* 이름 · 이메일 · 조직 · 직책(리뷰 R-54) · 직무 · 상태 · 보유 자산 · 동작 — 칸을 더하면 여기도 함께 나눈다(합 100%).
-   1280px(표 약 950px)에서 이름 13자(약 177px) · 메일 30자(14px 고정폭, 약 230px)가 한 줄에 들게 앞 두 칸을 넓히고, 짧은 값이 드는
-   조직 · 직책 · 직무 칸을 줄였다(리뷰 R-216). 줄인 칸의 긴 값은 말줄임 + title 그대로. 상태 칸은 파기 예정일 꼬리표가 두 줄에 드는 폭을
-   지킨다. 390px 의 가로 스크롤 안(표 최소 폭 940px)에서도 이름 · 메일이 한 줄에 든다. 1280px 에서 남는 폭이 몇 px 뿐이라 칸 하나를 넓히려면 다른 칸을 같은 만큼 줄인다(e2e r216-people-cols 가 잰다) */
-.people__table th:nth-child(1) { width: 19.1%; }
-.people__table th:nth-child(2) { width: 24.6%; }
-.people__table th:nth-child(3) { width: 5.5%; }
-.people__table th:nth-child(4) { width: 5.5%; }
-.people__table th:nth-child(5) { width: 6%; }
-.people__table th:nth-child(6) { width: 11%; }
-.people__table th:nth-child(7) { width: 7%; }
+/* 이름(메일 둘째 줄) · 조직 · 직책 · 직무 · 상태 · 보유 자산 · 동작(21.3%, 아래 .people__actions) — 합 100%(13-423 · 리뷰 R-379, screens/directory "임직원 목록").
+   폭은 열마다 클래스로 준다. nth-child 로 주면 공개 범위로 빠진 열 뒤의 열이 다른 폭을 받아 버튼 칸이 줄었다. 빠진 열이 있으면 table-layout: fixed 가
+   남는 폭을 나머지 열에 나누므로 폭은 그대로이거나 넓어진다. 1280px 에서 이름 13자 · 메일 30자 · 조직 9자 · 직책 5자 · 직무 7자가 한 줄(e2e r216 · r379 가 잰다) */
+.people__table th.people__c-name { width: 25.7%; }
+.people__table th.people__c-org { width: 14%; }
+.people__table th.people__c-title { width: 9.5%; }
+.people__table th.people__c-job { width: 11.5%; }
+.people__table th.people__c-status { width: 11%; }
+.people__table th.people__c-assets { width: 7%; }
 /* 퇴사 처리에 들어가면 날짜 칸과 버튼 둘이 함께 들어온다.
    한 줄로 묶으면 칸을 넘쳐 눌리지 않으므로 여기만 줄바꿈을 허용한다. */
 .people__actions { text-align: right; width: 21.3%; white-space: normal; }
