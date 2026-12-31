@@ -7,7 +7,7 @@ import { Conflict, Forbidden, NotFound } from '@/core/domain/errors'
 import { registerAsset, runAction } from '@/modules/lifecycle/service'
 import { confirmLoss, listIncidents, reportLoss } from '@/modules/loss/service'
 import {
-  checkAuditByAssetNo, checkAuditItem, closeAuditRound, createAuditRound, findOpenAuditRound, listAuditRounds, runAuditEscalation,
+  checkAuditByAssetNo, checkAuditItem, closeAuditRound, createAuditRound, findOpenAuditRound, findPastAuditRound, listAuditRounds, runAuditEscalation,
 } from '../service'
 import { OLD_ADMIN, asCtx, asUser } from '@/tests/ctx'
 
@@ -18,16 +18,18 @@ async function disposeAsset(ctx: Parameters<typeof runAction>[0], id: string, re
 }
 
 
-/** 마감 중 자산 기록을 일부러 실패시키는 스위치 — 회차·항목도 함께 되돌아가는지 본다(절대 규칙 6). */
-const missFault = vi.hoisted(() => ({ after: -1, calls: 0 }))
+/**
+ * 마감 중 자산 기록을 일부러 실패시키는 스위치 — 자산 표시 · 이력을 **쓴 뒤에** 실패해, 회차 · 항목 · 자산 · 이력이 모두
+ * 함께 되돌아가는지 본다(절대 규칙 6).
+ */
+const missFault = vi.hoisted(() => ({ on: false }))
 vi.mock('@/core/app/asset/audit', async (importOriginal) => {
   const real = await importOriginal<typeof import('@/core/app/asset/audit')>()
   return {
     ...real,
-    recordAuditMiss: async (...args: Parameters<typeof real.recordAuditMiss>) => {
-      missFault.calls += 1
-      if (missFault.after >= 0 && missFault.calls > missFault.after) throw new Error('자산 기록 실패 (테스트가 일부러 냄)')
-      return real.recordAuditMiss(...args)
+    recordAuditMissMany: async (...args: Parameters<typeof real.recordAuditMissMany>) => {
+      await real.recordAuditMissMany(...args)
+      if (missFault.on) throw new Error('자산 기록 실패 (테스트가 일부러 냄)')
     },
   }
 })
@@ -36,7 +38,7 @@ const admin: Ctx = asCtx('u-admin', OLD_ADMIN)
 const user: Ctx = asUser('u-user')
 
 beforeEach(cleanDb)
-afterEach(() => { missFault.after = -1; missFault.calls = 0 })
+afterEach(() => { missFault.on = false })
 afterAll(async () => { await cleanDb(); await prisma.$disconnect() })
 
 async function pc(name = '노트북') {
@@ -123,12 +125,36 @@ describe('확인과 마감', () => {
     const b = await pc('둘')
     await createAuditRound(admin, { name: 'r' })
     const r = (await findOpenAuditRound(admin))!
-    missFault.after = 1 // 두 번째 자산에서 실패
+    const versions = [(await assetOf(a.id)).version, (await assetOf(b.id)).version]
+    missFault.on = true // 자산 두 대의 표시 · 이력을 쓴 뒤 실패
     await expect(closeAuditRound(admin, { roundId: r.id, version: r.version })).rejects.toThrow(/자산 기록 실패/)
     expect((await findOpenAuditRound(admin))!.status).toBe('OPEN')
     expect((await prisma.auditItem.findMany()).every((i) => i.status === 'PENDING')).toBe(true)
     expect((await assetOf(a.id)).auditUnchecked || (await assetOf(b.id)).auditUnchecked).toBe(false)
+    expect([(await assetOf(a.id)).version, (await assetOf(b.id)).version]).toEqual(versions)
+    expect(await prisma.assetEvent.count({ where: { type: 'AUDIT_MISS' } })).toBe(0)
+    expect(await prisma.changeLog.count({ where: { type: 'AUDIT_ROUND_CLOSE' } })).toBe(0)
   })
+
+  it('미확인 2,000대인 회차도 마감된다 — 자산마다 표시 · 이력(이전 · 이후 값) · version 증가 (리뷰 R-380)', async () => {
+    const n = 2000
+    await prisma.asset.createMany({ data: Array.from({ length: n }, (_, i) => ({ assetNo: `R380-${String(i + 1).padStart(4, '0')}`, name: `노트북 ${i + 1}` })) })
+    await createAuditRound(admin, { name: '대량' })
+    const r = (await findOpenAuditRound(admin))!
+    expect(r.total).toBe(n)
+    const t = Date.now()
+    await expect(closeAuditRound(admin, { roundId: r.id, version: r.version })).resolves.toEqual({ missing: n })
+    // 수정 전(자산마다 저장 · 이력)에는 Prisma 기본 제한 5초를 넘겨 전체가 취소되었다
+    expect(Date.now() - t).toBeLessThan(60_000)
+    expect(await prisma.asset.count({ where: { auditUnchecked: true, version: 1 } })).toBe(n) // 처음 0 에서 한 번 올라감
+    const events = await prisma.assetEvent.findMany({ where: { type: 'AUDIT_MISS' }, select: { assetId: true, before: true, after: true } })
+    expect(events).toHaveLength(n)
+    expect(new Set(events.map((e) => e.assetId)).size).toBe(n)
+    const e = events[0]!
+    expect((e.before as { auditUnchecked: boolean }).auditUnchecked).toBe(false)
+    expect((e.after as { auditUnchecked: boolean }).auditUnchecked).toBe(true)
+    expect(await prisma.auditItem.count({ where: { status: 'MISSING' } })).toBe(n)
+  }, 120_000)
 
   it('유예 중에도 확인할 수 있고, 확인하면 표시가 내려간다', async () => {
     const a = await pc()
@@ -292,5 +318,45 @@ describe('자산번호로 확인 (03-flows 9, 13-180)', () => {
     await expect(byNo(a.assetNo, asCtx('u-viewer', { asset: 1 }))).rejects.toThrow(Forbidden)
     await expect(byNo('NOPE-0000', asCtx('u-viewer', { asset: 1 }))).rejects.toThrow(Forbidden)
     expect(await checks(a.id)).toBe(0)
+  })
+})
+
+describe('페이지 나눔 · 집계 조회(screens/inventory-audit "페이지 나눔", 리뷰 R-380)', () => {
+  const many = (n: number) => prisma.asset.createMany({ data: Array.from({ length: n }, (_, i) => ({ assetNo: `PG-${String(i + 1).padStart(3, '0')}`, name: `노트북 ${i + 1}` })) })
+
+  it('열린 회차는 자산번호 순으로 50건씩, 건수는 쪽 · 필터와 관계없이 회차 전체', async () => {
+    await many(60)
+    await createAuditRound(admin, { name: 'r' })
+    const p1 = (await findOpenAuditRound(admin))!
+    expect(p1.items).toHaveLength(50)
+    expect(p1.items[0]!.assetNo).toBe('PG-001')
+    expect([p1.total, p1.shown, p1.range.pages]).toEqual([60, 60, 2])
+    const p2 = (await findOpenAuditRound(admin, { page: 2 }))!
+    expect(p2.items.map((i) => i.assetNo)).toEqual(Array.from({ length: 10 }, (_, i) => `PG-0${51 + i}`))
+    await checkAuditItem(admin, { itemId: p2.items[0]!.id })
+    const pend = (await findOpenAuditRound(admin, { page: 2, onlyPending: true }))!
+    expect([pend.checked, pend.total, pend.shown, pend.items.length]).toEqual([1, 60, 59, 9])
+    // 허용하지 않은 쪽 크기는 기본 50
+    expect((await findOpenAuditRound(admin, { size: 100000 }))!.items).toHaveLength(50)
+  })
+
+  it('확인은 확인 시각을 돌려준다 — 화면이 그 줄만 바꾼다', async () => {
+    await pc()
+    await createAuditRound(admin, { name: 'r' })
+    const [item] = (await findOpenAuditRound(admin))!.items
+    expect((await checkAuditItem(admin, { itemId: item!.id })).checkedAt).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/)
+  })
+
+  it('지난 회차는 미확인 · 조사 대상 처음 50줄과 more, 전체 보기는 같은 쪽 이동', async () => {
+    await many(60)
+    await createAuditRound(admin, { name: '지난' })
+    const r = (await findOpenAuditRound(admin))!
+    await closeAuditRound(admin, { roundId: r.id, version: r.version })
+    const [past] = await listAuditRounds(admin)
+    expect([past!.items.length, past!.more, past!.missing]).toEqual([50, true, 60])
+    const full = (await findPastAuditRound(admin, past!.id, { page: 2 }))!
+    expect([full.items.length, full.shown, full.range.page]).toEqual([10, 60, 2])
+    expect(await findPastAuditRound(admin, 'not-a-uuid')).toBeNull()
+    await expect(findPastAuditRound(user, past!.id)).rejects.toThrow(NotFound)
   })
 })

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { overflowsX, settleAudit, uniqueTag, watchErrors } from './helpers'
+import { gotoAuditRow, overflowsX, settleAudit, uniqueTag, watchErrors } from './helpers'
 
 /**
  * 단계 7 완료 조건을 화면으로 고정한다 — **실사를 한 회차 돌릴 수 있고, CSV 를 넣었을 때 충돌이
@@ -135,6 +135,7 @@ test('실사 — 회차를 열어 확인하고 마감하면 지난 회차에 남
   const name = `E2E 실사 ${t}`
   await page.fill('.audit__open input', name)
   await page.click('.audit__open button[type=submit]')
+  await gotoAuditRow(page, S)
 
   const item = page.locator('.audit__table tr').filter({ hasText: S })
   await expect(item).toHaveCount(1, { timeout: 15_000 })

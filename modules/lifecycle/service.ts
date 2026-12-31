@@ -2734,7 +2734,7 @@ export async function updateInstallLocation(
       entity: 'install_location', entityId: before.id, type: 'SETTING_UPDATE', label: name ?? before.name, action: 'UPDATE',
       before: { name: before.name, protectedZone: before.protectedZone }, after: { ...data, ...(moved > 0 ? { assets: moved } : {}) },
     })
-  })
+  }, { timeout: 120_000, maxWait: 10_000 }) // 그 위치의 자산 수천 대의 값을 함께 바꾼다(리뷰 R-380, 다른 대량 작업과 같은 120초)
 }
 
 /** 그 이름을 쓰는 자산 값을 새 이름으로 — 폐기한 자산도 바꾼다(이름은 위치의 것이므로) */

@@ -36,6 +36,21 @@ export async function recordAuditMiss(repos: Repos, input: { assetId: string; ac
 }
 
 /**
+ * 회차 마감의 미확인 자산을 일괄로 — 자산마다 `recordAuditMiss` 와 같은 표시 · 이력(이전 · 이후 값, version 증가)을 남기되
+ * 조회 · 갱신 · 이력을 묶어 보낸다. 미확인 수천 대도 한 트랜잭션 안에서 끝난다(리뷰 R-380).
+ */
+export async function recordAuditMissMany(repos: Repos, input: { assetIds: readonly string[]; actorId: string }) {
+  if (input.assetIds.length === 0) return
+  const befores = await repos.asset.findManyByIds(input.assetIds)
+  if (befores.length !== new Set(input.assetIds).size) throw new NotFound('asset')
+  await repos.asset.setAuditUncheckedMany(befores, true)
+  await repos.event.appendMany(befores.map((before) => ({
+    assetId: before.id, type: 'AUDIT_MISS' as const, before, after: { ...before, auditUnchecked: true },
+    actorId: input.actorId, source: 'ui' as const,
+  })))
+}
+
+/**
  * 유예가 지난 미확인 자산을 조사 대상으로 올린다 — 사고 상태 `INVESTIGATING`.
  * 이미 다른 사고 상태(분실 의심 등)면 그대로 둔다 — 판정할 자리가 이미 있다(03-flows 9).
  *

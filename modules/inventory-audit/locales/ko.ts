@@ -28,6 +28,10 @@ export const ko = {
   auditOnlyPending: '아직 확인하지 않은 것만',
   auditGraceLeft: (n: number) => (n > 0 ? `유예 ${n}일 남음` : '유예 끝 — 다음 03:00 에 조사 대상'),
   auditPast: '지난 회차',
+  /** 지난 회차의 미확인 · 조사 대상이 50대를 넘을 때(screens/inventory-audit "페이지 나눔") */
+  auditPastAll: (n: number) => `전체 ${n}대 보기`,
+  auditPastHead: (name: string) => `${name} · 미확인`,
+  auditPastClose: '닫기',
   auditPastLine: (missing: number, escalated: number) => `미확인 ${missing}대 · 조사 대상 ${escalated}대`,
   auditToIncidents: '보안 사고에서 판정',
   auditShared: '공용 계정 접근 가능자도 함께 확인합니다',
