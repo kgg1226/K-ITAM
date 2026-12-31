@@ -12,7 +12,7 @@ import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { changeIncident } from '@/core/app/asset/incident'
 import { notify } from '@/core/app/notify'
 import { actorPersonIds, listAccountLabels } from '@/core/app/account/names'
-import { findIncidentAsset, findIncidentReportTx, listAssetBriefs, listDrillAssetChoices, listAssetViolationsTx, listIncidentAssets, listIncidentEvents, listIncidentReportKinds } from '@/modules/lifecycle/reads'
+import { findIncidentAsset, findIncidentReportTx, listAssetBriefs, listAssetChoices, listAssetViolationsTx, listIncidentAssets, listIncidentEvents, listIncidentReportKinds } from '@/modules/lifecycle/reads'
 import type { IncidentKind } from '@/core/domain/asset/types'
 import type { Prisma } from '@prisma/client'
 import { dayOf, dayToDate, kstToday, shiftDays } from '@/core/domain/day'
@@ -213,7 +213,7 @@ const checksOf = (kind: IncidentKind) => ko.checklist[kind]?.length ?? 0
 /** 훈련 신고의 자산 후보(13-362 부품) — 볼 수 있는 폐기 전 자산. 기능이 꺼졌거나 신고 목록을 못 보면 404 */
 export async function listDrillAssets(ctx: Ctx, q: string): Promise<DrillAssetChoiceDto[]> {
   if (!canStartDrill(ctx)) throw new NotFound()
-  const rows = await listDrillAssetChoices(ctx, q, 20)
+  const rows = await listAssetChoices(ctx, q, 20)
   return rows.map((r) => ({ id: r.id, name: r.name, code: r.assetNo, orgName: r.sub, status: 'ACTIVE' as const }))
 }
 

@@ -686,18 +686,22 @@ export async function listAssetHits(ctx: Ctx, q: string, limit: number): Promise
 }
 
 /**
- * 훈련 신고의 자산 후보(03-flows 8 "훈련 신고의 자리와 규칙" · 리뷰 R-289) — 이 사람이 볼 수 있는 **폐기 전** 자산을 자산번호 · 이름 · 모델 ·
- * (보이면) 사용자 이름으로 찾는다. 검색어가 없으면 대상이 `limit` 이하일 때만 전부 준다(13-362 ⑤ 와 같은 규칙). 둘째 줄은 대분류 · 사용자
+ * 검색형 칸의 자산 후보 — 훈련 신고(03-flows 8 "훈련 신고의 자리와 규칙" · 리뷰 R-289)와 계약의 자산 연결(13-415 · 리뷰 R-370). 이 사람이 볼 수 있는
+ * **폐기 전** 자산을 자산번호 · 이름 · 모델 · (보이면) 사용자 이름으로 찾는다. 검색어가 없으면 대상이 `limit` 이하일 때만 전부 준다(13-362 ⑤ 와 같은 규칙).
+ * 둘째 줄은 대분류 · 사용자. `forContract` 는 폐기 자산도 찾고(지난 구매 계약의 등록) 둘째 줄 끝에 "폐기" 를 적으며, 일련번호가 보이면 그것으로도 찾는다
  */
-export async function listDrillAssetChoices(ctx: Ctx, q: string, limit: number): Promise<{ id: string; assetNo: string; name: string; sub: string | null }[]> {
+export async function listAssetChoices(
+  ctx: Ctx, q: string, limit: number, { forContract = false }: { forContract?: boolean } = {},
+): Promise<{ id: string; assetNo: string; name: string; sub: string | null }[]> {
   requireRead(ctx)
   const v = q.trim()
   const ci = { contains: v, mode: 'insensitive' as const }
   const where: Prisma.AssetWhereInput = {
-    opStatus: { not: 'DISPOSED' },
+    ...(forContract ? {} : { opStatus: { not: 'DISPOSED' } }),
     ...(v ? {
       OR: [
         { assetNo: ci }, { name: ci }, { model: ci },
+        ...(forContract && canSeeField(ctx, fields.serial) ? [{ serial: ci }] : []),
         ...(canSeeField(ctx, fields.holder) ? [{ holder: { name: ci } }] : []),
       ],
     } : {}),
@@ -708,7 +712,7 @@ export async function listDrillAssetChoices(ctx: Ctx, q: string, limit: number):
   const paths = await classPaths(ctx, picked.map((r) => r.classId))
   return picked.map((r) => {
     const top = r.classId ? (paths.get(r.classId) ?? '').split(' > ')[0] : ''
-    const sub = [top, holderOf(ctx, r).holderName ?? ''].filter(Boolean).join(' · ')
+    const sub = [top, holderOf(ctx, r).holderName ?? '', r.opStatus === 'DISPOSED' ? ko.searchDisposed : ''].filter(Boolean).join(' · ')
     return { id: r.id, assetNo: r.assetNo, name: r.name, sub: sub || null }
   })
 }

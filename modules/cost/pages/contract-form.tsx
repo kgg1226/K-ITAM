@@ -10,14 +10,18 @@ import {
 } from '@/core/domain/contract-term'
 import { showDate } from '@/core/ui/date'
 import { DateInput } from '@/core/ui/date-input'
-import { isSendEnter } from '@/core/ui/enter-key'
+import { PersonPickChips, type PickPerson } from '@/core/ui/person-pick'
 import { DAY_RE } from '@/core/domain/day'
 import { contractHref } from '@/core/ui/links'
 import { amount as amountText, rate as rateText } from '@/core/domain/money-view'
 import { daysBetween } from '@/core/domain/day'
 
 type SoftwareOpt = { id: string; name: string; plans: { id: string; name: string }[] }
-type AssetHit = { id: string; assetNo: string; name: string }
+
+/** 연결할 자산 후보(13-415 · 리뷰 R-370) — 검색형 칸이 `&q=` 를 붙인다 */
+const ASSET_CHOICES = '/api/cost/contract-assets?pick=1'
+/** 저장된 대상은 이름이 이미 "자산번호 이름" 이다(`listAssetLabels`) */
+const linkedAsset = (id: string, name: string): PickPerson => ({ id, name, orgName: null, status: 'ACTIVE' })
 
 const CYCLES: ContractCycle[] = ['ANNUAL', 'MONTHLY', 'ONETIME']
 
@@ -114,15 +118,18 @@ export function ContractForm({
       : renew ? renew.planBySoftware
         : initial?.planId ? { [initial.softwareId]: initial.planId } : {},
   )
-  const [assets, setAssets] = useState<AssetHit[]>(
-    contract?.targets
-      .filter((t) => t.kind === 'ASSET')
-      .map((t) => ({ id: t.targetId, assetNo: '', name: t.name }))
-      ?? renew?.assets.map((a) => ({ id: a.id, assetNo: '', name: a.name }))
+  const [assets, setAssets] = useState<PickPerson[]>(
+    contract?.targets.filter((t) => t.kind === 'ASSET').map((t) => linkedAsset(t.targetId, t.name))
+      ?? renew?.assets.map((a) => linkedAsset(a.id, a.name))
       ?? [],
   )
-  const [assetQuery, setAssetQuery] = useState('')
-  const [hits, setHits] = useState<AssetHit[]>([])
+  // 자산 연결 칸은 필요할 때만(13-415) — 연결한 자산이 있으면 펼친 채, 없으면 버튼 한 줄. 펼친 칸은 자산을 모두 빼도 그대로 둔다
+  const [assetsOpen, setAssetsOpen] = useState(assets.length > 0)
+  const [assetsAsked, setAssetsAsked] = useState(false)
+  const oneTime = f.cycle === 'ONETIME'
+  // 계약 금액은 대상 수로 똑같이 나눈다(`splitAcrossTargets`) — 둘 이상일 때만 알린다
+  const targetCount = softwareIds.length + assets.length
+  const targetSplit = targetCount > 1 ? ko.targetSplit(targetCount, assetsOpen && !oneTime) : ''
 
   const foreign = f.currency !== 'KRW'
 
@@ -211,28 +218,6 @@ export function ContractForm({
     const ids = softwareIds.includes(id) ? softwareIds.filter((x) => x !== id) : [...softwareIds, id]
     setSoftwareIds(ids)
     retarget(ids, planBy)
-  }
-
-  /** 자산은 수가 많아 목록으로 못 보여준다. 찾아서 더한다. */
-  async function searchAssets() {
-    const q = assetQuery.trim()
-    if (!q) {
-      setHits([])
-      return
-    }
-    const res = await fetch(`/api/lifecycle/assets?q=${encodeURIComponent(q)}`)
-    if (!res.ok) {
-      setHits([])
-      return
-    }
-    const rows: { id: string; assetNo: string; name: string }[] = await res.json()
-    setHits(rows.slice(0, 10))
-  }
-
-  function addAsset(a: AssetHit) {
-    setAssets((prev) => (prev.some((x) => x.id === a.id) ? prev : [...prev, a]))
-    setHits([])
-    setAssetQuery('')
   }
 
   async function submit(e: React.FormEvent) {
@@ -521,51 +506,28 @@ export function ContractForm({
           )}
         </div>
 
-        <div className="contract-form__assets">
-          <label htmlFor="assetQuery">{ko.assetSearch}</label>
-          <div className="contract-form__search">
-            <input
-              id="assetQuery" value={assetQuery} placeholder={ko.assetSearchHint}
-              onChange={(e) => setAssetQuery(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key !== 'Enter') return
-                // 이 칸은 계약 폼 안에 있다 — Enter 의 기본 동작(계약 폼 제출)은 조합 중이든 아니든 늘 막는다(리뷰 53)
-                e.preventDefault()
-                // 한글 조합 중의 Enter 는 글자 확정이라 찾지 않는다(isSendEnter)
-                if (isSendEnter(e)) searchAssets()
-              }}
+        {assetsOpen ? (
+          <div className="contract-form__assets">
+            <p className="contract-form__assets-name">{ko.assetLink}</p>
+            <p id="asset-link-help" className="form-help">{[ko.assetLinkHelp(oneTime), targetSplit].filter(Boolean).join(' ')}</p>
+            <PersonPickChips
+              source={ASSET_CHOICES} label={ko.assetLink} searchLabel={ko.assetSearchHint} placeholder={ko.assetSearchHint}
+              describedBy="asset-link-help" focusOnMount={assetsAsked} moreText={ko.assetMore} value={assets}
+              // 칩에는 자산번호를 함께 적는다 — 같은 이름의 자산이 여럿이다
+              onChange={(next) => setAssets(next.map((a) => (a.code ? linkedAsset(a.id, `${a.code} ${a.name}`) : a)))}
             />
-            <button type="button" className="btn" onClick={searchAssets}>
-              {ko.search}
+          </div>
+        ) : (
+          <div className="contract-form__assets">
+            {targetSplit && <p className="form-help">{targetSplit}</p>}
+            <button
+              type="button" className="btn-link contract-form__assets-open" aria-label={ko.assetLinkOpen(oneTime)}
+              onClick={() => { setAssetsAsked(true); setAssetsOpen(true) }}
+            >
+              + {ko.assetLinkOpen(oneTime)}
             </button>
           </div>
-          {hits.length > 0 && (
-            <ul className="contract-form__hits">
-              {hits.map((a) => (
-                <li key={a.id}>
-                  <button type="button" className="btn" onClick={() => addAsset(a)}>
-                    {a.assetNo} {a.name}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          {assets.length > 0 && (
-            <ul className="contract-form__picked">
-              {assets.map((a) => (
-                <li key={a.id}>
-                  <span>{a.assetNo ? `${a.assetNo} ${a.name}` : a.name}</span>
-                  <button
-                    type="button" className="btn"
-                    onClick={() => setAssets((prev) => prev.filter((x) => x.id !== a.id))}
-                  >
-                    {ko.unpick}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+        )}
       </fieldset>
 
       {error && <p className="field-error">{error}</p>}
