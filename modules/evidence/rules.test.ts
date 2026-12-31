@@ -13,7 +13,7 @@ import {
 
 const shape = (over: Partial<AssetShapeDto> = {}): AssetShapeDto => ({
   id: 'a1', assetNo: 'NB-1', name: '노트북', classId: 'c1', serial: 'S1', model: 'T14',
-  opStatus: 'IN_USE', incidentStatus: 'NONE', auditUnchecked: false, holderId: 'p1', managerId: null,
+  opStatus: 'IN_USE', incidentStatus: 'NONE', incidentKind: null, auditUnchecked: false, holderId: 'p1', managerId: null,
   cia: { c: 2, i: 2, a: 1 }, osProduct: 'windows', osRelease: '11', osEdition: 'pro',
   warrantyUntil: '2027-03-31', eolUntil: null, attrs: { cpu: 'i5', secret: true },
   ...over,
@@ -25,7 +25,6 @@ const look: Lookup = {
   person: (id) => (id === 'p1' ? { name: '홍길동', orgPath: '본사 > 개발팀', title: '선임' } : id === 'p2' ? { name: '김철수', orgPath: null, title: null } : null),
   actor: (id) => (id ? '관리자' : '시스템'),
   opStatus: { IN_USE: '사용 중', IN_STOCK: '재고', DISPOSED: '폐기' },
-  incidentStatus: { NONE: '', LOST: '분실' },
   eventType: { REGISTER: '등록', ASSIGN: '배정', DISPOSE: '폐기', FIELD_CHANGE: '정보 수정' },
   source: { ui: '화면', system: '시스템' },
   contractCycle: { ANNUAL: '연간' },

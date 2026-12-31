@@ -14,6 +14,8 @@ export type RecentChangeDto = {
   user?: string | null
   /** 사용자의 "조직 · 직책" — 이름이 하나 보이는 줄에서 같은 이름의 사람이 둘 이상일 때만(리뷰 R-57). 묶은 줄("n명")에는 없다 */
   userSub?: PersonSubParts
+  /** 분실 외 사고 신고의 종류 이름(예 "악성코드") — 줄은 "사고 신고", 이 이름은 태그의 title(13-412 · 리뷰 R-366). 분실이면 없다 */
+  incident?: string
   /** 묶은 할당의 사람 수. 1 이면 묶지 않은 줄 */
   count: number
   /** "10분 전" · "어제" */

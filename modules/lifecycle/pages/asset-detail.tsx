@@ -12,7 +12,7 @@ import { orNotFound, uuidOr404 } from '@/core/http/page-guard'
 import { canDisposeAsset } from '@/core/domain/auth/policy'
 import { ManagerHead, ManagerTransferBox } from '@/core/ui/manager'
 import { PersonSub } from '@/core/ui/person-sub'
-import { cloudText, domainCheckText, endpointText, managerText, osEditionText, publicText } from '@/core/locales/ko'
+import { cloudText, incidentEventName, incidentTag, domainCheckText, endpointText, managerText, osEditionText, publicText } from '@/core/locales/ko'
 import { osView } from '@/core/domain/os-name'
 import { autoKeysOf } from '@/core/domain/domain-check'
 import { EndpointLine } from '@/core/ui/endpoint-line'
@@ -120,7 +120,7 @@ export default async function AssetDetailPage(props: {
             {a.incidentStatus !== 'NONE' && (
               <span className={`chip chip--${a.incidentStatus.toLowerCase()}`}>
                 {/* 분실은 상태 말, 다른 종류는 "사고 · 악성코드"(13-286 ②) */}
-                {a.incidentKind && a.incidentKind !== 'LOSS' ? ko.incidentKindTag(a.incidentKind) : ko.incidentStatus[a.incidentStatus]}
+                {incidentTag(a.incidentStatus, a.incidentKind)}
               </span>
             )}
             {a.auditUnchecked && <span className="tag">{ko.auditTag}</span>}
@@ -424,7 +424,9 @@ export default async function AssetDetailPage(props: {
                 <p className="asset-history__head">
                   <span className="asset-history__what">
                     <WorkTag work={assetEventWork(e.type).work} />
-                    {assetEventWork(e.type).detail && <strong>{assetEventWork(e.type).detail}</strong>}
+                    {(incidentEventName(e.type, e.incidentKind) ?? assetEventWork(e.type).detail) && (
+                      <strong>{incidentEventName(e.type, e.incidentKind) ?? assetEventWork(e.type).detail}</strong>
+                    )}
                     {/* 대여 연장 — "앞 날짜 → 새 날짜 · 사유"(screens "자산 상세" 2026-12-17) */}
                     {e.loanExtend && (
                       <span className="asset-history__loan">

@@ -41,6 +41,8 @@ export type AssetRowDto = {
   managerSub?: PersonSubParts
   opStatus: OpStatus
   incidentStatus: IncidentStatus
+  /** 사고 종류 — 사고가 없으면 null, 칸이 빈 이전 기록은 분실. 태그가 분실 외 종류를 "사고 · 악성코드" 로 적는다(13-412 · 리뷰 R-366) */
+  incidentKind: IncidentKind | null
   auditUnchecked: boolean
   /** 반출 태그(03-flows 29) — "반출 중"(OUT) · "반입 지연"(LATE) · 반출 아님(null) */
   carry: 'OUT' | 'LATE' | null
@@ -114,6 +116,8 @@ export type AssetEventDto = {
   byManager: boolean
   /** 어느 화면에서 했나 — `after.path`. 없으면 null */
   path: string | null
+  /** 분실 외 사고의 신고 · 확정 · 종결이면 그 종류(13-412 · 리뷰 R-366) — 이력 줄 "사고 신고 · 악성코드". 분실이면 칸이 없다 */
+  incidentKind?: IncidentKind
   /** 대여 연장(`LOAN_EXTEND`, 03-flows 28) — 이력 줄 "대여 연장 · 앞 날짜 → 새 날짜 · 사유" */
   loanExtend?: { from: string | null; to: string | null; reason: string | null }
   /** 반입 연장(`CARRY_EXTEND`, 03-flows 29) — 대여 연장과 같은 꼴 */

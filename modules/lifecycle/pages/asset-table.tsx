@@ -12,7 +12,7 @@ import { DaysLeftBare } from '@/core/ui/days-left'
 import { ko } from '../locales/ko'
 import { sendAction, type ActionBody } from './action-send'
 import { assetHref, classHref, personHref } from '@/core/ui/links'
-import { cloudText, endpointText, managerText, publicText } from '@/core/locales/ko'
+import { cloudText, endpointText, incidentTag, managerText, publicText } from '@/core/locales/ko'
 import { PublicCandidateLine } from './public-candidate'
 import { SiteWorkDialog, type SiteWorkProps } from './site-work-form'
 import { PersonSub } from '@/core/ui/person-sub'
@@ -25,9 +25,9 @@ type Outcome = { id: string; assetNo: string; elsewhere: boolean; ok: boolean; m
 type Result = { label: string | null; outcomes: Outcome[] }
 
 /** 꼬리표 칸의 전체 글(사고 상태 · 실사 미확인) — 둘 다 없으면 title 을 달지 않는다(리뷰 R-89 다) */
-function tagsTitle(r: Pick<AssetRowDto, 'incidentStatus' | 'auditUnchecked' | 'carry' | 'securityFail' | 'cloudMissing'>): string | undefined {
+function tagsTitle(r: Pick<AssetRowDto, 'incidentStatus' | 'incidentKind' | 'auditUnchecked' | 'carry' | 'securityFail' | 'cloudMissing'>): string | undefined {
   const words = [
-    r.incidentStatus !== 'NONE' ? ko.incidentStatus[r.incidentStatus] : undefined, r.auditUnchecked ? ko.auditTag : undefined,
+    incidentTag(r.incidentStatus, r.incidentKind) || undefined, r.auditUnchecked ? ko.auditTag : undefined,
     r.carry === 'LATE' ? ko.carry.tagLate : r.carry === 'OUT' ? ko.carry.tagOut : undefined,
     r.securityFail ? endpointText.tagFail : undefined,
     r.cloudMissing ? cloudText.tagMissing : undefined,
@@ -300,7 +300,7 @@ export function AssetTable({ rows, locale, pickSource, canExport = false, siteWo
                     </td>
                     <td title={tagsTitle(r)}>
                       {r.incidentStatus !== 'NONE' && (
-                        <span className={`chip chip--${r.incidentStatus.toLowerCase()}`}>{ko.incidentStatus[r.incidentStatus]}</span>
+                        <span className={`chip chip--${r.incidentStatus.toLowerCase()}`}>{incidentTag(r.incidentStatus, r.incidentKind)}</span>
                       )}
                       {r.auditUnchecked && <span className="tag">{ko.auditTag}</span>}
                       {/* 반출 태그(13-256 ②) — 자산 상세 머리와 같은 말 · 색 */}

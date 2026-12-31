@@ -35,6 +35,7 @@ export async function listRecentChanges(ctx: Ctx, now = new Date()): Promise<Rec
   const events: RecentEvent[] = [
     ...assets.map((a) => ({
       id: a.id, at: a.at, kind: a.kind, targetId: a.assetId, target: a.assetNo, actorId: a.actorId,
+      ...(a.incidentKind ? { incidentKind: a.incidentKind } : {}),
       ...('holderName' in a ? { user: a.holderName ?? null, userId: a.holderId ?? null } : {}),
     })),
     ...seats.map((s) => ({
@@ -56,6 +57,7 @@ export async function listRecentChanges(ctx: Ctx, now = new Date()): Promise<Rec
       href: l.targetId ? (l.kind.startsWith('SEAT') ? `/software/${l.targetId}` : `/assets/${l.targetId}`) : null,
       ...(l.count > 1 ? {} : 'user' in l ? { user: l.user ?? null } : {}),
       ...(uid && subs.has(uid) ? { userSub: subs.get(uid)! } : {}),
+      ...(l.incidentKind ? { incident: ko.incidentKind[l.incidentKind] ?? l.incidentKind } : {}),
       count: l.count,
       when: relativeTime(l.at, now),
     }
