@@ -17,8 +17,9 @@ model OsEol {
   label      String
   /// `releases[].eolFrom` — **보안 지원 종료일.**
   /// `result.labels.eol` 이 "Security Support" 다. 일반 지원(`eoasFrom`)과 다르다.
-  /// null 인 릴리스는 행을 만들지 않는다 — 종료일 미발표와 종료일 없음을 섞지 않는다.
-  eolDate    DateTime @map("eol_date") @db.Date
+  /// **null 은 종료일 미발표**다(macOS 26 등 — 지원 중, 13-417 ④ · 리뷰 R-373). 행이 없는 것(미수집)과 구분한다.
+  /// 날짜가 발표되면 null 인 행만 채우고, 이미 저장된 날짜는 변경하지 않는다.
+  eolDate    DateTime? @map("eol_date") @db.Date
   /// `result.links.releasePolicy`. 교체 판정을 벤더 문서로 확인할 때 누른다.
   policyLink String?  @map("policy_link")
   fetchedAt  DateTime @default(now()) @map("fetched_at")

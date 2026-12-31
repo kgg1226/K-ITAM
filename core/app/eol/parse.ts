@@ -31,8 +31,8 @@ export type ParsedRelease = {
   release: string
   edition: string
   label: string
-  /** 'YYYY-MM-DD'. 보안 지원 종료일. */
-  eolDate: string
+  /** 'YYYY-MM-DD'. 보안 지원 종료일. **null 은 아직 발표되지 않은 것**(지원 중) */
+  eolDate: string | null
 }
 
 /** 응답에서 우리가 보는 부분만. 나머지 칸은 읽지 않는다. */
@@ -67,8 +67,9 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/
 /**
  * 저장할 행만 골라낸다.
  *
- * **`eolFrom` 이 null 인 릴리스는 버린다.** 종료일이 아직 발표되지 않은 것이며
- * (macOS 26·27 등), 빈 값을 넣으면 "미발표" 와 "종료일 없음" 을 구분할 수 없다.
+ * **`eolFrom` 이 null 인 릴리스는 종료일 null 로 남긴다**(13-417 ④ · 리뷰 R-373). 종료일이 아직 발표되지 않은 것이며
+ * (macOS 26·27 등) 지원 중이다. 버리면 수집하지 못한 릴리스와 구분할 수 없어 최신 OS 자산이
+ * "판정하지 못했습니다" 건수에 들어간다. 날짜 모양이 아닌 값(boolean · 다른 글자)은 읽을 수 없는 행이라 버린다.
  *
  * `eoasFrom`(일반 지원)·`eoesFrom`(ESU)는 읽지 않는다. 판정은 보안 지원 종료
  * 한 지점으로만 한다(03-flows 7).
@@ -86,13 +87,13 @@ export function pickReleases(payload: unknown): ParsedRelease[] {
     const row = r as Record<string, unknown>
     const name = typeof row.name === 'string' ? row.name : ''
     const eolFrom = row.eolFrom
-    if (!name || typeof eolFrom !== 'string' || !DAY.test(eolFrom)) continue
+    if (!name || !(eolFrom === null || (typeof eolFrom === 'string' && DAY.test(eolFrom)))) continue
     const { release, edition } = splitEdition(name)
     out.push({
       release,
       edition,
       label: typeof row.label === 'string' && row.label ? row.label : name,
-      eolDate: eolFrom,
+      eolDate: eolFrom as string | null,
     })
   }
   return out

@@ -35,26 +35,27 @@ beforeEach(async () => { await cleanDb() })
 afterEach(() => { vi.unstubAllGlobals() })
 
 describe('collectOsEol', () => {
-  it('받은 릴리스를 저장하고 null 인 것은 버린다', async () => {
+  it('받은 릴리스를 저장하고 종료일 미발표(null)는 null 로 저장한다(리뷰 R-373)', async () => {
     vi.stubGlobal('fetch', vi.fn(async (u: string) =>
       reply(u.includes('windows') ? WINDOWS : MACOS)))
 
     const r = await collectOsEol(['windows', 'macos'])
     expect(r.failed).toEqual([])
-    expect(r.saved).toBe(4)   // windows 3 + macos 1 (27 은 eolFrom 이 null)
+    expect(r.saved).toBe(5)   // windows 3 + macos 2 (27 은 eolFrom 이 null — 미발표로 저장)
 
     const rows = await prisma.osEol.findMany({
       select: { product: true, release: true, edition: true, eolDate: true, policyLink: true },
       orderBy: [{ product: 'asc' }, { release: 'asc' }, { edition: 'asc' }],
     })
     expect(rows.map((x) => `${x.product}/${x.release}/${x.edition}`)).toEqual([
-      'macos/14/', 'windows/10-22h2/', 'windows/11-26h2/e', 'windows/11-26h2/w',
+      'macos/14/', 'macos/27/', 'windows/10-22h2/', 'windows/11-26h2/e', 'windows/11-26h2/w',
     ])
+    expect(rows.find((x) => x.release === '27')!.eolDate).toBeNull()
     // 에디션만 다른 두 행이 각기 다른 날짜를 갖는다 — 이것이 edition 칸을 둔 이유다
     const e = rows.find((x) => x.edition === 'e')!
     const w = rows.find((x) => x.edition === 'w')!
-    expect(e.eolDate.toISOString().slice(0, 10)).toBe('2029-10-09')
-    expect(w.eolDate.toISOString().slice(0, 10)).toBe('2028-10-10')
+    expect(e.eolDate!.toISOString().slice(0, 10)).toBe('2029-10-09')
+    expect(w.eolDate!.toISOString().slice(0, 10)).toBe('2028-10-10')
     expect(e.policyLink).toMatch(/^https:\/\/learn\.microsoft\.com/)
   })
 
@@ -71,12 +72,33 @@ describe('collectOsEol', () => {
     expect(after.map((x) => x.id).sort()).toEqual(first.map((x) => x.id).sort())
   })
 
+  it('미발표였던 종료일이 발표되면 null 인 행만 채우고, 이미 저장된 날짜는 변경하지 않는다(리뷰 R-373)', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => reply(MACOS)))
+    await collectOsEol(['macos'])
+    const before = await prisma.osEol.findMany({ select: { id: true, release: true, eolDate: true } })
+
+    // 다음 달 응답 — 27 의 날짜가 발표되고, 14 의 날짜가 바뀌어 온다
+    const NEXT = { ...MACOS, result: { ...MACOS.result, releases: [
+      { name: '27', label: '27', eolFrom: '2029-09-15' },
+      { name: '14', label: '14 Sonoma', eolFrom: '2026-11-30' },
+    ] } }
+    vi.stubGlobal('fetch', vi.fn(async () => reply(NEXT)))
+    const r = await collectOsEol(['macos'])
+    expect(r.saved).toBe(1)   // 새 행 0 + null 을 채운 1
+
+    const after = await prisma.osEol.findMany({ select: { id: true, release: true, eolDate: true } })
+    const day = (rel: string) => after.find((x) => x.release === rel)!.eolDate?.toISOString().slice(0, 10)
+    expect(day('27')).toBe('2029-09-15')
+    expect(day('14')).toBe('2026-09-14')   // 이미 저장된 날짜는 그대로
+    expect(after.map((x) => x.id).sort()).toEqual(before.map((x) => x.id).sort())
+  })
+
   it('스키마가 바뀌면 그 제품만 멈추고 나머지는 저장한다', async () => {
     vi.stubGlobal('fetch', vi.fn(async (u: string) =>
       reply(u.includes('windows') ? { ...WINDOWS, schema_version: '9.0.0' } : MACOS)))
 
     const r = await collectOsEol(['windows', 'macos'])
-    expect(r.saved).toBe(1)
+    expect(r.saved).toBe(2)
     expect(r.failed.map((f) => f.product)).toEqual(['windows'])
     expect(r.failed[0]!.why).toContain('9.0.0')
     // windows 행은 하나도 들어가지 않았다 — 조용히 빈 값을 넣지 않는다
@@ -125,7 +147,7 @@ describe('collectOsEol', () => {
       u.includes('windows') ? reply({}, false) : reply(MACOS)))
 
     const r = await collectOsEol(['windows', 'macos'])
-    expect(r.saved).toBe(1)
+    expect(r.saved).toBe(2)   // macos 14 + 27(미발표)
     expect(r.failed[0]!.why).toContain('500')
     // HTTP 실패는 코드 문제가 아니라 일시적인 것이라 알림을 남기지 않는다
     expect(await prisma.notificationLog.count({ where: { kind: 'EOL_SCHEMA' } })).toBe(0)

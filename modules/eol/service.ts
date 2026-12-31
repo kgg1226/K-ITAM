@@ -36,12 +36,13 @@ async function loadEolMap() {
   const rows = await prisma.osEol.findMany({
     select: { product: true, release: true, edition: true, label: true, eolDate: true, policyLink: true, fetchedAt: true },
   })
-  const map = new Map<EolKey, { edition: string; eolDate: string; label: string; policyLink: string | null }[]>()
+  const map = new Map<EolKey, { edition: string; eolDate: string | null; label: string; policyLink: string | null }[]>()
   let fetchedOn: string | null = null
   for (const r of rows) {
     const k = key(r.product, r.release)
     const list = map.get(k) ?? []
-    list.push({ edition: r.edition, eolDate: dayOf(r.eolDate)!, label: r.label, policyLink: r.policyLink })
+    // null 은 종료일 미발표(지원 중) — 행이 있으므로 "수집 범위 밖" 건수에 들지 않는다(리뷰 R-373)
+    list.push({ edition: r.edition, eolDate: r.eolDate ? dayOf(r.eolDate)! : null, label: r.label, policyLink: r.policyLink })
     map.set(k, list)
     // fetchedAt 은 시각 칸이다. dayOf 로 자르면 한국 00~09시에 수집일이 전날이 된다(R-8).
     const day = kstDayOf(r.fetchedAt)
@@ -147,7 +148,7 @@ export async function listEolAssets(
       osRelease: a.osRelease,
       osEdition: a.osEdition,
       eolDate: hit?.eolDate ?? null,
-      daysPast: hit ? daysBetween(hit.eolDate, today) : null,
+      daysPast: hit?.eolDate ? daysBetween(hit.eolDate, today) : null,
       verdict,
       editionGuessed: hit?.guessed ?? false,
       notCollected: hit === null,
@@ -196,10 +197,12 @@ export async function getAssetEos(ctx: Ctx, assetId: string): Promise<AssetEosDt
     select: { edition: true, label: true, eolDate: true, policyLink: true },
   })
   const hit = pickEol(
-    rows.map((r) => ({ edition: r.edition, eolDate: dayOf(r.eolDate)!, label: r.label, policyLink: r.policyLink })),
+    rows.map((r) => ({ edition: r.edition, eolDate: r.eolDate ? dayOf(r.eolDate)! : null, label: r.label, policyLink: r.policyLink })),
     k.edition,
   )
   if (!hit) return { state: 'NOT_COLLECTED', eolDate: null, editionGuessed: false }
+  // 종료일 미발표 — 지원 중이라 라이프사이클 ◆ 를 그리지 않는다(화면에 표시를 더하지 않는다, 리뷰 R-373)
+  if (!hit.eolDate) return { state: 'UNANNOUNCED', eolDate: null, editionGuessed: false }
   return { state: 'FOUND', eolDate: hit.eolDate, editionGuessed: hit.guessed }
 }
 
@@ -323,7 +326,7 @@ export async function listEosDates(
     if (!a.osProduct || !a.osRelease) continue
     const k = normalizeOs(a.osProduct, a.osRelease, a.osEdition)
     const hit = pickEol(map.get(key(k.product, k.release)) ?? [], k.edition)
-    if (hit) out.set(a.assetId, hit.eolDate)
+    if (hit?.eolDate) out.set(a.assetId, hit.eolDate)
   }
   return out
 }
