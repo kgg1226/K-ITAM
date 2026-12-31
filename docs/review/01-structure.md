@@ -366,3 +366,19 @@
 - 웹 접근성 기준선이 증가하지 않는다. 캡처: 월별 비용의 기간 오류 1280px · 390px, 계약 등록의 오류. 업데이트 내역을 기재한다.
 
 > **리뷰 510 확인(2026-12-31) — PR #1082 · 기간 판정 `periodProblem`(월 칸 · 날짜 칸 공용, `missing` · `reversed` · `tooLong`, `PERIOD_MAX_MONTHS` 1,200)과 문구 `common.periodProblemText` 한 곳, 오류 줄 `PeriodError`(`role="alert"`, 종료 칸 `aria-invalid` · `aria-describedby`, 칸 묶음 높이 밖에 두어 필터 버튼 위치 유지)를 월별 비용 · 기간 다운로드 · 폐기 목록 · 변경 이력 · 개인정보 접속기록 · 내보내기가 사용, 월별 비용은 오류일 때 카드 · 막대 · 표 없이 기본 기간 건수의 주기 버튼만, `getCostSummary` 400, 계약 개월 수 전달 값 · 날짜 계산 값 모두 1,200 상한("계약 기간은 100년 이하로 입력하십시오."), 주소 글자 조건 `queryText` · `queryRecord`(첫 값 · 널 문자 제거) · uuid 는 `uuidOrUndefined`, e2e `r382-bad-query`(app 의 page · route 를 수집해 500 없음)와 `r382-cost-period`(1280 · 390), DB 테스트 9999-12-31 계약 400 · 미저장.**
+
+## R-383 · 실사 조사 대상 알림을 클릭하면 404 가 표시되는 결함
+
+**상태**: 열림(2027-01-01) · 근거 03-decisions 13-426(2027-01-01 기획 판단 — 결함 수정) · **중요도**: 하 · 순서: 바로. 수정 범위가 작아 다른 지적과 동시에 진행할 수 있다 · 개발 도구: security-audit 안내 모드(권한)
+
+### 무엇
+
+- `runAuditEscalation`(`modules/inventory-audit/service.ts`)의 알림은 `/incidents` 로 이동하고 확정 · 종결을 안내한다. 화면은 `loss` 조회, 판정은 `loss` 수정이 필요하다.
+- `RECEIVE_AREA.AUDIT_ESCALATED`(`core/domain/auth/policy.ts`)는 `asset` 수정이다. `asset` 수정만 가진 계정은 알림을 받지만 화면을 열 수 없다. 재현 결과와 다른 종류의 대조는 `docs/survey/notice-landing-survey.md` 2절에 있다.
+
+### 완료 조건
+
+- `RECEIVE_AREA.AUDIT_ESCALATED` 를 `loss` 수정으로 변경한다. `docs/flows/core-notify.md` 의 "알림 종류와 받을 수 있는 사람" 표에서 이 종류의 셋째 칸은 "`loss` 수정", 넷째 칸은 "보안 사고 판정" 으로 같은 PR 에서 수정하고, 표 아래의 예정 문장을 삭제한다(가드가 표와 코드를 대조한다).
+- DB 테스트: `asset` 수정만 가진 계정을 수신 계정으로 지정한 상태에서 조사 대상이 생기면 그 계정의 알림함에 행이 없고, 최고 관리자 전원이 `NO_RECEIVER` 로 받는다. `loss` 수정 계정을 지정하면 그 계정이 받는다.
+- 재발 방지: 수신 권한이 권한 항목으로 정해진 모든 종류를 `RECEIVE_AREA` 에서 읽어, 그 권한 하나만 가진 계정으로 이동한 화면을 열면 404 가 아님을 e2e 로 확인한다. 종류를 추가하면 자동으로 포함한다.
+- 화면 구성은 변경되지 않으므로 비교 그림은 생략한다. 업데이트 내역을 기재한다.
