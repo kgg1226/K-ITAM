@@ -5,6 +5,7 @@ import { prisma } from '@/core/infra/db'
 import { MAX_LEVEL, type Ctx, type Perms } from '@/core/domain/auth/ctx'
 import { canManagePermissions } from '@/core/domain/auth/policy'
 import { NotFound } from '@/core/domain/errors'
+import { deletedAccountIds } from '@/core/app/account/lock'
 import { managedByUser } from './admin'
 import { grantsOf, permsOf } from './perms'
 
@@ -17,7 +18,7 @@ export type LedgerUserRow = {
   superadmin: boolean
   /** 속한 권한 그룹 이름(가나다 순) */
   groups: string[]
-  /** 로그인 막음(퇴사 처리 · 설치 때의 기본 계정) */
+  /** 로그인 막음(퇴사 처리) */
   locked: boolean
   /** 성공한 로그인의 마지막 시각. 한 번도 없으면 null */
   lastLoginAt: Date | null
@@ -43,16 +44,17 @@ function requireSuperadmin(ctx: Ctx) {
 /** 원장 사용자 수 — 내보내기 화면의 "원장 사용자 n명" */
 export async function countLedgerUsers(ctx: Ctx): Promise<number> {
   requireSuperadmin(ctx)
-  return prisma.user.count()
+  return prisma.user.count({ where: { id: { notIn: await deletedAccountIds(prisma) } } })
 }
 
 /**
- * 원장 사용자 전부 — 최고 관리자가 먼저, 그다음 이름 순. `limit` 줄까지 읽는다(내보내기는 상한보다 한 줄 더 읽어 넘침을 안다).
+ * 원장 사용자 전부(삭제한 계정은 뺀다, 13-423) — 최고 관리자가 먼저, 그다음 이름 순. `limit` 줄까지 읽는다(내보내기는 상한보다 한 줄 더 읽어 넘침을 안다).
  * 마지막 로그인은 `login_log` 의 성공 줄 가운데 가장 늦은 시각이다(세션 표는 만료 · 로그아웃으로 지워져 쓰지 않는다).
  */
 export async function listLedgerUsersForExport(ctx: Ctx, limit: number): Promise<LedgerUserRow[]> {
   requireSuperadmin(ctx)
   const users = await prisma.user.findMany({
+    where: { id: { notIn: await deletedAccountIds(prisma) } },
     select: { id: true, email: true, name: true, createdAt: true, personId: true },
     orderBy: [{ name: 'asc' }, { email: 'asc' }],
     take: limit,

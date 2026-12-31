@@ -92,6 +92,7 @@
 | `LOGIN_MASK` | 로그인 | 마스킹 |
 | `PASSWORD_RESET` | 로그인 | 비밀번호 재설정 |
 | `USER_CREATE` | 생성 | — |
+| `USER_DELETE` | 삭제 | — |
 | `USER_PASSWORD_REISSUE` | 로그인 | 임시 비밀번호 재발급 |
 | `NOTIFICATION_RECEIVER_CHANGE` | 수정 | 받는 계정 정하기 |
 | `ORG_CREATE` | 생성 | — |

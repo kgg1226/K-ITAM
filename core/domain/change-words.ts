@@ -104,6 +104,7 @@ export const CHANGE_TYPE_WORDS: Readonly<Record<string, ChangeWork>> = {
   LOGIN_MASK: '로그인',
   PASSWORD_RESET: '로그인',
   USER_CREATE: '생성',
+  USER_DELETE: '삭제',
   USER_PASSWORD_REISSUE: '로그인',
   NOTIFICATION_RECEIVER_CHANGE: '수정',
   ORG_CREATE: '생성',

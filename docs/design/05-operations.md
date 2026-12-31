@@ -86,7 +86,7 @@ access_log /var/log/nginx/access.log ledger;     # server 블록 안
 | 테이블 · 컬럼 | 항목 | 수집 경로 | 이유 | 보관 | 삭제 방법 |
 |---|---|---|---|---|---|
 | `person` email · name · title · 조직 · 직무 · 근무지 | 임직원 기본 정보 | 담당자 입력 · 임직원 CSV | 자산 · 라이선스 배정, 보안 등급 | 퇴사 처리 때 `retainUntil` | 기한이 지나면 매일 알림 → 사람이 파기(이름 · 이메일 가림, `person_disposal` 기록) |
-| `user` name · email | 로그인 계정 | 관리자 생성 | 로그인 · 권한 | 삭제하지 않음(퇴사자 로그인 이력이 남아야 함) | 로그인 차단 · 세션 종료, 사람 파기 때 가림 |
+| `user` name · email | 로그인 계정 | 관리자 생성 | 로그인 · 권한 | 행을 삭제하지 않음(로그인 이력 · 변경 이력의 수행자를 식별해야 함). [삭제]한 계정은 비밀번호 · 세션 · 권한을 삭제하고 목록에서 제외(03-flows 22) | 로그인 차단 · 세션 종료, 사람 파기 때 가림 |
 | `session` ipAddress · userAgent | 로그인 세션 | 로그인 때 자동 | 유휴 30분 · 최대 8시간 세션 | 만료까지 | 로그아웃 · 잠금 · 회수 때, 만료 뒤 `session-cleanup` |
 | `login_log` attemptedId · ip · userAgent | 로그인 이력 | 로그인 시도마다 | 접속 기록 | 1년 | `login-log-cleanup` |
 | `pi_access_log` 대상 사람 · 범위 · 사유 | 개인정보 접속기록 | 임직원 목록 · 상세 열람, 가림 끈 내보내기 | 접속 기록(13-289) | 1년 | `pi-access-cleanup` |

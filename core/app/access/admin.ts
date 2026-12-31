@@ -20,13 +20,12 @@ import { isAllowed } from '@/core/domain/ip/cidr'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { kstDayRange, kstStamp } from '@/core/domain/day'
 import { writeChangeLog } from '@/core/app/record/change-log'
-import { countOtherSuperadmins, loginWordOf } from '@/core/app/account/lock'
+import { ACCOUNT_DELETED, countOtherSuperadmins, deletedAccountIds, loginWordOf } from '@/core/app/account/lock'
 import { sameNameSubs, type PersonSubParts } from '@/core/app/person/same-name'
 import { AREA_LABEL } from '@/core/locales/ko'
 import { LINKABLE_STATUS, effectiveByUser, grantsOf, linkedUsersByPerson, permsOf } from './perms'
 import { managedByOf, type ManagedItem } from '@/core/slots'
 import { loadGuard } from './guard'
-import { endAllForLockTx } from './multi-device'
 import { isCompanyLoginOn } from './company'
 import { permSnapshots, raisedUsers, reportPrivilegeRaised } from '@/core/app/notify/anomaly'
 
@@ -94,7 +93,7 @@ export async function managedByUser(ctx: Ctx): Promise<Map<string, ManagedItem[]
   return out
 }
 
-/** 로그인 차단의 까닭 — 퇴사 처리(`LEFT`) · 그 밖(설치 때의 기본 계정, `OTHER`). 차단되지 않았으면 null */
+/** 로그인 차단의 까닭 — 퇴사 처리(`LEFT`) · 그 밖(옛 자동 차단 규칙, `OTHER`). 차단되지 않았으면 null */
 export type LoginLockKind = 'LEFT' | 'OTHER' | null
 export const lockKindOf = (reason: string | undefined): LoginLockKind =>
   (reason === undefined ? null : reason === 'PERSON_LEFT' ? 'LEFT' : 'OTHER')
@@ -182,6 +181,7 @@ export async function getUserPermissions(ctx: Ctx, userId: string): Promise<User
     peopleOf(prisma, [u]),
     permsOf(prisma, [userId]),
   ])
+  if (lock?.reason === ACCOUNT_DELETED) throw new NotFound()
   const superadmin = isSuperadmin(target.get(userId)!)
   const personId = people.get(u.id)?.id ?? null
   // 같은 이름일 때만 "조직 · 직책"(리뷰 R-57) — 이어진 임직원이 있을 때만
@@ -252,7 +252,8 @@ export async function saveUserPermissions(ctx: Ctx, input: SaveUserInput): Promi
   const groupIds = [...new Set(input.groupIds)]
   const raised = await prisma.$transaction(async (tx) => {
     const u = await tx.user.findUnique({ where: { id: input.userId }, select: { id: true, role: true, personId: true, email: true } })
-    if (!u) throw new NotFound()
+    // 삭제한 계정에는 권한을 줄 수 없다 — 다시 만들려면 [계정 생성]이다(13-423)
+    if (!u || (await tx.loginLock.count({ where: { userId: u.id, reason: ACCOUNT_DELETED } })) > 0) throw new NotFound()
     // 권한 상승 알림(13-311) — 저장 전후의 실제 권한을 맞댄다. 어느 칸으로 올랐든 같은 판정이다
     const before = await permSnapshots(tx, [u.id])
     const wasSuper = isSuperadmin(roleCtx(u.id, u.role))
@@ -323,7 +324,7 @@ export async function saveGrantsTx(
   return true
 }
 
-async function saveIpRestrictTx(
+export async function saveIpRestrictTx(
   tx: Tx, ctx: Ctx, userId: string, on: boolean, reason: string, confirmed: boolean,
 ): Promise<boolean> {
   const listed = (await tx.ipRestrictedUser.count({ where: { userId } })) > 0
@@ -346,23 +347,22 @@ async function saveIpRestrictTx(
 
 /**
  * 최고 관리자 지정 · 해제(03-decisions 8-2, 03-flows 22). `user.role` · `permission_change`(`SUPERADMIN`) 가 한 트랜잭션이고
- * 대상의 세션을 끊는다. **사람과 이어진 계정만 지정한다** — "사람의 최고 관리자" 가 생기면 같은 트랜잭션에서 설치 때의
- * 기본 계정(사람과 이어지지 않은 최고 관리자)의 로그인을 막는다(개인별 계정, ISMS-P 2.5.1).
+ * 대상의 세션을 끊는다. **재직 · 휴직 임직원과 이어진 계정만 지정한다**(개인별 계정, ISMS-P 2.5.1). 최고 관리자의 수에는 상한이 없고
+ * 다른 최고 관리자 계정은 건드리지 않는다 — 임직원과 이어지지 않은 기본 계정도 그대로 쓴다(13-422).
  * 로그인할 수 있는 최고 관리자가 이 계정뿐이면 해제할 수 없다 — 막히지 않은 기본 계정도 한 명으로 센다(13-410 · 리뷰 R-363).
  */
 export async function setSuperadminTx(
   tx: Tx, ctx: Ctx, u: { id: string; role: string; personId: string | null; email: string }, on: boolean, reason: string,
 ): Promise<void> {
-  const locked = (await tx.loginLock.findMany({ select: { userId: true } })).map((l) => l.userId)
   if (on) {
-    if (locked.includes(u.id)) throw new Conflict('로그인이 차단된 계정은 최고 관리자로 지정할 수 없습니다.')
+    if ((await tx.loginLock.count({ where: { userId: u.id } })) > 0) throw new Conflict('로그인이 차단된 계정은 최고 관리자로 지정할 수 없습니다.')
     const person = u.personId
-      ? await tx.person.findUnique({ where: { id: u.personId }, select: { id: true } })
+      ? await tx.person.findFirst({ where: { id: u.personId, status: { in: [...LINKABLE_STATUS] } }, select: { id: true } })
       : await tx.person.findFirst({
           where: { email: { equals: u.email.trim(), mode: 'insensitive' }, status: { in: [...LINKABLE_STATUS] } },
           select: { id: true },
         })
-    if (!person) throw new Conflict('임직원과 연결된 계정만 최고 관리자로 지정할 수 있습니다. 먼저 [계정 생성]에서 임직원의 계정을 만드십시오.')
+    if (!person) throw new Conflict(u.personId ? '재직 · 휴직 중인 임직원의 계정만 최고 관리자로 지정할 수 있습니다.' : '임직원과 연결된 계정만 최고 관리자로 지정할 수 있습니다. 먼저 [계정 생성]에서 임직원의 계정을 만드십시오.')
     await tx.user.update({ where: { id: u.id }, data: { role: 'SUPERADMIN', personId: person.id } })
   } else {
     if ((await countOtherSuperadmins(tx, u.id)) === 0) throw new Conflict('마지막 최고 관리자는 해제할 수 없습니다. 다른 사람을 먼저 최고 관리자로 지정하십시오.')
@@ -375,28 +375,6 @@ export async function setSuperadminTx(
       before: { role: on ? 'USER' : 'SUPERADMIN' }, after: { role: on ? 'SUPERADMIN' : 'USER', sessionsEnded: ended.count },
     },
   })
-  if (on) await lockDefaultAccountsTx(tx, ctx, [u.id, ...locked])
-}
-
-/**
- * 사람의 최고 관리자가 생겼으니 설치 때의 기본 계정을 막는다 — `login_lock`(DEFAULT_ACCOUNT) · 세션 끊기 · 이력.
- * 이메일이 같은 재직 · 휴직자가 있는 계정은 `personId` 가 비어 있어도 그 사람의 계정이므로 막지 않는다(`peopleOf` 와 같은 규칙).
- */
-async function lockDefaultAccountsTx(tx: Tx, ctx: Ctx, skip: string[]): Promise<void> {
-  const unlinked = await tx.user.findMany({
-    where: { role: 'SUPERADMIN', personId: null, id: { notIn: skip } },
-    select: { id: true, name: true, email: true, role: true, personId: true },
-  })
-  const people = await peopleOf(tx, unlinked)
-  for (const d of unlinked.filter((u) => !people.has(u.id))) {
-    await tx.loginLock.create({ data: { userId: d.id, reason: 'DEFAULT_ACCOUNT', lockedBy: ctx.userId } })
-    const ended = await endAllForLockTx(tx, ctx, d.id)
-    await writeChangeLog(tx, ctx, {
-      entity: 'user', entityId: d.id, type: 'LOGIN_LOCK',
-      label: `로그인 차단 — 기본 계정(${await loginWordOf(tx, d.id)})`,
-      action: 'UPDATE', before: null, after: { reason: 'DEFAULT_ACCOUNT', sessionsEnded: ended.sessionsEnded, devicesRevoked: ended.devicesRevoked },
-    })
-  }
 }
 
 // ── 계정 생성 — 로그인 계정 만들기 · 임시 비밀번호 다시 발급 ──────────────
@@ -417,7 +395,7 @@ const PICK_ORDER: Prisma.PersonOrderByWithRelationInput[] = [{ status: 'asc' }, 
 /**
  * [계정 생성]의 임직원 후보(03-flows 22, 13-367 ①) — 재직 · 휴직(05-questions U3-5). 이 칸만 예외로 둘째 줄에 "조직 · 이메일" 을 싣고
  * 이름 · 조직 이름 · 이메일의 일부로 찾는다(발급은 그 이메일로 계정을 찾거나 만들므로 같은 이름을 이메일로 가린다).
- * 이미 로그인 계정이 있는 사람은 `blocked` — 후보에 남되 선택할 수 없다. 최대 20명, 검색어가 없으면 20명 이하일 때만 전원.
+ * 이미 로그인 계정이 있는 사람은 `blocked` — 후보에 남되 선택할 수 없다. 삭제한 계정은 없는 것으로 본다(13-423). 최대 20명, 검색어가 없으면 20명 이하일 때만 전원.
  */
 export async function listGrantPick(ctx: Ctx, q: string | null): Promise<AccountPickListDto> {
   requireAdmin(ctx)
@@ -432,7 +410,10 @@ export async function listGrantPick(ctx: Ctx, q: string | null): Promise<Account
   if (!term && people.length > PICK_LIMIT) return { rows: [], all: false }
   const shown = people.slice(0, PICK_LIMIT)
   const users = await prisma.user.findMany({
-    where: { OR: [{ personId: { in: shown.map((p) => p.id) } }, { email: { in: shown.map((p) => p.email.toLowerCase()), mode: 'insensitive' } }] },
+    where: {
+      id: { notIn: await deletedAccountIds(prisma) },
+      OR: [{ personId: { in: shown.map((p) => p.id) } }, { email: { in: shown.map((p) => p.email.toLowerCase()), mode: 'insensitive' } }],
+    },
     select: { personId: true, email: true },
   })
   return {
@@ -474,13 +455,20 @@ export async function grantAccount(
         && await tx.person.findUnique({ where: { id: existing.personId }, select: { id: true } })) {
         throw new Conflict('이 이메일의 로그인 계정은 다른 임직원에 연결되어 있습니다.')
       }
-      if (existing.personId !== p.id) await tx.user.update({ where: { id: existing.id }, data: { personId: p.id } })
-      return { userId: existing.id, tempPassword: null, companyLogin }
+      const revived = (await tx.loginLock.deleteMany({ where: { userId: existing.id, reason: ACCOUNT_DELETED } })).count > 0
+      if (!revived) {
+        if (existing.personId !== p.id) await tx.user.update({ where: { id: existing.id }, data: { personId: p.id } })
+        return { userId: existing.id, tempPassword: null, companyLogin }
+      }
+      // 삭제한 계정 다시 만들기(13-423) — 삭제할 때 비밀번호 · 권한을 모두 지웠으므로 새 계정과 같다. 같은 행을 써야 이력이 한 사람으로 이어진다
+      await tx.user.update({ where: { id: existing.id }, data: { personId: p.id, name: p.name, mustChangePassword: hash !== null } })
     }
-    const userId = randomUUID()
-    await tx.user.create({
-      data: { id: userId, name: p.name, email, emailVerified: false, role: 'USER', mustChangePassword: hash !== null, personId: p.id },
-    })
+    const userId = existing?.id ?? randomUUID()
+    if (!existing) {
+      await tx.user.create({
+        data: { id: userId, name: p.name, email, emailVerified: false, role: 'USER', mustChangePassword: hash !== null, personId: p.id },
+      })
+    }
     if (hash) {
       await tx.account.create({
         data: { id: randomUUID(), accountId: userId, providerId: 'credential', userId, password: hash },
@@ -653,7 +641,7 @@ export async function saveGroup(ctx: Ctx, input: SaveGroupInput): Promise<{ id: 
     const dup = await tx.permGroup.findFirst({ where: { name, ...(input.id ? { id: { not: input.id } } : {}) }, select: { id: true } })
     if (dup) throw new Conflict(`"${name}" 그룹이 이미 있습니다.`)
     if (memberIds.length) {
-      const found = await tx.user.findMany({ where: { id: { in: memberIds } }, select: { id: true, role: true } })
+      const found = await tx.user.findMany({ where: { id: { in: memberIds, notIn: await deletedAccountIds(tx) } }, select: { id: true, role: true } })
       if (found.length !== memberIds.length) throw new Invalid('없는 계정이 들어 있습니다.')
       if (found.some((u) => isSuperadmin(roleCtx(u.id, u.role)))) throw new Invalid('최고 관리자는 모든 권한을 가지므로 그룹에 넣지 않습니다.')
     }
@@ -754,6 +742,7 @@ export const PERM_KIND_LABEL: Record<string, string> = {
   IP_RESTRICT: 'IP 제한 대상',
   SUPERADMIN: '최고 관리자 지정 · 해제',
   MANAGER: '관리 책임자',
+  ACCOUNT_DELETE: '계정 삭제',
 }
 
 export type PermChangeRowDto = {

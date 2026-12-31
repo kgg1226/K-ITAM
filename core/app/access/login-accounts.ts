@@ -5,7 +5,7 @@ import { prisma } from '@/core/infra/db'
 import { roleCtx, type Ctx } from '@/core/domain/auth/ctx'
 import { isSuperadmin } from '@/core/domain/auth/policy'
 import { sortLogins } from '@/core/domain/auth/login-list'
-import { isDisposedEmail } from '@/core/app/account/lock'
+import { ACCOUNT_DELETED, isDisposedEmail } from '@/core/app/account/lock'
 import { sameNameSubs, type PersonSubParts } from '@/core/app/person/same-name'
 import type { ManagedItem } from '@/core/slots'
 import { lockKindOf, managedByUser, peopleOf, requireAdmin, type LoginLockKind } from './admin'
@@ -20,8 +20,6 @@ export type LoginAccountDto = {
   /** 로그인한 본인의 계정 */
   me: boolean
   superadmin: boolean
-  /** 임직원과 연결된 계정인가. 아닌 최고 관리자는 사람의 최고 관리자가 생길 때 로그인이 차단된다(admin.ts 와 같은 판정) */
-  linked: boolean
   groupIds: string[]
   /**
    * 권한 그룹 이름. 그룹 없이 개별 권한만 있으면 "개별 추가", 관리 책임자만 맡았으면 "{소프트웨어} 관리 책임자".
@@ -46,7 +44,7 @@ const managerTag = (items: ManagedItem[]) =>
   `${items[0]!.label} 관리 책임자${items.length > 1 ? ` 외 ${items.length - 1}` : ''}`
 
 /**
- * 로그인 계정 전부 — 본인, 최고 관리자, 차단되지 않은 계정, 이름 순. 파기로 가린 계정은 로그인이 차단된 경우에만 뺀다
+ * 로그인 계정 전부 — 본인, 최고 관리자, 차단되지 않은 계정, 이름 순. 삭제한 계정은 뺀다(13-423). 파기로 가린 계정은 로그인이 차단된 경우에만 뺀다
  * (차단이 풀린 채 남은 계정이 목록에서 사라지지 않게).
  */
 export async function listLoginAccounts(ctx: Ctx): Promise<LoginAccountListDto> {
@@ -61,7 +59,8 @@ export async function listLoginAccounts(ctx: Ctx): Promise<LoginAccountListDto> 
     managedByUser(ctx),
   ])
   const lockOf = new Map(locks.map((l) => [l.userId, lockKindOf(l.reason)]))
-  const users = all.filter((u) => !(lockOf.has(u.id) && isDisposedEmail(u.email)))
+  const deleted = new Set(locks.filter((l) => l.reason === ACCOUNT_DELETED).map((l) => l.userId))
+  const users = all.filter((u) => !deleted.has(u.id) && !(lockOf.has(u.id) && isDisposedEmail(u.email)))
   const people = await peopleOf(prisma, users)
   // 같은 이름일 때만 "조직 · 직책"(리뷰 R-57) — 연결된 임직원이 있는 계정만
   const subs = await sameNameSubs(ctx, users.map((u) => people.get(u.id)?.id))
@@ -79,7 +78,6 @@ export async function listLoginAccounts(ctx: Ctx): Promise<LoginAccountListDto> 
       ...(sub ? { sub } : {}),
       me: u.id === ctx.userId,
       superadmin: isSuperadmin(roleCtx(u.id, u.role)),
-      linked: u.personId !== null || p !== undefined,
       groupIds: mine.map((g) => g.id),
       tags: mine.length > 0 ? mine.map((g) => g.name)
         : ownSet.has(u.id) ? ['개별 추가']

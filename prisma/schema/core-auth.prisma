@@ -28,7 +28,7 @@ model LoginLock {
   userId   String   @id @map("user_id")
   /// 막게 된 사람. 기록용.
   personId String?  @map("person_id") @db.Uuid
-  /// PERSON_LEFT(퇴사 처리) · DEFAULT_ACCOUNT(사람의 최고 관리자가 생겨 설치 때의 기본 계정을 막음 — 03-flows 22, 03-decisions 8-2).
+  /// PERSON_LEFT(퇴사 처리) · ACCOUNT_DELETED(계정 삭제 — 03-flows 22, 03-decisions 13-423) · DEFAULT_ACCOUNT(옛 자동 차단 규칙, 13-422 로 없앰).
   reason   String
   lockedAt DateTime @default(now()) @map("locked_at")
   /// 퇴사 처리한 시스템 운영자의 user.id.
@@ -38,7 +38,7 @@ model LoginLock {
 }
 
 /// 권한 변경 이력(02-data-model "permission_change", 2026-11-23 넓힘 — 03-decisions U-7 · U-11). 보관 5년.
-/// kind 는 ROLE · GROUP_MEMBER · GROUP_GRANT · USER_GRANT · VISIBILITY · IP_RESTRICT · SUPERADMIN · MANAGER(CHECK).
+/// kind 는 ROLE · GROUP_MEMBER · GROUP_GRANT · USER_GRANT · VISIBILITY · IP_RESTRICT · SUPERADMIN · MANAGER · ACCOUNT_DELETE(CHECK).
 /// reason 은 비울 수 없다(화면의 "변경 사유 (필수)"). changedBy 는 source = SYSTEM 일 때만 비운다(05-questions U3-4, CHECK).
 model PermissionChange {
   id            String   @id @default(uuid()) @db.Uuid

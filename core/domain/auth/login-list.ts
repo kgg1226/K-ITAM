@@ -18,10 +18,14 @@ export type LoginListRow = {
 export const LOGIN_SUPER = 'super'
 export const LOGIN_LOCKED = 'locked'
 
-/** 한 줄이 필터 값에 해당하는가. `super` · `locked` 밖의 값은 권한 그룹 id 다 */
+/**
+ * 한 줄이 필터 값에 해당하는가. `super` · `locked` 밖의 값은 권한 그룹 id 다.
+ * 차단된 계정은 "로그인 차단" 에만 해당한다 — 사용할 수 없는 계정이 최고 관리자 · 권한 그룹의 건수에 섞이지 않게(13-423)
+ */
 export function hasLoginMark(row: LoginListRow, v: string): boolean {
-  if (v === LOGIN_SUPER) return row.superadmin
   if (v === LOGIN_LOCKED) return row.lock !== null
+  if (row.lock !== null) return false
+  if (v === LOGIN_SUPER) return row.superadmin
   return !row.superadmin && row.groupIds.includes(v)
 }
 
@@ -44,13 +48,16 @@ export function sortLogins<T extends LoginListRow>(rows: readonly T[]): T[] {
 /**
  * 검색어로 좁힌 뒤 필터 값마다 센 건수(그 값 하나만 선택했을 때의 수)와, 선택한 값까지 적용한 줄.
  * 건수가 선택과 무관하게 같은 기준이어야 버튼의 수가 흔들리지 않는다(StatusFilter 의 규칙).
+ * 선택한 값이 없으면 차단되지 않은 계정만 — "사용 중" 이 기본이고 `inUse` 가 그 건수다(13-423).
  */
 export function filterLogins<T extends LoginListRow>(
   rows: readonly T[], f: { term: string; selected: readonly string[]; op: FilterOp; values: readonly string[] },
-): { rows: T[]; total: number; counts: Record<string, number> } {
+): { rows: T[]; inUse: number; counts: Record<string, number> } {
   const found = rows.filter((r) => matchesLogin(r, f.term))
   const counts = Object.fromEntries(f.values.map((v) => [v, found.filter((r) => hasLoginMark(r, v)).length]))
-  return { rows: found.filter((r) => passes(f.selected, f.op, (v) => hasLoginMark(r, v))), total: found.length, counts }
+  const inUse = found.filter((r) => r.lock === null)
+  const rowsOf = f.selected.length === 0 ? inUse : found.filter((r) => passes(f.selected, f.op, (v) => hasLoginMark(r, v)))
+  return { rows: rowsOf, inUse: inUse.length, counts }
 }
 
 /** 이관한 뒤 내 권한 — 최고 관리자 유지 · 권한 없음 · 권한 그룹 하나 */
@@ -60,13 +67,4 @@ export type AfterTransfer = { kind: 'KEEP' } | { kind: 'NONE' } | { kind: 'GROUP
 export function defaultAfterTransfer(mine: readonly string[], groups: readonly { id: string }[]): AfterTransfer {
   const first = groups.find((g) => mine.includes(g.id)) ?? groups[0]
   return first ? { kind: 'GROUP', groupId: first.id } : { kind: 'NONE' }
-}
-
-/**
- * 이관하면 로그인이 차단되는 계정 — 임직원과 연결되지 않고 차단되지 않은 최고 관리자(03-flows 22 "설치 직후").
- * `mine` 이면 내 계정도 차단되므로 이관한 뒤의 권한을 선택할 수 없다.
- */
-export function lockedByTransfer(rows: readonly (LoginListRow & { linked: boolean })[]): { mine: boolean; others: number } {
-  const hit = rows.filter((r) => r.superadmin && !r.linked && r.lock === null)
-  return { mine: hit.some((r) => r.me), others: hit.filter((r) => !r.me).length }
 }

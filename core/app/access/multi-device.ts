@@ -147,7 +147,7 @@ export async function endOtherSessions(input: { userId: string; keepToken: strin
   }
 }
 
-/** 로그인을 막을 때(퇴사 · 기본 계정) — 그 계정의 세션을 모두 끝내고 등록 기기를 모두 해제한다(13-348 ⑥). 같은 트랜잭션 */
+/** 로그인을 막을 때(퇴사 · 계정 삭제) — 그 계정의 세션을 모두 끝내고 등록 기기를 모두 해제한다(13-348 ⑥). 같은 트랜잭션 */
 export async function endAllForLockTx(tx: Tx, ctx: Ctx, userId: string): Promise<{ sessionsEnded: number; devicesRevoked: number }> {
   const rows = await tx.session.findMany({ where: { userId }, select: { token: true } })
   const sessionsEnded = await endSessionsTx(tx, userId, rows, 'ACCOUNT_LOCKED', null)
