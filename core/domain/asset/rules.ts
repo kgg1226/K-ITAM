@@ -70,7 +70,7 @@ export function assign(
 ): Asset {
   assertAction(asset, 'ASSIGN', 'IN_USE')
   if (asset.incidentStatus !== 'NONE') {
-    throw new TransitionDenied('asset', 'ASSIGN', asset.opStatus, ACTION_FROM.ASSIGN, asset.incidentStatus)
+    throw new TransitionDenied('asset', 'ASSIGN', asset.opStatus, ACTION_FROM.ASSIGN, asset.incidentStatus, asset.incidentKind ?? null)
   }
   return {
     ...asset,
@@ -95,7 +95,7 @@ export function assign(
 export function assignShared(asset: Asset, orgId: string): Asset {
   assertAction(asset, 'ASSIGN', 'IN_USE')
   if (asset.incidentStatus !== 'NONE') {
-    throw new TransitionDenied('asset', 'ASSIGN', asset.opStatus, ACTION_FROM.ASSIGN, asset.incidentStatus)
+    throw new TransitionDenied('asset', 'ASSIGN', asset.opStatus, ACTION_FROM.ASSIGN, asset.incidentStatus, asset.incidentKind ?? null)
   }
   return {
     ...asset,

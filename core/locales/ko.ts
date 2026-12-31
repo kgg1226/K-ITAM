@@ -13,6 +13,32 @@ import type { OsEdition } from '@/core/domain/os-name'
 /** 보안 사고 종류의 화면 말(06-glossary `IncidentKind`) */
 const INCIDENT_KIND: Record<string, string> = { LOSS: '분실', MALWARE: '악성코드', LEAK: '유출 의심', CARRY: '무단 반출', OTHER: '기타' }
 
+/** 사고 상태의 화면 말(06-glossary `IncidentStatus`). 종류가 분실일 때만 쓴다(13-412). NONE 은 표시하지 않는다 */
+const INCIDENT_STATUS: Record<string, string> = { NONE: '', SUSPECT_LOST: '분실 의심', INVESTIGATING: '조사 중', LOST: '분실' }
+
+/** 분실 외 사고의 이력 이름(13-412 ② · 리뷰 R-366) — 뒤에 " · 종류" 를 붙인다 */
+const INCIDENT_EVENT_OTHER: Record<string, string> = { LOST_REPORT: '사고 신고', LOST_CONFIRM: '조치 완료', LOST_DISMISS: '사고 종결' }
+
+/** 분실 외 종류인가 — 종류가 없는 이전 기록은 분실이다(core/domain `incidentKindOf`, 02-data-model `asset.incidentKind`) */
+const otherKind = (kind: string | null | undefined): kind is string => Boolean(kind) && kind !== 'LOSS' && Object.hasOwn(INCIDENT_KIND, kind!)
+
+/**
+ * 사고 태그 한 곳(03-decisions 13-412 · 리뷰 R-366) — 종류가 분실이면 사고 상태 말("분실 의심" · "조사 중" · "분실"), 그 외는
+ * "사고 · 악성코드". 사고가 없으면 ''. 자산 목록 · 자산 상세 · 거절 안내 · 자산 현황 / 변동 이력 CSV 가 같이 쓴다.
+ */
+export function incidentTag(status: string, kind: string | null | undefined): string {
+  if (!status || status === 'NONE') return ''
+  return otherKind(kind) ? `사고 · ${INCIDENT_KIND[kind]}` : (INCIDENT_STATUS[status] ?? '')
+}
+
+/**
+ * 사고 이력의 이름(13-412 ② · 리뷰 R-366) — 분실 외 종류의 신고 · 확정 · 종결이면 "사고 신고 · 악성코드" · "조치 완료 · 악성코드" ·
+ * "사고 종결 · 악성코드", 아니면 null(부르는 쪽의 이벤트 이름을 그대로 쓴다). 자산 이력 · 변동 이력 CSV 의 "무엇" 이 쓴다.
+ */
+export function incidentEventName(type: string, kind: string | null | undefined): string | null {
+  return otherKind(kind) && Object.hasOwn(INCIDENT_EVENT_OTHER, type) ? `${INCIDENT_EVENT_OTHER[type]} · ${INCIDENT_KIND[kind]}` : null
+}
+
 /** 목적격 조사 을/를 — 마지막 글자에 받침이 있으면 "을". 한글이 아니면 "를"(영문 · 숫자 이름은 드물다) */
 function objectJosa(word: string): string {
   const c = word.charCodeAt(word.length - 1)
@@ -529,9 +555,7 @@ export const common = {
    */
   personStatus: { ACTIVE: '재직', ON_LEAVE: '휴직', LEFT: '퇴사' } as Record<string, string>,
   /** 사고 상태. 자산 화면과 보안 사고 화면이 함께 보여 준다(단계 7). NONE 은 표시하지 않는다. */
-  incidentStatus: {
-    NONE: '', SUSPECT_LOST: '분실 의심', INVESTIGATING: '조사 중', LOST: '분실',
-  } as Record<string, string>,
+  incidentStatus: INCIDENT_STATUS,
   /** 계약 결제 주기(13-217 — "월간 비용" 과 겹치지 않게 "월 결제 · 연 결제"). 계약 화면과 월간 내보내기의 계약·비용 파일이 함께 쓴다(단계 8 에서 cost 에서 올렸다). */
   contractCycle: { ANNUAL: '연 결제', MONTHLY: '월 결제', ONETIME: '일회성' } as Record<string, string>,
   /** 보안 사고 종류(03-flows 8, 03-decisions 13-286 · 리뷰 R-240). 보안 사고 탭 · 신고 화면 · 자산 상세 머리가 같은 말을 쓴다 */
@@ -622,13 +646,13 @@ const TRANSITION_DO: Record<'asset' | 'person', Record<string, string>> = {
  * 예: 재고인 자산만 할당할 수 있습니다. 지금 상태는 사용 중입니다.
  */
 export function transitionText(d: {
-  subject: 'asset' | 'person'; action: string; from: string; allowed: readonly string[]; incident: string | null
+  subject: 'asset' | 'person'; action: string; from: string; allowed: readonly string[]; incident: string | null; incidentKind?: string | null
 }): string {
   const status = d.subject === 'asset' ? common.opStatus : common.personStatus
   const name = (s: string) => status[s] ?? '다른 상태'
   const verb = TRANSITION_DO[d.subject][d.action] ?? '처리할'
   if (d.incident && d.incident !== 'NONE') {
-    return `${common.incidentStatus[d.incident] || '사고'} 상태인 자산은 ${verb} 수 없습니다. 보안 사고 판정을 먼저 끝내십시오.`
+    return `${incidentTag(d.incident, d.incidentKind) || '사고'} 상태인 자산은 ${verb} 수 없습니다. 보안 사고 판정을 먼저 끝내십시오.`
   }
   // 퇴사는 상태 바꾸기로 되돌리지 않는다 — 임직원 상세의 "퇴사 되돌리기"(03-flows 18, R-23)
   if (d.subject === 'person' && d.from === 'LEFT') {

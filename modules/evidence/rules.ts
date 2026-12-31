@@ -1,6 +1,7 @@
 // 월간 내보내기의 판단과 파일 모양(03-flows 15). DB 를 모른다 — 읽은 것을 받아 글자로 만든다.
 
 import { toCsv, type CsvCell } from '@/core/domain/csv/write'
+import { incidentEventName, incidentTag } from '@/core/locales/ko'
 import { kstDayOf, kstMonthStart, kstPeriod, kstStamp, kstToday, shiftPeriod } from '@/core/domain/day'
 import { pickMany, type QueryValue } from '@/core/domain/multi-filter'
 import { CHANGE_ENTITY_WORDS, CHANGE_ENUM_WORDS, changeEntityWord } from '@/core/domain/change-words'
@@ -131,7 +132,6 @@ export type Lookup = {
   person: (id: string | null) => { name: string; orgPath: string | null; title?: string | null } | null
   actor: (id: string | null) => string
   opStatus: Record<string, string>
-  incidentStatus: Record<string, string>
   eventType: Record<string, string>
   source: Record<string, string>
   contractCycle: Record<string, string>
@@ -174,7 +174,7 @@ function assetRow(a: AssetShapeDto, look: Lookup): CsvCell[] {
   const p = look.person(a.holderId)
   return [
     a.assetNo, a.name, look.classPath(a.classId), a.serial, a.model,
-    look.opStatus[a.opStatus] ?? a.opStatus, look.incidentStatus[a.incidentStatus] || null,
+    look.opStatus[a.opStatus] ?? a.opStatus, incidentTag(a.incidentStatus, a.incidentKind) || null,
     a.auditUnchecked ? look.yes : null, p?.name ?? null, p?.orgPath ?? null,
     // 사용자 직책(03-decisions 13-134 · 리뷰 R-54) — 가림을 켜도 남는다(조직과 같은 쪽)
     p?.title ?? null,
@@ -206,7 +206,7 @@ export function changeSummary(e: AssetEventRowDto, look: Lookup): string {
     ['시리얼', show.text(b.serial), show.text(a.serial)],
     ['모델', show.text(b.model), show.text(a.model)],
     ['운영 상태', look.opStatus[b.opStatus] ?? b.opStatus, look.opStatus[a.opStatus] ?? a.opStatus],
-    ['사고 상태', look.incidentStatus[b.incidentStatus] || '없음', look.incidentStatus[a.incidentStatus] || '없음'],
+    ['사고 상태', incidentTag(b.incidentStatus, b.incidentKind) || '없음', incidentTag(a.incidentStatus, a.incidentKind) || '없음'],
     ['실사 미확인', show.yesNo(b.auditUnchecked), show.yesNo(a.auditUnchecked)],
     ['사용자', look.person(b.holderId)?.name ?? '', look.person(a.holderId)?.name ?? ''],
     ['CIA', `${b.cia.c}/${b.cia.i}/${b.cia.a}`, `${a.cia.c}/${a.cia.i}/${a.cia.a}`],
@@ -222,12 +222,21 @@ export function changeSummary(e: AssetEventRowDto, look: Lookup): string {
     .join(' · ')
 }
 
+/**
+ * 변동 이력의 "무엇" — 이벤트 이름. 분실 외 사고의 신고 · 확정 · 종결은 "사고 신고 · 악성코드" 처럼 종류를 붙인다(13-412 · 리뷰 R-366).
+ * 종류는 신고면 뒤, 판정이면 앞 모양에 있다.
+ */
+function changeWhat(e: AssetEventRowDto, look: Lookup): string {
+  const kind = (e.type === 'LOST_REPORT' ? e.after : e.before)?.incidentKind ?? null
+  return incidentEventName(e.type, kind) ?? look.eventType[e.type] ?? e.type
+}
+
 export function changesFile(events: AssetEventRowDto[], look: Lookup): CsvFile {
   const header = ['시각', '자산번호', '자산 이름', '무엇', '변경된 칸', '사유', '출처', '수행자']
   const rows: CsvCell[][] = events.map((e) => {
     const s = e.after ?? e.before
     return [
-      kstStamp(e.at), s?.assetNo ?? null, s?.name ?? null, look.eventType[e.type] ?? e.type,
+      kstStamp(e.at), s?.assetNo ?? null, s?.name ?? null, changeWhat(e, look),
       changeSummary(e, look) || null, e.note, look.source[e.source] ?? e.source, look.actor(e.actorId),
     ]
   })

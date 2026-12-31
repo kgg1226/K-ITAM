@@ -16,11 +16,12 @@ import { completeCheckAutoIn } from '@/core/app/record/periodic-check'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { kstStamp, kstToday, daysBetween, kstDayOf } from '@/core/domain/day'
 import { writeChangeLog } from '@/core/app/record/change-log'
-import { escalateAuditMiss, recordAuditCheck, recordAuditMiss } from '@/core/app/asset/audit'
+import { escalateAuditMiss, recordAuditCheck, recordAuditMissMany } from '@/core/app/asset/audit'
 import { notify } from '@/core/app/notify'
-import { findAssetIdByNo, listAssetBriefs, listAuditTargetIds } from '@/modules/lifecycle/reads'
+import { findAssetIdByNo, listAssetBriefs, listAssetNos, listAuditTargetIds } from '@/modules/lifecycle/reads'
 import { sameNameSubs } from '@/modules/directory/reads'
-import type { AuditCheckByNoDto, AuditExportBriefDto, AuditExportDto, AuditItemDto, AuditRoundDto, AuditRoundSummaryDto, AuditStatus } from './dto'
+import type { AuditCheckByNoDto, AuditExportBriefDto, AuditExportDto, AuditItemDto, AuditPageDto, AuditPastDto, AuditRoundSummaryDto, AuditStatus } from './dto'
+import { LIST_PAGE_SIZE, LIST_PAGE_SIZES, pageRange, sizeParam, type PageRange } from '@/core/domain/page-range'
 import { graceUntilOf } from './rules'
 
 /** 실사 회차 · 결과는 `asset` 조회(05-questions U3-9). 권한이 없으면 404 — 화면이 있다는 것도 드러내지 않는다(07-permissions). */
@@ -34,28 +35,46 @@ function requireAudit(ctx: Ctx) {
   if (!canRunAudit(ctx)) throw new Forbidden()
 }
 
-async function itemsOf(ctx: Ctx, roundId: string): Promise<AuditItemDto[]> {
-  const rows = await prisma.auditItem.findMany({ where: { roundId } })
+type ItemRowFull = Prisma.AuditItemGetPayload<Record<string, never>>
+
+/** 항목 행을 화면 줄로 — 자산번호 · 이름 · 사용자는 lifecycle 에서 읽는다. 받은 순서를 지킨다. */
+async function itemsOf(ctx: Ctx, rows: readonly ItemRowFull[]): Promise<AuditItemDto[]> {
   const briefs = await listAssetBriefs(ctx, rows.map((r) => r.assetId))
   const today = kstToday()
-  return rows
-    .map((r) => {
-      const a = briefs.get(r.assetId)
-      return {
-        id: r.id,
-        assetId: r.assetId,
-        assetNo: a?.assetNo ?? '—',
-        name: a?.name ?? '—',
-        holderName: a?.holderName ?? null,
-        ...(a && 'holderId' in a ? { holderId: a.holderId } : {}),
-        status: r.status as AuditStatus,
-        checkedAt: r.checkedAt ? kstStamp(r.checkedAt) : null,
-        graceUntil: r.graceUntil ? kstStamp(r.graceUntil) : null,
-        graceDaysLeft: r.graceUntil ? daysBetween(today, kstDayOf(r.graceUntil)!) : null,
-        escalatedAt: r.escalatedAt ? kstStamp(r.escalatedAt) : null,
-      }
-    })
-    .sort((x, y) => x.assetNo.localeCompare(y.assetNo))
+  return rows.map((r) => {
+    const a = briefs.get(r.assetId)
+    return {
+      id: r.id,
+      assetId: r.assetId,
+      assetNo: a?.assetNo ?? '—',
+      name: a?.name ?? '—',
+      holderName: a?.holderName ?? null,
+      ...(a && 'holderId' in a ? { holderId: a.holderId } : {}),
+      status: r.status as AuditStatus,
+      checkedAt: r.checkedAt ? kstStamp(r.checkedAt) : null,
+      graceUntil: r.graceUntil ? kstStamp(r.graceUntil) : null,
+      graceDaysLeft: r.graceUntil ? daysBetween(today, kstDayOf(r.graceUntil)!) : null,
+      escalatedAt: r.escalatedAt ? kstStamp(r.escalatedAt) : null,
+    }
+  })
+}
+
+/**
+ * 조건에 맞는 항목을 자산번호 순으로 한 쪽만(screens/inventory-audit "페이지 나눔", 리뷰 R-380). 순서를 정하려고 항목 id 와
+ * 자산번호만 모두 읽고, 화면 줄(이름 · 사용자 · 같은 이름 보조 글)은 그 쪽의 줄만 읽는다 — 자산 5,000대에서도 한 쪽 크기만 내려간다.
+ */
+async function pageOfItems(ctx: Ctx, where: Prisma.AuditItemWhereInput, page: number, size: number): Promise<{ items: AuditItemDto[]; range: PageRange; shown: number }> {
+  const keys = await prisma.auditItem.findMany({ where, select: { id: true, assetId: true } })
+  const nos = await listAssetNos(ctx, keys.map((k) => k.assetId))
+  const order = keys
+    .map((k) => ({ id: k.id, no: nos.get(k.assetId) ?? '—' }))
+    .sort((x, y) => x.no.localeCompare(y.no) || x.id.localeCompare(y.id))
+  const range = pageRange(order.length, size, page)
+  const ids = order.slice(range.skip, range.skip + size).map((o) => o.id)
+  const rows = ids.length === 0 ? [] : await prisma.auditItem.findMany({ where: { id: { in: ids } } })
+  const byId = new Map(rows.map((r) => [r.id, r]))
+  const items = await itemsOf(ctx, ids.map((id) => byId.get(id)!).filter(Boolean))
+  return { items: await withHolderSubs(ctx, items), range, shown: order.length }
 }
 
 /**
@@ -67,8 +86,20 @@ async function withHolderSubs(ctx: Ctx, items: AuditItemDto[]): Promise<AuditIte
   return items.map((i) => (i.holderId && i.holderName && subs.has(i.holderId) ? { ...i, holderSub: subs.get(i.holderId)! } : i))
 }
 
-function summaryOf(r: { id: string; name: string; status: string; openedAt: Date; closedAt: Date | null; version: number }, items: AuditItemDto[]): AuditRoundSummaryDto {
-  const count = (s: AuditStatus) => items.filter((i) => i.status === s).length
+type RoundRow = { id: string; name: string; status: string; openedAt: Date; closedAt: Date | null; version: number }
+type Counts = Record<AuditStatus, number>
+
+/** 회차별 상태 건수 — 항목을 읽지 않고 집계로 센다(리뷰 R-380) */
+async function countsOf(roundIds: readonly string[]): Promise<Map<string, Counts>> {
+  const out = new Map<string, Counts>()
+  if (roundIds.length === 0) return out
+  const groups = await prisma.auditItem.groupBy({ by: ['roundId', 'status'], where: { roundId: { in: [...roundIds] } }, _count: { _all: true } })
+  for (const id of roundIds) out.set(id, { PENDING: 0, CHECKED: 0, MISSING: 0, ESCALATED: 0 })
+  for (const g of groups) out.get(g.roundId)![g.status as AuditStatus] = g._count._all
+  return out
+}
+
+function summaryOf(r: RoundRow, c: Counts): AuditRoundSummaryDto {
   return {
     id: r.id,
     name: r.name,
@@ -76,23 +107,40 @@ function summaryOf(r: { id: string; name: string; status: string; openedAt: Date
     openedAt: kstStamp(r.openedAt),
     closedAt: r.closedAt ? kstStamp(r.closedAt) : null,
     version: r.version,
-    total: items.length,
-    checked: count('CHECKED'),
-    pending: count('PENDING'),
-    missing: count('MISSING'),
-    escalated: count('ESCALATED'),
+    total: c.PENDING + c.CHECKED + c.MISSING + c.ESCALATED,
+    checked: c.CHECKED,
+    pending: c.PENDING,
+    missing: c.MISSING,
+    escalated: c.ESCALATED,
   }
 }
 
+/** 표 한 쪽 건수 — 자산 목록과 같은 고르기 값 · 기본 50건(screens/inventory-audit "페이지 나눔") */
+export const AUDIT_PAGE_SIZES = LIST_PAGE_SIZES
+export const AUDIT_PAGE_SIZE = LIST_PAGE_SIZE
+/** 지난 회차 표에 처음 보일 줄 수 — 넘으면 "전체 n대 보기" */
+export const AUDIT_PAST_LIMIT = 50
+
+type PageAsk = { page?: number; size?: number }
+const sizeOf = (size: number | undefined) => sizeParam(size, AUDIT_PAGE_SIZES, AUDIT_PAGE_SIZE)
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+const PAST_OPEN_ITEMS: Prisma.AuditItemWhereInput = { status: { in: ['MISSING', 'ESCALATED'] } }
+
 // ── 조회 ─────────────────────────────────────────────────
 
-/** 열린 회차와 그 항목. 없으면 null — 화면이 "회차 열기" 를 보여 준다. */
-export async function findOpenAuditRound(ctx: Ctx): Promise<AuditRoundDto | null> {
+/**
+ * 열린 회차와 그 항목 한 쪽. 없으면 null — 화면이 "회차 열기" 를 보여 준다. 건수("n대 중 m대 확인")는 쪽 · 필터와 관계없이 회차 전체다.
+ * `onlyPending` 이면 아직 확인하지 않은 항목만 쪽을 나눈다.
+ */
+export async function findOpenAuditRound(ctx: Ctx, ask: PageAsk & { onlyPending?: boolean } = {}): Promise<AuditPageDto | null> {
   requireRead(ctx)
   const r = await prisma.auditRound.findFirst({ where: { status: 'OPEN' } })
   if (!r) return null
-  const items = await itemsOf(ctx, r.id)
-  return { ...summaryOf(r, items), items: await withHolderSubs(ctx, items) }
+  const counts = (await countsOf([r.id])).get(r.id)!
+  const page = await pageOfItems(ctx, { roundId: r.id, ...(ask.onlyPending ? { status: 'PENDING' } : {}) }, ask.page ?? 1, sizeOf(ask.size))
+  return { ...summaryOf(r, counts), ...page }
 }
 
 /**
@@ -106,16 +154,33 @@ export async function countUnconfirmed(ctx: Ctx): Promise<{ missing: number; nea
   return { missing: rows.length, nearestGraceDays: first ? daysBetween(kstToday(), kstDayOf(first)!) : null }
 }
 
-/** 닫힌 회차들. 유예 중(MISSING)·승격(ESCALATED) 항목은 회차가 닫혀도 계속 보여 준다. */
-export async function listAuditRounds(ctx: Ctx): Promise<AuditRoundDto[]> {
+/**
+ * 닫힌 회차들(최근 10개). 유예 중(MISSING) · 승격(ESCALATED) 항목은 회차가 닫혀도 계속 보여 준다 — 회차마다 처음 50줄만 싣고
+ * `more` 로 "전체 n대 보기" 를 알린다(screens/inventory-audit "페이지 나눔"). 건수는 집계로 센다(리뷰 R-380).
+ */
+export async function listAuditRounds(ctx: Ctx): Promise<AuditPastDto[]> {
   requireRead(ctx)
   const rounds = await prisma.auditRound.findMany({ where: { status: 'CLOSED' }, orderBy: { openedAt: 'desc' }, take: 10 })
-  const out: AuditRoundDto[] = []
+  const counts = await countsOf(rounds.map((r) => r.id))
+  const out: AuditPastDto[] = []
   for (const r of rounds) {
-    const items = await itemsOf(ctx, r.id)
-    out.push({ ...summaryOf(r, items), items: await withHolderSubs(ctx, items.filter((i) => i.status === 'MISSING' || i.status === 'ESCALATED')) })
+    const c = counts.get(r.id)!
+    const open = c.MISSING + c.ESCALATED
+    const { items } = open === 0 ? { items: [] } : await pageOfItems(ctx, { roundId: r.id, ...PAST_OPEN_ITEMS }, 1, AUDIT_PAST_LIMIT)
+    out.push({ ...summaryOf(r, c), items, more: open > AUDIT_PAST_LIMIT })
   }
   return out
+}
+
+/** 지난 회차 하나의 미확인 · 조사 대상 전체 — "전체 n대 보기" 로 연 표(열린 회차와 같은 쪽 이동). 없거나 열린 회차면 null */
+export async function findPastAuditRound(ctx: Ctx, id: string, ask: PageAsk = {}): Promise<AuditPageDto | null> {
+  requireRead(ctx)
+  if (!UUID.test(id)) return null // 주소를 손으로 고친 값 — 질의 전에 거른다
+  const r = await prisma.auditRound.findFirst({ where: { id, status: 'CLOSED' } })
+  if (!r) return null
+  const counts = (await countsOf([r.id])).get(r.id)!
+  const page = await pageOfItems(ctx, { roundId: r.id, ...PAST_OPEN_ITEMS }, ask.page ?? 1, sizeOf(ask.size))
+  return { ...summaryOf(r, counts), ...page }
 }
 
 // ── 회차 ─────────────────────────────────────────────────
@@ -160,15 +225,18 @@ async function checkItemIn(tx: Prisma.TransactionClient, ctx: Ctx, item: ItemRow
 }
 
 /** 확인. 열린 회차의 미확인 항목, 그리고 닫힌 회차의 유예 중(MISSING) 항목을 확인할 수 있다. */
-export async function checkAuditItem(ctx: Ctx, input: { itemId: string }): Promise<void> {
+export async function checkAuditItem(ctx: Ctx, input: { itemId: string }): Promise<{ checkedAt: string }> {
   requireAudit(ctx)
-  await prisma.$transaction(async (tx) => {
+  return prisma.$transaction(async (tx) => {
     const item = await tx.auditItem.findUnique({ where: { id: input.itemId }, include: { round: true } })
     if (!item) throw new NotFound()
     if (!checkable(item)) {
       throw new Conflict(item.status === 'CHECKED' ? '이미 확인한 자산입니다.' : '조사 대상으로 넘어간 자산은 보안 사고 화면에서 판정합니다.')
     }
-    await checkItemIn(tx, ctx, item, new Date())
+    const at = new Date()
+    await checkItemIn(tx, ctx, item, at)
+    // 화면은 표 전체를 다시 받지 않고 그 줄과 건수만 바꾼다(screens/inventory-audit "페이지 나눔") — 확인 시각을 돌려준다
+    return { checkedAt: kstStamp(at) }
   })
 }
 
@@ -228,8 +296,8 @@ export async function closeAuditRound(ctx: Ctx, input: { roundId: string; versio
       where: { roundId: before.id, status: 'PENDING' },
       data: { status: 'MISSING', graceUntil },
     })
-    const repos = reposIn(tx)
-    for (const p of pending) await recordAuditMiss(repos, { assetId: p.assetId, actorId: ctx.userId })
+    // 자산 표시 · 이력은 일괄로 — 미확인 수천 대에서도 제한 시간 안에 끝난다(리뷰 R-380)
+    await recordAuditMissMany(reposIn(tx), { assetIds: pending.map((p) => p.assetId), actorId: ctx.userId })
 
     const after = await tx.auditRound.findUniqueOrThrow({ where: { id: before.id } })
     await writeChangeLog(tx, ctx, {
@@ -240,8 +308,11 @@ export async function closeAuditRound(ctx: Ctx, input: { roundId: string; versio
     const targets = await tx.auditItem.count({ where: { roundId: before.id } })
     if (auditCompletesCheck(targets, pending.length)) await completeCheckAutoIn(tx, ctx, 'AUDIT', now)
     return { missing: pending.length }
-  })
+  }, BULK_TX)
 }
+
+/** 대량 작업의 트랜잭션 제한 — 다른 대량 작업(CSV 적용 · 임직원 동기화)과 같은 120초(리뷰 R-380) */
+const BULK_TX = { timeout: 120_000, maxWait: 10_000 } as const
 
 // ── 유예 만료 (매일 03:00) ───────────────────────────────
 

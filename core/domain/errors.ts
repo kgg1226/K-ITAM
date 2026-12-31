@@ -58,9 +58,12 @@ export class TransitionDenied extends Conflict {
   readonly allowed: readonly string[]
   /** 사고 상태 때문에 막혔을 때만 — 운영 상태는 맞지만 분실 처리 중이다 */
   readonly incident: string | null
+  /** 그 사고의 종류 — 분실 외 종류는 거절 안내가 "사고 · 악성코드" 로 적는다(13-412 · 리뷰 R-366) */
+  readonly incidentKind: string | null
 
   constructor(
     subject: 'asset' | 'person', action: string, from: string, allowed: readonly string[], incident: string | null = null,
+    incidentKind: string | null = null,
   ) {
     super('지금 상태에서는 할 수 없는 처리입니다.')
     this.name = 'TransitionDenied'
@@ -69,6 +72,7 @@ export class TransitionDenied extends Conflict {
     this.from = from
     this.allowed = allowed
     this.incident = incident
+    this.incidentKind = incidentKind
   }
 }
 

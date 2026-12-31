@@ -36,7 +36,9 @@ export default async function RecentChanges({ ctx, locale, starting }: PanelProp
         <ul className="recent-list">
           {rows.map((r) => (
             <li key={r.id}>
-              <span className={TAG[r.kind]}>{ko.recentKind[r.kind]}</span>
+              {r.incident
+                ? <span className={TAG[r.kind]} title={r.incident}>{ko.recentIncident}</span>
+                : <span className={TAG[r.kind]}>{ko.recentKind[r.kind]}</span>}
               <span className="recent-list__what">
                 {r.href ? <Link href={`/${locale}${r.href}`}>{r.target}</Link> : r.target}
                 {who(r)}

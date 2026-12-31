@@ -1,5 +1,6 @@
 // 실사 화면이 주고받는 값. 시각은 한국 시각 문자열.
 import type { PersonSubParts } from '@/modules/directory/reads'
+import type { PageRange } from '@/core/domain/page-range'
 
 export type AuditStatus = 'PENDING' | 'CHECKED' | 'MISSING' | 'ESCALATED'
 
@@ -38,6 +39,15 @@ export type AuditRoundSummaryDto = {
 }
 
 export type AuditRoundDto = AuditRoundSummaryDto & { items: AuditItemDto[] }
+
+/**
+ * 회차와 그 항목 한 쪽(screens/inventory-audit "페이지 나눔", 리뷰 R-380). `shown` 은 필터에 맞는 항목 수 — 쪽 이동의 "n건 중" 이다.
+ * 건수 칸(`total` · `checked` …)은 쪽 · 필터와 관계없이 회차 전체다.
+ */
+export type AuditPageDto = AuditRoundDto & { range: PageRange; shown: number }
+
+/** 지난 회차 — 미확인 · 조사 대상 처음 50줄. `more` 면 "전체 n대 보기" 링크를 둔다 */
+export type AuditPastDto = AuditRoundDto & { more: boolean }
 
 /**
  * 즉시 내보내기의 실사 결과 — 가장 최근 회차와 그 항목(03-flows 15 "즉시 내보내기", 단계 U-12i). 자산 · 사람은 id 로만 —
