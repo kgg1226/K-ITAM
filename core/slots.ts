@@ -523,6 +523,8 @@ export type AssetAction = {
  * 알림함은 번호를 버리고 우상단 종 버튼이 연다(rulebook 04-ui "단계 U 뒤의 번호대") — 여기 없다.
  */
 const coreNavs: NavItem[] = [
+  // 사용자 계정(screens "사용자 계정", 03-flows 22) — 이 시스템에 로그인하는 계정. 최고 관리자만. 소프트웨어 계정(`/accounts`)은 소프트웨어의 탭이다
+  { label: '계정', href: '/admin/users', order: 21, can: canManagePermissions, icon: 'account' },
   { label: '변경 이력', href: '/settings/changes', order: 95, can: canReadChangeLog, icon: 'history' },
   // 개인정보 접속기록(screens "개인정보 접속기록", 03-flows 36 · 13-289 · 리뷰 R-243) — 기록 묶음, 로그인 이력(96) 바로 뒤
   { label: '개인정보 접속기록', href: '/settings/pi-access', order: 96.2, can: canSeeLoginLog, icon: 'history' },
@@ -541,10 +543,10 @@ const coreNavs: NavItem[] = [
   { label: '알림 · 메신저', href: '/settings/admin/notify', order: 110.2, group: '/settings/admin', can: canReadNotifySettings, edit: canAssignNotification },
   // 최고 관리자 설정(screens.md, 03-flows 22) — 권한 관리 한 흐름이라 탭으로 묶는다. 최고 관리자만 본다.
   // 정보 공개 범위 탭은 그 화면을 만드는 U-4 가 더한다 — 열 수 없는 탭은 올리지 않는다(05-questions U1-C3).
-  { label: '최고 관리자 설정', tab: '사용자별 권한', href: '/admin/users', order: 120, can: canManagePermissions, icon: 'login' },
-  { label: '권한 그룹', href: '/admin/groups', order: 120.1, group: '/admin/users', can: canManagePermissions },
-  { label: '정보 공개 범위', href: '/admin/visibility', order: 120.2, group: '/admin/users', can: canManagePermissions },
-  { label: '권한 변경 기록', href: '/admin/log', order: 120.3, group: '/admin/users', can: canManagePermissions },
+  // 사람마다의 권한은 왼쪽 메뉴의 계정(위 21)이 한다
+  { label: '최고 관리자 설정', tab: '권한 그룹', href: '/admin/groups', order: 120, can: canManagePermissions, icon: 'login' },
+  { label: '정보 공개 범위', href: '/admin/visibility', order: 120.2, group: '/admin/groups', can: canManagePermissions },
+  { label: '권한 변경 기록', href: '/admin/log', order: 120.3, group: '/admin/groups', can: canManagePermissions },
 ]
 
 /**
@@ -1246,13 +1248,13 @@ const coreSettings: SettingItem[] = [
   { label: '알림 수신 계정', path: '관리자 설정 › 알림 · 메신저', description: '알림 종류마다 받는 계정을 정합니다', href: '/settings/admin/notify#receivers', keywords: ['받는 계정', '수신', 'notification'], can: canReadNotifySettings },
   { label: '메신저 발송', path: '관리자 설정 › 알림 · 메신저', description: '알림 종류별 메신저 발송 켜기 · 끄기', href: '/settings/admin/notify#receivers', keywords: ['channel', '채널', 'slack', 'teams', 'google chat'], can: canReadNotifySettings },
   { label: '메신저 연결', path: '관리자 설정 › 외부 연동', description: '메신저 선택 · 웹훅 주소 · Slack 발송 채널 · 연결 상태와 테스트 발송', href: '/settings/admin/integrations#messenger', keywords: ['webhook', '채널', 'channel', '토큰', '테스트 발송', '연결 상태', 'slack', 'microsoft teams', 'teams', 'google chat'], can: isSuperadmin },
-  { label: '사용자별 권한', path: '최고 관리자 설정', description: '사람마다 권한 그룹 · 개별 권한 · IP 제한 적용을 정합니다', href: '/admin/users', keywords: ['권한', '권한 부여', '계정 만들기', 'ip 제한 적용', '최고 관리자 지정'], can: canManagePermissions },
   { label: '권한 그룹', path: '최고 관리자 설정', description: '권한 그룹을 만들고 항목별 단계를 정합니다', href: '/admin/groups', keywords: ['그룹', 'group'], can: canManagePermissions },
   { label: '정보 공개 범위', path: '최고 관리자 설정', description: '정보마다 일반 사용자 · 관리 책임자에게 보일지 정합니다', href: '/admin/visibility', keywords: ['공개', '숨김', '개인정보', 'visibility'], can: canManagePermissions },
   { label: '권한 변경 기록', path: '최고 관리자 설정', description: '권한 변경 이력과 실제 권한 내보내기', href: '/admin/log', keywords: ['기록', '내보내기', '권한 검토', 'csv'], can: canManagePermissions },
+  { label: '사용자 계정', path: '계정', description: '로그인 계정 생성 · 사용자별 권한 · IP 제한 적용 · 최고 관리자 이관과 해제', href: '/admin/users', keywords: ['권한', '사용자별 권한', '권한 부여', '계정 만들기', 'ip 제한 적용', '최고 관리자 지정', '최고 관리자 변경'], can: canManagePermissions },
 ]
 
-/** 검색 결과의 묶음 순서 — 일반 설정 → 관리자 설정 → 최고 관리자 설정. 묶음 안은 적은 순서다. */
+/** 검색 결과의 묶음 순서 — 일반 설정 → 관리자 설정 → 최고 관리자 설정 → 그 밖(왼쪽 메뉴의 화면). 묶음 안은 적은 순서다. */
 const SETTINGS_RANK = ['일반 설정', '관리자 설정', '최고 관리자 설정']
 const rankOf = (path: string) => {
   const i = SETTINGS_RANK.indexOf(path.split(' › ')[0]!)

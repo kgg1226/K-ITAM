@@ -50,7 +50,7 @@ test('계정 관리 — 행 끝 "회수 완료" 가 390px 에서도 칸 안에 �
       for (const td of await ends.all()) {
         expect(await td.evaluate((el) => el.scrollWidth <= el.clientWidth), `${theme} ${width}px 행 끝 칸`).toBe(true)
       }
-      const wrap = page.getByRole('region', { name: '계정' })
+      const wrap = page.getByRole('region', { name: '소프트웨어 계정' })
       // 1280px 은 래퍼 안에 다 들어가고, 390px 은 표만 옆으로 민다 — 문서는 밀리지 않는다
       expect(await wrap.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(width === 390)
       expect(await overflowsX(page), `${theme} ${width}px 가로 넘침`).toBe(false)

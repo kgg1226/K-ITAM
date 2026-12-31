@@ -334,7 +334,7 @@ export const INSTANT_SUMMARY_HEADER = 'x-export-summary'
 export const INSTANT_FILES = {
   assets: '자산 목록.csv',
   risk: '위험 평가 자료.csv',
-  accounts: '계정 목록.csv',
+  accounts: '소프트웨어 계정 목록.csv',
   changes: '변경 이력.csv',
   logins: '로그인 이력.csv',
   audit: '자산 실사 결과.csv',

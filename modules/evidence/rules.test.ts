@@ -305,7 +305,7 @@ describe('즉시 내보내기 — 소프트웨어 · K-ITAM 사용자 · 비용(
         lastLoginAt: new Date('2026-11-30T16:30:00Z'), createdAt: new Date('2026-01-01T15:30:00Z'),
         org: '정보보호팀', ipRestricted: true, perms: { ...NO_PERMS, asset: 3, cost: 1 }, basis: [{ kind: 'group', name: '비용' }, { kind: 'own' }, { kind: 'manager', label: 'Talkbase' }] },
     ], {
-      login: (v) => (v ? `${v.slice(0, 3)}***` : v), name: (v) => `${v[0]}*`, superadmin: '최고 관리자', user: '일반 사용자', active: '사용 중', locked: '퇴사 · 로그인 막음',
+      login: (v) => (v ? `${v.slice(0, 3)}***` : v), name: (v) => `${v[0]}*`, superadmin: '최고 관리자', user: '일반 사용자', active: '사용 중', locked: '로그인 차단',
       yes: '예', areas: [{ key: 'asset', label: '자산' }, { key: 'cost', label: '비용' }, { key: 'loss', label: '보안 사고 판정' }],
       level: (n) => ['없음', '조회', '수정', '삭제'][n]!, basis: (b) => (b.kind === 'group' ? `그룹: ${b.name}` : b.kind === 'own' ? '개별 추가' : b.kind === 'manager' ? `관리 책임자: ${b.label}` : '최고 관리자'),
     })

@@ -11,7 +11,7 @@ import { ADMIN, ensureAdminPerson, pickChip, watchErrors } from './helpers'
  * - 다 — 이관 대기 중인 받는 사람에게 접근자 명단은 숨김이다: "접근 가능자" 줄도 "아직 기록된 명단이 없습니다." 도 없다.
  * - 라 — 공용계정 등록 폼의 접근 가능자 체크 목록이 같은 이름 둘을 "조직 · 직책" 으로 가른다 — 화면 낭독기가 읽는 이름표로도.
  *
- * 받는 사람 계정은 이 테스트가 만든다 — 관리자가 임직원 한 명에게 권한 부여로 계정을 만들고(임시 비밀번호는 api 응답에서 받아
+ * 받는 사람 계정은 이 테스트가 만든다 — 관리자가 임직원 한 명에게 계정 생성으로 계정을 만들고(임시 비밀번호는 api 응답에서 받아
  * 메모리에만 둔다 · 찍지 않는다), 새 비밀번호도 테스트 안에서 만들어 쓰고 버린다. 출처 IP 는 문서용 예약 대역(RFC 5737)
  * 203.0.113.10 ~ 49 — 다른 테스트의 대역과 겹치지 않는다. 메일 · 조직 · 사람 이름은 지어낸 것이다(03-decisions 13-150).
  */
@@ -128,8 +128,8 @@ test('공용계정 — 이관 요청 상자의 접근 가능자 칸 · 지정한
   // ── 라 — 등록 폼의 접근 가능자 칸: 같은 이름 둘이 후보 줄의 조직으로 갈리고, 고른 사람만 칩으로 남는다(13-362 ⑤) ──
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto('/ko/accounts/shared')
-  await page.getByRole('button', { name: '공용 계정 등록' }).click()
-  const pick = page.locator('.assign fieldset .pick--many')
+  await page.getByRole('link', { name: '공용 계정 등록' }).click()
+  const pick = page.locator('.shared-new .pick--many')
   await pick.locator('input.pick__search').fill(name)
   await expect(pick.locator(`[role="option"][data-id="${twinA.id}"] .pick__sub`)).toHaveText(`E2E 개발팀 ${tag}`)
   await expect(pick.locator(`[role="option"][data-id="${twinB.id}"] .pick__sub`)).toHaveText(`E2E 운영팀 ${tag}`)

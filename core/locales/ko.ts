@@ -178,7 +178,7 @@ export const common = {
       result: { OK: '성공', FAIL: '실패' } as Record<string, string>,
     },
     /** 앱 안 업무의 줄 끝 링크 — 가는 화면 이름(screens "정기 점검" 업무(고정)) */
-    link: { LOG_REVIEW: '로그인 이력', MONTHLY_EXPORT: '내보내기', ASSET_AUDIT: '실사', PERMISSION_REVIEW: '권한 내보내기', NETWORK_MAP_REVIEW: '네트워크 구성도', REMOVABLE_MEDIA_REVIEW: '보조저장매체 목록', CARRY_REVIEW: '반출 자산 목록', ACCOUNT_REVIEW: '계정', OPS_ACCESS_REVIEW: '권한 내보내기', TRAINING_REVIEW: '임직원 목록', SOFTWARE_REVIEW: '소프트웨어 목록', KEY_ROLE_REVIEW: '임직원 목록', DR_TEST: '자산 목록', PUBLIC_SERVER_REVIEW: '자산 목록', SECURITY_SYSTEM_REVIEW: '자산 목록', INSTALL_LOCATION_REVIEW: '설치 위치', PROTECTIVE_EQUIPMENT_REVIEW: '자산 목록', INTERNET_CONTROL_REVIEW: '자산 목록', VENDOR_SECURITY_REVIEW: '계약 목록', SITE_WORK_REVIEW: '변경 이력', VIOLATION_REVIEW: '조치 필요', INCIDENT_DRILL_REVIEW: '보안 사고' },
+    link: { LOG_REVIEW: '로그인 이력', MONTHLY_EXPORT: '내보내기', ASSET_AUDIT: '실사', PERMISSION_REVIEW: '권한 내보내기', NETWORK_MAP_REVIEW: '네트워크 구성도', REMOVABLE_MEDIA_REVIEW: '보조저장매체 목록', CARRY_REVIEW: '반출 자산 목록', ACCOUNT_REVIEW: '소프트웨어 계정', OPS_ACCESS_REVIEW: '권한 내보내기', TRAINING_REVIEW: '임직원 목록', SOFTWARE_REVIEW: '소프트웨어 목록', KEY_ROLE_REVIEW: '임직원 목록', DR_TEST: '자산 목록', PUBLIC_SERVER_REVIEW: '자산 목록', SECURITY_SYSTEM_REVIEW: '자산 목록', INSTALL_LOCATION_REVIEW: '설치 위치', PROTECTIVE_EQUIPMENT_REVIEW: '자산 목록', INTERNET_CONTROL_REVIEW: '자산 목록', VENDOR_SECURITY_REVIEW: '계약 목록', SITE_WORK_REVIEW: '변경 이력', VIOLATION_REVIEW: '조치 필요', INCIDENT_DRILL_REVIEW: '보안 사고' },
     todayLabel: '정기 점검',
     todayOverdue: (n: number) => `기한 지남 ${n}`,
     todayOpen: '미완료',
@@ -219,7 +219,7 @@ export const common = {
     reasonMissing: '변경 사유를 적어야 합니다.',
     reasonTooLong: (n: number) => `변경 사유는 ${n}자까지입니다.`,
     registerFirst: '이 기기를 먼저 등록해야 켤 수 있습니다.',
-    lockedAccount: '로그인이 막힌 계정에는 기기 등록 코드를 발급할 수 없습니다.',
+    lockedAccount: '로그인이 차단된 계정에는 기기 등록 코드를 발급할 수 없습니다.',
     registered: (label: string) => `기기 등록 — ${label}`,
     revoked: (label: string) => `기기 해제 — ${label}`,
     codeIssued: (who: string) => `기기 등록 코드 발급(${who})`,
@@ -231,7 +231,7 @@ export const common = {
     group: { BASIC: '기본 — 항상 켬', OPS: '운영', AUDIT: '보안과 심사 — 처음 설치 때 꺼짐' },
     /** 기능 이름(13-339 ②). 열쇠는 core/domain/features.ts */
     name: {
-      asset: '자산', 'csv-upload': 'CSV 가져오기', classification: '분류', people: '임직원', software: '소프트웨어', account: '계정',
+      asset: '자산', 'csv-upload': 'CSV 가져오기', classification: '분류', people: '임직원', software: '소프트웨어', account: '소프트웨어 계정',
       cost: '비용', contract: '계약', renewal: '갱신 알림', access: '접속 보안', incident: '보안 사고',
       'monthly-export': '월간 내보내기', 'inventory-audit': '자산 실사', eol: '보안 지원 종료', 'network-map': '네트워크 구성도', feedback: '의견함',
       'training-sync': '보안 교육 · 서약 자동 수집',
@@ -258,7 +258,7 @@ export const common = {
     /** 체크박스의 title — 그 기능이 무엇을 하는지 한 줄 */
     desc: {
       asset: '자산 목록 · 할당 · 회수 · 폐기', 'csv-upload': '자산 · 임직원 CSV 일괄 등록', classification: '분류 · 속성 정의', people: '임직원 · 조직도 · 직무',
-      software: '소프트웨어 현황 · 플랜', account: '계정 · 공용 계정', cost: '월간 비용 · 재무 상세', contract: '계약 · 갱신일',
+      software: '소프트웨어 현황 · 플랜', account: '소프트웨어 계정 · 공용 계정', cost: '월간 비용 · 재무 상세', contract: '계약 · 갱신일',
       renewal: '만료 · 갱신 알림', access: '허용 IP · 로그인 이력 · 비밀번호 정책', incident: '분실 · 보안 사고 신고와 판정',
       'monthly-export': '매월 1일 증적 묶음 자동 생성 · 월간 내보내기 점검 줄', 'inventory-audit': '자산 실사 회차 · 오늘 할 일 실사 · 연 1회 실사 점검 줄',
       eol: '보안 지원 종료 화면 · 자산 상세 종료일', 'network-map': '네트워크 구성도 파일 버전 관리 · 연 1회 구성도 점검 줄', feedback: '의견 보내기 버튼 · 의견함',
@@ -1262,13 +1262,10 @@ export const managerText = {
 export const adminText = {
   title: '최고 관리자 설정',
   holders: '관리 권한이 있는 사람',
-  grant: '권한 부여',
-  /** 목록 구획 제목의 `title`(03-decisions 13-264 ① · 리뷰 R-206 — 본문 문단 대신) */
-  holdersTitle: '관리 권한이 없는 임직원은 일반 사용자입니다',
   superadmin: '최고 관리자',
   noGroup: '권한 그룹 없음',
-  locked: '퇴사 · 로그인 막음',
-  pick: '왼쪽에서 사람을 선택하십시오.',
+  /** 로그인 차단의 까닭마다 상태 태그 */
+  lock: { LEFT: '퇴사 · 로그인 차단', OTHER: '로그인 차단' } as const,
   groupsLabel: '권한 그룹',
   addGroup: '그룹 추가',
   removeGroup: (name: string) => `${name} 빼기`,
@@ -1285,7 +1282,7 @@ export const adminText = {
   ownGrant: '개별 추가',
   superOnly: '최고 관리자 전용',
   permAdmin: '권한 관리',
-  permAdminHelp: '사용자별 권한 · 권한 그룹',
+  permAdminHelp: '사용자 계정 · 권한 그룹',
   cannotAssign: '할당할 수 없음',
   superOnlyHelp: '최고 관리자만 사용할 수 있습니다.',
   superRow: '모든 권한 · 권한 관리',
@@ -1296,7 +1293,7 @@ export const adminText = {
   superHelp: '변경 사유를 적고 저장하면 이 사용자의 로그인 세션이 끊깁니다. 마지막 한 명은 해제할 수 없습니다.',
   superConfirm: (name: string, on: boolean) =>
     on
-      ? `${name} 님을 최고 관리자로 지정합니다. 이 사람의 로그인 세션이 끊기고, 처음 지정하는 사람이면 설치 때의 기본 계정은 로그인이 막힙니다. 계속하시겠습니까?`
+      ? `${name} 님을 최고 관리자로 지정합니다. 이 사람의 로그인 세션이 끊기고, 처음 지정하는 사람이면 설치 때의 기본 계정은 로그인이 차단됩니다. 계속하시겠습니까?`
       : `${name} 님을 최고 관리자에서 해제합니다. 이 사람의 로그인 세션이 끊깁니다. 계속하시겠습니까?`,
   ipRow: 'IP 제한 적용',
   ipRowHelp: '허용된 IP 에서만 로그인',
@@ -1322,18 +1319,7 @@ export const adminText = {
   tempHelp: '이 화면을 닫으면 다시 볼 수 없습니다. 본인에게만 전달하고, 첫 로그인 때 변경하게 하십시오.',
   tempNone: '이미 로그인 계정이 있어 임직원과 연결만 했습니다. 아래에서 권한을 주십시오.',
   mustChange: '임시 비밀번호 — 아직 변경하지 않음',
-  grantTitle: '권한 부여',
-  grantHelp: '임직원을 선택하면 그 이메일의 로그인 계정을 찾고, 없으면 임시 비밀번호로 만듭니다.',
-  /** 회사 계정이 켜진 설치처(13-282 ③) — 임시 비밀번호 대신 첫 로그인 때 이어진다 */
-  grantHelpCompany: '임직원을 선택하면 그 이메일의 로그인 계정을 찾고, 없으면 만듭니다. 회사 계정으로 첫 로그인할 때 이 계정에 연결됩니다.',
-  /** 사용자별 권한 목록의 로그인 칸(13-282 ③) */
-  lastLogin: (day: string) => `마지막 로그인 ${day}`,
   beforeFirstLogin: '첫 로그인 전',
-  grantPick: '임직원',
-  /** 권한 부여 칸만 이메일로도 찾는다(13-367 ①) — 검색 입력의 보조 기술용 이름 */
-  grantSearch: '이름 · 조직 · 이메일 검색',
-  grantHasAccount: '계정 있음',
-  grantDo: '계정 확인 · 만들기',
   close: '닫기',
   // 권한 그룹
   groupList: '권한 그룹',
@@ -1390,6 +1376,60 @@ export const adminText = {
   visDirty: (n: number) => `저장하지 않은 변경 ${n}건 — 노란색 행입니다.`,
   reasonVisPlaceholder: '예: 임직원 요청에 따라 시트 현황 공개',
   piiConfirm: (labels: string) => `개인정보(${labels})를 공개로 바꿉니다. 저장하면 다음 요청부터 해당 사용자에게 보입니다. 계속하시겠습니까?`,
+} as const
+
+/** 로그인 계정 목록 — 계정 생성 · 최고 관리자 이관 · 해제(03-flows 4 · 22). 사람마다의 권한 화면은 `adminText` */
+export const loginAccountText = {
+  title: '사용자 계정',
+  colName: '이름',
+  colEmail: '이메일',
+  colPerms: '권한',
+  colLastLogin: '마지막 로그인',
+  colStatus: '상태',
+  /** 행 끝 버튼 칸의 보조 기술용 머리글 */
+  colAction: '작업',
+  me: '(본인)',
+  filterLabel: '계정 필터',
+  filterAll: '전체',
+  filterLocked: '로그인 차단',
+  search: '이름 · 이메일 검색',
+  active: '사용 중',
+  mustChange: '비밀번호 변경 전',
+  empty: '로그인 계정이 없습니다.',
+  back: '← 계정 목록',
+  // 계정 생성
+  create: '계정 생성',
+  createDo: '생성',
+  createPick: '임직원',
+  createHelp: '임직원의 이메일로 로그인 계정을 만들고, 임시 비밀번호를 한 번만 표시합니다.',
+  /** 회사 계정이 켜진 설치처(13-282 ③) — 임시 비밀번호 대신 첫 로그인 때 연결된다 */
+  createHelpCompany: '임직원의 이메일로 로그인 계정을 만듭니다. 회사 계정으로 첫 로그인할 때 이 계정에 연결됩니다.',
+  createMissing: '임직원을 선택하십시오.',
+  hasAccount: '계정 있음',
+  /** 사람 선택 칸의 검색 입력 — 이메일로도 찾는다(13-367 ①) */
+  pickSearch: '이름 · 조직 · 이메일 검색',
+  // 최고 관리자 이관
+  transfer: '이관',
+  transferTitle: '최고 관리자 이관',
+  transferTo: '새 최고 관리자',
+  transferToHelp: '로그인한 적이 있는 임직원만 선택할 수 있습니다.',
+  transferMissing: '새 최고 관리자를 선택하십시오.',
+  transferMine: '이관한 뒤 내 권한',
+  keepSuper: '최고 관리자 유지',
+  noPerms: '권한 없음',
+  transferPlaceholder: '예: 담당자 변경',
+  reasonMissing: '변경 사유를 입력하십시오.',
+  mineLeaves: '이관하면 다시 로그인해야 하며, 최고 관리자 화면을 볼 수 없습니다.',
+  mineLocked: '지금 계정은 임직원과 연결되지 않아, 이관하면 로그인이 차단됩니다.',
+  othersLocked: (n: number) => `임직원과 연결되지 않은 다른 최고 관리자 계정 ${n}개도 이관하면 로그인이 차단됩니다.`,
+  // 최고 관리자 해제
+  release: '해제',
+  releaseOf: (name: string, email: string) => `${name}(${email}) 최고 관리자 해제`,
+  releaseTitle: '최고 관리자 해제',
+  releaseWho: '계정',
+  releaseAfter: '해제한 뒤 권한',
+  releasePlaceholder: '예: 중복 계정 정리',
+  releaseHelp: '해제하면 이 계정의 로그인이 끊기고, 다시 로그인하면 변경된 권한이 적용됩니다.',
 } as const
 
 /** 설치 버전 · 업데이트 확인(03-decisions 13-315 · 리뷰 R-267, 06-glossary 화면 표기 단어집 "버전"). 관리자 설정 머리 · 오늘 할 일 */

@@ -8,7 +8,7 @@ import { startMockOidc, type MockOidc } from './fixtures/mock-oidc'
  * - 설정 없음(기본 서버): 로그인 화면이 지금 그대로 — 회사 계정 버튼 · "관리자 로그인" 이 없다.
  * - 설정 있음(`E2E_COMPANY_LOGIN=1`): 서버를 `OIDC_ISSUER=http://127.0.0.1:4636` · `OIDC_CLIENT_ID=k-itam-e2e` ·
  *   `OIDC_CLIENT_SECRET=<아무 값>` · `OIDC_PROVIDER_NAME=예시 회사 계정` 으로 띄우고 돌린다. 가짜 공급자는 이 테스트가 같은 포트로 띄운다.
- *   주 버튼 · 관리자 로그인 펼침 · 명단 밖 거절 한 문장 · 재직 첫 로그인 · 사용자별 권한 로그인 칸 · 접속 보안 상태 줄.
+ *   주 버튼 · 관리자 로그인 펼침 · 명단 밖 거절 한 문장 · 재직 첫 로그인 · 사용자 계정의 마지막 로그인 칸 · 접속 보안 상태 줄.
  *
  * 이름은 지어낸 것, 메일은 example.com. 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r236/).
  */
@@ -51,19 +51,19 @@ test.describe('회사 계정 로그인 켜짐 (R-236)', () => {
     await mock?.close()
   })
 
-  test('명단 준비 — 재직 두 명(한 명은 권한 부여로 미리 계정)', async ({ page }) => {
+  test('명단 준비 — 재직 두 명(한 명은 계정 생성으로 미리 계정)', async ({ page }) => {
     for (const p of [active, waiting]) {
       const r = await page.request.post('/api/directory/people', { data: { name: p.name, email: p.email, orgId: null, jobRoleId: null } })
       expect(r.ok(), await r.text()).toBe(true)
     }
-    // 권한 부여 — 회사 계정이 켜져 있으면 임시 비밀번호 없이 만들고 바로 그 사람의 편집으로 간다
+    // 계정 생성 — 회사 계정이 켜져 있으면 임시 비밀번호 없이 만들고 바로 그 사람의 권한으로 간다
     await page.goto('/ko/admin/users')
-    await page.getByRole('button', { name: '권한 부여' }).click()
-    await expect(page.locator('.admin__grant .form-help')).toHaveText('임직원을 선택하면 그 이메일의 로그인 계정을 찾고, 없으면 만듭니다. 회사 계정으로 첫 로그인할 때 이 계정에 연결됩니다.')
+    await page.getByRole('button', { name: '계정 생성' }).click()
+    await expect(page.locator('.admin__grant .form-help')).toHaveText('임직원의 이메일로 로그인 계정을 만듭니다. 회사 계정으로 첫 로그인할 때 이 계정에 연결됩니다.')
     const people = (await (await page.request.get('/api/directory/people')).json()) as { id: string; email?: string }[]
     const w = people.find((p) => p.email === waiting.email)!
     await pickPerson(page.locator('.admin__grant'), page.locator('#grant-person'), waiting.email, w.id)
-    await page.getByRole('button', { name: '계정 확인 · 만들기' }).click()
+    await page.locator('.admin__grant').getByRole('button', { name: '생성', exact: true }).click()
     await page.waitForURL(/\/ko\/admin\/users\?user=/)
     await expect(page.locator('.admin__temp')).toHaveCount(0)
     await expect(page.getByRole('button', { name: '임시 비밀번호 다시 발급' })).toHaveCount(0)
@@ -120,11 +120,11 @@ test.describe('회사 계정 로그인 켜짐 (R-236)', () => {
     await ctx.close()
   })
 
-  test('사용자별 권한 로그인 칸 · 접속 보안 상태 줄', async ({ page }) => {
+  test('사용자 계정의 마지막 로그인 칸 · 접속 보안 상태 줄', async ({ page }) => {
     await page.goto('/ko/admin/users')
-    const row = page.locator('.admin__person').filter({ hasText: waiting.name })
+    const row = page.locator('table.logins tbody tr').filter({ hasText: waiting.email })
     await expect(row).toContainText('첫 로그인 전')
-    await expect(page.locator('.admin__person').filter({ hasText: /마지막 로그인 \d{4}\/\d{2}\/\d{2}/ }).first()).toBeVisible()
+    await expect(page.locator('table.logins .logins__last').filter({ hasText: /^\d{4}\/\d{2}\/\d{2}$/ }).first()).toBeVisible()
     await shot(page, 'admin-users-1280')
 
     await page.goto('/ko/settings/ip')

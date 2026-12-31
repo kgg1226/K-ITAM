@@ -10,7 +10,7 @@ import { overflowsX, softwareNamed, watchErrors, uniqueTag } from './helpers'
  * - 390px — 고르기 칸은 "거르기 n" 단추(`<details>`) 안으로 접히고, 고른 조건이 있으면 펼친 채 열린다. 검색 칸은 접히지 않는다. 가로로 밀리지 않는다.
  * - **권한 없이 `?new=1` 을 열면 추가 칸을 그리지 않는다**(13-119) — 임직원 추가 · 속성 추가. 주 단추도 없다.
  *
- * 권한 없는 계정은 이 테스트가 만든다 — 관리자가 임직원 한 명에게 권한 부여로 계정을 만들고(임시 비밀번호는 api 응답에서 받아
+ * 권한 없는 계정은 이 테스트가 만든다 — 관리자가 임직원 한 명에게 계정 생성으로 계정을 만들고(임시 비밀번호는 api 응답에서 받아
  * 메모리에만 둔다 · 찍지 않는다), 새 비밀번호도 테스트 안에서 만들어 쓰고 버린다. 출처 IP 는 문서용 예약 대역(RFC 5737)
  * 192.0.2.100 ~ 199 — access.spec 의 192.0.2.30 ~ 60 과 겹치지 않는다.
  */
@@ -72,7 +72,7 @@ test('넓은 화면 — 요약 띠 · 필터 줄, 접는 단추 없음, 할당 �
   // 계정 목록 — 요약 띠 없이 필터 버튼이 건수를 보인다(13-117)
   await page.goto('/ko/accounts?view=all')
   await expect(page.locator('.summary-band')).toHaveCount(0)
-  await expect(page.getByRole('navigation', { name: '계정' }).getByRole('link', { name: /확인 필요/ })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: '소프트웨어 계정' }).getByRole('link', { name: /확인 필요/ })).toBeVisible()
   expect(errors).toEqual([])
 })
 
@@ -126,7 +126,7 @@ test('권한 없이 ?new=1 — 임직원 추가 · 속성 추가 칸과 주 단�
   await page.goto(`/ko/settings/attributes?classId=${cls.id}&new=1`)
   await expect(page.getByRole('region', { name: '속성 추가' })).toBeVisible()
 
-  // 권한 없는 계정 — 권한 부여로 만든 USER(권한 그룹 없음)
+  // 권한 없는 계정 — 계정 생성으로 만든 USER(권한 그룹 없음)
   const person = await post(page, '/api/directory/people', {
     email: `e2e-r47-${tag}@example.com`, name: `E2E 상자 사람 ${tag}`, orgId: null, jobRoleId: null,
   })

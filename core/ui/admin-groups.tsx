@@ -5,17 +5,9 @@ import { useRouter } from 'next/navigation'
 import { MAX_LEVEL, NO_PERMS, type Area, type Level, type Perms } from '@/core/domain/auth/ctx'
 import type { GroupDto, GroupImpactDto } from '@/core/app/access/admin'
 import { AREA_HELP, AREA_LABEL, AREA_SECTIONS, LEVEL_LABEL, adminText as t } from '@/core/locales/ko'
+import { sendAdmin } from './admin-parts'
 import { LevelSeg } from './level-seg'
 import { PersonPickChips } from './person-pick'
-
-async function send(url: string, method: string, body: unknown): Promise<{ ok: true; json: unknown } | { ok: false; message: string }> {
-  const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-  if (!res.ok) {
-    const j = (await res.json().catch(() => null)) as { message?: string } | null
-    return { ok: false, message: j?.message ?? t.failed }
-  }
-  return { ok: true, json: res.status === 204 ? null : await res.json().catch(() => null) }
-}
 
 /**
  * 권한 그룹 오른쪽(시안 SuperAdminGroups). 저장하지 않은 줄은 노란색. **저장 전 확인**에서 소속 인원마다 바뀌는 것을
@@ -49,7 +41,7 @@ export function GroupEditor({
   async function preview() {
     setBusy(true)
     setError('')
-    const r = await send('/api/admin/groups/preview', 'POST', { id, levels, memberIds: members.map((m) => m.userId) })
+    const r = await sendAdmin('/api/admin/groups/preview', 'POST', { id, levels, memberIds: members.map((m) => m.userId) })
     setBusy(false)
     if (!r.ok) return setError(r.message)
     setImpact(r.json as GroupImpactDto[])
@@ -58,7 +50,7 @@ export function GroupEditor({
   async function save() {
     setBusy(true)
     setError('')
-    const r = await send('/api/admin/groups', 'POST', {
+    const r = await sendAdmin('/api/admin/groups', 'POST', {
       id, version: id && group?.id === id ? group.version : undefined, name, description: description || null,
       levels, memberIds: members.map((m) => m.userId), reason,
     })
@@ -72,7 +64,7 @@ export function GroupEditor({
   async function remove() {
     if (!group || !window.confirm(t.removeConfirm(group.name))) return
     setBusy(true)
-    const r = await send('/api/admin/groups', 'DELETE', { id: group.id, reason })
+    const r = await sendAdmin('/api/admin/groups', 'DELETE', { id: group.id, reason })
     setBusy(false)
     if (!r.ok) return setError(r.message)
     router.push(`/${locale}/admin/groups`)

@@ -43,7 +43,7 @@ enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **�
 | `LoginResult` | `SUCCESS` | 성공 | 로그인했다 |
 | `LoginResult` | `FAIL` | 실패 | 아이디나 비밀번호가 틀렸다 |
 | `LoginResult` | `BLOCKED` | 거부 | 맞게 넣었으나 IP 제한이나 차단으로 막았다 |
-| `LoginResult` | `ENDED` | 종료 | 앱이 세션을 끝냈다 — 다른 곳에서 로그인 · 등록 기기 해제 · 로그인 막음(2026-12-23, 13-348 · 리뷰 R-292) |
+| `LoginResult` | `ENDED` | 종료 | 앱이 세션을 끝냈다 — 다른 곳에서 로그인 · 등록 기기 해제 · 로그인 차단(2026-12-23, 13-348 · 리뷰 R-292) |
 | `PersonStatus` | `ACTIVE` | 재직 | 일하고 있다 |
 | `PersonStatus` | `ON_LEAVE` | 휴직 | 쉬는 중이고 돌아온다. 자산과 계정을 그대로 둔다 |
 | `PersonStatus` | `LEFT` | 퇴사 | 떠났다. 파기 전에는 최고 관리자가 사유를 적고 재직으로 되돌릴 수 있다(R-23). 파기한 뒤에는 되돌리지 않는다 |

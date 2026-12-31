@@ -47,7 +47,7 @@ type Query = {
 }
 
 /**
- * 계정 관리. **양방향 조회** — 소프트웨어로도 사람으로도 좁힌다(screens.md).
+ * 소프트웨어 계정(소프트웨어의 탭). **양방향 조회** — 소프트웨어로도 사람으로도 좁힌다(screens.md).
  * USER 는 자기 계정만 보이므로 필터를 숨긴다.
  *
  * **하는 일은 보기 · 회수 · 할당 셋**(03-decisions 13-47). 머리 "계정 할당" 이 `?new=1` 로 할당 칸을 열고
@@ -150,7 +150,7 @@ export default async function AccountListPage(props: {
       <Tabs items={tabs} current="/accounts" locale={locale} />
       {/* 주 버튼 "계정 할당" — 머리 아래에 할당 칸을 연다(13-47, `?new=1`). 할당 권한이 있을 때만 */}
       <PageHead
-        title={ko.accountTitle}
+        title={ko.accountListTitle}
         primary={canWrite ? <Link className="btn btn--primary" href={openAssign} scroll={false}>{ko.assign}</Link> : undefined}
       />
 
@@ -175,11 +175,11 @@ export default async function AccountListPage(props: {
       {(counts || all) && (
         <FilterBar
           key={JSON.stringify({ softwareIds, personId, statusKeep, viewKeep })}
-          label={ko.accountTitle}
+          label={ko.accountListTitle}
           buttons={counts && (
             <StatusFilter
               path={accountListHref(locale)} param="view" selected={views} op={viewOp} overlappable
-              defaults={VIEW_DEFAULT} emptyToken="all" label={ko.accountTitle}
+              defaults={VIEW_DEFAULT} emptyToken="all" label={ko.accountListTitle}
               keep={{ softwareId: softwareIds, personId: q.personId, status: statusKeep, size: sizeKeep }}
               items={[
                 { value: 'check', label: ko.accountViewCheck, count: counts.check },

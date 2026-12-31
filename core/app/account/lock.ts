@@ -17,7 +17,10 @@ type Tx = Prisma.TransactionClient
 export const DISPOSED_NAME = '파기됨'
 
 /** 파기한 사람 · 계정의 이메일. 행마다 다르게(유일 제약) 하되 원래 값과는 상관없는 id 로 만든다. */
-export const disposedEmail = (id: string) => `disposed-${id}@disposed.invalid`
+const DISPOSED_DOMAIN = '@disposed.invalid'
+export const disposedEmail = (id: string) => `disposed-${id}${DISPOSED_DOMAIN}`
+/** 파기로 가린 계정인가 — 로그인 계정 목록에서 뺀다 */
+export const isDisposedEmail = (email: string) => email.endsWith(DISPOSED_DOMAIN)
 
 /** 이 로그인 계정은 막혔나. 로그인 뒤처리가 비밀번호가 맞은 뒤에 묻는다. */
 export async function isLoginLocked(userId: string): Promise<boolean> {
@@ -52,13 +55,18 @@ export async function loginWordOf(tx: Tx, userId: string): Promise<string> {
   return p?.name ?? u.email
 }
 
+/** 최고 관리자 행을 잠근다 — 지정 · 해제 · 이관이 동시에 와도 하나씩 판정한다 */
+export async function lockSuperadminRows(tx: Tx): Promise<void> {
+  await tx.$queryRaw`SELECT 1 FROM "user" WHERE role = 'SUPERADMIN' ORDER BY id FOR UPDATE`
+}
+
 /**
  * 이 계정 말고 로그인할 수 있는 최고 관리자의 수 — 최고 관리자 해제와 퇴사 처리가 같은 판정을 쓴다(03-decisions 13-410 · 리뷰 R-363).
  * 막히지 않은 계정이면 임직원과 연결되지 않은 기본 계정도 센다. 최고 관리자 행을 잠근 뒤 세므로 두 최고 관리자가 동시에
  * 서로를 해제해도 한 명은 남는다.
  */
 export async function countOtherSuperadmins(tx: Tx, userId: string): Promise<number> {
-  await tx.$queryRaw`SELECT 1 FROM "user" WHERE role = 'SUPERADMIN' ORDER BY id FOR UPDATE`
+  await lockSuperadminRows(tx)
   const locked = (await tx.loginLock.findMany({ select: { userId: true } })).map((l) => l.userId)
   return tx.user.count({ where: { role: 'SUPERADMIN', id: { notIn: [userId, ...locked] } } })
 }
@@ -94,7 +102,7 @@ export async function lockLoginOfPerson(
   // 대상 글은 그 사람 이름(13-159 ④). 이메일은 적지 않는다
   await writeChangeLog(tx, ctx, {
     entity: 'user', entityId: login.id, type: 'LOGIN_LOCK',
-    label: `로그인 막음 — 퇴사 처리(${await loginWordOf(tx, login.id)})`,
+    label: `로그인 차단 — 퇴사 처리(${await loginWordOf(tx, login.id)})`,
     action: 'UPDATE', before: null, after: { reason: 'PERSON_LEFT', sessionsEnded: ended.sessionsEnded, devicesRevoked: ended.devicesRevoked },
   })
   return { lockedUserId: login.id }
@@ -116,7 +124,7 @@ export async function unlockLoginOfPerson(
   // 대상 글은 그 사람 이름(13-159 ④). 이메일은 적지 않는다
   await writeChangeLog(tx, ctx, {
     entity: 'user', entityId: login.id, type: 'LOGIN_UNLOCK',
-    label: `로그인 막음 풀림 — 퇴사 취소(${await loginWordOf(tx, login.id)})`,
+    label: `로그인 차단 해제 — 퇴사 취소(${await loginWordOf(tx, login.id)})`,
     action: 'UPDATE', before: { reason: 'PERSON_LEFT' }, after: null,
   })
   return { unlockedUserId: login.id }

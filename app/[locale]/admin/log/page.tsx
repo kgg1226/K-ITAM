@@ -30,7 +30,7 @@ export default async function AdminLogPage(props: { params: Promise<{ locale: st
   return (
     <section className="admin">
       <PageHead title={t.title} />
-      <Tabs items={tabsOf(ctx, '/admin/users')} current="/admin/log" locale={locale} />
+      <Tabs items={tabsOf(ctx, '/admin/groups')} current="/admin/log" locale={locale} />
 
       {cond && (
         <WorkCondition text={workSentence(common.checks.segregation.kind.PERMISSION!, range, condCount)} title={range?.title} clearHref={`/${locale}/admin/log`} />

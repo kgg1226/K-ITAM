@@ -119,7 +119,7 @@ test('조직장 — "수정" 에서 바로 속한 재직자 가운데 고르면 
   await expect(choose).toHaveText('없음')
   await choose.click()
   await expect(edit.locator('[role="option"] .pick__name')).toHaveText([`E2E 장 ${tag} lead`, `E2E 장 ${tag} mate`])
-  // 이메일로는 찾지 않는다(이메일 검색은 권한 부여 칸만)
+  // 이메일로는 찾지 않는다(이메일 검색은 계정 생성 칸만)
   await edit.locator('input.pick__search').fill(`e2e-u12e-head-${tag}-lead@`)
   await expect(edit.locator('.pick__empty')).toHaveText('결과 없음')
   await edit.locator('input.pick__search').fill('lead')

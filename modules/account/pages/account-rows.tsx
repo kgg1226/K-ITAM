@@ -467,7 +467,7 @@ export function AccountRows({
       )}
       {bulkDone && <p className="field-done">{bulkDone}</p>}
       {error && <p className="field-error">{error}</p>}
-      <div className={readOnly ? 'table-scroll accounts__scroll' : 'table-scroll'} {...(readOnly ? { role: 'region', 'aria-label': ko.accountTitle, tabIndex: 0 } : {})}>
+      <div className={readOnly ? 'table-scroll accounts__scroll' : 'table-scroll'} {...(readOnly ? { role: 'region', 'aria-label': ko.accountListTitle, tabIndex: 0 } : {})}>
         {readOnly ? (
           <table className="accounts accounts--read">
             <thead>

@@ -89,7 +89,7 @@ test('기능이 꺼지면 줄이 없고, 켜면 자산 목록 바로 아래 — 
   await page.goto('/ko/exports')
 
   await form.getByRole('checkbox', { name: '자산 목록', exact: true }).uncheck()
-  await form.getByRole('checkbox', { name: '계정 목록', exact: true }).uncheck()
+  await form.getByRole('checkbox', { name: '소프트웨어 계정 목록', exact: true }).uncheck()
   await form.getByRole('checkbox', { name: '위험 평가 자료', exact: true }).check()
   const [download] = await Promise.all([page.waitForEvent('download', { timeout: 30_000 }), form.getByRole('button', { name: '다운로드' }).click()])
   const zip = await readFile((await download.path())!)

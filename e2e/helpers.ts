@@ -147,7 +147,7 @@ export async function ensurePeople(page: Page, want = 3) {
 /**
  * 테스트 계정을 임직원과 잇는다 — 공용 계정은 만든 사람이 임시 책임자라 **임직원과 이어진 계정만 만든다**
  * (03-flows 21 "공용 계정을 만들 때", 01-structure R-30). 시드는 임직원 없는 계정만 만들므로, 같은 이메일의 임직원
- * "테스트 관리자" 를 두고 권한 부여로 잇는다(이미 있으면 잇기만 — 임시 비밀번호는 나오지 않는다). 그 임직원 이름을 돌려준다.
+ * "테스트 관리자" 를 두고 계정 생성으로 잇는다(이미 있으면 잇기만 — 임시 비밀번호는 나오지 않는다). 그 임직원 이름을 돌려준다.
  */
 export async function ensureAdminPerson(page: Page): Promise<string> {
   const people = (await (await page.request.get('/api/directory/people')).json()) as { id: string; name: string; email?: string }[]

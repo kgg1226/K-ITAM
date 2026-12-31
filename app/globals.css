@@ -2216,6 +2216,28 @@ a.soon-card__kind--link:hover { text-decoration: underline; }
 
 /* ── 공용계정 ─────────────────────────────────────────── */
 
+/* 공용 계정 등록 칸 — 왼쪽 이름 · 뜻, 오른쪽 입력 칸. 좁은 화면은 한 줄로 */
+.shared-new {
+  --field-w: 100%;
+  max-width: 54rem; margin: 0 0 20px; padding: 16px 18px; display: grid; gap: 14px;
+  border: 1px solid var(--bd2); border-radius: 10px; background: var(--bg);
+}
+.shared-new__title { margin: 0; font-size: 16px; font-weight: 700; }
+.shared-new__row { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 6px 16px; align-items: start; }
+.shared-new__row + .shared-new__row { padding-top: 14px; border-top: 1px solid var(--bd); }
+.shared-new__name { display: grid; gap: 2px; font-size: 14px; }
+.shared-new__name :is(b, label) { font-weight: 600; }
+.shared-new__name small { font-size: 12px; color: var(--tx3); }
+.shared-new__pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.shared-new__pair .input { width: 100%; }
+.shared-new .pick--one { width: 100%; }
+.shared-new .form-help:not(:empty) { margin-top: 6px; }
+.shared-new .field-error { margin: 0; }
+.shared-new__end { display: flex; justify-content: flex-end; gap: 8px; }
+@media (max-width: 720px) {
+  .shared-new__row, .shared-new__pair { grid-template-columns: minmax(0, 1fr); }
+}
+
 .shared-page__list {
   list-style: none; margin: 0; padding: 0;
   display: grid; grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr)); gap: 12px;
@@ -3336,19 +3358,39 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
 .admin__field { display: grid; gap: 6px; font-size: 14px; margin-top: 12px; }
 .admin__field > span, .admin__field > label { font-weight: 600; }
 /* 칸 이름 끝 값 조각 — "변경 사유 · 5년 보관"(03-decisions 13-264 · 리뷰 R-206) */
-.admin__field .admin__field-tail { font-size: 12px; font-weight: 400; color: var(--tx3); }
+:is(.admin__field, .log-review__field) .admin__field-tail { font-size: 12px; font-weight: 400; color: var(--tx3); }
 .admin__pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 @media (max-width: 700px) { .admin__pair { grid-template-columns: 1fr; } }
 .admin__pair .admin__field { margin-top: 0; }
 .admin__actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
 .admin__actions--start { justify-content: flex-start; }
 .admin__actions--split { justify-content: space-between; align-items: center; }
-.admin__grant { margin: 10px 0; }
-/* 펼친 권한 부여 카드는 목록 머리 아래 한 줄을 다 쓴다 — 제목 옆에 끼어 제목이 세로로 접히지 않게 */
-.admin__list-head .admin__grant { flex: 1 0 100%; margin: 2px 0 0; }
-/* 권한 부여 칸은 좁은 왼쪽 목록 안 — 펼친 후보도 칸 폭 안에 둔다(목록 밖으로 나가 목록이 옆으로 밀리지 않게, 13-367 ①) */
-.admin__grant .pick__pop { min-width: 100%; max-width: 100%; }
+/* 로그인 계정 목록의 창 셋(계정 생성 · 이관 · 해제) — 표 칸 안에 있어 칸의 줄바꿈 규칙을 되돌린다 */
+.admin__dialog { white-space: normal; text-align: left; }
+.admin__dialog :is(.field-warn, .form-help, .field-error) { margin: 0; }
+.admin__dialog .pick--one { width: 100%; font-weight: 400; }
+/* 펼친 사람 후보가 창 아래에서 잘리지 않게 한다. 창보다 낮은 화면에서는 창 안에서 스크롤한다 */
+@media (min-height: 640px) { .admin__dialog { overflow: visible; } }
+.admin__dialog .pick__pop { min-width: 100%; max-width: 100%; max-height: 260px; }
+.admin__after { display: grid; gap: 4px; }
+/* 빈 상태 구역은 감추지 않는다 — 감추면 문구가 생길 때 화면 읽기 프로그램이 읽지 못한다. 폼의 간격만 줄인다 */
+.log-review__form > .admin__after:empty { margin-top: -14px; }
+.admin__facts { display: grid; gap: 6px; margin: 0; font-size: 14px; }
+.admin__facts > div { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 8px; }
+.admin__facts dt { color: var(--tx3); font-size: 13px; }
+.admin__facts dd { margin: 0; overflow-wrap: anywhere; }
+.admin__back { margin: 16px 0 12px; font-size: 14px; }
+/* 로그인 계정 목록 — 이름 · 이메일 · 권한 · 마지막 로그인 · 상태 · 행 끝 */
+.logins { min-width: 52rem; }
+.logins__c-name { width: 20%; } .logins__c-email { width: 26%; } .logins__c-last { width: 8rem; } .logins__c-status { width: 9.5rem; } .logins__c-end { width: 5.5rem; }
+.logins__last { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.logins__me { color: var(--tx3); font-size: 13px; }
+.logins__email { font-size: 13px; white-space: nowrap; }
+.logins__tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.logins__tags .tag + .tag { margin-left: 0; }
+.logins__end { text-align: right; }
 .admin__temp { margin-top: 12px; }
+.admin__dialog .admin__temp { margin: 0; }
 .admin__temp-value { font-size: 14px; letter-spacing: 0.02em; }
 .admin__diff summary { cursor: pointer; font-size: 13px; color: var(--tx3); margin-top: 4px; }
 .admin__diff dl { display: grid; grid-template-columns: 64px 1fr; gap: 4px 8px; margin: 6px 0 0; font-size: 13px; }
@@ -3362,7 +3404,6 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
 .lv-seg__b--absent { text-decoration: line-through; }
 /* 왼쪽 목록 칸은 넘치지 않는다 — 긴 선택지(이름 · 이메일 · 조직)가 칸을 밀어 오른쪽 편집 칸 밑으로 들어가면 단추를 누를 수 없다 */
 .admin__list { min-width: 0; overflow: hidden; }
-.admin__grant select { width: 100%; min-width: 0; max-width: 100%; }
 .admin__field > input, .admin__field > select, .admin__add {
   height: 32px; border: 1px solid var(--bd2); border-radius: 6px; background: var(--bg); color: var(--tx); padding: 0 8px; font-size: 14px;
 }

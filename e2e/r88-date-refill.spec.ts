@@ -28,7 +28,7 @@ test('내보내기 — 2026/02/30 을 친 시작일을 "지난달" 로 채우면
   await page.goto('/ko/exports')
   const form = page.locator('.exports__new')
   await form.getByRole('checkbox', { name: '자산 목록', exact: true }).uncheck()
-  await form.getByRole('checkbox', { name: '계정 목록', exact: true }).uncheck()
+  await form.getByRole('checkbox', { name: '소프트웨어 계정 목록', exact: true }).uncheck()
   await form.getByRole('checkbox', { name: '비용', exact: true }).check()
 
   const from = form.getByRole('textbox', { name: '시작일' })

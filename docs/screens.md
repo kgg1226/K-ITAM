@@ -14,7 +14,7 @@
 |---|---|
 | 이 문서 | 공통 뼈대 · 사이드바 구성 · 화면 수 |
 | `docs/screens/core-login.md` | 로그인 `/[locale]/login` · 기기 등록 `/[locale]/device-register` · 비밀번호 변경 `/[locale]/password` · 접속 차단 안내 · 오류 화면 |
-| `docs/screens/core-settings.md` | 설정 · 변경 이력 `/[locale]/settings/changes` · 개인정보 접속기록 `/[locale]/settings/pi-access` · 알림함 `/[locale]/notifications` |
+| `docs/screens/core-settings.md` | 설정 · 사용자 계정 `/[locale]/admin/users` · 변경 이력 `/[locale]/settings/changes` · 개인정보 접속기록 `/[locale]/settings/pi-access` · 알림함 `/[locale]/notifications` |
 | `docs/screens/core-checks.md` | 정기 점검 `/[locale]/settings/checks` |
 | `docs/screens/classification.md` | 분류 관리 `/[locale]/settings/classification` · 표기 다듬기 · 속성 정의 `/[locale]/settings/attributes` |
 | `docs/screens/directory.md` | 직무 및 보안 등급 `/[locale]/settings/job-roles` · 임직원 목록 `/[locale]/people` · 사람 이름 옆 보조 글 — "조직 · 직책" · 임직원 상세 `/[locale]/people/[id]` · 조직 관리 `/[locale]/settings/org` |
@@ -22,7 +22,7 @@
 | `docs/screens/lifecycle-dashboard.md` | 대시보드 `/[locale]` |
 | `docs/screens/cost.md` | 비용·계약 `/[locale]/costs` · 계약 목록·상세·등록 `/[locale]/contracts`, `/[id]`, `/new`, `/[id]/edit` · 재무 상세 `/[locale]/finance/*` |
 | `docs/screens/cost-software.md` | 소프트웨어 현황 `/[locale]/software` · 소프트웨어 상세 `/[locale]/software/[id]` |
-| `docs/screens/account.md` | 계정 관리 `/[locale]/accounts` · 공용 계정 `/[locale]/accounts/shared` |
+| `docs/screens/account.md` | 소프트웨어 계정 `/[locale]/accounts` · 공용 계정 `/[locale]/accounts/shared` |
 | `docs/screens/eol.md` | 보안 지원 종료 `/[locale]/eol` |
 | `docs/screens/loss.md` | 보안 사고 `/[locale]/incidents` · 조치 필요 `/[locale]/violations` · 보안 사고 신고 `/[locale]/incidents/report?asset=<id>` |
 | `docs/screens/inventory-audit.md` | 실사 `/[locale]/audit` |
@@ -117,8 +117,8 @@
 | (머리 없음) | 0 | 대시보드 | |
 | 자산 관리 | 10 | 자산 | 탭 — 자산 · 보안 지원 종료 · 보안 사고 · 실사 · CSV 가져오기 |
 | | 15 | 네트워크 구성도 | 단독 줄, 탭 없음. **최고 관리자만 보인다**(13-253) |
-| | 20 | 소프트웨어 | 상세에서 플랜 · 계정 할당 · 할당·해제 요청 · 계약 · 결제 |
-| | 21 | 계정 | 탭 — 개인 계정 · 공용 계정 |
+| | 20 | 소프트웨어 | 탭 — 소프트웨어 · 소프트웨어 계정 · 공용 계정(13-416). 상세에서 플랜 · 계정 할당 · 할당·해제 요청 · 계약 · 결제 |
+| | 21 | 계정 | K-ITAM 로그인 계정 목록 · 계정 생성 · 최고 관리자 이관 · 한 사람의 권한. 탭 없음. **최고 관리자만 보인다**(2026-12-31, 13-416) |
 | | 30 | 비용·계약 | 탭 — 월별 비용 · 계약. **`cost` 조회 권한이 있을 때만 보인다**(03-decisions 7-5) |
 | (머리 없음) | 40 · 80 · 85 | 조직 | 탭 — 임직원 · 조직도 · 직무 및 보안 등급 |
 | | 90 · 91 | 분류 | 탭 — 분류 · 속성 정의 |

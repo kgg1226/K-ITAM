@@ -39,7 +39,7 @@ id, **kind**, targetUserId?, targetGroupId?, **before**, **after**, **reason**, 
 | `VISIBILITY` | 정보 공개 범위 | — |
 | `IP_RESTRICT` | IP 제한 대상 지정 · 해제 (2026-11-24, 03-decisions 7-8) | `targetUserId` |
 | `SUPERADMIN` | 최고 관리자 지정 · 해제 (2026-11-24, 03-decisions 8-2) | `targetUserId` |
-| `MANAGER` | 관리 책임자 지정 요청 · 이관 확인 · 거절 · 취소 (2026-11-24, 03-decisions 8-3). `before` · `after` 에 객체 종류 · id · 사람 id 와 단계(요청 / 확인 / 거절 / 취소)를 기재한다. 확인 · 거절은 받는 사람이 하므로 `changedBy` 가 그 사람이다 | — |
+| `MANAGER` | 관리 책임자 지정 요청 · 이관 확인 · 거절 · 취소 (2026-11-24, 03-decisions 8-3). `before` · `after` 에 객체 종류 · id · 사람 id 와 단계(요청 / 확인 / 거절 / 취소 / 지정)를 기재한다. "지정" 은 임직원과 연결되지 않은 최고 관리자가 공용 계정을 만들며 책임자를 바로 지정한 줄이다(13-416). 확인 · 거절은 받는 사람이 하므로 `changedBy` 가 그 사람이다 | — |
 
 `before`·`after` 는 변경된 부분의 전·후 전체(jsonb)다. **`reason` 은 비울 수 없다**(화면의 "변경 사유 (필수)"). 그룹 구성을 변경하면 행은 하나이고, 그로써 실제 권한이 변경된 사람의 목록을 `after.affected` 에 함께 기재한다 — "그 변경으로 누가 무엇을 얻었나" 를 나중에 다시 계산하지 않아도 되게.
 

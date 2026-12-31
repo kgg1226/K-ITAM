@@ -3,7 +3,7 @@ import { uniqueTag, watchErrors } from './helpers'
 
 /**
  * 리뷰 R-280 ① 여덟째 묶음(03-decisions 13-367) — 남은 사람 칸 셋.
- * ① 권한 부여의 임직원 칸: 둘째 줄 "조직 · 이메일", 이메일로도 찾고, 계정 있는 사람은 "계정 있음" 태그로 선택할 수 없다.
+ * ① 계정 생성의 임직원 칸: 둘째 줄 "조직 · 이메일", 이메일로도 찾고, 계정 있는 사람은 "계정 있음" 태그로 선택할 수 없다.
  * ② 권한 그룹 소속 인원: 폼 안 여러 사람 칸, 후보는 로그인 계정, 이메일로는 찾지 않는다.
  * ③ 조직장 칸은 u12e-org.spec 이 본다. 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r280/).
  */
@@ -19,7 +19,7 @@ const shot = async (page: Page, name: string) => {
   await page.screenshot({ path: `${process.env.SHOT_DIR}/picker8-${name.replace(/^r280-/, '')}.png` })
 }
 
-test('권한 부여 — 같은 이름을 이메일로 찾고, 계정 있는 사람은 선택할 수 없다 · 권한 그룹 인원은 이메일로 찾지 않는다(13-367)', async ({ page }) => {
+test('계정 생성 — 같은 이름을 이메일로 찾고, 계정 있는 사람은 선택할 수 없다 · 권한 그룹 인원은 이메일로 찾지 않는다(13-367)', async ({ page }) => {
   const errors = watchErrors(page)
   const tag = uniqueTag(6)
   const o = await page.request.post('/api/directory/orgs', { data: { name: `예시 운영팀 ${tag}`, parentId: null } })
@@ -35,7 +35,7 @@ test('권한 부여 — 같은 이름을 이메일로 찾고, 계정 있는 사�
   for (const theme of ['light', 'dark'] as const) {
     await page.goto('/ko/admin/users')
     await page.evaluate((t) => { document.documentElement.dataset.theme = t }, theme)
-    await page.getByRole('button', { name: '권한 부여' }).click()
+    await page.getByRole('button', { name: '계정 생성' }).click()
     await page.locator('#grant-person').click()
     await page.locator('.admin__grant input.pick__search').fill(same)
     const rows = page.locator('.admin__grant [role="option"]')
@@ -55,7 +55,7 @@ test('권한 부여 — 같은 이름을 이메일로 찾고, 계정 있는 사�
   await expect(page.locator('.admin__grant [role="option"]')).toHaveCount(1)
   await page.locator(`.admin__grant [role="option"][data-id="${second}"]`).click()
   await expect(page.locator('#grant-person')).toHaveText(same)
-  await expect(page.getByRole('button', { name: '계정 확인 · 만들기' })).toBeEnabled()
+  await expect(page.locator('.admin__grant').getByRole('button', { name: '생성', exact: true })).toBeEnabled()
 
   // ② 권한 그룹 — 소속 인원 후보는 로그인 계정, 이메일로는 찾지 않는다
   for (const theme of ['light', 'dark'] as const) {

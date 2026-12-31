@@ -9,110 +9,7 @@ import type { ManagedItem } from '@/core/slots'
 import { AREA_HELP, AREA_LABEL, AREA_SECTIONS, adminText as t } from '@/core/locales/ko'
 import { LevelSeg } from './level-seg'
 import { personSubText } from '@/core/domain/person-sub'
-import { PersonPick, type PickPerson } from './person-pick'
-
-async function send(url: string, method: string, body: unknown): Promise<{ ok: true; json: unknown } | { ok: false; message: string }> {
-  const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-  if (!res.ok) {
-    const j = (await res.json().catch(() => null)) as { message?: string } | null
-    return { ok: false, message: j?.message ?? t.failed }
-  }
-  return { ok: true, json: res.status === 204 ? null : await res.json().catch(() => null) }
-}
-
-/** 임시 비밀번호 — 한 번만 보인다(07-permissions "계정은 어디서 생기나"). */
-function TempPassword({ value, onClose }: { value: string | null; onClose: () => void }) {
-  return (
-    <div className="band band--info admin__temp" role="status">
-      <div>
-        <b>{t.tempTitle}</b>
-        {value ? (
-          <>
-            <p className="admin__temp-value"><code>{value}</code></p>
-            <p>{t.tempHelp}</p>
-          </>
-        ) : (
-          <p>{t.tempNone}</p>
-        )}
-      </div>
-      <button type="button" className="btn" onClick={onClose}>{t.close}</button>
-    </div>
-  )
-}
-
-/**
- * 권한 부여 — 임직원을 고르면 로그인 계정을 찾거나 만든다(03-flows 22). 임직원 칸은 검색형 한 사람 칸(13-362) — 이 칸만 후보 둘째 줄에
- * "조직 · 이메일" 이 보이고 이메일로도 찾으며, 이미 계정이 있는 사람은 "계정 있음" 태그로 선택할 수 없다(13-367 ①).
- */
-export function GrantAccount({ locale, companyLogin = false }: {
-  locale: string
-  /** 회사 계정이 켜진 설치처 — 비밀번호 없이 계정만 만들고 바로 권한 편집으로 간다(13-282 ③) */
-  companyLogin?: boolean
-}) {
-  const router = useRouter()
-  const [open, setOpen] = useState(false)
-  const [person, setPerson] = useState<PickPerson | null>(null)
-  const personId = person?.id ?? ''
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const [made, setMade] = useState<{ userId: string; tempPassword: string | null } | null>(null)
-
-  async function grant(e: React.FormEvent) {
-    e.preventDefault()
-    setBusy(true)
-    setError('')
-    const r = await send('/api/admin/accounts', 'POST', { personId })
-    setBusy(false)
-    if (!r.ok) return setError(r.message)
-    const made = r.json as { userId: string; tempPassword: string | null; companyLogin?: boolean }
-    // 회사 계정 — 전달할 비밀번호가 없다. 권한 그룹을 미리 배정하도록 그 사람의 편집으로 바로 간다
-    if (made.companyLogin) {
-      setOpen(false)
-      setPerson(null)
-      router.push(`/${locale}/admin/users?user=${encodeURIComponent(made.userId)}`)
-      return
-    }
-    setMade(made)
-  }
-
-  function done() {
-    const id = made?.userId
-    setMade(null)
-    setOpen(false)
-    setPerson(null)
-    if (id) router.push(`/${locale}/admin/users?user=${encodeURIComponent(id)}`)
-  }
-
-  return (
-    <>
-      <button type="button" className="btn btn--sm" aria-expanded={open} onClick={() => setOpen((o) => !o)}>{t.grant}</button>
-      {open && (
-        <div className="admin__grant card">
-          {made ? (
-            <TempPassword value={made.tempPassword} onClose={done} />
-          ) : (
-            <form onSubmit={grant}>
-              <h2>{t.grantTitle}</h2>
-              <p className="form-help">{companyLogin ? t.grantHelpCompany : t.grantHelp}</p>
-              <div className="admin__field">
-                <label htmlFor="grant-person">{t.grantPick}</label>
-                <PersonPick
-                  id="grant-person" source="/api/admin/accounts?pick=grant" label={t.grantPick}
-                  value={person} onChange={setPerson} blockedTag={t.grantHasAccount} searchLabel={t.grantSearch}
-                />
-              </div>
-              {error && <p className="field-error" role="alert">{error}</p>}
-              <div className="admin__actions">
-                <button type="button" className="btn" onClick={() => setOpen(false)}>{t.cancel}</button>
-                <button type="submit" className="btn btn--primary" disabled={busy || !personId}>{t.grantDo}</button>
-              </div>
-            </form>
-          )}
-        </div>
-      )}
-    </>
-  )
-}
+import { TempPassword, sendAdmin } from './admin-parts'
 
 const maxOf = (levels: Perms[]): Perms => {
   const out: Record<Area, Level> = { ...NO_PERMS }
@@ -120,7 +17,7 @@ const maxOf = (levels: Perms[]): Perms => {
   return out
 }
 
-/** 사용자별 권한 오른쪽(시안 SuperAdminUsers). 저장은 한 번에 — 바뀐 종류마다 권한 변경 기록 한 줄이 남는다. */
+/** 한 사람의 권한(시안 SuperAdminUsers 의 오른쪽). 저장은 한 번에 — 바뀐 종류마다 권한 변경 기록 한 줄이 남는다. */
 export function UserPermEditor({ dto, managed, multiDevice = false }: {
   dto: UserPermDto
   managed: ManagedItem[]
@@ -174,7 +71,7 @@ export function UserPermEditor({ dto, managed, multiDevice = false }: {
     if (ipRestricted && !dto.ipRestricted && dto.ipWarning && !window.confirm(t.ipOutsideConfirm)) return
     setBusy(true)
     setError('')
-    const r = await send('/api/admin/users', 'PUT', {
+    const r = await sendAdmin('/api/admin/users', 'PUT', {
       userId: dto.userId, groupIds, levels: effective, ipRestricted, superadmin, reason,
       confirmIpOutside: ipRestricted && dto.ipWarning,
     })
@@ -188,7 +85,7 @@ export function UserPermEditor({ dto, managed, multiDevice = false }: {
   async function reissue() {
     if (!window.confirm(t.reissueConfirm)) return
     setBusy(true)
-    const r = await send('/api/admin/accounts/password', 'POST', { userId: dto.userId })
+    const r = await sendAdmin('/api/admin/accounts/password', 'POST', { userId: dto.userId })
     setBusy(false)
     if (!r.ok) return setError(r.message)
     setTemp((r.json as { tempPassword: string }).tempPassword)
@@ -203,7 +100,7 @@ export function UserPermEditor({ dto, managed, multiDevice = false }: {
         <h2 className="admin__name">
           {/* 같은 이름이면 조직 자리에 "조직 · 직책"(리뷰 R-57) — 조직을 두 번 쓰지 않는다 */}
           {dto.name} <span className="admin__sub">{dto.sub ? `${personSubText(dto.sub)} · ` : dto.org ? `${dto.org} · ` : ''}<span className="mono">{dto.email}</span></span>
-          {dto.locked && <span className="tag tag--warn">{t.locked}</span>}
+          {dto.lock && <span className="tag tag--warn">{t.lock[dto.lock]}</span>}
           {dto.mustChangePassword && <span className="tag tag--quiet">{t.mustChange}</span>}
           {multiDevice && <UserDeviceMenu userId={dto.userId} />}
         </h2>
@@ -253,7 +150,7 @@ export function UserPermEditor({ dto, managed, multiDevice = false }: {
         </div>
         {dto.canReissue && (
           <div className="admin__actions admin__actions--start">
-            <button type="button" className="btn btn--sm" disabled={busy || dto.locked} onClick={reissue}>{t.reissue}</button>
+            <button type="button" className="btn btn--sm" disabled={busy || dto.lock !== null} onClick={reissue}>{t.reissue}</button>
           </div>
         )}
         {temp !== undefined && <TempPassword value={temp} onClose={() => setTemp(undefined)} />}
@@ -303,7 +200,7 @@ export function UserPermEditor({ dto, managed, multiDevice = false }: {
               <tr>
                 <th scope="row">{t.superadmin}<span className="admin__help">{t.superRow}</span></th>
                 <td colSpan={2}>
-                  <button type="button" className="btn btn--sm" aria-pressed={superadmin} disabled={dto.locked && !dto.superadmin} onClick={() => setSuper((v) => !v)}>
+                  <button type="button" className="btn btn--sm" aria-pressed={superadmin} disabled={dto.lock !== null && !dto.superadmin} onClick={() => setSuper((v) => !v)}>
                     {superadmin ? t.unsetSuper : t.setSuper}
                   </button>{' '}
                   <span className="form-help">

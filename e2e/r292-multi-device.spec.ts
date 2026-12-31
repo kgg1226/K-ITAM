@@ -145,7 +145,7 @@ test('r292 이 기기 등록 → 켜기 → 기기 확인 로그인 → 코드�
         await two.ctx.close()
         break
       }
-      // 최고 관리자가 첫 기기에서 코드를 발급한다(사용자별 권한 ⋯)
+      // 최고 관리자가 첫 기기에서 코드를 발급한다(계정 › 이름 › ⋯)
       await one.page.goto(`/ko/admin/users?user=${me}`)
       await one.page.locator('.admin__name .more__btn').click()
       await one.page.getByRole('button', { name: '기기 등록 코드 발급' }).click()

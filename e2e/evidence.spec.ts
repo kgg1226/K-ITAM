@@ -214,7 +214,7 @@ test('즉시 내보내기 — 자산 목록에서 고른 자산을 들고 와 �
   const form = page.locator('.exports__new')
   await expect(form.getByRole('checkbox', { name: '자산 목록 — 선택한 2대' })).toBeChecked()
   // 계정 목록은 기본으로 골라져 있다 — 이번에는 자산만
-  await form.getByRole('checkbox', { name: '계정 목록' }).uncheck()
+  await form.getByRole('checkbox', { name: '소프트웨어 계정 목록' }).uncheck()
   await expect(form.getByRole('switch', { name: '개인정보 가리기' })).toHaveAttribute('aria-checked', 'true')
 
   // ── "다운로드" 한 번으로 저장된다 — 결과 카드 · 두 번째 버튼 없이(13-390 ①). 서버에 다시 묻지 않는다 ──
@@ -265,7 +265,7 @@ test('변경 이력의 "이 조건으로 내보내기" — 거른 조건을 들�
   // 변경 이력 줄만 골라진다 — 다른 대상은 골라 두지 않는다(13-32)
   await expect(form.getByRole('checkbox', { name: '변경 이력 — 필터 조건(대상 종류 분류)' })).toBeChecked()
   await expect(form.getByRole('checkbox', { name: '자산 목록' })).not.toBeChecked()
-  await expect(form.getByRole('checkbox', { name: '계정 목록' })).not.toBeChecked()
+  await expect(form.getByRole('checkbox', { name: '소프트웨어 계정 목록' })).not.toBeChecked()
   // 기간 기본값 — 이번 달 1일 ~ 오늘, yyyy/mm/dd
   const from = form.getByRole('textbox', { name: '시작일' })
   const to = form.getByRole('textbox', { name: '종료일' })

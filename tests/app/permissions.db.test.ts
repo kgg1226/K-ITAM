@@ -11,11 +11,12 @@ import { invalidateGuard } from '@/core/app/access/guard'
 import { onSignIn } from '@/core/app/access/sign-in'
 import {
   deleteGroup, getGroup, getUserPermissions, grantAccount, listGroups,
-  listPermissionChanges, listPermissionHolders, previewGroupChange, reissuePassword, saveGroup, saveUserPermissions,
+  listPermissionChanges, previewGroupChange, reissuePassword, saveGroup, saveUserPermissions,
 } from '@/core/app/access/admin'
 import { ASSET_MANAGER, asCtx, asSuper } from '@/tests/ctx'
 import { giveGroup } from '@/tests/db/perm'
 import { listLedgerUsersForExport } from '@/core/app/access/ledger-users'
+import { listLoginAccounts } from '@/core/app/access/login-accounts'
 
 // 이 파일이 만드는 계정. user 는 cleanDb 가 지우지 않으므로(시드 계정을 남긴다) 끝에서 직접 지운다.
 const tag = `perm-${Date.now().toString(36)}`
@@ -116,7 +117,7 @@ describe('실제 권한 — 더하기만 한다(07-permissions)', () => {
 
   it('최고 관리자만 연다 — 그 밖에는 화면도 쓰기도 없는 것과 같다(404)', async () => {
     const all = asCtx(A, { ...ASSET_MANAGER, access_security: 2, notify: 2, login_log: 1 })
-    await expect(listPermissionHolders(all)).rejects.toThrow(NotFound)
+    await expect(listLoginAccounts(all)).rejects.toThrow(NotFound)
     await expect(saveUserPermissions(all, {
       userId: B, groupIds: [], levels: {}, ipRestricted: true, superadmin: false, reason: '대상 지정',
     })).rejects.toThrow(NotFound)
@@ -149,7 +150,7 @@ describe('권한 부여 — 로그인 계정 만들기와 임시 비밀번호(03
     expect(await verifyPassword({ hash: acc.password!, password: out.tempPassword! })).toBe(true)
     const log = await prisma.changeLog.findFirstOrThrow({ where: { type: 'USER_CREATE' } })
     // 대상 글은 그 사람 이름이고 id 조각이 없다(03-decisions 13-159 ④). 이메일 · 비밀번호는 이력에 없다
-    expect(log.label).toBe('계정 만듦 — 권한 부여(가상 임직원)')
+    expect(log.label).toBe('계정 생성(가상 임직원)')
     expect(log.label).not.toContain(out.userId.slice(0, 8))
     expect(JSON.stringify(log)).not.toMatch(/@example\.com/)
     expect(JSON.stringify(log)).not.toContain(out.tempPassword!)
@@ -215,7 +216,7 @@ describe('최고 관리자 지정 · 해제(03-decisions 8-2)', () => {
     expect(await prisma.loginLock.count({ where: { userId: A } })).toBe(0)
     // 사람과 이어지지 않은 계정의 대상 글은 로그인 아이디(03-decisions 13-159 ④) — id 조각이 없다
     const lockLog = await prisma.changeLog.findFirstOrThrow({ where: { type: 'LOGIN_LOCK', entityId: SU } })
-    expect(lockLog.label).toBe(`로그인 막음 — 기본 계정(${SU}@example.com)`)
+    expect(lockLog.label).toBe(`로그인 차단 — 기본 계정(${SU}@example.com)`)
   })
 
   it('마지막 최고 관리자(기본 계정 제외)는 해제할 수 없다', async () => {

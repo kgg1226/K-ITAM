@@ -97,17 +97,17 @@ describe('즉시 내보내기 — 세 대상의 칸 · 범위', () => {
     const r = await createInstantExport(admin, { targets: ['accounts', 'assets'], mask: false, reason: 'AUDIT' })
     const files = unzip(r.bytes)
     // 고른 순서와 상관없이 정한 순서 · 목록.txt 가 끝에
-    expect([...files.keys()]).toEqual(['자산 목록.csv', '계정 목록.csv', '목록.txt'])
+    expect([...files.keys()]).toEqual(['자산 목록.csv', '소프트웨어 계정 목록.csv', '목록.txt'])
     const assets = rowsOf(files.get('자산 목록.csv')!)
     expect(assets.map((x) => x['이름']).sort()).toEqual(['업무 노트북', '예비 노트북'])
     const held = assets.find((x) => x['이름'] === '업무 노트북')!
     expect([held['사용자'], held['취득일'], held['운영 상태']]).toEqual(['김지원', '2026-03-02', '사용 중'])
     expect(Object.keys(held).at(-1)).toBe('취득일')
-    const accounts = rowsOf(files.get('계정 목록.csv')!)
+    const accounts = rowsOf(files.get('소프트웨어 계정 목록.csv')!)
     expect(accounts.map((x) => [x['소프트웨어'], x['사용자'], x['로그인 아이디'], x['상태']])).toEqual([['Sketchline', '이산', 'san@example.com', '활성']])
     // 이메일 칸은 없다 — 사용자는 이름 · 조직만
     expect(files.get('자산 목록.csv')).not.toContain('jiwon@example.com')
-    expect(r.summary.files.map((f) => [f.name, f.rows])).toEqual([['자산 목록.csv', 2], ['계정 목록.csv', 1]])
+    expect(r.summary.files.map((f) => [f.name, f.rows])).toEqual([['자산 목록.csv', 2], ['소프트웨어 계정 목록.csv', 1]])
     expect(r.summary.files[0]!.columns).toContain('취득일')
     expect(r.filename).toMatch(/^K-ITAM_내보내기_\d{8}\.zip$/)
     expect(a.id).toBeTruthy()
@@ -119,7 +119,7 @@ describe('즉시 내보내기 — 세 대상의 칸 · 범위', () => {
     const all = [...files.values()].join('\n')
     for (const raw of ['김지원', '이산', 'san@example.com']) expect(all).not.toContain(raw)
     expect(rowsOf(files.get('자산 목록.csv')!).find((x) => x['이름'] === '업무 노트북')!['사용자']).toBe('김*원')
-    expect(rowsOf(files.get('계정 목록.csv')!)[0]).toMatchObject({ 소프트웨어: 'Sketchline', 사용자: '이*', '로그인 아이디': 'san***@example.com' })
+    expect(rowsOf(files.get('소프트웨어 계정 목록.csv')!)[0]).toMatchObject({ 소프트웨어: 'Sketchline', 사용자: '이*', '로그인 아이디': 'san***@example.com' })
     // 빈 값은 빈 값 — 사용자가 없는 자산의 사용자 칸
     expect(rowsOf(files.get('자산 목록.csv')!).find((x) => x['이름'] === '예비 노트북')!['사용자']).toBe('')
     expect(files.get('목록.txt')).toContain('개인정보 마스킹: 켬')
@@ -134,9 +134,9 @@ describe('즉시 내보내기 — 세 대상의 칸 · 범위', () => {
       const files = unzip((await createInstantExport(admin, { targets: ['assets', 'accounts'], mask, reason: 'AUDIT' })).bytes)
       const head = (name: string) => parseCsv(files.get(name)!)[0]!
       const after = (h: string[], col: string) => h[h.indexOf(col) + 1]
-      expect([after(head('자산 목록.csv'), '사용자 조직'), after(head('계정 목록.csv'), '사용자 조직')]).toEqual(['사용자 직책', '사용자 직책'])
+      expect([after(head('자산 목록.csv'), '사용자 조직'), after(head('소프트웨어 계정 목록.csv'), '사용자 조직')]).toEqual(['사용자 직책', '사용자 직책'])
       expect(rowsOf(files.get('자산 목록.csv')!).find((x) => x['이름'] === '업무 노트북')!['사용자 직책']).toBe('팀장')
-      expect(rowsOf(files.get('계정 목록.csv')!)[0]!['사용자 직책']).toBe('선임')
+      expect(rowsOf(files.get('소프트웨어 계정 목록.csv')!)[0]!['사용자 직책']).toBe('선임')
     }
   })
 
@@ -175,7 +175,7 @@ describe('생성 기록 · 서버에 남지 않음 · 권한', () => {
     expect([log.entity, log.actorId, log.action]).toEqual(['instant_export', admin.userId, 'CREATE'])
     expect(log.after).toMatchObject({
       targets: ['assets', 'accounts'], masked: true, selected: null, sha256: sha(r.bytes),
-      files: [{ name: '자산 목록.csv', rows: 2 }, { name: '계정 목록.csv', rows: 1 }],
+      files: [{ name: '자산 목록.csv', rows: 2 }, { name: '소프트웨어 계정 목록.csv', rows: 1 }],
     })
     const text = JSON.stringify(log)
     for (const raw of ['김지원', '이산', 'san@example.com', '업무 노트북']) expect(text).not.toContain(raw)
@@ -184,7 +184,7 @@ describe('생성 기록 · 서버에 남지 않음 · 권한', () => {
 
     // 최근 내보낸 기록 — 이 기록을 읽어 보인다(받기 없음)
     const form = await getInstantExport(admin)
-    expect(form.recent).toEqual([expect.objectContaining({ content: '자산 · 계정 · 마스킹', rows: 3 })])
+    expect(form.recent).toEqual([expect.objectContaining({ content: '자산 · 소프트웨어 계정 · 마스킹', rows: 3 })])
     // 로그인 이력은 볼 권한(`login_log`)이 없으면 줄이 없다(13-30) — 자산 담당자 기본값에는 없다
     expect(form.targets.map((t) => [t.key, t.available, t.note])).toEqual([
       ['assets', true, '2건'], ['accounts', true, '1건'], ['changes', true, '기간 적용'], ['audit', false, '회차 없음'],

@@ -60,11 +60,11 @@ describe('settingsOf — 권한으로 거른 목록만 내려보낸다', () => {
     expect(fromModules(all).map((i) => i.href)).toEqual(['/settings/ip', '/settings/admin'])
     expect(all.every((i) => !('can' in i))).toBe(true)
   })
-  it('core 의 설정도 같이 모은다 — 권한 없는 사람에게는 일반 설정만, 묶음은 일반 → 관리자 → 최고 관리자 순서', () => {
+  it('core 의 설정도 같이 모은다 — 권한 없는 사람에게는 일반 설정만, 묶음은 일반 → 관리자 → 최고 관리자 → 왼쪽 메뉴 계정 순서', () => {
     const mine = settingsOf(user).filter((i) => !fromModules([i]).length)
     expect([...new Set(mine.map((i) => i.path))]).toEqual(['일반 설정'])
     const heads = settingsOf(su).map((i) => i.path.split(' › ')[0])
-    expect([...new Set(heads)]).toEqual(['일반 설정', '관리자 설정', '최고 관리자 설정'])
+    expect([...new Set(heads)]).toEqual(['일반 설정', '관리자 설정', '최고 관리자 설정', '계정'])
   })
 })
 
