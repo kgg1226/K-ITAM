@@ -450,6 +450,17 @@ export type AssetBriefDto = {
   auditUnchecked: boolean
 }
 
+/**
+ * 여러 자산의 자산번호만 — 실사 표가 자산번호 순으로 쪽을 나눌 때 쓴다(리뷰 R-380). 자산 수천 대에서도 사용자 · 이름을 함께 읽지 않는다.
+ * 쪽에 보일 줄의 모양은 `listAssetBriefs` 로 따로 읽는다.
+ */
+export async function listAssetNos(ctx: Ctx, ids: readonly string[]): Promise<Map<string, string>> {
+  requireRead(ctx)
+  if (ids.length === 0) return new Map()
+  const rows = await prisma.asset.findMany({ where: { id: { in: [...new Set(ids)] } }, select: { id: true, assetNo: true } })
+  return new Map(rows.map((r) => [r.id, r.assetNo]))
+}
+
 /** 여러 자산의 목록용 모양. 실사 항목 표가 자산번호·이름·사용자를 함께 보여 준다. */
 export async function listAssetBriefs(ctx: Ctx, ids: string[]): Promise<Map<string, AssetBriefDto>> {
   requireRead(ctx)

@@ -90,6 +90,17 @@ describe('설치 위치 목록', () => {
     expect((disposed.attrs as Record<string, unknown>)[KEY]).toBe('본사 서버실')
   })
 
+  it('자산 5,000대인 위치의 이름 변경과 합치기가 성공하고 자산 값이 모두 바뀐다(리뷰 R-380)', async () => {
+    const { a, b, rack } = await seed()
+    const n = 5000
+    await prisma.asset.createMany({ data: Array.from({ length: n }, (_, i) => ({ assetNo: `R380-${String(i + 1).padStart(4, '0')}`, name: `서버 ${i + 1}`, classId: rack.id, attrs: { [KEY]: '본사 전산실' } })) })
+    await updateInstallLocation(admin, { id: a.id, version: 1, name: '본사 서버실' })
+    expect(await prisma.asset.count({ where: { attrs: { path: [KEY], equals: '본사 서버실' } } })).toBe(n + 2)
+    await updateInstallLocation(admin, { id: b.id, version: 1, name: '본사 서버실', merge: true })
+    expect(await prisma.asset.count({ where: { attrs: { path: [KEY], equals: '본사 서버실' } } })).toBe(n + 3)
+    expect(await prisma.changeLog.count({ where: { entity: 'install_location', action: 'UPDATE' } })).toBe(2)
+  }, 120_000)
+
   it('추가의 같은 이름은 대소문자 · 앞뒤 공백을 무시해 거절하고, 문구에 기존 이름 그대로 · 목록 그대로 · 이력 없음(13-355 · 리뷰 R-299)', async () => {
     await createInstallLocation(admin, { name: 'IDC-A', protectedZone: true })
     const logs = await prisma.changeLog.count({ where: { entity: 'install_location' } })

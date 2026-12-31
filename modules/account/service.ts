@@ -757,6 +757,9 @@ function assertPlan(input: Pick<PlanInput, 'seatTotal' | 'unitPrice' | 'currency
  * 사람에게 숨김인데 요청이 단가 · 단가 기준 · 통화를 고치려 하면 거절한다 — 권한 없음과 같은 답. 쓰기가 읽기를 우회하지 않게.
  * 그 칸을 싣지 않은 요청(이름 · 좌석 상한만)은 그대로 받는다.
  */
+/** 대량 작업의 트랜잭션 제한 — CSV 적용 · 임직원 동기화와 같은 120초(리뷰 R-380) */
+const BULK_TX = { timeout: 120_000, maxWait: 10_000 } as const
+
 function requirePlanPriceWrite(ctx: Ctx, writesPrice: boolean) {
   if (writesPrice && !canSeeField(ctx, fields.planPrice)) throw new Forbidden()
 }
@@ -772,8 +775,12 @@ async function retireDefaultPlan(
   const def = await tx.licensePlan.findFirst({ where: { softwareId, isDefault: true }, include: { software: { select: { name: true } } } })
   if (!def || def.id === toPlanId) return { defaultPlanId: null }
   const accounts = move ? await tx.softwareAccount.findMany({ where: { planId: def.id } }) : []
+  // 계정은 한 번에 옮기고(리뷰 R-380 — 계정 수천 개도 제한 시간 안에), 이력은 계정마다 한 줄
+  if (accounts.length > 0) {
+    const n = await tx.softwareAccount.updateMany({ where: { id: { in: accounts.map((a) => a.id) }, planId: def.id }, data: { planId: toPlanId, version: { increment: 1 } } })
+    if (n.count !== accounts.length) throw new Conflict('그 사이 계정이 변경되었습니다. 화면을 새로고침하십시오.')
+  }
   for (const a of accounts) {
-    await tx.softwareAccount.update({ where: { id: a.id }, data: { planId: toPlanId, version: { increment: 1 } } })
     await writeChangeLog(tx, ctx, {
       entity: 'software_account', entityId: a.id, type: 'ACCOUNT_UPDATE',
       label, action: 'UPDATE', before: { planId: a.planId }, after: { planId: toPlanId },
@@ -834,7 +841,7 @@ export async function createPlan(ctx: Ctx, input: PlanInput): Promise<{ id: stri
       // 단가 플랜이면 이 달 줄(13-121 ①). 기본 플랜이 남았으면 그 줄도 고쳐 쓴다
       await recordPlanMonths(tx, [row.id, moved.defaultPlanId])
       return { id: row.id }
-    })
+    }, BULK_TX) // 기본 플랜 계정 이동이 수천 개일 수 있다(리뷰 R-380)
   } catch (e) {
     if (isUnique(e)) throw new Conflict('같은 이름의 플랜이 이미 있습니다.')
     throw e
@@ -3638,7 +3645,7 @@ export async function runUnlistedApps(f: SeatFetch = realSeatFetch, now: Date = 
     return fail(seatReasonOf(e))
   }
   try {
-    return await prisma.$transaction((tx) => applyUnlistedAppsTx(tx, found, now))
+    return await prisma.$transaction((tx) => applyUnlistedAppsTx(tx, found, now), BULK_TX) // 받은 앱 수만큼 저장한다(리뷰 R-380)
   } catch (e) {
     log.error({ provider, ...errFields(e) }, '등록되지 않은 업무 도구 반영 중 오류')
     return fail('PARSE')
