@@ -34,13 +34,37 @@ export function readImportDay(v: string): string | null {
   return isRealDay(day) ? day : null
 }
 
+/** 월 칸 하나(YYYY-MM) */
+export const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/
+
+/** 기간의 상한 — 1,200개월(100년). 월별 비용과 계약 기간에 적용한다(03-decisions 13-425 ③, 계약 개월 수의 상한과 같은 값) */
+export const PERIOD_MAX_MONTHS = 1200
+
+export type PeriodProblem = 'missing' | 'reversed' | 'tooLong'
+
+/** 시작 달부터 종료 달까지 걸친 달 수(둘 다 포함) — `YYYY-MM` · `YYYY-MM-DD` 모두 앞 7자로 센다 */
+export function spanMonths(from: string, to: string): number {
+  const at = (v: string) => Number(v.slice(0, 4)) * 12 + Number(v.slice(5, 7))
+  return at(to) - at(from) + 1
+}
+
 /**
- * 기간이 쓸 수 있는가 — 빈 칸 · 없는 날은 `missing`, 종료일이 시작일보다 앞서면 `reversed`. 맞으면 null.
- * 내보내기(evidence)와 변경 이력이 같은 규칙 하나를 쓴다(03-decisions 13-229, 리뷰 R-132)
+ * 기간이 쓸 수 있는가 — 빈 칸 · 없는 날(달)은 `missing`, 종료가 시작보다 앞서면 `reversed`, `maxMonths` 를 넘으면 `tooLong`. 맞으면 null.
+ * 날짜 칸(`YYYY-MM-DD`)과 월 칸(`YYYY-MM`)을 같은 함수로 판정한다 — 두 칸이 같은 꼴이어야 한다.
+ * 기간 칸이 있는 화면 모두(월별 비용 · 기간 다운로드 · 폐기 목록 · 변경 이력 · 개인정보 접속기록 · 내보내기)가 이 함수 하나를 쓴다
+ * (03-decisions 13-229 · 13-425, 리뷰 R-132 · R-382). 문구는 `core/locales` 의 `periodProblemText`
  */
-export function periodProblem(p: { from?: string | null; to?: string | null } | null | undefined): 'missing' | 'reversed' | null {
-  if (!p?.from || !p.to || !isRealDay(p.from) || !isRealDay(p.to)) return 'missing'
-  return p.to < p.from ? 'reversed' : null
+export function periodProblem(
+  p: { from?: string | null; to?: string | null } | null | undefined,
+  opts: { maxMonths?: number } = {},
+): PeriodProblem | null {
+  if (!p?.from || !p.to) return 'missing'
+  const month = MONTH_RE.test(p.from)
+  const ok = (v: string) => (month ? MONTH_RE.test(v) : isRealDay(v))
+  if (!ok(p.from) || !ok(p.to)) return 'missing'
+  if (p.to < p.from) return 'reversed'
+  if (opts.maxMonths !== undefined && spanMonths(p.from, p.to) > opts.maxMonths) return 'tooLong'
+  return null
 }
 
 /** "이번 달 · 지난달 · 올해" 기간 버튼(03-decisions 13-107 내보내기 · 13-232 변경 이력) — 두 화면이 같은 순서 · 같은 계산을 쓴다 */

@@ -10,7 +10,7 @@ import { FilterBar } from '@/core/ui/filter-bar'
 import { StatusFilter } from '@/core/ui/status-filter'
 import { CheckMenu } from '@/core/ui/check-menu'
 import { PersonPickMenu } from '@/core/ui/person-pick'
-import { filterSentence, type QueryValue } from '@/core/domain/multi-filter'
+import { filterSentence, queryText, type QueryValue } from '@/core/domain/multi-filter'
 import { Pager } from '@/core/ui/pager'
 import { pageParam, sizeParam } from '@/core/domain/page-range'
 import { canExport, canSeeField } from '@/core/domain/auth/policy'
@@ -74,7 +74,9 @@ export default async function AssetListPage(props: {
   const ctx = await requireCtx()
   const tabs = tabsOf(ctx, '/assets')
   const { locale } = await props.params
-  const q = await props.searchParams
+  const raw = await props.searchParams
+  // 글자 조건은 공용 함수로 읽는다 — 같은 이름이 여럿이면 첫 값, 널 문자 제거(13-425 ④ · 리뷰 R-382)
+  const q = { ...raw, q: queryText(raw.q) }
 
   // 사용자가 이 사람에게 숨김이면 사용자 · 조직 필터를 그리지 않는다. 주소로 넣어도 service 가 무시한다(05-questions U4-5).
   const seeHolder = canSeeField(ctx, fields.holder)

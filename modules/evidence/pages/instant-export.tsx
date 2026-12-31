@@ -120,7 +120,7 @@ export function InstantExport({ targets, fromPick, period, changesPreset, logins
     const problem = unreadable ? 'unreadable' : periodProblem({ from, to })
     const needsPeriod = chosen.some((k) => PERIOD_TARGETS.includes(k))
     if (problem === 'reversed' || (problem !== null && needsPeriod)) {
-      setPeriodError(problem === 'reversed' ? common.periodReversed : problem === 'unreadable' ? common.dateInvalid : ko.periodMissing)
+      setPeriodError(problem === 'reversed' ? common.periodProblemText('reversed', false) : problem === 'unreadable' ? common.dateInvalid : ko.periodMissing)
       document.getElementById(problem === 'reversed' ? `${ids}-to` : unreadable ?? `${ids}-from`)?.focus()
       return
     }
@@ -213,6 +213,7 @@ export function InstantExport({ targets, fromPick, period, changesPreset, logins
               <label className="sr-only" htmlFor={`${ids}-to`}>{ko.periodTo}</label>
               <DateInput
                 key={`to-${fills}`} id={`${ids}-to`} name="periodTo" value={to} required disabled={phase === 'busy'}
+                invalid={periodError === common.periodProblemText('reversed', false)}
                 aria-describedby={periodError ? `${ids}-period-err` : undefined}
                 onChange={(v) => { setTo(v); setPeriodError('') }}
               />

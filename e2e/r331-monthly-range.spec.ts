@@ -86,7 +86,7 @@ test('연 단위 · 월 단위로 기간의 묶음을 파일 하나로 받는다
   await to.fill(P2.replace('-', '/'))
   await to.press('Tab')
   await go.click()
-  await expect(monthly.getByRole('alert')).toHaveText('종료일이 시작일보다 앞섭니다.')
+  await expect(monthly.getByRole('alert')).toHaveText('종료 월이 시작 월보다 앞섭니다.')
   expect(calls).toBe(0)
 
   // 묶음이 없는 기간은 버튼 비활성

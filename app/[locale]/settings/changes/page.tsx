@@ -21,7 +21,7 @@ import {
   CHANGE_ENUM_WORDS, CHANGE_ENTITY_WORDS, changeEntityChoices, changeEntityWord, changeTypeDetail, changeTypeWord,
 } from '@/core/domain/change-words'
 import { WorkLegend, WorkTag } from '@/core/ui/work-tag'
-import { FilterBar } from '@/core/ui/filter-bar'
+import { FilterBar, PeriodError } from '@/core/ui/filter-bar'
 import { DateInput } from '@/core/ui/date-input'
 import { showDate } from '@/core/ui/date'
 import { CHANGE_PERIODS, changePeriod, periodProblem, pressedChangePeriods } from '@/core/domain/day'
@@ -308,10 +308,10 @@ export default async function ChangesPage(props: {
         </div>
         <div>
           <label htmlFor="to">{common.dateTo}</label>
-          <DateInput key={`to-${q.to ?? ''}`} id="to" name="to" defaultValue={q.to ?? ''} aria-describedby={reversed ? 'period-err' : undefined} />
+          <DateInput key={`to-${q.to ?? ''}`} id="to" name="to" defaultValue={q.to ?? ''} invalid={reversed} aria-describedby={reversed ? 'period-err' : undefined} />
         </div>
         {/* 기간 역순 안내 — 날짜 칸 바로 아래 한 줄(13-229). 조회 버튼은 잠그지 않는다 */}
-        {reversed && <p className="changes__period-error" id="period-err" role="alert">{common.periodReversed}</p>}
+        {reversed && <PeriodError id="period-err" problem="reversed" />}
         {/* 기간 버튼 — 날짜 칸 아래, 내보내기와 같은 순서(13-232). 누르면 두 날짜 칸을 채우고(전체 기간은 비움) 곧바로 거른다 */}
         <PeriodButtons path={base} label={common.changePeriodsLabel} items={periodButtons} />
       </FilterBar>

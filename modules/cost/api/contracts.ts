@@ -3,6 +3,7 @@ import { requireCtx } from '@/core/auth/require-ctx'
 import { handler } from '@/core/http/respond'
 import { zCurrency, zDay, zFlag, zFxRate, zMoney, zUuid } from '@/core/http/zod'
 import { createContract, listContracts } from '../service'
+import { queryRecord } from '@/core/domain/multi-filter'
 
 const Cycle = z.enum(['ANNUAL', 'MONTHLY', 'ONETIME'])
 
@@ -14,8 +15,9 @@ const CreateInput = z.object({
   currency: zCurrency,
   startDate: zDay,
   endDate: zDay,
-  // 계약 개월 수(03-decisions 13-1). 비우면 날짜로 센 자동값. 상한(날짜가 걸친 달 수)은 service 가 본다
-  months: z.number().int().min(1).max(1200).optional(),
+  // 계약 개월 수(03-decisions 13-1). 비우면 날짜로 센 자동값. 상한(날짜가 걸친 달 수 · 1,200개월)은 service 가 본다 —
+  // 1,200 을 넘으면 칸 이름 문구가 아니라 "계약 기간은 100년 이하로 입력하십시오." 로 알린다(13-425 ③ · 리뷰 R-382)
+  months: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER).optional(),
   renewDate: zDay.nullable(),
   autoRenew: z.boolean(),
   // 켜면 저장할 때 고시 환율을 찾아 채운다. 끄면 fxRate 를 직접 적는다.
@@ -43,7 +45,8 @@ const Query = z.object({
 export const GET = handler(async (req: Request) => {
   const ctx = await requireCtx()
   const p = new URL(req.url).searchParams
-  const raw = Object.fromEntries([...p.entries()].filter(([, v]) => v !== ''))
+  // 같은 이름이 여럿이면 첫 값, 널 문자 제거, 빈 값은 "고르지 않음"(13-425 ④ · 리뷰 R-382)
+  const raw = queryRecord(p)
   return Response.json(await listContracts(ctx, Query.parse(raw)))
 })
 

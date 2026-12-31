@@ -3,6 +3,7 @@ import { requireCtx } from '@/core/auth/require-ctx'
 import { handler } from '@/core/http/respond'
 import { zDay } from '@/core/http/zod'
 import { listAssets, registerAsset } from '../service'
+import { queryRecord } from '@/core/domain/multi-filter'
 
 const AssetInput = z.object({
   name: z.string().trim().min(1).max(120),
@@ -40,10 +41,8 @@ const AssetQuery = z.object({
 export const GET = handler(async (req: Request) => {
   const ctx = await requireCtx()
   const p = new URL(req.url).searchParams
-  // 빈 문자열은 "고르지 않음" 이다. zod 에 넘기기 전에 떨어뜨린다.
-  const raw = Object.fromEntries(
-    [...p.entries()].filter(([, v]) => v !== ''),
-  )
+  // 빈 문자열은 "고르지 않음" 이다. zod 에 넘기기 전에 떨어뜨린다. 같은 이름이 여럿이면 첫 값, 널 문자 제거(13-425 ④ · 리뷰 R-382)
+  const raw = queryRecord(p)
   return Response.json(await listAssets(ctx, AssetQuery.parse(raw)))
 })
 

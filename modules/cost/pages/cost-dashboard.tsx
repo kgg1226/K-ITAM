@@ -3,13 +3,13 @@ import { requireCtx } from '@/core/auth/require-ctx'
 import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
-import { FilterBar } from '@/core/ui/filter-bar'
+import { FilterBar, PeriodError } from '@/core/ui/filter-bar'
 import { StatusFilter } from '@/core/ui/status-filter'
 import { filterSentence, passes, pickMany, type QueryValue } from '@/core/domain/multi-filter'
 import { DateInput } from '@/core/ui/date-input'
 import { showDate, showDatesIn } from '@/core/ui/date'
 import { orNotFound } from '@/core/http/page-guard'
-import { RENEW_SOON_DAYS, dayClass, daysLeftText, kstToday } from '@/core/domain/day'
+import { PERIOD_MAX_MONTHS, RENEW_SOON_DAYS, dayClass, daysLeftText, kstToday, periodProblem } from '@/core/domain/day'
 import { contractBarState, costParts, monthOf } from '../rules'
 import { getCostSummary, listAccruals, listContracts, listRenewals } from '../service'
 import type { ContractCycle } from '../dto'
@@ -75,6 +75,49 @@ export default async function CostDashboardPage(props: {
   const picked = pickMany(q.cycle, CYCLES)
   const cycles: ContractCycle[] = picked.length > 0 ? picked
     : q.onetime === 'off' ? ['ANNUAL', 'MONTHLY'] : q.onetime === 'only' ? ['ONETIME'] : []
+
+
+  /**
+   * 기간 칸(screens/cost.md "기간 칸", 13-425 · 리뷰 R-382) — 종료 월이 시작 월보다 앞서거나 1,200개월을 넘으면 조회하지 않는다.
+   * 탭 · 제목 · 필터 줄과 날짜 칸 아래 이유 한 줄만 그리고, 카드 · 막대 · 표는 그리지 않는다. 주기 버튼의 건수는 기본 기간으로 센다
+   */
+  const problem = periodProblem({ from, to }, { maxMonths: PERIOD_MAX_MONTHS })
+  const periodBad = problem === 'reversed' || problem === 'tooLong' ? problem : null
+  const filterBar = (countIn: (c: ContractCycle) => number) => (
+    <FilterBar
+      label={ko.costTitle}
+      buttons={(
+        <StatusFilter
+          path={`/${locale}/costs`} param="cycle" selected={cycles} label={ko.cycleFilter}
+          keep={{ from: q.from, to: q.to }}
+          items={CYCLES.map((c) => ({ value: c, label: ko.contractCycle[c], count: countIn(c) }))}
+        />
+      )}
+      keep={{ cycle: cycles }}
+      picked={[from !== addMonths(today, -5), to !== addMonths(today, 6)].filter(Boolean).length}
+    >
+      <div>
+        <label htmlFor="from">{ko.fieldFrom}</label>
+        <DateInput id="from" name="from" month defaultValue={from} aria-describedby={periodBad ? 'period-err' : undefined} />
+      </div>
+      <div>
+        <label htmlFor="to">{ko.fieldTo}</label>
+        <DateInput id="to" name="to" month defaultValue={to} invalid={Boolean(periodBad)} aria-describedby={periodBad ? 'period-err' : undefined} />
+      </div>
+      {periodBad && <PeriodError id="period-err" problem={periodBad} month />}
+    </FilterBar>
+  )
+  if (periodBad) {
+    const base = await orNotFound(listAccruals(ctx, { from: addMonths(today, -5), to: addMonths(today, 6) }))
+    const countIn = (cycle: ContractCycle) => new Set(base.filter((a) => !a.plan && a.cycle === cycle).map((a) => a.contractId)).size
+    return (
+      <section className="costs">
+        <Tabs items={tabs} current="/costs" locale={locale} />
+        <PageHead title={ko.costMonthTitle} more={more} />
+        {filterBar(countIn)}
+      </section>
+    )
+  }
 
   const [summary, renewals, accruals, contracts] = await orNotFound(Promise.all([
     getCostSummary(ctx, { from, to, cycles }),
@@ -196,27 +239,7 @@ export default async function CostDashboardPage(props: {
         한 계약은 주기가 하나라 OR 로 잠근다 — 연간 OR 월간 = 예전 "일회성 제외". 기간은 고르면 곧바로(S-1), 달 칸은 2026/11 꼴(9-5), 다 적고 Enter.
         720px 아래에서는 기간을 "거르기 n" 으로 접는다 — 기본 기간이 아니면 펼친 채
       */}
-      <FilterBar
-        label={ko.costTitle}
-        buttons={(
-          <StatusFilter
-            path={`/${locale}/costs`} param="cycle" selected={cycles} label={ko.cycleFilter}
-            keep={{ from: q.from, to: q.to }}
-            items={CYCLES.map((c) => ({ value: c, label: ko.contractCycle[c], count: contractsIn(c) }))}
-          />
-        )}
-        keep={{ cycle: cycles }}
-        picked={[from !== addMonths(today, -5), to !== addMonths(today, 6)].filter(Boolean).length}
-      >
-        <div>
-          <label htmlFor="from">{ko.fieldFrom}</label>
-          <DateInput id="from" name="from" month defaultValue={from} />
-        </div>
-        <div>
-          <label htmlFor="to">{ko.fieldTo}</label>
-          <DateInput id="to" name="to" month defaultValue={to} />
-        </div>
-      </FilterBar>
+      {filterBar(contractsIn)}
 
       {/* 결과 문장(13-7) — 고른 주기와 그 기간에 월 환산이 있는 계약 수 */}
       {sentence && <p className="filter-sentence" aria-label={ko.filterOp.sentenceLabel}>{sentence}</p>}

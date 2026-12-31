@@ -46,6 +46,13 @@ function objectJosa(word: string): string {
   return (c - 0xac00) % 28 === 0 ? '를' : '을'
 }
 
+/** 기간 칸의 오류 문구 원문(13-425) — `common.periodProblemText` 가 읽는다. 날짜 칸은 06-glossary endDate = 종료일 */
+const PERIOD_TEXT = {
+  day: '종료일이 시작일보다 앞섭니다.',
+  month: '종료 월이 시작 월보다 앞섭니다.',
+  tooLong: '기간은 100년 이하로 입력하십시오.',
+} as const
+
 export const common = {
   /** 주소 조건 결과 문장 끝 링크(13-356 ③ · 리뷰 R-270) */
   workConditionClear: '필터 해제',
@@ -496,8 +503,12 @@ export const common = {
   datePlaceholder: '예: 2026/11/25',
   dateMonthPlaceholder: '예: 2026/11',
   dateInvalid: '날짜는 2026/11/25 형식으로 입력하십시오.',
-  // 기간 역순 — 변경 이력 · 내보내기가 같은 글(03-decisions 13-229, 06-glossary endDate = 종료일)
-  periodReversed: '종료일이 시작일보다 앞섭니다.',
+  /**
+   * 기간 칸의 오류 문구(03-decisions 13-425 ② ③ · 리뷰 R-382) — `core/domain/day.ts` 의 `periodProblem` 결과마다 한 번만 둔다.
+   * 날짜 칸은 "종료일", 월 칸은 "종료 월". 월별 비용 · 기간 다운로드 · 폐기 목록 · 변경 이력 · 개인정보 접속기록 · 내보내기가 같은 글을 쓴다
+   */
+  periodProblemText: (problem: 'reversed' | 'tooLong', month: boolean) =>
+    problem === 'tooLong' ? PERIOD_TEXT.tooLong : month ? PERIOD_TEXT.month : PERIOD_TEXT.day,
   // 변경 이력의 기간 버튼(03-decisions 13-232) — 앞의 셋은 내보내기의 기간 버튼(13-107)과 같은 말
   changePeriods: { thisMonth: '이번 달', lastMonth: '지난달', thisYear: '올해', all: '전체 기간' },
   changePeriodsLabel: '기간 빠르게 선택',

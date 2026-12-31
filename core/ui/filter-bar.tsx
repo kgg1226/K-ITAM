@@ -56,3 +56,13 @@ export function FilterBar({ label, buttons, keep, search, picked = 0, end, child
     </div>
   )
 }
+
+/**
+ * **기간 오류 한 줄**(03-decisions 13-229 · 13-425, 리뷰 R-382) — 필터 줄의 날짜 칸 바로 아래, 시작 칸의 왼쪽 끝에 맞춘 붉은 글자 12px.
+ * 기간 칸이 있는 화면(월별 비용 · 폐기 목록 · 변경 이력 · 개인정보 접속기록)이 같은 조각을 쓴다. `FilterBar` 의 칸 묶음 안에 둔다.
+ * 판정은 `core/domain/day.ts` 의 `periodProblem`, 문구는 `common.periodProblemText`. 종료 칸에 `aria-describedby={id}` 와 `invalid` 를 함께 단다.
+ * 줄이 보여도 필터 줄의 버튼 위치는 그대로다(design-system "필터 줄" — 칸 묶음 높이에 넣지 않는다)
+ */
+export function PeriodError({ id, problem, month = false }: { id: string; problem: 'reversed' | 'tooLong'; month?: boolean }) {
+  return <p className="period-error" id={id} role="alert">{common.periodProblemText(problem, month)}</p>
+}

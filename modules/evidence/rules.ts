@@ -2,7 +2,7 @@
 
 import { toCsv, type CsvCell } from '@/core/domain/csv/write'
 import { incidentEventName, incidentTag } from '@/core/locales/ko'
-import { kstDayOf, kstMonthStart, kstPeriod, kstStamp, kstToday, shiftPeriod } from '@/core/domain/day'
+import { MONTH_RE, kstDayOf, kstMonthStart, kstPeriod, kstStamp, kstToday, periodProblem, shiftPeriod } from '@/core/domain/day'
 import { pickMany, type QueryValue } from '@/core/domain/multi-filter'
 import { CHANGE_ENTITY_WORDS, CHANGE_ENUM_WORDS, changeEntityWord } from '@/core/domain/change-words'
 import { changeTarget, type ChangeTarget } from '@/core/domain/change-target'
@@ -61,8 +61,6 @@ export function manualPeriods(now: Date, existing: Set<string>): string[] {
 /** 기간 다운로드로 고를 수 있는 해 — 올해부터 3년 전까지. 그보다 오래된 묶음은 달별 버튼으로 받는다 */
 export const RANGE_YEARS_BACK = 3
 
-const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/
-
 /** 고를 수 있는 달의 범위 — 3년 전 1월부터 이번 달까지(이번 달은 묶음이 아직 없을 뿐 고를 수는 있다) */
 export function rangeBounds(now: Date): { min: string; max: string } {
   const cur = kstPeriod(now)
@@ -74,7 +72,8 @@ export type RangeProblem = 'format' | 'reversed' | 'outOfRange'
 /** 서버와 화면이 같은 판정을 한다 — 형식 · 순서 · 범위. 벗어나면 서버는 400 */
 export function rangeProblem(r: { from: string; to: string }, now: Date): RangeProblem | null {
   if (!MONTH_RE.test(r.from) || !MONTH_RE.test(r.to)) return 'format'
-  if (r.from > r.to) return 'reversed'
+  // 순서는 다른 기간 칸과 같은 판정 하나(13-425 · 리뷰 R-382)
+  if (periodProblem(r) === 'reversed') return 'reversed'
   const { min, max } = rangeBounds(now)
   if (r.from < min || r.to > max) return 'outOfRange'
   return null
