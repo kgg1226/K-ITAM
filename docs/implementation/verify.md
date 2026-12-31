@@ -117,6 +117,18 @@ Q "delete from asset where asset_no like 'V-%'"
 Q "select email, role, \"mustChangePassword\" from \"user\""
 ```
 
+**앱 역할로 실행(2026-12-31, 03-decisions 13-406 · 리뷰 R-359).** 운영의 앱은 기록 표를 수정 · 삭제할 수 없는 앱 역할로 접속한다(05-operations "환경과 비밀"). 소유 역할로만 실행하면 앱 역할에 권한이 없는 코드를 발견하지 못하므로, 시드와 서버는 CI 화면 테스트와 같이 앱 역할로 실행한다. `.env` 의 `DATABASE_URL`(소유 역할)은 마이그레이션과 테스트의 자료 준비에 그대로 사용한다.
+
+```bash
+npx prisma migrate deploy
+app_pw=$(openssl rand -hex 24)                       # 실행할 때마다 난수, 파일에 남기지 않는다
+export DB_APP_USER=ledger_app DB_APP_PASSWORD=$app_pw DB_BACKUP_USER=ledger_backup DB_BACKUP_PASSWORD=$(openssl rand -hex 24)
+POSTGRES_USER=ledger POSTGRES_DB=ledger sh deploy/ops/db-roles.sh sql | psql -X -q -v ON_ERROR_STOP=1 -h 127.0.0.1 -U ledger -d ledger
+APP_URL="postgresql://ledger_app:$app_pw@127.0.0.1:5432/ledger"
+DATABASE_URL="$APP_URL" npm run db:seed
+npm run build && DATABASE_URL="$APP_URL" npm run start
+```
+
 ## 4 · 서버는 운영 빌드로 띄운다
 
 ```bash
@@ -246,6 +258,8 @@ sudo -u pgrun /opt/pg18/bin/pg_ctl -D /var/lib/pgledger stop
 | `docker build` (운영 이미지) | 빌드 단계 끝의 검사 둘을 지난다 — 의존 관계가 없는 패키지 0건, `@next/swc-linux-*-musl` 있음. 하나라도 불일치하면 **빌드가 멈춘다**(review R-15) |
 | 지은 이미지를 네트워크를 차단하고 실행(`docker run --network none … npx next start`) | `Downloading swc` 없이 기동한다. 운영은 아웃바운드가 열려 있어 바이너리가 누락되어도 경고 없이 다운로드해 기동한다 — 네트워크를 차단해야 드러난다(07-pitfalls 65) |
 | `bash deploy.sh ledger-app:local` (첫 배포) | 마이그레이션 → blue healthy → nginx 전환 → nginx 를 거친 확인 3번 → "배포 끝 — 요청을 받는 벌: blue" |
+| 같은 이메일로 임직원을 두 번 등록한 뒤 `docker compose logs postgres`(13-406) | `ERROR` · `STATEMENT` 줄은 있고 `DETAIL` 줄과 이메일은 없다(`log_error_verbosity=terse`) |
+| 임직원 검색(`/ko/people?q=…`) 뒤 nginx 접근 로그(13-406) | 경로 `/ko/people` 은 있고 검색어 · 참조 주소는 없다(형식 `ledger`) |
 | 첫 배포 뒤 DB 역할(13-268) | `.env` 의 `DB_APP_*` · `DB_BACKUP_*` 가 채워지고, 앱 컨테이너는 앱 역할로 접속한다. 두 역할 모두 superuser 가 아니고, 앱 역할은 기록 표(`asset_event` 등)를 수정할 수 없다 |
 | 위조 `X-Real-IP` 를 변경해 가며 틀린 비밀번호 두 번(1초 넘게 실행) | 두 번째가 **429** — Better Auth 가 같은 IP 로 집계했다. 로그인 이력의 IP 는 nginx 가 본 주소 |
 | 헬스체크를 끝내 통과하지 못하는 이미지로 배포 | 새 컨테이너를 내리고 요청을 받는 컨테이너는 그대로, 경보. **이미지는 하나도 삭제되지 않는다** |

@@ -135,7 +135,7 @@ check_616() {
   AND has_function_privilege('$appu', 'public.ledger_purge_log(text, timestamp)', 'EXECUTE')
   THEN 'ok' ELSE 'bad' END || ' ' ||
   CASE WHEN bool_and(has_table_privilege('$baku', 'public.' || t, 'SELECT')) THEN 'ok' ELSE 'bad' END
-  FROM unnest(ARRAY['asset_event', 'change_log', 'login_log', 'deploy_record']) AS t
+  FROM unnest(ARRAY['asset_event', 'change_log', 'login_log', 'deploy_record', 'os_update_record', 'pi_access_log']) AS t
   WHERE to_regclass('public.' || t) IS NOT NULL"
   got=$(compose exec -T postgres psql -X -U "$pgu" -d "$pgd" -v ON_ERROR_STOP=1 -At -c "$sql" 2>/dev/null | tail -1)
   case "$got" in
