@@ -17,7 +17,7 @@ ISMS-P 인증에 대응하는 IT 자산 관리 시스템(ITAM)이다. 제품 이
 | 화면을 만듦 (색 · 테마 · 폰트 포함) | `docs/screens.md` + `docs/screens/<모듈>.md` + `docs/design-system.md` + `docs/rulebook/04-ui.md`(메뉴는 `04-ui-menu.md`) → 그다음 Modern Web Guidance 로 찾아 본다(06-tech-choices 개발 도구) |
 | 로그인 · 권한 · IP · 첨부 · 내보내기 · 세션을 건드림 | security-audit 안내 모드(06-tech-choices 개발 도구) |
 | 테스트를 씀 | `docs/rulebook/05-test.md` |
-| 실행해서 확인함 | `docs/implementation/verify.md` (모듈 화면은 `verify-screens.md` · 브라우저 자동 테스트는 `verify-e2e.md`) |
+| 실행해서 확인함 | `docs/implementation/verify.md` (브라우저 자동 테스트는 `verify-e2e.md`) |
 | 배포·백업·스케줄을 건드림 | `docs/design/05-operations.md` (AWS 보안그룹·IAM·S3 는 `docs/design/08-cloud.md`) |
 | 라이브러리를 추가하려 함 | `docs/design/06-tech-choices.md` |
 | 이름이나 화면에 보일 말을 정함 | `docs/rulebook/06-glossary.md` (화면 문구는 `06-glossary-screens.md` "같은 뜻은 한 단어") |
