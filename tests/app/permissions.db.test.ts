@@ -197,7 +197,7 @@ describe('권한 부여 — 로그인 계정 만들기와 임시 비밀번호(03
 })
 
 describe('최고 관리자 지정 · 해제(03-decisions 8-2)', () => {
-  it('사람과 이어진 계정만 지정한다 — 지정하면 세션을 끊고, 다른 최고 관리자는 그대로 둔다(13-422)', async () => {
+  it('사람과 이어진 계정만 지정한다 — 지정하면 세션을 끊고, 다른 최고 관리자는 그대로 둔다(13-423)', async () => {
     // 이 파일의 SU 를 설치 때의 기본 계정처럼 둔다(사람과 이어지지 않은 최고 관리자)
     await expect(saveUserPermissions(su, {
       userId: A, groupIds: [], levels: {}, ipRestricted: false, superadmin: true, reason: '운영 이관',
