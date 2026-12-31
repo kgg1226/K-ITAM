@@ -1,6 +1,6 @@
 # 통합 묶음 10 — 이미 만료된 무상 수리의 표시 — 조사
 
-> v0.1 · 2026-12-31 · 현황 조사와 로컬 실행 측정. 기획 후보 P-112(`docs/review/planning-backlog.md`). 03-decisions 13-372 ① 의 축소에 해당하며 새 기능을 추가하지 않는다. 화면 변경은 결정 보드에서 운영자가 결정한다.
+> v0.2 · 2026-12-31 · ② 와 표기 통일은 운영자가 결정했다(13-409, 리뷰 R-362). ① 은 답 대기다. v0.1 — 현황 조사와 로컬 실행 측정. 기획 후보 P-112(`docs/review/planning-backlog.md`). 03-decisions 13-372 ① 의 축소에 해당하며 새 기능을 추가하지 않는다. 화면 변경은 결정 보드에서 운영자가 결정한다.
 > 근거: main `7ad362e8` 의 코드(`modules/lifecycle/rules.ts` 의 `warrantyDueWhere` · `warrantyTimeline`, `modules/lifecycle/reads.ts` 의 `listWarrantyDue`, `modules/expiry/service.ts`, `core/domain/day.ts` 의 `dayClass`). 측정은 예시 데이터(자산 26대)와 규모 데이터(자산 5,025대)를 최고 관리자 계정으로 조회한 결과다.
 
 ## 1. 선정 이유
@@ -56,12 +56,12 @@
 | 예시 데이터의 붉은색 행 | 6행 → 1행 | 6행 |
 
 - 위치는 자산 목록의 "무상 수리 만료" 열, 같은 화면의 "무상 수리 만료" 카드, 자산 상세의 "무상 수리(보증) 만료" 카드와 라이프사이클이다. 형태 결정은 같은 요소를 표시하는 모든 화면에 적용한다(design-system "형태 결정의 적용 범위").
-- 글은 "72일 지남" · "무상 수리 끝남" 을 유지한다. 색만으로 상태를 구분하지 않는다.
+- 표기는 "72일 지남" 한 가지로 통일한다(13-409 — 1년이 지나면 표시하던 "무상 수리 끝남" 은 삭제). 색만으로 상태를 구분하지 않는다.
 - 만료 전의 색 네 단계와 내용연수 만료의 색은 변경하지 않는다.
 
 ### 함께 수정하는 결함
 
-자산 목록의 열은 "만료 72일 지남" 으로 표시한다. 열 이름이 이미 "무상 수리 만료" 이므로 "72일 지남" 이어야 한다(13-224, design-system "D-day"). 이미 결정된 규칙이므로 결정 보드에서 묻지 않는다.
+자산 목록의 열은 "만료 72일 지남" 으로 표시한다. 열 이름이 이미 "무상 수리 만료" 이므로 "72일 지남" 이어야 한다(13-224, design-system "D-day"). 이미 결정된 규칙이므로 결정 보드에서 묻지 않는다. 리뷰 R-362 에 포함했다.
 
 ## 4. 실효성 검증 (13-337 여섯 항목 · 13-372 ④)
 
@@ -90,16 +90,16 @@
 
 디자인이 ① · ② · 함께 수정하는 결함에 모두 동의했다. ② 의 세부 기준은 다음과 같다.
 
-- 이미 만료된 무상 수리의 "n일 지남" · "무상 수리 끝남" 은 `--tx3` 으로 표시한다. 카드의 날짜(28px)는 기본 글자색을 유지한다.
+- 이미 만료된 무상 수리의 "n일 지남" 은 `--tx3` 으로 표시한다. 카드의 날짜(28px)는 기본 글자색을 유지한다.
 - 라이프사이클의 마름모는 흰색 채움에 `--tx2` 1.5px 테두리로 표시한다. 회색으로 채우면 재고 구간의 회색 막대 위에서 구분되지 않는다. 내용연수 만료의 마름모는 변경하지 않는다.
 - 채택되면 design-system "D-day" 표에 무상 수리 예외 한 줄을 디자인 문서 PR 로 추가한다.
 
 ## 7. 결정 보드
 
-Q108(2026-12-31 게시, 답 대기). 채택되면 다음을 수정한다.
+Q108(2026-12-31 게시). ② 는 운영자가 결정해 R-362 로 등록했다. ① 은 답 대기이며, 채택되면 다음을 수정한다.
 
 | 대상 | 내용 |
 |---|---|
-| 코드 | `warrantyDueWhere`(오늘 이후만), `getExpiryDigest` · `countDueSoon` · `listDueSoon` 의 결과, 무상 수리 색 판정, 자산 목록 열의 `daysLeftText` 를 `bare` 형식으로 |
-| 테스트 | `modules/expiry/tests/service.db.test.ts`, `modules/cost/tests/onetime-renewal.db.test.ts`, `modules/lifecycle/rules.test.ts` |
-| 문서 | `docs/screens/lifecycle.md` 18 · 22, `docs/screens/lifecycle-dashboard.md` 22 · 24, `docs/flows/cost.md` "갱신이 지난 계약", `docs/flows/core-notify.md` |
+| 코드 | `warrantyDueWhere`(오늘 이후만), `getExpiryDigest` · `countDueSoon` · `listDueSoon` 의 결과 |
+| 테스트 | `modules/expiry/tests/service.db.test.ts`, `modules/cost/tests/onetime-renewal.db.test.ts` |
+| 문서 | `docs/screens/lifecycle.md` 22, `docs/screens/lifecycle-dashboard.md` 22 · 24, `docs/flows/cost.md` "갱신이 지난 계약", `docs/flows/core-notify.md` |
