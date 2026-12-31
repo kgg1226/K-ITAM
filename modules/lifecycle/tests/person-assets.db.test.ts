@@ -158,3 +158,50 @@ describe('임직원 상세 — 보유 자산', () => {
     expect((await listAssignableAssets(admin, p.id, '예비 2')).total).toBe(4)
   })
 })
+
+describe('임직원 상세 — 본인 보유 자산 줄의 [사고 신고](03-decisions 13-408 · 리뷰 R-361)', () => {
+  it('본인에게만, 회수 접수가 없는 줄에, 신고한 · 판정 중인 자산은 빼고 — 수리 중이면 태그와 함께, 끌 수 없는 기본 기능이라 켠 기능 목록과 무관', async () => {
+    const me = await prisma.person.create({ data: { name: '한서윤', email: 'han@pa.test' } })
+    const other = await prisma.person.create({ data: { name: '오민재', email: 'oh@pa.test' } })
+    const nb = await asset('노트북')
+    const ph = await asset('휴대폰')
+    const pc = await asset('데스크톱')
+    const tb = await asset('태블릿')
+    for (const a of [nb, ph, pc]) await runAction(admin, { id: a.id, action: 'ASSIGN', holderId: me.id })
+    await runAction(admin, { id: tb.id, action: 'ASSIGN', holderId: other.id })
+    await runAction(admin, { id: pc.id, action: 'REPAIR_IN' })
+    // 이미 신고해 판정 중인 자산
+    await prisma.asset.update({ where: { id: ph.id }, data: { incidentStatus: 'SUSPECT_LOST' } })
+
+    const user = asUser('u-han', me.id)
+    const mine = (await listPersonAssets(user, me.id))!
+    const by = (id: string) => mine.find((r) => r.id === id)!
+    // 화면에 가는 것은 이름과 주소뿐
+    expect(by(nb.id).act).toEqual({ label: '사고 신고', href: `/incidents/report?asset=${nb.id}` })
+    expect(by(nb.id).returnable).toBeUndefined()
+    expect(by(ph.id).act).toBeUndefined()
+    // 수리 중 — 상태 태그(opStatus)와 버튼이 함께
+    expect(by(pc.id).opStatus).toBe('REPAIR')
+    expect(by(pc.id).act?.label).toBe('사고 신고')
+
+    // 담당자(자산 수정 권한)가 남의 상세를 보면 [회수 접수] 만, 수리 중 줄에도 신고 버튼이 없다
+    const theirs = (await listPersonAssets(admin, me.id))!
+    expect(theirs.every((r) => r.act === undefined)).toBe(true)
+    expect(theirs.find((r) => r.id === nb.id)!.returnable).toBe(true)
+
+    // 담당자 본인의 상세 — 사용 중 줄은 [회수 접수] 하나(한 줄에 버튼 하나), 사용 중이 아닌 줄에는 신고 버튼
+    const mo = await asset('모니터')
+    await runAction(admin, { id: mo.id, action: 'ASSIGN', holderId: other.id })
+    await runAction(admin, { id: mo.id, action: 'REPAIR_IN' })
+    const adminMe = asCtx('u-oh', OLD_ADMIN, other.id)
+    const own = (await listPersonAssets(adminMe, other.id))!
+    expect(own.map((r) => [r.name, r.returnable ?? false, r.act?.label ?? null]).sort()).toEqual([
+      ['모니터', false, '사고 신고'],
+      ['태블릿', true, null],
+    ])
+
+    // "보안 사고"(incident)는 기본 묶음이라 끌 수 없다(03-flows 37) — 켠 기능 목록이 비어도 버튼은 그대로다
+    const none = { ...user, features: new Set<never>() }
+    expect((await listPersonAssets(none, me.id))!.find((r) => r.id === nb.id)!.act?.label).toBe('사고 신고')
+  })
+})

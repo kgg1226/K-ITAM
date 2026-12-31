@@ -516,6 +516,11 @@ export type AssetAction = {
    * 꺼진 기능의 줄은 모음 함수가 뺀다
    */
   feature?: FeatureId
+  /**
+   * 본인 임직원 상세의 보유 자산 줄에도 표시한다(04-architecture-slots `assetActions`, 03-decisions 13-408 · 리뷰 R-361).
+   * 그 줄에서는 `can` 에 더해 자산의 사용자가 보는 사람 본인이어야 한다 — `personAssetActionsOf`
+   */
+  onPerson?: true
 }
 
 /**
@@ -1331,6 +1336,21 @@ export async function assetDaysFrom(all: readonly (Pick<Slot, 'id' | 'assetDays'
 export function assetActionsOf(ctx: Ctx, asset: AssetBrief): { label: string; href: string }[] {
   return slots
     .flatMap((s) => stamped(s, s.assetActions))
+    .filter(featureOn(ctx))
+    .filter((a) => a.can(ctx, asset))
+    .sort((a, b) => a.order - b.order)
+    .map((a) => ({ label: a.label, href: a.href(asset.id) }))
+}
+
+/**
+ * 본인 임직원 상세의 보유 자산 한 줄에 표시할 동작(03-decisions 13-408 · 리뷰 R-361). `onPerson` 으로 등록한 동작만, 자산 상세와 같은
+ * `can` 으로 판정하고, 자산의 사용자가 보는 사람 본인일 때만 낸다 — 관리 권한이 있어도 남의 자산 줄에는 없다.
+ */
+export function personAssetActionsOf(ctx: Ctx, asset: AssetBrief): { label: string; href: string }[] {
+  if (ctx.personId === null || asset.holderId !== ctx.personId) return []
+  return slots
+    .flatMap((s) => stamped(s, s.assetActions))
+    .filter((a) => a.onPerson === true)
     .filter(featureOn(ctx))
     .filter((a) => a.can(ctx, asset))
     .sort((a, b) => a.order - b.order)
