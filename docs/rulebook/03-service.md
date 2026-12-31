@@ -40,7 +40,7 @@ export 하는 service 함수의 이름은 아래 접두어로 시작한다. **�
 | `escalate` | 자동 차단을 영구 차단으로 올림(`BLOCK_PERMANENT`) |
 | `report` · `dismiss` | 분실 신고(`LOST_REPORT`) · 분실 종결(`LOST_DISMISS`). 확정은 `confirm`(`LOST_CONFIRM`) |
 | `check` · `close` | 실사 항목 확인(`AUDIT_CHECK`) · 실사 회차 마감(`AUDIT_ROUND_CLOSE`). 회차 열기는 `create` |
-| `apply` · `discard` · `revert` | CSV 가져오기 적용(`IMPORT_APPLY`) · 버리기(`IMPORT_DISCARD`) · 되돌리기(`IMPORT_REVERT`). 올리기는 `create`(`IMPORT_UPLOAD`). 퇴사 되돌리기(`revertPersonLeft`, `PERSON_STATUS`, R-23)도 `revert` 다. 접속 위치 가져오기의 적용(`applyAccessImport`, `ACCESS_LOCATION_IMPORT`)도 `apply` 다 — 미리보기는 `get` |
+| `apply` · `discard` · `revert` | CSV 가져오기 적용(`IMPORT_APPLY`) · 버리기(`IMPORT_DISCARD`) · 되돌리기(`IMPORT_REVERT`). 올리기는 `create`(`IMPORT_UPLOAD`). 퇴사 취소(`revertPersonLeft`, `PERSON_STATUS`, R-23)도 `revert` 다. 접속 위치 가져오기의 적용(`applyAccessImport`, `ACCESS_LOCATION_IMPORT`)도 `apply` 다 — 미리보기는 `get` |
 | `regrade` | 등급 재산정 |
 | `extend` | 보조저장매체 대여 연장(`LOAN_EXTEND`, 03-flows 28 · 리뷰 R-193) · 반입 연장(`CARRY_EXTEND`, 03-flows 29 · 리뷰 R-194). 예정일만 변경한다 — 일반 필드 수정(`update`)과 구분한다 |
 | `move` | 분류를 다른 상위 아래로 옮김(`CLASS_MOVE`, 03-flows 20) — 상위와 하위 전체의 단계를 변경한다. 이름 · 코드 수정(`update`)과 구분한다. 이동 전 미리보기는 `get`(`getClassMoveImpact`) |
@@ -144,12 +144,12 @@ export const onJobRoleCreate: CreateHook = async (tx, ctx, id, extra) => {
 |---|---|---|
 | `eol_review` (`confirmEol`) | 행 하나가 곧 "누가 언제 무엇으로 확인했다" 는 기록이다. 판정·확인자·시각·확인 당시 OS 를 모두 포함한다 | 2026-11-07 |
 | `cost_accrual` | 월 환산 파생값이다. 원인인 계약·결제 변경이 이미 `change_log` 에 남으므로, 파생값까지 기록하면 계약 1회 수정에 이력 수십 건이 생성된다 | 단계 4 |
-| `plan_seat_month` | 플랜의 월별 좌석 · 단가 파생값이다(02-data-model, 03-decisions 13-121). 원인인 플랜 · 계정 변경(`PLAN_*` · `ACCOUNT_*`)이 이미 `change_log` 에 남고, 변화 없는 달을 옮겨 만드는 작업(`plan-seat-month`)은 변경된 것이 없다 — `cost_accrual` 과 같다 | 2026-12-01 리뷰 R-38 |
+| `plan_seat_month` | 플랜의 월별 시트 · 단가 파생값이다(02-data-model, 03-decisions 13-121). 원인인 플랜 · 계정 변경(`PLAN_*` · `ACCOUNT_*`)이 이미 `change_log` 에 남고, 변화 없는 달을 옮겨 만드는 작업(`plan-seat-month`)은 변경된 것이 없다 — `cost_accrual` 과 같다 | 2026-12-01 리뷰 R-38 |
 | `cpi_rate` | 수집 작업(`cpi-collect`)이 외부에서 받은 소비자물가를 달마다 한 줄 넣는 표다(02-data-model, 03-decisions 13-189). 사람이 실행하지 않고, 이미 있는 달은 변경하지 않으며, 줄마다 받은 시각(`collectedAt`)과 출처(`source`)를 보유하고 있다 — 표 자체가 수집 기록이다. 환율 고시(`fx_rate`)와 같은 성격 | 2026-12-08 리뷰 R-101 |
 | `training_sync_run` | 보안 교육 · 서약 자동 수집(`training-sync`)의 실행 기록이다(02-data-model, 03-decisions 13-290). 사람이 실행하지 않고, 행이 곧 "언제 무엇을 몇 건 받았다 · 실패 이유" 이라는 기록이다 — `cpi_rate` 와 같은 성격. 실제로 넣은 교육 · 서약 줄은 `TRAINING_SYNC` · `PLEDGE_SYNC` 로 `change_log` 에 남긴다 | 2026-12-23 리뷰 R-244 |
 | `training_sync_unknown` | 같은 작업의 마지막 성공 실행에서 원장에 없던 이메일 목록이다. 실행마다 다시 쓰는 파생값이라 `cost_accrual` 과 같다 | 2026-12-23 리뷰 R-244 |
 | `seat_sync_run` | 업무 도구 시트 자동 반영(`seat-sync`)의 실행 기록이다(02-data-model, 03-decisions 13-349 · 리뷰 R-293). 사람이 실행하지 않고, 행이 곧 "언제 무엇을 몇 건 반영했다" 는 기록이다. 반영된 할당 · 해제는 한 건씩 `change_log`(수행자 "자동 수집")에 남는다 | 2026-12-23 |
-| `seat_sync_unmatched` | 같은 작업이 실행마다 다시 쓰는 확인 필요 공급자 배정 목록이다. 파생값이라 `training_sync_unknown` 과 같다. 사람이 연결하면 그 연결(`ACCOUNT_ASSIGN` 등)이 이력에 남는다 | 2026-12-23 |
+| `seat_sync_unmatched` | 같은 작업이 실행마다 다시 쓰는 확인 필요 공급자 할당 목록이다. 파생값이라 `training_sync_unknown` 과 같다. 사람이 연결하면 그 연결(`ACCOUNT_ASSIGN` 등)이 이력에 남는다 | 2026-12-23 |
 | `people_sync_run` | 임직원 자동 반영(`people-sync`)의 실행 기록이다(02-data-model, 03-decisions 13-357 · 리뷰 R-300). `seat_sync_run` 과 같다 — 등록된 사람은 한 명씩 `change_log` `PERSON_CREATE`(수행자 "자동 수집")에 남는다 | 2026-12-25 |
 | `people_sync_seen` | 같은 작업이 실행마다 다시 쓰는 "공급자에서 보인 주소" 기억이다. 파생값이라 `seat_sync_unmatched` 와 같다 | 2026-12-25 |
 | `unlisted_app_run` | 원장에 없는 업무 도구 찾기(`unlisted-apps`)의 실행 기록이다(02-data-model, 03-decisions 13-359 · 리뷰 R-301). `seat_sync_run` 과 같다 | 2026-12-26 |

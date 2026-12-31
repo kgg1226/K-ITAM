@@ -51,7 +51,7 @@ id, personId, retainedUntil, disposedAt, disposedBy, method
 | name | 화면 표시 이름 |
 | code | 자산번호 양식의 `{분류}` 자리표시자에 대입됨. 영문 대문자 2~4자 |
 | order | 같은 부모 안에서의 표시 순서. `docs/screens.md` 의 순서 변경에 용도 |
-| removableMedia | boolean, 기본 false. **보조저장매체 표시**(2026-12-17, 03-decisions 13-255). 켜면 이 분류와 하위 분류의 자산을 배정할 때 승인자 · 사유 · 반납 예정일을 받는다(03-flows 6). 하위는 상위의 값을 상속한다 |
+| removableMedia | boolean, 기본 false. **보조저장매체 표시**(2026-12-17, 03-decisions 13-255). 켜면 이 분류와 하위 분류의 자산을 할당할 때 승인자 · 사유 · 반납 예정일을 받는다(03-flows 6). 하위는 상위의 값을 상속한다 |
 | securitySystem | boolean, 기본 false. **보안시스템 표시**(2026-12-24, 03-decisions 13-314 · 리뷰 R-266). 켜면 이 분류와 하위 분류의 폐기하지 않은 자산이 정기 점검 "보안시스템 정책 검토"(03-flows 26)의 대상이다. 하위는 상위의 값을 상속한다. 기능 `security-systems` 가 꺼져도 값은 삭제하지 않는다 |
 | usefulLifeYears? | **내용연수(년)**(2026-12-04, 03-decisions 13-187). 1 ~ 20 정수. 비우면 상위의 값을 상속하고, 하위에 값이 있으면 하위가 이긴다(속성 상속과 같은 방향). 자산 등록 때 `eolUntil` 을 취득일 + 연수로 미리 채우고, 재무의 감가상각이 쓴다. 변경해도 이미 있는 자산의 `eolUntil` 은 수정하지 않는다 — 감가상각은 자산의 `eolUntil` 을 먼저 본다 |
 | version | 낙관적 잠금 |
@@ -116,7 +116,7 @@ id, classId, key, label, **type**, required, options?, order, version, createdAt
 
 > **보안 등급은 저장하지 않는다**(2026-11-24, 03-decisions 7-2). `ciaC + ciaI + ciaA` 가 7~9 면 1등급, 5~6 이면 2등급, 3~4 면 3등급이다. 계산은 `core/domain` 의 순수 함수 `securityGrade` 하나가 한다 — 자산(`asset.cia*`)과 직무에 같은 함수를 쓴다. 화면에는 등급만 보이고 합계는 보이지 않는다.
 
-id, name(유일), ciaC, ciaI, ciaA, order, version, createdAt, updatedAt. 자산 배정 시 이 등급이 자산으로 복사된다.
+id, name(유일), ciaC, ciaI, ciaA, order, version, createdAt, updatedAt. 자산 할당 시 이 등급이 자산으로 복사된다.
 
 **계정을 여러 명에게 한 번에 할당·해제할 때 묶음으로도 쓴다**(2026-11-19, 04-usage-feedback 17). 그룹 테이블을 따로 두지 않는다 — 직무를 선택하면 그 직무의 재직자가 선택된다(03-flows 10 "여러 건을 한 번에").
 

@@ -148,7 +148,7 @@ export const canRunAudit = (ctx: Ctx) => isAdminOrSuperadmin(ctx)
 /** CSV 가져오기 — 올리기·미리보기·적용·버리기. 폐기 행은 누구에게도 받지 않는다(13-10 — 폐기는 자산 상세에서 한 대씩). */
 export const canImportAssets = (ctx: Ctx) => isAdminOrSuperadmin(ctx)
 
-/** 가져오기 되돌리기. 여러 자산을 한 번에 되돌리므로 최고 관리자만(07-permissions-users "최고 관리자 전용"). */
+/** 가져오기 취소. 여러 자산을 한 번에 되돌리므로 최고 관리자만(07-permissions-users "최고 관리자 전용"). */
 export const canRevertImport = (ctx: Ctx) => isSuperadmin(ctx)
 
 /** IP 제한이 이 사용자에게 걸리는가. 최고 관리자는 늘, 그 밖에는 최고 관리자가 지정한 사람(03-flows 2 · 03-decisions 7-8). */
@@ -166,12 +166,12 @@ export const canManageIpGuard = (ctx: Ctx) => isSuperadmin(ctx)
 /** 자동 차단 해제와 영구 전환. 두 조치 모두 수행자와 시각이 남는다(03-flows 3). */
 export const canReleaseBlock = (ctx: Ctx) => isSuperadmin(ctx)
 
-/** 소프트웨어·좌석 조회는 전사 공개. 금액 칸은 dto 가 canSeeCost 로 거른다. */
+/** 소프트웨어·시트 조회는 전사 공개. 금액 칸은 dto 가 canSeeCost 로 거른다. */
 export const canReadSoftware = (_ctx: Ctx) => true
 
 /**
  * 남의 계정까지 볼 수 있는지. USER 는 자기 계정만 본다.
- * 좌석 숫자를 보여주는 일과 계정 식별자를 보여주는 일은 다른 결정이다 —
+ * 시트 숫자를 보여주는 일과 계정 식별자를 보여주는 일은 다른 결정이다 —
  * 관리자 계정 식별자와 관리자 여부는 공격 표면이다.
  */
 export const canReadAllAccounts = (ctx: Ctx) => isAdminOrSuperadmin(ctx)
@@ -193,13 +193,13 @@ export const canManageClassification = (ctx: Ctx) => isAdminOrSuperadmin(ctx)
 /** 자산 밖의 변경 이력은 ADMIN 이상만 본다. 설정·권한 변경 내역이 들어 있다. */
 export const canReadChangeLog = (ctx: Ctx) => isAdminOrSuperadmin(ctx)
 
-/** 임직원·조직·직무 조회는 전사 공개. 자산 배정 화면이 사람 목록을 읽어야 한다. */
+/** 임직원·조직·직무 조회는 전사 공개. 자산 할당 화면이 사람 목록을 읽어야 한다. */
 export const canReadDirectory = (_ctx: Ctx) => true
 
 /** 임직원 등록·수정, 조직·직무 편집은 ADMIN 이상. */
 export const canManageDirectory = (ctx: Ctx) => isAdminOrSuperadmin(ctx)
 
-/** 퇴사 처리 · 퇴사 되돌리기 · 파기는 최고 관리자만. 파기는 되돌릴 수 없다. */
+/** 퇴사 처리 · 퇴사 취소 · 파기는 최고 관리자만. 파기는 되돌릴 수 없다. */
 export const canMarkPersonLeft = (ctx: Ctx) => isSuperadmin(ctx)
 ```
 
