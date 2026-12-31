@@ -22,7 +22,7 @@ import { amount, won } from '@/core/domain/money-view'
 import { showDate } from '@/core/ui/date'
 import { changePurchase, changePurchaseIn } from '@/core/app/asset/purchase'
 import { reposIn, unitOfWork } from '@/core/infra/prisma/asset-repo'
-import { getAssetPurchase, listAssetLabels, listCostAssets, listDepreciationAssets, listPurchaseBlankAssets, listPurchaseImportAssets } from '@/modules/lifecycle/reads'
+import { getAssetPurchase, listAssetChoices, listAssetLabels, listCostAssets, listDepreciationAssets, listPurchaseBlankAssets, listPurchaseImportAssets } from '@/modules/lifecycle/reads'
 import { getLeaveAccounts, getSoftware, listPlanBriefs, listPlanCostBasis, listSeatFacts, listSoftwareNames, listSoftwareRaises, type PlanCostBasisDto } from '@/modules/account/reads'
 import { chainRaise, companyRaise, expectedRaise, pairRaises, parseRaise, raisedAmount, type ChainContract } from '@/core/domain/raise'
 import { changeSoftwareRaiseIn, findSoftwareRaiseRow } from '@/core/app/software/raise'
@@ -36,7 +36,7 @@ import type {
   AccrualDto, ContractCycle, ContractRowDto, CostSummaryDto, MonthCostDto,
   PaymentDto, RenewalDto, TargetCostDto, TargetDto, TerminateResultDto, PlanRenewalDto,
   AssetPurchaseInfoDto, CostExportDto, CostExportRowDto, CostLineDto, CostTabDto, HardwareCardDto, OrgCostDto, SoftwareCardDto, SoftwareFiguresDto, LastContractTermDto,
-  SoftwareRenewalsDto, MonthShareDto, MonthCostTrendDto, HardwareFinanceDto, ReplacementCellDto, ContractYearDto, PreviousChoiceDto, RenewDraftDto, LeaveAccountCostsDto,
+  SoftwareRenewalsDto, MonthShareDto, MonthCostTrendDto, HardwareFinanceDto, ReplacementCellDto, ContractYearDto, PreviousChoiceDto, ContractAssetChoiceDto, RenewDraftDto, LeaveAccountCostsDto,
   RenewalsFinanceDto, IdleSeatsFinanceDto, TeamCostFinanceDto, ForecastFinanceDto, SoftwareRaiseDto, SoftwareSummaryCostDto,
   PurchaseImportApplyDto, PurchaseImportPreviewDto,
   ContractCloudDto,
@@ -798,6 +798,13 @@ async function targetRows(
     ...assets.map((assetId) => ({ assetId, softwareId: null, planId: null })),
     ...software.map((softwareId) => ({ assetId: null, softwareId, planId: planOf[softwareId] ?? null })),
   ]
+}
+
+/** 계약 등록 · 수정의 "자산 연결" 후보(03-decisions 13-415 · 리뷰 R-370) — 최대 20건. 비용 수정 권한이 있어야 한다 */
+export async function listContractAssetChoices(ctx: Ctx, q: string): Promise<ContractAssetChoiceDto[]> {
+  requireManage(ctx)
+  const rows = await listAssetChoices(ctx, q, 20, { forContract: true })
+  return rows.map((r) => ({ id: r.id, name: r.name, code: r.assetNo, orgName: r.sub, status: 'ACTIVE' as const }))
 }
 
 type TargetRef = { assetId: string | null; softwareId: string | null; planId: string | null }

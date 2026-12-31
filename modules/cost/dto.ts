@@ -102,6 +102,9 @@ export type ContractSecurityDto = {
 /** 환율 태그 미리 보기(리뷰 R-305) — 기준일 · 찾은 고시일 · 값, 자동 적용으로 저장할 수 없으면 그 이유 */
 export type FxPreviewDto = { baseDay: string; on: string | null; rate: string | null; blocked: string | null }
 
+/** 계약에 연결할 자산 후보 한 줄(13-415 · 리뷰 R-370) — 검색형 칸 부품(`PickPerson`)의 모양. `code` 자산번호 · `orgName` 대분류 · 사용자 · 폐기 */
+export type ContractAssetChoiceDto = { id: string; name: string; code: string; orgName: string | null; status: 'ACTIVE' }
+
 export type RenewDraftDto = {
   previous: { id: string; name: string; startDate: string; endDate: string; amount: string; currency: string }
   name: string

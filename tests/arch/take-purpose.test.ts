@@ -70,7 +70,7 @@ const ALLOWED: Record<string, Purpose> = {
   'modules/lifecycle/service.ts:listAssignableAssets': '검색 후보',
   'modules/lifecycle/service.ts:listClassAssets': '최근 n건',
   'modules/lifecycle/service.ts:listDisposedAssets': '페이지',
-  'modules/lifecycle/service.ts:listDrillAssetChoices': '검색 후보',
+  'modules/lifecycle/service.ts:listAssetChoices': '검색 후보',
   'modules/lifecycle/service.ts:listRecoveryPlansNow': '내보내기',
   'modules/lifecycle/service.ts:listSiteWorkVendors': '검색 후보',
   'modules/loss/service.ts:listOpenDrills': '최근 n건',

@@ -1732,13 +1732,10 @@ a.soon-card__kind--link:hover { text-decoration: underline; }
 .contract-form__help { font-size: 12px; color: var(--tx3); margin: 0; }
 .contract-form__software { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .contract-form__assets { display: grid; gap: 8px; }
-.contract-form__search { display: flex; gap: 8px; }
-.contract-form__search input { flex: 1 1 auto; }
-.contract-form__hits, .contract-form__picked { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.contract-form__picked li {
-  display: flex; gap: 8px; align-items: center; justify-content: space-between;
-  font-size: 14px; padding: 6px 10px; border: 1px solid var(--bd); border-radius: 6px;
-}
+.contract-form__assets-name { font-size: 13px; color: var(--tx2); margin: 0; }
+/* 연결한 자산이 없을 때의 버튼 한 줄(13-415) — `.btn-link`(밑줄)보다 뒤에 읽히지 않아도 이기게 두 클래스로 */
+.btn-link.contract-form__assets-open { justify-self: start; min-height: 24px; font-size: 13px; text-decoration: none; }
+.btn-link.contract-form__assets-open:hover { text-decoration: underline; }
 .contract-form__tools { display: flex; gap: 8px; }
 
 /* ── 비용 대시보드 ─────────────────────────────────────── */
@@ -4444,7 +4441,7 @@ a.op-toggle__btn:hover { background: var(--hover); }
 .bars__none { flex: 1 1 auto; display: flex; align-items: flex-end; justify-content: center; font-size: 12px; color: var(--tx2); text-align: center; word-break: keep-all; }
 /* 계약별 기간 막대 — 이름 · 기간 트랙 · 합계와 비중 세 칸, 좁으면 쌓는다 */
 .cost-gantt { container-type: inline-size; display: grid; gap: 8px; }
-.cost-gantt__head { display: flex; justify-content: flex-end; }
+.cost-gantt__head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 16px; }
 .cost-gantt__range { margin: 0; font-size: 12px; color: var(--tx3); }
 .cost-gantt__axis, .cost-gantt__rows li { display: grid; grid-template-columns: minmax(8rem, 14rem) minmax(0, 1fr) 8rem; gap: 12px; align-items: center; }
 .cost-gantt__ticks { list-style: none; margin: 0; padding: 0; display: grid; font-size: 12px; color: var(--tx3); font-variant-numeric: tabular-nums; }
@@ -4464,19 +4461,27 @@ a.op-toggle__btn:hover { background: var(--hover); }
   position: absolute; top: 2px; bottom: 2px; min-width: 4px; padding: 0 8px; box-sizing: border-box; border-radius: 4px; border: 1px solid;
   overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; line-height: 18px; color: var(--tx); font-variant-numeric: tabular-nums;
 }
-.cost-gantt__bar--c1 { border-color: var(--c1); background: color-mix(in srgb, var(--c1) 22%, var(--bg)); }
-.cost-gantt__bar--c2 { border-color: var(--c2); background: color-mix(in srgb, var(--c2) 22%, var(--bg)); }
-.cost-gantt__bar--c3 { border-color: var(--c3); background: color-mix(in srgb, var(--c3) 22%, var(--bg)); }
-.cost-gantt__bar--c4 { border-color: var(--c4); background: color-mix(in srgb, var(--c4) 22%, var(--bg)); }
-.cost-gantt__bar--c5 { border-color: var(--c5); background: color-mix(in srgb, var(--c5) 22%, var(--bg)); }
-.cost-gantt__bar--c6 { border-color: var(--c6); background: color-mix(in srgb, var(--c6) 22%, var(--bg)); }
-.cost-gantt__bar--cg { border-color: var(--cg); background: color-mix(in srgb, var(--cg) 22%, var(--bg)); }
+/* 범례의 색 견본 — 테두리 색은 아래 상태 줄이 정한다(그래서 앞에 둔다). 고대비 모드에서도 색이 뜻이라 그대로 둔다 */
+.cost-gantt__key { width: 10px; height: 10px; border: 1px solid; border-radius: 2px; box-sizing: border-box; forced-color-adjust: none; }
+/* 막대 색은 갱신일까지 남은 날(03-decisions 13-414, design-system "차트") — 막대와 범례 견본이 같은 줄을 쓴다 */
+.cost-gantt--urgent { border-color: var(--red); background: color-mix(in srgb, var(--red) 20%, var(--bg)); }
+.cost-gantt--soon { border-color: var(--amber); background: color-mix(in srgb, var(--amber) 22%, var(--bg)); }
+.cost-gantt--live { border-color: var(--a700); background: color-mix(in srgb, var(--a700) 16%, var(--bg)); }
+.cost-gantt--ended { border-color: var(--bd2); background: var(--neutF); }
+.cost-gantt__bar.cost-gantt--ended { color: var(--tx2); }
+.cost-gantt__state { font-weight: 600; }
+.cost-gantt__state--urgent { color: var(--red); }
+.cost-gantt__state--soon { color: var(--amber); }
+.cost-gantt__legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--tx2); }
+.cost-gantt__legend li { display: flex; align-items: center; gap: 6px; }
 .cost-gantt__sum { display: grid; justify-items: end; gap: 2px; }
 .cost-gantt__sum b { font-size: 14px; }
 .cost-gantt__share { display: flex; align-items: center; justify-content: flex-end; gap: 6px; width: 100%; font-size: 12px; color: var(--tx3); }
-.cost-gantt__share-bar { display: block; height: 4px; border-radius: 2px; }
+.cost-gantt__share-bar { display: block; height: 4px; border-radius: 2px; background: var(--accrued); }
 @container (width < 40rem) {
   .cost-gantt__axis { display: none; }
+  .cost-gantt__legend { gap: 4px 10px; }
+  .cost-gantt__legend li { gap: 4px; }
   .cost-gantt__rows li { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; padding: 0 0 10px; border-bottom: 1px solid var(--bd); }
   .cost-gantt__name { grid-column: 1; grid-row: 1; }
   .cost-gantt__sum { grid-column: 2; grid-row: 1; }

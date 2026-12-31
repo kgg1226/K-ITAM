@@ -643,6 +643,31 @@ describe('필터 버튼 — 갱신 임박 · 계약', () => {
     expect(contractButtons({ archivedAt: null, terminatedAt: null, renewDays: 200, renewed: false })).toEqual(['live'])
   })
 
+  it('계약별 막대의 상태 — 30일 안 빨강 · 90일 안 주황 · 종료 후 연장 없음 · 해지는 종료(03-decisions 13-414, 리뷰 R-369)', async () => {
+    const { contractBarState, RENEW_URGENT_DAYS } = await import('./rules')
+    expect(RENEW_URGENT_DAYS).toBe(30)
+    const today = '2026-12-31'
+    const at = (o: Partial<Parameters<typeof contractBarState>[0]>) =>
+      contractBarState({ cycle: 'ANNUAL', endDate: '2027-12-31', autoRenew: false, terminatedAt: null, renewed: false, renewDays: 200, ...o }, today)
+    // 경계 — 91일은 진행 중, 90 · 31일은 90일 안, 30일 · 당일 · 갱신일만 지난 것은 30일 안
+    expect([91, 90, 31, 30, 0, -3].map((renewDays) => at({ renewDays }))).toEqual(['live', 'soon', 'soon', 'urgent', 'urgent', 'urgent'])
+    // 종료일 당일은 아직 종료가 아니고, 다음 날부터 종료
+    expect(at({ endDate: today, renewDays: 0 })).toBe('urgent')
+    expect(at({ endDate: '2026-12-30', renewDays: -1 })).toBe('ended')
+    // 갱신일을 따로 적은 계약도 종료일로 종료를 정한다
+    expect(at({ endDate: '2026-12-30', renewDays: -40 })).toBe('ended')
+    // 자동 갱신은 비용이 이어지므로 종료가 아니라 지난 갱신
+    expect(at({ endDate: '2026-12-30', renewDays: -1, autoRenew: true })).toBe('urgent')
+    // 이미 갱신한 계약은 종료일이 지나도 진행 중
+    expect(at({ endDate: '2026-12-30', renewDays: null, renewed: true })).toBe('live')
+    // 일회성 — 종료 전에는 진행 중, 지나면 종료(자동 갱신 표시가 있어도)
+    expect(at({ cycle: 'ONETIME', renewDays: null })).toBe('live')
+    expect(at({ cycle: 'ONETIME', endDate: '2026-12-30', renewDays: null, autoRenew: true })).toBe('ended')
+    // 해지는 날짜 · 뒤 계약과 관계없이 종료
+    expect(at({ terminatedAt: '2026-12-01', renewDays: null })).toBe('ended')
+    expect(at({ terminatedAt: '2026-12-01', renewDays: null, renewed: true })).toBe('ended')
+  })
+
   it('뒤 계약이 있는 계약은 갱신을 처리한 것 — 진행 중이지만 90일 안 갱신에 들지 않는다(13-169 ②, 리뷰 R-73)', async () => {
     const { contractButtons } = await import('./rules')
     expect(contractButtons({ archivedAt: null, terminatedAt: null, renewDays: 30, renewed: true })).toEqual(['live'])

@@ -57,6 +57,16 @@ function Candidate({ p, blockedTag }: { p: PickPerson; blockedTag?: string }) {
   )
 }
 
+/** ↑↓ — 후보를 순환한다. 초점은 검색 입력에 남으므로, 목록의 보이는 범위를 벗어난 후보는 직접 스크롤해 보인다(리뷰 R-370).
+ *  마우스는 움직였을 때만(`onMouseMove`) 따라간다 — `onMouseEnter` 는 스크롤로 포인터 밑에 온 줄에도 발생해 방금 이동한 후보를 덮어쓴다 */
+function arrowTo(e: React.KeyboardEvent, listId: string, active: number, count: number, move: (i: number) => void) {
+  if (count === 0) return
+  e.preventDefault()
+  const next = e.key === 'ArrowDown' ? (active + 1) % count : active <= 0 ? count - 1 : active - 1
+  move(next)
+  document.getElementById(`${listId}-${next}`)?.scrollIntoView({ block: 'nearest' })
+}
+
 /** 펼친 칸 — 맨 위 검색 입력, 아래 후보(13-362 ①). ↑↓ · Enter · Esc, ARIA combobox(⑥) */
 function PickPanel({ source, extras = [], skip, onPick, onClose, label, blockedTag, searchLabel = t.search }: {
   source: string
@@ -88,8 +98,7 @@ function PickPanel({ source, extras = [], skip, onPick, onClose, label, blockedT
   const typed = q.trim() !== ''
   function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
     if (e.key === 'Escape') { e.preventDefault(); onClose(); return }
-    if (e.key === 'ArrowDown' && items.length) { e.preventDefault(); setActive((i) => (i + 1) % items.length) }
-    if (e.key === 'ArrowUp' && items.length) { e.preventDefault(); setActive((i) => (i <= 0 ? items.length - 1 : i - 1)) }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') arrowTo(e, listId, active, items.length, setActive)
     if (isSendEnter(e)) {
       e.preventDefault()
       choose(items[active] ?? (typed ? items.find((x) => !x.person?.blocked) : undefined))
@@ -109,7 +118,7 @@ function PickPanel({ source, extras = [], skip, onPick, onClose, label, blockedT
             key={it.value} id={`${listId}-${i}`} data-id={it.value} role="option" aria-selected={i === active}
             aria-disabled={it.person?.blocked ? true : undefined}
             className={`pick__opt${i === active ? ' on' : ''}${it.person?.blocked ? ' pick__opt--off' : ''}`}
-            onMouseEnter={() => setActive(i)}
+            onMouseMove={() => setActive(i)}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => choose(it)}
           >
@@ -282,7 +291,7 @@ const CHIP_FOLD = 10
  *   Backspace 는 마지막 칩을 뺀다. 펼친 후보에서 이미 선택한 사람은 빼지 않고 체크 표시, 다시 누르면 해제. ③ 폭은 폼의 다른 입력 칸과 같다
  *   (`--field-w`), 열린 목록은 입력 칸 폭(최소 280px) · 최대 240px 스크롤.
  */
-export function PersonPickChips({ source, value, onChange, label, disabled, tools }: {
+export function PersonPickChips({ source, value, onChange, label, disabled, tools, searchLabel = t.search, placeholder, describedBy, focusOnMount, moreText = t.more }: {
   source: string
   value: readonly PickPerson[]
   onChange: (next: PickPerson[]) => void
@@ -293,15 +302,27 @@ export function PersonPickChips({ source, value, onChange, label, disabled, tool
    * 그 후보(최대 20명), 아니면 null — "검색 결과 n명 추가" 가 검색어 없이 재직자 전원을 넣지 못하게
    */
   tools?: (s: { results: PickPerson[] | null }) => React.ReactNode
+  /** 사람이 아닌 후보(계약의 자산, 리뷰 R-370)의 검색 입력 이름 · 안내 글 · 설명 줄 id */
+  searchLabel?: string
+  placeholder?: string
+  describedBy?: string
+  /** 접은 칩의 글 — 사람은 "외 n명" */
+  moreText?: (n: number) => string
+  /** 버튼을 클릭해 이 칸이 나타났을 때 — 사라진 버튼의 초점을 검색 입력으로 옮긴다 */
+  focusOnMount?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
   const [active, setActive] = useState(-1)
   const [unfold, setUnfold] = useState(false)
   const root = useRef<HTMLDivElement>(null)
+  const input = useRef<HTMLInputElement>(null)
   const listId = useId()
   const { rows, fresh } = useCandidates(source, q, open)
   const close = () => { setOpen(false); setActive(-1) }
+  // 나타날 때 한 번만 — 나중에 값이 바뀌어도 초점을 옮기지 않는다
+  const [grab] = useState(Boolean(focusOnMount))
+  useEffect(() => { if (grab) input.current?.focus() }, [grab])
   useOutside(root, open, close)
   const chosen = new Set(value.map((p) => p.id))
   const items = rows ?? []
@@ -313,17 +334,21 @@ export function PersonPickChips({ source, value, onChange, label, disabled, tool
     if (e.key === 'Escape') { e.preventDefault(); close(); return }
     if (e.key === 'Backspace' && q === '' && value.length > 0) { e.preventDefault(); onChange(value.slice(0, -1)); return }
     if (!open && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); setOpen(true); return }
-    if (e.key === 'ArrowDown' && items.length) { e.preventDefault(); setActive((i) => (i + 1) % items.length) }
-    if (e.key === 'ArrowUp' && items.length) { e.preventDefault(); setActive((i) => (i <= 0 ? items.length - 1 : i - 1)) }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') arrowTo(e, listId, active, items.length, setActive)
+    // 폼 안의 칸이다 — Enter 의 기본 동작(폼 제출)은 한글 조합 중이든 아니든 막는다(리뷰 53). 선택은 조합이 끝난 Enter 만
+    if (e.key === 'Enter') e.preventDefault()
     if (isSendEnter(e)) {
-      e.preventDefault()
       const it = items[active] ?? (typed ? items[0] : undefined)
       if (it) toggle(it)
     }
   }
 
   return (
-    <div className="pick pick--many" role="group" aria-label={label} ref={root}>
+    // Tab 으로 다음 칸 · [저장] 에 가면 후보를 닫는다 — 열린 채 남으면 초점이 간 버튼을 덮는다. 후보 · 스크롤 막대를 누를 때(relatedTarget 없음)는 그대로
+    <div
+      className="pick pick--many" role="group" aria-label={label} ref={root}
+      onBlur={(e) => { if (open && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) close() }}
+    >
       {tools?.({ results: open && typed && fresh ? items : null })}
       {value.length > 0 && (
         <ul className="pick__chips">
@@ -337,7 +362,7 @@ export function PersonPickChips({ source, value, onChange, label, disabled, tool
           {value.length > CHIP_FOLD && (
             <li>
               <button type="button" className="btn-link" aria-expanded={unfold} onClick={() => setUnfold((u) => !u)}>
-                {t.more(value.length - CHIP_FOLD)} <span aria-hidden="true">{unfold ? '▾' : '▸'}</span>
+                {moreText(value.length - CHIP_FOLD)} <span aria-hidden="true">{unfold ? '▾' : '▸'}</span>
               </button>
             </li>
           )}
@@ -345,7 +370,8 @@ export function PersonPickChips({ source, value, onChange, label, disabled, tool
       )}
       <div className="pick__box">
         <input
-          type="search" className="pick__search" value={q} aria-label={`${label} — ${t.search}`} disabled={disabled}
+          ref={input} type="search" className="pick__search" value={q} aria-label={`${label} — ${searchLabel}`} disabled={disabled}
+          placeholder={placeholder} aria-describedby={describedBy}
           role="combobox" aria-expanded={open && items.length > 0} aria-controls={listId} aria-autocomplete="list" autoComplete="off"
           aria-activedescendant={open && active >= 0 ? `${listId}-${active}` : undefined}
           onClick={() => setOpen(true)} onFocus={() => setOpen(true)}
@@ -358,7 +384,7 @@ export function PersonPickChips({ source, value, onChange, label, disabled, tool
                 <li
                   key={p.id} id={`${listId}-${i}`} data-id={p.id} role="option" aria-selected={chosen.has(p.id)}
                   className={i === active ? 'pick__opt on' : 'pick__opt'}
-                  onMouseEnter={() => setActive(i)}
+                  onMouseMove={() => setActive(i)}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => toggle(p)}
                 >

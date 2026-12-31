@@ -77,3 +77,17 @@
 - Microsoft — [networkAccessTraffic resource type (beta)](https://learn.microsoft.com/en-us/graph/api/resources/networkaccess-networkaccesstraffic)
 - Zscaler — [About Log Streaming Service](https://help.zscaler.com/zpa/about-log-streaming-service)
 
+## R-257 의 내용과 완료 조건
+
+`docs/review/01-structure.md` 의 길이를 줄이기 위해 옮겼다(2026-12-31). 상태의 정본은 `01-structure.md` 이고 내용은 변경하지 않았다.
+
+### 무엇
+
+- 크로미움 한 엔진으로만 테스트해 사파리 · 파이어폭스 문제를 배포 전에 알 수 없다.
+
+### 완료 조건
+
+- Playwright 프로젝트에 WebKit · Firefox 를 더하고, 주요 화면 순회(로그인 · 대시보드 · 자산 · 소프트웨어 · 비용 · 임직원 · 설정)만 세 엔진으로.
+- verify.md · 05-operations · first-users-guide 의 지원 브라우저 문구 수정, WebKit 한계 한 줄.
+- 첫 실행 시간 실측을 PR 에 적는다. 깨지는 화면이 나오면 별도 지적.
+- 업데이트 내역: "사파리 · 파이어폭스에서도 주요 화면을 자동으로 확인한다 → 맥북 · 파이어폭스 사용자도 문제없이 쓸 수 있다."
