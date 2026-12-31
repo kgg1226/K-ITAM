@@ -2188,7 +2188,7 @@ async function visiblePersonAssets(ctx: Ctx, personId: string) {
 const CLASS_RECENT = 10
 
 /**
- * 분류 상세의 "이 분류의 자산"(조각 `class.detail`, screens "분류 관리", 03-decisions 13-45) — 그 분류와 하위 분류에 붙은 자산 가운데
+ * 분류 상세의 "이 분류의 자산"(조각 `class.detail`, screens "분류", 03-decisions 13-45) — 그 분류와 하위 분류에 붙은 자산 가운데
  * 폐기를 뺀 **최근 등록 10건**과 전체 수. 자산 목록과 같은 조회 권한이고, 사용자 이름은 자산 목록의 줄과 같은 판정(`holderOf`)이다.
  * 하위 분류는 `classification.reads` 가 준다 — 자산은 말단에만 붙는다.
  */

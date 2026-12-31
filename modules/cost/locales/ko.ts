@@ -209,6 +209,9 @@ export const ko = {
   responsible: '관리 책임자',
 
   costTitle: '비용',
+  // 비용·계약의 화면 제목 — 탭 이름과 같다(리뷰 R-381)
+  costMonthTitle: '월별 비용',
+  costCompareTitle: '비교',
   /** 비용·계약 요약 띠의 이름(13-63, 리뷰 R-47) — 고른 기간의 합 셋 */
   costTotalsLabel: '선택한 기간의 합',
   /** 플랜 단가로 세는 비용(03-flows 13, 03-decisions 13-122 ~ 13-125, 리뷰 R-38) */
@@ -525,7 +528,7 @@ export const ko = {
 
   // 하드웨어 자산 감가액 · 잔존가와 교체 예상가 상세(screens "재무 상세" `/finance/hardware`, 03-flows 13, 리뷰 R-99)
   hw: {
-    title: '하드웨어 자산 감가액 · 잔존가와 교체 예상가',
+    title: '감가상각',
     category: '분류',
     all: '전체',
     residualTitle: '자산 분류별 잔존가',
@@ -567,7 +570,7 @@ export const ko = {
     // 내년 소프트웨어 라이선스 예상 비용(screens "재무 상세" `/finance/forecast`, 리뷰 R-101) — 시안 Finance-Forecast 의 말. 시안의 "월 환산" 은
     // 쓰지 않는 말이라 "월간 비용"(13-211), "시트" 는 용어집의 "좌석"(06-glossary — R-111 이 함께 바꾼다)
     forecast: {
-      title: '내년 소프트웨어 라이선스 예상 비용',
+      title: '내년 예상',
       tag: '금액 · 인상률 모두 예상',
       // 기준 연도 — 고르는 칸 없이 글로(03-decisions 13-222 ⑦). 셈이 다음 해 하나라 고를 것이 없다
       year: (y: number) => `${y}년 예상`,
@@ -587,7 +590,7 @@ export const ko = {
       cpiMonth: (month: string) => `소비자물가 ${month}`,
     },
     renew: {
-      title: '소프트웨어 라이선스 갱신 예정 금액',
+      title: '갱신 예정',
       range: '기간',
       ranges: { 12: '앞으로 12개월', 6: '앞으로 6개월' } as Record<string, string>,
       currency: '구분',
@@ -606,7 +609,7 @@ export const ko = {
       empty: (n: number) => `앞으로 ${n}개월 안에 갱신할 소프트웨어 계약이 없습니다.`,
     },
     idle: {
-      title: '소프트웨어 미사용 시트 비용',
+      title: '미사용 시트',
       // 상단 요약은 누계 금액만 — 시트 수는 그래프 아래 목록에서 본다(13-208)
       head: (n: number, w: string) => `최근 ${n}개월 미사용 비용 누계 ${w}`,
       months: '기간',

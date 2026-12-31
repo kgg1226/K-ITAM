@@ -1390,7 +1390,7 @@ export const adminText = {
 
 /** 로그인 계정 목록 — 계정 생성 · 최고 관리자 이관 · 해제(03-flows 4 · 22). 사람마다의 권한 화면은 `adminText` */
 export const loginAccountText = {
-  title: '사용자 계정',
+  title: '계정',
   colName: '이름',
   colEmail: '이메일',
   colPerms: '권한',

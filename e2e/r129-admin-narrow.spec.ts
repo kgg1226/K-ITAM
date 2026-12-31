@@ -7,7 +7,7 @@ import { overflowsX, watchErrors } from './helpers'
  * 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r129/).
  */
 const PAGES = [
-  ['/ko/admin/users', '사용자 계정'], ['/ko/admin/groups', '최고 관리자 설정'], ['/ko/admin/visibility', '최고 관리자 설정'], ['/ko/admin/log', '최고 관리자 설정'],
+  ['/ko/admin/users', '계정'], ['/ko/admin/groups', '최고 관리자 설정'], ['/ko/admin/visibility', '최고 관리자 설정'], ['/ko/admin/log', '최고 관리자 설정'],
 ] as const
 
 test('사용자 계정 · 최고 관리자 설정 — 네 화면 모두 390px 에서 문서 폭 = 화면 폭, 표는 래퍼 안에서 민다(R-129)', async ({ page }) => {

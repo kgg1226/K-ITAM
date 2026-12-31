@@ -67,7 +67,7 @@ test('내용연수 칸 · 교체 안 함 · 하드웨어 상세 — 취득가 = 
 
   // 하드웨어 상세 — 자기 대분류로 거른다(쌓인 DB 의 다른 자산은 보지 않는다)
   await page.goto('/ko/finance/hardware')
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('하드웨어 자산 감가액 · 잔존가와 교체 예상가')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('감가상각')
   await page.getByRole('combobox', { name: '분류' }).selectOption(top.id)
   await expect(page).toHaveURL(new RegExp(`category=${top.id}`))
   const row = page.locator('.fin-page__table tbody tr').filter({ hasText: `노트북 ${tag}` })

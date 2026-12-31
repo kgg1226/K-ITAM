@@ -55,7 +55,7 @@ test('권한 그룹을 만들고, 계정 메뉴에서 계정을 만들어 그 �
   await page.goto('/ko')
   await page.locator('aside nav').getByRole('link', { name: '계정', exact: true }).click()
   await page.waitForURL(/\/ko\/admin\/users$/)
-  await expect(page.locator('h1')).toHaveText('사용자 계정')
+  await expect(page.locator('h1')).toHaveText('계정')
   await page.click('button:has-text("계정 생성")')
   await pickPerson(page.locator('.admin__grant'), page.locator('#grant-person'), `e2e-grant-${tag}@`, fresh.id)
   await page.locator('.admin__grant').getByRole('button', { name: '생성', exact: true }).click()

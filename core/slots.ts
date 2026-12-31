@@ -528,7 +528,7 @@ export type AssetAction = {
  * 알림함은 번호를 버리고 우상단 종 버튼이 연다(rulebook 04-ui "단계 U 뒤의 번호대") — 여기 없다.
  */
 const coreNavs: NavItem[] = [
-  // 사용자 계정(screens "사용자 계정", 03-flows 22) — 이 시스템에 로그인하는 계정. 최고 관리자만. 소프트웨어 계정(`/accounts`)은 소프트웨어의 탭이다
+  // 계정(screens "계정", 03-flows 22) — 이 시스템에 로그인하는 계정. 최고 관리자만. 소프트웨어 계정(`/accounts`)은 소프트웨어의 탭이다
   { label: '계정', href: '/admin/users', order: 21, can: canManagePermissions, icon: 'account' },
   { label: '변경 이력', href: '/settings/changes', order: 95, can: canReadChangeLog, icon: 'history' },
   // 개인정보 접속기록(screens "개인정보 접속기록", 03-flows 36 · 13-289 · 리뷰 R-243) — 기록 묶음, 로그인 이력(96) 바로 뒤
@@ -1256,7 +1256,7 @@ const coreSettings: SettingItem[] = [
   { label: '권한 그룹', path: '최고 관리자 설정', description: '권한 그룹을 만들고 항목별 단계를 정합니다', href: '/admin/groups', keywords: ['그룹', 'group'], can: canManagePermissions },
   { label: '정보 공개 범위', path: '최고 관리자 설정', description: '정보마다 일반 사용자 · 관리 책임자에게 보일지 정합니다', href: '/admin/visibility', keywords: ['공개', '숨김', '개인정보', 'visibility'], can: canManagePermissions },
   { label: '권한 변경 기록', path: '최고 관리자 설정', description: '권한 변경 이력과 실제 권한 내보내기', href: '/admin/log', keywords: ['기록', '내보내기', '권한 검토', 'csv'], can: canManagePermissions },
-  { label: '사용자 계정', path: '계정', description: '로그인 계정 생성 · 사용자별 권한 · IP 제한 적용 · 최고 관리자 이관과 해제', href: '/admin/users', keywords: ['권한', '사용자별 권한', '권한 부여', '계정 만들기', 'ip 제한 적용', '최고 관리자 지정', '최고 관리자 변경'], can: canManagePermissions },
+  { label: '로그인 계정', path: '계정', description: '로그인 계정 생성 · 사용자별 권한 · IP 제한 적용 · 최고 관리자 이관과 해제', href: '/admin/users', keywords: ['권한', '사용자별 권한', '권한 부여', '계정 만들기', 'ip 제한 적용', '최고 관리자 지정', '최고 관리자 변경'], can: canManagePermissions },
 ]
 
 /** 검색 결과의 묶음 순서 — 일반 설정 → 관리자 설정 → 최고 관리자 설정 → 그 밖(왼쪽 메뉴의 화면). 묶음 안은 적은 순서다. */

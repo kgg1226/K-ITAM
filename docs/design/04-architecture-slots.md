@@ -81,7 +81,7 @@
 임직원 상세 (directory, 층 0)
   └ PanelTabs('person.detail') ← lifecycle(tab assets) · account(tab licenses) — 고른 탭의 조각만 그림
   └ Panels('person.leave') ← lifecycle(10) · cost(15, 해제할 계정 + 월간 비용) · account(20, 맡은 것)
-분류 관리 (classification, 층 0)
+분류 (classification, 층 0)
   └ panelsOf('class.detail') ← lifecycle — 이 분류의 자산 최근 10건 + 자산 목록에서 보기
 ```
 

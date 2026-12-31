@@ -168,7 +168,7 @@
 | | 플랜 단가 `software.planPrice` (2026-11-24, 05-questions U4-4) | 숨김 | 숨김 | cost | account |
 | | 계약 금액 · 월 환산 `cost.amount` | 숨김 | 숨김 | cost | cost |
 | 하드웨어 자산 | 사용자 이름 `asset.holder` — 본인 자산은 항상 보임, 숨기면 사용자 id 도 제외한다, 임직원 목록 · 조직 구성원 표의 보유 자산 수와 조직 상세의 "보유 자산 n대" · 분류 상세 "이 분류의 자산" 의 사용자 이름도 따른다 | 숨김 | 보임 | asset | lifecycle |
-| | 일련번호 `asset.serial` | 숨김 | 보임 | asset | lifecycle |
+| | 시리얼 `asset.serial` | 숨김 | 보임 | asset | lifecycle |
 | | 구매가 · 취득일 `cost.purchase` (계약 연결 · 개별 입력 모두) | 숨김 | 숨김 | cost | cost |
 | | 상세 정보(분류별 속성) `asset.attrs` | 보임 | 보임 | asset | lifecycle |
 | 공용 계정 | 로그인 아이디 `shared.loginId` | 숨김 | 보임 | software | account |

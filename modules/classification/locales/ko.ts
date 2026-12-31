@@ -7,7 +7,7 @@ export const ko = {
   classStartStep: { label: '분류', sub: '노트북 · 모니터', button: '분류 추가' },
   ...common,
 
-  classTitle: '분류 관리',
+  classTitle: '분류',
   classHelp: '자산 분류 체계와 분류별 자산번호 규칙을 관리합니다.',
   classEmpty: '등록된 분류가 없습니다. 화면 위 "분류 추가" 로 대분류를 먼저 만듭니다.',
   // 수정 권한이 없는 사람 — "분류 추가" 를 쓰라는 말을 하지 않는다(03-decisions 13-230, 리뷰 R-133)
@@ -34,7 +34,7 @@ export const ko = {
   lifeYears: '내용연수(년)',
   lifeInherit: (years: number) => `비우면 상위 분류를 따름 · ${years}년`,
   lifeNone: '비우면 없음',
-  /** 보조저장매체 표시(screens "분류 관리", 13-255). 위에서 켜면 하위는 켜진 채 바꿀 수 없다 */
+  /** 보조저장매체 표시(screens "분류", 13-255). 위에서 켜면 하위는 켜진 채 바꿀 수 없다 */
   removableMedia: '보조저장매체',
   removableInherited: '상위 분류를 따름',
   // 보안시스템 표시(13-314 · 리뷰 R-266, 기준 그림 security-systems-1222) — 뜻은 title
