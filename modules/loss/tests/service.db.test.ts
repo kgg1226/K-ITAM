@@ -7,7 +7,7 @@ import type { Ctx } from '@/core/domain/auth/ctx'
 import { Conflict, Invalid, NotFound } from '@/core/domain/errors'
 import { assetActionsOf } from '@/core/slots'
 import { createPerson } from '@/modules/directory/service'
-import { registerAsset, runAction } from '@/modules/lifecycle/service'
+import { countAssetsByStatus, listAssets, registerAsset, runAction } from '@/modules/lifecycle/service'
 import { confirmLoss, dismissLoss, getReportTarget, listIncidents, reportLoss } from '../service'
 import { OLD_ADMIN, asCtx, asUser } from '@/tests/ctx'
 
@@ -171,6 +171,28 @@ describe('보안 사고 종류 — 13-286 · R-240', () => {
     const { lost, recent } = await listIncidents(admin)
     expect(lost).toEqual([])
     expect(recent[0]!.kind).toBe('MALWARE')
+  })
+
+  it('자산 목록의 "분실" 건수와 필터는 종류가 분실인 자산만 — 두 값이 같다(13-412 · 리뷰 R-366)', async () => {
+    const m = await held()
+    await reportLoss(m.user, { assetId: m.assetId, reason: 'x', kind: 'MALWARE' })
+    expect((await countAssetsByStatus(admin)).LOST).toBe(0)
+    expect(await listAssets(admin, { lost: true })).toEqual([])
+    expect(await listAssets(admin, { statuses: ['LOST'] })).toEqual([])
+    // 목록 줄은 종류를 싣는다 — 태그가 "사고 · 악성코드"
+    expect((await listAssets(admin)).find((r) => r.id === m.assetId)?.incidentKind).toBe('MALWARE')
+
+    const l = await held()
+    await reportLoss(l.user, { assetId: l.assetId, reason: 'x' })
+    // 종류 칸이 빈 이전 기록도 분실이다
+    const old = await held()
+    await reportLoss(old.user, { assetId: old.assetId, reason: 'x' })
+    await prisma.asset.update({ where: { id: old.assetId }, data: { incidentKind: null } })
+    const counts = await countAssetsByStatus(admin)
+    const rows = await listAssets(admin, { lost: true })
+    expect(counts.LOST).toBe(2)
+    expect(rows.map((r) => r.id).sort()).toEqual([l.assetId, old.assetId].sort())
+    expect((await listAssets(admin, { statuses: ['LOST'] })).length).toBe(counts.LOST)
   })
 
   it('마이그레이션 앞의 기록 — 종류가 비어 있는 신고는 분실로 읽는다', async () => {

@@ -528,6 +528,8 @@ export type AssetShapeDto = {
   model: string | null
   opStatus: string
   incidentStatus: string
+  /** 사고 종류 — 이력에 칸이 없던 때(13-286 이전)는 null(분실로 읽는다). CSV 의 "사고 상태" 가 분실 외 종류를 "사고 · 악성코드" 로 적는다(리뷰 R-366) */
+  incidentKind: string | null
   auditUnchecked: boolean
   holderId: string | null
   /**
@@ -562,7 +564,7 @@ function shapeOf(v: unknown): AssetShapeDto | null {
     id: a.id, assetNo: a.assetNo, name: String(a.name ?? ''),
     classId: str(a.classId), serial: str(a.serial), model: str(a.model),
     opStatus: LEGACY_OP_STATUS[String(a.opStatus ?? '')] ?? String(a.opStatus ?? ''),
-    incidentStatus: String(a.incidentStatus ?? 'NONE'),
+    incidentStatus: String(a.incidentStatus ?? 'NONE'), incidentKind: str(a.incidentKind),
     auditUnchecked: a.auditUnchecked === true || a.auditFlag === true, holderId: str(a.holderId), managerId: str(a.managerId),
     // 도메인 모양은 cia 묶음, 행 모양은 ciaC·ciaI·ciaA 다 — 둘 다 받는다
     cia: typeof a.cia === 'object' && a.cia
@@ -877,6 +879,8 @@ export type RecentAssetChangeDto = {
   holderId?: string | null
   /** 같은 수행자의 할당을 묶을 때만 쓴다 — 화면에 보내지 않는다 */
   actorId: string | null
+  /** 분실 외 사고의 신고이면 그 종류 — 줄은 "사고 신고", 종류는 title(13-412 · 리뷰 R-366). 분실이면 칸이 없다 */
+  incidentKind?: IncidentKind
 }
 
 const RECENT_TYPES = ['ASSIGN', 'RETURN', 'LOST_REPORT'] as const
@@ -907,6 +911,7 @@ export async function listRecentAssetChanges(ctx: Ctx, limit: number): Promise<R
     return {
       id: r.id, at: r.occurredAt, kind: r.type as RecentAssetChangeDto['kind'], assetId: r.assetId, assetNo: r.asset.assetNo,
       actorId: r.actorId,
+      ...(r.type === 'LOST_REPORT' && incidentKindOf(r.after) !== 'LOSS' ? { incidentKind: incidentKindOf(r.after) } : {}),
       ...('holderName' in h ? { holderName: h.holderName ?? null, holderId: h.holderId ?? null } : {}),
     }
   })

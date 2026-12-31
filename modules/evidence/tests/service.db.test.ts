@@ -17,6 +17,7 @@ import {
 } from '../service'
 import { OLD_ADMIN, asCtx, asSuper, asUser } from '@/tests/ctx'
 import { recordDeploy } from '@/core/app/record/deploy-record'
+import { confirmLoss, dismissLoss, reportLoss } from '@/modules/loss/service'
 
 /** 폐기 확인(R-35) — 자산번호 · 시리얼을 다시 적고 사유를 붙여 폐기한다 */
 async function disposeAsset(ctx: Parameters<typeof runAction>[0], id: string, reason = '테스트 폐기') {
@@ -191,6 +192,37 @@ describe('월간 묶음 — 내보내기 한 번으로 증적 세 건 (완료 �
     expect(text).toContain(`"'=HYPERLINK(""http://x"",""y"")"`)
     // 다시 읽으면 가져오기가 수식 방지 `'` 를 뗀다(03-decisions 13-402 ④ · 리뷰 R-355)
     expect(table(text)[1]![1]).toBe('=HYPERLINK("http://x","y")')
+  })
+})
+
+describe('분실 외 사고의 표시 — 13-412 · 리뷰 R-366', () => {
+  it('자산 현황의 "사고 상태" 는 "사고 · 악성코드", 변동 이력의 "무엇" 은 사고 신고 · 조치 완료 · 사고 종결에 종류가 붙는다', async () => {
+    const open = await pc('신고 중인 노트북')
+    await reportLoss(admin, { assetId: open.id, reason: '수상한 첨부 파일', kind: 'MALWARE' })
+    const done = await pc('조치한 노트북')
+    await reportLoss(admin, { assetId: done.id, reason: 'x', kind: 'LEAK' })
+    await confirmLoss(admin, { assetId: done.id, reason: '조치', version: (await prisma.asset.findUniqueOrThrow({ where: { id: done.id } })).version })
+    const no = await pc('종결한 노트북')
+    await reportLoss(admin, { assetId: no.id, reason: 'x', kind: 'CARRY' })
+    await dismissLoss(admin, { assetId: no.id, reason: '사고 아님', version: (await prisma.asset.findUniqueOrThrow({ where: { id: no.id } })).version })
+    const lost = await pc('분실 노트북')
+    await reportLoss(admin, { assetId: lost.id, reason: '지하철' })
+
+    expect(await runMonthlyExport(nextMonth9)).toEqual({ period: P0, created: true })
+    const { files } = await filesOf(P0)
+    const assets = table(files.get('자산 현황.csv')!)
+    const col = assets[0]!.indexOf('사고 상태')
+    expect(Object.fromEntries(assets.slice(1).map((r) => [r[1], r[col]]))).toEqual({
+      '신고 중인 노트북': '사고 · 악성코드', '조치한 노트북': '', '종결한 노트북': '', '분실 노트북': '분실 의심',
+    })
+    const changes = table(files.get('자산 변동 이력.csv')!).slice(1)
+    const what = (name: string) => changes.filter((r) => r[2] === name).map((r) => r[3])
+    expect(what('신고 중인 노트북')).toEqual(['등록', '사고 신고 · 악성코드'])
+    expect(what('조치한 노트북')).toEqual(['등록', '사고 신고 · 유출 의심', '조치 완료 · 유출 의심'])
+    expect(what('종결한 노트북')).toEqual(['등록', '사고 신고 · 무단 반출', '사고 종결 · 무단 반출'])
+    expect(what('분실 노트북')).toEqual(['등록', '분실 신고'])
+    // "변경된 칸" 의 사고 상태도 같은 말이다
+    expect(changes.find((r) => r[3] === '사고 신고 · 악성코드')![4]).toContain('사고 상태: 없음 → 사고 · 악성코드')
   })
 })
 

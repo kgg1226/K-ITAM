@@ -17,6 +17,7 @@ import {
   SHARED_HOLDER, STOCK_CIA,
 } from '@/core/domain/asset/rules'
 import type { AssetLoan, CarryOutReason } from '@/core/domain/asset/types'
+import { incidentKindOf } from '@/core/domain/asset/incident'
 import { TODAY_DUE_DAYS, dayIndex, dayOf, dayOfJson, dayToDate, kstDayOf, kstDayRange, kstDayStart, kstStamp, kstToday, shiftDayYears, shiftDays } from '@/core/domain/day'
 import { showDate } from '@/core/ui/date'
 import { EXAMPLE_ASSET_NO_PREFIX, isExampleAssetNo } from '@/core/domain/asset-no-format'
@@ -39,7 +40,7 @@ import {
 } from '@/modules/directory/reads'
 import type { PersonPickListDto } from '@/modules/directory/reads'
 import type {
-  InstallLocationCounts, InstallLocationListDto, AssetDetailDto, AssetEventDto, PublicMarkDto, PublicTagDto, RecoveryDto, RecoveryTestDto, AssetLifeDto, AssetPageDto, AssetRowDto, ClassAssetsDto, DisposedPageDto, AttachmentDto, DashboardDto, HardwareCountDto, IncidentStatus, LeaveAssetDto, OpStatus, PersonAssetsDto, AssignableAssetListDto,
+  InstallLocationCounts, InstallLocationListDto, AssetDetailDto, AssetEventDto, PublicMarkDto, PublicTagDto, RecoveryDto, RecoveryTestDto, AssetLifeDto, AssetPageDto, AssetRowDto, ClassAssetsDto, DisposedPageDto, AttachmentDto, DashboardDto, HardwareCountDto, IncidentKind, IncidentStatus, LeaveAssetDto, OpStatus, PersonAssetsDto, AssignableAssetListDto,
 } from './dto'
 import {
   actionsFor, assetFilterOf, queryPersonIds, assetQueryOf, assetSentenceRows, classBars, daysUntil, warrantyTimeline, type WarrantyTimeline, disposeMismatch, leaveAssetsOf, loanProblem, carryProblem, carryInProblem, carryTag, topGroups, yearWindow, type AssetQuery,
@@ -140,6 +141,7 @@ export type AssetFilter = {
   managerId?: string
   /**
    * 분실 필터 버튼(03-decisions 13-2) — 사고 상태가 `NONE` 이 아닌 자산(분실 의심 · 조사 중 · 분실). 의심 단계부터 보여야 놓치지 않는다.
+   * 종류가 분실인 자산만이다(13-412 · 리뷰 R-366) — 악성코드 등은 보안 사고 탭에서 본다.
    */
   lost?: boolean
   /**
@@ -271,6 +273,16 @@ async function attrEmptyOf(ctx: Ctx, id: string): Promise<{ label: string; ids: 
 }
 
 /** 자산 목록 머리의 "{라벨} 값이 빈 자산" 꼬리표 · 걸 수 없는 까닭(screens "자산 목록"). 목록 · 건수와 같은 `attrEmptyOf` 를 지난다. */
+/**
+ * 사고 이력(신고 · 확정 · 종결)의 종류 — 분실 외 종류만 싣는다(13-412 · 리뷰 R-366). 신고는 뒤, 판정은 앞 스냅숏에 종류가 있고
+ * 칸이 없는 이전 기록은 분실이다(`incidentKindOf`).
+ */
+function incidentKindLine(e: { type: string; before: unknown; after: unknown }): { incidentKind?: IncidentKind } {
+  if (e.type !== 'LOST_REPORT' && e.type !== 'LOST_CONFIRM' && e.type !== 'LOST_DISMISS') return {}
+  const kind = incidentKindOf(e.type === 'LOST_REPORT' ? e.after : e.before)
+  return kind === 'LOSS' ? {} : { incidentKind: kind }
+}
+
 export async function getAttrEmptyFilter(ctx: Ctx, id: string): Promise<{ label: string } | { blocked: AttrEmptyBlocked }> {
   requireRead(ctx)
   const r = await attrEmptyOf(ctx, id)
@@ -293,9 +305,19 @@ async function orgSubtrees(ctx: Ctx, f: AssetFilter): Promise<AssetFilter> {
   return { ...f, orgId: undefined, orgIds: both.length > 0 ? both : [NO_ORG] }
 }
 
-/** 필터 버튼 하나의 조건 — 분실은 사고 상태, 나머지는 운영 상태 */
+/**
+ * 자산 목록의 "분실" — 사고가 있고 종류가 분실인 자산(13-412 · 리뷰 R-366). 분실 외 종류(악성코드 등)는 넣지 않는다.
+ * 칸이 빈 이전 기록은 분실이다(`incidentKindOf`) — SQL 의 `NOT IN` 은 null 을 빼므로 null 을 따로 넣는다. 도넛 건수 · 필터 버튼 ·
+ * `lost` 주소 조건이 같은 조건을 쓴다. `OR` 이 검색어 조건과 겹치지 않게 늘 `AND` 목록 안에 둔다.
+ */
+const LOSS_INCIDENT_WHERE = {
+  incidentStatus: { not: 'NONE' as const },
+  OR: [{ incidentKind: null }, { incidentKind: 'LOSS' as const }],
+} satisfies Prisma.AssetWhereInput
+
+/** 필터 버튼 하나의 조건 — 분실은 사고 상태 · 종류, 나머지는 운영 상태 */
 function buttonWhere(b: AssetButton): Prisma.AssetWhereInput {
-  return b === 'LOST' ? { incidentStatus: { not: 'NONE' } } : { opStatus: b }
+  return b === 'LOST' ? LOSS_INCIDENT_WHERE : { opStatus: b }
 }
 
 /**
@@ -304,6 +326,7 @@ function buttonWhere(b: AssetButton): Prisma.AssetWhereInput {
  */
 function multiWhere(f: AssetFilter): Prisma.AssetWhereInput[] {
   const out: Prisma.AssetWhereInput[] = []
+  if (f.lost && !f.incidentStatus) out.push(LOSS_INCIDENT_WHERE)
   const buttons = (f.statuses ?? []).map(buttonWhere)
   if (buttons.length > 0) out.push(f.statusOp === 'and' ? { AND: buttons } : { OR: buttons })
   if (f.classIds?.length) out.push({ classId: { in: f.classIds } })
@@ -343,7 +366,7 @@ function where(f: AssetFilter, searchSerial: boolean, ids?: string[]): Prisma.As
     ...(ids ? { id: { in: ids } } : {}),
     ...(f.classId ? { classId: f.classId } : {}),
     ...(f.opStatus ? { opStatus: f.opStatus } : {}),
-    ...(f.incidentStatus ? { incidentStatus: f.incidentStatus } : f.lost ? { incidentStatus: { not: 'NONE' as const } } : {}),
+    ...(f.incidentStatus ? { incidentStatus: f.incidentStatus } : {}),
     ...(f.holderId ? { holderId: f.holderId } : {}),
     ...(f.orgId ? { holder: { orgId: f.orgId } } : {}),
     ...(f.auditUnchecked ? { auditUnchecked: true } : {}),
@@ -416,6 +439,7 @@ async function toRows(ctx: Ctx, rows: RowSource[]): Promise<AssetRowDto[]> {
       ...(r.managerId && subs.has(r.managerId) ? { managerSub: subs.get(r.managerId)! } : {}),
       opStatus: r.opStatus as OpStatus,
       incidentStatus: r.incidentStatus as IncidentStatus,
+      incidentKind: r.incidentStatus === 'NONE' ? null : ((r.incidentKind as IncidentKind | null) ?? 'LOSS'),
       auditUnchecked: r.auditUnchecked,
       // 반출 태그(03-flows 29 "표시", 리뷰 R-194) — "반출 중" · 반입 예정일이 지나면 "반입 지연"
       carry: carryTag(dayOf(r.carryInDueAt), kstToday()),
@@ -606,7 +630,7 @@ export async function countAssetsByStatus(ctx: Ctx, filter: AssetFilter = {}): P
   const base = where(f, serial, ids)
   const [byOp, lost] = await Promise.all([
     prisma.asset.groupBy({ by: ['opStatus'], where: base, _count: { _all: true } }),
-    prisma.asset.count({ where: { AND: [base, { incidentStatus: { not: 'NONE' } }] } }),
+    prisma.asset.count({ where: { AND: [base, LOSS_INCIDENT_WHERE] } }),
   ])
   const out: AssetStatusCounts = { total: 0, IN_USE: 0, WIPE_REQUIRED: 0, IN_STOCK: 0, REPAIR: 0, DISPOSED: 0, LOST: lost }
   for (const r of byOp) {
@@ -859,6 +883,7 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
         ...(e.type === 'CARRY_IN' ? { carryIn: { inAt: dayOfJson(objOf(e.after).carryInAt) } } : {}),
         ...(e.type === 'SITE_WORK' ? { siteWork: siteWorkLine(e.after, approverNames) } : {}),
         ...(e.type === 'ENDPOINT_SYNC' ? { endpointSync: endpointSyncOf(e.before, e.after) } : {}),
+        ...incidentKindLine(e),
       }
     }),
     loan,
