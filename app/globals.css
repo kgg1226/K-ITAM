@@ -145,6 +145,8 @@ main { padding: 28px 32px 48px; min-width: 0; }
   display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 12px; flex: none;
 }
 .empty { font-size: 13px; color: var(--tx3); }
+/* 완료 안내 바로 아래의 빈 목록 안내(13-411) — 목록이 있을 때 표와 같은 간격. 문단 기본 위 여백만큼 더 벌어지지 않게 */
+[role="status"]:has(> .field-done) + .empty { margin-top: 0; }
 
 /* 상단 — 지금 위치 · 알림 종 · 프로필 */
 .top {

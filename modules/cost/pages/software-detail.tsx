@@ -430,10 +430,8 @@ export default async function SoftwareDetailPage(props: {
 
             {/* 계정 표는 account 의 것 하나다 — 계정 관리와 같은 표에 해제 · 여러 명 해제가 있다(04-usage-feedback 18 · 20).
                 여기서는 플랜을 열로 보이고 소프트웨어 열을 끈다 — 이 화면이 그 소프트웨어다(19) */}
-            {accountPage.rows.length === 0 ? (
-              <p className="empty">{counts.all === 0 ? ko.swAccountEmpty : ko.accountListEmpty}</p>
-            ) : (
-              <AccountRows
+            {/* 빈 목록 안내도 표 조각 안에서 그린다 — 모두 해제한 뒤에도 완료 안내가 같은 자리에 남는다(13-411) */}
+            <AccountRows
                 // 칩 · 검색이 바뀌면 다른 목록이다 — 고른 줄을 비운다. 쪽을 넘기는 것은 같은 목록이라 고른 줄이 남는다(13-82)
                 key={`${chip}|${accountPage.q}`}
                 rows={accountPage.rows}
@@ -446,8 +444,8 @@ export default async function SoftwareDetailPage(props: {
                 jobRoles={choices?.jobRoles}
                 // 쪽과 관계없이 고르고 풀 수 있게 — 계정을 관리할 수 있는 사람의 화면에만 보낸다
                 pool={canWrite ? accountPage.pool : undefined}
+                empty={accountPage.rows.length === 0 ? <p className="empty">{counts.all === 0 ? ko.swAccountEmpty : ko.accountListEmpty}</p> : null}
               />
-            )}
             {canReadAll && accountPage.total > 0 && (
               <Pager path={base} range={range} total={accountPage.total} keep={{ plan: chip !== CHIP_ALL ? chip : undefined, q: accountPage.q || undefined }} />
             )}
