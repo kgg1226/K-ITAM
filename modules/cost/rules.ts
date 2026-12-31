@@ -1229,6 +1229,29 @@ export function renews(cycle: string): boolean {
   return cycle !== 'ONETIME'
 }
 
+/** 계약별 기간 막대의 빨강 단계(03-decisions 13-414) — 주황은 갱신 임박(`RENEW_SOON_DAYS`)과 같은 창이다. D-day 글자색 네 단계(`dayClass`)와 다르다 */
+export const RENEW_URGENT_DAYS = 30
+
+/** 계약별 기간 막대의 상태 — 30일 안 갱신 · 90일 안 갱신 · 진행 중 · 종료(해지 포함) */
+export type ContractBarState = 'urgent' | 'soon' | 'live' | 'ended'
+
+/**
+ * 비용·계약 "계약별" 막대의 상태(03-decisions 13-414 · 리뷰 R-369, screens/cost "계약별 막대" 표의 순서 그대로).
+ * `renewDays` 는 service 가 센 값(갱신일, 없으면 종료일까지 남은 날)이다. **종료일이 지난 자동 갱신 계약은 종료가 아니다** —
+ * 월간 비용이 계속 이어지므로(`fullMonthlyAt`) 다음 계약을 등록할 때까지 지난 갱신으로 알린다.
+ */
+export function contractBarState(
+  c: { cycle: string; endDate: string; autoRenew: boolean; terminatedAt: string | null; renewed: boolean; renewDays: number | null },
+  today: string,
+): ContractBarState {
+  if (c.terminatedAt) return 'ended'
+  if (c.renewed) return 'live'
+  if (c.endDate < today && !(c.autoRenew && renews(c.cycle))) return 'ended'
+  if (c.renewDays === null) return 'live'
+  if (c.renewDays <= RENEW_URGENT_DAYS) return 'urgent'
+  return renewSoon(c.renewDays) ? 'soon' : 'live'
+}
+
 /** 계약 목록의 필터 버튼(13-5) — 전체(보관 제외) · 진행 중 · 90일 안 갱신 · 해지 · 보관 */
 export type ContractButton = 'live' | 'renew' | 'terminated' | 'archived'
 
