@@ -1,6 +1,6 @@
 # 임직원 목록의 열 정리 — 조사
 
-> v0.1 · 2026-12-31 · 기획 후보 P-114(`docs/review/planning-backlog.md`). 03-decisions 13-372 의 통합 · 축소에 해당하며 새 기능을 추가하지 않는다. 화면 변경은 결정 보드에서 운영자가 결정한다.
+> v0.2 · 2026-12-31 · 기획 후보 P-114(`docs/records/planning-done.md`). 운영자가 1안으로 결정했다(03-decisions 13-423 · 리뷰 R-379). 03-decisions 13-372 의 통합 · 축소에 해당하며 새 기능을 추가하지 않는다.
 > 근거: main `5757661f` 의 코드(`modules/directory/pages/people-editor.tsx`, `modules/directory/visibility.ts`, `app/globals.css` 의 `.people__table`)와 로컬 실행 측정(예시 임직원 14명, 1280 · 1440 · 1920 · 390px).
 
 ## 1. 선정 이유
