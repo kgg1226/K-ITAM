@@ -44,7 +44,7 @@ K-ITAM **제품 자체**의 보안 점검 기록이다. 관리 대상 자산의 
 
 ## 자동 웹 점검
 
-- 스크립트: `.github/scripts/websec.sh`(도구 버전 고정) → 판정 `.github/scripts/websec-gate.mjs`. CI 와 로컬(verify.md "자동 웹 점검")이 같은 스크립트를 쓴다.
+- 스크립트: `.github/scripts/websec.sh`(도구 버전 고정) → 판정 `.github/scripts/websec-gate.mjs`. CI 와 로컬(verify-web.md "자동 웹 점검")이 같은 스크립트를 쓴다.
 - 대상: CI 러너 안에서 실행한 테스트 서버(빈 DB) 하나. 기본 점검은 수동 점검이라 화면을 따라가며 응답만 본다 — 공격 요청을 보내지 않는다. 운영 · 검증 서버에 실행하지 않는다.
 - 차단하는 기준: **높은 위험**(High)이 예외 목록 밖에 하나라도 있으면 실패. 중간 · 낮은 위험은 건수만 남기고 전체 점검 때 본다.
 - 예외: `.github/websec/exceptions.tsv` — 규칙 번호 · 주소 정규식 · **이유** · 기재한 날. 이유가 빈 줄은 판정이 실패시킨다. 예외는 전체 점검 때 다시 본다.
