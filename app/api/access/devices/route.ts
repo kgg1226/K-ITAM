@@ -4,12 +4,13 @@ import { requireCtx } from '@/core/auth/require-ctx'
 import { handler } from '@/core/http/respond'
 import { clientIp } from '@/core/http/client-ip'
 import { listDevicesOf, revokeDevice } from '@/core/app/access/multi-device'
+import { queryText } from '@/core/domain/multi-filter'
 
 const Revoke = z.object({ id: z.string().min(1).max(64) })
 
 export const GET = handler(async (req: Request) => {
   const ctx = await requireCtx()
-  const user = new URL(req.url).searchParams.get('user') ?? ctx.userId
+  const user = queryText(new URL(req.url).searchParams.get('user')) ?? ctx.userId
   return Response.json(await listDevicesOf(ctx, user.slice(0, 64)))
 })
 

@@ -114,7 +114,7 @@ describe('기간 판정 — 서버가 다시 확인한다', () => {
   })
 
   it('순서가 반대 · 형식이 틀리면 400', async () => {
-    await expect(getExportRangeFile(admin, { from: '2026-09', to: '2026-07' }, NOW)).rejects.toThrow('종료일이 시작일보다 앞섭니다.')
+    await expect(getExportRangeFile(admin, { from: '2026-09', to: '2026-07' }, NOW)).rejects.toThrow('종료 월이 시작 월보다 앞섭니다.')
     await expect(getExportRangeFile(admin, { from: '2026-7', to: '2026-09' }, NOW)).rejects.toThrow(Invalid)
     await expect(getExportRangeFile(admin, { from: '2026-13', to: '2026-13' }, NOW)).rejects.toThrow(Invalid)
   })

@@ -2,6 +2,7 @@
 
 import { useId, useMemo, useRef, useState } from 'react'
 import { DateInput } from '@/core/ui/date-input'
+import { periodProblem } from '@/core/domain/day'
 import { rangeFilename, rangeMonths } from '../rules'
 import { ko } from '../locales/ko'
 import { saveBlob } from './save-blob'
@@ -36,14 +37,15 @@ export function MonthlyRange({ periods, years, max }: {
   const range = unit === 'year'
     ? { from: `${year}-01`, to: `${year}-12` > max ? max : `${year}-12` }
     : { from, to }
-  const reversed = unit === 'month' && Boolean(from && to) && from > to
+  // 순서 판정 · 문구는 다른 기간 칸과 같다(13-425 ② · 리뷰 R-382) — 월 칸이라 "종료 월이 시작 월보다 앞섭니다."
+  const reversed = unit === 'month' && periodProblem({ from, to }) === 'reversed'
   const months = !reversed && range.from && range.to ? rangeMonths(range.from, range.to) : []
   const inRange = months.filter((m) => have.has(m))
   const skipped = months.length - inRange.length
 
   async function download() {
     if (sending.current) return
-    if (reversed) { setError(ko.periodReversed); return }
+    if (reversed) { setError(ko.periodProblemText('reversed', true)); return }
     if (inRange.length === 0) return
     sending.current = true; setBusy(true); setError('')
     const q = new URLSearchParams(range)
@@ -87,7 +89,7 @@ export function MonthlyRange({ periods, years, max }: {
           <span aria-hidden="true">~</span>
           <label className="sr-only" htmlFor={`${ids}-to`}>{ko.rangeTo}</label>
           <DateInput
-            id={`${ids}-to`} month value={to} placeholder="" aria-describedby={error ? `${ids}-err` : undefined}
+            id={`${ids}-to`} month value={to} placeholder="" invalid={reversed && Boolean(error)} aria-describedby={error ? `${ids}-err` : undefined}
             onChange={(v) => { setTo(v); setError('') }}
           />
         </div>

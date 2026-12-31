@@ -16,7 +16,8 @@ import { billFailedFor, cloudAccounts, cloudBillState, cloudEstimateOf, cloudEst
 import { cloudProvider } from '@/core/app/cloud'
 import { accountTail, isAwsAccountId, planBillApply } from '@/core/domain/cloud/bill'
 import { money } from '@/core/infra/money'
-import { RENEW_SOON_DAYS, dayOf, dayToDate, daysBetween, isRealDay, kstPeriod, kstToday } from '@/core/domain/day'
+import { PERIOD_MAX_MONTHS, RENEW_SOON_DAYS, dayOf, dayToDate, daysBetween, isRealDay, kstPeriod, kstToday, periodProblem } from '@/core/domain/day'
+import { common } from '@/core/locales/ko'
 import { termOf } from '@/core/domain/contract-term'
 import { amount, won } from '@/core/domain/money-view'
 import { showDate } from '@/core/ui/date'
@@ -749,6 +750,11 @@ function assertContract(input: {
   if (!Number.isFinite(n) || n < 0) throw new Invalid('금액을 0 이상으로 입력해야 합니다.')
   if (n >= MAX_MONEY) throw new Invalid('금액이 너무 큽니다.')
   if (input.endDate < input.startDate) throw new Invalid('종료일이 시작일보다 이릅니다.')
+  // 1,200개월(100년) 상한 — 전달된 값과 날짜로 계산한 값 둘 다(13-425 ③ · 리뷰 R-382). 날짜가 걸친 달 수를 세기 전에 본다 —
+  // 상한이 없으면 9999/12/31 같은 종료일에서 월간 비용 행을 수만 개 만들다가 트랜잭션 시간 초과로 실패한다
+  if (input.months > PERIOD_MAX_MONTHS || autoContractMonths(input.startDate, input.endDate) > PERIOD_MAX_MONTHS) {
+    throw new Invalid(ko.contractTooLong)
+  }
   // 1 이상, 날짜가 걸친 달 수 이하(03-decisions 13-1). DB CHECK 는 1 이상만 본다 — 상한은 날짜에 달려 여기서 본다
   if (!validContractMonths(input.months, input.startDate, input.endDate)) {
     throw new Invalid(ko.monthsRange(maxContractMonths(input.startDate, input.endDate)))
@@ -1500,7 +1506,9 @@ export async function getCostSummary(
   range: { from: string; to: string; cycles?: ContractCycle[] },
 ): Promise<CostSummaryDto> {
   requireRead(ctx)
-  if (range.to < range.from) throw new Invalid('기간이 거꾸로입니다.')
+  // 역순 · 1,200개월 초과는 400 — 화면(월별 비용)과 같은 판정 · 같은 문구(13-425 · 리뷰 R-382). 상한이 없으면 모든 달을 순회하다 응답이 늦어진다
+  const problem = periodProblem(range, { maxMonths: PERIOD_MAX_MONTHS })
+  if (problem === 'reversed' || problem === 'tooLong') throw new Invalid(common.periodProblemText(problem, true))
   // 주기 버튼(03-decisions 13-9, R-36) — 고른 주기의 계약만 센다. 실제 지출도 결제가 묶인 계약의 주기로 가른다. 없으면 모두
   const byCycle = range.cycles?.length ? { contract: { cycle: { in: range.cycles } } } : {}
 

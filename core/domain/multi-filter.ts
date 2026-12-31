@@ -28,6 +28,27 @@ export function listOf(raw: QueryValue): string[] {
 }
 
 /**
+ * 주소의 글자 조건 하나(검색어 `q` · 접속자 `actor` 등)를 읽는다(rulebook 04-ui "필터링된 목록", 03-decisions 13-425 ④ · 리뷰 R-382).
+ * 같은 이름이 여럿이면 첫 값, 널 문자(U+0000)는 제거한다 — PostgreSQL 이 글자 값의 널 문자를 거부해 500 이 된다. 빈 값은 undefined.
+ * 화면(Next 검색 조건)과 조회 api(`URLSearchParams.get`)가 이 함수 하나를 쓴다. uuid 조건은 `uuidOrUndefined`(core/http/page-guard)
+ */
+export function queryText(raw: QueryValue | null): string | undefined {
+  const first = raw == null ? undefined : typeof raw === 'string' ? raw : raw[0]
+  const v = first?.replaceAll('\u0000', '')
+  return v ? v : undefined
+}
+
+/** 조회 api 의 주소 조건 전체 — 이름마다 `queryText`(첫 값 · 널 문자 제거), 빈 값은 뺀다. zod 에 넘기기 전에 쓴다 */
+export function queryRecord(p: URLSearchParams): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const key of new Set(p.keys())) {
+    const v = queryText(p.get(key))
+    if (v !== undefined) out[key] = v
+  }
+  return out
+}
+
+/**
  * 주소의 값(하나 · 여럿)을 **아는 값으로만** 좁힌다. 순서는 아는 값의 순서, 겹친 값은 하나로.
  * 예전 주소(값 하나)도 그대로 읽힌다. 그대로 넘기면 Prisma 까지 내려가 500 이 된다.
  */

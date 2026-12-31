@@ -127,7 +127,7 @@ export const ko = {
   /** 서버의 범위 판정(화면은 같은 판정을 먼저 한다 — 순서가 반대면 공용 날짜 문장) */
   rangeProblem: {
     format: common.dateMonthInvalid,
-    reversed: common.periodReversed,
+    reversed: common.periodProblemText('reversed', true),
     outOfRange: '올해부터 3년 전 1월까지만 선택할 수 있습니다.',
   } as Record<'format' | 'reversed' | 'outOfRange', string>,
   /** 저장된 파일을 읽지 못하거나 SHA-256 이 기록과 다를 때 — 전체 실패, 그 달을 표시한다 */

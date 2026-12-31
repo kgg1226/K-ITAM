@@ -501,7 +501,7 @@ export async function createInstantExport(
   // 기간 — 걸리는 대상이 있으면 꼭 있어야 하고, 끝일이 앞서면 늘 막는다(화면과 같은 판정)
   const usesPeriod = targets.some((t) => PERIOD_TARGETS.includes(t))
   const problem = periodProblem(input.period)
-  if (problem === 'reversed') throw new Invalid(common.periodReversed)
+  if (problem === 'reversed') throw new Invalid(common.periodProblemText('reversed', false))
   if (usesPeriod && problem === 'missing') throw new Invalid(ko.periodMissing)
   const period: InstantPeriod | null = usesPeriod ? { from: input.period!.from!, to: input.period!.to! } : null
   const filter: ChangesFilter | null =

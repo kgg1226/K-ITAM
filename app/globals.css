@@ -442,8 +442,14 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .changes__table th:nth-child(4) { width: 22%; }
 .changes__table th:nth-child(5) { width: 26%; }
 .changes__summary { color: var(--tx2); overflow-wrap: anywhere; }
-/* 기간 역순 안내 — 날짜 칸 바로 아래 한 줄, 12px 붉은 글자(03-decisions 13-229). 칸 줄 아래로 내려가게 폭 전체 */
-.changes__period-error { flex-basis: 100%; margin: 0; font-size: 12px; color: var(--red); }
+/* 기간 오류 — 날짜 칸 바로 아래 한 줄, 시작 칸의 왼쪽 끝에 맞춘 12px 붉은 글자(03-decisions 13-229 · 13-425, core/ui/filter-bar.tsx PeriodError).
+   칸 묶음의 마지막이면 칸 묶음 높이에 넣지 않는다(position: absolute) — 필터 줄이 아래 기준 정렬이라, 높이에 넣으면 같은 줄의 필터 버튼이
+   한 줄만큼 내려간다(mockup cost-period-1231). 필터 줄 아래 여백을 그만큼 늘려 다음 내용과 겹치지 않게 한다.
+   뒤에 기간 버튼이 있으면(변경 이력 · 개인정보 접속기록) 그 사이의 한 줄로 둔다 — 필터 버튼은 그 화면에서 별도 줄이라 움직이지 않는다 */
+.period-error { flex-basis: 100%; margin: 0; font-size: 12px; line-height: 18px; color: var(--red); }
+.filter-fold__body:has(> .period-error:last-child) { position: relative; }
+.filter-fold__body > .period-error:last-child { position: absolute; top: calc(100% + 4px); left: 0; white-space: nowrap; }
+.filter-bar:has(.filter-fold__body > .period-error:last-child) { margin-bottom: 38px; }
 /* 변경 이력의 기간 버튼(13-232, R-139) — 날짜 칸 아래 한 줄. 선택 상태는 내보내기의 기간 버튼(.exports__quick)과 같은 모양 */
 .period-buttons { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; }
 .period-buttons .btn[aria-pressed="true"] { background: var(--sel); border-color: var(--a700); color: var(--a700); font-weight: 600; }
@@ -795,8 +801,6 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .disposed__table th:last-child { width: 64px; }
 .disposed__table td:nth-last-child(3) { white-space: normal; }
 /* 거꾸로 된 기간의 안내(13-152 ②) — 칸 아래. 비어 있어도 자리를 지키는 알림 영역이라 글이 없으면 높이만 접는다 */
-.disposed__note { margin: 4px 0 0; font-size: 13px; color: var(--amber); }
-.disposed__note:empty { margin: 0; }
 /* 1280px 화면(본문 약 980px, 창 스크롤 막대가 있어도 960px 남짓)에서 "무상 수리 만료" 까지 가로 스크롤 없이 보이게 최소 폭을 본문 안으로 둔다 —
    좁은 화면만 스크롤 래퍼(리뷰 R-65 라 · R-63 다와 같은 규칙). 줄어든 폭은 말줄임 칸이 나눠 지고 전체 글은 title 로 준다(R-65 마) */
 .assets__table { min-width: 920px; }
