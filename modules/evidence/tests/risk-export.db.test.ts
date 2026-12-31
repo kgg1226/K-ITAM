@@ -79,7 +79,7 @@ describe('위험 평가 자료 내보내기', () => {
     await prisma.asset.update({ where: { id: web.id }, data: { sharedOrgId: org.id } })
     await prisma.endpointStatus.create({ data: { assetId: pc.id, provider: 'intune', encrypted: false, compliant: true, collectedAt: new Date() } })
     await prisma.cloudMissing.create({ data: { assetId: gone.id, since: new Date() } })
-    await prisma.osEol.create({ data: { product: 'windows', release: '10-22h2', edition: 'pro', label: 'Windows 10 22H2', eolDate: new Date('2025-10-14') } })
+    await prisma.osEol.create({ data: { product: 'windows', release: '10-22h2', edition: '', label: '10 22H2', eolDate: new Date('2025-10-14') } })
     // 신고 둘(하나는 1년 넘음) · 승격 하나 — 1년 안은 둘
     const day = 86_400_000
     await prisma.assetEvent.createMany({ data: [

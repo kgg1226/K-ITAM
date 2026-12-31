@@ -42,11 +42,13 @@ describe('parseMaxOs', () => {
     ['windows 11-24h2', { product: 'windows', release: '11-24h2' }],
     ['macos 26', { product: 'macos', release: '26' }],
     ['  Windows   11-24h2  ', { product: 'windows', release: '11-24h2' }],
+    // 공백 · 대소문자가 달라도 같은 릴리스로 읽는다(flows/eol "입력한 표기의 대조", 리뷰 R-372)
+    ['windows 11 24h2', { product: 'windows', release: '11-24h2' }],
   ])('%s', (raw, want) => {
     expect(parseMaxOs(raw)).toEqual(want)
   })
 
-  it.each([null, '', 'windows', 'windows 11 24h2'])('읽을 수 없으면 null: %s', (raw) => {
+  it.each([null, '', 'windows'])('읽을 수 없으면 null: %s', (raw) => {
     expect(parseMaxOs(raw)).toBeNull()
   })
 })
@@ -77,6 +79,16 @@ describe('pickEol', () => {
 
   it('수집분이 없으면 null', () => {
     expect(pickEol([], 'e')).toBeNull()
+  })
+
+  it('그 릴리스에 에디션 구분이 없으면 적은 에디션은 무시한다(리뷰 R-372)', () => {
+    const one = [{ edition: '', eolDate: '2025-10-14', label: '10 22H2', policyLink: null }]
+    expect(pickEol(one, 'w')).toMatchObject({ eolDate: '2025-10-14', guessed: false })
+    expect(pickEol(one, 'home')).toMatchObject({ eolDate: '2025-10-14', guessed: false })
+  })
+
+  it('수집한 값이 아닌 에디션은 모르는 것으로 보고 가장 이른 종료일 — 미확인(리뷰 R-372)', () => {
+    expect(pickEol(ROWS, 'starter')).toMatchObject({ eolDate: '2028-10-10', guessed: true })
   })
 })
 

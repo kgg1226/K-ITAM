@@ -11,6 +11,7 @@ import { ko } from '../locales/ko'
 import { assetHref, personHref } from '@/core/ui/links'
 import { ConfirmButton, HwEditor } from './eol-actions'
 import { reasonLine } from '../rules'
+import { osEditionText } from '@/core/locales/ko'
 
 /**
  * 보안 지원 종료 목록. 조회는 전사 공개, 확인과 하드웨어 등록은 관리자만(07-permissions).
@@ -80,8 +81,9 @@ export default async function EolListPage(props: { params: Promise<{ locale: str
                     {r.holderSub && <PersonSub {...r.holderSub} locale={locale} />}
                   </td>
                   <td>
-                    {/* 릴리스가 주 표시. 라벨에 에디션이 함께 들어 있다. */}
-                    <span className="eol__os">{r.osLabel}</span>
+                    {/* 릴리스가 주 표시, 에디션은 이름 아래 보조 글자 · macOS 별칭은 title(screens/eol "OS 표기") */}
+                    <span className="eol__os" title={r.osAlias ?? undefined}>{r.osLabel}</span>
+                    {r.osEditionKind && <span className="eol__edition">{osEditionText[r.osEditionKind]}</span>}
                     {r.editionGuessed && (
                       <span className="eol__tag" title={ko.editionGuessedHelp}>
                         {ko.editionGuessed}

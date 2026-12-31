@@ -1,6 +1,8 @@
 // 보안 지원 종료 판정. **순수 함수다** — DB·외부 라이브러리를 모른다.
 // 판정 흐름의 정본은 docs/design/03-flows.md 의 7 이다.
 
+import { isOsEdition, splitMaxOs } from '@/core/domain/os-name'
+
 /** `NONE` 조치 없음 · `UPGRADE` OS 업그레이드 · `REPLACE` 기기 교체 · `HOLD` 판정 보류 */
 export type Verdict = 'NONE' | 'UPGRADE' | 'REPLACE' | 'HOLD'
 
@@ -61,28 +63,30 @@ export function needsAction(v: Verdict): boolean {
 }
 
 /**
- * `hw_support.maxOs` 는 `windows 11-24h2` 처럼 제품과 릴리스를 함께 적는다.
+ * `hw_support.maxOs` 는 `windows 11-24h2` 처럼 제품과 릴리스를 함께 적는다. `windows 11 23h2` · `Windows 11 23H2` 도
+ * 같은 값으로 읽는다(flows/eol "입력한 표기의 대조" — 해석하지 못하면 교체 대상이 업그레이드로 표시된다, 리뷰 R-372).
  * 에디션은 적지 않는다 — 올릴 수 있는 한계는 하드웨어의 성질이고 에디션과 무관하다.
  */
 export function parseMaxOs(raw: string | null): { product: string; release: string } | null {
-  if (!raw) return null
-  const m = /^\s*(\S+)\s+(\S+)\s*$/.exec(raw)
-  return m ? { product: m[1]!.toLowerCase(), release: m[2]! } : null
+  return splitMaxOs(raw)
 }
 
 /**
- * 그 자산의 OS 에 맞는 종료일을 고른다.
+ * 그 자산의 OS 에 맞는 종료일을 고른다(flows/eol "에디션을 모를 때"). `edition` 은 `normalizeOs` 로 통일한 값이다.
  *
- * **에디션이 비어 있으면 그 릴리스의 가장 이른 종료일을 쓴다**(03-flows 7).
- * 늦게 경고하는 쪽이 위험하다 — 먼저 끝나는 쪽으로 잡으면 실제보다 일찍 뜨고,
- * 담당자가 에디션을 적어 넣으면 정확해진다.
+ * - 그 릴리스에 에디션 구분이 없다(`10-22h2`) → 그 릴리스의 종료일. 적은 에디션은 무시한다.
+ * - 적은 에디션이 그 릴리스에 있다 → 그 종료일.
+ * - 에디션이 비었거나 무엇인지 알 수 없다(수집한 값이 아님) → **그 릴리스의 가장 이른 종료일**, "에디션 미확인".
+ *   늦게 경고하는 쪽이 위험하다 — 먼저 끝나는 쪽으로 잡으면 실제보다 일찍 뜨고, 담당자가 에디션을 적어 넣으면 정확해진다.
+ * - 에디션을 알지만 그 릴리스에 없다(LTSC 등) → null(조치 없음, 요약 건수).
  */
 export function pickEol(
   rows: { edition: string; eolDate: string; label: string; policyLink: string | null }[],
   edition: string,
 ): { eolDate: string; label: string; policyLink: string | null; guessed: boolean } | null {
   if (rows.length === 0) return null
-  if (edition) {
+  if (rows.every((r) => r.edition === '')) return { ...rows[0]!, guessed: false }
+  if (isOsEdition(edition)) {
     const hit = rows.find((r) => r.edition === edition)
     return hit ? { ...hit, guessed: false } : null
   }

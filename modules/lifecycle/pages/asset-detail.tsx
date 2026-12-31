@@ -12,7 +12,8 @@ import { orNotFound, uuidOr404 } from '@/core/http/page-guard'
 import { canDisposeAsset } from '@/core/domain/auth/policy'
 import { ManagerHead, ManagerTransferBox } from '@/core/ui/manager'
 import { PersonSub } from '@/core/ui/person-sub'
-import { cloudText, domainCheckText, endpointText, managerText, publicText } from '@/core/locales/ko'
+import { cloudText, domainCheckText, endpointText, managerText, osEditionText, publicText } from '@/core/locales/ko'
+import { osView } from '@/core/domain/os-name'
 import { autoKeysOf } from '@/core/domain/domain-check'
 import { EndpointLine } from '@/core/ui/endpoint-line'
 import { securityGrade } from '@/core/domain/security-grade'
@@ -326,7 +327,12 @@ export default async function AssetDetailPage(props: {
             {/* 숨긴 정보는 칸이 오지 않는다 — 줄째 그리지 않는다. "—" 는 값이 없다는 뜻이라 섞지 않는다(07-permissions) */}
             {'serial' in a && <><dt>{ko.fieldSerial}</dt><dd className="mono">{a.serial ?? '—'}</dd></>}
             <dt>{ko.fieldOsProduct}</dt>
-            <dd>{[a.osProduct, a.osRelease, a.osEdition].filter(Boolean).join(' ') || '—'}</dd>
+            <dd>{(() => {
+              // 릴리스를 앞세우고 에디션은 이름 아래 보조 글자(screens/eol "OS 표기", 13-417 ③). 해석할 수 없으면 입력한 값 그대로
+              const v = osView(a.osProduct, a.osRelease, a.osEdition)
+              if (!v.name) return '—'
+              return <>{v.name}{v.edition && <span className="asset-page__os-edition">{osEditionText[v.edition]}</span>}</>
+            })()}</dd>
             {/* PC 보안 상태(13-278 ④) — 연동했고 수집 기록이 있을 때만. 연동 안 한 설치처 · 대상이 아닌 자산은 줄이 없다 */}
             {a.security && <><dt>{endpointText.label}</dt><dd><EndpointLine s={a.security} /></dd></>}
           </dl>
