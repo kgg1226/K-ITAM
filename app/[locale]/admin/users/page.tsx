@@ -1,4 +1,4 @@
-// 왼쪽 메뉴 계정 — 이 시스템에 로그인하는 계정(screens "사용자 계정", 03-flows 22). 최고 관리자만.
+// 왼쪽 메뉴 계정 — 이 시스템에 로그인하는 계정(screens "계정", 03-flows 22). 최고 관리자만.
 // 주소에 사람(`?user=`)이 없으면 로그인 계정 목록, 있으면 그 사람의 권한이다.
 import Link from 'next/link'
 import { notFound } from 'next/navigation'

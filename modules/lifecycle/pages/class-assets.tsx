@@ -5,7 +5,7 @@ import { ko } from '../locales/ko'
 import { assetHref, assetListHref } from '@/core/ui/links'
 
 /**
- * 분류 상세 — 이 분류의 자산(screens "분류 관리", 정본 `mockup/u12/Ex08-Classes.png`, 03-decisions 13-45). 그 분류와 하위 분류에 붙은
+ * 분류 상세 — 이 분류의 자산(screens "분류", 정본 `mockup/u12/Ex08-Classes.png`, 03-decisions 13-45). 그 분류와 하위 분류에 붙은
  * 자산 가운데 폐기를 뺀 최근 등록 10건(자산번호 · 이름 · 사용자 · 상태)과 "자산 목록에서 보기"(그 분류 아래 말단 분류들로 거른 목록).
  * 분류 화면(층 0)은 자리(`class.detail`)만 두고, 자산과 사용자 이름은 이 모듈이 자산 목록과 같은 판정으로 그린다.
  * 사용자 칸은 자산 목록처럼 늘 있고, 숨긴 이름은 빈칸이다(본인 자산만 이름이 있다 — 05-questions U4-3).

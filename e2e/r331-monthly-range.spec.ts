@@ -66,8 +66,8 @@ test('연 단위 · 월 단위로 기간의 묶음을 파일 하나로 받는다
 
   // 월 단위 — 두 칸의 기본은 가장 최근 묶음의 달. 한 달만 받는다
   await seg.getByRole('button', { name: '월 단위' }).click()
-  const from = monthly.getByRole('textbox', { name: '시작 달' })
-  const to = monthly.getByRole('textbox', { name: '끝 달' })
+  const from = monthly.getByRole('textbox', { name: '시작 월' })
+  const to = monthly.getByRole('textbox', { name: '종료 월' })
   await expect(to).toHaveValue(P1.replace('-', '/'))
   await expect(go).not.toHaveAttribute('title')
   const [m] = await Promise.all([page.waitForEvent('download'), go.click()])

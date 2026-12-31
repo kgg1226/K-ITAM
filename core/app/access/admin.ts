@@ -42,7 +42,7 @@ export function requireAdmin(ctx: Ctx) {
 
 export function reasonOf(raw: string | null | undefined): string {
   const v = raw?.trim() ?? ''
-  if (!v) throw new Invalid('변경 사유를 적어야 합니다.')
+  if (!v) throw new Invalid('변경 사유를 입력해야 합니다.')
   if (v.length > REASON_MAX) throw new Invalid(`변경 사유는 ${REASON_MAX}자까지입니다.`)
   return v
 }
@@ -630,7 +630,7 @@ export async function saveGroup(ctx: Ctx, input: SaveGroupInput): Promise<{ id: 
   requireAdmin(ctx)
   const reason = reasonOf(input.reason)
   const name = input.name.trim()
-  if (!name) throw new Invalid('그룹 이름을 적어야 합니다.')
+  if (!name) throw new Invalid('그룹 이름을 입력해야 합니다.')
   if (name.length > 40) throw new Invalid('그룹 이름은 40자까지입니다.')
   const description = input.description?.trim() || null
   const memberIds = [...new Set(input.memberIds)]
@@ -712,7 +712,7 @@ export async function deleteGroup(ctx: Ctx, input: { id: string; reason: string 
       where: { id: input.id }, select: { name: true, description: true, grants: true, _count: { select: { members: true } } },
     })
     if (!g) throw new NotFound()
-    if (g._count.members > 0) throw new Conflict(`소속 인원이 ${g._count.members}명 있는 그룹은 삭제할 수 없습니다. 먼저 인원을 빼십시오.`)
+    if (g._count.members > 0) throw new Conflict(`소속 인원이 ${g._count.members}명 있는 그룹은 삭제할 수 없습니다. 먼저 인원을 제외하십시오.`)
     await tx.permGroup.delete({ where: { id: input.id } })
     await tx.permissionChange.create({
       data: {
@@ -785,7 +785,7 @@ export async function listPermissionChanges(ctx: Ctx, opts: { take?: number } & 
   ])
   const uname = (id: string | null) => (id ? (users.find((u) => u.id === id)?.name || users.find((u) => u.id === id)?.email || '알 수 없는 계정') : null)
   const gname = (id: string | null, r: { after: unknown; before: unknown }) =>
-    id ? groups.find((g) => g.id === id)?.name ?? (r.before as { name?: string } | null)?.name ?? '지운 그룹' : null
+    id ? groups.find((g) => g.id === id)?.name ?? (r.before as { name?: string } | null)?.name ?? '삭제된 그룹' : null
   return rows.map((r) => ({
     id: r.id,
     at: kstStamp(r.at),

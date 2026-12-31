@@ -33,7 +33,7 @@ export const MANAGER_REASON_MAX = 200
 export function managerReasonOf(raw: string | null | undefined, fallback?: string): string {
   const v = raw?.trim() ?? ''
   if (!v && fallback) return fallback
-  if (!v) throw new Invalid('사유를 적어야 합니다.')
+  if (!v) throw new Invalid('사유를 입력해야 합니다.')
   if (v.length > MANAGER_REASON_MAX) throw new Invalid(`사유는 ${MANAGER_REASON_MAX}자까지입니다.`)
   return v
 }

@@ -395,7 +395,7 @@ export type JobDefaultsDto = {
   jobRoleId: string
   jobName: string
   lines: JobDefaultLineDto[]
-  /** `job_grade` 수정 — "기본 구성 수정" · "기본 라이선스 만들기" */
+  /** `job_grade` 수정 — "기본 라이선스 수정" · "기본 라이선스 추가" */
   canEdit: boolean
   /** 고를 거리 — 편집할 수 있을 때만 채운다 */
   choices: JobDefaultChoiceDto[]
@@ -435,7 +435,7 @@ export type PersonLicensesDto = {
   job: { id: string; name?: string } | null
   /** 그 직무에 기본 라이선스가 있는가 — 없으면 "기본 라이선스가 없습니다" */
   jobHasDefaults: boolean
-  /** "기본 구성 수정" · "기본 라이선스 만들기" — `job_grade` 수정 */
+  /** "기본 라이선스 수정" · "기본 라이선스 추가" — `job_grade` 수정 */
   canEditDefaults: boolean
   /** 라이선스 부여 묶음 — `software` 수정이고 재직일 때만. 그 직무의 기본이 미리 골라져 있다 */
   grant: null | {

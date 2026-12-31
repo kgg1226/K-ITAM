@@ -63,10 +63,10 @@ describe('정보 공개 범위 — 모듈 선언이 07-permissions 기본값 표
   })
 
   it('검사가 일한다 — 기본값 하나를 바꾼 표 · 줄이 빠진 표를 잡는다', () => {
-    const flipped = md.replace('| | 일련번호 `asset.serial` | 숨김 |', '| | 일련번호 `asset.serial` | 보임 |')
+    const flipped = md.replace('| | 시리얼 `asset.serial` | 숨김 |', '| | 시리얼 `asset.serial` | 보임 |')
     expect(flipped).not.toBe(md)
     expect(byKey(declared())).not.toEqual(byKey(tableRows(flipped)))
-    const dropped = md.replace(/\| \| 일련번호 `asset\.serial`[^\n]*\n/, '')
+    const dropped = md.replace(/\| \| 시리얼 `asset\.serial`[^\n]*\n/, '')
     expect(tableRows(dropped)).toHaveLength(16)
   })
 })

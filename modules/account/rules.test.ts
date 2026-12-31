@@ -228,12 +228,12 @@ describe('소프트웨어 삭제가 막히는 까닭 — 걸린 것만 한 문�
 
   it('넷 다 걸리면 넷을 한 문장에 — 이 차례로', () => {
     expect(softwareDeleteBlocked({ plans: 2, accounts: 3, contractTargets: 1, pastCost: 4 }))
-      .toBe('지울 수 없습니다 — 플랜 2개 · 계정 3개 · 계약 대상 · 지난 달 비용 기록')
+      .toBe('삭제할 수 없습니다 — 플랜 2개 · 계정 3개 · 계약 대상 · 비용 기록')
   })
 
   it('걸린 것만 — 계정 · 계약 대상', () => {
-    expect(softwareDeleteBlocked({ ...none, accounts: 1, contractTargets: 2 })).toBe('지울 수 없습니다 — 계정 1개 · 계약 대상')
-    expect(softwareDeleteBlocked({ ...none, pastCost: 1 })).toBe('지울 수 없습니다 — 지난 달 비용 기록')
+    expect(softwareDeleteBlocked({ ...none, accounts: 1, contractTargets: 2 })).toBe('삭제할 수 없습니다 — 계정 1개 · 계약 대상')
+    expect(softwareDeleteBlocked({ ...none, pastCost: 1 })).toBe('삭제할 수 없습니다 — 비용 기록')
   })
 
   it('걸린 것이 없으면 null — 지운다', () => {
@@ -241,7 +241,7 @@ describe('소프트웨어 삭제가 막히는 까닭 — 걸린 것만 한 문�
   })
 
   it('삭제 칸 설명은 넷을 모두 적는다', () => {
-    expect(ko.deleteSoftwareHelp).toBe('플랜 · 계정 · 계약 대상 · 지난 달 비용 기록이 없는 소프트웨어만 지울 수 있습니다. 복원할 수 없습니다.')
+    expect(ko.deleteSoftwareHelp).toBe('플랜 · 계정 · 계약 대상 · 비용 기록이 없는 소프트웨어만 삭제할 수 있습니다. 복원할 수 없습니다.')
   })
 })
 

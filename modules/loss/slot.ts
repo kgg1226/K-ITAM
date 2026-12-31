@@ -58,6 +58,8 @@ export const slot: Slot = {
       order: 10,
       // 자기 자산(관리자는 아무 자산)이고, 판정 중이 아니고, 폐기되지 않았을 때만(03-flows 8).
       can: (ctx, a) => canReportLost(ctx, a) && a.incidentStatus === 'NONE' && a.opStatus !== 'DISPOSED',
+      // 본인 임직원 상세의 보유 자산 줄에도(13-408 · 리뷰 R-361)
+      onPerson: true,
     },
   ],
 }

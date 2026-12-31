@@ -46,8 +46,8 @@ test('빈 칸으로 누르면 요청이 나가지 않고 그 칸 아래 알림, 
   const submit = page.getByRole('button', { name: '로그인' })
 
   await submit.click()
-  await expect(page.locator('#email-blank')).toHaveText('이메일을 적어 주십시오.')
-  await expect(page.locator('#password-blank')).toHaveText('비밀번호를 적어 주십시오.')
+  await expect(page.locator('#email-blank')).toHaveText('이메일을 입력하십시오.')
+  await expect(page.locator('#password-blank')).toHaveText('비밀번호를 입력하십시오.')
   await expect(page.locator('#email')).toBeFocused()
   await expect(page.locator('#email')).toHaveAttribute('aria-invalid', 'true')
   await expect(page.locator('#email')).toHaveAttribute('aria-describedby', 'email-blank')

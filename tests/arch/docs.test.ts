@@ -70,6 +70,7 @@ const PLAIN_WORDS: [RegExp, string][] = [
 const WORDS_EXEMPT = [
   'docs/rulebook/06-glossary.md',
   'docs/rulebook/06-glossary-screens.md',
+  'docs/rulebook/06-glossary-retired.md',
   'docs/rulebook/06-glossary-changes.md',
   'docs/rulebook/06-glossary-status.md',
   'docs/review/01-structure.md',

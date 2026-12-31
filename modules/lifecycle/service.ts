@@ -20,7 +20,7 @@ import type { AssetLoan, CarryOutReason } from '@/core/domain/asset/types'
 import { TODAY_DUE_DAYS, dayIndex, dayOf, dayOfJson, dayToDate, kstDayOf, kstDayRange, kstDayStart, kstStamp, kstToday, shiftDayYears, shiftDays } from '@/core/domain/day'
 import { showDate } from '@/core/ui/date'
 import { EXAMPLE_ASSET_NO_PREFIX, isExampleAssetNo } from '@/core/domain/asset-no-format'
-import { runCreateHooks, type CheckItem, type CheckPerson, type SearchHit } from '@/core/slots'
+import { personAssetActionsOf, runCreateHooks, type CheckItem, type CheckPerson, type SearchHit } from '@/core/slots'
 import { fileStore } from '@/core/infra/file-store'
 import { errFields, log } from '@/core/infra/log'
 import { purgeLogBefore, writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
@@ -1742,8 +1742,8 @@ export async function listRecoveryPlansNow(ctx: Ctx, limit: number): Promise<Rec
 
 /** 관리 책임자 처리 내역 알림에 적는 말 — 관리 책임자가 하는 동작만(07-permissions "관리 책임자가 맡은 객체에 할 수 있는 것") */
 const ACTION_REPORT: Record<Action, string> = {
-  ASSIGN: '자산을 할당했습니다', RETURN: '자산 회수를 접수했습니다', WIPE_DONE: '초기화 완료를 적었습니다',
-  REPAIR_IN: '수리 입고를 적었습니다', REPAIR_OUT: '수리 완료를 적었습니다', DISPOSE: '자산을 폐기했습니다',
+  ASSIGN: '자산을 할당했습니다', RETURN: '자산 회수를 접수했습니다', WIPE_DONE: '초기화 완료를 기록했습니다',
+  REPAIR_IN: '수리 입고를 기록했습니다', REPAIR_OUT: '수리 완료를 기록했습니다', DISPOSE: '자산을 폐기했습니다',
 }
 
 // ── 관리 책임자 지정과 이관 확인 (03-flows 21, 03-decisions 8-3, 단계 U-5b) ─────────────────
@@ -2084,7 +2084,7 @@ export async function deleteAttachment(ctx: Ctx, input: { id: string }): Promise
     })
   })
   await fileStore().delete(before.fileKey).catch((e) => {
-    log.warn({ attachmentId: before.id, ...errFields(e) }, '첨부 행은 지웠으나 파일을 지우지 못했다')
+    log.warn({ attachmentId: before.id, ...errFields(e) }, '첨부 행은 삭제했으나 파일을 삭제하지 못했다')
   })
 }
 
@@ -2177,7 +2177,7 @@ async function visiblePersonAssets(ctx: Ctx, personId: string) {
   const seeAll = canSeeField(ctx, fields.holder, { holderId: personId })
   const assets = await prisma.asset.findMany({
     where: { holderId: personId, opStatus: { not: 'DISPOSED' } },
-    select: { id: true, assetNo: true, name: true, managerId: true, opStatus: true },
+    select: { id: true, assetNo: true, name: true, managerId: true, opStatus: true, incidentStatus: true },
     orderBy: { assetNo: 'asc' },
   })
   const shown = seeAll ? assets : assets.filter((a) => canSeeField(ctx, fields.holder, { holderId: personId, managerId: a.managerId }))
@@ -2188,7 +2188,7 @@ async function visiblePersonAssets(ctx: Ctx, personId: string) {
 const CLASS_RECENT = 10
 
 /**
- * 분류 상세의 "이 분류의 자산"(조각 `class.detail`, screens "분류 관리", 03-decisions 13-45) — 그 분류와 하위 분류에 붙은 자산 가운데
+ * 분류 상세의 "이 분류의 자산"(조각 `class.detail`, screens "분류", 03-decisions 13-45) — 그 분류와 하위 분류에 붙은 자산 가운데
  * 폐기를 뺀 **최근 등록 10건**과 전체 수. 자산 목록과 같은 조회 권한이고, 사용자 이름은 자산 목록의 줄과 같은 판정(`holderOf`)이다.
  * 하위 분류는 `classification.reads` 가 준다 — 자산은 말단에만 붙는다.
  */
@@ -2248,9 +2248,14 @@ export async function getPersonAssets(ctx: Ctx, personId: string): Promise<Perso
   const rows = shown.map((a) => {
     const at = assignedAt.get(a.id)
     const opStatus = a.opStatus as PersonAssetsDto['rows'][number]['opStatus']
+    const returnable = opStatus === 'IN_USE' && canWriteAsset(ctx, { managerId: a.managerId })
+    // 본인 상세에서 [회수 접수] 가 없는 줄은 위 층 모듈의 동작(사고 신고) 하나 — 버튼은 한 줄에 하나다(13-408 ②)
+    const act = returnable ? undefined
+      : personAssetActionsOf(ctx, { id: a.id, holderId: personId, opStatus: a.opStatus, incidentStatus: a.incidentStatus })[0]
     return {
       id: a.id, assetNo: a.assetNo, name: a.name, assignedOn: at ? kstToday(at) : null, opStatus,
-      ...(opStatus === 'IN_USE' && canWriteAsset(ctx, { managerId: a.managerId }) ? { returnable: true as const } : {}),
+      ...(returnable ? { returnable: true as const } : {}),
+      ...(act ? { act } : {}),
     }
   })
   return { rows, canAssign: await canAssignTo(ctx, personId) }

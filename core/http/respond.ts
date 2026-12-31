@@ -82,7 +82,7 @@ function zodMessage(e: ZodError): string {
   const key = first.path.findLast((p): p is string => typeof p === 'string')
   const word = key !== undefined && Object.hasOwn(CHANGE_FIELD_WORDS, key) ? CHANGE_FIELD_WORDS[key]! : null
   if (!word) return '입력이 올바르지 않습니다.'
-  if (first.code === 'too_big' && first.origin === 'string') return `${word} 칸은 ${first.maximum}자까지 적으십시오.`
+  if (first.code === 'too_big' && first.origin === 'string') return `${word} 칸은 ${first.maximum}자까지 입력하십시오.`
   if (first.code === 'too_small' && first.origin === 'string' && first.minimum === 1) return `${word} 칸을 채워야 합니다.`
   return `${word} 칸의 값이 올바르지 않습니다.`
 }

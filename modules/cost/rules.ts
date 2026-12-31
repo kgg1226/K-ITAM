@@ -1363,11 +1363,11 @@ export function fxBlockReason(
     // 기준일이 시스템 도입 전이면 그 날짜 고시가 아예 없다. 과거 계약을 옮겨 적는
     // 초기 작업에서 늘 걸리므로, 수집기 문제처럼 읽히지 않게 날짜를 함께 적는다.
     return `${showDate(fxLookupDay(baseDay, today))} 이전의 ${currency} 고시 환율이 없습니다. ` +
-      '자동 적용을 끄고 당시 적용 환율을 직접 적으십시오.'
+      '자동 적용을 끄고 당시 적용 환율을 직접 입력하십시오.'
   }
   if (found.ageDays > FX_MAX_AGE_DAYS) {
     return `가장 최근 ${currency} 고시가 ${showDate(found.on)} 자로 ${found.ageDays}일 지났습니다. ` +
-      '자동 적용을 끄고 직접 적으십시오.'
+      '자동 적용을 끄고 직접 입력하십시오.'
   }
   return null
 }

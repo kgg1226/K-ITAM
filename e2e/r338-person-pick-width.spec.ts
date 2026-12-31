@@ -19,7 +19,7 @@ const noOverflow = (page: Page) => page.evaluate(() => document.documentElement.
 const code = () => Array.from({ length: 3 }, () => String.fromCharCode(65 + randomInt(26))).join('')
 const blank = { serial: null, attrs: {}, model: null, osProduct: null, osRelease: null, osEdition: null, warrantyUntil: null, eolUntil: null }
 
-test('자산 상세 할당 · 자산 목록 사용자 지정 — 빈 선택 칸의 너비와 빈 칸 글 (R-338)', async ({ page }) => {
+test('자산 상세 할당 · 자산 목록 할당 — 빈 선택 칸의 너비와 빈 칸 글 (R-338)', async ({ page }) => {
   const errors = watchErrors(page)
   const tag = uniqueTag(5)
   const top = await post(page, '/api/classification/classes', { parentId: null, name: `E2E 너비 ${tag}`, code: code() })
@@ -41,18 +41,18 @@ test('자산 상세 할당 · 자산 목록 사용자 지정 — 빈 선택 칸�
       await pickPerson(panel, panel.locator('#holder'), person.name, person.id)
       await expect(panel.locator('#holder')).toHaveText(person.name)
       expect(await width(holder)).toBe(empty) // 이름을 선택해도 너비가 변하지 않는다
-      await panel.getByRole('button', { name: `${person.name} 선택 지우기` }).click()
+      await panel.getByRole('button', { name: `${person.name} 선택 해제` }).click()
       expect(await width(holder)).toBe(empty)
     } else {
       expect(empty).toBeGreaterThan(300) // 줄 전체
       expect(await noOverflow(page)).toBe(0)
     }
 
-    // 자산 목록 › 자산 선택 › [사용자 지정]
+    // 자산 목록 › 자산 선택 › [할당]
     await page.goto(`/ko/assets?q=${encodeURIComponent(`E2E 너비 노트북 ${tag}`)}`)
     await page.getByRole('checkbox', { name: '이 페이지의 자산 모두 선택' }).check()
     const bar = page.locator('.bulk-bar')
-    await bar.getByRole('button', { name: '사용자 지정' }).click()
+    await bar.getByRole('button', { name: '할당' }).click()
     await expect(bar.locator('#bulk-holder')).toHaveText('사용자 선택')
     const pick = bar.locator('.pick--one')
     if (vw === 1280) expect(await width(pick)).toBeGreaterThanOrEqual(180)

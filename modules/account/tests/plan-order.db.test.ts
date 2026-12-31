@@ -96,7 +96,7 @@ describe('소프트웨어 삭제가 막히는 까닭 — 걸린 것을 다 센 �
     }
     const err = await deleteSoftware(admin, sw.id).catch((e: unknown) => e)
     expect(err).toBeInstanceOf(Conflict)
-    expect((err as Error).message).toBe('지울 수 없습니다 — 플랜 1개 · 계정 3개')
+    expect((err as Error).message).toBe('삭제할 수 없습니다 — 플랜 1개 · 계정 3개')
     expect(await prisma.software.count({ where: { id: sw.id } })).toBe(1)
     expect(await prisma.softwareAccount.count({ where: { softwareId: sw.id } })).toBe(3)
   })

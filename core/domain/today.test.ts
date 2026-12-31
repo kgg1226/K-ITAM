@@ -88,13 +88,13 @@ describe('오늘 할 일 구역 나누기(13-376 · 13-377 · 13-378 · 리뷰 R
     expect(reasonsSub([], more)).toBeNull()
     expect(reasonsSub(['사람 없음'], more)).toBe('사람 없음')
     expect(reasonsSub(['사람 없음', '이메일 중복'], more)).toBe('사람 없음 · 이메일 중복')
-    expect(reasonsSub(['퇴사자 사용', '책임자 퇴사', '연동에 없음'], more)).toBe('퇴사자 사용 · 책임자 퇴사 외 1')
+    expect(reasonsSub(['퇴사자 사용', '관리 책임자 퇴사', '연동에 없음'], more)).toBe('퇴사자 사용 · 관리 책임자 퇴사 외 1')
   })
 
   it('0건이라 사유가 없으면 세는 사유 전체를 같은 규칙으로(13-377 ③)', () => {
     const more = (n: number) => `외 ${n}`
     expect(reasonsSub([], more, ['사람 없음', '이메일 중복'])).toBe('사람 없음 · 이메일 중복')
-    expect(reasonsSub([], more, ['퇴사자 사용', '책임자 퇴사', '연동에 없음'])).toBe('퇴사자 사용 · 책임자 퇴사 외 1')
+    expect(reasonsSub([], more, ['퇴사자 사용', '관리 책임자 퇴사', '연동에 없음'])).toBe('퇴사자 사용 · 관리 책임자 퇴사 외 1')
     expect(reasonsSub(['이메일 중복'], more, ['사람 없음', '이메일 중복'])).toBe('이메일 중복')
   })
 })

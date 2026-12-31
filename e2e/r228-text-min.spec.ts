@@ -109,7 +109,7 @@ test('보안 지원 종료 — OS 가 적힌 자산이 없을 때 빈 상태는 
   await page.setViewportSize({ width: 1280, height: 900 })
   await light(page, '/ko/eol')
   await noHelp(page, '보안 지원 종료')
-  await expect(page.locator('.eol__empty').first()).toHaveText('OS 가 적힌 자산이 없습니다.')
+  await expect(page.locator('.eol__empty').first()).toHaveText('OS 가 입력된 자산이 없습니다.')
   await expect(page.locator('.eol__hw .eol__empty')).toHaveText('등록된 모델이 없습니다.')
   await shot(page, 'r228-eol-empty-light-1280')
   expect(errors).toEqual([])

@@ -8,7 +8,7 @@ import { watchErrors } from './helpers'
  * 기록 버튼은 지난달분이 아직 없을 때만 보이므로 **빈 테스트 DB 에서만 돈다** — `E2E_EMPTY_DB=1`. 저장은 하지 않는다(R-177 테스트와 함께 돌아도 됨).
  * 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r181/).
  */
-const MSG = '이상 있음이면 메모를 적어야 합니다.'
+const MSG = '이상 있음이면 메모를 입력해야 합니다.'
 
 test('빈 메모 · 공백 메모 모두 앱 문구로 막고 저장 요청이 없다 (R-181)', async ({ page }) => {
   test.skip(process.env.E2E_EMPTY_DB !== '1', '빈 테스트 DB 에서만 — E2E_EMPTY_DB=1')

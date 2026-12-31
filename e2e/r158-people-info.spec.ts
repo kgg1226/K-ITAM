@@ -169,7 +169,7 @@ test('권한 — 임직원 조회만이면 직무 카드 · 보유 자산 줄 �
     await expect(card(only.user, '조직별 재직자')).toBeVisible()
     await expect(card(only.user, '조직별 재직자').locator('.info-card__foot')).toHaveCount(0)
     await expect(only.user.locator('.people__held')).toHaveCount(0)
-    await expect(only.user.locator('.people__table th', { hasText: '메일' })).toHaveCount(1)
+    await expect(only.user.locator('.people__table th', { hasText: '이메일' })).toHaveCount(1)
     expect(await overflowsX(only.user)).toBe(false)
   } finally {
     await only.cleanup()
@@ -191,7 +191,7 @@ test('권한 — 임직원 조회만이면 직무 카드 · 보유 자산 줄 �
     await statusMatchesTable(plain.user)
     await expect(card(plain.user, '직무')).toHaveCount(0)
     await expect(card(plain.user, '조직별 재직자').locator('.info-card__foot')).toHaveCount(0)
-    await expect(plain.user.locator('.people__table th', { hasText: '메일' })).toHaveCount(0)
+    await expect(plain.user.locator('.people__table th', { hasText: '이메일' })).toHaveCount(0)
   } finally {
     await plain.cleanup()
   }

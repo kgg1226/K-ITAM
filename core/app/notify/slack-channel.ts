@@ -103,7 +103,7 @@ export async function saveSlackChannel(ctx: Ctx, input: { token?: string; channe
   if (!picked) throw new Invalid('선택한 채널에 Slack 앱이 참여하고 있지 않습니다. 채널을 다시 조회하십시오.')
 
   await prisma.$transaction(async (tx) => {
-    if ((await messengerTarget(tx)).kind !== 'SLACK') throw new Conflict('그 사이 메신저가 변경되었습니다. 화면을 새로 고치십시오.')
+    if ((await messengerTarget(tx)).kind !== 'SLACK') throw new Conflict('그 사이 메신저가 변경되었습니다. 화면을 새로고침하십시오.')
     const before = await tx.slackConnection.findUnique({ where: { id: 1 }, select: { channelId: true, channelName: true } })
     const channel = { channelId: picked.id, channelName: picked.name, savedAt: now, savedBy: ctx.userId }
     if (sealed === null) {

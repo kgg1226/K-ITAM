@@ -15,7 +15,7 @@
 
 **조회는 전사 공개, 변경은 관리자.** 수십 명 규모에서 본인 자산만 보이게 하면 자산 목록·조직 필터·일괄 선택이 쓸모없어진다.
 
-**다만 계정은 예외다.** 소프트웨어와 좌석 수는 전사 공개하되 **계정 목록은 자기 것만** 본다. 일반 직원이 타인의 계정을 목록으로 볼 일이 없고, 계정 식별자(`ops-root` 같은)와 관리자 여부는 공격 표면이기 때문이다. 공용 계정 접근자 명단과 퇴사자 회수 대기는 담당자만 본다.
+**다만 계정은 예외다.** 소프트웨어와 좌석 수는 전사 공개하되 **계정 목록은 자기 것만** 본다. 일반 직원이 타인의 계정을 목록으로 볼 일이 없고, 계정 식별자(`ops-root` 같은)와 관리자 여부는 공격 표면이기 때문이다. 공용 계정 접근 가능자 명단과 퇴사자 회수 대기는 담당자만 본다.
 
 다만 **비용과 로그인 이력은 조회도 제한한다.** 역할에 따라 dto 에서 필드를 제외하는 방식으로 처리한다.
 
@@ -36,7 +36,7 @@
 | 그 밖의 계정 | **최고 관리자가 만든다**(2026-11-23, U-7). 왼쪽 메뉴 계정(`/admin/users`)의 [계정 생성]에서 임직원을 선택하면 임시 비밀번호로 계정을 만들고 첫 로그인 때 변경하게 한다(`mustChangePassword`). 임시 비밀번호는 만든 화면에 **한 번만** 보이고 저장하지 않는다. SSO 로 전환하면 이 경로는 SSO 첫 로그인으로 변경된다 — 설치처가 회사 계정 로그인을 켜면 첫날부터 이 경로를 사용하고, 명단 재직자만 첫 로그인 때 계정이 생긴다(2026-12-20, 03-decisions 13-282 · 03-flows 32) |
 | 회사 계정 첫 로그인 (회사 계정을 켠 설치처) | 공급자가 알려 준 이메일이 임직원 명단에 **재직**으로 있을 때만 일반 사용자 계정이 생긴다. 명단 밖 · 휴직 · 퇴사는 거절하고 사유는 로그인 이력에만 남긴다. 같은 이메일의 계정이 있으면 새로 만들지 않고 연결한다 — 계정 생성은 이때 비밀번호 없이 계정만 만들어 권한 그룹을 미리 배정하게 한다. 이 경로는 회사 계정 공급자 하나만 믿고, 공급자가 확인했다고 한 이메일(`email_verified` 참)만 쓴다. 최고 관리자 계정에는 연결하지 않는다 — 비밀번호 로그인은 최고 관리자만 남는다(비상용, 2026-12-20 리뷰 296) |
 
-**알림을 받을 수 있는 사람은 알림 종류마다 `07-permissions-users.md` "동작이 어느 항목을 따르나" 표의 한 행을 따른다**(2026-11-19, 03-decisions E-3 — 2026-11-23 에 역할을 권한 항목으로 변경했다). 보안 사고 신고는 "보안 사고 판정", 새 기기 로그인은 "로그인 이력 조회" 처럼 — 알림이 권한 밖의 정보를 보여 주지 않게. 종류와 행의 짝은 03-flows 17 의 표가 정본이고, 코드는 그 행의 정책 함수를 호출한다(`core/domain/auth/policy.ts` 의 `canReceive`). 할당·해제 요청 알림은 예외로 **그 소프트웨어의 관리 책임자**가 받는다(03-flows 21). 받을 알림이 하나도 없는 사람에게는 알림함이 없다. 받는 계정을 아무도 정하지 않은 종류는 최고 관리자가 받는다(E-4).
+**알림을 받을 수 있는 사람은 알림 종류마다 `07-permissions-users.md` "동작이 어느 항목을 따르나" 표의 한 행을 따른다**(2026-11-19, 03-decisions E-3 — 2026-11-23 에 역할을 권한 항목으로 변경했다). 보안 사고 신고는 "보안 사고 판정", 새 기기 로그인은 "로그인 이력 조회" 처럼 — 알림이 권한 밖의 정보를 보여 주지 않게. 종류와 행의 짝은 03-flows 17 의 표가 정본이고, 코드는 그 행의 정책 함수를 호출한다(`core/domain/auth/policy.ts` 의 `canReceive`). 할당·해제 요청 알림은 예외로 **그 소프트웨어의 관리 책임자**가 받는다(03-flows 21). 받을 알림이 하나도 없는 사람에게는 알림함이 없다. 수신 계정을 아무도 정하지 않은 종류는 최고 관리자가 받는다(E-4).
 
 ## 객체 단위 인가 — 네 지점 (절대 규칙 7)
 
@@ -57,11 +57,11 @@
 | `/api/exports/[id]` | `getExportFile` | `canReadExport` | 묶음 행 |
 | `/api/exports/range` | `getExportRangeFile` | `canReadExport` | 묶음 행(기간 안의 행마다 — 권한이 없는 묶음은 빼고, 담을 묶음이 없으면 404. 2026-12-29, 03-decisions 13-390 ② · 리뷰 R-331) |
 | `/api/import/template` | `getImportTemplate` | `canImportAssets` | — (CSV 예시 파일. 선택한 분류의 속성 정의와 예시 값만 담고 자산 값은 없다 — 2026-11-25 단계 U-9) |
-| `/api/cost/purchase-import/template` | `getPurchaseImportTemplate` | `canManageCost` | — (구매 정보 가져오기 예시 CSV. 구매가와 취득일이 둘 다 빈 자산의 자산번호 · 이름만 포함한다. 자산마다 `canWritePurchase`(관리 책임자)로 필터링해 쓸 수 없는 자산과 계약 연동 자산은 넣지 않는다 — 2026-12-17 리뷰 R-192, 03-flows 14-2) |
+| `/api/cost/purchase-import/template` | `getPurchaseImportTemplate` | `canManageCost` | — (구매 정보 가져오기 예시 CSV. 구매가와 취득일이 둘 다 빈 자산의 자산번호 · 이름만 포함한다. 자산마다 `canWritePurchase`(관리 책임자)로 필터링해 쓸 수 없는 자산과 계약 연결 자산은 넣지 않는다 — 2026-12-17 리뷰 R-192, 03-flows 14-2) |
 | `/api/directory/people/import/template` | `getPeopleImportTemplate` | `canManageDirectory` | — (임직원 가져오기 예시 CSV. 열 다섯 개와 지어낸 예시 두 줄만, 원장 값은 없다 — 2026-12-16 리뷰 R-176, 03-flows 14-1) |
 | `/api/directory/people/[id]/pledges/[pledgeId]` | `getPledgeFile` | `canManageDirectory` | — (서약서. 정책은 사람마다 다르지 않다 — 대신 서약 행의 사람이 주소의 사람 id 와 같아야 하고, 아니면 404. 2026-12-20, 03-decisions 13-284 · 리뷰 R-238) |
 | `/api/account/software/[id]/reviews/[reviewId]` | `getSoftwareReviewFile` | `canReadSoftware` | — (보안 검토 문서. 소프트웨어 조회는 누구나라 정책이 소프트웨어마다 다르지 않다 — 대신 검토 행의 소프트웨어가 주소의 소프트웨어 id 와 같아야 하고, 아니면 404. 2026-12-20, 03-decisions 13-285 · 리뷰 R-239) |
-| `/api/cost/contracts/[id]/security/[recordId]` | `getContractSecurityFile` | `canSeeCost` | — (계약 보안 조항 협약서, 2026-12-24 리뷰 R-275. 정책은 계약마다 다르지 않다 — 대신 기록 행이 주소의 계약 또는 그 갱신 사슬 앞 계약의 것인지 확인한 뒤에 파일을 읽는다. 기능 `vendor-security` 가 꺼져 있으면 404) |
+| `/api/cost/contracts/[id]/security/[recordId]` | `getContractSecurityFile` | `canSeeCost` | — (계약 보안 조항 협약서, 2026-12-24 리뷰 R-275. 정책은 계약마다 다르지 않다 — 대신 기록 행이 주소의 계약 또는 그 갱신 사슬 이전 계약의 것인지 확인한 뒤에 파일을 읽는다. 기능 `vendor-security` 가 꺼져 있으면 404) |
 | `/api/directory/key-roles` | `getKeyRoleListFile` | `canReadKeyRoleList` | — (주요 직무자 명단 CSV — 이름 · 조직 · 직책 · 직무 · 보안 등급 · 상태. 정기 점검 "주요 직무자 재검토" 줄을 볼 수 있는 사람(최고 관리자 · 기능 `key-roles` 켜짐)만, 정책이 사람마다 다르지 않다. 이메일은 포함하지 않는다. 다운로드할 때마다 개인정보 접속기록 한 줄(03-flows 26 "주요 직무자 재검토 줄") — 2026-12-23, 03-decisions 13-301 · 리뷰 R-255) |
 | `/api/directory/people-sync-setup/file` | `getPeopleSyncPreviewFile` | `isSuperadmin` | — (임직원 자동 반영을 처음 켤 때의 등록 예정 목록 CSV — 이름 · 이메일 · 조직. 아직 원장에 없는 사람이라 대상 객체가 없다 — 기능 켜고 끄기와 같은 최고 관리자만. 저장하지 않고 공급자 목록을 요청 시점에 조회해 만든다. 다운로드할 때마다 개인정보 접속기록 한 줄 — 2026-12-25, 03-flows 14-3 · 03-decisions 13-357 · 리뷰 R-300) |
 | `/api/directory/training-import/template` | `getTrainingImportTemplate` | `canManageDirectory` | — (교육 이수 가져오기 예시 CSV. 열 둘과 지어낸 예시 두 줄(example.com)만, 원장 값은 없다 — 리뷰 R-238) |

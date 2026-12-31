@@ -37,7 +37,7 @@ test('폐기 확인 — 자산번호 · 시리얼을 다시 적고 사유를 적
   // 대소문자 · 앞뒤 빈칸은 따지지 않는다
   await box.getByLabel('자산번호 다시 적기').fill(` ${assetNo.toLowerCase()} `)
   await box.getByLabel('시리얼 다시 적기').fill(serial.toLowerCase())
-  await expect(box).toContainText('폐기 사유를 적으십시오.')
+  await expect(box).toContainText('폐기 사유를 입력하십시오.')
   await expect(go).toBeDisabled()
   await box.getByLabel('폐기 사유').fill('노후로 수리 불가')
   await expect(go).toBeEnabled()
@@ -94,7 +94,7 @@ test('폐기 목록 — 탭 줄 · 제목 자리가 보안 지원 종료와 같�
   const w = (await wrap.boundingBox())!
   const cert = (await wrap.getByRole('columnheader', { name: '확인서' }).boundingBox())!
   expect(cert.x + cert.width).toBeLessThanOrEqual(w.x + w.width + 0.5)
-  // 글자에 맞춘 열(폐기 일시 · 자산번호 · 확인서)은 1280px 에서 잘리지 않는다 — 폐기 일시는 시각까지 적는다
+  // 글자에 맞춘 열(폐기 시각 · 자산번호 · 확인서)은 1280px 에서 잘리지 않는다 — 폐기 시각는 시각까지 적는다
   const first = wrap.locator('tbody tr').first()
   for (const i of [0, 1, -1]) {
     const cell = i < 0 ? first.locator('td').last() : first.locator('td').nth(i)
@@ -106,7 +106,7 @@ test('폐기 목록 — 탭 줄 · 제목 자리가 보안 지원 종료와 같�
   await page.goto('/ko/disposed')
   expect(await page.getByRole('region', { name: '폐기한 자산' }).evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-  // 스크롤 래퍼 안에서도 폐기 일시는 시각까지 잘리지 않는다(리뷰 R-166)
+  // 스크롤 래퍼 안에서도 폐기 시각는 시각까지 잘리지 않는다(리뷰 R-166)
   const at = page.getByRole('region', { name: '폐기한 자산' }).locator('tbody tr').first().locator('td').first()
   await expect(at).toHaveText(/^\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}$/)
   expect(await at.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)

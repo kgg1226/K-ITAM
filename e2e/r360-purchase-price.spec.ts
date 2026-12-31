@@ -26,10 +26,10 @@ test('한 번의 등록으로 취득일 · 구매가가 저장되고, 상세는 
 
   // 저장이 400 이면 적은 값은 그대로 남는다(서버의 판정 메시지만 보인다)
   await page.route('**/api/lifecycle/assets', (r) => r.request().method() === 'POST'
-    ? r.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ message: '구매가는 0 이상의 원 단위 정수로 적으십시오.' }) })
+    ? r.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ message: '구매가는 0 이상의 원 단위 정수로 입력하십시오.' }) })
     : r.continue())
   await page.getByRole('button', { name: '저장' }).click()
-  await expect(page.getByText('구매가는 0 이상의 원 단위 정수로 적으십시오.')).toBeVisible()
+  await expect(page.getByText('구매가는 0 이상의 원 단위 정수로 입력하십시오.')).toBeVisible()
   await expect(price).toHaveValue('1890000')
   await expect(page.getByRole('textbox', { name: '취득일' })).toHaveValue('2026/12/30')
   await page.unroute('**/api/lifecycle/assets')
@@ -63,10 +63,10 @@ test('한 번의 등록으로 취득일 · 구매가가 저장되고, 상세는 
 
   // 저장에 실패하면 칸을 닫지 않는다
   await page.route('**/api/cost/assets/*/purchase', (r) =>
-    r.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ message: '취득일은 YYYY-MM-DD 로 적으십시오.' }) }))
+    r.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ message: '취득일은 YYYY-MM-DD 로 입력하십시오.' }) }))
   await boxPrice.fill('2000000')
   await box.getByRole('button', { name: '저장' }).click()
-  await expect(box.getByRole('alert')).toHaveText('취득일은 YYYY-MM-DD 로 적으십시오.')
+  await expect(box.getByRole('alert')).toHaveText('취득일은 YYYY-MM-DD 로 입력하십시오.')
   await expect(boxPrice).toBeVisible()
   await expect(boxPrice).toHaveValue('2000000')
   await page.unroute('**/api/cost/assets/*/purchase')

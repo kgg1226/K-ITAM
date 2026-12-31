@@ -70,7 +70,7 @@ test('r243 열람 · 가림 끈 내보내기 사유 — 탭에 남는다', async
     await page.goto('/ko/exports')
     const form = page.locator('.exports__new')
     await expect(form.getByRole('combobox', { name: '내보내기 사유' })).toHaveCount(0)
-    await form.getByRole('switch', { name: '개인정보 가리기' }).click()
+    await form.getByRole('switch', { name: '개인정보 마스킹' }).click()
     const reason = form.getByRole('combobox', { name: '내보내기 사유' })
     await expect(reason).toBeVisible()
     await expect(form.getByRole('button', { name: '다운로드' })).toBeDisabled()

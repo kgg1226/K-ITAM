@@ -36,7 +36,7 @@
 | 등급 | 상속할 직무가 없어 지금 등급 그대로(직무 없는 사람에게 배정할 때와 같다) |
 | 사용 중의 규칙 | 사용 중 자산은 사람 또는 공용 중 하나를 가진다. 수리 완료 · 반납도 공용이면 사용 중으로 전환한다. 회수 접수는 사용 조직을 그대로 두고(초기화 전까지 그 조직의 기기), 초기화 완료 · 폐기 때 비운다. 사람에게 다시 배정하려면 회수 → 초기화를 거친다(전이표 그대로) |
 | 보조저장매체 | 공용으로 배정하지 않는다 — 대여는 사람에게만(28) |
-| 조직 삭제 | 공용 자산이 있는 조직은 삭제하지 못한다 — "공용 자산이 n대 있어 지울 수 없습니다."(소속 임직원 · 하위 조직과 같은 형식, 리뷰 385). 조직을 삭제해 사용 중 자산의 사용자 칸이 이력 없이 비워지는 경로를 차단한다(외래 키 `RESTRICT`) |
+| 조직 삭제 | 공용 자산이 있는 조직은 삭제하지 못한다 — "공용 자산이 n대 있어 삭제할 수 없습니다."(소속 임직원 · 하위 조직과 같은 형식, 리뷰 385). 조직을 삭제해 사용 중 자산의 사용자 칸이 이력 없이 비워지는 경로를 차단한다(외래 키 `RESTRICT`) |
 | 목록 | 사용자 열에 "공용 · 재무팀" — "공용" 은 일반 글자, 조직 이름은 보조색(`--tx2`), 태그 없음. 사용자 필터(여럿 선택) 맨 위 값 "공용"(`holderId=shared`) — 선택하면 공용 자산만(사람과 함께 선택하면 둘 중 하나). 조직 필터는 지금처럼 사람의 조직만 본다 |
 | 상세 | 사용자 카드 큰 글자 "공용", 아래 줄에 사용 조직 |
 | 공개 범위 | 사용자 이름(`asset.holder`)과 같다 — 숨김이면 "공용 · 조직" 도, 필터 값 "공용" 도 없다(숨긴 값을 필터로 알아내지 못하게) |
@@ -141,10 +141,10 @@
 | 어디서 | **자산 상세에서만.** 자산 목록의 일괄 처리에는 폐기가 없다(13-10 — 일괄 상태 변경은 회수 · 초기화 완료 · 수리 입고 · 수리 완료) |
 | 확인 | 확인 창에서 **자산번호와 시리얼을 사람이 다시 기재한다.** 둘 다 맞아야 "폐기" 가 켜진다. 시리얼이 없는 자산은 자산번호만. **서버도 받은 두 값을 다시 대조한다** — 화면을 건너 api 를 호출해도 맞지 않으면 차단한다. **사유 한 줄도 받는다(필수)** — 지금은 폐기에 사유가 없어 `폐기 자산.csv` 의 사유 칸이 비었다. 사유는 폐기 이벤트에 남고, 폐기 목록 · 월별 내보내기가 그 값을 쓴다 |
 | 권한 · 전이 | 지금 그대로 — `asset` 삭제 권한, 재고 · 초기화 필요에서만(위 전이표) |
-| 폐기 목록 | 자산 화면의 탭 **"폐기"**(자산 · 지원 종료 · 보안 사고 · 실사 다음). 폐기한 자산만, 최근 폐기가 위. 열은 월별 내보내기의 `폐기 자산.csv` 와 같다 — 폐기 일시 · 자산번호 · 이름 · 분류 · 시리얼 · 모델 · 사유 · 수행자 — 와 폐기 확인서 첨부 여부. 기간(폐기 일시)으로 필터링한다. 자산번호를 클릭하면 자산 상세 |
+| 폐기 목록 | 자산 화면의 탭 **"폐기"**(자산 · 지원 종료 · 보안 사고 · 실사 다음). 폐기한 자산만, 최근 폐기가 위. 열은 월별 내보내기의 `폐기 자산.csv` 와 같다 — 폐기 시각 · 자산번호 · 이름 · 분류 · 시리얼 · 모델 · 사유 · 수행자 — 와 폐기 확인서 첨부 여부. 기간(폐기 시각)으로 필터링한다. 자산번호를 클릭하면 자산 상세 |
 | 자산번호 | **영구결번.** 폐기한 자산의 번호를 새 자산이 쓰지 않는다(02-data-model `asset.assetNo`). 아래 "자산번호를 바꿀 때" 의 "폐기된 자산의 번호도" 줄과 같은 규칙이다 |
 
-자산 목록의 필터 버튼 "폐기"(13-2)는 그대로 둔다 — 목록에서 폐기를 섞어 볼 때 쓰고, 폐기 목록은 폐기만의 열(일시 · 사유 · 수행자 · 확인서)을 보는 곳이다.
+자산 목록의 필터 버튼 "폐기"(13-2)는 그대로 둔다 — 목록에서 폐기를 섞어 볼 때 쓰고, 폐기 목록은 폐기만의 열(시각 · 사유 · 수행자 · 확인서)을 보는 곳이다.
 - **사고 상태는 운영 상태와 독립이다.** `incidentStatus = LOST` 여도 `opStatus` 는 그대로다.
 - **칸의 이름이 그 전이를 실행하는 동작이다.** 전이표가 허락하는 길이라도 그 칸의 동작이 아니면 차단한다. `REPAIR → IN_USE` 는
   "수리 완료 · 반납" 이므로 수리 중인 자산에 **할당**하지 않는다 — 통과하면 초기화 없이 다른 사람에게 넘어간다(리뷰 50 에서
@@ -210,7 +210,7 @@ flowchart TD
 
 | 대상 | 값 |
 |---|---|
-| 분류 | `CLASS_CREATE` `CLASS_UPDATE` `CLASS_DELETE` `CLASS_MOVE` — 옮기기는 하위 분류의 단계 변화까지 한 줄에 기재한다(20) |
+| 분류 | `CLASS_CREATE` `CLASS_UPDATE` `CLASS_DELETE` `CLASS_MOVE` — 이동은 하위 분류의 단계 변화까지 한 줄에 기재한다(20) |
 | 속성 정의 | `ATTR_CREATE` `ATTR_UPDATE` `ATTR_DELETE` |
 | 임직원 | `PERSON_CREATE` `PERSON_UPDATE` `PERSON_STATUS` `PERSON_LEFT` `PERSON_DISPOSE` `PERSON_PLEDGE`(보안 서약 기록, 34) `TRAINING_IMPORT`(교육 이수 가져오기 — 건수만, 34) `TRAINING_SYNC` · `PLEDGE_SYNC`(교육 이수 · 서약 자동 수집 — 건수만, 수행자 "자동 수집", 34) — 파기는 이름 · 이메일을 기재하지 않는다. 퇴사 되돌리기는 `PERSON_STATUS` 이고 사유를 함께 기재한다(18) |
 | 조직 | `ORG_CREATE` `ORG_UPDATE` `ORG_DELETE` — 조직장을 선택하거나 비운 것도 `ORG_UPDATE` 다. 조직장이 퇴사 · 조직 이동으로 비워지면 `after.reason` 에 "PERSON_LEFT" · "PERSON_MOVED" 를 함께 기재한다(이력 종류가 아니라 사유 값 — 6 "임직원의 조직이 바뀔 때", 2026-11-29) |
@@ -219,7 +219,7 @@ flowchart TD
 | 라이선스 플랜 | `PLAN_CREATE` `PLAN_UPDATE` `PLAN_DELETE` |
 | 계정 | `ACCOUNT_ASSIGN` `ACCOUNT_UPDATE` `ACCOUNT_RELEASE` — 관리 책임자 자격으로 했으면 `after.byManager`, 요청을 처리했으면 `after.requestId` 와 경로를 함께 기재한다(21) |
 | 할당·해제 요청 | `ACCOUNT_REQUEST_CREATE` `ACCOUNT_REQUEST_REJECT` `ACCOUNT_REQUEST_CANCEL` — 처리(할당 · 해제)는 위 `ACCOUNT_ASSIGN` · `ACCOUNT_RELEASE` 한 줄이 요청 id 와 함께 남는다(21, 2026-11-24 05-questions U5-6). 직무 기본 요청의 만들기 · 정리는 `source = system` 이고, 정리 · 대기 취소는 `after.reason`(퇴사 · 직무 변경 · 계정 생김)을 기재한다(21, 단계 U-8) |
-| 공용 계정 | `SHARED_RESPONSIBLE_CHANGE` — 이관 확인으로 책임자가 변경되었다(접근자 명단을 `after.access` 에 함께). 지정 요청 · 거절 · 취소는 `permission_change`(`MANAGER`)에만 남는다(21) · `SHARED_ACCESS_RECORD` — 관리 책임자 자격으로 기재했으면 `after.byManager` 와 경로 |
+| 공용 계정 | `SHARED_RESPONSIBLE_CHANGE` — 이관 확인으로 책임자가 변경되었다(접근 가능자 명단을 `after.access` 에 함께). 지정 요청 · 거절 · 취소는 `permission_change`(`MANAGER`)에만 남는다(21) · `SHARED_ACCESS_RECORD` — 관리 책임자 자격으로 기재했으면 `after.byManager` 와 경로 |
 | 계약 | `CONTRACT_CREATE` `CONTRACT_UPDATE` `CONTRACT_TERMINATE` `CONTRACT_ARCHIVE` `CONTRACT_DELETE` `CONTRACT_SECURITY`(보안 조항 확인 기록, 44) |
 | 결제 | `PAYMENT_CREATE` `PAYMENT_UPDATE` `PAYMENT_DELETE` |
 | 작업 기록 | `SITE_WORK`(서버 · 네트워크 작업 기록, 45 — 자산마다 한 줄, 같은 트랜잭션에 자산 이력 `SITE_WORK`) |
@@ -240,7 +240,7 @@ flowchart TD
 | 즉시 내보내기 | `EXPORT_GENERATED`(대상 종류 `instant_export`) — 파일을 만들어 내려주었다. 대상 · 기간 · 선택한 자산 수 · 변경 이력의 필터 · 가림 여부 · 대상별 행 수 · zip 의 SHA-256. 파일 내용은 기재하지 않는다(15 "즉시 내보내기") |
 | 첨부 | `ATTACHMENT_ADD` `ATTACHMENT_DELETE` |
 | 의견 | `FEEDBACK_SUBMITTED` — 의견 보내기로 한 줄을 만들었다(라벨 `의견 #n`, 제목은 포함하지 않는다) · `FEEDBACK_STATUS_CHANGED` — 상태를 변경했다(반려면 사유를 함께) · `FEEDBACK_ISSUE_LINKED` — 이슈 주소를 붙이거나 수정했다(24) · `FEEDBACK_PURGE` — 보관 기간(닫힌 뒤 3년)이 지나 삭제했다. 삭제한 건수와 기준일만(13-116) |
-| 알림 받는 계정 | `NOTIFICATION_RECEIVER_CHANGE` — 최고 관리자가 한 종류의 받는 계정을 변경했다. 변경 전과 뒤의 계정 목록(17) |
+| 알림 수신 계정 | `NOTIFICATION_RECEIVER_CHANGE` — 최고 관리자가 한 종류의 수신 계정을 변경했다. 변경 전과 뒤의 계정 목록(17) |
 | 운영 배포 | `DEPLOY`(대상 종류 `deploy`) — 운영 배포가 끝났다(성공 · 실패 모두). 커밋 · PR 번호 · 버전 · 결과 · 이전 버전 복귀 여부 · 실패 단계를 `after` 에 기재한다. `source = deploy`, 수행자 없음 — 화면 · 내보내기의 수행자는 "자동 배포"(05-operations "배포 기록과 성공 알림", 2026-12-22 13-304 · 리뷰 R-258) |
 | 보관 기간 정리 | `ASSET_EVENT_PURGE` `LOGIN_LOG_PURGE` `NOTIFICATION_PURGE` `CHANGE_LOG_PURGE` — 로그 표를 기간이 지나 삭제했다는 기록. `PI_ACCESS_PURGE` — 개인정보 접속기록 1년(36, 리뷰 R-243). `SESSION_PURGE` `DEVICE_COOKIE_PURGE` `BLOCK_PURGE` — 만료된 세션 · 마지막 사용 1년 지난 신뢰된 기기 · 해제 1년 지난 자동 차단을 삭제했다는 기록(13-275). **`*_PURGE` 는 `change_log` 3년 정리에서도 남는다**(5-4). 한 번에 한 줄, 삭제한 건수와 기준일(05-operations "보관 기간 정리 작업") |
 

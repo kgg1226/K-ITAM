@@ -23,7 +23,7 @@ test('플랜 요약 표의 시트 — 초과 · 미사용 · 같음(꼬리표 �
   const tag = uniqueTag(7)
   const sw = (await post<{ id: string }>(page, '/api/account/software', { name: `E2E 시트 표기 ${tag}`, vendor: null, type: 'SAAS', note: null }))!
   // 넘침(상한 1 · 3명) · 남음(상한 7 · 2명) · 같음(상한 2 · 2명) · 상한 없음(1명). 상한 숫자는 7 처럼 쓰는 수와 겹치지 않게 고른다
-  const plans = [['넘침', 1, 3], ['남음', 7, 2], ['같음', 2, 2], ['상한 없음', null, 1]] as const
+  const plans = [['넘침', 1, 3], ['남음', 7, 2], ['같음', 2, 2], ['무제한', null, 1]] as const
   let n = 0
   for (const [name, seatTotal, count] of plans) {
     // 넘는 할당은 막히므로(13-223) 상한 없이 만들어 할당한 뒤 상한을 정한다 — "넘침" 은 상한을 넘겨 쓰는 기존 데이터
@@ -65,11 +65,11 @@ test('플랜 요약 표의 시트 — 초과 · 미사용 · 같음(꼬리표 �
     await expect(seat('같음').locator('.seat__bar')).toHaveCount(1)
     await expect(seat('같음').locator('.tag')).toHaveCount(0)
     // 상한 없음 — 막대 없이 "사용 1시트", "무제한" · 분수 없음
-    await expect(seat('상한 없음')).toHaveText('사용 1시트')
-    await expect(seat('상한 없음').locator('.seat__bar')).toHaveCount(0)
+    await expect(seat('무제한')).toHaveText('사용 1시트')
+    await expect(seat('무제한').locator('.seat__bar')).toHaveCount(0)
 
     // 상한 숫자는 시트 칸 어디에도 없다 — 분수 꼴 · "무제한" · 상한 7
-    for (const name of ['넘침', '남음', '같음', '상한 없음']) {
+    for (const name of ['넘침', '남음', '같음', '무제한']) {
       const text = await seat(name).innerText()
       expect(text, name).not.toMatch(/\d+\s*\/\s*\d+|무제한/)
     }

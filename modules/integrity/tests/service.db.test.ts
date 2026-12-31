@@ -209,7 +209,7 @@ describe('가져오는 칸과 빼는 칸', () => {
     expect(JSON.stringify(p.rows[0])).toContain('무상 수리 만료')
     expect(JSON.stringify(p.rows[0])).not.toContain('보증 만료일')
     // 열 이름 뒤에 조사를 붙이지 않는다 — 고정된 말 "날짜 칸" 을 앞에(03-decisions 13-171 ④, 리뷰 R-80 라 ②)
-    expect(p.rows[0]!.errors).toEqual(['날짜 칸 무상 수리 만료: YYYY-MM-DD 로 적으십시오(받은 값: 2026-13-01).'])
+    expect(p.rows[0]!.errors).toEqual(['날짜 칸 무상 수리 만료: YYYY-MM-DD 로 입력하십시오(받은 값: 2026-13-01).'])
   })
 
   it('미리보기의 바뀌는 칸 — 속성은 묶음 하나가 아니라 바뀐 열쇠마다 한 줄(attrs.<열쇠>)이다(리뷰 R-80 라 ①)', async () => {
@@ -231,7 +231,7 @@ describe('가져오는 칸과 빼는 칸', () => {
     ])
   })
 
-  it('미리보기의 분류는 id 가 아니라 CSV 에 적는 분류 코드, 참/거짓은 예 · 아니오다(리뷰 R-82 가)', async () => {
+  it('미리보기의 분류는 id 가 아니라 CSV 에 적는 분류 코드, 참/거짓은 예 · 아니요다(리뷰 R-82 가)', async () => {
     const nb = await createClass(admin, { parentId: null, name: '노트북', code: 'NB' })
     const mon = await createClass(admin, { parentId: null, name: '모니터', code: 'MON' })
     await createAttrDef(admin, { classId: nb.id, key: 'mdm', label: 'MDM 등록', type: 'boolean', required: false, options: null })
@@ -247,7 +247,7 @@ describe('가져오는 칸과 빼는 칸', () => {
     expect(p.rows.map((r) => [r.kind, r.changes])).toEqual([
       ['UPDATE', [{ field: 'classId', oldValue: 'NB', newValue: 'MON' }]],
       ['UPDATE', [{ field: 'classId', oldValue: '(빈 칸)', newValue: 'NB' }]],
-      ['UPDATE', [{ field: 'attrs.mdm', oldValue: '아니오', newValue: '예' }]],
+      ['UPDATE', [{ field: 'attrs.mdm', oldValue: '아니요', newValue: '예' }]],
     ])
     // id 는 미리보기 어디에도 없다 — 저장 값(적용)은 그대로 id 다
     expect(JSON.stringify(p.rows)).not.toContain(nb.id)

@@ -73,7 +73,7 @@ test('내보내기 — 읽지 못한 날짜는 빈 칸이 아니라 꼴이 틀�
   const from = form.getByRole('textbox', { name: '시작일' })
   await from.fill('2026/02/30')
   await form.getByRole('button', { name: '다운로드' }).click()
-  await expect(form.locator('.exports__period .field-error')).toHaveText('날짜는 2026/11/25 형식으로 적으십시오.')
+  await expect(form.locator('.exports__period .field-error')).toHaveText('날짜는 2026/11/25 형식으로 입력하십시오.')
   await expect(from).toBeFocused()
 })
 

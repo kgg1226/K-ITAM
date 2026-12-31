@@ -32,7 +32,7 @@ test('임직원 상세 보유 자산 — [자산 할당]으로 두 대를 한 �
 
   await page.goto(`/ko/people/${person.id}`)
   const region = page.getByRole('region', { name: /보유 자산/ })
-  await expect(region.getByRole('columnheader')).toHaveText(['자산번호', '이름', '동작'])
+  await expect(region.getByRole('columnheader')).toHaveText(['자산번호', '이름', '작업'])
   const heldRow = region.getByRole('row', { name: new RegExp(`E2E 보유 노트북 ${tag}`) })
   await expect(heldRow.locator('.person-assets__on')).toHaveText(/^\d{4}\/\d{2}\/\d{2} 할당$/)
   const heldNo = (await heldRow.getByRole('link').textContent())!.trim()

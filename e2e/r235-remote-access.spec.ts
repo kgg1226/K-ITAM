@@ -40,7 +40,7 @@ test('원격 접속 기록 — 출처 칸 · 예시 CSV · 출처 열 · 외부 
   expect(tpl.status()).toBe(200)
   expect(tpl.headers()['content-disposition']).toContain('attachment')
   const body = await tpl.text()
-  expect(body).toContain('"일시","계정","출발지 IP","기기"')
+  expect(body).toContain('"시각","계정","출발지 IP","기기"')
   expect(body).toContain('@example.com')
   await expect(page.locator('main')).not.toContainText('열 —')
 

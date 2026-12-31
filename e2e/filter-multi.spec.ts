@@ -134,15 +134,15 @@ test('소프트웨어 — 시트 초과 OR 빈 시트 많음, AND 면 둘 다인
   // 예전 값(state=full)은 따라오지 않는다
   await expectQuery(page, [SQ, ['state', 'over']])
   await expect(cards).toHaveCount(2)
-  await button(page, '소프트웨어', /^빈 시트 많음/).click()
+  await button(page, '소프트웨어', /^미사용 시트 많음/).click()
   await expectQuery(page, [SQ, ['state', 'over'], ['state', 'idle']])
   await expect(cards).toHaveCount(2)
-  await expect(sentence(page)).toContainText('시트 초과 OR 빈 시트 많음')
+  await expect(sentence(page)).toContainText('시트 초과 OR 미사용 시트 많음')
   await andOf(page, '소프트웨어').click()
   await expectQuery(page, [SQ, ['state', 'over'], ['state', 'idle'], ['stateOp', 'and']])
   await expect(cards).toHaveCount(1)
   await expect(cards.first()).toContainText(`E2E 여럿 SW ${tag} 가`)
-  await expect(sentence(page)).toContainText('시트 초과 AND 빈 시트 많음')
+  await expect(sentence(page)).toContainText('시트 초과 AND 미사용 시트 많음')
 })
 
 test('계정 — 확인 필요 AND 관리 전용(퇴사자가 쓰던 관리 전용 계정), 결과 문장에 상태 OR · 소프트웨어', async ({ page }) => {

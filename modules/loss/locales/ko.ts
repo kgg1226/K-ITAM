@@ -67,7 +67,7 @@ export const ko = {
       '반출입 기록을 바로잡는다',
     ],
     OTHER: [
-      '한 조치를 사유에 적는다',
+      '조치 내용을 사유에 입력한다',
     ],
   } as Record<string, string[]>,
 
@@ -137,9 +137,9 @@ export const ko = {
     problem: {
       action: '조치를 선택해야 합니다.',
       shape: '날짜 형식이 맞지 않습니다.',
-      early: '탐지일보다 앞선 날짜는 적을 수 없습니다.',
-      future: '미래 날짜는 적을 수 없습니다.',
-      memo: '해당 없음은 사유를 적어야 합니다.',
+      early: '탐지일보다 앞선 날짜는 입력할 수 없습니다.',
+      future: '미래 날짜는 입력할 수 없습니다.',
+      memo: '해당 없음은 사유를 입력해야 합니다.',
       tooLong: '메모는 200자까지입니다.',
     } as Record<string, string>,
     /** 기준 일수 — 표 머리 숫자의 title */

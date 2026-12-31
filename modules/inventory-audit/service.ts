@@ -124,7 +124,7 @@ export async function listAuditRounds(ctx: Ctx): Promise<AuditRoundDto[]> {
 export async function createAuditRound(ctx: Ctx, input: { name: string }): Promise<{ id: string }> {
   requireAudit(ctx)
   const name = input.name.trim()
-  if (!name) throw new Invalid('회차 이름을 적어야 합니다. 예: 2026 연간 실사')
+  if (!name) throw new Invalid('회차 이름을 입력해야 합니다. 예: 2026 연간 실사')
   const targets = await listAuditTargetIds(ctx)
   return prisma.$transaction(async (tx) => {
     if (await tx.auditRound.findFirst({ where: { status: 'OPEN' }, select: { id: true } })) {

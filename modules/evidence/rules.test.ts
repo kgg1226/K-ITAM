@@ -29,7 +29,7 @@ const look: Lookup = {
   eventType: { REGISTER: '등록', ASSIGN: '배정', DISPOSE: '폐기', FIELD_CHANGE: '정보 수정' },
   source: { ui: '화면', system: '시스템' },
   contractCycle: { ANNUAL: '연간' },
-  yes: '예', no: '아니오',
+  yes: '예', no: '아니요',
 }
 
 const csv = (text: string) => parseCsv(text)
@@ -147,7 +147,7 @@ describe('배포 기록(03-flows 15 "배포 기록", 13-304 ② · 리뷰 R-258)
     expect(f.rows).toBe(2)
     const [head, ok, fail] = csv(f.text)
     expect(head).toEqual(['시각', '커밋', 'PR', '버전', '결과', '이전 버전 복귀', '실패 단계'])
-    expect(ok).toEqual(['2026-10-19 21:05', sha, '131', 'v0.2.0', '성공', '아니오', ''])
+    expect(ok).toEqual(['2026-10-19 21:05', sha, '131', 'v0.2.0', '성공', '아니요', ''])
     expect(fail).toEqual(['2026-10-19 11:18', sha.slice(0, 7), '', '', '실패', '예', '전환 뒤 헬스체크'])
   })
   it('목록.txt — 배포가 없던 달은 "이달 배포 없음"', () => {
@@ -231,7 +231,7 @@ describe('즉시 내보내기 — 로그인 이력 파일(03-decisions 13-30)', 
     const rows = csv(f.text)
     expect(rows[0]).toEqual(['시각', '결과', '실패 사유', '계정', 'IP', '기기', '새 기기'])
     expect(rows[1]).toEqual(['2026-11-29 09:00', '성공', '', '홍*동 (hon***@example.com)', '10.0.0.5', 'Chrome · macOS', '예'])
-    expect(rows[2]).toEqual(['2026-11-29 08:59', '실패', '이메일 또는 비밀번호 오류', 'adm***', '203.0.113.9', '', '아니오'])
+    expect(rows[2]).toEqual(['2026-11-29 08:59', '실패', '이메일 또는 비밀번호 오류', 'adm***', '203.0.113.9', '', '아니요'])
     expect(f.name).toBe('로그인 이력.csv')
   })
 })
@@ -291,7 +291,7 @@ describe('즉시 내보내기 — 소프트웨어 · K-ITAM 사용자 · 비용(
       { software: '위키', type: '내부 시스템', plan: null, used: null, cap: null, users: null, renewOn: null, manager: null },
     ]
     expect(csv(instantSoftwareFile(rows, true, '무제한').text)).toEqual([
-      ['소프트웨어', '종류', '플랜', '시트', '이용자', '갱신일', '관리 책임자'],
+      ['소프트웨어', '종류', '플랜', '시트', '사용자', '갱신일', '관리 책임자'],
       ['Talkbase', 'SaaS', 'Pro', '2 / 5', '2', '2026-12-31', '김*원'],
       ['Talkbase', 'SaaS', 'Viewer', '0 / 무제한', '3', '', '김*원'],
       ['위키', '내부 시스템', '', '', '', '', ''],
@@ -323,7 +323,7 @@ describe('즉시 내보내기 — 소프트웨어 · K-ITAM 사용자 · 비용(
     const f = instantCostsFile({ months: ['2026-12'], rows: [
       { kind: 'CONTRACT', contractId: 'c1', name: '=HYPERLINK("x")', targets: 'Notewell', startDay: '2026-12-01', endDay: '2027-11-30', amountKrw: '3360000', months: 12, monthlyKrw: '280000', periodKrw: '280000', oneTime: false, note: null, currency: 'KRW', amountOriginal: '3360000.00', byMonth: ['280000'] },
       { kind: 'CONTRACT', contractId: 'c2', name: '설치비', targets: 'Notewell', startDay: '2026-12-01', endDay: '2026-12-01', amountKrw: '900000', months: 1, monthlyKrw: null, periodKrw: null, oneTime: true, note: null, currency: 'KRW', amountOriginal: '900000.00', byMonth: [null] },
-    ] }, { yes: '예', no: '아니오' })
+    ] }, { yes: '예', no: '아니요' })
     expect(f.text).toContain(`"'=HYPERLINK(""x"")"`)
     // 칸 이름은 13-242 로 맞췄고 순서는 그대로 — 뒤에 계약 통화 · 계약 금액(계약 통화) · 달 칸(13-165)
     expect(csv(f.text)[0]).toEqual([
@@ -332,7 +332,7 @@ describe('즉시 내보내기 — 소프트웨어 · K-ITAM 사용자 · 비용(
     // 내보낸 글자에는 수식 방지 `'` 가 있고, 다시 읽으면 가져오기가 뗀다(03-decisions 13-402 ④ · 리뷰 R-355)
     expect(f.text).toContain(`"'=HYPERLINK(""x"")"`)
     expect(csv(f.text).slice(1)).toEqual([
-      ['=HYPERLINK("x")', 'Notewell', '2026-12-01 ~ 2027-11-30', '3360000', '12', '280000', '280000', '아니오', '', 'KRW', '3360000', '280000'],
+      ['=HYPERLINK("x")', 'Notewell', '2026-12-01 ~ 2027-11-30', '3360000', '12', '280000', '280000', '아니요', '', 'KRW', '3360000', '280000'],
       ['설치비', 'Notewell', '2026-12-01 ~ 2026-12-01', '900000', '1', '', '', '예', '', 'KRW', '900000', ''],
     ])
   })
@@ -340,13 +340,13 @@ describe('즉시 내보내기 — 소프트웨어 · K-ITAM 사용자 · 비용(
   it('비용 — 달 칸은 기간의 달마다 하나(머리 yyyy/mm), 걸치지 않은 달은 빈 칸 · 외화 계약은 계약 통화와 원래 금액(13-165)', () => {
     const f = instantCostsFile({ months: ['2026-11', '2026-12', '2027-01'], rows: [
       { kind: 'CONTRACT', contractId: 'c4', name: 'Talkbase 월간', targets: 'Talkbase', startDay: '2026-12-01', endDay: '2027-11-30', amountKrw: '144000', months: 1, monthlyKrw: '144000', periodKrw: '288000', oneTime: false, note: null, currency: 'USD', amountOriginal: '100.50', byMonth: [null, '144000', '144000'] },
-    ] }, { yes: '예', no: '아니오' })
+    ] }, { yes: '예', no: '아니요' })
     expect(csv(f.text)[0]!.slice(9)).toEqual(['계약 통화', '계약 금액(계약 통화)', '2026/11', '2026/12', '2027/01'])
     expect(csv(f.text)[1]!.slice(9)).toEqual(['USD', '100.5', '', '144000', '144000'])
   })
 
   it('비용 — 기간에 걸친 계약이 없어도 달 칸 머리는 그대로', () => {
-    const f = instantCostsFile({ months: ['2026-12'], rows: [] }, { yes: '예', no: '아니오' })
+    const f = instantCostsFile({ months: ['2026-12'], rows: [] }, { yes: '예', no: '아니요' })
     expect(csv(f.text)[0]!.at(-1)).toBe('2026/12')
     expect(f.rows).toBe(0)
   })
@@ -355,10 +355,10 @@ describe('즉시 내보내기 — 소프트웨어 · K-ITAM 사용자 · 비용(
     const f = instantCostsFile({ months: ['2026-12'], rows: [
       { kind: 'PLAN', contractId: null, name: '단가 기준', targets: 'Sketchline · Professional', startDay: null, endDay: null, amountKrw: null, months: null, monthlyKrw: '300000', periodKrw: '300000', oneTime: false, note: '시트 10시트 × ₩30,000', currency: 'KRW', amountOriginal: null, byMonth: ['300000'] },
       { kind: 'CONTRACT', contractId: 'c3', name: 'Sketchline 연간', targets: 'Sketchline', startDay: '2026-12-01', endDay: '2027-11-30', amountKrw: '3000000', months: 12, monthlyKrw: null, periodKrw: null, oneTime: false, note: '단가 기준', currency: 'KRW', amountOriginal: '3000000.00', byMonth: [null] },
-    ] }, { yes: '예', no: '아니오' })
+    ] }, { yes: '예', no: '아니요' })
     expect(csv(f.text).slice(1)).toEqual([
-      ['단가 기준', 'Sketchline · Professional', '', '', '', '300000', '300000', '아니오', '시트 10시트 × ₩30,000', 'KRW', '', '300000'],
-      ['Sketchline 연간', 'Sketchline', '2026-12-01 ~ 2027-11-30', '3000000', '12', '', '', '아니오', '단가 기준', 'KRW', '3000000', ''],
+      ['단가 기준', 'Sketchline · Professional', '', '', '', '300000', '300000', '아니요', '시트 10시트 × ₩30,000', 'KRW', '', '300000'],
+      ['Sketchline 연간', 'Sketchline', '2026-12-01 ~ 2027-11-30', '3000000', '12', '', '', '아니요', '단가 기준', 'KRW', '3000000', ''],
     ])
   })
 })

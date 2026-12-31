@@ -15,11 +15,11 @@ MVP 범위 기능 14개의 처리 경로와 분기 조건.
 | `docs/flows/core-common.md` | 16 첨부 · 36 개인정보 접속기록 · 37 기능 켜고 끄기 · 49 시작 순서와 업무 안내 |
 | `docs/flows/lifecycle.md` | 5 상태 축 · 6 배정 · 회수 · 초기화와 CIA 등급 · 28 보조저장매체 대여 · 29 기기 반출입 |
 | `docs/flows/lifecycle-server.md` | 31 클라우드 자원 자동 대조 · 33 도메인 · 인증서 만료 자동 확인 · 40 핵심 자산 복구 계획 · 42 외부 공개 서버 · 45 서버 · 네트워크 작업 기록 |
-| `docs/flows/account.md` | 10 좌석과 권한 · 11 공용 계정 접근자 · 21 할당·해제 요청과 관리 책임자 |
+| `docs/flows/account.md` | 10 좌석과 권한 · 11 공용 계정 접근 가능자 · 21 할당·해제 요청과 관리 책임자 |
 | `docs/flows/account-sync.md` | 41 업무 도구 시트 할당 자동 반영 · 47 원장에 없는 업무 도구 |
 | `docs/flows/cost.md` | 12 계약 해지 · 보관 · 삭제 · 13 비용 기록 · 35 소프트웨어 도입 보안 검토 · 38 클라우드 사용료 자동 반영 · 44 외부 계약 보안 조항 |
 | `docs/flows/directory.md` | 14-3 임직원 자동 반영 — 회사 계정 사용자 목록 · 18 퇴사자의 로그인 계정과 파기 · 34 보안 서약 · 교육 이수 · 39 외부 인력 종료 예정 |
-| `docs/flows/classification.md` | 20 분류를 다른 상위 아래로 옮기기 · 23 기본 속성 템플릿 |
+| `docs/flows/classification.md` | 20 분류를 다른 상위 아래로 이동 · 23 기본 속성 템플릿 |
 | `docs/flows/integrity.md` | 14-0 가져오기 공통 화면 · 14 CSV 가져오기 · 14-1 임직원 가져오기 · 14-2 구매 정보 가져오기 |
 | `docs/flows/evidence.md` | 15 월간 내보내기 |
 | `docs/flows/eol.md` | 7 보안 지원 종료 판정 |

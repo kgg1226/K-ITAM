@@ -666,7 +666,8 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .person-card__table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .person-card__table th { text-align: left; font-size: 12px; font-weight: 600; color: var(--tx3); padding: 8px 10px; border-bottom: 1px solid var(--bd2); }
 .person-card__table td { padding: 10px; border-bottom: 1px solid var(--bd); }
-.person-card__table a { color: var(--tx); }
+/* 임직원 상세의 두 표(보유 자산 · 계정과 라이선스) — 링크는 링크 색(rulebook 04-ui "연결 이동", 13-408 ④) */
+.person-card__table a { color: var(--a700); }
 .person-card__mono { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .person-card__waiting { list-style: none; margin: 12px 0 0; padding: 0; font-size: 14px; }
 .person-card__waiting li { padding: 6px 0; }
@@ -694,6 +695,9 @@ main { padding: 28px 32px 48px; min-width: 0; }
 /* 임직원 상세 보유 자산(03-decisions 13-394 ① · 리뷰 R-339) — 할당일은 이름 아래 보조 글자, 동작 열은 오른쪽 끝. [자산 할당] 은 [라이선스 부여] 와 같은 틀 */
 .person-assets__on { display: block; margin-top: 2px; font-size: 12px; color: var(--tx3); }
 .person-assets__act { text-align: right; white-space: nowrap; }
+/* 상태 태그 아래에 [사고 신고](13-408 ④) — 버튼은 [회수 접수] 와 같은 크기 · 테두리, 버튼 글자색은 .btn 그대로 */
+.person-assets__stack { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.person-card__table a.btn { color: var(--tx2); }
 .person-assign__search {
   width: 100%; min-width: 0; margin: 0 0 8px;
   height: 34px; border: 1px solid var(--bd2); border-radius: 6px; background: var(--bg); color: var(--tx); padding: 0 10px; font-size: 14px;
@@ -3879,7 +3883,7 @@ a.op-toggle__btn:hover { background: var(--hover); }
 .person-card__pick input { margin: 0; }
 .person-card__table tr.is-picked td { background: var(--sel); }
 /* 플랜은 소프트웨어 상세로 가는 링크 — 같은 표의 다른 링크와 달리 글자처럼 보이지 않게 점선 밑줄(13-23) */
-.person-card__table a.person-card__plan { text-decoration: underline dotted; text-underline-offset: 3px; }
+.person-card__table a.person-card__plan { color: var(--tx); text-decoration: underline dotted; text-underline-offset: 3px; }
 .person-card .bulk-bar { margin: 0 0 10px; }
 .person-card .field-done, .person-card .field-error { margin: 0 0 10px; }
 

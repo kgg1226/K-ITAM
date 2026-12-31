@@ -70,7 +70,7 @@ test('알림 · 메신저 — 17종, 고정 5종은 구분선 아래 "최고 관
     await expect(fixed.locator('th')).toHaveText(['관리 책임자 처리 내역', '보안 의견', '권한 상승', '마스킹 해제 내보내기', '분산 대입 의심'])
     for (let i = 0; i < 5; i++) {
       await expect(fixed.nth(i)).toContainText('최고 관리자 전원')
-      await expect(fixed.nth(i).getByRole('button', { name: /받는 계정 변경/ })).toHaveCount(0)
+      await expect(fixed.nth(i).getByRole('button', { name: /수신 계정 변경/ })).toHaveCount(0)
     }
     // 보안 의견의 메신저 발송은 변경할 수 있다 — 잠긴 것은 이상 행위 3종뿐
     await expect(fixed.nth(1).getByRole('switch')).toBeEnabled()

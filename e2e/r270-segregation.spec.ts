@@ -5,7 +5,7 @@ import { ADMIN, ensureAdminPerson, uniqueTag, watchErrors } from './helpers'
 
 /**
  * 리뷰 R-270 — 반기 "직무 분리 보완 검토" 줄(03-flows 26 "직무 분리 보완 검토 줄", 03-decisions 13-318, ISMS-P 2.2.2).
- * - 완료 창: 값 줄 "최고 관리자 n명 · YYYY년 상/하반기", 동작 종류 · 건수 표(자기 요청 처리 1건 이상이면 숫자만 주황)
+ * - 완료 창: 값 줄 "최고 관리자 n명 · YYYY년 상/하반기", 작업 종류 · 건수 표(자기 요청 처리 1건 이상이면 숫자만 주황)
  * - 검토자 선택 칸: 재직 · 휴직 임직원 "이름 · 소속", 기록하는 본인은 선택 불가(title), 비우면 저장 안 됨
  * - 최고 관리자가 둘 이상이면 처리자 열 · 다른 최고 관리자 미리 선택
  * 건수 규칙(종류 · 반기 범위 · 자기 요청 판정 · 검토자 막기)은 DB 테스트 `tests/app/segregation-review.db.test.ts` 가 본다.
@@ -88,9 +88,9 @@ test('관리자 — 직무 분리 보완 검토 완료 창 · 검토자 선택 �
     const n = await c.user.count({ where: { role: 'SUPERADMIN' } })
     await expect(dlg.locator('.log-review__auto-line').first()).toHaveText(`최고 관리자 ${n}명 · ${half.slice(0, 4)}년 ${half.endsWith('H1') ? '상반기' : '하반기'}`)
     const table = dlg.locator('.log-review__auto-table')
-    await expect(table.locator('caption')).toHaveText('최고 관리자 전용 동작(자동)')
+    await expect(table.locator('caption')).toHaveText('최고 관리자 전용 작업(자동)')
     if (n === 1) {
-      await expect(table.locator('thead th')).toHaveText(['동작 종류', '건수', '목록'])
+      await expect(table.locator('thead th')).toHaveText(['작업 종류', '건수', '목록'])
       await expect(table.locator('tbody tr td:first-child')).toHaveText(['폐기', '권한 변경', '퇴사 처리', '파기', '가져오기 취소', '자기 요청 처리'])
     }
     // "보기 →"(13-356) — 종류마다 그 기록이 남는 화면을 새 창으로
@@ -125,14 +125,14 @@ test('관리자 — 직무 분리 보완 검토 완료 창 · 검토자 선택 �
     await dlg.locator('input.pick__search').press('Escape')
     await expect(dlg).toBeVisible()
     await dlg.getByRole('button', { name: '저장' }).click()
-    await expect(dlg.getByRole('alert')).toHaveText('검토자를 선택해 주십시오.')
+    await expect(dlg.getByRole('alert')).toHaveText('검토자를 선택하십시오.')
     await dlg.getByRole('button', { name: '취소' }).click()
 
     // 최고 관리자가 둘 — 처리자 열 · 다른 최고 관리자 미리 선택
     await c.user.create({ data: { id: SECOND, name: `나검토 ${tag}`, email: `r270-${tag}@example.com`, role: 'SUPERADMIN', personId: reviewer.id } })
     await page.reload()
     await page.locator('tr[data-task="SEGREGATION_REVIEW"]').first().getByRole('button', { name: '완료 기록' }).click()
-    await expect(table.locator('thead th')).toHaveText(['동작 종류', '처리자', '건수', '목록'])
+    await expect(table.locator('thead th')).toHaveText(['작업 종류', '수행자', '건수', '목록'])
     await expect(pick).toHaveText(new RegExp(`나검토 ${tag}`))
     await expect(table.locator('tbody tr', { hasText: '파기' }).locator('td').nth(1)).toHaveText('—')
     await shot(page, 'dialog-two-light-1280')
@@ -157,7 +157,7 @@ test('관리자 — 직무 분리 보완 검토 완료 창 · 검토자 선택 �
     await dark(page)
     await shot(page, 'changes-dark-1280')
     await page.evaluate(() => { delete document.documentElement.dataset.theme })
-    await cond.getByRole('link', { name: '조건 해제' }).click()
+    await cond.getByRole('link', { name: '필터 해제' }).click()
     await expect(page).toHaveURL(new RegExp(`/ko/settings/changes\\?${range}$`))
     await expect(page.locator('.work-condition')).toHaveCount(0)
     await expect(page.locator('#from')).toHaveValue(range.slice(5, 15).replaceAll('-', '/'))
@@ -166,7 +166,7 @@ test('관리자 — 직무 분리 보완 검토 완료 창 · 검토자 선택 �
     await page.goto(`/ko/admin/log?work=PERMISSION&${range}`)
     await expect(page.locator('.work-condition')).toContainText(new RegExp(`^권한 변경만 · ${halfWord} · [\\d,]+건`))
     await shot(page, 'permission-log-light-1280')
-    await page.locator('.work-condition').getByRole('link', { name: '조건 해제' }).click()
+    await page.locator('.work-condition').getByRole('link', { name: '필터 해제' }).click()
     await expect(page).toHaveURL(/\/ko\/admin\/log$/)
     expect(errors).toEqual([])
   } finally {

@@ -74,9 +74,9 @@ test('거르기 폼 — 달력에서 고르면 곧바로 거르고(S-1), 달 칸
 
   // 비용 화면 기간 — 달
   await page.goto('/ko/costs')
-  await page.getByRole('button', { name: '시작 달 달력에서 선택' }).click()
+  await page.getByRole('button', { name: '시작 월 달력에서 선택' }).click()
   expect((await picked(page)).at(-1)).toMatch(/^month:/)
   await choose(page, 'from', '2025-02')
   await expect(page).toHaveURL(/from=2025-02/)
-  await expect(page.getByLabel('시작 달', { exact: true })).toHaveValue('2025/02')
+  await expect(page.getByLabel('시작 월', { exact: true })).toHaveValue('2025/02')
 })

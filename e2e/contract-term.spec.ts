@@ -68,7 +68,7 @@ test('갱신 — 플랜 ⋯ "이 플랜의 계약 추가" 는 그 플랜의 지�
   await page.goto(`/ko/software/${swId}`)
   const row = page.locator('.plan-summary tbody tr').filter({ hasText: '기본' })
   await row.getByRole('button', { name: '기본 플랜 더 보기' }).click()
-  await row.getByRole('link', { name: '이 플랜의 계약 추가' }).click()
+  await row.getByRole('link', { name: '이 플랜의 계약 등록' }).click()
   await page.waitForURL(/\/ko\/contracts\/new\?software=.+&plan=.+$/)
   const term = page.getByRole('group', { name: '기간' })
   await expect(term.getByRole('radio', { name: '기타' })).toBeChecked()
