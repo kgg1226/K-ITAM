@@ -248,7 +248,7 @@
 
 - 등록된 이메일로 임직원을 등록하면 postgres 로그에 `DETAIL:  Key (email)=(…) already exists.` 가 기록된다. 제약 조건을 위반한 저장은 행의 모든 값이 `Failing row contains (…)` 로 기록된다.
 - `deploy/nginx/templates/default.conf.template` 에 로그 형식이 없어 기본 형식이 적용된다. 임직원을 이름이나 이메일로 검색하면 접근 로그에 검색어가 요청 주소와 참조 주소로 두 번 기록된다.
-- postgres 이미지가 `compose.yml` · `backup/Dockerfile` 은 18.7, `restore.sh` 의 `PG_IMAGE` 와 `ci.yml` 두 곳은 18.6 이다. Dependabot 은 뒤의 두 파일을 수정하지 않으므로 업데이트할 때마다 차이가 생긴다.
+- postgres 이미지가 `compose.yml` · `backup/Dockerfile` 은 18.7, `restore.sh` 의 `PG_IMAGE` 와 `ci.yml` 두 곳, 개발용 `docker-compose.yml` 은 18.6 이다. Dependabot 은 뒤의 세 파일을 수정하지 않으므로 업데이트할 때마다 차이가 생긴다.
 - `db-roles.sh` 는 기록 테이블 여섯 개의 수정 · 삭제를 금지하는데, `restore.sh` 와 `first-day-check.sh` 의 권한 점검은 네 개만 확인한다. `os_update_record` · `pi_access_log` 의 권한이 잘못되어도 점검을 통과한다.
 - CI 의 화면 테스트는 앱을 소유 역할로 실행해, 제한된 역할에 권한이 없는 코드를 발견하지 못한다.
 
@@ -256,10 +256,10 @@
 
 - postgres 컨테이너를 `log_error_verbosity=terse` 로 실행한다. 중복 이메일로 등록한 뒤 로그에 `ERROR` 와 `STATEMENT` 는 있고 이메일은 없다.
 - nginx 접근 로그의 형식은 `docs/design/05-operations.md` "nginx 설정에서 중요한 줄" 과 같다. 검색한 뒤 로그에 경로는 있고 검색어와 참조 주소는 없다.
-- `restore.sh` 는 postgres 이미지를 `compose.yml` 에서 읽는다. 읽지 못하면 이유를 출력하고 중단한다. `ci.yml` 은 같은 버전으로 수정한다.
+- `restore.sh` 는 postgres 이미지를 `compose.yml` 에서 읽는다. 읽지 못하면 이유를 출력하고 중단한다. `ci.yml` 과 `docker-compose.yml` 은 같은 버전으로 수정한다.
 - 권한 점검 두 곳이 `db-roles.sh` 와 같은 여섯 테이블을 확인한다. 이전 버전의 덤프에 없는 테이블은 지금처럼 제외한다.
 - `ci.yml` 의 e2e 작업은 마이그레이션 뒤 `db-roles.sh sql` 을 실행하고, 시드와 앱을 앱 역할로 실행한다. 테스트의 자료 준비는 소유 역할을 유지한다. 비밀번호는 다른 계정 값처럼 실행할 때 난수로 만든다. 로컬에서 같은 방법으로 실행하는 순서를 `docs/implementation/verify.md` 에 추가한다.
-- 구조 테스트: 네 파일의 postgres 이미지 버전이 같다. 세 스크립트의 기록 테이블 목록이 같다. compose 의 postgres 실행 옵션과 nginx 의 로그 형식이 있고, 로그 형식에 `$request` · `$request_uri` · `$args` · `$http_referer` 가 없다(변수 이름 전체로 비교한다. `$request_method` 와 `$request_time` 은 허용한다). e2e 작업이 앱 역할을 사용한다.
+- 구조 테스트: 다섯 파일의 postgres 이미지 버전이 같다. 세 스크립트의 기록 테이블 목록이 같다. compose 의 postgres 실행 옵션과 nginx 의 로그 형식이 있고, 로그 형식에 `$request` · `$request_uri` · `$args` · `$http_referer` 가 없다(변수 이름 전체로 비교한다. `$request_method` 와 `$request_time` 은 허용한다). e2e 작업이 앱 역할을 사용한다.
 - 실행 확인: 운영 구성을 Docker 로 실행해(`docs/implementation/verify.md` "배포 구성") 위의 로그 두 가지와 `restore.sh rehearsal` · `first-day-check.sh` 의 결과를 PR 에 기재한다. 화면 변경이 없으므로 캡처와 업데이트 내역은 없다.
 
 ## R-361 · 본인 화면의 보유 자산에 사고 신고 버튼 표시
@@ -378,3 +378,29 @@
 - `normalizeOs` 에 같은 문서 "입력한 표기의 대조" 의 공식 이름 규칙을 적용한다. 상위 OS(`splitMaxOs`)와 화면 표기(`osView`)에도 같은 결과가 적용된다. 저장된 값은 변경하지 않는다.
 - 단위 테스트: 추가한 빌드 7개, `99999` 는 null, 공식 이름 규칙의 예 전부, 이미 인식하던 표기의 결과 유지. DB 테스트: `11-24h2` 로 등록된 자산이 빌드 `26300` 을 받으면 `11-26h2` 로 변경되고 지원 종료 목록에서 제외된다. 업데이트 내역을 기재한다.
 
+---
+
+## R-376 · 일부 주소에 IP 제한과 세션 규칙이 적용되지 않는 결함
+
+**상태**: 열림(2026-12-31) · 근거 03-decisions 13-420(기획 판단) · **중요도**: 상 · 순서: 열린 지적 가운데 가장 먼저, 운영 서버의 첫 배포 전 · 개발 도구: security-audit 안내 모드(IP · 세션)
+
+- 원인: `proxy.ts` 의 적용 대상에서 제외되는 주소가 설계보다 많고, `app/[locale]` 은 첫 경로의 값을 확인하지 않는다. 로그인한 사용자에게 다섯 규칙이 적용되지 않은 화면이 표시된다. 재현 방법은 이 문서와 PR 에 기재하지 않는다.
+
+### 완료 조건
+
+- 적용 범위와 언어 확인은 `docs/design/07-permissions-session.md` "요청 입구 검사의 적용 범위" 와 같다. 둘 중 하나만 적용하지 않는다.
+- 404 로 응답한 주소의 본문에 화면의 자료가 없다.
+- 구조 테스트는 Next.js 의 판정 함수(`next/experimental/testing/server`)로 확인한다. 요청 테스트는 다섯 규칙을 각각 확인하고, 수정 전의 코드에서 실패해야 한다.
+- 로그인 화면 · 정적 파일 · 개발 서버의 자동 새로 고침은 지금과 같이 동작한다. 사용하지 않는 `public/` 의 기본 그림 다섯 개는 삭제한다.
+- 화면의 형태는 변경하지 않는다. 업데이트 내역에 보안 수정으로 기재한다.
+
+## R-377 · 자동 웹 점검 도구의 버전이 업데이트되지 않는 결함
+
+**상태**: 열림(2026-12-31) · 근거 03-decisions 13-421(기획 판단) · **중요도**: 하 · 순서: 다른 지적과 동시에 진행할 수 있음 · 개발 도구: 해당 없음
+
+### 완료 조건
+
+- ZAP 이미지를 2.17.1 이상으로 교체하고 버전과 digest 를 `.github/websec/Dockerfile` 의 `FROM` 한 줄에 둔다. `websec.sh` 는 이 줄을 읽고, 읽지 못하면 중단한다. `06-tech-choices` 는 버전 대신 파일 위치를 기재하고 구조 테스트를 맞춘다.
+- `.github/dependabot.yml` 의 docker 대상에 `/.github/websec`, docker-compose 대상에 `/` 를 추가한다.
+- `auth:generate` 는 설치된 `better-auth` 와 같은 버전으로 실행한다. 생성 결과는 지금과 같다.
+- CI 의 자동 웹 점검이 통과한다. 업데이트 내역은 없다.

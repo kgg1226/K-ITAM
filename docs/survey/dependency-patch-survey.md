@@ -1,6 +1,7 @@
 # K-ITAM 자체 패치 관리 — 조사
 
 > 2026-12-20 — 운영자 Q53 "1안" → 03-decisions 13-288 · 지적 R-242.
+> v0.2 · 2026-12-31 · 5절 추가 — 자동 업데이트 대상에서 제외된 도구(13-421 · R-377).
 > v0.1 · 2026-12-18 · 기획 후보 P-32 의 첫 걸음(`planning-backlog.md`). 코드 · 화면 · 저장소 설정은 바꾸지 않는다.
 > 증적 대응표(`isms-evidence-map.md`)의 2.10.8 패치관리 줄은 **관리 대상 자산**(노트북 OS · 하드웨어)의 보안 지원 종료만 다룬다. **K-ITAM 자신**(npm 라이브러리 · 컨테이너 이미지 · 서버 OS)의 보안 패치를 누가 언제 확인하는지는 어느 문서에도 없다. 심사원이 "이 관리 시스템 자체의 패치는 어떻게 하느냐" 고 물으면 보일 것이 없다.
 
@@ -43,3 +44,27 @@
 1. **지적 개설(기획 판단, 화면 변경 없음)**: 치명 두 건 비주요 판 올림(vite 8.3.7 이상 · cross-spawn 7.1.1 이상) + 올린 뒤 `test:arch` · 단위 · e2e 통과.
 2. **결정 보드 필요 — 질문**: Dependabot 경고 · 자동 PR 을 켤지(①, 저장소 설정은 운영자만 할 수 있음), 켠다면 자동 PR 을 주 1회로 받을지. ② 는 ① 과 함께 기획 판단으로 붙인다.
 3. 증적 대응표 2.10.8 줄에 "K-ITAM 자체" 칸을 더하는 것은 위가 정해진 뒤.
+
+## 5. 자동 업데이트 대상에서 제외된 도구 (2026-12-31)
+
+저장소에서 버전을 고정한 곳을 모두 조회하고 `.github/dependabot.yml` 의 대상과 대조했다. 다음 네 가지는 버전 올림 PR 이 열리지 않는다.
+
+| 고정한 곳 | 고정한 버전 | 현재 버전 | 영향 |
+|---|---|---|---|
+| `.github/scripts/websec.sh` 의 `ZAP_IMAGE` | 2.16.1(이미지 생성 약 12개월 전) | 2.17.1 | 이미지의 OpenJDK 가 17.0.17 이다. CVE-2026-114938(Base64 디코더, 17.0.21.1 에서 수정)의 영향을 받는 버전이다. 취약한 JavaScript 라이브러리를 찾는 규칙(retire)도 0.46.0 · 0.52.0 으로, 2.17.1 의 0.69.0 · 0.71.0 보다 이전이다 |
+| `docker-compose.yml`(개발용) · `ci.yml` 의 postgres | 18.6 | 18.7 | 18.7 은 취약점을 다수 수정한 버전이다. 개발 PC 와 CI 의 일회용 DB 에만 사용한다. R-359 에서 함께 처리한다 |
+| `package.json` 의 `auth:generate` | auth 1.7.17 | 1.7.32(설치된 better-auth 와 같음) | 두 버전의 생성 결과가 저장소의 `prisma/schema/auth.prisma` 와 같다. 현재 차이는 없으나 Better Auth 를 올릴 때마다 차이가 커진다 |
+| `docs/implementation/verify.md` 의 `embedded-postgres` | 18.6 | 미확인 | 로컬 확인용이므로 변경하지 않는다 |
+
+**위험의 크기.** 점검 도구는 CI 안에서 K-ITAM 테스트 서버만 읽는다. 외부 사이트에 접속하지 않으므로 취약점이 악용될 가능성은 낮다. 13-372 ⑥(취약점이 있는 버전은 항상 교체)에 따라 교체한다.
+
+**교체 확인.** 같은 앱(운영 빌드, nginx 없음)을 두 버전으로 점검했다.
+
+| 버전 | 시간 | 통과한 규칙 | 경고 종류 | 높은 위험 | 결과 |
+|---|---|---|---|---|---|
+| 2.16.1 | 32초 | 50 | 8 | 0 | 통과 |
+| 2.17.1 | 36초 | 55 | 7 | 0 | 통과 |
+
+명령 줄 옵션과 결과 파일의 형식이 같아 판정 스크립트(`websec-gate.mjs`)를 수정하지 않고 실행되었다.
+
+출처: [ZAP 릴리스 목록](https://www.zaproxy.org/docs/desktop/releases/) · [ZAP 2.17.1](https://www.zaproxy.org/docs/desktop/releases/2.17.1/) · [CVE-2026-114938 분석](https://www.zscaler.com/blogs/security-research/cve-2026-114938-openjdk-base64-decoder-vulnerable-pre-authentication-rce) · [PostgreSQL 18.7 공지](https://www.postgresql.org/about/news/postgresql-187-1712-1616-1520-1425-and-19-rc-2-released-3442/)
