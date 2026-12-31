@@ -28,6 +28,9 @@ export function PurchaseForm({ assetId, version, price, day, empty, children }: 
   const [dt, setDt] = useState(day ?? '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  // 취득일이 거절되면(미래 날짜 · 없는 날, 13-427 · R-384) 그 칸에 aria-invalid · 오류 줄을 잇고 초점을 옮긴다. 고치기 시작하면 끈다
+  const [dayInvalid, setDayInvalid] = useState(false)
+  const errorId = useId()
   const [done, setDone] = useState(false)
   const toggle = useRef<HTMLButtonElement>(null)
   const priceBox = useRef<HTMLInputElement>(null)
@@ -38,27 +41,28 @@ export function PurchaseForm({ assetId, version, price, day, empty, children }: 
   }, [open])
 
   function show() {
-    setP(price ?? ''); setDt(day ?? ''); setError(''); setDone(false)
+    setP(price ?? ''); setDt(day ?? ''); setError(''); setDayInvalid(false); setDone(false)
     focusPrice.current = true; setOpen(true)
   }
   function close() {
-    setOpen(false); setError('')
+    setOpen(false); setError(''); setDayInvalid(false)
     toggle.current?.focus()
   }
 
   async function save(e: React.FormEvent) {
     e.preventDefault()
     setBusy(true)
-    setError('')
+    setError(''); setDayInvalid(false)
     const res = await fetch(`/api/cost/assets/${assetId}/purchase`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ version, purchasePrice: p.trim() || null, purchasedAt: dt || null }),
     })
     if (!res.ok) {
-      const j = await res.json().catch(() => ({ message: ko.failed }))
+      const j: { message?: string; field?: string } = await res.json().catch(() => ({ message: ko.failed }))
       setError(j.message ?? ko.failed)
       setBusy(false)
+      if (j.field === 'purchasedAt') { setDayInvalid(true); document.getElementById(dayId)?.focus() }
       return
     }
     setDone(true)
@@ -92,12 +96,15 @@ export function PurchaseForm({ assetId, version, price, day, empty, children }: 
         {/* 날짜 칸은 감싸지 않고 for 로 잇는다 — 감싸면 달력 버튼의 이름이 칸 이름에 섞인다(리뷰 R-40) */}
         <div className="purchase__field">
           <label htmlFor={dayId}>{d.purchaseDay}</label>
-          <DateInput id={dayId} value={dt} onChange={setDt} />
+          <DateInput
+            id={dayId} value={dt} invalid={dayInvalid} aria-describedby={dayInvalid ? errorId : undefined}
+            onChange={(v) => { setDt(v); setDayInvalid(false) }}
+          />
         </div>
         {/* 이 상자의 주 동작 — 주 버튼 모양(리뷰 R-65 아) */}
         <button type="submit" className="btn btn--primary" disabled={busy}>{d.save}</button>
         <button type="button" className="btn" onClick={close} disabled={busy}>{d.purchaseCancel}</button>
-        {error ? <p className="field-error" role="alert">{error}</p> : null}
+        {error ? <p id={errorId} className="field-error" role="alert">{error}</p> : null}
       </form>
     </>
   )

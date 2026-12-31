@@ -1,8 +1,8 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { DateInput } from '@/core/ui/date-input'
-import { useAcquiredOnReport } from '@/core/ui/asset-new-bridge'
+import { useAcquiredOnReport, useAssetNewFieldError } from '@/core/ui/asset-new-bridge'
 import { ko } from '../locales/ko'
 
 /**
@@ -15,11 +15,22 @@ export function AcquiredOnField() {
   const [day, setDay] = useState('')
   const [price, setPrice] = useState('')
   const report = useAcquiredOnReport()
+  // 등록이 취득일 때문에 거절되면(미래 날짜 · 없는 날, 13-427 · R-384) 이 칸에 aria-invalid · 오류 줄을 잇고 초점을 옮긴다. 고치기 시작하면 끈다
+  const err = useAssetNewFieldError()
+  const mine = err.field === 'purchasedAt'
+  const [fixedAt, setFixedAt] = useState(0)
+  const invalid = mine && fixedAt !== err.seq
+  useEffect(() => {
+    if (mine) document.getElementById('acquiredOn')?.focus()
+  }, [mine, err.seq])
   return (
     <>
       <div>
         <label htmlFor="acquiredOn">{ko.assetNew.acquiredOn}</label>
-        <DateInput id="acquiredOn" value={day} onChange={(iso) => { setDay(iso); report(iso) }} />
+        <DateInput
+          id="acquiredOn" value={day} invalid={invalid} aria-describedby={invalid ? err.describedBy : undefined}
+          onChange={(iso) => { setDay(iso); report(iso); if (mine) setFixedAt(err.seq) }}
+        />
       </div>
       <div>
         <label htmlFor="purchasePrice">{ko.assetNew.purchasePrice}</label>

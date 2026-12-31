@@ -1668,3 +1668,18 @@ describe('외부 계약 보안 조항(03-flows 44 · 26, 리뷰 R-275)', () => {
     ], '2026-12-24')).toEqual({ contracts: 5, onetime: 2, included: 1, general: 1, notNeeded: 1, none: 1, unrecorded: 1, stale: 1 })
   })
 })
+
+// 취득일 판정 하나 — 일괄 등록 · 자산 등록 · 자산 상세(03-decisions 13-427 · 리뷰 R-384). KST 오늘은 허용, 내일은 거절
+describe('acquiredDayProblem — 취득일의 미래 날짜', () => {
+  it('오늘은 허용 · 내일은 미래 · 없는 날은 형식 오류', async () => {
+    const { acquiredDayProblem } = await import('./rules')
+    const { kstToday } = await import('@/core/domain/day')
+    const today = kstToday(new Date('2026-12-31T15:30:00Z')) // KST 2027-01-01 00:30 — UTC 날짜는 아직 12-31
+    expect(today).toBe('2027-01-01')
+    expect(acquiredDayProblem('2027-01-01', today)).toBeNull()
+    expect(acquiredDayProblem('2026-12-31', today)).toBeNull()
+    expect(acquiredDayProblem('2027-01-02', today)).toBe('future')
+    expect(acquiredDayProblem('2032-10-20', today)).toBe('future')
+    expect(acquiredDayProblem('2026-02-30', today)).toBe('day')
+  })
+})

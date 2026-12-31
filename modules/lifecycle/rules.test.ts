@@ -4,7 +4,7 @@ import { ko } from './locales/ko'
 import { SITE_WORK_CONTENT_MAX, SITE_WORK_KINDS, SITE_WORK_VENDOR_MAX, siteWorkCounts, siteWorkProblem, vendorSuggestions } from './rules'
 import { isWeakAttr, sameLocationName, weakAttrKeys, weakTitleOf, wirelessCountsOf } from './rules'
 import { ko as lifecycleKo } from './locales/ko'
-import { warrantyDayClass, BULK_STATUS_ACTIONS, DISPOSE_REASON_MAX, actionsFor, assetFilterOf, assetListEmptyText, assetQueryOf, assetSentenceRows, ciaSourceText, dayClass, daysLeftText, daysUntil, disposeMismatch, eolPrefill, isHeld, leaveAssetsOf, topGroups, yearWindow, warrantyTimeline, labeledPoints, classBars, lifeBand, lifeAxis, lifeSpanText, lifeElapsedPct, lifeMarkText, lifeMissingWords, loanDueState, loanProblem, carryProblem, carryInProblem, carryTag, drCounts, isCoreAsset, latestTest, recoveryGoalText, recoveryMinutesOf, recoveryOver, recoveryBackupOver, recoveryPlanProblem, recoveryStale, recoveryTestProblem, recoveryTookText, shiftDayMonths, quarterEndOf, isInspectDue, inspectOverdueDays, type LifeChange, type LifeState } from './rules'
+import { warrantyDayClass, BULK_STATUS_ACTIONS, DISPOSE_REASON_MAX, actionsFor, assetFilterOf, assetListEmptyText, assetQueryOf, assetSentenceRows, ciaSourceText, dayClass, daysLeftText, daysUntil, disposeMismatch, eolPrefill, isHeld, leaveAssetsOf, topGroups, yearWindow, warrantyTimeline, labeledPoints, classBars, lifeBand, lifeAxis, lifeAxisStart, lifeSpanText, lifeElapsedPct, lifeMarkText, lifeMissingWords, loanDueState, loanProblem, carryProblem, carryInProblem, carryTag, drCounts, isCoreAsset, latestTest, recoveryGoalText, recoveryMinutesOf, recoveryOver, recoveryBackupOver, recoveryPlanProblem, recoveryStale, recoveryTestProblem, recoveryTookText, shiftDayMonths, quarterEndOf, isInspectDue, inspectOverdueDays, type LifeChange, type LifeState } from './rules'
 import { kstToday } from '@/core/domain/day'
 
 // 한국 시각으로 11월 5일 오후 6시. UTC 로 세면 아직 11월 5일 오전이다.
@@ -453,6 +453,18 @@ describe('lifeSpanText · lifeElapsedPct — 범례 글 · 경과 %', () => {
     expect(lifeElapsedPct('2024-03-04', 4, now)).toBe(70)
     expect(lifeElapsedPct(null, 4, now)).toBeNull()
     expect(lifeElapsedPct('2024-03-04', null, now)).toBeNull()
+  })
+  // 미래 취득일(시작일이 미래인 구매 계약) — 축은 등록일부터, 경과는 생략(13-427 ③ · R-384)
+  it('미래 취득일은 경과를 생략하고 축을 등록일부터 시작한다', () => {
+    const now = new Date('2026-12-31T16:00:00Z') // KST 2027-01-01 01:00
+    expect(lifeElapsedPct('2027-06-01', 5, now)).toBeNull()
+    expect(lifeElapsedPct('2027-01-01', 5, now)).toBe(0)
+    expect(lifeAxisStart('2027-06-01', '2026-11-03', now)).toBe('2026-11-03')
+    expect(lifeAxisStart('2027-01-01', '2026-11-03', now)).toBe('2027-01-01')
+    expect(lifeAxisStart(null, '2026-11-03', now)).toBe('2026-11-03')
+    // 수정 전에는 미래 취득일이 시작이라 길이 0일 구간(2027-06-01 ~ 2027-06-01)이 생겼다
+    const band = lifeBand(lifeAxisStart('2027-06-01', '2026-11-03', now), { status: 'IN_USE', lost: false, holder: null }, [], now)
+    expect(band.spans).toEqual([{ status: 'IN_USE', holder: null, from: '2026-11-03', to: '2027-01-01' }])
   })
 })
 
