@@ -1,6 +1,6 @@
 import { common } from '@/core/locales/ko'
 import type { ImportGuideSpec } from '@/core/ui/import-guide'
-import { IGNORED_COLUMNS } from '../rules'
+import { ignoredReasonOf } from '../rules'
 
 export const ko = {
   // 업무 안내의 단계 이름(flows/core-common 49 · 리뷰 R-343)
@@ -99,7 +99,7 @@ export const ko = {
   importConflictsTitle: '건너뛴 충돌',
   importNoOriginal: '원본이 보관 기간(1개월)이 지나 지워졌습니다.',
   importDoneReady: '아직 적용하지 않았습니다. 확인하고 적용하거나 버립니다.',
-  ignoredReason: (column: string) => IGNORED_COLUMNS[column] ?? '',
+  ignoredReason: (column: string) => ignoredReasonOf(column),
   actionLabel: {
     ASSIGN: '할당', RETURN: '회수', WIPE_DONE: '초기화 완료', REPAIR_IN: '수리 입고', REPAIR_OUT: '수리 완료',
   } as Record<string, string>,

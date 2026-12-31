@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { ko } from './locales/ko'
 import {
   isMediaAssignRow, isExcelExponent, isSameHolderName, keepReason, lostLeadingZeros,
   COLUMNS, DISPOSE_NOT_IMPORTED, applyValues, attrFormatLabel, buildTemplate, changeLines, columnOf, dayError, exampleAttrValue, isExampleRow, matchRow,
@@ -139,6 +140,30 @@ describe('머리글과 행', () => {
     expect(readOpStatus('사용 중')).toBe('IN_USE')
     expect(readOpStatus('in_stock')).toBe('IN_STOCK')
     expect(readOpStatus('분실')).toBeNull()
+  })
+})
+
+describe('머리글의 공백(리뷰 R-374, flows/integrity 14)', () => {
+  it('공백만 다른 머리글은 같은 열이다 — 지금 머리 · 예전 머리 · 가져오지 않는 칸', () => {
+    const h = readHeader(['자산번호', '운영상태', 'OS제품', '보증만료일 ', '사고상태']) as Header
+    expect(h).not.toHaveProperty('error')
+    expect(h.cols.slice(0, 4)).toEqual([{ field: 'assetNo' }, { field: 'opStatus' }, { field: 'osProduct' }, { field: 'warrantyUntil' }])
+    expect(h.ignored).toEqual(['사고상태'])
+    expect(ko.ignoredReason('사고상태')).toBe(ko.ignoredReason('사고 상태'))
+    expect(ko.ignoredReason('사고상태')).not.toBe('')
+  })
+
+  it('예전 머리와 지금 머리가 공백만 다르게 함께 있어도 같은 칸 두 열 오류다', () => {
+    expect(readHeader(['자산번호', '무상수리만료', '보증 만료일'])).toHaveProperty('error')
+  })
+
+  it('공백만 다른 열이 둘이면 중복 열 오류다', () => {
+    expect(readHeader(['자산번호', '운영 상태', '운영상태'])).toEqual({ error: '머리글에 "운영상태" 열이 두 번 있습니다.' })
+  })
+
+  it('속성 열은 "속성:" 뒤의 이름에서 앞뒤 공백만 지운다', () => {
+    const h = readHeader(['자산번호', '속성 : cpu ', '속성:화면 크기']) as Header
+    expect(h.cols.slice(1)).toEqual([{ attr: 'cpu' }, { attr: '화면 크기' }])
   })
 })
 

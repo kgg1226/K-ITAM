@@ -145,4 +145,16 @@ describe('외부 인력 — CSV 가져오기 선택 열', () => {
     const t = await getPeopleImportTemplate(admin)
     expect(t.body.split(/\r?\n/)[0]).toContain('"고용형태","소속업체","종료예정일"')
   })
+
+  it('머리글을 화면과 같게 "고용 형태" · "소속 업체" · "종료 예정일" 로 적어도 외부 인력으로 등록하고 두 값을 저장한다(리뷰 R-374)', async () => {
+    await seed()
+    const bytes = new TextEncoder().encode(toCsv(['이름', '이메일', '조직', '직책', '직무', '고용 형태', '소속 업체', '종료 예정일'], [
+      ['띄운외부', 'spaced.ext@example.com', '운영팀', '', '운영 담당', '외부', '예시파트너스', '2027-06-30'],
+    ]))
+    const preview = await getPeopleImportPreview(admin, bytes)
+    expect(preview.counts).toEqual({ created: 1, updated: 0, unchanged: 0, error: 0 })
+    await applyPeopleImport(admin, { bytes, fingerprint: preview.fingerprint })
+    const made = await prisma.person.findUniqueOrThrow({ where: { email: 'spaced.ext@example.com' } })
+    expect({ e: made.employment, v: made.vendor, d: made.endsOn?.toISOString().slice(0, 10) }).toEqual({ e: 'EXTERNAL', v: '예시파트너스', d: '2027-06-30' })
+  })
 })
