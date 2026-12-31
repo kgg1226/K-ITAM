@@ -83,13 +83,18 @@ test('상태를 여러 번 바꾼 자산 — 구간 일곱 · 사용자 이름 �
   for (let i = 1; i < boxes.length; i++) expect(boxes[i]!.x, `구간 ${i} 이 앞 구간과 겹친다`).toBeGreaterThanOrEqual(boxes[i - 1]!.x + boxes[i - 1]!.width - 0.5)
   // 범례 — 상태 이름을 글로(색만으로 가르지 않는다), 머문 기간 긴 순
   await expect(life.locator('.asset-life__legend li')).toHaveText([/^사용 중 \d+년( \d+개월)?$/, /^재고 /, /^수리 중 1개월$/, /^초기화 필요 10일$/])
-  // ◆ — 지난 무상 수리 만료는 붉은색, 내용연수 만료는 남은 기간
+  // ◆ — 지난 무상 수리 만료는 테두리만 · 회색 글자(13-409 · 리뷰 R-362), 내용연수 만료는 남은 기간
   const marks = life.locator('.asset-life__mark')
   await expect(marks.locator('.asset-life__mark-name')).toHaveText(['무상 수리 만료', '내용연수 만료'])
-  await expect(marks.nth(0)).toHaveClass(/\bis-past\b/)
+  await expect(marks.nth(0)).toHaveClass(/\bis-ended\b/)
+  await expect(marks.nth(0)).not.toHaveClass(/\bis-past\b/)
   await expect(marks.nth(0).locator('small')).toHaveText(/^\d+일 지남$/) // 일 단위만(13-263 ① · 리뷰 R-205)
-  await expect(marks.nth(0).locator('b')).toHaveCSS('color', 'rgb(181, 57, 43)')
-  await expect(life.locator('.asset-life__diamond.is-past')).toHaveCSS('background-color', 'rgb(181, 57, 43)')
+  await expect(marks.nth(0).locator('b')).toHaveCSS('color', 'rgb(36, 36, 36)') // --tx
+  await expect(marks.nth(0).locator('small')).toHaveCSS('color', 'rgb(113, 112, 115)') // --tx3
+  const ended = life.locator('.asset-life__diamond.is-ended')
+  await expect(ended).toHaveCSS('background-color', 'rgb(255, 255, 255)') // --bg
+  await expect(ended).toHaveCSS('border-top-color', 'rgb(106, 106, 106)') // --tx2
+  await expect(life.locator('.asset-life__diamond.is-past')).toHaveCount(0)
   await expect(marks.nth(1)).not.toHaveClass(/\bis-past\b/)
   await expect(marks.nth(1).locator('small')).toHaveText(/^\d{3}일 전$/)
   // 오늘 선 · 남은 기간 선

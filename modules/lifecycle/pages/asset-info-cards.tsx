@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { showDate } from '@/core/ui/date'
 import type { OpStatus } from '../dto'
-import { dayClass, daysLeftText, labeledPoints, WARRANTY_SPAN_DAYS, type LabelSpan, type WarrantyPoint } from '../rules'
+import { daysLeftText, labeledPoints, warrantyDayClass, WARRANTY_SPAN_DAYS, type LabelSpan, type WarrantyPoint } from '../rules'
 import type { AssetButton, AssetListFigures, AssetStatusCounts } from '../service'
 import { ko } from '../locales/ko'
 
@@ -158,7 +158,7 @@ function WarrantyCard({ figures, warrantyHref }: { figures: AssetListFigures; wa
     return {
       label: p.assets.length > 1 ? ko.infoPointMany(first.assetNo, p.assets.length - 1) : first.assetNo,
       // 보이는 글은 사건의 말 없이(카드 이름이 무엇이 끝나는지 말한다, 13-224), 읽는 글은 "만료 n일 전"
-      left: daysLeftText(ko.dayEvent.expire, p.days, '', 'bare'),
+      left: daysLeftText(ko.dayEvent.expire, p.days, 'bare'),
     }
   }
   // 글자 상자의 가로 범위 — 점에서 오른쪽으로(left -7px), 오른쪽 끝 점(is-end)은 왼쪽으로 편다. 틈은 오른쪽 끝에 더한다
@@ -189,7 +189,7 @@ function WarrantyCard({ figures, warrantyHref }: { figures: AssetListFigures; wa
               const first = p.assets[0]!
               const { label, left } = text(p)
               const full = daysLeftText(ko.dayEvent.expire, p.days)
-              const tone = p.days < 0 ? 'd3' : dayClass(p.days)
+              const tone = warrantyDayClass(p.days)
               // 좁은 칸 · 넓은 칸 각각의 줄 — 글자가 겹칠 점은 그 칸에서 글자 없이 점 · title 만(R-162)
               const side = narrow.get(p.date) ?? 'none'
               const sideWide = wide.get(p.date) ?? 'none'

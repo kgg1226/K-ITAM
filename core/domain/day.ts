@@ -198,18 +198,17 @@ export function dayClass(days: number | null): '' | 'd0' | 'd1' | 'd2' | 'd3' {
  * 남은 날 — 날짜 아래에 작게 붙이는 글자. **사건의 말을 앞에** 적는다(03-decisions 13-68 · 13-104, design-system "D-day") —
  * "갱신 31일 전" · "오늘 갱신" · "갱신 31일 지남". `event` 는 `core/locales` 의 `common.dayEvent`(갱신 · 만료 · 유예 마감) 가운데 하나다 —
  * 말은 그곳 한 곳에 둔다(R-52 가 보증 이름을 바꿀 때 그곳만 고친다). "D-31" · "D+3" 은 쓰지 않는다(`tests/arch/days-left.test.ts`).
- * 1년 넘게 지난 건은 날수가 의미 없으므로 화면이 넘긴 말(`longPast`)로 바꿔 쓴다.
+ * 오래 지난 것도 날수 그대로다 — "802일 지남"(03-decisions 13-409 · 리뷰 R-362, 1년 뒤 다른 말로 바꾸던 규칙은 없앴다).
  *
  * `form` 이 `'bare'` 면 **사건의 말을 뺀다** — "31일 전" · "오늘" · "31일 지남"(03-decisions 13-224). 열 이름 · 줄 이름이 이미 무엇이
  * 끝나는지 말하는 곳(소프트웨어 목록 갱신일 열 · 자산 상세 끝나는 날 줄)만 쓴다. 여러 사건이 섞이는 곳(대시보드 곧 만료 · 오늘 할 일)은
  * 사건의 말이 있는 꼴 그대로다. 화면 읽기 프로그램에는 사건의 말이 있는 꼴을 함께 준다(`core/ui/days-left.tsx`).
  */
-export function daysLeftText(event: string, days: number | null, longPast = '', form: 'full' | 'bare' = 'full'): string {
+export function daysLeftText(event: string, days: number | null, form: 'full' | 'bare' = 'full'): string {
   if (days === null) return ''
   const bare = form === 'bare'
   if (days > 0) return bare ? `${days}일 전` : `${event} ${days}일 전`
   if (days === 0) return bare ? '오늘' : `오늘 ${event}`
-  if (-days > 365 && longPast) return longPast
   return bare ? `${-days}일 지남` : `${event} ${-days}일 지남`
 }
 
