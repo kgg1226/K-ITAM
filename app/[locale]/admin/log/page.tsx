@@ -1,4 +1,4 @@
-// 최고 관리자 설정 › 권한 변경 기록(screens.md, 07-permissions "ISMS-P 관점"). 최고 관리자만.
+// 기록 › 권한 변경 기록(screens.md, 07-permissions "ISMS-P 관점"). 최고 관리자만.
 // "실제 권한 내보내기" 는 권한 검토 증적이다(2.5.5) — "K-ITAM 사용자 · 권한" 만 골라 둔 내보내기 화면을 연다(13-390 ③ · 리뷰 R-329).
 import { notFound } from 'next/navigation'
 import { requireCtx } from '@/core/auth/require-ctx'
@@ -29,17 +29,16 @@ export default async function AdminLogPage(props: { params: Promise<{ locale: st
 
   return (
     <section className="admin">
-      <PageHead title={t.title} />
-      <Tabs items={tabsOf(ctx, '/admin/groups')} current="/admin/log" locale={locale} />
+      <Tabs items={tabsOf(ctx, '/admin/log')} current="/admin/log" locale={locale} />
+      <PageHead
+        title={<span title={t.logHelp}>{t.logTitle}</span>} count={rows.length}
+        primary={<Link className="btn" href={exportUsersHref(locale)} title={t.exportHelp}>{t.exportCsv}</Link>}
+      />
 
       {cond && (
         <WorkCondition text={workSentence(common.checks.segregation.kind.PERMISSION!, range, condCount)} title={range?.title} clearHref={`/${locale}/admin/log`} />
       )}
       <section className="card admin__log">
-        <div className="admin__list-head">
-          <h2 title={t.logHelp}>{t.logTitle} <span className="count">{rows.length}</span></h2>
-          <Link className="btn btn--sm" href={exportUsersHref(locale)} title={t.exportHelp}>{t.exportCsv}</Link>
-        </div>
         {rows.length === 0 ? (
           <p className="empty">{t.logEmpty}</p>
         ) : (

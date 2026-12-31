@@ -12,9 +12,8 @@ export const slot: Slot = {
     { label: '로그인 이력', href: '/settings/login-log', order: 96, can: canSeeLoginLog, icon: 'login' },
     // 관리자 설정의 접속 보안 탭이다(2026-11-23 — 로그인 이력의 탭에서 옮겼다, rulebook 04-ui · screens.md). URL 은 그대로 둔다.
     { label: '접속 보안', href: '/settings/ip', order: 110.3, group: '/settings/admin', can: canReadIpGuard, edit: canAddIpAllow },
-    // 접속 위치 기록(screens "접속 위치", 03-flows 30 · 리뷰 R-195) — 기록 묶음의 탭(로그인 이력 뒤) · 최고 관리자 설정의 탭(권한 변경 기록 뒤)
-    { label: '접속 위치', href: '/settings/access-location', order: 96.5, can: canSeeAccessLocation, icon: 'login' },
-    { label: '접속 위치', href: '/admin/access-location', order: 120.4, group: '/admin/groups', can: canManageAccessLocation },
+    // 접속 위치 기록(screens "접속 위치", 03-flows 30 · 리뷰 R-195) — 기록 묶음의 탭(로그인 이력 뒤). 켜기 · 근무지는 이 화면의 [설정] 이 여는 화면
+    { label: '접속 위치', href: '/settings/access-location', order: 96.5, can: canSeeAccessLocation, icon: 'login', pages: [{ href: '/admin/access-location', label: '접속 위치 설정' }] },
   ],
   // 가져오기 종류(flows/integrity 14-0 · 리뷰 R-322) — 접속 위치 기록이 켜져 있을 때만. 접속 위치 ⋯ 가 이 종류로 연결한다
   imports: [{
@@ -33,7 +32,7 @@ export const slot: Slot = {
   settings: [
     { label: '허용 IP', path: '관리자 설정 › 접속 보안', description: '접속을 허용할 IP 목록과 IP 제한 켜기 · 끄기', href: '/settings/ip#allow', keywords: ['ip', 'ip 제한', '접속', '허용 목록', 'allowlist'], can: canReadIpGuard },
     { label: '자동 차단', path: '관리자 설정 › 접속 보안', description: '로그인 실패로 막힌 IP 의 해제 · 영구 전환', href: '/settings/ip#blocks', keywords: ['차단', 'block', 'ip'], can: canReadIpGuard },
-    { label: '접속 위치 기록', path: '최고 관리자 설정 › 접속 위치', description: '공지 첨부 뒤 켜기 · 근무지 목록 · 도시 판정', href: '/admin/access-location', keywords: ['접속 위치', '근무지', 'vpn', '해외', '재택'], can: canManageAccessLocation },
+    { label: '접속 위치 기록', path: '기록 › 접속 위치', description: '공지 첨부 뒤 켜기 · 근무지 목록 · 도시 판정', href: '/admin/access-location', keywords: ['접속 위치', '근무지', 'vpn', '해외', '재택'], can: canManageAccessLocation },
     { label: '비밀번호 최소 길이', path: '관리자 설정 › 접속 보안', description: '새로 정하거나 변경하는 비밀번호의 최소 길이(8~64, 기본 15)', href: '/settings/ip#password', keywords: ['password', '비밀번호 길이', '패스워드', '최소 길이'], can: canReadIpGuard },
     { label: '세션 정책', path: '관리자 설정 › 접속 보안', description: '세션 만료 8시간 · 유휴 30분(고정, 표시만)', href: '/settings/ip#session', keywords: ['session', '로그인 유지', '자동 로그아웃', '타임아웃', 'timeout'], can: canReadIpGuard },
   ],

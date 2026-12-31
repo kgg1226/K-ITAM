@@ -12,7 +12,7 @@ import type { Cia, PersonDto, PersonStatus as PersonStatusValue } from './dto'
 // 공개 함수가 돌려주는 타입도 여기서 내보낸다. 상대 모듈은 dto.ts 를 직접 보지 않는다.
 export type { Cia, Grade, PersonDto, PersonStatus } from './dto'
 import { listOrgTree, listPeople, listSubtreeOrgIds } from './service'
-// 최고 관리자 설정 "접속 위치" 의 근무지 목록(ip-guard 화면이 그린다, 리뷰 R-195) — 권한은 service 가 본다
+// 기록 › "접속 위치 설정" 의 근무지 목록(ip-guard 화면이 그린다, 리뷰 R-195) — 권한은 service 가 본다
 export { listWorkLocations } from './service'
 export type { WorkLocationDto } from './dto'
 // 배정 창의 "보안 서약 기록이 없는 사람입니다"(03-flows 34, 리뷰 R-238) — 기록 유무만. 권한은 service 가 본다

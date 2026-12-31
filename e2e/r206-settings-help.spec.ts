@@ -69,7 +69,7 @@ test('설정 화면 — 본문 안내 문단 없음, 제목 title · "변경 사
 
   // 권한 변경 기록
   await page.goto('/ko/admin/log')
-  await expect(page.locator('.admin__log h2')).toHaveAttribute('title', /5년 보관/)
+  await expect(page.locator('.page-head h1 span[title]')).toHaveAttribute('title', /5년 보관/)
   await noParagraphs(page)
   await shot(page, 'r206-log-1280')
 

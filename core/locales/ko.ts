@@ -1235,7 +1235,7 @@ export const AREA_SECTIONS: { label: string; areas: Area[] }[] = [
   { label: '관리자 설정', areas: ['company', 'notify', 'access_security'] },
 ]
 
-/** 최고 관리자 설정(screens.md "최고 관리자 설정", 시안 v1.6 SuperAdminUsers · SuperAdminGroups). */
+/** 권한 관리 화면(계정 · 권한 그룹 · 정보 공개 범위 · 권한 변경 기록, screens.md "관리자 설정", 시안 v1.6 SuperAdminUsers · SuperAdminGroups). */
 /**
  * 관리 책임자 머리 · 이관 확인 상자(03-flows 21 "관리 책임자 지정과 이관 확인", screens.md "소프트웨어 상세" — 자산 상세 ·
  * 공용 계정도 같다). 소프트웨어 · 하드웨어 자산이 같은 말을 쓴다(단계 U-5 · U-5b).
@@ -1270,7 +1270,6 @@ export const managerText = {
 }
 
 export const adminText = {
-  title: '최고 관리자 설정',
   holders: '관리 권한이 있는 사람',
   superadmin: '최고 관리자',
   noGroup: '권한 그룹 없음',

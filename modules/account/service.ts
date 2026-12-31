@@ -2207,7 +2207,7 @@ export async function listManagedShared(_ctx: Ctx, personIds: string[]): Promise
 }
 
 /**
- * 사람들이 관리 책임자로 맡은 소프트웨어(`managedBy`, 04-architecture). 최고 관리자 설정의 "관리 책임자" 칸과 실제 권한
+ * 사람들이 관리 책임자로 맡은 소프트웨어(`managedBy`, 04-architecture). 계정 화면의 "관리 책임자" 칸과 실제 권한
  * 내보내기의 근거가 쓴다.
  */
 export async function listManagedSoftware(_ctx: Ctx, personIds: string[]): Promise<Map<string, { id: string; name: string }[]>> {

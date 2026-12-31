@@ -18,7 +18,7 @@ export type FieldSpec = {
   key: string
   /** 이 항목의 조회 권한이 있으면 늘 보인다(07-permissions 기본값 표의 "항목" 칸) */
   area: Area
-  /** 최고 관리자 설정 › 정보 공개 범위에 보이는 이름 */
+  /** 관리자 설정 › 정보 공개 범위에 보이는 이름 */
   label: string
   group: VisibilityGroup
   /** 묶음 안의 순서 */

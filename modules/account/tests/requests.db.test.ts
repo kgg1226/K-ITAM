@@ -134,7 +134,7 @@ describe('관리 책임자 지정과 이관 확인(03-decisions 8-3)', () => {
     expect(steps).toEqual(['요청', '거절', '요청', '취소'])
   })
 
-  it('최고 관리자 설정 — 관리 책임자만 맡은 사람이 관리 권한이 있는 사람 목록에 "{소프트웨어} 관리 책임자" 로 오른다', async () => {
+  it('계정 — 관리 책임자만 맡은 사람이 관리 권한이 있는 사람 목록에 "{소프트웨어} 관리 책임자" 로 오른다', async () => {
     await makeManager()
     const row = (await listLoginAccounts(su)).rows.find((h) => h.userId === MG)
     expect(row?.tags).toEqual([`${tag}-sw 관리 책임자`])
@@ -396,7 +396,7 @@ describe('공용계정 책임자의 지정과 이관 확인(03-decisions 8-3, 05
     expect(await listAccounts(asCtx('none', {}, nobody.id), { isShared: true })).toEqual([])
   })
 
-  it('최고 관리자 설정 — 공용 계정 책임자만 맡은 사람도 "{소프트웨어} 공용 계정 관리 책임자" 로 오른다', async () => {
+  it('계정 — 공용 계정 책임자만 맡은 사람도 "{소프트웨어} 공용 계정 관리 책임자" 로 오른다', async () => {
     await prisma.softwareAccount.create({
       data: { softwareId: sw.id, isShared: true, sharedAccountResponsibleId: mgr.id, consumesSeat: false, loginId: 'ops' },
     })

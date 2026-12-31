@@ -1,5 +1,5 @@
 // 이 모듈이 가진 정보의 공개 범위 선언(07-permissions "정보 공개 범위" 기본값 표, 단계 U-4).
-// slot.ts 가 core 에 넘기고, core 가 최고 관리자 설정 › 정보 공개 범위에 모아 그린다. 판정은 policy.canSeeField 다.
+// slot.ts 가 core 에 넘기고, core 가 관리자 설정 › 정보 공개 범위에 모아 그린다. 판정은 policy.canSeeField 다.
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { canSeeField } from '@/core/domain/auth/policy'
 import type { FieldSpec } from '@/core/domain/auth/visibility'

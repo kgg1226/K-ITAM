@@ -192,7 +192,7 @@ export const accessLocationHref = (
  */
 export const importHref = (locale: string, kind?: string) => at(locale, '/import', { kind })
 
-/** 최고 관리자 설정 › 접속 위치(켜기 · 근무지) */
+/** 기록 › 접속 위치 › [설정](켜기 · 근무지) */
 export const accessSettingHref = (locale: string) => at(locale, '/admin/access-location')
 
 /**
