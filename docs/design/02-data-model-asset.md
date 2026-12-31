@@ -1,6 +1,6 @@
 # 02 데이터 모델 — 자산 · 점검 · 사고
 
-> v1.2 · 2026-12-29 · `network_map_version.drawing` 추가(리뷰 R-325) · v1.1 문체 정리(03-decisions 13-384) · `02-data-model.md` 에서 분리했다(03-decisions 13-382). 다른 절의 위치는 그 문서의 "문서 구성" 표에 있다.
+> v1.3 · 2026-12-31 · `osEdition` 의 값과 종료일이 발표되지 않은 릴리스의 저장을 정정(13-417) · `02-data-model.md` 에서 분리했다(03-decisions 13-382). 다른 절의 위치는 그 문서의 "문서 구성" 표에 있다.
 
 ### asset — 자산 · ISMS-P 2.1.3
 
@@ -35,7 +35,7 @@
 | model | string? | 제조사 모델명. `hw_support` 조인 키 |
 | osProduct | string? | macos / windows / ubuntu. `os_eol` 조인 키 |
 | osRelease | string? | 26 / 11-25h2 |
-| osEdition | string? | home / pro / enterprise |
+| osEdition | string? | 입력한 값 그대로. 비교할 때 `os_eol.edition` 의 값으로 통일한다(`docs/flows/eol.md` "입력한 표기의 대조") |
 
 OS 세 컬럼과 `model` 을 `attrs` 에 넣지 않고 고정 컬럼으로 둔 이유는 **`os_eol` · `hw_support` 와 조인해야 하기 때문**이다. `attrs` 의 키는 분류마다 사용자가 자유롭게 정하므로 고정 조인 키가 될 수 없다. PC 관리 프로그램 연동(13-278, `endpoint_status`)을 켠 설치처는 매일 수집이 OS 두 컬럼(`osProduct` · `osRelease`)을 덮어쓰고 자산 이력에 이전 → 새를 남긴다. 연동하지 않은 설치처와 수집 대상이 아닌 자산은 등록 때 직접 기재한다.
 
@@ -73,11 +73,11 @@ id, product, release, **edition**, label, eolDate, policyLink?, fetchedAt
 | eolDate | `releases[].eolFrom` | **보안 지원 종료일.** 라벨 문구는 제품마다 다르나 이 컬럼의 뜻은 같다(05-operations) |
 | policyLink | `result.links.releasePolicy` | 벤더 문서. 교체 판정을 확인할 때 클릭한다 |
 
-**`eolFrom` 이 null 인 릴리스는 저장하지 않는다.** 종료일이 아직 발표되지 않은 것이며(macOS 26·27 등), 빈 값을 넣으면 "종료일 미정"과 "종료일 없음"을 구분할 수 없다. 없는 행은 판정에서 "조치 없음"으로 떨어진다.
+**`eolFrom` 이 null 인 릴리스는 `eolDate` 를 null 로 저장한다(13-417 ④ · 리뷰 R-373).** 종료일이 아직 발표되지 않은 것이며(macOS 26·27 등) 지원 중이므로 판정은 "조치 없음"이다. 저장하지 않으면 수집하지 못한 릴리스와 구분할 수 없어, 최신 macOS 자산이 "판정하지 못했습니다" 건수에 포함된다. 날짜가 발표되면 null 인 행만 채우고, 이미 저장된 날짜는 변경하지 않는다.
 
 **쓰지 않는 필드.** `eoasFrom`(일반 지원 종료)과 `eoesFrom`(연장 보안 업데이트)은 저장하지 않는다. 판정은 보안 지원 종료 한 지점으로만 한다(03-flows 7).
 
-**에디션은 API 가 주는 모양 그대로 둔다.** `home`·`pro`·`enterprise` 로 변경하지 않는다 — 실제 데이터에 접미사가 없는 릴리스(`10-22h2`, `8.1`, `7-sp1` 등 11건)와 LTSC·IoT 변종(7건)이 있어 세 값으로는 표현되지 않는다. 변경하면 그 18건이 조인에서 누락되거나 다른 릴리스 날짜로 판정된다. `(E)`·`(W)` 가 무엇의 약자인지는 API 문서에 없으므로 `[불확실]`, 화면 라벨도 "(E) 기업용 계열" 처럼 단정하지 않고 기재한다.
+**에디션은 API 가 주는 모양 그대로 저장한다.** `home`·`pro`·`enterprise` 로 변경하지 않는다 — 실제 데이터에 접미사가 없는 릴리스(`10-22h2`, `8.1`, `7-sp1` 등 11건)와 LTSC·IoT 변종(7건)이 있어 세 값으로는 표현되지 않는다. 변경하면 그 18건이 조인에서 누락되거나 다른 릴리스 날짜로 판정된다. `(E)` 는 Enterprise · Education 계열, `(W)` 는 Home · Pro 계열이다. API 문서에는 설명이 없으나, 실제 응답(2026-11-06)의 `11-26h2-w` 2028-10-10 · `11-26h2-e` 2029-10-09 가 Microsoft 의 [Windows 11 릴리스 정보](https://learn.microsoft.com/en-us/windows/release-health/windows11-release-information) 에 있는 26H2 의 두 종료일(Home · Pro 열, Enterprise · Education 열)과 일치한다(2026-12-31 확인).
 
 ### hw_support — 하드웨어 상위 OS 지원 · ISMS-P 2.10.8 · 2.9.7
 
