@@ -92,7 +92,7 @@ describe('구매 정보 가져오기 — 판정 · 적용', () => {
     expect(p.counts).toEqual({ updated: 2, unchanged: 1, contract: 1, error: 2 })
     expect(p.errors).toEqual([
       { rowNo: 5, reasons: ['자산번호를 찾을 수 없습니다: "NO-SUCH-1"'] },
-      { rowNo: 6, reasons: ['구매가는 0 이상의 원 단위 정수로 적으십시오.', '취득일은 YYYY-MM-DD 로 적으십시오.'] },
+      { rowNo: 6, reasons: ['구매가는 0 이상의 원 단위 정수로 입력하십시오.', '취득일은 YYYY-MM-DD 로 입력하십시오.'] },
     ])
     expect(await prisma.assetEvent.count()).toBe(before)
 

@@ -96,12 +96,12 @@ test('계정 · 라이선스 — 표 · 부여 구획에 설명 문장과 "n건 
 
   await page.goto(`/ko/people/${p.id}?tab=licenses`)
   const owned = page.getByRole('region', { name: /보유 계정/ })
-  await expect(owned.getByRole('columnheader', { name: '부여 근거' })).toHaveAttribute('title', '라이선스를 부여한 사유입니다.')
+  await expect(owned.getByRole('columnheader', { name: '할당 근거' })).toHaveAttribute('title', '라이선스를 할당한 사유입니다.')
   await page.locator('.person-grant > summary').click()
-  const grantBox = page.getByRole('region', { name: /라이선스 부여/ })
+  const grantBox = page.getByRole('region', { name: /라이선스 할당/ })
   await grantBox.getByRole('searchbox').fill(`E2E 탭 ${t}`)
   await grantBox.getByRole('checkbox', { name: new RegExp(`E2E 탭 ${t} 나`) }).check()
-  await expect(grantBox.getByRole('button', { name: '1개 부여' })).toBeEnabled()
+  await expect(grantBox.getByRole('button', { name: '1개 할당' })).toBeEnabled()
   for (const gone of ['플랜은 소프트웨어 상세에서 바꿉니다', '퇴사 처리하면', '여럿이면 첫 플랜으로 붙습니다', '건 선택됨']) {
     await expect(owned).not.toContainText(gone)
   }
@@ -120,14 +120,14 @@ test('더 보기 "변경 이력 보기" — 그 사람 줄의 기록만, 안내�
   await page.locator('.page-head').getByRole('button', { name: '더 보기' }).click()
   await page.getByRole('link', { name: '변경 이력 보기' }).click()
   await expect(page).toHaveURL(new RegExp(`/ko/settings/changes\\?entity=person&id=${p.id}$`))
-  await expect(page.locator('.changes__target')).toHaveText('임직원 한 명의 기록만 보고 있습니다. 모두 보기')
+  await expect(page.locator('.changes__target')).toHaveText('임직원 한 명의 기록만 보고 있습니다. 전체 보기')
   const rows = page.locator('.changes__table tbody tr')
   await expect(rows).toHaveCount(2)
   await expect(page.locator('.changes__table')).toContainText(`E2E 탭 ${t} 3 고침`)
   await expect(page.locator('.changes__table')).not.toContainText(`E2E 탭 ${t} 4`)
   expect(other.id).not.toBe(p.id)
 
-  await page.getByRole('link', { name: '모두 보기' }).click()
+  await page.getByRole('link', { name: '전체 보기' }).click()
   await expect(page).toHaveURL(/\/ko\/settings\/changes$/)
   await expect(page.locator('.changes__target')).toHaveCount(0)
 })

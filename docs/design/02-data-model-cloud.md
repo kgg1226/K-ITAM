@@ -102,7 +102,7 @@
 | provider · accountId · period | 묶음 기본키. 계정 ID 는 12자리 숫자(검사 제약), period 는 `YYYY-MM`(UTC 달 — Cost Explorer 달력) |
 | amount | `Decimal(14,2)` — 공급자 통화 그대로(세금 · 크레딧 · 환불 포함 합계) |
 | currency | 세 글자 통화 |
-| estimated | 그 달이 아직 추정인가(`Estimated`). 참이면 계약 달별 금액에 넣지 않는다 |
+| estimated | 그 달이 아직 추정인가(`Estimated`). 참이면 계약 월별 금액에 넣지 않는다 |
 | fetchedAt | 받은 시각 |
 
 `core` 의 테이블이다. 매일 수집이 최근 13개월 범위를 **변경해 쓴다**(그보다 오래된 달은 남긴다). cost 모듈은 읽기 인터페이스(`cloudBillsOf`)로만 읽는다.

@@ -258,7 +258,7 @@ export function readOpStatus(v: string): OpStatus | null {
 export function dayError(column: string, v: string | undefined): string | null {
   if (v === undefined) return null
   // 다섯 종류의 가져오기가 같은 날짜 형식(03-flows 14 "날짜 형식", 03-decisions 13-402 ⑤ · R-355) — 화면의 형식 안내는 그대로다
-  return readImportDay(v) ? null : `날짜 칸 ${column}: YYYY-MM-DD 로 적으십시오(받은 값: ${v}).`
+  return readImportDay(v) ? null : `날짜 칸 ${column}: YYYY-MM-DD 로 입력하십시오(받은 값: ${v}).`
 }
 
 // ── 내보낸 파일을 다시 가져올 때 (03-flows 14, 03-decisions 13-402 · 리뷰 R-355) ─────────
@@ -402,7 +402,7 @@ export function planTransition(
   if (to === 'DISPOSED') return { kind: 'ERROR', message: DISPOSE_NOT_IMPORTED }
   if (to === undefined) return { kind: 'NONE' }
   if (to !== 'IN_USE' && !sameHolder) {
-    return { kind: 'ERROR', message: '사용자는 사용 중으로 할당할 때만 바꿉니다.' }
+    return { kind: 'ERROR', message: '사용자는 사용 중으로 할당할 때만 변경합니다.' }
   }
   if (to === cur.opStatus) {
     return sameHolder
@@ -416,7 +416,7 @@ export function planTransition(
     case 'IN_STOCK>IN_USE':
       return want.holderId
         ? { kind: 'ACTION', action: 'ASSIGN', holderId: want.holderId }
-        : { kind: 'ERROR', message: '사용 중으로 변경하려면 사용자(이메일)를 함께 적으십시오.' }
+        : { kind: 'ERROR', message: '사용 중으로 변경하려면 사용자(이메일)를 함께 입력하십시오.' }
     case 'IN_USE>WIPE_REQUIRED':
       return { kind: 'ACTION', action: 'RETURN' }
     case 'WIPE_REQUIRED>IN_STOCK':
@@ -486,7 +486,7 @@ export const NO_CLASS = '(빈 칸)'
  */
 export function showValue(v: unknown): string {
   if (v === null || v === undefined) return ''
-  if (typeof v === 'boolean') return v ? '예' : '아니오'
+  if (typeof v === 'boolean') return v ? '예' : '아니요'
   return typeof v === 'string' ? v : JSON.stringify(v)
 }
 

@@ -112,7 +112,7 @@ test('관리자 — 분류 보안시스템 표시, 정기 점검 자산 표 · �
   await expect(main).toHaveAttribute('title', '이상 있음 줄이 있어 결과가 이상 있음으로 정해집니다')
   await expect(main.getByRole('radio', { name: '이상 있음' })).toBeChecked()
   await dlg.getByRole('button', { name: '저장' }).click()
-  await expect(dlg.getByRole('alert')).toContainText(`SEC-${tag}-02 — 이상 있음이면 메모를 적어 주십시오.`)
+  await expect(dlg.getByRole('alert')).toContainText(`SEC-${tag}-02 — 이상 있음이면 메모를 입력하십시오.`)
   await second.getByRole('textbox').fill('허용 규칙 2건 정리 필요')
   await shot(page, 'dialog-issue-light-1280')
   await theme(page, 'dark', 1280)

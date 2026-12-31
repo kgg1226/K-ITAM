@@ -31,8 +31,8 @@ test('소프트웨어 · 조직 · 분류 · 기록 — 사이드바 줄을 누�
       await expect(side(page).locator('a[aria-current="page"]')).toHaveText(g.menu)
       await expect(tabLine(page).locator('a[aria-current="page"]')).toHaveText(name)
       await expect(page.locator('.top__crumb')).toHaveText(new RegExp(name === g.menu ? `${g.menu}$` : `${g.menu}\\s*›\\s*${name}$`))
-      // 화면 제목이 탭 이름으로 시작한다 — "조직" 화면은 "조직도"(06-glossary), 분류는 "분류 관리"
-      await expect(page.getByRole('heading', { level: 1 })).toHaveText(new RegExp(`^${name}`))
+      // 화면 제목은 탭 이름과 같다(리뷰 R-381). 제목 뒤에 건수가 붙는 화면이 있다
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(new RegExp(`^${name}(\\s*\\d+)?$`))
     }
   }
   expect(errors).toEqual([])

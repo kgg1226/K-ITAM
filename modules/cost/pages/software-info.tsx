@@ -12,7 +12,7 @@ import { ko } from '../locales/ko'
 
 /**
  * 소프트웨어 현황 인포그래픽형(리뷰 R-154, 03-decisions 13-234, 시안 `pages-info-1212/SoftwareInfo`).
- * 위 세 카드(월간 비용 · 시트 사용 · 갱신 임박). 소프트웨어별 카드는 없앴다 — 목록 하나(13-251). 값은 예전 요약 띠 · 표와 같은 줄(`all` · `rows`)과 같은 숨김이다 —
+ * 위 세 카드(월간 비용 · 시트 사용 · 90일 안 갱신). 소프트웨어별 카드는 없앴다 — 목록 하나(13-251). 값은 예전 요약 띠 · 표와 같은 줄(`all` · `rows`)과 같은 숨김이다 —
  * 월간 비용이 숨김이면 금액 카드 · 갱신 카드 · 카드 아래 금액 줄을 통째로 뺀다(README 공통 판단 3).
  */
 
@@ -38,7 +38,7 @@ export function SoftwareFigures({ rows, costs, showCost, seeSeats, monthly, diff
   const shares = topShares(rows.map((r) => ({ name: r.name, krw: BigInt(costs.get(r.id)?.monthlyKrw ?? '0') })))
   const limited = rows.flatMap((r) => (r.seat.kind === 'limited' ? [r.seat] : []))
   const seats = limited.reduce((a, x) => ({ used: a.used + x.used, total: a.total + x.total, free: a.free + x.free, over: a.over + x.over }), { used: 0, total: 0, free: 0, over: 0 })
-  // 갱신 임박(13-236) — 큰 숫자는 필터 "갱신 임박" 과 같은 기준(90일 안이거나 이미 지난 갱신, 13-103). 점 · 이름은 90일 안의 것만
+  // 90일 안 갱신(13-236) — 큰 숫자는 필터 "90일 안 갱신" 과 같은 기준(90일 안이거나 이미 지난 갱신, 13-103). 점 · 이름은 90일 안의 것만
   const soon = rows
     .map((r) => ({ id: r.id, name: r.name, on: costs.get(r.id)?.renewOn ?? null, days: costs.get(r.id)?.renewDays ?? null }))
     .filter((r): r is { id: string; name: string; on: string; days: number } => r.on !== null && r.days !== null && renewSoon(r.days))

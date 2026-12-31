@@ -139,9 +139,9 @@ test('소프트웨어 등록 · 수정 칸의 기본 플랜 — 상한 · 시트
   await page.goto(`/ko/software/${sw.id}?do=plan`)
   const add = page.locator('#sw-side form.plan-form')
   await add.getByLabel('플랜 이름').fill('팀')
-  const move = add.getByRole('checkbox', { name: '기본 플랜의 계정 1개를 이 플랜으로 옮기기' })
+  const move = add.getByRole('checkbox', { name: '기본 플랜의 계정 1개를 이 플랜으로 이동' })
   await expect(move).toBeChecked()
-  await add.getByRole('button', { name: '플랜 만들기' }).click()
+  await add.getByRole('button', { name: '플랜 추가' }).click()
   await expect(page.locator('#sw-side form.plan-form')).toHaveCount(0)
   // 옮긴 뒤 빈 기본 플랜은 걷혔다(지난 달 기록이 없다) — 요약 표에 "팀" 한 줄, 그 칩에 계정 1
   await expect(page.locator('.plan-summary tbody tr').filter({ hasText: '기본 플랜' })).toHaveCount(0)
@@ -187,13 +187,13 @@ test('기본 플랜만 있는 소프트웨어 — 할당 묶음 · 임직원 부
   // ② 임직원 상세의 라이선스 부여 — 그 소프트웨어 줄에 플랜 이름 · 고르기가 없다
   await page.goto(`/ko/people/${p2!.id}?tab=licenses`)
   await page.locator('.person-grant > summary').click()
-  const grant = page.getByRole('region', { name: /라이선스 부여/ })
+  const grant = page.getByRole('region', { name: /라이선스 할당/ })
   await grant.getByRole('searchbox').fill(swName)
   const row = grant.getByRole('listitem').filter({ hasText: swName })
   await expect(row).not.toContainText('기본 플랜')
   await expect(row.getByRole('combobox')).toHaveCount(0)
   await grant.getByRole('checkbox', { name: swName }).check()
-  await grant.getByRole('button', { name: '1개 부여' }).click()
+  await grant.getByRole('button', { name: '1개 할당' }).click()
   const owned = page.getByRole('region', { name: /보유 계정/ })
   await expect(owned.getByRole('row', { name: new RegExp(swName) })).toHaveCount(1)
 

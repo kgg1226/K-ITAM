@@ -6,8 +6,8 @@ import { uniqueTag, watchErrors } from './helpers'
 /**
  * 리뷰 R-274 — 인터넷 접속 통제 대상 PC 자동 식별 · 분기 확인(03-flows 26 "인터넷 접속 통제 확인 줄", 03-decisions 13-322, ISMS-P 2.6.7).
  * - 관리자 설정 › 접속 보안: "인터넷 접속 통제" 구획 — 체크 칸 둘 · 칸마다 자동값 "n명 · 단말 m대" · 변경 사유 · 저장
- * - 자산 목록: 대상 PC 이름 뒤 무채색 태그 "인터넷 통제"(title 대상 이유), "표시" 칸 값 "인터넷 통제"
- * - 정기 점검 분기 줄: 완료 창 자동 줄 "대상 n명 · 단말 m대 · 단말 없음 k명" · 자산번호 · 자산 · 사용자 · 대상 이유 · 이상 유무 · 메모
+ * - 자산 목록: 대상 PC 이름 뒤 무채색 태그 "인터넷 통제"(title 대상 사유), "표시" 칸 값 "인터넷 통제"
+ * - 정기 점검 분기 줄: 완료 창 자동 줄 "대상 n명 · 단말 m대 · 단말 없음 k명" · 자산번호 · 자산 · 사용자 · 대상 사유 · 이상 유무 · 메모
  * - 이상 있음으로 완료하면 그 PC 의 태그가 주황
  * 대상 규칙(퇴사 · 공용 · 폐기 · 로그인 막힘 · 숨김 · 기능 꺼짐)은 DB 테스트 `tests/app/internet-control.db.test.ts` 가 본다.
  * 기능 "인터넷 접속 통제" 는 저장 api 로 켜고 끝에서 기준 · 기능을 다시 끈다. 이름은 지어낸 값. 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r274/).
@@ -115,7 +115,7 @@ test('관리자 — 대상 기준 저장 · 목록 태그 · 표시 필터 · �
   const dlg = page.getByRole('dialog', { name: /인터넷 접속 통제 확인 · .* 완료 기록/ })
   await expect(dlg).toBeVisible()
   await expect(dlg.locator('.log-review__auto-line')).toContainText(/대상 \d+명 · 단말 \d+대 · 단말 없음 \d+명/)
-  // "단말 없음 k명" — 숫자 자체가 펼침 버튼, 처음엔 접힘. 펼치면 이름 · 조직 · 대상 이유, 이름은 임직원 상세 새 탭(13-358)
+  // "단말 없음 k명" — 숫자 자체가 펼침 버튼, 처음엔 접힘. 펼치면 이름 · 조직 · 대상 사유, 이름은 임직원 상세 새 탭(13-358)
   const toggle = dlg.locator('.log-review__auto-line').getByRole('button', { name: /^\d+명/ })
   await expect(toggle).toHaveClass(/is-warn/)
   await expect(toggle).toHaveAttribute('aria-expanded', 'false')
@@ -124,7 +124,7 @@ test('관리자 — 대상 기준 저장 · 목록 태그 · 표시 필터 · �
   await toggle.click()
   await expect(toggle).toHaveAttribute('aria-expanded', 'true')
   await expect(peopleBox).toBeVisible()
-  await expect(peopleBox.locator('thead th')).toHaveText(['이름', '조직', '대상 이유'])
+  await expect(peopleBox.locator('thead th')).toHaveText(['이름', '조직', '대상 사유'])
   const lacking = peopleBox.locator('tbody tr', { has: page.locator(`a[href$="/people/${lackId}"]`) })
   await expect(lacking).toHaveCount(1)
   await expect(lacking.locator('td').nth(2).locator('.tag')).toHaveText('1등급 직무')
@@ -138,7 +138,7 @@ test('관리자 — 대상 기준 저장 · 목록 태그 · 표시 필터 · �
   await toggle.click()
   await expect(peopleBox).toBeHidden()
   const items = dlg.locator('.log-review__items')
-  await expect(items.locator('thead th')).toHaveText(['자산번호', '자산', '사용자', '대상 이유', '이상 유무', '메모'])
+  await expect(items.locator('thead th')).toHaveText(['자산번호', '자산', '사용자', '대상 사유', '이상 유무', '메모'])
   const mine = items.locator(`tr[data-asset="IC-${tag}-01"]`)
   await expect(mine.locator('td').nth(2)).toHaveText('김하늘')
   await expect(mine.locator('td').nth(3)).toHaveText('1등급 직무')

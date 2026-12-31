@@ -17,7 +17,7 @@ test('사용자 계정 · 최고 관리자 설정 — 다섯 화면 모두 제�
     for (const [name, url] of TABS) {
       await page.goto(url)
       const head = page.locator('.page-head').first()
-      await expect(head.getByRole('heading', { name: name === 'users' ? '사용자 계정' : '최고 관리자 설정' })).toBeVisible()
+      await expect(head.getByRole('heading', { name: name === 'users' ? '계정' : '최고 관리자 설정' })).toBeVisible()
       await expect(head.locator('.page-head__text > p')).toHaveCount(0)
       await expect(page.getByText('이 화면은 최고 관리자만 볼 수 있습니다', { exact: false })).toHaveCount(0)
       expect(await overflowsX(page), `${name} ${w}`).toBe(false)

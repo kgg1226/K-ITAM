@@ -14,7 +14,7 @@ export const ko = {
   /** 머리 주 단추 · 추가 칸(13-119, 리뷰 R-47) — 예전에는 목록 아래에 늘 펼쳐진 폼이었다 */
   personAdd: '임직원 추가',
   personAddClose: '임직원 추가 닫기',
-  colEmail: '메일',
+  colEmail: '이메일',
   colOrg: '조직',
   // 직책(02-data-model person.title, 03-decisions 13-99 · 리뷰 R-54) — 직무와 다르다
   colPersonTitle: '직책',
@@ -41,7 +41,7 @@ export const ko = {
   revertLeft: '퇴사 취소',
   revertConfirm: '취소 확정',
   revertReason: '취소 사유',
-  revertWarn: '파기 전이라 취소할 수 있습니다. 상태는 재직이 되고 파기 예정일은 비며, 같은 이메일의 로그인 계정 막음도 풀립니다. 사유를 적으십시오.',
+  revertWarn: '파기 전이라 취소할 수 있습니다. 상태는 재직이 되고 파기 예정일은 비며, 같은 이메일의 로그인 계정 막음도 풀립니다. 사유를 입력하십시오.',
 
   orgTitle: '조직도',
   orgEmpty: '등록된 조직이 없습니다.', // 빈 상태는 첫 줄만(13-222 ⑧, R-213)
@@ -66,7 +66,7 @@ export const ko = {
   // 조직장 · 보유 자산 · 계정 열(03-decisions 13-18 · 13-43 · 13-44)
   orgHead: '조직장',
   orgHeadNone: '없음',
-  orgHeadHelp: '이 조직에 바로 속한 재직자 가운데 선택합니다. 조직장이 퇴사하거나 다른 조직으로 옮기면 비워집니다.',
+  orgHeadHelp: '이 조직에 바로 속한 재직자 가운데 선택합니다. 조직장이 퇴사하거나 다른 조직으로 이동하면 비워집니다.',
   orgAssets: '보유 자산',
   orgAssetCount: (n: number) => `${n}대`,
   orgMemberAccounts: '계정',
@@ -141,12 +141,12 @@ export const ko = {
   aboutFlowLabel: '직무의 보안 등급은 사람에게 할당한 자산에 그대로 적용됩니다',
   criteriaToggle: (n: number) => `기준 ${n}칸`,
   // 기준 편집(03-decisions 7-7, 단계 U-8)
-  criteriaEdit: '기준 편집',
+  criteriaEdit: '기준 수정',
   /** 기준 표 첫 칸 머리 · 임직원 가져오기의 선택 열(리뷰 R-248 — 화면 파일에서 옮김) */
   criteriaHead: '기준',
   peopleImportOptional: ['직책'],
   criteriaReset: '기본 문구 복원',
-  criteriaHelp: (n: number) => `칸마다 ${n}자까지 적습니다.`,
+  criteriaHelp: (n: number) => `칸마다 ${n}자까지 입력합니다.`,
   criteriaSaved: '기준 문구를 저장했습니다. 기준을 수정해도 직무의 점수는 그대로입니다 — 직무마다 점수를 다시 확인하십시오.',
   criteriaSame: '변경된 것이 없습니다.',
   roleDefaults: '기본 라이선스',
@@ -173,7 +173,7 @@ export const ko = {
   todaySyncError: { TRAINING: '교육', PLEDGE: '서약', PEOPLE: '임직원' } as Record<'TRAINING' | 'PLEDGE' | 'PEOPLE', string>,
   employmentErrors: {
     vendorLong: '소속 업체는 60자까지입니다.',
-    notExternal: '소속 업체 · 종료 예정일은 외부 인력에만 적습니다.',
+    notExternal: '소속 업체 · 종료 예정일은 외부 인력에만 입력합니다.',
     badDay: '종료 예정일이 날짜가 아닙니다.',
   },
   noWorkLocation: '근무지 없음',
@@ -190,7 +190,7 @@ export const ko = {
   personToLeave: '휴직 처리',
   personToActive: '재직 복귀',
   personStatusGo: '변경',
-  personStatusWarn: (to: 'ACTIVE' | 'ON_LEAVE') => (to === 'ON_LEAVE' ? '상태를 휴직으로 바꿉니다.' : '상태를 재직으로 돌립니다.'),
+  personStatusWarn: (to: 'ACTIVE' | 'ON_LEAVE') => (to === 'ON_LEAVE' ? '상태를 휴직으로 변경합니다.' : '상태를 재직으로 돌립니다.'),
   personChanges: '변경 이력 보기',
   personTabs: '임직원 상세 내용',
   personActionClose: '닫기',
@@ -214,7 +214,7 @@ export const ko = {
   // 보유기간 경과 알림 (05-operations "보관 기간 정리 작업") — 알림 본문으로 그대로 남는다. 이름은 적지 않는다
   retentionTitle: (n: number) => `보유기간이 지난 퇴사자 ${n}명을 확인하십시오`,
   retentionBody: (on: string, n: number) =>
-    `${on} 기준으로 보유기간이 지난 퇴사자가 ${n}명 있습니다. 자동으로 지우지 않습니다 — 임직원 화면에서 진행 중인 사안이 없는지 확인한 뒤 파기하고 파기 이력을 남기십시오.`,
+    `${on} 기준으로 보유기간이 지난 퇴사자가 ${n}명 있습니다. 자동으로 삭제하지 않습니다 — 임직원 화면에서 진행 중인 사안이 없는지 확인한 뒤 파기하고 파기 이력을 남기십시오.`,
 
   // 인포그래픽형 세 카드 · 목록 카드(03-decisions 13-234 · 리뷰 R-158, 기준 그림 mockup/pages-info-1212/PeopleInfo.png)
   infoFigures: '임직원 요약',
@@ -256,7 +256,7 @@ export const ko = {
   importKindPeople: '임직원',
   importKindTraining: '교육 이수',
   peopleImportBack: '← 임직원 목록',
-  peopleTemplateTitle: '예시 CSV 파일 다운로드',
+  peopleTemplateTitle: '예시 파일 다운로드',
   peopleTemplateCols: (n: number) => `열 ${n}개`,
   peopleTemplateOptional: '비워도 됨',
   peopleTemplateDownload: '예시 파일 다운로드',
@@ -279,13 +279,13 @@ export const ko = {
   importEmailShape: '이메일 형식이 맞지 않습니다.',
   importEmailTwice: '같은 이메일이 파일에 두 번 이상 있습니다.',
   importOrgMissing: (v: string) => `조직을 찾을 수 없습니다: "${v}"`,
-  importOrgAmbiguous: (v: string) => `같은 이름의 조직이 여럿입니다. "상위 › 하위" 로 적으십시오: "${v}"`,
+  importOrgAmbiguous: (v: string) => `같은 이름의 조직이 여럿입니다. "상위 › 하위" 로 입력하십시오: "${v}"`,
   importRoleMissing: (v: string) => `직무를 찾을 수 없습니다: "${v}"`,
   importLeft: '퇴사한 임직원입니다. 퇴사 취소는 임직원 상세에서 합니다.',
   // 외부 인력 선택 열(03-flows 14-1 · 39, 리뷰 R-254)
   importEmployment: (v: string) => `고용형태는 "임직원" · "외부" 중 하나입니다: "${v}"`,
   importEndsDay: (v: string) => `종료예정일은 YYYY-MM-DD 날짜입니다: "${v}"`,
-  importNotExternal: '소속업체 · 종료예정일은 외부 인력에만 적습니다.',
+  importNotExternal: '소속업체 · 종료예정일은 외부 인력에만 입력합니다.',
   importMissingCols: (cols: string) => `머리글에 열이 빠졌습니다: ${cols}`,
   importNeedRows: '머리글과 데이터가 한 행 이상 있어야 합니다.',
   importTooManyRows: '2,000행까지 받습니다. 파일을 나눠 업로드하십시오.',
@@ -302,7 +302,7 @@ export const ko = {
   pledgeFile: '서약서',
   pledgeDayShape: '서약일 형식이 맞지 않습니다.',
   pledgeNeedDay: '서약서를 업로드하려면 서약일을 입력해야 합니다.',
-  pledgeFuture: '서약일은 오늘 이후로 적을 수 없습니다.',
+  pledgeFuture: '서약일은 오늘 이후로 입력할 수 없습니다.',
   pledgeEmptyFile: '빈 파일입니다.',
   pledgeTooBig: '10MB 까지 받습니다.',
   pledgeLeft: '퇴사한 임직원은 서약을 기록할 수 없습니다.',

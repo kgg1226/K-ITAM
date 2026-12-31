@@ -221,9 +221,9 @@ export default async function SoftwareDetailPage(props: {
           </>
         }
         desc={software.vendor ?? undefined}
-        // 주 버튼은 "계약 추가" 하나 — "계약 수정" 은 두지 않는다(계약이 여럿일 수 있어 계약 탭에서 계약마다, 03-decisions 13-35)
+        // 주 버튼은 "계약 등록" 하나 — "계약 수정" 은 두지 않는다(계약이 여럿일 수 있어 계약 탭에서 계약마다, 03-decisions 13-35)
         primary={showContracts && canAddContract
-          ? <Link className="btn btn--primary" href={contractNewHref(locale, { software: id })}>{ko.addContractPrimary}</Link>
+          ? <Link className="btn btn--primary" href={contractNewHref(locale, { software: id })}>{ko.addContract}</Link>
           : undefined}
         // 소프트웨어 수정 · 삭제는 더 보기(⋯) — 누르면 주소가 바뀌고 머리 아래에 그 칸이 열린다
         more={more}
@@ -511,7 +511,7 @@ export default async function SoftwareDetailPage(props: {
         </div>
       )}
 
-      {/* 계약 — 일회성 · 계약 목록 · "계약 추가"(13-34, 리뷰 65). 월 환산 · 가장 이른 갱신은 탭 위 요약 줄에만 — 같은 숫자를
+      {/* 계약 — 일회성 · 계약 목록 · "계약 등록"(13-34, 리뷰 65). 월 환산 · 가장 이른 갱신은 탭 위 요약 줄에만 — 같은 숫자를
           두 번 보이지 않는다. 플랜별 갱신일은 계정 탭 플랜 요약 표의 계약 칸에 있다(13-64) */}
       {tab === 'contracts' && showCostTab && (
         <section className="costs__block">

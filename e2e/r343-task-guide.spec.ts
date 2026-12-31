@@ -75,14 +75,14 @@ test('"퇴사" · "CSV" — 맞는 업무만, 객체 결과가 있으면 업무 
   await box(page).fill('퇴사')
   await expect(taskRow(page, '퇴사')).toBeVisible()
   await expect(pop(page).getByRole('group')).toHaveCount(1)
-  await expect(pop(page)).not.toContainText('찾은 것이 없습니다')
+  await expect(pop(page)).not.toContainText('검색 결과가 없습니다.')
   await shot(page, 'guide-leave-1280')
 
   await box(page).fill('csv')
   await expect(taskRow(page, '일괄 등록')).toBeVisible()
   // 객체도 업무도 없으면 "찾은 것이 없습니다"
   await box(page).fill('zz없는말zz')
-  await expect(pop(page)).toContainText('찾은 것이 없습니다')
+  await expect(pop(page)).toContainText('검색 결과가 없습니다.')
 
   // 사람 이름에 "분실" 을 넣어 객체 결과와 업무가 함께 보이게 한다
   const tag = uniqueTag(5)

@@ -84,7 +84,7 @@ test('나 — 직무 수정 칸의 기본 라이선스(읽기 · 고치기)도 �
     const panel = page.getByRole('region', { name: `${ROLE} 기본 라이선스` })
     await expect(panel.locator('.job-defaults__list li').filter({ hasText: SW })).toBeVisible()
     expect(await overflowsX(page), `${width}px 읽기`).toBe(false)
-    await panel.getByRole('button', { name: '기본 구성 수정' }).click()
+    await panel.getByRole('button', { name: '기본 라이선스 수정' }).click()
     await expect(panel.getByRole('checkbox', { name: SW })).toBeChecked()
     expect(await overflowsX(page), `${width}px 수정`).toBe(false)
   }

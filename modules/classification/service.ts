@@ -95,7 +95,7 @@ function assertLifeYears(v: number | null | undefined) {
 function assertSelectOptions(type: AttrType, options: string[] | null | undefined) {
   if (type !== 'select') return
   if (!options || options.length === 0) {
-    throw new Invalid('select 타입은 선택지를 하나 이상 적어야 합니다.')
+    throw new Invalid('select 타입은 선택지를 하나 이상 입력해야 합니다.')
   }
 }
 
@@ -281,11 +281,11 @@ export async function deleteClass(ctx: Ctx, id: string): Promise<void> {
     if (!row) throw new NotFound(id)
 
     const children = await tx.classification.count({ where: { parentId: id } })
-    if (children > 0) throw new Conflict('하위 분류가 있어 지울 수 없습니다. 아래부터 지우십시오.')
+    if (children > 0) throw new Conflict('하위 분류가 있어 삭제할 수 없습니다. 아래부터 삭제하십시오.')
 
     // 자산 표는 층 1(lifecycle)의 것이다. 직접 세지 않고 공통 창구를 거친다 — 분류 옮기기와 같다(01-structure R-24).
     const assets = await countAssetsInClass(tx, id)
-    if (assets > 0) throw new Conflict(`이 분류를 쓰는 자산이 ${assets}건 있어 지울 수 없습니다.`)
+    if (assets > 0) throw new Conflict(`이 분류를 쓰는 자산이 ${assets}건 있어 삭제할 수 없습니다.`)
 
     const defs = await tx.attrDef.findMany({ where: { classId: id } })
     await tx.attrDef.deleteMany({ where: { classId: id } })
@@ -788,7 +788,7 @@ export async function moveClass(
         version: { increment: 1 },
       },
     })
-    if (count === 0) throw new Conflict('다른 사람이 먼저 수정했습니다. 새로 불러온 뒤 다시 옮기십시오.')
+    if (count === 0) throw new Conflict('다른 사람이 먼저 수정했습니다. 새로 불러온 뒤 다시 이동하십시오.')
 
     // 하위 분류 전체의 단계를 같은 만큼 옮긴다. 단계가 그대로면 고칠 것이 없다.
     const delta = plan.toLevel - plan.fromLevel

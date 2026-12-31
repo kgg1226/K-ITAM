@@ -198,7 +198,7 @@ describe('저장 · 변경 · 지우기', () => {
     await saveMessenger(su, 'TEAMS')
     expect(await prisma.slackConnection.count()).toBe(0)
     const log = await prisma.changeLog.findFirstOrThrow({ where: { entityId: 'messenger' } })
-    expect(log.label).toBe('메신저 Slack → Microsoft Teams · Slack 발송 채널 지움')
+    expect(log.label).toBe('메신저 Slack → Microsoft Teams · Slack 발송 채널 삭제')
   })
 
   it('암호화 키를 바꾼 뒤 다시 잠근다 — 앞 키로 열고 지금 키로', async () => {

@@ -7,7 +7,7 @@ import { REVERT_REASON_MAX } from '../rules'
 const Id = z.string().uuid()
 const Input = z.object({
   version: z.number().int().min(0),
-  reason: z.string().trim().min(1, '사유를 적어야 합니다.').max(REVERT_REASON_MAX),
+  reason: z.string().trim().min(1, '사유를 입력해야 합니다.').max(REVERT_REASON_MAX),
 })
 
 type Params = { params: Promise<{ id: string }> }

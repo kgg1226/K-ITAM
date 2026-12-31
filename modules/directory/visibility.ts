@@ -6,7 +6,7 @@ import type { FieldSpec } from '@/core/domain/auth/visibility'
 export const fields = {
   email: {
     key: 'person.email', area: 'directory', label: '이메일', group: '임직원', order: 1, pii: true,
-    description: '숨기면 자산 상세의 최근 이력에 수행자 이름만 적습니다',
+    description: '숨기면 자산 상세의 최근 이력에 수행자 이름만 표시합니다',
     defaults: { general: false, manager: true },
   },
   job: {

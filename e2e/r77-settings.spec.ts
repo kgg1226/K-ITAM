@@ -18,7 +18,7 @@ import { watchErrors } from './helpers'
  */
 const BASE = 'http://localhost:3000'
 const blank = { serial: null, attrs: {}, model: null, osProduct: null, osRelease: null, osEdition: null, warrantyUntil: null, eolUntil: null }
-const KEY_RULE = '키는 영소문자로 시작하고 영소문자 · 숫자 · 밑줄로 30자까지 적으십시오.'
+const KEY_RULE = '키는 영소문자로 시작하고 영소문자 · 숫자 · 밑줄로 30자까지 입력하십시오.'
 
 async function post<T = { id: string }>(page: Page, url: string, data: unknown): Promise<T> {
   const res = await page.request.post(url, { data })

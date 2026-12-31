@@ -191,7 +191,7 @@ describe('비교 탭 · 하드웨어 비용 카드 — 계약 연동이 개별 �
     expect(c.noPriceCount).toBe(2)
     const card = await DashHardware({ ctx: admin, locale: 'ko' })
     expect(card.props.tabs).toEqual([])
-    expect(card.props.extra.props.children).toBe("구매가가 적힌 자산이 없습니다. 자산 상세의 '구매 정보' 에 적거나 일회성 구매 계약에 연동하십시오.")
+    expect(card.props.extra.props.children).toBe("구매가가 입력된 자산이 없습니다. 자산 상세의 '구매 정보' 에 입력하거나 일회성 구매 계약에 연결하십시오.")
     // 구매가가 하나라도 있으면 원 그래프(탭)가 돌아온다
     await world()
     const priced = await DashHardware({ ctx: admin, locale: 'ko' })

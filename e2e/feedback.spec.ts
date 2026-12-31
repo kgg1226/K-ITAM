@@ -45,7 +45,7 @@ test('머리의 의견 보내기 — 보던 화면 위의 창, 화면 경로가 
   const dlg = await openDialog(page)
   // 칸 이름은 격식 문서체 — 구분 · 제목 · 현상 · 기대 결과 · 발생 화면(13-154, 리뷰 R-64)
   await expect(dlg.getByRole('group', { name: '구분' }).getByRole('radio')).toHaveCount(4)
-  await expect(dlg.locator('.fb-field > span, .fb-field > label')).toHaveText(['제목', '현상', /^기대 결과 — 적지 않아도 됨$/, /^발생 화면 미리 채움$/])
+  await expect(dlg.locator('.fb-field > span, .fb-field > label')).toHaveText(['제목', '현상', /^기대 결과 — 선택 입력$/, /^발생 화면 미리 채움$/])
   await expect(dlg.getByRole('radio', { name: '버그', exact: true })).toBeChecked()
   await expect(dlg).toContainText('결함 — 기능이나 흐름이 업무에 맞지 않음')
   // 질의 문자열 · # 뒤 · 언어 앞머리는 싣지 않는다
@@ -59,7 +59,7 @@ test('머리의 의견 보내기 — 보던 화면 위의 창, 화면 경로가 
   await send.click()
   await expect(dlg.getByRole('textbox', { name: '제목' })).toHaveValue('적다 만 글')
   // × 로 발생 화면을 지운다 — 단추 이름이 칸 이름을 담는다
-  await dlg.getByRole('button', { name: '발생 화면 지우기' }).click()
+  await dlg.getByRole('button', { name: '발생 화면 삭제' }).click()
   await expect(dlg.getByRole('textbox', { name: '발생 화면' })).toHaveValue('')
   await dlg.getByRole('button', { name: '취소' }).click()
   await expect(dlg).toBeHidden()
@@ -110,7 +110,7 @@ test('의견함 — 보낸 의견이 접수로 들고, 반려는 사유가 있�
   const detail = page.locator('.fb-detail')
   await expect(detail).toContainText(`의견 #${no}`)
   await expect(detail).toContainText('/assets')
-  await expect(detail.locator('.fb-detail__meta')).toContainText(/적은 사람 admin\(/)
+  await expect(detail.locator('.fb-detail__meta')).toContainText(/작성자 admin\(/)
   // 상세의 칸 이름도 창과 같다(13-154)
   await expect(detail.locator('.fb-detail__body dt')).toHaveText(['발생 화면', '현상', '기대 결과'])
 
@@ -119,8 +119,8 @@ test('의견함 — 보낸 의견이 접수로 들고, 반려는 사유가 있�
   await expect(steps.getByRole('listitem')).toHaveText(['접수', '검토 중', 'Git 작업 등록', '완료'])
   await expect(steps.locator('[aria-current="step"]')).toHaveText('접수')
   await expect(detail).not.toContainText('노랑 · 할 일')
-  await expect(detail.locator('.fb-detail__notify')).toHaveText('적은 사람에게 알림 감')
-  await expect(detail.locator('.fb-detail__notify')).toHaveAttribute('title', '상태를 변경하면 적은 사람의 알림함에 갑니다.')
+  await expect(detail.locator('.fb-detail__notify')).toHaveText('작성자에게 알림 전송')
+  await expect(detail.locator('.fb-detail__notify')).toHaveAttribute('title', '상태를 변경하면 작성자의 알림함에 갑니다.')
 
   // [다음 단계로] — 한 단계씩 저장된다
   await detail.getByRole('button', { name: '다음 단계로' }).click()
@@ -267,7 +267,7 @@ test('미리보기 격리 안내 — 명령 · SQL · 코드처럼 보이면 한
 
   const preview = page.locator('.fb-preview')
   const note = preview.getByRole('note')
-  await expect(note).toHaveText('명령 · SQL · 코드처럼 보이는 글은 격리됩니다 — 증상을 말로 적어 주십시오')
+  await expect(note).toHaveText('명령 · SQL · 코드처럼 보이는 글은 격리됩니다 — 증상을 말로 설명하십시오')
   const body = preview.getByRole('textbox', { name: '이슈 본문' })
   await expect(body).toHaveAccessibleDescription(/격리됩니다/)
 

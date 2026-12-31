@@ -128,7 +128,7 @@ export function validateAttrValues(
         }
         break
       case 'boolean':
-        if (typeof v !== 'boolean') errors.push(`속성 ${d.label}: 예/아니오여야 합니다.`)
+        if (typeof v !== 'boolean') errors.push(`속성 ${d.label}: 예/아니요여야 합니다.`)
         break
     }
   }

@@ -289,7 +289,7 @@ export type CostLineDto = {
   percent: number
   /** 범주색 번호 1 ~ 6. null 이면 회색 */
   tone: number | null
-  /** "모두 보기" 같은 이동 — 없으면 null */
+  /** "전체 보기" 같은 이동 — 없으면 null */
   href: string | null
   /**
    * 바로 앞 줄(사용 조직)에 든 공용 몫(03-flows 13 · R-273) — 들여 쓴 한 줄, 점 없음. 앞 줄 금액에 이미 들었으므로

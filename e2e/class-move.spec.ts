@@ -7,10 +7,10 @@ import { expect, test, type Page } from '@playwright/test'
  * 빈 DB 를 전제하지 않는다 — 자기가 만든 분류만 본다.
  */
 
-/** 좌측 트리에서 분류를 고르고 오른쪽 수정 칸의 "옮기기" 를 누른다. */
+/** 좌측 트리에서 분류를 고르고 오른쪽 수정 칸의 "이동" 을 누른다. */
 async function openMove(page: Page, name: string) {
   await page.getByRole('navigation', { name: '분류 목록' }).getByRole('treeitem', { name: new RegExp(`^${name} `) }).click()
-  await page.getByRole('form', { name: `${name} 분류 수정` }).getByRole('button', { name: '옮기기' }).click()
+  await page.getByRole('form', { name: `${name} 분류 수정` }).getByRole('button', { name: '이동' }).click()
 }
 
 const blank = {
@@ -54,7 +54,7 @@ test('분류를 옮기면 미리보기를 보고 확인한 뒤 하위와 함께 
 
   const panel = page.locator('.classification__move')
   await expect(panel).toContainText(`E2E 중 ${t}`)
-  const confirm = panel.getByRole('button', { name: '옮기기 확정' })
+  const confirm = panel.getByRole('button', { name: '이동 확정' })
   // 새 상위를 고르기 전에는 누를 수 없다
   await expect(confirm).toBeDisabled()
 
@@ -84,7 +84,7 @@ test('분류를 옮기면 미리보기를 보고 확인한 뒤 하위와 함께 
   await expect(panel).toContainText('분류 코드와 자산번호는 변경되지 않습니다')
   await confirm.click()
 
-  await expect(page.locator('.classification__notice')).toHaveText('옮겼습니다.')
+  await expect(page.locator('.classification__notice')).toHaveText('이동했습니다.')
   // 수정 칸의 단계 꼬리표와 경로가 새 자리를 따른다
   const midCard = page.getByRole('form', { name: `E2E 중 ${t} 분류 수정` })
   await expect(midCard.locator('.tag').first()).toHaveText('대분류')
@@ -97,13 +97,13 @@ test('분류를 옮기면 미리보기를 보고 확인한 뒤 하위와 함께 
   // 자산번호는 그대로다
   expect(await assetNo()).toBe(noBefore)
 
-  // 변경 이력에 "옮기기"(CLASS_MOVE) 한 줄 — 기간을 한국 날짜 오늘로 걸러도 들고, 시각은 한국 날짜로 적힌다(리뷰 R-32).
+  // 변경 이력에 "이동"(CLASS_MOVE) 한 줄 — 기간을 한국 날짜 오늘로 걸러도 들고, 시각은 한국 날짜로 적힌다(리뷰 R-32).
   // 영문 코드는 화면에 없다 — 작업명 꼬리표로 찾는다(06-glossary "변경 이력의 작업명", step-U U-12g)
   const today = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10)
   await page.goto(`/ko/settings/changes?entity=classification&from=${today}&to=${today}`)
-  // 작업명은 열 가지의 "이동", 고유한 말 "옮기기" 는 내용 맨 앞(03-decisions 13-100)
+  // 작업명은 열 가지의 "이동"(03-decisions 13-100). 고유한 말이 작업명과 같아져 내용 맨 앞의 태그는 없다
   const log = page.locator('.changes__table tbody tr').filter({ has: page.locator('.changes__work', { hasText: /^이동$/ }) })
-    .filter({ has: page.locator('.changes__what', { hasText: /^옮기기$/ }) }).filter({ hasText: `E2E 중 ${t}` })
+    .filter({ hasText: `E2E 중 ${t}` })
   await expect(log).toHaveCount(1)
   await expect(log.locator('td').first()).toHaveText(new RegExp(`^${today.replaceAll('-', '/')} \\d{2}:\\d{2}$`))
 })

@@ -60,7 +60,7 @@
 | `CLASS_CREATE` | 생성 | — |
 | `CLASS_UPDATE` | 수정 | — |
 | `CLASS_DELETE` | 삭제 | — |
-| `CLASS_MOVE` | 이동 | 옮기기 |
+| `CLASS_MOVE` | 이동 | — |
 | `CONTRACT_CREATE` | 생성 | — |
 | `CONTRACT_UPDATE` | 수정 | — |
 | `CONTRACT_TERMINATE` | 해제 | 해지 |
@@ -93,7 +93,7 @@
 | `PASSWORD_RESET` | 로그인 | 비밀번호 재설정 |
 | `USER_CREATE` | 생성 | — |
 | `USER_PASSWORD_REISSUE` | 로그인 | 임시 비밀번호 재발급 |
-| `NOTIFICATION_RECEIVER_CHANGE` | 수정 | 받는 계정 정하기 |
+| `NOTIFICATION_RECEIVER_CHANGE` | 수정 | 수신 계정 변경 |
 | `ORG_CREATE` | 생성 | — |
 | `ORG_UPDATE` | 수정 | — |
 | `ORG_DELETE` | 삭제 | — |
@@ -118,7 +118,7 @@
 | `ROLE_UPDATE` | 수정 | — |
 | `ROLE_DELETE` | 삭제 | — |
 | `SETTING_UPDATE` | 수정 | — |
-| `SHARED_ACCESS_RECORD` | 생성 | 접근자 기록 |
+| `SHARED_ACCESS_RECORD` | 생성 | 접근 가능자 기록 |
 | `SHARED_RESPONSIBLE_CHANGE` | 이동 | 관리 책임자 이관 |
 | `SOFTWARE_MANAGER_CHANGE` | 이동 | 관리 책임자 이관 |
 | `SW_CREATE` | 생성 | — |
@@ -213,7 +213,7 @@
 | `install_location` | 설치 위치 |
 | `network_map_version` | 네트워크 구성도 |
 | `notification_log` | 알림 이력 |
-| `notification_receiver` | 알림 받는 계정 |
+| `notification_receiver` | 알림 수신 계정 |
 | `org` | 조직 |
 | `payment` | 결제 |
 | `person` | 임직원 |
@@ -229,11 +229,11 @@
 api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸은 120자까지 적습니다." 표에 없는 칸이면 칸 이름 없이 "입력이 올바르지 않습니다." 다. 영문 키는 화면에 내지 않는다(2026-12-03, 리뷰 R-65 카, `core/http/respond.ts`).
 
 - **사람 · 객체를 가리키는 칸**(`…Id` · `…Ids` · `…By`)은 값 대신 "바뀜" 이다. 같은 기록에 그 이름이 함께 있으면(`software` 의 `name` · `…Name`) 이름을 보인다. id 를 지금 이름으로 변경해 읽지 않는다 — 파기로 가린 이름이 되살아나지 않게.
-- 예 · 아니오 칸은 "예" · "아니오", 빈 값은 "—", 목록은 "n개", 날짜 · 시각은 화면의 날짜 형식이다.
+- 예 · 아니요 칸은 "예" · "아니요", 빈 값은 "—", 목록은 "n개", 날짜 · 시각은 화면의 날짜 형식이다.
 
 | 칸 | 항목 이름 |
 |---|---|
-| `access` | 접근자 |
+| `access` | 접근 가능자 |
 | `accountId` | 계정 |
 | `accounts` | 계정 수 |
 | `adminOnly` | 관리 전용 수 |
@@ -329,7 +329,7 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `method` | 방식 |
 | `model` | 모델 |
 | `months` | 개월 수 |
-| `month` | 대상 달 |
+| `month` | 대상 월 |
 | `mustChangePassword` | 비밀번호 변경 필요 |
 | `name` | 이름 |
 | `needsCheck` | 확인 필요 수 |
@@ -361,7 +361,7 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `reason` | 사유 |
 | `releasedAt` | 해제 시각 |
 | `releasedBy` | 해제한 사람 |
-| `removed` | 지운 것 |
+| `removed` | 삭제한 것 |
 | `renewDate` | 갱신일 |
 | `requestedAt` | 요청 시각 |
 | `requestedBy` | 요청한 사람 |
@@ -400,11 +400,11 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `terminatedAt` | 해지일 |
 | `title` | 직책 |
 | `type` | 종류 |
-| `typeChanged` | 종류 바뀜 |
+| `typeChanged` | 종류 변경 |
 | `unchangedCount` | 그대로인 건수 |
 | `unitPrice` | 단가 |
 | `unitPriceMonths` | 단가 기준(개월) |
-| `updatedCount` | 편집 건수 |
+| `updatedCount` | 수정 건수 |
 | `uploadedAt` | 업로드 시각 |
 | `uploadedBy` | 업로드한 사람 |
 | `usefulLifeYears` | 내용연수(년) |
@@ -412,7 +412,7 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `mediaReviewCycle` | 보조저장매체 실태 점검 주기 |
 | `userId` | 로그인 계정 |
 | `userIds` | 로그인 계정 |
-| `vendor` | 공급사 |
+| `vendor` | 공급자 |
 | `vendorName` | 외부 업체 |
 | `workedOn` | 작업일 |
 | `workerId` | 작업자 |

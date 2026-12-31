@@ -169,7 +169,7 @@ test('구매 정보 — 일회성 구매 계약에 연동하면 "계약 연동" 
   expect(res.status()).toBe(201)
   await page.goto(`/ko/assets/${a}`)
   const box = page.getByRole('region', { name: '구매 정보' })
-  await expect(box.locator('.tag')).toHaveText('계약 연동')
+  await expect(box.locator('.tag')).toHaveText('계약 연결')
   await expect(box).toContainText('₩1,000,000')
   await expect(box).toContainText(`"E2E 구매 ${tag}" ÷ 2대`)
   await expect(box.getByRole('link', { name: '계약 보기' })).toBeVisible()

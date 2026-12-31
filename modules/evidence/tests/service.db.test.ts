@@ -174,7 +174,7 @@ describe('월간 묶음 — 내보내기 한 번으로 증적 세 건 (완료 �
     expect(rows[0]).toEqual(['시각', '커밋', 'PR', '버전', '결과', '이전 버전 복귀', '실패 단계'])
     expect(rows.slice(1).map((r) => [r[1], r[2], r[3], r[4], r[5], r[6]])).toEqual([
       [sha1, '130', `v${APP_VERSION}`, '실패', '예', '전환 뒤 헬스체크'],
-      [sha1, '131', `v${APP_VERSION}`, '성공', '아니오', ''],
+      [sha1, '131', `v${APP_VERSION}`, '성공', '아니요', ''],
     ])
     expect(files.get('목록.txt')).toContain('배포 기록.csv  2행')
 

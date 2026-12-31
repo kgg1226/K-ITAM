@@ -9,7 +9,7 @@ import { updateSoftwareRaise } from '../service'
 const Input = z.object({
   version: z.number().int().min(0),
   /** 글자로 받는다(−50 ~ 100, 소수 한 자리). null 이면 비움(자동) */
-  expectedRaisePct: z.string().trim().max(8, '내년 예상 인상률은 -50 ~ 100 사이의 숫자로 적습니다.').nullable(),
+  expectedRaisePct: z.string().trim().max(8, '내년 예상 인상률은 -50 ~ 100 사이의 숫자로 입력합니다.').nullable(),
 })
 
 type Params = { params: Promise<{ id: string }> }

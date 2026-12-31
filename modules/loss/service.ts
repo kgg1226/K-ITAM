@@ -41,7 +41,7 @@ function requireJudge(ctx: Ctx) {
 /** 사유. 판정 사유에 무엇을 했는지 적는다 — 체크리스트 상태를 따로 저장하지 않는다(03-flows 8). */
 function reasonOf(raw: string | null | undefined): string {
   const v = raw?.trim() ?? ''
-  if (!v) throw new Invalid('사유를 적어야 합니다.')
+  if (!v) throw new Invalid('사유를 입력해야 합니다.')
   if (v.length > 200) throw new Invalid('사유는 200자까지입니다.')
   return v
 }

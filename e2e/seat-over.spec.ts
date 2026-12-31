@@ -166,7 +166,7 @@ test('임직원 상세의 라이선스 부여 — 넘는 소프트웨어마다 �
   await page.goto(`/ko/people/${p.id}?tab=licenses`)
   // 라이선스 부여는 평소 접혀 있다 — "라이선스 부여" 단추를 눌러 펼친다(13-119, 리뷰 R-47)
   await page.locator('.person-grant > summary').click()
-  const grant = page.getByRole('region', { name: /라이선스 부여/ })
+  const grant = page.getByRole('region', { name: /라이선스 할당/ })
   await grant.getByRole('searchbox').fill('0E2E 초과 부여')
   for (const n of names) await grant.getByRole('checkbox', { name: n }).check()
 
@@ -179,13 +179,13 @@ test('임직원 상세의 라이선스 부여 — 넘는 소프트웨어마다 �
   await expect(lines.nth(1).locator('.seat-cap__num')).toHaveText('0/0')
   await expect(lines.nth(0).getByRole('link', { name: '시트 추가' })).toHaveAttribute('href', new RegExp(`/ko/software/${ga.id}\\?do=plan-edit&pid=${gaPlan.id}$`))
   await expect(lines.nth(1).getByRole('link', { name: '시트 추가' })).toHaveAttribute('href', new RegExp(`/ko/software/${na.id}\\?do=plan-edit&pid=${naPlan.id}$`))
-  await expect(grant.getByRole('button', { name: '3개 부여' })).toBeDisabled()
+  await expect(grant.getByRole('button', { name: '3개 할당' })).toBeDisabled()
 
   // 넘는 것을 빼면 줄이 사라지고 부여된다
   await grant.getByRole('checkbox', { name: names[0]! }).uncheck()
   await grant.getByRole('checkbox', { name: names[1]! }).uncheck()
   await expect(cap).toHaveCount(0)
-  await grant.getByRole('button', { name: '1개 부여' }).click()
+  await grant.getByRole('button', { name: '1개 할당' }).click()
   const owned = page.getByRole('region', { name: /보유 계정/ })
   await expect(owned.getByRole('row', { name: new RegExp(names[2]!) })).toHaveCount(1)
 })

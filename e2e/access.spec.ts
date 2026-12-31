@@ -159,7 +159,7 @@ test('로그인 화면은 403 의 이유를 코드로 가른다 — 목록 밖�
   // 2026-11-18 Vercel 검증 환경에서 이것이 IP 문구로 보였다.
   const other = await screenSignIn(browser, { ip: ORIGIN_IP, base: 'http://127.0.0.1:3000', password: ADMIN.newPassword })
   expect(other.status).toBe(403)
-  await expect(alert(other.page)).toHaveText('서버 설정 문제로 로그인할 수 없습니다. 관리자에게 알려 주십시오.')
+  await expect(alert(other.page)).toHaveText('서버 설정 문제로 로그인할 수 없습니다. 관리자에게 문의하십시오.')
   await other.ctx.close()
 })
 

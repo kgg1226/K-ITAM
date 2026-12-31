@@ -104,7 +104,7 @@ test('조치 필요 탭 · 조치 기록 창 · 해당 없음 사유 · 오늘 �
   await seg.getByRole('button', { name: '해당 없음' }).click()
   await expect(seg.getByRole('button', { name: '해당 없음' })).toHaveAttribute('aria-pressed', 'true')
   await dlg.getByRole('button', { name: '저장' }).click()
-  await expect(dlg).toContainText('해당 없음은 사유를 적어야 합니다.')
+  await expect(dlg).toContainText('해당 없음은 사유를 입력해야 합니다.')
   await shot(page, 'dialog-memo-error-light')
   await theme(page, 'dark', 1280)
   await shot(page, 'dialog-memo-error-dark')
@@ -177,7 +177,7 @@ test('조치 필요 탭 · 조치 기록 창 · 해당 없음 사유 · 오늘 �
   await expect(page.locator('table.violations__table').first().locator('tbody tr', { hasText: loanNo })).toHaveCount(1)
   await expect(page.locator('table.violations__table').first().locator('tbody tr', { hasText: carryNo })).toHaveCount(0)
   await shot(page, 'condition-light')
-  await sentence.getByRole('link', { name: '조건 해제' }).click()
+  await sentence.getByRole('link', { name: '필터 해제' }).click()
   await expect(page).toHaveURL(/\/ko\/violations$/)
 
   // 정리 — 이 테스트가 넣은 위반 줄을 닫는다(지우지 않음 — 다른 테스트 줄과 섞이지 않게 openKey 만 비운다)

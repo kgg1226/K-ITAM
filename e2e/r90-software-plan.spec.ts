@@ -83,9 +83,9 @@ test('다 — 삭제 칸 설명은 넷을 적고, 막히면 걸린 것을 다 �
   const { id } = await r90Software(page)
   await page.goto(`/ko/software/${id}?do=delete`)
   const box = page.getByRole('region', { name: '소프트웨어 삭제' })
-  await expect(box.locator('.contract__confirm > p')).toHaveText('플랜 · 계정 · 계약 대상 · 지난 달 비용 기록이 없는 소프트웨어만 지울 수 있습니다. 복원할 수 없습니다.')
+  await expect(box.locator('.contract__confirm > p')).toHaveText('플랜 · 계정 · 계약 대상 · 비용 기록이 없는 소프트웨어만 삭제할 수 있습니다. 복원할 수 없습니다.')
   await box.getByRole('button', { name: '삭제' }).click()
-  await expect(box.locator('.field-error')).toHaveText('지울 수 없습니다 — 플랜 1개 · 계정 1개')
+  await expect(box.locator('.field-error')).toHaveText('삭제할 수 없습니다 — 플랜 1개 · 계정 1개')
   // 지워지지 않았다
   await page.goto(`/ko/software/${id}`)
   await expect(page.locator('.page-head h1')).toContainText(SW)
@@ -103,14 +103,14 @@ test('라 · 마 — 플랜 칸의 통화는 고르기 칸(KRW · USD · JPY · 
   const before = await page.locator('.plan-summary tbody tr').count()
   await form.locator('#plan-name').fill('E2E R-90 틀린 단가')
   for (const [price, message] of [
-    ['-5', '금액은 0 이상으로 적으십시오.'],
-    ['1234567890123', '금액은 999,999,999,999 까지 적을 수 있습니다.'],
+    ['-5', '금액은 0 이상으로 입력하십시오.'],
+    ['1234567890123', '금액은 999,999,999,999 까지 입력할 수 있습니다.'],
     ['1.005', '소수점은 두 자리까지입니다.'],
-    ['1,000', '금액은 숫자로 적으십시오.'],
+    ['1,000', '금액은 숫자로 입력하십시오.'],
   ] as const) {
     await form.getByLabel('시트당 단가').fill(price)
     await currency.selectOption('USD')
-    await form.getByRole('button', { name: '플랜 만들기' }).click()
+    await form.getByRole('button', { name: '플랜 추가' }).click()
     await expect(form.locator('.field-error')).toHaveText(message)
   }
   // 막혔으니 플랜이 늘지 않았다

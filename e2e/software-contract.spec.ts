@@ -25,8 +25,8 @@ test('계약 추가 — 대상이 채워진 채 열리고, 플랜 계약이 그 
   await expect(renew).toHaveCount(2)
   await expect(renew.filter({ hasText: '풀' })).toContainText('계약 없음')
 
-  // ── 소프트웨어 전체의 계약 — 머리의 주 버튼 "계약 추가" 가 대상을 채운 채 연다(13-35) ──
-  await page.locator('.page-head').getByRole('link', { name: '+ 계약 추가' }).click()
+  // ── 소프트웨어 전체의 계약 — 머리의 주 버튼 "계약 등록" 가 대상을 채운 채 연다(13-35) ──
+  await page.locator('.page-head').getByRole('link', { name: '계약 등록', exact: true }).click()
   await page.waitForURL(new RegExp(`/ko/contracts/new\\?software=${swId}$`))
   await expect(page.locator(`.contract-form__software label:has-text("${swName}") input`)).toBeChecked()
   await page.fill('#name', `E2E 전체 ${tag}`)
@@ -36,10 +36,10 @@ test('계약 추가 — 대상이 채워진 채 열리고, 플랜 계약이 그 
   await page.click('.contract-form button[type=submit]')
   await page.waitForURL(/\/ko\/contracts\/[0-9a-f-]{36}$/)
 
-  // ── 풀 플랜만 덮는 계약 — 요약 표 줄 끝 ⋯ 의 "이 플랜의 계약 추가" 는 플랜까지 채운다 ──
+  // ── 풀 플랜만 덮는 계약 — 요약 표 줄 끝 ⋯ 의 "이 플랜의 계약 등록" 는 플랜까지 채운다 ──
   await page.goto(`/ko/software/${swId}`)
   await renew.filter({ hasText: '풀' }).getByRole('button', { name: '풀 플랜 더 보기' }).click()
-  await renew.filter({ hasText: '풀' }).getByRole('link', { name: '이 플랜의 계약 추가' }).click()
+  await renew.filter({ hasText: '풀' }).getByRole('link', { name: '이 플랜의 계약 등록' }).click()
   await page.waitForURL(/\/ko\/contracts\/new\?software=.+&plan=.+$/)
   await expect(page.getByLabel(`${swName} 플랜`)).toHaveValue(/[0-9a-f-]{36}/)
   await page.fill('#name', `E2E 풀만 ${tag}`)

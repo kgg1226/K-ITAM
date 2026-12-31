@@ -46,7 +46,7 @@ test('재무 상세 셋 — 비용·계약 탭 · 비교 탭에서 들어가고,
   await page.goto('/ko/costs')
   await page.locator('nav.tabs').getByRole('link', { name: '갱신 예정' }).click()
   await expect(page).toHaveURL(/\/ko\/finance\/renewals$/)
-  await expect(page.getByRole('heading', { level: 1, name: '소프트웨어 라이선스 갱신 예정 금액' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: '갱신 예정', exact: true })).toBeVisible()
   const row = page.locator('.fin-page__table tbody tr').filter({ hasText: `E2E 상세 ${tag}` })
   await expect(row).toHaveCount(1)
   await expect(row.locator('td').first()).toHaveText(renew.replaceAll('-', '/'))

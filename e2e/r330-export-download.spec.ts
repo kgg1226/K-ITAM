@@ -18,7 +18,7 @@ test('한 번으로 저장 · 완료 한 줄 · 초점 유지 · 중복 요청 �
   await expect(page.getByRole('heading', { name: '월별 묶음' })).toHaveAttribute('title', '심사 제출용 · 매월 1일 09:00 자동 생성 · 5년 보관')
 
   // 마스킹 규칙 — 보이는 문장 없이 title 과 스위치 설명
-  const sw = form.getByRole('switch', { name: '개인정보 가리기' })
+  const sw = form.getByRole('switch', { name: '개인정보 마스킹' })
   await expect(sw).toHaveAccessibleDescription(/이름은 가운데 글자를/)
   await expect(form.locator('.exports__mask strong')).toHaveAttribute('title', /이메일은 앞 3글자를/)
   // 글은 화면 읽기용 한 곳(.sr-only)에만 있다 — 보이는 안내 문장이 없다
@@ -68,7 +68,7 @@ test('실패하면 같은 자리에 붉은 한 줄 · 사유 선택 전에는 �
 
   // 마스킹을 끄면 주황 한 줄 + 사유 선택 — 고르기 전에는 누를 수 없다
   await page.unroute('**/api/exports/instant')
-  await form.getByRole('switch', { name: '개인정보 가리기' }).click()
+  await form.getByRole('switch', { name: '개인정보 마스킹' }).click()
   await expect(form.locator('.exports__mask-off')).toHaveText('이름과 이메일 원문이 저장되고, 최고 관리자에게 알림이 전송됩니다.')
   await expect(form.getByRole('button', { name: '다운로드' })).toBeDisabled()
   await form.getByRole('combobox', { name: '내보내기 사유' }).selectOption('AUDIT')

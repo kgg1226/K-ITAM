@@ -102,8 +102,8 @@ test('발송 채널 — 토큰 입력 · 채널 선택 · 저장 · 테스트 �
   await page.setViewportSize({ width: 1280, height: 900 })
 
   // ── 지우기 — 토큰과 채널을 함께, 웹훅 주소 칸이 다시 보인다 ──
-  await box.getByRole('button', { name: '발송 채널 지우기' }).click()
-  await expect(box.getByRole('status')).toHaveText('발송 채널과 Slack 토큰을 지웠습니다.')
+  await box.getByRole('button', { name: '발송 채널 삭제' }).click()
+  await expect(box.getByRole('status')).toHaveText('발송 채널과 Slack 토큰을 삭제했습니다.')
   await expect(box.getByLabel('웹훅 주소')).toBeVisible()
   expect(errs).toEqual([])
 })

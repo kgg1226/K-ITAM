@@ -22,7 +22,7 @@ function objectJosa(word: string): string {
 
 export const common = {
   /** 주소 조건 결과 문장 끝 링크(13-356 ③ · 리뷰 R-270) */
-  workConditionClear: '조건 해제',
+  workConditionClear: '필터 해제',
   /** 변경 이력 자동 수집 접힌 줄(13-349 ⑥) */
   collectFold: (assigned: number, released: number, joined = 0) =>
     ['자동 수집', ...(joined > 0 ? [`입사 ${joined}명`] : []), ...(assigned + released > 0 || joined === 0 ? [`할당 ${assigned} · 해제 ${released}`] : [])].join(' · '),
@@ -33,7 +33,7 @@ export const common = {
   logReviewResult: { OK: '이상 없음', ISSUE: '이상 있음' },
   reviewMemoLabel: '메모 (이상 있음일 때 필수)',
   reviewMemoPlaceholder: '확인한 내용과 조치',
-  reviewMemoRequired: '이상 있음이면 메모를 적어야 합니다.',
+  reviewMemoRequired: '이상 있음이면 메모를 입력해야 합니다.',
   reviewMemoTooLong: '메모는 500자까지입니다.',
   reviewCancel: '취소',
   reviewSave: '저장',
@@ -78,7 +78,7 @@ export const common = {
     colTask: '업무',
     colPeriod: '대상 기간',
     colState: '상태',
-    colAction: '동작',
+    colAction: '작업',
     overdue: (deadline: string) => `기한 지남 · ${deadline}`,
     done: (day: string, who: string) => `완료 · ${day} · ${who}`,
     open: '완료 기록',
@@ -101,7 +101,7 @@ export const common = {
     securityTable: {
       caption: '보안시스템 자산', assetNo: '자산번호', name: '이름', result: '이상 유무', memo: '메모',
       memoLabel: (no: string) => `${no} 메모`, locked: '이상 있음 줄이 있어 결과가 이상 있음으로 정해집니다',
-      memoRequired: (no: string) => `${no} — 이상 있음이면 메모를 적어 주십시오.`, changed: '그 사이 대상 자산이 변경되었습니다. 창을 닫고 다시 여십시오.',
+      memoRequired: (no: string) => `${no} — 이상 있음이면 메모를 입력하십시오.`, changed: '그 사이 대상 자산이 변경되었습니다. 창을 닫고 다시 여십시오.',
     },
     /** 보호설비 점검 완료 창 표(13-317 · 리뷰 R-269, 기준 그림 protective-equipment-1222) — 보안시스템 정책 검토와 같은 표에 종류 열 */
     protectiveTable: { caption: '보호설비', kind: '종류', cycleTitle: (cycle: string) => `점검 주기 ${cycle}` },
@@ -148,27 +148,27 @@ export const common = {
     },
     /** 인터넷 접속 통제 확인(13-322 · 리뷰 R-274, 기준 그림 internet-control-1222) — 완료 줄 · 완료 창 자동 입력 줄 · 표 열 */
     internetCounts: { devices: '단말', noDevice: '단말 없음' },
-    internetLine: { head: (people: number, devices: number) => `대상 ${people}명 · 단말 ${devices}대`, noDevice: '단말 없음', people: (n: number) => `${n}명`, peopleCaption: '단말 없는 대상자', peopleHead: ['이름', '조직', '대상 이유'] as [string, string, string], noOrg: '—' },
+    internetLine: { head: (people: number, devices: number) => `대상 ${people}명 · 단말 ${devices}대`, noDevice: '단말 없음', people: (n: number) => `${n}명`, peopleCaption: '단말 없는 대상자', peopleHead: ['이름', '조직', '대상 사유'] as [string, string, string], noOrg: '—' },
     /** 외부자 보안 이행 점검(13-323 · 리뷰 R-275, 기준 그림 vendor-contracts-1222) — 완료 줄 · 완료 창 자동 줄 · 결과별 표 */
     vendorCounts: { contracts: '계약', none: '없음', unrecorded: '기록 없음', stale: '1년 지남' },
     vendorLine: {
       head: (n: number, m: number) => `유효 계약 ${n}건 · 일회 구매 ${m}건 제외`,
-      headTitle: '일회 구매 · 해지 · 보관 · 갱신한 앞 계약은 세지 않습니다',
+      headTitle: '일회 구매 · 해지 · 보관 · 갱신한 이전 계약은 세지 않습니다',
       stale: '확인 1년 지남', count: (n: number) => `${n}건`,
     },
     vendorTable: {
       caption: '보안 조항 확인 결과(자동)', result: '결과', count: '계약 수', list: '목록', view: '보기 →', total: '합계',
       rows: { INCLUDED: '포함', GENERAL: '일반 조항만', NOT_NEEDED: '해당 없음', NONE: '없음', UNRECORDED: '기록 없음' } as Record<string, string>,
     },
-    internetTable: { caption: '인터넷 통제 대상 단말', asset: '자산', user: '사용자', reason: '대상 이유' },
+    internetTable: { caption: '인터넷 통제 대상 단말', asset: '자산', user: '사용자', reason: '대상 사유' },
     locationTable: { caption: '설치 위치별 대수(자동)', location: '설치 위치', zone: '보호구역', count: '대수', zoneTag: '보호구역', needsCheck: '확인 필요', unassigned: '위치 미지정' },
     /** 직무 분리 보완 검토 완료 창(13-318 · 리뷰 R-270, 기준 그림 segregation-1222 · segregation-survey 6절) */
     segregation: {
       line: (n: number, period: string) => `최고 관리자 ${n}명 · ${period}`,
-      caption: '최고 관리자 전용 동작(자동)', kindHead: '동작 종류', countHead: '건수', actorHead: '처리자', listHead: '목록', view: '보기',
+      caption: '최고 관리자 전용 작업(자동)', kindHead: '작업 종류', countHead: '건수', actorHead: '수행자', listHead: '목록', view: '보기',
       kind: { DISPOSE: '폐기', PERMISSION: '권한 변경', LEFT: '퇴사 처리', PURGE: '파기', IMPORT_REVERT: '가져오기 취소', SELF_REQUEST: '자기 요청 처리' } as Record<string, string>,
       reviewer: '검토자', reviewerNone: '선택',
-      reviewerRequired: '검토자를 선택해 주십시오.', reviewerBad: '검토자로 선택할 수 없는 사람입니다.',
+      reviewerRequired: '검토자를 선택하십시오.', reviewerBad: '검토자로 선택할 수 없는 사람입니다.',
     },
     publicTable: { caption: '공개 서버(자동)', asset: '자산', address: '공인 IP', ports: '열린 포트', at: '판정 시각', more: (n: number) => `외 ${n}대` },
     dialogTitle: (task: string, period: string) => `${task} · ${period} 완료 기록`,
@@ -200,13 +200,13 @@ export const common = {
   passwordLength: {
     label: '비밀번호 최소 길이',
     range: (min: number, max: number) => `${min}~${max} 사이로 입력`,
-    reasonMissing: '변경 사유를 적어야 합니다.',
+    reasonMissing: '변경 사유를 입력해야 합니다.',
     reasonTooLong: (n: number) => `변경 사유는 ${n}자까지입니다.`,
   },
   /** 인터넷 접속 통제 대상 기준(03-flows 26 "인터넷 접속 통제 확인 줄", 13-322 · 리뷰 R-274) — 변경 이력의 대상 이름 · 저장 오류 · 기준 이름 */
   internetControl: {
     label: '인터넷 접속 통제 대상 기준',
-    reasonMissing: '변경 사유를 적어야 합니다.',
+    reasonMissing: '변경 사유를 입력해야 합니다.',
     reasonTooLong: (n: number) => `변경 사유는 ${n}자까지입니다.`,
     /** 기준 이름 — 설정 체크 칸 · 태그 title(대상 이유) · 완료 창 대상 이유 칸 */
     keyRoles: '1등급 직무',
@@ -217,7 +217,7 @@ export const common = {
   multiDevice: {
     label: '멀티 디바이스',
     labelBySystem: '멀티 디바이스 — 서버 명령으로 끔',
-    reasonMissing: '변경 사유를 적어야 합니다.',
+    reasonMissing: '변경 사유를 입력해야 합니다.',
     reasonTooLong: (n: number) => `변경 사유는 ${n}자까지입니다.`,
     registerFirst: '이 기기를 먼저 등록해야 켤 수 있습니다.',
     lockedAccount: '로그인이 차단된 계정에는 기기 등록 코드를 발급할 수 없습니다.',
@@ -301,7 +301,7 @@ export const common = {
     unknown: '없는 기능입니다.',
     basic: '기본 기능은 끌 수 없습니다.',
     used: '다른 켜진 기능이 쓰고 있어 끌 수 없습니다.',
-    reasonMissing: '변경 사유를 적어야 합니다.',
+    reasonMissing: '변경 사유를 입력해야 합니다.',
     reasonTooLong: (n: number) => `변경 사유는 ${n}자까지입니다.`,
     firstConfirm: '처음 켤 때는 등록 예정 목록을 확인해야 합니다.',
     /** "임직원 자동 반영" 을 처음 켤 때의 확인 창(screens 관리자 설정 기능 예외, 03-flows 14-3 · 리뷰 R-300) */
@@ -321,7 +321,7 @@ export const common = {
     noticeDateFuture: '공지일 — 미래 날짜 불가',
     noticeKind: 'PDF · PNG · JPG 파일만 업로드할 수 있습니다.',
     noticeTooBig: '공지문은 10MB까지입니다.',
-    offReasonMissing: '끄는 사유를 적어야 합니다.',
+    offReasonMissing: '끄는 사유를 입력해야 합니다.',
     offReasonTooLong: '사유는 200자까지입니다.',
     alreadyOff: '이미 꺼져 있습니다.',
   },
@@ -360,7 +360,7 @@ export const common = {
   down: '아래로',
 
   // ── 표 머리글·필터 ─────────────────────────────────
-  actions: '동작',
+  actions: '작업',
   filterAll: '전체',
   /** 거르기가 걸려 0건일 때(리뷰 R-66 다) — 기록이 하나도 없을 때의 말은 화면마다 둔다 */
   filterEmpty: '조건에 맞는 기록이 없습니다.',
@@ -448,7 +448,7 @@ export const common = {
   personPick: {
     search: '이름 · 조직 검색',
     empty: '결과 없음',
-    clear: (name: string) => `${name} 선택 지우기`,
+    clear: (name: string) => `${name} 선택 해제`,
     remove: (name: string) => `${name} 선택 해제`,
     results: '후보',
     /** 폼 안 여러 사람 칸 — 칩 10명을 넘으면(13-365 ②) */
@@ -462,14 +462,14 @@ export const common = {
   pagePrev: '이전',
   pageNext: '다음',
   pageSummary: (total: string, from: number, to: number) => `${total}건 중 ${from}–${to}`,
-  pageN: (n: number) => `${n}쪽`,
+  pageN: (n: number) => `${n}페이지`,
   /** 일괄 처리 막대(core/ui/bulk-bar.tsx, 03-decisions S-5) — 시안 Ex02 "2개 선택" */
   bulkPicked: (n: number) => `${n}개 선택`,
   bulkLabel: '선택한 항목 일괄 처리',
   bulkClear: '선택 해제',
   datePlaceholder: '예: 2026/11/25',
   dateMonthPlaceholder: '예: 2026/11',
-  dateInvalid: '날짜는 2026/11/25 형식으로 적으십시오.',
+  dateInvalid: '날짜는 2026/11/25 형식으로 입력하십시오.',
   // 기간 역순 — 변경 이력 · 내보내기가 같은 글(03-decisions 13-229, 06-glossary endDate = 종료일)
   periodReversed: '종료일이 시작일보다 앞섭니다.',
   // 변경 이력의 기간 버튼(03-decisions 13-232) — 앞의 셋은 내보내기의 기간 버튼(13-107)과 같은 말
@@ -484,24 +484,24 @@ export const common = {
     list: '임직원 목록',
     all: '전체',
     unmasked: '마스킹 끔',
-    columns: { at: '일시', actor: '접속자', target: '대상', action: '행위', reason: '사유' },
+    columns: { at: '시각', actor: '접속자', target: '대상', action: '행위', reason: '사유' },
     actorFilter: '접속자',
     actorAll: '전체',
     reasonLabel: '내보내기 사유',
     reasonPick: '선택',
     memoLabel: '메모',
     reasonMissing: '마스킹을 끈 내보내기는 사유를 선택하십시오.',
-    memoMissing: '기타를 선택하면 메모를 적으십시오.',
-    memoLong: '메모는 500자까지 적을 수 있습니다.',
+    memoMissing: '기타를 선택하면 메모를 입력하십시오.',
+    memoLong: '메모는 500자까지 입력할 수 있습니다.',
     empty: '아직 개인정보 접속기록이 없습니다.',
     tableLabel: '개인정보 접속기록 목록',
   },
-  dateMonthInvalid: '달은 2026/11 형식으로 적으십시오.',
+  dateMonthInvalid: '월은 2026/11 형식으로 입력하십시오.',
   // 금액 칸의 틀림 — 무엇이 틀렸는지 가른다(03-decisions 13-176 ④, 리뷰 R-90 마). 까닭은 core/domain/money-input `moneyProblem`, 문장을 고르는 것은 core/http/zod `zMoney`
-  moneyNegative: '금액은 0 이상으로 적으십시오.',
-  moneyTooBig: '금액은 999,999,999,999 까지 적을 수 있습니다.',
+  moneyNegative: '금액은 0 이상으로 입력하십시오.',
+  moneyTooBig: '금액은 999,999,999,999 까지 입력할 수 있습니다.',
   moneyFraction: '소수점은 두 자리까지입니다.',
-  moneyNotNumber: '금액은 숫자로 적으십시오.',
+  moneyNotNumber: '금액은 숫자로 입력하십시오.',
   // 단가 칸이 받는 통화 밖(03-decisions 13-176 ③, 리뷰 R-90 라) — 목록은 core/domain/price-currency
   priceCurrencyOnly: (codes: readonly string[]) => `통화는 ${codes.join(' · ')} 가운데 하나로 선택하십시오.`,
   // 날짜 칸 옆 달력 단추(03-decisions 13-57, 리뷰 R-40) — 칸 이름을 앞에 붙여 읽는다(같은 폼의 시작 · 끝 날짜를 가르게)
@@ -514,7 +514,7 @@ export const common = {
   auditStatus: { PENDING: '아직', CHECKED: '확인함', MISSING: '미확인 · 유예 중', ESCALATED: '조사 대상' } as Record<string, string>,
   /** 할당 · 해제 요청(06-glossary 상태값, 단계 U-5) */
   accountRequestKind: { ASSIGN: '할당', RELEASE: '해제' },
-  accountRequestStatus: { PENDING: '대기', DONE: '처리됨', REJECTED: '거절', CANCELLED: '취소' },
+  accountRequestStatus: { PENDING: '대기', DONE: '처리 완료', REJECTED: '거절', CANCELLED: '취소' },
   accountRequestSource: { SELF: '본인 요청', JOB_DEFAULT: '직무 기본 · 자동' },
   /** 02-terms 확정 — 코드 이름 `softwareType`, INTERNAL 은 "내부 시스템". */
   softwareType: { SAAS: 'SaaS', INTERNAL: '내부 시스템', PACKAGE: '패키지' },
@@ -562,7 +562,7 @@ export const common = {
   /** 변경 이력의 동작. 화면의 말은 06-glossary 의 "상태값" 표와 같다(생성 · 수정 · 삭제). */
   changeAction: { CREATE: '생성', UPDATE: '수정', DELETE: '삭제' } as Record<string, string>,
   /**
-   * 알림 종류의 화면 말(03-flows 17 의 표). 알림함 · 받는 계정 정하기 · Slack 글이 같은 말을 쓴다.
+   * 알림 종류의 화면 말(03-flows 17 의 표). 알림함 · 수신 계정 변경 · Slack 글이 같은 말을 쓴다.
    * 정본은 03-flows 17 이고 tests/app 이 그 표와 맞댄다.
    */
   notifyKind: {
@@ -605,8 +605,8 @@ export const common = {
 /** 전이가 막혔을 때 "무엇을" 의 동사 — 자산은 동작 단추(06-glossary "할당"), 임직원은 바꾸려던 상태 */
 const TRANSITION_DO: Record<'asset' | 'person', Record<string, string>> = {
   asset: {
-    ASSIGN: '할당할', RETURN: '회수 접수할', WIPE_DONE: '초기화 완료로 적을',
-    REPAIR_IN: '수리 입고할', REPAIR_OUT: '수리 완료로 적을', DISPOSE: '폐기할', LOAN_EXTEND: '대여 연장할',
+    ASSIGN: '할당할', RETURN: '회수 접수할', WIPE_DONE: '초기화 완료로 기록할',
+    REPAIR_IN: '수리 입고할', REPAIR_OUT: '수리 완료로 기록할', DISPOSE: '폐기할', LOAN_EXTEND: '대여 연장할',
     CARRY_OUT: '반출 기록할', CARRY_IN: '반입 기록할', CARRY_EXTEND: '반입 연장할',
   },
   person: { ACTIVE: '재직으로 돌릴', ON_LEAVE: '휴직으로 변경할', LEFT: '퇴사 처리할' },
@@ -656,7 +656,7 @@ export const authText = {
   /** 403. 차단된 IP 의 모든 요청과, 목록 밖 시스템 운영자 로그인에 같은 문구로 답한다(03-flows 2). */
   denied: '접속이 허용되지 않은 네트워크입니다.',
   /** 403 · `INVALID_ORIGIN` — 접속 주소가 `BETTER_AUTH_URL` 과 다르다. 사용자가 할 일이 없는 설정 문제다(R-21). */
-  serverConfig: '서버 설정 문제로 로그인할 수 없습니다. 관리자에게 알려 주십시오.',
+  serverConfig: '서버 설정 문제로 로그인할 수 없습니다. 관리자에게 문의하십시오.',
   /** 가를 수 없는 403. 모르는 것을 IP 탓으로 돌리지 않는다(R-21). */
   cannotSignIn: '로그인할 수 없습니다.',
   /** 회사 계정 로그인 거절 · 오류(03-flows 32, 13-282 ②) — 명단 밖 · 휴직 · 퇴사 · 잠김을 가리지 않는 한 문장. 사유는 로그인 이력에만 */
@@ -705,8 +705,8 @@ export const loginText = {
   /** 칸이 이메일을 받는다 — 이름표 "아이디" 를 "이메일" 로(13-191) */
   email: '이메일',
   password: '비밀번호',
-  emailBlank: '이메일을 적어 주십시오.',
-  passwordBlank: '비밀번호를 적어 주십시오.',
+  emailBlank: '이메일을 입력하십시오.',
+  passwordBlank: '비밀번호를 입력하십시오.',
   show: '보기',
   hide: '숨기기',
   /** 보기 단추의 이름 — 누름 상태(`aria-pressed`)가 보기 · 숨기기를 말한다 */
@@ -723,7 +723,7 @@ export const loginText = {
   foot: 'K-ITAM · ISMS-P IT 자산 관리',
 } as const
 
-/** 역할의 화면 말(06-glossary "사람과 조직"). 받는 계정 정하기 · 프로필 메뉴가 같은 말을 쓴다. */
+/** 역할의 화면 말(06-glossary "사람과 조직"). 수신 계정 변경 · 프로필 메뉴가 같은 말을 쓴다. */
 export const ROLE_LABEL: Record<Role, string> = { SUPERADMIN: '최고 관리자', USER: '일반 사용자' }
 
 /** 권한 항목의 화면 이름(07-permissions "권한 항목과 단계", 시안 SuperAdminUsers · SuperAdminGroups). */
@@ -792,12 +792,12 @@ export const searchText = {
   placeholder: '자산번호 · 이름 · 사람 · 업무',
   open: '검색 열기',
   results: '검색 결과',
-  empty: '찾은 것이 없습니다',
+  empty: '검색 결과가 없습니다.',
 } as const
 
 /**
  * 알림함 화면(03-flows 17 · screens.md "알림함"). 모듈이 아닌 코어 화면이라 여기 둔다.
- * 화면의 말은 06-glossary "알림" 표대로 — 알림함 · 받는 계정 · 읽음.
+ * 화면의 말은 06-glossary "알림" 표대로 — 알림함 · 수신 계정 · 읽음.
  */
 export const inboxText = {
   title: '알림함',
@@ -845,7 +845,7 @@ export const ipNoticeText = {
   title: '최고 관리자 계정에 IP 제한이 해제되어 있습니다.',
   go: 'IP 제한 설정',
   hide: '표시하지 않기',
-  failed: '저장하지 못했습니다. 다시 시도해 주십시오.',
+  failed: '저장하지 못했습니다. 다시 시도하십시오.',
 }
 
 /**
@@ -993,9 +993,9 @@ export const cloudText = {
   linkOther: '다른 자원',
   linkSave: '연결',
   linkDone: (assetNo: string) => `${assetNo} 에 연결했습니다.`,
-  linkOtherDone: '이 자원의 후보에서 뺐습니다.',
+  linkOtherDone: '이 자원의 후보에서 제외했습니다.',
   linkNone: '연결 후보가 없습니다.',
-  colAct: '처리',
+  colAct: '작업',
   tagMissing: '목록에 없음',
   todayLabel: '클라우드 목록 확인',
   todaySub: '새로 생김 · 목록에 없음',
@@ -1025,7 +1025,7 @@ export const cloudText = {
   keyShow: '비밀 접근 키 보기',
   keyShowWarn: '보기를 누르면 화면에 비밀 접근 키가 보입니다.',
   keyReason: '변경 사유',
-  keyReasonMissing: '변경 사유를 적으십시오.',
+  keyReasonMissing: '변경 사유를 입력하십시오.',
   keySave: '저장',
   keyCancel: '취소',
   keyClose: '닫기',
@@ -1133,8 +1133,8 @@ export const settingsText = {
   // 알림 · 메신저(13-281)
   receiversTitle: '알림 수신 계정',
   receiversHelp:
-    '받는 계정은 해당 알림의 내용을 볼 권한이 있는 사람 중에서만 선택할 수 있습니다. 변경 내용은 다음 알림부터 적용되며 변경 이력에 기록됩니다.',
-  /** 수신 계정이 고정된 5종의 받는 계정 칸(13-391 · 리뷰 R-333) */
+    '수신 계정은 해당 알림의 내용을 볼 권한이 있는 사람 중에서만 선택할 수 있습니다. 변경 내용은 다음 알림부터 적용되며 변경 이력에 기록됩니다.',
+  /** 수신 계정이 고정된 5종의 수신 계정 칸(13-391 · 리뷰 R-333) */
   fixedReceivers: '최고 관리자 전원',
   colKind: '알림 종류',
   colReceivers: '알림 수신 계정 리스트',
@@ -1145,7 +1145,7 @@ export const settingsText = {
   slackSendOff: '끔',
   // 여러 줄 고친 뒤 한 번 저장(03-decisions ⑩ S-13, 정본 Ex15)
   change: '변경',
-  changeOf: (kind: string) => `${kind} 받는 계정 변경`,
+  changeOf: (kind: string) => `${kind} 수신 계정 변경`,
   need: (who: string) => `받을 수 있는 권한: ${who}`,
   managerFirst: '소프트웨어별 관리 책임자가 먼저 받고, 관리 책임자가 없는 소프트웨어의 요청만 이 리스트가 받습니다.',
   unsaved: (n: number) => `저장하지 않은 변경 ${n}건`,
@@ -1175,9 +1175,9 @@ export const settingsText = {
   // 받는 계정 표의 "저장" 과 갈리게 — 같은 화면에 저장 버튼이 여럿이다
   webhookUrlSave: '주소 저장',
   webhookUrlChange: '변경',
-  webhookUrlClear: '지우기',
+  webhookUrlClear: '삭제',
   webhookUrlSaved: '저장했습니다.',
-  webhookUrlCleared: '웹훅 주소를 지웠습니다.',
+  webhookUrlCleared: '웹훅 주소를 삭제했습니다.',
   /** 메신저마다 주소 만드는 순서 한 줄 · 안내 문서 링크 이름 */
   webhookHow: {
     SLACK: 'Slack 에서 앱 만들기 → Incoming Webhooks 켜기 → 채널을 선택해 주소 복사',
@@ -1200,9 +1200,9 @@ export const settingsText = {
   slackChannelEnv: '운영 경보는 서버 설정의 웹훅 주소로 계속 발송됩니다.',
   slackChannelEmpty: 'Slack 앱이 참여한 채널이 없습니다. Slack 채널에서 /invite @앱이름 을 입력한 뒤 다시 조회하십시오.',
   slackChannelSaved: (name: string) => `저장했습니다. 알림이 #${name} 채널로 발송됩니다.`,
-  slackChannelCleared: '발송 채널과 Slack 토큰을 지웠습니다.',
+  slackChannelCleared: '발송 채널과 Slack 토큰을 삭제했습니다.',
   slackChannelChangeOf: '발송 채널 변경',
-  slackChannelClearOf: '발송 채널 지우기',
+  slackChannelClearOf: '발송 채널 삭제',
   slackToken: 'Slack 토큰',
   slackTokenChangeOf: 'Slack 토큰 변경',
   slackTokenHow: 'Slack 앱의 OAuth & Permissions 에서 Bot User OAuth Token(xoxb- 로 시작)을 복사합니다. 권한은 chat:write, channels:read 가 필요하고 비공개 채널은 groups:read 를 추가합니다.',
@@ -1278,7 +1278,7 @@ export const adminText = {
   lock: { LEFT: '퇴사 · 로그인 차단', OTHER: '로그인 차단' } as const,
   groupsLabel: '권한 그룹',
   addGroup: '그룹 추가',
-  removeGroup: (name: string) => `${name} 빼기`,
+  removeGroup: (name: string) => `${name} 제외`,
   managerLabel: '관리 책임자',
   managerHelp: '각 자산의 상세 화면에서 지정합니다.',
   managerNone: '맡은 객체가 없습니다.',
@@ -1327,13 +1327,13 @@ export const adminText = {
   reissueConfirm: '임시 비밀번호를 새로 만듭니다. 이 사람의 로그인 세션이 끊기고, 다음 로그인 때 비밀번호를 변경해야 합니다. 계속하시겠습니까?',
   tempTitle: '임시 비밀번호',
   tempHelp: '이 화면을 닫으면 다시 볼 수 없습니다. 본인에게만 전달하고, 첫 로그인 때 변경하게 하십시오.',
-  tempNone: '이미 로그인 계정이 있어 임직원과 연결만 했습니다. 아래에서 권한을 주십시오.',
+  tempNone: '이미 로그인 계정이 있어 임직원과 연결만 했습니다. 아래에서 권한을 지정하십시오.',
   mustChange: '임시 비밀번호 — 아직 변경하지 않음',
   beforeFirstLogin: '첫 로그인 전',
   close: '닫기',
   // 권한 그룹
   groupList: '권한 그룹',
-  newGroup: '새 그룹 만들기',
+  newGroup: '권한 그룹 추가',
   builtIn: '기본 제공',
   readOnly: '조회 전용',
   people: (n: number) => `${n}명`,
@@ -1360,8 +1360,8 @@ export const adminText = {
   logTitle: '권한 변경 기록',
   logHelp: '권한을 변경할 때마다 누가 · 언제 · 무엇을 · 왜 변경했는지 남습니다. 5년 보관합니다.',
   logEmpty: '권한 변경 기록이 없습니다.',
-  colAt: '일시',
-  colBy: '변경자',
+  colAt: '시각',
+  colBy: '수행자',
   colKind: '종류',
   colTarget: '대상',
   colReason: '사유',
@@ -1385,12 +1385,12 @@ export const adminText = {
   visFoot: '관리 권한이 있는 사람은 권한 그룹에서 해당 항목의 조회 이상 권한을 받은 사람이며 항상 볼 수 있습니다. 개인정보로 표시된 정보를 공개로 변경하면 저장 전에 한 번 더 확인합니다. 비용 정보는 모두 기본 숨김이며, 공개 여부는 최고 관리자가 정보마다 선택합니다.',
   visDirty: (n: number) => `저장하지 않은 변경 ${n}건 — 노란색 행입니다.`,
   reasonVisPlaceholder: '예: 임직원 요청에 따라 시트 현황 공개',
-  piiConfirm: (labels: string) => `개인정보(${labels})를 공개로 바꿉니다. 저장하면 다음 요청부터 해당 사용자에게 보입니다. 계속하시겠습니까?`,
+  piiConfirm: (labels: string) => `개인정보(${labels})를 공개로 변경합니다. 저장하면 다음 요청부터 해당 사용자에게 보입니다. 계속하시겠습니까?`,
 } as const
 
 /** 로그인 계정 목록 — 계정 생성 · 최고 관리자 이관 · 해제(03-flows 4 · 22). 사람마다의 권한 화면은 `adminText` */
 export const loginAccountText = {
-  title: '사용자 계정',
+  title: '계정',
   colName: '이름',
   colEmail: '이메일',
   colPerms: '권한',
@@ -1478,7 +1478,7 @@ export const changesText = {
   desc: '설정의 변경 내역(수행자, 시각, 변경 내용)을 기록합니다. 기록은 수정하거나 삭제할 수 없습니다. 자산의 변경은 자산 상세의 변경 이력에서 봅니다.',
   exportHere: '이 조건으로 내보내기',
   targetOnly: (label: string) => `${label}의 기록만 보고 있습니다.`,
-  showAll: '모두 보기',
+  showAll: '전체 보기',
   entitySubject: '대상 종류가',
   entityFilter: '대상 종류',
   more: (n: number) => ` 외 ${n}`,

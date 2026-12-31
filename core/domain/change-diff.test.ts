@@ -23,7 +23,7 @@ describe('viewChange — 변경 내용 한 줄 · 항목별 전 · 후 표(03-de
       { orgId: 'o2', planId: 'p1', software: { name: 'Boardly' }, softwareId: 's2', closedBy: 'u1', loginId: 'kim2' },
     )
     expect(v.items).toEqual([
-      { key: 'orgId', label: '조직', before: '이전 값', after: '바뀜' },
+      { key: 'orgId', label: '조직', before: '이전 값', after: '변경됨' },
       { key: 'software', label: '소프트웨어', before: 'Sketchline', after: 'Boardly' },
       { key: 'softwareId', label: '소프트웨어', before: 'Sketchline', after: 'Boardly' },
       { key: 'closedBy', label: '마감한 사람', before: '—', after: '지정됨' },
@@ -33,10 +33,10 @@ describe('viewChange — 변경 내용 한 줄 · 항목별 전 · 후 표(03-de
     expect(JSON.stringify(v)).not.toMatch(/o1|o2|s1|s2|u1/)
   })
 
-  it('만든 기록은 앞의 항목 둘, 지운 기록은 이전 값 둘 — 예 · 아니오 · 날짜 · 목록 꼴', () => {
+  it('만든 기록은 앞의 항목 둘, 지운 기록은 이전 값 둘 — 예 · 아니요 · 날짜 · 목록 꼴', () => {
     const made = viewChange('license_plan', null, { name: 'Pro', seatTotal: 10, isAdmin: false, renewDate: '2026-12-31', items: [1, 2, 3] })
     expect(made.summary).toEqual({ kind: 'text', text: '이름 Pro · 시트 수 10' })
-    expect(made.items.find((i) => i.key === 'isAdmin')!.after).toBe('아니오')
+    expect(made.items.find((i) => i.key === 'isAdmin')!.after).toBe('아니요')
     expect(made.items.find((i) => i.key === 'renewDate')!.after).toBe('2026/12/31')
     expect(made.items.find((i) => i.key === 'items')!.after).toBe('3개')
     const gone = viewChange('classification', { name: '노트북', code: 'NB' }, null)
@@ -74,7 +74,7 @@ describe('viewChange — 변경 내용 한 줄 · 항목별 전 · 후 표(03-de
     // 다른 대상의 type 은 이 표를 쓰지 않는다 · 모르는 값은 그대로
     expect(viewChange('notification', null, { type: 'text' }).items[0]).toMatchObject({ label: '종류', after: 'text' })
     expect(viewChange('attr_def', null, { type: 'json' }).items[0]!.after).toBe('json')
-    expect(viewChange('contract', { archived: false }, { archived: true }).summary).toEqual({ kind: 'pair', label: '보관 여부', before: '아니오', after: '예', more: 0 })
+    expect(viewChange('contract', { archived: false }, { archived: true }).summary).toEqual({ kind: 'pair', label: '보관 여부', before: '아니요', after: '예', more: 0 })
   })
   it('설치 위치 합침 — 한 줄은 "위치 합침 · \'변경한 이름\' · 자산 n대", 표는 합친 위치 · 이름 · 자산(13-353 ③ · 리뷰 R-297)', () => {
     const v = viewChange('install_location', { merged: '2층서버실' }, { name: '2층 서버실', assets: 3 })

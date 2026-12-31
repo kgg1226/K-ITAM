@@ -26,7 +26,7 @@ const KINDS = [
   { kind: 'asset', tags: ['UTF-8', '1MB · 2,000행', '빈 칸 = 그대로'], more: ['가져오지 않는 칸', 6, '관리 책임자'], results: ['변경 · 변경된 칸만', '신규', '충돌 · 제외'], tone: 'is-warn' },
   { kind: 'people', tags: ['UTF-8', '1MB · 2,000행', '직책 빈 칸 = 그대로'], more: ['먼저 등록할 것', 2, '직무'], results: ['변경 · 변경된 칸만', '신규', '오류 · 제외'], tone: 'is-error' },
   { kind: 'training', tags: ['UTF-8', '1MB · 2,000행'], more: ['날짜 형식', 2, 'YYYY/MM/DD'], results: ['이수', '미등록 · 제외'], tone: 'is-muted' },
-  { kind: 'purchase', tags: ['UTF-8', '1MB · 2,000행', '빈 칸 = 그대로'], more: null, results: ['변경 · 변경된 칸만', '계약 연동 · 제외', '오류 · 제외'], tone: 'is-error' },
+  { kind: 'purchase', tags: ['UTF-8', '1MB · 2,000행', '빈 칸 = 그대로'], more: null, results: ['변경 · 변경된 칸만', '계약 연결 · 제외', '오류 · 제외'], tone: 'is-error' },
   { kind: 'access', tags: ['UTF-8', '5MB · 20,000행'], more: null, results: ['국내 · 해외', '미등록 · 제외', '오류 · 제외'], tone: 'is-error' },
 ] as const
 
@@ -125,7 +125,7 @@ test('삭제한 안내의 규칙 — 미등록 조직 · 직무, 같은 이름�
   await expect(errs.nth(1)).toContainText('3행')
   await expect(errs.nth(1)).toContainText(`직무를 찾을 수 없습니다: "없는 직무 ${tag}"`)
   await expect(errs.nth(2)).toContainText('4행')
-  await expect(errs.nth(2)).toContainText(`같은 이름의 조직이 여럿입니다. "상위 › 하위" 로 적으십시오: "${same}"`)
+  await expect(errs.nth(2)).toContainText(`같은 이름의 조직이 여럿입니다. "상위 › 하위" 로 입력하십시오: "${same}"`)
   await expect(errs.nth(3)).toContainText('5행')
   await expect(errs.nth(3)).toContainText('퇴사한 임직원입니다.')
   await preview.getByRole('button', { name: '취소' }).click()

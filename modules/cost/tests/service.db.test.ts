@@ -116,10 +116,10 @@ describe('계약과 월 환산', () => {
       amountForeign: null, currency: null, fxRate: null, fxSource: null,
       amountKrw: '330000', note: null, period,
     })
-    await expect(pay('2027-02')).rejects.toThrow('묶을 달(2027/02)은 이 계약의 기간이 아닙니다.')
+    await expect(pay('2027-02')).rejects.toThrow('대상 월(2027/02)은 이 계약의 기간이 아닙니다.')
     await pay('2026-01')
     await expect(pay('2026-01')).rejects.toThrow('2026/01 에는 이미 결제가 매여 있습니다.')
-    await expect(pay('2026-1')).rejects.toThrow("달은 '2026/03' 처럼 적으십시오.")
+    await expect(pay('2026-1')).rejects.toThrow("월은 '2026/03' 처럼 입력하십시오.")
   })
 
   it('결제가 붙은 달은 남고, 그 금액은 잔액에서 빠진다', async () => {

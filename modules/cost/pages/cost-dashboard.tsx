@@ -59,7 +59,7 @@ export default async function CostDashboardPage(props: {
     return (
       <section className="costs">
         <Tabs items={tabs} current="/costs?tab=compare" locale={locale} />
-        <PageHead title={ko.costTitle} more={more} />
+        <PageHead title={ko.costCompareTitle} more={more} />
         <div className="costs__compare">
           {canSeeField(ctx, fields.dashSoftware) && <DashSoftware ctx={ctx} locale={locale} card={typeof q.card === 'string' ? q.card : undefined} sort={typeof q.sort === 'string' ? q.sort : undefined} team={typeof q.team === 'string' ? q.team : undefined} />}
           {canSeeField(ctx, fields.dashHardware) && <DashHardware ctx={ctx} locale={locale} />}
@@ -185,7 +185,7 @@ export default async function CostDashboardPage(props: {
   return (
     <section className="costs">
       <Tabs items={tabs} current="/costs" locale={locale} />
-      <PageHead title={ko.costTitle} more={more} />
+      <PageHead title={ko.costMonthTitle} more={more} />
 
       {/* 위 세 카드(인포그래픽형, 리뷰 R-156 · 시안 CostsInfo — 예전 요약 띠 13-63) — 고른 기간의 실제 지출 · 관리용 월간 비용 · 일회성 몫 합.
           관리용 월간 비용은 주기별 범주 막대, 일회성 몫은 관리용 월간 비용 가운데 비율. 필터 버튼(계약 수)과 기준이 달라 따로 둔다(13-117) */}

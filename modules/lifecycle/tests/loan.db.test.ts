@@ -40,7 +40,7 @@ describe('배정 — 보조저장매체 표시 분류(물려받은 것까지)만
     const s = await setup()
     await expect(runAction(admin, { id: s.media.id, action: 'ASSIGN', holderId: s.holder.id })).rejects.toThrow(new Invalid('승인자를 선택해야 합니다.'))
     await expect(runAction(admin, { id: s.media.id, action: 'ASSIGN', holderId: s.holder.id, loan: { ...loanOf(s.approver.id), reason: ' ' } }))
-      .rejects.toThrow(new Invalid('사유를 적어야 합니다.'))
+      .rejects.toThrow(new Invalid('사유를 입력해야 합니다.'))
     await expect(runAction(admin, { id: s.media.id, action: 'ASSIGN', holderId: s.holder.id, loan: loanOf(s.approver.id, today) }))
       .rejects.toThrow(new Invalid('오늘보다 뒤여야 합니다'))
     expect((await getAsset(admin, s.media.id)).opStatus).toBe('IN_STOCK')

@@ -153,7 +153,7 @@ function ClassMove({ node, rows, onClose, onMoved }: {
 
 /**
  * 고른 분류의 수정 칸(우측, 03-decisions ⑩ S-4 · 정본 Ex08) — 이름 · 분류 코드를 함께 고친다(screens "수정은 이름과 코드다").
- * 상위 분류는 칸에서 바로 바꾸지 않고 "옮기기" 로 미리보기를 거친다(03-flows 20). 순서 바꾸기 · 삭제는 ⋯ 안에(S-2).
+ * 상위 분류는 칸에서 바로 바꾸지 않고 "이동" 으로 미리보기를 거친다(03-flows 20). 순서 바꾸기 · 삭제는 ⋯ 안에(S-2).
  *
  * `canDelete` — 분류 지우기는 `classification` 삭제다(05-questions U3-9). 고치기 · 옮기기 · 순서는 수정이다.
  * "자산 목록에서 보기" 는 칸 아래 "이 분류의 자산"(`lifecycle` 조각 `class.detail`) 끝에 있다(03-decisions 13-45).

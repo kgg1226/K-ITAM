@@ -6,7 +6,7 @@ import { PRICE_CURRENCIES, isPriceCurrency } from '@/core/domain/price-currency'
 import { common } from '@/core/locales/ko'
 
 /** 'YYYY-MM-DD'. 양식만 보지 않고 실제로 있는 날짜인지도 본다. */
-export const zDay = z.string().refine(isRealDay, '있는 날짜가 아닙니다. YYYY-MM-DD 로 적으십시오.')
+export const zDay = z.string().refine(isRealDay, '있는 날짜가 아닙니다. YYYY-MM-DD 로 입력하십시오.')
 
 /** uuid 한 개. 모듈마다 다시 적지 않는다. */
 export const zUuid = z.string().uuid()
@@ -15,7 +15,7 @@ export const zUuid = z.string().uuid()
 export const zOptionalUuid = zUuid.optional()
 
 /** ISO 4217 세 자리 대문자. DB CHECK 와 같은 규칙이다. */
-export const zCurrency = z.string().regex(/^[A-Z]{3}$/, '통화는 USD 처럼 세 자리 대문자로 적으십시오.')
+export const zCurrency = z.string().regex(/^[A-Z]{3}$/, '통화는 USD 처럼 세 자리 대문자로 입력하십시오.')
 
 /**
  * 단가 칸(플랜 · 소프트웨어 단가)의 통화 — KRW 와 고시를 받아오는 통화만(03-decisions 13-176 ③, 리뷰 R-90 라).
@@ -50,11 +50,11 @@ export const zMoney = z.string().superRefine((value, c) => {
  */
 export const zFxRate = z
   .string()
-  .regex(/^\d{1,8}(\.\d{1,6})?$/, '환율은 소수점 여섯 자리까지 적으십시오.')
+  .regex(/^\d{1,8}(\.\d{1,6})?$/, '환율은 소수점 여섯 자리까지 입력하십시오.')
 
 /** 원화 금액. 원에는 소수점이 없다. 환불은 앞에 - 를 붙인다. */
 export const zWon = z
   .string()
-  .regex(/^-?\d{1,12}$/, '원화 금액은 정수로 적으십시오. 환불은 앞에 - 를 붙이십시오.')
+  .regex(/^-?\d{1,12}$/, '원화 금액은 정수로 입력하십시오. 환불은 앞에 - 를 붙이십시오.')
 
 export const zFlag = z.enum(['1', 'true']).transform(() => true)

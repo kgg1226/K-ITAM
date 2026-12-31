@@ -14,7 +14,7 @@ export const ko = {
   colConfirm: '확인',
 
   editionGuessed: '에디션 미확인',
-  editionGuessedHelp: '에디션이 적혀 있지 않아 그 릴리스에서 가장 이른 종료일을 적용했습니다. 에디션을 적으면 정확해집니다.',
+  editionGuessedHelp: '에디션이 입력되어 있지 않아 그 릴리스에서 가장 이른 종료일을 적용했습니다. 에디션을 입력하면 정확해집니다.',
   notCollected: '종료일 미수집',
   /**
    * 판정하지 못한 자산의 수. **한 번도 수집하지 않았으면**(수집일 없음) 범위 밖이 아니라 아직 안 모은 것이다(03-decisions 13-152 ①,
@@ -24,7 +24,7 @@ export const ko = {
     fetchedOn === null
       ? `아직 OS 릴리스를 수집하지 않아 자산 ${n}건을 판정하지 못했습니다.`
       : `OS 릴리스가 수집 범위 밖인 자산 ${n}건이 있습니다. 판정하지 못했습니다.`,
-  notCollectedHelp: '이 릴리스가 아직 수집되지 않았습니다. 다음 수집에서 들어오거나, 벤더가 종료일을 발표하지 않은 것입니다.',
+  notCollectedHelp: '이 릴리스가 아직 수집되지 않았습니다. 다음 수집에서 들어오거나, 제조사가 종료일을 발표하지 않은 것입니다.',
   holdHelp: '이 모델의 상위 OS 지원이 등록되지 않아 판정을 미뤘습니다. 등록하면 업그레이드와 교체가 갈립니다.',
   needsRecheck: '재확인 필요',
   /** 대시보드 오늘 할 일 "재확인 필요" 의 사유(13-376 ④) */
@@ -57,14 +57,14 @@ export const ko = {
 
   confirm: '확인',
   confirmed: (on: string) => `${on} 확인`,
-  policyDoc: '벤더 문서',
+  policyDoc: '제조사 문서',
 
   hwTitle: '하드웨어 상위 OS 지원',
   // 구획 정의는 제목의 title 로만(13-247 ①, 리뷰 R-228)
   hwHelp: '이 모델이 올라갈 수 있는 가장 높은 OS 입니다. 신규 OS 발표 시 직접 갱신합니다.',
   hwModel: '모델',
   hwMaxOs: '상위 OS',
-  hwMaxOsHint: '제품과 릴리스를 함께 적습니다. 예: windows 11-24h2',
+  hwMaxOsHint: '제품과 릴리스를 함께 입력합니다. 예: windows 11-24h2',
   hwAdd: '등록',
   hwSave: '저장',
   hwRemove: '삭제',
@@ -78,5 +78,5 @@ export const ko = {
   lifeEosLabel: '보안 지원 종료',
   lifeEosHelp: 'OS · 기기의 보안 업데이트가 끝나는 날',
   // 빈 상태는 첫 줄만(13-222 ⑧ · 13-247, 리뷰 R-228)
-  noOs: 'OS 가 적힌 자산이 없습니다.',
+  noOs: 'OS 가 입력된 자산이 없습니다.',
 } as const
