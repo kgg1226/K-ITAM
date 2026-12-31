@@ -96,7 +96,7 @@ test('목록에서 직무로 할당하고(14 · 17), 상세에서 직무로 해�
   if (process.env.SHOT_DIR) await form.screenshot({ path: `${process.env.SHOT_DIR}/r201-assign-1280.png` })
   await form.getByLabel('플랜', { exact: true }).selectOption({ label: '플랜 가' })
   await form.getByRole('button', { name: '계정 할당' }).click()
-  await expect(form.locator('.field-done')).toHaveText('2명에게 붙였습니다.')
+  await expect(form.locator('.field-done')).toHaveText('2명에게 할당했습니다.')
   // 다시 누르면 닫힌다(04-ui "펼침 · 팝업") — 영역은 남고 안내 한 줄로 돌아간다
   await row.locator('.software__open').click()
   await page.waitForURL((u) => !u.search.includes('assign='))
@@ -151,7 +151,7 @@ test('계정 관리 — 머리 "계정 할당" 칸은 소프트웨어 → 플랜
   await pickChip(panel.locator('.pick--many'), a.name, a.id)
   await pickChip(panel.locator('.pick--many'), b.name, b.id)
   await panel.getByRole('button', { name: '계정 할당' }).click()
-  await expect(panel.locator('.field-done')).toHaveText('2명에게 붙였습니다.')
+  await expect(panel.locator('.field-done')).toHaveText('2명에게 할당했습니다.')
   const rows = page.locator('table.accounts tbody tr')
   await expect(rows.filter({ hasText: sw1 })).toHaveCount(2)
 

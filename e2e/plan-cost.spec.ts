@@ -181,7 +181,7 @@ test('기본 플랜만 있는 소프트웨어 — 할당 묶음 · 임직원 부
   await expect(form.getByLabel('플랜', { exact: true })).toHaveCount(0)
   await pickChip(form.locator('.pick--many'), p1!.name)
   await form.getByRole('button', { name: '계정 할당' }).click()
-  await expect(form.locator('.field-done')).toHaveText('1명에게 붙였습니다.')
+  await expect(form.locator('.field-done')).toHaveText('1명에게 할당했습니다.')
   await expect(page.locator('main')).not.toContainText(PLAN_WORD)
 
   // ② 임직원 상세의 라이선스 부여 — 그 소프트웨어 줄에 플랜 이름 · 고르기가 없다

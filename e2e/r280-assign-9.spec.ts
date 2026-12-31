@@ -97,7 +97,7 @@ test('계정 할당 구획 — 검색형 칸 · 직무로 선택은 칩으로 ·
   // 할당 — 칩의 사람마다 한 건씩 들어간다
   const form = page.locator('form.assign')
   await form.getByRole('button', { name: '계정 할당' }).click()
-  await expect(form.locator('.field-done')).toHaveText('12명에게 붙였습니다.')
+  await expect(form.locator('.field-done')).toHaveText('12명에게 할당했습니다.')
   await page.goto(detail)
   for (const p of people.slice(0, 2)) await expect(page.locator('table.accounts tbody tr').filter({ hasText: p.name })).toHaveCount(1)
 
