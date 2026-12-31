@@ -1,4 +1,5 @@
 import type { PersonSubParts } from '@/modules/directory/reads'
+import type { OsEdition } from '@/core/domain/os-name'
 import type { UpgradeReason, VerdictSource } from './rules'
 
 /** 화면과 알림이 보는 한 줄. 서버가 보내는 값은 여기 적은 칸만 포함한다(절대 규칙 2). */
@@ -12,8 +13,12 @@ export type EolRowDto = {
   holderId?: string | null
   /** 사용자의 "조직 · 직책" — 같은 이름의 사람이 둘 이상일 때만(리뷰 R-57). 이름이 숨김이면 없다 */
   holderSub?: PersonSubParts
-  /** 화면에 앞세우는 값. `Windows 11 24H2` 처럼 릴리스가 주 표시다(03-flows 7). */
+  /** 화면에 앞세우는 값. `Windows 11 24H2` 처럼 릴리스가 주 표시다(screens/eol "OS 표기"). 해석할 수 없으면 입력한 값 그대로 */
   osLabel: string
+  /** 이름 아래 보조 글자의 에디션(수집한 값). 그 릴리스에 에디션 구분이 없거나 미확인이면 null */
+  osEditionKind: OsEdition | null
+  /** macOS 의 별칭("Sonoma") — title 로만 쓴다. 없으면 null */
+  osAlias: string | null
   osProduct: string
   osRelease: string
   osEdition: string
@@ -27,7 +32,7 @@ export type EolRowDto = {
   /** 그 릴리스가 `os_eol` 에 없는 경우. "종료일 미수집" 을 띄운다. */
   notCollected: boolean
   model: string | null
-  /** `hw_support` 에 적힌 상위 OS. 없으면 null — 판정이 보류된다. */
+  /** `hw_support` 에 적힌 상위 OS 의 화면 표기("Windows 11 24H2"). 없으면 null — 판정이 보류된다. */
   maxOs: string | null
   /** 벤더 문서. 교체 판정을 확인할 때 누른다. */
   policyLink: string | null

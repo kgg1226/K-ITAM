@@ -12,6 +12,7 @@ import { sameNameSubs } from '@/modules/directory/reads'
 import type { AssetEosDto, EolRowDto, EolSummaryDto, HwSupportDto } from './dto'
 import { ko } from './locales/ko'
 import { endpointUpgradeMap, endpointUpgradeOn } from '@/core/app/endpoint/read'
+import { maxOsView, normalizeOs, osAlias, osView } from '@/core/domain/os-name'
 import { type Verdict, type VerdictSource, decide, deviceDecides, needsAction, parseMaxOs, pickEol, upgradeReasons } from './rules'
 
 function requireRead(ctx: Ctx) {
@@ -99,8 +100,10 @@ export async function listEolAssets(
   let notCollected = 0
 
   for (const a of assets) {
-    const rows = map.get(key(a.osProduct, a.osRelease)) ?? []
-    const hit = pickEol(rows, a.osEdition)
+    // 입력한 표기를 통일한 뒤 비교한다(flows/eol "입력한 표기의 대조", 리뷰 R-372). 저장된 값은 그대로다
+    const os = normalizeOs(a.osProduct, a.osRelease, a.osEdition)
+    const rows = map.get(key(os.product, os.release)) ?? []
+    const hit = pickEol(rows, os.edition)
 
     const maxOs = a.model ? hwMap.get(a.model) ?? null : null
     const parsed = parseMaxOs(maxOs)
@@ -119,6 +122,7 @@ export async function listEolAssets(
     if (!needsAction(verdict)) continue
     count[verdict as Exclude<Verdict, 'NONE'>] += 1
 
+    const view = osView(a.osProduct, a.osRelease, a.osEdition)
     const review = latest.get(a.assetId)
     const sameOs =
       review !== undefined &&
@@ -135,8 +139,10 @@ export async function listEolAssets(
       // 사용자는 lifecycle 이 걸러서 낸다(05-questions U4-4) — 숨김이면 칸째 뺀다
       ...('holderName' in a ? { holderName: a.holderName } : {}),
       ...('holderId' in a ? { holderId: a.holderId } : {}),
-      // 릴리스를 앞세운다. 수집한 라벨이 있으면 그것을 쓴다(03-flows 7).
-      osLabel: hit?.label ?? `${a.osProduct} ${a.osRelease}`,
+      // 릴리스를 앞세우고 에디션은 보조로(screens/eol "OS 표기", 13-417 ③). 에디션 구분이 없는 릴리스 · 미확인은 보조 글자가 없다
+      osLabel: view.name,
+      osEditionKind: hit && !hit.guessed && rows.some((r) => r.edition !== '') ? view.edition : null,
+      osAlias: osAlias(os.product, os.release, hit?.label),
       osProduct: a.osProduct,
       osRelease: a.osRelease,
       osEdition: a.osEdition,
@@ -146,7 +152,7 @@ export async function listEolAssets(
       editionGuessed: hit?.guessed ?? false,
       notCollected: hit === null,
       model: a.model,
-      maxOs,
+      maxOs: maxOsView(maxOs),
       policyLink: hit?.policyLink ?? null,
       confirmedAt: sameOs && !verdictChanged ? kstStamp(review!.confirmedAt) : null,
       needsRecheck: review !== undefined && (!sameOs || verdictChanged),
@@ -183,13 +189,15 @@ export async function getAssetEos(ctx: Ctx, assetId: string): Promise<AssetEosDt
   requireRead(ctx)
   const os = await getAssetOs(ctx, assetId)
   if (!os.osProduct || !os.osRelease) return { state: 'NO_OS', eolDate: null, editionGuessed: false }
+  // 목록과 같은 표기 통일(리뷰 R-372) — 상세와 목록이 다른 날을 말하지 않게
+  const k = normalizeOs(os.osProduct, os.osRelease, os.osEdition)
   const rows = await prisma.osEol.findMany({
-    where: { product: os.osProduct, release: os.osRelease },
+    where: { product: k.product, release: k.release },
     select: { edition: true, label: true, eolDate: true, policyLink: true },
   })
   const hit = pickEol(
     rows.map((r) => ({ edition: r.edition, eolDate: dayOf(r.eolDate)!, label: r.label, policyLink: r.policyLink })),
-    os.osEdition ?? '',
+    k.edition,
   )
   if (!hit) return { state: 'NOT_COLLECTED', eolDate: null, editionGuessed: false }
   return { state: 'FOUND', eolDate: hit.eolDate, editionGuessed: hit.guessed }
@@ -313,7 +321,8 @@ export async function listEosDates(
   const { map } = await loadEolMap()
   for (const a of items) {
     if (!a.osProduct || !a.osRelease) continue
-    const hit = pickEol(map.get(key(a.osProduct, a.osRelease)) ?? [], a.osEdition ?? '')
+    const k = normalizeOs(a.osProduct, a.osRelease, a.osEdition)
+    const hit = pickEol(map.get(key(k.product, k.release)) ?? [], k.edition)
     if (hit) out.set(a.assetId, hit.eolDate)
   }
   return out

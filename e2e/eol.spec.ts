@@ -33,7 +33,7 @@ test('지원 종료 화면이 열리고 하드웨어 상위 OS 를 등록할 수
   await page.click('.inline-form button:has-text("저장")')
   const row = page.locator('.hw tbody tr').filter({ hasText: model })
   await expect(row).toHaveCount(1)
-  await expect(row.locator('.hw__maxos')).toHaveText('windows 11-24h2')
+  await expect(row.locator('.hw__maxos')).toHaveText('Windows 11 24H2')
 
   // 같은 모델을 다시 넣으면 덮어쓴다 — 두 줄이 되면 어느 쪽이 맞는지 알 수 없다
   await page.click('.eol__hw button:has-text("등록")')
@@ -42,7 +42,7 @@ test('지원 종료 화면이 열리고 하드웨어 상위 OS 를 등록할 수
   await page.click('.inline-form button:has-text("저장")')
   await expect(page.locator('.hw tbody tr').filter({ hasText: model })).toHaveCount(1)
   await expect(page.locator('.hw tbody tr').filter({ hasText: model }).locator('.hw__maxos'))
-    .toHaveText('windows 11-26h2')
+    .toHaveText('Windows 11 26H2')
 
   // ── 되돌린다 ──
   await page.locator('.hw tbody tr').filter({ hasText: model })

@@ -110,7 +110,7 @@ describe('판정 네 갈래', () => {
 
     const { rows, summary } = await listEolAssets(admin)
     expect(rows[0]!.verdict).toBe('UPGRADE')
-    expect(rows[0]!.maxOs).toBe('windows 11-24h2')
+    expect(rows[0]!.maxOs).toBe('Windows 11 24H2')
     expect(summary.upgrade).toBe(1)
   })
 
@@ -139,6 +139,66 @@ describe('판정 네 갈래', () => {
   })
 })
 
+describe('입력한 표기의 대조(flows/eol, 13-417 · 리뷰 R-372)', () => {
+  // 2026/10/13 에 끝난 Windows 11 24H2 — Home · Pro(w) 는 끝났고 Enterprise(e) 는 2027/10/12 까지다
+  async function win1124h2() {
+    await eolRow({ release: '11-24h2', edition: 'w', label: '11 24H2 (W)', eolDate: '2026-10-13' })
+    await eolRow({ release: '11-24h2', edition: 'e', label: '11 24H2 (E)', eolDate: '2027-10-12' })
+  }
+
+  it('"pro" 로 등록한 Windows 11 24H2 가 목록에 표시된다 — 저장된 값은 그대로', async () => {
+    const a = await pc({ osRelease: '11-24h2', osEdition: 'pro' })
+    await win1124h2()
+    const { rows, summary } = await listEolAssets(admin)
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({
+      assetId: a.id, eolDate: '2026-10-13', osLabel: 'Windows 11 24H2', osEditionKind: 'w', editionGuessed: false,
+      osProduct: 'windows', osRelease: '11-24h2', osEdition: 'pro',
+    })
+    expect(summary.notCollected).toBe(0)
+    const stored = await prisma.asset.findUniqueOrThrow({ where: { id: a.id }, select: { osProduct: true, osRelease: true, osEdition: true } })
+    expect(stored).toEqual({ osProduct: 'windows', osRelease: '11-24h2', osEdition: 'pro' })
+  })
+
+  it('대소문자 · 공백 · 제품 칸의 버전이 달라도 같은 릴리스로 본다 — 상세 · 즉시 내보내기도 같은 날', async () => {
+    const a = await pc({ osProduct: 'Windows 11', osRelease: '24H2', osEdition: 'Pro' })
+    const b = await pc({ osProduct: 'Windows', osRelease: '11 24H2', osEdition: '' })
+    await win1124h2()
+    const { rows } = await listEolAssets(admin)
+    expect(rows.map((r) => [r.assetId, r.eolDate, r.editionGuessed]).sort()).toEqual(
+      [[a.id, '2026-10-13', false], [b.id, '2026-10-13', true]].sort(),
+    )
+    expect(await getAssetEos(admin, a.id)).toEqual({ state: 'FOUND', eolDate: '2026-10-13', editionGuessed: false })
+  })
+
+  it('에디션 구분이 없는 릴리스는 적은 에디션을 무시한다(Windows 10 22H2 · pro)', async () => {
+    await pc({ osRelease: '10-22h2', osEdition: 'pro' })
+    await eolRow({ eolDate: '2025-10-14' })
+    const { rows } = await listEolAssets(admin)
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ osLabel: 'Windows 10 22H2', osEditionKind: null, editionGuessed: false })
+  })
+
+  it('상위 OS 를 "windows 11 23h2" 로 적어도 교체로 판정한다', async () => {
+    await pc({ osRelease: '10-22h2' })
+    await eolRow({ eolDate: '2025-10-14' })
+    await eolRow({ release: '11-23h2', edition: 'w', label: '11 23H2 (W)', eolDate: '2025-11-11' })
+    await eolRow({ release: '11-23h2', edition: 'e', label: '11 23H2 (E)', eolDate: '2026-11-10' })
+    await upsertHwSupport(admin, { model: 'Nova T14', maxOs: 'windows 11 23h2' })
+    const { rows } = await listEolAssets(admin)
+    expect(rows[0]).toMatchObject({ verdict: 'REPLACE', maxOs: 'Windows 11 23H2' })
+    // 저장된 값은 입력한 그대로다
+    expect((await listHwSupport(admin))[0]!.maxOs).toBe('windows 11 23h2')
+  })
+
+  it('macOS 는 주 버전으로 보고 별칭은 따로 준다', async () => {
+    await pc({ osProduct: 'macOS', osRelease: '14.6', osEdition: '', model: 'Mac A' })
+    await eolRow({ product: 'macos', release: '14', label: '14 Sonoma', eolDate: '2026-09-14' })
+    const { rows } = await listEolAssets(admin)
+    expect(rows[0]).toMatchObject({ osLabel: 'macOS 14', osAlias: 'Sonoma', osEditionKind: null })
+  })
+})
+
 describe('에디션', () => {
   it('에디션이 비면 그 릴리스의 가장 이른 종료일을 쓰고 표시한다', async () => {
     await pc({ osRelease: '11-26h2', osEdition: '' })
@@ -150,7 +210,9 @@ describe('에디션', () => {
     // 가장 이른 것(지난 것)을 썼으므로 목록에 올라왔다 — 늦게 경고하지 않는다
     expect(rows[0]!.eolDate).toBe(PAST)
     expect(rows[0]!.editionGuessed).toBe(true)
-    expect(rows[0]!.osLabel).toBe('11 26H2 (W)')
+    expect(rows[0]!.osLabel).toBe('Windows 11 26H2')
+    // 미확인이면 에디션 보조 글자 대신 "에디션 미확인" 태그(screens/eol "OS 표기")
+    expect(rows[0]!.osEditionKind).toBeNull()
   })
 
   it('에디션이 적혀 있으면 그 갈래만 본다', async () => {
@@ -249,7 +311,7 @@ describe('하드웨어 상위 OS 지원', () => {
   })
 
   it('제품과 릴리스를 함께 적지 않으면 막는다', async () => {
-    for (const bad of ['windows', '', '  ', 'windows 11 24h2']) {
+    for (const bad of ['windows', '', '  ']) {
       await expect(upsertHwSupport(admin, { model: 'M', maxOs: bad })).rejects.toThrow(Invalid)
     }
   })

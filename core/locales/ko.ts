@@ -1,5 +1,6 @@
 import type { NotifyKind } from '@/core/domain/notify/kinds'
 import type { Area, Level, Role } from '@/core/domain/auth/ctx'
+import type { OsEdition } from '@/core/domain/os-name'
 // 여러 모듈이 함께 쓰는 라벨 — rulebook/04-ui "라벨".
 //
 // 모듈 locales 는 `...common` 으로 펼쳐 합친다. **여기 있는 열쇠를 모듈에 다시 적지 않는다.**
@@ -851,6 +852,15 @@ export const ipNoticeText = {
  * PC 보안 상태(03-decisions 13-278 ④ · 리뷰 R-231, 06-glossary 화면 표기 단어집). 자산 상세 "보안 상태" 줄 · 목록 태그 · 오늘 할 일 ·
  * 일반 설정 › 외부 연동 줄이 같은 말을 쓴다.
  */
+/** OS 에디션의 화면 이름(screens/eol "OS 표기", 13-417 ③) — 보안 지원 종료 목록 · 자산 상세가 함께 쓴다. 이름 아래 보조 글자 */
+export const osEditionText: Record<OsEdition, string> = {
+  w: 'Home · Pro',
+  e: 'Enterprise · Education',
+  'e-lts': 'Enterprise LTSC',
+  'iot-lts': 'IoT Enterprise LTSC',
+  iot: 'IoT Enterprise',
+}
+
 export const endpointText = {
   label: '보안 상태',
   ok: '준수',

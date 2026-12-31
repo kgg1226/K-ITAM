@@ -2423,6 +2423,7 @@ a.pager__btn:hover { background: var(--hover); color: var(--tx); }
 .eol__holder, .eol__maxos { color: var(--tx2); }
 .eol__model { display: block; font-size: 12px; color: var(--tx3); }
 .eol__os { display: block; font-weight: 500; }
+.eol__edition { display: block; font-size: 12px; color: var(--tx3); }
 .eol__date { font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .eol__days { display: block; font: 12px var(--font); color: var(--tx3); }
 
@@ -3927,6 +3928,7 @@ a.op-toggle__btn:hover { background: var(--hover); }
 .software-detail__history p { margin: 0 0 10px; font-size: 14px; color: var(--tx2); }
 .asset-page__head-link { margin-left: 8px; vertical-align: middle; }
 .asset-page__inline-link { margin-left: 8px; font-size: 13px; font-weight: 600; color: var(--a700); }
+.asset-page__os-edition { display: block; font-size: 12px; color: var(--tx3); }
 .asset-page__history { margin: 0; min-width: 0; }
 .asset-page__history h2 { margin: 0 0 12px; }
 .asset-history { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }

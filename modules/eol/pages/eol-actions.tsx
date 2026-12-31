@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import type { HwSupportDto } from '../dto'
 import { ko } from '../locales/ko'
+import { maxOsView } from '@/core/domain/os-name'
 
 /**
  * 교체·업그레이드 판정을 확인했다고 남긴다. **벤더 문서를 먼저 띄운다** —
@@ -140,7 +141,7 @@ export function HwEditor({
               {rows.map((r) => (
                 <tr key={r.id}>
                   <td>{r.model}</td>
-                  <td className="hw__maxos">{r.maxOs}</td>
+                  <td className="hw__maxos">{maxOsView(r.maxOs)}</td>
                   {canManage && (
                     <td className="hw__act-col">
                       <button type="button" className="btn btn--sm" disabled={busy === r.id}
