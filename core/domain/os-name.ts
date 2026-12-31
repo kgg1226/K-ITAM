@@ -25,19 +25,55 @@ function macRelease(r: string): string {
   return m[1] === '10' && m[2] ? `10.${m[2]}` : m[1]!
 }
 
+/** 숫자로 시작하는 낱말 — 버전(`11` · `24h2` · `14.6` · `22.04`) */
+const isVersionWord = (w: string) => /^\d/.test(w)
+
+/** Ubuntu 는 앞의 두 자리만 — `20.04.6` → `20.04`. `LTS` 는 부르는 쪽이 이미 뺐다 */
+function ubuntuRelease(r: string): string {
+  const m = /^(\d+\.\d+)(?:\.\d+)*$/.exec(r)
+  return m ? m[1]! : r
+}
+
 /**
  * 세 칸을 비교용 열쇠로 통일한다.
- * - 제품: 소문자. 제품 칸에 버전이 함께 있으면(`Windows 11`) 뒷부분을 릴리스 앞으로 옮긴다.
- * - 릴리스: 소문자, 공백 → 하이픈(`11 24H2` → `11-24h2`). macOS 는 주 버전만.
+ * - 제품: 소문자. 앞의 `Microsoft` 는 뺀다. 제품 칸에 버전이 함께 있으면(`Windows 11`) 뒷부분을 릴리스 앞으로 옮긴다.
+ *   두 칸에 같은 주 버전이 있으면(`Windows 11` + `11 24H2`) 한 번만 쓴다.
+ * - 릴리스: 소문자, 공백 → 하이픈(`11 24H2` → `11-24h2`). macOS 는 별칭을 빼고 주 버전만, Ubuntu 는 `LTS` 를 빼고 앞의 두 자리만.
  * - 에디션: 이름(`Pro` · `Enterprise` …) → 수집한 값(`w` · `e`). 수집한 값은 그대로, 모르는 값은 소문자로만 바꿔 둔다.
+ *   Windows 의 제품 칸에 에디션 이름이 있으면 릴리스에서 빼고, 에디션 칸이 비었을 때만 에디션으로 쓴다.
+ *   `LTSC` 가 들어 있으면 종료일이 달라 이 변환을 하지 않는다(flows/eol "입력한 표기의 대조", 13-419).
  */
 export function normalizeOs(product: string | null | undefined, release: string | null | undefined, edition?: string | null): OsKey {
-  const [head = '', ...rest] = words(product ?? '').split(' ')
-  const rel = [...rest, words(release ?? '')].filter(Boolean).join(' ').replace(/[\s-]+/g, '-')
-  const ed = words(edition ?? '')
+  let [head = '', ...rest] = words(product ?? '').split(' ')
+  if (head === 'microsoft' && rest.length > 0) [head = '', ...rest] = rest
+  let relWords = words(release ?? '').split(' ').filter(Boolean)
+  let ed = words(edition ?? '')
+
+  if (head === 'windows' && ![...rest, ...relWords].some((w) => w.includes('ltsc'))) {
+    const named = rest.filter((w) => !isVersionWord(w)).join(' ')
+    const alias = EDITION_ALIAS[named]
+    if (named && alias) {
+      rest = rest.filter(isVersionWord)
+      if (!ed) ed = named
+    }
+  }
+  if (head === 'macos') {
+    rest = rest.filter(isVersionWord)
+    relWords = relWords.filter(isVersionWord)
+  }
+  if (head === 'ubuntu') {
+    rest = rest.filter((w) => w !== 'lts')
+    relWords = relWords.filter((w) => w !== 'lts')
+  }
+  // 두 칸에 같은 주 버전 — `Windows 11` + `11 24H2` · `11-24H2`, `macOS 14` + `14.6`
+  const last = rest.at(-1)
+  const first = relWords[0]
+  if (last && first && isVersionWord(last) && (first === last || first.startsWith(`${last}.`) || first.startsWith(`${last}-`))) rest = rest.slice(0, -1)
+
+  const rel = [...rest, ...relWords].join(' ').replace(/[\s-]+/g, '-')
   return {
     product: head,
-    release: head === 'macos' ? macRelease(rel) : rel,
+    release: head === 'macos' ? macRelease(rel) : head === 'ubuntu' ? ubuntuRelease(rel) : rel,
     edition: (OS_EDITIONS as readonly string[]).includes(ed) ? ed : EDITION_ALIAS[ed] ?? ed,
   }
 }
@@ -50,10 +86,8 @@ export const isOsEdition = (v: string): v is OsEdition => (OS_EDITIONS as readon
  * 에디션은 적지 않는다 — 올릴 수 있는 한계는 하드웨어의 성질이다. 제품과 릴리스가 둘 다 없으면 null
  */
 export function splitMaxOs(raw: string | null | undefined): { product: string; release: string } | null {
-  const [head, ...rest] = words(raw ?? '').split(' ')
-  if (!head || rest.length === 0) return null
-  const k = normalizeOs(head, rest.join(' '))
-  return k.release ? { product: k.product, release: k.release } : null
+  const k = normalizeOs(raw, '')
+  return k.product && k.release ? { product: k.product, release: k.release } : null
 }
 
 /** 화면에 쓰는 제품 이름. 이 셋만 수집한다(core/app/eol PRODUCTS) */
