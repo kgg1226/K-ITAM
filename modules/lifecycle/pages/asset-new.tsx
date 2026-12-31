@@ -32,7 +32,7 @@ export default async function AssetNewPage(props: { params: Promise<{ locale: st
 
   return (
     <section className="asset-page">
-      <PageHead title={ko.assetNewTitle} desc={ko.formHelp} />
+      <PageHead title={ko.assetNewTitle} />
       <AssetForm
         locale={locale}
         classes={classes.map((c) => ({ id: c.id, name: c.name, code: c.code, lifeYears: years.get(c.id) ?? null }))}

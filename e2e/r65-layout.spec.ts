@@ -163,6 +163,8 @@ test('사 · 아 · 자 · 마 — 일곱 화면의 첫 요소 자리가 같고,
 
   // ── 아: 자산 상세 구매 정보 "저장" 은 주 단추 ──
   await page.goto(`/ko/assets/${assetId}`)
+  // 입력 칸은 값 줄 끝의 "입력" · "수정" 으로 연다(13-407 ② · 리뷰 R-360)
+  await page.getByRole('region', { name: '구매 정보' }).getByRole('button', { name: /^구매 정보 (입력|수정)$/ }).click()
   const purchase = page.locator('form.purchase__form')
   await expect(purchase.getByRole('button', { name: '저장' })).toHaveClass(/\bbtn\b.*\bbtn--primary\b/)
 

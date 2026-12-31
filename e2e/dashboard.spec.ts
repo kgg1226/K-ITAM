@@ -142,10 +142,12 @@ test('구매 정보 — 연동한 계약이 없으면 개별 입력으로 저장
   // 값이 없으면 "—" 만 — 입력 칸이 곧 안내다(13-247, R-183)
   await expect(box.locator('.purchase__none')).toHaveText('—')
   await expect(box.getByText('구매가가 없습니다.')).toHaveCount(0)
+  // 입력 칸은 값 줄 끝의 "입력" 을 눌러야 열린다(13-407 ② · 리뷰 R-360)
+  await box.getByRole('button', { name: '구매 정보 입력' }).click()
   await box.getByLabel('구매가(원)').fill('1234000')
   await box.getByLabel('취득일').fill('2026/03/01')
   await box.getByRole('button', { name: '저장' }).click()
-  await expect(box.locator('.field-done')).toHaveText('저장했습니다.')
+  await expect(box.locator('.purchase__done')).toHaveText('저장했습니다.')
   await page.reload()
   const after = page.getByRole('region', { name: '구매 정보' })
   await expect(after).toContainText('2026/03/01 · ₩1,234,000')
@@ -172,6 +174,7 @@ test('구매 정보 — 일회성 구매 계약에 연동하면 "계약 연동" 
   await expect(box).toContainText(`"E2E 구매 ${tag}" ÷ 2대`)
   await expect(box.getByRole('link', { name: '계약 보기' })).toBeVisible()
   await expect(box.getByLabel('구매가(원)')).toHaveCount(0)
+  await expect(box.getByRole('button', { name: /^구매 정보 (수정|입력)$/ })).toHaveCount(0)
 })
 
 /**

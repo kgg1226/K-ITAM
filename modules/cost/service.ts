@@ -2916,30 +2916,46 @@ export async function getAssetPurchaseInfo(ctx: Ctx, assetId: string): Promise<A
 }
 
 /**
- * 자산 등록 칸의 "취득일" 을 그 자산의 개별 취득일로 쓴다(03-decisions 13-198 · 리뷰 R-112, 04-architecture `onCreate.asset`). **자산을 만든 같은
- * 트랜잭션**에서 부른다 — 쓰기는 core 창구(`changePurchaseIn`)라 구매 정보 변경 이력도 같은 경계다. 하나라도 막히면 자산도 만들어지지 않는다.
+ * 자산 등록 칸의 "취득일" · "구매가(원)" 를 그 자산의 개별 구매 정보로 쓴다(03-decisions 13-198 · 13-407 · 리뷰 R-112 · R-360, 04-architecture
+ * `onCreate.asset`). **자산을 만든 같은 트랜잭션**에서 부른다 — 쓰기는 core 창구(`changePurchaseIn`)라 구매 정보 변경 이력도 같은 경계다.
+ * 하나라도 막히면 자산도 만들어지지 않는다.
  *
- * `extra` 는 등록 칸이 열어 보지 않고 넘긴 `extra.cost` 값 — `{ purchasedAt: 'YYYY-MM-DD' | '' }`. 칸이 없는 사람(구매 정보와 같은 판정이 아님)이
- * 값을 보내면 403 이다 — 칸을 숨긴 것만으로 막지 않는다(절대 규칙 7). 비운 날은 아무것도 쓰지 않는다.
+ * `extra` 는 등록 칸이 열어 보지 않고 넘긴 `extra.cost` 값 — `{ purchasedAt: 'YYYY-MM-DD' | '', purchasePrice: '<정수>' | '' }`. 칸이 없는 사람
+ * (구매 정보와 같은 판정이 아님)이 값을 보내면 403 이다 — 칸을 숨긴 것만으로 막지 않는다(절대 규칙 7). 판정은 자산 상세의 저장과 같은
+ * 함수(`purchasePriceOf` · `purchaseDayOf`)다. 둘 다 비우면 아무것도 쓰지 않는다(변경 이력은 생성 1건).
  */
 export async function recordNewAssetPurchaseTx(tx: Prisma.TransactionClient, ctx: Ctx, assetId: string, extra: unknown): Promise<void> {
   if (extra === undefined) return
   if (!canWritePurchase(ctx, null)) throw new Forbidden()
-  const day = purchasedAtOf(extra)
-  if (day === null) return
+  if (typeof extra !== 'object' || extra === null || Array.isArray(extra)) throw new Invalid('구매 정보의 모양이 맞지 않습니다.')
+  const v = extra as { purchasedAt?: unknown; purchasePrice?: unknown }
+  const day = purchaseDayOf(v.purchasedAt)
+  const price = purchasePriceOf(v.purchasePrice)
+  if (day === null && price === null) return
   const repos = reposIn(tx)
   const a = await repos.asset.findById(assetId)
   if (!a) throw new NotFound(assetId)
-  await changePurchaseIn(repos, { assetId, version: a.version, actorId: ctx.userId, purchasePrice: a.purchasePrice, purchasedAt: day })
+  await changePurchaseIn(repos, { assetId, version: a.version, actorId: ctx.userId, purchasePrice: price, purchasedAt: day })
 }
 
-/** `extra.cost` 의 취득일 — 모양이 틀리거나 없는 날이면 `Invalid`, 비우면 null */
-function purchasedAtOf(extra: unknown): string | null {
-  if (typeof extra !== 'object' || extra === null || Array.isArray(extra)) throw new Invalid('취득일의 모양이 맞지 않습니다.')
-  const v = (extra as { purchasedAt?: unknown }).purchasedAt
-  if (v === undefined || v === null || v === '') return null
-  if (typeof v !== 'string' || !isRealDay(v)) throw new Invalid('취득일은 YYYY-MM-DD 로 적으십시오.')
-  return v
+/** 개별 구매가 — 0 이상의 원 단위 정수, 비우면 null. 자산 등록과 자산 상세 저장이 같은 판정을 쓴다(13-407 ③) */
+function purchasePriceOf(raw: unknown): string | null {
+  if (raw === undefined || raw === null) return null
+  if (typeof raw !== 'string') throw new Invalid('구매가는 0 이상의 원 단위 정수로 적으십시오.')
+  const price = raw.trim()
+  if (price === '') return null
+  if (!/^\d+$/.test(price) || Number(price) > MAX_MONEY) throw new Invalid('구매가는 0 이상의 원 단위 정수로 적으십시오.')
+  return BigInt(price).toString()
+}
+
+/** 개별 취득일 — 있는 날의 YYYY-MM-DD, 비우면 null */
+function purchaseDayOf(raw: unknown): string | null {
+  if (raw === undefined || raw === null) return null
+  if (typeof raw !== 'string') throw new Invalid('취득일은 YYYY-MM-DD 로 적으십시오.')
+  const day = raw.trim()
+  if (day === '') return null
+  if (!isRealDay(day)) throw new Invalid('취득일은 YYYY-MM-DD 로 적으십시오.')
+  return day
 }
 
 export type PurchaseWrite = { assetId: string; version: number; purchasePrice: string | null; purchasedAt: string | null }
@@ -2952,18 +2968,14 @@ export async function updateAssetPurchase(ctx: Ctx, input: PurchaseWrite): Promi
   const a = await getAssetPurchase(ctx, input.assetId)
   if (!canSeeField(ctx, fields.purchase, { managerId: a.managerId })) throw new NotFound()
   if (!canWritePurchase(ctx, a.managerId)) throw new Forbidden()
-  const price = input.purchasePrice?.trim() || null
-  if (price !== null && (!/^\d+$/.test(price) || Number(price) > MAX_MONEY)) {
-    throw new Invalid('구매가는 0 이상의 원 단위 정수로 적으십시오.')
-  }
-  const day = input.purchasedAt?.trim() || null
-  if (day !== null && !isRealDay(day)) throw new Invalid('취득일은 YYYY-MM-DD 로 적으십시오.')
+  const price = purchasePriceOf(input.purchasePrice)
+  const day = purchaseDayOf(input.purchasedAt)
   if ((await oneTimeFor(a.id)).length > 0) {
     throw new Conflict('구매 계약이 연동된 자산입니다. 구매가는 계약에서 수정하십시오.')
   }
   await changePurchase(unitOfWork, {
     assetId: a.id, version: input.version, actorId: ctx.userId,
-    purchasePrice: price === null ? null : BigInt(price).toString(), purchasedAt: day,
+    purchasePrice: price, purchasedAt: day,
   })
 }
 
