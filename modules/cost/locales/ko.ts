@@ -328,11 +328,17 @@ export const ko = {
   fxTag: (day: string, value: string) => `기준일 ${day} · ${value}`,
   fxTagTitle: (on: string) => `고시일 ${on} · 한국수출입은행 매매기준율`,
   fxSourceLabel: '환율 근거',
-  targetHelp: '이 계약이 걸린 소프트웨어와 자산입니다. 하나 이상 선택해야 합니다.',
+  targetHelp: '이 계약으로 사용하는 소프트웨어나 자산을 하나 이상 선택해야 합니다.',
   noSoftware: '등록된 소프트웨어가 없습니다.',
-  assetSearch: '자산 추가',
+  // 자산 연결(03-decisions 13-415 · 리뷰 R-370) — 연결한 자산이 없으면 버튼 한 줄, 클릭하면 검색 칸. 버튼 글과 설명은 주기를 따른다
+  assetLink: '자산 연결',
+  assetLinkOpen: (oneTime: boolean) => (oneTime ? '구매한 자산 연결' : '임대 · 유지보수 자산 연결'),
+  assetLinkHelp: (oneTime: boolean) =>
+    oneTime ? '계약 금액 · 시작일이 이 자산의 구매가 · 취득일이 됩니다.' : '금액을 이 자산의 임대 · 유지보수 비용으로 집계합니다.',
   assetSearchHint: '자산번호 · 이름',
-  unpick: '빼기',
+  assetMore: (n: number) => `외 ${n}대`,
+  /** 바로 앞 문장이 금액을 말하지 않으면 "금액은" 을 붙인다 */
+  targetSplit: (n: number, afterAmount: boolean) => `${afterAmount ? '' : '금액은 '}대상 ${n}개에 똑같이 나눕니다.`,
 
   search: '검색',
   searchHint: '계약 이름 · 공급자',
