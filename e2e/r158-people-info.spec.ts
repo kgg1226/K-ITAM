@@ -106,6 +106,10 @@ test('임직원 목록 — 세 카드와 목록 카드, 거르기와 무관한 �
   // 직무 없는 재직자가 있으니(이 테스트의 나래) 회색 "직무 없음" 이 맨 끝에
   await expect(job.locator('.people-fig__job').last()).toHaveText('직무 없음')
   expect(await job.locator('.people-fig__jobs > li').count()).toBeLessThanOrEqual(8)
+  // 순위별 여섯 색이 아니라 한 색(--c1), "직무 없음" 은 회색(--cg) — 03-decisions 13-414, 리뷰 R-369
+  const tones = await job.locator('.people-fig__track i').evaluateAll((l) => l.map((e) => (e as HTMLElement).style.background))
+  expect(tones.at(-1)).toBe('var(--cg)')
+  expect(new Set(tones.filter((t) => t !== 'var(--cg)'))).toEqual(new Set(['var(--c1)']))
 
   const org = card(page, '조직별 재직자')
   await expect(org.locator('.info-card__note')).toHaveText('하위 조직 포함')
