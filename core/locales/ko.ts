@@ -539,7 +539,7 @@ export const common = {
   moneyTooBig: '금액은 999,999,999,999 까지 입력할 수 있습니다.',
   moneyFraction: '소수점은 두 자리까지입니다.',
   /** 저장 요청 본문의 글자에 널 문자(U+0000) · 짝이 없는 유니코드 글자가 있을 때(03-decisions 13-427 · 리뷰 R-384) — PostgreSQL 이 거부해 500 이 되던 값 */
-  badCharacter: '입력에 사용할 수 없는 글자가 있습니다.',
+  badCharacter: '사용할 수 없는 글자가 있습니다. 붙여 넣은 값을 삭제하고 직접 입력하십시오.',
   moneyNotNumber: '금액은 숫자로 입력하십시오.',
   // 단가 칸이 받는 통화 밖(03-decisions 13-176 ③, 리뷰 R-90 라) — 목록은 core/domain/price-currency
   priceCurrencyOnly: (codes: readonly string[]) => `통화는 ${codes.join(' · ')} 가운데 하나로 선택하십시오.`,

@@ -205,7 +205,7 @@ describe('취득일의 미래 날짜 — 자산 등록 · 자산 상세 구매 �
     for (const name of ['널\u0000문자', '깨진\uD800글자']) {
       const res = await post(JSON.stringify({ ...blank, name, classId: null }))
       expect(res.status, JSON.stringify(name)).toBe(400)
-      expect(((await res.json()) as { message: string }).message).toBe('입력에 사용할 수 없는 글자가 있습니다.')
+      expect(((await res.json()) as { message: string }).message).toBe('사용할 수 없는 글자가 있습니다. 붙여 넣은 값을 삭제하고 직접 입력하십시오.')
     }
     // 같은 요청에서 글자만 정상이면 400 이 아니다(로그인 없음 → 401) — 400 의 원인이 글자임을 확인
     expect((await post(JSON.stringify({ ...blank, name: '정상 이름', classId: null }))).status).not.toBe(400)

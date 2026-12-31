@@ -87,5 +87,5 @@ test('저장 요청 본문의 널 문자는 400 이고 자산이 만들어지지
     data: { name, serial: null, classId: null, attrs: {}, model: null, osProduct: null, osRelease: null, osEdition: null, warrantyUntil: null, eolUntil: null },
   })
   expect(res.status()).toBe(400)
-  expect(((await res.json()) as { message: string }).message).toBe('입력에 사용할 수 없는 글자가 있습니다.')
+  expect(((await res.json()) as { message: string }).message).toBe('사용할 수 없는 글자가 있습니다. 붙여 넣은 값을 삭제하고 직접 입력하십시오.')
 })
