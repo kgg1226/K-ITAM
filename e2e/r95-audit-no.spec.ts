@@ -68,6 +68,8 @@ test('실사 — 자산번호를 치고 Enter 하면 그 줄이 확인으로 바
   await expect(field).toBeFocused()
   await expect(row.getByRole('button', { name: '확인' })).toHaveCount(0)
   await expect(row).toContainText('확인함')
+  // 줄의 '확인함' 은 서버 새로 고침 뒤에 그려진다 — 그 뒤에도 칸이 다시 마운트되지 않아 초점이 남는다(R-380)
+  await expect(field).toBeFocused()
 
   // ── 390px — 칸과 결과가 화면 안 ──
   await page.setViewportSize({ width: 390, height: 844 })

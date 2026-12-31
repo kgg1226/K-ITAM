@@ -13,11 +13,14 @@ import { AuditControls } from './audit-actions'
 /**
  * 열린 회차의 상단 줄 · 표(screens/inventory-audit "페이지 나눔", 리뷰 R-380). 줄 끝 [확인] 은 표 전체를 다시 받지 않고 그 줄과
  * 확인 건수만 바꾼다 — 쪽과 스크롤 위치가 그대로다. 건수 칸은 `role="status"` 라 바뀐 값을 읽어 준다.
- * 서버가 새 값을 주면(자산번호 칸 확인 · 쪽 이동) 부르는 쪽이 `key` 를 바꿔 이 조각을 새로 그린다 — 화면에서 바꾼 줄은 그때 버린다.
+ * 서버가 새 값을 주면(자산번호 칸 확인 · 쪽 이동) `snapshot` 이 바뀌고, 화면에서 바꾼 줄은 그때 버린다. `key` 로 조각 전체를
+ * 새로 그리지 않는다 — 자산번호 칸이 다시 마운트되어 입력 초점을 잃는다(R-95).
  */
 export function OpenRoundBoard({
-  roundId, name, version, total, checked, pending, items, onlyPending, run, locale, page, prevHref, shared, noForm, filter, pager,
+  snapshot, roundId, name, version, total, checked, pending, items, onlyPending, run, locale, page, prevHref, shared, noForm, filter, pager,
 }: {
+  /** 서버 값의 식별자 — 바뀌면 화면에서 확인한 줄을 버린다 */
+  snapshot: string
   roundId: string
   name: string
   version: number
@@ -40,6 +43,12 @@ export function OpenRoundBoard({
   const router = useRouter()
   // 이 화면에서 확인한 줄 — 항목 id → 확인 시각
   const [done, setDone] = useState<ReadonlyMap<string, string>>(new Map())
+  const [seen, setSeen] = useState(snapshot)
+  if (seen !== snapshot) {
+    // 렌더 중 상태 조정(React 문서 "props 가 바뀔 때 상태 조정") — 서버가 센 건수에 이미 들어간 줄을 이중으로 더하지 않는다
+    setSeen(snapshot)
+    setDone(new Map())
+  }
   const nowChecked = checked + done.size
   const nowPending = Math.max(0, pending - done.size)
   const rows = onlyPending ? items.filter((i) => !done.has(i.id)) : items

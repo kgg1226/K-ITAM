@@ -72,7 +72,7 @@ export default async function AuditPage(props: {
         </div>
       ) : (
         <OpenRoundBoard
-          key={`${open.id}-${open.version}-${open.checked}-${open.range.page}-${open.range.to - open.range.from}-${onlyPending}`}
+          snapshot={`${open.id}-${open.version}-${open.checked}-${open.range.page}-${open.range.to - open.range.from}-${onlyPending}`}
           roundId={open.id} name={open.name} version={open.version} total={open.total} checked={open.checked} pending={open.pending}
           items={open.items} onlyPending={onlyPending} run={run} locale={locale} page={open.range.page} prevHref={pageHref(open.range.page - 1)}
           shared={shared && (
