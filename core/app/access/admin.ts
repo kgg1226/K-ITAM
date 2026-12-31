@@ -23,8 +23,9 @@ import { writeChangeLog } from '@/core/app/record/change-log'
 import { countOtherSuperadmins, loginWordOf } from '@/core/app/account/lock'
 import { sameNameSubs, type PersonSubParts } from '@/core/app/person/same-name'
 import { AREA_LABEL } from '@/core/locales/ko'
+import { viewPermissionChange } from './permission-diff'
 import { LINKABLE_STATUS, effectiveByUser, grantsOf, linkedUsersByPerson, permsOf } from './perms'
-import { managedByOf, type ManagedItem } from '@/core/slots'
+import { managedByOf, visibilityFieldsOf, type ManagedItem } from '@/core/slots'
 import { loadGuard } from './guard'
 import { endAllForLockTx } from './multi-device'
 import { isCompanyLoginOn } from './company'
@@ -763,11 +764,11 @@ export type PermChangeRowDto = {
   kind: string
   target: string
   reason: string
-  before: string
-  after: string
+  /** 펼친 표 — 변경된 항목만 "항목 · 변경 전 · 변경 후"(13-413 ① · 리뷰 R-367). 저장 형식은 보내지 않는다 */
+  items: { key: string; label: string; before: string; after: string }[]
 }
 
-/** 권한 변경 기록(screens.md "권한 변경 기록"). 최근 것부터. 펼치면 전 · 후. */
+/** 권한 변경 기록(screens.md "권한 변경 기록"). 최근 것부터. 펼치면 항목별 전 · 후. */
 /**
  * 권한 변경 기록의 주소 조건(13-356 ① · 리뷰 R-270) — 직무 분리 보완 검토 "보기 →" 만 건다. 기간(한국 날짜)과 사람이 한 변경만(`source = USER`,
  * 완료 창 건수와 같은 기준). 화면 필터 칸은 없다(② 새 필터 칸 없음)
@@ -794,6 +795,8 @@ export async function listPermissionChanges(ctx: Ctx, opts: { take?: number } & 
     prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, name: true, email: true } }),
     prisma.permGroup.findMany({ where: { id: { in: groupIds } }, select: { id: true, name: true } }),
   ])
+  const visibilityLabels = new Map(visibilityFieldsOf().map((f) => [f.key, f.label]))
+  const visibilityLabel = (key: string) => visibilityLabels.get(key) ?? null
   const uname = (id: string | null) => (id ? (users.find((u) => u.id === id)?.name || users.find((u) => u.id === id)?.email || '알 수 없는 계정') : null)
   const gname = (id: string | null, r: { after: unknown; before: unknown }) =>
     id ? groups.find((g) => g.id === id)?.name ?? (r.before as { name?: string } | null)?.name ?? '삭제된 그룹' : null
@@ -805,8 +808,7 @@ export async function listPermissionChanges(ctx: Ctx, opts: { take?: number } & 
     // 관리 책임자 줄은 대상이 계정 · 그룹이 아니라 객체다 — 전 · 후에 적은 객체 이름(단계 U-5)
     target: uname(r.targetUserId) ?? gname(r.targetGroupId, r) ?? objectLabelOf(r.after) ?? '—',
     reason: r.reason,
-    before: r.before === null ? '—' : JSON.stringify(r.before),
-    after: JSON.stringify(r.after),
+    items: viewPermissionChange(r.kind, r.before, r.after, visibilityLabel),
   }))
 }
 

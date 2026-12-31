@@ -101,8 +101,8 @@ enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **�
 | `ConflictMatch` | `ASSET_NO_ONLY` | 자산번호만 맞음 | 자산번호는 같은데 시리얼이 다르다 |
 | `ConflictMatch` | `SERIAL_ONLY` | 시리얼만 맞음 | 시리얼은 같은데 자산번호가 다르다 |
 | `ConflictMatch` | `DIFFERENT_ASSETS` | 자산번호와 시리얼이 서로 다른 자산 | 자산번호와 시리얼이 각각 다른 자산을 가리킨다 |
-| `AuditRoundStatus` | `OPEN` | — | 실사 회차가 열려 있다. 열린 회차는 하나뿐이다 |
-| `AuditRoundStatus` | `CLOSED` | — | 실사 회차를 마감했다 |
+| `AuditRoundStatus` | `OPEN` | 진행 중 | 실사 회차가 열려 있다. 열린 회차는 하나뿐이다 |
+| `AuditRoundStatus` | `CLOSED` | 마감 | 실사 회차를 마감했다 |
 | `FeedbackKind` | `BUG` | 버그 | 오류 · 깨짐 · 틀린 값(13-75). GitHub 라벨 `bug` |
 | `FeedbackKind` | `DEFECT` | 결함 | 기능이나 흐름이 업무에 맞지 않음. 버그와 다른 결로 받는다(13-75). GitHub 라벨 `defect` |
 | `FeedbackKind` | `FEATURE` | 기능 요청 | 새로 있었으면 하는 것. GitHub 라벨 `feature` |

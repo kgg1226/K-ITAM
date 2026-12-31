@@ -1389,6 +1389,7 @@ export const adminText = {
   previewCount: (n: number) => `저장하면 소속 인원 ${n}명의 권한이 함께 변경됩니다.`,
   previewNone: '실제 권한이 변경되는 사람이 없습니다.',
   colName: '이름',
+  colItem: '항목',
   colBefore: '변경 전',
   colAfter: '변경 후',
   noChange: '변경 없음',

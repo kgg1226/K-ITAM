@@ -359,6 +359,8 @@ describe('권한 변경 기록과 실제 권한(07-permissions "ISMS-P 관점")'
     })
     const rows = await listPermissionChanges(su)
     expect(rows[0]).toMatchObject({ by: '시스템', kind: '그룹 소속', target: A, reason: '역할을 권한 그룹으로 옮김' })
+    // 펼친 표는 저장 형식이 아니라 항목 · 변경 전 · 변경 후(13-413 ① · 리뷰 R-367). 표에 없는 값(옛 역할 ADMIN)은 그대로
+    expect(rows[0]!.items.map((i) => [i.label, i.before, i.after])).toEqual([['사용자 종류', 'ADMIN', '일반 사용자']])
   })
 
   it('실제 권한 · 근거는 "K-ITAM 사용자 · 권한" 의 행이 반환한다 — 퇴사로 막힌 계정도 그대로(13-390 ③ · 리뷰 R-329)', async () => {

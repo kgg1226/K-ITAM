@@ -1,6 +1,6 @@
 # 06 용어 — 변경 이력의 작업명
 
-> v1.1 · 2026-12-31 · 분실 외 사고 이력의 표시(13-412 · 리뷰 R-366). v1.0 · 2026-12-29 · `06-glossary.md` 에서 분리했다(03-decisions 13-382). 다른 절의 위치는 그 문서의 "문서 구성" 표에 있다.
+> v1.2 · 2027-01-01 · 이름이 없던 칸 · 권한 변경 기록의 항목(13-413 · 리뷰 R-367). v1.1 · 2026-12-31 · 분실 외 사고 이력의 표시(13-412 · 리뷰 R-366). v1.0 · 2026-12-29 · `06-glossary.md` 에서 분리했다(03-decisions 13-382). 다른 절의 위치는 그 문서의 "문서 구성" 표에 있다.
 
 ## 변경 이력의 작업명 (2026-11-28, step-U U-12g · 03-decisions ⑩ S-9)
 
@@ -288,6 +288,16 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `enabled` | 켜짐 |
 | `excluded` | 대상 아님 |
 | `unlistedApp` | 등록되지 않은 앱 |
+| `protectedZone` | 보호구역 |
+| `securitySystem` | 보안시스템 |
+| `cloudAccountId` | 연동 계정 |
+| `isDefault` | 기본 플랜 |
+| `autoProvider` | 자동 반영 출처 |
+| `autoOff` | 자동 반영 중지 |
+| `sessionsEnded` | 로그아웃된 접속 수 |
+| `featuresOn` | 켜진 기능 |
+| `assetQuery` | 자산 조건 |
+| `missing` | 빠진 권한 |
 | `endDate` | 종료일 |
 | `errorCount` | 오류 건수 |
 | `expectedRaisePct` | 내년 예상 인상률 |
@@ -462,6 +472,9 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `updatedBy` |
 | `version` |
 | `via` |
+| `autoSyncedAt` |
+| `autoMissingAt` |
+| `syncCreatedAt` |
 
 ### 열거값의 축
 
@@ -489,6 +502,7 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `periodic_check` | `task` | `PeriodicCheckTask` |
 | `periodic_check` | `osResult` | `OsUpdateResult` |
 | `access_location` | `status` | `AccessLocationStatus` |
+| `audit_round` | `status` | `AuditRoundStatus` |
 | `access_location` | `reviewResult` | `AccessReviewResult` |
 | `app_setting` | `noticeMethod` | `AccessNoticeMethod` |
 | `app_setting` | `mediaReviewCycle` | `MediaReviewCycle` |
