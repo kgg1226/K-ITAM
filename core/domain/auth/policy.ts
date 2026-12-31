@@ -314,7 +314,7 @@ export const canRevertImport = (ctx: Ctx) => isSuperadmin(ctx)
 /** 사용자별 권한 · 권한 그룹 · 권한 변경 기록 · 실제 권한 내보내기 · 로그인 계정 만들기 · 임시 비밀번호 다시 발급. */
 export const canManagePermissions = (ctx: Ctx) => isSuperadmin(ctx)
 
-/** 최고 관리자 지정 · 해제(03-decisions 8-2). 마지막 한 명은 해제할 수 없다 — service 가 센다. */
+/** 최고 관리자 지정 · 해제(03-decisions 8-2). 로그인할 수 있는 마지막 한 명은 해제할 수 없다 — service 가 센다(13-410). */
 export const canSetSuperadmin = (ctx: Ctx) => isSuperadmin(ctx)
 
 // ── 알림 (03-flows 17) ─────────────────

@@ -53,6 +53,17 @@ export async function loginWordOf(tx: Tx, userId: string): Promise<string> {
 }
 
 /**
+ * 이 계정 말고 로그인할 수 있는 최고 관리자의 수 — 최고 관리자 해제와 퇴사 처리가 같은 판정을 쓴다(03-decisions 13-410 · 리뷰 R-363).
+ * 막히지 않은 계정이면 임직원과 연결되지 않은 기본 계정도 센다. 최고 관리자 행을 잠근 뒤 세므로 두 최고 관리자가 동시에
+ * 서로를 해제해도 한 명은 남는다.
+ */
+export async function countOtherSuperadmins(tx: Tx, userId: string): Promise<number> {
+  await tx.$queryRaw`SELECT 1 FROM "user" WHERE role = 'SUPERADMIN' ORDER BY id FOR UPDATE`
+  const locked = (await tx.loginLock.findMany({ select: { userId: true } })).map((l) => l.userId)
+  return tx.user.count({ where: { role: 'SUPERADMIN', id: { notIn: [userId, ...locked] } } })
+}
+
+/**
  * 퇴사 처리 때 그 사람의 로그인 계정을 막는다 — `login_lock` 한 줄, 세션 모두 끊기, 이력 `LOGIN_LOCK`.
  * 같은 이메일의 계정이 없으면 막을 것이 없다.
  *
@@ -69,14 +80,8 @@ export async function lockLoginOfPerson(
   if (login.id === ctx.userId) {
     throw new Conflict('이 사람의 이메일이 지금 로그인한 계정과 같습니다. 자기 계정은 막을 수 없으니 다른 최고 관리자가 퇴사 처리해야 합니다.')
   }
-  if (isSuperadmin(roleCtx(login.id, login.role))) {
-    const locked = (await tx.loginLock.findMany({ select: { userId: true } })).map((l) => l.userId)
-    const others = await tx.user.count({
-      where: { role: 'SUPERADMIN', id: { notIn: [login.id, ...locked] } },
-    })
-    if (others === 0) {
-      throw new Conflict('이 사람의 로그인 계정은 막히지 않은 마지막 최고 관리자 계정입니다. 막으면 들어올 사람이 없어집니다.')
-    }
+  if (isSuperadmin(roleCtx(login.id, login.role)) && (await countOtherSuperadmins(tx, login.id)) === 0) {
+    throw new Conflict('이 사람의 로그인 계정은 막히지 않은 마지막 최고 관리자 계정입니다. 막으면 들어올 사람이 없어집니다.')
   }
 
   await tx.loginLock.upsert({

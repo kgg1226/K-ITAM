@@ -227,6 +227,46 @@ describe('최고 관리자 지정 · 해제(03-decisions 8-2)', () => {
     })).rejects.toThrow(/마지막 최고 관리자/)
     expect((await prisma.user.findUniqueOrThrow({ where: { id: A } })).role).toBe('SUPERADMIN')
   })
+
+  const unset = (ctx: Ctx, userId: string) => saveUserPermissions(ctx, {
+    userId, groupIds: [], levels: {}, ipRestricted: false, superadmin: false, reason: '중복 계정 정리',
+  })
+  /** 다른 테스트 파일이 남긴 시드 계정이 셈에 들지 않게 이 파일 밖의 최고 관리자를 막아 둔다 */
+  async function lockOthers() {
+    const others = await prisma.user.findMany({ where: { role: 'SUPERADMIN', NOT: { id: { startsWith: tag } } }, select: { id: true } })
+    for (const o of others) await prisma.loginLock.create({ data: { userId: o.id, reason: 'DEFAULT_ACCOUNT', lockedBy: SU } })
+  }
+
+  it('임직원과 연결되지 않은 최고 관리자 둘 — 하나는 해제되고 마지막 하나는 남는다(13-410 · 리뷰 R-363)', async () => {
+    await lockOthers()
+    await user(A, 'SUPERADMIN')
+    await prisma.session.create({ data: { id: id('s3'), token: id('t3'), userId: A, expiresAt: new Date(Date.now() + 3_600_000) } })
+    await unset(su, A)
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: A } })).role).toBe('USER')
+    expect(await prisma.session.count({ where: { userId: A } })).toBe(0)
+    expect(await prisma.permissionChange.findFirstOrThrow({ where: { kind: 'SUPERADMIN' } })).toMatchObject({ targetUserId: A, reason: '중복 계정 정리' })
+
+    await expect(unset(su, SU)).rejects.toThrow(/마지막 최고 관리자/)
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: SU } })).role).toBe('SUPERADMIN')
+  })
+
+  it('로그인이 막힌 최고 관리자는 남은 사람으로 세지 않는다', async () => {
+    await lockOthers()
+    await user(A, 'SUPERADMIN')
+    await prisma.loginLock.create({ data: { userId: A, reason: 'PERSON_LEFT', lockedBy: SU } })
+    await expect(unset(su, SU)).rejects.toThrow(/마지막 최고 관리자/)
+    // 막힌 계정 자신은 해제할 수 있다 — 남은 사람이 있다
+    await unset(su, A)
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: A } })).role).toBe('USER')
+  })
+
+  it('두 최고 관리자가 동시에 서로를 해제해도 한 명은 남는다', async () => {
+    await lockOthers()
+    await user(A, 'SUPERADMIN')
+    const done = await Promise.allSettled([unset(su, A), unset(asSuper(A), SU)])
+    expect(done.filter((d) => d.status === 'fulfilled')).toHaveLength(1)
+    expect(await prisma.user.count({ where: { role: 'SUPERADMIN', id: { startsWith: tag } } })).toBe(1)
+  })
 })
 
 describe('IP 제한 대상(03-decisions 7-8, 03-flows 2)', () => {

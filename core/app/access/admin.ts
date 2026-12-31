@@ -19,7 +19,7 @@ import { isAllowed } from '@/core/domain/ip/cidr'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { kstDayRange, kstStamp } from '@/core/domain/day'
 import { writeChangeLog } from '@/core/app/record/change-log'
-import { loginWordOf } from '@/core/app/account/lock'
+import { countOtherSuperadmins, loginWordOf } from '@/core/app/account/lock'
 import { sameNameSubs, type PersonSubParts } from '@/core/app/person/same-name'
 import { AREA_LABEL } from '@/core/locales/ko'
 import { LINKABLE_STATUS, effectiveByUser, grantsOf, linkedUsersByPerson, permsOf } from './perms'
@@ -421,7 +421,7 @@ async function saveIpRestrictTx(
  * 최고 관리자 지정 · 해제(03-decisions 8-2, 03-flows 22). `user.role` · `permission_change`(`SUPERADMIN`) 가 한 트랜잭션이고
  * 대상의 세션을 끊는다. **사람과 이어진 계정만 지정한다** — "사람의 최고 관리자" 가 생기면 같은 트랜잭션에서 설치 때의
  * 기본 계정(사람과 이어지지 않은 최고 관리자)의 로그인을 막는다(개인별 계정, ISMS-P 2.5.1).
- * 마지막 한 명(기본 계정 제외)은 해제할 수 없다.
+ * 로그인할 수 있는 최고 관리자가 이 계정뿐이면 해제할 수 없다 — 막히지 않은 기본 계정도 한 명으로 센다(13-410 · 리뷰 R-363).
  */
 async function setSuperadminTx(
   tx: Tx, ctx: Ctx, u: { id: string; role: string; personId: string | null; email: string }, on: boolean, reason: string,
@@ -438,10 +438,7 @@ async function setSuperadminTx(
     if (!person) throw new Conflict('임직원과 연결된 계정만 최고 관리자로 지정할 수 있습니다. 먼저 "권한 부여" 로 임직원의 계정을 만드십시오.')
     await tx.user.update({ where: { id: u.id }, data: { role: 'SUPERADMIN', personId: person.id } })
   } else {
-    const humans = await tx.user.count({
-      where: { role: 'SUPERADMIN', id: { notIn: [u.id, ...locked] }, personId: { not: null } },
-    })
-    if (humans === 0) throw new Conflict('마지막 최고 관리자는 해제할 수 없습니다. 다른 사람을 먼저 최고 관리자로 지정하십시오.')
+    if ((await countOtherSuperadmins(tx, u.id)) === 0) throw new Conflict('마지막 최고 관리자는 해제할 수 없습니다. 다른 사람을 먼저 최고 관리자로 지정하십시오.')
     await tx.user.update({ where: { id: u.id }, data: { role: 'USER' } })
   }
   const ended = await tx.session.deleteMany({ where: { userId: u.id } })
