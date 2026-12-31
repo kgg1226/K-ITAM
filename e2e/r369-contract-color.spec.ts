@@ -93,5 +93,6 @@ test('계약별 막대 — 90일 안 주황 · 30일 안 빨강 · 종료와 해
   } finally {
     // 뒤 계약부터 — 앞 계약을 먼저 지우면 사슬이 남는다
     for (const id of made.reverse()) expect((await page.request.delete(`/api/cost/contracts/${id}`)).status(), '만든 계약 지우기').toBe(204)
+    expect((await page.request.delete(`/api/account/software/${sw.id}`)).status(), '만든 소프트웨어 지우기').toBe(204)
   }
 })
