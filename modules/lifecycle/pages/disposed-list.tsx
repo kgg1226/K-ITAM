@@ -15,6 +15,9 @@ import { assetHref } from '@/core/ui/links'
 
 type Query = { from?: string; to?: string; page?: string; size?: string }
 
+/** 브라우저 탭 제목 — 화면 머리와 같은 상수(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+export const metadata = { title: ko.disposedTitle }
+
 /**
  * 폐기 목록(03-decisions 13-10 · 03-flows "폐기 확인과 폐기 목록" · R-35) — 자산 화면의 탭 "폐기".
  * 폐기한 자산만 최근 순으로, 월별 내보내기 `폐기 자산.csv` 와 같은 열에 확인서(첨부) 여부를 더해 보인다.

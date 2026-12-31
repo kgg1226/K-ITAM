@@ -10,6 +10,8 @@ export const ko = {
   ...common,
 
   peopleTitle: '임직원',
+  /** 임직원 상세의 탭 제목 — 이름이 방문 기록에 남지 않게 종류만(rulebook 04-ui "브라우저 탭 제목", 13-404) */
+  personDetailTitle: '임직원 상세',
   peopleEmpty: '등록된 임직원이 없습니다. 화면 위 "임직원 추가" 로 한 명 추가하십시오.',
   /** 머리 주 단추 · 추가 칸(13-119, 리뷰 R-47) — 예전에는 목록 아래에 늘 펼쳐진 폼이었다 */
   personAdd: '임직원 추가',

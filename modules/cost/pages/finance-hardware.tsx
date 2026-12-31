@@ -31,6 +31,9 @@ function cellText(c: ReplacementCellDto | undefined): string {
   return [money, h.count(c.count)].filter(Boolean).join(' · ') + (c.averaged > 0 ? ` ${h.averaged(c.averaged)}` : '')
 }
 
+/** 브라우저 탭 제목 — 화면 머리와 같은 상수(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+export const metadata = { title: h.title }
+
 /**
  * 하드웨어 자산 감가액 · 잔존가와 교체 예상가(screens "재무 상세" `/finance/hardware`, 03-flows 13 "하드웨어 감가상각", 03-decisions 13-187 ·
  * 13-188, 리뷰 R-99, 기준 시안 `docs/design/mockup/finance-1204/Finance-Hardware`). `cost` 조회와 `cost.dashHardware` 가 없으면 404 —

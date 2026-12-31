@@ -731,6 +731,8 @@ export const authText = {
 
 /** 기기 등록 화면의 글(screens "기기 등록", 13-348 ④ · 리뷰 R-292). 오류 문구는 위 `authText` 그대로다 */
 export const deviceRegisterText = {
+  /** 탭 제목(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+  tabTitle: '기기 등록',
   hint: '관리자에게 등록 코드 요청',
   code: '기기 등록 코드',
   submit: '등록',
@@ -739,6 +741,8 @@ export const deviceRegisterText = {
 
 /** 로그인 화면의 글(screens "로그인" 입력 편의 · 다듬기, 03-decisions 13-191, 리뷰 R-108). 실패 · 대기 문구는 위 `authText` 그대로다. */
 export const loginText = {
+  /** 탭 제목 "로그인 · K-ITAM"(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357). 카드 제목은 제품 이름 그대로다 */
+  tabTitle: '로그인',
   /** 칸이 이메일을 받는다 — 이름표 "아이디" 를 "이메일" 로(13-191) */
   email: '이메일',
   password: '비밀번호',
@@ -1507,6 +1511,23 @@ export const frameText = {
   workLegend: '작업 색 범례',
   themeGroup: '화면 테마',
   themes: { light: '라이트', dark: '다크', system: '기기 설정 따름' },
+}
+
+/**
+ * 오류 화면의 글(docs/screens/core-login.md "오류 화면", 03-decisions 13-404 · 리뷰 R-357). 404 의 네 경우(없는 주소 · 삭제된 항목 ·
+ * 권한이 없는 화면 · 꺼진 기능)는 같은 문구다 — 구분하면 대상의 존재 여부가 노출된다. 503 은 접속 차단 안내와 같은 텍스트 응답이다.
+ * 500 · 503 문장은 2027-01-01 기획 확정(쓰지 않는 말 "오류가 발생했습니다" 를 피함 — 06-glossary-retired)
+ */
+export const errorText = {
+  notFoundTitle: '화면을 찾을 수 없습니다',
+  notFoundDesc: '삭제되었거나 볼 수 있는 권한이 없는 화면입니다.',
+  failedTitle: '화면을 표시하지 못했습니다',
+  failedDesc: '잠시 뒤 다시 시도하십시오.',
+  retry: '다시 시도',
+  /** 503 — 화면 요청의 텍스트 한 줄(접속 차단 안내와 같은 형식) */
+  unavailable: '화면을 표시하지 못했습니다. 잠시 뒤 다시 시도하십시오.',
+  /** 503 — api 응답의 message(내보내기 · 첨부가 이미 쓰는 문장) */
+  unavailableApi: '처리하지 못했습니다. 잠시 뒤 다시 시도하십시오.',
 }
 
 /** 변경 이력 화면의 글(screens "변경 이력", 리뷰 R-248 — 화면 파일에서 옮김). 작업명 · 대상 종류의 말은 06-glossary "변경 이력의 작업명" */

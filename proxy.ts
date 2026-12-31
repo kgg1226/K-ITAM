@@ -8,7 +8,8 @@ import { createAutoBlock, isBurst, noteSignInAttempt } from '@/core/app/access/b
 import { endTooOldSession } from '@/core/app/access/session'
 import { isSessionTooOld } from '@/core/domain/auth/session'
 import { CROSS_ORIGIN_CODE, isCrossOriginWrite } from '@/core/domain/auth/origin'
-import { authText } from '@/core/locales/ko'
+import { authText, errorText } from '@/core/locales/ko'
+import { errFields, log } from '@/core/infra/log'
 import { featureOfPath, isFeatureOn } from '@/core/domain/features'
 import { featuresNow } from '@/core/app/settings/features'
 import { endedOfToken } from '@/core/app/access/multi-device'
@@ -108,7 +109,34 @@ function dropSessionCookies(req: NextRequest, res: NextResponse): NextResponse {
   return res
 }
 
+/** 503 의 api 본문 코드(screens/core-login "오류 화면") */
+const SERVER_UNAVAILABLE_CODE = 'SERVER_UNAVAILABLE'
+
+/**
+ * 503 — 입구 검사의 조회(차단 IP · 세션 · 허용 목록 · 기능 설정)가 실패했다(13-404 · 리뷰 R-357). 요청을 통과시키지 않는다 —
+ * 검사하지 못한 요청을 화면으로 넘기면 차단 · 세션 8시간 · 꺼진 기능을 우회한다. 화면은 텍스트 한 줄(접속 차단 안내와 같은 형식),
+ * api 는 코드를 단 JSON. 오류 내용은 응답에 싣지 않고 로그에만 남긴다
+ */
+function unavailable(pathname: string) {
+  if (pathname.startsWith('/api/')) {
+    return NextResponse.json({ code: SERVER_UNAVAILABLE_CODE, message: errorText.unavailableApi }, { status: 503 })
+  }
+  return new NextResponse(errorText.unavailable, {
+    status: 503,
+    headers: { 'content-type': 'text/plain; charset=utf-8' },
+  })
+}
+
 export async function proxy(req: NextRequest) {
+  try {
+    return await guard(req)
+  } catch (e) {
+    log.error({ path: req.nextUrl.pathname, ...errFields(e) }, '요청 입구 검사의 조회 실패')
+    return unavailable(req.nextUrl.pathname)
+  }
+}
+
+async function guard(req: NextRequest) {
   const { pathname } = req.nextUrl
   const ip = clientIp(req.headers)
 

@@ -22,6 +22,10 @@ import { common } from '@/core/locales/ko'
 import { assetListHref } from '@/core/ui/links'
 import { getInternetControlSummary } from '@/modules/lifecycle/reads'
 import { InternetControlForm } from './internet-control-form'
+import { settingsText } from '@/core/locales/ko'
+
+/** 브라우저 탭 제목 — 화면 머리와 같은 상수(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+export const metadata = { title: settingsText.adminTitle }
 
 /**
  * 관리자 설정 › 접속 보안 탭(03-flows 2 · 3 · 07-permissions, screens.md "IP 제한 설정"). 접속 보안 조회 권한이 있으면 연다.

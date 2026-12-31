@@ -27,6 +27,10 @@ import { getPeopleSyncLine, getTrainingSyncLines } from '@/modules/directory/rea
 import { PeopleSyncBranch, PeopleSyncLine, TrainingSyncLines, peopleStatusOf } from '@/modules/directory/ui'
 import { listSeatConnections } from '@/modules/account/reads'
 import { MicrosoftLine, SeatSyncLines } from '@/modules/account/ui'
+import { settingsText } from '@/core/locales/ko'
+
+/** 브라우저 탭 제목 — 화면 머리와 같은 상수(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+export const metadata = { title: settingsText.adminTitle }
 
 export default async function IntegrationSettingsPage(props: { params: Promise<{ locale: string }> }) {
   const ctx = await requireCtx()

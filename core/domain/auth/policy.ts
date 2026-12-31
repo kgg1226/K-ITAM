@@ -60,6 +60,23 @@ export const canDeleteClassification = (ctx: Ctx) => canDelete(ctx, 'classificat
 export const canReadChangeLog = (ctx: Ctx) => canRead(ctx, 'change_log')
 
 /**
+ * 변경 이력의 대상 이름을 그 상세로 가는 링크로 그려도 되는가(03-decisions 13-404 ④ · 리뷰 R-357, 04-ui "연결 이동").
+ * 대상 종류와 그 상세 화면의 조회 권한의 대응은 이 한 곳이다 — 계약은 비용, 직무는 직무 및 보안 등급. 그 밖의 종류는
+ * 상세 화면이 전사 공개다. 링크는 경로를 보여 줄 뿐이고 가는 쪽 화면이 객체 단위 인가를 다시 확인한다(절대 규칙 7)
+ */
+export function canOpenChangeTarget(ctx: Ctx, entity: string): boolean {
+  switch (entity) {
+    case 'contract': return canSeeCost(ctx)
+    case 'job_role': return canReadJobGrade(ctx)
+    case 'person': return canReadDirectory(ctx)
+    case 'org': return canReadDirectory(ctx)
+    case 'software': return canReadSoftware(ctx)
+    case 'classification': return canReadClassification(ctx)
+    default: return false
+  }
+}
+
+/**
  * 자산 이력 전체를 볼 수 있는지 — `asset` 조회(05-questions U3-8). 그 밖의 사람은 최근 5건이다.
  * 자산 상세의 이력은 자산 정보의 일부다.
  */

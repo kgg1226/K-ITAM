@@ -1,1 +1,1 @@
-export { default } from '@/modules/account/pages/shared-list'
+export { default, metadata } from '@/modules/account/pages/shared-list'

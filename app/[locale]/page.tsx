@@ -1,1 +1,1 @@
-export { default } from '@/modules/lifecycle/pages/dashboard'
+export { default, metadata } from '@/modules/lifecycle/pages/dashboard'

@@ -11,6 +11,9 @@ import { PageHead } from '@/core/ui/page-head'
 import { GroupEditor } from '@/core/ui/admin-groups'
 import { adminText as t } from '@/core/locales/ko'
 
+/** 브라우저 탭 제목 — 화면 머리와 같은 상수(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+export const metadata = { title: t.title }
+
 export default async function AdminGroupsPage(props: {
   params: Promise<{ locale: string }>
   searchParams: Promise<{ group?: string }>

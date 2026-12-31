@@ -39,6 +39,11 @@ function addMonths(period: string, n: number): string {
   return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, '0')}`
 }
 
+/** 브라우저 탭 제목 — 탭(`?tab=compare`)마다 화면 머리와 같은 상수(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+export async function generateMetadata(props: { searchParams: Promise<Query> }) {
+  return { title: (await props.searchParams).tab === 'compare' ? ko.costCompareTitle : ko.costMonthTitle }
+}
+
 export default async function CostDashboardPage(props: {
   params: Promise<{ locale: string }>
   searchParams: Promise<Query>

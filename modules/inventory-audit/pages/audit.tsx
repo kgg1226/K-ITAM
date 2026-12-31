@@ -16,6 +16,9 @@ import { ko } from '../locales/ko'
 import { AuditNoForm, CheckButton, OpenRoundForm } from './audit-actions'
 import { AuditCols, AuditRowHead, OpenRoundBoard } from './audit-table'
 
+/** 브라우저 탭 제목 — 화면 머리와 같은 상수(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+export const metadata = { title: ko.auditTitle }
+
 /**
  * 실사(03-flows 9). 열린 회차가 있으면 대상 목록과 확인, 없으면 "회차 열기".
  * 닫힌 회차의 유예 중·조사 대상 항목은 아래에 계속 보인다 — 유예 중에도 확인할 수 있다.

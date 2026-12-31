@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from 'react'
+import { cache, Fragment, type ReactNode } from 'react'
 import { ALL_PORTS, isWidePort } from '@/core/domain/cloud/exposure'
 import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
@@ -39,6 +39,18 @@ import { assetEditHref, assetHref, assetListHref, classHref, personHref } from '
 /** 오른쪽 이력에 처음 보일 건수(03-decisions 13-37). 더 있으면 "전체 보기" 로 같은 화면에서 펼친다 */
 const HISTORY_FIRST = 5
 
+/**
+ * 자산 한 건 — 화면과 탭 제목이 같은 요청 안에서 한 번만 조회한다(React `cache`, 13-404 ③ · 리뷰 R-357). 같은 인가(`getAsset` 의
+ * 조회 권한)를 통과한 결과의 자산번호만 탭 제목에 쓴다 — 없는 id · 권한 없음은 화면과 같은 404 다
+ */
+const assetOf = cache(async (id: string) => getAsset(await requireCtx(), id))
+
+/** 브라우저 탭 제목 — 자산번호("NB-2026-0025 · K-ITAM", rulebook 04-ui "브라우저 탭 제목") */
+export async function generateMetadata(props: { params: Promise<{ locale: string; id: string }> }) {
+  const a = await orNotFound(assetOf(uuidOr404((await props.params).id)))
+  return { title: a.assetNo }
+}
+
 export default async function AssetDetailPage(props: {
   params: Promise<{ locale: string; id: string }>
   searchParams: Promise<{ history?: string | string[]; extend?: string | string[]; carry?: string | string[]; recovery?: string | string[]; do?: string | string[] }>
@@ -48,7 +60,7 @@ export default async function AssetDetailPage(props: {
   const q = await props.searchParams
   const id = uuidOr404((await props.params).id)
   // 없는 id 는 404(리뷰 R-65 가) — 도메인 `NotFound` 가 그대로 나가면 500 이다
-  const a = await orNotFound(getAsset(ctx, id))
+  const a = await orNotFound(assetOf(id))
   // `asset` 수정 또는 그 자산의 관리 책임자 — 서버가 그 자산으로 판정했다(07-permissions, 단계 U-5b)
   const canWrite = a.can.write
   // 사람 칸은 검색형 사람 선택(13-362 · 리뷰 R-280) — 임직원 전원 · 서약 없는 사람 목록을 싣지 않는다(후보 api 가 권한대로 준다)

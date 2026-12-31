@@ -11,6 +11,8 @@ export const ko = {
   ...common,
 
   contractTitle: '계약',
+  /** 계약 상세 · 수정의 탭 제목 — 이름이 방문 기록에 남지 않게 종류만(rulebook 04-ui "브라우저 탭 제목", 13-404) */
+  contractDetailTitle: '계약 상세',
   contractHelp: '소프트웨어와 자산에 걸린 계약입니다. 금액은 월간 비용으로 비용 화면에 누적됩니다.',
   contractEmpty: '등록된 계약이 없습니다.',
   colContract: '계약',
@@ -83,6 +85,8 @@ export const ko = {
   filterRenewWithin: '90일 안 갱신',
 
   softwareTitle: '소프트웨어',
+  /** 소프트웨어 상세의 탭 제목 — 종류만(rulebook 04-ui "브라우저 탭 제목", 13-404) */
+  softwareDetailTitle: '소프트웨어 상세',
   softwareEmpty: '등록된 소프트웨어가 없습니다.',
   softwareSearchHint: '이름 · 공급자',
   colAccounts: '계정',

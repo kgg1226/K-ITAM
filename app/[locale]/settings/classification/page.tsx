@@ -1,1 +1,1 @@
-export { default } from '@/modules/classification/pages/class-tree'
+export { default, metadata } from '@/modules/classification/pages/class-tree'

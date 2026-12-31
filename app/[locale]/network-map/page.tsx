@@ -1,1 +1,1 @@
-export { default } from '@/modules/asset-map/pages/network-map'
+export { default, metadata } from '@/modules/asset-map/pages/network-map'

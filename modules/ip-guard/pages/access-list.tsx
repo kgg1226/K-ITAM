@@ -17,6 +17,9 @@ import { AccessCredit, AccessRows } from './access-rows'
 const t = ko.access
 const one = (v: QueryValue) => (typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v) ? v : undefined)
 
+/** 브라우저 탭 제목 — 화면 머리와 같은 상수(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+export const metadata = { title: t.title }
+
 /**
  * 기록 › "접속 위치" 탭(screens "접속 위치", 03-flows 30). 표(일시 · 사람 · 지역 · 자산 · 근무지 · 확인) + 필터 "미확인" · "해외" + 머리의
  * 머리 ⋯ "가져오기"(켜져 있을 때만, screens "접속 위치"). 임직원 · 자산 상세 구획의 "전체 n건 →" 이 사람 · 자산을 건 채 온다. 로그인 이력 조회 권한이 없으면 404.

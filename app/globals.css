@@ -3535,6 +3535,10 @@ td .person-sub, th .person-sub { display: block; margin-left: 0; overflow: hidde
 .page-head__text > p { font-size: 13px; color: var(--tx3); margin: 4px 0 0; }
 .page-head__actions { display: flex; gap: 8px; align-items: center; flex: none; max-width: 100%; }
 .page-head .guide { margin: 10px 0 0; }
+/* 오류 화면(core/ui/error-screen.tsx, screens/core-login "오류 화면") — 설명 한 줄은 14px --tx2, [다시 시도] 는 설명 아래 보조 버튼 */
+.error-screen .page-head__text > p { font-size: 14px; color: var(--tx2); }
+.error-screen__retry { margin-top: 12px; }
+.error-screen--bare { padding: 32px 24px; }
 /* 링크로 된 버튼(주 버튼 · CSV 내보내기)도 버튼과 같은 높이 · 가운데 정렬 — 화면마다 따로 붙이던 규칙을 한 곳에 */
 a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .more { position: relative; }

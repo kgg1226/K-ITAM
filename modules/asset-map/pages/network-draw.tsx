@@ -4,6 +4,10 @@ import { showDate } from '@/core/ui/date'
 import { kstToday } from '@/core/domain/day'
 import { getNetworkDraw } from '../service'
 import { NetworkDrawEditor } from './network-draw-editor'
+import { ko } from '../locales/ko'
+
+/** 브라우저 탭 제목 — 화면 머리와 같은 상수(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+export const metadata = { title: ko.drawTitle }
 
 /**
  * 구성도 그리기(screens "구성도 그리기", 03-flows 48). 최고 관리자만 — 아니면 404. `?from=` 은 이어 그릴 버전이다.

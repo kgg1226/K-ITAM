@@ -1,1 +1,1 @@
-export { default } from '@/modules/directory/pages/org-tree'
+export { default, metadata } from '@/modules/directory/pages/org-tree'

@@ -15,6 +15,9 @@ import { violationKindOf } from '../rules'
 import { ko } from '../locales/ko'
 import { ViolationActionDialog } from './violation-form'
 
+/** 브라우저 탭 제목 — 화면 머리와 같은 상수(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+export const metadata = { title: ko.violation.title }
+
 /**
  * 조치 필요 — 자산 화면의 탭(03-flows 46, 03-decisions 13-325 ① · 리뷰 R-277, 기준 그림 violation-action-1222 1안).
  * 기준 일수가 지나도 풀리지 않은 보안 위반을 오래된 순으로, 아래 접힌 "최근 처리". 위반 탐지 · 해소는 수집 작업이 한다 — 이 화면은 조치만 받는다.
