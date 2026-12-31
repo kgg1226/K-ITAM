@@ -50,6 +50,20 @@ async function world() {
 const v = async (id: string) => (await prisma.asset.findUniqueOrThrow({ where: { id } })).version
 
 describe('구매 정보 가져오기 — 권한', () => {
+
+  it('취득일은 다섯 종류의 가져오기와 같은 날짜 형식(03-decisions 13-402 ⑤ · 리뷰 R-355)', async () => {
+    const w = await world()
+    const bytes = file([
+      [w.blank1.assetNo, '', '1000', '2026/1/2'],
+      [w.blank2.assetNo, '', '2000', '2026-01-03 00:00'],
+      [w.priced.assetNo, '', '', '2025-04-01 10:00'],
+    ])
+    const p = await getPurchaseImportPreview(admin, bytes)
+    expect(p.counts).toEqual({ updated: 2, unchanged: 0, contract: 0, error: 1 })
+    await applyPurchaseImport(admin, { bytes, fingerprint: p.fingerprint })
+    const day = async (id: string) => (await prisma.asset.findUniqueOrThrow({ where: { id } })).purchasedAt?.toISOString().slice(0, 10)
+    expect([await day(w.blank1.id), await day(w.blank2.id)]).toEqual(['2026-01-02', '2026-01-03'])
+  })
   it('cost 수정이 없으면 미리보기 · 적용 · 예시 파일 모두 없는 것과 같다(404)', async () => {
     const w = await world()
     const rows = [[w.blank1.assetNo, '', '1000', '2026-01-02']]

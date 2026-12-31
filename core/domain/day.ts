@@ -22,6 +22,19 @@ export function isRealDay(value: string): boolean {
 }
 
 /**
+ * CSV 가져오기의 날짜 칸 하나(03-flows 14 "날짜 형식", 03-decisions 13-402 ⑤ · 리뷰 R-355) — 다섯 종류의 가져오기가 이 함수 하나를 쓴다.
+ * `2027-07-02` · `2027/07/02` · `2027.07.02`, 한 자리 월 · 일, 0시 시각(`2027-07-02 00:00` · `… 00:00:00`)을 받아 `YYYY-MM-DD` 로 돌려준다.
+ * 0시가 아닌 시각 · 없는 날 · 다른 꼴이면 null. 원격 접속 기록의 일시는 이 함수를 쓰지 않는다(03-flows 30).
+ */
+export function readImportDay(v: string): string | null {
+  const m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/.exec(v.trim())
+  if (!m) return null
+  if (m[4] !== undefined && (Number(m[4]) !== 0 || Number(m[5]) !== 0 || Number(m[6] ?? 0) !== 0)) return null
+  const day = `${m[1]}-${m[2]!.padStart(2, '0')}-${m[3]!.padStart(2, '0')}`
+  return isRealDay(day) ? day : null
+}
+
+/**
  * 기간이 쓸 수 있는가 — 빈 칸 · 없는 날은 `missing`, 종료일이 시작일보다 앞서면 `reversed`. 맞으면 null.
  * 내보내기(evidence)와 변경 이력이 같은 규칙 하나를 쓴다(03-decisions 13-229, 리뷰 R-132)
  */

@@ -8,10 +8,11 @@ import {
   keepEditOpen, regradeOutcome, retainUntilFrom, showRegradeLine, statusDenied,
   countSiblingDupes, findSiblingNamed, orgLabels, orgPeopleCounts, peopleFigures, orgSplit, sharePct,
   PEOPLE_IMPORT_COLUMNS, PEOPLE_IMPORT_OPTIONAL, VENDOR_MAX, nextEmployment, externalDaysLeft, externalEnded, PEOPLE_TEMPLATE_ROWS, countJudged, judgePeopleRows, orgLookup, peopleTemplateFilename, readPeopleHeader,
-  TRAINING_IMPORT_COLUMNS, TRAINING_TEMPLATE_ROWS, countTraining, isThisYear, judgeTrainingRows, pledgeDayError, readDayCell, readTrainingHeader,
+  TRAINING_IMPORT_COLUMNS, TRAINING_TEMPLATE_ROWS, countTraining, isThisYear, judgeTrainingRows, pledgeDayError, readTrainingHeader,
   securityFilterOf, trainingTemplateFilename, yearRange, gradeFilterOf, keyRoleListFilename,
 } from './rules'
 import { ko } from './locales/ko'
+import { readImportDay } from '@/core/domain/day'
 
 describe('등급', () => {
   it('1~3 만 등급이다', () => {
@@ -413,11 +414,11 @@ describe('보안 서약 · 교육 이수(03-flows 34, 리뷰 R-238)', () => {
   })
 
   it('날짜 칸은 - / . 세 꼴을 받고 없는 날은 거절한다', () => {
-    expect(readDayCell('2026-03-14')).toBe('2026-03-14')
-    expect(readDayCell('2026/3/4')).toBe('2026-03-04')
-    expect(readDayCell(' 2026.03.14 ')).toBe('2026-03-14')
-    expect(readDayCell('2026-02-30')).toBeNull()
-    expect(readDayCell('14/03/2026')).toBeNull()
+    expect(readImportDay('2026-03-14')).toBe('2026-03-14')
+    expect(readImportDay('2026/3/4')).toBe('2026-03-04')
+    expect(readImportDay(' 2026.03.14 ')).toBe('2026-03-14')
+    expect(readImportDay('2026-02-30')).toBeNull()
+    expect(readImportDay('14/03/2026')).toBeNull()
   })
 
   it('서약일 — 형식 · 미래 날짜를 막고 오늘은 받는다', () => {
@@ -531,11 +532,11 @@ describe('외부 인력 — CSV 선택 열(03-flows 14-1)', () => {
   it('오류 — 모르는 고용형태 · 날짜 아님 · 임직원 줄에 업체', () => {
     const [a, b, c] = judge(
       ['새사람', 'a@example.com', '인사팀', '', '인사 담당', '정규직', '', ''],
-      ['새사람', 'b@example.com', '인사팀', '', '인사 담당', '외부', '', '2027/03/31'],
+      ['새사람', 'b@example.com', '인사팀', '', '인사 담당', '외부', '', '2027-02-30'],
       ['강미나', 'mina.kang@example.com', '인사팀', '', '인사 담당', '', '예시파트너스', ''],
     )
     expect(a).toEqual({ rowNo: 2, kind: 'ERROR', reasons: [ko.importEmployment('정규직')] })
-    expect(b).toEqual({ rowNo: 3, kind: 'ERROR', reasons: [ko.importEndsDay('2027/03/31')] })
+    expect(b).toEqual({ rowNo: 3, kind: 'ERROR', reasons: [ko.importEndsDay('2027-02-30')] })
     expect(c).toEqual({ rowNo: 4, kind: 'ERROR', reasons: [ko.importNotExternal] })
   })
 })

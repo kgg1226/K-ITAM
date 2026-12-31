@@ -362,3 +362,22 @@ export function classHintKeys(canManage: boolean, hasClasses: boolean): {
   if (canManage) return { empty: 'classEmpty', side: 'classPickHint' }
   return { empty: 'classEmptyView', side: hasClasses ? 'classPickHintView' : null }
 }
+
+/** 분류 경로의 구분 기호 — 내보내기의 `>` 와 화면의 `›`(03-flows 14 "가져오는 칸", 03-decisions 13-402 ② · 리뷰 R-355) */
+const PATH_SEP = /\s*[>›]\s*/
+
+/**
+ * 최상위부터의 분류 경로(`IT 장비 > 노트북` · `IT 장비 › 노트북`)로 최하위 분류를 찾는다(03-decisions 13-402 ② · 리뷰 R-355).
+ * `leaves` 는 최하위 분류만의 경로다(`listLeafClassPaths`) — 상위 분류의 경로는 찾지 않는다. 같은 경로가 둘 이상이면 `dup`, 없으면 null.
+ * 구분 기호 앞뒤 공백 · 앞뒤 공백은 무시하고 이름은 글자 그대로 비교한다.
+ */
+export function matchClassPath(
+  leaves: readonly { id: string; names: readonly string[]; codes: readonly string[] }[],
+  text: string,
+): { id: string; code: string } | 'dup' | null {
+  const want = text.trim().split(PATH_SEP)
+  if (want.some((s) => s === '')) return null
+  const hits = leaves.filter((l) => l.names.length === want.length && l.names.every((n, i) => n.trim() === want[i]))
+  if (hits.length > 1) return 'dup'
+  return hits[0] ? { id: hits[0].id, code: hits[0].codes.at(-1)! } : null
+}
