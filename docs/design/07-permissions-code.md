@@ -187,7 +187,7 @@ export const canManageAccount = (ctx: Ctx) => isAdminOrSuperadmin(ctx)
 /** 분류·속성 정의 조회는 전사 공개. 자산 등록 화면이 읽어야 한다. */
 export const canReadClassification = (_ctx: Ctx) => true
 
-/** 분류·속성 정의 변경은 ADMIN 이상. 07-permissions-users "동작이 어느 항목을 따르나" 표의 "분류·속성 정의" 행이다. */
+/** 분류·속성 정의 변경은 ADMIN 이상. 07-permissions-users "동작이 어느 항목을 따르나" 표의 "분류·속성" 행이다. */
 export const canManageClassification = (ctx: Ctx) => isAdminOrSuperadmin(ctx)
 
 /** 자산 밖의 변경 이력은 ADMIN 이상만 본다. 설정·권한 변경 내역이 들어 있다. */

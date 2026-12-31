@@ -173,9 +173,9 @@ export const locationsHref = (locale: string, q: { new?: '1'; edit?: string } = 
 export const classHref = (locale: string, classId?: string | null) => at(locale, '/settings/classification', { class: classId })
 /** 분류 화면의 "분류 추가" 칸을 연 채(13-396 ③ · 리뷰 R-344) — 분류 수정 권한이 있을 때만 그린다 */
 export const classAddHref = (locale: string) => at(locale, '/settings/classification', { new: '1' })
-/** 속성 정의 — 분류를 고른 채(`classId`), 줄 하나의 수정 칸을 연 채(`edit`, 리뷰 R-43), 속성 추가 칸을 연 채(`new: '1'`, 13-119 · 리뷰 R-47) */
-export const attrDefsHref = (locale: string, q: { classId?: string | null; edit?: string | null; new?: '1' } = {}) =>
-  at(locale, '/settings/attributes', q)
+/** 분류 화면의 "속성" 카드 — 분류를 고른 채(`classId`), 속성 하나의 수정 칸(`attr` = 정의 id, 리뷰 R-43)이나 추가 칸(`attr` = 'new', 13-119)을 연 채 */
+export const attrDefsHref = (locale: string, q: { classId?: string | null; attr?: string | null } = {}) =>
+  at(locale, '/settings/classification', { class: q.classId, attr: q.attr })
 
 // ── 변경 이력의 대상 ──────────────────────────────────
 

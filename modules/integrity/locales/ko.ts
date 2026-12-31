@@ -15,7 +15,7 @@ export const ko = {
   importKindAsset: '자산',
   importKindLabel: '가져올 종류',
   templateTitle: '예시 파일 다운로드',
-  templateManage: '속성 정의에서 관리 →',
+  templateManage: '분류에서 관리 →',
   templateClasses: '가져올 분류',
   /** 고른 분류 칩 뒤에 화면 읽기 프로그램만 읽는 글(리뷰 R-252 — 링크에는 aria-pressed 를 쓸 수 없음) */
   templateChipOn: '선택됨',
@@ -23,7 +23,7 @@ export const ko = {
   templateClassAdd: '분류 추가',
   templateCommon: (n: number) => `공통 열 ${n}개`,
   templateAttrs: (n: number) => `이 분류의 속성 열 ${n}개`,
-  templateAttrsHelp: '속성 정의에서 자동으로 만들어집니다',
+  templateAttrsHelp: '분류의 속성에서 자동으로 만들어집니다',
   templateAttrsEmpty: '선택한 분류에 속성이 없습니다. 공통 열만 담습니다.',
   templateColColumn: '열 이름',
   templateColAttr: '속성',

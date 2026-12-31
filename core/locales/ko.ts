@@ -258,7 +258,7 @@ export const common = {
     } as Record<string, string>,
     /** 체크박스의 title — 그 기능이 무엇을 하는지 한 줄 */
     desc: {
-      asset: '자산 목록 · 할당 · 회수 · 폐기', 'csv-upload': '자산 · 임직원 CSV 일괄 등록', classification: '분류 · 속성 정의', people: '임직원 · 조직도 · 직무',
+      asset: '자산 목록 · 할당 · 회수 · 폐기', 'csv-upload': '자산 · 임직원 CSV 일괄 등록', classification: '분류 · 속성', people: '임직원 · 조직도 · 직무',
       software: '소프트웨어 현황 · 플랜', account: '소프트웨어 계정 · 공용 계정', cost: '월간 비용 · 재무 상세', contract: '계약 · 갱신일',
       renewal: '만료 · 갱신 알림', access: '허용 IP · 로그인 이력 · 비밀번호 정책', incident: '분실 · 보안 사고 신고와 판정',
       'monthly-export': '매월 1일 증적 묶음 자동 생성 · 월간 내보내기 점검 줄', 'inventory-audit': '자산 실사 회차 · 오늘 할 일 실사 · 연 1회 실사 점검 줄',
@@ -735,7 +735,7 @@ export const AREA_LABEL: Record<Area, string> = {
   export: '내보내기',
   directory: '임직원 · 조직',
   job_grade: '직무 및 보안 등급',
-  classification: '분류 · 속성 정의',
+  classification: '분류 · 속성',
   change_log: '변경 이력',
   login_log: '로그인 이력',
   company: '회사 정보',
@@ -970,7 +970,7 @@ export const cloudText = {
   register: '일괄 등록',
   registerClass: '등록할 분류',
   registered: (n: number) => `${n}개를 등록했습니다.`,
-  noClass: '자원 ID 속성(resource_id)이 있는 분류가 없습니다. 분류 › 속성 정의에서 더하십시오.',
+  noClass: '자원 ID 속성(resource_id)이 있는 분류가 없습니다. 분류 화면에서 속성을 추가하십시오.',
   colPick: '선택',
   colId: '자원 ID',
   colType: '자원 종류',
@@ -1105,11 +1105,6 @@ export const settingsText = {
   guidesCount: (n: number) => `닫아 둔 안내 ${n}개`,
   guidesReset: '모두 다시 보기',
   guidesDone: '닫아 둔 안내를 모두 다시 보이게 했습니다.',
-  // 화면 안내 조각(core/ui/screen-guide.tsx)
-  guideOpen: '사용 안내',
-  guideDismiss: '다시 보지 않기',
-  guideClose: '닫기',
-  guideHint: '안내를 닫은 후에는 상단의 "사용 안내" 버튼으로 다시 열 수 있습니다.',
   failed: '저장하지 못했습니다.',
   // 관리자 설정
   adminTitle: '관리자 설정',

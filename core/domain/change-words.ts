@@ -270,7 +270,7 @@ export const CHANGE_ENTITY_WORDS: Readonly<Record<string, string>> = {
   app_setting: '설정',
   asset_event: '자산 이력',
   attachment: '첨부자료',
-  attr_def: '속성 정의',
+  attr_def: '속성',
   audit_round: '실사 회차',
   block: '자동 차단',
   device_cookie: '신뢰된 기기',
@@ -363,7 +363,7 @@ export const CHANGE_FIELD_WORDS: Readonly<Record<string, string>> = {
   assets: '자산',
   merged: '합친 위치',
   at: '시각',
-  attrDefs: '속성 정의',
+  attrDefs: '속성',
   autoRenew: '자동 갱신',
   blockedAt: '차단 시각',
   carryInDueAt: '반입 예정일',
@@ -668,7 +668,7 @@ export const CHANGE_ENUM_WORDS: Readonly<Record<string, Readonly<Record<string, 
 
 /**
  * **문자열 칸의 값**(06-glossary "문자열 칸의 값", 리뷰 R-44) — enum 이 아닌 문자열 칸인데 값이 정해진 칸. `대상.칸` → 값 → 화면의 말.
- * 속성 정의의 타입은 속성 정의 화면(classification locale `attrTplType`)과 같은 말이다 — 가드가 셋을 맞댄다.
+ * 속성 정의의 타입은 분류 화면의 속성 카드(classification locale `attrTplType`)과 같은 말이다 — 가드가 셋을 맞댄다.
  */
 export const CHANGE_TEXT_VALUE_WORDS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   'attr_def.type': { text: '텍스트', number: '숫자', date: '날짜', boolean: '예 / 아니요', select: '선택 목록' },

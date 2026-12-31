@@ -123,7 +123,7 @@ test('권한 없이 ?new=1 — 임직원 추가 · 속성 추가 칸과 주 단�
   await expect(page.getByRole('region', { name: '임직원 추가' })).toHaveCount(0)
 
   const cls = await post(page, '/api/classification/classes', { parentId: null, name: `E2E 상자 분류 ${tag}`, code: await freeCode(page) })
-  await page.goto(`/ko/settings/attributes?classId=${cls.id}&new=1`)
+  await page.goto(`/ko/settings/classification?class=${cls.id}&attr=new`)
   await expect(page.getByRole('region', { name: '속성 추가' })).toBeVisible()
 
   // 권한 없는 계정 — 계정 생성으로 만든 USER(권한 그룹 없음)
@@ -160,7 +160,7 @@ test('권한 없이 ?new=1 — 임직원 추가 · 속성 추가 칸과 주 단�
   await expect(user.getByRole('region', { name: '임직원 추가' })).toHaveCount(0)
   await expect(user.locator('#email')).toHaveCount(0)
 
-  const attrs = await user.goto(`/ko/settings/attributes?classId=${cls.id}&new=1`)
+  const attrs = await user.goto(`/ko/settings/classification?class=${cls.id}&attr=new`)
   expect(attrs?.status()).toBe(200)
   await expect(user.getByRole('link', { name: '속성 추가' })).toHaveCount(0)
   await expect(user.getByRole('region', { name: '속성 추가' })).toHaveCount(0)

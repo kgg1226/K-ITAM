@@ -82,7 +82,7 @@
   └ PanelTabs('person.detail') ← lifecycle(tab assets) · account(tab licenses) — 고른 탭의 조각만 그림
   └ Panels('person.leave') ← lifecycle(10) · cost(15, 해제할 계정 + 월간 비용) · account(20, 맡은 것)
 분류 (classification, 층 0)
-  └ panelsOf('class.detail') ← lifecycle — 이 분류의 자산 최근 10건 + 자산 목록에서 보기
+  └ panelsOf('class.detail') ← lifecycle — 이 분류의 자산 최근 10건 + 전체 n대 →
 ```
 
 **쓰기 요청은 조각이 자기 모듈의 api 로 전송한다.** 임직원 상세의 "라이선스 할당" 는 `account` 의 조각이 `account` 의 api 를 호출한다. 하위 층의 화면은 쓰기 내용에 관여하지 않는다.

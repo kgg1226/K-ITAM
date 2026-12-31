@@ -295,10 +295,6 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .classification__code, .attr-def__key {
   font-family: var(--mono); font-variant-numeric: tabular-nums;
 }
-.attr-def__num { font-variant-numeric: tabular-nums; }
-.attr-def__tools { display: flex; justify-content: flex-end; margin: 0 0 8px; }
-.attr-def__empty--box { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 16px; border: 1px dashed var(--bd2); border-radius: 10px; }
-.attr-def__empty--box p { flex: 1 1 260px; margin: 0; }
 /* 기본 속성 템플릿 패널(03-flows 23, 시안 Attributes) — 오른쪽에 붙는다 */
 .attr-tpl {
   position: fixed; top: 0; right: 0; bottom: 0; width: min(400px, 100vw); z-index: 40; background: var(--bg);
@@ -324,19 +320,12 @@ main { padding: 28px 32px 48px; min-width: 0; }
   padding: 7px 0; border-bottom: 1px solid var(--bd); font-size: 13px;
 }
 .attr-tpl__row:last-child { border-bottom: 0; }
-.attr-tpl__row label { display: flex; flex-direction: column; gap: 1px; cursor: pointer; }
+.attr-tpl .attr-tpl__row label { display: flex; flex-direction: column; gap: 1px; margin: 0; font-size: 14px; font-weight: 400; color: inherit; cursor: pointer; }
 .attr-tpl__row.dis { color: var(--tx3); }
-.attr-tpl__row.dis label { cursor: default; }
+.attr-tpl .attr-tpl__row.dis label { cursor: default; }
 .attr-tpl__key { font-family: var(--mono); font-size: 12px; color: var(--tx3); }
 .attr-tpl__foot { padding: 14px 18px; border-top: 1px solid var(--bd); display: flex; align-items: center; gap: 8px; }
 .attr-tpl__foot .btn:first-of-type { margin-left: auto; }
-.attr-def__table th:nth-child(1) { width: 18%; }
-.attr-def__table th:nth-child(2) { width: 20%; }
-.attr-def__table th:nth-child(3) { width: 22%; }
-.attr-def__table th:nth-child(4) { width: 8%; }
-.attr-def__table th:nth-child(5) { width: 8%; }
-.attr-def__table th:nth-child(6) { width: 14%; }
-.attr-def__actions { text-align: right; white-space: nowrap; width: 10%; }
 .classification__actions .btn, .attr-def__actions .btn { margin-left: 4px; }
 .classification__table td input, .attr-def__table td input {
   height: 28px; width: 100%; border: 1px solid var(--bd2); border-radius: 6px;
@@ -415,7 +404,7 @@ main { padding: 28px 32px 48px; min-width: 0; }
 .classification__notice { color: var(--tx2); font-size: 13px; margin: 8px 0 0; }
 .classification__error, .attr-def__error { color: var(--red); font-size: 13px; margin: 8px 0 0; }
 /* 속성 추가 폼의 키 규칙 한 줄 — 칸들 아래 한 줄을 다 쓴다(리뷰 R-77 마) */
-.attr-def__help { flex-basis: 100%; margin: 0; font-size: 12px; color: var(--tx3); }
+.attr-def__help { margin: 6px 0 0; font-size: 12px; color: var(--tx3); word-break: keep-all; }
 
 /* 변경 이력 */
 .changes { max-width: 1100px; }
@@ -2623,16 +2612,6 @@ a.pager__btn:hover { background: var(--hover); color: var(--tx); }
 .messenger-box__url-form select { flex: 0 1 14rem; }
 .messenger-box__pick { margin-bottom: 12px; }
 
-/* 화면 안내(core/ui/screen-guide.tsx) — 머리의 "사용 안내" 단추로 다시 연다 */
-.guide { margin: 0 0 16px; }
-.guide__toggle { margin-bottom: 8px; }
-.guide__panel { border: 1px solid var(--a400); background: var(--a50); border-radius: 8px; padding: 12px 16px; }
-.guide__head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
-.guide__head .form-help { flex: 1 1 16rem; margin: 0; color: var(--tx2); }
-.guide__steps { margin: 10px 0 0; padding-left: 0; list-style: none; display: grid; gap: 6px; font-size: 14px; }
-.guide__steps li { display: flex; flex-wrap: wrap; gap: 4px 10px; }
-.guide__steps b { min-width: 7rem; }
-
 /* ── 비밀번호 변경 — 화면 가운데 카드 하나(03-decisions 13-143, 리뷰 R-58 · R-59) ───────────
    화면 시안이 없어 design-system 토큰만 쓴다 — 카드(테두리 --bd · 반지름 10px · 패딩 20px · 배경 --bg) ·
    입력(높이 32px · 테두리 --bd2 · 반지름 --r · 포커스 --a400 + --a200) · 이름표 위 11.5px --tx2 ·
@@ -3527,7 +3506,6 @@ td .person-sub, th .person-sub { display: block; margin-left: 0; overflow: hidde
 /* 설명 줄만 — children(사용 안내 · 관리 책임자 줄)과 주 버튼 자리(설정 검색)의 <p> 오류 · 안내 글에는 번지지 않게 한다 */
 .page-head__text > p { font-size: 13px; color: var(--tx3); margin: 4px 0 0; }
 .page-head__actions { display: flex; gap: 8px; align-items: center; flex: none; max-width: 100%; }
-.page-head .guide { margin: 10px 0 0; }
 /* 링크로 된 버튼(주 버튼 · CSV 내보내기)도 버튼과 같은 높이 · 가운데 정렬 — 화면마다 따로 붙이던 규칙을 한 곳에 */
 a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .more { position: relative; }
@@ -3759,13 +3737,9 @@ a.op-toggle__btn:hover { background: var(--hover); }
 .class-assets__table .chip { white-space: nowrap; }
 .class-assets__table thead th { font-size: 12px; font-weight: 600; color: var(--tx3); }
 .class-assets__no { font-family: var(--mono); font-size: 12px; white-space: nowrap; }
-.class-assets__empty, .class-assets__note { margin: 0; font-size: 13px; color: var(--tx3); }
-.class-assets__note { font-size: 13px; }
+.class-assets__empty { margin: 0; font-size: 13px; color: var(--tx3); }
 .class-assets__all { justify-self: start; font-size: 13px; font-weight: 600; color: var(--a900); text-decoration: none; }
 .class-assets__all:hover { text-decoration: underline; }
-.class-warn { padding: 14px 18px; border: 1px solid var(--amberB); border-radius: 10px; background: var(--amberF); }
-.class-warn h3 { margin: 0 0 8px; font-size: 14px; font-weight: 700; color: var(--amber); }
-.class-warn ul { display: grid; gap: 4px; margin: 0; padding-left: 18px; font-size: 13px; color: var(--tx2); }
 .side-card.classification__move { margin-top: 0; }
 
 /* 조직 관리 — 좌측 조직도 + 우측 상세(U-12e, S-4, 정본 Ex07). 트리 모양은 분류 관리와 같은 .class-tree 를 쓴다 */
@@ -3981,13 +3955,37 @@ a.op-toggle__btn:hover { background: var(--hover); }
 .raise-summary__form input { width: 6rem; }
 .raise-summary__form .field-error { flex-basis: 100%; margin: 0; }
 
-/* ── 속성 정의 — 줄마다 수정 · ⋯, 오른쪽 속성 수정 칸(리뷰 R-43, 03-decisions 13-60 · 13-69 · 13-95, 기준 그림 U5) ── */
-.attr-def--wide { max-width: none; }
+/* ── 분류 화면의 "속성" 카드 — 줄마다 수정 · ⋯, 추가 칸 · 수정 칸은 목록 바로 위(리뷰 R-43, 03-decisions 13-60 · 13-69 · 13-95) ── */
+.side-card--plain { border-color: var(--bd); }
+.attr-def__head { flex-wrap: wrap; align-items: center; }
+.attr-def__tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.attr-def .new-panel { margin: 0; }
+.attr-def__empty { margin: 0; }
+/* 추가 칸 — 분류 수정 칸과 같은 두 칸 배치 */
+.attr-def .attr-def__form { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; align-items: start; }
+.attr-def .attr-def__form .attr-def__check { display: flex; align-items: center; gap: 6px; margin: 26px 0 0; min-height: 34px; }
+.attr-def .attr-def__form .btn { grid-column: 1 / -1; justify-self: end; }
+.attr-def__table { min-width: 440px; }
+.attr-def__table th:nth-child(2) { width: 32%; }
+.attr-def__table th:nth-child(3) { width: 56px; }
+/* 라벨이 길어도 "상위 분류" 태그는 가리지 않는다 — 수정이 다른 분류에도 적용된다는 표시다 */
+.attr-def__label { display: flex; align-items: center; gap: 2px 6px; min-width: 0; }
+.attr-def__label > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.attr-def__label .tag { flex: none; }
+/* 줄 끝 칸 — ⋯ 메뉴가 칸 밖으로 나오게 자르지 않는다 */
+.attr-def__table .attr-def__actions { width: 112px; text-align: right; }
+/* 좁은 화면 — [수정] 이 가로로 밀지 않아도 보이게 네 칸을 화면 폭에 맞춘다 */
+@media (max-width: 40rem) {
+  .attr-def__table { min-width: 0; }
+  .attr-def__table th, .attr-def__table td { padding-left: 4px; padding-right: 4px; }
+  .attr-def__table th:nth-child(2) { width: 74px; }
+  .attr-def__table th:nth-child(3) { width: 36px; }
+  .attr-def__table .attr-def__actions { width: 92px; }
+  /* 한 줄에 다 들어가지 않으면 태그가 라벨 아래 줄로 내려간다 */
+  .attr-def__label { flex-wrap: wrap; }
+}
 .attr-def__row-actions { display: inline-flex; align-items: center; gap: 4px; }
 .attr-def__row-actions .btn { margin-left: 0; }
-/* 줄 끝 칸 — "수정" 과 ⋯ 가 들어가게 넓히고(출처 칸에서 덜어 온다), ⋯ 메뉴가 칸 밖으로 나오게 자르지 않는다 */
-.attr-def__table th:nth-child(6) { width: 12%; }
-.attr-def__table th.attr-def__actions { width: 16%; }
 .attr-def__table td.attr-def__actions { overflow: visible; padding-left: 0; padding-right: 8px; }
 /* 표는 가로 스크롤 상자(contain: paint) 안이라 아래로 열면 잘린다 — 단추 왼쪽 같은 높이로 연다(그 줄 안에 머문다) */
 .attr-def__row-actions .pop--more { top: -6px; right: calc(100% + 4px); width: max-content; min-width: 7rem; }
