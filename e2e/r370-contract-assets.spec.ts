@@ -80,6 +80,8 @@ test('자산이 없는 계약은 버튼 한 줄이고, 주기를 따라 글이 �
   // 갱신 — 앞 계약의 자산을 이어받아 펼친 채로 연다
   await page.goto(`/ko/contracts/new?renewFrom=${url.split('/').pop()}`)
   await expect(box.locator('.pick__chip')).toHaveCount(1)
+  // 만든 계약은 삭제한다 — 이번 달 비용 합계에 남지 않게
+  expect((await page.request.delete(`/api/cost/contracts/${url.split('/').pop()}`)).status()).toBe(204)
   expect(errs).toEqual([])
 })
 
@@ -105,14 +107,13 @@ test('후보가 목록 높이를 넘으면 화살표로 이동한 후보가 보�
 
 test('소프트웨어 두 개를 선택하면 자산 칸을 열지 않아도 똑같이 나눈다고 알리고, 390px 에서 옆으로 밀리지 않는다', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  const tag = uniqueTag(6)
-  await softwareNamed(page, `나눔 하나 ${tag}`)
-  await softwareNamed(page, `나눔 둘 ${tag}`)
+  await softwareNamed(page, '예시 나눔 도구 하나')
+  await softwareNamed(page, '예시 나눔 도구 둘')
   await page.goto('/ko/contracts/new')
   const box = page.locator('.contract-form__assets')
-  await page.locator('.contract-form__software').getByLabel(`나눔 하나 ${tag}`).check()
+  await page.locator('.contract-form__software').getByLabel('예시 나눔 도구 하나').check()
   await expect(box.locator('.form-help')).toHaveCount(0)
-  await page.locator('.contract-form__software').getByLabel(`나눔 둘 ${tag}`).check()
+  await page.locator('.contract-form__software').getByLabel('예시 나눔 도구 둘').check()
   await expect(box.locator('.form-help')).toHaveText('금액은 대상 2개에 똑같이 나눕니다.')
   await box.getByRole('button', { name: '자산 연결' }).click()
   await expect(box.getByRole('combobox')).toBeFocused()
