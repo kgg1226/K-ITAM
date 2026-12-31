@@ -31,12 +31,12 @@ enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **�
 | `TrainingSyncKind` | `PLEDGE` | 보안 서약 | 자동 수집의 보안 서약 쪽이다 |
 | `TrainingSyncProvider` | `XAPI` | xAPI | 교육 이수를 xAPI LRS 에서 받는다 |
 | `TrainingSyncProvider` | `DOCUSIGN` | Docusign | 보안 서약을 Docusign 완료 봉투에서 받는다 |
-| `SeatProvider` | `GOOGLE` | Google Workspace | 업무 도구 시트 배정을 Google Licensing 에서 받는다(03-flows 41 · 리뷰 R-293) |
-| `SeatProvider` | `MICROSOFT` | Microsoft 365 | 업무 도구 시트 배정을 Microsoft Graph 에서 받는다 |
+| `SeatProvider` | `GOOGLE` | Google Workspace | 업무 도구 시트 할당을 Google Licensing 에서 받는다(03-flows 41 · 리뷰 R-293) |
+| `SeatProvider` | `MICROSOFT` | Microsoft 365 | 업무 도구 시트 할당을 Microsoft Graph 에서 받는다 |
 | `PeopleSyncCheckReason` | `SUSPENDED` | 공급자에서 정지 | 재직자가 공급자에서 정지 · 보관 · 목록에서 사라졌다(03-flows 14-3 · 리뷰 R-300) |
 | `PeopleSyncCheckReason` | `LEFT_ACTIVE` | 퇴사자 계정 활성 | 퇴사자(파기 전)가 공급자에서 아직 활성이다 |
 | `PeopleSyncCheckReason` | `NO_ORG` | 조직 없음 | 자동으로 등록한 재직 · 휴직자에게 조직이 없다 — 계산하는 이유라 숨긴 줄(`people_sync_hidden`)에만 저장한다(13-357 ⑦) |
-| `SeatUnmatchedReason` | `NO_PERSON` | 사람 없음 | 공급자에 배정된 이메일이 어느 임직원과도 같지 않다 — 별칭 · 외부 계정 · 공용 메일함일 수 있다 |
+| `SeatUnmatchedReason` | `NO_PERSON` | 사람 없음 | 공급자에 할당된 이메일이 어느 임직원과도 같지 않다 — 별칭 · 외부 계정 · 공용 메일함일 수 있다 |
 | `SeatUnmatchedReason` | `DUPLICATE` | 이메일 중복 | 그 이메일을 쓰는 재직 · 휴직자가 둘 이상이라 자동으로 정하지 않았다 |
 | `CiaSource` | `INHERITED` | 직무에서 물려받음 | 등급을 사용자의 직무에서 받았다 |
 | `CiaSource` | `MANUAL` | 직접 지정 | 등급을 사람이 손으로 정했다 |
@@ -54,7 +54,7 @@ enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **�
 | `ChangeAction` | `CREATE` | 생성 | 새로 만들었다 |
 | `ChangeAction` | `UPDATE` | 수정 | 있는 것을 고쳤다 |
 | `ChangeAction` | `DELETE` | 삭제 | 지웠다 |
-| `AccountStatus` | `ACTIVE` | 활성 | 쓰고 있다. 좌석을 차지한다 |
+| `AccountStatus` | `ACTIVE` | 활성 | 쓰고 있다. 시트를 차지한다 |
 | `AccountStatus` | `SUSPENDED` | 비활성 | 잠시 막아 두었다. 공급자 쪽 계정은 남아 있다. 해제로 가는 중간 단계다 |
 | `AccountStatus` | `RELEASED` | 해제됨 | 거둬들여 원장에서 끝냈다. 공급자 쪽 계정을 지운 뒤에 누른다. 행은 이력으로 남고 되돌리지 않는다 |
 | `AccountRequestKind` | `ASSIGN` | 할당 | 계정을 달라는 요청이다(소프트웨어 상세의 "할당 요청", 2026-11-24 단계 U-5) |

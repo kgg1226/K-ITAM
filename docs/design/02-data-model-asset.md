@@ -20,8 +20,8 @@
 | warrantyUntil | date? | **무상 수리(보증) 만료** — 제조사 무상 A/S 가 끝나는 날(화면 이름, 2026-12-01 13-97). 상태가 아님. 지나도 사용 중 |
 | eolUntil | date? | **내용연수 만료** — 회계상 쓰는 기간이 끝나는 날(13-97). 상태가 아님. 이름의 `eol` 은 보안 지원 종료(`eol` 모듈)와 다르다 — 코드 이름은 변경하지 않는다 |
 | holderId | uuid? | person |
-| sharedOrgId | uuid? | organization. **공용 자산의 사용 조직**(2026-12-24, 03-decisions 13-321 · 리뷰 R-273). 회의실 PC · 복합기처럼 여럿이 쓰는 기기를 사람 대신 "공용" 에 배정하면 `holderId` 를 비우고 이 컬럼에 사용 조직을 기재한다. **`holderId` 와 함께 찰 수 없다**(DB 검사 제약). 회수 접수 때는 그대로 두고 초기화 완료 · 폐기 때 비운다(03-flows 6 "공용 배정"). 공용 자산이 있는 조직은 삭제하지 못한다(`RESTRICT`, 조직 삭제가 "공용 자산이 n대 있어 삭제할 수 없습니다." 로 차단함 — 리뷰 385) |
-| loanApproverId? · loanReason? · loanDueAt? | **지금 대여**(2026-12-17, 03-decisions 13-255 — 리뷰 R-193). 보조저장매체 표시 분류의 자산을 배정할 때 채우고(승인자 = `person.id`, 사유 200자, 반납 예정일 date) 회수할 때 비운다. 연장은 `loanDueAt` 만 변경하고 `asset_event` `LOAN_EXTEND` 에 남긴다. 연장 횟수는 지금 배정 뒤의 `LOAN_EXTEND` 수로 집계한다 |
+| sharedOrgId | uuid? | organization. **공용 자산의 사용 조직**(2026-12-24, 03-decisions 13-321 · 리뷰 R-273). 회의실 PC · 복합기처럼 여럿이 쓰는 기기를 사람 대신 "공용" 에 할당하면 `holderId` 를 비우고 이 컬럼에 사용 조직을 기재한다. **`holderId` 와 함께 찰 수 없다**(DB 검사 제약). 회수 접수 때는 그대로 두고 초기화 완료 · 폐기 때 비운다(03-flows 6 "공용 할당"). 공용 자산이 있는 조직은 삭제하지 못한다(`RESTRICT`, 조직 삭제가 "공용 자산이 n대 있어 삭제할 수 없습니다." 로 차단함 — 리뷰 385) |
+| loanApproverId? · loanReason? · loanDueAt? | **지금 대여**(2026-12-17, 03-decisions 13-255 — 리뷰 R-193). 보조저장매체 표시 분류의 자산을 할당할 때 채우고(승인자 = `person.id`, 사유 200자, 반납 예정일 date) 회수할 때 비운다. 연장은 `loanDueAt` 만 변경하고 `asset_event` `LOAN_EXTEND` 에 남긴다. 연장 횟수는 지금 할당 뒤의 `LOAN_EXTEND` 수로 집계한다 |
 | carryOutAt? · carryOutReason? · carryOutMemo? · carryOutApproverId? · carryInDueAt? | **지금 반출**(2026-12-17, 03-decisions 13-256 — 리뷰 R-194). 반출 기록 때 채우고(사유 `REPAIR` · `INSTALL` · `TRIP` · `OTHER`, `OTHER` 면 메모 필수 200자, 승인자 = `person.id`) 반입 기록 때 비운다. 연장은 `carryInDueAt` 만 변경하고 `CARRY_EXTEND` 에 남긴다. 운영 상태와 무관 |
 | purchasePrice | bigint? | **개별 구매가**(원, 2026-11-24, 03-decisions 7-3). 이 자산을 참조하는 일회성 구매 계약이 **없을 때만** 쓴다. 계약을 연동하면 값은 그대로 두되 쓰지 않는다 — 연동을 해제하면 다시 쓰인다. 쓰고 수정하는 것은 `cost` 의 "구매 정보" 조각이며 `cost` 수정 권한이 있어야 한다(07-permissions). 변경하면 `asset_event`(`FIELD_CHANGE` — 03-flows 의 이력 종류 목록, 전 · 후에 자산 전체)에 남는다. 쓰기는 core 인터페이스 `core/app/asset/purchase.ts` 다(단계 U-7) |
 | purchasedAt | date? | 개별 취득일(화면 · CSV 이름 "취득일", 2026-11-25). 위와 같다 |
@@ -29,7 +29,7 @@
 | managerId | uuid? | person. **관리 책임자**(2026-11-23, 03-decisions U-9). 담당자는 이 자산을 수정·할당·회수할 수 있다(07-permissions). 변경하면 `asset_event`(`MANAGER_CHANGE`)에 남는다. 담당자가 퇴사해도 **비우지 않는다** — 자산 목록의 "관리 책임자 재지정 필요" 필터에 올라온다(03-flows 10 "퇴사와 계정 회수" 와 같은 방식) |
 | managerPendingId | uuid? | person. **이관을 기다리는 관리 책임자**(2026-11-24, 03-decisions 8-3). 최고 관리자가 지정하면 여기에 저장되고, 받는 사람이 "이관 확인" 을 클릭하면 `managerId` 로 옮기고 비운다. 그 전까지는 지금 관리 책임자가 그대로 담당한다(03-flows 21 "관리 책임자 지정과 이관 확인") |
 | ciaC / ciaI / ciaA | int | 1~3 |
-| ciaSource | enum | INHERITED / MANUAL. 직무 등급 변경 시 갱신 대상 판별. **배정은 MANUAL 도 덮어쓴다** (03-flows 6) |
+| ciaSource | enum | INHERITED / MANUAL. 직무 등급 변경 시 갱신 대상 판별. **할당은 MANUAL 도 덮어쓴다** (03-flows 6) |
 | inheritedFrom | uuid? | 등급의 출처인 `job_role`. 재고가 되면 비움 |
 | version | int | 낙관적 잠금. 저장할 때마다 1 올라감 |
 | model | string? | 제조사 모델명. `hw_support` 조인 키 |

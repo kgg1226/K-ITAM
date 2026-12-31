@@ -150,6 +150,9 @@ services:
   postgres:
     logging: *logging
     image: postgres:18.7-alpine
+    # 오류 로그에 DETAIL(중복 키의 값 · 위반한 행 전체)을 남기지 않는다 — 이메일 · 이름이 서버 로그에 남지 않게(03-decisions 13-406 · 리뷰 R-359, 절대 규칙 9).
+    # ERROR 와 STATEMENT 는 그대로 남는다
+    command: ["postgres", "-c", "log_error_verbosity=terse"]
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
