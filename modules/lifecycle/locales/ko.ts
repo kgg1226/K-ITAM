@@ -71,7 +71,6 @@ export const ko = {
   // 날짜 거르기의 값 — 무상 수리 만료는 앞 둘, 내용연수 만료는 넷("올해" · "내년" — 한국 시간 달력 해, 03-decisions 13-199 ①)
   window: { month: '이번 달', past: '지남', thisYear: '올해', nextYear: '내년' },
   // 1년 넘게 지난 끝나는 날 — 날수 대신 쓴다(`daysLeftText`)
-  warrantyEnded: '무상 수리 끝남',
   searchAsset: '자산번호 · 이름 · 시리얼',
   find: '조회',
 

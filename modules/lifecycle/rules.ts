@@ -9,7 +9,17 @@ import type { AssetButton, AssetFilter, DateWindow, EolWindow } from './service'
 import { lifeEndOf } from '@/core/domain/depreciation'
 
 // D-day 는 core/domain/day.ts 가 정본이다. 이 모듈의 화면이 쓰던 이름을 그대로 둔다.
+import { dayClass as dayClassOf } from '@/core/domain/day'
 export { dayClass, daysLeftText } from '@/core/domain/day'
+
+/**
+ * 무상 수리 만료의 잔여일 색(03-decisions 13-409 · 리뷰 R-362) — 이미 만료된 것은 처리할 작업이 없으므로 `d0`(`--tx3`),
+ * 만료 전은 공통 네 단계(`dayClass`) 그대로다. 자산 목록 열 · 목록 카드(점 · 글자) · 자산 상세 카드가 함께 쓴다.
+ * 공통 `dayClass` 는 계약 갱신 · 내용연수도 쓰므로 바꾸지 않는다(지난 뒤에도 할 일이 있는 날짜는 붉은색).
+ */
+export function warrantyDayClass(days: number | null): '' | 'd0' | 'd1' | 'd2' | 'd3' {
+  return days !== null && days < 0 ? 'd0' : dayClassOf(days)
+}
 
 /** 오늘 기준 남은 날. 지난 건은 음수. 오늘은 한국 시각으로 센다. */
 export function daysUntil(dateText: string | null, now: Date = new Date()): number | null {
@@ -477,14 +487,15 @@ export type LabelSpan = { from: number; to: number }
 export type LabelSide = 'up' | 'down'
 
 /**
- * 글자를 붙일 점과 그 줄(위 · 아래) — 오늘에 가까운 순(같은 거리면 지난 쪽이 먼저, 이미 만료된 것이 급하다)으로 `n` 개까지 고르되,
+ * 글자를 붙일 점과 그 줄(위 · 아래) — 오늘에 가까운 순(같은 거리면 앞으로 만료될 쪽이 먼저 — 이미 만료된 무상 수리는 할 일이 없다,
+ * 13-409 · 리뷰 R-362)으로 `n` 개까지 고르되,
  * 붙였을 때 같은 줄의 다른 글자와 가로로 겹치는 점은 건너뛴다(그 점은 점 · `title` 만, 리뷰 R-162).
  * 줄은 고른 점을 날짜 순으로 놓고 위 · 아래를 번갈아 쓴다. `span` 을 주지 않으면 글자 폭을 보지 않는다.
  */
 export function labeledPoints(
   points: readonly WarrantyPoint[], span: (p: WarrantyPoint) => LabelSpan = () => ({ from: 0, to: 0 }), n = WARRANTY_LABELS,
 ): Map<string, LabelSide> {
-  const byNear = [...points].sort((a, b) => Math.abs(a.days) - Math.abs(b.days) || a.days - b.days)
+  const byNear = [...points].sort((a, b) => Math.abs(a.days) - Math.abs(b.days) || b.days - a.days)
   let chosen: WarrantyPoint[] = []
   for (const p of byNear) {
     if (chosen.length >= n) break

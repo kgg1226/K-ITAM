@@ -154,31 +154,29 @@ describe('남은 날 — 사건의 말을 앞에(03-decisions 13-68 · 13-104, �
     expect(daysLeftText(renew, 31)).toBe('갱신 31일 전')
   })
 
-  it('1년 넘게 지난 것은 화면이 넘긴 말 — 넘긴 말이 없으면 날수 그대로', () => {
-    expect(daysLeftText(expire, -366, '보증 종료')).toBe('보증 종료')
-    expect(daysLeftText(expire, -365, '보증 종료')).toBe('만료 365일 지남')
-    expect(daysLeftText(expire, 400, '보증 종료')).toBe('만료 400일 전')
+  it('1년 넘게 지난 것도 날수 그대로 — 다른 말로 바꾸지 않는다(13-409 · 리뷰 R-362)', () => {
+    expect(daysLeftText(expire, -366)).toBe('만료 366일 지남')
+    expect(daysLeftText(expire, -802, 'bare')).toBe('802일 지남')
+    expect(daysLeftText(expire, 400)).toBe('만료 400일 전')
   })
 
   it('사건의 말을 뺀 꼴(13-224) — 열 이름 · 줄 이름이 사건을 말하는 곳. 1 · 0 · −1 · 큰 수', () => {
     for (const e of [renew, expire, grace]) {
-      expect(daysLeftText(e, 1, '', 'bare')).toBe('1일 전')
-      expect(daysLeftText(e, 0, '', 'bare')).toBe('오늘')
-      expect(daysLeftText(e, -1, '', 'bare')).toBe('1일 지남')
-      expect(daysLeftText(e, 400, '', 'bare')).toBe('400일 전')
-      expect(daysLeftText(e, -400, '', 'bare')).toBe('400일 지남')
-      expect(daysLeftText(e, null, '', 'bare')).toBe('')
+      expect(daysLeftText(e, 1, 'bare')).toBe('1일 전')
+      expect(daysLeftText(e, 0, 'bare')).toBe('오늘')
+      expect(daysLeftText(e, -1, 'bare')).toBe('1일 지남')
+      expect(daysLeftText(e, 400, 'bare')).toBe('400일 전')
+      expect(daysLeftText(e, -400, 'bare')).toBe('400일 지남')
+      expect(daysLeftText(e, null, 'bare')).toBe('')
     }
-    expect(daysLeftText(renew, 31, '', 'bare')).toBe('31일 전')
-    // 1년 넘게 지난 것은 넘긴 말 그대로 — 그 말이 이미 무엇이 끝났는지 말한다
-    expect(daysLeftText(expire, -366, '보증 종료', 'bare')).toBe('보증 종료')
-    expect(daysLeftText(expire, -365, '보증 종료', 'bare')).toBe('365일 지남')
+    expect(daysLeftText(renew, 31, 'bare')).toBe('31일 전')
+    expect(daysLeftText(expire, -366, 'bare')).toBe('366일 지남')
   })
 
-  it('기본 꼴은 사건의 말이 있는 그대로 — 넷째 인자를 주지 않으면 13-104 꼴', () => {
+  it('기본 꼴은 사건의 말이 있는 그대로 — 셋째 인자를 주지 않으면 13-104 꼴', () => {
     expect(daysLeftText(renew, 31)).toBe('갱신 31일 전')
-    expect(daysLeftText(renew, 31, '', 'full')).toBe('갱신 31일 전')
-    expect(daysLeftText(renew, 0, '', 'full')).toBe('오늘 갱신')
+    expect(daysLeftText(renew, 31, 'full')).toBe('갱신 31일 전')
+    expect(daysLeftText(renew, 0, 'full')).toBe('오늘 갱신')
   })
 
   it('갱신 임박은 90일(13-103) — D-day 색 단계(60)와 다르다', () => {

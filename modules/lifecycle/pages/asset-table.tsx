@@ -7,7 +7,8 @@ import { BulkBar } from '@/core/ui/bulk-bar'
 import { EXPORT_PICK_QUERY, saveExportPick } from '@/core/ui/export-pick'
 import { showDate } from '@/core/ui/date'
 import type { AssetRowDto } from '../dto'
-import { BULK_STATUS_ACTIONS, dayClass, daysLeftText, type BulkStatusAction } from '../rules'
+import { BULK_STATUS_ACTIONS, warrantyDayClass, type BulkStatusAction } from '../rules'
+import { DaysLeftBare } from '@/core/ui/days-left'
 import { ko } from '../locales/ko'
 import { sendAction, type ActionBody } from './action-send'
 import { assetHref, classHref, personHref } from '@/core/ui/links'
@@ -313,7 +314,7 @@ export function AssetTable({ rows, locale, pickSource, canExport = false, siteWo
                       {r.warrantyUntil ? (
                         <>
                           {showDate(r.warrantyUntil)}
-                          <small className={`dday ${dayClass(r.warrantyDays)}`}>{daysLeftText(ko.dayEvent.expire, r.warrantyDays, ko.warrantyEnded)}</small>
+                          <small className={`dday ${warrantyDayClass(r.warrantyDays)}`}><DaysLeftBare event={ko.dayEvent.expire} days={r.warrantyDays} /></small>
                         </>
                       ) : ''}
                     </td>

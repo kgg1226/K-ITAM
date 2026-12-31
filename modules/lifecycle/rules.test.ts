@@ -4,7 +4,7 @@ import { ko } from './locales/ko'
 import { SITE_WORK_CONTENT_MAX, SITE_WORK_KINDS, SITE_WORK_VENDOR_MAX, siteWorkCounts, siteWorkProblem, vendorSuggestions } from './rules'
 import { isWeakAttr, sameLocationName, weakAttrKeys, weakTitleOf, wirelessCountsOf } from './rules'
 import { ko as lifecycleKo } from './locales/ko'
-import { BULK_STATUS_ACTIONS, DISPOSE_REASON_MAX, actionsFor, assetFilterOf, assetListEmptyText, assetQueryOf, assetSentenceRows, ciaSourceText, dayClass, daysLeftText, daysUntil, disposeMismatch, eolPrefill, isHeld, leaveAssetsOf, topGroups, yearWindow, warrantyTimeline, labeledPoints, classBars, lifeBand, lifeAxis, lifeSpanText, lifeElapsedPct, lifeMarkText, lifeMissingWords, loanDueState, loanProblem, carryProblem, carryInProblem, carryTag, drCounts, isCoreAsset, latestTest, recoveryGoalText, recoveryMinutesOf, recoveryOver, recoveryBackupOver, recoveryPlanProblem, recoveryStale, recoveryTestProblem, recoveryTookText, shiftDayMonths, quarterEndOf, isInspectDue, inspectOverdueDays, type LifeChange, type LifeState } from './rules'
+import { warrantyDayClass, BULK_STATUS_ACTIONS, DISPOSE_REASON_MAX, actionsFor, assetFilterOf, assetListEmptyText, assetQueryOf, assetSentenceRows, ciaSourceText, dayClass, daysLeftText, daysUntil, disposeMismatch, eolPrefill, isHeld, leaveAssetsOf, topGroups, yearWindow, warrantyTimeline, labeledPoints, classBars, lifeBand, lifeAxis, lifeSpanText, lifeElapsedPct, lifeMarkText, lifeMissingWords, loanDueState, loanProblem, carryProblem, carryInProblem, carryTag, drCounts, isCoreAsset, latestTest, recoveryGoalText, recoveryMinutesOf, recoveryOver, recoveryBackupOver, recoveryPlanProblem, recoveryStale, recoveryTestProblem, recoveryTookText, shiftDayMonths, quarterEndOf, isInspectDue, inspectOverdueDays, type LifeChange, type LifeState } from './rules'
 import { kstToday } from '@/core/domain/day'
 
 // 한국 시각으로 11월 5일 오후 6시. UTC 로 세면 아직 11월 5일 오전이다.
@@ -41,11 +41,10 @@ describe('날짜', () => {
     expect(dayClass(null)).toBe('')
   })
 
-  it('남은 날은 사건의 말을 앞에 — 지난 건은 "n일 지남", 1년 넘게 지난 건은 말로 적는다(03-decisions 13-104)', () => {
+  it('남은 날은 사건의 말을 앞에 — 지난 건은 "n일 지남", 1년 넘게 지나도 날수 그대로(13-104 · 13-409)', () => {
     expect(daysLeftText('만료', 12)).toBe('만료 12일 전')
     expect(daysLeftText('만료', 0)).toBe('오늘 만료')
     expect(daysLeftText('만료', -3)).toBe('만료 3일 지남')
-    expect(daysLeftText('만료', -400, '무상 수리 끝남')).toBe('무상 수리 끝남')
     expect(daysLeftText('만료', -400)).toBe('만료 400일 지남')
     expect(daysLeftText('만료', null)).toBe('')
   })
@@ -259,10 +258,10 @@ describe('자산 목록 인포그래픽형 카드(13-234 · R-152)', () => {
     ])
     expect([t.beforeSpan, t.afterSpan]).toEqual([1, 1])
   })
-  it('글자를 붙일 점 — 오늘에 가까운 순 앞 n 개, 같은 거리면 지난 쪽', () => {
+  it('글자를 붙일 점 — 오늘에 가까운 순 앞 n 개, 같은 거리면 앞으로 만료될 쪽(13-409)', () => {
     const pts = [-10, 10, 3, 200, -400].map((days, i) => ({ date: `d${i}`, days, assets: [] }))
     expect([...labeledPoints(pts, undefined, 3).keys()].sort()).toEqual(['d0', 'd1', 'd2'])
-    expect([...labeledPoints(pts.slice(0, 2), undefined, 1).keys()]).toEqual(['d0'])
+    expect([...labeledPoints(pts.slice(0, 2), undefined, 1).keys()]).toEqual(['d1'])
     // 줄은 고른 점의 날짜 순으로 위 · 아래 번갈아
     expect([...labeledPoints(pts, undefined, 3)].sort()).toEqual([['d0', 'up'], ['d1', 'up'], ['d2', 'down']])
   })
@@ -277,10 +276,11 @@ describe('자산 목록 인포그래픽형 카드(13-234 · R-152)', () => {
     // 넷째가 멀리 있으면 그 점은 붙는다 — 건너뛴 점 다음도 계속 본다
     const far = [...pts, { date: 'd40', days: 40, assets: [] }]
     expect([...labeledPoints(far, span)]).toEqual([['d1', 'up'], ['d2', 'down'], ['d40', 'up']])
-    // 지난 점이 같은 거리면 먼저 — 겹치면 앞으로 남은 쪽이 빠진다
+    // 같은 거리면 앞으로 만료될 점이 먼저 — 이미 만료된 무상 수리는 할 일이 없다(13-409 · 리뷰 R-362)
     const both = [{ date: 'm2', days: -2, assets: [] }, { date: 'p2', days: 2, assets: [] }, { date: 'p3', days: 3, assets: [] }]
     const wide = (p: { days: number }) => ({ from: p.days, to: p.days + 10 })
     expect([...labeledPoints(both, wide).keys()]).toEqual(['m2', 'p2'])
+    expect([...labeledPoints(both.slice(0, 2), undefined, 1).keys()]).toEqual(['p2'])
   })
   it('분류 막대 — 대수 순 앞 여섯, 나머지는 "그 외" 의 종류 수 · 대수, 0 대는 뺀다', () => {
     const rows = Array.from({ length: 8 }, (_, i) => ({ classId: `c${i}`, name: `분류${i}`, count: i }))
@@ -748,5 +748,20 @@ describe('서버 · 네트워크 작업 기록(03-flows 45 · 리뷰 R-276)', ()
   })
   it('업체 이름 제안 — 공백 정리 · 같은 이름 하나 · 빈 값 뺌 · 가나다순', () => {
     expect(vendorSuggestions(['나라 정비', ' 가람 시스템 ', null], ['가람 시스템', '', undefined, '나라 정비'])).toEqual(['가람 시스템', '나라 정비'])
+  })
+})
+
+describe('무상 수리 만료의 표기와 색(03-decisions 13-409 · 리뷰 R-362)', () => {
+  it('1일 · 366일 뒤 · 당일 · 15일 전 — 문구는 한 가지, 이미 만료된 것만 회색', () => {
+    const rows = [[1, '1일 전', 'd3'], [366, '366일 전', 'd0'], [0, '오늘', 'd3'], [-15, '15일 지남', 'd0'], [-802, '802일 지남', 'd0']] as const
+    for (const [days, text, tone] of rows) {
+      expect(daysLeftText('만료', days, 'bare')).toBe(text)
+      expect(warrantyDayClass(days)).toBe(tone)
+    }
+    expect(warrantyDayClass(45)).toBe('d1')
+    expect(warrantyDayClass(20)).toBe('d2')
+    expect(warrantyDayClass(null)).toBe('')
+    // 공통 dayClass 는 지난 날짜를 그대로 붉은색으로 둔다(계약 갱신 · 내용연수)
+    expect(dayClass(-15)).toBe('d3')
   })
 })

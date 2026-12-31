@@ -21,7 +21,7 @@ import { common } from '@/core/locales/ko'
 import { PICK_ASSIGNABLE, PICK_MANAGER, listOrgOptions } from '@/modules/directory/reads'
 import { getAsset, getAssetLife, listSiteWorkVendors } from '../service'
 import type { PublicMarkDto } from '../dto'
-import { ciaSourceText, dayClass, daysUntil, loanDueState, vendorSuggestions } from '../rules'
+import { ciaSourceText, daysUntil, warrantyDayClass, loanDueState, vendorSuggestions } from '../rules'
 import { kstToday } from '@/core/domain/day'
 import { LoanExtend } from './loan-parts'
 import { CarryInDialog, CarryOutDialog } from './carry-parts'
@@ -240,8 +240,8 @@ export default async function AssetDetailPage(props: {
           <h2 className="asset-kpi__title" id="kpi-warranty">{ko.fieldWarranty}</h2>
           <p className="asset-kpi__big tnum">{a.warrantyUntil ? showDate(a.warrantyUntil) : <span className="asset-kpi__none">—</span>}</p>
           {warrantyDays !== null && (
-            <p className={`asset-kpi__sub dday ${dayClass(warrantyDays)}`}>
-              <DaysLeftBare event={common.dayEvent.expire} days={warrantyDays} longPast={ko.warrantyEnded} />
+            <p className={`asset-kpi__sub dday ${warrantyDayClass(warrantyDays)}`}>
+              <DaysLeftBare event={common.dayEvent.expire} days={warrantyDays} />
             </p>
           )}
         </section>
