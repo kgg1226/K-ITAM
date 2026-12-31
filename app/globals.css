@@ -1821,7 +1821,6 @@ a.soon-card__kind--link:hover { text-decoration: underline; }
 
 .costs__renew { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .costs__renew li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; font-size: 14px; }
-.costs__renew .dday { display: inline; font-size: 12px; font-weight: 600; }
 .costs__renew-on { font-size: 13px; color: var(--tx3); font-variant-numeric: tabular-nums; }
 
 @media (max-width: 40rem) {
