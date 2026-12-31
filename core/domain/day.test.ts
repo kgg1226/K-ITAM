@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CHANGE_PERIODS, RENEW_SOON_DAYS, changePeriod, pressedChangePeriods, quickPeriod, SOON_NEAR_DAYS, dayOf, daysLeftText, daysRemainText, daysRemainTone, kstDayOf, kstToday, periodProblem, relativeTime, shiftDays } from './day'
+import { CHANGE_PERIODS, RENEW_SOON_DAYS, changePeriod, pressedChangePeriods, quickPeriod, SOON_NEAR_DAYS, dayOf, daysLeftText, daysRemainText, daysRemainTone, kstDayOf, kstToday, periodProblem, relativeTime, shiftDays, readImportDay } from './day'
 import { common } from '@/core/locales/ko'
 
 describe('dayOf · kstDayOf — 날짜 칸과 시각 칸을 가른다 (리뷰 01 R-8)', () => {
@@ -253,5 +253,26 @@ describe('변경 이력의 기간 버튼 넷 — 내보내기와 같은 계산(0
     expect(pressedChangePeriods({ from: '2026-11-01' }, dec)).toEqual([])
     // 1월 1일에는 이번 달과 올해가 같은 기간 — 둘 다 선택(내보내기와 같은 비교)
     expect(pressedChangePeriods({ from: '2027-01-01', to: '2027-01-01' }, jan1)).toEqual(['thisMonth', 'thisYear'])
+  })
+})
+
+describe('가져오기 날짜 칸 — 03-flows 14 "날짜 형식" · 리뷰 R-355', () => {
+  it('세 구분 기호 · 한 자리 월 일 · 0시 시각을 받아 YYYY-MM-DD 로', () => {
+    expect(readImportDay('2027-07-02')).toBe('2027-07-02')
+    expect(readImportDay('2027/07/02')).toBe('2027-07-02')
+    expect(readImportDay(' 2027.07.02 ')).toBe('2027-07-02')
+    expect(readImportDay('2027-7-2')).toBe('2027-07-02')
+    expect(readImportDay('2027/7/2')).toBe('2027-07-02')
+    expect(readImportDay('2027-07-02 00:00')).toBe('2027-07-02')
+    expect(readImportDay('2027-07-02 00:00:00')).toBe('2027-07-02')
+    expect(readImportDay('2027/7/2 0:00')).toBe('2027-07-02')
+  })
+  it('0시가 아닌 시각 · 없는 날 · 다른 꼴은 null', () => {
+    expect(readImportDay('2027-07-02 09:30')).toBeNull()
+    expect(readImportDay('2027-07-02 00:00:01')).toBeNull()
+    expect(readImportDay('2027-02-30')).toBeNull()
+    expect(readImportDay('02/07/2027')).toBeNull()
+    expect(readImportDay('2027-07')).toBeNull()
+    expect(readImportDay('')).toBeNull()
   })
 })

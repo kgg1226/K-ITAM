@@ -80,8 +80,10 @@ describe('자산 현황 — 사용자는 이름·조직만', () => {
   })
 
   it('수식으로 읽힐 이름은 작은따옴표가 붙는다', () => {
-    const [, row] = csv(assetsFile([shape({ name: '=HYPERLINK("http://x","y")' })], look).text)
-    expect(row![1]).toBe(`'=HYPERLINK("http://x","y")`)
+    const { text } = assetsFile([shape({ name: '=HYPERLINK("http://x","y")' })], look)
+    expect(text).toContain(`"'=HYPERLINK(""http://x"",""y"")"`)
+    // 다시 읽으면 가져오기가 `'` 를 뗀다(03-decisions 13-402 ④ · 리뷰 R-355)
+    expect(csv(text)[1]![1]).toBe('=HYPERLINK("http://x","y")')
   })
 })
 
@@ -327,8 +329,10 @@ describe('즉시 내보내기 — 소프트웨어 · K-ITAM 사용자 · 비용(
     expect(csv(f.text)[0]).toEqual([
       '계약', '대상', '계약 기간', '계약 금액(원화)', '계약 개월 수', '월간 비용', '기간 합계', '일회성', '비고', '계약 통화', '계약 금액(계약 통화)', '2026/12',
     ])
+    // 내보낸 글자에는 수식 방지 `'` 가 있고, 다시 읽으면 가져오기가 뗀다(03-decisions 13-402 ④ · 리뷰 R-355)
+    expect(f.text).toContain(`"'=HYPERLINK(""x"")"`)
     expect(csv(f.text).slice(1)).toEqual([
-      ["'=HYPERLINK(\"x\")", 'Notewell', '2026-12-01 ~ 2027-11-30', '3360000', '12', '280000', '280000', '아니오', '', 'KRW', '3360000', '280000'],
+      ['=HYPERLINK("x")', 'Notewell', '2026-12-01 ~ 2027-11-30', '3360000', '12', '280000', '280000', '아니오', '', 'KRW', '3360000', '280000'],
       ['설치비', 'Notewell', '2026-12-01 ~ 2026-12-01', '900000', '1', '', '', '예', '', 'KRW', '900000', ''],
     ])
   })

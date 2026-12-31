@@ -1,7 +1,7 @@
 // 순수 함수만 둔다. Prisma·zod·next 를 import 하지 않는다.
 // 월 환산을 나누는 규칙이 여기 있다 — DB 없이 돌려 확인할 수 있어야 한다.
 import { pageRange, type PageRange } from '@/core/domain/page-range'
-import { DAY_RE, RENEW_SOON_DAYS, daysBetween, isRealDay, shiftDays } from '@/core/domain/day'
+import { DAY_RE, RENEW_SOON_DAYS, daysBetween, isRealDay, readImportDay, shiftDays } from '@/core/domain/day'
 import { termEndDay, termOf } from '@/core/domain/contract-term'
 import type { IncidentStatus, OpStatus } from '@/core/domain/asset/types'
 import {
@@ -1797,7 +1797,9 @@ export function judgePurchaseRows(
   return lines.map(({ r, rowNo }): JudgedPurchaseRow => {
     const no = cell(r, '자산번호')
     const priceRaw = cell(r, '구매가')
-    const dayRaw = cell(r, '취득일')
+    // 날짜 형식은 다섯 종류의 가져오기가 같다(03-decisions 13-402 ⑤ · R-355) — `2027/07/02` · 0시 시각도 받아 `YYYY-MM-DD` 로
+    const dayCell = cell(r, '취득일')
+    const dayRaw = dayCell === '' ? '' : readImportDay(dayCell) ?? dayCell
     const reasons: string[] = []
     if (!no) reasons.push(ko.purchaseImport.blank('자산번호'))
     const price = priceRaw === '' ? null : parsePurchasePrice(priceRaw)

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  isMediaAssignRow,
+  isMediaAssignRow, isExcelExponent, isSameHolderName, keepReason, lostLeadingZeros,
   COLUMNS, DISPOSE_NOT_IMPORTED, applyValues, attrFormatLabel, buildTemplate, changeLines, columnOf, dayError, exampleAttrValue, isExampleRow, matchRow,
   planTransition, readAttrValue, NO_CLASS, OLD_COLUMNS, readHeader, readOpStatus, readRow, showValue, templateFilename, type Header,
 } from './rules'
@@ -209,7 +209,9 @@ describe('화면에 적는 열 이름 · 날짜 오류 (리뷰 R-80 라 ① ②)
 
   it('날짜 오류는 고정된 말 "날짜 칸" 뒤에 열 이름 — 이름 뒤에 조사를 붙이지 않는다(03-decisions 13-171 ④)', () => {
     expect(dayError('무상 수리 만료', '2026-13-01')).toBe('날짜 칸 무상 수리 만료: YYYY-MM-DD 로 적으십시오(받은 값: 2026-13-01).')
-    expect(dayError('내용연수 만료', '2026/12/01')).toBe('날짜 칸 내용연수 만료: YYYY-MM-DD 로 적으십시오(받은 값: 2026/12/01).')
+    expect(dayError('내용연수 만료', '2026-12-01 09:30')).toBe('날짜 칸 내용연수 만료: YYYY-MM-DD 로 적으십시오(받은 값: 2026-12-01 09:30).')
+    // 다섯 종류의 가져오기가 같은 날짜 형식(03-decisions 13-402 ⑤ · 리뷰 R-355)
+    expect(dayError('내용연수 만료', '2026/12/01')).toBeNull()
     expect(dayError('무상 수리 만료', '2026-02-28')).toBeNull()
     expect(dayError('무상 수리 만료', undefined)).toBeNull()
   })
@@ -291,5 +293,41 @@ describe('isMediaAssignRow — 보조저장매체 배정 행(03-decisions 13-260
     expect(isMediaAssignRow({ holderId: undefined, classId: 'usb' }, { holderId: 'p1' }, media)).toBe(false)
     expect(isMediaAssignRow({ holderId: 'p1', classId: 'nb' }, null, media)).toBe(false)
     expect(isMediaAssignRow({ holderId: 'p1', classId: null }, null, media)).toBe(false)
+  })
+})
+
+describe('내보낸 파일을 다시 가져올 때 — 03-flows 14 · 03-decisions 13-402 ③ · 리뷰 R-355', () => {
+  it('지수 표기 — E+ 와 지수 11 이상만', () => {
+    expect(isExcelExponent('3.56938E+14')).toBe(true)
+    expect(isExcelExponent('3.56938035643809E+014')).toBe(true)
+    expect(isExcelExponent('2.02612E+11')).toBe(true)
+    expect(isExcelExponent('4C5300E12')).toBe(false)
+    expect(isExcelExponent('1E12')).toBe(false)
+    expect(isExcelExponent('1.2E+5')).toBe(false)
+    expect(isExcelExponent('SN-1E+14')).toBe(false)
+    expect(isExcelExponent('356938035643809')).toBe(false)
+  })
+  it('앞자리 0 — 기존 값이 숫자만이고 앞자리 0만 빠졌을 때', () => {
+    expect(lostLeadingZeros('00482913', '482913')).toBe(true)
+    expect(lostLeadingZeros('007', '7')).toBe(true)
+    expect(lostLeadingZeros('007', '07')).toBe(false)
+    expect(lostLeadingZeros('007', '007')).toBe(false)
+    expect(lostLeadingZeros('482913', '482913')).toBe(false)
+    expect(lostLeadingZeros('0A12', 'A12')).toBe(false)
+    expect(lostLeadingZeros('000', '')).toBe(false)
+    expect(lostLeadingZeros(null, '7')).toBe(false)
+  })
+  it('유지할 이유 — 같으면 없음, 지수 표기, 앞자리 0', () => {
+    expect(keepReason('356938035643809', '3.56938E+14')).toBe('exponent')
+    expect(keepReason(null, '3.56938E+14')).toBe('exponent')
+    expect(keepReason('3.56938E+14', '3.56938E+14')).toBeNull()
+    expect(keepReason('00482913', '482913')).toBe('zeros')
+    expect(keepReason('SN-1', 'SN-2')).toBeNull()
+  })
+  it('사용자 이름 — 지금 사용자의 이름 또는 마스킹된 이름과 같을 때만', () => {
+    expect(isSameHolderName('홍길동', '홍길동', '홍*동')).toBe(true)
+    expect(isSameHolderName(' 홍*동 ', '홍길동', '홍*동')).toBe(true)
+    expect(isSameHolderName('김철수', '홍길동', '홍*동')).toBe(false)
+    expect(isSameHolderName('홍길동', null, null)).toBe(false)
   })
 })

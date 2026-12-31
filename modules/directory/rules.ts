@@ -1,5 +1,5 @@
 // 순수 함수만 둔다. Prisma·zod·next 를 import 하지 않는다.
-import { daysBetween, dayOf, dayToDate, isRealDay, shiftDays } from '@/core/domain/day'
+import { daysBetween, dayOf, dayToDate, isRealDay, readImportDay, shiftDays } from '@/core/domain/day'
 import { TransitionDenied } from '@/core/domain/errors'
 import type { Cia, CiaCriteria, CriteriaRow, Grade, PersonDto, PersonEmployment, PersonStatus } from './dto'
 import { ko } from './locales/ko'
@@ -480,8 +480,10 @@ export function judgePeopleRows(
     if (emp === null) reasons.push(ko.importEmployment(empRaw))
     const vendorRaw = cell(r, '소속업체')
     const endsRaw = cell(r, '종료예정일')
+    // 날짜 형식은 다섯 종류의 가져오기가 같다(03-decisions 13-402 ⑤ · R-355) — 못 읽으면 받은 글자 그대로 넘겨 `badDay` 가 된다
+    const endsDay = endsRaw ? readImportDay(endsRaw) ?? endsRaw : ''
     const base: EmploymentFields = found ?? { employment: 'EMPLOYEE', vendor: null, endsOn: null }
-    const next = nextEmployment(base, { employment: emp ?? undefined, vendor: vendorRaw || undefined, endsOn: endsRaw || undefined })
+    const next = nextEmployment(base, { employment: emp ?? undefined, vendor: vendorRaw || undefined, endsOn: endsDay || undefined })
     if (emp !== null && typeof next === 'string') {
       reasons.push(next === 'vendorLong' ? ko.importTooLong('소속업체', VENDOR_MAX) : next === 'badDay' ? ko.importEndsDay(endsRaw) : ko.importNotExternal)
     }
@@ -546,14 +548,6 @@ export function yearRange(today: string): { from: string; to: string } {
 /** 이수일이 올해인가 — 연도 경계는 한국 날짜 */
 export function isThisYear(day: string | null, today: string): boolean {
   return day !== null && day.slice(0, 4) === today.slice(0, 4)
-}
-
-/** 날짜 칸 — `YYYY-MM-DD` · `YYYY/MM/DD` · `YYYY.MM.DD` 를 받아 `YYYY-MM-DD` 로. 없는 날이면 null */
-export function readDayCell(v: string): string | null {
-  const m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(v.trim())
-  if (!m) return null
-  const day = `${m[1]}-${m[2]!.padStart(2, '0')}-${m[3]!.padStart(2, '0')}`
-  return isRealDay(day) ? day : null
 }
 
 /** 서약 입력 검사 — 날짜 형식 · 미래 날짜. 맞으면 null */
@@ -627,7 +621,7 @@ export function judgeTrainingRows(
       const reasons: string[] = []
       for (const [c, v] of [['이메일', email], ['이수일', raw]] as const) if (!v) reasons.push(ko.importBlank(c))
       if (email && !EMAIL_SHAPE.test(email)) reasons.push(ko.importEmailShape)
-      const day = raw ? readDayCell(raw) : null
+      const day = raw ? readImportDay(raw) : null  // 다섯 종류의 가져오기가 같은 날짜 형식(03-decisions 13-402 ⑤)
       if (raw && !day) reasons.push(ko.trainingDayShape(raw))
       else if (day && day > look.today) reasons.push(ko.trainingDayFuture(raw))
       const found = email ? byEmail.get(email) : undefined

@@ -4,7 +4,7 @@
 import { canTransition } from '@/core/domain/asset/rules'
 import type { OpStatus } from '@/core/domain/asset/types'
 import { EXAMPLE_ASSET_NO_PREFIX, isExampleAssetNo } from '@/core/domain/asset-no-format'
-import { isRealDay } from '@/core/domain/day'
+import { readImportDay } from '@/core/domain/day'
 import { common } from '@/core/locales/ko'
 
 /** 가져오는 칸(03-flows 14 "가져오는 칸"). 열 이름 → 칸. */
@@ -86,6 +86,8 @@ const NO = new Set(['아니요', '아니오', 'false'])
 export function readAttrValue(type: string, raw: string): unknown {
   const v = raw.trim()
   if (type === 'number') return /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : v
+  // 날짜는 다섯 종류의 가져오기가 같은 형식(03-decisions 13-402 ⑤ · R-355) — 못 읽으면 글자 그대로 넘겨 속성 검사가 형식 오류로 적는다
+  if (type === 'date') return readImportDay(v) ?? v
   if (type === 'boolean') {
     const low = v.toLowerCase()
     if (YES.has(low)) return true
@@ -239,7 +241,62 @@ export function readOpStatus(v: string): OpStatus | null {
  */
 export function dayError(column: string, v: string | undefined): string | null {
   if (v === undefined) return null
-  return isRealDay(v) ? null : `날짜 칸 ${column}: YYYY-MM-DD 로 적으십시오(받은 값: ${v}).`
+  // 다섯 종류의 가져오기가 같은 날짜 형식(03-flows 14 "날짜 형식", 03-decisions 13-402 ⑤ · R-355) — 화면의 형식 안내는 그대로다
+  return readImportDay(v) ? null : `날짜 칸 ${column}: YYYY-MM-DD 로 적으십시오(받은 값: ${v}).`
+}
+
+// ── 내보낸 파일을 다시 가져올 때 (03-flows 14, 03-decisions 13-402 · 리뷰 R-355) ─────────
+
+/** 스프레드시트가 바꿨을 수 있는 칸 — 텍스트로 저장하는 칸(`text` 속성은 부르는 쪽이 고른다) */
+export const TEXT_FIELDS = ['serial', 'name', 'model', 'osProduct', 'osRelease', 'osEdition'] as const
+
+/**
+ * 엑셀이 12자리 이상의 숫자를 지수로 바꾼 값인가 — `3.56938E+14` · `3.56938035643809E+014`. 지수가 11 이상(12자리 이상)이고 `E+` 가
+ * 있어야 한다 — `4C5300E12` 처럼 글자가 섞였거나 `E+` 가 없는 시리얼은 정상이다.
+ */
+export function isExcelExponent(v: string): boolean {
+  const m = /^-?\d(?:\.\d+)?E\+(\d+)$/i.exec(v.trim())
+  return m !== null && Number(m[1]) >= 11
+}
+
+/** 기존 값에서 앞자리 0만 빠진 값인가 — `00482913` → `482913`. 기존 값이 숫자만이고 앞자리가 0일 때만 */
+export function lostLeadingZeros(existing: string | null | undefined, got: string): boolean {
+  if (!existing || !/^0+\d*$/.test(existing) || got === existing) return false
+  const tail = existing.replace(/^0+/, '')
+  return tail !== '' && tail === got
+}
+
+/**
+ * 기존 자산의 텍스트 칸을 유지할 이유 — 지수 표기(`exponent`) · 앞자리 0 빠짐(`zeros`). 유지하지 않으면 null.
+ * 지수 표기는 받은 값이 기존 값과 같으면(원래 그 글자였으면) 유지하지 않는다 — 바뀐 것이 없다.
+ */
+export function keepReason(existing: string | null | undefined, got: string): 'exponent' | 'zeros' | null {
+  if (existing === got) return null
+  if (isExcelExponent(got)) return 'exponent'
+  return lostLeadingZeros(existing, got) ? 'zeros' : null
+}
+
+/** 미리보기 · 오류 문구(03-flows 14 "오류 문구") — 값 바로 뒤에 조사를 붙이지 않고 "열 이름: 이유(받은 값: …)." */
+export const ROUNDTRIP = {
+  keptExponent: (column: string) => `${column}: 엑셀 지수 표기라 기존 값을 유지합니다.`,
+  keptZeros: (column: string) => `${column}: 앞자리 0이 없는 값이라 기존 값을 유지합니다.`,
+  exponent: (column: string, v: string) => `${column}: 엑셀이 지수로 변경한 값입니다(받은 값: ${v}). 셀 서식을 텍스트로 변경한 뒤 입력하십시오.`,
+  classMissing: (v: string) => `분류: 최하위 분류의 코드나 경로가 아닙니다(받은 값: ${v}).`,
+  classDup: (v: string) => `분류: 같은 경로의 분류가 둘 이상입니다. 분류 코드로 입력하십시오(받은 값: ${v}).`,
+  holderName: (v: string) => `사용자: 이메일로 입력하십시오(받은 값: ${v}).`,
+  holderMissing: (v: string) => `사용자: 임직원에 없는 이메일입니다(받은 값: ${v}).`,
+  holderLeft: (v: string) => `사용자: 퇴사한 임직원입니다(받은 값: ${v}).`,
+  opStatus: (v: string) => `운영 상태: 사용 중 · 초기화 필요 · 재고 · 수리 중 중에서 입력하십시오(받은 값: ${v}).`,
+}
+
+/**
+ * 사용자 칸이 지금 사용자와 같은가 — `@` 가 없는 값은 지금 사용자의 이름 또는 마스킹된 이름과 같을 때만(03-decisions 13-402 ②).
+ * 이름으로 사람을 찾지 않는다(동명이인). `holderName` 은 서버에서만 쓰고 화면으로 보내지 않는다.
+ */
+export function isSameHolderName(v: string, holderName: string | null | undefined, masked: string | null | undefined): boolean {
+  if (!holderName) return false
+  const t = v.trim()
+  return t === holderName.trim() || (!!masked && t === masked)
 }
 
 // ── 대조 (03-flows 14 "대조 규칙") ─────────────────────────
