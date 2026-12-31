@@ -170,7 +170,6 @@ export const ko = {
   targetPlan: '플랜',
   targetWholeSoftware: '소프트웨어 전체',
   addContract: '계약 등록',
-  addContractPrimary: '+ 계약 등록',
   // 소프트웨어 상세 탭(03-decisions 13-34 → 13-54 — 개요 탭은 계정 탭에 합쳤다)
   softwareTabs: '소프트웨어 상세',
   tabAccounts: '계정',

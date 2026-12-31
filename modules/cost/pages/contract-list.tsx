@@ -105,7 +105,7 @@ export default async function ContractListPage(props: {
       <PageHead
         title={ko.contractTitle}
         desc={ko.contractHelp}
-        primary={canWrite ? <Link className="btn btn--primary" href={contractNewHref(locale)}>{ko.add}</Link> : undefined}
+        primary={canWrite ? <Link className="btn btn--primary" href={contractNewHref(locale)}>{ko.addContract}</Link> : undefined}
       />
 
       {renewals.length > 0 && (
