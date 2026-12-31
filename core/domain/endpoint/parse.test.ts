@@ -67,6 +67,12 @@ describe('OS 칸 · 미준수', () => {
     expect(osFieldsOf('macOS', '10.15.7')).toEqual({ osProduct: 'macos', osRelease: '10.15' })
     expect([osFieldsOf('Windows', '10.0.99999.1'), osFieldsOf('Android', '14'), osFieldsOf('Windows', null)]).toEqual([null, null, null])
   })
+  it.each([
+    ['14393', '10-1607'], ['17763', '10-1809'], ['18362', '10-1903'], ['18363', '10-1909'],
+    ['19041', '10-2004'], ['26300', '11-26h2'], ['28000', '11-26h1'],
+  ])('추가한 빌드 %s → %s(flows/eol "Windows 빌드 번호")', (build, release) => {
+    expect(osFieldsOf('Windows', `10.0.${build}.1`)).toEqual({ osProduct: 'windows', osRelease: release })
+  })
   it('미준수는 암호화 안 됨 또는 판정 어김 — 모름은 세지 않는다', () => {
     expect([
       isNoncompliant({ encrypted: false, compliant: null }), isNoncompliant({ encrypted: true, compliant: false }),

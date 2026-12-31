@@ -168,3 +168,29 @@ describe('연동이 Intune 이 아니면 예전과 같다', () => {
     for (const k of ['JAMF_URL', 'JAMF_CLIENT_ID', 'JAMF_CLIENT_SECRET']) delete process.env[k]
   })
 })
+
+describe('Windows 빌드 번호(flows/eol "Windows 빌드 번호", 13-419 · 리뷰 R-375)', () => {
+  it('11 24H2 로 등록한 PC 가 빌드 26300 을 받으면 11 26H2 로 변경되고 지원 종료 목록에서 제외된다', async () => {
+    await prisma.osEol.updateMany({ where: { product: 'windows', release: '11-24h2', edition: '' }, data: { eolDate: new Date(`${shift(-10)}T00:00:00Z`) } })
+    await prisma.osEol.create({
+      data: { product: 'windows', release: '11-26h2', edition: '', label: '11 26H2', eolDate: new Date(`${shift(700)}T00:00:00Z`), policyLink: 'https://learn.microsoft.com/windows/release-health/' },
+    })
+    const { id } = await registerAsset(admin, {
+      name: '노트북', serial: 'EXW-3701', classId: null, attrs: {}, model: 'Nova T14',
+      osProduct: 'windows', osRelease: '11-24h2', osEdition: '', warrantyUntil: null, eolUntil: null,
+    })
+    const a = await prisma.asset.findUniqueOrThrow({ where: { id } })
+    expect((await byNo())[a.assetNo]).toBeDefined()
+
+    const f: EndpointFetch = vi.fn(async (req) => {
+      if (req.url.includes('/oauth2/v2.0/token')) return { access_token: 'tok-example' }
+      if (req.url.includes('/managedDevices')) {
+        return { value: [{ serialNumber: 'EXW-3701', operatingSystem: 'Windows', osVersion: '10.0.26300.10253', isEncrypted: true, complianceState: 'compliant' }] }
+      }
+      return { value: [] }
+    })
+    await collectEndpoints(f, vi.fn(async () => {}), NOW)
+    expect((await prisma.asset.findUniqueOrThrow({ where: { id } })).osRelease).toBe('11-26h2')
+    expect((await byNo())[a.assetNo]).toBeUndefined()
+  })
+})
