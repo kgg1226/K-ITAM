@@ -196,8 +196,8 @@ describe('칸 비교', () => {
     expect(changeLines(cur, s.next, s.changed, none)).toEqual([{ field: 'attrs.cpu', oldValue: 'i5', newValue: 'i7' }])
   })
 
-  // 리뷰 R-82 가 — 분류는 id 가 아니라 CSV 에 적는 분류 코드, 참/거짓은 "예" · "아니오"
-  it('바뀌는 칸 줄의 값 — 분류는 코드(없으면 "(빈 칸)"), 참/거짓은 예 · 아니오, 숫자 · 글자는 그대로', () => {
+  // 리뷰 R-82 가 — 분류는 id 가 아니라 CSV 에 적는 분류 코드, 참/거짓은 "예" · "아니요"
+  it('바뀌는 칸 줄의 값 — 분류는 코드(없으면 "(빈 칸)"), 참/거짓은 예 · 아니요, 숫자 · 글자는 그대로', () => {
     const codes = new Map([['cls-nb', 'HW-NB'], ['cls-mon', 'HW-MON']])
     const code = (id: string) => codes.get(id)
     const toNb = applyValues(cur, {}, {}, 'cls-nb')
@@ -206,15 +206,15 @@ describe('칸 비교', () => {
     const r = applyValues(nb, {}, { mdm: true, inch: 16 }, 'cls-mon')
     expect(changeLines(nb, r.next, r.changed, code)).toEqual([
       { field: 'classId', oldValue: 'HW-NB', newValue: 'HW-MON' },
-      { field: 'attrs.mdm', oldValue: '아니오', newValue: '예' },
+      { field: 'attrs.mdm', oldValue: '아니요', newValue: '예' },
       { field: 'attrs.inch', oldValue: '14', newValue: '16' },
     ])
     const off = applyValues({ ...nb, attrs: {} }, {}, { mdm: false }, undefined)
-    expect(changeLines({ ...nb, attrs: {} }, off.next, off.changed, code)).toEqual([{ field: 'attrs.mdm', oldValue: '', newValue: '아니오' }])
+    expect(changeLines({ ...nb, attrs: {} }, off.next, off.changed, code)).toEqual([{ field: 'attrs.mdm', oldValue: '', newValue: '아니요' }])
   })
 
-  it('값 하나 — 빈 값은 빈 글자, 참/거짓은 예 · 아니오, 글자는 그대로, 그 밖은 JSON', () => {
-    expect([showValue(null), showValue(undefined), showValue(true), showValue(false)]).toEqual(['', '', '예', '아니오'])
+  it('값 하나 — 빈 값은 빈 글자, 참/거짓은 예 · 아니요, 글자는 그대로, 그 밖은 JSON', () => {
+    expect([showValue(null), showValue(undefined), showValue(true), showValue(false)]).toEqual(['', '', '예', '아니요'])
     expect([showValue('2026-12-01'), showValue(27), showValue(['a', 'b'])]).toEqual(['2026-12-01', '27', '["a","b"]'])
     expect(NO_CLASS).toBe('(빈 칸)')
   })
@@ -233,8 +233,8 @@ describe('화면에 적는 열 이름 · 날짜 오류 (리뷰 R-80 라 ① ②)
   })
 
   it('날짜 오류는 고정된 말 "날짜 칸" 뒤에 열 이름 — 이름 뒤에 조사를 붙이지 않는다(03-decisions 13-171 ④)', () => {
-    expect(dayError('무상 수리 만료', '2026-13-01')).toBe('날짜 칸 무상 수리 만료: YYYY-MM-DD 로 적으십시오(받은 값: 2026-13-01).')
-    expect(dayError('내용연수 만료', '2026-12-01 09:30')).toBe('날짜 칸 내용연수 만료: YYYY-MM-DD 로 적으십시오(받은 값: 2026-12-01 09:30).')
+    expect(dayError('무상 수리 만료', '2026-13-01')).toBe('날짜 칸 무상 수리 만료: YYYY-MM-DD 로 입력하십시오(받은 값: 2026-13-01).')
+    expect(dayError('내용연수 만료', '2026-12-01 09:30')).toBe('날짜 칸 내용연수 만료: YYYY-MM-DD 로 입력하십시오(받은 값: 2026-12-01 09:30).')
     // 다섯 종류의 가져오기가 같은 날짜 형식(03-decisions 13-402 ⑤ · 리뷰 R-355)
     expect(dayError('내용연수 만료', '2026/12/01')).toBeNull()
     expect(dayError('무상 수리 만료', '2026-02-28')).toBeNull()

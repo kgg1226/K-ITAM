@@ -55,13 +55,13 @@
 | 일반 · 관리자 · 최고 관리자 설정 화면의 틀 | core (`app/[locale]/settings/*` · `app/[locale]/admin/*`) | `navs` · `settings` · `visibility` · `managedBy` | 여러 모듈의 항목을 모아 그린다 |
 | 회사 정보 · 받을 알림(끈 알림) · 화면 안내 (U-6) | core (`core/app/settings`) | `managedBy`(받을 알림의 "관리 책임자" 태그) | `app_setting` · `notification_mute` · `user_pref` 가 core 표다. 화면 안내 조각은 `core/ui` 에 두고 모듈 화면이 끼운다 |
 | 접속 보안 탭 | `ip-guard` (층 2) | — | 지금 IP 제한 화면 그대로. 탭의 `group` 만 관리자 설정으로 옮긴다 |
-| 알림 · 메신저 탭 | core (`core/app/notify`) | — | 받는 계정 · 채널 설정이 core 표다 |
+| 알림 · 메신저 탭 | core (`core/app/notify`) | — | 수신 계정 · 채널 설정이 core 표다 |
 | 소프트웨어 관리 책임자 · 할당·해제 요청 · 기본 라이선스 · 직무 기본 라이선스 요청(스케줄 작업, 7-9) | `account` (층 1) | `directory.reads` | 계정·플랜을 가진 모듈. 입사 · 직무 변경을 `directory` 가 알리지 않고 `account` 가 `jobAssignedAt` 을 읽어 만든다 — 하위 층이 상위 층을 호출하지 않는다 |
 | CIA 점수 기준 문구 (7-7) | `directory` (층 0) — 값은 core 의 `app_setting.ciaCriteria`, 쓰기는 core 설정 저장소와 `change_log` 를 한 트랜잭션으로 | — | 보안 등급을 가진 모듈. 설정 표가 core 다(구매가를 `cost` 가 core 자산 저장소로 쓰는 것과 같다) |
 | IP 제한 대상 (7-8) | core (`ip_restricted_user`) · 화면은 계정 › 한 사람의 권한 | — | `requireCtx()` 와 로그인 훅이 읽는다. 접근 통제 표를 core 에 둔 것과 같다 |
 | 하드웨어 관리 책임자 | core (`asset.managerId`) · 화면은 `lifecycle` (층 1) | — | 자산 표가 core 다 |
 | 대시보드 비용 카드 · 자산 상세의 구매 정보 · 조직의 월간 비용 · 퇴사 정리 상자의 해제할 계정(줄마다 월간 비용, 리뷰 R-94) | `cost` (층 2) → `panels` | `account.reads` · `lifecycle.reads` · `directory.reads` · `classification.reads` | 계약과 월 환산을 가진 모듈 |
-| 자산의 개별 구매가 (`asset.purchasePrice`, 2026-11-24) | `cost` (층 2) — 쓰기는 core 의 자산 저장소와 `asset_event` 를 한 트랜잭션으로 | — | 자산 표는 core 다. 구매가는 돈이라 `cost` 권한으로 쓰고, 계약 연동과 개별 값 가운데 무엇을 쓸지도 `cost` 가 정한다 |
+| 자산의 개별 구매가 (`asset.purchasePrice`, 2026-11-24) | `cost` (층 2) — 쓰기는 core 의 자산 저장소와 `asset_event` 를 한 트랜잭션으로 | — | 자산 표는 core 다. 구매가는 돈이라 `cost` 권한으로 쓰고, 계약 연결과 개별 값 가운데 무엇을 쓸지도 `cost` 가 정한다 |
 | 소프트웨어의 내년 예상 인상률 — 관리 책임자의 입력 (`software.expectedRaisePct`, 2026-12-09, 03-decisions 13-221 · 리뷰 R-122) | `cost` (층 2) — 판정 · 쓰기는 `cost` 의 service, 소프트웨어 표 쓰기와 `change_log` 는 core 인터페이스(`core/app/software/raise.ts`)로 한 트랜잭션 | — | 소프트웨어 표는 `account`(층 1)의 것이고, 관리 책임자가 쓸 수 있는지 구분하는 자동 값(갱신 기록 · 회사 평균 · 소비자물가)은 `cost` 의 계약에서 나온다. 판정과 쓰기를 한 경계에 두려고 개별 구매가와 같은 길로 간다. `software` 수정 권한자의 소프트웨어 수정 칸은 지금대로 `account` 가 쓴다 |
 | 대시보드의 오늘 할 일 카드 | 그 일을 가진 모듈 → `panels` | — | 분실은 `loss`, 실사는 `inventory-audit`, 만료는 `expiry` |
 | 대시보드의 카드 (2026-12-30, 03-decisions 13-393 ① · 리뷰 R-337) | 하드웨어 자산은 `lifecycle` (층 1), 월간 비용 · 시트 사용 · 내년 예상 비용 · 갱신 일정은 `cost` (층 2) → `panels`(`dashboard.cards`) | `classification.reads`(대분류 이름) | 그 숫자를 가진 모듈. 한 조각이 카드 여럿을 그리면 조각 상자는 그리드 칸을 만들지 않는다(`display: contents`) |
@@ -70,7 +70,7 @@
 | 대시보드의 최근 변경 (U-7b) | `asset-map` (층 3) → `panels`(`dashboard.soon`) | `lifecycle.reads`(자산 이력) · `account.reads`(소프트웨어 할당 · 해제) | 자산과 소프트웨어 이력을 함께 모은다 — 같은 층 1 끼리는 서로 읽지 못하므로 상위 층이 모은다(05-questions U7-7). 사용자 이름은 그 이력을 가진 모듈의 `reads` 가 정보 공개 범위로 필터링한 값을 받는다 |
 | 임직원 상세 | `directory` (층 0) + 자산·라이선스 조각(`lifecycle` · `account` → `panels`) | — | 사람 화면은 층 0. 상위 층의 내용은 조각으로 |
 | 조직 구성원 표의 계정 수 (2026-11-29, 03-decisions 13-18) | core (`core/app/software/held.ts` — 사람별 활성 계정 수) · 화면은 `directory` (층 0) | — | 계정 표는 `account`(층 1)의 것이라 층 0 이 읽지 못한다. 임직원 목록의 보유 자산 수(05-questions U4-7)와 같은 길 — 공개 범위는 `directory/visibility.ts` 의 `software.holder` **참조용 사본**으로 판정하고 테스트가 `account` 의 선언과 대조한다(07-permissions) |
-| 분류 상세의 "이 분류의 자산" (2026-11-29, 03-decisions 13-45) | `lifecycle` (층 1) → `panels`(`class.detail`) | `classification.reads`(그 분류 아래 말단 분류) | 분류 화면은 층 0, 자산과 사용자 이름(`asset.holder`)은 층 1 의 것이다. 분류 트리의 자산 수는 `classification` 이 core 인터페이스(`core/app/asset/by-class.ts`)로 집계한다 — 분류 삭제 · 옮기기가 자산 수를 집계하는 길과 같다 |
+| 분류 상세의 "이 분류의 자산" (2026-11-29, 03-decisions 13-45) | `lifecycle` (층 1) → `panels`(`class.detail`) | `classification.reads`(그 분류 아래 말단 분류) | 분류 화면은 층 0, 자산과 사용자 이름(`asset.holder`)은 층 1 의 것이다. 분류 트리의 자산 수는 `classification` 이 core 인터페이스(`core/app/asset/by-class.ts`)로 집계한다 — 분류 삭제 · 이동이 자산 수를 집계하는 길과 같다 |
 | 속성 정의 수정의 적용 범위 · 빈 자산 (2026-11-30, 03-decisions 13-69 · 13-95, 리뷰 R-43) | `classification` (층 0) — 자산 값은 core 인터페이스(`core/app/asset/by-class.ts`)로 읽는다. 자산 목록의 `?attrEmpty=` 는 `lifecycle` (층 1) | `classification.reads`(값이 빈 자산 id) | 정의와 적용 범위를 가진 모듈이 판정한다 — 필수 차단하는 문구 · "빈 자산 n대 보기" 의 수 · 필터링된 목록이 **판정 함수 하나**를 지난다. 자산 목록은 받은 id 를 다른 필터와 AND 로 건다 |
 | CSV 예시 파일 | `integrity` (층 2) | `classification.reads` | 가져오기를 가진 모듈 |
 
@@ -85,4 +85,4 @@
   └ panelsOf('class.detail') ← lifecycle — 이 분류의 자산 최근 10건 + 자산 목록에서 보기
 ```
 
-**쓰기 요청은 조각이 자기 모듈의 api 로 전송한다.** 임직원 상세의 "라이선스 부여" 는 `account` 의 조각이 `account` 의 api 를 호출한다. 하위 층의 화면은 쓰기 내용에 관여하지 않는다.
+**쓰기 요청은 조각이 자기 모듈의 api 로 전송한다.** 임직원 상세의 "라이선스 할당" 는 `account` 의 조각이 `account` 의 api 를 호출한다. 하위 층의 화면은 쓰기 내용에 관여하지 않는다.

@@ -79,7 +79,7 @@ test('직무 추가 칸 — 기본 라이선스를 함께 고르면 한 번에 �
   await expect(card.getByRole('listitem')).toHaveCount(2)
 
   // "기본 구성 수정" 도 같은 목록 — 전사 공통은 꺼진 줄
-  await card.getByRole('button', { name: '기본 구성 수정' }).click()
+  await card.getByRole('button', { name: '기본 라이선스 수정' }).click()
   await expect(card.getByRole('checkbox', { name: new RegExp(`^${talkbase.name}`) })).toBeDisabled()
   await expect(card.getByRole('checkbox', { name: new RegExp(`^${sketchline.name}`) })).toBeChecked()
 })

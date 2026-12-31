@@ -32,7 +32,7 @@ export default async function ContractNewPage(props: {
     renewFrom ? orNotFound(getRenewDraft(ctx, renewFrom)) : Promise.resolve(undefined),
     listCloudAccountOptions(ctx),
   ])
-  // 소프트웨어 상세의 "계약 추가" 가 대상을 채운 채 연다(screens.md). 목록에 없는 id 는 버린다 —
+  // 소프트웨어 상세의 "계약 등록" 가 대상을 채운 채 연다(screens.md). 목록에 없는 id 는 버린다 —
   // 주소의 값을 그대로 믿지 않는다. 플랜은 그 소프트웨어의 것일 때만 받는다.
   const sw = renew ? undefined : software.find((s) => s.id === q.software)
   const initial = sw

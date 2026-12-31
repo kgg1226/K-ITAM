@@ -127,8 +127,8 @@ describe('변경 이력의 대상 — 상세가 있고 지워지지 않은 대�
       data: [
         { entity: 'person', entityId: other.id, type: 'PERSON_UPDATE', label: '남의사람', action: 'UPDATE' },
         { entity: 'license_plan', entityId: sw.id, type: 'PLAN_UPDATE', label: '플랜', action: 'UPDATE' },
-        { entity: 'software', entityId: goneSw, type: 'SOFTWARE_UPDATE', label: '지운 것', action: 'UPDATE' },
-        { entity: 'software', entityId: goneSw, type: 'SOFTWARE_DELETE', label: '지운 것', action: 'DELETE' },
+        { entity: 'software', entityId: goneSw, type: 'SOFTWARE_UPDATE', label: '삭제한 것', action: 'UPDATE' },
+        { entity: 'software', entityId: goneSw, type: 'SOFTWARE_DELETE', label: '삭제한 것', action: 'DELETE' },
       ],
     })
     const rows = await listChanges(su)

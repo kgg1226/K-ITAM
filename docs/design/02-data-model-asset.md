@@ -20,7 +20,7 @@
 | warrantyUntil | date? | **무상 수리(보증) 만료** — 제조사 무상 A/S 가 끝나는 날(화면 이름, 2026-12-01 13-97). 상태가 아님. 지나도 사용 중 |
 | eolUntil | date? | **내용연수 만료** — 회계상 쓰는 기간이 끝나는 날(13-97). 상태가 아님. 이름의 `eol` 은 보안 지원 종료(`eol` 모듈)와 다르다 — 코드 이름은 변경하지 않는다 |
 | holderId | uuid? | person |
-| sharedOrgId | uuid? | organization. **공용 자산의 사용 조직**(2026-12-24, 03-decisions 13-321 · 리뷰 R-273). 회의실 PC · 복합기처럼 여럿이 쓰는 기기를 사람 대신 "공용" 에 배정하면 `holderId` 를 비우고 이 컬럼에 사용 조직을 기재한다. **`holderId` 와 함께 찰 수 없다**(DB 검사 제약). 회수 접수 때는 그대로 두고 초기화 완료 · 폐기 때 비운다(03-flows 6 "공용 배정"). 공용 자산이 있는 조직은 삭제하지 못한다(`RESTRICT`, 조직 삭제가 "공용 자산이 n대 있어 지울 수 없습니다." 로 차단함 — 리뷰 385) |
+| sharedOrgId | uuid? | organization. **공용 자산의 사용 조직**(2026-12-24, 03-decisions 13-321 · 리뷰 R-273). 회의실 PC · 복합기처럼 여럿이 쓰는 기기를 사람 대신 "공용" 에 배정하면 `holderId` 를 비우고 이 컬럼에 사용 조직을 기재한다. **`holderId` 와 함께 찰 수 없다**(DB 검사 제약). 회수 접수 때는 그대로 두고 초기화 완료 · 폐기 때 비운다(03-flows 6 "공용 배정"). 공용 자산이 있는 조직은 삭제하지 못한다(`RESTRICT`, 조직 삭제가 "공용 자산이 n대 있어 삭제할 수 없습니다." 로 차단함 — 리뷰 385) |
 | loanApproverId? · loanReason? · loanDueAt? | **지금 대여**(2026-12-17, 03-decisions 13-255 — 리뷰 R-193). 보조저장매체 표시 분류의 자산을 배정할 때 채우고(승인자 = `person.id`, 사유 200자, 반납 예정일 date) 회수할 때 비운다. 연장은 `loanDueAt` 만 변경하고 `asset_event` `LOAN_EXTEND` 에 남긴다. 연장 횟수는 지금 배정 뒤의 `LOAN_EXTEND` 수로 집계한다 |
 | carryOutAt? · carryOutReason? · carryOutMemo? · carryOutApproverId? · carryInDueAt? | **지금 반출**(2026-12-17, 03-decisions 13-256 — 리뷰 R-194). 반출 기록 때 채우고(사유 `REPAIR` · `INSTALL` · `TRIP` · `OTHER`, `OTHER` 면 메모 필수 200자, 승인자 = `person.id`) 반입 기록 때 비운다. 연장은 `carryInDueAt` 만 변경하고 `CARRY_EXTEND` 에 남긴다. 운영 상태와 무관 |
 | purchasePrice | bigint? | **개별 구매가**(원, 2026-11-24, 03-decisions 7-3). 이 자산을 참조하는 일회성 구매 계약이 **없을 때만** 쓴다. 계약을 연동하면 값은 그대로 두되 쓰지 않는다 — 연동을 해제하면 다시 쓰인다. 쓰고 수정하는 것은 `cost` 의 "구매 정보" 조각이며 `cost` 수정 권한이 있어야 한다(07-permissions). 변경하면 `asset_event`(`FIELD_CHANGE` — 03-flows 의 이력 종류 목록, 전 · 후에 자산 전체)에 남는다. 쓰기는 core 인터페이스 `core/app/asset/purchase.ts` 다(단계 U-7) |
@@ -71,7 +71,7 @@ id, product, release, **edition**, label, eolDate, policyLink?, fetchedAt
 | edition | 그 접미사 | `e` · `w` · `e-lts` · `iot-lts` · `iot` · 빈 값 |
 | label | `releases[].label` | `11 24H2 (E)` — 화면 표시용 |
 | eolDate | `releases[].eolFrom` | **보안 지원 종료일.** 라벨 문구는 제품마다 다르나 이 컬럼의 뜻은 같다(05-operations) |
-| policyLink | `result.links.releasePolicy` | 벤더 문서. 교체 판정을 확인할 때 클릭한다 |
+| policyLink | `result.links.releasePolicy` | 제조사 문서. 교체 판정을 확인할 때 클릭한다 |
 
 **`eolFrom` 이 null 인 릴리스는 `eolDate` 를 null 로 저장한다(13-417 ④ · 리뷰 R-373).** 종료일이 아직 발표되지 않은 것이며(macOS 26·27 등) 지원 중이므로 판정은 "조치 없음"이다. 저장하지 않으면 수집하지 못한 릴리스와 구분할 수 없어, 최신 macOS 자산이 "판정하지 못했습니다" 건수에 포함된다. 날짜가 발표되면 null 인 행만 채우고, 이미 저장된 날짜는 변경하지 않는다.
 
@@ -89,7 +89,7 @@ id, model, maxOs, updatedBy, updatedAt
 
 id, assetId, verdict, osProduct, osRelease, osEdition, confirmedBy, confirmedAt, note?
 
-**교체 판정은 예산에 영향을 주므로 벤더 문서로 한 번 확인한 기록을 남긴다**(03-flows 7). `verdict` 는 확인 시점의 판정(`UPGRADE` / `REPLACE`)이다.
+**교체 판정은 예산에 영향을 주므로 제조사 문서로 한 번 확인한 기록을 남긴다**(03-flows 7). `verdict` 는 확인 시점의 판정(`UPGRADE` / `REPLACE`)이다.
 
 OS 세 컬럼은 **확인 당시의 값을 스냅샷으로** 남긴다. 자산의 현재 OS 와 다르면 그 확인은 무효이며 화면에 "재확인 필요" 로 표시된다. OS 를 올려 판정이 변경된 뒤에도 이전 확인이 유효한 것처럼 보이면 교체 예산이 잘못 잡힌다.
 

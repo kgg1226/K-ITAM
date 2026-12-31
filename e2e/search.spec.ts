@@ -36,7 +36,7 @@ test('전체 검색 — / 로 들어가 자산번호를 치고 Enter 로 상세�
   await page.waitForTimeout(700)
   expect(searches).toEqual([])
   await expect(page.locator('.gsearch__pop .gsearch__hit')).toHaveCount(0)
-  await expect(page.locator('.gsearch__pop')).not.toContainText('찾은 것이 없습니다')
+  await expect(page.locator('.gsearch__pop')).not.toContainText('검색 결과가 없습니다.')
 
   await input.fill(assetNo)
   const pop = page.locator('.gsearch__pop')
@@ -48,7 +48,7 @@ test('전체 검색 — / 로 들어가 자산번호를 치고 Enter 로 상세�
   // 찾은 것이 없으면 그렇게 말한다 · Esc 로 닫는다
   await page.keyboard.press('/')
   await input.fill(`없는검색어${tag}`)
-  await expect(page.locator('.gsearch__pop')).toContainText('찾은 것이 없습니다')
+  await expect(page.locator('.gsearch__pop')).toContainText('검색 결과가 없습니다.')
   await input.press('Escape')
   await expect(page.locator('.gsearch__pop')).toHaveCount(0)
   expect(errors).toEqual([])

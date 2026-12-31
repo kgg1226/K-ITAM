@@ -104,7 +104,7 @@ test('계약 상세 기록 · 이어받기 · 목록 태그 · 필터 · 주소 
   expect(dl.status()).toBe(200)
   expect(dl.headers()['content-disposition']).toContain('attachment')
   await page.goto(`/ko/contracts/${ids.printer}`)
-  await expect(page.locator('.contract__security')).toHaveAttribute('title', '앞 계약에서 이어받음')
+  await expect(page.locator('.contract__security')).toHaveAttribute('title', '이전 계약에서 물려받음')
   // 이어받은 협약서도 갱신 계약 주소로 내려받는다
   expect((await page.request.get(href!.replace(ids.printerOld, ids.printer))).status()).toBe(200)
   await shot(page, 'detail-inherited-light')
@@ -116,7 +116,7 @@ test('계약 상세 기록 · 이어받기 · 목록 태그 · 필터 · 주소 
   const dlg = page.getByRole('dialog', { name: '보안 조항 기록' })
   await dlg.getByRole('radio', { name: '해당 없음', exact: true }).check()
   await dlg.getByRole('button', { name: '저장' }).click()
-  await expect(dlg.getByRole('alert')).toHaveText('해당 없음이면 사유를 적어야 합니다.')
+  await expect(dlg.getByRole('alert')).toHaveText('해당 없음이면 사유를 입력해야 합니다.')
   await dlg.getByRole('button', { name: '취소' }).click()
   await expect(dlg).toBeHidden()
 
@@ -139,7 +139,7 @@ test('계약 상세 기록 · 이어받기 · 목록 태그 · 필터 · 주소 
   await expect(page.locator('.work-condition')).toContainText('보안 조항: 포함')
   await expect(row(`복합기 임대 · 유지보수 2026 ${tag}`)).toBeVisible()
   await expect(row(`복합기 임대 · 유지보수 2025 ${tag}`)).toHaveCount(0)
-  await page.getByRole('link', { name: '조건 해제' }).click()
+  await page.getByRole('link', { name: '필터 해제' }).click()
   await expect(page).toHaveURL(/\/ko\/contracts$/)
 
   // 정기 점검 연 1회 줄 — 완료 창 자동 줄 · 결과별 표 · "보기 →"(새 창)
@@ -152,7 +152,7 @@ test('계약 상세 기록 · 이어받기 · 목록 태그 · 필터 · 주소 
     await line.getByRole('button', { name: '완료 기록' }).click()
     const box = page.getByRole('dialog', { name: /외부자 보안 이행 점검/ })
     await expect(box.locator('.log-review__auto-val').first()).toHaveText(/^유효 계약 \d+건 · 일회 구매 \d+건 제외$/)
-    await expect(box.locator('.log-review__auto-val').first()).toHaveAttribute('title', '일회 구매 · 해지 · 보관 · 갱신한 앞 계약은 세지 않습니다')
+    await expect(box.locator('.log-review__auto-val').first()).toHaveAttribute('title', '일회 구매 · 해지 · 보관 · 갱신한 이전 계약은 세지 않습니다')
     const table = box.locator('table', { hasText: '보안 조항 확인 결과(자동)' })
     await expect(table.locator('tbody tr')).toHaveCount(6)
     const none = table.locator('tbody tr', { hasText: /^없음/ })

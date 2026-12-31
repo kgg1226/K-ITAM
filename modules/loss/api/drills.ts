@@ -13,7 +13,7 @@ type Params = { params: Promise<{ id: string }> }
 const ReportInput = z.object({
   assetId: zUuid.nullish(),
   kind: z.enum(INCIDENT_KINDS as [string, ...string[]]).optional(),
-  reason: z.string().trim().min(1, '사유를 적어야 합니다.').max(200),
+  reason: z.string().trim().min(1, '사유를 입력해야 합니다.').max(200),
 })
 
 /** 훈련 신고 — 자산은 비워도 된다 */
@@ -26,7 +26,7 @@ export const POST_REPORT = handler(async (req: Request) => {
 
 const JudgeInput = z.object({
   result: z.enum(['CONFIRMED', 'DISMISSED']),
-  reason: z.string().trim().min(1, '사유를 적어야 합니다.').max(200),
+  reason: z.string().trim().min(1, '사유를 입력해야 합니다.').max(200),
   version: z.number().int().min(0),
   checksDone: z.number().int().min(0).max(50),
 })
@@ -57,7 +57,7 @@ export const POST_TO_REAL = handler(async (req: Request, { params }: Params) => 
 const FromRealInput = z.object({
   assetId: zUuid,
   version: z.number().int().min(0),
-  reason: z.string().trim().min(1, '사유를 적어야 합니다.').max(200),
+  reason: z.string().trim().min(1, '사유를 입력해야 합니다.').max(200),
 })
 
 /** 실제 → 훈련 — 사유 필수 */

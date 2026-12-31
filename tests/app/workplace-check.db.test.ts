@@ -123,7 +123,7 @@ describe('공용 배정', () => {
   it('공용 자산이 있는 조직은 지우지 못하고 자산은 그대로다(리뷰 385)', async () => {
     const { design, finance } = await seed()
     await expect(deleteOrg(su, finance.id)).rejects.toThrow(Conflict)
-    await expect(deleteOrg(su, finance.id)).rejects.toThrow('공용 자산이 3대 있어 지울 수 없습니다.')
+    await expect(deleteOrg(su, finance.id)).rejects.toThrow('공용 자산이 3대 있어 삭제할 수 없습니다.')
     expect(await prisma.asset.count({ where: { sharedOrgId: finance.id, opStatus: 'IN_USE' } })).toBe(3)
     expect(await prisma.org.count({ where: { id: { in: [design.id, finance.id] } } })).toBe(2)
     // DB 도 막는다(외래 키 RESTRICT) — 서비스를 거치지 않아도 사용 조직이 이력 없이 비지 않는다

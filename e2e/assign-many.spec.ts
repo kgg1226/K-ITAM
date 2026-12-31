@@ -57,7 +57,7 @@ async function softwareWithPlan(page: Page, name: string, plan: string) {
   if ((await planRow.count()) === 0) {
     await page.getByRole('link', { name: '플랜 추가' }).click()
     await page.fill('#plan-name', plan)
-    await page.click('.plan-form button:has-text("플랜 만들기")')
+    await page.click('.plan-form button:has-text("플랜 추가")')
   }
   await expect(planRow).toHaveCount(1)
   await releaseAccountsOf(page, detail.split('/').pop()!)

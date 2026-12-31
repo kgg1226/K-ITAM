@@ -1,5 +1,5 @@
 // DB 를 쓰는 테스트다. npm run test:db 로 돌린다.
-// 일회성 계약은 갱신이 없다(03-decisions 13-151, 리뷰 R-63 나) — 갱신 임박(90일) · 급한 일의 창(30일)을 쓰는 모든 목록 · 수에서 빠진다.
+// 일회성 계약은 갱신이 없다(03-decisions 13-151, 리뷰 R-63 나) — 90일 안 갱신(90일) · 급한 일의 창(30일)을 쓰는 모든 목록 · 수에서 빠진다.
 // 테스트는 층 검사의 예외라 다른 모듈의 service 를 직접 불러 밑자료를 만들고, 갱신을 읽는 위 층(expiry)도 함께 본다.
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { prisma } from '@/core/infra/db'
@@ -66,7 +66,7 @@ describe('일회성 계약은 갱신이 없다(13-151)', () => {
     }
     expect(contractButtons(rows.find((r) => r.id === annual.c.id)!)).toEqual(['live', 'renew'])
 
-    // 소프트웨어 "갱신 임박"(목록의 대상 비용) · 플랜별 갱신일
+    // 소프트웨어 "90일 안 갱신"(목록의 대상 비용) · 플랜별 갱신일
     const costs = await getTargetCosts(admin, [soon.sw.id, past.sw.id, annual.sw.id])
     expect(costs.get(soon.sw.id)?.renewDays ?? null).toBeNull()
     expect(costs.get(past.sw.id)?.renewDays ?? null).toBeNull()

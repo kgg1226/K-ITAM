@@ -150,7 +150,7 @@ describe('값 검증 — 경계', () => {
     expect(one({ type: 'select', options: [] }, 'A')).toEqual(['속성 CPU: 선택지가 비어 있습니다. 속성 정의를 수정해야 합니다.'])
     expect(one({ type: 'select', options: ['A'] }, 'B')).toEqual(['속성 CPU: 목록에 있는 값이어야 합니다.'])
     expect(one({ type: 'date' }, '2026-02-31')).toEqual(['속성 CPU: YYYY-MM-DD 형식의 실제 날짜여야 합니다.'])
-    expect(one({ type: 'boolean' }, '예')).toEqual(['속성 CPU: 예/아니오여야 합니다.'])
+    expect(one({ type: 'boolean' }, '예')).toEqual(['속성 CPU: 예/아니요여야 합니다.'])
     // 어느 문장도 라벨 바로 뒤에 은/는 · 이/가 · 을/를 · 와/과 를 붙이지 않는다
     const all = [one({ required: true }, ''), one({}, 3), one({ type: 'number' }, 'x'), one({ type: 'boolean' }, 1)].flat()
     for (const m of all) expect(m, m).not.toMatch(/CPU\s?(은|는|이|가|을|를|와|과)/)

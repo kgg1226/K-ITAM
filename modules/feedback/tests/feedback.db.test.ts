@@ -223,7 +223,7 @@ describe('Git 작업 — 서버가 거른다(13-111)', () => {
   it('주소가 너무 길면 만들지 않는다 · 보안 의견은 미리보기도 확인도 없다', async () => {
     process.env.FEEDBACK_REPO = REPO
     const { f } = await world()
-    await expect(registerFeedbackIssue(su, { id: f.id, version: 0, title: 'x', body: '가'.repeat(1000) })).rejects.toThrow(/줄여 주십시오/)
+    await expect(registerFeedbackIssue(su, { id: f.id, version: 0, title: 'x', body: '가'.repeat(1000) })).rejects.toThrow(/줄이십시오/)
     expect((await prisma.feedback.findUniqueOrThrow({ where: { id: f.id } })).status).toBe('RECEIVED')
     const sec = await send(asUser(`${tag}-w`), { kind: 'SECURITY' })
     await expect(getFeedbackIssuePreview(su, sec.id)).rejects.toThrow(Invalid)

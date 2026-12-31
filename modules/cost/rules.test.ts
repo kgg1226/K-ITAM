@@ -682,7 +682,7 @@ describe('필터 버튼 — 갱신 임박 · 계약', () => {
     expect(ko.dash.cardRenew).toBe('계약 갱신')
     expect(ko.dash.cardRenewSoon(RENEW_SOON_DAYS, 2)).toBe('90일 안 2건')
     expect(ko.dash.cardRenewPast(1)).toBe('지난 갱신 1건')
-    // 소프트웨어 목록 갱신 임박 카드(13-236) — 제목은 필터와 같은 "갱신 임박", 보조 줄은 대시보드와 같은 꼴
+    // 소프트웨어 목록 90일 안 갱신 카드(13-236) — 제목은 필터와 같은 "90일 안 갱신", 보조 줄은 대시보드와 같은 꼴
     expect(ko.infoRenewSoon(RENEW_SOON_DAYS, 3)).toBe('90일 안 3건')
     expect(ko.infoRenewPast(1)).toBe('지난 갱신 1건')
   })
@@ -982,7 +982,7 @@ describe('외화 계약의 환율 — 앞날이 기준일일 때(13-174 ①, 03-
     const found = fxAged(quote('2026-11-26'), base, today)
     expect(found.ageDays).toBe(8)
     expect(fxBlockReason('USD', base, today, found)).toBe(
-      '가장 최근 USD 고시가 2026/11/26 자로 8일 지났습니다. 자동 적용을 끄고 직접 적으십시오.',
+      '가장 최근 USD 고시가 2026/11/26 자로 8일 지났습니다. 자동 적용을 끄고 직접 입력하십시오.',
     )
     // 상한 그대로 — 오늘부터 7일이면 쓴다
     expect(FX_MAX_AGE_DAYS).toBe(7)
@@ -995,16 +995,16 @@ describe('외화 계약의 환율 — 앞날이 기준일일 때(13-174 ①, 03-
     const old = fxAged(quote('2026-11-10'), base, today)
     expect(old.ageDays).toBe(10)
     expect(fxBlockReason('USD', base, today, old)).toBe(
-      '가장 최근 USD 고시가 2026/11/10 자로 10일 지났습니다. 자동 적용을 끄고 직접 적으십시오.',
+      '가장 최근 USD 고시가 2026/11/10 자로 10일 지났습니다. 자동 적용을 끄고 직접 입력하십시오.',
     )
     expect(fxBlockReason('USD', '2020-03-02', today, null)).toBe(
-      '2020/03/02 이전의 USD 고시 환율이 없습니다. 자동 적용을 끄고 당시 적용 환율을 직접 적으십시오.',
+      '2020/03/02 이전의 USD 고시 환율이 없습니다. 자동 적용을 끄고 당시 적용 환율을 직접 입력하십시오.',
     )
   })
 
   it('고시가 아예 없으면 막고, 앞날 기준일이면 문구의 날짜는 찾은 날(오늘)이다', () => {
     expect(fxBlockReason('USD', '2026-12-30', today, null)).toBe(
-      '2026/12/04 이전의 USD 고시 환율이 없습니다. 자동 적용을 끄고 당시 적용 환율을 직접 적으십시오.',
+      '2026/12/04 이전의 USD 고시 환율이 없습니다. 자동 적용을 끄고 당시 적용 환율을 직접 입력하십시오.',
     )
   })
 })

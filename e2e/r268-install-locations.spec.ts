@@ -96,7 +96,7 @@ test('관리자 — 설치 위치 목록 · 자산 칸 · 목록 필터 · 연 1
   // 자산이 남은 위치는 지울 수 없다
   const del = mainRow.getByRole('button', { name: '삭제' })
   await expect(del).toBeDisabled()
-  await expect(del).toHaveAttribute('title', '자산이 남아 있어 지울 수 없습니다')
+  await expect(del).toHaveAttribute('title', '자산이 남아 있어 삭제할 수 없습니다')
   await shot(page, 'list-light-1280')
   await theme(page, 'dark', 1280)
   await shot(page, 'list-dark-1280')

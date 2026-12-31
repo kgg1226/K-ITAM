@@ -60,7 +60,7 @@ test('자산 목록 — 운영 상태로 거르고 "이 조건으로 내보내�
   await expect(line).toBeChecked()
   // 변경 이력에서 왔을 때와 같은 꼴 — 다른 대상은 골라 두지 않는다
   await expect(form.getByRole('checkbox', { name: '소프트웨어 계정 목록' })).not.toBeChecked()
-  await expect(form.getByRole('button', { name: '조건 해제' })).toBeVisible()
+  await expect(form.getByRole('button', { name: '필터 해제' })).toBeVisible()
   if (process.env.SHOT_DIR) await page.locator('.exports__targets').screenshot({ path: `${process.env.SHOT_DIR}/r96-exports-line.png` })
 
   // ── 새로 고쳐도 남는다(조건은 주소에) ──
@@ -80,7 +80,7 @@ test('자산 목록 — 운영 상태로 거르고 "이 조건으로 내보내�
 
   // ── 조건 풀기 — 자산 목록 전체로, 주소의 거르기도 지운다 ──
   await page.goto(page.url())
-  await form.getByRole('button', { name: '조건 해제' }).click()
+  await form.getByRole('button', { name: '필터 해제' }).click()
   await expect(page).toHaveURL(/\/ko\/exports$/)
   await expect(form.getByRole('checkbox', { name: '자산 목록', exact: true })).toBeChecked()
   expect(errors).toEqual([])

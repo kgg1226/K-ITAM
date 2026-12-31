@@ -633,7 +633,7 @@ export async function updateSoftware(
   if (input.expectedRaisePct !== undefined) {
     if (!canSeeCost(ctx)) throw new Forbidden()
     raise = input.expectedRaisePct === null ? null : parseRaise(input.expectedRaisePct)
-    if (raise === undefined) throw new Invalid('내년 예상 인상률은 -50 ~ 100 사이의 숫자로, 소수 한 자리까지 적습니다. 비우면 자동으로 정합니다.')
+    if (raise === undefined) throw new Invalid('내년 예상 인상률은 -50 ~ 100 사이의 숫자로, 소수 한 자리까지 입력합니다. 비우면 자동으로 정합니다.')
   }
 
   try {
@@ -701,7 +701,7 @@ export async function deleteSoftware(ctx: Ctx, id: string): Promise<void> {
   })
   for (const k of reviewKeys) {
     await fileStore().delete(k).catch((e) => {
-      log.warn({ softwareId: id, ...errFields(e) }, '검토 줄은 지웠으나 검토 문서 파일을 지우지 못했다')
+      log.warn({ softwareId: id, ...errFields(e) }, '검토 줄은 삭제했으나 검토 문서 파일을 삭제하지 못했다')
     })
   }
 }
@@ -742,7 +742,7 @@ function assertPlan(input: Pick<PlanInput, 'seatTotal' | 'unitPrice' | 'currency
     throw new Invalid('시트 수는 0 이상의 정수이거나 비어 있어야 합니다.')
   }
   if (input.currency !== null && !CURRENCY.test(input.currency)) {
-    throw new Invalid('통화는 USD 처럼 세 자리 대문자로 적으십시오.')
+    throw new Invalid('통화는 USD 처럼 세 자리 대문자로 입력하십시오.')
   }
   if (input.unitPrice !== null) {
     const n = Number(input.unitPrice)
@@ -907,11 +907,11 @@ export async function deletePlan(ctx: Ctx, id: string): Promise<void> {
     if (!before) throw new NotFound(id)
 
     const accounts = await tx.softwareAccount.count({ where: { planId: id } })
-    if (accounts > 0) throw new Conflict(`이 플랜을 쓰는 계정이 ${accounts}개 있어 지울 수 없습니다.`)
+    if (accounts > 0) throw new Conflict(`이 플랜을 쓰는 계정이 ${accounts}개 있어 삭제할 수 없습니다.`)
     // 달별 비용 기록(13-121 ③ — 지우지 않는 표). 지난 달 줄이 있으면 막는다 — 이미 센 비용이 사라지지 않게. 이 달 줄만 있으면 함께 지운다
     const period = monthOfDay(kstToday())
     const past = await tx.planSeatMonth.count({ where: { planId: id, period: { lt: period } } })
-    if (past > 0) throw new Conflict('이 플랜의 달별 비용 기록이 있어 지울 수 없습니다. 단가를 지우고 시트를 비워 두십시오.')
+    if (past > 0) throw new Conflict('이 플랜의 월별 비용 기록이 있어 삭제할 수 없습니다. 단가를 삭제하고 시트를 비워 두십시오.')
     await tx.planSeatMonth.deleteMany({ where: { planId: id, period } })
 
     // 이 플랜만 덮는 계약이 있으면 외래키(Restrict)가 막는다. 계약은 cost(층 2)의 표라 여기서 세지 않는다 —
@@ -920,7 +920,7 @@ export async function deletePlan(ctx: Ctx, id: string): Promise<void> {
       await tx.licensePlan.delete({ where: { id } })
     } catch (e) {
       if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2003') {
-        throw new Conflict('이 플랜만 덮는 계약이 있어 지울 수 없습니다. 계약에서 플랜을 먼저 빼십시오.')
+        throw new Conflict('이 플랜만 덮는 계약이 있어 삭제할 수 없습니다. 계약에서 플랜을 먼저 제외하십시오.')
       }
       throw e
     }
@@ -1327,7 +1327,7 @@ export type AssignInput = {
  * 판단에 쓰는 값은 그 모듈이 뜻을 바꿀 때 한 곳만 보면 되게 둔다 — 절대 규칙 3.
  * 트랜잭션 밖 읽기지만, 퇴사 처리와 계정 할당이 같은 순간에 겹칠 일은 없다.
  */
-async function assertNotLeft(ctx: Ctx, personId: string, role: '사용자' | '책임자') {
+async function assertNotLeft(ctx: Ctx, personId: string, role: '사용자' | '관리 책임자') {
   if ((await getPersonStatus(ctx, personId)) === 'LEFT') {
     throw new Conflict(`퇴사한 임직원을 ${role}로 지정할 수 없습니다.`)
   }
@@ -1345,13 +1345,13 @@ function assertShape(input: {
 }) {
   if (input.isShared) {
     if (input.personId) throw new Invalid('공용 계정에는 사용자를 지정하지 않습니다.')
-    if (!input.sharedAccountResponsibleId) throw new Invalid('공용 계정에는 책임자가 있어야 합니다.')
+    if (!input.sharedAccountResponsibleId) throw new Invalid('공용 계정에는 관리 책임자가 있어야 합니다.')
   } else {
     if (!input.personId) throw new Invalid('사용자를 선택해야 합니다.')
-    if (input.sharedAccountResponsibleId) throw new Invalid('개인 계정에는 책임자를 지정하지 않습니다.')
+    if (input.sharedAccountResponsibleId) throw new Invalid('개인 계정에는 관리 책임자를 지정하지 않습니다.')
     // 접근자 명단은 공용계정 전용 표다. 개인 계정 행이 섞이면 증적에 주인 없는 줄이 생긴다.
     if ((input.access ?? []).length > 0) {
-      throw new Invalid('개인 계정에는 접근 가능자 명단을 적지 않습니다.')
+      throw new Invalid('개인 계정에는 접근 가능자 명단을 입력하지 않습니다.')
     }
   }
   // 플랜 없이 좌석을 쓴다고 적으면 어느 좌석 바에도 나타나지 않는 계정이 된다.
@@ -1404,7 +1404,7 @@ async function assertSeatRoom(
 export async function assignAccount(ctx: Ctx, input: AssignInput): Promise<AssignResultDto> {
   assertShape(input)
   if (input.isShared && (input.access ?? []).length === 0) {
-    throw new Invalid('공용 계정은 접근 가능자 명단을 함께 적어야 합니다.')
+    throw new Invalid('공용 계정은 접근 가능자 명단을 함께 입력해야 합니다.')
   }
   const sw = await prisma.software.findUnique({ where: { id: input.softwareId }, select: SW_BRIEF })
   if (!sw) throw new NotFound(input.softwareId)
@@ -1413,18 +1413,18 @@ export async function assignAccount(ctx: Ctx, input: AssignInput): Promise<Assig
   if (input.isShared) requireManage(ctx)
   // 공용 계정은 만든 사람이 임시 책임자다. 임직원과 이어지지 않은 계정(설치 때의 기본 계정)은 맡을 수 없으므로, 관리 책임자를 지정할 수 있는
   // 최고 관리자만 만들고 선택한 사람이 바로 책임자가 된다(03-flows 21 "공용 계정을 만들 때")
-  if (input.isShared && !ctx.personId && !canAssignManager(ctx)) throw new Invalid('임직원과 연결된 계정만 공용 계정을 만들 수 있습니다.')
+  if (input.isShared && !ctx.personId && !canAssignManager(ctx)) throw new Invalid('임직원과 연결된 계정만 공용 계정을 등록할 수 있습니다.')
   const byManager = asManager(ctx, sw)
   const out = await withUniqueMessage(() =>
     prisma.$transaction((tx) => assignAccountTx(tx, ctx, input, sw, { byManager, ...(byManager ? { path: PATH_ACCOUNTS } : {}) })),
   )
-  if (byManager) await reportOn(ctx, sw, `${input.personId ? '계정을 할당했습니다' : '계정을 만들었습니다'}`, PATH_ACCOUNTS)
+  if (byManager) await reportOn(ctx, sw, `${input.personId ? '계정을 할당했습니다' : '계정을 등록했습니다'}`, PATH_ACCOUNTS)
   // 다른 사람을 골랐으면 그 사람에게 이관 요청 알림 — 커밋 뒤에(알림 실패가 만들기를 되돌리지 않게)
   const chosen = input.sharedAccountResponsibleId
   if (input.isShared && chosen && !ctx.personId) {
     await notifySharedAssigned(await sharedFor(prisma, out.id), chosen)
   } else if (input.isShared && chosen && chosen !== ctx.personId) {
-    await notifySharedTransfer(await sharedFor(prisma, out.id), chosen, REASON_SHARED_CREATE, '공용 계정을 만든 사람이 회원님을')
+    await notifySharedTransfer(await sharedFor(prisma, out.id), chosen, REASON_SHARED_CREATE, '공용 계정을 등록한 사람이 회원님을')
   }
   return out
 }
@@ -1745,7 +1745,7 @@ export async function recordAccess(
   })
   // 관리 책임자 자격으로 기록했으면 최고 관리자에게 알린다 — 커밋 뒤(03-flows 21 "보고")
   if (done.byManager) {
-    await reportManagerAction(ctx, { id: input.accountId, label: done.label, href: '/accounts/shared' }, '접근자 명단을 기록했습니다', PATH_SHARED)
+    await reportManagerAction(ctx, { id: input.accountId, label: done.label, href: '/accounts/shared' }, '접근 가능자 명단을 기록했습니다', PATH_SHARED)
   }
   return { recorded: input.personIds.length }
 }
@@ -2042,7 +2042,7 @@ export async function assignSharedResponsible(
   const a = await prisma.$transaction(async (tx) => {
     const before = await sharedFor(tx, input.accountId)
     assertOpen(before.status)
-    if (before.sharedAccountResponsibleId === input.personId) throw new Invalid('이미 이 공용 계정의 책임자입니다.')
+    if (before.sharedAccountResponsibleId === input.personId) throw new Invalid('이미 이 공용 계정의 관리 책임자입니다.')
     if (before.sharedAccountResponsiblePendingId === input.personId) throw new Invalid('이미 이관을 기다리고 있습니다.')
     await requestSharedTransferTx(tx, ctx, before, input.personId, reason)
     return before
@@ -2075,8 +2075,8 @@ async function notifySharedTransfer(a: SharedRow, personId: string, reason: stri
     kind: 'MANAGER_TRANSFER',
     href: '/accounts/shared',
     title: `관리 책임 이관 요청 — ${sharedLabel(a)}`,
-    body: `${who} ${sharedLabel(a)} 의 책임자로 지정했습니다. 사유: ${reason}\n` +
-      '공용 계정 화면의 "관리 책임 이관 요청" 상자에서 지금 그 계정을 쓰는 사람(접근자 명단)을 적고 확인하면 맡습니다.',
+    body: `${who} ${sharedLabel(a)} 의 관리 책임자로 지정했습니다. 사유: ${reason}\n` +
+      '공용 계정 화면의 "관리 책임 이관 요청" 상자에서 지금 그 계정을 쓰는 사람(접근 가능자 명단)을 입력하고 확인하면 맡습니다.',
     targetId: a.id,
     toPersonIds: [personId],
   })
@@ -2090,8 +2090,8 @@ async function notifySharedAssigned(a: SharedRow, personId: string): Promise<voi
   await notify({
     kind: 'MANAGER_TRANSFER',
     href: '/accounts/shared',
-    title: `공용 계정 책임자 지정 — ${sharedLabel(a)}`,
-    body: `최고 관리자가 회원님을 ${sharedLabel(a)} 의 책임자로 지정했습니다. 사유: ${REASON_SHARED_CREATE}\n` +
+    title: `공용 계정 관리 책임자 지정 — ${sharedLabel(a)}`,
+    body: `최고 관리자가 회원님을 ${sharedLabel(a)} 의 관리 책임자로 지정했습니다. 사유: ${REASON_SHARED_CREATE}\n` +
       '공용 계정 화면에서 접근 가능자 명단을 확인하십시오.',
     targetId: a.id,
     toPersonIds: [personId],
@@ -2100,7 +2100,9 @@ async function notifySharedAssigned(a: SharedRow, personId: string): Promise<voi
 }
 
 /** 공용 계정을 만들 때 남기는 권한 변경 사유(03-flows 21 "공용 계정을 만들 때", 03-decisions 9-2) */
-const REASON_SHARED_CREATE = '공용 계정 만들기'
+const REASON_SHARED_CREATE = '공용 계정 등록'
+/** 2026-12-31 용어 통일 이전에 저장된 같은 사유 — 이미 대기 중인 이관을 판정할 때만 읽는다(새로 저장하지 않는다) */
+const REASON_SHARED_CREATE_BEFORE = '공용 계정 만들기'
 
 /**
  * 이관 대기 중인 공용 계정 가운데 그 지정이 **공용 계정을 만들며** 고른 것 — 대기 칸을 채운 `permission_change(MANAGER · 요청)`
@@ -2108,7 +2110,7 @@ const REASON_SHARED_CREATE = '공용 계정 만들기'
  */
 async function pendingByCreator(accountIds: string[]): Promise<Set<string>> {
   const reasons = await latestRequestReasons('shared', accountIds)
-  return new Set([...reasons].flatMap(([id, reason]) => (reason === REASON_SHARED_CREATE ? [id] : [])))
+  return new Set([...reasons].flatMap(([id, reason]) => (reason === REASON_SHARED_CREATE || reason === REASON_SHARED_CREATE_BEFORE ? [id] : [])))
 }
 
 /** 대기 중인 지정을 거둔다 — 최고 관리자만. `permission_change(MANAGER · 취소)`. */
@@ -2142,7 +2144,7 @@ async function sharedPendingFor(tx: Prisma.TransactionClient, ctx: Ctx, accountI
  * 한 트랜잭션이다.
  */
 export async function confirmSharedResponsible(ctx: Ctx, input: { accountId: string; access: string[] }): Promise<void> {
-  if (input.access.length === 0) throw new Invalid('책임자를 맡을 때는 접근 가능자 명단을 함께 적어야 합니다.')
+  if (input.access.length === 0) throw new Invalid('관리 책임자를 맡을 때는 접근 가능자 명단을 함께 입력해야 합니다.')
   await prisma.$transaction(async (tx) => {
     const a = await sharedPendingFor(tx, ctx, input.accountId)
     assertOpen(a.status)
@@ -2287,7 +2289,7 @@ export async function createAccountRequest(ctx: Ctx, input: RequestInput): Promi
     kind: 'ACCOUNT_REQUEST',
     href: `/software/${input.softwareId}`,
     title: `할당·해제 요청 — ${created.swName}`,
-    body: `${input.kind === 'ASSIGN' ? '할당' : '해제(반납)'} 요청이 들어왔습니다.${reason ? ` 사유: ${reason}` : ''}\n` +
+    body: `${input.kind === 'ASSIGN' ? '할당' : '해제'} 요청이 들어왔습니다.${reason ? ` 사유: ${reason}` : ''}\n` +
       `${PATH_REQUESTS} 에서 처리하십시오.`,
     targetId: input.softwareId,
     dedupeKey: `account-request:${created.id}`,
@@ -2351,7 +2353,7 @@ export async function handleAccountRequest(ctx: Ctx, input: HandleInput): Promis
   if (req.status !== 'PENDING') throw new Conflict('이미 처리된 요청입니다.')
   const self = ctx.personId !== null && ctx.personId === req.personId
   const note = noteOf(input.note)
-  if (self && !note) throw new Invalid('자기 요청을 처리할 때는 처리 사유를 적어야 합니다.')
+  if (self && !note) throw new Invalid('자기 요청을 처리할 때는 처리 사유를 입력해야 합니다.')
   const byManager = asManager(ctx, req.software)
   const mark: Mark = { byManager, requestId: req.id, path: PATH_REQUESTS }
   const sw = req.software
@@ -3056,8 +3058,8 @@ const seatMasked = (hint: string): string => `····${hint}`
 
 function seatReasonText(raw: unknown): string {
   const reason = typeof raw === 'string' ? raw.trim() : ''
-  if (!reason) throw new Invalid('변경 사유를 적어야 합니다.')
-  if (reason.length > SEAT_REASON_MAX) throw new Invalid(`변경 사유는 ${SEAT_REASON_MAX}자까지 적을 수 있습니다.`)
+  if (!reason) throw new Invalid('변경 사유를 입력해야 합니다.')
+  if (reason.length > SEAT_REASON_MAX) throw new Invalid(`변경 사유는 ${SEAT_REASON_MAX}자까지 입력할 수 있습니다.`)
   return reason
 }
 

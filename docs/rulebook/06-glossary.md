@@ -1,6 +1,6 @@
 # 06 용어
 
-> v4.16 · 2026-12-30 · 알림 권한 함수 이름을 코드와 일치시킴 · 화면 표기 · 작업명 · 상태값은 별도 문서에 있다(03-decisions 13-382).
+> v4.17 · 2026-12-31 · 용어 통일(리뷰 R-381) · v4.16 · 2026-12-30 · 알림 권한 함수 이름을 코드와 일치시킴 · 화면 표기 · 작업명 · 상태값은 별도 문서에 있다(03-decisions 13-382).
 
 같은 것을 다른 이름으로 호출하면 코드가 흩어진다. 아래 표의 이름만 쓴다.
 
@@ -8,8 +8,9 @@
 
 | 문서 | 절 |
 |---|---|
-| 이 문서 | 이름은 뜻을 담는다 · 자산 · 사람과 조직 · 소프트웨어와 계약 · 알림 · 퇴사와 파기 · 분류 옮기기 · 의견 · 표의 한국어 이름 · 제품 이름 · 함수 이름 · 한국어 문구 |
-| `06-glossary-screens.md` | 화면 표기 단어집 · 쓰지 않는 말 · 바꾼 이름 |
+| 이 문서 | 이름은 뜻을 담는다 · 자산 · 사람과 조직 · 소프트웨어와 계약 · 알림 · 퇴사와 파기 · 분류 이동 · 의견 · 표의 한국어 이름 · 제품 이름 · 함수 이름 · 한국어 문구 |
+| `06-glossary-screens.md` | 같은 뜻은 한 단어 · 화면 표기 단어집 |
+| `06-glossary-retired.md` | 쓰지 않는 말 · 바꾼 이름 |
 | `06-glossary-changes.md` | 변경 이력의 작업명 |
 | `06-glossary-status.md` | 상태값 |
 
@@ -43,7 +44,7 @@
 | 점수에서 정하는 자산의 중요도 | `securityGrade(c, i, a)` (`core/domain`, 저장하지 않고 계산) | 보안 등급 (1등급 · 2등급 · 3등급) | 중요도 등급, CIA 합계 |
 | 그 자산을 맡은 사람 | `managerId` | 관리 책임자 | owner, 담당자 |
 | 분류별 속성 묶음 | `attrs` | **상세 정보** | 사양, 속성(속성 정의 화면의 말과 섞인다) |
-| 자산·계정을 사람에게 붙이는 일 | `ASSIGN` | **할당** | 배정(2026-11-23 에 물림) |
+| 자산·계정을 사람에게 붙이는 일 | `ASSIGN` | **할당** | 배정(2026-11-23 에 물림) · 부여 · 지정(2026-12-31 — 권한은 부여, 관리 책임자는 지정) |
 | 등급 출처 | `ciaSource` | — | inherited, isManual |
 | 자산을 들인 날 | `purchasedAt` | **취득일** | 구매일, 구매일자, 산 날 (2026-11-25 운영자 — U-12 에서 화면 · CSV 머리를 고친다. CSV 예약 라벨은 예전 머리 "구매일" 도 같은 칸으로 알아본다) |
 | 내보내기 파일을 만듦 | `EXPORT_GENERATED` | 내보내기 생성 | export, 다운로드 (2026-11-25, step-U U-12i) |
@@ -102,7 +103,7 @@ service·api·화면은 이 둘을 직접 호출하지 않고 `can*` 정책 함�
 | 계정 | `account` | 계정 | credential, login |
 | 그 계정을 쓰는 임직원 | `personId` | 사용자 | 한국어 "보유자" |
 | 공용 계정 | `sharedAccount` | 공용 계정 | commonAccount, groupAccount |
-| 공용 계정 책임자 | `sharedAccountResponsibleId` / `shared_account_responsible_id` | 책임자 | `ownerId`(소유자로 읽힌다) |
+| 공용 계정 책임자 | `sharedAccountResponsibleId` / `shared_account_responsible_id` | 관리 책임자 | `ownerId`(소유자로 읽힌다) |
 | 여럿이 쓰는 기기의 사용 조직 | `sharedOrgId` / `shared_org_id` | 공용 · 사용 조직 | 공유 기기, 공동 사용자(13-321 · 리뷰 R-273 — 자산 사용자 칸의 값 "공용") |
 | 그 소프트웨어의 관리자 계정인가 | `isAdmin` (`software_account` 의 칸) | 관리자 | — |
 | 회사 계정으로 승인됐지만 소프트웨어와 이어지지 않은 외부 앱(2026-12-26, 13-359 · 리뷰 R-301) | `unlistedApp` / `unlisted_app` | 등록되지 않은 앱 | saas app, shadow IT, 섀도 IT, 미등록 앱 |
@@ -113,7 +114,7 @@ service·api·화면은 이 둘을 직접 호출하지 않고 `can*` 정책 함�
 | 다시 사지 않을 자산 표시 (13-187) | `noReplace` (`asset` 의 칸) | 교체 안 함 | `noRenew`(계약 갱신과 섞인다) |
 | 한 달 치 감가상각 금액 (13-187) | `monthlyDepreciation` (`core/domain/depreciation.ts`) | 감가상각 | 상각비, `amortization`(월간 비용과 섞인다) |
 | 지금까지 감가상각한 금액 합 (13-187) | `accumulatedDepreciation` | 감가액(누계) | 누적 감가상각액, 감가 |
-| 취득가 − 감가액(누계) (13-187) | `residualValue` | 잔존가 | 남은 가치, 장부가, `bookValue` |
+| 구매가 − 감가액(누계) (13-187) | `residualValue` | 잔존가 | 남은 가치, 장부가, `bookValue` |
 | 폐기 · 분실 확정 때 남아 있던 잔존가 (13-187) | `disposalLoss` | 처분 손실 | 폐기 비용, 손상차손 |
 | 기간 안에 내용연수가 끝나는 자산의 구매가 합 (13-188) | `replacementEstimate` | 교체 예상가 | 교체 예정 금액, 교체 비용 |
 | 내년 예상 인상률 · 관리자가 적은 값 (13-189) | `expectedRaisePct` (`software` 의 칸) | 예상 인상률 · 관리자 값 | 인상 예정률 |
@@ -133,10 +134,10 @@ service·api·화면은 이 둘을 직접 호출하지 않고 `can*` 정책 함�
 | 쓰는 좌석이 보유 좌석보다 많음 (34 / 33) | — (계산값) | 시트 초과 · "1시트 초과"(13-194) | 좌석 넘침 (2026-11-25 운영자 — U-12 에서 화면 · 코드를 고친다) |
 | 임직원이 보내는 라이선스 요청 | `account_request` | 할당 · 해제 요청 | 신청, 티켓 |
 | 비용으로 세는 좌석 수 — 상한이 있으면 `max(상한, 사용)`, 없으면 사용(2026-12-01, 03-decisions 13-74 · 리뷰 R-38) | `countedSeats` (`core/domain/plan-cost.ts`) | 셀 좌석 | 과금 좌석, billable |
-| 플랜 단가로 센 한 달 비용 = 단가 × 셀 좌석 | `planMonthlyCost` (`core/domain/plan-cost.ts`) | 플랜 단가(비용 파일 · 이달 분 표의 줄 · 플랜 요약 표의 월간 비용 칸) | 단가 비용, 좌석 비용 |
+| 플랜 단가로 센 한 달 비용 = 단가 × 셀 좌석 | `planMonthlyCost` (`core/domain/plan-cost.ts`) | 시트당 단가(비용 파일 · 이달 분 표의 줄 · 플랜 요약 표의 월간 비용 칸) | 단가 비용, 좌석 비용 |
 | 플랜을 따로 두지 않는 소프트웨어의 플랜(이름 없음) | `isDefault` (`license_plan` 의 칸) | — (이름을 숨김, 소프트웨어 등록 칸에 상한 · 단가) | 무명 플랜, 가상 플랜 |
-| 단가 플랜의 달별 좌석 · 단가 기록 | `planSeatMonth` / `plan_seat_month` | 플랜 달별 좌석 | 좌석 스냅숏, seat history |
-| 단가 플랜을 덮어 비용에 넣지 않는 계약 줄의 비고 | — | 단가로 셈 | 제외, 무시 |
+| 단가 플랜의 월별 좌석 · 단가 기록 | `planSeatMonth` / `plan_seat_month` | 플랜 월별 시트 | 좌석 스냅숏, seat history |
+| 단가 플랜을 덮어 비용에 넣지 않는 계약 줄의 비고 | — | 단가 기준 | 제외, 무시 |
 
 **범주어 "소프트웨어" 는 설치형만이 아니다.** SaaS·내부 시스템·패키지 셋을 담는 상위 개념이다(02-data-model). 좁은 쪽이 `PACKAGE` 다. 라벨 묶음의 코드 이름은 `softwareType`, 지원 종료 판정은 `eolVerdict` 로 한 곳에만 둔다.
 
@@ -160,7 +161,7 @@ service·api·화면은 이 둘을 직접 호출하지 않고 `can*` 정책 함�
 | 앱이 만든 알림 한 건 | `notification` (`notification_log`) | 알림 | message, alert(운영 경보와 섞인다) |
 | 알림의 종류 | `kind` (`NotifyKind`) | 종류 | type, category |
 | 한 계정에 들어온 알림의 자리 | `inbox` (`notification_inbox`) | 알림함 | mailbox, feed |
-| 최고 관리자가 정한, 그 종류를 받는 계정 | `receiver` (`notification_receiver`) | 받는 계정 | subscriber, assignee(계정 "할당" 과 섞인다) |
+| 최고 관리자가 정한, 그 종류를 받는 계정 | `receiver` (`notification_receiver`) | 수신 계정 | subscriber, assignee(계정 "할당" 과 섞인다) |
 | 그 종류를 받을 권한이 있는가 | `canReceive` | 받을 권한이 있는 사람 | — |
 | 읽은 시각 | `readAt` | 읽음 · 안 읽음 | seen, checked |
 | 메신저로도 보낼 종류 | `notifyChannels.slack`(열쇠 이름은 지난 기록과 맞추려 그대로 둔다, 리뷰 R-234) | 메신저 발송 | critical(무엇이 중요한지는 이 목록이 정한다) |
@@ -169,7 +170,7 @@ service·api·화면은 이 둘을 직접 호출하지 않고 `can*` 정책 함�
 | 앱 알림을 보낼 Slack 채널 | `slackChannel` (`slack_connection`) | 발송 채널 | room, 채널 코드 |
 | Slack 앱의 봇 토큰 | `slackToken` | Slack 토큰 | API 키, 봇 키 |
 
-받는 계정을 정하는 일의 화면의 말은 "받는 계정 정하기" 다. 소프트웨어 계정의 할당(`ACCOUNT_ASSIGN`)과 섞이지 않도록 다른 말을 쓴다. 이 말은 물러난 말이 아니라 쓰는 자리가 다른 말이다 — 소프트웨어 계정 화면에서는 그대로 "할당" 이다.
+수신 계정을 지정하는 일의 화면의 말은 "수신 계정 변경" 이다. 소프트웨어 계정의 할당(`ACCOUNT_ASSIGN`)과 섞이지 않도록 다른 말을 쓴다. 이 말은 물러난 말이 아니라 쓰는 자리가 다른 말이다 — 소프트웨어 계정 화면에서는 그대로 "할당" 이다.
 
 ## 퇴사와 파기 (2026-11-19, 03-flows 18)
 
@@ -184,13 +185,13 @@ service·api·화면은 이 둘을 직접 호출하지 않고 `can*` 정책 함�
 
 "파기" 와 "정리" 를 섞지 않는다. 정리(`*_PURGE`)는 보관 기간이 지난 **기록 표의 줄을 삭제하는** 예약 작업이고, 파기는 **사람 행을 가리는** 최고 관리자의 동작이다.
 
-## 분류 옮기기 (2026-11-19, 03-flows 20)
+## 분류 이동 (2026-11-19, 03-flows 20)
 
 | 뜻 | 쓸 이름 | 화면의 말 | 쓰지 말 것 |
 |---|---|---|---|
-| 분류를 다른 상위 아래로 옮김 | `moveClass` (`CLASS_MOVE`) | 옮기기 | reparent, relocate, change parent(이름 · 코드 수정인 `update` 와 섞인다) |
-| 옮기기 전에 보이는 영향 | `getClassMoveImpact` (`ClassMoveImpactDto`) | 옮기면 바뀌는 것 | preview(화면마다 뜻이 다르다) |
-| 새 자리에서 없어지는 상속 속성 | `removed` | 빠지는 속성 | deleted(값은 지우지 않는다) |
+| 분류를 다른 상위 아래로 옮김 | `moveClass` (`CLASS_MOVE`) | 이동 | reparent, relocate, change parent(이름 · 코드 수정인 `update` 와 섞인다) |
+| 이동 전에 보이는 영향 | `getClassMoveImpact` (`ClassMoveImpactDto`) | 변경되는 내용 | preview(화면마다 뜻이 다르다) |
+| 새 자리에서 없어지는 상속 속성 | `removed` | 제외되는 속성 | deleted(값은 지우지 않는다) |
 | 새 자리에서 필수가 되는 속성 | `newlyRequired` | 새로 필수가 되는 속성 | — |
 
 ## 의견 (2026-12-01, 03-decisions 13-71 · 13-75, 리뷰 R-46)
@@ -228,12 +229,12 @@ service·api·화면은 이 둘을 직접 호출하지 않고 `can*` 정책 함�
 | `OsEol` | OS 지원 종료 |
 | `HwSupport` | 기기 지원 종료 |
 | `NotificationLog` | 알림 이력 |
-| `NotificationReceiver` | 알림 받는 계정 |
+| `NotificationReceiver` | 알림 수신 계정 |
 | `NotificationInbox` | 알림함 |
 | `LoginLock` | 로그인 차단 |
 | `PermissionChange` | 권한 변경 이력 |
 | `PersonDisposal` | 임직원 개인정보 파기 이력 |
-| `PlanSeatMonth` | 플랜 달별 좌석 |
+| `PlanSeatMonth` | 플랜 월별 시트 |
 | `EndpointStatus` | PC 보안 상태 |
 | `EndpointCollectRun` | PC 보안 상태 수집 실행 |
 | `CloudResource` | 클라우드 자원 목록 |

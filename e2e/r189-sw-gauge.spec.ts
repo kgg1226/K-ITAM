@@ -173,7 +173,7 @@ test('같은 꼴 — 상세 · 플랜 요약 · 대시보드 · 임직원 · 자
   await page.goto(`/ko/software/${ids.chat}`)
   await page.evaluate(() => { document.documentElement.dataset.theme = 'light' })
   await expect(page.locator('.sw-grid')).toHaveCount(0)
-  const kpi = page.locator('.software-detail__summary > div').filter({ has: page.locator('dt', { hasText: '이용자 / 시트' }) })
+  const kpi = page.locator('.software-detail__summary > div').filter({ has: page.locator('dt', { hasText: '사용자 / 시트' }) })
   await expect(kpi.getByRole('img')).toHaveAttribute('aria-label', '시트 2개 가운데 2개 사용, 1시트 초과')
   expect(await width(kpi.locator('.seat__bar > span'))).toBe(100)
   await shot(page, 'r189-software-detail-card', page.locator('.software-detail__summary'))

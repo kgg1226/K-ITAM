@@ -65,5 +65,5 @@ test('차 — 접속 보안: IP 칸에 주소가 아닌 글을 넣으면 "~십�
   await page.locator('.ip-guard__add input').first().fill('본사')
   await page.locator('.ip-guard__add input').nth(1).fill('e2e R-66')
   await page.click('.ip-guard__add button[type=submit]')
-  await expect(page.locator('.ip-guard__add').locator('..').getByRole('alert')).toContainText('IPv4 주소나 대역으로 적으십시오.')
+  await expect(page.locator('.ip-guard__add').locator('..').getByRole('alert')).toContainText('IPv4 주소나 대역으로 입력하십시오.')
 })

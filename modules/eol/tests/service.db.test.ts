@@ -264,7 +264,7 @@ describe('확인 기록', () => {
     await eolRow({ release: '11-24h2', edition: 'w', eolDate: FUTURE })
     await upsertHwSupport(admin, { model: 'Nova T14', maxOs: 'windows 11-24h2' })
 
-    await confirmEol(admin, { assetId: a.id, note: '벤더 문서 확인' })
+    await confirmEol(admin, { assetId: a.id, note: '제조사 문서 확인' })
     const { rows } = await listEolAssets(admin)
     expect(rows[0]!.confirmedAt).not.toBeNull()
     expect(rows[0]!.needsRecheck).toBe(false)
@@ -273,7 +273,7 @@ describe('확인 기록', () => {
     const saved = await prisma.eolReview.findFirstOrThrow()
     expect(saved.verdict).toBe('UPGRADE')
     expect(saved.osRelease).toBe('10-22h2')
-    expect(saved.note).toBe('벤더 문서 확인')
+    expect(saved.note).toBe('제조사 문서 확인')
   })
 
   it('확인은 eol_review 한 줄이 이력이다 — change_log 를 따로 남기지 않는다 (03-service)', async () => {

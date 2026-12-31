@@ -74,7 +74,7 @@ const opensPii = (f: FieldSpec, before: VisibilityValue, after: VisibilityValue)
 export async function saveVisibility(ctx: Ctx, input: VisibilityInput): Promise<{ changed: number }> {
   requireAdmin(ctx)
   const reason = input.reason?.trim() ?? ''
-  if (!reason) throw new Invalid('변경 사유를 적어야 합니다.')
+  if (!reason) throw new Invalid('변경 사유를 입력해야 합니다.')
   if (reason.length > REASON_MAX) throw new Invalid(`변경 사유는 ${REASON_MAX}자까지입니다.`)
   const declared = new Map(visibilityFieldsOf().map((f) => [f.key, f]))
   const unknown = Object.keys(input.changes).filter((k) => !declared.has(k))

@@ -3,7 +3,7 @@ import { ensurePeople, pickPerson, uniqueTag } from './helpers'
 
 /**
  * 자산 목록의 행 선택 · 일괄 처리 막대 · 페이지 이동(03-decisions ⑩ S-5 · 13-10 ~ 13-13, step-U U-12c, 시안 Ex02).
- * 막대의 단추는 "사용자 지정" · "상태 변경"(폐기 없음, 13-10). 위치 변경은 없고(13-11), 선택 항목 내보내기는 `evidence.spec` 이 본다(13-12, U-12i).
+ * 막대의 단추는 "할당" · "상태 변경"(폐기 없음, 13-10). 위치 변경은 없고(13-11), 선택 항목 내보내기는 `evidence.spec` 이 본다(13-12, U-12i).
  * 한 쪽 건수는 10 · 25 · 50 · 100 · 250 · 500, 고른 행은 쪽을 넘겨도 남고 거르기를 바꾸면 풀린다(13-13).
  * 빈 DB 를 전제하지 않는다 — 검색어로 자기가 만든 자산만 걸러 본다.
  */
@@ -56,18 +56,18 @@ test('자산 목록 — 행을 골라 사용자를 한꺼번에 지정하면 건
   const bar = page.getByRole('region', { name: '선택한 항목 일괄 처리' })
   await expect(bar).toContainText('4개 선택')
 
-  // ── 사용자 지정 — 사람을 고르기 전에는 "지정" 이 막혀 있다 ──
-  await bar.getByRole('button', { name: '사용자 지정' }).click()
-  await expect(bar.getByRole('button', { name: '지정', exact: true })).toBeDisabled()
+  // ── 할당 — 사람을 고르기 전에는 "할당" 이 막혀 있다 ──
+  await bar.getByRole('button', { name: '할당' }).click()
+  await expect(bar.getByRole('button', { name: '할당', exact: true })).toBeDisabled()
   await pickPerson(bar, bar.locator('#bulk-holder'), first.name)
-  await bar.getByRole('button', { name: '지정', exact: true }).click()
+  await bar.getByRole('button', { name: '할당', exact: true }).click()
 
   // ── 건별 결과 — 둘은 지정(자산번호로), 쓰는 중 · 수리 중이던 둘은 이유와 함께 못 함 · 고른 채로 남음 ──
   const doneBox = page.locator('.bulk-result .field-done')
-  await expect(doneBox.locator('p')).toHaveText('2대를 지정했습니다.')
+  await expect(doneBox.locator('p')).toHaveText('2대를 할당했습니다.')
   await expect(doneBox.locator('li')).toHaveText([a.assetNo, b.assetNo])
   const failed = page.locator('.bulk-result .field-error')
-  await expect(failed).toContainText('2대는 지정하지 못했습니다')
+  await expect(failed).toContainText('2대는 할당하지 못했습니다')
   await expect(failed.locator('li')).toHaveCount(2)
   const whyC = failed.locator('li').filter({ hasText: c.assetNo })
   const whyD = failed.locator('li').filter({ hasText: d.assetNo })
@@ -89,7 +89,7 @@ test('자산 목록 — 행을 골라 사용자를 한꺼번에 지정하면 건
   await expect(row(d.assetNo)).toContainText('수리 중')
 
   // ── 선택 해제 → 막대가 사라진다 ──
-  await bar.getByRole('button', { name: '선택 해제' }).click()
+  await bar.getByRole('button', { name: '선택 해제', exact: true }).click()
   await expect(page.getByRole('region', { name: '선택한 항목 일괄 처리' })).toHaveCount(0)
 
   // ── 넘친 쪽 번호는 마지막 쪽으로 — 빈 쪽을 보이지 않는다 ──
@@ -173,7 +173,7 @@ test('쪽 크기 · 쪽을 넘긴 선택 — 여섯 값, 없는 값은 50, 고�
   const bar = page.getByRole('region', { name: '선택한 항목 일괄 처리' })
   await expect(bar).toContainText('2개 선택')
   await expect(bar).not.toContainText('다른 페이지')
-  await page.getByRole('navigation', { name: '페이지 이동' }).getByRole('link', { name: '2쪽' }).click()
+  await page.getByRole('navigation', { name: '페이지 이동' }).getByRole('link', { name: '2페이지' }).click()
   await expect(page).toHaveURL(/page=2/)
   await expect(table).toHaveCount(2)
   await expect(bar).toContainText('2개 선택 · 다른 페이지에서 선택한 2대 포함')
@@ -187,7 +187,7 @@ test('쪽 크기 · 쪽을 넘긴 선택 — 여섯 값, 없는 값은 50, 고�
   await pick(made[11]!.assetNo).check()
 
   // ── 1쪽으로 돌아가면 둘이 여전히 골라져 있다 ──
-  await page.getByRole('navigation', { name: '페이지 이동' }).getByRole('link', { name: '1쪽' }).click()
+  await page.getByRole('navigation', { name: '페이지 이동' }).getByRole('link', { name: '1페이지' }).click()
   await expect(pick(made[0]!.assetNo)).toBeChecked()
   await expect(pick(made[1]!.assetNo)).toBeChecked()
   await expect(bar).toContainText('3개 선택 · 다른 페이지에서 선택한 1대 포함')

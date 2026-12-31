@@ -16,7 +16,7 @@ export const ko = {
   exportFailed: '처리하지 못했습니다. 잠시 뒤 다시 시도하십시오.',
   exportSource: { ui: '화면', csv: 'CSV', api: 'API', system: '시스템' } as Record<string, string>,
   exportYes: '예',
-  exportNo: '아니오',
+  exportNo: '아니요',
   exportReadyTitle: (period: string) => `${period} 월간 내보내기를 만들었습니다`,
   exportReadyBody: (period: string, files: number) => `${period} 말일 기준 묶음(파일 ${files}개)을 만들었습니다. 내보내기 화면에서 받습니다.`,
   exportFailTitle: (period: string) => `${period} 월간 내보내기를 만들지 못했습니다`,
@@ -59,13 +59,13 @@ export const ko = {
   pickedAssetsLabel: (n: number) => `자산 목록 — 선택한 ${countText(n)}대`,
   pickedReset: '전체로 변경',
   changesFilteredLabel: (text: string) => `변경 이력 — 필터 조건(${text})`,
-  changesPresetReset: '조건 해제',
+  changesPresetReset: '필터 해제',
   // 자산 목록 화면의 거르기로 왔을 때(03-decisions 13-183, screens 내보내기 "자산 목록의 조건으로 왔을 때")
   assetsFilteredLabel: (text: string, n: number) => `자산 목록 — 필터 조건(${text}) ${countText(n)}대`,
   /** 생성 기록 · 목록.txt 의 대상 — 거른 조건의 말에는 사람 이름이 들 수 있어 적지 않는다(조건 값은 기록의 "후" 에) */
   assetsFilteredRecord: (n: number) => `자산 목록 — 필터 조건 ${countText(n)}대`,
   filteredAssets: (n: number) => `필터 조건 ${countText(n)}대`,
-  assetsPresetReset: '조건 해제',
+  assetsPresetReset: '필터 해제',
   /** 거른 조건의 필터 버튼 줄 앞말 — 자산 목록 필터 줄의 이름과 같다 */
   assetsStatusSubject: '운영 상태',
   /** "값이 빈 자산" 거르기를 걸 수 없을 때(없는 정의 · 숨김) — 0건으로 걸린다(13-95 조건 3) */
@@ -86,10 +86,10 @@ export const ko = {
     superadmin: '최고 관리자', own: '개별 추가',
     group: (name: string) => `그룹: ${name}`, manager: (label: string) => `관리 책임자: ${label}`,
   },
-  periodMissing: '기간의 시작일과 종료일을 모두 적으십시오.',
+  periodMissing: '기간의 시작일과 종료일을 모두 입력하십시오.',
   formatLabel: '파일 형식',
   formatValue: 'CSV 묶음 (.zip)',
-  maskTitle: '개인정보 가리기',
+  maskTitle: '개인정보 마스킹',
   /** 마스킹 규칙 — 스위치 이름의 title · 화면 읽기 설명(13-390 ①). 변경 이력 · 로그인 이력을 골랐으면 뒤 문장을 잇는다 */
   maskRule: '이름은 가운데 글자를, 이메일은 앞 3글자를 제외한 부분을 마스킹합니다.',
   /** 가림을 끄면 스위치 아래 주황 한 줄(13-390 ④) */
@@ -119,8 +119,8 @@ export const ko = {
   rangeUnit: { year: '연 단위', month: '월 단위' } as Record<'year' | 'month', string>,
   rangeYearLabel: '연도',
   rangeYearOption: (year: number, count: number) => `${year}년 · ${count}개월`,
-  rangeFrom: '시작 달',
-  rangeTo: '끝 달',
+  rangeFrom: '시작 월',
+  rangeTo: '종료 월',
   rangeDownload: '다운로드',
   /** 버튼의 title — 선택한 기간에 묶음이 없는 달 수 */
   rangeSkipped: (n: number) => `묶음 없음 ${n}개월 제외`,

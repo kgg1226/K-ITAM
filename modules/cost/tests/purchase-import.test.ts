@@ -49,7 +49,7 @@ describe('줄 판정 — 03-flows 14-2 표', () => {
     expect(rows.map((r) => r.kind)).toEqual(['ERROR', 'CONTRACT', 'UPDATE', 'UNCHANGED', 'ERROR'])
     expect(rows[0]).toEqual({ rowNo: 2, kind: 'ERROR', reasons: ['자산번호를 찾을 수 없습니다: "NB-404"'] })
     expect(rows[2]).toEqual({ rowNo: 4, kind: 'UPDATE', assetId: 'id-NB-002', version: 3, set: { purchasePrice: '1000', purchasedAt: '2026-01-01' } })
-    expect(rows[4]).toMatchObject({ kind: 'ERROR', reasons: ['구매가는 0 이상의 원 단위 정수로 적으십시오.', '취득일은 YYYY-MM-DD 로 적으십시오.'] })
+    expect(rows[4]).toMatchObject({ kind: 'ERROR', reasons: ['구매가는 0 이상의 원 단위 정수로 입력하십시오.', '취득일은 YYYY-MM-DD 로 입력하십시오.'] })
     expect(countPurchaseJudged(rows)).toEqual({ updated: 1, unchanged: 1, contract: 1, error: 2 })
   })
 
@@ -63,7 +63,7 @@ describe('줄 판정 — 03-flows 14-2 표', () => {
       ['NB-001', '', '2026-02-30'], ['NB-002', '', '2026-12-18'], ['NB-003', '', '2026-12-17'],
     ], look([A('NB-001'), A('NB-002'), A('NB-003')]))
     expect(rows.map((r) => (r.kind === 'ERROR' ? r.reasons : r.kind))).toEqual([
-      ['취득일은 YYYY-MM-DD 로 적으십시오.'], ['취득일 — 미래 날짜 불가'], 'UPDATE',
+      ['취득일은 YYYY-MM-DD 로 입력하십시오.'], ['취득일 — 미래 날짜 불가'], 'UPDATE',
     ])
   })
 

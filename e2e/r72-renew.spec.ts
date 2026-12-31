@@ -101,7 +101,7 @@ test('갱신 — 곧 만료 "갱신" → 채워진 등록 화면 → 금액 고�
     await expect(page.getByLabel('시작일', { exact: true })).toHaveValue('1975/07/01')
     await expect(page.getByLabel('종료일', { exact: true })).toHaveValue('1976/06/30')
     const amount = page.locator('#amount')
-    await expect(amount).toHaveAccessibleDescription(/지난 계약 ₩1,200,000/)
+    await expect(amount).toHaveAccessibleDescription(/이전 계약 ₩1,200,000/)
     await amount.fill('1300000')
     const [saved] = await Promise.all([
       page.waitForResponse((r) => r.url().endsWith('/api/cost/contracts') && r.request().method() === 'POST'),

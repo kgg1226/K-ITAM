@@ -85,7 +85,7 @@ test('관리자 — ⋯ 에서 열어 예시 파일을 고쳐 올리고, 네 가
   await expect(steps.locator('[aria-current="step"]')).toHaveText('3미리보기')
   await expect(page.getByRole('heading', { name: '미리보기' })).toBeFocused()
   const counts = preview.locator('.purchase-import__counts')
-  await expect(counts).toHaveText(/변경\s*2\s*그대로\s*1\s*계약 연동\s*1\s*오류\s*2/)
+  await expect(counts).toHaveText(/변경\s*2\s*그대로\s*1\s*계약 연결\s*1\s*오류\s*2/)
   // 오류만 붉은색 — 계약 연동은 무채색
   await expect(counts.locator('.is-error')).toHaveText(/오류\s*2/)
   const red = await counts.locator('.is-error').evaluate((e) => getComputedStyle(e).color)
@@ -96,7 +96,7 @@ test('관리자 — ⋯ 에서 열어 예시 파일을 고쳐 올리고, 네 가
   await expect(errs.nth(0)).toContainText('6행')
   await expect(errs.nth(0)).toContainText(`자산번호를 찾을 수 없습니다: "없는-${tag}"`)
   await expect(errs.nth(1)).toContainText('7행')
-  await expect(errs.nth(1)).toContainText('구매가는 0 이상의 원 단위 정수로 적으십시오.')
+  await expect(errs.nth(1)).toContainText('구매가는 0 이상의 원 단위 정수로 입력하십시오.')
   await expect(errs.nth(1)).toContainText('취득일 — 미래 날짜 불가')
   const apply = preview.getByRole('button', { name: '오류 2행을 빼고 2대 적용' })
   await expect(apply).toBeEnabled()
@@ -113,14 +113,14 @@ test('관리자 — ⋯ 에서 열어 예시 파일을 고쳐 올리고, 네 가
 
   await apply.click()
   const done = page.getByRole('region', { name: '적용' })
-  await expect(done.locator('.purchase-import__counts')).toHaveText(/변경\s*2\s*그대로\s*1\s*계약 연동\s*1\s*오류\s*2/)
+  await expect(done.locator('.purchase-import__counts')).toHaveText(/변경\s*2\s*그대로\s*1\s*계약 연결\s*1\s*오류\s*2/)
   await expect(steps.locator('[aria-current="step"]')).toContainText('적용')
   await shot(page, 'r192-done-light-1280')
 
   // 같은 파일을 다시 올리면 바뀐 두 줄도 그대로 — 적용할 줄이 없다
   await page.setInputFiles('#purchase-import-file', { name: `purchase-${tag}.csv`, mimeType: 'text/csv', buffer: Buffer.from(csv(rows)) })
   await page.getByRole('button', { name: '미리보기', exact: true }).click()
-  await expect(preview.locator('.purchase-import__counts')).toHaveText(/변경\s*0\s*그대로\s*3\s*계약 연동\s*1\s*오류\s*2/)
+  await expect(preview.locator('.purchase-import__counts')).toHaveText(/변경\s*0\s*그대로\s*3\s*계약 연결\s*1\s*오류\s*2/)
   await expect(preview.getByRole('button', { name: '적용', exact: true })).toBeDisabled()
 
   // 자산 상세 구매 정보 — 개별 입력 칸에 가져온 값
@@ -132,7 +132,7 @@ test('관리자 — ⋯ 에서 열어 예시 파일을 고쳐 올리고, 네 가
   await expect(box.getByRole('textbox', { name: '취득일' })).toHaveValue(shownDay('2026-03-02'))
   await shot(page, 'r192-asset-after-light-1280')
   await page.goto(`/ko/assets/${room!.id}`)
-  await expect(page.getByRole('region', { name: '구매 정보' }).locator('.tag')).toHaveText('계약 연동')
+  await expect(page.getByRole('region', { name: '구매 정보' }).locator('.tag')).toHaveText('계약 연결')
 
   await page.setViewportSize({ width: 390, height: 1000 })
   await page.goto('/ko/costs/purchase-import')

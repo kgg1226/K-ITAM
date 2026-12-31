@@ -112,7 +112,7 @@ test('권한 그룹을 만들고, 계정 메뉴에서 계정을 만들어 그 �
   // 마스킹을 끄면 주황 한 줄이 나타나고 화면 낭독기에도 읽힌다(role=status)
   const warn = form.locator('.exports__mask-off')
   await expect(warn).toHaveText('')
-  await form.getByRole('switch', { name: '개인정보 가리기' }).click()
+  await form.getByRole('switch', { name: '개인정보 마스킹' }).click()
   await expect(warn).toHaveText('이름과 이메일 원문이 저장되고, 최고 관리자에게 알림이 전송됩니다.')
   await expect(warn).toHaveAttribute('role', 'status')
 })

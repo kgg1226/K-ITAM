@@ -120,8 +120,8 @@ export type SaveCloudKeyResult = { key: string; missing: string[] }
 
 function reasonOf(raw: string): string {
   const reason = raw.trim()
-  if (!reason) throw new Invalid('변경 사유를 적어야 합니다.')
-  if (reason.length > REASON_MAX) throw new Invalid(`변경 사유는 ${REASON_MAX}자까지 적을 수 있습니다.`)
+  if (!reason) throw new Invalid('변경 사유를 입력해야 합니다.')
+  if (reason.length > REASON_MAX) throw new Invalid(`변경 사유는 ${REASON_MAX}자까지 입력할 수 있습니다.`)
   return reason
 }
 

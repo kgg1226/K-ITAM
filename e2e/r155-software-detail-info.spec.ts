@@ -94,7 +94,7 @@ test('소프트웨어 상세 — 요약 카드 다섯 · 플랜 요약 카드 ·
   await page.setViewportSize({ width: 1280, height: 1000 })
   await page.goto(url)
   // 이용자 / 시트 — 8 / 10, 게이지 80%(13-251 — 칸 격자를 없앰), 넘긴 시트는 붉은 글자
-  const seats = kpi(page, '이용자 / 시트')
+  const seats = kpi(page, '사용자 / 시트')
   await expect(seats.locator('.sd-kpi__big')).toHaveText('8 / 10')
   await expect(seats.getByRole('img')).toHaveAttribute('aria-label', '시트 10개 가운데 8개 사용, 1시트 초과')
   await expect(seats.locator('.seat__bar > span')).toHaveAttribute('style', /width: ?80%/)

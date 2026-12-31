@@ -122,7 +122,7 @@ describe('고치기 — 막는 것과 이력', () => {
     await asset('MON-2026-0001', t.mon.id, { usage: '테스트' })
 
     await expect(update(t.usage.id, { options: ['디자인', '테스트'] })).rejects.toThrow(
-      new Invalid('선택지 "개발" 를 쓰는 자산이 1대(폐기 1대 포함) 있어 뺄 수 없습니다.'),
+      new Invalid('선택지 "개발" 를 쓰는 자산이 1대(폐기 1대 포함) 있어 삭제할 수 없습니다.'),
     )
     // 이름 바꾸기는 빼고 더하는 것이다
     await expect(update(t.usage.id, { options: ['개발팀', '디자인', '테스트'] })).rejects.toThrow(Invalid)

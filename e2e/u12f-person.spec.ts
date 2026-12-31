@@ -112,13 +112,13 @@ test('라이선스 부여 — 선택만: 붙을 플랜과 빈 시트를 보이�
   await page.goto(`/ko/people/${p.id}?tab=licenses`)
   // 라이선스 부여는 평소 접혀 있다 — "라이선스 부여" 단추를 눌러 펼친다(13-119, 리뷰 R-47)
   await page.locator('.person-grant > summary').click()
-  const grant = page.getByRole('region', { name: /라이선스 부여/ })
+  const grant = page.getByRole('region', { name: /라이선스 할당/ })
   await grant.getByRole('searchbox').fill('0E2E 선택')
   // 플랜 · 관리자 · 좌석 고르기가 없다
   await expect(grant.getByRole('combobox')).toHaveCount(0)
   await expect(grant.getByRole('checkbox', { name: '관리자' })).toHaveCount(0)
   const rowGa = grant.getByRole('listitem').filter({ hasText: gaName })
-  await expect(rowGa).toContainText('기본 외 1 · 빈 시트 0')
+  await expect(rowGa).toContainText('기본 외 1 · 미사용 시트 0')
   await expect(grant.getByRole('listitem').filter({ hasText: naName })).toContainText('팀')
 
   await grant.getByRole('checkbox', { name: gaName }).check()
@@ -127,11 +127,11 @@ test('라이선스 부여 — 선택만: 붙을 플랜과 빈 시트를 보이�
   const box = grant.getByRole('alert')
   await expect(box).toContainText(`${gaName} · 기본`)
   await expect(box.locator('.seat-cap__num')).toHaveText('1/1')
-  await expect(grant.getByRole('button', { name: '2개 부여' })).toBeDisabled()
+  await expect(grant.getByRole('button', { name: '2개 할당' })).toBeDisabled()
   // 넘는 것을 빼면 줄이 사라지고 부여된다
   await grant.getByRole('checkbox', { name: gaName }).uncheck()
   await expect(box).toHaveCount(0)
-  await grant.getByRole('button', { name: '1개 부여' }).click()
+  await grant.getByRole('button', { name: '1개 할당' }).click()
 
   const owned = page.getByRole('region', { name: /보유 계정/ })
   await expect(owned.getByRole('row', { name: new RegExp(naName) })).toContainText('팀')

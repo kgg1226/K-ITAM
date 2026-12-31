@@ -37,7 +37,7 @@ export function ContractForm({
   software: SoftwareOpt[]
   /** 수정일 때만 들어온다. */
   contract?: ContractRowDto
-  /** 등록 화면을 대상이 채워진 채 열 때(소프트웨어 상세의 "계약 추가", screens.md). */
+  /** 등록 화면을 대상이 채워진 채 열 때(소프트웨어 상세의 "계약 등록", screens.md). */
   initial?: { softwareId: string; planId: string | null }
   /**
    * 새 계약의 기간 기본값 — 대상 열쇠(`contractTermKey`) → 지난 계약의 기간(직접이면 null). 갱신은 새 계약 추가다(리뷰 R-39).

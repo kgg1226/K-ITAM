@@ -20,7 +20,7 @@ import { ko } from './locales/ko'
 
 /**
  * 보증 만료를 며칠 앞까지 보나. 화면의 D-day 첫 단계와 같은 60일이다(design-system). 계약 갱신은 이 창이 아니라
- * 갱신 임박 `RENEW_SOON_DAYS`(90일)다 — 종류마다 할 일이 달라 창도 따로 둔다(03-decisions 13-103, 03-flows 13 "갱신 임박의 창").
+ * 90일 안 갱신 `RENEW_SOON_DAYS`(90일)다 — 종류마다 할 일이 달라 창도 따로 둔다(03-decisions 13-103, 03-flows 13 "90일 안 갱신의 창").
  */
 export const WINDOW_DAYS = 60
 

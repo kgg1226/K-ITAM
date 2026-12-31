@@ -20,7 +20,7 @@ ISMS-P 인증에 대응하는 IT 자산 관리 시스템(ITAM)이다. 제품 이
 | 실행해서 확인함 | `docs/implementation/verify.md` (모듈 화면은 `verify-screens.md` · 브라우저 자동 테스트는 `verify-e2e.md`) |
 | 배포·백업·스케줄을 건드림 | `docs/design/05-operations.md` (AWS 보안그룹·IAM·S3 는 `docs/design/08-cloud.md`) |
 | 라이브러리를 추가하려 함 | `docs/design/06-tech-choices.md` |
-| 이름이나 화면에 보일 말을 정함 | `docs/rulebook/06-glossary.md` (화면 문구는 `06-glossary-screens.md`) |
+| 이름이나 화면에 보일 말을 정함 | `docs/rulebook/06-glossary.md` (화면 문구는 `06-glossary-screens.md` "같은 뜻은 한 단어") |
 | 차단되거나 애매함 | `docs/rulebook/07-pitfalls.md` |
 | PR 을 올림 · 문서를 더하거나 옮김 | `docs/review/00-protocol.md` |
 | 사람이 정해야 할 것이 차단하고 있음 | `docs/review/03-decisions.md` |

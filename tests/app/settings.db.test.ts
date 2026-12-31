@@ -397,7 +397,7 @@ describe('관리자 설정 › 알림 · 메신저 — 메신저 선택(13-281, 
     expect(row).toEqual({ messenger: 'TEAMS', messengerWebhookUrl: null })
     const log = await prisma.changeLog.findMany({ where: { entityId: 'messenger' } })
     expect(log).toHaveLength(1)
-    expect(log[0]).toMatchObject({ label: '메신저 Slack → Microsoft Teams · 웹훅 주소 지움', before: { messenger: 'SLACK' }, after: { messenger: 'TEAMS' } })
+    expect(log[0]).toMatchObject({ label: '메신저 Slack → Microsoft Teams · 웹훅 주소 삭제', before: { messenger: 'SLACK' }, after: { messenger: 'TEAMS' } })
     expect(JSON.stringify(log)).not.toContain('secretEXAMPLE')
     // 같은 값이면 아무것도 바꾸지 않는다
     await saveMessenger(editor, 'TEAMS')

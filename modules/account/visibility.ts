@@ -6,7 +6,7 @@ import type { FieldSpec } from '@/core/domain/auth/visibility'
 
 export const fields = {
   seats: {
-    key: 'software.seats', area: 'software', label: '전체 시트 · 남은 시트', group: '소프트웨어', order: 1,
+    key: 'software.seats', area: 'software', label: '전체 시트 · 미사용 시트', group: '소프트웨어', order: 1,
     defaults: { general: true, manager: true },
   },
   plan: {
@@ -24,7 +24,7 @@ export const fields = {
   },
   /** 금액이라 항목이 `cost` 다. 비용은 위 층(cost)의 정보라 이 모듈이 자기 열쇠로 선언한다(05-questions U4-4). */
   planPrice: {
-    key: 'software.planPrice', area: 'cost', label: '플랜 단가', group: '소프트웨어', order: 5,
+    key: 'software.planPrice', area: 'cost', label: '시트당 단가', group: '소프트웨어', order: 5,
     defaults: { general: false, manager: false },
   },
   loginId: {
@@ -32,7 +32,7 @@ export const fields = {
     defaults: { general: false, manager: true },
   },
   access: {
-    key: 'shared.access', area: 'software', label: '접근자 명단', group: '공용 계정', order: 2,
+    key: 'shared.access', area: 'software', label: '접근 가능자 명단', group: '공용 계정', order: 2,
     defaults: { general: false, manager: true },
   },
 } as const satisfies Record<string, FieldSpec>

@@ -72,7 +72,7 @@ test('r287 기능 탭에서 끄면 확인 창에 숫자가 보이고, 끈 뒤 �
     await expect(dlg.locator('.features__keep')).toHaveText('데이터는 보관 기간 동안 남음 · 다시 켜면 그대로 돌아옵니다.')
     // 사유 없이 끄면 붉은 한 줄
     await dlg.getByRole('button', { name: '끄기' }).click()
-    await expect(dlg.getByRole('alert')).toHaveText('변경 사유를 적어야 합니다.')
+    await expect(dlg.getByRole('alert')).toHaveText('변경 사유를 입력해야 합니다.')
     await dlg.getByLabel('변경 사유').fill('테스트 — 실사를 쓰지 않음')
     await dlg.screenshot({ path: `${DIR}/off-dialog-1280-light.png` })
     await dlg.getByRole('button', { name: '끄기' }).click()

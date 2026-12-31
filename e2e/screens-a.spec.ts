@@ -32,7 +32,7 @@ test('소프트웨어 상세의 계정 탭 — 플랜 요약 표 · 플랜 칩, 
     await page.getByRole('link', { name: '플랜 추가' }).click()
     await expect(page).toHaveURL(/do=plan/)
     await page.fill('#plan-name', plan)
-    await page.click('.plan-form button:has-text("플랜 만들기")')
+    await page.click('.plan-form button:has-text("플랜 추가")')
     await expect(page).not.toHaveURL(/do=plan/)
     await expect(summary.filter({ hasText: plan })).toHaveCount(1)
   }
@@ -98,7 +98,7 @@ test('소프트웨어 상세의 계정 탭 — 플랜 요약 표 · 플랜 칩, 
   await expect(chips.first()).toHaveAttribute('aria-current', 'true')
   // 소프트웨어 열이 없다 — 이 화면이 그 소프트웨어다
   await expect(page.locator('.accounts thead')).not.toContainText('소프트웨어')
-  await expect(page.locator('.accounts thead th')).toHaveText(['선택', '사용자', '직무', '로그인 아이디', '플랜', '시트', '할당일', '처리'])
+  await expect(page.locator('.accounts thead th')).toHaveText(['선택', '사용자', '직무', '로그인 아이디', '플랜', '시트', '할당일', '작업'])
   const bodyRows = page.locator('.accounts tbody tr')
   await expect(bodyRows).toHaveCount(3)
 

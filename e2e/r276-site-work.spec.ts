@@ -184,7 +184,7 @@ test('자산 상세 작업 기록 · 이력 줄 · 목록 일괄 · 분기 검�
   await expect(page.locator('.work-condition')).toContainText('작업 종류: 부품 교체')
   await expect(page.locator('.work-condition')).toContainText(/작업일 \d{4} [1-4]분기 · \d+건/)
   await shot(page, 'changes-condition-light')
-  await page.getByRole('link', { name: '조건 해제' }).click()
+  await page.getByRole('link', { name: '필터 해제' }).click()
   await expect(page).toHaveURL(/\/ko\/settings\/changes\?entity=site_work$/)
   expect(errors).toEqual([])
 })

@@ -14,7 +14,7 @@ export const ko = {
   /** 가져오기 종류 선택의 이름(flows/integrity 14-0) — 자산 · 그 밖의 종류는 각 모듈이 등록한다 */
   importKindAsset: '자산',
   importKindLabel: '가져올 종류',
-  templateTitle: '예시 CSV 파일 다운로드',
+  templateTitle: '예시 파일 다운로드',
   templateManage: '속성 정의에서 관리 →',
   templateClasses: '가져올 분류',
   /** 고른 분류 칩 뒤에 화면 읽기 프로그램만 읽는 글(리뷰 R-252 — 링크에는 aria-pressed 를 쓸 수 없음) */
@@ -34,7 +34,7 @@ export const ko = {
   templateOptional: '선택',
   templateInherited: (name: string) => `${name}에서 물려받음`,
   templatePreview: '예시 파일 미리보기',
-  templateDownload: '예시 CSV 다운로드',
+  templateDownload: '예시 파일 다운로드',
   templatePick: '분류를 선택하십시오',
   uploadTitle: '파일 업로드',
   uploadDrop: 'CSV 파일을 드래그하거나 선택하십시오.',
@@ -97,7 +97,7 @@ export const ko = {
     DIFFERENT_ASSETS: '자산번호와 시리얼이 서로 다른 자산',
   } as Record<string, string>,
   importConflictsTitle: '건너뛴 충돌',
-  importNoOriginal: '원본이 보관 기간(1개월)이 지나 지워졌습니다.',
+  importNoOriginal: '원본이 보관 기간(1개월)이 지나 삭제되었습니다.',
   importDoneReady: '아직 적용하지 않았습니다. 확인하고 적용하거나 버립니다.',
   ignoredReason: (column: string) => ignoredReasonOf(column),
   actionLabel: {
@@ -109,7 +109,7 @@ export const ko = {
   revertHelp: '이 가져오기가 수정한 칸을 가져오기 전 값으로 복원합니다. 새로 등록한 자산과 상태 전이는 복원하지 않습니다.',
   revertWill: (n: number) => `복원할 자산 ${n}대`,
   revertSkip: (n: number) => `건너뛸 자산 ${n}대 — 가져오기 뒤에 또 변경되었습니다`,
-  revertSkipReason: { CHANGED_LATER: '뒤에 또 바뀜', EXPIRED: '3개월 지남' } as Record<string, string>,
+  revertSkipReason: { CHANGED_LATER: '뒤에 또 변경됨', EXPIRED: '3개월 지남' } as Record<string, string>,
   revertRun: '취소 실행',
   revertNothing: '복원할 자산이 없습니다.',
   revertCancel: '닫기',

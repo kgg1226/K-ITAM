@@ -53,7 +53,7 @@ test('플랜 요약 계약 칸 — 줄이 구분점으로 시작 · 끝나지 �
   await page.goto(`/ko/software/${swId}`)
   const rows = page.locator('.plan-summary tbody tr')
   await rows.filter({ hasText: '풀' }).getByRole('button', { name: '풀 플랜 더 보기' }).click()
-  await rows.filter({ hasText: '풀' }).getByRole('link', { name: '이 플랜의 계약 추가' }).click()
+  await rows.filter({ hasText: '풀' }).getByRole('link', { name: '이 플랜의 계약 등록' }).click()
   await addContract(page, /\/ko\/contracts\/new\?software=.+&plan=.+$/, `E2E 풀만 ${tag}`, 18)
 
   for (const theme of ['light', 'dark'] as const) {
