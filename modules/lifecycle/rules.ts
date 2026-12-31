@@ -688,7 +688,18 @@ export function lifeAxis(
 /** 경과 % = (오늘 − 취득일) ÷ 내용연수(13-252 ③). 둘 중 하나가 없으면 null */
 export function lifeElapsedPct(acquired: string | null, years: number | null, now: Date = new Date()): number | null {
   if (!acquired || !years || years <= 0) return null
-  return Math.round((daysBetween(acquired, kstToday(now)) / (years * 365.25)) * 100)
+  const today = kstToday(now)
+  // 미래 취득일(시작일이 미래인 구매 계약)은 "경과" 를 생략한다 — 음수 비율을 보이지 않는다(13-427 ③ · 리뷰 R-384)
+  if (acquired > today) return null
+  return Math.round((daysBetween(acquired, today) / (years * 365.25)) * 100)
+}
+
+/**
+ * 라이프사이클 축의 시작 — 취득일, 없거나 오늘(KST)보다 뒤이면 등록일(screens/lifecycle 2027-01-01, 03-decisions 13-427 ③ · 리뷰 R-384).
+ * 미래 취득일을 축의 시작으로 쓰면 길이 0일인 구간이 생긴다. 미래 취득일의 표시는 축에 더하지 않는다
+ */
+export function lifeAxisStart(acquired: string | null, registeredOn: string, now: Date = new Date()): string {
+  return acquired && acquired <= kstToday(now) ? acquired : registeredOn
 }
 
 // ── 핵심 자산 복구 계획(03-flows 40, 03-decisions 13-302 · 리뷰 R-256) ──

@@ -2,7 +2,8 @@
 // docs/rulebook/03-service.md 의 표를 그대로 구현한다.
 import { ZodError } from 'zod'
 import { Conflict, DuplicateAsset, Forbidden, Invalid, NotFound, TransitionDenied, type DuplicateAssetDto } from '@/core/domain/errors'
-import { transitionText } from '@/core/locales/ko'
+import { common, transitionText } from '@/core/locales/ko'
+import { hasBadText } from '@/core/domain/bad-text'
 import { CHANGE_FIELD_WORDS } from '@/core/domain/change-words'
 
 /** Prisma 오류 코드 → 상태 코드. 여기서 걸러내지 않으면 전부 500 으로 샌다. */
@@ -34,7 +35,7 @@ export function toResponse(e: unknown): Response {
     return Response.json({ message: '본문이 올바른 JSON 이 아닙니다.' }, { status: 400 })
   }
   if (e instanceof Invalid) {
-    return Response.json({ message: e.message }, { status: 400 })
+    return Response.json(e.field ? { message: e.message, field: e.field } : { message: e.message }, { status: 400 })
   }
   // 전이 거부는 코드만 실려 온다 — 화면의 말로 바꾸는 곳이 여기다(리뷰 50). Conflict 보다 먼저 본다.
   if (e instanceof TransitionDenied) {
@@ -93,9 +94,28 @@ export function handler<T extends unknown[]>(
 ): (...args: T) => Promise<Response> {
   return async (...args: T) => {
     try {
+      await rejectBadText(args[0])
       return await fn(...args)
     } catch (e) {
       return toResponse(e)
     }
   }
+}
+
+/**
+ * 저장 요청 본문의 널 문자 · 짝이 없는 유니코드 글자 → 400(03-decisions 13-427 · 리뷰 R-384). PostgreSQL 은 글자 값의 U+0000 과 깨진
+ * UTF-16 을 거부해 500 이 되었다 — api 마다 고치지 않고 모든 쓰기가 지나는 이 한 곳에서 본다. JSON 본문만 본다(파일 업로드는 각 가져오기가
+ * 글자 판정을 따로 한다). 원래 요청은 그대로 두고 사본을 읽는다. JSON 이 아니면 여기서 판정하지 않는다 — 핸들러의 `req.json()` 이 400 으로 낸다.
+ * 조회 조건은 `queryText`(13-425 ④)가 따로 처리한다.
+ */
+async function rejectBadText(req: unknown): Promise<void> {
+  if (!(req instanceof Request) || req.method === 'GET' || req.method === 'HEAD') return
+  if (!(req.headers.get('content-type') ?? '').toLowerCase().includes('application/json')) return
+  let body: unknown
+  try {
+    body = JSON.parse(await req.clone().text())
+  } catch {
+    return
+  }
+  if (hasBadText(body)) throw new Invalid(common.badCharacter)
 }

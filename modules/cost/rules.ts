@@ -1829,8 +1829,8 @@ export function judgePurchaseRows(
     if (!no) reasons.push(ko.purchaseImport.blank('자산번호'))
     const price = priceRaw === '' ? null : parsePurchasePrice(priceRaw)
     if (priceRaw !== '' && price === null) reasons.push(ko.purchaseImport.price)
-    if (dayRaw !== '' && !isRealDay(dayRaw)) reasons.push(ko.purchaseImport.day)
-    else if (dayRaw !== '' && dayRaw > look.today) reasons.push(ko.purchaseImport.future)
+    const dayProblem = dayRaw === '' ? null : acquiredDayProblem(dayRaw, look.today)
+    if (dayProblem) reasons.push(ko.purchaseImport[dayProblem])
     if (no && (seen.get(no) ?? 0) > 1) reasons.push(ko.purchaseImport.twice)
     const a = no ? byNo.get(no) : undefined
     if (no && !a) reasons.push(ko.purchaseImport.noAsset(no))
@@ -1978,4 +1978,14 @@ export function costParts(
   }).filter((c) => c.krw > 0n)
   const planKrw = picked('MONTHLY') ? accruals.filter((a) => a.plan).reduce((t, a) => t + BigInt(a.amountKrw), 0n) : 0n
   return { byCycle, planKrw }
+}
+
+/**
+ * 취득일 판정 — 있는 날짜인지, 오늘(KST)보다 뒤가 아닌지(03-decisions 13-254 · 13-427 · 리뷰 R-384). 구매 정보 일괄 등록 · 자산 등록 ·
+ * 자산 상세 구매 정보가 이 함수 하나를 쓴다. 오늘은 허용한다. 구매 계약의 시작일은 이 판정을 거치지 않는다(13-427 ③ — 미래일 수 있다)
+ */
+export function acquiredDayProblem(day: string, today: string): 'day' | 'future' | null {
+  if (!isRealDay(day)) return 'day'
+  if (day > today) return 'future'
+  return null
 }

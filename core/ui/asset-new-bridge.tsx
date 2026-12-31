@@ -15,3 +15,15 @@ export const AcquiredOnBridge = createContext<((iso: string) => void) | null>(nu
 export function useAcquiredOnReport(): (iso: string) => void {
   return useContext(AcquiredOnBridge) ?? (() => {})
 }
+
+/**
+ * 등록 칸의 저장이 400 으로 돌아오며 칸 키(`field`, 예 `purchasedAt`)를 실었을 때 — 등록 칸이 그 키와 몇 번째 오류인지(`seq`)를 내린다
+ * (03-decisions 13-427 · 리뷰 R-384). 조각은 자기 칸의 키이면 `aria-invalid` 를 켜고 오류 줄(`describedBy`)을 잇고, `seq` 가 바뀔 때마다 초점을
+ * 자기 칸으로 옮긴다. 등록 칸은 어느 조각의 칸인지 몰라도 된다.
+ */
+export type AssetNewFieldError = { field: string | null; seq: number; describedBy: string }
+export const AssetNewFieldErrorContext = createContext<AssetNewFieldError>({ field: null, seq: 0, describedBy: '' })
+
+export function useAssetNewFieldError(): AssetNewFieldError {
+  return useContext(AssetNewFieldErrorContext)
+}

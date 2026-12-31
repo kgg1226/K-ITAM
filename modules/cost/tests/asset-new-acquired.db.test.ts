@@ -9,7 +9,8 @@ import { panelsOf } from '@/core/slots'
 import { kstToday } from '@/core/domain/day'
 import { createClass } from '@/modules/classification/service'
 import { listAssetPage, registerAsset } from '@/modules/lifecycle/service'
-import { getHardwareFinance } from '../service'
+import { getHardwareFinance, updateAssetPurchase } from '../service'
+import { POST as assetsPost } from '@/modules/lifecycle/api/assets'
 import { ASSET_MANAGER, OLD_ADMIN, asCtx, withVisibility } from '@/tests/ctx'
 
 /** 옛 관리자 — `cost` 삭제(수정 포함)라 구매 정보 칸이 보인다 */
@@ -156,5 +157,58 @@ describe('하드웨어 상세에서 가는 길(13-199)', () => {
     expect(await names('thisYear', [nb.id])).toEqual(['올해 끝날', '올해 첫날'])
     expect(await names('thisYear')).toEqual(['분류 밖 올해', '올해 끝날', '올해 첫날'])
     expect(await names('nextYear', [nb.id])).toEqual(['내년 끝날', '내년 첫날'])
+  })
+})
+
+// 미래 취득일(03-decisions 13-427 · 리뷰 R-384) — 일괄 등록과 같은 판정(`acquiredDayProblem`) · 같은 문구, 오늘(KST)은 허용
+describe('취득일의 미래 날짜 — 자산 등록 · 자산 상세 구매 정보', () => {
+  const tomorrow = () => {
+    const d = new Date(`${kstToday()}T00:00:00Z`)
+    d.setUTCDate(d.getUTCDate() + 1)
+    return d.toISOString().slice(0, 10)
+  }
+
+  it('자산 등록 — 내일 취득일은 400(칸 키 purchasedAt)이고 자산 · 이력이 남지 않는다. 오늘은 저장된다', async () => {
+    const err = await registerAsset(admin, { ...blank, name: '미래 취득', classId: null, extra: { cost: { purchasedAt: tomorrow() } } })
+      .catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(Invalid)
+    expect((err as Invalid).message).toBe('취득일 — 미래 날짜 불가')
+    expect((err as Invalid).field).toBe('purchasedAt')
+    expect(await prisma.asset.count()).toBe(0)
+    expect(await prisma.assetEvent.count()).toBe(0)
+
+    const { id } = await registerAsset(admin, { ...blank, name: '오늘 취득', classId: null, extra: { cost: { purchasedAt: kstToday() } } })
+    expect((await prisma.asset.findUniqueOrThrow({ where: { id } })).purchasedAt?.toISOString().slice(0, 10)).toBe(kstToday())
+  })
+
+  it('자산 상세 구매 정보 — 미래 취득일은 400 이고 값 · 버전 · 이력이 그대로다', async () => {
+    const { id } = await registerAsset(admin, { ...blank, name: '상세 수정', classId: null, extra: { cost: { purchasedAt: '2024-10-20' } } })
+    const before = await prisma.asset.findUniqueOrThrow({ where: { id } })
+    const events = await prisma.assetEvent.count({ where: { assetId: id } })
+    const err = await updateAssetPurchase(admin, { assetId: id, version: before.version, purchasePrice: null, purchasedAt: '2032-10-20' })
+      .catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(Invalid)
+    expect((err as Invalid).field).toBe('purchasedAt')
+    const after = await prisma.asset.findUniqueOrThrow({ where: { id } })
+    expect(after.purchasedAt?.toISOString().slice(0, 10)).toBe('2024-10-20')
+    expect(after.version).toBe(before.version)
+    expect(await prisma.assetEvent.count({ where: { assetId: id } })).toBe(events)
+
+    await updateAssetPurchase(admin, { assetId: id, version: before.version, purchasePrice: null, purchasedAt: kstToday() })
+    expect((await prisma.asset.findUniqueOrThrow({ where: { id } })).purchasedAt?.toISOString().slice(0, 10)).toBe(kstToday())
+  })
+
+  it('저장 요청 본문의 널 문자 · 깨진 글자는 api 한 곳(core/http handler)에서 400 — 자산이 만들어지지 않는다', async () => {
+    const post = (body: string) => assetsPost(new Request('http://localhost:3000/api/lifecycle/assets', {
+      method: 'POST', headers: { 'content-type': 'application/json', origin: 'http://localhost:3000' }, body,
+    }))
+    for (const name of ['널\u0000문자', '깨진\uD800글자']) {
+      const res = await post(JSON.stringify({ ...blank, name, classId: null }))
+      expect(res.status, JSON.stringify(name)).toBe(400)
+      expect(((await res.json()) as { message: string }).message).toBe('입력에 사용할 수 없는 글자가 있습니다.')
+    }
+    // 같은 요청에서 글자만 정상이면 400 이 아니다(로그인 없음 → 401) — 400 의 원인이 글자임을 확인
+    expect((await post(JSON.stringify({ ...blank, name: '정상 이름', classId: null }))).status).not.toBe(400)
+    expect(await prisma.asset.count()).toBe(0)
   })
 })

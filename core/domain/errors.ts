@@ -76,10 +76,15 @@ export class TransitionDenied extends Conflict {
   }
 }
 
-/** 입력 오류. 400 으로 내보낸다. zod 밖에서 형식을 거를 때 쓴다. */
+/**
+ * 입력 오류. 400 으로 내보낸다. zod 밖에서 형식을 거를 때 쓴다.
+ * `field` 는 틀린 칸의 요청 키(예 `purchasedAt`) — 화면이 그 칸에 `aria-invalid` 를 켜고 초점을 옮긴다(03-decisions 13-427 · 리뷰 R-384). 값은 싣지 않는다.
+ */
 export class Invalid extends Error {
-  constructor(message: string) {
+  readonly field: string | undefined
+  constructor(message: string, field?: string) {
     super(message)
     this.name = 'Invalid'
+    this.field = field
   }
 }

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { showDate } from '@/core/ui/date'
 import type { AssetDay } from '@/core/slots'
 import type { AssetLifeDto } from '../dto'
-import { lifeAxis, lifeBand, lifeElapsedPct, lifeMarkText, lifeMissingWords, lifeSpanText, type LifeStatus } from '../rules'
+import { lifeAxis, lifeAxisStart, lifeBand, lifeElapsedPct, lifeMarkText, lifeMissingWords, lifeSpanText, type LifeStatus } from '../rules'
 import { ko } from '../locales/ko'
 
 /** 상태 → 범주색 짝(13-252 ② — 대시보드 하드웨어 도넛과 같은 짝: 사용 중 c1 · 수리 중 c2 · 초기화 필요 c3 · 재고 cg) */
@@ -31,7 +31,7 @@ export function AssetLife({
 }) {
   const acquiredDay = days.find((d) => d.role === 'start')
   const acquired = acquiredDay?.day ?? null
-  const start = acquired ?? life.registeredOn
+  const start = lifeAxisStart(acquired, life.registeredOn)
   const band = lifeBand(start, life.current, life.changes)
   const ends = [
     { key: 'warranty', label: ko.lifeWarranty, day: warrantyUntil, help: ko.endWarrantyHelp },

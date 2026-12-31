@@ -60,6 +60,7 @@ import {
   type JudgedPurchaseRow, type PurchaseImportColumn,
   SECURITY_FILE_MAX_BYTES, countVendorSecurity, inheritedSecurity, securityInputError, securityTarget, type SecurityResult, type VendorSecurityCounts,
   excludedPageOf,
+  acquiredDayProblem,
 } from './rules'
 import { ECOS_MONTHS, fetchCpiIndex, type EcosFetch } from './ecos'
 import { ko } from './locales/ko'
@@ -2956,13 +2957,18 @@ function purchasePriceOf(raw: unknown): string | null {
   return BigInt(price).toString()
 }
 
-/** 개별 취득일 — 있는 날의 YYYY-MM-DD, 비우면 null */
-function purchaseDayOf(raw: unknown): string | null {
+/**
+ * 개별 취득일 — 있는 날의 YYYY-MM-DD, 비우면 null. 오늘(KST)보다 뒤이면 일괄 등록과 같은 판정 · 문구로 거절한다(`acquiredDayProblem`,
+ * 03-decisions 13-427 · 리뷰 R-384). 오류에 칸 키 `purchasedAt` 을 실어 화면이 그 칸에 초점을 옮긴다
+ */
+function purchaseDayOf(raw: unknown, today: string = kstToday()): string | null {
   if (raw === undefined || raw === null) return null
-  if (typeof raw !== 'string') throw new Invalid('취득일은 YYYY-MM-DD 로 입력하십시오.')
+  if (typeof raw !== 'string') throw new Invalid('취득일은 YYYY-MM-DD 로 입력하십시오.', 'purchasedAt')
   const day = raw.trim()
   if (day === '') return null
-  if (!isRealDay(day)) throw new Invalid('취득일은 YYYY-MM-DD 로 입력하십시오.')
+  const problem = acquiredDayProblem(day, today)
+  if (problem === 'day') throw new Invalid('취득일은 YYYY-MM-DD 로 입력하십시오.', 'purchasedAt')
+  if (problem === 'future') throw new Invalid(ko.purchaseImport.future, 'purchasedAt')
   return day
 }
 
