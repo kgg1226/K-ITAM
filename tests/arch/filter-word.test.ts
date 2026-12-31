@@ -15,7 +15,8 @@ const RETIRED = /거르기/
 const isScreenWords = (file: string) =>
   /^(core|modules\/[^/]+)\/locales\//.test(file) || file === 'core/domain/change-words.ts'
 
-const scanned = () => screenSources().filter((s) => isScreenWords(s.file) && !/\.test\.tsx?$/.test(s.file))
+// 대상 파일을 먼저 고르고 해석한다 — 전체를 해석한 뒤 고르면 제한 시간에 가까워진다(리뷰 R-364)
+const scanned = () => screenSources((file) => isScreenWords(file))
 
 describe('화면 글자에 "거르기" 가 없다(13-164 · R-70)', () => {
   it('읽는 법부터 — 글자의 "거르기" 는 잡고, 주석 · 문서 주석의 "거르기" 는 잡지 않는다', () => {
