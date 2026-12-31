@@ -700,7 +700,7 @@ export const authText = {
   tooMany: (sec: number) => `시도가 잦아 잠시 막혔습니다. ${sec}초 뒤에 다시 시도할 수 있습니다.`,
   waitButton: (sec: number) => `${sec}초 뒤 다시 시도`,
   /** 401 — 로그인하지 않았거나, 세션이 끝났다(유휴 30분 · 로그인 뒤 8시간, 07-permissions "세션 정책"). api 응답 본문에 실린다. */
-  signInRequired: '로그인이 필요합니다. 세션이 끝났으면 다시 로그인하십시오.',
+  signInRequired: '로그인이 만료되었습니다. 새 탭에서 로그인한 뒤 다시 시도하십시오.',
   /** 403 · `CROSS_ORIGIN` — 다른 출처에서 온 변경 요청(07-permissions "변경 api 는 같은 출처만", 03-decisions 13-46). api 응답 본문에 실린다. */
   crossOrigin: '다른 출처에서 온 변경 요청은 받지 않습니다. K-ITAM 화면에서 다시 시도하십시오.',
   /** 멀티 디바이스(screens "로그인" 동시 로그인 · 멀티 디바이스, 13-348 · 리뷰 R-292) — 비밀번호 단계를 지나 기기 확인으로 간다(화면에 보이지 않는다) */

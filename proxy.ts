@@ -14,6 +14,7 @@ import { featuresNow } from '@/core/app/settings/features'
 import { endedOfToken } from '@/core/app/access/multi-device'
 import { endedParam } from '@/core/domain/access/multi-device'
 import { isUnknownLocalePath } from '@/core/domain/auth/locale-path'
+import { safeNextPath } from '@/core/domain/auth/next-path'
 
 // /api/health 는 배포가 로그인 없이 부른다(step-9). 본문은 ok/down 한 마디다.
 // 기기 등록 화면 · 기기 확인 상태는 비밀번호 단계를 지난 사람(세션 없음, 쿠키 `ledger_step`)이 연다 — 그 판정은 각자 한다(13-348)
@@ -50,12 +51,16 @@ function notFound(pathname: string) {
 /**
  * 401 — 로그인하지 않았거나 세션이 끝났다. 화면 요청은 로그인 화면으로 보내고, api 요청은 코드를 단 JSON 을 준다.
  * 앱이 끝낸 세션(다른 곳 로그인 · 기기 해제, 13-348)이면 로그인 화면에 `?ended=` 와 끝난 시각 `?at=` 을 붙인다 — band 한 줄.
+ * 요청한 화면의 경로와 질의는 `?next=` 로 전달한다(13-403 · 리뷰 R-356) — 대시보드(`/ko`)는 붙이지 않고, 화면 조각 요청 표시
+ * `_rsc` 는 뺀다. 허용 판정은 로그인 화면이 다시 한다
  */
 async function signInRequired(req: NextRequest) {
   if (req.nextUrl.pathname.startsWith('/api/')) {
     return NextResponse.json({ code: 'SIGN_IN_REQUIRED', message: authText.signInRequired }, { status: 401 })
   }
   const to = new URL('/ko/login', req.url)
+  const next = nextOf(req.nextUrl)
+  if (next) to.searchParams.set('next', next)
   const token = sessionTokenOf(req)
   const ended = token ? await endedOfToken(token) : null
   const param = ended ? endedParam(ended.reason) : null
@@ -64,6 +69,15 @@ async function signInRequired(req: NextRequest) {
     to.searchParams.set('at', ended.at.toISOString())
   }
   return NextResponse.redirect(to)
+}
+
+/** 로그인한 뒤 열 화면 — 요청한 경로와 질의(`_rsc` 제외). 대시보드 · 허용하지 않는 값이면 null(07-permissions-session "로그인한 뒤 표시할 화면") */
+function nextOf(url: URL): string | null {
+  const search = new URLSearchParams(url.search)
+  search.delete('_rsc')
+  const q = search.toString()
+  const path = safeNextPath(url.pathname + (q ? `?${q}` : ''))
+  return path === null || path === '/ko' || path === '/ko/' ? null : path
 }
 
 /** 세션 쿠키의 토큰 — 값은 `토큰.서명` 을 URL 인코딩한 것. 서명은 보지 않는다(끝난 줄을 찾는 열쇠로만 쓴다) */
