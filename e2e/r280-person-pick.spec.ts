@@ -127,12 +127,12 @@ test('공용 계정 등록 — 접근 가능자는 폼 안 여러 사람 칸(13-
   await page.goto('/ko/accounts/shared')
   // 처음 그린 화면에 임직원 이름이 실리지 않는다 — 후보는 찾을 때 불러온다
   expect(await page.content()).not.toContain(`공용${tag}`)
-  await page.getByRole('button', { name: '공용 계정 등록' }).click()
-  const field = page.locator('.assign fieldset .pick--many')
+  await page.getByRole('link', { name: '공용 계정 등록' }).click()
+  const field = page.locator('.shared-new .pick--many')
   const search = field.locator('input.pick__search')
-  // 닫힌 상태 — 목록 없음, 칸 폭은 위 입력 칸과 같다(13-365 ③)
+  // 닫힌 상태 — 목록 없음, 칸 폭은 위의 책임자 칸과 같다(13-365 ③)
   await expect(field.getByRole('listbox')).toHaveCount(0)
-  expect((await search.boundingBox())!.width).toBeCloseTo((await page.locator('#shared-login').boundingBox())!.width, 0)
+  expect((await search.boundingBox())!.width).toBeCloseTo((await page.locator('.shared-new .pick--one').boundingBox())!.width, 0)
   await search.fill(`공용`)
   await field.locator(`[role="option"][data-id="${a.id}"]`).click()
   // 선택 뒤에도 목록은 열린 채 — 이어서 고른다
@@ -149,7 +149,8 @@ test('공용 계정 등록 — 접근 가능자는 폼 안 여러 사람 칸(13-
   await search.press('Backspace')
   await expect(field.locator('.pick__chip')).toHaveText([`${a.name}×`])
   // 저장 전에는 바뀌지 않는다 — 취소하면 아무 계정도 생기지 않는다
-  await page.locator('.assign').getByRole('button', { name: '취소' }).click()
+  await page.locator('.shared-new').getByRole('link', { name: '취소' }).click()
+  await expect(page.locator('.shared-new')).toHaveCount(0)
   await page.reload()
   await expect(page.locator('.shared-card').filter({ hasText: `공용${tag}` })).toHaveCount(0)
   expect(errors).toEqual([])

@@ -42,11 +42,12 @@ export const slot: Slot = {
     done: async () => { const { findStartStepState } = await import('./service'); return () => findStartStepState() },
   }],
   navs: [
-    { label: '계정', href: '/accounts', order: 21, icon: 'account' },
+    // 소프트웨어의 탭이다 — 왼쪽 메뉴의 계정은 로그인 계정(core `/admin/users`)이다. 주소는 그대로 둔다(rulebook 04-ui-menu)
+    { label: ko.accountListTitle, href: '/accounts', order: 20.1, group: '/software' },
     // 같은 표(software_account)를 본다. 공용이냐 개인이냐는 그 안의 구분이다. **로그인한 누구나 본다** — 맡은 공용 계정의
     // 명단을 연 1회 실사 때 다시 적어야 하는데 담당자에게만 보이면 그 밖의 책임자는 들어올 길이 없다(01-structure R-25).
     // 화면은 담당자에게 모든 계정을, 그 밖의 사람에게 자기가 맡거나 기다리는 계정만 보인다 — 새로 드러나는 정보는 없다.
-    { label: '공용 계정', href: '/accounts/shared', order: 21.1, group: '/accounts' },
+    { label: '공용 계정', href: '/accounts/shared', order: 20.2, group: '/software' },
     // 관리자 설정 › 라이선스(05-questions U8-2 (나), 단계 U-8 · 01-structure R-27 — 개인 "일반 설정" 과 겹치지 않게) — 직무 기본 라이선스 자동 요청 켜기 · 끄기. `software` 수정으로 연다.
     // 시안에 없는 탭이라 맨 뒤에 둔다 — 관리자 설정의 첫 탭(회사 정보)이 바뀌지 않게
     {

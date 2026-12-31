@@ -1,9 +1,11 @@
+import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
 import { canAssignManager, canManageAccount } from '@/core/domain/auth/policy'
 import { orNotFound } from '@/core/http/page-guard'
+import { sharedAccountsHref } from '@/core/ui/links'
 import { PICK_ASSIGNABLE, PICK_MANAGER } from '@/modules/directory/reads'
 import { listAccessRecords, listAccounts, listSoftware } from '../service'
 import { ko } from '../locales/ko'
@@ -17,15 +19,20 @@ import { SharedNew } from './shared-new'
  */
 export default async function SharedListPage(props: {
   params: Promise<{ locale: string }>
+  searchParams: Promise<{ new?: string }>
 }) {
   const ctx = await requireCtx()
   const tabs = tabsOf(ctx, '/accounts/shared')
   const { locale } = await props.params
   const manage = canManageAccount(ctx)
+  // 등록은 담당자만 — 만든 사람이 임시 책임자, 고른 사람이 다르면 이관 확인까지 대기(03-flows 21, R-30). 임직원과 연결되지 않은 계정은
+  // 책임자가 될 수 없어 최고 관리자만 등록하고, 고른 사람이 바로 책임자가 된다
+  const canCreate = manage && (ctx.personId !== null || canAssignManager(ctx))
+  const adding = canCreate && (await props.searchParams).new === '1'
   const [rows, software] = await orNotFound(Promise.all([
     // 책임자 · 이관 대기 — 같은 이름일 때만 "조직 · 직책"(리뷰 R-57)
     listAccounts(ctx, { isShared: true }, { withResponsibleSub: true }),
-    manage ? listSoftware(ctx) : Promise.resolve([]),
+    adding ? listSoftware(ctx) : Promise.resolve([]),
   ]))
   // 책임자 후보는 찾을 때 불러온다(검색형 사람 선택, 13-362 · 리뷰 R-280) — 임직원 전원을 화면에 싣지 않는다
   const managerSource = canAssignManager(ctx) ? PICK_MANAGER : null
@@ -40,22 +47,21 @@ export default async function SharedListPage(props: {
   return (
     <section className="shared-page">
       <Tabs items={tabs} current="/accounts/shared" locale={locale} />
-      <PageHead title={ko.sharedTitle} />
+      <PageHead
+        title={ko.sharedTitle}
+        primary={canCreate ? <Link className="btn btn--primary" href={sharedAccountsHref(locale, { new: '1' })} scroll={false}>{ko.addShared}</Link> : undefined}
+      />
 
-      {/* 공용 계정 만들기는 담당자만 — 만든 사람이 임시 책임자, 고른 사람이 다르면 이관 확인까지 대기(03-flows 21, R-30).
-          임직원과 이어지지 않은 계정(설치 때의 기본 계정)은 맡을 수 없어 단추 대신 한 줄 — 폼을 다 채운 뒤 막지 않는다(13-171 ③) */}
-      {manage && (
-        <div className="software__new">
-          {ctx.personId === null ? (
-            <p className="empty">{ko.sharedNeedsPerson}</p>
-          ) : (
-            <SharedNew
-              software={software.map((s) => ({ id: s.id, name: s.name }))}
-              pickSource={PICK_ASSIGNABLE}
-              responsibleSource={PICK_MANAGER}
-            />
-          )}
-        </div>
+      {/* 최고 관리자가 아닌 연결되지 않은 계정에게는 버튼 대신 한 줄 — 폼을 다 채운 뒤 막지 않는다(13-171 ③) */}
+      {manage && !canCreate && <p className="empty">{ko.sharedNeedsPerson}</p>}
+      {adding && (
+        <SharedNew
+          software={software.map((s) => ({ id: s.id, name: s.name }))}
+          pickSource={PICK_ASSIGNABLE}
+          responsibleSource={PICK_MANAGER}
+          mine={ctx.personId}
+          closeHref={sharedAccountsHref(locale)}
+        />
       )}
 
       {rows.length === 0 ? (

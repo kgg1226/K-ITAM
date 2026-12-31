@@ -136,7 +136,7 @@ test('비밀번호 변경 — 스스로 들어오면 "최초 로그인입니다 
   await expect(card.locator('#cur')).toBeVisible()
   await expect(card).not.toContainText('최초 로그인')
 
-  // ── 강제 — 권한 부여로 임시 비밀번호 계정을 만들고 그 계정으로 아무 화면이나 열면 변경 화면으로 끌려온다 ──
+  // ── 강제 — 계정 생성으로 임시 비밀번호 계정을 만들고 그 계정으로 아무 화면이나 열면 변경 화면으로 끌려온다 ──
   const tag = randomBytes(3).toString('hex')
   const email = `e2e-r80-${tag}@example.com`
   const person = await post(page, '/api/directory/people', { email, name: `E2E 첫 로그인 ${tag}`, orgId: null, jobRoleId: null })

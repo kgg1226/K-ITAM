@@ -27,13 +27,13 @@ export const ko = {
   whatLabel: '무엇을',
   // 소프트웨어 · 원장 사용자 · 비용은 2026-12-01(03-decisions 13-107 ~ 13-110, 리뷰 R-45)
   targetLabel: {
-    assets: '자산 목록', accounts: '계정 목록', changes: '변경 이력', logins: '로그인 이력', audit: '자산 실사 결과',
+    assets: '자산 목록', accounts: '소프트웨어 계정 목록', changes: '변경 이력', logins: '로그인 이력', audit: '자산 실사 결과',
     software: '소프트웨어', users: 'K-ITAM 사용자 · 권한', costs: '비용', recovery: '핵심 자산 복구 계획',
     // 위험 평가 자료(13-327 · 리뷰 R-279) — 자산 목록 바로 아래
     risk: '위험 평가 자료',
   } as Record<string, string>,
   targetShort: {
-    assets: '자산', accounts: '계정', changes: '변경 이력', logins: '로그인 이력', audit: '실사', software: '소프트웨어', users: 'K-ITAM 사용자', costs: '비용', recovery: '복구 계획', risk: '위험 평가',
+    assets: '자산', accounts: '소프트웨어 계정', changes: '변경 이력', logins: '로그인 이력', audit: '실사', software: '소프트웨어', users: 'K-ITAM 사용자', costs: '비용', recovery: '복구 계획', risk: '위험 평가',
   } as Record<string, string>,
   targetPeriod: '기간 적용',
   /** 비용 줄 — 파일에 기간 안의 달마다 한 칸이 붙는다(R-71, 13-165 · 13-242) */
@@ -80,7 +80,7 @@ export const ko = {
   userSuperadmin: '최고 관리자',
   userGeneral: '일반 사용자',
   userActive: '사용 중',
-  userLocked: '퇴사 · 로그인 막음',
+  userLocked: '로그인 차단',
   /** K-ITAM 사용자 · 권한의 근거 열(13-390 ③) — 변경 전 실제 권한 내보내기와 같은 글 */
   userBasis: {
     superadmin: '최고 관리자', own: '개별 추가',

@@ -172,20 +172,20 @@ test('계정 — 확인 필요 AND 관리 전용(퇴사자가 쓰던 관리 전�
 
   // 기본은 "확인 필요" — 퇴사자가 쓰던 둘
   await page.goto(`/ko/accounts?softwareId=${softwareId}`)
-  await expect(button(page, '계정', /^확인 필요/)).toHaveAttribute('aria-current', 'true')
+  await expect(button(page, '소프트웨어 계정', /^확인 필요/)).toHaveAttribute('aria-current', 'true')
   await expect(rows).toHaveCount(2)
   // 관리 전용을 더하면 OR — 셋
   const SW: [string, string] = ['softwareId', softwareId]
-  await button(page, '계정', /^관리 전용/).click()
+  await button(page, '소프트웨어 계정', /^관리 전용/).click()
   await expectQuery(page, [SW, ['view', 'check'], ['view', 'admin']])
   await expect(rows).toHaveCount(3)
   // AND — 퇴사자가 쓰던 관리 전용 계정 하나
-  await andOf(page, '계정').click()
+  await andOf(page, '소프트웨어 계정').click()
   await expectQuery(page, [SW, ['view', 'check'], ['view', 'admin'], ['viewOp', 'and']])
   await expect(rows).toHaveCount(1)
   await expect(sentence(page)).toHaveText(`확인 필요 AND 관리 전용 · AND 상태가 활성 OR 비활성 · AND 소프트웨어가 ${swName} → 1건`)
   // "전체" 는 줄을 모두 푼다 — 주소에는 view=all
-  await button(page, '계정', /^전체/).click()
+  await button(page, '소프트웨어 계정', /^전체/).click()
   await expectQuery(page, [SW, ['view', 'all']])
   await expect(rows).toHaveCount(3)
 })

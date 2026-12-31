@@ -6,7 +6,7 @@ import { cleanDb } from '@/tests/db/clean'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { Conflict, NotFound } from '@/core/domain/errors'
 import { ctxOfUser } from '@/core/app/access/perms'
-import { listPermissionHolders } from '@/core/app/access/admin'
+import { listLoginAccounts } from '@/core/app/access/login-accounts'
 import { asCtx, asSuper } from '@/tests/ctx'
 import {
   assignAssetManager, cancelAssetManagerTransfer, confirmAssetManager, createAttachment, deleteAttachment, getAsset,
@@ -136,7 +136,7 @@ describe('관리 책임자 지정과 이관 확인(03-decisions 8-3)', () => {
   it('최고 관리자 설정 — 관리 책임자만 맡은 사람이 관리 권한이 있는 사람 목록에 "{자산} 관리 책임자" 로 오른다', async () => {
     await makeManager()
     const asset = await prisma.asset.findUniqueOrThrow({ where: { id: mine.id } })
-    const row = (await listPermissionHolders(su)).find((h) => h.userId === MG)
+    const row = (await listLoginAccounts(su)).rows.find((h) => h.userId === MG)
     expect(row?.tags).toEqual([`${asset.assetNo} 노트북 관리 책임자`])
   })
 })

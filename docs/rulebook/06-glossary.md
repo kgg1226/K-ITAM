@@ -148,7 +148,7 @@ service·api·화면은 이 둘을 직접 호출하지 않고 `can*` 정책 함�
 
 | 어디 | 어떻게 | 왜 |
 |---|---|---|
-| 소프트웨어 상세 · 계정 관리 목록 | `관리자` | 제목이나 바로 옆 열에 소프트웨어 이름이 있다 |
+| 소프트웨어 상세 · 소프트웨어 계정 목록 | `관리자` | 제목이나 바로 옆 열에 소프트웨어 이름이 있다 |
 | 알림 본문 · 내보내기 파일 | `{software.name} 관리자` | 보낸 글과 파일에는 나중에 맥락이 없다 |
 
 보간하는 값은 `software.name` 이다. `license_plan.name` 이 아니다 — 플랜이 없는 계정(관리 전용·내부 시스템)에는 보간할 값이 없다.
@@ -169,18 +169,18 @@ service·api·화면은 이 둘을 직접 호출하지 않고 `can*` 정책 함�
 | 앱 알림을 보낼 Slack 채널 | `slackChannel` (`slack_connection`) | 발송 채널 | room, 채널 코드 |
 | Slack 앱의 봇 토큰 | `slackToken` | Slack 토큰 | API 키, 봇 키 |
 
-받는 계정을 정하는 일의 화면의 말은 "받는 계정 정하기" 다. 소프트웨어 계정의 할당(`ACCOUNT_ASSIGN`)과 섞이지 않도록 다른 말을 쓴다. 이 말은 물러난 말이 아니라 쓰는 자리가 다른 말이다 — 계정 화면에서는 그대로 "할당" 이다.
+받는 계정을 정하는 일의 화면의 말은 "받는 계정 정하기" 다. 소프트웨어 계정의 할당(`ACCOUNT_ASSIGN`)과 섞이지 않도록 다른 말을 쓴다. 이 말은 물러난 말이 아니라 쓰는 자리가 다른 말이다 — 소프트웨어 계정 화면에서는 그대로 "할당" 이다.
 
 ## 퇴사와 파기 (2026-11-19, 03-flows 18)
 
 | 뜻 | 쓸 이름 | 화면의 말 | 쓰지 말 것 |
 |---|---|---|---|
-| 퇴사로 로그인을 막은 계정 | `loginLock` (`login_lock`) | 로그인 막힘 | ban, suspend(계정 상태 "비활성" 과 섞인다), disable |
+| 퇴사로 로그인을 차단한 계정 | `loginLock` (`login_lock`) | 로그인 차단 | ban, suspend(계정 상태 "비활성" 과 섞인다), disable |
 | 보유기간이 지난 사람의 이름 · 이메일을 되돌릴 수 없게 가림 | `dispose` (`person_disposal`) | 파기 | delete, purge(정리 작업의 말이다), anonymize |
 | 계정의 이름 · 이메일을 가림 | `maskLogin` (`LOGIN_MASK`) | 마스킹 | — |
 | 서버 명령으로 낸 임시 비밀번호 | `resetPasswordFromShell` (`PASSWORD_RESET`) | 임시 비밀번호 | — |
 | 파기 전의 퇴사를 재직으로 되돌림(R-23) | `revertPersonLeft` (`PERSON_STATUS`) | 퇴사 취소 | rehire(파기한 뒤 새 사람으로 등록하는 것과 섞인다), restore(복구 명령의 말이다), reactivate |
-| 퇴사를 되돌려 로그인 막음을 지움 | `unlockLoginOfPerson` (`LOGIN_UNLOCK`) | 막음 풀림 | unban |
+| 퇴사를 되돌려 로그인 차단을 해제 | `unlockLoginOfPerson` (`LOGIN_UNLOCK`) | 로그인 차단 해제 | unban |
 
 "파기" 와 "정리" 를 섞지 않는다. 정리(`*_PURGE`)는 보관 기간이 지난 **기록 표의 줄을 삭제하는** 예약 작업이고, 파기는 **사람 행을 가리는** 최고 관리자의 동작이다.
 
@@ -230,7 +230,7 @@ service·api·화면은 이 둘을 직접 호출하지 않고 `can*` 정책 함�
 | `NotificationLog` | 알림 이력 |
 | `NotificationReceiver` | 알림 받는 계정 |
 | `NotificationInbox` | 알림함 |
-| `LoginLock` | 로그인 막힘 |
+| `LoginLock` | 로그인 차단 |
 | `PermissionChange` | 권한 변경 이력 |
 | `PersonDisposal` | 임직원 개인정보 파기 이력 |
 | `PlanSeatMonth` | 플랜 달별 좌석 |

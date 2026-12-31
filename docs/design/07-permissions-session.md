@@ -12,7 +12,7 @@
 | 조합(대소문자 · 숫자 · 특수문자) | 요구하지 않음 — 아래 "강제하지 않는 근거" | — | — |
 | 흔한 · 유출된 비밀번호 거절 | 저장할 때 내장 목록(06-tech-choices "흔한 · 유출된 비밀번호 목록")과 대소문자 무시 · 통째로 대조하여 거절 — 2026-12-22 13-305 · 03-flows 1 "비밀번호 변경" | `core/domain/access/password-list.ts` · `core/domain/access/common-passwords.ts` · `lib/auth.ts` | `core/domain/access/password.test.ts` · `tests/app/password-rules.db.test.ts` |
 | 주기적 변경 | 강제하지 않음 — 아래 "강제하지 않는 근거" | — | — |
-| 임시 비밀번호 | 무작위 값을 화면 · 터미널에 한 번만 보이고 저장하지 않음, 첫 로그인 때 변경 강제(`mustChangePassword`) — 03-flows 22 권한 부여 · 19 서버 명령 | `core/app/access/admin.ts` · `core/app/access/recover.ts` | `tests/app/permissions.db.test.ts` · `tests/app/disposal.db.test.ts` |
+| 임시 비밀번호 | 무작위 값을 화면 · 터미널에 한 번만 보이고 저장하지 않음, 첫 로그인 때 변경 강제(`mustChangePassword`) — 03-flows 22 계정 생성 · 4 최고 관리자 이관 · 19 서버 명령 | `core/app/access/admin.ts` · `core/app/access/recover.ts` | `tests/app/permissions.db.test.ts` · `tests/app/disposal.db.test.ts` |
 | 해시 | scrypt, 매개변수를 해시에 기재하는 형식 · 로그인 성공 때 목표 값으로 다시 저장 · 동시 계산 상한 — 05-operations "환경과 비밀" 의 "비밀번호 해시" | `lib/password.ts` · `core/app/access/rehash.ts` | `tests/app/password-hash.test.ts` · `tests/app/password-rehash.db.test.ts` |
 | 로그인 시도 제한 | IP 당 시도 간격 · 같은 IP 연속 시도면 자동 차단 — 03-flows 1 "로그인 속도" · 3 | `core/domain/access/limits.ts` · `lib/auth.ts` · `proxy.ts` · `core/app/access/burst.ts` | `tests/arch/rate-limit.test.ts` |
 | 세션 | 유휴 · 최대 시간 · 비밀번호 변경 때 다른 세션 종료 — 아래 "세션 정책" | `core/domain/auth/session.ts` · `lib/auth.ts` · `proxy.ts` | `core/domain/auth/session.test.ts` · `tests/app/session.db.test.ts` |

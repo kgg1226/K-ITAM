@@ -14,9 +14,12 @@ import { sameNameSubs } from '@/core/app/person/same-name'
 import { withPersonSub } from '@/core/domain/person-sub'
 import { linkedUsersByPerson, type Db } from './perms'
 
-/** 지정 요청 · 이관 확인 · 거절 · 취소(03-decisions 8-3). 기록의 `after.step` 에 화면의 말로 남는다. */
-export type ManagerStep = 'REQUEST' | 'ACCEPT' | 'REJECT' | 'CANCEL'
-export const MANAGER_STEP_LABEL: Record<ManagerStep, string> = { REQUEST: '요청', ACCEPT: '확인', REJECT: '거절', CANCEL: '취소' }
+/**
+ * 지정 요청 · 이관 확인 · 거절 · 취소(03-decisions 8-3) · 바로 지정(`ASSIGN` — 임직원과 연결되지 않은 최고 관리자가 공용 계정을 만들 때,
+ * 03-flows 21 "공용 계정을 만들 때"). 기록의 `after.step` 에 화면의 말로 남는다.
+ */
+export type ManagerStep = 'REQUEST' | 'ACCEPT' | 'REJECT' | 'CANCEL' | 'ASSIGN'
+export const MANAGER_STEP_LABEL: Record<ManagerStep, string> = { REQUEST: '요청', ACCEPT: '확인', REJECT: '거절', CANCEL: '취소', ASSIGN: '지정' }
 
 /** 관리 책임자를 두는 객체(04-architecture `ManagedItem` 과 같은 이름). */
 export type ManagedObject = 'software' | 'asset' | 'shared'

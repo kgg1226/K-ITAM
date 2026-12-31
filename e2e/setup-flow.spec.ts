@@ -96,20 +96,23 @@ test('소프트웨어 → 플랜 → 계정 할당 → 공용계정 → 일괄 �
 
   // ── 공용계정: 책임자와 명단이 둘 다 있어야 저장된다 ──
   await page.goto('/ko/accounts/shared')
-  await page.click('button:has-text("공용 계정 등록")')
+  await page.getByRole('link', { name: '공용 계정 등록' }).click()
   await page.locator('#shared-sw').selectOption({ label: sw })
-  await page.click('.assign button:has-text("저장")')
-  await expect(page.locator('.assign .field-error')).toContainText('책임자')
+  const save = page.locator('.shared-new').getByRole('button', { name: '등록', exact: true })
+  await save.click()
+  await expect(page.locator('.shared-new .field-error')).toContainText('책임자')
 
   // 책임자는 지정할 수 있는 사람(로그인 계정이 이어진 재직자)에서 고른다 — 본인을 고르면 곧바로 맡는다
-  await pickPerson(page.locator('.assign .pick--one'), page.locator('#shared-responsible'), me)
-  await page.click('.assign button:has-text("저장")')
-  await expect(page.locator('.assign .field-error')).toContainText('접근 가능자')
+  await pickPerson(page.locator('.shared-new .pick--one'), page.locator('#shared-responsible'), me)
+  await expect(page.locator('#shared-responsible-help')).toHaveText('등록하면 바로 책임자가 됩니다.')
+  await save.click()
+  await expect(page.locator('.shared-new .field-error')).toContainText('접근 가능자')
 
   await page.fill('#shared-login', `shared-${tag}`)
-  await pickChip(page.locator('.assign fieldset .pick--many'), me)
-  await page.click('.assign button:has-text("저장")')
+  await pickChip(page.locator('.shared-new .pick--many'), me)
+  await save.click()
   await expect(page.locator('.shared-card').filter({ hasText: `shared-${tag}` })).toHaveCount(1)
+  await expect(page.locator('.shared-new')).toHaveCount(0)
 
   // ── 일괄 해제: DELETE 가 version 을 받으므로 본문 없이 보내면 400 이다 ──
   // 여러 명 해제는 소프트웨어 상세의 계정 표에서 한다 — 계정 관리 표는 "회수 필요" 줄만 고른다(03-decisions 13-47)

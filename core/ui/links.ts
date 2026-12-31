@@ -157,8 +157,8 @@ export const costCompareHref = (locale: string, q: { card?: string; sort?: strin
  * `view: 'all'`(전체)을 함께 싣는다(screens "계정 확인 필요")
  */
 export const accountListHref = (locale: string, q: { softwareId?: string; view?: 'all' | ('check' | 'admin')[] } = {}) => at(locale, '/accounts', q)
-/** 공용 계정 */
-export const sharedAccountsHref = (locale: string) => at(locale, '/accounts/shared')
+/** 공용 계정 — `new: '1'` 이면 등록 칸을 연 채 */
+export const sharedAccountsHref = (locale: string, q: { new?: '1' } = {}) => at(locale, '/accounts/shared', q)
 
 // ── 조직 · 직무 · 분류(그것이 골라진 채) ─────────────
 

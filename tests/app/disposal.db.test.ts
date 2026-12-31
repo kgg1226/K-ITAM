@@ -89,7 +89,7 @@ describe('퇴사 처리 때 같은 이메일의 로그인 계정을 막는다(F-
     const log = await prisma.changeLog.findFirstOrThrow({ where: { type: 'LOGIN_LOCK' } })
     expect(log.entityId).toBe(uid('hong'))
     // 로그인 계정은 그 사람 이름으로 적는다(03-decisions 13-159 ④)
-    expect(log.label).toBe('로그인 막음 — 퇴사 처리(홍길동)')
+    expect(log.label).toBe('로그인 차단 — 퇴사 처리(홍길동)')
     expect(JSON.stringify(log).toLowerCase()).not.toContain(`${tag}-hong@`)
   })
 
@@ -180,7 +180,7 @@ describe('퇴사 취소 — 파기 전에만, 시스템 운영자만(R-23)', () 
     const un = await prisma.changeLog.findMany({ where: { type: 'LOGIN_UNLOCK' } })
     expect(un.map((l) => [l.entityId, l.actorId])).toEqual([[uid('back'), OP]])
     expect(JSON.stringify(un[0]).toLowerCase()).not.toContain(`${tag}-back@`)
-    expect(un[0]!.label).toBe('로그인 막음 풀림 — 퇴사 취소(나복귀)')
+    expect(un[0]!.label).toBe('로그인 차단 해제 — 퇴사 취소(나복귀)')
 
     // 실제 로그인 요청(lib/auth)으로 들어간다
     const { auth } = await import('@/lib/auth')

@@ -7,7 +7,7 @@ import { cleanDb } from '@/tests/db/clean'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { ctxOfUser } from '@/core/app/access/perms'
-import { listPermissionHolders } from '@/core/app/access/admin'
+import { listLoginAccounts } from '@/core/app/access/login-accounts'
 import { listLedgerUsersForExport } from '@/core/app/access/ledger-users'
 import { asCtx, asSuper, withVisibility } from '@/tests/ctx'
 import { tabsOf } from '@/core/slots'
@@ -136,7 +136,7 @@ describe('관리 책임자 지정과 이관 확인(03-decisions 8-3)', () => {
 
   it('최고 관리자 설정 — 관리 책임자만 맡은 사람이 관리 권한이 있는 사람 목록에 "{소프트웨어} 관리 책임자" 로 오른다', async () => {
     await makeManager()
-    const row = (await listPermissionHolders(su)).find((h) => h.userId === MG)
+    const row = (await listLoginAccounts(su)).rows.find((h) => h.userId === MG)
     expect(row?.tags).toEqual([`${tag}-sw 관리 책임자`])
     // "K-ITAM 사용자 · 권한" 의 근거 칸에도 맡은 객체가 오른다(13-390 ③)
     expect((await listLedgerUsersForExport(su, 1000)).find((r) => r.basis.some((b) => b.kind === 'manager' && b.label === `${tag}-sw`))).toBeTruthy()
@@ -400,7 +400,7 @@ describe('공용계정 책임자의 지정과 이관 확인(03-decisions 8-3, 05
     await prisma.softwareAccount.create({
       data: { softwareId: sw.id, isShared: true, sharedAccountResponsibleId: mgr.id, consumesSeat: false, loginId: 'ops' },
     })
-    const row = (await listPermissionHolders(su)).find((h) => h.userId === MG)
+    const row = (await listLoginAccounts(su)).rows.find((h) => h.userId === MG)
     expect(row?.tags).toEqual([`${tag}-sw 공용 계정 관리 책임자`])
   })
 })
@@ -451,8 +451,28 @@ describe('공용 계정을 만들 때의 책임자(03-flows 21 "공용 계정을
     expect((await managerSteps()).map(([step]) => step)).toEqual(['요청', '거절'])
   })
 
-  it('막는 것 — 임직원과 이어지지 않은 계정은 만들지 못하고, 지정할 수 없는 사람을 고르면 계정도 남지 않는다', async () => {
-    // 설치 때의 기본 계정처럼 personId 가 없으면 임시 책임자가 될 수 없다
+  it('임직원과 이어지지 않은 최고 관리자가 만들면 고른 사람이 바로 맡는다 — 대기 없이 기록은 "지정", 알림은 처리 완료인 채로 간다', async () => {
+    const { id } = await assignAccount(su, sharedInput(mgr.id))
+    const row = await prisma.softwareAccount.findUniqueOrThrow({ where: { id } })
+    expect([row.sharedAccountResponsibleId, row.sharedAccountResponsiblePendingId]).toEqual([mgr.id, null])
+    expect(await managerSteps()).toEqual([['지정', '공용 계정 만들기']])
+    const change = await prisma.permissionChange.findFirstOrThrow({ where: { kind: 'MANAGER' } })
+    expect(change.after).toMatchObject({ object: 'shared', id, managerId: mgr.id, pendingId: null })
+    const sent = await inbox(MG)
+    expect(sent.map((n) => n.kind)).toEqual(['MANAGER_TRANSFER'])
+    expect(sent[0]?.body).toContain('책임자로 지정했습니다')
+    // 확인할 것이 없으므로 할 일로 남지 않는다
+    expect(await resolvedOf('MANAGER_TRANSFER', id)).toEqual([true])
+    // 바로 맡은 사람이므로 이관 확인 상자가 없고 명단을 기록할 수 있다
+    expect((await listAccounts(mgCtx, { isShared: true }))[0]?.shared?.can).toMatchObject({ acceptManager: false, record: true })
+
+    // 지정할 수 없는 사람(로그인 계정이 없는 임직원)을 고르면 계정도 남지 않는다
+    await expect(assignAccount(su, { ...sharedInput(nobody.id), loginId: 'ops2' })).rejects.toBeInstanceOf(Conflict)
+    expect(await prisma.softwareAccount.count({ where: { isShared: true } })).toBe(1)
+  })
+
+  it('막는 것 — 임직원과 이어지지 않은 계정은 최고 관리자가 아니면 만들지 못하고, 지정할 수 없는 사람을 고르면 계정도 남지 않는다', async () => {
+    // 설치 때의 기본 계정처럼 personId 가 없으면 임시 책임자가 될 수 없고, 책임자를 바로 지정하는 것은 최고 관리자만 한다
     await expect(assignAccount(asCtx(SU, { software: 3 }), sharedInput(mgr.id)))
       .rejects.toThrow('임직원과 연결된 계정만 공용 계정을 만들 수 있습니다.')
     // 로그인 계정이 없는 사람은 고를 수 없다(03-flows 21 "받을 수 없는 사람") — 만들기와 같은 트랜잭션이라 함께 되돌아간다

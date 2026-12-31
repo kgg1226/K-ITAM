@@ -49,6 +49,8 @@ export type NotifyInput = {
    * 최고 관리자 전원이 대신 받는다(`NO_RECEIVER`) — 알림이 아무의 알림함에도 없는 일을 막는다.
    */
   toUserIds?: readonly string[]
+  /** 할 일 종류이지만 받는 사람이 할 일이 없는 알림 — 만들 때부터 처리 완료다(공용 계정 책임자 바로 지정, 03-flows 17) */
+  resolved?: boolean
 }
 
 /**
@@ -88,6 +90,7 @@ export async function notify(input: NotifyInput): Promise<string | null> {
           nextTryAt: new Date(),
           fallback: to.fallback,
           href,
+          ...(input.resolved ? { resolvedAt: new Date() } : {}),
         },
         select: { id: true },
       })

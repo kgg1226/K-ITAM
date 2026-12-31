@@ -87,8 +87,8 @@
 | `IP_ALLOW_ADD` | 생성 | — |
 | `IP_ALLOW_REMOVE` | 삭제 | — |
 | `JOB_DEFAULT_UPDATE` | 수정 | — |
-| `LOGIN_LOCK` | 로그인 | 로그인 막음 |
-| `LOGIN_UNLOCK` | 로그인 | 막음 해제 |
+| `LOGIN_LOCK` | 로그인 | 로그인 차단 |
+| `LOGIN_UNLOCK` | 로그인 | 로그인 차단 해제 |
 | `LOGIN_MASK` | 로그인 | 마스킹 |
 | `PASSWORD_RESET` | 로그인 | 비밀번호 재설정 |
 | `USER_CREATE` | 생성 | — |

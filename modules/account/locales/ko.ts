@@ -12,6 +12,8 @@ export const ko = {
   /** 대시보드 시작 순서의 단계(flows/core-common 49, screens/lifecycle-dashboard "시작 순서", 리뷰 R-342) */
   softwareStartStep: { label: '소프트웨어', sub: '플랜 · 시트', button: '소프트웨어 등록' },
   ...common,
+  /** 소프트웨어의 탭 이름 · 그 화면 제목 — 왼쪽 메뉴의 계정(K-ITAM 로그인 계정)과 구분한다 */
+  accountListTitle: '소프트웨어 계정',
 
   // 소프트웨어
   swTitle: '소프트웨어',
@@ -138,7 +140,6 @@ export const ko = {
   // 공용계정
   colResponsible: '책임자',
   accessList: '접근 가능자',
-  accessNeeded: '책임자가 변경될 때는 이관받는 사람이 이관 확인에서 접근 가능자 명단을 함께 적어야 합니다.',
   sharedEmpty: '등록된 공용 계정이 없습니다.',
   // 담당자가 아니고 맡거나 이관을 기다리는 공용 계정도 없는 사람(01-structure R-25)
   sharedNoneMine: '맡은 공용 계정이 없습니다.',
@@ -149,11 +150,21 @@ export const ko = {
   // 같은 말, 리뷰 R-76 나)
   sharedTransferBody: '최고 관리자가 회원님을 이 공용 계정의 책임자로 지정했습니다. 지금 이 계정을 쓰는 사람(접근 가능자)을 선택하고 확인하면 맡습니다.',
   sharedTransferBodyByCreator: '공용 계정을 만든 사람이 회원님을 이 공용 계정의 책임자로 지정했습니다. 지금 이 계정을 쓰는 사람(접근 가능자)을 선택하고 확인하면 맡습니다.',
-  // 임직원과 이어지지 않은 계정(설치 때의 기본 계정)에게 "공용계정 등록" 단추 대신 — 폼을 다 채운 뒤 막지 않는다(03-decisions 13-171 ③).
+  // 임직원과 이어지지 않았고 최고 관리자도 아닌 계정에게 "공용 계정 등록" 버튼 대신 — 폼을 다 채운 뒤 막지 않는다(03-decisions 13-171 ③).
   // 서버의 막음(`assignAccount`)과 같은 말
   sharedNeedsPerson: '임직원과 연결된 계정만 공용 계정을 만들 수 있습니다.',
   responsibleRequired: '책임자를 선택해야 합니다.',
-  sharedMakerHolds: '다른 사람을 선택하면 그 사람이 이관 확인할 때까지 내가 맡습니다',
+  // 공용 계정 등록 칸 — 줄마다 이름과 뜻 한 줄
+  sharedNewAccount: '사용할 계정',
+  sharedNewAccountHelp: '소프트웨어와 로그인 아이디',
+  sharedNewResponsibleHelp: '계정을 관리하는 임직원 1명',
+  sharedNewAccessHelp: '함께 로그인하는 임직원',
+  sharedNewSoftware: '소프트웨어 선택',
+  sharedNewSave: '등록',
+  /** 책임자를 선택한 뒤 — 등록하면 무엇이 진행되는지 */
+  sharedAsk: (name: string) => `${name} 님에게 확인 알림을 보냅니다. 확인할 때까지는 내가 책임자입니다.`,
+  sharedDirect: (name: string) => `등록하면 ${name} 님이 바로 책임자가 되고 알림을 받습니다.`,
+  sharedSelf: '등록하면 바로 책임자가 됩니다.',
   accessRequired: '접근 가능자를 한 명 이상 선택해야 합니다.',
   noAccessYet: '아직 기록된 명단이 없습니다.',
   accessHistory: '지난 기록',
@@ -221,7 +232,7 @@ export const ko = {
   requestReason: '사유',
   requestReasonPlaceholder: '예: 신규 프로젝트 디자인 작업',
   requestSend: '요청 보내기',
-  requestSent: '요청을 보냈습니다. 관리 책임자가 처리하면 계정 목록에 반영됩니다.',
+  requestSent: '요청을 보냈습니다. 관리 책임자가 처리하면 소프트웨어 계정에 반영됩니다.',
   myRequests: '내 요청',
   requestCancel: '요청 취소',
 
@@ -235,7 +246,7 @@ export const ko = {
   // 그 일을 넘겨받을 사람을 고른다 — 누구에게 넘기는지가 드러나는 말(13-161)
   handover: '인수자 지정',
   handoverDefaultReason: '퇴사 정리',
-  leaveNote: "남은 계정 · 맡은 공용 계정은 퇴사 뒤 계정 관리 '확인 필요' 에, 맡은 소프트웨어는 소프트웨어 목록 '관리 책임자 재지정 필요' 에 올라갑니다.",
+  leaveNote: "남은 계정 · 맡은 공용 계정은 퇴사 뒤 소프트웨어 계정 '확인 필요' 에, 맡은 소프트웨어는 소프트웨어 목록 '관리 책임자 재지정 필요' 에 올라갑니다.",
   // 직무 기본 라이선스 · 전사 공통 · 임직원 상세(단계 U-8, 03-decisions 7-9 · 05-questions U8-1 ~ U8-4)
   companyWide: '전사 공통',
   companyWideHelp: '켜면 직무와 상관없이 모든 재직자의 기본 라이선스로 봅니다. 직무 기본 라이선스 목록에서는 빠집니다.',

@@ -1,5 +1,7 @@
 import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
+import { tabsOf } from '@/core/slots'
+import { Tabs } from '@/core/ui/tabs'
 import { canManageAccount, canSeeField } from '@/core/domain/auth/policy'
 import { dayClass, daysLeftText } from '@/core/domain/day'
 import { DaysLeftBare } from '@/core/ui/days-left'
@@ -179,6 +181,7 @@ export default async function SoftwareListPage(props: {
 
   return (
     <section className="software">
+      <Tabs items={tabsOf(ctx, '/software')} current="/software" locale={locale} />
       <PageHead
         title={ko.softwareTitle}
         primary={canWrite ? <Link className="btn btn--primary" href={withQuery(listPath, { ...q, new: '1' })}>{ko.addSoftware}</Link> : undefined}

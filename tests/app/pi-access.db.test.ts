@@ -84,7 +84,7 @@ describe('가림 끈 내보내기의 사유(13-289 ②)', () => {
     const gen = await prisma.changeLog.findFirstOrThrow({ where: { type: 'EXPORT_GENERATED' }, select: { id: true } })
     const [r, ...rest] = await rows()
     expect(rest).toEqual([])
-    expect([r!.kind, r!.reason, r!.memo, r!.changeLogId, r!.scope]).toEqual(['EXPORT', 'OTHER', '외부 감사 요청', gen.id, '계정 목록'])
+    expect([r!.kind, r!.reason, r!.memo, r!.changeLogId, r!.scope]).toEqual(['EXPORT', 'OTHER', '외부 감사 요청', gen.id, '소프트웨어 계정 목록'])
   })
 
   it('가림을 켠 내보내기는 사유를 받지 않고 접속기록에 남기지 않는다', async () => {
@@ -113,7 +113,7 @@ describe('탭 — 목록과 권한(07-permissions)', () => {
     await createInstantExport(admin, { targets: ['accounts'], mask: false, reason: 'OTHER', memo: '점검' }, new Date(t0.getTime() - 1000))
     const list = await listPiAccess(admin)
     expect(list.rows.map((r) => [r.actor, r.target, r.action, r.reason])).toEqual([
-      ['가상 관리', '계정 목록 · 마스킹 끔', 'EXPORT', '기타 · 점검'],
+      ['가상 관리', '소프트웨어 계정 목록 · 마스킹 끔', 'EXPORT', '기타 · 점검'],
       ['가상 담당', '임직원 목록 · 재직', 'VIEW', null],
       ['가상 관리', '한가상 · 임직원 상세', 'VIEW', null],
     ])

@@ -1411,8 +1411,9 @@ export async function assignAccount(ctx: Ctx, input: AssignInput): Promise<Assig
   requireManageOf(ctx, sw)
   // 공용계정을 만드는 일은 소프트웨어 관리 책임자의 몫이 아니다 — 공용 계정 책임은 따로다(단계 U-5b)
   if (input.isShared) requireManage(ctx)
-  // 공용 계정은 만든 사람이 임시 책임자다 — 임직원과 이어지지 않은 계정(설치 때의 기본 계정)은 맡을 수 없다(03-flows 21, R-30)
-  if (input.isShared && !ctx.personId) throw new Invalid('임직원과 연결된 계정만 공용 계정을 만들 수 있습니다.')
+  // 공용 계정은 만든 사람이 임시 책임자다. 임직원과 이어지지 않은 계정(설치 때의 기본 계정)은 맡을 수 없으므로, 관리 책임자를 지정할 수 있는
+  // 최고 관리자만 만들고 선택한 사람이 바로 책임자가 된다(03-flows 21 "공용 계정을 만들 때")
+  if (input.isShared && !ctx.personId && !canAssignManager(ctx)) throw new Invalid('임직원과 연결된 계정만 공용 계정을 만들 수 있습니다.')
   const byManager = asManager(ctx, sw)
   const out = await withUniqueMessage(() =>
     prisma.$transaction((tx) => assignAccountTx(tx, ctx, input, sw, { byManager, ...(byManager ? { path: PATH_ACCOUNTS } : {}) })),
@@ -1420,7 +1421,9 @@ export async function assignAccount(ctx: Ctx, input: AssignInput): Promise<Assig
   if (byManager) await reportOn(ctx, sw, `${input.personId ? '계정을 할당했습니다' : '계정을 만들었습니다'}`, PATH_ACCOUNTS)
   // 다른 사람을 골랐으면 그 사람에게 이관 요청 알림 — 커밋 뒤에(알림 실패가 만들기를 되돌리지 않게)
   const chosen = input.sharedAccountResponsibleId
-  if (input.isShared && chosen && chosen !== ctx.personId) {
+  if (input.isShared && chosen && !ctx.personId) {
+    await notifySharedAssigned(await sharedFor(prisma, out.id), chosen)
+  } else if (input.isShared && chosen && chosen !== ctx.personId) {
     await notifySharedTransfer(await sharedFor(prisma, out.id), chosen, REASON_SHARED_CREATE, '공용 계정을 만든 사람이 회원님을')
   }
   return out
@@ -1485,10 +1488,9 @@ async function assignAccountTx(
       // 만든 사람 · 고른 사람 모두 지정할 수 있는 사람이어야 한다(로그인 계정이 이어진 재직 · 휴직자).
       const chosen = input.isShared ? input.sharedAccountResponsibleId : null
       const maker = input.isShared ? ctx.personId : null
-      if (chosen && maker) {
-        await assertManagerCandidate(tx, maker)
-        if (chosen !== maker) await assertManagerCandidate(tx, chosen)
-      }
+      // 만든 사람이 임직원과 이어지지 않은 최고 관리자면 임시 책임자가 없다 — 고른 사람이 바로 책임자다
+      if (maker) await assertManagerCandidate(tx, maker)
+      if (chosen && chosen !== maker) await assertManagerCandidate(tx, chosen)
 
       // 시트를 쓰는 할당이면 상한을 넘지 않는지 — 계정을 만들기 전에, 같은 트랜잭션에서(13-223)
       if (input.consumesSeat) await assertSeatRoom(tx, ctx, input.planId, 1)
@@ -1516,12 +1518,12 @@ async function assignAccountTx(
         entity: 'software_account', entityId: row.id, type: 'ACCOUNT_ASSIGN',
         label: sw.name, action: 'CREATE', after: { ...row, ...markOf(mark) },
       })
-      if (chosen && maker) {
-        if (chosen === maker) {
-          // 본인을 골랐으면 곧바로 맡는다 — 단계 "확인"
+      if (chosen) {
+        if (chosen === maker || !maker) {
+          // 본인을 골랐으면 곧바로 맡는다 — 단계 "확인". 임직원과 이어지지 않은 최고 관리자가 골랐으면 단계 "지정"
           await recordManagerChange(tx, ctx, {
-            object: 'shared', id: row.id, label: sw.name, step: 'ACCEPT', reason: REASON_SHARED_CREATE,
-            before: { managerId: null, pendingId: null }, after: { managerId: maker, pendingId: null },
+            object: 'shared', id: row.id, label: sw.name, step: maker ? 'ACCEPT' : 'ASSIGN', reason: REASON_SHARED_CREATE,
+            before: { managerId: null, pendingId: null }, after: { managerId: chosen, pendingId: null },
           })
         } else {
           await requestSharedTransferTx(tx, ctx, await sharedFor(tx, row.id), chosen, REASON_SHARED_CREATE)
@@ -2077,6 +2079,23 @@ async function notifySharedTransfer(a: SharedRow, personId: string, reason: stri
       '공용 계정 화면의 "관리 책임 이관 요청" 상자에서 지금 그 계정을 쓰는 사람(접근자 명단)을 적고 확인하면 맡습니다.',
     targetId: a.id,
     toPersonIds: [personId],
+  })
+}
+
+/**
+ * 바로 책임자가 된 사람에게 알린다(임직원과 연결되지 않은 최고 관리자가 만든 공용 계정, 03-flows 21) — 확인할 것이 없으므로 처리 완료인
+ * 채로 만든다. 커밋 뒤에 부른다.
+ */
+async function notifySharedAssigned(a: SharedRow, personId: string): Promise<void> {
+  await notify({
+    kind: 'MANAGER_TRANSFER',
+    href: '/accounts/shared',
+    title: `공용 계정 책임자 지정 — ${sharedLabel(a)}`,
+    body: `최고 관리자가 회원님을 ${sharedLabel(a)} 의 책임자로 지정했습니다. 사유: ${REASON_SHARED_CREATE}\n` +
+      '공용 계정 화면에서 접근 가능자 명단을 확인하십시오.',
+    targetId: a.id,
+    toPersonIds: [personId],
+    resolved: true,
   })
 }
 

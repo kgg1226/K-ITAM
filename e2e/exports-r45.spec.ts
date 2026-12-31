@@ -83,7 +83,7 @@ test('소프트웨어 · K-ITAM 사용자 · 비용을 한 묶음으로 — 파�
   await page.goto('/ko/exports')
   const form = page.locator('.exports__new')
   await form.getByRole('checkbox', { name: '자산 목록', exact: true }).uncheck()
-  await form.getByRole('checkbox', { name: '계정 목록', exact: true }).uncheck()
+  await form.getByRole('checkbox', { name: '소프트웨어 계정 목록', exact: true }).uncheck()
   for (const n of ['소프트웨어', 'K-ITAM 사용자 · 권한', '비용']) await form.getByRole('checkbox', { name: n, exact: true }).check()
   await form.getByRole('group', { name: '기간 빠르게 선택' }).getByRole('button', { name: '올해' }).click()
   const [download] = await Promise.all([page.waitForEvent('download', { timeout: 30_000 }), form.getByRole('button', { name: '다운로드' }).click()])

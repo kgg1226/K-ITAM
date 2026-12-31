@@ -117,7 +117,7 @@ test('계정 목록 — 조회 전용, 퇴사자 계정은 "회수 필요" 와 �
   // 요약 띠가 없다(13-117, 리뷰 R-47) — 예전 카드 "퇴사자 계정 · 회수 필요" · "전체 계정" 은 바로 아래 필터 버튼 "확인 필요" · "전체" 와
   // 같은 숫자 · 같은 링크였다. 같은 건수 · 같은 이동을 필터 버튼에서 본다(기댓값을 옮긴 것 — 약하게 하지 않았다)
   await expect(page.getByRole('region', { name: '계정 요약' })).toHaveCount(0)
-  const buttons = page.getByRole('navigation', { name: '계정' })
+  const buttons = page.getByRole('navigation', { name: '소프트웨어 계정' })
   await expect(buttons.getByRole('link', { name: /확인 필요/ })).toContainText('1')
   await expect(buttons.getByRole('link', { name: /^전체/ })).toContainText('2')
   await expect(buttons.getByRole('link', { name: /^전체/ })).toHaveAttribute('aria-current', 'true')

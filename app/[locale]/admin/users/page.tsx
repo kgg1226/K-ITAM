@@ -1,77 +1,165 @@
-// 최고 관리자 설정 › 사용자별 권한(screens.md "최고 관리자 설정", 시안 SuperAdminUsers, 03-flows 22). 최고 관리자만.
+// 왼쪽 메뉴 계정 — 이 시스템에 로그인하는 계정(screens "사용자 계정", 03-flows 22). 최고 관리자만.
+// 주소에 사람(`?user=`)이 없으면 로그인 계정 목록, 있으면 그 사람의 권한이다.
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { orNotFound } from '@/core/http/page-guard'
+import type { Ctx } from '@/core/domain/auth/ctx'
 import { canManagePermissions } from '@/core/domain/auth/policy'
-import { personSubText } from '@/core/domain/person-sub'
-import { getUserPermissions, listPermissionHolders } from '@/core/app/access/admin'
-import { managedByOf, tabsOf } from '@/core/slots'
-import { Tabs } from '@/core/ui/tabs'
-import { PageHead } from '@/core/ui/page-head'
-import { GrantAccount, UserPermEditor } from '@/core/ui/admin-users'
-import { adminText as t } from '@/core/locales/ko'
-import { isCompanyLoginOn } from '@/core/app/access/company'
+import {
+  LOGIN_LOCKED, LOGIN_SUPER, defaultAfterTransfer, filterLogins, lockedByTransfer,
+} from '@/core/domain/auth/login-list'
 import { kstDayOf } from '@/core/domain/day'
+import { filterSentence, pickMany, pickOp, type QueryValue } from '@/core/domain/multi-filter'
+import { LIST_PAGE_SIZE, LIST_PAGE_SIZES, pageParam, pageRange, sizeParam } from '@/core/domain/page-range'
+import { personSubText } from '@/core/domain/person-sub'
+import { getUserPermissions } from '@/core/app/access/admin'
+import { isCompanyLoginOn } from '@/core/app/access/company'
+import { listLoginAccounts, type LoginAccountDto } from '@/core/app/access/login-accounts'
 import { multiDeviceOn } from '@/core/app/access/multi-device'
+import { managedByOf } from '@/core/slots'
+import { UserPermEditor } from '@/core/ui/admin-users'
+import { FilterBar } from '@/core/ui/filter-bar'
+import { ListEmpty } from '@/core/ui/list-empty'
+import { CreateAccount, ReleaseSuperadmin, TransferSuperadmin } from '@/core/ui/login-accounts'
+import { PageHead } from '@/core/ui/page-head'
+import { Pager } from '@/core/ui/pager'
+import { StatusFilter } from '@/core/ui/status-filter'
+import { adminText, loginAccountText as t } from '@/core/locales/ko'
 
-/** 로그인 칸 — "마지막 로그인 yyyy/mm/dd" · "첫 로그인 전"(03-flows 32 "표시", 13-282 ③) */
-const loginText = (at: string | null) => (at ? t.lastLogin(kstDayOf(new Date(at))!.replaceAll('-', '/')) : t.beforeFirstLogin)
+type Query = { user?: string; show?: QueryValue; showOp?: QueryValue; q?: string; page?: string; size?: string }
 
 export default async function AdminUsersPage(props: {
   params: Promise<{ locale: string }>
-  searchParams: Promise<{ user?: string }>
+  searchParams: Promise<Query>
 }) {
   const ctx = await requireCtx()
   // 화면이 있다는 것도 드러내지 않는다 — 판정은 policy 한 곳에 둔다
   if (!canManagePermissions(ctx)) notFound()
   const { locale } = await props.params
   const q = await props.searchParams
-  const holders = await listPermissionHolders(ctx)
-  const userId = typeof q.user === 'string' && q.user ? q.user : holders[0]?.userId
-  // 관리 책임자 칸은 사람으로 찾는다 — 계정에 이어진 임직원의 것(단계 U-5)
-  const dto = userId ? await orNotFound(getUserPermissions(ctx, userId)) : null
-  const managed = dto?.personId ? await managedByOf(ctx, [dto.personId]) : new Map()
   const base = `/${locale}/admin/users`
-  const md = await multiDeviceOn()
+  const userId = typeof q.user === 'string' && q.user ? q.user : null
 
   return (
     <section className="admin">
-      <PageHead title={t.title} />
-      <Tabs items={tabsOf(ctx, '/admin/users')} current="/admin/users" locale={locale} />
-
-      <div className="admin__grid">
-        <aside className="card admin__list">
-          <div className="admin__list-head">
-            <h2 title={t.holdersTitle}>{t.holders}</h2>
-            <GrantAccount locale={locale} companyLogin={isCompanyLoginOn()} />
-          </div>
-          <ul>
-            {holders.map((h) => (
-              <li key={h.userId}>
-                <Link
-                  href={`${base}?user=${encodeURIComponent(h.userId)}`}
-                  aria-current={h.userId === userId ? 'page' : undefined}
-                  className={h.userId === userId ? 'admin__person on' : 'admin__person'}
-                >
-                  <span>
-                    <b>{h.name}</b>
-                    {/* 같은 이름이면 조직 자리에 "조직 · 직책"(리뷰 R-57) — 줄 전체가 링크라 조직 링크 없이 글자로 */}
-                    <small>{h.sub ? personSubText(h.sub) : (h.org ?? '—')}{!h.superadmin && h.tags.length === 0 ? ` · ${t.noGroup}` : ''}</small>
-                    <small>{loginText(h.lastLoginAt)}</small>
-                  </span>
-                  <span className="admin__tags">
-                    {h.superadmin && <span className="tag tag--warn">{t.superadmin}</span>}
-                    {h.tags.map((g) => <span key={g} className="tag tag--quiet">{g}</span>)}
-                    {h.locked && <span className="tag tag--quiet">{t.locked}</span>}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </aside>
-        {dto ? <UserPermEditor key={dto.userId} dto={dto} managed={(dto.personId && managed.get(dto.personId)) || []} multiDevice={md} /> : <p className="empty">{t.pick}</p>}
-      </div>
+      <PageHead title={t.title} primary={userId ? undefined : <CreateAccount base={base} companyLogin={isCompanyLoginOn()} />} />
+      {userId
+        ? <UserPermissions ctx={ctx} userId={userId} base={base} />
+        : <LoginAccounts ctx={ctx} q={q} base={base} loginHref={`/${locale}/login`} />}
     </section>
   )
+}
+
+/** 한 사람의 권한 */
+async function UserPermissions({ ctx, userId, base }: { ctx: Ctx; userId: string; base: string }) {
+  const dto = await orNotFound(getUserPermissions(ctx, userId))
+  // 관리 책임자 칸은 사람으로 찾는다 — 계정에 이어진 임직원의 것(단계 U-5)
+  const managed = dto.personId ? (await managedByOf(ctx, [dto.personId])).get(dto.personId) ?? [] : []
+  return (
+    <>
+      <p className="admin__back"><Link href={base}>{t.back}</Link></p>
+      <UserPermEditor key={dto.userId} dto={dto} managed={managed} multiDevice={await multiDeviceOn()} />
+    </>
+  )
+}
+
+/** 로그인 계정 목록(03-flows 22) — 필터 버튼 · 검색 · 표. 행 끝은 최고 관리자 줄에만 [이관](본인) · [해제](다른 사람) */
+async function LoginAccounts({ ctx, q, base, loginHref }: { ctx: Ctx; q: Query; base: string; loginHref: string }) {
+  const { rows, groups } = await listLoginAccounts(ctx)
+  const labels: Record<string, string> = {
+    [LOGIN_SUPER]: adminText.superadmin, ...Object.fromEntries(groups.map((g) => [g.id, g.name])), [LOGIN_LOCKED]: t.filterLocked,
+  }
+  const values = [LOGIN_SUPER, ...groups.map((g) => g.id), LOGIN_LOCKED]
+  const selected = pickMany(q.show, values)
+  const op = pickOp(q.showOp, true)
+  const term = typeof q.q === 'string' ? q.q.trim().slice(0, 60) : ''
+  const found = filterLogins(rows, { term, selected, op, values })
+  const size = sizeParam(q.size, LIST_PAGE_SIZES, LIST_PAGE_SIZE)
+  const range = pageRange(found.rows.length, size, pageParam(q.page))
+  const showKeep = { show: selected, showOp: selected.length > 1 && op === 'and' ? 'and' : undefined }
+  const otherKeep = { q: term || undefined, size: size === LIST_PAGE_SIZE ? undefined : String(size) }
+  const sentence = filterSentence([{ labels: selected.map((v) => labels[v]!), op }], found.rows.length)
+  const me = rows.find((r) => r.me)
+  const locks = lockedByTransfer(rows)
+
+  return (
+    <>
+      <FilterBar
+        label={t.search}
+        keep={{ ...showKeep, size: otherKeep.size }}
+        buttons={(
+          <StatusFilter
+            path={base} param="show" selected={selected} op={op} overlappable collapseEmpty label={t.filterLabel} keep={otherKeep}
+            items={[
+              { value: null, label: t.filterAll, count: found.total },
+              ...values.map((v) => ({ value: v, label: labels[v]!, count: found.counts[v]! })),
+            ]}
+          />
+        )}
+        search={(
+          <div>
+            <label htmlFor="q">{t.search}</label>
+            <input id="q" name="q" type="search" defaultValue={term} />
+          </div>
+        )}
+      />
+      {sentence && <p className="filter-sentence">{sentence}</p>}
+      {found.rows.length === 0 ? (
+        <ListEmpty filtered={rows.length > 0} empty={t.empty} resetHref={base} />
+      ) : (
+        <div className="table-scroll accounts__scroll">
+          <table className="accounts accounts--read logins">
+            <colgroup>
+              <col className="logins__c-name" /><col className="logins__c-email" /><col /><col className="logins__c-last" />
+              <col className="logins__c-status" /><col className="logins__c-end" />
+            </colgroup>
+            <thead>
+              <tr>
+                <th scope="col">{t.colName}</th><th scope="col">{t.colEmail}</th><th scope="col">{t.colPerms}</th>
+                <th scope="col">{t.colLastLogin}</th><th scope="col">{t.colStatus}</th>
+                <th scope="col"><span className="sr-only">{t.colAction}</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {found.rows.slice(range.skip, range.skip + size).map((r) => (
+                <tr key={r.userId} data-user={r.userId}>
+                  <td>
+                    <Link href={`${base}?user=${encodeURIComponent(r.userId)}`}>{r.name}</Link>
+                    {r.me && <> <span className="logins__me">{t.me}</span></>}
+                    {r.sub && <span className="person-sub">{personSubText(r.sub)}</span>}
+                  </td>
+                  <td className="mono logins__email" title={r.email}>{r.email}</td>
+                  <td><Perms r={r} /></td>
+                  <td className="logins__last">{r.lastLoginAt ? kstDayOf(new Date(r.lastLoginAt))!.replaceAll('-', '/') : adminText.beforeFirstLogin}</td>
+                  <td><Status r={r} /></td>
+                  <td className="accounts__end logins__end">
+                    {r.superadmin && r.me && me && (
+                      <TransferSuperadmin loginHref={loginHref} groups={groups} initial={defaultAfterTransfer(me.groupIds, groups)} locks={locks} />
+                    )}
+                    {r.superadmin && !r.me && <ReleaseSuperadmin userId={r.userId} name={r.name} email={r.email} after={r.tags} />}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {found.rows.length > 0 && (
+        <Pager path={base} range={range} total={found.rows.length} keep={{ ...showKeep, ...otherKeep }} sizes={LIST_PAGE_SIZES} size={size} defaultSize={LIST_PAGE_SIZE} />
+      )}
+    </>
+  )
+}
+
+function Perms({ r }: { r: LoginAccountDto }) {
+  if (r.superadmin) return <span className="tag tag--warn">{adminText.superadmin}</span>
+  if (r.tags.length === 0) return <span className="tag tag--quiet">{adminText.noGroup}</span>
+  return <span className="logins__tags">{r.tags.map((g) => <span key={g} className="tag tag--quiet">{g}</span>)}</span>
+}
+
+function Status({ r }: { r: LoginAccountDto }) {
+  if (r.lock) return <span className="tag tag--quiet">{adminText.lock[r.lock]}</span>
+  if (r.mustChangePassword) return <span className="tag tag--quiet">{t.mustChange}</span>
+  return <span className="tag tag--ok">{t.active}</span>
 }

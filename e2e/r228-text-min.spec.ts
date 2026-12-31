@@ -90,7 +90,7 @@ test('네 화면 — 머리 설명 · 안내 문장이 없고 정의는 제목 t
   await shot(page, 'r228-disposed-light-1280')
 
   await light(page, '/ko/accounts?view=all')
-  await noHelp(page, '계정')
+  await noHelp(page, '소프트웨어 계정')
   await expect(page.locator('.accounts__note')).toHaveCount(0)
   expect(await overflowsX(page)).toBe(false)
   await shot(page, 'r228-accounts-light-1280')

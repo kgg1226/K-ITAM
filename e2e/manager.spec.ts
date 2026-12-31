@@ -2,11 +2,11 @@ import { expect, test, type Page } from '@playwright/test'
 import { ADMIN, ensureAdminPerson, ensurePeople, pickChip, pickPerson, uniqueTag } from './helpers'
 
 /**
- * 맡길 사람(점검 대상 2)은 로그인 계정이 이어져 있어야 한다 — 권한 부여로 확인 · 만든다(있으면 잇기만). 이름 끝에 붙일 표시를 돌려준다.
+ * 맡길 사람(점검 대상 2)은 로그인 계정이 이어져 있어야 한다 — 계정 생성으로 확인 · 만든다(있으면 잇기만). 이름 끝에 붙일 표시를 돌려준다.
  */
 async function withCandidate(page: Page): Promise<string> {
   await ensurePeople(page, 3)
-  // 화면의 권한 부여 칸은 이미 계정이 있는 사람을 고를 수 없다(13-367 ①) — 여러 번 돌려도 되게 잇기는 api 로 한다
+  // 화면의 계정 생성 칸은 이미 계정이 있는 사람을 고를 수 없다(13-367 ①) — 여러 번 돌려도 되게 잇기는 api 로 한다
   const people = (await (await page.request.get('/api/directory/people')).json()) as { id: string; email?: string }[]
   const two = people.find((p) => p.email === 'e2e-person-2@example.com')!
   const res = await page.request.post('/api/admin/accounts', { data: { personId: two.id } })
@@ -168,19 +168,23 @@ test('공용 계정을 만들 때 다른 사람을 고르면 만든 사람이 �
   expect(made.ok()).toBe(true)
 
   await page.goto('/ko/accounts/shared')
-  await page.click('button:has-text("공용 계정 등록")')
-  await expect(page.locator('#shared-responsible-help')).toHaveText('다른 사람을 선택하면 그 사람이 이관 확인할 때까지 내가 맡습니다')
+  await page.getByRole('link', { name: '공용 계정 등록' }).click()
+  await page.waitForURL(/\/accounts\/shared\?new=1$/)
+  // 책임자를 고르기 전에는 안내가 비어 있고, 고르면 등록한 뒤 무엇이 진행되는지 보인다
+  await expect(page.locator('#shared-responsible-help')).toHaveText('')
   // 책임자 칸은 검색형 한 사람 칸(13-362) — 지정할 수 있는 사람만, 로그인 계정이 없는 점검 대상 3 은 없다
   await page.locator('#shared-sw').selectOption({ label: sw })
-  const resp = page.locator('.assign .pick--one').filter({ has: page.locator('#shared-responsible') })
-  await expect(page.locator('#shared-responsible')).toHaveAccessibleDescription('다른 사람을 선택하면 그 사람이 이관 확인할 때까지 내가 맡습니다')
+  const resp = page.locator('.shared-new .pick--one').filter({ has: page.locator('#shared-responsible') })
   await page.locator('#shared-responsible').click()
   await resp.locator('input.pick__search').fill('점검 대상')
   await expect(resp.getByRole('option').filter({ hasText: '점검 대상 3' })).toHaveCount(0)
   await resp.getByRole('option').filter({ hasText: '점검 대상 2' }).first().click()
+  const next = '점검 대상 2 님에게 확인 알림을 보냅니다. 확인할 때까지는 내가 책임자입니다.'
+  await expect(page.locator('#shared-responsible-help')).toHaveText(next)
+  await expect(page.locator('#shared-responsible')).toHaveAccessibleDescription(next)
   await page.fill('#shared-login', `mk-${tag}`)
-  await pickChip(page.locator('.assign fieldset .pick--many'), myName)
-  await page.click('.assign button:has-text("저장")')
+  await pickChip(page.locator('.shared-new .pick--many'), myName)
+  await page.locator('.shared-new').getByRole('button', { name: '등록', exact: true }).click()
 
   const head = page.locator('.shared-card').filter({ hasText: `mk-${tag}` }).locator('.mgr-head')
   await expect(head).toContainText(myName)

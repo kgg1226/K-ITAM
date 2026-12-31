@@ -149,7 +149,7 @@ describe('K-ITAM 사용자 — 최고 관리자만(13-110)', () => {
     expect(rows.map((r) => [r['로그인 계정'], r['직책'], r['사용자 종류'], r['권한 그룹'], r['상태'], r['마지막 로그인']])).toEqual([
       ['root@example.com', '', '최고 관리자', '', '사용 중', ''],
       ['park@example.com', '선임', '일반 사용자', '자산 담당', '사용 중', '2026-11-20 10:00'],
-      ['san@example.com', '', '일반 사용자', '', '퇴사 · 로그인 막음', ''],
+      ['san@example.com', '', '일반 사용자', '', '로그인 차단', ''],
     ])
     const masked = rowsOf(unzip((await createInstantExport(su, { targets: ['users'], mask: true })).bytes).get('K-ITAM 사용자.csv')!)
     // 가림을 켜도 직책은 남는다 — 조직과 같은 쪽(13-134)
@@ -174,7 +174,7 @@ describe('K-ITAM 사용자 — 최고 관리자만(13-110)', () => {
     expect([root['소속'], root['IP 제한 대상'], root[AREA_LABEL.asset], root['근거']]).toEqual(['', '예', '삭제', '최고 관리자'])
     // 퇴사로 막힌 · 임직원과 이어지지 않은 · 관리 권한 없는 계정도 한 줄 — 항목은 모두 "없음", 근거는 빈칸
     const san = pick(rows, 'san@example.com')
-    expect(san['상태']).toBe('퇴사 · 로그인 막음')
+    expect(san['상태']).toBe('로그인 차단')
     expect(AREAS.map((a) => san[AREA_LABEL[a]])).toEqual(AREAS.map(() => '없음'))
     expect([san['소속'], san['IP 제한 대상'], san['근거']]).toEqual(['', '', ''])
     // 가림을 켜도 소속 · 근거 · 권한은 남는다

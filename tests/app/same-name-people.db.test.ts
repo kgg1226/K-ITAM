@@ -6,7 +6,8 @@ import { prisma } from '@/core/infra/db'
 import { cleanDb } from '@/tests/db/clean'
 import { OLD_ADMIN, asCtx, asSuper } from '@/tests/ctx'
 import { listChanges } from '@/core/app/record/change-log'
-import { getUserPermissions, listPermissionHolders } from '@/core/app/access/admin'
+import { getUserPermissions } from '@/core/app/access/admin'
+import { listLoginAccounts } from '@/core/app/access/login-accounts'
 import { createOrg, createPerson, listOrgMembers, updatePerson } from '@/modules/directory/service'
 import { getFeedback } from '@/modules/feedback/service'
 
@@ -87,8 +88,8 @@ describe('권한 화면 — 사용자별 권한 목록 · 편집 머리(리뷰 R
     await prisma.userPermGrant.createMany({
       data: [`${tag}-ja`, `${tag}-pc`, `${tag}-jx`].map((userId) => ({ userId, area: 'asset', level: 1, grantedBy: 'test' })),
     })
-    const rows = new Map((await listPermissionHolders(su)).map((r) => [r.userId, r]))
-    expect(rows.get(`${tag}-ja`)).toMatchObject({ name: '김지원', org: '개발팀', sub: subA })
+    const rows = new Map((await listLoginAccounts(su)).rows.map((r) => [r.userId, r]))
+    expect(rows.get(`${tag}-ja`)).toMatchObject({ name: '김지원', sub: subA })
     expect(rows.get(`${tag}-pc`)).not.toHaveProperty('sub')
     expect(rows.get(`${tag}-jx`)).not.toHaveProperty('sub')
     expect((await getUserPermissions(su, `${tag}-ja`)).sub).toEqual(subA)

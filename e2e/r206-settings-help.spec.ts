@@ -3,7 +3,7 @@ import { watchErrors } from './helpers'
 
 /**
  * 리뷰 R-206 — 설정 화면 본문 안내 문단 걷기(03-decisions 13-264, design-system v3.9 "화면 글").
- * 사용자별 권한 탭: 세 문단(일반 사용자 설명 · 단계 설명 · 5년 보관 설명)이 없고, 목록 · "항목별 권한" 제목에 `title`,
+ * 한 사람의 권한(왼쪽 메뉴 계정 › 이름): 세 문단(일반 사용자 설명 · 단계 설명 · 5년 보관 설명)이 없고, "항목별 권한" 제목에 `title`,
  * 변경 사유 칸 이름 끝에 "· 5년 보관". 같은 꼴의 다른 탭(권한 그룹 · 정보 공개 범위 · 권한 변경 기록 · 접속 보안)도 본문 문단 없이
  * 제목 · 열 머리 `title` 로 옮겼다. 캡처는 `SHOT_DIR` 이 있을 때만(1280).
  */
@@ -40,12 +40,12 @@ test('설정 화면 — 본문 안내 문단 없음, 제목 title · "변경 사
   const errors = watchErrors(page)
   await page.setViewportSize({ width: 1280, height: 1000 })
 
-  // 사용자별 권한 — 첫 사람을 골라 편집 칸까지 보이게
+  // 사용자 계정 — 목록에서 첫 사람을 골라 편집 칸까지 보이게
   await page.goto('/ko/admin/users')
-  await page.locator('.admin__list li a').first().click()
+  await noParagraphs(page)
+  await page.locator('table.logins tbody a').first().click()
   await expect(page.locator('.admin__areas h2')).toBeVisible()
   await noParagraphs(page)
-  await expect(page.locator('.admin__list h2')).toHaveAttribute('title', '관리 권한이 없는 임직원은 일반 사용자입니다')
   await expect(page.locator('.admin__areas h2')).toHaveAttribute('title', /위 단계는 아래 단계를 모두 포함합니다/)
   const reasonLabel = page.locator('.admin__save .admin__field > span')
   await expect(reasonLabel).toHaveText('변경 사유 (필수) · 5년 보관')
