@@ -71,7 +71,9 @@ id, planId, softwareId, period(YYYY-MM), seatCap?, seatsUsed, unitPrice?, unitPr
 | isShared | 공용계정 |
 | sharedAccountResponsibleId? | 공용계정 책임자. 컬럼은 `shared_account_responsible_id` |
 | sharedAccountResponsiblePendingId? | 이관을 기다리는 공용계정 책임자(2026-11-24, 03-decisions 8-3). 컬럼은 `shared_account_responsible_pending_id`. 자산의 `managerPendingId` 와 같다 |
+| loginId? | 그 소프트웨어의 로그인 아이디. 공용 계정 카드에 표시하며, 조회 권한이 없는 사람에게는 "—" 로 표시한다 |
 | status | ACTIVE / SUSPENDED / RELEASED |
+| version | 낙관적 잠금 |
 | autoProvider? · autoSyncedAt? · autoOff · autoMissingAt? | 업무 도구 시트 자동 반영(2026-12-23, 03-flows 41 · 03-decisions 13-349 · 리뷰 R-293). `autoProvider` 는 이 할당을 넣은 공급자(`GOOGLE` · `MICROSOFT`, 비면 직접 넣음) — 화면의 회색 "자동" 태그. `autoSyncedAt` 은 마지막으로 공급자 할당과 맞은 수집 시각(태그 title). `autoOff` 는 사람이 자동 할당을 직접 수정했는가 — 켜지면 태그가 사라지고 수집이 덮어쓰지도 해제하지도 않는다. `autoMissingAt` 은 공급자 할당에 없는데 자동 해제 대상이 아니라 확인 필요 "연동에 없음" 에 업로드 시각(다시 보이면 · 해제되면 비운다) |
 
 `status` 는 **계정 자체의 상태**다. "회수 대기" 는 여기에 넣지 않는다 — `personId` 가 참조하는 사람이 `LEFT` 인데 계정이 `ACTIVE` 면 그것이 회수 대기이므로, 컬럼을 따로 두면 두 값이 불일치할 가능성이 생긴다. 상태는 **파생**으로 본다.
@@ -134,11 +136,11 @@ provider(`MICROSOFT` — Google 은 13-359 ⑥ 뒤) · appKey(공급자의 앱 �
 
 ### unlisted_app_run — 원장에 없는 업무 도구 수집 실행 (2026-12-26, 리뷰 R-301)
 
-id · at · provider · ok · reason?(`CONFIG` · `AUTH` · `HTTP` · `NETWORK` · `PARSE` — 실패만) · apps(받은 앱 수 — 가려낸 뒤) · linked(그날 자동으로 연결한 수). 끝까지 받지 못한 날도 한 행. 1년 뒤 삭제한다(보관 기간 정리). 소유 모듈은 account.
+id · at · provider · ok · failReason?(`CONFIG` · `AUTH` · `HTTP` · `NETWORK` · `PARSE` — 실패만) · apps(받은 앱 수 — 가려낸 뒤) · linked(그날 자동으로 연결한 수). 끝까지 받지 못한 날도 한 행. 1년 뒤 삭제한다(보관 기간 정리). 소유 모듈은 account.
 
 ### account_request — 할당·해제 요청 (2026-11-23, U-10)
 
-id, softwareId, planId?, personId, kind(ASSIGN / RELEASE), **source(SELF / JOB_DEFAULT)**, **jobRoleId?**, reason?, status(PENDING / DONE / REJECTED / CANCELLED), requestedBy?, requestedAt, handledBy?, handledAt?, handleNote?
+id, softwareId, planId?, personId, accountId?(해제를 요청한 본인의 계정. 할당 요청이면 비어 있다 — 05-questions U5-5), kind(ASSIGN / RELEASE), **source(SELF / JOB_DEFAULT)**, **jobRoleId?**, reason?, status(PENDING / DONE / REJECTED / CANCELLED), requestedBy?, requestedAt, handledBy?, handledAt?, handleNote?
 
 임직원이 자기 라이선스를 요청하거나 반납을 요청한 행이다(03-flows 21). `account` 의 테이블이다.
 
