@@ -21,7 +21,7 @@ describe('로그인 계정 목록 — 필터 · 정렬(03-flows 22)', () => {
     expect(names(sortLogins(rows))).toEqual(['하본인', '가최고', '나보통', '라그룹', '다차단'])
   })
 
-  it('선택한 값이 없으면 차단되지 않은 계정만 — 건수는 최고 관리자를 그룹에, 차단된 계정을 다른 값에 넣지 않는다(13-425)', () => {
+  it('선택한 값이 없으면 차단되지 않은 계정만 — 건수는 최고 관리자를 그룹에, 차단된 계정을 다른 값에 넣지 않는다(13-426)', () => {
     const f = filterLogins(rows, { term: '', selected: [], op: 'or', values })
     expect(f.inUse).toBe(4)
     expect(f.counts).toEqual({ [LOGIN_SUPER]: 2, g1: 1, g2: 1, [LOGIN_LOCKED]: 1 })

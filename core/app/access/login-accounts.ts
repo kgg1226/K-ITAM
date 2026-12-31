@@ -44,7 +44,7 @@ const managerTag = (items: ManagedItem[]) =>
   `${items[0]!.label} 관리 책임자${items.length > 1 ? ` 외 ${items.length - 1}` : ''}`
 
 /**
- * 로그인 계정 전부 — 본인, 최고 관리자, 차단되지 않은 계정, 이름 순. 삭제한 계정은 뺀다(13-425). 파기로 가린 계정은 로그인이 차단된 경우에만 뺀다
+ * 로그인 계정 전부 — 본인, 최고 관리자, 차단되지 않은 계정, 이름 순. 삭제한 계정은 뺀다(13-426). 파기로 가린 계정은 로그인이 차단된 경우에만 뺀다
  * (차단이 풀린 채 남은 계정이 목록에서 사라지지 않게).
  */
 export async function listLoginAccounts(ctx: Ctx): Promise<LoginAccountListDto> {

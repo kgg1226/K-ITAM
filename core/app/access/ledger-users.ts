@@ -48,7 +48,7 @@ export async function countLedgerUsers(ctx: Ctx): Promise<number> {
 }
 
 /**
- * 원장 사용자 전부(삭제한 계정은 뺀다, 13-425) — 최고 관리자가 먼저, 그다음 이름 순. `limit` 줄까지 읽는다(내보내기는 상한보다 한 줄 더 읽어 넘침을 안다).
+ * 원장 사용자 전부(삭제한 계정은 뺀다, 13-426) — 최고 관리자가 먼저, 그다음 이름 순. `limit` 줄까지 읽는다(내보내기는 상한보다 한 줄 더 읽어 넘침을 안다).
  * 마지막 로그인은 `login_log` 의 성공 줄 가운데 가장 늦은 시각이다(세션 표는 만료 · 로그아웃으로 지워져 쓰지 않는다).
  */
 export async function listLedgerUsersForExport(ctx: Ctx, limit: number): Promise<LedgerUserRow[]> {
