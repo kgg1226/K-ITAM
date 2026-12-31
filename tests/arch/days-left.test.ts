@@ -65,4 +65,9 @@ describe('남은 날 · 갱신 창 — "D-n" 꼴이 없고, 갱신 창은 상수
     expect(find(sample, DDAY)).toEqual(['sample.tsx:1 — D-${', "sample.tsx:2 — 'D+3", "sample.tsx:3 — 'D-' +"])
     expect(find(sample, LITERAL_WINDOW)).toEqual(['sample.tsx:4 — listRenewals(ctx, 60)'])
   })
+
+  it('무상 수리 만료는 오래 지나도 "n일 지남" — "무상 수리 끝남" 으로 바꾸는 곳이 없다(13-409 · 리뷰 R-362)', () => {
+    expect(find(sources, /무상 수리 끝남/g)).toEqual([])
+    expect(find(sources, /\blongPast\b/g)).toEqual([])
+  })
 })

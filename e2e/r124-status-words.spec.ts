@@ -105,7 +105,9 @@ test('자산 상세 라이프사이클 ◆ — "31일 전 · 오늘 · 31일 지
     const marks = page.getByRole('region', { name: '라이프사이클' }).locator('.asset-life__mark')
     const warranty = marks.filter({ hasText: '무상 수리 만료' })
     await expect(warranty.locator('small')).toHaveText(visible)
-    await expect(warranty).toHaveClass(past ? /\bis-past\b/ : /^(?!.*\bis-past\b)/)
+    // 지난 무상 수리 만료는 is-ended(테두리만 · 회색, 13-409 · 리뷰 R-362) — 붉은 is-past 는 쓰지 않는다
+    await expect(warranty).toHaveClass(past ? /\bis-ended\b/ : /^(?!.*\bis-ended\b)/)
+    await expect(warranty).not.toHaveClass(/\bis-past\b/)
     // 1년 넘게 지난 내용연수 — 기간 그대로, 붉은색
     const eol = marks.filter({ hasText: '내용연수 만료' })
     await expect(eol.locator('small')).toHaveText('400일 지남')

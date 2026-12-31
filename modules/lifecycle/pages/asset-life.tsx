@@ -39,6 +39,8 @@ export function AssetLife({
     ...days.filter((d) => d.role === 'end').map((d) => ({ key: d.key, label: d.label, day: d.day, help: d.help })),
   ]
   const axis = lifeAxis(start, band, ends)
+  // 지난 ◆ — 무상 수리는 할 일이 없어 테두리만 · 회색 글자(13-409 · 리뷰 R-362), 내용연수 · 보안 지원 종료는 붉은색
+  const pastClass = (m: { key: string; days: number }) => (m.days < 0 ? (m.key === 'warranty' ? ' is-ended' : ' is-past') : '')
   const helpOf = new Map(ends.map((e) => [e.key, e.help]))
   const elapsed = lifeElapsedPct(acquired, life.usefulLifeYears)
   // 빠진 값 — 취득일은 구매 정보가 보이는 사람에게만(숨김이면 날이 오지 않는다), 내용연수는 만료일도 없을 때만(13-263 ②)
@@ -94,7 +96,7 @@ export function AssetLife({
             </span>
           )}
           {axis.marks.map((m) => (
-            <span key={m.key} className={`asset-life__diamond${m.days < 0 ? ' is-past' : ''}`} style={{ left: `${m.pos}%` }} aria-hidden="true" />
+            <span key={m.key} className={`asset-life__diamond${pastClass(m)}`} style={{ left: `${m.pos}%` }} aria-hidden="true" />
           ))}
           {axis.ticks.map((t) => (
             <span key={t.year} className="asset-life__tick" style={{ left: `${t.pos}%` }} aria-hidden="true"><span>{t.year}</span></span>
@@ -108,7 +110,7 @@ export function AssetLife({
               return (
                 <li
                   key={m.key}
-                  className={`asset-life__mark is-rw-${m.row.wide} is-rn-${m.row.narrow}${m.days < 0 ? ' is-past' : ''}${align}`}
+                  className={`asset-life__mark is-rw-${m.row.wide} is-rn-${m.row.narrow}${pastClass(m)}${align}`}
                   style={{ left: `${m.pos}%` }}
                 >
                   <span className="asset-life__mark-name" title={helpOf.get(m.key)}>{m.label}</span>

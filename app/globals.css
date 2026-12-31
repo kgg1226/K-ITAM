@@ -4307,6 +4307,8 @@ a.op-toggle__btn:hover { background: var(--hover); }
   background: var(--a700); outline: 2px solid var(--bg); z-index: 3;
 }
 .asset-life__diamond.is-past { background: var(--red); }
+/* 이미 만료된 무상 수리 — 할 일이 없으므로 테두리만(13-409 · 리뷰 R-362). 내용연수 · 보안 지원 종료는 위 붉은색 그대로 */
+.asset-life__diamond.is-ended { box-sizing: border-box; background: var(--bg); border: 1.5px solid var(--tx2); }
 .asset-life__tick { position: absolute; top: 44px; width: 1px; height: 5px; background: var(--tx3); }
 .asset-life__tick > span { position: absolute; top: 6px; left: 0; transform: translateX(-50%); font-size: 12px; color: var(--tx3); }
 .asset-life__marks { list-style: none; margin: 8px 0 0; padding: 0; position: relative; height: 56px; }
@@ -4321,6 +4323,7 @@ a.op-toggle__btn:hover { background: var(--hover); }
 .asset-life__mark b { font-size: 13px; font-weight: 600; }
 .asset-life__mark small { font-size: 12px; color: var(--tx3); }
 .asset-life__mark.is-past b, .asset-life__mark.is-past small { color: var(--red); }
+.asset-life__mark.is-ended small { color: var(--tx3); }
 .asset-life__mark.is-rw-1 { top: 56px; } .asset-life__mark.is-rw-2 { top: 112px; }
 /* 좁은 칸 — ◆ 글자 묶음이 칸의 1/3 남짓이라 더 많이 내린다(`lifeAxis` 의 좁은 줄 배치) */
 @container (width < 480px) {

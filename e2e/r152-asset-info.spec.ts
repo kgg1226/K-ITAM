@@ -100,7 +100,10 @@ test('자산 목록 세 카드 — 거른 목록과 같은 값, 누르면 거름
   // 1년 안의 점 넷(−18 · 17 · 110 · 200일), 390일은 오른쪽 끝 "1년 넘음 1대"
   await expect(tl.locator('.assets__tl-dot')).toHaveCount(4)
   await expect(tl.locator('.assets__tl-ends')).toContainText('1년 넘음 1대')
-  await expect(tl.locator('.assets__tl-dot--d3')).toHaveCount(1)
+  // 이미 만료된 점(−18일)은 회색 — 붉은색은 쓰지 않는다(13-409 · 리뷰 R-362). 17일 뒤는 주황
+  await expect(tl.locator('.assets__tl-dot--d3')).toHaveCount(0)
+  await expect(tl.locator('.assets__tl-dot--d2')).toHaveCount(1)
+  await expect(tl.locator('.assets__tl-label .dday.d0', { hasText: '18일 지남' })).toHaveCount(1)
   await expect(tl.getByText('18일 지남')).toBeVisible()
   await expect(tl.getByText('17일 전')).toBeVisible()
 
