@@ -7,7 +7,7 @@ import {
   RETAIN_MONTHS, defaultRetainUntil, earliestRetainDay, isRetainTooEarly,
   keepEditOpen, regradeOutcome, retainUntilFrom, showRegradeLine, statusDenied,
   countSiblingDupes, findSiblingNamed, orgLabels, orgPeopleCounts, peopleFigures, orgSplit, sharePct,
-  PEOPLE_IMPORT_COLUMNS, PEOPLE_IMPORT_OPTIONAL, VENDOR_MAX, nextEmployment, externalDaysLeft, externalEnded, PEOPLE_TEMPLATE_ROWS, countJudged, judgePeopleRows, orgLookup, peopleTemplateFilename, readPeopleHeader,
+  PEOPLE_IMPORT_COLUMNS, PEOPLE_IMPORT_OPTIONAL, VENDOR_MAX, nextEmployment, externalDaysLeft, externalEnded, PEOPLE_TEMPLATE_ROWS, countJudged, judgePeopleRows, orgCellKey, orgLookup, peopleTemplateFilename, readPeopleHeader,
   TRAINING_IMPORT_COLUMNS, TRAINING_TEMPLATE_ROWS, countTraining, isThisYear, judgeTrainingRows, pledgeDayError, readTrainingHeader,
   securityFilterOf, trainingTemplateFilename, yearRange, gradeFilterOf, keyRoleListFilename,
 } from './rules'
@@ -317,6 +317,21 @@ describe('임직원 가져오기 — 판정 규칙', () => {
     const swapped = readPeopleHeader(['직무', '이메일', '이름', '조직', '직책', '비고'])
     expect('at' in swapped && swapped.at['이름']).toBe(2)
     expect(readPeopleHeader(['이름', '이메일', '조직'])).toEqual({ missing: ['직책', '직무'] })
+  })
+
+  it('머리글은 공백을 지우고 비교한다 — 화면과 같은 "고용 형태" · "소속 업체" · "종료 예정일" 도 선택 열이다(리뷰 R-374)', () => {
+    const h = readPeopleHeader(['이 름', ' 이메일', '조직', '직 책', '직무', '고용 형태', '소속 업체', '종료 예정일'])
+    expect(h).toEqual({ at: { 이름: 0, 이메일: 1, 조직: 2, 직책: 3, 직무: 4, 고용형태: 5, 소속업체: 6, 종료예정일: 7 } })
+    expect(readTrainingHeader(['이 메 일', '이수 일'])).toEqual({ at: { 이메일: 0, 이수일: 1 } })
+  })
+
+  it('조직 경로는 ">" 와 "›" 를 모두 받는다 — 앞뒤 공백이 없어도 같다(리뷰 R-374)', () => {
+    for (const path of ['본사 > 개발팀', '본사 › 개발팀', '본사>개발팀', '본사›개발팀', ' 본사 >  개발팀 ']) {
+      expect(orgCellKey(path)).toBe('본사 › 개발팀')
+      const [r] = judge(['정하준', 'hajun.jung@example.com', path, '', '개발자'])
+      expect(r).toMatchObject({ kind: 'NEW', set: { orgId: 'o-dev1' } })
+    }
+    expect(PEOPLE_TEMPLATE_ROWS[1]![2]).toBe('본사 > 개발1팀')
   })
 
   it('같은 이메일 없음 → 신규, 이메일은 소문자로', () => {

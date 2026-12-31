@@ -1,6 +1,7 @@
 // 순수 함수만 둔다. Prisma·zod·next 를 import 하지 않는다.
 // 월 환산을 나누는 규칙이 여기 있다 — DB 없이 돌려 확인할 수 있어야 한다.
 import { pageRange, type PageRange } from '@/core/domain/page-range'
+import { headerIndex, headerKey } from '@/core/domain/csv/header'
 import { DAY_RE, RENEW_SOON_DAYS, daysBetween, isRealDay, readImportDay, shiftDays } from '@/core/domain/day'
 import { termEndDay, termOf } from '@/core/domain/contract-term'
 import type { IncidentStatus, OpStatus } from '@/core/domain/asset/types'
@@ -1761,11 +1762,12 @@ export function purchaseTemplateFilename(today: string): string {
 }
 
 export function readPurchaseHeader(cells: readonly string[]): { at: Record<PurchaseImportColumn, number> } | { missing: PurchaseImportColumn[] } {
-  const names = cells.map((c) => c.trim())
+  // 공백을 지우고 비교한다(flows/integrity 14, 리뷰 R-374)
+  const names = cells.map(headerKey)
   const at = {} as Record<PurchaseImportColumn, number>
   const missing: PurchaseImportColumn[] = []
   for (const col of PURCHASE_IMPORT_COLUMNS) {
-    const i = names.indexOf(col)
+    const i = headerIndex(names, col)
     if (i < 0) missing.push(col)
     else at[col] = i
   }

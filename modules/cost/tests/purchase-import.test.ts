@@ -29,6 +29,10 @@ describe('머리글 · 파일 이름', () => {
     expect(readPurchaseHeader(['자산번호', '구매가'])).toEqual({ missing: ['취득일'] })
     expect(purchaseTemplateFilename('2026-12-17')).toBe('구매 정보 가져오기 예시_2026-12-17.csv')
   })
+
+  it('머리글은 공백을 지우고 비교한다(리뷰 R-374)', () => {
+    expect(readPurchaseHeader(['자산 번호', ' 구매 가', '취득 일 '])).toEqual({ at: { 자산번호: 0, 구매가: 1, 취득일: 2 } })
+  })
 })
 
 describe('줄 판정 — 03-flows 14-2 표', () => {

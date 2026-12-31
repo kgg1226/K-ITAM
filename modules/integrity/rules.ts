@@ -5,6 +5,7 @@ import { canTransition } from '@/core/domain/asset/rules'
 import type { OpStatus } from '@/core/domain/asset/types'
 import { EXAMPLE_ASSET_NO_PREFIX, isExampleAssetNo } from '@/core/domain/asset-no-format'
 import { readImportDay } from '@/core/domain/day'
+import { headerKey } from '@/core/domain/csv/header'
 import { common } from '@/core/locales/ko'
 
 /** 가져오는 칸(03-flows 14 "가져오는 칸"). 열 이름 → 칸. */
@@ -179,17 +180,31 @@ export type Header = {
   unknown: string[]
 }
 
+/** 머리글 비교 값 → 열 이름. 공백을 지우고 비교한다(flows/integrity 14 "머리글은 공백을 제외하고 비교한다", 리뷰 R-374) */
+const byKey = <V>(o: Record<string, V>): Map<string, [string, V]> => new Map(Object.entries(o).map(([k, v]) => [headerKey(k), [k, v]]))
+const COLUMN_KEYS = byKey(COLUMNS)
+const OLD_COLUMN_KEYS = byKey(OLD_COLUMNS)
+const IGNORED_KEYS = byKey(IGNORED_COLUMNS)
+const ATTR_KEY = headerKey(ATTR_PREFIX)
+
+/** 가져오지 않는 칸의 이유 — 공백만 다른 머리(`사고상태`)도 같은 이유를 보인다. 모르는 열이면 빈 글 */
+export function ignoredReasonOf(column: string): string {
+  return IGNORED_KEYS.get(headerKey(column))?.[1] ?? ''
+}
+
 export function readHeader(cells: string[]): Header | { error: string } {
   const names = cells.map((c) => c.trim())
+  // 공백만 다른 두 열은 같은 열이다 — 중복 열 오류(13-418 ①)
   const seen = new Set<string>()
   // 칸마다 처음 본 머리 — 예전 머리와 지금 머리가 같은 칸을 두 번 채우지 않게(R-52)
   const byField = new Map<Field, string>()
   const out: Header = { cols: [], ignored: [], unknown: [] }
   for (const n of names) {
-    if (seen.has(n)) return { error: `머리글에 "${n}" 열이 두 번 있습니다.` }
-    seen.add(n)
-    // 자기 열쇠만 본다(`Object.hasOwn`) — `in` 은 "toString" · "constructor" 같은 머리를 물려받은 열쇠로 알아본다
-    const col = Object.hasOwn(COLUMNS, n) ? (n as keyof typeof COLUMNS) : Object.hasOwn(OLD_COLUMNS, n) ? OLD_COLUMNS[n] : undefined
+    const k = headerKey(n)
+    if (seen.has(k)) return { error: `머리글에 "${n}" 열이 두 번 있습니다.` }
+    seen.add(k)
+    // 비교 표는 Map 이라 "toString" · "constructor" 같은 머리를 물려받은 열쇠로 알아보지 않는다
+    const col = (COLUMN_KEYS.get(k)?.[0] ?? OLD_COLUMN_KEYS.get(k)?.[1]) as keyof typeof COLUMNS | undefined
     if (col) {
       const field = COLUMNS[col]
       const prev = byField.get(field)
@@ -198,10 +213,11 @@ export function readHeader(cells: string[]): Header | { error: string } {
       byField.set(field, n)
       out.cols.push({ field })
     }
-    else if (n.startsWith(ATTR_PREFIX) && n.length > ATTR_PREFIX.length) out.cols.push({ attr: n.slice(ATTR_PREFIX.length).trim() })
+    // `속성:` 뒤의 속성 이름은 앞뒤 공백만 지운다 — 속성 열쇠의 가운데 공백은 그대로다(13-418 ①)
+    else if (k.startsWith(ATTR_KEY) && k.length > ATTR_KEY.length) out.cols.push({ attr: n.slice(n.indexOf(':') + 1).trim() })
     else {
       out.cols.push(null)
-      if (Object.hasOwn(IGNORED_COLUMNS, n)) out.ignored.push(n)
+      if (IGNORED_KEYS.has(k)) out.ignored.push(n)
       else if (n) out.unknown.push(n)
     }
   }
