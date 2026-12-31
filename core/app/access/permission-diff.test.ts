@@ -40,8 +40,12 @@ describe('권한 변경 기록의 항목 · 변경 전 · 변경 후', () => {
     ])
   })
 
-  it('IP 제한 대상 — 예 · 아니요', () => {
-    expect(rows(viewPermissionChange('IP_RESTRICT', { restricted: false }, { restricted: true }))).toEqual([['IP 제한 대상', '아니요', '예']])
+  it('IP 제한 적용 — 적용 · 적용 안 함(계정 화면의 단어)', () => {
+    expect(rows(viewPermissionChange('IP_RESTRICT', { restricted: false }, { restricted: true }))).toEqual([['IP 제한 적용', '적용 안 함', '적용']])
+  })
+
+  it('권한 그룹 전환 때의 기록(group 하나)도 권한 그룹', () => {
+    expect(rows(viewPermissionChange('GROUP_MEMBER', { role: 'ADMIN' }, { group: '자산 담당' }))).toEqual([['사용자 종류', 'ADMIN', '—'], ['권한 그룹', '—', '자산 담당']])
   })
 
   it('최고 관리자 지정 — 사용자 종류의 화면 이름과 로그아웃된 접속 수', () => {
@@ -51,19 +55,19 @@ describe('권한 변경 기록의 항목 · 변경 전 · 변경 후', () => {
     ])
   })
 
-  it('정보 공개 범위 — 정보 이름 · 칸 이름, 바뀐 칸만', () => {
+  it('정보 공개 범위 — 정보 이름 · 칸 이름, 바뀐 칸만, 값은 보임 · 숨김', () => {
     const label = (k: string) => (k === 'cost.amount' ? '비용 금액' : null)
     expect(rows(viewPermissionChange('VISIBILITY', { 'cost.amount': { general: false, manager: true }, 'x.y': { general: true, manager: true } }, { 'cost.amount': { general: true, manager: true }, 'x.y': { general: true, manager: false } }, label))).toEqual([
-      ['비용 금액 · 일반 사용자', '아니요', '예'],
-      ['x.y · 관리 책임자', '예', '아니요'],
+      ['비용 금액 · 일반 사용자', '숨김', '보임'],
+      ['x.y · 관리 책임자', '보임', '숨김'],
     ])
   })
 
   it('관리 책임자 — 객체 칸은 숨기고 id 는 보이지 않는다', () => {
     const base = { object: 'software', id: 's1', label: '예시 메모' }
     expect(rows(viewPermissionChange('MANAGER', { ...base, managerId: 'p1', pendingId: null }, { ...base, managerId: 'p1', pendingId: 'p2', step: '요청' }))).toEqual([
-      ['이관 대기', '—', '지정됨'],
-      ['단계', '—', '요청'],
+      ['이관 대기 관리 책임자', '—', '지정됨'],
+      ['처리', '—', '요청'],
     ])
     expect(rows(viewPermissionChange('MANAGER', { ...base, managerId: 'p1', pendingId: 'p2' }, { ...base, managerId: 'p2', pendingId: null, step: '확인' }))[0]).toEqual(['관리 책임자', '이전 값', '변경됨'])
   })

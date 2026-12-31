@@ -11,8 +11,10 @@ import { AREA_LABEL, LEVEL_LABEL } from '@/core/locales/ko'
 /** 06-glossary-changes "권한 변경 기록의 항목" — 펼친 표의 항목 이름 */
 export const PERMISSION_FIELD_WORDS: Readonly<Record<string, string>> = {
   groups: '권한 그룹',
+  // 2026-11-24 권한 그룹 전환 마이그레이션이 남긴 기록 — 그룹 이름 하나
+  group: '권한 그룹',
   members: '소속 인원',
-  restricted: 'IP 제한 대상',
+  restricted: 'IP 제한 적용',
   role: '사용자 종류',
   sessionsEnded: '로그아웃된 접속 수',
   name: '이름',
@@ -20,12 +22,16 @@ export const PERMISSION_FIELD_WORDS: Readonly<Record<string, string>> = {
   affected: '권한이 변경된 인원',
   deleted: '그룹 삭제',
   managerId: '관리 책임자',
-  pendingId: '이관 대기',
-  step: '단계',
+  pendingId: '이관 대기 관리 책임자',
+  // "단계" 는 권한의 조회 · 수정 · 삭제를 뜻하므로 쓰지 않는다
+  step: '처리',
 }
 
 /** 정보 공개 범위 한 줄의 두 칸 — 화면의 열 이름(adminText.colGeneral · colManager) */
 const VISIBILITY_COLS = { general: '일반 사용자', manager: '관리 책임자' } as const
+/** 정보 공개 범위 · IP 제한의 값 — 각 설정 화면의 단어(06-glossary-changes "권한 변경 기록의 항목") */
+const SHOWN = { true: '보임', false: '숨김' } as const
+const APPLIED = { true: '적용', false: '적용 안 함' } as const
 
 /** 표에 보이지 않는 칸 — 관리 책임자 기록의 객체 종류 · id · 이름은 "대상" 열에 이미 있다 */
 const HIDDEN = new Set(['object', 'id', 'label'])
@@ -53,6 +59,7 @@ function show(key: string, v: unknown): string {
   if (isNil(v)) return EMPTY
   if (key === 'role' && typeof v === 'string') return CHANGE_ENUM_WORDS.Role?.[v] ?? v
   if (key === 'groups' && Array.isArray(v)) return v.length === 0 ? EMPTY : v.map(String).join(', ')
+  if (key === 'restricted' && typeof v === 'boolean') return APPLIED[`${v}`]
   if (typeof v === 'boolean') return v ? '예' : '아니요'
   if (typeof v === 'number' || typeof v === 'string') return String(v)
   if (Array.isArray(v)) return `${v.length}개`
@@ -78,6 +85,8 @@ function refPair(b: unknown, a: unknown): [string, string] {
   return [isNil(b) ? EMPTY : '지정됨', isNil(a) ? EMPTY : '지정됨']
 }
 
+const shown = (v: unknown) => (typeof v === 'boolean' ? SHOWN[`${v}`] : EMPTY)
+
 /** 정보 공개 범위 — 정보마다 일반 사용자 · 관리 책임자 칸 중 바뀐 것 */
 function visibilityItems(b: unknown, a: unknown, fieldLabel: (key: string) => string | null): ChangeItem[] {
   const bo = asObj(b)
@@ -88,7 +97,7 @@ function visibilityItems(b: unknown, a: unknown, fieldLabel: (key: string) => st
     const bv = asObj(bo[k])
     const av = asObj(ao[k])
     return (Object.keys(VISIBILITY_COLS) as (keyof typeof VISIBILITY_COLS)[]).flatMap((col) =>
-      same(bv[col], av[col]) ? [] : [{ key: `${k}.${col}`, label: `${name} · ${VISIBILITY_COLS[col]}`, before: show(col, bv[col]), after: show(col, av[col]) }],
+      same(bv[col], av[col]) ? [] : [{ key: `${k}.${col}`, label: `${name} · ${VISIBILITY_COLS[col]}`, before: shown(bv[col]), after: shown(av[col]) }],
     )
   })
 }
