@@ -10,7 +10,7 @@ import { DateInput } from '@/core/ui/date-input'
 import { showDate, showDatesIn } from '@/core/ui/date'
 import { orNotFound } from '@/core/http/page-guard'
 import { RENEW_SOON_DAYS, dayClass, daysLeftText, kstToday } from '@/core/domain/day'
-import { costParts, monthOf } from '../rules'
+import { contractBarState, costParts, monthOf } from '../rules'
 import { getCostSummary, listAccruals, listContracts, listRenewals } from '../service'
 import type { ContractCycle } from '../dto'
 import { ko } from '../locales/ko'
@@ -155,14 +155,24 @@ export default async function CostDashboardPage(props: {
     .sort((a, b) => (b.total > a.total ? 1 : b.total < a.total ? -1 : 0))
     .slice(0, 15)
   const rankedTotal = ranked.reduce((a, r) => a + r.total, 0n)
-  // 계약별 기간 막대의 줄 — 계약 기간 · 거래처 · 주기는 계약 목록에서(같은 권한). 플랜 단가 줄(13-124)은 기간이 없다
+  // 계약별 기간 막대의 줄 — 계약 기간 · 거래처 · 주기는 계약 목록에서(같은 권한). 플랜 단가 줄(13-124)은 기간이 없다.
+  // 막대 색과 상태 글자는 갱신일까지 남은 날(13-414)
   const contractOf = new Map(contracts.map((c) => [c.id, c]))
+  const day = kstToday()
+  const termOf = (c: (typeof contracts)[number]): GanttRow['term'] => {
+    const state = contractBarState(c, day)
+    return {
+      start: c.startDate, end: c.endDate, state,
+      note: state === 'ended' ? (c.terminatedAt ? ko.terminated : ko.cfGanttEnded) : state === 'live' ? null : daysLeftText(ko.dayEvent.renew, c.renewDays),
+      ...(state === 'urgent' && c.endDate < day ? { hint: ko.cfGanttAutoPast } : {}),
+    }
+  }
   const gantt: GanttRow[] = ranked.map((r) => {
     const c = contractOf.get(r.id)
     return {
       id: r.id, name: r.name, href: r.href, onetime: r.onetime, total: r.total,
       sub: c ? [c.vendor, ko.contractCycle[c.cycle]].filter(Boolean).join(' · ') : null,
-      term: c ? { start: c.startDate, end: c.endDate } : null,
+      term: c ? termOf(c) : null,
     }
   })
 

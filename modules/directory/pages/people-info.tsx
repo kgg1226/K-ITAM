@@ -7,8 +7,6 @@ import { ko } from '../locales/ko'
 /** 재직 상태 색 — 범주색(값의 구분이지 상태 의미색이 아니다, 시안 README 공통 6). 대시보드 도넛처럼 c1 · c2 · cg */
 const STATUS_TONE: Record<PersonStatus, string> = { ACTIVE: 'var(--c1)', ON_LEAVE: 'var(--c2)', LEFT: 'var(--cg)' }
 const ORDER: PersonStatus[] = ['ACTIVE', 'ON_LEAVE', 'LEFT']
-/** 직무 막대 범주색 — 사람 수 순 앞 여섯(design-system "차트"), 그 외 · 직무 없음은 회색 */
-const JOB_TONE = ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)', 'var(--c5)', 'var(--c6)']
 
 /**
  * 임직원 목록 위 세 카드 — 인포그래픽형(03-decisions 13-234 · 리뷰 R-158, 기준 그림 `mockup/pages-info-1212/PeopleInfo.png`).
@@ -65,7 +63,6 @@ function JobCard({ jobs, active }: { jobs: NonNullable<PeopleFigures['jobs']>; a
   const max = Math.max(1, ...jobs.map((j) => j.n))
   const name = (j: (typeof jobs)[number]) =>
     j.kind === 'job' ? (j.name ?? '') : j.kind === 'other' ? ko.infoJobOther(j.folded ?? 0) : ko.personNoJob
-  let rank = 0
   return (
     <section className="info-card people__card" aria-labelledby="people-info-job">
       <header className="info-card__head">
@@ -76,16 +73,14 @@ function JobCard({ jobs, active }: { jobs: NonNullable<PeopleFigures['jobs']>; a
         <p className="info-card__empty info-card__empty--chart info-card__empty--short">{ko.peopleInfoEmpty}</p>
       ) : (
         <ul className="people-fig__jobs" role="img" aria-label={ko.infoJobLabel(jobs.map((j) => `${name(j)} ${ko.infoPeople(j.n)}`).join(', '))}>
-          {jobs.map((j) => {
-            const tone = j.kind === 'job' ? JOB_TONE[rank++] : 'var(--cg)'
-            return (
-              <li key={j.id ?? j.kind}>
-                <span className="people-fig__job" title={name(j)}>{name(j)}</span>
-                <span className="people-fig__track"><i style={{ width: `${(j.n / max) * 100}%`, background: tone }} /></span>
-                <b>{ko.infoPeople(j.n)}</b>
-              </li>
-            )
-          })}
+          {/* 순위로 색을 나누지 않는다(03-decisions 13-414) — 줄마다 이름이 있다. 그 외 · 직무 없음만 회색 */}
+          {jobs.map((j) => (
+            <li key={j.id ?? j.kind}>
+              <span className="people-fig__job" title={name(j)}>{name(j)}</span>
+              <span className="people-fig__track"><i style={{ width: `${(j.n / max) * 100}%`, background: j.kind === 'job' ? 'var(--c1)' : 'var(--cg)' }} /></span>
+              <b>{ko.infoPeople(j.n)}</b>
+            </li>
+          ))}
         </ul>
       )}
     </section>

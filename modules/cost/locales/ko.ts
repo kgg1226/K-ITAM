@@ -149,6 +149,14 @@ export const ko = {
   cfMonthText: (paid: string, accrued: string) => `실제 지출 ${paid} · 관리용 월간 비용 ${accrued}`,
   cfGanttHead: (from: string, to: string, total: string) => `보이는 기간 ${from} ~ ${to} · 합계 ${total}`,
   cfGanttCol: '기간 합계 · 비중',
+  /** 계약별 막대의 범례 · 상태 글자(03-decisions 13-414) — 이름은 계약 목록 필터 "90일 안 갱신" 과 같다 */
+  cfGanttLegend: '막대 색',
+  cfGanttWithin: (days: number) => `${days}일 안 갱신`,
+  cfGanttLive: '진행 중',
+  cfGanttEndedAll: '종료 · 해지',
+  cfGanttEnded: '종료',
+  /** 종료일이 지난 자동 갱신 계약의 막대 title — 빨강인 이유 */
+  cfGanttAutoPast: '자동 갱신 · 다음 기간 미등록',
   cfGanttTerm: (start: string, end: string) => `${start} ~ ${end}`,
   cfGanttMonths: '달',
   cfShare: (pct: number) => `${pct}%`,
