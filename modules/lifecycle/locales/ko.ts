@@ -59,7 +59,7 @@ export const ko = {
   sentenceEol: '내용연수 만료가',
   filterWarranty: '무상 수리 만료',
   filterEol: '내용연수 만료',
-  filterAudit: '점검 필요만',
+  filterAudit: '실사 미확인만',
   // 속성 값이 빈 자산(속성 정의 › 속성 수정 칸의 "빈 자산 n대 보기 →", 03-decisions 13-69 · 13-95, 리뷰 R-43)
   attrEmptyTag: (label: string) => `${label} 값이 빈 자산`,
   attrEmptyClear: (label: string) => `${label} 값이 빈 자산 필터 해제`,
