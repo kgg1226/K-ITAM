@@ -53,8 +53,9 @@ test('등록 칸 취득일 → 내용연수 만료 미리 채움 · 개별 취�
   await page.getByRole('button', { name: '저장' }).click()
   await expect(page).toHaveURL(/\/ko\/assets\/[0-9a-f-]{36}$/)
   const madeId = page.url().split('/').pop()!
-  // 자산 상세 "구매 정보" — 개별 취득일로 저장됐다(개별 입력 칸에 그 날이 들어 있다. 구매가는 아직 없다)
+  // 자산 상세 "구매 정보" — 개별 취득일로 저장됐다(구매가가 없어 값 줄은 "—" 와 "입력", 연 입력 칸에 그 날이 들어 있다 — 13-407 ② · 리뷰 R-360)
   const purchase = page.getByRole('region', { name: '구매 정보' })
+  await purchase.getByRole('button', { name: '구매 정보 입력' }).click()
   await expect(purchase.getByRole('textbox', { name: '취득일' })).toHaveValue(shownDay(acquired))
 
   // 구매가를 넣어 셈에 들게 하고, 구매가 없는 자산 하나(내년 만료)를 더한다 — 계산 제외 1대 · 내년 교체 1대

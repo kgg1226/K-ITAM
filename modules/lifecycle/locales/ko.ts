@@ -76,7 +76,6 @@ export const ko = {
 
   assetNewTitle: '자산 등록',
   editTitle: '자산 수정',
-  formHelp: '분류를 먼저 선택하면 그 분류의 입력칸이 나타납니다. 자산번호는 저장할 때 양식에서 자동으로 붙습니다.',
   fieldName: '이름',
   fieldSerial: '시리얼',
   fieldAssetNo: '자산번호',

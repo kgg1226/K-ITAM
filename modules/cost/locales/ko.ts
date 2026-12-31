@@ -483,6 +483,12 @@ export const ko = {
     purchaseDay: '취득일',
     save: '저장',
     saved: '저장했습니다.',
+    // 구매 정보 값 줄 끝의 여닫는 버튼(13-407 ② · 리뷰 R-360) — 값이 있으면 "수정", 없으면 "입력". 화면 읽기 이름은 무엇을 여는지까지
+    purchaseEdit: '수정',
+    purchaseEnter: '입력',
+    purchaseEditLabel: '구매 정보 수정',
+    purchaseEnterLabel: '구매 정보 입력',
+    purchaseCancel: '취소',
     // 세는 법은 퇴사만 뺀다(휴직 포함, U7-1) — "재직"(06-glossary `ACTIVE` 하나)이라 적지 않는다(리뷰 R-77 바)
     orgHelp: '하위 조직을 포함한 인원의 시트 비중입니다. 퇴사자 · 미사용 시트 · 공통 계약은 넣지 않습니다.',
     orgName: '조직',
@@ -511,9 +517,10 @@ export const ko = {
   },
 
 
-  // 자산 등록 칸의 취득일(조각 `asset.new`, 03-decisions 13-198 · 리뷰 R-112) — 자산 상세 "구매 정보" 와 같은 말
+  // 자산 등록 칸의 취득일 · 구매가(조각 `asset.new`, 03-decisions 13-198 · 13-407 · 리뷰 R-112 · R-360) — 자산 상세 "구매 정보" 와 같은 말
   assetNew: {
     acquiredOn: '취득일',
+    purchasePrice: '구매가(원)',
   },
 
   // 하드웨어 자산 감가액 · 잔존가와 교체 예상가 상세(screens "재무 상세" `/finance/hardware`, 03-flows 13, 리뷰 R-99)

@@ -71,6 +71,51 @@ describe('자산 등록 칸의 취득일(13-198) — 구매 정보와 같은 판
   })
 })
 
+describe('자산 등록 칸의 구매가(13-407 ① · 리뷰 R-360) — 취득일과 같은 판정 · 같은 트랜잭션', () => {
+  const eventsOf = async (assetId: string) =>
+    (await prisma.assetEvent.findMany({ where: { assetId }, orderBy: { seq: 'asc' }, select: { type: true } })).map((e) => e.type)
+
+  it('구매가 · 취득일을 함께 적으면 두 값을 저장하고, 변경 이력은 생성과 구매 정보의 2건이다', async () => {
+    const { id } = await registerAsset(admin, {
+      ...blank, name: '구매가 노트북', classId: null, extra: { cost: { purchasedAt: '2026-12-30', purchasePrice: '1890000' } },
+    })
+    const row = await prisma.asset.findUniqueOrThrow({ where: { id } })
+    expect(row.purchasePrice).toBe(1_890_000n)
+    expect(row.purchasedAt?.toISOString().slice(0, 10)).toBe('2026-12-30')
+    expect(await eventsOf(id)).toEqual(['REGISTER', 'FIELD_CHANGE'])
+  })
+
+  it('구매가만 적어도 저장한다 — 취득일은 비운 채', async () => {
+    const { id } = await registerAsset(admin, { ...blank, name: '구매가만', classId: null, extra: { cost: { purchasedAt: '', purchasePrice: '0' } } })
+    const row = await prisma.asset.findUniqueOrThrow({ where: { id } })
+    expect(row.purchasePrice).toBe(0n)
+    expect(row.purchasedAt).toBeNull()
+    expect(await eventsOf(id)).toEqual(['REGISTER', 'FIELD_CHANGE'])
+  })
+
+  it('둘 다 비우면 구매 정보를 쓰지 않는다 — 변경 이력은 생성 1건', async () => {
+    const { id } = await registerAsset(admin, { ...blank, name: '구매가 없음', classId: null, extra: { cost: { purchasedAt: '', purchasePrice: '' } } })
+    const row = await prisma.asset.findUniqueOrThrow({ where: { id } })
+    expect([row.purchasePrice, row.purchasedAt]).toEqual([null, null])
+    expect(await eventsOf(id)).toEqual(['REGISTER'])
+  })
+
+  it('형식이 틀린 구매가는 Invalid(400) 이고 자산도 만들지 않는다 — 자산 상세 저장과 같은 판정', async () => {
+    for (const purchasePrice of ['1,890,000', '-1', '12.5', '1e6', 1890000, '99999999999999999999']) {
+      await expect(registerAsset(admin, { ...blank, name: '틀린 구매가', classId: null, extra: { cost: { purchasedAt: '2026-12-30', purchasePrice } } }))
+        .rejects.toBeInstanceOf(Invalid)
+    }
+    expect(await prisma.asset.count()).toBe(0)
+    expect(await prisma.assetEvent.count()).toBe(0)
+  })
+
+  it('칸이 없는 사람이 구매가를 보내면 권한 없음 — 자산도 만들어지지 않는다', async () => {
+    await expect(registerAsset(assetOnly, { ...blank, name: '몰래 구매가', classId: null, extra: { cost: { purchasedAt: '', purchasePrice: '1000' } } }))
+      .rejects.toBeInstanceOf(Forbidden)
+    expect(await prisma.asset.count()).toBe(0)
+  })
+})
+
 describe('하드웨어 상세에서 가는 길(13-199)', () => {
   it('계산 제외 펼침 줄 수 = 표 아래 숫자, 줄마다 빠진 것 · 빠진 항목이 적은 순(13-363 ⑤) · 대분류를 고르면 그 안에서만', async () => {
     const nb = await createClass(admin, { parentId: null, name: '노트북', code: 'NBB', usefulLifeYears: 4 })

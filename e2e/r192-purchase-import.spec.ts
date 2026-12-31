@@ -126,6 +126,8 @@ test('관리자 — ⋯ 에서 열어 예시 파일을 고쳐 올리고, 네 가
   // 자산 상세 구매 정보 — 개별 입력 칸에 가져온 값
   await page.goto(`/ko/assets/${nb!.id}`)
   const box = page.getByRole('region', { name: '구매 정보' })
+  await expect(box.locator('.purchase__value')).toHaveText('2026/03/02 · ₩1,450,000')
+  await box.getByRole('button', { name: '구매 정보 수정' }).click()
   await expect(box.getByLabel('구매가(원)')).toHaveValue('1450000')
   await expect(box.getByRole('textbox', { name: '취득일' })).toHaveValue(shownDay('2026-03-02'))
   await shot(page, 'r192-asset-after-light-1280')
