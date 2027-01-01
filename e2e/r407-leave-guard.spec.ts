@@ -165,6 +165,8 @@ test('자산 등록 — 뒤로 가기도 묻고, [저장하지 않고 이동] �
   await expect(page).toHaveURL(/\/ko\/assets\/new$/)
   await expect(page.locator('#name')).toHaveValue('이동 확인 노트북')
 
+  // 브라우저는 사용자 입력 한 번에 뒤로 가기 취소를 한 번만 허용한다 — 다시 입력한 뒤 부른다(리뷰 541)
+  await page.locator('#name').pressSequentially(' 2')
   await back(page)
   await expectAsked(page)
   await dialog(page).getByRole('button', { name: '저장하지 않고 이동' }).click()
@@ -177,6 +179,23 @@ test('자산 등록 — 뒤로 가기도 묻고, [저장하지 않고 이동] �
   await expectAsked(page)
   await dialog(page).getByRole('button', { name: '저장하지 않고 이동' }).click()
   await expect(page).not.toHaveURL(/\/ko\/assets\/new$/)
+})
+
+test('자산 등록 — 겹친 시리얼의 [기존 자산으로 이동] 은 묻지 않는다(리뷰 541)', async ({ page }) => {
+  const serial = `SN-E2E-R407-${tag}`
+  const first = await made(page, '/api/lifecycle/assets', {
+    name: `E2E 이동 확인 먼저 ${tag}`, serial, classId: null, attrs: {}, model: null, osProduct: null, osRelease: null, osEdition: null, warrantyUntil: null, eolUntil: null,
+  })
+  await page.goto('/ko/assets/new')
+  await page.locator('#name').fill(`E2E 이동 확인 나중 ${tag}`)
+  await page.locator('#serial').fill(serial)
+  await page.locator('.asset-form').getByRole('button', { name: '저장', exact: true }).click()
+  await page.getByRole('button', { name: '분류 없이 등록' }).click()
+  const go = page.getByRole('link', { name: /^기존 자산으로 이동/ })
+  await expect(go).toBeVisible()
+  await go.click()
+  await page.waitForURL(`**/ko/assets/${first}`)
+  await expect(dialog(page)).toHaveCount(0)
 })
 
 test('자산 등록 — [취소] 는 묻지 않고, 저장에 성공한 뒤에도 묻지 않는다', async ({ page }) => {
