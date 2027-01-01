@@ -98,9 +98,11 @@ test('상세의 [목록으로] · [← 계정 목록] 이 같은 탭에서 마�
     await expect(page.locator('.admin__back a')).toHaveAttribute('href', accounts)
 
     // 다른 경로의 값은 쓰지 않는다
-    await page.evaluate(() => sessionStorage.setItem('k-itam.list.assets', 'https://evil.example.com/ko/assets'))
-    await page.goto(detail)
-    await expect(page.locator('.asset-page__crumb a')).toHaveAttribute('href', '/ko/assets')
+    for (const bad of ['https://evil.example.com/ko/assets?page=2', '//evil.example.com/ko/assets', '/ko/assets/../people?size=25', '/ko/assets-x?page=2']) {
+      await page.evaluate((v) => sessionStorage.setItem('k-itam.list.assets', v), bad)
+      await page.goto(detail)
+      await expect(page.locator('.asset-page__crumb a'), bad).toHaveAttribute('href', '/ko/assets')
+    }
 
     // 로그아웃 — 저장한 목록 주소를 모두 삭제한다
     await page.goto(list)

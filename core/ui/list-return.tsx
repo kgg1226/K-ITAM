@@ -23,11 +23,19 @@ export function RememberList({ list }: { list: ListKey }) {
   return null
 }
 
-/** 저장된 주소가 그 목록의 것인지 — 같은 경로이고 뒤에 질의만 붙은 것 */
-export function listReturnOf(stored: string | null, path: string): string {
+/**
+ * 저장된 주소가 그 목록의 것인지 — 주소 해석기로 읽어 출처가 이 화면과 같고 경로가 목록의 경로와 정확히 같을 때만 쓴다.
+ * 글자 앞부분 비교(`startsWith`)는 `//다른 호스트` 같은 값에 속으므로 쓰지 않는다(Modern Web Guidance validate-origins)
+ */
+export function listReturnOf(stored: string | null, path: string, origin: string): string {
   if (!stored) return path
-  if (stored !== path && !stored.startsWith(`${path}?`)) return path
-  return stored
+  try {
+    const u = new URL(stored, origin)
+    if (u.origin === 'null' || u.origin !== origin || u.pathname !== path) return path
+    return u.pathname + u.search
+  } catch {
+    return path
+  }
 }
 
 const noop = () => () => {}
@@ -39,7 +47,7 @@ export function ListReturnLink({ list, path, children }: { list: ListKey; path: 
     () => {
       let stored: string | null = null
       try { stored = sessionStorage.getItem(PREFIX + list) } catch { /* 위와 같다 */ }
-      return listReturnOf(stored, path)
+      return listReturnOf(stored, path, window.location.origin)
     },
     () => path,
   )
