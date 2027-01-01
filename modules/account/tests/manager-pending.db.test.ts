@@ -35,7 +35,7 @@ async function world() {
 describe('받는 사람이 퇴사하면 이관 대기를 거둔다 — 소프트웨어 · 공용 계정(완료 조건, step-U U-8b)', () => {
   it('대기 칸이 비고, 지금 관리 책임자 · 책임자는 그대로, 휴직은 그대로', async () => {
     const w = await world()
-    expect(await runAccountManagerPendingCleanup()).toEqual({ cancelled: 2 })
+    expect(await runAccountManagerPendingCleanup()).toEqual({ cancelled: 2, requests: 0 })
     const sketchline = await prisma.software.findUniqueOrThrow({ where: { id: w.sketchline.id } })
     expect([sketchline.managerId, sketchline.managerPendingId]).toEqual([w.mgr.id, null])
     const shared = await prisma.softwareAccount.findUniqueOrThrow({ where: { id: w.shared.id } })
@@ -63,7 +63,7 @@ describe('받는 사람이 퇴사하면 이관 대기를 거둔다 — 소프트
   it('두 번 돌려도 더 거두지 않는다', async () => {
     await world()
     await runAccountManagerPendingCleanup()
-    expect(await runAccountManagerPendingCleanup()).toEqual({ cancelled: 0 })
+    expect(await runAccountManagerPendingCleanup()).toEqual({ cancelled: 0, requests: 0 })
     expect(await prisma.permissionChange.count({ where: { kind: 'MANAGER' } })).toBe(2)
   })
 })

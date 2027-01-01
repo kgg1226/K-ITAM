@@ -234,11 +234,11 @@ describe('플랜의 순서 — 순서 값 → 먼저 만든 것 → id, 이름�
 })
 
 describe('소프트웨어 삭제가 막히는 까닭 — 걸린 것만 한 문장에(03-decisions 13-176 ⑦, 리뷰 R-90 다)', () => {
-  const none = { plans: 0, accounts: 0, contractTargets: 0, pastCost: 0 }
+  const none = { plans: 0, accounts: 0, requests: 0, jobDefaults: 0, contractTargets: 0, pastCost: 0 }
 
-  it('넷 다 걸리면 넷을 한 문장에 — 이 차례로', () => {
-    expect(softwareDeleteBlocked({ plans: 2, accounts: 3, contractTargets: 1, pastCost: 4 }))
-      .toBe('삭제할 수 없습니다 — 플랜 2개 · 계정 3개 · 계약 대상 · 비용 기록')
+  it('모두 걸리면 모두 한 문장에 — 이 차례로(요청 · 직무 기본은 13-428 ⑥ · 리뷰 R-386)', () => {
+    expect(softwareDeleteBlocked({ plans: 2, accounts: 3, requests: 5, jobDefaults: 1, contractTargets: 1, pastCost: 4 }))
+      .toBe('삭제할 수 없습니다 — 플랜 2개 · 계정 3개 · 요청 5건 · 직무 기본 1개 · 계약 대상 · 비용 기록')
   })
 
   it('걸린 것만 — 계정 · 계약 대상', () => {
@@ -250,8 +250,8 @@ describe('소프트웨어 삭제가 막히는 까닭 — 걸린 것만 한 문�
     expect(softwareDeleteBlocked(none)).toBeNull()
   })
 
-  it('삭제 칸 설명은 넷을 모두 적는다', () => {
-    expect(ko.deleteSoftwareHelp).toBe('플랜 · 계정 · 계약 대상 · 비용 기록이 없는 소프트웨어만 삭제할 수 있습니다. 복원할 수 없습니다.')
+  it('삭제 칸 설명은 거절 이유를 모두 적는다', () => {
+    expect(ko.deleteSoftwareHelp).toBe('플랜 · 계정 · 요청 · 직무 기본 · 계약 대상 · 비용 기록이 없는 소프트웨어만 삭제할 수 있습니다. 복원할 수 없습니다.')
   })
 })
 
