@@ -22,7 +22,7 @@ export const isCompanyLoginOn = () => companyLogin() !== null
 async function peopleOfEmail(email: string) {
   return prisma.person.findMany({
     where: { email: sameText(email.trim()) },
-    select: { id: true, status: true },
+    select: { id: true, status: true, name: true },
   })
 }
 
@@ -58,10 +58,14 @@ export async function checkCompanyAccount(input: {
   return reason
 }
 
-/** 회사 계정 첫 로그인으로 만드는 계정의 `personId` — 같은 이메일의 재직자. 없으면 null(검사가 먼저 막으므로 생기지 않는다) */
-export async function activePersonOfEmail(email: string): Promise<string | null> {
+/**
+ * 회사 계정 첫 로그인으로 만드는 계정의 `personId` 와 이름 — 같은 이메일의 재직자. 없으면 null(검사가 먼저 막으므로 생기지 않는다).
+ * 계정의 이름은 명단의 이름이다 — 공급자가 전송한 이름은 쓰지 않는다(docs/flows/core-login 32 "첫 로그인", 13-438).
+ */
+export async function activePersonOfEmail(email: string): Promise<{ id: string; name: string } | null> {
   const people = await peopleOfEmail(email)
-  return people.find((p) => p.status === 'ACTIVE')?.id ?? null
+  const p = people.find((x) => x.status === 'ACTIVE')
+  return p ? { id: p.id, name: p.name } : null
 }
 
 /**

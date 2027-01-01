@@ -19,6 +19,10 @@ let handler: (req: Request) => Promise<Response>
 let grantAccount: typeof import('@/core/app/access/admin').grantAccount
 let reissuePassword: typeof import('@/core/app/access/admin').reissuePassword
 let findCompanyLoginState: typeof import('@/core/app/access/company').findCompanyLoginState
+let directory: typeof import('@/modules/directory/service')
+/** 파기로 이메일이 가려진 계정 · 사람 — afterAll 이 이메일로 찾지 못하므로 따로 기억한다 */
+const disposedUsers: string[] = []
+const disposedPeople: string[] = []
 
 /** 쿠키 병 — 응답의 Set-Cookie 를 모아 다음 요청에 싣는다 */
 function jar() {
@@ -82,18 +86,22 @@ beforeAll(async () => {
   handler = (await import('@/lib/auth')).auth.handler
   ;({ grantAccount, reissuePassword } = await import('@/core/app/access/admin'))
   ;({ findCompanyLoginState } = await import('@/core/app/access/company'))
+  directory = await import('@/modules/directory/service')
+  await prisma.user.create({ data: { id: `${tag}-op`, name: '운영자', email: mail('op'), role: 'SUPERADMIN' } })
 })
 
 afterAll(async () => {
   const users = await prisma.user.findMany({ where: { email: { startsWith: tag } }, select: { id: true } })
-  const ids = users.map((u) => u.id)
+  const ids = [...users.map((u) => u.id), ...disposedUsers]
   await prisma.loginLog.deleteMany({ where: { OR: [{ userId: { in: ids } }, { attemptedId: { startsWith: tag } }] } })
   await prisma.deviceCookie.deleteMany({ where: { userId: { in: ids } } })
   await prisma.userPermGroup.deleteMany({ where: { userId: { in: ids } } })
   await prisma.permGroup.deleteMany({ where: { name: { startsWith: tag } } })
   await prisma.changeLog.deleteMany({ where: { entityId: { in: ids } } })
   await prisma.user.deleteMany({ where: { id: { in: ids } } })
-  await prisma.person.deleteMany({ where: { email: { startsWith: tag } } })
+  await prisma.personDisposal.deleteMany({ where: { personId: { in: disposedPeople } } })
+  await prisma.changeLog.deleteMany({ where: { entityId: { in: disposedPeople } } })
+  await prisma.person.deleteMany({ where: { OR: [{ email: { startsWith: tag } }, { id: { in: disposedPeople } }] } })
   await mock?.close()
 })
 
@@ -241,5 +249,43 @@ describe('회사 계정 로그인 — 기존 계정 · 권한 부여(13-282 ③)
     expect(s?.provider).toBe('예시 회사 계정')
     expect(s?.ready).toBe(true)
     expect(s?.lastLoginAt).not.toBeNull()
+  })
+})
+
+describe('첫 로그인의 이름 · 사진과 파기 뒤 다시 입사(13-438 · 리뷰 R-397)', () => {
+  it('첫 로그인 계정의 이름은 명단의 이름이고, 공급자의 이름 · 사진 주소는 저장하지 않는다', async () => {
+    const p = await person('named')
+    const r = await companySignIn({ sub: `${tag}-named`, email: p.email, name: 'Provider Name', picture: 'https://pics.example.com/a.jpg' })
+    expect(r.location).toBe('/ko')
+    const u = await userOf(p.email)
+    expect([u?.name, u?.image ?? null]).toEqual([p.name, null])
+    // 다시 로그인해도 공급자의 값으로 덮지 않는다
+    await companySignIn({ sub: `${tag}-named`, email: p.email, name: 'Provider Again', picture: 'https://pics.example.com/b.jpg' })
+    const again = await userOf(p.email)
+    expect([again?.name, again?.image ?? null]).toEqual([p.name, null])
+  })
+
+  it('파기한 사람이 다시 입사해 같은 이메일로 등록되면 회사 계정으로 로그인할 수 있다', async () => {
+    const op = asSuper(`${tag}-op`)
+    const p = await person('again')
+    expect((await companySignIn({ sub: `${tag}-again`, email: p.email, name: 'Again' })).location).toBe('/ko')
+    const first = await userOf(p.email)
+    disposedUsers.push(first!.id)
+    disposedPeople.push(p.id)
+    const v = async () => (await prisma.person.findUniqueOrThrow({ where: { id: p.id } })).version
+    await directory.changePersonStatus(op, { id: p.id, version: await v(), status: 'LEFT' })
+    await prisma.person.update({ where: { id: p.id }, data: { retainUntil: new Date('2020-01-01') } })
+    await directory.disposePerson(op, { id: p.id, version: await v() })
+    // 파기한 계정에 사진 주소 · 공급자의 고유 번호가 남지 않는다
+    const gone = await prisma.user.findUniqueOrThrow({ where: { id: first!.id }, include: { accounts: true } })
+    expect([gone.name, gone.image, gone.accounts.length]).toEqual(['파기됨', null, 0])
+
+    const back = await person('again')
+    const r = await companySignIn({ sub: `${tag}-again`, email: back.email, name: 'Again' })
+    expect(r.location).toBe('/ko')
+    const u = await userOf(back.email)
+    expect(u?.id).not.toBe(first!.id)
+    expect(u?.personId).toBe(back.id)
+    expect(u?.accounts.map((a) => a.providerId)).toEqual(['company'])
   })
 })

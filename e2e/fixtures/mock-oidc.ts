@@ -6,7 +6,7 @@ import { createServer, type Server } from 'node:http'
 import { createHash, generateKeyPairSync, randomBytes, sign, type KeyObject } from 'node:crypto'
 
 /** `emailVerified` 를 빼면 참, `null` 이면 `email_verified` 클레임 자체를 싣지 않는다(리뷰 296 테스트) */
-export type MockProfile = { sub: string; email: string; name: string; emailVerified?: boolean | null }
+export type MockProfile = { sub: string; email: string; name: string; emailVerified?: boolean | null; picture?: string }
 
 const verifiedClaim = (p: MockProfile) =>
   p.emailVerified === null ? {} : { email_verified: p.emailVerified ?? true }
@@ -88,7 +88,7 @@ export async function startMockOidc(port = 0, clientId = 'k-itam-test'): Promise
         const id = jwt(privateKey, kid, {
           iss: issuer, sub: got.p.sub, aud: clientId, iat: now, exp: now + 600,
           ...(got.nonce ? { nonce: got.nonce } : {}),
-          email: got.p.email, ...verifiedClaim(got.p), name: got.p.name,
+          email: got.p.email, ...verifiedClaim(got.p), name: got.p.name, ...(got.p.picture ? { picture: got.p.picture } : {}),
         })
         json(200, { access_token: access, token_type: 'Bearer', expires_in: 600, id_token: id, scope: 'openid email profile' })
       })
@@ -97,7 +97,7 @@ export async function startMockOidc(port = 0, clientId = 'k-itam-test'): Promise
     if (url.pathname === '/userinfo') {
       const p = tokens.get((req.headers.authorization ?? '').replace(/^Bearer\s+/i, ''))
       if (!p) return json(401, { error: 'invalid_token' })
-      return json(200, { sub: p.sub, email: p.email, ...verifiedClaim(p), name: p.name })
+      return json(200, { sub: p.sub, email: p.email, ...verifiedClaim(p), name: p.name, ...(p.picture ? { picture: p.picture } : {}) })
     }
     json(404, { error: 'not_found' })
   })

@@ -3422,10 +3422,30 @@ async function releaseSeatTx(tx: Prisma.TransactionClient, provider: SeatProvide
   })
 }
 
-/** `seat-sync-run-cleanup` — 1년 지난 실행 기록을 지운다. 건수 · 이유 코드뿐이라 지운 사실은 남기지 않는다 */
+/**
+ * `seat-sync-run-cleanup` — 1년 지난 실행 기록을 지운다. 건수 · 이유 코드뿐이라 지운 사실은 남기지 않는다.
+ * 파기한 사람의 이메일 연결(`seat_sync_email_link`)도 지운다 — 연결 정보를 지웠거나 기능이 꺼져 수집이 돌지 않아도 남지 않는다
+ * (docs/flows/account-sync 41 "보관", 13-438 · 리뷰 R-397). 파기는 층 0 의 트랜잭션이라 이 층 1 의 표를 쓰지 않는다.
+ */
 export async function runSeatSyncCleanup(now = new Date()): Promise<number> {
   const before = new Date(now.getTime() - 365 * 86_400_000)
-  return prisma.$transaction(async (tx) => (await tx.seatSyncRun.deleteMany({ where: { startedAt: { lt: before } } })).count)
+  const links = await prisma.seatSyncEmailLink.findMany({ select: { personId: true } })
+  const disposed = links.length
+    ? (await listPeopleForSeats(SYSTEM_CTX, { emails: [], ids: [...new Set(links.map((l) => l.personId))] })).filter((p) => p.disposed).map((p) => p.id)
+    : []
+  return prisma.$transaction(async (tx) => {
+    if (disposed.length) {
+      const { count } = await tx.seatSyncEmailLink.deleteMany({ where: { personId: { in: disposed } } })
+      // 건수만 — 이메일은 남기지 않는다(파기한 사람)
+      if (count > 0) {
+        await writeSystemChangeLog(tx, {
+          entity: 'app_setting', entityId: 'seatSync.emailLink', type: 'SETTING_UPDATE', label: '업무 도구 이메일 연결 — 파기한 사람 정리',
+          action: 'DELETE', before: { count }, after: null,
+        })
+      }
+    }
+    return (await tx.seatSyncRun.deleteMany({ where: { startedAt: { lt: before } } })).count
+  })
 }
 
 /** 확인 필요의 업무 도구 줄(03-flows 41 "확인 필요") — 계정 관리(`account` 수정)만. 기능이 꺼졌으면 빈 값 */
