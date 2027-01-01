@@ -1,7 +1,7 @@
 // CSV 가져오기의 순수 판단 — 열 이름·대조·상태 전이 계획·칸 비교. DB 를 모른다.
 // 정본은 docs/design/03-flows.md 14. 열 목록은 tests/arch/import-columns.test.ts 가 그 문서와 맞춰 본다.
 
-import { canTransition } from '@/core/domain/asset/rules'
+import { REPAIR_OUT_WIPE_ONLY, canRepairOutToUse, canTransition } from '@/core/domain/asset/rules'
 import type { OpStatus } from '@/core/domain/asset/types'
 import { EXAMPLE_ASSET_NO_PREFIX, isExampleAssetNo } from '@/core/domain/asset-no-format'
 import { readImportDay } from '@/core/domain/day'
@@ -389,7 +389,7 @@ const label = (s: OpStatus) => common.opStatus[s] ?? s
 
 /** 지금 상태에서 CSV 가 적은 상태·사용자로 **한 단계**에 갈 수 있으면 그 동작, 아니면 오류. */
 export function planTransition(
-  cur: { opStatus: OpStatus; holderId: string | null },
+  cur: { opStatus: OpStatus; holderId: string | null; sharedOrgId?: string | null; repairAfterReturn?: boolean },
   want: { opStatus?: OpStatus; holderId?: string },
 ): TransitionPlan {
   const to = want.opStatus ?? (want.holderId ? 'IN_USE' : undefined)
@@ -422,6 +422,10 @@ export function planTransition(
     case 'WIPE_REQUIRED>IN_STOCK':
       return { kind: 'ACTION', action: 'WIPE_DONE' }
     case 'REPAIR>IN_USE':
+      // 회수한 기기 · 사용자가 없는 자산은 초기화 필요로만(03-flows lifecycle "회수한 기기의 수리") — 자산 상세 · 일괄 처리와 같은 판정 · 문장
+      if (!canRepairOutToUse({ holderId: cur.holderId, sharedOrgId: cur.sharedOrgId ?? null, repairAfterReturn: cur.repairAfterReturn ?? false })) {
+        return { kind: 'ERROR', message: REPAIR_OUT_WIPE_ONLY }
+      }
       return sameHolder
         ? { kind: 'ACTION', action: 'REPAIR_OUT', repairTo: 'IN_USE' }
         : { kind: 'ERROR', message: '수리를 마치면 원래 사용자에게 돌려줍니다. 다른 사람이면 회수 절차를 탑니다.' }

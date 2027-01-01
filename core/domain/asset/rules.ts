@@ -22,8 +22,13 @@ const ALLOWED: Record<OpStatus, OpStatus[]> = {
  */
 export const LEAVE_BLOCKING_STATUSES = ['IN_USE', 'REPAIR'] as const satisfies readonly OpStatus[]
 
-export function blocksLeave(status: OpStatus): boolean {
-  return (LEAVE_BLOCKING_STATUSES as readonly OpStatus[]).includes(status)
+/**
+ * 퇴사를 막는 자산인가 — 사용 중이거나, 회수하지 않은 채 수리 중인 것. 회수 접수한 뒤 수리 입고한 기기(`repairAfterReturn`)는
+ * 받은 기기라 세지 않는다(03-flows lifecycle "회수한 기기의 수리", 03-decisions 13-435 · 리뷰 R-394). 퇴사 처리(directory)의
+ * 조회 조건도 같은 기준이다.
+ */
+export function blocksLeave(a: Pick<Asset, 'opStatus' | 'repairAfterReturn'>): boolean {
+  return (LEAVE_BLOCKING_STATUSES as readonly OpStatus[]).includes(a.opStatus) && !(a.opStatus === 'REPAIR' && a.repairAfterReturn)
 }
 
 export function canTransition(from: OpStatus, to: OpStatus): boolean {
@@ -226,23 +231,39 @@ export function completeWipe(asset: Asset): Asset {
   }
 }
 
-/** 수리 입고. 사용자와 등급은 그대로 둔다 — 수리 중에도 그 사람의 자산이고 데이터도 남아 있다. */
+/**
+ * 수리 입고. 사용자와 등급은 그대로 둔다 — 수리 중에도 그 사람의 자산이고 데이터도 남아 있다.
+ * 회수 접수한 기기(초기화 필요)에서 입고하면 회수한 상태를 표시한다(`repairAfterReturn`, 13-435 · 리뷰 R-394).
+ */
 export function repairIn(asset: Asset): Asset {
   assertAction(asset, 'REPAIR_IN', 'REPAIR')
-  return { ...asset, opStatus: 'REPAIR' }
+  return { ...asset, opStatus: 'REPAIR', repairAfterReturn: asset.opStatus === 'WIPE_REQUIRED' }
 }
+
+/**
+ * 수리 완료 · 반납(사용 중으로)을 받는 자산인가 — 회수하지 않았고 사용자나 사용 조직이 있는 것(03-flows lifecycle "회수한 기기의 수리").
+ * 자산 상세의 선택 칸 · 일괄 처리 · CSV 가져오기의 미리보기와 적용이 이 판정 하나를 쓴다.
+ */
+export function canRepairOutToUse(asset: Pick<Asset, 'repairAfterReturn' | 'holderId' | 'sharedOrgId'>): boolean {
+  // 공용 자산은 사용 조직이 사용자 몫이다(13-321)
+  return !asset.repairAfterReturn && Boolean(asset.holderId || asset.sharedOrgId)
+}
+
+/** 수리 완료 · 반납을 받지 않을 때의 문장(03-flows lifecycle "회수한 기기의 수리") — 상세 · 일괄 처리 · CSV 가 같은 문장을 보인다 */
+export const REPAIR_OUT_WIPE_ONLY = '이미 회수했거나 사용자가 없는 자산은 초기화 필요로만 변경할 수 있습니다.'
 
 /**
  * 수리 완료. 원래 사용자에게 돌려주거나 회수 절차를 탄다.
  * 재고·폐기로 바로 갈 수 없다 — 초기화를 건너뛰는 샛길이 생긴다.
+ * 회수(초기화 필요로)는 회수 접수와 같이 대여 정보를 비운다. 두 경로 모두 회수한 상태 표시를 끈다(13-435).
  */
 export function repairOut(asset: Asset, to: 'IN_USE' | 'WIPE_REQUIRED'): Asset {
   assertAction(asset, 'REPAIR_OUT', to)
-  // 공용 자산은 사용 조직이 사용자 몫이다(13-321)
-  if (to === 'IN_USE' && !asset.holderId && !asset.sharedOrgId) {
-    throw new Conflict('사용자가 없어 사용 중으로 돌릴 수 없습니다. 회수 절차를 타십시오.')
+  if (to === 'IN_USE' && !canRepairOutToUse(asset)) throw new Conflict(REPAIR_OUT_WIPE_ONLY)
+  if (to === 'WIPE_REQUIRED') {
+    return { ...asset, opStatus: to, repairAfterReturn: false, loanApproverId: null, loanReason: null, loanDueAt: null }
   }
-  return { ...asset, opStatus: to }
+  return { ...asset, opStatus: to, repairAfterReturn: false }
 }
 
 /**

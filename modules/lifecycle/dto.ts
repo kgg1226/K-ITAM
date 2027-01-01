@@ -180,6 +180,8 @@ export type AssetDetailDto = {
   /** 사고 종류 — 머리 태그가 분실 외 종류면 "사고 · 악성코드"(13-286 ②, 리뷰 R-240). 사고 상태가 NONE 이면 null */
   incidentKind: IncidentKind | null
   auditUnchecked: boolean
+  /** 회수한 뒤 수리 중(13-435 · 리뷰 R-394) — [수리 완료]의 선택 칸이 "초기화 필요" 하나만 보이고 `title` "회수한 기기" */
+  repairAfterReturn: boolean
   /** `asset.holder` 가 숨김이면 id 와 이름을 **함께** 뺀다 — id 를 임직원 목록과 맞대 알아내지 못하게(U4-3). 본인 자산은 늘 온다. */
   holderId?: string | null
   holderName?: string | null

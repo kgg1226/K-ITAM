@@ -551,6 +551,9 @@ export type ImportAssetDto = {
   attrs: Record<string, unknown>
   opStatus: 'IN_USE' | 'WIPE_REQUIRED' | 'IN_STOCK' | 'REPAIR' | 'DISPOSED'
   holderId: string | null
+  /** 공용 자산의 사용 조직 · 회수한 뒤 수리 중 — CSV 의 수리 완료 판정(core `canRepairOutToUse`, 13-435 · 리뷰 R-394) */
+  sharedOrgId: string | null
+  repairAfterReturn: boolean
   incidentStatus: string
   model: string | null
   osProduct: string | null
@@ -573,7 +576,7 @@ export async function listAssetsByKeys(ctx: Ctx, assetNos: string[], serials: st
   return rows.map((r) => ({
     id: r.id, version: r.version, assetNo: r.assetNo, serial: r.serial, name: r.name, classId: r.classId,
     attrs: (r.attrs ?? {}) as Record<string, unknown>, opStatus: r.opStatus, holderId: r.holderId,
-    incidentStatus: r.incidentStatus, model: r.model, osProduct: r.osProduct, osRelease: r.osRelease,
+    sharedOrgId: r.sharedOrgId, repairAfterReturn: r.repairAfterReturn, incidentStatus: r.incidentStatus, model: r.model, osProduct: r.osProduct, osRelease: r.osRelease,
     osEdition: r.osEdition, warrantyUntil: dayOf(r.warrantyUntil), eolUntil: dayOf(r.eolUntil),
   }))
 }
