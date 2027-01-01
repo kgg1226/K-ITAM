@@ -60,6 +60,12 @@ describe('운영 상태·사용자 — 전이표로 한 단계만 (03-flows 14)'
     expect(planTransition(at('IN_USE', 'p1'), { opStatus: 'REPAIR' })).toMatchObject({ action: 'REPAIR_IN' })
     expect(planTransition(at('REPAIR', 'p1'), { opStatus: 'IN_USE' })).toMatchObject({ action: 'REPAIR_OUT', repairTo: 'IN_USE' })
     expect(planTransition(at('REPAIR', 'p1'), { opStatus: 'WIPE_REQUIRED' })).toMatchObject({ action: 'REPAIR_OUT', repairTo: 'WIPE_REQUIRED' })
+    // 회수한 기기 · 사용자가 없는 자산은 초기화 필요로만(13-435 · 리뷰 R-394) — 미리보기에서 오류
+    const wipeOnly = { kind: 'ERROR', message: '이미 회수했거나 사용자가 없는 자산은 초기화 필요로만 변경할 수 있습니다.' }
+    expect(planTransition({ ...at('REPAIR', 'p1'), repairAfterReturn: true }, { opStatus: 'IN_USE' })).toEqual(wipeOnly)
+    expect(planTransition(at('REPAIR'), { opStatus: 'IN_USE' })).toEqual(wipeOnly)
+    expect(planTransition({ ...at('REPAIR'), sharedOrgId: 'o1' }, { opStatus: 'IN_USE' })).toMatchObject({ action: 'REPAIR_OUT', repairTo: 'IN_USE' })
+    expect(planTransition({ ...at('REPAIR', 'p1'), repairAfterReturn: true }, { opStatus: 'WIPE_REQUIRED' })).toMatchObject({ repairTo: 'WIPE_REQUIRED' })
   })
 
   it('폐기로 가는 길은 없다 — 폐기하지 않은 어느 상태에서든 오류(13-10 · R35-1 (가), 폐기는 자산 상세에서 한 대씩)', () => {

@@ -13,7 +13,7 @@ import { toResponse } from './respond'
 
 const base: Asset = {
   id: 'a1', version: 0, assetNo: 'NB-0001', serial: null, name: '테스트 노트북',
-  classId: null, attrs: {}, opStatus: 'IN_STOCK', incidentStatus: 'NONE', incidentKind: null, auditUnchecked: false,
+  classId: null, attrs: {}, opStatus: 'IN_STOCK', incidentStatus: 'NONE', incidentKind: null, auditUnchecked: false, repairAfterReturn: false,
   holderId: 'p1',
   sharedOrgId: null, cia: { c: 1, i: 1, a: 1 }, ciaSource: 'INHERITED', inheritedFrom: null,
   warrantyUntil: null, eolUntil: null,

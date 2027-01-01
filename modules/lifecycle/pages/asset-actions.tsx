@@ -16,7 +16,7 @@ type Action = 'ASSIGN' | 'RETURN' | 'WIPE_DONE' | 'REPAIR_IN' | 'REPAIR_OUT' | '
 const SHARED = 'shared'
 
 export function AssetActions({
-  assetId, assetNo, serial, allowed, pickSource, hasHolder, orgs = [], removable = false, today = '',
+  assetId, assetNo, serial, allowed, pickSource, hasHolder, returned = false, orgs = [], removable = false, today = '',
 }: {
   assetId: string
   /** 폐기 확인에서 다시 적을 값(R-35). 시리얼이 없으면(또는 이 사람에게 숨김이면) 자산번호만 묻는다 */
@@ -26,6 +26,8 @@ export function AssetActions({
   /** 받는 사람 칸의 검색형 사람 선택 후보 주소(13-362 · 리뷰 R-280) — 임직원 전원을 싣지 않는다 */
   pickSource: string
   hasHolder: boolean
+  /** 회수한 뒤 수리 중(13-435 · 리뷰 R-394) — 수리를 마치면 초기화 필요로만 간다 */
+  returned?: boolean
   /** 공용 배정의 사용 조직("본사 > 재무팀"). 비면 "공용" 값이 없다(보조저장매체 · 조직 없음) */
   orgs?: { id: string; path: string }[]
   /** 보조저장매체 표시 분류 — 배정 칸 아래 승인자 · 사유 · 반납 예정일(03-flows 28, 리뷰 R-193) */
@@ -48,9 +50,11 @@ export function AssetActions({
   const [typedSerial, setTypedSerial] = useState('')
   const [reason, setReason] = useState('')
   const disposeBad = disposeMismatch({ assetNo, serial }, { assetNo: typedNo, serial: typedSerial, reason })
-  // 사용자가 없는 수리 건은 사용 중으로 돌릴 수 없다 — 회수 절차만 남는다.
+  // 회수한 기기와 사용자가 없는 수리 건은 사용 중으로 돌릴 수 없다 — 초기화 필요 하나만 남는다(03-flows lifecycle "회수한 기기의 수리").
+  // 서버도 같은 판정(core `canRepairOutToUse`)을 다시 한다. 칸은 비활성화하지 않는다(screens lifecycle 13-435)
+  const toUse = hasHolder && !returned
   const [repairTo, setRepairTo] = useState<'IN_USE' | 'WIPE_REQUIRED'>(
-    hasHolder ? 'IN_USE' : 'WIPE_REQUIRED',
+    toUse ? 'IN_USE' : 'WIPE_REQUIRED',
   )
 
   async function run(body: ActionBody) {
@@ -114,9 +118,9 @@ export function AssetActions({
       {open === 'REPAIR_OUT' && (
         <div className="actions__panel">
           <label htmlFor="repairTo">{ko.repairTo}</label>
-          <select id="repairTo" value={repairTo}
+          <select id="repairTo" value={repairTo} title={returned ? ko.repairReturned : undefined}
             onChange={(e) => setRepairTo(e.target.value as 'IN_USE' | 'WIPE_REQUIRED')}>
-            {hasHolder && <option value="IN_USE">{ko.opStatus.IN_USE}</option>}
+            {toUse && <option value="IN_USE">{ko.opStatus.IN_USE}</option>}
             <option value="WIPE_REQUIRED">{ko.opStatus.WIPE_REQUIRED}</option>
           </select>
           <button type="button" className="btn btn--primary" disabled={busy}

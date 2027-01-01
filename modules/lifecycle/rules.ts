@@ -215,9 +215,10 @@ export type LeaveAssetSend = { action: 'RETURN' } | { action: 'REPAIR_OUT'; repa
  * 사용자의 자산 가운데 **퇴사를 막는 것**과 그 줄의 동작(13-155 · 13-161). 회수 접수한 자산(초기화 필요) · 재고 · 폐기는 빠진다.
  * 막는 상태는 core 의 목록 하나(`LEAVE_BLOCKING_STATUSES`)다 — 퇴사 처리(directory)가 세는 것과 같다.
  */
-export function leaveAssetsOf<T extends { opStatus: OpStatus }>(rows: readonly T[]): (T & { send: LeaveAssetSend })[] {
+export function leaveAssetsOf<T extends { opStatus: OpStatus; repairAfterReturn: boolean }>(rows: readonly T[]): (T & { send: LeaveAssetSend })[] {
   return rows.flatMap((r) => {
-    if (!blocksLeave(r.opStatus)) return []
+    // 회수 접수한 뒤 수리 입고한 기기는 받은 기기라 빠진다(13-435 · 리뷰 R-394)
+    if (!blocksLeave(r)) return []
     const send: LeaveAssetSend = r.opStatus === 'REPAIR' ? { action: 'REPAIR_OUT', repairTo: 'WIPE_REQUIRED' } : { action: 'RETURN' }
     return [{ ...r, send }]
   })

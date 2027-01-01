@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { TransitionDenied } from '@/core/domain/errors'
 import {
   ACTION_FROM, LEAVE_BLOCKING_STATUSES, acceptReturn, assign, assignShared, blocksLeave, canAssign, canExtendLoan, canTransition, completeWipe, dispose,
-  extendLoan, loanDueOk, loanExtendCount, repairIn, repairOut,
+  extendLoan, loanDueOk, loanExtendCount, repairIn, repairOut, REPAIR_OUT_WIPE_ONLY, canRepairOutToUse,
   canCarryOut, carryExtendCount, carryIn, carryInDateOk, carryOut, carryOutDatesOk, extendCarry,
   type OpAction,
 } from './rules'
@@ -10,7 +10,7 @@ import type { Asset, Cia, OpStatus } from './types'
 
 const base: Asset = {
   id: 'a1', version: 0, assetNo: 'NB-0001', serial: 'SN1', name: 'Novabook Pro 14',
-  classId: null, attrs: {}, opStatus: 'IN_STOCK', incidentStatus: 'NONE', incidentKind: null, auditUnchecked: false,
+  classId: null, attrs: {}, opStatus: 'IN_STOCK', incidentStatus: 'NONE', incidentKind: null, auditUnchecked: false, repairAfterReturn: false,
   holderId: null,
   sharedOrgId: null, cia: { c: 1, i: 1, a: 1 }, ciaSource: 'INHERITED', inheritedFrom: null,
   warrantyUntil: null, eolUntil: null,
@@ -175,11 +175,43 @@ describe('동작마다 시작할 수 있는 상태(ACTION_FROM) — 전이표의
 describe('퇴사를 막는 상태(03-decisions 13-155 · 리뷰 R-68)', () => {
   it('사용 중 · 수리 중만 막는다 — 회수 접수한 자산(초기화 필요) · 재고 · 폐기는 막지 않는다', () => {
     expect([...LEAVE_BLOCKING_STATUSES]).toEqual(['IN_USE', 'REPAIR'])
-    expect(blocksLeave('IN_USE')).toBe(true)
-    expect(blocksLeave('REPAIR')).toBe(true)
-    expect(blocksLeave('WIPE_REQUIRED')).toBe(false)
-    expect(blocksLeave('IN_STOCK')).toBe(false)
-    expect(blocksLeave('DISPOSED')).toBe(false)
+    const b = (opStatus: Asset['opStatus'], repairAfterReturn = false) => blocksLeave({ opStatus, repairAfterReturn })
+    expect(b('IN_USE')).toBe(true)
+    expect(b('REPAIR')).toBe(true)
+    expect(b('WIPE_REQUIRED')).toBe(false)
+    expect(b('IN_STOCK')).toBe(false)
+    expect(b('DISPOSED')).toBe(false)
+  })
+
+  it('회수 접수한 뒤 수리 입고한 기기는 막지 않는다(13-435 · 리뷰 R-394)', () => {
+    expect(blocksLeave({ opStatus: 'REPAIR', repairAfterReturn: true })).toBe(false)
+  })
+})
+
+describe('회수한 기기의 수리(03-flows lifecycle "회수한 기기의 수리", 13-435 · 리뷰 R-394)', () => {
+  it('초기화 필요에서 입고하면 회수한 상태를 표시하고, 사용 중 · 재고에서 입고하면 표시하지 않는다', () => {
+    const returned = repairIn(acceptReturn(assign(base, 'p1', grade)))
+    expect(returned.repairAfterReturn).toBe(true)
+    expect(repairIn(assign(base, 'p1', grade)).repairAfterReturn).toBe(false)
+    expect(repairIn(base).repairAfterReturn).toBe(false)
+  })
+
+  it('회수한 기기는 사용자가 있어도 사용 중으로 가지 않고, 초기화 필요로는 간다 — 표시는 꺼진다', () => {
+    const returned = repairIn(acceptReturn(assign(base, 'p1', grade)))
+    expect(canRepairOutToUse(returned)).toBe(false)
+    expect(() => repairOut(returned, 'IN_USE')).toThrow(REPAIR_OUT_WIPE_ONLY)
+    expect(repairOut(returned, 'WIPE_REQUIRED')).toMatchObject({ opStatus: 'WIPE_REQUIRED', repairAfterReturn: false, holderId: 'p1' })
+  })
+
+  it('사용자 · 사용 조직이 없는 자산도 같은 문장으로 거절한다', () => {
+    expect(() => repairOut(repairIn(base), 'IN_USE')).toThrow(REPAIR_OUT_WIPE_ONLY)
+  })
+
+  it('수리 완료 · 회수는 대여 정보를 비우고, 수리 완료 · 반납은 그대로 둔다', () => {
+    const loan = { approverId: 'p2', reason: '출장 자료', dueAt: '2027-02-01' }
+    const lent = repairIn(assign(base, 'p1', grade, loan))
+    expect(repairOut(lent, 'WIPE_REQUIRED')).toMatchObject({ loanApproverId: null, loanReason: null, loanDueAt: null })
+    expect(repairOut(lent, 'IN_USE')).toMatchObject({ loanApproverId: 'p2', loanDueAt: '2027-02-01' })
   })
 })
 

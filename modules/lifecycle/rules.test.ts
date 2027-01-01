@@ -146,16 +146,18 @@ describe('하드웨어 자산 카드 — 대분류별 대수 앞 셋 + 기타(03
 
 describe('퇴사 정리 상자의 회수할 자산(03-decisions 13-161 · 리뷰 R-68)', () => {
   const rows = [
-    { id: 'use', opStatus: 'IN_USE' as const },
-    { id: 'repair', opStatus: 'REPAIR' as const },
-    { id: 'wipe', opStatus: 'WIPE_REQUIRED' as const },
-    { id: 'stock', opStatus: 'IN_STOCK' as const },
-    { id: 'gone', opStatus: 'DISPOSED' as const },
+    { id: 'use', opStatus: 'IN_USE' as const, repairAfterReturn: false },
+    { id: 'repair', opStatus: 'REPAIR' as const, repairAfterReturn: false },
+    { id: 'wipe', opStatus: 'WIPE_REQUIRED' as const, repairAfterReturn: false },
+    { id: 'stock', opStatus: 'IN_STOCK' as const, repairAfterReturn: false },
+    { id: 'gone', opStatus: 'DISPOSED' as const, repairAfterReturn: false },
   ]
 
   it('퇴사를 막는 것(사용 중 · 수리 중)만 남고, 회수 접수한 자산(초기화 필요) · 재고 · 폐기는 빠진다(13-155)', () => {
     expect(leaveAssetsOf(rows).map((r) => r.id)).toEqual(['use', 'repair'])
     expect(leaveAssetsOf([])).toEqual([])
+    // 회수 접수한 뒤 수리 입고한 기기도 빠진다(13-435 · 리뷰 R-394)
+    expect(leaveAssetsOf([{ id: 'returned', opStatus: 'REPAIR' as const, repairAfterReturn: true }])).toEqual([])
   })
 
   it('"회수 접수" 가 보낼 동작 — 사용 중은 회수 접수, 수리 중은 수리 완료 · 회수(초기화 필요로) — 둘 다 전이표가 받는 동작이다', () => {

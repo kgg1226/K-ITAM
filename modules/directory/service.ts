@@ -505,8 +505,13 @@ export async function regradeHolderRemaining(
   return { regraded: updated, skipped }
 }
 
-/** 퇴사를 막는 자산 — 사용자의 자산 가운데 회수 접수하지 않은 것(03-decisions 13-155) */
-const LEAVE_BLOCKING_ASSETS = { opStatus: { in: [...LEAVE_BLOCKING_STATUSES] } } satisfies Prisma.AssetWhereInput
+/**
+ * 퇴사를 막는 자산 — 사용자의 자산 가운데 회수 접수하지 않은 것(03-decisions 13-155). 회수 접수한 뒤 수리 입고한 기기(`repairAfterReturn`)는
+ * 받은 기기라 빠진다(13-435 · 리뷰 R-394) — core `blocksLeave` 와 같은 기준이다.
+ */
+const LEAVE_BLOCKING_ASSETS = {
+  opStatus: { in: [...LEAVE_BLOCKING_STATUSES] }, NOT: { opStatus: 'REPAIR', repairAfterReturn: true },
+} satisfies Prisma.AssetWhereInput
 
 /**
  * 퇴사 정리 상자의 "퇴사 확정" 을 켤지(03-decisions 13-161 · 리뷰 R-68) — 퇴사를 막는 자산의 수. 퇴사 처리(`changePersonStatus`)와

@@ -212,6 +212,7 @@ export default async function AssetDetailPage(props: {
           allowed={allowed}
           pickSource={`/api/lifecycle/assets/${a.id}/pick?pick=assignable` /* 서약 안내는 그 자산 기준(13-364) */}
           hasHolder={Boolean(a.holderId) || ('sharedOrgName' in a && Boolean(a.sharedOrgName))}
+          returned={a.repairAfterReturn}
           orgs={orgs}
           removable={a.removable}
           today={today}

@@ -848,6 +848,7 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
     incidentStatus: r.incidentStatus as IncidentStatus,
     incidentKind: r.incidentStatus === 'NONE' ? null : (r.incidentKind ?? 'LOSS'),
     auditUnchecked: r.auditUnchecked,
+    repairAfterReturn: r.repairAfterReturn,
     ...holder,
     ...('holderName' in holder && r.holderId && subs.has(r.holderId) ? { holderSub: subs.get(r.holderId)! } : {}),
     // 공용(03-flows 6 "공용 배정" · R-273) — 사용자와 같은 판정
@@ -2224,7 +2225,7 @@ async function visiblePersonAssets(ctx: Ctx, personId: string) {
   const seeAll = canSeeField(ctx, fields.holder, { holderId: personId })
   const assets = await prisma.asset.findMany({
     where: { holderId: personId, opStatus: { not: 'DISPOSED' } },
-    select: { id: true, assetNo: true, name: true, managerId: true, opStatus: true, incidentStatus: true },
+    select: { id: true, assetNo: true, name: true, managerId: true, opStatus: true, incidentStatus: true, repairAfterReturn: true },
     orderBy: { assetNo: 'asc' },
   })
   const shown = seeAll ? assets : assets.filter((a) => canSeeField(ctx, fields.holder, { holderId: personId, managerId: a.managerId }))
