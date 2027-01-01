@@ -92,12 +92,25 @@ export const auth = betterAuth({
   },
 
   databaseHooks: {
-    // 회사 계정 첫 로그인으로 만드는 계정을 그 임직원과 잇는다(03-flows 22 "로그인 계정과 사람 잇기") — 역할은 일반 사용자 그대로
+    // 회사 계정 첫 로그인으로 만드는 계정을 그 임직원과 잇는다(03-flows 22 "로그인 계정과 사람 잇기") — 역할은 일반 사용자 그대로.
+    // 이름은 명단의 이름, 공급자가 전송한 이름 · 사진 주소는 저장하지 않는다(docs/flows/core-login 32 "첫 로그인", 13-438).
     user: {
       create: {
         before: async (user, ctx) => {
-          if (!ctx?.path?.startsWith('/callback/')) return
-          return { data: { ...user, personId: await activePersonOfEmail(String(user.email)) } }
+          if (!ctx?.path?.startsWith('/callback/')) return { data: { ...user, image: null } }
+          const p = await activePersonOfEmail(String(user.email))
+          return { data: { ...user, personId: p?.id ?? null, name: p?.name ?? user.name, image: null } }
+        },
+      },
+      update: {
+        // 회사 계정으로 다시 로그인 · 연결할 때 공급자의 값으로 이름 · 사진을 덮지 않는다
+        before: async (user, ctx) => {
+          const fromProvider = ctx?.path?.startsWith('/callback/') === true
+          if (!('image' in user) && !(fromProvider && 'name' in user)) return
+          const data: Record<string, unknown> = { ...user }
+          if ('image' in data) data.image = null
+          if (fromProvider) delete data.name
+          return { data }
         },
       },
     },

@@ -31,7 +31,7 @@ import { errFields, log } from '@/core/infra/log'
 import { completeCheckAutoIn } from '@/core/app/record/periodic-check'
 import { recordPiView } from '@/core/app/record/pi-access'
 import {
-  DISPOSED_NAME, disposedEmail, lockLoginOfPerson, maskLoginOfEmail, unlockLoginOfPerson,
+  DISPOSED_NAME, disposedEmail, lockLoginOfPerson, maskLoginOfEmail, renameLoginOfPerson, unlockLoginOfPerson,
 } from '@/core/app/account/lock'
 import {
   countInheritedByRole,
@@ -462,6 +462,8 @@ export async function updatePerson(
       type: 'PERSON_UPDATE', label: `${after!.name} <${after!.email}>`,
       action: 'UPDATE', before, after,
     })
+    // 로그인 계정의 이름도 같은 트랜잭션에서(03-flows 18 "이름을 변경할 때", 13-438)
+    if (after!.name !== before.name) await renameLoginOfPerson(tx, after!)
     // 조직장이 다른 조직으로 옮기면 그 조직의 조직장을 비운다 — 같은 트랜잭션(03-flows 6, 03-decisions 13-43)
     if (input.orgId !== undefined && before.orgId !== input.orgId) {
       await clearHeadOf(tx, ctx, input.id, 'PERSON_MOVED', input.orgId)
@@ -1267,6 +1269,7 @@ export async function applyPeopleImport(ctx: Ctx, input: { bytes: Uint8Array; fi
             type: 'PERSON_UPDATE', label: `${after.name} <${after.email}>`,
             action: 'UPDATE', before, after: { ...after, via: 'import' },
           })
+          if (after.name !== before.name) await renameLoginOfPerson(tx, after)
           if (r.set.orgId) await clearHeadOf(tx, ctx, r.personId, 'PERSON_MOVED', r.set.orgId)
           if (r.set.jobRoleId) roleMoved.push({ id: r.personId, jobRoleId: r.set.jobRoleId })
         }
