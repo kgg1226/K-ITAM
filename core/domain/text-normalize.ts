@@ -8,7 +8,8 @@
  * 외부 라이브러리를 쓰지 않는다(절대 규칙 5).
  */
 
-const INVISIBLE = /[\u200B\uFEFF]/g
+/** 폭 없는 공백(U+200B) · BOM(U+FEFF) — 코드 포인트로 적는다(CSV 구조 테스트는 BOM 글자 표기를 CSV 직접 작성으로 본다) */
+const INVISIBLE = /[\u{200B}\u{FEFF}]/gu
 
 /** 글자 하나를 정규화한다 */
 export function normalizeText(s: string): string {
