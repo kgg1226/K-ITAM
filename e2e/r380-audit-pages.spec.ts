@@ -51,7 +51,12 @@ test('실사 — 2쪽에서 확인하면 쪽 · 스크롤이 그대로, 마지�
   const row = wrap.locator('tbody tr').filter({ has: page.getByRole('button', { name: '확인' }) }).nth(2)
   const no = (await row.locator('td').first().textContent())!.trim()
   await row.scrollIntoViewIfNeeded()
-  await page.evaluate(() => window.scrollBy(0, 120))
+  // 문서 끝에서 40px 이상 떨어진 위치 — 확인한 줄은 버튼이 글자로 바뀌어 낮아지므로, 끝에 닿아 있으면 scrollY 가 깎인다.
+  // 빈 DB 에서 2쪽이 5줄뿐이면 scrollBy(120) 이 끝에 닿았다(CI 파일 순서가 바뀌어 드러남)
+  await page.evaluate(() => {
+    const max = document.documentElement.scrollHeight - window.innerHeight
+    window.scrollTo(0, Math.max(1, Math.min(window.scrollY + 120, max - 40)))
+  })
   const y = await page.evaluate(() => window.scrollY)
   expect(y).toBeGreaterThan(0)
   await expect(page.locator('.pager__btn--on')).toHaveText('2')
