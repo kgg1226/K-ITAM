@@ -457,6 +457,31 @@ export async function listAuditVerdicts(
 }
 
 /**
+ * 받은 자산마다 보안 사고의 마지막 판정(분실 확정 `LOST_CONFIRM` · 종결 `LOST_DISMISS`) 시각 — 실사가 유예 중 항목이 아직 미확인인지
+ * 판정할 때 쓴다. 미확인(회차 마감) 뒤에 판정이 있으면 그 항목은 끝난 것이다(docs/flows/inventory-audit "여러 회차에 걸친 미확인",
+ * 13-434 · 리뷰 R-393). `listDisposedIdsIn` 과 같이 받은 `tx` 로 읽고 권한 판정이 없다 — 자산 id 와 시각만 돌려준다.
+ */
+export async function listLastVerdictAtIn(tx: Prisma.TransactionClient, ids: readonly string[]): Promise<Map<string, Date>> {
+  if (ids.length === 0) return new Map()
+  const rows = await tx.assetEvent.groupBy({
+    by: ['assetId'], where: { assetId: { in: [...new Set(ids)] }, type: { in: ['LOST_CONFIRM', 'LOST_DISMISS'] } }, _max: { occurredAt: true },
+  })
+  return new Map(rows.filter((r) => r._max.occurredAt).map((r) => [r.assetId, r._max.occurredAt!]))
+}
+
+/**
+ * 받은 자산 중 실사 미확인 표시가 있는 것 — 실사가 유예 중 항목이 아직 미확인인지 판정할 때 쓴다(확인 · 판정 · 폐기로 표시가 내려간 자산의
+ * 항목은 제외, 13-434 · 리뷰 R-393). `listDisposedIdsIn` 과 같이 받은 `tx` 로 읽고 권한 판정이 없다.
+ */
+export async function listAuditUncheckedIdsIn(tx: Prisma.TransactionClient, ids: readonly string[]): Promise<Set<string>> {
+  if (ids.length === 0) return new Set()
+  const rows = await tx.asset.findMany({
+    where: { id: { in: [...new Set(ids)] }, auditUnchecked: true, opStatus: { not: 'DISPOSED' } }, select: { id: true },
+  })
+  return new Set(rows.map((r) => r.id))
+}
+
+/**
  * 자산번호로 자산을 찾는다 — 실사 "자산번호로 확인"(03-flows 9, 13-180). 앞뒤 공백을 떼고 대소문자는 가리지 않는다.
  * 대소문자만 다른 번호가 둘 이상이면 똑같이 친 번호를 고르고, 그것도 없으면 찾지 못한 것으로 한다 — 어느 자산인지 정할 수 없다.
  * 폐기 여부로 거르지 않는다 — 대상인지는 실사가 회차 항목으로 판정한다.
