@@ -44,8 +44,10 @@ for (const width of WIDTHS) {
     if (width === 1280) expect(await bell.evaluate((el) => el.style.translate)).toBe('')
     await page.keyboard.press('Escape')
 
-    // ⋯ 메뉴 — 소프트웨어 상세 · 월별 비용의 제목 줄, 자산 목록 필터 줄의 "0건인 필터 더 보기"
-    for (const path of [`/ko/software/${swId}`, '/ko/costs', '/ko/assets']) {
+    // ⋯ 메뉴 — 소프트웨어 상세 · 월별 비용의 제목 줄, 자산 목록 필터 줄의 "0건인 필터 더 보기". 자산 목록의 ⋯ 는 0건인 상태가 있을 때만
+    // 생기므로(누적 DB 에서는 모든 상태에 자산이 있을 수 있음) 일치하는 자산이 없는 검색어로 열어 모든 상태를 0건으로 만든다
+    const none = `/ko/assets?q=${encodeURIComponent(`없는 자산 ${uniqueTag(6)}`)}`
+    for (const path of [`/ko/software/${swId}`, '/ko/costs', none]) {
       await page.goto(path)
       const more = page.locator('main .more').first()
       await more.locator('> button').click()
