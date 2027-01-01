@@ -8,8 +8,11 @@ import { updateAssetPurchase } from '../service'
 
 const Input = z.object({
   version: z.number().int().min(0),
-  /** 원 단위 정수 글자. 비우면 개별 구매가를 지운다 */
-  purchasePrice: z.string().trim().regex(/^\d{0,13}$/, '구매가는 0 이상의 원 단위 정수로 입력하십시오.').nullable(),
+  /**
+   * 원 단위 정수 글자. 비우면 개별 구매가를 지운다. 0 이상 정수 · 상한 판정은 service 의 `purchasePriceOf` 한 곳이다 — 자산 등록과 같은 판정 ·
+   * 문구이고, 거절할 때 칸 키 `purchasePrice` 를 실어 화면이 그 칸에 오류를 잇는다(13-407 ③ · 13-440 · 리뷰 R-401)
+   */
+  purchasePrice: z.string().nullable(),
   purchasedAt: zDay.nullable(),
 })
 

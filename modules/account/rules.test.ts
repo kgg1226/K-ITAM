@@ -178,6 +178,16 @@ describe('플랜 칸이 보내는 본문 — 시트 상한 · 단가와 단가 �
     expect(planBody({ ...f, seatTotal: '0' }, { showPrice: true, editing: false }).seatTotal).toBe(0)
   })
 
+  // 13-440 · 리뷰 R-401 — 수정 전에는 Number('abc') 가 NaN 이고 JSON 에서 null(무제한)로 저장됐다
+  it('시트 상한 · 단가는 표시 형식을 해석하고, 해석할 수 없는 시트 수를 무제한으로 바꾸지 않는다', () => {
+    const o = { showPrice: true, editing: false }
+    expect(planBody({ ...f, seatTotal: '1,000' }, o).seatTotal).toBe(1000)
+    expect(planBody({ ...f, seatTotal: 'abc' }, o).seatTotal).toBe('abc')
+    expect(planBody({ ...f, unitPrice: '₩270,000' }, o).unitPrice).toBe('270000')
+    expect(planBody({ ...f, currency: 'USD', unitPrice: '$1,234.50' }, o).unitPrice).toBe('1234.50')
+    expect(planBody({ ...f, currency: 'USD', unitPrice: '₩1,200' }, o).unitPrice).toBe('₩1,200')
+  })
+
   it('단가가 있으면 통화 · 단가 기준을 함께 보낸다', () => {
     expect(planBody(f, { showPrice: true, editing: false })).toEqual({
       name: 'Enterprise', seatTotal: 5, unitPrice: '270000', currency: 'KRW', unitPriceMonths: 3,

@@ -256,7 +256,7 @@ export function AssetForm({
         {!asset && children && (
           // 등록 칸 안의 조각 — 취득일(cost). 날짜 칸 차례(취득일 → 무상 수리 만료 → 내용연수 만료)에 둔다
           <AcquiredOnBridge.Provider value={(iso) => { setAcquiredOn(iso); prefill(classId, iso) }}>
-            <AssetNewFieldErrorContext.Provider value={{ ...fieldError, describedBy: 'asset-form-error' }}>
+            <AssetNewFieldErrorContext.Provider value={{ ...fieldError, describedBy: 'asset-form-error', clear: () => setError('') }}>
               {children}
             </AssetNewFieldErrorContext.Provider>
           </AcquiredOnBridge.Provider>

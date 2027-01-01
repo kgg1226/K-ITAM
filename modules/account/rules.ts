@@ -4,6 +4,7 @@ import type { PersonDto } from '@/modules/directory/reads'
 import type { AccountPickDto, AccountStatus, AssignChoicesDto, JobRolePickDto, SeatConnectionDto } from './dto'
 import type { IntegrationStatus } from '@/core/domain/integration'
 import { isPriceCurrency } from '@/core/domain/price-currency'
+import { readMoneyInput, readSeatInput } from '@/core/domain/money-input'
 import { isRealDay } from '@/core/domain/day'
 import { ko } from './locales/ko'
 
@@ -203,9 +204,10 @@ export type PlanFormValues = { name: string; seatTotal: string; unitPrice: strin
 export function planBody(
   f: PlanFormValues, o: { showPrice: boolean; editing: boolean; currencyWas?: string | null },
 ): Record<string, unknown> {
-  const base = { name: f.name.trim(), seatTotal: f.seatTotal.trim() === '' ? null : Number(f.seatTotal) }
+  // 시트 수 · 단가는 표시 형식(쉼표 · 기호)을 해석한다. 해석할 수 없으면 그대로 보내 api 가 거절한다 — 상한 없음(null)으로 바꾸지 않는다(13-440)
+  const base = { name: f.name.trim(), seatTotal: readSeatInput(f.seatTotal) }
   if (!o.showPrice) return o.editing ? base : { ...base, unitPrice: null, currency: null }
-  const unitPrice = f.unitPrice.trim() || null
+  const unitPrice = readMoneyInput(f.unitPrice, { currency: f.currency }) || null
   const keepCurrency = o.editing && unitPrice !== null && f.currency === o.currencyWas && !isPriceCurrency(f.currency)
   return {
     ...base, unitPrice, ...(keepCurrency ? {} : { currency: unitPrice ? f.currency : null }),
