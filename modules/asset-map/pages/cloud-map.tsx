@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { layoutCloudMap, type MapBox, type MapBundle, type MapLayout } from '@/core/domain/cloud/map-layout'
 import type { CloudMapData } from '@/core/domain/cloud/map'
-import { sidePlace } from '@/core/domain/pop-edge'
+import { popLift, sidePlace } from '@/core/domain/pop-edge'
 import { showDate } from '@/core/ui/date'
 import { assetHref, networkMapHref } from '@/core/ui/links'
 import { MoreMenu } from '@/core/ui/more-menu'
@@ -272,7 +272,8 @@ export function CloudMap({ view, tabs, locale }: { view: CloudMapViewDto; tabs: 
 
 /**
  * 상자 · 연결 목록 팝오버(screens asset-map "목록 상자", 리뷰 R-404) — 클릭한 상자의 오른쪽 → 왼쪽 → 바로 아래(좌우 16px 여백을 뺀 전체 폭).
- * 화면 좌표로 놓을 곳을 정하고(`sidePlace`) 그림 칸(`.cmap__stage`) 기준으로 옮겨 적는다. 그림을 옆으로 스크롤하거나 화면 폭이 바뀌면 다시 잰다.
+ * 화면 좌표로 놓을 곳을 정하고(`sidePlace`) 그림 칸(`.cmap__stage`) 기준으로 옮겨 적는다. 페이지 끝이라 아래 공간이 부족할 때만 그만큼 위로
+ * 올린다(`popLift`). 그림을 옆으로 스크롤하거나 화면 폭이 바뀌면 다시 잰다.
  */
 function PopPanel({ pop, layout, map, ledger, locale, scroller }: {
   pop: Pop; layout: MapLayout; map: CloudMapData; ledger: ReadonlyMap<string, string>; locale: string; scroller: RefObject<HTMLDivElement | null>
@@ -286,13 +287,23 @@ function PopPanel({ pop, layout, map, ledger, locale, scroller }: {
     if (!wrap || !stage) return
     const sel = pop.kind === 'box' ? `[data-key="${CSS.escape(pop.key)}"]` : `[data-bundle="${pop.index}"]`
     const place = () => {
+      const box = self.current
       const a = wrap.querySelector<HTMLElement>(sel)?.getBoundingClientRect()
-      if (!a) return
+      if (!a || !box) return
+      const root = document.documentElement
       const s = stage.getBoundingClientRect()
-      const p = sidePlace(a, W, document.documentElement.clientWidth)
-      setAt(p.side === 'below'
-        ? { left: p.left - s.left, top: a.bottom - s.top + 8, width: p.width }
-        : { left: p.left - s.left, top: Math.max(0, a.top - s.top - 8), width: W })
+      const p = sidePlace(a, W, root.clientWidth)
+      const width = p.side === 'below' ? p.width : W
+      // 페이지 끝 — 상자를 빼고 잰 문서 높이(상자가 아래로 나가면 문서가 늘어나므로). 높이는 놓을 폭으로 맞춘 뒤 잰다
+      box.style.display = 'none'
+      const pageBottom = root.scrollHeight
+      box.style.display = ''
+      box.style.width = `${width}px`
+      const height = box.offsetHeight
+      const y = window.scrollY
+      const want = p.side === 'below' ? a.bottom + y + 8 : Math.max(s.top + y, a.top + y - 8)
+      const top = popLift(want, height, pageBottom) - (s.top + y)
+      setAt({ left: p.left - s.left, top, width })
     }
     place()
     wrap.addEventListener('scroll', place, { passive: true })

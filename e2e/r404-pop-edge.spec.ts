@@ -47,9 +47,16 @@ for (const width of WIDTHS) {
     // ⋯ 메뉴 — 소프트웨어 상세 · 월별 비용의 제목 줄, 자산 목록 필터 줄의 "0건인 필터 더 보기". 자산 목록의 ⋯ 는 0건인 상태가 있을 때만
     // 생기므로(누적 DB 에서는 모든 상태에 자산이 있을 수 있음) 일치하는 자산이 없는 검색어로 열어 모든 상태를 0건으로 만든다
     const none = `/ko/assets?q=${encodeURIComponent(`없는 자산 ${uniqueTag(6)}`)}`
-    for (const path of [`/ko/software/${swId}`, '/ko/costs', none]) {
+    // 화면마다 그 ⋯ 를 정확히 가리킨다 — 제목 줄(.page-head__actions) · 상태 필터 줄(.status-filter)
+    const heads: [string, string][] = [
+      [`/ko/software/${swId}`, 'main .page-head__actions > .more'],
+      ['/ko/costs', 'main .page-head__actions > .more'],
+      [none, 'main .status-filter > .more'],
+    ]
+    for (const [path, where] of heads) {
       await page.goto(path)
-      const more = page.locator('main .more').first()
+      const more = page.locator(where)
+      await expect(more, `${path} ⋯`).toHaveCount(1)
       await more.locator('> button').click()
       const menu = more.locator('.pop--more')
       await inside(page, menu, `${path} ⋯`)
