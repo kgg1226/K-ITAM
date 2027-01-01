@@ -77,15 +77,16 @@ export function PeopleEditor({
           <table className="people__table">
             <thead>
               <tr>
-                <th>{ko.colName}</th>{showEmail && <th>{ko.colEmail}</th>}<th>{ko.colOrg}</th><th>{ko.colPersonTitle}</th>
-                {showJob && <th>{ko.colRole}</th>}<th>{ko.colStatus}</th>{showAssets && <th>{ko.colAssets}</th>}
+                {/* 열 폭은 열마다 지정한 클래스로(13-423 · 리뷰 R-379) — 공개 범위로 빠진 열이 있어도 뒤 열의 폭이 바뀌지 않는다. 메일은 이름 칸 둘째 줄 */}
+                <th className="people__c-name">{ko.colName}</th><th className="people__c-org">{ko.colOrg}</th><th className="people__c-title">{ko.colPersonTitle}</th>
+                {showJob && <th className="people__c-job">{ko.colRole}</th>}<th className="people__c-status">{ko.colStatus}</th>{showAssets && <th className="people__c-assets">{ko.colAssets}</th>}
                 {canManage && <th className={checkView ? 'people__actions people__actions--check' : 'people__actions'}><span className="sr-only">{ko.actions}</span></th>}
               </tr>
             </thead>
             <tbody>
               {people.map((p) => (
                 <tr key={p.id}>
-                  {/* 말줄임하는 칸은 전체 글을 title 로(리뷰 R-63 라 · R-65 마). 메일은 칸을 넓히고 줄바꿈해 잘리지 않는다 */}
+                  {/* 말줄임하는 칸은 전체 글을 title 로(리뷰 R-63 라 · R-65 마). 메일은 이름 아래 둘째 줄에서 줄바꿈해 잘리지 않는다(R-379) */}
                   {/* 이름을 누르면 임직원 상세(단계 U-8) */}
                   <td title={p.syncCreatedDay ? `${p.name} · ${ko.peopleSync.autoTitle(showDate(p.syncCreatedDay))}` : p.name}>
                     <div className="people__name">
@@ -99,8 +100,9 @@ export function PeopleEditor({
                       <span className={`tag people__ext ${p.endsPast ? 'tag--late' : 'tag--quiet'}`} title={p.endsOn ? ko.endsTitle(showDate(p.endsOn)) : undefined}>{ko.externalTag}</span>
                     )}
                     </div>
+                    {/* 메일은 이름 아래 둘째 줄(13-423) — 말줄임하지 않고 줄바꿈. 공개 범위 밖이면 줄을 그리지 않는다 */}
+                    {showEmail && <span className="people__mail">{p.email}</span>}
                   </td>
-                  {showEmail && <td className="people__mail">{p.email}</td>}
                   {/* 조직 이름은 조직 화면으로(screens 임직원 목록) — 수정 권한이 있어도 고르기 칸을 그리지 않는다(13-156) */}
                   <td title={p.orgName ?? undefined}>{p.orgId && p.orgName ? <Link href={orgHref(locale, p.orgId)}>{p.orgName}</Link> : (p.orgName ?? '')}</td>
                   {/* 직책(리뷰 R-54) — 사람 원장이라 보조 글 대신 열. 고치기는 임직원 상세의 "정보 수정" 에서 */}

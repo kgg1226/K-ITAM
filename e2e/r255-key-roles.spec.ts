@@ -67,7 +67,7 @@ test('관리자 — 보안 등급 필터 · 정기 점검 줄 · 명단 다운�
   await expect(page.locator('tbody tr')).toHaveCount(3)
   const grade = page.locator('tbody tr').first().locator('.people__grade')
   await expect(grade).toHaveText('1등급')
-  await expect(page.locator('tbody tr').first().locator('td').nth(4)).toHaveAttribute('title', `${role} · 1등급`)
+  await expect(page.locator('tbody tr').first().locator('td', { has: page.locator('.people__grade') })).toHaveAttribute('title', `${role} · 1등급`)
   await shot(page, 'r255-people-light-1280')
   await view(page, url, 'dark', 1280)
   await shot(page, 'r255-people-dark-1280')

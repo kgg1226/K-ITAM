@@ -94,8 +94,8 @@ test('마 — 임직원 목록: 메일은 1280px 에서 잘리지 않고, 파기
   const rowShort = table.locator('tbody tr').filter({ hasText: short.name })
   const rowLong = table.locator('tbody tr').filter({ hasText: long.name })
 
-  // 메일은 말줄임하지 않는다 — 흔한 길이는 한 줄, 긴 주소는 줄을 바꿔 다 보인다
-  const mailShort = rowShort.locator('td.people__mail')
+  // 메일은 말줄임하지 않는다 — 흔한 길이는 한 줄, 긴 주소는 줄을 바꿔 다 보인다. 메일은 이름 칸 둘째 줄(R-379)
+  const mailShort = rowShort.locator('td .people__mail')
   await expect(mailShort).toHaveText(short.email)
   expect(await notClipped(mailShort)).toBe(true)
   const lines = await mailShort.evaluate((td) => {
@@ -104,7 +104,8 @@ test('마 — 임직원 목록: 메일은 1280px 에서 잘리지 않고, 파기
     return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size
   })
   expect(lines).toBe(1)
-  expect(await notClipped(rowLong.locator('td.people__mail'))).toBe(true)
+  expect(await notClipped(rowLong.locator('td .people__mail'))).toBe(true)
+  expect(await notClipped(rowLong.locator('td').first())).toBe(true)
 
   // 말줄임 칸은 title — 이름 · 조직 · 직책
   await expect(rowShort.locator('td').first()).toHaveAttribute('title', short.name)
