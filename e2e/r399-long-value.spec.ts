@@ -141,8 +141,15 @@ test('상한까지 긴 이름 — 화면이 옆으로 밀리지 않는다(1280 �
     for (const w of widths) {
       await page.setViewportSize({ width: w, height: 900 })
       await page.goto(path)
-      await page.locator('main').first().waitFor()
-      if (await overflowsX(page)) bad.push(`${w}px ${path}`)
+      await page.waitForLoadState('networkidle')
+      // 스트리밍으로 늦게 붙는 구획까지 그린 뒤의 모양을 본다. 넘치면 어느 요소인지 남긴다(CI 에서 원인을 바로 읽게)
+      const wide = await page.evaluate(() => {
+        const W = document.documentElement.clientWidth
+        if (document.documentElement.scrollWidth <= W) return null
+        return [...document.querySelectorAll('body *')].filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.right > W + 0.5 })
+          .slice(-3).map((el) => `${el.tagName.toLowerCase()}.${String(el.className).split(' ')[0]} ${Math.round(el.getBoundingClientRect().right)}px`).join(', ')
+      })
+      if (wide) bad.push(`${w}px ${path} — ${wide}`)
     }
   }
   expect(bad).toEqual([])
