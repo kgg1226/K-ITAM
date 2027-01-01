@@ -72,6 +72,8 @@ export function LeaveGuard({ active, body }: { active: boolean; body: string }) 
     if (!active) return
     const ask: Asker = (next) => setGo(() => next)
     askers.push(ask)
+    // 확인이 켜졌다는 표시 — 화면 테스트가 켜진 뒤에 뒤로 가기를 부른다(값 비교는 다음 프레임에 끝난다)
+    document.documentElement.dataset.leaveGuard = 'on'
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
       if (free) return
       e.preventDefault()
@@ -110,20 +112,22 @@ export function LeaveGuard({ active, body }: { active: boolean; body: string }) 
     return () => {
       const i = askers.lastIndexOf(ask)
       if (i >= 0) askers.splice(i, 1)
+      if (askers.length === 0) delete document.documentElement.dataset.leaveGuard
       window.removeEventListener('beforeunload', onBeforeUnload)
       document.removeEventListener('click', onClick, true)
       nav?.removeEventListener('navigate', onNavigate)
     }
   }, [active, router])
 
-  if (!mounted) return null
+  // 묻는 동안만 그린다 — 닫힌 창의 버튼이 화면에 남지 않게(다른 폼의 제출 버튼과 섞이지 않게)
+  if (!mounted || go === null) return null
   // portal 안의 이벤트도 React 에서는 부모로 올라간다 — 창의 `<form method="dialog">` 제출이 감싼 폼의 저장으로 가지 않게 여기서 멈춘다
   const stop = (e: { stopPropagation: () => void }) => e.stopPropagation()
   return createPortal(
     <div onSubmit={stop} onClick={stop} onKeyDown={stop} onChange={stop} onInput={stop}>
       <ConfirmDialog
         className="leave-dialog"
-        spec={go === null ? null : { title: t.leaveTitle, lines: [body], action: t.leaveGo, cancel: t.leaveStay, danger: true }}
+        spec={{ title: t.leaveTitle, lines: [body], action: t.leaveGo, cancel: t.leaveStay, danger: true }}
         onClose={(ok) => { const next = go; setGo(null); if (ok && next) next() }}
       />
     </div>,

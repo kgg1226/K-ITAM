@@ -387,7 +387,8 @@ export function AssetForm({
       {dup && (
         // 겹친 자산 — 그 자산으로 갈지, 이 칸을 고칠지(screens "자산 등록·수정", 리뷰 R-65 다). 폐기한 자산이어도 상세로 간다
         <div className="asset-form__dup">
-          <Link className="btn" href={assetHref(locale, dup.id)}>{ko.dupGoExisting} · {dup.assetNo}</Link>
+          {/* 겹친 기존 자산으로 가기는 입력한 값을 쓰지 않겠다는 선택 — [취소] 와 같이 묻지 않는다(rulebook 04-ui "저장하지 않은 입력") */}
+          <Link className="btn" href={assetHref(locale, dup.id)} data-leave-ok>{ko.dupGoExisting} · {dup.assetNo}</Link>
           <button type="button" className="btn" onClick={keepEditing}>{ko.dupKeepEditing}</button>
         </div>
       )}

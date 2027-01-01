@@ -41,7 +41,11 @@ test.beforeAll(async ({ browser }) => {
 })
 
 /** 뒤로 가기 — 취소되면 Playwright 의 goBack 은 이동을 기다리다 멈추므로 문서에서 부른다 */
-const back = (page: Page) => page.evaluate(() => { history.back() })
+async function back(page: Page) {
+  // 값 비교는 입력 다음 프레임에 끝난다 — 확인이 켜진 뒤에 부른다
+  await expect(page.locator('html[data-leave-guard="on"]')).toHaveCount(1)
+  await page.evaluate(() => { history.back() })
+}
 const dialog = (page: Page) => page.locator('dialog.leave-dialog')
 /** 지금 화면이 아닌 왼쪽 메뉴 하나 */
 const menu = (page: Page) => page.locator('.side__nav a.nav__item:not(.nav__on)').first()
@@ -231,7 +235,8 @@ test('알림 수신 계정 — 뒤로 가기도 묻는다', async ({ page }) => 
   await stay(page)
   await expect(page).toHaveURL(/\/notify$/)
   await box.click() // 처음 값으로 되돌리면 묻지 않는다
-  await back(page)
+  await expect(page.locator('html[data-leave-guard="on"]')).toHaveCount(0)
+  await page.evaluate(() => { history.back() })
   await expect(page).not.toHaveURL(/\/notify$/)
   await expect(dialog(page)).toHaveCount(0)
 })
