@@ -165,8 +165,14 @@ test('자산 등록 — 뒤로 가기도 묻고, [저장하지 않고 이동] �
   await expect(page).toHaveURL(/\/ko\/assets\/new$/)
   await expect(page.locator('#name')).toHaveValue('이동 확인 노트북')
 
-  // 브라우저는 사용자 입력 한 번에 뒤로 가기 취소를 한 번만 허용한다 — 다시 입력한 뒤 부른다(리뷰 541)
-  await page.locator('#name').pressSequentially(' 2')
+  // 같은 문서에서 두 번째 뒤로 가기의 취소는 브라우저 판마다 허용이 달라(CI 에서 거절됨) — 화면을 새로 열어 확인한다
+  await page.locator('#name').fill('') // 처음 값으로 되돌려 나가기 확인 없이 연다
+  await expect(page.locator('html[data-leave-guard="on"]')).toHaveCount(0)
+  await page.goto('/ko/assets')
+  await page.locator('.side__nav a.nav__item[href="/ko/assets"]').waitFor()
+  await page.evaluate(() => { (window as unknown as { next: { router: { push: (h: string) => void } } }).next.router.push('/ko/assets/new') })
+  await expect(page).toHaveURL(/\/ko\/assets\/new$/)
+  await page.locator('#name').pressSequentially('이동 확인 노트북')
   await back(page)
   await expectAsked(page)
   await dialog(page).getByRole('button', { name: '저장하지 않고 이동' }).click()
