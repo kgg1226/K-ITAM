@@ -397,7 +397,7 @@ export type ReceiveRule =
 export const RECEIVE_AREA: Readonly<Record<NotifyKind, ReceiveRule>> = {
   LOST_REPORTED: { area: 'loss', level: 2 }, // 분실 판정
   WIPE_REQUIRED: { area: 'asset', level: 2 }, // 초기화 완료
-  AUDIT_ESCALATED: { area: 'asset', level: 2 }, // 실사 진행
+  AUDIT_ESCALATED: { area: 'loss', level: 2 }, // 보안 사고 판정 — 이동하는 /incidents 에서 확정 · 종결한다(13-426 · 리뷰 R-383)
   IP_BLOCKED: { area: 'access_security', level: 2 }, // 차단 해제 · 영구 전환
   NEW_DEVICE: { area: 'login_log', level: 1 }, // 로그인 이력 조회
   EXPORT_FAILED: { area: 'export', level: 2 }, // 월간 내보내기 생성 · 내려받기
