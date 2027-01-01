@@ -26,6 +26,7 @@ function longName(kind: 'spaced' | 'solid', len: number, tag: string): string {
 type Made = { contractIds: string[]; assetIds: string[]; softwareIds: string[] }
 const made: Made = { contractIds: [], assetIds: [], softwareIds: [] }
 let renewContract = ''
+let roundId = ''
 
 test.beforeAll(async ({ browser }) => {
   test.setTimeout(180_000)
@@ -78,17 +79,18 @@ test.beforeAll(async ({ browser }) => {
   }
   expect(opened.status(), '실사 회차 열기').toBe(201)
   await settleAudit(page)
-  await closeOpenRound(page)
+  roundId = await closeOpenRound(page)
   await page.close()
 })
 
 /** 열린 회차를 마감한다 — 회차 id · 버전은 DB 에서 읽기만 하고 마감은 화면과 같은 api 로(r385 와 같은 방식) */
-async function closeOpenRound(page: Page) {
+async function closeOpenRound(page: Page): Promise<string> {
   const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }) })
   try {
     const r = await db.auditRound.findFirstOrThrow({ where: { status: 'OPEN' }, select: { id: true, version: true } })
     const res = await page.request.patch('/api/audit/rounds', { headers: ORIGIN, data: { roundId: r.id, version: r.version } })
     expect(res.ok(), '실사 회차 마감').toBe(true)
+    return r.id
   } finally {
     await db.$disconnect()
   }
@@ -194,6 +196,9 @@ test('상한까지 긴 이름 — 화면이 옆으로 밀리지 않는다(1280 �
     ...made.softwareIds.map((id) => [`/ko/software/${id}`, [1280, 390]] as [string, number[]]),
     ['/ko/admin/access-location', [1280, 390]],
     ['/ko/exports', [1280, 390]],
+    // 11개 밖 — 마감한 회차 이름이 실사 화면의 지난 회차 줄에도 보인다(CI 에서 뒤따른 실사 테스트의 390px 점검이 찾음)
+    ['/ko/audit', [1280, 390]],
+    [`/ko/audit?round=${roundId}`, [1280, 390]],
     ...made.assetIds.flatMap((id) => [[`/ko/assets/${id}`, [1280, 390]], [`/ko/assets/${id}/edit`, [1280, 390]]] as [string, number[]][]),
     ['/ko/people?new=1', [1280, 390]],
     ['/ko/import?kind=asset', [1280, 390]],

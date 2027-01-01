@@ -5206,6 +5206,8 @@ fieldset { min-width: 0; }
 .import__drop input[type="file"] { max-width: 100%; }
 /* 소프트웨어 상세의 "내 요청" 줄(grid 자식) · 알림 목록 줄 — 플랜 이름 · 사유가 붙여 쓴 긴 값이어도 줄 안에서 바꾼다 */
 .req-mine li, .pop__list a > span { min-width: 0; overflow-wrap: anywhere; }
+/* 실사 — 지난 회차 이름(상한 60자) · 회차 머리 줄 */
+.audit__past p, .audit__bar > b { min-width: 0; overflow-wrap: anywhere; }
 .import__chip { max-width: 100%; height: auto; min-height: 30px; overflow-wrap: anywhere; }
 /* 숫자 태그의 상자 — 480px 이하에서는 태그가 아니라 태그 줄의 폭에 맞춘다(오른쪽 태그에서 화면 밖으로 나가지 않게) */
 @media (max-width: 480px) {
