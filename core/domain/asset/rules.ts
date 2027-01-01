@@ -245,10 +245,17 @@ export function repairOut(asset: Asset, to: 'IN_USE' | 'WIPE_REQUIRED'): Asset {
   return { ...asset, opStatus: to }
 }
 
-/** 폐기. 데이터가 남은 채로 폐기되지 않도록 사용 중에서 바로 올 수 없다. */
+/**
+ * 폐기. 데이터가 남은 채로 폐기되지 않도록 사용 중에서 바로 올 수 없다.
+ * 반출 기록과 실사 미확인 표시를 함께 종료한다(03-flows lifecycle "함께 종료하는 기록", 03-decisions 13-428 · 리뷰 R-385) —
+ * 반출 중에도 폐기할 수 있고 반입(`CARRY_IN`)은 기록하지 않는다. 비우기 전 값은 폐기 이벤트의 변경 전 값에 남는다. 사고 상태는 그대로다.
+ */
 export function dispose(asset: Asset): Asset {
   assertAction(asset, 'DISPOSE', 'DISPOSED')
-  return { ...asset, opStatus: 'DISPOSED', holderId: null, sharedOrgId: null, inheritedFrom: null }
+  return {
+    ...asset, opStatus: 'DISPOSED', holderId: null, sharedOrgId: null, inheritedFrom: null, auditUnchecked: false,
+    carryOutAt: null, carryOutReason: null, carryOutMemo: null, carryOutApproverId: null, carryInDueAt: null,
+  }
 }
 
 /** 자산 목록 사용자 필터의 값 "공용"(03-flows 6 "공용 배정" · 13-321 · 리뷰 R-273) — 사람 id 대신 이 값이면 공용 자산(사용 조직이 있는 자산)만 */

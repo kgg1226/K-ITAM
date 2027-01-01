@@ -421,6 +421,42 @@ export async function listAuditTargetIds(ctx: Ctx): Promise<string[]> {
 }
 
 /**
+ * 받은 자산 중 폐기한 것 — 실사가 회차를 시작한 뒤 폐기한 자산을 대상에서 제외할 때 쓴다(docs/flows/inventory-audit "회차를 시작한 뒤
+ * 폐기한 자산", 13-428 · 리뷰 R-385). 받은 `tx`(트랜잭션 또는 기본 클라이언트)로 읽고 권한 판정이 없다 — 자산 id 만 돌려주므로 드러나는 값이 없고,
+ * 유예 만료 작업(사람 없음)과 마감 트랜잭션이 함께 쓴다.
+ */
+export async function listDisposedIdsIn(tx: Prisma.TransactionClient, ids: readonly string[]): Promise<Set<string>> {
+  if (ids.length === 0) return new Set()
+  const rows = await tx.asset.findMany({ where: { id: { in: [...new Set(ids)] }, opStatus: 'DISPOSED' }, select: { id: true } })
+  return new Set(rows.map((r) => r.id))
+}
+
+/**
+ * 실사 조사 대상의 판정 결과(docs/screens/inventory-audit "폐기한 자산과 판정이 끝난 자산", 13-428 · 리뷰 R-385) — 자산마다 승격 시각
+ * 뒤의 **첫** 판정(분실 확정 `LOST_CONFIRM` · 종결 `LOST_DISMISS`). 이후 같은 자산에 다른 사고가 신고되어 다시 판정해도 이 회차의 결과는
+ * 변경되지 않는다. 판정 전이면 맵에 없다.
+ */
+export async function listAuditVerdicts(
+  ctx: Ctx, items: readonly { assetId: string; since: Date }[],
+): Promise<Map<string, 'LOST' | 'CLOSED'>> {
+  requireRead(ctx)
+  const out = new Map<string, 'LOST' | 'CLOSED'>()
+  if (items.length === 0) return out
+  const from = new Date(Math.min(...items.map((i) => i.since.getTime())))
+  const rows = await prisma.assetEvent.findMany({
+    where: { assetId: { in: [...new Set(items.map((i) => i.assetId))] }, type: { in: ['LOST_CONFIRM', 'LOST_DISMISS'] }, occurredAt: { gte: from } },
+    select: { assetId: true, type: true, occurredAt: true },
+    orderBy: [{ occurredAt: 'asc' }, { seq: 'asc' }],
+  })
+  const since = new Map(items.map((i) => [i.assetId, i.since.getTime()]))
+  for (const r of rows) {
+    if (out.has(r.assetId) || r.occurredAt.getTime() < since.get(r.assetId)!) continue
+    out.set(r.assetId, r.type === 'LOST_CONFIRM' ? 'LOST' : 'CLOSED')
+  }
+  return out
+}
+
+/**
  * 자산번호로 자산을 찾는다 — 실사 "자산번호로 확인"(03-flows 9, 13-180). 앞뒤 공백을 떼고 대소문자는 가리지 않는다.
  * 대소문자만 다른 번호가 둘 이상이면 똑같이 친 번호를 고르고, 그것도 없으면 찾지 못한 것으로 한다 — 어느 자산인지 정할 수 없다.
  * 폐기 여부로 거르지 않는다 — 대상인지는 실사가 회차 항목으로 판정한다.

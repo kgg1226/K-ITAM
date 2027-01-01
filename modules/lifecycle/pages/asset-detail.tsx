@@ -63,6 +63,10 @@ export default async function AssetDetailPage(props: {
   const a = await orNotFound(assetOf(id))
   // `asset` 수정 또는 그 자산의 관리 책임자 — 서버가 그 자산으로 판정했다(07-permissions, 단계 U-5b)
   const canWrite = a.can.write
+  // 폐기한 자산 — 저장이 거절되는 버튼(수정 · 번호 수정 · 분류 변경 · 반입)과 반출 · 실사 미확인 표시를 그리지 않는다. 구매 정보 입력과
+  // 첨부 업로드는 `canWrite` 그대로(screens/lifecycle 2027-01-01 "폐기한 자산의 상세", 13-428 · 리뷰 R-385)
+  const live = a.opStatus !== 'DISPOSED'
+  const canEdit = canWrite && live
   // 사람 칸은 검색형 사람 선택(13-362 · 리뷰 R-280) — 임직원 전원 · 서약 없는 사람 목록을 싣지 않는다(후보 api 가 권한대로 준다)
   const [orgs, life, days] = await Promise.all([
     // 공용 배정의 사용 조직(03-flows 6 "공용 배정" · R-273) — 보조저장매체는 공용으로 두지 않는다
@@ -91,7 +95,7 @@ export default async function AssetDetailPage(props: {
   const canExtend = canWrite && a.loan !== null
   // 기기 반출입(screens "자산 상세" 2026-12-17, 03-flows 29) — 반출 중이 아니면 ⋯ "반출 기록"(분실 · 폐기 자산은 없음), 반출 중이면 같은 자리가
   // "반입 기록" 이 되고 "반입 연장" 이 더해진다. 창은 주소 `?carry=out|in|extend` 로 열린다
-  const carry = a.carry
+  const carry = live ? a.carry : null
   const carryState = carry ? loanDueState(carry.dueAt, today) : null
   const canCarryOut = canWrite && !carry && a.opStatus !== 'DISPOSED' && a.incidentStatus !== 'LOST'
   const canCarryIn = canWrite && carry !== null
@@ -135,7 +139,7 @@ export default async function AssetDetailPage(props: {
                 {incidentTag(a.incidentStatus, a.incidentKind)}
               </span>
             )}
-            {a.auditUnchecked && <span className="tag">{ko.auditTag}</span>}
+            {live && a.auditUnchecked && <span className="tag">{ko.auditTag}</span>}
             {/* 반출 태그(13-256 ②) — "반출 중" 무채색, 반입 예정일이 지나면 "반입 지연" 주황 */}
             {carry && <span className={`tag${carry.tag === 'LATE' ? ' tag--late' : ''}`}>{carry.tag === 'LATE' ? ko.carry.tagLate : ko.carry.tagOut}</span>}
             {/* 목록에 없음(13-280 ④) — 목록 행과 같은 주황 태그. 폐기는 기존 폐기 흐름 */}
@@ -149,10 +153,10 @@ export default async function AssetDetailPage(props: {
             {/* 인터넷 통제(03-flows 26 · R-274) — 목록 행과 같은 태그 */}
             {a.internetTag && <span className={`tag${a.internetTag.issue ? ' tag--late' : ''}`} title={a.internetTag.title}>{ko.internet.tag}</span>}
             {/* 시안의 "번호 수정" — 제목은 자산번호 글자 그대로 두고(읽기 · 찾기) 아래 줄 끝에 둔다 */}
-            {canWrite && <Link className="btn btn--sm asset-page__head-link" href={`${editHref}#assetNo`}>{ko.editAssetNo}</Link>}
+            {canEdit && <Link className="btn btn--sm asset-page__head-link" href={`${editHref}#assetNo`}>{ko.editAssetNo}</Link>}
           </>
         }
-        primary={canWrite ? <Link className="btn btn--primary" href={assetEditHref(locale, a.id)}>{ko.edit}</Link> : undefined}
+        primary={canEdit ? <Link className="btn btn--primary" href={assetEditHref(locale, a.id)}>{ko.edit}</Link> : undefined}
         // 위 층 모듈의 동작(분실 신고 등)은 더 보기에 — 주 버튼은 수정 하나다(03-decisions S-2)
         more={more}
       />
@@ -333,7 +337,7 @@ export default async function AssetDetailPage(props: {
             <dt>{ko.fieldClass}</dt>
             <dd>
               {a.classId && a.classPath ? <Link href={classHref(locale, a.classId)}>{a.classPath}</Link> : (a.classPath || '—')}
-              {canWrite && <Link className="asset-page__inline-link" href={`${editHref}#class`}>{ko.changeClass}</Link>}
+              {canEdit && <Link className="asset-page__inline-link" href={`${editHref}#class`}>{ko.changeClass}</Link>}
             </dd>
             <dt>{ko.fieldModel}</dt><dd>{a.model ?? '—'}</dd>
             {/* 숨긴 정보는 칸이 오지 않는다 — 줄째 그리지 않는다. "—" 는 값이 없다는 뜻이라 섞지 않는다(07-permissions) */}
