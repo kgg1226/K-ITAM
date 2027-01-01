@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 // 아래 "대시보드 비용" 묶음은 03-flows 13 · 05-questions U7-1 ~ U7-5 · 단계 U-7 완료 조건을 본다.
 import {
-  accrualMonths, accrualsOffMonths, terminationBar, addMonths, allocateSoftware, applyTermination, autoContractMonths, baseMonthly, chainOf, changeFromPrevious, changeText, makesLoop, renewable, renewDateOf, renewTerm, sharesTarget, FX_MAX_AGE_DAYS, fxAged, fxBlockReason, fxLookupDay, type ContractFacts, changePct, monthTrend, idleSeatCover, idleSeatKrw, idleSeats, type IdleCoverTarget, coveredAt, coversMonth, foreignAt, lastDayOf, leaveAccountCosts, leasedAssets, maxContractMonths, minorToText, monthlyAt, monthOf, monthsBetween, monthShareRows, nextSoftwareStart, nextTwelve, OUTSIDE_NOTE, partlyCoveredAt, percentOf, perHead, pickPlanRenewals, type PlanFacts, purchaseOf, type SeatFacts, sharesAt, softwareMark, softwareOver, softwarePart, type SoftwareShare, sortTeams, teamTableRows, byPayPart, payPartOf, planPayPart, teamPayParts, splitAcrossTargets, splitByMonth, splitPeople, splitRemaining, subtreeOf, summarizeHardware, textToMinor, toKrw, topAndRest, uncoveredPart, validContractMonths, windowLabel, yearChange,
+  accrualMonths, accrualsOffMonths, terminationBar, addMonths, allocateSoftware, applyTermination, autoContractMonths, baseMonthly, chainOf, changeFromPrevious, changeText, makesLoop, renewable, renewDateOf, renewTerm, sharesTarget, FX_MAX_AGE_DAYS, fxAged, fxBlockReason, fxLookupDay, type ContractFacts, changePct, monthTrend, idleSeatCover, idleSeatKrw, idleSeats, type IdleCoverTarget, coveredAt, coversMonth, extendsAt, extensionMonths, foreignAt, lastDayOf, leaveAccountCosts, leasedAssets, maxContractMonths, minorToText, monthlyAt, monthOf, monthsBetween, monthShareRows, nextSoftwareStart, nextTwelve, OUTSIDE_NOTE, partlyCoveredAt, percentOf, perHead, pickPlanRenewals, type PlanFacts, purchaseOf, type SeatFacts, sharesAt, softwareMark, softwareOver, softwarePart, type SoftwareShare, sortTeams, teamTableRows, byPayPart, payPartOf, planPayPart, teamPayParts, splitAcrossTargets, splitByMonth, splitPeople, splitRemaining, subtreeOf, summarizeHardware, textToMinor, toKrw, topAndRest, uncoveredPart, validContractMonths, windowLabel, yearChange,
 } from './rules'
 import {
   bookMissing as hwMissing, bookTotals as hwTotals, depreciationAt as hwMonth, disposalLossIn as hwLoss, hardwareBook as hwBook,
@@ -393,10 +393,38 @@ describe('그달 금액 — 이어 붙이기 · 지난 갱신 · 해지(U7-5 (�
     expect(monthlyAt(c, '2027-01')).toBe(83_333n)
     expect(monthlyAt(c, '2027-10')).toBe(83_333n)
   })
-  it('자동 갱신이 아니면 끝난 뒤는 0, 해지 · 보관한 계약은 이어 붙이지 않는다', () => {
+  it('자동 갱신이 아니면 끝난 뒤는 0, 계약 기간 안에 해지한 계약은 이어 붙이지 않는다', () => {
     expect(monthlyAt(annual(), '2027-01')).toBe(0n)
     expect(monthlyAt(annual({ autoRenew: true, terminatedDay: '2026-06-30' }), '2027-01')).toBe(0n)
-    expect(monthlyAt(annual({ autoRenew: true, archived: true }), '2027-01')).toBe(0n)
+  })
+  // 13-433 · docs/flows/cost.md "자동 갱신 계약의 연장"
+  it('보관해도 연장한다 — 보관은 비용을 변경하지 않는다(13-433 ②)', () => {
+    expect(monthlyAt(annual({ autoRenew: true, archived: true }), '2027-01')).toBe(83_333n)
+  })
+  it('연장 중에 해지하면 해지 월까지 연장하고 다음 달부터 0(13-433 ②)', () => {
+    const c = annual({ autoRenew: true, terminatedDay: '2027-03-15' })
+    expect(monthlyAt(c, '2027-01')).toBe(83_333n)
+    expect(monthlyAt(c, '2027-03')).toBe(83_333n)
+    expect(monthlyAt(c, '2027-04')).toBe(0n)
+    expect(coversMonth(c, '2027-03')).toBe(true)
+    expect(coversMonth(c, '2027-04')).toBe(false)
+  })
+  it('갱신 계약이 있으면 그 시작 월 전달까지만 연장한다(13-433 ①)', () => {
+    const c = annual({ autoRenew: true, renewalFrom: '2027-03' })
+    expect(monthlyAt(c, '2027-02')).toBe(83_333n)
+    expect(monthlyAt(c, '2027-03')).toBe(0n)
+    expect(coversMonth(c, '2027-03')).toBe(false)
+    // 공백 없이 바로 이어지는 갱신 계약이면 연장하지 않는다
+    expect(monthlyAt(annual({ autoRenew: true, renewalFrom: '2027-01' }), '2027-01')).toBe(0n)
+  })
+  it('일회성은 자동 갱신을 선택해도 연장하지 않는다(13-433 ③)', () => {
+    const c = annual({ autoRenew: true, cycle: 'ONETIME' })
+    expect(extendsAt(c, '2027-01')).toBe(false)
+    expect(sharesAt([c], '2027-01').softwareOneTime).toBe(0n)
+  })
+  it('연장분 달 목록 — 저장된 행이 있는 달은 빼고 기본 월액(13-433 ④)', () => {
+    const c = annual({ autoRenew: true, renewalFrom: '2027-03', accruals: new Map([['2027-01', 90_000n]]) })
+    expect(extensionMonths(c, ['2026-12', '2027-01', '2027-02', '2027-03'])).toEqual([{ period: '2027-02', amountKrw: 83_333n }])
   })
   it('갱신일이 이미 지난 자동 갱신 계약도 이번 달부터 이어 붙어 월 환산이 0 으로 떨어지지 않는다', () => {
     const late = annual({ autoRenew: true, startDay: '2025-01-01', endDay: '2025-12-31' })
