@@ -3553,6 +3553,10 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .more__error { position: absolute; right: 0; top: calc(100% + 4px); white-space: nowrap; color: var(--red); font-size: 13px; }
 .more__btn { min-width: 40px; justify-content: center; font-size: 16px; letter-spacing: 1px; }
 .pop--more { width: 200px; top: 44px; }
+/* 표의 줄 끝 ⋯(MoreMenu row) — 가로 스크롤 상자는 세로로 넘친 내용도 잘라내므로 버튼 왼쪽 같은 높이로 연다(rulebook 04-ui "펼침 · 팝업", 리뷰 R-402).
+   항목 2 ~ 3개는 가로 한 줄이고, 위험한 동작은 부르는 쪽이 맨 끝에 둔다 */
+.more--row .pop--more { top: -6px; right: calc(100% + 4px); width: max-content; min-width: 7rem; display: flex; }
+.more--row .pop__item { width: auto; white-space: nowrap; }
 .pop__item--danger { color: var(--red); }
 
 /* 필터 버튼 — 건수가 붙은 둥근 버튼, 누르면 곧바로 거른다(S-1 1안 · ⑬, core/ui/status-filter.tsx) */
@@ -4009,8 +4013,7 @@ a.op-toggle__btn:hover { background: var(--hover); }
 .attr-def__table th:nth-child(6) { width: 12%; }
 .attr-def__table th.attr-def__actions { width: 16%; }
 .attr-def__table td.attr-def__actions { overflow: visible; padding-left: 0; padding-right: 8px; }
-/* 표는 가로 스크롤 상자(contain: paint) 안이라 아래로 열면 잘린다 — 단추 왼쪽 같은 높이로 연다(그 줄 안에 머문다) */
-.attr-def__row-actions .pop--more { top: -6px; right: calc(100% + 4px); width: max-content; min-width: 7rem; }
+/* 줄 끝 ⋯ 메뉴의 위치는 공용 `.more--row`(아래 .pop--more 옆) — 임직원 "확인 필요" 보기와 같은 스타일(리뷰 R-402) */
 .attr-def__table tbody tr[aria-current='true'] { background: var(--sel); }
 .attr-edit__where { display: grid; gap: 4px; padding: 10px 12px; border-radius: 8px; background: var(--hover); font-size: 13px; color: var(--tx2); word-break: keep-all; overflow-wrap: anywhere; }
 .attr-edit__where p { margin: 0; }

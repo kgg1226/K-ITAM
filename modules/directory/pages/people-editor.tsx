@@ -150,7 +150,7 @@ export function PeopleEditor({
                           if (await send('/api/directory/people-sync/exclude', 'POST', { id: p.id })) setNotice(ko.peopleSync.excluded)
                         }}>{ko.peopleSync.exclude}</button>
                       {p.status !== 'LEFT' && (
-                        <MoreMenu label={`${p.name} ${ko.personMore}`} items={[p.status === 'ACTIVE'
+                        <MoreMenu row label={`${p.name} ${ko.personMore}`} items={[p.status === 'ACTIVE'
                           ? { label: ko.markOnLeave, onSelect: () => { void patch(p, { status: 'ON_LEAVE' }) }, disabled: busy }
                           : { label: ko.markActive, onSelect: () => { void patch(p, { status: 'ACTIVE' }) }, disabled: busy }]} />
                       )}
