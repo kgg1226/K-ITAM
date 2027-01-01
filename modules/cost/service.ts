@@ -1230,6 +1230,7 @@ export async function listPayments(ctx: Ctx, contractId: string): Promise<Paymen
   const rows = await prisma.payment.findMany({
     where: { contractId },
     orderBy: { paidAt: 'desc' },
+    include: { accruals: { select: { period: true }, orderBy: { period: 'asc' } } },
   })
   return rows.map((r) => ({
     id: r.id, contractId: r.contractId,
@@ -1237,6 +1238,7 @@ export async function listPayments(ctx: Ctx, contractId: string): Promise<Paymen
     amountForeign: money(r.amountForeign), currency: r.currency,
     fxRate: money(r.fxRate), fxSource: r.fxSource,
     amountKrw: r.amountKrw.toString(), note: r.note,
+    period: r.accruals[0]?.period ?? null,
   }))
 }
 
@@ -1275,7 +1277,7 @@ export async function createPayment(ctx: Ctx, input: PaymentInput): Promise<{ id
       // 조사는 고정된 말 "묶을 달"(화면 칸 이름)에 붙인다 — 날짜 끝자리에 따라 은/는이 갈리지 않게(리뷰 R-82 나)
       if (!hit) throw new Invalid(`대상 월(${showDate(input.period)})은 이 계약의 기간이 아닙니다.`)
       if (hit.paymentId !== null) {
-        throw new Conflict(`${showDate(input.period)} 에는 이미 결제가 매여 있습니다. 그 결제를 수정하십시오.`)
+        throw new Conflict(ko.paymentPeriodTaken(showDate(input.period)))
       }
       await tx.costAccrual.update({
         where: { id: hit.id },
@@ -1350,25 +1352,50 @@ export async function updatePayment(
   })
 }
 
-/** 삭제. 월 환산이 물고 있으면 DB 가 막는다 — 보존 표시가 조용히 풀리지 않게. */
+/**
+ * 결제 삭제(03-flows cost "결제 삭제", 13-429 · 리뷰 R-387). 대상 월이 있으면 **같은 트랜잭션에서** 월간 비용과의
+ * 연결을 해제한 뒤 삭제한다. 월간 비용 전체를 다시 만들지 않는다 — 다른 달의 보정 금액 · 자동 수집 금액이 초기화된다.
+ *
+ * | 해제한 달 | 처리 |
+ * |---|---|
+ * | 계약 기간 안 | 금액 유지, 연결만 해제 |
+ * | 계약 기간 밖 | 행 삭제(결제가 있어 남겨 두던 달) |
+ * | 해지한 뒤의 달 | 0 · note "중도 해지 (해지일)" |
+ */
 export async function deletePayment(ctx: Ctx, id: string): Promise<void> {
   requireDelete(ctx)
   await prisma.$transaction(async (tx) => {
-    const before = await tx.payment.findUnique({
+    const found = await tx.payment.findUnique({
       where: { id },
-      include: { contract: { select: { name: true } } },
+      include: {
+        contract: { select: { name: true, startDate: true, months: true, terminatedAt: true } },
+        accruals: { select: { id: true, period: true }, orderBy: { period: 'asc' } },
+      },
     })
-    if (!before) throw new NotFound(id)
+    if (!found) throw new NotFound(id)
+    const { contract: c, accruals, ...payment } = found
 
-    const held = await tx.costAccrual.count({ where: { paymentId: id } })
-    if (held > 0) {
-      throw new Conflict(`월간 비용 ${held}건이 이 결제를 가리키고 있어 삭제할 수 없습니다.`)
+    const months = accrualMonths(dayOf(c.startDate)!, c.months)
+    const cut = dayOf(c.terminatedAt)
+    for (const a of accruals) {
+      if (!months.includes(a.period)) {
+        await tx.costAccrual.delete({ where: { id: a.id } })
+      } else if (cut && a.period > monthOf(cut)) {
+        await tx.costAccrual.update({
+          where: { id: a.id },
+          data: { paymentId: null, amountKrw: new Prisma.Decimal(0), note: `중도 해지 (${cut})` },
+        })
+      } else {
+        await tx.costAccrual.update({ where: { id: a.id }, data: { paymentId: null } })
+      }
     }
 
     await tx.payment.delete({ where: { id } })
     await writeChangeLog(tx, ctx, {
       entity: 'payment', entityId: id, type: 'PAYMENT_DELETE',
-      label: `${before.contract.name} ${dayOf(before.paidAt)}`, action: 'DELETE', before,
+      label: `${c.name} ${dayOf(payment.paidAt)}`, action: 'DELETE',
+      // 해제한 달을 변경 전 값에 남긴다(03-flows cost "결제 삭제")
+      before: { ...payment, period: accruals[0]?.period ?? null },
     })
   })
 }

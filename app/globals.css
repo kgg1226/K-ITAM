@@ -1677,6 +1677,13 @@ a.soon-card__kind--link:hover { text-decoration: underline; }
 .payments td:last-child:has(.btn) { text-align: right; }
 /* 환불은 음수 행이다. 금액만 색을 바꾼다 — 잘못된 값이 아니다. */
 .payments td.is-refund { color: var(--red); }
+/* 대상 월(screens/cost "결제 표", 리뷰 R-387) — 좁은 화면에서는 열을 숨기고 메모 앞 태그로 */
+.payments__period { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.payments__period-tag { display: none; margin-right: 6px; font-variant-numeric: tabular-nums; }
+@media (max-width: 480px) {
+  .payments .payments__period { display: none; }
+  .payments__period-tag { display: inline-block; }
+}
 
 .payment-form {
   display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end;
