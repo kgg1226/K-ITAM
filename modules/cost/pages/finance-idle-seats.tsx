@@ -100,7 +100,7 @@ function Table({ d, locale }: { d: IdleSeatsFinanceDto; locale: string }) {
   const c = t.cols
   const amount = d.totalKrw !== undefined
   return (
-    <div className="fin-page__card fin-page__table-wrap">
+    <div className="fin-page__card fin-page__table-wrap fin-page__table-wrap--scroll" role="region" aria-label={t.tableLabel} tabIndex={0}>
       <table className="fin-page__table">
         <thead>
           <tr>

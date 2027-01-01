@@ -229,7 +229,7 @@ export default async function AssetDetailPage(props: {
         {'holderName' in a && (
           <section className="asset-kpi" aria-labelledby="kpi-holder">
             <h2 className="asset-kpi__title" id="kpi-holder">{ko.colHolder}</h2>
-            <p className="asset-kpi__big">
+            <p className="asset-kpi__big" title={a.holderId && a.holderName ? a.holderName : a.sharedOrgName ? ko.sharedHolder : a.holderName ?? undefined}>
               {a.holderId && a.holderName ? <Link href={personHref(locale, a.holderId)}>{a.holderName}</Link>
                 : a.sharedOrgName ? ko.sharedHolder
                 : a.holderName ?? <span className="asset-kpi__none">—</span>}
@@ -249,7 +249,7 @@ export default async function AssetDetailPage(props: {
         )}
         <section className="asset-kpi" aria-labelledby="kpi-grade">
           <h2 className="asset-kpi__title" id="kpi-grade">{ko.detailCia}</h2>
-          <p className="asset-kpi__big">{common.securityGrade(grade)}</p>
+          <p className="asset-kpi__big" title={common.securityGrade(grade)}>{common.securityGrade(grade)}</p>
           {/* 게이지 8px(03-decisions 13-251 보충 — 칸을 없앰). 1등급(가장 높음)이 가득, 채움 = (4 − 등급) ÷ 3. 같은 값을 글자로도 준다 */}
           <div className="asset-kpi__grade" role="img" aria-label={ko.gradeBar(grade)}>
             <span style={{ width: `${((4 - grade) / 3) * 100}%` }} />
@@ -258,7 +258,7 @@ export default async function AssetDetailPage(props: {
         </section>
         <section className="asset-kpi" aria-labelledby="kpi-warranty">
           <h2 className="asset-kpi__title" id="kpi-warranty">{ko.fieldWarranty}</h2>
-          <p className="asset-kpi__big tnum">{a.warrantyUntil ? showDate(a.warrantyUntil) : <span className="asset-kpi__none">—</span>}</p>
+          <p className="asset-kpi__big tnum" title={a.warrantyUntil ? showDate(a.warrantyUntil) : undefined}>{a.warrantyUntil ? showDate(a.warrantyUntil) : <span className="asset-kpi__none">—</span>}</p>
           {warrantyDays !== null && (
             <p className={`asset-kpi__sub dday ${warrantyDayClass(warrantyDays)}`}>
               <DaysLeftBare event={common.dayEvent.expire} days={warrantyDays} />

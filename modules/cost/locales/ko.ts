@@ -541,6 +541,7 @@ export const ko = {
   // 하드웨어 자산 감가액 · 잔존가와 교체 예상가 상세(screens "재무 상세" `/finance/hardware`, 03-flows 13, 리뷰 R-99)
   hw: {
     title: '감가상각',
+    tableLabel: '감가상각 표',
     category: '분류',
     all: '전체',
     residualTitle: '자산 분류별 잔존가',
@@ -583,6 +584,7 @@ export const ko = {
     // 쓰지 않는 말이라 "월간 비용"(13-211), "시트" 는 용어집의 "좌석"(06-glossary — R-111 이 함께 바꾼다)
     forecast: {
       title: '내년 예상',
+      tableLabel: '내년 예상 표',
       tag: '금액 · 인상률 모두 예상',
       // 기준 연도 — 고르는 칸 없이 글로(03-decisions 13-222 ⑦). 셈이 다음 해 하나라 고를 것이 없다
       year: (y: number) => `${y}년 예상`,
@@ -603,6 +605,7 @@ export const ko = {
     },
     renew: {
       title: '갱신 예정',
+      tableLabel: '갱신 예정 표',
       range: '기간',
       ranges: { 12: '앞으로 12개월', 6: '앞으로 6개월' } as Record<string, string>,
       currency: '구분',
@@ -622,6 +625,7 @@ export const ko = {
     },
     idle: {
       title: '미사용 시트',
+      tableLabel: '미사용 시트 표',
       // 상단 요약은 누계 금액만 — 시트 수는 그래프 아래 목록에서 본다(13-208)
       head: (n: number, w: string) => `최근 ${n}개월 미사용 비용 누계 ${w}`,
       months: '기간',

@@ -170,7 +170,7 @@ function Table({ d, locale }: { d: HardwareFinanceDto; locale: string }) {
   const c = h.cols
   const money = (v: string | undefined) => (v === undefined ? h.none : won(v))
   return (
-    <div className="fin-page__card fin-page__table-wrap">
+    <div className="fin-page__card fin-page__table-wrap fin-page__table-wrap--scroll" role="region" aria-label={h.tableLabel} tabIndex={0}>
       <table className="fin-page__table">
         <thead>
           <tr>
