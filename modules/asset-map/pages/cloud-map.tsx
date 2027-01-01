@@ -1,10 +1,11 @@
 'use client'
 
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { layoutCloudMap, type MapBox, type MapBundle, type MapLayout } from '@/core/domain/cloud/map-layout'
 import type { CloudMapData } from '@/core/domain/cloud/map'
+import { popLift, sidePlace } from '@/core/domain/pop-edge'
 import { showDate } from '@/core/ui/date'
 import { assetHref, networkMapHref } from '@/core/ui/links'
 import { MoreMenu } from '@/core/ui/more-menu'
@@ -140,8 +141,16 @@ export function CloudMap({ view, tabs, locale }: { view: CloudMapViewDto; tabs: 
           <p className="empty">{ko.cloudEmpty}</p>
         ) : (
           <>
-            {layout && <p className="cmap__sum tnum">{ko.cloudSum(layout.counts, stamp)}</p>}
+            {/* 좁은 화면에서는 `·` 위치에서만 줄바꿈하고 항목 이름과 숫자는 나누지 않는다(screens asset-map "머리 줄", 리뷰 R-404) */}
+            {layout && (
+              <p className="cmap__sum">
+                {ko.cloudSum(layout.counts, stamp).split(' · ').map((part, i) => (
+                  <Fragment key={i}>{i > 0 && ' · '}<span className="cmap__sumitem">{part}</span></Fragment>
+                ))}
+              </p>
+            )}
             {view.failed && <p className="cmap__warn">{ko.cloudFailed(stamp)}</p>}
+            <div className="cmap__stage">
             <div className="cmap__scroll" ref={wrap}>
               {layout && (
                 <div className="cmap__dia" style={{ width: layout.width, height: layout.height }} role="group" aria-label={ko.cloudPicture}>
@@ -217,16 +226,18 @@ export function CloudMap({ view, tabs, locale }: { view: CloudMapViewDto; tabs: 
                   })}
                   {layout.bundles.map((u, i) => (
                     <button
-                      key={`u-${i}`} type="button" className="cmap__bundle" style={{ left: u.x, top: u.y, width: u.w, height: u.h }}
+                      key={`u-${i}`} type="button" data-bundle={i} className="cmap__bundle" style={{ left: u.x, top: u.y, width: u.w, height: u.h }}
                       aria-expanded={pop?.kind === 'bundle' && pop.index === i}
                       onClick={() => setPop(pop?.kind === 'bundle' && pop.index === i ? null : { kind: 'bundle', index: i })}
                     >
                       {ko.cloudBundle(u.edges.length)}
                     </button>
                   ))}
-                  {pop && view.map && <PopPanel pop={pop} layout={layout} map={view.map} ledger={ledger} locale={locale} />}
                 </div>
               )}
+            </div>
+            {/* 목록 상자는 가로 스크롤 상자 밖에 그린다 — 안에 두면 세로로 넘친 줄까지 잘린다(리뷰 R-404) */}
+            {pop && layout && view.map && <PopPanel pop={pop} layout={layout} map={view.map} ledger={ledger} locale={locale} scroller={wrap} />}
             </div>
             {layout && layout.hiddenVpcs > 0 && !allVpcs && (
               <button type="button" className="btn btn--sm cmap__more" onClick={() => setAllVpcs(true)}>{ko.cloudVpcMore(layout.hiddenVpcs)}</button>
@@ -259,19 +270,52 @@ export function CloudMap({ view, tabs, locale }: { view: CloudMapViewDto; tabs: 
   )
 }
 
-/** 상자 · 연결 목록 팝오버 — 상자 오른쪽 위가 먼저, 넘치면 왼쪽(README "묶음") */
-function PopPanel({ pop, layout, map, ledger, locale }: {
-  pop: Pop; layout: MapLayout; map: CloudMapData; ledger: ReadonlyMap<string, string>; locale: string
+/**
+ * 상자 · 연결 목록 팝오버(screens asset-map "목록 상자", 리뷰 R-404) — 클릭한 상자의 오른쪽 → 왼쪽 → 바로 아래(좌우 16px 여백을 뺀 전체 폭).
+ * 화면 좌표로 놓을 곳을 정하고(`sidePlace`) 그림 칸(`.cmap__stage`) 기준으로 옮겨 적는다. 페이지 끝이라 아래 공간이 부족할 때만 그만큼 위로
+ * 올린다(`popLift`). 그림을 옆으로 스크롤하거나 화면 폭이 바뀌면 다시 잰다.
+ */
+function PopPanel({ pop, layout, map, ledger, locale, scroller }: {
+  pop: Pop; layout: MapLayout; map: CloudMapData; ledger: ReadonlyMap<string, string>; locale: string; scroller: RefObject<HTMLDivElement | null>
 }) {
   const W = 260
-  let anchor: { x: number; y: number; w: number }
+  const self = useRef<HTMLDivElement>(null)
+  const [at, setAt] = useState<{ left: number; top: number; width: number } | null>(null)
+  useLayoutEffect(() => {
+    const wrap = scroller.current
+    const stage = self.current?.offsetParent
+    if (!wrap || !stage) return
+    const sel = pop.kind === 'box' ? `[data-key="${CSS.escape(pop.key)}"]` : `[data-bundle="${pop.index}"]`
+    const place = () => {
+      const box = self.current
+      const a = wrap.querySelector<HTMLElement>(sel)?.getBoundingClientRect()
+      if (!a || !box) return
+      const root = document.documentElement
+      const s = stage.getBoundingClientRect()
+      const p = sidePlace(a, W, root.clientWidth)
+      const width = p.side === 'below' ? p.width : W
+      // 페이지 끝 — 상자를 빼고 잰 문서 높이(상자가 아래로 나가면 문서가 늘어나므로). 높이는 놓을 폭으로 맞춘 뒤 잰다
+      box.style.display = 'none'
+      const pageBottom = root.scrollHeight
+      box.style.display = ''
+      box.style.width = `${width}px`
+      const height = box.offsetHeight
+      const y = window.scrollY
+      const want = p.side === 'below' ? a.bottom + y + 8 : Math.max(s.top + y, a.top + y - 8)
+      const top = popLift(want, height, pageBottom) - (s.top + y)
+      setAt({ left: p.left - s.left, top, width })
+    }
+    place()
+    wrap.addEventListener('scroll', place, { passive: true })
+    window.addEventListener('resize', place)
+    return () => { wrap.removeEventListener('scroll', place); window.removeEventListener('resize', place) }
+  }, [pop, scroller, layout])
   let title: string
   let rows: ReactNode
   let foot: string | null = null
   if (pop.kind === 'box') {
     const b = layout.boxes.find((x) => x.key === pop.key)
     if (!b) return null
-    anchor = b
     title = boxName(b)
     rows = b.ids.map((rid) => {
       const r = resourceInfo(map, rid)
@@ -292,7 +336,6 @@ function PopPanel({ pop, layout, map, ledger, locale }: {
   } else {
     const u: MapBundle | undefined = layout.bundles[pop.index]
     if (!u) return null
-    anchor = u
     title = ko.cloudBundle(u.edges.length)
     const nameOf = (k: string) => {
       const b = layout.boxes.find((x) => x.key === k)
@@ -305,10 +348,8 @@ function PopPanel({ pop, layout, map, ledger, locale }: {
       </li>
     ))
   }
-  const right = anchor.x + anchor.w + 8
-  const left = right + W > layout.width ? Math.max(0, anchor.x - W - 8) : right
   return (
-    <div className="cmap__pop" role="dialog" aria-label={title} style={{ left, top: Math.max(0, anchor.y - 8), width: W }}>
+    <div ref={self} className="cmap__pop" role="dialog" aria-label={title} style={at ?? { visibility: 'hidden', left: 0, top: 0, width: W }}>
       <p className="cmap__poptitle">{title}</p>
       <ul>{rows}</ul>
       {foot && <p className="cmap__popfoot">{foot}</p>}

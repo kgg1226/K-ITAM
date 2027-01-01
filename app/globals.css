@@ -4901,6 +4901,7 @@ a.people-fig__chip[aria-current] { border-color: var(--a700); color: var(--a700)
 .cmap__tools { display: flex; align-items: center; gap: 6px; padding-bottom: 6px; }
 .cmap__card { padding: 16px; }
 .cmap__sum { margin: 0 0 12px; font-size: 12px; color: var(--tx3); }
+.cmap__sumitem { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .cmap__warn { margin: 0 0 12px; font-size: 13px; color: var(--amber); background: var(--amberF); border: 1px solid var(--amberB); border-radius: 6px; padding: 6px 10px; }
 .cmap__scroll { overflow-x: auto; contain: inline-size; }
 .cmap { min-width: 0; }
@@ -4944,9 +4945,11 @@ a.people-fig__chip[aria-current] { border-color: var(--a700); color: var(--a700)
   position: absolute; padding: 0 8px; font: inherit; font-size: 12px; color: var(--tx2); background: var(--bg);
   border: 1px solid var(--bd2); border-radius: 999px; cursor: pointer; white-space: nowrap;
 }
+.cmap__stage { position: relative; }
+/* 목록 상자 — 가로 스크롤 상자 밖(.cmap__stage 기준). 높이는 화면 높이 - 32px 까지, 넘치면 상자 안에서 스크롤(screens asset-map "목록 상자", R-404) */
 .cmap__pop {
   position: absolute; z-index: 5; padding: 10px 12px; font-size: 13px; background: var(--bg); border: 1px solid var(--bd);
-  border-radius: 8px; box-shadow: 0 2px 8px var(--shadow);
+  border-radius: 8px; box-shadow: 0 2px 8px var(--shadow); max-height: calc(100vh - 32px); overflow-y: auto;
 }
 .cmap__poptitle { margin: 0 0 6px; font-weight: 600; }
 .cmap__pop ul { margin: 0; padding: 0; list-style: none; }
