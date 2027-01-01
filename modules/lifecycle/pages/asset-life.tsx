@@ -91,7 +91,7 @@ export function AssetLife({
             })}
           </ol>
           {band.end && (
-            // 끝 태그는 줄바꿈하지 않는다 — 막대 끝 뒤에 두되 카드 오른쪽 여백에 들어가지 않으면 오른쪽 끝에 맞춘다(screens/lifecycle 2027-01-01, 13-428 · 리뷰 R-385)
+            // 끝 태그는 줄바꿈하지 않는다 — 막대 끝 뒤에 두되 카드 오른쪽 여백에 들어가지 않으면 막대 끝 안쪽에 오른쪽 정렬(screens/lifecycle 2027-01-01, 13-428 · 리뷰 R-385)
             <span className="asset-life__end" style={{ '--end': `${axis.bandEnd}%` } as React.CSSProperties}>
               <span className="asset-life__end-gap" aria-hidden="true" />
               <span className={`chip chip--${band.end.kind.toLowerCase()}`}>{band.end.kind === 'LOST' ? lostLabel : disposedLabel}</span>

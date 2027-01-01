@@ -52,16 +52,43 @@ test('폐기한 자산의 상세 — 수정 · 번호 수정 · 분류 변경 ·
     await expect(page.getByText('반입 지연', { exact: true })).toHaveCount(0)
     await expect(page.getByRole('button', { name: '구매 정보 입력' })).toBeVisible()
     await expect(page.getByRole('button', { name: '업로드' })).toBeVisible()
-    // 라이프사이클 끝의 "폐기" 태그는 한 줄이고 카드 밖으로 나가지 않는다
-    const chip = page.locator('.asset-life__end .chip')
-    const box = (await chip.boundingBox())!
-    const card = (await page.locator('.asset-life').boundingBox())!
-    expect(box.height, `${width}px 태그 한 줄`).toBeLessThan(24)
-    expect(box.x + box.width, `${width}px 카드 안`).toBeLessThanOrEqual(card.x + card.width)
+    // 라이프사이클 끝의 "폐기" 태그 — 오늘 등록 · 폐기라 막대 끝 뒤 여백에 들어간다: 한 줄, 막대 끝 + 6px 에서 시작
+    const { chip, end } = await endChip(page)
+    expect(chip.height, `${width}px 태그 한 줄`).toBeLessThan(24)
+    expect(chip.x, `${width}px 막대 끝 뒤`).toBeGreaterThanOrEqual(end + 5)
     expect(await overflowsX(page), `${width}px 가로 넘침`).toBe(false)
     await shot(page, `r385-disposed-detail-${width}`)
   }
 })
+
+test('막대 끝이 축 끝인 폐기 자산 — "폐기" 태그는 한 줄이고 오른쪽 끝이 막대 끝 안쪽이다(리뷰 522)', async ({ page }) => {
+  const tag = uniqueTag(6)
+  const a = await makeAsset(page, `예시 오래된 모니터 ${tag}`, `E2E-R385E-${tag}`)
+  // 2년 전 취득 · 오늘 폐기 — 폐기하면 축의 오른쪽 끝이 폐기일이라 막대 끝 = 축 끝(여백에 태그가 들어가지 않는다)
+  const { version } = (await (await page.request.get(`/api/lifecycle/assets/${a.id}`)).json()) as { version: number }
+  const bought = await page.request.put(`/api/cost/assets/${a.id}/purchase`, { data: { version, purchasePrice: '300000', purchasedAt: kstDay({ months: -24 }) } })
+  expect(bought.status()).toBe(204)
+  await dispose(page, a)
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto(`/ko/assets/${a.id}`)
+    const { chip, end, chart } = await endChip(page)
+    expect(chip.height, `${width}px 태그 한 줄`).toBeLessThan(24)
+    expect(chip.x + chip.width, `${width}px 태그 오른쪽 끝 ≤ 막대 끝`).toBeLessThanOrEqual(end + 0.5)
+    expect(chip.x, `${width}px 축 안`).toBeGreaterThanOrEqual(chart.x)
+    expect(await overflowsX(page), `${width}px 가로 넘침`).toBe(false)
+    await shot(page, `r385-disposed-end-${width}`)
+  }
+})
+
+/** 라이프사이클 끝 태그의 상자와 막대 끝 좌표(축 왼쪽 + 축 너비 × `--end`) */
+async function endChip(page: Page) {
+  const wrap = page.locator('.asset-life__end')
+  const pct = Number((await wrap.evaluate((el) => (el as HTMLElement).style.getPropertyValue('--end'))).replace('%', ''))
+  const chart = (await page.locator('.asset-life__axis').boundingBox())!
+  const chip = (await wrap.locator('.chip').boundingBox())!
+  return { chip, chart, end: chart.x + (chart.width * pct) / 100 }
+}
 
 test('실사 — 회차 뒤 폐기한 자산은 표에서 빠지고, 지난 회차의 조사 대상은 판정 결과를 보인다', async ({ page }) => {
   test.setTimeout(180_000)
