@@ -4,7 +4,8 @@ import type { Ctx } from '@/core/domain/auth/ctx'
 import {
   canDeleteClassification, canManageClassification, canReadClassification,
 } from '@/core/domain/auth/policy'
-import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
+import { Conflict, Forbidden, Invalid, NotFound, requireConfirm } from '@/core/domain/errors'
+import { FEATURE_ATTR_KEYS } from '@/core/domain/feature-attr-keys'
 import { isFeatureOn } from '@/core/domain/features'
 import { writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
 import { cloudProviderOf } from '@/core/domain/cloud/parse'
@@ -273,7 +274,7 @@ export async function updateClass(
  * 속성 정의는 분류에 딸린 것이므로 같은 트랜잭션에서 함께 지운다.
  * 검사와 삭제 사이에 자산이 생기는 경우는 DB 의 외래키가 막고, 그 오류는 409 로 나간다.
  */
-export async function deleteClass(ctx: Ctx, id: string): Promise<void> {
+export async function deleteClass(ctx: Ctx, id: string, opts: { confirmed?: boolean } = {}): Promise<void> {
   requireDelete(ctx)
 
   await prisma.$transaction(async (tx) => {
@@ -288,6 +289,8 @@ export async function deleteClass(ctx: Ctx, id: string): Promise<void> {
     if (assets > 0) throw new Conflict(`이 분류를 쓰는 자산이 ${assets}건 있어 삭제할 수 없습니다.`)
 
     const defs = await tx.attrDef.findMany({ where: { classId: id } })
+    // 속성 정의를 함께 삭제한다 — 정의가 있으면 확인(confirm-0101, 리뷰 R-389)
+    requireConfirm(opts.confirmed ?? false, [defs.length > 0 && ko.classDeleteDefs(defs.length)])
     await tx.attrDef.deleteMany({ where: { classId: id } })
     await tx.classification.delete({ where: { id } })
 
@@ -504,11 +507,12 @@ export async function listAttrEmptyAssets(ctx: Ctx, id: string): Promise<{ label
  * 속성 정의 삭제. 이미 들어간 asset.attrs 의 값은 지우지 않는다 —
  * 고아 키로 남겨 두면 분류를 되돌렸을 때 살아난다.
  */
-export async function deleteAttrDef(ctx: Ctx, id: string): Promise<void> {
+export async function deleteAttrDef(ctx: Ctx, id: string, opts: { confirmed?: boolean } = {}): Promise<void> {
   requireDelete(ctx)
   await prisma.$transaction(async (tx) => {
     const d = await tx.attrDef.findUnique({ where: { id } })
     if (!d) throw new NotFound(id)
+    requireConfirm(opts.confirmed ?? false, await attrDeleteImpact(tx, d))
     await tx.attrDef.delete({ where: { id } })
     await writeChangeLog(tx, ctx, {
       entity: 'attr_def', entityId: id,
@@ -516,6 +520,20 @@ export async function deleteAttrDef(ctx: Ctx, id: string): Promise<void> {
       action: 'DELETE', before: d,
     })
   })
+}
+
+/**
+ * 속성 정의를 삭제하면 달라지는 것(confirm-0101 "영향의 집계", 리뷰 R-389) — 적용 범위(`readAttrScope`)에서 값을 입력한 자산 수. 상위 분류에
+ * 같은 키의 정의가 있으면 값이 계속 표시되므로 영향은 없다. 기능이 쓰는 키(`FEATURE_ATTR_KEYS`)면 알림 · 점검에서 빠진다는 줄을 더한다.
+ */
+async function attrDeleteImpact(tx: Prisma.TransactionClient, d: { id: string; classId: string; key: string }): Promise<string[]> {
+  const chain = await chainTopDown(d.classId, tx)
+  const above = chain.slice(0, -1).map((c) => c.id)
+  if (above.length > 0 && (await tx.attrDef.count({ where: { key: d.key, classId: { in: above } } })) > 0) return []
+  const { rows } = await readAttrScope(tx, d)
+  const n = countValued(rows, d.key).total
+  if (n === 0) return []
+  return [ko.attrDeleteLost(n), ...(FEATURE_ATTR_KEYS.includes(d.key) ? [ko.attrDeleteFeature] : [])]
 }
 
 // ── 기본 속성 템플릿(03-flows 23, 단계 U-11) ────────────────────────────

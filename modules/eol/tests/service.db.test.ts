@@ -5,7 +5,7 @@ import { prisma } from '@/core/infra/db'
 import { cleanDb as clean } from '@/tests/db/clean'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { kstToday } from '@/core/domain/day'
-import { Invalid, NotFound } from '@/core/domain/errors'
+import { Invalid, NeedsConfirm, NotFound } from '@/core/domain/errors'
 import { registerAsset } from '@/modules/lifecycle/service'
 import { confirmEol, getAssetEos, listEolAssets, listHwSupport, deleteHwSupport, upsertHwSupport } from '../service'
 import { listEolDue } from '../reads'
@@ -348,7 +348,7 @@ describe('하드웨어 상위 OS 지원', () => {
     const hw = await upsertHwSupport(admin, { model: 'Nova T14', maxOs: 'windows 11-24h2' })
     expect((await listEolAssets(admin)).rows[0]!.verdict).toBe('UPGRADE')
 
-    await deleteHwSupport(admin, hw.id)
+    await deleteHwSupport(admin, hw.id, { confirmed: true })
     expect((await listEolAssets(admin)).rows[0]!.verdict).toBe('HOLD')
   })
 
@@ -500,5 +500,33 @@ describe('자산 상세 "끝나는 날" 의 보안 지원 종료 줄(13-97 · R-
 
   it('없는 자산은 404 — 자산은 lifecycle 의 판정으로 읽는다', async () => {
     await expect(getAssetEos(user, '00000000-0000-4000-8000-000000000000')).rejects.toBeInstanceOf(NotFound)
+  })
+})
+
+describe('상위 OS 삭제 확인 — 판정이 달라지는 자산이 있을 때만(confirm-0101, 03-decisions 13-431 · 리뷰 R-389)', () => {
+  it('업그레이드 판정 자산이 있으면 확인 표시 없이는 409 와 영향 줄, 행은 그대로 — 확인하면 삭제하고 이력', async () => {
+    await pc()
+    await pc({ name: '노트북 2' })
+    await eolRow({ eolDate: PAST })
+    await eolRow({ release: '11-24h2', edition: 'w', eolDate: FUTURE })
+    const hw = await upsertHwSupport(admin, { model: 'Nova T14', maxOs: 'windows 11-24h2' })
+
+    const err = await deleteHwSupport(admin, hw.id).catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(NeedsConfirm)
+    expect((err as NeedsConfirm).lines).toEqual(['자산 2대가 "판정 보류"로 변경됩니다.'])
+    expect(await prisma.hwSupport.count()).toBe(1)
+    expect(await prisma.changeLog.count({ where: { type: 'HW_SUPPORT_DELETE' } })).toBe(0)
+
+    await deleteHwSupport(admin, hw.id, { confirmed: true })
+    expect(await prisma.hwSupport.count()).toBe(0)
+    expect(await prisma.changeLog.count({ where: { type: 'HW_SUPPORT_DELETE' } })).toBe(1)
+  })
+
+  it('그 모델의 자산이 없으면 확인 없이 삭제한다', async () => {
+    await pc({ model: 'Other X1' })
+    await eolRow({ eolDate: PAST })
+    const hw = await upsertHwSupport(admin, { model: 'Nova T14', maxOs: 'windows 11-24h2' })
+    await deleteHwSupport(admin, hw.id)
+    expect(await prisma.hwSupport.count()).toBe(0)
   })
 })

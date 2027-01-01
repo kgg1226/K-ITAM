@@ -96,7 +96,7 @@ describe('삭제 보호', () => {
     await createAttrDef(admin, {
       classId: a.id, key: 'ram', label: '램', type: 'text', required: false, options: null,
     })
-    await deleteClass(admin, a.id)
+    await deleteClass(admin, a.id, { confirmed: true })
     expect(await prisma.attrDef.count()).toBe(0)
   })
 })

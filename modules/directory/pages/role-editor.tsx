@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import type { Cia, CiaCriteria, Grade, JobRoleDto } from '../dto'
 import { securityGrade } from '@/core/domain/security-grade'
 import { GradeTag } from '@/core/ui/grade-tag'
+import { sendWithConfirm, useConfirm, withConfirm } from '@/core/ui/confirm-dialog'
 import { ko } from '../locales/ko'
 
 const GRADES: Grade[] = [1, 2, 3]
@@ -80,6 +81,7 @@ export function RoleEdit({ role, canManage, canDelete, closeHref, criteria }: {
   role: JobRoleDto; canManage: boolean; canDelete: boolean; closeHref: string; criteria: CiaCriteria
 }) {
   const router = useRouter()
+  const { ask, dialog } = useConfirm()
   const [name, setName] = useState(role.name)
   const [cia, setCia] = useState<Cia>(role.cia)
   const [busy, setBusy] = useState(false)
@@ -126,16 +128,28 @@ export function RoleEdit({ role, canManage, canDelete, closeHref, criteria }: {
     router.refresh()
   }
 
+  // 기본 라이선스가 지정되어 있으면 서버가 409 와 영향 줄을 돌려주고 확인 창을 연다(confirm-0101, 리뷰 R-389)
   async function remove() {
     setBusy(true); setError('')
-    const out = await call(`/api/directory/job-roles/${role.id}`, 'DELETE')
+    const url = `/api/directory/job-roles/${role.id}`
+    const res = await sendWithConfirm(
+      (confirmed) => fetch(withConfirm(url, confirmed), { method: 'DELETE' }),
+      (lines) => ask({ title: ko.roleDeleteTitle(role.name), lines, action: ko.remove, danger: true }),
+    )
     setBusy(false)
-    if (!out.ok) { setError(out.message); return }
+    if (!res) return
+    if (!res.ok) {
+      const j = await res.json().catch(() => ({ message: ko.failed }))
+      setError(j.message ?? ko.failed)
+      return
+    }
     router.push(closeHref)
     router.refresh()
   }
 
   return (
+    <>
+    {dialog}
     <form className="side-card role__edit-card" onSubmit={save} aria-label={`${role.name} ${ko.roleEditTitle}`}>
       <div className="side-card__head">
         <h2>{role.name} <span className="side-card__sub">{ko.roleEditTitle}</span></h2>
@@ -182,6 +196,7 @@ export function RoleEdit({ role, canManage, canDelete, closeHref, criteria }: {
         </div>
       )}
     </form>
+    </>
   )
 }
 

@@ -33,6 +33,11 @@ test('발송 채널 — 토큰 입력 · 채널 선택 · 저장 · 테스트 �
   await page.route('**/api/notifications/messenger/slack**', async (r) => {
     const body = r.request().postDataJSON() as { token?: string; channelId?: string } | null
     asked.push({ path: new URL(r.request().url()).pathname.replace(/^.*\/messenger/, ''), method: r.request().method(), body })
+    // 삭제는 서버처럼 먼저 확인을 요구한다(confirm-0101, 리뷰 R-389) — 확인 표시(?confirm=1)가 붙어야 지운다
+    if (r.request().method() === 'DELETE' && !r.request().url().includes('confirm=1')) {
+      await r.fulfill({ status: 409, json: { message: '영향이 있어 확인이 필요합니다.', confirm: { lines: ['Slack 토큰도 삭제됩니다.', '메신저로 알림을 발송하지 않습니다.'] } } })
+      return
+    }
     if (r.request().method() === 'DELETE') channel = null
     else channel = { name: CHANNELS.find((c) => c.id === body!.channelId)!.name, tokenTail: 'wxyz' }
     await r.fulfill({ json: { ...BASE, channel, state: channel ? 'NO_HISTORY' : 'NOT_SET' } })
@@ -103,9 +108,13 @@ test('발송 채널 — 토큰 입력 · 채널 선택 · 저장 · 테스트 �
 
   // ── 지우기 — 토큰과 채널을 함께, 웹훅 주소 칸이 다시 보인다 ──
   await box.getByRole('button', { name: '발송 채널 삭제' }).click()
+  // 토큰과 함께 삭제된다는 확인 창(confirm-0101, 리뷰 R-389)
+  await expect(page.getByRole('dialog')).toContainText('Slack 토큰도 삭제됩니다.')
+  await page.getByRole('dialog').getByRole('button', { name: '삭제', exact: true }).click()
   await expect(box.getByRole('status')).toHaveText('발송 채널과 Slack 토큰을 삭제했습니다.')
   await expect(box.getByLabel('웹훅 주소')).toBeVisible()
-  expect(errs).toEqual([])
+  // 확인을 요구하는 첫 삭제 요청은 409 가 맞다(리뷰 R-389)
+  expect(errs.filter((e) => !e.includes('409 (Conflict)'))).toEqual([])
 })
 
 test('발송 채널 — 실패하면 원인을 보이고 넣은 토큰은 칸에 남는다 · 암호화 키가 없으면 막는다(리뷰 R-326)', async ({ page }) => {

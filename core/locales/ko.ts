@@ -1587,3 +1587,20 @@ export const importFlowText = {
   off: '적용',
   cancel: '취소',
 }
+
+/**
+ * 메신저 설정의 확인 창(confirm-0101 "새로 표시하는 곳", 03-decisions 13-431 · 리뷰 R-389). 영향 줄은 서버가 고른다 — 저장된 것만 적는다.
+ */
+export const messengerConfirmText = {
+  webhookTitle: '웹훅 주소를 삭제합니까?',
+  channelTitle: (name: string) => `'${name}' 발송 채널을 삭제합니까?`,
+  // 조사는 제품 이름의 끝소리로 — Teams(팀즈)만 '로', Slack · Google Chat · 사용 안 함은 '으로'
+  changeTitle: (label: string) => `메신저를 ${label}${/Teams$/.test(label) ? '로' : '으로'} 변경합니까?`,
+  noSend: '메신저로 알림을 발송하지 않습니다.',
+  envSend: '서버 설정의 웹훅 주소로 발송합니다.',
+  tokenToo: 'Slack 토큰도 삭제됩니다.',
+  changeDrops: (webhook: boolean, channel: boolean) =>
+    webhook && channel ? '저장된 웹훅 주소와 발송 채널이 삭제됩니다.' : webhook ? '저장된 웹훅 주소가 삭제됩니다.' : '저장된 발송 채널이 삭제됩니다.',
+  remove: '삭제',
+  change: '변경',
+} as const

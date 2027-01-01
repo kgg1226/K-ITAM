@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useRef, useState } from 'react'
+import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { kstToday } from '@/core/domain/day'
 import type { PaymentDto } from '../dto'
@@ -9,6 +9,7 @@ import { amount, rate, won } from '@/core/domain/money-view'
 import { readMoneyInput } from '@/core/domain/money-input'
 import { DateInput } from '@/core/ui/date-input'
 import { showDate } from '@/core/ui/date'
+import { ConfirmDialog } from '@/core/ui/confirm-dialog'
 
 const EMPTY = {
   paidAt: '',
@@ -42,10 +43,7 @@ export function PaymentBlock({
   const [f, setF] = useState({ ...EMPTY, paidAt: kstToday() })
   const foreign = currency !== 'KRW'
   /** 삭제 확인 창(screens/cost "결제 표", rulebook/04-ui "확인 창") — 네이티브 모달이라 닫으면 브라우저가 [삭제]로 포커스를 돌린다 */
-  const dialog = useRef<HTMLDialogElement>(null)
   const [target, setTarget] = useState<PaymentDto | null>(null)
-  const titleId = useId()
-  const bodyId = useId()
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
@@ -83,16 +81,6 @@ export function PaymentBlock({
 
   function ask(p: PaymentDto) {
     setTarget(p)
-    dialog.current?.showModal()
-  }
-
-  function onClose() {
-    const d = dialog.current
-    if (!d) return
-    // Esc 는 값을 남기지 않고, 브라우저마다 지난 값을 지우는지가 달라 읽은 뒤 비운다(Modern Web Guidance `dialog`)
-    const choice = d.returnValue
-    d.returnValue = ''
-    if (choice === 'delete' && target) void remove(target.id)
   }
 
   async function remove(id: string) {
@@ -240,21 +228,14 @@ export function PaymentBlock({
       )}
     </section>
     {/* 확인 창은 결제 구획 밖 — 구획 안의 제출 버튼 · 표와 섞이지 않게 */}
-      <dialog ref={dialog} className="confirm-dialog" aria-labelledby={titleId} aria-describedby={bodyId} onClose={onClose}>
-        {/* 1단계 제목은 화면 머리(page-head.tsx) 한 곳에만 둔다(tests/arch/day.test.ts) — 확인 창 제목은 h2 */}
-        <h2 id={titleId} className="confirm-dialog__title">
-          {target ? ko.paymentDeleteTitle(showDate(target.paidAt), won(target.amountKrw)) : ''}
-        </h2>
-        <p id={bodyId} className="confirm-dialog__body">
-          {target?.period && <>{ko.paymentDeleteLinked(showDate(target.period))} </>}
-          {ko.paymentDeleteFinal}
-        </p>
-        <form method="dialog" className="confirm-dialog__actions">
-          {/* 파괴적 확인은 취소 쪽에 처음 포커스(rulebook/04-ui "확인 창", Modern Web Guidance `dialog`) */}
-          <button type="submit" value="cancel" className="btn" autoFocus>{ko.cancel}</button>
-          <button type="submit" value="delete" className="btn btn--danger">{ko.remove}</button>
-        </form>
-      </dialog>
+      <ConfirmDialog
+        spec={target && {
+          title: ko.paymentDeleteTitle(showDate(target.paidAt), won(target.amountKrw)),
+          lines: [target.period ? `${ko.paymentDeleteLinked(showDate(target.period))} ${ko.paymentDeleteFinal}` : ko.paymentDeleteFinal],
+          action: ko.remove, danger: true, cancel: ko.cancel,
+        }}
+        onClose={(ok) => { const p = target; setTarget(null); if (ok && p) void remove(p.id) }}
+      />
     </>
   )
 }
