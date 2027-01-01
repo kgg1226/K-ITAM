@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
+import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { layoutCloudMap, type MapBox, type MapBundle, type MapLayout } from '@/core/domain/cloud/map-layout'
@@ -145,7 +145,7 @@ export function CloudMap({ view, tabs, locale }: { view: CloudMapViewDto; tabs: 
             {layout && (
               <p className="cmap__sum">
                 {ko.cloudSum(layout.counts, stamp).split(' · ').map((part, i) => (
-                  <span key={i} className="cmap__sumitem">{i > 0 && ' · '}{part}</span>
+                  <Fragment key={i}>{i > 0 && ' · '}<span className="cmap__sumitem">{part}</span></Fragment>
                 ))}
               </p>
             )}

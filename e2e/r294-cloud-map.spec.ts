@@ -226,6 +226,48 @@ test('클라우드 탭 — 그림 · 원장 링크 · 묶음 · 선택 · 화살
   expect(errors).toEqual([])
 })
 
+test('목록 상자는 그림의 스크롤 상자 밖에 화면 안으로 열리고 목록 전체가 보인다 — 390 · 1280px (R-404)', async ({ page }) => {
+  test.skip(!configured, 'E2E_CLOUD=1 · 서버 CLOUD_PROVIDER=aws 일 때만')
+  test.setTimeout(180_000)
+  // 앞 테스트가 넣은 큰 예시(VPC 2 · 서버 20)를 그대로 쓴다 — serial
+  const errors = watchErrors(page)
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/ko/network-map?tab=cloud')
+    const card = page.locator('.cmap')
+    // 머리 줄은 `·` 에서만 줄바꿈 — 화면을 밀지 않는다
+    await expect(card.locator('.cmap__sum')).toContainText('VPC 2 · 서브넷 6')
+    expect(await overflowsX(page)).toBe(false)
+    const vw = await page.evaluate(() => document.documentElement.clientWidth)
+    const targets = card.locator('.cmap__box, .cmap__bundle')
+    const n = await targets.count()
+    expect(n).toBeGreaterThan(5)
+    for (let i = 0; i < n; i++) {
+      const t = targets.nth(i)
+      await t.scrollIntoViewIfNeeded()
+      await t.click()
+      const pop = card.locator('.cmap__pop')
+      await expect(pop).toBeVisible()
+      // 가로 스크롤 상자 밖에 그린다 — 안에 있으면 세로로 넘친 줄이 잘린다
+      expect(await pop.evaluate((el) => el.closest('.cmap__scroll') === null)).toBe(true)
+      await expect.poll(async () => {
+        const r = (await pop.boundingBox())!
+        return r.x >= 15.5 && r.x + r.width <= vw - 15.5
+      }, { message: `${width}px · ${i + 1}번째 상자` }).toBe(true)
+      // 줄마다 보인다(상자 안 스크롤 포함)
+      const rows = pop.locator('li')
+      for (let k = 0; k < await rows.count(); k++) {
+        await rows.nth(k).scrollIntoViewIfNeeded()
+        await expect(rows.nth(k)).toBeInViewport({ ratio: 1 })
+      }
+      await page.keyboard.press('Escape')
+      await expect(pop).toHaveCount(0)
+    }
+    await shot(page, `r404-cloud-${width}`)
+  }
+  expect(errors).toEqual([])
+})
+
 test('작은 예시 — VPC 하나 · 서버 넷 (R-294)', async ({ page }) => {
   test.skip(!configured, 'E2E_CLOUD=1 · 서버 CLOUD_PROVIDER=aws 일 때만')
   const big = bigMap()

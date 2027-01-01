@@ -38,17 +38,17 @@ for (const width of WIDTHS) {
     await page.setViewportSize({ width, height: 900 })
     // 알림 목록 — 모든 화면의 종
     await page.goto('/ko')
-    await page.getByRole('button', { name: /^알림/ }).click()
+    await page.locator('.top__tools .top__icon[aria-haspopup="dialog"]').click()
     const bell = page.locator('.pop--bell')
     await inside(page, bell, '알림 목록')
     if (width === 1280) expect(await bell.evaluate((el) => el.style.translate)).toBe('')
     await page.keyboard.press('Escape')
 
-    // 제목 줄의 ⋯ — 소프트웨어 상세 · 월별 비용 · 자산
+    // ⋯ 메뉴 — 소프트웨어 상세 · 월별 비용의 제목 줄, 자산 목록 필터 줄의 "0건인 필터 더 보기"
     for (const path of [`/ko/software/${swId}`, '/ko/costs', '/ko/assets']) {
       await page.goto(path)
       const more = page.locator('main .more').first()
-      await more.locator('.more__btn').click()
+      await more.locator('> button').click()
       const menu = more.locator('.pop--more')
       await inside(page, menu, `${path} ⋯`)
       if (width === 1280) expect(await menu.evaluate((el) => el.style.translate)).toBe('')
@@ -58,22 +58,27 @@ for (const width of WIDTHS) {
     expect(errors).toEqual([])
   })
 
-  test(`${width}px — 자산 목록의 여러 개 선택 칸 · 사람 선택 칸이 화면 안에 열린다`, async ({ page }) => {
-    const errors = watchErrors(page)
-    await page.setViewportSize({ width, height: 900 })
-    await page.goto('/ko/assets')
-    const buttons = page.locator('.filter-bar .check-menu__btn')
-    const n = await buttons.count()
-    expect(n).toBeGreaterThan(1)
-    for (let i = 0; i < n; i++) {
-      const menu = page.locator('.filter-bar .check-menu').nth(i)
-      const btn = buttons.nth(i)
-      await btn.scrollIntoViewIfNeeded()
-      await btn.click()
-      await inside(page, menu.locator('.check-menu__panel'), `자산 필터 ${i + 1}번째 칸`)
-      await page.keyboard.press('Escape')
-      await expect(menu.locator('.check-menu__panel')).toBeHidden()
-    }
-    expect(errors).toEqual([])
-  })
+  for (const [path, label] of [['/ko/assets', '자산 목록'], ['/ko/accounts', '소프트웨어 계정']] as const) {
+    test(`${width}px — ${label}의 여러 개 선택 칸 · 사람 선택 칸이 화면 안에 열린다`, async ({ page }) => {
+      const errors = watchErrors(page)
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto(path)
+      // 720px 아래에서는 필터 칸이 "필터" 버튼 하나로 접힌다 — 먼저 편다
+      const fold = page.locator('.filter-fold')
+      if (width < 720 && !(await fold.evaluate((el) => (el as HTMLDetailsElement).open))) await fold.locator('.filter-fold__toggle').click()
+      const buttons = page.locator('.filter-bar .check-menu__btn')
+      const n = await buttons.count()
+      expect(n).toBeGreaterThan(1)
+      for (let i = 0; i < n; i++) {
+        const menu = page.locator('.filter-bar .check-menu').nth(i)
+        const btn = buttons.nth(i)
+        await btn.scrollIntoViewIfNeeded()
+        await btn.click()
+        await inside(page, menu.locator('.check-menu__panel'), `${label} 필터 ${i + 1}번째 칸`)
+        await page.keyboard.press('Escape')
+        await expect(menu.locator('.check-menu__panel')).toBeHidden()
+      }
+      expect(errors).toEqual([])
+    })
+  }
 }
