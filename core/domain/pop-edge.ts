@@ -34,14 +34,3 @@ export function sidePlace(anchor: { left: number; right: number }, width: number
   if (left >= margin) return { side: 'left', left }
   return { side: 'below', left: margin, width: popMaxWidth(viewport, margin) }
 }
-
-/**
- * 목록 상자의 세로 위치(screens asset-map "목록 상자" — 페이지 끝이라 아래 공간이 부족할 때만 위로 이동). `top` 은 문서 기준으로 정한
- * 상자의 위쪽 끝, `height` 는 상자 높이, `pageBottom` 은 상자를 빼고 잰 문서의 높이다. 상자 아래 끝이 페이지 끝에서 여백 안에 들어오면
- * 그대로 두고, 넘으면 넘는 만큼만 올린다. 문서 위쪽 여백보다 위로는 올리지 않는다.
- */
-export function popLift(top: number, height: number, pageBottom: number, margin = POP_MARGIN): number {
-  const limit = pageBottom - margin
-  if (top + height <= limit) return top
-  return Math.max(margin, limit - height)
-}

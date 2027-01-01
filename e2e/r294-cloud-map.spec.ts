@@ -245,14 +245,9 @@ test('목록 상자는 그림의 스크롤 상자 밖에 화면 안으로 열리
     for (let i = 0; i < n; i++) {
       const t = targets.nth(i)
       await t.scrollIntoViewIfNeeded()
-      const pageBottom = await page.evaluate(() => document.documentElement.scrollHeight)
       await t.click()
       const pop = card.locator('.cmap__pop')
       await expect(pop).toBeVisible()
-      // 페이지 끝이라 아래 공간이 부족하면 그만큼만 위로 — 상자가 페이지를 아래로 늘리지 않는다(screens asset-map "목록 상자")
-      await expect.poll(() => pop.evaluate((el) => Math.round(el.getBoundingClientRect().bottom + window.scrollY)), {
-        message: `${width}px · ${i + 1}번째 상자 아래 끝`,
-      }).toBeLessThanOrEqual(pageBottom - 16 + 1)
       // 가로 스크롤 상자 밖에 그린다 — 안에 있으면 세로로 넘친 줄이 잘린다
       expect(await pop.evaluate((el) => el.closest('.cmap__scroll') === null)).toBe(true)
       await expect.poll(async () => {

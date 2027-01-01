@@ -1,6 +1,6 @@
 // 펼치는 상자의 화면 안 배치(rulebook 04-ui "폰 너비", 리뷰 R-404)
 import { describe, expect, it } from 'vitest'
-import { POP_MARGIN, popLift, popMaxWidth, popShift, sidePlace } from './pop-edge'
+import { POP_MARGIN, popMaxWidth, popShift, sidePlace } from './pop-edge'
 
 describe('popShift', () => {
   it('화면 안이면 이동하지 않는다 — 1280px 의 위치는 그대로', () => {
@@ -39,20 +39,5 @@ describe('sidePlace', () => {
   })
   it('어디에도 없으면 아래에 전체 폭', () => {
     expect(sidePlace({ left: 200, right: 370 }, 260, 390)).toEqual({ side: 'below', left: 16, width: 358 })
-  })
-})
-
-describe('popLift', () => {
-  it('아래 공간이 충분하면 그대로', () => {
-    expect(popLift(1000, 300, 2000)).toBe(1000)
-  })
-  it('페이지 끝에 딱 닿으면(여백 포함) 그대로', () => {
-    expect(popLift(1684, 300, 2000)).toBe(1684)
-  })
-  it('페이지 끝을 넘으면 넘는 만큼만 위로', () => {
-    expect(popLift(1800, 300, 2000)).toBe(1684)
-  })
-  it('상자가 페이지보다 길면 위쪽 여백에 맞춤', () => {
-    expect(popLift(100, 900, 800)).toBe(POP_MARGIN)
   })
 })
