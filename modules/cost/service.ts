@@ -42,7 +42,7 @@ import type {
   PurchaseImportApplyDto, PurchaseImportPreviewDto,
   ContractCloudDto,
   CloudAccountOptionsDto,
-  ContractSecurityDto, FxPreviewDto,
+  ContractSecurityDto, FxPreviewDto, PlanCompareDto,
 } from './dto'
 import {
   applyTermination, contractTermKey, monthOf, splitByMonth, splitRemaining, toKrw, pickPlanRenewals,
@@ -1861,10 +1861,28 @@ async function targetCostsOf(
   return out
 }
 
+/** 비교 줄을 둘 계약인지(13-432 ①) — 이번 달 월간 비용이 있고(자동 갱신 연장 포함) 일회성 · 해지한 계약이 아님 */
+function comparableAt(c: CostFact, period: string): boolean {
+  return c.cycle !== 'ONETIME' && !c.terminatedDay && coversMonth(c, period)
+}
+
+/** 덮는 플랜이 겹치는 계약끼리 묶는다(13-432 ③) — 묶음 안의 차례는 받은 차례 그대로 */
+function groupByPlans<T extends { plans: string[] }>(xs: readonly T[]): T[][] {
+  const groups: { plans: Set<string>; items: T[] }[] = []
+  for (const x of xs) {
+    const hit = groups.filter((g) => x.plans.some((p) => g.plans.has(p)))
+    const merged = { plans: new Set([...x.plans, ...hit.flatMap((g) => [...g.plans])]), items: [...hit.flatMap((g) => g.items), x] }
+    for (const h of hit) groups.splice(groups.indexOf(h), 1)
+    groups.push(merged)
+  }
+  return groups.map((g) => [...g.items].sort((a, b) => xs.indexOf(a) - xs.indexOf(b)))
+}
+
 /**
  * 소프트웨어 상세의 플랜 단가 비용(03-flows 13 "플랜 단가로 세는 비용", screens "소프트웨어 상세", 리뷰 R-38) — 이번 달.
  * - `plans` — 단가 플랜마다 "좌석 n석 × 월 x" 와 그 곱(원화 · 환율 없으면 `null`). 단가 없는 플랜은 없다(화면 "계약으로 셈").
- * - `contracts` — 단가 플랜에 덮인 계약마다 "계약 ₩a · 단가로 센 값 ₩b · 차이 ₩c"(13-122). a 는 그 계약의 이번 달 월 환산 가운데 **이 소프트웨어의 몫**
+ * - `contracts` — 단가 플랜에 덮인 **이번 달에 유효한** 계약의 비교 줄 "계약 ₩a · 단가로 계산한 값 ₩b · 차이 ₩c"(13-122 · 13-432). 같은 플랜을 덮는 계약은
+ *   한 줄로 합한다(`contractIds` 둘 이상). a 는 그 계약들의 이번 달 월간 비용(월간 비용과 같은 함수 — 자동 갱신 연장 포함) 가운데 **이 소프트웨어의 몫**
  *   (자산 · 다른 소프트웨어를 함께 덮으면 대상 배분대로 나눈 몫 — 13-128), b 는 덮인 단가 플랜의 합.
  * - `unpricedCovered` — 단가 플랜과 함께 소프트웨어 전체 계약에 덮인 **단가 없는 플랜**의 이름(경고 "단가 없는 플랜(이름)의 비용이 빠집니다").
  * - `plans[].idle` — 빈 좌석이 있는 단가 플랜의 좌석 칸 아래 한 줄(03-decisions 13-182 · 13-184, 리뷰 R-97). 빈 좌석은 `idleSeats`(대시보드 미사용
@@ -1879,13 +1897,13 @@ export async function getSoftwarePlanCosts(
   today = kstToday(),
 ): Promise<{
   plans: Record<string, { seats?: number; unitMonthly?: string; currency: string; krw: string | null; idle?: IdlePlanSeatsDto }>
-  contracts: Record<string, { contractKrw: string; planKrw: string; diffKrw: string }>
+  contracts: PlanCompareDto[]
   unpricedCovered: string[]
 }> {
   requireAmount(ctx)
   const period = monthOf(today)
   const pcs = await planCosts(ctx, period, period, [softwareId], today)
-  const out: Awaited<ReturnType<typeof getSoftwarePlanCosts>> = { plans: {}, contracts: {}, unpricedCovered: [] }
+  const out: Awaited<ReturnType<typeof getSoftwarePlanCosts>> = { plans: {}, contracts: [], unpricedCovered: [] }
   const priced = new Map<string, bigint | null>()
   /** 빈 좌석이 있는 단가 플랜 — 결제 주기는 아래 계약 대상을 읽은 뒤에 고른다 */
   const idle: { planId: string; seats: number; seatKrw: bigint | null }[] = []
@@ -1916,13 +1934,29 @@ export async function getSoftwarePlanCosts(
     },
   })
   let wholeCovered = false
+  // 비교 줄(13-432) — 이번 달에 유효한 계약만(끝남 · 시작 전 · 해지 · 일회성 제외), 금액은 월간 비용과 같은 함수(`fullMonthlyAt`, 자동 갱신 연장 포함)
+  const facts = new Map((await contractFacts(period, period, { id: { in: [...new Set(targets.map((t) => t.contractId))] } })).map((c) => [c.id, c]))
+  const members: { contractId: string; name: string; plans: string[]; krw: bigint }[] = []
   for (const t of targets) {
     const covers = t.planId ? (priced.has(t.planId) ? [t.planId] : []) : [...priced.keys()]
     if (covers.length === 0) continue
     if (!t.planId) wholeCovered = true
-    const contractKrw = softwarePart(t.contract.accruals.reduce((a, r) => a + BigInt(r.amountKrw.toFixed(0)), 0n), t.contract.targets, softwareId)
-    const planKrw = covers.reduce((a, id) => a + (priced.get(id) ?? 0n), 0n)
-    out.contracts[t.contractId] = { contractKrw: contractKrw.toString(), planKrw: planKrw.toString(), diffKrw: (contractKrw - planKrw).toString() }
+    const c = facts.get(t.contractId)
+    if (!c || !comparableAt(c, period)) continue
+    const krw = softwarePart(fullMonthlyAt(c, period), c.targets, softwareId)
+    const seen = members.find((m) => m.contractId === t.contractId)
+    if (seen) seen.plans.push(...covers)
+    else members.push({ contractId: t.contractId, name: c.name, plans: [...covers], krw })
+  }
+  // 같은 플랜을 덮는 계약은 한 줄로 합한다(13-432 ③) — 플랜이 겹치는 계약끼리 묶는다(소프트웨어 전체 계약은 모든 단가 플랜과 겹친다)
+  for (const g of groupByPlans(members)) {
+    const plansOf = new Set(g.flatMap((m) => m.plans))
+    const contractKrw = g.reduce((a, m) => a + m.krw, 0n)
+    const planKrw = [...plansOf].reduce((a, id) => a + (priced.get(id) ?? 0n), 0n)
+    out.contracts.push({
+      contractIds: g.map((m) => m.contractId), names: g.map((m) => m.name),
+      contractKrw: contractKrw.toString(), planKrw: planKrw.toString(), diffKrw: (contractKrw - planKrw).toString(),
+    })
   }
   if (wholeCovered) out.unpricedCovered = plans.filter((p) => !priced.has(p.id)).map((p) => p.name ?? '—')
   // 빈 좌석 줄(13-182 · 13-184) — 결제 주기는 플랜별 갱신일과 같은 차례로 고른 계약의 `cycle`

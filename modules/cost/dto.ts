@@ -743,3 +743,16 @@ export type ContractCloudDto = {
 /** 계약 등록 · 수정 "연동 계정" 선택 칸의 값 — 다른 계약에 걸린 계정은 그 계약 이름과 함께(비활성 · 이유는 title). 수정 화면은 `takenId` 가 자기면 고를 수 있다 */
 export type CloudAccountOptionDto = { accountId: string; alias: string | null; takenBy: string | null; takenId: string | null }
 export type CloudAccountOptionsDto = { options: CloudAccountOptionDto[]; suggest: { contractId: string; accountId: string } | null }
+
+/**
+ * 소프트웨어 상세 계약 탭의 비교 줄 하나(03-decisions 13-122 · 13-432, screens/cost-software "계약 탭").
+ * 같은 플랜을 덮는 이번 달에 유효한 계약을 합한 것 — `contractIds` 가 둘 이상이면 화면은 목록에서 그 가운데 첫 계약 아래에만
+ * "계약 n건 ₩a · …" 로 한 번 그리고 `names` 를 `title` 에 둔다.
+ */
+export type PlanCompareDto = {
+  contractIds: string[]
+  names: string[]
+  contractKrw: string
+  planKrw: string
+  diffKrw: string
+}

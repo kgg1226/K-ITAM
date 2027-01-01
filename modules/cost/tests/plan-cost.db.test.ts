@@ -348,6 +348,6 @@ describe('자산이나 다른 소프트웨어를 함께 덮는 계약 — 대상
   it('② 계약 탭 비교 줄의 "계약 ₩a" 는 그 소프트웨어의 몫 — 계약 이달 ₩200,000 가운데 ₩100,000', async () => {
     const { s, p, c } = await mixed()
     const got = await getSoftwarePlanCosts(admin, s, [{ id: p, name: 'Pro' }], TODAY)
-    expect(got.contracts[c.id]).toEqual({ contractKrw: '100000', planKrw: '20000', diffKrw: '80000' })
+    expect(got.contracts).toEqual([{ contractIds: [c.id], names: ['혼합 연간'], contractKrw: '100000', planKrw: '20000', diffKrw: '80000' }])
   })
 })

@@ -94,6 +94,12 @@ export default async function SoftwareDetailPage(props: {
   const seats = seatSum(software.plans)
   // 계약 n — 이 소프트웨어 전체를 덮는 계약과 한 플랜만 덮는 계약을 나눠 센다
   const planContracts = contracts.filter((c) => c.targets.some((t) => t.targetId === id && t.planName)).length
+  // 비교 줄(13-432 ③) — 합한 계약 묶음은 목록에서 그 가운데 첫 계약 아래에만 한 번 그린다
+  const compareOf = new Map<string, NonNullable<typeof planCost>['contracts'][number]>()
+  for (const x of planCost?.contracts ?? []) {
+    const first = contracts.find((c) => x.contractIds.includes(c.id))
+    if (first) compareOf.set(first.id, x)
+  }
 
   // 탭(03-decisions 13-34) — 계약 탭은 계약 · 비용 칸을 볼 수 있을 때만, 변경 이력 탭은 `change_log` 조회가 있을 때만
   const showCostTab = showAmount || showContracts
@@ -561,11 +567,14 @@ export default async function SoftwareDetailPage(props: {
                     {amount(c.amount, c.currency)}
                   </b>
                   {/* 단가 플랜에 덮인 계약 — 비용에 넣지 않고 비교에만(13-122). "계약 ₩a · 단가로 센 값 ₩b · 차이 ₩c" */}
-                  {planCost?.contracts[c.id] && (
-                    <small className="software-detail__compare">
-                      {ko.planCompare(won(planCost.contracts[c.id]!.contractKrw), won(planCost.contracts[c.id]!.planKrw), won(planCost.contracts[c.id]!.diffKrw))}
-                    </small>
-                  )}
+                  {compareOf.get(c.id) && (() => {
+                    const x = compareOf.get(c.id)!
+                    return (
+                      <small className="software-detail__compare" title={x.names.length > 1 ? x.names.join(' · ') : undefined}>
+                        {ko.planCompare(won(x.contractKrw), won(x.planKrw), won(x.diffKrw), x.contractIds.length)}
+                      </small>
+                    )
+                  })()}
                 </li>
               ))}
             </ul>

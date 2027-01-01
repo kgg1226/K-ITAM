@@ -232,7 +232,9 @@ export const ko = {
   // 남는 시트 수는 좌석 칸의 "미사용 n시트" 한 곳에만 적는다 — 이 줄에는 수가 없다(13-222 ⑤)
   idleMonthly: (amount: string) => `축소 가능 · 매월 ${amount}`,
   idleAnnual: (day: string, amount: string) => `다음 갱신 시 축소 권고(${day}) · 연 ${amount}`,
-  planCompare: (contract: string, plan: string, diff: string) => `계약 ${contract} · 단가로 계산한 값 ${plan} · 차이 ${diff}`,
+  /** 비교 줄(13-122 · 13-432) — 같은 플랜을 덮는 계약이 둘 이상이면 "계약 n건 ₩a" 로 합한다 */
+  planCompare: (contract: string, plan: string, diff: string, count = 1) =>
+    `계약 ${count > 1 ? `${count}건 ` : ''}${contract} · 단가로 계산한 값 ${plan} · 차이 ${diff}`,
   planMixedWarn: (names: string) => `단가 없는 플랜(${names})의 비용이 빠집니다 — 플랜마다 계약을 나누거나 단가를 넣으십시오.`,
   /** 계약 상세의 정보 상자 · 합계 띠 이름(13-63 원칙 ④, 리뷰 R-47) */
   contractInfoLabel: '계약 정보',
