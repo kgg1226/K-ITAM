@@ -65,6 +65,7 @@ import {
 import { ECOS_MONTHS, fetchCpiIndex, type EcosFetch } from './ecos'
 import { ko } from './locales/ko'
 import { canSeeFinanceHardware, canSeeFinanceSoftware, canSeeSoftwareAmount, canWritePurchase, fields, raiseWriteOf } from './visibility'
+import { partText } from '@/core/infra/text-match'
 
 /**
  * 계약 · 결제 · 월 환산 · 갱신 — "비용 · 계약" 메뉴와 계약 화면의 읽기. `cost` 조회 권한이다(05-questions X-1).
@@ -298,8 +299,8 @@ export async function listContracts(
       ...(f.q
         ? {
             OR: [
-              { name: { contains: f.q, mode: 'insensitive' } },
-              { vendor: { contains: f.q, mode: 'insensitive' } },
+              { name: partText(f.q) },
+              { vendor: partText(f.q) },
             ],
           }
         : {}),
@@ -3799,7 +3800,7 @@ export async function listCloudAccountOptions(ctx: Ctx): Promise<CloudAccountOpt
     cloudAccounts(),
     prisma.contract.findMany({ where: { cloudAccountId: { not: null } }, select: { id: true, name: true, cloudAccountId: true } }),
     prisma.contract.findMany({
-      where: { cycle: 'MONTHLY', archivedAt: null, vendor: { contains: 'AWS', mode: 'insensitive' } },
+      where: { cycle: 'MONTHLY', archivedAt: null, vendor: partText('AWS') },
       select: { id: true, cloudAccountId: true }, take: 2,
     }),
   ])

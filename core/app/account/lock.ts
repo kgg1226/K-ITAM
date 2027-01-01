@@ -10,6 +10,7 @@ import { isSuperadmin } from '@/core/domain/auth/policy'
 import { Conflict } from '@/core/domain/errors'
 import { writeChangeLog } from '@/core/app/record/change-log'
 import { endAllForLockTx } from '@/core/app/access/multi-device'
+import { sameText } from '@/core/infra/text-match'
 
 type Tx = Prisma.TransactionClient
 
@@ -33,7 +34,7 @@ export async function isLoginLocked(userId: string): Promise<boolean> {
  */
 async function loginOfEmail(tx: Tx, email: string) {
   return tx.user.findFirst({
-    where: { email: { equals: email.trim(), mode: 'insensitive' } },
+    where: { email: sameText(email.trim()) },
     select: { id: true, role: true },
   })
 }
@@ -51,7 +52,7 @@ export async function loginWordOf(tx: Tx, userId: string): Promise<string> {
   if (!u) return userId.slice(0, 8)
   const p = u.personId
     ? await tx.person.findUnique({ where: { id: u.personId }, select: { name: true } })
-    : await tx.person.findFirst({ where: { email: { equals: u.email.trim(), mode: 'insensitive' } }, select: { name: true } })
+    : await tx.person.findFirst({ where: { email: sameText(u.email.trim()) }, select: { name: true } })
   return p?.name ?? u.email
 }
 

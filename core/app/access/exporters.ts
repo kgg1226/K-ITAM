@@ -4,6 +4,7 @@
 
 import { canExport } from '@/core/domain/auth/policy'
 import { LINKABLE_STATUS, permsOf, type Db } from './perms'
+import { sameText } from '@/core/infra/text-match'
 
 /**
  * 가림 없는 내보내기를 할 수 있는 계정에 이어진 **재직 · 휴직** 임직원 id(중복 없음). 권한 판정은 하지 않는다 — 부르는 쪽이 정한다.
@@ -27,7 +28,7 @@ export async function listUnmaskedExporterPersonIds(db: Db): Promise<string[]> {
   const people = await db.person.findMany({
     where: {
       status: { in: [...LINKABLE_STATUS] },
-      OR: [{ id: { in: byId } }, ...(byEmail.length ? [{ email: { in: byEmail, mode: 'insensitive' as const } }] : [])],
+      OR: [{ id: { in: byId } }, ...(byEmail.length ? [{ email: sameText(byEmail) }] : [])],
     },
     select: { id: true },
   })

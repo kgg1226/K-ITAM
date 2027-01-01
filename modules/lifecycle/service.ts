@@ -72,6 +72,7 @@ import {
   decideCandidateIn, pendingCandidatesOf, publicAssetIds, publicFilterShown, publicMarksIn, publicServerCountsIn, PUBLIC_EXPOSURE_EVENT, type PublicMark,
 } from '@/core/app/asset/public'
 import { CLOUD_PROVIDER_LABEL, cloudProviderOf } from '@/core/domain/cloud/parse'
+import { sameText, partText } from '@/core/infra/text-match'
 
 function requireRead(ctx: Ctx) {
   if (!canReadAsset(ctx)) throw new NotFound()
@@ -378,9 +379,9 @@ function where(f: AssetFilter, searchSerial: boolean, ids?: string[]): Prisma.As
     ...(f.q
       ? {
           OR: [
-            { assetNo: { contains: f.q, mode: 'insensitive' } },
-            { name: { contains: f.q, mode: 'insensitive' } },
-            ...(searchSerial ? [{ serial: { contains: f.q, mode: 'insensitive' as const } }] : []),
+            { assetNo: partText(f.q) },
+            { name: partText(f.q) },
+            ...(searchSerial ? [{ serial: partText(f.q) }] : []),
           ],
         }
       : {}),
@@ -686,7 +687,7 @@ export async function getAssetListFigures(ctx: Ctx, filter: AssetFilter = {}): P
  */
 export async function listAssetHits(ctx: Ctx, q: string, limit: number): Promise<SearchHit[]> {
   requireRead(ctx)
-  const ci = { contains: q, mode: 'insensitive' as const }
+  const ci = partText(q)
   const rows = await prisma.asset.findMany({
     where: {
       OR: [
@@ -720,7 +721,7 @@ export async function listAssetChoices(
 ): Promise<{ id: string; assetNo: string; name: string; sub: string | null }[]> {
   requireRead(ctx)
   const v = q.trim()
-  const ci = { contains: v, mode: 'insensitive' as const }
+  const ci = partText(v)
   const where: Prisma.AssetWhereInput = {
     ...(forContract ? {} : { opStatus: { not: 'DISPOSED' } }),
     ...(v ? {
@@ -2354,9 +2355,9 @@ export async function listAssignableAssets(ctx: Ctx, personId: string, q: string
     ? {
         AND: [base, {
           OR: [
-            { assetNo: { contains: term, mode: 'insensitive' } },
-            { name: { contains: term, mode: 'insensitive' } },
-            { class: { name: { contains: term, mode: 'insensitive' } } },
+            { assetNo: partText(term) },
+            { name: partText(term) },
+            { class: { name: partText(term) } },
           ],
         }],
       }
@@ -2731,7 +2732,7 @@ export async function createInstallLocation(ctx: Ctx, input: { name: string; pro
   const name = locationNameOf(input.name)
   return prisma.$transaction(async (tx) => {
     // 같은 이름 — 이름 변경과 같은 기준(대소문자 무시, 13-355 ①). 거절 문구에 겹친 위치의 저장된 이름(②)
-    const same = await tx.installLocation.findFirst({ where: { name: { equals: name, mode: 'insensitive' } }, select: { name: true } })
+    const same = await tx.installLocation.findFirst({ where: { name: sameText(name) }, select: { name: true } })
     if (same) throw new Conflict(ko.location.duplicateOf(same.name))
     const row = await tx.installLocation.create({ data: { name, protectedZone: input.protectedZone } })
     await writeChangeLog(tx, ctx, {
@@ -2757,7 +2758,7 @@ export async function updateInstallLocation(
     if (before.version !== input.version) throw new Conflict(ko.location.stale)
     // 합칠 상대 — 대소문자 · 앞뒤 공백만 다른 이름도 같은 이름이다(13-353 ①). 자기 이름의 대소문자만 바꾸는 것은 합침이 아니다
     const target = name !== undefined && name !== before.name
-      ? await tx.installLocation.findFirst({ where: { name: { equals: name, mode: 'insensitive' }, NOT: { id: before.id } } })
+      ? await tx.installLocation.findFirst({ where: { name: sameText(name), NOT: { id: before.id } } })
       : null
     // 확인 창을 거치지 않은 합침은 거절한다(13-353 ④) — 되돌릴 수 없으므로 서버가 확인 표시를 본다
     if (target && input.merge !== true) throw new Conflict(ko.location.mergeUnconfirmed)

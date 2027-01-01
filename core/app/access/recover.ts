@@ -7,6 +7,7 @@ import { prisma } from '@/core/infra/db'
 import { writeSystemChangeLog } from '@/core/app/record/change-log'
 import { loginWordOf } from '@/core/app/account/lock'
 import { hashPassword } from '@/lib/password'
+import { sameText } from '@/core/infra/text-match'
 
 /** IP 제한을 끈다. 허용 목록은 그대로 둔다 — 회선이 바뀐 뒤 목록만 고쳐 다시 켤 수 있게. */
 export async function disableIpGuardFromShell(): Promise<{ wasEnabled: boolean }> {
@@ -66,7 +67,7 @@ export type PasswordResetResult =
  */
 export async function resetPasswordFromShell(email: string): Promise<PasswordResetResult> {
   const user = await prisma.user.findFirst({
-    where: { email: { equals: email.trim(), mode: 'insensitive' } },
+    where: { email: sameText(email.trim()) },
     select: { id: true, mustChangePassword: true },
   })
   if (!user) return { result: 'NO_USER' }
