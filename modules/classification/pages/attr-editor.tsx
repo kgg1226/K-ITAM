@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import type { AttrType } from '../dto'
 import { ko } from '../locales/ko'
+import { FormGuard, formSaved } from '@/core/ui/leave-guard'
 
 // 지우기는 줄 끝 ⋯ 안으로 옮겼다(`attr-row-actions.tsx`, 리뷰 R-43). 이 조각은 아래의 "속성 추가" 폼이다.
 type Props = { mode: 'add'; classId: string }
@@ -47,11 +48,12 @@ export function AttrEditor(props: Props) {
         ? options.split(',').map((s) => s.trim()).filter(Boolean)
         : null,
     })
-    if (ok) { setKey(''); setLabel(''); setOptions('') }
+    if (ok) { setKey(''); setLabel(''); setOptions(''); formSaved() }
   }
 
   return (
     <form className="attr-def__form" onSubmit={add}>
+      <FormGuard />
       <div>
         <label htmlFor="key">{ko.keyLabel}</label>
         {/* 서버와 같은 규칙으로 미리 막는다(분류 코드 칸과 같은 꼴, 리뷰 R-77 마) — 규칙은 아래 도움말 한 줄 */}

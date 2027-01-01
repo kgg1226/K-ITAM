@@ -8,6 +8,7 @@ import { SeatSkuSelect, saveSeatSku, seatSkuNow } from './seat-sku-field'
 import { planBody } from '../rules'
 import { ko } from '../locales/ko'
 import { PlanPriceFields } from './plan-price-fields'
+import { FormGuard } from '@/core/ui/leave-guard'
 
 /**
  * 플랜 추가 · 수정 · 삭제 칸(screens.md "소프트웨어 상세 — 계정 탭", 03-decisions 13-66, 리뷰 R-37). 소프트웨어 상세의 오른쪽 영역에 열린다.
@@ -104,6 +105,7 @@ export function PlanForm({ softwareId, plan, mode, showPrice, closeHref, default
 
   return (
     <form className="plan-form" onSubmit={submit}>
+      <FormGuard />
       <div className="plan-form__field">
         <label htmlFor="plan-name">{ko.planName}</label>
         <input id="plan-name" required maxLength={60} value={f.name} autoComplete="off" onChange={(e) => setF({ ...f, name: e.target.value })} />

@@ -7,6 +7,7 @@ import { isSendEnter } from '@/core/ui/enter-key'
 import type { AttrEditDto, AttrType, UseCountDto } from '../dto'
 import { ko } from '../locales/ko'
 import { attrEditButtonId } from './attr-row-actions'
+import { FormGuard } from '@/core/ui/leave-guard'
 
 const TYPES: AttrType[] = ['text', 'number', 'select', 'date', 'boolean']
 
@@ -113,11 +114,12 @@ export function AttrEdit({ data, closeHref, emptyHref }: {
 
   return (
     <form className="side-card attr-edit" onSubmit={save} aria-labelledby="attr-edit-title">
+      <FormGuard />
       <div className="side-card__head">
         <h2 id="attr-edit-title" ref={head} tabIndex={-1}>
           {ko.attrEditTitle}{' '}<span className="side-card__sub">{def.label}</span>
         </h2>
-        <Link className="side-card__close" href={closeHref} scroll={false} aria-label={ko.attrEditClose}>×</Link>
+        <Link className="side-card__close" href={closeHref} scroll={false} data-leave-ok aria-label={ko.attrEditClose}>×</Link>
       </div>
 
       {/* 정의된 곳 · 적용 범위(13-69) — 수는 폐기 제외(13-45 · 13-95 조건 2) */}

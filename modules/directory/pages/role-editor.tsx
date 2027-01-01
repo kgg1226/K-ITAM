@@ -8,6 +8,7 @@ import { securityGrade } from '@/core/domain/security-grade'
 import { GradeTag } from '@/core/ui/grade-tag'
 import { sendWithConfirm, useConfirm, withConfirm } from '@/core/ui/confirm-dialog'
 import { ko } from '../locales/ko'
+import { FormGuard, formSaved } from '@/core/ui/leave-guard'
 
 const GRADES: Grade[] = [1, 2, 3]
 
@@ -115,6 +116,7 @@ export function RoleEdit({ role, canManage, canDelete, closeHref, criteria }: {
     if (regraded > 0) setNotice(`${regraded}${ko.regraded}`)
     // 건너뛴 건이 있으면 남은 건수를 보여주고 이어 갱신할 길을 준다.
     if (skipped > 0) await loadPending()
+    formSaved()
     router.refresh()
   }
 
@@ -151,9 +153,10 @@ export function RoleEdit({ role, canManage, canDelete, closeHref, criteria }: {
     <>
     {dialog}
     <form className="side-card role__edit-card" onSubmit={save} aria-label={`${role.name} ${ko.roleEditTitle}`}>
+      <FormGuard />
       <div className="side-card__head">
         <h2>{role.name} <span className="side-card__sub">{ko.roleEditTitle}</span></h2>
-        <Link className="side-card__close" href={closeHref} scroll={false} aria-label={ko.cancel}>×</Link>
+        <Link className="side-card__close" href={closeHref} scroll={false} data-leave-ok aria-label={ko.cancel}>×</Link>
       </div>
       <div>
         <label htmlFor="role-edit-name">{ko.colRole}</label>
@@ -189,7 +192,7 @@ export function RoleEdit({ role, canManage, canDelete, closeHref, criteria }: {
               </button>
             )
           )}
-          <Link className="btn" href={closeHref} scroll={false}>{ko.cancel}</Link>
+          <Link className="btn" href={closeHref} scroll={false} data-leave-ok>{ko.cancel}</Link>
           <button type="submit" className="btn btn--primary" disabled={busy}>
             {confirming ? ko.regradeGo : ko.save}
           </button>
@@ -237,9 +240,10 @@ export function RoleAdd({ closeHref, children, criteria }: { closeHref: string; 
 
   return (
     <form className="side-card" onSubmit={add} aria-label={ko.roleNewTitle}>
+      <FormGuard />
       <div className="side-card__head">
         <h2>{ko.roleNewTitle}</h2>
-        <Link className="side-card__close" href={closeHref} scroll={false} aria-label={ko.cancel}>×</Link>
+        <Link className="side-card__close" href={closeHref} scroll={false} data-leave-ok aria-label={ko.cancel}>×</Link>
       </div>
       <div>
         <label htmlFor="role-name">{ko.colRole}</label>
@@ -249,7 +253,7 @@ export function RoleAdd({ closeHref, children, criteria }: { closeHref: string; 
       {children}
       {error && <p className="role__error" role="alert">{error}</p>}
       <div className="side-card__actions">
-        <Link className="btn" href={closeHref} scroll={false}>{ko.cancel}</Link>
+        <Link className="btn" href={closeHref} scroll={false} data-leave-ok>{ko.cancel}</Link>
         <button type="submit" className="btn btn--primary" disabled={busy}>{ko.add}</button>
       </div>
     </form>

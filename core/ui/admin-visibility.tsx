@@ -5,8 +5,9 @@ import { useRouter } from 'next/navigation'
 import type { VisibilityValue } from '@/core/domain/auth/ctx'
 import type { VisibilityRowDto } from '@/core/app/access/visibility'
 import { VISIBILITY_GROUPS } from '@/core/domain/auth/visibility'
-import { adminText as t } from '@/core/locales/ko'
+import { adminText as t, settingsText } from '@/core/locales/ko'
 import { Switch } from './switch'
+import { LeaveGuard } from './leave-guard'
 
 /** 켜고 끄는 칸 하나 — 시안의 초록 스위치와 "보임 · 숨김". 스위치 모양은 `core/ui/switch.tsx` 하나다. */
 function Toggle({ on, label, disabled, onChange }: { on: boolean; label: string; disabled: boolean; onChange: (v: boolean) => void }) {
@@ -71,6 +72,8 @@ export function VisibilityEditor({ rows }: { rows: VisibilityRowDto[] }) {
 
   return (
     <div className="admin__editor vis">
+      {/* 저장하지 않은 변경(rulebook 04-ui "저장하지 않은 입력", 리뷰 R-407) — 스위치는 값으로 비교한다 */}
+      <LeaveGuard active={!busy && !done && dirty.length > 0} body={settingsText.leaveEdit} />
       <section className="card">
         <div className="table-scroll">
           <table className="admin__table vis-table">

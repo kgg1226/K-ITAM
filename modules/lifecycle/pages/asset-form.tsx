@@ -15,6 +15,7 @@ import { DateInput } from '@/core/ui/date-input'
 import { AcquiredOnBridge, AssetNewFieldErrorContext } from '@/core/ui/asset-new-bridge'
 import { eolPrefill } from '../rules'
 import { assetHref, assetListHref } from '@/core/ui/links'
+import { FormGuard } from '@/core/ui/leave-guard'
 
 /** `lifeYears` — 분류 내용연수(상위에서 물려받은 값, 등록에서만). 취득일과 함께 내용연수 만료를 미리 채운다(13-198) */
 type ClassOpt = { id: string; name: string; code: string; lifeYears?: number | null }
@@ -190,6 +191,7 @@ export function AssetForm({
 
   return (
     <form className="asset-form" onSubmit={submit}>
+      <FormGuard />
       <div className="asset-form__grid">
         {asset && (
           <div>

@@ -21,7 +21,7 @@ export function NewPanel({ id, title, closeHref, closeLabel, children }: {
     <section className="new-panel" aria-labelledby={`${id}-title`}>
       <div className="new-panel__head">
         <h2 id={`${id}-title`}>{title}</h2>
-        <Link className="icon-btn" href={closeHref} scroll={false} aria-label={closeLabel}>×</Link>
+        <Link className="icon-btn" href={closeHref} scroll={false} data-leave-ok aria-label={closeLabel}>×</Link>
       </div>
       {children}
     </section>
