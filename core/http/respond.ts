@@ -1,7 +1,7 @@
 // api 가 에러를 상태 코드로 옮기는 유일한 지점.
 // docs/rulebook/03-service.md 의 표를 그대로 구현한다.
 import { ZodError } from 'zod'
-import { Conflict, DuplicateAsset, Forbidden, Invalid, NotFound, TransitionDenied, type DuplicateAssetDto } from '@/core/domain/errors'
+import { Conflict, DuplicateAsset, Forbidden, Invalid, NeedsConfirm, NotFound, TransitionDenied, type DuplicateAssetDto } from '@/core/domain/errors'
 import { common, transitionText } from '@/core/locales/ko'
 import { hasBadText } from '@/core/domain/bad-text'
 import { normalizeJson } from '@/core/domain/text-normalize'
@@ -46,6 +46,10 @@ export function toResponse(e: unknown): Response {
   if (e instanceof DuplicateAsset) {
     const { field, id, assetNo } = e.duplicate
     return Response.json({ message: e.message, duplicate: { field, id, assetNo } satisfies DuplicateAssetDto }, { status: 409 })
+  }
+  // 확인이 필요한 동작 — 화면이 확인 창에 쓸 영향 줄을 싣는다(리뷰 R-389). Conflict 보다 먼저 본다
+  if (e instanceof NeedsConfirm) {
+    return Response.json({ message: e.message, confirm: { lines: e.lines } }, { status: 409 })
   }
   if (e instanceof Conflict) {
     return Response.json({ message: e.message }, { status: 409 })
@@ -131,4 +135,9 @@ async function readJsonBody(req: unknown): Promise<Request | null> {
   const headers = new Headers(req.headers)
   headers.delete('content-length')
   return new Request(req, { body: JSON.stringify(normal), headers })
+}
+
+/** 확인 표시 — 화면이 확인 창에서 실행을 누르고 다시 보낸 요청(`?confirm=1`, 리뷰 R-389). 없으면 영향이 있는 동작은 409 `NeedsConfirm` */
+export function confirmedOf(req: Request): boolean {
+  return new URL(req.url).searchParams.get('confirm') === '1'
 }

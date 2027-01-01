@@ -3323,7 +3323,9 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
 .confirm-dialog::backdrop { background: color-mix(in srgb, var(--bg) 72%, transparent); overflow: hidden; overscroll-behavior: contain; }
 .confirm-dialog:modal { overscroll-behavior: contain; }
 .confirm-dialog__title { margin: 0 0 8px; font-size: 16px; font-weight: 700; }
-.confirm-dialog__body { margin: 0 0 16px; font-size: 14px; line-height: 1.6; color: var(--tx2); }
+.confirm-dialog__body { margin: 0 0 16px; font-size: 13px; line-height: 1.6; color: var(--tx2); }
+/* 영향 줄이 둘 이상이면 목록 — 글머리 없이 줄마다(confirm-0101 "형식", 리뷰 R-389) */
+.confirm-dialog__lines { list-style: none; padding: 0; display: grid; gap: 2px; }
 .confirm-dialog__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 
 /* ── 최고 관리자 설정 (단계 U-3, 시안 SuperAdminUsers · SuperAdminGroups) ── */

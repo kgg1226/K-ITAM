@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 import { prisma } from '@/core/infra/db'
 import { cleanDb } from '@/tests/db/clean'
 import type { Ctx } from '@/core/domain/auth/ctx'
-import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
+import { Conflict, Forbidden, Invalid, NeedsConfirm, NotFound } from '@/core/domain/errors'
 import { invalidateBlocks, invalidateGuard, isAllowlisted, isBlockedIp, isOutsideAllowlist, loadGuard } from '@/core/app/access/guard'
 import { onSignIn } from '@/core/app/access/sign-in'
 import { BURST_LIMIT, createAutoBlock, isBurst, noteSignInAttempt, resetBurst } from '@/core/app/access/burst'
@@ -149,7 +149,7 @@ describe('IP 제한 — 15분 유예와 자동 원복 (완료 조건)', () => {
     await turnOn()
     await confirmIpGuard(sup, { version: (await getIpGuard(sup, HOME)).version }, HOME)
     const { id } = await createIpAllow(sup, { cidr: '10.0.0.0/8', note: '지사' }, HOME)
-    await deleteIpAllow(sup, id, HOME)
+    await deleteIpAllow(sup, id, HOME, { confirmed: true })
     const s = await prisma.ipSetting.findUniqueOrThrow({ where: { id: 1 } })
     expect(s.confirmedAt).toBeNull()
     expect(s.pendingUntil).not.toBeNull()
@@ -427,5 +427,27 @@ describe('설정 권유 (03-flows 2, 03-decisions ⑩ S-14)', () => {
   it('켜져 있으면 권하지 않는다', async () => {
     await turnOn()
     expect(await shouldSuggestIpGuard(sup)).toBe(false)
+  })
+})
+
+describe('허용 IP 삭제 확인 — IP 제한이 켜져 있을 때만(confirm-0101, 03-decisions 13-431 · 리뷰 R-389)', () => {
+  it('켜져 있으면 확인 표시 없이는 409 와 영향 줄, 주소는 그대로 — 확인하면 삭제하고 이력', async () => {
+    await turnOn()
+    const { id } = await createIpAllow(sup, { cidr: '10.0.0.0/8', note: '지사' }, HOME)
+    const err = await deleteIpAllow(sup, id, HOME).catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(NeedsConfirm)
+    expect((err as NeedsConfirm).lines).toEqual(['IP 제한 대상은 이 주소에서 접속할 수 없습니다.'])
+    expect(await prisma.ipAllowlist.count({ where: { id } })).toBe(1)
+    expect(await logs('IP_ALLOW_REMOVE')).toHaveLength(0)
+
+    await deleteIpAllow(sup, id, HOME, { confirmed: true })
+    expect(await prisma.ipAllowlist.count({ where: { id } })).toBe(0)
+    expect(await logs('IP_ALLOW_REMOVE')).toHaveLength(1)
+  })
+
+  it('꺼져 있으면 확인 없이 삭제한다', async () => {
+    const { id } = await createIpAllow(sup, { cidr: '10.0.0.0/8' }, HOME)
+    await deleteIpAllow(sup, id, HOME)
+    expect(await prisma.ipAllowlist.count({ where: { id } })).toBe(0)
   })
 })

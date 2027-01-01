@@ -3,7 +3,8 @@
 import { useId, useState } from 'react'
 import type { MessengerStatusDto } from '@/core/app/notify/settings'
 import { MESSENGERS, MESSENGER_LABEL, type MessengerChoice, type MessengerKind } from '@/core/domain/notify/messenger'
-import { settingsText as t } from '@/core/locales/ko'
+import { messengerConfirmText as mc, settingsText as t } from '@/core/locales/ko'
+import { sendWithConfirm, useConfirm, withConfirm, type ConfirmSpec } from './confirm-dialog'
 import { showDate } from './date'
 import { IntegrationTagView } from './integration-line'
 import { SlackChannelRow } from './slack-channel'
@@ -36,15 +37,22 @@ export function MessengerBox({ status: initial, editable }: { status: MessengerS
   const kind = status.messenger === 'NONE' ? null : status.messenger
   const product = kind ? MESSENGER_LABEL[kind] : null
 
-  async function send(path: string, method: 'PUT' | 'POST', body?: unknown): Promise<Response | null> {
+  const { ask, dialog } = useConfirm()
+
+  /** `confirm` 이 있으면 저장된 값이 삭제될 때 서버가 알린 영향 줄로 확인 창을 연다(confirm-0101, 리뷰 R-389). [취소]면 null */
+  async function send(path: string, method: 'PUT' | 'POST', body?: unknown, confirm?: Omit<ConfirmSpec, 'lines'>): Promise<Response | null> {
     setBusy(true)
     setDone('')
     setError('')
-    const res = await fetch(path, {
-      method,
-      ...(body === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
-    })
+    const res = await sendWithConfirm(
+      (confirmed) => fetch(withConfirm(path, confirmed), {
+        method,
+        ...(body === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
+      }),
+      (lines) => (confirm ? ask({ ...confirm, lines }) : Promise.resolve(false)),
+    )
     setBusy(false)
+    if (!res) return null
     if (!res.ok) {
       const j = (await res.json().catch(() => null)) as { message?: string } | null
       setError(j?.message ?? t.failed)
@@ -55,7 +63,8 @@ export function MessengerBox({ status: initial, editable }: { status: MessengerS
 
   async function saveMessenger() {
     const hadUrl = status.source === 'SETTING' || status.channel !== null
-    const res = await send('/api/notifications/messenger', 'PUT', { messenger: pick })
+    const label = pick === 'NONE' ? t.messengerNone : MESSENGER_LABEL[pick]
+    const res = await send('/api/notifications/messenger', 'PUT', { messenger: pick }, { title: mc.changeTitle(label), action: mc.change, danger: true })
     if (!res) return
     setStatus((await res.json()) as MessengerStatusDto)
     setEditing(false)
@@ -65,7 +74,7 @@ export function MessengerBox({ status: initial, editable }: { status: MessengerS
 
   /** 빈 값은 지우기(13-147). 돌아오는 것은 연결 상태뿐 — 주소는 없다 */
   async function saveUrl(value: string) {
-    const res = await send('/api/notifications/messenger/url', 'PUT', { url: value })
+    const res = await send('/api/notifications/messenger/url', 'PUT', { url: value }, { title: mc.webhookTitle, action: mc.remove, danger: true })
     if (!res) return
     setStatus((await res.json()) as MessengerStatusDto)
     setUrl('')
@@ -82,6 +91,7 @@ export function MessengerBox({ status: initial, editable }: { status: MessengerS
 
   return (
     <section className="messenger-box" id="messenger" aria-label={t.messengerTitle}>
+      {dialog}
       <span className="messenger-box__label">{t.messengerTitle}</span>
       <div className="messenger-box__body">
         <div className="messenger-box__pick">

@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { MoreMenu } from '@/core/ui/more-menu'
+import { sendWithConfirm, useConfirm, withConfirm } from '@/core/ui/confirm-dialog'
 import type { AttrDefDto } from '../dto'
 import { ko } from '../locales/ko'
 
@@ -24,12 +25,19 @@ export function AttrRowActions({ def, editHref, closeHref, canDelete, editing }:
   const router = useRouter()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const { ask, dialog } = useConfirm()
 
+  // 값을 입력한 자산이 있으면 서버가 409 와 영향 줄을 돌려주고 확인 창을 연다(confirm-0101, 리뷰 R-389). 0대면 바로 삭제한다
   async function remove() {
     setBusy(true)
     setError('')
-    const res = await fetch(`/api/classification/attr-defs/${def.id}`, { method: 'DELETE' })
+    const url = `/api/classification/attr-defs/${def.id}`
+    const res = await sendWithConfirm(
+      (confirmed) => fetch(withConfirm(url, confirmed), { method: 'DELETE' }),
+      (lines) => ask({ title: ko.attrDeleteTitle(def.label), lines, action: ko.remove, danger: true, returnFocus: attrMoreButtonId(def.id) }),
+    )
     setBusy(false)
+    if (!res) return
     if (!res.ok) {
       const j = await res.json().catch(() => ({ message: ko.attrRemoveFailed }))
       setError(j.message ?? ko.attrRemoveFailed)
@@ -51,15 +59,19 @@ export function AttrRowActions({ def, editHref, closeHref, canDelete, editing }:
         </Link>
         {canDelete && (
           <MoreMenu
-            label={ko.attrMore(def.label)} buttonClass="btn btn--sm more__btn" row
+            label={ko.attrMore(def.label)} buttonClass="btn btn--sm more__btn" row buttonId={attrMoreButtonId(def.id)}
             items={[{ label: ko.remove, danger: true, disabled: busy, onSelect: remove }]}
           />
         )}
       </span>
       {error && <p className="attr-def__error" role="alert">{error}</p>}
+      {dialog}
     </>
   )
 }
+
+/** 줄의 ⋯ 단추 id — 삭제 확인 창을 닫으면 포커스를 여기로 돌려준다(메뉴의 "삭제" 는 닫혀 사라진다) */
+const attrMoreButtonId = (id: string) => `attr-more-${id}`
 
 /** 줄의 "수정" 단추 id — 수정 칸이 닫히면 초점을 여기로 돌려준다 */
 export const attrEditButtonId = (id: string) => `attr-edit-${id}`

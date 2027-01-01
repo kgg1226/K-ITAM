@@ -4,7 +4,7 @@
 import { prisma } from '@/core/infra/db'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { canManageEol, canReadEol } from '@/core/domain/auth/policy'
-import { Invalid, NotFound } from '@/core/domain/errors'
+import { Invalid, NotFound, requireConfirm } from '@/core/domain/errors'
 import { dayOf, daysBetween, kstDayOf, kstStamp, kstToday } from '@/core/domain/day'
 import { writeChangeLog } from '@/core/app/record/change-log'
 import { getAssetOs, listOsAssets } from '@/modules/lifecycle/reads'
@@ -294,8 +294,15 @@ export async function upsertHwSupport(
  * 지우면 그 모델의 이미 끝난 자산이 업그레이드·교체에서 **판정 보류로 떨어진다.**
  * 행에 있던 `updatedBy` 도 함께 사라지므로, 지운 행 전체를 `before` 에 담아 남긴다.
  */
-export async function deleteHwSupport(ctx: Ctx, id: string): Promise<void> {
+export async function deleteHwSupport(ctx: Ctx, id: string, opts: { confirmed?: boolean } = {}): Promise<void> {
   requireManage(ctx)
+  const row = await prisma.hwSupport.findUnique({ where: { id }, select: { model: true } })
+  if (!row) throw new NotFound()
+  // 판정이 달라지는 자산 — 모델 값으로 업그레이드 · 교체를 판정한 그 모델의 자산은 판정 보류가 된다(confirm-0101, 리뷰 R-389).
+  // 기기 값으로 판정한 자산은 그대로다. 판정 목록과 같은 계산(`listEolAssets`)을 요청할 때 한 번 한다
+  const changed = opts.confirmed ? 0 : (await listEolAssets(ctx)).rows
+    .filter((r) => r.model === row.model && (r.verdict === 'UPGRADE' || r.verdict === 'REPLACE') && r.source !== 'DEVICE').length
+  requireConfirm(opts.confirmed ?? false, [changed > 0 && ko.hwDeleteHold(changed)])
   await prisma.$transaction(async (tx) => {
     const before = await tx.hwSupport.findUnique({ where: { id } })
     if (!before) throw new NotFound()

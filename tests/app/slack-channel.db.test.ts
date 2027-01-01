@@ -5,7 +5,7 @@ import { randomBytes } from 'node:crypto'
 import { prisma } from '@/core/infra/db'
 import { log } from '@/core/infra/log'
 import { open } from '@/core/infra/secret-box'
-import { Conflict, Invalid, NotFound } from '@/core/domain/errors'
+import { Conflict, Invalid, NeedsConfirm, NotFound } from '@/core/domain/errors'
 import { flushNotifications, notify, postMessenger } from '@/core/app/notify'
 import { getMessengerStatus, saveMessenger, saveWebhookUrl, sendMessengerTest } from '@/core/app/notify/settings'
 import { postSlackChannel, resealSlackToken, type SlackFetch } from '@/core/app/notify/slack'
@@ -133,7 +133,7 @@ describe('채널 조회', () => {
     delete process.env.DATA_ENCRYPTION_KEY
     await expect(saveSlackChannel(su, { token: TOKEN, channelId: 'C0IT' }, f)).rejects.toThrow('암호화 키(DATA_ENCRYPTION_KEY)가 없어')
     expect((await getMessengerStatus(su)).canSeal).toBe(false)
-    await saveMessenger(su, 'TEAMS')
+    await saveMessenger(su, 'TEAMS', { confirmed: true })
     await expect(listSlackChannels(su, { token: TOKEN }, f)).rejects.toThrow('메신저가 Slack 일 때만')
     expect(asked).toEqual([])
     expect(await prisma.slackConnection.count()).toBe(0)
@@ -190,15 +190,41 @@ describe('저장 · 변경 · 지우기', () => {
 
   it('지우기 — 토큰과 채널을 함께. 메신저를 바꿔도 함께 지운다', async () => {
     await saveSlackChannel(su, { token: TOKEN, channelId: 'C0IT' }, slack().f)
-    await deleteSlackChannel(su)
+    await deleteSlackChannel(su, { confirmed: true })
     expect(await getMessengerStatus(su)).toMatchObject({ state: 'NOT_SET', channel: null })
     expect((await history()).at(-1)).toMatchObject({ action: 'DELETE', label: 'Slack 발송 채널 #it-알림 삭제', before: { slackChannel: '#it-알림' }, after: null })
     await expect(deleteSlackChannel(su)).rejects.toBeInstanceOf(NotFound)
     await saveSlackChannel(su, { token: TOKEN, channelId: 'C0IT' }, slack().f)
-    await saveMessenger(su, 'TEAMS')
+    await saveMessenger(su, 'TEAMS', { confirmed: true })
     expect(await prisma.slackConnection.count()).toBe(0)
     const log = await prisma.changeLog.findFirstOrThrow({ where: { entityId: 'messenger' } })
     expect(log.label).toBe('메신저 Slack → Microsoft Teams · Slack 발송 채널 삭제')
+  })
+
+  it('발송 채널 삭제 · 메신저 변경 · 웹훅 주소 삭제는 확인 표시가 없으면 409 와 영향 줄, 값은 그대로(confirm-0101, 13-431 · 리뷰 R-389)', async () => {
+    await saveSlackChannel(su, { token: TOKEN, channelId: 'C0IT' }, slack().f)
+    const lines = async (p: Promise<unknown>) => {
+      const e = await p.catch((x: unknown) => x)
+      expect(e).toBeInstanceOf(NeedsConfirm)
+      return (e as NeedsConfirm).lines
+    }
+    expect(await lines(deleteSlackChannel(su))).toEqual(['Slack 토큰도 삭제됩니다.', '메신저로 알림을 발송하지 않습니다.'])
+    // 서버 설정의 웹훅 주소가 있으면 그쪽으로 발송한다는 줄
+    process.env.SLACK_WEBHOOK_URL = HOOK
+    expect(await lines(deleteSlackChannel(su))).toEqual(['Slack 토큰도 삭제됩니다.', '서버 설정의 웹훅 주소로 발송합니다.'])
+    delete process.env.SLACK_WEBHOOK_URL
+    expect(await lines(saveMessenger(su, 'TEAMS'))).toEqual(['저장된 발송 채널이 삭제됩니다.'])
+    expect(await prisma.slackConnection.count()).toBe(1)
+    expect(await history()).toHaveLength(1)
+    // 웹훅 주소만 저장된 경우
+    await deleteSlackChannel(su, { confirmed: true })
+    await saveWebhookUrl(su, HOOK)
+    expect(await lines(saveWebhookUrl(su, ''))).toEqual(['메신저로 알림을 발송하지 않습니다.'])
+    expect(await lines(saveMessenger(su, 'NONE'))).toEqual(['저장된 웹훅 주소가 삭제됩니다.'])
+    expect(await webhookOf()).toBe(HOOK)
+    // 저장된 것이 없으면 확인 없이 변경한다
+    await saveWebhookUrl(su, '', { confirmed: true })
+    expect(await saveMessenger(su, 'TEAMS')).toMatchObject({ messenger: 'TEAMS' })
   })
 
   it('암호화 키를 바꾼 뒤 다시 잠근다 — 앞 키로 열고 지금 키로', async () => {
@@ -235,7 +261,7 @@ describe('발송', () => {
     expect(s.asked[0]!.params.get('unfurl_links')).toBe('false')
     expect(s.asked.map((a) => String(a.init.body)).join()).not.toContain(encodeURIComponent('비밀'))
     // 채널을 지우면 서버 설정 웹훅으로 돌아간다
-    await deleteSlackChannel(su)
+    await deleteSlackChannel(su, { confirmed: true })
     await postMessenger('x')
     expect(others).toEqual([HOOK])
   })

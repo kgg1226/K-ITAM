@@ -10,7 +10,8 @@ import type { Ctx } from '@/core/domain/auth/ctx'
 import {
   isSuperadmin, canAssignManager, canManageAccount, canReadKeyRoleList, canDeleteJobRole, canDeleteOrg, canManageAccessLocation, canManageDirectory, canSeeAccessLocation, canManageJobGrade, canMarkPersonLeft, canReadDirectory, canReadJobGrade, canRegisterAsset, canSeeField,
 } from '@/core/domain/auth/policy'
-import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
+import { Conflict, Forbidden, Invalid, NotFound, requireConfirm } from '@/core/domain/errors'
+import { countJobDefaultPlans } from '@/core/app/account/job-defaults'
 import { LEAVE_BLOCKING_STATUSES } from '@/core/domain/asset/rules'
 import { writeChangeLog, writeCollectChangeLog } from '@/core/app/record/change-log'
 import { daysBetween, dayOf, dayToDate, kstDayStart, kstToday, shiftDayYears, shiftDays } from '@/core/domain/day'
@@ -1136,7 +1137,7 @@ export async function updateJobRole(
   return { regraded: updated }
 }
 
-export async function deleteJobRole(ctx: Ctx, id: string): Promise<void> {
+export async function deleteJobRole(ctx: Ctx, id: string, opts: { confirmed?: boolean } = {}): Promise<void> {
   requireDeleteJobRole(ctx)
   await prisma.$transaction(async (tx) => {
     const row = await tx.jobRole.findUnique({ where: { id } })
@@ -1152,6 +1153,9 @@ export async function deleteJobRole(ctx: Ctx, id: string): Promise<void> {
       throw new Conflict(`이 직무의 등급을 물려받은 자산이 ${assets}건 있어 삭제할 수 없습니다.`)
     }
 
+    // 기본 라이선스 지정도 함께 삭제된다 — 있으면 확인(confirm-0101, 리뷰 R-389)
+    const defaults = await countJobDefaultPlans(tx, id)
+    requireConfirm(opts.confirmed ?? false, [defaults > 0 && ko.roleDeleteDefaults(defaults)])
     await tx.jobRole.delete({ where: { id } })
     await writeChangeLog(tx, ctx, {
       entity: 'job_role', entityId: id, type: 'ROLE_DELETE',

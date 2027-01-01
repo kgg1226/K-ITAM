@@ -25,6 +25,24 @@ export class Conflict extends Error {
   }
 }
 
+/**
+ * 영향이 있는 동작을 확인 표시 없이 요청했다(rulebook 04-ui "확인 창", 03-decisions 13-431 · 리뷰 R-389). Conflict 이므로 409 이고,
+ * 본문에 영향 줄(숫자는 서버가 계산한 것)을 싣는다 — 화면은 그 줄로 확인 창을 열고, 실행하면 확인 표시(`?confirm=1`)를 붙여 다시 보낸다.
+ * 데이터는 바꾸지 않는다. 영향이 0이면 던지지 않는다.
+ */
+export class NeedsConfirm extends Conflict {
+  constructor(readonly lines: string[]) {
+    super('영향이 있어 확인이 필요합니다.')
+    this.name = 'NeedsConfirm'
+  }
+}
+
+/** 확인 표시가 없고 영향 줄이 있으면 던진다 — service 가 트랜잭션 안에서 영향을 센 뒤 부른다 */
+export function requireConfirm(confirmed: boolean, lines: readonly (string | null | false | undefined)[]): void {
+  const shown = lines.filter((l): l is string => typeof l === 'string' && l !== '')
+  if (!confirmed && shown.length > 0) throw new NeedsConfirm(shown)
+}
+
 /** 409 본문에 싣는 겹친 자산 — 이 세 칸만 내보낸다(절대 규칙 2) */
 export type DuplicateAssetDto = { field: 'assetNo' | 'serial'; id: string; assetNo: string }
 

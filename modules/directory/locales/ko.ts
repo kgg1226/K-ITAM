@@ -1,8 +1,12 @@
+import { countText } from '@/core/domain/money-view'
 // 화면 문구를 한곳에 모은다. JSX 에 한국어를 직접 박지 않는다.
 import { common } from '@/core/locales/ko'
 import type { ImportGuideSpec } from '@/core/ui/import-guide'
 
 export const ko = {
+  // 직무 삭제 확인 창(confirm-0101 "새로 표시하는 곳", 리뷰 R-389)
+  roleDeleteTitle: (name: string) => `'${name}' 직무를 삭제합니까?`,
+  roleDeleteDefaults: (n: number) => `기본 라이선스 ${countText(n)}개의 지정도 삭제됩니다.`,
   // 업무 안내의 단계 이름(flows/core-common 49 · 리뷰 R-343)
   dirTaskStep: { personAdd: '임직원 추가', personLeave: '퇴사 처리', personLeaveConfirm: '퇴사 확정', myAssets: '내 자산 · 계정' },
   /** 대시보드 시작 순서의 단계(flows/core-common 49, screens/lifecycle-dashboard "시작 순서", 리뷰 R-342) */

@@ -2,6 +2,9 @@ import { common } from '@/core/locales/ko'
 import type { ImportGuideSpec } from '@/core/ui/import-guide'
 
 export const ko = {
+  // 허용 IP 삭제 확인 창(confirm-0101 "새로 표시하는 곳", 리뷰 R-389)
+  allowDeleteTitle: (cidr: string) => `'${cidr}' 를 허용 목록에서 삭제합니까?`,
+  allowDeleteBlocks: 'IP 제한 대상은 이 주소에서 접속할 수 없습니다.',
   ...common,
 
   // ── 접속 위치 기록(screens "접속 위치", 03-flows 30, 03-decisions 13-257 · 리뷰 R-195) ──

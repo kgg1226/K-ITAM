@@ -316,7 +316,7 @@ describe('관리자 설정 › 알림 · 메신저 — 웹훅 주소 칸(13-147,
     await saveWebhookUrl(editor, HOOK)
     expect(await prisma.changeLog.count({ where: { entityId: 'messengerWebhookUrl' } })).toBe(1)
     // 빈 값은 지우기 — "지웠다", 다시 연결 안 됨
-    expect(await saveWebhookUrl(editor, '   ')).toMatchObject({ state: 'NOT_SET', source: 'NONE', tail: null })
+    expect(await saveWebhookUrl(editor, '   ', { confirmed: true })).toMatchObject({ state: 'NOT_SET', source: 'NONE', tail: null })
     expect((await prisma.appSetting.findUniqueOrThrow({ where: { id: 1 }, select: { messengerWebhookUrl: true } })).messengerWebhookUrl).toBeNull()
     const labels = (await prisma.changeLog.findMany({ where: { entityId: 'messengerWebhookUrl' }, orderBy: { at: 'asc' } })).map((l) => l.label)
     expect(labels).toEqual(['Slack 웹훅 주소를 변경했다', 'Slack 웹훅 주소를 삭제했다'])
@@ -391,7 +391,7 @@ describe('관리자 설정 › 알림 · 메신저 — 웹훅 주소 칸(13-147,
 describe('관리자 설정 › 알림 · 메신저 — 메신저 선택(13-281, 리뷰 R-234)', () => {
   it('바꾸면 넣어 둔 주소를 지우고 이력 한 줄(주소 값 없음), 새 메신저의 꼴만 받는다', async () => {
     await saveWebhookUrl(editor, HOOK)
-    const dto = await saveMessenger(editor, 'TEAMS')
+    const dto = await saveMessenger(editor, 'TEAMS', { confirmed: true })
     expect(dto).toMatchObject({ messenger: 'TEAMS', state: 'NOT_SET', source: 'NONE', tail: null })
     const row = await prisma.appSetting.findUniqueOrThrow({ where: { id: 1 }, select: { messenger: true, messengerWebhookUrl: true } })
     expect(row).toEqual({ messenger: 'TEAMS', messengerWebhookUrl: null })
@@ -400,7 +400,7 @@ describe('관리자 설정 › 알림 · 메신저 — 메신저 선택(13-281, 
     expect(log[0]).toMatchObject({ label: '메신저 Slack → Microsoft Teams · 웹훅 주소 삭제', before: { messenger: 'SLACK' }, after: { messenger: 'TEAMS' } })
     expect(JSON.stringify(log)).not.toContain('secretEXAMPLE')
     // 같은 값이면 아무것도 바꾸지 않는다
-    await saveMessenger(editor, 'TEAMS')
+    await saveMessenger(editor, 'TEAMS', { confirmed: true })
     expect(await prisma.changeLog.count({ where: { entityId: 'messenger' } })).toBe(1)
     // Teams 꼴만 받는다
     await expect(saveWebhookUrl(editor, HOOK)).rejects.toThrow('Microsoft Teams 에서 만든 웹훅 주소만')
@@ -408,7 +408,7 @@ describe('관리자 설정 › 알림 · 메신저 — 메신저 선택(13-281, 
   })
 
   it('Teams 는 적응형 카드, Google Chat 은 text 로 같은 한 줄을 보낸다', async () => {
-    await saveMessenger(editor, 'TEAMS')
+    await saveMessenger(editor, 'TEAMS', { confirmed: true })
     await saveWebhookUrl(editor, TEAMS)
     const bodies: unknown[] = []
     const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
@@ -418,7 +418,7 @@ describe('관리자 설정 › 알림 · 메신저 — 메신저 선택(13-281, 
     })
     try {
       await postMessenger('[K-ITAM] 분실 신고 1건')
-      await saveMessenger(editor, 'GOOGLE_CHAT')
+      await saveMessenger(editor, 'GOOGLE_CHAT', { confirmed: true })
       await saveWebhookUrl(editor, GCHAT)
       await postMessenger('[K-ITAM] 분실 신고 1건')
     } finally {
@@ -440,7 +440,7 @@ describe('관리자 설정 › 알림 · 메신저 — 메신저 선택(13-281, 
     const pending = await prisma.notificationLog.findFirstOrThrow({ select: { id: true, channel: true, result: true, retryCount: true } })
     expect(pending).toMatchObject({ channel: 'SLACK', result: 'PENDING', retryCount: 1 })
     // Teams 로 바꾼다 — 기다리는 줄은 지워지지도 끝나지도 않는다
-    await saveMessenger(editor, 'TEAMS')
+    await saveMessenger(editor, 'TEAMS', { confirmed: true })
     await saveWebhookUrl(editor, TEAMS)
     expect(await prisma.notificationLog.findUniqueOrThrow({ where: { id: pending.id }, select: { result: true } })).toEqual({ result: 'PENDING' })
     const urls: string[] = []
@@ -457,7 +457,7 @@ describe('관리자 설정 › 알림 · 메신저 — 메신저 선택(13-281, 
     expect(urls).toEqual([TEAMS])
     expect(await prisma.notificationLog.findUniqueOrThrow({ where: { id: pending.id }, select: { result: true } })).toEqual({ result: 'SENT' })
     // 사용 안 함 — 메신저로 보낼 종류라도 알림함으로만(SYSTEM)
-    await saveMessenger(editor, 'NONE')
+    await saveMessenger(editor, 'NONE', { confirmed: true })
     expect(await getMessengerStatus(a)).toMatchObject({ messenger: 'NONE', state: 'OFF' })
     await notify({ kind: 'LOST_REPORTED', title: '분실 신고 2', body: 'b', href: null })
     const last = await prisma.notificationLog.findFirstOrThrow({ where: { title: '분실 신고 2' }, select: { channel: true } })

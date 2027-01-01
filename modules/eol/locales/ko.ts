@@ -1,6 +1,10 @@
+import { countText } from '@/core/domain/money-view'
 import { common } from '@/core/locales/ko'
 
 export const ko = {
+  // 상위 OS 삭제 확인 창(confirm-0101 "새로 표시하는 곳", 리뷰 R-389)
+  hwDeleteTitle: (model: string) => `'${model}' 의 상위 OS를 삭제합니까?`,
+  hwDeleteHold: (n: number) => `자산 ${countText(n)}대가 "판정 보류"로 변경됩니다.`,
   ...common,
 
   title: '보안 지원 종료',
