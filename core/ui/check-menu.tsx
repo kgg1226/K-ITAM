@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react'
 import { common } from '@/core/locales/ko'
+import { useKeepInView } from './keep-in-view'
 
 export type CheckOption = { value: string; label: string }
 
@@ -24,6 +25,8 @@ export function CheckMenu({ name, label, options, selected, allLabel, emptyToken
 }) {
   const [picked, setPicked] = useState<string[]>([...selected])
   const root = useRef<HTMLDetailsElement>(null)
+  const [open, setOpen] = useState(false)
+  const panel = useKeepInView<HTMLDivElement>(open)
   const labelId = useId()
   const initial = useRef([...selected].sort().join('\u0000'))
 
@@ -42,6 +45,7 @@ export function CheckMenu({ name, label, options, selected, allLabel, emptyToken
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close() }
     // 닫힐 때 한 번 보낸다 — 바뀐 것이 없으면 그대로 둔다
     const onToggle = () => {
+      setOpen(el.open)
       if (el.open) return
       const now = [...el.querySelectorAll<HTMLInputElement>('input[type=checkbox]:checked')].map((i) => i.value).sort().join('\u0000')
       if (now !== initial.current) el.closest('form')?.requestSubmit()
@@ -64,7 +68,7 @@ export function CheckMenu({ name, label, options, selected, allLabel, emptyToken
         <summary className="check-menu__btn" aria-label={`${label}: ${summary}`} title={summary}>
           <span className="check-menu__text">{summary}</span>
         </summary>
-        <div className="check-menu__panel">
+        <div ref={panel} className="check-menu__panel">
           <p className="check-menu__note">{common.filterOp.menuNote}</p>
           {options.map((o) => (
             <label key={o.value} className="check-menu__item">

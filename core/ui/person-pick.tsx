@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react'
 import { common } from '@/core/locales/ko'
+import { useKeepInView } from './keep-in-view'
 import { isSendEnter } from './enter-key'
 
 /** 후보 한 줄 — 서버(`/api/directory/people?pick=`)가 보내는 모양 그대로 */
@@ -178,6 +179,7 @@ export function PersonPickMenu({ name, label, source, selected, allLabel, extras
   }, [open, picked])
   const close = () => { if (open) { pending.current = true; setOpen(false) } }
   useOutside(root, open, close)
+  const panel = useKeepInView<HTMLDivElement>(open)
 
   return (
     <div className="check-menu pick" role="group" aria-labelledby={labelId} data-defer-submit ref={root}>
@@ -190,7 +192,7 @@ export function PersonPickMenu({ name, label, source, selected, allLabel, extras
           <span className="check-menu__text">{summary}</span>
         </button>
         {open && (
-          <div className="check-menu__panel">
+          <div ref={panel} className="check-menu__panel">
             <p className="check-menu__note">{common.filterOp.menuNote}</p>
             {picked.length > 0 && (
               <ul className="pick__chips">
@@ -256,6 +258,7 @@ export function PersonPick({ id, name, source, value, onChange, skip = [], requi
   }, [now])
   const close = () => setOpen(false)
   useOutside(root, open, close)
+  const pop = useKeepInView<HTMLDivElement>(open)
   return (
     <div className="pick pick--one" ref={root} data-defer-submit={submitOnChange ? '' : undefined}>
       <div className="pick__field">
@@ -269,7 +272,7 @@ export function PersonPick({ id, name, source, value, onChange, skip = [], requi
         {now && !disabled && <button type="button" className="pick__clear" aria-label={t.clear(now.name)} onClick={() => set(null)}>×</button>}
       </div>
       {open && (
-        <div className="pick__pop">
+        <div ref={pop} className="pick__pop">
           <PickPanel
             source={source} label={label} skip={new Set(skip)} extras={extras} blockedTag={blockedTag} searchLabel={searchLabel}
             onPick={(v) => { set(v.person ?? { id: v.value, name: v.label, orgName: null, status: 'ACTIVE' }); setOpen(false) }} onClose={close}
@@ -324,6 +327,7 @@ export function PersonPickChips({ source, value, onChange, label, disabled, tool
   const [grab] = useState(Boolean(focusOnMount))
   useEffect(() => { if (grab) input.current?.focus() }, [grab])
   useOutside(root, open, close)
+  const pop = useKeepInView<HTMLDivElement>(open)
   const chosen = new Set(value.map((p) => p.id))
   const items = rows ?? []
   const typed = q.trim() !== ''
@@ -378,7 +382,7 @@ export function PersonPickChips({ source, value, onChange, label, disabled, tool
           onChange={(e) => { setQ(e.target.value); setActive(-1); setOpen(true) }} onKeyDown={onKeyDown}
         />
         {open && (
-          <div className="pick__pop">
+          <div ref={pop} className="pick__pop">
             <ul id={listId} role="listbox" aria-label={t.results} aria-multiselectable="true" className="pick__list">
               {items.map((p, i) => (
                 <li

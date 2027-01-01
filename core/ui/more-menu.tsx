@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { common } from '@/core/locales/ko'
 import { freshFilterClick, type FreshFilter } from './filter-link'
+import { useKeepInView } from './keep-in-view'
 
 /**
  * 더 보기(⋯) 안의 한 줄. 서버 화면은 링크(`href`)만 넘길 수 있다. 클라이언트 화면은 누르면 바로 하는 일(`onSelect` — 순서 바꾸기 ·
@@ -47,6 +48,7 @@ export function MoreMenu({ items, buttonClass = 'btn more__btn', label = common.
   const router = useRouter()
   const root = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
+  const pop = useKeepInView<HTMLElement>(open)
 
   useEffect(() => {
     if (!open) return
@@ -73,7 +75,7 @@ export function MoreMenu({ items, buttonClass = 'btn more__btn', label = common.
       >
         ⋯
       </button>
-      <nav className={open ? 'pop pop--more' : 'pop pop--more pop--closed'} aria-label={label}>
+      <nav ref={pop} className={open ? 'pop pop--more' : 'pop pop--more pop--closed'} aria-label={label}>
         {items.map((m) => {
           const cls = m.danger ? 'pop__item pop__item--danger' : 'pop__item'
           return 'href' in m ? (

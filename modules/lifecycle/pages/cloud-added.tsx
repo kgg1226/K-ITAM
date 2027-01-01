@@ -143,7 +143,7 @@ export function CloudAddedTable({ rows, classes, locale, onlyLink = false }: {
                       )}
                       {r.link?.kind === 'many' && <span className="cloud-check__link">{t.linkSame(r.link.count)}</span>}
                     </td>
-                    <td>{r.type}</td>
+                    <td title={r.type}>{r.type}</td>
                     <td>{r.region}</td>
                     <td className={r.tags ? undefined : 'form-help'} title={r.tags || undefined}>{r.tags || t.noTags}</td>
                     <td className="cloud-check__actcol">
