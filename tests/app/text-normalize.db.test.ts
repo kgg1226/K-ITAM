@@ -109,7 +109,7 @@ describe('연속 공백 · 탭 · 보이지 않는 글자와 검색어의 · (13
     ['탭', '경영\t지원팀', '시트\t관리', 'SN-403\tA'],
     ['방향 표시 U+200E', '경영 지원팀\u200E', '\u200E시트 관리', 'SN-403 A\u200E'],
     ['전각 공백 U+3000', '경영\u3000지원팀', '시트\u3000관리', 'SN-403\u3000A'],
-  ])('같은 이름을 %s 로 등록하면 조직 · 소프트웨어 · 시리얼 모두 409', async (_name, org, software, serial) => {
+  ])('%s — 같은 이름의 조직 · 소프트웨어 · 시리얼은 409', async (_name, org, software, serial) => {
     expect((await post(orgsPost, '/api/directory/orgs', { parentId: null, name: '경영 지원팀' })).status).toBe(201)
     expect((await post(orgsPost, '/api/directory/orgs', { parentId: null, name: org })).status).toBe(409)
     expect((await post(softwarePost, '/api/account/software', { ...sw, name: '시트 관리' })).status).toBe(201)
