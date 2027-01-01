@@ -4,7 +4,7 @@
  * 이 파일은 훅이 없어 서버 화면(자산)과 클라이언트 틀(core/ui/import-flow) 양쪽에서 그린다. 상자 닫기만 클라이언트 조각(`import-guide-dismiss`)이다.
  */
 
-import { ImportTagsDismiss } from './import-guide-dismiss'
+import { ImportTagsPop } from './import-tags-pop'
 
 /** 형식 태그 — `items` 가 있으면 "이름 n" 숫자 태그이고, 눌러 펼치면 목록이 보인다. `note` 는 목록 끝의 보조 한 줄(개수에 넣지 않는다) */
 export type ImportTag = string | { label: string; items: readonly string[]; note?: string }
@@ -24,7 +24,7 @@ const MARK: Record<ImportRule['mark'], string> = { match: '✓', none: '—', ba
 
 /**
  * 형식 태그 줄. 숫자 태그는 `<details>` 라 키보드(Tab · Enter · Space)와 스크린 리더로 목록을 연다 — `title` 에만 두지 않는다(04-ui 접근성).
- * 한 줄 안의 숫자 태그는 같은 `name` 이라 하나를 열면 다른 것은 닫힌다. Esc · 상자 밖 클릭으로 닫는 것은 `ImportTagsDismiss`(리뷰 R-399).
+ * 한 줄 안의 숫자 태그는 같은 `name` 이라 하나를 열면 다른 것은 닫힌다. 상자를 화면 안에 두고 Esc · 상자 밖 클릭으로 닫는 것은 `ImportTagsPop`(리뷰 R-399).
  */
 export function ImportTags({ id, tags }: { id: string; tags: readonly ImportTag[] }) {
   return (
@@ -40,7 +40,7 @@ export function ImportTags({ id, tags }: { id: string; tags: readonly ImportTag[
           </details>
         </li>
       ))}
-      {tags.some((tag) => typeof tag !== 'string') && <ImportTagsDismiss listId={id} />}
+      {tags.some((tag) => typeof tag !== 'string') && <ImportTagsPop listId={id} />}
     </ul>
   )
 }

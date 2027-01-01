@@ -16,25 +16,34 @@ export function useKeepInView<T extends HTMLElement>(open: boolean) {
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
-    const reset = () => { el.style.removeProperty('translate'); el.style.removeProperty('max-width') }
-    if (!open) { reset(); return }
-    let last = -1
-    const place = () => {
-      reset()
-      const vw = document.documentElement.clientWidth
-      const max = popMaxWidth(vw)
-      if (el.getBoundingClientRect().width > max) el.style.maxWidth = `${max}px`
-      const r = el.getBoundingClientRect()
-      const dx = popShift(r.left, r.right, vw)
-      if (dx !== 0) el.style.setProperty('translate', `${dx}px 0`)
-      last = r.width
-    }
-    place()
-    // 내용이 늦게 채워져 폭이 바뀌면(사람 선택의 검색 결과) 다시 잰다. 폭이 그대로면 건너뛴다 — 다시 재며 바꾼 max-width 로 되풀이하지 않게
-    const ro = new ResizeObserver(() => { if (el.getBoundingClientRect().width !== last) place() })
-    ro.observe(el)
-    window.addEventListener('resize', place)
-    return () => { ro.disconnect(); window.removeEventListener('resize', place) }
+    if (!open) { resetInView(el); return }
+    return keepInView(el)
   }, [open])
   return ref
+}
+
+function resetInView(el: HTMLElement) { el.style.removeProperty('translate'); el.style.removeProperty('max-width') }
+
+/**
+ * `useKeepInView` 의 본체 — 훅을 쓸 수 없는 곳(서버 화면이 그린 `<details>` 의 상자, R-399 숫자 태그)은 열릴 때 이것을 직접 부른다.
+ * 돌려준 함수를 부르면 관찰을 멈추고 위치를 원래대로 둔다.
+ */
+export function keepInView(el: HTMLElement): () => void {
+  let last = -1
+  const place = () => {
+    resetInView(el)
+    const vw = document.documentElement.clientWidth
+    const max = popMaxWidth(vw)
+    if (el.getBoundingClientRect().width > max) el.style.maxWidth = `${max}px`
+    const r = el.getBoundingClientRect()
+    const dx = popShift(r.left, r.right, vw)
+    if (dx !== 0) el.style.setProperty('translate', `${dx}px 0`)
+    last = r.width
+  }
+  place()
+  // 내용이 늦게 채워져 폭이 바뀌면(사람 선택의 검색 결과) 다시 잰다. 폭이 그대로면 건너뛴다 — 다시 재며 바꾼 max-width 로 되풀이하지 않게
+  const ro = new ResizeObserver(() => { if (el.getBoundingClientRect().width !== last) place() })
+  ro.observe(el)
+  window.addEventListener('resize', place)
+  return () => { ro.disconnect(); window.removeEventListener('resize', place); resetInView(el) }
 }
