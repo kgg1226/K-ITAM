@@ -89,7 +89,7 @@ export function PersonAssign({ personId }: { personId: string }) {
       <label className="inline-check">
         <input type="checkbox" checked={a.id in picked} onChange={() => toggle(a)} />
         <span className="person-assign__no">{a.assetNo}</span>
-        <span className="person-assign__name">{a.name}</span>
+        <span className="person-assign__name" title={a.name}>{a.name}</span>
       </label>
       {a.className && <span className="person-assign__class">{a.className}</span>}
     </div>
