@@ -4,6 +4,7 @@ import { pageRange, type PageRange } from '@/core/domain/page-range'
 import { headerIndex, headerKey } from '@/core/domain/csv/header'
 import { DAY_RE, RENEW_SOON_DAYS, daysBetween, isRealDay, readImportDay, shiftDays } from '@/core/domain/day'
 import { termEndDay, termOf } from '@/core/domain/contract-term'
+import { readMoneyInput } from '@/core/domain/money-input'
 import type { IncidentStatus, OpStatus } from '@/core/domain/asset/types'
 import {
   disposalLoss, endedOnOf, lifeMonths, monthlyDepreciation, residualAt, type DepreciationAsset,
@@ -1804,9 +1805,12 @@ export function readPurchaseHeader(cells: readonly string[]): { at: Record<Purch
   return missing.length > 0 ? { missing } : { at }
 }
 
-/** 구매가 칸 — 쉼표를 걷은 0 이상 원 단위 정수. 틀리면 null */
+/**
+ * 구매가 칸 — 0 이상 원 단위 정수. 화면 칸과 같은 해석(`readMoneyInput` — 세 자리 쉼표 · `₩` · "원" · `.00` 을 제외, 13-440 · 리뷰 R-401)이고
+ * 해석할 수 없으면(0이 아닌 소수 · 음수 · `1,2,3` 같은 쉼표) null
+ */
 export function parsePurchasePrice(v: string): string | null {
-  const t = v.replaceAll(',', '').trim()
+  const t = readMoneyInput(v, { currency: 'KRW', whole: true })
   if (!/^\d+$/.test(t)) return null
   const n = BigInt(t)
   return n < PURCHASE_IMPORT_MAX_PRICE ? n.toString() : null

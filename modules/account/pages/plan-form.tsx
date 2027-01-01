@@ -111,7 +111,7 @@ export function PlanForm({ softwareId, plan, mode, showPrice, closeHref, default
       <div className="plan-form__field">
         <label htmlFor="plan-seats">{ko.seatCap}</label>
         <input
-          id="plan-seats" inputMode="numeric" pattern="\d*" autoComplete="off" value={f.seatTotal} placeholder={ko.seatUnlimited}
+          id="plan-seats" inputMode="numeric" autoComplete="off" value={f.seatTotal} placeholder={ko.seatUnlimited}
           aria-describedby="plan-seats-help" onChange={(e) => setF({ ...f, seatTotal: e.target.value })}
         />
         <small id="plan-seats-help">{ko.seatEmptyHelp}</small>

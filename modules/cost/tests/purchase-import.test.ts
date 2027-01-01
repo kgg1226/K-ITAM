@@ -17,9 +17,19 @@ describe('구매가 칸', () => {
     expect(parsePurchasePrice('007')).toBe('7')
     expect(parsePurchasePrice('-1')).toBeNull()
     expect(parsePurchasePrice('12.5')).toBeNull()
-    expect(parsePurchasePrice('₩1000')).toBeNull()
     expect(parsePurchasePrice('1000000000000')).toBeNull()
     expect(parsePurchasePrice('999999999999')).toBe('999999999999')
+  })
+
+  // 화면 칸과 같은 해석(13-440 ④ · 리뷰 R-401) — 수정 전에는 셋 다 오류 행이고 `1,2,3` 은 123 으로 받았다
+  it('₩ · "원" · .00 을 제외하고 해석하고, 세 자리가 아닌 쉼표와 0이 아닌 소수는 오류다', () => {
+    expect(parsePurchasePrice('₩1,200,000')).toBe('1200000')
+    expect(parsePurchasePrice('1,200,000원')).toBe('1200000')
+    expect(parsePurchasePrice('1,200,000.00')).toBe('1200000')
+    expect(parsePurchasePrice('1,2,3')).toBeNull()
+    expect(parsePurchasePrice('1200000.50')).toBeNull()
+    expect(parsePurchasePrice('$1,200')).toBeNull()
+    expect(parsePurchasePrice('-₩5,000')).toBeNull()
   })
 })
 

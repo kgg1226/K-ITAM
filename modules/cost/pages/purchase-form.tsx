@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useId, useRef, useState } from 'react'
 import { ko } from '../locales/ko'
 import { DateInput } from '@/core/ui/date-input'
+import { readMoneyInput } from '@/core/domain/money-input'
 
 const d = ko.dash
 
@@ -30,6 +31,8 @@ export function PurchaseForm({ assetId, version, price, day, empty, children }: 
   const [error, setError] = useState('')
   // 취득일이 거절되면(미래 날짜 · 없는 날, 13-427 · R-384) 그 칸에 aria-invalid · 오류 줄을 잇고 초점을 옮긴다. 고치기 시작하면 끈다
   const [dayInvalid, setDayInvalid] = useState(false)
+  // 구매가가 거절되면(0이 아닌 소수 · 음수 등, 13-440 · R-401) 같은 방식으로 칸에 잇는다. 값을 수정하면 오류 문구를 삭제한다
+  const [priceInvalid, setPriceInvalid] = useState(false)
   const errorId = useId()
   const [done, setDone] = useState(false)
   const toggle = useRef<HTMLButtonElement>(null)
@@ -41,28 +44,31 @@ export function PurchaseForm({ assetId, version, price, day, empty, children }: 
   }, [open])
 
   function show() {
-    setP(price ?? ''); setDt(day ?? ''); setError(''); setDayInvalid(false); setDone(false)
+    setP(price ?? ''); setDt(day ?? ''); setError(''); setDayInvalid(false); setPriceInvalid(false); setDone(false)
     focusPrice.current = true; setOpen(true)
   }
   function close() {
-    setOpen(false); setError(''); setDayInvalid(false)
+    setOpen(false); setError(''); setDayInvalid(false); setPriceInvalid(false)
     toggle.current?.focus()
   }
 
   async function save(e: React.FormEvent) {
     e.preventDefault()
     setBusy(true)
-    setError(''); setDayInvalid(false)
+    setError(''); setDayInvalid(false); setPriceInvalid(false)
+    // 표시 형식(₩1,200,000 · 1,200,000원 · .00)을 해석해 보낸다. 해석할 수 없으면 그대로 보내 기존 문구로 거절된다(rulebook/03-service "숫자 입력의 해석")
+    const priceText = readMoneyInput(p, { currency: 'KRW', whole: true })
     const res = await fetch(`/api/cost/assets/${assetId}/purchase`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ version, purchasePrice: p.trim() || null, purchasedAt: dt || null }),
+      body: JSON.stringify({ version, purchasePrice: priceText || null, purchasedAt: dt || null }),
     })
     if (!res.ok) {
       const j: { message?: string; field?: string } = await res.json().catch(() => ({ message: ko.failed }))
       setError(j.message ?? ko.failed)
       setBusy(false)
       if (j.field === 'purchasedAt') { setDayInvalid(true); document.getElementById(dayId)?.focus() }
+      if (j.field === 'purchasePrice') { setPriceInvalid(true); priceBox.current?.focus() }
       return
     }
     setDone(true)
@@ -91,7 +97,12 @@ export function PurchaseForm({ assetId, version, price, day, empty, children }: 
       <form id={formId} className="purchase__form" onSubmit={save} hidden={!open}>
         <label>
           {d.purchasePrice}
-          <input ref={priceBox} inputMode="numeric" autoComplete="off" value={p} onChange={(e) => setP(e.target.value.replace(/[^\d]/g, ''))} />
+          {/* 입력 중에는 쉼표만 삭제한다(13-407). 소수점 · 빼기 기호 · 기호는 남겨 저장할 때 해석하거나 거절한다(13-440) */}
+          <input
+            ref={priceBox} inputMode="numeric" autoComplete="off" value={p}
+            aria-invalid={priceInvalid || undefined} aria-describedby={priceInvalid ? errorId : undefined}
+            onChange={(e) => { setP(e.target.value.replaceAll(',', '')); if (priceInvalid) { setPriceInvalid(false); setError('') } }}
+          />
         </label>
         {/* 날짜 칸은 감싸지 않고 for 로 잇는다 — 감싸면 달력 버튼의 이름이 칸 이름에 섞인다(리뷰 R-40) */}
         <div className="purchase__field">

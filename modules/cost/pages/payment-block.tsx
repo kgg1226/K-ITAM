@@ -6,6 +6,7 @@ import { kstToday } from '@/core/domain/day'
 import type { PaymentDto } from '../dto'
 import { ko } from '../locales/ko'
 import { amount, rate, won } from '@/core/domain/money-view'
+import { readMoneyInput } from '@/core/domain/money-input'
 import { DateInput } from '@/core/ui/date-input'
 import { showDate } from '@/core/ui/date'
 
@@ -50,17 +51,21 @@ export function PaymentBlock({
     e.preventDefault()
     setBusy(true)
     setError('')
+    // 표시 형식(쉼표 · 그 통화의 기호 · 원화의 "원" · 원 단위의 .00)을 해석해 보낸다. 해석할 수 없으면 그대로 보내 기존 문구로 거절된다
+    // (rulebook/03-service "숫자 입력의 해석")
+    const foreignText = readMoneyInput(f.amountForeign, { currency })
+    const fxText = readMoneyInput(f.fxRate)
     const res = await fetch('/api/cost/payments', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         contractId,
         paidAt: f.paidAt,
-        amountForeign: foreign && f.amountForeign.trim() ? f.amountForeign.trim() : null,
-        currency: foreign && f.amountForeign.trim() ? currency : null,
-        fxRate: foreign && f.fxRate.trim() ? f.fxRate.trim() : null,
+        amountForeign: foreign && foreignText ? foreignText : null,
+        currency: foreign && foreignText ? currency : null,
+        fxRate: foreign && fxText ? fxText : null,
         fxSource: foreign && f.fxSource.trim() ? f.fxSource.trim() : null,
-        amountKrw: f.amountKrw.trim(),
+        amountKrw: readMoneyInput(f.amountKrw, { currency: 'KRW', whole: true }),
         note: f.note.trim() || null,
         period: f.period.trim() || null,
       }),

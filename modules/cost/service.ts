@@ -3096,13 +3096,16 @@ export async function recordNewAssetPurchaseTx(tx: Prisma.TransactionClient, ctx
   await changePurchaseIn(repos, { assetId, version: a.version, actorId: ctx.userId, purchasePrice: price, purchasedAt: day })
 }
 
-/** 개별 구매가 — 0 이상의 원 단위 정수, 비우면 null. 자산 등록과 자산 상세 저장이 같은 판정을 쓴다(13-407 ③) */
+/**
+ * 개별 구매가 — 0 이상의 원 단위 정수, 비우면 null. 자산 등록과 자산 상세 저장이 같은 판정을 쓴다(13-407 ③). 쉼표 · 기호는 받지 않는다 —
+ * 화면이 `readMoneyInput` 으로 해석해 보낸다(13-440). 오류에 칸 키 `purchasePrice` 를 실어 화면이 그 칸에 오류 문구를 잇고 초점을 옮긴다(R-401)
+ */
 function purchasePriceOf(raw: unknown): string | null {
   if (raw === undefined || raw === null) return null
-  if (typeof raw !== 'string') throw new Invalid('구매가는 0 이상의 원 단위 정수로 입력하십시오.')
+  if (typeof raw !== 'string') throw new Invalid('구매가는 0 이상의 원 단위 정수로 입력하십시오.', 'purchasePrice')
   const price = raw.trim()
   if (price === '') return null
-  if (!/^\d+$/.test(price) || Number(price) > MAX_MONEY) throw new Invalid('구매가는 0 이상의 원 단위 정수로 입력하십시오.')
+  if (!/^\d+$/.test(price) || Number(price) > MAX_MONEY) throw new Invalid('구매가는 0 이상의 원 단위 정수로 입력하십시오.', 'purchasePrice')
   return BigInt(price).toString()
 }
 

@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { PRICE_BASIS_DEFAULT } from '@/core/domain/plan-price'
 import { isPriceCurrency } from '@/core/domain/price-currency'
+import { readMoneyInput, readSeatInput } from '@/core/domain/money-input'
 import type { PlanDto, SeatSkuChoiceDto, SoftwareDto, SoftwareType } from '../dto'
 import { ko } from '../locales/ko'
 import { PlanPriceFields, type PlanPriceValues } from './plan-price-fields'
@@ -75,9 +76,10 @@ export function SoftwareForm({
 
   /** 기본 플랜의 칸 값 — 플랜 추가와 같은 꼴(빈 상한은 무제한, 단가를 비우면 통화 · 기준도 비움) */
   function planValues(): Record<string, unknown> {
-    const unitPrice = dp.unitPrice.trim() || null
+    // 단가 · 시트 수는 표시 형식을 해석한다. 해석할 수 없으면 그대로 보내 api 가 거절한다(rulebook/03-service "숫자 입력의 해석")
+    const unitPrice = readMoneyInput(dp.unitPrice, { currency: dp.currency }) || null
     return {
-      ...(seatShown ? { seatTotal: dp.seatTotal.trim() === '' ? null : Number(dp.seatTotal) } : {}),
+      ...(seatShown ? { seatTotal: readSeatInput(dp.seatTotal) } : {}),
       // 단가 칸이 받지 않는 통화가 이미 저장돼 있고 그대로 두었으면 통화를 보내지 않는다 — 저장된 통화는 바꾸지 않는다(13-176 ③, 리뷰 R-90 라)
       ...(showPrice ? {
         unitPrice, unitPriceMonths: unitPrice ? dp.unitPriceMonths : null,
@@ -212,7 +214,7 @@ export function SoftwareForm({
             <div className="plan-form__field">
               <label htmlFor="sw-plan-seats">{ko.seatCap}</label>
               <input
-                id="sw-plan-seats" inputMode="numeric" pattern="\d*" autoComplete="off" value={dp.seatTotal} placeholder={ko.seatUnlimited}
+                id="sw-plan-seats" inputMode="numeric" autoComplete="off" value={dp.seatTotal} placeholder={ko.seatUnlimited}
                 aria-describedby="sw-plan-seats-help" onChange={(e) => setDp({ ...dp, seatTotal: e.target.value })}
               />
               <small id="sw-plan-seats-help">{ko.seatEmptyHelp}</small>
