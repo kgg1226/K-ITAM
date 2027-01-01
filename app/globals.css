@@ -1552,7 +1552,9 @@ a.soon-card__kind--link:hover { text-decoration: underline; }
 .contracts__table th:nth-child(3) { width: 76px; }
 .contracts__table th:nth-child(4) { width: 128px; }
 .contracts__table th:nth-child(5) { width: 196px; }
-.contracts__table th:nth-child(6) { width: 156px; }
+/* 갱신일 = 날짜 77 + 간격 6 + "자동" 37 + 간격 8 + [갱신] 23 + 좌우 여백 20 — 1px 이라도 모자라면 [갱신] 이 "…" 가 된다(리뷰 R-399, 그림 long-value-0101) */
+.contracts__table th:nth-child(6) { width: 176px; }
+.contracts__table td:nth-child(6) .tag { margin-left: 6px; }
 .contracts__table td { padding: 7px 10px; border-bottom: 1px solid var(--bd); vertical-align: top; }
 /* 보관한 계약은 치운 것이므로 흐리게 둔다. 지운 것이 아니라 숫자는 그대로다. */
 .contracts__table tr.is-archived td { color: var(--tx3); }
@@ -3187,7 +3189,8 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
 .exports__target .inline-check { font-size: 14px; overflow-wrap: anywhere; }
 .exports__target.is-locked { color: var(--tx3); }
 .exports__target-note { font-size: 13px; color: var(--tx3); text-align: right; font-variant-numeric: tabular-nums; }
-.exports__target-part { white-space: nowrap; }
+/* 마디 하나가 한 줄보다 길면(상한까지 긴 회차 이름) 마디 안에서도 줄을 바꾼다 — 짧으면 지금처럼 마디째 다음 줄로(리뷰 R-399) */
+.exports__target-part { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
 .exports__field { display: grid; align-content: start; }
 /* 기간 · 파일 형식 — 정본 Ex13 처럼 두 칸, 좁으면 한 줄씩 */
 .exports__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 12px; }
@@ -5184,3 +5187,32 @@ a.people-fig__chip[aria-current] { border-color: var(--a700); color: var(--a700)
 .unlisted__new { margin-top: 12px; }
 .unlisted__close { display: inline-block; margin-top: 8px; font-size: 13px; color: var(--tx3); min-height: 24px; }
 .unlisted__close:hover { text-decoration: underline; }
+
+/* ── 입력 상한까지 긴 이름 · 좁은 칸(리뷰 R-399, rulebook 04-ui "폰 너비", 그림 docs/design/mockup/long-value-0101) ───────────
+   카드 · 입력 화면의 이름은 줄바꿈하고 부모는 min-width 0, 선택 칸은 부모 폭을 넘지 않는다 */
+.info-card__note, .contracts__renew li > a, .req-row__who, .req-row__who > a, .asset-page__more dt, .asset-form__grid label,
+.cost-gantt__name > p, .costs__renew li, .costs__renew a, .access-setting__place-where, .access-setting__place-name { min-width: 0; overflow-wrap: anywhere; }
+.contracts__renew li > * { min-width: 0; }
+fieldset { min-width: 0; }
+.people__form, .people__form > *, .contract-form__grid > div, .contract-form__sw, .contract-form__sw > *, .exports__target, .exports__target > *,
+.exports__target-note { min-width: 0; max-width: 100%; }
+.people__form select { width: 100%; }
+.contract-form__sw select, .exports__target select, .contract-form__sw .inline-check { min-width: 0; max-width: 100%; }
+/* 계약 대상 칸의 소프트웨어 이름 — fieldset 이 grid 라 자식의 최소 폭이 내용 폭이 된다 */
+.contract-form__targets > *, .contract-form__software { min-width: 0; }
+.contract-form__sw .inline-check { overflow-wrap: anywhere; }
+/* CSV 파일 칸 — 파일 입력의 기본 폭(약 270px)이 360px 화면의 칸보다 넓다 */
+.import__form, .import__drop { min-width: 0; }
+.import__drop input[type="file"] { max-width: 100%; }
+/* 소프트웨어 상세의 "내 요청" 줄(grid 자식) · 알림 목록 줄 — 플랜 이름 · 사유가 붙여 쓴 긴 값이어도 줄 안에서 바꾼다 */
+.req-mine li, .pop__list a > span { min-width: 0; overflow-wrap: anywhere; }
+/* 실사 — 지난 회차 이름(상한 60자) · 회차 머리 줄 */
+.audit__past p, .audit__bar > b { min-width: 0; overflow-wrap: anywhere; }
+.import__chip { max-width: 100%; height: auto; min-height: 30px; overflow-wrap: anywhere; }
+/* 숫자 태그의 상자 — 480px 이하에서는 태그가 아니라 태그 줄의 폭에 맞춘다(오른쪽 태그에서 화면 밖으로 나가지 않게) */
+@media (max-width: 480px) {
+  .import-guide__tags { position: relative; }
+  .import-guide__tags > li { position: static; }
+  .import-guide__more ul { left: 0; right: 0; min-width: 0; }
+}
+
