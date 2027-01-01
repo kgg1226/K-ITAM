@@ -4,7 +4,7 @@ import { ko } from './locales/ko'
 import { SITE_WORK_CONTENT_MAX, SITE_WORK_KINDS, SITE_WORK_VENDOR_MAX, siteWorkCounts, siteWorkProblem, vendorSuggestions } from './rules'
 import { isWeakAttr, sameLocationName, weakAttrKeys, weakTitleOf, wirelessCountsOf } from './rules'
 import { ko as lifecycleKo } from './locales/ko'
-import { warrantyDayClass, BULK_STATUS_ACTIONS, DISPOSE_REASON_MAX, actionsFor, assetFilterOf, assetListEmptyText, assetQueryOf, assetSentenceRows, ciaSourceText, dayClass, daysLeftText, daysUntil, disposeMismatch, eolPrefill, isHeld, leaveAssetsOf, topGroups, yearWindow, warrantyTimeline, labeledPoints, classBars, lifeBand, lifeAxis, lifeAxisStart, lifeSpanText, lifeElapsedPct, lifeMarkText, lifeMissingWords, loanDueState, loanProblem, carryProblem, carryInProblem, carryTag, drCounts, isCoreAsset, latestTest, recoveryGoalText, recoveryMinutesOf, recoveryOver, recoveryBackupOver, recoveryPlanProblem, recoveryStale, recoveryTestProblem, recoveryTookText, shiftDayMonths, quarterEndOf, isInspectDue, inspectOverdueDays, type LifeChange, type LifeState } from './rules'
+import { warrantyDayClass, BULK_STATUS_ACTIONS, DISPOSE_REASON_MAX, actionsFor, assetFilterOf, assetListEmptyText, assetQueryOf, assetSentenceRows, assetListKeep, ASSET_FORM_KEYS, ASSET_LINK_KEYS, ASSET_QUERY_KEYS, ciaSourceText, dayClass, daysLeftText, daysUntil, disposeMismatch, eolPrefill, isHeld, leaveAssetsOf, topGroups, yearWindow, warrantyTimeline, labeledPoints, classBars, lifeBand, lifeAxis, lifeAxisStart, lifeSpanText, lifeElapsedPct, lifeMarkText, lifeMissingWords, loanDueState, loanProblem, carryProblem, carryInProblem, carryTag, drCounts, isCoreAsset, latestTest, recoveryGoalText, recoveryMinutesOf, recoveryOver, recoveryBackupOver, recoveryPlanProblem, recoveryStale, recoveryTestProblem, recoveryTookText, shiftDayMonths, quarterEndOf, isInspectDue, inspectOverdueDays, type LifeChange, type LifeState } from './rules'
 import { kstToday } from '@/core/domain/day'
 
 // 한국 시각으로 11월 5일 오후 6시. UTC 로 세면 아직 11월 5일 오전이다.
@@ -777,5 +777,53 @@ describe('무상 수리 만료의 표기와 색(03-decisions 13-409 · 리뷰 R-
     expect(warrantyDayClass(null)).toBe('')
     // 공통 dayClass 는 지난 날짜를 그대로 붉은색으로 둔다(계약 갱신 · 내용연수)
     expect(dayClass(-15)).toBe('d3')
+  })
+})
+
+/**
+ * 목록의 필터 유지(03-decisions 13-439 · 리뷰 R-400, docs/design/mockup/filter-keep-0101 2 · 3절) — 주소로 받는 모든 조건이 페이지 이동 ·
+ * 필터 버튼 · 정보 카드(`keep` + `status`)와 필터 폼(`hidden` + 폼 칸)의 값에 든다. `ASSET_QUERY_KEYS` 에 조건을 더하고 여기서 빠뜨리면 실패한다.
+ */
+describe('assetListKeep', () => {
+  const P = '11111111-1111-4111-8111-111111111111'
+  const choices = {
+    classes: [{ id: 'c1', name: '노트북' }], people: [{ id: P, name: '한가람' }], orgs: [{ id: 'o1', path: '개발팀' }], canRegister: true,
+    recovery: true, mark: true, weak: true, internet: true, shared: true, locations: [{ id: 'l1', name: '본관 3층' }],
+  }
+  // 키마다 받는 값 하나 — `opStatus` 는 `status` 의 옛 이름이라 `status` 로 돌아온다
+  const full: Record<(typeof ASSET_QUERY_KEYS)[number], string> = {
+    classId: 'c1', status: 'IN_USE', statusOp: 'and', opStatus: 'IN_USE', holderId: P, orgId: 'o1', warranty: 'month', eol: 'thisYear',
+    auditUnchecked: '1', managerLeft: '1', managerId: P, attrEmpty: 'def-1', q: '노트북', media: '1', carry: '1', security: 'fail',
+    cloud: 'missing', domain: 'fail', recovery: 'none', mark: 'candidate', location: 'l1', due: 'warranty',
+  }
+  const keyOf = (k: string) => (k === 'opStatus' ? 'status' : k)
+
+  it('모든 조건이 페이지 이동 · 필터 버튼 · 정보 카드의 값에 든다', () => {
+    const { keep, status } = assetListKeep(assetFilterOf(full, choices))
+    for (const k of ASSET_QUERY_KEYS) expect({ ...keep, ...status }, k).toHaveProperty(keyOf(k))
+  })
+
+  it('필터 폼 — 칸이 없는 조건은 숨은 칸에, 칸이 있는 조건은 숨은 칸에 싣지 않는다', () => {
+    const { hidden } = assetListKeep(assetFilterOf(full, choices))
+    for (const k of ASSET_QUERY_KEYS) {
+      const form = (ASSET_FORM_KEYS as readonly string[]).includes(keyOf(k))
+      expect(keyOf(k) in hidden, k).toBe(!form)
+    }
+  })
+
+  it('조건 하나씩 — 그 조건만 걸어도 유지된다(반출 중 · 보조저장매체 · 표시가 빠지던 결함)', () => {
+    for (const k of ASSET_QUERY_KEYS) {
+      if (k === 'statusOp') continue
+      const { keep, status } = assetListKeep(assetFilterOf({ [k]: full[k] }, choices))
+      expect({ ...keep, ...status }, k).toHaveProperty(keyOf(k))
+    }
+  })
+
+  it('"필터 해제" — 선택 칸에 없는 조건만 모두 빼고, 없으면 null', () => {
+    const { cleared } = assetListKeep(assetFilterOf(full, choices))
+    for (const k of ASSET_LINK_KEYS) expect(cleared, k).not.toHaveProperty(k)
+    for (const k of ['classId', 'q', 'attrEmpty', 'mark', 'location']) expect(cleared, k).toHaveProperty(k)
+    expect(assetListKeep(assetFilterOf({ classId: 'c1', q: 'x' }, choices)).cleared).toBeNull()
+    expect(assetListKeep(assetFilterOf({ carry: '1', classId: 'c1' }, choices)).cleared).toEqual({ classId: ['c1'] })
   })
 })

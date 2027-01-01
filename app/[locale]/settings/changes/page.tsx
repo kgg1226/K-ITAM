@@ -162,10 +162,13 @@ export default async function ChangesPage(props: {
   const site = !target && !work && entities.length === 1 && entities[0] === 'site_work' ? siteConditionOf(q.siteKind, q.quarter) : null
   const [rows, counts, workCount] = await orNotFound(Promise.all([
     reversed ? Promise.resolve([] as ChangeRowDto[]) : listChanges(ctx, { entity: entities, entityId: target?.entityId, ...period, ...(work ? { work } : {}), ...(site ? { site: site.filter } : {}) }),
-    countChangesByEntity(ctx, period),
+    // 버튼 건수 — 버튼이 들고 가는 작업 조건을 걸고 센다(13-439 · 리뷰 R-400). 작업 기록 조건은 작업 기록 버튼의 수에만 건다(아래)
+    countChangesByEntity(ctx, { ...period, ...(work ? { work } : {}) }),
     work && !reversed ? countChanges(ctx, { entity: entities, ...period, work })
       : site && !reversed ? countChanges(ctx, { entity: entities, ...period, site: site.filter }) : Promise.resolve(0),
   ]))
+  // 작업 기록 조건은 대상 종류가 작업 기록 하나일 때만 유효하다 — 다른 종류 · 전체 버튼은 조건을 해제하므로 작업 기록 버튼의 수만 그 조건으로 센다
+  if (site && !reversed) counts.byEntity.site_work = workCount
   // 펼칠 한 건 — uuid 가 아니면 없는 것으로 본다(Prisma 까지 내려가면 500)
   const detailId = uuidOrUndefined(q.detail)
   const detail = detailId ? await getChange(ctx, detailId) : null
@@ -294,14 +297,17 @@ export default async function ChangesPage(props: {
         label={common.periodFilterLabel}
         buttons={!target && (
           <StatusFilter
-            path={base} param="entity" selected={entities} label={w.entityFilter} keep={{ from: q.from, to: q.to }}
+            path={base} param="entity" selected={entities} label={w.entityFilter}
+            // 주소 조건(작업 · 작업 기록)을 들고 간다 — 작업 기록 조건은 다른 종류를 더하면 서버가 해제한다(filter-keep-0101 2절)
+            keep={{ from: q.from, to: q.to, ...(work ? { work } : {}), ...(site ? site.keep : {}) }}
             items={[
               { value: null, label: common.filterAll, count: counts.total },
               ...changeEntityChoices(counts.byEntity, entities),
             ]}
           />
         )}
-        keep={{ entity: entities, id: target?.entityId }}
+        // 기간을 바꿔도 주소 조건(작업 · 작업 기록)이 풀리지 않게 숨은 칸으로 들고 간다(filter-keep-0101 1 · 2절)
+        keep={{ entity: entities, id: target?.entityId, ...(work ? { work } : {}), ...(site ? site.keep : {}) }}
         picked={[q.from, q.to].filter(Boolean).length}
       >
         {/*

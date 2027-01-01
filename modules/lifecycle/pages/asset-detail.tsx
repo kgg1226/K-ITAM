@@ -1,6 +1,7 @@
 import { cache, Fragment, type ReactNode } from 'react'
 import { ALL_PORTS, isWidePort } from '@/core/domain/cloud/exposure'
 import Link from 'next/link'
+import { ListReturnLink } from '@/core/ui/list-return'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { assetActionsOf, assetDaysOf, vendorNamesOf } from '@/core/slots'
 import { Panels } from '@/core/ui/panels'
@@ -121,7 +122,8 @@ export default async function AssetDetailPage(props: {
   return (
     <section className="asset-page">
       <nav className="asset-page__crumb" aria-label={ko.back}>
-        <Link href={assetListHref(locale)}>{ko.back}</Link>
+        {/* 같은 탭에서 마지막으로 본 자산 목록(필터 · 페이지 · 건수)으로 — 본 적이 없으면 기본 목록(13-439 · 리뷰 R-400) */}
+        <ListReturnLink list="assets" path={assetListHref(locale)}>{ko.back}</ListReturnLink>
       </nav>
       {/* 시안 v1.6 AssetDetail — 머리 위 한 줄에 분류 경로(step-U U-12j) */}
       {a.classPath && <p className="asset-page__path">{a.classPath}</p>}

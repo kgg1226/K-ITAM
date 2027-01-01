@@ -16,6 +16,7 @@ import { PageHead } from '@/core/ui/page-head'
 import { PersonSub } from '@/core/ui/person-sub'
 import { FilterBar } from '@/core/ui/filter-bar'
 import { StatusFilter } from '@/core/ui/status-filter'
+import { WorkCondition } from '@/core/ui/work-condition'
 import { SoftwareFigures } from './software-info'
 import { AssignName, ClickRow } from './software-rows'
 import { SeatGauge } from '@/core/ui/seat-gauge'
@@ -272,7 +273,10 @@ export default async function SoftwareListPage(props: {
         )}
       </FilterBar>
 
-      {sentence && <p className="filter-sentence" aria-label={ko.filterOp.sentenceLabel}>{sentence}</p>}
+      {/* 관리 책임자는 선택 칸이 없는 주소 조건 — 결과 문장 끝 "필터 해제" 가 그 조건만 해제한다(filter-keep-0101 3절, 13-439 · 리뷰 R-400) */}
+      {sentence && (managerId
+        ? <WorkCondition text={sentence} clearHref={withQuery(listPath, { ...base, managerId: undefined, state: states, stateOp: states.length > 0 && stateOp === 'and' ? 'and' : undefined })} />
+        : <p className="filter-sentence" aria-label={ko.filterOp.sentenceLabel}>{sentence}</p>)}
 
       {/* 우측 할당 영역은 소프트웨어를 고른 뒤에만(13-63 원칙 ③) — 고르기 전에는 표가 줄 전체를 쓴다 */}
       <div className={`software__layout${assignTo ? ' software__layout--assign' : ''}`}>

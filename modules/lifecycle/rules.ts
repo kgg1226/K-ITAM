@@ -405,6 +405,45 @@ export function assetQueryOf(f: AssetQueryFilter): Record<string, string[]> {
 }
 
 /**
+ * 자산 목록 필터 줄에 선택 칸 · 체크 · 검색 칸이 있는 조건(screens/lifecycle "필터 줄"). 필터 폼을 제출하면 이 값은 폼이 보내므로
+ * 숨은 칸에 싣지 않는다 — 실으면 선택 칸에서 해제해도 숨은 칸이 다시 건다(`docs/design/mockup/filter-keep-0101` 2절, 13-439 · 리뷰 R-400).
+ * 공개 후보(`mark=candidate`)는 적용된 동안만 "표시" 칸에 값이 추가되므로 이 목록에 든다(3절).
+ */
+export const ASSET_FORM_KEYS = [
+  'classId', 'holderId', 'orgId', 'warranty', 'eol', 'recovery', 'mark', 'auditUnchecked', 'managerLeft', 'location', 'q',
+] as const
+
+/**
+ * 선택 칸에 없는 조건 — 정기 점검 · 대시보드 · 임직원 상세의 링크가 주소로만 건다. 적용되면 결과 문장 끝 "필터 해제" 하나가 이 조건만
+ * 모두 해제한다(filter-keep-0101 3절). 값이 빈 자산(`attrEmpty`)은 기존 태그의 × 로 해제하므로 넣지 않는다.
+ */
+export const ASSET_LINK_KEYS = ['media', 'carry', 'security', 'cloud', 'domain', 'due', 'managerId'] as const
+
+/** 자산 목록의 조작마다 유지할 주소 값 — `assetQueryOf` 하나에서 만든다. 조건을 화면에서 다시 나열하지 않는다(filter-keep-0101 2절) */
+export type AssetListKeep = {
+  /** 필터 버튼 줄(`status` · `statusOp`)을 뺀 모든 조건 — 페이지 이동 · 정보 카드 · 필터 버튼이 싣는다 */
+  keep: Record<string, string[]>
+  /** 필터 버튼 줄의 선택 값 — 선택 칸 · 페이지 이동이 싣는다 */
+  status: Record<string, string[]>
+  /** 필터 폼의 숨은 칸 — 폼에 칸이 없는 조건과 필터 버튼 줄 */
+  hidden: Record<string, string[]>
+  /** 선택 칸에 없는 조건(`ASSET_LINK_KEYS`)만 뺀 `keep` — 그 조건이 하나도 없으면 null("필터 해제" 를 그리지 않는다) */
+  cleared: Record<string, string[]> | null
+}
+
+export function assetListKeep(f: AssetQueryFilter): AssetListKeep {
+  const all = assetQueryOf(f)
+  const pick = (keys: readonly string[], inside: boolean) =>
+    Object.fromEntries(Object.entries(all).filter(([k]) => keys.includes(k) === inside))
+  const status = pick(['status', 'statusOp'], true)
+  const keep = pick(['status', 'statusOp'], false)
+  const hidden = { ...pick([...ASSET_FORM_KEYS, 'status', 'statusOp'], false), ...status }
+  const linked = ASSET_LINK_KEYS.some((k) => k in keep)
+  const cleared = linked ? Object.fromEntries(Object.entries(keep).filter(([k]) => !(ASSET_LINK_KEYS as readonly string[]).includes(k))) : null
+  return { keep, status, hidden, cleared }
+}
+
+/**
  * 결과 문장(13-7)의 줄 — 자산 목록 표 위 한 줄과 내보내기 화면의 "거른 조건(…)" 이 같은 말을 쓴다.
  * @param attrEmptyLabel "값이 빈 자산" 거르기의 속성 라벨 — 걸 수 없으면(없는 정의 · 숨김) null
  * @param statusSubject 필터 버튼 줄 앞에 붙일 말 — 표 위 문장에는 없다(버튼 바로 아래라), 내보내기 줄은 "운영 상태"

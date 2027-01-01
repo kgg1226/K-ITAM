@@ -1,4 +1,5 @@
 import { WorkCondition } from '@/core/ui/work-condition'
+import { RememberList } from '@/core/ui/list-return'
 import Link from 'next/link'
 import { SHARED_HOLDER } from '@/core/domain/asset/rules'
 import { requireCtx } from '@/core/auth/require-ctx'
@@ -21,7 +22,7 @@ import {
 import { AssetTable } from './asset-table'
 import { AssetInfoCards } from './asset-info-cards'
 import { kstToday } from '@/core/domain/day'
-import { ASSET_BUTTONS, ASSET_EOL_WINDOWS, ASSET_WINDOWS, LOCATION_NONE, RECOVERY_FILTERS, vendorSuggestions, assetFilterOf, assetListEmptyText, assetQueryOf, assetSentenceRows } from '../rules'
+import { ASSET_BUTTONS, ASSET_EOL_WINDOWS, ASSET_WINDOWS, LOCATION_NONE, RECOVERY_FILTERS, vendorSuggestions, assetFilterOf, assetListEmptyText, assetListKeep, assetQueryOf, assetSentenceRows } from '../rules'
 import { cloudText, managerText, publicText } from '@/core/locales/ko'
 import { canSeeCloudCheck } from '@/core/app/cloud/read'
 import { ko } from '../locales/ko'
@@ -114,19 +115,10 @@ export default async function AssetListPage(props: {
         today: kstToday(),
       }
     : null
-  // 거르기 조건 — 바뀌면 고른 행이 풀린다(표의 열쇠). 쪽 · 쪽 크기는 여기 없다 — 넘겨도 고른 행이 남는다(13-13)
-  const keep = {
-    classId: classIds, holderId: holderIds, orgId: orgIds, warranty: q.warranty, eol: q.eol,
-    auditUnchecked: q.auditUnchecked, managerLeft: q.managerLeft, managerId: filter.managerId, attrEmpty: filter.attrEmpty, q: q.q,
-    security: filter.security ? 'fail' : undefined,
-    cloud: filter.cloudMissing ? 'missing' : undefined,
-    domain: filter.domainFail ? 'fail' : undefined,
-    due: filter.dueWarranty ? 'warranty' : undefined,
-    recovery: filter.recovery,
-    location: filter.location,
-  }
-  // 필터 버튼 줄의 고른 값 — 고르기 칸 · 쪽 이동이 들고 간다. 묶음은 고른 값이 있을 때만
-  const statusKeep = { status: statuses, statusOp: statuses.length > 0 && statusOp === 'and' ? 'and' : undefined }
+  // 유지할 조건(13-439 · 리뷰 R-400, filter-keep-0101 2절) — 적용된 조건을 모두 돌려주는 `assetQueryOf` 하나에서 만든다. 조건을 여기서
+  // 다시 나열하지 않는다(나열하면 나중에 더한 조건이 빠진다 — 반출 중 60건의 2페이지가 5,025건이었다).
+  // `keep` 은 필터 버튼 줄을 뺀 조건이고 표의 열쇠다 — 바뀌면 고른 행이 풀린다. 쪽 · 쪽 크기는 여기 없다 — 넘겨도 고른 행이 남는다(13-13)
+  const { keep, status: statusKeep, hidden, cleared } = assetListKeep(parsed)
   // 쪽 크기는 거르기를 바꿔도 들고 간다. 기본값이면 주소에서 뺀다
   const sizeKeep = size !== ASSET_PAGE_SIZE ? String(size) : undefined
   const buttonLabel = (b: AssetButton) => (b === 'LOST' ? ko.incidentStatus.LOST! : ko.opStatus[b]!)
@@ -144,6 +136,8 @@ export default async function AssetListPage(props: {
 
   return (
     <section className="assets">
+      {/* 상세의 [목록으로] 가 돌아올 주소 — 이 탭에서 마지막으로 본 목록(13-439 · 리뷰 R-400) */}
+      <RememberList list="assets" />
       <Tabs items={tabs} current="/assets" locale={locale} />
       <PageHead
         title={ko.listTitle}
@@ -186,8 +180,8 @@ export default async function AssetListPage(props: {
             ]}
           />
         )}
-        // 고른 필터 버튼을 들고 간다 — 고르기 칸을 바꿔도 버튼이 풀리지 않게
-        keep={{ ...statusKeep, managerId: filter.managerId, attrEmpty: filter.attrEmpty, size: sizeKeep }}
+        // 폼에 칸이 없는 조건과 필터 버튼을 숨은 칸으로 들고 간다 — 선택 칸 · 검색을 바꿔도 풀리지 않게(filter-keep-0101 2절)
+        keep={{ ...hidden, size: sizeKeep }}
         picked={[
           classIds.length > 0, seeHolder && holderIds.length > 0, seeHolder && orgIds.length > 0,
           Boolean(q.warranty), Boolean(q.eol), Boolean(filter.recovery), Boolean(filter.mark), q.auditUnchecked === '1', canRegister && q.managerLeft === '1',
@@ -245,8 +239,10 @@ export default async function AssetListPage(props: {
         {(choices.mark || choices.weak || choices.internet) && (
           <div className="assets__mark">
             <label htmlFor="mark">{publicText.filter}</label>
-            <select id="mark" name="mark" defaultValue={filter.mark === 'public' || filter.mark === 'weak' || filter.mark === 'internet' ? filter.mark : ''}>
+            <select id="mark" name="mark" defaultValue={filter.mark ?? ''}>
               <option value="">{publicText.filterAll}</option>
+              {/* 공개 후보는 적용된 동안만 값으로 둔다 — 이 칸에서 해제할 수 있게(filter-keep-0101 3절) */}
+              {filter.mark === 'candidate' && <option value="candidate">{publicText.candidateFilter}</option>}
               {choices.mark && <option value="public">{publicText.filterPublic}</option>}
               {choices.weak && <option value="weak">{ko.wireless.filterWeak}</option>}
               {choices.internet && <option value="internet">{ko.internet.filter}</option>}
@@ -298,9 +294,10 @@ export default async function AssetListPage(props: {
 
       {(sentence || exportHref) && (
         <div className="assets__result">
-          {/* 30일 안에 만료(13-401 ③ · R-354) — 오늘 할 일에서 연 조건은 결과 문장 끝 "조건 해제" 로 이 조건만 푼다(다른 거르기 · 버튼 · 쪽 크기는 그대로) */}
-          {sentence && filter.dueWarranty
-            ? <WorkCondition text={sentence} clearHref={assetListHref(locale, { ...keep, due: undefined, ...statusKeep, size: sizeKeep })} />
+          {/* 선택 칸에 없는 조건(반출 중 · 보조저장매체 · 30일 안에 만료 · 보안 미준수 · 목록에 없음 · 자동 확인 실패 · 관리 책임자)이 걸리면
+              결과 문장 끝 "필터 해제" 하나로 그 조건만 모두 푼다 — 선택 칸 · 필터 버튼 · 검색 · 쪽 크기는 그대로(filter-keep-0101 3절) */}
+          {sentence && cleared
+            ? <WorkCondition text={sentence} clearHref={assetListHref(locale, { ...cleared, ...statusKeep, size: sizeKeep })} />
             : sentence && <p className="filter-sentence" aria-label={ko.filterOp.sentenceLabel}>{sentence}</p>}
           {exportHref && <Link className="btn btn--sm assets__export" href={exportHref}>{ko.exportFiltered}</Link>}
         </div>

@@ -77,12 +77,13 @@ export default async function ContractListPage(props: {
   ]))
   const secNeeds = (c: ContractRowDto) => { const s = securityStatus(c); return s !== null && securityLive(c) && securityNeedsCheck(s) }
   const bucket = new Map(all.map((c): [string, ListButton[]] => [c.id, [...contractButtons(c), ...(secNeeds(c) ? ['security' as const] : [])]]))
+  // 주소 조건 — 유효 계약 중 그 결과(이어받은 값 포함). 버튼 건수도 이 조건을 적용해 센다 — 적용하지 않으면 버튼의 수와 클릭한 결과가
+  // 다르다(filter-keep-0101 2절, 13-439 · 리뷰 R-400: 보안 조항 기록 없음 505건에서 "진행 중" 이 507건이었다)
+  const base = secCond ? all.filter((c) => securityLive(c) && securityStatus(c) === secCond) : all
   // "전체" 는 보관을 뺀다 — 보관한 계약은 목록에서 치운 것이다(03-flows 12). 보관은 "보관" 버튼으로 본다
   const inAll = (id: string) => !bucket.get(id)!.includes('archived')
   // 여러 개 고르기(13-7) — 고른 것이 없으면 "전체"(보관 제외), 있으면 한 줄 안 OR(기본) · AND
-  const listed = all.filter((c) => (states.length === 0 ? inAll(c.id) : passes(states, stateOp, (b) => bucket.get(c.id)!.includes(b))))
-  // 주소 조건 — 유효 계약 중 그 결과(이어받은 값 포함)
-  const rows = secCond ? listed.filter((c) => securityLive(c) && securityStatus(c) === secCond) : listed
+  const rows = base.filter((c) => (states.length === 0 ? inAll(c.id) : passes(states, stateOp, (b) => bucket.get(c.id)!.includes(b))))
   // 페이지 이동(13-13 · 리뷰 R-353) — 건수 · 정렬 · 필터는 전체(`rows`)에, 표는 한 페이지만. 필터 링크는 `page` 를 들고 가지 않아 1페이지부터
   const size = sizeParam(q.size, LIST_PAGE_SIZES, LIST_PAGE_SIZE)
   const range = pageRange(rows.length, size, pageParam(q.page))
@@ -146,14 +147,15 @@ export default async function ContractListPage(props: {
         buttons={(
           <StatusFilter
             path={contractListHref(locale)} param="state" selected={states} op={stateOp} overlappable label={ko.contractTitle}
-            keep={{ cycle: cycles, q: q.q, size: sizeKeep }}
+            keep={{ cycle: cycles, q: q.q, security: secCond ?? undefined, size: sizeKeep }}
             items={[
-              { value: null, label: ko.filterAll, count: all.filter((c) => inAll(c.id)).length },
-              ...BUTTONS.map((b) => ({ value: b, label: buttonLabel[b], count: all.filter((c) => bucket.get(c.id)!.includes(b)).length })),
+              { value: null, label: ko.filterAll, count: base.filter((c) => inAll(c.id)).length },
+              ...BUTTONS.map((b) => ({ value: b, label: buttonLabel[b], count: base.filter((c) => bucket.get(c.id)!.includes(b)).length })),
             ]}
           />
         )}
-        keep={{ state: states, stateOp: states.length > 0 && stateOp === 'and' ? 'and' : undefined, size: sizeKeep }}
+        // 폼에 칸이 없는 주소 조건(`security`)도 숨은 칸으로 들고 간다 — 주기 · 검색을 바꿔도 풀리지 않게(filter-keep-0101 2절)
+        keep={{ state: states, stateOp: states.length > 0 && stateOp === 'and' ? 'and' : undefined, security: secCond ?? undefined, size: sizeKeep }}
         picked={cycles.length > 0 ? 1 : 0}
         end={unlinked > 0 ? (
           <Link href={`${contractListHref(locale)}?cycle=MONTHLY`}>{cloudText.unlinked(unlinked)}</Link>

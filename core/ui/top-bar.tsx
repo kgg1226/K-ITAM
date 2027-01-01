@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { usePathname } from 'next/navigation'
 import { signOut } from '@/lib/auth-client'
+import { forgetLists } from './list-return'
 import { currentMatch, stripLocale, type NavMatch } from '@/core/domain/nav'
 import type { NavLink } from '@/core/slots'
 import type { BellDto } from '@/core/app/notify/inbox'
@@ -65,6 +66,8 @@ export function TopBar({
   async function logout() {
     // 로그아웃은 기록하지 않는다 — 세션만 지운다(05-questions U1-4).
     await signOut().catch(() => null)
+    // 목록 주소에 검색어(사람 이름)가 들어갈 수 있어 로그아웃 때 삭제한다(13-439 · 리뷰 R-400)
+    forgetLists()
     window.location.assign(href('/login'))
   }
 
