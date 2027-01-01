@@ -51,7 +51,7 @@ export function AttrRowActions({ def, editHref, closeHref, canDelete, editing }:
         </Link>
         {canDelete && (
           <MoreMenu
-            label={ko.attrMore(def.label)} buttonClass="btn btn--sm more__btn"
+            label={ko.attrMore(def.label)} buttonClass="btn btn--sm more__btn" row
             items={[{ label: ko.remove, danger: true, disabled: busy, onSelect: remove }]}
           />
         )}

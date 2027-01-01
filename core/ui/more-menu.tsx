@@ -27,7 +27,7 @@ export type MoreItem = { label: string; danger?: boolean } & (
  * 바깥을 누르거나 Esc 를 누르면 닫힌다(상단 프로필 메뉴와 같은 동작). **Esc 로 닫을 때 초점이 메뉴 안에 있었으면 ⋯ 단추로 돌린다** —
  * 닫힌 줄에 초점이 남으면 문서 처음으로 가 버린다(WCAG 2.4.3, 리뷰 78 — 속성 정의의 "삭제" 가 ⋯ 안에만 있다).
  */
-export function MoreMenu({ items, buttonClass = 'btn more__btn', label = common.more, buttonId }: {
+export function MoreMenu({ items, buttonClass = 'btn more__btn', label = common.more, buttonId, row = false }: {
   items: MoreItem[]
   /** 단추 모양 — 머리에서는 버튼, 필터 버튼 줄에서는 필터 버튼과 같은 모양(0건 접기, 03-decisions 13-2) */
   buttonClass?: string
@@ -35,6 +35,11 @@ export function MoreMenu({ items, buttonClass = 'btn more__btn', label = common.
   label?: string
   /** ⋯ 단추의 id — 메뉴가 연 칸이 닫힌 뒤 초점을 이 단추로 돌려줄 때(소프트웨어 상세의 플랜 수정 · 삭제) */
   buttonId?: string
+  /**
+   * 표의 줄 끝 ⋯ — 메뉴를 버튼의 **왼쪽 같은 높이**에 연다(rulebook 04-ui "펼침 · 팝업", 리뷰 R-402). 가로 스크롤 상자(`overflow-x: auto`)는
+   * 세로로 넘친 내용도 잘라내므로 아래로 열면 마지막 줄의 메뉴가 보이지 않는다. 항목 2 ~ 3개는 가로 한 줄
+   */
+  row?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -61,7 +66,7 @@ export function MoreMenu({ items, buttonClass = 'btn more__btn', label = common.
   }, [open])
 
   return (
-    <div className="more" ref={root}>
+    <div className={row ? 'more more--row' : 'more'} ref={root}>
       <button
         ref={button} type="button" id={buttonId} className={buttonClass} aria-haspopup="menu" aria-expanded={open} aria-label={label}
         onClick={() => setOpen((o) => !o)}
