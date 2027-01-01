@@ -18,6 +18,7 @@ import {
   EndpointParseError, isNoncompliant, osFieldsOf, parseIntunePage, parseJamfPage, parseUpgradePage, providerOf, upgradeMetricId,
   type EndpointDevice, type EndpointFailReason, type EndpointProvider, type EndpointUpgrade,
 } from '@/core/domain/endpoint/parse'
+import { sameText } from '@/core/infra/text-match'
 
 /** 자산 이력 종류 — 수집이 OS · 암호화를 바꿨다(03-flows 6) */
 export const ENDPOINT_EVENT = 'ENDPOINT_SYNC'
@@ -267,7 +268,7 @@ export async function collectEndpoints(
   const result = await prisma.$transaction(async (tx) => {
     const repos = reposIn(tx)
     const candidates = await tx.asset.findMany({
-      where: { serial: { in: [...bySerial.keys()], mode: 'insensitive' }, opStatus: { not: 'DISPOSED' } },
+      where: { serial: sameText([...bySerial.keys()]), opStatus: { not: 'DISPOSED' } },
       select: { id: true, serial: true, endpoint: { select: { encrypted: true } } },
     })
     let matched = 0

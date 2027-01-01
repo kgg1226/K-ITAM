@@ -57,6 +57,7 @@ import type {
 import { fields, managerFilterOf } from './visibility'
 import { ko } from './locales/ko'
 import type { IntegrationStatus } from '@/core/domain/integration'
+import { partText } from '@/core/infra/text-match'
 
 /**
  * 플랜의 순서 하나 — 순서 값 → 먼저 만든 것 → id(03-decisions 13-176 ②, rules `PLAN_ORDER_KEYS`, 리뷰 R-90 가).
@@ -325,7 +326,7 @@ async function withManagerSubs(
 /** 전체 검색의 "소프트웨어" 묶음(step-U U-10). 소프트웨어 목록과 같은 조회 권한 — 이름 · 공급사로 찾고 플랜 수를 보인다. */
 export async function listSoftwareHits(ctx: Ctx, q: string, limit: number): Promise<SearchHit[]> {
   requireRead(ctx)
-  const ci = { contains: q, mode: 'insensitive' as const }
+  const ci = partText(q)
   const rows = await prisma.software.findMany({
     where: { OR: [{ name: ci }, { vendor: ci }] },
     // 플랜 수에 기본 플랜은 세지 않는다(03-decisions 13-123 — 플랜을 따로 두지 않은 소프트웨어는 "플랜 0개")
@@ -349,8 +350,8 @@ export async function listSoftware(ctx: Ctx, f: SoftwareFilter = {}): Promise<So
       ...(f.q
         ? {
             OR: [
-              { name: { contains: f.q, mode: 'insensitive' } },
-              { vendor: { contains: f.q, mode: 'insensitive' } },
+              { name: partText(f.q) },
+              { vendor: partText(f.q) },
             ],
           }
         : {}),

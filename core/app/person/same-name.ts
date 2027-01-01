@@ -4,6 +4,7 @@
 import { prisma } from '@/core/infra/db'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { canReadDirectory } from '@/core/domain/auth/policy'
+import { partText } from '@/core/infra/text-match'
 
 /** 보조 글 "조직 · 직책" 의 재료 — 조직은 조직 화면 링크(`PersonSub`), 글자는 `personSubText` */
 export type PersonSubParts = { orgId: string | null; orgName: string | null; title: string | null }
@@ -48,7 +49,7 @@ async function subsOf(shownIds: (string | null | undefined)[], wholeLedger: bool
   // 원장 전체에서 센다 — 이름은 앞뒤 공백 없이 들어가지만, 예전 줄을 위해 담는 쪽으로 찾아 메모리에서 다시 맞춘다
   const pool = wholeLedger
     ? await prisma.person.findMany({
-      where: { disposals: { none: {} }, OR: names.map((n) => ({ name: { contains: n } })) },
+      where: { disposals: { none: {} }, OR: names.map((n) => ({ name: partText(n, { caseSensitive: true }) })) },
       select: { id: true, name: true },
     })
     : shown

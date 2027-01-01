@@ -63,6 +63,7 @@ import { runCreateHooks, type SearchHit } from '@/core/slots'
 import { ko } from './locales/ko'
 import { accountHolderRef, assetHolderRef, fields } from './visibility'
 import { integrationWarn, type IntegrationStatus } from '@/core/domain/integration'
+import { partText } from '@/core/infra/text-match'
 
 const MAX_ORG_DEPTH = 5
 /** 기능 "임직원 자동 반영"(03-flows 14-3 · 리뷰 R-300) */
@@ -274,7 +275,7 @@ function toPersonRows(ctx: Ctx, rows: Prisma.PersonGetPayload<{ include: typeof 
  */
 export async function listPersonHits(ctx: Ctx, q: string, limit: number): Promise<SearchHit[]> {
   requireRead(ctx)
-  const ci = { contains: q, mode: 'insensitive' as const }
+  const ci = partText(q)
   const seeEmail = canSeeField(ctx, fields.email)
 
   const rows = await prisma.person.findMany({
@@ -2056,7 +2057,7 @@ export async function listPeopleToPick(
     const rows = await prisma.person.findMany({ where: base, select: PICK_SELECT, orderBy: PEOPLE_ORDER, take: PICK_LIMIT + 1 })
     return rows.length <= PICK_LIMIT ? { rows: rows.map((r) => toPick(r, hint)), all: true } : { rows: [], all: false }
   }
-  const ci = { contains: term, mode: 'insensitive' as const }
+  const ci = partText(term)
   const rows = await prisma.person.findMany({
     where: { AND: [base, { OR: [{ name: ci }, { org: { name: ci } }] }] },
     select: PICK_SELECT, orderBy: PEOPLE_ORDER, take: PICK_LIMIT,

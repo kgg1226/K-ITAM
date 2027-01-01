@@ -34,6 +34,7 @@ export { listAssetViolationsTx } from './service'
 export { listAssetChoices } from './service'
 export { ASSET_QUERY_KEYS } from './rules'
 import { warrantyDueWhere } from './rules'
+import { sameText, partText } from '@/core/infra/text-match'
 export type { AssetQueryBrief } from './service'
 
 /** 핵심 자산 복구 계획 내보내기(03-flows 40 · 리뷰 R-256) — 즉시 내보내기의 대상 줄 건수 · 행. 권한 · 기능은 service 가 다시 본다 */
@@ -175,7 +176,7 @@ export async function listNetworkAssets(
   const rows = await prisma.asset.findMany({
     where: {
       classId: { in: classIds }, opStatus: { not: 'DISPOSED' },
-      ...(q ? { OR: (['assetNo', 'name', 'model'] as const).map((k) => ({ [k]: { contains: q, mode: 'insensitive' as const } })) } : {}),
+      ...(q ? { OR: (['assetNo', 'name', 'model'] as const).map((k) => ({ [k]: partText(q) })) } : {}),
     },
     select: netAssetSelect,
     orderBy: { assetNo: 'asc' },
@@ -491,7 +492,7 @@ export async function findAssetIdByNo(ctx: Ctx, assetNo: string): Promise<string
   const no = assetNo.trim()
   if (!no) return null
   const rows = await prisma.asset.findMany({
-    where: { assetNo: { equals: no, mode: 'insensitive' } },
+    where: { assetNo: sameText(no) },
     select: { id: true, assetNo: true },
     take: 10,
   })
@@ -992,7 +993,7 @@ export async function findAssetsForAccess(ctx: Ctx, keys: string[]): Promise<Map
     const part = want.slice(i, i + 1000)
     const [byNo, byName] = await Promise.all([
       prisma.asset.findMany({
-        where: { OR: part.map((k) => ({ assetNo: { equals: k, mode: 'insensitive' as const } })) },
+        where: { assetNo: sameText(part) },
         select: { id: true, assetNo: true },
       }),
       prisma.asset.findMany({ where: { name: { in: part } }, select: { id: true, name: true } }),
