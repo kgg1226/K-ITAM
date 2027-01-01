@@ -1,6 +1,6 @@
 # 02 데이터 모델 — 자산 · 점검 · 사고
 
-> v1.3 · 2026-12-31 · `osEdition` 의 값과 종료일이 발표되지 않은 릴리스의 저장을 정정(13-417) · `02-data-model.md` 에서 분리했다(03-decisions 13-382). 다른 절의 위치는 그 문서의 "문서 구성" 표에 있다.
+> v1.4 · 2027-01-01 · `repairAfterReturn`(13-435). v1.3 · 2026-12-31 · `osEdition` 의 값과 종료일이 발표되지 않은 릴리스의 저장을 정정(13-417) · `02-data-model.md` 에서 분리했다(03-decisions 13-382). 다른 절의 위치는 그 문서의 "문서 구성" 표에 있다.
 
 ### asset — 자산 · ISMS-P 2.1.3
 
@@ -17,6 +17,7 @@
 | incidentStatus | enum | NONE / SUSPECT_LOST / INVESTIGATING / LOST |
 | incidentKind | enum? | **사고 종류**(2026-12-20, 03-decisions 13-286 — 리뷰 R-240). LOSS / MALWARE / LEAK / CARRY / OTHER. 신고 때 채우고(실사 승격은 LOSS), 사고 상태가 NONE 으로 복귀하면 비운다. 이력의 전 · 후에 함께 남아 "올해 종류별 건수" 를 집계한다. 마이그레이션은 사고 상태가 NONE 이 아닌 자산을 LOSS 로 채운다. 컬럼이 없던 때의 이력은 분실로 읽는다 |
 | auditUnchecked | boolean | 실사 미확인 |
+| repairAfterReturn | boolean | **회수한 뒤 수리 중**(2027-01-01, 03-decisions 13-435 · 리뷰 R-394). 초기화 필요에서 수리 입고하면 참, 수리를 완료하면 거짓이다. 기본값은 거짓이고 수리 중이 아닌 자산에서는 참일 수 없다(DB 검사 제약). 수리 완료와 퇴사 처리의 판정은 `docs/flows/lifecycle.md` "회수한 기기의 수리" |
 | warrantyUntil | date? | **무상 수리(보증) 만료** — 제조사 무상 A/S 가 끝나는 날(화면 이름, 2026-12-01 13-97). 상태가 아님. 지나도 사용 중 |
 | eolUntil | date? | **내용연수 만료** — 회계상 쓰는 기간이 끝나는 날(13-97). 상태가 아님. 이름의 `eol` 은 보안 지원 종료(`eol` 모듈)와 다르다 — 코드 이름은 변경하지 않는다 |
 | holderId | uuid? | person |
