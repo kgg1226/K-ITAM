@@ -419,6 +419,11 @@ export type ContractFacts = {
   autoRenew: boolean
   terminatedDay: string | null
   archived: boolean
+  /**
+   * 갱신 계약(`previousId` 로 이 계약을 가리키는 다음 계약)의 가장 이른 시작 월(13-433 ①). 있으면 자동 갱신 연장은 그 전달까지다.
+   * 갱신 계약이 해지 · 보관되어도 그대로 센다 — 이전 계약을 다시 연장하지 않는다. 없으면 `null`(또는 생략)
+   */
+  renewalFrom?: string | null
   /** 저장된 월 환산(`cost_accrual`) — 나머지 · 손 보정 · 해지 0 이 들어 있다. */
   accruals: ReadonlyMap<string, bigint>
   /** 대상 — 순서가 나머지를 받는 자리를 정한다. 단가 플랜에 덮인 몫(13-122 · 13-128)은 대상마다 적는다(`TargetFacts.covered`) */
@@ -500,7 +505,7 @@ function lastAccrualMonth(c: Pick<ContractFacts, 'startDay' | 'months'>): string
 /**
  * 그 달에 셀 금액(03-flows 13, 05-questions U7-5 (가)).
  * - 저장된 월 환산이 있으면 그 값(보정 · 해지 0 포함).
- * - 해지 · 보관한 계약은 그 밖의 달에 0 — 이어 붙이지 않는다.
+ * - 그 밖의 달은 연장 규칙(`extendsAt`, 13-433)을 따른다 — 갱신 계약의 시작 월 전달까지, 해지하면 해지 월까지, 보관은 영향 없음.
  * - **자동 갱신이고 월 환산이 끝난 뒤의 달**(시작 달 + 계약 개월 수부터)이면 기본 월액을 이어 붙인다. 갱신일이 이미 지난
  *   자동 갱신 계약도 이번 달부터 이어 붙는다 — 그래야 월 환산 · 지난달 대비 · 1석 비용이 0 으로 떨어지지 않는다.
  *   종료일이 속한 달로 자르지 않는다 — 2026/12/01 ~ 2027/12/01 계약은 2027/11 까지 12달이고, 2027/12 가 비면 안 된다(R-34).
@@ -514,9 +519,34 @@ export function monthlyAt(c: ContractFacts, period: string): bigint {
 export function fullMonthlyAt(c: ContractFacts, period: string): bigint {
   const saved = c.accruals.get(period)
   if (saved !== undefined) return saved
-  if (c.terminatedDay || c.archived) return 0n
-  if (c.autoRenew && period > lastAccrualMonth(c)) return baseMonthly(c)
-  return 0n
+  return extendsAt(c, period) ? baseMonthly(c) : 0n
+}
+
+/**
+ * 자동 갱신 계약의 연장을 그 달에 적용하나(docs/flows/cost.md "자동 갱신 계약의 연장", 03-decisions 13-433 · U7-5). 저장된 행이 없는 달에만 쓴다.
+ * - 자동 갱신이고 월 환산이 끝난 뒤의 달(시작 월 + 계약 개월 수부터)
+ * - 갱신 계약이 있으면 그 시작 월 전달까지(①)
+ * - 연장 중에 해지하면 해지 월까지(②). 계약 기간 안에 해지했으면 해지 월이 끝난 뒤의 달보다 앞이라 연장하지 않는다
+ * - 보관은 비용을 변경하지 않으므로 보지 않는다(②, flows/cost 12)
+ * - 일회성 · 플랜 단가 줄은 연장하지 않는다(③)
+ * 연장한 금액은 조회할 때 계산하고 월간 비용 행으로 저장하지 않는다(⑤)
+ */
+export function extendsAt(
+  c: Pick<ContractFacts, 'cycle' | 'kind' | 'autoRenew' | 'startDay' | 'months' | 'terminatedDay' | 'renewalFrom'>, period: string,
+): boolean {
+  if (!c.autoRenew || c.cycle === 'ONETIME' || c.kind === 'PLAN') return false
+  if (period <= lastAccrualMonth(c)) return false
+  if (c.renewalFrom && period >= c.renewalFrom) return false
+  if (c.terminatedDay && period > monthOf(c.terminatedDay)) return false
+  return true
+}
+
+/** 기간 안에서 연장을 적용하는 달과 금액(기본 월액) — 저장된 행만 읽는 화면 · 파일이 더한다(13-433 ④). 저장된 행이 있는 달은 뺀다 */
+export function extensionMonths(
+  c: Pick<ContractFacts, 'cycle' | 'kind' | 'autoRenew' | 'startDay' | 'months' | 'terminatedDay' | 'renewalFrom' | 'amountKrw'> & { accruals: { has(period: string): boolean } },
+  months: readonly string[],
+): { period: string; amountKrw: bigint }[] {
+  return months.filter((p) => !c.accruals.has(p) && extendsAt(c, p)).map((period) => ({ period, amountKrw: baseMonthly(c) }))
 }
 
 /**
@@ -598,7 +628,7 @@ export function softwareOver(contracts: readonly ContractFacts[], months: readon
  */
 export function coversMonth(c: ContractFacts, period: string): boolean {
   if (c.accruals.has(period)) return true
-  return !c.terminatedDay && !c.archived && c.autoRenew && period > lastAccrualMonth(c)
+  return extendsAt(c, period)
 }
 
 /** "이번 달에 셀 비용" 표의 한 줄(03-decisions 13-105) — 이번 달에 걸친 소프트웨어 계약 하나 */

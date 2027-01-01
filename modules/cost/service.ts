@@ -49,7 +49,7 @@ import {
   accrualMonths, accrualsOffMonths, autoContractMonths, maxContractMonths, validContractMonths, OUTSIDE_NOTE,
   addMonths, allocateSoftware, baseMonthly, byAmountDesc, coversMonth, leasedAssets, minorToText, monthShareRows, monthsBetween, nextSoftwareStart, nextTwelve, percentOf, perHead, purchaseOf,
   sharesAt, softwareOver, splitAcrossTargets, splitPeople, subtreeOf, summarizeHardware, textToMinor, topAndRest, windowLabel,
-  coveredAt, fullMonthlyAt, lastDayOf, partlyCoveredAt, renews, softwarePart, targetCoveredAt, uncoveredPart, type Allocation, type ContractFacts,
+  coveredAt, extensionMonths, fullMonthlyAt, lastDayOf, partlyCoveredAt, renews, softwarePart, targetCoveredAt, uncoveredPart, type Allocation, type ContractFacts,
   chainOf, makesLoop, renewable, renewDateOf, renewTerm, sharesTarget, yearChange, type ChainLink,
   FX_MAX_AGE_DAYS, fxAged, fxBlockReason, fxLookupDay, type FxQuote, leaveAccountCosts,
   idleSeatCover, idleSeatKrw, idleSeats, monthTrend, byPayPart, planPayPart, teamPayParts, type IdleCoverTarget, type PayPart,
@@ -1417,6 +1417,24 @@ export async function listAccruals(
       ...(part ? { countedKrw: uncoveredPart(BigInt(r.amountKrw.toFixed(0)), ts, r.period).toString() } : {}),
     }
   })
+  // 기간으로 읽을 때(비용 화면)는 자동 갱신 연장분을 덧붙인다(13-433 ④) — 대시보드 · 비용 파일과 같은 규칙. 저장된 행이 아니라 고칠 수 없다(`extended`)
+  if (!f.contractId && f.from && f.to) {
+    const ext = await renewalExtensions(f.from, f.to)
+    const extLook = pcs.length > 0 ? look : coverageLook(await planCosts(ctx, f.from, f.to))
+    for (const [contractId, e] of ext) {
+      const ts = coverTargets(e.targets, extLook)
+      for (const m of e.months) {
+        const covered = coveredAt({ targets: ts }, m.period)
+        const part = partlyCoveredAt({ targets: ts }, m.period)
+        out.push({
+          id: `renew:${contractId}:${m.period}`, contractId, contractName: e.name, cycle: e.cycle,
+          period: m.period, amountKrw: m.amountKrw.toString(), paymentId: null, note: null, offRule: 'NONE', extended: true,
+          ...(covered ? { covered: true } : {}),
+          ...(part ? { countedKrw: uncoveredPart(m.amountKrw, ts, m.period).toString() } : {}),
+        })
+      }
+    }
+  }
   // 기간으로 읽을 때(비용 화면)는 플랜 단가 줄을 덧붙인다(13-124) — 계약 화면(계약 하나)에는 붙이지 않는다
   if (!f.contractId && (f.from || f.to)) {
     for (const x of pcs) {
@@ -1513,7 +1531,7 @@ export async function getCostSummary(
   // 주기 버튼(03-decisions 13-9, R-36) — 고른 주기의 계약만 센다. 실제 지출도 결제가 묶인 계약의 주기로 가른다. 없으면 모두
   const byCycle = range.cycles?.length ? { contract: { cycle: { in: range.cycles } } } : {}
 
-  const [payments, accruals] = await Promise.all([
+  const [payments, accruals, extensions] = await Promise.all([
     prisma.payment.findMany({
       where: {
         paidAt: { gte: dayToDate(`${range.from}-01`), lt: dayToDate(nextMonthFirst(range.to)) },
@@ -1528,6 +1546,8 @@ export async function getCostSummary(
         contract: { select: { cycle: true, targets: { orderBy: { id: 'asc' }, select: { softwareId: true, planId: true } } } },
       },
     }),
+    // 자동 갱신 연장분(13-433 ④) — 대시보드와 같은 규칙으로 저장된 행이 없는 달에 더한다
+    renewalExtensions(range.from, range.to, range.cycles?.length ? { cycle: { in: range.cycles } } : {}),
   ])
   // 플랜 단가로 세는 비용(03-flows 13, 리뷰 R-38) — 단가 플랜에 덮인 달의 계약 금액은 빼고(13-122), 단가 플랜의 비용을 더한다.
   // 플랜 단가 줄은 달마다 나가는 돈이라 주기 "월 결제"(`MONTHLY`)로 본다 — 주기를 골랐는데 월 결제가 없으면 넣지 않는다
@@ -1554,6 +1574,13 @@ export async function getCostSummary(
     const b = bucket(a.period)
     b.accrued += v
     if (a.contract.cycle === 'ONETIME') b.onetime += v
+  }
+  for (const e of extensions.values()) {
+    const ts = coverTargets(e.targets, look)
+    for (const m of e.months) {
+      if (coveredAt({ targets: ts }, m.period)) continue
+      bucket(m.period).accrued += uncoveredPart(m.amountKrw, ts, m.period)
+    }
   }
 
   if (withPlans) {
@@ -1787,6 +1814,8 @@ async function targetCostsOf(
   // 플랜 단가로 세는 비용(03-flows 13, 리뷰 R-38) — 이 소프트웨어들의 단가 플랜. 덮인 계약은 그 달 금액을 세지 않는다(13-122)
   const pcs = await planCosts(ctx, period, period, targetIds, today)
   const look = coverageLook(pcs, today)
+  // 자동 갱신 연장분(13-433 ④) — 그 달 저장된 행이 없는 계약은 대시보드와 같은 규칙의 연장 금액을 센다
+  const ext = await renewalExtensions(period, period, { id: { in: [...new Set(targets.map((t) => t.contract.id))] } })
   const blank = (key: string): TargetCostDto => ({ targetId: key, monthlyKrw: '0', onetimeKrw: '0', renewOn: null, renewDays: null, terminatedOn: null })
   for (const x of pcs) {
     const krw = x.byMonth.get(period)?.krw
@@ -1802,6 +1831,7 @@ async function targetCostsOf(
     // 단가 플랜에 덮인 몫은 그 대상만 0(13-122 · 13-128) — 같은 계약의 자산 · 다른 소프트웨어 몫은 그대로
     const ts = coverTargets(t.contract.targets, look)
     const whole = t.contract.accruals.reduce((a, r) => a + BigInt(r.amountKrw.toFixed(0)), 0n)
+      + (ext.get(t.contract.id)?.months.reduce((a, m) => a + m.amountKrw, 0n) ?? 0n)
     const i = t.contract.targets.findIndex((x) => x.id === t.id)
     const amount = i >= 0 && targetCoveredAt(ts[i]!, period) ? 0n : splitAcrossTargets(whole, t.contract.targets)[i]?.amount ?? 0n
     if (t.contract.cycle === 'ONETIME') {
@@ -1943,20 +1973,27 @@ export async function getLeaveAccountCosts(ctx: Ctx, personId: string, today = k
 
 // ── 월간 내보내기 (단계 8) — evidence 가 reads 로 쓴다 ──
 
+/** 저장된 행(Decimal) · 연장분(bigint)의 원 단위 금액 */
+function krwOf(v: Prisma.Decimal | bigint): bigint {
+  return typeof v === 'bigint' ? v : BigInt(v.toFixed(0))
+}
+
 /**
- * 한 달의 계약·비용 — 그달 월 환산이 있거나 그달 결제가 있는 계약(03-flows 15 "계약·비용.csv").
+ * 한 달의 계약·비용 — 그달 월 환산이 있거나(자동 갱신 연장분 포함, 13-433 ④) 그달 결제가 있는 계약(03-flows 15 "계약·비용.csv").
  * 보관한 계약도 넣는다. 보관은 목록에서 치우는 것이지 비용 숫자를 지우는 것이 아니다(03-flows 12).
  */
 export async function listMonthlyCosts(ctx: Ctx, period: string): Promise<MonthlyCostDto[]> {
   requireRead(ctx)
-  const [accruals, payments] = await Promise.all([
+  const [accruals, payments, ext] = await Promise.all([
     prisma.costAccrual.findMany({ where: { period } }),
     prisma.payment.findMany({
       where: { paidAt: { gte: dayToDate(`${period}-01`), lt: dayToDate(nextMonthFirst(period)) } },
       select: { contractId: true, amountKrw: true },
     }),
+    // 자동 갱신 연장분(13-433 ④) — 그달 저장된 행이 없어도 연장하는 계약은 대시보드와 같은 금액으로 한 줄
+    renewalExtensions(period, period),
   ])
-  const ids = [...new Set([...accruals.map((a) => a.contractId), ...payments.map((p) => p.contractId)])]
+  const ids = [...new Set([...accruals.map((a) => a.contractId), ...payments.map((p) => p.contractId), ...ext.keys()])]
   // 플랜 단가 줄 · 덮인 달(03-flows 13, 13-124) — 그달 단가 플랜의 비용을 줄로 더하고, 덮인 계약의 그달 월 환산은 비운다
   const pcs = await planCosts(ctx, period, period)
   const planRows: MonthlyCostDto[] = pcs.flatMap((x) => {
@@ -1967,7 +2004,8 @@ export async function listMonthlyCosts(ctx: Ctx, period: string): Promise<Monthl
   const contracts = await prisma.contract.findMany({ where: { id: { in: ids } }, include: CONTRACT_INCLUDE, orderBy: { name: 'asc' } })
   const names = await targetNames(ctx, contracts)
   const today = kstToday()
-  const byContract = new Map(accruals.map((a) => [a.contractId, a]))
+  const byContract = new Map<string, { amountKrw: Prisma.Decimal | bigint; note: string | null }>(accruals.map((a) => [a.contractId, a]))
+  for (const [id, e] of ext) if (!byContract.has(id)) byContract.set(id, { amountKrw: e.months[0]!.amountKrw, note: null })
   const paid = new Map<string, bigint>()
   for (const p of payments) paid.set(p.contractId, (paid.get(p.contractId) ?? 0n) + BigInt(p.amountKrw.toFixed(0)))
   const look = coverageLook(pcs)
@@ -1980,7 +2018,7 @@ export async function listMonthlyCosts(ctx: Ctx, period: string): Promise<Monthl
     return {
       kind: 'CONTRACT',
       contract: toContractDto(c, names, today),
-      accrualKrw: a && !covered ? uncoveredPart(BigInt(a.amountKrw.toFixed(0)), ts, period).toString() : null,
+      accrualKrw: a && !covered ? uncoveredPart(krwOf(a.amountKrw), ts, period).toString() : null,
       accrualNote: a && covered ? ko.byPlanPrice : a && part ? ko.byPlanPricePart : a?.note ?? null,
       paidKrw: (paid.get(c.id) ?? 0n).toString(),
     }
@@ -1996,6 +2034,52 @@ export async function listMonthlyCosts(ctx: Ctx, period: string): Promise<Monthl
 /** 범주색 여섯(design-system "차트") — 그 밖은 회색 "그 외". */
 const TONES = 6
 
+/** 갱신 계약들 가운데 가장 이른 시작 월(13-433 ①) — 없으면 null */
+function renewalFromOf(renewals: readonly { startDate: Date }[]): string | null {
+  return renewals.reduce<string | null>((min, r) => {
+    const m = monthOf(dayOf(r.startDate)!)
+    return min === null || m < min ? m : min
+  }, null)
+}
+
+/**
+ * 자동 갱신 연장분(docs/flows/cost.md "자동 갱신 계약의 연장", 13-433 ④ · ⑤) — 기간 안에서 저장된 행이 없고 연장을 적용하는 달의 금액.
+ * 저장된 행만 읽는 화면 · 파일(월별 비용 · 월간 내보내기 · 소프트웨어와 자산의 월간 비용)이 이 값을 더해 대시보드(`contractFacts` →
+ * `fullMonthlyAt`)와 같은 합계를 낸다. 조회할 때만 계산하고 월간 비용 행으로 저장하지 않는다.
+ */
+type RenewalExtension = {
+  name: string
+  cycle: ContractCycle
+  /** `contract_target.id` 오름차순 — 나머지를 받는 첫 대상(U7-3 (가)) */
+  targets: { id: string; softwareId: string | null; planId: string | null; assetId: string | null }[]
+  months: { period: string; amountKrw: bigint }[]
+}
+
+async function renewalExtensions(from: string, to: string, where: Prisma.ContractWhereInput = {}): Promise<Map<string, RenewalExtension>> {
+  const rows = await prisma.contract.findMany({
+    where: { AND: [where, { autoRenew: true, cycle: { not: 'ONETIME' } }] },
+    select: {
+      id: true, name: true, cycle: true, amount: true, fxRate: true, startDate: true, months: true, autoRenew: true, terminatedAt: true,
+      accruals: { where: { period: { gte: from, lte: to } }, select: { period: true } },
+      renewals: { select: { startDate: true } },
+      targets: { orderBy: { id: 'asc' }, select: { id: true, softwareId: true, planId: true, assetId: true } },
+    },
+  })
+  const months: string[] = []
+  for (let p = from; p <= to; p = addMonths(p, 1)) months.push(p)
+  const out = new Map<string, RenewalExtension>()
+  for (const c of rows) {
+    const ext = extensionMonths({
+      cycle: c.cycle as ContractCycle, autoRenew: c.autoRenew, startDay: dayOf(c.startDate)!, months: c.months,
+      terminatedDay: dayOf(c.terminatedAt), renewalFrom: renewalFromOf(c.renewals),
+      amountKrw: BigInt(toKrw(c.amount.toString(), money(c.fxRate))),
+      accruals: new Set(c.accruals.map((a) => a.period)),
+    }, months)
+    if (ext.length > 0) out.set(c.id, { name: c.name, cycle: c.cycle as ContractCycle, targets: c.targets, months: ext })
+  }
+  return out
+}
+
 /** 계약 · 대상(`contract_target.id` 오름차순 — 나머지를 받는 첫 대상) · 기간 안의 월 환산을 계산 재료로 읽는다. */
 async function contractFacts(
   from: string, to: string, where: Prisma.ContractWhereInput = {},
@@ -2006,6 +2090,8 @@ async function contractFacts(
     include: {
       targets: { orderBy: { id: 'asc' }, select: { assetId: true, softwareId: true, planId: true } },
       accruals: { where: { period: { gte: from, lte: to } }, select: { period: true, amountKrw: true } },
+      // 갱신 계약의 시작 월 — 자동 갱신 연장을 그 전달까지만 적용한다(13-433 ①)
+      renewals: { select: { startDate: true } },
     },
     orderBy: { name: 'asc' },
   })
@@ -2015,6 +2101,7 @@ async function contractFacts(
     amountMinor: textToMinor(c.amount.toString()),
     startDay: dayOf(c.startDate)!, endDay: dayOf(c.endDate)!, months: c.months, autoRenew: c.autoRenew,
     terminatedDay: dayOf(c.terminatedAt), archived: c.archivedAt !== null,
+    renewalFrom: renewalFromOf(c.renewals),
     accruals: new Map(c.accruals.map((a) => [a.period, BigInt(a.amountKrw.toFixed(0))])),
     targets: c.targets,
   }))
