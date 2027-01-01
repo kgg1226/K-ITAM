@@ -124,7 +124,7 @@ function shortWon(krw: bigint): string {
 function Table({ d, locale }: { d: RenewalsFinanceDto; locale: string }) {
   const c = r.cols
   return (
-    <div className="fin-page__card fin-page__table-wrap">
+    <div className="fin-page__card fin-page__table-wrap fin-page__table-wrap--scroll" role="region" aria-label={r.tableLabel} tabIndex={0}>
       <table className="fin-page__table">
         <thead>
           <tr>

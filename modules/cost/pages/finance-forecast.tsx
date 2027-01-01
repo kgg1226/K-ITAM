@@ -114,7 +114,7 @@ function Table({ d, locale }: { d: ForecastFinanceDto; locale: string }) {
   const c = f.cols
   const showAmount = d.thisYearKrw !== undefined
   return (
-    <div className="fin-page__card fin-page__table-wrap">
+    <div className="fin-page__card fin-page__table-wrap fin-page__table-wrap--scroll" role="region" aria-label={f.tableLabel} tabIndex={0}>
       <table className="fin-page__table">
         <thead>
           <tr>

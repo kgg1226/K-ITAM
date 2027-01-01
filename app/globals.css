@@ -1398,6 +1398,11 @@ a.soon-card__kind--link:hover { text-decoration: underline; }
 .fin-page__seg--up { background: var(--amber); padding: 0; min-width: 2px; }
 .fin-page__forecast-legend { margin: 0 0 0 auto; }
 .fin-page__table tfoot th, .fin-page__table tfoot td { font-weight: 650; border-top: 1px solid var(--bd); border-bottom: 0; }
+/* 표가 카드보다 넓어지는 폭 — 칸 여백을 줄이고 분류 이름이 한 자씩 꺾이지 않게 한다. 그래도 넘치면 카드가 가로로 스크롤한다(리뷰 R-405) */
+@container finpage (44rem <= width < 54rem) {
+  .fin-page__table th, .fin-page__table td { padding-left: 8px; padding-right: 8px; }
+  .fin-page__table tbody th { min-width: 5em; }
+}
 @container finpage (width < 44rem) {
   .fin-page__table tfoot, .fin-page__table tfoot tr, .fin-page__table tfoot th, .fin-page__table tfoot td { display: block; width: auto; }
   .fin-page__table tfoot tr { padding: 10px 14px; border-top: 1px solid var(--bd); }
@@ -4298,6 +4303,9 @@ a.op-toggle__btn:hover { background: var(--hover); }
   min-width: 0; padding: 20px 24px; border: 1px solid var(--bd); border-radius: 10px; background: var(--bg);
   display: flex; flex-direction: column; gap: 8px;
 }
+/* 카드가 좁으면(날짜 "yyyy/mm/dd" 가 넘칠 폭) 큰 글자를 한 단계 줄인다 — 소프트웨어 상세 요약 카드와 같은 기준(리뷰 R-405) */
+.asset-kpi { container-type: inline-size; }
+@container (width < 12rem) { .asset-kpi__big, .mgr-head--card .mgr-head__big { font-size: 22px; } }
 .asset-kpi__title { margin: 0; font-size: 13px; font-weight: 600; color: var(--tx2); }
 .asset-kpi__big, .mgr-head--card .mgr-head__big {
   margin: 0; font-size: 28px; font-weight: 700; line-height: 1.2; color: var(--tx);
@@ -4764,8 +4772,14 @@ a.people-fig__chip[aria-current] { border-color: var(--a700); color: var(--a700)
 .checks__fold summary:focus-visible { outline: 2px solid var(--a700); outline-offset: -2px; }
 .checks__table--inner .checks__row:last-child > * { border-bottom: 0; }
 .checks__none { margin: 0; padding: 0 10px 8px 22px; list-style: none; display: grid; gap: 4px; font-size: 12px; color: var(--tx3); }
-@container (width < 560px) {
-  /* 좁으면 줄이 격자로 접히므로 칸 폭을 풀어 준다 — 9rem + 34% + 16rem 이 390px 를 넘는다 */
+/* 표 너비 41rem 이상 55rem 미만 — 세 열을 줄여 업무 열을 10rem 이상으로 둔다(리뷰 R-405, 그림 mid-width-0102) */
+@container (41rem <= width < 55rem) {
+  .checks__c2 { width: 6.5rem; }
+  .checks__c3 { width: 26%; }
+  .checks__c4 { width: 13.5rem; }
+}
+@container (width < 41rem) {
+  /* 좁으면 줄이 격자로 접히므로 칸 폭을 풀어 준다 — 줄인 세 열(6.5rem + 26% + 13.5rem)로도 업무 열이 10rem 보다 좁아지는 폭(리뷰 R-405) */
   .checks__table { table-layout: auto; }
   .checks__table col { width: auto; }
   .checks__table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
