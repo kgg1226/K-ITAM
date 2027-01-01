@@ -60,7 +60,7 @@ export function SoftwareEdit({ software, mode, closeHref, listHref, raise, seatS
             <button type="button" className="btn btn--danger" disabled={busy} onClick={remove}>
               {ko.remove}
             </button>
-            <Link className="btn" href={closeHref} scroll={false}>{ko.cancel}</Link>
+            <Link className="btn" href={closeHref} scroll={false} data-leave-ok>{ko.cancel}</Link>
           </div>
         </div>
       )}

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type ReactNode } from 'react'
 import { isSendEnter } from './enter-key'
+import { leaveBlocked, leaveThen } from './leave-guard'
 
 /**
  * 즉시 반영되는 거르기 폼(03-decisions S-1 — "적용" 버튼 없음). 고르기 · 체크 칸을 바꾸면 곧바로 보내고,
@@ -31,6 +32,13 @@ export function AutoFilter({ className, label, children }: { className?: string;
       method="get"
       className={className ? `auto-filter ${className}` : 'auto-filter'}
       aria-label={label}
+      onSubmit={(e) => {
+        // 입력 중인 상자가 열린 목록(임직원 추가 등) — 필터를 바꾸면 상자가 닫히므로 먼저 묻는다(rulebook 04-ui "저장하지 않은 입력")
+        if (!leaveBlocked()) return
+        e.preventDefault()
+        const f = e.currentTarget
+        leaveThen(() => f.submit())
+      }}
       onChange={(e) => {
         const t = e.target as unknown as HTMLInputElement
         // 글자 칸(검색 · 날짜)은 칠 때마다 보내지 않는다 — Enter 로 보낸다

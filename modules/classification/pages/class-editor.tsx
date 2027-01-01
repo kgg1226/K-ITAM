@@ -10,6 +10,7 @@ import type { AssetNoPreviewDto, ClassMoveImpactDto, ClassNodeDto, ClassDto, Mov
 import { isValidCode } from '../rules'
 import { ko } from '../locales/ko'
 import { subtreeIds, type ClassRow } from './class-rows'
+import { FormGuard, formSaved } from '@/core/ui/leave-guard'
 
 const pathText = (path: string[]) => (path.length === 0 ? ko.moveRoot : path.join(' > '))
 
@@ -185,6 +186,7 @@ export function ClassEdit({ row, rows, preview, base, canManage, canDelete, secu
     setBusy(false)
     if (!out.ok) { setError(out.message); return false }
     if (done) setNotice(done)
+    formSaved()
     router.refresh()
     return true
   }
@@ -239,6 +241,7 @@ export function ClassEdit({ row, rows, preview, base, canManage, canDelete, secu
     <>
       {dialog}
       <form className="side-card class-edit" onSubmit={save} aria-label={`${n.name} ${ko.classEditTitle}`}>
+        <FormGuard />
         <div className="side-card__head">
           <div className="class-edit__title">
             <h2>{n.name}</h2>
@@ -248,7 +251,7 @@ export function ClassEdit({ row, rows, preview, base, canManage, canDelete, secu
             <span className="tag">{ko.levelTags[n.level]}</span>
             {leaf && <span className="tag">{ko.leafTag}</span>}
             {canManage && <MoreMenu items={more} label={`${n.name} ${ko.classMore}`} buttonId={classMoreButtonId(n.id)} />}
-            <Link className="side-card__close" href={base} scroll={false} aria-label={ko.cancel}>×</Link>
+            <Link className="side-card__close" href={base} scroll={false} data-leave-ok aria-label={ko.cancel}>×</Link>
           </div>
         </div>
         <div className="class-edit__grid">
@@ -306,7 +309,7 @@ export function ClassEdit({ row, rows, preview, base, canManage, canDelete, secu
         {error && <p className="classification__error" role="alert">{error}</p>}
         {canManage && (
           <div className="side-card__actions">
-            <Link className="btn" href={base} scroll={false}>{ko.cancel}</Link>
+            <Link className="btn" href={base} scroll={false} data-leave-ok>{ko.cancel}</Link>
             <button type="submit" className="btn btn--primary" disabled={busy}>{ko.save}</button>
           </div>
         )}
@@ -348,9 +351,10 @@ export function ClassAdd({ rows, preview, base }: { rows: ClassRow[]; preview: A
 
   return (
     <form className="side-card class-edit" onSubmit={add} aria-label={ko.classNewTitle}>
+      <FormGuard />
       <div className="side-card__head">
         <h2>{ko.classNewTitle}</h2>
-        <Link className="side-card__close" href={base} scroll={false} aria-label={ko.cancel}>×</Link>
+        <Link className="side-card__close" href={base} scroll={false} data-leave-ok aria-label={ko.cancel}>×</Link>
       </div>
       <div className="class-edit__grid">
         <div>
@@ -379,7 +383,7 @@ export function ClassAdd({ rows, preview, base }: { rows: ClassRow[]; preview: A
       <NextNo preview={preview} code={code} />
       {error && <p className="classification__error" role="alert">{error}</p>}
       <div className="side-card__actions">
-        <Link className="btn" href={base} scroll={false}>{ko.cancel}</Link>
+        <Link className="btn" href={base} scroll={false} data-leave-ok>{ko.cancel}</Link>
         <button type="submit" className="btn btn--primary" disabled={busy}>{ko.add}</button>
       </div>
     </form>

@@ -16,6 +16,7 @@ import { contractHref } from '@/core/ui/links'
 import { amount as amountText, rate as rateText } from '@/core/domain/money-view'
 import { readMoneyInput } from '@/core/domain/money-input'
 import { daysBetween } from '@/core/domain/day'
+import { FormGuard, leaveNow } from '@/core/ui/leave-guard'
 
 type SoftwareOpt = { id: string; name: string; plans: { id: string; name: string }[] }
 
@@ -278,6 +279,7 @@ export function ContractForm({
 
   return (
     <form className="contract-form" onSubmit={submit}>
+      <FormGuard />
       {renew && <RenewBars renew={renew} startDate={f.startDate} endDate={f.endDate} months={Number(f.months) || 0} renewDate={f.renewDate} />}
       <div className="contract-form__grid">
         <div className="contract-form__wide">
@@ -538,7 +540,7 @@ export function ContractForm({
         <button type="submit" className="btn btn--primary" disabled={busy}>
           {ko.save}
         </button>
-        <button type="button" className="btn" onClick={() => router.back()}>
+        <button type="button" className="btn" onClick={() => leaveNow(() => router.back())}>
           {ko.cancel}
         </button>
       </div>

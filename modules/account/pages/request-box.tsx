@@ -10,6 +10,7 @@ import { PersonSub } from '@/core/ui/person-sub'
 import type { PendingRequestDto, ReclaimRowDto, RequestBoxDto } from '../dto'
 import { ko } from '../locales/ko'
 import { SeatCapLines } from './seat-cap'
+import { FormGuard, formSaved } from '@/core/ui/leave-guard'
 
 async function send(url: string, method: string, body: unknown): Promise<string | null> {
   const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
@@ -66,6 +67,7 @@ function PendingRow({ r, plans, softwareId, canEditPlan }: { r: PendingRequestDt
     const err = await send(`/api/account/requests/${r.id}/handle`, 'POST', body)
     setBusy(false)
     if (err) { setError(err); return }
+    formSaved()
     router.refresh()
   }
 
@@ -89,6 +91,7 @@ function PendingRow({ r, plans, softwareId, canEditPlan }: { r: PendingRequestDt
       </span>
       {open && (
         <div className="req-row__form">
+          <FormGuard />
           {open === 'APPROVE' && r.kind === 'ASSIGN' && (
             <>
               {!soloDefault && (
@@ -192,6 +195,7 @@ function RequestForm({ softwareId, box, plans }: { softwareId: string; box: Requ
       )}
       {kind && (
         <div className="req-row__form">
+          <FormGuard />
           {kind === 'ASSIGN' ? (
             // 기본 플랜 하나뿐이면 고를 플랜이 없다(13-127) — "아무 플랜" 으로 보내고 처리하는 사람이 기본 플랜으로 넣는다
             plans.length === 1 && plans[0]!.isDefault ? null : (

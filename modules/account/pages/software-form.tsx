@@ -9,6 +9,7 @@ import type { PlanDto, SeatSkuChoiceDto, SoftwareDto, SoftwareType } from '../dt
 import { ko } from '../locales/ko'
 import { PlanPriceFields, type PlanPriceValues } from './plan-price-fields'
 import { SeatSkuSelect, saveSeatSku, seatSkuNow } from './seat-sku-field'
+import { FormGuard, formSaved } from '@/core/ui/leave-guard'
 
 const TYPES: SoftwareType[] = ['SAAS', 'INTERNAL', 'PACKAGE']
 
@@ -150,12 +151,14 @@ export function SoftwareForm({
       setF({ name: '', vendor: '', type: 'SAAS', note: '', companyWide: false, raise: '' })
       setDp(plan0)
     }
+    formSaved()
     onDone?.()
     router.refresh()
   }
 
   return (
     <form className="inline-form" onSubmit={submit}>
+      <FormGuard />
       <div>
         <label htmlFor="sw-name">{ko.colName}</label>
         <input

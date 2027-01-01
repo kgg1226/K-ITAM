@@ -10,6 +10,7 @@ import { readMoneyInput } from '@/core/domain/money-input'
 import { DateInput } from '@/core/ui/date-input'
 import { showDate } from '@/core/ui/date'
 import { ConfirmDialog } from '@/core/ui/confirm-dialog'
+import { FormGuard } from '@/core/ui/leave-guard'
 
 const EMPTY = {
   paidAt: '',
@@ -111,6 +112,7 @@ export function PaymentBlock({
 
       {open && (
         <form className="payment-form" onSubmit={submit}>
+          <FormGuard />
           <div>
             <label htmlFor="paidAt">{ko.colPaidAt}</label>
             <DateInput id="paidAt" required value={f.paidAt} onChange={(v) => setF({ ...f, paidAt: v })} />
