@@ -10,6 +10,7 @@ import { POST as assetsPost, GET as assetsGet } from '@/modules/lifecycle/api/as
 import { POST as orgsPost } from '@/modules/directory/api/orgs'
 import { POST as peoplePost, GET as peopleGet } from '@/modules/directory/api/people'
 import { POST as softwarePost, GET as softwareGet } from '@/modules/account/api/software'
+import { GET as searchGet } from '@/app/api/search/route'
 import { asSuper } from '@/tests/ctx'
 
 vi.mock('@/core/auth/require-ctx', async () => {
@@ -94,6 +95,55 @@ describe('지적 표의 여섯 경우', () => {
       expect(stored.length).toBeLessThanOrEqual(200)
       expect(stored.endsWith('.pdf')).toBe(true)
     }
+  })
+})
+
+describe('연속 공백 · 탭 · 보이지 않는 글자와 검색어의 · (13-441 · 리뷰 R-403)', () => {
+  const sw = { vendor: null, type: 'SAAS', note: null }
+  const searchLabels = async (q: string) =>
+    ((await (await get(searchGet, `/api/search?q=${encodeURIComponent(q)}`)).json()) as { hits: { label: string }[] }[])
+      .flatMap((g) => g.hits.map((h) => h.label))
+
+  it.each([
+    ['연속 공백', '경영  지원팀', '시트  관리', 'SN-403  A'],
+    ['탭', '경영\t지원팀', '시트\t관리', 'SN-403\tA'],
+    ['방향 표시 U+200E', '경영 지원팀\u200E', '\u200E시트 관리', 'SN-403 A\u200E'],
+    ['전각 공백 U+3000', '경영\u3000지원팀', '시트\u3000관리', 'SN-403\u3000A'],
+  ])('같은 이름을 %s 로 등록하면 조직 · 소프트웨어 · 시리얼 모두 409', async (_name, org, software, serial) => {
+    expect((await post(orgsPost, '/api/directory/orgs', { parentId: null, name: '경영 지원팀' })).status).toBe(201)
+    expect((await post(orgsPost, '/api/directory/orgs', { parentId: null, name: org })).status).toBe(409)
+    expect((await post(softwarePost, '/api/account/software', { ...sw, name: '시트 관리' })).status).toBe(201)
+    expect((await post(softwarePost, '/api/account/software', { ...sw, name: software })).status).toBe(409)
+    expect((await post(assetsPost, '/api/lifecycle/assets', { ...blank, name: '노트북 1', serial: 'SN-403 A' })).status).toBe(201)
+    expect((await post(assetsPost, '/api/lifecycle/assets', { ...blank, name: '노트북 2', serial })).status).toBe(409)
+    expect([await prisma.org.count(), await prisma.software.count(), await prisma.asset.count()]).toEqual([1, 1, 1])
+  })
+
+  it('연속 공백으로 등록한 자산을 화면에 보이는 이름으로 자산 목록 · 전체 검색에서 찾는다', async () => {
+    expect((await post(assetsPost, '/api/lifecycle/assets', { ...blank, name: '회의실   노트북', serial: null })).status).toBe(201)
+    expect((await prisma.asset.findFirstOrThrow()).name).toBe('회의실 노트북')
+    const rows = (await (await get(assetsGet, `/api/lifecycle/assets?q=${encodeURIComponent('회의실 노트북')}`)).json()) as { name: string }[]
+    expect(rows.map((r) => r.name)).toEqual(['회의실 노트북'])
+    expect(await searchLabels('회의실 노트북')).toContain('회의실 노트북')
+  })
+
+  it('조직 이름에 연속 공백 · 탭이 있는 임직원 CSV 도 조직을 찾는다', async () => {
+    await createOrg(op, { parentId: null, name: '연구 개발팀' })
+    await createJobRole(op, { name: '연구원', cia: { c: 1, i: 1, a: 1 } })
+    const csv = `\uFEFF이름,이메일,조직,직책,직무\r\n나무늘,norm-space@example.com,연구  개발팀,,연구원\r\n한가람,norm-tab@example.com,연구\t개발팀,,연구원\r\n`
+    const preview = await getPeopleImportPreview(op, new TextEncoder().encode(csv))
+    expect(preview.errors.flatMap((e) => e.reasons).filter((r) => r.includes('조직'))).toEqual([])
+    expect(preview.counts.created).toBe(2)
+  })
+
+  it('이름에 · 가 있는 자산 · 소프트웨어를 전체 검색에서 그 이름으로 찾는다', async () => {
+    await registerAsset(op, { ...blank, name: '대기실 · 안내판', serial: null })
+    await registerAsset(op, { ...blank, name: '대기실 안내판', serial: null })
+    expect((await post(softwarePost, '/api/account/software', { ...sw, name: '문서·결재' })).status).toBe(201)
+    const assets = await searchLabels('대기실 · 안내판')
+    expect(assets).toContain('대기실 · 안내판')
+    expect(assets).not.toContain('대기실 안내판')
+    expect(await searchLabels('문서·결재')).toContain('문서·결재')
   })
 })
 

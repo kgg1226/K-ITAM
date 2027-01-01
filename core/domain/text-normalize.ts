@@ -1,19 +1,28 @@
 /**
  * 입력 글자의 정규화(rulebook 03-service "입력 글자의 정규화", 03-decisions 13-436 · 리뷰 R-395). 화면에 같게 표시되는 글자는 저장 값도
- * 같아야 한다 — 분리형 한글(NFD)은 결합형(NFC)으로, 폭 없는 공백(U+200B) · BOM(U+FEFF)은 삭제, 줄바꿈 없는 공백(U+00A0)은 일반 공백.
+ * 같아야 한다 — 분리형 한글(NFD)은 결합형(NFC)으로, 폭 없는 공백(U+200B) · BOM(U+FEFF) · 방향 표시 · 소프트 하이픈(U+00AD) ·
+ * 단어 결합(U+2060)은 삭제, 유니코드의 공백 문자(`\p{Zs}`)는 일반 공백, 줄바꿈이 없는 값의 탭과 연속 공백은 공백 하나(13-441 · 리뷰 R-403).
  *
  * 호출 위치는 네 곳뿐이다: `core/http` `handler()`(요청 본문) · `multi-filter.ts` `queryText`(주소 조건) · `csv/parse.ts` `parseCsv` ·
  * `cleanFileName`(업로드 파일 이름). 모듈이 따로 부르지 않는다. 호환 정규화(NFKC)는 쓰지 않는다 — 전각 문자 · 원문자가 다른 글자가 된다.
- * 이모지 결합 문자(U+200D)와 줄바꿈은 그대로 둔다. 비밀번호는 이 경로를 거치지 않는다(Better Auth 경로).
+ * 폭 없는 결합 문자(U+200C · U+200D)와 줄바꿈은 그대로 두고, 줄바꿈이 있는 값(메모 등)의 탭 · 연속 공백도 그대로 둔다. 비밀번호는 이 경로를 거치지 않는다(Better Auth 경로).
  * 외부 라이브러리를 쓰지 않는다(절대 규칙 5).
  */
 
-/** 폭 없는 공백(U+200B) · BOM(U+FEFF) — 코드 포인트로 적는다(CSV 구조 테스트는 BOM 글자 표기를 CSV 직접 작성으로 본다) */
-const INVISIBLE = /[\u{200B}\u{FEFF}]/gu
+/**
+ * 삭제할 보이지 않는 글자 — 폭 없는 공백(U+200B) · BOM(U+FEFF) · 방향 표시(U+200E · U+200F · U+202A ~ U+202E · U+2066 ~ U+2069) ·
+ * 소프트 하이픈(U+00AD) · 단어 결합(U+2060). 코드 포인트로 적는다(CSV 구조 테스트는 BOM 글자 표기를 CSV 직접 작성으로 본다).
+ */
+const INVISIBLE = /[\u{200B}\u{FEFF}\u{200E}\u{200F}\u{202A}-\u{202E}\u{2066}-\u{2069}\u{00AD}\u{2060}]/gu
+/** 유니코드의 공백 문자(줄바꿈 없는 공백 · 좁은 공백 · 전각 공백 등). 일반 공백(U+0020)도 포함한다 */
+const SPACE = /\p{Zs}/gu
+/** 줄바꿈이 없는 값에서 하나로 줄일 탭 · 연속 공백 */
+const SPACE_RUN = /[ \t]+/g
 
 /** 글자 하나를 정규화한다 */
 export function normalizeText(s: string): string {
-  return s.replace(INVISIBLE, '').replaceAll('\u00A0', ' ').normalize('NFC')
+  const out = s.replace(INVISIBLE, '').replace(SPACE, ' ').normalize('NFC')
+  return /[\n\r]/.test(out) ? out : out.replace(SPACE_RUN, ' ')
 }
 
 /**

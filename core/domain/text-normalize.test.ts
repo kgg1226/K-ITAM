@@ -17,6 +17,52 @@ describe('normalizeText', () => {
     expect(normalizeText('홍\u00A0길동')).toBe('홍 길동')
   })
 
+  it.each([
+    ['방향 표시 U+200E', '\u200E'],
+    ['방향 표시 U+200F', '\u200F'],
+    ['방향 표시 U+202A', '\u202A'],
+    ['방향 표시 U+202B', '\u202B'],
+    ['방향 표시 U+202C', '\u202C'],
+    ['방향 표시 U+202D', '\u202D'],
+    ['방향 표시 U+202E', '\u202E'],
+    ['방향 표시 U+2066', '\u2066'],
+    ['방향 표시 U+2067', '\u2067'],
+    ['방향 표시 U+2068', '\u2068'],
+    ['방향 표시 U+2069', '\u2069'],
+    ['소프트 하이픈 U+00AD', '\u00AD'],
+    ['단어 결합 U+2060', '\u2060'],
+  ])('%s 는 삭제한다(13-441 · 리뷰 R-403)', (_name, ch) => {
+    expect(normalizeText(`개발${ch}팀`)).toBe('개발팀')
+    expect(normalizeText(`${ch}AB:CD${ch}`)).toBe('AB:CD')
+  })
+
+  it.each([
+    ['좁은 공백 U+202F', '\u202F'],
+    ['전각 공백 U+3000', '\u3000'],
+    ['얇은 공백 U+2009', '\u2009'],
+    ['En 공백 U+2002', '\u2002'],
+    ['탭', '\t'],
+  ])('%s 는 일반 공백으로 바꾼다(13-441 · 리뷰 R-403)', (_name, ch) => {
+    expect(normalizeText(`개발${ch}팀`)).toBe('개발 팀')
+  })
+
+  it('줄바꿈이 없는 값의 탭 · 연속 공백은 공백 하나로(13-441 · 리뷰 R-403)', () => {
+    expect(normalizeText('개발  팀')).toBe('개발 팀')
+    expect(normalizeText('개발\t\t팀')).toBe('개발 팀')
+    expect(normalizeText('개발 \t \u3000팀')).toBe('개발 팀')
+    expect(normalizeText('SN   0001')).toBe('SN 0001')
+  })
+
+  it('줄바꿈이 있는 값(메모)은 탭과 연속 공백을 그대로 둔다', () => {
+    expect(normalizeText('첫 줄\n  들여쓰기\t값')).toBe('첫 줄\n  들여쓰기\t값')
+    expect(normalizeText('a  b\r\nc')).toBe('a  b\r\nc')
+  })
+
+  it('폭 없는 결합 문자(U+200C · U+200D)는 그대로 둔다', () => {
+    expect(normalizeText('a\u200Cb')).toBe('a\u200Cb')
+    expect(normalizeText('a\u200Db')).toBe('a\u200Db')
+  })
+
   it('이모지 결합 문자(U+200D)와 줄바꿈은 그대로 둔다', () => {
     const family = '👩\u200D👩\u200D👧'
     expect(normalizeText(family)).toBe(family)
