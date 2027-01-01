@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client'
 import { cloudBackupOfAsset } from '@/core/app/cloud/backup'
 import { cloudLinkFits, dismissCloudLink } from '@/core/app/cloud/link'
+import { cleanFileName } from '@/core/domain/text-normalize'
 import { ATTACHMENT_REJECTED, attachmentKind } from '@/core/domain/attachment-kind'
 import { prisma } from '@/core/infra/db'
 import { reposIn, unitOfWork } from '@/core/infra/prisma/asset-repo'
@@ -2050,13 +2051,6 @@ export type AttachmentTarget = { assetId: string; contractId?: undefined } | { c
 
 const targetOf = (t: AttachmentTarget) => ({ assetId: t.assetId ?? null, contractId: t.contractId ?? null })
 
-/** 경로를 떼고 200자로. 보이지 않는 글자는 지운다 — 목록과 내려받기 이름에 그대로 나간다. */
-function cleanName(name: string): string {
-  const base = name.split(/[\\/]/).pop() ?? ''
-  const s = base.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 200)
-  return s || 'file'
-}
-
 function toAttachmentDto(a: { id: string; filename: string; size: number; at: Date }): AttachmentDto {
   return { id: a.id, filename: a.filename, size: a.size, at: kstStamp(a.at) }
 }
@@ -2086,7 +2080,7 @@ export async function createAttachment(
   const byManager = asset !== undefined && asManager(ctx, asset)
   if (input.bytes.byteLength === 0) throw new Invalid('빈 파일입니다.')
   if (input.bytes.byteLength > ATTACHMENT_MAX_BYTES) throw new Invalid('10MB 까지 받습니다.')
-  const filename = cleanName(input.filename)
+  const filename = cleanFileName(input.filename)
   // 업무 문서 형식만 — 확장자와 파일 앞부분이 함께 맞아야 한다(03-flows 16, 13-310). 사유는 나누지 않는다(우회 단서)
   if (!attachmentKind(filename, input.bytes)) throw new Invalid(attachRejected(filename))
   const id = crypto.randomUUID()

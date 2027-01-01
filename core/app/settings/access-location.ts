@@ -7,8 +7,9 @@ import { fileStore } from '@/core/infra/file-store'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { canManageAccessLocation, canReadAccessNotice } from '@/core/domain/auth/policy'
 import { Invalid, NotFound } from '@/core/domain/errors'
+import { cleanFileName } from '@/core/domain/text-normalize'
 import {
-  NOTICE_MAX_BYTES, cleanNoticeName, noticeDateOk, noticeFileKind, noticeMissing, type NoticeKind, type NoticeMethod,
+  NOTICE_MAX_BYTES, noticeDateOk, noticeFileKind, noticeMissing, type NoticeKind, type NoticeMethod,
 } from '@/core/domain/access-location'
 import { dayOf, kstToday } from '@/core/domain/day'
 import { common } from '@/core/locales/ko'
@@ -92,7 +93,7 @@ export async function enableAccessLocation(
   let filename: string | null = null
   if (input.file && input.file.bytes.byteLength > 0) {
     if (input.file.bytes.byteLength > NOTICE_MAX_BYTES) throw new Invalid(W.noticeTooBig)
-    filename = cleanNoticeName(input.file.name)
+    filename = cleanFileName(input.file.name, 'notice')
     kind = noticeFileKind(filename, input.file.bytes)
     if (!kind) throw new Invalid(W.noticeKind)
   }

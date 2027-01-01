@@ -1,6 +1,7 @@
 // 권한 그룹 만들기 · 고치기 · 지우기(screens.md "권한 그룹"). 최고 관리자만. 사유는 필수다.
 import { z } from 'zod'
 import { requireCtx } from '@/core/auth/require-ctx'
+import { queryText } from '@/core/domain/multi-filter'
 import { handler } from '@/core/http/respond'
 import { zUuid } from '@/core/http/zod'
 import { AREAS } from '@/core/domain/auth/ctx'
@@ -26,7 +27,7 @@ export const GET = handler(async (req: Request) => {
   const ctx = await requireCtx()
   const p = new URL(req.url).searchParams
   z.literal('member').parse(p.get('pick'))
-  return Response.json(await listGroupMemberPick(ctx, z.string().max(60).nullable().parse(p.get('q'))), { headers: { 'cache-control': 'no-store' } })
+  return Response.json(await listGroupMemberPick(ctx, z.string().max(60).nullable().parse(queryText(p.get('q')) ?? null)), { headers: { 'cache-control': 'no-store' } })
 })
 
 export const POST = handler(async (req: Request) => {

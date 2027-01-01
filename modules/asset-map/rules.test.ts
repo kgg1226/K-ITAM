@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { MAP_NOTE_MAX, cleanMapName, mapFileKind, mapNoteError, mergeRecent, nextMapVersion, storedKind, type RecentEvent } from './rules'
+import { cleanFileName } from '@/core/domain/text-normalize'
+import { MAP_NOTE_MAX, mapFileKind, mapNoteError, mergeRecent, nextMapVersion, storedKind, type RecentEvent } from './rules'
 
 const t0 = Date.UTC(2026, 10, 24, 9, 0, 0)
 const ev = (id: string, sec: number, p: Partial<RecentEvent> = {}): RecentEvent => ({
@@ -68,8 +69,8 @@ describe('네트워크 구성도 — 버전 번호 · 변경된 점 · 파일 �
   })
 
   it('이름은 경로를 떼고, 길면 확장자 앞을 잘라 형식을 지킨다', () => {
-    expect(cleanMapName('C:\\도면\\망 구성.png')).toBe('망 구성.png')
-    const long = cleanMapName(`${'가'.repeat(300)}.drawio`)
+    expect(cleanFileName('C:\\도면\\망 구성.png')).toBe('망 구성.png')
+    const long = cleanFileName(`${'가'.repeat(300)}.drawio`)
     expect(long).toHaveLength(200)
     expect(storedKind(long)).toBe('drawio')
     expect(storedKind('a.pdf')).toBe('pdf')

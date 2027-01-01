@@ -1,6 +1,7 @@
 // 최고 관리자 이관 · 해제(03-flows 4 · 22). 최고 관리자만.
 import { z } from 'zod'
 import { requireCtx } from '@/core/auth/require-ctx'
+import { queryText } from '@/core/domain/multi-filter'
 import { handler } from '@/core/http/respond'
 import { zUuid } from '@/core/http/zod'
 import { REASON_MAX } from '@/core/app/access/admin'
@@ -26,7 +27,7 @@ export const GET = handler(async (req: Request) => {
   const ctx = await requireCtx()
   const p = new URL(req.url).searchParams
   z.literal('transfer').parse(p.get('pick'))
-  return Response.json(await listTransferPick(ctx, z.string().max(60).nullable().parse(p.get('q'))), { headers: { 'cache-control': 'no-store' } })
+  return Response.json(await listTransferPick(ctx, z.string().max(60).nullable().parse(queryText(p.get('q')) ?? null)), { headers: { 'cache-control': 'no-store' } })
 })
 
 export const POST = handler(async (req: Request) => {
