@@ -4,6 +4,7 @@ import { ZodError } from 'zod'
 import { Conflict, DuplicateAsset, Forbidden, Invalid, NotFound, TransitionDenied, type DuplicateAssetDto } from '@/core/domain/errors'
 import { common, transitionText } from '@/core/locales/ko'
 import { hasBadText } from '@/core/domain/bad-text'
+import { normalizeJson } from '@/core/domain/text-normalize'
 import { CHANGE_FIELD_WORDS } from '@/core/domain/change-words'
 
 /** Prisma 오류 코드 → 상태 코드. 여기서 걸러내지 않으면 전부 500 으로 샌다. */
@@ -94,7 +95,8 @@ export function handler<T extends unknown[]>(
 ): (...args: T) => Promise<Response> {
   return async (...args: T) => {
     try {
-      await rejectBadText(args[0])
+      const req = await readJsonBody(args[0])
+      if (req) args[0] = req as T[0]
       return await fn(...args)
     } catch (e) {
       return toResponse(e)
@@ -103,19 +105,30 @@ export function handler<T extends unknown[]>(
 }
 
 /**
- * 저장 요청 본문의 널 문자 · 짝이 없는 유니코드 글자 → 400(03-decisions 13-427 · 리뷰 R-384). PostgreSQL 은 글자 값의 U+0000 과 깨진
- * UTF-16 을 거부해 500 이 되었다 — api 마다 고치지 않고 모든 쓰기가 지나는 이 한 곳에서 본다. JSON 본문만 본다(파일 업로드는 각 가져오기가
- * 글자 판정을 따로 한다). 원래 요청은 그대로 두고 사본을 읽는다. JSON 이 아니면 여기서 판정하지 않는다 — 핸들러의 `req.json()` 이 400 으로 낸다.
- * 조회 조건은 `queryText`(13-425 ④)가 따로 처리한다.
+ * 저장 요청 본문(JSON)을 읽어 판정하고 정규화한다. 모든 쓰기가 지나는 이 한 곳에서 본다 — api 마다 고치지 않는다.
+ *
+ * - 널 문자 · 짝이 없는 유니코드 글자 → 400(03-decisions 13-427 · 리뷰 R-384). PostgreSQL 은 글자 값의 U+0000 과 깨진 UTF-16 을 거부해
+ *   500 이 되었다.
+ * - 모든 문자열을 `normalizeJson` 으로 정규화한다(rulebook 03-service "입력 글자의 정규화", 13-436 · 리뷰 R-395). 바뀐 글자가 있으면
+ *   정규화한 본문으로 만든 새 요청을 돌려주고, 없으면 null(원래 요청을 그대로 쓴다). 원래 요청은 사본으로 읽으므로 손대지 않는다.
+ *
+ * JSON 본문만 본다(파일 업로드는 각 가져오기가 글자 판정을 따로 하고, 파일 이름은 `cleanFileName` 이 정규화한다). JSON 이 아니면 여기서
+ * 판정하지 않는다 — 핸들러의 `req.json()` 이 400 으로 낸다. 조회 조건은 `queryText`(13-425 ④)가 따로 처리한다. 비밀번호는 Better Auth
+ * 경로로만 오므로 이곳을 거치지 않는다.
  */
-async function rejectBadText(req: unknown): Promise<void> {
-  if (!(req instanceof Request) || req.method === 'GET' || req.method === 'HEAD') return
-  if (!(req.headers.get('content-type') ?? '').toLowerCase().includes('application/json')) return
+async function readJsonBody(req: unknown): Promise<Request | null> {
+  if (!(req instanceof Request) || req.method === 'GET' || req.method === 'HEAD') return null
+  if (!(req.headers.get('content-type') ?? '').toLowerCase().includes('application/json')) return null
   let body: unknown
   try {
     body = JSON.parse(await req.clone().text())
   } catch {
-    return
+    return null
   }
   if (hasBadText(body)) throw new Invalid(common.badCharacter)
+  const normal = normalizeJson(body)
+  if (normal === body) return null
+  const headers = new Headers(req.headers)
+  headers.delete('content-length')
+  return new Request(req, { body: JSON.stringify(normal), headers })
 }

@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/core/infra/db'
+import { cleanFileName } from '@/core/domain/text-normalize'
 import type { FilterOp } from '@/core/domain/multi-filter'
 import { SYSTEM_CTX, type Ctx } from '@/core/domain/auth/ctx'
 import {
@@ -431,13 +432,6 @@ async function reviewWhere(f: ReviewFilter): Promise<Prisma.SoftwareWhereInput> 
   if (want === null) return { reviews: { none: {} } }
   const ids = [...(await latestResults())].filter(([, r]) => r === want).map(([id]) => id)
   return { id: { in: ids } }
-}
-
-/** 파일 이름 — 경로를 떼고 200자로, 보이지 않는 글자는 지운다(첨부와 같다) */
-function cleanFileName(name: string): string {
-  const base = name.split(/[\\/]/).pop() ?? ''
-  const v = base.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 200)
-  return v || 'file'
 }
 
 export type SoftwareReviewInput = {

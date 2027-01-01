@@ -25,13 +25,6 @@ export function noticeFileKind(filename: string, bytes: Uint8Array): NoticeKind 
   return null
 }
 
-/** 저장할 파일 이름 — 경로를 떼고 제어 문자를 뺀 200자 */
-export function cleanNoticeName(filename: string): string {
-  // eslint-disable-next-line no-control-regex
-  const base = filename.split(/[\\/]/).pop()!.replace(/[\u0000-\u001f\u007f]/g, '').trim()
-  return (base || 'notice').slice(0, 200)
-}
-
 /** 켜기 칸 셋 — 공지문 파일 · 공지일 · 공지 방법(03-flows 30 "켜기") */
 export type NoticeField = 'file' | 'date' | 'method'
 

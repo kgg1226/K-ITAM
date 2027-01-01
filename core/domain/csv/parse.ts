@@ -2,6 +2,9 @@
 // RFC 4180: 쉼표 구분, 큰따옴표로 감싼 칸 안의 쉼표·줄바꿈·"" 를 받는다. UTF-8 BOM 을 떼고
 // CRLF·LF 를 모두 받는다. 빈 줄은 버린다.
 // 칸마다 내보내기(write.ts)가 붙인 수식 방지 기호 `'` 를 뗀다(`unguardCell`, 03-flows 14 "내보낸 파일을 다시 가져올 때").
+// 열 제목과 값은 `normalizeText` 로 정규화한다(rulebook 03-service "입력 글자의 정규화", 13-436 · 리뷰 R-395).
+
+import { normalizeText } from '../text-normalize'
 
 export class CsvError extends Error {
   constructor(message: string) {
@@ -26,7 +29,7 @@ export function parseCsv(text: string): string[][] {
   let quoted = false
   let line = 1
 
-  const endCell = () => { row.push(unguardCell(cell)); cell = '' }
+  const endCell = () => { row.push(unguardCell(normalizeText(cell))); cell = '' }
   const endRow = () => {
     endCell()
     if (!(row.length === 1 && row[0] === '')) rows.push(row)

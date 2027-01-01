@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { prisma } from '@/core/infra/db'
+import { cleanFileName } from '@/core/domain/text-normalize'
 import { CsvError, parseCsv } from '@/core/domain/csv/parse'
 import { toCsv } from '@/core/domain/csv/write'
 import { personSubText } from '@/core/domain/person-sub'
@@ -1544,13 +1545,6 @@ async function securityOf(personId: string): Promise<NonNullable<PersonDetailDto
     trainedOrigin: training ? { source: training.source, provider: training.provider, at: training.createdAt.toISOString(), filename: null } : null,
     trainedThisYear: isThisYear(trainedOn, kstToday()),
   }
-}
-
-/** 파일 이름 — 경로를 떼고 200자로, 보이지 않는 글자는 지운다(첨부와 같다) */
-function cleanFileName(name: string): string {
-  const base = name.split(/[\\/]/).pop() ?? ''
-  const v = base.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 200)
-  return v || 'file'
 }
 
 async function deletePledgeFiles(personId: string, keys: readonly string[]): Promise<void> {

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { Prisma } from '@prisma/client'
+import { cleanFileName } from '@/core/domain/text-normalize'
 import { CsvError, parseCsv } from '@/core/domain/csv/parse'
 import { toCsv } from '@/core/domain/csv/write'
 import { prisma } from '@/core/infra/db'
@@ -373,13 +374,6 @@ export type ContractSecurityInput = {
   file?: { name: string; bytes: Uint8Array }
 }
 
-/** 파일 이름 — 경로를 떼고 200자로, 보이지 않는 글자는 지운다(첨부와 같다) */
-function cleanSecurityFileName(name: string): string {
-  const base = name.split(/[\\/]/).pop() ?? ''
-  const v = base.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 200)
-  return v || 'file'
-}
-
 const SECURITY_ERRORS = {
   day: ko.securityDayShape, future: ko.securityFuture, result: ko.securityResultBad, reason: ko.securityReasonNeeded, memoLong: ko.securityMemoLong,
 } as const
@@ -397,7 +391,7 @@ export async function recordContractSecurity(ctx: Ctx, input: ContractSecurityIn
   const file = input.file
   if (file && file.bytes.byteLength === 0) throw new Invalid(ko.securityEmptyFile)
   if (file && file.bytes.byteLength > SECURITY_FILE_MAX_BYTES) throw new Invalid(ko.securityTooBig)
-  const filename = file ? cleanSecurityFileName(file.name) : null
+  const filename = file ? cleanFileName(file.name) : null
   // 업무 문서 형식만 — 확장자와 파일 앞부분이 함께 맞아야 한다(03-flows 16, 13-310). 사유는 나누지 않는다(우회 단서)
   if (file && filename && !attachmentKind(filename, file.bytes)) throw new Invalid(`${ATTACHMENT_REJECTED} · ${filename}`)
   const c = await prisma.contract.findUnique({ where: { id: input.contractId }, select: { id: true, name: true, cycle: true } })

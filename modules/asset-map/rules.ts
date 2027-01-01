@@ -98,13 +98,3 @@ export function nextMapVersion(latest: number | null): number {
   return (latest ?? 0) + 1
 }
 
-/**
- * 경로를 떼고 보이지 않는 글자를 지워 200자로 — 목록과 내려받기 이름에 그대로 나간다(첨부와 같은 꼴). 형식은 확장자로 가르므로
- * 길면 확장자 앞을 자른다.
- */
-export function cleanMapName(name: string): string {
-  const base = (name.split(/[\\/]/).pop() ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim()
-  if (base.length <= 200) return base || 'file'
-  const ext = /\.[A-Za-z0-9]{1,10}$/.exec(base)?.[0] ?? ''
-  return base.slice(0, 200 - ext.length) + ext
-}

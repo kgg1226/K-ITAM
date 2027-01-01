@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { cleanNoticeName, noticeDateOk, noticeFileKind, noticeMissing } from './access-location'
+import { cleanFileName } from './text-normalize'
+import { noticeDateOk, noticeFileKind, noticeMissing } from './access-location'
 
 const bytes = (...b: number[]) => new Uint8Array([...b, 0, 0, 0, 0, 0, 0, 0, 0])
 
@@ -24,8 +25,8 @@ describe('접속 위치 기록 켜기 — 공지 세 칸(03-flows 30 "켜기", 1
     expect(noticeFileKind('a.docx', bytes(0x50, 0x4b, 0x03, 0x04))).toBeNull()
   })
   it('파일 이름 — 경로 · 제어 문자를 떼고, 비면 notice', () => {
-    expect(cleanNoticeName('C:\\docs\\공지\u0007.pdf')).toBe('공지.pdf')
-    expect(cleanNoticeName('../../x.png')).toBe('x.png')
-    expect(cleanNoticeName('/')).toBe('notice')
+    expect(cleanFileName('C:\\docs\\공지\u0007.pdf', 'notice')).toBe('공지.pdf')
+    expect(cleanFileName('../../x.png', 'notice')).toBe('x.png')
+    expect(cleanFileName('/', 'notice')).toBe('notice')
   })
 })
