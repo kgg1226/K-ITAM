@@ -156,6 +156,8 @@ export type PaymentDto = {
   /** 원화 확정 금액. 환불은 음수로 적힌다. */
   amountKrw: string
   note: string | null
+  /** 연결한 월간 비용의 달 `YYYY-MM`(대상 월). 없으면 null */
+  period: string | null
 }
 
 export type AccrualDto = {

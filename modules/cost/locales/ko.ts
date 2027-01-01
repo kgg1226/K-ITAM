@@ -64,6 +64,11 @@ export const ko = {
   colFx: '적용 환율',
   refundNote: '환불은 음수 금액으로 입력합니다.',
   refundMonth: '환불',
+  /** 결제 삭제 확인 창(screens/cost "결제 표", 13-429 · 리뷰 R-387) — 제목 한 문장 + 영향 줄 */
+  paymentDeleteTitle: (day: string, amount: string) => `${day} 결제 ${amount}을 삭제합니까?`,
+  paymentDeleteLinked: (month: string) => `${month} 월간 비용과의 연결도 해제됩니다.`,
+  paymentDeleteFinal: '복원할 수 없습니다.',
+  paymentPeriodTaken: (month: string) => `${month}에 이미 입력한 결제가 있습니다. 그 결제를 삭제한 뒤 다시 입력하십시오.`,
 
   accrualTitle: '월간 비용',
   accrualEmpty: '월간 비용이 없습니다.',
