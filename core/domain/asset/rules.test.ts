@@ -98,6 +98,18 @@ describe('자산 상태 전이', () => {
     expect(dispose(acceptReturn(assign(base, 'p1', grade))).opStatus).toBe('DISPOSED')
   })
 
+  it('폐기하면 반출 기록과 실사 미확인 표시를 비우고 사고 상태는 그대로 둔다(13-428 · 리뷰 R-385)', () => {
+    const out = {
+      ...base, auditUnchecked: true, incidentStatus: 'INVESTIGATING' as const, incidentKind: 'LOSS' as const,
+      carryOutAt: '2027-01-01', carryOutReason: 'REPAIR' as const, carryOutMemo: 'm', carryOutApproverId: 'p9', carryInDueAt: '2027-01-05',
+    }
+    const d = dispose(out)
+    expect(d).toMatchObject({
+      opStatus: 'DISPOSED', auditUnchecked: false, incidentStatus: 'INVESTIGATING', incidentKind: 'LOSS',
+      carryOutAt: null, carryOutReason: null, carryOutMemo: null, carryOutApproverId: null, carryInDueAt: null,
+    })
+  })
+
   it('폐기에서 나가는 길은 없다', () => {
     const d = dispose(base)
     expect(canTransition(d.opStatus, 'IN_STOCK')).toBe(false)

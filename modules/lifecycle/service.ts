@@ -370,7 +370,8 @@ function where(f: AssetFilter, searchSerial: boolean, ids?: string[]): Prisma.As
     ...(f.holderId ? { holderId: f.holderId } : {}),
     ...(f.orgId ? { holder: { orgId: f.orgId } } : {}),
     ...(f.auditUnchecked ? { auditUnchecked: true } : {}),
-    ...(f.managerLeft ? { manager: { status: 'LEFT' as const } } : {}),
+    // 폐기한 자산은 맡을 일이 없어 재지정 대상이 아니다(screens/lifecycle 2027-01-01, 13-428 · 리뷰 R-385)
+    ...(f.managerLeft ? { manager: { status: 'LEFT' as const }, NOT: { opStatus: 'DISPOSED' as const } } : {}),
     ...(f.managerId ? { managerId: f.managerId } : {}),
     ...(warranty ? { warrantyUntil: warranty } : {}),
     ...(eol ? { eolUntil: eol } : {}),
@@ -867,7 +868,7 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
     // 관리 책임자 이름은 공개 범위 표에 없다 — 목록 그 자체처럼 늘 보인다. 목록 열과 같은 판정(리뷰 R-53)
     manager: mgr.manager && { ...mgr.manager, ...subOf(mgr.manager.id) },
     managerPending: mgr.managerPending && { ...mgr.managerPending, ...subOf(mgr.managerPending.id) },
-    can: { write, assignManager: canAssignManager(ctx), acceptManager: canAcceptManager(ctx, r) },
+    can: { write, assignManager: canAssignManager(ctx) && r.opStatus !== 'DISPOSED', acceptManager: canAcceptManager(ctx, r) },
     events: r.events.map((e) => {
       const pid = e.actorId ? persons.get(e.actorId) : undefined
       return {
@@ -1361,7 +1362,8 @@ export async function runAction(
   // 보조저장매체 표시 분류(물려받은 것까지) — 그 분류의 자산이면 배정이 대여다(03-flows 28)
   const removable = input.action === 'ASSIGN' ? new Set(await listRemovableClassIds(ctx)) : new Set<string>()
 
-  await unitOfWork.run(async ({ asset, event, notice }) => {
+  await prisma.$transaction(async (tx) => {
+    const { asset, event, notice } = reposIn(tx)
     const before = await asset.findById(input.id)
     if (!before) throw new NotFound(input.id)
 
@@ -1409,6 +1411,8 @@ export async function runAction(
       assetId: after.id, type: EVENT_OF[input.action],
       before, after: { ...after, ...markOf(byManager, PATH_DETAIL) }, actorId: ctx.userId, source: 'ui', note,
     })
+    // 폐기하면 관리 책임 이관 대기를 취소한다(03-flows lifecycle "함께 종료하는 기록", 13-428 · 리뷰 R-385) — 이관 요청 알림도 함께 처리 완료
+    if (input.action === 'DISPOSE') await cancelPendingOnDisposeIn(tx, ctx, after.id)
     // 초기화 필요에서 벗어났고 남은 자산이 0대면 — 하루치 묶음 알림을 같은 트랜잭션에서 처리 완료로(03-decisions 13-28)
     if (before.opStatus === 'WIPE_REQUIRED' && after.opStatus !== 'WIPE_REQUIRED'
       && (await asset.count({ opStatus: 'WIPE_REQUIRED' })) === 0) {
@@ -1779,8 +1783,23 @@ function requireAssignManager(ctx: Ctx) {
   if (!canAssignManager(ctx)) throw new NotFound()
 }
 
-type ManagerRow = AssetBrief & { managerPendingId: string | null }
-const MANAGER_ROW = { ...ASSET_BRIEF, managerPendingId: true } as const
+type ManagerRow = AssetBrief & { managerPendingId: string | null; opStatus: string }
+const MANAGER_ROW = { ...ASSET_BRIEF, managerPendingId: true, opStatus: true } as const
+
+/** 폐기할 때 이관 대기를 취소하는 사유(13-428) */
+const REASON_DISPOSED = '자산 폐기'
+
+/** 폐기와 같은 트랜잭션 — 이관 대기가 있으면 비우고 `permission_change(MANAGER · 취소)` 를 남긴다(알림 처리 완료는 `recordManagerChange`). */
+async function cancelPendingOnDisposeIn(tx: Prisma.TransactionClient, ctx: Ctx, assetId: string): Promise<void> {
+  const row = await managerRowIn(tx, assetId)
+  if (!row.managerPendingId) return
+  await tx.asset.update({ where: { id: row.id }, data: { managerPendingId: null, version: { increment: 1 } } })
+  await recordManagerChange(tx, ctx, {
+    object: 'asset', id: row.id, label: labelOf(row), step: 'CANCEL', reason: REASON_DISPOSED,
+    before: { managerId: row.managerId, pendingId: row.managerPendingId },
+    after: { managerId: row.managerId, pendingId: null },
+  })
+}
 
 /**
  * 관리 책임자 지정 — **이관 대기 칸에 넣는다.** 받는 사람이 "이관 확인" 을 누르기 전까지 지금 관리 책임자가 그대로 맡는다.
@@ -1819,6 +1838,8 @@ async function managerRowIn(tx: Prisma.TransactionClient, assetId: string): Prom
  * 있는 사람 조건 · 이관 확인을 건너뛰지 않는 것이 갈라지지 않게. 권한은 부르는 쪽이 이미 봤다. 알림은 커밋 뒤 `notifyManagerTransfer`.
  */
 async function requestManagerIn(tx: Prisma.TransactionClient, ctx: Ctx, before: ManagerRow, personId: string, reason: string): Promise<void> {
+  // 폐기한 자산은 맡을 일이 없다(03-flows lifecycle "폐기된 자산은 변경하지 않는다", 13-428)
+  if (before.opStatus === 'DISPOSED') throw new Conflict('폐기된 자산은 수정할 수 없습니다.')
   if (before.managerId === personId) throw new Invalid('이미 이 자산의 관리 책임자입니다.')
   if (before.managerPendingId === personId) throw new Invalid('이미 이관을 기다리고 있습니다.')
   await assertManagerCandidate(tx, personId)

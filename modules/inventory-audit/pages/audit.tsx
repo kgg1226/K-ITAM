@@ -76,7 +76,7 @@ export default async function AuditPage(props: {
       ) : (
         <OpenRoundBoard
           snapshot={`${open.id}-${open.version}-${open.checked}-${open.range.page}-${open.range.to - open.range.from}-${onlyPending}`}
-          roundId={open.id} name={open.name} version={open.version} total={open.total} checked={open.checked} pending={open.pending}
+          roundId={open.id} name={open.name} version={open.version} total={open.total} excluded={open.excluded} checked={open.checked} pending={open.pending}
           items={open.items} onlyPending={onlyPending} run={run} locale={locale} page={open.range.page} prevHref={pageHref(open.range.page - 1)}
           shared={shared && (
             <p className="form-help">
@@ -143,6 +143,9 @@ function PastTable({ name, items, run, locale }: { name: string; items: AuditIte
                     <span className="tag tag--warn">{ko.auditGraceLeft(i.graceDaysLeft ?? 0)}</span>
                     {run && <CheckButton itemId={i.id} />}
                   </>
+                ) : i.verdict ? (
+                  // 판정이 끝난 조사 대상 — 결과를 흐린 글자 링크로(screens/inventory-audit "폐기한 자산과 판정이 끝난 자산", 13-428)
+                  <Link className="audit__verdict" href={`/${locale}/incidents`}>{ko.auditVerdict[i.verdict]}</Link>
                 ) : (
                   <Link href={`/${locale}/incidents`}>{ko.auditStatus[i.status]} — {ko.auditToIncidents}</Link>
                 )}

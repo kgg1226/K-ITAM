@@ -14,6 +14,10 @@ export const ko = {
   // 마지막 줄 — 미확인이 있으면 정기 점검 "자산 실사" 는 자동 완료되지 않는다(13-385 ③ · 리뷰 R-317)
   auditCloseConfirm: (n: number) => `확인하지 못한 자산 ${n}대가 실사 미확인이 되고 1개월 유예가 시작됩니다. 마감할까요?\n미확인 ${n}대 · 정기 점검은 직접 기록`,
   auditProgress: (checked: number, total: number) => `${total}대 중 ${checked}대 확인`,
+  // 회차를 시작한 뒤 폐기해 건수에서 뺀 자산 — 숫자의 title 로만(screens/inventory-audit, 13-428 · 리뷰 R-385)
+  auditExcluded: (n: number) => `회차 시작 뒤 폐기 ${n}대 제외`,
+  // 판정이 끝난 조사 대상(13-428) — 보안 사고 화면의 판정 이름과 같은 말
+  auditVerdict: { LOST: '분실 확정', CLOSED: '종결' } as Record<'LOST' | 'CLOSED', string>,
   auditCheck: '확인',
   // 실사 표의 열(리뷰 R-80 가) — 자산번호를 제 칸으로 떼어 정한 폭, 이름은 말줄임. 분류 화면 자산 표(R-77 나)와 같은 말
   auditColNo: '자산번호',

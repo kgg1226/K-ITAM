@@ -2962,6 +2962,7 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
 .audit__sub { font-size: 14px; margin: 28px 0 8px; }
 .audit__past { margin: 0 0 14px; }
 .audit__past p { margin: 0 0 6px; font-size: 14px; }
+.audit__verdict { color: var(--tx3); }
 
 /* ── CSV 가져오기 (단계 7) ────────────────────────────────── */
 .import { max-width: 1100px; }
@@ -4325,8 +4326,11 @@ a.op-toggle__btn:hover { background: var(--hover); }
 .asset-life__today { position: absolute; top: 14px; width: 2px; height: 36px; margin-left: -1px; background: var(--tx); z-index: 2; }
 .asset-life__today > span { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); font-size: 13px; font-weight: 600; white-space: nowrap; }
 .asset-life__rest { position: absolute; right: 0; top: 31px; height: 2px; background: var(--a200); }
-.asset-life__end { position: absolute; top: 19px; margin-left: 6px; }
-.asset-life__end .chip { font-size: 12px; }
+/* 끝 태그(13-428 · 리뷰 R-385) — 줄 전체 너비의 flex 줄에서 빈칸이 막대 끝 + 6px 까지 차지하고, 태그가 들어가지 않으면 빈칸이 줄어
+   태그가 오른쪽 끝에 붙는다. 태그는 줄바꿈하지 않는다(white-space: nowrap) */
+.asset-life__end { position: absolute; top: 19px; left: 0; right: 0; display: flex; pointer-events: none; }
+.asset-life__end-gap { flex: 0 1 calc(var(--end, 100%) + 6px); min-width: 0; }
+.asset-life__end .chip { flex: none; font-size: 12px; white-space: nowrap; pointer-events: auto; }
 .asset-life__diamond {
   position: absolute; top: 26px; width: 12px; height: 12px; margin-left: -6px; transform: rotate(45deg);
   background: var(--a700); outline: 2px solid var(--bg); z-index: 3;
