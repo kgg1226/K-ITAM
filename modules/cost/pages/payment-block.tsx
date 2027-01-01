@@ -214,7 +214,7 @@ export function PaymentBlock({
                     <td>
                       {/* 좁은 화면에서는 대상 월 열을 숨기고 메모 앞 태그로(screens/cost "결제 표") */}
                       {p.period && <span className="tag payments__period-tag">{showDate(p.period)}</span>}
-                      {p.note ?? (p.period ? '' : '—')}
+                      {p.note ?? '—'}
                     </td>
                     {canDelete && (
                       <td>
