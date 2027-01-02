@@ -145,7 +145,9 @@ type Field = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
 
 /**
  * 영역 안 입력 칸의 지금 값 — 버튼 · 검색 칸(사람 선택의 검색어) · `<dialog>` 안 · `data-leave-skip` 안은 뺀다.
- * 숨은 칸은 넣는다(사람 선택 · 날짜 조각이 고른 값을 숨은 칸에 둔다).
+ * 숨은 칸은 넣는다(사람 선택 · 날짜 조각이 고른 값을 숨은 칸에 둔다). 달력용 숨은 칸은 `data-leave-skip` 이다 — 열기만 해도 값이 들어간다.
+ * 버튼으로 선택하는 값(사람 · 자산 선택, 점수, 선택지의 순서)은 그 조각이 `data-leave-value` 에 지금 값을 둔다. 빈 값은 비교하지 않는다 —
+ * 접힌 칸을 펼치기만 한 것은 변경이 아니다(리뷰 R-410).
  */
 export function fieldsSnapshot(scope: Element): string {
   const out: string[] = []
@@ -162,6 +164,10 @@ export function fieldsSnapshot(scope: Element): string {
     } else {
       out.push(`${key}=${el.value}`)
     }
+  })
+  scope.querySelectorAll<HTMLElement>('[data-leave-value]').forEach((el) => {
+    if (el.closest('dialog') || el.closest('[data-leave-skip]')) return
+    if (el.dataset.leaveValue) out.push(`@${el.dataset.leaveValue}`)
   })
   return out.join('\n')
 }

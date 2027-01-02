@@ -12,6 +12,7 @@ import { showDate } from './date'
 import { Icon } from './nav-icon'
 import { GlobalSearch } from './global-search'
 import { useKeepInView } from './keep-in-view'
+import { leaveNow, leaveThen } from './leave-guard'
 import { TASK_GUIDE_EVENT, type TaskView } from '@/core/domain/task-guide'
 
 export type Me = { name: string; email: string; roleLabel: string }
@@ -72,7 +73,7 @@ export function TopBar({
     await signOut().catch(() => null)
     // 목록 주소에 검색어(사람 이름)가 들어갈 수 있어 로그아웃 때 삭제한다(13-439 · 리뷰 R-400)
     forgetLists()
-    window.location.assign(href('/login'))
+    leaveNow(() => window.location.assign(href('/login')))
   }
 
   return (
@@ -177,7 +178,7 @@ export function TopBar({
               {t.password}
             </a>
             <hr />
-            <button type="button" className="pop__item" onClick={logout}>
+            <button type="button" className="pop__item" onClick={() => leaveThen(() => { void logout() })}>
               <Icon name="logout" />
               {t.logout}
             </button>

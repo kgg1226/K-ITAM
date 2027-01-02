@@ -71,4 +71,25 @@ describe('저장하지 않은 입력의 이동 확인', () => {
     const files = new Map(screenSources((file) => must.includes(file)).map((s) => [s.file, s.text]))
     expect(must.filter((f) => !GUARD.test(files.get(f) ?? ''))).toEqual([])
   })
+
+  /** 버튼으로 값을 선택하지만 `fieldsSnapshot` 으로 비교하지 않는 파일과 이유(리뷰 R-410) */
+  const PRESSED_EXEMPT: Record<string, string> = {
+    'modules/asset-map/pages/network-draw-editor.tsx': '구성도 그리기 — 칸 값이 아니라 그린 상자 · 선의 목록으로 변경을 판정한다(LeaveGuard active)',
+  }
+
+  it('이동 확인을 쓰는 화면에서 aria-pressed 버튼으로 값을 선택하면 data-leave-value 로 지금 값을 둔다(리뷰 R-410)', () => {
+    const guarded = screenSources((file, raw) => file.endsWith('.tsx') && GUARD.test(raw) && /aria-pressed/.test(raw))
+    const missing = guarded.filter(({ file, text }) => !/data-leave-value=/.test(text) && !(file in PRESSED_EXEMPT)).map((s) => s.file)
+    expect(missing).toEqual([])
+    const files = new Set(guarded.map((s) => s.file))
+    expect(Object.keys(PRESSED_EXEMPT).filter((f) => !files.has(f))).toEqual([])
+  })
+
+  it('사람 선택 · 선택지 목록은 지금 값을, 달력용 숨은 칸은 비교 제외를 둔다(리뷰 R-410)', () => {
+    const text = new Map(screenSources((file) => ['core/ui/person-pick.tsx', 'core/ui/date-input.tsx', 'core/ui/leave-guard.tsx', 'modules/classification/pages/attr-edit.tsx'].includes(file)).map((s) => [s.file, s.text]))
+    expect(text.get('core/ui/person-pick.tsx')?.match(/data-leave-value=/g)?.length).toBe(2)
+    expect(text.get('modules/classification/pages/attr-edit.tsx')).toMatch(/attr-edit__options"[^>]*data-leave-value=/)
+    expect(text.get('core/ui/date-input.tsx')).toMatch(/date-field__native" data-leave-skip/)
+    expect(text.get('core/ui/leave-guard.tsx')).toMatch(/\[data-leave-value\]/)
+  })
 })
