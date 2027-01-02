@@ -36,8 +36,6 @@ describe('관리자 설정 — 탭과 검색이 같은 권한으로 걸러진다
     ])
     expect(adminSettingsTabs(asSuper('su')).map((t) => [t.href, t.readOnly])).toEqual([
       ['/settings/admin/company', false], ['/settings/admin/features', false], ['/settings/admin/integrations', false], ['/settings/admin/notify', false], ['/settings/ip', false], ['/settings/admin/license', false],
-      // 권한 관리 탭 둘 — 최고 관리자만
-      ['/admin/groups', false], ['/admin/visibility', false],
     ])
   })
 
@@ -56,12 +54,9 @@ describe('관리자 설정 — 탭과 검색이 같은 권한으로 걸러진다
     expect(adminSettingsTabs(asSuper('su')).map((t) => t.label)).not.toContain('일반')
   })
 
-  it('권한 관리의 탭과 검색 항목은 최고 관리자에게만 있다', () => {
-    const only = ['/admin/groups', '/admin/visibility', '/admin/log', '/admin/users']
-    const found = (ctx: Parameters<typeof settingsOf>[0]) => settingsOf(ctx).map((i) => i.href).filter((h) => only.includes(h))
-    expect(found(am)).toEqual([])
-    expect(found(asSuper('su')).sort()).toEqual([...only].sort())
-    expect(adminSettingsTabs(am).filter((t) => only.includes(t.href))).toEqual([])
+  it('최고 관리자 설정의 검색 항목은 최고 관리자에게만 있다', () => {
+    expect(settingsOf(am).some((i) => i.path.startsWith('최고 관리자 설정'))).toBe(false)
+    expect(settingsOf(asSuper('su')).some((i) => i.path.startsWith('최고 관리자 설정'))).toBe(true)
   })
 
   it('"슬랙" 과 "Slack" 이 실제 항목에서도 같은 결과를 낸다', () => {

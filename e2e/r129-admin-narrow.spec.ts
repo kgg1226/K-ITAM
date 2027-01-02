@@ -2,15 +2,15 @@ import { expect, test } from '@playwright/test'
 import { overflowsX, watchErrors } from './helpers'
 
 /**
- * 리뷰 R-129 — 사용자 계정(왼쪽 메뉴 계정)과 권한 관리 세 화면이 390px 에서 가로로 넘치지 않는다(design-system "390px 에서 가로 스크롤 없음").
+ * 리뷰 R-129 — 사용자 계정(왼쪽 메뉴 계정)과 최고 관리자 설정 세 탭이 390px 에서 가로로 넘치지 않는다(design-system "390px 에서 가로 스크롤 없음").
  * 한 사람의 권한 화면(`?user=`)에서 항목별 권한 표는 `.table-scroll` 래퍼 안에서만 민다 — 칸(`.admin__grid` 의 오른쪽)은 화면 폭을 넘지 않는다.
  * 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r129/).
  */
 const PAGES = [
-  ['/ko/admin/users', '계정'], ['/ko/admin/groups', '관리자 설정'], ['/ko/admin/visibility', '관리자 설정'], ['/ko/admin/log', /^권한 변경 기록/],
+  ['/ko/admin/users', '계정'], ['/ko/admin/groups', '최고 관리자 설정'], ['/ko/admin/visibility', '최고 관리자 설정'], ['/ko/admin/log', '최고 관리자 설정'],
 ] as const
 
-test('사용자 계정 · 권한 관리 — 네 화면 모두 390px 에서 문서 폭 = 화면 폭, 표는 래퍼 안에서 민다(R-129)', async ({ page }) => {
+test('사용자 계정 · 최고 관리자 설정 — 네 화면 모두 390px 에서 문서 폭 = 화면 폭, 표는 래퍼 안에서 민다(R-129)', async ({ page }) => {
   const errors = watchErrors(page)
   for (const theme of ['light', 'dark'] as const) {
     await page.setViewportSize({ width: 390, height: 844 })

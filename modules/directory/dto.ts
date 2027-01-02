@@ -56,7 +56,7 @@ export type PersonDto = {
   disposable: boolean
 }
 
-/** 기록 › "접속 위치 설정" 의 근무지 목록 한 줄(02-data-model `work_location`) */
+/** 최고 관리자 설정 "접속 위치" 의 근무지 목록 한 줄(02-data-model `work_location`) */
 export type WorkLocationDto = {
   id: string
   name: string

@@ -218,7 +218,7 @@ export const canSeeLoginLog = (ctx: Ctx) => canRead(ctx, 'login_log')
 
 // ── 접속 위치 기록(03-flows 30, 03-decisions 13-257 ⑤, 리뷰 R-195) ──
 
-/** 켜기 · 끄기 · 공지 교체 · 근무지 목록 · 도시 판정 — 최고 관리자만(기록 › "접속 위치 설정") */
+/** 켜기 · 끄기 · 공지 교체 · 근무지 목록 · 도시 판정 — 최고 관리자만(최고 관리자 설정 "접속 위치") */
 export const canManageAccessLocation = (ctx: Ctx) => isSuperadmin(ctx)
 
 /**

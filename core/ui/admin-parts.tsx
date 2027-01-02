@@ -2,7 +2,7 @@
 
 import { adminText as t } from '@/core/locales/ko'
 
-// 권한 관리 화면의 클라이언트 조각이 함께 쓰는 것 — 요청 보내기 · 임시 비밀번호 상자.
+// 최고 관리자 설정의 클라이언트 조각이 함께 쓰는 것 — 요청 보내기 · 임시 비밀번호 상자.
 
 export async function sendAdmin(url: string, method: string, body: unknown): Promise<{ ok: true; json: unknown } | { ok: false; message: string }> {
   const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })

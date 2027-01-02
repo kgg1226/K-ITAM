@@ -1,6 +1,4 @@
-import Link from 'next/link'
 import { requireCtx } from '@/core/auth/require-ctx'
-import { canManageAccessLocation } from '@/core/domain/auth/policy'
 import { pickMany, type QueryValue } from '@/core/domain/multi-filter'
 import { orNotFound } from '@/core/http/page-guard'
 import { kstToday } from '@/core/domain/day'
@@ -11,7 +9,7 @@ import { PageHead } from '@/core/ui/page-head'
 import { StatusFilter } from '@/core/ui/status-filter'
 import { FilterBar } from '@/core/ui/filter-bar'
 import { ListEmpty } from '@/core/ui/list-empty'
-import { accessLocationHref, accessSettingHref, importHref } from '@/core/ui/links'
+import { accessLocationHref, importHref } from '@/core/ui/links'
 import { ACCESS_FILTERS, countAccessFilters, listAccessLocations } from '../service'
 import { ko } from '../locales/ko'
 import { AccessCredit, AccessRows } from './access-rows'
@@ -49,7 +47,6 @@ export default async function AccessListPage(props: {
       <Tabs items={tabsOf(ctx, '/settings/access-location')} current="/settings/access-location" locale={locale} />
       <PageHead
         title={t.title} count={list.total}
-        primary={canManageAccessLocation(ctx) ? <Link className="btn" href={accessSettingHref(locale)}>{t.settingOpen}</Link> : undefined}
         more={list.on ? [{ label: t.importOpen, href: importHref(locale, 'access') }] : undefined}
       />
       <FilterBar label={t.title} buttons={(

@@ -1413,7 +1413,7 @@ export async function updateCiaCriteria(ctx: Ctx, input: CiaCriteria): Promise<{
 }
 
 // ── 근무지 목록(02-data-model `work_location`, 03-flows 30, 03-decisions 13-257 · 리뷰 R-195) ─────────
-// 기록 › "접속 위치 설정" 아래 목록. 바꿀 때마다 `SETTING_UPDATE`(entity `work_location`) 한 줄을 같은 트랜잭션에.
+// 최고 관리자 설정 "접속 위치" 아래 목록. 바꿀 때마다 `SETTING_UPDATE`(entity `work_location`) 한 줄을 같은 트랜잭션에.
 
 function requireManageWorkLocation(ctx: Ctx) {
   if (!canManageAccessLocation(ctx)) throw new NotFound()

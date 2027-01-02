@@ -10,7 +10,7 @@ import { sameNameSubs, type PersonSubParts } from '@/core/app/person/same-name'
 import type { ManagedItem } from '@/core/slots'
 import { lockKindOf, managedByUser, peopleOf, requireAdmin, type LoginLockKind } from './admin'
 
-/** 로그인 계정 목록의 한 줄(screens "계정") */
+/** 로그인 계정 목록의 한 줄(screens "최고 관리자 설정") */
 export type LoginAccountDto = {
   userId: string
   name: string

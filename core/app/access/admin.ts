@@ -1,6 +1,6 @@
-// 권한 관리 — 사용자별 권한 · 권한 그룹 · 권한 변경 기록 · 계정 생성.
+// 최고 관리자 설정 — 사용자별 권한 · 권한 그룹 · 권한 변경 기록 · 계정 생성.
 // 로그인 계정 목록은 login-accounts.ts, 최고 관리자 이관 · 해제는 superadmin.ts 다.
-// (screens.md "관리자 설정", 03-flows 22, 07-permissions "최고 관리자 전용"). 표는 core 의 것이다(02-data-model).
+// (screens.md "최고 관리자 설정", 03-flows 22, 07-permissions "최고 관리자 전용"). 표는 core 의 것이다(02-data-model).
 //
 // **모든 변경은 같은 트랜잭션에서 `permission_change` 에 남는다**(절대 규칙 6). 사유는 비울 수 없다.
 // 이름 · 이메일 · 비밀번호는 permission_change · change_log 에 적지 않는다 — 계정 id 와 그룹 이름만(절대 규칙 9 의 취지).
@@ -39,7 +39,7 @@ export const REASON_MAX = 200
 const TEMP_PASSWORD_BYTES = 12
 
 export function requireAdmin(ctx: Ctx) {
-  // 권한 관리 화면은 최고 관리자만 본다 — 그 밖에는 화면이 있다는 것도 드러내지 않는다(07-permissions).
+  // 최고 관리자 설정은 최고 관리자만 본다 — 그 밖에는 화면이 있다는 것도 드러내지 않는다(07-permissions).
   if (!canManagePermissions(ctx)) throw new NotFound()
 }
 

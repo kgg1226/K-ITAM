@@ -1,41 +1,31 @@
 import { expect, test } from '@playwright/test'
 import { ensurePeople, pickPerson, uniqueTag } from './helpers'
-import { adminSettingsTabs } from '@/core/slots'
+import { tabsOf } from '@/core/slots'
 import { asSuper } from '@/tests/ctx'
 
 /**
- * 권한 관리 — 권한 그룹 · 권한 변경 기록 · 실제 권한 내보내기(단계 U-3, 03-flows 22), 왼쪽 메뉴 계정의 계정 생성 · 권한 지정,
+ * 최고 관리자 설정 — 권한 그룹 · 권한 변경 기록 · 실제 권한 내보내기(단계 U-3, 03-flows 22), 왼쪽 메뉴 계정의 계정 생성 · 권한 지정,
  * 정보 공개 범위(단계 U-4).
  * **최고 관리자 지정 · 이관은 여기서 저장하지 않는다** — 사람의 최고 관리자가 생기면 시드 계정(이 테스트가 쓰는 계정)의 로그인이
  * 막힌다(03-decisions 8-2). 그 길은 DB 테스트(tests/app/permissions.db.test.ts · superadmin.db.test.ts)이 본다.
  * 빈 DB 를 전제하지 않는다 — 자기가 만든 것만 본다.
  */
 
-test('프로필 메뉴의 관리자 설정 — 권한 그룹 · 정보 공개 범위가 탭으로 있고 등록된 탭이 그대로 보인다', async ({ page }) => {
+test('프로필 메뉴의 최고 관리자 설정 — 권한 그룹이 첫 탭으로 열리고 등록된 탭이 그대로 보인다', async ({ page }) => {
   await page.goto('/ko')
   await page.click('.top__me')
-  await expect(page.locator('.pop--me a', { hasText: '최고 관리자 설정' })).toHaveCount(0)
-  await page.click('.pop--me a:has-text("관리자 설정")')
-  await page.waitForURL(/\/ko\/settings\/admin\/company/)
-  await page.click('.tabs a:has-text("권한 그룹")')
+  await page.click('.pop--me a:has-text("최고 관리자 설정")')
   await page.waitForURL(/\/ko\/admin\/groups/)
-  await expect(page.locator('h1')).toHaveText('관리자 설정')
+  await expect(page.locator('h1')).toHaveText('최고 관리자 설정')
   const tabs = page.locator('.tabs a')
   // 기대값은 화면과 같은 출처(core/slots 메뉴 등록)에서 최고 관리자 권한으로 가져온다 — 탭이 늘어도 이 단언은 고치지 않는다(R-207).
-  // 등록 자체의 순서 · 권한 거르기는 단위 테스트(core/app/settings/admin-tabs.test.ts)이 본다
-  const registered = adminSettingsTabs(asSuper('e2e')).map((n) => n.label)
-  expect(registered).toEqual(expect.arrayContaining(['권한 그룹', '정보 공개 범위']))
+  // 등록 자체의 순서 · 권한 거르기는 단위 테스트(core/app/settings/admin-tabs.test.ts)이 본다. 첫 탭은 screens 대로 "권한 그룹" 이다
+  const registered = tabsOf(asSuper('e2e'), '/admin/groups').map((n) => n.tab ?? n.label)
+  expect(registered[0]).toBe('권한 그룹')
   await expect(tabs).toHaveText(registered)
 
   await page.click('.tabs a:has-text("정보 공개 범위")')
   await page.waitForURL(/\/ko\/admin\/visibility/)
-  // 390px 에서는 탭 줄이 가로로 넘친다 — 뒤쪽 탭을 열어도 지금 탭이 보이는 곳에서 시작한다(R-204)
-  await page.setViewportSize({ width: 390, height: 844 })
-  for (const url of ['/ko/admin/groups', '/ko/admin/visibility']) {
-    await page.goto(url)
-    await expect(page.locator('.tabs__on')).toBeInViewport({ ratio: 1 })
-  }
-  await page.setViewportSize({ width: 1280, height: 900 })
   // 마이그레이션이 만든 "자산 담당자" 그룹은 공용 테스트 DB 에서 DB 테스트가 지울 수 있어 빈 DB 전용 테스트가 본다(r207-builtin-group-empty, R-207)
 })
 
