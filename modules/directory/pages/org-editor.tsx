@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { MoreMenu, type MoreItem } from '@/core/ui/more-menu'
 import { PersonPick, type PickPerson } from '@/core/ui/person-pick'
+import { sendWithConfirm, useConfirm, withConfirm } from '@/core/ui/confirm-dialog'
 import { ko } from '../locales/ko'
 import { orgNameKey, sharePct } from '../rules'
 import { orgSubtreeIds, type OrgRow } from './org-rows'
@@ -107,6 +108,7 @@ export function OrgDetail({
   const [nameError, setNameError] = useState('')
   const nameRef = useRef<HTMLInputElement>(null)
   const [notice, setNotice] = useState('')
+  const { ask, dialog } = useConfirm()
 
   async function run(steps: () => Promise<Sent>, done?: string, sentName?: string) {
     setBusy(true); setError(''); setNameError(''); setNotice('')
@@ -148,7 +150,16 @@ export function OrgDetail({
   }
 
   async function remove() {
-    if (await run(() => call(`/api/directory/orgs/${n.id}`, 'DELETE'))) router.replace(base)
+    setBusy(true); setError(''); setNotice('')
+    const url = `/api/directory/orgs/${n.id}`
+    const res = await sendWithConfirm(
+      (confirmed) => fetch(withConfirm(url, confirmed), { method: 'DELETE' }),
+      (lines) => ask({ title: ko.orgDeleteTitle(n.name), lines, action: ko.remove, danger: true }),
+    )
+    setBusy(false)
+    if (!res) return
+    if (!res.ok) { setError((await res.json().catch(() => ({ message: ko.failed }))).message ?? ko.failed); return }
+    router.refresh(); router.replace(base)
   }
 
   const more: MoreItem[] = [
@@ -232,6 +243,7 @@ export function OrgDetail({
         {cost}
       </div>
       {split}
+      {dialog}
       {notice && <p className="org__notice" role="status">{notice}</p>}
       {error && <p className="org__error" role="alert">{error}</p>}
     </section>
@@ -253,7 +265,8 @@ function FigCard({ label, value, unit, all, href, text, sub }: {
       <dd className="org-fig__big">{href ? <Link href={href} aria-label={text(value)}>{big}</Link> : <span aria-label={text(value)}>{big}</span>}</dd>
       {pct !== null && (
         <dd className="org-fig__bar" role="img" aria-label={ko.orgShareLabel(label, text(value), text(all))}>
-          <i style={{ width: `${Math.min(100, (value / all) * 100)}%` }} />
+          {/* 0 이면 채움을 그리지 않는다 — 최소 너비 4px 가 값이 있는 것처럼 보였다(리뷰 R-424) */}
+          {value > 0 && <i style={{ width: `${Math.min(100, (value / all) * 100)}%` }} />}
         </dd>
       )}
       <dd className="org-fig__sub">{pct !== null ? `${ko.orgShareOfAll(pct)} · ${sub}` : sub}</dd>

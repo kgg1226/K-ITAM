@@ -29,14 +29,6 @@ export async function listAssetAttrsInClasses(db: Db, classIds: string[]): Promi
   }))
 }
 
-/**
- * 이 분류에 붙은 자산 수. 폐기한 자산도 센다 — 폐기해도 분류를 가리킨다.
- * 옮기기는 새 상위가 "자산이 붙은 말단" 인지 보고(03-flows 20), 삭제는 "N건 있어 지울 수 없습니다" 를 만든다.
- */
-export async function countAssetsInClass(db: Db, classId: string): Promise<number> {
-  return db.asset.count({ where: { classId } })
-}
-
 /** 분류 하나에 붙은 자산 수와 그중 폐기 수. `total` 은 폐기를 넣는다. */
 export type ClassAssetCount = { total: number; disposed: number }
 

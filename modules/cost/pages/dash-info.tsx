@@ -126,7 +126,8 @@ function ForecastCard({ x, href }: { x: ForecastFinanceDto; href: string }) {
       {x.thisYearKrw !== undefined && x.nextYearKrw !== undefined && nextYear > 0 && (
         <div className="info-forecast__bars" role="img" aria-label={t.forecastLabel(x.year - 1, won(x.thisYearKrw), x.year, won(x.nextYearKrw))}>
           <p className="info-forecast__row"><span>{t.forecastYearName(x.year - 1)}</span><b className="tnum">{won(x.thisYearKrw)}</b></p>
-          <span className="info-forecast__bar info-bar__seg--2" style={{ width: `${(thisYear / widest) * 100}%` }} />
+          {/* 0 이면 채움을 그리지 않는다 — 최소 너비 2px 가 값이 있는 것처럼 보였다(리뷰 R-424). 줄 높이는 빈 칸으로 유지 */}
+          <span className={thisYear > 0 ? 'info-forecast__bar info-bar__seg--2' : 'info-forecast__bar info-forecast__bar--zero'} style={{ width: `${(thisYear / widest) * 100}%` }} />
           <p className="info-forecast__row"><span>{t.forecastYearNext(x.year)}</span><b className="tnum">{won(x.nextYearKrw)}</b></p>
           <span className="info-forecast__bar info-bar__seg--1" style={{ width: `${(nextYear / widest) * 100}%` }} />
         </div>

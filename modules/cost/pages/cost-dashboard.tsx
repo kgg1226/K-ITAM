@@ -264,12 +264,12 @@ export default async function CostDashboardPage(props: {
                   <div className="bars__pair">
                     {/* 실제 지출과 월 환산을 나란히 세운다. 같은 색으로 쌓지 않는다. */}
                     <span
-                      className="bars__bar bars__bar--paid"
+                      className={BigInt(m.paidKrw) > 0n ? 'bars__bar bars__bar--paid' : 'bars__bar bars__bar--zero'}
                       style={{ height: `${pct(m.paidKrw)}%` }}
                       title={`${ko.paidLabel} ${won(m.paidKrw)}`}
                     />
                     <span
-                      className="bars__bar bars__bar--accrued"
+                      className={BigInt(m.accruedKrw) > 0n ? 'bars__bar bars__bar--accrued' : 'bars__bar bars__bar--zero'}
                       style={{ height: `${pct(m.accruedKrw)}%` }}
                       title={`${ko.accruedLabel} ${won(m.accruedKrw)}`}
                     >

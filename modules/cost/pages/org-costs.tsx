@@ -26,7 +26,8 @@ export default async function OrgCosts({ ctx, subjectId }: PanelProps) {
       <p className="org-fig__big"><b className="org-fig__num">{won(row.amountKrw)}</b></p>
       {pct !== null && (
         <div className="org-fig__bar" role="img" aria-label={d.orgShareLabel(won(row.amountKrw), won(all.toString()))}>
-          <i style={{ width: `${Math.min(100, pct)}%` }} />
+          {/* 0 이면 채움을 그리지 않는다(리뷰 R-424) */}
+          {amt > 0n && <i style={{ width: `${Math.min(100, pct)}%` }} />}
         </div>
       )}
       <p className="org-fig__sub">{pct !== null ? d.orgShareLine(Math.round(pct), row.people) : d.orgPeopleLine(row.people)}</p>
