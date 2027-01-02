@@ -72,6 +72,12 @@ test('상세의 [목록으로] · [← 계정 목록] 이 같은 탭에서 마�
   const ctx = await browser.newContext({ baseURL: 'http://localhost:3000', storageState: STATE_FILE, extraHTTPHeaders: { 'x-real-ip': '198.51.100.191' } })
   const page = await ctx.newPage()
   try {
+    // 자산이 하나는 있어야 상세를 연다 — CI 의 파일 순서(나눠 실행)에 따라 앞에서 만든 자산이 없을 수 있다
+    const made = await page.request.post('/api/lifecycle/assets', {
+      headers: { origin: 'http://localhost:3000' },
+      data: { name: 'E2E 목록 유지 자산', classId: null, serial: null, attrs: {}, model: null, osProduct: null, osRelease: null, osEdition: null, warrantyUntil: null, eolUntil: null },
+    })
+    expect(made.status()).toBe(201)
     // 본 적이 없으면 기본 목록
     await page.goto('/ko/assets')
     const first = page.locator('.assets__table tbody a').first()

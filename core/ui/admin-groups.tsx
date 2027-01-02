@@ -72,7 +72,8 @@ export function GroupEditor({
     const r = await sendAdmin('/api/admin/groups', 'DELETE', { id: group.id, reason })
     setBusy(false)
     if (!r.ok) return setError(r.message)
-    router.push(`/${locale}/admin/groups`)
+    // 삭제한 그룹의 주소는 방문 기록에 남기지 않는다(04-ui "저장한 뒤의 화면")
+    router.replace(`/${locale}/admin/groups`)
     router.refresh()
   }
 

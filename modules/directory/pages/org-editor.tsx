@@ -148,7 +148,7 @@ export function OrgDetail({
   }
 
   async function remove() {
-    if (await run(() => call(`/api/directory/orgs/${n.id}`, 'DELETE'))) router.push(base)
+    if (await run(() => call(`/api/directory/orgs/${n.id}`, 'DELETE'))) router.replace(base)
   }
 
   const more: MoreItem[] = [

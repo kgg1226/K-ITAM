@@ -187,6 +187,7 @@ export function AssetForm({
     }
     const id = asset ? asset.id : (await res.json()).id
     router.push(assetHref(locale, id))
+    router.refresh()
   }
 
   return (

@@ -275,6 +275,7 @@ export function ContractForm({
     }
     const id = contract ? contract.id : (await res.json()).id
     router.push(contractHref(locale, id))
+    router.refresh()
   }
 
   return (

@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useRouter } from 'next/navigation'
 import { StepList } from '@/core/ui/step-list'
 import { common, importFlowText as t } from '@/core/locales/ko'
 import { ImportRules, ImportTags, type ImportGuideSpec } from '@/core/ui/import-guide'
@@ -76,6 +77,7 @@ export function ImportFlow<P extends Preview, A extends Applied<P>>(props: Impor
   const [preview, setPreview] = useState<P | null>(null)
   const [stale, setStale] = useState(false)
   const [done, setDone] = useState<Extract<A, { applied: true }> | null>(null)
+  const router = useRouter()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const form = useRef<HTMLFormElement>(null)
@@ -118,6 +120,7 @@ export function ImportFlow<P extends Preview, A extends Applied<P>>(props: Impor
     setDone(r as Extract<A, { applied: true }>)
     setPreview(null); setFile(null); setStale(false)
     form.current?.reset()
+    router.refresh()
   }
 
   function cancel() {
