@@ -73,7 +73,7 @@ test('관리자 — 무선 AP 템플릿 · 약한 설정 태그 · 표시 값 ·
   const wep = ids[`AP-${tag}-02`]!
 
   // 기본 속성 템플릿 — "무선 AP" 가 있다(이 분류에 이미 세 칸이 있어 모두 "이미 있음")
-  await page.goto(`/ko/settings/attributes?classId=${classId}`)
+  await page.goto(`/ko/settings/classification?class=${classId}`)
   await page.getByRole('button', { name: /기본 속성 템플릿/ }).first().click()
   const tpl = page.getByRole('dialog', { name: '기본 속성 템플릿' })
   await tpl.getByRole('button', { name: '무선 AP', exact: true }).click()

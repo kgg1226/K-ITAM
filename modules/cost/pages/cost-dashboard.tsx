@@ -9,9 +9,9 @@ import { filterSentence, passes, pickMany, type QueryValue } from '@/core/domain
 import { DateInput } from '@/core/ui/date-input'
 import { showDate, showDatesIn } from '@/core/ui/date'
 import { orNotFound } from '@/core/http/page-guard'
-import { PERIOD_MAX_MONTHS, RENEW_SOON_DAYS, dayClass, daysLeftText, kstToday, periodProblem } from '@/core/domain/day'
+import { PERIOD_MAX_MONTHS, daysLeftText, kstToday, periodProblem } from '@/core/domain/day'
 import { contractBarState, costParts, monthOf } from '../rules'
-import { getCostSummary, listAccruals, listContracts, listRenewals } from '../service'
+import { getCostSummary, listAccruals, listContracts } from '../service'
 import type { ContractCycle } from '../dto'
 import { ko } from '../locales/ko'
 import { amount, rate, won } from '@/core/domain/money-view'
@@ -124,9 +124,8 @@ export default async function CostDashboardPage(props: {
     )
   }
 
-  const [summary, renewals, accruals, contracts] = await orNotFound(Promise.all([
+  const [summary, accruals, contracts] = await orNotFound(Promise.all([
     getCostSummary(ctx, { from, to, cycles }),
-    listRenewals(ctx, RENEW_SOON_DAYS),
     listAccruals(ctx, { from, to }),
     listContracts(ctx, {}),
   ]))
@@ -363,26 +362,6 @@ export default async function CostDashboardPage(props: {
                 <span className="tag tag--warn">{ko.offRule[a.offRule]}</span>
                 {/* 메모는 저장값(ISO) 그대로 — 보일 때만 날짜를 yyyy/mm/dd 로(13-174 ④) */}
                 {a.note && <span className="form-help">{showDatesIn(a.note)}</span>}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {renewals.length > 0 && (
-        <section className="costs__block">
-          <h2>
-            {ko.renewSoon}
-            <span className="count">{renewals.length}</span>
-          </h2>
-          <ul className="costs__renew">
-            {renewals.slice(0, 10).map((r) => (
-              <li key={r.contractId}>
-                <Link href={contractHref(locale, r.contractId)}>{r.name}</Link>
-                <span className={`dday ${r.overdue ? 'd3' : dayClass(r.days)}`}>
-                  {daysLeftText(ko.dayEvent.renew, r.days)}
-                </span>
-                <span className="costs__renew-on">{showDate(r.on)}</span>
               </li>
             ))}
           </ul>

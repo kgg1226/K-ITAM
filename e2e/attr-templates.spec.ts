@@ -3,7 +3,7 @@ import { overflowsX, uniqueTag, unusedClassCode, watchErrors } from './helpers'
 
 /**
  * 단계 U-11 — 기본 속성 템플릿(03-flows 23)을 **화면으로** 본다. 패널을 열어 템플릿을 고르면 이미 있는 키(물려받은 것 포함)는
- * 고를 수 없고, 고른 줄이 한 번에 속성으로 들어간다. 빈 분류에서는 "기본 속성 템플릿에서 가져오기" 단추가 보인다.
+ * 고를 수 없고, 고른 줄이 한 번에 속성으로 들어간다. 빈 분류에서도 같은 단추다.
  * 빈 DB 를 전제하지 않는다 — 자기가 만든 분류만 본다.
  */
 
@@ -26,11 +26,12 @@ test('기본 속성 템플릿 — 이미 있는 키는 고를 수 없고, 고른
     { classId: nb.id, key: 'ram', label: '메모리', type: 'select', required: false, options: ['8 GB', '16 GB'] },
   ]) expect((await page.request.post('/api/classification/attr-defs', { data })).status()).toBe(201)
 
-  // 빈 분류에서는 "기본 속성 템플릿에서 가져오기"
-  await page.goto(`/ko/settings/attributes?classId=${empty.id}`)
-  await expect(page.locator('.attr-def__empty--box button')).toHaveText('기본 속성 템플릿에서 가져오기')
+  // 빈 분류에서도 카드 머리의 같은 버튼
+  await page.goto(`/ko/settings/classification?class=${empty.id}`)
+  await expect(page.locator('.attr-def__empty')).toBeVisible()
+  await expect(page.locator('.attr-def__tools button')).toHaveText('기본 속성 템플릿')
 
-  await page.goto(`/ko/settings/attributes?classId=${nb.id}`)
+  await page.goto(`/ko/settings/classification?class=${nb.id}`)
   await expect(page.locator('.attr-tpl')).toHaveCount(0)
   await page.click('.attr-def__tools button:has-text("기본 속성 템플릿")')
   const panel = page.locator('.attr-tpl')
@@ -58,7 +59,7 @@ test('기본 속성 템플릿 — 이미 있는 키는 고를 수 없고, 고른
   await expect(panel.locator('.attr-tpl__foot button.btn--primary')).toHaveText('선택한 4개 추가')
   await panel.locator('.attr-tpl__foot button.btn--primary').click()
   await expect(panel).toHaveCount(0)
-  await expect(page.locator('.attr-def__table tbody .attr-def__key')).toHaveText(['maker', 'ram', 'cpu', 'storage', 'mdm', 'disk_enc'])
+  await expect(page.locator('.attr-def__table tbody td:first-child')).toHaveText([/^제조사/, '메모리', 'CPU', '저장 공간', 'MDM 등록', '디스크 암호화'])
 
   // 다시 열면 방금 넣은 넷도 "이미 있음"
   await page.click('.attr-def__tools button:has-text("기본 속성 템플릿")')
@@ -84,8 +85,8 @@ test('기본 속성 템플릿 — 노트북 분류에서 열면 노트북 템플
   const panel = page.locator('.attr-tpl')
 
   for (const id of [nb.id, mac.id]) {
-    await page.goto(`/ko/settings/attributes?classId=${id}`)
-    await page.locator('.attr-def__empty--box button').click()
+    await page.goto(`/ko/settings/classification?class=${id}`)
+    await page.locator('.attr-def__tools button').click()
     await expect(panel).toBeVisible()
     // 하위 "노바북" 은 상위 "노트북" 으로 올라가 찾는다
     await expect(panel.locator('.attr-tpl__chip[aria-pressed="true"]')).toHaveText('노트북 · 데스크톱')
@@ -111,7 +112,7 @@ test('기본 속성 템플릿 — 노트북 분류에서 열면 노트북 템플
 
   // 닫았다 다시 열면 지금 분류에 맞는 템플릿으로 · 고른 것 없이 돌아온다
   await page.keyboard.press('Escape')
-  await page.locator('.attr-def__empty--box button').click()
+  await page.locator('.attr-def__tools button').click()
   await expect(panel.locator('.attr-tpl__chip[aria-pressed="true"]')).toHaveText('노트북 · 데스크톱')
   await expect(panel.locator('.attr-tpl__row input:checked')).toHaveCount(0)
   expect(errors).toEqual([])

@@ -11,11 +11,10 @@ function formatOf(a: AttrTemplateAttrDto): string {
 }
 
 /**
- * 기본 속성 템플릿(03-flows 23, 시안 Attributes). 평소에는 단추만 보이고, 누르면 오른쪽 패널이 열린다. 빈 분류에서는 단추 글자가
- * "기본 속성 템플릿에서 가져오기" 다. 이 분류나 상위에 같은 키가 있는 줄은 고를 수 없다. 고른 줄은 한 번에(한 트랜잭션) 추가된다.
+ * 기본 속성 템플릿(03-flows 23, 시안 Attributes). 평소에는 단추만 보이고, 누르면 오른쪽 패널이 열린다. 이 분류나 상위에 같은 키가 있는 줄은 고를 수 없다. 고른 줄은 한 번에(한 트랜잭션) 추가된다.
  * `classification` 수정 권한이 없으면 화면이 이 조각을 그리지 않는다.
  */
-export function AttrTemplatePanel({ panel, empty }: { panel: AttrTemplatePanelDto; empty: boolean }) {
+export function AttrTemplatePanel({ panel }: { panel: AttrTemplatePanelDto }) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [index, setIndex] = useState(panel.initial)
@@ -71,8 +70,8 @@ export function AttrTemplatePanel({ panel, empty }: { panel: AttrTemplatePanelDt
 
   return (
     <>
-      <button type="button" className="btn" aria-expanded={open} aria-controls="attr-tpl" onClick={() => { if (!open) show(panel.initial); setOpen(!open) }}>
-        {empty ? ko.attrTplOpenEmpty : ko.attrTplOpen}
+      <button type="button" className="btn btn--sm" aria-expanded={open} aria-controls="attr-tpl" onClick={() => { if (!open) show(panel.initial); setOpen(!open) }}>
+        {ko.attrTplOpen}
       </button>
       {open && (
         <aside id="attr-tpl" className="attr-tpl" role="dialog" aria-label={ko.attrTplTitle}>

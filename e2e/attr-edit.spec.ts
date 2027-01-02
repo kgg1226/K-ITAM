@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 
 /**
- * 속성 정의 수정(리뷰 R-43, 03-decisions 13-60 · 13-69 · 13-95, 기준 그림 U5)을 **화면으로** 본다.
- * 줄 끝 "수정" 이 오른쪽에 수정 칸을 열고(초점은 제목으로), 키 · 타입 잠금과 필수 막는 문구가 보이고, 선택지 순서를 키보드로 바꾸고,
+ * 속성 정의 수정(리뷰 R-43, 03-decisions 13-60 · 13-69 · 13-95, 기준 그림 U5)과 분류 화면으로의 통합(13-464 · 리뷰 R-431)을 **화면으로** 본다.
+ * 분류 화면의 속성 카드 — 줄 끝 "수정" 이 목록 위에 수정 칸을 열고(초점은 제목으로), 키 · 타입 잠금과 필수 막는 문구가 보이고, 선택지 순서를 키보드로 바꾸고,
  * 저장하면 칸이 닫히며 초점이 그 줄의 "수정" 으로 돌아온다. "빈 자산 n대 보기 →" 는 그 자산만 걸러진 자산 목록으로 간다.
  * 빈 DB 를 전제하지 않는다 — 자기가 만든 분류만 본다.
  */
@@ -31,15 +31,19 @@ test('줄 끝 "수정" 으로 칸을 열고 잠금 · 막는 문구를 보며 �
   const emptyNo = ((await (await page.request.get(`/api/lifecycle/assets/${empty.id}`)).json()) as { assetNo: string }).assetNo
   const tail = /(\d+)$/.exec(emptyNo)![1]
 
-  await page.goto(`/ko/settings/attributes?classId=${leaf.id}`)
-  // 물려받은 줄은 ⋯(삭제)이 없고, 이 분류의 줄은 있다 — 빨간 삭제 단추는 줄에 없다
+  await page.goto(`/ko/settings/classification?class=${leaf.id}`)
+  // 상위 분류의 줄에는 태그가 있고 키는 라벨의 title 에 있다
+  await expect(page.locator('.attr-def__table tbody tr').filter({ hasText: `용도 ${t}` }).locator('.tag')).toHaveText('상위 분류')
+  await expect(page.locator('.attr-def__table tbody tr').filter({ hasText: `메모 ${t}` }).locator('.tag')).toHaveCount(0)
+  await expect(page.locator('.attr-def__table tbody tr').filter({ hasText: `메모 ${t}` }).locator('td').first()).toHaveAttribute('title', `메모 ${t} · 키 e2e_memo`)
+  // 상위 분류의 줄은 ⋯(삭제)이 없고, 이 분류의 줄은 있다 — 빨간 삭제 단추는 줄에 없다
   await expect(page.locator('.attr-def__table .btn--danger')).toHaveCount(0)
   await expect(page.getByRole('button', { name: `용도 ${t} 더 보기` })).toHaveCount(0)
   await expect(page.getByRole('button', { name: `메모 ${t} 더 보기` })).toBeVisible()
 
   // ── 열기 — 초점이 칸 제목으로 ──
   await page.getByRole('link', { name: `용도 ${t} 수정` }).click()
-  await expect(page).toHaveURL(new RegExp(`edit=${usage.id}`))
+  await expect(page).toHaveURL(new RegExp(`attr=${usage.id}`))
   const form = page.getByRole('form', { name: /속성 수정/ })
   await expect(form.getByRole('heading', { name: /속성 수정/ })).toBeFocused()
   // 정의된 곳 · 적용 범위(폐기 제외) · 키 잠금 · 타입 잠금(값이 있는 자산 2대)
@@ -77,15 +81,16 @@ test('줄 끝 "수정" 으로 칸을 열고 잠금 · 막는 문구를 보며 �
   await form.getByLabel('새 선택지').fill('운영')
   await form.getByLabel('새 선택지').press('Enter')
   await expect(items.locator('.attr-edit__option-value')).toHaveText(['개발', '테스트', '디자인', '운영'])
-  await expect(page).toHaveURL(new RegExp(`edit=${usage.id}`))
+  await expect(page).toHaveURL(new RegExp(`attr=${usage.id}`))
 
   // ── 저장 — 칸이 닫히고 초점이 그 줄의 "수정" 으로 ──
   await form.getByLabel('라벨', { exact: true }).fill(`용도 바꿈 ${t}`)
   await form.getByRole('button', { name: '저장' }).click()
-  await expect(page).not.toHaveURL(/edit=/)
+  await expect(page).not.toHaveURL(/attr=/)
   const edit = page.getByRole('link', { name: `용도 바꿈 ${t} 수정` })
   await expect(edit).toBeFocused()
-  await expect(page.locator('.attr-def__table tbody tr').filter({ hasText: 'e2e_usage' })).toContainText('(개발 · 테스트 · 디자인 · 운영)')
+  // 선택지는 타입 칸의 title 에 저장한 순서대로
+  await expect(page.locator('.attr-def__table tbody tr').filter({ hasText: `용도 바꿈 ${t}` }).locator('td').nth(1)).toHaveAttribute('title', '선택 목록 (개발 · 테스트 · 디자인 · 운영)')
 
   // ── 빈 자산 보기 → 그 자산만 걸러진 자산 목록, 꼬리표를 누르면 풀린다 ──
   await edit.click()
@@ -110,7 +115,7 @@ test('줄 끝 "수정" 으로 칸을 열고 잠금 · 막는 문구를 보며 �
   await expect(page.locator('.assets__table tbody tr')).toHaveCount(0)
 
   // ── 지우기는 ⋯ 안 ──
-  await page.goto(`/ko/settings/attributes?classId=${leaf.id}`)
+  await page.goto(`/ko/settings/classification?class=${leaf.id}`)
   const more = page.getByRole('button', { name: `메모 ${t} 더 보기` })
   // 키보드 — ⋯ 열기 → Tab 으로 삭제 → Esc 로 닫으면 초점이 ⋯ 단추로 돌아온다(리뷰 78)
   await more.focus()
@@ -122,5 +127,23 @@ test('줄 끝 "수정" 으로 칸을 열고 잠금 · 막는 문구를 보며 �
   await expect(more).toBeFocused()
   await more.click()
   await page.getByRole('button', { name: '삭제' }).click()
-  await expect(page.locator('.attr-def__table tbody tr').filter({ hasText: 'e2e_memo' })).toHaveCount(0)
+  await expect(page.locator('.attr-def__table tbody tr').filter({ hasText: `메모 ${t}` })).toHaveCount(0)
+
+  // ── 예전 속성 정의 주소는 고른 분류와 연 칸을 그대로 넘긴다 ──
+  await page.goto(`/ko/settings/attributes?classId=${leaf.id}&edit=${usage.id}`)
+  await expect(page).toHaveURL(new RegExp(`/ko/settings/classification\\?class=${leaf.id}&attr=${usage.id}$`))
+  await expect(form).toBeVisible()
+
+  // ── 라벨이 길어도 "상위 분류" 태그와 [수정]은 가려지지 않는다 — 390px 에서는 태그가 라벨 아래 줄로 내려간다 ──
+  await post(page, '/api/classification/attr-defs', { classId: big.id, key: 'e2e_long', label: `자산 라벨 부착 여부와 부착 위치 ${t}`, type: 'boolean', required: true, options: null })
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 844 })
+    await page.goto(`/ko/settings/classification?class=${leaf.id}`)
+    const row = page.locator('.attr-def__table tbody tr').filter({ hasText: `부착 위치 ${t}` })
+    const cell = (await row.locator('td').first().boundingBox())!
+    const tag = (await row.locator('.tag').boundingBox())!
+    expect(tag.x + tag.width, `태그 ${width}`).toBeLessThanOrEqual(cell.x + cell.width)
+    const edit = (await row.getByRole('link', { name: /수정$/ }).boundingBox())!
+    expect(edit.x + edit.width, `수정 ${width}`).toBeLessThanOrEqual(width)
+  }
 })

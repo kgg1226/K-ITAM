@@ -8,7 +8,7 @@ import { watchErrors } from './helpers'
  * - 가 — 1280px 직무 표의 네 열이 가로 스크롤 없이 든다(오른쪽 칸을 정본 Ex09 폭으로).
  * - 나 — 분류 "이 분류의 자산" 표를 60자 이름이 밀지 않는다: 말줄임 · `title`, "사용 중" 꼬리표 한 줄.
  * - 다 — 같은 이름의 직무는 "같은 이름의 직무가 이미 있습니다."(이름 뒤에 조사를 붙이지 않는다).
- * - 라 — 속성 정의 안내 "아래 분류 목록에서 …", 빈 분류는 머리의 "속성 추가" 를 가리키고, 추가할 수 없는 사람에게는 "이 분류에는 속성이 없습니다." 한 문장.
+ * - 라 — 빈 분류는 속성 카드의 "기본 속성 템플릿" · "속성 추가" 를 가리키고, 추가할 수 없는 사람에게는 "이 분류에는 속성이 없습니다." 한 문장.
  * - 마 — 키 칸 `pattern` · `maxLength`, 라벨 `maxLength`, api 거부 문구가 규칙을 다 말한다.
  * - 사 — 조직도 트리의 "0명" 이 긴 이름 줄에서도 한 줄.
  * - 바(조직 상세 "n명의 좌석 몫") 는 `u12e-org.spec.ts` 가 본다.
@@ -57,7 +57,7 @@ async function plainUser(browser: Browser, page: Page, tag: string) {
   })
   expect(signIn.status()).toBe(200)
   const next = `${randomBytes(12).toString('base64url')}Aa1!`
-  await user.goto('/ko/settings/attributes')
+  await user.goto('/ko/settings/classification')
   await user.waitForURL(/\/password$/)
   await user.fill('#cur', granted.tempPassword!)
   await user.fill('#new', next)
@@ -103,7 +103,7 @@ test('직무 표 — 1280px 에서 네 열이 가로 스크롤 없이 든다, �
   expect(errors).toEqual([])
 })
 
-test('분류 · 속성 정의 · 조직도 — 긴 이름의 자산 표, 빈 분류의 말, 키 규칙, 트리 인원 한 줄 (R-77 나 · 라 · 마 · 사)', async ({ page, browser }) => {
+test('분류 · 속성 · 조직도 — 긴 이름의 자산 표, 빈 분류의 말, 키 규칙, 트리 인원 한 줄 (R-77 나 · 라 · 마 · 사)', async ({ page, browser }) => {
   const errors = watchErrors(page)
   await page.setViewportSize({ width: 1280, height: 900 })
   const tag = randomBytes(3).toString('hex')
@@ -141,14 +141,12 @@ test('분류 · 속성 정의 · 조직도 — 긴 이름의 자산 표, 빈 분
 
     // ── 라 — 빈 분류의 말 ──
     const empty = await post(page, '/api/classification/classes', { parentId: null, name: `E2E 빈 분류 ${tag}`, code: await freeCode(page) })
-    await page.goto(`/ko/settings/attributes?classId=${empty.id}`)
-    await expect(page.locator('.attr-def__empty')).toContainText("기본 속성 템플릿에서 가져오거나 화면 위 '속성 추가' 로 첫 속성을 추가하십시오.")
-    await expect(page.locator('.attr-def__empty')).not.toContainText('아래에서')
+    await page.goto(`/ko/settings/classification?class=${empty.id}`)
+    await expect(page.locator('.attr-def__empty')).toHaveText("이 분류에는 속성이 없습니다. '기본 속성 템플릿' 에서 가져오거나 '속성 추가' 로 추가하십시오.")
 
-    await user.goto(`/ko/settings/attributes?classId=${empty.id}`)
-    // 사용 안내(속성 추가 순서)는 수정 권한이 있을 때만(R-137)
-    await expect(user.getByRole('region', { name: '속성 정의 사용 안내' })).toHaveCount(0)
-    await expect(user.locator('.attr-def__empty > p')).toHaveText('이 분류에는 속성이 없습니다.')
+    await user.goto(`/ko/settings/classification?class=${empty.id}`)
+    // 추가할 수 없는 사람에게는 할 일을 적지 않는다
+    await expect(user.locator('.attr-def__empty')).toHaveText('이 분류에는 속성이 없습니다.')
     expect(userErrors).toEqual([])
   } finally {
     await ctx.close()
@@ -156,7 +154,7 @@ test('분류 · 속성 정의 · 조직도 — 긴 이름의 자산 표, 빈 분
 
   // ── 마 — 키 · 라벨 칸이 미리 막고, api 는 규칙을 다 말한다 ──
   const target = await post(page, '/api/classification/classes', { parentId: null, name: `E2E 키 규칙 ${tag}`, code: await freeCode(page) })
-  await page.goto(`/ko/settings/attributes?classId=${target.id}&new=1`)
+  await page.goto(`/ko/settings/classification?class=${target.id}&attr=new`)
   const key = page.locator('#key')
   await expect(key).toHaveAttribute('pattern', '[a-z][a-z0-9_]{0,29}')
   await expect(key).toHaveAttribute('maxlength', '30')

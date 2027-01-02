@@ -99,7 +99,7 @@ describe('속성 정의 삭제', () => {
 describe('분류 삭제', () => {
   it('속성 정의가 있으면 확인 표시 없이는 409, 확인하면 정의와 함께 삭제 — 정의가 없으면 확인 없이', async () => {
     const c = await classWith(['memo', 'size'])
-    expect(await linesOf(deleteClass(op, c.id))).toEqual(['이 분류의 속성 정의 2개도 삭제됩니다.'])
+    expect(await linesOf(deleteClass(op, c.id))).toEqual(['이 분류의 속성 2개도 삭제됩니다.'])
     expect(await prisma.classification.count({ where: { id: c.id } })).toBe(1)
     await deleteClass(op, c.id, { confirmed: true })
     expect(await prisma.attrDef.count()).toBe(0)

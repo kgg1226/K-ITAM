@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import type { ImportTemplateDto } from '../dto'
+import { attrDefsHref } from '@/core/ui/links'
 import { ko } from '../locales/ko'
 
 /**
@@ -22,7 +23,7 @@ export function ImportTemplate({ t, locale, classAddHref = null }: {
     <section className="card import__template" aria-label={ko.templateTitle}>
       <div className="import__template-head">
         <h2>{ko.templateTitle}</h2>
-        <Link href={`/${locale}/settings/attributes`}>{ko.templateManage}</Link>
+        <Link href={attrDefsHref(locale)}>{ko.templateManage}</Link>
       </div>
 
       <div className="import__grid">

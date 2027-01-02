@@ -68,7 +68,7 @@ describe('대상 종류 버튼 — 기록이 있는 종류만 · 많은 순 · �
     // 기간 밖이면 버튼이 없고, 고른 종류는 0건이어도 남는다
     const none = await countChangesByEntity(admin, { from: '2000-01-01', to: '2000-01-02' })
     expect(changeEntityChoices(none.byEntity, [])).toEqual([])
-    expect(changeEntityChoices(none.byEntity, ['attr_def'])).toEqual([{ value: 'attr_def', label: '속성 정의', count: 0 }])
+    expect(changeEntityChoices(none.byEntity, ['attr_def'])).toEqual([{ value: 'attr_def', label: '속성', count: 0 }])
   })
 })
 

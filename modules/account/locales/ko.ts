@@ -90,7 +90,7 @@ export const ko = {
   pickedPeople: (n: number) => `${n}명 선택`,
   pickPerson: '한 명 이상 선택해야 합니다.',
   jobRolePeopleFailed: '직무의 재직자를 불러오지 못했습니다. 잠시 뒤 다시 시도하십시오.',
-  assigned: (n: number) => `${n}명에게 붙였습니다.`,
+  assigned: (n: number) => `${n}명에게 할당했습니다.`,
   // 시트 상한 — 넘는 할당은 막는다(03-decisions 13-222 ⑩ · 13-223, 리뷰 R-123). 화면은 글 없이 "{플랜} {사용}/{상한}" 을 붉게 보이고,
   // 같은 뜻은 숫자의 aria-label 과 서버의 거절 문구로 말한다
   seatCapLabel: (plan: string, used: number, total: number) => `${plan} 시트 ${used}/${total}, 상한 초과로 할당 불가`,

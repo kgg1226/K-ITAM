@@ -16,7 +16,7 @@
 | `docs/screens/core-login.md` | 로그인 `/[locale]/login` · 기기 등록 `/[locale]/device-register` · 비밀번호 변경 `/[locale]/password` · 접속 차단 안내 · 오류 화면 |
 | `docs/screens/core-settings.md` | 설정 · 계정 `/[locale]/admin/users` · 변경 이력 `/[locale]/settings/changes` · 개인정보 접속기록 `/[locale]/settings/pi-access` · 알림함 `/[locale]/notifications` |
 | `docs/screens/core-checks.md` | 정기 점검 `/[locale]/settings/checks` |
-| `docs/screens/classification.md` | 분류 `/[locale]/settings/classification` · 표기 다듬기 · 속성 정의 `/[locale]/settings/attributes` |
+| `docs/screens/classification.md` | 분류 `/[locale]/settings/classification`(속성 카드 포함) · 표기 다듬기 |
 | `docs/screens/directory.md` | 직무 및 보안 등급 `/[locale]/settings/job-roles` · 임직원 목록 `/[locale]/people` · 사람 이름 옆 보조 글 — "조직 · 직책" · 임직원 상세 `/[locale]/people/[id]` · 조직 관리 `/[locale]/settings/org` |
 | `docs/screens/lifecycle.md` | 자산 목록 `/[locale]/assets` · 자산 상세 `/[locale]/assets/[id]` · 자산 등록·수정 `/[locale]/assets/new`, `/[locale]/assets/[id]/edit` · 폐기 목록 `/[locale]/disposed` · 설치 위치 `/[locale]/settings/locations` · PC 보안 상태 · 클라우드 목록 대조 |
 | `docs/screens/lifecycle-dashboard.md` | 대시보드 `/[locale]` |
@@ -121,11 +121,11 @@
 | | 21 | 계정 | K-ITAM 로그인 계정 목록 · 계정 생성 · 최고 관리자 이관 · 한 사람의 권한. 탭 없음. **최고 관리자만 보인다**(2026-12-31, 13-416) |
 | | 30 | 비용·계약 | 탭 — 월별 비용 · 계약. **`cost` 조회 권한이 있을 때만 보인다**(03-decisions 7-5) |
 | (머리 없음) | 40 · 80 · 85 | 조직 | 탭 — 임직원 · 조직도 · 직무 및 보안 등급 |
-| | 90 · 91 | 분류 | 탭 — 분류 · 속성 정의 |
+| | 90 · 92 | 분류 | 탭 — 분류 · 설치 위치. 분류마다의 속성은 분류 화면의 속성 카드에 있다 |
 | | 95 · 96 · 97 | 기록 | 탭 — 변경 이력 · 로그인 이력 · 개인정보 접속기록(2026-12-23, 13-289) · 내보내기 |
 | (프로필 메뉴) | 100 · 110 · 120 | 일반 설정 · 관리자 설정 · 최고 관리자 설정 | 사이드바에 그리지 않는다 |
 
-**조직 · 분류 · 기록은 묶음 메뉴다**(rulebook 04-ui "묶음 메뉴"). 탭은 지금 화면의 주소로 가는 링크이고 주소 · 화면은 그대로다 — 임직원은 `/people`, 조직도는 `/settings/org`, 직무 및 보안 등급은 `/settings/job-roles`, 분류는 `/settings/classification`, 속성 정의는 `/settings/attributes`, 변경 이력은 `/settings/changes`, 로그인 이력은 `/settings/login-log`, 개인정보 접속기록은 `/settings/pi-access`(13-289), 내보내기는 `/exports`, 정기 점검은 `/settings/checks`(2026-12-17, 13-249). 사이드바 줄을 클릭하면 볼 수 있는 첫 탭으로 간다. 권한이 없는 탭은 그리지 않고, 탭이 하나만 남으면 탭 줄 없이 그 화면만, 볼 수 있는 탭이 없으면 사이드바 줄도 없다.
+**조직 · 분류 · 기록은 묶음 메뉴다**(rulebook 04-ui "묶음 메뉴"). 탭은 지금 화면의 주소로 가는 링크이고 주소 · 화면은 그대로다 — 임직원은 `/people`, 조직도는 `/settings/org`, 직무 및 보안 등급은 `/settings/job-roles`, 분류는 `/settings/classification`, 설치 위치는 `/settings/locations`, 변경 이력은 `/settings/changes`, 로그인 이력은 `/settings/login-log`, 개인정보 접속기록은 `/settings/pi-access`(13-289), 내보내기는 `/exports`, 정기 점검은 `/settings/checks`(2026-12-17, 13-249). 사이드바 줄을 클릭하면 볼 수 있는 첫 탭으로 간다. 권한이 없는 탭은 그리지 않고, 탭이 하나만 남으면 탭 줄 없이 그 화면만, 볼 수 있는 탭이 없으면 사이드바 줄도 없다.
 
 알림함은 사이드바에 없다 — 우상단 종 버튼으로 진입한다.
 
@@ -140,14 +140,14 @@
 | 페이즈 | 수 |
 |---|---|
 | 기반 | 3 |
-| 0 | 6 (임직원 상세를 추가했다) |
+| 0 | 5 (임직원 상세를 추가했고, 속성 정의는 분류 화면에 통합했다) |
 | 1 | 11 |
 | 2 | 6 |
 | 3 | 1 |
 | 알림 | 1 |
 | 의견 | 1 (의견함. 의견 보내기는 창이라 집계하지 않는다) |
 | 설정 | 8 (일반 설정 1 · 관리자 설정의 회사 정보 · 알림 · 메신저 2 · 최고 관리자 설정 5 — 접속 위치 13-257 포함. 접속 보안은 IP 제한 설정 화면으로 집계한다) |
-| **합계** | **37** |
+| **합계** | **36** |
 
 구 시스템은 53개였다. 절반으로 줄인 이유는 한 화면에서 할 수 있는 일을 여러 화면으로 분할되지 않기 때문이다.
 
