@@ -40,6 +40,13 @@ describe('권한 변경 기록의 항목 · 변경 전 · 변경 후', () => {
     ])
   })
 
+  it('계정 삭제 — 그룹 삭제와 다른 이름으로 표시한다', () => {
+    expect(rows(viewPermissionChange('ACCOUNT_DELETE', { accountDeleted: false }, { accountDeleted: true, sessionsEnded: 2 }))).toEqual([
+      ['계정 삭제', '아니요', '예'],
+      ['로그아웃된 접속 수', '—', '2'],
+    ])
+  })
+
   it('IP 제한 적용 — 적용 · 적용 안 함(계정 화면의 단어)', () => {
     expect(rows(viewPermissionChange('IP_RESTRICT', { restricted: false }, { restricted: true }))).toEqual([['IP 제한 적용', '적용 안 함', '적용']])
   })

@@ -1,4 +1,4 @@
-// 로그인 계정 목록 · 최고 관리자 이관 · 해제(03-flows 4 · 22). DB 를 쓰는 테스트다. npm run test:db 로 돌린다.
+// 로그인 계정 목록 · 최고 관리자 이관 · 해제 · 계정 삭제(03-flows 4 · 22). DB 를 쓰는 테스트다. npm run test:db 로 돌린다.
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { prisma } from '@/core/infra/db'
 import { cleanDb } from '@/tests/db/clean'
@@ -7,7 +7,10 @@ import { ASSET_MANAGER, asCtx, asSuper } from '@/tests/ctx'
 import { verifyPassword } from '@/lib/password'
 import { Conflict, Invalid, NotFound } from '@/core/domain/errors'
 import { invalidateGuard } from '@/core/app/access/guard'
-import { disposedEmail } from '@/core/app/account/lock'
+import { disposedEmail, isLoginLocked, lockLoginOfPerson, unlockLoginOfPerson } from '@/core/app/account/lock'
+import { getUserPermissions, grantAccount, listGrantPick, saveGroup, saveUserPermissions } from '@/core/app/access/admin'
+import { deleteAccount } from '@/core/app/access/delete-account'
+import { listLedgerUsersForExport } from '@/core/app/access/ledger-users'
 import { listLoginAccounts } from '@/core/app/access/login-accounts'
 import { listTransferPick, releaseSuperadmin, transferSuperadmin } from '@/core/app/access/superadmin'
 
@@ -73,9 +76,9 @@ describe('로그인 계정 목록(03-flows 22)', () => {
     const rows = await mine()
     expect(rows.map((r) => r.userId)).toEqual([ME, id('second'), id('base'), id('plain'), id('left')])
     const by = new Map(rows.map((r) => [r.userId, r]))
-    expect(by.get(ME)).toMatchObject({ me: true, superadmin: true, linked: true, tags: ['자산 담당자'], groupIds: [gid], lock: null })
-    expect(by.get(id('second'))).toMatchObject({ me: false, superadmin: true, linked: false, tags: [] })
-    expect(by.get(id('plain'))).toMatchObject({ superadmin: false, linked: true, tags: [], lastLoginAt: null, lock: null })
+    expect(by.get(ME)).toMatchObject({ me: true, superadmin: true, tags: ['자산 담당자'], groupIds: [gid], lock: null })
+    expect(by.get(id('second'))).toMatchObject({ me: false, superadmin: true, tags: [] })
+    expect(by.get(id('plain'))).toMatchObject({ superadmin: false, tags: [], lastLoginAt: null, lock: null })
     expect(by.get(id('left'))).toMatchObject({ lock: 'LEFT' })
     expect(by.get(id('base'))).toMatchObject({ lock: 'OTHER' })
   })
@@ -152,25 +155,25 @@ describe('최고 관리자 이관(03-flows 4 · 22)', () => {
     expect(await prisma.userPermGroup.count({ where: { userId: ME } })).toBe(0)
   })
 
-  it('임직원과 연결되지 않은 최고 관리자는 이관하면 모두 로그인이 차단된다 — 이메일이 임직원과 같은 계정은 차단하지 않는다', async () => {
+  it('최고 관리자는 여러 명을 둘 수 있다 — 연결되지 않은 최고 관리자도 새로 지정한 뒤 그대로 로그인한다(13-458)', async () => {
     await account('me', { role: 'SUPERADMIN' })
     await account('second', { role: 'SUPERADMIN' })
-    await account('mailed', { role: 'SUPERADMIN' })
-    // personId 는 비어 있지만 같은 이메일의 재직자가 있다 — 사람의 계정이다
-    await prisma.person.create({ data: { name: '메일 연결', email: mail('mailed').toUpperCase() } })
     await account('to', { person: 'ACTIVE' })
-    await session('me')
-    const rows = (await listLoginAccounts(me)).rows
-    expect(rows.filter((r) => r.superadmin && r.userId.startsWith(tag)).map((r) => [r.userId, r.linked]))
-      .toEqual(expect.arrayContaining([[ME, false], [id('second'), false], [id('mailed'), true]]))
+    await session('me'); await session('second')
+    expect(await transferSuperadmin(me, { toUserId: TO, mine: { kind: 'KEEP' }, reason: '한 명 추가' })).toEqual({ signedOut: false, tempPassword: null })
+    expect([await roleOf(TO), await roleOf(ME), await roleOf(id('second'))]).toEqual(['SUPERADMIN', 'SUPERADMIN', 'SUPERADMIN'])
+    expect(await prisma.loginLock.count({ where: { userId: { startsWith: tag } } })).toBe(0)
+    expect(await prisma.session.count({ where: { userId: { in: [ME, id('second')] } } })).toBe(2)
+  })
 
-    // 연결되지 않은 계정은 내 권한의 선택을 쓰지 않는다
-    const out = await transferSuperadmin(me, { toUserId: TO, mine: { kind: 'KEEP' }, reason: '담당자 변경' })
-    expect(out.signedOut).toBe(true)
-    const locks = await prisma.loginLock.findMany({ where: { userId: { startsWith: tag } }, select: { userId: true, reason: true } })
-    expect(locks.map((l) => l.userId).sort()).toEqual([ME, id('second')].sort())
-    expect(new Set(locks.map((l) => l.reason))).toEqual(new Set(['DEFAULT_ACCOUNT']))
-    expect(await prisma.session.count({ where: { userId: ME } })).toBe(0)
+  it('연결되지 않은 내 계정도 이관한 뒤 권한을 선택한다 — 차단되지 않는다', async () => {
+    await account('me', { role: 'SUPERADMIN' })
+    await account('to', { person: 'ACTIVE' })
+    const gid = await giveGroup([], ASSET_MANAGER)
+    expect(await transferSuperadmin(me, { toUserId: TO, mine: { kind: 'GROUP', groupId: gid }, reason: '담당자 변경' })).toMatchObject({ signedOut: true })
+    expect(await roleOf(ME)).toBe('USER')
+    expect(await prisma.userPermGroup.count({ where: { userId: ME, groupId: gid } })).toBe(1)
+    expect(await prisma.loginLock.count({ where: { userId: ME } })).toBe(0)
   })
 
   it('이관할 수 없는 대상 — 본인 · 이미 최고 관리자 · 로그인한 적 없음 · 연결되지 않음 · 차단됨. 아무것도 바뀌지 않는다', async () => {
@@ -187,6 +190,9 @@ describe('최고 관리자 이관(03-flows 4 · 22)', () => {
     await expect(go('alone')).rejects.toThrow(/임직원과 연결된 계정만/)
     await expect(go('locked')).rejects.toThrow(/로그인이 차단된 계정/)
     await expect(go('none')).rejects.toThrow(NotFound)
+    // 연결된 임직원이 퇴사했으면(차단 줄이 없어도) 지정할 수 없다
+    await account('gone', { person: 'LEFT' })
+    await expect(go('gone')).rejects.toThrow(/재직 · 휴직 중인 임직원/)
     await expect(transferSuperadmin(me, { toUserId: id('alone'), mine: { kind: 'NONE' }, reason: ' ' })).rejects.toThrow(/변경 사유/)
     expect(await changes()).toEqual([])
     expect(await roleOf(ME)).toBe('SUPERADMIN')
@@ -263,5 +269,94 @@ describe('최고 관리자 해제', () => {
     ])
     expect(done.filter((d) => d.status === 'fulfilled')).toHaveLength(1)
     expect(await prisma.user.count({ where: { role: 'SUPERADMIN', id: { startsWith: tag } } })).toBe(1)
+  })
+})
+
+describe('계정 삭제(03-flows 22 "계정 삭제", 13-459)', () => {
+  const remove = (n: string, reason = '중복 계정 정리') => deleteAccount(me, { userId: id(n), reason })
+  const listed = async () => (await listLoginAccounts(me)).rows.map((r) => r.userId).filter((x) => x.startsWith(tag))
+
+  it('권한 · 로그인 수단 · 세션을 모두 없애고 목록과 내보내기에서 뺀다 — 행과 이력은 남는다', async () => {
+    await account('me', { role: 'SUPERADMIN', person: 'ACTIVE' })
+    await account('to', { role: 'SUPERADMIN', person: 'ACTIVE' })
+    await giveGroup([TO], ASSET_MANAGER)
+    await prisma.userPermGrant.create({ data: { userId: TO, area: 'notify', level: 2, grantedBy: ME } })
+    await prisma.ipRestrictedUser.create({ data: { userId: TO, addedBy: ME } })
+    await prisma.notificationReceiver.create({ data: { kind: 'PERSON_RETENTION', userId: TO, assignedBy: ME } })
+    await prisma.account.create({ data: { id: id('acc'), accountId: TO, providerId: 'credential', userId: TO, password: 'x' } })
+    await session('to')
+
+    await remove('to', ' 업무 종료 ')
+    expect(await roleOf(TO)).toBe('USER')
+    const left = await Promise.all([
+      prisma.userPermGroup.count({ where: { userId: TO } }), prisma.userPermGrant.count({ where: { userId: TO } }),
+      prisma.ipRestrictedUser.count({ where: { userId: TO } }), prisma.notificationReceiver.count({ where: { userId: TO } }),
+      prisma.account.count({ where: { userId: TO } }), prisma.session.count({ where: { userId: TO } }),
+    ])
+    expect(left).toEqual([0, 0, 0, 0, 0, 0])
+    expect(await isLoginLocked(TO)).toBe(true)
+    expect(await listed()).toEqual([ME])
+    expect((await listLedgerUsersForExport(me, 1000)).map((r) => r.email)).not.toContain(mail('to'))
+    await expect(getUserPermissions(me, TO)).rejects.toThrow(NotFound)
+    await expect(saveUserPermissions(me, { userId: TO, groupIds: [], levels: { asset: 1 }, ipRestricted: false, superadmin: false, reason: '다시' })).rejects.toThrow(NotFound)
+    await expect(remove('to')).rejects.toThrow(NotFound)
+    // 삭제하기 전에 열어 둔 권한 그룹 화면을 저장해도 다시 들어가지 않는다
+    await expect(saveGroup(me, { id: null, name: `${tag} 옛 화면`, levels: { asset: 1 }, memberIds: [TO], reason: '저장' })).rejects.toThrow(/없는 계정/)
+
+    const log = await changes()
+    expect(log.map((c) => c.kind)).toEqual(['SUPERADMIN', 'GROUP_MEMBER', 'USER_GRANT', 'IP_RESTRICT', 'ACCOUNT_DELETE'])
+    expect(log.every((c) => c.reason === '업무 종료' && c.changedBy === ME && c.targetUserId === TO)).toBe(true)
+    expect(await prisma.changeLog.findFirstOrThrow({ where: { type: 'USER_DELETE' } })).toMatchObject({ entityId: TO, action: 'DELETE', label: '계정 삭제(이름 to)' })
+    expect(await prisma.loginLog.count({ where: { userId: TO, result: 'ENDED' } })).toBe(1)
+  })
+
+  it('차단된 계정과 권한 없는 계정도 삭제한다 — 권한이 없어도 사유가 한 줄 남는다', async () => {
+    await account('me', { role: 'SUPERADMIN' })
+    await account('base')
+    await account('plain')
+    await prisma.loginLock.create({ data: { userId: id('base'), reason: 'DEFAULT_ACCOUNT' } })
+    await remove('base'); await remove('plain')
+    expect(await listed()).toEqual([ME])
+    expect((await changes()).map((c) => [c.kind, c.targetUserId])).toEqual([['ACCOUNT_DELETE', id('base')], ['ACCOUNT_DELETE', id('plain')]])
+  })
+
+  it('본인 · 사유 없음 · 없는 계정 · 최고 관리자가 아닌 사람은 거부한다. 동시에 서로를 삭제해도 한 명은 남는다', async () => {
+    await account('me', { role: 'SUPERADMIN' })
+    await account('second', { role: 'SUPERADMIN' })
+    await expect(remove('me')).rejects.toThrow(Invalid)
+    await expect(remove('second', ' ')).rejects.toThrow(/변경 사유/)
+    await expect(remove('none')).rejects.toThrow(NotFound)
+    await expect(deleteAccount(asCtx(id('x'), { ...ASSET_MANAGER, access_security: 2 }), { userId: ME, reason: '삭제' })).rejects.toThrow(NotFound)
+    const both = await Promise.allSettled([remove('second'), deleteAccount(asSuper(id('second')), { userId: ME, reason: '삭제' })])
+    expect(both.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
+    expect(await prisma.user.count({ where: { role: 'SUPERADMIN', id: { startsWith: tag } } })).toBe(1)
+  })
+
+  it('삭제한 임직원은 [계정 생성]으로 다시 만든다 — 같은 계정에 새 임시 비밀번호, 예전 권한은 돌아오지 않는다', async () => {
+    await account('me', { role: 'SUPERADMIN' })
+    const p = await account('to', { person: 'ACTIVE' })
+    await giveGroup([TO], ASSET_MANAGER)
+    expect((await listGrantPick(me, mail('to'))).rows).toMatchObject([{ id: p!.id, blocked: true }])
+    await remove('to')
+    expect((await listGrantPick(me, mail('to'))).rows).toMatchObject([{ id: p!.id, blocked: false }])
+
+    const out = await grantAccount(me, { personId: p!.id })
+    expect(out.userId).toBe(TO)
+    const acc = await prisma.account.findFirstOrThrow({ where: { userId: TO, providerId: 'credential' } })
+    expect(await verifyPassword({ hash: acc.password!, password: out.tempPassword! })).toBe(true)
+    expect(await isLoginLocked(TO)).toBe(false)
+    expect((await listLoginAccounts(me)).rows.find((r) => r.userId === TO)).toMatchObject({ mustChangePassword: true, tags: [], lock: null })
+    expect(await prisma.changeLog.count({ where: { type: 'USER_CREATE', entityId: TO } })).toBe(1)
+  })
+
+  it('퇴사 처리 · 퇴사 되돌리기는 삭제한 계정을 살리지 않는다', async () => {
+    await account('me', { role: 'SUPERADMIN' })
+    const p = await account('to', { person: 'ACTIVE' })
+    await remove('to')
+    await prisma.$transaction(async (tx) => {
+      expect(await lockLoginOfPerson(tx, me, { id: p!.id, email: mail('to') })).toEqual({ lockedUserId: null })
+      expect(await unlockLoginOfPerson(tx, me, { email: mail('to') })).toEqual({ unlockedUserId: null })
+    })
+    expect(await prisma.loginLock.findUniqueOrThrow({ where: { userId: TO } })).toMatchObject({ reason: 'ACCOUNT_DELETED' })
   })
 })
