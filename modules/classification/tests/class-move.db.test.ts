@@ -75,7 +75,7 @@ describe('막는 경우 — 막히면 아무것도 바뀌지 않는다', () => {
     const leaf = await cls('모니터', 'MO')
     await asset('MO-2026-0001', leaf.id)
     const x = await cls('기타', 'ET')
-    await expect(move(x.id, leaf.id)).rejects.toThrow(/자산이 붙어/)
+    await expect(move(x.id, leaf.id)).rejects.toThrow("'모니터' 분류에 자산 1대가 있어 그 아래로 이동할 수 없습니다.")
     expect((await row(x.id)).parentId).toBeNull()
     expect(await prisma.changeLog.count({ where: { type: 'CLASS_MOVE' } })).toBe(0)
     expect((await getClassMoveImpact(admin, { id: x.id, parentId: leaf.id })).blocked).toBe('PARENT_HAS_ASSETS')
