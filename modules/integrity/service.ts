@@ -279,6 +279,7 @@ async function planRows(ctx: Ctx, all: RowValues[], encoding: CsvEncoding): Prom
       {
         opStatus: existing?.opStatus ?? 'IN_STOCK', holderId: existing?.holderId ?? null,
         sharedOrgId: existing?.sharedOrgId ?? null, repairAfterReturn: existing?.repairAfterReturn ?? false,
+        incidentStatus: existing?.incidentStatus ?? 'NONE', incidentKind: existing?.incidentKind ?? null,
       },
       { opStatus: opStatus ?? undefined, holderId },
     )

@@ -23,10 +23,14 @@ export async function changeIncident(uow: UnitOfWork, input: IncidentInput): Pro
   return uow.run(async ({ asset: repo, event, notice }) => {
     const before = await repo.findById(input.assetId)
     if (!before) throw new NotFound(input.assetId)
+    // 되찾음 — 사용자가 그 사이 퇴사했으면 회수 접수와 같이 초기화 필요로(13-461 · 리뷰 R-428). 전후 운영 상태는 이력의 전 · 후에 남는다
+    const holderLeft = before.incidentStatus === 'LOST' && input.action === 'DISMISS' && before.holderId !== null
+      && (await repo.holderLeft(before.holderId))
     const after = applyIncident(
       input.version === undefined ? before : { ...before, version: input.version },
       input.action,
       input.kind,
+      holderLeft,
     )
     await repo.save(after)
     await event.append({
@@ -42,6 +46,11 @@ export async function changeIncident(uow: UnitOfWork, input: IncidentInput): Pro
     // 분실 신고는 그 자산, 실사 조사 대상은 하루치 묶음이라 조사 중 자산이 0대가 되었을 때만.
     // 훈련으로 변경(03-flows 8 "훈련 ↔ 실제 변경의 처리")도 그 신고의 할 일을 끝낸다
     if (input.action === 'TO_DRILL') await notice.resolve('LOST_REPORTED', after.id)
+    // 초기화 필요였던 마지막 자산을 분실로 확정하면 남은 초기화 필요 알림도 처리 완료로 — 다른 경로로 0대가 되었을 때와 같다(13-461)
+    if (after.incidentStatus === 'LOST' && before.incidentStatus !== 'LOST' && after.opStatus === 'WIPE_REQUIRED'
+      && (await repo.count({ opStatus: 'WIPE_REQUIRED', notLost: true })) === 0) {
+      await notice.resolve('WIPE_REQUIRED', null)
+    }
     if (input.action === 'CONFIRM' || input.action === 'DISMISS') {
       if (before.incidentStatus === 'SUSPECT_LOST') await notice.resolve('LOST_REPORTED', after.id)
       if (before.incidentStatus === 'INVESTIGATING' && (await repo.count({ incidentStatus: 'INVESTIGATING' })) === 0) {

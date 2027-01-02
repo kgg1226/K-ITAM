@@ -19,7 +19,7 @@ import { writeChangeLog } from '@/core/app/record/change-log'
 import { escalateAuditMiss, recordAuditCheck, recordAuditMissMany } from '@/core/app/asset/audit'
 import { notify } from '@/core/app/notify'
 import {
-  findAssetIdByNo, listAssetBriefs, listAssetNos, listAuditTargetIds, listAuditUncheckedIdsIn, listAuditVerdicts, listDisposedIdsIn, listLastVerdictAtIn,
+  findAssetIdByNo, listAssetBriefs, listAssetNos, listAuditTargetIds, listAuditUncheckedIdsIn, listAuditVerdicts, listAuditGoneIdsIn, listLastVerdictAtIn,
 } from '@/modules/lifecycle/reads'
 import { sameNameSubs } from '@/modules/directory/reads'
 import type { AuditCheckByNoDto, AuditExportBriefDto, AuditExportDto, AuditItemDto, AuditPageDto, AuditPastDto, AuditRoundSummaryDto, AuditStatus } from './dto'
@@ -72,7 +72,7 @@ async function itemsOf(ctx: Ctx, rows: readonly ItemRowFull[]): Promise<AuditIte
  */
 async function pageOfItems(ctx: Ctx, where: Prisma.AuditItemWhereInput, page: number, size: number): Promise<{ items: AuditItemDto[]; range: PageRange; shown: number }> {
   const all = await prisma.auditItem.findMany({ where, select: { id: true, assetId: true, status: true } })
-  const gone = await listDisposedIdsIn(prisma, all.filter(isOpenStatus).map((k) => k.assetId))
+  const gone = await listAuditGoneIdsIn(prisma, all.filter(isOpenStatus).map((k) => k.assetId))
   // 확인 · 판정으로 끝난 유예 중 항목도 그리지 않는다(13-434 · 리뷰 R-393)
   const ended = new Set((await missingRowsIn(prisma, { id: { in: all.filter((k) => k.status === 'MISSING').map((k) => k.id) } }))
     .filter((m) => !m.live).map((m) => m.id))
@@ -99,22 +99,23 @@ async function withHolderSubs(ctx: Ctx, items: AuditItemDto[]): Promise<AuditIte
 }
 
 type RoundRow = { id: string; name: string; status: string; openedAt: Date; closedAt: Date | null; version: number }
-/** `excluded` 는 회차 시작 뒤 폐기(화면에 보임), `settled` 는 확인 · 판정으로 끝난 유예 중 항목(대상 수에만 든다) */
-type Counts = Record<AuditStatus, number> & { excluded: number; settled: number }
+/** `excluded` 는 회차 시작 뒤 폐기 · 분실 확정(화면에 보임, 분실은 13-461 · 리뷰 R-428), `settled` 는 확인 · 판정으로 끝난 유예 중 항목(대상 수에만 든다) */
+type Counts = Record<AuditStatus, number> & { excluded: number; excludedLost: number; settled: number }
 
 /** 회차별 상태 건수 — 항목을 읽지 않고 집계로 센다(리뷰 R-380) */
 async function countsOf(roundIds: readonly string[]): Promise<Map<string, Counts>> {
   const out = new Map<string, Counts>()
   if (roundIds.length === 0) return out
   const groups = await prisma.auditItem.groupBy({ by: ['roundId', 'status'], where: { roundId: { in: [...roundIds] } }, _count: { _all: true } })
-  for (const id of roundIds) out.set(id, { PENDING: 0, CHECKED: 0, MISSING: 0, ESCALATED: 0, excluded: 0, settled: 0 })
+  for (const id of roundIds) out.set(id, { PENDING: 0, CHECKED: 0, MISSING: 0, ESCALATED: 0, excluded: 0, excludedLost: 0, settled: 0 })
   for (const g of groups) out.get(g.roundId)![g.status as AuditStatus] = g._count._all
   // 회차를 시작한 뒤 폐기한 자산의 확인 전 · 유예 중 항목은 건수에서 뺀다(docs/flows/inventory-audit, 13-428 · 리뷰 R-385)
-  const disposed = await disposedItemsIn(prisma, { roundId: { in: [...roundIds] } })
+  const disposed = await goneItemsIn(prisma, { roundId: { in: [...roundIds] } })
   for (const d of disposed) {
     const c = out.get(d.roundId)!
     c[d.status] -= 1
-    c.excluded += 1
+    if (d.why === 'LOST') c.excludedLost += 1
+    else c.excluded += 1
   }
   // 다른 회차에서 확인했거나 보안 사고에서 판정한 자산의 유예 중 항목은 미확인으로 세지 않는다(13-434 · 리뷰 R-393)
   const gone = new Set(disposed.map((d) => d.id))
@@ -166,13 +167,17 @@ type OpenStatus = (typeof OPEN_STATUSES)[number]
 const isOpenStatus = (i: { status: AuditItemStatus }): i is { status: OpenStatus } & typeof i =>
   (OPEN_STATUSES as readonly string[]).includes(i.status)
 
-/** 조건에 맞는 확인 전 · 유예 중 항목 중 자산이 폐기된 것 — 회차를 연 때는 폐기되지 않은 자산만 넣으므로 모두 회차 시작 뒤 폐기다 */
-async function disposedItemsIn(tx: Prisma.TransactionClient, where: Prisma.AuditItemWhereInput): Promise<{ id: string; assetId: string; roundId: string; status: OpenStatus }[]> {
+/** 조건에 맞는 확인 전 · 유예 중 항목 중 자산이 폐기 · 분실 확정된 것 — 회차를 연 때는 둘 다 아닌 자산만 넣으므로 모두 회차 시작 뒤의 일이다 */
+type GoneItem = { id: string; assetId: string; roundId: string; status: OpenStatus; why: 'DISPOSED' | 'LOST' }
+async function goneItemsIn(tx: Prisma.TransactionClient, where: Prisma.AuditItemWhereInput): Promise<GoneItem[]> {
   const rows = await tx.auditItem.findMany({
     where: { AND: [where, { status: { in: [...OPEN_STATUSES] } }] }, select: { id: true, assetId: true, roundId: true, status: true },
   })
-  const gone = await listDisposedIdsIn(tx, rows.map((r) => r.assetId))
-  return rows.filter((r) => gone.has(r.assetId)) as { id: string; assetId: string; roundId: string; status: OpenStatus }[]
+  const gone = await listAuditGoneIdsIn(tx, rows.map((r) => r.assetId))
+  return rows.flatMap((r) => {
+    const why = gone.get(r.assetId)
+    return why ? [{ ...(r as Omit<GoneItem, 'why'>), why }] : []
+  })
 }
 
 function summaryOf(r: RoundRow, c: Counts): AuditRoundSummaryDto {
@@ -189,6 +194,7 @@ function summaryOf(r: RoundRow, c: Counts): AuditRoundSummaryDto {
     missing: c.MISSING,
     escalated: c.ESCALATED,
     excluded: c.excluded,
+    excludedLost: c.excludedLost,
   }
 }
 
@@ -319,7 +325,7 @@ export async function checkAuditItem(ctx: Ctx, input: { itemId: string }): Promi
   return prisma.$transaction(async (tx) => {
     const item = await tx.auditItem.findUnique({ where: { id: input.itemId }, include: { round: true } })
     if (!item) throw new NotFound()
-    if ((await listDisposedIdsIn(tx, [item.assetId])).size > 0) throw new Conflict('이 회차의 대상이 아닙니다.')
+    if ((await listAuditGoneIdsIn(tx, [item.assetId])).size > 0) throw new Conflict('이 회차의 대상이 아닙니다.')
     if (!checkable(item)) {
       throw new Conflict(item.status === 'CHECKED' ? '이미 확인한 자산입니다.' : '조사 대상으로 넘어간 자산은 보안 사고 화면에서 판정합니다.')
     }
@@ -350,7 +356,7 @@ export async function checkAuditByAssetNo(ctx: Ctx, input: { assetNo: string }):
       throw new Conflict('열린 실사 회차가 없습니다. 회차를 연 뒤 확인하십시오.')
     }
     // 폐기한 자산은 이미 확인한 회차가 있어도 대상이 아니다(screens/inventory-audit "폐기한 자산과 판정이 끝난 자산", 13-428)
-    if (!assetId || (await listDisposedIdsIn(tx, [assetId])).size > 0) return { result: 'NOT_TARGET' as const }
+    if (!assetId || (await listAuditGoneIdsIn(tx, [assetId])).size > 0) return { result: 'NOT_TARGET' as const }
     const shown = { assetNo: brief?.assetNo ?? input.assetNo.trim(), name: brief?.name ?? '' }
     const at = new Date()
     if (await checkAssetIn(tx, ctx, assetId, at)) return { result: 'CHECKED' as const, ...shown, checkedAt: kstStamp(at) }
@@ -375,9 +381,9 @@ export async function closeAuditRound(ctx: Ctx, input: { roundId: string; versio
     })
     if (r.count === 0) throw new Conflict('그 사이 회차가 변경되었습니다. 화면을 새로고침하십시오.')
 
-    // 회차를 시작한 뒤 폐기한 자산은 미확인으로 처리하지 않는다 — 항목은 확인 전으로 남고 건수에서 빠진다(13-428 · 리뷰 R-385)
+    // 회차를 시작한 뒤 폐기 · 분실 확정한 자산은 미확인으로 처리하지 않는다 — 항목은 확인 전으로 남고 건수에서 빠진다(13-428 · 리뷰 R-385, 13-461 · 리뷰 R-428)
     const all = await tx.auditItem.findMany({ where: { roundId: before.id, status: 'PENDING' }, select: { id: true, assetId: true } })
-    const gone = await listDisposedIdsIn(tx, all.map((p) => p.assetId))
+    const gone = await listAuditGoneIdsIn(tx, all.map((p) => p.assetId))
     const pending = all.filter((p) => !gone.has(p.assetId))
     // 지난 회차에서도 아직 미확인인 자산은 먼저 시작한 유예의 마감을 쓴다 — 유예 만료 · 조사 대상 전환이 자산당 한 번이다(13-434 ③ · 리뷰 R-393)
     const earlier = earliestGrace((await missingRowsIn(tx, { assetId: { in: pending.map((p) => p.assetId) } })).filter((m) => m.live))

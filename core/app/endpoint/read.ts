@@ -5,6 +5,7 @@ import { prisma } from '@/core/infra/db'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { isSuperadmin } from '@/core/domain/auth/policy'
 import { daysBetween, kstToday } from '@/core/domain/day'
+import { NOT_LOST_WHERE } from '@/core/domain/asset/rules'
 import {
   ENDPOINT_STALE_DAYS, UPGRADE_CHECKS, UPGRADE_ELIGIBILITIES, isNoncompliant, providerOf,
   type EndpointProvider, type UpgradeCheck, type UpgradeEligibility,
@@ -23,8 +24,11 @@ export const endpointConfigured = (): boolean => provider() !== null
  */
 export const endpointHiddenAttrKeys = (): readonly string[] => (provider() ? ['disk_enc'] : [])
 
-/** 보안 미준수 자산의 조건 — 목록 거르기와 오늘 할 일 건수가 같은 것을 쓴다(04-ui "같은 조건") */
-export const ENDPOINT_FAIL_WHERE: Prisma.AssetWhereInput = { endpoint: { OR: [{ encrypted: false }, { compliant: false }] } }
+/**
+ * 보안 미준수 자산의 조건 — 목록 거르기와 오늘 할 일 건수가 같은 것을 쓴다(04-ui "같은 조건"). 분실로 확정한 자산은 조치할 기기가 없어
+ * 제외한다(03-flows loss "분실로 확정한 자산", 13-461 · 리뷰 R-428).
+ */
+export const ENDPOINT_FAIL_WHERE: Prisma.AssetWhereInput = { endpoint: { OR: [{ encrypted: false }, { compliant: false }] }, ...NOT_LOST_WHERE }
 
 /** 자산 상세 "보안 상태" 한 줄의 값 */
 export type EndpointStatusDto = {

@@ -40,6 +40,8 @@ export type AuditRoundSummaryDto = {
   escalated: number
   /** 회차를 시작한 뒤 폐기해 위 건수에서 뺀 확인 전 · 유예 중 항목 수(13-428 · 리뷰 R-385) — "n대 중 m대 확인" 의 title */
   excluded: number
+  /** 회차를 시작한 뒤 분실로 확정해 위 건수에서 뺀 확인 전 · 유예 중 항목 수(13-461 · 리뷰 R-428) — 같은 title */
+  excludedLost: number
 }
 
 export type AuditRoundDto = AuditRoundSummaryDto & { items: AuditItemDto[] }

@@ -7,6 +7,7 @@ import type {
 import type { IncidentStatus, OpStatus } from '@/core/domain/asset/types'
 import type { NotifyTaskKind } from '@/core/domain/notify/kinds'
 import { Conflict } from '@/core/domain/errors'
+import { NOT_LOST_WHERE } from '@/core/domain/asset/rules'
 import { common } from '@/core/locales/ko'
 import { issueAssetNo } from '@/core/app/asset/asset-no'
 import { resolveNotices } from '@/core/app/notify'
@@ -77,8 +78,13 @@ class PrismaAssetRepo implements AssetRepo {
     return r ? toDomain(r) : null
   }
 
-  count(where: { opStatus?: OpStatus; incidentStatus?: IncidentStatus }) {
-    return this.tx.asset.count({ where })
+  count({ notLost, ...where }: { opStatus?: OpStatus; incidentStatus?: IncidentStatus; notLost?: true }) {
+    return this.tx.asset.count({ where: notLost ? { ...where, AND: [NOT_LOST_WHERE] } : where })
+  }
+
+  async holderLeft(holderId: string) {
+    const p = await this.tx.person.findUnique({ where: { id: holderId }, select: { status: true } })
+    return p?.status === 'LEFT'
   }
 
   async create(a: Omit<Asset, 'id' | 'version' | 'incidentKind' | 'repairAfterReturn' | 'purchasePrice' | 'purchasedAt' | 'noReplace' | 'loanApproverId' | 'loanReason' | 'loanDueAt' | 'sharedOrgId' | 'osDetail' | 'osDetailAt' | CarryKeys> & Partial<Pick<Asset, 'osDetail' | 'osDetailAt'>>) {

@@ -5,6 +5,7 @@ import { dayOf, dayOfJson, daysBetween, kstDayOf, kstStamp, kstToday } from '@/c
 import type { Ctx } from '@/core/domain/auth/ctx'
 import type { IncidentKind, IncidentStatus, OpStatus } from '@/core/domain/asset/types'
 import { incidentKindOf } from '@/core/domain/asset/incident'
+import { NOT_LOST_WHERE } from '@/core/domain/asset/rules'
 import { canReadAsset, canSeeField } from '@/core/domain/auth/policy'
 import { NotFound } from '@/core/domain/errors'
 import { fields, holderOf } from './visibility'
@@ -120,7 +121,8 @@ export async function listLoanDue(ctx: Ctx, withinDays = 30): Promise<WarrantyDu
   const until = new Date(`${today}T00:00:00.000Z`)
   until.setUTCDate(until.getUTCDate() + withinDays)
   const rows = await prisma.asset.findMany({
-    where: { opStatus: 'IN_USE', loanDueAt: { not: null, lte: until } },
+    // 분실로 확정한 자산은 반납받을 기기가 없어 제외한다(03-flows loss "분실로 확정한 자산", 13-461 · 리뷰 R-428)
+    where: { opStatus: 'IN_USE', loanDueAt: { not: null, lte: until }, ...NOT_LOST_WHERE },
     select: { id: true, assetNo: true, name: true, loanDueAt: true },
     orderBy: { loanDueAt: 'asc' },
   })
@@ -140,7 +142,8 @@ export async function listCarryDue(ctx: Ctx, withinDays = 30): Promise<WarrantyD
   const until = new Date(`${today}T00:00:00.000Z`)
   until.setUTCDate(until.getUTCDate() + withinDays)
   const rows = await prisma.asset.findMany({
-    where: { carryInDueAt: { not: null, lte: until } },
+    // 분실로 확정한 자산은 반입할 기기가 없어 제외한다(13-461 · 리뷰 R-428)
+    where: { carryInDueAt: { not: null, lte: until }, ...NOT_LOST_WHERE },
     select: { id: true, assetNo: true, name: true, carryInDueAt: true },
     orderBy: { carryInDueAt: 'asc' },
   })
@@ -214,7 +217,7 @@ export type OsAssetDto = {
 /**
  * OS 제품과 릴리스가 **둘 다** 적힌 자산. 하나라도 비면 판정할 수 없으므로 뺀다 —
  * 화면에서 "OS 미기재" 로 따로 세는 것은 자산 목록이 할 일이다.
- * 폐기된 자산은 뺀다.
+ * 폐기된 자산과 분실로 확정한 자산(13-461 · 리뷰 R-428 — 업그레이드할 기기가 없다)은 뺀다.
  *
  * 상한에 닿은 사실을 숨기지 않는다(07-pitfalls 16). `total` 이 `rows.length` 보다
  * 크면 화면이 그 사실을 적는다.
@@ -228,6 +231,7 @@ export async function listOsAssets(
     opStatus: { not: 'DISPOSED' as const },
     osProduct: { not: null },
     osRelease: { not: null },
+    ...NOT_LOST_WHERE,
   }
   const [total, rows] = await Promise.all([
     prisma.asset.count({ where }),
@@ -422,22 +426,29 @@ export async function findIncidentReportTx(tx: Prisma.TransactionClient, assetId
 
 // ── 실사 (단계 7) — inventory-audit 가 쓴다 ──
 
-/** 실사 대상 — 폐기되지 않은 모든 자산(03-flows 9 "회차 열기"). */
+/** 실사 대상 — 폐기되지 않고 분실로 확정하지 않은 모든 자산(03-flows 9 "회차 열기", 분실은 13-461 · 리뷰 R-428). */
 export async function listAuditTargetIds(ctx: Ctx): Promise<string[]> {
   requireRead(ctx)
-  const rows = await prisma.asset.findMany({ where: { opStatus: { not: 'DISPOSED' } }, select: { id: true } })
+  const rows = await prisma.asset.findMany({ where: { opStatus: { not: 'DISPOSED' }, ...NOT_LOST_WHERE }, select: { id: true } })
   return rows.map((r) => r.id)
 }
 
 /**
- * 받은 자산 중 폐기한 것 — 실사가 회차를 시작한 뒤 폐기한 자산을 대상에서 제외할 때 쓴다(docs/flows/inventory-audit "회차를 시작한 뒤
- * 폐기한 자산", 13-428 · 리뷰 R-385). 받은 `tx`(트랜잭션 또는 기본 클라이언트)로 읽고 권한 판정이 없다 — 자산 id 만 돌려주므로 드러나는 값이 없고,
+ * 받은 자산 중 실사 대상에서 빠진 것 — 회차를 시작한 뒤 폐기했거나 분실로 확정한 자산(docs/flows/inventory-audit "회차를 시작한 뒤
+ * 폐기한 자산", 13-428 · 리뷰 R-385, 분실은 docs/flows/loss "분실로 확정한 자산", 13-461 · 리뷰 R-428). 되찾으면(사고 상태 `NONE`) 다시 대상이다.
+ * 받은 `tx`(트랜잭션 또는 기본 클라이언트)로 읽고 권한 판정이 없다 — 자산 id 만 돌려주므로 드러나는 값이 없고,
  * 유예 만료 작업(사람 없음)과 마감 트랜잭션이 함께 쓴다.
  */
-export async function listDisposedIdsIn(tx: Prisma.TransactionClient, ids: readonly string[]): Promise<Set<string>> {
-  if (ids.length === 0) return new Set()
-  const rows = await tx.asset.findMany({ where: { id: { in: [...new Set(ids)] }, opStatus: 'DISPOSED' }, select: { id: true } })
-  return new Set(rows.map((r) => r.id))
+export async function listAuditGoneIdsIn(
+  tx: Prisma.TransactionClient, ids: readonly string[],
+): Promise<Map<string, 'DISPOSED' | 'LOST'>> {
+  if (ids.length === 0) return new Map()
+  const rows = await tx.asset.findMany({
+    where: { id: { in: [...new Set(ids)] }, OR: [{ opStatus: 'DISPOSED' }, { incidentStatus: 'LOST' }] },
+    select: { id: true, opStatus: true },
+  })
+  // 분실로 확정한 뒤 폐기한 자산은 폐기로 센다
+  return new Map(rows.map((r) => [r.id, r.opStatus === 'DISPOSED' ? 'DISPOSED' : 'LOST']))
 }
 
 /**
@@ -468,7 +479,7 @@ export async function listAuditVerdicts(
 /**
  * 받은 자산마다 보안 사고의 마지막 판정(분실 확정 `LOST_CONFIRM` · 종결 `LOST_DISMISS`) 시각 — 실사가 유예 중 항목이 아직 미확인인지
  * 판정할 때 쓴다. 미확인(회차 마감) 뒤에 판정이 있으면 그 항목은 끝난 것이다(docs/flows/inventory-audit "여러 회차에 걸친 미확인",
- * 13-434 · 리뷰 R-393). `listDisposedIdsIn` 과 같이 받은 `tx` 로 읽고 권한 판정이 없다 — 자산 id 와 시각만 돌려준다.
+ * 13-434 · 리뷰 R-393). `listAuditGoneIdsIn` 과 같이 받은 `tx` 로 읽고 권한 판정이 없다 — 자산 id 와 시각만 돌려준다.
  */
 export async function listLastVerdictAtIn(tx: Prisma.TransactionClient, ids: readonly string[]): Promise<Map<string, Date>> {
   if (ids.length === 0) return new Map()
@@ -480,7 +491,7 @@ export async function listLastVerdictAtIn(tx: Prisma.TransactionClient, ids: rea
 
 /**
  * 받은 자산 중 실사 미확인 표시가 있는 것 — 실사가 유예 중 항목이 아직 미확인인지 판정할 때 쓴다(확인 · 판정 · 폐기로 표시가 내려간 자산의
- * 항목은 제외, 13-434 · 리뷰 R-393). `listDisposedIdsIn` 과 같이 받은 `tx` 로 읽고 권한 판정이 없다.
+ * 항목은 제외, 13-434 · 리뷰 R-393). `listAuditGoneIdsIn` 과 같이 받은 `tx` 로 읽고 권한 판정이 없다.
  */
 export async function listAuditUncheckedIdsIn(tx: Prisma.TransactionClient, ids: readonly string[]): Promise<Set<string>> {
   if (ids.length === 0) return new Set()
@@ -562,7 +573,9 @@ export type ImportAssetDto = {
   /** 공용 자산의 사용 조직 · 회수한 뒤 수리 중 — CSV 의 수리 완료 판정(core `canRepairOutToUse`, 13-435 · 리뷰 R-394) */
   sharedOrgId: string | null
   repairAfterReturn: boolean
-  incidentStatus: string
+  incidentStatus: IncidentStatus
+  /** 사고 종류 — 분실로 확정한 자산의 거절 문장이 쓴다(13-461 · 리뷰 R-428) */
+  incidentKind: IncidentKind | null
   model: string | null
   osProduct: string | null
   osRelease: string | null
@@ -586,7 +599,7 @@ export async function listAssetsByKeys(ctx: Ctx, assetNos: string[], serials: st
   return rows.map((r) => ({
     id: r.id, version: r.version, assetNo: r.assetNo, serial: r.serial, name: r.name, classId: r.classId,
     attrs: (r.attrs ?? {}) as Record<string, unknown>, opStatus: r.opStatus, holderId: r.holderId,
-    sharedOrgId: r.sharedOrgId, repairAfterReturn: r.repairAfterReturn, incidentStatus: r.incidentStatus, model: r.model, osProduct: r.osProduct, osRelease: r.osRelease,
+    sharedOrgId: r.sharedOrgId, repairAfterReturn: r.repairAfterReturn, incidentStatus: r.incidentStatus, incidentKind: r.incidentKind, model: r.model, osProduct: r.osProduct, osRelease: r.osRelease,
     osEdition: r.osEdition, osDetail: r.osDetail, warrantyUntil: dayOf(r.warrantyUntil), eolUntil: dayOf(r.eolUntil),
   }))
 }

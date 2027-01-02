@@ -6,7 +6,7 @@ export const ko = {
 
   auditTitle: '실사',
   auditHelp: '자산을 눈으로 확인합니다. 마감할 때 확인하지 못한 자산은 실사 미확인이 되고, 1개월 안에 확인하지 못하면 조사 대상으로 넘어갑니다. 자동으로 분실 확정하지 않습니다.',
-  auditNoRound: '열린 실사 회차가 없습니다. 회차를 열면 폐기되지 않은 모든 자산이 대상 목록에 올라옵니다.',
+  auditNoRound: '열린 실사 회차가 없습니다. 회차를 열면 폐기 · 분실 자산을 제외한 모든 자산이 대상 목록에 올라옵니다.',
   auditName: '회차 이름',
   auditNameDefault: (year: string) => `${year} 연간 실사`,
   auditOpen: '회차 열기',
@@ -14,8 +14,9 @@ export const ko = {
   // 마지막 줄 — 미확인이 있으면 정기 점검 "자산 실사" 는 자동 완료되지 않는다(13-385 ③ · 리뷰 R-317)
   auditCloseConfirm: (n: number) => `확인하지 못한 자산 ${n}대가 실사 미확인이 되고 1개월 유예가 시작됩니다. 마감할까요?\n미확인 ${n}대 · 정기 점검은 직접 기록`,
   auditProgress: (checked: number, total: number) => `${total}대 중 ${checked}대 확인`,
-  // 회차를 시작한 뒤 폐기해 건수에서 뺀 자산 — 숫자의 title 로만(screens/inventory-audit, 13-428 · 리뷰 R-385)
-  auditExcluded: (n: number) => `회차 시작 뒤 폐기 ${n}대 제외`,
+  // 회차를 시작한 뒤 폐기 · 분실 확정해 건수에서 뺀 자산(분실은 13-461 · 리뷰 R-428) — 숫자의 title 로만(screens/inventory-audit, 13-428 · 리뷰 R-385)
+  auditExcluded: (disposed: number, lost: number) =>
+    `회차 시작 뒤 ${[disposed > 0 ? `폐기 ${disposed}대` : '', lost > 0 ? `분실 확정 ${lost}대` : ''].filter(Boolean).join(' · ')} 제외`,
   // 판정이 끝난 조사 대상(13-428) — 보안 사고 화면의 판정 이름과 같은 말
   auditVerdict: { LOST: '분실 확정', CLOSED: '종결' } as Record<'LOST' | 'CLOSED', string>,
   auditCheck: '확인',

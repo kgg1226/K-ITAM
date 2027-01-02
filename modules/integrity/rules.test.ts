@@ -44,6 +44,17 @@ describe('대조 규칙 — 03-flows 14 의 표', () => {
 describe('운영 상태·사용자 — 전이표로 한 단계만 (03-flows 14)', () => {
   const at = (opStatus: 'IN_USE' | 'IN_STOCK' | 'WIPE_REQUIRED' | 'REPAIR' | 'DISPOSED', holderId: string | null = null) => ({ opStatus, holderId })
 
+  it('분실로 확정한 자산은 상태를 바꾸지 않는다 — 자산 상세 · 일괄 처리와 같은 사고 상태 문장(13-461 · 리뷰 R-428)', () => {
+    const lost = { opStatus: 'IN_USE' as const, holderId: 'p1', incidentStatus: 'LOST' as const, incidentKind: 'LOSS' as const }
+    const r = planTransition(lost, { opStatus: 'WIPE_REQUIRED' })
+    expect(r.kind).toBe('ERROR')
+    expect(r.kind === 'ERROR' && r.message).toMatch(/^분실 상태인 자산은 회수 접수할 수 없습니다/)
+    expect(planTransition({ ...lost, opStatus: 'REPAIR' }, { opStatus: 'WIPE_REQUIRED' }).kind).toBe('ERROR')
+    // 바뀜 없는 행은 그대로 · 확정 전은 지금과 같다
+    expect(planTransition(lost, {})).toEqual({ kind: 'NONE' })
+    expect(planTransition({ ...lost, incidentStatus: 'SUSPECT_LOST' }, { opStatus: 'WIPE_REQUIRED' })).toEqual({ kind: 'ACTION', action: 'RETURN' })
+  })
+
   it('재고에 사용자를 적으면 배정', () => {
     expect(planTransition(at('IN_STOCK'), { holderId: 'p1' })).toEqual({ kind: 'ACTION', action: 'ASSIGN', holderId: 'p1' })
     expect(planTransition(at('IN_STOCK'), { opStatus: 'IN_USE', holderId: 'p1' })).toEqual({ kind: 'ACTION', action: 'ASSIGN', holderId: 'p1' })

@@ -4092,6 +4092,8 @@ a.op-toggle__btn:hover { background: var(--hover); }
 .loan-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; margin: -4px 0 12px; font-size: 14px; color: var(--tx2); }
 .loan-meta > span + span::before { content: "·"; margin: 0 6px; color: var(--tx3); }
 .loan-meta__past { color: var(--amber); }
+/* 분실로 확정한 자산의 반출 · 대여 날짜 — 처리할 일이 아니라 회색으로만(13-461 · 리뷰 R-428) */
+.loan-meta--lost { color: var(--tx3); }
 .loan-meta__btn { margin-left: auto; }
 /* 반출 태그 "반입 지연" — 주황(13-256 ②, 13-222 의미색) */
 .tag--late { background: var(--amberF); color: var(--amber); }

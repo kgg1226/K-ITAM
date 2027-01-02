@@ -4,8 +4,10 @@ import {
   ACTION_FROM, LEAVE_BLOCKING_STATUSES, acceptReturn, assign, assignShared, blocksLeave, canAssign, canExtendLoan, canTransition, completeWipe, dispose,
   extendLoan, loanDueOk, loanExtendCount, repairIn, repairOut, REPAIR_OUT_WIPE_ONLY, canRepairOutToUse,
   canCarryOut, carryExtendCount, carryIn, carryInDateOk, carryOut, carryOutDatesOk, extendCarry,
+  canCarryIn, canStartAction, isLostConfirmed,
   type OpAction,
 } from './rules'
+import { applyIncident } from './incident'
 import type { Asset, Cia, OpStatus } from './types'
 
 const base: Asset = {
@@ -175,7 +177,7 @@ describe('동작마다 시작할 수 있는 상태(ACTION_FROM) — 전이표의
 describe('퇴사를 막는 상태(03-decisions 13-155 · 리뷰 R-68)', () => {
   it('사용 중 · 수리 중만 막는다 — 회수 접수한 자산(초기화 필요) · 재고 · 폐기는 막지 않는다', () => {
     expect([...LEAVE_BLOCKING_STATUSES]).toEqual(['IN_USE', 'REPAIR'])
-    const b = (opStatus: Asset['opStatus'], repairAfterReturn = false) => blocksLeave({ opStatus, repairAfterReturn })
+    const b = (opStatus: Asset['opStatus'], repairAfterReturn = false) => blocksLeave({ opStatus, repairAfterReturn, incidentStatus: 'NONE' })
     expect(b('IN_USE')).toBe(true)
     expect(b('REPAIR')).toBe(true)
     expect(b('WIPE_REQUIRED')).toBe(false)
@@ -184,7 +186,7 @@ describe('퇴사를 막는 상태(03-decisions 13-155 · 리뷰 R-68)', () => {
   })
 
   it('회수 접수한 뒤 수리 입고한 기기는 막지 않는다(13-435 · 리뷰 R-394)', () => {
-    expect(blocksLeave({ opStatus: 'REPAIR', repairAfterReturn: true })).toBe(false)
+    expect(blocksLeave({ opStatus: 'REPAIR', repairAfterReturn: true, incidentStatus: 'NONE' })).toBe(false)
   })
 })
 
@@ -317,5 +319,92 @@ describe('공용 배정(03-flows 6 "공용 배정" · 13-321 · 리뷰 R-273)', 
   })
   it('사용 중이면 공용 배정을 거절한다', () => {
     expect(() => assignShared(assignShared(base, ORG), ORG)).toThrow(TransitionDenied)
+  })
+})
+
+// 분실로 확정한 자산(03-flows loss "분실로 확정한 자산", 03-decisions 13-461 · 리뷰 R-428)
+describe('분실로 확정한 자산', () => {
+  const INCIDENTS = ['NONE', 'SUSPECT_LOST', 'INVESTIGATING', 'LOST'] as const
+  const OPS: OpStatus[] = ['IN_STOCK', 'IN_USE', 'WIPE_REQUIRED', 'REPAIR', 'DISPOSED']
+  const ACTIONS: OpAction[] = ['ASSIGN', 'RETURN', 'WIPE_DONE', 'REPAIR_IN', 'REPAIR_OUT', 'DISPOSE']
+
+  it('사고 상태 네 가지 × 운영 상태 다섯 가지 — 분실 확정은 폐기만, 나머지는 운영 상태 표대로(할당은 사고가 없을 때만)', () => {
+    for (const incidentStatus of INCIDENTS) {
+      for (const opStatus of OPS) {
+        for (const action of ACTIONS) {
+          const want = incidentStatus === 'LOST'
+            ? action === 'DISPOSE' && opStatus !== 'DISPOSED'
+            : ACTION_FROM[action].includes(opStatus) && (action !== 'ASSIGN' || incidentStatus === 'NONE')
+          expect(canStartAction({ opStatus, incidentStatus }, action), `${incidentStatus} ${opStatus} ${action}`).toBe(want)
+        }
+      }
+    }
+  })
+
+  it('분실 확정만 해당한다 — 확정 전(분실 의심 · 조사 중)과 사고 없음은 아니다', () => {
+    expect(INCIDENTS.filter((incidentStatus) => isLostConfirmed({ incidentStatus }))).toEqual(['LOST'])
+  })
+
+  it('분실 외 종류의 확정은 사고 상태가 없음으로 가므로 제외하지 않는다', () => {
+    const malware = applyIncident(applyIncident({ ...base, opStatus: 'IN_USE', holderId: 'p1' }, 'REPORT', 'MALWARE'), 'CONFIRM')
+    expect(malware.incidentStatus).toBe('NONE')
+    expect(isLostConfirmed(malware)).toBe(false)
+    expect(blocksLeave(malware)).toBe(true)
+  })
+
+  const lost = (over: Partial<Asset> = {}): Asset => ({ ...base, opStatus: 'IN_USE', holderId: 'p1', incidentStatus: 'LOST', incidentKind: 'LOSS', ...over })
+
+  it('퇴사를 막지 않는다 — 사용 중 · 수리 중이어도', () => {
+    expect(blocksLeave(lost())).toBe(false)
+    expect(blocksLeave(lost({ opStatus: 'REPAIR' }))).toBe(false)
+    expect(blocksLeave({ ...lost(), incidentStatus: 'SUSPECT_LOST' })).toBe(true)
+  })
+
+  it('기기가 있어야 하는 동작은 사고 상태와 함께 거절한다', () => {
+    const denied = (fn: () => unknown) => {
+      try { fn() } catch (e) {
+        expect(e).toBeInstanceOf(TransitionDenied)
+        expect((e as TransitionDenied).incident).toBe('LOST')
+        return
+      }
+      throw new Error('거절하지 않음')
+    }
+    denied(() => acceptReturn(lost()))
+    denied(() => completeWipe(lost({ opStatus: 'WIPE_REQUIRED' })))
+    denied(() => repairIn(lost()))
+    denied(() => repairOut(lost({ opStatus: 'REPAIR' }), 'WIPE_REQUIRED'))
+    const carried = lost({ carryOutAt: '2026-12-21', carryInDueAt: '2026-12-30', carryOutReason: 'TRIP' })
+    denied(() => carryIn(carried))
+    denied(() => extendCarry(carried, '2027-02-01'))
+    denied(() => extendLoan(lost({ loanDueAt: '2027-01-10', loanApproverId: 'p2', loanReason: '출장' }), '2027-02-01'))
+    expect(canCarryIn(carried)).toBe(false)
+    expect(canCarryIn({ ...carried, incidentStatus: 'NONE' })).toBe(true)
+    expect(canExtendLoan(lost({ loanDueAt: '2027-01-10' }))).toBe(false)
+  })
+
+  it('폐기는 운영 상태와 관계없이 받는다 — 사용 중 · 수리 중도 회수 없이. 반출 기록은 함께 비운다', () => {
+    for (const opStatus of ['IN_USE', 'REPAIR', 'IN_STOCK', 'WIPE_REQUIRED'] as const) {
+      const out = dispose(lost({ opStatus, carryOutAt: '2026-12-21', carryInDueAt: '2026-12-30' }))
+      expect(out.opStatus).toBe('DISPOSED')
+      expect(out.holderId).toBeNull()
+      expect(out.carryInDueAt).toBeNull()
+      expect(out.incidentStatus).toBe('LOST')
+    }
+    expect(() => dispose(lost({ opStatus: 'DISPOSED' }))).toThrow(TransitionDenied)
+    // 분실이 아니면 지금 그대로 — 사용 중에서 바로 폐기하지 않는다
+    expect(() => dispose({ ...lost(), incidentStatus: 'INVESTIGATING' })).toThrow(TransitionDenied)
+  })
+
+  it('되찾음 — 사용자가 퇴사했으면 사용 중 · 수리 중을 초기화 필요로, 대여 정보를 비운다. 재직 중이면 그대로', () => {
+    const loan = { loanDueAt: '2027-01-10', loanApproverId: 'p2', loanReason: '출장' }
+    const left = applyIncident(lost(loan), 'DISMISS', 'LOSS', true)
+    expect(left).toMatchObject({ incidentStatus: 'NONE', opStatus: 'WIPE_REQUIRED', loanDueAt: null, loanApproverId: null, loanReason: null, holderId: 'p1' })
+    const repairLeft = applyIncident(lost({ opStatus: 'REPAIR', repairAfterReturn: false }), 'DISMISS', 'LOSS', true)
+    expect(repairLeft).toMatchObject({ opStatus: 'WIPE_REQUIRED', repairAfterReturn: false })
+    const stay = applyIncident(lost(loan), 'DISMISS', 'LOSS', false)
+    expect(stay).toMatchObject({ incidentStatus: 'NONE', opStatus: 'IN_USE', loanDueAt: '2027-01-10' })
+    // 재고 · 초기화 필요는 그대로, 확정 전 종결도 운영 상태를 바꾸지 않는다
+    expect(applyIncident(lost({ opStatus: 'IN_STOCK', holderId: null }), 'DISMISS', 'LOSS', true).opStatus).toBe('IN_STOCK')
+    expect(applyIncident({ ...lost(), incidentStatus: 'SUSPECT_LOST' }, 'DISMISS', 'LOSS', true).opStatus).toBe('IN_USE')
   })
 })

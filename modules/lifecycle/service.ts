@@ -15,7 +15,7 @@ import {
   acceptReturn as ruleAcceptReturn, assign as ruleAssign, assignShared as ruleAssignShared, completeWipe as ruleCompleteWipe,
   dispose as ruleDispose, extendLoan as ruleExtendLoan, loanExtendCount, repairIn as ruleRepairIn, repairOut as ruleRepairOut,
   carryExtendCount, carryIn as ruleCarryIn, carryOut as ruleCarryOut, extendCarry as ruleExtendCarry,
-  SHARED_HOLDER, STOCK_CIA,
+  SHARED_HOLDER, STOCK_CIA, NOT_LOST_WHERE,
 } from '@/core/domain/asset/rules'
 import type { AssetLoan, CarryOutReason } from '@/core/domain/asset/types'
 import { incidentKindOf } from '@/core/domain/asset/incident'
@@ -178,6 +178,8 @@ export type AssetFilter = {
   dueWarranty?: boolean
   /** OS 상세 버전이 없는 자산만(13-444 · R-414) — 보안 지원 종료 화면의 건수 링크에서 온다. 필터 줄 조작은 없다 */
   osDetailNone?: boolean
+  /** 분실로 확정한 자산을 뺀다(13-461 · 리뷰 R-428) — 오늘 할 일 "초기화 필요" 와 그 알림에서 온다. 필터 줄 조작은 없다 */
+  exceptLost?: boolean
   /** 복구 계획(03-flows 40 · R-256) — 핵심 자산 안에서. 화면 칸이 없으면 `assetFilterOf` 가 버린다 */
   recovery?: RecoveryFilter
   /** 표시(03-flows 42 · R-271) — 외부 공개 · 공개 후보. 화면 칸이 없으면 `assetFilterOf` 가 버린다 */
@@ -356,6 +358,8 @@ function multiWhere(f: AssetFilter): Prisma.AssetWhereInput[] {
   if (f.dueWarranty) out.push(warrantyDueWhere(kstToday(), TODAY_DUE_DAYS))
   // OS 상세 버전이 없는 자산(13-444 · R-414) — 보안 지원 종료 화면의 건수와 같은 조건
   if (f.osDetailNone) out.push(OS_DETAIL_NONE_WHERE)
+  // 분실로 확정한 자산 제외(13-461 · 리뷰 R-428) — 오늘 할 일 "초기화 필요" 의 건수와 같은 조건
+  if (f.exceptLost) out.push(NOT_LOST_WHERE)
   // 복구 계획(03-flows 40 · R-256) — 핵심 자산 안에서
   if (f.recovery) out.push(recoveryWhere(f.recovery, kstToday()))
   // 설치 위치(03-flows 26 · R-268) — 값은 위치 이름
@@ -1441,7 +1445,7 @@ export async function runAction(
     if (input.action === 'DISPOSE') await cancelPendingOnDisposeIn(tx, ctx, after.id)
     // 초기화 필요에서 벗어났고 남은 자산이 0대면 — 하루치 묶음 알림을 같은 트랜잭션에서 처리 완료로(03-decisions 13-28)
     if (before.opStatus === 'WIPE_REQUIRED' && after.opStatus !== 'WIPE_REQUIRED'
-      && (await asset.count({ opStatus: 'WIPE_REQUIRED' })) === 0) {
+      && (await asset.count({ opStatus: 'WIPE_REQUIRED', notLost: true })) === 0) {
       await notice.resolve('WIPE_REQUIRED', null)
     }
   })
@@ -2041,12 +2045,13 @@ const WIPE_REMIND_MS = 48 * 60 * 60 * 1000
 
 /**
  * 오늘 할 일의 "초기화 필요" 카드 — 초기화 필요인 자산 수와, 그 가운데 마지막 반납(`RETURN`)이 48시간 넘게 지난 수.
- * 반납 이력이 없는 자산(가져오기로 들어온 것 등)은 넘은 수에 넣지 않는다.
+ * 반납 이력이 없는 자산(가져오기로 들어온 것 등)은 넘은 수에 넣지 않는다. 분실로 확정한 자산은 초기화할 기기가 없어 제외하고, 카드가 여는
+ * 목록도 같은 조건(`exceptLost`)을 싣는다(13-461 · 리뷰 R-428).
  */
 export async function countWipeRequired(ctx: Ctx, now = new Date()): Promise<{ total: number; overdue: number }> {
   requireRead(ctx)
   const rows = await prisma.asset.findMany({
-    where: { opStatus: 'WIPE_REQUIRED' },
+    where: { opStatus: 'WIPE_REQUIRED', ...NOT_LOST_WHERE },
     select: { events: { where: { type: 'RETURN' }, orderBy: { occurredAt: 'desc' }, take: 1, select: { occurredAt: true } } },
   })
   const line = now.getTime() - WIPE_REMIND_MS
@@ -2181,8 +2186,9 @@ export async function runWipeRequiredReminder(
   const today = kstToday(now)
   if (dayIndex(today) % 2 !== 0) return { due: false, pending: 0, notified: false }
 
+  // 분실로 확정한 자산은 제외한다 — 오늘 할 일 카드와 같은 조건(13-461 · 리뷰 R-428)
   const rows = await prisma.asset.findMany({
-    where: { opStatus: 'WIPE_REQUIRED' },
+    where: { opStatus: 'WIPE_REQUIRED', ...NOT_LOST_WHERE },
     orderBy: { assetNo: 'asc' },
     select: { assetNo: true, name: true },
   })
@@ -2198,7 +2204,7 @@ export async function runWipeRequiredReminder(
   if (rows.length > REMIND_LIST_MAX) lines.push(`  ${ko.wipeRemindMore(rows.length - REMIND_LIST_MAX)}`)
   const id = await notify({
     kind: 'WIPE_REQUIRED',
-    href: '/assets?status=WIPE_REQUIRED',
+    href: '/assets?status=WIPE_REQUIRED&exceptLost=1',
     dedupeKey: `WIPE_REQUIRED:${today}`,
     title: ko.wipeRemindTitle(rows.length),
     body: [ko.wipeRemindHead(showDate(today)), '', ...lines].join('\n'),
@@ -2281,9 +2287,9 @@ export async function listClassAssets(ctx: Ctx, classId: string): Promise<ClassA
 export async function listLeaveAssets(ctx: Ctx, personId: string): Promise<LeaveAssetDto[] | null> {
   const shown = await visiblePersonAssets(ctx, personId)
   if (shown === null) return null
-  return leaveAssetsOf(shown.map((a) => ({ ...a, opStatus: a.opStatus as OpStatus }))).map((a) => ({
+  return leaveAssetsOf(shown.map((a) => ({ ...a, opStatus: a.opStatus as OpStatus, incidentStatus: a.incidentStatus as IncidentStatus }))).map((a) => ({
     id: a.id, assetNo: a.assetNo, name: a.name, opStatus: a.opStatus as LeaveAssetDto['opStatus'],
-    ...(canWriteAsset(ctx, { managerId: a.managerId }) ? { send: a.send } : {}),
+    ...(a.send === null ? { lost: true as const } : canWriteAsset(ctx, { managerId: a.managerId }) ? { send: a.send } : {}),
   }))
 }
 
@@ -3084,15 +3090,16 @@ export async function countSiteWorkTx(tx: Prisma.TransactionClient, period: stri
 
 /**
  * 보안 위반 수집(03-flows 46, 03-decisions 13-325 · 리뷰 R-277)이 읽는 자산 쪽 위반 — 받은 `tx` 로만. 권한 판정 없음(수집 작업 · 테스트가 부른다).
- * 반입 · 반납은 예정일이 `today` 보다 앞인 것, PC 보안은 연동했을 때만 폐기하지 않은 미준수 자산. 연동이 없으면 `endpoint` 는 null — 찾지도 닫지도 않는다
+ * 반입 · 반납은 예정일이 `today` 보다 앞인 것, PC 보안은 연동했을 때만 폐기하지 않은 미준수 자산. 연동이 없으면 `endpoint` 는 null — 찾지도 닫지도 않는다.
+ * 분실로 확정한 자산은 세 종류 모두에서 제외한다 — 열린 줄은 다음 수집 때 해소로 닫힌다(03-flows loss "분실로 확정한 자산", 13-461 · 리뷰 R-428)
  */
 export async function listAssetViolationsTx(
   tx: Pick<Prisma.TransactionClient, 'asset'>, today: string,
 ): Promise<{ carry: { assetId: string; due: string }[]; loan: { assetId: string; due: string }[]; endpoint: string[] | null }> {
   const before = dayToDate(today)
   const [carry, loan, endpoint] = await Promise.all([
-    tx.asset.findMany({ where: { carryInDueAt: { not: null, lt: before } }, select: { id: true, carryInDueAt: true } }),
-    tx.asset.findMany({ where: { opStatus: 'IN_USE', loanDueAt: { not: null, lt: before } }, select: { id: true, loanDueAt: true } }),
+    tx.asset.findMany({ where: { carryInDueAt: { not: null, lt: before }, ...NOT_LOST_WHERE }, select: { id: true, carryInDueAt: true } }),
+    tx.asset.findMany({ where: { opStatus: 'IN_USE', loanDueAt: { not: null, lt: before }, ...NOT_LOST_WHERE }, select: { id: true, loanDueAt: true } }),
     endpointConfigured()
       ? tx.asset.findMany({ where: { ...ENDPOINT_FAIL_WHERE, opStatus: { not: 'DISPOSED' } }, select: { id: true } })
       : Promise.resolve(null),

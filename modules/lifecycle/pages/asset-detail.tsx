@@ -24,6 +24,7 @@ import { PICK_ASSIGNABLE, PICK_MANAGER, listOrgOptions } from '@/modules/directo
 import { getAsset, getAssetLife, listSiteWorkVendors } from '../service'
 import type { PublicMarkDto } from '../dto'
 import { ciaSourceText, daysUntil, warrantyDayClass, loanDueState, vendorSuggestions } from '../rules'
+import { isLostConfirmed } from '@/core/domain/asset/rules'
 import { kstToday } from '@/core/domain/day'
 import { LoanExtend } from './loan-parts'
 import { CarryInDialog, CarryOutDialog } from './carry-parts'
@@ -92,14 +93,16 @@ export default async function AssetDetailPage(props: {
   const grade = securityGrade(a.cia.c, a.cia.i, a.cia.a)
   // 보조저장매체 대여(screens "자산 상세" 2026-12-17, 03-flows 28) — 메타 줄 · ⋯ "대여 연장" · 30일 안 · 지남이면 메타 줄 끝 "연장"
   const today = kstToday()
+  // 분실로 확정한 자산(13-461 · 리뷰 R-428) — 기기가 있어야 하는 동작(대여 연장 · 반입 기록 · 반입 연장)을 숨기고, 날짜는 회색으로만 보인다
+  const lost = isLostConfirmed(a)
   const loanState = a.loan ? loanDueState(a.loan.dueAt, today) : null
-  const canExtend = canWrite && a.loan !== null
+  const canExtend = canWrite && a.loan !== null && !lost
   // 기기 반출입(screens "자산 상세" 2026-12-17, 03-flows 29) — 반출 중이 아니면 ⋯ "반출 기록"(분실 · 폐기 자산은 없음), 반출 중이면 같은 자리가
   // "반입 기록" 이 되고 "반입 연장" 이 더해진다. 창은 주소 `?carry=out|in|extend` 로 열린다
   const carry = live ? a.carry : null
   const carryState = carry ? loanDueState(carry.dueAt, today) : null
   const canCarryOut = canWrite && !carry && a.opStatus !== 'DISPOSED' && a.incidentStatus !== 'LOST'
-  const canCarryIn = canWrite && carry !== null
+  const canCarryIn = canWrite && carry !== null && !lost
   const carryQ = typeof q.carry === 'string' ? q.carry : ''
   // 핵심 자산 복구 계획(03-flows 40 · R-256) — 구획 ⋯ 는 고칠 수 있는 사람에게만, 테스트 기록은 계획이 있을 때만. 창은 `?recovery=plan|test`
   const rec = a.recovery
@@ -143,7 +146,7 @@ export default async function AssetDetailPage(props: {
             )}
             {live && a.auditUnchecked && <span className="tag">{ko.auditTag}</span>}
             {/* 반출 태그(13-256 ②) — "반출 중" 무채색, 반입 예정일이 지나면 "반입 지연" 주황 */}
-            {carry && <span className={`tag${carry.tag === 'LATE' ? ' tag--late' : ''}`}>{carry.tag === 'LATE' ? ko.carry.tagLate : ko.carry.tagOut}</span>}
+            {carry && !lost && <span className={`tag${carry.tag === 'LATE' ? ' tag--late' : ''}`}>{carry.tag === 'LATE' ? ko.carry.tagLate : ko.carry.tagOut}</span>}
             {/* 목록에 없음(13-280 ④) — 목록 행과 같은 주황 태그. 폐기는 기존 폐기 흐름 */}
             {a.cloudMissing && a.opStatus !== 'DISPOSED' && <span className="tag tag--late">{cloudText.tagMissing}</span>}
             {/* 외부 공개(03-flows 42 · 13-319 ①) — 목록 행과 같은 태그. 공인 IP 만 있고 판정이 아니면 태그 없음(근거 줄만) */}
@@ -165,11 +168,11 @@ export default async function AssetDetailPage(props: {
 
       {a.loan && loanState && (
         // 창(dialog)을 품으므로 <p> 가 아니라 <div> — 문단 안에 제목 · 폼을 둘 수 없다
-        <div className="loan-meta">
+        <div className={`loan-meta${lost ? ' loan-meta--lost' : ''}`}>
           <span className="num">{ko.loan.metaDue(showDate(a.loan.dueAt))}</span>
           {a.loan.extendCount > 0 && <span>{ko.loan.metaCount(a.loan.extendCount)}</span>}
-          {loanState.tone === 'soon' && <span className="num">{ko.loan.metaLeft(loanState.days)}</span>}
-          {loanState.tone === 'past' && <span className="num loan-meta__past">{ko.loan.metaPast(-loanState.days)}</span>}
+          {!lost && loanState.tone === 'soon' && <span className="num">{ko.loan.metaLeft(loanState.days)}</span>}
+          {!lost && loanState.tone === 'past' && <span className="num loan-meta__past">{ko.loan.metaPast(-loanState.days)}</span>}
           {canExtend && (
             <LoanExtend
               url={`/api/lifecycle/assets/${a.id}/loan-extend`} dueAt={a.loan.dueAt} today={today} title={ko.loan.extend}
@@ -182,12 +185,12 @@ export default async function AssetDetailPage(props: {
       {carry && carryState && (
         // 반입 예정 메타 줄 — 대여 메타 줄과 같은 꼴(screens "자산 상세" 2026-12-17 기기 반출입)
         // 앞에 반출일(03-decisions 13-263 ③ · 리뷰 R-205) — 기록한 반출일을 화면에서 확인한다(반출입 대장 증적)
-        <div className="loan-meta">
+        <div className={`loan-meta${lost ? ' loan-meta--lost' : ''}`}>
           <span className="num">{ko.carry.metaOut(showDate(carry.outAt))}</span>
           <span className="num">{ko.carry.metaDue(showDate(carry.dueAt))}</span>
           {carry.extendCount > 0 && <span>{ko.loan.metaCount(carry.extendCount)}</span>}
-          {carryState.tone === 'soon' && <span className="num">{ko.loan.metaLeft(carryState.days)}</span>}
-          {carryState.tone === 'past' && <span className="num loan-meta__past">{ko.loan.metaPast(-carryState.days)}</span>}
+          {!lost && carryState.tone === 'soon' && <span className="num">{ko.loan.metaLeft(carryState.days)}</span>}
+          {!lost && carryState.tone === 'past' && <span className="num loan-meta__past">{ko.loan.metaPast(-carryState.days)}</span>}
           {canCarryIn && (
             <LoanExtend
               url={`/api/lifecycle/assets/${a.id}/carry-extend`} dueAt={carry.dueAt} today={today} title={ko.carry.extend}
@@ -260,7 +263,8 @@ export default async function AssetDetailPage(props: {
           <h2 className="asset-kpi__title" id="kpi-warranty">{ko.fieldWarranty}</h2>
           <p className="asset-kpi__big tnum" title={a.warrantyUntil ? showDate(a.warrantyUntil) : undefined}>{a.warrantyUntil ? showDate(a.warrantyUntil) : <span className="asset-kpi__none">—</span>}</p>
           {warrantyDays !== null && (
-            <p className={`asset-kpi__sub dday ${warrantyDayClass(warrantyDays)}`}>
+            // 분실로 확정한 자산은 잔여일을 회색(`d0` = --tx3)으로만(13-461 · 리뷰 R-428)
+            <p className={`asset-kpi__sub dday ${lost ? 'd0' : warrantyDayClass(warrantyDays)}`}>
               <DaysLeftBare event={common.dayEvent.expire} days={warrantyDays} />
             </p>
           )}

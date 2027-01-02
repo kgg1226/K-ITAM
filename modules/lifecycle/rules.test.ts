@@ -74,7 +74,9 @@ describe('화면에 띄울 동작', () => {
   })
 
   it('사고가 난 자산은 배정하지 않는다', () => {
-    expect(actionsFor('IN_STOCK', false, 'LOST')).toEqual(['REPAIR_IN', 'DISPOSE'])
+    // 분실로 확정한 자산은 폐기만(13-461 · 리뷰 R-428)
+    expect(actionsFor('IN_STOCK', false, 'LOST')).toEqual(['DISPOSE'])
+    expect(actionsFor('IN_USE', true, 'LOST')).toEqual(['DISPOSE'])
     expect(actionsFor('IN_STOCK', false, 'SUSPECT_LOST')).not.toContain('ASSIGN')
     expect(actionsFor('IN_STOCK', false, 'NONE')).toContain('ASSIGN')
   })
@@ -146,18 +148,27 @@ describe('하드웨어 자산 카드 — 대분류별 대수 앞 셋 + 기타(03
 
 describe('퇴사 정리 상자의 회수할 자산(03-decisions 13-161 · 리뷰 R-68)', () => {
   const rows = [
-    { id: 'use', opStatus: 'IN_USE' as const, repairAfterReturn: false },
-    { id: 'repair', opStatus: 'REPAIR' as const, repairAfterReturn: false },
-    { id: 'wipe', opStatus: 'WIPE_REQUIRED' as const, repairAfterReturn: false },
-    { id: 'stock', opStatus: 'IN_STOCK' as const, repairAfterReturn: false },
-    { id: 'gone', opStatus: 'DISPOSED' as const, repairAfterReturn: false },
+    { id: 'use', opStatus: 'IN_USE' as const, repairAfterReturn: false, incidentStatus: 'NONE' as const },
+    { id: 'repair', opStatus: 'REPAIR' as const, repairAfterReturn: false, incidentStatus: 'NONE' as const },
+    { id: 'wipe', opStatus: 'WIPE_REQUIRED' as const, repairAfterReturn: false, incidentStatus: 'NONE' as const },
+    { id: 'stock', opStatus: 'IN_STOCK' as const, repairAfterReturn: false, incidentStatus: 'NONE' as const },
+    { id: 'gone', opStatus: 'DISPOSED' as const, repairAfterReturn: false, incidentStatus: 'NONE' as const },
   ]
 
   it('퇴사를 막는 것(사용 중 · 수리 중)만 남고, 회수 접수한 자산(초기화 필요) · 재고 · 폐기는 빠진다(13-155)', () => {
     expect(leaveAssetsOf(rows).map((r) => r.id)).toEqual(['use', 'repair'])
     expect(leaveAssetsOf([])).toEqual([])
     // 회수 접수한 뒤 수리 입고한 기기도 빠진다(13-435 · 리뷰 R-394)
-    expect(leaveAssetsOf([{ id: 'returned', opStatus: 'REPAIR' as const, repairAfterReturn: true }])).toEqual([])
+    expect(leaveAssetsOf([{ id: 'returned', opStatus: 'REPAIR' as const, repairAfterReturn: true, incidentStatus: 'NONE' as const }])).toEqual([])
+  })
+
+  it('분실로 확정한 자산은 퇴사를 막지 않고 동작 없이 맨 아래에 온다(13-461 · 리뷰 R-428)', () => {
+    const out = leaveAssetsOf([
+      { id: 'lost', opStatus: 'IN_USE' as const, repairAfterReturn: false, incidentStatus: 'LOST' as const },
+      { id: 'use', opStatus: 'IN_USE' as const, repairAfterReturn: false, incidentStatus: 'SUSPECT_LOST' as const },
+      { id: 'lostWipe', opStatus: 'WIPE_REQUIRED' as const, repairAfterReturn: false, incidentStatus: 'LOST' as const },
+    ])
+    expect(out.map((r) => [r.id, r.send])).toEqual([['use', { action: 'RETURN' }], ['lost', null]])
   })
 
   it('"회수 접수" 가 보낼 동작 — 사용 중은 회수 접수, 수리 중은 수리 완료 · 회수(초기화 필요로) — 둘 다 전이표가 받는 동작이다', () => {
@@ -794,7 +805,7 @@ describe('assetListKeep', () => {
   const full: Record<(typeof ASSET_QUERY_KEYS)[number], string> = {
     classId: 'c1', status: 'IN_USE', statusOp: 'and', opStatus: 'IN_USE', holderId: P, orgId: 'o1', warranty: 'month', eol: 'thisYear',
     auditUnchecked: '1', managerLeft: '1', managerId: P, attrEmpty: 'def-1', q: '노트북', media: '1', carry: '1', security: 'fail',
-    cloud: 'missing', domain: 'fail', recovery: 'none', mark: 'candidate', location: 'l1', due: 'warranty', osDetail: 'none',
+    cloud: 'missing', domain: 'fail', recovery: 'none', mark: 'candidate', location: 'l1', due: 'warranty', osDetail: 'none', exceptLost: '1',
   }
   const keyOf = (k: string) => (k === 'opStatus' ? 'status' : k)
 

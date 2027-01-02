@@ -17,7 +17,7 @@ import { AuditControls } from './audit-actions'
  * 새로 그리지 않는다 — 자산번호 칸이 다시 마운트되어 입력 초점을 잃는다(R-95).
  */
 export function OpenRoundBoard({
-  snapshot, roundId, name, version, total, excluded, checked, pending, items, onlyPending, run, locale, page, prevHref, shared, noForm, filter, pager,
+  snapshot, roundId, name, version, total, excluded, excludedLost = 0, checked, pending, items, onlyPending, run, locale, page, prevHref, shared, noForm, filter, pager,
 }: {
   /** 서버 값의 식별자 — 바뀌면 화면에서 확인한 줄을 버린다 */
   snapshot: string
@@ -27,6 +27,8 @@ export function OpenRoundBoard({
   total: number
   /** 회차를 시작한 뒤 폐기해 건수에서 뺀 수 — 숫자의 title 로만(13-428) */
   excluded: number
+  /** 회차를 시작한 뒤 분실로 확정해 건수에서 뺀 수 — 같은 title(13-461 · 리뷰 R-428) */
+  excludedLost?: number
   checked: number
   pending: number
   /** 이 쪽의 줄 */
@@ -77,7 +79,7 @@ export function OpenRoundBoard({
       <div className="audit__bar">
         <div>
           <b>{name}</b>
-          <span className="audit__progress num" role="status" title={excluded > 0 ? ko.auditExcluded(excluded) : undefined}>{ko.auditProgress(nowChecked, total)}</span>
+          <span className="audit__progress num" role="status" title={excluded + excludedLost > 0 ? ko.auditExcluded(excluded, excludedLost) : undefined}>{ko.auditProgress(nowChecked, total)}</span>
         </div>
         {run && <AuditControls roundId={roundId} version={version} pending={nowPending} />}
       </div>

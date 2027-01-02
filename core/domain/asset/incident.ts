@@ -55,7 +55,11 @@ const LABEL: Record<IncidentStatus, string> = {
  * 사고 상태를 옮긴다. 신고는 폐기된 자산에 하지 않는다. 판정(확정·종결)을 마치면 **실사 미확인
  * 표시도 내린다** — 실사가 물은 "이 기기가 있는가" 에 답이 났다(03-flows 8).
  */
-export function applyIncident(asset: Asset, action: IncidentAction, kind: IncidentKind = 'LOSS'): Asset {
+/**
+ * `holderLeft` — 되찾음(`LOST` → `NONE`) 때 사용자가 이미 퇴사했는가. 분실 자산은 퇴사를 막지 않으므로(13-461) 되찾은 기기가 퇴사자의
+ * 사용 중 · 수리 중 자산으로 남지 않도록 회수 접수와 같이 초기화 필요로 변경하고 대여 정보를 비운다(03-flows loss "분실로 확정한 자산").
+ */
+export function applyIncident(asset: Asset, action: IncidentAction, kind: IncidentKind = 'LOSS', holderLeft = false): Asset {
   if (action === 'REPORT' && asset.opStatus === 'DISPOSED') {
     throw new Conflict('폐기된 자산은 사고 신고하지 않습니다.')
   }
@@ -70,5 +74,10 @@ export function applyIncident(asset: Asset, action: IncidentAction, kind: Incide
   // 종류 — 신고는 고른 것, 실사 승격은 분실, 판정 뒤 없음이면 비운다
   const incidentKind: IncidentKind | null =
     to === 'NONE' ? null : action === 'REPORT' ? kind : action === 'ESCALATE' ? 'LOSS' : (asset.incidentKind ?? 'LOSS')
-  return { ...asset, incidentStatus: to, incidentKind, auditUnchecked: judged ? false : asset.auditUnchecked }
+  const next: Asset = { ...asset, incidentStatus: to, incidentKind, auditUnchecked: judged ? false : asset.auditUnchecked }
+  if (asset.incidentStatus === 'LOST' && action === 'DISMISS' && holderLeft
+    && (asset.opStatus === 'IN_USE' || asset.opStatus === 'REPAIR')) {
+    return { ...next, opStatus: 'WIPE_REQUIRED', repairAfterReturn: false, loanApproverId: null, loanReason: null, loanDueAt: null }
+  }
+  return next
 }
