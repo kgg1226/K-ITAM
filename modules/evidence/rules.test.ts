@@ -74,6 +74,13 @@ describe('자산 현황 — 사용자는 이름·조직만', () => {
       '선임', '김철수', '2', '2', '1', 'windows 11 pro', '26100.10253', '2026-12-10', '2027-03-31', '', 'CPU: i5 · 보안 칩: 예'])
   })
 
+  it('OS 열 — 수집한 에디션 값은 화면과 같은 이름으로 출력하고, 입력한 글자는 그대로다(13-450 · 리뷰 R-420)', () => {
+    const [, row] = csv(assetsFile([shape({ osProduct: 'windows', osRelease: '11-24h2', osEdition: 'w' })], look).text)
+    expect(row![15]).toBe('windows 11-24h2 Home · Pro')
+    const [, typed] = csv(assetsFile([shape({ osProduct: 'windows', osRelease: '11', osEdition: 'pro' })], look).text)
+    expect(typed![15]).toBe('windows 11 pro')
+  })
+
   it('관리 책임자가 없으면 빈 칸이다(리뷰 R-53)', () => {
     const [, row] = csv(assetsFile([shape({ managerId: null })], look).text)
     expect(row![11]).toBe('')

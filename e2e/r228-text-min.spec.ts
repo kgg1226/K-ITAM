@@ -75,7 +75,14 @@ test('네 화면 — 머리 설명 · 안내 문장이 없고 정의는 제목 t
   await expect(page.locator('.eol__hw header p')).toHaveCount(0)
   await page.click('.eol__hw button:has-text("등록")')
   await page.fill('#hw-model', model)
-  await page.fill('#hw-maxos', 'windows 11-24h2')
+  // 설치 가능한 최신 OS 는 목록에서 선택한다(13-450 · 리뷰 R-420). 선택지가 없으면 두 칸을 직접 입력한다
+  if (await page.locator('select#hw-os').count()) {
+    await page.selectOption('#hw-os', 'windows')
+    await page.selectOption('#hw-os-release', { index: 1 })
+  } else {
+    await page.fill('#hw-os', 'windows')
+    await page.fill('#hw-os-release', '11-24h2')
+  }
   await page.click('.inline-form button:has-text("저장")')
   const row = page.locator('.hw tbody tr').filter({ hasText: model })
   await expect(row).toHaveCount(1)
