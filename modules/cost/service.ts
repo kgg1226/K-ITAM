@@ -1,3 +1,4 @@
+import type { UnknownColumn } from '@/core/domain/csv/header'
 import { createHash } from 'node:crypto'
 import { Prisma } from '@prisma/client'
 import { cleanFileName } from '@/core/domain/text-normalize'
@@ -3152,7 +3153,7 @@ function requireImportPurchase(ctx: Ctx) {
   if (!canManageCost(ctx)) throw new NotFound()
 }
 
-type PurchaseFile = { at: Record<PurchaseImportColumn, number>; rows: string[][]; unknown: string[] }
+type PurchaseFile = { at: Record<PurchaseImportColumn, number>; rows: string[][]; unknown: UnknownColumn[] }
 
 function readPurchaseCsv(bytes: Uint8Array): PurchaseFile {
   const m = ko.purchaseImport
@@ -3167,7 +3168,7 @@ function readPurchaseCsv(bytes: Uint8Array): PurchaseFile {
   }
   if (table.length < 2) throw new Invalid(m.needRows)
   if (table.length - 1 > PURCHASE_IMPORT_MAX_ROWS) throw new Invalid(m.tooManyRows)
-  const head = readPurchaseHeader(table[0]!)
+  const head = readPurchaseHeader(table[0]!, table.slice(1))
   if ('missing' in head) throw new Invalid(m.missingCols(head.missing.join(', ')))
   return { at: head.at, rows: table.slice(1), unknown: head.unknown }
 }
@@ -3197,7 +3198,7 @@ function purchaseFingerprint(rows: readonly JudgedPurchaseRow[]): string {
   return createHash('sha256').update(JSON.stringify(rows)).digest('hex')
 }
 
-function purchasePreviewOf(rows: readonly JudgedPurchaseRow[], unknown: string[]): PurchaseImportPreviewDto {
+function purchasePreviewOf(rows: readonly JudgedPurchaseRow[], unknown: UnknownColumn[]): PurchaseImportPreviewDto {
   return {
     counts: countPurchaseJudged(rows),
     errors: rows.flatMap((r) => (r.kind === 'ERROR' ? [{ rowNo: r.rowNo, reasons: r.reasons }] : [])),

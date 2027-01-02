@@ -12,15 +12,39 @@ export function headerIndex(keys: readonly string[], column: string): number {
   return keys.indexOf(headerKey(column))
 }
 
+/** 엑셀의 열 문자 — 0 → `A`, 25 → `Z`, 26 → `AA` */
+export function columnLetter(index: number): string {
+  let n = index + 1
+  let out = ''
+  while (n > 0) {
+    const r = (n - 1) % 26
+    out = String.fromCharCode(65 + r) + out
+    n = Math.floor((n - 1) / 26)
+  }
+  return out
+}
+
+/** 읽지 않는 열 하나 — 이름이 있는 열은 그 이름, 이름이 비어 있고 값이 있는 열은 엑셀의 열 문자(`{ letter: 'F' }`) */
+export type UnknownColumn = string | { letter: string }
+
 /**
- * 읽지 않는 열의 이름 — 머리글 줄에서 `used` 위치가 아니고 빈 칸이 아닌 열(screens/integrity "제외되는 열의 안내", 리뷰 R-415).
+ * 읽지 않는 열 — 머리글 줄에서 `used` 위치가 아닌 열(screens/integrity "제외되는 열의 안내", 리뷰 R-415 · R-423). 파일의 왼쪽부터.
  * 이름이 다른 열은 값이 안내 없이 누락되므로 미리보기가 한 줄로 알린다. `skip` 은 예시 파일이 확인용으로 둔 열이다(구매 정보의 `이름`).
+ * **열 이름이 비어 있는 열**은 엑셀이 서식만 남은 오른쪽 열까지 저장한 것이므로 제외하고, `rows` 에 값이 하나라도 있을 때만 열 문자로 알린다(13-455)
  */
-export function unknownColumns(cells: readonly string[], used: Iterable<number>, skip: readonly string[] = []): string[] {
+export function unknownColumns(
+  cells: readonly string[],
+  used: Iterable<number>,
+  skip: readonly string[] = [],
+  rows: readonly (readonly string[])[] = [],
+): UnknownColumn[] {
   const taken = new Set(used)
   const skipKeys = new Set(skip.map(headerKey))
-  return cells.flatMap((c, i) => {
+  return cells.flatMap((c, i): UnknownColumn[] => {
+    if (taken.has(i)) return []
     const name = c.trim()
-    return name && !taken.has(i) && !skipKeys.has(headerKey(name)) ? [name] : []
+    if (!name) return rows.some((r) => (r[i] ?? '').trim() !== '') ? [{ letter: columnLetter(i) }] : []
+    return skipKeys.has(headerKey(name)) ? [] : [name]
   })
 }
+

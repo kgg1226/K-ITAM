@@ -541,6 +541,26 @@ describe('외부 인력 — CSV 선택 열(03-flows 14-1)', () => {
     const [r] = judge(['새사람', 'new.one@example.com', '인사팀', '', '인사 담당', '외부', '예시파트너스', '2027-03-31'])
     expect(r).toMatchObject({ kind: 'NEW', set: { employment: 'EXTERNAL', vendor: '예시파트너스', endsOn: '2027-03-31' } })
   })
+  it('고용형태는 화면의 이름 "외부 인력" 과 이전 파일의 "외부" 를 모두 인정한다(13-455 · 리뷰 R-423)', () => {
+    const [x, y] = judge(
+      ['새사람', 'new.two@example.com', '인사팀', '', '인사 담당', '외부 인력', '예시파트너스', '2026. 12. 31'],
+      ['새사람', 'new.three@example.com', '인사팀', '', '인사 담당', '외부', '예시파트너스', '2026년 12월 31일'],
+    )
+    expect(x).toMatchObject({ kind: 'NEW', set: { employment: 'EXTERNAL', endsOn: '2026-12-31' } })
+    expect(y).toMatchObject({ kind: 'NEW', set: { employment: 'EXTERNAL', endsOn: '2026-12-31' } })
+    expect(ko.importEmployment('정규직')).toBe('고용형태는 "임직원" · "외부 인력" 중 하나입니다: "정규직"')
+  })
+  it('수식 오류 값은 다른 오류보다 먼저 판정하고 그 행은 오류다(13-455 · 리뷰 R-423)', () => {
+    const [r, keep] = judge(
+      ['외부자', 'out.side@example.com', '#N/A', '#REF!', '없는 직무', '', '', ''],
+      ['#3 회의실', 'c3@example.com', '인사팀', 'C#', '인사 담당', '', '', ''],
+    )
+    expect(r).toEqual({ rowNo: 2, kind: 'ERROR', reasons: [
+      '조직: 수식 오류 값입니다(받은 값: #N/A). 엑셀 원본에서 수식을 확인하십시오.',
+      '직책: 수식 오류 값입니다(받은 값: #REF!). 엑셀 원본에서 수식을 확인하십시오.',
+    ] })
+    expect(keep!.kind).toBe('NEW')
+  })
   it('빈 칸은 그대로, 바뀐 종료일만 변경', () => {
     const [r] = judge(['외부자', 'out.side@example.com', '인사팀', '', '인사 담당', '', '', '2027-04-30'])
     expect(r).toEqual({ rowNo: 2, kind: 'UPDATE', personId: 'p2', version: 1, set: { endsOn: '2027-04-30' } })

@@ -289,7 +289,7 @@ export const ko = {
   importRoleMissing: (v: string) => `직무를 찾을 수 없습니다: "${v}"`,
   importLeft: '퇴사한 임직원입니다. 퇴사 취소는 임직원 상세에서 합니다.',
   // 외부 인력 선택 열(03-flows 14-1 · 39, 리뷰 R-254)
-  importEmployment: (v: string) => `고용형태는 "임직원" · "외부" 중 하나입니다: "${v}"`,
+  importEmployment: (v: string) => `고용형태는 "임직원" · "외부 인력" 중 하나입니다: "${v}"`,
   importEndsDay: (v: string) => `종료예정일은 YYYY-MM-DD 날짜입니다: "${v}"`,
   importNotExternal: '소속업체 · 종료예정일은 외부 인력에만 입력합니다.',
   importMissingCols: (cols: string) => `머리글에 열이 빠졌습니다: ${cols}`,

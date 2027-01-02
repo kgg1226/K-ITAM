@@ -164,6 +164,11 @@ describe('머리글의 공백(리뷰 R-374, flows/integrity 14)', () => {
 
   it('공백만 다른 열이 둘이면 중복 열 오류다', () => {
     expect(readHeader(['자산번호', '운영 상태', '운영상태'])).toEqual({ error: '머리글에 "운영상태" 열이 두 번 있습니다.' })
+    // 이름이 빈 열은 제외하고 중복 열로 판정하지 않는다 — 값이 있는 열만 모르는 열에 열 문자로(13-455 · 리뷰 R-423)
+    const blank = readHeader(['자산번호', '이름', '', '', '비고', ''], [['A-1', '노트북', '', '메모', '', ''], ['A-2', '모니터', '', '', '', '']]) as Header
+    expect(blank.cols).toEqual([{ field: 'assetNo' }, { field: 'name' }, null, null, null, null])
+    expect(blank.unknown).toEqual([{ letter: 'D' }, '비고'])
+    expect((readHeader(['자산번호', '이름', '', '']) as Header).unknown).toEqual([])
   })
 
   it('속성 열은 "속성:" 뒤의 이름에서 앞뒤 공백만 지운다', () => {
@@ -252,7 +257,13 @@ describe('속성 값 — 글자를 속성 형식으로 (03-flows 14 "가져오�
     expect(readAttrValue('number', ' 1200 ')).toBe(1200)
     expect(readAttrValue('number', '-3')).toBe(-3)
     expect(readAttrValue('number', '0.5')).toBe(0.5)
-    expect(readAttrValue('number', '1,200')).toBe('1,200')
+    // 세 자리마다 있는 쉼표는 제외하고 해석한다(13-455 · 리뷰 R-423) — 자리가 맞지 않는 쉼표는 그대로 넘겨 속성 검사가 형식 오류로 적는다
+    expect(readAttrValue('number', '1,200')).toBe(1200)
+    expect(readAttrValue('number', '1,024')).toBe(1024)
+    expect(readAttrValue('number', '-1,234,567.5')).toBe(-1234567.5)
+    expect(readAttrValue('number', '12,00')).toBe('12,00')
+    expect(readAttrValue('number', '1,2000')).toBe('1,2000')
+    expect(readAttrValue('number', ',100')).toBe(',100')
     expect(readAttrValue('boolean', '예')).toBe(true)
     expect(readAttrValue('boolean', '아니요')).toBe(false)
     expect(readAttrValue('boolean', '아니오')).toBe(false)

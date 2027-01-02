@@ -1,3 +1,4 @@
+import type { UnknownColumn } from '@/core/domain/csv/header'
 import { createHash } from 'node:crypto'
 import { prisma } from '@/core/infra/db'
 import { cleanFileName } from '@/core/domain/text-normalize'
@@ -1177,7 +1178,7 @@ function requireImportPeople(ctx: Ctx) {
   if (!canManageDirectory(ctx)) throw new NotFound()
 }
 
-function readPeopleCsv(bytes: Uint8Array): { at: PeopleImportAt; rows: string[][]; unknown: string[]; encoding: CsvEncoding } {
+function readPeopleCsv(bytes: Uint8Array): { at: PeopleImportAt; rows: string[][]; unknown: UnknownColumn[]; encoding: CsvEncoding } {
   if (bytes.byteLength > PEOPLE_IMPORT_MAX_BYTES) throw new Invalid(ko.importTooBig)
   let table: string[][]
   let encoding: CsvEncoding = 'utf-8'
@@ -1192,7 +1193,7 @@ function readPeopleCsv(bytes: Uint8Array): { at: PeopleImportAt; rows: string[][
   }
   if (table.length < 2) throw new Invalid(ko.importNeedRows)
   if (table.length - 1 > PEOPLE_IMPORT_MAX_ROWS) throw new Invalid(ko.importTooManyRows)
-  const head = readPeopleHeader(table[0]!)
+  const head = readPeopleHeader(table[0]!, table.slice(1))
   if ('missing' in head) throw new Invalid(ko.importMissingCols(head.missing.join(', ')))
   return { at: head.at, rows: table.slice(1), unknown: head.unknown, encoding }
 }
@@ -1217,7 +1218,7 @@ function fingerprintOf(rows: readonly JudgedPersonRow[]): string {
   return createHash('sha256').update(JSON.stringify(rows)).digest('hex')
 }
 
-function previewOf(rows: readonly JudgedPersonRow[], unknown: string[]): PeopleImportPreviewDto {
+function previewOf(rows: readonly JudgedPersonRow[], unknown: UnknownColumn[]): PeopleImportPreviewDto {
   return {
     counts: countJudged(rows),
     errors: rows.flatMap((r) => (r.kind === 'ERROR' ? [{ rowNo: r.rowNo, reasons: r.reasons }] : [])),
@@ -1638,7 +1639,7 @@ export async function countTrainingReviewTx(tx: Prisma.TransactionClient): Promi
 
 // 교육 이수 가져오기 — 임직원 가져오기(14-1)와 같은 크기 · 행 수 상한, 같은 네 단계. 묶음 · 이력 · 되돌리기 없음
 
-function readTrainingCsv(bytes: Uint8Array): { at: Record<TrainingImportColumn, number>; rows: string[][]; unknown: string[] } {
+function readTrainingCsv(bytes: Uint8Array): { at: Record<TrainingImportColumn, number>; rows: string[][]; unknown: UnknownColumn[] } {
   if (bytes.byteLength > PEOPLE_IMPORT_MAX_BYTES) throw new Invalid(ko.importTooBig)
   let table: string[][]
   try {
@@ -1649,7 +1650,7 @@ function readTrainingCsv(bytes: Uint8Array): { at: Record<TrainingImportColumn, 
   }
   if (table.length < 2) throw new Invalid(ko.importNeedRows)
   if (table.length - 1 > PEOPLE_IMPORT_MAX_ROWS) throw new Invalid(ko.importTooManyRows)
-  const head = readTrainingHeader(table[0]!)
+  const head = readTrainingHeader(table[0]!, table.slice(1))
   if ('missing' in head) throw new Invalid(ko.importMissingCols(head.missing.join(', ')))
   return { at: head.at, rows: table.slice(1), unknown: head.unknown }
 }
@@ -1664,7 +1665,7 @@ async function judgeTrainingFile(tx: Prisma.TransactionClient, file: ReturnType<
   })
 }
 
-function trainingPreviewOf(rows: readonly JudgedTrainingRow[], columns: string[]): TrainingImportPreviewDto {
+function trainingPreviewOf(rows: readonly JudgedTrainingRow[], columns: UnknownColumn[]): TrainingImportPreviewDto {
   const { done, unknown, error } = countTraining(rows)
   return {
     counts: { done, unknown, error },
