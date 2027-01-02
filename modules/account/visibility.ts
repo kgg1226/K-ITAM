@@ -38,6 +38,15 @@ export const fields = {
 } as const satisfies Record<string, FieldSpec>
 
 /**
+ * `cost.forecast` 의 **참조용 사본**(07-permissions "정보를 가진 모듈 밖에서 같은 정보를 보일 때", 리뷰 R-426). 소프트웨어 수정이 받는 "내년 예상
+ * 인상률" 은 내년 예상 비용을 따른다. 그 선언은 `cost`(층 2)에 있어 이 모듈(층 1)이 import 할 수 없으므로 같은 열쇠 · 항목 · 기본값을 여기 둔다.
+ * **`slot.ts` 로 넘기지 않는다.** `tests/arch/visibility.test.ts` 가 대조한다.
+ */
+export const forecastRef = {
+  key: 'cost.forecast', area: 'cost', defaults: { general: false, manager: false }, readersOnly: true,
+} as const satisfies Pick<FieldSpec, 'key' | 'area' | 'defaults' | 'readersOnly'>
+
+/**
  * 관리 책임자로 거르기(`?managerId=`, step-U U-12k). 관리 책임자 이름(`software.manager`)이 보이지 않는 사람에게는 무시한다 —
  * 가린 칸의 거르기를 무시하는 U-4 규칙과 같다(rulebook 04-ui "연결 이동"). 그 사람이 본인이면 관리 책임자 열을 따른다.
  */

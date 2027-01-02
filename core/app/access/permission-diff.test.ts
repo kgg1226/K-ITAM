@@ -63,6 +63,13 @@ describe('권한 변경 기록의 항목 · 변경 전 · 변경 후', () => {
     ])
   })
 
+  it('정보 공개 범위 — 조회 권한이 있는 사람에게 숨긴 기록은 화면의 열 이름으로(리뷰 R-426)', () => {
+    const v = { general: false, manager: false }
+    expect(rows(viewPermissionChange('VISIBILITY', { 'cost.forecast': { ...v, reader: true } }, { 'cost.forecast': { ...v, reader: false } }, () => '내년 소프트웨어 예상 비용'))).toEqual([
+      ['내년 소프트웨어 예상 비용 · 관리 권한이 있는 사람', '보임', '숨김'],
+    ])
+  })
+
   it('관리 책임자 — 객체 칸은 숨기고 id 는 보이지 않는다', () => {
     const base = { object: 'software', id: 's1', label: '예시 메모' }
     expect(rows(viewPermissionChange('MANAGER', { ...base, managerId: 'p1', pendingId: null }, { ...base, managerId: 'p1', pendingId: 'p2', step: '요청' }))).toEqual([

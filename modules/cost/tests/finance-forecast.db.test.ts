@@ -9,7 +9,7 @@ import { kstToday } from '@/core/domain/day'
 import { log } from '@/core/infra/log'
 import { updateSoftware } from '@/modules/account/service'
 import { createContract, findSoftwareRaise, getForecastFinance, findSoftwareRaiseSummary, findSoftwareSummaryCost, runCpiCollect, updateSoftwareRaise } from '../service'
-import { ASSET_MANAGER, OLD_ADMIN, asCtx, asUser, withVisibility } from '@/tests/ctx'
+import { ASSET_MANAGER, OLD_ADMIN, asCtx, asSuper, asUser, withVisibility } from '@/tests/ctx'
 
 const admin: Ctx = asCtx('u-forecast', OLD_ADMIN)
 const base = { vendor: null, renewDate: null, currency: 'KRW', autoRenew: false }
@@ -318,7 +318,7 @@ describe('요약 줄 "내년 예상 인상률" 칸 · "입력" 버튼(13-225 · 
   })
 })
 
-describe('요약 줄 세 칸(월간 비용 · 가장 이른 갱신 · 내년 예상 인상률)은 같은 판정 하나(13-227 · 리뷰 R-128)', () => {
+describe('요약 줄 세 칸(월간 비용 · 가장 이른 갱신 · 내년 예상 인상률)은 내년 예상을 숨기지 않으면 같은 판정(13-227 · 리뷰 R-128)', () => {
   async function managed(name: string) {
     const p = await prisma.person.create({ data: { name: `${name} 담당`, email: `r128-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}@example.com` } })
     const sw = await prisma.software.create({ data: { name, type: 'SAAS', managerId: p.id } })
@@ -355,5 +355,41 @@ describe('요약 줄 세 칸(월간 비용 · 가장 이른 갱신 · 내년 예
 
   it('없는 소프트웨어 — 칸째 없음(null)', async () => {
     expect(await findSoftwareSummaryCost(admin, '00000000-0000-4000-8000-000000000000')).toBeNull()
+  })
+})
+
+describe('내년 예상 비용을 숨김(cost.forecast) — 비용 권한이 있어도 최고 관리자가 아니면 값도 인상률도 없다(리뷰 R-426)', () => {
+  const HIDE = { 'cost.forecast': { general: false, manager: false, reader: false }, 'cost.amount': { general: true, manager: true } }
+  const NO = { expectedRaisePct: '7' }
+
+  it('비용 수정 권한자 · 맡은 관리 책임자 · 금액이 공개된 일반 사용자 모두 막히고, 최고 관리자는 읽고 쓴다', async () => {
+    const p = await prisma.person.create({ data: { name: '가상 담당', email: `r426-${Date.now().toString(36)}@example.com` } })
+    const sw = await prisma.software.create({ data: { name: '가 협업도구', type: 'SAAS', managerId: p.id } })
+    await annual(sw.id, '협업도구 연간', 1_200_000)
+    await updateSoftware(admin, { id: sw.id, version: 0, expectedRaisePct: '5' })
+
+    const blocked = [
+      withVisibility(admin, HIDE),
+      withVisibility(asCtx('u-r426-am', ASSET_MANAGER, p.id), HIDE),
+      withVisibility(asUser('u-r426-mgr', p.id), HIDE),
+      withVisibility(asUser('u-r426-user'), HIDE),
+    ]
+    for (const ctx of blocked) {
+      await expect(getForecastFinance(ctx)).rejects.toBeInstanceOf(NotFound)
+      expect(await findSoftwareRaiseSummary(ctx, sw.id)).toBeNull()
+      await expect(updateSoftwareRaise(ctx, { softwareId: sw.id, version: 1, ...NO })).rejects.toBeInstanceOf(NotFound)
+      await expect(updateSoftware(ctx, { id: sw.id, version: 1, ...NO })).rejects.toThrow()
+      // 지금 금액은 그대로 보인다 — 숨긴 것은 내년 예상뿐이다
+      expect(await findSoftwareSummaryCost(ctx, sw.id)).toMatchObject({ monthlyKrw: '100000' })
+    }
+    // 소프트웨어 수정 권한이 있으면 다른 칸은 그대로 고친다
+    await expect(updateSoftware(withVisibility(admin, HIDE), { id: sw.id, version: 1, ...NO })).rejects.toBeInstanceOf(Forbidden)
+    await updateSoftware(withVisibility(admin, HIDE), { id: sw.id, version: 1, note: '메모' })
+    expect((await prisma.software.findUniqueOrThrow({ where: { id: sw.id } })).expectedRaisePct?.toString()).toBe('5')
+
+    const su = withVisibility(asSuper('u-r426-su'), HIDE)
+    expect(await getForecastFinance(su)).toMatchObject({ thisYearKrw: '1200000', nextYearKrw: '1260000' })
+    expect(await findSoftwareRaiseSummary(su, sw.id)).toMatchObject({ admin: 5, editable: true })
+    await updateSoftwareRaise(su, { softwareId: sw.id, version: 2, ...NO })
   })
 })

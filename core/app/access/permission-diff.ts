@@ -27,8 +27,8 @@ export const PERMISSION_FIELD_WORDS: Readonly<Record<string, string>> = {
   step: '처리',
 }
 
-/** 정보 공개 범위 한 줄의 두 칸 — 화면의 열 이름(adminText.colGeneral · colManager) */
-const VISIBILITY_COLS = { general: '일반 사용자', manager: '관리 책임자' } as const
+/** 정보 공개 범위 한 줄의 세 칸 — 화면의 열 이름(adminText.colGeneral · colManager · holders) */
+const VISIBILITY_COLS = { general: '일반 사용자', manager: '관리 책임자', reader: '관리 권한이 있는 사람' } as const
 /** 정보 공개 범위 · IP 제한의 값 — 각 설정 화면의 단어(06-glossary-changes "권한 변경 기록의 항목") */
 const SHOWN = { true: '보임', false: '숨김' } as const
 const APPLIED = { true: '적용', false: '적용 안 함' } as const
@@ -87,7 +87,7 @@ function refPair(b: unknown, a: unknown): [string, string] {
 
 const shown = (v: unknown) => (typeof v === 'boolean' ? SHOWN[`${v}`] : EMPTY)
 
-/** 정보 공개 범위 — 정보마다 일반 사용자 · 관리 책임자 칸 중 바뀐 것 */
+/** 정보 공개 범위 — 정보마다 일반 사용자 · 관리 책임자 · 관리 권한이 있는 사람 칸 중 바뀐 것 */
 function visibilityItems(b: unknown, a: unknown, fieldLabel: (key: string) => string | null): ChangeItem[] {
   const bo = asObj(b)
   const ao = asObj(a)

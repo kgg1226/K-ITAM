@@ -117,11 +117,11 @@ test('권한 그룹을 만들고, 계정 메뉴에서 계정을 만들어 그 �
   await expect(warn).toHaveAttribute('role', 'status')
 })
 
-test('정보 공개 범위 — 다섯 묶음 17줄, 사람 · 대시보드의 관리 책임자 칸은 "—", 개인정보는 한 번 더 묻고 기록에 남는다', async ({ page }) => {
+test('정보 공개 범위 — 다섯 묶음 18줄, 사람 · 대시보드의 관리 책임자 칸은 "—", 개인정보는 한 번 더 묻고 기록에 남는다', async ({ page }) => {
   await page.goto('/ko/admin/visibility')
   await expect(page.locator('.tabs a[aria-current="page"]')).toHaveText('정보 공개 범위')
   await expect(page.locator('.vis-group th')).toHaveText(['소프트웨어', '하드웨어 자산', '공용 계정', '임직원', '대시보드'])
-  await expect(page.locator('.vis-table tbody tr[data-key]')).toHaveCount(17)
+  await expect(page.locator('.vis-table tbody tr[data-key]')).toHaveCount(18)
   const row = (key: string) => page.locator(`.vis-table tr[data-key="${key}"]`)
   await expect(row('person.email').locator('td').nth(1)).toHaveText('—')
   await expect(row('cost.replacement').locator('td').nth(1)).toHaveText('—')

@@ -30,8 +30,10 @@ export type VisibilityRowDto = {
   pii: boolean
   /** 관리 책임자 칸이 있는 줄인가. 사람 · 대시보드 줄은 "—" 로 고정이다(05-questions X-7) */
   managed: boolean
-  /** "관리 권한이 있는 사람" 칸 — 이 항목의 조회 이상이면 늘 보인다 */
+  /** "관리 권한이 있는 사람" 칸의 항목 이름 — `reader` 가 null 이면 이 항목의 조회 이상이면 늘 보인다 */
   areaLabel: string
+  /** "관리 권한이 있는 사람" 칸의 스위치 값. null 이면 "항상 보임" 이고, 값이 있으면 일반 사용자 · 관리 책임자 칸이 "—" 다(`readersOnly`) */
+  reader: boolean | null
   general: boolean
   manager: boolean
   /** 모듈의 기본값 — 저장값이 없으면 이것을 쓴다 */
@@ -42,7 +44,8 @@ const rowOf = (f: FieldSpec, stored: Record<string, VisibilityValue>): Visibilit
   const v = stored[f.key] ?? f.defaults
   return {
     key: f.key, label: f.label, group: f.group, description: f.description ?? null, pii: f.pii === true,
-    managed: !UNMANAGED_GROUPS.includes(f.group), areaLabel: AREA_LABEL[f.area],
+    managed: !f.readersOnly && !UNMANAGED_GROUPS.includes(f.group), areaLabel: AREA_LABEL[f.area],
+    reader: f.readersOnly ? v.reader !== false : null,
     general: v.general, manager: v.manager, defaults: { ...f.defaults },
   }
 }
@@ -60,6 +63,15 @@ export type VisibilityInput = {
   reason: string
   /** 개인정보 줄을 공개로 바꾸는 저장이면 화면이 한 번 더 확인받고 참으로 보낸다 */
   confirmPii?: boolean
+}
+
+/**
+ * 저장할 값 — 줄마다 있는 칸만 받는다. 관리 책임자 칸이 없는 줄의 관리 책임자 값, 조회 권한자에게만 보이는 줄(`readersOnly`)의 일반 사용자 ·
+ * 관리 책임자 값, 그 밖의 줄의 `reader` 는 화면을 거치지 않은 요청이 보내도 저장하지 않는다.
+ */
+function nextOf(f: FieldSpec, was: VisibilityValue, want: VisibilityValue): VisibilityValue {
+  if (f.readersOnly) return { ...was, reader: want.reader ?? was.reader }
+  return { general: want.general, manager: UNMANAGED_GROUPS.includes(f.group) ? was.manager : want.manager }
 }
 
 /** 개인정보 줄을 공개 쪽으로 넓히는가 — 숨김에서 보임으로 바뀌는 칸이 하나라도 있으면. */
@@ -92,12 +104,11 @@ export async function saveVisibility(ctx: Ctx, input: VisibilityInput): Promise<
     let pii = false
     for (const [key, want] of Object.entries(input.changes)) {
       const f = declared.get(key)!
-      const was = stored[key] ?? f.defaults
-      const next: VisibilityValue = {
-        general: want.general,
-        manager: UNMANAGED_GROUPS.includes(f.group) ? was.manager : want.manager,
-      }
-      if (next.general === was.general && next.manager === was.manager) continue
+      const saved = stored[key] ?? f.defaults
+      // 기록의 "전" 에 보임이 적히게 기본값을 채운다
+      const was: VisibilityValue = f.readersOnly ? { ...saved, reader: saved.reader !== false } : saved
+      const next = nextOf(f, was, want)
+      if (next.general === was.general && next.manager === was.manager && next.reader === was.reader) continue
       before[key] = was
       after[key] = next
       if (opensPii(f, was, next)) pii = true

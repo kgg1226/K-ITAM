@@ -37,11 +37,15 @@ const screens: Record<string, (ctx: Ctx) => Promise<unknown>> = {
 
 // `cost` 조회 권한이 있으면 공개 설정과 관계없이 그 정보가 보인다(07-permissions "정보 공개 범위", `canSeeField`). 그래서 공개 설정을
 // 끈 비용 조회 역할도 일곱 탭을 모두 본다 — 탭 판정이 화면 판정과 같은 함수라 결과도 같다
+const HIDE_FORECAST = { 'cost.forecast': { general: false, manager: false, reader: false } }
 const cases: [string, Ctx, string[]][] = [
   ['최고 관리자', asSuper('u-tabs-super'), ALL],
   ['비용 조회 · 공개 둘 다', reader(true, true), ALL],
   ['비용 조회 · 하드웨어 비용만 숨김', reader(true, false), ALL],
   ['비용 조회 · 공개 없음', reader(false, false), ALL],
+  // 내년 예상 비용을 숨기면 비용 조회 권한이 있어도 그 탭만 빠지고 주소로 열어도 404(리뷰 R-426)
+  ['비용 조회 · 내년 예상 비용 숨김', withVisibility(reader(true, true), HIDE_FORECAST), ALL.filter((t) => t !== '내년 예상')],
+  ['최고 관리자 · 내년 예상 비용 숨김', withVisibility(asSuper('u-tabs-super'), HIDE_FORECAST), ALL],
 ]
 
 describe('비용·계약의 탭 — 한 줄 일곱 개, 표시된 탭과 화면의 판정이 같다', () => {

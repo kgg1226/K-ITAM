@@ -12,6 +12,7 @@ import { isFeatureOn } from '@/core/domain/features'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import {
   canDeleteContract, canManageAccount, canManageCost, canReadSoftware, canSeeCost, canSeeField,
+  isHiddenFromReaders,
 } from '@/core/domain/auth/policy'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { writeChangeLog, writeCollectChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
@@ -67,7 +68,7 @@ import {
 } from './rules'
 import { ECOS_MONTHS, fetchCpiIndex, type EcosFetch } from './ecos'
 import { ko } from './locales/ko'
-import { canSeeFinanceHardware, canSeeFinanceSoftware, canSeeSoftwareAmount, canWritePurchase, fields, raiseWriteOf } from './visibility'
+import { canSeeFinanceHardware, canSeeFinanceSoftware, canSeeForecast, canSeeRaise, canSeeSoftwareAmount, canWritePurchase, fields, raiseWriteOf } from './visibility'
 import { partText } from '@/core/infra/text-match'
 
 /**
@@ -1799,7 +1800,7 @@ export async function getTargetCosts(
 
 /**
  * 소프트웨어 상세 요약 줄의 "월간 비용" · "가장 이른 갱신"(screens 소프트웨어 상세 "요약 줄", 03-decisions 13-227 · 리뷰 R-128).
- * "내년 예상 인상률"(`findSoftwareRaiseSummary`)과 같은 판정 하나(`canSeeSoftwareAmount`)로 보인다 — 관리 책임자는 맡은 소프트웨어의 공개 범위로.
+ * 판정은 `canSeeSoftwareAmount` 하나다 — 관리 책임자는 맡은 소프트웨어의 공개 범위로.
  * 금액이 보이지 않으면 null 이라 화면이 두 칸을 뺀다. 화면에 그리는 세 값만 싣는다(절대 규칙 2).
  */
 export async function findSoftwareSummaryCost(
@@ -3622,10 +3623,10 @@ function forecastTotals(rows: readonly { name: string; thisYear: bigint; nextYea
 
 /**
  * 내년 소프트웨어 라이선스 예상 비용 상세(`/finance/forecast`). 머리 합계는 `forecastTotals` 의 합이다.
- * `cost` 조회와 `cost.dashSoftware` 가 없으면 404(주소로 직접 와도). 금액 칸은 `cost.amount` 가 보일 때만 싣는다(절대 규칙 2).
+ * `cost` 조회와 `cost.dashSoftware` 가 없거나 `cost.forecast` 가 숨김이면 404(주소로 직접 와도, 리뷰 R-426). 금액 칸은 `cost.amount` 가 보일 때만 싣는다(절대 규칙 2).
  */
 export async function getForecastFinance(ctx: Ctx, today = kstToday()): Promise<ForecastFinanceDto> {
-  requireFinanceSoftware(ctx)
+  if (!canSeeForecast(ctx)) throw new NotFound()
   const showAmount = canSeeField(ctx, fields.amount)
   const { rows, cpi } = await forecastRows(ctx, today)
   const t = forecastTotals(rows)
@@ -3654,13 +3655,13 @@ export async function findSoftwareRaise(ctx: Ctx, softwareId: string): Promise<S
 /**
  * `findSoftwareRaise` 와 같은 값이되, 금액이 보이지 않으면 404 대신 null — 소프트웨어 상세 요약 줄의 "내년 예상 인상률" 칸(screens 소프트웨어 상세
  * "요약 줄", 03-decisions 13-225 · 리뷰 R-125)은 상세를 여는 사람마다 그리므로, 칸을 뺄지를 이 값으로 고른다. 관리 책임자는 맡은 소프트웨어의
- * 공개 범위로 본다(13-221) — 화면이 따로 판정하지 않고 여기서 `managerId` 로 판정한다.
+ * 공개 범위로 본다(13-221) — 화면이 따로 판정하지 않고 여기서 `managerId` 로 판정한다. 내년 예상 비용이 숨김이면 이 값도 null 이다(`canSeeRaise`, 리뷰 R-426).
  */
 export async function findSoftwareRaiseSummary(ctx: Ctx, softwareId: string): Promise<SoftwareRaiseDto | null> {
   // 소프트웨어 상세를 열 수 있는 사람만(account `getSoftware` 와 같은 판정) — 금액 칸이 숨김인 것은 그다음, 없는 것이 정상이라 null
   if (!canReadSoftware(ctx)) throw new NotFound()
   const sw = await findSoftwareRaiseRow(prisma, softwareId)
-  if (!sw || !canSeeSoftwareAmount(ctx, sw.managerId)) return null
+  if (!sw || !canSeeRaise(ctx, sw.managerId)) return null
   const inputs = await raiseInputs(ctx)
   const auto = inputs.raiseOf(softwareId, false)
   const access = raiseWriteOf(ctx, sw.managerId)
@@ -3683,8 +3684,8 @@ export async function updateSoftwareRaise(
 ): Promise<void> {
   const done = await prisma.$transaction(async (tx) => {
     const sw = await findSoftwareRaiseRow(tx, input.softwareId)
-    // `canSeeSoftwareAmount` 와 같은 판정 — 구조 테스트(authz)이 policy 의 정책을 직접 부르는지 보므로 풀어 적는다
-    if (!sw || !canSeeField(ctx, fields.amount, { managerId: sw.managerId })) throw new NotFound()
+    // `canSeeRaise` 와 같은 판정 — 구조 테스트(authz)이 policy 의 정책을 직접 부르는지 보므로 풀어 적는다
+    if (!sw || !canSeeField(ctx, fields.amount, { managerId: sw.managerId }) || isHiddenFromReaders(ctx, fields.forecast)) throw new NotFound()
     const access = raiseWriteOf(ctx, sw.managerId)
     if (!access) throw new Forbidden()
     const pct = input.expectedRaisePct === null ? null : parseRaise(input.expectedRaisePct)

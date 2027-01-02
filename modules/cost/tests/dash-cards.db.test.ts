@@ -10,7 +10,7 @@ import { panelsOf } from '@/core/slots'
 import {
   adjustAccrual, countRenewals, createContract, getSoftwareCard, getSoftwareFigures, listAccruals, listRenewals,
 } from '../service'
-import { OLD_ADMIN, asCtx, asUser, withVisibility } from '@/tests/ctx'
+import { OLD_ADMIN, asCtx, asSuper, asUser, withVisibility } from '@/tests/ctx'
 import { dashInfoCardsOf } from '../visibility'
 
 const admin: Ctx = asCtx('u-admin', OLD_ADMIN)
@@ -141,5 +141,11 @@ describe('대시보드 인포그래픽 카드 — 권한별(03-decisions 13-226 
     const user = asUser('u-user')
     expect(dashInfoCardsOf(user)).toEqual([])
     expect(panelsOf(user, 'dashboard.cards').map((p) => p.order)).toEqual([10])
+  })
+
+  it('내년 예상 비용을 숨기면 비용 조회 권한이 있어도 그 카드만 빠진다 — 최고 관리자는 그대로(리뷰 R-426)', () => {
+    const hide = { 'cost.forecast': { general: false, manager: false, reader: false } }
+    expect(dashInfoCardsOf(withVisibility(admin, hide))).toEqual(['month', 'seats', 'renew'])
+    expect(dashInfoCardsOf(withVisibility(asSuper('u-su'), hide))).toEqual(['month', 'seats', 'forecast', 'renew'])
   })
 })
