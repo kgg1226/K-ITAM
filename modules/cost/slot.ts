@@ -1,6 +1,6 @@
 import type { Slot } from '@/core/slots'
 import { canManageCost, canSeeCost, canSeeField } from '@/core/domain/auth/policy'
-import { canSeeCostCompare, canSeeFinanceHardware, canSeeFinanceSoftware, canWritePurchase, fields } from './visibility'
+import { canSeeCostCompare, canSeeFinanceHardware, canSeeFinanceSoftware, canSeeForecast, canWritePurchase, fields } from './visibility'
 import { ko } from './locales/ko'
 
 // 층 2 — 아래 원장(lifecycle·account)을 읽어 판단한다.
@@ -79,7 +79,7 @@ export const slot: Slot = {
     { label: '갱신 예정', href: '/finance/renewals', order: 30.2, can: canSeeFinanceSoftware, group: '/costs' },
     { label: '미사용 시트', href: '/finance/idle-seats', order: 30.3, can: canSeeFinanceSoftware, group: '/costs' },
     { label: '감가상각', href: '/finance/hardware', order: 30.4, can: canSeeFinanceHardware, group: '/costs' },
-    { label: '내년 예상', href: '/finance/forecast', order: 30.5, can: canSeeFinanceSoftware, group: '/costs' },
+    { label: '내년 예상', href: '/finance/forecast', order: 30.5, can: canSeeForecast, group: '/costs' },
     { label: '비용·계약', href: '/costs', order: 30, can: canSeeCost, tab: '월별 비용', icon: 'cost' },
   ],
 }

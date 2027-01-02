@@ -5,7 +5,8 @@ import { handler } from '@/core/http/respond'
 import { REASON_MAX } from '@/core/app/access/admin'
 import { saveVisibility } from '@/core/app/access/visibility'
 
-const Value = z.object({ general: z.boolean(), manager: z.boolean() }).strict()
+// `reader` 는 조회 권한이 있는 사람에게도 숨길 수 있는 줄만 보낸다(07-permissions). 다른 줄이 보내면 service 가 저장하지 않는다
+const Value = z.object({ general: z.boolean(), manager: z.boolean(), reader: z.boolean().optional() }).strict()
 
 const Save = z.object({
   changes: z.record(z.string().regex(/^[a-zA-Z]+\.[a-zA-Z]+$/).max(64), Value),
