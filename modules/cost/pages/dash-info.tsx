@@ -16,7 +16,7 @@ const t = ko.info
  * 대시보드 인포그래픽 카드 셋 — 시트 사용 · 내년 예상 비용 · 갱신 일정(03-decisions 13-226 · 13-393 ①, 기준 그림 `mockup/dashboard-cost-1230/`).
  * 월간 비용 카드는 하드웨어 자산 카드보다 앞에 오도록 따로 그린다(`dash-month-cost`, order 5). 예전 카드 줄(13-102)의 연 비용 · 계약 갱신을 이 카드로 옮겼다 —
  * **값 · 공개 범위 · 누르면 가는 목록은 그대로**이고 형태만 바뀐다. 재무 상세와 같은 판정(`cost` 조회 + `cost.dashSoftware`). 금액은 `cost.amount` 가
- * 숨김이면 서버가 싣지 않는다. 내년 예상 비용은 `cost.forecast` 가 숨김이면 카드를 그리지 않고 요청도 하지 않는다(리뷰 R-426). 그래프마다 같은 값을 `aria-label` 로 준다. 값이 적을 때(0건 · ₩0)는 빈 그래프 대신 한 줄(시안 InfographicEmpty).
+ * 숨김이면 서버가 싣지 않는다. 내년 예상 비용은 `cost.forecast` 가 숨김이면 카드를 그리지 않고 요청도 하지 않는다(리뷰 R-427). 그래프마다 같은 값을 `aria-label` 로 준다. 값이 적을 때(0건 · ₩0)는 빈 그래프 대신 한 줄(시안 InfographicEmpty).
  */
 export default async function DashInfo({ ctx, locale, starting }: PanelProps) {
   const cards = dashInfoCardsOf(ctx)

@@ -38,7 +38,7 @@ export const fields = {
 } as const satisfies Record<string, FieldSpec>
 
 /**
- * `cost.forecast` 의 **참조용 사본**(07-permissions "정보를 가진 모듈 밖에서 같은 정보를 보일 때", 리뷰 R-426). 소프트웨어 수정이 받는 "내년 예상
+ * `cost.forecast` 의 **참조용 사본**(07-permissions "정보를 가진 모듈 밖에서 같은 정보를 보일 때", 리뷰 R-427). 소프트웨어 수정이 받는 "내년 예상
  * 인상률" 은 내년 예상 비용을 따른다. 그 선언은 `cost`(층 2)에 있어 이 모듈(층 1)이 import 할 수 없으므로 같은 열쇠 · 항목 · 기본값을 여기 둔다.
  * **`slot.ts` 로 넘기지 않는다.** `tests/arch/visibility.test.ts` 가 대조한다.
  */

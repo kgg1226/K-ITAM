@@ -21,7 +21,7 @@ describe('저장값 읽기 — 모양이 틀린 줄은 없는 것으로 본다(�
       'person.email': null,
     })).toEqual({ 'cost.amount': { general: true, manager: false } })
   })
-  it('조회 권한자 칸(`reader`)은 참 · 거짓일 때만 남긴다(리뷰 R-426)', () => {
+  it('조회 권한자 칸(`reader`)은 참 · 거짓일 때만 남긴다(리뷰 R-427)', () => {
     const v = { general: false, manager: false }
     expect(parseVisibility({ a: { ...v, reader: false }, b: { ...v, reader: 'no' }, c: v })).toEqual({ a: { ...v, reader: false }, b: v, c: v })
   })

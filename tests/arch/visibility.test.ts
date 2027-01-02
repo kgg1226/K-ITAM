@@ -63,7 +63,7 @@ describe('정보 공개 범위 — 모듈 선언이 07-permissions 기본값 표
     for (const r of cost) expect([r.key, r.general, r.manager]).toEqual([r.key, false, false])
   })
 
-  it('조회 권한이 있는 사람에게도 숨길 수 있는 정보는 07 의 그 절이 적은 것뿐이다(리뷰 R-426)', () => {
+  it('조회 권한이 있는 사람에게도 숨길 수 있는 정보는 07 의 그 절이 적은 것뿐이다(리뷰 R-427)', () => {
     const line = md.split('\n').find((l) => l.startsWith('**조회 권한이 있는 사람에게도 숨기는 정보**'))
     const written = /대상은 ((?:`[a-zA-Z.]+`(?: · )?)+)/.exec(line ?? '')?.[1]
     expect(written, '07-permissions 에서 "대상은 `키`" 를 찾지 못했다').toBeTruthy()
@@ -91,7 +91,7 @@ describe('참조용 사본 — 아래 층이 위 층 정보의 파생값을 보�
     expect(pick(accountHolderRef)).toEqual(pick(accountFields.holder))
   })
 
-  it('account 의 cost.forecast 사본이 cost 의 선언과 열쇠 · 항목 · 기본값 · readersOnly 까지 같다(리뷰 R-426 — 소프트웨어 수정의 내년 예상 인상률)', () => {
+  it('account 의 cost.forecast 사본이 cost 의 선언과 열쇠 · 항목 · 기본값 · readersOnly 까지 같다(리뷰 R-427 — 소프트웨어 수정의 내년 예상 인상률)', () => {
     expect({ ...pick(forecastRef), readersOnly: forecastRef.readersOnly }).toEqual({ ...pick(costFields.forecast), readersOnly: costFields.forecast.readersOnly })
   })
 

@@ -19,7 +19,7 @@ export const fields = {
     description: '대시보드 월간 비용 · 시트 사용 · 내년 예상 비용 · 갱신 일정 카드, 조직 화면의 비용 조각, 비용·계약 비교 탭의 소프트웨어 비용과 이번 달 비용의 산출 근거',
     defaults: { general: false, manager: false },
   },
-  /** 비용 조회 권한이 있는 사람에게도 숨길 수 있는 정보(07-permissions, 리뷰 R-426). 기본은 보임 — 숨기면 최고 관리자만 본다 */
+  /** 비용 조회 권한이 있는 사람에게도 숨길 수 있는 정보(07-permissions, 리뷰 R-427). 기본은 보임 — 숨기면 최고 관리자만 본다 */
   forecast: {
     key: 'cost.forecast', area: 'cost', label: '내년 소프트웨어 예상 비용', group: '대시보드', order: 2,
     description: '대시보드 카드, 비용·계약의 내년 예상 탭, 소프트웨어의 내년 예상 인상률. 숨기면 최고 관리자만 볼 수 있습니다',
@@ -55,7 +55,7 @@ export function canSeeSoftwareAmount(ctx: Ctx, managerId: string | null): boolea
 
 /**
  * 소프트웨어 하나의 "내년 예상 인상률" 이 보이는가 — 금액이 보이고(`canSeeSoftwareAmount`) 내년 예상 비용(`cost.forecast`)을 숨기지 않았다.
- * 월간 비용에 이 값을 곱하면 내년 예상 비용이 나오므로 숨김이면 관리 책임자를 포함해 최고 관리자가 아닌 모두에게 숨긴다(리뷰 R-426).
+ * 월간 비용에 이 값을 곱하면 내년 예상 비용이 나오므로 숨김이면 관리 책임자를 포함해 최고 관리자가 아닌 모두에게 숨긴다(리뷰 R-427).
  */
 export function canSeeRaise(ctx: Ctx, managerId: string | null): boolean {
   return canSeeSoftwareAmount(ctx, managerId) && !isHiddenFromReaders(ctx, fields.forecast)

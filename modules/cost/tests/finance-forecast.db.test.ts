@@ -358,21 +358,21 @@ describe('요약 줄 세 칸(월간 비용 · 가장 이른 갱신 · 내년 예
   })
 })
 
-describe('내년 예상 비용을 숨김(cost.forecast) — 비용 권한이 있어도 최고 관리자가 아니면 값도 인상률도 없다(리뷰 R-426)', () => {
+describe('내년 예상 비용을 숨김(cost.forecast) — 비용 권한이 있어도 최고 관리자가 아니면 값도 인상률도 없다(리뷰 R-427)', () => {
   const HIDE = { 'cost.forecast': { general: false, manager: false, reader: false }, 'cost.amount': { general: true, manager: true } }
   const NO = { expectedRaisePct: '7' }
 
   it('비용 수정 권한자 · 맡은 관리 책임자 · 금액이 공개된 일반 사용자 모두 막히고, 최고 관리자는 읽고 쓴다', async () => {
-    const p = await prisma.person.create({ data: { name: '가상 담당', email: `r426-${Date.now().toString(36)}@example.com` } })
+    const p = await prisma.person.create({ data: { name: '가상 담당', email: `r427-${Date.now().toString(36)}@example.com` } })
     const sw = await prisma.software.create({ data: { name: '가 협업도구', type: 'SAAS', managerId: p.id } })
     await annual(sw.id, '협업도구 연간', 1_200_000)
     await updateSoftware(admin, { id: sw.id, version: 0, expectedRaisePct: '5' })
 
     const blocked = [
       withVisibility(admin, HIDE),
-      withVisibility(asCtx('u-r426-am', ASSET_MANAGER, p.id), HIDE),
-      withVisibility(asUser('u-r426-mgr', p.id), HIDE),
-      withVisibility(asUser('u-r426-user'), HIDE),
+      withVisibility(asCtx('u-r427-am', ASSET_MANAGER, p.id), HIDE),
+      withVisibility(asUser('u-r427-mgr', p.id), HIDE),
+      withVisibility(asUser('u-r427-user'), HIDE),
     ]
     for (const ctx of blocked) {
       await expect(getForecastFinance(ctx)).rejects.toBeInstanceOf(NotFound)
@@ -387,7 +387,7 @@ describe('내년 예상 비용을 숨김(cost.forecast) — 비용 권한이 있
     await updateSoftware(withVisibility(admin, HIDE), { id: sw.id, version: 1, note: '메모' })
     expect((await prisma.software.findUniqueOrThrow({ where: { id: sw.id } })).expectedRaisePct?.toString()).toBe('5')
 
-    const su = withVisibility(asSuper('u-r426-su'), HIDE)
+    const su = withVisibility(asSuper('u-r427-su'), HIDE)
     expect(await getForecastFinance(su)).toMatchObject({ thisYearKrw: '1200000', nextYearKrw: '1260000' })
     expect(await findSoftwareRaiseSummary(su, sw.id)).toMatchObject({ admin: 5, editable: true })
     await updateSoftwareRaise(su, { softwareId: sw.id, version: 2, ...NO })

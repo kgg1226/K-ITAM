@@ -43,7 +43,7 @@ const cases: [string, Ctx, string[]][] = [
   ['비용 조회 · 공개 둘 다', reader(true, true), ALL],
   ['비용 조회 · 하드웨어 비용만 숨김', reader(true, false), ALL],
   ['비용 조회 · 공개 없음', reader(false, false), ALL],
-  // 내년 예상 비용을 숨기면 비용 조회 권한이 있어도 그 탭만 빠지고 주소로 열어도 404(리뷰 R-426)
+  // 내년 예상 비용을 숨기면 비용 조회 권한이 있어도 그 탭만 빠지고 주소로 열어도 404(리뷰 R-427)
   ['비용 조회 · 내년 예상 비용 숨김', withVisibility(reader(true, true), HIDE_FORECAST), ALL.filter((t) => t !== '내년 예상')],
   ['최고 관리자 · 내년 예상 비용 숨김', withVisibility(asSuper('u-tabs-super'), HIDE_FORECAST), ALL],
 ]
