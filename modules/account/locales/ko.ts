@@ -127,10 +127,12 @@ export const ko = {
   assignManyHelp:
     '소프트웨어마다 플랜을 선택합니다. 관리자 여부와 시트 소비는 일괄 지정합니다. 이미 계정이 있는 소프트웨어도 다른 플랜이면 할당됩니다.',
   // 삭제 칸 설명과 막힐 때의 문장(03-decisions 13-176 ⑦, 리뷰 R-90 다) — 막힐 때는 걸린 것만 한 문장에. 고르는 것은 rules `softwareDeleteBlocked`
-  deleteSoftwareHelp: '플랜 · 계정 · 계약 대상 · 비용 기록이 없는 소프트웨어만 삭제할 수 있습니다. 복원할 수 없습니다.',
+  deleteSoftwareHelp: '플랜 · 계정 · 요청 · 직무 기본 · 계약 대상 · 비용 기록이 없는 소프트웨어만 삭제할 수 있습니다. 복원할 수 없습니다.',
   deleteSoftwareBlocked: (parts: string[]) => `삭제할 수 없습니다 — ${parts.join(' · ')}`,
   deleteBlockPlans: (n: number) => `플랜 ${n}개`,
   deleteBlockAccounts: (n: number) => `계정 ${n}개`,
+  deleteBlockRequests: (n: number) => `요청 ${n}건`,
+  deleteBlockJobDefaults: (n: number) => `직무 기본 ${n}개`,
   deleteBlockTarget: '계약 대상',
   deleteBlockPastCost: '비용 기록',
   yes: '예',

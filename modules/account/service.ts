@@ -673,13 +673,15 @@ export async function deleteSoftware(ctx: Ctx, id: string): Promise<void> {
     // 하나씩 막으면 하나를 치우고 다시 눌러야 다음 까닭이 보였다. 기본 플랜은 세지 않는다 — 계정이 없으면 함께 지운다(13-123).
     // 기본 플랜의 달별 비용 기록은 지난 달 줄이 있으면 막고(13-121 ③), 이 달 줄만 있으면 함께 지운다
     const period = monthOfDay(kstToday())
-    const [plans, accounts, contractTargets, pastCost] = [
+    const [plans, accounts, requests, jobDefaults, contractTargets, pastCost] = [
       await tx.licensePlan.count({ where: { softwareId: id, isDefault: false } }),
       await tx.softwareAccount.count({ where: { softwareId: id } }),
+      await tx.accountRequest.count({ where: { softwareId: id } }),
+      await tx.jobDefaultPlan.count({ where: { softwareId: id } }),
       await tx.contractTarget.count({ where: { softwareId: id } }),
       await tx.planSeatMonth.count({ where: { softwareId: id, period: { lt: period } } }),
     ]
-    const blocked = softwareDeleteBlocked({ plans, accounts, contractTargets, pastCost })
+    const blocked = softwareDeleteBlocked({ plans, accounts, requests, jobDefaults, contractTargets, pastCost })
     if (blocked) throw new Conflict(blocked)
     await tx.planSeatMonth.deleteMany({ where: { softwareId: id } })
     await tx.licensePlan.deleteMany({ where: { softwareId: id, isDefault: true } })
@@ -1468,6 +1470,8 @@ async function cancelFulfilledRequests(
       before: { status: 'PENDING' }, after: { status: 'CANCELLED', reason: REASON_FULFILLED, accountId: a.accountId, source: r.source },
     })
   }
+  // 거둔 뒤 열린 요청이 0건이면 할당·해제 요청 알림도 처리 완료(13-428 · 리뷰 R-386)
+  if (stale.length > 0) await resolveRequestNotices(tx, a.softwareId)
 }
 
 /** 이력에 남는 정리 사유(03-flows 21) */
@@ -2949,7 +2953,7 @@ export async function runJobDefaultRequests(now: Date = new Date()): Promise<{ c
  * **지금 관리 책임자 · 책임자는 그대로**, 휴직은 거두지 않는다. 객체 하나가 한 트랜잭션이고, 그 사이 대기가 바뀌었으면 건드리지 않는다.
  * 자산의 대기 칸은 `lifecycle` 의 `asset-manager-pending` 이 거둔다 — 한 작업이 남의 표를 비우지 않는다.
  */
-export async function runAccountManagerPendingCleanup(): Promise<{ cancelled: number }> {
+export async function runAccountManagerPendingCleanup(): Promise<{ cancelled: number; requests: number }> {
   const [software, shared] = await Promise.all([
     prisma.software.findMany({
       where: { managerPendingId: { not: null } }, select: { id: true, name: true, managerId: true, managerPendingId: true },
@@ -2957,7 +2961,7 @@ export async function runAccountManagerPendingCleanup(): Promise<{ cancelled: nu
     prisma.softwareAccount.findMany({ where: { sharedAccountResponsiblePendingId: { not: null } }, select: SHARED_ROW }),
   ])
   const ids = [...software.map((s) => s.managerPendingId!), ...shared.map((a) => a.sharedAccountResponsiblePendingId!)]
-  if (ids.length === 0) return { cancelled: 0 }
+  if (ids.length === 0) return { cancelled: 0, requests: await cancelLeftPersonRequests() }
   const states = await listPersonJobs(SYSTEM_CTX, ids)
   const left = (id: string | null) => id !== null && states.get(id)?.status === 'LEFT'
   let cancelled = 0
@@ -2998,7 +3002,42 @@ export async function runAccountManagerPendingCleanup(): Promise<{ cancelled: nu
     cancelled += 1
     await reportManagerAutoCancel({ id: a.id, label: sharedLabel(a), href: '/accounts/shared' })
   }
-  return { cancelled }
+  const requests = await cancelLeftPersonRequests()
+  return { cancelled, requests }
+}
+
+/**
+ * **퇴사한 사람의 대기 할당 요청을 거둔다**(03-flows 21 "퇴사한 사람의 할당 요청", 03-decisions 13-428 ⑤ · 리뷰 R-386).
+ * 본인 요청(`SELF`)과 직무 기본 요청(`JOB_DEFAULT`) 모두 — 직무 기본 자동 요청을 끈 설치처에서도 돈다(`runJobDefaultRequests` 는
+ * 꺼져 있으면 정리도 하지 않는다). 해제 요청은 그대로 — 퇴사자의 계정 해제는 회수 대기가 맡는다. 요청 한 줄이 한 트랜잭션이고,
+ * 거둔 뒤 그 소프트웨어에 열린 요청이 0건이면 알림도 처리 완료. 이력 `ACCOUNT_REQUEST_CANCEL`(`source = system`, 사유 "퇴사").
+ */
+async function cancelLeftPersonRequests(): Promise<number> {
+  const pending = await prisma.accountRequest.findMany({
+    where: { kind: 'ASSIGN', status: 'PENDING' },
+    select: { id: true, personId: true, source: true, softwareId: true, software: { select: { name: true } } },
+  })
+  if (pending.length === 0) return 0
+  const states = await listPersonJobs(SYSTEM_CTX, [...new Set(pending.map((r) => r.personId))])
+  let n = 0
+  for (const r of pending) {
+    const st = states.get(r.personId)
+    if (st && st.status !== 'LEFT') continue
+    const done = await prisma.$transaction(async (tx) => {
+      const { count } = await tx.accountRequest.updateMany({
+        where: { id: r.id, status: 'PENDING' }, data: { status: 'CANCELLED', handledAt: new Date() },
+      })
+      if (count === 0) return false
+      await resolveRequestNotices(tx, r.softwareId)
+      await writeSystemChangeLog(tx, {
+        entity: 'account_request', entityId: r.id, type: 'ACCOUNT_REQUEST_CANCEL', label: r.software.name, action: 'UPDATE',
+        before: { status: 'PENDING' }, after: { status: 'CANCELLED', reason: REASON_LEFT, source: r.source },
+      })
+      return true
+    })
+    if (done) n += 1
+  }
+  return n
 }
 
 // ── 즉시 내보내기 (단계 U-12i) — evidence 가 reads 로 쓴다 ──

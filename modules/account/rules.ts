@@ -173,14 +173,19 @@ export const PLAN_ORDER_KEYS = ['order', 'createdAt', 'id'] as const
 // ── 소프트웨어 삭제가 막히는 까닭(03-decisions 13-176 ⑦, 리뷰 R-90 다) ─────────────────
 
 /**
- * 걸린 것을 **다 센 뒤** 한 문장으로 — "지울 수 없습니다 — 플랜 n개 · 계정 n개 · 계약 대상 · 지난 달 비용 기록" 에서 걸린 것만.
+ * 걸린 것을 **다 센 뒤** 한 문장으로 — "삭제할 수 없습니다 — 플랜 n개 · 계정 n개 · 요청 n건 · 직무 기본 n개 · 계약 대상 · 비용 기록" 에서 걸린 것만.
  * 예전에는 하나씩 막아, 플랜을 지우고 다시 누르면 계정으로 · 그다음 계약 대상으로 막혔다. 걸린 것이 없으면 `null`.
  * 플랜은 기본 플랜을 세지 않는다 — 계정이 없으면 함께 지운다(13-123). 비용 기록은 이 달보다 앞선 달 줄만(13-121 ③).
  */
-export function softwareDeleteBlocked(c: { plans: number; accounts: number; contractTargets: number; pastCost: number }): string | null {
+export function softwareDeleteBlocked(c: {
+  plans: number; accounts: number; requests: number; jobDefaults: number; contractTargets: number; pastCost: number
+}): string | null {
   const parts = [
     c.plans > 0 ? ko.deleteBlockPlans(c.plans) : null,
     c.accounts > 0 ? ko.deleteBlockAccounts(c.accounts) : null,
+    // 요청은 처리가 끝난 것도 센다 — 기록이라 함께 지우지 않는다(13-428 ⑥ · 리뷰 R-386)
+    c.requests > 0 ? ko.deleteBlockRequests(c.requests) : null,
+    c.jobDefaults > 0 ? ko.deleteBlockJobDefaults(c.jobDefaults) : null,
     c.contractTargets > 0 ? ko.deleteBlockTarget : null,
     c.pastCost > 0 ? ko.deleteBlockPastCost : null,
   ].filter((p): p is string => p !== null)

@@ -271,6 +271,8 @@ test('입력 상자가 열린 목록 — 페이지당 건수를 바꾸면 묻는
   await page.locator('.people__form #name').fill('여서진')
   const size = page.locator('.pager__size')
   test.skip((await size.count()) === 0, '임직원이 한 쪽보다 적어 페이지 이동 줄이 없다')
+  // 값 비교는 입력 다음 프레임에 끝난다 — 확인이 켜진 뒤에 바꾼다(CI 에서 켜지기 전에 바뀌어 실패)
+  await expect(page.locator('html[data-leave-guard="on"]')).toHaveCount(1)
   await size.selectOption({ index: 1 })
   await expectAsked(page)
   await stay(page)
