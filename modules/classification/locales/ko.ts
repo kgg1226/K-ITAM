@@ -3,6 +3,29 @@ import { countText } from '@/core/domain/money-view'
 // JSX 에 한국어를 직접 박지 않는다 — 반만 지키면 모듈을 지울 때 문구가 남는다.
 import { common } from '@/core/locales/ko'
 
+type MoveBlock = 'INTO_ITSELF' | 'SAME_PARENT' | 'TOO_DEEP' | 'PARENT_HAS_ASSETS'
+type Held = { total: number; disposed: number }
+
+/** "n대(폐기 m대 포함)" — 분류 삭제 · 속성 수정과 같은 형식. 폐기가 없으면 괄호를 붙이지 않는다. */
+const heldText = (c: Held) =>
+  c.disposed > 0 ? `${countText(c.total)}대(폐기 ${countText(c.disposed)}대 포함)` : `${countText(c.total)}대`
+
+/**
+ * 자산이 있는 분류 아래로 분류를 추가 · 이동할 수 없다는 문장(03-flows 20 "하위 분류를 추가할 때", 리뷰 R-425).
+ * 분류 추가 칸의 안내 · 추가 api 의 거절 · 이동 미리보기 · 이동 api 의 거절이 모두 이 함수 하나를 쓴다.
+ */
+function classHasAssets(kind: 'add' | 'move', name: string, held: Held): string {
+  return kind === 'add'
+    ? `'${name}' 분류에 자산 ${heldText(held)}가 있어 하위 분류를 추가할 수 없습니다. 같은 위치에 새 분류를 추가한 뒤 '${name}' 분류를 그 아래로 이동하십시오.`
+    : `'${name}' 분류에 자산 ${heldText(held)}가 있어 그 아래로 이동할 수 없습니다.`
+}
+
+const moveBlocked: Record<Exclude<MoveBlock, 'PARENT_HAS_ASSETS'>, string> = {
+  INTO_ITSELF: '자기 자신이나 자기 하위 분류 아래로는 이동할 수 없습니다.',
+  SAME_PARENT: '지금과 같은 상위 분류입니다. 변경되는 것이 없습니다.',
+  TOO_DEEP: '이동하면 하위 분류까지 세어 3단계를 넘습니다. 분류는 대 · 중 · 소 3단계까지입니다.',
+}
+
 export const ko = {
   /** 대시보드 시작 순서의 단계(flows/core-common 49, screens/lifecycle-dashboard "시작 순서", 리뷰 R-342) */
   classStartStep: { label: '분류', sub: '노트북 · 모니터', button: '분류 추가' },
@@ -79,12 +102,12 @@ export const ko = {
   moveKeep: '분류 코드와 자산번호는 변경되지 않습니다.',
   moveDone: '이동했습니다.',
   moveRoot: '맨 위',
-  moveBlocked: {
-    INTO_ITSELF: '자기 자신이나 자기 하위 분류 아래로는 이동할 수 없습니다.',
-    SAME_PARENT: '지금과 같은 상위 분류입니다. 변경되는 것이 없습니다.',
-    TOO_DEEP: '이동하면 하위 분류까지 세어 3단계를 넘습니다. 분류는 대 · 중 · 소 3단계까지입니다.',
-    PARENT_HAS_ASSETS: '새 상위 분류에 자산이 붙어 있습니다. 자산은 최하위 분류에만 붙으므로, 자산이 붙은 분류 아래로는 이동할 수 없습니다.',
-  } as Record<'INTO_ITSELF' | 'SAME_PARENT' | 'TOO_DEEP' | 'PARENT_HAS_ASSETS', string>,
+  classHasAssets,
+  /** 이동 미리보기 · 거절의 이유 한 줄. 자산이 있는 상위는 그 이름과 대수를 넣는다(리뷰 R-425). */
+  moveBlockedText: (i: { blocked: MoveBlock | null; parentAssets: ({ name: string } & Held) | null }) =>
+    i.parentAssets
+      ? classHasAssets('move', i.parentAssets.name, i.parentAssets)
+      : moveBlocked[(i.blocked ?? 'SAME_PARENT') as Exclude<MoveBlock, 'PARENT_HAS_ASSETS'>],
 
   attrTitle: '속성 정의',
   attrHelp: '자산 등록 시 분류별로 입력받을 항목을 정의합니다.',
