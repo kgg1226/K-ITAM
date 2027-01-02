@@ -99,7 +99,8 @@ async function closeOpenRound(page: Page): Promise<string> {
 test('1280px — 자동 갱신 계약의 [갱신] 이 갱신일 칸 안에 보인다', async ({ page }) => {
   const errors = watchErrors(page)
   await page.setViewportSize({ width: 1280, height: 900 })
-  await page.goto('/ko/contracts')
+  // 쌓인 계약이 한 쪽을 넘으면 이 계약이 2쪽으로 밀린다(CI 묶음 순서) — 한 쪽 500건
+  await page.goto('/ko/contracts?size=500')
   const link = page.locator(`#row-${renewContract}-renew`)
   await expect(link).toBeVisible()
   const r = await link.evaluate((el) => {
