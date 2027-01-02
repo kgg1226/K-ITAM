@@ -67,7 +67,8 @@ test('분류를 옮기면 미리보기를 보고 확인한 뒤 하위와 함께 
   await expect(confirm).toBeDisabled()
   // ② 자산이 붙은 말단 아래로 — 단계는 맞지만 막는다
   await panel.getByLabel('새 상위 분류').selectOption(solo.id)
-  await expect(panel.getByRole('alert')).toContainText('자산이 붙어 있습니다')
+  // 거절 문장은 분류 추가와 같은 함수(03-flows 20 "하위 분류를 추가할 때", 리뷰 R-425)
+  await expect(panel.getByRole('alert')).toHaveText(`'E2E 단독 ${t}' 분류에 자산 1대가 있어 그 아래로 이동할 수 없습니다.`)
   await expect(confirm).toBeDisabled()
   await panel.getByRole('button', { name: '취소' }).click()
 
