@@ -2,6 +2,7 @@
 // `user` 행은 남긴다 — 변경 이력 · 로그인 이력의 수행자를 알 수 있어야 하고, 행이 없으면 시드가 기본 계정을 다시 만든다.
 // 삭제한 계정인지는 `login_lock.reason` 하나로 판정한다(core/app/account/lock.ts `ACCOUNT_DELETED`).
 
+import type { Prisma } from '@prisma/client'
 import { prisma } from '@/core/infra/db'
 import { roleCtx, type Ctx } from '@/core/domain/auth/ctx'
 import { canSetSuperadmin, isSuperadmin } from '@/core/domain/auth/policy'
@@ -29,11 +30,7 @@ export async function deleteAccount(ctx: Ctx, input: { userId: string; reason: s
 
     // 세션을 먼저 끝낸다 — 끝낸 세션마다 로그인 이력 `ENDED` 줄이 남는다(최고 관리자 해제는 세션 행만 지운다)
     const ended = await endAllForLockTx(tx, ctx, u.id)
-    if (isSuperadmin(roleCtx(u.id, u.role))) await setSuperadminTx(tx, ctx, u, false, reason)
-    await saveGroupsTx(tx, ctx, u.id, [], reason)
-    await saveGrantsTx(tx, ctx, u.id, [], {}, reason)
-    await saveIpRestrictTx(tx, ctx, u.id, false, reason, true)
-    await tx.notificationReceiver.deleteMany({ where: { userId: u.id } })
+    await revokeAccessTx(tx, ctx, u, reason)
     // 로그인 수단 — 비밀번호 해시 · 회사 계정 연결 · 패스키
     await tx.account.deleteMany({ where: { userId: u.id } })
     await tx.passkey.deleteMany({ where: { userId: u.id } })
@@ -55,3 +52,28 @@ export async function deleteAccount(ctx: Ctx, input: { userId: string; reason: s
     })
   })
 }
+
+type Tx = Prisma.TransactionClient
+
+/**
+ * 계정의 권한을 모두 회수한다 — 최고 관리자 지정 · 권한 그룹 · 개별 권한 · IP 제한 대상 · 알림 수신 지정. 바뀐 것마다 `permission_change` 한 줄.
+ * 계정 삭제와 임직원 파기가 같은 처리를 쓴다(docs/flows/directory.md 18 "파기", 13-467 · 리뷰 R-433). **부르는 쪽의 트랜잭션 안에서만** 부른다.
+ */
+export async function revokeAccessTx(
+  tx: Tx, ctx: Ctx, u: { id: string; role: string; personId: string | null; email: string }, reason: string,
+): Promise<void> {
+  if (isSuperadmin(roleCtx(u.id, u.role))) await setSuperadminTx(tx, ctx, u, false, reason)
+  await saveGroupsTx(tx, ctx, u.id, [], reason)
+  await saveGrantsTx(tx, ctx, u.id, [], {}, reason)
+  await saveIpRestrictTx(tx, ctx, u.id, false, reason, true)
+  await tx.notificationReceiver.deleteMany({ where: { userId: u.id } })
+}
+
+/** 파기로 가린 계정의 권한 회수 — `maskLoginOfEmail` 뒤에 같은 트랜잭션에서 부른다(directory 파기) */
+export async function revokeDisposedLoginTx(tx: Tx, ctx: Ctx, userId: string): Promise<void> {
+  const u = await tx.user.findUnique({ where: { id: userId }, select: { id: true, role: true, personId: true, email: true } })
+  if (u) await revokeAccessTx(tx, ctx, u, DISPOSE_REASON)
+}
+
+/** 파기에 따른 권한 회수의 사유(`permission_change.reason`) */
+const DISPOSE_REASON = '임직원 파기'

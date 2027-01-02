@@ -5,19 +5,19 @@
 import { canExport } from '@/core/domain/auth/policy'
 import { LINKABLE_STATUS, permsOf, type Db } from './perms'
 import { sameText } from '@/core/infra/text-match'
+import { lockedUserIds } from '@/core/app/account/locked'
 
 /**
  * 가림 없는 내보내기를 할 수 있는 계정에 이어진 **재직 · 휴직** 임직원 id(중복 없음). 권한 판정은 하지 않는다 — 부르는 쪽이 정한다.
  * `db` 로만 읽는다(정기 점검 완료 트랜잭션 안에서도 부른다).
  */
 export async function listUnmaskedExporterPersonIds(db: Db): Promise<string[]> {
-  const [supers, members, own, locks] = await Promise.all([
+  const [supers, members, own, locked] = await Promise.all([
     db.user.findMany({ where: { role: 'SUPERADMIN' }, select: { id: true } }),
     db.userPermGroup.findMany({ select: { userId: true }, distinct: ['userId'] }),
     db.userPermGrant.findMany({ where: { area: 'export' }, select: { userId: true }, distinct: ['userId'] }),
-    db.loginLock.findMany({ select: { userId: true } }),
+    lockedUserIds(db),
   ])
-  const locked = new Set(locks.map((l) => l.userId))
   const ids = [...new Set([...supers.map((u) => u.id), ...members.map((m) => m.userId), ...own.map((g) => g.userId)])].filter((id) => !locked.has(id))
   const ctxs = await permsOf(db, ids)
   const able = [...ctxs.values()].filter((c) => canExport(c)).map((c) => c.userId)

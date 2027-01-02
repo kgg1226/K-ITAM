@@ -8,6 +8,7 @@ import { NotFound } from '@/core/domain/errors'
 import { deletedAccountIds } from '@/core/app/account/lock'
 import { managedByUser } from './admin'
 import { grantsOf, permsOf } from './perms'
+import { lockedUserIds } from '@/core/app/account/locked'
 
 /** 원장 사용자 한 줄. 이름 · 이메일은 원문이다 — 가림은 내보내기가 한다 */
 export type LedgerUserRow = {
@@ -62,10 +63,10 @@ export async function listLedgerUsersForExport(ctx: Ctx, limit: number): Promise
   const ids = users.map((u) => u.id)
   // 역할은 조회 조건으로만 고른다 — 역할 값을 코드에서 견주지 않는다(tests/arch/policy.test.ts, 실제 권한 내보내기와 같은 꼴)
   const personIds = [...new Set(users.flatMap((u) => (u.personId ? [u.personId] : [])))]
-  const [supers, members, locks, last, people, ctxs, grants, managed] = await Promise.all([
+  const [supers, members, locked, last, people, ctxs, grants, managed] = await Promise.all([
     prisma.user.findMany({ where: { id: { in: ids }, role: 'SUPERADMIN' }, select: { id: true } }),
     prisma.userPermGroup.findMany({ where: { userId: { in: ids } }, select: { userId: true, groupId: true, group: { select: { name: true } } } }),
-    prisma.loginLock.findMany({ where: { userId: { in: ids } }, select: { userId: true } }),
+    lockedUserIds(prisma, ids),
     prisma.loginLog.groupBy({ by: ['userId'], where: { userId: { in: ids }, result: 'SUCCESS' }, _max: { at: true } }),
     // 직책 · 조직만 읽는다 — 이름 · 이메일은 계정 표의 것을 쓴다
     prisma.person.findMany({ where: { id: { in: personIds } }, select: { id: true, title: true, org: { select: { name: true } } } }),
@@ -79,7 +80,6 @@ export async function listLedgerUsersForExport(ctx: Ctx, limit: number): Promise
   for (const m of members) groupsOf.set(m.userId, [...(groupsOf.get(m.userId) ?? []), m.group.name])
   const groupName = new Map(members.map((m) => [m.groupId, m.group.name]))
   const superSet = new Set(supers.map((u) => u.id))
-  const locked = new Set(locks.map((l) => l.userId))
   const lastOf = new Map(last.map((r) => [r.userId, r._max.at]))
   const basisOf = (id: string): LedgerUserRow['basis'] => {
     if (superSet.has(id)) return [{ kind: 'superadmin' }]
