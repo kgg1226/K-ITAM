@@ -1,4 +1,4 @@
-// 최고 관리자 설정 › 정보 공개 범위(07-permissions "정보 공개 범위", screens.md "정보 공개 범위", 단계 U-4).
+// 관리자 설정 › 정보 공개 범위(07-permissions "정보 공개 범위", screens.md "정보 공개 범위", 단계 U-4).
 // 값은 `app_setting.visibility` 한 칸이다. 정보 목록은 모듈이 선언하고 core 가 모은다(`visibilityFieldsOf`).
 //
 // **바뀐 줄만 받는다** — 화면이 줄 전체를 보내면, 다른 최고 관리자가 그 사이 바꾼 줄을 열어 둔 화면의 옛 값으로
@@ -16,7 +16,7 @@ import { visibilityFieldsOf } from '@/core/slots'
 import { REASON_MAX } from './admin'
 
 function requireAdmin(ctx: Ctx) {
-  // 최고 관리자 설정은 최고 관리자만 본다 — 그 밖에는 화면이 있다는 것도 드러내지 않는다(07-permissions).
+  // 권한 관리 화면은 최고 관리자만 본다 — 그 밖에는 화면이 있다는 것도 드러내지 않는다(07-permissions).
   if (!canManagePermissions(ctx)) throw new NotFound()
 }
 

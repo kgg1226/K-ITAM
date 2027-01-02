@@ -1,4 +1,4 @@
-// 관리자 설정 화면의 머리(screens.md "관리자 설정", 시안 AdminSettings, 단계 U-6) — 세 탭이 같은 머리를 쓴다.
+// 관리자 설정 화면의 머리(screens.md "관리자 설정", 시안 AdminSettings, 단계 U-6) — 모든 탭이 같은 머리를 쓴다.
 // 접속 보안 탭은 ip-guard 모듈의 화면이라, 머리를 만드는 일을 core 에 두고 모듈 화면이 부른다.
 
 import type { Ctx } from '@/core/domain/auth/ctx'

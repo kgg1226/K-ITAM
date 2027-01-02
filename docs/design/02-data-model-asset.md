@@ -250,7 +250,7 @@ lifecycle 의 테이블. 속성 `install_location` 의 값(위치 이름)을 선
 | city? | 도시 이름. 도시 판정을 켰을 때만 쓴다 |
 | archivedAt? | 숨김. 쓰는 사람이 있으면 삭제하지 않고 숨긴다 |
 
-`directory` 모듈의 테이블이다(`person.workLocationId` 가 가리킴). 최고 관리자 설정 "접속 위치" 에서 관리하고 `change_log` `SETTING_UPDATE` 에 남긴다.
+`directory` 모듈의 테이블이다(`person.workLocationId` 가 가리킴). 기록 › 접속 위치의 [설정]에서 관리하고 `change_log` `SETTING_UPDATE` 에 남긴다.
 
 ### endpoint_status — PC 보안 상태 · ISMS-P 2.10.6 (2026-12-20, 03-decisions 13-278 · 리뷰 R-231)
 

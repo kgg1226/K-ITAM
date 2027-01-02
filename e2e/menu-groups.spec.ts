@@ -11,7 +11,7 @@ const GROUPS = [
   { menu: '소프트웨어', tabs: [['소프트웨어', '/ko/software'], ['소프트웨어 계정', '/ko/accounts'], ['공용 계정', '/ko/accounts/shared']] },
   { menu: '조직', tabs: [['임직원', '/ko/people'], ['조직도', '/ko/settings/org'], ['직무 및 보안 등급', '/ko/settings/job-roles']] },
   { menu: '분류', tabs: [['분류', '/ko/settings/classification'], ['설치 위치', '/ko/settings/locations']] },
-  { menu: '기록', tabs: [['변경 이력', '/ko/settings/changes'], ['로그인 이력', '/ko/settings/login-log'], ['개인정보 접속기록', '/ko/settings/pi-access'], ['접속 위치', '/ko/settings/access-location'], ['내보내기', '/ko/exports'], ['정기 점검', '/ko/settings/checks']] },
+  { menu: '기록', tabs: [['변경 이력', '/ko/settings/changes'], ['로그인 이력', '/ko/settings/login-log'], ['개인정보 접속기록', '/ko/settings/pi-access'], ['접속 위치', '/ko/settings/access-location'], ['권한 변경 기록', '/ko/admin/log'], ['내보내기', '/ko/exports'], ['정기 점검', '/ko/settings/checks']] },
 ] as const
 
 const side = (page: Page) => page.getByRole('navigation', { name: '주 메뉴' })

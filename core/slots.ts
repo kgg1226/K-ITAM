@@ -533,6 +533,8 @@ const coreNavs: NavItem[] = [
   { label: '변경 이력', href: '/settings/changes', order: 95, can: canReadChangeLog, icon: 'history' },
   // 개인정보 접속기록(screens "개인정보 접속기록", 03-flows 36 · 13-289 · 리뷰 R-243) — 기록 묶음, 로그인 이력(96) 바로 뒤
   { label: '개인정보 접속기록', href: '/settings/pi-access', order: 96.2, can: canSeeLoginLog, icon: 'history' },
+  // 권한 변경 기록(07-permissions "ISMS-P 관점") — 기록 묶음의 탭, 최고 관리자만
+  { label: '권한 변경 기록', href: '/admin/log', order: 96.7, can: canManagePermissions, icon: 'history' },
   // 정기 점검(screens "정기 점검", 03-decisions 13-249 · 리뷰 R-188) — 기록 묶음의 넷째 탭. 볼 줄이 하나도 없으면 탭이 없다
   { label: '정기 점검', href: '/settings/checks', order: 98, can: canSeePeriodicChecks, icon: 'history' },
   // 100 이상은 사이드바가 아니라 프로필 메뉴에 든다. 화면 테마는 개인 설정이라 누구나 연다.
@@ -546,12 +548,9 @@ const coreNavs: NavItem[] = [
   // 외부 연동(13-383 ① · 리뷰 R-315) — "기능" 탭 바로 뒤, 최고 관리자만. 일반 설정 카드 · 머리 업데이트 확인 줄 · 메신저 연결을 모은다
   { label: '외부 연동', href: '/settings/admin/integrations', order: 110.16, group: '/settings/admin', can: isSuperadmin },
   { label: '알림 · 메신저', href: '/settings/admin/notify', order: 110.2, group: '/settings/admin', can: canReadNotifySettings, edit: canAssignNotification },
-  // 최고 관리자 설정(screens.md, 03-flows 22) — 권한 관리 한 흐름이라 탭으로 묶는다. 최고 관리자만 본다.
-  // 정보 공개 범위 탭은 그 화면을 만드는 U-4 가 더한다 — 열 수 없는 탭은 올리지 않는다(05-questions U1-C3).
-  // 사람마다의 권한은 왼쪽 메뉴의 계정(위 21)이 한다
-  { label: '최고 관리자 설정', tab: '권한 그룹', href: '/admin/groups', order: 120, can: canManagePermissions, icon: 'login' },
-  { label: '정보 공개 범위', href: '/admin/visibility', order: 120.2, group: '/admin/groups', can: canManagePermissions },
-  { label: '권한 변경 기록', href: '/admin/log', order: 120.3, group: '/admin/groups', can: canManagePermissions },
+  // 권한 관리(03-flows 22) — 최고 관리자에게만 있는 탭. 사람마다의 권한은 왼쪽 메뉴의 계정(위 21)이 한다. 접속 보안(110.3) · 라이선스는 모듈이 끼운다
+  { label: '권한 그룹', href: '/admin/groups', order: 110.6, group: '/settings/admin', can: canManagePermissions },
+  { label: '정보 공개 범위', href: '/admin/visibility', order: 110.7, group: '/settings/admin', can: canManagePermissions },
 ]
 
 /**
@@ -675,7 +674,7 @@ export function navSections(ctx: Ctx): NavSection[] {
 
 /**
  * 프로필 메뉴에 그릴 메뉴 — `order` 100 이상(rulebook 04-ui "사이드바 묶음"). 열 수 없는 메뉴는 올리지 않는다.
- * 지금은 core 의 메뉴(일반 설정)뿐이고, 관리자 설정 · 최고 관리자 설정은 그 화면을 만드는 작업이 더한다(05-questions U1-3).
+ * core 의 메뉴(일반 설정 · 관리자 설정)와 모듈이 더한 줄이다.
  */
 export function profileMenuOf(ctx: Ctx): NavLink[] {
   return navItems(ctx)
@@ -1253,14 +1252,14 @@ const coreSettings: SettingItem[] = [
   { label: '알림 수신 계정', path: '관리자 설정 › 알림 · 메신저', description: '알림 종류마다 수신 계정을 지정합니다', href: '/settings/admin/notify#receivers', keywords: ['수신 계정', '수신', 'notification'], can: canReadNotifySettings },
   { label: '메신저 발송', path: '관리자 설정 › 알림 · 메신저', description: '알림 종류별 메신저 발송 켜기 · 끄기', href: '/settings/admin/notify#receivers', keywords: ['channel', '채널', 'slack', 'teams', 'google chat'], can: canReadNotifySettings },
   { label: '메신저 연결', path: '관리자 설정 › 외부 연동', description: '메신저 선택 · 웹훅 주소 · Slack 발송 채널 · 연결 상태와 테스트 발송', href: '/settings/admin/integrations#messenger', keywords: ['webhook', '채널', 'channel', '토큰', '테스트 발송', '연결 상태', 'slack', 'microsoft teams', 'teams', 'google chat'], can: isSuperadmin },
-  { label: '권한 그룹', path: '최고 관리자 설정', description: '권한 그룹을 만들고 항목별 단계를 정합니다', href: '/admin/groups', keywords: ['그룹', 'group'], can: canManagePermissions },
-  { label: '정보 공개 범위', path: '최고 관리자 설정', description: '정보마다 일반 사용자 · 관리 책임자에게 보일지 정합니다', href: '/admin/visibility', keywords: ['공개', '숨김', '개인정보', 'visibility'], can: canManagePermissions },
-  { label: '권한 변경 기록', path: '최고 관리자 설정', description: '권한 변경 이력과 실제 권한 내보내기', href: '/admin/log', keywords: ['기록', '내보내기', '권한 검토', 'csv'], can: canManagePermissions },
+  { label: '권한 그룹', path: '관리자 설정 › 권한 그룹', description: '권한 그룹을 만들고 항목별 단계를 정합니다', href: '/admin/groups', keywords: ['그룹', 'group'], can: canManagePermissions },
+  { label: '정보 공개 범위', path: '관리자 설정 › 정보 공개 범위', description: '정보마다 누구에게 표시할지 정합니다', href: '/admin/visibility', keywords: ['공개', '숨김', '개인정보', 'visibility'], can: canManagePermissions },
+  { label: '권한 변경 기록', path: '기록', description: '권한 변경 이력과 실제 권한 내보내기', href: '/admin/log', keywords: ['기록', '내보내기', '권한 검토', 'csv'], can: canManagePermissions },
   { label: '로그인 계정', path: '계정', description: '로그인 계정 생성 · 사용자별 권한 · IP 제한 적용 · 최고 관리자 이관과 해제', href: '/admin/users', keywords: ['권한', '사용자별 권한', '권한 부여', '계정 만들기', 'ip 제한 적용', '최고 관리자 지정', '최고 관리자 변경'], can: canManagePermissions },
 ]
 
-/** 검색 결과의 묶음 순서 — 일반 설정 → 관리자 설정 → 최고 관리자 설정 → 그 밖(왼쪽 메뉴의 화면). 묶음 안은 적은 순서다. */
-const SETTINGS_RANK = ['일반 설정', '관리자 설정', '최고 관리자 설정']
+/** 검색 결과의 묶음 순서 — 일반 설정 → 관리자 설정 → 그 밖(왼쪽 메뉴의 화면). 묶음 안은 적은 순서다. */
+const SETTINGS_RANK = ['일반 설정', '관리자 설정']
 const rankOf = (path: string) => {
   const i = SETTINGS_RANK.indexOf(path.split(' › ')[0]!)
   return i < 0 ? SETTINGS_RANK.length : i
@@ -1280,7 +1279,7 @@ export function settingsOf(ctx: Ctx): Omit<SettingItem, 'can'>[] {
     .map(({ item }) => item)
 }
 
-/** 모든 모듈이 선언한 정보 — 묶음 순서(core)와 묶음 안 순서로 늘어놓는다. 최고 관리자 설정이 그린다. */
+/** 모든 모듈이 선언한 정보 — 묶음 순서(core)와 묶음 안 순서로 늘어놓는다. 관리자 설정 › 정보 공개 범위가 그린다. */
 export function visibilityFieldsOf(): FieldSpec[] {
   return sortFields(slots.flatMap((s) => s.visibility ?? []))
 }

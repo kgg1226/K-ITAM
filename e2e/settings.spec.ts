@@ -43,11 +43,12 @@ test('설정 검색 — "슬랙" 과 "Slack" 이 같은 결과를 내고(메신�
   await expect(page.locator('.sset__none')).toHaveText('찾는 설정이 없습니다. 다른 말로 찾아 보십시오.')
 })
 
-test('관리자 설정 — 첫 탭으로 보내고, 권한 그룹 줄 · 등록된 탭이 보이며, 알림함에서 받는 계정 정하기가 옮겨 왔다', async ({ page }) => {
+test('관리자 설정 — 첫 탭으로 보내고, 등록된 탭이 보이며, 알림함에서 받는 계정 정하기가 옮겨 왔다', async ({ page }) => {
   await page.goto('/ko/settings/admin')
   await page.waitForURL(/\/ko\/settings\/admin\/company$/)
   await expect(page.locator('h1')).toHaveText('관리자 설정')
-  await expect(page.locator('.settings__strip')).toContainText('최고 관리자')
+  // "내 권한 그룹 · 관리할 수 있는 항목" 줄은 조회만 가능한 항목이 있을 때만 — 최고 관리자에게는 없다
+  await expect(page.locator('.settings__strip')).toHaveCount(0)
   // 라이선스 탭(직무 기본 라이선스 자동 요청, 단계 U-8 · R-27)은 시안에 없어 맨 뒤다 — 순서는 단위 테스트(admin-tabs.test.ts)이 본다
   const adminTabs = adminSettingsTabs(SU).map((t) => t.label)
   expect(adminTabs[0]).toBe('회사 정보')

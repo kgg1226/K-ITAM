@@ -133,7 +133,7 @@ describe('관리 책임자 지정과 이관 확인(03-decisions 8-3)', () => {
     expect(await prisma.assetEvent.count({ where: { type: 'MANAGER_CHANGE' } })).toBe(0)
   })
 
-  it('최고 관리자 설정 — 관리 책임자만 맡은 사람이 관리 권한이 있는 사람 목록에 "{자산} 관리 책임자" 로 오른다', async () => {
+  it('계정 — 관리 책임자만 맡은 사람이 관리 권한이 있는 사람 목록에 "{자산} 관리 책임자" 로 오른다', async () => {
     await makeManager()
     const asset = await prisma.asset.findUniqueOrThrow({ where: { id: mine.id } })
     const row = (await listLoginAccounts(su)).rows.find((h) => h.userId === MG)
