@@ -1,7 +1,7 @@
 // 순수 함수만 둔다. Prisma·zod·next 를 import 하지 않는다.
 // 월 환산을 나누는 규칙이 여기 있다 — DB 없이 돌려 확인할 수 있어야 한다.
 import { pageRange, type PageRange } from '@/core/domain/page-range'
-import { headerIndex, headerKey } from '@/core/domain/csv/header'
+import { headerIndex, headerKey, unknownColumns } from '@/core/domain/csv/header'
 import { DAY_RE, RENEW_SOON_DAYS, daysBetween, isRealDay, readImportDay, shiftDays } from '@/core/domain/day'
 import { termEndDay, termOf } from '@/core/domain/contract-term'
 import { readMoneyInput } from '@/core/domain/money-input'
@@ -1792,7 +1792,8 @@ export function purchaseTemplateFilename(today: string): string {
   return `구매 정보 가져오기 예시_${today}.csv`
 }
 
-export function readPurchaseHeader(cells: readonly string[]): { at: Record<PurchaseImportColumn, number> } | { missing: PurchaseImportColumn[] } {
+/** 머리글을 열 위치로. 모르는 열은 `unknown` — 예시 파일의 확인용 `이름` 열은 제외한다(리뷰 R-415) */
+export function readPurchaseHeader(cells: readonly string[]): { at: Record<PurchaseImportColumn, number>; unknown: string[] } | { missing: PurchaseImportColumn[] } {
   // 공백을 지우고 비교한다(flows/integrity 14, 리뷰 R-374)
   const names = cells.map(headerKey)
   const at = {} as Record<PurchaseImportColumn, number>
@@ -1802,7 +1803,7 @@ export function readPurchaseHeader(cells: readonly string[]): { at: Record<Purch
     if (i < 0) missing.push(col)
     else at[col] = i
   }
-  return missing.length > 0 ? { missing } : { at }
+  return missing.length > 0 ? { missing } : { at, unknown: unknownColumns(cells, Object.values(at), ['이름']) }
 }
 
 /**

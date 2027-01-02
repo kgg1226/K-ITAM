@@ -1,6 +1,6 @@
 // 순수 함수만 둔다. Prisma·zod·next 를 import 하지 않는다.
 import { daysBetween, dayOf, dayToDate, isRealDay, readImportDay, shiftDays } from '@/core/domain/day'
-import { headerIndex, headerKey } from '@/core/domain/csv/header'
+import { headerIndex, headerKey, unknownColumns } from '@/core/domain/csv/header'
 import { TransitionDenied } from '@/core/domain/errors'
 import type { Cia, CiaCriteria, CriteriaRow, Grade, PersonDto, PersonEmployment, PersonStatus } from './dto'
 import { ko } from './locales/ko'
@@ -363,8 +363,8 @@ export const PEOPLE_TEMPLATE_ROWS: readonly (readonly string[])[] = [
   ['박도현', 'dohyun.park@example.com', '본사 > 개발1팀', '', '개발자', '외부', '예시파트너스', '2027-06-30'],
 ]
 
-/** 머리글을 열 위치로. 빠진 열이 있으면 그 이름들. 모르는 열은 무시한다 */
-export function readPeopleHeader(cells: readonly string[]): { at: PeopleImportAt } | { missing: PeopleImportColumn[] } {
+/** 머리글을 열 위치로. 빠진 열이 있으면 그 이름들. 모르는 열은 가져오지 않고 `unknown` 으로 알린다(리뷰 R-415) */
+export function readPeopleHeader(cells: readonly string[]): { at: PeopleImportAt; unknown: string[] } | { missing: PeopleImportColumn[] } {
   // 공백을 지우고 비교한다 — 화면과 같은 "고용 형태" 도 `고용형태` 열이다(flows/integrity 14, 리뷰 R-374)
   const names = cells.map(headerKey)
   const at = {} as PeopleImportAt
@@ -378,7 +378,7 @@ export function readPeopleHeader(cells: readonly string[]): { at: PeopleImportAt
     if (i < 0) missing.push(col)
     else at[col] = i
   }
-  return missing.length > 0 ? { missing } : { at }
+  return missing.length > 0 ? { missing } : { at, unknown: unknownColumns(cells, Object.values(at)) }
 }
 
 /** 조직 칸의 비교 값 — 경로 구분은 `>` 와 `›` 모두(flows/integrity 14-1, 13-418 ②), 앞뒤 공백을 맞춘다 */
@@ -583,8 +583,8 @@ export const TRAINING_TEMPLATE_ROWS: readonly (readonly string[])[] = [
   ['dohyun.park@example.com', '2026-03-15'],
 ]
 
-/** 머리글을 열 위치로. 빠진 열이 있으면 그 이름들 */
-export function readTrainingHeader(cells: readonly string[]): { at: Record<TrainingImportColumn, number> } | { missing: TrainingImportColumn[] } {
+/** 머리글을 열 위치로. 빠진 열이 있으면 그 이름들. 모르는 열은 `unknown`(리뷰 R-415) */
+export function readTrainingHeader(cells: readonly string[]): { at: Record<TrainingImportColumn, number>; unknown: string[] } | { missing: TrainingImportColumn[] } {
   const names = cells.map(headerKey)
   const at = {} as Record<TrainingImportColumn, number>
   const missing: TrainingImportColumn[] = []
@@ -593,7 +593,7 @@ export function readTrainingHeader(cells: readonly string[]): { at: Record<Train
     if (i < 0) missing.push(col)
     else at[col] = i
   }
-  return missing.length > 0 ? { missing } : { at }
+  return missing.length > 0 ? { missing } : { at, unknown: unknownColumns(cells, Object.values(at)) }
 }
 
 export type TrainingPerson = { id: string; email: string; status: PersonStatus }

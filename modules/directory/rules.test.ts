@@ -321,8 +321,13 @@ describe('임직원 가져오기 — 판정 규칙', () => {
 
   it('머리글은 공백을 지우고 비교한다 — 화면과 같은 "고용 형태" · "소속 업체" · "종료 예정일" 도 선택 열이다(리뷰 R-374)', () => {
     const h = readPeopleHeader(['이 름', ' 이메일', '조직', '직 책', '직무', '고용 형태', '소속 업체', '종료 예정일'])
-    expect(h).toEqual({ at: { 이름: 0, 이메일: 1, 조직: 2, 직책: 3, 직무: 4, 고용형태: 5, 소속업체: 6, 종료예정일: 7 } })
-    expect(readTrainingHeader(['이 메 일', '이수 일'])).toEqual({ at: { 이메일: 0, 이수일: 1 } })
+    expect(h).toEqual({ at: { 이름: 0, 이메일: 1, 조직: 2, 직책: 3, 직무: 4, 고용형태: 5, 소속업체: 6, 종료예정일: 7 }, unknown: [] })
+    expect(readTrainingHeader(['이 메 일', '이수 일'])).toEqual({ at: { 이메일: 0, 이수일: 1 }, unknown: [] })
+  })
+
+  it('이름이 다른 열은 가져오지 않고 unknown 으로 알린다 — 선택 열과 이름이 다른 외부 인력 열(조사 csv-roundtrip 5절, 리뷰 R-415)', () => {
+    const h = readPeopleHeader(['이름', '이메일', '조직', '직책', '직무', '구분', '업체명', '종료일', ''])
+    expect(h).toEqual({ at: { 이름: 0, 이메일: 1, 조직: 2, 직책: 3, 직무: 4 }, unknown: ['구분', '업체명', '종료일'] })
   })
 
   it('조직 경로는 ">" 와 "›" 를 모두 받는다 — 앞뒤 공백이 없어도 같다(리뷰 R-374)', () => {
@@ -448,7 +453,7 @@ describe('보안 서약 · 교육 이수(03-flows 34, 리뷰 R-238)', () => {
       expect(r).toHaveLength(TRAINING_IMPORT_COLUMNS.length)
       expect(r[0]).toMatch(/@example\.com$/)
     }
-    expect(readTrainingHeader(['이수일', ' 이메일 ', '비고'])).toEqual({ at: { 이메일: 1, 이수일: 0 } })
+    expect(readTrainingHeader(['이수일', ' 이메일 ', '비고'])).toEqual({ at: { 이메일: 1, 이수일: 0 }, unknown: ['비고'] })
     expect(readTrainingHeader(['이메일'])).toEqual({ missing: ['이수일'] })
   })
 

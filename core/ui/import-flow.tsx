@@ -4,14 +4,15 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { StepList } from '@/core/ui/step-list'
 import { common, importFlowText as t } from '@/core/locales/ko'
-import { ImportRules, ImportTags, type ImportGuideSpec } from '@/core/ui/import-guide'
+import { ImportRules, ImportTags, ImportUnknown, type ImportGuideSpec } from '@/core/ui/import-guide'
 
 /** 건수 줄의 한 칸 — 1 이상일 때만 색을 입힌다. 오류는 붉은색(`error`), 충돌 · 해외처럼 확인할 것은 주황(`warn`) — 13-387 ③ */
 export type ImportCount = { label: string; value: number; tone?: 'error' | 'warn' }
 export type ImportProblem = { rowNo: number; reasons: readonly string[] }
 
 /** 미리보기 · 적용 api 의 공통 꼴 — 적용 때 판정이 달라졌으면 적용하지 않고 새 미리보기를 돌려준다 */
-type Preview = { fingerprint: string }
+/** 미리보기 — `unknown` 은 이름이 다른 열(가져오지 않는다, 리뷰 R-415) */
+type Preview = { fingerprint: string; unknown?: readonly string[] }
 type Applied<P> = { applied: true } | { applied: false; preview: P }
 
 export type ImportFlowProps<P extends Preview, A extends Applied<P>> = {
@@ -168,6 +169,7 @@ export function ImportFlow<P extends Preview, A extends Applied<P>>(props: Impor
           {stale && <p className="band band--wait" role="status">{props.stale}</p>}
           {props.notice?.(preview)}
           <ImportCountLine block={block} items={props.counts(preview)} />
+          <ImportUnknown columns={preview.unknown ?? []} />
           {problems.length === 0 ? <p className="form-help">{t.none}</p> : (
             <>
               <ul className={`import-flow__errors ${block}-import__errors`}>

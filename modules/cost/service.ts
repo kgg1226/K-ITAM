@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { Prisma } from '@prisma/client'
 import { cleanFileName } from '@/core/domain/text-normalize'
+import { decodeCsv } from '@/core/domain/csv/decode'
 import { CsvError, parseCsv } from '@/core/domain/csv/parse'
 import { toCsv } from '@/core/domain/csv/write'
 import { prisma } from '@/core/infra/db'
@@ -3151,21 +3152,15 @@ function requireImportPurchase(ctx: Ctx) {
   if (!canManageCost(ctx)) throw new NotFound()
 }
 
-type PurchaseFile = { at: Record<PurchaseImportColumn, number>; rows: string[][] }
+type PurchaseFile = { at: Record<PurchaseImportColumn, number>; rows: string[][]; unknown: string[] }
 
 function readPurchaseCsv(bytes: Uint8Array): PurchaseFile {
   const m = ko.purchaseImport
   if (bytes.byteLength > PURCHASE_IMPORT_MAX_BYTES) throw new Invalid(m.tooBig)
-  let text: string
-  try {
-    // BOM 은 TextDecoder 가 걷는다
-    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
-  } catch {
-    throw new Invalid(m.notUtf8)
-  }
   let table: string[][]
   try {
-    table = parseCsv(text)
+    // UTF-8 · CP949 해석은 가져오기 다섯 종류가 같은 함수다(리뷰 R-415)
+    table = parseCsv(decodeCsv(bytes))
   } catch (e) {
     if (e instanceof CsvError) throw new Invalid(e.message)
     throw e
@@ -3174,7 +3169,7 @@ function readPurchaseCsv(bytes: Uint8Array): PurchaseFile {
   if (table.length - 1 > PURCHASE_IMPORT_MAX_ROWS) throw new Invalid(m.tooManyRows)
   const head = readPurchaseHeader(table[0]!)
   if ('missing' in head) throw new Invalid(m.missingCols(head.missing.join(', ')))
-  return { at: head.at, rows: table.slice(1) }
+  return { at: head.at, rows: table.slice(1), unknown: head.unknown }
 }
 
 /** 일회성 구매 계약이 대상으로 가리키는 자산 — 계약 연동(계약이 이긴다, 03-decisions 7-3). 자산 상세 `oneTimeFor` 와 같은 조건 */
@@ -3202,10 +3197,11 @@ function purchaseFingerprint(rows: readonly JudgedPurchaseRow[]): string {
   return createHash('sha256').update(JSON.stringify(rows)).digest('hex')
 }
 
-function purchasePreviewOf(rows: readonly JudgedPurchaseRow[]): PurchaseImportPreviewDto {
+function purchasePreviewOf(rows: readonly JudgedPurchaseRow[], unknown: string[]): PurchaseImportPreviewDto {
   return {
     counts: countPurchaseJudged(rows),
     errors: rows.flatMap((r) => (r.kind === 'ERROR' ? [{ rowNo: r.rowNo, reasons: r.reasons }] : [])),
+    unknown,
     fingerprint: purchaseFingerprint(rows),
   }
 }
@@ -3213,7 +3209,8 @@ function purchasePreviewOf(rows: readonly JudgedPurchaseRow[]): PurchaseImportPr
 /** 미리보기 — 저장하지 않는다. 파일 원문도 남기지 않는다 */
 export async function getPurchaseImportPreview(ctx: Ctx, bytes: Uint8Array): Promise<PurchaseImportPreviewDto> {
   requireImportPurchase(ctx)
-  return purchasePreviewOf(await judgePurchaseFile(ctx, readPurchaseCsv(bytes)))
+  const file = readPurchaseCsv(bytes)
+  return purchasePreviewOf(await judgePurchaseFile(ctx, file), file.unknown)
 }
 
 /**
@@ -3225,7 +3222,7 @@ export async function applyPurchaseImport(ctx: Ctx, input: { bytes: Uint8Array; 
   requireImportPurchase(ctx)
   const file = readPurchaseCsv(input.bytes)
   const rows = await judgePurchaseFile(ctx, file)
-  if (purchaseFingerprint(rows) !== input.fingerprint) return { applied: false, preview: purchasePreviewOf(rows) }
+  if (purchaseFingerprint(rows) !== input.fingerprint) return { applied: false, preview: purchasePreviewOf(rows, file.unknown) }
   await prisma.$transaction(async (tx) => {
     // 계약 연동은 쓰는 트랜잭션 안에서 한 번 더 본다 — 판정 뒤 계약이 걸렸으면 아무것도 쓰지 않는다(다시 미리보기)
     const linked = await contractLinkedAssets(tx, rows.flatMap((r) => (r.kind === 'UPDATE' ? [r.assetId] : [])))

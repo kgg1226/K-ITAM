@@ -1,5 +1,6 @@
 // 순수 함수만 둔다. Prisma·zod·next 를 import 하지 않는다.
 import { kstToday } from '@/core/domain/day'
+import { unknownColumns } from '@/core/domain/csv/header'
 
 /** 로그 점검 메모의 길이 상한(02-data-model `log_review.memo`) */
 export const LOG_REVIEW_MEMO_MAX = 500
@@ -47,8 +48,8 @@ const HEADER_NAMES: Record<AccessColumn, string[]> = {
 
 const headerKey = (h: string) => h.trim().toLowerCase().replace(/[\s_\-·]/g, '')
 
-/** 머리 줄에서 열 위치. 필수 열이 없으면 그 열 이름 목록을 `missing` 으로 */
-export function readAccessHeader(header: readonly string[]): { at: Partial<Record<AccessColumn, number>>; missing: AccessColumn[] } {
+/** 머리 줄에서 열 위치. 필수 열이 없으면 그 열 이름 목록을 `missing` 으로, 읽지 않는 열은 `unknown` 으로(리뷰 R-415) */
+export function readAccessHeader(header: readonly string[]): { at: Partial<Record<AccessColumn, number>>; missing: AccessColumn[]; unknown: string[] } {
   const keys = header.map(headerKey)
   const at: Partial<Record<AccessColumn, number>> = {}
   for (const c of ACCESS_COLUMNS) {
@@ -56,7 +57,7 @@ export function readAccessHeader(header: readonly string[]): { at: Partial<Recor
     if (i >= 0) at[c] = i
   }
   const missing = (['at', 'email', 'ip'] as const).filter((c) => at[c] === undefined)
-  return { at, missing }
+  return { at, missing, unknown: unknownColumns(header, Object.values(at)) }
 }
 
 /**

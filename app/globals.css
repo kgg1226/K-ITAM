@@ -3101,6 +3101,14 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
   text-align: left; font-size: 13px; color: var(--tx); display: flex; flex-direction: column; gap: 2px;
 }
 .import-guide__more .import-guide__note { list-style: none; margin: 4px 0 0 -14px; font-size: 12px; color: var(--tx3); }
+/* 위치별 묶음(리뷰 R-415) — 이름 13px, 위치 12px --tx3. 480px 이하에서는 위치를 이름 아래 줄에 둔다 */
+.import-guide__more ul:has(> .import-guide__group) { min-width: 22rem; }
+.import-guide__group { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; }
+.import-guide__where { font-size: 12px; color: var(--tx3); }
+/* 미리보기의 태그 줄은 표 위 왼쪽(screens/integrity "제외되는 열의 안내") */
+.import-guide__tags--start { justify-content: flex-start; }
+/* 이름이 다른 열의 한 줄 — 다섯 종류의 미리보기(리뷰 R-415) */
+.import-guide__unknown { margin: 0; font-size: 13px; color: var(--amber); }
 .import-guide__rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
 .import-guide__rule {
   display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 8px; background: var(--hover); border: 1px solid var(--bd);
@@ -5217,6 +5225,7 @@ fieldset { min-width: 0; }
 @media (max-width: 480px) {
   .import-guide__tags { position: relative; }
   .import-guide__tags > li { position: static; }
-  .import-guide__more ul { left: 0; right: 0; min-width: 0; }
+  .import-guide__more ul, .import-guide__more ul:has(> .import-guide__group) { left: 0; right: 0; min-width: 0; }
+  .import-guide__where { flex-basis: 100%; }
 }
 

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { ko } from './locales/ko'
 import {
-  isMediaAssignRow, isExcelExponent, isSameHolderName, keepReason, lostLeadingZeros,
+  IGNORED_GROUPS, ignoredGroupsOf, isMediaAssignRow, isExcelExponent, isSameHolderName, keepReason, lostLeadingZeros,
   COLUMNS, DISPOSE_NOT_IMPORTED, applyValues, attrFormatLabel, buildTemplate, changeLines, columnOf, dayError, exampleAttrValue, isExampleRow, matchRow,
   planTransition, readAttrValue, NO_CLASS, OLD_COLUMNS, readHeader, readOpStatus, readRow, showValue, templateFilename, type Header,
 } from './rules'
@@ -155,8 +154,8 @@ describe('머리글의 공백(리뷰 R-374, flows/integrity 14)', () => {
     expect(h).not.toHaveProperty('error')
     expect(h.cols.slice(0, 4)).toEqual([{ field: 'assetNo' }, { field: 'opStatus' }, { field: 'osProduct' }, { field: 'warrantyUntil' }])
     expect(h.ignored).toEqual(['사고상태'])
-    expect(ko.ignoredReason('사고상태')).toBe(ko.ignoredReason('사고 상태'))
-    expect(ko.ignoredReason('사고상태')).not.toBe('')
+    expect(ignoredGroupsOf(['사고상태'])).toEqual(ignoredGroupsOf(['사고 상태']))
+    expect(ignoredGroupsOf(['사고상태'])).toEqual([{ where: '자산 상세에서 변경', names: ['사고 상태'] }])
   })
 
   it('예전 머리와 지금 머리가 공백만 다르게 함께 있어도 같은 칸 두 열 오류다', () => {
@@ -366,5 +365,39 @@ describe('내보낸 파일을 다시 가져올 때 — 03-flows 14 · 03-decisio
     expect(isSameHolderName(' 홍*동 ', '홍길동', '홍*동')).toBe(true)
     expect(isSameHolderName('김철수', '홍길동', '홍*동')).toBe(false)
     expect(isSameHolderName('홍길동', null, null)).toBe(false)
+  })
+})
+
+describe('변경하지 않는 필드의 묶음(screens/integrity "제외되는 열의 안내", 03-decisions 13-445 · 리뷰 R-415)', () => {
+  it('업로드 화면의 목록은 13개이고, 묶음은 변경할 수 있는 위치 순서다', () => {
+    expect(IGNORED_GROUPS.flatMap((g) => g.names)).toHaveLength(13)
+    expect(IGNORED_GROUPS.map((g) => g.where)).toEqual([
+      '자산 상세에서 변경', '구매 정보 가져오기에서 변경', '할당과 직무에 따라 자동 변경', '상세 버전을 변경하면 자동 기록',
+      '실사에서 확인', '임직원 정보에서 변경', '예시 파일의 열로 나누어 입력',
+    ])
+  })
+
+  it('내보낸 자산 목록(evidence 자산 목록 = 월간 자산 현황의 칸 + 취득일)의 머리글을 그대로 읽으면 12개 — 구매가 열이 없다', () => {
+    const header = ['자산번호', '이름', '분류', '시리얼', '모델', '운영 상태', '사고 상태', '실사 미확인', '사용자', '사용자 조직',
+      '사용자 직책', '관리 책임자', '기밀성', '무결성', '가용성', 'OS', 'OS 상세 버전', 'OS 상세 버전 기록일', '무상 수리 만료', '내용연수 만료', '속성', '취득일']
+    const h = readHeader(header) as Header
+    expect(h.unknown).toEqual([])
+    const groups = ignoredGroupsOf(h.ignored)
+    expect(groups.flatMap((g) => g.names)).toHaveLength(12)
+    expect(groups.flatMap((g) => g.names)).not.toContain('구매가')
+  })
+
+  it('예전 이름 — 구매일은 취득일로, CIA 점수는 기밀성 묶음에 그 이름으로. 같은 이름은 한 번', () => {
+    expect(ignoredGroupsOf(['구매일', '취득일', 'CIA 점수'])).toEqual([
+      { where: '구매 정보 가져오기에서 변경', names: ['취득일'] },
+      { where: '할당과 직무에 따라 자동 변경', names: ['CIA 점수'] },
+    ])
+    expect(ignoredGroupsOf(['메모', '속성:cpu'])).toEqual([])
+  })
+
+  it('`속성:` 이 붙은 열은 속성 열이고, 붙지 않은 "속성" · "OS" 는 가져오지 않는 열이다', () => {
+    const h = readHeader(['자산번호', '속성:OS', 'OS', '속성']) as Header
+    expect(h.cols).toEqual([{ field: 'assetNo' }, { attr: 'OS' }, null, null])
+    expect(h.ignored).toEqual(['OS', '속성'])
   })
 })

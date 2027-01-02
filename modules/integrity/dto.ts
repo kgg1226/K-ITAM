@@ -42,9 +42,9 @@ export type PreviewRowDto = {
 
 export type ImportPreviewDto = {
   batch: ImportBatchDto
-  /** 가져오지 않는 칸 — 열이 있었다(03-flows 14 "빼는 칸"). */
-  ignored: { column: string; reason: string }[]
-  /** 모르는 열. 무시한다. */
+  /** 가져오지 않는 칸 — 파일에 있던 열만, 변경할 수 있는 위치별 묶음(03-flows 14 "빼는 칸", 리뷰 R-415) */
+  ignored: { where: string; names: string[] }[]
+  /** 이름이 다른 열 — 가져오지 않는다. 미리보기가 한 줄로 알린다(리뷰 R-415) */
   unknown: string[]
   counts: { created: number; updated: number; unchanged: number; conflict: number; error: number }
   /** 건너뛴 예시 행 수 — 자산번호가 `예시-` 로 시작한다(03-flows 14 "예시 파일"). 미리보기(READY)일 때만 센다. */

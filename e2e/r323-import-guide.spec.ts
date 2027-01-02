@@ -23,11 +23,11 @@ async function post<T = { id: string; version: number }>(page: Page, url: string
 
 /** 종류마다 화면이 보여야 할 태그 · 숫자 태그 · 대조 칸 결과(screens/integrity 표 그대로) */
 const KINDS = [
-  { kind: 'asset', tags: ['UTF-8', '1MB · 2,000행', '빈 칸 = 그대로'], more: ['가져오지 않는 칸', 7, '관리 책임자'], results: ['변경 · 변경된 칸만', '신규', '충돌 · 제외'], tone: 'is-warn' },
-  { kind: 'people', tags: ['UTF-8', '1MB · 2,000행', '직책 빈 칸 = 그대로'], more: ['먼저 등록할 것', 2, '직무'], results: ['변경 · 변경된 칸만', '신규', '오류 · 제외'], tone: 'is-error' },
-  { kind: 'training', tags: ['UTF-8', '1MB · 2,000행'], more: ['날짜 형식', 2, 'YYYY/MM/DD'], results: ['이수', '미등록 · 제외'], tone: 'is-muted' },
-  { kind: 'purchase', tags: ['UTF-8', '1MB · 2,000행', '빈 칸 = 그대로'], more: null, results: ['변경 · 변경된 칸만', '계약 연결 · 제외', '오류 · 제외'], tone: 'is-error' },
-  { kind: 'access', tags: ['UTF-8', '5MB · 20,000행'], more: null, results: ['국내 · 해외', '미등록 · 제외', '오류 · 제외'], tone: 'is-error' },
+  { kind: 'asset', tags: ['1MB · 2,000행', '빈 칸 = 그대로'], more: ['변경하지 않는 필드', 13, '관리 책임자', 7], results: ['변경 · 변경된 칸만', '신규', '충돌 · 제외'], tone: 'is-warn' },
+  { kind: 'people', tags: ['1MB · 2,000행', '직책 빈 칸 = 그대로'], more: ['먼저 등록할 것', 2, '직무', 2], results: ['변경 · 변경된 칸만', '신규', '오류 · 제외'], tone: 'is-error' },
+  { kind: 'training', tags: ['1MB · 2,000행'], more: ['날짜 형식', 2, 'YYYY/MM/DD', 2], results: ['이수', '미등록 · 제외'], tone: 'is-muted' },
+  { kind: 'purchase', tags: ['1MB · 2,000행', '빈 칸 = 그대로'], more: null, results: ['변경 · 변경된 칸만', '계약 연결 · 제외', '오류 · 제외'], tone: 'is-error' },
+  { kind: 'access', tags: ['5MB · 20,000행'], more: null, results: ['국내 · 해외', '미등록 · 제외', '오류 · 제외'], tone: 'is-error' },
 ] as const
 
 test('다섯 종류 — 형식 태그 줄 · 대조 칸이 같은 자리에 보이고 안내 문장은 없다 (R-323)', async ({ page }) => {
@@ -49,7 +49,8 @@ test('다섯 종류 — 형식 태그 줄 · 대조 칸이 같은 자리에 보�
     for (const t of k.tags) await expect(tags.locator(':scope > li', { hasText: t }).first()).toBeVisible()
 
     if (k.more) {
-      const [label, n, item] = k.more
+      // 줄 수 — 자산은 변경할 수 있는 위치별 묶음 7줄에 이름 13개(리뷰 R-415)
+      const [label, n, item, lines] = k.more
       const summary = tags.locator('summary', { hasText: label })
       await expect(summary).toHaveText(`${label} ${n}`)
       const list = tags.locator('details').filter({ has: page.locator('summary', { hasText: label }) }).locator(':scope > ul')
@@ -59,7 +60,7 @@ test('다섯 종류 — 형식 태그 줄 · 대조 칸이 같은 자리에 보�
       await page.keyboard.press('Enter')
       await expect(list).toBeVisible()
       await expect(list).toContainText(item)
-      await expect(list.locator('li:not(.import-guide__note)')).toHaveCount(n)
+      await expect(list.locator('li:not(.import-guide__note)')).toHaveCount(lines)
       await page.keyboard.press('Enter')
       await expect(list).toBeHidden()
       await summary.blur()

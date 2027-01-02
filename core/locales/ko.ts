@@ -1579,6 +1579,9 @@ export const importFlowText = {
   noFile: 'CSV 파일을 선택해야 합니다.',
   row: (n: number) => `${n}행`,
   more: (n: number) => `외 ${n}건`,
+  /** 이름이 다른 열(screens/integrity "제외되는 열의 안내", 리뷰 R-415) — 이름이 셋을 넘으면 "외 n개" */
+  unknown: (cols: readonly string[]) =>
+    `모르는 열 ${cols.length}개 · ${cols.slice(0, 3).join(' · ')}${cols.length > 3 ? ` 외 ${cols.length - 3}개` : ''} — 가져오지 않습니다.`,
   /** 적용 버튼 — 빼는 행이 있으면 "충돌 n행 · 오류 n행을 빼고 m건 적용"(0 인 항목은 생략) */
   apply: (skip: readonly { label: string; n: number }[], m: number, unit: string) => {
     const left = skip.filter((s) => s.n > 0).map((s) => `${s.label} ${s.n}행`)

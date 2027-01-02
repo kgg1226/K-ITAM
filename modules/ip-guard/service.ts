@@ -7,6 +7,7 @@
 import { createHash } from 'node:crypto'
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/core/infra/db'
+import { decodeCsv } from '@/core/domain/csv/decode'
 import { CsvError, parseCsv } from '@/core/domain/csv/parse'
 import { toCsv } from '@/core/domain/csv/write'
 import { ipKey, isPrivateIp } from '@/core/domain/ip/addr'
@@ -639,17 +640,12 @@ function regionText(country: string | null, city: string | null): string | null 
 
 type AccessFileRow = { rowNo: number; at: string; email: string; ip: string; device: string }
 
-function readAccessCsv(bytes: Uint8Array): AccessFileRow[] {
+function readAccessCsv(bytes: Uint8Array): { rows: AccessFileRow[]; unknown: string[] } {
   if (bytes.byteLength > ACCESS_IMPORT_MAX_BYTES) throw new Invalid(ko.access.importTooBig)
-  let text: string
-  try {
-    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
-  } catch {
-    throw new Invalid('UTF-8 로 저장한 CSV 만 받습니다. 엑셀이면 "CSV UTF-8" 로 저장하십시오.')
-  }
   let table: string[][]
   try {
-    table = parseCsv(text)
+    // UTF-8 · CP949 해석은 가져오기 다섯 종류가 같은 함수다(리뷰 R-415)
+    table = parseCsv(decodeCsv(bytes))
   } catch (e) {
     if (e instanceof CsvError) throw new Invalid(e.message)
     throw e
@@ -662,9 +658,10 @@ function readAccessCsv(bytes: Uint8Array): AccessFileRow[] {
     throw new Invalid(ko.access.importMissing(head.missing.map((c) => names[c]).join(' · ')))
   }
   const cell = (r: string[], c: AccessColumn) => (head.at[c] === undefined ? '' : (r[head.at[c]!] ?? '').trim())
-  return table.slice(1)
+  const rows = table.slice(1)
     .map((r, i) => ({ rowNo: i + 2, at: cell(r, 'at'), email: cell(r, 'email'), ip: cell(r, 'ip'), device: cell(r, 'device') }))
     .filter((r) => r.at || r.email || r.ip || r.device)
+  return { rows, unknown: head.unknown }
 }
 
 type JudgedAccess =
@@ -720,7 +717,7 @@ async function judgeAccessFile(ctx: Ctx, rows: AccessFileRow[], cityCheck: boole
   return draft.filter((d) => d.kind !== 'ROW' || !have.has(`${d.personId}|${d.at.toISOString()}|${d.ip}`))
 }
 
-function accessPreviewOf(rows: readonly JudgedAccess[], geo: boolean): AccessImportPreviewDto {
+function accessPreviewOf(rows: readonly JudgedAccess[], geo: boolean, unknown: string[]): AccessImportPreviewDto {
   const counts = { domestic: 0, abroad: 0, unregistered: 0, error: 0 }
   for (const r of rows) {
     if (r.kind === 'ERROR') counts.error++
@@ -732,6 +729,7 @@ function accessPreviewOf(rows: readonly JudgedAccess[], geo: boolean): AccessImp
     counts,
     problems: rows.flatMap((r) => (r.kind === 'ROW' ? [] : [{ rowNo: r.rowNo, reason: r.reason }])),
     geo,
+    unknown,
     fingerprint: createHash('sha256').update(JSON.stringify(rows, (_k, v) => (typeof v === 'bigint' ? String(v) : v))).digest('hex'),
   }
 }
@@ -740,7 +738,8 @@ function accessPreviewOf(rows: readonly JudgedAccess[], geo: boolean): AccessImp
 export async function getAccessImportPreview(ctx: Ctx, bytes: Uint8Array, now = new Date()): Promise<AccessImportPreviewDto> {
   requireAccess(ctx)
   const { cityCheck } = await requireOn()
-  return accessPreviewOf(await judgeAccessFile(ctx, readAccessCsv(bytes), cityCheck, now), geoSourcePath() !== null)
+  const file = readAccessCsv(bytes)
+  return accessPreviewOf(await judgeAccessFile(ctx, file.rows, cityCheck, now), geoSourcePath() !== null, file.unknown)
 }
 
 /**
@@ -752,8 +751,9 @@ export async function applyAccessImport(
 ): Promise<AccessImportApplyDto> {
   requireAccess(ctx)
   const { cityCheck } = await requireOn()
-  const rows = await judgeAccessFile(ctx, readAccessCsv(input.bytes), cityCheck, now)
-  const preview = accessPreviewOf(rows, geoSourcePath() !== null)
+  const file = readAccessCsv(input.bytes)
+  const rows = await judgeAccessFile(ctx, file.rows, cityCheck, now)
+  const preview = accessPreviewOf(rows, geoSourcePath() !== null, file.unknown)
   if (preview.fingerprint !== input.fingerprint) return { applied: false, preview }
   const take = rows.filter((r): r is Extract<JudgedAccess, { kind: 'ROW' }> => r.kind === 'ROW')
   const batchId = crypto.randomUUID()
