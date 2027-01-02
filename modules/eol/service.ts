@@ -223,7 +223,7 @@ export async function confirmEol(
   const row = rows.find((r) => r.assetId === input.assetId)
   if (!row) throw new NotFound()
   if (row.verdict === 'HOLD') {
-    throw new Invalid('상위 OS 지원을 먼저 등록해야 확인할 수 있습니다.')
+    throw new Invalid('설치 가능한 최신 OS를 먼저 등록하십시오.')
   }
 
   // eol_review 행이 곧 이력이다 — change_log 를 따로 남기지 않는다(03-service "이력을 따로
@@ -244,7 +244,7 @@ export async function confirmEol(
   )
 }
 
-// ── 하드웨어 상위 OS 지원 ──────────────────────────────────
+// ── 모델별 설치 가능한 최신 OS(hw_support) ──────────────────────────────────
 
 export async function listHwSupport(ctx: Ctx): Promise<HwSupportDto[]> {
   requireRead(ctx)
@@ -258,7 +258,7 @@ export async function listHwSupport(ctx: Ctx): Promise<HwSupportDto[]> {
 function assertMaxOs(raw: string): string {
   const v = raw.trim()
   if (!parseMaxOs(v)) {
-    throw new Invalid(`상위 OS 는 제품과 릴리스를 함께 입력하십시오. 예: windows 11-24h2`)
+    throw new Invalid('설치 가능한 최신 OS는 제품과 릴리스를 함께 입력하십시오. 예: windows 11-24h2')
   }
   return v
 }

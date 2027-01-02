@@ -5,7 +5,7 @@ import { ADMIN, ensureAdminPerson, overflowsX, uniqueTag, watchErrors } from './
  * 리뷰 R-228 — 보안 지원 종료 · 폐기 · 계정 관리 · 공용계정에 남은 설명 · 안내 문장(03-decisions 13-247,
  * design-system v3.9 "화면 글", QA 2026-12-20 #1).
  * - 네 화면 모두 머리 설명이 없다.
- * - 보안 지원 종료: 하드웨어 상위 OS 구획 설명은 제목의 `title` 로만, 빈 상태는 첫 줄만.
+ * - 보안 지원 종료: 모델별 설치 가능한 최신 OS 구획 설명은 제목의 `title` 로만, 빈 상태는 첫 줄만.
  * - 공용계정 만들기 칸의 접근 가능자 안내는 조작 칸 옆 조건 안내라 그대로 둔다(PR 에 판단으로 적음).
  * 이름은 지어낸 값, 메일은 example.com. 캡처는 `SHOT_DIR` 이 있을 때만(docs/review/captures/r228/).
  */
@@ -19,7 +19,7 @@ const GONE = [
   // 계정 관리
   '소프트웨어별 사용자 계정을 관리합니다', '내게 할당된 계정입니다', '이 목록은 조회 전용입니다',
 ]
-const HW_TITLE = '이 모델이 올라갈 수 있는 가장 높은 OS 입니다. 신규 OS 발표 시 직접 갱신합니다.'
+const HW_TITLE = '이 모델에 설치할 수 있는 가장 최신 OS입니다. 새 OS가 발표되어도 자동으로 변경되지 않습니다.'
 const ACCESS_NEEDED = '책임자가 변경될 때는 이관받는 사람이 이관 확인에서 접근 가능자 명단을 함께 적어야 합니다.'
 
 async function shot(page: Page, name: string) {
@@ -68,7 +68,7 @@ test('네 화면 — 머리 설명 · 안내 문장이 없고 정의는 제목 t
   await sharedAccount(page, tag)
   await page.setViewportSize({ width: 1280, height: 900 })
 
-  // 보안 지원 종료 — 하드웨어 상위 OS 한 줄을 넣어 값이 있는 구획을 본다
+  // 보안 지원 종료 — 모델별 설치 가능한 최신 OS 한 줄을 넣어 값이 있는 구획을 본다
   await light(page, '/ko/eol')
   await noHelp(page, '보안 지원 종료')
   await expect(page.locator('.eol__hw header h2')).toHaveAttribute('title', HW_TITLE)
