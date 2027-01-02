@@ -45,7 +45,7 @@ export function OsPickFields({
 
   function pickProduct(v: string) {
     if (v === FREE) {
-      onPick(toFree(pick))
+      onPick(toFree(pick, detail))
       // 선택 칸 아래에 나타나는 OS 이름 칸으로 포커스를 이동한다 — 그려진 뒤에
       requestAnimationFrame(() => freeName.current?.focus())
       return

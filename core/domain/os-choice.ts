@@ -177,23 +177,33 @@ export function withProduct(choices: readonly OsProductChoice[], product: string
 }
 
 /**
- * OS 선택 칸을 변경했을 때(screens/lifecycle "OS 선택"). 선택한 OS 를 다른 OS(또는 "—")로 변경하면 상세 버전 · 버전 · 에디션을 함께 비우고
- * "자동" 태그를 삭제한다 — 비우지 않으면 Windows 의 빌드 번호가 Ubuntu 자산에 저장된다. 같은 화면에서 이전 OS 를 다시 선택하면
- * 그 OS 에 있던 값(입력한 상세 버전 포함)을 다시 표시한다. OS 가 "—" 이거나 직접 입력일 때 입력한 상세 버전은 유지하고 그 값으로 버전을 선택한다
+ * OS 선택 칸에서 목록의 OS 나 "—" 를 선택했을 때(screens/lifecycle "OS 선택"). 선택한 OS 나 직접 입력한 OS 를 다른 OS 로 변경하면
+ * 상세 버전 · 버전 · 에디션을 함께 비우고 "자동" 태그를 삭제한다 — 비우지 않으면 Windows 의 빌드 번호가 Ubuntu 자산에 저장된다.
+ * 같은 화면에서 이전 OS 를 다시 선택하면 그 OS 에 있던 값(입력한 상세 버전 포함)을 다시 표시한다.
+ * OS 가 "—" 일 때 입력한 상세 버전과, 직접 입력한 OS 이름이 선택한 OS 와 같을 때(저장된 에디션을 해석하지 못해 직접 입력으로 열린 자산)의
+ * 상세 버전은 유지하고 그 값으로 버전을 선택한다
  */
 export function switchProduct(
   choices: readonly OsProductChoice[], s: OsPick, product: string, detail: string,
 ): { pick: OsPick; detail: string } {
-  const kept: Record<string, KeptOs> = { ...(s.kept ?? {}) }
-  const from = s.mode === 'pick' ? s.product : ''
-  if (from) kept[from] = { release: s.release, edition: s.edition, detail, auto: s.auto, manual: s.manual }
+  const kept = keep(s, detail)
+  const sameFree = s.mode === 'free' && !!product && normalizeOs(s.product, '', '').product === product
+  if (sameFree) return { pick: { ...withProduct(choices, product, detail), kept }, detail }
   const back = product ? kept[product] : undefined
   if (back) {
     const { detail: d, ...rest } = back
     return { pick: { mode: 'pick', product, ...rest, kept }, detail: d }
   }
-  const next = from ? '' : detail
+  const clear = s.mode === 'free' || !!s.product
+  const next = clear ? '' : detail
   return { pick: { ...withProduct(choices, product, next), kept }, detail: next }
+}
+
+/** 목록에서 선택한 OS 의 지금 값을 남긴다 — 다른 OS · 직접 입력으로 변경한 뒤 다시 선택하면 표시한다 */
+function keep(s: OsPick, detail: string): Record<string, KeptOs> {
+  const kept: Record<string, KeptOs> = { ...(s.kept ?? {}) }
+  if (s.mode === 'pick' && s.product) kept[s.product] = { release: s.release, edition: s.edition, detail, auto: s.auto, manual: s.manual }
+  return kept
 }
 
 /** 버전을 직접 선택했을 때 — "자동" 태그를 삭제하고, 그 버전에 없는 에디션은 비운다 */
@@ -203,8 +213,11 @@ export function withRelease(choices: readonly OsProductChoice[], s: OsPick, rele
   return { ...s, release, edition, auto: false, manual: true }
 }
 
-/** 직접 입력으로 바꿀 때 — 버전과 에디션은 이미 선택한 값을 유지하고 OS 이름은 비운다 */
-export const toFree = (s: OsPick): OsPick => ({ ...s, mode: 'free', product: '', auto: false, manual: false })
+/**
+ * 직접 입력으로 바꿀 때 — 버전 · 에디션 · 상세 버전은 이미 선택한 값을 유지하고 OS 이름은 비운다.
+ * 목록에서 선택했던 값은 남겨 두어 그 OS 를 다시 선택하면 표시한다
+ */
+export const toFree = (s: OsPick, detail = ''): OsPick => ({ ...s, mode: 'free', product: '', auto: false, manual: false, kept: keep(s, detail) })
 
 /**
  * 선택한 버전과 상세 버전이 다르면 상세 버전이 가리키는 버전(주황색 한 줄 "상세 버전은 11 24H2의 번호입니다.").

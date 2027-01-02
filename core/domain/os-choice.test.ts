@@ -147,12 +147,28 @@ describe('switchProduct', () => {
     expect(s.pick).toMatchObject({ product: 'windows', release: '11-24h2', auto: true })
   })
 
-  it('직접 입력으로 변경하면 값을 유지하고, 직접 입력에서 OS 를 선택해도 상세 버전을 유지한다', () => {
+  it('직접 입력으로 변경하면 값을 유지하고, 직접 입력에서 다른 OS 를 선택하면 비운다', () => {
     const w = win()
-    const f = toFree(w.pick)
+    const f = toFree(w.pick, w.detail)
     expect(f).toMatchObject({ mode: 'free', release: '11-24h2', edition: 'w' })
-    const back = switchProduct(choices, f, 'macos', '26.2')
-    expect(back.detail).toBe('26.2')
-    expect(back.pick).toMatchObject({ product: 'macos', release: '26', auto: true })
+    const u = switchProduct(choices, { ...f, product: 'CentOS' }, 'ubuntu', w.detail)
+    expect(u.detail).toBe('')
+    expect(u.pick).toMatchObject({ product: 'ubuntu', release: '', edition: '', auto: false })
+  })
+
+  it('Windows → 직접 입력 → Windows: 남겨 둔 값을 다시 표시한다', () => {
+    const w = win()
+    const f = toFree(w.pick, w.detail)
+    const back = switchProduct(choices, f, 'windows', '')
+    expect(back.detail).toBe('26100.10253')
+    expect(back.pick).toMatchObject({ mode: 'pick', product: 'windows', release: '11-24h2', edition: 'w', auto: true })
+  })
+
+  it('직접 입력으로 열린 Windows 자산에서 Windows 를 선택하면 상세 버전을 유지하고 그 값으로 버전을 선택한다', () => {
+    const opened = openOs(choices, { osProduct: 'Windows', osRelease: '11 23H2', osEdition: 'Pro' })
+    expect(opened.mode).toBe('free')
+    const s = switchProduct(choices, opened, 'windows', '26100.10253')
+    expect(s.detail).toBe('26100.10253')
+    expect(s.pick).toMatchObject({ mode: 'pick', product: 'windows', release: '11-24h2', auto: true })
   })
 })
