@@ -126,7 +126,7 @@ id, name(유일), ciaC, ciaI, ciaA, order, version, createdAt, updatedAt. 자산
 
 ### people_sync_seen — 공급자 사용자를 마지막으로 본 시각 (2026-12-25, 03-flows 14-3 · 03-decisions 13-357 · 리뷰 R-300)
 
-provider(`GOOGLE` · `MICROSOFT`) · email(소문자, 기본 이메일과 별칭 모두 행 하나씩) — 묶음 기본키. active(마지막으로 볼 때 활성) · firstSeenAt · lastSeenAt. "목록에 없음 · 전에 보인 적 있음" 판정에 쓴다. 목록을 끝까지 받은 실행만 쓴다. 사람을 파기하면 그 사람의 이메일 행을 같은 트랜잭션에서 삭제한다. 소유 모듈은 directory.
+provider(`GOOGLE` · `MICROSOFT`) · email(소문자, 기본 이메일과 별칭 모두 행 하나씩) — 묶음 기본키. active(마지막으로 볼 때 활성) · firstSeenAt · lastSeenAt · lastLoginAt? · accountCreatedAt?. "목록에 없음 · 전에 보인 적 있음" 판정에 쓴다. 뒤의 두 컬럼은 Google 의 마지막 로그인과 계정 생성 시각이며(2027-01-02, 03-decisions 13-470 · 리뷰 R-436) 오래 로그인하지 않은 계정의 판정(`docs/flows/account-sync.md`)에만 사용한다. 로그인 기록이 없으면 `lastLoginAt` 만 비어 있고, Microsoft 는 둘 다 비어 있다. 목록을 끝까지 받은 실행만 쓴다. 사람을 파기하면 그 사람의 이메일 행을 같은 트랜잭션에서 삭제한다. 소유 모듈은 directory.
 
 ### people_sync_excluded — 대상 아님 이메일 (2026-12-25, 리뷰 R-300)
 
