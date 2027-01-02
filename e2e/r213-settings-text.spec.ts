@@ -61,6 +61,11 @@ test('분실 신고 — 머리 설명이 없다 (R-213)', async ({ page }) => {
 test('조직도 — 조직을 고르기 전 오른쪽에 조작 안내가 없다 (R-213)', async ({ page }) => {
   const errors = watchErrors(page)
   await page.setViewportSize({ width: 1280, height: 900 })
+  // 조직이 하나뿐이면 그 조직을 바로 펼친다(org-tree "solo") — 실행 순서와 관계없이 둘 이상이 되게 한다
+  const orgs = (await (await page.request.get('/api/directory/orgs')).json()) as unknown[]
+  for (let i = orgs.length; i < 2; i++) {
+    expect((await page.request.post('/api/directory/orgs', { data: { parentId: null, name: `예시 설정팀 ${uniqueTag(6)}` } })).ok()).toBe(true)
+  }
   await page.goto('/ko/settings/org')
   await expect(page.getByRole('link', { name: '조직 추가' })).toBeVisible()
   await expect(page.getByRole('region', { name: '조직 상세' })).toHaveText('')

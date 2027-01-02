@@ -181,7 +181,7 @@ export function AttrEdit({ data, closeHref, emptyHref }: {
       </div>
 
       {type === 'select' && (
-        <fieldset className="attr-edit__options">
+        <fieldset className="attr-edit__options" data-leave-value={options.map((o) => o.value).join('|')}>
           <legend>{ko.attrOptions}</legend>
           {options.length > 0 && (
             <ol className="attr-edit__option-list">

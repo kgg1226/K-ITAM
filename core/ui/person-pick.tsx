@@ -260,7 +260,7 @@ export function PersonPick({ id, name, source, value, onChange, skip = [], requi
   useOutside(root, open, close)
   const pop = useKeepInView<HTMLDivElement>(open)
   return (
-    <div className="pick pick--one" ref={root} data-defer-submit={submitOnChange ? '' : undefined}>
+    <div className="pick pick--one" ref={root} data-leave-value={now?.id ?? ''} data-defer-submit={submitOnChange ? '' : undefined}>
       <div className="pick__field">
         <button
           id={id} type="button" className="pick__value" aria-expanded={open} aria-label={`${label}: ${now?.name ?? emptyLabel ?? ''}`} aria-describedby={describedBy} disabled={disabled}
@@ -350,7 +350,7 @@ export function PersonPickChips({ source, value, onChange, label, disabled, tool
   return (
     // Tab 으로 다음 칸 · [저장] 에 가면 후보를 닫는다 — 열린 채 남으면 초점이 간 버튼을 덮는다. 후보 · 스크롤 막대를 누를 때(relatedTarget 없음)는 그대로
     <div
-      className="pick pick--many" role="group" aria-label={label} ref={root}
+      className="pick pick--many" role="group" aria-label={label} ref={root} data-leave-value={value.map((x) => x.id).sort().join('|')}
       onBlur={(e) => { if (open && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) close() }}
     >
       {tools?.({ results: open && typed && fresh ? items : null })}

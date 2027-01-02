@@ -22,7 +22,7 @@ function ScoreSeg({ label, value, onChange, disabled, titles }: {
   return (
     <div className="role__score">
       <span className="role__score-label">{label}</span>
-      <div className="lv-seg" role="group" aria-label={label}>
+      <div className="lv-seg" role="group" aria-label={label} data-leave-value={value}>
         {GRADES.map((g) => (
           <button
             key={g} type="button" disabled={disabled}
