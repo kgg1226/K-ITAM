@@ -1991,7 +1991,7 @@ export async function rejectAssetManager(ctx: Ctx, input: { assetId: string; not
 }
 
 /**
- * 사람들이 관리 책임자로 맡은 자산(`managedBy`, 04-architecture). 최고 관리자 설정의 "관리 책임자" 칸과 실제 권한
+ * 사람들이 관리 책임자로 맡은 자산(`managedBy`, 04-architecture). 계정 화면의 "관리 책임자" 칸과 실제 권한
  * 내보내기의 근거가 쓴다. 폐기한 자산은 맡을 일이 없어 뺀다.
  */
 export async function listManagedAssets(_ctx: Ctx, personIds: string[]): Promise<Map<string, { id: string; label: string }[]>> {

@@ -1,18 +1,17 @@
-// 최고 관리자 설정 › 권한 그룹(screens.md "최고 관리자 설정", 시안 SuperAdminGroups, 03-flows 22). 최고 관리자만.
+// 관리자 설정 › 권한 그룹(screens.md "관리자 설정", 시안 SuperAdminGroups, 03-flows 22). 최고 관리자만.
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { orNotFound, uuidOr404 } from '@/core/http/page-guard'
 import { canManagePermissions } from '@/core/domain/auth/policy'
 import { getGroup, listGroups } from '@/core/app/access/admin'
-import { tabsOf } from '@/core/slots'
-import { Tabs } from '@/core/ui/tabs'
-import { PageHead } from '@/core/ui/page-head'
+import { adminSettingsHead } from '@/core/app/settings/admin-head'
+import { AdminSettingsHead } from '@/core/ui/admin-settings-head'
 import { GroupEditor } from '@/core/ui/admin-groups'
-import { adminText as t } from '@/core/locales/ko'
+import { adminText as t, settingsText } from '@/core/locales/ko'
 
 /** 브라우저 탭 제목 — 화면 머리와 같은 상수(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
-export const metadata = { title: t.title }
+export const metadata = { title: settingsText.adminTitle }
 
 export default async function AdminGroupsPage(props: {
   params: Promise<{ locale: string }>
@@ -30,8 +29,7 @@ export default async function AdminGroupsPage(props: {
 
   return (
     <section className="admin">
-      <PageHead title={t.title} />
-      <Tabs items={tabsOf(ctx, '/admin/groups')} current="/admin/groups" locale={locale} />
+      <AdminSettingsHead head={await adminSettingsHead(ctx)} current="/admin/groups" locale={locale} />
 
       <div className="admin__grid">
         <aside className="card admin__list">

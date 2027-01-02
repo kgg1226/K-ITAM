@@ -10,6 +10,9 @@ export const ko = {
   // ── 접속 위치 기록(screens "접속 위치", 03-flows 30, 03-decisions 13-257 · 리뷰 R-195) ──
   access: {
     title: '접속 위치',
+    /** 머리의 버튼(최고 관리자만)과 그 화면의 제목 — 켜기 · 끄기 · 공지문 · 근무지 */
+    settingOpen: '설정',
+    settingTitle: '접속 위치 설정',
     stateOff: '꺼짐',
     stateOn: '켜짐',
     stateNotice: (day: string, method: string) => `공지 ${day} · ${method}`,
