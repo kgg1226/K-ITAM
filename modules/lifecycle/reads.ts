@@ -452,6 +452,18 @@ export async function listAuditGoneIdsIn(
 }
 
 /**
+ * 받은 자산 중 실사 자동 확인을 할 수 있는 것 — 사고 상태가 `NONE` 이고 폐기하지 않은 자산(docs/flows/inventory-audit "자동 확인",
+ * 13-469 · 리뷰 R-435). 분실 신고한 기기가 접속해도 판정은 담당자가 한다. `listAuditGoneIdsIn` 과 같이 받은 `tx` 로 읽고 권한 판정이 없다.
+ */
+export async function listAuditAutoIdsIn(tx: Prisma.TransactionClient, ids: readonly string[]): Promise<Set<string>> {
+  if (ids.length === 0) return new Set()
+  const rows = await tx.asset.findMany({
+    where: { id: { in: [...new Set(ids)] }, incidentStatus: 'NONE', opStatus: { not: 'DISPOSED' } }, select: { id: true },
+  })
+  return new Set(rows.map((r) => r.id))
+}
+
+/**
  * 실사 조사 대상의 판정 결과(docs/screens/inventory-audit "폐기한 자산과 판정이 끝난 자산", 13-428 · 리뷰 R-385) — 자산마다 승격 시각
  * 뒤의 **첫** 판정(분실 확정 `LOST_CONFIRM` · 종결 `LOST_DISMISS`). 이후 같은 자산에 다른 사고가 신고되어 다시 판정해도 이 회차의 결과는
  * 변경되지 않는다. 판정 전이면 맵에 없다.

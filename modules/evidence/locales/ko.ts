@@ -1,5 +1,5 @@
 // 화면 문구를 한곳에 모은다. JSX 에 한국어를 직접 박지 않는다.
-import { common } from '@/core/locales/ko'
+import { common, endpointText } from '@/core/locales/ko'
 import { countText } from '@/core/domain/money-view'
 
 export const ko = {
@@ -17,6 +17,8 @@ export const ko = {
   exportSource: { ui: '화면', csv: 'CSV', api: 'API', system: '시스템' } as Record<string, string>,
   exportYes: '예',
   exportNo: '아니요',
+  /** 실사 결과의 확인자 칸 — 자동으로 확인한 항목(docs/flows/inventory-audit "자동 확인", 리뷰 R-435) */
+  auditAutoChecker: (provider: string) => `자동(${endpointText.providerShort[provider] ?? provider})`,
   exportReadyTitle: (period: string) => `${period} 월간 내보내기를 만들었습니다`,
   exportReadyBody: (period: string, files: number) => `${period} 말일 기준 묶음(파일 ${files}개)을 만들었습니다. 내보내기 화면에서 받습니다.`,
   exportFailTitle: (period: string) => `${period} 월간 내보내기를 만들지 못했습니다`,

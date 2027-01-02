@@ -162,6 +162,21 @@ describe('즉시 내보내기 — 세 대상의 칸 · 범위', () => {
     expect([checked['결과'], checked['사용자'], checked['확인한 사람']]).toEqual(['확인함', '김*원', '박*리'])
     expect(rows.find((x) => x['이름'] === '예비 노트북')!['결과']).toBe('아직')
   })
+
+  it('자동으로 확인한 항목의 확인한 사람 칸은 "자동(Intune)" 이다(docs/flows/inventory-audit "자동 확인", 리뷰 R-435)', async () => {
+    const { a } = await seed()
+    process.env.ENDPOINT_PROVIDER = 'intune'
+    try {
+      await prisma.endpointStatus.create({ data: { assetId: a.id, provider: 'INTUNE', lastSeenAt: new Date(), collectedAt: new Date() } })
+      await createAuditRound(admin, { name: '2026 연간 실사' })
+    } finally {
+      delete process.env.ENDPOINT_PROVIDER
+    }
+    const rows = rowsOf(unzip((await createInstantExport(admin, { targets: ['audit'], mask: true })).bytes).get('자산 실사 결과.csv')!)
+    const auto = rows.find((x) => x['이름'] === '업무 노트북')!
+    expect([auto['결과'], auto['확인한 사람']]).toEqual(['확인함', '자동(Intune)'])
+    expect(rows.find((x) => x['이름'] === '예비 노트북')!['확인한 사람']).toBe('')
+  })
 })
 
 describe('생성 기록 · 서버에 남지 않음 · 권한', () => {

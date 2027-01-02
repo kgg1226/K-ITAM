@@ -4,6 +4,9 @@ import type { PageRange } from '@/core/domain/page-range'
 
 export type AuditStatus = 'PENDING' | 'CHECKED' | 'MISSING' | 'ESCALATED'
 
+/** 자동 확인의 공급자(docs/flows/inventory-audit "자동 확인", 13-469 · 리뷰 R-435) */
+export type AuditAutoProvider = 'INTUNE' | 'JAMF'
+
 export type AuditItemDto = {
   id: string
   assetId: string
@@ -23,6 +26,8 @@ export type AuditItemDto = {
   escalatedAt: string | null
   /** 조사 대상의 판정 결과 — 승격 뒤 첫 판정(분실 확정 · 종결). 판정 전이면 칸이 없다(13-428 · 리뷰 R-385) */
   verdict?: 'LOST' | 'CLOSED'
+  /** 자동으로 확인한 항목의 근거 — 공급자와 확인 당시 마지막 접속 한국 날짜. 사람이 확인했으면 칸이 없다(리뷰 R-435) */
+  auto?: { provider: AuditAutoProvider; seenOn: string }
 }
 
 export type AuditRoundSummaryDto = {
@@ -42,6 +47,8 @@ export type AuditRoundSummaryDto = {
   excluded: number
   /** 회차를 시작한 뒤 분실로 확정해 위 건수에서 뺀 확인 전 · 유예 중 항목 수(13-461 · 리뷰 R-428) — 같은 title */
   excludedLost: number
+  /** 자동으로 확인한 항목 수 — "n대 중 m대 확인(자동 k대)", 0 이면 괄호를 그리지 않는다(리뷰 R-435) */
+  auto: number
 }
 
 export type AuditRoundDto = AuditRoundSummaryDto & { items: AuditItemDto[] }
@@ -64,8 +71,10 @@ export type AuditExportDto = {
   items: {
     assetId: string
     status: AuditStatus
-    /** 확인한 로그인 계정 id */
+    /** 확인한 로그인 계정 id — 자동으로 확인했으면 비어 있다 */
     checkedBy: string | null
+    /** 자동으로 확인한 공급자 — 확인자 칸 "자동(Intune)"(리뷰 R-435) */
+    autoProvider: AuditAutoProvider | null
     /** KST 'YYYY-MM-DD HH:mm' */
     checkedAt: string | null
     /** 'YYYY-MM-DD'(한국 날짜) */

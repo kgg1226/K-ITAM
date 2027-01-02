@@ -25,6 +25,9 @@ model AuditItem {
   /// 마감 시각 + 1개월. MISSING 일 때만.
   graceUntil  DateTime?       @map("grace_until")
   escalatedAt DateTime?       @map("escalated_at")
+  /// 자동 확인의 근거(03-decisions 13-469 · 리뷰 R-435) — 공급자(INTUNE · JAMF)와 확인 당시 기기의 마지막 접속 시각. 둘은 함께 저장하고, 사람이 확인한 항목은 비운다
+  autoProvider String?        @map("auto_provider")
+  autoSeenAt   DateTime?      @map("auto_seen_at")
   round       AuditRound      @relation(fields: [roundId], references: [id])
   asset       Asset           @relation(fields: [assetId], references: [id])
 

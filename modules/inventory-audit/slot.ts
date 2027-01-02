@@ -20,5 +20,11 @@ export const slot: Slot = {
       cron: '0 3 * * *',
       run: async () => (await import('./service')).runAuditEscalation(),
     },
+    {
+      // PC 관리 프로그램에 최근 접속한 기기를 확인한다 — 기기 수집(06:00) 다음(docs/flows/inventory-audit "자동 확인", 13-469 · 리뷰 R-435)
+      name: 'audit-auto-check',
+      cron: '15 6 * * *',
+      run: async () => (await import('./service')).runAuditAutoCheck(),
+    },
   ],
 }

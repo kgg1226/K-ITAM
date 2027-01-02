@@ -227,7 +227,7 @@ describe('즉시 내보내기 — 변경 이력 화면에서 들고 온 거르�
 describe('즉시 내보내기 — 로그인 이력 파일(03-decisions 13-30)', () => {
   const ilook: InstantLookup = {
     ...look,
-    login: (v) => v, checker: () => null, accountStatus: {}, auditStatus: {},
+    login: (v) => v, checker: () => null, autoChecker: (p) => `자동(${p})`, accountStatus: {}, auditStatus: {},
     loginAccount: (userId, maskedId) => (userId === 'u1' ? '홍*동 (hon***@example.com)' : maskedId),
   }
   it('칸은 시각 · 결과 · 실패 까닭 · 계정 · IP · 기기 · 새 기기 — 등록되지 않은 아이디는 받은 가린 값 그대로, IP 는 가리지 않는다', () => {

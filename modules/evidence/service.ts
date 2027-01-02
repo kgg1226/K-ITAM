@@ -586,6 +586,7 @@ export async function createInstantExport(
     login: (v) => (input.mask ? maskLogin(v) : v),
     // 확인한 사람 — 계정을 찾지 못하면 "알 수 없음 (ID 앞 8자)"(가릴 이름이 없다)
     checker: (id) => (id === null ? null : checkers.has(id) ? name(checkers.get(id)!) : unknownActor(id)),
+    autoChecker: (provider) => ko.auditAutoChecker(provider),
     opStatus: ko.opStatus, eventType: ko.eventType,
     source: ko.exportSource, contractCycle: ko.contractCycle, yes: ko.exportYes, no: ko.exportNo,
     accountStatus: ko.accountStatus, auditStatus: ko.auditStatus,

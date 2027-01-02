@@ -431,6 +431,8 @@ export type InstantLookup = Lookup & {
   login: (v: string | null) => string | null
   /** 실사 항목을 확인한 계정의 이름(가림이면 가린 값) */
   checker: (userId: string | null) => string | null
+  /** 자동으로 확인한 항목의 확인자 칸 — "자동(Intune)"(docs/flows/inventory-audit "자동 확인", 리뷰 R-435) */
+  autoChecker: (provider: string) => string
   accountStatus: Record<string, string>
   auditStatus: Record<string, string>
   /**
@@ -471,7 +473,7 @@ export function instantAuditFile(audit: AuditExportDto, assets: Map<string, Asse
     .map(({ i, a }) => [
       audit.round.name, a?.assetNo ?? null, a?.name ?? null, a ? look.classPath(a.classId) : null,
       a ? look.person(a.holderId)?.name ?? null : null, look.auditStatus[i.status] ?? i.status,
-      look.checker(i.checkedBy), i.checkedAt, i.graceUntil,
+      i.autoProvider ? look.autoChecker(i.autoProvider) : look.checker(i.checkedBy), i.checkedAt, i.graceUntil,
     ])
   return { name: INSTANT_FILES.audit, text: toCsv(header, rows), rows: rows.length, columns: header }
 }

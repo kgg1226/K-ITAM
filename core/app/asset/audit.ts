@@ -51,6 +51,23 @@ export async function recordAuditMissMany(repos: Repos, input: { assetIds: reado
 }
 
 /**
+ * 실사 자동 확인을 일괄로(docs/flows/inventory-audit "자동 확인", 13-469 · 리뷰 R-435) — 자산마다 `recordAuditCheck` 와 같은 표시 해제 ·
+ * `AUDIT_CHECK` 한 줄을 남기되 수행자 없음 · `source` `system` 이다. 조회 · 갱신 · 이력을 묶어 보낸다(`recordAuditMissMany` 와 같은 꼴).
+ */
+export async function recordAuditCheckMany(repos: Repos, input: { assetIds: readonly string[] }) {
+  if (input.assetIds.length === 0) return
+  const befores = await repos.asset.findManyByIds(input.assetIds)
+  if (befores.length !== new Set(input.assetIds).size) throw new NotFound('asset')
+  const flagged = befores.filter((b) => b.auditUnchecked)
+  await repos.asset.setAuditUncheckedMany(flagged, false)
+  await repos.event.appendMany(befores.map((before) => ({
+    assetId: before.id, type: 'AUDIT_CHECK' as const, before,
+    after: before.auditUnchecked ? { ...before, auditUnchecked: false } : before,
+    actorId: null, source: 'system' as const,
+  })))
+}
+
+/**
  * 유예가 지난 미확인 자산을 조사 대상으로 올린다 — 사고 상태 `INVESTIGATING`.
  * 이미 다른 사고 상태(분실 의심 등)면 그대로 둔다 — 판정할 자리가 이미 있다(03-flows 9).
  *
