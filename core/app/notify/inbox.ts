@@ -19,6 +19,7 @@ import { listAccountLabels } from '@/core/app/account/names'
 import { writeChangeLog } from '@/core/app/record/change-log'
 import { AREA_LABEL, LEVEL_LABEL, ROLE_LABEL, common } from '@/core/locales/ko'
 import { readSlackKinds } from './index'
+import { lockedUserIds } from '@/core/app/account/locked'
 
 /** 알림함 한 줄. 서버가 화면에 보내는 칸은 이것뿐이다(절대 규칙 2). */
 export type InboxItemDto = {
@@ -268,7 +269,9 @@ async function receiverCandidates(): Promise<Ctx[]> {
     prisma.userPermGroup.findMany({ select: { userId: true }, distinct: ['userId'] }),
     prisma.userPermGrant.findMany({ select: { userId: true }, distinct: ['userId'] }),
   ])
-  const ids = [...new Set([...supers.map((u) => u.id), ...members.map((m) => m.userId), ...grants.map((g) => g.userId)])]
+  // 로그인이 차단된 계정은 고를 거리에 올리지 않는다(13-467 · 리뷰 R-433)
+  const locked = await lockedUserIds(prisma)
+  const ids = [...new Set([...supers.map((u) => u.id), ...members.map((m) => m.userId), ...grants.map((g) => g.userId)])].filter((id) => !locked.has(id))
   return [...(await permsOf(prisma, ids)).values()]
 }
 
@@ -280,11 +283,14 @@ async function receiverCandidates(): Promise<Ctx[]> {
 export async function listReceiverRows(ctx: Ctx): Promise<ReceiverRowDto[]> {
   requireReadSettings(ctx)
   const edit = canAssignNotification(ctx)
-  const [people, set, slack] = await Promise.all([
+  const [people, all, slack, locked] = await Promise.all([
     edit ? receiverCandidates() : Promise.resolve([] as Ctx[]),
     prisma.notificationReceiver.findMany({ select: { kind: true, userId: true } }),
     readSlackKinds(),
+    lockedUserIds(prisma),
   ])
+  // 차단된 계정의 지정은 표에 보이지 않는다 — 저장해도 유지되고 퇴사를 취소하면 다시 받는다(13-467 · 리뷰 R-433, `writeReceivers`)
+  const set = all.filter((r) => !locked.has(r.userId))
   const labels = await listAccountLabels([...new Set([...people.map((c) => c.userId), ...set.map((r) => r.userId)])])
   const named = people
     .map((c) => ({ ctx: c, label: labels.get(c.userId) ?? c.userId }))
@@ -329,6 +335,8 @@ export async function checkReceivers(input: { kind: string; userIds: string[] })
   if (!isAssignableKind(kind)) throw new Invalid(`"${common.notifyKind[kind]}" 알림은 받는 사람이 정해져 있어 선택할 수 없습니다.`)
   const ids = [...new Set(input.userIds)]
 
+  // 로그인이 차단된 계정을 새로 지정할 수 없다. 이미 지정된 차단 계정은 `writeReceivers` 가 그대로 둔다(13-467 · 리뷰 R-433)
+  if ((await lockedUserIds(prisma, ids)).size > 0) throw new Invalid('로그인이 차단된 계정은 수신 계정으로 지정할 수 없습니다.')
   const ctxs = await permsOf(prisma, ids)
   if (ctxs.size !== ids.length) throw new Invalid('없는 계정이 들어 있습니다.')
   const refused = [...ctxs.values()].filter((c) => !canReceive(c, kind))
@@ -346,15 +354,19 @@ export async function checkReceivers(input: { kind: string; userIds: string[] })
  * (절대 규칙 6 — 저장과 이력이 같은 경계). 지금과 같으면 아무것도 적지 않는다 — 바뀌지 않은 종류가 이력에 남지 않게.
  */
 export async function writeReceivers(tx: Prisma.TransactionClient, ctx: Ctx, input: CheckedReceivers): Promise<void> {
-  const { kind, ids } = input
+  const { kind } = input
   const before = (await tx.notificationReceiver.findMany({ where: { kind }, select: { userId: true } }))
     .map((r) => r.userId)
     .sort()
+  // 화면에 없는 차단 계정의 지정은 남긴다 — 퇴사를 취소하면 그대로 받는다(13-467 · 리뷰 R-433)
+  const kept = [...(await lockedUserIds(tx, before))]
+  const ids = [...new Set([...input.ids, ...kept])]
   const after = [...ids].sort()
   if (before.join() === after.join()) return
-  await tx.notificationReceiver.deleteMany({ where: { kind } })
-  if (ids.length > 0) {
-    await tx.notificationReceiver.createMany({ data: ids.map((userId) => ({ kind, userId, assignedBy: ctx.userId })) })
+  await tx.notificationReceiver.deleteMany({ where: { kind, userId: { notIn: ids } } })
+  const added = ids.filter((id) => !before.includes(id))
+  if (added.length > 0) {
+    await tx.notificationReceiver.createMany({ data: added.map((userId) => ({ kind, userId, assignedBy: ctx.userId })) })
   }
   await writeChangeLog(tx, ctx, {
     entity: 'notification_receiver',

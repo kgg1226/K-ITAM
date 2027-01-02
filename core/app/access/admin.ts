@@ -30,6 +30,7 @@ import { loadGuard } from './guard'
 import { isCompanyLoginOn } from './company'
 import { permSnapshots, raisedUsers, reportPrivilegeRaised } from '@/core/app/notify/anomaly'
 import { sameText, partText } from '@/core/infra/text-match'
+import { lockedUserIds } from '@/core/app/account/locked'
 
 type Tx = Prisma.TransactionClient
 
@@ -529,8 +530,13 @@ export type GroupRowDto = { id: string; name: string; builtIn: boolean; members:
 /** 그룹 목록(screens.md "권한 그룹" 왼쪽). 조회 단계만 주는 그룹은 "조회 전용" 으로 보인다. */
 export async function listGroups(ctx: Ctx): Promise<GroupRowDto[]> {
   requireAdmin(ctx)
+  const locked = [...(await lockedUserIds(prisma))]
+  // 인원 수는 로그인이 차단되지 않은 계정만 센다(13-467 · 리뷰 R-433)
   const rows = await prisma.permGroup.findMany({
-    select: { id: true, name: true, builtIn: true, _count: { select: { members: true } }, grants: { select: { level: true } } },
+    select: {
+      id: true, name: true, builtIn: true, grants: { select: { level: true } },
+      _count: { select: { members: { where: { userId: { notIn: locked } } } } },
+    },
     orderBy: [{ builtIn: 'desc' }, { name: 'asc' }],
   })
   return rows.map((g) => ({
@@ -559,7 +565,10 @@ export async function getGroup(ctx: Ctx, id: string): Promise<GroupDto> {
     },
   })
   if (!g) throw new NotFound()
-  const users = await prisma.user.findMany({ where: { id: { in: g.members.map((m) => m.userId) } }, select: { id: true, name: true, email: true } })
+  // 소속 인원에 차단된 계정은 보이지 않는다 — 저장해도 소속은 유지된다(13-467 · 리뷰 R-433, `saveGroup`)
+  const ids = g.members.map((m) => m.userId)
+  const locked = await lockedUserIds(prisma, ids)
+  const users = await prisma.user.findMany({ where: { id: { in: ids.filter((id) => !locked.has(id)) } }, select: { id: true, name: true, email: true } })
   return {
     id: g.id, name: g.name, description: g.description, builtIn: g.builtIn, version: g.version,
     levels: levelsOf(g.grants),
@@ -587,7 +596,10 @@ async function impactOf(
   const { rows, overMax } = groupRows(levels)
   if (overMax.length) throw new Invalid(`선택할 수 없는 단계입니다 — ${overMax.map((a) => AREA_LABEL[a]).join(', ')}.`)
   const current = groupId ? await db.permGroup.findUnique({ where: { id: groupId }, select: { members: { select: { userId: true } } } }) : null
-  const ids = [...new Set([...(current?.members.map((m) => m.userId) ?? []), ...memberIds])]
+  const all = [...new Set([...(current?.members.map((m) => m.userId) ?? []), ...memberIds])]
+  // 차단된 계정은 저장 전 확인에 올리지 않는다 — 로그인할 수 없어 권한이 바뀌어도 쓰이지 않는다(13-467 · 리뷰 R-433)
+  const locked = await lockedUserIds(db, all)
+  const ids = all.filter((id) => !locked.has(id))
   if (ids.length === 0) return []
   const grants = await grantsOf(db, ids)
   const before = effectiveByUser(ids, grants)
@@ -635,7 +647,7 @@ export async function saveGroup(ctx: Ctx, input: SaveGroupInput): Promise<{ id: 
   if (!name) throw new Invalid('그룹 이름을 입력해야 합니다.')
   if (name.length > 40) throw new Invalid('그룹 이름은 40자까지입니다.')
   const description = input.description?.trim() || null
-  const memberIds = [...new Set(input.memberIds)]
+  let memberIds = [...new Set(input.memberIds)]
   const { rows, overMax } = groupRows(input.levels)
   if (overMax.length) throw new Invalid(`선택할 수 없는 단계입니다 — ${overMax.map((a) => AREA_LABEL[a]).join(', ')}.`)
 
@@ -647,6 +659,11 @@ export async function saveGroup(ctx: Ctx, input: SaveGroupInput): Promise<{ id: 
       if (found.length !== memberIds.length) throw new Invalid('없는 계정이 들어 있습니다.')
       if (found.some((u) => isSuperadmin(roleCtx(u.id, u.role)))) throw new Invalid('최고 관리자는 모든 권한을 가지므로 그룹에 넣지 않습니다.')
     }
+    // 화면에 없는 차단 계정의 소속은 유지하고, 차단된 계정을 새로 넣는 요청은 거절한다(13-467 · 리뷰 R-433)
+    const current = input.id ? (await tx.userPermGroup.findMany({ where: { groupId: input.id }, select: { userId: true } })).map((m) => m.userId) : []
+    const lockedNow = await lockedUserIds(tx, [...current, ...memberIds])
+    if (memberIds.some((u) => lockedNow.has(u) && !current.includes(u))) throw new Invalid('로그인이 차단된 계정은 그룹에 넣을 수 없습니다.')
+    memberIds = [...new Set([...memberIds, ...current.filter((u) => lockedNow.has(u))])]
     const affected = await impactOf(tx, input.id, input.levels, memberIds)
     // 권한 상승 알림(13-311) — 이 그룹의 지금 인원과 새 인원 모두를 저장 전후로 맞댄다
     const watched = [...new Set([
@@ -705,21 +722,27 @@ export async function saveGroup(ctx: Ctx, input: SaveGroupInput): Promise<{ id: 
   return { id: saved.id }
 }
 
-/** 그룹 삭제 — **소속 인원이 있으면 막힌다**(02-data-model). 그룹을 지우면 사람의 권한이 말없이 줄어든다. */
+/** 그룹 삭제 — **로그인할 수 있는 소속 인원이 있으면 막힌다**(02-data-model). 그룹을 지우면 사람의 권한이 말없이 줄어든다. */
 export async function deleteGroup(ctx: Ctx, input: { id: string; reason: string }): Promise<void> {
   requireAdmin(ctx)
   const reason = reasonOf(input.reason)
   await prisma.$transaction(async (tx) => {
     const g = await tx.permGroup.findUnique({
-      where: { id: input.id }, select: { name: true, description: true, grants: true, _count: { select: { members: true } } },
+      where: { id: input.id }, select: { name: true, description: true, grants: true, members: { select: { userId: true } } },
     })
     if (!g) throw new NotFound()
-    if (g._count.members > 0) throw new Conflict(`소속 인원이 ${g._count.members}명 있는 그룹은 삭제할 수 없습니다. 먼저 인원을 제외하십시오.`)
+    // 로그인이 차단된 계정만 남았으면 삭제한다 — 그 소속은 변경 전 값에 남긴다(13-467 · 리뷰 R-433)
+    const members = g.members.map((m) => m.userId).sort()
+    const locked = await lockedUserIds(tx, members)
+    const open = members.filter((u) => !locked.has(u)).length
+    if (open > 0) throw new Conflict(`소속 인원이 ${open}명 있는 그룹은 삭제할 수 없습니다. 먼저 인원을 제외하십시오.`)
+    if (members.length > 0) await tx.userPermGroup.deleteMany({ where: { groupId: input.id } })
     await tx.permGroup.delete({ where: { id: input.id } })
     await tx.permissionChange.create({
       data: {
         kind: 'GROUP_GRANT', targetGroupId: input.id, reason, changedBy: ctx.userId,
-        before: { name: g.name, description: g.description, levels: levelsOf(g.grants) }, after: { deleted: true },
+        before: { name: g.name, description: g.description, levels: levelsOf(g.grants), ...(members.length > 0 ? { members } : {}) },
+        after: { deleted: true },
       },
     })
   })
@@ -809,7 +832,7 @@ export async function listPermissionChanges(ctx: Ctx, opts: { take?: number } & 
  */
 export async function listGroupMemberPick(ctx: Ctx, q: string | null): Promise<AccountPickListDto> {
   requireAdmin(ctx)
-  const locked = (await prisma.loginLock.findMany({ select: { userId: true } })).map((l) => l.userId)
+  const locked = [...(await lockedUserIds(prisma))]
   const base: Prisma.UserWhereInput = { role: { not: 'SUPERADMIN' }, id: { notIn: locked } }
   const term = q?.trim() ?? ''
   let where = base

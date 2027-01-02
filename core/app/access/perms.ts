@@ -10,6 +10,7 @@ import { isIpRestricted } from '@/core/domain/auth/policy'
 import { parseVisibility } from '@/core/domain/auth/visibility'
 import { parseFeaturesOn } from '@/core/domain/features'
 import { sameText } from '@/core/infra/text-match'
+import { lockedUserIds } from '@/core/app/account/locked'
 
 /** 트랜잭션 안에서도 밖에서도 부른다. */
 export type Db = Prisma.TransactionClient | typeof prisma
@@ -111,7 +112,7 @@ export async function isIpRestrictedUser(db: Db, userId: string, role: unknown):
  * 들어올 수 없는 계정은 제한할 것도 없다. 명단에 든 최고 관리자는 최고 관리자로만 센다.
  */
 export async function countIpRestricted(db: Db): Promise<{ superadmins: number; listed: number }> {
-  const locked = (await db.loginLock.findMany({ select: { userId: true } })).map((l) => l.userId)
+  const locked = [...(await lockedUserIds(db))]
   const supers = (await db.user.findMany({ where: { role: 'SUPERADMIN', id: { notIn: locked } }, select: { id: true } }))
     .map((u) => u.id)
   const listed = await db.ipRestrictedUser.count({ where: { userId: { notIn: [...locked, ...supers] } } })
@@ -149,9 +150,7 @@ export async function linkedUsersByPerson(db: Db, personIds?: readonly string[])
     },
     select: { id: true, personId: true, email: true },
   })
-  const locked = new Set(
-    (await db.loginLock.findMany({ where: { userId: { in: users.map((u) => u.id) } }, select: { userId: true } })).map((l) => l.userId),
-  )
+  const locked = await lockedUserIds(db, users.map((u) => u.id))
   for (const u of users) {
     if (locked.has(u.id)) continue
     const pid = u.personId && ids.has(u.personId) ? u.personId : byEmail.get(u.email.trim().toLowerCase())

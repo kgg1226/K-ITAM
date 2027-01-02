@@ -11,6 +11,7 @@ import { Conflict } from '@/core/domain/errors'
 import { writeChangeLog } from '@/core/app/record/change-log'
 import { endAllForLockTx } from '@/core/app/access/multi-device'
 import { sameText } from '@/core/infra/text-match'
+import { lockedUserIds } from './locked'
 
 type Tx = Prisma.TransactionClient
 
@@ -76,7 +77,7 @@ export async function lockSuperadminRows(tx: Tx): Promise<void> {
  */
 export async function countOtherSuperadmins(tx: Tx, userId: string): Promise<number> {
   await lockSuperadminRows(tx)
-  const locked = (await tx.loginLock.findMany({ select: { userId: true } })).map((l) => l.userId)
+  const locked = [...(await lockedUserIds(tx))]
   return tx.user.count({ where: { role: 'SUPERADMIN', id: { notIn: [userId, ...locked] } } })
 }
 

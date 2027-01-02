@@ -15,6 +15,7 @@ import {
   tempPassword, type AccountPickDto, type AccountPickListDto,
 } from './admin'
 import { isCompanyLoginOn } from './company'
+import { lockedUserIds } from '@/core/app/account/locked'
 
 type Tx = Prisma.TransactionClient
 
@@ -27,7 +28,7 @@ const USER_SELECT = { id: true, name: true, email: true, role: true, personId: t
  */
 export async function listTransferPick(ctx: Ctx, q: string | null): Promise<AccountPickListDto> {
   requireAdmin(ctx)
-  const locked = (await prisma.loginLock.findMany({ select: { userId: true } })).map((l) => l.userId)
+  const locked = [...(await lockedUserIds(prisma))]
   const users = await prisma.user.findMany({ where: { role: { not: 'SUPERADMIN' }, id: { notIn: locked } }, select: USER_SELECT })
   const people = await peopleOf(prisma, users)
   const term = q?.trim().toLowerCase() ?? ''

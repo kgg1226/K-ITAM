@@ -9,14 +9,16 @@
 import type { Prisma } from '@prisma/client'
 import { kstDayRange } from '@/core/domain/day'
 import { halfDays, tallySegregation, type SegKind, type SegregationCounts } from '@/core/domain/segregation'
+import { lockedUserIds } from '@/core/app/account/locked'
 
-type Reader = Pick<Prisma.TransactionClient, 'assetEvent' | 'permissionChange' | 'changeLog' | 'accountRequest' | 'user'>
+type Reader = Pick<Prisma.TransactionClient, 'assetEvent' | 'permissionChange' | 'changeLog' | 'accountRequest' | 'user' | 'loginLock'>
 
 const CHANGE_KINDS: Readonly<Record<string, SegKind>> = { PERSON_LEFT: 'LEFT', PERSON_DISPOSE: 'PURGE', IMPORT_REVERT: 'IMPORT_REVERT' }
 
-/** 지금 최고 관리자 — 계정 id 와 그 사람(person.id, 없으면 null). 계정 id 순 */
-export async function superadminsIn(tx: Pick<Prisma.TransactionClient, 'user'>): Promise<{ id: string; personId: string | null }[]> {
-  return tx.user.findMany({ where: { role: 'SUPERADMIN' }, select: { id: true, personId: true }, orderBy: { id: 'asc' } })
+/** 지금 최고 관리자 — 로그인이 차단된 계정은 뺀다(13-467 · 리뷰 R-433). 계정 id 와 그 사람(person.id, 없으면 null). 계정 id 순 */
+export async function superadminsIn(tx: Pick<Prisma.TransactionClient, 'user' | 'loginLock'>): Promise<{ id: string; personId: string | null }[]> {
+  const locked = [...(await lockedUserIds(tx))]
+  return tx.user.findMany({ where: { role: 'SUPERADMIN', id: { notIn: locked } }, select: { id: true, personId: true }, orderBy: { id: 'asc' } })
 }
 
 /** 그 반기(`YYYY-Hn`)를 센다. 반기 꼴이 아니면 던진다 — 부르는 쪽이 업무 주기로 만든 기간만 온다 */

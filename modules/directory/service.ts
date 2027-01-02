@@ -44,6 +44,7 @@ import {
 } from '@/core/app/asset/regrade'
 import { countSharedAssetsOfOrgTx } from '@/core/app/asset/shared'
 import { listManagerCandidateIds } from '@/core/app/access/manager'
+import { revokeDisposedLoginTx } from '@/core/app/access/delete-account'
 import { readCiaCriteria, saveCiaCriteria } from '@/core/app/settings/module-setting'
 import { accessLocationMode } from '@/core/app/settings/access-location'
 import { securityGrade } from '@/core/domain/security-grade'
@@ -664,7 +665,9 @@ export async function disposePerson(ctx: Ctx, input: { id: string; version: numb
     })
     if (count === 0) throw new Conflict('다른 사람이 먼저 수정했습니다. 새로 불러온 뒤 다시 하십시오.')
     // 가리기 **전의** 이메일로 계정을 찾는다.
-    await maskLoginOfEmail(tx, ctx, p.email)
+    const { maskedUserId } = await maskLoginOfEmail(tx, ctx, p.email)
+    // 가린 계정의 권한을 회수한다 — 계정 삭제와 같은 처리(03-flows 18, 13-467 · 리뷰 R-433)
+    if (maskedUserId) await revokeDisposedLoginTx(tx, ctx, maskedUserId)
     // 임직원 자동 반영의 보인 시각 · 확인 필요 줄(03-flows 14-3 "보관" · 18) — 같은 directory 의 표라 같은 트랜잭션에서
     await tx.peopleSyncSeen.deleteMany({ where: { email: p.email } })
     await tx.peopleSyncCheck.deleteMany({ where: { personId: p.id } })

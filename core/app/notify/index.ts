@@ -17,6 +17,7 @@ import { isAppPath } from '@/core/domain/notify/href'
 import { MESSENGER_LABEL, messengerPayload, pickMessenger, type MessengerTarget } from '@/core/domain/notify/messenger'
 import { common } from '@/core/locales/ko'
 import { postSlackChannel, savedSlackChannel, type SavedSlackChannel } from './slack'
+import { lockedUserIds } from '@/core/app/account/locked'
 
 export type NotifyInput = {
   /** 무슨 알림인지. 03-flows 17 의 10종 가운데 하나다 — 목록 밖의 종류는 타입 검사가 막는다. */
@@ -152,7 +153,7 @@ type Recipients = { users: string[]; fallback: NotifyFallback }
 
 /**
  * 이 종류의 알림을 받을 계정(03-flows 17 "누가 받나").
- * 1. 그 종류에 정해진 받는 계정 가운데 **지금도 받을 수 있는 권한**인 계정 — 실제 권한(`permsOf`)으로 판정한다
+ * 1. 그 종류에 정해진 받는 계정 가운데 **로그인이 차단되지 않았고 지금도 받을 수 있는 권한**인 계정 — 실제 권한(`permsOf`)으로 판정한다
  *    (05-questions X-3). 정한 뒤 권한이 줄었거나 계정이 없어졌으면 건너뛴다.
  * 2. 거기서 **그 종류를 끈 사람**(`notification_mute`)을 뺀다(03-decisions 7-4).
  * 3. 남은 사람이 없으면 최고 관리자 전원이 대신 받는다 — 1 에서 아무도 없었으면 `NO_RECEIVER`, 2 에서 모두 빠졌으면
@@ -160,9 +161,12 @@ type Recipients = { users: string[]; fallback: NotifyFallback }
  */
 export async function receiversOf(db: Db, kind: NotifyKind): Promise<Recipients> {
   const set = await db.notificationReceiver.findMany({ where: { kind }, select: { userId: true } })
+  // 퇴사 · 파기 · 삭제로 로그인이 차단된 계정은 건너뛴다 — 알림함을 볼 수 없다(13-467 · 리뷰 R-433)
+  const locked = await lockedUserIds(db, set.map((r) => r.userId))
+  const open = set.map((r) => r.userId).filter((id) => !locked.has(id))
   let eligible: string[] = []
-  if (set.length > 0) {
-    const ctxs = await permsOf(db, set.map((r) => r.userId))
+  if (open.length > 0) {
+    const ctxs = await permsOf(db, open)
     eligible = [...ctxs.values()].filter((c) => canReceive(c, kind)).map((c) => c.userId)
   }
   const muted = eligible.length === 0
@@ -172,8 +176,10 @@ export async function receiversOf(db: Db, kind: NotifyKind): Promise<Recipients>
   return picked.users.length > 0 ? picked : { users: await superadmins(db), fallback: picked.fallback }
 }
 
+/** 로그인이 차단되지 않은 최고 관리자 전원(03-flows 17 "누가 받나", 13-467 · 리뷰 R-433) */
 async function superadmins(db: Db): Promise<string[]> {
-  return (await db.user.findMany({ where: { role: 'SUPERADMIN' }, select: { id: true }, orderBy: { id: 'asc' } })).map((u) => u.id)
+  const locked = [...(await lockedUserIds(db))]
+  return (await db.user.findMany({ where: { role: 'SUPERADMIN', id: { notIn: locked } }, select: { id: true }, orderBy: { id: 'asc' } })).map((u) => u.id)
 }
 
 /**

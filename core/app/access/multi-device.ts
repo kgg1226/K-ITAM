@@ -14,6 +14,7 @@ import { loginWordOf } from '@/core/app/account/lock'
 import { linkedUsersByPerson } from './perms'
 import { deviceKeyIdOf, newDeviceCode, readStepToken, sha256Hex, verifyDeviceSignature } from './device-key'
 import { common } from '@/core/locales/ko'
+import { lockedUserIds } from '@/core/app/account/locked'
 
 type Tx = Prisma.TransactionClient
 const W = common.multiDevice
@@ -45,13 +46,13 @@ export async function multiDeviceSummary(ctx: Ctx): Promise<MultiDeviceSummaryDt
   if (!canReadIpGuard(ctx)) throw new NotFound()
   const [on, locked, withDevice, activeDevices, users, mine] = await Promise.all([
     multiDeviceOn(),
-    prisma.loginLock.findMany({ select: { userId: true } }),
+    lockedUserIds(prisma),
     prisma.deviceKey.findMany({ where: { revokedAt: null }, distinct: ['userId'], select: { userId: true } }),
     prisma.deviceKey.count({ where: { revokedAt: null } }),
     prisma.user.findMany({ select: { id: true } }),
     prisma.deviceKey.findMany({ where: { userId: ctx.userId, revokedAt: null }, select: { id: true } }),
   ])
-  const skip = new Set([...locked.map((l) => l.userId), ...withDevice.map((d) => d.userId)])
+  const skip = new Set([...locked, ...withDevice.map((d) => d.userId)])
   return {
     on, activeDevices,
     usersWithoutDevice: users.filter((u) => !skip.has(u.id)).length,
