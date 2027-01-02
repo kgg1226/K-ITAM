@@ -16,13 +16,14 @@ import { completeCheckAutoIn } from '@/core/app/record/periodic-check'
 import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
 import { kstStamp, kstToday, daysBetween, kstDayOf } from '@/core/domain/day'
 import { writeChangeLog } from '@/core/app/record/change-log'
-import { escalateAuditMiss, recordAuditCheck, recordAuditMissMany } from '@/core/app/asset/audit'
+import { escalateAuditMiss, recordAuditCheck, recordAuditCheckMany, recordAuditMissMany } from '@/core/app/asset/audit'
+import { AUDIT_SEEN_DAYS, endpointSeenSinceIn } from '@/core/app/endpoint/read'
 import { notify } from '@/core/app/notify'
 import {
-  findAssetIdByNo, listAssetBriefs, listAssetNos, listAuditTargetIds, listAuditUncheckedIdsIn, listAuditVerdicts, listAuditGoneIdsIn, listLastVerdictAtIn,
+  findAssetIdByNo, listAssetBriefs, listAssetNos, listAuditAutoIdsIn, listAuditTargetIds, listAuditUncheckedIdsIn, listAuditVerdicts, listAuditGoneIdsIn, listLastVerdictAtIn,
 } from '@/modules/lifecycle/reads'
 import { sameNameSubs } from '@/modules/directory/reads'
-import type { AuditCheckByNoDto, AuditExportBriefDto, AuditExportDto, AuditItemDto, AuditPageDto, AuditPastDto, AuditRoundSummaryDto, AuditStatus } from './dto'
+import type { AuditAutoProvider, AuditCheckByNoDto, AuditExportBriefDto, AuditExportDto, AuditItemDto, AuditPageDto, AuditPastDto, AuditRoundSummaryDto, AuditStatus } from './dto'
 import { LIST_PAGE_SIZE, LIST_PAGE_SIZES, pageRange, sizeParam, type PageRange } from '@/core/domain/page-range'
 import { graceUntilOf } from './rules'
 
@@ -62,25 +63,30 @@ async function itemsOf(ctx: Ctx, rows: readonly ItemRowFull[]): Promise<AuditIte
       graceUntil: r.graceUntil ? kstStamp(r.graceUntil) : null,
       graceDaysLeft: r.graceUntil ? daysBetween(today, kstDayOf(r.graceUntil)!) : null,
       escalatedAt: r.escalatedAt ? kstStamp(r.escalatedAt) : null,
+      ...(r.autoProvider && r.autoSeenAt ? { auto: { provider: r.autoProvider as AuditAutoProvider, seenOn: kstToday(r.autoSeenAt) } } : {}),
     }
   })
 }
 
 /**
- * 조건에 맞는 항목을 자산번호 순으로 한 쪽만(screens/inventory-audit "페이지 나눔", 리뷰 R-380). 순서를 정하려고 항목 id 와
+ * 조건에 맞는 항목을 자산번호 순으로 한 쪽만(screens/inventory-audit "페이지 나눔", 리뷰 R-380). `before` 를 받으면 그 시각 이전에 확인한
+ * 항목을 뒤에 둔다 — 화면을 연 시각이라 이후에 확인한 줄은 쪽을 옮겨도 자리가 그대로다(screens/inventory-audit "자동 확인" 의 순서, 리뷰 R-435). 순서를 정하려고 항목 id 와
  * 자산번호만 모두 읽고, 화면 줄(이름 · 사용자 · 같은 이름 보조 글)은 그 쪽의 줄만 읽는다 — 자산 5,000대에서도 한 쪽 크기만 내려간다.
  */
-async function pageOfItems(ctx: Ctx, where: Prisma.AuditItemWhereInput, page: number, size: number): Promise<{ items: AuditItemDto[]; range: PageRange; shown: number }> {
-  const all = await prisma.auditItem.findMany({ where, select: { id: true, assetId: true, status: true } })
+async function pageOfItems(
+  ctx: Ctx, where: Prisma.AuditItemWhereInput, page: number, size: number, before?: Date,
+): Promise<{ items: AuditItemDto[]; range: PageRange; shown: number }> {
+  const all = await prisma.auditItem.findMany({ where, select: { id: true, assetId: true, status: true, checkedAt: true } })
   const gone = await listAuditGoneIdsIn(prisma, all.filter(isOpenStatus).map((k) => k.assetId))
   // 확인 · 판정으로 끝난 유예 중 항목도 그리지 않는다(13-434 · 리뷰 R-393)
   const ended = new Set((await missingRowsIn(prisma, { id: { in: all.filter((k) => k.status === 'MISSING').map((k) => k.id) } }))
     .filter((m) => !m.live).map((m) => m.id))
   const keys = all.filter((k) => !(isOpenStatus(k) && gone.has(k.assetId)) && !ended.has(k.id))
   const nos = await listAssetNos(ctx, keys.map((k) => k.assetId))
+  const late = (k: (typeof keys)[number]) => (before && k.status === 'CHECKED' && k.checkedAt && k.checkedAt < before ? 1 : 0)
   const order = keys
-    .map((k) => ({ id: k.id, no: nos.get(k.assetId) ?? '—' }))
-    .sort((x, y) => x.no.localeCompare(y.no) || x.id.localeCompare(y.id))
+    .map((k) => ({ id: k.id, no: nos.get(k.assetId) ?? '—', late: late(k) }))
+    .sort((x, y) => x.late - y.late || x.no.localeCompare(y.no) || x.id.localeCompare(y.id))
   const range = pageRange(order.length, size, page)
   const ids = order.slice(range.skip, range.skip + size).map((o) => o.id)
   const rows = ids.length === 0 ? [] : await prisma.auditItem.findMany({ where: { id: { in: ids } } })
@@ -100,15 +106,20 @@ async function withHolderSubs(ctx: Ctx, items: AuditItemDto[]): Promise<AuditIte
 
 type RoundRow = { id: string; name: string; status: string; openedAt: Date; closedAt: Date | null; version: number }
 /** `excluded` 는 회차 시작 뒤 폐기 · 분실 확정(화면에 보임, 분실은 13-461 · 리뷰 R-428), `settled` 는 확인 · 판정으로 끝난 유예 중 항목(대상 수에만 든다) */
-type Counts = Record<AuditStatus, number> & { excluded: number; excludedLost: number; settled: number }
+type Counts = Record<AuditStatus, number> & { excluded: number; excludedLost: number; settled: number; auto: number }
 
 /** 회차별 상태 건수 — 항목을 읽지 않고 집계로 센다(리뷰 R-380) */
 async function countsOf(roundIds: readonly string[]): Promise<Map<string, Counts>> {
   const out = new Map<string, Counts>()
   if (roundIds.length === 0) return out
   const groups = await prisma.auditItem.groupBy({ by: ['roundId', 'status'], where: { roundId: { in: [...roundIds] } }, _count: { _all: true } })
-  for (const id of roundIds) out.set(id, { PENDING: 0, CHECKED: 0, MISSING: 0, ESCALATED: 0, excluded: 0, excludedLost: 0, settled: 0 })
+  for (const id of roundIds) out.set(id, { PENDING: 0, CHECKED: 0, MISSING: 0, ESCALATED: 0, excluded: 0, excludedLost: 0, settled: 0, auto: 0 })
   for (const g of groups) out.get(g.roundId)![g.status as AuditStatus] = g._count._all
+  // 자동으로 확인한 항목 — "n대 중 m대 확인(자동 k대)"(screens/inventory-audit "자동 확인", 리뷰 R-435)
+  const autos = await prisma.auditItem.groupBy({
+    by: ['roundId'], where: { roundId: { in: [...roundIds] }, status: 'CHECKED', autoProvider: { not: null } }, _count: { _all: true },
+  })
+  for (const g of autos) out.get(g.roundId)!.auto = g._count._all
   // 회차를 시작한 뒤 폐기한 자산의 확인 전 · 유예 중 항목은 건수에서 뺀다(docs/flows/inventory-audit, 13-428 · 리뷰 R-385)
   const disposed = await goneItemsIn(prisma, { roundId: { in: [...roundIds] } })
   for (const d of disposed) {
@@ -195,6 +206,7 @@ function summaryOf(r: RoundRow, c: Counts): AuditRoundSummaryDto {
     escalated: c.ESCALATED,
     excluded: c.excluded,
     excludedLost: c.excludedLost,
+    auto: c.auto,
   }
 }
 
@@ -215,14 +227,14 @@ const PAST_OPEN_ITEMS: Prisma.AuditItemWhereInput = { status: { in: ['MISSING', 
 
 /**
  * 열린 회차와 그 항목 한 쪽. 없으면 null — 화면이 "회차 열기" 를 보여 준다. 건수("n대 중 m대 확인")는 쪽 · 필터와 관계없이 회차 전체다.
- * `onlyPending` 이면 아직 확인하지 않은 항목만 쪽을 나눈다.
+ * `onlyPending` 이면 아직 확인하지 않은 항목만 쪽을 나눈다. 확인하지 않은 항목을 먼저, `at`(화면을 연 시각) 이전에 확인한 항목을 뒤에 둔다.
  */
-export async function findOpenAuditRound(ctx: Ctx, ask: PageAsk & { onlyPending?: boolean } = {}): Promise<AuditPageDto | null> {
+export async function findOpenAuditRound(ctx: Ctx, ask: PageAsk & { onlyPending?: boolean; at?: Date } = {}): Promise<AuditPageDto | null> {
   requireRead(ctx)
   const r = await prisma.auditRound.findFirst({ where: { status: 'OPEN' } })
   if (!r) return null
   const counts = (await countsOf([r.id])).get(r.id)!
-  const page = await pageOfItems(ctx, { roundId: r.id, ...(ask.onlyPending ? { status: 'PENDING' } : {}) }, ask.page ?? 1, sizeOf(ask.size))
+  const page = await pageOfItems(ctx, { roundId: r.id, ...(ask.onlyPending ? { status: 'PENDING' } : {}) }, ask.page ?? 1, sizeOf(ask.size), ask.at ?? new Date())
   return { ...summaryOf(r, counts), ...page }
 }
 
@@ -269,7 +281,10 @@ export async function findPastAuditRound(ctx: Ctx, id: string, ask: PageAsk = {}
 
 // ── 회차 ─────────────────────────────────────────────────
 
-/** 회차를 연다. 폐기되지 않은 모든 자산이 대상이다. 열린 회차는 하나뿐(부분 유니크). */
+/**
+ * 회차를 연다. 폐기 · 분실 확정하지 않은 모든 자산이 대상이다. 열린 회차는 하나뿐(부분 유니크). 같은 트랜잭션에서 자동 확인을 한 번
+ * 실행한다(docs/flows/inventory-audit "자동 확인", 13-469 · 리뷰 R-435) — 매일 작업과 같은 함수다.
+ */
 export async function createAuditRound(ctx: Ctx, input: { name: string }): Promise<{ id: string }> {
   requireAudit(ctx)
   const name = input.name.trim()
@@ -286,8 +301,74 @@ export async function createAuditRound(ctx: Ctx, input: { name: string }): Promi
       type: 'AUDIT_ROUND_OPEN', label: `${name} — 대상 ${targets.length}대`,
       action: 'CREATE', after: { ...round, itemCount: targets.length },
     })
+    await autoCheckIn(tx, round, round.openedAt)
     return { id: round.id }
-  })
+  }, BULK_TX)
+}
+
+/**
+ * 자동 확인(docs/flows/inventory-audit "자동 확인", 13-469 · 리뷰 R-435) — 열린 회차의 확인 전 항목 가운데 회차를 시작한 시각의 7일 전 이후에
+ * PC 관리 프로그램에 접속했고 사고 상태가 `NONE` 인 자산을 확인함으로 바꾼다. 줄 끝 [확인] 과 같이 그 자산의 아직 미확인인 지난 회차 항목도
+ * 함께 확인하고(13-434), 확인자는 비우고 공급자와 그때의 마지막 접속 시각을 남긴다. 자산에는 수행자 없는 `AUDIT_CHECK` 한 줄.
+ *
+ * 사람이 먼저 확인한 항목은 상태 조건으로 건너뛰고, 실제로 바꾼 항목의 자산에만 이력을 남긴다 — 같은 때 사람의 확인과 겹쳐도 이력은 한 줄이다.
+ * 공급자를 설정하지 않았으면 접속 기록이 비어 아무것도 바꾸지 않는다. 트랜잭션은 부르는 쪽이 연다.
+ *
+ * @returns 이번에 확인한 자산 수
+ */
+async function autoCheckIn(tx: Prisma.TransactionClient, round: { id: string; openedAt: Date }, at: Date): Promise<number> {
+  const pending = await tx.auditItem.findMany({ where: { roundId: round.id, status: 'PENDING' }, select: { id: true, assetId: true } })
+  if (pending.length === 0) return 0
+  const seen = await endpointSeenSinceIn(tx, pending.map((p) => p.assetId), new Date(round.openedAt.getTime() - AUDIT_SEEN_DAYS * DAY_MS))
+  if (seen.size === 0) return 0
+  const ok = await listAuditAutoIdsIn(tx, [...seen.keys()])
+  const targets = pending.filter((p) => ok.has(p.assetId))
+  if (targets.length === 0) return 0
+  const missing = (await missingRowsIn(tx, { assetId: { in: targets.map((t) => t.assetId) } })).filter((m) => m.live)
+  const items = [...targets, ...missing]
+  // 접속 시각이 같은 항목끼리 묶어 바꾼다 — 근거 시각은 자산마다 다르다
+  const bySeen = new Map<number, string[]>()
+  for (const it of items) {
+    const ms = seen.get(it.assetId)!.lastSeenAt.getTime()
+    bySeen.set(ms, [...(bySeen.get(ms) ?? []), it.id])
+  }
+  const provider = seen.get(targets[0].assetId)!.provider
+  for (const [ms, ids] of bySeen) {
+    for (let i = 0; i < ids.length; i += MISS_CHUNK) {
+      await tx.auditItem.updateMany({
+        where: { id: { in: ids.slice(i, i + MISS_CHUNK) }, status: { in: ['PENDING', 'MISSING'] } },
+        data: { status: 'CHECKED', checkedBy: null, checkedAt: at, graceUntil: null, autoProvider: provider, autoSeenAt: new Date(ms) },
+      })
+    }
+  }
+  const done = new Set<string>()
+  const ids = items.map((it) => it.id)
+  for (let i = 0; i < ids.length; i += MISS_CHUNK) {
+    const rows = await tx.auditItem.findMany({
+      where: { id: { in: ids.slice(i, i + MISS_CHUNK) }, status: 'CHECKED', checkedAt: at, checkedBy: null, autoProvider: provider },
+      select: { assetId: true },
+    })
+    for (const r of rows) done.add(r.assetId)
+  }
+  await recordAuditCheckMany(reposIn(tx), { assetIds: [...done] })
+  return targets.filter((t) => done.has(t.assetId)).length
+}
+
+const DAY_MS = 86_400_000
+
+/**
+ * 매일 06:15(기기 수집 06:00 다음) — 열린 회차가 있으면 자동 확인을 실행한다(작업 `audit-auto-check`). 기능이 꺼져 있으면 예약이 부르지 않고,
+ * 공급자가 없거나 열린 회차가 없으면 아무것도 하지 않는다. 마감한 회차는 대상이 아니다 — 유예 중인 자산은 직접 확인한다.
+ */
+export async function runAuditAutoCheck(now = new Date()): Promise<{ checked: number }> {
+  const round = await prisma.auditRound.findFirst({ where: { status: 'OPEN' }, select: { id: true, openedAt: true } })
+  if (!round) return { checked: 0 }
+  const checked = await prisma.$transaction(async (tx) => {
+    // 그 사이 마감했으면 바꾸지 않는다
+    if (!(await tx.auditRound.findFirst({ where: { id: round.id, status: 'OPEN' }, select: { id: true } }))) return 0
+    return autoCheckIn(tx, round, now)
+  }, BULK_TX)
+  return { checked }
 }
 
 type ItemRow = { id: string; assetId: string; status: AuditItemStatus; round: { status: string } }
@@ -486,12 +567,12 @@ export async function getLatestAuditForExport(ctx: Ctx, limit: number): Promise<
     where: { roundId: round.id },
     orderBy: { id: 'asc' },
     take: limit,
-    select: { assetId: true, status: true, checkedBy: true, checkedAt: true, graceUntil: true },
+    select: { assetId: true, status: true, checkedBy: true, checkedAt: true, graceUntil: true, autoProvider: true },
   })
   return {
     round: { name: round.name, status: round.status, openedOn: kstDayOf(round.openedAt) ?? '', closedOn: kstDayOf(round.closedAt) },
     items: items.map((i) => ({
-      assetId: i.assetId, status: i.status, checkedBy: i.checkedBy,
+      assetId: i.assetId, status: i.status, checkedBy: i.checkedBy, autoProvider: (i.autoProvider as AuditAutoProvider | null) ?? null,
       checkedAt: i.checkedAt ? kstStamp(i.checkedAt) : null, graceUntil: kstDayOf(i.graceUntil),
     })),
   }

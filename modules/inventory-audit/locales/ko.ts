@@ -1,4 +1,4 @@
-import { common } from '@/core/locales/ko'
+import { common, endpointText } from '@/core/locales/ko'
 import { daysLeftText } from '@/core/domain/day'
 
 export const ko = {
@@ -14,6 +14,11 @@ export const ko = {
   // 마지막 줄 — 미확인이 있으면 정기 점검 "자산 실사" 는 자동 완료되지 않는다(13-385 ③ · 리뷰 R-317)
   auditCloseConfirm: (n: number) => `확인하지 못한 자산 ${n}대가 실사 미확인이 되고 1개월 유예가 시작됩니다. 마감할까요?\n미확인 ${n}대 · 정기 점검은 직접 기록`,
   auditProgress: (checked: number, total: number) => `${total}대 중 ${checked}대 확인`,
+  /** 열린 회차의 확인 건수 — 자동으로 확인한 자산이 0대이면 괄호를 그리지 않는다(screens/inventory-audit "자동 확인", 리뷰 R-435) */
+  auditProgressAuto: (checked: number, total: number, auto: number) => `${total}대 중 ${checked}대 확인${auto > 0 ? `(자동 ${auto}대)` : ''}`,
+  /** 자동으로 확인한 줄의 회색 태그와 title "Intune · 마지막 접속 2027/01/01" */
+  auditAutoTag: '자동',
+  auditAutoTitle: (provider: string, day: string) => `${endpointText.providerShort[provider] ?? provider} · 마지막 접속 ${day}`,
   // 회차를 시작한 뒤 폐기 · 분실 확정해 건수에서 뺀 자산(분실은 13-461 · 리뷰 R-428) — 숫자의 title 로만(screens/inventory-audit, 13-428 · 리뷰 R-385)
   auditExcluded: (disposed: number, lost: number) =>
     `회차 시작 뒤 ${[disposed > 0 ? `폐기 ${disposed}대` : '', lost > 0 ? `분실 확정 ${lost}대` : ''].filter(Boolean).join(' · ')} 제외`,

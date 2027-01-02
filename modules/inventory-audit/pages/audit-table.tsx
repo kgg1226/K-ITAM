@@ -17,7 +17,7 @@ import { AuditControls } from './audit-actions'
  * 새로 그리지 않는다 — 자산번호 칸이 다시 마운트되어 입력 초점을 잃는다(R-95).
  */
 export function OpenRoundBoard({
-  snapshot, roundId, name, version, total, excluded, excludedLost = 0, checked, pending, items, onlyPending, run, locale, page, prevHref, shared, noForm, filter, pager,
+  snapshot, roundId, name, version, total, excluded, excludedLost = 0, auto = 0, checked, pending, items, onlyPending, run, locale, page, prevHref, shared, noForm, filter, pager,
 }: {
   /** 서버 값의 식별자 — 바뀌면 화면에서 확인한 줄을 버린다 */
   snapshot: string
@@ -29,6 +29,8 @@ export function OpenRoundBoard({
   excluded: number
   /** 회차를 시작한 뒤 분실로 확정해 건수에서 뺀 수 — 같은 title(13-461 · 리뷰 R-428) */
   excludedLost?: number
+  /** 자동으로 확인한 자산 수 — "(자동 n대)"(리뷰 R-435) */
+  auto?: number
   checked: number
   pending: number
   /** 이 쪽의 줄 */
@@ -79,7 +81,7 @@ export function OpenRoundBoard({
       <div className="audit__bar">
         <div>
           <b>{name}</b>
-          <span className="audit__progress num" role="status" title={excluded + excludedLost > 0 ? ko.auditExcluded(excluded, excludedLost) : undefined}>{ko.auditProgress(nowChecked, total)}</span>
+          <span className="audit__progress num" role="status" title={excluded + excludedLost > 0 ? ko.auditExcluded(excluded, excludedLost) : undefined}>{ko.auditProgressAuto(nowChecked, total, auto)}</span>
         </div>
         {run && <AuditControls roundId={roundId} version={version} pending={nowPending} />}
       </div>
@@ -108,7 +110,12 @@ export function OpenRoundBoard({
                   <AuditRowHead item={i} locale={locale} />
                   <td>
                     {status === 'PENDING' ? (run ? <RowCheck itemId={i.id} onChecked={onChecked} /> : <span className="tag">{ko.auditStatus[status]}</span>) : (
-                      <span className="tag">{ko.auditStatus[status]}{checkedAt && ` · ${showDate(checkedAt)}`}</span>
+                      <span className="audit__check">
+                        {/* 자동으로 확인한 줄은 "확인함 · 날짜" — 시각은 회차 시작 · 매일 작업의 시각이라 싣지 않고, 태그 두 개가 확인 칸 한 줄에 든다 */}
+                        <span className="tag">{ko.auditStatus[status]}{checkedAt && ` · ${showDate(!at && i.auto ? checkedAt.slice(0, 10) : checkedAt)}`}</span>
+                        {/* 자동으로 확인한 줄 — 회색 태그 "자동" 과 근거(screens/inventory-audit "자동 확인", 리뷰 R-435) */}
+                        {!at && i.auto && <span className="tag tag--quiet" title={ko.auditAutoTitle(i.auto.provider, showDate(i.auto.seenOn))}>{ko.auditAutoTag}</span>}
+                      </span>
                     )}
                   </td>
                 </tr>
@@ -167,4 +174,18 @@ export function AuditCols() {
       <col className="audit__col-check" />
     </colgroup>
   )
+}
+
+/**
+ * 메뉴 · 필터로 들어와 주소에 정렬 기준 시각이 없으면 서버가 쓴 시각을 주소에 넣는다 — 자산 상세를 보고 뒤로 돌아와도 같은 순서다
+ * (screens/inventory-audit "자동 확인", 리뷰 R-435). 기록을 새로 쌓지 않고 지금 주소를 바꾼다
+ */
+export function KeepAuditAt({ at }: { at: string }) {
+  useEffect(() => {
+    const u = new URL(window.location.href)
+    if (u.searchParams.get('at')) return
+    u.searchParams.set('at', at)
+    window.history.replaceState(window.history.state, '', u.pathname + u.search)
+  }, [at])
+  return null
 }

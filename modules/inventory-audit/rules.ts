@@ -14,3 +14,13 @@ export function graceUntilOf(closedAt: Date): Date {
   d.setUTCDate(Math.min(day, last))
   return d
 }
+
+/**
+ * 주소의 정렬 기준 시각 — 시각 형식(ISO)이 아니거나 미래이면 지금(screens/inventory-audit "자동 확인", 리뷰 R-435). 손으로 고친 주소가
+ * 확인한 줄을 앞에 끌어오지 못하게 지금보다 뒤는 받지 않는다
+ */
+export function auditAtOf(raw: string | undefined, now: Date): Date {
+  if (!raw || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/.test(raw)) return now
+  const t = Date.parse(raw)
+  return Number.isNaN(t) || t > now.getTime() ? now : new Date(t)
+}

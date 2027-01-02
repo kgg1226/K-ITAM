@@ -131,3 +131,31 @@ export async function endpointUpgradeMap(assetIds: string[]): Promise<Map<string
   }
   return out
 }
+
+/** 실사 자동 확인의 기준 — 회차를 시작한 시각의 7일 전 이후에 접속한 기기(docs/flows/inventory-audit "자동 확인", 13-469 · 리뷰 R-435) */
+export const AUDIT_SEEN_DAYS = 7
+
+export type EndpointSeen = { provider: EndpointProvider; lastSeenAt: Date }
+
+/**
+ * 받은 자산 중 `since` 이후에 지금 공급자의 PC 관리 프로그램에 접속한 것과 그 공급자 · 마지막 접속 시각 — 실사 자동 확인이 본다.
+ * 공급자를 설정하지 않았으면 빈 결과다(설치처의 화면과 동작이 이전과 같다). 공급자를 바꾼 뒤 남은 예전 공급자의 기록은 쓰지 않는다.
+ * 받은 `tx`(회차 시작 트랜잭션 · 매일 작업)로 읽고 권한 판정이 없다 — 자산 id 와 시각만 돌려준다.
+ */
+export async function endpointSeenSinceIn(tx: Prisma.TransactionClient, assetIds: readonly string[], since: Date): Promise<Map<string, EndpointSeen>> {
+  const p = provider()
+  const out = new Map<string, EndpointSeen>()
+  if (!p || assetIds.length === 0) return out
+  const ids = [...new Set(assetIds)]
+  for (let i = 0; i < ids.length; i += SEEN_CHUNK) {
+    const rows = await tx.endpointStatus.findMany({
+      where: { assetId: { in: ids.slice(i, i + SEEN_CHUNK) }, provider: p, lastSeenAt: { gte: since } },
+      select: { assetId: true, lastSeenAt: true },
+    })
+    for (const r of rows) if (r.lastSeenAt) out.set(r.assetId, { provider: p, lastSeenAt: r.lastSeenAt })
+  }
+  return out
+}
+
+/** 한 번에 조회할 자산 id 수 — 질의 변수 상한 안 */
+const SEEN_CHUNK = 5000

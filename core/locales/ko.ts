@@ -957,6 +957,8 @@ export const endpointText = {
   remoteImported: (at: string) => `가져오기로 넣음 · 마지막 ${at}`,
   remoteNone: '가져온 기록 없음',
   provider: { INTUNE: 'Microsoft Intune', JAMF: 'Jamf Pro' } as Record<string, string>,
+  /** 짧은 이름 — 실사 "자동" 태그의 title · 내보내기 확인자 칸 "자동(Intune)"(리뷰 R-435) */
+  providerShort: { INTUNE: 'Intune', JAMF: 'Jamf Pro' } as Record<string, string>,
   lastCollected: (at: string) => `마지막 수집 ${at}`,
   failing: (days: number) => `수집 실패 · ${days}일`,
   none: '연동 안 됨',
