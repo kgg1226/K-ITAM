@@ -35,7 +35,7 @@ flowchart TB
 | `IP_BLOCKED` | IP 자동 차단 | `access_security` 수정 | IP 제한 설정 | 보냄 |
 | `NEW_DEVICE` | 새 기기 로그인 | `login_log` 조회 | 로그인 이력 조회 | 보냄 |
 | `EXPORT_FAILED` | 월간 내보내기 실패 | `export` 수정 | 월간 내보내기 조회·생성·다운로드 | — |
-| `EOL_SCHEMA` | OS 종료일 수집 실패 | `asset` 수정 | 하드웨어 상위 OS 등록·수정 | — |
+| `EOL_SCHEMA` | OS 종료일 수집 실패 | `asset` 수정 | 설치 가능한 최신 OS 등록·수정 | — |
 | `EXPIRY_DAILY` | 만료 알림 | `cost` 조회 | 비용 조회 — 계약 갱신이 들어 있다 | — |
 | `EXPORT_READY` | 월간 내보내기 준비됨 | `export` 수정 | 월간 내보내기 조회·생성·다운로드 | — |
 | `PERSON_RETENTION` | 보유기간 경과 | 최고 관리자 | 퇴사 처리·파기 | — |

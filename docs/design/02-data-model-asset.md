@@ -82,7 +82,7 @@ id, product, release, **edition**, label, eolDate, policyLink?, fetchedAt
 
 **에디션은 API 가 주는 모양 그대로 저장한다.** `home`·`pro`·`enterprise` 로 변경하지 않는다 — 실제 데이터에 접미사가 없는 릴리스(`10-22h2`, `8.1`, `7-sp1` 등 11건)와 LTSC·IoT 변종(7건)이 있어 세 값으로는 표현되지 않는다. 변경하면 그 18건이 조인에서 누락되거나 다른 릴리스 날짜로 판정된다. `(E)` 는 Enterprise · Education 계열, `(W)` 는 Home · Pro 계열이다. API 문서에는 설명이 없으나, 실제 응답(2026-11-06)의 `11-26h2-w` 2028-10-10 · `11-26h2-e` 2029-10-09 가 Microsoft 의 [Windows 11 릴리스 정보](https://learn.microsoft.com/en-us/windows/release-health/windows11-release-information) 에 있는 26H2 의 두 종료일(Home · Pro 열, Enterprise · Education 열)과 일치한다(2026-12-31 확인).
 
-### hw_support — 하드웨어 상위 OS 지원 · ISMS-P 2.10.8 · 2.9.7
+### hw_support — 모델별 설치 가능한 최신 OS · ISMS-P 2.10.8 · 2.9.7
 
 id, model, maxOs, updatedBy, updatedAt
 
