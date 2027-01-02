@@ -124,7 +124,12 @@ export type OsPick = {
   edition: string
   auto: boolean
   manual: boolean
+  /** 이 화면에서 선택했다가 변경한 OS 의 값 — 그 OS 를 다시 선택하면 다시 표시한다(screens/lifecycle "OS 선택") */
+  kept?: Readonly<Record<string, KeptOs>>
 }
+
+/** 다른 OS 로 변경하기 전의 버전 · 에디션 · 상세 버전 */
+export type KeptOs = { release: string; edition: string; detail: string; auto: boolean; manual: boolean }
 
 export const EMPTY_OS: OsPick = { mode: 'pick', product: '', release: '', edition: '', auto: false, manual: false }
 
@@ -169,6 +174,26 @@ export function withDetail(choices: readonly OsProductChoice[], s: OsPick, detai
 /** OS 를 선택했을 때 — 버전과 에디션을 비우고 상세 버전으로 다시 선택한다. `''` 은 "—" */
 export function withProduct(choices: readonly OsProductChoice[], product: string, detail: string): OsPick {
   return withDetail(choices, { ...EMPTY_OS, product }, detail)
+}
+
+/**
+ * OS 선택 칸을 변경했을 때(screens/lifecycle "OS 선택"). 선택한 OS 를 다른 OS(또는 "—")로 변경하면 상세 버전 · 버전 · 에디션을 함께 비우고
+ * "자동" 태그를 삭제한다 — 비우지 않으면 Windows 의 빌드 번호가 Ubuntu 자산에 저장된다. 같은 화면에서 이전 OS 를 다시 선택하면
+ * 그 OS 에 있던 값(입력한 상세 버전 포함)을 다시 표시한다. OS 가 "—" 이거나 직접 입력일 때 입력한 상세 버전은 유지하고 그 값으로 버전을 선택한다
+ */
+export function switchProduct(
+  choices: readonly OsProductChoice[], s: OsPick, product: string, detail: string,
+): { pick: OsPick; detail: string } {
+  const kept: Record<string, KeptOs> = { ...(s.kept ?? {}) }
+  const from = s.mode === 'pick' ? s.product : ''
+  if (from) kept[from] = { release: s.release, edition: s.edition, detail, auto: s.auto, manual: s.manual }
+  const back = product ? kept[product] : undefined
+  if (back) {
+    const { detail: d, ...rest } = back
+    return { pick: { mode: 'pick', product, ...rest, kept }, detail: d }
+  }
+  const next = from ? '' : detail
+  return { pick: { ...withProduct(choices, product, next), kept }, detail: next }
 }
 
 /** 버전을 직접 선택했을 때 — "자동" 태그를 삭제하고, 그 버전에 없는 에디션은 비운다 */

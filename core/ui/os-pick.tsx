@@ -5,7 +5,7 @@
 
 import { useRef, type ReactNode } from 'react'
 import {
-  detailMismatch, showsEdition, toFree, versionOf, withProduct, withRelease, type OsPick, type OsProductChoice,
+  detailMismatch, showsEdition, switchProduct, toFree, versionOf, withRelease, type OsPick, type OsProductChoice,
 } from '@/core/domain/os-choice'
 import { isOsEdition } from '@/core/domain/os-name'
 import { osEditionText, osPickText } from '@/core/locales/ko'
@@ -21,13 +21,15 @@ export type OsPickLabels = { product: string; release: string; edition?: string 
  * 선택지가 비었으면 부르지 않는다 — 부르는 쪽이 지금의 입력 칸을 그린다(종료일 표가 비어 있음)
  */
 export function OsPickFields({
-  choices, pick, onPick, detail = '', detailSlot, ids, labels, required = false,
+  choices, pick, onPick, detail = '', onDetail, detailSlot, ids, labels, required = false,
 }: {
   choices: readonly OsProductChoice[]
   pick: OsPick
   onPick: (next: OsPick) => void
   /** 상세 버전의 지금 값 — OS 를 선택하면 이 값으로 버전을 다시 선택한다 */
   detail?: string
+  /** OS 를 다른 OS 로 변경해 상세 버전을 비우거나 다시 표시할 때 — 상세 버전 칸이 있는 화면만 */
+  onDetail?: (detail: string) => void
   detailSlot?: ReactNode
   ids: OsPickIds
   labels: OsPickLabels
@@ -48,7 +50,9 @@ export function OsPickFields({
       requestAnimationFrame(() => freeName.current?.focus())
       return
     }
-    onPick(withProduct(choices, v, detail))
+    const next = switchProduct(choices, pick, v, detail)
+    onPick(next.pick)
+    if (next.detail !== detail) onDetail?.(next.detail)
   }
 
   return (

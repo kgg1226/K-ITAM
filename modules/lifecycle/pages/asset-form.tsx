@@ -267,6 +267,7 @@ export function AssetForm({
         </div>
         {picking ? (
           <OsPickFields choices={osChoices} pick={os} onPick={setOs} detail={f.osDetail}
+            onDetail={(v) => setF((prev) => ({ ...prev, osDetail: v }))}
             ids={{ product: 'osProduct', release: 'osRelease', edition: 'osEdition' }}
             labels={{ product: ko.fieldOsProduct, release: ko.fieldOsRelease, edition: ko.fieldOsEdition }}
             detailSlot={osDetailField(osDetailHint(os), (v) => { setF({ ...f, osDetail: v }); setOs(withDetail(osChoices, os, v)) })} />

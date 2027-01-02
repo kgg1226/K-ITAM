@@ -64,7 +64,11 @@ for (const width of [1280, 390]) {
     await expect(page.locator('select#osRelease')).toHaveValue('11-25h2')
 
     // 에디션 구분이 없는 OS — 에디션 칸이 없고 칸 안의 글이 바뀐다
+    // 다른 OS 로 변경하면 상세 버전 · 버전 · 에디션을 함께 비운다(Windows 빌드 번호가 macOS 자산에 남지 않게)
     await page.selectOption('#osProduct', 'macos')
+    await expect(page.locator('#osDetail')).toHaveValue('')
+    await expect(page.locator('select#osRelease')).toHaveValue('')
+    await expect(page.locator('label[for=osRelease] .tag')).toHaveCount(0)
     await expect(page.locator('#osEdition')).toHaveCount(0)
     await expect(page.locator('#osDetail')).toHaveAttribute('placeholder', '예: 26.2')
     await page.fill('#osDetail', '26.2')
@@ -83,9 +87,13 @@ for (const width of [1280, 390]) {
     await page.fill('input#osRelease', '9.4')
     expect(await pushed(page)).toBe(0)
 
-    // 목록의 OS 를 다시 선택하면 입력한 값은 사라진다
+    // 목록의 OS 를 다시 선택하면 직접 입력한 값은 사라지고, 이 화면에서 Windows 에 입력했던 값을 다시 표시한다
     await page.selectOption('#osProduct', 'windows')
     await expect(freeName).toHaveCount(0)
+    await expect(page.locator('#osDetail')).toHaveValue('26100.20000')
+    await expect(page.locator('select#osRelease')).toHaveValue('11-25h2')
+    await expect(page.locator('select#osEdition')).toHaveValue('w')
+    await page.selectOption('#osRelease', '11-24h2')
     await page.fill('#osDetail', '26100.10253')
     await expect(page.locator('select#osRelease')).toHaveValue('11-24h2')
     await page.selectOption('#osEdition', 'w')

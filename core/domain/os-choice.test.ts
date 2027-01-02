@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   EMPTY_OS, buildOsChoices, compareRelease, detailMismatch, openOs, osSubmit, releaseOfDetail, showsEdition,
-  toFree, withDetail, withProduct, withRelease, type OsChoiceRow,
+  switchProduct, toFree, withDetail, withProduct, withRelease, type OsChoiceRow,
 } from './os-choice'
 
 const rows: OsChoiceRow[] = [
@@ -109,5 +109,50 @@ describe('저장된 값을 여는 상태', () => {
     expect(showsEdition(choices, { ...EMPTY_OS, product: 'macos' })).toBe(false)
     expect(showsEdition(choices, { ...EMPTY_OS, product: 'windows', release: '10-22h2' })).toBe(false)
     expect(showsEdition(choices, { ...EMPTY_OS, product: 'windows' })).toBe(true)
+  })
+})
+
+// 다른 OS 로 변경할 때 상세 버전을 함께 비우고, 다시 선택하면 그 OS 의 값을 다시 표시한다(screens/lifecycle "OS 선택", 기획 2027/01/02)
+describe('switchProduct', () => {
+  const choices = buildOsChoices(rows)
+  const win = () => {
+    const s = switchProduct(choices, EMPTY_OS, 'windows', '')
+    const d = '26100.10253'
+    return { pick: { ...withDetail(choices, s.pick, d), edition: 'w' }, detail: d }
+  }
+
+  it('Windows → Ubuntu → Windows: 비웠다가 입력한 값을 다시 표시한다', () => {
+    const w = win()
+    expect(w.pick).toMatchObject({ release: '11-24h2', auto: true })
+    const u = switchProduct(choices, w.pick, 'ubuntu', w.detail)
+    expect(u.detail).toBe('')
+    expect(u.pick).toMatchObject({ product: 'ubuntu', release: '', edition: '', auto: false })
+    const back = switchProduct(choices, u.pick, 'windows', u.detail)
+    expect(back.detail).toBe('26100.10253')
+    expect(back.pick).toMatchObject({ mode: 'pick', product: 'windows', release: '11-24h2', edition: 'w', auto: true })
+  })
+
+  it('Windows → "—" → Windows: "—" 로 변경해도 비우고 다시 표시한다', () => {
+    const w = win()
+    const none = switchProduct(choices, w.pick, '', w.detail)
+    expect(none.detail).toBe('')
+    expect(none.pick).toMatchObject({ product: '', release: '', edition: '', auto: false })
+    const back = switchProduct(choices, none.pick, 'windows', none.detail)
+    expect(back).toMatchObject({ detail: '26100.10253', pick: { release: '11-24h2', edition: 'w' } })
+  })
+
+  it('"—" 에서 입력한 상세 버전은 유지하고 그 값으로 버전을 선택한다', () => {
+    const s = switchProduct(choices, EMPTY_OS, 'windows', '26100.10253')
+    expect(s.detail).toBe('26100.10253')
+    expect(s.pick).toMatchObject({ product: 'windows', release: '11-24h2', auto: true })
+  })
+
+  it('직접 입력으로 변경하면 값을 유지하고, 직접 입력에서 OS 를 선택해도 상세 버전을 유지한다', () => {
+    const w = win()
+    const f = toFree(w.pick)
+    expect(f).toMatchObject({ mode: 'free', release: '11-24h2', edition: 'w' })
+    const back = switchProduct(choices, f, 'macos', '26.2')
+    expect(back.detail).toBe('26.2')
+    expect(back.pick).toMatchObject({ product: 'macos', release: '26', auto: true })
   })
 })
