@@ -114,7 +114,7 @@ flowchart TB
 | 종류 | 할 일 | 처리 완료가 되는 때 — 끝내는 곳(같은 트랜잭션) | 클릭 시 이동 위치 |
 |---|---|---|---|
 | `LOST_REPORTED` 보안 사고 신고 | 있음 | 그 자산의 분실 의심을 **판정**(확정 · 종결)할 때 — `changeIncident`(core, loss 의 판정) | `/incidents` |
-| `WIPE_REQUIRED` 초기화 필요 | 있음 — 묶음 | 초기화 필요 자산이 **0대가 될 때** — 운영 상태를 변경하는 lifecycle 의 처리(초기화 완료 등) | `/assets?status=WIPE_REQUIRED` |
+| `WIPE_REQUIRED` 초기화 필요 | 있음 — 묶음 | 초기화 필요 자산이 **0대가 될 때** — 운영 상태를 변경하는 lifecycle 의 처리(초기화 완료 등)와 분실 확정(13-461) | `/assets?status=WIPE_REQUIRED` |
 | `AUDIT_ESCALATED` 실사 조사 대상 | 있음 — 묶음 | 조사 중 자산이 **0대가 될 때** — `changeIncident`(core, loss 의 확정 · 종결) | `/incidents` |
 | `MANAGER_TRANSFER` 관리 책임 이관 요청 | 있음 | 그 대상의 이관 대기가 **끝날 때** — 확인 · 거절 · 취소 · 받는 사람 퇴사로 자동 취소(account 의 소프트웨어 · 공용 계정, lifecycle 의 자산) · 자산 폐기(13-428). 공용 계정 책임자 바로 지정은 만들 때부터 처리 완료다(`notify` 의 `resolved`, 13-416) | 소프트웨어 `/software/{id}` · 공용 계정 `/accounts/shared` · 자산 `/assets/{id}` |
 | `ACCOUNT_REQUEST` 할당·해제 요청 | 있음 | 그 소프트웨어에 **열린 요청이 0건이 될 때** — 요청 처리 · 취소, 직무 기본 자동 요청 취소, 퇴사 또는 계정 할당으로 자동 취소(account, 13-428) | `/software/{id}` |
