@@ -7,11 +7,10 @@ export const slot: Slot = {
   id: 'expiry',
   feature: 'renewal',
   layer: 3,
-  // 오늘 할 일 — 30일 안에 만료(screens.md "대시보드", 단계 U-7). 계약은 비용 권한이 있을 때만 센다
-  // 오늘 할 일 "30일 안에 만료"(조치 필요 구역, 13-376 ②) — 0건도 보인다
+  // 오늘 할 일 "계약 갱신" · "무상 수리 만료"(조치 필요 구역, 13-376 ② · 13-446) — 0건도 보인다. 계약은 비용 권한이 있을 때만 센다
   today: [{ zone: 'action', order: 30, load: () => import('./pages/today-expiry') }],
   panels: [
-    // 곧 만료 — 30일 안의 보증 · 계약 5건(단계 U-7b)
+    // 곧 만료 — 90일 안의 계약 갱신 · 30일 안의 무상 수리 등 5건(단계 U-7b, 13-446)
     { place: 'dashboard.soon', order: 10, load: () => import('./pages/soon-expiry') },
   ],
   jobs: [

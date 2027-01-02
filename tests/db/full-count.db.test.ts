@@ -114,7 +114,7 @@ describe('계정 관리 — 1,001건(R-353)', () => {
 })
 
 describe('오늘 할 일 — 무상 수리 만료 501건(R-353)', () => {
-  it('"30일 안에 만료" 의 무상 수리 건수가 501', async () => {
+  it('"무상 수리 만료" 의 건수가 501', async () => {
     const soon = new Date(day(TODAY))
     soon.setUTCDate(soon.getUTCDate() + 10)
     await prisma.asset.createMany({

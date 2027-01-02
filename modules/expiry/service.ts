@@ -76,34 +76,41 @@ export async function getExpiryDigest(
   }
 }
 
-/** 오늘 할 일 카드의 기간 — "30일 안에 만료"(screens.md "대시보드"). */
+/** 대시보드의 무상 수리 · 반입 · 반납 · 도메인 · 인증서 · 외부 인력 기간(03-flows 13 "90일 안 갱신의 창"). 계약 갱신은 `RENEW_SOON_DAYS` */
 const TODAY_DAYS = TODAY_DUE_DAYS
 
 /**
- * 오늘 할 일의 "30일 안에 만료" 카드(단계 U-7) — 30일 안에 갱신일이 오는 계약(지난 것 포함, 03-flows 13 "갱신이 지난 계약")과
- * 보증이 끝나는 자산의 수. **비용 조회 권한이 없으면 계약은 `null`** — 0 이 아니다. "계약 0" 은 "계약이 없다" 로 읽히고,
+ * 오늘 할 일의 "계약 갱신" · "무상 수리 만료"(screens/lifecycle-dashboard "계약 갱신과 무상 수리 만료", 13-446 · 리뷰 R-416).
+ * 계약은 90일(`RENEW_SOON_DAYS`) 안에 갱신하거나 갱신일이 지난 것(`past` 는 지난 것의 수 — 03-flows 13 "갱신이 지난 계약"), 무상 수리는
+ * 오늘부터 30일(`TODAY_DUE_DAYS`) 안에 끝나는 것이다(이미 만료된 것 제외, 13-451). 숫자는 클릭해 여는 목록(계약 목록 `?state=renew` ·
+ * 자산 목록 `?due=warranty`)과 같은 창구 · 같은 기간에서 센다.
+ * **비용 조회 권한이 없으면 계약은 `null`** — 0 이 아니다. "계약 0" 은 "계약이 없다" 로 읽히고,
  * 권한 없는 사람에게 계약의 있고 없음을 알리는 값이 된다(리뷰 R-63 가). 계약 창구를 부르지도 않는다 — 아래 `listDueSoon` 과 같다.
  */
-export async function countDueSoon(ctx: Ctx): Promise<{ contracts: number | null; warranty: number }> {
+export async function countDueSoon(ctx: Ctx): Promise<{ contracts: { total: number; past: number } | null; warranty: number }> {
   const [renewals, warranty] = await Promise.all([
-    canSeeCost(ctx) ? listRenewals(ctx, TODAY_DAYS).catch(() => []) : Promise.resolve(null),
+    canSeeCost(ctx) ? listRenewals(ctx, RENEW_SOON_DAYS).catch(() => []) : Promise.resolve(null),
     listWarrantyDue(ctx, TODAY_DAYS).catch(() => []),
   ])
-  return { contracts: renewals?.length ?? null, warranty: warranty.length }
+  return {
+    contracts: renewals === null ? null : { total: renewals.length, past: renewals.filter((r) => r.days < 0).length },
+    warranty: warranty.length,
+  }
 }
 
 /** 대시보드 "곧 만료" 의 줄 수(screens.md "대시보드") */
 const SOON_ROWS = 5
 
 /**
- * 대시보드 "곧 만료"(screens.md "대시보드", 단계 U-7b) — 30일 안에 끝나는 보증 · 계약 · 보조저장매체 반납(R-193) · 반출 기기 반입(R-194) · 도메인 · 인증서(R-237) · 외부 인력 종료(R-254)를 가까운 순 5건. 지난 것이 맨 위다
- * (03-flows 13 "갱신이 지난 계약"). **계약은 `cost` 조회 권한이 있을 때만 읽는다** — 권한이 없으면 계약 창구를 부르지도
- * 않는다(요청에 담기지 않음).
+ * 대시보드 "곧 만료"(screens.md "대시보드", 단계 U-7b) — 90일 안에 갱신할 계약(13-446 · 리뷰 R-416)과 30일 안에 끝나는 무상 수리 · 보조저장매체 반납(R-193) ·
+ * 반출 기기 반입(R-194) · 도메인 · 인증서(R-237) · 외부 인력 종료(R-254)를 가까운 순 5건. 지난 것이 맨 위다(03-flows 13 "갱신이 지난 계약" — 이미 만료된
+ * 무상 수리는 창구가 넣지 않는다, 13-451). 계약 · 무상 수리의 창은 오늘 할 일의 두 항목과 같다. **계약은 `cost` 조회 권한이 있을 때만 읽는다** —
+ * 권한이 없으면 계약 창구를 부르지도 않는다(요청에 담기지 않음).
  */
 export async function listDueSoon(ctx: Ctx): Promise<DueSoonDto[]> {
   const [warranty, contracts, loans, carries, domains, externals] = await Promise.all([
     listWarrantyDue(ctx, TODAY_DAYS),
-    canSeeCost(ctx) ? listRenewals(ctx, TODAY_DAYS) : Promise.resolve([]),
+    canSeeCost(ctx) ? listRenewals(ctx, RENEW_SOON_DAYS) : Promise.resolve([]),
     listLoanDue(ctx, TODAY_DAYS),
     listCarryDue(ctx, TODAY_DAYS),
     listDomainDue(ctx, TODAY_DAYS),

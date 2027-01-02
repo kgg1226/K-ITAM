@@ -49,9 +49,9 @@ describe('일회성 계약은 갱신이 없다(13-151)', () => {
     expect(await countRenewals(admin)).toBe(1)
     expect((await listRenewals(admin, 30)).map((r) => r.name)).toEqual(['연간 구독'])
 
-    // 만료 알림 · 오늘 할 일 "30일 안에 만료" · 곧 만료
+    // 만료 알림 · 오늘 할 일 "계약 갱신" · 곧 만료
     expect((await getExpiryDigest(admin)).renewal.map((r) => r.label)).toEqual(['연간 구독'])
-    expect((await countDueSoon(admin)).contracts).toBe(1)
+    expect((await countDueSoon(admin)).contracts).toEqual({ total: 1, past: 0 })
     expect((await listDueSoon(admin)).map((r) => r.label)).toEqual(['연간 구독'])
 
     // 계약 목록 · 상세 — 남은 날이 없고 "90일 안 갱신" 필터에 들지 않는다. 기간 · 종료일은 그대로다
