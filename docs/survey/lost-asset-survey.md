@@ -1,6 +1,6 @@
 # 통합 묶음 17 — 분실로 확정한 자산을 처리할 일에서 제외 — 조사
 
-> v0.1 · 2027-01-02 · 현황 조사와 로컬 실행 측정. 기획 후보 P-119(`docs/review/planning-backlog.md`). 03-decisions 13-372 ① 의 축소에 해당하며 새 기능을 추가하지 않는다. 화면 변경은 결정 보드에서 운영자가 결정한다.
+> v1.0 · 2027-01-02 · 운영자가 권고안으로 결정했다(13-461 · 리뷰 R-428). 규칙의 정본은 `docs/flows/loss.md` 8 "분실로 확정한 자산" 이다. v0.1 · 2027-01-02 · 현황 조사와 로컬 실행 측정. 기획 후보 P-119(`docs/review/planning-backlog.md`). 03-decisions 13-372 ① 의 축소에 해당하며 새 기능을 추가하지 않는다. 화면 변경은 결정 보드에서 운영자가 결정한다.
 > 근거: main `f52de7a8` 의 코드(`core/domain/asset/rules.ts` 의 `ACTION_FROM` · `blocksLeave`, `modules/directory/service.ts` 의 `LEAVE_BLOCKING_ASSETS`, `modules/lifecycle/reads.ts` 의 `listWarrantyDue` · `listAuditTargetIds`, `modules/lifecycle/service.ts` 의 `listAssetViolationsTx`). 측정은 예시 데이터에서 반출 중인 노트북 1대를 신고하고 분실로 확정한 결과다.
 
 ## 1. 선정 이유
