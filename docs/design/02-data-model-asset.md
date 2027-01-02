@@ -1,6 +1,6 @@
 # 02 데이터 모델 — 자산 · 점검 · 사고
 
-> v1.5 · 2027-01-02 · `osDetail` · `osDetailAt`(13-444). v1.4 · 2027-01-01 · `repairAfterReturn`(13-435). v1.3 · 2026-12-31 · `osEdition` 의 값과 종료일이 발표되지 않은 릴리스의 저장을 정정(13-417) · `02-data-model.md` 에서 분리했다(03-decisions 13-382). 다른 절의 위치는 그 문서의 "문서 구성" 표에 있다.
+> v1.6 · 2027-01-02 · 목록에서 선택한 OS 의 저장 형식(13-450). v1.5 · 2027-01-02 · `osDetail` · `osDetailAt`(13-444). v1.4 · 2027-01-01 · `repairAfterReturn`(13-435). v1.3 · 2026-12-31 · `osEdition` 의 값과 종료일이 발표되지 않은 릴리스의 저장을 정정(13-417) · `02-data-model.md` 에서 분리했다(03-decisions 13-382). 다른 절의 위치는 그 문서의 "문서 구성" 표에 있다.
 
 ### asset — 자산 · ISMS-P 2.1.3
 
@@ -36,7 +36,7 @@
 | model | string? | 제조사 모델명. `hw_support` 조인 키 |
 | osProduct | string? | macos / windows / ubuntu. `os_eol` 조인 키 |
 | osRelease | string? | 26 / 11-25h2 |
-| osEdition | string? | 입력한 값 그대로. 비교할 때 `os_eol.edition` 의 값으로 통일한다(`docs/flows/eol.md` "입력한 표기의 대조") |
+| osEdition | string? | 목록에서 선택하면 `os_eol.edition` 의 값(`w` · `e` …), 직접 입력과 CSV 는 입력한 값 그대로(13-450 · R-420). 비교할 때 `os_eol.edition` 의 값으로 통일한다(`docs/flows/eol.md` "입력한 표기의 대조") |
 | osDetail | string? | OS 상세 버전(빌드 번호) — `26100.10253` · `22.04.5`. 판정에는 사용하지 않는다(13-444 · R-414, 규칙은 `docs/flows/eol.md` "OS 상세 버전과 기록일") |
 | osDetailAt | date? | 현재 상세 버전이 처음 기록된 날. `osDetail` 과 함께 있거나 함께 비어 있다(DB 검사 제약) |
 
