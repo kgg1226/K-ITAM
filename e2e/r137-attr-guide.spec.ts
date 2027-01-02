@@ -3,7 +3,7 @@ import { expect, test, type Browser, type Page } from '@playwright/test'
 import { uniqueTag, unusedClassCode, watchErrors } from './helpers'
 
 /**
- * 리뷰 R-137(rulebook 04-ui "적게 적는다") — 분류 화면의 속성 카드. 예전 속성 정의 화면을 합치면서 "사용 안내" 상자는 없앴다.
+ * 리뷰 R-137(rulebook 04-ui "적게 적는다") — 분류 화면의 속성 카드. 예전 속성 정의 화면을 합치면서(03-decisions 13-464 · 리뷰 R-431) "사용 안내" 상자는 없앴다.
  * 추가 · 템플릿 버튼과 추가 칸은 `classification` 수정 권한이 있을 때만 그리고, 권한이 없으면 할 일도 적지 않는다.
  * 일반 사용자 로그인 출처 주소는 192.0.2.71 ~ 99(다른 테스트와 겹치지 않음). 이름 · 주소는 지어낸 값이다.
  */

@@ -1,4 +1,4 @@
-// 분류 화면의 "속성" 카드(screens "분류", 예전 속성 정의 화면) — 분류를 고르면 이름 · 코드 아래에 자산 등록 화면의 입력 칸 목록이 온다.
+// 분류 화면의 "속성" 카드(screens "분류", 예전 속성 정의 화면 — 03-decisions 13-464 · 리뷰 R-431) — 분류를 고르면 이름 · 코드 아래에 자산 등록 화면의 입력 칸 목록이 온다.
 import Link from 'next/link'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { canDeleteClassification, canManageClassification } from '@/core/domain/auth/policy'
