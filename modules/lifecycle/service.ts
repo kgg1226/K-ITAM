@@ -2817,8 +2817,12 @@ export async function deleteInstallLocation(ctx: Ctx, input: { id: string }): Pr
   await prisma.$transaction(async (tx) => {
     const row = await tx.installLocation.findUnique({ where: { id: input.id } })
     if (!row) throw new NotFound(input.id)
-    const used = await tx.asset.count({ where: { attrs: { path: [INSTALL_LOCATION_KEY], equals: row.name } } })
-    if (used > 0) throw new Conflict(ko.location.inUse)
+    const here = { attrs: { path: [INSTALL_LOCATION_KEY], equals: row.name } }
+    const [total, disposed] = await Promise.all([
+      tx.asset.count({ where: here }),
+      tx.asset.count({ where: { ...here, opStatus: 'DISPOSED' } }),
+    ])
+    if (total > 0) throw new Conflict(ko.location.inUse({ total, disposed }))
     await tx.installLocation.delete({ where: { id: row.id } })
     await writeChangeLog(tx, ctx, {
       entity: 'install_location', entityId: row.id, type: 'SETTING_UPDATE', label: row.name, action: 'DELETE',

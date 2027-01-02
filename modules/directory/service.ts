@@ -968,8 +968,11 @@ export async function updateOrg(
   })
 }
 
-/** 소속 임직원이나 하위 조직이 있으면 막는다 — docs/screens.md. */
-export async function deleteOrg(ctx: Ctx, id: string): Promise<void> {
+/**
+ * 재직자 · 휴직자 · 하위 조직 · 공용 자산이 있으면 막는다. 퇴사자(파기한 사람 포함)만 남았으면 확인을 받고
+ * 상위 조직으로 옮긴 뒤(없으면 비움) 삭제한다 — 사람마다 `PERSON_UPDATE` 한 줄, 한 트랜잭션(flows/lifecycle 6 "조직 · 직무 · 분류 · 설치 위치를 삭제할 때", 리뷰 R-424).
+ */
+export async function deleteOrg(ctx: Ctx, id: string, opts: { confirmed?: boolean } = {}): Promise<void> {
   requireDeleteOrg(ctx)
   await prisma.$transaction(async (tx) => {
     const row = await tx.org.findUnique({ where: { id } })
@@ -978,13 +981,21 @@ export async function deleteOrg(ctx: Ctx, id: string): Promise<void> {
     const children = await tx.org.count({ where: { parentId: id } })
     if (children > 0) throw new Conflict('하위 조직이 있어 삭제할 수 없습니다. 아래부터 삭제하십시오.')
 
-    const people = await tx.person.count({ where: { orgId: id } })
+    const people = await tx.person.count({ where: { orgId: id, status: { not: 'LEFT' } } })
     if (people > 0) throw new Conflict(`소속 임직원이 ${people}명 있어 삭제할 수 없습니다.`)
 
     // 공용 자산의 사용 조직(03-flows 6 "공용 배정" · 리뷰 385) — 지우면 "사용 중 · 사용자 없음" 이 되므로 막는다
     const shared = await countSharedAssetsOfOrgTx(tx, id)
     if (shared > 0) throw new Conflict(`공용 자산이 ${shared}대 있어 삭제할 수 없습니다.`)
 
+    // 거절 조건을 모두 본 뒤 확인을 묻는다(R-424). 남은 사람은 모두 퇴사자다
+    const left = await tx.person.findMany({ where: { orgId: id }, orderBy: { id: 'asc' } })
+    const parent = row.parentId ? await tx.org.findUnique({ where: { id: row.parentId } }) : null
+    requireConfirm(opts.confirmed ?? false, [left.length > 0 && ko.orgDeleteLeft(left.length, parent?.name ?? null)])
+    for (const before of left) {
+      const after = await tx.person.update({ where: { id: before.id }, data: { orgId: parent?.id ?? null, version: { increment: 1 } } })
+      await writeChangeLog(tx, ctx, { entity: 'person', entityId: after.id, type: 'PERSON_UPDATE', label: `${after.name} <${after.email}>`, action: 'UPDATE', before, after })
+    }
     await tx.org.delete({ where: { id } })
     await writeChangeLog(tx, ctx, {
       entity: 'org', entityId: id, type: 'ORG_DELETE',
@@ -1145,7 +1156,7 @@ export async function deleteJobRole(ctx: Ctx, id: string, opts: { confirmed?: bo
     const row = await tx.jobRole.findUnique({ where: { id } })
     if (!row) throw new NotFound(id)
 
-    const people = await tx.person.count({ where: { jobRoleId: id } })
+    const people = await tx.person.count({ where: { jobRoleId: id, status: { not: 'LEFT' } } })
     if (people > 0) throw new Conflict(`이 직무인 임직원이 ${people}명 있어 삭제할 수 없습니다.`)
 
     // 등급을 물려받은 자산이 남아 있으면 지울 수 없다.
@@ -1157,7 +1168,13 @@ export async function deleteJobRole(ctx: Ctx, id: string, opts: { confirmed?: bo
 
     // 기본 라이선스 지정도 함께 삭제된다 — 있으면 확인(confirm-0101, 리뷰 R-389)
     const defaults = await countJobDefaultPlans(tx, id)
-    requireConfirm(opts.confirmed ?? false, [defaults > 0 && ko.roleDeleteDefaults(defaults)])
+    const left = await tx.person.findMany({ where: { jobRoleId: id }, orderBy: { id: 'asc' } })
+    // 퇴사자 줄이 먼저, 기본 라이선스 줄이 다음(confirm-0101 "퇴사자만 남은 조직과 직무", 리뷰 R-424)
+    requireConfirm(opts.confirmed ?? false, [left.length > 0 && ko.roleDeleteLeft(left.length), defaults > 0 && ko.roleDeleteDefaults(defaults)])
+    for (const before of left) {
+      const after = await tx.person.update({ where: { id: before.id }, data: { jobRoleId: null, version: { increment: 1 } } })
+      await writeChangeLog(tx, ctx, { entity: 'person', entityId: after.id, type: 'PERSON_UPDATE', label: `${after.name} <${after.email}>`, action: 'UPDATE', before, after })
+    }
     await tx.jobRole.delete({ where: { id } })
     await writeChangeLog(tx, ctx, {
       entity: 'job_role', entityId: id, type: 'ROLE_DELETE',

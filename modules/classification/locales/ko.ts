@@ -1,14 +1,12 @@
 import { countText } from '@/core/domain/money-view'
 // 화면 문구를 한곳에 모은다. 모듈을 지우면 함께 사라진다.
 // JSX 에 한국어를 직접 박지 않는다 — 반만 지키면 모듈을 지울 때 문구가 남는다.
-import { common } from '@/core/locales/ko'
+import { assetHeldText, common } from '@/core/locales/ko'
 
 type MoveBlock = 'INTO_ITSELF' | 'SAME_PARENT' | 'TOO_DEEP' | 'PARENT_HAS_ASSETS'
 type Held = { total: number; disposed: number }
 
-/** "n대(폐기 m대 포함)" — 분류 삭제 · 속성 수정과 같은 형식. 폐기가 없으면 괄호를 붙이지 않는다. */
-const heldText = (c: Held) =>
-  c.disposed > 0 ? `${countText(c.total)}대(폐기 ${countText(c.disposed)}대 포함)` : `${countText(c.total)}대`
+const heldText = assetHeldText
 
 /**
  * 자산이 있는 분류 아래로 분류를 추가 · 이동할 수 없다는 문장(03-flows 20 "하위 분류를 추가할 때", 리뷰 R-425).
@@ -207,5 +205,7 @@ export const ko = {
   attrDeleteLost: (n: number) => `자산 ${countText(n)}대에 입력한 값이 표시되지 않습니다.`,
   attrDeleteFeature: '이 속성을 사용하는 알림 · 점검에서도 제외됩니다.',
   classDeleteTitle: (name: string) => `'${name}' 분류를 삭제합니까?`,
+  /** 자산이 있는 분류의 삭제 거절(flows/lifecycle 6, 리뷰 R-424) */
+  classDeleteHeld: (held: Held) => `이 분류를 쓰는 자산이 ${heldText(held)} 있어 삭제할 수 없습니다.`,
   classDeleteDefs: (n: number) => `이 분류의 속성 정의 ${countText(n)}개도 삭제됩니다.`,
 } as const

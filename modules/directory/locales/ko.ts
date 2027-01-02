@@ -6,6 +6,10 @@ import type { ImportGuideSpec } from '@/core/ui/import-guide'
 export const ko = {
   // 직무 삭제 확인 창(confirm-0101 "새로 표시하는 곳", 리뷰 R-389)
   roleDeleteTitle: (name: string) => `'${name}' 직무를 삭제합니까?`,
+  orgDeleteTitle: (name: string) => `'${name}' 조직을 삭제합니까?`,
+  orgDeleteLeft: (n: number, parent: string | null) => parent
+    ? `퇴사자 ${countText(n)}명은 '${parent}' 조직으로 이동합니다.` : `퇴사자 ${countText(n)}명의 조직 정보도 삭제됩니다.`,
+  roleDeleteLeft: (n: number) => `퇴사자 ${countText(n)}명의 직무 정보도 삭제됩니다.`,
   roleDeleteDefaults: (n: number) => `기본 라이선스 ${countText(n)}개의 지정도 삭제됩니다.`,
   // 업무 안내의 단계 이름(flows/core-common 49 · 리뷰 R-343)
   dirTaskStep: { personAdd: '임직원 추가', personLeave: '퇴사 처리', personLeaveConfirm: '퇴사 확정', myAssets: '내 자산 · 계정' },

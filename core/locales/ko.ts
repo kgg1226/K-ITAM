@@ -2,6 +2,7 @@ import type { NotifyKind } from '@/core/domain/notify/kinds'
 import type { Area, Level, Role } from '@/core/domain/auth/ctx'
 import type { OsEdition } from '@/core/domain/os-name'
 import type { UnknownColumn } from '@/core/domain/csv/header'
+import { countText } from '@/core/domain/money-view'
 // 여러 모듈이 함께 쓰는 라벨 — rulebook/04-ui "라벨".
 //
 // 모듈 locales 는 `...common` 으로 펼쳐 합친다. **여기 있는 열쇠를 모듈에 다시 적지 않는다.**
@@ -53,6 +54,14 @@ const PERIOD_TEXT = {
   month: '종료 월이 시작 월보다 앞섭니다.',
   tooLong: '기간은 100년 이하로 입력하십시오.',
 } as const
+
+/**
+ * "n대(폐기 m대 포함)" — 자산이 있어 거절하는 분류 · 설치 위치 문장이 함께 쓴다(flows/lifecycle 6 "조직 · 직무 · 분류 · 설치 위치를 삭제할 때",
+ * 리뷰 R-424 · R-425). 폐기가 없으면 괄호를 붙이지 않는다. 화면 숫자는 폐기를 빼므로 괄호가 그 차이를 설명한다.
+ */
+export function assetHeldText(c: { total: number; disposed: number }): string {
+  return c.disposed > 0 ? `${countText(c.total)}대(폐기 ${countText(c.disposed)}대 포함)` : `${countText(c.total)}대`
+}
 
 export const common = {
   /** 주소 조건 결과 문장 끝 링크(13-356 ③ · 리뷰 R-270) */

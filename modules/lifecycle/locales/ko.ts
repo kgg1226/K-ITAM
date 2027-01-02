@@ -1,5 +1,5 @@
 // 화면 문구를 한곳에 모은다. JSX 에 한국어를 직접 박지 않는다.
-import { common } from '@/core/locales/ko'
+import { assetHeldText, common } from '@/core/locales/ko'
 
 /** 공동격 조사 와/과 — 마지막 글자가 받침 있는 한글이면 "과", 아니면 "와"(영문 · 숫자 끝은 "와", core objectJosa 와 같은 방식) */
 function andJosa(word: string): string {
@@ -520,7 +520,8 @@ export const ko = {
     /** 추가의 같은 이름 거절(13-355 ②) — 겹친 기존 이름을 저장된 글 그대로 */
     duplicateOf: (name: string) => `'${name}' ${andJosa(name)} 같은 이름입니다`,
     stale: '그 사이 다른 사람이 수정했습니다. 화면을 새로고침한 뒤 다시 시도하십시오.',
-    inUse: '이 위치를 쓰는 자산이 있어 삭제할 수 없습니다.',
+    /** 삭제 거절 — 목록의 자산 수는 폐기를 빼므로 폐기 대수를 함께 적는다(flows/lifecycle 6, 리뷰 R-424) */
+    inUse: (held: { total: number; disposed: number }) => `이 위치를 쓰는 자산이 ${assetHeldText(held)} 있어 삭제할 수 없습니다.`,
     // 같은 이름으로 변경해 두 위치를 합치기 전 확인 창(13-353 · 리뷰 R-297, screens "설치 위치" 2026-12-24 줄)
     mergeTitle: (target: string) => `'${target}' ${andJosa(target)} 합침`,
     mergeMove: (n: number) => `자산 ${n}대 이동`,

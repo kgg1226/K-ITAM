@@ -9,7 +9,7 @@
 | id | uuid | PK |
 | email | string | 유일 |
 | name | string | |
-| orgId | uuid? | org |
+| orgId | uuid? | org. 외래 키 `ON DELETE RESTRICT`(2027-01-02, 03-decisions 13-456 · 리뷰 R-424) — 조직을 삭제할 때 퇴사자는 서비스가 상위 조직으로 이동하고 `PERSON_UPDATE` 를 기록한다 |
 | jobRoleId | uuid? | job_role. 페이즈 0 에서 관계 추가 |
 | title | string? | **직책**(2026-12-01, 03-decisions 13-99 · 리뷰 R-54) — 회사 안의 직위 · 담당 직책, 자유 입력, 비워도 됨, **40자까지**(앞뒤 공백을 제외하고 비면 null). 이름 옆 보조 글 "조직 · 직책" 으로 같은 이름의 사람을 구분한다. **직무(`jobRoleId`)와 다르다** — 직무는 보안 등급과 연결되고 공개 범위로 가려지지만 직책은 공개 범위를 두지 않는다. 애플리케이션 로그에 남기지 않는다. 파기 때 비운다(13-136) |
 | workLocationId | uuid? | **근무지**(2026-12-17, 03-decisions 13-257 — 리뷰 R-195). `work_location`. 접속 위치 판정의 기준. 접속 위치 기록이 꺼져 있으면 화면에 그리지 않는다. 변경하면 `change_log` 에 전후. 파기 때 비운다 |

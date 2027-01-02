@@ -48,7 +48,8 @@ describe('저장한 뒤의 화면 — 저장하면 새로 고친다 (04-ui, 리�
   it('삭제한 대상의 상세에서는 router.replace() 로 이동한다 — 계약 · 조직 · 권한 그룹', () => {
     const text = (file: string) => screenSources((f) => f === file)[0]!.text
     expect(text('modules/cost/pages/contract-actions.tsx')).toMatch(/DELETE[\s\S]{0,200}router\.replace\(contractListHref/)
-    expect(text('modules/directory/pages/org-editor.tsx')).toMatch(/'DELETE'\)\)\) router\.replace\(base\)/)
+    // 조직 삭제는 확인 창을 거친다(리뷰 R-424) — 성공한 뒤에만 이동한다
+    expect(text('modules/directory/pages/org-editor.tsx')).toMatch(/method: 'DELETE'[\s\S]{0,400}router\.replace\(base\)/)
     expect(text('core/ui/admin-groups.tsx')).toMatch(/'DELETE'[\s\S]{0,200}router\.replace\(/)
   })
 

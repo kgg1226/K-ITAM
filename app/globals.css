@@ -1051,6 +1051,8 @@ a.today-card:hover { background: var(--hover); }
 .info-forecast__bars { display: flex; flex-direction: column; gap: 6px; }
 .info-forecast__row { margin: 0; display: flex; justify-content: space-between; font-size: 13px; }
 .info-forecast__bar { display: block; height: 20px; border-radius: 0 4px 4px 0; min-width: 2px; }
+/* 값이 0 인 막대는 채움 없이 자리만(리뷰 R-424) */
+.info-forecast__bar--zero { min-width: 0; }
 .info-forecast__basis { margin: 0; padding-top: 12px; border-top: 1px solid var(--bd); display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
 .info-forecast__basis > div { display: flex; justify-content: space-between; }
 .info-forecast__basis dd { margin: 0; }
@@ -1804,6 +1806,8 @@ a.soon-card__kind--link:hover { text-decoration: underline; }
 .bars__bar--paid { background: var(--paid); }
 /* 색만으로 가르지 않는다. 환산 막대는 윗선을 둬 흑백에서도 구분된다. */
 .bars__bar--accrued { background: var(--accrued); border-top: 2px solid var(--tx3); }
+/* 값이 0 인 막대는 채움 · 윗선 없이 자리만 — 최소 높이 2px 가 값이 있는 것처럼 보였다(리뷰 R-424) */
+.bars__bar--zero { min-height: 0; }
 /* 일회성 몫은 환산 막대 안에서 점선으로 끊어 보여준다. 매달 나가는 돈이 아니다. */
 .bars__onetime {
   position: absolute; left: 0; right: 0; bottom: 0;
