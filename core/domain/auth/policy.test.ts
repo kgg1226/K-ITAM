@@ -157,7 +157,7 @@ describe('옛 ADMIN 과 기본 그룹 "자산 담당자"', () => {
       'canAutoCompleteCheck',
       // 변경 이력 대상 링크(13-404 ④ · 리뷰 R-357) — 대상 종류마다 그 상세의 조회 판정을 따른다. 아래 따로 본다
       'canOpenChangeTarget',
-      // 조회 권한이 있는 사람에게도 숨긴 정보(리뷰 R-427) — 정보 공개 범위의 저장값을 본다. 아래 canSeeField 와 함께 본다
+      // 조회 권한이 있는 사람에게도 숨긴 정보(리뷰 R-432) — 정보 공개 범위의 저장값을 본다. 아래 canSeeField 와 함께 본다
       'isHiddenFromReaders']
     const exported = Object.entries(policy).filter(([, v]) => typeof v === 'function').map(([k]) => k).sort()
     expect(exported).toEqual([...WAS_ADMIN, ...COST_EDIT, ...SUPER_ONLY, ...Object.keys(ADMIN_SETTINGS), ...JOB_GRADE_READ, ...always, ...special].sort())
@@ -269,7 +269,7 @@ describe('정보 공개 범위 — canSeeField(07-permissions "정보 공개 범
     expect(policy.canSeeField(asUser('u', null), loginId, { managerId: null })).toBe(false)
   })
 
-  describe('조회 권한이 있는 사람에게도 숨기는 정보(readersOnly, 리뷰 R-427)', () => {
+  describe('조회 권한이 있는 사람에게도 숨기는 정보(readersOnly, 리뷰 R-432)', () => {
     const forecast = { key: 'cost.forecast', area: 'cost', defaults: { general: false, manager: false }, readersOnly: true } as const
     const hide = { 'cost.forecast': { general: false, manager: false, reader: false } }
     const show = { 'cost.forecast': { general: false, manager: false, reader: true } }

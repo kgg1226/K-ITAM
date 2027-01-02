@@ -150,7 +150,7 @@ describe('비용 정보 일곱 줄 — 기본 숨김, 공개하면 cost 권한 �
       ['cost.amount', false, false], ['cost.dashHardware', false, false], ['cost.dashSoftware', false, false],
       ['cost.forecast', false, false], ['cost.purchase', false, false], ['cost.replacement', false, false], ['software.planPrice', false, false],
     ])
-    // 조회 권한이 있는 사람에게도 숨길 수 있는 줄은 하나이고 기본은 보임이다 — 나머지는 "항상 보임"(리뷰 R-427)
+    // 조회 권한이 있는 사람에게도 숨길 수 있는 줄은 하나이고 기본은 보임이다 — 나머지는 "항상 보임"(리뷰 R-432)
     expect(rows.filter((r) => r.reader !== null).map((r) => [r.key, r.reader, r.managed])).toEqual([['cost.forecast', true, false]])
   })
 
@@ -222,7 +222,7 @@ describe('저장 — 최고 관리자만, 사유 필수, 바뀐 줄만 permissio
     expect(stored).toEqual({ 'asset.serial': { general: true, manager: true } })
     expect((await reload()).visibility).toEqual(stored)
   })
-  it('조회 권한이 있는 사람에게도 숨기는 줄 — 그 칸만 저장하고 전 · 후에 보임 · 숨김이 남는다. 다른 줄이 보낸 `reader` 는 저장하지 않는다(리뷰 R-427)', async () => {
+  it('조회 권한이 있는 사람에게도 숨기는 줄 — 그 칸만 저장하고 전 · 후에 보임 · 숨김이 남는다. 다른 줄이 보낸 `reader` 는 저장하지 않는다(리뷰 R-432)', async () => {
     const shut = { general: false, manager: false }
     await saveVisibility(su, {
       reason: '예상 금액 공개 대상 변경',

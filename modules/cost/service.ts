@@ -3623,7 +3623,7 @@ function forecastTotals(rows: readonly { name: string; thisYear: bigint; nextYea
 
 /**
  * 내년 소프트웨어 라이선스 예상 비용 상세(`/finance/forecast`). 머리 합계는 `forecastTotals` 의 합이다.
- * `cost` 조회와 `cost.dashSoftware` 가 없거나 `cost.forecast` 가 숨김이면 404(주소로 직접 와도, 리뷰 R-427). 금액 칸은 `cost.amount` 가 보일 때만 싣는다(절대 규칙 2).
+ * `cost` 조회와 `cost.dashSoftware` 가 없거나 `cost.forecast` 가 숨김이면 404(주소로 직접 와도, 리뷰 R-432). 금액 칸은 `cost.amount` 가 보일 때만 싣는다(절대 규칙 2).
  */
 export async function getForecastFinance(ctx: Ctx, today = kstToday()): Promise<ForecastFinanceDto> {
   if (!canSeeForecast(ctx)) throw new NotFound()
@@ -3655,7 +3655,7 @@ export async function findSoftwareRaise(ctx: Ctx, softwareId: string): Promise<S
 /**
  * `findSoftwareRaise` 와 같은 값이되, 금액이 보이지 않으면 404 대신 null — 소프트웨어 상세 요약 줄의 "내년 예상 인상률" 칸(screens 소프트웨어 상세
  * "요약 줄", 03-decisions 13-225 · 리뷰 R-125)은 상세를 여는 사람마다 그리므로, 칸을 뺄지를 이 값으로 고른다. 관리 책임자는 맡은 소프트웨어의
- * 공개 범위로 본다(13-221) — 화면이 따로 판정하지 않고 여기서 `managerId` 로 판정한다. 내년 예상 비용이 숨김이면 이 값도 null 이다(`canSeeRaise`, 리뷰 R-427).
+ * 공개 범위로 본다(13-221) — 화면이 따로 판정하지 않고 여기서 `managerId` 로 판정한다. 내년 예상 비용이 숨김이면 이 값도 null 이다(`canSeeRaise`, 리뷰 R-432).
  */
 export async function findSoftwareRaiseSummary(ctx: Ctx, softwareId: string): Promise<SoftwareRaiseDto | null> {
   // 소프트웨어 상세를 열 수 있는 사람만(account `getSoftware` 와 같은 판정) — 금액 칸이 숨김인 것은 그다음, 없는 것이 정상이라 null

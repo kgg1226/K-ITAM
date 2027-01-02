@@ -3,7 +3,7 @@ import { expect, test, type Browser, type Page } from '@playwright/test'
 import { kstDay, overflowsX, uniqueTag, watchErrors } from './helpers'
 
 /**
- * 리뷰 R-427 — 내년 소프트웨어 예상 비용을 비용 조회 권한이 있는 사람에게도 숨긴다(03-decisions 13-460 · 07-permissions-users
+ * 리뷰 R-432 — 내년 소프트웨어 예상 비용을 비용 조회 권한이 있는 사람에게도 숨긴다(03-decisions 13-466 · 07-permissions-users
  * "조회 권한이 있는 사람에게도 숨기는 정보").
  * - 기본값(보임)에서는 비용 조회 계정에 카드 · 탭 · 화면 · 인상률이 모두 있다.
  * - 최고 관리자가 정보 공개 범위에서 숨기면 그 계정의 네 곳이 모두 사라진다 — 화면의 응답에도 이름이 없고, 주소는 404, 인상률을 쓰는
@@ -28,11 +28,11 @@ async function post<T = { id: string }>(page: Page, url: string, data: unknown):
 
 /** 비용 조회 · 소프트웨어 수정 권한만 있는 사람 — 비용 권한은 있지만 최고 관리자가 아니다 */
 async function costReader(browser: Browser, page: Page, tag: string) {
-  const email = `e2e-r427-${tag}@example.com`
+  const email = `e2e-r432-${tag}@example.com`
   const levels = { cost: 1, software: 2 }
   const person = await post(page, '/api/directory/people', { email, name: `E2E 예상 비용 ${tag}`, orgId: null, jobRoleId: null })
   const granted = await post<{ userId: string; tempPassword: string | null }>(page, '/api/admin/accounts', { personId: person.id })
-  const group = await post(page, '/api/admin/groups', { id: null, name: `E2E 예상 비용 ${tag}`, description: null, levels, memberIds: [granted.userId], reason: 'e2e R-427' })
+  const group = await post(page, '/api/admin/groups', { id: null, name: `E2E 예상 비용 ${tag}`, description: null, levels, memberIds: [granted.userId], reason: 'e2e R-432' })
   const ip = `192.0.2.${130 + randomInt(10)}`
   const ctx = await browser.newContext({ baseURL: BASE, storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { 'x-real-ip': ip, origin: BASE } })
   const user = await ctx.newPage()
@@ -48,8 +48,8 @@ async function costReader(browser: Browser, page: Page, tag: string) {
   await user.waitForURL((u) => !u.pathname.includes('/password'), { timeout: 20_000 })
   const cleanup = async () => {
     await ctx.close()
-    await page.request.post('/api/admin/groups', { data: { id: group.id, name: `E2E 예상 비용 ${tag}`, description: null, levels, memberIds: [], reason: 'e2e R-427 정리' } })
-    await page.request.delete('/api/admin/groups', { data: { id: group.id, reason: 'e2e R-427 정리' } })
+    await page.request.post('/api/admin/groups', { data: { id: group.id, name: `E2E 예상 비용 ${tag}`, description: null, levels, memberIds: [], reason: 'e2e R-432 정리' } })
+    await page.request.delete('/api/admin/groups', { data: { id: group.id, reason: 'e2e R-432 정리' } })
   }
   return { user, cleanup }
 }
@@ -89,7 +89,7 @@ async function places(page: Page, softwareId: string) {
 const SHOWN = { card: 1, sent: true, status: 200, tab: 1, raise: 1, detail: true }
 const GONE = { card: 0, sent: false, status: 404, tab: 0, raise: 0, detail: false }
 
-test('내년 예상 비용 숨김 — 비용 조회 계정에는 카드 · 탭 · 화면 · 인상률이 없고 최고 관리자에게만 있다(R-427)', async ({ page, browser }) => {
+test('내년 예상 비용 숨김 — 비용 조회 계정에는 카드 · 탭 · 화면 · 인상률이 없고 최고 관리자에게만 있다(R-432)', async ({ page, browser }) => {
   test.setTimeout(180_000)
   const errors = watchErrors(page)
   const tag = uniqueTag(5)
@@ -111,7 +111,7 @@ test('내년 예상 비용 숨김 — 비용 조회 계정에는 카드 · 탭 �
     await expect(row.locator('td')).toHaveText(['—', '—', '보임'])
     await expect(forecastSwitch(page)).toHaveAccessibleName(`${LABEL} — 관리 권한이 있는 사람`)
     await expect(page.locator('.vis-table .vis-always')).toHaveCount((await page.locator('.vis-table tr[data-key]').count()) - 1)
-    await shot(page, 'r427-visibility-before-1280')
+    await shot(page, 'r432-visibility-before-1280')
 
     await forecastSwitch(page).click()
     await expect(row).toHaveClass(/admin__dirty/)

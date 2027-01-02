@@ -406,9 +406,9 @@
 
 > **리뷰 503 확인(2026-12-31, 병합 2027-01-02) — PR #1064 · 최고 관리자 지정 · 이관의 자동 차단(`lockDefaultAccountsTx`) 삭제, 계정 삭제 `core/app/access/delete-account.ts`(권한 · 로그인 수단 · 세션 회수와 `login_lock` `ACCOUNT_DELETED` · `permission_change` `ACCOUNT_DELETE` · `change_log` `USER_DELETE` 가 한 트랜잭션, 최고 관리자 행 잠금으로 동시 삭제에도 한 명 유지), 목록 · 권한 화면 · 내보내기 · 계정 생성 후보에서 제외, 퇴사 되돌리기로 복원하지 않고 [계정 생성]으로만 다시 만듦, 목록 기본 필터 "사용 중", 마이그레이션 `20270102210000_permission_change_account_delete`. 리뷰 뒤의 변경은 main 병합, 마이그레이션 이름, 권한 변경 기록의 항목 "계정 삭제"(`accountDeleted`)다.**
 
-## R-427 · 내년 소프트웨어 예상 비용을 비용 조회 권한이 있는 사람에게도 숨기는 설정
+## R-432 · 내년 소프트웨어 예상 비용을 비용 조회 권한이 있는 사람에게도 숨기는 설정
 
-**상태**: 열림(2027-01-02) · 근거 03-decisions 13-460(2027-01-02 운영자 결정) · **중요도**: 중 · 순서: 다른 지적과 동시에 진행할 수 있다 · 개발 도구: security-audit 안내 모드(권한) · Modern Web Guidance(스위치)
+**상태**: 열림(2027-01-02) · 근거 03-decisions 13-466(2027-01-02 운영자 결정) · **중요도**: 중 · 순서: 다른 지적과 동시에 진행할 수 있다 · 개발 도구: security-audit 안내 모드(권한) · Modern Web Guidance(스위치)
 
 ### 완료 조건
 

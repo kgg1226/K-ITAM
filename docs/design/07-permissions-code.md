@@ -1,6 +1,6 @@
 # 07 권한 — 코드
 
-> v1.2 · 2027-01-02 · `isHiddenFromReaders`(13-460). v1.1 · 2026-12-29 · 문체 정리(03-decisions 13-384) · `07-permissions.md` 에서 분리했다(03-decisions 13-382). 다른 절의 위치는 그 문서의 "문서 구성" 표에 있다.
+> v1.2 · 2027-01-02 · `isHiddenFromReaders`(13-466). v1.1 · 2026-12-29 · 문체 정리(03-decisions 13-384) · `07-permissions.md` 에서 분리했다(03-decisions 13-382). 다른 절의 위치는 그 문서의 "문서 구성" 표에 있다.
 
 ## 코드
 
