@@ -405,3 +405,9 @@
 - 목록의 기본 필터는 "사용 중" 이다. 캡처: 변경 전후 1280px, 변경 후 390px · 어두운 테마. 업데이트 내역을 기재한다.
 
 > **리뷰 503 확인(2026-12-31, 병합 2027-01-02) — PR #1064 · 최고 관리자 지정 · 이관의 자동 차단(`lockDefaultAccountsTx`) 삭제, 계정 삭제 `core/app/access/delete-account.ts`(권한 · 로그인 수단 · 세션 회수와 `login_lock` `ACCOUNT_DELETED` · `permission_change` `ACCOUNT_DELETE` · `change_log` `USER_DELETE` 가 한 트랜잭션, 최고 관리자 행 잠금으로 동시 삭제에도 한 명 유지), 목록 · 권한 화면 · 내보내기 · 계정 생성 후보에서 제외, 퇴사 되돌리기로 복원하지 않고 [계정 생성]으로만 다시 만듦, 목록 기본 필터 "사용 중", 마이그레이션 `20270102210000_permission_change_account_delete`. 리뷰 뒤의 변경은 main 병합, 마이그레이션 이름, 권한 변경 기록의 항목 "계정 삭제"(`accountDeleted`)다.**
+
+## R-427 · 외부 요청 코드 14곳을 공통 함수 하나로 통합
+
+**상태**: 열림(2027-01-02) · 근거 03-decisions 13-460(운영자 결정) · **중요도**: 중 · 순서: 첫 운영 배포 전에 병합한다. 다른 지적과 동시에 진행할 수 있다 · 개발 도구: security-audit 안내 모드
+
+완료 조건은 `docs/design/06-tech-choices.md` "외부 요청 공통 함수" 를 따른다.
