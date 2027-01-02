@@ -3107,8 +3107,9 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
 .import-guide__more ul:has(> .import-guide__group) { min-width: 22rem; }
 .import-guide__group { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; }
 .import-guide__where { font-size: 12px; color: var(--tx3); }
-/* 미리보기의 태그 줄은 표 위 왼쪽(screens/integrity "제외되는 열의 안내") */
-.import-guide__tags--start { justify-content: flex-start; }
+/* 미리보기의 태그 줄은 표 위 왼쪽(screens/integrity "제외되는 열의 안내"). 아래(표 또는 모르는 열 한 줄)와의 간격은 버튼 줄 아래의 간격
+   (.import__apply 의 margin-bottom 14px)과 같다 — 없으면 표에 3px 로 붙는다(리뷰 R-422) */
+.import-guide__tags--start { justify-content: flex-start; margin-bottom: 14px; }
 /* 이름이 다른 열의 한 줄 — 다섯 종류의 미리보기(리뷰 R-415) */
 .import-guide__unknown { margin: 0; font-size: 13px; color: var(--amber); }
 .import-guide__rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }

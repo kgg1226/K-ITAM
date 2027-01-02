@@ -4,7 +4,11 @@ import { toCsv } from '@/core/domain/csv/write'
 
 let reverse: Map<string, [number, number]> | null = null
 
-export function encodeCp949(text: string): Uint8Array {
+/**
+ * `lossy` 이면 CP949 에 없는 글자를 `?` 로 대체한다 — 엑셀의 "CSV(쉼표로 분리)" 저장과 같다(flows/integrity 14, 리뷰 R-422).
+ * 보조 평면 글자(그림 문자)는 `?` 하나다(Python `cp949` errors=replace 와 같다)
+ */
+export function encodeCp949(text: string, lossy = false): Uint8Array {
   if (!reverse) {
     reverse = new Map()
     for (let l = 0x81; l <= 0xfe; l++) {
@@ -19,6 +23,7 @@ export function encodeCp949(text: string): Uint8Array {
     const u = ch.codePointAt(0)!
     if (u < 0x80) { out.push(u); continue }
     const b = reverse.get(ch)
+    if (!b && lossy) { out.push(0x3f); continue }
     if (!b) throw new Error(`CP949 로 저장할 수 없는 글자: ${ch}`)
     out.push(...b)
   }
@@ -26,6 +31,6 @@ export function encodeCp949(text: string): Uint8Array {
 }
 
 /** 엑셀의 "CSV(쉼표로 분리)" 파일 — CP949, BOM 없음, CRLF */
-export function cp949Csv(header: string[], rows: string[][]): Uint8Array {
-  return encodeCp949(toCsv(header, rows).slice(1))
+export function cp949Csv(header: string[], rows: string[][], lossy = false): Uint8Array {
+  return encodeCp949(toCsv(header, rows).slice(1), lossy)
 }

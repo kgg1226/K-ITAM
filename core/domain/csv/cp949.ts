@@ -69,3 +69,13 @@ export function decodeCp949(bytes: Uint8Array): string | null {
   }
   return new TextDecoder('utf-16le').decode(out.subarray(0, n))
 }
+
+let known: Set<number> | null = null
+/** CP949 로 저장할 수 있는 글자인가 */
+export function inCp949(ch: string): boolean {
+  if (ch.length !== 1) return false
+  const u = ch.charCodeAt(0)
+  if (u < 0x80) return true
+  known ??= new Set(cp949Table())
+  return known.has(u)
+}
