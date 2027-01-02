@@ -11,16 +11,17 @@ export const ko = {
   reclaimBlock: '[회수 대기]',
   eolBlock: '[보안 지원 종료]',
   none: '없음',
-  // 대시보드 "오늘 할 일" 카드(screens.md "대시보드", 단계 U-7)
-  expiryTodayLabel: '30일 안에 만료',
+  // 대시보드 "오늘 할 일" 의 두 항목(screens/lifecycle-dashboard "계약 갱신과 무상 수리 만료", 13-446 · 리뷰 R-416) — 예전 한 항목을 둘로 나눔.
+  // 보조 설명은 390px 에서도 한 줄이다(기준 그림 dashboard-renew-0102). 날 수는 부르는 쪽이 `RENEW_SOON_DAYS` · `TODAY_DUE_DAYS` 로 준다
+  renewTodayLabel: '계약 갱신',
+  renewTodaySub: (days: number, past: number) => (past > 0 ? `${days}일 안 · 지남 ${past}` : `${days}일 안`),
+  warrantyTodayLabel: '무상 수리 만료',
+  warrantyTodaySub: (days: number) => `${days}일 안`,
   soonTitle: '곧 만료',
   /** 곧 만료 칸 넷(13-193 ③) — 종류 꼬리표 · 대상 · 날짜 · 남은 날("n일 남음 / n일 지남") */
   soonCols: { kind: '종류', target: '대상', on: '날짜', days: '잔여일' },
   soonKind: { WARRANTY: '무상 수리', CONTRACT: '계약 갱신', LOAN: '반납', CARRY: '반입', DOMAIN: '도메인', CERT: '인증서', EXTERNAL: '외부 인력' },
   /** 도메인 줄 대상 끝 — 속성 auto_renew 가 켜짐(03-flows 33) */
   soonAutoRenew: '자동 갱신',
-  soonEmpty: '30일 안에 끝나는 무상 수리 · 계약이 없습니다.',
-  expiryTodayParts: (contracts: number, warranty: number) => `계약 ${contracts} · 무상 수리 ${warranty}`,
-  // 비용 조회 권한이 없을 때 — 계약 수를 보이지 않는다(리뷰 R-63 가)
-  expiryTodayWarranty: (warranty: number) => `무상 수리 ${warranty}`,
+  soonEmpty: '곧 만료되는 무상 수리 · 계약이 없습니다.',
 } as const

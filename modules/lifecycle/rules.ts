@@ -284,16 +284,18 @@ export const OS_DETAIL_NONE_WHERE = {
 
 /** 자산 목록 주소의 거르기 이름 — 쪽 번호(`page`) · 쪽 크기(`size`)는 거르기가 아니라 없다. 이 밖의 이름은 버린다 */
 /**
- * **무상 수리 만료가 `withinDays` 안이거나 지난** 자산(폐기 제외)의 조건 — 오늘 할 일 "30일 안에 만료" 의 건수(`listWarrantyDue`)와
- * 그 항목이 여는 자산 목록(`?due=warranty`)이 이 하나를 쓴다(03-decisions 13-401 ③ · 리뷰 R-354). 지난 것도 넣는다 — 놓친 것이 조용히 사라지면 위험하다.
+ * **무상 수리 만료가 오늘부터 `withinDays` 안인** 자산(폐기 제외)의 조건 — 오늘 할 일 "무상 수리 만료" 의 건수(`listWarrantyDue`)와
+ * 그 항목이 여는 자산 목록(`?due=warranty`), 만료 알림이 이 하나를 쓴다(03-decisions 13-401 ③ · 리뷰 R-354).
+ * **이미 만료된 자산은 넣지 않는다**(13-451 · 리뷰 R-416) — 만료 뒤에는 처리할 일이 없고 목록에서 뺄 방법도 없다. 계약의 "지남" 규칙과 다르다.
  */
 export function warrantyDueWhere(today: string, withinDays: number) {
-  const until = new Date(`${today}T00:00:00.000Z`)
+  const from = new Date(`${today}T00:00:00.000Z`)
+  const until = new Date(from)
   until.setUTCDate(until.getUTCDate() + withinDays)
-  return { warrantyUntil: { not: null, lte: until }, opStatus: { not: 'DISPOSED' as const } }
+  return { warrantyUntil: { not: null, gte: from, lte: until }, opStatus: { not: 'DISPOSED' as const } }
 }
 
-/** `?due=` 의 값 — 오늘 할 일에서 온다. 필터 칸은 없다(screens/lifecycle "30일 안에 만료 조건") */
+/** `?due=` 의 값 — 오늘 할 일에서 온다. 필터 칸은 없다(screens/lifecycle "무상 수리 만료 조건") */
 export const ASSET_DUE = ['warranty'] as const
 
 export const ASSET_QUERY_KEYS = [
@@ -374,7 +376,7 @@ export function assetFilterOf(q: AssetQuery, c: AssetQueryChoices): AssetQueryFi
       cloudMissing: one(q.cloud) === 'missing' || undefined,
       // 도메인 · 인증서 자동 확인 사흘 이상 실패(03-flows 33 · R-237) — 오늘 할 일 "자동 확인 실패 n건" 에서 온다(`domain=fail`)
       domainFail: one(q.domain) === 'fail' || undefined,
-      // 무상 수리 30일 안 · 지난 것(13-401 ③ · R-354) — 오늘 할 일 "30일 안에 만료" 에서 온다(`due=warranty`). 오늘 할 일의 건수와 같은 조건
+      // 무상 수리 오늘부터 30일 안(13-401 ③ · 13-451) — 오늘 할 일 "무상 수리 만료" 에서 온다(`due=warranty`). 오늘 할 일의 건수와 같은 조건
       dueWarranty: one(q.due) === 'warranty' || undefined,
       // OS 상세 버전이 없는 자산(13-444 · R-414) — 보안 지원 종료 화면의 건수 링크에서 온다(`osDetail=none`). 필터 칸은 없다
       osDetailNone: one(q.osDetail) === 'none' || undefined,

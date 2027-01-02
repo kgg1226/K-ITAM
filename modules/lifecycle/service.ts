@@ -174,7 +174,7 @@ export type AssetFilter = {
   cloudMissing?: boolean
   /** 도메인 · 인증서 자동 확인 사흘 이상 실패만(03-flows 33 · R-237) — 오늘 할 일에서 온다. 필터 줄 조작은 없다 */
   domainFail?: boolean
-  /** 무상 수리 만료가 30일 안이거나 지난 것만(13-401 ③ · R-354) — 오늘 할 일 "30일 안에 만료" 에서 온다. 필터 줄 조작은 없다 */
+  /** 무상 수리 만료가 오늘부터 30일 안인 것만(13-401 ③ · 13-451) — 오늘 할 일 "무상 수리 만료" 에서 온다. 필터 줄 조작은 없다 */
   dueWarranty?: boolean
   /** OS 상세 버전이 없는 자산만(13-444 · R-414) — 보안 지원 종료 화면의 건수 링크에서 온다. 필터 줄 조작은 없다 */
   osDetailNone?: boolean
@@ -352,7 +352,7 @@ function multiWhere(f: AssetFilter): Prisma.AssetWhereInput[] {
   if (f.cloudMissing && cloudConfigured()) out.push(CLOUD_MISSING_WHERE)
   // 자동 확인 실패(03-flows 33) — 오늘 할 일 "자동 확인 실패 n건" 과 같은 조건
   if (f.domainFail) out.push(domainFailWhere())
-  // 30일 안에 만료(13-401 ③) — 오늘 할 일의 무상 수리 건수와 같은 조건(`warrantyDueWhere`)
+  // 무상 수리 만료(13-401 ③) — 오늘 할 일의 무상 수리 건수와 같은 조건(`warrantyDueWhere`)
   if (f.dueWarranty) out.push(warrantyDueWhere(kstToday(), TODAY_DUE_DAYS))
   // OS 상세 버전이 없는 자산(13-444 · R-414) — 보안 지원 종료 화면의 건수와 같은 조건
   if (f.osDetailNone) out.push(OS_DETAIL_NONE_WHERE)
@@ -2007,7 +2007,7 @@ export async function listManagedAssets(_ctx: Ctx, personIds: string[]): Promise
 
 /** 대시보드. 숫자를 누르면 그 필터가 걸린 목록으로 간다 — docs/screens.md. */
 /**
- * 대시보드의 자산 상태 막대. 오늘 할 일 카드(분실 자산 · 초기화 필요 · 30일 안에 만료 · 실사 미확인)는 그 일을 가진 모듈의
+ * 대시보드의 자산 상태 막대. 오늘 할 일 카드(분실 자산 · 초기화 필요 · 계약 갱신 · 무상 수리 만료 · 실사 미확인)는 그 일을 가진 모듈의
  * 조각이다(screens.md "대시보드", 단계 U-7) — 이 함수는 상태별 수만 센다.
  */
 export async function getDashboard(ctx: Ctx): Promise<DashboardDto> {

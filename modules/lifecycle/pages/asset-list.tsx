@@ -53,7 +53,7 @@ type Query = {
   cloud?: string
   /** 자동 확인 실패(03-flows 33) — 오늘 할 일에서 온다(`fail`) */
   domain?: string
-  /** 무상 수리 만료 30일 안 · 지난 것(13-401 ③ · R-354) — 오늘 할 일 "30일 안에 만료" 에서 온다(`warranty`). 필터 줄 조작은 없다 */
+  /** 무상 수리 만료 오늘부터 30일 안(13-401 ③ · 13-451) — 오늘 할 일 "무상 수리 만료" 에서 온다(`warranty`). 필터 줄 조작은 없다 */
   due?: string
   /** 복구 계획(03-flows 40 · R-256) — core · none · untested · stale. 칸이 없으면(기능 꺼짐 · 핵심 자산 0대) 무시된다 */
   recovery?: string
@@ -294,7 +294,7 @@ export default async function AssetListPage(props: {
 
       {(sentence || exportHref) && (
         <div className="assets__result">
-          {/* 선택 칸에 없는 조건(반출 중 · 보조저장매체 · 30일 안에 만료 · 보안 미준수 · 목록에 없음 · 자동 확인 실패 · 관리 책임자)이 걸리면
+          {/* 선택 칸에 없는 조건(반출 중 · 보조저장매체 · 무상 수리 만료 · 보안 미준수 · 목록에 없음 · 자동 확인 실패 · 관리 책임자)이 걸리면
               결과 문장 끝 "필터 해제" 하나로 그 조건만 모두 푼다 — 선택 칸 · 필터 버튼 · 검색 · 쪽 크기는 그대로(filter-keep-0101 3절) */}
           {sentence && cleared
             ? <WorkCondition text={sentence} clearHref={assetListHref(locale, { ...cleared, ...statusKeep, size: sizeKeep })} />

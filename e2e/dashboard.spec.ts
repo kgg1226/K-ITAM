@@ -45,7 +45,7 @@ test('대시보드 — 오늘 할 일 넷 · 인포그래픽 카드(월간 비�
   await expect(page.locator('.dash').getByRole('link', { name: '자산 등록' })).toHaveCount(0)
   // 0건 항목은 접혀 있다(13-378) — 펼치고 본다
   await openToday(page)
-  for (const label of ['판정 대기', '초기화 필요', '30일 안에 만료', '실사 미확인']) {
+  for (const label of ['판정 대기', '초기화 필요', '계약 갱신', '무상 수리 만료', '실사 미확인']) {
     // 카드 전체가 목록으로 가는 링크 — "목록 보기 →" 글은 없다(03-decisions 13-247, R-182). 숫자 아래 보조 설명 한 줄은 0 일 때도 비지 않는다(⑩ S-16)
     const card = page.getByRole('link', { name: new RegExp(`^\\d+ ${label} `) })
     await expect(card).toBeVisible()
@@ -214,40 +214,27 @@ test('IP 제한 안내 — 대시보드에만 띠, "표시하지 않기" 로 닫
 })
 
 /**
- * 곧 만료 테스트가 만드는 자산의 이름 머리와 무상 수리 만료일. 곧 만료는 가까운 순 다섯 줄이고 같은 날이면 "자산번호 이름" 순이다
- * (`listDueSoon`). 앞선 실행이 남긴 같은 날의 자산이 다섯 대가 되면 새 자산(자산번호가 가장 큼)이 여섯째로 밀려 보이지 않는다
- * (2026-12-03 e2e DB 에 여섯 대). 그래서 이 테스트의 자산은 끝에 폐기하고, 시작할 때 앞선 실행이 남긴 것(중간에 멈춘 실행 · 이 정리가
- * 없던 때의 실행)도 이 머리로 찾아 폐기한다. 자산을 지우는 api 는 없고(자산번호 영구결번, R-35), 폐기한 자산은 곧 만료에서 빠진다
- * (`listWarrantyDue` 가 폐기를 거른다).
+ * 곧 만료 테스트가 만드는 계약의 이름 머리와 갱신일. 곧 만료는 가까운 순 다섯 줄이고 지난 것이 맨 위다(`listDueSoon`).
+ * 이미 만료된 무상 수리는 곧 만료에 들지 않으므로(13-451 · 리뷰 R-416) "n일 지남" 줄은 갱신일이 지난 계약으로 만든다.
+ * 다음 실행의 다섯 줄을 차지하지 않게 끝에 보관한다 — 보관한 계약은 갱신 목록에서 빠진다(03-flows 12).
  */
-const SOON_NAME = 'E2E 곧 만료 이름이 아주 긴 개발용 노트북'
-const SOON_WARRANTY = '1990-01-01'
-
-/** 폐기 확인(R-35)을 api 로 보낸다 — 시리얼이 없는 자산은 자산번호만 대조한다. 응답 상태를 돌려준다 */
-async function dispose(page: Page, id: string, assetNo: string): Promise<number> {
-  const res = await page.request.post(`/api/lifecycle/assets/${id}/action`, {
-    data: { action: 'DISPOSE', confirmAssetNo: assetNo, confirmSerial: null, reason: 'e2e 정리 — 곧 만료 테스트' },
-  })
-  return res.status()
-}
+const SOON_NAME = 'E2E 곧 만료 이름이 아주 긴 개발용 소프트웨어 연간 구독 계약'
+const SOON_RENEW = '1990-01-01'
 
 test('곧 만료 — 종류 꼬리표 · 남은 날 "n일 지남" 이 390px 에서도 보이고, 이름만 말줄임 · 전체 글은 title(리뷰 R-63 라 · 13-193 ③)', async ({ page }) => {
-  // 앞선 실행이 남긴 이 테스트의 자산 — 이름 머리와 날짜가 같고 아직 폐기하지 않은 것만 폐기한다
-  const left = await page.request.get('/api/lifecycle/assets', { params: { q: SOON_NAME } })
-  expect(left.status()).toBe(200)
-  type Row = { id: string; assetNo: string; name: string; opStatus: string; warrantyUntil: string | null }
-  for (const a of (await left.json()) as Row[]) {
-    if (!a.name.startsWith(`${SOON_NAME} `) || a.warrantyUntil !== SOON_WARRANTY || a.opStatus === 'DISPOSED') continue
-    expect(await dispose(page, a.id, a.assetNo), `앞선 실행이 남긴 ${a.assetNo} 폐기`).toBe(204)
-  }
-
   const tag = uniqueTag(6)
   const name = `${SOON_NAME} ${tag}`
-  // 아주 오래전에 끝난 무상 수리 — 지난 것이 맨 위라 다섯 줄 안에 든다
-  const res = await page.request.post('/api/lifecycle/assets', { data: { name, classId: null, ...blank, warrantyUntil: SOON_WARRANTY } })
-  expect(res.status()).toBe(201)
+  // 아주 오래전에 갱신일이 지난 계약 — 지난 것이 맨 위라 다섯 줄 안에 든다
+  const sw = await page.request.post('/api/account/software', { data: { name: `E2E 곧 만료 ${tag}`, vendor: null, type: 'SAAS', note: null } })
+  expect(sw.status(), await sw.text()).toBe(201)
+  const res = await page.request.post('/api/cost/contracts', {
+    data: {
+      softwareIds: [((await sw.json()) as { id: string }).id], name, vendor: null, cycle: 'ANNUAL', amount: '1000', currency: 'KRW',
+      startDate: '1989-01-02', endDate: SOON_RENEW, renewDate: null, autoRenew: false,
+    },
+  })
+  expect(res.status(), await res.text()).toBe(201)
   const { id } = (await res.json()) as { id: string }
-  const { assetNo } = (await (await page.request.get(`/api/lifecycle/assets/${id}`)).json()) as { assetNo: string }
   try {
     for (const width of [1280, 390]) {
       await page.setViewportSize({ width, height: 900 })
@@ -258,7 +245,7 @@ test('곧 만료 — 종류 꼬리표 · 남은 날 "n일 지남" 이 390px 에�
       await expect(link).toHaveAttribute('title', new RegExp(`${name}$`))
       // 종류 꼬리표는 첫 칸(13-193 ③) — 칸 안에 다 보인다
       const kind = row.locator('.soon-card__kind')
-      await expect(kind).toHaveText('무상 수리')
+      await expect(kind).toHaveText('계약 갱신')
       const cell = (await row.locator('td').first().boundingBox())!
       const kb = (await kind.boundingBox())!
       expect(kb.x + kb.width).toBeLessThanOrEqual(cell.x + cell.width + 0.5)
@@ -274,7 +261,9 @@ test('곧 만료 — 종류 꼬리표 · 남은 날 "n일 지남" 이 390px 에�
     }
     expect(await overflowsX(page)).toBe(false)
   } finally {
-    // 다음 실행의 다섯 줄을 차지하지 않게 폐기한다. soft 라 본문이 실패했으면 그 오류를 덮지 않고 함께 알린다
-    expect.soft(await dispose(page, id, assetNo), `${assetNo} 정리 — 폐기`).toBe(204)
+    // 다음 실행의 다섯 줄을 차지하지 않게 보관한다. soft 라 본문이 실패했으면 그 오류를 덮지 않고 함께 알린다
+    const { version } = (await (await page.request.get(`/api/cost/contracts/${id}`)).json()) as { version: number }
+    const archived = await page.request.post(`/api/cost/contracts/${id}/state`, { data: { action: 'ARCHIVE', version, archived: true } })
+    expect.soft(archived.status(), `${name} 정리 — 보관`).toBeLessThan(300)
   }
 })

@@ -81,11 +81,21 @@ describe('하루치 모으기', () => {
     expect(d.renewal[0]!.label).toBe('곧 갱신')
   })
 
-  it('지난 것도 올린다 — 놓친 것이 사라지면 안 된다', async () => {
+  it('갱신이 지난 계약은 올리고, 이미 만료된 무상 수리는 올리지 않는다(03-flows 13 "갱신이 지난 계약", 13-451 · 리뷰 R-416)', async () => {
     await warrantyAsset('지난 보증', day(-40))
+    await warrantyAsset('어제 보증', day(-1))
+    await warrantyAsset('오늘 보증', day(0))
+    await contract('지난 갱신', day(-3))
     const d = await getExpiryDigest(SYSTEM_CTX)
-    expect(d.warranty).toHaveLength(1)
-    expect(d.warranty[0]!.days).toBe(-40)
+    expect(d.warranty.map((w) => [w.label.split(' ').slice(1).join(' '), w.days])).toEqual([['오늘 보증', 0]])
+    expect(d.renewal.map((r) => [r.label, r.days])).toEqual([['지난 갱신', -3]])
+  })
+
+  it('이미 만료된 무상 수리만 있는 날에는 알림을 보내지 않는다(13-451)', async () => {
+    await warrantyAsset('지난 보증', day(-5))
+    const r = await runDailyExpiry(SYSTEM_CTX)
+    expect(r).toEqual({ total: 0, notified: false })
+    expect(await prisma.notificationLog.count({ where: { kind: 'EXPIRY_DAILY' } })).toBe(0)
   })
 
   it('창 밖의 것은 올리지 않는다', async () => {
@@ -214,7 +224,7 @@ describe('하루 한 통', () => {
 })
 
 describe('대시보드 곧 만료(screens.md "대시보드", 단계 U-7b)', () => {
-  /** 30일 안의 보증 다섯 · 계약 둘, 창 밖 보증 하나 · 계약 하나 */
+  /** 30일 안의 보증 다섯 · 창 밖 보증 하나(40일), 90일 안의 계약 셋(13-446 — 예전 30일 창에서는 D45 가 창 밖이었다) */
   async function seed() {
     for (const n of [1, 3, 5, 15, 25, 40]) await warrantyAsset(`보증 D${n}`, day(n))
     await contract('계약 D10', day(10))
@@ -243,22 +253,52 @@ describe('대시보드 곧 만료(screens.md "대시보드", 단계 U-7b)', () =
     ])
   })
 
-  it('오늘 할 일 "30일 안에 만료" — 비용 조회 권한이 있으면 계약 · 무상 수리를 함께 센다', async () => {
+  it('오늘 할 일 "계약 갱신" · "무상 수리 만료" 두 항목 — 계약이 먼저, 각 숫자와 같은 조건의 목록을 연다(13-446 · 리뷰 R-416)', async () => {
     await seed()
-    expect(await countDueSoon(asCtx('u-admin', OLD_ADMIN))).toEqual({ contracts: 2, warranty: 5 })
+    // 계약 90일 안 셋(D10 · D28 · D45), 무상 수리 30일 안 다섯(D1 · D3 · D5 · D15 · D25)
+    expect(await countDueSoon(asCtx('u-admin', OLD_ADMIN))).toEqual({ contracts: { total: 3, past: 0 }, warranty: 5 })
     const card = await TodayExpiry({ ctx: asCtx('u-admin', OLD_ADMIN), locale: 'ko' })
-    expect(card[0]!.count).toBe(7)
-    expect(card[0]!.sub).toBe('계약 2 · 무상 수리 5')
+    expect(card.map((c) => [c.label, c.count, c.sub, c.href])).toEqual([
+      ['계약 갱신', 3, '90일 안', '/ko/contracts?state=renew'],
+      ['무상 수리 만료', 5, '30일 안', '/ko/assets?due=warranty'],
+    ])
+    // 숫자의 원은 회색이다 — 의미색 · 주황 숫자를 쓰지 않는다
+    expect(card.every((c) => !c.tone && !c.numWarn)).toBe(true)
   })
 
-  it('비용 조회 권한이 없으면 보조 줄에 "계약" 이 없다 — 0 도 아니다, 계약을 읽지도 않는다(리뷰 R-63 가)', async () => {
+  it('계약 갱신 — 90일 · 지난 것은 들고 91일은 빠지며, 지난 것이 있으면 "90일 안 · 지남 n"', async () => {
+    await contract('계약 D90', day(90))
+    await contract('계약 D91', day(91))
+    await contract('계약 지남', day(-2))
+    const admin = asCtx('u-admin', OLD_ADMIN)
+    expect((await countDueSoon(admin)).contracts).toEqual({ total: 2, past: 1 })
+    const card = await TodayExpiry({ ctx: admin, locale: 'ko' })
+    expect(card[0]).toMatchObject({ label: '계약 갱신', count: 2, sub: '90일 안 · 지남 1' })
+    // 곧 만료 — 지난 계약이 맨 위, 91일은 없다
+    expect((await listDueSoon(admin)).map((r) => [r.label, r.days])).toEqual([['계약 지남', -2], ['계약 D90', 90]])
+  })
+
+  it('무상 수리 만료 — 오늘 · 30일은 들고 어제 · 31일은 빠진다(13-451). 곧 만료에도 어제 만료가 없다', async () => {
+    for (const n of [-1, 0, 30, 31]) await warrantyAsset(`보증 D${n}`, day(n))
+    const admin = asCtx('u-admin', OLD_ADMIN)
+    expect((await countDueSoon(admin)).warranty).toBe(2)
+    expect((await listDueSoon(admin)).map((r) => r.days)).toEqual([0, 30])
+    const card = await TodayExpiry({ ctx: admin, locale: 'ko' })
+    expect(card[1]).toMatchObject({ label: '무상 수리 만료', count: 2, sub: '30일 안' })
+  })
+
+  it('비용 조회 권한이 없으면 "계약 갱신" 항목이 없다 — 0 도 아니다, 계약을 읽지도 않는다(리뷰 R-63 가)', async () => {
     await seed()
     // "계약 0" 은 "계약이 없다" 로 읽히고, 권한 없는 사람에게 계약의 있고 없음을 알리는 값이 된다
     expect(await countDueSoon(user)).toEqual({ contracts: null, warranty: 5 })
     const card = await TodayExpiry({ ctx: user, locale: 'ko' })
-    expect(card[0]!.count).toBe(5)
-    expect(card[0]!.sub).toBe('무상 수리 5')
-    expect(card[0]!.sub).not.toContain('계약')
+    expect(card.map((c) => [c.label, c.count, c.sub])).toEqual([['무상 수리 만료', 5, '30일 안']])
+    expect(card.some((c) => c.sub.includes('계약') || c.label.includes('계약'))).toBe(false)
+  })
+
+  it('0건이어도 두 항목을 돌려준다(13-377) — 무엇을 세는지 보조 설명이 남는다', async () => {
+    const card = await TodayExpiry({ ctx: asCtx('u-admin', OLD_ADMIN), locale: 'ko' })
+    expect(card.map((c) => [c.label, c.count, c.sub])).toEqual([['계약 갱신', 0, '90일 안'], ['무상 수리 만료', 0, '30일 안']])
   })
 
   it('곧 만료(expiry) · 최근 변경(asset-map) 두 조각이 dashboard.soon 에 순서대로 놓인다', () => {
