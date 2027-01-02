@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { settingsText as t } from '@/core/locales/ko'
 
 export type GuideStep = { title: string; body: string }
@@ -15,6 +16,7 @@ export type GuideStep = { title: string; body: string }
 export function ScreenGuide({
   guideKey, title, steps, dismissed,
 }: { guideKey: string; title: string; steps: GuideStep[]; dismissed: boolean }) {
+  const router = useRouter()
   const [open, setOpen] = useState(!dismissed)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -30,6 +32,8 @@ export function ScreenGuide({
     setBusy(false)
     if (!res.ok) { setError(t.failed); return }
     setOpen(false)
+    // 뒤로 가기로 돌아와도 숨긴 안내가 다시 보이지 않게(04-ui "저장한 뒤의 화면")
+    router.refresh()
   }
 
   return (

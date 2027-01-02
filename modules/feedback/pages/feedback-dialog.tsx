@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
-import { usePathname } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { GUIDE_OPEN_EVENT } from '@/core/domain/task-guide'
 import { ko } from '../locales/ko'
 import { FEEDBACK_KINDS, LIMITS, cleanScreenPath, type FeedbackKind } from '../rules'
@@ -25,6 +25,7 @@ export function FeedbackDialog() {
   const [happened, setHappened] = useState('')
   const [expected, setExpected] = useState('')
   const [screen, setScreen] = useState('')
+  const router = useRouter()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [sentNo, setSentNo] = useState<number | null>(null)
@@ -81,6 +82,7 @@ export function FeedbackDialog() {
       setHappened('')
       setExpected('')
       setScreen('')
+      router.refresh()
     } catch {
       setError(ko.sendFailed)
     } finally {

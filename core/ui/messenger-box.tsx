@@ -1,6 +1,7 @@
 'use client'
 
 import { useId, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import type { MessengerStatusDto } from '@/core/app/notify/settings'
 import { MESSENGERS, MESSENGER_LABEL, type MessengerChoice, type MessengerKind } from '@/core/domain/notify/messenger'
 import { messengerConfirmText as mc, settingsText as t } from '@/core/locales/ko'
@@ -24,6 +25,7 @@ const WEBHOOK_DOC: Record<MessengerKind, string> = {
  */
 export function MessengerBox({ status: initial, editable }: { status: MessengerStatusDto; editable: boolean }) {
   const id = useId()
+  const router = useRouter()
   const [status, setStatus] = useState(initial)
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState('')
@@ -67,6 +69,7 @@ export function MessengerBox({ status: initial, editable }: { status: MessengerS
     const res = await send('/api/notifications/messenger', 'PUT', { messenger: pick }, { title: mc.changeTitle(label), action: mc.change, danger: true })
     if (!res) return
     setStatus((await res.json()) as MessengerStatusDto)
+    router.refresh()
     setEditing(false)
     setUrl('')
     setDone(hadUrl ? t.messengerSavedCleared : t.messengerSaved)
@@ -77,6 +80,7 @@ export function MessengerBox({ status: initial, editable }: { status: MessengerS
     const res = await send('/api/notifications/messenger/url', 'PUT', { url: value }, { title: mc.webhookTitle, action: mc.remove, danger: true })
     if (!res) return
     setStatus((await res.json()) as MessengerStatusDto)
+    router.refresh()
     setUrl('')
     setEditing(false)
     setDone(value.trim() ? t.webhookUrlSaved : t.webhookUrlCleared)
@@ -159,7 +163,7 @@ export function MessengerBox({ status: initial, editable }: { status: MessengerS
           </div>
         )}
         {kind === 'SLACK' && editable && (
-          <SlackChannelRow status={status} onSaved={(next, message) => { setStatus(next); setEditing(false); setUrl(''); setError(''); setDone(message) }} />
+          <SlackChannelRow status={status} onSaved={(next, message) => { setStatus(next); setEditing(false); setUrl(''); setError(''); setDone(message); router.refresh() }} />
         )}
         <div className="messenger-box__line">
           {product && <span>{product}</span>}
