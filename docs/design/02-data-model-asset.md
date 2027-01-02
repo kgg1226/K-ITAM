@@ -1,6 +1,6 @@
 # 02 데이터 모델 — 자산 · 점검 · 사고
 
-> v1.4 · 2027-01-01 · `repairAfterReturn`(13-435). v1.3 · 2026-12-31 · `osEdition` 의 값과 종료일이 발표되지 않은 릴리스의 저장을 정정(13-417) · `02-data-model.md` 에서 분리했다(03-decisions 13-382). 다른 절의 위치는 그 문서의 "문서 구성" 표에 있다.
+> v1.5 · 2027-01-02 · `osDetail` · `osDetailAt`(13-444). v1.4 · 2027-01-01 · `repairAfterReturn`(13-435). v1.3 · 2026-12-31 · `osEdition` 의 값과 종료일이 발표되지 않은 릴리스의 저장을 정정(13-417) · `02-data-model.md` 에서 분리했다(03-decisions 13-382). 다른 절의 위치는 그 문서의 "문서 구성" 표에 있다.
 
 ### asset — 자산 · ISMS-P 2.1.3
 
@@ -37,6 +37,8 @@
 | osProduct | string? | macos / windows / ubuntu. `os_eol` 조인 키 |
 | osRelease | string? | 26 / 11-25h2 |
 | osEdition | string? | 입력한 값 그대로. 비교할 때 `os_eol.edition` 의 값으로 통일한다(`docs/flows/eol.md` "입력한 표기의 대조") |
+| osDetail | string? | OS 상세 버전(빌드 번호) — `26100.10253` · `22.04.5`. 판정에는 사용하지 않는다(13-444 · R-414, 규칙은 `docs/flows/eol.md` "OS 상세 버전과 기록일") |
+| osDetailAt | date? | 현재 상세 버전이 처음 기록된 날. `osDetail` 과 함께 있거나 함께 비어 있다(DB 검사 제약) |
 
 OS 세 컬럼과 `model` 을 `attrs` 에 넣지 않고 고정 컬럼으로 둔 이유는 **`os_eol` · `hw_support` 와 조인해야 하기 때문**이다. `attrs` 의 키는 분류마다 사용자가 자유롭게 정하므로 고정 조인 키가 될 수 없다. PC 관리 프로그램 연동(13-278, `endpoint_status`)을 켠 설치처는 매일 수집이 OS 두 컬럼(`osProduct` · `osRelease`)을 덮어쓰고 자산 이력에 이전 → 새를 남긴다. 연동하지 않은 설치처와 수집 대상이 아닌 자산은 등록 때 직접 기재한다.
 
