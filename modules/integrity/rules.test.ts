@@ -176,7 +176,7 @@ describe('머리글의 공백(리뷰 R-374, flows/integrity 14)', () => {
 describe('칸 비교', () => {
   const cur = {
     name: '노트북', serial: null, classId: null, attrs: { cpu: 'i5' }, model: 'T14',
-    osProduct: null, osRelease: null, osEdition: null, warrantyUntil: null, eolUntil: null,
+    osProduct: null, osRelease: null, osEdition: null, osDetail: null, warrantyUntil: null, eolUntil: null,
   }
 
   it('바뀐 칸만 센다 — 같은 값은 변경이 아니다', () => {
@@ -227,7 +227,7 @@ describe('칸 비교', () => {
 })
 
 describe('화면에 적는 열 이름 · 날짜 오류 (리뷰 R-80 라 ① ②)', () => {
-  it('칸 코드는 CSV 머리글 이름으로 — 공통 열 열두 개 · 분류(classId) · 속성(속성:<열쇠>)', () => {
+  it('칸 코드는 CSV 머리글 이름으로 — 공통 열 열세 개 · 분류(classId) · 속성(속성:<열쇠>)', () => {
     for (const [col, field] of Object.entries(COLUMNS)) expect(columnOf(field), field).toBe(col)
     expect(columnOf('name')).toBe('이름')
     expect(columnOf('serial')).toBe('시리얼')
@@ -282,8 +282,8 @@ describe('예시 파일 (03-flows 14 "예시 파일", 05-questions U9-2 (가))',
       { code: 'NBD', attrs: [hw, ram, mdm] },
       { code: 'MON', attrs: [hw, inch] },
     ], '2026-11-25')
-    expect(t.header.slice(0, 12)).toEqual(Object.keys(COLUMNS))
-    expect(t.header.slice(12)).toEqual(['속성:maker', '속성:ram', '속성:mdm', '속성:inch'])
+    expect(t.header.slice(0, 13)).toEqual(Object.keys(COLUMNS))
+    expect(t.header.slice(13)).toEqual(['속성:maker', '속성:ram', '속성:mdm', '속성:inch'])
     expect(new Set(t.header).size).toBe(t.header.length)
   })
 
@@ -353,6 +353,12 @@ describe('내보낸 파일을 다시 가져올 때 — 03-flows 14 · 03-decisio
     expect(keepReason(null, '3.56938E+14')).toBe('exponent')
     expect(keepReason('3.56938E+14', '3.56938E+14')).toBeNull()
     expect(keepReason('00482913', '482913')).toBe('zeros')
+    // 끝자리 0(13-444 · 리뷰 R-414) — 스프레드시트가 소수로 읽어 지운 값
+    expect(keepReason('26100.10250', '26100.1025')).toBe('trailing')
+    expect(keepReason('26100.10', '26100.1')).toBe('trailing')
+    expect(keepReason('26100.0', '26100')).toBe('trailing')
+    expect(keepReason('26100.10250', '26100.10253')).toBeNull()
+    expect(keepReason('22.04.50', '22.04.5')).toBeNull()
     expect(keepReason('SN-1', 'SN-2')).toBeNull()
   })
   it('사용자 이름 — 지금 사용자의 이름 또는 마스킹된 이름과 같을 때만', () => {

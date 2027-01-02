@@ -167,7 +167,7 @@ export type CsvFile = { name: string; text: string; rows: number; columns?: stri
  * 끝나는 날 두 칸은 지금 이름이다(03-decisions 13-97) — CSV 가져오기가 같은 머리로 받는다.
  */
 const ASSET_HEADER = ['자산번호', '이름', '분류', '시리얼', '모델', '운영 상태', '사고 상태', '실사 미확인', '사용자', '사용자 조직',
-  '사용자 직책', '관리 책임자', '기밀성', '무결성', '가용성', 'OS', '무상 수리 만료', '내용연수 만료', '속성']
+  '사용자 직책', '관리 책임자', '기밀성', '무결성', '가용성', 'OS', 'OS 상세 버전', 'OS 상세 버전 기록일', '무상 수리 만료', '내용연수 만료', '속성']
 
 function assetRow(a: AssetShapeDto, look: Lookup): CsvCell[] {
   const p = look.person(a.holderId)
@@ -179,7 +179,8 @@ function assetRow(a: AssetShapeDto, look: Lookup): CsvCell[] {
     p?.title ?? null,
     // 관리 책임자(03-decisions 13-98 · 리뷰 R-53) — 맡은 사람의 이름. 가림이면 `look` 이 가린 이름을 돌려준다
     look.person(a.managerId)?.name ?? null,
-    a.cia.c, a.cia.i, a.cia.a, os(a) || null, a.warrantyUntil, a.eolUntil, attrsText(a, look) || null,
+    // OS 상세 버전 · 기록일(13-444 · 리뷰 R-414) — 월간은 말일 시점의 값(이력의 자산 모양)
+    a.cia.c, a.cia.i, a.cia.a, os(a) || null, a.osDetail, a.osDetailAt, a.warrantyUntil, a.eolUntil, attrsText(a, look) || null,
   ]
 }
 
@@ -210,6 +211,7 @@ export function changeSummary(e: AssetEventRowDto, look: Lookup): string {
     ['사용자', look.person(b.holderId)?.name ?? '', look.person(a.holderId)?.name ?? ''],
     ['CIA', `${b.cia.c}/${b.cia.i}/${b.cia.a}`, `${a.cia.c}/${a.cia.i}/${a.cia.a}`],
     ['OS', os(b), os(a)],
+    ['OS 상세 버전', show.text(b.osDetail), show.text(a.osDetail)],
     // 끝나는 날 이름(03-decisions 13-97 · 리뷰 R-52)
     ['무상 수리 만료', show.text(b.warrantyUntil), show.text(a.warrantyUntil)],
     ['내용연수 만료', show.text(b.eolUntil), show.text(a.eolUntil)],

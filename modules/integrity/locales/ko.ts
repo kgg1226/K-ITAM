@@ -45,7 +45,7 @@ export const ko = {
   importGuide: {
     tags: [
       'UTF-8', '1MB · 2,000행', '빈 칸 = 그대로',
-      { label: '가져오지 않는 칸', items: ['사고 상태', '실사 미확인', 'CIA 점수', '관리 책임자', '구매가', '취득일'] },
+      { label: '가져오지 않는 칸', items: ['사고 상태', '실사 미확인', 'CIA 점수', '관리 책임자', '구매가', '취득일', 'OS 상세 버전 기록일'] },
       {
         label: '운영 상태 값',
         items: [common.opStatus.IN_USE, common.opStatus.WIPE_REQUIRED, common.opStatus.IN_STOCK, common.opStatus.REPAIR],

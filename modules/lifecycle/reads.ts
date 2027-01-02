@@ -33,7 +33,7 @@ export { listAssetViolationsTx } from './service'
 // 훈련 신고의 자산 후보(리뷰 R-289) — loss 의 검색형 칸이 쓴다
 export { listAssetChoices } from './service'
 export { ASSET_QUERY_KEYS } from './rules'
-import { warrantyDueWhere } from './rules'
+import { OS_DETAIL_NONE_WHERE, warrantyDueWhere } from './rules'
 import { sameText, partText } from '@/core/infra/text-match'
 export type { AssetQueryBrief } from './service'
 
@@ -258,6 +258,15 @@ export async function listOsAssets(
   }
 }
 
+
+/**
+ * OS 상세 버전이 없는 자산 수(docs/screens/eol.md "OS 상세 버전이 없는 자산", 13-444 · R-414) — 자산 목록 `?osDetail=none` 과 같은 조건.
+ * 자산 조회 권한을 본다.
+ */
+export async function countOsDetailNone(ctx: Ctx): Promise<number> {
+  requireRead(ctx)
+  return prisma.asset.count({ where: OS_DETAIL_NONE_WHERE })
+}
 
 /**
  * 자산 하나의 OS(03-decisions 13-97 · 리뷰 R-52) — 자산 상세 "끝나는 날" 의 보안 지원 종료 줄을 eol(층 2)이 그릴 때 읽는다.
@@ -559,6 +568,8 @@ export type ImportAssetDto = {
   osProduct: string | null
   osRelease: string | null
   osEdition: string | null
+  /** OS 상세 버전(13-444 · R-414) */
+  osDetail: string | null
   warrantyUntil: string | null
   eolUntil: string | null
 }
@@ -577,7 +588,7 @@ export async function listAssetsByKeys(ctx: Ctx, assetNos: string[], serials: st
     id: r.id, version: r.version, assetNo: r.assetNo, serial: r.serial, name: r.name, classId: r.classId,
     attrs: (r.attrs ?? {}) as Record<string, unknown>, opStatus: r.opStatus, holderId: r.holderId,
     sharedOrgId: r.sharedOrgId, repairAfterReturn: r.repairAfterReturn, incidentStatus: r.incidentStatus, model: r.model, osProduct: r.osProduct, osRelease: r.osRelease,
-    osEdition: r.osEdition, warrantyUntil: dayOf(r.warrantyUntil), eolUntil: dayOf(r.eolUntil),
+    osEdition: r.osEdition, osDetail: r.osDetail, warrantyUntil: dayOf(r.warrantyUntil), eolUntil: dayOf(r.eolUntil),
   }))
 }
 
@@ -606,6 +617,9 @@ export type AssetShapeDto = {
   osProduct: string | null
   osRelease: string | null
   osEdition: string | null
+  /** OS 상세 버전과 기록일(13-444 · R-414). 이 칸이 생기기 전의 이력에는 없다 — null 로 읽는다 */
+  osDetail: string | null
+  osDetailAt: string | null
   warrantyUntil: string | null
   eolUntil: string | null
   attrs: Record<string, unknown>
@@ -636,6 +650,7 @@ function shapeOf(v: unknown): AssetShapeDto | null {
       ? { c: Number((a.cia as Record<string, unknown>).c), i: Number((a.cia as Record<string, unknown>).i), a: Number((a.cia as Record<string, unknown>).a) }
       : { c: Number(a.ciaC), i: Number(a.ciaI), a: Number(a.ciaA) },
     osProduct: str(a.osProduct), osRelease: str(a.osRelease), osEdition: str(a.osEdition),
+    osDetail: str(a.osDetail), osDetailAt: str(a.osDetail) ? dayOfJson(a.osDetailAt) : null,
     warrantyUntil: dayOfJson(a.warrantyUntil), eolUntil: dayOfJson(a.eolUntil),
     attrs: (a.attrs && typeof a.attrs === 'object' ? a.attrs : {}) as Record<string, unknown>,
   }

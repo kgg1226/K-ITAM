@@ -277,6 +277,16 @@ export const ASSET_BUTTONS: readonly AssetButton[] = ['IN_USE', 'IN_STOCK', 'WIP
  * **무상 수리 만료가 `withinDays` 안이거나 지난** 자산(폐기 제외)의 조건 — 오늘 할 일 "30일 안에 만료" 의 건수(`listWarrantyDue`)와
  * 그 항목이 여는 자산 목록(`?due=warranty`)이 이 하나를 쓴다(03-decisions 13-401 ③ · 리뷰 R-354). 지난 것도 넣는다 — 놓친 것이 조용히 사라지면 위험하다.
  */
+/**
+ * OS 상세 버전이 없는 자산(docs/screens/lifecycle.md "OS 상세 버전" 자산 목록 줄, 13-444 · R-414) — 폐기하지 않았고 OS 가 있으며 상세 버전이
+ * 없는 자산. 자산 목록 `?osDetail=none` 과 보안 지원 종료 화면의 건수가 같은 조건을 쓴다(04-ui "같은 조건")
+ */
+export const OS_DETAIL_NONE_WHERE = {
+  opStatus: { not: 'DISPOSED' as const },
+  AND: [{ osProduct: { not: null } }, { osProduct: { not: '' } }],
+  osDetail: null,
+}
+
 export function warrantyDueWhere(today: string, withinDays: number) {
   const until = new Date(`${today}T00:00:00.000Z`)
   until.setUTCDate(until.getUTCDate() + withinDays)
@@ -288,7 +298,7 @@ export const ASSET_DUE = ['warranty'] as const
 
 export const ASSET_QUERY_KEYS = [
   'classId', 'status', 'statusOp', 'opStatus', 'holderId', 'orgId', 'warranty', 'eol', 'auditUnchecked', 'managerLeft', 'managerId',
-  'attrEmpty', 'q', 'media', 'carry', 'security', 'cloud', 'domain', 'recovery', 'mark', 'location', 'due',
+  'attrEmpty', 'q', 'media', 'carry', 'security', 'cloud', 'domain', 'recovery', 'mark', 'location', 'due', 'osDetail',
 ] as const
 export type AssetQuery = Partial<Record<(typeof ASSET_QUERY_KEYS)[number], QueryValue>>
 
@@ -366,6 +376,8 @@ export function assetFilterOf(q: AssetQuery, c: AssetQueryChoices): AssetQueryFi
       domainFail: one(q.domain) === 'fail' || undefined,
       // 무상 수리 30일 안 · 지난 것(13-401 ③ · R-354) — 오늘 할 일 "30일 안에 만료" 에서 온다(`due=warranty`). 오늘 할 일의 건수와 같은 조건
       dueWarranty: one(q.due) === 'warranty' || undefined,
+      // OS 상세 버전이 없는 자산(13-444 · R-414) — 보안 지원 종료 화면의 건수 링크에서 온다(`osDetail=none`). 필터 칸은 없다
+      osDetailNone: one(q.osDetail) === 'none' || undefined,
       // 복구 계획(03-flows 40 · R-256) — 칸이 없으면(기능 꺼짐 · 핵심 자산 0대) 무시한다
       recovery: c.recovery ? oneOf(q.recovery, RECOVERY_FILTERS) : undefined,
       // 표시(03-flows 42 · R-271) — 칸이 없으면(기능 꺼짐 · 그릴 것 없음) 무시한다
@@ -397,6 +409,7 @@ export function assetQueryOf(f: AssetQueryFilter): Record<string, string[]> {
     cloud: x.cloudMissing ? ['missing'] : [],
     domain: x.domainFail ? ['fail'] : [],
     due: x.dueWarranty ? ['warranty'] : [],
+    osDetail: x.osDetailNone ? ['none'] : [],
     recovery: x.recovery ? [x.recovery] : [],
     mark: x.mark ? [x.mark] : [],
     location: x.location ? [x.location] : [],
@@ -417,7 +430,7 @@ export const ASSET_FORM_KEYS = [
  * 선택 칸에 없는 조건 — 정기 점검 · 대시보드 · 임직원 상세의 링크가 주소로만 건다. 적용되면 결과 문장 끝 "필터 해제" 하나가 이 조건만
  * 모두 해제한다(filter-keep-0101 3절). 값이 빈 자산(`attrEmpty`)은 기존 태그의 × 로 해제하므로 넣지 않는다.
  */
-export const ASSET_LINK_KEYS = ['media', 'carry', 'security', 'cloud', 'domain', 'due', 'managerId'] as const
+export const ASSET_LINK_KEYS = ['media', 'carry', 'security', 'cloud', 'domain', 'due', 'osDetail', 'managerId'] as const
 
 /** 자산 목록의 조작마다 유지할 주소 값 — `assetQueryOf` 하나에서 만든다. 조건을 화면에서 다시 나열하지 않는다(filter-keep-0101 2절) */
 export type AssetListKeep = {
@@ -475,6 +488,7 @@ export function assetSentenceRows(
     { labels: x.media ? [ko.filterMedia] : [], op: 'or' },
     { labels: x.carry ? [ko.filterCarry] : [], op: 'or' },
     { labels: x.security ? [endpointText.tagFail] : [], op: 'or' },
+    { labels: x.osDetailNone ? [ko.filterOsDetailNone] : [], op: 'or' },
     { labels: x.cloudMissing ? [cloudText.tagMissing] : [], op: 'or' },
     { labels: x.domainFail ? [domainCheckText.filterFail] : [], op: 'or' },
     { labels: x.managerLeft ? [managerText.left] : [], op: 'or' },

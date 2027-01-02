@@ -19,6 +19,7 @@ import {
   type EndpointDevice, type EndpointFailReason, type EndpointProvider, type EndpointUpgrade,
 } from '@/core/domain/endpoint/parse'
 import { sameText } from '@/core/infra/text-match'
+import { nextOsDetail, osDetailOfDevice } from '@/core/domain/asset/os-detail'
 
 /** 자산 이력 종류 — 수집이 OS · 암호화를 바꿨다(03-flows 6) */
 export const ENDPOINT_EVENT = 'ENDPOINT_SYNC'
@@ -265,6 +266,7 @@ export async function collectEndpoints(
     if (!prev || (!known(prev) && known(u))) upBySerial.set(u.serial, u)
   }
 
+  const today = kstToday(now)
   const result = await prisma.$transaction(async (tx) => {
     const repos = reposIn(tx)
     const candidates = await tx.asset.findMany({
@@ -298,16 +300,24 @@ export async function collectEndpoints(
       if (!before) continue
       const os = osFieldsOf(d.osName, d.osVersion)
       const osChanged = os !== null && (os.osProduct !== before.osProduct || os.osRelease !== before.osRelease)
+      // 상세 버전(13-444 · R-414) — Windows · macOS 만. 받은 값이 없거나 같은 값이면 기록일 · 이력을 그대로 둔다
+      const detail = osDetailOfDevice(d.osName, d.osVersion, d.osBuild)
+      const detailChanged = detail !== null && detail !== before.osDetail
       const prevEnc = c.endpoint?.encrypted ?? null
       const encChanged = d.encrypted !== null && prevEnc !== d.encrypted
-      if (!osChanged && !encChanged) continue
+      if (!osChanged && !detailChanged && !encChanged) continue
       changed++
-      const after = osChanged ? { ...before, ...os } : before
-      if (osChanged) await repos.asset.save(after)
+      const saved = osChanged || detailChanged
+      const after = {
+        ...before,
+        ...(osChanged ? os : {}),
+        ...(detailChanged ? nextOsDetail(before, detail, today) : {}),
+      }
+      if (saved) await repos.asset.save(after)
       await repos.event.append({
         assetId: c.id, type: ENDPOINT_EVENT,
         before: { ...before, encrypted: prevEnc },
-        after: { ...after, version: osChanged ? before.version + 1 : before.version, encrypted: d.encrypted ?? prevEnc },
+        after: { ...after, version: saved ? before.version + 1 : before.version, encrypted: d.encrypted ?? prevEnc },
         actorId: null, source: 'system',
       })
     }

@@ -14,7 +14,7 @@ const base: Asset = {
   holderId: null,
   sharedOrgId: null, cia: { c: 1, i: 1, a: 1 }, ciaSource: 'INHERITED', inheritedFrom: null,
   warrantyUntil: null, eolUntil: null,
-  model: null, osProduct: null, osRelease: null, osEdition: null,
+  model: null, osProduct: null, osRelease: null, osEdition: null, osDetail: null, osDetailAt: null,
   purchasePrice: null, purchasedAt: null, noReplace: false,
   loanApproverId: null, loanReason: null, loanDueAt: null,
   carryOutAt: null, carryOutReason: null, carryOutMemo: null, carryOutApproverId: null, carryInDueAt: null,

@@ -20,6 +20,9 @@ export const ko = {
   editionGuessed: '에디션 미확인',
   editionGuessedHelp: '에디션이 입력되어 있지 않아 그 릴리스에서 가장 이른 종료일을 적용했습니다. 에디션을 입력하면 정확해집니다.',
   notCollected: '종료일 미수집',
+  /** 상세 버전이 없는 자산(screens/eol, 13-444 · R-414) — "OS 상세 버전이 없는 자산 2대", 건수가 링크 */
+  osDetailNone: 'OS 상세 버전이 없는 자산',
+  osDetailNoneCount: (n: number) => `${countText(n)}대`,
   /**
    * 판정하지 못한 자산의 수. **한 번도 수집하지 않았으면**(수집일 없음) 범위 밖이 아니라 아직 안 모은 것이다(03-decisions 13-152 ①,
    * 리뷰 R-63 바). "수집 범위 밖" 은 수집한 뒤에만

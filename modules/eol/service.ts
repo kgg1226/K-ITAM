@@ -7,7 +7,7 @@ import { canManageEol, canReadEol } from '@/core/domain/auth/policy'
 import { Invalid, NotFound, requireConfirm } from '@/core/domain/errors'
 import { dayOf, daysBetween, kstDayOf, kstStamp, kstToday } from '@/core/domain/day'
 import { writeChangeLog } from '@/core/app/record/change-log'
-import { getAssetOs, listOsAssets } from '@/modules/lifecycle/reads'
+import { countOsDetailNone, getAssetOs, listOsAssets } from '@/modules/lifecycle/reads'
 import { sameNameSubs } from '@/modules/directory/reads'
 import type { AssetEosDto, EolRowDto, EolSummaryDto, HwSupportDto } from './dto'
 import { ko } from './locales/ko'
@@ -174,6 +174,7 @@ export async function listEolAssets(
       replace: count.REPLACE,
       hold: count.HOLD,
       notCollected,
+      osDetailNone: await countOsDetailNone(ctx),
       total,
       shown: assets.length,
     },
