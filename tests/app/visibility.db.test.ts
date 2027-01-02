@@ -1,5 +1,5 @@
 // 정보 공개 범위(단계 U-4, 07-permissions "정보 공개 범위", 05-questions X-1 · U4-2 ~ U4-5). DB 를 쓰는 테스트다.
-// npm run test:db 로 돌린다. 완료 조건 셋 — 일반 사용자 dto 에 사용자 이름 · 이메일이 없다, 비용 여섯 줄은 기본 숨김이고
+// npm run test:db 로 돌린다. 완료 조건 셋 — 일반 사용자 dto 에 사용자 이름 · 이메일이 없다, 비용 일곱 줄은 기본 숨김이고
 // 공개하면 보인다, 사용자로 거르는 주소는 무시된다 — 을 실제 질의로 본다.
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { prisma } from '@/core/infra/db'
@@ -141,15 +141,17 @@ describe('임직원 — 이메일 · 직무(person.email · person.job)', () => 
   })
 })
 
-describe('비용 정보 여섯 줄 — 기본 숨김, 공개하면 cost 권한 없이도 보인다(05-questions X-1, 03-decisions 7-6)', () => {
-  it('저장값이 없으면 여섯 줄 모두 숨김이다', async () => {
+describe('비용 정보 일곱 줄 — 기본 숨김, 공개하면 cost 권한 없이도 보인다(05-questions X-1, 03-decisions 7-6)', () => {
+  it('저장값이 없으면 일곱 줄 모두 일반 사용자 · 관리 책임자에게 숨김이다', async () => {
     const rows = await getVisibility(su)
-    expect(rows).toHaveLength(17)
+    expect(rows).toHaveLength(18)
     const cost = rows.filter((r) => r.areaLabel === rows.find((x) => x.key === 'cost.amount')!.areaLabel)
     expect(cost.map((r) => [r.key, r.general, r.manager]).sort()).toEqual([
       ['cost.amount', false, false], ['cost.dashHardware', false, false], ['cost.dashSoftware', false, false],
-      ['cost.purchase', false, false], ['cost.replacement', false, false], ['software.planPrice', false, false],
+      ['cost.forecast', false, false], ['cost.purchase', false, false], ['cost.replacement', false, false], ['software.planPrice', false, false],
     ])
+    // 조회 권한이 있는 사람에게도 숨길 수 있는 줄은 하나이고 기본은 보임이다 — 나머지는 "항상 보임"(리뷰 R-432)
+    expect(rows.filter((r) => r.reader !== null).map((r) => [r.key, r.reader, r.managed])).toEqual([['cost.forecast', true, false]])
   })
 
   it('플랜 단가 · 월 환산 — 숨김이면 칸이 없고 비용 읽기는 404, 공개하면 읽힌다', async () => {
@@ -219,5 +221,26 @@ describe('저장 — 최고 관리자만, 사유 필수, 바뀐 줄만 permissio
     const stored = (await prisma.appSetting.findUniqueOrThrow({ where: { id: 1 } })).visibility
     expect(stored).toEqual({ 'asset.serial': { general: true, manager: true } })
     expect((await reload()).visibility).toEqual(stored)
+  })
+  it('조회 권한이 있는 사람에게도 숨기는 줄 — 그 칸만 저장하고 전 · 후에 보임 · 숨김이 남는다. 다른 줄이 보낸 `reader` 는 저장하지 않는다(리뷰 R-432)', async () => {
+    const shut = { general: false, manager: false }
+    await saveVisibility(su, {
+      reason: '예상 금액 공개 대상 변경',
+      changes: {
+        'cost.forecast': { general: true, manager: true, reader: false }, // 일반 사용자 · 관리 책임자 칸은 없는 줄이다
+        'cost.amount': { ...shut, reader: false }, // "항상 보임" 인 줄 — 바뀐 것이 없다
+      },
+    })
+    const [row] = await prisma.permissionChange.findMany()
+    expect([row!.before, row!.after]).toEqual([{ 'cost.forecast': { ...shut, reader: true } }, { 'cost.forecast': { ...shut, reader: false } }])
+    expect((await reload()).visibility).toEqual({ 'cost.forecast': { ...shut, reader: false } })
+    expect((await getVisibility(su)).find((r) => r.key === 'cost.forecast')).toMatchObject({ ...shut, reader: false })
+
+    // 같은 값은 바뀐 것이 아니고, 칸을 빠뜨린 요청은 지금 값을 유지한다
+    for (const same of [{ ...shut, reader: false }, shut]) {
+      await expect(saveVisibility(su, { reason: '사유', changes: { 'cost.forecast': same } })).rejects.toBeInstanceOf(Invalid)
+    }
+    await saveVisibility(su, { reason: '다시 공개', changes: { 'cost.forecast': { ...shut, reader: true } } })
+    expect((await reload()).visibility).toEqual({ 'cost.forecast': { ...shut, reader: true } })
   })
 })

@@ -3480,6 +3480,8 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
   background: var(--bg); transition: left .12s;
 }
 .switch.on .switch__knob { left: 14px; }
+/* 좁은 화면: 스위치가 세 열에 있어 글자를 스위치 아래에 둔다 — 옆에 두면 마지막 열의 스위치가 잘린다 */
+@media (max-width: 480px) { .vis-table .switch-field { flex-direction: column; align-items: flex-start; gap: 2px; } }
 .tag--pii { background: var(--amberF); color: var(--amber); }
 
 /* ── 관리 책임자 · 할당·해제 요청(단계 U-5, 시안 SoftwareDetail) ── */

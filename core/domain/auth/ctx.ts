@@ -50,8 +50,11 @@ export const NO_PERMS: Perms = Object.freeze(
   Object.fromEntries(AREAS.map((a) => [a, 0])) as Record<Area, Level>,
 )
 
-/** 정보 공개 범위의 저장값 한 줄(07-permissions "정보 공개 범위"). requireCtx 가 `app_setting.visibility` 에서 싣는다. */
-export type VisibilityValue = { general: boolean; manager: boolean }
+/**
+ * 정보 공개 범위의 저장값 한 줄(07-permissions "정보 공개 범위"). requireCtx 가 `app_setting.visibility` 에서 싣는다.
+ * `reader` 는 항목 조회 권한이 있는 사람의 칸이다 — 선언에 `readersOnly` 가 있는 정보만 저장하고, 없으면 보임이다.
+ */
+export type VisibilityValue = { general: boolean; manager: boolean; reader?: boolean }
 
 export type Ctx = {
   userId: string

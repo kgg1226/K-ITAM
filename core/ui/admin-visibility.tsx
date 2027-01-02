@@ -14,23 +14,31 @@ function Toggle({ on, label, disabled, onChange }: { on: boolean; label: string;
   return <Switch on={on} label={label} text={on ? t.shown : t.hidden} disabled={disabled} onChange={onChange} />
 }
 
+/** 그 줄의 저장값 — `reader` 는 그 칸이 스위치인 줄만 보낸다 */
+const valueOf = (r: VisibilityRowDto): VisibilityValue => ({
+  general: r.general, manager: r.manager, ...(r.reader === null ? {} : { reader: r.reader }),
+})
+
 /**
  * 정보 공개 범위(시안 SuperAdminVisibility, 07-permissions "정보 공개 범위"). 묶음마다 줄 — 정보 · 일반 사용자 ·
  * 관리 책임자(맡은 객체에 한함) · 관리 권한이 있는 사람("항상 보임"). **바뀐 줄만 보낸다** — 다른 최고 관리자가 그 사이
  * 바꾼 줄을 덮지 않게. 개인정보 줄을 공개로 바꾸면 저장 전에 한 번 더 묻는다. 사람 · 대시보드 줄의 관리 책임자 칸은
- * "—" 다(05-questions X-7).
+ * "—" 다(05-questions X-7). 조회 권한이 있는 사람에게도 숨길 수 있는 줄(`reader` 가 null 이 아님)은 마지막 칸이 스위치이고
+ * 앞의 두 칸이 "—" 다(07-permissions "조회 권한이 있는 사람에게도 숨기는 정보").
  */
 export function VisibilityEditor({ rows }: { rows: VisibilityRowDto[] }) {
   const router = useRouter()
-  const start = () => Object.fromEntries(rows.map((r) => [r.key, { general: r.general, manager: r.manager }]))
+  const start = () => Object.fromEntries(rows.map((r) => [r.key, valueOf(r)]))
   const [vals, setVals] = useState<Record<string, VisibilityValue>>(start)
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [done, setDone] = useState(false)
 
-  const now = (r: VisibilityRowDto) => vals[r.key] ?? { general: r.general, manager: r.manager }
-  const isDirty = (r: VisibilityRowDto) => now(r).general !== r.general || (r.managed && now(r).manager !== r.manager)
+  const now = (r: VisibilityRowDto) => vals[r.key] ?? valueOf(r)
+  const isDirty = (r: VisibilityRowDto) => r.reader === null
+    ? now(r).general !== r.general || (r.managed && now(r).manager !== r.manager)
+    : now(r).reader !== r.reader
   const dirty = rows.filter(isDirty)
 
   function set(key: string, part: Partial<VisibilityValue>) {
@@ -101,10 +109,14 @@ export function VisibilityEditor({ rows }: { rows: VisibilityRowDto[] }) {
                           {r.description && <span className="vis-desc">{r.description}</span>}
                         </th>
                         <td>
-                          <Toggle
-                            on={now(r).general} disabled={busy} label={`${r.label} — ${t.colGeneral}`}
-                            onChange={(v) => set(r.key, { general: v })}
-                          />
+                          {r.reader === null ? (
+                            <Toggle
+                              on={now(r).general} disabled={busy} label={`${r.label} — ${t.colGeneral}`}
+                              onChange={(v) => set(r.key, { general: v })}
+                            />
+                          ) : (
+                            <span className="empty" title={t.readersOnly(r.areaLabel)}>—</span>
+                          )}
                         </td>
                         <td>
                           {r.managed ? (
@@ -113,10 +125,19 @@ export function VisibilityEditor({ rows }: { rows: VisibilityRowDto[] }) {
                               onChange={(v) => set(r.key, { manager: v })}
                             />
                           ) : (
-                            <span className="empty" title={t.noManager}>—</span>
+                            <span className="empty" title={r.reader === null ? t.noManager : t.readersOnly(r.areaLabel)}>—</span>
                           )}
                         </td>
-                        <td className="vis-always" title={t.alwaysTitle(r.areaLabel)}>{t.always}</td>
+                        {r.reader === null ? (
+                          <td className="vis-always" title={t.alwaysTitle(r.areaLabel)}>{t.always}</td>
+                        ) : (
+                          <td>
+                            <Toggle
+                              on={now(r).reader !== false} disabled={busy} label={`${r.label} — ${t.holders}`}
+                              onChange={(v) => set(r.key, { reader: v })}
+                            />
+                          </td>
+                        )}
                       </tr>
                     ))}
                   </Fragment>
