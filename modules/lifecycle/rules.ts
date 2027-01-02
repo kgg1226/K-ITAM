@@ -1,5 +1,5 @@
 // 순수 함수만 둔다. 상태 전이 자체는 core/domain/asset/rules.ts 가 정본이다.
-import { ACTION_FROM, CARRY_REASONS, SHARED_HOLDER, LOAN_REASON_MAX, blocksLeave, loanDueOk, type OpAction } from '@/core/domain/asset/rules'
+import { CARRY_REASONS, NOT_LOST_WHERE, SHARED_HOLDER, LOAN_REASON_MAX, blocksLeave, canStartAction, heldForLeave, loanDueOk, type OpAction } from '@/core/domain/asset/rules'
 import { DAY_RE, daysBetween, isRealDay, kstDayOf, kstToday } from '@/core/domain/day'
 import type { AssetDetailDto, IncidentStatus, OpStatus } from './dto'
 import { ko } from './locales/ko'
@@ -64,8 +64,8 @@ export function actionsFor(
   _hasHolder: boolean,
   incidentStatus: IncidentStatus = 'NONE',
 ): readonly AssetAction[] {
-  return BUTTON_ORDER.filter((a) =>
-    ACTION_FROM[a].includes(status) && (a !== 'ASSIGN' || incidentStatus === 'NONE'))
+  // 분실로 확정한 자산은 폐기만(13-461 · 리뷰 R-428) — 판정은 core 의 `canStartAction` 하나다
+  return BUTTON_ORDER.filter((a) => canStartAction({ opStatus: status, incidentStatus }, a))
 }
 
 /**
@@ -213,15 +213,22 @@ export type LeaveAssetSend = { action: 'RETURN' } | { action: 'REPAIR_OUT'; repa
 
 /**
  * 사용자의 자산 가운데 **퇴사를 막는 것**과 그 줄의 동작(13-155 · 13-161). 회수 접수한 자산(초기화 필요) · 재고 · 폐기는 빠진다.
- * 막는 상태는 core 의 목록 하나(`LEAVE_BLOCKING_STATUSES`)다 — 퇴사 처리(directory)가 세는 것과 같다.
+ * 막는 상태는 core 의 목록 하나(`LEAVE_BLOCKING_STATUSES`)다 — 퇴사 처리(directory)가 세는 것과 같다. 분실로 확정한 자산은 막지 않으므로
+ * 동작(`send`) 없이 맨 아래에 온다(13-461 · 리뷰 R-428) — 화면은 건수에서 빼고 "분실" 태그로 그린다.
  */
-export function leaveAssetsOf<T extends { opStatus: OpStatus; repairAfterReturn: boolean }>(rows: readonly T[]): (T & { send: LeaveAssetSend })[] {
-  return rows.flatMap((r) => {
+export function leaveAssetsOf<T extends { opStatus: OpStatus; repairAfterReturn: boolean; incidentStatus: IncidentStatus }>(
+  rows: readonly T[],
+): (T & { send: LeaveAssetSend | null })[] {
+  const held = rows.filter((r) => heldForLeave(r))
+  const blocking = held.flatMap((r) => {
     // 회수 접수한 뒤 수리 입고한 기기는 받은 기기라 빠진다(13-435 · 리뷰 R-394)
     if (!blocksLeave(r)) return []
     const send: LeaveAssetSend = r.opStatus === 'REPAIR' ? { action: 'REPAIR_OUT', repairTo: 'WIPE_REQUIRED' } : { action: 'RETURN' }
     return [{ ...r, send }]
   })
+  // 분실로 확정한 자산은 퇴사를 막지 않는다 — 목록의 맨 아래에 동작 없이 둔다(screens/directory "퇴사 정리 상자", 13-461 · 리뷰 R-428)
+  const lost = held.filter((r) => !blocksLeave(r)).map((r) => ({ ...r, send: null }))
+  return [...blocking, ...lost]
 }
 
 /**
@@ -292,7 +299,8 @@ export function warrantyDueWhere(today: string, withinDays: number) {
   const from = new Date(`${today}T00:00:00.000Z`)
   const until = new Date(from)
   until.setUTCDate(until.getUTCDate() + withinDays)
-  return { warrantyUntil: { not: null, gte: from, lte: until }, opStatus: { not: 'DISPOSED' as const } }
+  // 분실로 확정한 자산은 수리를 맡길 기기가 없어 제외한다(03-flows loss "분실로 확정한 자산", 13-461 · 리뷰 R-428)
+  return { warrantyUntil: { not: null, gte: from, lte: until }, opStatus: { not: 'DISPOSED' as const }, ...NOT_LOST_WHERE }
 }
 
 /** `?due=` 의 값 — 오늘 할 일에서 온다. 필터 칸은 없다(screens/lifecycle "무상 수리 만료 조건") */
@@ -300,7 +308,7 @@ export const ASSET_DUE = ['warranty'] as const
 
 export const ASSET_QUERY_KEYS = [
   'classId', 'status', 'statusOp', 'opStatus', 'holderId', 'orgId', 'warranty', 'eol', 'auditUnchecked', 'managerLeft', 'managerId',
-  'attrEmpty', 'q', 'media', 'carry', 'security', 'cloud', 'domain', 'recovery', 'mark', 'location', 'due', 'osDetail',
+  'attrEmpty', 'q', 'media', 'carry', 'security', 'cloud', 'domain', 'recovery', 'mark', 'location', 'due', 'osDetail', 'exceptLost',
 ] as const
 export type AssetQuery = Partial<Record<(typeof ASSET_QUERY_KEYS)[number], QueryValue>>
 
@@ -380,6 +388,9 @@ export function assetFilterOf(q: AssetQuery, c: AssetQueryChoices): AssetQueryFi
       dueWarranty: one(q.due) === 'warranty' || undefined,
       // OS 상세 버전이 없는 자산(13-444 · R-414) — 보안 지원 종료 화면의 건수 링크에서 온다(`osDetail=none`). 필터 칸은 없다
       osDetailNone: one(q.osDetail) === 'none' || undefined,
+      // 분실로 확정한 자산 제외(13-461 · 리뷰 R-428) — 오늘 할 일 "초기화 필요" · 초기화 필요 알림에서 온다(`exceptLost=1`). 필터 칸은 없다.
+      // 상태 필터 · 도넛은 운영 상태 기준이라 분실 자산을 계속 포함한다
+      exceptLost: one(q.exceptLost) === '1' || undefined,
       // 복구 계획(03-flows 40 · R-256) — 칸이 없으면(기능 꺼짐 · 핵심 자산 0대) 무시한다
       recovery: c.recovery ? oneOf(q.recovery, RECOVERY_FILTERS) : undefined,
       // 표시(03-flows 42 · R-271) — 칸이 없으면(기능 꺼짐 · 그릴 것 없음) 무시한다
@@ -412,6 +423,7 @@ export function assetQueryOf(f: AssetQueryFilter): Record<string, string[]> {
     domain: x.domainFail ? ['fail'] : [],
     due: x.dueWarranty ? ['warranty'] : [],
     osDetail: x.osDetailNone ? ['none'] : [],
+    exceptLost: x.exceptLost ? ['1'] : [],
     recovery: x.recovery ? [x.recovery] : [],
     mark: x.mark ? [x.mark] : [],
     location: x.location ? [x.location] : [],
@@ -432,7 +444,7 @@ export const ASSET_FORM_KEYS = [
  * 선택 칸에 없는 조건 — 정기 점검 · 대시보드 · 임직원 상세의 링크가 주소로만 건다. 적용되면 결과 문장 끝 "필터 해제" 하나가 이 조건만
  * 모두 해제한다(filter-keep-0101 3절). 값이 빈 자산(`attrEmpty`)은 기존 태그의 × 로 해제하므로 넣지 않는다.
  */
-export const ASSET_LINK_KEYS = ['media', 'carry', 'security', 'cloud', 'domain', 'due', 'osDetail', 'managerId'] as const
+export const ASSET_LINK_KEYS = ['media', 'carry', 'security', 'cloud', 'domain', 'due', 'osDetail', 'exceptLost', 'managerId'] as const
 
 /** 자산 목록의 조작마다 유지할 주소 값 — `assetQueryOf` 하나에서 만든다. 조건을 화면에서 다시 나열하지 않는다(filter-keep-0101 2절) */
 export type AssetListKeep = {
@@ -491,6 +503,7 @@ export function assetSentenceRows(
     { labels: x.carry ? [ko.filterCarry] : [], op: 'or' },
     { labels: x.security ? [endpointText.tagFail] : [], op: 'or' },
     { labels: x.osDetailNone ? [ko.filterOsDetailNone] : [], op: 'or' },
+    { labels: x.exceptLost ? [ko.filterExceptLost] : [], op: 'or' },
     { labels: x.cloudMissing ? [cloudText.tagMissing] : [], op: 'or' },
     { labels: x.domainFail ? [domainCheckText.filterFail] : [], op: 'or' },
     { labels: x.managerLeft ? [managerText.left] : [], op: 'or' },

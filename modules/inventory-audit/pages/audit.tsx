@@ -76,7 +76,7 @@ export default async function AuditPage(props: {
       ) : (
         <OpenRoundBoard
           snapshot={`${open.id}-${open.version}-${open.checked}-${open.range.page}-${open.range.to - open.range.from}-${onlyPending}`}
-          roundId={open.id} name={open.name} version={open.version} total={open.total} excluded={open.excluded} checked={open.checked} pending={open.pending}
+          roundId={open.id} name={open.name} version={open.version} total={open.total} excluded={open.excluded} excludedLost={open.excludedLost} checked={open.checked} pending={open.pending}
           items={open.items} onlyPending={onlyPending} run={run} locale={locale} page={open.range.page} prevHref={pageHref(open.range.page - 1)}
           shared={shared && (
             <p className="form-help">

@@ -1,13 +1,13 @@
 // CSV 가져오기의 순수 판단 — 열 이름·대조·상태 전이 계획·칸 비교. DB 를 모른다.
 // 정본은 docs/design/03-flows.md 14. 열 목록은 tests/arch/import-columns.test.ts 가 그 문서와 맞춰 본다.
 
-import { REPAIR_OUT_WIPE_ONLY, canRepairOutToUse, canTransition } from '@/core/domain/asset/rules'
-import type { OpStatus } from '@/core/domain/asset/types'
+import { ACTION_FROM, REPAIR_OUT_WIPE_ONLY, canRepairOutToUse, canStartAction, canTransition } from '@/core/domain/asset/rules'
+import type { IncidentKind, IncidentStatus, OpStatus } from '@/core/domain/asset/types'
 import { EXAMPLE_ASSET_NO_PREFIX, isExampleAssetNo } from '@/core/domain/asset-no-format'
 import { readImportDay } from '@/core/domain/day'
 import { headerKey, unknownColumns, type UnknownColumn } from '@/core/domain/csv/header'
 import { normalizeOsDetail } from '@/core/domain/asset/os-detail'
-import { common } from '@/core/locales/ko'
+import { common, transitionText } from '@/core/locales/ko'
 
 /** 가져오는 칸(03-flows 14 "가져오는 칸"). 열 이름 → 칸. */
 export const COLUMNS = {
@@ -449,8 +449,30 @@ export type TransitionPlan =
 
 const label = (s: OpStatus) => common.opStatus[s] ?? s
 
-/** 지금 상태에서 CSV 가 적은 상태·사용자로 **한 단계**에 갈 수 있으면 그 동작, 아니면 오류. */
+/**
+ * 지금 상태에서 CSV 가 적은 상태·사용자로 **한 단계**에 갈 수 있으면 그 동작, 아니면 오류.
+ * 분실로 확정한 자산은 어떤 동작도 받지 않는다 — 자산 상세 · 일괄 처리와 같은 판정(`canStartAction`) · 같은 문장(13-461 · 리뷰 R-428).
+ */
 export function planTransition(
+  cur: {
+    opStatus: OpStatus; holderId: string | null; sharedOrgId?: string | null; repairAfterReturn?: boolean
+    incidentStatus?: IncidentStatus; incidentKind?: IncidentKind | null
+  },
+  want: { opStatus?: OpStatus; holderId?: string },
+): TransitionPlan {
+  const plan = planStep(cur, want)
+  if (plan.kind !== 'ACTION' || cur.incidentStatus !== 'LOST') return plan
+  if (canStartAction({ opStatus: cur.opStatus, incidentStatus: cur.incidentStatus }, plan.action)) return plan
+  return {
+    kind: 'ERROR',
+    message: transitionText({
+      subject: 'asset', action: plan.action, from: cur.opStatus, allowed: ACTION_FROM[plan.action],
+      incident: cur.incidentStatus, incidentKind: cur.incidentKind ?? null,
+    }),
+  }
+}
+
+function planStep(
   cur: { opStatus: OpStatus; holderId: string | null; sharedOrgId?: string | null; repairAfterReturn?: boolean },
   want: { opStatus?: OpStatus; holderId?: string },
 ): TransitionPlan {

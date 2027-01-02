@@ -350,6 +350,8 @@ export type LeaveAssetDto = {
   name: string
   opStatus: 'IN_USE' | 'REPAIR'
   send?: { action: 'RETURN' } | { action: 'REPAIR_OUT'; repairTo: 'WIPE_REQUIRED' }
+  /** 분실로 확정한 자산 — 퇴사를 막지 않아 "회수할 자산" 건수에서 빠지고 동작 없이 "분실" 태그로 보인다(13-461 · 리뷰 R-428) */
+  lost?: true
 }
 
 /**

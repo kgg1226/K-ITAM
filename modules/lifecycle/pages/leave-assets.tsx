@@ -14,9 +14,11 @@ export default async function LeaveAssets({ ctx, locale, subjectId }: PanelProps
   if (!subjectId) return null
   const rows = await listLeaveAssets(ctx, subjectId)
   if (rows === null || rows.length === 0) return null
+  // 분실로 확정한 자산은 건수에서 뺀다 — 퇴사를 막지 않는다(13-461 · 리뷰 R-428)
+  const count = rows.filter((r) => !r.lost).length
   return (
     <section className="offboard__group" aria-labelledby="offboard-assets-title">
-      <h3 id="offboard-assets-title">{ko.leaveAssetsTitle} <span className="offboard__count">{rows.length}</span></h3>
+      <h3 id="offboard-assets-title">{ko.leaveAssetsTitle} <span className="offboard__count">{count}</span></h3>
       <ul className="offboard__rows">
         {rows.map((r) => (
           <li key={r.id} className="offboard__row">
@@ -24,7 +26,9 @@ export default async function LeaveAssets({ ctx, locale, subjectId }: PanelProps
               <Link id={`offboard-asset-${r.id}`} className="offboard__mono" href={assetHref(locale, r.id)}>{r.assetNo}</Link>
               <span className="offboard__name">{r.name}</span>
             </span>
-            <span className={`chip chip--${r.opStatus.toLowerCase()}`}>{ko.opStatus[r.opStatus]}</span>
+            {r.lost
+              ? <span className="chip chip--lost">{ko.incidentStatus.LOST}</span>
+              : <span className={`chip chip--${r.opStatus.toLowerCase()}`}>{ko.opStatus[r.opStatus]}</span>}
             {r.send && <LeaveAssetButton assetId={r.id} send={r.send} labelledBy={`offboard-asset-${r.id}`} />}
           </li>
         ))}

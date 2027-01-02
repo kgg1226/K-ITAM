@@ -27,9 +27,29 @@ export const LEAVE_BLOCKING_STATUSES = ['IN_USE', 'REPAIR'] as const satisfies r
  * 받은 기기라 세지 않는다(03-flows lifecycle "회수한 기기의 수리", 03-decisions 13-435 · 리뷰 R-394). 퇴사 처리(directory)의
  * 조회 조건도 같은 기준이다.
  */
-export function blocksLeave(a: Pick<Asset, 'opStatus' | 'repairAfterReturn'>): boolean {
+export function blocksLeave(a: Pick<Asset, 'opStatus' | 'repairAfterReturn' | 'incidentStatus'>): boolean {
+  return heldForLeave(a) && !isLostConfirmed(a)
+}
+
+/**
+ * 퇴사 정리에서 사용자가 반납해야 하는 운영 상태인가 — `blocksLeave` 에서 분실 판정만 뺀 것. 퇴사 정리 상자는 이 자산 가운데 분실로
+ * 확정한 것을 "분실" 태그로 보이고 "회수할 자산" 건수에서 제외한다(03-flows loss "분실로 확정한 자산", 13-461 · 리뷰 R-428).
+ */
+export function heldForLeave(a: Pick<Asset, 'opStatus' | 'repairAfterReturn'>): boolean {
   return (LEAVE_BLOCKING_STATUSES as readonly OpStatus[]).includes(a.opStatus) && !(a.opStatus === 'REPAIR' && a.repairAfterReturn)
 }
+
+/**
+ * 분실로 확정한 자산인가(03-flows loss "분실로 확정한 자산", 03-decisions 13-461 · 리뷰 R-428) — 사고 상태 `LOST` 만.
+ * 확정 전(`SUSPECT_LOST` · `INVESTIGATING`)과 분실 외 종류의 사고는 해당하지 않는다(분실 외 종류의 확정은 `NONE` 으로 간다).
+ * 퇴사 처리 · 만료와 지연 · 보안 위반 · 실사 · 거절하는 동작의 판정이 이 함수 하나와 같은 조회 조건(`NOT_LOST_WHERE`)을 쓴다.
+ */
+export function isLostConfirmed(a: Pick<Asset, 'incidentStatus'>): boolean {
+  return a.incidentStatus === 'LOST'
+}
+
+/** `isLostConfirmed` 의 조회 조건 — 처리할 일을 세는 조회가 분실로 확정한 자산을 제외할 때 붙인다(Prisma `AssetWhereInput` 과 같은 꼴) */
+export const NOT_LOST_WHERE = { incidentStatus: { not: 'LOST' } } as const
 
 export function canTransition(from: OpStatus, to: OpStatus): boolean {
   return ALLOWED[from].includes(to)
@@ -55,8 +75,24 @@ export const ACTION_FROM: Record<OpAction, readonly OpStatus[]> = {
   DISPOSE: ['IN_STOCK', 'WIPE_REQUIRED'],
 }
 
+/**
+ * 그 자산에서 동작을 시작할 수 있는가 — 자산 상세의 단추(`actionsFor`) · 일괄 처리 · CSV 가져오기 · api 가 같은 판정을 쓴다.
+ * 분실로 확정한 자산은 폐기만 받는다 — 운영 상태와 관계없이(사용 중 · 수리 중도 회수 접수 없이), 기기가 있어야 하는 나머지 동작은
+ * 거절한다(03-flows loss "분실로 확정한 자산", 13-461 · 리뷰 R-428). 할당은 사고 상태가 없을 때만이다(`canAssign`).
+ */
+export function canStartAction(asset: Pick<Asset, 'opStatus' | 'incidentStatus'>, action: OpAction): boolean {
+  if (isLostConfirmed(asset)) return action === 'DISPOSE' && asset.opStatus !== 'DISPOSED'
+  return ACTION_FROM[action].includes(asset.opStatus) && (action !== 'ASSIGN' || asset.incidentStatus === 'NONE')
+}
+
+/** 분실로 확정한 자산에서 막힌 동작 — 운영 상태는 맞아도 사고 상태 문장을 보인다(core/locales `transitionText`) */
+function lostDenied(asset: Asset, action: string, allowed: readonly string[]): TransitionDenied {
+  return new TransitionDenied('asset', action, asset.opStatus, allowed, asset.incidentStatus, asset.incidentKind ?? null)
+}
+
 /** 막으면 코드만 던진다 — 문장은 화면에 가까운 층이 만든다(리뷰 50, core/domain/errors `TransitionDenied`). */
 function assertAction(asset: Asset, action: OpAction, to: OpStatus) {
+  if (isLostConfirmed(asset) && action !== 'DISPOSE') throw lostDenied(asset, action, ACTION_FROM[action])
   if (!ACTION_FROM[action].includes(asset.opStatus) || !canTransition(asset.opStatus, to)) {
     throw new TransitionDenied('asset', action, asset.opStatus, ACTION_FROM[action])
   }
@@ -132,8 +168,8 @@ export function loanDueOk(due: string, today: string, current: string | null = n
 }
 
 /** 연장할 수 있는지 — 사용 중이고 대여 중인 자산만(03-flows 28) */
-export function canExtendLoan(asset: Pick<Asset, 'opStatus' | 'loanDueAt'>): boolean {
-  return asset.opStatus === 'IN_USE' && asset.loanDueAt !== null
+export function canExtendLoan(asset: Pick<Asset, 'opStatus' | 'loanDueAt' | 'incidentStatus'>): boolean {
+  return asset.opStatus === 'IN_USE' && asset.loanDueAt !== null && !isLostConfirmed(asset)
 }
 
 /**
@@ -141,6 +177,7 @@ export function canExtendLoan(asset: Pick<Asset, 'opStatus' | 'loanDueAt'>): boo
  * 날짜 검사(`loanDueOk`)는 부르는 쪽이 먼저 한다 — 화면 문구가 칸 아래에 붙는다.
  */
 export function extendLoan(asset: Asset, dueAt: string): Asset {
+  if (isLostConfirmed(asset)) throw lostDenied(asset, 'LOAN_EXTEND', ['IN_USE'])
   if (!canExtendLoan(asset)) throw new TransitionDenied('asset', 'LOAN_EXTEND', asset.opStatus, ['IN_USE'])
   return { ...asset, loanDueAt: dueAt }
 }
@@ -195,14 +232,24 @@ export function carryOut(asset: Asset, c: AssetCarry): Asset {
   }
 }
 
-/** 반입 기록 — 반출 칸을 모두 비운다(03-flows 29). 반출 중이 아니면 TransitionDenied */
+/**
+ * 반입 기록 · 반입 연장을 받는 자산인가 — 반출 중이고 분실로 확정하지 않은 것(13-461 · 리뷰 R-428). 분실 자산의 반출일은 회색으로만
+ * 보이고 "n일 지남" · [연장] 이 없다.
+ */
+export function canCarryIn(asset: Pick<Asset, 'carryInDueAt' | 'incidentStatus'>): boolean {
+  return isCarriedOut(asset) && !isLostConfirmed(asset)
+}
+
+/** 반입 기록 — 반출 칸을 모두 비운다(03-flows 29). 반출 중이 아니거나 분실로 확정했으면 TransitionDenied */
 export function carryIn(asset: Asset): Asset {
+  if (isLostConfirmed(asset)) throw lostDenied(asset, 'CARRY_IN', [])
   if (!isCarriedOut(asset)) throw new TransitionDenied('asset', 'CARRY_IN', asset.opStatus, [])
   return { ...asset, carryOutAt: null, carryOutReason: null, carryOutMemo: null, carryOutApproverId: null, carryInDueAt: null }
 }
 
 /** 반입 연장 — 반입 예정일만 바꾼다(승인자 · 사유 그대로, 03-flows 29). 날짜 검사는 대여 연장과 같은 `loanDueOk` 를 부르는 쪽이 한다 */
 export function extendCarry(asset: Asset, dueAt: string): Asset {
+  if (isLostConfirmed(asset)) throw lostDenied(asset, 'CARRY_EXTEND', [])
   if (!isCarriedOut(asset)) throw new TransitionDenied('asset', 'CARRY_EXTEND', asset.opStatus, [])
   return { ...asset, carryInDueAt: dueAt }
 }
@@ -272,7 +319,8 @@ export function repairOut(asset: Asset, to: 'IN_USE' | 'WIPE_REQUIRED'): Asset {
  * 반출 중에도 폐기할 수 있고 반입(`CARRY_IN`)은 기록하지 않는다. 비우기 전 값은 폐기 이벤트의 변경 전 값에 남는다. 사고 상태는 그대로다.
  */
 export function dispose(asset: Asset): Asset {
-  assertAction(asset, 'DISPOSE', 'DISPOSED')
+  // 분실로 확정한 자산은 운영 상태와 관계없이 폐기한다 — 기기가 없어 회수 접수 · 초기화를 거칠 수 없다(13-461 · 리뷰 R-428)
+  if (!(isLostConfirmed(asset) && asset.opStatus !== 'DISPOSED')) assertAction(asset, 'DISPOSE', 'DISPOSED')
   return {
     ...asset, opStatus: 'DISPOSED', holderId: null, sharedOrgId: null, inheritedFrom: null, auditUnchecked: false,
     carryOutAt: null, carryOutReason: null, carryOutMemo: null, carryOutApproverId: null, carryInDueAt: null,

@@ -15,7 +15,12 @@ export interface AssetRepo {
    * 그 상태인 자산 수 — **남은 일이 0이 되었는지** 본다(03-flows 17 "처리 완료와 누르면 가는 곳"). 같은 트랜잭션에서
    * 읽어야 방금 바꾼 자산까지 센다.
    */
-  count(where: { opStatus?: OpStatus; incidentStatus?: IncidentStatus }): Promise<number>
+  count(where: { opStatus?: OpStatus; incidentStatus?: IncidentStatus; notLost?: true }): Promise<number>
+  /**
+   * 그 사람이 퇴사했는가 — 분실로 확정한 자산을 되찾을 때 운영 상태를 정한다(03-flows loss "분실로 확정한 자산", 13-461 · 리뷰 R-428).
+   * 분실 자산은 퇴사를 막지 않으므로 사용자가 그 사이 퇴사했을 수 있다.
+   */
+  holderLeft(holderId: string): Promise<boolean>
   /** version 이 어긋나면 ConflictError 를 던진다. 뒤에 쓴 쪽이 이기지 않게 한다. */
   save(asset: Asset): Promise<void>
   /** 여러 자산을 한 번에 읽는다 — 대량 작업(실사 마감)이 자산마다 조회하지 않게 한다. 없는 id 는 빠진다. */

@@ -14,7 +14,7 @@ import {
 } from '@/core/domain/auth/policy'
 import { Conflict, Forbidden, Invalid, NotFound, requireConfirm } from '@/core/domain/errors'
 import { countJobDefaultPlans } from '@/core/app/account/job-defaults'
-import { LEAVE_BLOCKING_STATUSES } from '@/core/domain/asset/rules'
+import { LEAVE_BLOCKING_STATUSES, NOT_LOST_WHERE } from '@/core/domain/asset/rules'
 import { writeChangeLog, writeCollectChangeLog } from '@/core/app/record/change-log'
 import { daysBetween, dayOf, dayToDate, kstDayStart, kstToday, shiftDayYears, shiftDays } from '@/core/domain/day'
 import { maskLogin } from '@/core/domain/mask'
@@ -512,10 +512,10 @@ export async function regradeHolderRemaining(
 
 /**
  * 퇴사를 막는 자산 — 사용자의 자산 가운데 회수 접수하지 않은 것(03-decisions 13-155). 회수 접수한 뒤 수리 입고한 기기(`repairAfterReturn`)는
- * 받은 기기라 빠진다(13-435 · 리뷰 R-394) — core `blocksLeave` 와 같은 기준이다.
+ * 받은 기기라 빠진다(13-435 · 리뷰 R-394) — core `blocksLeave` 와 같은 기준이다. 분실로 확정한 자산도 빠진다(13-461 · 리뷰 R-428).
  */
 const LEAVE_BLOCKING_ASSETS = {
-  opStatus: { in: [...LEAVE_BLOCKING_STATUSES] }, NOT: { opStatus: 'REPAIR', repairAfterReturn: true },
+  opStatus: { in: [...LEAVE_BLOCKING_STATUSES] }, NOT: { opStatus: 'REPAIR', repairAfterReturn: true }, ...NOT_LOST_WHERE,
 } satisfies Prisma.AssetWhereInput
 
 /**
