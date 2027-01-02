@@ -66,6 +66,8 @@ test('계약별 막대 — 90일 안 주황 · 30일 안 빨강 · 종료와 해
       if (c.note) await expect(row.locator('.cost-gantt__state'), c.name).toHaveText(c.note)
       else await expect(row.locator('.cost-gantt__state'), c.name).toHaveCount(0)
     }
+    // 갱신할 계약의 목록은 [계약] 탭 한 곳에만 있다(03-decisions 13-465 · 리뷰 R-431)
+    await expect(page.getByRole('heading', { name: '90일 안 갱신 계약' })).toHaveCount(0)
     // 종료일이 지난 자동 갱신 계약만 이유를 title 로 둔다
     await expect(page.locator('.cost-gantt__bar[title]')).toHaveCount(1)
     await expect(rows.filter({ hasText: `예시 자동 ${tag}` }).locator('.cost-gantt__bar')).toHaveAttribute('title', '자동 갱신 · 다음 기간 미등록')

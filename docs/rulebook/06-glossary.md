@@ -39,11 +39,11 @@
 | 이력 | `event` / `AssetEvent` | 변경 이력 | log, history, audit, trail |
 | 분류 | `classification` | 분류 | category, type, kind |
 | 분류별 속성 | `attrs` | 분류별 속성 | properties, meta, custom, extra |
-| 속성 정의 | `attrDef` | 속성 정의 | fieldDef, schema |
+| 속성 정의 | `attrDef` | **속성** | fieldDef, schema, 속성 정의(화면 표기 — 분류 화면에 통합하면서 폐지) |
 | C · I · A 각각의 1~3 값 | `cia` (`ciaC` · `ciaI` · `ciaA`) | **CIA 점수** | grade, level, rating · "CIA 등급"(2026-11-23 에 물림 — 점수에서 정하는 "보안 등급" 과 섞인다) |
 | 점수에서 정하는 자산의 중요도 | `securityGrade(c, i, a)` (`core/domain`, 저장하지 않고 계산) | 보안 등급 (1등급 · 2등급 · 3등급) | 중요도 등급, CIA 합계 |
 | 그 자산을 맡은 사람 | `managerId` | 관리 책임자 | owner, 담당자 |
-| 분류별 속성 묶음 | `attrs` | **상세 정보** | 사양, 속성(속성 정의 화면의 말과 섞인다) |
+| 분류별 속성 묶음 | `attrs` | **상세 정보** | 사양, 속성(분류 화면의 속성 카드와 혼동된다) |
 | 자산·계정을 사람에게 붙이는 일 | `ASSIGN` | **할당** | 배정(2026-11-23 에 물림) · 부여 · 지정(2026-12-31 — 권한은 부여, 관리 책임자는 지정) |
 | 등급 출처 | `ciaSource` | — | inherited, isManual |
 | 자산을 들인 날 | `purchasedAt` | **취득일** | 구매일, 구매일자, 산 날 (2026-11-25 운영자 — U-12 에서 화면 · CSV 머리를 고친다. CSV 예약 라벨은 예전 머리 "구매일" 도 같은 칸으로 알아본다) |

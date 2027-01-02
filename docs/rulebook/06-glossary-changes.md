@@ -183,7 +183,7 @@
 | `violation_case` | 보안 위반 |
 | `incident_drill` | 모의훈련 |
 | `attachment` | 첨부자료 |
-| `attr_def` | 속성 정의 |
+| `attr_def` | 속성 |
 | `audit_round` | 실사 회차 |
 | `block` | 자동 차단 |
 | `device_cookie` | 신뢰된 기기 |
@@ -252,7 +252,7 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `assets` | 자산 |
 | `merged` | 합친 위치 |
 | `at` | 시각 |
-| `attrDefs` | 속성 정의 |
+| `attrDefs` | 속성 |
 | `autoRenew` | 자동 갱신 |
 | `blockedAt` | 차단 시각 |
 | `carryInDueAt` | 반입 예정일 |
@@ -518,7 +518,7 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 
 (2026-12-01, 리뷰 R-44 — `06-glossary-screens.md` "화면 표기 단어집") 스키마의 enum 이 아니라 **문자열 칸**인데 값이 몇 가지로 정해진 칸이다. 화면은 값 대신 아래 화면의 말을 보인다 — 업계에서 그대로 쓰는 기술 용어(텍스트 · CSV · API)는 옮기지 않는다. 값이 소문자라 "상태값" 표(SCREAMING_SNAKE)에 넣지 않고 여기 둔다. 표에 없는 값은 기록된 그대로 보인다. 내보내기 파일은 원값이다.
 
-- `attr_def` · `type` — 변경 이력의 항목별 표 · 한 줄(`core/domain/change-words.ts` 의 `CHANGE_TEXT_VALUE_WORDS`)과 속성 정의 화면(`modules/classification/locales` 의 `attrTplType`)이 같은 말이다.
+- `attr_def` · `type` — 변경 이력의 항목별 표 · 한 줄(`core/domain/change-words.ts` 의 `CHANGE_TEXT_VALUE_WORDS`)과 분류 화면의 속성 카드(`modules/classification/locales` 의 `attrTplType`)이 같은 말이다.
 - `asset_event` · `source` — 자산 상세 "변경 이력" 의 수행자 아래 한 줄(`modules/lifecycle/locales` 의 `eventSource`). 값은 02-data-model `asset_event.source` 다.
 
 `tests/arch/change-words.test.ts` 가 이 표와 세 곳의 코드를 맞댄다.

@@ -9,6 +9,7 @@ import { Panels } from '@/core/ui/panels'
 import type { ClassNodeDto } from '../dto'
 import { getAssetNoPreview, listClassTree } from '../service'
 import { ko } from '../locales/ko'
+import { ClassAttrs } from './class-attrs'
 import { ClassAdd, ClassEdit } from './class-editor'
 import { flattenClasses } from './class-rows'
 import { classHintKeys } from '../rules'
@@ -29,7 +30,7 @@ export const metadata = { title: ko.classTitle }
  */
 export default async function ClassTreePage(props: {
   params: Promise<{ locale: string }>
-  searchParams: Promise<{ class?: string; new?: string }>
+  searchParams: Promise<{ class?: string; new?: string; attr?: string }>
 }) {
   const ctx = await requireCtx()
   const [{ locale }, q] = await Promise.all([props.params, props.searchParams])
@@ -81,6 +82,8 @@ export default async function ClassTreePage(props: {
                 key={picked.node.id} row={picked} rows={rows} preview={preview} base={base}
                 canManage={canManage} canDelete={canDeleteClassification(ctx)} securityOn={isFeatureOn(ctx.features, 'security-systems')}
               />
+              {/* 자산 등록 화면의 입력 칸 — 예전 속성 정의 화면(`/settings/attributes`)을 합쳤다 */}
+              <ClassAttrs ctx={ctx} locale={locale} classId={picked.node.id} attr={q.attr} />
               {/* 이 분류의 자산 — 최근 10건 + 자산 목록에서 보기(lifecycle 조각, 03-decisions 13-45) */}
               <Panels ctx={ctx} place="class.detail" locale={locale} subjectId={picked.node.id} />
             </>

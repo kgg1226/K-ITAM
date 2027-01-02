@@ -319,13 +319,6 @@ export function ClassEdit({ row, rows, preview, base, canManage, canDelete, secu
         <ClassMove node={n} rows={rows} onClose={() => setMoving(false)}
           onMoved={() => { setMoving(false); setNotice(ko.moveDone) }} />
       )}
-
-      {canManage && (
-        <section className="class-warn" aria-labelledby="class-warn-title">
-          <h3 id="class-warn-title">{ko.warnTitle}</h3>
-          <ul>{ko.warnLines.map((l) => <li key={l}>{l}</li>)}</ul>
-        </section>
-      )}
     </>
   )
 }

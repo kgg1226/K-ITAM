@@ -4,7 +4,7 @@ import { overflowsX } from './helpers'
 /**
  * 분류 관리(03-decisions ⑩ S-2 · S-4, 정본 Ex08, step-U U-12e) — 좌측 분류 트리 + 우측 수정 칸.
  * 머리의 "분류 추가" 가 오른쪽에 새 분류 칸을 열고, 트리에서 분류를 고르면 오른쪽에 이름 · 분류 코드 · 상위 분류(옮기기) ·
- * 다음 번호 미리보기(말단 분류만)가 오고, 그 아래 "이 분류의 자산"(lifecycle 조각 — 최근 10건 + "자산 목록에서 보기")이 온다.
+ * 다음 번호 미리보기(말단 분류만)가 오고, 그 아래 "이 분류의 자산"(lifecycle 조각 — 최근 10건 + "전체 n대 →")이 온다.
  * 트리의 숫자는 하위 분류를 포함한 자산 수, 폐기 제외(03-decisions 13-45). 순서 바꾸기 · 삭제는 수정 칸의 ⋯ 안에 있다.
  * 옮기기 흐름 자체는 e2e/class-move.spec.ts 가 본다. 빈 DB 를 전제하지 않는다 — 자기가 만든 분류만 본다.
  */
@@ -82,7 +82,7 @@ test('분류 화면 — "분류 추가" 로 만들면 그 분류를 고른 채 �
   await expect(tree(page).getByRole('treeitem', { name: new RegExp(`^E2E 분류 ${t} 고침 ${code2} 0대$`) })).toBeVisible()
 })
 
-test('분류 화면 — 하위가 있으면 말단이 아니라 미리보기가 없고, "자산 목록에서 보기" 는 아래 말단들로 거르며, ⋯ 로 순서를 바꾸고 지운다', async ({ page }) => {
+test('분류 화면 — 하위가 있으면 말단이 아니라 미리보기가 없고, "전체 n대" 는 아래 말단들로 거르며, ⋯ 로 순서를 바꾸고 지운다', async ({ page }) => {
   const t = await freshLetters(page, ['P', 'A', 'B'])
   const top = await addClass(page, `E2E 상위 ${t}`, `${t}P`.slice(0, 4), null)
   const a = await addClass(page, `E2E 가 ${t}`, `${t}A`.slice(0, 4), top.id)
@@ -93,10 +93,16 @@ test('분류 화면 — 하위가 있으면 말단이 아니라 미리보기가 
   const topCard = side.getByRole('form', { name: `E2E 상위 ${t} 분류 수정` })
   await expect(topCard.locator('.tag')).toHaveText(['대분류'])
   await expect(topCard.locator('.class-edit__preview')).toHaveCount(0)
-  // "이 분류의 자산" — 자산이 없으면 빈 안내, "자산 목록에서 보기" 는 아래 말단들로 거른다(lifecycle 조각)
+  // "이 분류의 자산" — 자산이 없으면 빈 안내뿐, 있으면 제목 오른쪽 "전체 n대 →" 가 아래 말단들로 거른다(lifecycle 조각)
   const assets = side.getByRole('region', { name: /이 분류의 자산/ })
   await expect(assets).toContainText('이 분류에 속한 자산이 없습니다.')
-  const href = await assets.getByRole('link', { name: '자산 목록에서 보기 →' }).getAttribute('href')
+  await expect(assets.getByRole('link')).toHaveCount(0)
+  const asset = await page.request.post('/api/lifecycle/assets', { data: {
+    name: `E2E 말단 자산 ${t}`, classId: a.id, serial: null, attrs: {}, model: null, osProduct: null, osRelease: null, osEdition: null, warrantyUntil: null, eolUntil: null,
+  } })
+  expect(asset.status()).toBe(201)
+  await page.reload()
+  const href = await assets.getByRole('link', { name: '전체 1대 →' }).getAttribute('href')
   expect(href).toContain(`classId=${a.id}`)
   expect(href).toContain(`classId=${b.id}`)
 

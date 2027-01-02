@@ -44,7 +44,7 @@
 | 만들 것 | 내용 |
 |---|---|
 | 테이블 | `classification`, `attr_def` |
-| 화면 | 분류 관리, 속성 정의 |
+| 화면 | 분류(속성 포함) |
 | service | 분류 CRUD, 속성 정의 CRUD, 삭제 시 사용 중 확인 |
 | reads | `listClasses`, `getAttrDefs` — 다른 모듈이 쓸 것 |
 | 테스트 | 속성 타입 검증, 사용 중 분류 삭제 거부 |

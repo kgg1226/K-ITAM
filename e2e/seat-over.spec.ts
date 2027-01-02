@@ -67,7 +67,7 @@ test('소프트웨어 상세 — 딱 채우는 할당은 되고, 넘게 되면 �
   await form.getByLabel('플랜', { exact: true }).selectOption({ label: '상한 둘' })
   await expect(cap).toHaveCount(0)
   await submit.click()
-  await expect(form.locator('.field-done')).toHaveText('1명에게 붙였습니다.')
+  await expect(form.locator('.field-done')).toHaveText('1명에게 할당했습니다.')
   await expect(summary.filter({ hasText: '상한 둘' }).locator('.seat-use__used')).toHaveText('사용 2시트')
   await expect(page.getByText('시트 한도 도달')).toHaveCount(0)
 
@@ -87,7 +87,7 @@ test('소프트웨어 상세 — 딱 채우는 할당은 되고, 넘게 되면 �
   await form.getByRole('checkbox', { name: '시트' }).uncheck()
   await expect(cap).toHaveCount(0)
   await submit.click()
-  await expect(form.locator('.field-done')).toHaveText('1명에게 붙였습니다.')
+  await expect(form.locator('.field-done')).toHaveText('1명에게 할당했습니다.')
   await expect(summary.filter({ hasText: '상한 둘' }).locator('.seat-use__used')).toHaveText('사용 2시트')
   await form.getByRole('checkbox', { name: '시트' }).check()
 

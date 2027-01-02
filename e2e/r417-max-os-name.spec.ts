@@ -29,7 +29,10 @@ for (const width of [1280, 390]) {
     await page.fill('#hw-model', model)
     // 직접 입력한 값을 해석할 수 없음(13-450 · 리뷰 R-420 에서 문장 대체) — 버전 칸에 공백만
     await page.selectOption('#hw-os', '__free')
-    await page.getByRole('textbox', { name: 'OS 이름' }).fill('windows')
+    // 포커스가 이름 칸으로 이동한 뒤에 입력한다 — 먼저 입력하면 버전 칸의 공백이 이름 칸에 들어가 저장 요청이 나가지 않는다
+    const osName = page.getByRole('textbox', { name: 'OS 이름' })
+    await expect(osName).toBeFocused()
+    await osName.fill('windows')
     await page.fill('#hw-os-release', ' ')
     await page.click('.inline-form button:has-text("저장")')
     await expect(hw.locator('.field-error')).toHaveText('설치 가능한 최신 OS와 버전을 각각 입력하십시오. 예: Windows, 11 24H2')

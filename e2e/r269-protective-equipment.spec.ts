@@ -88,7 +88,7 @@ test('관리자 — 보호설비 템플릿 · 상세 n일 지남 · 분기 점�
   const ups = ids[`FC-${tag}-01`]!
 
   // 기본 속성 템플릿 — "보호설비" 가 있다
-  await page.goto(`/ko/settings/attributes?classId=${classId}`)
+  await page.goto(`/ko/settings/classification?class=${classId}`)
   await page.getByRole('button', { name: /기본 속성 템플릿/ }).first().click()
   const tpl = page.getByRole('dialog', { name: '기본 속성 템플릿' })
   await tpl.getByRole('button', { name: '보호설비', exact: true }).click()

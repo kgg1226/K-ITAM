@@ -36,7 +36,7 @@ describe('사이드바 아홉 줄 · 묶음 메뉴의 탭(리뷰 R-50)', () => {
     const ctx = asSuper('arch-test')
     const want: Record<string, string[]> = {
       '/people': ['임직원', '조직도', '직무 및 보안 등급'],
-      '/settings/classification': ['분류', '속성 정의', '설치 위치'],
+      '/settings/classification': ['분류', '설치 위치'],
       '/settings/changes': ['변경 이력', '로그인 이력', '개인정보 접속기록', '접속 위치', '내보내기', '정기 점검'],
     }
     for (const [head, names] of Object.entries(want)) {
@@ -67,7 +67,7 @@ describe('사이드바 아홉 줄 · 묶음 메뉴의 탭(리뷰 R-50)', () => {
     const at = (ctx: Parameters<typeof navMatches>[0], href: string) => navMatches(ctx).find((m) => m.href === href)
     const sup = asSuper('arch-test')
     expect(at(sup, '/settings/org')).toEqual({ href: '/settings/org', root: '/people', trail: ['조직', '조직도'] })
-    expect(at(sup, '/settings/attributes')).toEqual({ href: '/settings/attributes', root: '/settings/classification', trail: ['분류', '속성 정의'] })
+    expect(at(sup, '/settings/locations')).toEqual({ href: '/settings/locations', root: '/settings/classification', trail: ['분류', '설치 위치'] })
     // 사이드바 줄의 주소(볼 수 있는 첫 탭)와 root 가 같아야 표시가 맞는다 — 권한마다 달라진다
     const one = asCtx('u', { export: 1 })
     expect(at(one, '/exports')).toEqual({ href: '/exports', root: '/exports', trail: ['기록', '내보내기'] })
@@ -146,7 +146,7 @@ describe('탭 줄은 core 가 만든다 — 화면은 tabsOf 의 목록만 그�
 
   it('묶음 메뉴의 화면은 모두 자기 주소로 탭 줄을 부른다', () => {
     const members = allNavs().filter((n) => !n.group && navGroupOf(n.order))
-    expect(members.length).toBe(12)
+    expect(members.length).toBe(11)
     const bad: string[] = []
     for (const n of members) {
       const file = pageFileOf(n.href)

@@ -1,15 +1,13 @@
 import { randomBytes, randomInt } from 'node:crypto'
 import { expect, test, type Browser, type Page } from '@playwright/test'
-import { uniqueTag, watchErrors } from './helpers'
+import { uniqueTag, unusedClassCode, watchErrors } from './helpers'
 
 /**
- * 리뷰 R-137 · R-138(03-decisions 13-230 과 같은 원칙 · rulebook 04-ui "적게 적는다") — 속성 정의.
- * R-137: "속성 정의 사용 안내"(속성 추가 순서)는 `classification` 수정 권한이 있을 때만 그린다. 머리의 "사용 안내" 버튼도 같다.
- * R-138: 분류를 선택하기 전에는 "분류를 먼저 선택하십시오." 를 선택 칸의 빈 선택지 한 곳에만 둔다.
+ * 리뷰 R-137(rulebook 04-ui "적게 적는다") — 분류 화면의 속성 카드. 예전 속성 정의 화면을 합치면서(03-decisions 13-464 · 리뷰 R-431) "사용 안내" 상자는 없앴다.
+ * 추가 · 템플릿 버튼과 추가 칸은 `classification` 수정 권한이 있을 때만 그리고, 권한이 없으면 할 일도 적지 않는다.
  * 일반 사용자 로그인 출처 주소는 192.0.2.71 ~ 99(다른 테스트와 겹치지 않음). 이름 · 주소는 지어낸 값이다.
  */
 const BASE = 'http://localhost:3000'
-const PAGE = '/ko/settings/attributes'
 
 const shot = async (page: Page, name: string) => {
   if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/${name}.png`, fullPage: true })
@@ -42,33 +40,42 @@ async function plainUser(browser: Browser, page: Page, tag: string) {
   return { ctx, user }
 }
 
-const PICK = '분류를 먼저 선택하십시오.'
+/** 분류 하나를 만들어 id 를 준다 — 속성이 없는 새 분류 */
+async function emptyClass(page: Page, name: string) {
+  const res = await page.request.post('/api/classification/classes', {
+    data: { name, code: await unusedClassCode(page, 'G'), parentId: null, defaultCia: null, defaultImportance: null, retentionMonths: null },
+  })
+  expect(res.status()).toBe(201)
+  return (await res.json()) as { id: string }
+}
 
-test('수정 권한이 있으면 사용 안내 버튼이 있고, 분류 고르기 전 안내는 한 곳만(R-137 · R-138)', async ({ page }) => {
+test('속성 카드 — 분류를 선택하면 열리고, 수정 권한이 있을 때만 추가 버튼 · 추가 칸이 있다(R-137)', async ({ browser, page }) => {
   const errors = watchErrors(page)
+  const tag = uniqueTag(6)
+  const cls = await emptyClass(page, `E2E R137 ${tag}`)
   await page.setViewportSize({ width: 1280, height: 900 })
-  await page.goto(PAGE)
-  // 안내 상자는 앞선 테스트가 닫아 두었을 수 있다 — 머리의 버튼은 늘 있다
-  await expect(page.getByRole('button', { name: '사용 안내' })).toBeVisible()
-  await expect(page.locator('#classId option').first()).toHaveText(PICK)
-  await expect(page.locator('.attr-def__empty')).toHaveCount(0)
-  expect(await page.locator('main').evaluate((m, t) => m.innerHTML.split(t).length - 1, PICK)).toBe(1)
+  // 분류를 선택하기 전에는 속성 카드가 없다
+  await page.goto('/ko/settings/classification')
+  await expect(page.locator('.attr-def')).toHaveCount(0)
+  await page.goto(`/ko/settings/classification?class=${cls.id}`)
+  const card = page.getByRole('region', { name: '속성 입력 칸 0개' })
+  await expect(card.locator('.attr-def__tools').getByRole('button', { name: '기본 속성 템플릿' })).toBeVisible()
+  await card.getByRole('link', { name: '속성 추가' }).click()
+  await expect(card.getByRole('region', { name: '속성 추가' })).toBeVisible()
   await shot(page, 'r137-attrs-manager-light-1280')
-  expect(errors).toEqual([])
-})
 
-test('수정 권한이 없으면 사용 안내를 그리지 않는다(R-137)', async ({ browser, page }) => {
-  const { ctx, user } = await plainUser(browser, page, uniqueTag(6))
+  const { ctx, user } = await plainUser(browser, page, tag)
   try {
     await user.setViewportSize({ width: 1280, height: 900 })
-    await user.goto(PAGE)
-    await expect(user.getByRole('heading', { name: '속성 정의', level: 1 })).toBeVisible()
-    await expect(user.getByRole('button', { name: '사용 안내' })).toHaveCount(0)
-    await expect(user.getByRole('region', { name: '속성 정의 사용 안내' })).toHaveCount(0)
-    await expect(user.locator('main')).not.toContainText('속성 추가')
-    await expect(user.locator('.attr-def__empty')).toHaveCount(0)
+    // 주소로 추가 칸을 열어도 그리지 않는다
+    await user.goto(`/ko/settings/classification?class=${cls.id}&attr=new`)
+    const seen = user.getByRole('region', { name: '속성 입력 칸 0개' })
+    await expect(seen.locator('.attr-def__empty')).toHaveText('이 분류에는 속성이 없습니다.')
+    await expect(seen.locator('.attr-def__tools')).toHaveCount(0)
+    await expect(seen).not.toContainText('속성 추가')
     await shot(user, 'r137-attrs-view-light-1280')
   } finally {
     await ctx.close()
   }
+  expect(errors).toEqual([])
 })

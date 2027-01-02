@@ -35,7 +35,7 @@ import { AssetActions } from './asset-actions'
 import { AttachmentPanel } from './attachment-panel'
 import { AssetLife } from './asset-life'
 import { NoReplaceCheck } from './no-replace-check'
-import { assetEditHref, assetHref, assetListHref, classHref, personHref } from '@/core/ui/links'
+import { assetEditHref, assetHref, assetListHref, attrDefsHref, classHref, personHref } from '@/core/ui/links'
 
 /** 오른쪽 이력에 처음 보일 건수(03-decisions 13-37). 더 있으면 "전체 보기" 로 같은 화면에서 펼친다 */
 const HISTORY_FIRST = 5
@@ -386,7 +386,7 @@ export default async function AssetDetailPage(props: {
             <div className="asset-page__card-head">
               <h2>{ko.detailAttrsTitle}</h2>
               <span className="asset-page__card-help">{ko.attrsHelp}</span>
-              <Link className="asset-page__card-link" href={`/${locale}/settings/attributes`}>{ko.attrsManage}</Link>
+              <Link className="asset-page__card-link" href={attrDefsHref(locale, { classId: a.classId })}>{ko.attrsManage}</Link>
               {/* 도메인 · 인증서 자동 확인(03-flows 33 · R-237) — 켠 자산만, 마지막 확인일 */}
               {a.domainCheck?.auto && (
                 <span

@@ -247,7 +247,7 @@ test('받을 알림 — 수신 계정으로 지정된 종류는 끌 수 있고, 
   await saveNotify(page)
 })
 
-test('화면 안내 — "다시 보지 않기" 로 닫고, 일반 설정의 "모두 다시 보기" 가 되살린다', async ({ page }) => {
+test('화면 안내 — 닫아 둔 안내를 일반 설정의 "모두 다시 보기" 가 되살린다', async ({ page }) => {
   await page.goto('/ko/settings')
   // 앞선 실행이 남긴 것을 비우고 시작한다
   const reset = page.getByRole('button', { name: '모두 다시 보기' })
@@ -256,23 +256,12 @@ test('화면 안내 — "다시 보지 않기" 로 닫고, 일반 설정의 "모
     await expect(page.locator('#guides')).toContainText('닫아 둔 안내 0개')
   }
 
-  await page.goto('/ko/settings/attributes')
-  const panel = page.getByRole('region', { name: '속성 정의 사용 안내' })
-  await expect(panel).toBeVisible()
-  await panel.getByRole('button', { name: '다시 보지 않기' }).click()
-  await expect(panel).toBeHidden()
-  await page.reload()
-  await expect(page.getByRole('region', { name: '속성 정의 사용 안내' })).toBeHidden()
-  // 닫아 둔 안내도 머리의 "사용 안내" 단추로 다시 연다
-  await page.getByRole('button', { name: '사용 안내' }).click()
-  await expect(page.getByRole('region', { name: '속성 정의 사용 안내' })).toBeVisible()
-
+  // 안내를 닫는 것은 화면마다의 버튼(대시보드 시작 순서 — start-order 테스트)이 한다. 여기서는 닫힌 목록이 돌아오는지만 본다
+  expect((await page.request.post('/api/settings/guides', { data: { key: 'start-order' } })).status()).toBe(204)
   await page.goto('/ko/settings')
   await expect(page.locator('#guides')).toContainText('닫아 둔 안내 1개')
   await page.getByRole('button', { name: '모두 다시 보기' }).click()
   await expect(page.locator('#guides')).toContainText('닫아 둔 안내 0개')
-  await page.goto('/ko/settings/attributes')
-  await expect(page.getByRole('region', { name: '속성 정의 사용 안내' })).toBeVisible()
   // "모두 다시 보기" 가 되살린 대시보드 시작 순서를 다시 숨긴다 — 뒤의 대시보드 테스트 준비(auth.setup.ts, 리뷰 R-342)
   expect((await page.request.post('/api/settings/guides', { data: { key: 'start-order' } })).status()).toBe(204)
 })

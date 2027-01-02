@@ -16,7 +16,7 @@ export const ko = {
 
   listTitle: '자산',
   /** 상위 분류에서 물려받은 속성 태그 · 참거짓 속성 값(리뷰 R-248 — 화면 파일에서 옮김) */
-  inheritedTag: '상위',
+  inheritedTag: '상위 분류',
   attrYes: '예',
   attrNo: '아니요',
   // 목록이 빈 때의 말 셋(03-decisions 13-174 ⑥ · 리뷰 R-89 가) — 고르는 것은 `assetListEmptyText`(rules)
@@ -107,7 +107,7 @@ export const ko = {
   attrsTitle: '분류별 속성',
   detailAttrsTitle: '상세 정보',
   attrsHelp: '분류별로 입력받는 정보입니다.',
-  attrsManage: '속성 정의에서 관리 →',
+  attrsManage: '분류에서 관리 →',
   historyRecent: '최근 순',
   historyEmpty: '아직 남은 이력이 없습니다.',
   historyAll: '전체 보기',
@@ -444,10 +444,10 @@ export const ko = {
   assignNoHit: '검색 결과가 없습니다.',
   // 분류 상세의 "이 분류의 자산"(조각 class.detail, 03-decisions 13-45)
   classAssetsTitle: '이 분류의 자산',
-  classAssetsCount: (shown: number, total: number) => (total > shown ? `최근 ${shown}건 · 전체 ${total}대` : `${total}대`),
+  classAssetsRecent: (shown: number) => `최근 ${shown}건`,
   classAssetsEmpty: '이 분류에 속한 자산이 없습니다.',
   classAssetsNote: '하위 분류를 포함하고 폐기한 자산은 넣지 않습니다. 최근 등록한 순서입니다.',
-  classAssetsAll: '자산 목록에서 보기 →',
+  classAssetsAll: (total: number) => `전체 ${total}대 →`,
   classAssetsNo: '자산번호',
   classAssetsName: '이름',
   classAssetsHolder: '사용자',
