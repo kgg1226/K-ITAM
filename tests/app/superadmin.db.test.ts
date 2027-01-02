@@ -155,7 +155,7 @@ describe('최고 관리자 이관(03-flows 4 · 22)', () => {
     expect(await prisma.userPermGroup.count({ where: { userId: ME } })).toBe(0)
   })
 
-  it('최고 관리자는 여러 명을 둘 수 있다 — 연결되지 않은 최고 관리자도 새로 지정한 뒤 그대로 로그인한다(13-425)', async () => {
+  it('최고 관리자는 여러 명을 둘 수 있다 — 연결되지 않은 최고 관리자도 새로 지정한 뒤 그대로 로그인한다(13-458)', async () => {
     await account('me', { role: 'SUPERADMIN' })
     await account('second', { role: 'SUPERADMIN' })
     await account('to', { person: 'ACTIVE' })
@@ -272,7 +272,7 @@ describe('최고 관리자 해제', () => {
   })
 })
 
-describe('계정 삭제(03-flows 22 "계정 삭제", 13-426)', () => {
+describe('계정 삭제(03-flows 22 "계정 삭제", 13-459)', () => {
   const remove = (n: string, reason = '중복 계정 정리') => deleteAccount(me, { userId: id(n), reason })
   const listed = async () => (await listLoginAccounts(me)).rows.map((r) => r.userId).filter((x) => x.startsWith(tag))
 

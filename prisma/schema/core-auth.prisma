@@ -28,7 +28,7 @@ model LoginLock {
   userId   String   @id @map("user_id")
   /// 막게 된 사람. 기록용.
   personId String?  @map("person_id") @db.Uuid
-  /// PERSON_LEFT(퇴사 처리) · ACCOUNT_DELETED(계정 삭제 — 03-flows 22, 03-decisions 13-426) · DEFAULT_ACCOUNT(옛 자동 차단 규칙, 13-425 로 없앰).
+  /// PERSON_LEFT(퇴사 처리) · ACCOUNT_DELETED(계정 삭제 — 03-flows 22, 03-decisions 13-459) · DEFAULT_ACCOUNT(옛 자동 차단 규칙, 13-458 로 없앰).
   reason   String
   lockedAt DateTime @default(now()) @map("locked_at")
   /// 퇴사 처리한 시스템 운영자의 user.id.

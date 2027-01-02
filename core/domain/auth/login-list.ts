@@ -20,7 +20,7 @@ export const LOGIN_LOCKED = 'locked'
 
 /**
  * 한 줄이 필터 값에 해당하는가. `super` · `locked` 밖의 값은 권한 그룹 id 다.
- * 차단된 계정은 "로그인 차단" 에만 해당한다 — 사용할 수 없는 계정이 최고 관리자 · 권한 그룹의 건수에 섞이지 않게(13-426)
+ * 차단된 계정은 "로그인 차단" 에만 해당한다 — 사용할 수 없는 계정이 최고 관리자 · 권한 그룹의 건수에 섞이지 않게(13-459)
  */
 export function hasLoginMark(row: LoginListRow, v: string): boolean {
   if (v === LOGIN_LOCKED) return row.lock !== null
@@ -48,7 +48,7 @@ export function sortLogins<T extends LoginListRow>(rows: readonly T[]): T[] {
 /**
  * 검색어로 좁힌 뒤 필터 값마다 센 건수(그 값 하나만 선택했을 때의 수)와, 선택한 값까지 적용한 줄.
  * 건수가 선택과 무관하게 같은 기준이어야 버튼의 수가 흔들리지 않는다(StatusFilter 의 규칙).
- * 선택한 값이 없으면 차단되지 않은 계정만 — "사용 중" 이 기본이고 `inUse` 가 그 건수다(13-426).
+ * 선택한 값이 없으면 차단되지 않은 계정만 — "사용 중" 이 기본이고 `inUse` 가 그 건수다(13-459).
  */
 export function filterLogins<T extends LoginListRow>(
   rows: readonly T[], f: { term: string; selected: readonly string[]; op: FilterOp; values: readonly string[] },

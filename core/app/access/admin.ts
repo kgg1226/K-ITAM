@@ -252,7 +252,7 @@ export async function saveUserPermissions(ctx: Ctx, input: SaveUserInput): Promi
   const groupIds = [...new Set(input.groupIds)]
   const raised = await prisma.$transaction(async (tx) => {
     const u = await tx.user.findUnique({ where: { id: input.userId }, select: { id: true, role: true, personId: true, email: true } })
-    // 삭제한 계정에는 권한을 줄 수 없다 — 다시 만들려면 [계정 생성]이다(13-426)
+    // 삭제한 계정에는 권한을 줄 수 없다 — 다시 만들려면 [계정 생성]이다(13-459)
     if (!u || (await tx.loginLock.count({ where: { userId: u.id, reason: ACCOUNT_DELETED } })) > 0) throw new NotFound()
     // 권한 상승 알림(13-311) — 저장 전후의 실제 권한을 맞댄다. 어느 칸으로 올랐든 같은 판정이다
     const before = await permSnapshots(tx, [u.id])
@@ -348,7 +348,7 @@ export async function saveIpRestrictTx(
 /**
  * 최고 관리자 지정 · 해제(03-decisions 8-2, 03-flows 22). `user.role` · `permission_change`(`SUPERADMIN`) 가 한 트랜잭션이고
  * 대상의 세션을 끊는다. **재직 · 휴직 임직원과 이어진 계정만 지정한다**(개인별 계정, ISMS-P 2.5.1). 최고 관리자의 수에는 상한이 없고
- * 다른 최고 관리자 계정은 건드리지 않는다 — 임직원과 이어지지 않은 기본 계정도 그대로 쓴다(13-425).
+ * 다른 최고 관리자 계정은 건드리지 않는다 — 임직원과 이어지지 않은 기본 계정도 그대로 쓴다(13-458).
  * 로그인할 수 있는 최고 관리자가 이 계정뿐이면 해제할 수 없다 — 막히지 않은 기본 계정도 한 명으로 센다(13-410 · 리뷰 R-363).
  */
 export async function setSuperadminTx(
@@ -395,7 +395,7 @@ const PICK_ORDER: Prisma.PersonOrderByWithRelationInput[] = [{ status: 'asc' }, 
 /**
  * [계정 생성]의 임직원 후보(03-flows 22, 13-367 ①) — 재직 · 휴직(05-questions U3-5). 이 칸만 예외로 둘째 줄에 "조직 · 이메일" 을 싣고
  * 이름 · 조직 이름 · 이메일의 일부로 찾는다(발급은 그 이메일로 계정을 찾거나 만들므로 같은 이름을 이메일로 가린다).
- * 이미 로그인 계정이 있는 사람은 `blocked` — 후보에 남되 선택할 수 없다. 삭제한 계정은 없는 것으로 본다(13-426). 최대 20명, 검색어가 없으면 20명 이하일 때만 전원.
+ * 이미 로그인 계정이 있는 사람은 `blocked` — 후보에 남되 선택할 수 없다. 삭제한 계정은 없는 것으로 본다(13-459). 최대 20명, 검색어가 없으면 20명 이하일 때만 전원.
  */
 export async function listGrantPick(ctx: Ctx, q: string | null): Promise<AccountPickListDto> {
   requireAdmin(ctx)
@@ -460,7 +460,7 @@ export async function grantAccount(
         if (existing.personId !== p.id) await tx.user.update({ where: { id: existing.id }, data: { personId: p.id } })
         return { userId: existing.id, tempPassword: null, companyLogin }
       }
-      // 삭제한 계정 다시 만들기(13-426) — 삭제할 때 비밀번호 · 권한을 모두 지웠으므로 새 계정과 같다. 같은 행을 써야 이력이 한 사람으로 이어진다
+      // 삭제한 계정 다시 만들기(13-459) — 삭제할 때 비밀번호 · 권한을 모두 지웠으므로 새 계정과 같다. 같은 행을 써야 이력이 한 사람으로 이어진다
       await tx.user.update({ where: { id: existing.id }, data: { personId: p.id, name: p.name, mustChangePassword: hash !== null } })
     }
     const userId = existing?.id ?? randomUUID()
