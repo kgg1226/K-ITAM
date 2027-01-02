@@ -5,7 +5,7 @@ import { REPAIR_OUT_WIPE_ONLY, canRepairOutToUse, canTransition } from '@/core/d
 import type { OpStatus } from '@/core/domain/asset/types'
 import { EXAMPLE_ASSET_NO_PREFIX, isExampleAssetNo } from '@/core/domain/asset-no-format'
 import { readImportDay } from '@/core/domain/day'
-import { headerKey } from '@/core/domain/csv/header'
+import { headerKey, unknownColumns, type UnknownColumn } from '@/core/domain/csv/header'
 import { normalizeOsDetail } from '@/core/domain/asset/os-detail'
 import { common } from '@/core/locales/ko'
 
@@ -105,7 +105,11 @@ const NO = new Set(['아니요', '아니오', 'false'])
  */
 export function readAttrValue(type: string, raw: string): unknown {
   const v = raw.trim()
-  if (type === 'number') return /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : v
+  // 세 자리마다 있는 쉼표(`1,024`)는 제외하고 해석한다 — 스프레드시트가 천 단위 구분 기호를 붙여 저장한다(13-455 · 리뷰 R-423)
+  if (type === 'number') {
+    const n = /^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(v) ? v.replaceAll(',', '') : v
+    return /^-?\d+(\.\d+)?$/.test(n) ? Number(n) : v
+  }
   // 날짜는 다섯 종류의 가져오기가 같은 형식(03-decisions 13-402 ⑤ · R-355) — 못 읽으면 글자 그대로 넘겨 속성 검사가 형식 오류로 적는다
   if (type === 'date') return readImportDay(v) ?? v
   if (type === 'boolean') {
@@ -196,7 +200,7 @@ export type Header = {
   /** 열 순서대로 — 칸, 속성 열쇠, 또는 무시(null) */
   cols: ({ field: Field } | { attr: string } | null)[]
   ignored: string[]
-  unknown: string[]
+  unknown: UnknownColumn[]
 }
 
 /** 머리글 비교 값 → 열 이름. 공백을 지우고 비교한다(flows/integrity 14 "머리글은 공백을 제외하고 비교한다", 리뷰 R-374) */
@@ -226,15 +230,21 @@ export function ignoredGroupsOf(columns: readonly string[]): { where: string; na
   })
 }
 
-export function readHeader(cells: string[]): Header | { error: string } {
+/** 머리글을 열로 — 이름이 빈 열은 제외하고 중복 열로 판정하지 않는다. 값이 있으면 `unknown` 에 열 문자로 알린다(`rows`, 13-455 · 리뷰 R-423) */
+export function readHeader(cells: string[], rows: readonly (readonly string[])[] = []): Header | { error: string } {
   const names = cells.map((c) => c.trim())
   // 공백만 다른 두 열은 같은 열이다 — 중복 열 오류(13-418 ①)
   const seen = new Set<string>()
   // 칸마다 처음 본 머리 — 예전 머리와 지금 머리가 같은 칸을 두 번 채우지 않게(R-52)
   const byField = new Map<Field, string>()
   const out: Header = { cols: [], ignored: [], unknown: [] }
-  for (const n of names) {
+  /** 읽는 열과 알려진 제외 열의 위치 — 나머지가 모르는 열이다 */
+  const known: number[] = []
+  for (const [i, n] of names.entries()) {
     const k = headerKey(n)
+    // 엑셀이 서식만 남은 오른쪽 열까지 저장한 빈 이름 — 빈 이름끼리는 중복 열이 아니다(13-455)
+    if (k === '') { out.cols.push(null); continue }
+    known.push(i)
     if (seen.has(k)) return { error: `머리글에 "${n}" 열이 두 번 있습니다.` }
     seen.add(k)
     // 비교 표는 Map 이라 "toString" · "constructor" 같은 머리를 물려받은 열쇠로 알아보지 않는다
@@ -252,9 +262,10 @@ export function readHeader(cells: string[]): Header | { error: string } {
     else {
       out.cols.push(null)
       if (IGNORED_KEYS.has(k)) out.ignored.push(n)
-      else if (n) out.unknown.push(n)
+      else known.pop()
     }
   }
+  out.unknown = unknownColumns(cells, known, [], rows)
   if (!out.cols.some((c) => c && 'field' in c && (c.field === 'assetNo' || c.field === 'serial' || c.field === 'name'))) {
     return { error: '머리글에 자산번호·시리얼·이름 중 하나는 있어야 합니다. 첫 줄이 머리글인지 확인하십시오.' }
   }

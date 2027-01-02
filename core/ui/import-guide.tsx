@@ -4,6 +4,7 @@
  * 이 파일은 훅이 없어 서버 화면(자산)과 클라이언트 틀(core/ui/import-flow) 양쪽에서 그린다. 상자 닫기만 클라이언트 조각(`import-guide-dismiss`)이다.
  */
 
+import type { UnknownColumn } from '@/core/domain/csv/header'
 import { importFlowText } from '@/core/locales/ko'
 import { ImportTagsPop } from './import-tags-pop'
 
@@ -79,7 +80,7 @@ export function ImportRules({ rules }: { rules: readonly ImportRule[] }) {
  * 이름이 다른 열의 한 줄 — 13px `--amber` "모르는 열 2개 · 시리얼번호 · 구매처명 — 가져오지 않습니다." 이름이 셋을 넘으면 "외 n개"
  * (screens/integrity "제외되는 열의 안내", 리뷰 R-415). 다섯 종류의 미리보기가 함께 쓴다. 없으면 그리지 않는다
  */
-export function ImportUnknown({ columns }: { columns: readonly string[] }) {
+export function ImportUnknown({ columns }: { columns: readonly UnknownColumn[] }) {
   if (columns.length === 0) return null
   return <p className="import-guide__unknown">{importFlowText.unknown(columns)}</p>
 }

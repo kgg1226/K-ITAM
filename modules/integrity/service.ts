@@ -13,6 +13,7 @@ import { canImportAssets, canRevertImport } from '@/core/domain/auth/policy'
 import { Conflict, Invalid, NotFound } from '@/core/domain/errors'
 import { decodeCsvBytes, type CsvEncoding } from '@/core/domain/csv/decode'
 import { judgeLost, lostText, onlyLostDiffers } from '@/core/domain/csv/lost'
+import { isSheetError, sheetErrorText } from '@/core/domain/csv/sheet-error'
 import { CsvError, parseCsv } from '@/core/domain/csv/parse'
 import { kstStamp, kstToday, readImportDay } from '@/core/domain/day'
 import { maskName } from '@/core/domain/mask'
@@ -70,7 +71,7 @@ function readCsv(text: string): { header: Header; rows: RowValues[] } {
   }
   if (table.length < 2) throw new Invalid('머리글과 데이터가 한 행 이상 있어야 합니다.')
   if (table.length - 1 > MAX_ROWS) throw new Invalid('2,000행까지 받습니다. 파일을 나눠 업로드하십시오.')
-  const header = readHeader(table[0]!)
+  const header = readHeader(table[0]!, table.slice(1))
   if ('error' in header) throw new Invalid(header.error)
   return { header, rows: table.slice(1).map((cells) => readRow(header, cells)) }
 }
@@ -148,6 +149,14 @@ async function planRows(ctx: Ctx, all: RowValues[], encoding: CsvEncoding): Prom
     /** 기존 값을 유지한 칸의 회색 한 줄(03-flows 14 "내보낸 파일을 다시 가져올 때") */
     const notes: string[] = []
     const base: Planned = { rowNo, kind: 'ERROR', assetNo: v.assetNo ?? null, label: v.name ?? v.assetNo ?? v.serial ?? '—', changes: [], action: null, conflict: null, errors, notes }
+
+    // 수식 오류 값(`#N/A` · `#REF!`)은 같은 칸의 다른 오류보다 먼저 판정하고, 있으면 그 행의 나머지 판정을 하지 않는다(13-455 · 리뷰 R-423).
+    // 대조 키가 오류 값이면 대조 결과(충돌 · 신규)도 의미가 없다
+    const sheet = [
+      ...Object.entries(row.values).map(([f, x]) => [columnOf(f), x] as const),
+      ...Object.entries(row.attrs).map(([k, x]) => [columnOf(`attrs.${k}`), x] as const),
+    ].flatMap(([col, x]) => (isSheetError(x) ? [sheetErrorText(col, x)] : []))
+    if (sheet.length > 0) { errors.push(...sheet); out.push(base); continue }
 
     // 같은 파일 안의 겹침 — 두 행이 같은 자산을 고치면 뒤 행이 앞 행을 덮는다
     if (v.assetNo) {

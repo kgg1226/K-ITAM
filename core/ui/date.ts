@@ -1,4 +1,4 @@
-import { isRealDay, kstStamp } from '@/core/domain/day'
+import { kstStamp, readImportDay, readMonth } from '@/core/domain/day'
 
 /**
  * **화면 날짜 표기 하나**(03-decisions 9-5, design-system "날짜") — 모든 화면이 이 함수로 날짜를 적는다(step-U U-12a 완료 조건 3-1).
@@ -39,20 +39,13 @@ export function showDatesIn(text: string): string {
 }
 
 /**
- * 날짜 입력 칸의 글자를 ISO 로 — `2026/11/25` · `2026-11-25` · `2026.11.25` · `20261125` 를 받는다. 달 칸(`month`)은 `2026/11` 꼴.
+ * 날짜 입력 칸의 글자를 ISO 로 — 가져오기와 같은 해석 함수(`readImportDay`)를 쓴다: `2026/11/25` · `2026-11-25` · `20261125` ·
+ * `2026. 11. 25` · `2026년 11월 25일` 등(flows/integrity 14 "날짜 형식", 03-decisions 13-455 · 리뷰 R-423).
+ * 달 칸(`month`)은 일이 없는 같은 표기(`2026/11` · `202611` · `2026. 11` · `2026년 11월`, `readMonth`).
  * 비었으면 `''`, 읽을 수 없거나 없는 날(2월 30일)이면 `null`.
  */
 export function parseDateInput(text: string, opts: { month?: boolean } = {}): string | null {
   const t = text.trim()
   if (t === '') return ''
-  if (opts.month) {
-    const m = /^(\d{4})[/.-]?(\d{1,2})$/.exec(t)
-    if (!m) return null
-    const mm = Number(m[2])
-    return mm >= 1 && mm <= 12 ? `${m[1]}-${String(mm).padStart(2, '0')}` : null
-  }
-  const m = /^(\d{4})[/.-](\d{1,2})[/.-](\d{1,2})$/.exec(t) ?? /^(\d{4})(\d{2})(\d{2})$/.exec(t)
-  if (!m) return null
-  const iso = `${m[1]}-${String(Number(m[2])).padStart(2, '0')}-${String(Number(m[3])).padStart(2, '0')}`
-  return isRealDay(iso) ? iso : null
+  return opts.month ? readMonth(t) : readImportDay(t)
 }

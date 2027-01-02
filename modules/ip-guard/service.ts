@@ -4,11 +4,13 @@
 // 훅이 읽기 때문이다(02-data-model "접근 통제 표는 core 에 둔다"). 이 모듈은 설정을 바꾸고 보여 준다.
 // 집행(차단·검사·기록)은 core/app/access 가 한다.
 
+import type { UnknownColumn } from '@/core/domain/csv/header'
 import { createHash } from 'node:crypto'
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/core/infra/db'
 import { decodeCsv } from '@/core/domain/csv/decode'
 import { CsvError, parseCsv } from '@/core/domain/csv/parse'
+import { sheetErrorsOf } from '@/core/domain/csv/sheet-error'
 import { toCsv } from '@/core/domain/csv/write'
 import { ipKey, isPrivateIp } from '@/core/domain/ip/addr'
 import { geoSourcePath, lookupGeo } from '@/core/infra/ip-geo'
@@ -638,9 +640,10 @@ function regionText(country: string | null, city: string | null): string | null 
   return city ? `${name}${ko.access.regionSep}${city}` : name
 }
 
-type AccessFileRow = { rowNo: number; at: string; email: string; ip: string; device: string }
+/** `sheet` — 가져오는 열의 수식 오류 값 문구(13-455 · 리뷰 R-423). 있으면 다른 판정보다 먼저 오류다 */
+type AccessFileRow = { rowNo: number; at: string; email: string; ip: string; device: string; sheet: string | null }
 
-function readAccessCsv(bytes: Uint8Array): { rows: AccessFileRow[]; unknown: string[] } {
+function readAccessCsv(bytes: Uint8Array): { rows: AccessFileRow[]; unknown: UnknownColumn[] } {
   if (bytes.byteLength > ACCESS_IMPORT_MAX_BYTES) throw new Invalid(ko.access.importTooBig)
   let table: string[][]
   try {
@@ -652,14 +655,19 @@ function readAccessCsv(bytes: Uint8Array): { rows: AccessFileRow[]; unknown: str
   }
   if (table.length < 2) throw new Invalid(ko.access.importEmpty)
   if (table.length - 1 > ACCESS_IMPORT_MAX_ROWS) throw new Invalid(ko.access.importTooBig)
-  const head = readAccessHeader(table[0]!)
+  const head = readAccessHeader(table[0]!, table.slice(1))
   if (head.missing.length > 0) {
     const names = { at: '시각', email: '계정', ip: '출발지 IP', device: '기기' }
     throw new Invalid(ko.access.importMissing(head.missing.map((c) => names[c]).join(' · ')))
   }
   const cell = (r: string[], c: AccessColumn) => (head.at[c] === undefined ? '' : (r[head.at[c]!] ?? '').trim())
+  // 수식 오류 값의 문구는 파일의 열 이름으로 적는다
+  const named = Object.fromEntries(Object.values(head.at).map((i) => [table[0]![i]!.trim(), i]))
   const rows = table.slice(1)
-    .map((r, i) => ({ rowNo: i + 2, at: cell(r, 'at'), email: cell(r, 'email'), ip: cell(r, 'ip'), device: cell(r, 'device') }))
+    .map((r, i) => ({
+      rowNo: i + 2, at: cell(r, 'at'), email: cell(r, 'email'), ip: cell(r, 'ip'), device: cell(r, 'device'),
+      sheet: sheetErrorsOf(r, named)[0] ?? null,
+    }))
     .filter((r) => r.at || r.email || r.ip || r.device)
   return { rows, unknown: head.unknown }
 }
@@ -684,6 +692,7 @@ async function judgeAccessFile(ctx: Ctx, rows: AccessFileRow[], cityCheck: boole
   const seen = new Set<string>()
   const draft: JudgedAccess[] = []
   for (const [i, r] of rows.entries()) {
+    if (r.sheet) { draft.push({ rowNo: r.rowNo, kind: 'ERROR', reason: r.sheet }); continue }
     const at = parseAccessAt(r.at)
     const k = keys[i]
     if (!at) { draft.push({ rowNo: r.rowNo, kind: 'ERROR', reason: ko.access.why.at }); continue }
@@ -717,7 +726,7 @@ async function judgeAccessFile(ctx: Ctx, rows: AccessFileRow[], cityCheck: boole
   return draft.filter((d) => d.kind !== 'ROW' || !have.has(`${d.personId}|${d.at.toISOString()}|${d.ip}`))
 }
 
-function accessPreviewOf(rows: readonly JudgedAccess[], geo: boolean, unknown: string[]): AccessImportPreviewDto {
+function accessPreviewOf(rows: readonly JudgedAccess[], geo: boolean, unknown: UnknownColumn[]): AccessImportPreviewDto {
   const counts = { domestic: 0, abroad: 0, unregistered: 0, error: 0 }
   for (const r of rows) {
     if (r.kind === 'ERROR') counts.error++

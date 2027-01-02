@@ -1,7 +1,8 @@
 // 순수 함수만 둔다. Prisma·zod·next 를 import 하지 않는다.
 // 월 환산을 나누는 규칙이 여기 있다 — DB 없이 돌려 확인할 수 있어야 한다.
 import { pageRange, type PageRange } from '@/core/domain/page-range'
-import { headerIndex, headerKey, unknownColumns } from '@/core/domain/csv/header'
+import { headerIndex, headerKey, unknownColumns, type UnknownColumn } from '@/core/domain/csv/header'
+import { sheetErrorsOf } from '@/core/domain/csv/sheet-error'
 import { DAY_RE, RENEW_SOON_DAYS, daysBetween, isRealDay, readImportDay, shiftDays } from '@/core/domain/day'
 import { termEndDay, termOf } from '@/core/domain/contract-term'
 import { readMoneyInput } from '@/core/domain/money-input'
@@ -1793,7 +1794,7 @@ export function purchaseTemplateFilename(today: string): string {
 }
 
 /** 머리글을 열 위치로. 모르는 열은 `unknown` — 예시 파일의 확인용 `이름` 열은 제외한다(리뷰 R-415) */
-export function readPurchaseHeader(cells: readonly string[]): { at: Record<PurchaseImportColumn, number>; unknown: string[] } | { missing: PurchaseImportColumn[] } {
+export function readPurchaseHeader(cells: readonly string[], rows: readonly (readonly string[])[] = []): { at: Record<PurchaseImportColumn, number>; unknown: UnknownColumn[] } | { missing: PurchaseImportColumn[] } {
   // 공백을 지우고 비교한다(flows/integrity 14, 리뷰 R-374)
   const names = cells.map(headerKey)
   const at = {} as Record<PurchaseImportColumn, number>
@@ -1803,7 +1804,7 @@ export function readPurchaseHeader(cells: readonly string[]): { at: Record<Purch
     if (i < 0) missing.push(col)
     else at[col] = i
   }
-  return missing.length > 0 ? { missing } : { at, unknown: unknownColumns(cells, Object.values(at), ['이름']) }
+  return missing.length > 0 ? { missing } : { at, unknown: unknownColumns(cells, Object.values(at), ['이름'], rows) }
 }
 
 /**
@@ -1855,6 +1856,9 @@ export function judgePurchaseRows(
   const byNo = new Map(look.assets.filter((a) => a.writable).map((a) => [a.assetNo, a]))
 
   return lines.map(({ r, rowNo }): JudgedPurchaseRow => {
+    // 수식 오류 값은 다른 오류보다 먼저 판정하고, 있으면 그 행은 오류다(flows/integrity 14, 13-455 · 리뷰 R-423)
+    const sheet = sheetErrorsOf(r, at)
+    if (sheet.length > 0) return { rowNo, kind: 'ERROR', reasons: sheet }
     const no = cell(r, '자산번호')
     const priceRaw = cell(r, '구매가')
     // 날짜 형식은 다섯 종류의 가져오기가 같다(03-decisions 13-402 ⑤ · R-355) — `2027/07/02` · 0시 시각도 받아 `YYYY-MM-DD` 로

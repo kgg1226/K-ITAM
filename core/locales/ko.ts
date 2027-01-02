@@ -1,6 +1,7 @@
 import type { NotifyKind } from '@/core/domain/notify/kinds'
 import type { Area, Level, Role } from '@/core/domain/auth/ctx'
 import type { OsEdition } from '@/core/domain/os-name'
+import type { UnknownColumn } from '@/core/domain/csv/header'
 // 여러 모듈이 함께 쓰는 라벨 — rulebook/04-ui "라벨".
 //
 // 모듈 locales 는 `...common` 으로 펼쳐 합친다. **여기 있는 열쇠를 모듈에 다시 적지 않는다.**
@@ -1578,6 +1579,20 @@ export const changesText = {
  * CSV 가져오기 진행 화면의 공통 글(screens/integrity "가져오기 공통", 13-387 ③ · 리뷰 R-321). 다섯 종류가 같은 단계 이름 · 버튼 · 단위를 쓴다.
  * 파일의 줄은 모두 "행"이다.
  */
+/**
+ * 모르는 열의 이름 — 이름이 비어 있는 열은 엑셀의 열 문자로 적고, 이어진 열은 한 괄호로 묶는다: `F열 · G열(이름 없음)`
+ * (screens/integrity "제외되는 열의 안내", 13-455 · 리뷰 R-423)
+ */
+function unknownNames(cols: readonly UnknownColumn[]): string {
+  return cols
+    .map((c, i) => {
+      if (typeof c === 'string') return c
+      const last = typeof cols[i + 1] !== 'object'
+      return `${c.letter}열${last ? '(이름 없음)' : ''}`
+    })
+    .join(' · ')
+}
+
 export const importFlowText = {
   steps: ['예시 파일 다운로드', '파일 업로드', '미리보기', '적용'] as readonly string[],
   stepsLabel: '진행 단계',
@@ -1591,8 +1606,8 @@ export const importFlowText = {
   row: (n: number) => `${n}행`,
   more: (n: number) => `외 ${n}건`,
   /** 이름이 다른 열(screens/integrity "제외되는 열의 안내", 리뷰 R-415) — 이름이 셋을 넘으면 "외 n개" */
-  unknown: (cols: readonly string[]) =>
-    `모르는 열 ${cols.length}개 · ${cols.slice(0, 3).join(' · ')}${cols.length > 3 ? ` 외 ${cols.length - 3}개` : ''} — 가져오지 않습니다.`,
+  unknown: (cols: readonly UnknownColumn[]) =>
+    `모르는 열 ${cols.length}개 · ${unknownNames(cols.slice(0, 3))}${cols.length > 3 ? ` 외 ${cols.length - 3}개` : ''} — 가져오지 않습니다.`,
   /** 적용 버튼 — 빼는 행이 있으면 "충돌 n행 · 오류 n행을 빼고 m건 적용"(0 인 항목은 생략) */
   apply: (skip: readonly { label: string; n: number }[], m: number, unit: string) => {
     const left = skip.filter((s) => s.n > 0).map((s) => `${s.label} ${s.n}행`)

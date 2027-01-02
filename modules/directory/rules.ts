@@ -2,7 +2,8 @@
 import { judgeLost, lostText } from '@/core/domain/csv/lost'
 import type { CsvEncoding } from '@/core/domain/csv/decode'
 import { daysBetween, dayOf, dayToDate, isRealDay, readImportDay, shiftDays } from '@/core/domain/day'
-import { headerIndex, headerKey, unknownColumns } from '@/core/domain/csv/header'
+import { headerIndex, headerKey, unknownColumns, type UnknownColumn } from '@/core/domain/csv/header'
+import { sheetErrorsOf } from '@/core/domain/csv/sheet-error'
 import { TransitionDenied } from '@/core/domain/errors'
 import type { Cia, CiaCriteria, CriteriaRow, Grade, PersonDto, PersonEmployment, PersonStatus } from './dto'
 import { ko } from './locales/ko'
@@ -362,11 +363,11 @@ export function peopleTemplateFilename(today: string): string {
 /** 예시 두 줄 — `example.com` 과 지어낸 이름만(13-150). 조직 · 직무는 예시 이름이다 */
 export const PEOPLE_TEMPLATE_ROWS: readonly (readonly string[])[] = [
   ['이서윤', 'seoyun.lee@example.com', '인사팀', '매니저', '인사 담당', '임직원', '', ''],
-  ['박도현', 'dohyun.park@example.com', '본사 > 개발1팀', '', '개발자', '외부', '예시파트너스', '2027-06-30'],
+  ['박도현', 'dohyun.park@example.com', '본사 > 개발1팀', '', '개발자', '외부 인력', '예시파트너스', '2027-06-30'],
 ]
 
 /** 머리글을 열 위치로. 빠진 열이 있으면 그 이름들. 모르는 열은 가져오지 않고 `unknown` 으로 알린다(리뷰 R-415) */
-export function readPeopleHeader(cells: readonly string[]): { at: PeopleImportAt; unknown: string[] } | { missing: PeopleImportColumn[] } {
+export function readPeopleHeader(cells: readonly string[], rows: readonly (readonly string[])[] = []): { at: PeopleImportAt; unknown: UnknownColumn[] } | { missing: PeopleImportColumn[] } {
   // 공백을 지우고 비교한다 — 화면과 같은 "고용 형태" 도 `고용형태` 열이다(flows/integrity 14, 리뷰 R-374)
   const names = cells.map(headerKey)
   const at = {} as PeopleImportAt
@@ -380,7 +381,7 @@ export function readPeopleHeader(cells: readonly string[]): { at: PeopleImportAt
     if (i < 0) missing.push(col)
     else at[col] = i
   }
-  return missing.length > 0 ? { missing } : { at, unknown: unknownColumns(cells, Object.values(at)) }
+  return missing.length > 0 ? { missing } : { at, unknown: unknownColumns(cells, Object.values(at), [], rows) }
 }
 
 /** 조직 칸의 비교 값 — 경로 구분은 `>` 와 `›` 모두(flows/integrity 14-1, 13-418 ②), 앞뒤 공백을 맞춘다 */
@@ -456,6 +457,9 @@ export function judgePeopleRows(
   return lines.map(({ r, rowNo }): JudgedPersonRow => {
     const email = cell(r, '이메일').toLowerCase()
     const hit = email ? byEmail.get(email) : undefined
+    // 수식 오류 값(`#N/A` · `#REF!`)은 같은 칸의 다른 오류보다 먼저 판정하고, 있으면 그 행은 오류다(flows/integrity 14, 13-455 · 리뷰 R-423)
+    const sheet = sheetErrorsOf(r, at)
+    if (sheet.length > 0) return { rowNo, kind: 'ERROR', reasons: sheet }
     const reasons: string[] = []
     // CP949 파일에 저장되지 않은 글자(flows/integrity 14-1, 13-454 · 리뷰 R-422) — 기존 값에서 그 글자의 위치만 다르면 기존 값을 유지하고
     // 변경으로 집계하지 않는다(미리보기에 표시하지 않음). 대조할 수 없는 `?` 는 적용 전에 오류로 알린다
@@ -600,7 +604,7 @@ export const TRAINING_TEMPLATE_ROWS: readonly (readonly string[])[] = [
 ]
 
 /** 머리글을 열 위치로. 빠진 열이 있으면 그 이름들. 모르는 열은 `unknown`(리뷰 R-415) */
-export function readTrainingHeader(cells: readonly string[]): { at: Record<TrainingImportColumn, number>; unknown: string[] } | { missing: TrainingImportColumn[] } {
+export function readTrainingHeader(cells: readonly string[], rows: readonly (readonly string[])[] = []): { at: Record<TrainingImportColumn, number>; unknown: UnknownColumn[] } | { missing: TrainingImportColumn[] } {
   const names = cells.map(headerKey)
   const at = {} as Record<TrainingImportColumn, number>
   const missing: TrainingImportColumn[] = []
@@ -609,7 +613,7 @@ export function readTrainingHeader(cells: readonly string[]): { at: Record<Train
     if (i < 0) missing.push(col)
     else at[col] = i
   }
-  return missing.length > 0 ? { missing } : { at, unknown: unknownColumns(cells, Object.values(at)) }
+  return missing.length > 0 ? { missing } : { at, unknown: unknownColumns(cells, Object.values(at), [], rows) }
 }
 
 export type TrainingPerson = { id: string; email: string; status: PersonStatus }
@@ -634,6 +638,9 @@ export function judgeTrainingRows(
     .map((r, i) => ({ r, rowNo: i + 2 }))
     .filter(({ r }) => TRAINING_IMPORT_COLUMNS.some((c) => cell(r, c) !== ''))
     .map(({ r, rowNo }): JudgedTrainingRow => {
+      // 수식 오류 값은 다른 오류보다 먼저 판정하고, 있으면 그 행은 오류다(13-455 · 리뷰 R-423)
+      const sheet = sheetErrorsOf(r, at)
+      if (sheet.length > 0) return { rowNo, kind: 'ERROR', reasons: sheet }
       const email = cell(r, '이메일').toLowerCase()
       const raw = cell(r, '이수일')
       const reasons: string[] = []
@@ -711,5 +718,6 @@ export function externalEnded(p: { employment: PersonEmployment; endsOn: string 
 /** CSV `고용형태` 칸 값 → 고용 형태. 비면 undefined, 모르는 값이면 null */
 export function employmentCell(v: string): PersonEmployment | null | undefined {
   if (!v) return undefined
-  return v === '임직원' ? 'EMPLOYEE' : v === '외부' ? 'EXTERNAL' : null
+  // `외부 인력` 은 화면의 이름이고, 이전 파일의 `외부` 도 인정한다(flows/integrity 14-1, 13-455 · 리뷰 R-423)
+  return v === '임직원' ? 'EMPLOYEE' : v === '외부 인력' || v === '외부' ? 'EXTERNAL' : null
 }
