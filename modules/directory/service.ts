@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { prisma } from '@/core/infra/db'
 import { cleanFileName } from '@/core/domain/text-normalize'
-import { decodeCsv } from '@/core/domain/csv/decode'
+import { decodeCsv, decodeCsvBytes, type CsvEncoding } from '@/core/domain/csv/decode'
 import { CsvError, parseCsv } from '@/core/domain/csv/parse'
 import { toCsv } from '@/core/domain/csv/write'
 import { personSubText } from '@/core/domain/person-sub'
@@ -1177,12 +1177,15 @@ function requireImportPeople(ctx: Ctx) {
   if (!canManageDirectory(ctx)) throw new NotFound()
 }
 
-function readPeopleCsv(bytes: Uint8Array): { at: PeopleImportAt; rows: string[][]; unknown: string[] } {
+function readPeopleCsv(bytes: Uint8Array): { at: PeopleImportAt; rows: string[][]; unknown: string[]; encoding: CsvEncoding } {
   if (bytes.byteLength > PEOPLE_IMPORT_MAX_BYTES) throw new Invalid(ko.importTooBig)
   let table: string[][]
+  let encoding: CsvEncoding = 'utf-8'
   try {
     // UTF-8 · CP949 해석은 가져오기 다섯 종류가 같은 함수다(리뷰 R-415)
-    table = parseCsv(decodeCsv(bytes))
+    const d = decodeCsvBytes(bytes)
+    encoding = d.encoding
+    table = parseCsv(d.text)
   } catch (e) {
     if (e instanceof CsvError) throw new Invalid(e.message)
     throw e
@@ -1191,7 +1194,7 @@ function readPeopleCsv(bytes: Uint8Array): { at: PeopleImportAt; rows: string[][
   if (table.length - 1 > PEOPLE_IMPORT_MAX_ROWS) throw new Invalid(ko.importTooManyRows)
   const head = readPeopleHeader(table[0]!)
   if ('missing' in head) throw new Invalid(ko.importMissingCols(head.missing.join(', ')))
-  return { at: head.at, rows: table.slice(1), unknown: head.unknown }
+  return { at: head.at, rows: table.slice(1), unknown: head.unknown, encoding }
 }
 
 /** 지금 원장으로 줄마다 판정한다. 적용은 트랜잭션 안에서 같은 함수를 부른다 */
@@ -1202,7 +1205,7 @@ async function judgePeopleFile(tx: Prisma.TransactionClient, file: ReturnType<ty
     tx.jobRole.findMany({ select: { id: true, name: true } }),
   ])
   return judgePeopleRows(file.at, file.rows, {
-    people: people.map((p) => ({ ...p, endsOn: dayOf(p.endsOn) })), orgs: orgLookup(orgs), roles: new Map(roles.map((r) => [r.name.trim(), r.id])),
+    people: people.map((p) => ({ ...p, endsOn: dayOf(p.endsOn) })), orgs: orgLookup(orgs), roles: new Map(roles.map((r) => [r.name.trim(), r.id])), encoding: file.encoding,
   })
 }
 

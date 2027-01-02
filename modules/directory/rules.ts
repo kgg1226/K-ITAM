@@ -1,4 +1,6 @@
 // 순수 함수만 둔다. Prisma·zod·next 를 import 하지 않는다.
+import { judgeLost, lostText } from '@/core/domain/csv/lost'
+import type { CsvEncoding } from '@/core/domain/csv/decode'
 import { daysBetween, dayOf, dayToDate, isRealDay, readImportDay, shiftDays } from '@/core/domain/day'
 import { headerIndex, headerKey, unknownColumns } from '@/core/domain/csv/header'
 import { TransitionDenied } from '@/core/domain/errors'
@@ -436,6 +438,8 @@ export function judgePeopleRows(
     people: readonly ImportPerson[]
     orgs: { byKey: Map<string, string>; ambiguous: Set<string> }
     roles: Map<string, string>
+    /** 파일의 형식 — CP949 에 없는 글자의 판정(13-454 · 리뷰 R-422). 없으면 UTF-8 */
+    encoding?: CsvEncoding
   },
 ): JudgedPersonRow[] {
   const cell = (r: readonly string[], c: PeopleImportColumn | PeopleImportOptional) => (at[c] === undefined ? '' : (r[at[c]!] ?? '')).trim()
@@ -450,12 +454,25 @@ export function judgePeopleRows(
   const byEmail = new Map(look.people.map((p) => [p.email.toLowerCase(), p]))
 
   return lines.map(({ r, rowNo }): JudgedPersonRow => {
-    const name = cell(r, '이름')
     const email = cell(r, '이메일').toLowerCase()
-    const orgRaw = cell(r, '조직')
-    const title = cell(r, '직책')
-    const roleRaw = cell(r, '직무')
+    const hit = email ? byEmail.get(email) : undefined
     const reasons: string[] = []
+    // CP949 파일에 저장되지 않은 글자(flows/integrity 14-1, 13-454 · 리뷰 R-422) — 기존 값에서 그 글자의 위치만 다르면 기존 값을 유지하고
+    // 변경으로 집계하지 않는다(미리보기에 표시하지 않음). 대조할 수 없는 `?` 는 적용 전에 오류로 알린다
+    const enc = look.encoding ?? 'utf-8'
+    const text = (c: '이름' | '직책' | '소속업체', was: string | null | undefined) => {
+      const got = cell(r, c)
+      const lost = judgeLost(enc, was, got)
+      if (lost === 'error') reasons.push(lostText.error(c, got))
+      return lost === 'keep' ? was! : got
+    }
+    const name = text('이름', hit?.name)
+    const orgRaw = cell(r, '조직')
+    const title = text('직책', hit?.title)
+    const roleRaw = cell(r, '직무')
+    const vendorRaw = text('소속업체', hit?.vendor)
+    // 조직 · 직무의 `?` 도 찾지 못한 이유 대신 같은 오류다
+    const lostRef = (c: '조직' | '직무', v: string) => judgeLost(enc, null, v) === 'error' ? lostText.error(c, v) : null
     for (const [c, v] of [['이름', name], ['이메일', email], ['조직', orgRaw], ['직무', roleRaw]] as const) {
       if (!v) reasons.push(ko.importBlank(c))
     }
@@ -468,10 +485,10 @@ export function judgePeopleRows(
     if (orgRaw) {
       const key = orgCellKey(orgRaw)
       orgId = look.orgs.byKey.get(key)
-      if (!orgId) reasons.push(look.orgs.ambiguous.has(orgNameKey(orgRaw)) ? ko.importOrgAmbiguous(orgRaw) : ko.importOrgMissing(orgRaw))
+      if (!orgId) reasons.push(lostRef('조직', orgRaw) ?? (look.orgs.ambiguous.has(orgNameKey(orgRaw)) ? ko.importOrgAmbiguous(orgRaw) : ko.importOrgMissing(orgRaw)))
     }
     const jobRoleId = roleRaw ? look.roles.get(roleRaw) : undefined
-    if (roleRaw && !jobRoleId) reasons.push(ko.importRoleMissing(roleRaw))
+    if (roleRaw && !jobRoleId) reasons.push(lostRef('직무', roleRaw) ?? ko.importRoleMissing(roleRaw))
 
     const found = email ? byEmail.get(email) : undefined
     if (found?.status === 'LEFT') reasons.push(ko.importLeft)
@@ -480,7 +497,6 @@ export function judgePeopleRows(
     const empRaw = cell(r, '고용형태')
     const emp = employmentCell(empRaw)
     if (emp === null) reasons.push(ko.importEmployment(empRaw))
-    const vendorRaw = cell(r, '소속업체')
     const endsRaw = cell(r, '종료예정일')
     // 날짜 형식은 다섯 종류의 가져오기가 같다(03-decisions 13-402 ⑤ · R-355) — 못 읽으면 받은 글자 그대로 넘겨 `badDay` 가 된다
     const endsDay = endsRaw ? readImportDay(endsRaw) ?? endsRaw : ''
