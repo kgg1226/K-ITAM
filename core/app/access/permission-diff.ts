@@ -21,6 +21,7 @@ export const PERMISSION_FIELD_WORDS: Readonly<Record<string, string>> = {
   description: '설명',
   affected: '권한이 변경된 인원',
   deleted: '그룹 삭제',
+  accountDeleted: '계정 삭제',
   managerId: '관리 책임자',
   pendingId: '이관 대기 관리 책임자',
   // "단계" 는 권한의 조회 · 수정 · 삭제를 뜻하므로 쓰지 않는다

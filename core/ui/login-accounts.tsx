@@ -1,6 +1,6 @@
 'use client'
 
-// 로그인 계정 목록의 창 셋(03-flows 4 · 22) — 계정 생성 · 최고 관리자 이관 · 최고 관리자 해제.
+// 로그인 계정 목록의 창 넷(03-flows 4 · 22) — 계정 생성 · 최고 관리자 이관 · 최고 관리자 해제 · 계정 삭제.
 // 네이티브 `<dialog>` 를 `showModal()` 로 연다(Modern Web Guidance `dialog` — 바탕 막기 · 초점 · Esc 는 브라우저가 한다).
 
 import { useId, useRef, useState } from 'react'
@@ -91,7 +91,7 @@ export function CreateAccount({ base, companyLogin = false }: {
   )
 }
 
-/** 변경 사유 칸 — 이관 · 해제 창이 함께 쓴다. 권한 변경 기록에 그대로 남는다 */
+/** 변경 사유 칸 — 이관 · 해제 · 삭제 창이 함께 쓴다. 권한 변경 기록에 그대로 남는다 */
 function ReasonField({ id, value, onChange, placeholder }: { id: string; value: string; onChange: (v: string) => void; placeholder: string }) {
   return (
     <label className="log-review__field" htmlFor={id}>
@@ -105,15 +105,12 @@ const keyOf = (a: AfterTransfer) => (a.kind === 'GROUP' ? a.groupId : a.kind)
 
 /**
  * 최고 관리자 이관 — 새 최고 관리자 · 이관한 뒤 내 권한 · 사유를 창 하나에서 정한다(03-flows 4 · 22).
- * 내 계정이 임직원과 연결되지 않았으면 권한 칸이 없다 — 이관하면 로그인이 차단되기 때문이다.
  */
-export function TransferSuperadmin({ loginHref, groups, initial, locks }: {
+export function TransferSuperadmin({ loginHref, groups, initial }: {
   loginHref: string
   groups: { id: string; name: string }[]
   /** 처음 선택해 두는 내 권한(`defaultAfterTransfer`) */
   initial: AfterTransfer
-  /** 이관하면 로그인이 차단되는 계정(`lockedByTransfer`) */
-  locks: { mine: boolean; others: number }
 }) {
   const router = useRouter()
   const ref = useRef<HTMLDialogElement>(null)
@@ -178,7 +175,7 @@ export function TransferSuperadmin({ loginHref, groups, initial, locks }: {
               {/* 같은 이름의 다른 사람에게 이관하지 않게 선택한 사람의 조직 · 이메일을 보인다 */}
               <small id={`${id}-to-sub`} className="admin__field-tail">{to?.orgName ?? t.transferToHelp}</small>
             </div>
-            {!locks.mine && (options.length <= 5 ? (
+            {options.length <= 5 ? (
               <fieldset className="log-review__seg-box">
                 <legend>{t.transferMine}</legend>
                 <div className="plan-form__radios">
@@ -197,12 +194,11 @@ export function TransferSuperadmin({ loginHref, groups, initial, locks }: {
                   {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                 </select>
               </label>
-            ))}
+            )}
             <ReasonField id={`${id}-reason`} value={reason} onChange={(v) => { setReason(v); setError('') }} placeholder={t.transferPlaceholder} />
             {/* 이관한 뒤 일어나는 일 — 선택에 따라 바뀌므로 화면 읽기 프로그램도 읽는다 */}
             <div role="status" className="admin__after">
-              {locks.mine ? <p className="field-warn">{t.mineLocked}</p> : mine !== 'KEEP' && <p className="field-warn">{t.mineLeaves}</p>}
-              {locks.others > 0 && <p className="field-warn">{t.othersLocked(locks.others)}</p>}
+              {mine !== 'KEEP' && <p className="field-warn">{t.mineLeaves}</p>}
             </div>
             {error && <p className="field-error" role="alert">{error}</p>}
             <div className="log-review__actions">
@@ -216,13 +212,19 @@ export function TransferSuperadmin({ loginHref, groups, initial, locks }: {
   )
 }
 
-/** 최고 관리자 해제 — 다른 최고 관리자 줄 끝. 해제한 뒤 남는 권한을 함께 보인다 */
-export function ReleaseSuperadmin({ userId, name, email, after }: {
+/**
+ * 줄 끝 버튼 하나와 사유를 받는 확인 창 — 해제 · 삭제가 함께 쓴다. 줄의 버튼은 회색이고 붉은 버튼은 창 안의 것 하나다.
+ * 창 안의 내용은 대상 계정 · 사실 한 줄 · 사유 · 설명 한 줄 순이다
+ */
+function ReasonDialog({ url, userId, name, email, fact, words }: {
+  /** `DELETE` 로 보낼 api */
+  url: string
   userId: string
   name: string
   email: string
-  /** 해제한 뒤 남는 권한 — 권한 그룹 이름들. 없으면 빈 목록 */
-  after: string[]
+  /** 대상 계정 아래의 한 줄 — 이름과 값 */
+  fact: { label: string; value: string }
+  words: { action: string; actionOf: string; title: string; placeholder: string; help: string }
 }) {
   const router = useRouter()
   const ref = useRef<HTMLDialogElement>(null)
@@ -236,11 +238,11 @@ export function ReleaseSuperadmin({ userId, name, email, after }: {
     ref.current?.showModal()
   }
 
-  async function release(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault()
     if (!reason.trim()) { setError(t.reasonMissing); return }
     setBusy(true); setError('')
-    const r = await sendAdmin('/api/admin/superadmin', 'DELETE', { userId, reason })
+    const r = await sendAdmin(url, 'DELETE', { userId, reason })
     setBusy(false)
     if (!r.ok) return setError(r.message)
     ref.current?.close()
@@ -249,23 +251,45 @@ export function ReleaseSuperadmin({ userId, name, email, after }: {
 
   return (
     <>
-      <button type="button" className="btn btn--sm" aria-haspopup="dialog" aria-label={t.releaseOf(name, email)} onClick={open}>{t.release}</button>
+      <button type="button" className="btn btn--sm" aria-haspopup="dialog" aria-label={words.actionOf} onClick={open}>{words.action}</button>
       <dialog ref={ref} className="log-review__dialog admin__dialog admin__release" aria-labelledby={`${id}-dlg`}>
-        <h2 id={`${id}-dlg`} className="log-review__dialog-title">{t.releaseTitle}</h2>
-        <form onSubmit={release} className="log-review__form" noValidate>
+        <h2 id={`${id}-dlg`} className="log-review__dialog-title">{words.title}</h2>
+        <form onSubmit={submit} className="log-review__form" noValidate>
           <dl className="admin__facts">
-            <div><dt>{t.releaseWho}</dt><dd>{name} <span className="mono">{email}</span></dd></div>
-            <div><dt>{t.releaseAfter}</dt><dd>{after.length > 0 ? after.join(' · ') : adminText.noGroup}</dd></div>
+            <div><dt>{t.targetAccount}</dt><dd>{name} <span className="mono">{email}</span></dd></div>
+            <div><dt>{fact.label}</dt><dd>{fact.value}</dd></div>
           </dl>
-          <ReasonField id={`${id}-reason`} value={reason} onChange={(v) => { setReason(v); setError('') }} placeholder={t.releasePlaceholder} />
-          <p className="form-help">{t.releaseHelp}</p>
+          <ReasonField id={`${id}-reason`} value={reason} onChange={(v) => { setReason(v); setError('') }} placeholder={words.placeholder} />
+          <p className="form-help">{words.help}</p>
           {error && <p className="field-error" role="alert">{error}</p>}
           <div className="log-review__actions">
             <button type="button" className="btn" onClick={() => ref.current?.close()}>{adminText.cancel}</button>
-            <button type="submit" className="btn btn--danger" disabled={busy}>{t.release}</button>
+            <button type="submit" className="btn btn--danger" disabled={busy}>{words.action}</button>
           </div>
         </form>
       </dialog>
     </>
+  )
+}
+
+const permsText = (tags: string[]) => (tags.length > 0 ? tags.join(' · ') : adminText.noGroup)
+
+/** 최고 관리자 해제 — 다른 최고 관리자 줄 끝. `after` 는 해제한 뒤 남는 권한 그룹 이름들 */
+export function ReleaseSuperadmin({ userId, name, email, after }: { userId: string; name: string; email: string; after: string[] }) {
+  return (
+    <ReasonDialog
+      url="/api/admin/superadmin" userId={userId} name={name} email={email} fact={{ label: t.releaseAfter, value: permsText(after) }}
+      words={{ action: t.release, actionOf: t.releaseOf(name, email), title: t.releaseTitle, placeholder: t.releasePlaceholder, help: t.releaseHelp }}
+    />
+  )
+}
+
+/** 계정 삭제 — 본인을 제외한 모든 줄 끝(03-flows 22 "계정 삭제"). `perms` 는 지금 권한 */
+export function DeleteAccount({ userId, name, email, perms }: { userId: string; name: string; email: string; perms: string[] }) {
+  return (
+    <ReasonDialog
+      url="/api/admin/accounts" userId={userId} name={name} email={email} fact={{ label: t.deleteNow, value: permsText(perms) }}
+      words={{ action: t.delete, actionOf: t.deleteOf(name, email), title: t.deleteTitle, placeholder: t.releasePlaceholder, help: t.deleteHelp }}
+    />
   )
 }

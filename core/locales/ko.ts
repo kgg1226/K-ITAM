@@ -1352,7 +1352,7 @@ export const adminText = {
   superHelp: '변경 사유를 적고 저장하면 이 사용자의 로그인 세션이 끊깁니다. 마지막 한 명은 해제할 수 없습니다.',
   superConfirm: (name: string, on: boolean) =>
     on
-      ? `${name} 님을 최고 관리자로 지정합니다. 이 사람의 로그인 세션이 끊기고, 처음 지정하는 사람이면 설치 때의 기본 계정은 로그인이 차단됩니다. 계속하시겠습니까?`
+      ? `${name} 님을 최고 관리자로 지정합니다. 이 사람의 로그인 세션이 끊깁니다. 계속하시겠습니까?`
       : `${name} 님을 최고 관리자에서 해제합니다. 이 사람의 로그인 세션이 끊깁니다. 계속하시겠습니까?`,
   ipRow: 'IP 제한 적용',
   ipRowHelp: '허용된 IP 에서만 로그인',
@@ -1450,9 +1450,9 @@ export const loginAccountText = {
   colAction: '작업',
   me: '(본인)',
   filterLabel: '계정 필터',
-  filterAll: '전체',
   filterLocked: '로그인 차단',
   search: '이름 · 이메일 검색',
+  /** 상태 태그이자 목록의 기본 필터(로그인이 차단되지 않은 계정) */
   active: '사용 중',
   mustChange: '비밀번호 변경 전',
   empty: '로그인 계정이 없습니다.',
@@ -1480,16 +1480,21 @@ export const loginAccountText = {
   transferPlaceholder: '예: 담당자 변경',
   reasonMissing: '변경 사유를 입력하십시오.',
   mineLeaves: '이관하면 다시 로그인해야 하며, 최고 관리자 화면을 볼 수 없습니다.',
-  mineLocked: '지금 계정은 임직원과 연결되지 않아, 이관하면 로그인이 차단됩니다.',
-  othersLocked: (n: number) => `임직원과 연결되지 않은 다른 최고 관리자 계정 ${n}개도 이관하면 로그인이 차단됩니다.`,
   // 최고 관리자 해제
   release: '해제',
   releaseOf: (name: string, email: string) => `${name}(${email}) 최고 관리자 해제`,
   releaseTitle: '최고 관리자 해제',
-  releaseWho: '계정',
+  /** 해제 · 삭제 창의 대상 */
+  targetAccount: '계정',
   releaseAfter: '해제한 뒤 권한',
   releasePlaceholder: '예: 중복 계정 정리',
   releaseHelp: '해제하면 이 계정의 로그인이 끊기고, 다시 로그인하면 변경된 권한이 적용됩니다.',
+  // 계정 삭제
+  delete: '삭제',
+  deleteOf: (name: string, email: string) => `${name}(${email}) 계정 삭제`,
+  deleteTitle: '계정 삭제',
+  deleteNow: '지금 권한',
+  deleteHelp: '삭제해도 이 계정의 변경 이력은 남습니다.',
 } as const
 
 /** 설치 버전 · 업데이트 확인(03-decisions 13-315 · 리뷰 R-267, 06-glossary 화면 표기 단어집 "버전"). 관리자 설정 머리 · 오늘 할 일 */

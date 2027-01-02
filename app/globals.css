@@ -3407,13 +3407,15 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
 .admin__back { margin: 16px 0 12px; font-size: 14px; }
 /* 로그인 계정 목록 — 이름 · 이메일 · 권한 · 마지막 로그인 · 상태 · 행 끝 */
 .logins { min-width: 52rem; }
-.logins__c-name { width: 20%; } .logins__c-email { width: 26%; } .logins__c-last { width: 8rem; } .logins__c-status { width: 9.5rem; } .logins__c-end { width: 5.5rem; }
+.logins__c-name { width: 20%; } .logins__c-email { width: 26%; } .logins__c-last { width: 8rem; } .logins__c-status { width: 9.5rem; } .logins__c-end { width: 8.5rem; }
 .logins__last { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .logins__me { color: var(--tx3); font-size: 13px; }
 .logins__email { font-size: 13px; white-space: nowrap; }
 .logins__tags { display: flex; flex-wrap: wrap; gap: 4px; }
 .logins__tags .tag + .tag { margin-left: 0; }
-.logins__end { text-align: right; }
+.logins__end { text-align: right; white-space: nowrap; }
+.logins__end .btn + dialog + .btn { margin-left: 6px; }
+.logins__end dialog { white-space: normal; }
 .admin__temp { margin-top: 12px; }
 .admin__dialog .admin__temp { margin: 0; }
 .admin__temp-value { font-size: 14px; letter-spacing: 0.02em; }
