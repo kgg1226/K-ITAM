@@ -188,7 +188,7 @@ return result
 
 트랜잭션 안에서 발송하면 메일 서버의 응답 지연만큼 트랜잭션이 유지되고, 알림 실패가 상태 변경의 롤백으로 이어진다.
 
-외부 요청은 `core/infra/outbound.ts` 의 공통 함수로 보낸다(2027-01-02, 03-decisions 13-458). 기준과 적용 시점은 `docs/design/06-tech-choices.md` "외부 요청 공통 함수" 에 있다.
+외부 요청은 `core/infra/outbound.ts` 의 공통 함수로 보낸다(2027-01-02, 03-decisions 13-460). 기준과 적용 시점은 `docs/design/06-tech-choices.md` "외부 요청 공통 함수" 에 있다.
 
 ## 조회 건수 제한
 
