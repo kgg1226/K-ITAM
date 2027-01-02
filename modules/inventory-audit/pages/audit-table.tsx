@@ -111,7 +111,8 @@ export function OpenRoundBoard({
                   <td>
                     {status === 'PENDING' ? (run ? <RowCheck itemId={i.id} onChecked={onChecked} /> : <span className="tag">{ko.auditStatus[status]}</span>) : (
                       <span className="audit__check">
-                        <span className="tag">{ko.auditStatus[status]}{checkedAt && ` · ${showDate(checkedAt)}`}</span>
+                        {/* 자동으로 확인한 줄은 "확인함 · 날짜" — 시각은 회차 시작 · 매일 작업의 시각이라 싣지 않고, 태그 두 개가 확인 칸 한 줄에 든다 */}
+                        <span className="tag">{ko.auditStatus[status]}{checkedAt && ` · ${showDate(!at && i.auto ? checkedAt.slice(0, 10) : checkedAt)}`}</span>
                         {/* 자동으로 확인한 줄 — 회색 태그 "자동" 과 근거(screens/inventory-audit "자동 확인", 리뷰 R-435) */}
                         {!at && i.auto && <span className="tag tag--quiet" title={ko.auditAutoTitle(i.auto.provider, showDate(i.auto.seenOn))}>{ko.auditAutoTag}</span>}
                       </span>
