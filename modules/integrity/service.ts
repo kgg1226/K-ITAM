@@ -30,7 +30,7 @@ import type {
   ImportBatchDto, ImportPreviewDto, ImportTemplateClassDto, ImportTemplateDto, PreviewRowDto, RevertPlanDto,
 } from './dto'
 import {
-  COLUMNS, DISPOSE_NOT_IMPORTED, MEDIA_NOT_IMPORTED, ROUNDTRIP, TEXT_FIELDS, applyValues, isExcelExponent, isSameHolderName, keepReason, lostLeadingZeros, attrFormatLabel, buildTemplate, changeLines, columnOf, dayError, isExampleRow, isMediaAssignRow, matchRow, planTransition, readAttrValue, readHeader,
+  COLUMNS, DISPOSE_NOT_IMPORTED, MEDIA_NOT_IMPORTED, ROUNDTRIP, TEXT_FIELDS, applyValues, isExcelExponent, isSameHolderName, keepReason, keptNote, lostLeadingZeros, attrFormatLabel, buildTemplate, changeLines, columnOf, dayError, isExampleRow, isMediaAssignRow, matchRow, planTransition, readAttrValue, readHeader,
   readOpStatus, readRow, templateFilename, type Descriptive, type Header, type RowValues,
 } from './rules'
 import { ko } from './locales/ko'
@@ -93,13 +93,13 @@ type Planned = PreviewRowDto & {
 
 const EMPTY: Descriptive = {
   name: '', serial: null, classId: null, attrs: {}, model: null,
-  osProduct: null, osRelease: null, osEdition: null, warrantyUntil: null, eolUntil: null,
+  osProduct: null, osRelease: null, osEdition: null, osDetail: null, warrantyUntil: null, eolUntil: null,
 }
 
 function current(a: ImportAssetDto): Descriptive {
   return {
     name: a.name, serial: a.serial, classId: a.classId, attrs: a.attrs, model: a.model,
-    osProduct: a.osProduct, osRelease: a.osRelease, osEdition: a.osEdition,
+    osProduct: a.osProduct, osRelease: a.osRelease, osEdition: a.osEdition, osDetail: a.osDetail,
     warrantyUntil: a.warrantyUntil, eolUntil: a.eolUntil,
   }
 }
@@ -207,7 +207,7 @@ async function planRows(ctx: Ctx, all: RowValues[]): Promise<{ planned: Planned[
       if (got === undefined) continue
       if (existing) {
         const why = keepReason(existing[f], got)
-        if (why) { delete v[f]; notes.push(why === 'exponent' ? ROUNDTRIP.keptExponent(columnOf(f)) : ROUNDTRIP.keptZeros(columnOf(f))) }
+        if (why) { delete v[f]; notes.push(keptNote(why, columnOf(f))) }
       } else if (isExcelExponent(got)) errors.push(ROUNDTRIP.exponent(columnOf(f), got))
     }
     if (!existing && !v.name) errors.push('새 자산은 이름이 있어야 합니다.')
@@ -231,7 +231,7 @@ async function planRows(ctx: Ctx, all: RowValues[]): Promise<{ planned: Planned[
         if (existing) {
           const was = existing.attrs[k]
           const why = keepReason(typeof was === 'string' ? was : null, raw)
-          if (why) { kept.add(k); notes.push(why === 'exponent' ? ROUNDTRIP.keptExponent(col) : ROUNDTRIP.keptZeros(col)) }
+          if (why) { kept.add(k); notes.push(keptNote(why, col)) }
         } else if (isExcelExponent(raw)) errors.push(ROUNDTRIP.exponent(col, raw))
       }
       attrs = Object.fromEntries(Object.entries(row.attrs).filter(([k]) => !kept.has(k)).map(([k, raw]) => [k, types.has(k) ? readAttrValue(types.get(k)!, raw) : raw]))

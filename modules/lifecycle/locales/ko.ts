@@ -96,6 +96,12 @@ export const ko = {
   fieldOsProduct: 'OS',
   fieldOsRelease: 'OS 버전',
   fieldOsEdition: 'OS 에디션',
+  // OS 상세 버전(screens/lifecycle "OS 상세 버전", 13-444 · R-414)
+  fieldOsDetail: 'OS 상세 버전',
+  osDetailPlaceholder: '예: 26100.10253',
+  osDetailRecorded: (day: string) => `${day} 기록`,
+  osDetailAuto: '자동',
+  historyOsDetail: (from: string, to: string) => `OS 상세 버전 ${from} → ${to}`,
   fieldWarranty: '무상 수리(보증) 만료',
   fieldEol: '내용연수 만료',
   attrsTitle: '분류별 속성',
@@ -348,6 +354,8 @@ export const ko = {
   carryInReport: '반입을 기록했습니다',
   /** 결과 문장의 반출 거르기(반출 중 · 반입 지연, 13-256) */
   filterCarry: '반출 중',
+  /** 결과 문장의 태그(`?osDetail=none`, 13-444 · R-414) — 보안 지원 종료 화면의 "OS 상세 버전이 없는 자산" 링크에서 온다 */
+  filterOsDetailNone: 'OS 상세 버전 없음',
   /** 결과 문장의 보조저장매체 거르기(관리대장, 13-255) */
   filterMedia: '보조저장매체',
   // 폐기 목록(03-flows "폐기 확인과 폐기 목록" · R-35)

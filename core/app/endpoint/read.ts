@@ -10,6 +10,7 @@ import {
   type EndpointProvider, type UpgradeCheck, type UpgradeEligibility,
 } from '@/core/domain/endpoint/parse'
 import { integrationWarn } from '@/core/domain/integration'
+import { osDetailOfDevice } from '@/core/domain/asset/os-detail'
 
 const provider = (): EndpointProvider | null => providerOf(process.env.ENDPOINT_PROVIDER)
 
@@ -35,6 +36,8 @@ export type EndpointStatusDto = {
   stale: boolean
   /** 마지막 수집 시각(ISO) — 화면은 title 로만 */
   collectedAt: string
+  /** 마지막으로 수집한 OS 상세 버전(13-444 · R-414) — 자산 상세 "자동" 태그의 비교 기준. Windows · macOS 가 아니면 null */
+  osDetail: string | null
 }
 
 /** 자산 하나의 보안 상태 — 연동 안 함이거나 기록이 없으면 null(줄을 그리지 않는다) */
@@ -47,6 +50,7 @@ export async function endpointStatusOf(assetId: string, now = new Date()): Promi
     encrypted: r.encrypted, compliant: r.compliant, lastSeenDay,
     stale: lastSeenDay === null || daysBetween(lastSeenDay, kstToday(now)) > ENDPOINT_STALE_DAYS,
     collectedAt: r.collectedAt.toISOString(),
+    osDetail: osDetailOfDevice(r.osName, r.osVersion),
   }
 }
 

@@ -6,6 +6,7 @@ import type { OpStatus } from '@/core/domain/asset/types'
 import { EXAMPLE_ASSET_NO_PREFIX, isExampleAssetNo } from '@/core/domain/asset-no-format'
 import { readImportDay } from '@/core/domain/day'
 import { headerKey } from '@/core/domain/csv/header'
+import { normalizeOsDetail } from '@/core/domain/asset/os-detail'
 import { common } from '@/core/locales/ko'
 
 /** 가져오는 칸(03-flows 14 "가져오는 칸"). 열 이름 → 칸. */
@@ -18,6 +19,8 @@ export const COLUMNS = {
   'OS 제품': 'osProduct',
   'OS 릴리스': 'osRelease',
   'OS 에디션': 'osEdition',
+  // OS 상세 버전(13-444 · 리뷰 R-414) — 기록일은 가져오지 않는다(`IGNORED_COLUMNS`)
+  'OS 상세 버전': 'osDetail',
   // 끝나는 날 이름(03-decisions 13-97 · 리뷰 R-52). 예전 머리는 아래 `OLD_COLUMNS` 가 같은 칸으로 받는다
   '무상 수리 만료': 'warrantyUntil',
   '내용연수 만료': 'eolUntil',
@@ -72,6 +75,8 @@ export const IGNORED_COLUMNS: Record<string, string> = {
   취득일: '비용 · 계약의 쓰기다 — 자산 상세의 "구매 정보" 에서 비용 권한으로 수정한다',
   // 취득일의 예전 머리(2026-11-25 ⑩) — 같은 칸으로 알아보고 알린다
   구매일: '비용 · 계약의 쓰기다 — 자산 상세의 "구매 정보" 에서 비용 권한으로 수정한다',
+  // OS 상세 버전의 기록일(13-444 · 리뷰 R-414) — 값이 변경된 날을 시스템이 기록한다
+  'OS 상세 버전 기록일': '상세 버전이 변경된 날을 시스템이 기록한다',
 }
 
 // ── 속성 값 (03-flows 14 "가져오는 칸" — `속성:<열쇠>`) ─────────
@@ -264,7 +269,7 @@ export function dayError(column: string, v: string | undefined): string | null {
 // ── 내보낸 파일을 다시 가져올 때 (03-flows 14, 03-decisions 13-402 · 리뷰 R-355) ─────────
 
 /** 스프레드시트가 바꿨을 수 있는 칸 — 텍스트로 저장하는 칸(`text` 속성은 부르는 쪽이 고른다) */
-export const TEXT_FIELDS = ['serial', 'name', 'model', 'osProduct', 'osRelease', 'osEdition'] as const
+export const TEXT_FIELDS = ['serial', 'name', 'model', 'osProduct', 'osRelease', 'osEdition', 'osDetail'] as const
 
 /**
  * 엑셀이 12자리 이상의 숫자를 지수로 바꾼 값인가 — `3.56938E+14` · `3.56938035643809E+014`. 지수가 11 이상(12자리 이상)이고 `E+` 가
@@ -283,19 +288,36 @@ export function lostLeadingZeros(existing: string | null | undefined, got: strin
 }
 
 /**
- * 기존 자산의 텍스트 칸을 유지할 이유 — 지수 표기(`exponent`) · 앞자리 0 빠짐(`zeros`). 유지하지 않으면 null.
+ * 기존 값에서 소수점 뒤 끝자리 0만 빠진 값인가 — `26100.10250` → `26100.1025`(13-444 · 리뷰 R-414). 스프레드시트가 소수로 읽어
+ * 끝자리 0을 지운다. 기존 값이 `숫자.숫자` 꼴이고 끝자리가 0일 때만(`26100.10` → `26100.1`, 점까지 지운 `26100` 도)
+ */
+export function lostTrailingZeros(existing: string | null | undefined, got: string): boolean {
+  if (!existing || !/^\d+\.\d*0$/.test(existing) || got === existing) return false
+  const head = existing.replace(/0+$/, '').replace(/\.$/, '')
+  return got === head || got === existing.replace(/0+$/, '')
+}
+
+/**
+ * 기존 자산의 텍스트 칸을 유지할 이유 — 지수 표기(`exponent`) · 앞자리 0 빠짐(`zeros`) · 끝자리 0 빠짐(`trailing`). 유지하지 않으면 null.
  * 지수 표기는 받은 값이 기존 값과 같으면(원래 그 글자였으면) 유지하지 않는다 — 바뀐 것이 없다.
  */
-export function keepReason(existing: string | null | undefined, got: string): 'exponent' | 'zeros' | null {
+export function keepReason(existing: string | null | undefined, got: string): 'exponent' | 'zeros' | 'trailing' | null {
   if (existing === got) return null
   if (isExcelExponent(got)) return 'exponent'
-  return lostLeadingZeros(existing, got) ? 'zeros' : null
+  if (lostLeadingZeros(existing, got)) return 'zeros'
+  return lostTrailingZeros(existing, got) ? 'trailing' : null
+}
+
+/** 유지한 칸의 알림 한 줄 — 이유마다 다른 문구(03-flows 14 "내보낸 파일을 다시 가져올 때") */
+export function keptNote(why: 'exponent' | 'zeros' | 'trailing', column: string): string {
+  return why === 'exponent' ? ROUNDTRIP.keptExponent(column) : why === 'zeros' ? ROUNDTRIP.keptZeros(column) : ROUNDTRIP.keptTrailing(column)
 }
 
 /** 미리보기 · 오류 문구(03-flows 14 "오류 문구") — 값 바로 뒤에 조사를 붙이지 않고 "열 이름: 이유(받은 값: …)." */
 export const ROUNDTRIP = {
   keptExponent: (column: string) => `${column}: 엑셀 지수 표기라 기존 값을 유지합니다.`,
   keptZeros: (column: string) => `${column}: 앞자리 0이 없는 값이라 기존 값을 유지합니다.`,
+  keptTrailing: (column: string) => `${column}: 끝자리 0이 없는 값이라 기존 값을 유지합니다.`,
   exponent: (column: string, v: string) => `${column}: 엑셀이 지수로 변경한 값입니다(받은 값: ${v}). 셀 서식을 텍스트로 변경한 뒤 입력하십시오.`,
   classMissing: (v: string) => `분류: 최하위 분류의 코드나 경로가 아닙니다(받은 값: ${v}).`,
   classDup: (v: string) => `분류: 같은 경로의 분류가 둘 이상입니다. 분류 코드로 입력하십시오(받은 값: ${v}).`,
@@ -441,7 +463,7 @@ export function planTransition(
 
 /** IMPORT_UPDATE 가 바꾸고 되돌리기가 되돌리는 칸 — 상태·사용자·사고·실사·CIA 는 들지 않는다. */
 export const DESCRIPTIVE = [
-  'name', 'serial', 'classId', 'attrs', 'model', 'osProduct', 'osRelease', 'osEdition', 'warrantyUntil', 'eolUntil',
+  'name', 'serial', 'classId', 'attrs', 'model', 'osProduct', 'osRelease', 'osEdition', 'osDetail', 'warrantyUntil', 'eolUntil',
 ] as const
 
 export type Descriptive = {
@@ -453,6 +475,8 @@ export type Descriptive = {
   osProduct: string | null
   osRelease: string | null
   osEdition: string | null
+  /** OS 상세 버전(13-444 · R-414) — 기록일은 core 가 저장할 때 정한다 */
+  osDetail: string | null
   warrantyUntil: string | null
   eolUntil: string | null
 }
@@ -477,6 +501,8 @@ export function applyValues(
     ...(v.eolUntil !== undefined ? { eolUntil: v.eolUntil } : {}),
     attrs: Object.keys(attrs).length > 0 ? { ...cur.attrs, ...attrs } : cur.attrs,
   }
+  // Windows 는 `10.0.` 을 제외해 수집한 값과 같은 형식으로(flows/eol "OS 상세 버전과 기록일")
+  if (v.osDetail !== undefined) next.osDetail = normalizeOsDetail(next.osProduct, v.osDetail)
   const changed = DESCRIPTIVE.filter((k) => JSON.stringify(next[k]) !== JSON.stringify(cur[k]))
   return { next, changed }
 }

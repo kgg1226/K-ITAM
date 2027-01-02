@@ -4,6 +4,7 @@ import { handler } from '@/core/http/respond'
 import { zDay } from '@/core/http/zod'
 import { listAssets, registerAsset } from '../service'
 import { queryRecord } from '@/core/domain/multi-filter'
+import { OS_DETAIL_MAX } from '@/core/domain/asset/os-detail'
 
 const AssetInput = z.object({
   name: z.string().trim().min(1).max(120),
@@ -14,6 +15,8 @@ const AssetInput = z.object({
   osProduct: z.string().trim().max(60).nullable(),
   osRelease: z.string().trim().max(60).nullable(),
   osEdition: z.string().trim().max(60).nullable(),
+  // OS 상세 버전(13-444 · R-414) — 빠지면 그대로. 기록일은 받지 않는다(서버가 정한다)
+  osDetail: z.string().trim().max(OS_DETAIL_MAX).nullable().optional(),
   warrantyUntil: zDay.nullable(),
   eolUntil: zDay.nullable(),
   // 등록 · 수정 칸의 관리 책임자 고르기(03-flows 21, 리뷰 R-53) — 최고 관리자가 아니면 service 가 404 로 거절한다

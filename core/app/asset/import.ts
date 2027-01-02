@@ -11,16 +11,21 @@ import {
 import { Conflict, Invalid, NotFound } from '@/core/domain/errors'
 import { isExampleAssetNo } from '@/core/domain/asset-no-format'
 import { reposIn } from '@/core/infra/prisma/asset-repo'
+import { nextOsDetail } from '@/core/domain/asset/os-detail'
+import { kstToday } from '@/core/domain/day'
 
 type Repos = { asset: AssetRepo; event: AssetEventRepo; assetNo: AssetNoIssuer }
 
 /** IMPORT_UPDATE 가 바꾸고 되돌리기가 되돌리는 칸 — 상태·사용자·사고·실사·CIA 는 들지 않는다. */
 export type Descriptive = Pick<Asset,
-  'name' | 'serial' | 'classId' | 'attrs' | 'model' | 'osProduct' | 'osRelease' | 'osEdition' | 'warrantyUntil' | 'eolUntil'>
+  'name' | 'serial' | 'classId' | 'attrs' | 'model' | 'osProduct' | 'osRelease' | 'osEdition' | 'osDetail' | 'warrantyUntil' | 'eolUntil'>
 
 const DESCRIPTIVE_KEYS: (keyof Descriptive)[] = [
-  'name', 'serial', 'classId', 'attrs', 'model', 'osProduct', 'osRelease', 'osEdition', 'warrantyUntil', 'eolUntil',
+  'name', 'serial', 'classId', 'attrs', 'model', 'osProduct', 'osRelease', 'osEdition', 'osDetail', 'warrantyUntil', 'eolUntil',
 ]
+
+/** 되돌리기가 복원하는 칸 — 가져오는 칸과 OS 상세 버전의 기록일(13-444 · R-414 "가져오기 취소는 두 값을 모두 복원") */
+const REVERT_KEYS: (keyof Asset)[] = [...DESCRIPTIVE_KEYS, 'osDetailAt']
 
 /** 신규 행. 자산번호가 적혀 있으면 그 번호, 비면 양식대로 발급(2026-11-07). 재고로 등록한다. */
 export async function registerImported(
@@ -37,6 +42,8 @@ export async function registerImported(
   }
   const created = await repos.asset.create({
     ...input.fields,
+    // 기록일은 받지 않는다 — 값이 있으면 오늘(13-444 · R-414)
+    ...nextOsDetail({ osDetail: null, osDetailAt: null }, input.fields.osDetail, kstToday()),
     assetNo: input.assetNo ?? (await repos.assetNo.issue(input.classCode)),
     opStatus: 'IN_STOCK', incidentStatus: 'NONE', auditUnchecked: false,
     holderId: null, cia: STOCK_CIA, ciaSource: 'INHERITED', inheritedFrom: null,
@@ -91,7 +98,7 @@ export async function updateImported(
     const dup = await repos.asset.findBySerial(input.fields.serial)
     if (dup && dup.id !== before.id) throw new Conflict(`시리얼 ${input.fields.serial} 은 이미 ${dup.assetNo} 에 등록되어 있습니다.`)
   }
-  const after = { ...before, ...input.fields, version: input.version }
+  const after = { ...before, ...input.fields, ...nextOsDetail(before, input.fields.osDetail, kstToday()), version: input.version }
   await repos.asset.save(after)
   await repos.event.append({
     assetId: before.id, type: 'IMPORT_UPDATE', before, after: { ...after, version: input.version + 1 },
@@ -164,7 +171,7 @@ export async function revertImported(
     const was = (ev.before ?? {}) as Record<string, unknown>
     const before = await repos.asset.findById(r.assetId)
     if (!before) throw new NotFound(r.assetId)
-    const restored = Object.fromEntries(DESCRIPTIVE_KEYS.map((k) => [k, was[k] ?? (k === 'attrs' ? {} : null)])) as Descriptive
+    const restored = Object.fromEntries(REVERT_KEYS.map((k) => [k, was[k] ?? (k === 'attrs' ? {} : null)])) as Partial<Asset>
     const after = { ...before, ...restored }
     await repos.asset.save(after)
     await repos.event.append({

@@ -9,6 +9,7 @@ import type { AssetDetailDto } from '../dto'
 import { ko } from '../locales/ko'
 import { domainCheckText, managerText } from '@/core/locales/ko'
 import { DOMAIN_EXPIRES_KEY, DOMAIN_KEYS, autoKeysOf } from '@/core/domain/domain-check'
+import { OS_DETAIL_MAX } from '@/core/domain/asset/os-detail'
 import { showDate } from '@/core/ui/date'
 import { PersonPick } from '@/core/ui/person-pick'
 import { DateInput } from '@/core/ui/date-input'
@@ -95,6 +96,7 @@ export function AssetForm({
     serial: asset?.serial ?? '',
     model: asset?.model ?? '',
     osProduct: asset?.osProduct ?? '',
+    osDetail: asset?.osDetail ?? '',
     osRelease: asset?.osRelease ?? '',
     osEdition: asset?.osEdition ?? '',
     warrantyUntil: asset?.warrantyUntil ?? '',
@@ -152,6 +154,7 @@ export function AssetForm({
       attrs,
       model: f.model.trim() || null,
       osProduct: f.osProduct.trim() || null,
+      osDetail: f.osDetail.trim() || null,
       osRelease: f.osRelease.trim() || null,
       osEdition: f.osEdition.trim() || null,
       warrantyUntil: f.warrantyUntil || null,
@@ -245,6 +248,13 @@ export function AssetForm({
           <label htmlFor="osProduct">{ko.fieldOsProduct}</label>
           <input id="osProduct" value={f.osProduct} maxLength={60} placeholder="macos / windows / ubuntu"
             onChange={(e) => setF({ ...f, osProduct: e.target.value })} />
+        </div>
+        <div>
+          {/* OS 상세 버전(screens/lifecycle "OS 상세 버전", 13-444 · R-414) — 영문이 섞이므로 inputmode 를 주지 않는다. 기록일은 서버가 정한다 */}
+          <label htmlFor="osDetail">{ko.fieldOsDetail}</label>
+          <input id="osDetail" value={f.osDetail} maxLength={OS_DETAIL_MAX} placeholder={ko.osDetailPlaceholder}
+            autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+            onChange={(e) => setF({ ...f, osDetail: e.target.value })} />
         </div>
         <div>
           <label htmlFor="osRelease">{ko.fieldOsRelease}</label>

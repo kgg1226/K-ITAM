@@ -47,6 +47,12 @@ export type Asset = {
   osRelease: string | null
   osEdition: string | null
   /**
+   * OS 상세 버전(빌드 번호)과 기록일(YYYY-MM-DD, 02-data-model `asset.osDetail`, 03-decisions 13-444 · 리뷰 R-414). 함께 있거나 함께
+   * 비어 있다. 기록일은 값이 변경될 때 서버가 정한다(`core/domain/asset/os-detail.ts` `nextOsDetail`).
+   */
+  osDetail: string | null
+  osDetailAt: string | null
+  /**
    * 개별 구매가(원, 정수 문자열)와 취득일 — 연동한 일회성 계약이 없을 때만 쓴다(02-data-model `asset.purchasePrice`,
    * 03-decisions 7-3). 쓰는 것은 `cost` 가 core 창구(`core/app/asset/purchase.ts`)로만 한다. 이력의 전 · 후에 자산 전체를
    * 담으므로 문자열로 둔다 — bigint 는 JSON 으로 바뀌지 않는다.

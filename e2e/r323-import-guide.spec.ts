@@ -23,7 +23,7 @@ async function post<T = { id: string; version: number }>(page: Page, url: string
 
 /** 종류마다 화면이 보여야 할 태그 · 숫자 태그 · 대조 칸 결과(screens/integrity 표 그대로) */
 const KINDS = [
-  { kind: 'asset', tags: ['UTF-8', '1MB · 2,000행', '빈 칸 = 그대로'], more: ['가져오지 않는 칸', 6, '관리 책임자'], results: ['변경 · 변경된 칸만', '신규', '충돌 · 제외'], tone: 'is-warn' },
+  { kind: 'asset', tags: ['UTF-8', '1MB · 2,000행', '빈 칸 = 그대로'], more: ['가져오지 않는 칸', 7, '관리 책임자'], results: ['변경 · 변경된 칸만', '신규', '충돌 · 제외'], tone: 'is-warn' },
   { kind: 'people', tags: ['UTF-8', '1MB · 2,000행', '직책 빈 칸 = 그대로'], more: ['먼저 등록할 것', 2, '직무'], results: ['변경 · 변경된 칸만', '신규', '오류 · 제외'], tone: 'is-error' },
   { kind: 'training', tags: ['UTF-8', '1MB · 2,000행'], more: ['날짜 형식', 2, 'YYYY/MM/DD'], results: ['이수', '미등록 · 제외'], tone: 'is-muted' },
   { kind: 'purchase', tags: ['UTF-8', '1MB · 2,000행', '빈 칸 = 그대로'], more: null, results: ['변경 · 변경된 칸만', '계약 연결 · 제외', '오류 · 제외'], tone: 'is-error' },

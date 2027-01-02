@@ -130,6 +130,8 @@ export type AssetEventDto = {
   siteWork?: { kind: string; worker: 'PERSON' | 'VENDOR'; approver: string | null; title: string }
   /** 보안 상태 수집(`ENDPOINT_SYNC`, 03-flows 6) — OS 이전 → 새 · 암호화 이전 → 새. 바뀐 쪽만 */
   endpointSync?: { os: { from: string; to: string } | null; enc: { from: boolean | null; to: boolean | null } | null }
+  /** OS 상세 버전 이전 → 새(13-444 · R-414) — 직접 수정 · CSV · 수집. 값이 없으면 "—" */
+  osDetail?: { from: string; to: string }
 }
 
 /**
@@ -204,6 +206,11 @@ export type AssetDetailDto = {
   osProduct: string | null
   osRelease: string | null
   osEdition: string | null
+  /** OS 상세 버전과 기록일(YYYY-MM-DD, 13-444 · R-414). 함께 있거나 함께 비어 있다 */
+  osDetail: string | null
+  osDetailAt: string | null
+  /** "자동" 태그 — 값이 마지막으로 수집한 값과 같을 때 마지막 수집의 한국 날짜. 아니면 null */
+  osDetailAuto: string | null
   /** 다음에 누를 수 있는 동작만 담는다. 화면이 전이표를 다시 알 필요가 없다. */
   allowed: ('ASSIGN' | 'RETURN' | 'WIPE_DONE' | 'REPAIR_IN' | 'REPAIR_OUT' | 'DISPOSE')[]
   /** 관리 책임자 · 이관 대기(03-flows 21). 맡은 사람이 없으면 null */

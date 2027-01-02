@@ -8,7 +8,7 @@ import { canManageEol } from '@/core/domain/auth/policy'
 import { listEolAssets, listHwSupport } from '../service'
 import Link from 'next/link'
 import { ko } from '../locales/ko'
-import { assetHref, personHref } from '@/core/ui/links'
+import { assetHref, assetListHref, personHref } from '@/core/ui/links'
 import { ConfirmButton, HwEditor } from './eol-actions'
 import { reasonLine } from '../rules'
 import { osEditionText } from '@/core/locales/ko'
@@ -53,6 +53,13 @@ export default async function EolListPage(props: { params: Promise<{ locale: str
       {/* 판정하지 못한 자산. 목록에 올리지 않으므로 여기서 세어 알린다. */}
       {summary.notCollected > 0 && (
         <p className="eol__warn">{ko.notCollectedCount(summary.notCollected, summary.fetchedOn)}</p>
+      )}
+      {/* OS 상세 버전이 없는 자산(screens/eol "OS 상세 버전이 없는 자산", 13-444 · R-414) — 건수가 자산 목록 링크. 0대이면 없다 */}
+      {summary.osDetailNone > 0 && (
+        <p className="eol__detail-none">
+          {ko.osDetailNone}{' '}
+          <Link className="num" href={assetListHref(locale, { osDetail: 'none' })}>{ko.osDetailNoneCount(summary.osDetailNone)}</Link>
+        </p>
       )}
 
       {rows.length === 0 ? (
