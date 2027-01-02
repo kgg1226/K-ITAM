@@ -1,6 +1,6 @@
 # 07 권한 — 코드
 
-> v1.1 · 2026-12-29 · 문체 정리(03-decisions 13-384) · `07-permissions.md` 에서 분리했다(03-decisions 13-382). 다른 절의 위치는 그 문서의 "문서 구성" 표에 있다.
+> v1.2 · 2027-01-02 · `isHiddenFromReaders`(13-466). v1.1 · 2026-12-29 · 문체 정리(03-decisions 13-384) · `07-permissions.md` 에서 분리했다(03-decisions 13-382). 다른 절의 위치는 그 문서의 "문서 구성" 표에 있다.
 
 ## 코드
 
@@ -20,7 +20,7 @@ export type Ctx = {
   /** 실제 권한. 그룹과 개별 추가를 항목마다 최댓값으로 합친 것. requireCtx 가 요청마다 한 번 읽는다 */
   perms: Readonly<Record<Area, Level>>
   /** 정보 공개 범위의 저장값. 줄이 없으면 모듈이 선언한 기본값을 쓴다 */
-  visibility: Readonly<Record<string, { general: boolean; manager: boolean }>>
+  visibility: Readonly<Record<string, { general: boolean; manager: boolean; reader?: boolean }>>
   /** IP 제한 대상으로 지정되었는가(ip_restricted_user). 최고 관리자는 이 값과 관계없이 대상이다 — 03-decisions 7-8 */
   ipRestricted: boolean
 }
@@ -87,12 +87,18 @@ export const canManagePermissions = (ctx: Ctx) => isSuperadmin(ctx)
 /**
  * 정보 공개 범위. 필드 설명(f)은 그 정보를 가진 모듈이 선언한다.
  * 권한이 있는 사람은 늘 보고, 관리 책임자와 일반 사용자는 설정값(없으면 기본값)을 따른다.
+ * 예외는 조회 권한이 있는 사람에게도 숨긴 정보다 — 최고 관리자만 본다.
  */
 export const canSeeField = (ctx: Ctx, f: FieldSpec, o?: { managerId: string | null }) => {
+  if (isHiddenFromReaders(ctx, f)) return false
   if (canRead(ctx, f.area)) return true
   const v = ctx.visibility[f.key] ?? f.defaults
   return o && manages(ctx, o) ? v.manager : v.general
 }
+
+/** 조회 권한이 있는 사람에게도 숨긴 정보인가(07-permissions-users, 2027-01-02). 선언에 `readersOnly` 가 있는 정보만 */
+export const isHiddenFromReaders = (ctx: Ctx, f: FieldSpec) =>
+  f.readersOnly === true && !isSuperadmin(ctx) && ctx.visibility[f.key]?.reader === false
 ```
 
 - **이름 예외**(2026-11-24, 05-questions X-2). 아래는 "이름과 호출 지점은 그대로" 의 예외로 새로 두거나 나눈다 — `canRegisterAsset`(객체 없는 등록 · 목록 버튼), `canDeleteAttachment`(올리기와 삭제를 가름), `canManageJobGrade`(`canManageDirectory` 에서 직무를 뗌), `canReadIpGuard` · `canAddIpAllow`(8-1), `canSetSuperadmin`(8-2), `canAssignManager` · `canAcceptManager`(8-3), `canReceive`(역할 대신 항목으로 받는 사람을 선택함), `canDeleteSoftware` · `canDeleteOrg` · `canDeleteJobRole` · `canDeleteClassification` · `canReadLoss` · `canReadAudit` · `canReadExports`(U3-9 — 조회 · 삭제 단계), `canRequestAccount`(U5-8 — 요청 보내기 · 자기 요청 취소), `canReadCompany` · `canEditCompany` · `canReadNotifySettings` · `canOpenAdminSettings`(2026-11-24, U-6 — 관리자 설정의 탭과 "조회" 태그. 테스트 발송 · Slack 발송 켜기는 `canAssignNotification` 그대로). 다른 이름을 지어내지 않는다.

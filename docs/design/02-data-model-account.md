@@ -11,7 +11,7 @@ id, name, vendor, type(saas / internal / package), note?, **managerId?**, **mana
 | `managerId` | person. **관리 책임자**(2026-11-23, U-9). 그 소프트웨어의 할당·해제와 요청 처리를 한다(07-permissions). 변경하면 `change_log` 에 남는다. 담당자가 퇴사해도 **비우지 않는다** — 소프트웨어 목록 '관리 책임자 재지정 필요' 에 나온다(U5-7 · 13-167) |
 | `managerPendingId` | person. 이관을 기다리는 관리 책임자(2026-11-24, 03-decisions 8-3). 자산의 같은 컬럼과 같다 |
 | `companyWide` | **전사 공통** 표시. 켜면 직무와 상관없이 모든 재직자의 기본 라이선스로 본다(임직원 상세의 "할당 근거 · 전사 공통"). 기본 `false` |
-| `expectedRaisePct` | **관리자가 입력한 내년 예상 인상률(%)**(2026-12-04, 03-decisions 13-189). 소수 한 자리, −50 ~ 100. 있으면 재무 "내년 예상" 이 갱신 기록 · 회사 평균 · 소비자물가 대신 이 값을 쓴다. 변경하면 `change_log`. 소유 모듈은 account 지만 화면은 `cost.amount` 가 있을 때만 보인다 |
+| `expectedRaisePct` | **관리자가 입력한 내년 예상 인상률(%)**(2026-12-04, 03-decisions 13-189). 소수 한 자리, −50 ~ 100. 있으면 재무 "내년 예상" 이 갱신 기록 · 회사 평균 · 소비자물가 대신 이 값을 쓴다. 변경하면 `change_log`. 소유 모듈은 account 지만 화면은 `cost.amount` 가 보이고 내년 예상 비용(`cost.forecast`)이 숨김이 아닐 때만 표시한다 |
 
 내부 시스템도 포함한다. 시트 수는 없어도 관리자/사용자 계정이 나뉘기 때문이다.
 

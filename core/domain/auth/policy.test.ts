@@ -156,7 +156,9 @@ describe('옛 ADMIN 과 기본 그룹 "자산 담당자"', () => {
       // 정기 점검 자동 완료(13-385 ④ · 리뷰 R-317) — 출처마다 다르다. 아래 따로 본다
       'canAutoCompleteCheck',
       // 변경 이력 대상 링크(13-404 ④ · 리뷰 R-357) — 대상 종류마다 그 상세의 조회 판정을 따른다. 아래 따로 본다
-      'canOpenChangeTarget']
+      'canOpenChangeTarget',
+      // 조회 권한이 있는 사람에게도 숨긴 정보(리뷰 R-432) — 정보 공개 범위의 저장값을 본다. 아래 canSeeField 와 함께 본다
+      'isHiddenFromReaders']
     const exported = Object.entries(policy).filter(([, v]) => typeof v === 'function').map(([k]) => k).sort()
     expect(exported).toEqual([...WAS_ADMIN, ...COST_EDIT, ...SUPER_ONLY, ...Object.keys(ADMIN_SETTINGS), ...JOB_GRADE_READ, ...always, ...special].sort())
   })
@@ -265,6 +267,33 @@ describe('정보 공개 범위 — canSeeField(07-permissions "정보 공개 범
     expect(policy.canSeeField(off, loginId, { managerId: 'p1' })).toBe(false)
     // 사람 연결이 없는 계정은 누구의 관리 책임자도 아니다 — 비어 있는 책임자와 맞아떨어지지 않는다
     expect(policy.canSeeField(asUser('u', null), loginId, { managerId: null })).toBe(false)
+  })
+
+  describe('조회 권한이 있는 사람에게도 숨기는 정보(readersOnly, 리뷰 R-432)', () => {
+    const forecast = { key: 'cost.forecast', area: 'cost', defaults: { general: false, manager: false }, readersOnly: true } as const
+    const hide = { 'cost.forecast': { general: false, manager: false, reader: false } }
+    const show = { 'cost.forecast': { general: false, manager: false, reader: true } }
+    const top = asCtx('u', { cost: 3 }, 'p1')
+
+    it('저장값이 없거나 보임이면 지금처럼 조회 권한이 있는 사람에게 보인다', () => {
+      for (const ctx of [asCtx('u', { cost: 1 }), top, asSuper('u'), SYSTEM_CTX]) {
+        expect([policy.canSeeField(ctx, forecast), policy.isHiddenFromReaders(ctx, forecast)]).toEqual([true, false])
+        expect(policy.canSeeField(withVisibility(ctx, show), forecast)).toBe(true)
+      }
+      expect(policy.canSeeField(asUser('u', 'p1'), forecast)).toBe(false)
+    })
+
+    it('숨김이면 비용 권한의 최고 단계 · 그 객체의 관리 책임자도 보지 못하고 최고 관리자만 본다', () => {
+      for (const ctx of [asCtx('u', { cost: 1 }), top, asUser('u', 'p1')]) {
+        const c = withVisibility(ctx, hide)
+        expect([policy.canSeeField(c, forecast, { managerId: 'p1' }), policy.isHiddenFromReaders(c, forecast)]).toEqual([false, true])
+      }
+      expect(policy.canSeeField(withVisibility(asSuper('u'), hide), forecast)).toBe(true)
+    })
+
+    it('선언하지 않은 정보는 저장값에 `reader` 가 섞여 있어도 항상 보인다', () => {
+      expect(policy.canSeeField(withVisibility(top, { 'cost.amount': { general: false, manager: false, reader: false } }), cost)).toBe(true)
+    })
   })
 })
 

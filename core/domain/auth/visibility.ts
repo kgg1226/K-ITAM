@@ -27,6 +27,11 @@ export type FieldSpec = {
   description?: string
   /** 저장값이 없을 때. 일반 사용자 · 그 객체의 관리 책임자(07-permissions — 열쇠 이름은 U4-6) */
   defaults: { general: boolean; manager: boolean }
+  /**
+   * 항목 조회 권한이 있는 사람에게도 숨길 수 있는 정보(07-permissions "조회 권한이 있는 사람에게도 숨기는 정보"). 그 정보의 화면이
+   * 항목 조회 권한부터 요구하므로 일반 사용자 · 관리 책임자 칸은 "—" 이고, 마지막 칸이 "항상 보임" 대신 스위치다. 기본은 보임.
+   */
+  readersOnly?: true
   /** 개인정보 — 공개로 바꾸면 저장 전에 한 번 더 확인한다 */
   pii?: boolean
 }
@@ -56,7 +61,8 @@ export function parseVisibility(raw: unknown): Record<string, VisibilityValue> {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return {}
   const out: Record<string, VisibilityValue> = {}
   for (const [k, v] of Object.entries(raw)) {
-    if (isValue(v)) out[k] = { general: v.general, manager: v.manager }
+    if (!isValue(v)) continue
+    out[k] = { general: v.general, manager: v.manager, ...(typeof v.reader === 'boolean' ? { reader: v.reader } : {}) }
   }
   return out
 }

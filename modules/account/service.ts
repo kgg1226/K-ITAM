@@ -5,7 +5,7 @@ import type { FilterOp } from '@/core/domain/multi-filter'
 import { SYSTEM_CTX, type Ctx } from '@/core/domain/auth/ctx'
 import {
   canAcceptManager, canAssignManager, canDeleteSoftware, canManageAccount, canManageAccountOf, canManageJobGrade, canReadAllAccounts,
-  canRequestAccount, canReadSoftware, canSeeCost, canSeeField, isSuperadmin,
+  canRequestAccount, canReadSoftware, canSeeCost, canSeeField, isHiddenFromReaders, isSuperadmin,
 } from '@/core/domain/auth/policy'
 import { parseRaise } from '@/core/domain/raise'
 import { seatOverAfter } from '@/core/domain/seat'
@@ -55,7 +55,7 @@ import type {
   SoftwareReviewDto,
   SeatChecksDto, SeatConnectionDto, SeatSkuChoiceDto, SoftwareSeatAutoDto, UnlistedAppRowDto, UnlistedAppsDto,
 } from './dto'
-import { fields, managerFilterOf } from './visibility'
+import { fields, forecastRef, managerFilterOf } from './visibility'
 import { ko } from './locales/ko'
 import type { IntegrationStatus } from '@/core/domain/integration'
 import { partText } from '@/core/infra/text-match'
@@ -623,10 +623,11 @@ export async function updateSoftware(
   const name = input.name?.trim()
   if (input.name !== undefined && !name) throw new Invalid('이름을 입력해야 합니다.')
   // 내년 예상 인상률(02-data-model `expectedRaisePct`, 03-decisions 13-189, 리뷰 R-101) — 금액을 보는 칸이라 화면은 비용을 볼 때만 연다.
-  // 쓰기도 같은 판정: `cost` 조회 권한이 없으면 이 칸을 받지 않는다(조회를 숨긴 사람에게 칸이 있다는 것도 알리지 않는다 — 다른 칸은 그대로 고친다)
+  // 쓰기도 같은 판정: `cost` 조회 권한이 없거나 내년 예상 비용(`cost.forecast`)이 숨김이면 이 칸을 받지 않는다(조회를 숨긴 사람에게 칸이 있다는
+  // 것도 알리지 않는다 — 다른 칸은 그대로 고친다)
   let raise: number | null | undefined
   if (input.expectedRaisePct !== undefined) {
-    if (!canSeeCost(ctx)) throw new Forbidden()
+    if (!canSeeCost(ctx) || isHiddenFromReaders(ctx, forecastRef)) throw new Forbidden()
     raise = input.expectedRaisePct === null ? null : parseRaise(input.expectedRaisePct)
     if (raise === undefined) throw new Invalid('내년 예상 인상률은 -50 ~ 100 사이의 숫자로, 소수 한 자리까지 입력합니다. 비우면 자동으로 정합니다.')
   }

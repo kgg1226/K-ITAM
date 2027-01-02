@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest'
 import type { FieldSpec } from '@/core/domain/auth/visibility'
 import { slots } from '@/modules'
 import { fields as lifecycleFields } from '@/modules/lifecycle/visibility'
-import { fields as accountFields } from '@/modules/account/visibility'
+import { fields as accountFields, forecastRef } from '@/modules/account/visibility'
+import { fields as costFields } from '@/modules/cost/visibility'
 import { accountHolderRef, assetHolderRef } from '@/modules/directory/visibility'
 import { readDoc } from './doc-text'
 
@@ -48,18 +49,26 @@ const byKey = (rows: Row[]) => [...rows].sort((a, b) => a.key.localeCompare(b.ke
 describe('정보 공개 범위 — 모듈 선언이 07-permissions 기본값 표와 같다', () => {
   const md = readDoc('docs/design/07-permissions.md')
 
-  it('표 17줄과 선언 17줄이 열쇠 · 묶음 · 기본값 · 항목 · 가진 모듈까지 같다', () => {
+  it('표 18줄과 선언 18줄이 열쇠 · 묶음 · 기본값 · 항목 · 가진 모듈까지 같다', () => {
     const table = tableRows(md)
-    expect(table).toHaveLength(17)
+    expect(table).toHaveLength(18)
     expect(byKey(declared())).toEqual(byKey(table))
   })
 
   it('비용 정보(항목 cost)는 모두 기본 숨김이다 — 일반 사용자 · 관리 책임자 둘 다(03-decisions 7-6)', () => {
     const cost = declared().filter((r) => r.area === 'cost')
     expect(cost.map((r) => r.key).sort()).toEqual([
-      'cost.amount', 'cost.dashHardware', 'cost.dashSoftware', 'cost.purchase', 'cost.replacement', 'software.planPrice',
+      'cost.amount', 'cost.dashHardware', 'cost.dashSoftware', 'cost.forecast', 'cost.purchase', 'cost.replacement', 'software.planPrice',
     ])
     for (const r of cost) expect([r.key, r.general, r.manager]).toEqual([r.key, false, false])
+  })
+
+  it('조회 권한이 있는 사람에게도 숨길 수 있는 정보는 07 의 그 절이 적은 것뿐이다(리뷰 R-432)', () => {
+    const line = md.split('\n').find((l) => l.startsWith('**조회 권한이 있는 사람에게도 숨기는 정보**'))
+    const written = /대상은 ((?:`[a-zA-Z.]+`(?: · )?)+)/.exec(line ?? '')?.[1]
+    expect(written, '07-permissions 에서 "대상은 `키`" 를 찾지 못했다').toBeTruthy()
+    const only = slots.flatMap((x) => (x.visibility ?? []).filter((f: FieldSpec) => f.readersOnly).map((f) => f.key))
+    expect(only).toEqual([...written!.matchAll(/`([^`]+)`/g)].map((m) => m[1]))
   })
 
   it('검사가 일한다 — 기본값 하나를 바꾼 표 · 줄이 빠진 표를 잡는다', () => {
@@ -67,7 +76,7 @@ describe('정보 공개 범위 — 모듈 선언이 07-permissions 기본값 표
     expect(flipped).not.toBe(md)
     expect(byKey(declared())).not.toEqual(byKey(tableRows(flipped)))
     const dropped = md.replace(/\| \| 시리얼 `asset\.serial`[^\n]*\n/, '')
-    expect(tableRows(dropped)).toHaveLength(16)
+    expect(tableRows(dropped)).toHaveLength(17)
   })
 })
 
@@ -82,12 +91,17 @@ describe('참조용 사본 — 아래 층이 위 층 정보의 파생값을 보�
     expect(pick(accountHolderRef)).toEqual(pick(accountFields.holder))
   })
 
+  it('account 의 cost.forecast 사본이 cost 의 선언과 열쇠 · 항목 · 기본값 · readersOnly 까지 같다(리뷰 R-432 — 소프트웨어 수정의 내년 예상 인상률)', () => {
+    expect({ ...pick(forecastRef), readersOnly: forecastRef.readersOnly }).toEqual({ ...pick(costFields.forecast), readersOnly: costFields.forecast.readersOnly })
+  })
+
   it('사본은 slot 으로 넘어가지 않는다 — 화면의 줄과 저장값은 가진 모듈의 것 하나다', () => {
     const directory = slots.find((s) => s.id === 'directory')!
     expect((directory.visibility ?? []).map((f) => f.key)).not.toContain('asset.holder')
     expect((directory.visibility ?? []).map((f) => f.key)).not.toContain('software.holder')
     expect(declared().filter((r) => r.key === 'asset.holder').map((r) => r.module)).toEqual(['lifecycle'])
     expect(declared().filter((r) => r.key === 'software.holder').map((r) => r.module)).toEqual(['account'])
+    expect(declared().filter((r) => r.key === 'cost.forecast').map((r) => r.module)).toEqual(['cost'])
   })
 
   it('검사가 일한다 — 기본값이 어긋난 사본을 잡는다', () => {

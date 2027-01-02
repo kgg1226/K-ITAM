@@ -28,7 +28,7 @@ const manages = (ctx: Ctx, o: { managerId?: string | null }) =>
 /**
  * 그 정보가 보이는가(07-permissions "정보 공개 범위"). 선언(f)은 그 정보를 가진 모듈이 `visibility.ts` 에 적는다.
  *
- * - 그 항목의 조회 권한이 있으면 늘 보인다. 최고 관리자도 같다.
+ * - 그 항목의 조회 권한이 있으면 늘 보인다. 최고 관리자도 같다. 조회 권한이 있는 사람에게도 숨긴 정보(`isHiddenFromReaders`)만 예외다.
  * - **본인 예외**(05-questions U4-3) — 객체의 사용자가 본인이면 보인다. 부르는 쪽은 `asset.holder` 를 판정할 때만
  *   `holderId` 를 넘긴다 — 일련번호 같은 다른 칸에는 넘기지 않는다.
  * - 그 객체의 관리 책임자는 관리 책임자 칸을, 그 밖은 일반 사용자 칸을 따른다. 저장값이 없으면 선언의 기본값이다.
@@ -36,14 +36,22 @@ const manages = (ctx: Ctx, o: { managerId?: string | null }) =>
  */
 export const canSeeField = (
   ctx: Ctx,
-  f: Pick<FieldSpec, 'key' | 'area' | 'defaults'>,
+  f: Pick<FieldSpec, 'key' | 'area' | 'defaults' | 'readersOnly'>,
   o?: { managerId?: string | null; holderId?: string | null },
 ) => {
+  if (isHiddenFromReaders(ctx, f)) return false
   if (canRead(ctx, f.area)) return true
   if (o?.holderId != null && ctx.personId !== null && o.holderId === ctx.personId) return true
   const v = ctx.visibility[f.key] ?? f.defaults
   return o && manages(ctx, o) ? v.manager : v.general
 }
+
+/**
+ * 항목 조회 권한이 있는 사람에게도 숨긴 정보인가(07-permissions "조회 권한이 있는 사람에게도 숨기는 정보"). 선언에 `readersOnly` 가 있고
+ * 최고 관리자가 숨김으로 저장했을 때만 참이며, 참이면 최고 관리자만 본다. 저장값이 없으면 보임이다.
+ */
+export const isHiddenFromReaders = (ctx: Ctx, f: Pick<FieldSpec, 'key' | 'readersOnly'>) =>
+  f.readersOnly === true && !isSuperadmin(ctx) && ctx.visibility[f.key]?.reader === false
 
 // ── 분류 · 변경 이력 · 임직원 ─────────────────────────
 
