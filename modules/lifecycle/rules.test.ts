@@ -794,7 +794,7 @@ describe('assetListKeep', () => {
   const full: Record<(typeof ASSET_QUERY_KEYS)[number], string> = {
     classId: 'c1', status: 'IN_USE', statusOp: 'and', opStatus: 'IN_USE', holderId: P, orgId: 'o1', warranty: 'month', eol: 'thisYear',
     auditUnchecked: '1', managerLeft: '1', managerId: P, attrEmpty: 'def-1', q: '노트북', media: '1', carry: '1', security: 'fail',
-    cloud: 'missing', domain: 'fail', recovery: 'none', mark: 'candidate', location: 'l1', due: 'warranty',
+    cloud: 'missing', domain: 'fail', recovery: 'none', mark: 'candidate', location: 'l1', due: 'warranty', osDetail: 'none',
   }
   const keyOf = (k: string) => (k === 'opStatus' ? 'status' : k)
 

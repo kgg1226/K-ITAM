@@ -127,7 +127,7 @@ function ClassMove({ node, rows, onClose, onMoved }: {
             <dd>{impact.assets}</dd>
           </dl>
           {impact.blocked ? (
-            <p className="classification__error" role="alert">{ko.moveBlocked[impact.blocked]}</p>
+            <p className="classification__error" role="alert">{ko.moveBlockedText(impact)}</p>
           ) : (
             <>
               <AttrLines title={ko.moveRemoved} items={impact.removed} unit={ko.moveRemovedCount} />
@@ -331,6 +331,10 @@ export function ClassAdd({ rows, preview, base }: { rows: ClassRow[]; preview: A
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  // 자산이 있는 분류를 상위로 고르면 바로 이유와 세분화 순서를 보이고 [추가]를 잠근다(03-flows 20 "하위 분류를 추가할 때", 리뷰 R-425).
+  // 서버가 같은 문장으로 다시 확인한다 — 이 안내는 이름 · 코드를 다 입력한 뒤에 거절되는 것을 막는다.
+  const parent = rows.find(({ node }) => node.id === parentId)?.node
+  const held = parent && parent.ownAssets.total > 0 ? ko.classHasAssets('add', parent.name, parent.ownAssets) : ''
 
   async function add(e: React.FormEvent) {
     e.preventDefault()
@@ -356,7 +360,8 @@ export function ClassAdd({ rows, preview, base }: { rows: ClassRow[]; preview: A
         </div>
         <div>
           <label htmlFor="class-new-parent">{ko.parentLabel}</label>
-          <select id="class-new-parent" value={parentId} onChange={(e) => setParentId(e.target.value)}>
+          <select id="class-new-parent" value={parentId} onChange={(e) => { setParentId(e.target.value); setError('') }}
+            aria-invalid={held ? true : undefined} aria-describedby={held ? 'class-new-parent-held' : undefined}>
             <option value="">{ko.parentRoot}</option>
             {rows
               .filter(({ node }) => node.level < 3)
@@ -374,10 +379,11 @@ export function ClassAdd({ rows, preview, base }: { rows: ClassRow[]; preview: A
       </div>
       {/* 새 분류는 만들 때 말단이다 */}
       <NextNo preview={preview} code={code} />
+      {held && <p id="class-new-parent-held" className="classification__error" role="alert">{held}</p>}
       {error && <p className="classification__error" role="alert">{error}</p>}
       <div className="side-card__actions">
         <Link className="btn" href={base} scroll={false} data-leave-ok>{ko.cancel}</Link>
-        <button type="submit" className="btn btn--primary" disabled={busy}>{ko.add}</button>
+        <button type="submit" className="btn btn--primary" disabled={busy || held !== ''}>{ko.add}</button>
       </div>
     </form>
   )

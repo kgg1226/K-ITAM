@@ -5,6 +5,7 @@ import { cleanDb as clean } from '@/tests/db/clean'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { Conflict, Invalid, NotFound } from '@/core/domain/errors'
 import { dayToDate, kstToday, shiftDays } from '@/core/domain/day'
+import { cp949Csv } from '@/tests/cp949'
 import { toCsv } from '@/core/domain/csv/write'
 import { createPeriodicCheck, listPeriodicChecks } from '@/core/app/record/periodic-check'
 import {
@@ -122,6 +123,17 @@ describe('교육 이수 가져오기', () => {
     expect((await listPeople(admin, { security: 'pledge' })).map((x) => x.id).sort()).toEqual([a.id, b.id].sort())
     // 권한 없으면 필터는 무시된다
     expect((await listPeople(user, { security: 'training' })).length).toBe(2)
+  })
+
+  it('엑셀의 "CSV(쉼표로 분리)" 파일(CP949) — UTF-8 파일과 같은 판정, 이름이 다른 열은 알린다(13-445 · 리뷰 R-415)', async () => {
+    await seed()
+    const head = ['이메일', '이수일', '교육 과정명']
+    const rows = [['haneul.kim@example.com', thisYear, '정보보호 기본 교육'], ['nobody@example.com', thisYear, '똠방 과정']]
+    const p = await getTrainingImportPreview(admin, cp949Csv(head, rows))
+    expect(p).toEqual(await getTrainingImportPreview(admin, new TextEncoder().encode(toCsv(head, rows))))
+    expect(p.counts).toEqual({ done: 1, unknown: 1, error: 0 })
+    expect(p.unknown).toEqual(['교육 과정명'])
+    await expect(getTrainingImportPreview(admin, Uint8Array.of(0x41, 0xb0))).rejects.toThrow('CSV 파일을 읽을 수 없습니다. 엑셀에서 CSV 형식으로 다시 저장하십시오.')
   })
 
   it('같은 파일을 다시 적용해도 줄이 늘지 않고, 정기 점검은 이미 완료라 다시 만들지 않는다', async () => {

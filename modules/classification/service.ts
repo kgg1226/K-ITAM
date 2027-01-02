@@ -10,7 +10,7 @@ import { isFeatureOn } from '@/core/domain/features'
 import { writeChangeLog, writeSystemChangeLog } from '@/core/app/record/change-log'
 import { cloudProviderOf } from '@/core/domain/cloud/parse'
 import {
-  countAssetsInClass, countLiveAssetsByClass, listAssetAttrsInClasses, listAssetValuesInClasses,
+  countAssetsByClass, countAssetsInClass, countAssetsOfClass, listAssetAttrsInClasses, listAssetValuesInClasses,
 } from '@/core/app/asset/by-class'
 import { peekAssetNo } from '@/core/app/settings/company'
 import type {
@@ -106,15 +106,18 @@ function assertSelectOptions(type: AttrType, options: string[] | null | undefine
 /**
  * 분류 트리. 숫자(`assetCount`)는 그 분류와 하위 분류 전체의 자산 수이고 폐기는 뺀다(03-decisions 13-45) — 자산은 말단에만 붙으므로
  * 분류마다 한 번에 세고(core 창구 — 자산 표는 위 층의 것이다) 트리를 아래에서 위로 더한다.
+ * `ownAssets` 는 그 분류에 직접 붙은 수(폐기 포함)다 — 분류 추가 칸이 상위를 고른 즉시 안내한다(리뷰 R-425).
  */
 export async function listClassTree(ctx: Ctx): Promise<ClassNodeDto[]> {
   requireRead(ctx)
   const [rows, direct] = await Promise.all([
     prisma.classification.findMany({ orderBy: [{ level: 'asc' }, { order: 'asc' }, { name: 'asc' }] }),
-    countLiveAssetsByClass(prisma),
+    countAssetsByClass(prisma),
   ])
   const nodes = new Map<string, ClassNodeDto>()
-  for (const r of rows) nodes.set(r.id, { ...toDto(r), children: [], assetCount: 0 })
+  for (const r of rows) {
+    nodes.set(r.id, { ...toDto(r), children: [], assetCount: 0, ownAssets: direct.get(r.id) ?? { total: 0, disposed: 0 } })
+  }
 
   const roots: ClassNodeDto[] = []
   for (const r of rows) {
@@ -124,7 +127,7 @@ export async function listClassTree(ctx: Ctx): Promise<ClassNodeDto[]> {
   }
   // 뿌리에서 내려가며 더한다 — 상위 관계가 끊겨 뿌리에서 닿지 않는 분류는 화면에도 없다(지금과 같다)
   const total = (n: ClassNodeDto): number =>
-    (n.assetCount = (direct.get(n.id) ?? 0) + n.children.reduce((sum, c) => sum + total(c), 0))
+    (n.assetCount = n.ownAssets.total - n.ownAssets.disposed + n.children.reduce((sum, c) => sum + total(c), 0))
   roots.forEach(total)
   return roots
 }
@@ -180,6 +183,12 @@ export async function createClass(
       if (input.parentId && !parent) throw new NotFound(input.parentId)
       if (parent && parent.level >= MAX_DEPTH) {
         throw new Conflict(`분류는 ${MAX_DEPTH}단계까지만 만듭니다.`)
+      }
+      // 자산이 있는 분류 아래에는 추가하지 않는다 — 그 분류가 최하위가 아니게 되어 자산을 수정할 수 없다(03-flows 20 "하위 분류를 추가할 때").
+      // 폐기한 자산도 센다. 화면이 먼저 안내하지만 동시에 등록된 자산은 이 트랜잭션이 확인한다.
+      if (parent) {
+        const held = await countAssetsOfClass(tx, parent.id)
+        if (held.total > 0) throw new Conflict(ko.classHasAssets('add', parent.name, held))
       }
 
       const last = await tx.classification.findFirst({
@@ -710,14 +719,16 @@ async function readMove(db: Db, id: string, newParentId: string | null) {
     toParentPath: pathOf(newParentId).map((c) => c.name),
     fromLevel: moving.level,
     toLevel: newParentId === null ? 1 : byId.get(newParentId)!.level + 1,
-    childClasses: 0, assets: 0, removed: [], newlyRequired: [], typeChanged: [], blocked: null,
+    childClasses: 0, assets: 0, removed: [], newlyRequired: [], typeChanged: [], blocked: null, parentAssets: null,
   }
   if (!plan.ok) return { impact: { ...base, blocked: plan.reason }, plan: null, moving }
 
   // 새 상위가 자산이 붙은 말단이면 막는다 — 자산은 말단 분류에만 붙는다(02-data-model "classification").
   let blocked: ClassMoveImpactDto['blocked'] = null
+  let parentAssets: ClassMoveImpactDto['parentAssets'] = null
   if (newParentId !== null && !rows.some((r) => r.parentId === newParentId)) {
-    if ((await countAssetsInClass(db, newParentId)) > 0) blocked = 'PARENT_HAS_ASSETS'
+    const held = await countAssetsOfClass(db, newParentId)
+    if (held.total > 0) { blocked = 'PARENT_HAS_ASSETS'; parentAssets = { name: byId.get(newParentId)!.name, ...held } }
   }
 
   // 속성은 분류마다 비교한다 — 하위가 같은 키를 직접 정의했으면 상위가 바뀌어도 그대로다.
@@ -765,6 +776,7 @@ async function readMove(db: Db, id: string, newParentId: string | null) {
     typeChanged: collect((d) => d.typeChanged.map((t) => t.after), (v) => !isEmptyAttrValue(v))
       .map((r) => ({ ...r, ...typeFrom.get(r.key)! })),
     blocked,
+    parentAssets,
   }
   return { impact, plan, moving }
 }
@@ -793,7 +805,7 @@ export async function moveClass(
   requireManage(ctx)
   await prisma.$transaction(async (tx) => {
     const { impact, plan, moving } = await readMove(tx, input.id, input.parentId)
-    if (impact.blocked || !plan) throw new Conflict(ko.moveBlocked[impact.blocked ?? 'SAME_PARENT'])
+    if (impact.blocked || !plan) throw new Conflict(ko.moveBlockedText(impact))
 
     const last = await tx.classification.findFirst({
       where: { parentId: input.parentId, NOT: { id: input.id } },

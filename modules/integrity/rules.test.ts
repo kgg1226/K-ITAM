@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { ko } from './locales/ko'
 import {
-  isMediaAssignRow, isExcelExponent, isSameHolderName, keepReason, lostLeadingZeros,
+  IGNORED_GROUPS, ignoredGroupsOf, isMediaAssignRow, isExcelExponent, isSameHolderName, keepReason, lostLeadingZeros,
   COLUMNS, DISPOSE_NOT_IMPORTED, applyValues, attrFormatLabel, buildTemplate, changeLines, columnOf, dayError, exampleAttrValue, isExampleRow, matchRow,
   planTransition, readAttrValue, NO_CLASS, OLD_COLUMNS, readHeader, readOpStatus, readRow, showValue, templateFilename, type Header,
 } from './rules'
@@ -155,8 +154,8 @@ describe('머리글의 공백(리뷰 R-374, flows/integrity 14)', () => {
     expect(h).not.toHaveProperty('error')
     expect(h.cols.slice(0, 4)).toEqual([{ field: 'assetNo' }, { field: 'opStatus' }, { field: 'osProduct' }, { field: 'warrantyUntil' }])
     expect(h.ignored).toEqual(['사고상태'])
-    expect(ko.ignoredReason('사고상태')).toBe(ko.ignoredReason('사고 상태'))
-    expect(ko.ignoredReason('사고상태')).not.toBe('')
+    expect(ignoredGroupsOf(['사고상태'])).toEqual(ignoredGroupsOf(['사고 상태']))
+    expect(ignoredGroupsOf(['사고상태'])).toEqual([{ where: '자산 상세에서 변경', names: ['사고 상태'] }])
   })
 
   it('예전 머리와 지금 머리가 공백만 다르게 함께 있어도 같은 칸 두 열 오류다', () => {
@@ -165,6 +164,11 @@ describe('머리글의 공백(리뷰 R-374, flows/integrity 14)', () => {
 
   it('공백만 다른 열이 둘이면 중복 열 오류다', () => {
     expect(readHeader(['자산번호', '운영 상태', '운영상태'])).toEqual({ error: '머리글에 "운영상태" 열이 두 번 있습니다.' })
+    // 이름이 빈 열은 제외하고 중복 열로 판정하지 않는다 — 값이 있는 열만 모르는 열에 열 문자로(13-455 · 리뷰 R-423)
+    const blank = readHeader(['자산번호', '이름', '', '', '비고', ''], [['A-1', '노트북', '', '메모', '', ''], ['A-2', '모니터', '', '', '', '']]) as Header
+    expect(blank.cols).toEqual([{ field: 'assetNo' }, { field: 'name' }, null, null, null, null])
+    expect(blank.unknown).toEqual([{ letter: 'D' }, '비고'])
+    expect((readHeader(['자산번호', '이름', '', '']) as Header).unknown).toEqual([])
   })
 
   it('속성 열은 "속성:" 뒤의 이름에서 앞뒤 공백만 지운다', () => {
@@ -176,7 +180,7 @@ describe('머리글의 공백(리뷰 R-374, flows/integrity 14)', () => {
 describe('칸 비교', () => {
   const cur = {
     name: '노트북', serial: null, classId: null, attrs: { cpu: 'i5' }, model: 'T14',
-    osProduct: null, osRelease: null, osEdition: null, warrantyUntil: null, eolUntil: null,
+    osProduct: null, osRelease: null, osEdition: null, osDetail: null, warrantyUntil: null, eolUntil: null,
   }
 
   it('바뀐 칸만 센다 — 같은 값은 변경이 아니다', () => {
@@ -227,7 +231,7 @@ describe('칸 비교', () => {
 })
 
 describe('화면에 적는 열 이름 · 날짜 오류 (리뷰 R-80 라 ① ②)', () => {
-  it('칸 코드는 CSV 머리글 이름으로 — 공통 열 열두 개 · 분류(classId) · 속성(속성:<열쇠>)', () => {
+  it('칸 코드는 CSV 머리글 이름으로 — 공통 열 열세 개 · 분류(classId) · 속성(속성:<열쇠>)', () => {
     for (const [col, field] of Object.entries(COLUMNS)) expect(columnOf(field), field).toBe(col)
     expect(columnOf('name')).toBe('이름')
     expect(columnOf('serial')).toBe('시리얼')
@@ -253,7 +257,13 @@ describe('속성 값 — 글자를 속성 형식으로 (03-flows 14 "가져오�
     expect(readAttrValue('number', ' 1200 ')).toBe(1200)
     expect(readAttrValue('number', '-3')).toBe(-3)
     expect(readAttrValue('number', '0.5')).toBe(0.5)
-    expect(readAttrValue('number', '1,200')).toBe('1,200')
+    // 세 자리마다 있는 쉼표는 제외하고 해석한다(13-455 · 리뷰 R-423) — 자리가 맞지 않는 쉼표는 그대로 넘겨 속성 검사가 형식 오류로 적는다
+    expect(readAttrValue('number', '1,200')).toBe(1200)
+    expect(readAttrValue('number', '1,024')).toBe(1024)
+    expect(readAttrValue('number', '-1,234,567.5')).toBe(-1234567.5)
+    expect(readAttrValue('number', '12,00')).toBe('12,00')
+    expect(readAttrValue('number', '1,2000')).toBe('1,2000')
+    expect(readAttrValue('number', ',100')).toBe(',100')
     expect(readAttrValue('boolean', '예')).toBe(true)
     expect(readAttrValue('boolean', '아니요')).toBe(false)
     expect(readAttrValue('boolean', '아니오')).toBe(false)
@@ -282,8 +292,8 @@ describe('예시 파일 (03-flows 14 "예시 파일", 05-questions U9-2 (가))',
       { code: 'NBD', attrs: [hw, ram, mdm] },
       { code: 'MON', attrs: [hw, inch] },
     ], '2026-11-25')
-    expect(t.header.slice(0, 12)).toEqual(Object.keys(COLUMNS))
-    expect(t.header.slice(12)).toEqual(['속성:maker', '속성:ram', '속성:mdm', '속성:inch'])
+    expect(t.header.slice(0, 13)).toEqual(Object.keys(COLUMNS))
+    expect(t.header.slice(13)).toEqual(['속성:maker', '속성:ram', '속성:mdm', '속성:inch'])
     expect(new Set(t.header).size).toBe(t.header.length)
   })
 
@@ -353,6 +363,12 @@ describe('내보낸 파일을 다시 가져올 때 — 03-flows 14 · 03-decisio
     expect(keepReason(null, '3.56938E+14')).toBe('exponent')
     expect(keepReason('3.56938E+14', '3.56938E+14')).toBeNull()
     expect(keepReason('00482913', '482913')).toBe('zeros')
+    // 끝자리 0(13-444 · 리뷰 R-414) — 스프레드시트가 소수로 읽어 지운 값
+    expect(keepReason('26100.10250', '26100.1025')).toBe('trailing')
+    expect(keepReason('26100.10', '26100.1')).toBe('trailing')
+    expect(keepReason('26100.0', '26100')).toBe('trailing')
+    expect(keepReason('26100.10250', '26100.10253')).toBeNull()
+    expect(keepReason('22.04.50', '22.04.5')).toBeNull()
     expect(keepReason('SN-1', 'SN-2')).toBeNull()
   })
   it('사용자 이름 — 지금 사용자의 이름 또는 마스킹된 이름과 같을 때만', () => {
@@ -360,5 +376,39 @@ describe('내보낸 파일을 다시 가져올 때 — 03-flows 14 · 03-decisio
     expect(isSameHolderName(' 홍*동 ', '홍길동', '홍*동')).toBe(true)
     expect(isSameHolderName('김철수', '홍길동', '홍*동')).toBe(false)
     expect(isSameHolderName('홍길동', null, null)).toBe(false)
+  })
+})
+
+describe('변경하지 않는 필드의 묶음(screens/integrity "제외되는 열의 안내", 03-decisions 13-445 · 리뷰 R-415)', () => {
+  it('업로드 화면의 목록은 13개이고, 묶음은 변경할 수 있는 위치 순서다', () => {
+    expect(IGNORED_GROUPS.flatMap((g) => g.names)).toHaveLength(13)
+    expect(IGNORED_GROUPS.map((g) => g.where)).toEqual([
+      '자산 상세에서 변경', '구매 정보 가져오기에서 변경', '할당과 직무에 따라 자동 변경', '상세 버전을 변경하면 자동 기록',
+      '실사에서 확인', '임직원 정보에서 변경', '예시 파일의 열로 나누어 입력',
+    ])
+  })
+
+  it('내보낸 자산 목록(evidence 자산 목록 = 월간 자산 현황의 칸 + 취득일)의 머리글을 그대로 읽으면 12개 — 구매가 열이 없다', () => {
+    const header = ['자산번호', '이름', '분류', '시리얼', '모델', '운영 상태', '사고 상태', '실사 미확인', '사용자', '사용자 조직',
+      '사용자 직책', '관리 책임자', '기밀성', '무결성', '가용성', 'OS', 'OS 상세 버전', 'OS 상세 버전 기록일', '무상 수리 만료', '내용연수 만료', '속성', '취득일']
+    const h = readHeader(header) as Header
+    expect(h.unknown).toEqual([])
+    const groups = ignoredGroupsOf(h.ignored)
+    expect(groups.flatMap((g) => g.names)).toHaveLength(12)
+    expect(groups.flatMap((g) => g.names)).not.toContain('구매가')
+  })
+
+  it('예전 이름 — 구매일은 취득일로, CIA 점수는 기밀성 묶음에 그 이름으로. 같은 이름은 한 번', () => {
+    expect(ignoredGroupsOf(['구매일', '취득일', 'CIA 점수'])).toEqual([
+      { where: '구매 정보 가져오기에서 변경', names: ['취득일'] },
+      { where: '할당과 직무에 따라 자동 변경', names: ['CIA 점수'] },
+    ])
+    expect(ignoredGroupsOf(['메모', '속성:cpu'])).toEqual([])
+  })
+
+  it('`속성:` 이 붙은 열은 속성 열이고, 붙지 않은 "속성" · "OS" 는 가져오지 않는 열이다', () => {
+    const h = readHeader(['자산번호', '속성:OS', 'OS', '속성']) as Header
+    expect(h.cols).toEqual([{ field: 'assetNo' }, { attr: 'OS' }, null, null])
+    expect(h.ignored).toEqual(['OS', '속성'])
   })
 })

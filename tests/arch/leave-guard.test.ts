@@ -27,6 +27,7 @@ const EXEMPT: Record<string, string> = {
   'modules/asset-map/pages/network-map-upload.tsx': '<dialog> 안의 입력',
   'modules/cost/pages/contract-security-form.tsx': '<dialog> 안의 입력',
   'modules/directory/pages/org-editor.tsx': '조직 추가 — 함께 저장하는 입력 칸이 2개 이하(leave-guard-0102 2절)',
+  'modules/eol/pages/eol-actions.tsx': '모델별 설치 가능한 최신 OS 등록 — 모델과 설치 가능한 최신 OS 한 값(13-450 에서 선택 칸 두 개로 나눔)만 저장한다. 함께 저장하는 값이 2개 이하(leave-guard-0102 2절)',
   'modules/evidence/pages/instant-export.tsx': '내보내기 — 저장하는 값이 없다(leave-guard-0102 2절)',
   'modules/feedback/pages/feedback-dialog.tsx': '<dialog> 안의 입력',
   'modules/ip-guard/pages/access-setting-form.tsx': '접속 보안 — <dialog> 안의 입력(leave-guard-0102 2절)',

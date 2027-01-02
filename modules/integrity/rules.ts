@@ -5,7 +5,8 @@ import { REPAIR_OUT_WIPE_ONLY, canRepairOutToUse, canTransition } from '@/core/d
 import type { OpStatus } from '@/core/domain/asset/types'
 import { EXAMPLE_ASSET_NO_PREFIX, isExampleAssetNo } from '@/core/domain/asset-no-format'
 import { readImportDay } from '@/core/domain/day'
-import { headerKey } from '@/core/domain/csv/header'
+import { headerKey, unknownColumns, type UnknownColumn } from '@/core/domain/csv/header'
+import { normalizeOsDetail } from '@/core/domain/asset/os-detail'
 import { common } from '@/core/locales/ko'
 
 /** 가져오는 칸(03-flows 14 "가져오는 칸"). 열 이름 → 칸. */
@@ -18,6 +19,8 @@ export const COLUMNS = {
   'OS 제품': 'osProduct',
   'OS 릴리스': 'osRelease',
   'OS 에디션': 'osEdition',
+  // OS 상세 버전(13-444 · 리뷰 R-414) — 기록일은 가져오지 않는다(`IGNORED_COLUMNS`)
+  'OS 상세 버전': 'osDetail',
   // 끝나는 날 이름(03-decisions 13-97 · 리뷰 R-52). 예전 머리는 아래 `OLD_COLUMNS` 가 같은 칸으로 받는다
   '무상 수리 만료': 'warrantyUntil',
   '내용연수 만료': 'eolUntil',
@@ -57,21 +60,37 @@ export function columnOf(field: string): string {
 }
 
 /**
- * 가져오지 않는 칸(03-flows 14 "빼는 칸", 2026-11-07). 열이 있으면 미리보기에 알린다 — 조용히 버리면
- * 사용자는 바꿨다고 믿는다. 값은 화면에 보일 이유다.
+ * 가져오지 않는 칸(03-flows 14 "빼는 칸", 2026-11-07) — 변경할 수 있는 위치별 묶음(screens/integrity "제외되는 열의 안내", 03-decisions 13-445 ·
+ * 리뷰 R-415). 열이 있으면 미리보기에 알린다 — 조용히 버리면 사용자는 바꿨다고 믿는다. 업로드 화면의 숫자 태그와 미리보기의 숫자 태그가 이 상수를
+ * 함께 사용한다(목록 전체 · 파일에 있는 열만).
  */
-export const IGNORED_COLUMNS: Record<string, string> = {
-  '사고 상태': '분실은 사용자 재확인과 관리자 판정을 거친다',
-  '실사 미확인': '실사 회차의 결과다',
-  'CIA 점수': '할당과 직무의 CIA 점수 변경으로만 변경된다',
-  기밀성: '할당과 직무의 CIA 점수 변경으로만 변경된다',
-  무결성: '할당과 직무의 CIA 점수 변경으로만 변경된다',
-  가용성: '할당과 직무의 CIA 점수 변경으로만 변경된다',
-  '관리 책임자': '지정 요청과 받는 사람의 이관 확인을 거친다 — 자산 상세의 "관리 책임자 · 변경" 에서 변경한다',
-  구매가: '비용 · 계약의 쓰기다 — 자산 상세의 "구매 정보" 에서 비용 권한으로 수정한다',
-  취득일: '비용 · 계약의 쓰기다 — 자산 상세의 "구매 정보" 에서 비용 권한으로 수정한다',
-  // 취득일의 예전 머리(2026-11-25 ⑩) — 같은 칸으로 알아보고 알린다
-  구매일: '비용 · 계약의 쓰기다 — 자산 상세의 "구매 정보" 에서 비용 권한으로 수정한다',
+export const IGNORED_GROUPS: readonly { where: string; names: readonly string[] }[] = [
+  { where: '자산 상세에서 변경', names: ['사고 상태', '관리 책임자'] },
+  { where: '구매 정보 가져오기에서 변경', names: ['구매가', '취득일'] },
+  { where: '할당과 직무에 따라 자동 변경', names: ['기밀성', '무결성', '가용성'] },
+  // OS 상세 버전의 기록일(13-444 · 리뷰 R-414) — 자동으로 정해지는 값끼리 이어서 둔다
+  { where: '상세 버전을 변경하면 자동 기록', names: ['OS 상세 버전 기록일'] },
+  { where: '실사에서 확인', names: ['실사 미확인'] },
+  { where: '임직원 정보에서 변경', names: ['사용자 조직', '사용자 직책'] },
+  { where: '예시 파일의 열로 나누어 입력', names: ['OS', '속성'] },
+]
+
+/**
+ * 내보낸 자산 목록에만 있는 열 — 가져오지 않지만 속성 예약 라벨은 아니다(조사 csv-roundtrip 5절). 같은 이름의 속성은 `속성:` 이 붙은 열로
+ * 들어오므로 이 이름과 겹치지 않는다.
+ */
+export const EXPORT_ONLY_COLUMNS: readonly string[] = ['사용자 조직', '사용자 직책', 'OS', '속성']
+
+/** 예전 열 이름 → 묶음 안에서 보일 이름. "구매일" 은 "취득일" 로, "CIA 점수" 는 기밀성 묶음에 그 이름으로 보인다 */
+const IGNORED_OLD: Record<string, { name: string; where: string }> = {
+  구매일: { name: '취득일', where: '구매 정보 가져오기에서 변경' },
+  'CIA 점수': { name: 'CIA 점수', where: '할당과 직무에 따라 자동 변경' },
+}
+
+/** 열 이름 → 묶음 안의 이름과 위치 */
+export const IGNORED_COLUMNS: Record<string, { name: string; where: string }> = {
+  ...Object.fromEntries(IGNORED_GROUPS.flatMap((g) => g.names.map((n) => [n, { name: n, where: g.where }]))),
+  ...IGNORED_OLD,
 }
 
 // ── 속성 값 (03-flows 14 "가져오는 칸" — `속성:<열쇠>`) ─────────
@@ -86,7 +105,11 @@ const NO = new Set(['아니요', '아니오', 'false'])
  */
 export function readAttrValue(type: string, raw: string): unknown {
   const v = raw.trim()
-  if (type === 'number') return /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : v
+  // 세 자리마다 있는 쉼표(`1,024`)는 제외하고 해석한다 — 스프레드시트가 천 단위 구분 기호를 붙여 저장한다(13-455 · 리뷰 R-423)
+  if (type === 'number') {
+    const n = /^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(v) ? v.replaceAll(',', '') : v
+    return /^-?\d+(\.\d+)?$/.test(n) ? Number(n) : v
+  }
   // 날짜는 다섯 종류의 가져오기가 같은 형식(03-decisions 13-402 ⑤ · R-355) — 못 읽으면 글자 그대로 넘겨 속성 검사가 형식 오류로 적는다
   if (type === 'date') return readImportDay(v) ?? v
   if (type === 'boolean') {
@@ -177,7 +200,7 @@ export type Header = {
   /** 열 순서대로 — 칸, 속성 열쇠, 또는 무시(null) */
   cols: ({ field: Field } | { attr: string } | null)[]
   ignored: string[]
-  unknown: string[]
+  unknown: UnknownColumn[]
 }
 
 /** 머리글 비교 값 → 열 이름. 공백을 지우고 비교한다(flows/integrity 14 "머리글은 공백을 제외하고 비교한다", 리뷰 R-374) */
@@ -187,20 +210,41 @@ const OLD_COLUMN_KEYS = byKey(OLD_COLUMNS)
 const IGNORED_KEYS = byKey(IGNORED_COLUMNS)
 const ATTR_KEY = headerKey(ATTR_PREFIX)
 
-/** 가져오지 않는 칸의 이유 — 공백만 다른 머리(`사고상태`)도 같은 이유를 보인다. 모르는 열이면 빈 글 */
-export function ignoredReasonOf(column: string): string {
-  return IGNORED_KEYS.get(headerKey(column))?.[1] ?? ''
+/**
+ * 파일에 있는 가져오지 않는 열을 위치별로 묶는다 — 묶음 순서는 `IGNORED_GROUPS`, 묶음 안은 그 순서 뒤에 예전 이름. 공백만 다른 머리(`사고상태`)도
+ * 같은 열이다. 같은 이름이 두 번 보이지 않는다(구매일 · 취득일이 함께 있어도 취득일 하나)
+ */
+export function ignoredGroupsOf(columns: readonly string[]): { where: string; names: string[] }[] {
+  const found = new Set(columns.flatMap((c) => {
+    const hit = IGNORED_KEYS.get(headerKey(c))?.[1]
+    return hit ? [hit.name] : []
+  }))
+  const order = [...IGNORED_GROUPS.map((g) => ({ where: g.where, names: [...g.names] }))]
+  for (const o of Object.values(IGNORED_OLD)) {
+    const g = order.find((x) => x.where === o.where)!
+    if (!g.names.includes(o.name)) g.names.push(o.name)
+  }
+  return order.flatMap((g) => {
+    const names = g.names.filter((n) => found.has(n))
+    return names.length > 0 ? [{ where: g.where, names }] : []
+  })
 }
 
-export function readHeader(cells: string[]): Header | { error: string } {
+/** 머리글을 열로 — 이름이 빈 열은 제외하고 중복 열로 판정하지 않는다. 값이 있으면 `unknown` 에 열 문자로 알린다(`rows`, 13-455 · 리뷰 R-423) */
+export function readHeader(cells: string[], rows: readonly (readonly string[])[] = []): Header | { error: string } {
   const names = cells.map((c) => c.trim())
   // 공백만 다른 두 열은 같은 열이다 — 중복 열 오류(13-418 ①)
   const seen = new Set<string>()
   // 칸마다 처음 본 머리 — 예전 머리와 지금 머리가 같은 칸을 두 번 채우지 않게(R-52)
   const byField = new Map<Field, string>()
   const out: Header = { cols: [], ignored: [], unknown: [] }
-  for (const n of names) {
+  /** 읽는 열과 알려진 제외 열의 위치 — 나머지가 모르는 열이다 */
+  const known: number[] = []
+  for (const [i, n] of names.entries()) {
     const k = headerKey(n)
+    // 엑셀이 서식만 남은 오른쪽 열까지 저장한 빈 이름 — 빈 이름끼리는 중복 열이 아니다(13-455)
+    if (k === '') { out.cols.push(null); continue }
+    known.push(i)
     if (seen.has(k)) return { error: `머리글에 "${n}" 열이 두 번 있습니다.` }
     seen.add(k)
     // 비교 표는 Map 이라 "toString" · "constructor" 같은 머리를 물려받은 열쇠로 알아보지 않는다
@@ -218,9 +262,10 @@ export function readHeader(cells: string[]): Header | { error: string } {
     else {
       out.cols.push(null)
       if (IGNORED_KEYS.has(k)) out.ignored.push(n)
-      else if (n) out.unknown.push(n)
+      else known.pop()
     }
   }
+  out.unknown = unknownColumns(cells, known, [], rows)
   if (!out.cols.some((c) => c && 'field' in c && (c.field === 'assetNo' || c.field === 'serial' || c.field === 'name'))) {
     return { error: '머리글에 자산번호·시리얼·이름 중 하나는 있어야 합니다. 첫 줄이 머리글인지 확인하십시오.' }
   }
@@ -264,7 +309,7 @@ export function dayError(column: string, v: string | undefined): string | null {
 // ── 내보낸 파일을 다시 가져올 때 (03-flows 14, 03-decisions 13-402 · 리뷰 R-355) ─────────
 
 /** 스프레드시트가 바꿨을 수 있는 칸 — 텍스트로 저장하는 칸(`text` 속성은 부르는 쪽이 고른다) */
-export const TEXT_FIELDS = ['serial', 'name', 'model', 'osProduct', 'osRelease', 'osEdition'] as const
+export const TEXT_FIELDS = ['serial', 'name', 'model', 'osProduct', 'osRelease', 'osEdition', 'osDetail'] as const
 
 /**
  * 엑셀이 12자리 이상의 숫자를 지수로 바꾼 값인가 — `3.56938E+14` · `3.56938035643809E+014`. 지수가 11 이상(12자리 이상)이고 `E+` 가
@@ -283,19 +328,36 @@ export function lostLeadingZeros(existing: string | null | undefined, got: strin
 }
 
 /**
- * 기존 자산의 텍스트 칸을 유지할 이유 — 지수 표기(`exponent`) · 앞자리 0 빠짐(`zeros`). 유지하지 않으면 null.
+ * 기존 값에서 소수점 뒤 끝자리 0만 빠진 값인가 — `26100.10250` → `26100.1025`(13-444 · 리뷰 R-414). 스프레드시트가 소수로 읽어
+ * 끝자리 0을 지운다. 기존 값이 `숫자.숫자` 꼴이고 끝자리가 0일 때만(`26100.10` → `26100.1`, 점까지 지운 `26100` 도)
+ */
+export function lostTrailingZeros(existing: string | null | undefined, got: string): boolean {
+  if (!existing || !/^\d+\.\d*0$/.test(existing) || got === existing) return false
+  const head = existing.replace(/0+$/, '').replace(/\.$/, '')
+  return got === head || got === existing.replace(/0+$/, '')
+}
+
+/**
+ * 기존 자산의 텍스트 칸을 유지할 이유 — 지수 표기(`exponent`) · 앞자리 0 빠짐(`zeros`) · 끝자리 0 빠짐(`trailing`). 유지하지 않으면 null.
  * 지수 표기는 받은 값이 기존 값과 같으면(원래 그 글자였으면) 유지하지 않는다 — 바뀐 것이 없다.
  */
-export function keepReason(existing: string | null | undefined, got: string): 'exponent' | 'zeros' | null {
+export function keepReason(existing: string | null | undefined, got: string): 'exponent' | 'zeros' | 'trailing' | null {
   if (existing === got) return null
   if (isExcelExponent(got)) return 'exponent'
-  return lostLeadingZeros(existing, got) ? 'zeros' : null
+  if (lostLeadingZeros(existing, got)) return 'zeros'
+  return lostTrailingZeros(existing, got) ? 'trailing' : null
+}
+
+/** 유지한 칸의 알림 한 줄 — 이유마다 다른 문구(03-flows 14 "내보낸 파일을 다시 가져올 때") */
+export function keptNote(why: 'exponent' | 'zeros' | 'trailing', column: string): string {
+  return why === 'exponent' ? ROUNDTRIP.keptExponent(column) : why === 'zeros' ? ROUNDTRIP.keptZeros(column) : ROUNDTRIP.keptTrailing(column)
 }
 
 /** 미리보기 · 오류 문구(03-flows 14 "오류 문구") — 값 바로 뒤에 조사를 붙이지 않고 "열 이름: 이유(받은 값: …)." */
 export const ROUNDTRIP = {
   keptExponent: (column: string) => `${column}: 엑셀 지수 표기라 기존 값을 유지합니다.`,
   keptZeros: (column: string) => `${column}: 앞자리 0이 없는 값이라 기존 값을 유지합니다.`,
+  keptTrailing: (column: string) => `${column}: 끝자리 0이 없는 값이라 기존 값을 유지합니다.`,
   exponent: (column: string, v: string) => `${column}: 엑셀이 지수로 변경한 값입니다(받은 값: ${v}). 셀 서식을 텍스트로 변경한 뒤 입력하십시오.`,
   classMissing: (v: string) => `분류: 최하위 분류의 코드나 경로가 아닙니다(받은 값: ${v}).`,
   classDup: (v: string) => `분류: 같은 경로의 분류가 둘 이상입니다. 분류 코드로 입력하십시오(받은 값: ${v}).`,
@@ -441,7 +503,7 @@ export function planTransition(
 
 /** IMPORT_UPDATE 가 바꾸고 되돌리기가 되돌리는 칸 — 상태·사용자·사고·실사·CIA 는 들지 않는다. */
 export const DESCRIPTIVE = [
-  'name', 'serial', 'classId', 'attrs', 'model', 'osProduct', 'osRelease', 'osEdition', 'warrantyUntil', 'eolUntil',
+  'name', 'serial', 'classId', 'attrs', 'model', 'osProduct', 'osRelease', 'osEdition', 'osDetail', 'warrantyUntil', 'eolUntil',
 ] as const
 
 export type Descriptive = {
@@ -453,6 +515,8 @@ export type Descriptive = {
   osProduct: string | null
   osRelease: string | null
   osEdition: string | null
+  /** OS 상세 버전(13-444 · R-414) — 기록일은 core 가 저장할 때 정한다 */
+  osDetail: string | null
   warrantyUntil: string | null
   eolUntil: string | null
 }
@@ -477,6 +541,8 @@ export function applyValues(
     ...(v.eolUntil !== undefined ? { eolUntil: v.eolUntil } : {}),
     attrs: Object.keys(attrs).length > 0 ? { ...cur.attrs, ...attrs } : cur.attrs,
   }
+  // Windows 는 `10.0.` 을 제외해 수집한 값과 같은 형식으로(flows/eol "OS 상세 버전과 기록일")
+  if (v.osDetail !== undefined) next.osDetail = normalizeOsDetail(next.osProduct, v.osDetail)
   const changed = DESCRIPTIVE.filter((k) => JSON.stringify(next[k]) !== JSON.stringify(cur[k]))
   return { next, changed }
 }

@@ -2,8 +2,8 @@ import { countText } from '@/core/domain/money-view'
 import { common } from '@/core/locales/ko'
 
 export const ko = {
-  // 상위 OS 삭제 확인 창(confirm-0101 "새로 표시하는 곳", 리뷰 R-389)
-  hwDeleteTitle: (model: string) => `'${model}' 의 상위 OS를 삭제합니까?`,
+  // 설치 가능한 최신 OS 삭제 확인 창(confirm-0101 "새로 표시하는 곳", 리뷰 R-389)
+  hwDeleteTitle: (model: string) => `'${model}' 모델의 설치 가능한 최신 OS를 삭제합니까?`,
   hwDeleteHold: (n: number) => `자산 ${countText(n)}대가 "판정 보류"로 변경됩니다.`,
   ...common,
 
@@ -14,12 +14,15 @@ export const ko = {
   colEol: '보안 지원 종료',
   colVerdict: '판정',
   colModel: '모델',
-  colMaxOs: '상위 OS 지원',
+  colMaxOs: '설치 가능한 최신 OS',
   colConfirm: '확인',
 
   editionGuessed: '에디션 미확인',
   editionGuessedHelp: '에디션이 입력되어 있지 않아 그 릴리스에서 가장 이른 종료일을 적용했습니다. 에디션을 입력하면 정확해집니다.',
   notCollected: '종료일 미수집',
+  /** 상세 버전이 없는 자산(screens/eol, 13-444 · R-414) — "OS 상세 버전이 없는 자산 2대", 건수가 링크 */
+  osDetailNone: 'OS 상세 버전이 없는 자산',
+  osDetailNoneCount: (n: number) => `${countText(n)}대`,
   /**
    * 판정하지 못한 자산의 수. **한 번도 수집하지 않았으면**(수집일 없음) 범위 밖이 아니라 아직 안 모은 것이다(03-decisions 13-152 ①,
    * 리뷰 R-63 바). "수집 범위 밖" 은 수집한 뒤에만
@@ -29,7 +32,7 @@ export const ko = {
       ? `아직 OS 릴리스를 수집하지 않아 자산 ${n}건을 판정하지 못했습니다.`
       : `OS 릴리스가 수집 범위 밖인 자산 ${n}건이 있습니다. 판정하지 못했습니다.`,
   notCollectedHelp: '이 릴리스가 아직 수집되지 않았습니다. 다음 수집에서 들어오거나, 제조사가 종료일을 발표하지 않은 것입니다.',
-  holdHelp: '이 모델의 상위 OS 지원이 등록되지 않아 판정을 미뤘습니다. 등록하면 업그레이드와 교체가 갈립니다.',
+  holdHelp: '이 모델의 설치 가능한 최신 OS가 등록되지 않아 판정을 보류했습니다.',
   needsRecheck: '재확인 필요',
   /** 대시보드 오늘 할 일 "재확인 필요" 의 사유(13-376 ④) */
   recheckReason: { OS: 'OS 변경', VERDICT: '판정 변경' } as Record<'OS' | 'VERDICT', string>,
@@ -63,12 +66,13 @@ export const ko = {
   confirmed: (on: string) => `${on} 확인`,
   policyDoc: '제조사 문서',
 
-  hwTitle: '하드웨어 상위 OS 지원',
+  hwTitle: '모델별 설치 가능한 최신 OS',
   // 구획 정의는 제목의 title 로만(13-247 ①, 리뷰 R-228)
-  hwHelp: '이 모델이 올라갈 수 있는 가장 높은 OS 입니다. 신규 OS 발표 시 직접 갱신합니다.',
+  hwHelp: '이 모델에 설치할 수 있는 가장 최신 OS입니다. 새 OS가 발표되어도 자동으로 변경되지 않습니다.',
   hwModel: '모델',
-  hwMaxOs: '상위 OS',
-  hwMaxOsHint: '제품과 릴리스를 함께 입력합니다. 예: windows 11-24h2',
+  hwMaxOs: '설치 가능한 최신 OS',
+  /** 설치 가능한 최신 OS 의 둘째 칸(13-450 · 리뷰 R-420) */
+  hwRelease: '버전',
   hwAdd: '등록',
   hwSave: '저장',
   hwRemove: '삭제',

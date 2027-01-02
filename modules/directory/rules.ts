@@ -1,6 +1,9 @@
 // 순수 함수만 둔다. Prisma·zod·next 를 import 하지 않는다.
+import { judgeLost, lostText } from '@/core/domain/csv/lost'
+import type { CsvEncoding } from '@/core/domain/csv/decode'
 import { daysBetween, dayOf, dayToDate, isRealDay, readImportDay, shiftDays } from '@/core/domain/day'
-import { headerIndex, headerKey } from '@/core/domain/csv/header'
+import { headerIndex, headerKey, unknownColumns, type UnknownColumn } from '@/core/domain/csv/header'
+import { sheetErrorsOf } from '@/core/domain/csv/sheet-error'
 import { TransitionDenied } from '@/core/domain/errors'
 import type { Cia, CiaCriteria, CriteriaRow, Grade, PersonDto, PersonEmployment, PersonStatus } from './dto'
 import { ko } from './locales/ko'
@@ -360,11 +363,11 @@ export function peopleTemplateFilename(today: string): string {
 /** 예시 두 줄 — `example.com` 과 지어낸 이름만(13-150). 조직 · 직무는 예시 이름이다 */
 export const PEOPLE_TEMPLATE_ROWS: readonly (readonly string[])[] = [
   ['이서윤', 'seoyun.lee@example.com', '인사팀', '매니저', '인사 담당', '임직원', '', ''],
-  ['박도현', 'dohyun.park@example.com', '본사 > 개발1팀', '', '개발자', '외부', '예시파트너스', '2027-06-30'],
+  ['박도현', 'dohyun.park@example.com', '본사 > 개발1팀', '', '개발자', '외부 인력', '예시파트너스', '2027-06-30'],
 ]
 
-/** 머리글을 열 위치로. 빠진 열이 있으면 그 이름들. 모르는 열은 무시한다 */
-export function readPeopleHeader(cells: readonly string[]): { at: PeopleImportAt } | { missing: PeopleImportColumn[] } {
+/** 머리글을 열 위치로. 빠진 열이 있으면 그 이름들. 모르는 열은 가져오지 않고 `unknown` 으로 알린다(리뷰 R-415) */
+export function readPeopleHeader(cells: readonly string[], rows: readonly (readonly string[])[] = []): { at: PeopleImportAt; unknown: UnknownColumn[] } | { missing: PeopleImportColumn[] } {
   // 공백을 지우고 비교한다 — 화면과 같은 "고용 형태" 도 `고용형태` 열이다(flows/integrity 14, 리뷰 R-374)
   const names = cells.map(headerKey)
   const at = {} as PeopleImportAt
@@ -378,7 +381,7 @@ export function readPeopleHeader(cells: readonly string[]): { at: PeopleImportAt
     if (i < 0) missing.push(col)
     else at[col] = i
   }
-  return missing.length > 0 ? { missing } : { at }
+  return missing.length > 0 ? { missing } : { at, unknown: unknownColumns(cells, Object.values(at), [], rows) }
 }
 
 /** 조직 칸의 비교 값 — 경로 구분은 `>` 와 `›` 모두(flows/integrity 14-1, 13-418 ②), 앞뒤 공백을 맞춘다 */
@@ -436,6 +439,8 @@ export function judgePeopleRows(
     people: readonly ImportPerson[]
     orgs: { byKey: Map<string, string>; ambiguous: Set<string> }
     roles: Map<string, string>
+    /** 파일의 형식 — CP949 에 없는 글자의 판정(13-454 · 리뷰 R-422). 없으면 UTF-8 */
+    encoding?: CsvEncoding
   },
 ): JudgedPersonRow[] {
   const cell = (r: readonly string[], c: PeopleImportColumn | PeopleImportOptional) => (at[c] === undefined ? '' : (r[at[c]!] ?? '')).trim()
@@ -450,12 +455,28 @@ export function judgePeopleRows(
   const byEmail = new Map(look.people.map((p) => [p.email.toLowerCase(), p]))
 
   return lines.map(({ r, rowNo }): JudgedPersonRow => {
-    const name = cell(r, '이름')
     const email = cell(r, '이메일').toLowerCase()
-    const orgRaw = cell(r, '조직')
-    const title = cell(r, '직책')
-    const roleRaw = cell(r, '직무')
+    const hit = email ? byEmail.get(email) : undefined
+    // 수식 오류 값(`#N/A` · `#REF!`)은 같은 칸의 다른 오류보다 먼저 판정하고, 있으면 그 행은 오류다(flows/integrity 14, 13-455 · 리뷰 R-423)
+    const sheet = sheetErrorsOf(r, at)
+    if (sheet.length > 0) return { rowNo, kind: 'ERROR', reasons: sheet }
     const reasons: string[] = []
+    // CP949 파일에 저장되지 않은 글자(flows/integrity 14-1, 13-454 · 리뷰 R-422) — 기존 값에서 그 글자의 위치만 다르면 기존 값을 유지하고
+    // 변경으로 집계하지 않는다(미리보기에 표시하지 않음). 대조할 수 없는 `?` 는 적용 전에 오류로 알린다
+    const enc = look.encoding ?? 'utf-8'
+    const text = (c: '이름' | '직책' | '소속업체', was: string | null | undefined) => {
+      const got = cell(r, c)
+      const lost = judgeLost(enc, was, got)
+      if (lost === 'error') reasons.push(lostText.error(c, got))
+      return lost === 'keep' ? was! : got
+    }
+    const name = text('이름', hit?.name)
+    const orgRaw = cell(r, '조직')
+    const title = text('직책', hit?.title)
+    const roleRaw = cell(r, '직무')
+    const vendorRaw = text('소속업체', hit?.vendor)
+    // 조직 · 직무의 `?` 도 찾지 못한 이유 대신 같은 오류다
+    const lostRef = (c: '조직' | '직무', v: string) => judgeLost(enc, null, v) === 'error' ? lostText.error(c, v) : null
     for (const [c, v] of [['이름', name], ['이메일', email], ['조직', orgRaw], ['직무', roleRaw]] as const) {
       if (!v) reasons.push(ko.importBlank(c))
     }
@@ -468,10 +489,10 @@ export function judgePeopleRows(
     if (orgRaw) {
       const key = orgCellKey(orgRaw)
       orgId = look.orgs.byKey.get(key)
-      if (!orgId) reasons.push(look.orgs.ambiguous.has(orgNameKey(orgRaw)) ? ko.importOrgAmbiguous(orgRaw) : ko.importOrgMissing(orgRaw))
+      if (!orgId) reasons.push(lostRef('조직', orgRaw) ?? (look.orgs.ambiguous.has(orgNameKey(orgRaw)) ? ko.importOrgAmbiguous(orgRaw) : ko.importOrgMissing(orgRaw)))
     }
     const jobRoleId = roleRaw ? look.roles.get(roleRaw) : undefined
-    if (roleRaw && !jobRoleId) reasons.push(ko.importRoleMissing(roleRaw))
+    if (roleRaw && !jobRoleId) reasons.push(lostRef('직무', roleRaw) ?? ko.importRoleMissing(roleRaw))
 
     const found = email ? byEmail.get(email) : undefined
     if (found?.status === 'LEFT') reasons.push(ko.importLeft)
@@ -480,7 +501,6 @@ export function judgePeopleRows(
     const empRaw = cell(r, '고용형태')
     const emp = employmentCell(empRaw)
     if (emp === null) reasons.push(ko.importEmployment(empRaw))
-    const vendorRaw = cell(r, '소속업체')
     const endsRaw = cell(r, '종료예정일')
     // 날짜 형식은 다섯 종류의 가져오기가 같다(03-decisions 13-402 ⑤ · R-355) — 못 읽으면 받은 글자 그대로 넘겨 `badDay` 가 된다
     const endsDay = endsRaw ? readImportDay(endsRaw) ?? endsRaw : ''
@@ -583,8 +603,8 @@ export const TRAINING_TEMPLATE_ROWS: readonly (readonly string[])[] = [
   ['dohyun.park@example.com', '2026-03-15'],
 ]
 
-/** 머리글을 열 위치로. 빠진 열이 있으면 그 이름들 */
-export function readTrainingHeader(cells: readonly string[]): { at: Record<TrainingImportColumn, number> } | { missing: TrainingImportColumn[] } {
+/** 머리글을 열 위치로. 빠진 열이 있으면 그 이름들. 모르는 열은 `unknown`(리뷰 R-415) */
+export function readTrainingHeader(cells: readonly string[], rows: readonly (readonly string[])[] = []): { at: Record<TrainingImportColumn, number>; unknown: UnknownColumn[] } | { missing: TrainingImportColumn[] } {
   const names = cells.map(headerKey)
   const at = {} as Record<TrainingImportColumn, number>
   const missing: TrainingImportColumn[] = []
@@ -593,7 +613,7 @@ export function readTrainingHeader(cells: readonly string[]): { at: Record<Train
     if (i < 0) missing.push(col)
     else at[col] = i
   }
-  return missing.length > 0 ? { missing } : { at }
+  return missing.length > 0 ? { missing } : { at, unknown: unknownColumns(cells, Object.values(at), [], rows) }
 }
 
 export type TrainingPerson = { id: string; email: string; status: PersonStatus }
@@ -618,6 +638,9 @@ export function judgeTrainingRows(
     .map((r, i) => ({ r, rowNo: i + 2 }))
     .filter(({ r }) => TRAINING_IMPORT_COLUMNS.some((c) => cell(r, c) !== ''))
     .map(({ r, rowNo }): JudgedTrainingRow => {
+      // 수식 오류 값은 다른 오류보다 먼저 판정하고, 있으면 그 행은 오류다(13-455 · 리뷰 R-423)
+      const sheet = sheetErrorsOf(r, at)
+      if (sheet.length > 0) return { rowNo, kind: 'ERROR', reasons: sheet }
       const email = cell(r, '이메일').toLowerCase()
       const raw = cell(r, '이수일')
       const reasons: string[] = []
@@ -695,5 +718,6 @@ export function externalEnded(p: { employment: PersonEmployment; endsOn: string 
 /** CSV `고용형태` 칸 값 → 고용 형태. 비면 undefined, 모르는 값이면 null */
 export function employmentCell(v: string): PersonEmployment | null | undefined {
   if (!v) return undefined
-  return v === '임직원' ? 'EMPLOYEE' : v === '외부' ? 'EXTERNAL' : null
+  // `외부 인력` 은 화면의 이름이고, 이전 파일의 `외부` 도 인정한다(flows/integrity 14-1, 13-455 · 리뷰 R-423)
+  return v === '임직원' ? 'EMPLOYEE' : v === '외부 인력' || v === '외부' ? 'EXTERNAL' : null
 }

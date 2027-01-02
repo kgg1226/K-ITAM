@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { showDate } from '@/core/ui/date'
 import { PersonSub } from '@/core/ui/person-sub'
@@ -51,6 +51,12 @@ export function OpenRoundBoard({
     setSeen(snapshot)
     setDone(new Map())
   }
+  const dirty = useRef(false)
+  useEffect(() => () => {
+    if (!dirty.current) return
+    dirty.current = false
+    router.refresh()
+  }, [router, snapshot])
   const nowChecked = checked + done.size
   const nowPending = Math.max(0, pending - done.size)
   const rows = onlyPending ? items.filter((i) => !done.has(i.id)) : items
@@ -58,6 +64,7 @@ export function OpenRoundBoard({
   function onChecked(itemId: string, checkedAt: string) {
     const next = new Map(done).set(itemId, checkedAt)
     setDone(next)
+    dirty.current = true
     // "아직 확인하지 않은 것만" 에서 이 쪽의 마지막 줄을 확인하면 — 앞 쪽이 있으면 그리로, 첫 쪽이면 남은 줄을 다시 받는다
     if (onlyPending && items.every((i) => next.has(i.id))) {
       if (page > 1) router.replace(prevHref, { scroll: false })

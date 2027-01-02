@@ -11,6 +11,7 @@ import { errFields, log } from '@/core/infra/log'
 import { notify } from '@/core/app/notify'
 import { kstToday } from '@/core/domain/day'
 import { SchemaChanged, pickPolicyLink, pickReleases } from './parse'
+import { buildOsChoices, type OsProductChoice } from '@/core/domain/os-choice'
 
 const BASE = 'https://endoflife.date/api/v1/products'
 
@@ -101,4 +102,26 @@ async function collectOne(product: string): Promise<number> {
   }
   log.info({ product, received: rows.length, inserted: r.count, filled }, '종료일 저장')
   return r.count + filled
+}
+
+/**
+ * OS 선택지(docs/flows/eol.md "OS 선택지", 13-450 · 리뷰 R-420) — 자산 등록 · 수정과 모델별 설치 가능한 최신 OS 가 함께 쓴다.
+ * 종료일은 읽지 않는다. 표가 비었으면 빈 배열이고, 화면은 지금처럼 직접 입력한다
+ */
+export async function listOsChoices(): Promise<OsProductChoice[]> {
+  const rows = await prisma.osEol.findMany({
+    where: { product: { in: [...PRODUCTS] } },
+    select: { product: true, release: true, edition: true },
+  })
+  return buildOsChoices(rows)
+}
+
+/**
+ * 첫 수집(flows/eol "첫 수집") — 스케줄러가 시작할 때 표가 비어 있으면 한 번 수집한다. `run` 은 잠금을 잡는 작업 실행이다.
+ * 표에 행이 있으면 아무것도 하지 않는다. 실패하면 다음 시작이나 다음 달 1일에 다시 수집한다
+ */
+export async function collectOsEolIfEmpty(run: () => Promise<void>): Promise<boolean> {
+  if ((await prisma.osEol.count()) > 0) return false
+  await run()
+  return true
 }

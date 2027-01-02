@@ -1,6 +1,7 @@
 // 화면과 주고받을 값의 모양. 비용은 조회 자체가 ADMIN 이상이므로
 // 금액 칸을 따로 거르지 않는다 — 이 모듈의 dto 를 받는 사람은 이미 비용 권한이 있다.
 
+import type { UnknownColumn } from '@/core/domain/csv/header'
 import type { PageRange } from '@/core/domain/page-range'
 
 export type ContractCycle = 'ANNUAL' | 'MONTHLY' | 'ONETIME'
@@ -721,6 +722,8 @@ export type SoftwareRaiseDto = {
 export type PurchaseImportPreviewDto = {
   counts: { updated: number; unchanged: number; contract: number; error: number }
   errors: { rowNo: number; reasons: string[] }[]
+  /** 이름이 다른 열 — 가져오지 않는다. 미리보기가 한 줄로 알린다(screens/integrity "제외되는 열의 안내", 리뷰 R-415) */
+  unknown: UnknownColumn[]
   fingerprint: string
 }
 

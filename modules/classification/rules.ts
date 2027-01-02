@@ -21,13 +21,13 @@ export function isValidKey(key: string): boolean {
  * `tests/arch/import-columns.test.ts` 가 02 의 표 · 03-flows 14 의 표와 맞춰 본다.
  */
 export const RESERVED_ATTR_KEYS = [
-  'assetNo', 'serial', 'name', 'classId', 'model', 'osProduct', 'osRelease', 'osEdition', 'warrantyUntil', 'eolUntil',
+  'assetNo', 'serial', 'name', 'classId', 'model', 'osProduct', 'osRelease', 'osEdition', 'osDetail', 'osDetailAt', 'warrantyUntil', 'eolUntil',
   'opStatus', 'holderId', 'managerId', 'managerPendingId', 'incidentStatus', 'auditUnchecked', 'ciaC', 'ciaI', 'ciaA',
   'ciaSource', 'purchasePrice', 'purchasedAt',
 ] as const
 
 export const RESERVED_ATTR_LABELS = [
-  '자산번호', '시리얼', '이름', '분류', '모델', 'OS 제품', 'OS 릴리스', 'OS 에디션',
+  '자산번호', '시리얼', '이름', '분류', '모델', 'OS 제품', 'OS 릴리스', 'OS 에디션', 'OS 상세 버전', 'OS 상세 버전 기록일',
   // 끝나는 날 이름(03-decisions 13-97 · 리뷰 R-52) — 지금 이름 넷과 예전 이름 둘(예전 CSV 머리로 받으므로 속성 라벨로도 막는다)
   '무상 수리 만료', '무상 수리(보증) 만료', '보안 지원 종료', '내용연수 만료', '보증 만료일', '내용연수 만료일',
   '운영 상태', '사용자', '관리 책임자', '구매가', '취득일', '구매일', '사고 상태', '실사 미확인', 'CIA 점수', '기밀성', '무결성', '가용성',

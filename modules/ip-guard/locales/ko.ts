@@ -78,7 +78,7 @@ export const ko = {
     importFile: '원격 접속 기록 CSV',
     /** 형식 태그 · 대조 칸(screens/integrity "대조 칸과 형식 태그", 13-387 ②) — 결과 이름은 건수 줄(importCounts)과 같다 */
     importGuide: {
-      tags: ['UTF-8', '5MB · 20,000행'],
+      tags: ['5MB · 20,000행'],
       rules: [
         { key: '이메일', when: '같은 임직원 있음', mark: 'match', then: '국내 · 해외' },
         { key: '이메일', when: '없음', mark: 'none', then: '미등록 · 제외', tone: 'muted' },

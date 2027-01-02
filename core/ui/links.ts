@@ -70,6 +70,8 @@ export type AssetListQuery = {
   due?: string
   /** 설치 위치(03-flows 26 · 리뷰 R-268) — 위치 id 또는 `none`(위치 미지정) */
   location?: string
+  /** OS 상세 버전이 없는 자산(13-444 · 리뷰 R-414) — `none`. 보안 지원 종료 화면의 건수가 연다 */
+  osDetail?: string
   holderId?: string | readonly string[]
   orgId?: string | readonly string[]
   classId?: string | readonly string[]

@@ -884,6 +884,8 @@ textarea.input { height: auto; padding: 8px 10px; line-height: 1.6; resize: vert
   background: var(--bg); color: var(--tx); padding: 0 8px; font-size: 14px;
 }
 .asset-form input[type=checkbox] { width: auto; height: auto; }
+/* OS 선택의 직접 입력(13-450 · 리뷰 R-420) — 선택 칸 아래의 OS 이름 칸 */
+.os-pick__name { margin-top: 6px; }
 /* 관리 책임자 수정 칸의 지금 값 — 이름표와 고르기 칸 사이 한 줄(리뷰 R-80 나). 이름표와 같은 4px 로 칸에서 띄운다 */
 .asset-form__now { margin: -2px 0 4px; }
 .asset-form__auto-row { grid-column: 1 / -1; }
@@ -2412,6 +2414,7 @@ a.pager__btn:hover { background: var(--hover); color: var(--tx); }
 .eol-page { max-width: 1200px; }
 
 .eol__warn { margin: 0 0 12px; font-size: 13px; color: var(--amber); }
+.eol__detail-none { margin: 0 0 12px; font-size: 13px; color: var(--tx2); }
 /* 요약 칸 넷(13-193 ②) — 이름 위 · 값 아래. 판정 보류가 있으면 그 칸만 --amberF. 좁으면 두 칸씩 */
 .eol-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0 0 12px; }
 .eol-stats__cell { display: grid; gap: 4px; align-content: start; min-width: 0; padding: 10px 12px; border: 1px solid var(--bd); border-radius: var(--r); background: var(--bg); }
@@ -3078,6 +3081,15 @@ main.login { box-sizing: border-box; inline-size: 100%; max-inline-size: 380px; 
   text-align: left; font-size: 13px; color: var(--tx); display: flex; flex-direction: column; gap: 2px;
 }
 .import-guide__more .import-guide__note { list-style: none; margin: 4px 0 0 -14px; font-size: 12px; color: var(--tx3); }
+/* 위치별 묶음(리뷰 R-415) — 이름 13px, 위치 12px --tx3. 480px 이하에서는 위치를 이름 아래 줄에 둔다 */
+.import-guide__more ul:has(> .import-guide__group) { min-width: 22rem; }
+.import-guide__group { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; }
+.import-guide__where { font-size: 12px; color: var(--tx3); }
+/* 미리보기의 태그 줄은 표 위 왼쪽(screens/integrity "제외되는 열의 안내"). 아래(표 또는 모르는 열 한 줄)와의 간격은 버튼 줄 아래의 간격
+   (.import__apply 의 margin-bottom 14px)과 같다 — 없으면 표에 3px 로 붙는다(리뷰 R-422) */
+.import-guide__tags--start { justify-content: flex-start; margin-bottom: 14px; }
+/* 이름이 다른 열의 한 줄 — 다섯 종류의 미리보기(리뷰 R-415) */
+.import-guide__unknown { margin: 0; font-size: 13px; color: var(--amber); }
 .import-guide__rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
 .import-guide__rule {
   display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 8px; background: var(--hover); border: 1px solid var(--bd);
@@ -3939,6 +3951,9 @@ a.op-toggle__btn:hover { background: var(--hover); }
 .asset-page__head-link { margin-left: 8px; vertical-align: middle; }
 .asset-page__inline-link { margin-left: 8px; font-size: 13px; font-weight: 600; color: var(--a700); }
 .asset-page__os-edition { display: block; font-size: 12px; color: var(--tx3); }
+/* OS 상세 버전(screens/lifecycle "OS 상세 버전", 13-444 · R-414) — 값 14px, 기록일 13px --tx3 의 둘째 줄 */
+.asset-page__os-detail > .num { font-variant-numeric: tabular-nums; }
+.asset-page__os-detail-at { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; color: var(--tx3); }
 .asset-page__history { margin: 0; min-width: 0; }
 .asset-page__history h2 { margin: 0 0 12px; }
 .asset-history { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
@@ -5210,6 +5225,7 @@ fieldset { min-width: 0; }
 @media (max-width: 480px) {
   .import-guide__tags { position: relative; }
   .import-guide__tags > li { position: static; }
-  .import-guide__more ul { left: 0; right: 0; min-width: 0; }
+  .import-guide__more ul, .import-guide__more ul:has(> .import-guide__group) { left: 0; right: 0; min-width: 0; }
+  .import-guide__where { flex-basis: 100%; }
 }
 

@@ -77,9 +77,9 @@ describe('collectEndpoints — Intune', () => {
     expect([after.osProduct, after.osRelease, after.osEdition, after.version]).toEqual(['windows', '11-24h2', 'pro', a.version + 1])
     const ev = await prisma.assetEvent.findFirstOrThrow({ where: { assetId: a.id, type: 'ENDPOINT_SYNC' } })
     expect([ev.source, ev.actorId, (ev.before as { osRelease: string }).osRelease, (ev.after as { osRelease: string; encrypted: boolean }).osRelease, (ev.after as { encrypted: boolean }).encrypted]).toEqual(['system', null, '10-22h2', '11-24h2', true])
-    // OS 가 같으면 OS 칸은 그대로, 암호화만 이력에
+    // OS 가 같으면 OS 칸은 그대로 — 처음 받은 상세 버전만 적는다(13-444 · R-414)
     const bAfter = await prisma.asset.findUniqueOrThrow({ where: { id: b.id } })
-    expect(bAfter.version).toBe(b.version)
+    expect([bAfter.osRelease, bAfter.osDetail, bAfter.version]).toEqual(['11-24h2', '26100.1', b.version + 1])
     expect(await prisma.assetEvent.count({ where: { assetId: b.id, type: 'ENDPOINT_SYNC' } })).toBe(1)
 
     expect(await endpointStatusOf(a.id, NOW)).toMatchObject({ encrypted: true, compliant: true, lastSeenDay: '2026-12-20', stale: false })

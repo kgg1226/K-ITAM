@@ -9,6 +9,9 @@ import type { AssetDetailDto } from '../dto'
 import { ko } from '../locales/ko'
 import { domainCheckText, managerText } from '@/core/locales/ko'
 import { DOMAIN_EXPIRES_KEY, DOMAIN_KEYS, autoKeysOf } from '@/core/domain/domain-check'
+import { OS_DETAIL_MAX } from '@/core/domain/asset/os-detail'
+import { openOs, osSubmit, withDetail, type OsPick, type OsProductChoice } from '@/core/domain/os-choice'
+import { OsPickFields, osDetailHint } from '@/core/ui/os-pick'
 import { showDate } from '@/core/ui/date'
 import { PersonPick } from '@/core/ui/person-pick'
 import { DateInput } from '@/core/ui/date-input'
@@ -28,9 +31,11 @@ const INSTALL_LOCATION_ATTR = 'install_location'
 const LAST_INSPECTED_KEY = 'last_inspected'
 
 export function AssetForm({
-  locale, classes, asset, defs, managerSource = null, hiddenAttrKeys = [], locations = [], noClass, children,
+  locale, classes, asset, defs, managerSource = null, hiddenAttrKeys = [], locations = [], noClass, osChoices = [], children,
 }: {
   locale: string
+  /** OS 선택지(docs/screens/lifecycle.md "OS 선택", 13-450 · 리뷰 R-420) — 비었으면 지금처럼 세 칸을 직접 입력한다 */
+  osChoices?: readonly OsProductChoice[]
   /**
    * 등록에서만(13-396 ③ · 리뷰 R-344) — 분류 없이 저장을 누를 때의 확인 한 줄과 등록된 분류가 없을 때의 "분류 추가" 링크.
    * `gen` 은 자산번호 양식이 `{분류}` 로 시작하는지, `addHref` 는 분류 수정 권한이 있을 때만 온다(없으면 링크 없이 글만)
@@ -95,11 +100,17 @@ export function AssetForm({
     serial: asset?.serial ?? '',
     model: asset?.model ?? '',
     osProduct: asset?.osProduct ?? '',
+    osDetail: asset?.osDetail ?? '',
     osRelease: asset?.osRelease ?? '',
     osEdition: asset?.osEdition ?? '',
     warrantyUntil: asset?.warrantyUntil ?? '',
     eolUntil: asset?.eolUntil ?? '',
   })
+  // OS 선택(13-450 · R-420) — 연 상태를 남겨 두고, OS 를 변경하지 않은 저장은 저장된 글자를 그대로 보낸다(flows/eol "OS 를 변경하지 않은 저장")
+  const storedOs = { osProduct: asset?.osProduct ?? null, osRelease: asset?.osRelease ?? null, osEdition: asset?.osEdition ?? null }
+  const [openedOs] = useState<OsPick>(() => openOs(osChoices, storedOs))
+  const [os, setOs] = useState<OsPick>(openedOs)
+  const picking = osChoices.length > 0
   // 내용연수 만료 미리 채움(13-198) — 분류 · 취득일이 모두 있으면 취득일 + 분류 연수. 사람이 칸을 고친 뒤에는 다시 채우지 않는다.
   // 취득일 칸이 없는 사람(조각이 그려지지 않음)은 취득일이 오지 않아 채우지 않는다
   const [acquiredOn, setAcquiredOn] = useState('')
@@ -151,9 +162,10 @@ export function AssetForm({
       classId: classId || null,
       attrs,
       model: f.model.trim() || null,
-      osProduct: f.osProduct.trim() || null,
-      osRelease: f.osRelease.trim() || null,
-      osEdition: f.osEdition.trim() || null,
+      ...(picking
+        ? osSubmit(openedOs, os, storedOs)
+        : { osProduct: f.osProduct.trim() || null, osRelease: f.osRelease.trim() || null, osEdition: f.osEdition.trim() || null }),
+      osDetail: f.osDetail.trim() || null,
       warrantyUntil: f.warrantyUntil || null,
       eolUntil: f.eolUntil || null,
       ...(managerId ? { manager: { personId: managerId, ...(asset ? { reason: managerReason } : {}) } } : {}),
@@ -187,6 +199,19 @@ export function AssetForm({
     }
     const id = asset ? asset.id : (await res.json()).id
     router.push(assetHref(locale, id))
+    router.refresh()
+  }
+
+  /** OS 상세 버전(screens/lifecycle "OS 상세 버전", 13-444 · R-414) — 영문이 섞이므로 inputmode 를 주지 않는다. 기록일은 서버가 정한다 */
+  function osDetailField(placeholder: string | undefined, onChange: (v: string) => void) {
+    return (
+      <div>
+        <label htmlFor="osDetail">{ko.fieldOsDetail}</label>
+        <input id="osDetail" value={f.osDetail} maxLength={OS_DETAIL_MAX} placeholder={placeholder}
+          autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+          onChange={(e) => onChange(e.target.value)} />
+      </div>
+    )
   }
 
   return (
@@ -240,21 +265,33 @@ export function AssetForm({
           <input id="model" value={f.model} maxLength={120}
             onChange={(e) => setF({ ...f, model: e.target.value })} />
         </div>
-        <div>
-          <label htmlFor="osProduct">{ko.fieldOsProduct}</label>
-          <input id="osProduct" value={f.osProduct} maxLength={60} placeholder="macos / windows / ubuntu"
-            onChange={(e) => setF({ ...f, osProduct: e.target.value })} />
-        </div>
-        <div>
-          <label htmlFor="osRelease">{ko.fieldOsRelease}</label>
-          <input id="osRelease" value={f.osRelease} maxLength={60} placeholder="26 / 11-25h2"
-            onChange={(e) => setF({ ...f, osRelease: e.target.value })} />
-        </div>
-        <div>
-          <label htmlFor="osEdition">{ko.fieldOsEdition}</label>
-          <input id="osEdition" value={f.osEdition} maxLength={60} placeholder="home / pro"
-            onChange={(e) => setF({ ...f, osEdition: e.target.value })} />
-        </div>
+        {picking ? (
+          <OsPickFields choices={osChoices} pick={os} onPick={setOs} detail={f.osDetail}
+            onDetail={(v) => setF((prev) => ({ ...prev, osDetail: v }))}
+            ids={{ product: 'osProduct', release: 'osRelease', edition: 'osEdition' }}
+            labels={{ product: ko.fieldOsProduct, release: ko.fieldOsRelease, edition: ko.fieldOsEdition }}
+            detailSlot={osDetailField(osDetailHint(os), (v) => { setF({ ...f, osDetail: v }); setOs(withDetail(osChoices, os, v)) })} />
+        ) : (
+          // 종료일 표가 비어 있음 — 선택 칸 없이 지금의 입력 칸 세 개(screens/lifecycle "OS 선택")
+          <>
+            <div>
+              <label htmlFor="osProduct">{ko.fieldOsProduct}</label>
+              <input id="osProduct" value={f.osProduct} maxLength={60} placeholder="macos / windows / ubuntu"
+                onChange={(e) => setF({ ...f, osProduct: e.target.value })} />
+            </div>
+            {osDetailField(ko.osDetailPlaceholder, (v) => setF({ ...f, osDetail: v }))}
+            <div>
+              <label htmlFor="osRelease">{ko.fieldOsRelease}</label>
+              <input id="osRelease" value={f.osRelease} maxLength={60} placeholder="26 / 11-25h2"
+                onChange={(e) => setF({ ...f, osRelease: e.target.value })} />
+            </div>
+            <div>
+              <label htmlFor="osEdition">{ko.fieldOsEdition}</label>
+              <input id="osEdition" value={f.osEdition} maxLength={60} placeholder="home / pro"
+                onChange={(e) => setF({ ...f, osEdition: e.target.value })} />
+            </div>
+          </>
+        )}
         {!asset && children && (
           // 등록 칸 안의 조각 — 취득일(cost). 날짜 칸 차례(취득일 → 무상 수리 만료 → 내용연수 만료)에 둔다
           <AcquiredOnBridge.Provider value={(iso) => { setAcquiredOn(iso); prefill(classId, iso) }}>

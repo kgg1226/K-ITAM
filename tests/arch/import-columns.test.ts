@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { ATTR_PREFIX, COLUMNS, IGNORED_COLUMNS, OLD_COLUMNS } from '@/modules/integrity/rules'
+import { ATTR_PREFIX, COLUMNS, EXPORT_ONLY_COLUMNS, IGNORED_COLUMNS, IGNORED_GROUPS, OLD_COLUMNS } from '@/modules/integrity/rules'
+import { tagCount } from '@/core/ui/import-guide'
 import { RESERVED_ATTR_KEYS, RESERVED_ATTR_LABELS, reservedAttrError } from '@/modules/classification/rules'
 import { readDoc } from './doc-text'
 import { ko as integrityKo } from '@/modules/integrity/locales/ko'
@@ -26,7 +27,8 @@ function tables(): { excluded: string[]; columns: string[] } {
   const columnBlock = blocks.find((b) => b.includes('| 열 이름 |'))
   if (!excludedBlock || !columnBlock) throw new Error('"빼는 칸" 표나 "열 이름" 표를 찾지 못했다')
   return {
-    excluded: firstCells(excludedBlock),
+    // "기밀성 · 무결성 · 가용성" 처럼 한 줄에 여럿을 적은 행은 나눈다
+    excluded: firstCells(excludedBlock).flatMap((c) => c.split('·').map((x) => x.trim())),
     // "OS 제품 · OS 릴리스 · OS 에디션" 처럼 한 줄에 여럿을 적은 행은 나눈다
     columns: firstCells(columnBlock).flatMap((c) => c.split('·').map((x) => x.replace(/`/g, '').trim())),
   }
@@ -36,7 +38,10 @@ describe('CSV 가 바꾸는 칸은 03-flows 14 의 표와 같다', () => {
   const { excluded, columns } = tables()
 
   it('가드가 빈 것을 보고 있지 않다', () => {
-    expect(excluded).toEqual(['사고 상태', '실사 미확인', 'CIA 점수', '관리 책임자', '구매가', '취득일'])
+    expect(excluded).toEqual([
+      '사고 상태', '관리 책임자', '구매가', '취득일', '기밀성', '무결성', '가용성', 'OS 상세 버전 기록일', '실사 미확인',
+      '사용자 조직', '사용자 직책', 'OS', '속성',
+    ])
     expect(columns.length).toBeGreaterThan(10)
   })
 
@@ -62,15 +67,19 @@ describe('CSV 가 바꾸는 칸은 03-flows 14 의 표와 같다', () => {
     }
   })
 
-  it('화면의 숫자 태그(형식 태그 줄)가 문서와 같다 — "가져오지 않는 칸" 은 빼는 칸, "운영 상태 값" 은 폐기를 뺀 운영 상태(R-323)', () => {
+  it('화면의 숫자 태그(형식 태그 줄)가 문서와 같다 — "변경하지 않는 필드" 는 빼는 칸의 위치별 묶음, "운영 상태 값" 은 폐기를 뺀 운영 상태(R-323 · R-415)', () => {
     const more = (label: string) => {
       const tag = integrityKo.importGuide.tags.find((t) => typeof t !== 'string' && t.label === label)
       if (!tag || typeof tag === 'string') throw new Error(`형식 태그 "${label}" 이 없다`)
-      return [...tag.items]
+      return tag.items
     }
-    expect(more('가져오지 않는 칸')).toEqual(excluded)
+    const fields = more('변경하지 않는 필드')
+    expect(fields).toBe(IGNORED_GROUPS)
+    expect(tagCount(fields)).toBe(excluded.length)
+    expect(IGNORED_GROUPS.flatMap((g) => g.names).sort()).toEqual([...excluded].sort())
+    expect(more('운영 상태 값').every((x) => typeof x === 'string')).toBe(true)
     const ops = Object.entries(common.opStatus).filter(([code]) => code !== 'DISPOSED').map(([, label]) => label)
-    expect(more('운영 상태 값').sort()).toEqual(ops.sort())
+    expect([...more('운영 상태 값')].sort()).toEqual(ops.sort())
   })
 
   it('가져오는 칸에 사고·실사·CIA·관리 책임자·구매 칸이 없다', () => {
@@ -104,10 +113,19 @@ describe('속성 예약 키 · 라벨은 02-data-model 의 표 · CSV 열 이름
     expect([...RESERVED_ATTR_LABELS].sort()).toEqual(row('예약 라벨').sort())
   })
 
-  it('CSV 의 열 이름(가져오는 칸 · 빼는 칸)은 모두 속성 라벨로 쓸 수 없다', () => {
+  it('CSV 의 열 이름(가져오는 칸 · 빼는 칸)은 모두 속성 라벨로 쓸 수 없다 — 내보내기 전용 열은 예외(R-415)', () => {
     // 예전 머리(13-97 · R-52)도 가져오기가 같은 칸으로 받으므로 속성 라벨로 쓸 수 없다
-    for (const col of [...Object.keys(COLUMNS), ...Object.keys(IGNORED_COLUMNS), ...Object.keys(OLD_COLUMNS)]) {
+    const ignored = Object.keys(IGNORED_COLUMNS).filter((c) => !EXPORT_ONLY_COLUMNS.includes(c))
+    for (const col of [...Object.keys(COLUMNS), ...ignored, ...Object.keys(OLD_COLUMNS)]) {
       expect(reservedAttrError({ label: col }), `${col} 을 속성 라벨로 쓸 수 있다`).not.toBeNull()
+    }
+  })
+
+  it('내보내기 전용 열(사용자 조직 · 사용자 직책 · OS · 속성)은 예약 라벨이 아니다 — 같은 이름의 속성은 `속성:` 열로 들어온다(R-415)', () => {
+    expect([...EXPORT_ONLY_COLUMNS]).toEqual(['사용자 조직', '사용자 직책', 'OS', '속성'])
+    for (const col of EXPORT_ONLY_COLUMNS) {
+      expect(reservedAttrError({ label: col }), `${col} 이 예약 라벨이 되었다`).toBeNull()
+      expect(Object.keys(IGNORED_COLUMNS)).toContain(col)
     }
   })
 })

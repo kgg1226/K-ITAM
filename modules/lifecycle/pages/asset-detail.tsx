@@ -352,6 +352,24 @@ export default async function AssetDetailPage(props: {
               if (!v.name) return '—'
               return <>{v.name}{v.edition && <span className="asset-page__os-edition">{osEditionText[v.edition]}</span>}</>
             })()}</dd>
+            {/*
+              OS 상세 버전(screens/lifecycle "OS 상세 버전", 13-444 · R-414) — 값 한 줄, 기록일 한 줄로 늘 두 줄. 값이 없으면 줄이 없다.
+              "자동" 은 값이 마지막으로 수집한 값과 같을 때만
+            */}
+            {a.osDetail && (
+              <>
+                <dt>{ko.fieldOsDetail}</dt>
+                <dd className="asset-page__os-detail">
+                  <span className="num">{a.osDetail}</span>
+                  {a.osDetailAt && (
+                    <span className="asset-page__os-detail-at">
+                      <span className="num">{ko.osDetailRecorded(showDate(a.osDetailAt))}</span>
+                      {a.osDetailAuto && <span className="tag tag--quiet" title={endpointText.lastCollected(showDate(a.osDetailAuto))}>{ko.osDetailAuto}</span>}
+                    </span>
+                  )}
+                </dd>
+              </>
+            )}
             {/* PC 보안 상태(13-278 ④) — 연동했고 수집 기록이 있을 때만. 연동 안 한 설치처 · 대상이 아닌 자산은 줄이 없다 */}
             {a.security && <><dt>{endpointText.label}</dt><dd><EndpointLine s={a.security} /></dd></>}
           </dl>
@@ -476,6 +494,8 @@ export default async function AssetDetailPage(props: {
                         {e.endpointSync.enc && <span>{endpointText.historyEnc(endpointText.enc[String(e.endpointSync.enc.from)]!, endpointText.enc[String(e.endpointSync.enc.to)]!)}</span>}
                       </span>
                     )}
+                    {/* OS 상세 버전 이전 → 새(screens/lifecycle "OS 상세 버전") — 직접 수정 · CSV · 수집이 같은 줄 */}
+                    {e.osDetail && <span className="asset-history__loan"><span className="num">{ko.historyOsDetail(e.osDetail.from, e.osDetail.to)}</span></span>}
                     {/* 작업 기록 — "부품 교체 · 외부 업체 · 승인 이름", 업체 · 작업자 이름 · 내용은 title(03-flows 45 "표시") */}
                     {e.siteWork && (
                       <span className="asset-history__loan" title={e.siteWork.title || undefined}>

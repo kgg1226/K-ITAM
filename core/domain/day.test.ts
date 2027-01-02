@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CHANGE_PERIODS, RENEW_SOON_DAYS, changePeriod, pressedChangePeriods, quickPeriod, PERIOD_MAX_MONTHS, spanMonths, SOON_NEAR_DAYS, dayOf, daysLeftText, daysRemainText, daysRemainTone, kstDayOf, kstToday, periodProblem, relativeTime, shiftDays, readImportDay } from './day'
+import { CHANGE_PERIODS, RENEW_SOON_DAYS, changePeriod, pressedChangePeriods, quickPeriod, PERIOD_MAX_MONTHS, spanMonths, SOON_NEAR_DAYS, dayOf, daysLeftText, daysRemainText, daysRemainTone, kstDayOf, kstToday, periodProblem, relativeTime, shiftDays, readImportDay, readMonth } from './day'
 import { common } from '@/core/locales/ko'
 
 describe('dayOf · kstDayOf — 날짜 칸과 시각 칸을 가른다 (리뷰 01 R-8)', () => {
@@ -294,5 +294,25 @@ describe('가져오기 날짜 칸 — 03-flows 14 "날짜 형식" · 리뷰 R-35
     expect(readImportDay('02/07/2027')).toBeNull()
     expect(readImportDay('2027-07')).toBeNull()
     expect(readImportDay('')).toBeNull()
+  })
+})
+
+// 엑셀 · 구글 시트에서 저장한 대장의 날짜 표기(flows/integrity 14 "날짜 형식", 03-decisions 13-455 · 리뷰 R-423,
+// docs/survey/csv-roundtrip-survey.md 8절의 인정 17 · 거절 17)
+describe('날짜 한 칸의 해석 — 한국어 표기(리뷰 R-423)', () => {
+  const ACCEPT = [
+    '2026-12-01', '2026/12/1', '2026.12.01', '2026. 12. 1', '2026. 12. 01.', '2026.12.1.', '20261201', '2026년 12월 01일', '2026년 12월 1일',
+    '2026년12월1일', '2026년 12월 1일 화요일', '2026. 12. 1. (화)', '2026-12-01 0:00', '2026-12-01 00:00:00', '2026-12-01T00:00:00',
+    '2026-12-01 오전 12:00', '2026. 12. 1 오전 12:00:00',
+  ]
+  const REJECT = [
+    '46357', '12월 01일', '26. 12. 1', '26-12-01', '12/1/2026', '2026-02-31', '20261301', '2026-12-01 09:00', '2026-12-01 오후 12:00',
+    '2026-12-01 12:00', '2026. 12', '2026년 12월', '202612011', '2026-12-01-', 'Tuesday, December 1, 2026', '#N/A', '2026 12 1',
+  ]
+  it.each(ACCEPT)('인정 — %s', (v) => expect(readImportDay(v)).toBe('2026-12-01'))
+  it.each(REJECT)('거절 — %s', (v) => expect(readImportDay(v)).toBeNull())
+  it('월 칸은 일이 없는 같은 표기', () => {
+    for (const v of ['2027/07', '2027-7', '202707', '2027. 7', '2027. 07.', '2027년 7월', '2027년7월']) expect(readMonth(v)).toBe('2027-07')
+    for (const v of ['2027/13', '27/07', '2027년', '7월', '2027/07/02', '']) expect(readMonth(v)).toBeNull()
   })
 })

@@ -40,6 +40,8 @@ function toDomain(r: Row): Asset {
     osProduct: r.osProduct,
     osRelease: r.osRelease,
     osEdition: r.osEdition,
+    osDetail: r.osDetail,
+    osDetailAt: day(r.osDetailAt),
     purchasePrice: r.purchasePrice === null ? null : r.purchasePrice.toString(),
     purchasedAt: day(r.purchasedAt),
     noReplace: r.noReplace,
@@ -79,7 +81,7 @@ class PrismaAssetRepo implements AssetRepo {
     return this.tx.asset.count({ where })
   }
 
-  async create(a: Omit<Asset, 'id' | 'version' | 'incidentKind' | 'repairAfterReturn' | 'purchasePrice' | 'purchasedAt' | 'noReplace' | 'loanApproverId' | 'loanReason' | 'loanDueAt' | 'sharedOrgId' | CarryKeys>) {
+  async create(a: Omit<Asset, 'id' | 'version' | 'incidentKind' | 'repairAfterReturn' | 'purchasePrice' | 'purchasedAt' | 'noReplace' | 'loanApproverId' | 'loanReason' | 'loanDueAt' | 'sharedOrgId' | 'osDetail' | 'osDetailAt' | CarryKeys> & Partial<Pick<Asset, 'osDetail' | 'osDetailAt'>>) {
     const r = await this.tx.asset.create({
       data: {
         assetNo: a.assetNo, serial: a.serial, name: a.name,
@@ -93,6 +95,7 @@ class PrismaAssetRepo implements AssetRepo {
         eolUntil: a.eolUntil ? dayToDate(a.eolUntil) : null,
         model: a.model, osProduct: a.osProduct,
         osRelease: a.osRelease, osEdition: a.osEdition,
+        osDetail: a.osDetail ?? null, osDetailAt: a.osDetail && a.osDetailAt ? dayToDate(a.osDetailAt) : null,
       },
     })
     return toDomain(r)
@@ -115,6 +118,7 @@ class PrismaAssetRepo implements AssetRepo {
         eolUntil: a.eolUntil ? dayToDate(a.eolUntil) : null,
         model: a.model, osProduct: a.osProduct,
         osRelease: a.osRelease, osEdition: a.osEdition,
+        osDetail: a.osDetail, osDetailAt: a.osDetail && a.osDetailAt ? dayToDate(a.osDetailAt) : null,
         purchasePrice: a.purchasePrice === null ? null : BigInt(a.purchasePrice),
         purchasedAt: a.purchasedAt ? dayToDate(a.purchasedAt) : null,
         noReplace: a.noReplace,

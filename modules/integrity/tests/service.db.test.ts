@@ -13,6 +13,7 @@ import { kstToday, shiftDays } from '@/core/domain/day'
 import {
   applyImport, createImport, discardImport, getImportPreview, getRevertPlan, listImports, revertImport, runImportCleanup,
 } from '../service'
+import { encodeCp949 } from '@/tests/cp949'
 import { OLD_ADMIN, asCtx, asSuper, asUser } from '@/tests/ctx'
 
 /** 적용 중 칸 변경을 일부러 실패시키는 스위치 — 앞 행까지 모두 되돌아가는지 본다(03-flows 14). */
@@ -175,11 +176,30 @@ describe('가져오는 칸과 빼는 칸', () => {
     const a = await pc('노트북', 'S-A')
     const id = await upload(['자산번호,사고 상태,기밀성,메모,모델', `${a.assetNo},분실,3,아무거나,T14`])
     const p = await getImportPreview(admin, id)
-    expect(p.ignored.map((x) => x.column)).toEqual(['사고 상태', '기밀성'])
+    expect(p.ignored).toEqual([
+      { where: '자산 상세에서 변경', names: ['사고 상태'] },
+      { where: '할당과 직무에 따라 자동 변경', names: ['기밀성'] },
+    ])
     expect(p.unknown).toEqual(['메모'])
     await apply(id)
     const after = await assetOf(a.id)
     expect([after.model, after.incidentStatus, after.ciaC, after.ciaI, after.ciaA]).toEqual(['T14', 'NONE', a.ciaC, a.ciaI, a.ciaA])
+  })
+
+  it('엑셀의 "CSV(쉼표로 분리)" 파일(CP949) — 확장 한글 이름 그대로 등록하고, 원본을 다시 읽는 적용도 같다(13-445 · 리뷰 R-415)', async () => {
+    const a = await pc('노트북', 'S-A')
+    const bytes = encodeCp949(['자산번호,이름,모델,사용자 조직,OS,속성', `${a.assetNo},노트북,T14,인사팀,Windows 11,`, ',똠방 노트북,X1,,,'].join('\r\n'))
+    const { id } = await createImport(admin, { filename: 'assets.csv', bytes })
+    const p = await getImportPreview(admin, id)
+    expect(p.counts).toMatchObject({ created: 1, updated: 1 })
+    expect(p.ignored).toEqual([
+      { where: '임직원 정보에서 변경', names: ['사용자 조직'] },
+      { where: '예시 파일의 열로 나누어 입력', names: ['OS', '속성'] },
+    ])
+    expect(p.unknown).toEqual([])
+    await apply(id)
+    expect((await assetOf(a.id)).model).toBe('T14')
+    expect(await prisma.asset.count({ where: { name: '똠방 노트북' } })).toBe(1)
   })
 
   it('빈 칸은 바꾸지 않는다', async () => {
@@ -448,9 +468,10 @@ describe('올리기', () => {
     expect(await prisma.storedFile.count()).toBe(0)
   })
 
-  it('형식이 틀리면 받지 않는다 — 머리글 없음 · UTF-8 아님 · 2,000행 초과', async () => {
+  it('형식이 틀리면 받지 않는다 — 머리글 없음 · 해석할 수 없는 파일 · 2,000행 초과', async () => {
     await expect(upload(['모델,메모', 'T14,x'])).rejects.toThrow(Invalid)
-    await expect(createImport(admin, { filename: 'x.csv', bytes: new Uint8Array([0xc0, 0xaf, 0x2c, 0x0a]) })).rejects.toThrow(/UTF-8/)
+    // 끝에 한 바이트만 남은 파일 — UTF-8 도 CP949 도 아니다(13-445 · 리뷰 R-415)
+    await expect(createImport(admin, { filename: 'x.csv', bytes: new Uint8Array([0x2c, 0x0a, 0xc0]) })).rejects.toThrow(/CSV 파일을 읽을 수 없습니다/)
     const many = ['자산번호,이름', ...Array.from({ length: 2_001 }, (_, i) => `X-${i},n`)]
     await expect(upload(many)).rejects.toThrow(/2,000행/)
     expect(await prisma.importBatch.count()).toBe(0)

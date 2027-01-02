@@ -19,6 +19,7 @@ import {
 } from '@/core/domain/asset/rules'
 import type { AssetLoan, CarryOutReason } from '@/core/domain/asset/types'
 import { incidentKindOf } from '@/core/domain/asset/incident'
+import { isCollectedOsDetail, nextOsDetail, normalizeOsDetail } from '@/core/domain/asset/os-detail'
 import { TODAY_DUE_DAYS, dayIndex, dayOf, dayOfJson, dayToDate, kstDayOf, kstDayRange, kstDayStart, kstStamp, kstToday, shiftDayYears, shiftDays } from '@/core/domain/day'
 import { showDate } from '@/core/ui/date'
 import { EXAMPLE_ASSET_NO_PREFIX, isExampleAssetNo } from '@/core/domain/asset-no-format'
@@ -50,7 +51,7 @@ import {
   recoveryTestProblem, recoveryTookText, LOCATION_NONE, type MarkFilter, type RecoveryFilter, type RecoveryPoint, type RecoveryTime,
   EQUIP_KIND_KEY, INSPECT_CYCLE_KEY, LAST_INSPECTED_KEY, isInspectDue, inspectOverdueDays,
   SITE_WORK_MAX_ASSETS, siteWorkCounts, siteWorkProblem, vendorSuggestions, type SiteWorkCounts, type SiteWorkInput, type SiteWorkKind,
-  WIFI_ENCRYPTION_KEY, weakAttrKeys, weakTitleOf, wirelessCountsOf, warrantyDueWhere,
+  WIFI_ENCRYPTION_KEY, weakAttrKeys, weakTitleOf, wirelessCountsOf, warrantyDueWhere, OS_DETAIL_NONE_WHERE,
 } from './rules'
 import { LIST_PAGE_SIZE, LIST_PAGE_SIZES, pageRange, sizeParam } from '@/core/domain/page-range'
 import type { FilterOp, SentenceRow } from '@/core/domain/multi-filter'
@@ -175,6 +176,8 @@ export type AssetFilter = {
   domainFail?: boolean
   /** 무상 수리 만료가 30일 안이거나 지난 것만(13-401 ③ · R-354) — 오늘 할 일 "30일 안에 만료" 에서 온다. 필터 줄 조작은 없다 */
   dueWarranty?: boolean
+  /** OS 상세 버전이 없는 자산만(13-444 · R-414) — 보안 지원 종료 화면의 건수 링크에서 온다. 필터 줄 조작은 없다 */
+  osDetailNone?: boolean
   /** 복구 계획(03-flows 40 · R-256) — 핵심 자산 안에서. 화면 칸이 없으면 `assetFilterOf` 가 버린다 */
   recovery?: RecoveryFilter
   /** 표시(03-flows 42 · R-271) — 외부 공개 · 공개 후보. 화면 칸이 없으면 `assetFilterOf` 가 버린다 */
@@ -351,6 +354,8 @@ function multiWhere(f: AssetFilter): Prisma.AssetWhereInput[] {
   if (f.domainFail) out.push(domainFailWhere())
   // 30일 안에 만료(13-401 ③) — 오늘 할 일의 무상 수리 건수와 같은 조건(`warrantyDueWhere`)
   if (f.dueWarranty) out.push(warrantyDueWhere(kstToday(), TODAY_DUE_DAYS))
+  // OS 상세 버전이 없는 자산(13-444 · R-414) — 보안 지원 종료 화면의 건수와 같은 조건
+  if (f.osDetailNone) out.push(OS_DETAIL_NONE_WHERE)
   // 복구 계획(03-flows 40 · R-256) — 핵심 자산 안에서
   if (f.recovery) out.push(recoveryWhere(f.recovery, kstToday()))
   // 설치 위치(03-flows 26 · R-268) — 값은 위치 이름
@@ -814,6 +819,7 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
     // 작업 기록 줄의 승인자 · 작업자 이름(03-flows 45 "표시")
     ...r.events.filter((e) => e.type === 'SITE_WORK').flatMap((e) => [objOf(e.after).approverId, objOf(e.after).workerId]),
   ].filter((v): v is string => typeof v === 'string' && v !== ''))
+  const security = await endpointStatusOf(r.id)
 
   return {
     id: r.id, version: r.version, assetNo: r.assetNo,
@@ -861,6 +867,8 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
     eolUntil: dayOf(r.eolUntil),
     noReplace: r.noReplace,
     model: r.model, osProduct: r.osProduct, osRelease: r.osRelease, osEdition: r.osEdition,
+    osDetail: r.osDetail, osDetailAt: dayOf(r.osDetailAt),
+    osDetailAuto: security && isCollectedOsDetail(r.osDetail, security.osDetail) ? kstToday(new Date(security.collectedAt)) : null,
     allowed: [
       ...actionsFor(
         r.opStatus as OpStatus,
@@ -887,13 +895,14 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
         ...(e.type === 'CARRY_IN' ? { carryIn: { inAt: dayOfJson(objOf(e.after).carryInAt) } } : {}),
         ...(e.type === 'SITE_WORK' ? { siteWork: siteWorkLine(e.after, approverNames) } : {}),
         ...(e.type === 'ENDPOINT_SYNC' ? { endpointSync: endpointSyncOf(e.before, e.after) } : {}),
+        ...osDetailLine(e.before, e.after),
         ...incidentKindLine(e),
       }
     }),
     loan,
     removable,
     carry,
-    security: await endpointStatusOf(r.id),
+    security,
     cloudMissing: await cloudMissingOf(r.id),
     domainCheck: await domainCheckOf(r.id, r.classId),
     // 핵심 자산 복구 계획(03-flows 40 · R-256) — 기능이 켜졌고 핵심 자산일 때만
@@ -931,6 +940,16 @@ function endpointSyncOf(before: unknown, after: unknown): NonNullable<AssetEvent
     os: os(b) !== os(a) ? { from: os(b), to: os(a) } : null,
     enc: enc(b.encrypted) !== enc(a.encrypted) ? { from: enc(b.encrypted), to: enc(a.encrypted) } : null,
   }
+}
+
+/** OS 상세 버전 이전 → 새(13-444 · R-414). 전 · 후가 모두 자산 모양이고 값이 다를 때만 — 등록은 변경이 아니다 */
+function osDetailLine(before: unknown, after: unknown): { osDetail?: { from: string; to: string } } {
+  const b = objOf(before)
+  const a = objOf(after)
+  if (!('osDetail' in a) || !('osDetail' in b)) return {}
+  const v = (x: unknown) => (typeof x === 'string' && x ? x : null)
+  if (v(b.osDetail) === v(a.osDetail)) return {}
+  return { osDetail: { from: v(b.osDetail) ?? '—', to: v(a.osDetail) ?? '—' } }
 }
 
 /** 대여 연장 이력 한 줄의 재료 — before/after 의 반납 예정일과 사유(03-flows 28) */
@@ -1024,6 +1043,8 @@ export type AssetInput = {
   osProduct: string | null
   osRelease: string | null
   osEdition: string | null
+  /** OS 상세 버전(03-decisions 13-444 · 리뷰 R-414). 빠지면 그대로. 기록일은 받지 않는다 — 값이 변경될 때 서버가 오늘로 정한다 */
+  osDetail?: string | null
   warrantyUntil: string | null
   eolUntil: string | null
   /** 교체 안 함(02-data-model `asset.noReplace`, 리뷰 R-99) — 수정에서만 받는다. 빠지면 그대로 */
@@ -1137,6 +1158,7 @@ export async function registerAsset(ctx: Ctx, input: AssetInput): Promise<{ id: 
       osProduct: input.osProduct,
       osRelease: input.osRelease,
       osEdition: input.osEdition,
+      ...nextOsDetail({ osDetail: null, osDetailAt: null }, normalizeOsDetail(input.osProduct, input.osDetail), kstToday()),
     })
 
     await event.append({
@@ -1240,6 +1262,7 @@ export async function updateAsset(
       osProduct: input.osProduct,
       osRelease: input.osRelease,
       osEdition: input.osEdition,
+      ...(input.osDetail === undefined ? {} : nextOsDetail(before, normalizeOsDetail(input.osProduct, input.osDetail), kstToday())),
       warrantyUntil: input.warrantyUntil,
         eolUntil: input.eolUntil,
         noReplace: input.noReplace ?? before.noReplace,

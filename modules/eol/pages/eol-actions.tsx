@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation'
 import type { HwSupportDto } from '../dto'
 import { ko } from '../locales/ko'
 import { maxOsView } from '@/core/domain/os-name'
+import { EMPTY_OS, maxOsOf, type OsPick, type OsProductChoice } from '@/core/domain/os-choice'
+import { OsPickFields } from '@/core/ui/os-pick'
 import { sendWithConfirm, useConfirm, withConfirm } from '@/core/ui/confirm-dialog'
 
 /**
@@ -52,16 +54,22 @@ export function ConfirmButton({
 }
 
 /**
- * 하드웨어 상위 OS 지원. 공개 API 가 없어 사람이 적는다 —
+ * 모델별 설치 가능한 최신 OS(`hw_support`, 13-447 · 리뷰 R-417). 공개 API 가 없어 사람이 적는다 —
  * **등록 경로를 빼면 데이터가 들어갈 길이 없다**(07-pitfalls 38).
  */
 export function HwEditor({
-  rows, canManage,
-}: { rows: HwSupportDto[]; canManage: boolean }) {
+  rows, canManage, osChoices,
+}: {
+  rows: HwSupportDto[]
+  canManage: boolean
+  /** OS 선택지(13-450 · 리뷰 R-420) — 비었으면 두 칸을 직접 입력한다 */
+  osChoices: readonly OsProductChoice[]
+}) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [model, setModel] = useState('')
-  const [maxOs, setMaxOs] = useState('')
+  // 설치 가능한 최신 OS 의 두 칸 — 선택이면 코드(`windows` · `11-24h2`), 직접 입력이면 입력한 글자. 한 칸 `windows 11-24h2` 로 보낸다
+  const [os, setOs] = useState<OsPick>(EMPTY_OS)
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const { ask, dialog } = useConfirm()
@@ -85,8 +93,8 @@ export function HwEditor({
   async function add(e: React.FormEvent) {
     e.preventDefault()
     setBusy('add')
-    if (await send('/api/eol/hw-support', 'POST', { model, maxOs })) {
-      setModel(''); setMaxOs(''); setOpen(false)
+    if (await send('/api/eol/hw-support', 'POST', { model, maxOs: maxOsOf(os.product, os.release) })) {
+      setModel(''); setOs(EMPTY_OS); setOpen(false)
     }
     setBusy('')
   }
@@ -120,16 +128,28 @@ export function HwEditor({
             <input id="hw-model" value={model} onChange={(e) => setModel(e.target.value)}
                    required maxLength={120} />
           </div>
-          <div>
-            <label htmlFor="hw-maxos">{ko.hwMaxOs}</label>
-            <input id="hw-maxos" value={maxOs} onChange={(e) => setMaxOs(e.target.value)}
-                   required maxLength={60} placeholder="windows 11-24h2" />
-            <span className="field-hint">{ko.hwMaxOsHint}</span>
-          </div>
+          {osChoices.length > 0 ? (
+            <OsPickFields choices={osChoices} pick={os} onPick={setOs} required
+              ids={{ product: 'hw-os', release: 'hw-os-release' }} labels={{ product: ko.hwMaxOs, release: ko.hwRelease }} />
+          ) : (
+            // 종료일 표가 비어 있음 — 선택 칸 없이 두 칸을 직접 입력한다(자산 등록의 "OS 선택" 과 같다)
+            <>
+              <div>
+                <label htmlFor="hw-os">{ko.hwMaxOs}</label>
+                <input id="hw-os" value={os.product} onChange={(e) => setOs({ ...os, mode: 'free', product: e.target.value })}
+                  required maxLength={30} />
+              </div>
+              <div>
+                <label htmlFor="hw-os-release">{ko.hwRelease}</label>
+                <input id="hw-os-release" value={os.release} onChange={(e) => setOs({ ...os, mode: 'free', release: e.target.value })}
+                  required maxLength={29} />
+              </div>
+            </>
+          )}
           <button type="submit" className="btn btn--primary" disabled={busy === 'add'}>
             {ko.hwSave}
           </button>
-          <button type="button" className="btn" onClick={() => { setOpen(false); setError('') }}>
+          <button type="button" className="btn" onClick={() => { setOpen(false); setError(''); setOs(EMPTY_OS) }}>
             {ko.cancel}
           </button>
         </form>

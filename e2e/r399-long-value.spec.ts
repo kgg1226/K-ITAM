@@ -26,6 +26,7 @@ function longName(kind: 'spaced' | 'solid', len: number, tag: string): string {
 type Made = { contractIds: string[]; assetIds: string[]; softwareIds: string[] }
 const made: Made = { contractIds: [], assetIds: [], softwareIds: [] }
 let renewContract = ''
+let renewName = '' // 이 계약 이름의 끝 태그 — 목록 검색어
 let roundId = ''
 
 test.beforeAll(async ({ browser }) => {
@@ -53,7 +54,7 @@ test.beforeAll(async ({ browser }) => {
       startDate: start, endDate: renewOn, renewDate: renewOn, autoRenew: true, softwareIds: [sw.id],
     })
     made.contractIds.push(c.id)
-    if (!renewContract) renewContract = c.id
+    if (!renewContract) { renewContract = c.id; renewName = tag }
     // 분류 · 속성 · 자산 — 자산 상세 · 자산 수정 · CSV 가져오기(자산)의 분류 선택 링크
     const cls = await post('/api/classification/classes', { parentId: null, name: longName(kind, 60, tag), code: await unusedClassCode(page, 'V') })
     const key = `lv_${tag.replace(/[^a-z0-9]/gi, '').toLowerCase()}`
@@ -99,7 +100,8 @@ async function closeOpenRound(page: Page): Promise<string> {
 test('1280px — 자동 갱신 계약의 [갱신] 이 갱신일 칸 안에 보인다', async ({ page }) => {
   const errors = watchErrors(page)
   await page.setViewportSize({ width: 1280, height: 900 })
-  await page.goto('/ko/contracts')
+  // 앞선 테스트가 만든 계약에 밀리지 않게 이 계약의 이름으로 필터한다(CI 묶음 순서, 리뷰 546)
+  await page.goto(`/ko/contracts?q=${encodeURIComponent(renewName)}`)
   const link = page.locator(`#row-${renewContract}-renew`)
   await expect(link).toBeVisible()
   const r = await link.evaluate((el) => {

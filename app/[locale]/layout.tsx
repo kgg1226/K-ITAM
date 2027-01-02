@@ -10,6 +10,7 @@ import { frameText, ROLE_LABEL } from '@/core/locales/ko'
 import { SidebarNav } from '@/core/ui/sidebar-nav'
 import { TopBar } from '@/core/ui/top-bar'
 import { Panels } from '@/core/ui/panels'
+import { ScrollReturn } from '@/core/ui/scroll-return'
 
 /** 화면 왼쪽 위의 이름 — 제품 이름 K-ITAM(03-decisions 13-132 — U-4 를 바꿈). */
 const SERVICE_NAME = 'K-ITAM'
@@ -64,6 +65,7 @@ export default async function LocaleLayout(props: LayoutProps<'/[locale]'>) {
           // 머리 자리의 조각(04-architecture `top.actions`) — 의견 보내기(리뷰 R-46). 서버에서 그려 넘긴다
           actions={<Panels ctx={ctx} place="top.actions" locale={locale} />}
         />
+        <ScrollReturn />
         <main>
           {props.children}
         </main>
