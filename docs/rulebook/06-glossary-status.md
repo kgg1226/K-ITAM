@@ -1,6 +1,6 @@
 # 06 용어 — 상태값
 
-> v1.0 · 2026-12-29 · `06-glossary.md` 에서 분리했다(03-decisions 13-382). 다른 절의 위치는 그 문서의 "문서 구성" 표에 있다.
+> v1.1 · 2027-01-02 · 보안 지원 종료 판정의 뜻을 "설치 가능한 최신 OS" 로 기재(13-447 · 리뷰 R-417). v1.0 · 2026-12-29 · `06-glossary.md` 에서 분리했다(03-decisions 13-382). 다른 절의 위치는 그 문서의 "문서 구성" 표에 있다.
 
 ## 상태값
 
@@ -88,9 +88,9 @@ enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **�
 | `ViolationAction` | `EXPLAINED` | 소명 받음 | 당사자의 소명을 받았다 |
 | `ViolationAction` | `HR_NOTIFIED` | 인사 통보 | 인사 담당에 알렸다 — 그 뒤 처리 내용은 K-ITAM 에 두지 않는다 |
 | `ViolationAction` | `NOT_APPLICABLE` | 해당 없음 | 위반으로 보지 않는다 — 사유 필수. 줄이 최근 처리로 간다 |
-| `EolVerdict` | `UPGRADE` | OS 업그레이드 필요 | 기기가 상위 OS 를 지원한다. 올리면 된다 |
-| `EolVerdict` | `REPLACE` | 기기 교체 | 기기가 상위 OS 를 지원하지 않는다 |
-| `EolVerdict` | `HOLD` | 판정 보류 | 에디션이나 상위 OS 지원을 몰라 정하지 못했다 |
+| `EolVerdict` | `UPGRADE` | OS 업그레이드 필요 | 모델의 설치 가능한 최신 OS 가 아직 지원 중이다. 업그레이드하면 된다 |
+| `EolVerdict` | `REPLACE` | 기기 교체 | 모델의 설치 가능한 최신 OS 도 지원이 끝났다 |
+| `EolVerdict` | `HOLD` | 판정 보류 | 에디션이나 설치 가능한 최신 OS 를 몰라 정하지 못했다 |
 | `ExportOrigin` | `SCHEDULE` | 자동 | 매월 1일의 예약 작업이 만들었다 |
 | `ExportOrigin` | `CATCH_UP` | 보정 | 놓친 달을 다음 날의 작업이 채웠다 |
 | `ExportOrigin` | `MANUAL` | 수동 | 사람이 화면에서 만들었다 |

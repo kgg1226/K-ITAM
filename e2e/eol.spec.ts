@@ -11,7 +11,7 @@ import { uniqueTag } from './helpers'
  *
  * 자기가 만든 것만 보므로 몇 번을 돌려도 같다.
  */
-test('지원 종료 화면이 열리고 하드웨어 상위 OS 를 등록할 수 있다', async ({ page }) => {
+test('지원 종료 화면이 열리고 모델별 설치 가능한 최신 OS 를 등록할 수 있다', async ({ page }) => {
   const tag = uniqueTag(6)
   const model = `E2E-MODEL-${tag}`
 
@@ -21,7 +21,7 @@ test('지원 종료 화면이 열리고 하드웨어 상위 OS 를 등록할 수
   // 수집일은 숫자가 아니라 단서다 — 비어 있어도 그 사실을 적는다. 표 위 요약 칸 넷의 하나 "마지막 수집"(13-193 ②)
   await expect(page.getByRole('region', { name: '보안 지원 종료 요약' })).toContainText('마지막 수집')
 
-  // ── 하드웨어 상위 OS 등록 ──
+  // ── 모델별 설치 가능한 최신 OS 등록 ──
   await page.click('.eol__hw button:has-text("등록")')
   await page.fill('#hw-model', model)
   // 제품과 릴리스를 함께 적지 않으면 막는다

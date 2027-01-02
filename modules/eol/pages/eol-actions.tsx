@@ -52,7 +52,7 @@ export function ConfirmButton({
 }
 
 /**
- * 하드웨어 상위 OS 지원. 공개 API 가 없어 사람이 적는다 —
+ * 모델별 설치 가능한 최신 OS(`hw_support`, 13-447 · 리뷰 R-417). 공개 API 가 없어 사람이 적는다 —
  * **등록 경로를 빼면 데이터가 들어갈 길이 없다**(07-pitfalls 38).
  */
 export function HwEditor({
