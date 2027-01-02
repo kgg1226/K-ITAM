@@ -272,11 +272,6 @@ export function eolPrefill(p: { acquiredOn: string; years: number | null; touche
 /** 필터 버튼의 값과 순서(03-decisions 13-2) — 전체(값 없음) · 사용 중 · 재고 · 초기화 필요 · 수리 중 · 분실 · 폐기 */
 export const ASSET_BUTTONS: readonly AssetButton[] = ['IN_USE', 'IN_STOCK', 'WIPE_REQUIRED', 'REPAIR', 'LOST', 'DISPOSED']
 
-/** 자산 목록 주소의 거르기 이름 — 쪽 번호(`page`) · 쪽 크기(`size`)는 거르기가 아니라 없다. 이 밖의 이름은 버린다 */
-/**
- * **무상 수리 만료가 `withinDays` 안이거나 지난** 자산(폐기 제외)의 조건 — 오늘 할 일 "30일 안에 만료" 의 건수(`listWarrantyDue`)와
- * 그 항목이 여는 자산 목록(`?due=warranty`)이 이 하나를 쓴다(03-decisions 13-401 ③ · 리뷰 R-354). 지난 것도 넣는다 — 놓친 것이 조용히 사라지면 위험하다.
- */
 /**
  * OS 상세 버전이 없는 자산(docs/screens/lifecycle.md "OS 상세 버전" 자산 목록 줄, 13-444 · R-414) — 폐기하지 않았고 OS 가 있으며 상세 버전이
  * 없는 자산. 자산 목록 `?osDetail=none` 과 보안 지원 종료 화면의 건수가 같은 조건을 쓴다(04-ui "같은 조건")
@@ -287,6 +282,11 @@ export const OS_DETAIL_NONE_WHERE = {
   osDetail: null,
 }
 
+/** 자산 목록 주소의 거르기 이름 — 쪽 번호(`page`) · 쪽 크기(`size`)는 거르기가 아니라 없다. 이 밖의 이름은 버린다 */
+/**
+ * **무상 수리 만료가 `withinDays` 안이거나 지난** 자산(폐기 제외)의 조건 — 오늘 할 일 "30일 안에 만료" 의 건수(`listWarrantyDue`)와
+ * 그 항목이 여는 자산 목록(`?due=warranty`)이 이 하나를 쓴다(03-decisions 13-401 ③ · 리뷰 R-354). 지난 것도 넣는다 — 놓친 것이 조용히 사라지면 위험하다.
+ */
 export function warrantyDueWhere(today: string, withinDays: number) {
   const until = new Date(`${today}T00:00:00.000Z`)
   until.setUTCDate(until.getUTCDate() + withinDays)
