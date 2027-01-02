@@ -55,13 +55,13 @@ export async function listTransferPick(ctx: Ctx, q: string | null): Promise<Acco
 export type TransferInput = {
   /** 새 최고 관리자의 계정 */
   toUserId: string
-  /** 이관한 뒤 내 권한. 내 계정이 임직원과 연결되지 않았으면 로그인이 차단되므로 쓰지 않는다 */
+  /** 이관한 뒤 내 권한 */
   mine: AfterTransfer
   reason: string
 }
 
-/** 이관하는 사람 — 최고 관리자 행을 잠근 뒤 다시 읽는다. 화면을 연 뒤에 해제 · 차단된 계정의 요청을 거른다 */
-async function actingSuperadmin(tx: Tx, ctx: Ctx) {
+/** 이관 · 해제 · 계정 삭제를 하는 사람 — 최고 관리자 행을 잠근 뒤 다시 읽는다. 화면을 연 뒤에 해제 · 차단된 계정의 요청을 거른다 */
+export async function actingSuperadmin(tx: Tx, ctx: Ctx) {
   await lockSuperadminRows(tx)
   const me = await tx.user.findUnique({ where: { id: ctx.userId }, select: USER_SELECT })
   if (!me || !isSuperadmin(roleCtx(me.id, me.role)) || (await tx.loginLock.count({ where: { userId: me.id } })) > 0) throw new NotFound()
@@ -94,9 +94,7 @@ export async function transferSuperadmin(
     if ((await tx.loginLog.count({ where: { userId: to.id, result: 'SUCCESS' } })) === 0) {
       throw new Conflict('아직 로그인한 적이 없는 계정에는 이관할 수 없습니다. 먼저 한 번 로그인하게 하십시오.')
     }
-    // 연결되지 않은 계정의 판정은 `lockDefaultAccountsTx` 와 같다
-    const linked = me.personId !== null || (await peopleOf(tx, [me])).has(me.id)
-    const leaving = !linked || input.mine.kind !== 'KEEP'
+    const leaving = input.mine.kind !== 'KEEP'
     if (leaving && outside) {
       throw new Conflict('최고 관리자는 허용된 IP 에서만 로그인할 수 있습니다. 새 최고 관리자의 최근 로그인 IP 가 허용 목록 밖입니다. [접속 보안]에서 IP 를 추가한 뒤 이관하십시오.')
     }
@@ -107,8 +105,7 @@ export async function transferSuperadmin(
     await setSuperadminTx(tx, ctx, to, true, reason)
     const issued = hash !== null && (await tx.account.count({ where: { userId: to.id, providerId: 'credential' } })) === 0
     if (issued) await setTempPasswordTx(tx, ctx, to.id, hash)
-    // 연결되지 않은 내 계정은 지정할 때 이미 로그인이 차단되었다(`lockDefaultAccountsTx`)
-    if (linked && input.mine.kind !== 'KEEP') {
+    if (input.mine.kind !== 'KEEP') {
       const groupIds = input.mine.kind === 'GROUP' ? [input.mine.groupId] : []
       await setSuperadminTx(tx, ctx, me, false, reason)
       // 최고 관리자가 되기 전의 그룹 · 개별 권한이 남아 있을 수 있다 — 선택한 권한만 남긴다

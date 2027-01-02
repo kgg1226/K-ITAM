@@ -197,7 +197,7 @@ describe('권한 부여 — 로그인 계정 만들기와 임시 비밀번호(03
 })
 
 describe('최고 관리자 지정 · 해제(03-decisions 8-2)', () => {
-  it('사람과 이어진 계정만 지정한다 — 지정하면 세션을 끊고 기본 계정의 로그인을 막는다', async () => {
+  it('사람과 이어진 계정만 지정한다 — 지정하면 세션을 끊고, 다른 최고 관리자는 그대로 둔다(13-458)', async () => {
     // 이 파일의 SU 를 설치 때의 기본 계정처럼 둔다(사람과 이어지지 않은 최고 관리자)
     await expect(saveUserPermissions(su, {
       userId: A, groupIds: [], levels: {}, ipRestricted: false, superadmin: true, reason: '운영 이관',
@@ -211,18 +211,17 @@ describe('최고 관리자 지정 · 해제(03-decisions 8-2)', () => {
     expect(await prisma.session.count({ where: { userId: A } })).toBe(0)
     const pc = await prisma.permissionChange.findFirstOrThrow({ where: { kind: 'SUPERADMIN' } })
     expect(pc).toMatchObject({ targetUserId: A, changedBy: SU, reason: '운영 이관' })
-    // 사람과 이어지지 않은 최고 관리자(기본 계정)는 로그인이 막힌다 — 시드 계정도 이 줄에 든다
-    expect(await prisma.loginLock.findUnique({ where: { userId: SU } })).toMatchObject({ reason: 'DEFAULT_ACCOUNT' })
-    expect(await prisma.loginLock.count({ where: { userId: A } })).toBe(0)
-    // 사람과 이어지지 않은 계정의 대상 글은 로그인 아이디(03-decisions 13-159 ④) — id 조각이 없다
-    const lockLog = await prisma.changeLog.findFirstOrThrow({ where: { type: 'LOGIN_LOCK', entityId: SU } })
-    expect(lockLog.label).toBe(`로그인 차단 — 기본 계정(${SU}@example.com)`)
+    // 사람과 이어지지 않은 최고 관리자(기본 계정)도 막지 않는다 — 최고 관리자는 여러 명을 둘 수 있다
+    expect(await prisma.loginLock.count({ where: { userId: { in: [SU, A] } } })).toBe(0)
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: SU } })).role).toBe('SUPERADMIN')
   })
 
-  it('마지막 최고 관리자(기본 계정 제외)는 해제할 수 없다', async () => {
+  it('마지막 최고 관리자는 해제할 수 없다', async () => {
+    await lockOthers()
     await person(`${A}@example.com`)
     await saveUserPermissions(su, { userId: A, groupIds: [], levels: {}, ipRestricted: false, superadmin: true, reason: '운영 이관' })
     const a = asSuper(A)
+    await unset(a, SU)
     await expect(saveUserPermissions(a, {
       userId: A, groupIds: [], levels: {}, ipRestricted: false, superadmin: false, reason: '해제',
     })).rejects.toThrow(/마지막 최고 관리자/)
