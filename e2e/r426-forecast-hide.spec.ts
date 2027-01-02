@@ -139,6 +139,9 @@ test('내년 예상 비용 숨김 — 비용 조회 계정에는 카드 · 탭 �
       await who.goto(path)
       expect(await overflowsX(who), path).toBe(false)
     }
+    // 마지막 열의 스위치가 잘리지 않는다 — 표가 래퍼 너비 안에 들어간다
+    const table = page.locator('.vis-table')
+    expect(await table.evaluate((t) => t.scrollWidth <= t.parentElement!.clientWidth)).toBe(true)
 
     await setForecast(page, true, `${reason} 다시 표시`)
     expect(await places(reader.user, sw.id)).toEqual(SHOWN)
