@@ -118,7 +118,8 @@ OS 세 컬럼은 **확인 당시의 값을 스냅샷으로** 남긴다. 자산�
 | id | uuid |
 | roundId, assetId | 같은 회차에 같은 자산은 한 행 (유니크) |
 | status | `PENDING` / `CHECKED` / `MISSING` / `ESCALATED` |
-| checkedBy?, checkedAt? | 유예 중에 확인해도 여기 기재한다 |
+| checkedBy?, checkedAt? | 유예 중에 확인해도 여기 기재한다. 자동으로 확인한 항목은 `checkedBy` 가 비어 있다 |
+| autoProvider?, autoSeenAt? | 자동 확인의 근거(2027-01-02, 03-decisions 13-469 · 리뷰 R-435) — 공급자(`INTUNE` · `JAMF`)와 확인 당시의 마지막 접속 시각. 둘은 함께 저장하며, 사람이 확인한 항목은 비어 있다 |
 | graceUntil? | 마감 시각 + 1개월. `MISSING` 일 때만 |
 | escalatedAt? | 유예가 지나 조사 대상이 된 시각 |
 
