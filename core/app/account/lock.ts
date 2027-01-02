@@ -23,6 +23,14 @@ export const disposedEmail = (id: string) => `disposed-${id}${DISPOSED_DOMAIN}`
 /** 파기로 가린 계정인가 — 로그인 계정 목록에서 뺀다 */
 export const isDisposedEmail = (email: string) => email.endsWith(DISPOSED_DOMAIN)
 
+/** 최고 관리자가 삭제한 계정의 `login_lock.reason`(03-flows 22 "계정 삭제", 13-459). 퇴사 처리 · 퇴사 되돌리기는 이 줄을 바꾸지 않는다 */
+export const ACCOUNT_DELETED = 'ACCOUNT_DELETED'
+
+/** 삭제한 계정의 id — 계정 목록 · 내보내기에서 뺀다 */
+export async function deletedAccountIds(db: Tx | typeof prisma): Promise<string[]> {
+  return (await db.loginLock.findMany({ where: { reason: ACCOUNT_DELETED }, select: { userId: true } })).map((l) => l.userId)
+}
+
 /** 이 로그인 계정은 막혔나. 로그인 뒤처리가 비밀번호가 맞은 뒤에 묻는다. */
 export async function isLoginLocked(userId: string): Promise<boolean> {
   return (await prisma.loginLock.count({ where: { userId } })) > 0
@@ -86,6 +94,8 @@ export async function lockLoginOfPerson(
 ): Promise<{ lockedUserId: string | null }> {
   const login = await loginOfEmail(tx, person.email)
   if (!login) return { lockedUserId: null }
+  // 이미 삭제한 계정 — 로그인할 수 없고, 퇴사를 되돌려도 살아나지 않는다(13-459)
+  if ((await tx.loginLock.count({ where: { userId: login.id, reason: ACCOUNT_DELETED } })) > 0) return { lockedUserId: null }
   if (login.id === ctx.userId) {
     throw new Conflict('이 사람의 이메일이 지금 로그인한 계정과 같습니다. 자기 계정은 막을 수 없으니 다른 최고 관리자가 퇴사 처리해야 합니다.')
   }
@@ -120,7 +130,7 @@ export async function unlockLoginOfPerson(
 ): Promise<{ unlockedUserId: string | null }> {
   const login = await loginOfEmail(tx, person.email)
   if (!login) return { unlockedUserId: null }
-  const { count } = await tx.loginLock.deleteMany({ where: { userId: login.id } })
+  const { count } = await tx.loginLock.deleteMany({ where: { userId: login.id, reason: { not: ACCOUNT_DELETED } } })
   if (count === 0) return { unlockedUserId: null }
   // 대상 글은 그 사람 이름(13-159 ④). 이메일은 적지 않는다
   await writeChangeLog(tx, ctx, {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  LOGIN_LOCKED, LOGIN_SUPER, defaultAfterTransfer, filterLogins, lockedByTransfer, matchesLogin, sortLogins, type LoginListRow,
+  LOGIN_LOCKED, LOGIN_SUPER, defaultAfterTransfer, filterLogins, matchesLogin, sortLogins, type LoginListRow,
 } from './login-list'
 
 const row = (name: string, o: Partial<LoginListRow> = {}): LoginListRow => ({
@@ -21,18 +21,19 @@ describe('로그인 계정 목록 — 필터 · 정렬(03-flows 22)', () => {
     expect(names(sortLogins(rows))).toEqual(['하본인', '가최고', '나보통', '라그룹', '다차단'])
   })
 
-  it('값마다 센 건수 — 최고 관리자는 이전 그룹이 남아 있어도 그룹 건수에 넣지 않는다', () => {
+  it('선택한 값이 없으면 차단되지 않은 계정만 — 건수는 최고 관리자를 그룹에, 차단된 계정을 다른 값에 넣지 않는다(13-459)', () => {
     const f = filterLogins(rows, { term: '', selected: [], op: 'or', values })
-    expect(f.total).toBe(5)
-    expect(f.counts).toEqual({ [LOGIN_SUPER]: 2, g1: 2, g2: 1, [LOGIN_LOCKED]: 1 })
-    expect(f.rows).toHaveLength(5)
+    expect(f.inUse).toBe(4)
+    expect(f.counts).toEqual({ [LOGIN_SUPER]: 2, g1: 1, g2: 1, [LOGIN_LOCKED]: 1 })
+    expect(names(f.rows)).toEqual(['나보통', '라그룹', '가최고', '하본인'])
+    expect(names(filterLogins(rows, { term: '', selected: [LOGIN_LOCKED], op: 'or', values }).rows)).toEqual(['다차단'])
   })
 
   it('OR 는 하나라도, AND 는 모두 — 건수는 선택과 무관하다', () => {
     const or = filterLogins(rows, { term: '', selected: ['g2', LOGIN_LOCKED], op: 'or', values })
     expect(names(or.rows)).toEqual(['다차단', '라그룹'])
-    const and = filterLogins(rows, { term: '', selected: ['g1', LOGIN_LOCKED], op: 'and', values })
-    expect(names(and.rows)).toEqual(['다차단'])
+    const and = filterLogins(rows, { term: '', selected: ['g1', 'g2'], op: 'and', values })
+    expect(names(and.rows)).toEqual(['라그룹'])
     expect(and.counts).toEqual(or.counts)
   })
 
@@ -41,7 +42,7 @@ describe('로그인 계정 목록 — 필터 · 정렬(03-flows 22)', () => {
     expect(matchesLogin({ name: '홍길동', email: 'Hong@example.com' }, 'hong@')).toBe(true)
     expect(matchesLogin({ name: '홍길동', email: 'hong@example.com' }, '김')).toBe(false)
     const f = filterLogins(rows, { term: '최고', selected: [], op: 'or', values })
-    expect(f.total).toBe(1)
+    expect(f.inUse).toBe(1)
     expect(f.counts[LOGIN_SUPER]).toBe(1)
     expect(f.counts.g1).toBe(0)
   })
@@ -53,14 +54,5 @@ describe('이관한 뒤 내 권한의 처음 값', () => {
     expect(defaultAfterTransfer(['g2'], groups)).toEqual({ kind: 'GROUP', groupId: 'g2' })
     expect(defaultAfterTransfer([], groups)).toEqual({ kind: 'GROUP', groupId: 'g1' })
     expect(defaultAfterTransfer([], [])).toEqual({ kind: 'NONE' })
-  })
-})
-
-describe('이관하면 차단되는 계정', () => {
-  const r = (name: string, o: Partial<LoginListRow & { linked: boolean }>) => ({ ...row(name, { superadmin: true, ...o }), linked: o.linked ?? false })
-  it('임직원과 연결되지 않은 최고 관리자만 — 이미 차단된 계정과 일반 계정은 세지 않는다', () => {
-    expect(lockedByTransfer([r('나', { me: true }), r('둘', {}), r('셋', { lock: 'OTHER' }), r('넷', { linked: true }), r('다섯', { superadmin: false })]))
-      .toEqual({ mine: true, others: 1 })
-    expect(lockedByTransfer([r('나', { me: true, linked: true }), r('둘', {})])).toEqual({ mine: false, others: 1 })
   })
 })

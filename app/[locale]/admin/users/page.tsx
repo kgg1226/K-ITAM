@@ -8,7 +8,7 @@ import { orNotFound } from '@/core/http/page-guard'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { canManagePermissions } from '@/core/domain/auth/policy'
 import {
-  LOGIN_LOCKED, LOGIN_SUPER, defaultAfterTransfer, filterLogins, lockedByTransfer,
+  LOGIN_LOCKED, LOGIN_SUPER, defaultAfterTransfer, filterLogins,
 } from '@/core/domain/auth/login-list'
 import { kstDayOf } from '@/core/domain/day'
 import { filterSentence, pickMany, pickOp, queryText, type QueryValue } from '@/core/domain/multi-filter'
@@ -22,7 +22,7 @@ import { managedByOf } from '@/core/slots'
 import { UserPermEditor } from '@/core/ui/admin-users'
 import { FilterBar } from '@/core/ui/filter-bar'
 import { ListEmpty } from '@/core/ui/list-empty'
-import { CreateAccount, ReleaseSuperadmin, TransferSuperadmin } from '@/core/ui/login-accounts'
+import { CreateAccount, DeleteAccount, ReleaseSuperadmin, TransferSuperadmin } from '@/core/ui/login-accounts'
 import { PageHead } from '@/core/ui/page-head'
 import { Pager } from '@/core/ui/pager'
 import { StatusFilter } from '@/core/ui/status-filter'
@@ -71,7 +71,7 @@ async function UserPermissions({ ctx, userId, base }: { ctx: Ctx; userId: string
   )
 }
 
-/** 로그인 계정 목록(03-flows 22) — 필터 버튼 · 검색 · 표. 행 끝은 최고 관리자 줄에만 [이관](본인) · [해제](다른 사람) */
+/** 로그인 계정 목록(03-flows 22) — 필터 버튼 · 검색 · 표. 행 끝은 본인 [이관], 다른 최고 관리자 [해제], 본인 밖의 모든 줄 [삭제] */
 async function LoginAccounts({ ctx, q, base, loginHref }: { ctx: Ctx; q: Query; base: string; loginHref: string }) {
   const { rows, groups } = await listLoginAccounts(ctx)
   const labels: Record<string, string> = {
@@ -88,7 +88,6 @@ async function LoginAccounts({ ctx, q, base, loginHref }: { ctx: Ctx; q: Query; 
   const otherKeep = { q: term || undefined, size: size === LIST_PAGE_SIZE ? undefined : String(size) }
   const sentence = filterSentence([{ labels: selected.map((v) => labels[v]!), op }], found.rows.length)
   const me = rows.find((r) => r.me)
-  const locks = lockedByTransfer(rows)
 
   return (
     <>
@@ -99,7 +98,7 @@ async function LoginAccounts({ ctx, q, base, loginHref }: { ctx: Ctx; q: Query; 
           <StatusFilter
             path={base} param="show" selected={selected} op={op} overlappable collapseEmpty label={t.filterLabel} keep={otherKeep}
             items={[
-              { value: null, label: t.filterAll, count: found.total },
+              { value: null, label: t.active, count: found.inUse },
               ...values.map((v) => ({ value: v, label: labels[v]!, count: found.counts[v]! })),
             ]}
           />
@@ -142,9 +141,10 @@ async function LoginAccounts({ ctx, q, base, loginHref }: { ctx: Ctx; q: Query; 
                   <td><Status r={r} /></td>
                   <td className="accounts__end logins__end">
                     {r.superadmin && r.me && me && (
-                      <TransferSuperadmin loginHref={loginHref} groups={groups} initial={defaultAfterTransfer(me.groupIds, groups)} locks={locks} />
+                      <TransferSuperadmin loginHref={loginHref} groups={groups} initial={defaultAfterTransfer(me.groupIds, groups)} />
                     )}
                     {r.superadmin && !r.me && <ReleaseSuperadmin userId={r.userId} name={r.name} email={r.email} after={r.tags} />}
+                    {!r.me && <DeleteAccount userId={r.userId} name={r.name} email={r.email} perms={r.superadmin ? [adminText.superadmin] : r.tags} />}
                   </td>
                 </tr>
               ))}
