@@ -22,6 +22,9 @@ const t = x.idle
 
 const MONTHS = [12, 6, 3] as const
 
+/** 브라우저 탭 제목 — 화면 머리와 같은 상수(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+export const metadata = { title: t.title }
+
 /**
  * 소프트웨어 미사용 좌석 비용(screens "재무 상세" `/finance/idle-seats`, 03-flows 13 표 "미사용 좌석 비용(누계)", 03-decisions 13-185 · 13-182,
  * 리뷰 R-100, 기준 시안 `docs/design/mockup/finance-1204/Finance-IdleSeats`). `cost` 조회와 `cost.dashSoftware` 가 없으면 404. 기간은 주소에
@@ -97,7 +100,7 @@ function Table({ d, locale }: { d: IdleSeatsFinanceDto; locale: string }) {
   const c = t.cols
   const amount = d.totalKrw !== undefined
   return (
-    <div className="fin-page__card fin-page__table-wrap">
+    <div className="fin-page__card fin-page__table-wrap fin-page__table-wrap--scroll" role="region" aria-label={t.tableLabel} tabIndex={0}>
       <table className="fin-page__table">
         <thead>
           <tr>

@@ -70,6 +70,8 @@ export type AssetListQuery = {
   due?: string
   /** 설치 위치(03-flows 26 · 리뷰 R-268) — 위치 id 또는 `none`(위치 미지정) */
   location?: string
+  /** OS 상세 버전이 없는 자산(13-444 · 리뷰 R-414) — `none`. 보안 지원 종료 화면의 건수가 연다 */
+  osDetail?: string
   holderId?: string | readonly string[]
   orgId?: string | readonly string[]
   classId?: string | readonly string[]
@@ -102,7 +104,8 @@ export type AssetListQuery = {
   mark?: string
 }
 /** 자산 목록 — 조건이 없으면 거르지 않은 목록 */
-export const assetListHref = (locale: string, q: AssetListQuery = {}) => at(locale, '/assets', q)
+/** `Record` 는 목록이 유지하는 조건(lifecycle `assetListKeep`) 그대로 — 조건을 다시 나열하지 않는다(13-439 · 리뷰 R-400) */
+export const assetListHref = (locale: string, q: AssetListQuery | Record<string, QueryValue> = {}) => at(locale, '/assets', q)
 /** 클라우드 목록 대조 결과(13-280 ④) — 자산 ⋯ */
 /** `link: '1'` 이면 표가 연결 후보 줄만(03-flows 31 "건수 줄" · 13-313 ③ · 리뷰 R-265) */
 export const cloudCheckHref = (locale: string, q: { link?: string } = {}) => at(locale, '/assets/cloud', q)

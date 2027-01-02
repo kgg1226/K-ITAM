@@ -74,8 +74,8 @@ export function JobDefaultsEditor({ dto }: { dto: JobDefaultsDto }) {
         <JobDefaultsChoiceList choices={dto.choices} picked={picked} onChange={setPicked} busy={busy} />
       )}
       <div className="inline-form">
-        <button type="button" className="btn" disabled={busy} onClick={() => { setEditing(false); setError('') }}>{ko.cancel}</button>
         <button type="button" className="btn btn--primary" disabled={busy} onClick={save}>{ko.save}</button>
+        <button type="button" className="btn" disabled={busy} onClick={() => { setEditing(false); setError('') }}>{ko.cancel}</button>
       </div>
       {error && <p className="field-error" role="alert">{error}</p>}
     </div>

@@ -10,6 +10,7 @@ import { isSuperadmin } from '@/core/domain/auth/policy'
 import { Conflict } from '@/core/domain/errors'
 import { writeChangeLog } from '@/core/app/record/change-log'
 import { endAllForLockTx } from '@/core/app/access/multi-device'
+import { sameText } from '@/core/infra/text-match'
 
 type Tx = Prisma.TransactionClient
 
@@ -41,7 +42,7 @@ export async function isLoginLocked(userId: string): Promise<boolean> {
  */
 async function loginOfEmail(tx: Tx, email: string) {
   return tx.user.findFirst({
-    where: { email: { equals: email.trim(), mode: 'insensitive' } },
+    where: { email: sameText(email.trim()) },
     select: { id: true, role: true },
   })
 }
@@ -59,7 +60,7 @@ export async function loginWordOf(tx: Tx, userId: string): Promise<string> {
   if (!u) return userId.slice(0, 8)
   const p = u.personId
     ? await tx.person.findUnique({ where: { id: u.personId }, select: { name: true } })
-    : await tx.person.findFirst({ where: { email: { equals: u.email.trim(), mode: 'insensitive' } }, select: { name: true } })
+    : await tx.person.findFirst({ where: { email: sameText(u.email.trim()) }, select: { name: true } })
   return p?.name ?? u.email
 }
 
@@ -141,13 +142,30 @@ export async function unlockLoginOfPerson(
 }
 
 /**
+ * 임직원의 이름을 변경할 때 연결된 로그인 계정의 이름도 변경한다(docs/flows/directory 18 "이름을 변경할 때", 13-438 · 리뷰 R-397).
+ * 계정은 `user.personId` 로 찾고, 연결된 계정이 없으면 같은 이메일이면서 `personId` 가 빈 계정으로 찾는다.
+ * 이력은 남기지 않는다 — 호출하는 쪽의 `PERSON_UPDATE` 한 줄에 이전 이름과 새 이름이 있다.
+ */
+export async function renameLoginOfPerson(tx: Tx, person: { id: string; email: string; name: string }): Promise<number> {
+  const linked = await tx.user.updateMany({ where: { personId: person.id, NOT: { name: person.name } }, data: { name: person.name } })
+  if (linked.count > 0 || (await tx.user.count({ where: { personId: person.id } })) > 0) return linked.count
+  const byEmail = await tx.user.updateMany({
+    where: { personId: null, email: sameText(person.email.trim()), NOT: { name: person.name } },
+    data: { name: person.name },
+  })
+  return byEmail.count
+}
+
+/**
  * 파기 때 그 사람의 로그인 계정의 이름 · 이메일을 가린다. 세션도 끊는다. 막음은 그대로다.
  * `email` 은 **가리기 전의** 사람 이메일이다 — 사람 행을 먼저 가리면 찾을 수 없다.
  */
 export async function maskLoginOfEmail(tx: Tx, ctx: Ctx, email: string): Promise<{ maskedUserId: string | null }> {
   const login = await loginOfEmail(tx, email)
   if (!login) return { maskedUserId: null }
-  await tx.user.update({ where: { id: login.id }, data: { name: DISPOSED_NAME, email: disposedEmail(login.id) } })
+  // 사진 주소를 비우고 회사 계정의 연결(공급자의 고유 번호)을 삭제한다 — 다시 입사한 사람의 첫 로그인이 이 계정에 연결되지 않는다(13-438)
+  await tx.user.update({ where: { id: login.id }, data: { name: DISPOSED_NAME, email: disposedEmail(login.id), image: null } })
+  await tx.account.deleteMany({ where: { userId: login.id, providerId: { not: 'credential' } } })
   await tx.session.deleteMany({ where: { userId: login.id } })
   // 파기 — 가릴 것이 이름이라 id 앞 여덟 자리로 둔다(13-159 ④ 의 예외)
   await writeChangeLog(tx, ctx, {

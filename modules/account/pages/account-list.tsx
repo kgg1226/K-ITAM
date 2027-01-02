@@ -6,7 +6,8 @@ import { PageHead } from '@/core/ui/page-head'
 import { StatusFilter } from '@/core/ui/status-filter'
 import { FilterBar } from '@/core/ui/filter-bar'
 import { CheckMenu } from '@/core/ui/check-menu'
-import { appendKeep, filterSentence, listOf, pickMany, pickOp, type QueryValue } from '@/core/domain/multi-filter'
+import { appendKeep, filterSentence, listOf, pickMany, pickOp, queryText, type QueryValue } from '@/core/domain/multi-filter'
+import { uuidOrUndefined } from '@/core/http/page-guard'
 import { canManageAccount, canReadAllAccounts } from '@/core/domain/auth/policy'
 import { PersonPick } from '@/core/ui/person-pick'
 import { PICK_ASSIGNABLE, listPeopleByIds } from '@/modules/directory/reads'
@@ -46,6 +47,9 @@ type Query = {
   size?: string
 }
 
+/** 브라우저 탭 제목 — 화면 머리와 같은 상수(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+export const metadata = { title: ko.accountListTitle }
+
 /**
  * 소프트웨어 계정(소프트웨어의 탭). **양방향 조회** — 소프트웨어로도 사람으로도 좁힌다(screens.md).
  * USER 는 자기 계정만 보이므로 필터를 숨긴다.
@@ -62,7 +66,9 @@ export default async function AccountListPage(props: {
   const ctx = await requireCtx()
   const tabs = tabsOf(ctx, '/accounts')
   const { locale } = await props.params
-  const q = await props.searchParams
+  const raw = await props.searchParams
+  // 사람 조건은 uuid 만 — 다른 값은 무시한다(13-425 ④ · 리뷰 R-382)
+  const q = { ...raw, personId: uuidOrUndefined(queryText(raw.personId)) }
   const all = canReadAllAccounts(ctx)
   const canWrite = canManageAccount(ctx)
 
@@ -119,6 +125,8 @@ export default async function AccountListPage(props: {
   }
   const viewLabel: Record<View, string> = { check: ko.accountViewCheck, admin: ko.accountViewAdmin }
   const listPath = accountListHref(locale)
+  // 표 조각의 key — 필터(상태 · 보기 · 소프트웨어 · 사용자)가 바뀌면 다른 목록이라 고른 줄과 완료 안내를 비운다. 페이지 · 건수는 같은 목록(13-411)
+  const filterKey = [statuses.join(','), views.join(','), viewOp, softwareIds.join(','), personId ?? ''].join('|')
   // 필터 줄의 "거르기 n"(13-118) — 기본값과 다르게 고른 칸의 수. 계정 상태는 기본(활성 · 비활성)이 아닐 때만 센다
   const statusPicked = statusKeep !== undefined
   // 할당 칸을 여닫는 주소 — 다른 줄의 고른 값은 그대로 든다(소프트웨어 목록의 `?new=1` 과 같은 방식)
@@ -218,17 +226,22 @@ export default async function AccountListPage(props: {
         거른 0건은 "조건에 맞는 계정이 없습니다" 와 거르기 풀기(리뷰 R-66 다) — 기본(활성 · 비활성 · 확인 필요)도 거르기다.
         모두 푼 목록(상태 전체 · 보기 전체 · 소프트웨어 · 사용자 없음)이 비었을 때만 지금 문구
       */}
-      {rows.length === 0 && seatRows.length === 0 ? (
-        <ListEmpty
-          filtered={!(statuses.length === STATUSES.length && views.length === 0 && softwareIds.length === 0 && !personId)}
-          empty={ko.accountEmpty} filteredText={ko.accountFilterEmpty}
-          resetHref={`${listPath}?${appendKeep(new URLSearchParams(), { status: ['ALL'], view: all ? 'all' : undefined })}`}
-        />
-      ) : (
-        // 조회 전용(S-6) — 플랜 · 관리자 · 좌석 · 상태는 소프트웨어 상세의 같은 표에서 바꾼다. 행 끝 · 체크칸은 처리할 줄에만(13-47)
-        <AccountRows readOnly rows={pageRows} plans={plans} canWrite={canWrite} showPerson={all} seatSyncOn={seat?.lastSyncOn ?? null}
-          seat={pageSeatRows.length > 0 ? { rows: pageSeatRows, pickSource: PICK_ASSIGNABLE } : null} />
-      )}
+      {/*
+        조회 전용(S-6) — 플랜 · 관리자 · 좌석 · 상태는 소프트웨어 상세의 같은 표에서 바꾼다. 행 끝 · 체크칸은 처리할 줄에만(13-47).
+        빈 목록 안내도 표 조각 안에서 그린다 — "회수 완료" 로 모두 처리한 뒤에도 완료 안내가 같은 자리에 남는다(13-411).
+        필터가 바뀌면 다른 목록이라 조각을 새로 그려 안내를 비운다(페이지 이동은 같은 목록이라 남는다)
+      */}
+      <AccountRows readOnly rows={pageRows} plans={plans} canWrite={canWrite} showPerson={all} seatSyncOn={seat?.lastSyncOn ?? null}
+        key={filterKey}
+        seat={pageSeatRows.length > 0 ? { rows: pageSeatRows, pickSource: PICK_ASSIGNABLE } : null}
+        empty={rows.length === 0 && seatRows.length === 0 ? (
+          <ListEmpty
+            filtered={!(statuses.length === STATUSES.length && views.length === 0 && softwareIds.length === 0 && !personId)}
+            empty={ko.accountEmpty} filteredText={ko.accountFilterEmpty}
+            resetHref={`${listPath}?${appendKeep(new URLSearchParams(), { status: ['ALL'], view: all ? 'all' : undefined })}`}
+          />
+        ) : null}
+      />
       {/* 페이지 이동 · 건수 선택(13-13 · 리뷰 R-353) — 필터 버튼 건수와 결과 문장은 페이지와 관계없이 전체다 */}
       {total > 0 && (
         <Pager

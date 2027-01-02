@@ -1,6 +1,6 @@
 import { common } from '@/core/locales/ko'
 import type { ImportGuideSpec } from '@/core/ui/import-guide'
-import { ignoredReasonOf } from '../rules'
+import { IGNORED_GROUPS } from '../rules'
 
 export const ko = {
   // 업무 안내의 단계 이름(flows/core-common 49 · 리뷰 R-343)
@@ -44,8 +44,8 @@ export const ko = {
    */
   importGuide: {
     tags: [
-      'UTF-8', '1MB · 2,000행', '빈 칸 = 그대로',
-      { label: '가져오지 않는 칸', items: ['사고 상태', '실사 미확인', 'CIA 점수', '관리 책임자', '구매가', '취득일'] },
+      '1MB · 2,000행', '빈 칸 = 그대로',
+      { label: '변경하지 않는 필드', items: IGNORED_GROUPS },
       {
         label: '운영 상태 값',
         items: [common.opStatus.IN_USE, common.opStatus.WIPE_REQUIRED, common.opStatus.IN_STOCK, common.opStatus.REPAIR],
@@ -81,8 +81,8 @@ export const ko = {
   importUnit: '건',
   importResultWhen: (at: string, who: string) => `· ${at} 적용 · ${who}`,
   importRevertedNote: (n: number, m: number) => `변경 ${n}건을 취소했습니다. 신규 등록 ${m}건은 그대로입니다.`,
-  importIgnored: '가져오지 않는 칸',
-  importUnknown: (cols: string) => `모르는 열은 무시합니다: ${cols}`,
+  /** 미리보기의 숫자 태그 — 업로드 화면과 같은 이름(screens/integrity "제외되는 열의 안내", 리뷰 R-415) */
+  importIgnored: '변경하지 않는 필드',
   importColRow: '행',
   /** 가져오기 목록 · 미리보기 글(리뷰 R-248 — 화면 파일에서 옮김) */
   importRowCount: (n: number) => `${n}행`,
@@ -99,7 +99,6 @@ export const ko = {
   importConflictsTitle: '건너뛴 충돌',
   importNoOriginal: '원본이 보관 기간(1개월)이 지나 삭제되었습니다.',
   importDoneReady: '아직 적용하지 않았습니다. 확인하고 적용하거나 버립니다.',
-  ignoredReason: (column: string) => ignoredReasonOf(column),
   actionLabel: {
     ASSIGN: '할당', RETURN: '회수', WIPE_DONE: '초기화 완료', REPAIR_IN: '수리 입고', REPAIR_OUT: '수리 완료',
   } as Record<string, string>,

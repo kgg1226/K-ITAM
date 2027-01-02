@@ -1,13 +1,13 @@
 # 06 용어 — 변경 이력의 작업명
 
-> v1.0 · 2026-12-29 · `06-glossary.md` 에서 분리했다(03-decisions 13-382). 다른 절의 위치는 그 문서의 "문서 구성" 표에 있다.
+> v1.3 · 2027-01-02 · `hw_support` · `maxOs` 를 "설치 가능한 최신 OS" 로 변경(13-447 · 리뷰 R-417). v1.2 · 2027-01-01 · 이름이 없던 칸 · 권한 변경 기록의 항목(13-413 · 리뷰 R-367). v1.1 · 2026-12-31 · 분실 외 사고 이력의 표시(13-412 · 리뷰 R-366). v1.0 · 2026-12-29 · `06-glossary.md` 에서 분리했다(03-decisions 13-382). 다른 절의 위치는 그 문서의 "문서 구성" 표에 있다.
 
 ## 변경 이력의 작업명 (2026-11-28, step-U U-12g · 03-decisions ⑩ S-9)
 
 변경 이력은 영문 이벤트 코드(`change_log.type`)를 화면에 보이지 않는다. 이벤트마다 **작업명**을, 기록의 대상(`change_log.entity`)마다 **대상 종류의 말**을 여기 적고, 코드(`core/domain/change-words.ts`)가 이 두 표와 같다 — `tests/arch/change-words.test.ts` 가 두 표 · 코드 · 기록하는 곳(`writeChangeLog` · `writeSystemChangeLog` 의 `type` · `entity`) · 03-flows 6 의 `change_log.type` 목록을 맞댄다. 새 이벤트를 더하면 여기 한 줄부터 기재한다.
 
 - 작업명은 짧은 동사다. 무엇에 한 일인지는 옆의 **대상**("분류 · 개발용")이 말한다 — 정본 Ex10.
-- **작업명은 열 가지다**(2026-12-01, 03-decisions 13-70 · 13-100, 리뷰 R-44) — 생성 · 수정 · 할당 · 회수 · 이동 · 삭제 · 폐기 · 해제 · 시스템 · 로그인. 이벤트의 **고유한 말**(해지 · 보관 · 퇴사 처리 · 권한 변경 · 거절 …)은 아래 표의 셋째 칸이고, 화면은 "내용" 칸 맨 앞에 붙인다. "해제" 는 계정 · 좌석을 놓는 일(과 계약 해지)에만 쓰고, 접속 통제(차단 해제 · 영구 차단 · 로그인 차단 · 차단 풀기)는 로그인이다. 만들기 · 수정 · 삭제는 "상태값" 표 `ChangeAction` 과 같은 **생성 · 수정 · 삭제** 다.
+- **작업명은 열 가지다**(2026-12-01, 03-decisions 13-70 · 13-100, 리뷰 R-44) — 생성 · 수정 · 할당 · 회수 · 이동 · 삭제 · 폐기 · 해제 · 시스템 · 로그인. 이벤트의 **고유한 말**(해지 · 보관 · 퇴사 처리 · 권한 변경 · 거절 …)은 아래 표의 셋째 칸이고, 화면은 "내용" 칸 맨 앞에 붙인다. "해제" 는 계정 · 시트를 놓는 일(과 계약 해지)에만 쓰고, 접속 통제(차단 해제 · 영구 차단 · 로그인 차단 · 차단 풀기)는 로그인이다. 만들기 · 수정 · 삭제는 "상태값" 표 `ChangeAction` 과 같은 **생성 · 수정 · 삭제** 다.
 - 작업명은 **태그**(design-system "작업명 꼬리표")로 보이고, 색은 묶음 다섯이다 — 생성 초록 · 수정 파랑 · 할당 · 회수 · 이동 보라 · 삭제 · 폐기 · 해제 빨강 · 시스템 · 로그인 회색.
 - 내보내기 묶음의 `변경 이력.csv`(03-flows 15 "즉시 내보내기")는 감사용이라 작업명과 영문 코드를 **둘 다** 기재한다 — 가림을 켜도 남는 칸이다 작업명 칸은 화면과 같은 열 가지이고, 고유한 말은 "내용" 칸 맨 앞에 남긴다(증적 2.9.4 — 무엇을 했는지 잃지 않는다).
 
@@ -170,6 +170,8 @@
 | `PUBLIC_CANDIDATE` | 수정 | 외부 공개 후보 |
 | `INSPECT_CYCLE_DEFAULT` | 수정 | 점검 주기 기본값 적용 |
 
+분실 외 사고(악성코드 · 유출 의심 · 무단 반출 · 기타)의 `LOST_REPORT` · `LOST_CONFIRM` · `LOST_DISMISS` 는 위 고유한 말 대신 "사고 신고 · 종류" · "조치 완료 · 종류" · "사고 종결 · 종류" 로 표시한다(예 "사고 신고 · 악성코드"). 자산 이력과 `자산 변동 이력.csv` 의 "무엇" 이 같다. 종류는 신고면 뒤, 판정이면 앞 스냅숏에서 읽고, 종류가 없는 이전 기록은 분실이다. 이벤트 이름 · DB 값은 변경하지 않는다(2026-12-31, 03-decisions 13-412 · 리뷰 R-366, 코드 `core/locales/ko.ts` `incidentEventName`).
+
 ### 대상 종류
 
 | 대상 | 화면의 말 |
@@ -194,7 +196,7 @@
 | `cost_accrual` | 월간 비용 |
 | `export_snapshot` | 월간 내보내기 |
 | `feedback` | 의견 |
-| `hw_support` | 기기 지원 종료 |
+| `hw_support` | 모델별 설치 가능한 최신 OS |
 | `import_batch` | CSV 가져오기 |
 | `instant_export` | 즉시 내보내기 |
 | `ip_allowlist` | IP 허용목록 |
@@ -287,6 +289,16 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `enabled` | 켜짐 |
 | `excluded` | 대상 아님 |
 | `unlistedApp` | 등록되지 않은 앱 |
+| `protectedZone` | 보호구역 |
+| `securitySystem` | 보안시스템 |
+| `cloudAccountId` | 연동 계정 |
+| `isDefault` | 기본 플랜 |
+| `autoProvider` | 자동 반영 출처 |
+| `autoOff` | 자동 반영 중지 |
+| `sessionsEnded` | 로그아웃된 접속 수 |
+| `featuresOn` | 켜진 기능 |
+| `assetQuery` | 자산 조건 |
+| `missing` | 빠진 권한 |
 | `endDate` | 종료일 |
 | `errorCount` | 오류 건수 |
 | `expectedRaisePct` | 내년 예상 인상률 |
@@ -326,7 +338,7 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `multiDevice` | 멀티 디바이스 |
 | `messenger` | 메신저 |
 | `messengerWebhookUrl` | 웹훅 주소 |
-| `maxOs` | 최대 OS |
+| `maxOs` | 설치 가능한 최신 OS |
 | `method` | 방식 |
 | `model` | 모델 |
 | `months` | 개월 수 |
@@ -461,6 +473,9 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `updatedBy` |
 | `version` |
 | `via` |
+| `autoSyncedAt` |
+| `autoMissingAt` |
+| `syncCreatedAt` |
 
 ### 열거값의 축
 
@@ -488,6 +503,7 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `periodic_check` | `task` | `PeriodicCheckTask` |
 | `periodic_check` | `osResult` | `OsUpdateResult` |
 | `access_location` | `status` | `AccessLocationStatus` |
+| `audit_round` | `status` | `AuditRoundStatus` |
 | `access_location` | `reviewResult` | `AccessReviewResult` |
 | `app_setting` | `noticeMethod` | `AccessNoticeMethod` |
 | `app_setting` | `mediaReviewCycle` | `MediaReviewCycle` |
@@ -518,3 +534,30 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `asset_event` | `source` | `csv` | CSV 가져오기 |
 | `asset_event` | `source` | `api` | API |
 | `asset_event` | `source` | `system` | 시스템 |
+
+### 권한 변경 기록의 항목
+
+(2027-01-01, 03-decisions 13-413 ① · 리뷰 R-367) 최고 관리자 설정 › 권한 변경 기록의 "전 · 후 보기" 에 표시하는 항목 이름과 값이다. 기록(`permission_change` 의 `before` · `after`)의 칸이 변경 이력과 달라 별도의 표로 관리한다. 같은 뜻의 단어는 위의 "항목 이름" 표와 해당 설정 화면의 표기를 그대로 사용한다.
+
+| 칸 | 항목 이름 | 값 |
+|---|---|---|
+| `groups` | 권한 그룹 | 그룹 이름을 쉼표로 연결 |
+| `group` | 권한 그룹 | 그룹 이름 하나(2026-11-24 권한 그룹 전환 때의 기록) |
+| `members` | 소속 인원 | n명 |
+| `affected` | 권한이 변경된 인원 | n명(계정 수) |
+| `name` | 이름 | 그대로 |
+| `description` | 설명 | 그대로 |
+| `deleted` | 그룹 삭제 | 예 · 아니요 |
+| `accountDeleted` | 계정 삭제 | 예 · 아니요 |
+| `restricted` | IP 제한 적용 | 적용 · 적용 안 함(계정 화면과 같다) |
+| `role` | 사용자 종류 | 최고 관리자 · 일반 사용자 |
+| `sessionsEnded` | 로그아웃된 접속 수 | 숫자 |
+| `managerId` | 관리 책임자 | 변경 이력의 사람 칸과 같다(id 를 표시하지 않음) |
+| `pendingId` | 이관 대기 관리 책임자 | 변경 이력의 사람 칸과 같다(id 를 표시하지 않음) |
+| `step` | 처리 | 요청 · 확인 · 거절 · 취소 · 지정 |
+
+- **권한**(`levels` · `grants`)은 권한마다 한 줄이다. 항목 이름은 권한 이름, 값은 없음 · 조회 · 수정 · 삭제이고 `docs/design/07-permissions-users.md` "권한 항목과 단계" 표의 순서로 표시한다.
+- **정보 공개 범위**는 변경된 칸마다 한 줄이다. 항목 이름은 "정보 이름 · 일반 사용자" 또는 "정보 이름 · 관리 책임자", 값은 정보 공개 범위 화면과 같은 **보임 · 숨김**이다.
+- `step` 을 "단계" 로 표시하지 않는다. "단계" 는 권한의 조회 · 수정 · 삭제를 뜻한다("항목 이름" 의 `level`).
+- 값이 없으면 "—" 를 표시한다. 대상 열에 있는 칸(`object` · `id` · `label`)은 표에 표시하지 않는다. 이 표에 없는 칸은 키 이름으로 표시하고 행을 생략하지 않는다(13-413 ③).
+- 코드의 이름 표와 이 표를 대조하는 구조 테스트는 R-367 의 PR 에서 추가한다.

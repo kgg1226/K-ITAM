@@ -8,6 +8,9 @@ import { getContract, listCloudAccountOptions, listPreviousChoices } from '../se
 import { ko } from '../locales/ko'
 import { ContractForm } from './contract-form'
 
+/** 브라우저 탭 제목 — 화면 머리와 같은 상수(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+export const metadata = { title: ko.contractDetailTitle }
+
 export default async function ContractEditPage(props: {
   params: Promise<{ locale: string; id: string }>
 }) {

@@ -16,7 +16,12 @@ cd "$(dirname "$0")"
 MODE=${1:?rehearsal 또는 live}
 SRC=${2:?덤프를 적는다}
 BY=${3:-${SUDO_USER:-$(id -un)}}
-PG_IMAGE=postgres:18.6-alpine          # 운영과 같은 메이저·같은 이미지
+# 운영과 같은 이미지 — compose.yml 의 postgres 서비스 줄을 읽는다(13-406 · 리뷰 R-359, 버전을 두 곳에 적지 않는다)
+PG_IMAGE=$(awk '/^  postgres:/ { on = 1; next } on && /^  [^ ]/ { exit } on && $1 == "image:" { print $2; exit }' compose.yml)
+case "$PG_IMAGE" in
+  postgres:*) ;;
+  *) echo "compose.yml 의 postgres 서비스에서 이미지를 읽지 못했다 — 복구를 중단한다" >&2; exit 2 ;;
+esac
 envval() { sed -n "s/^$1=//p" .env | tail -1; }
 # COMPOSE_OVERRIDE — 검증용 덧붙임 Compose 파일(S3 호환 저장소 주소 등). 운영에서는 쓰지 않는다.
 compose() { docker compose --env-file .env --env-file run/images.env -f compose.yml ${COMPOSE_OVERRIDE:+-f "$COMPOSE_OVERRIDE"} "$@"; }
@@ -111,7 +116,7 @@ if [ "$MODE" = live ]; then
     sh ./ops/db-roles.sh sql | compose exec -T postgres psql -X -q -v ON_ERROR_STOP=1 -U "$PGU" -d "$PGD" > /dev/null
   }
   APPU=$(envval DB_APP_USER)
-  # 앱 역할: 기록 표(셋 + 운영 배포 기록 — 그 판 덤프에 있는 것만)는 INSERT · SELECT 만, 일반 표(app_setting)는 쓰기 가능, 정리 함수 실행 가능 — 하나라도 어긋나면 'bad'
+  # 앱 역할: 기록 표(db-roles.sh 와 같은 여섯 — 그 판 덤프에 있는 것만)는 INSERT · SELECT 만, 일반 표(app_setting)는 쓰기 가능, 정리 함수 실행 가능 — 하나라도 어긋나면 'bad'
   ROLE_CHECK_SQL="
 SELECT CASE WHEN
   NOT bool_or(has_table_privilege('$APPU', 'public.' || t, 'UPDATE') OR has_table_privilege('$APPU', 'public.' || t, 'DELETE'))
@@ -119,7 +124,7 @@ SELECT CASE WHEN
   AND has_table_privilege('$APPU', 'public.app_setting', 'UPDATE')
   AND has_function_privilege('$APPU', 'public.ledger_purge_log(text, timestamp)', 'EXECUTE')
   THEN 'ok' ELSE 'bad' END
-  FROM unnest(ARRAY['asset_event', 'change_log', 'login_log', 'deploy_record']) AS t
+  FROM unnest(ARRAY['asset_event', 'change_log', 'login_log', 'deploy_record', 'os_update_record', 'pi_access_log']) AS t
   WHERE to_regclass('public.' || t) IS NOT NULL"
   load() { # 덤프 하나를 운영 DB 에 통째로 넣는다
     compose exec -T postgres psql -U "$PGU" -d postgres -v ON_ERROR_STOP=1 -q \

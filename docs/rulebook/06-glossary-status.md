@@ -1,6 +1,6 @@
 # 06 용어 — 상태값
 
-> v1.0 · 2026-12-29 · `06-glossary.md` 에서 분리했다(03-decisions 13-382). 다른 절의 위치는 그 문서의 "문서 구성" 표에 있다.
+> v1.1 · 2027-01-02 · 보안 지원 종료 판정의 뜻을 "설치 가능한 최신 OS" 로 기재(13-447 · 리뷰 R-417). v1.0 · 2026-12-29 · `06-glossary.md` 에서 분리했다(03-decisions 13-382). 다른 절의 위치는 그 문서의 "문서 구성" 표에 있다.
 
 ## 상태값
 
@@ -31,12 +31,12 @@ enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **�
 | `TrainingSyncKind` | `PLEDGE` | 보안 서약 | 자동 수집의 보안 서약 쪽이다 |
 | `TrainingSyncProvider` | `XAPI` | xAPI | 교육 이수를 xAPI LRS 에서 받는다 |
 | `TrainingSyncProvider` | `DOCUSIGN` | Docusign | 보안 서약을 Docusign 완료 봉투에서 받는다 |
-| `SeatProvider` | `GOOGLE` | Google Workspace | 업무 도구 시트 배정을 Google Licensing 에서 받는다(03-flows 41 · 리뷰 R-293) |
-| `SeatProvider` | `MICROSOFT` | Microsoft 365 | 업무 도구 시트 배정을 Microsoft Graph 에서 받는다 |
+| `SeatProvider` | `GOOGLE` | Google Workspace | 업무 도구 시트 할당을 Google Licensing 에서 받는다(03-flows 41 · 리뷰 R-293) |
+| `SeatProvider` | `MICROSOFT` | Microsoft 365 | 업무 도구 시트 할당을 Microsoft Graph 에서 받는다 |
 | `PeopleSyncCheckReason` | `SUSPENDED` | 공급자에서 정지 | 재직자가 공급자에서 정지 · 보관 · 목록에서 사라졌다(03-flows 14-3 · 리뷰 R-300) |
 | `PeopleSyncCheckReason` | `LEFT_ACTIVE` | 퇴사자 계정 활성 | 퇴사자(파기 전)가 공급자에서 아직 활성이다 |
 | `PeopleSyncCheckReason` | `NO_ORG` | 조직 없음 | 자동으로 등록한 재직 · 휴직자에게 조직이 없다 — 계산하는 이유라 숨긴 줄(`people_sync_hidden`)에만 저장한다(13-357 ⑦) |
-| `SeatUnmatchedReason` | `NO_PERSON` | 사람 없음 | 공급자에 배정된 이메일이 어느 임직원과도 같지 않다 — 별칭 · 외부 계정 · 공용 메일함일 수 있다 |
+| `SeatUnmatchedReason` | `NO_PERSON` | 사람 없음 | 공급자에 할당된 이메일이 어느 임직원과도 같지 않다 — 별칭 · 외부 계정 · 공용 메일함일 수 있다 |
 | `SeatUnmatchedReason` | `DUPLICATE` | 이메일 중복 | 그 이메일을 쓰는 재직 · 휴직자가 둘 이상이라 자동으로 정하지 않았다 |
 | `CiaSource` | `INHERITED` | 직무에서 물려받음 | 등급을 사용자의 직무에서 받았다 |
 | `CiaSource` | `MANUAL` | 직접 지정 | 등급을 사람이 손으로 정했다 |
@@ -54,7 +54,7 @@ enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **�
 | `ChangeAction` | `CREATE` | 생성 | 새로 만들었다 |
 | `ChangeAction` | `UPDATE` | 수정 | 있는 것을 고쳤다 |
 | `ChangeAction` | `DELETE` | 삭제 | 지웠다 |
-| `AccountStatus` | `ACTIVE` | 활성 | 쓰고 있다. 좌석을 차지한다 |
+| `AccountStatus` | `ACTIVE` | 활성 | 쓰고 있다. 시트를 차지한다 |
 | `AccountStatus` | `SUSPENDED` | 비활성 | 잠시 막아 두었다. 공급자 쪽 계정은 남아 있다. 해제로 가는 중간 단계다 |
 | `AccountStatus` | `RELEASED` | 해제됨 | 거둬들여 원장에서 끝냈다. 공급자 쪽 계정을 지운 뒤에 누른다. 행은 이력으로 남고 되돌리지 않는다 |
 | `AccountRequestKind` | `ASSIGN` | 할당 | 계정을 달라는 요청이다(소프트웨어 상세의 "할당 요청", 2026-11-24 단계 U-5) |
@@ -88,9 +88,9 @@ enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **�
 | `ViolationAction` | `EXPLAINED` | 소명 받음 | 당사자의 소명을 받았다 |
 | `ViolationAction` | `HR_NOTIFIED` | 인사 통보 | 인사 담당에 알렸다 — 그 뒤 처리 내용은 K-ITAM 에 두지 않는다 |
 | `ViolationAction` | `NOT_APPLICABLE` | 해당 없음 | 위반으로 보지 않는다 — 사유 필수. 줄이 최근 처리로 간다 |
-| `EolVerdict` | `UPGRADE` | OS 업그레이드 필요 | 기기가 상위 OS 를 지원한다. 올리면 된다 |
-| `EolVerdict` | `REPLACE` | 기기 교체 | 기기가 상위 OS 를 지원하지 않는다 |
-| `EolVerdict` | `HOLD` | 판정 보류 | 에디션이나 상위 OS 지원을 몰라 정하지 못했다 |
+| `EolVerdict` | `UPGRADE` | OS 업그레이드 필요 | 모델의 설치 가능한 최신 OS 가 아직 지원 중이다. 업그레이드하면 된다 |
+| `EolVerdict` | `REPLACE` | 기기 교체 | 모델의 설치 가능한 최신 OS 도 지원이 끝났다 |
+| `EolVerdict` | `HOLD` | 판정 보류 | 에디션이나 설치 가능한 최신 OS 를 몰라 정하지 못했다 |
 | `ExportOrigin` | `SCHEDULE` | 자동 | 매월 1일의 예약 작업이 만들었다 |
 | `ExportOrigin` | `CATCH_UP` | 보정 | 놓친 달을 다음 날의 작업이 채웠다 |
 | `ExportOrigin` | `MANUAL` | 수동 | 사람이 화면에서 만들었다 |
@@ -101,8 +101,8 @@ enum 값은 SCREAMING_SNAKE 로 쓰고 아래 표를 벗어나지 않는다. **�
 | `ConflictMatch` | `ASSET_NO_ONLY` | 자산번호만 맞음 | 자산번호는 같은데 시리얼이 다르다 |
 | `ConflictMatch` | `SERIAL_ONLY` | 시리얼만 맞음 | 시리얼은 같은데 자산번호가 다르다 |
 | `ConflictMatch` | `DIFFERENT_ASSETS` | 자산번호와 시리얼이 서로 다른 자산 | 자산번호와 시리얼이 각각 다른 자산을 가리킨다 |
-| `AuditRoundStatus` | `OPEN` | — | 실사 회차가 열려 있다. 열린 회차는 하나뿐이다 |
-| `AuditRoundStatus` | `CLOSED` | — | 실사 회차를 마감했다 |
+| `AuditRoundStatus` | `OPEN` | 진행 중 | 실사 회차가 열려 있다. 열린 회차는 하나뿐이다 |
+| `AuditRoundStatus` | `CLOSED` | 마감 | 실사 회차를 마감했다 |
 | `FeedbackKind` | `BUG` | 버그 | 오류 · 깨짐 · 틀린 값(13-75). GitHub 라벨 `bug` |
 | `FeedbackKind` | `DEFECT` | 결함 | 기능이나 흐름이 업무에 맞지 않음. 버그와 다른 결로 받는다(13-75). GitHub 라벨 `defect` |
 | `FeedbackKind` | `FEATURE` | 기능 요청 | 새로 있었으면 하는 것. GitHub 라벨 `feature` |

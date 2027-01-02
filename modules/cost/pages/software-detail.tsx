@@ -41,6 +41,9 @@ const FIRST_TAB: TabKey = 'accounts'
 type Q = string | string[] | undefined
 const one = (v: Q) => (typeof v === 'string' ? v : undefined)
 
+/** 브라우저 탭 제목 — 화면 머리와 같은 상수(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+export const metadata = { title: ko.softwareDetailTitle }
+
 export default async function SoftwareDetailPage(props: {
   params: Promise<{ locale: string; id: string }>
   /** `plan` · `q` · `page` 는 계정 목록의 칩 · 검색 · 쪽, `do` · `pid` 는 오른쪽 영역에 여는 칸(계정 할당 · 플랜 추가 · 수정 · 삭제) */
@@ -91,6 +94,12 @@ export default async function SoftwareDetailPage(props: {
   const seats = seatSum(software.plans)
   // 계약 n — 이 소프트웨어 전체를 덮는 계약과 한 플랜만 덮는 계약을 나눠 센다
   const planContracts = contracts.filter((c) => c.targets.some((t) => t.targetId === id && t.planName)).length
+  // 비교 줄(13-432 ③) — 합한 계약 묶음은 목록에서 그 가운데 첫 계약 아래에만 한 번 그린다
+  const compareOf = new Map<string, NonNullable<typeof planCost>['contracts'][number]>()
+  for (const x of planCost?.contracts ?? []) {
+    const first = contracts.find((c) => x.contractIds.includes(c.id))
+    if (first) compareOf.set(first.id, x)
+  }
 
   // 탭(03-decisions 13-34) — 계약 탭은 계약 · 비용 칸을 볼 수 있을 때만, 변경 이력 탭은 `change_log` 조회가 있을 때만
   const showCostTab = showAmount || showContracts
@@ -430,10 +439,8 @@ export default async function SoftwareDetailPage(props: {
 
             {/* 계정 표는 account 의 것 하나다 — 계정 관리와 같은 표에 해제 · 여러 명 해제가 있다(04-usage-feedback 18 · 20).
                 여기서는 플랜을 열로 보이고 소프트웨어 열을 끈다 — 이 화면이 그 소프트웨어다(19) */}
-            {accountPage.rows.length === 0 ? (
-              <p className="empty">{counts.all === 0 ? ko.swAccountEmpty : ko.accountListEmpty}</p>
-            ) : (
-              <AccountRows
+            {/* 빈 목록 안내도 표 조각 안에서 그린다 — 모두 해제한 뒤에도 완료 안내가 같은 자리에 남는다(13-411) */}
+            <AccountRows
                 // 칩 · 검색이 바뀌면 다른 목록이다 — 고른 줄을 비운다. 쪽을 넘기는 것은 같은 목록이라 고른 줄이 남는다(13-82)
                 key={`${chip}|${accountPage.q}`}
                 rows={accountPage.rows}
@@ -446,8 +453,8 @@ export default async function SoftwareDetailPage(props: {
                 jobRoles={choices?.jobRoles}
                 // 쪽과 관계없이 고르고 풀 수 있게 — 계정을 관리할 수 있는 사람의 화면에만 보낸다
                 pool={canWrite ? accountPage.pool : undefined}
+                empty={accountPage.rows.length === 0 ? <p className="empty">{counts.all === 0 ? ko.swAccountEmpty : ko.accountListEmpty}</p> : null}
               />
-            )}
             {canReadAll && accountPage.total > 0 && (
               <Pager path={base} range={range} total={accountPage.total} keep={{ plan: chip !== CHIP_ALL ? chip : undefined, q: accountPage.q || undefined }} />
             )}
@@ -560,11 +567,14 @@ export default async function SoftwareDetailPage(props: {
                     {amount(c.amount, c.currency)}
                   </b>
                   {/* 단가 플랜에 덮인 계약 — 비용에 넣지 않고 비교에만(13-122). "계약 ₩a · 단가로 센 값 ₩b · 차이 ₩c" */}
-                  {planCost?.contracts[c.id] && (
-                    <small className="software-detail__compare">
-                      {ko.planCompare(won(planCost.contracts[c.id]!.contractKrw), won(planCost.contracts[c.id]!.planKrw), won(planCost.contracts[c.id]!.diffKrw))}
-                    </small>
-                  )}
+                  {compareOf.get(c.id) && (() => {
+                    const x = compareOf.get(c.id)!
+                    return (
+                      <small className="software-detail__compare" title={x.names.length > 1 ? x.names.join(' · ') : undefined}>
+                        {ko.planCompare(won(x.contractKrw), won(x.planKrw), won(x.diffKrw), x.contractIds.length)}
+                      </small>
+                    )
+                  })()}
                 </li>
               ))}
             </ul>

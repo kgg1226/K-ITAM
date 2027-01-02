@@ -62,6 +62,8 @@ export type EolSummaryDto = {
    * 0 이 아니면 수집 범위 밖 OS 가 쓰이고 있다는 뜻이다.
    */
   notCollected: number
+  /** OS 가 있고 상세 버전이 없는 자산 수(13-444 · R-414) — 0 이면 줄을 그리지 않는다. 자산 목록 `?osDetail=none` 과 같은 조건 */
+  osDetailNone: number
   /** 상한에 닿았는지. rows 보다 크면 화면이 그 사실을 적는다(07-pitfalls 16). */
   total: number
   shown: number

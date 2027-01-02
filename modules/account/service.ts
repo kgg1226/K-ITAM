@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/core/infra/db'
+import { cleanFileName } from '@/core/domain/text-normalize'
 import type { FilterOp } from '@/core/domain/multi-filter'
 import { SYSTEM_CTX, type Ctx } from '@/core/domain/auth/ctx'
 import {
@@ -57,6 +58,7 @@ import type {
 import { fields, managerFilterOf } from './visibility'
 import { ko } from './locales/ko'
 import type { IntegrationStatus } from '@/core/domain/integration'
+import { partText } from '@/core/infra/text-match'
 
 /**
  * 플랜의 순서 하나 — 순서 값 → 먼저 만든 것 → id(03-decisions 13-176 ②, rules `PLAN_ORDER_KEYS`, 리뷰 R-90 가).
@@ -325,7 +327,7 @@ async function withManagerSubs(
 /** 전체 검색의 "소프트웨어" 묶음(step-U U-10). 소프트웨어 목록과 같은 조회 권한 — 이름 · 공급사로 찾고 플랜 수를 보인다. */
 export async function listSoftwareHits(ctx: Ctx, q: string, limit: number): Promise<SearchHit[]> {
   requireRead(ctx)
-  const ci = { contains: q, mode: 'insensitive' as const }
+  const ci = partText(q)
   const rows = await prisma.software.findMany({
     where: { OR: [{ name: ci }, { vendor: ci }] },
     // 플랜 수에 기본 플랜은 세지 않는다(03-decisions 13-123 — 플랜을 따로 두지 않은 소프트웨어는 "플랜 0개")
@@ -349,8 +351,8 @@ export async function listSoftware(ctx: Ctx, f: SoftwareFilter = {}): Promise<So
       ...(f.q
         ? {
             OR: [
-              { name: { contains: f.q, mode: 'insensitive' } },
-              { vendor: { contains: f.q, mode: 'insensitive' } },
+              { name: partText(f.q) },
+              { vendor: partText(f.q) },
             ],
           }
         : {}),
@@ -430,13 +432,6 @@ async function reviewWhere(f: ReviewFilter): Promise<Prisma.SoftwareWhereInput> 
   if (want === null) return { reviews: { none: {} } }
   const ids = [...(await latestResults())].filter(([, r]) => r === want).map(([id]) => id)
   return { id: { in: ids } }
-}
-
-/** 파일 이름 — 경로를 떼고 200자로, 보이지 않는 글자는 지운다(첨부와 같다) */
-function cleanFileName(name: string): string {
-  const base = name.split(/[\\/]/).pop() ?? ''
-  const v = base.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 200)
-  return v || 'file'
 }
 
 export type SoftwareReviewInput = {
@@ -678,13 +673,15 @@ export async function deleteSoftware(ctx: Ctx, id: string): Promise<void> {
     // 하나씩 막으면 하나를 치우고 다시 눌러야 다음 까닭이 보였다. 기본 플랜은 세지 않는다 — 계정이 없으면 함께 지운다(13-123).
     // 기본 플랜의 달별 비용 기록은 지난 달 줄이 있으면 막고(13-121 ③), 이 달 줄만 있으면 함께 지운다
     const period = monthOfDay(kstToday())
-    const [plans, accounts, contractTargets, pastCost] = [
+    const [plans, accounts, requests, jobDefaults, contractTargets, pastCost] = [
       await tx.licensePlan.count({ where: { softwareId: id, isDefault: false } }),
       await tx.softwareAccount.count({ where: { softwareId: id } }),
+      await tx.accountRequest.count({ where: { softwareId: id } }),
+      await tx.jobDefaultPlan.count({ where: { softwareId: id } }),
       await tx.contractTarget.count({ where: { softwareId: id } }),
       await tx.planSeatMonth.count({ where: { softwareId: id, period: { lt: period } } }),
     ]
-    const blocked = softwareDeleteBlocked({ plans, accounts, contractTargets, pastCost })
+    const blocked = softwareDeleteBlocked({ plans, accounts, requests, jobDefaults, contractTargets, pastCost })
     if (blocked) throw new Conflict(blocked)
     await tx.planSeatMonth.deleteMany({ where: { softwareId: id } })
     await tx.licensePlan.deleteMany({ where: { softwareId: id, isDefault: true } })
@@ -757,6 +754,9 @@ function assertPlan(input: Pick<PlanInput, 'seatTotal' | 'unitPrice' | 'currency
  * 사람에게 숨김인데 요청이 단가 · 단가 기준 · 통화를 고치려 하면 거절한다 — 권한 없음과 같은 답. 쓰기가 읽기를 우회하지 않게.
  * 그 칸을 싣지 않은 요청(이름 · 좌석 상한만)은 그대로 받는다.
  */
+/** 대량 작업의 트랜잭션 제한 — CSV 적용 · 임직원 동기화와 같은 120초(리뷰 R-380) */
+const BULK_TX = { timeout: 120_000, maxWait: 10_000 } as const
+
 function requirePlanPriceWrite(ctx: Ctx, writesPrice: boolean) {
   if (writesPrice && !canSeeField(ctx, fields.planPrice)) throw new Forbidden()
 }
@@ -772,8 +772,12 @@ async function retireDefaultPlan(
   const def = await tx.licensePlan.findFirst({ where: { softwareId, isDefault: true }, include: { software: { select: { name: true } } } })
   if (!def || def.id === toPlanId) return { defaultPlanId: null }
   const accounts = move ? await tx.softwareAccount.findMany({ where: { planId: def.id } }) : []
+  // 계정은 한 번에 옮기고(리뷰 R-380 — 계정 수천 개도 제한 시간 안에), 이력은 계정마다 한 줄
+  if (accounts.length > 0) {
+    const n = await tx.softwareAccount.updateMany({ where: { id: { in: accounts.map((a) => a.id) }, planId: def.id }, data: { planId: toPlanId, version: { increment: 1 } } })
+    if (n.count !== accounts.length) throw new Conflict('그 사이 계정이 변경되었습니다. 화면을 새로고침하십시오.')
+  }
   for (const a of accounts) {
-    await tx.softwareAccount.update({ where: { id: a.id }, data: { planId: toPlanId, version: { increment: 1 } } })
     await writeChangeLog(tx, ctx, {
       entity: 'software_account', entityId: a.id, type: 'ACCOUNT_UPDATE',
       label, action: 'UPDATE', before: { planId: a.planId }, after: { planId: toPlanId },
@@ -834,7 +838,7 @@ export async function createPlan(ctx: Ctx, input: PlanInput): Promise<{ id: stri
       // 단가 플랜이면 이 달 줄(13-121 ①). 기본 플랜이 남았으면 그 줄도 고쳐 쓴다
       await recordPlanMonths(tx, [row.id, moved.defaultPlanId])
       return { id: row.id }
-    })
+    }, BULK_TX) // 기본 플랜 계정 이동이 수천 개일 수 있다(리뷰 R-380)
   } catch (e) {
     if (isUnique(e)) throw new Conflict('같은 이름의 플랜이 이미 있습니다.')
     throw e
@@ -1466,6 +1470,8 @@ async function cancelFulfilledRequests(
       before: { status: 'PENDING' }, after: { status: 'CANCELLED', reason: REASON_FULFILLED, accountId: a.accountId, source: r.source },
     })
   }
+  // 거둔 뒤 열린 요청이 0건이면 할당·해제 요청 알림도 처리 완료(13-428 · 리뷰 R-386)
+  if (stale.length > 0) await resolveRequestNotices(tx, a.softwareId)
 }
 
 /** 이력에 남는 정리 사유(03-flows 21) */
@@ -2947,7 +2953,7 @@ export async function runJobDefaultRequests(now: Date = new Date()): Promise<{ c
  * **지금 관리 책임자 · 책임자는 그대로**, 휴직은 거두지 않는다. 객체 하나가 한 트랜잭션이고, 그 사이 대기가 바뀌었으면 건드리지 않는다.
  * 자산의 대기 칸은 `lifecycle` 의 `asset-manager-pending` 이 거둔다 — 한 작업이 남의 표를 비우지 않는다.
  */
-export async function runAccountManagerPendingCleanup(): Promise<{ cancelled: number }> {
+export async function runAccountManagerPendingCleanup(): Promise<{ cancelled: number; requests: number }> {
   const [software, shared] = await Promise.all([
     prisma.software.findMany({
       where: { managerPendingId: { not: null } }, select: { id: true, name: true, managerId: true, managerPendingId: true },
@@ -2955,7 +2961,7 @@ export async function runAccountManagerPendingCleanup(): Promise<{ cancelled: nu
     prisma.softwareAccount.findMany({ where: { sharedAccountResponsiblePendingId: { not: null } }, select: SHARED_ROW }),
   ])
   const ids = [...software.map((s) => s.managerPendingId!), ...shared.map((a) => a.sharedAccountResponsiblePendingId!)]
-  if (ids.length === 0) return { cancelled: 0 }
+  if (ids.length === 0) return { cancelled: 0, requests: await cancelLeftPersonRequests() }
   const states = await listPersonJobs(SYSTEM_CTX, ids)
   const left = (id: string | null) => id !== null && states.get(id)?.status === 'LEFT'
   let cancelled = 0
@@ -2996,7 +3002,42 @@ export async function runAccountManagerPendingCleanup(): Promise<{ cancelled: nu
     cancelled += 1
     await reportManagerAutoCancel({ id: a.id, label: sharedLabel(a), href: '/accounts/shared' })
   }
-  return { cancelled }
+  const requests = await cancelLeftPersonRequests()
+  return { cancelled, requests }
+}
+
+/**
+ * **퇴사한 사람의 대기 할당 요청을 거둔다**(03-flows 21 "퇴사한 사람의 할당 요청", 03-decisions 13-428 ⑤ · 리뷰 R-386).
+ * 본인 요청(`SELF`)과 직무 기본 요청(`JOB_DEFAULT`) 모두 — 직무 기본 자동 요청을 끈 설치처에서도 돈다(`runJobDefaultRequests` 는
+ * 꺼져 있으면 정리도 하지 않는다). 해제 요청은 그대로 — 퇴사자의 계정 해제는 회수 대기가 맡는다. 요청 한 줄이 한 트랜잭션이고,
+ * 거둔 뒤 그 소프트웨어에 열린 요청이 0건이면 알림도 처리 완료. 이력 `ACCOUNT_REQUEST_CANCEL`(`source = system`, 사유 "퇴사").
+ */
+async function cancelLeftPersonRequests(): Promise<number> {
+  const pending = await prisma.accountRequest.findMany({
+    where: { kind: 'ASSIGN', status: 'PENDING' },
+    select: { id: true, personId: true, source: true, softwareId: true, software: { select: { name: true } } },
+  })
+  if (pending.length === 0) return 0
+  const states = await listPersonJobs(SYSTEM_CTX, [...new Set(pending.map((r) => r.personId))])
+  let n = 0
+  for (const r of pending) {
+    const st = states.get(r.personId)
+    if (st && st.status !== 'LEFT') continue
+    const done = await prisma.$transaction(async (tx) => {
+      const { count } = await tx.accountRequest.updateMany({
+        where: { id: r.id, status: 'PENDING' }, data: { status: 'CANCELLED', handledAt: new Date() },
+      })
+      if (count === 0) return false
+      await resolveRequestNotices(tx, r.softwareId)
+      await writeSystemChangeLog(tx, {
+        entity: 'account_request', entityId: r.id, type: 'ACCOUNT_REQUEST_CANCEL', label: r.software.name, action: 'UPDATE',
+        before: { status: 'PENDING' }, after: { status: 'CANCELLED', reason: REASON_LEFT, source: r.source },
+      })
+      return true
+    })
+    if (done) n += 1
+  }
+  return n
 }
 
 // ── 즉시 내보내기 (단계 U-12i) — evidence 가 reads 로 쓴다 ──
@@ -3414,10 +3455,30 @@ async function releaseSeatTx(tx: Prisma.TransactionClient, provider: SeatProvide
   })
 }
 
-/** `seat-sync-run-cleanup` — 1년 지난 실행 기록을 지운다. 건수 · 이유 코드뿐이라 지운 사실은 남기지 않는다 */
+/**
+ * `seat-sync-run-cleanup` — 1년 지난 실행 기록을 지운다. 건수 · 이유 코드뿐이라 지운 사실은 남기지 않는다.
+ * 파기한 사람의 이메일 연결(`seat_sync_email_link`)도 지운다 — 연결 정보를 지웠거나 기능이 꺼져 수집이 돌지 않아도 남지 않는다
+ * (docs/flows/account-sync 41 "보관", 13-438 · 리뷰 R-397). 파기는 층 0 의 트랜잭션이라 이 층 1 의 표를 쓰지 않는다.
+ */
 export async function runSeatSyncCleanup(now = new Date()): Promise<number> {
   const before = new Date(now.getTime() - 365 * 86_400_000)
-  return prisma.$transaction(async (tx) => (await tx.seatSyncRun.deleteMany({ where: { startedAt: { lt: before } } })).count)
+  const links = await prisma.seatSyncEmailLink.findMany({ select: { personId: true } })
+  const disposed = links.length
+    ? (await listPeopleForSeats(SYSTEM_CTX, { emails: [], ids: [...new Set(links.map((l) => l.personId))] })).filter((p) => p.disposed).map((p) => p.id)
+    : []
+  return prisma.$transaction(async (tx) => {
+    if (disposed.length) {
+      const { count } = await tx.seatSyncEmailLink.deleteMany({ where: { personId: { in: disposed } } })
+      // 건수만 — 이메일은 남기지 않는다(파기한 사람)
+      if (count > 0) {
+        await writeSystemChangeLog(tx, {
+          entity: 'app_setting', entityId: 'seatSync.emailLink', type: 'SETTING_UPDATE', label: '업무 도구 이메일 연결 — 파기한 사람 정리',
+          action: 'DELETE', before: { count }, after: null,
+        })
+      }
+    }
+    return (await tx.seatSyncRun.deleteMany({ where: { startedAt: { lt: before } } })).count
+  })
 }
 
 /** 확인 필요의 업무 도구 줄(03-flows 41 "확인 필요") — 계정 관리(`account` 수정)만. 기능이 꺼졌으면 빈 값 */
@@ -3638,7 +3699,7 @@ export async function runUnlistedApps(f: SeatFetch = realSeatFetch, now: Date = 
     return fail(seatReasonOf(e))
   }
   try {
-    return await prisma.$transaction((tx) => applyUnlistedAppsTx(tx, found, now))
+    return await prisma.$transaction((tx) => applyUnlistedAppsTx(tx, found, now), BULK_TX) // 받은 앱 수만큼 저장한다(리뷰 R-380)
   } catch (e) {
     log.error({ provider, ...errFields(e) }, '등록되지 않은 업무 도구 반영 중 오류')
     return fail('PARSE')

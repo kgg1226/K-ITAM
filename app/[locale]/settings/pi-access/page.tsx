@@ -2,12 +2,13 @@
 // 로그인 이력 조회 권한으로 연다 — 없으면 탭이 없고 주소로 와도 404(07-permissions). 기록은 core 의 표라 화면도 core 의 창구로 읽는다.
 import { requireCtx } from '@/core/auth/require-ctx'
 import { orNotFound, uuidOrUndefined } from '@/core/http/page-guard'
+import { queryText } from '@/core/domain/multi-filter'
 import { listPiAccess } from '@/core/app/record/pi-access'
 import { common } from '@/core/locales/ko'
 import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
-import { FilterBar } from '@/core/ui/filter-bar'
+import { FilterBar, PeriodError } from '@/core/ui/filter-bar'
 import { DateInput } from '@/core/ui/date-input'
 import { showDate } from '@/core/ui/date'
 import { CHANGE_PERIODS, changePeriod, periodProblem, pressedChangePeriods } from '@/core/domain/day'
@@ -16,13 +17,18 @@ import { ListEmpty } from '@/core/ui/list-empty'
 
 const t = common.piAccess
 
+/** 브라우저 탭 제목 — 화면 머리와 같은 상수(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+export const metadata = { title: t.title }
+
 export default async function PiAccessPage(props: {
   params: Promise<{ locale: string }>
   searchParams: Promise<{ from?: string; to?: string; actor?: string }>
 }) {
   const ctx = await requireCtx()
   const { locale } = await props.params
-  const q = await props.searchParams
+  const raw = await props.searchParams
+  // 글자 조건은 공용 함수로 읽는다 — 같은 이름이 여럿이면 첫 값, 널 문자 제거(13-425 ④ · 리뷰 R-382)
+  const q = { ...raw, actor: queryText(raw.actor) }
   // 기간이 거꾸로면 목록을 읽지 않고 날짜 칸 아래에 알린다 — 변경 이력과 같은 규칙(13-229)
   const reversed = periodProblem({ from: q.from, to: q.to }) === 'reversed'
   const actorId = uuidOrUndefined(q.actor) ?? (typeof q.actor === 'string' && q.actor.length <= 64 ? q.actor : undefined)
@@ -54,7 +60,7 @@ export default async function PiAccessPage(props: {
         </div>
         <div>
           <label htmlFor="to">{common.dateTo}</label>
-          <DateInput key={`to-${q.to ?? ''}`} id="to" name="to" defaultValue={q.to ?? ''} aria-describedby={reversed ? 'period-err' : undefined} />
+          <DateInput key={`to-${q.to ?? ''}`} id="to" name="to" defaultValue={q.to ?? ''} invalid={reversed} aria-describedby={reversed ? 'period-err' : undefined} />
         </div>
         <div>
           <label htmlFor="actor">{t.actorFilter}</label>
@@ -63,7 +69,7 @@ export default async function PiAccessPage(props: {
             {list.actors.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
           </select>
         </div>
-        {reversed && <p className="changes__period-error" id="period-err" role="alert">{common.periodReversed}</p>}
+        {reversed && <PeriodError id="period-err" problem="reversed" />}
         <PeriodButtons path={base} label={common.changePeriodsLabel} items={periodButtons} />
       </FilterBar>
 

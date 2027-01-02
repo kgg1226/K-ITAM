@@ -6,6 +6,7 @@
 
 import { randomUUID } from 'node:crypto'
 import type { Prisma } from '@prisma/client'
+import { sameText } from '@/core/infra/text-match'
 
 type Tx = Prisma.TransactionClient
 
@@ -34,7 +35,7 @@ export async function resetDemoAccountTx(
 ): Promise<DemoResetResult> {
   const email = input.email.trim().toLowerCase()
   const found = await tx.user.findFirst({
-    where: { email: { equals: email, mode: 'insensitive' } },
+    where: { email: sameText(email) },
     select: { id: true, role: true, mustChangePassword: true },
   })
 

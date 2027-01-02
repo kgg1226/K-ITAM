@@ -24,6 +24,9 @@ const RANGES = ['12m', '6m'] as const
 const RANGE_MONTHS = { '12m': 12, '6m': 6 } as const
 const CURRENCIES = ['all', 'krw', 'fx'] as const
 
+/** 브라우저 탭 제목 — 화면 머리와 같은 상수(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+export const metadata = { title: r.title }
+
 /**
  * 소프트웨어 라이선스 갱신 예정 금액(screens "재무 상세" `/finance/renewals`, 03-flows 13 표 "갱신 예정 금액", 03-decisions 13-185, 리뷰 R-100,
  * 기준 시안 `docs/design/mockup/finance-1204/Finance-Renewals`). `cost` 조회와 `cost.dashSoftware` 가 없으면 404. 거르기 값은 주소에 둔다 —
@@ -121,7 +124,7 @@ function shortWon(krw: bigint): string {
 function Table({ d, locale }: { d: RenewalsFinanceDto; locale: string }) {
   const c = r.cols
   return (
-    <div className="fin-page__card fin-page__table-wrap">
+    <div className="fin-page__card fin-page__table-wrap fin-page__table-wrap--scroll" role="region" aria-label={r.tableLabel} tabIndex={0}>
       <table className="fin-page__table">
         <thead>
           <tr>

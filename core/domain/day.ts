@@ -21,26 +21,80 @@ export function isRealDay(value: string): boolean {
   return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d
 }
 
+/** 날짜 뒤에 붙는 요일(`화요일` · `(화)` · `화`) — 확인하지 않고 제외한다 */
+const WEEKDAY = '(?: ?\\(?[일월화수목금토](?:요일)?\\)?)?'
+/** 날짜 뒤에 붙는 시각 — 0시만 인정한다(`00:00` · `0:00:00` · `오전 12:00`) */
+const TIME = '(?:[ T](?:(오전|AM) ?)?(\\d{1,2}):(\\d{2})(?::(\\d{2}))?)?'
+/** 숫자와 구분 기호(`2027-07-02` · `2027/7/2` · `2027.07.02`), 구글 시트의 한국어 표기(`2027. 7. 2` · `2027. 07. 02.`) */
+const DAY_DOTS = new RegExp(`^(\\d{4}) ?[-/.] ?(\\d{1,2}) ?[-/.] ?(\\d{1,2})\\.?${WEEKDAY}${TIME}$`)
+/** 엑셀의 한국어 표기(`2027년 7월 2일` · `2027년7월2일`) */
+const DAY_KO = new RegExp(`^(\\d{4})년 ?(\\d{1,2})월 ?(\\d{1,2})일${WEEKDAY}${TIME}$`)
+/** 구분 기호 없는 여덟 자리(`20270702`) */
+const DAY_DIGITS = /^(\d{4})(\d{2})(\d{2})$/
+
 /**
- * CSV 가져오기의 날짜 칸 하나(03-flows 14 "날짜 형식", 03-decisions 13-402 ⑤ · 리뷰 R-355) — 다섯 종류의 가져오기가 이 함수 하나를 쓴다.
- * `2027-07-02` · `2027/07/02` · `2027.07.02`, 한 자리 월 · 일, 0시 시각(`2027-07-02 00:00` · `… 00:00:00`)을 받아 `YYYY-MM-DD` 로 돌려준다.
- * 0시가 아닌 시각 · 없는 날 · 다른 꼴이면 null. 원격 접속 기록의 일시는 이 함수를 쓰지 않는다(03-flows 30).
+ * 날짜 한 칸의 해석 — **다섯 종류의 가져오기와 화면의 날짜 입력 칸이 이 함수 하나를 쓴다**(docs/flows/integrity.md 14 "날짜 형식",
+ * 03-decisions 13-402 ⑤ · 13-455, 리뷰 R-355 · R-423). 맞으면 `YYYY-MM-DD`, 0시가 아닌 시각 · 없는 날 · 다른 꼴이면 null.
+ * 연도가 없거나 두 자리인 값, 월 · 일이 앞에 있는 값(`7/2/2027`), 일련번호(`46570`)는 어느 날인지 정할 수 없으므로 받지 않는다.
+ * 원격 접속 기록의 일시는 이 함수를 쓰지 않는다(03-flows 30).
  */
 export function readImportDay(v: string): string | null {
-  const m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/.exec(v.trim())
+  const t = v.trim()
+  const m = DAY_DOTS.exec(t) ?? DAY_KO.exec(t) ?? DAY_DIGITS.exec(t)
   if (!m) return null
-  if (m[4] !== undefined && (Number(m[4]) !== 0 || Number(m[5]) !== 0 || Number(m[6] ?? 0) !== 0)) return null
+  if (m[5] !== undefined) {
+    // `오전 12:00` 은 0시다 — 오전 · AM 이 붙으면 12시와 0시, 붙지 않으면 0시만 인정한다
+    const h = Number(m[5])
+    const midnight = m[4] ? h === 12 || h === 0 : h === 0
+    if (!midnight || Number(m[6]) !== 0 || Number(m[7] ?? 0) !== 0) return null
+  }
   const day = `${m[1]}-${m[2]!.padStart(2, '0')}-${m[3]!.padStart(2, '0')}`
   return isRealDay(day) ? day : null
 }
 
 /**
- * 기간이 쓸 수 있는가 — 빈 칸 · 없는 날은 `missing`, 종료일이 시작일보다 앞서면 `reversed`. 맞으면 null.
- * 내보내기(evidence)와 변경 이력이 같은 규칙 하나를 쓴다(03-decisions 13-229, 리뷰 R-132)
+ * 월 한 칸의 해석 — 일이 없는 같은 표기(`2027/07` · `202707` · `2027. 7` · `2027년 7월`). 맞으면 `YYYY-MM`, 아니면 null.
+ * 화면의 월 입력 칸이 쓴다(13-455 · 리뷰 R-423)
  */
-export function periodProblem(p: { from?: string | null; to?: string | null } | null | undefined): 'missing' | 'reversed' | null {
-  if (!p?.from || !p.to || !isRealDay(p.from) || !isRealDay(p.to)) return 'missing'
-  return p.to < p.from ? 'reversed' : null
+export function readMonth(v: string): string | null {
+  const t = v.trim()
+  const m = /^(\d{4}) ?[-/.]? ?(\d{1,2})\.?$/.exec(t) ?? /^(\d{4})년 ?(\d{1,2})월$/.exec(t)
+  if (!m) return null
+  const mm = Number(m[2])
+  return mm >= 1 && mm <= 12 ? `${m[1]}-${String(mm).padStart(2, '0')}` : null
+}
+
+/** 월 칸 하나(YYYY-MM) */
+export const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/
+
+/** 기간의 상한 — 1,200개월(100년). 월별 비용과 계약 기간에 적용한다(03-decisions 13-425 ③, 계약 개월 수의 상한과 같은 값) */
+export const PERIOD_MAX_MONTHS = 1200
+
+export type PeriodProblem = 'missing' | 'reversed' | 'tooLong'
+
+/** 시작 달부터 종료 달까지 걸친 달 수(둘 다 포함) — `YYYY-MM` · `YYYY-MM-DD` 모두 앞 7자로 센다 */
+export function spanMonths(from: string, to: string): number {
+  const at = (v: string) => Number(v.slice(0, 4)) * 12 + Number(v.slice(5, 7))
+  return at(to) - at(from) + 1
+}
+
+/**
+ * 기간이 쓸 수 있는가 — 빈 칸 · 없는 날(달)은 `missing`, 종료가 시작보다 앞서면 `reversed`, `maxMonths` 를 넘으면 `tooLong`. 맞으면 null.
+ * 날짜 칸(`YYYY-MM-DD`)과 월 칸(`YYYY-MM`)을 같은 함수로 판정한다 — 두 칸이 같은 꼴이어야 한다.
+ * 기간 칸이 있는 화면 모두(월별 비용 · 기간 다운로드 · 폐기 목록 · 변경 이력 · 개인정보 접속기록 · 내보내기)가 이 함수 하나를 쓴다
+ * (03-decisions 13-229 · 13-425, 리뷰 R-132 · R-382). 문구는 `core/locales` 의 `periodProblemText`
+ */
+export function periodProblem(
+  p: { from?: string | null; to?: string | null } | null | undefined,
+  opts: { maxMonths?: number } = {},
+): PeriodProblem | null {
+  if (!p?.from || !p.to) return 'missing'
+  const month = MONTH_RE.test(p.from)
+  const ok = (v: string) => (month ? MONTH_RE.test(v) : isRealDay(v))
+  if (!ok(p.from) || !ok(p.to)) return 'missing'
+  if (p.to < p.from) return 'reversed'
+  if (opts.maxMonths !== undefined && spanMonths(p.from, p.to) > opts.maxMonths) return 'tooLong'
+  return null
 }
 
 /** "이번 달 · 지난달 · 올해" 기간 버튼(03-decisions 13-107 내보내기 · 13-232 변경 이력) — 두 화면이 같은 순서 · 같은 계산을 쓴다 */

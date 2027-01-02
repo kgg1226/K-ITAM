@@ -4,10 +4,10 @@
 import { prisma } from '@/core/infra/db'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { canManageEol, canReadEol } from '@/core/domain/auth/policy'
-import { Invalid, NotFound } from '@/core/domain/errors'
+import { Invalid, NotFound, requireConfirm } from '@/core/domain/errors'
 import { dayOf, daysBetween, kstDayOf, kstStamp, kstToday } from '@/core/domain/day'
 import { writeChangeLog } from '@/core/app/record/change-log'
-import { getAssetOs, listOsAssets } from '@/modules/lifecycle/reads'
+import { countOsDetailNone, getAssetOs, listOsAssets } from '@/modules/lifecycle/reads'
 import { sameNameSubs } from '@/modules/directory/reads'
 import type { AssetEosDto, EolRowDto, EolSummaryDto, HwSupportDto } from './dto'
 import { ko } from './locales/ko'
@@ -174,6 +174,7 @@ export async function listEolAssets(
       replace: count.REPLACE,
       hold: count.HOLD,
       notCollected,
+      osDetailNone: await countOsDetailNone(ctx),
       total,
       shown: assets.length,
     },
@@ -222,7 +223,7 @@ export async function confirmEol(
   const row = rows.find((r) => r.assetId === input.assetId)
   if (!row) throw new NotFound()
   if (row.verdict === 'HOLD') {
-    throw new Invalid('상위 OS 지원을 먼저 등록해야 확인할 수 있습니다.')
+    throw new Invalid('설치 가능한 최신 OS를 먼저 등록하십시오.')
   }
 
   // eol_review 행이 곧 이력이다 — change_log 를 따로 남기지 않는다(03-service "이력을 따로
@@ -243,7 +244,7 @@ export async function confirmEol(
   )
 }
 
-// ── 하드웨어 상위 OS 지원 ──────────────────────────────────
+// ── 모델별 설치 가능한 최신 OS(hw_support) ──────────────────────────────────
 
 export async function listHwSupport(ctx: Ctx): Promise<HwSupportDto[]> {
   requireRead(ctx)
@@ -257,7 +258,8 @@ export async function listHwSupport(ctx: Ctx): Promise<HwSupportDto[]> {
 function assertMaxOs(raw: string): string {
   const v = raw.trim()
   if (!parseMaxOs(v)) {
-    throw new Invalid(`상위 OS 는 제품과 릴리스를 함께 입력하십시오. 예: windows 11-24h2`)
+    // 직접 입력한 값을 해석할 수 없을 때(screens/eol "설치 가능한 최신 OS 의 선택", 13-450 · 리뷰 R-420). 선택 칸은 항상 해석할 수 있다
+    throw new Invalid('설치 가능한 최신 OS와 버전을 각각 입력하십시오. 예: Windows, 11 24H2')
   }
   return v
 }
@@ -294,8 +296,15 @@ export async function upsertHwSupport(
  * 지우면 그 모델의 이미 끝난 자산이 업그레이드·교체에서 **판정 보류로 떨어진다.**
  * 행에 있던 `updatedBy` 도 함께 사라지므로, 지운 행 전체를 `before` 에 담아 남긴다.
  */
-export async function deleteHwSupport(ctx: Ctx, id: string): Promise<void> {
+export async function deleteHwSupport(ctx: Ctx, id: string, opts: { confirmed?: boolean } = {}): Promise<void> {
   requireManage(ctx)
+  const row = await prisma.hwSupport.findUnique({ where: { id }, select: { model: true } })
+  if (!row) throw new NotFound()
+  // 판정이 달라지는 자산 — 모델 값으로 업그레이드 · 교체를 판정한 그 모델의 자산은 판정 보류가 된다(confirm-0101, 리뷰 R-389).
+  // 기기 값으로 판정한 자산은 그대로다. 판정 목록과 같은 계산(`listEolAssets`)을 요청할 때 한 번 한다
+  const changed = opts.confirmed ? 0 : (await listEolAssets(ctx)).rows
+    .filter((r) => r.model === row.model && (r.verdict === 'UPGRADE' || r.verdict === 'REPLACE') && r.source !== 'DEVICE').length
+  requireConfirm(opts.confirmed ?? false, [changed > 0 && ko.hwDeleteHold(changed)])
   await prisma.$transaction(async (tx) => {
     const before = await tx.hwSupport.findUnique({ where: { id } })
     if (!before) throw new NotFound()

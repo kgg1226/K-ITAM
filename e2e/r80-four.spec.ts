@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { expect, test, type Page } from '@playwright/test'
-import { overflowsX, settleAudit, watchErrors } from './helpers'
+import { gotoAuditRow, overflowsX, settleAudit, watchErrors } from './helpers'
 
 /**
  * 리뷰 R-80(QA 순회 2026-12-03 넷째 #2 · #5 · #6 · #7, 03-decisions 13-171 ④) — 실사 표 · 자산 수정 · 비밀번호 변경 · CSV 미리보기.
@@ -61,6 +61,7 @@ test('실사 표 — 120자 자산 이름 · 60자 사람 이름이 있어도 12
   const round = `E2E R-80 실사 ${tag}`
   await page.fill('.audit__open input', round)
   await page.click('.audit__open button[type=submit]')
+  await gotoAuditRow(page, assetNo)
 
   const wrap = page.getByRole('region', { name: round })
   const row = wrap.locator('tbody tr').filter({ hasText: assetNo })

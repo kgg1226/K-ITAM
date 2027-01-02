@@ -79,7 +79,7 @@ function schemaEnums(): Record<string, string[]> {
 }
 
 /**
- * 축마다 화면 라벨이 있는 곳. 없는 축(`AuditRoundStatus`)은 표의 "화면의 말" 이 전부 `—` 여야 한다.
+ * 축마다 화면 라벨이 있는 곳. 없는 축은 표의 "화면의 말" 이 전부 `—` 여야 한다.
  * 새 축에 화면 라벨을 만들면 여기에 한 줄 더한다 — 빠뜨리면 아래 "라벨이 있는 곳을 모른다" 가 빨개진다.
  */
 const SCREEN: Record<string, Record<string, string>> = {
@@ -99,6 +99,8 @@ const SCREEN: Record<string, Record<string, string>> = {
   // 운영 배포 기록(리뷰 R-258) — 화면은 변경 이력(펼친 행 · 내보내기)뿐이라 core 의 변경 이력 말이 라벨이다
   DeployResult: CHANGE_ENUM_WORDS.DeployResult!,
   DeployStage: CHANGE_ENUM_WORDS.DeployStage!,
+  // 실사 회차의 상태 — 변경 이력의 펼친 표에만 보인다(13-413 ② · 리뷰 R-367)
+  AuditRoundStatus: CHANGE_ENUM_WORDS.AuditRoundStatus!,
   // 서버 OS 적용 결과(리뷰 R-264) — 정기 점검 완료 창의 자동 줄
   OsUpdateResult: common.checks.osUpdate.result,
   ContractCycle: common.contractCycle,
@@ -392,7 +394,7 @@ describe('용어집의 "쓰지 않는 말" — 물러난 말이 화면에 나가
  *
  * 자산의 끝나는 날 셋(무상 수리 · 보안 지원 · 내용연수)이 맨 "보증 만료" · 맨 "지원 종료" 로 불리면 무엇이 끝나는지 드러나지 않는다 —
  * 시연 상대가 "보증기간 만료" 를 EOS 로 읽을 뻔했다. 그런데 이 말들은 위 "쓰지 않는 말" 표로 막을 수 없다.
- * - "지원 종료" 는 지금 이름 "보안 지원 종료" · 변경 이력의 "기기 지원 종료" 안에 들어 있다.
+ * - "지원 종료" 는 지금 이름 "보안 지원 종료" 안에 들어 있다(변경 이력의 "기기 지원 종료" 는 13-447 · R-417 에서 "모델별 설치 가능한 최신 OS" 로 변경).
  * - "보증 만료일" · "내용연수 만료일" 은 예전 CSV 머리라 가져오기가 알아봐야 한다 — 머리 표와 예약 라벨에 글자가 남는다.
  * 그래서 자리를 좁혀서 본다.
  */
@@ -426,9 +428,9 @@ describe('끝나는 날 이름 — 무엇이 끝나는지 이름에 붙인다(13
     expect(bad).toEqual([])
   })
 
-  it('화면 글자의 "지원 종료" 앞에는 늘 "보안 " 이나 "기기 " 가 붙는다', () => {
+  it('화면 글자의 "지원 종료" 앞에는 항상 "보안 " 이 붙는다', () => {
     const bad = sources.flatMap((s) => [...s.text.matchAll(/지원\s*종료/g)]
-      .filter((m) => !/(보안|기기)\s*$/.test(s.text.slice(Math.max(0, m.index! - 8), m.index)))
+      .filter((m) => !/보안\s*$/.test(s.text.slice(Math.max(0, m.index! - 8), m.index)))
       .map((m) => `${s.file}:${s.text.slice(0, m.index).split('\n').length} — 맨 "지원 종료" · 대신 쓰는 말: "보안 지원 종료"`))
     expect(bad).toEqual([])
   })

@@ -24,11 +24,16 @@ async function pick(page: Page, value: 'SLACK' | 'TEAMS' | 'GOOGLE_CHAT' | 'NONE
   const select = box.getByLabel('메신저', { exact: true })
   if ((await select.inputValue()) === value) return
   await select.selectOption(value)
-  await Promise.all([
-    page.waitForResponse((r) => r.url().endsWith('/api/notifications/messenger') && r.request().method() === 'PUT'),
-    box.getByRole('button', { name: '변경', exact: true }).first().click(),
-  ])
-  await expect(box.getByRole('status')).toContainText('메신저를 변경했습니다.')
+  await box.getByRole('button', { name: '변경', exact: true }).first().click()
+  // 저장된 웹훅 주소 · 발송 채널이 있으면 확인 창이 먼저 열린다(confirm-0101, 리뷰 R-389)
+  const done = box.getByRole('status').filter({ hasText: '메신저를 변경했습니다.' })
+  const dialog = page.getByRole('dialog')
+  await expect(done.or(dialog)).toBeVisible()
+  if (await dialog.isVisible()) {
+    await expect(dialog.getByRole('heading')).toHaveText(/^메신저를 .+ 변경합니까\?$/)
+    await dialog.getByRole('button', { name: '변경', exact: true }).click()
+  }
+  await expect(done).toBeVisible()
 }
 
 test('메신저 선택 — Teams · Google Chat 주소 꼴 · 만드는 법 링크 · 발송 실패 n일 · 사용 안 함(리뷰 R-234)', async ({ page }) => {
@@ -121,6 +126,6 @@ test('메신저 선택 — Teams · Google Chat 주소 꼴 · 만드는 법 링�
     if (made.length) await prisma.notificationLog.deleteMany({ where: { id: { in: made } } })
     await prisma.$disconnect()
   }
-  // 틀린 주소를 넣은 저장 한 번은 400 이 맞다
-  expect(errs.filter((e) => !e.includes('400 (Bad Request)'))).toEqual([])
+  // 틀린 주소를 넣은 저장 한 번은 400 이 맞다. 확인을 요구하는 첫 요청은 409 가 맞다(리뷰 R-389)
+  expect(errs.filter((e) => !e.includes('400 (Bad Request)') && !e.includes('409 (Conflict)'))).toEqual([])
 })

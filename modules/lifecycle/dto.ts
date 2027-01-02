@@ -41,6 +41,8 @@ export type AssetRowDto = {
   managerSub?: PersonSubParts
   opStatus: OpStatus
   incidentStatus: IncidentStatus
+  /** 사고 종류 — 사고가 없으면 null, 칸이 빈 이전 기록은 분실. 태그가 분실 외 종류를 "사고 · 악성코드" 로 적는다(13-412 · 리뷰 R-366) */
+  incidentKind: IncidentKind | null
   auditUnchecked: boolean
   /** 반출 태그(03-flows 29) — "반출 중"(OUT) · "반입 지연"(LATE) · 반출 아님(null) */
   carry: 'OUT' | 'LATE' | null
@@ -114,6 +116,8 @@ export type AssetEventDto = {
   byManager: boolean
   /** 어느 화면에서 했나 — `after.path`. 없으면 null */
   path: string | null
+  /** 분실 외 사고의 신고 · 확정 · 종결이면 그 종류(13-412 · 리뷰 R-366) — 이력 줄 "사고 신고 · 악성코드". 분실이면 칸이 없다 */
+  incidentKind?: IncidentKind
   /** 대여 연장(`LOAN_EXTEND`, 03-flows 28) — 이력 줄 "대여 연장 · 앞 날짜 → 새 날짜 · 사유" */
   loanExtend?: { from: string | null; to: string | null; reason: string | null }
   /** 반입 연장(`CARRY_EXTEND`, 03-flows 29) — 대여 연장과 같은 꼴 */
@@ -126,6 +130,8 @@ export type AssetEventDto = {
   siteWork?: { kind: string; worker: 'PERSON' | 'VENDOR'; approver: string | null; title: string }
   /** 보안 상태 수집(`ENDPOINT_SYNC`, 03-flows 6) — OS 이전 → 새 · 암호화 이전 → 새. 바뀐 쪽만 */
   endpointSync?: { os: { from: string; to: string } | null; enc: { from: boolean | null; to: boolean | null } | null }
+  /** OS 상세 버전 이전 → 새(13-444 · R-414) — 직접 수정 · CSV · 수집. 값이 없으면 "—" */
+  osDetail?: { from: string; to: string }
 }
 
 /**
@@ -176,6 +182,8 @@ export type AssetDetailDto = {
   /** 사고 종류 — 머리 태그가 분실 외 종류면 "사고 · 악성코드"(13-286 ②, 리뷰 R-240). 사고 상태가 NONE 이면 null */
   incidentKind: IncidentKind | null
   auditUnchecked: boolean
+  /** 회수한 뒤 수리 중(13-435 · 리뷰 R-394) — [수리 완료]의 선택 칸이 "초기화 필요" 하나만 보이고 `title` "회수한 기기" */
+  repairAfterReturn: boolean
   /** `asset.holder` 가 숨김이면 id 와 이름을 **함께** 뺀다 — id 를 임직원 목록과 맞대 알아내지 못하게(U4-3). 본인 자산은 늘 온다. */
   holderId?: string | null
   holderName?: string | null
@@ -198,6 +206,11 @@ export type AssetDetailDto = {
   osProduct: string | null
   osRelease: string | null
   osEdition: string | null
+  /** OS 상세 버전과 기록일(YYYY-MM-DD, 13-444 · R-414). 함께 있거나 함께 비어 있다 */
+  osDetail: string | null
+  osDetailAt: string | null
+  /** "자동" 태그 — 값이 마지막으로 수집한 값과 같을 때 마지막 수집의 한국 날짜. 아니면 null */
+  osDetailAuto: string | null
   /** 다음에 누를 수 있는 동작만 담는다. 화면이 전이표를 다시 알 필요가 없다. */
   allowed: ('ASSIGN' | 'RETURN' | 'WIPE_DONE' | 'REPAIR_IN' | 'REPAIR_OUT' | 'DISPOSE')[]
   /** 관리 책임자 · 이관 대기(03-flows 21). 맡은 사람이 없으면 null */

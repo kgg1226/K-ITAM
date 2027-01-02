@@ -24,6 +24,11 @@ export type Asset = {
   /** 사고 종류 — 신고 때 채우고 NONE 으로 돌아가면 비운다(리뷰 R-240) */
   incidentKind: IncidentKind | null
   auditUnchecked: boolean
+  /**
+   * 회수한 뒤 수리 중(02-data-model `asset.repairAfterReturn`, 03-decisions 13-435 · 리뷰 R-394). 초기화 필요에서 수리 입고하면 참,
+   * 수리를 완료하면 거짓이다. 수리 중이 아닌 자산에서는 참일 수 없다(DB 검사 제약).
+   */
+  repairAfterReturn: boolean
   holderId: string | null
   /**
    * 공용 자산의 사용 조직(02-data-model `asset.sharedOrgId`, 03-decisions 13-321 · 리뷰 R-273). `holderId` 와 함께 찰 수 없다.
@@ -41,6 +46,12 @@ export type Asset = {
   osProduct: string | null
   osRelease: string | null
   osEdition: string | null
+  /**
+   * OS 상세 버전(빌드 번호)과 기록일(YYYY-MM-DD, 02-data-model `asset.osDetail`, 03-decisions 13-444 · 리뷰 R-414). 함께 있거나 함께
+   * 비어 있다. 기록일은 값이 변경될 때 서버가 정한다(`core/domain/asset/os-detail.ts` `nextOsDetail`).
+   */
+  osDetail: string | null
+  osDetailAt: string | null
   /**
    * 개별 구매가(원, 정수 문자열)와 취득일 — 연동한 일회성 계약이 없을 때만 쓴다(02-data-model `asset.purchasePrice`,
    * 03-decisions 7-3). 쓰는 것은 `cost` 가 core 창구(`core/app/asset/purchase.ts`)로만 한다. 이력의 전 · 후에 자산 전체를

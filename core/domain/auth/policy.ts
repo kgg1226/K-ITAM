@@ -60,6 +60,23 @@ export const canDeleteClassification = (ctx: Ctx) => canDelete(ctx, 'classificat
 export const canReadChangeLog = (ctx: Ctx) => canRead(ctx, 'change_log')
 
 /**
+ * 변경 이력의 대상 이름을 그 상세로 가는 링크로 그려도 되는가(03-decisions 13-404 ④ · 리뷰 R-357, 04-ui "연결 이동").
+ * 대상 종류와 그 상세 화면의 조회 권한의 대응은 이 한 곳이다 — 계약은 비용, 직무는 직무 및 보안 등급. 그 밖의 종류는
+ * 상세 화면이 전사 공개다. 링크는 경로를 보여 줄 뿐이고 가는 쪽 화면이 객체 단위 인가를 다시 확인한다(절대 규칙 7)
+ */
+export function canOpenChangeTarget(ctx: Ctx, entity: string): boolean {
+  switch (entity) {
+    case 'contract': return canSeeCost(ctx)
+    case 'job_role': return canReadJobGrade(ctx)
+    case 'person': return canReadDirectory(ctx)
+    case 'org': return canReadDirectory(ctx)
+    case 'software': return canReadSoftware(ctx)
+    case 'classification': return canReadClassification(ctx)
+    default: return false
+  }
+}
+
+/**
  * 자산 이력 전체를 볼 수 있는지 — `asset` 조회(05-questions U3-8). 그 밖의 사람은 최근 5건이다.
  * 자산 상세의 이력은 자산 정보의 일부다.
  */
@@ -156,7 +173,7 @@ export const canDeleteContract = (ctx: Ctx) => canDelete(ctx, 'cost')
 /** 보안 지원 종료 조회는 전사 공개다. 자기 기기가 교체 대상인지 누구나 본다. */
 export const canReadEol = (_ctx: Ctx) => true
 
-/** 하드웨어 상위 OS 등록 · 수정과 교체 판정 확인 — `asset` 수정. */
+/** 모델별 설치 가능한 최신 OS 등록 · 수정과 교체 판정 확인 — `asset` 수정. */
 export const canManageEol = (ctx: Ctx) => canEdit(ctx, 'asset')
 
 /** 첨부 조회 · 다운로드. 계약 첨부에는 금액이 적혀 있으므로 비용 권한을 따른다. */
@@ -380,11 +397,11 @@ export type ReceiveRule =
 export const RECEIVE_AREA: Readonly<Record<NotifyKind, ReceiveRule>> = {
   LOST_REPORTED: { area: 'loss', level: 2 }, // 분실 판정
   WIPE_REQUIRED: { area: 'asset', level: 2 }, // 초기화 완료
-  AUDIT_ESCALATED: { area: 'asset', level: 2 }, // 실사 진행
+  AUDIT_ESCALATED: { area: 'loss', level: 2 }, // 보안 사고 판정 — 이동하는 /incidents 에서 확정 · 종결한다(13-426 · 리뷰 R-383)
   IP_BLOCKED: { area: 'access_security', level: 2 }, // 차단 해제 · 영구 전환
   NEW_DEVICE: { area: 'login_log', level: 1 }, // 로그인 이력 조회
   EXPORT_FAILED: { area: 'export', level: 2 }, // 월간 내보내기 생성 · 내려받기
-  EOL_SCHEMA: { area: 'asset', level: 2 }, // 하드웨어 상위 OS 등록 · 수정
+  EOL_SCHEMA: { area: 'asset', level: 2 }, // 모델별 설치 가능한 최신 OS 등록 · 수정
   EXPIRY_DAILY: { area: 'cost', level: 1 }, // 비용 조회 — 계약 갱신이 들어 있다
   EXPORT_READY: { area: 'export', level: 2 }, // 월간 내보내기 생성 · 내려받기
   PERSON_RETENTION: 'SUPERADMIN', // 퇴사 처리 · 파기

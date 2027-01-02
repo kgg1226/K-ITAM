@@ -1,7 +1,9 @@
 // 월간 내보내기의 판단과 파일 모양(03-flows 15). DB 를 모른다 — 읽은 것을 받아 글자로 만든다.
 
 import { toCsv, type CsvCell } from '@/core/domain/csv/write'
-import { kstDayOf, kstMonthStart, kstPeriod, kstStamp, kstToday, shiftPeriod } from '@/core/domain/day'
+import { incidentEventName, incidentTag, osEditionText } from '@/core/locales/ko'
+import { isOsEdition } from '@/core/domain/os-name'
+import { MONTH_RE, kstDayOf, kstMonthStart, kstPeriod, kstStamp, kstToday, periodProblem, shiftPeriod } from '@/core/domain/day'
 import { pickMany, type QueryValue } from '@/core/domain/multi-filter'
 import { CHANGE_ENTITY_WORDS, CHANGE_ENUM_WORDS, changeEntityWord } from '@/core/domain/change-words'
 import { changeTarget, type ChangeTarget } from '@/core/domain/change-target'
@@ -60,8 +62,6 @@ export function manualPeriods(now: Date, existing: Set<string>): string[] {
 /** 기간 다운로드로 고를 수 있는 해 — 올해부터 3년 전까지. 그보다 오래된 묶음은 달별 버튼으로 받는다 */
 export const RANGE_YEARS_BACK = 3
 
-const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/
-
 /** 고를 수 있는 달의 범위 — 3년 전 1월부터 이번 달까지(이번 달은 묶음이 아직 없을 뿐 고를 수는 있다) */
 export function rangeBounds(now: Date): { min: string; max: string } {
   const cur = kstPeriod(now)
@@ -73,7 +73,8 @@ export type RangeProblem = 'format' | 'reversed' | 'outOfRange'
 /** 서버와 화면이 같은 판정을 한다 — 형식 · 순서 · 범위. 벗어나면 서버는 400 */
 export function rangeProblem(r: { from: string; to: string }, now: Date): RangeProblem | null {
   if (!MONTH_RE.test(r.from) || !MONTH_RE.test(r.to)) return 'format'
-  if (r.from > r.to) return 'reversed'
+  // 순서는 다른 기간 칸과 같은 판정 하나(13-425 · 리뷰 R-382)
+  if (periodProblem(r) === 'reversed') return 'reversed'
   const { min, max } = rangeBounds(now)
   if (r.from < min || r.to > max) return 'outOfRange'
   return null
@@ -131,7 +132,6 @@ export type Lookup = {
   person: (id: string | null) => { name: string; orgPath: string | null; title?: string | null } | null
   actor: (id: string | null) => string
   opStatus: Record<string, string>
-  incidentStatus: Record<string, string>
   eventType: Record<string, string>
   source: Record<string, string>
   contractCycle: Record<string, string>
@@ -140,6 +140,13 @@ export type Lookup = {
 }
 
 const os = (a: AssetShapeDto) => [a.osProduct, a.osRelease, a.osEdition].filter(Boolean).join(' ')
+
+/**
+ * 자산 현황 · 자산 목록의 "OS" 열(13-450 · 리뷰 R-420) — 에디션이 수집한 값(`w` 등)이면 화면과 같은 이름("Home · Pro")으로 출력한다.
+ * 저장된 글자는 그대로다. CSV 가져오기 · 내보내기의 "OS 에디션" 열은 왕복을 위해 저장된 값을 유지한다
+ */
+const osColumn = (a: AssetShapeDto) =>
+  [a.osProduct, a.osRelease, a.osEdition && isOsEdition(a.osEdition) ? osEditionText[a.osEdition] : a.osEdition].filter(Boolean).join(' ')
 
 /** 속성 칸 하나 — 분류의 속성 정의 순서대로 `라벨: 값`. 정의에 없는 열쇠는 뒤에 열쇠 이름으로. */
 export function attrsText(a: AssetShapeDto, look: Lookup): string {
@@ -168,19 +175,20 @@ export type CsvFile = { name: string; text: string; rows: number; columns?: stri
  * 끝나는 날 두 칸은 지금 이름이다(03-decisions 13-97) — CSV 가져오기가 같은 머리로 받는다.
  */
 const ASSET_HEADER = ['자산번호', '이름', '분류', '시리얼', '모델', '운영 상태', '사고 상태', '실사 미확인', '사용자', '사용자 조직',
-  '사용자 직책', '관리 책임자', '기밀성', '무결성', '가용성', 'OS', '무상 수리 만료', '내용연수 만료', '속성']
+  '사용자 직책', '관리 책임자', '기밀성', '무결성', '가용성', 'OS', 'OS 상세 버전', 'OS 상세 버전 기록일', '무상 수리 만료', '내용연수 만료', '속성']
 
 function assetRow(a: AssetShapeDto, look: Lookup): CsvCell[] {
   const p = look.person(a.holderId)
   return [
     a.assetNo, a.name, look.classPath(a.classId), a.serial, a.model,
-    look.opStatus[a.opStatus] ?? a.opStatus, look.incidentStatus[a.incidentStatus] || null,
+    look.opStatus[a.opStatus] ?? a.opStatus, incidentTag(a.incidentStatus, a.incidentKind) || null,
     a.auditUnchecked ? look.yes : null, p?.name ?? null, p?.orgPath ?? null,
     // 사용자 직책(03-decisions 13-134 · 리뷰 R-54) — 가림을 켜도 남는다(조직과 같은 쪽)
     p?.title ?? null,
     // 관리 책임자(03-decisions 13-98 · 리뷰 R-53) — 맡은 사람의 이름. 가림이면 `look` 이 가린 이름을 돌려준다
     look.person(a.managerId)?.name ?? null,
-    a.cia.c, a.cia.i, a.cia.a, os(a) || null, a.warrantyUntil, a.eolUntil, attrsText(a, look) || null,
+    // OS 상세 버전 · 기록일(13-444 · 리뷰 R-414) — 월간은 말일 시점의 값(이력의 자산 모양)
+    a.cia.c, a.cia.i, a.cia.a, osColumn(a) || null, a.osDetail, a.osDetailAt, a.warrantyUntil, a.eolUntil, attrsText(a, look) || null,
   ]
 }
 
@@ -206,11 +214,12 @@ export function changeSummary(e: AssetEventRowDto, look: Lookup): string {
     ['시리얼', show.text(b.serial), show.text(a.serial)],
     ['모델', show.text(b.model), show.text(a.model)],
     ['운영 상태', look.opStatus[b.opStatus] ?? b.opStatus, look.opStatus[a.opStatus] ?? a.opStatus],
-    ['사고 상태', look.incidentStatus[b.incidentStatus] || '없음', look.incidentStatus[a.incidentStatus] || '없음'],
+    ['사고 상태', incidentTag(b.incidentStatus, b.incidentKind) || '없음', incidentTag(a.incidentStatus, a.incidentKind) || '없음'],
     ['실사 미확인', show.yesNo(b.auditUnchecked), show.yesNo(a.auditUnchecked)],
     ['사용자', look.person(b.holderId)?.name ?? '', look.person(a.holderId)?.name ?? ''],
     ['CIA', `${b.cia.c}/${b.cia.i}/${b.cia.a}`, `${a.cia.c}/${a.cia.i}/${a.cia.a}`],
     ['OS', os(b), os(a)],
+    ['OS 상세 버전', show.text(b.osDetail), show.text(a.osDetail)],
     // 끝나는 날 이름(03-decisions 13-97 · 리뷰 R-52)
     ['무상 수리 만료', show.text(b.warrantyUntil), show.text(a.warrantyUntil)],
     ['내용연수 만료', show.text(b.eolUntil), show.text(a.eolUntil)],
@@ -222,12 +231,21 @@ export function changeSummary(e: AssetEventRowDto, look: Lookup): string {
     .join(' · ')
 }
 
+/**
+ * 변동 이력의 "무엇" — 이벤트 이름. 분실 외 사고의 신고 · 확정 · 종결은 "사고 신고 · 악성코드" 처럼 종류를 붙인다(13-412 · 리뷰 R-366).
+ * 종류는 신고면 뒤, 판정이면 앞 모양에 있다.
+ */
+function changeWhat(e: AssetEventRowDto, look: Lookup): string {
+  const kind = (e.type === 'LOST_REPORT' ? e.after : e.before)?.incidentKind ?? null
+  return incidentEventName(e.type, kind) ?? look.eventType[e.type] ?? e.type
+}
+
 export function changesFile(events: AssetEventRowDto[], look: Lookup): CsvFile {
   const header = ['시각', '자산번호', '자산 이름', '무엇', '변경된 칸', '사유', '출처', '수행자']
   const rows: CsvCell[][] = events.map((e) => {
     const s = e.after ?? e.before
     return [
-      kstStamp(e.at), s?.assetNo ?? null, s?.name ?? null, look.eventType[e.type] ?? e.type,
+      kstStamp(e.at), s?.assetNo ?? null, s?.name ?? null, changeWhat(e, look),
       changeSummary(e, look) || null, e.note, look.source[e.source] ?? e.source, look.actor(e.actorId),
     ]
   })

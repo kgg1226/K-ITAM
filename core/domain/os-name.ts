@@ -93,8 +93,11 @@ export function splitMaxOs(raw: string | null | undefined): { product: string; r
 /** 화면에 쓰는 제품 이름. 이 셋만 수집한다(core/app/eol PRODUCTS) */
 const PRODUCT_NAME: Readonly<Record<string, string>> = { windows: 'Windows', macos: 'macOS', ubuntu: 'Ubuntu' }
 
-/** 버전 글자 — `11-24h2` → `11 24H2`. 숫자 · 점만이면 그대로 */
-const versionText = (release: string) => release.split('-').map((p) => p.toUpperCase()).join(' ')
+/** 버전 글자 — `11-24h2` → `11 24H2`. 숫자 · 점만이면 그대로. OS 선택지(os-choice)도 같은 이름을 쓴다 */
+export const versionText = (release: string) => release.split('-').map((p) => p.toUpperCase()).join(' ')
+
+/** 제품의 화면 이름 — 모르는 제품이면 null */
+export const productName = (product: string): string | null => PRODUCT_NAME[product] ?? null
 
 export type OsView = {
   /** 주 표시 — "Windows 11 24H2" · "macOS 14" · "Ubuntu 24.04". 해석할 수 없으면 입력한 값 그대로 */

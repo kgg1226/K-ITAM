@@ -1,5 +1,8 @@
+import type { UnknownColumn } from '@/core/domain/csv/header'
 import { createHash } from 'node:crypto'
 import { Prisma } from '@prisma/client'
+import { cleanFileName } from '@/core/domain/text-normalize'
+import { decodeCsv } from '@/core/domain/csv/decode'
 import { CsvError, parseCsv } from '@/core/domain/csv/parse'
 import { toCsv } from '@/core/domain/csv/write'
 import { prisma } from '@/core/infra/db'
@@ -16,7 +19,8 @@ import { billFailedFor, cloudAccounts, cloudBillState, cloudEstimateOf, cloudEst
 import { cloudProvider } from '@/core/app/cloud'
 import { accountTail, isAwsAccountId, planBillApply } from '@/core/domain/cloud/bill'
 import { money } from '@/core/infra/money'
-import { RENEW_SOON_DAYS, dayOf, dayToDate, daysBetween, isRealDay, kstPeriod, kstToday } from '@/core/domain/day'
+import { PERIOD_MAX_MONTHS, RENEW_SOON_DAYS, dayOf, dayToDate, daysBetween, isRealDay, kstPeriod, kstToday, periodProblem } from '@/core/domain/day'
+import { common } from '@/core/locales/ko'
 import { termOf } from '@/core/domain/contract-term'
 import { amount, won } from '@/core/domain/money-view'
 import { showDate } from '@/core/ui/date'
@@ -41,14 +45,14 @@ import type {
   PurchaseImportApplyDto, PurchaseImportPreviewDto,
   ContractCloudDto,
   CloudAccountOptionsDto,
-  ContractSecurityDto, FxPreviewDto,
+  ContractSecurityDto, FxPreviewDto, PlanCompareDto,
 } from './dto'
 import {
   applyTermination, contractTermKey, monthOf, splitByMonth, splitRemaining, toKrw, pickPlanRenewals,
   accrualMonths, accrualsOffMonths, autoContractMonths, maxContractMonths, validContractMonths, OUTSIDE_NOTE,
   addMonths, allocateSoftware, baseMonthly, byAmountDesc, coversMonth, leasedAssets, minorToText, monthShareRows, monthsBetween, nextSoftwareStart, nextTwelve, percentOf, perHead, purchaseOf,
   sharesAt, softwareOver, splitAcrossTargets, splitPeople, subtreeOf, summarizeHardware, textToMinor, topAndRest, windowLabel,
-  coveredAt, fullMonthlyAt, lastDayOf, partlyCoveredAt, renews, softwarePart, targetCoveredAt, uncoveredPart, type Allocation, type ContractFacts,
+  coveredAt, extensionMonths, fullMonthlyAt, lastDayOf, partlyCoveredAt, renews, softwarePart, targetCoveredAt, uncoveredPart, type Allocation, type ContractFacts,
   chainOf, makesLoop, renewable, renewDateOf, renewTerm, sharesTarget, yearChange, type ChainLink,
   FX_MAX_AGE_DAYS, fxAged, fxBlockReason, fxLookupDay, type FxQuote, leaveAccountCosts,
   idleSeatCover, idleSeatKrw, idleSeats, monthTrend, byPayPart, planPayPart, teamPayParts, type IdleCoverTarget, type PayPart,
@@ -59,10 +63,12 @@ import {
   type JudgedPurchaseRow, type PurchaseImportColumn,
   SECURITY_FILE_MAX_BYTES, countVendorSecurity, inheritedSecurity, securityInputError, securityTarget, type SecurityResult, type VendorSecurityCounts,
   excludedPageOf,
+  acquiredDayProblem,
 } from './rules'
 import { ECOS_MONTHS, fetchCpiIndex, type EcosFetch } from './ecos'
 import { ko } from './locales/ko'
 import { canSeeFinanceHardware, canSeeFinanceSoftware, canSeeSoftwareAmount, canWritePurchase, fields, raiseWriteOf } from './visibility'
+import { partText } from '@/core/infra/text-match'
 
 /**
  * 계약 · 결제 · 월 환산 · 갱신 — "비용 · 계약" 메뉴와 계약 화면의 읽기. `cost` 조회 권한이다(05-questions X-1).
@@ -296,8 +302,8 @@ export async function listContracts(
       ...(f.q
         ? {
             OR: [
-              { name: { contains: f.q, mode: 'insensitive' } },
-              { vendor: { contains: f.q, mode: 'insensitive' } },
+              { name: partText(f.q) },
+              { vendor: partText(f.q) },
             ],
           }
         : {}),
@@ -370,13 +376,6 @@ export type ContractSecurityInput = {
   file?: { name: string; bytes: Uint8Array }
 }
 
-/** 파일 이름 — 경로를 떼고 200자로, 보이지 않는 글자는 지운다(첨부와 같다) */
-function cleanSecurityFileName(name: string): string {
-  const base = name.split(/[\\/]/).pop() ?? ''
-  const v = base.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 200)
-  return v || 'file'
-}
-
 const SECURITY_ERRORS = {
   day: ko.securityDayShape, future: ko.securityFuture, result: ko.securityResultBad, reason: ko.securityReasonNeeded, memoLong: ko.securityMemoLong,
 } as const
@@ -394,7 +393,7 @@ export async function recordContractSecurity(ctx: Ctx, input: ContractSecurityIn
   const file = input.file
   if (file && file.bytes.byteLength === 0) throw new Invalid(ko.securityEmptyFile)
   if (file && file.bytes.byteLength > SECURITY_FILE_MAX_BYTES) throw new Invalid(ko.securityTooBig)
-  const filename = file ? cleanSecurityFileName(file.name) : null
+  const filename = file ? cleanFileName(file.name) : null
   // 업무 문서 형식만 — 확장자와 파일 앞부분이 함께 맞아야 한다(03-flows 16, 13-310). 사유는 나누지 않는다(우회 단서)
   if (file && filename && !attachmentKind(filename, file.bytes)) throw new Invalid(`${ATTACHMENT_REJECTED} · ${filename}`)
   const c = await prisma.contract.findUnique({ where: { id: input.contractId }, select: { id: true, name: true, cycle: true } })
@@ -749,6 +748,11 @@ function assertContract(input: {
   if (!Number.isFinite(n) || n < 0) throw new Invalid('금액을 0 이상으로 입력해야 합니다.')
   if (n >= MAX_MONEY) throw new Invalid('금액이 너무 큽니다.')
   if (input.endDate < input.startDate) throw new Invalid('종료일이 시작일보다 이릅니다.')
+  // 1,200개월(100년) 상한 — 전달된 값과 날짜로 계산한 값 둘 다(13-425 ③ · 리뷰 R-382). 날짜가 걸친 달 수를 세기 전에 본다 —
+  // 상한이 없으면 9999/12/31 같은 종료일에서 월간 비용 행을 수만 개 만들다가 트랜잭션 시간 초과로 실패한다
+  if (input.months > PERIOD_MAX_MONTHS || autoContractMonths(input.startDate, input.endDate) > PERIOD_MAX_MONTHS) {
+    throw new Invalid(ko.contractTooLong)
+  }
   // 1 이상, 날짜가 걸친 달 수 이하(03-decisions 13-1). DB CHECK 는 1 이상만 본다 — 상한은 날짜에 달려 여기서 본다
   if (!validContractMonths(input.months, input.startDate, input.endDate)) {
     throw new Invalid(ko.monthsRange(maxContractMonths(input.startDate, input.endDate)))
@@ -1222,6 +1226,7 @@ export async function listPayments(ctx: Ctx, contractId: string): Promise<Paymen
   const rows = await prisma.payment.findMany({
     where: { contractId },
     orderBy: { paidAt: 'desc' },
+    include: { accruals: { select: { period: true }, orderBy: { period: 'asc' } } },
   })
   return rows.map((r) => ({
     id: r.id, contractId: r.contractId,
@@ -1229,6 +1234,7 @@ export async function listPayments(ctx: Ctx, contractId: string): Promise<Paymen
     amountForeign: money(r.amountForeign), currency: r.currency,
     fxRate: money(r.fxRate), fxSource: r.fxSource,
     amountKrw: r.amountKrw.toString(), note: r.note,
+    period: r.accruals[0]?.period ?? null,
   }))
 }
 
@@ -1267,7 +1273,7 @@ export async function createPayment(ctx: Ctx, input: PaymentInput): Promise<{ id
       // 조사는 고정된 말 "묶을 달"(화면 칸 이름)에 붙인다 — 날짜 끝자리에 따라 은/는이 갈리지 않게(리뷰 R-82 나)
       if (!hit) throw new Invalid(`대상 월(${showDate(input.period)})은 이 계약의 기간이 아닙니다.`)
       if (hit.paymentId !== null) {
-        throw new Conflict(`${showDate(input.period)} 에는 이미 결제가 매여 있습니다. 그 결제를 수정하십시오.`)
+        throw new Conflict(ko.paymentPeriodTaken(showDate(input.period)))
       }
       await tx.costAccrual.update({
         where: { id: hit.id },
@@ -1342,25 +1348,50 @@ export async function updatePayment(
   })
 }
 
-/** 삭제. 월 환산이 물고 있으면 DB 가 막는다 — 보존 표시가 조용히 풀리지 않게. */
+/**
+ * 결제 삭제(03-flows cost "결제 삭제", 13-429 · 리뷰 R-387). 대상 월이 있으면 **같은 트랜잭션에서** 월간 비용과의
+ * 연결을 해제한 뒤 삭제한다. 월간 비용 전체를 다시 만들지 않는다 — 다른 달의 보정 금액 · 자동 수집 금액이 초기화된다.
+ *
+ * | 해제한 달 | 처리 |
+ * |---|---|
+ * | 계약 기간 안 | 금액 유지, 연결만 해제 |
+ * | 계약 기간 밖 | 행 삭제(결제가 있어 남겨 두던 달) |
+ * | 해지한 뒤의 달 | 0 · note "중도 해지 (해지일)" |
+ */
 export async function deletePayment(ctx: Ctx, id: string): Promise<void> {
   requireDelete(ctx)
   await prisma.$transaction(async (tx) => {
-    const before = await tx.payment.findUnique({
+    const found = await tx.payment.findUnique({
       where: { id },
-      include: { contract: { select: { name: true } } },
+      include: {
+        contract: { select: { name: true, startDate: true, months: true, terminatedAt: true } },
+        accruals: { select: { id: true, period: true }, orderBy: { period: 'asc' } },
+      },
     })
-    if (!before) throw new NotFound(id)
+    if (!found) throw new NotFound(id)
+    const { contract: c, accruals, ...payment } = found
 
-    const held = await tx.costAccrual.count({ where: { paymentId: id } })
-    if (held > 0) {
-      throw new Conflict(`월간 비용 ${held}건이 이 결제를 가리키고 있어 삭제할 수 없습니다.`)
+    const months = accrualMonths(dayOf(c.startDate)!, c.months)
+    const cut = dayOf(c.terminatedAt)
+    for (const a of accruals) {
+      if (!months.includes(a.period)) {
+        await tx.costAccrual.delete({ where: { id: a.id } })
+      } else if (cut && a.period > monthOf(cut)) {
+        await tx.costAccrual.update({
+          where: { id: a.id },
+          data: { paymentId: null, amountKrw: new Prisma.Decimal(0), note: `중도 해지 (${cut})` },
+        })
+      } else {
+        await tx.costAccrual.update({ where: { id: a.id }, data: { paymentId: null } })
+      }
     }
 
     await tx.payment.delete({ where: { id } })
     await writeChangeLog(tx, ctx, {
       entity: 'payment', entityId: id, type: 'PAYMENT_DELETE',
-      label: `${before.contract.name} ${dayOf(before.paidAt)}`, action: 'DELETE', before,
+      label: `${c.name} ${dayOf(payment.paidAt)}`, action: 'DELETE',
+      // 해제한 달을 변경 전 값에 남긴다(03-flows cost "결제 삭제")
+      before: { ...payment, period: accruals[0]?.period ?? null },
     })
   })
 }
@@ -1410,6 +1441,24 @@ export async function listAccruals(
       ...(part ? { countedKrw: uncoveredPart(BigInt(r.amountKrw.toFixed(0)), ts, r.period).toString() } : {}),
     }
   })
+  // 기간으로 읽을 때(비용 화면)는 자동 갱신 연장분을 덧붙인다(13-433 ④) — 대시보드 · 비용 파일과 같은 규칙. 저장된 행이 아니라 고칠 수 없다(`extended`)
+  if (!f.contractId && f.from && f.to) {
+    const ext = await renewalExtensions(f.from, f.to)
+    const extLook = pcs.length > 0 ? look : coverageLook(await planCosts(ctx, f.from, f.to))
+    for (const [contractId, e] of ext) {
+      const ts = coverTargets(e.targets, extLook)
+      for (const m of e.months) {
+        const covered = coveredAt({ targets: ts }, m.period)
+        const part = partlyCoveredAt({ targets: ts }, m.period)
+        out.push({
+          id: `renew:${contractId}:${m.period}`, contractId, contractName: e.name, cycle: e.cycle,
+          period: m.period, amountKrw: m.amountKrw.toString(), paymentId: null, note: null, offRule: 'NONE', extended: true,
+          ...(covered ? { covered: true } : {}),
+          ...(part ? { countedKrw: uncoveredPart(m.amountKrw, ts, m.period).toString() } : {}),
+        })
+      }
+    }
+  }
   // 기간으로 읽을 때(비용 화면)는 플랜 단가 줄을 덧붙인다(13-124) — 계약 화면(계약 하나)에는 붙이지 않는다
   if (!f.contractId && (f.from || f.to)) {
     for (const x of pcs) {
@@ -1500,11 +1549,13 @@ export async function getCostSummary(
   range: { from: string; to: string; cycles?: ContractCycle[] },
 ): Promise<CostSummaryDto> {
   requireRead(ctx)
-  if (range.to < range.from) throw new Invalid('기간이 거꾸로입니다.')
+  // 역순 · 1,200개월 초과는 400 — 화면(월별 비용)과 같은 판정 · 같은 문구(13-425 · 리뷰 R-382). 상한이 없으면 모든 달을 순회하다 응답이 늦어진다
+  const problem = periodProblem(range, { maxMonths: PERIOD_MAX_MONTHS })
+  if (problem === 'reversed' || problem === 'tooLong') throw new Invalid(common.periodProblemText(problem, true))
   // 주기 버튼(03-decisions 13-9, R-36) — 고른 주기의 계약만 센다. 실제 지출도 결제가 묶인 계약의 주기로 가른다. 없으면 모두
   const byCycle = range.cycles?.length ? { contract: { cycle: { in: range.cycles } } } : {}
 
-  const [payments, accruals] = await Promise.all([
+  const [payments, accruals, extensions] = await Promise.all([
     prisma.payment.findMany({
       where: {
         paidAt: { gte: dayToDate(`${range.from}-01`), lt: dayToDate(nextMonthFirst(range.to)) },
@@ -1519,6 +1570,8 @@ export async function getCostSummary(
         contract: { select: { cycle: true, targets: { orderBy: { id: 'asc' }, select: { softwareId: true, planId: true } } } },
       },
     }),
+    // 자동 갱신 연장분(13-433 ④) — 대시보드와 같은 규칙으로 저장된 행이 없는 달에 더한다
+    renewalExtensions(range.from, range.to, range.cycles?.length ? { cycle: { in: range.cycles } } : {}),
   ])
   // 플랜 단가로 세는 비용(03-flows 13, 리뷰 R-38) — 단가 플랜에 덮인 달의 계약 금액은 빼고(13-122), 단가 플랜의 비용을 더한다.
   // 플랜 단가 줄은 달마다 나가는 돈이라 주기 "월 결제"(`MONTHLY`)로 본다 — 주기를 골랐는데 월 결제가 없으면 넣지 않는다
@@ -1545,6 +1598,13 @@ export async function getCostSummary(
     const b = bucket(a.period)
     b.accrued += v
     if (a.contract.cycle === 'ONETIME') b.onetime += v
+  }
+  for (const e of extensions.values()) {
+    const ts = coverTargets(e.targets, look)
+    for (const m of e.months) {
+      if (coveredAt({ targets: ts }, m.period)) continue
+      bucket(m.period).accrued += uncoveredPart(m.amountKrw, ts, m.period)
+    }
   }
 
   if (withPlans) {
@@ -1778,6 +1838,8 @@ async function targetCostsOf(
   // 플랜 단가로 세는 비용(03-flows 13, 리뷰 R-38) — 이 소프트웨어들의 단가 플랜. 덮인 계약은 그 달 금액을 세지 않는다(13-122)
   const pcs = await planCosts(ctx, period, period, targetIds, today)
   const look = coverageLook(pcs, today)
+  // 자동 갱신 연장분(13-433 ④) — 그 달 저장된 행이 없는 계약은 대시보드와 같은 규칙의 연장 금액을 센다
+  const ext = await renewalExtensions(period, period, { id: { in: [...new Set(targets.map((t) => t.contract.id))] } })
   const blank = (key: string): TargetCostDto => ({ targetId: key, monthlyKrw: '0', onetimeKrw: '0', renewOn: null, renewDays: null, terminatedOn: null })
   for (const x of pcs) {
     const krw = x.byMonth.get(period)?.krw
@@ -1793,6 +1855,7 @@ async function targetCostsOf(
     // 단가 플랜에 덮인 몫은 그 대상만 0(13-122 · 13-128) — 같은 계약의 자산 · 다른 소프트웨어 몫은 그대로
     const ts = coverTargets(t.contract.targets, look)
     const whole = t.contract.accruals.reduce((a, r) => a + BigInt(r.amountKrw.toFixed(0)), 0n)
+      + (ext.get(t.contract.id)?.months.reduce((a, m) => a + m.amountKrw, 0n) ?? 0n)
     const i = t.contract.targets.findIndex((x) => x.id === t.id)
     const amount = i >= 0 && targetCoveredAt(ts[i]!, period) ? 0n : splitAcrossTargets(whole, t.contract.targets)[i]?.amount ?? 0n
     if (t.contract.cycle === 'ONETIME') {
@@ -1822,10 +1885,28 @@ async function targetCostsOf(
   return out
 }
 
+/** 비교 줄을 둘 계약인지(13-432 ①) — 이번 달 월간 비용이 있고(자동 갱신 연장 포함) 일회성 · 해지한 계약이 아님 */
+function comparableAt(c: CostFact, period: string): boolean {
+  return c.cycle !== 'ONETIME' && !c.terminatedDay && coversMonth(c, period)
+}
+
+/** 덮는 플랜이 겹치는 계약끼리 묶는다(13-432 ③) — 묶음 안의 차례는 받은 차례 그대로 */
+function groupByPlans<T extends { plans: string[] }>(xs: readonly T[]): T[][] {
+  const groups: { plans: Set<string>; items: T[] }[] = []
+  for (const x of xs) {
+    const hit = groups.filter((g) => x.plans.some((p) => g.plans.has(p)))
+    const merged = { plans: new Set([...x.plans, ...hit.flatMap((g) => [...g.plans])]), items: [...hit.flatMap((g) => g.items), x] }
+    for (const h of hit) groups.splice(groups.indexOf(h), 1)
+    groups.push(merged)
+  }
+  return groups.map((g) => [...g.items].sort((a, b) => xs.indexOf(a) - xs.indexOf(b)))
+}
+
 /**
  * 소프트웨어 상세의 플랜 단가 비용(03-flows 13 "플랜 단가로 세는 비용", screens "소프트웨어 상세", 리뷰 R-38) — 이번 달.
  * - `plans` — 단가 플랜마다 "좌석 n석 × 월 x" 와 그 곱(원화 · 환율 없으면 `null`). 단가 없는 플랜은 없다(화면 "계약으로 셈").
- * - `contracts` — 단가 플랜에 덮인 계약마다 "계약 ₩a · 단가로 센 값 ₩b · 차이 ₩c"(13-122). a 는 그 계약의 이번 달 월 환산 가운데 **이 소프트웨어의 몫**
+ * - `contracts` — 단가 플랜에 덮인 **이번 달에 유효한** 계약의 비교 줄 "계약 ₩a · 단가로 계산한 값 ₩b · 차이 ₩c"(13-122 · 13-432). 같은 플랜을 덮는 계약은
+ *   한 줄로 합한다(`contractIds` 둘 이상). a 는 그 계약들의 이번 달 월간 비용(월간 비용과 같은 함수 — 자동 갱신 연장 포함) 가운데 **이 소프트웨어의 몫**
  *   (자산 · 다른 소프트웨어를 함께 덮으면 대상 배분대로 나눈 몫 — 13-128), b 는 덮인 단가 플랜의 합.
  * - `unpricedCovered` — 단가 플랜과 함께 소프트웨어 전체 계약에 덮인 **단가 없는 플랜**의 이름(경고 "단가 없는 플랜(이름)의 비용이 빠집니다").
  * - `plans[].idle` — 빈 좌석이 있는 단가 플랜의 좌석 칸 아래 한 줄(03-decisions 13-182 · 13-184, 리뷰 R-97). 빈 좌석은 `idleSeats`(대시보드 미사용
@@ -1840,13 +1921,13 @@ export async function getSoftwarePlanCosts(
   today = kstToday(),
 ): Promise<{
   plans: Record<string, { seats?: number; unitMonthly?: string; currency: string; krw: string | null; idle?: IdlePlanSeatsDto }>
-  contracts: Record<string, { contractKrw: string; planKrw: string; diffKrw: string }>
+  contracts: PlanCompareDto[]
   unpricedCovered: string[]
 }> {
   requireAmount(ctx)
   const period = monthOf(today)
   const pcs = await planCosts(ctx, period, period, [softwareId], today)
-  const out: Awaited<ReturnType<typeof getSoftwarePlanCosts>> = { plans: {}, contracts: {}, unpricedCovered: [] }
+  const out: Awaited<ReturnType<typeof getSoftwarePlanCosts>> = { plans: {}, contracts: [], unpricedCovered: [] }
   const priced = new Map<string, bigint | null>()
   /** 빈 좌석이 있는 단가 플랜 — 결제 주기는 아래 계약 대상을 읽은 뒤에 고른다 */
   const idle: { planId: string; seats: number; seatKrw: bigint | null }[] = []
@@ -1877,13 +1958,29 @@ export async function getSoftwarePlanCosts(
     },
   })
   let wholeCovered = false
+  // 비교 줄(13-432) — 이번 달에 유효한 계약만(끝남 · 시작 전 · 해지 · 일회성 제외), 금액은 월간 비용과 같은 함수(`fullMonthlyAt`, 자동 갱신 연장 포함)
+  const facts = new Map((await contractFacts(period, period, { id: { in: [...new Set(targets.map((t) => t.contractId))] } })).map((c) => [c.id, c]))
+  const members: { contractId: string; name: string; plans: string[]; krw: bigint }[] = []
   for (const t of targets) {
     const covers = t.planId ? (priced.has(t.planId) ? [t.planId] : []) : [...priced.keys()]
     if (covers.length === 0) continue
     if (!t.planId) wholeCovered = true
-    const contractKrw = softwarePart(t.contract.accruals.reduce((a, r) => a + BigInt(r.amountKrw.toFixed(0)), 0n), t.contract.targets, softwareId)
-    const planKrw = covers.reduce((a, id) => a + (priced.get(id) ?? 0n), 0n)
-    out.contracts[t.contractId] = { contractKrw: contractKrw.toString(), planKrw: planKrw.toString(), diffKrw: (contractKrw - planKrw).toString() }
+    const c = facts.get(t.contractId)
+    if (!c || !comparableAt(c, period)) continue
+    const krw = softwarePart(fullMonthlyAt(c, period), c.targets, softwareId)
+    const seen = members.find((m) => m.contractId === t.contractId)
+    if (seen) seen.plans.push(...covers)
+    else members.push({ contractId: t.contractId, name: c.name, plans: [...covers], krw })
+  }
+  // 같은 플랜을 덮는 계약은 한 줄로 합한다(13-432 ③) — 플랜이 겹치는 계약끼리 묶는다(소프트웨어 전체 계약은 모든 단가 플랜과 겹친다)
+  for (const g of groupByPlans(members)) {
+    const plansOf = new Set(g.flatMap((m) => m.plans))
+    const contractKrw = g.reduce((a, m) => a + m.krw, 0n)
+    const planKrw = [...plansOf].reduce((a, id) => a + (priced.get(id) ?? 0n), 0n)
+    out.contracts.push({
+      contractIds: g.map((m) => m.contractId), names: g.map((m) => m.name),
+      contractKrw: contractKrw.toString(), planKrw: planKrw.toString(), diffKrw: (contractKrw - planKrw).toString(),
+    })
   }
   if (wholeCovered) out.unpricedCovered = plans.filter((p) => !priced.has(p.id)).map((p) => p.name ?? '—')
   // 빈 좌석 줄(13-182 · 13-184) — 결제 주기는 플랜별 갱신일과 같은 차례로 고른 계약의 `cycle`
@@ -1934,20 +2031,27 @@ export async function getLeaveAccountCosts(ctx: Ctx, personId: string, today = k
 
 // ── 월간 내보내기 (단계 8) — evidence 가 reads 로 쓴다 ──
 
+/** 저장된 행(Decimal) · 연장분(bigint)의 원 단위 금액 */
+function krwOf(v: Prisma.Decimal | bigint): bigint {
+  return typeof v === 'bigint' ? v : BigInt(v.toFixed(0))
+}
+
 /**
- * 한 달의 계약·비용 — 그달 월 환산이 있거나 그달 결제가 있는 계약(03-flows 15 "계약·비용.csv").
+ * 한 달의 계약·비용 — 그달 월 환산이 있거나(자동 갱신 연장분 포함, 13-433 ④) 그달 결제가 있는 계약(03-flows 15 "계약·비용.csv").
  * 보관한 계약도 넣는다. 보관은 목록에서 치우는 것이지 비용 숫자를 지우는 것이 아니다(03-flows 12).
  */
 export async function listMonthlyCosts(ctx: Ctx, period: string): Promise<MonthlyCostDto[]> {
   requireRead(ctx)
-  const [accruals, payments] = await Promise.all([
+  const [accruals, payments, ext] = await Promise.all([
     prisma.costAccrual.findMany({ where: { period } }),
     prisma.payment.findMany({
       where: { paidAt: { gte: dayToDate(`${period}-01`), lt: dayToDate(nextMonthFirst(period)) } },
       select: { contractId: true, amountKrw: true },
     }),
+    // 자동 갱신 연장분(13-433 ④) — 그달 저장된 행이 없어도 연장하는 계약은 대시보드와 같은 금액으로 한 줄
+    renewalExtensions(period, period),
   ])
-  const ids = [...new Set([...accruals.map((a) => a.contractId), ...payments.map((p) => p.contractId)])]
+  const ids = [...new Set([...accruals.map((a) => a.contractId), ...payments.map((p) => p.contractId), ...ext.keys()])]
   // 플랜 단가 줄 · 덮인 달(03-flows 13, 13-124) — 그달 단가 플랜의 비용을 줄로 더하고, 덮인 계약의 그달 월 환산은 비운다
   const pcs = await planCosts(ctx, period, period)
   const planRows: MonthlyCostDto[] = pcs.flatMap((x) => {
@@ -1958,7 +2062,8 @@ export async function listMonthlyCosts(ctx: Ctx, period: string): Promise<Monthl
   const contracts = await prisma.contract.findMany({ where: { id: { in: ids } }, include: CONTRACT_INCLUDE, orderBy: { name: 'asc' } })
   const names = await targetNames(ctx, contracts)
   const today = kstToday()
-  const byContract = new Map(accruals.map((a) => [a.contractId, a]))
+  const byContract = new Map<string, { amountKrw: Prisma.Decimal | bigint; note: string | null }>(accruals.map((a) => [a.contractId, a]))
+  for (const [id, e] of ext) if (!byContract.has(id)) byContract.set(id, { amountKrw: e.months[0]!.amountKrw, note: null })
   const paid = new Map<string, bigint>()
   for (const p of payments) paid.set(p.contractId, (paid.get(p.contractId) ?? 0n) + BigInt(p.amountKrw.toFixed(0)))
   const look = coverageLook(pcs)
@@ -1971,7 +2076,7 @@ export async function listMonthlyCosts(ctx: Ctx, period: string): Promise<Monthl
     return {
       kind: 'CONTRACT',
       contract: toContractDto(c, names, today),
-      accrualKrw: a && !covered ? uncoveredPart(BigInt(a.amountKrw.toFixed(0)), ts, period).toString() : null,
+      accrualKrw: a && !covered ? uncoveredPart(krwOf(a.amountKrw), ts, period).toString() : null,
       accrualNote: a && covered ? ko.byPlanPrice : a && part ? ko.byPlanPricePart : a?.note ?? null,
       paidKrw: (paid.get(c.id) ?? 0n).toString(),
     }
@@ -1987,6 +2092,52 @@ export async function listMonthlyCosts(ctx: Ctx, period: string): Promise<Monthl
 /** 범주색 여섯(design-system "차트") — 그 밖은 회색 "그 외". */
 const TONES = 6
 
+/** 갱신 계약들 가운데 가장 이른 시작 월(13-433 ①) — 없으면 null */
+function renewalFromOf(renewals: readonly { startDate: Date }[]): string | null {
+  return renewals.reduce<string | null>((min, r) => {
+    const m = monthOf(dayOf(r.startDate)!)
+    return min === null || m < min ? m : min
+  }, null)
+}
+
+/**
+ * 자동 갱신 연장분(docs/flows/cost.md "자동 갱신 계약의 연장", 13-433 ④ · ⑤) — 기간 안에서 저장된 행이 없고 연장을 적용하는 달의 금액.
+ * 저장된 행만 읽는 화면 · 파일(월별 비용 · 월간 내보내기 · 소프트웨어와 자산의 월간 비용)이 이 값을 더해 대시보드(`contractFacts` →
+ * `fullMonthlyAt`)와 같은 합계를 낸다. 조회할 때만 계산하고 월간 비용 행으로 저장하지 않는다.
+ */
+type RenewalExtension = {
+  name: string
+  cycle: ContractCycle
+  /** `contract_target.id` 오름차순 — 나머지를 받는 첫 대상(U7-3 (가)) */
+  targets: { id: string; softwareId: string | null; planId: string | null; assetId: string | null }[]
+  months: { period: string; amountKrw: bigint }[]
+}
+
+async function renewalExtensions(from: string, to: string, where: Prisma.ContractWhereInput = {}): Promise<Map<string, RenewalExtension>> {
+  const rows = await prisma.contract.findMany({
+    where: { AND: [where, { autoRenew: true, cycle: { not: 'ONETIME' } }] },
+    select: {
+      id: true, name: true, cycle: true, amount: true, fxRate: true, startDate: true, months: true, autoRenew: true, terminatedAt: true,
+      accruals: { where: { period: { gte: from, lte: to } }, select: { period: true } },
+      renewals: { select: { startDate: true } },
+      targets: { orderBy: { id: 'asc' }, select: { id: true, softwareId: true, planId: true, assetId: true } },
+    },
+  })
+  const months: string[] = []
+  for (let p = from; p <= to; p = addMonths(p, 1)) months.push(p)
+  const out = new Map<string, RenewalExtension>()
+  for (const c of rows) {
+    const ext = extensionMonths({
+      cycle: c.cycle as ContractCycle, autoRenew: c.autoRenew, startDay: dayOf(c.startDate)!, months: c.months,
+      terminatedDay: dayOf(c.terminatedAt), renewalFrom: renewalFromOf(c.renewals),
+      amountKrw: BigInt(toKrw(c.amount.toString(), money(c.fxRate))),
+      accruals: new Set(c.accruals.map((a) => a.period)),
+    }, months)
+    if (ext.length > 0) out.set(c.id, { name: c.name, cycle: c.cycle as ContractCycle, targets: c.targets, months: ext })
+  }
+  return out
+}
+
 /** 계약 · 대상(`contract_target.id` 오름차순 — 나머지를 받는 첫 대상) · 기간 안의 월 환산을 계산 재료로 읽는다. */
 async function contractFacts(
   from: string, to: string, where: Prisma.ContractWhereInput = {},
@@ -1997,6 +2148,8 @@ async function contractFacts(
     include: {
       targets: { orderBy: { id: 'asc' }, select: { assetId: true, softwareId: true, planId: true } },
       accruals: { where: { period: { gte: from, lte: to } }, select: { period: true, amountKrw: true } },
+      // 갱신 계약의 시작 월 — 자동 갱신 연장을 그 전달까지만 적용한다(13-433 ①)
+      renewals: { select: { startDate: true } },
     },
     orderBy: { name: 'asc' },
   })
@@ -2006,6 +2159,7 @@ async function contractFacts(
     amountMinor: textToMinor(c.amount.toString()),
     startDay: dayOf(c.startDate)!, endDay: dayOf(c.endDate)!, months: c.months, autoRenew: c.autoRenew,
     terminatedDay: dayOf(c.terminatedAt), archived: c.archivedAt !== null,
+    renewalFrom: renewalFromOf(c.renewals),
     accruals: new Map(c.accruals.map((a) => [a.period, BigInt(a.amountKrw.toFixed(0))])),
     targets: c.targets,
   }))
@@ -2938,23 +3092,31 @@ export async function recordNewAssetPurchaseTx(tx: Prisma.TransactionClient, ctx
   await changePurchaseIn(repos, { assetId, version: a.version, actorId: ctx.userId, purchasePrice: price, purchasedAt: day })
 }
 
-/** 개별 구매가 — 0 이상의 원 단위 정수, 비우면 null. 자산 등록과 자산 상세 저장이 같은 판정을 쓴다(13-407 ③) */
+/**
+ * 개별 구매가 — 0 이상의 원 단위 정수, 비우면 null. 자산 등록과 자산 상세 저장이 같은 판정을 쓴다(13-407 ③). 쉼표 · 기호는 받지 않는다 —
+ * 화면이 `readMoneyInput` 으로 해석해 보낸다(13-440). 오류에 칸 키 `purchasePrice` 를 실어 화면이 그 칸에 오류 문구를 잇고 초점을 옮긴다(R-401)
+ */
 function purchasePriceOf(raw: unknown): string | null {
   if (raw === undefined || raw === null) return null
-  if (typeof raw !== 'string') throw new Invalid('구매가는 0 이상의 원 단위 정수로 입력하십시오.')
+  if (typeof raw !== 'string') throw new Invalid('구매가는 0 이상의 원 단위 정수로 입력하십시오.', 'purchasePrice')
   const price = raw.trim()
   if (price === '') return null
-  if (!/^\d+$/.test(price) || Number(price) > MAX_MONEY) throw new Invalid('구매가는 0 이상의 원 단위 정수로 입력하십시오.')
+  if (!/^\d+$/.test(price) || Number(price) > MAX_MONEY) throw new Invalid('구매가는 0 이상의 원 단위 정수로 입력하십시오.', 'purchasePrice')
   return BigInt(price).toString()
 }
 
-/** 개별 취득일 — 있는 날의 YYYY-MM-DD, 비우면 null */
-function purchaseDayOf(raw: unknown): string | null {
+/**
+ * 개별 취득일 — 있는 날의 YYYY-MM-DD, 비우면 null. 오늘(KST)보다 뒤이면 일괄 등록과 같은 판정 · 문구로 거절한다(`acquiredDayProblem`,
+ * 03-decisions 13-427 · 리뷰 R-384). 오류에 칸 키 `purchasedAt` 을 실어 화면이 그 칸에 초점을 옮긴다
+ */
+function purchaseDayOf(raw: unknown, today: string = kstToday()): string | null {
   if (raw === undefined || raw === null) return null
-  if (typeof raw !== 'string') throw new Invalid('취득일은 YYYY-MM-DD 로 입력하십시오.')
+  if (typeof raw !== 'string') throw new Invalid('취득일은 YYYY-MM-DD 로 입력하십시오.', 'purchasedAt')
   const day = raw.trim()
   if (day === '') return null
-  if (!isRealDay(day)) throw new Invalid('취득일은 YYYY-MM-DD 로 입력하십시오.')
+  const problem = acquiredDayProblem(day, today)
+  if (problem === 'day') throw new Invalid('취득일은 YYYY-MM-DD 로 입력하십시오.', 'purchasedAt')
+  if (problem === 'future') throw new Invalid(ko.purchaseImport.future, 'purchasedAt')
   return day
 }
 
@@ -2991,30 +3153,24 @@ function requireImportPurchase(ctx: Ctx) {
   if (!canManageCost(ctx)) throw new NotFound()
 }
 
-type PurchaseFile = { at: Record<PurchaseImportColumn, number>; rows: string[][] }
+type PurchaseFile = { at: Record<PurchaseImportColumn, number>; rows: string[][]; unknown: UnknownColumn[] }
 
 function readPurchaseCsv(bytes: Uint8Array): PurchaseFile {
   const m = ko.purchaseImport
   if (bytes.byteLength > PURCHASE_IMPORT_MAX_BYTES) throw new Invalid(m.tooBig)
-  let text: string
-  try {
-    // BOM 은 TextDecoder 가 걷는다
-    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
-  } catch {
-    throw new Invalid(m.notUtf8)
-  }
   let table: string[][]
   try {
-    table = parseCsv(text)
+    // UTF-8 · CP949 해석은 가져오기 다섯 종류가 같은 함수다(리뷰 R-415)
+    table = parseCsv(decodeCsv(bytes))
   } catch (e) {
     if (e instanceof CsvError) throw new Invalid(e.message)
     throw e
   }
   if (table.length < 2) throw new Invalid(m.needRows)
   if (table.length - 1 > PURCHASE_IMPORT_MAX_ROWS) throw new Invalid(m.tooManyRows)
-  const head = readPurchaseHeader(table[0]!)
+  const head = readPurchaseHeader(table[0]!, table.slice(1))
   if ('missing' in head) throw new Invalid(m.missingCols(head.missing.join(', ')))
-  return { at: head.at, rows: table.slice(1) }
+  return { at: head.at, rows: table.slice(1), unknown: head.unknown }
 }
 
 /** 일회성 구매 계약이 대상으로 가리키는 자산 — 계약 연동(계약이 이긴다, 03-decisions 7-3). 자산 상세 `oneTimeFor` 와 같은 조건 */
@@ -3042,10 +3198,11 @@ function purchaseFingerprint(rows: readonly JudgedPurchaseRow[]): string {
   return createHash('sha256').update(JSON.stringify(rows)).digest('hex')
 }
 
-function purchasePreviewOf(rows: readonly JudgedPurchaseRow[]): PurchaseImportPreviewDto {
+function purchasePreviewOf(rows: readonly JudgedPurchaseRow[], unknown: UnknownColumn[]): PurchaseImportPreviewDto {
   return {
     counts: countPurchaseJudged(rows),
     errors: rows.flatMap((r) => (r.kind === 'ERROR' ? [{ rowNo: r.rowNo, reasons: r.reasons }] : [])),
+    unknown,
     fingerprint: purchaseFingerprint(rows),
   }
 }
@@ -3053,7 +3210,8 @@ function purchasePreviewOf(rows: readonly JudgedPurchaseRow[]): PurchaseImportPr
 /** 미리보기 — 저장하지 않는다. 파일 원문도 남기지 않는다 */
 export async function getPurchaseImportPreview(ctx: Ctx, bytes: Uint8Array): Promise<PurchaseImportPreviewDto> {
   requireImportPurchase(ctx)
-  return purchasePreviewOf(await judgePurchaseFile(ctx, readPurchaseCsv(bytes)))
+  const file = readPurchaseCsv(bytes)
+  return purchasePreviewOf(await judgePurchaseFile(ctx, file), file.unknown)
 }
 
 /**
@@ -3065,7 +3223,7 @@ export async function applyPurchaseImport(ctx: Ctx, input: { bytes: Uint8Array; 
   requireImportPurchase(ctx)
   const file = readPurchaseCsv(input.bytes)
   const rows = await judgePurchaseFile(ctx, file)
-  if (purchaseFingerprint(rows) !== input.fingerprint) return { applied: false, preview: purchasePreviewOf(rows) }
+  if (purchaseFingerprint(rows) !== input.fingerprint) return { applied: false, preview: purchasePreviewOf(rows, file.unknown) }
   await prisma.$transaction(async (tx) => {
     // 계약 연동은 쓰는 트랜잭션 안에서 한 번 더 본다 — 판정 뒤 계약이 걸렸으면 아무것도 쓰지 않는다(다시 미리보기)
     const linked = await contractLinkedAssets(tx, rows.flatMap((r) => (r.kind === 'UPDATE' ? [r.assetId] : [])))
@@ -3664,7 +3822,7 @@ export async function listCloudAccountOptions(ctx: Ctx): Promise<CloudAccountOpt
     cloudAccounts(),
     prisma.contract.findMany({ where: { cloudAccountId: { not: null } }, select: { id: true, name: true, cloudAccountId: true } }),
     prisma.contract.findMany({
-      where: { cycle: 'MONTHLY', archivedAt: null, vendor: { contains: 'AWS', mode: 'insensitive' } },
+      where: { cycle: 'MONTHLY', archivedAt: null, vendor: partText('AWS') },
       select: { id: true, cloudAccountId: true }, take: 2,
     }),
   ])

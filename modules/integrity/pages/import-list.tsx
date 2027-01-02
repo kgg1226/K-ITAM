@@ -6,6 +6,9 @@ import { PageHead } from '@/core/ui/page-head'
 import { ImportKinds } from '@/core/ui/import-kinds'
 import { ko } from '../locales/ko'
 
+/** 브라우저 탭 제목 — 화면 머리와 같은 상수(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+export const metadata = { title: ko.importTitle }
+
 /**
  * CSV 가져오기 — 자산 화면의 탭(screens/integrity "가져오기 공통", flows/integrity 14-0, 03-decisions 13-387 · 리뷰 R-322).
  * 제목 → 종류 선택 → 종류 화면(단계 네 칸부터) 순서. 종류는 core 의 모음 함수(`importsOf`)로 받고 다른 모듈을 import 하지 않는다.

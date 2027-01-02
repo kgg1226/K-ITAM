@@ -9,7 +9,7 @@ import { overflowsX, uniqueTag, watchErrors } from './helpers'
  * - 최고 관리자 — 세 카드(재직 상태 · 직무 · 조직별 재직자)와 목록 카드. 거르기를 해도 카드 값은 전체 그대로, 조직 칩은 그 조직의 재직자로 거른다.
  * - 임직원 조회(1)만 — 직무 카드 · 보유 자산 줄이 빠진다(`person.job` · `asset.holder` 일반 기본값 숨김, 07-permissions).
  * - 임직원 · 직무 · 자산 조회(1) — 직무 카드 · 보유 자산 줄이 보인다. 권한 그룹 없는 사용자 — 임직원 목록은 누구나 보므로(canReadDirectory)
- *   재직 상태 · 조직 카드는 보이고, 직무 카드 · 보유 자산 줄 · 메일 열은 없다.
+ *   재직 상태 · 조직 카드는 보이고, 직무 카드 · 보유 자산 줄은 없다. 메일은 이름 칸 둘째 줄(R-379).
  * 출처 IP 는 문서용 예약 대역 198.51.100.90 ~ 99(다른 테스트와 겹치지 않음). 이름은 지어낸 값, 메일은 example.com.
  */
 const BASE = 'http://localhost:3000'
@@ -169,7 +169,9 @@ test('권한 — 임직원 조회만이면 직무 카드 · 보유 자산 줄 �
     await expect(card(only.user, '조직별 재직자')).toBeVisible()
     await expect(card(only.user, '조직별 재직자').locator('.info-card__foot')).toHaveCount(0)
     await expect(only.user.locator('.people__held')).toHaveCount(0)
-    await expect(only.user.locator('.people__table th', { hasText: '이메일' })).toHaveCount(1)
+    // 메일은 열이 아니라 이름 칸 둘째 줄(R-379) — 조회 권한이면 줄마다 보인다
+    await expect(only.user.locator('.people__table th', { hasText: '이메일' })).toHaveCount(0)
+    expect(await only.user.locator('.people__table td .people__mail').count()).toBeGreaterThan(0)
     expect(await overflowsX(only.user)).toBe(false)
   } finally {
     await only.cleanup()
@@ -192,6 +194,8 @@ test('권한 — 임직원 조회만이면 직무 카드 · 보유 자산 줄 �
     await expect(card(plain.user, '직무')).toHaveCount(0)
     await expect(card(plain.user, '조직별 재직자').locator('.info-card__foot')).toHaveCount(0)
     await expect(plain.user.locator('.people__table th', { hasText: '이메일' })).toHaveCount(0)
+    // 메일이 비공개이면 둘째 줄을 그리지 않는다(R-379)
+    await expect(plain.user.locator('.people__table .people__mail')).toHaveCount(0)
   } finally {
     await plain.cleanup()
   }

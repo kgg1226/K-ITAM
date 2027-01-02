@@ -147,7 +147,7 @@ export function ContractActionsScope({
 
   async function remove() {
     const res = await send(`/api/cost/contracts/${contract.id}`, { method: 'DELETE' })
-    if (res) router.push(contractListHref(locale))
+    if (res) { router.replace(contractListHref(locale)); router.refresh() }
     setBusy(false)
   }
 

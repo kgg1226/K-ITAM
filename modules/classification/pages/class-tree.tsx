@@ -16,6 +16,9 @@ import { classHref } from '@/core/ui/links'
 import { TreeList, type TreeNode } from '@/core/ui/tree-list'
 import { isFeatureOn } from '@/core/domain/features'
 
+/** 브라우저 탭 제목 — 화면 머리와 같은 상수(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+export const metadata = { title: ko.classTitle }
+
 /**
  * 분류 관리(screens.md, 정본 `mockup/u12/Ex08-Classes.png`) — **좌측 분류 트리 + 우측 수정 칸**(03-decisions ⑩ S-4, U-12e).
  * 트리에서 분류를 고르면(`?class=`) 오른쪽에 이름 · 분류 코드 · 상위 분류(옮기기) · 다음 번호 미리보기가 온다.

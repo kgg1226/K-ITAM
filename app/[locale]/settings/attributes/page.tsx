@@ -1,1 +1,1 @@
-export { default } from '@/modules/classification/pages/attr-list'
+export { default, metadata } from '@/modules/classification/pages/attr-list'

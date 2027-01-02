@@ -10,6 +10,7 @@ import type { PersonDetailDto } from '../dto'
 import { ko } from '../locales/ko'
 import { defaultRetainUntil, earliestRetainDay, keepEditOpen, regradeOutcome, REVERT_REASON_MAX } from '../rules'
 import { originTitle } from './origin'
+import { FormGuard } from '@/core/ui/leave-guard'
 
 type Opt = { id: string; name: string; depth?: number }
 
@@ -244,11 +245,12 @@ export function PersonAction({ kind, person, orgs, roles, places = [], base, pen
     <section className={`side-card person-action${danger ? ' is-danger' : ''}`} aria-labelledby="person-action-title">
       <div className="side-card__head">
         <h2 id="person-action-title">{title}</h2>
-        <Link className="side-card__close" href={base} scroll={false} aria-label={ko.personActionClose}>×</Link>
+        <Link className="side-card__close" href={base} scroll={false} data-leave-ok aria-label={ko.personActionClose}>×</Link>
       </div>
 
       {kind === 'edit' && (
         <form className="person-action__form" onSubmit={saveEdit} aria-labelledby="person-action-title">
+          <FormGuard />
           <div>
             <label htmlFor="person-edit-name">{ko.colName}</label>
             <input id="person-edit-name" value={name} maxLength={60} required onChange={(e) => setName(e.target.value)} />
@@ -335,7 +337,7 @@ export function PersonAction({ kind, person, orgs, roles, places = [], base, pen
           {pending > 0 && <RegradeLine key={saves} personId={person.id} count={pending} />}
           {error && <p className="people__error" role="alert">{error}</p>}
           <div className="side-card__actions">
-            <Link className="btn" href={base} scroll={false}>{ko.cancel}</Link>
+            <Link className="btn" href={base} scroll={false} data-leave-ok>{ko.cancel}</Link>
             <button type="submit" className="btn btn--primary" disabled={busy}>
               {confirmRole !== null ? ko.regradeGo : ko.save}
             </button>
@@ -348,7 +350,7 @@ export function PersonAction({ kind, person, orgs, roles, places = [], base, pen
           <p className="person-action__text">{ko.personStatusWarn(kind === 'on-leave' ? 'ON_LEAVE' : 'ACTIVE')}</p>
           {error && <p className="people__error" role="alert">{error}</p>}
           <div className="side-card__actions">
-            <Link className="btn" href={base} scroll={false}>{ko.cancel}</Link>
+            <Link className="btn" href={base} scroll={false} data-leave-ok>{ko.cancel}</Link>
             <button type="button" className="btn btn--primary" disabled={busy}
               onClick={() => status(kind === 'on-leave' ? 'ON_LEAVE' : 'ACTIVE')}>{ko.personStatusGo}</button>
           </div>
@@ -368,7 +370,7 @@ export function PersonAction({ kind, person, orgs, roles, places = [], base, pen
           </div>
           {error && <p id="person-leave-error" className="people__error" role="alert">{error}</p>}
           <div className="side-card__actions">
-            <Link className="btn" href={base} scroll={false}>{ko.cancel}</Link>
+            <Link className="btn" href={base} scroll={false} data-leave-ok>{ko.cancel}</Link>
             {/* 칸이 비어도 누를 수 있다 — 서버 기본값. 단추를 꺼서 날짜를 막지 않는다(틀린 날은 누른 뒤 문장으로 알린다) */}
             <button
               type="button" className="btn btn--danger" disabled={busy}
@@ -391,7 +393,7 @@ export function PersonAction({ kind, person, orgs, roles, places = [], base, pen
           </div>
           {error && <p className="people__error" role="alert">{error}</p>}
           <div className="side-card__actions">
-            <Link className="btn" href={base} scroll={false}>{ko.cancel}</Link>
+            <Link className="btn" href={base} scroll={false} data-leave-ok>{ko.cancel}</Link>
             <button type="button" className="btn btn--primary" disabled={busy || !reason.trim()} onClick={() => post('revert-left', { reason })}>
               {ko.revertConfirm}
             </button>
@@ -404,7 +406,7 @@ export function PersonAction({ kind, person, orgs, roles, places = [], base, pen
           <p className="person-action__warn">{ko.disposeWarn}</p>
           {error && <p className="people__error" role="alert">{error}</p>}
           <div className="side-card__actions">
-            <Link className="btn" href={base} scroll={false}>{ko.cancel}</Link>
+            <Link className="btn" href={base} scroll={false} data-leave-ok>{ko.cancel}</Link>
             <button type="button" className="btn btn--danger" disabled={busy} onClick={() => post('dispose', {})}>
               {ko.disposeConfirm}
             </button>

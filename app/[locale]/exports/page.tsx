@@ -1,1 +1,1 @@
-export { default } from '@/modules/evidence/pages/exports'
+export { default, metadata } from '@/modules/evidence/pages/exports'

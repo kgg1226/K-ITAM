@@ -4,10 +4,13 @@
 // 훅이 읽기 때문이다(02-data-model "접근 통제 표는 core 에 둔다"). 이 모듈은 설정을 바꾸고 보여 준다.
 // 집행(차단·검사·기록)은 core/app/access 가 한다.
 
+import type { UnknownColumn } from '@/core/domain/csv/header'
 import { createHash } from 'node:crypto'
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/core/infra/db'
+import { decodeCsv } from '@/core/domain/csv/decode'
 import { CsvError, parseCsv } from '@/core/domain/csv/parse'
+import { sheetErrorsOf } from '@/core/domain/csv/sheet-error'
 import { toCsv } from '@/core/domain/csv/write'
 import { ipKey, isPrivateIp } from '@/core/domain/ip/addr'
 import { geoSourcePath, lookupGeo } from '@/core/infra/ip-geo'
@@ -18,7 +21,7 @@ import { actorNameLabeler, findAccountsByLogin, listAccountLabels, listAccountPa
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { canAddIpAllow, canManageIpGuard, canReadIpGuard, canReleaseBlock, canSeeAccessLocation, canSeeLoginLog } from '@/core/domain/auth/policy'
 import { countIpRestricted } from '@/core/app/access/perms'
-import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
+import { Conflict, Forbidden, Invalid, NotFound, requireConfirm } from '@/core/domain/errors'
 import { exactIpv4, isAllowed, normalizeCidr, MIN_PREFIX } from '@/core/domain/ip/cidr'
 import { kstDayRange, kstDayStart, kstStamp, kstToday, shiftDayYears, shiftDays } from '@/core/domain/day'
 import { maskLogin } from '@/core/domain/mask'
@@ -230,7 +233,7 @@ export async function createIpAllow(
   return { id }
 }
 
-export async function deleteIpAllow(ctx: Ctx, id: string, currentIp: string | null): Promise<void> {
+export async function deleteIpAllow(ctx: Ctx, id: string, currentIp: string | null, opts: { confirmed?: boolean } = {}): Promise<void> {
   requireManage(ctx)
   await prisma.$transaction(async (tx) => {
     const before = await tx.ipAllowlist.findUnique({ where: { id } })
@@ -240,6 +243,8 @@ export async function deleteIpAllow(ctx: Ctx, id: string, currentIp: string | nu
       const rest = await tx.ipAllowlist.findMany({ where: { id: { not: id } }, select: { cidr: true } })
       assertKeepsMe(currentIp, rest.map((x) => x.cidr))
     }
+    // IP 제한이 켜져 있으면 그 주소의 대상이 접속할 수 없게 된다 — 확인(confirm-0101, 리뷰 R-389)
+    requireConfirm(opts.confirmed ?? false, [setting.enabled && ko.allowDeleteBlocks])
     await tx.ipAllowlist.delete({ where: { id } })
     await rearmIfOn(tx)
     await writeChangeLog(tx, ctx, {
@@ -635,34 +640,36 @@ function regionText(country: string | null, city: string | null): string | null 
   return city ? `${name}${ko.access.regionSep}${city}` : name
 }
 
-type AccessFileRow = { rowNo: number; at: string; email: string; ip: string; device: string }
+/** `sheet` — 가져오는 열의 수식 오류 값 문구(13-455 · 리뷰 R-423). 있으면 다른 판정보다 먼저 오류다 */
+type AccessFileRow = { rowNo: number; at: string; email: string; ip: string; device: string; sheet: string | null }
 
-function readAccessCsv(bytes: Uint8Array): AccessFileRow[] {
+function readAccessCsv(bytes: Uint8Array): { rows: AccessFileRow[]; unknown: UnknownColumn[] } {
   if (bytes.byteLength > ACCESS_IMPORT_MAX_BYTES) throw new Invalid(ko.access.importTooBig)
-  let text: string
-  try {
-    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
-  } catch {
-    throw new Invalid('UTF-8 로 저장한 CSV 만 받습니다. 엑셀이면 "CSV UTF-8" 로 저장하십시오.')
-  }
   let table: string[][]
   try {
-    table = parseCsv(text)
+    // UTF-8 · CP949 해석은 가져오기 다섯 종류가 같은 함수다(리뷰 R-415)
+    table = parseCsv(decodeCsv(bytes))
   } catch (e) {
     if (e instanceof CsvError) throw new Invalid(e.message)
     throw e
   }
   if (table.length < 2) throw new Invalid(ko.access.importEmpty)
   if (table.length - 1 > ACCESS_IMPORT_MAX_ROWS) throw new Invalid(ko.access.importTooBig)
-  const head = readAccessHeader(table[0]!)
+  const head = readAccessHeader(table[0]!, table.slice(1))
   if (head.missing.length > 0) {
     const names = { at: '시각', email: '계정', ip: '출발지 IP', device: '기기' }
     throw new Invalid(ko.access.importMissing(head.missing.map((c) => names[c]).join(' · ')))
   }
   const cell = (r: string[], c: AccessColumn) => (head.at[c] === undefined ? '' : (r[head.at[c]!] ?? '').trim())
-  return table.slice(1)
-    .map((r, i) => ({ rowNo: i + 2, at: cell(r, 'at'), email: cell(r, 'email'), ip: cell(r, 'ip'), device: cell(r, 'device') }))
+  // 수식 오류 값의 문구는 파일의 열 이름으로 적는다
+  const named = Object.fromEntries(Object.values(head.at).map((i) => [table[0]![i]!.trim(), i]))
+  const rows = table.slice(1)
+    .map((r, i) => ({
+      rowNo: i + 2, at: cell(r, 'at'), email: cell(r, 'email'), ip: cell(r, 'ip'), device: cell(r, 'device'),
+      sheet: sheetErrorsOf(r, named)[0] ?? null,
+    }))
     .filter((r) => r.at || r.email || r.ip || r.device)
+  return { rows, unknown: head.unknown }
 }
 
 type JudgedAccess =
@@ -685,6 +692,7 @@ async function judgeAccessFile(ctx: Ctx, rows: AccessFileRow[], cityCheck: boole
   const seen = new Set<string>()
   const draft: JudgedAccess[] = []
   for (const [i, r] of rows.entries()) {
+    if (r.sheet) { draft.push({ rowNo: r.rowNo, kind: 'ERROR', reason: r.sheet }); continue }
     const at = parseAccessAt(r.at)
     const k = keys[i]
     if (!at) { draft.push({ rowNo: r.rowNo, kind: 'ERROR', reason: ko.access.why.at }); continue }
@@ -718,7 +726,7 @@ async function judgeAccessFile(ctx: Ctx, rows: AccessFileRow[], cityCheck: boole
   return draft.filter((d) => d.kind !== 'ROW' || !have.has(`${d.personId}|${d.at.toISOString()}|${d.ip}`))
 }
 
-function accessPreviewOf(rows: readonly JudgedAccess[], geo: boolean): AccessImportPreviewDto {
+function accessPreviewOf(rows: readonly JudgedAccess[], geo: boolean, unknown: UnknownColumn[]): AccessImportPreviewDto {
   const counts = { domestic: 0, abroad: 0, unregistered: 0, error: 0 }
   for (const r of rows) {
     if (r.kind === 'ERROR') counts.error++
@@ -730,6 +738,7 @@ function accessPreviewOf(rows: readonly JudgedAccess[], geo: boolean): AccessImp
     counts,
     problems: rows.flatMap((r) => (r.kind === 'ROW' ? [] : [{ rowNo: r.rowNo, reason: r.reason }])),
     geo,
+    unknown,
     fingerprint: createHash('sha256').update(JSON.stringify(rows, (_k, v) => (typeof v === 'bigint' ? String(v) : v))).digest('hex'),
   }
 }
@@ -738,7 +747,8 @@ function accessPreviewOf(rows: readonly JudgedAccess[], geo: boolean): AccessImp
 export async function getAccessImportPreview(ctx: Ctx, bytes: Uint8Array, now = new Date()): Promise<AccessImportPreviewDto> {
   requireAccess(ctx)
   const { cityCheck } = await requireOn()
-  return accessPreviewOf(await judgeAccessFile(ctx, readAccessCsv(bytes), cityCheck, now), geoSourcePath() !== null)
+  const file = readAccessCsv(bytes)
+  return accessPreviewOf(await judgeAccessFile(ctx, file.rows, cityCheck, now), geoSourcePath() !== null, file.unknown)
 }
 
 /**
@@ -750,8 +760,9 @@ export async function applyAccessImport(
 ): Promise<AccessImportApplyDto> {
   requireAccess(ctx)
   const { cityCheck } = await requireOn()
-  const rows = await judgeAccessFile(ctx, readAccessCsv(input.bytes), cityCheck, now)
-  const preview = accessPreviewOf(rows, geoSourcePath() !== null)
+  const file = readAccessCsv(input.bytes)
+  const rows = await judgeAccessFile(ctx, file.rows, cityCheck, now)
+  const preview = accessPreviewOf(rows, geoSourcePath() !== null, file.unknown)
   if (preview.fingerprint !== input.fingerprint) return { applied: false, preview }
   const take = rows.filter((r): r is Extract<JudgedAccess, { kind: 'ROW' }> => r.kind === 'ROW')
   const batchId = crypto.randomUUID()

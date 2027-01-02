@@ -9,6 +9,9 @@ import { listInstallLocations } from '../service'
 import { ko } from '../locales/ko'
 import { LocationAdd, LocationRowActions } from './location-editor'
 
+/** 브라우저 탭 제목 — 화면 머리와 같은 상수(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+export const metadata = { title: ko.location.title }
+
 /**
  * 설정 "설치 위치"(screens "설치 위치", 03-flows 26 "설치 위치 목록", 03-decisions 13-316 · 리뷰 R-268, 기준 그림 `mockup/system-location-1222/` 1안).
  * 분류 · 속성 정의와 같은 묶음의 탭. 표 = 이름 · 보호구역 · 자산 수(누르면 그 위치로 거른 자산 목록). 추가는 머리 주 버튼(`?new=1`),

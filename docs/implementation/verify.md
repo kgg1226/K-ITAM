@@ -8,8 +8,7 @@
 
 | 문서 | 절 |
 |---|---|
-| 이 문서 | 무엇을 잡아내는가 · 1 · 데이터베이스 띄우기 · 2 · `.env` 작성 · 3 · 스키마와 계정 · 4 · 서버는 운영 빌드로 띄운다 · 5 · 브라우저로 끝까지 눌러보기 · 6 · 서버 단독 확인 · 7 · 날짜를 옮겨 실행 · 완료 조건 · 검증 범위 밖 · 끝나면 · 배포 구성 |
-| `verify-screens.md` | 모듈 화면 — 단계마다 행을 더한다 · 자산 수명주기 · 임직원 · 조직 · 직무 · 변경 이력 · 분류 · 속성 정의 · 스키마 제약 · 소프트웨어 · 계정 · 비용 · 계약 · 화면 · 빈 DB 에서 화면만으로 · 보안 지원 종료 · 접근 통제 · 운영 기능 · 증적과 첨부 · 만료 알림과 스케줄러 |
+| 이 문서 | 무엇을 잡아내는가 · 1 · 데이터베이스 띄우기 · 2 · `.env` 작성 · 3 · 스키마와 계정 · 4 · 서버는 운영 빌드로 띄운다 · 5 · 브라우저로 끝까지 눌러보기 · 6 · 서버 단독 확인 · 7 · 날짜를 옮겨 실행 · 8 · 모듈 화면 · 완료 조건 · 검증 범위 밖 · 끝나면 · 배포 구성 |
 | `verify-e2e.md` | 화면 왕복 — `npm run test:e2e` |
 | `verify-web.md` | 자동 웹 점검 (13-308) · 웹 접근성 (13-298) |
 
@@ -117,6 +116,18 @@ Q "delete from asset where asset_no like 'V-%'"
 Q "select email, role, \"mustChangePassword\" from \"user\""
 ```
 
+**앱 역할로 실행(2026-12-31, 03-decisions 13-406 · 리뷰 R-359).** 운영의 앱은 기록 표를 수정 · 삭제할 수 없는 앱 역할로 접속한다(05-operations "환경과 비밀"). 소유 역할로만 실행하면 앱 역할에 권한이 없는 코드를 발견하지 못하므로, 시드와 서버는 CI 화면 테스트와 같이 앱 역할로 실행한다. `.env` 의 `DATABASE_URL`(소유 역할)은 마이그레이션과 테스트의 자료 준비에 그대로 사용한다.
+
+```bash
+npx prisma migrate deploy
+app_pw=$(openssl rand -hex 24)                       # 실행할 때마다 난수, 파일에 남기지 않는다
+export DB_APP_USER=ledger_app DB_APP_PASSWORD=$app_pw DB_BACKUP_USER=ledger_backup DB_BACKUP_PASSWORD=$(openssl rand -hex 24)
+POSTGRES_USER=ledger POSTGRES_DB=ledger sh deploy/ops/db-roles.sh sql | psql -X -q -v ON_ERROR_STOP=1 -h 127.0.0.1 -U ledger -d ledger
+APP_URL="postgresql://ledger_app:$app_pw@127.0.0.1:5432/ledger"
+DATABASE_URL="$APP_URL" npm run db:seed
+npm run build && DATABASE_URL="$APP_URL" npm run start
+```
+
 ## 4 · 서버는 운영 빌드로 띄운다
 
 ```bash
@@ -213,6 +224,36 @@ LD_PRELOAD=$FT npm run test:db
 - 화면 테스트는 앱(`npm run start`)과 `npx playwright test` 에도 같은 값을 적용한다. `FAKETIME_FORCE_MONOTONIC_FIX=0` 이 없으면 Chromium 의 화면 갱신이 지연되어 시간 초과로 실패한다.
 - `tests/arch/deploy.test.ts` 의 백업 삭제 테스트 1개는 하위 프로세스가 실제 날짜로 실행되어 실패한다. 결함이 아니다.
 
+## 8 · 모듈 화면
+
+모듈의 동작은 자동 테스트가 확인한다. 테스트가 확인하는 내용을 이 문서에 표로 다시 작성하지 않는다. 동작을 추가하거나 변경하면 아래 위치의 테스트를 추가하거나 수정한다(2026-12-31, 모듈별 확인표 `verify-screens.md` 를 삭제하고 이 절로 통합).
+
+| 확인할 것 | 테스트 위치 |
+|---|---|
+| 판정 · 계산 | `modules/<모듈>/*.test.ts` · `core/domain/**/*.test.ts` |
+| service 의 저장 · 권한 · 이력 | `modules/<모듈>/tests/*.db.test.ts` · `tests/app/*.db.test.ts` |
+| DB 제약(CHECK · 유니크 · 외래키) | `tests/schema/constraints.db.test.ts` |
+| 화면 동작 · api 상태 코드 | `e2e/*.spec.ts`(`verify-e2e.md`) |
+
+**자동 테스트가 없는 확인.** 관련 코드를 변경한 단계에서 직접 확인한다.
+
+| 확인 | 방법 | 기대 |
+|---|---|---|
+| 조직 5단계 제한 | 5단계 조직 아래에 추가하고, 하위 조직이 있는 조직을 이동해 6단계로 만든다 | 둘 다 409 와 안내 문구. 이동에도 같은 검사를 적용한다 |
+| 예약 작업의 시작 | `SCHEDULER=on npm run start` | 로그에 `스케줄러 시작` 과 작업 이름 목록, 1분 안에 `작업 완료` |
+| 복구 명령 | `npm run ip-allowlist:disable` · `npm run ip-block:release -- <IP>` | 적용한 뒤 변경 이력에 `source` 가 `system` 인 행이 추가된다. IP 를 생략하면 종료 코드 2 |
+| 내보낸 CSV 를 엑셀에서 열기 | 실제 엑셀에서 연다 | 한글이 정상이고 `=` 로 시작하는 값이 수식으로 실행되지 않는다 |
+
+**확인할 때 주의할 점**
+
+- 화면과 api 를 함께 확인한다. service 가 정상이어도 zod 스키마가 잘못되면 400 이어야 할 요청이 500 이 되고, DB 테스트로는 발견되지 않는다.
+- 저장 · 삭제 버튼을 실제로 클릭하고, 저장은 연속으로 두 번 한다. dto 에 `version` 이 없으면 두 번째 저장부터 409 가 되고, `DELETE` 본문에 `version` 이 없으면 400 이 된다(07-pitfalls 37).
+- 등록 경로는 빈 DB 에서 확인한다. 시드 자료로 목록만 확인하면 등록 버튼이 없는 결함을 발견하지 못한다.
+- BOM 은 바이트로 확인한다. `fetch().text()` 는 BOM 을 제거하므로 문자열로 확인하면 항상 없다.
+- Playwright 의 `tr:has-text("…")` 는 행에 있는 `select` 의 모든 선택지까지 검색한다. 행의 상태나 칸을 기준으로 선택한다.
+- `npm run test:db` 는 표를 비운다. 화면을 캡처하기 전에 `npm run db:seed` 와 `scripts/seed-demo-cost.ts` 를 다시 실행한다.
+- 새 테스트는 구현에 결함을 넣었을 때 실패하는지 확인한다.
+
 ## 완료 조건
 
 - [ ] 서버가 18.x 로 응답함
@@ -246,6 +287,8 @@ sudo -u pgrun /opt/pg18/bin/pg_ctl -D /var/lib/pgledger stop
 | `docker build` (운영 이미지) | 빌드 단계 끝의 검사 둘을 지난다 — 의존 관계가 없는 패키지 0건, `@next/swc-linux-*-musl` 있음. 하나라도 불일치하면 **빌드가 멈춘다**(review R-15) |
 | 지은 이미지를 네트워크를 차단하고 실행(`docker run --network none … npx next start`) | `Downloading swc` 없이 기동한다. 운영은 아웃바운드가 열려 있어 바이너리가 누락되어도 경고 없이 다운로드해 기동한다 — 네트워크를 차단해야 드러난다(07-pitfalls 65) |
 | `bash deploy.sh ledger-app:local` (첫 배포) | 마이그레이션 → blue healthy → nginx 전환 → nginx 를 거친 확인 3번 → "배포 끝 — 요청을 받는 벌: blue" |
+| 같은 이메일로 임직원을 두 번 등록한 뒤 `docker compose logs postgres`(13-406) | `ERROR` · `STATEMENT` 줄은 있고 `DETAIL` 줄과 이메일은 없다(`log_error_verbosity=terse`) |
+| 임직원 검색(`/ko/people?q=…`) 뒤 nginx 접근 로그(13-406) | 경로 `/ko/people` 은 있고 검색어 · 참조 주소는 없다(형식 `ledger`) |
 | 첫 배포 뒤 DB 역할(13-268) | `.env` 의 `DB_APP_*` · `DB_BACKUP_*` 가 채워지고, 앱 컨테이너는 앱 역할로 접속한다. 두 역할 모두 superuser 가 아니고, 앱 역할은 기록 표(`asset_event` 등)를 수정할 수 없다 |
 | 위조 `X-Real-IP` 를 변경해 가며 틀린 비밀번호 두 번(1초 넘게 실행) | 두 번째가 **429** — Better Auth 가 같은 IP 로 집계했다. 로그인 이력의 IP 는 nginx 가 본 주소 |
 | 헬스체크를 끝내 통과하지 못하는 이미지로 배포 | 새 컨테이너를 내리고 요청을 받는 컨테이너는 그대로, 경보. **이미지는 하나도 삭제되지 않는다** |

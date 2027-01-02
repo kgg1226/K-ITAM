@@ -14,6 +14,8 @@ model Asset {
   /// 사고 종류(02-data-model, 03-decisions 13-286, 리뷰 R-240). 신고 때 채우고(실사 승격은 LOSS) 사고 상태가 NONE 이 되면 비운다
   incidentKind       IncidentKind?   @map("incident_kind")
   auditUnchecked     Boolean         @default(false) @map("audit_unchecked")
+  /// 회수한 뒤 수리 중(03-decisions 13-435 · 리뷰 R-394). 수리 중이 아니면 거짓이다(검사 제약 asset_repair_after_return_check)
+  repairAfterReturn  Boolean         @default(false) @map("repair_after_return")
   warrantyUntil      DateTime?       @map("warranty_until") @db.Date
   eolUntil           DateTime?       @map("eol_until") @db.Date
   holderId           String?         @map("holder_id") @db.Uuid
@@ -32,6 +34,10 @@ model Asset {
   osProduct          String?         @map("os_product")
   osRelease          String?         @map("os_release")
   osEdition          String?         @map("os_edition")
+  /// OS 상세 버전(빌드 번호, 02-data-model `asset.osDetail`, 03-decisions 13-444 · 리뷰 R-414). 판정에는 쓰지 않는다
+  osDetail           String?         @map("os_detail") @db.VarChar(60)
+  /// 현재 상세 버전이 처음 기록된 날(한국 날짜). osDetail 과 함께 있거나 함께 비어 있다(DB 검사 제약)
+  osDetailAt         DateTime?       @map("os_detail_at") @db.Date
   /// 개별 구매가(원, 02-data-model, 03-decisions 7-3, 단계 U-7). 이 자산을 가리키는 일회성 계약이 없을 때만 쓴다 — 둘 다 있으면
   /// 계약이 이긴다. 쓰고 고치는 것은 cost 의 "구매 정보" 조각이며 asset_event(UPDATE)에 전·후가 남는다.
   purchasePrice      BigInt?         @map("purchase_price")

@@ -3,7 +3,8 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { MessengerStatusDto } from '@/core/app/notify/settings'
 import type { SlackChannel } from '@/core/app/notify/slack'
-import { settingsText as t } from '@/core/locales/ko'
+import { messengerConfirmText as mc, settingsText as t } from '@/core/locales/ko'
+import { sendWithConfirm, useConfirm, withConfirm } from './confirm-dialog'
 
 const API = '/api/notifications/messenger/slack'
 /** 앱 권한 추가 · 설치 · 채널 초대 순서(06-tech-choices 바깥 주소 허용 목록) — 브라우저가 새 창으로 연다 */
@@ -22,6 +23,7 @@ export function SlackChannelRow({ status, onSaved }: { status: MessengerStatusDt
   const [token, setToken] = useState('')
   const [channels, setChannels] = useState<SlackChannel[]>([])
   const [pick, setPick] = useState('')
+  const { ask, dialog } = useConfirm()
   const focus = useRef<HTMLElement | null>(null)
   const moved = useRef(false)
   const at = (el: HTMLElement | null) => { focus.current = el }
@@ -77,15 +79,29 @@ export function SlackChannelRow({ status, onSaved }: { status: MessengerStatusDt
     onSaved(next, t.slackChannelSaved(next.channel?.name ?? ''))
   }
 
+  // 토큰과 함께 삭제되고 발송 경로가 바뀐다 — 서버가 알린 영향 줄로 확인 창을 연다(confirm-0101, 리뷰 R-389)
   async function remove() {
-    const res = await call(API, 'DELETE')
-    if (res) onSaved((await res.json()) as MessengerStatusDto, t.slackChannelCleared)
+    setBusy(true)
+    setError('')
+    const res = await sendWithConfirm(
+      (confirmed) => fetch(withConfirm(API, confirmed), { method: 'DELETE' }),
+      (lines) => ask({ title: mc.channelTitle(`#${status.channel?.name ?? ''}`), lines, action: mc.remove, danger: true }),
+    ).catch(() => null)
+    setBusy(false)
+    if (res === null) return
+    if (!res.ok) {
+      const j = (await res.json().catch(() => null)) as { message?: string } | null
+      setError(j?.message ?? t.failed)
+      return
+    }
+    onSaved((await res.json()) as MessengerStatusDto, t.slackChannelCleared)
   }
 
   const cancel = <button type="button" className="btn btn--sm" disabled={busy} onClick={close}>{t.cancel}</button>
 
   return (
     <div className="messenger-box__url">
+      {dialog}
       {step === 'TOKEN' && (
         <>
           <form className="messenger-box__url-form" onSubmit={(e) => { e.preventDefault(); void load() }}>

@@ -10,6 +10,9 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { assetHref, personHref } from '@/core/ui/links'
 
+/** 브라우저 탭 제목 — 화면 머리와 같은 상수(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+export const metadata = { title: ko.reportTitle }
+
 /**
  * 분실 신고 — 확인 1: 사용자 재확인(03-flows 8). 자산 상세의 "분실 신고" 가 여기로 온다.
  * 신고할 수 없는 자산(남의 자산·판정 중·폐기)이면 404 — 있다는 것도 드러내지 않는다.

@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { authText, deviceRegisterText } from '@/core/locales/ko'
 import { CODE_LENGTH, DEVICE_CODE_INVALID, normalizeCode } from '@/core/domain/access/multi-device'
 import { registerThisDevice } from '@/core/ui/device-key'
+import { forgetLists } from '@/core/ui/list-return'
 
 /**
  * 기기 등록(screens "기기 등록", 13-348 ④). 로그인과 같은 카드 — 머리 · 폭 · 칸 높이 그대로. 코드를 넣고 [등록] 을 누르면
@@ -35,6 +36,7 @@ export function DeviceRegisterForm({ companyName }: { companyName: string }) {
   /** 로그아웃 — 비밀번호 단계 쿠키를 지우고 로그인 화면으로 */
   async function signOut() {
     await fetch('/api/access/device-step', { method: 'DELETE', credentials: 'same-origin' }).catch(() => undefined)
+    forgetLists()
     window.location.assign('/ko/login')
   }
 

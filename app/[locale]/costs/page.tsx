@@ -1,1 +1,1 @@
-export { default } from '@/modules/cost/pages/cost-dashboard'
+export { default, generateMetadata } from '@/modules/cost/pages/cost-dashboard'

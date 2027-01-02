@@ -1,5 +1,6 @@
 // 실사 화면이 주고받는 값. 시각은 한국 시각 문자열.
 import type { PersonSubParts } from '@/modules/directory/reads'
+import type { PageRange } from '@/core/domain/page-range'
 
 export type AuditStatus = 'PENDING' | 'CHECKED' | 'MISSING' | 'ESCALATED'
 
@@ -20,6 +21,8 @@ export type AuditItemDto = {
   /** 유예 남은 날. 0 이하면 다음 03:00 작업에서 조사 대상이 된다. */
   graceDaysLeft: number | null
   escalatedAt: string | null
+  /** 조사 대상의 판정 결과 — 승격 뒤 첫 판정(분실 확정 · 종결). 판정 전이면 칸이 없다(13-428 · 리뷰 R-385) */
+  verdict?: 'LOST' | 'CLOSED'
 }
 
 export type AuditRoundSummaryDto = {
@@ -35,9 +38,20 @@ export type AuditRoundSummaryDto = {
   pending: number
   missing: number
   escalated: number
+  /** 회차를 시작한 뒤 폐기해 위 건수에서 뺀 확인 전 · 유예 중 항목 수(13-428 · 리뷰 R-385) — "n대 중 m대 확인" 의 title */
+  excluded: number
 }
 
 export type AuditRoundDto = AuditRoundSummaryDto & { items: AuditItemDto[] }
+
+/**
+ * 회차와 그 항목 한 쪽(screens/inventory-audit "페이지 나눔", 리뷰 R-380). `shown` 은 필터에 맞는 항목 수 — 쪽 이동의 "n건 중" 이다.
+ * 건수 칸(`total` · `checked` …)은 쪽 · 필터와 관계없이 회차 전체다.
+ */
+export type AuditPageDto = AuditRoundDto & { range: PageRange; shown: number }
+
+/** 지난 회차 — 미확인 · 조사 대상 처음 50줄. `more` 면 "전체 n대 보기" 링크를 둔다 */
+export type AuditPastDto = AuditRoundDto & { more: boolean }
 
 /**
  * 즉시 내보내기의 실사 결과 — 가장 최근 회차와 그 항목(03-flows 15 "즉시 내보내기", 단계 U-12i). 자산 · 사람은 id 로만 —

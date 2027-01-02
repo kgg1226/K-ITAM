@@ -6,6 +6,8 @@ export const ko = {
   recentTitle: '최근 변경',
   recentEmpty: '최근 변경이 없습니다.',
   recentKind: { ASSIGN: '할당', RETURN: '회수', LOST_REPORT: '분실 신고', SEAT_ASSIGN: '할당', SEAT_RELEASE: '해제' },
+  /** 분실 외 사고의 신고(13-412 · 리뷰 R-366) — 종류는 태그의 title */
+  recentIncident: '사고 신고',
   recentPeople: (n: number) => `${n}명`,
   // 네트워크 구성도(screens "네트워크 구성도", 03-flows 27, 리뷰 R-191). 화면 글은 13-247 대로 — 설명 문장 없음
   mapTitle: '네트워크 구성도',

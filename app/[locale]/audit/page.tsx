@@ -1,1 +1,1 @@
-export { default } from '@/modules/inventory-audit/pages/audit'
+export { default, metadata } from '@/modules/inventory-audit/pages/audit'

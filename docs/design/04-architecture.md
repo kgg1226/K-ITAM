@@ -16,7 +16,7 @@
 | `app/[locale]` | 라우트와 화면 조립 | 로직, Prisma 호출 |
 | `modules/*/api` | 입력 검증 후 service 호출 | 권한 판단 |
 | `modules/*/service` | 객체 인가 → 로직 → 트랜잭션 → 이력 | — |
-| `core/app` | 등록·배정·회수·폐기 공통 응용 | 모듈 import |
+| `core/app` | 등록·할당·회수·폐기 공통 응용 | 모듈 import |
 | `core/domain` | 규칙. 순수 함수 | 외부 라이브러리 import |
 | `core/infra` | Prisma 호출 | — |
 
@@ -57,7 +57,7 @@ cost (2)    ─┬→ lifecycle (1) 계약 대상이 자산
 eol (2)      →  lifecycle (1) 자산의 OS·모델로 판정
 ```
 
-`cost` 가 층 2 인 이유도 같다. 계약 대상이 자산 또는 소프트웨어이므로(`contract_target`) 두 모듈을 모두 조회해야 한다. 따라서 **소프트웨어 현황 화면(좌석 + 월간 비용 + 만료일)은 `cost` 가 소유한다** — 좌석은 `account.reads` 로 조회하고 비용은 자체 테이블에서 조회한다. `account` 는 비용 데이터에 의존하지 않는다.
+`cost` 가 층 2 인 이유도 같다. 계약 대상이 자산 또는 소프트웨어이므로(`contract_target`) 두 모듈을 모두 조회해야 한다. 따라서 **소프트웨어 현황 화면(시트 + 월간 비용 + 만료일)은 `cost` 가 소유한다** — 시트는 `account.reads` 로 조회하고 비용은 자체 테이블에서 조회한다. `account` 는 비용 데이터에 의존하지 않는다.
 
 ## 모듈 간 호출
 

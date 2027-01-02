@@ -21,6 +21,9 @@ const DIMS = ['c', 'i', 'a'] as const
 /** 세 점수의 합 3~9 — 칸 색은 그 합의 등급 태그 색 */
 const SCALE = [3, 4, 5, 6, 7, 8, 9] as const
 
+/** 브라우저 탭 제목 — 화면 머리와 같은 상수(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+export const metadata = { title: ko.roleTitle }
+
 /**
  * 직무 및 보안 등급(screens.md, 정본 `mockup/u12/Ex09-JobGrade.png`) — **좌측 표 + 우측 수정 칸**(03-decisions ⑩ S-4, U-12e).
  * 머리의 "보안 등급이란" 은 기준 문구(03-decisions 7-7 — `job_grade` 수정이면 "기준 편집"). 표에서 직무를 고르면(`?role=`)

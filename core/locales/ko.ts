@@ -1,6 +1,7 @@
 import type { NotifyKind } from '@/core/domain/notify/kinds'
 import type { Area, Level, Role } from '@/core/domain/auth/ctx'
 import type { OsEdition } from '@/core/domain/os-name'
+import type { UnknownColumn } from '@/core/domain/csv/header'
 // 여러 모듈이 함께 쓰는 라벨 — rulebook/04-ui "라벨".
 //
 // 모듈 locales 는 `...common` 으로 펼쳐 합친다. **여기 있는 열쇠를 모듈에 다시 적지 않는다.**
@@ -13,12 +14,45 @@ import type { OsEdition } from '@/core/domain/os-name'
 /** 보안 사고 종류의 화면 말(06-glossary `IncidentKind`) */
 const INCIDENT_KIND: Record<string, string> = { LOSS: '분실', MALWARE: '악성코드', LEAK: '유출 의심', CARRY: '무단 반출', OTHER: '기타' }
 
+/** 사고 상태의 화면 말(06-glossary `IncidentStatus`). 종류가 분실일 때만 쓴다(13-412). NONE 은 표시하지 않는다 */
+const INCIDENT_STATUS: Record<string, string> = { NONE: '', SUSPECT_LOST: '분실 의심', INVESTIGATING: '조사 중', LOST: '분실' }
+
+/** 분실 외 사고의 이력 이름(13-412 ② · 리뷰 R-366) — 뒤에 " · 종류" 를 붙인다 */
+const INCIDENT_EVENT_OTHER: Record<string, string> = { LOST_REPORT: '사고 신고', LOST_CONFIRM: '조치 완료', LOST_DISMISS: '사고 종결' }
+
+/** 분실 외 종류인가 — 종류가 없는 이전 기록은 분실이다(core/domain `incidentKindOf`, 02-data-model `asset.incidentKind`) */
+const otherKind = (kind: string | null | undefined): kind is string => Boolean(kind) && kind !== 'LOSS' && Object.hasOwn(INCIDENT_KIND, kind!)
+
+/**
+ * 사고 태그 한 곳(03-decisions 13-412 · 리뷰 R-366) — 종류가 분실이면 사고 상태 말("분실 의심" · "조사 중" · "분실"), 그 외는
+ * "사고 · 악성코드". 사고가 없으면 ''. 자산 목록 · 자산 상세 · 거절 안내 · 자산 현황 / 변동 이력 CSV 가 같이 쓴다.
+ */
+export function incidentTag(status: string, kind: string | null | undefined): string {
+  if (!status || status === 'NONE') return ''
+  return otherKind(kind) ? `사고 · ${INCIDENT_KIND[kind]}` : (INCIDENT_STATUS[status] ?? '')
+}
+
+/**
+ * 사고 이력의 이름(13-412 ② · 리뷰 R-366) — 분실 외 종류의 신고 · 확정 · 종결이면 "사고 신고 · 악성코드" · "조치 완료 · 악성코드" ·
+ * "사고 종결 · 악성코드", 아니면 null(부르는 쪽의 이벤트 이름을 그대로 쓴다). 자산 이력 · 변동 이력 CSV 의 "무엇" 이 쓴다.
+ */
+export function incidentEventName(type: string, kind: string | null | undefined): string | null {
+  return otherKind(kind) && Object.hasOwn(INCIDENT_EVENT_OTHER, type) ? `${INCIDENT_EVENT_OTHER[type]} · ${INCIDENT_KIND[kind]}` : null
+}
+
 /** 목적격 조사 을/를 — 마지막 글자에 받침이 있으면 "을". 한글이 아니면 "를"(영문 · 숫자 이름은 드물다) */
 function objectJosa(word: string): string {
   const c = word.charCodeAt(word.length - 1)
   if (c < 0xac00 || c > 0xd7a3) return '를'
   return (c - 0xac00) % 28 === 0 ? '를' : '을'
 }
+
+/** 기간 칸의 오류 문구 원문(13-425) — `common.periodProblemText` 가 읽는다. 날짜 칸은 06-glossary endDate = 종료일 */
+const PERIOD_TEXT = {
+  day: '종료일이 시작일보다 앞섭니다.',
+  month: '종료 월이 시작 월보다 앞섭니다.',
+  tooLong: '기간은 100년 이하로 입력하십시오.',
+} as const
 
 export const common = {
   /** 주소 조건 결과 문장 끝 링크(13-356 ③ · 리뷰 R-270) */
@@ -470,8 +504,12 @@ export const common = {
   datePlaceholder: '예: 2026/11/25',
   dateMonthPlaceholder: '예: 2026/11',
   dateInvalid: '날짜는 2026/11/25 형식으로 입력하십시오.',
-  // 기간 역순 — 변경 이력 · 내보내기가 같은 글(03-decisions 13-229, 06-glossary endDate = 종료일)
-  periodReversed: '종료일이 시작일보다 앞섭니다.',
+  /**
+   * 기간 칸의 오류 문구(03-decisions 13-425 ② ③ · 리뷰 R-382) — `core/domain/day.ts` 의 `periodProblem` 결과마다 한 번만 둔다.
+   * 날짜 칸은 "종료일", 월 칸은 "종료 월". 월별 비용 · 기간 다운로드 · 폐기 목록 · 변경 이력 · 개인정보 접속기록 · 내보내기가 같은 글을 쓴다
+   */
+  periodProblemText: (problem: 'reversed' | 'tooLong', month: boolean) =>
+    problem === 'tooLong' ? PERIOD_TEXT.tooLong : month ? PERIOD_TEXT.month : PERIOD_TEXT.day,
   // 변경 이력의 기간 버튼(03-decisions 13-232) — 앞의 셋은 내보내기의 기간 버튼(13-107)과 같은 말
   changePeriods: { thisMonth: '이번 달', lastMonth: '지난달', thisYear: '올해', all: '전체 기간' },
   changePeriodsLabel: '기간 빠르게 선택',
@@ -501,6 +539,8 @@ export const common = {
   moneyNegative: '금액은 0 이상으로 입력하십시오.',
   moneyTooBig: '금액은 999,999,999,999 까지 입력할 수 있습니다.',
   moneyFraction: '소수점은 두 자리까지입니다.',
+  /** 저장 요청 본문의 글자에 널 문자(U+0000) · 짝이 없는 유니코드 글자가 있을 때(03-decisions 13-427 · 리뷰 R-384) — PostgreSQL 이 거부해 500 이 되던 값 */
+  badCharacter: '사용할 수 없는 글자가 있습니다. 붙여 넣은 값을 삭제하고 직접 입력하십시오.',
   moneyNotNumber: '금액은 숫자로 입력하십시오.',
   // 단가 칸이 받는 통화 밖(03-decisions 13-176 ③, 리뷰 R-90 라) — 목록은 core/domain/price-currency
   priceCurrencyOnly: (codes: readonly string[]) => `통화는 ${codes.join(' · ')} 가운데 하나로 선택하십시오.`,
@@ -529,9 +569,7 @@ export const common = {
    */
   personStatus: { ACTIVE: '재직', ON_LEAVE: '휴직', LEFT: '퇴사' } as Record<string, string>,
   /** 사고 상태. 자산 화면과 보안 사고 화면이 함께 보여 준다(단계 7). NONE 은 표시하지 않는다. */
-  incidentStatus: {
-    NONE: '', SUSPECT_LOST: '분실 의심', INVESTIGATING: '조사 중', LOST: '분실',
-  } as Record<string, string>,
+  incidentStatus: INCIDENT_STATUS,
   /** 계약 결제 주기(13-217 — "월간 비용" 과 겹치지 않게 "월 결제 · 연 결제"). 계약 화면과 월간 내보내기의 계약·비용 파일이 함께 쓴다(단계 8 에서 cost 에서 올렸다). */
   contractCycle: { ANNUAL: '연 결제', MONTHLY: '월 결제', ONETIME: '일회성' } as Record<string, string>,
   /** 보안 사고 종류(03-flows 8, 03-decisions 13-286 · 리뷰 R-240). 보안 사고 탭 · 신고 화면 · 자산 상세 머리가 같은 말을 쓴다 */
@@ -622,13 +660,13 @@ const TRANSITION_DO: Record<'asset' | 'person', Record<string, string>> = {
  * 예: 재고인 자산만 할당할 수 있습니다. 지금 상태는 사용 중입니다.
  */
 export function transitionText(d: {
-  subject: 'asset' | 'person'; action: string; from: string; allowed: readonly string[]; incident: string | null
+  subject: 'asset' | 'person'; action: string; from: string; allowed: readonly string[]; incident: string | null; incidentKind?: string | null
 }): string {
   const status = d.subject === 'asset' ? common.opStatus : common.personStatus
   const name = (s: string) => status[s] ?? '다른 상태'
   const verb = TRANSITION_DO[d.subject][d.action] ?? '처리할'
   if (d.incident && d.incident !== 'NONE') {
-    return `${common.incidentStatus[d.incident] || '사고'} 상태인 자산은 ${verb} 수 없습니다. 보안 사고 판정을 먼저 끝내십시오.`
+    return `${incidentTag(d.incident, d.incidentKind) || '사고'} 상태인 자산은 ${verb} 수 없습니다. 보안 사고 판정을 먼저 끝내십시오.`
   }
   // 퇴사는 상태 바꾸기로 되돌리지 않는다 — 임직원 상세의 "퇴사 되돌리기"(03-flows 18, R-23)
   if (d.subject === 'person' && d.from === 'LEFT') {
@@ -665,7 +703,7 @@ export const authText = {
   tooMany: (sec: number) => `시도가 잦아 잠시 막혔습니다. ${sec}초 뒤에 다시 시도할 수 있습니다.`,
   waitButton: (sec: number) => `${sec}초 뒤 다시 시도`,
   /** 401 — 로그인하지 않았거나, 세션이 끝났다(유휴 30분 · 로그인 뒤 8시간, 07-permissions "세션 정책"). api 응답 본문에 실린다. */
-  signInRequired: '로그인이 필요합니다. 세션이 끝났으면 다시 로그인하십시오.',
+  signInRequired: '로그인이 만료되었습니다. 새 탭에서 로그인한 뒤 다시 시도하십시오.',
   /** 403 · `CROSS_ORIGIN` — 다른 출처에서 온 변경 요청(07-permissions "변경 api 는 같은 출처만", 03-decisions 13-46). api 응답 본문에 실린다. */
   crossOrigin: '다른 출처에서 온 변경 요청은 받지 않습니다. K-ITAM 화면에서 다시 시도하십시오.',
   /** 멀티 디바이스(screens "로그인" 동시 로그인 · 멀티 디바이스, 13-348 · 리뷰 R-292) — 비밀번호 단계를 지나 기기 확인으로 간다(화면에 보이지 않는다) */
@@ -694,6 +732,8 @@ export const authText = {
 
 /** 기기 등록 화면의 글(screens "기기 등록", 13-348 ④ · 리뷰 R-292). 오류 문구는 위 `authText` 그대로다 */
 export const deviceRegisterText = {
+  /** 탭 제목(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+  tabTitle: '기기 등록',
   hint: '관리자에게 등록 코드 요청',
   code: '기기 등록 코드',
   submit: '등록',
@@ -702,6 +742,8 @@ export const deviceRegisterText = {
 
 /** 로그인 화면의 글(screens "로그인" 입력 편의 · 다듬기, 03-decisions 13-191, 리뷰 R-108). 실패 · 대기 문구는 위 `authText` 그대로다. */
 export const loginText = {
+  /** 탭 제목 "로그인 · K-ITAM"(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357). 카드 제목은 제품 이름 그대로다 */
+  tabTitle: '로그인',
   /** 칸이 이메일을 받는다 — 이름표 "아이디" 를 "이메일" 로(13-191) */
   email: '이메일',
   password: '비밀번호',
@@ -852,6 +894,17 @@ export const ipNoticeText = {
  * PC 보안 상태(03-decisions 13-278 ④ · 리뷰 R-231, 06-glossary 화면 표기 단어집). 자산 상세 "보안 상태" 줄 · 목록 태그 · 오늘 할 일 ·
  * 일반 설정 › 외부 연동 줄이 같은 말을 쓴다.
  */
+/** OS 선택 칸(docs/screens/lifecycle.md "OS 선택" · screens/eol "설치 가능한 최신 OS 의 선택", 13-450 · 리뷰 R-420) — 자산 등록 · 수정과 모델별 설치 가능한 최신 OS */
+export const osPickText = {
+  none: '—',
+  free: '직접 입력',
+  freeName: 'OS 이름',
+  auto: '자동',
+  mismatch: (version: string) => `상세 버전은 ${version}의 번호입니다.`,
+  /** 상세 버전 칸 안의 글 — OS 에 따라 변경한다. 선택하기 전은 Windows 의 예 */
+  detailHint: { windows: '예: 26100.10253', macos: '예: 26.2', ubuntu: '예: 24.04.1' } as Record<string, string>,
+}
+
 /** OS 에디션의 화면 이름(screens/eol "OS 표기", 13-417 ③) — 보안 지원 종료 목록 · 자산 상세가 함께 쓴다. 이름 아래 보조 글자 */
 export const osEditionText: Record<OsEdition, string> = {
   w: 'Home · Pro',
@@ -1152,6 +1205,7 @@ export const settingsText = {
   cancel: '취소',
   leaveTitle: '저장하지 않은 변경이 있습니다',
   leaveBody: (n: number) => `다른 화면으로 이동하면 변경한 ${n}건이 반영되지 않습니다. 저장하지 않고 이동하시겠습니까?`,
+  leaveEdit: '다른 화면으로 이동하면 입력한 값이 저장되지 않습니다.',
   leaveStay: '계속 수정',
   leaveGo: '저장하지 않고 이동',
   // 메신저 연결(13-281, 리뷰 R-234) — 메신저 칸 · 웹훅 주소 칸 · 연결 상태 줄(13-278 외부 연동 줄 꼴) · 테스트 발송
@@ -1348,6 +1402,7 @@ export const adminText = {
   previewCount: (n: number) => `저장하면 소속 인원 ${n}명의 권한이 함께 변경됩니다.`,
   previewNone: '실제 권한이 변경되는 사람이 없습니다.',
   colName: '이름',
+  colItem: '항목',
   colBefore: '변경 전',
   colAfter: '변경 후',
   noChange: '변경 없음',
@@ -1477,6 +1532,23 @@ export const frameText = {
   themes: { light: '라이트', dark: '다크', system: '기기 설정 따름' },
 }
 
+/**
+ * 오류 화면의 글(docs/screens/core-login.md "오류 화면", 03-decisions 13-404 · 리뷰 R-357). 404 의 네 경우(없는 주소 · 삭제된 항목 ·
+ * 권한이 없는 화면 · 꺼진 기능)는 같은 문구다 — 구분하면 대상의 존재 여부가 노출된다. 503 은 접속 차단 안내와 같은 텍스트 응답이다.
+ * 500 · 503 문장은 2027-01-01 기획 확정(쓰지 않는 말 "오류가 발생했습니다" 를 피함 — 06-glossary-retired)
+ */
+export const errorText = {
+  notFoundTitle: '화면을 찾을 수 없습니다',
+  notFoundDesc: '삭제되었거나 볼 수 있는 권한이 없는 화면입니다.',
+  failedTitle: '화면을 표시하지 못했습니다',
+  failedDesc: '잠시 뒤 다시 시도하십시오.',
+  retry: '다시 시도',
+  /** 503 — 화면 요청의 텍스트 한 줄(접속 차단 안내와 같은 형식) */
+  unavailable: '화면을 표시하지 못했습니다. 잠시 뒤 다시 시도하십시오.',
+  /** 503 — api 응답의 message(내보내기 · 첨부가 이미 쓰는 문장) */
+  unavailableApi: '처리하지 못했습니다. 잠시 뒤 다시 시도하십시오.',
+}
+
 /** 변경 이력 화면의 글(screens "변경 이력", 리뷰 R-248 — 화면 파일에서 옮김). 작업명 · 대상 종류의 말은 06-glossary "변경 이력의 작업명" */
 export const changesText = {
   title: '변경 이력',
@@ -1512,6 +1584,20 @@ export const changesText = {
  * CSV 가져오기 진행 화면의 공통 글(screens/integrity "가져오기 공통", 13-387 ③ · 리뷰 R-321). 다섯 종류가 같은 단계 이름 · 버튼 · 단위를 쓴다.
  * 파일의 줄은 모두 "행"이다.
  */
+/**
+ * 모르는 열의 이름 — 이름이 비어 있는 열은 엑셀의 열 문자로 적고, 이어진 열은 한 괄호로 묶는다: `F열 · G열(이름 없음)`
+ * (screens/integrity "제외되는 열의 안내", 13-455 · 리뷰 R-423)
+ */
+function unknownNames(cols: readonly UnknownColumn[]): string {
+  return cols
+    .map((c, i) => {
+      if (typeof c === 'string') return c
+      const last = typeof cols[i + 1] !== 'object'
+      return `${c.letter}열${last ? '(이름 없음)' : ''}`
+    })
+    .join(' · ')
+}
+
 export const importFlowText = {
   steps: ['예시 파일 다운로드', '파일 업로드', '미리보기', '적용'] as readonly string[],
   stepsLabel: '진행 단계',
@@ -1524,6 +1610,9 @@ export const importFlowText = {
   noFile: 'CSV 파일을 선택해야 합니다.',
   row: (n: number) => `${n}행`,
   more: (n: number) => `외 ${n}건`,
+  /** 이름이 다른 열(screens/integrity "제외되는 열의 안내", 리뷰 R-415) — 이름이 셋을 넘으면 "외 n개" */
+  unknown: (cols: readonly UnknownColumn[]) =>
+    `모르는 열 ${cols.length}개 · ${unknownNames(cols.slice(0, 3))}${cols.length > 3 ? ` 외 ${cols.length - 3}개` : ''} — 가져오지 않습니다.`,
   /** 적용 버튼 — 빼는 행이 있으면 "충돌 n행 · 오류 n행을 빼고 m건 적용"(0 인 항목은 생략) */
   apply: (skip: readonly { label: string; n: number }[], m: number, unit: string) => {
     const left = skip.filter((s) => s.n > 0).map((s) => `${s.label} ${s.n}행`)
@@ -1533,3 +1622,20 @@ export const importFlowText = {
   off: '적용',
   cancel: '취소',
 }
+
+/**
+ * 메신저 설정의 확인 창(confirm-0101 "새로 표시하는 곳", 03-decisions 13-431 · 리뷰 R-389). 영향 줄은 서버가 고른다 — 저장된 것만 적는다.
+ */
+export const messengerConfirmText = {
+  webhookTitle: '웹훅 주소를 삭제합니까?',
+  channelTitle: (name: string) => `'${name}' 발송 채널을 삭제합니까?`,
+  // 조사는 제품 이름의 끝소리로 — Teams(팀즈)만 '로', Slack · Google Chat · 사용 안 함은 '으로'
+  changeTitle: (label: string) => `메신저를 ${label}${/Teams$/.test(label) ? '로' : '으로'} 변경합니까?`,
+  noSend: '메신저로 알림을 발송하지 않습니다.',
+  envSend: '서버 설정의 웹훅 주소로 발송합니다.',
+  tokenToo: 'Slack 토큰도 삭제됩니다.',
+  changeDrops: (webhook: boolean, channel: boolean) =>
+    webhook && channel ? '저장된 웹훅 주소와 발송 채널이 삭제됩니다.' : webhook ? '저장된 웹훅 주소가 삭제됩니다.' : '저장된 발송 채널이 삭제됩니다.',
+  remove: '삭제',
+  change: '변경',
+} as const

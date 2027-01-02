@@ -8,10 +8,11 @@ export const SEARCH_MAX = 50
 export const SEARCH_LIMIT = 5
 
 /**
- * 앞뒤 공백 · 가운데 `·` 를 무시하고 여러 공백을 하나로 줄인다. 대소문자는 찾는 쪽(`ILIKE`)이 무시한다.
+ * 앞뒤 공백을 무시하고 여러 공백을 하나로 줄인다. 대소문자는 찾는 쪽(`ILIKE`)이 무시한다. `·` 는 변환하지 않는다 — 저장된
+ * 이름의 `·` 가 그대로이므로 검색어에서만 바꾸면 그 이름을 찾지 못한다(rulebook 03-service "입력 글자의 정규화", 13-441 · 리뷰 R-403).
  * 두 글자에 못 미치면 null — 찾지 않는다.
  */
 export function normalizeSearch(raw: string | null | undefined): string | null {
-  const q = (raw ?? '').replace(/·/g, ' ').replace(/\s+/g, ' ').trim().slice(0, SEARCH_MAX).trim()
+  const q = (raw ?? '').replace(/\s+/g, ' ').trim().slice(0, SEARCH_MAX).trim()
   return q.length >= SEARCH_MIN ? q : null
 }

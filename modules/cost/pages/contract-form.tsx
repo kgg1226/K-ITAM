@@ -14,7 +14,9 @@ import { PersonPickChips, type PickPerson } from '@/core/ui/person-pick'
 import { DAY_RE } from '@/core/domain/day'
 import { contractHref } from '@/core/ui/links'
 import { amount as amountText, rate as rateText } from '@/core/domain/money-view'
+import { readMoneyInput } from '@/core/domain/money-input'
 import { daysBetween } from '@/core/domain/day'
+import { FormGuard, leaveNow } from '@/core/ui/leave-guard'
 
 type SoftwareOpt = { id: string; name: string; plans: { id: string; name: string }[] }
 
@@ -229,7 +231,8 @@ export function ContractForm({
       name: f.name.trim(),
       vendor: f.vendor.trim() || null,
       cycle: f.cycle,
-      amount: f.amount.trim(),
+      // 표시 형식(쉼표 · 그 통화의 기호)을 해석해 보낸다. 해석할 수 없으면 그대로 보내 기존 문구로 거절된다(rulebook/03-service "숫자 입력의 해석")
+      amount: readMoneyInput(f.amount, { currency: f.currency }),
       currency: f.currency,
       startDate: f.startDate,
       endDate: f.endDate,
@@ -241,7 +244,7 @@ export function ContractForm({
       ...(foreign
         ? {
             fxAuto: f.fxAuto,
-            ...(f.fxAuto ? {} : { fxRate: f.fxRate.trim() || null, fxSource: f.fxSource.trim() || null }),
+            ...(f.fxAuto ? {} : { fxRate: readMoneyInput(f.fxRate) || null, fxSource: f.fxSource.trim() || null }),
           }
         : {}),
       softwareIds,
@@ -272,10 +275,12 @@ export function ContractForm({
     }
     const id = contract ? contract.id : (await res.json()).id
     router.push(contractHref(locale, id))
+    router.refresh()
   }
 
   return (
     <form className="contract-form" onSubmit={submit}>
+      <FormGuard />
       {renew && <RenewBars renew={renew} startDate={f.startDate} endDate={f.endDate} months={Number(f.months) || 0} renewDate={f.renewDate} />}
       <div className="contract-form__grid">
         <div className="contract-form__wide">
@@ -536,7 +541,7 @@ export function ContractForm({
         <button type="submit" className="btn btn--primary" disabled={busy}>
           {ko.save}
         </button>
-        <button type="button" className="btn" onClick={() => router.back()}>
+        <button type="button" className="btn" onClick={() => leaveNow(() => router.back())}>
           {ko.cancel}
         </button>
       </div>

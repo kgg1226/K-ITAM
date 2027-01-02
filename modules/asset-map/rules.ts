@@ -13,6 +13,8 @@ export type RecentEvent = {
   /** 사용자 id — 이름과 같은 판정으로 온다(이름이 보일 때만). 같은 이름 판정에만 쓴다(리뷰 R-57) */
   userId?: string | null
   actorId: string | null
+  /** 분실 외 사고 신고의 종류(13-412 · 리뷰 R-366) — 분실이면 없다 */
+  incidentKind?: string
 }
 
 /** 묶은 뒤의 한 줄. `count` 가 2 이상이면 "· N명" 이다 */
@@ -96,13 +98,3 @@ export function nextMapVersion(latest: number | null): number {
   return (latest ?? 0) + 1
 }
 
-/**
- * 경로를 떼고 보이지 않는 글자를 지워 200자로 — 목록과 내려받기 이름에 그대로 나간다(첨부와 같은 꼴). 형식은 확장자로 가르므로
- * 길면 확장자 앞을 자른다.
- */
-export function cleanMapName(name: string): string {
-  const base = (name.split(/[\\/]/).pop() ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim()
-  if (base.length <= 200) return base || 'file'
-  const ext = /\.[A-Za-z0-9]{1,10}$/.exec(base)?.[0] ?? ''
-  return base.slice(0, 200 - ext.length) + ext
-}

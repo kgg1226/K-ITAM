@@ -1182,3 +1182,18 @@ describe('소프트웨어 상세의 계정 목록 한 쪽 — 플랜 칩 · 검�
     expect(mine.pool.map((a) => a.id)).toEqual(mine.rows.map((r) => r.id))
   })
 })
+
+describe('기본 플랜 계정 이동 — 대량(리뷰 R-380)', () => {
+  it('계정 1,000개를 처음 더한 플랜으로 옮기고 계정마다 ACCOUNT_UPDATE 한 줄 · version 증가, 빈 기본 플랜은 지운다', async () => {
+    const sw = await createSoftware(admin, { name: 'Bulkline', vendor: 'Bulkline Inc.', type: 'SAAS', note: null })
+    const def = await prisma.licensePlan.findFirstOrThrow({ where: { softwareId: sw.id, isDefault: true } })
+    const n = 1000
+    await prisma.person.createMany({ data: Array.from({ length: n }, (_, i) => ({ name: `대량 ${i + 1}`, email: `bulk-r380-${i + 1}@example.com` })) })
+    const people = await prisma.person.findMany({ where: { email: { startsWith: 'bulk-r380-' } }, select: { id: true } })
+    await prisma.softwareAccount.createMany({ data: people.map((p) => ({ softwareId: sw.id, planId: def.id, personId: p.id })) })
+    const plan = await createPlan(admin, { softwareId: sw.id, name: '팀', seatTotal: null, unitPrice: null, currency: null, moveDefaultAccounts: true })
+    expect(await prisma.softwareAccount.count({ where: { planId: plan.id, version: 1 } })).toBe(n)
+    expect(await prisma.changeLog.count({ where: { type: 'ACCOUNT_UPDATE', entity: 'software_account' } })).toBe(n)
+    expect(await prisma.licensePlan.count({ where: { id: def.id } })).toBe(0)
+  }, 120_000)
+})

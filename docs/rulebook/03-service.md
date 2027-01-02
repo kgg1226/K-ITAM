@@ -40,7 +40,7 @@ export 하는 service 함수의 이름은 아래 접두어로 시작한다. **�
 | `escalate` | 자동 차단을 영구 차단으로 올림(`BLOCK_PERMANENT`) |
 | `report` · `dismiss` | 분실 신고(`LOST_REPORT`) · 분실 종결(`LOST_DISMISS`). 확정은 `confirm`(`LOST_CONFIRM`) |
 | `check` · `close` | 실사 항목 확인(`AUDIT_CHECK`) · 실사 회차 마감(`AUDIT_ROUND_CLOSE`). 회차 열기는 `create` |
-| `apply` · `discard` · `revert` | CSV 가져오기 적용(`IMPORT_APPLY`) · 버리기(`IMPORT_DISCARD`) · 되돌리기(`IMPORT_REVERT`). 올리기는 `create`(`IMPORT_UPLOAD`). 퇴사 되돌리기(`revertPersonLeft`, `PERSON_STATUS`, R-23)도 `revert` 다. 접속 위치 가져오기의 적용(`applyAccessImport`, `ACCESS_LOCATION_IMPORT`)도 `apply` 다 — 미리보기는 `get` |
+| `apply` · `discard` · `revert` | CSV 가져오기 적용(`IMPORT_APPLY`) · 버리기(`IMPORT_DISCARD`) · 되돌리기(`IMPORT_REVERT`). 올리기는 `create`(`IMPORT_UPLOAD`). 퇴사 취소(`revertPersonLeft`, `PERSON_STATUS`, R-23)도 `revert` 다. 접속 위치 가져오기의 적용(`applyAccessImport`, `ACCESS_LOCATION_IMPORT`)도 `apply` 다 — 미리보기는 `get` |
 | `regrade` | 등급 재산정 |
 | `extend` | 보조저장매체 대여 연장(`LOAN_EXTEND`, 03-flows 28 · 리뷰 R-193) · 반입 연장(`CARRY_EXTEND`, 03-flows 29 · 리뷰 R-194). 예정일만 변경한다 — 일반 필드 수정(`update`)과 구분한다 |
 | `move` | 분류를 다른 상위 아래로 옮김(`CLASS_MOVE`, 03-flows 20) — 상위와 하위 전체의 단계를 변경한다. 이름 · 코드 수정(`update`)과 구분한다. 이동 전 미리보기는 `get`(`getClassMoveImpact`) |
@@ -144,12 +144,12 @@ export const onJobRoleCreate: CreateHook = async (tx, ctx, id, extra) => {
 |---|---|---|
 | `eol_review` (`confirmEol`) | 행 하나가 곧 "누가 언제 무엇으로 확인했다" 는 기록이다. 판정·확인자·시각·확인 당시 OS 를 모두 포함한다 | 2026-11-07 |
 | `cost_accrual` | 월 환산 파생값이다. 원인인 계약·결제 변경이 이미 `change_log` 에 남으므로, 파생값까지 기록하면 계약 1회 수정에 이력 수십 건이 생성된다 | 단계 4 |
-| `plan_seat_month` | 플랜의 월별 좌석 · 단가 파생값이다(02-data-model, 03-decisions 13-121). 원인인 플랜 · 계정 변경(`PLAN_*` · `ACCOUNT_*`)이 이미 `change_log` 에 남고, 변화 없는 달을 옮겨 만드는 작업(`plan-seat-month`)은 변경된 것이 없다 — `cost_accrual` 과 같다 | 2026-12-01 리뷰 R-38 |
+| `plan_seat_month` | 플랜의 월별 시트 · 단가 파생값이다(02-data-model, 03-decisions 13-121). 원인인 플랜 · 계정 변경(`PLAN_*` · `ACCOUNT_*`)이 이미 `change_log` 에 남고, 변화 없는 달을 옮겨 만드는 작업(`plan-seat-month`)은 변경된 것이 없다 — `cost_accrual` 과 같다 | 2026-12-01 리뷰 R-38 |
 | `cpi_rate` | 수집 작업(`cpi-collect`)이 외부에서 받은 소비자물가를 달마다 한 줄 넣는 표다(02-data-model, 03-decisions 13-189). 사람이 실행하지 않고, 이미 있는 달은 변경하지 않으며, 줄마다 받은 시각(`collectedAt`)과 출처(`source`)를 보유하고 있다 — 표 자체가 수집 기록이다. 환율 고시(`fx_rate`)와 같은 성격 | 2026-12-08 리뷰 R-101 |
 | `training_sync_run` | 보안 교육 · 서약 자동 수집(`training-sync`)의 실행 기록이다(02-data-model, 03-decisions 13-290). 사람이 실행하지 않고, 행이 곧 "언제 무엇을 몇 건 받았다 · 실패 이유" 이라는 기록이다 — `cpi_rate` 와 같은 성격. 실제로 넣은 교육 · 서약 줄은 `TRAINING_SYNC` · `PLEDGE_SYNC` 로 `change_log` 에 남긴다 | 2026-12-23 리뷰 R-244 |
 | `training_sync_unknown` | 같은 작업의 마지막 성공 실행에서 원장에 없던 이메일 목록이다. 실행마다 다시 쓰는 파생값이라 `cost_accrual` 과 같다 | 2026-12-23 리뷰 R-244 |
 | `seat_sync_run` | 업무 도구 시트 자동 반영(`seat-sync`)의 실행 기록이다(02-data-model, 03-decisions 13-349 · 리뷰 R-293). 사람이 실행하지 않고, 행이 곧 "언제 무엇을 몇 건 반영했다" 는 기록이다. 반영된 할당 · 해제는 한 건씩 `change_log`(수행자 "자동 수집")에 남는다 | 2026-12-23 |
-| `seat_sync_unmatched` | 같은 작업이 실행마다 다시 쓰는 확인 필요 공급자 배정 목록이다. 파생값이라 `training_sync_unknown` 과 같다. 사람이 연결하면 그 연결(`ACCOUNT_ASSIGN` 등)이 이력에 남는다 | 2026-12-23 |
+| `seat_sync_unmatched` | 같은 작업이 실행마다 다시 쓰는 확인 필요 공급자 할당 목록이다. 파생값이라 `training_sync_unknown` 과 같다. 사람이 연결하면 그 연결(`ACCOUNT_ASSIGN` 등)이 이력에 남는다 | 2026-12-23 |
 | `people_sync_run` | 임직원 자동 반영(`people-sync`)의 실행 기록이다(02-data-model, 03-decisions 13-357 · 리뷰 R-300). `seat_sync_run` 과 같다 — 등록된 사람은 한 명씩 `change_log` `PERSON_CREATE`(수행자 "자동 수집")에 남는다 | 2026-12-25 |
 | `people_sync_seen` | 같은 작업이 실행마다 다시 쓰는 "공급자에서 보인 주소" 기억이다. 파생값이라 `seat_sync_unmatched` 와 같다 | 2026-12-25 |
 | `unlisted_app_run` | 원장에 없는 업무 도구 찾기(`unlisted-apps`)의 실행 기록이다(02-data-model, 03-decisions 13-359 · 리뷰 R-301). `seat_sync_run` 과 같다 | 2026-12-26 |
@@ -247,8 +247,10 @@ CSV 해석은 `core/domain/csv/parse.ts` 로 일원화한다. 내보내기와 �
 | 규칙 | 이유 |
 |---|---|
 | 수식 방지 기호 `'` 는 파서가 제거 | 제거하지 않으면 다시 가져올 때마다 값 앞에 `'` 가 저장된다 |
-| 날짜는 `core/domain/day.ts` 의 함수 하나로 해석 | 모듈마다 정규식을 작성하면 같은 날짜가 가져오기 종류에 따라 오류가 된다 |
+| 날짜는 `core/domain/day.ts` 의 함수 하나로 해석하고, 화면의 날짜 입력 칸(`parseDateInput`)도 같은 함수를 사용(13-455) | 정규식을 따로 작성하면 같은 날짜가 가져오기 종류나 화면에 따라 오류가 된다 |
+| 수식 오류 값(`#N/A` · `#REF!` 등)은 저장하지 않음(13-455) | 찾기 수식으로 작성한 대장에 자주 있는 값이고, 텍스트 칸은 형식 검사가 없어 그대로 저장된다 |
 | 지수 표기(`3.56938E+14`)는 텍스트 칸에 저장하지 않음 | 스프레드시트가 원래 숫자를 잃은 값이라 복구할 수 없다 |
+| CP949 로 해석한 파일의 `?` 는 기존 값과 대조하고, 대조할 수 없으면 저장하지 않음(13-454) | 엑셀은 CP949 에 없는 글자를 `?` 로 대체해 저장한다. 글자를 저장하는 칸이 있는 가져오기를 추가하면 같은 판정 함수를 사용한다 |
 | 내보내기의 열을 추가하거나 값의 표기를 변경하면 왕복 테스트를 함께 확인 | 한쪽만 변경하면 내보낸 파일을 가져올 수 없게 된다 |
 
 ## api 의 책임
@@ -267,6 +269,44 @@ export async function POST(req: Request) {
 
 api 에서 권한을 판정하지 않는다. 경로가 추가될 때마다 검증이 누락될 위험이 커진다.
 
+## 입력 글자의 정규화 (2027-01-01, 13-436)
+
+화면에 같게 표시되는 글자는 저장 값도 같아야 한다. 저장과 비교 전에 `core/domain` 의 함수 하나로 변환한다. 모듈마다 따로 변환하지 않는다.
+
+| 글자 | 변환 |
+|---|---|
+| 분리형 한글(NFD) 등 여러 형식으로 표현되는 글자 | 결합형(NFC) |
+| 폭 없는 공백(U+200B) · BOM(U+FEFF) · 방향 표시(U+200E · U+200F · U+202A ~ U+202E · U+2066 ~ U+2069) · 소프트 하이픈(U+00AD) · 단어 결합(U+2060) | 삭제 |
+| 줄바꿈 없는 공백(U+00A0) · 좁은 공백(U+202F) · 전각 공백(U+3000) 등 유니코드의 공백 문자(`\p{Zs}`) | 일반 공백 |
+| 줄바꿈이 없는 값의 탭과 연속한 공백(13-441) | 공백 하나. 줄바꿈이 있는 값(메모 등)은 그대로 유지한다 |
+
+| 적용 위치 | 대상 |
+|---|---|
+| `core/http` `handler()` | 요청 본문(JSON)의 모든 문자열 |
+| `core/domain/multi-filter.ts` `queryText` | 주소의 조회 조건과 검색어 |
+| `core/domain/csv/parse.ts` `parseCsv` | CSV 의 열 제목과 값 |
+| 파일 이름 정리 함수 | 업로드한 파일의 이름. 경로와 제어 문자를 삭제하고, 200자를 넘으면 확장자를 유지하고 이름을 자른다 |
+
+- 저장 값에는 호환 정규화(NFKC)를 사용하지 않는다. 전각 문자와 원문자가 다른 글자로 변환된다. 판정용 비교에서 사용하는 기존 코드(`unlisted-apps.ts` · `report-flags.ts`)는 유지한다.
+- 폭 없는 결합 문자(U+200C · U+200D)는 유지한다. 이모지와 일부 언어의 표기에 필요하다.
+- 검색어의 `·` 는 변환하지 않는다. 저장된 이름의 `·` 가 그대로이므로 검색어에서만 변환하면 그 이름을 찾을 수 없다(13-441).
+- 비밀번호는 정규화하지 않는다. 이미 저장한 해시와 달라져 로그인할 수 없게 된다. 비밀번호는 Better Auth 경로로만 전송되어 위 위치를 거치지 않는다.
+- 외부 연동의 응답과 업로드 양식의 메모 칸(네트워크 구성도의 변경된 점 · 보안 조항의 메모)은 대상이 아니다. 메모 칸의 값은 검색과 중복 확인에 사용하지 않는다.
+
+## 숫자 입력의 해석 (2027-01-01, 13-440)
+
+금액 · 환율 · 시트 수는 화면에 표시되는 형식으로 붙여 넣는 경우가 많다. `core/domain/money-input.ts` 의 함수 하나로 해석하고, 화면은 저장 요청과 환산 줄에, CSV 가져오기는 판정에 사용한다. api 의 검사(`zMoney` · `zWon` · `zFxRate`)는 쉼표와 기호가 없는 값만 허용한다.
+
+| 입력 | 처리 |
+|---|---|
+| 앞뒤 공백, 세 자리마다 있는 쉼표 | 제외한다 |
+| 그 칸에서 선택한 통화의 기호(`currencySymbol`) 또는 통화 코드, 원화의 "원" | 제외한다. 부호는 기호 앞에 있어도 된다(`-₩12,000`) |
+| 원 단위 칸과 시트 수의 `.00` | 제외한다. 0이 아닌 소수는 반올림하지 않고 거절한다 |
+| 다른 통화의 기호, 세 자리가 아닌 쉼표(`12,00`), 그 밖의 글자 | 변환하지 않고 그대로 전송해 기존 문구로 거절한다 |
+
+- 입력 중에 글자를 삭제하지 않는다. 구매가 칸의 쉼표만 예외다(13-407). 삭제하면 사용자가 입력한 값과 다른 숫자가 오류 없이 저장된다.
+- `type="number"` 를 사용하지 않는다. 붙여 넣은 쉼표와 기호를 브라우저가 먼저 삭제해 위 규칙을 적용할 수 없다(Chromium 은 `12,00` 을 `1200` 으로 변환한다). 원 단위 칸과 시트 수는 `inputmode="numeric"`, 소수를 허용하는 칸은 `inputmode="decimal"` 이다.
+
 ## 에러
 
 | 상황 | 발생시킬 오류 | 응답 |
@@ -274,6 +314,7 @@ api 에서 권한을 판정하지 않는다. 경로가 추가될 때마다 검�
 | 없음 | `NotFound` | 404 |
 | 권한 없음 | `Forbidden` | 404 |
 | 입력 오류 | zod 오류 | 400 |
+| 저장할 수 없는 글자(널 문자 · 짝이 없는 서로게이트) | `core/http` 가 요청 본문에서 일괄 판정한다. api 마다 검사하지 않는다(13-427 ⑤) | 400 |
 | 상태 전이 불가 | `TransitionDenied` (`Conflict` 의 하위 타입) | 409 |
 | 참조 남음 · 먼저 수정됨 등 그 밖의 충돌 | `Conflict` | 409 |
 

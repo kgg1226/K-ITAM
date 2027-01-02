@@ -9,6 +9,7 @@ import {
 import { isIpRestricted } from '@/core/domain/auth/policy'
 import { parseVisibility } from '@/core/domain/auth/visibility'
 import { parseFeaturesOn } from '@/core/domain/features'
+import { sameText } from '@/core/infra/text-match'
 
 /** 트랜잭션 안에서도 밖에서도 부른다. */
 export type Db = Prisma.TransactionClient | typeof prisma
@@ -81,7 +82,7 @@ export async function ctxOfUser(db: Db, u: UserRow): Promise<Ctx> {
     u.personId
       ? Promise.resolve(null)
       : db.person.findFirst({
-          where: { email: { equals: u.email.trim(), mode: 'insensitive' }, status: { in: [...LINKABLE_STATUS] } },
+          where: { email: sameText(u.email.trim()), status: { in: [...LINKABLE_STATUS] } },
           select: { id: true },
         }),
   ])
@@ -143,7 +144,7 @@ export async function linkedUsersByPerson(db: Db, personIds?: readonly string[])
     where: {
       OR: [
         { personId: { in: [...ids] } },
-        { personId: null, email: { in: [...byEmail.keys()], mode: 'insensitive' } },
+        { personId: null, email: sameText([...byEmail.keys()]) },
       ],
     },
     select: { id: true, personId: true, email: true },

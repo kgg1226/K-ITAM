@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { usePathname } from 'next/navigation'
 import { signOut } from '@/lib/auth-client'
+import { forgetLists } from './list-return'
 import { currentMatch, stripLocale, type NavMatch } from '@/core/domain/nav'
 import type { NavLink } from '@/core/slots'
 import type { BellDto } from '@/core/app/notify/inbox'
@@ -10,6 +11,8 @@ import { topBarText as t } from '@/core/locales/ko'
 import { showDate } from './date'
 import { Icon } from './nav-icon'
 import { GlobalSearch } from './global-search'
+import { useKeepInView } from './keep-in-view'
+import { leaveNow, leaveThen } from './leave-guard'
 import { TASK_GUIDE_EVENT, type TaskView } from '@/core/domain/task-guide'
 
 export type Me = { name: string; email: string; roleLabel: string }
@@ -43,6 +46,9 @@ export function TopBar({
   const trail = currentMatch(stripLocale(usePathname() ?? '/'), matches)?.trail ?? []
   const [open, setOpen] = useState<'bell' | 'profile' | null>(null)
   const root = useRef<HTMLDivElement>(null)
+  // 폰 너비에서 종 · 프로필 상자가 왼쪽 밖으로 나가지 않게(리뷰 R-404)
+  const bellPop = useKeepInView<HTMLElement>(open === 'bell')
+  const mePop = useKeepInView<HTMLElement>(open === 'profile')
 
   useEffect(() => {
     if (!open) return
@@ -65,7 +71,9 @@ export function TopBar({
   async function logout() {
     // 로그아웃은 기록하지 않는다 — 세션만 지운다(05-questions U1-4).
     await signOut().catch(() => null)
-    window.location.assign(href('/login'))
+    // 목록 주소에 검색어(사람 이름)가 들어갈 수 있어 로그아웃 때 삭제한다(13-439 · 리뷰 R-400)
+    forgetLists()
+    leaveNow(() => window.location.assign(href('/login')))
   }
 
   return (
@@ -96,7 +104,7 @@ export function TopBar({
               <Icon name="bell" />
               {badge && <span className="top__dot">{badge}</span>}
             </button>
-            <section className={open === 'bell' ? 'pop pop--bell' : 'pop pop--bell pop--closed'} aria-label={t.bellTitle}>
+            <section ref={bellPop} className={open === 'bell' ? 'pop pop--bell' : 'pop pop--bell pop--closed'} aria-label={t.bellTitle}>
               <div className="pop__head">
                 <strong>{t.bellTitle}</strong>
                 <span className="pop__muted">{t.unread(bell.unread)}</span>
@@ -143,7 +151,7 @@ export function TopBar({
             </span>
             <Icon name="chevron" size={12} />
           </button>
-          <nav className={open === 'profile' ? 'pop pop--me' : 'pop pop--me pop--closed'} aria-label={t.profileTitle}>
+          <nav ref={mePop} className={open === 'profile' ? 'pop pop--me' : 'pop pop--me pop--closed'} aria-label={t.profileTitle}>
             <div className="pop__who">
               <strong>{me.name}</strong>
               <span className="pop__mono">{me.email}</span>
@@ -170,7 +178,7 @@ export function TopBar({
               {t.password}
             </a>
             <hr />
-            <button type="button" className="pop__item" onClick={logout}>
+            <button type="button" className="pop__item" onClick={() => leaveThen(() => { void logout() })}>
               <Icon name="logout" />
               {t.logout}
             </button>

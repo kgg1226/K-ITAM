@@ -25,6 +25,9 @@ function flatten(nodes: ClassNodeDto[], depth = 0): { node: ClassNodeDto; depth:
   return nodes.flatMap((n) => [{ node: n, depth }, ...flatten(n.children, depth + 1)])
 }
 
+/** 브라우저 탭 제목 — 화면 머리와 같은 상수(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+export const metadata = { title: ko.attrTitle }
+
 /**
  * 속성 정의(screens "속성 정의"). 분류를 고르면 표가 나오고, 줄 끝의 "수정" 이 `?edit=` 로 **오른쪽에 속성 수정 칸**을 연다
  * (리뷰 R-43, 03-decisions 13-60 · 13-69 · 13-95, 기준 그림 U5). 삭제는 줄 끝 ⋯ 안이다 — 빨간 단추로 목록을 덮지 않는다.

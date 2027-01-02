@@ -32,7 +32,7 @@ import { common } from '@/core/locales/ko'
  */
 export function DateInput({
   id, name, value, defaultValue, onChange, month = false, required, disabled, commitOnLeave = false, min, minMessage, placeholder,
-  'aria-describedby': describedBy, 'aria-label': label,
+  'aria-describedby': describedBy, 'aria-label': label, invalid = false,
 }: {
   id?: string
   name?: string
@@ -52,6 +52,8 @@ export function DateInput({
   placeholder?: string
   'aria-describedby'?: string
   'aria-label'?: string
+  /** 밖에서 판정한 틀림(기간 역순 · 100년 초과, 13-425) — `aria-invalid="true"` 를 켠다. 칸의 테두리 색은 바꾸지 않는다 */
+  invalid?: boolean
 }) {
   const shown = (iso: string) => (iso ? showDate(iso) : '')
   const outer = value ?? defaultValue ?? ''
@@ -152,7 +154,7 @@ export function DateInput({
         }}
         required={required}
         disabled={disabled}
-        aria-invalid={shownInvalid || undefined}
+        aria-invalid={invalid || shownInvalid || undefined}
         aria-describedby={describedBy}
         aria-label={label}
         data-commit={commitOnLeave ? '' : undefined}
@@ -167,7 +169,7 @@ export function DateInput({
         그 자리에서 열리게 하고, 보이지 않고 눌리지 않게 둔다. 폭 · 높이를 0 으로 두지 않는다 — 그리지 않는 칸은 달력을 열 수 없다
       */}
       <input
-        ref={picker} type={month ? 'month' : 'date'} className="date-field__native" tabIndex={-1} aria-hidden="true"
+        ref={picker} type={month ? 'month' : 'date'} className="date-field__native" data-leave-skip tabIndex={-1} aria-hidden="true"
         min={min} onChange={picked} disabled={disabled}
         style={{
           position: 'absolute', left: 0, bottom: 0, width: '100%', height: 1, margin: 0, padding: 0, border: 0,

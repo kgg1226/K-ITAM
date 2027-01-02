@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { overflowsX, settleAudit, uniqueTag, watchErrors } from './helpers'
+import { gotoAuditRow, overflowsX, settleAudit, uniqueTag, watchErrors } from './helpers'
 
 /**
  * 단계 7 완료 조건을 화면으로 고정한다 — **실사를 한 회차 돌릴 수 있고, CSV 를 넣었을 때 충돌이
@@ -56,7 +56,8 @@ test('CSV — 신규는 등록하고, 한쪽만 맞는 행은 충돌로 잡아 �
   ])
   const kinds = page.locator('.import__table tbody tr td:nth-child(2)')
   await expect(kinds).toHaveText(['충돌 — 건너뜀', '변경', '충돌 — 건너뜀'])
-  await expect(page.locator('.import .band--info')).toContainText('사고 상태')
+  // 변경하지 않는 필드 — 파일에 있는 열만 센다(리뷰 R-415)
+  await expect(page.locator('#import-ignored summary')).toHaveText('변경하지 않는 필드 1')
   await applyHere(page)
   await expect(page.locator('.import__conflicts li')).toHaveCount(2)
 
@@ -135,6 +136,7 @@ test('실사 — 회차를 열어 확인하고 마감하면 지난 회차에 남
   const name = `E2E 실사 ${t}`
   await page.fill('.audit__open input', name)
   await page.click('.audit__open button[type=submit]')
+  await gotoAuditRow(page, S)
 
   const item = page.locator('.audit__table tr').filter({ hasText: S })
   await expect(item).toHaveCount(1, { timeout: 15_000 })

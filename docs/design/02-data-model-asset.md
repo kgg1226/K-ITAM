@@ -1,6 +1,6 @@
 # 02 데이터 모델 — 자산 · 점검 · 사고
 
-> v1.3 · 2026-12-31 · `osEdition` 의 값과 종료일이 발표되지 않은 릴리스의 저장을 정정(13-417) · `02-data-model.md` 에서 분리했다(03-decisions 13-382). 다른 절의 위치는 그 문서의 "문서 구성" 표에 있다.
+> v1.6 · 2027-01-02 · 목록에서 선택한 OS 의 저장 형식(13-450). v1.5 · 2027-01-02 · `osDetail` · `osDetailAt`(13-444). v1.4 · 2027-01-01 · `repairAfterReturn`(13-435). v1.3 · 2026-12-31 · `osEdition` 의 값과 종료일이 발표되지 않은 릴리스의 저장을 정정(13-417) · `02-data-model.md` 에서 분리했다(03-decisions 13-382). 다른 절의 위치는 그 문서의 "문서 구성" 표에 있다.
 
 ### asset — 자산 · ISMS-P 2.1.3
 
@@ -17,11 +17,12 @@
 | incidentStatus | enum | NONE / SUSPECT_LOST / INVESTIGATING / LOST |
 | incidentKind | enum? | **사고 종류**(2026-12-20, 03-decisions 13-286 — 리뷰 R-240). LOSS / MALWARE / LEAK / CARRY / OTHER. 신고 때 채우고(실사 승격은 LOSS), 사고 상태가 NONE 으로 복귀하면 비운다. 이력의 전 · 후에 함께 남아 "올해 종류별 건수" 를 집계한다. 마이그레이션은 사고 상태가 NONE 이 아닌 자산을 LOSS 로 채운다. 컬럼이 없던 때의 이력은 분실로 읽는다 |
 | auditUnchecked | boolean | 실사 미확인 |
+| repairAfterReturn | boolean | **회수한 뒤 수리 중**(2027-01-01, 03-decisions 13-435 · 리뷰 R-394). 초기화 필요에서 수리 입고하면 참, 수리를 완료하면 거짓이다. 기본값은 거짓이고 수리 중이 아닌 자산에서는 참일 수 없다(DB 검사 제약). 수리 완료와 퇴사 처리의 판정은 `docs/flows/lifecycle.md` "회수한 기기의 수리" |
 | warrantyUntil | date? | **무상 수리(보증) 만료** — 제조사 무상 A/S 가 끝나는 날(화면 이름, 2026-12-01 13-97). 상태가 아님. 지나도 사용 중 |
 | eolUntil | date? | **내용연수 만료** — 회계상 쓰는 기간이 끝나는 날(13-97). 상태가 아님. 이름의 `eol` 은 보안 지원 종료(`eol` 모듈)와 다르다 — 코드 이름은 변경하지 않는다 |
 | holderId | uuid? | person |
-| sharedOrgId | uuid? | organization. **공용 자산의 사용 조직**(2026-12-24, 03-decisions 13-321 · 리뷰 R-273). 회의실 PC · 복합기처럼 여럿이 쓰는 기기를 사람 대신 "공용" 에 배정하면 `holderId` 를 비우고 이 컬럼에 사용 조직을 기재한다. **`holderId` 와 함께 찰 수 없다**(DB 검사 제약). 회수 접수 때는 그대로 두고 초기화 완료 · 폐기 때 비운다(03-flows 6 "공용 배정"). 공용 자산이 있는 조직은 삭제하지 못한다(`RESTRICT`, 조직 삭제가 "공용 자산이 n대 있어 삭제할 수 없습니다." 로 차단함 — 리뷰 385) |
-| loanApproverId? · loanReason? · loanDueAt? | **지금 대여**(2026-12-17, 03-decisions 13-255 — 리뷰 R-193). 보조저장매체 표시 분류의 자산을 배정할 때 채우고(승인자 = `person.id`, 사유 200자, 반납 예정일 date) 회수할 때 비운다. 연장은 `loanDueAt` 만 변경하고 `asset_event` `LOAN_EXTEND` 에 남긴다. 연장 횟수는 지금 배정 뒤의 `LOAN_EXTEND` 수로 집계한다 |
+| sharedOrgId | uuid? | organization. **공용 자산의 사용 조직**(2026-12-24, 03-decisions 13-321 · 리뷰 R-273). 회의실 PC · 복합기처럼 여럿이 쓰는 기기를 사람 대신 "공용" 에 할당하면 `holderId` 를 비우고 이 컬럼에 사용 조직을 기재한다. **`holderId` 와 함께 찰 수 없다**(DB 검사 제약). 회수 접수 때는 그대로 두고 초기화 완료 · 폐기 때 비운다(03-flows 6 "공용 할당"). 공용 자산이 있는 조직은 삭제하지 못한다(`RESTRICT`, 조직 삭제가 "공용 자산이 n대 있어 삭제할 수 없습니다." 로 차단함 — 리뷰 385) |
+| loanApproverId? · loanReason? · loanDueAt? | **지금 대여**(2026-12-17, 03-decisions 13-255 — 리뷰 R-193). 보조저장매체 표시 분류의 자산을 할당할 때 채우고(승인자 = `person.id`, 사유 200자, 반납 예정일 date) 회수할 때 비운다. 연장은 `loanDueAt` 만 변경하고 `asset_event` `LOAN_EXTEND` 에 남긴다. 연장 횟수는 지금 할당 뒤의 `LOAN_EXTEND` 수로 집계한다 |
 | carryOutAt? · carryOutReason? · carryOutMemo? · carryOutApproverId? · carryInDueAt? | **지금 반출**(2026-12-17, 03-decisions 13-256 — 리뷰 R-194). 반출 기록 때 채우고(사유 `REPAIR` · `INSTALL` · `TRIP` · `OTHER`, `OTHER` 면 메모 필수 200자, 승인자 = `person.id`) 반입 기록 때 비운다. 연장은 `carryInDueAt` 만 변경하고 `CARRY_EXTEND` 에 남긴다. 운영 상태와 무관 |
 | purchasePrice | bigint? | **개별 구매가**(원, 2026-11-24, 03-decisions 7-3). 이 자산을 참조하는 일회성 구매 계약이 **없을 때만** 쓴다. 계약을 연동하면 값은 그대로 두되 쓰지 않는다 — 연동을 해제하면 다시 쓰인다. 쓰고 수정하는 것은 `cost` 의 "구매 정보" 조각이며 `cost` 수정 권한이 있어야 한다(07-permissions). 변경하면 `asset_event`(`FIELD_CHANGE` — 03-flows 의 이력 종류 목록, 전 · 후에 자산 전체)에 남는다. 쓰기는 core 인터페이스 `core/app/asset/purchase.ts` 다(단계 U-7) |
 | purchasedAt | date? | 개별 취득일(화면 · CSV 이름 "취득일", 2026-11-25). 위와 같다 |
@@ -29,13 +30,15 @@
 | managerId | uuid? | person. **관리 책임자**(2026-11-23, 03-decisions U-9). 담당자는 이 자산을 수정·할당·회수할 수 있다(07-permissions). 변경하면 `asset_event`(`MANAGER_CHANGE`)에 남는다. 담당자가 퇴사해도 **비우지 않는다** — 자산 목록의 "관리 책임자 재지정 필요" 필터에 올라온다(03-flows 10 "퇴사와 계정 회수" 와 같은 방식) |
 | managerPendingId | uuid? | person. **이관을 기다리는 관리 책임자**(2026-11-24, 03-decisions 8-3). 최고 관리자가 지정하면 여기에 저장되고, 받는 사람이 "이관 확인" 을 클릭하면 `managerId` 로 옮기고 비운다. 그 전까지는 지금 관리 책임자가 그대로 담당한다(03-flows 21 "관리 책임자 지정과 이관 확인") |
 | ciaC / ciaI / ciaA | int | 1~3 |
-| ciaSource | enum | INHERITED / MANUAL. 직무 등급 변경 시 갱신 대상 판별. **배정은 MANUAL 도 덮어쓴다** (03-flows 6) |
+| ciaSource | enum | INHERITED / MANUAL. 직무 등급 변경 시 갱신 대상 판별. **할당은 MANUAL 도 덮어쓴다** (03-flows 6) |
 | inheritedFrom | uuid? | 등급의 출처인 `job_role`. 재고가 되면 비움 |
 | version | int | 낙관적 잠금. 저장할 때마다 1 올라감 |
 | model | string? | 제조사 모델명. `hw_support` 조인 키 |
 | osProduct | string? | macos / windows / ubuntu. `os_eol` 조인 키 |
 | osRelease | string? | 26 / 11-25h2 |
-| osEdition | string? | 입력한 값 그대로. 비교할 때 `os_eol.edition` 의 값으로 통일한다(`docs/flows/eol.md` "입력한 표기의 대조") |
+| osEdition | string? | 목록에서 선택하면 `os_eol.edition` 의 값(`w` · `e` …), 직접 입력과 CSV 는 입력한 값 그대로(13-450 · R-420). 비교할 때 `os_eol.edition` 의 값으로 통일한다(`docs/flows/eol.md` "입력한 표기의 대조") |
+| osDetail | string? | OS 상세 버전(빌드 번호) — `26100.10253` · `22.04.5`. 판정에는 사용하지 않는다(13-444 · R-414, 규칙은 `docs/flows/eol.md` "OS 상세 버전과 기록일") |
+| osDetailAt | date? | 현재 상세 버전이 처음 기록된 날. `osDetail` 과 함께 있거나 함께 비어 있다(DB 검사 제약) |
 
 OS 세 컬럼과 `model` 을 `attrs` 에 넣지 않고 고정 컬럼으로 둔 이유는 **`os_eol` · `hw_support` 와 조인해야 하기 때문**이다. `attrs` 의 키는 분류마다 사용자가 자유롭게 정하므로 고정 조인 키가 될 수 없다. PC 관리 프로그램 연동(13-278, `endpoint_status`)을 켠 설치처는 매일 수집이 OS 두 컬럼(`osProduct` · `osRelease`)을 덮어쓰고 자산 이력에 이전 → 새를 남긴다. 연동하지 않은 설치처와 수집 대상이 아닌 자산은 등록 때 직접 기재한다.
 
@@ -79,7 +82,7 @@ id, product, release, **edition**, label, eolDate, policyLink?, fetchedAt
 
 **에디션은 API 가 주는 모양 그대로 저장한다.** `home`·`pro`·`enterprise` 로 변경하지 않는다 — 실제 데이터에 접미사가 없는 릴리스(`10-22h2`, `8.1`, `7-sp1` 등 11건)와 LTSC·IoT 변종(7건)이 있어 세 값으로는 표현되지 않는다. 변경하면 그 18건이 조인에서 누락되거나 다른 릴리스 날짜로 판정된다. `(E)` 는 Enterprise · Education 계열, `(W)` 는 Home · Pro 계열이다. API 문서에는 설명이 없으나, 실제 응답(2026-11-06)의 `11-26h2-w` 2028-10-10 · `11-26h2-e` 2029-10-09 가 Microsoft 의 [Windows 11 릴리스 정보](https://learn.microsoft.com/en-us/windows/release-health/windows11-release-information) 에 있는 26H2 의 두 종료일(Home · Pro 열, Enterprise · Education 열)과 일치한다(2026-12-31 확인).
 
-### hw_support — 하드웨어 상위 OS 지원 · ISMS-P 2.10.8 · 2.9.7
+### hw_support — 모델별 설치 가능한 최신 OS · ISMS-P 2.10.8 · 2.9.7
 
 id, model, maxOs, updatedBy, updatedAt
 

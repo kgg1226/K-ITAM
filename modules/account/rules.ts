@@ -4,6 +4,7 @@ import type { PersonDto } from '@/modules/directory/reads'
 import type { AccountPickDto, AccountStatus, AssignChoicesDto, JobRolePickDto, SeatConnectionDto } from './dto'
 import type { IntegrationStatus } from '@/core/domain/integration'
 import { isPriceCurrency } from '@/core/domain/price-currency'
+import { readMoneyInput, readSeatInput } from '@/core/domain/money-input'
 import { isRealDay } from '@/core/domain/day'
 import { ko } from './locales/ko'
 
@@ -172,14 +173,19 @@ export const PLAN_ORDER_KEYS = ['order', 'createdAt', 'id'] as const
 // ── 소프트웨어 삭제가 막히는 까닭(03-decisions 13-176 ⑦, 리뷰 R-90 다) ─────────────────
 
 /**
- * 걸린 것을 **다 센 뒤** 한 문장으로 — "지울 수 없습니다 — 플랜 n개 · 계정 n개 · 계약 대상 · 지난 달 비용 기록" 에서 걸린 것만.
+ * 걸린 것을 **다 센 뒤** 한 문장으로 — "삭제할 수 없습니다 — 플랜 n개 · 계정 n개 · 요청 n건 · 직무 기본 n개 · 계약 대상 · 비용 기록" 에서 걸린 것만.
  * 예전에는 하나씩 막아, 플랜을 지우고 다시 누르면 계정으로 · 그다음 계약 대상으로 막혔다. 걸린 것이 없으면 `null`.
  * 플랜은 기본 플랜을 세지 않는다 — 계정이 없으면 함께 지운다(13-123). 비용 기록은 이 달보다 앞선 달 줄만(13-121 ③).
  */
-export function softwareDeleteBlocked(c: { plans: number; accounts: number; contractTargets: number; pastCost: number }): string | null {
+export function softwareDeleteBlocked(c: {
+  plans: number; accounts: number; requests: number; jobDefaults: number; contractTargets: number; pastCost: number
+}): string | null {
   const parts = [
     c.plans > 0 ? ko.deleteBlockPlans(c.plans) : null,
     c.accounts > 0 ? ko.deleteBlockAccounts(c.accounts) : null,
+    // 요청은 처리가 끝난 것도 센다 — 기록이라 함께 지우지 않는다(13-428 ⑥ · 리뷰 R-386)
+    c.requests > 0 ? ko.deleteBlockRequests(c.requests) : null,
+    c.jobDefaults > 0 ? ko.deleteBlockJobDefaults(c.jobDefaults) : null,
     c.contractTargets > 0 ? ko.deleteBlockTarget : null,
     c.pastCost > 0 ? ko.deleteBlockPastCost : null,
   ].filter((p): p is string => p !== null)
@@ -203,9 +209,10 @@ export type PlanFormValues = { name: string; seatTotal: string; unitPrice: strin
 export function planBody(
   f: PlanFormValues, o: { showPrice: boolean; editing: boolean; currencyWas?: string | null },
 ): Record<string, unknown> {
-  const base = { name: f.name.trim(), seatTotal: f.seatTotal.trim() === '' ? null : Number(f.seatTotal) }
+  // 시트 수 · 단가는 표시 형식(쉼표 · 기호)을 해석한다. 해석할 수 없으면 그대로 보내 api 가 거절한다 — 상한 없음(null)으로 바꾸지 않는다(13-440)
+  const base = { name: f.name.trim(), seatTotal: readSeatInput(f.seatTotal) }
   if (!o.showPrice) return o.editing ? base : { ...base, unitPrice: null, currency: null }
-  const unitPrice = f.unitPrice.trim() || null
+  const unitPrice = readMoneyInput(f.unitPrice, { currency: f.currency }) || null
   const keepCurrency = o.editing && unitPrice !== null && f.currency === o.currencyWas && !isPriceCurrency(f.currency)
   return {
     ...base, unitPrice, ...(keepCurrency ? {} : { currency: unitPrice ? f.currency : null }),

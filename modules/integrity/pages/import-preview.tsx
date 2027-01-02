@@ -5,11 +5,15 @@ import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
 import { showDate } from '@/core/ui/date'
+import { ImportTags, ImportUnknown } from '@/core/ui/import-guide'
 import { getImportPreview } from '../service'
 import { columnOf } from '../rules'
 import { ko } from '../locales/ko'
 import { ApplyBar } from './import-actions'
 import { ImportSteps } from './import-steps'
+
+/** 브라우저 탭 제목 — 화면 머리와 같은 상수(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+export const metadata = { title: ko.importTitle }
 
 /**
  * 미리보기(03-flows 14 "미리보기와 적용"). 원본을 **지금의 원장**과 대조해 행마다 판정과 이유를
@@ -54,15 +58,9 @@ export default async function ImportPreviewPage(props: { params: Promise<{ local
             conflict={p.counts.conflict} error={p.counts.error} locale={locale} />
         </>
       )}
-      {p.ignored.length > 0 && (
-        <div className="band band--info" role="note">
-          <div>
-            <b>{ko.importIgnored}</b>
-            {p.ignored.map((x) => <p key={x.column}>{x.column} — {x.reason}</p>)}
-          </div>
-        </div>
-      )}
-      {p.unknown.length > 0 && <p className="form-help">{ko.importUnknown(p.unknown.join(', '))}</p>}
+      {/* 버튼 줄 아래, 표 위 왼쪽 — 파일에 있는 열만 집계하고 0 이면 그리지 않는다(screens/integrity "제외되는 열의 안내", 리뷰 R-415) */}
+      {p.ignored.length > 0 && <ImportTags id="import-ignored" start tags={[{ label: ko.importIgnored, items: p.ignored }]} />}
+      <ImportUnknown columns={p.unknown} />
 
       {ready && (
         <div className="table-scroll">

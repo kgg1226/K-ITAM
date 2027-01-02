@@ -1,6 +1,7 @@
 // 화면과 주고받을 값의 모양. 비용은 조회 자체가 ADMIN 이상이므로
 // 금액 칸을 따로 거르지 않는다 — 이 모듈의 dto 를 받는 사람은 이미 비용 권한이 있다.
 
+import type { UnknownColumn } from '@/core/domain/csv/header'
 import type { PageRange } from '@/core/domain/page-range'
 
 export type ContractCycle = 'ANNUAL' | 'MONTHLY' | 'ONETIME'
@@ -156,6 +157,8 @@ export type PaymentDto = {
   /** 원화 확정 금액. 환불은 음수로 적힌다. */
   amountKrw: string
   note: string | null
+  /** 연결한 월간 비용의 달 `YYYY-MM`(대상 월). 없으면 null */
+  period: string | null
 }
 
 export type AccrualDto = {
@@ -183,6 +186,8 @@ export type AccrualDto = {
   softwareId?: string
   /** 클라우드 사용료 자동 수집이 넣은 달이면 그 시각(13-342 · 리뷰 R-288) — 회색 "자동" 태그 · title. 사람이 고치면 사라진다 */
   autoAt?: string
+  /** 자동 갱신 연장분인가(13-433 ④ · ⑤) — 저장된 행이 아니라 조회할 때 계산한 달이다. `id` 는 `renew:<계약 id>:<월>` 이고 보정할 수 없다 */
+  extended?: boolean
 }
 
 /** 한 달의 두 숫자. 이름을 붙여 보내 "월 비용" 이라는 모호한 말을 쓰지 않게 한다. */
@@ -717,6 +722,8 @@ export type SoftwareRaiseDto = {
 export type PurchaseImportPreviewDto = {
   counts: { updated: number; unchanged: number; contract: number; error: number }
   errors: { rowNo: number; reasons: string[] }[]
+  /** 이름이 다른 열 — 가져오지 않는다. 미리보기가 한 줄로 알린다(screens/integrity "제외되는 열의 안내", 리뷰 R-415) */
+  unknown: UnknownColumn[]
   fingerprint: string
 }
 
@@ -741,3 +748,16 @@ export type ContractCloudDto = {
 /** 계약 등록 · 수정 "연동 계정" 선택 칸의 값 — 다른 계약에 걸린 계정은 그 계약 이름과 함께(비활성 · 이유는 title). 수정 화면은 `takenId` 가 자기면 고를 수 있다 */
 export type CloudAccountOptionDto = { accountId: string; alias: string | null; takenBy: string | null; takenId: string | null }
 export type CloudAccountOptionsDto = { options: CloudAccountOptionDto[]; suggest: { contractId: string; accountId: string } | null }
+
+/**
+ * 소프트웨어 상세 계약 탭의 비교 줄 하나(03-decisions 13-122 · 13-432, screens/cost-software "계약 탭").
+ * 같은 플랜을 덮는 이번 달에 유효한 계약을 합한 것 — `contractIds` 가 둘 이상이면 화면은 목록에서 그 가운데 첫 계약 아래에만
+ * "계약 n건 ₩a · …" 로 한 번 그리고 `names` 를 `title` 에 둔다.
+ */
+export type PlanCompareDto = {
+  contractIds: string[]
+  names: string[]
+  contractKrw: string
+  planKrw: string
+  diffKrw: string
+}

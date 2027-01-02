@@ -6,8 +6,11 @@ import { kstToday } from '@/core/domain/day'
 import type { PaymentDto } from '../dto'
 import { ko } from '../locales/ko'
 import { amount, rate, won } from '@/core/domain/money-view'
+import { readMoneyInput } from '@/core/domain/money-input'
 import { DateInput } from '@/core/ui/date-input'
 import { showDate } from '@/core/ui/date'
+import { ConfirmDialog } from '@/core/ui/confirm-dialog'
+import { FormGuard } from '@/core/ui/leave-guard'
 
 const EMPTY = {
   paidAt: '',
@@ -40,22 +43,28 @@ export function PaymentBlock({
   const [error, setError] = useState('')
   const [f, setF] = useState({ ...EMPTY, paidAt: kstToday() })
   const foreign = currency !== 'KRW'
+  /** 삭제 확인 창(screens/cost "결제 표", rulebook/04-ui "확인 창") — 네이티브 모달이라 닫으면 브라우저가 [삭제]로 포커스를 돌린다 */
+  const [target, setTarget] = useState<PaymentDto | null>(null)
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     setBusy(true)
     setError('')
+    // 표시 형식(쉼표 · 그 통화의 기호 · 원화의 "원" · 원 단위의 .00)을 해석해 보낸다. 해석할 수 없으면 그대로 보내 기존 문구로 거절된다
+    // (rulebook/03-service "숫자 입력의 해석")
+    const foreignText = readMoneyInput(f.amountForeign, { currency })
+    const fxText = readMoneyInput(f.fxRate)
     const res = await fetch('/api/cost/payments', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         contractId,
         paidAt: f.paidAt,
-        amountForeign: foreign && f.amountForeign.trim() ? f.amountForeign.trim() : null,
-        currency: foreign && f.amountForeign.trim() ? currency : null,
-        fxRate: foreign && f.fxRate.trim() ? f.fxRate.trim() : null,
+        amountForeign: foreign && foreignText ? foreignText : null,
+        currency: foreign && foreignText ? currency : null,
+        fxRate: foreign && fxText ? fxText : null,
         fxSource: foreign && f.fxSource.trim() ? f.fxSource.trim() : null,
-        amountKrw: f.amountKrw.trim(),
+        amountKrw: readMoneyInput(f.amountKrw, { currency: 'KRW', whole: true }),
         note: f.note.trim() || null,
         period: f.period.trim() || null,
       }),
@@ -69,6 +78,10 @@ export function PaymentBlock({
     setF({ ...EMPTY, paidAt: kstToday() })
     setOpen(false)
     router.refresh()
+  }
+
+  function ask(p: PaymentDto) {
+    setTarget(p)
   }
 
   async function remove(id: string) {
@@ -85,6 +98,7 @@ export function PaymentBlock({
   }
 
   return (
+    <>
     <section className="contract__block">
       <h2>
         {ko.paymentTitle}
@@ -98,6 +112,7 @@ export function PaymentBlock({
 
       {open && (
         <form className="payment-form" onSubmit={submit}>
+          <FormGuard />
           <div>
             <label htmlFor="paidAt">{ko.colPaidAt}</label>
             <DateInput id="paidAt" required value={f.paidAt} onChange={(v) => setF({ ...f, paidAt: v })} />
@@ -162,6 +177,7 @@ export function PaymentBlock({
             <thead>
               <tr>
                 <th>{ko.colPaidAt}</th>
+                <th className="payments__period">{ko.payPeriod}</th>
                 <th className="num">{ko.colAmountKrw}</th>
                 {foreign && <th>{ko.colFx}</th>}
                 <th>{ko.payNote}</th>
@@ -178,6 +194,7 @@ export function PaymentBlock({
                 return (
                   <tr key={p.id}>
                     <td className="nowrap">{showDate(p.paidAt)}</td>
+                    <td className="payments__period">{p.period ? showDate(p.period) : '—'}</td>
                     <td className={`num${refund ? ' is-refund' : ''}`}>
                       {won(p.amountKrw)}
                       {refund && <span className="tag tag--warn">{ko.refund}</span>}
@@ -189,12 +206,16 @@ export function PaymentBlock({
                           : '—'}
                       </td>
                     )}
-                    <td>{p.note ?? '—'}</td>
+                    <td>
+                      {/* 좁은 화면에서는 대상 월 열을 숨기고 메모 앞 태그로(screens/cost "결제 표") */}
+                      {p.period && <span className="tag payments__period-tag">{showDate(p.period)}</span>}
+                      {p.note ?? '—'}
+                    </td>
                     {canDelete && (
                       <td>
                         <button
                           type="button" className="btn btn--danger" disabled={busy}
-                          onClick={() => remove(p.id)}
+                          onClick={() => ask(p)}
                         >
                           {ko.remove}
                         </button>
@@ -208,5 +229,15 @@ export function PaymentBlock({
         </div>
       )}
     </section>
+    {/* 확인 창은 결제 구획 밖 — 구획 안의 제출 버튼 · 표와 섞이지 않게 */}
+      <ConfirmDialog
+        spec={target && {
+          title: ko.paymentDeleteTitle(showDate(target.paidAt), won(target.amountKrw)),
+          lines: [target.period ? `${ko.paymentDeleteLinked(showDate(target.period))} ${ko.paymentDeleteFinal}` : ko.paymentDeleteFinal],
+          action: ko.remove, danger: true, cancel: ko.cancel,
+        }}
+        onClose={(ok) => { const p = target; setTarget(null); if (ok && p) void remove(p.id) }}
+      />
+    </>
   )
 }

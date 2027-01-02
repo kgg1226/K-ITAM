@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { uniqueTag, watchErrors } from './helpers'
+import { uniqueTag, unusedClassCode, watchErrors } from './helpers'
 
 /**
  * **자산 등록에서 구매가를 함께 입력하고, 자산 상세의 구매 정보는 값 한 줄 + "수정" 으로 여닫는다**(03-decisions 13-407 · 리뷰 R-360,
@@ -13,10 +13,17 @@ test('한 번의 등록으로 취득일 · 구매가가 저장되고, 상세는 
   await page.goto('/ko/assets/new')
   // 제목 아래 설명 문장은 없다(13-407 ④)
   await expect(page.getByText('분류를 먼저 선택하면')).toHaveCount(0)
-  await page.getByLabel('이름', { exact: true }).fill(`E2E 구매가 노트북 ${tag}`)
   // 분류를 고른다 — 분류 없이 저장하면 확인 한 줄이 먼저 나온다(13-396 ③)
+  // 분류는 이 테스트가 만든다 — 앞서 돈 파일이 분류를 남겼는지에 기대지 않는다(샤드 경계가 바뀌면 빈 DB 뒤에 돈다)
+  const made = await page.request.post('/api/classification/classes', {
+    headers: { origin: 'http://localhost:3000' }, data: { parentId: null, name: `E2E 구매가 분류 ${tag}`, code: await unusedClassCode(page, 'P') },
+  })
+  expect(made.status(), '분류 만들기').toBe(201)
+  const clsId = ((await made.json()) as { id: string }).id
+  await page.reload()
+  await page.getByLabel('이름', { exact: true }).fill(`E2E 구매가 노트북 ${tag}`)
   const cls = page.getByLabel('분류', { exact: true })
-  await cls.selectOption((await cls.locator('option').nth(1).getAttribute('value'))!)
+  await cls.selectOption(clsId)
   const price = page.getByLabel('구매가(원)')
   await expect(price).toHaveAttribute('inputmode', 'numeric')
   // 숫자만 남는다 — 입력 중에는 쉼표를 넣지 않는다

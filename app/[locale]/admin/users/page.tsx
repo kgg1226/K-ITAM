@@ -1,6 +1,7 @@
 // 왼쪽 메뉴 계정 — 이 시스템에 로그인하는 계정(screens "계정", 03-flows 22). 최고 관리자만.
 // 주소에 사람(`?user=`)이 없으면 로그인 계정 목록, 있으면 그 사람의 권한이다.
 import Link from 'next/link'
+import { ListReturnLink, RememberList } from '@/core/ui/list-return'
 import { notFound } from 'next/navigation'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { orNotFound } from '@/core/http/page-guard'
@@ -10,7 +11,7 @@ import {
   LOGIN_LOCKED, LOGIN_SUPER, defaultAfterTransfer, filterLogins,
 } from '@/core/domain/auth/login-list'
 import { kstDayOf } from '@/core/domain/day'
-import { filterSentence, pickMany, pickOp, type QueryValue } from '@/core/domain/multi-filter'
+import { filterSentence, pickMany, pickOp, queryText, type QueryValue } from '@/core/domain/multi-filter'
 import { LIST_PAGE_SIZE, LIST_PAGE_SIZES, pageParam, pageRange, sizeParam } from '@/core/domain/page-range'
 import { personSubText } from '@/core/domain/person-sub'
 import { getUserPermissions } from '@/core/app/access/admin'
@@ -29,6 +30,9 @@ import { adminText, loginAccountText as t } from '@/core/locales/ko'
 
 type Query = { user?: string; show?: QueryValue; showOp?: QueryValue; q?: string; page?: string; size?: string }
 
+/** 브라우저 탭 제목 — 화면 머리와 같은 상수(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+export const metadata = { title: t.title }
+
 export default async function AdminUsersPage(props: {
   params: Promise<{ locale: string }>
   searchParams: Promise<Query>
@@ -37,7 +41,9 @@ export default async function AdminUsersPage(props: {
   // 화면이 있다는 것도 드러내지 않는다 — 판정은 policy 한 곳에 둔다
   if (!canManagePermissions(ctx)) notFound()
   const { locale } = await props.params
-  const q = await props.searchParams
+  const raw = await props.searchParams
+  // 글자 조건은 공용 함수로 읽는다 — 같은 이름이 여럿이면 첫 값, 널 문자 제거(13-425 ④ · 리뷰 R-382)
+  const q = { ...raw, user: queryText(raw.user), q: queryText(raw.q) }
   const base = `/${locale}/admin/users`
   const userId = typeof q.user === 'string' && q.user ? q.user : null
 
@@ -46,7 +52,7 @@ export default async function AdminUsersPage(props: {
       <PageHead title={t.title} primary={userId ? undefined : <CreateAccount base={base} companyLogin={isCompanyLoginOn()} />} />
       {userId
         ? <UserPermissions ctx={ctx} userId={userId} base={base} />
-        : <LoginAccounts ctx={ctx} q={q} base={base} loginHref={`/${locale}/login`} />}
+        : <><RememberList list="login-accounts" /><LoginAccounts ctx={ctx} q={q} base={base} loginHref={`/${locale}/login`} /></>}
     </section>
   )
 }
@@ -58,7 +64,8 @@ async function UserPermissions({ ctx, userId, base }: { ctx: Ctx; userId: string
   const managed = dto.personId ? (await managedByOf(ctx, [dto.personId])).get(dto.personId) ?? [] : []
   return (
     <>
-      <p className="admin__back"><Link href={base}>{t.back}</Link></p>
+      {/* 같은 탭에서 마지막으로 본 계정 목록으로(13-439 · 리뷰 R-400) */}
+      <p className="admin__back"><ListReturnLink list="login-accounts" path={base}>{t.back}</ListReturnLink></p>
       <UserPermEditor key={dto.userId} dto={dto} managed={managed} multiDevice={await multiDeviceOn()} />
     </>
   )

@@ -1,6 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
+import { leaveThen } from './leave-guard'
 
 /** 버튼 하나 — 누르면 두 날짜 칸이 될 값과 선택 상태(서버가 한국 날짜로 정해 넘긴다 — 그리는 곳마다 날짜가 달라지지 않게) */
 export type PeriodButton = { key: string; label: string; from: string; to: string; pressed: boolean }
@@ -21,7 +22,7 @@ export function PeriodButtons({ path, label, items }: { path: string; label: str
     if (b.from) q.set('from', b.from); else q.delete('from')
     if (b.to) q.set('to', b.to); else q.delete('to')
     const s = q.toString()
-    router.push(s ? `${path}?${s}` : path)
+    leaveThen(() => router.push(s ? `${path}?${s}` : path))
   }
   return (
     <div className="period-buttons" role="group" aria-label={label}>

@@ -448,8 +448,9 @@ export async function settleAudit(page: Page, keep: string[] = [], { past = fals
   try {
     const rows = await db.auditItem.findMany({
       where: past
-        ? { status: 'MISSING', round: { status: 'CLOSED' }, asset: { assetNo: { notIn: keep } } }
-        : { status: 'PENDING', round: { status: 'OPEN' }, asset: { assetNo: { notIn: keep } } },
+        ? { status: 'MISSING', round: { status: 'CLOSED' }, asset: { assetNo: { notIn: keep }, opStatus: { not: 'DISPOSED' } } }
+        // 회차 시작 뒤 폐기한 자산은 대상이 아니다 — 확인은 409(리뷰 R-385)
+        : { status: 'PENDING', round: { status: 'OPEN' }, asset: { assetNo: { notIn: keep }, opStatus: { not: 'DISPOSED' } } },
       select: { id: true },
     })
     ids = rows.map((r) => r.id)
@@ -461,10 +462,26 @@ export async function settleAudit(page: Page, keep: string[] = [], { past = fals
   for (let i = 0; i < ids.length; i += 8) {
     await Promise.all(ids.slice(i, i + 8).map(async (itemId) => {
       const res = await page.request.post('/api/audit/check', { data: { itemId } })
-      expect(res.status(), '실사 항목 확인').toBe(204)
+      expect(res.status(), '실사 항목 확인').toBe(200)
     }))
   }
   return ids.length
+}
+
+/**
+ * 열린 실사 회차 표에서 `text` 가 있는 줄의 쪽으로 간다 — 표가 쪽을 나누므로(screens/inventory-audit "페이지 나눔", 리뷰 R-380)
+ * 한 쪽 500건으로 1쪽부터 차례로 본다. 회차가 열려 있어야 한다. 찾은 주소를 돌려준다.
+ */
+export async function gotoAuditRow(page: Page, text: string): Promise<string> {
+  await expect(page.locator('.audit__controls')).toBeVisible({ timeout: 15_000 })
+  for (let p = 1; p <= 40; p += 1) {
+    const url = `/ko/audit?size=500${p > 1 ? `&page=${p}` : ''}`
+    await page.goto(url)
+    const row = page.locator('.audit__table').first().locator('tbody tr').filter({ hasText: text })
+    if (await row.count()) return url
+    if (!(await page.locator('.pager__nav a[rel=next]').count())) break
+  }
+  throw new Error(`실사 표에 ${text} 줄이 없습니다`)
 }
 
 /**
@@ -499,4 +516,23 @@ export async function pickPerson(scope: Page | Locator, field: Locator, name: st
   await search.fill(name)
   // 같은 이름이 여럿일 수 있으면 id 로 그 줄을 고른다(줄의 `data-id`)
   await (id ? scope.locator(`[role="option"][data-id="${id}"]`) : scope.getByRole('option').filter({ hasText: name }).first()).click()
+}
+
+/**
+ * 지난 회차의 유예 중 항목 하나를 **조사 대상으로 올린다** — 유예 만료(매일 03:00 작업 `runAuditEscalation`)는 1개월이 지나야 생긴다
+ * (리뷰 R-385 지난 회차의 판정 결과). 작업과 같은 값(항목 `ESCALATED` · 승격 시각, 자산 사고 상태 `INVESTIGATING`)을 그 한 줄에만 적는다.
+ * 닫힌 회차의 유예 중인 그 자산 한 줄이 아니면 멈춘다.
+ */
+export async function escalateAuditItem(assetId: string) {
+  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: must('DATABASE_URL') }) })
+  try {
+    const { count } = await db.auditItem.updateMany({
+      where: { assetId, status: 'MISSING', round: { status: 'CLOSED' } },
+      data: { status: 'ESCALATED', escalatedAt: new Date(Date.now() - 60_000) },
+    })
+    expect(count, '닫힌 회차의 유예 중 항목 한 줄').toBe(1)
+    await db.asset.update({ where: { id: assetId }, data: { incidentStatus: 'INVESTIGATING', version: { increment: 1 } } })
+  } finally {
+    await db.$disconnect()
+  }
 }

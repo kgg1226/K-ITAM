@@ -5,6 +5,7 @@ import { prisma } from '@/core/infra/db'
 import { cleanDb as clean } from '@/tests/db/clean'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { Invalid, NotFound } from '@/core/domain/errors'
+import { cp949Csv } from '@/tests/cp949'
 import { toCsv } from '@/core/domain/csv/write'
 import { parseCsv } from '@/core/domain/csv/parse'
 import { registerAsset } from '@/modules/lifecycle/service'
@@ -153,11 +154,21 @@ describe('구매 정보 가져오기 — 판정 · 적용', () => {
     expect(await v(w.blank1.id)).toBe(w.blank1.version)
   })
 
-  it('파일 모양 — 머리글 열이 빠짐 · UTF-8 아님 · 줄 없음은 미리보기 전에 막는다', async () => {
+  it('엑셀의 "CSV(쉼표로 분리)" 파일(CP949) — UTF-8 파일과 같은 판정. 이름이 다른 열은 알리고, 확인용 이름 열은 알리지 않는다(13-445 · 리뷰 R-415)', async () => {
+    const w = await world()
+    const rows = [[w.blank1.assetNo, '빈 노트북 1', '1,250,000', '2026-03-02', '예시상사']]
+    const head = [...HEAD, '구매처명']
+    const p = await getPurchaseImportPreview(admin, cp949Csv(head, rows))
+    expect(p).toEqual(await getPurchaseImportPreview(admin, new TextEncoder().encode(toCsv(head, rows))))
+    expect(p.counts).toEqual({ updated: 1, unchanged: 0, contract: 0, error: 0 })
+    expect(p.unknown).toEqual(['구매처명'])
+  })
+
+  it('파일 모양 — 머리글 열이 빠짐 · 해석할 수 없음 · 줄 없음은 미리보기 전에 막는다', async () => {
     await world()
     await expect(getPurchaseImportPreview(admin, new TextEncoder().encode(toCsv(['자산번호', '구매가'], [['A', '1']]))))
       .rejects.toThrow('머리글에 열이 빠졌습니다: 취득일')
-    await expect(getPurchaseImportPreview(admin, new Uint8Array([0xff, 0xfe, 0x41]))).rejects.toThrow(Invalid)
+    await expect(getPurchaseImportPreview(admin, new Uint8Array([0xff, 0xfe, 0x41]))).rejects.toThrow('CSV 파일을 읽을 수 없습니다. 엑셀에서 CSV 형식으로 다시 저장하십시오.')
     await expect(getPurchaseImportPreview(admin, new TextEncoder().encode('자산번호,구매가,취득일\n'))).rejects.toThrow(Invalid)
   })
 })

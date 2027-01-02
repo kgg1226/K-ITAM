@@ -5,10 +5,12 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { fillAssetNo } from '@/core/domain/asset-no-format'
 import { MoreMenu, type MoreItem } from '@/core/ui/more-menu'
+import { sendWithConfirm, useConfirm, withConfirm } from '@/core/ui/confirm-dialog'
 import type { AssetNoPreviewDto, ClassMoveImpactDto, ClassNodeDto, ClassDto, MovedAttrDto } from '../dto'
 import { isValidCode } from '../rules'
 import { ko } from '../locales/ko'
 import { subtreeIds, type ClassRow } from './class-rows'
+import { FormGuard, formSaved } from '@/core/ui/leave-guard'
 
 const pathText = (path: string[]) => (path.length === 0 ? ko.moveRoot : path.join(' > '))
 
@@ -176,6 +178,7 @@ export function ClassEdit({ row, rows, preview, base, canManage, canDelete, secu
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [moving, setMoving] = useState(false)
+  const { ask, dialog } = useConfirm()
 
   async function run(steps: () => Promise<Sent>, done?: string) {
     setBusy(true); setError(''); setNotice('')
@@ -183,6 +186,7 @@ export function ClassEdit({ row, rows, preview, base, canManage, canDelete, secu
     setBusy(false)
     if (!out.ok) { setError(out.message); return false }
     if (done) setNotice(done)
+    formSaved()
     router.refresh()
     return true
   }
@@ -204,8 +208,21 @@ export function ClassEdit({ row, rows, preview, base, canManage, canDelete, secu
     })
   }
 
+  // 속성 정의가 있으면 서버가 409 와 영향 줄을 돌려주고 확인 창을 연다(confirm-0101, 리뷰 R-389)
   async function remove() {
-    if (await run(() => call(`/api/classification/classes/${n.id}`, 'DELETE'))) router.push(base)
+    const url = `/api/classification/classes/${n.id}`
+    let cancelled = false
+    const ok = await run(async () => {
+      const res = await sendWithConfirm(
+        (confirmed) => fetch(withConfirm(url, confirmed), { method: 'DELETE' }),
+        (lines) => ask({ title: ko.classDeleteTitle(n.name), lines, action: ko.remove, danger: true, returnFocus: classMoreButtonId(n.id) }),
+      )
+      if (!res) { cancelled = true; return { ok: true as const, data: null } }
+      if (res.ok) return { ok: true as const, data: null }
+      const j = await res.json().catch(() => ({ message: ko.failed }))
+      return { ok: false as const, message: (j.message as string | undefined) ?? ko.failed }
+    })
+    if (ok && !cancelled) router.push(base)
   }
 
   const more: MoreItem[] = [
@@ -222,7 +239,9 @@ export function ClassEdit({ row, rows, preview, base, canManage, canDelete, secu
 
   return (
     <>
+      {dialog}
       <form className="side-card class-edit" onSubmit={save} aria-label={`${n.name} ${ko.classEditTitle}`}>
+        <FormGuard />
         <div className="side-card__head">
           <div className="class-edit__title">
             <h2>{n.name}</h2>
@@ -231,8 +250,8 @@ export function ClassEdit({ row, rows, preview, base, canManage, canDelete, secu
           <div className="class-edit__tags">
             <span className="tag">{ko.levelTags[n.level]}</span>
             {leaf && <span className="tag">{ko.leafTag}</span>}
-            {canManage && <MoreMenu items={more} label={`${n.name} ${ko.classMore}`} />}
-            <Link className="side-card__close" href={base} scroll={false} aria-label={ko.cancel}>×</Link>
+            {canManage && <MoreMenu items={more} label={`${n.name} ${ko.classMore}`} buttonId={classMoreButtonId(n.id)} />}
+            <Link className="side-card__close" href={base} scroll={false} data-leave-ok aria-label={ko.cancel}>×</Link>
           </div>
         </div>
         <div className="class-edit__grid">
@@ -290,7 +309,7 @@ export function ClassEdit({ row, rows, preview, base, canManage, canDelete, secu
         {error && <p className="classification__error" role="alert">{error}</p>}
         {canManage && (
           <div className="side-card__actions">
-            <Link className="btn" href={base} scroll={false}>{ko.cancel}</Link>
+            <Link className="btn" href={base} scroll={false} data-leave-ok>{ko.cancel}</Link>
             <button type="submit" className="btn btn--primary" disabled={busy}>{ko.save}</button>
           </div>
         )}
@@ -332,9 +351,10 @@ export function ClassAdd({ rows, preview, base }: { rows: ClassRow[]; preview: A
 
   return (
     <form className="side-card class-edit" onSubmit={add} aria-label={ko.classNewTitle}>
+      <FormGuard />
       <div className="side-card__head">
         <h2>{ko.classNewTitle}</h2>
-        <Link className="side-card__close" href={base} scroll={false} aria-label={ko.cancel}>×</Link>
+        <Link className="side-card__close" href={base} scroll={false} data-leave-ok aria-label={ko.cancel}>×</Link>
       </div>
       <div className="class-edit__grid">
         <div>
@@ -363,9 +383,12 @@ export function ClassAdd({ rows, preview, base }: { rows: ClassRow[]; preview: A
       <NextNo preview={preview} code={code} />
       {error && <p className="classification__error" role="alert">{error}</p>}
       <div className="side-card__actions">
-        <Link className="btn" href={base} scroll={false}>{ko.cancel}</Link>
+        <Link className="btn" href={base} scroll={false} data-leave-ok>{ko.cancel}</Link>
         <button type="submit" className="btn btn--primary" disabled={busy}>{ko.add}</button>
       </div>
     </form>
   )
 }
+
+/** 분류 머리의 ⋯ 단추 id — 삭제 확인 창을 닫으면 포커스를 여기로 돌려준다 */
+const classMoreButtonId = (id: string) => `class-more-${id}`

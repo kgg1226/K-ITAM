@@ -120,7 +120,7 @@ export function InstantExport({ targets, fromPick, period, changesPreset, logins
     const problem = unreadable ? 'unreadable' : periodProblem({ from, to })
     const needsPeriod = chosen.some((k) => PERIOD_TARGETS.includes(k))
     if (problem === 'reversed' || (problem !== null && needsPeriod)) {
-      setPeriodError(problem === 'reversed' ? common.periodReversed : problem === 'unreadable' ? common.dateInvalid : ko.periodMissing)
+      setPeriodError(problem === 'reversed' ? common.periodProblemText('reversed', false) : problem === 'unreadable' ? common.dateInvalid : ko.periodMissing)
       document.getElementById(problem === 'reversed' ? `${ids}-to` : unreadable ?? `${ids}-from`)?.focus()
       return
     }
@@ -213,6 +213,7 @@ export function InstantExport({ targets, fromPick, period, changesPreset, logins
               <label className="sr-only" htmlFor={`${ids}-to`}>{ko.periodTo}</label>
               <DateInput
                 key={`to-${fills}`} id={`${ids}-to`} name="periodTo" value={to} required disabled={phase === 'busy'}
+                invalid={periodError === common.periodProblemText('reversed', false)}
                 aria-describedby={periodError ? `${ids}-period-err` : undefined}
                 onChange={(v) => { setTo(v); setPeriodError('') }}
               />
@@ -257,7 +258,7 @@ export function InstantExport({ targets, fromPick, period, changesPreset, logins
             <label className="exports__field" htmlFor={`${ids}-reason`}>
               <span className="exports__field-label">{common.piAccess.reasonLabel}</span>
               <select
-                id={`${ids}-reason`} name="reason" required value={reason} disabled={phase === 'busy'}
+                id={`${ids}-reason`} className="input" name="reason" required value={reason} disabled={phase === 'busy'}
                 onChange={(e) => setReason(e.target.value)}
               >
                 <option value="" disabled>{common.piAccess.reasonPick}</option>
@@ -268,7 +269,7 @@ export function InstantExport({ targets, fromPick, period, changesPreset, logins
               <label className="exports__field" htmlFor={`${ids}-memo`}>
                 <span className="exports__field-label">{common.piAccess.memoLabel}</span>
                 <textarea
-                  id={`${ids}-memo`} name="memo" rows={2} maxLength={PI_MEMO_MAX} required value={memo} disabled={phase === 'busy'}
+                  id={`${ids}-memo`} className="input" name="memo" rows={2} maxLength={PI_MEMO_MAX} required value={memo} disabled={phase === 'busy'}
                   onChange={(e) => setMemo(e.target.value)}
                 />
               </label>

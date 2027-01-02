@@ -144,7 +144,7 @@ id, userId, **codeHash**(SHA-256, 유니크), expiresAt(발급 + 15분), usedAt?
 | 컬럼 | 비고 |
 |---|---|
 | id | uuid |
-| month | `YYYY-MM`(한국 달), **유일** — 점검한 대상 달 |
+| month | `YYYY-MM`(한국 달), **유일** — 점검한 대상 월 |
 | result | `OK` · `ISSUE`(이상 없음 · 이상 있음) |
 | memo? | 500자까지. `ISSUE` 이면 비울 수 없다 |
 | reviewedBy | 저장한 로그인 계정(`user.id`). 외래 키를 설정하지 않는다 — `feedback.writerUserId` 와 같은 이유(계정을 삭제해도 기록은 남는다) |

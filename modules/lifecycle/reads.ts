@@ -33,7 +33,8 @@ export { listAssetViolationsTx } from './service'
 // 훈련 신고의 자산 후보(리뷰 R-289) — loss 의 검색형 칸이 쓴다
 export { listAssetChoices } from './service'
 export { ASSET_QUERY_KEYS } from './rules'
-import { warrantyDueWhere } from './rules'
+import { OS_DETAIL_NONE_WHERE, warrantyDueWhere } from './rules'
+import { sameText, partText } from '@/core/infra/text-match'
 export type { AssetQueryBrief } from './service'
 
 /** 핵심 자산 복구 계획 내보내기(03-flows 40 · 리뷰 R-256) — 즉시 내보내기의 대상 줄 건수 · 행. 권한 · 기능은 service 가 다시 본다 */
@@ -175,7 +176,7 @@ export async function listNetworkAssets(
   const rows = await prisma.asset.findMany({
     where: {
       classId: { in: classIds }, opStatus: { not: 'DISPOSED' },
-      ...(q ? { OR: (['assetNo', 'name', 'model'] as const).map((k) => ({ [k]: { contains: q, mode: 'insensitive' as const } })) } : {}),
+      ...(q ? { OR: (['assetNo', 'name', 'model'] as const).map((k) => ({ [k]: partText(q) })) } : {}),
     },
     select: netAssetSelect,
     orderBy: { assetNo: 'asc' },
@@ -257,6 +258,15 @@ export async function listOsAssets(
   }
 }
 
+
+/**
+ * OS 상세 버전이 없는 자산 수(docs/screens/eol.md "OS 상세 버전이 없는 자산", 13-444 · R-414) — 자산 목록 `?osDetail=none` 과 같은 조건.
+ * 자산 조회 권한을 본다.
+ */
+export async function countOsDetailNone(ctx: Ctx): Promise<number> {
+  requireRead(ctx)
+  return prisma.asset.count({ where: OS_DETAIL_NONE_WHERE })
+}
 
 /**
  * 자산 하나의 OS(03-decisions 13-97 · 리뷰 R-52) — 자산 상세 "끝나는 날" 의 보안 지원 종료 줄을 eol(층 2)이 그릴 때 읽는다.
@@ -421,6 +431,67 @@ export async function listAuditTargetIds(ctx: Ctx): Promise<string[]> {
 }
 
 /**
+ * 받은 자산 중 폐기한 것 — 실사가 회차를 시작한 뒤 폐기한 자산을 대상에서 제외할 때 쓴다(docs/flows/inventory-audit "회차를 시작한 뒤
+ * 폐기한 자산", 13-428 · 리뷰 R-385). 받은 `tx`(트랜잭션 또는 기본 클라이언트)로 읽고 권한 판정이 없다 — 자산 id 만 돌려주므로 드러나는 값이 없고,
+ * 유예 만료 작업(사람 없음)과 마감 트랜잭션이 함께 쓴다.
+ */
+export async function listDisposedIdsIn(tx: Prisma.TransactionClient, ids: readonly string[]): Promise<Set<string>> {
+  if (ids.length === 0) return new Set()
+  const rows = await tx.asset.findMany({ where: { id: { in: [...new Set(ids)] }, opStatus: 'DISPOSED' }, select: { id: true } })
+  return new Set(rows.map((r) => r.id))
+}
+
+/**
+ * 실사 조사 대상의 판정 결과(docs/screens/inventory-audit "폐기한 자산과 판정이 끝난 자산", 13-428 · 리뷰 R-385) — 자산마다 승격 시각
+ * 뒤의 **첫** 판정(분실 확정 `LOST_CONFIRM` · 종결 `LOST_DISMISS`). 이후 같은 자산에 다른 사고가 신고되어 다시 판정해도 이 회차의 결과는
+ * 변경되지 않는다. 판정 전이면 맵에 없다.
+ */
+export async function listAuditVerdicts(
+  ctx: Ctx, items: readonly { assetId: string; since: Date }[],
+): Promise<Map<string, 'LOST' | 'CLOSED'>> {
+  requireRead(ctx)
+  const out = new Map<string, 'LOST' | 'CLOSED'>()
+  if (items.length === 0) return out
+  const from = new Date(Math.min(...items.map((i) => i.since.getTime())))
+  const rows = await prisma.assetEvent.findMany({
+    where: { assetId: { in: [...new Set(items.map((i) => i.assetId))] }, type: { in: ['LOST_CONFIRM', 'LOST_DISMISS'] }, occurredAt: { gte: from } },
+    select: { assetId: true, type: true, occurredAt: true },
+    orderBy: [{ occurredAt: 'asc' }, { seq: 'asc' }],
+  })
+  const since = new Map(items.map((i) => [i.assetId, i.since.getTime()]))
+  for (const r of rows) {
+    if (out.has(r.assetId) || r.occurredAt.getTime() < since.get(r.assetId)!) continue
+    out.set(r.assetId, r.type === 'LOST_CONFIRM' ? 'LOST' : 'CLOSED')
+  }
+  return out
+}
+
+/**
+ * 받은 자산마다 보안 사고의 마지막 판정(분실 확정 `LOST_CONFIRM` · 종결 `LOST_DISMISS`) 시각 — 실사가 유예 중 항목이 아직 미확인인지
+ * 판정할 때 쓴다. 미확인(회차 마감) 뒤에 판정이 있으면 그 항목은 끝난 것이다(docs/flows/inventory-audit "여러 회차에 걸친 미확인",
+ * 13-434 · 리뷰 R-393). `listDisposedIdsIn` 과 같이 받은 `tx` 로 읽고 권한 판정이 없다 — 자산 id 와 시각만 돌려준다.
+ */
+export async function listLastVerdictAtIn(tx: Prisma.TransactionClient, ids: readonly string[]): Promise<Map<string, Date>> {
+  if (ids.length === 0) return new Map()
+  const rows = await tx.assetEvent.groupBy({
+    by: ['assetId'], where: { assetId: { in: [...new Set(ids)] }, type: { in: ['LOST_CONFIRM', 'LOST_DISMISS'] } }, _max: { occurredAt: true },
+  })
+  return new Map(rows.filter((r) => r._max.occurredAt).map((r) => [r.assetId, r._max.occurredAt!]))
+}
+
+/**
+ * 받은 자산 중 실사 미확인 표시가 있는 것 — 실사가 유예 중 항목이 아직 미확인인지 판정할 때 쓴다(확인 · 판정 · 폐기로 표시가 내려간 자산의
+ * 항목은 제외, 13-434 · 리뷰 R-393). `listDisposedIdsIn` 과 같이 받은 `tx` 로 읽고 권한 판정이 없다.
+ */
+export async function listAuditUncheckedIdsIn(tx: Prisma.TransactionClient, ids: readonly string[]): Promise<Set<string>> {
+  if (ids.length === 0) return new Set()
+  const rows = await tx.asset.findMany({
+    where: { id: { in: [...new Set(ids)] }, auditUnchecked: true, opStatus: { not: 'DISPOSED' } }, select: { id: true },
+  })
+  return new Set(rows.map((r) => r.id))
+}
+
+/**
  * 자산번호로 자산을 찾는다 — 실사 "자산번호로 확인"(03-flows 9, 13-180). 앞뒤 공백을 떼고 대소문자는 가리지 않는다.
  * 대소문자만 다른 번호가 둘 이상이면 똑같이 친 번호를 고르고, 그것도 없으면 찾지 못한 것으로 한다 — 어느 자산인지 정할 수 없다.
  * 폐기 여부로 거르지 않는다 — 대상인지는 실사가 회차 항목으로 판정한다.
@@ -430,7 +501,7 @@ export async function findAssetIdByNo(ctx: Ctx, assetNo: string): Promise<string
   const no = assetNo.trim()
   if (!no) return null
   const rows = await prisma.asset.findMany({
-    where: { assetNo: { equals: no, mode: 'insensitive' } },
+    where: { assetNo: sameText(no) },
     select: { id: true, assetNo: true },
     take: 10,
   })
@@ -448,6 +519,17 @@ export type AssetBriefDto = {
   holderId?: string | null
   incidentStatus: string
   auditUnchecked: boolean
+}
+
+/**
+ * 여러 자산의 자산번호만 — 실사 표가 자산번호 순으로 쪽을 나눌 때 쓴다(리뷰 R-380). 자산 수천 대에서도 사용자 · 이름을 함께 읽지 않는다.
+ * 쪽에 보일 줄의 모양은 `listAssetBriefs` 로 따로 읽는다.
+ */
+export async function listAssetNos(ctx: Ctx, ids: readonly string[]): Promise<Map<string, string>> {
+  requireRead(ctx)
+  if (ids.length === 0) return new Map()
+  const rows = await prisma.asset.findMany({ where: { id: { in: [...new Set(ids)] } }, select: { id: true, assetNo: true } })
+  return new Map(rows.map((r) => [r.id, r.assetNo]))
 }
 
 /** 여러 자산의 목록용 모양. 실사 항목 표가 자산번호·이름·사용자를 함께 보여 준다. */
@@ -478,11 +560,16 @@ export type ImportAssetDto = {
   attrs: Record<string, unknown>
   opStatus: 'IN_USE' | 'WIPE_REQUIRED' | 'IN_STOCK' | 'REPAIR' | 'DISPOSED'
   holderId: string | null
+  /** 공용 자산의 사용 조직 · 회수한 뒤 수리 중 — CSV 의 수리 완료 판정(core `canRepairOutToUse`, 13-435 · 리뷰 R-394) */
+  sharedOrgId: string | null
+  repairAfterReturn: boolean
   incidentStatus: string
   model: string | null
   osProduct: string | null
   osRelease: string | null
   osEdition: string | null
+  /** OS 상세 버전(13-444 · R-414) */
+  osDetail: string | null
   warrantyUntil: string | null
   eolUntil: string | null
 }
@@ -500,8 +587,8 @@ export async function listAssetsByKeys(ctx: Ctx, assetNos: string[], serials: st
   return rows.map((r) => ({
     id: r.id, version: r.version, assetNo: r.assetNo, serial: r.serial, name: r.name, classId: r.classId,
     attrs: (r.attrs ?? {}) as Record<string, unknown>, opStatus: r.opStatus, holderId: r.holderId,
-    incidentStatus: r.incidentStatus, model: r.model, osProduct: r.osProduct, osRelease: r.osRelease,
-    osEdition: r.osEdition, warrantyUntil: dayOf(r.warrantyUntil), eolUntil: dayOf(r.eolUntil),
+    sharedOrgId: r.sharedOrgId, repairAfterReturn: r.repairAfterReturn, incidentStatus: r.incidentStatus, model: r.model, osProduct: r.osProduct, osRelease: r.osRelease,
+    osEdition: r.osEdition, osDetail: r.osDetail, warrantyUntil: dayOf(r.warrantyUntil), eolUntil: dayOf(r.eolUntil),
   }))
 }
 
@@ -517,6 +604,8 @@ export type AssetShapeDto = {
   model: string | null
   opStatus: string
   incidentStatus: string
+  /** 사고 종류 — 이력에 칸이 없던 때(13-286 이전)는 null(분실로 읽는다). CSV 의 "사고 상태" 가 분실 외 종류를 "사고 · 악성코드" 로 적는다(리뷰 R-366) */
+  incidentKind: string | null
   auditUnchecked: boolean
   holderId: string | null
   /**
@@ -528,6 +617,9 @@ export type AssetShapeDto = {
   osProduct: string | null
   osRelease: string | null
   osEdition: string | null
+  /** OS 상세 버전과 기록일(13-444 · R-414). 이 칸이 생기기 전의 이력에는 없다 — null 로 읽는다 */
+  osDetail: string | null
+  osDetailAt: string | null
   warrantyUntil: string | null
   eolUntil: string | null
   attrs: Record<string, unknown>
@@ -551,13 +643,14 @@ function shapeOf(v: unknown): AssetShapeDto | null {
     id: a.id, assetNo: a.assetNo, name: String(a.name ?? ''),
     classId: str(a.classId), serial: str(a.serial), model: str(a.model),
     opStatus: LEGACY_OP_STATUS[String(a.opStatus ?? '')] ?? String(a.opStatus ?? ''),
-    incidentStatus: String(a.incidentStatus ?? 'NONE'),
+    incidentStatus: String(a.incidentStatus ?? 'NONE'), incidentKind: str(a.incidentKind),
     auditUnchecked: a.auditUnchecked === true || a.auditFlag === true, holderId: str(a.holderId), managerId: str(a.managerId),
     // 도메인 모양은 cia 묶음, 행 모양은 ciaC·ciaI·ciaA 다 — 둘 다 받는다
     cia: typeof a.cia === 'object' && a.cia
       ? { c: Number((a.cia as Record<string, unknown>).c), i: Number((a.cia as Record<string, unknown>).i), a: Number((a.cia as Record<string, unknown>).a) }
       : { c: Number(a.ciaC), i: Number(a.ciaI), a: Number(a.ciaA) },
     osProduct: str(a.osProduct), osRelease: str(a.osRelease), osEdition: str(a.osEdition),
+    osDetail: str(a.osDetail), osDetailAt: str(a.osDetail) ? dayOfJson(a.osDetailAt) : null,
     warrantyUntil: dayOfJson(a.warrantyUntil), eolUntil: dayOfJson(a.eolUntil),
     attrs: (a.attrs && typeof a.attrs === 'object' ? a.attrs : {}) as Record<string, unknown>,
   }
@@ -866,6 +959,8 @@ export type RecentAssetChangeDto = {
   holderId?: string | null
   /** 같은 수행자의 할당을 묶을 때만 쓴다 — 화면에 보내지 않는다 */
   actorId: string | null
+  /** 분실 외 사고의 신고이면 그 종류 — 줄은 "사고 신고", 종류는 title(13-412 · 리뷰 R-366). 분실이면 칸이 없다 */
+  incidentKind?: IncidentKind
 }
 
 const RECENT_TYPES = ['ASSIGN', 'RETURN', 'LOST_REPORT'] as const
@@ -896,6 +991,7 @@ export async function listRecentAssetChanges(ctx: Ctx, limit: number): Promise<R
     return {
       id: r.id, at: r.occurredAt, kind: r.type as RecentAssetChangeDto['kind'], assetId: r.assetId, assetNo: r.asset.assetNo,
       actorId: r.actorId,
+      ...(r.type === 'LOST_REPORT' && incidentKindOf(r.after) !== 'LOSS' ? { incidentKind: incidentKindOf(r.after) } : {}),
       ...('holderName' in h ? { holderName: h.holderName ?? null, holderId: h.holderId ?? null } : {}),
     }
   })
@@ -915,7 +1011,7 @@ export async function findAssetsForAccess(ctx: Ctx, keys: string[]): Promise<Map
     const part = want.slice(i, i + 1000)
     const [byNo, byName] = await Promise.all([
       prisma.asset.findMany({
-        where: { OR: part.map((k) => ({ assetNo: { equals: k, mode: 'insensitive' as const } })) },
+        where: { assetNo: sameText(part) },
         select: { id: true, assetNo: true },
       }),
       prisma.asset.findMany({ where: { name: { in: part } }, select: { id: true, name: true } }),

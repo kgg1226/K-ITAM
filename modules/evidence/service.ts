@@ -103,7 +103,7 @@ async function buildBundle(ctx: Ctx, period: string, generatedAt: Date, origin: 
     attrLabels: (id) => (id ? defsOf.get(id) ?? [] : []).map((d) => ({ key: d.key, label: d.label })),
     person: (id) => (id ? people.get(id) ?? null : null),
     actor: actors,
-    opStatus: ko.opStatus, incidentStatus: ko.incidentStatus, eventType: ko.eventType,
+    opStatus: ko.opStatus, eventType: ko.eventType,
     source: ko.exportSource, contractCycle: ko.contractCycle, yes: ko.exportYes, no: ko.exportNo,
   }
 
@@ -501,7 +501,7 @@ export async function createInstantExport(
   // 기간 — 걸리는 대상이 있으면 꼭 있어야 하고, 끝일이 앞서면 늘 막는다(화면과 같은 판정)
   const usesPeriod = targets.some((t) => PERIOD_TARGETS.includes(t))
   const problem = periodProblem(input.period)
-  if (problem === 'reversed') throw new Invalid(common.periodReversed)
+  if (problem === 'reversed') throw new Invalid(common.periodProblemText('reversed', false))
   if (usesPeriod && problem === 'missing') throw new Invalid(ko.periodMissing)
   const period: InstantPeriod | null = usesPeriod ? { from: input.period!.from!, to: input.period!.to! } : null
   const filter: ChangesFilter | null =
@@ -586,7 +586,7 @@ export async function createInstantExport(
     login: (v) => (input.mask ? maskLogin(v) : v),
     // 확인한 사람 — 계정을 찾지 못하면 "알 수 없음 (ID 앞 8자)"(가릴 이름이 없다)
     checker: (id) => (id === null ? null : checkers.has(id) ? name(checkers.get(id)!) : unknownActor(id)),
-    opStatus: ko.opStatus, incidentStatus: ko.incidentStatus, eventType: ko.eventType,
+    opStatus: ko.opStatus, eventType: ko.eventType,
     source: ko.exportSource, contractCycle: ko.contractCycle, yes: ko.exportYes, no: ko.exportNo,
     accountStatus: ko.accountStatus, auditStatus: ko.auditStatus,
     // 계정을 찾지 못한 줄(등록되지 않은 아이디 · 지운 계정)은 로그인 이력 모듈이 이미 가린 아이디 — 스위치와 상관없다

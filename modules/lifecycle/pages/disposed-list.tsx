@@ -3,17 +3,20 @@ import { requireCtx } from '@/core/auth/require-ctx'
 import { tabsOf } from '@/core/slots'
 import { Tabs } from '@/core/ui/tabs'
 import { PageHead } from '@/core/ui/page-head'
-import { FilterBar } from '@/core/ui/filter-bar'
+import { FilterBar, PeriodError } from '@/core/ui/filter-bar'
 import { DateInput } from '@/core/ui/date-input'
 import { Pager } from '@/core/ui/pager'
 import { showDate } from '@/core/ui/date'
-import { isRealDay } from '@/core/domain/day'
+import { isRealDay, periodProblem } from '@/core/domain/day'
 import { pageParam, sizeParam } from '@/core/domain/page-range'
 import { ASSET_PAGE_SIZE, ASSET_PAGE_SIZES, listDisposedAssets } from '../service'
 import { ko } from '../locales/ko'
 import { assetHref } from '@/core/ui/links'
 
 type Query = { from?: string; to?: string; page?: string; size?: string }
+
+/** 브라우저 탭 제목 — 화면 머리와 같은 상수(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+export const metadata = { title: ko.disposedTitle }
 
 /**
  * 폐기 목록(03-decisions 13-10 · 03-flows "폐기 확인과 폐기 목록" · R-35) — 자산 화면의 탭 "폐기".
@@ -30,8 +33,9 @@ export default async function DisposedListPage(props: {
   // 없는 날이 들어오면 그 칸을 무시한다(screens "필터는 URL 질의로" — 목록에 없는 값은 버린다)
   const from = q.from && isRealDay(q.from) ? q.from : undefined
   const to = q.to && isRealDay(q.to) ? q.to : undefined
-  // 시작일이 끝일보다 늦으면 거르지 않는다 — 칸은 적은 그대로 두고 아래에 까닭을 보인다(03-decisions 13-152 ②, 리뷰 R-63 마)
-  const reversed = Boolean(from && to && from > to)
+  // 종료일이 시작일보다 앞서면 거르지 않는다(전체 목록) — 칸은 적은 그대로 두고 아래에 이유를 보인다(03-decisions 13-152 ② · 13-425 ②,
+  // 리뷰 R-63 마 · R-382). 판정 · 문구는 다른 기간 칸과 같은 함수 하나
+  const reversed = periodProblem({ from, to }) === 'reversed'
   const { rows, total, range, size } = await listDisposedAssets(
     ctx, reversed ? {} : { from, to }, pageParam(q.page), sizeParam(q.size, ASSET_PAGE_SIZES, ASSET_PAGE_SIZE),
   )
@@ -50,14 +54,14 @@ export default async function DisposedListPage(props: {
       <FilterBar label={ko.disposedTitle} keep={{ size: sizeKeep }} picked={[from, to].filter(Boolean).length}>
         <div>
           <label htmlFor="from">{ko.disposedFrom}</label>
-          <DateInput id="from" name="from" defaultValue={from} commitOnLeave aria-describedby={reversed ? 'disposed-reversed' : undefined} />
+          <DateInput id="from" name="from" defaultValue={from} commitOnLeave aria-describedby={reversed ? 'period-err' : undefined} />
         </div>
         <div>
           <label htmlFor="to">{ko.disposedTo}</label>
-          <DateInput id="to" name="to" defaultValue={to} commitOnLeave aria-describedby={reversed ? 'disposed-reversed' : undefined} />
+          <DateInput id="to" name="to" defaultValue={to} commitOnLeave invalid={reversed} aria-describedby={reversed ? 'period-err' : undefined} />
         </div>
+        {reversed && <PeriodError id="period-err" problem="reversed" />}
       </FilterBar>
-      <p id="disposed-reversed" role="status" className="disposed__note">{reversed ? ko.disposedReversed : ''}</p>
 
       {rows.length === 0 ? (
         <p className="assets__empty">{ko.disposedEmpty}</p>

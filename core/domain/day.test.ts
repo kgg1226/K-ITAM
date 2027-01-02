@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CHANGE_PERIODS, RENEW_SOON_DAYS, changePeriod, pressedChangePeriods, quickPeriod, SOON_NEAR_DAYS, dayOf, daysLeftText, daysRemainText, daysRemainTone, kstDayOf, kstToday, periodProblem, relativeTime, shiftDays, readImportDay } from './day'
+import { CHANGE_PERIODS, RENEW_SOON_DAYS, changePeriod, pressedChangePeriods, quickPeriod, PERIOD_MAX_MONTHS, spanMonths, SOON_NEAR_DAYS, dayOf, daysLeftText, daysRemainText, daysRemainTone, kstDayOf, kstToday, periodProblem, relativeTime, shiftDays, readImportDay, readMonth } from './day'
 import { common } from '@/core/locales/ko'
 
 describe('dayOf · kstDayOf — 날짜 칸과 시각 칸을 가른다 (리뷰 01 R-8)', () => {
@@ -214,6 +214,28 @@ describe('periodProblem — 내보내기 · 변경 이력이 같이 쓰는 기�
   })
 })
 
+describe('periodProblem — 월 칸과 1,200개월 상한(03-decisions 13-425 · 리뷰 R-382)', () => {
+  const max = { maxMonths: PERIOD_MAX_MONTHS }
+  it('같은 달은 맞는 기간이다', () => {
+    expect(periodProblem({ from: '2027-06', to: '2027-06' }, max)).toBeNull()
+  })
+  it('종료 월이 시작 월보다 앞서면 reversed', () => {
+    expect(periodProblem({ from: '2028-01', to: '2027-06' }, max)).toBe('reversed')
+  })
+  it('1,200개월까지는 맞고 1,201개월은 tooLong — 날짜 칸도 걸친 달 수로 센다', () => {
+    expect(spanMonths('2026-01', '2125-12')).toBe(1200)
+    expect(periodProblem({ from: '2026-01', to: '2125-12' }, max)).toBeNull()
+    expect(periodProblem({ from: '2026-01', to: '2126-01' }, max)).toBe('tooLong')
+    expect(periodProblem({ from: '2026-01-31', to: '2126-01-01' }, max)).toBe('tooLong')
+    // 상한을 주지 않는 화면(변경 이력 등)은 길이를 보지 않는다
+    expect(periodProblem({ from: '2026-01', to: '2126-01' })).toBeNull()
+  })
+  it('월 칸과 날짜 칸을 섞거나 없는 달이면 missing', () => {
+    expect(periodProblem({ from: '2026-01', to: '2026-02-01' })).toBe('missing')
+    expect(periodProblem({ from: '2026-13', to: '2027-01' })).toBe('missing')
+  })
+})
+
 describe('변경 이력의 기간 버튼 넷 — 내보내기와 같은 계산(03-decisions 13-232, R-139)', () => {
   // 한국 날짜 2026-12-11 오후
   const dec = new Date('2026-12-11T05:00:00Z')
@@ -272,5 +294,25 @@ describe('가져오기 날짜 칸 — 03-flows 14 "날짜 형식" · 리뷰 R-35
     expect(readImportDay('02/07/2027')).toBeNull()
     expect(readImportDay('2027-07')).toBeNull()
     expect(readImportDay('')).toBeNull()
+  })
+})
+
+// 엑셀 · 구글 시트에서 저장한 대장의 날짜 표기(flows/integrity 14 "날짜 형식", 03-decisions 13-455 · 리뷰 R-423,
+// docs/survey/csv-roundtrip-survey.md 8절의 인정 17 · 거절 17)
+describe('날짜 한 칸의 해석 — 한국어 표기(리뷰 R-423)', () => {
+  const ACCEPT = [
+    '2026-12-01', '2026/12/1', '2026.12.01', '2026. 12. 1', '2026. 12. 01.', '2026.12.1.', '20261201', '2026년 12월 01일', '2026년 12월 1일',
+    '2026년12월1일', '2026년 12월 1일 화요일', '2026. 12. 1. (화)', '2026-12-01 0:00', '2026-12-01 00:00:00', '2026-12-01T00:00:00',
+    '2026-12-01 오전 12:00', '2026. 12. 1 오전 12:00:00',
+  ]
+  const REJECT = [
+    '46357', '12월 01일', '26. 12. 1', '26-12-01', '12/1/2026', '2026-02-31', '20261301', '2026-12-01 09:00', '2026-12-01 오후 12:00',
+    '2026-12-01 12:00', '2026. 12', '2026년 12월', '202612011', '2026-12-01-', 'Tuesday, December 1, 2026', '#N/A', '2026 12 1',
+  ]
+  it.each(ACCEPT)('인정 — %s', (v) => expect(readImportDay(v)).toBe('2026-12-01'))
+  it.each(REJECT)('거절 — %s', (v) => expect(readImportDay(v)).toBeNull())
+  it('월 칸은 일이 없는 같은 표기', () => {
+    for (const v of ['2027/07', '2027-7', '202707', '2027. 7', '2027. 07.', '2027년 7월', '2027년7월']) expect(readMonth(v)).toBe('2027-07')
+    for (const v of ['2027/13', '27/07', '2027년', '7월', '2027/07/02', '']) expect(readMonth(v)).toBeNull()
   })
 })

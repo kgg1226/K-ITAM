@@ -1,5 +1,7 @@
 // 접근 통제 화면이 주고받는 값. 시각은 전부 한국 시각 문자열로 내려보낸다.
 
+import type { UnknownColumn } from '@/core/domain/csv/header'
+
 /** IP 제한의 상태. 유예 중(`PENDING`)은 켜져 있지만 15분 안에 확인하지 않으면 꺼진다(03-flows 2). */
 export type IpGuardState = 'OFF' | 'PENDING' | 'ON'
 
@@ -158,6 +160,8 @@ export type AccessImportPreviewDto = {
   problems: { rowNo: number; reason: string }[]
   /** 판정에 쓸 IP 위치 DB 가 있는가. 없으면 모든 줄이 "알 수 없음" 으로 들어간다 */
   geo: boolean
+  /** 이름이 다른 열 — 가져오지 않는다. 미리보기가 한 줄로 알린다(screens/integrity "제외되는 열의 안내", 리뷰 R-415) */
+  unknown: UnknownColumn[]
   fingerprint: string
 }
 

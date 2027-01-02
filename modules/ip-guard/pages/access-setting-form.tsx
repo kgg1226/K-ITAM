@@ -196,13 +196,13 @@ export function WorkLocationList({ places, countries }: { places: WorkLocationDt
   const form = (
     <form className="access-setting__place-form" onSubmit={save} noValidate>
       <label htmlFor={`${id}-name`} className="sr-only">{t.placeName}</label>
-      <input id={`${id}-name`} value={name} maxLength={40} placeholder={t.placeName} onChange={(e) => setName(e.target.value)} autoFocus />
+      <input id={`${id}-name`} className="input" value={name} maxLength={40} placeholder={t.placeName} onChange={(e) => setName(e.target.value)} autoFocus />
       <label htmlFor={`${id}-country`} className="sr-only">{t.placeCountry}</label>
-      <select id={`${id}-country`} value={country} onChange={(e) => setCountry(e.target.value)}>
+      <select id={`${id}-country`} className="input" value={country} onChange={(e) => setCountry(e.target.value)}>
         {countries.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
       </select>
       <label htmlFor={`${id}-city`} className="sr-only">{t.placeCity}</label>
-      <input id={`${id}-city`} value={city} maxLength={60} placeholder={t.placeCity} onChange={(e) => setCity(e.target.value)} />
+      <input id={`${id}-city`} className="input" value={city} maxLength={60} placeholder={t.placeCity} onChange={(e) => setCity(e.target.value)} />
       <button type="button" className="btn btn--sm" onClick={() => setEditing(null)}>{t.cancel}</button>
       <button type="submit" className="btn btn--primary btn--sm" disabled={busy}>{t.placeSave}</button>
     </form>

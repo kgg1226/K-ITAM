@@ -1,1 +1,1 @@
-export { default } from '@/modules/eol/pages/eol-list'
+export { default, metadata } from '@/modules/eol/pages/eol-list'

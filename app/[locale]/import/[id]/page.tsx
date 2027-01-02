@@ -1,1 +1,1 @@
-export { default } from '@/modules/integrity/pages/import-preview'
+export { default, metadata } from '@/modules/integrity/pages/import-preview'

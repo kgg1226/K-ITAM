@@ -1,1 +1,1 @@
-export { default } from '@/modules/account/pages/admin-license'
+export { default, metadata } from '@/modules/account/pages/admin-license'

@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { common } from '@/core/locales/ko'
 import { appendKeep, type QueryKeep } from '@/core/domain/multi-filter'
+import { leaveThen } from './leave-guard'
 
 /**
  * **한 쪽 건수 고르기**(03-decisions 13-13) — 쪽 이동 줄(`core/ui/pager.tsx`) 안, 쪽 번호 옆의 고르기 칸.
@@ -22,7 +23,7 @@ export function PageSize({ path, keep, size, sizes, fallback }: {
     const q = appendKeep(new URLSearchParams(), keep, ['page', 'size'])
     if (n !== fallback) q.set('size', String(n))
     const s = q.toString()
-    router.push(s ? `${path}?${s}` : path)
+    leaveThen(() => router.push(s ? `${path}?${s}` : path))
   }
   return (
     <select className="pager__size" value={size} onChange={(e) => go(Number(e.target.value))} aria-label={common.pageSizeLabel}>

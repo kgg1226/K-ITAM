@@ -2,7 +2,7 @@
 // 돌려주는 값은 연결 상태(채널 이름 · 토큰 끝 네 자리)뿐이다 — 토큰은 싣지 않는다(절대 규칙 2).
 import { z } from 'zod'
 import { requireCtx } from '@/core/auth/require-ctx'
-import { handler } from '@/core/http/respond'
+import { confirmedOf, handler } from '@/core/http/respond'
 import { getMessengerStatus } from '@/core/app/notify/settings'
 import { deleteSlackChannel, saveSlackChannel } from '@/core/app/notify/slack-channel'
 
@@ -14,8 +14,8 @@ export const PUT = handler(async (req: Request) => {
   return Response.json(await getMessengerStatus(ctx))
 })
 
-export const DELETE = handler(async () => {
+export const DELETE = handler(async (req: Request) => {
   const ctx = await requireCtx()
-  await deleteSlackChannel(ctx)
+  await deleteSlackChannel(ctx, { confirmed: confirmedOf(req) })
   return Response.json(await getMessengerStatus(ctx))
 })

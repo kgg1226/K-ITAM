@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { SEARCH_MAX, normalizeSearch } from './search'
 
 describe('전체 검색어 다듬기 (step-U U-10)', () => {
-  it('앞뒤 공백 · 가운데 · 를 무시하고 공백을 하나로', () => {
+  it('앞뒤 공백을 무시하고 공백을 하나로 — · 는 변환하지 않는다(13-441 · 리뷰 R-403)', () => {
     expect(normalizeSearch('  NB-2026  ')).toBe('NB-2026')
-    expect(normalizeSearch('노트북·개발')).toBe('노트북 개발')
-    expect(normalizeSearch('노트북 · 개발')).toBe('노트북 개발')
+    expect(normalizeSearch('노트북·개발')).toBe('노트북·개발')
+    expect(normalizeSearch('대기실 · 안내판')).toBe('대기실 · 안내판')
+    expect(normalizeSearch('대기실  ·  안내판')).toBe('대기실 · 안내판')
     expect(normalizeSearch('노바북   프로')).toBe('노바북 프로')
   })
 

@@ -46,6 +46,9 @@ function Current({ v, disposed, locale }: { v: NetworkMapVersionDto; disposed: n
   )
 }
 
+/** 브라우저 탭 제목 — 화면 머리와 같은 상수(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+export const metadata = { title: ko.mapTitle }
+
 /**
  * 네트워크 구성도(screens "네트워크 구성도", 03-flows 27, 03-decisions 13-253, 리뷰 R-191). 최고 관리자만 — 아니면 404.
  * 머리 [새 판 올리기] · 현재 판 · 판 목록(최신이 위, 고치기 · 지우기 없음). 화면 글은 13-247 대로 설명 문장을 두지 않는다.

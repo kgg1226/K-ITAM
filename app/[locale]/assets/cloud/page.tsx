@@ -1,1 +1,1 @@
-export { default } from '@/modules/lifecycle/pages/cloud-check'
+export { default, metadata } from '@/modules/lifecycle/pages/cloud-check'

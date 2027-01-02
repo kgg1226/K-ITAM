@@ -1,1 +1,1 @@
-export { default } from '@/modules/directory/pages/people-list'
+export { default, metadata } from '@/modules/directory/pages/people-list'

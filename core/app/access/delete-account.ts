@@ -45,7 +45,7 @@ export async function deleteAccount(ctx: Ctx, input: { userId: string; reason: s
     await tx.permissionChange.create({
       data: {
         kind: 'ACCOUNT_DELETE', targetUserId: u.id, reason, changedBy: ctx.userId,
-        before: { deleted: false }, after: { deleted: true, sessionsEnded: ended.sessionsEnded },
+        before: { accountDeleted: false }, after: { accountDeleted: true, sessionsEnded: ended.sessionsEnded },
       },
     })
     await writeChangeLog(tx, ctx, {

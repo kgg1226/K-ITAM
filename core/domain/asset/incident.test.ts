@@ -4,10 +4,10 @@ import type { Asset, IncidentStatus } from './types'
 
 const base: Asset = {
   id: 'a1', version: 0, assetNo: 'NB-2026-0001', serial: null, name: '노트북', classId: null, attrs: {},
-  opStatus: 'IN_USE', incidentStatus: 'NONE', incidentKind: null, auditUnchecked: false, holderId: 'p1',
+  opStatus: 'IN_USE', incidentStatus: 'NONE', incidentKind: null, auditUnchecked: false, repairAfterReturn: false, holderId: 'p1',
   sharedOrgId: null,
   cia: { c: 2, i: 2, a: 2 }, ciaSource: 'INHERITED', inheritedFrom: null,
-  warrantyUntil: null, eolUntil: null, model: null, osProduct: null, osRelease: null, osEdition: null,
+  warrantyUntil: null, eolUntil: null, model: null, osProduct: null, osRelease: null, osEdition: null, osDetail: null, osDetailAt: null,
   purchasePrice: null, purchasedAt: null, noReplace: false,
   loanApproverId: null, loanReason: null, loanDueAt: null,
   carryOutAt: null, carryOutReason: null, carryOutMemo: null, carryOutApproverId: null, carryInDueAt: null,

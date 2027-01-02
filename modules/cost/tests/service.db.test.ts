@@ -118,7 +118,7 @@ describe('계약과 월 환산', () => {
     })
     await expect(pay('2027-02')).rejects.toThrow('대상 월(2027/02)은 이 계약의 기간이 아닙니다.')
     await pay('2026-01')
-    await expect(pay('2026-01')).rejects.toThrow('2026/01 에는 이미 결제가 매여 있습니다.')
+    await expect(pay('2026-01')).rejects.toThrow('2026/01에 이미 입력한 결제가 있습니다. 그 결제를 삭제한 뒤 다시 입력하십시오.')
     await expect(pay('2026-1')).rejects.toThrow("월은 '2026/03' 처럼 입력하십시오.")
   })
 
@@ -356,16 +356,6 @@ describe('결제', () => {
     expect(rows[0]!.id).toBe(p.id)
     expect(rows[0]!.amountKrw).toBe('3960000')
     expect(rows[0]!.currency).toBe('USD')
-  })
-
-  it('월 환산이 물린 결제는 먼저 떼야 지워진다', async () => {
-    const c = await annual()
-    const p = await createPayment(admin, {
-      contractId: c.id, paidAt: '2026-01-05',
-      amountForeign: null, currency: null, fxRate: null, fxSource: null,
-      amountKrw: '330000', note: null, period: '2026-01',
-    })
-    await expect(deletePayment(admin, p.id)).rejects.toThrow(Conflict)
   })
 
   it('금액을 고치면 그 달 실지출이 따라 바뀐다', async () => {

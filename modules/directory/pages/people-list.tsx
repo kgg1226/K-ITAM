@@ -24,6 +24,9 @@ import { PeopleInfoCards } from './people-info'
 
 const STATUSES: PersonStatus[] = ['ACTIVE', 'ON_LEAVE', 'LEFT']
 
+/** 브라우저 탭 제목 — 화면 머리와 같은 상수(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+export const metadata = { title: ko.peopleTitle }
+
 export default async function PeopleListPage(props: {
   params: Promise<{ locale: string }>
   searchParams: Promise<{ status?: string; orgId?: string; jobRoleId?: string; grade?: string; security?: string; new?: string; page?: string; size?: string }>
@@ -106,7 +109,9 @@ export default async function PeopleListPage(props: {
       {/* 필터 줄(13-118) — 상태 · 조직 · 직무를 고르면 곧바로 거른다("조회" 단추 없음, S-1). 720px 아래에서는 "거르기 n" 으로 접는다 */}
 
       {/* 칩 · 링크로 거르기가 바뀌면 고르기 칸을 새로 그린다 — defaultValue 는 처음 그릴 때만 읽힌다 */}
-      <FilterBar key={`${filterNow.status ?? ''}|${orgTreeId ?? ''}|${jobRoleId ?? ''}|${grade ?? ''}|${security ?? ''}`} label={ko.peopleTitle} picked={[statusValue, orgTreeId, jobRoleId, grade, security].filter(Boolean).length}>
+      <FilterBar key={`${filterNow.status ?? ''}|${orgTreeId ?? ''}|${jobRoleId ?? ''}|${grade ?? ''}|${security ?? ''}`} label={ko.peopleTitle} picked={[statusValue, orgTreeId, jobRoleId, grade, security].filter(Boolean).length}
+        // 페이지당 건수는 선택 칸을 바꿔도 유지한다 — 숨은 칸이 없으면 50건으로 초기화되었다(filter-keep-0101 1절, 13-439 · 리뷰 R-400)
+        keep={{ size: list.size !== LIST_PAGE_SIZE ? String(list.size) : undefined }}>
         <div>
           <label htmlFor="status">{ko.colStatus}</label>
           <select id="status" name="status" defaultValue={statusValue ?? ''}>

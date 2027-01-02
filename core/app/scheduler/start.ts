@@ -5,7 +5,7 @@
 
 import cron from 'node-cron'
 import { allJobs } from '@/core/slots'
-import { log } from '@/core/infra/log'
+import { errFields, log } from '@/core/infra/log'
 import { TIMEZONE, runJob } from './index'
 
 const FLAG = Symbol.for('k-itam.scheduler')
@@ -25,4 +25,11 @@ export function startScheduler(): void {
     cron.schedule(job.cron, () => void runJob(job), { timezone: TIMEZONE })
   }
   log.info({ jobs: allJobs().map((j) => j.name) }, '스케줄러 시작')
+  // OS 종료일 표가 비어 있으면 한 번 수집한다(flows/eol "첫 수집", 13-450 · 리뷰 R-420) — 기다리지 않는다. 앱의 시작을 지연시키지 않는다
+  const eol = allJobs().find((j) => j.name === 'os-eol-collect')
+  if (eol) {
+    void import('@/core/app/eol')
+      .then((m) => m.collectOsEolIfEmpty(() => runJob(eol)))
+      .catch((e) => log.error({ ...errFields(e) }, 'OS 종료일 첫 수집 확인 실패'))
+  }
 }

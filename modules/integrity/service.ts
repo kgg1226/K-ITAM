@@ -11,6 +11,9 @@ import { fileStore } from '@/core/infra/file-store'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { canImportAssets, canRevertImport } from '@/core/domain/auth/policy'
 import { Conflict, Invalid, NotFound } from '@/core/domain/errors'
+import { decodeCsvBytes, type CsvEncoding } from '@/core/domain/csv/decode'
+import { judgeLost, lostText, onlyLostDiffers } from '@/core/domain/csv/lost'
+import { isSheetError, sheetErrorText } from '@/core/domain/csv/sheet-error'
 import { CsvError, parseCsv } from '@/core/domain/csv/parse'
 import { kstStamp, kstToday, readImportDay } from '@/core/domain/day'
 import { maskName } from '@/core/domain/mask'
@@ -30,8 +33,9 @@ import type {
   ImportBatchDto, ImportPreviewDto, ImportTemplateClassDto, ImportTemplateDto, PreviewRowDto, RevertPlanDto,
 } from './dto'
 import {
-  COLUMNS, DISPOSE_NOT_IMPORTED, MEDIA_NOT_IMPORTED, ROUNDTRIP, TEXT_FIELDS, applyValues, isExcelExponent, isSameHolderName, keepReason, lostLeadingZeros, attrFormatLabel, buildTemplate, changeLines, columnOf, dayError, isExampleRow, isMediaAssignRow, matchRow, planTransition, readAttrValue, readHeader,
+  COLUMNS, DISPOSE_NOT_IMPORTED, MEDIA_NOT_IMPORTED, ROUNDTRIP, TEXT_FIELDS, applyValues, isExcelExponent, isSameHolderName, keepReason, keptNote, lostLeadingZeros, attrFormatLabel, buildTemplate, changeLines, columnOf, dayError, isExampleRow, isMediaAssignRow, matchRow, planTransition, readAttrValue, readHeader,
   readOpStatus, readRow, templateFilename, type Descriptive, type Header, type RowValues,
+  ignoredGroupsOf,
 } from './rules'
 import { ko } from './locales/ko'
 
@@ -47,11 +51,13 @@ function requireImport(ctx: Ctx) {
 
 const keyOf = (batchId: string) => `imports/${batchId}.csv`
 
-function decode(bytes: Uint8Array): string {
+/** UTF-8 · CP949 해석은 가져오기 다섯 종류가 같은 함수다(리뷰 R-415) */
+function decode(bytes: Uint8Array): { text: string; encoding: CsvEncoding } {
   try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
-  } catch {
-    throw new Invalid('UTF-8 로 저장한 CSV 만 받습니다. 엑셀이면 "CSV UTF-8" 로 저장하십시오.')
+    return decodeCsvBytes(bytes)
+  } catch (e) {
+    if (e instanceof CsvError) throw new Invalid(e.message)
+    throw e
   }
 }
 
@@ -65,7 +71,7 @@ function readCsv(text: string): { header: Header; rows: RowValues[] } {
   }
   if (table.length < 2) throw new Invalid('머리글과 데이터가 한 행 이상 있어야 합니다.')
   if (table.length - 1 > MAX_ROWS) throw new Invalid('2,000행까지 받습니다. 파일을 나눠 업로드하십시오.')
-  const header = readHeader(table[0]!)
+  const header = readHeader(table[0]!, table.slice(1))
   if ('error' in header) throw new Invalid(header.error)
   return { header, rows: table.slice(1).map((cells) => readRow(header, cells)) }
 }
@@ -73,7 +79,9 @@ function readCsv(text: string): { header: Header; rows: RowValues[] } {
 async function loadCsv(fileKey: string | null) {
   const bytes = fileKey ? await fileStore().get(fileKey) : null
   if (!bytes) throw new Conflict('원본이 보관 기간(1개월)이 지나 삭제되었습니다. 다시 업로드하십시오.')
-  return readCsv(decode(bytes))
+  const d = decode(bytes)
+  // 형식은 CP949 에 없는 글자의 판정에 쓴다(13-454 · 리뷰 R-422) — 미리보기와 적용이 같은 원본에서 같은 값을 얻는다
+  return { ...readCsv(d.text), encoding: d.encoding }
 }
 
 // ── 계획 — 미리보기와 적용이 같은 것을 쓴다 ───────────────
@@ -93,13 +101,13 @@ type Planned = PreviewRowDto & {
 
 const EMPTY: Descriptive = {
   name: '', serial: null, classId: null, attrs: {}, model: null,
-  osProduct: null, osRelease: null, osEdition: null, warrantyUntil: null, eolUntil: null,
+  osProduct: null, osRelease: null, osEdition: null, osDetail: null, warrantyUntil: null, eolUntil: null,
 }
 
 function current(a: ImportAssetDto): Descriptive {
   return {
     name: a.name, serial: a.serial, classId: a.classId, attrs: a.attrs, model: a.model,
-    osProduct: a.osProduct, osRelease: a.osRelease, osEdition: a.osEdition,
+    osProduct: a.osProduct, osRelease: a.osRelease, osEdition: a.osEdition, osDetail: a.osDetail,
     warrantyUntil: a.warrantyUntil, eolUntil: a.eolUntil,
   }
 }
@@ -108,7 +116,7 @@ function current(a: ImportAssetDto): Descriptive {
  * 행마다 판정한다. **예시 행(자산번호가 `예시-` 로 시작)은 판정하지 않고 센다**(03-flows 14 "예시 파일") — 받은 예시 파일을
  * 그대로 올려도 오류가 나지 않는다. 행 번호는 원본 그대로다.
  */
-async function planRows(ctx: Ctx, all: RowValues[]): Promise<{ planned: Planned[]; examples: number }> {
+async function planRows(ctx: Ctx, all: RowValues[], encoding: CsvEncoding): Promise<{ planned: Planned[]; examples: number }> {
   const rows = all.map((row, i) => ({ row, rowNo: i + 2 })).filter((x) => !isExampleRow(x.row.values)) // 머리글이 1행
   const examples = all.length - rows.length
   const nos = rows.map((r) => r.row.values.assetNo).filter((x): x is string => Boolean(x))
@@ -142,6 +150,14 @@ async function planRows(ctx: Ctx, all: RowValues[]): Promise<{ planned: Planned[
     const notes: string[] = []
     const base: Planned = { rowNo, kind: 'ERROR', assetNo: v.assetNo ?? null, label: v.name ?? v.assetNo ?? v.serial ?? '—', changes: [], action: null, conflict: null, errors, notes }
 
+    // 수식 오류 값(`#N/A` · `#REF!`)은 같은 칸의 다른 오류보다 먼저 판정하고, 있으면 그 행의 나머지 판정을 하지 않는다(13-455 · 리뷰 R-423).
+    // 대조 키가 오류 값이면 대조 결과(충돌 · 신규)도 의미가 없다
+    const sheet = [
+      ...Object.entries(row.values).map(([f, x]) => [columnOf(f), x] as const),
+      ...Object.entries(row.attrs).map(([k, x]) => [columnOf(`attrs.${k}`), x] as const),
+    ].flatMap(([col, x]) => (isSheetError(x) ? [sheetErrorText(col, x)] : []))
+    if (sheet.length > 0) { errors.push(...sheet); out.push(base); continue }
+
     // 같은 파일 안의 겹침 — 두 행이 같은 자산을 고치면 뒤 행이 앞 행을 덮는다
     if (v.assetNo) {
       if (seenNo.has(v.assetNo)) errors.push(`${seenNo.get(v.assetNo)}행과 자산번호가 같습니다.`)
@@ -169,7 +185,7 @@ async function planRows(ctx: Ctx, all: RowValues[]): Promise<{ planned: Planned[
       }
       const c = classes.get(v.classCode)
       if (c === 'dup') errors.push(ROUNDTRIP.classDup(v.classCode))
-      else if (!c) errors.push(ROUNDTRIP.classMissing(v.classCode))
+      else if (!c) errors.push(judgeLost(encoding, null, v.classCode) === 'error' ? lostText.error('분류', v.classCode) : ROUNDTRIP.classMissing(v.classCode))
       else { classId = c.id; codeOfClass.set(c.id, c.code) }
     }
     let holderId: string | undefined
@@ -198,7 +214,7 @@ async function planRows(ctx: Ctx, all: RowValues[]): Promise<{ planned: Planned[
     const existing = found.kind === 'MATCH' ? assets.find((a) => a.id === found.assetId)! : null
     if (holderName) {
       const now = existing?.holderId ? holderNames.get(existing.holderId) : undefined
-      if (existing?.holderId && isSameHolderName(holderName, now, maskName(now))) holderId = existing.holderId
+      if (existing?.holderId && (isSameHolderName(holderName, now, maskName(now)) || (encoding === 'cp949' && onlyLostDiffers(now, holderName)))) holderId = existing.holderId
       else errors.push(ROUNDTRIP.holderName(holderName))
     }
     // 스프레드시트가 바꾼 텍스트 칸(13-402 ③) — 기존 자산은 기존 값을 유지하고 알리며, 신규 자산의 지수 표기는 오류다
@@ -207,9 +223,15 @@ async function planRows(ctx: Ctx, all: RowValues[]): Promise<{ planned: Planned[
       if (got === undefined) continue
       if (existing) {
         const why = keepReason(existing[f], got)
-        if (why) { delete v[f]; notes.push(why === 'exponent' ? ROUNDTRIP.keptExponent(columnOf(f)) : ROUNDTRIP.keptZeros(columnOf(f))) }
+        if (why) { delete v[f]; notes.push(keptNote(why, columnOf(f))); continue }
       } else if (isExcelExponent(got)) errors.push(ROUNDTRIP.exponent(columnOf(f), got))
+      // CP949 파일에 저장되지 않은 글자(13-454 · 리뷰 R-422) — 위치만 다르면 기존 값을 유지하고, 대조할 수 없는 `?` 는 오류
+      const lost = judgeLost(encoding, existing?.[f], got)
+      if (lost === 'keep') { delete v[f]; notes.push(lostText.kept(columnOf(f))) }
+      else if (lost === 'error') errors.push(lostText.error(columnOf(f), got))
     }
+    // 찾지 못한 자산번호의 `?` 는 "새 자산" 이 아니라 같은 오류다
+    if (!existing && v.assetNo && judgeLost(encoding, null, v.assetNo) === 'error') errors.push(lostText.error(columnOf('assetNo'), v.assetNo))
     if (!existing && !v.name) errors.push('새 자산은 이름이 있어야 합니다.')
     // 폐기는 가져오기로 하지 않는다(03-decisions 13-10, 05-questions R35-1 (가)) — 최고 관리자여도 같다.
     // 이미 폐기한 자산의 "폐기" 는 바꾸는 것이 아니므로 이 오류가 아니다(리뷰 51 둘째 판)
@@ -231,8 +253,12 @@ async function planRows(ctx: Ctx, all: RowValues[]): Promise<{ planned: Planned[
         if (existing) {
           const was = existing.attrs[k]
           const why = keepReason(typeof was === 'string' ? was : null, raw)
-          if (why) { kept.add(k); notes.push(why === 'exponent' ? ROUNDTRIP.keptExponent(col) : ROUNDTRIP.keptZeros(col)) }
+          if (why) { kept.add(k); notes.push(keptNote(why, col)); continue }
         } else if (isExcelExponent(raw)) errors.push(ROUNDTRIP.exponent(col, raw))
+        const was = existing?.attrs[k]
+        const lost = judgeLost(encoding, typeof was === 'string' ? was : null, raw)
+        if (lost === 'keep') { kept.add(k); notes.push(lostText.kept(col)) }
+        else if (lost === 'error') errors.push(lostText.error(col, raw))
       }
       attrs = Object.fromEntries(Object.entries(row.attrs).filter(([k]) => !kept.has(k)).map(([k, raw]) => [k, types.has(k) ? readAttrValue(types.get(k)!, raw) : raw]))
     }
@@ -250,7 +276,10 @@ async function planRows(ctx: Ctx, all: RowValues[]): Promise<{ planned: Planned[
     }
 
     const plan = errors.length > 0 ? null : planTransition(
-      { opStatus: existing?.opStatus ?? 'IN_STOCK', holderId: existing?.holderId ?? null },
+      {
+        opStatus: existing?.opStatus ?? 'IN_STOCK', holderId: existing?.holderId ?? null,
+        sharedOrgId: existing?.sharedOrgId ?? null, repairAfterReturn: existing?.repairAfterReturn ?? false,
+      },
       { opStatus: opStatus ?? undefined, holderId },
     )
     let transition: ImportTransition | null = null
@@ -317,7 +346,7 @@ function toBatchDto(ctx: Ctx, b: {
 export async function createImport(ctx: Ctx, input: { filename: string; bytes: Uint8Array }): Promise<{ id: string }> {
   requireImport(ctx)
   if (input.bytes.byteLength > MAX_BYTES) throw new Invalid('1MB 까지 받습니다. 파일을 나눠 업로드하십시오.')
-  const { rows } = readCsv(decode(input.bytes))
+  const { rows } = readCsv(decode(input.bytes).text)
   const filename = input.filename.slice(0, 200) || 'import.csv'
   const id = crypto.randomUUID()
   const key = keyOf(id)
@@ -349,7 +378,7 @@ export async function getImportPreview(ctx: Ctx, batchId: string): Promise<Impor
   const b = await batchOf(batchId)
   // 적용한 묶음은 원본이 정리된 뒤에도 충돌 기록을 보여 준다(03-flows 14 "원본과 묶음의 보관")
   const csv = b.status === 'READY' || b.fileKey ? await loadCsv(b.fileKey) : null
-  const { planned, examples } = b.status === 'READY' && csv ? await planRows(ctx, csv.rows) : { planned: [], examples: 0 }
+  const { planned, examples } = b.status === 'READY' && csv ? await planRows(ctx, csv.rows, csv.encoding) : { planned: [], examples: 0 }
   const done = b.status === 'APPLIED' || b.status === 'REVERTED'
   const conflicts = done
     ? await prisma.importConflict.findMany({ where: { batchId }, orderBy: { rowNo: 'asc' } })
@@ -363,7 +392,7 @@ export async function getImportPreview(ctx: Ctx, batchId: string): Promise<Impor
     : null
   return {
     batch: toBatchDto(ctx, b),
-    ignored: (csv?.header.ignored ?? []).map((c) => ({ column: c, reason: ko.ignoredReason(c) })),
+    ignored: ignoredGroupsOf(csv?.header.ignored ?? []),
     unknown: csv?.header.unknown ?? [],
     counts: countOf(planned),
     examples,
@@ -383,8 +412,8 @@ export async function applyImport(ctx: Ctx, input: { batchId: string; version: n
   requireImport(ctx)
   const b = await batchOf(input.batchId)
   if (b.status !== 'READY') throw new Conflict('이미 처리한 가져오기입니다.')
-  const { rows } = await loadCsv(b.fileKey)
-  const { planned } = await planRows(ctx, rows)
+  const { rows, encoding } = await loadCsv(b.fileKey)
+  const { planned } = await planRows(ctx, rows, encoding)
   const counts = countOf(planned)
 
   await prisma.$transaction(async (tx) => {

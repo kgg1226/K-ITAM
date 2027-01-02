@@ -344,11 +344,13 @@ export async function countChangesByEntity(
   ctx: Ctx, f: Omit<ChangeFilter, 'entity' | 'limit'> = {},
 ): Promise<{ total: number; byEntity: Record<string, number> }> {
   if (!canReadChangeLog(ctx)) throw new Forbidden()
+  // 작업 조건(`work`)도 목록과 같게 건다 — 대상 종류 버튼이 그 조건을 들고 가므로 버튼의 수가 클릭한 결과와 같아야 한다(13-439 · 리뷰 R-400)
+  const base = await whereOf(f)
   const [rows, folded] = await Promise.all([
-    prisma.changeLog.groupBy({ by: ['entity'], where: where(f), _count: { _all: true } }),
+    prisma.changeLog.groupBy({ by: ['entity'], where: base, _count: { _all: true } }),
     // 자동 수집 할당 · 해제는 화면에서 하루 한 줄로 접는다 — 건수도 접은 줄 하나로 센다(screens 변경 이력, 13-349 ⑥)
     prisma.changeLog.findMany({
-      where: { AND: [where(f), { source: 'collect', type: { in: [...FOLD_TYPES] } }] }, select: { entity: true, at: true, source: true, type: true },
+      where: { AND: [base, { source: 'collect', type: { in: [...FOLD_TYPES] } }] }, select: { entity: true, at: true, source: true, type: true },
     }),
   ])
   const byEntity: Record<string, number> = Object.fromEntries(rows.map((r) => [r.entity, r._count._all]))

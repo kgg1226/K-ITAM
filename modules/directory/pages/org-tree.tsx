@@ -17,6 +17,9 @@ import { countSiblingDupes, orgSplit, sharePct } from '../rules'
 import { assetListHref, orgHref, peopleHref, personHref } from '@/core/ui/links'
 import { TreeList, type TreeNode } from '@/core/ui/tree-list'
 
+/** 브라우저 탭 제목 — 화면 머리와 같은 상수(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+export const metadata = { title: ko.orgTitle }
+
 /**
  * 조직 관리(screens.md, 정본 `mockup/u12/Ex07-Org.png`) — **좌측 조직도 + 우측 상세**(03-decisions ⑩ S-4, U-12e).
  * 조직도에서 조직을 고르면(`?org=`) 오른쪽에 이름 · 경로 · 구성원 수, 그 조직의 소프트웨어 월 환산(`cost` 조각 `org.summary` —

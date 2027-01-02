@@ -289,7 +289,7 @@ export const CHANGE_ENTITY_WORDS: Readonly<Record<string, string>> = {
   cost_accrual: '월간 비용',
   export_snapshot: '월간 내보내기',
   feedback: '의견',
-  hw_support: '기기 지원 종료',
+  hw_support: '모델별 설치 가능한 최신 OS',
   import_batch: 'CSV 가져오기',
   instant_export: '즉시 내보내기',
   ip_allowlist: 'IP 허용목록',
@@ -442,7 +442,7 @@ export const CHANGE_FIELD_WORDS: Readonly<Record<string, string>> = {
   masked: '마스킹',
   memo: '메모',
   multiDevice: '멀티 디바이스',
-  maxOs: '최대 OS',
+  maxOs: '설치 가능한 최신 OS',
   method: '방식',
   model: '모델',
   months: '개월 수',
@@ -564,10 +564,24 @@ export const CHANGE_FIELD_WORDS: Readonly<Record<string, string>> = {
   employment: '고용 형태',
   endsOn: '종료 예정일',
   unlistedApp: '등록되지 않은 앱',
+  // 이름이 없던 칸(13-413 ② · 리뷰 R-367, docs/screens/core-settings.md "항목 이름이 없던 칸")
+  protectedZone: '보호구역',
+  securitySystem: '보안시스템',
+  cloudAccountId: '연동 계정',
+  isDefault: '기본 플랜',
+  autoProvider: '자동 반영 출처',
+  autoOff: '자동 반영 중지',
+  sessionsEnded: '로그아웃된 접속 수',
+  featuresOn: '켜진 기능',
+  assetQuery: '자산 조건',
+  // 업무 도구 연결 정보 저장의 빠진 권한 — 기록 키 대조 테스트가 찾음(화면의 같은 말, account seatConnPartial)
+  missing: '빠진 권한',
 }
 
 /** 기술 칸 — 표에도 한 줄에도 나오지 않는다(06-glossary "보이지 않는 칸"). 내보내기에는 그대로 들어간다 */
-export const CHANGE_HIDDEN_FIELDS: ReadonlySet<string> = new Set(['_count', 'byManager', 'createdAt', 'createdBy', 'fileKey', 'id', 'noticeFileKey', 'path', 'requestId', 'updatedAt', 'updatedBy', 'version', 'via'])
+export const CHANGE_HIDDEN_FIELDS: ReadonlySet<string> = new Set(['_count', 'byManager', 'createdAt', 'createdBy', 'fileKey', 'id', 'noticeFileKey', 'path', 'requestId', 'updatedAt', 'updatedBy', 'version', 'via',
+  // 연동이 쓰는 시각(13-413 ② · 리뷰 R-367) — 화면에는 보이지 않고 내보내기에는 들어간다
+  'autoSyncedAt', 'autoMissingAt', 'syncCreatedAt'])
 
 /**
  * 대상마다 다른 항목 이름(06-glossary "항목 이름" 아래 줄, "화면 표기 단어집") — 속성 정의의 값 형식은 **타입**이다(13-61, 리뷰 R-44).
@@ -625,6 +639,8 @@ export const CHANGE_ENUM_AXES: Readonly<Record<string, string>> = {
   'incident_drill.kind': 'IncidentKind',
   'incident_drill.result': 'IncidentDrillResult',
   'software_account.status': 'AccountStatus',
+  // 실사 회차의 상태(13-413 ② · 리뷰 R-367)
+  'audit_round.status': 'AuditRoundStatus',
   'user.role': 'Role',
 }
 
@@ -664,6 +680,7 @@ export const CHANGE_ENUM_WORDS: Readonly<Record<string, Readonly<Record<string, 
   IncidentKind: { LOSS: '분실', MALWARE: '악성코드', LEAK: '유출 의심', CARRY: '무단 반출', OTHER: '기타' },
   ViolationAction: { NOTICE: '안내', EXPLAINED: '소명 받음', HR_NOTIFIED: '인사 통보', NOT_APPLICABLE: '해당 없음' },
   AccountStatus: { ACTIVE: '활성', SUSPENDED: '비활성', RELEASED: '해제됨' },
+  AuditRoundStatus: { OPEN: '진행 중', CLOSED: '마감' },
   Role: { SUPERADMIN: '최고 관리자', USER: '일반 사용자' },
 }
 

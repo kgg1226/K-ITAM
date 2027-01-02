@@ -5,6 +5,7 @@ import type { Ctx } from '@/core/domain/auth/ctx'
 import { canManageNetworkMap } from '@/core/domain/auth/policy'
 import { completeCheckAutoIn } from '@/core/app/record/periodic-check'
 import { Invalid, NotFound } from '@/core/domain/errors'
+import { cleanFileName } from '@/core/domain/text-normalize'
 import { kstToday, relativeTime } from '@/core/domain/day'
 import { prisma } from '@/core/infra/db'
 import { fileStore } from '@/core/infra/file-store'
@@ -17,7 +18,7 @@ import { listAssetsByIds, listNetworkAssets, listRecentAssetChanges, type Networ
 import { listRecentSeatChanges } from '@/modules/account/reads'
 import { sameNameSubs } from '@/modules/directory/reads'
 import {
-  MAP_FILE_MAX_BYTES, cleanMapName, mapFileKind, mapNoteError, mergeRecent, nextMapVersion, storedKind,
+  MAP_FILE_MAX_BYTES, mapFileKind, mapNoteError, mergeRecent, nextMapVersion, storedKind,
   type MapFileKind, type RecentEvent,
 } from './rules'
 import { EMPTY_DRAWING, kindOfAsset, parseDrawing, type DrawAsset, type Drawing } from './drawing'
@@ -35,6 +36,7 @@ export async function listRecentChanges(ctx: Ctx, now = new Date()): Promise<Rec
   const events: RecentEvent[] = [
     ...assets.map((a) => ({
       id: a.id, at: a.at, kind: a.kind, targetId: a.assetId, target: a.assetNo, actorId: a.actorId,
+      ...(a.incidentKind ? { incidentKind: a.incidentKind } : {}),
       ...('holderName' in a ? { user: a.holderName ?? null, userId: a.holderId ?? null } : {}),
     })),
     ...seats.map((s) => ({
@@ -56,6 +58,7 @@ export async function listRecentChanges(ctx: Ctx, now = new Date()): Promise<Rec
       href: l.targetId ? (l.kind.startsWith('SEAT') ? `/software/${l.targetId}` : `/assets/${l.targetId}`) : null,
       ...(l.count > 1 ? {} : 'user' in l ? { user: l.user ?? null } : {}),
       ...(uid && subs.has(uid) ? { userSub: subs.get(uid)! } : {}),
+      ...(l.incidentKind ? { incident: ko.incidentKind[l.incidentKind] ?? l.incidentKind } : {}),
       count: l.count,
       when: relativeTime(l.at, now),
     }
@@ -161,7 +164,7 @@ export async function createNetworkMapVersion(
   if (bad === 'tooLong') throw new Invalid(ko.mapNoteTooLong)
   if (input.bytes.byteLength === 0) throw new Invalid(ko.mapFileEmpty)
   if (input.bytes.byteLength > MAP_FILE_MAX_BYTES) throw new Invalid(ko.mapFileTooBig)
-  const filename = cleanMapName(input.filename)
+  const filename = cleanFileName(input.filename)
   const kind = mapFileKind(filename, input.bytes)
   if (!kind) throw new Invalid(ko.mapFileKind)
   // 화면에서 그린 버전(03-flows 48) — 파일은 그림으로 만든 PNG, 이어 그릴 값은 함께 저장한다

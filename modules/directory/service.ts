@@ -1,5 +1,8 @@
+import type { UnknownColumn } from '@/core/domain/csv/header'
 import { createHash } from 'node:crypto'
 import { prisma } from '@/core/infra/db'
+import { cleanFileName } from '@/core/domain/text-normalize'
+import { decodeCsv, decodeCsvBytes, type CsvEncoding } from '@/core/domain/csv/decode'
 import { CsvError, parseCsv } from '@/core/domain/csv/parse'
 import { toCsv } from '@/core/domain/csv/write'
 import { personSubText } from '@/core/domain/person-sub'
@@ -9,7 +12,8 @@ import type { Ctx } from '@/core/domain/auth/ctx'
 import {
   isSuperadmin, canAssignManager, canManageAccount, canReadKeyRoleList, canDeleteJobRole, canDeleteOrg, canManageAccessLocation, canManageDirectory, canSeeAccessLocation, canManageJobGrade, canMarkPersonLeft, canReadDirectory, canReadJobGrade, canRegisterAsset, canSeeField,
 } from '@/core/domain/auth/policy'
-import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
+import { Conflict, Forbidden, Invalid, NotFound, requireConfirm } from '@/core/domain/errors'
+import { countJobDefaultPlans } from '@/core/app/account/job-defaults'
 import { LEAVE_BLOCKING_STATUSES } from '@/core/domain/asset/rules'
 import { writeChangeLog, writeCollectChangeLog } from '@/core/app/record/change-log'
 import { daysBetween, dayOf, dayToDate, kstDayStart, kstToday, shiftDayYears, shiftDays } from '@/core/domain/day'
@@ -31,7 +35,7 @@ import { errFields, log } from '@/core/infra/log'
 import { completeCheckAutoIn } from '@/core/app/record/periodic-check'
 import { recordPiView } from '@/core/app/record/pi-access'
 import {
-  DISPOSED_NAME, disposedEmail, lockLoginOfPerson, maskLoginOfEmail, unlockLoginOfPerson,
+  DISPOSED_NAME, disposedEmail, lockLoginOfPerson, maskLoginOfEmail, renameLoginOfPerson, unlockLoginOfPerson,
 } from '@/core/app/account/lock'
 import {
   countInheritedByRole,
@@ -63,6 +67,7 @@ import { runCreateHooks, type SearchHit } from '@/core/slots'
 import { ko } from './locales/ko'
 import { accountHolderRef, assetHolderRef, fields } from './visibility'
 import { integrationWarn, type IntegrationStatus } from '@/core/domain/integration'
+import { partText } from '@/core/infra/text-match'
 
 const MAX_ORG_DEPTH = 5
 /** 기능 "임직원 자동 반영"(03-flows 14-3 · 리뷰 R-300) */
@@ -274,7 +279,7 @@ function toPersonRows(ctx: Ctx, rows: Prisma.PersonGetPayload<{ include: typeof 
  */
 export async function listPersonHits(ctx: Ctx, q: string, limit: number): Promise<SearchHit[]> {
   requireRead(ctx)
-  const ci = { contains: q, mode: 'insensitive' as const }
+  const ci = partText(q)
   const seeEmail = canSeeField(ctx, fields.email)
 
   const rows = await prisma.person.findMany({
@@ -461,6 +466,8 @@ export async function updatePerson(
       type: 'PERSON_UPDATE', label: `${after!.name} <${after!.email}>`,
       action: 'UPDATE', before, after,
     })
+    // 로그인 계정의 이름도 같은 트랜잭션에서(03-flows 18 "이름을 변경할 때", 13-438)
+    if (after!.name !== before.name) await renameLoginOfPerson(tx, after!)
     // 조직장이 다른 조직으로 옮기면 그 조직의 조직장을 비운다 — 같은 트랜잭션(03-flows 6, 03-decisions 13-43)
     if (input.orgId !== undefined && before.orgId !== input.orgId) {
       await clearHeadOf(tx, ctx, input.id, 'PERSON_MOVED', input.orgId)
@@ -502,8 +509,13 @@ export async function regradeHolderRemaining(
   return { regraded: updated, skipped }
 }
 
-/** 퇴사를 막는 자산 — 사용자의 자산 가운데 회수 접수하지 않은 것(03-decisions 13-155) */
-const LEAVE_BLOCKING_ASSETS = { opStatus: { in: [...LEAVE_BLOCKING_STATUSES] } } satisfies Prisma.AssetWhereInput
+/**
+ * 퇴사를 막는 자산 — 사용자의 자산 가운데 회수 접수하지 않은 것(03-decisions 13-155). 회수 접수한 뒤 수리 입고한 기기(`repairAfterReturn`)는
+ * 받은 기기라 빠진다(13-435 · 리뷰 R-394) — core `blocksLeave` 와 같은 기준이다.
+ */
+const LEAVE_BLOCKING_ASSETS = {
+  opStatus: { in: [...LEAVE_BLOCKING_STATUSES] }, NOT: { opStatus: 'REPAIR', repairAfterReturn: true },
+} satisfies Prisma.AssetWhereInput
 
 /**
  * 퇴사 정리 상자의 "퇴사 확정" 을 켤지(03-decisions 13-161 · 리뷰 R-68) — 퇴사를 막는 자산의 수. 퇴사 처리(`changePersonStatus`)와
@@ -1127,7 +1139,7 @@ export async function updateJobRole(
   return { regraded: updated }
 }
 
-export async function deleteJobRole(ctx: Ctx, id: string): Promise<void> {
+export async function deleteJobRole(ctx: Ctx, id: string, opts: { confirmed?: boolean } = {}): Promise<void> {
   requireDeleteJobRole(ctx)
   await prisma.$transaction(async (tx) => {
     const row = await tx.jobRole.findUnique({ where: { id } })
@@ -1143,6 +1155,9 @@ export async function deleteJobRole(ctx: Ctx, id: string): Promise<void> {
       throw new Conflict(`이 직무의 등급을 물려받은 자산이 ${assets}건 있어 삭제할 수 없습니다.`)
     }
 
+    // 기본 라이선스 지정도 함께 삭제된다 — 있으면 확인(confirm-0101, 리뷰 R-389)
+    const defaults = await countJobDefaultPlans(tx, id)
+    requireConfirm(opts.confirmed ?? false, [defaults > 0 && ko.roleDeleteDefaults(defaults)])
     await tx.jobRole.delete({ where: { id } })
     await writeChangeLog(tx, ctx, {
       entity: 'job_role', entityId: id, type: 'ROLE_DELETE',
@@ -1163,27 +1178,24 @@ function requireImportPeople(ctx: Ctx) {
   if (!canManageDirectory(ctx)) throw new NotFound()
 }
 
-function readPeopleCsv(bytes: Uint8Array): { at: PeopleImportAt; rows: string[][] } {
+function readPeopleCsv(bytes: Uint8Array): { at: PeopleImportAt; rows: string[][]; unknown: UnknownColumn[]; encoding: CsvEncoding } {
   if (bytes.byteLength > PEOPLE_IMPORT_MAX_BYTES) throw new Invalid(ko.importTooBig)
-  let text: string
-  try {
-    // BOM 은 TextDecoder 가 걷는다
-    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
-  } catch {
-    throw new Invalid(ko.importNotUtf8)
-  }
   let table: string[][]
+  let encoding: CsvEncoding = 'utf-8'
   try {
-    table = parseCsv(text)
+    // UTF-8 · CP949 해석은 가져오기 다섯 종류가 같은 함수다(리뷰 R-415)
+    const d = decodeCsvBytes(bytes)
+    encoding = d.encoding
+    table = parseCsv(d.text)
   } catch (e) {
     if (e instanceof CsvError) throw new Invalid(e.message)
     throw e
   }
   if (table.length < 2) throw new Invalid(ko.importNeedRows)
   if (table.length - 1 > PEOPLE_IMPORT_MAX_ROWS) throw new Invalid(ko.importTooManyRows)
-  const head = readPeopleHeader(table[0]!)
+  const head = readPeopleHeader(table[0]!, table.slice(1))
   if ('missing' in head) throw new Invalid(ko.importMissingCols(head.missing.join(', ')))
-  return { at: head.at, rows: table.slice(1) }
+  return { at: head.at, rows: table.slice(1), unknown: head.unknown, encoding }
 }
 
 /** 지금 원장으로 줄마다 판정한다. 적용은 트랜잭션 안에서 같은 함수를 부른다 */
@@ -1194,7 +1206,7 @@ async function judgePeopleFile(tx: Prisma.TransactionClient, file: ReturnType<ty
     tx.jobRole.findMany({ select: { id: true, name: true } }),
   ])
   return judgePeopleRows(file.at, file.rows, {
-    people: people.map((p) => ({ ...p, endsOn: dayOf(p.endsOn) })), orgs: orgLookup(orgs), roles: new Map(roles.map((r) => [r.name.trim(), r.id])),
+    people: people.map((p) => ({ ...p, endsOn: dayOf(p.endsOn) })), orgs: orgLookup(orgs), roles: new Map(roles.map((r) => [r.name.trim(), r.id])), encoding: file.encoding,
   })
 }
 
@@ -1206,10 +1218,11 @@ function fingerprintOf(rows: readonly JudgedPersonRow[]): string {
   return createHash('sha256').update(JSON.stringify(rows)).digest('hex')
 }
 
-function previewOf(rows: readonly JudgedPersonRow[]): PeopleImportPreviewDto {
+function previewOf(rows: readonly JudgedPersonRow[], unknown: UnknownColumn[]): PeopleImportPreviewDto {
   return {
     counts: countJudged(rows),
     errors: rows.flatMap((r) => (r.kind === 'ERROR' ? [{ rowNo: r.rowNo, reasons: r.reasons }] : [])),
+    unknown,
     fingerprint: fingerprintOf(rows),
   }
 }
@@ -1217,7 +1230,8 @@ function previewOf(rows: readonly JudgedPersonRow[]): PeopleImportPreviewDto {
 /** 미리보기 — 저장하지 않는다. 파일 원문도 남기지 않는다 */
 export async function getPeopleImportPreview(ctx: Ctx, bytes: Uint8Array): Promise<PeopleImportPreviewDto> {
   requireImportPeople(ctx)
-  return previewOf(await judgePeopleFile(prisma, readPeopleCsv(bytes)))
+  const file = readPeopleCsv(bytes)
+  return previewOf(await judgePeopleFile(prisma, file), file.unknown)
 }
 
 /**
@@ -1233,7 +1247,7 @@ export async function applyPeopleImport(ctx: Ctx, input: { bytes: Uint8Array; fi
   try {
     const out = await prisma.$transaction(async (tx): Promise<PeopleImportApplyDto> => {
       const rows = await judgePeopleFile(tx, file)
-      if (fingerprintOf(rows) !== input.fingerprint) return { applied: false, preview: previewOf(rows) }
+      if (fingerprintOf(rows) !== input.fingerprint) return { applied: false, preview: previewOf(rows, file.unknown) }
       const now = new Date()
       for (const r of rows) {
         if (r.kind === 'NEW') {
@@ -1266,6 +1280,7 @@ export async function applyPeopleImport(ctx: Ctx, input: { bytes: Uint8Array; fi
             type: 'PERSON_UPDATE', label: `${after.name} <${after.email}>`,
             action: 'UPDATE', before, after: { ...after, via: 'import' },
           })
+          if (after.name !== before.name) await renameLoginOfPerson(tx, after)
           if (r.set.orgId) await clearHeadOf(tx, ctx, r.personId, 'PERSON_MOVED', r.set.orgId)
           if (r.set.jobRoleId) roleMoved.push({ id: r.personId, jobRoleId: r.set.jobRoleId })
         }
@@ -1537,13 +1552,6 @@ async function securityOf(personId: string): Promise<NonNullable<PersonDetailDto
   }
 }
 
-/** 파일 이름 — 경로를 떼고 200자로, 보이지 않는 글자는 지운다(첨부와 같다) */
-function cleanFileName(name: string): string {
-  const base = name.split(/[\\/]/).pop() ?? ''
-  const v = base.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 200)
-  return v || 'file'
-}
-
 async function deletePledgeFiles(personId: string, keys: readonly string[]): Promise<void> {
   for (const k of keys) {
     await fileStore().delete(k).catch((e) => {
@@ -1631,26 +1639,20 @@ export async function countTrainingReviewTx(tx: Prisma.TransactionClient): Promi
 
 // 교육 이수 가져오기 — 임직원 가져오기(14-1)와 같은 크기 · 행 수 상한, 같은 네 단계. 묶음 · 이력 · 되돌리기 없음
 
-function readTrainingCsv(bytes: Uint8Array): { at: Record<TrainingImportColumn, number>; rows: string[][] } {
+function readTrainingCsv(bytes: Uint8Array): { at: Record<TrainingImportColumn, number>; rows: string[][]; unknown: UnknownColumn[] } {
   if (bytes.byteLength > PEOPLE_IMPORT_MAX_BYTES) throw new Invalid(ko.importTooBig)
-  let text: string
-  try {
-    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
-  } catch {
-    throw new Invalid(ko.importNotUtf8)
-  }
   let table: string[][]
   try {
-    table = parseCsv(text)
+    table = parseCsv(decodeCsv(bytes))
   } catch (e) {
     if (e instanceof CsvError) throw new Invalid(e.message)
     throw e
   }
   if (table.length < 2) throw new Invalid(ko.importNeedRows)
   if (table.length - 1 > PEOPLE_IMPORT_MAX_ROWS) throw new Invalid(ko.importTooManyRows)
-  const head = readTrainingHeader(table[0]!)
+  const head = readTrainingHeader(table[0]!, table.slice(1))
   if ('missing' in head) throw new Invalid(ko.importMissingCols(head.missing.join(', ')))
-  return { at: head.at, rows: table.slice(1) }
+  return { at: head.at, rows: table.slice(1), unknown: head.unknown }
 }
 
 async function judgeTrainingFile(tx: Prisma.TransactionClient, file: ReturnType<typeof readTrainingCsv>, today: string): Promise<JudgedTrainingRow[]> {
@@ -1663,11 +1665,12 @@ async function judgeTrainingFile(tx: Prisma.TransactionClient, file: ReturnType<
   })
 }
 
-function trainingPreviewOf(rows: readonly JudgedTrainingRow[]): TrainingImportPreviewDto {
+function trainingPreviewOf(rows: readonly JudgedTrainingRow[], columns: UnknownColumn[]): TrainingImportPreviewDto {
   const { done, unknown, error } = countTraining(rows)
   return {
     counts: { done, unknown, error },
     errors: rows.flatMap((r) => (r.kind === 'ERROR' ? [{ rowNo: r.rowNo, reasons: r.reasons }] : [])),
+    unknown: columns,
     fingerprint: createHash('sha256').update(JSON.stringify(rows)).digest('hex'),
   }
 }
@@ -1675,7 +1678,8 @@ function trainingPreviewOf(rows: readonly JudgedTrainingRow[]): TrainingImportPr
 /** 미리보기 — 저장하지 않는다. 파일 원문도 남기지 않는다 */
 export async function getTrainingImportPreview(ctx: Ctx, bytes: Uint8Array): Promise<TrainingImportPreviewDto> {
   requireSecurity(ctx)
-  return trainingPreviewOf(await judgeTrainingFile(prisma, readTrainingCsv(bytes), kstToday()))
+  const file = readTrainingCsv(bytes)
+  return trainingPreviewOf(await judgeTrainingFile(prisma, file, kstToday()), file.unknown)
 }
 
 /**
@@ -1689,7 +1693,7 @@ export async function applyTrainingImport(
   const file = readTrainingCsv(input.bytes)
   return prisma.$transaction(async (tx): Promise<TrainingImportApplyDto> => {
     const rows = await judgeTrainingFile(tx, file, kstToday(now))
-    const preview = trainingPreviewOf(rows)
+    const preview = trainingPreviewOf(rows, file.unknown)
     if (preview.fingerprint !== input.fingerprint) return { applied: false, preview }
     const add = new Map<string, { personId: string; day: string }>()
     for (const r of rows) if (r.kind === 'DONE' && !r.exists) add.set(`${r.personId}|${r.day}`, { personId: r.personId, day: r.day })
@@ -2056,7 +2060,7 @@ export async function listPeopleToPick(
     const rows = await prisma.person.findMany({ where: base, select: PICK_SELECT, orderBy: PEOPLE_ORDER, take: PICK_LIMIT + 1 })
     return rows.length <= PICK_LIMIT ? { rows: rows.map((r) => toPick(r, hint)), all: true } : { rows: [], all: false }
   }
-  const ci = { contains: term, mode: 'insensitive' as const }
+  const ci = partText(term)
   const rows = await prisma.person.findMany({
     where: { AND: [base, { OR: [{ name: ci }, { org: { name: ci } }] }] },
     select: PICK_SELECT, orderBy: PEOPLE_ORDER, take: PICK_LIMIT,

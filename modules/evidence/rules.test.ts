@@ -13,8 +13,8 @@ import {
 
 const shape = (over: Partial<AssetShapeDto> = {}): AssetShapeDto => ({
   id: 'a1', assetNo: 'NB-1', name: '노트북', classId: 'c1', serial: 'S1', model: 'T14',
-  opStatus: 'IN_USE', incidentStatus: 'NONE', auditUnchecked: false, holderId: 'p1', managerId: null,
-  cia: { c: 2, i: 2, a: 1 }, osProduct: 'windows', osRelease: '11', osEdition: 'pro',
+  opStatus: 'IN_USE', incidentStatus: 'NONE', incidentKind: null, auditUnchecked: false, holderId: 'p1', managerId: null,
+  cia: { c: 2, i: 2, a: 1 }, osProduct: 'windows', osRelease: '11', osEdition: 'pro', osDetail: null, osDetailAt: null,
   warrantyUntil: '2027-03-31', eolUntil: null, attrs: { cpu: 'i5', secret: true },
   ...over,
 })
@@ -25,7 +25,6 @@ const look: Lookup = {
   person: (id) => (id === 'p1' ? { name: '홍길동', orgPath: '본사 > 개발팀', title: '선임' } : id === 'p2' ? { name: '김철수', orgPath: null, title: null } : null),
   actor: (id) => (id ? '관리자' : '시스템'),
   opStatus: { IN_USE: '사용 중', IN_STOCK: '재고', DISPOSED: '폐기' },
-  incidentStatus: { NONE: '', LOST: '분실' },
   eventType: { REGISTER: '등록', ASSIGN: '배정', DISPOSE: '폐기', FIELD_CHANGE: '정보 수정' },
   source: { ui: '화면', system: '시스템' },
   contractCycle: { ANNUAL: '연간' },
@@ -67,11 +66,19 @@ describe('기간 — 03-flows 15', () => {
 
 describe('자산 현황 — 사용자는 이름·조직만', () => {
   it('칸이 03-flows 15 의 순서이고 속성은 정의 순서로 한 칸', () => {
-    const [header, row] = csv(assetsFile([shape({ managerId: 'p2' })], look).text)
+    const [header, row] = csv(assetsFile([shape({ managerId: 'p2', osDetail: '26100.10253', osDetailAt: '2026-12-10' })], look).text)
     expect(header).toEqual(['자산번호', '이름', '분류', '시리얼', '모델', '운영 상태', '사고 상태', '실사 미확인', '사용자', '사용자 조직',
-      '사용자 직책', '관리 책임자', '기밀성', '무결성', '가용성', 'OS', '무상 수리 만료', '내용연수 만료', '속성'])
+      '사용자 직책', '관리 책임자', '기밀성', '무결성', '가용성', 'OS', 'OS 상세 버전', 'OS 상세 버전 기록일', '무상 수리 만료', '내용연수 만료', '속성'])
+    // OS 상세 버전 · 기록일(13-444 · 리뷰 R-414)
     expect(row).toEqual(['NB-1', '노트북', '노트북 > 업무용', 'S1', 'T14', '사용 중', '', '', '홍길동', '본사 > 개발팀',
-      '선임', '김철수', '2', '2', '1', 'windows 11 pro', '2027-03-31', '', 'CPU: i5 · 보안 칩: 예'])
+      '선임', '김철수', '2', '2', '1', 'windows 11 pro', '26100.10253', '2026-12-10', '2027-03-31', '', 'CPU: i5 · 보안 칩: 예'])
+  })
+
+  it('OS 열 — 수집한 에디션 값은 화면과 같은 이름으로 출력하고, 입력한 글자는 그대로다(13-450 · 리뷰 R-420)', () => {
+    const [, row] = csv(assetsFile([shape({ osProduct: 'windows', osRelease: '11-24h2', osEdition: 'w' })], look).text)
+    expect(row![15]).toBe('windows 11-24h2 Home · Pro')
+    const [, typed] = csv(assetsFile([shape({ osProduct: 'windows', osRelease: '11', osEdition: 'pro' })], look).text)
+    expect(typed![15]).toBe('windows 11 pro')
   })
 
   it('관리 책임자가 없으면 빈 칸이다(리뷰 R-53)', () => {

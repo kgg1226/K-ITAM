@@ -5,8 +5,9 @@ import { prisma } from '@/core/infra/db'
 import { cleanDb as clean } from '@/tests/db/clean'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { kstToday } from '@/core/domain/day'
-import { Invalid, NotFound } from '@/core/domain/errors'
-import { registerAsset } from '@/modules/lifecycle/service'
+import { Invalid, NeedsConfirm, NotFound } from '@/core/domain/errors'
+import { registerAsset, updateAsset } from '@/modules/lifecycle/service'
+import { buildOsChoices, openOs, osSubmit, withDetail } from '@/core/domain/os-choice'
 import { confirmEol, getAssetEos, listEolAssets, listHwSupport, deleteHwSupport, upsertHwSupport } from '../service'
 import { listEolDue } from '../reads'
 import { OLD_ADMIN, asCtx, asUser } from '@/tests/ctx'
@@ -304,6 +305,33 @@ describe('확인 기록', () => {
     expect(rows[0]!.needsRecheck).toBe(true)
   })
 
+  // flows/eol "OS 를 변경하지 않은 저장"(13-450 · 리뷰 R-420) — 수정 화면이 선택지로 열어도 OS 를 변경하지 않으면 저장된 글자를 보낸다
+  it('OS 를 변경하지 않은 수정은 저장된 글자와 확인 기록을 유지한다', async () => {
+    const a = await pc({ osProduct: 'Windows', osRelease: '10 22H2', osEdition: 'Pro' })
+    await eolRow({ eolDate: PAST })
+    await eolRow({ release: '11-24h2', edition: 'w', eolDate: FUTURE })
+    await upsertHwSupport(admin, { model: 'Nova T14', maxOs: 'windows 11-24h2' })
+    await confirmEol(admin, { assetId: a.id })
+
+    const choices = buildOsChoices(await prisma.osEol.findMany({ select: { product: true, release: true, edition: true } }))
+    const stored = { osProduct: 'Windows', osRelease: '10 22H2', osEdition: 'Pro' }
+    const opened = openOs(choices, stored)
+    expect(opened).toMatchObject({ mode: 'pick', product: 'windows', release: '10-22h2' })
+    // 이름만 변경 — 상세 버전을 입력해도 같은 버전이면 OS 는 변경되지 않은 것이다
+    const now = withDetail(choices, opened, '19045.5011')
+    const cur = await prisma.asset.findUniqueOrThrow({ where: { id: a.id }, select: { version: true } })
+    await updateAsset(admin, {
+      id: a.id, version: cur.version, name: '노트북 변경', serial: null, classId: null, attrs: {}, model: 'Nova T14',
+      ...osSubmit(opened, now, stored), warrantyUntil: null, eolUntil: null,
+    })
+
+    const saved = await prisma.asset.findUniqueOrThrow({ where: { id: a.id }, select: { osProduct: true, osRelease: true, osEdition: true } })
+    expect(saved).toEqual(stored)
+    const { rows } = await listEolAssets(admin)
+    expect(rows[0]!.confirmedAt).not.toBeNull()
+    expect(rows[0]!.needsRecheck).toBe(false)
+  })
+
   it('판정 보류는 확인할 수 없다 — 상위 OS 를 먼저 등록해야 한다', async () => {
     const a = await pc()
     await eolRow({ eolDate: PAST })
@@ -335,6 +363,8 @@ describe('하드웨어 상위 OS 지원', () => {
     for (const bad of ['windows', '', '  ']) {
       await expect(upsertHwSupport(admin, { model: 'M', maxOs: bad })).rejects.toThrow(Invalid)
     }
+    // 직접 입력한 값의 오류 문장(screens/eol "설치 가능한 최신 OS 의 선택", 13-450 · 리뷰 R-420)
+    await expect(upsertHwSupport(admin, { model: 'M', maxOs: 'windows' })).rejects.toThrow('설치 가능한 최신 OS와 버전을 각각 입력하십시오. 예: Windows, 11 24H2')
   })
 
   it('모델명이 비면 막는다', async () => {
@@ -348,7 +378,7 @@ describe('하드웨어 상위 OS 지원', () => {
     const hw = await upsertHwSupport(admin, { model: 'Nova T14', maxOs: 'windows 11-24h2' })
     expect((await listEolAssets(admin)).rows[0]!.verdict).toBe('UPGRADE')
 
-    await deleteHwSupport(admin, hw.id)
+    await deleteHwSupport(admin, hw.id, { confirmed: true })
     expect((await listEolAssets(admin)).rows[0]!.verdict).toBe('HOLD')
   })
 
@@ -500,5 +530,33 @@ describe('자산 상세 "끝나는 날" 의 보안 지원 종료 줄(13-97 · R-
 
   it('없는 자산은 404 — 자산은 lifecycle 의 판정으로 읽는다', async () => {
     await expect(getAssetEos(user, '00000000-0000-4000-8000-000000000000')).rejects.toBeInstanceOf(NotFound)
+  })
+})
+
+describe('상위 OS 삭제 확인 — 판정이 달라지는 자산이 있을 때만(confirm-0101, 03-decisions 13-431 · 리뷰 R-389)', () => {
+  it('업그레이드 판정 자산이 있으면 확인 표시 없이는 409 와 영향 줄, 행은 그대로 — 확인하면 삭제하고 이력', async () => {
+    await pc()
+    await pc({ name: '노트북 2' })
+    await eolRow({ eolDate: PAST })
+    await eolRow({ release: '11-24h2', edition: 'w', eolDate: FUTURE })
+    const hw = await upsertHwSupport(admin, { model: 'Nova T14', maxOs: 'windows 11-24h2' })
+
+    const err = await deleteHwSupport(admin, hw.id).catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(NeedsConfirm)
+    expect((err as NeedsConfirm).lines).toEqual(['자산 2대가 "판정 보류"로 변경됩니다.'])
+    expect(await prisma.hwSupport.count()).toBe(1)
+    expect(await prisma.changeLog.count({ where: { type: 'HW_SUPPORT_DELETE' } })).toBe(0)
+
+    await deleteHwSupport(admin, hw.id, { confirmed: true })
+    expect(await prisma.hwSupport.count()).toBe(0)
+    expect(await prisma.changeLog.count({ where: { type: 'HW_SUPPORT_DELETE' } })).toBe(1)
+  })
+
+  it('그 모델의 자산이 없으면 확인 없이 삭제한다', async () => {
+    await pc({ model: 'Other X1' })
+    await eolRow({ eolDate: PAST })
+    const hw = await upsertHwSupport(admin, { model: 'Nova T14', maxOs: 'windows 11-24h2' })
+    await deleteHwSupport(admin, hw.id)
+    expect(await prisma.hwSupport.count()).toBe(0)
   })
 })

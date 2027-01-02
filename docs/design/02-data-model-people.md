@@ -1,6 +1,6 @@
 # 02 데이터 모델 — 임직원 · 조직 · 분류
 
-> v1.1 · 2026-12-29 · 문체 정리(03-decisions 13-384) · `02-data-model.md` 에서 분리했다(03-decisions 13-382). 다른 절의 위치는 그 문서의 "문서 구성" 표에 있다.
+> v1.2 · 2027-01-02 · 예약 키 · 라벨에 OS 상세 버전과 기록일 추가(13-444 · 리뷰 R-414). v1.1 · 2026-12-29 · 문체 정리(03-decisions 13-384) · `02-data-model.md` 에서 분리했다(03-decisions 13-382). 다른 절의 위치는 그 문서의 "문서 구성" 표에 있다.
 
 ### person — 임직원
 
@@ -51,7 +51,7 @@ id, personId, retainedUntil, disposedAt, disposedBy, method
 | name | 화면 표시 이름 |
 | code | 자산번호 양식의 `{분류}` 자리표시자에 대입됨. 영문 대문자 2~4자 |
 | order | 같은 부모 안에서의 표시 순서. `docs/screens.md` 의 순서 변경에 용도 |
-| removableMedia | boolean, 기본 false. **보조저장매체 표시**(2026-12-17, 03-decisions 13-255). 켜면 이 분류와 하위 분류의 자산을 배정할 때 승인자 · 사유 · 반납 예정일을 받는다(03-flows 6). 하위는 상위의 값을 상속한다 |
+| removableMedia | boolean, 기본 false. **보조저장매체 표시**(2026-12-17, 03-decisions 13-255). 켜면 이 분류와 하위 분류의 자산을 할당할 때 승인자 · 사유 · 반납 예정일을 받는다(03-flows 6). 하위는 상위의 값을 상속한다 |
 | securitySystem | boolean, 기본 false. **보안시스템 표시**(2026-12-24, 03-decisions 13-314 · 리뷰 R-266). 켜면 이 분류와 하위 분류의 폐기하지 않은 자산이 정기 점검 "보안시스템 정책 검토"(03-flows 26)의 대상이다. 하위는 상위의 값을 상속한다. 기능 `security-systems` 가 꺼져도 값은 삭제하지 않는다 |
 | usefulLifeYears? | **내용연수(년)**(2026-12-04, 03-decisions 13-187). 1 ~ 20 정수. 비우면 상위의 값을 상속하고, 하위에 값이 있으면 하위가 이긴다(속성 상속과 같은 방향). 자산 등록 때 `eolUntil` 을 취득일 + 연수로 미리 채우고, 재무의 감가상각이 쓴다. 변경해도 이미 있는 자산의 `eolUntil` 은 수정하지 않는다 — 감가상각은 자산의 `eolUntil` 을 먼저 본다 |
 | version | 낙관적 잠금 |
@@ -63,7 +63,7 @@ id, personId, retainedUntil, disposedAt, disposedBy, method
 
 대/중/소 3단계다.
 
-**`asset.classId` 는 최하위 분류(소분류가 있으면 소분류)만 참조한다.** 속성은 **상위에서 상속된다** — 중분류에 정의한 속성은 그 아래 모든 소분류의 자산에 나타난다. 같은 `key` 가 상위와 하위에 있으면 하위가 이긴다.
+**`asset.classId` 는 최하위 분류(소분류가 있으면 소분류)만 참조한다.** 그래서 자산이 있는 분류에는 하위 분류를 추가할 수 없다(2027-01-02, 03-decisions 13-457 · 03-flows 20). 속성은 **상위에서 상속된다** — 중분류에 정의한 속성은 그 아래 모든 소분류의 자산에 나타난다. 같은 `key` 가 상위와 하위에 있으면 하위가 이긴다.
 
 **상위는 변경할 수 있다 — 이동**(2026-11-19, 03-decisions 6-3, 03-flows 20). 분류를 다른 상위 아래로 옮기면 `parentId` 가 변경되고, 그 분류와 **하위 분류 전체의 `level`** 이 같은 만큼 변경된다. 옮긴 뒤 3단계를 넘거나, 새 상위가 자산이 연결된 최하위 분류면 차단한다. `code` 는 변경되지 않으므로 자산번호도 변경되지 않는다. `level` 은 상위 관계에서 계산되는 값이지만 컬럼으로 둔다 — 목록 정렬과 3단계 검사가 매번 체인을 따라가지 않게 하려는 것이고, 이동이 하위까지 한 트랜잭션에서 함께 수정한다.
 
@@ -103,8 +103,8 @@ id, classId, key, label, **type**, required, options?, order, version, createdAt
 
 | 차단 대상 | 목록 | 비교 |
 |---|---|---|
-| 예약 키 | `assetNo` · `serial` · `name` · `classId` · `model` · `osProduct` · `osRelease` · `osEdition` · `warrantyUntil` · `eolUntil` · `opStatus` · `holderId` · `managerId` · `managerPendingId` · `incidentStatus` · `auditUnchecked` · `ciaC` · `ciaI` · `ciaA` · `ciaSource` · `purchasePrice` · `purchasedAt` | `_` 를 제외하고 소문자로 통일한 뒤 비교한다 — 속성 키 규칙(영소문자 snake_case)으로 기재하는 `asset_no` · `warranty_until` · `purchase_price` 가 여기서 검출된다 |
-| 예약 라벨 | 자산번호 · 시리얼 · 이름 · 분류 · 모델 · OS 제품 · OS 릴리스 · OS 에디션 · 무상 수리 만료 · 무상 수리(보증) 만료 · 보안 지원 종료 · 내용연수 만료 · 보증 만료일 · 내용연수 만료일 · 운영 상태 · 사용자 · 관리 책임자 · 구매가 · 취득일 · 구매일 · 사고 상태 · 실사 미확인 · CIA 점수 · 기밀성 · 무결성 · 가용성 · 보안 등급 | 공백을 모두 제외하고 소문자로 통일한 뒤 비교한다 — "보증만료일" · "os 제품" 도 검출된다 "구매일" 은 취득일의 예전 CSV 머리다 — 같은 컬럼으로 알아본다(2026-11-25 ⑩, 06-glossary) "보증 만료일" · "내용연수 만료일" 은 무상 수리 만료 · 내용연수 만료의 예전 이름이자 예전 CSV 머리다 — 같은 컬럼으로 받으므로 속성 라벨로도 차단한다(2026-12-01, 13-97 · 리뷰 R-52) |
+| 예약 키 | `assetNo` · `serial` · `name` · `classId` · `model` · `osProduct` · `osRelease` · `osEdition` · `osDetail` · `osDetailAt` · `warrantyUntil` · `eolUntil` · `opStatus` · `holderId` · `managerId` · `managerPendingId` · `incidentStatus` · `auditUnchecked` · `ciaC` · `ciaI` · `ciaA` · `ciaSource` · `purchasePrice` · `purchasedAt` | `_` 를 제외하고 소문자로 통일한 뒤 비교한다 — 속성 키 규칙(영소문자 snake_case)으로 기재하는 `asset_no` · `warranty_until` · `purchase_price` 가 여기서 검출된다 |
+| 예약 라벨 | 자산번호 · 시리얼 · 이름 · 분류 · 모델 · OS 제품 · OS 릴리스 · OS 에디션 · OS 상세 버전 · OS 상세 버전 기록일 · 무상 수리 만료 · 무상 수리(보증) 만료 · 보안 지원 종료 · 내용연수 만료 · 보증 만료일 · 내용연수 만료일 · 운영 상태 · 사용자 · 관리 책임자 · 구매가 · 취득일 · 구매일 · 사고 상태 · 실사 미확인 · CIA 점수 · 기밀성 · 무결성 · 가용성 · 보안 등급 | 공백을 모두 제외하고 소문자로 통일한 뒤 비교한다 — "보증만료일" · "os 제품" 도 검출된다 "구매일" 은 취득일의 예전 CSV 머리다 — 같은 컬럼으로 알아본다(2026-11-25 ⑩, 06-glossary) "보증 만료일" · "내용연수 만료일" 은 무상 수리 만료 · 내용연수 만료의 예전 이름이자 예전 CSV 머리다 — 같은 컬럼으로 받으므로 속성 라벨로도 차단한다(2026-12-01, 13-97 · 리뷰 R-52) 내보낸 자산 목록에만 있는 열 "사용자 조직" · "사용자 직책" · "OS" · "속성" 은 가져오지 않지만 예약 라벨이 아니다 — 같은 이름의 속성은 `속성:` 이 붙은 열로 들어오므로 겹치지 않는다(2027-01-02, 13-445 · 리뷰 R-415) |
 
 - 예약 라벨은 **CSV 가져오기의 열 이름(가져오는 칸 · 제외하는 칸) 전부**를 포함한다. `tests/arch/import-columns.test.ts` 가 03-flows 14 의 두 테이블과 이 목록을 대조한다.
 - 속성을 **만들 때**(키 · 라벨)와 **라벨을 수정할 때** 차단한다. 이미 저장된 정의는 삭제하지 않는다 — 라벨을 수정 전까지 그대로 쓴다.
@@ -116,7 +116,7 @@ id, classId, key, label, **type**, required, options?, order, version, createdAt
 
 > **보안 등급은 저장하지 않는다**(2026-11-24, 03-decisions 7-2). `ciaC + ciaI + ciaA` 가 7~9 면 1등급, 5~6 이면 2등급, 3~4 면 3등급이다. 계산은 `core/domain` 의 순수 함수 `securityGrade` 하나가 한다 — 자산(`asset.cia*`)과 직무에 같은 함수를 쓴다. 화면에는 등급만 보이고 합계는 보이지 않는다.
 
-id, name(유일), ciaC, ciaI, ciaA, order, version, createdAt, updatedAt. 자산 배정 시 이 등급이 자산으로 복사된다.
+id, name(유일), ciaC, ciaI, ciaA, order, version, createdAt, updatedAt. 자산 할당 시 이 등급이 자산으로 복사된다.
 
 **계정을 여러 명에게 한 번에 할당·해제할 때 묶음으로도 쓴다**(2026-11-19, 04-usage-feedback 17). 그룹 테이블을 따로 두지 않는다 — 직무를 선택하면 그 직무의 재직자가 선택된다(03-flows 10 "여러 건을 한 번에").
 

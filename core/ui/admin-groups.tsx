@@ -4,10 +4,11 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { MAX_LEVEL, NO_PERMS, type Area, type Level, type Perms } from '@/core/domain/auth/ctx'
 import type { GroupDto, GroupImpactDto } from '@/core/app/access/admin'
-import { AREA_HELP, AREA_LABEL, AREA_SECTIONS, LEVEL_LABEL, adminText as t } from '@/core/locales/ko'
+import { AREA_HELP, AREA_LABEL, AREA_SECTIONS, LEVEL_LABEL, adminText as t, settingsText } from '@/core/locales/ko'
 import { sendAdmin } from './admin-parts'
 import { LevelSeg } from './level-seg'
 import { PersonPickChips } from './person-pick'
+import { LeaveGuard } from './leave-guard'
 
 /**
  * 권한 그룹 오른쪽(시안 SuperAdminGroups). 저장하지 않은 줄은 노란색. **저장 전 확인**에서 소속 인원마다 바뀌는 것을
@@ -32,6 +33,9 @@ export function GroupEditor({
   const [impact, setImpact] = useState<GroupImpactDto[] | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  // 저장하지 않은 변경(rulebook 04-ui "저장하지 않은 입력", 리뷰 R-407) — 단계 버튼은 입력 칸이 아니라 값으로 비교한다. 사유는 넣지 않는다
+  const snap = JSON.stringify({ name, description, levels, members: members.map((m) => m.userId) })
+  const [clean, setClean] = useState(snap)
 
   function pick(a: Area, lv: Level) {
     setImpact(null)
@@ -56,6 +60,7 @@ export function GroupEditor({
     })
     setBusy(false)
     if (!r.ok) return setError(r.message)
+    setClean(snap)
     const saved = (r.json as { id: string }).id
     router.push(`/${locale}/admin/groups?group=${saved}`)
     router.refresh()
@@ -67,7 +72,8 @@ export function GroupEditor({
     const r = await sendAdmin('/api/admin/groups', 'DELETE', { id: group.id, reason })
     setBusy(false)
     if (!r.ok) return setError(r.message)
-    router.push(`/${locale}/admin/groups`)
+    // 삭제한 그룹의 주소는 방문 기록에 남기지 않는다(04-ui "저장한 뒤의 화면")
+    router.replace(`/${locale}/admin/groups`)
     router.refresh()
   }
 
@@ -85,6 +91,7 @@ export function GroupEditor({
 
   return (
     <div className="admin__editor">
+      <LeaveGuard active={!busy && snap !== clean} body={settingsText.leaveEdit} />
       <section className="card">
         <div className="admin__pair">
           <label className="admin__field">

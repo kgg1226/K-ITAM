@@ -59,6 +59,9 @@ function openKind(q: { edit?: string; do?: string }, p: PersonDetailDto, canMana
   return k && more.some((m) => 'href' in m && m.href.endsWith(`?do=${k}`)) ? k : null
 }
 
+/** 브라우저 탭 제목 — 화면 머리와 같은 상수(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+export const metadata = { title: ko.personDetailTitle }
+
 /**
  * 임직원 상세(screens.md "임직원 상세", 정본 `mockup/u12/Ex06-EmployeeDetail.png`, 단계 U-8 · U-12f). `directory`(층 0)의 화면이다 —
  * 보유 자산 · 라이선스는 위 층의 조각(`person.detail`)으로 받는다(04-architecture). **누구나 연다** — 조각마다 정보 공개 범위로 판정해

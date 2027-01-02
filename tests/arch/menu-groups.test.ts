@@ -105,7 +105,7 @@ function pageFileOf(href: string): string | null {
   const route = join(ROOT, 'app', '[locale]', ...href.split('/').filter(Boolean), 'page.tsx')
   if (!existsSync(route)) return null
   const text = readFileSync(route, 'utf8')
-  const m = /export\s*\{\s*default\s*\}\s*from\s*'@\/([^']+)'/.exec(text)
+  const m = /export\s*\{\s*default(?:\s*,\s*(?:metadata|generateMetadata))?\s*\}\s*from\s*'@\/([^']+)'/.exec(text)
   return m ? join(ROOT, `${m[1]}.tsx`) : route
 }
 

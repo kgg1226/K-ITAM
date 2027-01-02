@@ -54,6 +54,10 @@ describe('설정 값 · 화면 글', () => {
   })
   it('자원 종류 말 · 이름', () => {
     expect([cloudTypeWord('ec2:instance'), cloudTypeWord('s3:bucket'), cloudTypeWord('sqs:queue')]).toEqual(['서버', '저장소', 'sqs:queue'])
+    // 로드 밸런서는 종류(/app · /net · /gwy)와 관계없이 "로드 밸런서"(리뷰 R-404)
+    expect(['elasticloadbalancing:loadbalancer', 'elasticloadbalancing:loadbalancer/app', 'elasticloadbalancing:loadbalancer/net', 'elasticloadbalancing:loadbalancer/gwy']
+      .map(cloudTypeWord)).toEqual(['로드 밸런서', '로드 밸런서', '로드 밸런서', '로드 밸런서'])
+    expect(cloudTypeWord('elasticloadbalancing:targetgroup')).toBe('elasticloadbalancing:targetgroup')
     expect([cloudAssetName({ resourceId: 'i-1', tags: { Name: '주문 DB' } }), cloudAssetName({ resourceId: 'i-1', tags: {} })]).toEqual(['주문 DB', 'i-1'])
   })
 })

@@ -1,6 +1,7 @@
 // 계정 생성 · 삭제 — 임직원의 로그인 계정을 만들고, 쓰지 않는 계정을 삭제한다(03-flows 22). 최고 관리자만. 임시 비밀번호는 이 응답에 한 번만 실린다 — 저장하지 않는다.
 import { z } from 'zod'
 import { requireCtx } from '@/core/auth/require-ctx'
+import { queryText } from '@/core/domain/multi-filter'
 import { handler } from '@/core/http/respond'
 import { zUuid } from '@/core/http/zod'
 import { REASON_MAX, grantAccount, listGrantPick } from '@/core/app/access/admin'
@@ -15,7 +16,7 @@ export const GET = handler(async (req: Request) => {
   const ctx = await requireCtx()
   const p = new URL(req.url).searchParams
   z.literal('grant').parse(p.get('pick'))
-  return Response.json(await listGrantPick(ctx, z.string().max(60).nullable().parse(p.get('q'))), { headers: { 'cache-control': 'no-store' } })
+  return Response.json(await listGrantPick(ctx, z.string().max(60).nullable().parse(queryText(p.get('q')) ?? null)), { headers: { 'cache-control': 'no-store' } })
 })
 
 export const POST = handler(async (req: Request) => {

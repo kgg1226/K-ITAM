@@ -17,21 +17,33 @@ describe('구매가 칸', () => {
     expect(parsePurchasePrice('007')).toBe('7')
     expect(parsePurchasePrice('-1')).toBeNull()
     expect(parsePurchasePrice('12.5')).toBeNull()
-    expect(parsePurchasePrice('₩1000')).toBeNull()
     expect(parsePurchasePrice('1000000000000')).toBeNull()
     expect(parsePurchasePrice('999999999999')).toBe('999999999999')
+  })
+
+  // 화면 칸과 같은 해석(13-440 ④ · 리뷰 R-401) — 수정 전에는 셋 다 오류 행이고 `1,2,3` 은 123 으로 받았다
+  it('₩ · "원" · .00 을 제외하고 해석하고, 세 자리가 아닌 쉼표와 0이 아닌 소수는 오류다', () => {
+    expect(parsePurchasePrice('₩1,200,000')).toBe('1200000')
+    expect(parsePurchasePrice('1,200,000원')).toBe('1200000')
+    expect(parsePurchasePrice('1,200,000.00')).toBe('1200000')
+    expect(parsePurchasePrice('1,2,3')).toBeNull()
+    expect(parsePurchasePrice('1200000.50')).toBeNull()
+    expect(parsePurchasePrice('$1,200')).toBeNull()
+    expect(parsePurchasePrice('-₩5,000')).toBeNull()
   })
 })
 
 describe('머리글 · 파일 이름', () => {
   it('열 순서와 상관없이 찾고, 빠진 열을 알려 준다 — 이름 열은 읽지 않는다', () => {
-    expect(readPurchaseHeader(['취득일', '이름', '자산번호', '구매가'])).toEqual({ at: { 자산번호: 2, 구매가: 3, 취득일: 0 } })
+    expect(readPurchaseHeader(['취득일', '이름', '자산번호', '구매가'])).toEqual({ at: { 자산번호: 2, 구매가: 3, 취득일: 0 }, unknown: [] })
+    // 예시 파일의 확인용 `이름` 열은 모르는 열로 알리지 않는다. 그 밖의 열은 unknown(리뷰 R-415)
+    expect(readPurchaseHeader(['자산번호', '이름', '구매가', '취득일', '구매처명'])).toMatchObject({ unknown: ['구매처명'] })
     expect(readPurchaseHeader(['자산번호', '구매가'])).toEqual({ missing: ['취득일'] })
     expect(purchaseTemplateFilename('2026-12-17')).toBe('구매 정보 가져오기 예시_2026-12-17.csv')
   })
 
   it('머리글은 공백을 지우고 비교한다(리뷰 R-374)', () => {
-    expect(readPurchaseHeader(['자산 번호', ' 구매 가', '취득 일 '])).toEqual({ at: { 자산번호: 0, 구매가: 1, 취득일: 2 } })
+    expect(readPurchaseHeader(['자산 번호', ' 구매 가', '취득 일 '])).toEqual({ at: { 자산번호: 0, 구매가: 1, 취득일: 2 }, unknown: [] })
   })
 })
 

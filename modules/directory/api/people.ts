@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { zDay } from '@/core/http/zod'
 import { requireCtx } from '@/core/auth/require-ctx'
+import { queryText } from '@/core/domain/multi-filter'
 import { handler } from '@/core/http/respond'
 import {
   createPerson, getHolderImpact, getPendingHolderRegrade, listPeople, listPeopleToPick, PICK_SCOPES,
@@ -39,7 +40,7 @@ export const GET = handler(async (req: Request) => {
   // 조직장 칸(`orgHead`)은 &org=<조직 id> 로 그 조직을 정한다(13-367 ③)
   if (pick) {
     const org = p.get('org')
-    return Response.json(await listPeopleToPick(ctx, z.enum(PICK_SCOPES).parse(pick), z.string().max(60).nullable().parse(p.get('q')),
+    return Response.json(await listPeopleToPick(ctx, z.enum(PICK_SCOPES).parse(pick), z.string().max(60).nullable().parse(queryText(p.get('q')) ?? null),
       { orgId: org ? Id.parse(org) : undefined }))
   }
 

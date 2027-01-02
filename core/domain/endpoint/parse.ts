@@ -16,6 +16,8 @@ export type EndpointDevice = {
   serial: string
   osName: string | null
   osVersion: string | null
+  /** macOS 빌드(Jamf `operatingSystem.build`) — 상세 버전의 괄호 안(13-444 · R-414). Intune 은 비움 */
+  osBuild?: string | null
   encrypted: boolean | null
   compliant: boolean | null
   /** ISO 시각 */
@@ -87,6 +89,7 @@ export function parseJamfPage(body: unknown): { devices: EndpointDevice[]; total
       serial,
       osName: str(raw.operatingSystem?.name),
       osVersion: str(raw.operatingSystem?.version),
+      osBuild: str(raw.operatingSystem?.build),
       encrypted: !fv || fv === 'UNKNOWN' ? null : fv === 'ENCRYPTED',
       compliant: null,
       lastSeenAt: iso(raw.general?.lastContact),

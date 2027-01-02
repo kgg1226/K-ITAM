@@ -16,10 +16,11 @@ import { PageHead } from '@/core/ui/page-head'
 import { PersonSub } from '@/core/ui/person-sub'
 import { FilterBar } from '@/core/ui/filter-bar'
 import { StatusFilter } from '@/core/ui/status-filter'
+import { WorkCondition } from '@/core/ui/work-condition'
 import { SoftwareFigures } from './software-info'
 import { AssignName, ClickRow } from './software-rows'
 import { SeatGauge } from '@/core/ui/seat-gauge'
-import { appendKeep, filterSentence, passes, pickMany, pickOp, type QueryValue } from '@/core/domain/multi-filter'
+import { appendKeep, filterSentence, passes, pickMany, pickOp, queryText, type QueryValue } from '@/core/domain/multi-filter'
 import { showDate } from '@/core/ui/date'
 import { seatFlags, seatSum } from '@/core/domain/seat'
 import { ko } from '../locales/ko'
@@ -70,6 +71,9 @@ function renewText(days: number): string {
   return daysLeftText(ko.dayEvent.renew, days)
 }
 
+/** 브라우저 탭 제목 — 화면 머리와 같은 상수(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+export const metadata = { title: ko.softwareTitle }
+
 /**
  * 소프트웨어 현황 — **표 + 우측 할당 영역, 위에 요약 카드**(03-decisions ⑩ S-3 · S-7, step-U U-12d, 정본 Ex03).
  * 좌석은 account(층 1), 비용은 이 모듈이 들고 있어 cost 가 소유한다.
@@ -88,7 +92,9 @@ export default async function SoftwareListPage(props: {
 }) {
   const ctx = await requireCtx()
   const { locale } = await props.params
-  const q = await props.searchParams
+  const raw = await props.searchParams
+  // 글자 조건은 공용 함수로 읽는다 — 같은 이름이 여럿이면 첫 값, 널 문자 제거(13-425 ④ · 리뷰 R-382)
+  const q = { ...raw, q: queryText(raw.q) }
   const listPath = softwareListHref(locale)
   const showCost = canSeeField(ctx, fields.amount)
   const canWrite = canManageAccount(ctx)
@@ -267,7 +273,10 @@ export default async function SoftwareListPage(props: {
         )}
       </FilterBar>
 
-      {sentence && <p className="filter-sentence" aria-label={ko.filterOp.sentenceLabel}>{sentence}</p>}
+      {/* 관리 책임자는 선택 칸이 없는 주소 조건 — 결과 문장 끝 "필터 해제" 가 그 조건만 해제한다(filter-keep-0101 3절, 13-439 · 리뷰 R-400) */}
+      {sentence && (managerId
+        ? <WorkCondition text={sentence} clearHref={withQuery(listPath, { ...base, managerId: undefined, state: states, stateOp: states.length > 0 && stateOp === 'and' ? 'and' : undefined })} />
+        : <p className="filter-sentence" aria-label={ko.filterOp.sentenceLabel}>{sentence}</p>)}
 
       {/* 우측 할당 영역은 소프트웨어를 고른 뒤에만(13-63 원칙 ③) — 고르기 전에는 표가 줄 전체를 쓴다 */}
       <div className={`software__layout${assignTo ? ' software__layout--assign' : ''}`}>

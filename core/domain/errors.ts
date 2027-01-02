@@ -25,6 +25,24 @@ export class Conflict extends Error {
   }
 }
 
+/**
+ * 영향이 있는 동작을 확인 표시 없이 요청했다(rulebook 04-ui "확인 창", 03-decisions 13-431 · 리뷰 R-389). Conflict 이므로 409 이고,
+ * 본문에 영향 줄(숫자는 서버가 계산한 것)을 싣는다 — 화면은 그 줄로 확인 창을 열고, 실행하면 확인 표시(`?confirm=1`)를 붙여 다시 보낸다.
+ * 데이터는 바꾸지 않는다. 영향이 0이면 던지지 않는다.
+ */
+export class NeedsConfirm extends Conflict {
+  constructor(readonly lines: string[]) {
+    super('영향이 있어 확인이 필요합니다.')
+    this.name = 'NeedsConfirm'
+  }
+}
+
+/** 확인 표시가 없고 영향 줄이 있으면 던진다 — service 가 트랜잭션 안에서 영향을 센 뒤 부른다 */
+export function requireConfirm(confirmed: boolean, lines: readonly (string | null | false | undefined)[]): void {
+  const shown = lines.filter((l): l is string => typeof l === 'string' && l !== '')
+  if (!confirmed && shown.length > 0) throw new NeedsConfirm(shown)
+}
+
 /** 409 본문에 싣는 겹친 자산 — 이 세 칸만 내보낸다(절대 규칙 2) */
 export type DuplicateAssetDto = { field: 'assetNo' | 'serial'; id: string; assetNo: string }
 
@@ -58,9 +76,12 @@ export class TransitionDenied extends Conflict {
   readonly allowed: readonly string[]
   /** 사고 상태 때문에 막혔을 때만 — 운영 상태는 맞지만 분실 처리 중이다 */
   readonly incident: string | null
+  /** 그 사고의 종류 — 분실 외 종류는 거절 안내가 "사고 · 악성코드" 로 적는다(13-412 · 리뷰 R-366) */
+  readonly incidentKind: string | null
 
   constructor(
     subject: 'asset' | 'person', action: string, from: string, allowed: readonly string[], incident: string | null = null,
+    incidentKind: string | null = null,
   ) {
     super('지금 상태에서는 할 수 없는 처리입니다.')
     this.name = 'TransitionDenied'
@@ -69,13 +90,19 @@ export class TransitionDenied extends Conflict {
     this.from = from
     this.allowed = allowed
     this.incident = incident
+    this.incidentKind = incidentKind
   }
 }
 
-/** 입력 오류. 400 으로 내보낸다. zod 밖에서 형식을 거를 때 쓴다. */
+/**
+ * 입력 오류. 400 으로 내보낸다. zod 밖에서 형식을 거를 때 쓴다.
+ * `field` 는 틀린 칸의 요청 키(예 `purchasedAt`) — 화면이 그 칸에 `aria-invalid` 를 켜고 초점을 옮긴다(03-decisions 13-427 · 리뷰 R-384). 값은 싣지 않는다.
+ */
 export class Invalid extends Error {
-  constructor(message: string) {
+  readonly field: string | undefined
+  constructor(message: string, field?: string) {
     super(message)
     this.name = 'Invalid'
+    this.field = field
   }
 }

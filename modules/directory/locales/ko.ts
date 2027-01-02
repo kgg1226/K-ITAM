@@ -1,8 +1,12 @@
+import { countText } from '@/core/domain/money-view'
 // 화면 문구를 한곳에 모은다. JSX 에 한국어를 직접 박지 않는다.
 import { common } from '@/core/locales/ko'
 import type { ImportGuideSpec } from '@/core/ui/import-guide'
 
 export const ko = {
+  // 직무 삭제 확인 창(confirm-0101 "새로 표시하는 곳", 리뷰 R-389)
+  roleDeleteTitle: (name: string) => `'${name}' 직무를 삭제합니까?`,
+  roleDeleteDefaults: (n: number) => `기본 라이선스 ${countText(n)}개의 지정도 삭제됩니다.`,
   // 업무 안내의 단계 이름(flows/core-common 49 · 리뷰 R-343)
   dirTaskStep: { personAdd: '임직원 추가', personLeave: '퇴사 처리', personLeaveConfirm: '퇴사 확정', myAssets: '내 자산 · 계정' },
   /** 대시보드 시작 순서의 단계(flows/core-common 49, screens/lifecycle-dashboard "시작 순서", 리뷰 R-342) */
@@ -10,6 +14,8 @@ export const ko = {
   ...common,
 
   peopleTitle: '임직원',
+  /** 임직원 상세의 탭 제목 — 이름이 방문 기록에 남지 않게 종류만(rulebook 04-ui "브라우저 탭 제목", 13-404) */
+  personDetailTitle: '임직원 상세',
   peopleEmpty: '등록된 임직원이 없습니다. 화면 위 "임직원 추가" 로 한 명 추가하십시오.',
   /** 머리 주 단추 · 추가 칸(13-119, 리뷰 R-47) — 예전에는 목록 아래에 늘 펼쳐진 폼이었다 */
   personAdd: '임직원 추가',
@@ -262,7 +268,7 @@ export const ko = {
   peopleTemplateDownload: '예시 파일 다운로드',
   /** 형식 태그 · 대조 칸(screens/integrity "대조 칸과 형식 태그", 13-387 ②) — 결과 이름은 건수 줄(peoplePreviewLabels)과 같다 */
   peopleGuide: {
-    tags: ['UTF-8', '1MB · 2,000행', '직책 빈 칸 = 그대로', { label: '먼저 등록할 것', items: ['조직', '직무'], note: '같은 이름의 조직이 여럿이면 "상위 › 하위"' }],
+    tags: ['1MB · 2,000행', '직책 빈 칸 = 그대로', { label: '먼저 등록할 것', items: ['조직', '직무'], note: '같은 이름의 조직이 여럿이면 "상위 › 하위"' }],
     rules: [
       { key: '이메일', when: '같은 임직원 있음', mark: 'match', then: '변경 · 변경된 칸만' },
       { key: '이메일', when: '없음', mark: 'none', then: '신규' },
@@ -283,14 +289,13 @@ export const ko = {
   importRoleMissing: (v: string) => `직무를 찾을 수 없습니다: "${v}"`,
   importLeft: '퇴사한 임직원입니다. 퇴사 취소는 임직원 상세에서 합니다.',
   // 외부 인력 선택 열(03-flows 14-1 · 39, 리뷰 R-254)
-  importEmployment: (v: string) => `고용형태는 "임직원" · "외부" 중 하나입니다: "${v}"`,
+  importEmployment: (v: string) => `고용형태는 "임직원" · "외부 인력" 중 하나입니다: "${v}"`,
   importEndsDay: (v: string) => `종료예정일은 YYYY-MM-DD 날짜입니다: "${v}"`,
   importNotExternal: '소속업체 · 종료예정일은 외부 인력에만 입력합니다.',
   importMissingCols: (cols: string) => `머리글에 열이 빠졌습니다: ${cols}`,
   importNeedRows: '머리글과 데이터가 한 행 이상 있어야 합니다.',
   importTooManyRows: '2,000행까지 받습니다. 파일을 나눠 업로드하십시오.',
   importTooBig: '1MB 까지 받습니다. 파일을 나눠 업로드하십시오.',
-  importNotUtf8: 'UTF-8 로 저장한 CSV 만 받습니다. 엑셀이면 "CSV UTF-8" 로 저장하십시오.',
   importNoFile: 'CSV 파일을 선택해야 합니다.',
   // ── 보안 서약 · 교육 이수(03-flows 34, 13-284 · 리뷰 R-238, 기준 그림 pledge-training-1217) — 화면 글은 13-279 · 06-glossary
   pledgeLabel: '보안 서약',
@@ -338,7 +343,7 @@ export const ko = {
   originImport: (at: string) => `가져오기 · ${at}`,
   originFile: (name: string) => `첨부 · ${name}`,
   trainingGuide: {
-    tags: ['UTF-8', '1MB · 2,000행', { label: '날짜 형식', items: ['YYYY-MM-DD', 'YYYY/MM/DD'] }],
+    tags: ['1MB · 2,000행', { label: '날짜 형식', items: ['YYYY-MM-DD', 'YYYY/MM/DD'] }],
     rules: [
       { key: '이메일', when: '같은 임직원 있음', mark: 'match', then: '이수' },
       { key: '이메일', when: '없음', mark: 'none', then: '미등록 · 제외', tone: 'muted' },
