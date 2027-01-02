@@ -75,6 +75,7 @@ id, planId, softwareId, period(YYYY-MM), seatCap?, seatsUsed, unitPrice?, unitPr
 | status | ACTIVE / SUSPENDED / RELEASED |
 | version | 낙관적 잠금 |
 | autoProvider? · autoSyncedAt? · autoOff · autoMissingAt? | 업무 도구 시트 자동 반영(2026-12-23, 03-flows 41 · 03-decisions 13-349 · 리뷰 R-293). `autoProvider` 는 이 할당을 넣은 공급자(`GOOGLE` · `MICROSOFT`, 비면 직접 넣음) — 화면의 회색 "자동" 태그. `autoSyncedAt` 은 마지막으로 공급자 할당과 맞은 수집 시각(태그 title). `autoOff` 는 사람이 자동 할당을 직접 수정했는가 — 켜지면 태그가 사라지고 수집이 덮어쓰지도 해제하지도 않는다. `autoMissingAt` 은 공급자 할당에 없는데 자동 해제 대상이 아니라 확인 필요 "연동에 없음" 에 업로드 시각(다시 보이면 · 해제되면 비운다) |
+| loginKeepUntil? | 오래 로그인하지 않은 계정을 "확인 필요" 에서 숨기는 마지막 날(2027-01-02, 03-decisions 13-470 · 리뷰 R-436). [계속 사용]을 클릭한 날 + 90일 |
 
 `status` 는 **계정 자체의 상태**다. "회수 대기" 는 여기에 넣지 않는다 — `personId` 가 참조하는 사람이 `LEFT` 인데 계정이 `ACTIVE` 면 그것이 회수 대기이므로, 컬럼을 따로 두면 두 값이 불일치할 가능성이 생긴다. 상태는 **파생**으로 본다.
 
