@@ -425,3 +425,31 @@
 
 - 규칙은 `docs/flows/account.md` "관리 책임자 지정과 이관 확인", 화면은 `docs/screens/account.md` "카드의 순서", 구현할 위치와 테스트 항목은 `docs/design/mockup/shared-transfer-0102/README.md` 를 따른다.
 - 캡처: 공용 계정의 변경 전후 1280px. 업데이트 내역을 기재한다.
+
+## R-439 · 해지한 계약의 해지일 정정과 해지 취소
+
+**상태**: 열림(2027-01-02) · 근거 03-decisions 13-474(운영자 결정) · **중요도**: 중(해지일을 잘못 입력하면 월간 비용이 누락되고 정정할 방법이 없음) · 순서: 계약 폼을 함께 수정하는 R-421 과 동시에 진행하지 않는다 · 개발 도구: Modern Web Guidance(폼)
+
+### 완료 조건
+
+- 규칙은 `docs/flows/cost.md` "해지일의 정정과 해지 취소", 화면은 `docs/screens/cost.md` "계약 수정의 해지일", 구현할 위치와 테스트 항목은 `docs/design/mockup/terminate-fix-0102/README.md` 를 따른다.
+- 캡처: 해지한 계약의 수정 화면 변경 전후 1280px · 390px. 업데이트 내역을 기재한다.
+
+## R-440 · 실사 회차의 취소와 확인의 취소
+
+**상태**: 열림(2027-01-02) · 근거 03-decisions 13-475 · 13-476(운영자 결정) · **중요도**: 중(잘못 시작한 회차와 잘못 클릭한 확인을 정정할 방법이 없음) · 순서: 자동 확인의 컬럼을 사용하므로 R-435 다음에 진행한다 · 개발 도구: Modern Web Guidance(확인 창 · 상태 안내)
+
+### 완료 조건
+
+- 규칙은 `docs/flows/inventory-audit.md` "회차의 취소" · "확인의 취소", 화면은 `docs/screens/inventory-audit.md` "회차와 확인의 취소", 구현할 위치와 테스트 항목은 `docs/design/mockup/audit-cancel-0102/README.md` 를 따른다.
+- 이력 종류 `AUDIT_ROUND_CANCEL` · `AUDIT_UNCHECK` 를 코드와 함께 `docs/flows/lifecycle.md` 의 이력 표, `docs/rulebook/06-glossary-changes.md`, `docs/rulebook/03-service.md` 의 동사 표에 추가한다.
+- 캡처: 확인 0대인 회차와 확인한 줄이 있는 회차의 변경 전후 1280px · 390px. 업데이트 내역을 기재한다.
+
+## R-441 · 대시보드의 월간 비용에 임대 · 유지보수 계약을 합산
+
+**상태**: 열림(2027-01-02) · 근거 03-decisions 13-477(운영자 결정) · **중요도**: 중(임대한 기기의 비용이 대시보드의 금액과 지난달 대비에서 누락됨) · 순서: 다른 지적과 동시에 진행할 수 있다 · 개발 도구: security-audit 안내 모드(정보 공개 범위)
+
+### 완료 조건
+
+- 규칙은 `docs/flows/cost.md` 13 "전체 월간 비용(달마다)", 화면은 `docs/screens/lifecycle-dashboard.md` "카드 배치", 구현할 위치와 테스트 항목은 `docs/design/mockup/lease-cost-0102/README.md` 를 따른다.
+- 캡처: 임대 계약이 있는 대시보드의 변경 전후 1280px · 390px. 업데이트 내역을 기재한다.
