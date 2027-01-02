@@ -199,8 +199,8 @@ export function FeedbackDetail({ item, repoState, repo, statusTone, locale }: {
               <FormGuard />
               <RejectField id={id} reason={reason} setReason={setReason} />
               <div className="fb-detail__row">
-                <button type="button" className="btn" onClick={() => setRejecting(false)}>{ko.cancel}</button>
                 <button type="submit" className="btn btn--primary" disabled={busy}>{ko.rejectSave}</button>
+                <button type="button" className="btn" onClick={() => setRejecting(false)}>{ko.cancel}</button>
               </div>
             </form>
           )}
@@ -212,8 +212,8 @@ export function FeedbackDetail({ item, repoState, repo, statusTone, locale }: {
                 <select id={`${id}-status`} value={status} onChange={(e) => setStatus(e.target.value as FeedbackStatus)}>
                   {statuses.map((s) => <option key={s} value={s}>{ko.status[s]}</option>)}
                 </select>
-                <button type="button" className="btn" onClick={() => setManual(false)}>{ko.cancel}</button>
                 <button type="submit" className="btn btn--primary" disabled={busy}>{ko.save}</button>
+                <button type="button" className="btn" onClick={() => setManual(false)}>{ko.cancel}</button>
               </div>
               {status === 'REJECTED' && <RejectField id={id} reason={reason} setReason={setReason} />}
             </form>

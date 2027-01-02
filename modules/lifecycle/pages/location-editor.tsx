@@ -57,8 +57,8 @@ export function LocationAdd({ base }: { base: string }) {
       <Fields name={name} zone={zone} onName={setName} onZone={setZone} />
       {error && <p className="field-error" role="alert">{error}</p>}
       <div className="locations__buttons">
-        <Link className="btn" href={base}>{w.cancel}</Link>
         <button type="submit" className="btn btn--primary" disabled={busy}>{w.save}</button>
+        <Link className="btn" href={base}>{w.cancel}</Link>
       </div>
     </form>
   )
@@ -118,8 +118,8 @@ export function LocationRowActions({ row, base, editing, others = [] }: {
         <Fields name={name} zone={zone} onName={setName} onZone={setZone} />
         {error && <p className="field-error" role="alert">{error}</p>}
         <div className="locations__buttons">
-          <Link className="btn btn--sm" href={base}>{w.cancel}</Link>
           <button type="submit" className="btn btn--sm btn--primary" disabled={busy}>{w.save}</button>
+          <Link className="btn btn--sm" href={base}>{w.cancel}</Link>
         </div>
       </form>
       <ConfirmDialog
