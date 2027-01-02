@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { kstDay, uniqueTag, watchErrors } from './helpers'
+import { kstDay, openToday, uniqueTag, watchErrors } from './helpers'
 
 /**
  * 리뷰 R-428 — 분실로 확정한 자산을 처리할 일에서 제외한다(docs/flows/loss "분실로 확정한 자산", 03-decisions 13-461,
@@ -86,6 +86,8 @@ test('오늘 할 일 "초기화 필요" 의 숫자 = 클릭해 여는 목록의 
   await lose(page, asset.id, tag)
 
   await page.goto('/ko')
+  // 0건 항목은 접혀 있다(13-378) — 펼치고 본다
+  await openToday(page)
   const card = page.locator('a.today-card', { has: page.locator('.today-card__label', { hasText: /^초기화 필요$/ }) })
   await expect(card).toHaveAttribute('href', '/ko/assets?status=WIPE_REQUIRED&exceptLost=1')
   const n = Number((await card.locator('.today-card__num').innerText()).replace(/,/g, ''))
