@@ -71,7 +71,8 @@ export const ko = {
   hwHelp: '이 모델에 설치할 수 있는 가장 최신 OS입니다. 새 OS가 발표되어도 자동으로 변경되지 않습니다.',
   hwModel: '모델',
   hwMaxOs: '설치 가능한 최신 OS',
-  hwMaxOsHint: '제품과 릴리스를 함께 입력합니다. 예: windows 11-24h2',
+  /** 설치 가능한 최신 OS 의 둘째 칸(13-450 · 리뷰 R-420) */
+  hwRelease: '버전',
   hwAdd: '등록',
   hwSave: '저장',
   hwRemove: '삭제',

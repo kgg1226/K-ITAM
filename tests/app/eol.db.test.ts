@@ -2,7 +2,7 @@
 // 응답 모양은 실제로 받아 본 것(2026-11-06)과 같다 — 그래서 고정값이 진짜와 같다.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { prisma } from '@/core/infra/db'
-import { collectOsEol } from '@/core/app/eol'
+import { collectOsEol, collectOsEolIfEmpty, listOsChoices } from '@/core/app/eol'
 import { cleanDb } from '../db/clean'
 
 function reply(body: unknown, ok = true) {
@@ -160,5 +160,36 @@ describe('collectOsEol', () => {
     const r = await collectOsEol(['ubuntu'])
     expect(r.saved).toBe(0)
     expect(r.failed).toHaveLength(1)
+  })
+})
+
+// 첫 수집과 선택지 — docs/flows/eol.md "첫 수집" · "OS 선택지", 03-decisions 13-450 · 리뷰 R-420. 외부에 연결하지 않는다(fetch 고정)
+describe('첫 수집 · 선택지', () => {
+  it('표가 비어 있으면 한 번 수집하고, 행이 있으면 수집하지 않는다', async () => {
+    const f = vi.fn(async (u: string) => reply(u.includes('windows') ? WINDOWS : MACOS))
+    vi.stubGlobal('fetch', f)
+    const run = async () => { await collectOsEol(['windows', 'macos']) }
+    expect(await collectOsEolIfEmpty(run)).toBe(true)
+    expect(f).toHaveBeenCalledTimes(2)
+    expect(f.mock.calls.every(([u]) => String(u).startsWith('https://endoflife.date/api/v1/products/'))).toBe(true)
+    expect(await prisma.osEol.count()).toBe(5)
+    expect(await collectOsEolIfEmpty(run)).toBe(false)
+    expect(f).toHaveBeenCalledTimes(2)
+  })
+
+  it('선택지는 수집한 표에서 만든다 — 제품 순서 · 최신부터 · 버전별 에디션', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (u: string) => reply(u.includes('windows') ? WINDOWS : MACOS)))
+    await collectOsEol(['windows', 'macos'])
+    const c = await listOsChoices()
+    expect(c.map((p) => p.product)).toEqual(['windows', 'macos'])
+    expect(c[0]!.versions).toEqual([
+      { release: '11-26h2', name: '11 26H2', editions: ['w', 'e'] },
+      { release: '10-22h2', name: '10 22H2', editions: [] },
+    ])
+    expect(c[1]!.versions.map((v) => v.release)).toEqual(['27', '14'])
+  })
+
+  it('표가 비어 있으면 선택지도 비어 있다', async () => {
+    expect(await listOsChoices()).toEqual([])
   })
 })

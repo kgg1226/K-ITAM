@@ -893,6 +893,17 @@ export const ipNoticeText = {
  * PC 보안 상태(03-decisions 13-278 ④ · 리뷰 R-231, 06-glossary 화면 표기 단어집). 자산 상세 "보안 상태" 줄 · 목록 태그 · 오늘 할 일 ·
  * 일반 설정 › 외부 연동 줄이 같은 말을 쓴다.
  */
+/** OS 선택 칸(docs/screens/lifecycle.md "OS 선택" · screens/eol "설치 가능한 최신 OS 의 선택", 13-450 · 리뷰 R-420) — 자산 등록 · 수정과 모델별 설치 가능한 최신 OS */
+export const osPickText = {
+  none: '—',
+  free: '직접 입력',
+  freeName: 'OS 이름',
+  auto: '자동',
+  mismatch: (version: string) => `상세 버전은 ${version}의 번호입니다.`,
+  /** 상세 버전 칸 안의 글 — OS 에 따라 변경한다. 선택하기 전은 Windows 의 예 */
+  detailHint: { windows: '예: 26100.10253', macos: '예: 26.2', ubuntu: '예: 24.04.1' } as Record<string, string>,
+}
+
 /** OS 에디션의 화면 이름(screens/eol "OS 표기", 13-417 ③) — 보안 지원 종료 목록 · 자산 상세가 함께 쓴다. 이름 아래 보조 글자 */
 export const osEditionText: Record<OsEdition, string> = {
   w: 'Home · Pro',

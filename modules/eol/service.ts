@@ -258,7 +258,8 @@ export async function listHwSupport(ctx: Ctx): Promise<HwSupportDto[]> {
 function assertMaxOs(raw: string): string {
   const v = raw.trim()
   if (!parseMaxOs(v)) {
-    throw new Invalid('설치 가능한 최신 OS는 제품과 릴리스를 함께 입력하십시오. 예: windows 11-24h2')
+    // 직접 입력한 값을 해석할 수 없을 때(screens/eol "설치 가능한 최신 OS 의 선택", 13-450 · 리뷰 R-420). 선택 칸은 항상 해석할 수 있다
+    throw new Invalid('설치 가능한 최신 OS와 버전을 각각 입력하십시오. 예: Windows, 11 24H2')
   }
   return v
 }

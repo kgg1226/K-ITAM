@@ -12,6 +12,7 @@ import { assetHref, assetListHref, personHref } from '@/core/ui/links'
 import { ConfirmButton, HwEditor } from './eol-actions'
 import { reasonLine } from '../rules'
 import { osEditionText } from '@/core/locales/ko'
+import { listOsChoices } from '@/core/app/eol'
 
 /** 브라우저 탭 제목 — 화면 머리와 같은 상수(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
 export const metadata = { title: ko.title }
@@ -25,7 +26,8 @@ export default async function EolListPage(props: { params: Promise<{ locale: str
   const ctx = await requireCtx()
   const { locale } = await props.params
   const tabs = tabsOf(ctx, '/eol')
-  const [{ rows, summary }, hw] = await Promise.all([listEolAssets(ctx), listHwSupport(ctx)])
+  // OS 선택지(13-450 · 리뷰 R-420) — 자산 등록과 같은 조회 함수. 설치 가능한 최신 OS 의 등록 칸이 쓴다
+  const [{ rows, summary }, hw, osChoices] = await Promise.all([listEolAssets(ctx), listHwSupport(ctx), listOsChoices()])
   const canManage = canManageEol(ctx)
 
   return (
@@ -164,7 +166,7 @@ export default async function EolListPage(props: { params: Promise<{ locale: str
         <header>
           <h2 title={ko.hwHelp}>{ko.hwTitle}</h2>
         </header>
-        <HwEditor rows={hw} canManage={canManage} />
+        <HwEditor rows={hw} canManage={canManage} osChoices={osChoices} />
       </section>
     </section>
   )

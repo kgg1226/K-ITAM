@@ -1,7 +1,8 @@
 // 월간 내보내기의 판단과 파일 모양(03-flows 15). DB 를 모른다 — 읽은 것을 받아 글자로 만든다.
 
 import { toCsv, type CsvCell } from '@/core/domain/csv/write'
-import { incidentEventName, incidentTag } from '@/core/locales/ko'
+import { incidentEventName, incidentTag, osEditionText } from '@/core/locales/ko'
+import { isOsEdition } from '@/core/domain/os-name'
 import { MONTH_RE, kstDayOf, kstMonthStart, kstPeriod, kstStamp, kstToday, periodProblem, shiftPeriod } from '@/core/domain/day'
 import { pickMany, type QueryValue } from '@/core/domain/multi-filter'
 import { CHANGE_ENTITY_WORDS, CHANGE_ENUM_WORDS, changeEntityWord } from '@/core/domain/change-words'
@@ -140,6 +141,13 @@ export type Lookup = {
 
 const os = (a: AssetShapeDto) => [a.osProduct, a.osRelease, a.osEdition].filter(Boolean).join(' ')
 
+/**
+ * 자산 현황 · 자산 목록의 "OS" 열(13-450 · 리뷰 R-420) — 에디션이 수집한 값(`w` 등)이면 화면과 같은 이름("Home · Pro")으로 출력한다.
+ * 저장된 글자는 그대로다. CSV 가져오기 · 내보내기의 "OS 에디션" 열은 왕복을 위해 저장된 값을 유지한다
+ */
+const osColumn = (a: AssetShapeDto) =>
+  [a.osProduct, a.osRelease, a.osEdition && isOsEdition(a.osEdition) ? osEditionText[a.osEdition] : a.osEdition].filter(Boolean).join(' ')
+
 /** 속성 칸 하나 — 분류의 속성 정의 순서대로 `라벨: 값`. 정의에 없는 열쇠는 뒤에 열쇠 이름으로. */
 export function attrsText(a: AssetShapeDto, look: Lookup): string {
   const defs = look.attrLabels(a.classId)
@@ -180,7 +188,7 @@ function assetRow(a: AssetShapeDto, look: Lookup): CsvCell[] {
     // 관리 책임자(03-decisions 13-98 · 리뷰 R-53) — 맡은 사람의 이름. 가림이면 `look` 이 가린 이름을 돌려준다
     look.person(a.managerId)?.name ?? null,
     // OS 상세 버전 · 기록일(13-444 · 리뷰 R-414) — 월간은 말일 시점의 값(이력의 자산 모양)
-    a.cia.c, a.cia.i, a.cia.a, os(a) || null, a.osDetail, a.osDetailAt, a.warrantyUntil, a.eolUntil, attrsText(a, look) || null,
+    a.cia.c, a.cia.i, a.cia.a, osColumn(a) || null, a.osDetail, a.osDetailAt, a.warrantyUntil, a.eolUntil, attrsText(a, look) || null,
   ]
 }
 

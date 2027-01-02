@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { uniqueTag } from './helpers'
+import { seedOsChoices } from './os-choices'
 
 /**
  * "하드웨어 상위 OS 지원" → "설치 가능한 최신 OS"(03-decisions 13-447 · 리뷰 R-417, screens/eol "설치 가능한 최신 OS").
@@ -16,18 +17,24 @@ for (const width of [1280, 390]) {
   test(`${width}px — 보안 지원 종료와 변경 이력이 "설치 가능한 최신 OS" 로 표시된다`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     const model = `E2E-R417-${uniqueTag(6)}`
+    const unseed = await seedOsChoices()
+    try {
     await page.goto('/ko/eol')
     const hw = page.locator('.eol__hw')
     await expect(hw.getByRole('heading', { level: 2, name: '모델별 설치 가능한 최신 OS' })).toBeVisible()
     await expect(hw.getByRole('heading', { level: 2, name: '모델별 설치 가능한 최신 OS' })).toHaveAttribute('title', '이 모델에 설치할 수 있는 가장 최신 OS입니다. 새 OS가 발표되어도 자동으로 변경되지 않습니다.')
 
     await hw.locator('button:has-text("등록")').click()
-    await expect(page.locator('label[for=hw-maxos]')).toHaveText('설치 가능한 최신 OS')
+    await expect(page.locator('label[for=hw-os]')).toHaveText('설치 가능한 최신 OS')
     await page.fill('#hw-model', model)
-    await page.fill('#hw-maxos', 'windows')
+    // 직접 입력한 값을 해석할 수 없음(13-450 · 리뷰 R-420 에서 문장 대체) — 버전 칸에 공백만
+    await page.selectOption('#hw-os', '__free')
+    await page.getByRole('textbox', { name: 'OS 이름' }).fill('windows')
+    await page.fill('#hw-os-release', ' ')
     await page.click('.inline-form button:has-text("저장")')
-    await expect(hw.locator('.field-error')).toHaveText('설치 가능한 최신 OS는 제품과 릴리스를 함께 입력하십시오. 예: windows 11-24h2')
-    await page.fill('#hw-maxos', 'windows 11-24h2')
+    await expect(hw.locator('.field-error')).toHaveText('설치 가능한 최신 OS와 버전을 각각 입력하십시오. 예: Windows, 11 24H2')
+    await page.selectOption('#hw-os', 'windows')
+    await page.selectOption('#hw-os-release', '11-24h2')
     await page.click('.inline-form button:has-text("저장")')
     const row = hw.locator('.hw tbody tr').filter({ hasText: model })
     await expect(row).toHaveCount(1)
@@ -52,5 +59,6 @@ for (const width of [1280, 390]) {
     await page.goto('/ko/eol')
     await page.locator('.eol__hw .hw tbody tr').filter({ hasText: model }).locator('button:has-text("삭제")').click()
     await expect(page.locator('.eol__hw .hw tbody tr').filter({ hasText: model })).toHaveCount(0)
+    } finally { await unseed() }
   })
 }

@@ -895,6 +895,8 @@ textarea.input { height: auto; padding: 8px 10px; line-height: 1.6; resize: vert
   background: var(--bg); color: var(--tx); padding: 0 8px; font-size: 14px;
 }
 .asset-form input[type=checkbox] { width: auto; height: auto; }
+/* OS 선택의 직접 입력(13-450 · 리뷰 R-420) — 선택 칸 아래의 OS 이름 칸 */
+.os-pick__name { margin-top: 6px; }
 /* 관리 책임자 수정 칸의 지금 값 — 이름표와 고르기 칸 사이 한 줄(리뷰 R-80 나). 이름표와 같은 4px 로 칸에서 띄운다 */
 .asset-form__now { margin: -2px 0 4px; }
 .asset-form__auto-row { grid-column: 1 / -1; }
