@@ -154,7 +154,9 @@ describe('옛 ADMIN 과 기본 그룹 "자산 담당자"', () => {
       // 주요 직무자 명단 다운로드(리뷰 R-255) — 정기 점검 줄 판정(`canCheckTask`)을 그대로 따른다. 기능이 꺼져 있으면 최고 관리자도 못 한다
       'canReadKeyRoleList',
       // 정기 점검 자동 완료(13-385 ④ · 리뷰 R-317) — 출처마다 다르다. 아래 따로 본다
-      'canAutoCompleteCheck']
+      'canAutoCompleteCheck',
+      // 변경 이력 대상 링크(13-404 ④ · 리뷰 R-357) — 대상 종류마다 그 상세의 조회 판정을 따른다. 아래 따로 본다
+      'canOpenChangeTarget']
     const exported = Object.entries(policy).filter(([, v]) => typeof v === 'function').map(([k]) => k).sort()
     expect(exported).toEqual([...WAS_ADMIN, ...COST_EDIT, ...SUPER_ONLY, ...Object.keys(ADMIN_SETTINGS), ...JOB_GRADE_READ, ...always, ...special].sort())
   })
@@ -316,5 +318,18 @@ describe('관리 책임자 판정(07-permissions "관리 책임자가 맡은 객
     const contract = { contractId: 'c' }
     expect([policy.canWriteAttachment(asCtx('u', { cost: 2 }), contract), policy.canDeleteAttachment(asCtx('u', { cost: 2 }), contract)]).toEqual([true, false])
     expect(policy.canDeleteAttachment(asCtx('u', { cost: 3 }), contract)).toBe(true)
+  })
+})
+
+describe('변경 이력 대상 링크 — 대상 종류마다 그 상세의 조회 권한(13-404 ④ · 리뷰 R-357)', () => {
+  it('계약은 비용 조회, 직무는 직무 및 보안 등급 조회가 있어야 링크다. 전사 공개 상세는 누구나, 상세가 없는 종류는 링크가 아니다', () => {
+    const changeOnly = asCtx('u', { change_log: 1 })
+    expect(policy.canOpenChangeTarget(changeOnly, 'contract')).toBe(false)
+    expect(policy.canOpenChangeTarget(changeOnly, 'job_role')).toBe(false)
+    for (const e of ['person', 'org', 'software', 'classification']) expect(policy.canOpenChangeTarget(changeOnly, e), e).toBe(true)
+    expect(policy.canOpenChangeTarget(asCtx('u', { change_log: 1, cost: 1 }), 'contract')).toBe(true)
+    expect(policy.canOpenChangeTarget(asCtx('u', { change_log: 1, job_grade: 1 }), 'job_role')).toBe(true)
+    for (const e of ['license_plan', 'app_setting', 'user']) expect(policy.canOpenChangeTarget(asSuper('u'), e), e).toBe(false)
+    for (const e of ['contract', 'job_role']) expect(policy.canOpenChangeTarget(asSuper('u'), e), e).toBe(true)
   })
 })

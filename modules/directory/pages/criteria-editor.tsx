@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import type { CiaCriteria, CriteriaRow } from '../dto'
 import { CRITERIA_MAX, CRITERIA_ROWS, DEFAULT_CRITERIA } from '../rules'
 import { ko } from '../locales/ko'
+import { FormGuard } from '@/core/ui/leave-guard'
 
 const DIMS = ['c', 'i', 'a'] as const
 const rowLabel = (r: CriteriaRow) => ko.aboutRows[CRITERIA_ROWS.indexOf(r)]!.label
@@ -72,6 +73,7 @@ export function CriteriaEditor({ criteria, canEdit }: { criteria: CiaCriteria; c
         )}
       </div>
       <div id="role-criteria" ref={tableRef} className="role__about-scroll" hidden={!expanded} role="region" aria-label={Object.values(ko.aboutHead).join(' · ')} tabIndex={0}>
+        {editing && <FormGuard />}
         <table className="role__about-table">
           <thead>
             <tr>

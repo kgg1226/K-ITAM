@@ -12,9 +12,10 @@ import { DOMAIN_EXPIRES_KEY, DOMAIN_KEYS, autoKeysOf } from '@/core/domain/domai
 import { showDate } from '@/core/ui/date'
 import { PersonPick } from '@/core/ui/person-pick'
 import { DateInput } from '@/core/ui/date-input'
-import { AcquiredOnBridge } from '@/core/ui/asset-new-bridge'
+import { AcquiredOnBridge, AssetNewFieldErrorContext } from '@/core/ui/asset-new-bridge'
 import { eolPrefill } from '../rules'
 import { assetHref, assetListHref } from '@/core/ui/links'
+import { FormGuard } from '@/core/ui/leave-guard'
 
 /** `lifeYears` — 분류 내용연수(상위에서 물려받은 값, 등록에서만). 취득일과 함께 내용연수 만료를 미리 채운다(13-198) */
 type ClassOpt = { id: string; name: string; code: string; lifeYears?: number | null }
@@ -58,6 +59,8 @@ export function AssetForm({
   const router = useRouter()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  // 조각의 칸이 틀렸을 때 — 400 의 `field` 와 몇 번째 오류인지(13-427 · R-384). 조각이 자기 칸이면 표시 · 초점을 맡는다
+  const [fieldError, setFieldError] = useState<{ field: string | null; seq: number }>({ field: null, seq: 0 })
   // 자산번호 · 시리얼이 겹쳤다 — 409 가 실어 온 기존 자산(리뷰 R-65 다). 안내 줄 아래 "기존 자산으로 이동" · "그대로 편집"
   const [dup, setDup] = useState<DuplicateAssetDto | null>(null)
   const [classId, setClassId] = useState(asset?.classId ?? '')
@@ -176,9 +179,10 @@ export function AssetForm({
     )
     setBusy(false)
     if (!res.ok) {
-      const j: { message?: string; duplicate?: DuplicateAssetDto } = await res.json().catch(() => ({ message: ko.failed }))
+      const j: { message?: string; duplicate?: DuplicateAssetDto; field?: string } = await res.json().catch(() => ({ message: ko.failed }))
       setError(j.message ?? ko.failed)
       setDup(j.duplicate ?? null)
+      setFieldError((prev) => ({ field: j.field ?? null, seq: prev.seq + 1 }))
       return
     }
     const id = asset ? asset.id : (await res.json()).id
@@ -187,6 +191,7 @@ export function AssetForm({
 
   return (
     <form className="asset-form" onSubmit={submit}>
+      <FormGuard />
       <div className="asset-form__grid">
         {asset && (
           <div>
@@ -253,7 +258,9 @@ export function AssetForm({
         {!asset && children && (
           // 등록 칸 안의 조각 — 취득일(cost). 날짜 칸 차례(취득일 → 무상 수리 만료 → 내용연수 만료)에 둔다
           <AcquiredOnBridge.Provider value={(iso) => { setAcquiredOn(iso); prefill(classId, iso) }}>
-            {children}
+            <AssetNewFieldErrorContext.Provider value={{ ...fieldError, describedBy: 'asset-form-error', clear: () => setError('') }}>
+              {children}
+            </AssetNewFieldErrorContext.Provider>
           </AcquiredOnBridge.Provider>
         )}
         <div>
@@ -380,7 +387,8 @@ export function AssetForm({
       {dup && (
         // 겹친 자산 — 그 자산으로 갈지, 이 칸을 고칠지(screens "자산 등록·수정", 리뷰 R-65 다). 폐기한 자산이어도 상세로 간다
         <div className="asset-form__dup">
-          <Link className="btn" href={assetHref(locale, dup.id)}>{ko.dupGoExisting} · {dup.assetNo}</Link>
+          {/* 겹친 기존 자산으로 가기는 입력한 값을 쓰지 않겠다는 선택 — [취소] 와 같이 묻지 않는다(rulebook 04-ui "저장하지 않은 입력") */}
+          <Link className="btn" href={assetHref(locale, dup.id)} data-leave-ok>{ko.dupGoExisting} · {dup.assetNo}</Link>
           <button type="button" className="btn" onClick={keepEditing}>{ko.dupKeepEditing}</button>
         </div>
       )}

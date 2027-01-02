@@ -12,6 +12,7 @@ import type { Cia, PersonDto, PersonStatus as PersonStatusValue } from './dto'
 // 공개 함수가 돌려주는 타입도 여기서 내보낸다. 상대 모듈은 dto.ts 를 직접 보지 않는다.
 export type { Cia, Grade, PersonDto, PersonStatus } from './dto'
 import { listOrgTree, listPeople, listSubtreeOrgIds } from './service'
+import { sameText } from '@/core/infra/text-match'
 // 기록 › "접속 위치 설정" 의 근무지 목록(ip-guard 화면이 그린다, 리뷰 R-195) — 권한은 service 가 본다
 export { listWorkLocations } from './service'
 export type { WorkLocationDto } from './dto'
@@ -174,7 +175,7 @@ export async function findPersonByEmail(
 ): Promise<{ id: string; status: PersonStatusValue } | null> {
   requireRead(ctx)
   const p = await prisma.person.findFirst({
-    where: { email: { equals: email.trim(), mode: 'insensitive' } },
+    where: { email: sameText(email.trim()) },
     select: { id: true, status: true },
   })
   return p ? { id: p.id, status: p.status as PersonStatusValue } : null
@@ -375,7 +376,7 @@ export async function findPeopleForAccess(
   const out = new Map<string, { id: string; workLocationId: string | null }>()
   for (let i = 0; i < keys.length; i += 1000) {
     const rows = await prisma.person.findMany({
-      where: { OR: keys.slice(i, i + 1000).map((k) => ({ email: { equals: k, mode: 'insensitive' as const } })) },
+      where: { email: sameText(keys.slice(i, i + 1000)) },
       select: { id: true, email: true, workLocationId: true },
     })
     for (const r of rows) out.set(r.email.toLowerCase(), { id: r.id, workLocationId: r.workLocationId })
@@ -409,7 +410,7 @@ export async function listPeopleForSeats(
   const rows = await prisma.person.findMany({
     where: {
       OR: [
-        ...(q.emails.length ? [{ email: { in: [...new Set(q.emails)], mode: 'insensitive' as const } }] : []),
+        ...(q.emails.length ? [{ email: sameText([...new Set(q.emails)]) }] : []),
         ...(q.ids.length ? [{ id: { in: [...new Set(q.ids)] } }] : []),
       ],
     },

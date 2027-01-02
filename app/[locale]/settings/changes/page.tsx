@@ -4,7 +4,7 @@ import { PersonSub } from '@/core/ui/person-sub'
 // 변경 이력. 목록은 최소 정보만 내려보내고, 상세는 고른 한 건만 더 읽는다.
 // 자바스크립트를 쓰지 않는다 — 펼치기도 링크로 처리한다.
 import { requireCtx } from '@/core/auth/require-ctx'
-import { canExport } from '@/core/domain/auth/policy'
+import { canExport, canOpenChangeTarget } from '@/core/domain/auth/policy'
 import { exportChangesHref } from '@/core/ui/export-pick'
 import { orNotFound, uuidOrUndefined } from '@/core/http/page-guard'
 import { changeTargetHref, personHref } from '@/core/ui/links'
@@ -117,9 +117,12 @@ function DeployLine({ d }: { d: DeployMark }) {
   )
 }
 
-/** 변경 이력 행의 대상 이름 — 상세가 있고 지워지지 않은 대상이면 그 상세로 가는 링크 */
-function TargetName({ locale, row }: { locale: string; row: Pick<ChangeRowDto, 'entity' | 'label' | 'targetId' | 'targetSub'> }) {
-  const go = row.targetId ? changeTargetHref(locale, row.entity, row.targetId) : null
+/**
+ * 변경 이력 행의 대상 이름 — 상세가 있고 지워지지 않은 대상이며 그 상세를 열 권한이 있으면 링크(13-404 ④ · 리뷰 R-357).
+ * 권한이 없으면 글자로 둔다 — 링크를 누르면 404 가 된다
+ */
+function TargetName({ locale, row, open }: { locale: string; row: Pick<ChangeRowDto, 'entity' | 'label' | 'targetId' | 'targetSub'>; open: boolean }) {
+  const go = row.targetId && open ? changeTargetHref(locale, row.entity, row.targetId) : null
   return (
     <>
       {go ? <Link href={go}>{row.label}</Link> : row.label}
@@ -128,6 +131,9 @@ function TargetName({ locale, row }: { locale: string; row: Pick<ChangeRowDto, '
     </>
   )
 }
+
+/** 브라우저 탭 제목 — 화면 머리와 같은 상수(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+export const metadata = { title: w.title }
 
 export default async function ChangesPage(props: {
   params: Promise<{ locale: string }>
@@ -156,10 +162,13 @@ export default async function ChangesPage(props: {
   const site = !target && !work && entities.length === 1 && entities[0] === 'site_work' ? siteConditionOf(q.siteKind, q.quarter) : null
   const [rows, counts, workCount] = await orNotFound(Promise.all([
     reversed ? Promise.resolve([] as ChangeRowDto[]) : listChanges(ctx, { entity: entities, entityId: target?.entityId, ...period, ...(work ? { work } : {}), ...(site ? { site: site.filter } : {}) }),
-    countChangesByEntity(ctx, period),
+    // 버튼 건수 — 버튼이 들고 가는 작업 조건을 걸고 센다(13-439 · 리뷰 R-400). 작업 기록 조건은 작업 기록 버튼의 수에만 건다(아래)
+    countChangesByEntity(ctx, { ...period, ...(work ? { work } : {}) }),
     work && !reversed ? countChanges(ctx, { entity: entities, ...period, work })
       : site && !reversed ? countChanges(ctx, { entity: entities, ...period, site: site.filter }) : Promise.resolve(0),
   ]))
+  // 작업 기록 조건은 대상 종류가 작업 기록 하나일 때만 유효하다 — 다른 종류 · 전체 버튼은 조건을 해제하므로 작업 기록 버튼의 수만 그 조건으로 센다
+  if (site && !reversed) counts.byEntity.site_work = workCount
   // 펼칠 한 건 — uuid 가 아니면 없는 것으로 본다(Prisma 까지 내려가면 500)
   const detailId = uuidOrUndefined(q.detail)
   const detail = detailId ? await getChange(ctx, detailId) : null
@@ -203,7 +212,7 @@ export default async function ChangesPage(props: {
             {/* 대상 → 그 상세(step-U 연결 이동 표). 상세가 없는 종류 · 지워진 대상은 글자 */}
             {r.label ? (r.deploy
               ? <> · <span className="changes__commit">{r.label}</span></>
-              : <> · <TargetName locale={locale} row={r} /></>) : null}
+              : <> · <TargetName locale={locale} row={r} open={canOpenChangeTarget(ctx, r.entity)} /></>) : null}
           </td>
           {/* 변경 내용 한 줄 — core 가 전 · 후를 견줘 만든다(03-decisions 13-25) */}
           {/* 이벤트의 고유한 말(해지 · 퇴사 처리 …)을 맨 앞에 — 작업명이 열 가지로 모인 만큼 무엇을 했는지 여기서 가른다(13-100) */}
@@ -288,14 +297,17 @@ export default async function ChangesPage(props: {
         label={common.periodFilterLabel}
         buttons={!target && (
           <StatusFilter
-            path={base} param="entity" selected={entities} label={w.entityFilter} keep={{ from: q.from, to: q.to }}
+            path={base} param="entity" selected={entities} label={w.entityFilter}
+            // 주소 조건(작업 · 작업 기록)을 들고 간다 — 작업 기록 조건은 다른 종류를 더하면 서버가 해제한다(filter-keep-0101 2절)
+            keep={{ from: q.from, to: q.to, ...(work ? { work } : {}), ...(site ? site.keep : {}) }}
             items={[
               { value: null, label: common.filterAll, count: counts.total },
               ...changeEntityChoices(counts.byEntity, entities),
             ]}
           />
         )}
-        keep={{ entity: entities, id: target?.entityId }}
+        // 기간을 바꿔도 주소 조건(작업 · 작업 기록)이 풀리지 않게 숨은 칸으로 들고 간다(filter-keep-0101 1 · 2절)
+        keep={{ entity: entities, id: target?.entityId, ...(work ? { work } : {}), ...(site ? site.keep : {}) }}
         picked={[q.from, q.to].filter(Boolean).length}
       >
         {/*

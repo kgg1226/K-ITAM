@@ -538,6 +538,8 @@ export const common = {
   moneyNegative: '금액은 0 이상으로 입력하십시오.',
   moneyTooBig: '금액은 999,999,999,999 까지 입력할 수 있습니다.',
   moneyFraction: '소수점은 두 자리까지입니다.',
+  /** 저장 요청 본문의 글자에 널 문자(U+0000) · 짝이 없는 유니코드 글자가 있을 때(03-decisions 13-427 · 리뷰 R-384) — PostgreSQL 이 거부해 500 이 되던 값 */
+  badCharacter: '사용할 수 없는 글자가 있습니다. 붙여 넣은 값을 삭제하고 직접 입력하십시오.',
   moneyNotNumber: '금액은 숫자로 입력하십시오.',
   // 단가 칸이 받는 통화 밖(03-decisions 13-176 ③, 리뷰 R-90 라) — 목록은 core/domain/price-currency
   priceCurrencyOnly: (codes: readonly string[]) => `통화는 ${codes.join(' · ')} 가운데 하나로 선택하십시오.`,
@@ -700,7 +702,7 @@ export const authText = {
   tooMany: (sec: number) => `시도가 잦아 잠시 막혔습니다. ${sec}초 뒤에 다시 시도할 수 있습니다.`,
   waitButton: (sec: number) => `${sec}초 뒤 다시 시도`,
   /** 401 — 로그인하지 않았거나, 세션이 끝났다(유휴 30분 · 로그인 뒤 8시간, 07-permissions "세션 정책"). api 응답 본문에 실린다. */
-  signInRequired: '로그인이 필요합니다. 세션이 끝났으면 다시 로그인하십시오.',
+  signInRequired: '로그인이 만료되었습니다. 새 탭에서 로그인한 뒤 다시 시도하십시오.',
   /** 403 · `CROSS_ORIGIN` — 다른 출처에서 온 변경 요청(07-permissions "변경 api 는 같은 출처만", 03-decisions 13-46). api 응답 본문에 실린다. */
   crossOrigin: '다른 출처에서 온 변경 요청은 받지 않습니다. K-ITAM 화면에서 다시 시도하십시오.',
   /** 멀티 디바이스(screens "로그인" 동시 로그인 · 멀티 디바이스, 13-348 · 리뷰 R-292) — 비밀번호 단계를 지나 기기 확인으로 간다(화면에 보이지 않는다) */
@@ -729,6 +731,8 @@ export const authText = {
 
 /** 기기 등록 화면의 글(screens "기기 등록", 13-348 ④ · 리뷰 R-292). 오류 문구는 위 `authText` 그대로다 */
 export const deviceRegisterText = {
+  /** 탭 제목(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+  tabTitle: '기기 등록',
   hint: '관리자에게 등록 코드 요청',
   code: '기기 등록 코드',
   submit: '등록',
@@ -737,6 +741,8 @@ export const deviceRegisterText = {
 
 /** 로그인 화면의 글(screens "로그인" 입력 편의 · 다듬기, 03-decisions 13-191, 리뷰 R-108). 실패 · 대기 문구는 위 `authText` 그대로다. */
 export const loginText = {
+  /** 탭 제목 "로그인 · K-ITAM"(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357). 카드 제목은 제품 이름 그대로다 */
+  tabTitle: '로그인',
   /** 칸이 이메일을 받는다 — 이름표 "아이디" 를 "이메일" 로(13-191) */
   email: '이메일',
   password: '비밀번호',
@@ -1182,6 +1188,7 @@ export const settingsText = {
   cancel: '취소',
   leaveTitle: '저장하지 않은 변경이 있습니다',
   leaveBody: (n: number) => `다른 화면으로 이동하면 변경한 ${n}건이 반영되지 않습니다. 저장하지 않고 이동하시겠습니까?`,
+  leaveEdit: '다른 화면으로 이동하면 입력한 값이 저장되지 않습니다.',
   leaveStay: '계속 수정',
   leaveGo: '저장하지 않고 이동',
   // 메신저 연결(13-281, 리뷰 R-234) — 메신저 칸 · 웹훅 주소 칸 · 연결 상태 줄(13-278 외부 연동 줄 꼴) · 테스트 발송
@@ -1377,6 +1384,7 @@ export const adminText = {
   previewCount: (n: number) => `저장하면 소속 인원 ${n}명의 권한이 함께 변경됩니다.`,
   previewNone: '실제 권한이 변경되는 사람이 없습니다.',
   colName: '이름',
+  colItem: '항목',
   colBefore: '변경 전',
   colAfter: '변경 후',
   noChange: '변경 없음',
@@ -1501,6 +1509,23 @@ export const frameText = {
   themes: { light: '라이트', dark: '다크', system: '기기 설정 따름' },
 }
 
+/**
+ * 오류 화면의 글(docs/screens/core-login.md "오류 화면", 03-decisions 13-404 · 리뷰 R-357). 404 의 네 경우(없는 주소 · 삭제된 항목 ·
+ * 권한이 없는 화면 · 꺼진 기능)는 같은 문구다 — 구분하면 대상의 존재 여부가 노출된다. 503 은 접속 차단 안내와 같은 텍스트 응답이다.
+ * 500 · 503 문장은 2027-01-01 기획 확정(쓰지 않는 말 "오류가 발생했습니다" 를 피함 — 06-glossary-retired)
+ */
+export const errorText = {
+  notFoundTitle: '화면을 찾을 수 없습니다',
+  notFoundDesc: '삭제되었거나 볼 수 있는 권한이 없는 화면입니다.',
+  failedTitle: '화면을 표시하지 못했습니다',
+  failedDesc: '잠시 뒤 다시 시도하십시오.',
+  retry: '다시 시도',
+  /** 503 — 화면 요청의 텍스트 한 줄(접속 차단 안내와 같은 형식) */
+  unavailable: '화면을 표시하지 못했습니다. 잠시 뒤 다시 시도하십시오.',
+  /** 503 — api 응답의 message(내보내기 · 첨부가 이미 쓰는 문장) */
+  unavailableApi: '처리하지 못했습니다. 잠시 뒤 다시 시도하십시오.',
+}
+
 /** 변경 이력 화면의 글(screens "변경 이력", 리뷰 R-248 — 화면 파일에서 옮김). 작업명 · 대상 종류의 말은 06-glossary "변경 이력의 작업명" */
 export const changesText = {
   title: '변경 이력',
@@ -1557,3 +1582,20 @@ export const importFlowText = {
   off: '적용',
   cancel: '취소',
 }
+
+/**
+ * 메신저 설정의 확인 창(confirm-0101 "새로 표시하는 곳", 03-decisions 13-431 · 리뷰 R-389). 영향 줄은 서버가 고른다 — 저장된 것만 적는다.
+ */
+export const messengerConfirmText = {
+  webhookTitle: '웹훅 주소를 삭제합니까?',
+  channelTitle: (name: string) => `'${name}' 발송 채널을 삭제합니까?`,
+  // 조사는 제품 이름의 끝소리로 — Teams(팀즈)만 '로', Slack · Google Chat · 사용 안 함은 '으로'
+  changeTitle: (label: string) => `메신저를 ${label}${/Teams$/.test(label) ? '로' : '으로'} 변경합니까?`,
+  noSend: '메신저로 알림을 발송하지 않습니다.',
+  envSend: '서버 설정의 웹훅 주소로 발송합니다.',
+  tokenToo: 'Slack 토큰도 삭제됩니다.',
+  changeDrops: (webhook: boolean, channel: boolean) =>
+    webhook && channel ? '저장된 웹훅 주소와 발송 채널이 삭제됩니다.' : webhook ? '저장된 웹훅 주소가 삭제됩니다.' : '저장된 발송 채널이 삭제됩니다.',
+  remove: '삭제',
+  change: '변경',
+} as const

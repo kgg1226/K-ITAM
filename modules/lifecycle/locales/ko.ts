@@ -59,7 +59,7 @@ export const ko = {
   sentenceEol: '내용연수 만료가',
   filterWarranty: '무상 수리 만료',
   filterEol: '내용연수 만료',
-  filterAudit: '점검 필요만',
+  filterAudit: '실사 미확인만',
   // 속성 값이 빈 자산(속성 정의 › 속성 수정 칸의 "빈 자산 n대 보기 →", 03-decisions 13-69 · 13-95, 리뷰 R-43)
   attrEmptyTag: (label: string) => `${label} 값이 빈 자산`,
   attrEmptyClear: (label: string) => `${label} 값이 빈 자산 필터 해제`,
@@ -175,7 +175,9 @@ export const ko = {
   pickWorkerEmpty: '임직원 선택',
   // 배정 창(03-flows 34 "배정", 리뷰 R-238) — 받는 사람에게 서약 줄이 없으면 칸 아래 주황 한 줄. 막지 않는다
   holderNoPledge: '보안 서약 기록이 없는 사람입니다',
-  repairTo: '어디로 돌려보낼지',
+  repairTo: '수리 후 상태',
+  /** [수리 완료] 선택 칸의 title — 회수 접수한 뒤 수리 입고한 기기(13-435 · 리뷰 R-394) */
+  repairReturned: '회수한 기기',
   wipeNote: '초기화를 완료하면 사용자가 비워지고 등급이 1/1/1 로 내려갑니다.',
   disposeNote: '폐기는 복원할 수 없습니다.',
   // 폐기 확인(03-decisions 13-10 · R-35) — 자산번호 · 시리얼을 다시 적고 사유를 받는다

@@ -7,14 +7,14 @@ import { prisma } from '@/core/infra/db'
 import { errFields, log } from '@/core/infra/log'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { canAssignNotification, canReadNotifySettings } from '@/core/domain/auth/policy'
-import { Forbidden, Invalid } from '@/core/domain/errors'
+import { Forbidden, Invalid, requireConfirm } from '@/core/domain/errors'
 import { daysBetween, kstStamp, kstToday } from '@/core/domain/day'
 import { NOTIFY_KINDS, isAnomalyKind, isNotifyKind, messengerTestText, type NotifyKind } from '@/core/domain/notify/kinds'
 import {
   MESSENGER_LABEL, isMessengerChoice, parseWebhookUrl, webhookTail, type MessengerChoice, type WebhookSource,
 } from '@/core/domain/notify/messenger'
 import { writeChangeLog } from '@/core/app/record/change-log'
-import { common } from '@/core/locales/ko'
+import { common, messengerConfirmText as mc } from '@/core/locales/ko'
 import { demoOn } from '@/core/infra/demo'
 import { canSeal } from '@/core/infra/secret-box'
 import { SlackApiError } from './slack'
@@ -102,7 +102,7 @@ const ENV_LOCKED = '서버 설정으로 연결되어 있어 변경할 수 없습
  * 저장과 이력(`SETTING_UPDATE` — "메신저 Slack → Microsoft Teams", 주소 값은 남기지 않는다)이 한 트랜잭션이다(절대 규칙 6).
  * 같은 값이면 아무것도 바꾸지 않는다. 시연 환경 · 서버 설정이 있으면 막는다.
  */
-export async function saveMessenger(ctx: Ctx, raw: string): Promise<MessengerStatusDto> {
+export async function saveMessenger(ctx: Ctx, raw: string, opts: { confirmed?: boolean } = {}): Promise<MessengerStatusDto> {
   if (!canAssignNotification(ctx)) throw new Forbidden()
   if (demoOn()) throw new Invalid('시연 환경에서는 변경할 수 없습니다.')
   if (lockedByEnv()) throw new Invalid(ENV_LOCKED)
@@ -111,6 +111,9 @@ export async function saveMessenger(ctx: Ctx, raw: string): Promise<MessengerSta
   await prisma.$transaction(async (tx) => {
     const row = await tx.appSetting.upsert({ where: { id: 1 }, create: {}, update: {}, select: { messenger: true, messengerWebhookUrl: true } })
     if (row.messenger === next) return
+    // 저장된 웹훅 주소 · 발송 채널이 함께 삭제된다 — 있으면 확인(confirm-0101, 리뷰 R-389)
+    const saved = { webhook: Boolean(row.messengerWebhookUrl), channel: (await tx.slackConnection.count()) > 0 }
+    requireConfirm(opts.confirmed ?? false, [(saved.webhook || saved.channel) && mc.changeDrops(saved.webhook, saved.channel)])
     await tx.appSetting.update({ where: { id: 1 }, data: { messenger: next, messengerWebhookUrl: null } })
     const channel = await tx.slackConnection.deleteMany()
     await writeChangeLog(tx, ctx, {
@@ -137,7 +140,7 @@ function choiceLabel(c: MessengerChoice): string {
  * 저장과 이력(`SETTING_UPDATE` — "웹훅 주소를 바꿨다 · 지웠다", **값은 남기지 않는다**)이 한 트랜잭션이다(절대 규칙 6).
  * 같은 값이면 아무것도 바꾸지 않는다. 주소는 로그 · 오류 글 · 돌려주는 값에 없다(절대 규칙 2 · 9).
  */
-export async function saveWebhookUrl(ctx: Ctx, raw: string): Promise<MessengerStatusDto> {
+export async function saveWebhookUrl(ctx: Ctx, raw: string, opts: { confirmed?: boolean } = {}): Promise<MessengerStatusDto> {
   if (!canAssignNotification(ctx)) throw new Forbidden()
   if (demoOn()) throw new Invalid('시연 환경에서는 변경할 수 없습니다.')
   if (lockedByEnv()) throw new Invalid(ENV_LOCKED)
@@ -149,6 +152,8 @@ export async function saveWebhookUrl(ctx: Ctx, raw: string): Promise<MessengerSt
     if (url === 'INVALID') throw new Invalid(`${MESSENGER_LABEL[row.messenger]} 에서 만든 웹훅 주소만 넣을 수 있습니다.`)
     const before = row.messengerWebhookUrl ?? null
     if (before === url) return
+    // 저장된 주소를 삭제하면 메신저로 발송하지 않는다 — 항상 확인(confirm-0101, 리뷰 R-389)
+    requireConfirm(opts.confirmed ?? false, [before !== null && url === null && mc.noSend])
     // 발송 경로는 하나다 — 채널을 쓰는 동안 넣은 주소는 쓰이지 않는다(13-389 ⑤)
     if (url && row.messenger === 'SLACK' && (await tx.slackConnection.count()) > 0) {
       throw new Invalid('발송 채널을 사용하고 있어 웹훅 주소를 넣을 수 없습니다. 발송 채널을 먼저 삭제하십시오.')

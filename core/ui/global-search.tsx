@@ -8,6 +8,7 @@ import type { SearchGroup, SearchHit } from '@/core/slots'
 import { searchText as t, taskGuideText as g } from '@/core/locales/ko'
 import { Icon } from './nav-icon'
 import { isSendEnter } from './enter-key'
+import { leaveThen } from './leave-guard'
 
 /** 입력이 멈추고 찾기까지 기다리는 시간(screens "전체 검색"). */
 const WAIT_MS = 300
@@ -102,14 +103,14 @@ export function GlobalSearch({ locale, tasks }: { locale: string; tasks: TaskVie
 
   function go(hit: SearchHit) {
     close()
-    router.push(`/${locale}${hit.href}`)
+    leaveThen(() => router.push(`/${locale}${hit.href}`))
   }
 
   /** 업무 단계 — 주소면 그 화면으로, 창이면 화면을 옮기지 않고 그 창을 가진 조각에 알린다 */
   function goStep(step: TaskStepView) {
     close()
     if (step.open) window.dispatchEvent(new CustomEvent(GUIDE_OPEN_EVENT, { detail: step.open }))
-    else if (step.href) router.push(`/${locale}${step.href}`)
+    else if (step.href) { const to = `/${locale}${step.href}`; leaveThen(() => router.push(to)) }
   }
 
   function pick(i: number) {

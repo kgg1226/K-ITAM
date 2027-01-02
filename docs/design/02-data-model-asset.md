@@ -1,6 +1,6 @@
 # 02 데이터 모델 — 자산 · 점검 · 사고
 
-> v1.3 · 2026-12-31 · `osEdition` 의 값과 종료일이 발표되지 않은 릴리스의 저장을 정정(13-417) · `02-data-model.md` 에서 분리했다(03-decisions 13-382). 다른 절의 위치는 그 문서의 "문서 구성" 표에 있다.
+> v1.5 · 2027-01-02 · `osDetail` · `osDetailAt`(13-444). v1.4 · 2027-01-01 · `repairAfterReturn`(13-435). v1.3 · 2026-12-31 · `osEdition` 의 값과 종료일이 발표되지 않은 릴리스의 저장을 정정(13-417) · `02-data-model.md` 에서 분리했다(03-decisions 13-382). 다른 절의 위치는 그 문서의 "문서 구성" 표에 있다.
 
 ### asset — 자산 · ISMS-P 2.1.3
 
@@ -17,6 +17,7 @@
 | incidentStatus | enum | NONE / SUSPECT_LOST / INVESTIGATING / LOST |
 | incidentKind | enum? | **사고 종류**(2026-12-20, 03-decisions 13-286 — 리뷰 R-240). LOSS / MALWARE / LEAK / CARRY / OTHER. 신고 때 채우고(실사 승격은 LOSS), 사고 상태가 NONE 으로 복귀하면 비운다. 이력의 전 · 후에 함께 남아 "올해 종류별 건수" 를 집계한다. 마이그레이션은 사고 상태가 NONE 이 아닌 자산을 LOSS 로 채운다. 컬럼이 없던 때의 이력은 분실로 읽는다 |
 | auditUnchecked | boolean | 실사 미확인 |
+| repairAfterReturn | boolean | **회수한 뒤 수리 중**(2027-01-01, 03-decisions 13-435 · 리뷰 R-394). 초기화 필요에서 수리 입고하면 참, 수리를 완료하면 거짓이다. 기본값은 거짓이고 수리 중이 아닌 자산에서는 참일 수 없다(DB 검사 제약). 수리 완료와 퇴사 처리의 판정은 `docs/flows/lifecycle.md` "회수한 기기의 수리" |
 | warrantyUntil | date? | **무상 수리(보증) 만료** — 제조사 무상 A/S 가 끝나는 날(화면 이름, 2026-12-01 13-97). 상태가 아님. 지나도 사용 중 |
 | eolUntil | date? | **내용연수 만료** — 회계상 쓰는 기간이 끝나는 날(13-97). 상태가 아님. 이름의 `eol` 은 보안 지원 종료(`eol` 모듈)와 다르다 — 코드 이름은 변경하지 않는다 |
 | holderId | uuid? | person |
@@ -36,6 +37,8 @@
 | osProduct | string? | macos / windows / ubuntu. `os_eol` 조인 키 |
 | osRelease | string? | 26 / 11-25h2 |
 | osEdition | string? | 입력한 값 그대로. 비교할 때 `os_eol.edition` 의 값으로 통일한다(`docs/flows/eol.md` "입력한 표기의 대조") |
+| osDetail | string? | OS 상세 버전(빌드 번호) — `26100.10253` · `22.04.5`. 판정에는 사용하지 않는다(13-444 · R-414, 규칙은 `docs/flows/eol.md` "OS 상세 버전과 기록일") |
+| osDetailAt | date? | 현재 상세 버전이 처음 기록된 날. `osDetail` 과 함께 있거나 함께 비어 있다(DB 검사 제약) |
 
 OS 세 컬럼과 `model` 을 `attrs` 에 넣지 않고 고정 컬럼으로 둔 이유는 **`os_eol` · `hw_support` 와 조인해야 하기 때문**이다. `attrs` 의 키는 분류마다 사용자가 자유롭게 정하므로 고정 조인 키가 될 수 없다. PC 관리 프로그램 연동(13-278, `endpoint_status`)을 켠 설치처는 매일 수집이 OS 두 컬럼(`osProduct` · `osRelease`)을 덮어쓰고 자산 이력에 이전 → 새를 남긴다. 연동하지 않은 설치처와 수집 대상이 아닌 자산은 등록 때 직접 기재한다.
 
@@ -79,7 +82,7 @@ id, product, release, **edition**, label, eolDate, policyLink?, fetchedAt
 
 **에디션은 API 가 주는 모양 그대로 저장한다.** `home`·`pro`·`enterprise` 로 변경하지 않는다 — 실제 데이터에 접미사가 없는 릴리스(`10-22h2`, `8.1`, `7-sp1` 등 11건)와 LTSC·IoT 변종(7건)이 있어 세 값으로는 표현되지 않는다. 변경하면 그 18건이 조인에서 누락되거나 다른 릴리스 날짜로 판정된다. `(E)` 는 Enterprise · Education 계열, `(W)` 는 Home · Pro 계열이다. API 문서에는 설명이 없으나, 실제 응답(2026-11-06)의 `11-26h2-w` 2028-10-10 · `11-26h2-e` 2029-10-09 가 Microsoft 의 [Windows 11 릴리스 정보](https://learn.microsoft.com/en-us/windows/release-health/windows11-release-information) 에 있는 26H2 의 두 종료일(Home · Pro 열, Enterprise · Education 열)과 일치한다(2026-12-31 확인).
 
-### hw_support — 하드웨어 상위 OS 지원 · ISMS-P 2.10.8 · 2.9.7
+### hw_support — 모델별 설치 가능한 최신 OS · ISMS-P 2.10.8 · 2.9.7
 
 id, model, maxOs, updatedBy, updatedAt
 

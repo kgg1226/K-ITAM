@@ -7,6 +7,10 @@ import { readCompanyName } from '@/core/app/settings/company'
 import { deviceStepState } from '@/core/app/access/multi-device'
 import { STEP_COOKIE } from '@/core/domain/access/multi-device'
 import { DeviceRegisterForm } from '@/core/ui/device-register-form'
+import { deviceRegisterText } from '@/core/locales/ko'
+
+/** 브라우저 탭 제목 — 화면 머리와 같은 상수(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+export const metadata = { title: deviceRegisterText.tabTitle }
 
 export default async function DeviceRegisterPage() {
   await connection()

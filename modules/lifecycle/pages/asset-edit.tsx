@@ -9,6 +9,9 @@ import { ko } from '../locales/ko'
 import { AssetForm } from './asset-form'
 import { endpointHiddenAttrKeys } from '@/core/app/endpoint/read'
 
+/** 브라우저 탭 제목 — 화면 머리와 같은 상수(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+export const metadata = { title: ko.editTitle }
+
 export default async function AssetEditPage(props: {
   params: Promise<{ locale: string; id: string }>
 }) {

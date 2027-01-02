@@ -350,7 +350,7 @@ export function NetworkDrawEditor({ view, locale, day }: { view: NetworkDrawDto;
                 <li key={a.id}>
                   <button type="button" className="ndraw__asset" disabled={placed.has(a.id)} {...pickProps({ kind: a.kind, asset: a }, a.name)}>
                     <Icon kind={a.kind} />
-                    <span><b>{a.name}</b><small>{placed.has(a.id) ? ko.drawPlaced : a.assetNo}</small></span>
+                    <span><b title={a.name}>{a.name}</b><small>{placed.has(a.id) ? ko.drawPlaced : a.assetNo}</small></span>
                   </button>
                 </li>
               ))}

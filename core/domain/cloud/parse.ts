@@ -133,9 +133,13 @@ export function matchCloud(items: readonly Pick<CloudItem, 'resourceId'>[], ledg
 /** 결과 표 "자원 종류" — 흔한 종류만 우리 말로, 나머지는 공급자 이름 그대로 */
 const TYPE_WORD: Record<string, string> = {
   'ec2:instance': '서버', 'rds:db': 'DB', 'rds:cluster': 'DB', 'dynamodb:table': 'DB', 's3:bucket': '저장소',
-  'ec2:volume': '디스크', 'lambda:function': '함수', 'elasticloadbalancing:loadbalancer': '부하 분산기',
+  'ec2:volume': '디스크', 'lambda:function': '함수', 'elasticloadbalancing:loadbalancer': '로드 밸런서',
 }
-export const cloudTypeWord = (t: string): string => TYPE_WORD[t] ?? t
+/**
+ * AWS 는 로드 밸런서를 종류마다 `elasticloadbalancing:loadbalancer/app` · `/net` · `/gwy` 로 돌려준다 — 뒤의 종류를 떼고 같은 이름으로
+ * 보인다(리뷰 R-404). 화면 용어는 구성도 머리 줄과 같은 "로드 밸런서"
+ */
+export const cloudTypeWord = (t: string): string => TYPE_WORD[t] ?? TYPE_WORD[t.replace(/^(elasticloadbalancing:loadbalancer)\/[a-z]+$/, '$1')] ?? t
 
 /** 일괄 등록의 자산 이름 — `Name` 태그가 있으면 그것, 없으면 자원 ID(100자까지) */
 export const cloudAssetName = (i: Pick<CloudItem, 'resourceId' | 'tags'>): string => (i.tags.Name?.trim() || i.resourceId).slice(0, 100)

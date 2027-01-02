@@ -79,7 +79,7 @@ function schemaEnums(): Record<string, string[]> {
 }
 
 /**
- * 축마다 화면 라벨이 있는 곳. 없는 축(`AuditRoundStatus`)은 표의 "화면의 말" 이 전부 `—` 여야 한다.
+ * 축마다 화면 라벨이 있는 곳. 없는 축은 표의 "화면의 말" 이 전부 `—` 여야 한다.
  * 새 축에 화면 라벨을 만들면 여기에 한 줄 더한다 — 빠뜨리면 아래 "라벨이 있는 곳을 모른다" 가 빨개진다.
  */
 const SCREEN: Record<string, Record<string, string>> = {
@@ -99,6 +99,8 @@ const SCREEN: Record<string, Record<string, string>> = {
   // 운영 배포 기록(리뷰 R-258) — 화면은 변경 이력(펼친 행 · 내보내기)뿐이라 core 의 변경 이력 말이 라벨이다
   DeployResult: CHANGE_ENUM_WORDS.DeployResult!,
   DeployStage: CHANGE_ENUM_WORDS.DeployStage!,
+  // 실사 회차의 상태 — 변경 이력의 펼친 표에만 보인다(13-413 ② · 리뷰 R-367)
+  AuditRoundStatus: CHANGE_ENUM_WORDS.AuditRoundStatus!,
   // 서버 OS 적용 결과(리뷰 R-264) — 정기 점검 완료 창의 자동 줄
   OsUpdateResult: common.checks.osUpdate.result,
   ContractCycle: common.contractCycle,

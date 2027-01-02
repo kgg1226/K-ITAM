@@ -76,11 +76,11 @@ describe('전체 검색 (step-U U-10)', () => {
     expect(hitsOf(await searchOf(admin, '홍길순'), 'person')).toEqual([])
   })
 
-  it('한 글자 · 공백 · · 만 있으면 찾지 않는다 — 가운데 · 는 무시한다', async () => {
+  it('한 글자 · 공백 · · 만 있으면 찾지 않는다 — · 는 변환하지 않는다(13-441 · 리뷰 R-403)', async () => {
     await world()
     expect(await searchOf(admin, '맥')).toEqual([])
     expect(await searchOf(admin, ' · ')).toEqual([])
-    expect(hitsOf(await searchOf(admin, '노바북·개발용'), 'asset')).toHaveLength(1)
+    expect(hitsOf(await searchOf(admin, '노바북·개발용'), 'asset')).toHaveLength(0)
   })
 
   it('묶음 순서는 자산 · 사람 · 소프트웨어, 묶음마다 5건까지', async () => {

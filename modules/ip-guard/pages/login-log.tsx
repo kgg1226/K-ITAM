@@ -30,6 +30,9 @@ const TAG_TONE: Record<LoginTagDto, 'plain' | 'warn' | 'danger'> = {
   DEVICE_NOT_REGISTERED: 'warn', SIGNED_IN_ELSEWHERE: 'plain', DEVICE_REVOKED: 'plain', ENDED_LOCKED: 'plain',
 }
 
+/** 브라우저 탭 제목 — 화면 머리와 같은 상수(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+export const metadata = { title: ko.logTitle }
+
 /**
  * 로그인 이력(screens "로그인 이력", 정본 `mockup/u12/Ex11-LoginLog.png`, 03-decisions 13-39 · 13-41 · 13-42). 로그인 이력 조회 권한으로 연다 —
  * 비용처럼 조회도 제한한다(07-permissions). 탭이 없다. 자동 차단 목록은 관리자 설정 › 접속 보안 탭에 있다(05-questions X-8 (ㄱ)).

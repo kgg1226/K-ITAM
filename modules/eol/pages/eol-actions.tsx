@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import type { HwSupportDto } from '../dto'
 import { ko } from '../locales/ko'
 import { maxOsView } from '@/core/domain/os-name'
+import { sendWithConfirm, useConfirm, withConfirm } from '@/core/ui/confirm-dialog'
 
 /**
  * 교체·업그레이드 판정을 확인했다고 남긴다. **벤더 문서를 먼저 띄운다** —
@@ -63,6 +64,7 @@ export function HwEditor({
   const [maxOs, setMaxOs] = useState('')
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
+  const { ask, dialog } = useConfirm()
 
   async function send(url: string, method: string, body?: unknown) {
     setError('')
@@ -89,14 +91,24 @@ export function HwEditor({
     setBusy('')
   }
 
-  async function remove(id: string) {
-    setBusy(id)
-    await send(`/api/eol/hw-support/${id}`, 'DELETE')
+  // 판정이 달라지는 자산이 있으면 서버가 409 와 영향 줄을 돌려주고 확인 창을 연다(confirm-0101, 리뷰 R-389)
+  async function remove(r: HwSupportDto) {
+    setBusy(r.id); setError('')
+    const url = `/api/eol/hw-support/${r.id}`
+    const res = await sendWithConfirm(
+      (confirmed) => fetch(withConfirm(url, confirmed), { method: 'DELETE' }),
+      (lines) => ask({ title: ko.hwDeleteTitle(r.model), lines, action: ko.remove, danger: true }),
+    )
+    if (res && !res.ok) {
+      const j = await res.json().catch(() => ({ message: ko.failed }))
+      setError(j.message ?? ko.failed)
+    } else if (res) await router.refresh()
     setBusy('')
   }
 
   return (
     <>
+      {dialog}
       {canManage && !open && (
         <button type="button" className="btn" onClick={() => setOpen(true)}>{ko.hwAdd}</button>
       )}
@@ -145,7 +157,7 @@ export function HwEditor({
                   {canManage && (
                     <td className="hw__act-col">
                       <button type="button" className="btn btn--sm" disabled={busy === r.id}
-                              onClick={() => remove(r.id)}>
+                              onClick={() => remove(r)}>
                         {ko.hwRemove}
                       </button>
                     </td>

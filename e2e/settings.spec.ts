@@ -196,6 +196,10 @@ test('외부 연동 — 웹훅 주소 칸(Slack): 넣으면 끝 네 자리만 �
 
   // 지운다 — 다시 칸이 열리고 연결 안 됨
   await box.getByRole('button', { name: '삭제' }).click()
+  // 확인 창 — 메신저로 발송하지 않게 된다(confirm-0101, 리뷰 R-389)
+  const confirm = page.getByRole('dialog', { name: '웹훅 주소를 삭제합니까?' })
+  await expect(confirm).toContainText('메신저로 알림을 발송하지 않습니다.')
+  await confirm.getByRole('button', { name: '삭제', exact: true }).click()
   await expect(box.getByRole('status')).toHaveText('웹훅 주소를 삭제했습니다.')
   await expect(box.getByLabel('웹훅 주소')).toBeVisible()
   await expect(box.locator('.messenger-box__line .tag')).toHaveText('연결 안 됨')

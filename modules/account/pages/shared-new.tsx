@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { ko } from '../locales/ko'
 import { PersonPick, type PickPerson } from '@/core/ui/person-pick'
 import { PeoplePick } from './shared-card'
+import { FormGuard } from '@/core/ui/leave-guard'
 
 /**
  * 공용 계정 등록 칸 — 머리의 "공용 계정 등록" 이 `?new=1` 로 연다(소프트웨어 등록 · 계정 할당과 같은 방식). 사람에게 묶이지 않는 계정이라
@@ -70,6 +71,7 @@ export function SharedNew({ software, pickSource, responsibleSource, mine, close
 
   return (
     <form className="shared-new" onSubmit={submit} aria-labelledby={`${id}-title`} noValidate>
+      <FormGuard />
       <h2 id={`${id}-title`} className="shared-new__title">{ko.addShared}</h2>
       <div className="shared-new__row" role="group" aria-labelledby={`${id}-account`} aria-describedby={`${id}-account-help`}>
         <div className="shared-new__name">
@@ -111,7 +113,7 @@ export function SharedNew({ software, pickSource, responsibleSource, mine, close
 
       {error && <p className="field-error" role="alert">{error}</p>}
       <div className="shared-new__end">
-        <Link className="btn" href={closeHref} scroll={false}>{ko.cancel}</Link>
+        <Link className="btn" href={closeHref} scroll={false} data-leave-ok>{ko.cancel}</Link>
         <button type="submit" className="btn btn--primary" disabled={busy}>{ko.sharedNewSave}</button>
       </div>
     </form>

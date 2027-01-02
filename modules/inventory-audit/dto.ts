@@ -21,6 +21,8 @@ export type AuditItemDto = {
   /** 유예 남은 날. 0 이하면 다음 03:00 작업에서 조사 대상이 된다. */
   graceDaysLeft: number | null
   escalatedAt: string | null
+  /** 조사 대상의 판정 결과 — 승격 뒤 첫 판정(분실 확정 · 종결). 판정 전이면 칸이 없다(13-428 · 리뷰 R-385) */
+  verdict?: 'LOST' | 'CLOSED'
 }
 
 export type AuditRoundSummaryDto = {
@@ -36,6 +38,8 @@ export type AuditRoundSummaryDto = {
   pending: number
   missing: number
   escalated: number
+  /** 회차를 시작한 뒤 폐기해 위 건수에서 뺀 확인 전 · 유예 중 항목 수(13-428 · 리뷰 R-385) — "n대 중 m대 확인" 의 title */
+  excluded: number
 }
 
 export type AuditRoundDto = AuditRoundSummaryDto & { items: AuditItemDto[] }

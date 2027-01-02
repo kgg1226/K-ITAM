@@ -12,6 +12,9 @@ import { ko } from '../locales/ko'
 import { SharedCard } from './shared-card'
 import { SharedNew } from './shared-new'
 
+/** 브라우저 탭 제목 — 화면 머리와 같은 상수(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+export const metadata = { title: ko.sharedTitle }
+
 /**
  * 공용계정. 사람에게 묶이지 않는 계정이라 **책임자가 반드시 있어야 하고**, 책임자가 바뀔 때 맡는 사람이 이관 확인에서
  * 접근 가능자 명단을 함께 적는다 — 03-flows 11 · 21, 05-questions U5-9 (ㄱ). 담당자(`software` 수정)는 모든 공용 계정을,

@@ -36,7 +36,7 @@
 | 초기화 필요 알림 | `wipe-required-remind` | 48시간마다 — 이틀에 한 번 09:00 | 다음 주기 |
 | 알림 발송 | `notify-flush` | 1분마다 | 1분 → 5분 → 30분 뒤 다시. 아래 "알림 재시도" |
 | 관리 책임 이관 대기 정리 — 자산 | `asset-manager-pending` | 10분마다 | 다음 실행이 다시 본다. 받는 사람이 퇴사(`LEFT`)했으면 `asset.managerPendingId` 를 비우고 `permission_change`(`MANAGER` · 취소 · 시스템)를 남긴다(03-flows 21, 단계 U-8b) |
-| 관리 책임 이관 대기 정리 — 소프트웨어 · 공용 계정 | `account-manager-pending` | 10분마다 | 다음 실행이 다시 본다. `software.managerPendingId` · `software_account.sharedAccountResponsiblePendingId` 를 같은 규칙으로(03-flows 21, 단계 U-8b) |
+| 관리 책임 이관 대기 정리 — 소프트웨어 · 공용 계정 | `account-manager-pending` | 10분마다 | 다음 실행이 다시 본다. `software.managerPendingId` · `software_account.sharedAccountResponsiblePendingId` 를 같은 규칙으로(03-flows 21, 단계 U-8b). 퇴사한 사람의 대기 중인 할당 요청도 취소한다(03-decisions 13-428) |
 | 플랜의 월별 시트 · 단가 | `plan-seat-month` | 매일 00:10 | 다음 날 같은 작업이 누락된 달을 채운다 — 이 달 줄이 없는 단가 플랜에 지난 달 줄을 옮겨 만든다(없으면 지금 값). 이미 있으면 둔다 — 그 달에 시트 · 단가를 변경한 트랜잭션이 먼저 만든 줄을 덮어쓰지 않는다(2026-12-01, 03-decisions 13-121 · 13-126, 리뷰 R-38). 줄은 삭제하지 않는다 |
 | 직무 기본 라이선스 요청 | `account-default-requests` | 10분마다 | 다음 실행이 누락된 요청을 다시 만든다(03-flows 21). 켜지 않았으면(`app_setting.jobDefaultRequestsFrom` 비어 있음) 아무것도 하지 않는다 |
 | 보관 기간 정리 | 아래 표 | 매일 02:00 | 다음 날 |
@@ -62,7 +62,7 @@ IP 유예 만료는 이 표에 없다. 아래 "어디서 도나"를 본다.
 | `training_sync_run` 1년 경과 | `training-sync-run-cleanup` | 삭제. 하루 한 줄의 실행 기록이라 삭제한 사실은 남기지 않는다(건수 · 이유 코드뿐, 13-290). `training_sync_unknown` 은 수집이 성공할 때마다 다시 쓰므로 따로 삭제하지 않는다 |
 | `people_sync_run` 1년 경과 | `people-sync-run-cleanup` | 삭제. 공급자마다 하루 한 줄의 실행 기록이라 삭제한 사실은 남기지 않는다(건수 · 이유 코드뿐, 13-357 · 리뷰 R-300). 기능이 꺼져 있어도 실행된다(13-345) |
 | `unlisted_app_run` 1년 경과 | `unlisted-apps-run-cleanup` | 삭제. 하루 한 줄의 실행 기록이라 삭제한 사실은 남기지 않는다(건수 · 이유 코드뿐, 13-359 · 리뷰 R-301). 기능이 꺼져 있어도 실행된다(13-345) |
-| `seat_sync_run` 1년 경과 | `seat-sync-run-cleanup` | 삭제. 하루 한 줄의 실행 기록이라 삭제한 사실은 남기지 않는다(건수 · 이유 코드뿐, 13-349 · 리뷰 R-293). 기능이 꺼져 있어도 실행된다(13-345) |
+| `seat_sync_run` 1년 경과 · 파기한 사람의 `seat_sync_email_link`(13-438) | `seat-sync-run-cleanup` | 삭제. 하루 한 줄의 실행 기록이라 삭제한 사실은 남기지 않는다(건수 · 이유 코드뿐, 13-349 · 리뷰 R-293). 기능이 꺼져 있어도 실행된다(13-345) |
 | CSV 원본 1개월 경과 | `import-cleanup` | 원본만 삭제(`import_batch.fileKey` 를 비움). 적용하지 않은 묶음은 버린 것으로 변경함. `change_log` 에 `IMPORT_PURGE` |
 | `import_batch`·`import_conflict` 적용 뒤 3개월 경과 | `import-cleanup` | 삭제 — 되돌리기 기간(3개월)이 끝난 뒤. 적용하지 않은 묶음은 올린 뒤 3개월. `change_log` 에 `IMPORT_PURGE` |
 | 월간 내보내기 만든 뒤 5년 경과 | `export-cleanup` | 묶음 삭제. `change_log` 에 `EXPORT_PURGE` |

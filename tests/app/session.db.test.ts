@@ -101,7 +101,7 @@ describe('유휴 30분 — Better Auth session(expiresIn 30분 · updateAge 5분
     at(t0 + SESSION_IDLE_SEC * 1000 + MIN)
     const page = await viaProxy('/ko/assets', cookie)
     expect(page.status).toBe(307)
-    expect(page.headers.get('location')).toMatch(/\/ko\/login$/)
+    expect(page.headers.get('location')).toMatch(/\/ko\/login\?next=%2Fko%2Fassets$/) // R-356 — 원래 화면으로 복귀할 주소
     expect(await row(token)).toBeNull()
 
     const again = await signIn()
@@ -148,7 +148,7 @@ describe('로그인 뒤 8시간 — proxy 의 createdAt 판정', () => {
     await prisma.session.update({ where: { token }, data: { createdAt: new Date(now - 3 * 24 * 60 * MIN), expiresAt: new Date(now + 4 * 24 * 60 * MIN) } })
     const page = await viaProxy('/ko/assets', cookie)
     expect(page.status).toBe(307)
-    expect(page.headers.get('location')).toMatch(/\/ko\/login$/)
+    expect(page.headers.get('location')).toMatch(/\/ko\/login\?next=%2Fko%2Fassets$/) // R-356 — 원래 화면으로 복귀할 주소
     expect(await row(token)).toBeNull()
   })
 

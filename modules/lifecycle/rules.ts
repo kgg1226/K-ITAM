@@ -215,9 +215,10 @@ export type LeaveAssetSend = { action: 'RETURN' } | { action: 'REPAIR_OUT'; repa
  * 사용자의 자산 가운데 **퇴사를 막는 것**과 그 줄의 동작(13-155 · 13-161). 회수 접수한 자산(초기화 필요) · 재고 · 폐기는 빠진다.
  * 막는 상태는 core 의 목록 하나(`LEAVE_BLOCKING_STATUSES`)다 — 퇴사 처리(directory)가 세는 것과 같다.
  */
-export function leaveAssetsOf<T extends { opStatus: OpStatus }>(rows: readonly T[]): (T & { send: LeaveAssetSend })[] {
+export function leaveAssetsOf<T extends { opStatus: OpStatus; repairAfterReturn: boolean }>(rows: readonly T[]): (T & { send: LeaveAssetSend })[] {
   return rows.flatMap((r) => {
-    if (!blocksLeave(r.opStatus)) return []
+    // 회수 접수한 뒤 수리 입고한 기기는 받은 기기라 빠진다(13-435 · 리뷰 R-394)
+    if (!blocksLeave(r)) return []
     const send: LeaveAssetSend = r.opStatus === 'REPAIR' ? { action: 'REPAIR_OUT', repairTo: 'WIPE_REQUIRED' } : { action: 'RETURN' }
     return [{ ...r, send }]
   })
@@ -401,6 +402,45 @@ export function assetQueryOf(f: AssetQueryFilter): Record<string, string[]> {
     location: x.location ? [x.location] : [],
   }
   return Object.fromEntries(Object.entries(out).filter(([, v]) => v.length > 0))
+}
+
+/**
+ * 자산 목록 필터 줄에 선택 칸 · 체크 · 검색 칸이 있는 조건(screens/lifecycle "필터 줄"). 필터 폼을 제출하면 이 값은 폼이 보내므로
+ * 숨은 칸에 싣지 않는다 — 실으면 선택 칸에서 해제해도 숨은 칸이 다시 건다(`docs/design/mockup/filter-keep-0101` 2절, 13-439 · 리뷰 R-400).
+ * 공개 후보(`mark=candidate`)는 적용된 동안만 "표시" 칸에 값이 추가되므로 이 목록에 든다(3절).
+ */
+export const ASSET_FORM_KEYS = [
+  'classId', 'holderId', 'orgId', 'warranty', 'eol', 'recovery', 'mark', 'auditUnchecked', 'managerLeft', 'location', 'q',
+] as const
+
+/**
+ * 선택 칸에 없는 조건 — 정기 점검 · 대시보드 · 임직원 상세의 링크가 주소로만 건다. 적용되면 결과 문장 끝 "필터 해제" 하나가 이 조건만
+ * 모두 해제한다(filter-keep-0101 3절). 값이 빈 자산(`attrEmpty`)은 기존 태그의 × 로 해제하므로 넣지 않는다.
+ */
+export const ASSET_LINK_KEYS = ['media', 'carry', 'security', 'cloud', 'domain', 'due', 'managerId'] as const
+
+/** 자산 목록의 조작마다 유지할 주소 값 — `assetQueryOf` 하나에서 만든다. 조건을 화면에서 다시 나열하지 않는다(filter-keep-0101 2절) */
+export type AssetListKeep = {
+  /** 필터 버튼 줄(`status` · `statusOp`)을 뺀 모든 조건 — 페이지 이동 · 정보 카드 · 필터 버튼이 싣는다 */
+  keep: Record<string, string[]>
+  /** 필터 버튼 줄의 선택 값 — 선택 칸 · 페이지 이동이 싣는다 */
+  status: Record<string, string[]>
+  /** 필터 폼의 숨은 칸 — 폼에 칸이 없는 조건과 필터 버튼 줄 */
+  hidden: Record<string, string[]>
+  /** 선택 칸에 없는 조건(`ASSET_LINK_KEYS`)만 뺀 `keep` — 그 조건이 하나도 없으면 null("필터 해제" 를 그리지 않는다) */
+  cleared: Record<string, string[]> | null
+}
+
+export function assetListKeep(f: AssetQueryFilter): AssetListKeep {
+  const all = assetQueryOf(f)
+  const pick = (keys: readonly string[], inside: boolean) =>
+    Object.fromEntries(Object.entries(all).filter(([k]) => keys.includes(k) === inside))
+  const status = pick(['status', 'statusOp'], true)
+  const keep = pick(['status', 'statusOp'], false)
+  const hidden = { ...pick([...ASSET_FORM_KEYS, 'status', 'statusOp'], false), ...status }
+  const linked = ASSET_LINK_KEYS.some((k) => k in keep)
+  const cleared = linked ? Object.fromEntries(Object.entries(keep).filter(([k]) => !(ASSET_LINK_KEYS as readonly string[]).includes(k))) : null
+  return { keep, status, hidden, cleared }
 }
 
 /**
@@ -688,7 +728,18 @@ export function lifeAxis(
 /** 경과 % = (오늘 − 취득일) ÷ 내용연수(13-252 ③). 둘 중 하나가 없으면 null */
 export function lifeElapsedPct(acquired: string | null, years: number | null, now: Date = new Date()): number | null {
   if (!acquired || !years || years <= 0) return null
-  return Math.round((daysBetween(acquired, kstToday(now)) / (years * 365.25)) * 100)
+  const today = kstToday(now)
+  // 미래 취득일(시작일이 미래인 구매 계약)은 "경과" 를 생략한다 — 음수 비율을 보이지 않는다(13-427 ③ · 리뷰 R-384)
+  if (acquired > today) return null
+  return Math.round((daysBetween(acquired, today) / (years * 365.25)) * 100)
+}
+
+/**
+ * 라이프사이클 축의 시작 — 취득일, 없거나 오늘(KST)보다 뒤이면 등록일(screens/lifecycle 2027-01-01, 03-decisions 13-427 ③ · 리뷰 R-384).
+ * 미래 취득일을 축의 시작으로 쓰면 길이 0일인 구간이 생긴다. 미래 취득일의 표시는 축에 더하지 않는다
+ */
+export function lifeAxisStart(acquired: string | null, registeredOn: string, now: Date = new Date()): string {
+  return acquired && acquired <= kstToday(now) ? acquired : registeredOn
 }
 
 // ── 핵심 자산 복구 계획(03-flows 40, 03-decisions 13-302 · 리뷰 R-256) ──

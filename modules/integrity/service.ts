@@ -250,7 +250,10 @@ async function planRows(ctx: Ctx, all: RowValues[]): Promise<{ planned: Planned[
     }
 
     const plan = errors.length > 0 ? null : planTransition(
-      { opStatus: existing?.opStatus ?? 'IN_STOCK', holderId: existing?.holderId ?? null },
+      {
+        opStatus: existing?.opStatus ?? 'IN_STOCK', holderId: existing?.holderId ?? null,
+        sharedOrgId: existing?.sharedOrgId ?? null, repairAfterReturn: existing?.repairAfterReturn ?? false,
+      },
       { opStatus: opStatus ?? undefined, holderId },
     )
     let transition: ImportTransition | null = null

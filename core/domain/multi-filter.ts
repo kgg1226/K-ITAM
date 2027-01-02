@@ -8,6 +8,7 @@
  * 화면 말은 AND · OR 그대로 쓴다(06-glossary). 외부 라이브러리를 쓰지 않는다(절대 규칙 5).
  */
 import { countText } from './money-view'
+import { normalizeText } from './text-normalize'
 
 /** 줄의 묶음 */
 export type FilterOp = 'or' | 'and'
@@ -30,11 +31,12 @@ export function listOf(raw: QueryValue): string[] {
 /**
  * 주소의 글자 조건 하나(검색어 `q` · 접속자 `actor` 등)를 읽는다(rulebook 04-ui "필터링된 목록", 03-decisions 13-425 ④ · 리뷰 R-382).
  * 같은 이름이 여럿이면 첫 값, 널 문자(U+0000)는 제거한다 — PostgreSQL 이 글자 값의 널 문자를 거부해 500 이 된다. 빈 값은 undefined.
+ * 글자는 `normalizeText` 로 정규화한다(rulebook 03-service "입력 글자의 정규화", 13-436 · 리뷰 R-395) — 분리형으로 입력한 검색어도 찾는다.
  * 화면(Next 검색 조건)과 조회 api(`URLSearchParams.get`)가 이 함수 하나를 쓴다. uuid 조건은 `uuidOrUndefined`(core/http/page-guard)
  */
 export function queryText(raw: QueryValue | null): string | undefined {
   const first = raw == null ? undefined : typeof raw === 'string' ? raw : raw[0]
-  const v = first?.replaceAll('\u0000', '')
+  const v = first === undefined ? undefined : normalizeText(first.replaceAll('\u0000', ''))
   return v ? v : undefined
 }
 

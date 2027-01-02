@@ -71,7 +71,7 @@ test('네 화면 — 머리 설명 · 안내 문장이 없고 정의는 제목 t
   // 보안 지원 종료 — 하드웨어 상위 OS 한 줄을 넣어 값이 있는 구획을 본다
   await light(page, '/ko/eol')
   await noHelp(page, '보안 지원 종료')
-  await expect(page.locator('.eol__hw h2')).toHaveAttribute('title', HW_TITLE)
+  await expect(page.locator('.eol__hw header h2')).toHaveAttribute('title', HW_TITLE)
   await expect(page.locator('.eol__hw header p')).toHaveCount(0)
   await page.click('.eol__hw button:has-text("등록")')
   await page.fill('#hw-model', model)

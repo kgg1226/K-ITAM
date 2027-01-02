@@ -13,6 +13,9 @@ import { listInstallLocationChoices } from '../service'
 import { AssetForm } from './asset-form'
 import { endpointHiddenAttrKeys } from '@/core/app/endpoint/read'
 
+/** 브라우저 탭 제목 — 화면 머리와 같은 상수(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+export const metadata = { title: ko.assetNewTitle }
+
 export default async function AssetNewPage(props: { params: Promise<{ locale: string }> }) {
   const ctx = await requireCtx()
   // 등록 권한이 없으면 없는 화면과 같다 — 404(07-permissions). 도메인 오류를 던지면 서버 컴포넌트에서 500 이 된다(리뷰 R-65 가)

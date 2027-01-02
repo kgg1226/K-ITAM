@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { requireCtx } from '@/core/auth/require-ctx'
-import { handler } from '@/core/http/respond'
+import { confirmedOf, handler } from '@/core/http/respond'
 import { deleteJobRole, updateJobRole } from '../service'
 
 const Id = z.string().uuid()
@@ -23,8 +23,8 @@ export const PATCH = handler(async (req: Request, { params }: Params) => {
   return Response.json(result)
 })
 
-export const DELETE = handler(async (_req: Request, { params }: Params) => {
+export const DELETE = handler(async (req: Request, { params }: Params) => {
   const ctx = await requireCtx()
-  await deleteJobRole(ctx, Id.parse((await params).id))
+  await deleteJobRole(ctx, Id.parse((await params).id), { confirmed: confirmedOf(req) })
   return new Response(null, { status: 204 })
 })

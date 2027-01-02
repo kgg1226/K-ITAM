@@ -18,7 +18,7 @@ import { actorNameLabeler, findAccountsByLogin, listAccountLabels, listAccountPa
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { canAddIpAllow, canManageIpGuard, canReadIpGuard, canReleaseBlock, canSeeAccessLocation, canSeeLoginLog } from '@/core/domain/auth/policy'
 import { countIpRestricted } from '@/core/app/access/perms'
-import { Conflict, Forbidden, Invalid, NotFound } from '@/core/domain/errors'
+import { Conflict, Forbidden, Invalid, NotFound, requireConfirm } from '@/core/domain/errors'
 import { exactIpv4, isAllowed, normalizeCidr, MIN_PREFIX } from '@/core/domain/ip/cidr'
 import { kstDayRange, kstDayStart, kstStamp, kstToday, shiftDayYears, shiftDays } from '@/core/domain/day'
 import { maskLogin } from '@/core/domain/mask'
@@ -230,7 +230,7 @@ export async function createIpAllow(
   return { id }
 }
 
-export async function deleteIpAllow(ctx: Ctx, id: string, currentIp: string | null): Promise<void> {
+export async function deleteIpAllow(ctx: Ctx, id: string, currentIp: string | null, opts: { confirmed?: boolean } = {}): Promise<void> {
   requireManage(ctx)
   await prisma.$transaction(async (tx) => {
     const before = await tx.ipAllowlist.findUnique({ where: { id } })
@@ -240,6 +240,8 @@ export async function deleteIpAllow(ctx: Ctx, id: string, currentIp: string | nu
       const rest = await tx.ipAllowlist.findMany({ where: { id: { not: id } }, select: { cidr: true } })
       assertKeepsMe(currentIp, rest.map((x) => x.cidr))
     }
+    // IP 제한이 켜져 있으면 그 주소의 대상이 접속할 수 없게 된다 — 확인(confirm-0101, 리뷰 R-389)
+    requireConfirm(opts.confirmed ?? false, [setting.enabled && ko.allowDeleteBlocks])
     await tx.ipAllowlist.delete({ where: { id } })
     await rearmIfOn(tx)
     await writeChangeLog(tx, ctx, {

@@ -1,3 +1,4 @@
+import { countText } from '@/core/domain/money-view'
 // 화면 문구를 한곳에 모은다. 모듈을 지우면 함께 사라진다.
 // JSX 에 한국어를 직접 박지 않는다 — 반만 지키면 모듈을 지울 때 문구가 남는다.
 import { common } from '@/core/locales/ko'
@@ -161,4 +162,10 @@ export const ko = {
   attrSave: '저장',
   attrSaving: '저장 중…',
   attrRemoveFailed: '삭제하지 못했습니다.',
+  // 삭제 확인 창(confirm-0101 "새로 표시하는 곳", 리뷰 R-389)
+  attrDeleteTitle: (label: string) => `'${label}' 속성을 삭제합니까?`,
+  attrDeleteLost: (n: number) => `자산 ${countText(n)}대에 입력한 값이 표시되지 않습니다.`,
+  attrDeleteFeature: '이 속성을 사용하는 알림 · 점검에서도 제외됩니다.',
+  classDeleteTitle: (name: string) => `'${name}' 분류를 삭제합니까?`,
+  classDeleteDefs: (n: number) => `이 분류의 속성 ${countText(n)}개도 삭제됩니다.`,
 } as const

@@ -32,6 +32,9 @@ function share(part: bigint, max: bigint): number {
   return Math.max(1, Number((part * 1000n) / max))
 }
 
+/** 브라우저 탭 제목 — 화면 머리와 같은 상수(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+export const metadata = { title: f.title }
+
 /**
  * 내년 소프트웨어 라이선스 예상 비용(screens "재무 상세" `/finance/forecast`, 03-flows 13 표 "내년 예상 비용", 03-decisions 13-189, 리뷰 R-101,
  * 기준 시안 `docs/design/mockup/finance-1204/Finance-Forecast`). `cost` 조회와 `cost.dashSoftware` 가 없으면 404 — 주소로 직접 와도 같다.
@@ -111,7 +114,7 @@ function Table({ d, locale }: { d: ForecastFinanceDto; locale: string }) {
   const c = f.cols
   const showAmount = d.thisYearKrw !== undefined
   return (
-    <div className="fin-page__card fin-page__table-wrap">
+    <div className="fin-page__card fin-page__table-wrap fin-page__table-wrap--scroll" role="region" aria-label={f.tableLabel} tabIndex={0}>
       <table className="fin-page__table">
         <thead>
           <tr>

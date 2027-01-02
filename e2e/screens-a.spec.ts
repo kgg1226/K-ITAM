@@ -147,7 +147,8 @@ test('사이드바 — 아홉 줄(머리는 자산 관리 하나)과 지금 위�
   await expect(page.locator('.side__brand strong')).toHaveText('K-ITAM')
   // 로고 칸 글자는 K(13-142) — 예전 "자산" 은 "자산관리 시스템" 의 줄임이었다
   await expect(page.locator('.side__logo')).toHaveText('K')
-  await expect(page).toHaveTitle('K-ITAM')
+  // 탭 제목은 "화면 이름 · K-ITAM"(13-404 · 리뷰 R-357)
+  await expect(page).toHaveTitle('소프트웨어 · K-ITAM')
   // 대시보드는 머리 없이 맨 위, 자산 관리에만 머리가 있고 조직 · 분류 · 기록은 머리 없이 아래 칸(rulebook 04-ui "사이드바 묶음")
   await expect(page.locator('aside .nav__head')).toHaveText(['자산 관리'])
   await expect(page.locator('aside nav a')).toHaveText(['대시보드', '자산', '네트워크 구성도', '소프트웨어', '계정', '비용·계약', '조직', '분류', '기록'])
@@ -252,7 +253,7 @@ test('로그인 화면 — 제목과 탭 제목이 제품 이름 K-ITAM(03-decis
   const page = await ctx.newPage()
   await page.goto('/ko/login')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('K-ITAM')
-  await expect(page).toHaveTitle('K-ITAM')
+  await expect(page).toHaveTitle('로그인 · K-ITAM')
   await ctx.close()
 })
 

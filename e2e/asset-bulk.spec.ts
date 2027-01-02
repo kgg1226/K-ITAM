@@ -119,11 +119,11 @@ test('상태 변경 — 섞인 상태에서 그 처리를 할 수 있는 자산�
   await expect(menu.locator('option')).toHaveText(['처리를 선택하십시오', '회수 접수', '초기화 완료', '수리 입고', '수리 완료'])
   await expect(menu.locator('option', { hasText: '폐기' })).toHaveCount(0)
   await expect(bar.getByRole('button', { name: '변경' })).toBeDisabled()
-  // 수리 완료를 고르면 어디로 돌려보낼지를 더 고른다
+  // 수리 완료를 고르면 수리 후 상태를 더 선택한다
   await menu.selectOption({ label: '수리 완료' })
-  await expect(bar.getByLabel('어디로 돌려보낼지')).toBeVisible()
+  await expect(bar.getByLabel('수리 후 상태')).toBeVisible()
   await menu.selectOption({ label: '회수 접수' })
-  await expect(bar.getByLabel('어디로 돌려보낼지')).toHaveCount(0)
+  await expect(bar.getByLabel('수리 후 상태')).toHaveCount(0)
   await bar.getByRole('button', { name: '변경' }).click()
 
   // ── 사용 중 둘만 초기화 필요로, 재고 하나는 까닭과 함께 남는다 ──

@@ -178,6 +178,16 @@ describe('플랜 칸이 보내는 본문 — 시트 상한 · 단가와 단가 �
     expect(planBody({ ...f, seatTotal: '0' }, { showPrice: true, editing: false }).seatTotal).toBe(0)
   })
 
+  // 13-440 · 리뷰 R-401 — 수정 전에는 Number('abc') 가 NaN 이고 JSON 에서 null(무제한)로 저장됐다
+  it('시트 상한 · 단가는 표시 형식을 해석하고, 해석할 수 없는 시트 수를 무제한으로 바꾸지 않는다', () => {
+    const o = { showPrice: true, editing: false }
+    expect(planBody({ ...f, seatTotal: '1,000' }, o).seatTotal).toBe(1000)
+    expect(planBody({ ...f, seatTotal: 'abc' }, o).seatTotal).toBe('abc')
+    expect(planBody({ ...f, unitPrice: '₩270,000' }, o).unitPrice).toBe('270000')
+    expect(planBody({ ...f, currency: 'USD', unitPrice: '$1,234.50' }, o).unitPrice).toBe('1234.50')
+    expect(planBody({ ...f, currency: 'USD', unitPrice: '₩1,200' }, o).unitPrice).toBe('₩1,200')
+  })
+
   it('단가가 있으면 통화 · 단가 기준을 함께 보낸다', () => {
     expect(planBody(f, { showPrice: true, editing: false })).toEqual({
       name: 'Enterprise', seatTotal: 5, unitPrice: '270000', currency: 'KRW', unitPriceMonths: 3,
@@ -224,11 +234,11 @@ describe('플랜의 순서 — 순서 값 → 먼저 만든 것 → id, 이름�
 })
 
 describe('소프트웨어 삭제가 막히는 까닭 — 걸린 것만 한 문장에(03-decisions 13-176 ⑦, 리뷰 R-90 다)', () => {
-  const none = { plans: 0, accounts: 0, contractTargets: 0, pastCost: 0 }
+  const none = { plans: 0, accounts: 0, requests: 0, jobDefaults: 0, contractTargets: 0, pastCost: 0 }
 
-  it('넷 다 걸리면 넷을 한 문장에 — 이 차례로', () => {
-    expect(softwareDeleteBlocked({ plans: 2, accounts: 3, contractTargets: 1, pastCost: 4 }))
-      .toBe('삭제할 수 없습니다 — 플랜 2개 · 계정 3개 · 계약 대상 · 비용 기록')
+  it('모두 걸리면 모두 한 문장에 — 이 차례로(요청 · 직무 기본은 13-428 ⑥ · 리뷰 R-386)', () => {
+    expect(softwareDeleteBlocked({ plans: 2, accounts: 3, requests: 5, jobDefaults: 1, contractTargets: 1, pastCost: 4 }))
+      .toBe('삭제할 수 없습니다 — 플랜 2개 · 계정 3개 · 요청 5건 · 직무 기본 1개 · 계약 대상 · 비용 기록')
   })
 
   it('걸린 것만 — 계정 · 계약 대상', () => {
@@ -240,8 +250,8 @@ describe('소프트웨어 삭제가 막히는 까닭 — 걸린 것만 한 문�
     expect(softwareDeleteBlocked(none)).toBeNull()
   })
 
-  it('삭제 칸 설명은 넷을 모두 적는다', () => {
-    expect(ko.deleteSoftwareHelp).toBe('플랜 · 계정 · 계약 대상 · 비용 기록이 없는 소프트웨어만 삭제할 수 있습니다. 복원할 수 없습니다.')
+  it('삭제 칸 설명은 거절 이유를 모두 적는다', () => {
+    expect(ko.deleteSoftwareHelp).toBe('플랜 · 계정 · 요청 · 직무 기본 · 계약 대상 · 비용 기록이 없는 소프트웨어만 삭제할 수 있습니다. 복원할 수 없습니다.')
   })
 })
 

@@ -435,6 +435,9 @@ function Row({ r, locale, today, me }: { r: PeriodicCheckRowDto; locale: string;
   )
 }
 
+/** 브라우저 탭 제목 — 화면 머리와 같은 상수(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+export const metadata = { title: t.title }
+
 export default async function PeriodicChecksPage(props: { params: Promise<{ locale: string }> }) {
   const ctx = await requireCtx()
   const { locale } = await props.params

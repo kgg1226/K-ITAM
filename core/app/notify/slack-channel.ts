@@ -11,7 +11,8 @@ import { log } from '@/core/infra/log'
 import { canSeal, seal } from '@/core/infra/secret-box'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { isSuperadmin } from '@/core/domain/auth/policy'
-import { Conflict, Invalid, NotFound } from '@/core/domain/errors'
+import { Conflict, Invalid, NotFound, requireConfirm } from '@/core/domain/errors'
+import { messengerConfirmText as mc } from '@/core/locales/ko'
 import { isSlackBotToken } from '@/core/domain/notify/messenger'
 import { writeChangeLog } from '@/core/app/record/change-log'
 import { messengerTarget } from './index'
@@ -131,12 +132,15 @@ export async function saveSlackChannel(ctx: Ctx, input: { token?: string; channe
 }
 
 /** [지우기] — 토큰과 채널을 함께. 서버 설정 웹훅이 있으면 그 주소로, 없으면 웹훅 주소를 넣을 때까지 메신저로 가지 않는다 */
-export async function deleteSlackChannel(ctx: Ctx): Promise<void> {
+export async function deleteSlackChannel(ctx: Ctx, opts: { confirmed?: boolean } = {}): Promise<void> {
   if (!isSuperadmin(ctx)) throw new NotFound()
   if (demoOn()) throw new Invalid('시연 환경에서는 변경할 수 없습니다.')
   await prisma.$transaction(async (tx) => {
     const before = await tx.slackConnection.findUnique({ where: { id: 1 }, select: { channelName: true } })
     if (!before) throw new NotFound()
+    // 토큰과 함께 삭제되고 발송 경로가 바뀐다 — 항상 확인(confirm-0101, 리뷰 R-389)
+    const env = Boolean(process.env.MESSENGER_WEBHOOK_URL?.trim() || process.env.SLACK_WEBHOOK_URL?.trim())
+    requireConfirm(opts.confirmed ?? false, [mc.tokenToo, env ? mc.envSend : mc.noSend])
     await tx.slackConnection.delete({ where: { id: 1 } })
     await writeChangeLog(tx, ctx, {
       entity: 'app_setting', entityId: ENTITY_ID, type: 'SETTING_UPDATE', action: 'DELETE',

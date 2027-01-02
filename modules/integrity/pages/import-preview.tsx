@@ -11,6 +11,9 @@ import { ko } from '../locales/ko'
 import { ApplyBar } from './import-actions'
 import { ImportSteps } from './import-steps'
 
+/** 브라우저 탭 제목 — 화면 머리와 같은 상수(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+export const metadata = { title: ko.importTitle }
+
 /**
  * 미리보기(03-flows 14 "미리보기와 적용"). 원본을 **지금의 원장**과 대조해 행마다 판정과 이유를
  * 보여 준다. 적용할 때 다시 대조한다 — 여기서 본 것과 그 사이 원장이 바뀌었을 수 있다.

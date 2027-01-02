@@ -18,6 +18,7 @@ import { listAccountNames } from '@/core/app/account/names'
 import { actorText } from '@/core/app/access/manager'
 import { permsOf, type Db } from '@/core/app/access/perms'
 import { notify } from './index'
+import { sameText } from '@/core/infra/text-match'
 
 /** 계정들의 지금 모습(역할 · 실제 권한). 권한을 바꾸는 트랜잭션 **안에서** 바꾸기 전과 뒤에 한 번씩 부른다. */
 export async function permSnapshots(db: Db, userIds: readonly string[]): Promise<Map<string, PermSnapshot>> {
@@ -109,7 +110,7 @@ export async function checkLoginSpray(attemptedId: string | null, now = new Date
   try {
     const t = sprayThresholds({ LOGIN_SPRAY_MIN_IPS: process.env.LOGIN_SPRAY_MIN_IPS, LOGIN_SPRAY_MIN_FAILS: process.env.LOGIN_SPRAY_MIN_FAILS })
     const rows = await prisma.loginLog.findMany({
-      where: { result: 'FAIL', at: { gte: new Date(now.getTime() - SPRAY_WINDOW_MS) }, attemptedId: { equals: id, mode: 'insensitive' } },
+      where: { result: 'FAIL', at: { gte: new Date(now.getTime() - SPRAY_WINDOW_MS) }, attemptedId: sameText(id) },
       select: { ip: true },
     })
     const seen = { ips: new Set(rows.map((r) => r.ip)).size, fails: rows.length }

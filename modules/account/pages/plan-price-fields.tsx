@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { amount } from '@/core/domain/money-view'
+import { readMoneyInput } from '@/core/domain/money-input'
 import {
   PRICE_BASIS_OTHER, monthlyUnitPrice, priceBasisKind, type PriceBasisKind,
 } from '@/core/domain/plan-price'
@@ -30,8 +31,10 @@ export function PlanPriceFields({ idPrefix, value, onChange }: {
   // 처음 연 값이 단가 칸이 받지 않는 통화(예전에 받은 "ABC" 등)면 그 통화 — 고르기 칸에 한 줄로 남긴다
   const [legacy] = useState(value.currency && !isPriceCurrency(value.currency) ? value.currency : null)
   const kind = priceBasisKind(value.unitPriceMonths)
-  const hasPrice = value.unitPrice.trim() !== ''
-  const monthly = hasPrice ? monthlyUnitPrice(value.unitPrice, value.unitPriceMonths) : null
+  // 환산 줄도 저장 요청과 같은 해석을 쓴다(rulebook/03-service "숫자 입력의 해석") — 붙여 넣은 `$1,200.00` 도 바로 환산한다
+  const priceText = readMoneyInput(value.unitPrice, { currency: value.currency || null })
+  const hasPrice = priceText !== ''
+  const monthly = hasPrice ? monthlyUnitPrice(priceText, value.unitPriceMonths) : null
   const id = (k: string) => `${idPrefix}-${k}`
 
   function pickKind(k: PriceBasisKind) {
@@ -91,7 +94,7 @@ export function PlanPriceFields({ idPrefix, value, onChange }: {
         <output htmlFor={`${id('price')} ${id('basis-MONTH')} ${id('basis-YEAR')} ${id('basis-OTHER')}`} aria-live="off">
           {monthly === null
             ? '—'
-            : <><b className="num">{amount(monthly, value.currency || null)}</b> <span className="num">{ko.monthlyCalc(amount(value.unitPrice.trim(), value.currency || null), value.unitPriceMonths)}</span></>}
+            : <><b className="num">{amount(monthly, value.currency || null)}</b> <span className="num">{ko.monthlyCalc(amount(priceText, value.currency || null), value.unitPriceMonths)}</span></>}
         </output>
       </p>
     </>

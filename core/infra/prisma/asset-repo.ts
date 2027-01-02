@@ -28,6 +28,7 @@ function toDomain(r: Row): Asset {
     incidentStatus: r.incidentStatus,
     incidentKind: r.incidentKind,
     auditUnchecked: r.auditUnchecked,
+    repairAfterReturn: r.repairAfterReturn,
     holderId: r.holderId,
     sharedOrgId: r.sharedOrgId,
     cia: { c: r.ciaC as Grade, i: r.ciaI as Grade, a: r.ciaA as Grade },
@@ -78,7 +79,7 @@ class PrismaAssetRepo implements AssetRepo {
     return this.tx.asset.count({ where })
   }
 
-  async create(a: Omit<Asset, 'id' | 'version' | 'incidentKind' | 'purchasePrice' | 'purchasedAt' | 'noReplace' | 'loanApproverId' | 'loanReason' | 'loanDueAt' | 'sharedOrgId' | CarryKeys>) {
+  async create(a: Omit<Asset, 'id' | 'version' | 'incidentKind' | 'repairAfterReturn' | 'purchasePrice' | 'purchasedAt' | 'noReplace' | 'loanApproverId' | 'loanReason' | 'loanDueAt' | 'sharedOrgId' | CarryKeys>) {
     const r = await this.tx.asset.create({
       data: {
         assetNo: a.assetNo, serial: a.serial, name: a.name,
@@ -107,7 +108,7 @@ class PrismaAssetRepo implements AssetRepo {
         classId: a.classId,
         attrs: a.attrs as Prisma.InputJsonValue,
         opStatus: a.opStatus, incidentStatus: a.incidentStatus, incidentKind: a.incidentKind,
-        auditUnchecked: a.auditUnchecked, holderId: a.holderId, sharedOrgId: a.sharedOrgId,
+        auditUnchecked: a.auditUnchecked, repairAfterReturn: a.repairAfterReturn, holderId: a.holderId, sharedOrgId: a.sharedOrgId,
         ciaC: a.cia.c, ciaI: a.cia.i, ciaA: a.cia.a, ciaSource: a.ciaSource,
         inheritedFrom: a.inheritedFrom,
         warrantyUntil: a.warrantyUntil ? dayToDate(a.warrantyUntil) : null,

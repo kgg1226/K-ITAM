@@ -79,11 +79,11 @@ test('나 — "직무로 고르기" 고르기 칸은 세 자리 모두 같은 �
   expect(errors).toEqual([])
 })
 
-test('다 — 삭제 칸 설명은 넷을 적고, 막히면 걸린 것을 다 적은 한 문장이다 (R-90 다)', async ({ page }) => {
+test('다 — 삭제 칸 설명은 거절 이유를 모두 적고(요청 · 직무 기본은 R-386), 막히면 걸린 것을 다 적은 한 문장이다 (R-90 다)', async ({ page }) => {
   const { id } = await r90Software(page)
   await page.goto(`/ko/software/${id}?do=delete`)
   const box = page.getByRole('region', { name: '소프트웨어 삭제' })
-  await expect(box.locator('.contract__confirm > p')).toHaveText('플랜 · 계정 · 계약 대상 · 비용 기록이 없는 소프트웨어만 삭제할 수 있습니다. 복원할 수 없습니다.')
+  await expect(box.locator('.contract__confirm > p')).toHaveText('플랜 · 계정 · 요청 · 직무 기본 · 계약 대상 · 비용 기록이 없는 소프트웨어만 삭제할 수 있습니다. 복원할 수 없습니다.')
   await box.getByRole('button', { name: '삭제' }).click()
   await expect(box.locator('.field-error')).toHaveText('삭제할 수 없습니다 — 플랜 1개 · 계정 1개')
   // 지워지지 않았다
@@ -106,7 +106,8 @@ test('라 · 마 — 플랜 칸의 통화는 고르기 칸(KRW · USD · JPY · 
     ['-5', '금액은 0 이상으로 입력하십시오.'],
     ['1234567890123', '금액은 999,999,999,999 까지 입력할 수 있습니다.'],
     ['1.005', '소수점은 두 자리까지입니다.'],
-    ['1,000', '금액은 숫자로 입력하십시오.'],
+    // 세 자리 쉼표(`1,000`)는 해석해 저장한다(13-440 · R-401) — 세 자리가 아닌 쉼표는 그대로 보내 거절된다
+    ['12,00', '금액은 숫자로 입력하십시오.'],
   ] as const) {
     await form.getByLabel('시트당 단가').fill(price)
     await currency.selectOption('USD')

@@ -9,6 +9,7 @@ import { MoreMenu } from '@/core/ui/more-menu'
 import type { FeedbackBundleDto, FeedbackDetailDto, FeedbackPreviewDto, FeedbackRegisterDto } from '../dto'
 import { ko } from '../locales/ko'
 import { FEEDBACK_STATUSES, LIMITS, canGoPublic, feedbackSteps, guideRepo, nextFeedbackStatus, type FeedbackStatus, type RepoState } from '../rules'
+import { FormGuard } from '@/core/ui/leave-guard'
 
 type Sent = { ok: true; data: unknown } | { ok: false; message: string }
 
@@ -195,22 +196,24 @@ export function FeedbackDetail({ item, repoState, repo, statusTone, locale }: {
           </div>
           {rejecting && (
             <form className="fb-detail__reject" onSubmit={saveReject}>
+              <FormGuard />
               <RejectField id={id} reason={reason} setReason={setReason} />
               <div className="fb-detail__row">
-                <button type="button" className="btn" onClick={() => setRejecting(false)}>{ko.cancel}</button>
                 <button type="submit" className="btn btn--primary" disabled={busy}>{ko.rejectSave}</button>
+                <button type="button" className="btn" onClick={() => setRejecting(false)}>{ko.cancel}</button>
               </div>
             </form>
           )}
           {manual && (
             <form className="fb-detail__manual" onSubmit={saveStatus}>
+              <FormGuard />
               <label htmlFor={`${id}-status`}>{ko.manualStatus}</label>
               <div className="fb-detail__row">
                 <select id={`${id}-status`} value={status} onChange={(e) => setStatus(e.target.value as FeedbackStatus)}>
                   {statuses.map((s) => <option key={s} value={s}>{ko.status[s]}</option>)}
                 </select>
-                <button type="button" className="btn" onClick={() => setManual(false)}>{ko.cancel}</button>
                 <button type="submit" className="btn btn--primary" disabled={busy}>{ko.save}</button>
+                <button type="button" className="btn" onClick={() => setManual(false)}>{ko.cancel}</button>
               </div>
               {status === 'REJECTED' && <RejectField id={id} reason={reason} setReason={setReason} />}
             </form>
@@ -265,6 +268,7 @@ export function FeedbackDetail({ item, repoState, repo, statusTone, locale }: {
 
       {pub && preview && (
         <section className="fb-preview" aria-labelledby={`${id}-pv`}>
+          <FormGuard />
           <h3 id={`${id}-pv`}>{ko.previewHead}</h3>
           {guide && <p id={`${id}-gh`} className="field-hint fb-preview__guide">{ko.githubGuide(guide)}</p>}
           {isolated && <p id={`${id}-iso`} role="note" className="fb-preview__isolation">{ko.isolationNote}</p>}

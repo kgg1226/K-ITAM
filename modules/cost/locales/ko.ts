@@ -11,6 +11,8 @@ export const ko = {
   ...common,
 
   contractTitle: '계약',
+  /** 계약 상세 · 수정의 탭 제목 — 이름이 방문 기록에 남지 않게 종류만(rulebook 04-ui "브라우저 탭 제목", 13-404) */
+  contractDetailTitle: '계약 상세',
   contractHelp: '소프트웨어와 자산에 걸린 계약입니다. 금액은 월간 비용으로 비용 화면에 누적됩니다.',
   contractEmpty: '등록된 계약이 없습니다.',
   colContract: '계약',
@@ -62,6 +64,11 @@ export const ko = {
   colFx: '적용 환율',
   refundNote: '환불은 음수 금액으로 입력합니다.',
   refundMonth: '환불',
+  /** 결제 삭제 확인 창(screens/cost "결제 표", 13-429 · 리뷰 R-387) — 제목 한 문장 + 영향 줄 */
+  paymentDeleteTitle: (day: string, amount: string) => `${day} 결제 ${amount}을 삭제합니까?`,
+  paymentDeleteLinked: (month: string) => `${month} 월간 비용과의 연결도 해제됩니다.`,
+  paymentDeleteFinal: '복원할 수 없습니다.',
+  paymentPeriodTaken: (month: string) => `${month}에 이미 입력한 결제가 있습니다. 그 결제를 삭제한 뒤 다시 입력하십시오.`,
 
   accrualTitle: '월간 비용',
   accrualEmpty: '월간 비용이 없습니다.',
@@ -83,6 +90,8 @@ export const ko = {
   filterRenewWithin: '90일 안 갱신',
 
   softwareTitle: '소프트웨어',
+  /** 소프트웨어 상세의 탭 제목 — 종류만(rulebook 04-ui "브라우저 탭 제목", 13-404) */
+  softwareDetailTitle: '소프트웨어 상세',
   softwareEmpty: '등록된 소프트웨어가 없습니다.',
   softwareSearchHint: '이름 · 공급자',
   colAccounts: '계정',
@@ -228,7 +237,9 @@ export const ko = {
   // 남는 시트 수는 좌석 칸의 "미사용 n시트" 한 곳에만 적는다 — 이 줄에는 수가 없다(13-222 ⑤)
   idleMonthly: (amount: string) => `축소 가능 · 매월 ${amount}`,
   idleAnnual: (day: string, amount: string) => `다음 갱신 시 축소 권고(${day}) · 연 ${amount}`,
-  planCompare: (contract: string, plan: string, diff: string) => `계약 ${contract} · 단가로 계산한 값 ${plan} · 차이 ${diff}`,
+  /** 비교 줄(13-122 · 13-432) — 같은 플랜을 덮는 계약이 둘 이상이면 "계약 n건 ₩a" 로 합한다 */
+  planCompare: (contract: string, plan: string, diff: string, count = 1) =>
+    `계약 ${count > 1 ? `${count}건 ` : ''}${contract} · 단가로 계산한 값 ${plan} · 차이 ${diff}`,
   planMixedWarn: (names: string) => `단가 없는 플랜(${names})의 비용이 빠집니다 — 플랜마다 계약을 나누거나 단가를 넣으십시오.`,
   /** 계약 상세의 정보 상자 · 합계 띠 이름(13-63 원칙 ④, 리뷰 R-47) */
   contractInfoLabel: '계약 정보',
@@ -530,6 +541,7 @@ export const ko = {
   // 하드웨어 자산 감가액 · 잔존가와 교체 예상가 상세(screens "재무 상세" `/finance/hardware`, 03-flows 13, 리뷰 R-99)
   hw: {
     title: '감가상각',
+    tableLabel: '감가상각 표',
     category: '분류',
     all: '전체',
     residualTitle: '자산 분류별 잔존가',
@@ -572,6 +584,7 @@ export const ko = {
     // 쓰지 않는 말이라 "월간 비용"(13-211), "시트" 는 용어집의 "좌석"(06-glossary — R-111 이 함께 바꾼다)
     forecast: {
       title: '내년 예상',
+      tableLabel: '내년 예상 표',
       tag: '금액 · 인상률 모두 예상',
       // 기준 연도 — 고르는 칸 없이 글로(03-decisions 13-222 ⑦). 셈이 다음 해 하나라 고를 것이 없다
       year: (y: number) => `${y}년 예상`,
@@ -592,6 +605,7 @@ export const ko = {
     },
     renew: {
       title: '갱신 예정',
+      tableLabel: '갱신 예정 표',
       range: '기간',
       ranges: { 12: '앞으로 12개월', 6: '앞으로 6개월' } as Record<string, string>,
       currency: '구분',
@@ -611,6 +625,7 @@ export const ko = {
     },
     idle: {
       title: '미사용 시트',
+      tableLabel: '미사용 시트 표',
       // 상단 요약은 누계 금액만 — 시트 수는 그래프 아래 목록에서 본다(13-208)
       head: (n: number, w: string) => `최근 ${n}개월 미사용 비용 누계 ${w}`,
       months: '기간',

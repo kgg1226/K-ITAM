@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client'
 import { cloudBackupOfAsset } from '@/core/app/cloud/backup'
 import { cloudLinkFits, dismissCloudLink } from '@/core/app/cloud/link'
+import { cleanFileName } from '@/core/domain/text-normalize'
 import { ATTACHMENT_REJECTED, attachmentKind } from '@/core/domain/attachment-kind'
 import { prisma } from '@/core/infra/db'
 import { reposIn, unitOfWork } from '@/core/infra/prisma/asset-repo'
@@ -72,6 +73,7 @@ import {
   decideCandidateIn, pendingCandidatesOf, publicAssetIds, publicFilterShown, publicMarksIn, publicServerCountsIn, PUBLIC_EXPOSURE_EVENT, type PublicMark,
 } from '@/core/app/asset/public'
 import { CLOUD_PROVIDER_LABEL, cloudProviderOf } from '@/core/domain/cloud/parse'
+import { sameText, partText } from '@/core/infra/text-match'
 
 function requireRead(ctx: Ctx) {
   if (!canReadAsset(ctx)) throw new NotFound()
@@ -370,16 +372,17 @@ function where(f: AssetFilter, searchSerial: boolean, ids?: string[]): Prisma.As
     ...(f.holderId ? { holderId: f.holderId } : {}),
     ...(f.orgId ? { holder: { orgId: f.orgId } } : {}),
     ...(f.auditUnchecked ? { auditUnchecked: true } : {}),
-    ...(f.managerLeft ? { manager: { status: 'LEFT' as const } } : {}),
+    // 폐기한 자산은 맡을 일이 없어 재지정 대상이 아니다(screens/lifecycle 2027-01-01, 13-428 · 리뷰 R-385)
+    ...(f.managerLeft ? { manager: { status: 'LEFT' as const }, NOT: { opStatus: 'DISPOSED' as const } } : {}),
     ...(f.managerId ? { managerId: f.managerId } : {}),
     ...(warranty ? { warrantyUntil: warranty } : {}),
     ...(eol ? { eolUntil: eol } : {}),
     ...(f.q
       ? {
           OR: [
-            { assetNo: { contains: f.q, mode: 'insensitive' } },
-            { name: { contains: f.q, mode: 'insensitive' } },
-            ...(searchSerial ? [{ serial: { contains: f.q, mode: 'insensitive' as const } }] : []),
+            { assetNo: partText(f.q) },
+            { name: partText(f.q) },
+            ...(searchSerial ? [{ serial: partText(f.q) }] : []),
           ],
         }
       : {}),
@@ -685,7 +688,7 @@ export async function getAssetListFigures(ctx: Ctx, filter: AssetFilter = {}): P
  */
 export async function listAssetHits(ctx: Ctx, q: string, limit: number): Promise<SearchHit[]> {
   requireRead(ctx)
-  const ci = { contains: q, mode: 'insensitive' as const }
+  const ci = partText(q)
   const rows = await prisma.asset.findMany({
     where: {
       OR: [
@@ -719,7 +722,7 @@ export async function listAssetChoices(
 ): Promise<{ id: string; assetNo: string; name: string; sub: string | null }[]> {
   requireRead(ctx)
   const v = q.trim()
-  const ci = { contains: v, mode: 'insensitive' as const }
+  const ci = partText(v)
   const where: Prisma.AssetWhereInput = {
     ...(forContract ? {} : { opStatus: { not: 'DISPOSED' } }),
     ...(v ? {
@@ -846,6 +849,7 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
     incidentStatus: r.incidentStatus as IncidentStatus,
     incidentKind: r.incidentStatus === 'NONE' ? null : (r.incidentKind ?? 'LOSS'),
     auditUnchecked: r.auditUnchecked,
+    repairAfterReturn: r.repairAfterReturn,
     ...holder,
     ...('holderName' in holder && r.holderId && subs.has(r.holderId) ? { holderSub: subs.get(r.holderId)! } : {}),
     // 공용(03-flows 6 "공용 배정" · R-273) — 사용자와 같은 판정
@@ -867,7 +871,7 @@ export async function getAsset(ctx: Ctx, id: string): Promise<AssetDetailDto> {
     // 관리 책임자 이름은 공개 범위 표에 없다 — 목록 그 자체처럼 늘 보인다. 목록 열과 같은 판정(리뷰 R-53)
     manager: mgr.manager && { ...mgr.manager, ...subOf(mgr.manager.id) },
     managerPending: mgr.managerPending && { ...mgr.managerPending, ...subOf(mgr.managerPending.id) },
-    can: { write, assignManager: canAssignManager(ctx), acceptManager: canAcceptManager(ctx, r) },
+    can: { write, assignManager: canAssignManager(ctx) && r.opStatus !== 'DISPOSED', acceptManager: canAcceptManager(ctx, r) },
     events: r.events.map((e) => {
       const pid = e.actorId ? persons.get(e.actorId) : undefined
       return {
@@ -1361,7 +1365,8 @@ export async function runAction(
   // 보조저장매체 표시 분류(물려받은 것까지) — 그 분류의 자산이면 배정이 대여다(03-flows 28)
   const removable = input.action === 'ASSIGN' ? new Set(await listRemovableClassIds(ctx)) : new Set<string>()
 
-  await unitOfWork.run(async ({ asset, event, notice }) => {
+  await prisma.$transaction(async (tx) => {
+    const { asset, event, notice } = reposIn(tx)
     const before = await asset.findById(input.id)
     if (!before) throw new NotFound(input.id)
 
@@ -1409,6 +1414,8 @@ export async function runAction(
       assetId: after.id, type: EVENT_OF[input.action],
       before, after: { ...after, ...markOf(byManager, PATH_DETAIL) }, actorId: ctx.userId, source: 'ui', note,
     })
+    // 폐기하면 관리 책임 이관 대기를 취소한다(03-flows lifecycle "함께 종료하는 기록", 13-428 · 리뷰 R-385) — 이관 요청 알림도 함께 처리 완료
+    if (input.action === 'DISPOSE') await cancelPendingOnDisposeIn(tx, ctx, after.id)
     // 초기화 필요에서 벗어났고 남은 자산이 0대면 — 하루치 묶음 알림을 같은 트랜잭션에서 처리 완료로(03-decisions 13-28)
     if (before.opStatus === 'WIPE_REQUIRED' && after.opStatus !== 'WIPE_REQUIRED'
       && (await asset.count({ opStatus: 'WIPE_REQUIRED' })) === 0) {
@@ -1779,8 +1786,23 @@ function requireAssignManager(ctx: Ctx) {
   if (!canAssignManager(ctx)) throw new NotFound()
 }
 
-type ManagerRow = AssetBrief & { managerPendingId: string | null }
-const MANAGER_ROW = { ...ASSET_BRIEF, managerPendingId: true } as const
+type ManagerRow = AssetBrief & { managerPendingId: string | null; opStatus: string }
+const MANAGER_ROW = { ...ASSET_BRIEF, managerPendingId: true, opStatus: true } as const
+
+/** 폐기할 때 이관 대기를 취소하는 사유(13-428) */
+const REASON_DISPOSED = '자산 폐기'
+
+/** 폐기와 같은 트랜잭션 — 이관 대기가 있으면 비우고 `permission_change(MANAGER · 취소)` 를 남긴다(알림 처리 완료는 `recordManagerChange`). */
+async function cancelPendingOnDisposeIn(tx: Prisma.TransactionClient, ctx: Ctx, assetId: string): Promise<void> {
+  const row = await managerRowIn(tx, assetId)
+  if (!row.managerPendingId) return
+  await tx.asset.update({ where: { id: row.id }, data: { managerPendingId: null, version: { increment: 1 } } })
+  await recordManagerChange(tx, ctx, {
+    object: 'asset', id: row.id, label: labelOf(row), step: 'CANCEL', reason: REASON_DISPOSED,
+    before: { managerId: row.managerId, pendingId: row.managerPendingId },
+    after: { managerId: row.managerId, pendingId: null },
+  })
+}
 
 /**
  * 관리 책임자 지정 — **이관 대기 칸에 넣는다.** 받는 사람이 "이관 확인" 을 누르기 전까지 지금 관리 책임자가 그대로 맡는다.
@@ -1819,6 +1841,8 @@ async function managerRowIn(tx: Prisma.TransactionClient, assetId: string): Prom
  * 있는 사람 조건 · 이관 확인을 건너뛰지 않는 것이 갈라지지 않게. 권한은 부르는 쪽이 이미 봤다. 알림은 커밋 뒤 `notifyManagerTransfer`.
  */
 async function requestManagerIn(tx: Prisma.TransactionClient, ctx: Ctx, before: ManagerRow, personId: string, reason: string): Promise<void> {
+  // 폐기한 자산은 맡을 일이 없다(03-flows lifecycle "폐기된 자산은 변경하지 않는다", 13-428)
+  if (before.opStatus === 'DISPOSED') throw new Conflict('폐기된 자산은 수정할 수 없습니다.')
   if (before.managerId === personId) throw new Invalid('이미 이 자산의 관리 책임자입니다.')
   if (before.managerPendingId === personId) throw new Invalid('이미 이관을 기다리고 있습니다.')
   await assertManagerCandidate(tx, personId)
@@ -2027,13 +2051,6 @@ export type AttachmentTarget = { assetId: string; contractId?: undefined } | { c
 
 const targetOf = (t: AttachmentTarget) => ({ assetId: t.assetId ?? null, contractId: t.contractId ?? null })
 
-/** 경로를 떼고 200자로. 보이지 않는 글자는 지운다 — 목록과 내려받기 이름에 그대로 나간다. */
-function cleanName(name: string): string {
-  const base = name.split(/[\\/]/).pop() ?? ''
-  const s = base.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 200)
-  return s || 'file'
-}
-
 function toAttachmentDto(a: { id: string; filename: string; size: number; at: Date }): AttachmentDto {
   return { id: a.id, filename: a.filename, size: a.size, at: kstStamp(a.at) }
 }
@@ -2063,7 +2080,7 @@ export async function createAttachment(
   const byManager = asset !== undefined && asManager(ctx, asset)
   if (input.bytes.byteLength === 0) throw new Invalid('빈 파일입니다.')
   if (input.bytes.byteLength > ATTACHMENT_MAX_BYTES) throw new Invalid('10MB 까지 받습니다.')
-  const filename = cleanName(input.filename)
+  const filename = cleanFileName(input.filename)
   // 업무 문서 형식만 — 확장자와 파일 앞부분이 함께 맞아야 한다(03-flows 16, 13-310). 사유는 나누지 않는다(우회 단서)
   if (!attachmentKind(filename, input.bytes)) throw new Invalid(attachRejected(filename))
   const id = crypto.randomUUID()
@@ -2202,7 +2219,7 @@ async function visiblePersonAssets(ctx: Ctx, personId: string) {
   const seeAll = canSeeField(ctx, fields.holder, { holderId: personId })
   const assets = await prisma.asset.findMany({
     where: { holderId: personId, opStatus: { not: 'DISPOSED' } },
-    select: { id: true, assetNo: true, name: true, managerId: true, opStatus: true, incidentStatus: true },
+    select: { id: true, assetNo: true, name: true, managerId: true, opStatus: true, incidentStatus: true, repairAfterReturn: true },
     orderBy: { assetNo: 'asc' },
   })
   const shown = seeAll ? assets : assets.filter((a) => canSeeField(ctx, fields.holder, { holderId: personId, managerId: a.managerId }))
@@ -2333,9 +2350,9 @@ export async function listAssignableAssets(ctx: Ctx, personId: string, q: string
     ? {
         AND: [base, {
           OR: [
-            { assetNo: { contains: term, mode: 'insensitive' } },
-            { name: { contains: term, mode: 'insensitive' } },
-            { class: { name: { contains: term, mode: 'insensitive' } } },
+            { assetNo: partText(term) },
+            { name: partText(term) },
+            { class: { name: partText(term) } },
           ],
         }],
       }
@@ -2710,7 +2727,7 @@ export async function createInstallLocation(ctx: Ctx, input: { name: string; pro
   const name = locationNameOf(input.name)
   return prisma.$transaction(async (tx) => {
     // 같은 이름 — 이름 변경과 같은 기준(대소문자 무시, 13-355 ①). 거절 문구에 겹친 위치의 저장된 이름(②)
-    const same = await tx.installLocation.findFirst({ where: { name: { equals: name, mode: 'insensitive' } }, select: { name: true } })
+    const same = await tx.installLocation.findFirst({ where: { name: sameText(name) }, select: { name: true } })
     if (same) throw new Conflict(ko.location.duplicateOf(same.name))
     const row = await tx.installLocation.create({ data: { name, protectedZone: input.protectedZone } })
     await writeChangeLog(tx, ctx, {
@@ -2736,7 +2753,7 @@ export async function updateInstallLocation(
     if (before.version !== input.version) throw new Conflict(ko.location.stale)
     // 합칠 상대 — 대소문자 · 앞뒤 공백만 다른 이름도 같은 이름이다(13-353 ①). 자기 이름의 대소문자만 바꾸는 것은 합침이 아니다
     const target = name !== undefined && name !== before.name
-      ? await tx.installLocation.findFirst({ where: { name: { equals: name, mode: 'insensitive' }, NOT: { id: before.id } } })
+      ? await tx.installLocation.findFirst({ where: { name: sameText(name), NOT: { id: before.id } } })
       : null
     // 확인 창을 거치지 않은 합침은 거절한다(13-353 ④) — 되돌릴 수 없으므로 서버가 확인 표시를 본다
     if (target && input.merge !== true) throw new Conflict(ko.location.mergeUnconfirmed)

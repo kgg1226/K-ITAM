@@ -1,1 +1,1 @@
-export { default } from '@/modules/cost/pages/finance-forecast'
+export { default, metadata } from '@/modules/cost/pages/finance-forecast'

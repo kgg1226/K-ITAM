@@ -14,6 +14,9 @@ import { AccessCityCheck, AccessNoticeForm, AccessOff, WorkLocationList } from '
 
 const t = ko.access
 
+/** 브라우저 탭 제목 — 화면 머리와 같은 상수(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+export const metadata = { title: t.settingTitle }
+
 /**
  * 기록 › 접속 위치 › [설정](screens "접속 위치", 03-flows 30 "켜기" · "끄기" · "근무지", 03-decisions 13-257 ②). 설명 문장은 두지 않는다
  * (design-system v3.9) — 상태 한 줄, 꺼져 있으면 공지 세 칸 + "켜기", 켜져 있으면 공지문 보기 · 바꿔 올리기 · "끄기". 아래 근무지 목록과

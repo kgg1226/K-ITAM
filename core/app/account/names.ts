@@ -3,6 +3,7 @@
 // 있으므로 **필요한 칸만** 돌려준다.
 import { prisma } from '@/core/infra/db'
 import { maskLogin, maskName } from '@/core/domain/mask'
+import { sameText } from '@/core/infra/text-match'
 
 const unique = (ids: (string | null | undefined)[]) => [...new Set(ids.filter((x): x is string => Boolean(x)))]
 
@@ -116,7 +117,7 @@ export async function findAccountsByLogin(values: (string | null | undefined)[])
   const want = unique(values.map((v) => (v ? normalLogin(v) : null))).filter((v) => v !== '')
   if (want.length === 0) return new Map()
   const rows = await prisma.user.findMany({
-    where: { OR: want.map((email) => ({ email: { equals: email, mode: 'insensitive' as const } })) },
+    where: { email: sameText(want) },
     select: { name: true, email: true },
   })
   return new Map(rows.map((u) => [normalLogin(u.email), { name: u.name, email: u.email }]))

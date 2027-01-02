@@ -107,7 +107,7 @@ export function ManagerHead({ base, view, pickSource, locale, lead, card }: {
     <div className={card ? 'mgr-head mgr-head--card' : 'mgr-head'}>
       {card ? (
         <>
-          <p className="mgr-head__big">{m ? name : <span className="is-warn">{t.none}</span>}</p>
+          <p className="mgr-head__big" title={m?.name}>{m ? name : <span className="is-warn">{t.none}</span>}</p>
           <p className="mgr-head__line">{org}{tags}{buttons}</p>
         </>
       ) : (

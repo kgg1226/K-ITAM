@@ -1,6 +1,6 @@
 # 화면 테스트의 단독 실행 결과
 
-> v1.1 · 2026-12-31 · 3절(누적된 자료에서 실패하는 파일)과 `r360-purchase-price` 추가. v1.0 · 2026-12-31 · 2026-12-30 에 측정한 결과다(main a14d67ca). `docs/review/01-structure.md` 의 길이를 줄이기 위해 R-347 과 R-348 의 표를 옮겼다. 내용은 변경하지 않았다.
+> v1.3 · 2027-01-02 · 4절(서버 설정이 필요한 파일) 추가. v1.2 · 2027-01-01 · 3절 "수정 방법" 추가(R-347 의 완료 조건을 이동). v1.1 · 2026-12-31 · 3절(누적된 자료에서 실패하는 파일)과 `r360-purchase-price` 추가. v1.0 · 2026-12-31 · 2026-12-30 에 측정한 결과다(main a14d67ca). `docs/review/01-structure.md` 의 길이를 줄이기 위해 R-347 과 R-348 의 표를 옮겼다. 내용은 변경하지 않았다.
 
 화면 테스트 파일 248개를 시드만 넣은 새 DB 에서 파일마다 단독으로 실행했다.
 
@@ -38,3 +38,29 @@
 | `disposal`(2개 모두) | `/ko/people?status=LEFT` 에서 생성한 퇴사자의 행을 찾지 못함 | 위와 같다. 첫 단언(보유 중인 퇴사자의 행에 [파기] 가 0개)은 행이 없어도 통과한다 |
 | `r275-vendor-security` | `/ko/contracts?state=security` 에서 생성한 계약의 행을 찾지 못함 | 위와 같다 |
 | `r270-segregation` | "파기" 줄의 수행자가 "—" | DB 에 파기 기록이 한 건도 없다고 가정한다. CI 는 `disposal` 이 다른 분할에 포함되어 통과한다 |
+
+CI 의 분할 지점이 이동하거나 화면 테스트가 증가하면 네 파일 모두 실패할 수 있다.
+
+### 수정 방법
+
+- 목록에서 행을 찾을 때는 검색어로 범위를 제한한다.
+- `disposal` 의 "보유 중인 퇴사자에게 [파기] 가 없다" 는 행이 표시된 것을 먼저 단언한다.
+- `r270` 은 테스트가 생성한 기록을 기준으로 기대 값을 정한다.
+
+## 4. 서버 설정이 필요한 연동 화면 테스트 11개 파일 (R-348)
+
+2027-01-02 에 main 4b1c40fb 으로 측정했다. 파일마다 시드만 넣은 새 DB 를 사용하고 아래 설정으로 앱을 실행했다. 세 개씩 동시에 실행해 모두 55초가 걸렸다. CI 는 이 설정을 지정하지 않아 모두 건너뛴다. 외부 서비스에 접속하지 않으므로 값은 임의로 지정한다. `r236` 은 테스트가 공급자 역할의 서버를 직접 실행한다.
+
+| 파일 | 테스트 설정 | 서버 설정 | 결과 |
+|---|---|---|---|
+| `r233-cloud` · `r265-cloud-link` · `r271-public-servers` · `r291-last-backup` · `r294-cloud-map` | `E2E_CLOUD=1` | `CLOUD_PROVIDER=aws` | 통과 |
+| `r288-cloud-bill` | `E2E_CLOUD=1` | `CLOUD_PROVIDER=aws` · `DATA_ENCRYPTION_KEY` | **실패** |
+| `r231-endpoint` · `r302-os-upgrade` · `r316-microsoft-line` | `E2E_ENDPOINT=1` | `ENDPOINT_PROVIDER=intune` | 통과 |
+| `r236-company-login` | `E2E_COMPANY_LOGIN=1` | `OIDC_ISSUER=http://127.0.0.1:4636` · `OIDC_CLIENT_ID=k-itam-e2e` · `OIDC_CLIENT_SECRET` · `OIDC_PROVIDER_NAME="예시 회사 계정"` | 통과 |
+| `r244-training-sync` | `E2E_SYNC_PROVIDERS=1` | `TRAINING_PROVIDER=xapi` · `PLEDGE_PROVIDER=docusign` | 통과 |
+| `r293-seat-screens` | `E2E_SEAL=1` | `DATA_ENCRYPTION_KEY` | 통과 |
+
+수정할 두 파일이며 화면의 결함은 아니다.
+
+- `r288-cloud-bill` 은 1월에 실패한다. 계약 기간을 올해 1월 1일부터로 생성하고 지난달 칸을 확인하는데, 1월에는 지난달이 계약 기간에 포함되지 않는다. 시작일을 지난달 이전으로 지정하면 통과한다(기간을 2026/07/01 ~ 2027/06/30 으로 변경해 확인).
+- `r244-training-sync` 는 `SHOT_DIR` 을 지정하지 않아도 `docs/review/captures/r244/` 의 그림 8장을 다시 저장해 저장소의 파일이 변경된다. 다른 테스트처럼 `SHOT_DIR` 이 있을 때만 저장한다.

@@ -1,6 +1,7 @@
-import { Fragment, type ReactNode } from 'react'
+import { cache, Fragment, type ReactNode } from 'react'
 import { ALL_PORTS, isWidePort } from '@/core/domain/cloud/exposure'
 import Link from 'next/link'
+import { ListReturnLink } from '@/core/ui/list-return'
 import { requireCtx } from '@/core/auth/require-ctx'
 import { assetActionsOf, assetDaysOf, vendorNamesOf } from '@/core/slots'
 import { Panels } from '@/core/ui/panels'
@@ -39,6 +40,18 @@ import { assetEditHref, assetHref, assetListHref, attrDefsHref, classHref, perso
 /** 오른쪽 이력에 처음 보일 건수(03-decisions 13-37). 더 있으면 "전체 보기" 로 같은 화면에서 펼친다 */
 const HISTORY_FIRST = 5
 
+/**
+ * 자산 한 건 — 화면과 탭 제목이 같은 요청 안에서 한 번만 조회한다(React `cache`, 13-404 ③ · 리뷰 R-357). 같은 인가(`getAsset` 의
+ * 조회 권한)를 통과한 결과의 자산번호만 탭 제목에 쓴다 — 없는 id · 권한 없음은 화면과 같은 404 다
+ */
+const assetOf = cache(async (id: string) => getAsset(await requireCtx(), id))
+
+/** 브라우저 탭 제목 — 자산번호("NB-2026-0025 · K-ITAM", rulebook 04-ui "브라우저 탭 제목") */
+export async function generateMetadata(props: { params: Promise<{ locale: string; id: string }> }) {
+  const a = await orNotFound(assetOf(uuidOr404((await props.params).id)))
+  return { title: a.assetNo }
+}
+
 export default async function AssetDetailPage(props: {
   params: Promise<{ locale: string; id: string }>
   searchParams: Promise<{ history?: string | string[]; extend?: string | string[]; carry?: string | string[]; recovery?: string | string[]; do?: string | string[] }>
@@ -48,9 +61,13 @@ export default async function AssetDetailPage(props: {
   const q = await props.searchParams
   const id = uuidOr404((await props.params).id)
   // 없는 id 는 404(리뷰 R-65 가) — 도메인 `NotFound` 가 그대로 나가면 500 이다
-  const a = await orNotFound(getAsset(ctx, id))
+  const a = await orNotFound(assetOf(id))
   // `asset` 수정 또는 그 자산의 관리 책임자 — 서버가 그 자산으로 판정했다(07-permissions, 단계 U-5b)
   const canWrite = a.can.write
+  // 폐기한 자산 — 저장이 거절되는 버튼(수정 · 번호 수정 · 분류 변경 · 반입)과 반출 · 실사 미확인 표시를 그리지 않는다. 구매 정보 입력과
+  // 첨부 업로드는 `canWrite` 그대로(screens/lifecycle 2027-01-01 "폐기한 자산의 상세", 13-428 · 리뷰 R-385)
+  const live = a.opStatus !== 'DISPOSED'
+  const canEdit = canWrite && live
   // 사람 칸은 검색형 사람 선택(13-362 · 리뷰 R-280) — 임직원 전원 · 서약 없는 사람 목록을 싣지 않는다(후보 api 가 권한대로 준다)
   const [orgs, life, days] = await Promise.all([
     // 공용 배정의 사용 조직(03-flows 6 "공용 배정" · R-273) — 보조저장매체는 공용으로 두지 않는다
@@ -79,7 +96,7 @@ export default async function AssetDetailPage(props: {
   const canExtend = canWrite && a.loan !== null
   // 기기 반출입(screens "자산 상세" 2026-12-17, 03-flows 29) — 반출 중이 아니면 ⋯ "반출 기록"(분실 · 폐기 자산은 없음), 반출 중이면 같은 자리가
   // "반입 기록" 이 되고 "반입 연장" 이 더해진다. 창은 주소 `?carry=out|in|extend` 로 열린다
-  const carry = a.carry
+  const carry = live ? a.carry : null
   const carryState = carry ? loanDueState(carry.dueAt, today) : null
   const canCarryOut = canWrite && !carry && a.opStatus !== 'DISPOSED' && a.incidentStatus !== 'LOST'
   const canCarryIn = canWrite && carry !== null
@@ -105,7 +122,8 @@ export default async function AssetDetailPage(props: {
   return (
     <section className="asset-page">
       <nav className="asset-page__crumb" aria-label={ko.back}>
-        <Link href={assetListHref(locale)}>{ko.back}</Link>
+        {/* 같은 탭에서 마지막으로 본 자산 목록(필터 · 페이지 · 건수)으로 — 본 적이 없으면 기본 목록(13-439 · 리뷰 R-400) */}
+        <ListReturnLink list="assets" path={assetListHref(locale)}>{ko.back}</ListReturnLink>
       </nav>
       {/* 시안 v1.6 AssetDetail — 머리 위 한 줄에 분류 경로(step-U U-12j) */}
       {a.classPath && <p className="asset-page__path">{a.classPath}</p>}
@@ -123,7 +141,7 @@ export default async function AssetDetailPage(props: {
                 {incidentTag(a.incidentStatus, a.incidentKind)}
               </span>
             )}
-            {a.auditUnchecked && <span className="tag">{ko.auditTag}</span>}
+            {live && a.auditUnchecked && <span className="tag">{ko.auditTag}</span>}
             {/* 반출 태그(13-256 ②) — "반출 중" 무채색, 반입 예정일이 지나면 "반입 지연" 주황 */}
             {carry && <span className={`tag${carry.tag === 'LATE' ? ' tag--late' : ''}`}>{carry.tag === 'LATE' ? ko.carry.tagLate : ko.carry.tagOut}</span>}
             {/* 목록에 없음(13-280 ④) — 목록 행과 같은 주황 태그. 폐기는 기존 폐기 흐름 */}
@@ -137,10 +155,10 @@ export default async function AssetDetailPage(props: {
             {/* 인터넷 통제(03-flows 26 · R-274) — 목록 행과 같은 태그 */}
             {a.internetTag && <span className={`tag${a.internetTag.issue ? ' tag--late' : ''}`} title={a.internetTag.title}>{ko.internet.tag}</span>}
             {/* 시안의 "번호 수정" — 제목은 자산번호 글자 그대로 두고(읽기 · 찾기) 아래 줄 끝에 둔다 */}
-            {canWrite && <Link className="btn btn--sm asset-page__head-link" href={`${editHref}#assetNo`}>{ko.editAssetNo}</Link>}
+            {canEdit && <Link className="btn btn--sm asset-page__head-link" href={`${editHref}#assetNo`}>{ko.editAssetNo}</Link>}
           </>
         }
-        primary={canWrite ? <Link className="btn btn--primary" href={assetEditHref(locale, a.id)}>{ko.edit}</Link> : undefined}
+        primary={canEdit ? <Link className="btn btn--primary" href={assetEditHref(locale, a.id)}>{ko.edit}</Link> : undefined}
         // 위 층 모듈의 동작(분실 신고 등)은 더 보기에 — 주 버튼은 수정 하나다(03-decisions S-2)
         more={more}
       />
@@ -196,6 +214,7 @@ export default async function AssetDetailPage(props: {
           allowed={allowed}
           pickSource={`/api/lifecycle/assets/${a.id}/pick?pick=assignable` /* 서약 안내는 그 자산 기준(13-364) */}
           hasHolder={Boolean(a.holderId) || ('sharedOrgName' in a && Boolean(a.sharedOrgName))}
+          returned={a.repairAfterReturn}
           orgs={orgs}
           removable={a.removable}
           today={today}
@@ -210,7 +229,7 @@ export default async function AssetDetailPage(props: {
         {'holderName' in a && (
           <section className="asset-kpi" aria-labelledby="kpi-holder">
             <h2 className="asset-kpi__title" id="kpi-holder">{ko.colHolder}</h2>
-            <p className="asset-kpi__big">
+            <p className="asset-kpi__big" title={a.holderId && a.holderName ? a.holderName : a.sharedOrgName ? ko.sharedHolder : a.holderName ?? undefined}>
               {a.holderId && a.holderName ? <Link href={personHref(locale, a.holderId)}>{a.holderName}</Link>
                 : a.sharedOrgName ? ko.sharedHolder
                 : a.holderName ?? <span className="asset-kpi__none">—</span>}
@@ -230,7 +249,7 @@ export default async function AssetDetailPage(props: {
         )}
         <section className="asset-kpi" aria-labelledby="kpi-grade">
           <h2 className="asset-kpi__title" id="kpi-grade">{ko.detailCia}</h2>
-          <p className="asset-kpi__big">{common.securityGrade(grade)}</p>
+          <p className="asset-kpi__big" title={common.securityGrade(grade)}>{common.securityGrade(grade)}</p>
           {/* 게이지 8px(03-decisions 13-251 보충 — 칸을 없앰). 1등급(가장 높음)이 가득, 채움 = (4 − 등급) ÷ 3. 같은 값을 글자로도 준다 */}
           <div className="asset-kpi__grade" role="img" aria-label={ko.gradeBar(grade)}>
             <span style={{ width: `${((4 - grade) / 3) * 100}%` }} />
@@ -239,7 +258,7 @@ export default async function AssetDetailPage(props: {
         </section>
         <section className="asset-kpi" aria-labelledby="kpi-warranty">
           <h2 className="asset-kpi__title" id="kpi-warranty">{ko.fieldWarranty}</h2>
-          <p className="asset-kpi__big tnum">{a.warrantyUntil ? showDate(a.warrantyUntil) : <span className="asset-kpi__none">—</span>}</p>
+          <p className="asset-kpi__big tnum" title={a.warrantyUntil ? showDate(a.warrantyUntil) : undefined}>{a.warrantyUntil ? showDate(a.warrantyUntil) : <span className="asset-kpi__none">—</span>}</p>
           {warrantyDays !== null && (
             <p className={`asset-kpi__sub dday ${warrantyDayClass(warrantyDays)}`}>
               <DaysLeftBare event={common.dayEvent.expire} days={warrantyDays} />
@@ -321,7 +340,7 @@ export default async function AssetDetailPage(props: {
             <dt>{ko.fieldClass}</dt>
             <dd>
               {a.classId && a.classPath ? <Link href={classHref(locale, a.classId)}>{a.classPath}</Link> : (a.classPath || '—')}
-              {canWrite && <Link className="asset-page__inline-link" href={`${editHref}#class`}>{ko.changeClass}</Link>}
+              {canEdit && <Link className="asset-page__inline-link" href={`${editHref}#class`}>{ko.changeClass}</Link>}
             </dd>
             <dt>{ko.fieldModel}</dt><dd>{a.model ?? '—'}</dd>
             {/* 숨긴 정보는 칸이 오지 않는다 — 줄째 그리지 않는다. "—" 는 값이 없다는 뜻이라 섞지 않는다(07-permissions) */}

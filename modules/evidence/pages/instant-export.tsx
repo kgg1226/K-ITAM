@@ -258,7 +258,7 @@ export function InstantExport({ targets, fromPick, period, changesPreset, logins
             <label className="exports__field" htmlFor={`${ids}-reason`}>
               <span className="exports__field-label">{common.piAccess.reasonLabel}</span>
               <select
-                id={`${ids}-reason`} name="reason" required value={reason} disabled={phase === 'busy'}
+                id={`${ids}-reason`} className="input" name="reason" required value={reason} disabled={phase === 'busy'}
                 onChange={(e) => setReason(e.target.value)}
               >
                 <option value="" disabled>{common.piAccess.reasonPick}</option>
@@ -269,7 +269,7 @@ export function InstantExport({ targets, fromPick, period, changesPreset, logins
               <label className="exports__field" htmlFor={`${ids}-memo`}>
                 <span className="exports__field-label">{common.piAccess.memoLabel}</span>
                 <textarea
-                  id={`${ids}-memo`} name="memo" rows={2} maxLength={PI_MEMO_MAX} required value={memo} disabled={phase === 'busy'}
+                  id={`${ids}-memo`} className="input" name="memo" rows={2} maxLength={PI_MEMO_MAX} required value={memo} disabled={phase === 'busy'}
                   onChange={(e) => setMemo(e.target.value)}
                 />
               </label>

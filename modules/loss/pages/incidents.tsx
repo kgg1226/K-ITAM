@@ -18,6 +18,9 @@ import { DrillJudge } from './drill-judge'
 import { DrillSwitch } from './drill-switch'
 import { assetHref, personHref } from '@/core/ui/links'
 
+/** 브라우저 탭 제목 — 화면 머리와 같은 상수(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+export const metadata = { title: ko.lossTitle }
+
 /**
  * 보안 사고 — 확인 2: 관리자 판정(03-flows 8, 03-decisions 13-286 · 리뷰 R-240). 판정을 기다리는 것이 위, 분실 확정이 아래.
  * 확인 항목은 행마다 그 종류의 것이고 상태를 저장하지 않는다 — 판정 사유에 무엇을 했는지 적는다.

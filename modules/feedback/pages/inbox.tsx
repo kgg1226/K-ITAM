@@ -28,6 +28,9 @@ function GithubCell({ r }: { r: FeedbackRowDto }) {
   return <span aria-label={ko.issueNone}>—</span>
 }
 
+/** 브라우저 탭 제목 — 화면 머리와 같은 상수(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+export const metadata = { title: ko.inboxTitle }
+
 /**
  * 의견함(screens "의견함", 03-flows 24, 그림 U8 ②) — **최고 관리자만**(아니면 404). 필터 버튼 · 표 · 고른 의견의 상세.
  * 표의 적은 사람은 직무만, 이름은 상세에만(03-decisions 13-114).

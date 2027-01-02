@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { NewPanel } from '@/core/ui/new-panel'
 import { DateInput } from '@/core/ui/date-input'
 import { ko } from '../locales/ko'
+import { FormGuard, formSaved } from '@/core/ui/leave-guard'
 
 type Opt = { id: string; name: string; depth?: number }
 
@@ -46,12 +47,14 @@ export function PersonNew({ orgs, roles, closeHref }: { orgs: Opt[]; roles: Opt[
       return
     }
     setEmail(''); setName('')
+    formSaved()
     router.refresh()
   }
 
   return (
     <NewPanel id="person-new" title={ko.personAdd} closeHref={closeHref} closeLabel={ko.personAddClose}>
       <form className="people__form" onSubmit={add}>
+        <FormGuard />
         <div>
           <label htmlFor="name">{ko.colName}</label>
           <input id="name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={60} />

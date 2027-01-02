@@ -32,19 +32,16 @@ export default async function PersonLicenses({ ctx, locale, subjectId }: PanelPr
         <h2 id="person-licenses-title">
           {ko.personLicensesTitle} <span className="person-card__count">{ko.personLicensesCount(d.rows.length)}</span>
         </h2>
-        {d.rows.length === 0 ? (
-          <p className="person-card__empty">{ko.personLicensesEmpty}</p>
-        ) : (
-          // 체크칸 · 일괄 해제 · 플랜 링크는 화면 쪽 조각(03-decisions 13-23 (나))
-          <PersonAccountRows
+        {/* 체크칸 · 일괄 해제 · 플랜 링크는 화면 쪽 조각(03-decisions 13-23 (나)). 빈 목록도 조각 안에서 그린다 — 모두 해제한 뒤에도 완료 안내가 남는다(13-411) */}
+        <PersonAccountRows
             locale={locale}
+            empty={d.rows.length === 0 ? <p className="person-card__empty">{ko.personLicensesEmpty}</p> : null}
             rows={d.rows.map((r) => ({
               ...r, basisLabel: basisLabel(r.basis, d.job),
               // 부여 근거 직무 → 직무 화면(step-U 연결 이동 표) — 직무 이름이 보이고 직무 화면이 열릴 때만(`job_grade` 조회, 13-171 ①)
               basisHref: r.basis === 'JOB' && d.job?.name && canReadJob ? jobRoleHref(locale, d.job.id) : null,
             }))}
           />
-        )}
         {d.waiting.length > 0 && (
           <ul className="person-card__waiting" aria-label={ko.personWaiting}>
             {d.waiting.map((w) => (

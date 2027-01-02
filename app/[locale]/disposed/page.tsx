@@ -1,1 +1,1 @@
-export { default } from '@/modules/lifecycle/pages/disposed-list'
+export { default, metadata } from '@/modules/lifecycle/pages/disposed-list'

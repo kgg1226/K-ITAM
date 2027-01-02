@@ -11,6 +11,7 @@ import { ko as classificationKo } from '@/modules/classification/locales/ko'
 import { ko as lifecycleKo } from '@/modules/lifecycle/locales/ko'
 import { ATTR_TYPES } from '@/modules/classification/rules'
 import { readDoc } from './doc-text'
+import { PERMISSION_FIELD_WORDS } from '@/core/app/access/permission-diff'
 
 /**
  * 변경 이력의 작업명 · 대상 종류의 말(rulebook 06-glossary "변경 이력의 작업명", step-U U-12g).
@@ -262,5 +263,17 @@ describe('변경 이력의 작업명 · 대상 종류의 말 — 06-glossary 가
       file: 'modules/x/service.ts',
       text: `import { writeSeedChangeLog as w } from '@/core/app/record/change-log'\nawait w(tx, input)`,
     }])).toEqual(['modules/x/service.ts'])
+  })
+})
+
+describe('권한 변경 기록의 항목 — 06-glossary-changes 표가 정본(03-decisions 13-413 ① · 리뷰 R-367)', () => {
+  it('표의 칸 · 항목 이름 = 코드의 PERMISSION_FIELD_WORDS', () => {
+    const rows = tableUnder(GLOSSARY, '### 권한 변경 기록의 항목', ['칸', '항목 이름', '값']).map(([key, word]) => {
+      const m = /^`([A-Za-z_][A-Za-z0-9_]*)`$/.exec(key ?? '')
+      if (!m || !word) throw new Error(`"권한 변경 기록의 항목" 표의 줄을 읽지 못했다: ${key} | ${word}`)
+      return [m[1]!, word] as const
+    })
+    expect(rows.length, '"권한 변경 기록의 항목" 표를 못 읽었다').toBeGreaterThan(5)
+    expect(PERMISSION_FIELD_WORDS).toEqual(Object.fromEntries(rows))
   })
 })

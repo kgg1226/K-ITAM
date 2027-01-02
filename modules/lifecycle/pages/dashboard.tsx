@@ -10,6 +10,9 @@ import { TodayBoard } from '@/core/ui/today-board'
 import { StartOrder } from './start-order'
 import { ko } from '../locales/ko'
 
+/** 브라우저 탭 제목 — 화면 머리와 같은 상수(rulebook 04-ui "브라우저 탭 제목", 13-404 · 리뷰 R-357) */
+export const metadata = { title: ko.dashTitle }
+
 /**
  * 대시보드(screens.md "대시보드", 인포그래픽형 시안 13-226). 오늘 할 일 · 인포그래픽 카드(하드웨어 자산 · 월간 비용 · 시트 사용 · 내년 예상 비용 ·
  * 갱신 일정) · 곧 만료 · 최근 변경은 그 일을 가진 모듈의 조각이다(04-architecture, 단계 U-7 · U-7b) — 이 화면은 자리만 둔다.
