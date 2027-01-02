@@ -37,16 +37,37 @@ export async function countAssetsInClass(db: Db, classId: string): Promise<numbe
   return db.asset.count({ where: { classId } })
 }
 
+/** 분류 하나에 붙은 자산 수와 그중 폐기 수. `total` 은 폐기를 넣는다. */
+export type ClassAssetCount = { total: number; disposed: number }
+
 /**
- * 분류마다 붙은 자산 수 — **폐기한 자산은 뺀다**(03-flows 6 "조직과 분류의 숫자", 03-decisions 13-45). 분류 트리의 숫자가 쓴다.
- * 자산은 말단에만 붙으므로 상위 분류의 수는 부르는 쪽이 하위를 더한다. 위의 두 창구(옮기기 · 삭제)는 폐기도 센다 — 폐기해도
- * 분류를 가리키기 때문이고, 이 창구는 화면의 "지금 가진 자산" 이라 다르다. 자산이 없는 분류는 맵에 없다.
+ * 이 분류에 직접 붙은 자산 수와 폐기 수(03-flows 20 "하위 분류를 추가할 때", 리뷰 R-425). 하위 분류를 추가하는 트랜잭션과
+ * 이동의 거절 문장이 "n대(폐기 m대 포함)" 를 만든다. 폐기도 센다 — 폐기한 자산의 분류는 바꿀 수 없다.
  */
-export async function countLiveAssetsByClass(db: Db): Promise<Map<string, number>> {
+export async function countAssetsOfClass(db: Db, classId: string): Promise<ClassAssetCount> {
+  const [total, disposed] = await Promise.all([
+    db.asset.count({ where: { classId } }),
+    db.asset.count({ where: { classId, opStatus: 'DISPOSED' } }),
+  ])
+  return { total, disposed }
+}
+
+/**
+ * 분류마다 직접 붙은 자산 수와 폐기 수(폐기 포함). 분류 트리가 분류 추가 칸의 안내를 바로 보이려고 함께 보낸다(리뷰 R-425).
+ * 자산이 없는 분류는 맵에 없다.
+ */
+export async function countAssetsByClass(db: Db): Promise<Map<string, ClassAssetCount>> {
   const rows = await db.asset.groupBy({
-    by: ['classId'], where: { classId: { not: null }, opStatus: { not: 'DISPOSED' } }, _count: { _all: true },
+    by: ['classId', 'opStatus'], where: { classId: { not: null } }, _count: { _all: true },
   })
-  return new Map(rows.map((r) => [r.classId!, r._count._all]))
+  const out = new Map<string, ClassAssetCount>()
+  for (const r of rows) {
+    const c = out.get(r.classId!) ?? { total: 0, disposed: 0 }
+    c.total += r._count._all
+    if (r.opStatus === 'DISPOSED') c.disposed += r._count._all
+    out.set(r.classId!, c)
+  }
+  return out
 }
 
 /** 속성 정의 수정(리뷰 R-43)이 보는 자산 한 줄 — 번호 · 분류 · 속성 값 · 폐기 여부 */
