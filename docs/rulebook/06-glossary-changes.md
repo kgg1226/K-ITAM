@@ -92,6 +92,7 @@
 | `LOGIN_MASK` | 로그인 | 마스킹 |
 | `PASSWORD_RESET` | 로그인 | 비밀번호 재설정 |
 | `USER_CREATE` | 생성 | — |
+| `USER_DELETE` | 삭제 | — |
 | `USER_PASSWORD_REISSUE` | 로그인 | 임시 비밀번호 재발급 |
 | `NOTIFICATION_RECEIVER_CHANGE` | 수정 | 수신 계정 변경 |
 | `ORG_CREATE` | 생성 | — |
@@ -547,6 +548,7 @@ api 의 거름 오류(400)도 이 표로 칸 이름을 낸다 — "시리얼 칸
 | `name` | 이름 | 그대로 |
 | `description` | 설명 | 그대로 |
 | `deleted` | 그룹 삭제 | 예 · 아니요 |
+| `accountDeleted` | 계정 삭제 | 예 · 아니요 |
 | `restricted` | IP 제한 적용 | 적용 · 적용 안 함(계정 화면과 같다) |
 | `role` | 사용자 종류 | 최고 관리자 · 일반 사용자 |
 | `sessionsEnded` | 로그아웃된 접속 수 | 숫자 |
