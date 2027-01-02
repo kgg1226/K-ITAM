@@ -10,6 +10,7 @@ import {
   applyPeopleImport, changePersonStatus, createJobRole, createOrg, createPerson, getPeopleImportTemplate, getPeopleImportPreview, updateOrg,
 } from '../service'
 import { OLD_ADMIN, asCtx, asSuper, asUser } from '@/tests/ctx'
+import { cp949Csv } from '@/tests/cp949'
 
 /** 파기 예정일 — 실행하는 날부터 1년 뒤(05-test "날짜", 리뷰 R-350) */
 const RETAIN = shiftDays(kstToday(), 365)
@@ -107,10 +108,30 @@ describe('임직원 가져오기', () => {
     expect(await prisma.person.findUnique({ where: { email: 'hajun.jung@example.com' } })).toBeNull()
   })
 
-  it('파일 — 머리글 열이 빠지거나 UTF-8 이 아니거나 데이터가 없으면 거절', async () => {
+  it('엑셀의 "CSV(쉼표로 분리)" 파일(CP949) — UTF-8 파일과 같은 판정이고, 확장 한글 이름도 그대로 등록한다(13-445 · 리뷰 R-415)', async () => {
+    await seed()
+    // "›" 는 CP949 에 없는 글자라 엑셀이 저장하지 못한다 — 경로 구분은 ">"
+    const rows = [...MIXED.map((r) => r.map((c) => c.replace('›', '>'))), ['박똠', 'ddom.park@example.com', '개발팀', '', '개발자']]
+    const p = await getPeopleImportPreview(admin, cp949Csv(HEAD, rows))
+    expect(p).toEqual(await getPeopleImportPreview(admin, file(rows)))
+    expect(p.counts).toEqual({ created: 2, updated: 1, unchanged: 1, error: 2 })
+    const r = await applyPeopleImport(admin, { bytes: cp949Csv(HEAD, rows), fingerprint: p.fingerprint })
+    expect(r.applied).toBe(true)
+    expect((await prisma.person.findUnique({ where: { email: 'ddom.park@example.com' } }))?.name).toBe('박똠')
+  })
+
+  it('이름이 다른 열은 가져오지 않고 미리보기가 알린다(리뷰 R-415)', async () => {
+    await seed()
+    const p = await getPeopleImportPreview(admin, new TextEncoder().encode(toCsv([...HEAD, '구분', '업체명'], [[...MIXED[0]!, '외부', '예시파트너스']])))
+    expect(p.unknown).toEqual(['구분', '업체명'])
+    expect(p.counts.created).toBe(1)
+    expect((await getPeopleImportPreview(admin, file(MIXED))).unknown).toEqual([])
+  })
+
+  it('파일 — 머리글 열이 빠지거나 해석할 수 없거나 데이터가 없으면 거절', async () => {
     await seed()
     await expect(getPeopleImportPreview(admin, new TextEncoder().encode('이름,이메일\r\n가,a@example.com\r\n'))).rejects.toThrow(Invalid)
-    await expect(getPeopleImportPreview(admin, new Uint8Array([0xff, 0xfe, 0x41]))).rejects.toThrow(Invalid)
+    await expect(getPeopleImportPreview(admin, new Uint8Array([0xff, 0xfe, 0x41]))).rejects.toThrow('CSV 파일을 읽을 수 없습니다. 엑셀에서 CSV 형식으로 다시 저장하십시오.')
     await expect(getPeopleImportPreview(admin, file([]))).rejects.toThrow(Invalid)
   })
 

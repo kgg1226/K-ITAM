@@ -3,8 +3,10 @@ import { REMOTE_ACCESS_SOURCES, isAbroad, isRemoteAccessSource, judgeAccess, par
 
 describe('접속 위치 가져오기 — 머리 줄(03-flows 30 "가져오기", 리뷰 R-195)', () => {
   it('화면 말과 흔한 영문 이름을 받는다 — 대소문자 · 공백 · 밑줄 무시', () => {
-    expect(readAccessHeader(['일시', '계정(이메일)', '출발지 IP', '기기 이름 또는 자산번호'])).toEqual({ at: { at: 0, email: 1, ip: 2, device: 3 }, missing: [] })
-    expect(readAccessHeader(['User_Name', 'Source IP', 'Timestamp'])).toEqual({ at: { at: 2, email: 0, ip: 1 }, missing: [] })
+    expect(readAccessHeader(['일시', '계정(이메일)', '출발지 IP', '기기 이름 또는 자산번호'])).toEqual({ at: { at: 0, email: 1, ip: 2, device: 3 }, missing: [], unknown: [] })
+    expect(readAccessHeader(['User_Name', 'Source IP', 'Timestamp'])).toEqual({ at: { at: 2, email: 0, ip: 1 }, missing: [], unknown: [] })
+    // 읽지 않는 열은 unknown(리뷰 R-415)
+    expect(readAccessHeader(['일시', '계정', '출발지 IP', '국가', '브라우저']).unknown).toEqual(['국가', '브라우저'])
   })
   it('필수 셋 중 없는 열을 말한다 — 기기는 선택', () => {
     expect(readAccessHeader(['email', 'hostname']).missing).toEqual(['at', 'ip'])

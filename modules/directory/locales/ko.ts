@@ -268,7 +268,7 @@ export const ko = {
   peopleTemplateDownload: '예시 파일 다운로드',
   /** 형식 태그 · 대조 칸(screens/integrity "대조 칸과 형식 태그", 13-387 ②) — 결과 이름은 건수 줄(peoplePreviewLabels)과 같다 */
   peopleGuide: {
-    tags: ['UTF-8', '1MB · 2,000행', '직책 빈 칸 = 그대로', { label: '먼저 등록할 것', items: ['조직', '직무'], note: '같은 이름의 조직이 여럿이면 "상위 › 하위"' }],
+    tags: ['1MB · 2,000행', '직책 빈 칸 = 그대로', { label: '먼저 등록할 것', items: ['조직', '직무'], note: '같은 이름의 조직이 여럿이면 "상위 › 하위"' }],
     rules: [
       { key: '이메일', when: '같은 임직원 있음', mark: 'match', then: '변경 · 변경된 칸만' },
       { key: '이메일', when: '없음', mark: 'none', then: '신규' },
@@ -296,7 +296,6 @@ export const ko = {
   importNeedRows: '머리글과 데이터가 한 행 이상 있어야 합니다.',
   importTooManyRows: '2,000행까지 받습니다. 파일을 나눠 업로드하십시오.',
   importTooBig: '1MB 까지 받습니다. 파일을 나눠 업로드하십시오.',
-  importNotUtf8: 'UTF-8 로 저장한 CSV 만 받습니다. 엑셀이면 "CSV UTF-8" 로 저장하십시오.',
   importNoFile: 'CSV 파일을 선택해야 합니다.',
   // ── 보안 서약 · 교육 이수(03-flows 34, 13-284 · 리뷰 R-238, 기준 그림 pledge-training-1217) — 화면 글은 13-279 · 06-glossary
   pledgeLabel: '보안 서약',
@@ -344,7 +343,7 @@ export const ko = {
   originImport: (at: string) => `가져오기 · ${at}`,
   originFile: (name: string) => `첨부 · ${name}`,
   trainingGuide: {
-    tags: ['UTF-8', '1MB · 2,000행', { label: '날짜 형식', items: ['YYYY-MM-DD', 'YYYY/MM/DD'] }],
+    tags: ['1MB · 2,000행', { label: '날짜 형식', items: ['YYYY-MM-DD', 'YYYY/MM/DD'] }],
     rules: [
       { key: '이메일', when: '같은 임직원 있음', mark: 'match', then: '이수' },
       { key: '이메일', when: '없음', mark: 'none', then: '미등록 · 제외', tone: 'muted' },

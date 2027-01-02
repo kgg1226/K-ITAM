@@ -158,6 +158,8 @@ export type AccessImportPreviewDto = {
   problems: { rowNo: number; reason: string }[]
   /** 판정에 쓸 IP 위치 DB 가 있는가. 없으면 모든 줄이 "알 수 없음" 으로 들어간다 */
   geo: boolean
+  /** 이름이 다른 열 — 가져오지 않는다. 미리보기가 한 줄로 알린다(screens/integrity "제외되는 열의 안내", 리뷰 R-415) */
+  unknown: string[]
   fingerprint: string
 }
 

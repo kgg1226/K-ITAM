@@ -11,3 +11,16 @@ export function headerKey(cell: string): string {
 export function headerIndex(keys: readonly string[], column: string): number {
   return keys.indexOf(headerKey(column))
 }
+
+/**
+ * 읽지 않는 열의 이름 — 머리글 줄에서 `used` 위치가 아니고 빈 칸이 아닌 열(screens/integrity "제외되는 열의 안내", 리뷰 R-415).
+ * 이름이 다른 열은 값이 안내 없이 누락되므로 미리보기가 한 줄로 알린다. `skip` 은 예시 파일이 확인용으로 둔 열이다(구매 정보의 `이름`).
+ */
+export function unknownColumns(cells: readonly string[], used: Iterable<number>, skip: readonly string[] = []): string[] {
+  const taken = new Set(used)
+  const skipKeys = new Set(skip.map(headerKey))
+  return cells.flatMap((c, i) => {
+    const name = c.trim()
+    return name && !taken.has(i) && !skipKeys.has(headerKey(name)) ? [name] : []
+  })
+}

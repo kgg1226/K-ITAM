@@ -715,7 +715,7 @@ export const ko = {
     templateDownload: '예시 파일 다운로드',
     /** 형식 태그 · 대조 칸(screens/integrity "대조 칸과 형식 태그", 13-387 ②) — 결과 이름은 건수 줄(labels)과 같다 */
     guide: {
-      tags: ['UTF-8', '1MB · 2,000행', '빈 칸 = 그대로'],
+      tags: ['1MB · 2,000행', '빈 칸 = 그대로'],
       rules: [
         { key: '자산번호', when: '있음', mark: 'match', then: '변경 · 변경된 칸만' },
         { key: '자산번호', when: '계약 연결 자산', mark: 'match', then: '계약 연결 · 제외', tone: 'muted' },
@@ -737,7 +737,6 @@ export const ko = {
     needRows: '머리글과 데이터가 한 행 이상 있어야 합니다.',
     tooManyRows: '2,000행까지 받습니다. 파일을 나눠 업로드하십시오.',
     tooBig: '1MB 까지 받습니다. 파일을 나눠 업로드하십시오.',
-    notUtf8: 'UTF-8 로 저장한 CSV 만 받습니다. 엑셀이면 "CSV UTF-8" 로 저장하십시오.',
     noFile: 'CSV 파일을 선택해야 합니다.',
     stale: '그 사이 자산이 변경되었습니다. 다시 미리보기 하십시오.',
   },

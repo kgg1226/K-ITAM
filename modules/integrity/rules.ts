@@ -60,23 +60,37 @@ export function columnOf(field: string): string {
 }
 
 /**
- * 가져오지 않는 칸(03-flows 14 "빼는 칸", 2026-11-07). 열이 있으면 미리보기에 알린다 — 조용히 버리면
- * 사용자는 바꿨다고 믿는다. 값은 화면에 보일 이유다.
+ * 가져오지 않는 칸(03-flows 14 "빼는 칸", 2026-11-07) — 변경할 수 있는 위치별 묶음(screens/integrity "제외되는 열의 안내", 03-decisions 13-445 ·
+ * 리뷰 R-415). 열이 있으면 미리보기에 알린다 — 조용히 버리면 사용자는 바꿨다고 믿는다. 업로드 화면의 숫자 태그와 미리보기의 숫자 태그가 이 상수를
+ * 함께 사용한다(목록 전체 · 파일에 있는 열만).
  */
-export const IGNORED_COLUMNS: Record<string, string> = {
-  '사고 상태': '분실은 사용자 재확인과 관리자 판정을 거친다',
-  '실사 미확인': '실사 회차의 결과다',
-  'CIA 점수': '할당과 직무의 CIA 점수 변경으로만 변경된다',
-  기밀성: '할당과 직무의 CIA 점수 변경으로만 변경된다',
-  무결성: '할당과 직무의 CIA 점수 변경으로만 변경된다',
-  가용성: '할당과 직무의 CIA 점수 변경으로만 변경된다',
-  '관리 책임자': '지정 요청과 받는 사람의 이관 확인을 거친다 — 자산 상세의 "관리 책임자 · 변경" 에서 변경한다',
-  구매가: '비용 · 계약의 쓰기다 — 자산 상세의 "구매 정보" 에서 비용 권한으로 수정한다',
-  취득일: '비용 · 계약의 쓰기다 — 자산 상세의 "구매 정보" 에서 비용 권한으로 수정한다',
-  // 취득일의 예전 머리(2026-11-25 ⑩) — 같은 칸으로 알아보고 알린다
-  구매일: '비용 · 계약의 쓰기다 — 자산 상세의 "구매 정보" 에서 비용 권한으로 수정한다',
-  // OS 상세 버전의 기록일(13-444 · 리뷰 R-414) — 값이 변경된 날을 시스템이 기록한다
-  'OS 상세 버전 기록일': '상세 버전이 변경된 날을 시스템이 기록한다',
+export const IGNORED_GROUPS: readonly { where: string; names: readonly string[] }[] = [
+  { where: '자산 상세에서 변경', names: ['사고 상태', '관리 책임자'] },
+  { where: '구매 정보 가져오기에서 변경', names: ['구매가', '취득일'] },
+  { where: '할당과 직무에 따라 자동 변경', names: ['기밀성', '무결성', '가용성'] },
+  // OS 상세 버전의 기록일(13-444 · 리뷰 R-414) — 자동으로 정해지는 값끼리 이어서 둔다
+  { where: '상세 버전을 변경하면 자동 기록', names: ['OS 상세 버전 기록일'] },
+  { where: '실사에서 확인', names: ['실사 미확인'] },
+  { where: '임직원 정보에서 변경', names: ['사용자 조직', '사용자 직책'] },
+  { where: '예시 파일의 열로 나누어 입력', names: ['OS', '속성'] },
+]
+
+/**
+ * 내보낸 자산 목록에만 있는 열 — 가져오지 않지만 속성 예약 라벨은 아니다(조사 csv-roundtrip 5절). 같은 이름의 속성은 `속성:` 이 붙은 열로
+ * 들어오므로 이 이름과 겹치지 않는다.
+ */
+export const EXPORT_ONLY_COLUMNS: readonly string[] = ['사용자 조직', '사용자 직책', 'OS', '속성']
+
+/** 예전 열 이름 → 묶음 안에서 보일 이름. "구매일" 은 "취득일" 로, "CIA 점수" 는 기밀성 묶음에 그 이름으로 보인다 */
+const IGNORED_OLD: Record<string, { name: string; where: string }> = {
+  구매일: { name: '취득일', where: '구매 정보 가져오기에서 변경' },
+  'CIA 점수': { name: 'CIA 점수', where: '할당과 직무에 따라 자동 변경' },
+}
+
+/** 열 이름 → 묶음 안의 이름과 위치 */
+export const IGNORED_COLUMNS: Record<string, { name: string; where: string }> = {
+  ...Object.fromEntries(IGNORED_GROUPS.flatMap((g) => g.names.map((n) => [n, { name: n, where: g.where }]))),
+  ...IGNORED_OLD,
 }
 
 // ── 속성 값 (03-flows 14 "가져오는 칸" — `속성:<열쇠>`) ─────────
@@ -192,9 +206,24 @@ const OLD_COLUMN_KEYS = byKey(OLD_COLUMNS)
 const IGNORED_KEYS = byKey(IGNORED_COLUMNS)
 const ATTR_KEY = headerKey(ATTR_PREFIX)
 
-/** 가져오지 않는 칸의 이유 — 공백만 다른 머리(`사고상태`)도 같은 이유를 보인다. 모르는 열이면 빈 글 */
-export function ignoredReasonOf(column: string): string {
-  return IGNORED_KEYS.get(headerKey(column))?.[1] ?? ''
+/**
+ * 파일에 있는 가져오지 않는 열을 위치별로 묶는다 — 묶음 순서는 `IGNORED_GROUPS`, 묶음 안은 그 순서 뒤에 예전 이름. 공백만 다른 머리(`사고상태`)도
+ * 같은 열이다. 같은 이름이 두 번 보이지 않는다(구매일 · 취득일이 함께 있어도 취득일 하나)
+ */
+export function ignoredGroupsOf(columns: readonly string[]): { where: string; names: string[] }[] {
+  const found = new Set(columns.flatMap((c) => {
+    const hit = IGNORED_KEYS.get(headerKey(c))?.[1]
+    return hit ? [hit.name] : []
+  }))
+  const order = [...IGNORED_GROUPS.map((g) => ({ where: g.where, names: [...g.names] }))]
+  for (const o of Object.values(IGNORED_OLD)) {
+    const g = order.find((x) => x.where === o.where)!
+    if (!g.names.includes(o.name)) g.names.push(o.name)
+  }
+  return order.flatMap((g) => {
+    const names = g.names.filter((n) => found.has(n))
+    return names.length > 0 ? [{ where: g.where, names }] : []
+  })
 }
 
 export function readHeader(cells: string[]): Header | { error: string } {

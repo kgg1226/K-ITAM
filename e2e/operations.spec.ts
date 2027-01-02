@@ -56,7 +56,8 @@ test('CSV — 신규는 등록하고, 한쪽만 맞는 행은 충돌로 잡아 �
   ])
   const kinds = page.locator('.import__table tbody tr td:nth-child(2)')
   await expect(kinds).toHaveText(['충돌 — 건너뜀', '변경', '충돌 — 건너뜀'])
-  await expect(page.locator('.import .band--info')).toContainText('사고 상태')
+  // 변경하지 않는 필드 — 파일에 있는 열만 센다(리뷰 R-415)
+  await expect(page.locator('#import-ignored summary')).toHaveText('변경하지 않는 필드 1')
   await applyHere(page)
   await expect(page.locator('.import__conflicts li')).toHaveCount(2)
 

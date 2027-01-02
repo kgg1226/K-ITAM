@@ -18,6 +18,7 @@ import {
 } from '../service'
 import { readAccessHeader } from '../rules'
 import { parseCsv } from '@/core/domain/csv/parse'
+import { encodeCp949 } from '@/tests/cp949'
 
 const sup = asSuper('u-super')
 const viewer = asCtx('u-viewer', { login_log: 1 })
@@ -113,6 +114,16 @@ describe('가져오기 · 판정 · 확인(03-flows 30)', () => {
     expect(p.problems.map((x) => x.rowNo)).toEqual([6, 7, 9])
     expect(p.geo).toBe(true)
     expect(await prisma.accessLocation.count()).toBe(0)
+  })
+
+  it('엑셀의 "CSV(쉼표로 분리)" 파일(CP949) — UTF-8 파일과 같은 판정, 읽지 않는 열은 알린다(13-445 · 리뷰 R-415)', async () => {
+    await setup()
+    const lines = FILE.split('\n').map((l, i) => `${l},${i === 0 ? '접속 지역' : '서울'}`).join('\r\n')
+    const p = await getAccessImportPreview(viewer, encodeCp949(lines), now)
+    expect(p).toEqual(await getAccessImportPreview(viewer, csv(lines), now))
+    expect(p.counts).toEqual({ domestic: 2, abroad: 2, unregistered: 1, error: 2 })
+    expect(p.unknown).toEqual(['접속 지역'])
+    expect((await getAccessImportPreview(viewer, csv(FILE), now)).unknown).toEqual([])
   })
 
   it('적용 — 근무지와 다른 나라만 미확인, 근무지 없으면 판정 안 함. 이력에는 건수만', async () => {

@@ -11,6 +11,7 @@ import { fileStore } from '@/core/infra/file-store'
 import type { Ctx } from '@/core/domain/auth/ctx'
 import { canImportAssets, canRevertImport } from '@/core/domain/auth/policy'
 import { Conflict, Invalid, NotFound } from '@/core/domain/errors'
+import { decodeCsv } from '@/core/domain/csv/decode'
 import { CsvError, parseCsv } from '@/core/domain/csv/parse'
 import { kstStamp, kstToday, readImportDay } from '@/core/domain/day'
 import { maskName } from '@/core/domain/mask'
@@ -32,6 +33,7 @@ import type {
 import {
   COLUMNS, DISPOSE_NOT_IMPORTED, MEDIA_NOT_IMPORTED, ROUNDTRIP, TEXT_FIELDS, applyValues, isExcelExponent, isSameHolderName, keepReason, keptNote, lostLeadingZeros, attrFormatLabel, buildTemplate, changeLines, columnOf, dayError, isExampleRow, isMediaAssignRow, matchRow, planTransition, readAttrValue, readHeader,
   readOpStatus, readRow, templateFilename, type Descriptive, type Header, type RowValues,
+  ignoredGroupsOf,
 } from './rules'
 import { ko } from './locales/ko'
 
@@ -47,11 +49,13 @@ function requireImport(ctx: Ctx) {
 
 const keyOf = (batchId: string) => `imports/${batchId}.csv`
 
+/** UTF-8 · CP949 해석은 가져오기 다섯 종류가 같은 함수다(리뷰 R-415) */
 function decode(bytes: Uint8Array): string {
   try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
-  } catch {
-    throw new Invalid('UTF-8 로 저장한 CSV 만 받습니다. 엑셀이면 "CSV UTF-8" 로 저장하십시오.')
+    return decodeCsv(bytes)
+  } catch (e) {
+    if (e instanceof CsvError) throw new Invalid(e.message)
+    throw e
   }
 }
 
@@ -366,7 +370,7 @@ export async function getImportPreview(ctx: Ctx, batchId: string): Promise<Impor
     : null
   return {
     batch: toBatchDto(ctx, b),
-    ignored: (csv?.header.ignored ?? []).map((c) => ({ column: c, reason: ko.ignoredReason(c) })),
+    ignored: ignoredGroupsOf(csv?.header.ignored ?? []),
     unknown: csv?.header.unknown ?? [],
     counts: countOf(planned),
     examples,

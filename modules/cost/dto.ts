@@ -721,6 +721,8 @@ export type SoftwareRaiseDto = {
 export type PurchaseImportPreviewDto = {
   counts: { updated: number; unchanged: number; contract: number; error: number }
   errors: { rowNo: number; reasons: string[] }[]
+  /** 이름이 다른 열 — 가져오지 않는다. 미리보기가 한 줄로 알린다(screens/integrity "제외되는 열의 안내", 리뷰 R-415) */
+  unknown: string[]
   fingerprint: string
 }
 

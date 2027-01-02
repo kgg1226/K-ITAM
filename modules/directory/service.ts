@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { prisma } from '@/core/infra/db'
 import { cleanFileName } from '@/core/domain/text-normalize'
+import { decodeCsv } from '@/core/domain/csv/decode'
 import { CsvError, parseCsv } from '@/core/domain/csv/parse'
 import { toCsv } from '@/core/domain/csv/write'
 import { personSubText } from '@/core/domain/person-sub'
@@ -1176,18 +1177,12 @@ function requireImportPeople(ctx: Ctx) {
   if (!canManageDirectory(ctx)) throw new NotFound()
 }
 
-function readPeopleCsv(bytes: Uint8Array): { at: PeopleImportAt; rows: string[][] } {
+function readPeopleCsv(bytes: Uint8Array): { at: PeopleImportAt; rows: string[][]; unknown: string[] } {
   if (bytes.byteLength > PEOPLE_IMPORT_MAX_BYTES) throw new Invalid(ko.importTooBig)
-  let text: string
-  try {
-    // BOM 은 TextDecoder 가 걷는다
-    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
-  } catch {
-    throw new Invalid(ko.importNotUtf8)
-  }
   let table: string[][]
   try {
-    table = parseCsv(text)
+    // UTF-8 · CP949 해석은 가져오기 다섯 종류가 같은 함수다(리뷰 R-415)
+    table = parseCsv(decodeCsv(bytes))
   } catch (e) {
     if (e instanceof CsvError) throw new Invalid(e.message)
     throw e
@@ -1196,7 +1191,7 @@ function readPeopleCsv(bytes: Uint8Array): { at: PeopleImportAt; rows: string[][
   if (table.length - 1 > PEOPLE_IMPORT_MAX_ROWS) throw new Invalid(ko.importTooManyRows)
   const head = readPeopleHeader(table[0]!)
   if ('missing' in head) throw new Invalid(ko.importMissingCols(head.missing.join(', ')))
-  return { at: head.at, rows: table.slice(1) }
+  return { at: head.at, rows: table.slice(1), unknown: head.unknown }
 }
 
 /** 지금 원장으로 줄마다 판정한다. 적용은 트랜잭션 안에서 같은 함수를 부른다 */
@@ -1219,10 +1214,11 @@ function fingerprintOf(rows: readonly JudgedPersonRow[]): string {
   return createHash('sha256').update(JSON.stringify(rows)).digest('hex')
 }
 
-function previewOf(rows: readonly JudgedPersonRow[]): PeopleImportPreviewDto {
+function previewOf(rows: readonly JudgedPersonRow[], unknown: string[]): PeopleImportPreviewDto {
   return {
     counts: countJudged(rows),
     errors: rows.flatMap((r) => (r.kind === 'ERROR' ? [{ rowNo: r.rowNo, reasons: r.reasons }] : [])),
+    unknown,
     fingerprint: fingerprintOf(rows),
   }
 }
@@ -1230,7 +1226,8 @@ function previewOf(rows: readonly JudgedPersonRow[]): PeopleImportPreviewDto {
 /** 미리보기 — 저장하지 않는다. 파일 원문도 남기지 않는다 */
 export async function getPeopleImportPreview(ctx: Ctx, bytes: Uint8Array): Promise<PeopleImportPreviewDto> {
   requireImportPeople(ctx)
-  return previewOf(await judgePeopleFile(prisma, readPeopleCsv(bytes)))
+  const file = readPeopleCsv(bytes)
+  return previewOf(await judgePeopleFile(prisma, file), file.unknown)
 }
 
 /**
@@ -1246,7 +1243,7 @@ export async function applyPeopleImport(ctx: Ctx, input: { bytes: Uint8Array; fi
   try {
     const out = await prisma.$transaction(async (tx): Promise<PeopleImportApplyDto> => {
       const rows = await judgePeopleFile(tx, file)
-      if (fingerprintOf(rows) !== input.fingerprint) return { applied: false, preview: previewOf(rows) }
+      if (fingerprintOf(rows) !== input.fingerprint) return { applied: false, preview: previewOf(rows, file.unknown) }
       const now = new Date()
       for (const r of rows) {
         if (r.kind === 'NEW') {
@@ -1638,17 +1635,11 @@ export async function countTrainingReviewTx(tx: Prisma.TransactionClient): Promi
 
 // 교육 이수 가져오기 — 임직원 가져오기(14-1)와 같은 크기 · 행 수 상한, 같은 네 단계. 묶음 · 이력 · 되돌리기 없음
 
-function readTrainingCsv(bytes: Uint8Array): { at: Record<TrainingImportColumn, number>; rows: string[][] } {
+function readTrainingCsv(bytes: Uint8Array): { at: Record<TrainingImportColumn, number>; rows: string[][]; unknown: string[] } {
   if (bytes.byteLength > PEOPLE_IMPORT_MAX_BYTES) throw new Invalid(ko.importTooBig)
-  let text: string
-  try {
-    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
-  } catch {
-    throw new Invalid(ko.importNotUtf8)
-  }
   let table: string[][]
   try {
-    table = parseCsv(text)
+    table = parseCsv(decodeCsv(bytes))
   } catch (e) {
     if (e instanceof CsvError) throw new Invalid(e.message)
     throw e
@@ -1657,7 +1648,7 @@ function readTrainingCsv(bytes: Uint8Array): { at: Record<TrainingImportColumn, 
   if (table.length - 1 > PEOPLE_IMPORT_MAX_ROWS) throw new Invalid(ko.importTooManyRows)
   const head = readTrainingHeader(table[0]!)
   if ('missing' in head) throw new Invalid(ko.importMissingCols(head.missing.join(', ')))
-  return { at: head.at, rows: table.slice(1) }
+  return { at: head.at, rows: table.slice(1), unknown: head.unknown }
 }
 
 async function judgeTrainingFile(tx: Prisma.TransactionClient, file: ReturnType<typeof readTrainingCsv>, today: string): Promise<JudgedTrainingRow[]> {
@@ -1670,11 +1661,12 @@ async function judgeTrainingFile(tx: Prisma.TransactionClient, file: ReturnType<
   })
 }
 
-function trainingPreviewOf(rows: readonly JudgedTrainingRow[]): TrainingImportPreviewDto {
+function trainingPreviewOf(rows: readonly JudgedTrainingRow[], columns: string[]): TrainingImportPreviewDto {
   const { done, unknown, error } = countTraining(rows)
   return {
     counts: { done, unknown, error },
     errors: rows.flatMap((r) => (r.kind === 'ERROR' ? [{ rowNo: r.rowNo, reasons: r.reasons }] : [])),
+    unknown: columns,
     fingerprint: createHash('sha256').update(JSON.stringify(rows)).digest('hex'),
   }
 }
@@ -1682,7 +1674,8 @@ function trainingPreviewOf(rows: readonly JudgedTrainingRow[]): TrainingImportPr
 /** 미리보기 — 저장하지 않는다. 파일 원문도 남기지 않는다 */
 export async function getTrainingImportPreview(ctx: Ctx, bytes: Uint8Array): Promise<TrainingImportPreviewDto> {
   requireSecurity(ctx)
-  return trainingPreviewOf(await judgeTrainingFile(prisma, readTrainingCsv(bytes), kstToday()))
+  const file = readTrainingCsv(bytes)
+  return trainingPreviewOf(await judgeTrainingFile(prisma, file, kstToday()), file.unknown)
 }
 
 /**
@@ -1696,7 +1689,7 @@ export async function applyTrainingImport(
   const file = readTrainingCsv(input.bytes)
   return prisma.$transaction(async (tx): Promise<TrainingImportApplyDto> => {
     const rows = await judgeTrainingFile(tx, file, kstToday(now))
-    const preview = trainingPreviewOf(rows)
+    const preview = trainingPreviewOf(rows, file.unknown)
     if (preview.fingerprint !== input.fingerprint) return { applied: false, preview }
     const add = new Map<string, { personId: string; day: string }>()
     for (const r of rows) if (r.kind === 'DONE' && !r.exists) add.set(`${r.personId}|${r.day}`, { personId: r.personId, day: r.day })
