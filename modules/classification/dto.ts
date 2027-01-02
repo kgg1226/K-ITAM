@@ -43,6 +43,8 @@ export type ClassNodeDto = ClassDto & {
    * 폐기를 넣으므로 그 수와 다를 수 있다(트리 아래 주석). 자산 목록은 전사 공개라 공개 범위로 거르지 않는다.
    */
   assetCount: number
+  /** 이 분류에 **직접** 붙은 자산 수와 그중 폐기 수(`total` 은 폐기 포함). 분류 추가 칸의 안내가 쓴다(03-flows 20, 리뷰 R-425). */
+  ownAssets: { total: number; disposed: number }
 }
 
 /** 다른 모듈이 쓰는 경로 표시용. 대 > 중 > 소. `ids` 는 같은 순서의 분류 id — 속성이 어느 단계에서 왔는지 이름을 찾을 때 쓴다. */
@@ -97,6 +99,8 @@ export type ClassMoveImpactDto = {
   typeChanged: (MovedAttrDto & { from: AttrType; to: AttrType })[]
   /** 막는 까닭. null 이면 옮길 수 있다. 화면의 말은 locales 의 `moveBlocked`. */
   blocked: 'INTO_ITSELF' | 'SAME_PARENT' | 'TOO_DEEP' | 'PARENT_HAS_ASSETS' | null
+  /** `PARENT_HAS_ASSETS` 일 때 새 상위의 이름과 자산 수(폐기 포함) — 거절 문장이 쓴다(리뷰 R-425). 그 밖에는 null. */
+  parentAssets: { name: string; total: number; disposed: number } | null
 }
 
 /** 기본 속성 템플릿 한 줄(03-flows 23). 코드의 상수(`templates.ts`)이고 화면으로 그대로 보낸다. */
